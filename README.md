@@ -1,1 +1,91 @@
 # emuvst
+
+A synth plugin (VST3, AU, standalone) that is a Commodore 64. It boots an
+emulated C64 inside your DAW, runs real C64 synth software on it, and feeds
+your track's MIDI into the C64 through an emulated MIDI cartridge. The sound
+comes from the emulated SID chip, and the plugin window shows the C64's screen.
+
+![emuvst running Cynthcart and SID303](docs/screens.png)
+
+## What it's built from
+
+| Part | Project | License |
+|---|---|---|
+| Plugin | [JUCE](https://juce.com) 9 | AGPLv3 or commercial |
+| C64 (6510, CIAs, VIC-II) | [floooh/chips](https://github.com/floooh/chips) `c64.h` | zlib |
+| SID chip | [reSID](https://github.com/libsidplayfp/resid) | GPLv2+ |
+| MIDI cartridge | `src/Machine.cpp`: a 6850 ACIA wired like a Datel/Siel/JMS cartridge | MIT |
+
+The C64 software, downloaded when you build:
+
+| App | What it is | License |
+|---|---|---|
+| [Cynthcart](https://github.com/PaulSlocum/cynthcart) by Paul Slocum | Live-performance synth: arpeggiator, portamento, 30 presets | personal use only |
+| [SID303](https://github.com/grue74/sidsynth) by Jarkko Lehti | TB-303-style acid bass with step sequencer | GPLv3 |
+| [SID101](https://github.com/grue74/sidsynth) by Jarkko Lehti | SH-101-style lead synth with sync, sub and arpeggiator | GPLv3 |
+
+**Load PRG...** runs any other C64 program. MIDI only reaches it if it reads a
+Datel/Siel/JMS MIDI cartridge.
+
+## Build
+
+You need CMake 3.22+, a C++17 compiler and git. On Linux, also install JUCE's
+dependencies:
+
+```sh
+sudo apt install libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+  libxcursor-dev libxi-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev
+```
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target EmuVST_VST3 EmuVST_Standalone
+cmake --build build --target smoketest && ctest --test-dir build
+```
+
+Configuring downloads JUCE, chips and reSID, plus the C64 ROMs and the apps.
+Everything is pinned to a release tag or commit, and the ROMs and apps are
+also checked by SHA-256. The plugin ends up in
+`build/EmuVST_artefacts/Release/`. `smoketest` boots each app with no window,
+plays notes into it, and checks that sound comes out.
+
+This has been built and tested on Linux only. JUCE also targets macOS and
+Windows, but those builds haven't been tried.
+
+## Play
+
+- Put it on an instrument track and play. All three apps listen on every MIDI
+  channel.
+- Click the screen, and your computer keyboard becomes the C64's keyboard:
+  letters, digits, F1–F8, the cursor keys, Return, Home, Backspace (DEL) and
+  Esc (RUN/STOP). In Cynthcart, press Return for help. In SID303 and SID101,
+  F1/F2 or the cursor keys pick a parameter and F3/F4 change its value.
+- The menu at the top right picks the SID chip: the 6581 (original C64) or the
+  8580 (later C64C). The SidSynth apps are tuned for the 8580.
+- The plugin saves the chosen app and SID model with your project, including
+  the program itself if you loaded your own PRG.
+
+## How it works
+
+`processBlock` runs the C64 one clock cycle at a time until reSID has produced
+enough samples for the block. Each MIDI event goes into the cartridge's
+receive queue at its exact sample position, and the cartridge passes the bytes
+on at MIDI's real 31250 baud, raising an IRQ for each one. The C64 program
+handles the interrupt, reads the byte and plays the SID. Switching apps boots
+a fresh C64 off the audio thread and swaps it in, so the old app keeps playing
+until the new one is ready. On the test machine the emulator used about 14% of
+one CPU core.
+
+Not emulated: MIDI out, a second SID (Cynthcart's stereo mode), and the disk
+drive, so apps can't save or load files.
+
+## Licensing
+
+This repository's code is MIT-licensed. A built plugin also contains JUCE
+(AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
+a whole is covered by AGPLv3.
+
+A built plugin also embeds the Commodore 64 ROMs (still under copyright) and
+Cynthcart (licensed for personal use only). That's why the build downloads
+them rather than this repository shipping them. Keep your builds to yourself
+unless you swap those out.
