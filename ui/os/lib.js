@@ -1,0 +1,162 @@
+// STELLATE 88 system software: files, presets and the calls into the engine that may not exist
+// yet. api(cmd, ...) goes to S88.call (the plugin's native function or the WebAssembly backend,
+// spec 7) and falls back to a local version (localStorage, a download, a file picker) when the
+// backend does not answer. Presets and demo songs are fetched lazily and the screen degrades if
+// they are missing. Defines window.S88L.
+(function () {
+'use strict';
+const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = {};
+const TIMEOUT = {};
+const later = ms => new Promise(r => setTimeout(() => r(TIMEOUT), ms));
+L.calls = []; // every api call, for the tests
+
+// ======================================================================= the local stand-ins
+const store = (typeof localStorage !== 'undefined' && localStorage) || (() => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })();
+const getJ = (k, d) => { try { const v = store.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const setJ = (k, v) => { try { store.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const local = {
+  listSongs: () => getJ('s88.songs', []).map(n => ({ name: n.name, modified: n.modified, png: store.getItem('s88.song.' + n.name) || '' })),
+  saveSong: (name, b64) => { const l = getJ('s88.songs', []).filter(s => s.name !== name); l.unshift({ name, modified: Date.now() }); store.setItem('s88.song.' + name, b64); return setJ('s88.songs', l); },
+  loadSong: name => store.getItem('s88.song.' + name),
+  deleteSong: name => { setJ('s88.songs', getJ('s88.songs', []).filter(s => s.name !== name)); store.removeItem('s88.song.' + name); return true; },
+  exportFile: (name, b64, mime) => {
+    try { const a = document.createElement('a'); a.href = 'data:' + (mime || 'application/octet-stream') + ';base64,' + b64; a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; }
+  },
+  importFile: exts => new Promise(resolve => {
+    try {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = (exts || []).map(e => '.' + e).join(',');
+      inp.style.display = 'none'; document.body.appendChild(inp);
+      inp.addEventListener('change', async () => { const f = inp.files && inp.files[0]; inp.remove(); if (!f) return resolve(null); const u = new Uint8Array(await f.arrayBuffer()); resolve({ name: f.name, base64: P.toB64(u) }); });
+      inp.click();
+    } catch (e) { resolve(null); }
+  }),
+  listPresets: kind => getJ('s88.presets.' + kind, []),
+  savePreset: (kind, name, json) => { const l = getJ('s88.presets.' + kind, []).filter(p => p.name !== name); l.push({ name, json }); return setJ('s88.presets.' + kind, l); },
+  deletePreset: (kind, name) => setJ('s88.presets.' + kind, getJ('s88.presets.' + kind, []).filter(p => p.name !== name)),
+  ramp: () => null, stutter: () => null, bake: () => null,
+};
+L.local = local;
+L.api = async (cmd, ...args) => {
+  L.calls.push([cmd, ...args]);
+  if (M.call) {
+    try {
+      const r = await Promise.race([M.call(cmd, ...args), later(cmd === 'importFile' ? 600000 : 5000)]);
+      if (r !== TIMEOUT && r !== undefined && !(r && r.error === 'unknown command')) return typeof r === 'string' && /^\s*[[{]/.test(r) && cmd.startsWith('list') ? JSON.parse(r) : r;
+    } catch (e) { /* fall back */ }
+  }
+  return local[cmd] ? local[cmd](...args) : null;
+};
+L.hasBackend = cmd => !!M.call; // whether the engine answers at all
+
+// ======================================================================= presets, fetched once
+const cache = {};
+L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
+  try { if (typeof fetch === 'undefined') return null; const r = await fetch(url); if (!r.ok) return null; return await r.json(); } catch (e) { return null; }
+})());
+L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json' };
+L.presets = {}; // kind -> [{name, cat, ...}] once loaded
+L.user = {}; // kind -> [{name, json}]
+L.loadPresets = kind => {
+  if (!L.presets[kind]) { L.presets[kind] = []; L.fetchJSON(L.KINDS[kind]).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }); L.refreshUser(kind); }
+  return L.presets[kind];
+};
+L.refreshUser = async kind => { const v = await L.api('listPresets', kind); L.user[kind] = Array.isArray(v) ? v : []; };
+L.saveUser = async (kind, name, obj) => { await L.api('savePreset', kind, name, JSON.stringify(obj)); await L.refreshUser(kind); };
+L.songIndex = null;
+L.loadSongIndex = () => { if (!L.songIndex) { L.songIndex = []; L.fetchJSON('songs/index.json').then(v => { L.songIndex = Array.isArray(v) ? v : []; }); } return L.songIndex; };
+L.genres = null;
+
+// a few presets that are always there, so every menu has an init and something to pick
+const P0 = o => M.patch(o);
+const osc = o => M.op(Object.assign({ type: 'OSC' }, o));
+L.builtin = {
+  patches: [
+    { name: 'INIT', cat: 'INIT', patch: null },
+    { name: 'SAW BASS', cat: 'BASS', patch: { name: 'SAW BASS', algo: 11, filter: 2, cut: 60, res: 40, fenv: 50, glide: 60, glideMode: 2, accent: 70, ops: [{ type: 'OSC', wave: 2, ratio: 1, env: { a: 0, d: 300, s: 60, r: 80 } }] } },
+    { name: 'ACID 303', cat: 'BASS', patch: { name: 'ACID 303', algo: 11, filter: 2, cut: 50, res: 85, fenv: 70, drive: 30, glide: 80, glideMode: 2, accent: 80, menv: { a: 0, d: 200, s: 0, r: 100 }, ops: [{ type: 'OSC', wave: 2, ratio: 3, env: { a: 0, d: 400, s: 70, r: 60 } }] } },
+    { name: 'SQUARE LEAD', cat: 'LEAD', patch: { name: 'SQUARE LEAD', algo: 11, filter: 1, cut: 95, res: 20, glide: 40, ops: [{ type: 'OSC', wave: 3, pw: 40, ratio: 3, unison: 2, detune: 10, env: { a: 5, d: 600, s: 70, r: 200 } }] } },
+    { name: 'FM PIANO', cat: 'KEYS', patch: { name: 'FM PIANO', algo: 2, filter: 1, cut: 110, ops: [{ type: 'FM', ratio: 13, level: 35, env: { a: 0, d: 500, s: 0, r: 300 } }, { type: 'OSC', wave: 0, ratio: 3, env: { a: 1, d: 1800, s: 30, r: 500 } }, { type: 'FM', ratio: 3, level: 45, env: { a: 0, d: 900, s: 0, r: 400 } }, { type: 'OSC', wave: 0, ratio: 3, fine: 6, env: { a: 1, d: 1800, s: 30, r: 500 } }] } },
+    { name: 'GLASS TABLE', cat: 'PAD', patch: { name: 'GLASS TABLE', algo: 11, filter: 1, cut: 85, ops: [{ type: 'TABLE', table: 'DRAWN', pos: 20, unison: 4, detune: 18, morph: { on: 1, from: 0, stages: [{ to: 3, time: 1200, sync: 0 }, { to: 7, time: 3000, sync: 0 }], loop: 2 }, env: { a: 800, d: 2000, s: 85, r: 1800 } }] } },
+    { name: 'CZ RESO', cat: 'LEAD', patch: { name: 'CZ RESO', algo: 11, filter: 0, ops: [{ type: 'PD', wave: 5, pos: 70, ratio: 3, env: { a: 0, d: 900, s: 40, r: 300 } }] } },
+    { name: 'NYLON PLUCK', cat: 'PLUCK', patch: { name: 'NYLON PLUCK', algo: 11, filter: 1, cut: 100, ops: [{ type: 'PLUCK', wave: 2, pos: 80, damp: 40, ratio: 3, env: { a: 0, d: 3000, s: 0, r: 400 } }] } },
+    { name: 'ROBOT CHOIR', cat: 'VOX', patch: { name: 'ROBOT CHOIR', algo: 11, filter: 0, ops: [{ type: 'VOICE', choir: 4, harmony: 3, voiceType: 2, cons: 80, breath: 15, env: { a: 30, d: 500, s: 90, r: 400 } }] } },
+  ],
+  kits: [{ name: 'INIT KIT', cat: 'INIT', kit: null },
+    { name: 'ANALOG 808', cat: '808', kit: ['808 KICK', '808 SNARE', 'CLOSED HAT', 'OPEN HAT', 'CLAP', 'TOM', 'RIM', 'COWBELL'].map((m, i) => ({ name: m, note: 36 + i, choke: i === 2 || i === 3 ? 1 : 0, filter: 0, algo: 11, ops: [{ type: 'DRUM', wave: [0, 2, 8, 9, 7, 4, 6, 11][i], pos: 50, snap: 50, env: { a: 0, d: 400, s: 0, r: 200 } }] })) },
+    { name: 'ANALOG 909', cat: '909', kit: ['909 KICK', '909 SNARE', 'CLOSED HAT', 'OPEN HAT', 'CLAP', 'TOM', 'RIM', 'CYMBAL'].map((m, i) => ({ name: m, note: 36 + i, choke: i === 2 || i === 3 ? 1 : 0, filter: 0, algo: 11, ops: [{ type: 'DRUM', wave: [1, 3, 8, 9, 7, 4, 6, 10][i], pos: 55, snap: 60, env: { a: 0, d: 350, s: 0, r: 200 } }] })) }],
+  fx: [{ name: 'INIT', slot: { type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0 } }, { name: 'BIG HALL', slot: { type: 'HALL', p: [85, 30, 40, 90], ret: 80, sync: 0 } }, { name: 'DUB ECHO', slot: { type: 'TAPE ECHO', p: [60, 70, 40, 50], ret: 75, sync: 1, div: 3 } }, { name: 'DOTTED PING', slot: { type: 'PING-PONG', p: [50, 50, 50, 80], ret: 70, sync: 1, div: 3 } }],
+  inserts: [{ name: 'INIT', insert: { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 } }, { name: 'TRANCE 16THS', insert: { type: 'TRANCE GATE', p: [0, 100, 20, 0], steps: 0xB6DB, mix: 100 } }, { name: 'CHOP HALF', insert: { type: 'CHOPPER', p: [40, 50, 30, 10], steps: 0xFFFF, mix: 100 } }],
+  mangles: [{ name: 'EMPTY', modes: [0, 1, 3], mangles: [] }, { name: 'ACID LINE', modes: [1], mangles: [{ type: 'ACID', on: 1, p: { seed: 7, steps: 16, density: 70, slide: 30, accent: 35, range: 1, lock: 1 } }] },
+    { name: 'TRESILLO KICK', modes: [3], mangles: [{ type: 'EUCLID', on: 1, p: { steps: 8, hits: 3, rot: 0, note: 0, vel: 110, accent: 0 } }] }, { name: 'CHORD STABS', modes: [0], mangles: [{ type: 'PROGRESSION', on: 1, p: { text: 'SONG', bars: 1, style: 2, low: 52, spread: 0, vel: 90 } }] }],
+  grooves: [{ name: 'FOUR ON THE FLOOR', mode: 3, pattern: { name: 'FOUR', len: 16, notes: [0, 4, 8, 12].map(s => ({ s, n: 0, l: 1, v: 110 })).concat([4, 12].map(s => ({ s, n: 4, l: 1, v: 100 })), [2, 6, 10, 14].map(s => ({ s, n: 3, l: 1, v: 90 }))) } },
+    { name: '303 WALK', mode: 1, pattern: { name: 'WALK', len: 16, notes: [[0, 36, 0, 1], [2, 36, 0, 0], [3, 48, 1, 0], [4, 36, 0, 1], [6, 39, 0, 0], [7, 41, 1, 1], [8, 36, 0, 0], [10, 46, 0, 1], [11, 36, 1, 0], [12, 43, 0, 0], [14, 36, 0, 1], [15, 48, 1, 0]].map(([s, n, g, a]) => ({ s, n, l: 1, v: 100, g, a })) } }],
+};
+L.initPatch = () => D.initPatch();
+L.patchFrom = rec => rec && rec.patch ? M.patch(JSON.parse(JSON.stringify(rec.patch))) : D.initPatch();
+
+// ======================================================================= the PNG round trip
+L.userSamples = () => (M.samples || []).map((s, i) => [s, i]).filter(([s]) => s && s.user && s.data);
+L.songPNG = async () => {
+  const song = M.song, us = L.userSamples();
+  const samples = us.map(([s]) => ({ name: s.name, rate: s.rate || 44100, root: s.root || 60, pcm: Int16Array.from(s.data, v => Math.max(-32767, Math.min(32767, Math.round(v * 32767)))) }));
+  let json = M.songJSON ? M.songJSON() : JSON.stringify(song);
+  if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name })); json = JSON.stringify(o); }
+  return P.exportSong(json, M, samples);
+};
+// loads a song from PNG bytes; returns true when it worked
+L.loadPNG = async bytes => {
+  const r = await P.importSong(bytes); if (!r) return false;
+  let json = r.json;
+  if (r.samples.length && M.importSample) {
+    const o = JSON.parse(json), map = {};
+    for (let k = 0; k < r.samples.length; ++k) {
+      const s = r.samples[k], wav = P.wav(s.pcm, s.rate);
+      const ni = await M.importSample(wav.buffer, s.name);
+      const old = (o.userSamples || [])[k]; if (old && ni >= 0) map[old.index] = ni;
+    }
+    for (const t of o.tracks) for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) for (const op of p.ops || []) if (op.type === 'SAMPLE' && map[op.sample] != null) op.sample = map[op.sample];
+    delete o.userSamples; json = JSON.stringify(o);
+  } else if (/"userSamples"/.test(json)) { const o = JSON.parse(json); delete o.userSamples; json = JSON.stringify(o); }
+  M.loadSong(json);
+  return true;
+};
+
+// ======================================================================= a local bake, for when the engine cannot
+// Generators write a pattern from nothing, rewriters change the notes there. Seeded so a bake repeats.
+const rng = seed => { let s = (seed * 9301 + 49297) >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+L.localBake = (song, t, pi) => {
+  const tr = song.tracks[t], pat = tr.patterns[pi]; if (!pat) return null;
+  let notes = pat.notes.map(n => Object.assign({}, n));
+  const len = pat.len, drum = tr.mode === 3;
+  for (const m of tr.mangles || []) {
+    if (!m.on) continue; const p = m.p || {}, R = rng((p.seed || 1) + 17);
+    switch (m.type) {
+      case 'EUCLID': { const st = p.steps || 16, k = Math.min(p.hits || 0, st); let a = 0;
+        for (let i = 0; i < len; ++i) { const j = ((i - (p.rot || 0)) % st + st) % st; const hit = Math.floor((j + 1) * k / st) !== Math.floor(j * k / st); if (hit) { a++; notes.push({ s: i, n: drum ? (p.note || 0) % 8 : (p.note || 60), l: 1, v: p.accent && a % p.accent === 0 ? 127 : (p.vel || 100), p: 100, c: 0, r: 1, o: 0 }); } } break; }
+      case 'ACID': { notes = notes.filter(() => false); const sc = M.SCALES[song.scale] || [0, 2, 3, 5, 7, 8, 10], root = 36 + (song.key || 0);
+        for (let i = 0; i < Math.min(len, p.steps || 16); ++i) if (R() * 100 < (p.density || 70)) { const deg = Math.floor(R() * sc.length * (p.range || 1)); notes.push({ s: i, n: root + sc[deg % sc.length] + 12 * Math.floor(deg / sc.length), l: 1, v: 100, p: 100, c: 0, r: 1, o: 0, g: R() * 100 < (p.slide || 0) ? 1 : 0, a: R() * 100 < (p.accent || 0) ? 1 : 0 }); } break; }
+      case 'SLIDE': notes.forEach(n => { n.g = R() * 100 < (p.slide || 0) ? 1 : 0; n.a = R() * 100 < (p.accent || 0) ? 1 : 0; }); break;
+      case 'OCTAVE': if (!drum) notes.forEach(n => { if (R() * 100 < (p.chance || 0)) n.n += 12 * (p.range || 1); }); break;
+      case 'THIN': notes = notes.filter(n => (p.keep && n.s % 4 === 0) || R() * 100 >= (p.chance || 0)); break;
+      case 'VELOCITY': notes.forEach(n => { if (p.every && n.s % p.every === 0) n.v = 127; n.v = Math.max(1, Math.min(127, Math.round(n.v + (R() - 0.5) * 2 * (p.random || 0) + (p.curve || 0) * (n.s / len - 0.5)))); }); break;
+      case 'SCALE': if (!drum) { if (p.how === 1) notes = notes.filter(n => M.inScale(n.n, song)); else notes.forEach(n => { n.n = M.snapToScale(n.n, song); }); } break;
+      case 'CHORD': if (!drum) notes = notes.flatMap(n => M.chordOf(n.n, song, (M.CHORDS || [])[p.kind] || 'TRIAD').map(nn => Object.assign({}, n, { n: nn }))); break;
+      case 'ECHO': { const add = []; const st = [2, 1, 0.5, 4 / 3, 2 / 3][p.time || 1] || 1; notes.forEach(n => { for (let k = 1; k <= (p.repeats || 2); ++k) { const s = n.s + Math.round(st * 2 * k); if (s < len) add.push(Object.assign({}, n, { s, n: n.n + (drum ? 0 : (p.pitch || 0) * k), v: Math.max(1, Math.round(n.v * Math.pow(1 - (p.decay || 40) / 100, k))) })); } }); notes = notes.concat(add); break; }
+      default: break;
+    }
+  }
+  return notes;
+};
+
+// ======================================================================= Stellate (ui/stellate.js), or a stub
+L.band = () => (M.band && M.band.genres) ? M.band : STUB;
+const STUB = {
+  stub: true,
+  genres: () => [{ name: 'HOUSE', family: 'DANCE', bpm: 124 }, { name: 'ACID HOUSE', family: 'DANCE', bpm: 126 }, { name: 'ELECTRO', family: 'DANCE', bpm: 128 }, { name: 'DUB', family: 'REGGAE', bpm: 76 }, { name: 'SYNTHPOP', family: 'POP', bpm: 118 }],
+  genre: name => ({ name, family: 'DANCE', bpm: 124, swing: 54, key: 9, mode: 'MINOR', cycle: 'i VI III VII', plan: 'SONG',
+    themes: { drums: 'Kx...x...x...x...', bass: '1-..1-..5-..1-..', keys: '..3-..3-..3-..3-', lead: '5-3-1---5-6-5---' } }),
+  build: (song) => song,
+  parseTheme: text => String(text).split('').map(ch => ch === '.' ? null : ch === '-' ? '-' : ch),
+  themeText: x => String(x),
+};
+})();
