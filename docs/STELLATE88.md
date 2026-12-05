@@ -1,0 +1,313 @@
+# STELLATE 88: the build spec
+
+The working contract between the engine, the screen, the composer and the content. Where code
+and this file disagree, fix one of them in the same commit. Paul's words are quoted where they
+set a requirement.
+
+## 0. What it is
+
+A groovebox from a 1988 that never happened. It was the MULTI86 (1986); the 1988 model
+upgrades every part:
+
+| part | 1986 (MULTI86) | 1988 (STELLATE 88) |
+|---|---|---|
+| sound chip | ISD-86: 8 voices x 4 operators, 4 operator types | **ISD-88**: 8 voices x 4 operators, 9 operator types, 12 algorithms, wavetable morphing, a formant choir, analog drum models, glide, slide and accent |
+| effects chip | DSP-86: 3 send slots | **DSP-88**: 3 send slots synced to the tempo, an insert per track (trance gate, chopper ...), a master stutter |
+| samples | 8-bit 32 kHz, 2 MB | 16-bit, up to 44.1 kHz, as much as the library holds |
+| screen | 680x400, 16 of 4,096 colours | **1024x640, 256 of 4,096 colours**, drawn crisp at any size (section 6) |
+| sequencer | patterns, scenes, a song arranger | the same, plus **mangles** (MIDI generators and rewriters per track), a song chord track, and the **Stellate band composer** |
+
+The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
+(section 7), so there is one engine. `ui/engine.js` is retired when the WebAssembly backend works.
+
+## 1. The song (JSON, version 2)
+
+`ui/model.js` holds the constructors and defaults; `src/stellate88/Model.cpp` reads the same JSON
+and fills the same defaults. A version 1 song (no `v`) still loads (migration notes inline).
+
+```
+song = {
+  v: 2, name: 'RIVER', id: '<random id>',
+  bpm, swing (50..75), swingDiv (8|16), key (0..11), scale (name from SCALES),
+  master (0..100),
+  tracks: [8 tracks],
+  clips: [{t, bar, p, len}], loop: [startBar, endBar],
+  scenes: [{name, pats: [8], on: [8], color}],
+  fx: [3 send slots], 
+  prog: { text: 'i VI III VII', bars: 2 },   // the song chord track (section 4)
+  perform: { smooth: 'STEP' },               // section 5
+  tables: [{ name: 'USER 1', frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 8 frames)
+  band: { ... }                              // optional: the Stellate composer's source (section 8)
+}
+```
+
+### Track
+
+```
+track = {
+  name, color (COLORS), mode: 0 POLY | 1 MONO | 3 DRUMS,     // v1 mode 2 (LEGATO) loads as MONO with patch.glideMode = 1
+  patch, kit: [8 patches] (DRUMS), lyric,
+  level, pan, sends: [3], mute, solo,
+  patterns: [...], cur, div, groove, human, midiCh,
+  insert: { type: 'OFF', p: [4 numbers 0..100], steps: 0xFFFF, mix: 100 },  // section 3
+  mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ]                      // section 4
+}
+```
+
+### Pattern and note
+
+```
+pattern = { name, len (1..64 steps), notes: [note], lane: { dst, vals: [len] } }
+note    = { s, n, l, v, p, c, r, o, g, a }
+```
+`s` step, `n` MIDI note (or pad 0..7 on a drum track), `l` length in steps, `v` velocity, `p` chance %,
+`c` condition, `r` ratchet, `o` offset; new: **`g` slide** (1 = glide into this note from the one
+before, 303 style; on a drum track, nothing) and **`a` accent** (1 = accent).
+
+### Patch (one voice of the ISD-88)
+
+New or changed fields over version 1, defaults in brackets:
+
+- `algo` (0..11) [11 LAYER]. The 8 old algorithms keep their numbers 0..6; v1 `algo 7` (LAYER) maps
+  to 11. New: 7 `RING` (B rings A, D rings C, both heard), 8 `FEEDBACK LOOP` (D feeds A, A>B>C>D, D heard),
+  9 `THREE TO ONE` (A, B, C into D), 10 `CHAIN AND CARRIER` (A>B>C heard, D heard).
+- `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
+- `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
+- `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K (the DAC's sample rate, a choice of grit) [0].
+
+### Operator
+
+```
+op = { type, wave, pos, ratio, fine, fixed, hz, level, fb, unison, detune, pan, pw, bend,
+       sample, rrMode, slice, start, rev, keytrack, vel, env,
+       table, morph, damp, snap, choir, harmony, voiceType, vowel, cons, breath }
+```
+
+`type` is one of:
+
+| type | what it is | `wave` selects | `pos` (0..127) is |
+|---|---|---|---|
+| OFF | nothing | | |
+| OSC | the classic waves: SINE TRIANGLE SAW PULSE TRI&SAW PULSE&SAW NOISE METAL | the wave | PULSE: width is `pw`; NOISE: colour (white..dark) |
+| FM | a sine operator with `fb` self-feedback, the DX way | | feedback shape |
+| TABLE | a wavetable set, morphing (below) | | the position across the set |
+| PD | phase distortion, the CZ way: SAW SQUARE PULSE DOUBLE SINE SAW-PULSE RESO 1 RESO 2 RESO 3 | the shape | the amount (the DCW) |
+| PLUCK | a plucked string (Karplus-Strong), excited by noise or by its modulators | 0 NOISE, 1 SOFT, 2 PICK, 3 BOWED | brightness; `damp` is the decay |
+| SAMPLE | a sample from the library (as v1) | | |
+| VOICE | the formant singer: a choir of 1 to 4 (section 2) | | the vowel offset |
+| DRUM | an analog drum circuit: 808 KICK, 909 KICK, 808 SNARE, 909 SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
+
+v1 `OSC` with `wave` 8, 9 or 10 (the tables) loads as `TABLE` with `table` 'SAW', 'SQUARE' or 'DRAWN'.
+
+Every type can modulate another in an algorithm: its output is the modulator.
+
+**Wavetables.** `table` names a set: a ROM set from `ui/tables.json` or a `song.tables` set
+('USER 1'...). A set has 1 to 8 frames of 256 points. The position (`pos`, plus envelope, LFO and
+mod-matrix TABLE POS) crossfades between neighbouring frames. **`morph`** moves the position by
+itself:
+
+```
+morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 OFF | 1 LOOP | 2 PING-PONG | 3 HOLD LAST }
+```
+Paul: *"automorph between wave 1-3 then morph from 3-8."* That is `from: 0, stages: [{to: 2}, {to: 7}]`.
+`time` is in ms, or with `sync` an index into SYNCS (beats). It restarts at each note. The
+morph is added to `pos` and to the modulation.
+
+## 2. The formant choir (VOICE)
+
+Paul: *"The speech synthesis doesn't sound like a 1980s synthesizer at all. Just noise. I expect it
+to synthesize a human voice all retro and for there to be up to four of those in a single voice
+as a kind of choir."*
+
+The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesiser.
+
+- **Source:** a glottal pulse at the note's pitch (a Rosenberg or LF pulse, not a buzz or noise),
+  with a little jitter and shimmer, aspiration noise mixed by `breath`, and vibrato from `patch.speech.vib`.
+- **Tract:** five formant resonators in cascade (F1 to F5, with bandwidths), a nasal pole and zero
+  for M, N and NG, and a parallel branch of resonators for fricatives and bursts (S, SH, F, TH,
+  the stop bursts), each fed by noise.
+- **Frames:** parameters move on a 10 ms frame clock and interpolate between phoneme targets with
+  coarticulation (formant transitions into and out of stops), which is what makes it intelligible
+  and what makes it sound like a machine.
+- **Choir:** `choir` 1..4 singers in one voice. Each singer has its own formant scale (a different
+  vocal tract length), its own slight detune and vibrato phase, and starts a few ms apart.
+  `harmony` 0 UNISON | 1 OCTAVES | 2 FIFTHS | 3 TRIAD (in the song's scale) | 4 SPREAD (low and high).
+  `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing).
+- **What it sings:** the track's lyric, a word per note (as v1). `cons` is how strong the consonants are; `vowel`
+  shifts the vowels along the vowel arc.
+- **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
+  phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
+  recogniser (whisper) can be installed, the test transcribes the render.
+
+## 3. The DSP-88
+
+- **Send slots (3):** HALL PLATE ROOM GATED ECHO PING-PONG ENSEMBLE FLANGER PHASER CRUSHER DRIVE, plus
+  **TAPE ECHO** and **SHIMMER**. ECHO, PING-PONG and TAPE ECHO are synced to the tempo by default
+  (`sync: 1`, `div` an index into ECHO_SYNC = 1/16, 1/8 T, 1/8, 1/8 DOT, 1/4 T, 1/4, 1/4 DOT, 1/2, 1 BAR).
+  Paul: *"Let the delay work with the tempo."* Every modulated effect's rate can also sync.
+- **Insert, one per track** (before the track's level and sends): OFF, **TRANCE GATE** (a 16-step gate
+  pattern `steps`, synced; p: rate (1/16, 1/8, 1/32), depth, attack/release smoothness, swing),
+  **CHOPPER** (slices the track into synced pieces and replays, reverses or skips them at random;
+  p: slice length, chance, reverse chance, pitch-down chance), **FILTER** (a resonant band/low/high
+  swept by a synced LFO), DRIVE, CRUSHER, **AUTOPAN** (synced). `mix` is dry/wet.
+  Paul: *"Give me some novel dance effects like a trance gate and choppers."*
+- **Master stutter:** while held, the master repeats its last slice (1/4, 1/8, 1/16, 1/32, getting shorter
+  if asked), with a mix. A perform control (section 5).
+
+## 4. Mangles
+
+Paul: *"A mangle is a midi generator or a rewriter. They should have their own window and be in a
+list. It's tricky because for drums they'll be different than for mono tracks or polyphonic
+tracks. Euclidean generators, chord progression writers where you enter the progression, and so
+forth."* And: *"mangle is basically already inside of Stellate"* (section 8).
+
+They run in the engine, in real time, on both the pattern's notes and the notes coming in by MIDI
+(so they work on a part played from Ableton). Each track has a list; the order is the signal flow.
+A generator makes notes on the step clock (from nothing, or from the notes held); a rewriter changes
+the notes going past. `on: 0` bypasses one. Any mangle's output can be **baked** into a pattern.
+
+| mangle | kind | tracks | p (all integers unless said) |
+|---|---|---|---|
+| EUCLID | gen | DRUMS (a pad), MONO, POLY (a note) | steps 1..32, hits, rot, note (pad or MIDI note), vel, accent (every Nth hit) |
+| GROOVE | gen | DRUMS | genre (a name from ui/genres.json): its drum lanes, mapped to the kit |
+| ARP | gen (from held) | MONO, POLY | mode UP DOWN UP-DOWN RANDOM ORDER CHORD, rate (DIVS index), oct 1..4, gate %, latch |
+| PROGRESSION | gen | POLY, MONO (roots) | text ('SONG' to follow song.prog, or e.g. 'i VI III VII' or 'Dm7 Bb C Am'), bars per chord, style BLOCK STAB OFFBEAT STRUM PAD ARP, low note, spread, vel |
+| ACID | gen | MONO | seed, steps, density %, slide %, accent %, range (octaves), lock (keep the line until the seed changes) |
+| THEME | gen | MONO, POLY, DRUMS | text: a Stellate theme ('..1-..5-' degrees; drums 'Kx...x..'), follows the chord track like a Stellate member |
+| FOLLOW | rew | MONO, POLY | how: DEGREE (in the scale) or SEMITONE: transposes to the chord track |
+| SCALE | rew | MONO, POLY | SNAP or DROP notes out of the song's scale |
+| CHORD | rew | POLY | kind (CHORDS), inversion, spread |
+| HARMONY | rew | POLY | interval in scale degrees (+3rd, +5th, -4th ...), chance |
+| STRUM | rew | POLY | time ms, direction DOWN UP ALTERNATE |
+| OCTAVE | rew | all but DRUMS | chance %, range -2..2 |
+| SLIDE | rew | MONO | slide chance %, accent chance % (sets g and a) |
+| VELOCITY | rew | all | curve, accent every N steps, random % |
+| HUMANIZE | rew | all | time ms, vel % |
+| THIN | rew | all | chance % to drop, keep downbeats |
+| ROLL | rew | all | chance %, count 2..8, decay |
+| ECHO | rew | all | time (DIVS), repeats, decay %, pitch (semitones per repeat) |
+| DEVELOP | rew | all | word: AGAIN UP SLOW HEAD FLIPPED BACKWARDS OCTAVES BUSIER SPARSER HALF PEDAL WALKS EIGHTHS (the Stellate development words), every N bars, on which pass |
+
+**The chord track.** `song.prog` is a progression in Roman numerals relative to the song's key and
+scale (or chord names) with `bars` bars per chord, looped across the song. The arranger shows it as a
+lane; PROGRESSION, THEME and FOLLOW read it.
+
+## 5. Perform
+
+Paul: *"Perform should give me controls over resonance and filter and levels and it should have an
+option to smooth rhythmically and a tempo so if I take down volume it fades over two bars, or one
+bar, or a note, or if i adjust filter it steps to the new setting. key voice characteristics and
+sends. plus a stutter/mix function. No way to add a scene in perform i can see. Oh it's Keep
+Scene, that's not obvious at all. Think about a Plus icon and color."*
+
+- Per track: LEVEL, CUTOFF, RESONANCE, DRIVE, ENV (filter envelope amount), DECAY, AGE, SEND A/B/C, MUTE.
+- **Smoothing** (`song.perform.smooth`, and per gesture): JUMP, STEP (lands on the next 16th, stepped),
+  1/4 (glides over a beat), 1 BAR, 2 BARS, 4 BARS. Done in the engine as a ramp on the host
+  parameter overlay, in host time, so it is the same in Ableton.
+- Master: level, the three returns, **STUTTER** (hold) with its length and mix.
+- Scenes: a **+** tile in a bright colour adds the current state as a new scene.
+
+### Host parameters
+
+Per track (8 x 11): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
+RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 94 in all. Ableton automates all of them.
+
+## 6. The screen
+
+Paul: *"I kind of want you to upscale everything so it's not pixels. Or find a way that scaling won't
+be so ugly on a modern screen. All the text is a couple pixels below where it should be inside
+buttons. What will work even at enormous size on a modern monitor but also be retro?"*
+
+The answer: **a logical 1024x640 screen, drawn as vectors at the display's real resolution.** Every
+coordinate is a logical pixel; the canvas backing store is (CSS size x devicePixelRatio), and every
+rectangle, line and glyph is drawn at that scale, snapped to whole device pixels. Nothing is ever
+bitmap-scaled, so it is sharp at 1x and at 6K. It stays retro because the design is still built on
+the logical pixel grid: 1 px rules, flat palette colours, a pixel font drawn from its outlines at a
+whole multiple of its design grid, dither patterns drawn as vector checkerboards at logical size,
+pixel-art cursors scaled in whole steps. An optional CRT mode (scanlines and a soft glow) is a
+setting, off by default.
+
+- **Palette:** 256 colours chosen from 4,096 (12-bit), named in one table.
+- **Fonts:** pixel fonts under the OFL, bundled in `ui/fonts/`. Text is placed by its measured cap
+  height so it sits in the vertical centre of a control.
+- **Toolkit:** every control is laid out on a grid, measures its text and never lets it overflow
+  (a layout lint in the tests fails if any text runs past its box: "PLAYING" never becomes "PLAYIN").
+  Every control has a tooltip on hover (after half a second). Menus select on click and on release.
+  Double-click resets to the default. Everything works with the mouse alone.
+- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does.
+- **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
+- **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
+  end to lengthen it. Fold rows to NONE, SCALE, CHORD (the chord track's notes) or ACTIVE (rows with notes).
+- **Names:** patterns, songs, scenes, tracks and presets can be renamed.
+- **Library:** NEW SONG (INIT, a template, or a Stellate genre), OPEN (the songs you've saved, with their
+  pictures), SAVE, SAVE AS, EXPORT, IMPORT. **Init** for everything: song, track, pattern, patch, kit,
+  pad, operator, effect slot, insert, mangle.
+- **Presets** for patches (by category), kits, effects, inserts, mangles, patterns (grooves), songs.
+
+### The song as a PNG
+
+Paul: *"export one in a nice tight binary file that comes as a PNG visualizing the song."*
+
+The export is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
+the notes, the chord track) and carries the song itself in a private chunk `stLa`: the song JSON
+deflated (CompressionStream), with the user's own samples and drawn tables as 16-bit deflated
+PCM. Opening the PNG loads the song. Library samples are referenced by name, not stored.
+
+## 7. The engine in the browser and in the plugin
+
+One native function, `s88(cmd, ...args)`, and one status event, `s88status`, as documented at the top
+of `ui/bridge.js`. In the plugin the JUCE backend provides them. In a browser `ui/web-backend.js`
+provides them: the engine compiled with Emscripten (`wasm/`, output `ui/s88engine.js` +
+`ui/s88engine.wasm`) runs in an AudioWorklet; commands and status go over its message port; the
+library is loaded from `ui/samples.json` + `ui/samples.wav`.
+
+New commands (both backends): `ramp(param, value, smooth)`, `stutter(on, len, mix)`, `bake(t, p)
+-> notes`, `listSongs() -> [{name, modified, png}]`, `saveSong(name, pngBase64)`, `loadSong(name) ->
+pngBase64`, `deleteSong(name)`, `exportFile(name, base64, mime)` (a save dialog in the plugin, a
+download in a browser), `importFile(['png','wav',...]) -> {name, base64}`, `listPresets(kind)`,
+`savePreset(kind, name, json)`, `deletePreset(kind, name)`. The plugin keeps songs and user presets in
+`~/Music/STELLATE 88/` (Songs/*.png, Presets/<kind>/*.json); the browser keeps them in IndexedDB.
+
+### MIDI from Ableton
+
+Unchanged from the MULTI86 (channels per track, FOLLOW, host sync, separate outputs), plus: incoming
+notes go through the track's mangles (an ARP on a part arpeggiates what Ableton plays), CC 1 to the
+mod wheel, CC 5 glide time, CC 65 glide on/off, and the 94 automatable parameters.
+
+## 8. Stellate
+
+Paul: *"go get stellate.app and look at the recent branches. We have an incredibly simple composition
+language across genres. Integrate that into this system."*
+
+Stellate's language (aboard-io/stellate, the lilguys branches and `stellate/genres.json` of
+aboard-io/stellate-lilguys): a **genre** is a short record: tempo, swing, key, mode, a chord **cycle**
+(scale degrees per bar, `cycles.json`), a **plan** (SONG, DANCE, HEAD, BLUES, DUB, ARC), the drum lanes
+(`Kx...x...x...x...` per lane letter K S C H O T R B, X an accent), and four one-bar **themes** for
+the band (drums, bass, keys, lead) written a step a character: `.` rest, `-` hold, `1`..`9` scale degrees,
+`a`..`i` degrees -1..-9. The band turns themes into a song: a form of sections, chord changes, and
+in every bar each member plays its theme as the section asks (the words: THEME AGAIN GROWS LANDS
+CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
+
+In STELLATE 88:
+- `ui/genres.json`: the 516 genres, converted.
+- The **BAND** page: pick a genre, see and type the four themes in the language (and on a grid), pick
+  which tracks are the band, and BUILD: it writes the chord track, a pattern per section per member
+  (the words applied), the clips in the arranger, the scenes, the tempo and the sounds (each genre
+  sound mapped to a STELLATE 88 preset). It is a song you then edit like any other.
+- The words are also the DEVELOP mangle, and a theme is also the THEME mangle, so the language works live.
+
+## 9. Content
+
+- **Samples** (16-bit, mono unless stereo matters, 44.1 or 32 kHz): VCSL (CC0), FluidR3 GM/GS (MIT,
+  Frank Wen: its melodic keymaps and its six drum kits), FreePats (CC0: guitars, tenor sax, upright
+  piano). Nothing NC, ND or unlicensed. Multi-zone instruments are kept as zones with their loop
+  points. Credits in the README and `ui/CREDITS.txt`.
+- **Wavetables:** ROM sets in `ui/tables.json` + `ui/tables.wav`: the old saw and square sets, plus new
+  sets from single cycles of the samples (organ, voice, piano, strings, bells), formant sweeps, PWM,
+  sync sweeps, additive and FM-made sets.
+- **Presets** (`ui/presets/*.json`): at least 120 patches across BASS (incl. 303-style), LEAD, PAD, KEYS,
+  PLUCK, BRASS, STRINGS, ORGAN, BELL, VOX (choir), FX, TEXTURE; kits: 808, 909, CR-78 style,
+  LINN style, the FluidR3 kits, PERC, LO-FI; effect, insert and mangle presets; pattern grooves; song templates.
+- **Demo songs** (`ui/songs/*.json`): RIVER finished as a full song (Paul: *"Excellent work on the
+  sample song. Go ahead and finish it."*), plus a few short ones that show off a feature each: an
+  808/909/303 jam, a trance-gated pad, a choir, a Stellate build.
