@@ -210,7 +210,7 @@ K.pick = (id, x, y, w, h, o) => {
   G.frame(bx - 1, y - 1, bw + 2, h + 2, hv || open ? 'ink' : 'g5');
   let tx = bx + 5;
   if (it && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
-  const narrow = bw < 60, room = bx + bw - (narrow ? 3 : 14) - tx;
+  const narrow = !!o.short && bw < 60, room = bx + bw - (narrow ? 3 : 14) - tx;
   let lf = 'ui'; if (o.short && G.tw(lab, 'ui') > room) { lab = G.tw(lab, 'small') <= room ? lab : o.short(v); lf = 'small'; }
   K.label(id, tx, y + h / 2, bx + bw - (narrow ? 3 : 14) - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
   if (!narrow) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
