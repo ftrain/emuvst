@@ -180,7 +180,7 @@ K.seg = (id, x, y, w, h, o) => {
 // o: {label, lw, get, set, min, max, step, def, fmt, tip, col}
 K.field = (id, x, y, w, h, o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0;
-  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, o.dim ? 'g6' : 'ink');
+  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, o.lc || (o.dim ? 'g6' : 'ink'));
   const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id) || K.isDrag(id), act = K.isDrag(id) && K.drag.moved;
   G.fill(bx, y, bw, h, act ? (o.col || 'select') : hv ? 'white' : 'paper');
   G.frame(bx, y, bw, h, hv ? 'ink' : 'g6'); G.fill(bx + 1, y + 1, bw - 2, 1, 'g11');
@@ -202,7 +202,7 @@ K.field = (id, x, y, w, h, o) => {
 // o: {label, lw, opts: [string | {label, icon, tip, col}], get, set, def, tip, menuW, cols, ink}
 K.pick = (id, x, y, w, h, o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0;
-  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
+  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, o.lc || 'ink');
   const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id), open = K.menu && K.menu.id === id;
   const it = o.opts[v]; const lab = it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label;
   G.bevel(bx, y, bw, h, !open, open ? 'select' : hv ? 'g13' : 'g12', 'white', 'g6');

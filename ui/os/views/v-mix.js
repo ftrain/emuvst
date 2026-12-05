@@ -11,7 +11,7 @@ const SEND_COL = ['t3', 't5', 't6'];
 function draw(r) {
   const s = M.song, n = s.tracks.length;
   const c = V.header(r, 'MIX', 'pMix');
-  K.field('mx.master', r.x + r.w - 230, r.y + 4, 120, 18, { label: 'MASTER', get: () => s.master == null ? 85 : s.master, set: v => { s.master = v; M.applyLevels && M.applyLevels(); }, min: 0, max: 100, def: 85, tip: 'Master level' });
+  K.field('mx.master', r.x + r.w - 230, r.y + 4, 120, 18, { label: 'MASTER', lc: 'g11', get: () => s.master == null ? 85 : s.master, set: v => { s.master = v; M.applyLevels && M.applyLevels(); }, min: 0, max: 100, def: 85, tip: 'Master level' });
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { icon: 'init', label: 'FLAT MIX', tip: 'Init the mix: every level 80, centred, no sends', click: () => K.confirm('FLAT MIX', 'Set every track to level 80, centred, with no sends?', 'FLAT', () => s.tracks.forEach(t => { t.level = 80; t.pan = 0; t.sends = [0, 0, 0]; })) });
   const fxW = 250, sw = (c.w - 12 - fxW - 8) / n, sh = 300;
   s.tracks.forEach((t, i) => strip(t, i, c.x + 6 + i * sw, c.y, sw - 3, sh));

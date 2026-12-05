@@ -29,7 +29,7 @@ function draw(r) {
   U.table.frame = clamp(U.table.frame, 0, set.frames.length - 1);
   const c = V.header(r, 'TABLE', 'pTable');
   const hy = r.y + 4;
-  K.pick('tb.set', r.x + 130, hy, 170, 18, { label: 'SET', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => U.table.set, set: v => { U.table.set = v; U.table.frame = 0; }, tip: 'The wavetable set: ROM sets, and the ones drawn for this song' });
+  K.pick('tb.set', r.x + 130, hy, 170, 18, { label: 'SET', lc: 'g11', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => U.table.set, set: v => { U.table.set = v; U.table.frame = 0; }, tip: 'The wavetable set: ROM sets, and the ones drawn for this song' });
   K.button('tb.new', r.x + 306, hy, 26, 18, { icon: 'plus', tip: 'A new set: one sine frame', click: () => { s.tables.push({ name: 'USER ' + (s.tables.length + 1), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] }); U.table.set = sets().length - 1; U.table.frame = 0; } });
   K.button('tb.copy', r.x + 336, hy, 26, 18, { icon: 'dup', tip: 'Copy this set to a new user set', click: () => { s.tables.push({ name: 'USER ' + (s.tables.length + 1), frames: set.frames.map(f => D.frameToB64(f)) }); U.table.set = sets().length - 1; } });
   if (!set.rom) {
@@ -37,7 +37,7 @@ function draw(r) {
     K.button('tb.del', r.x + 482, hy, 26, 18, { icon: 'trash', tip: 'Delete this set (undo brings it back)', click: () => { s.tables.splice(s.tables.indexOf(set.user), 1); U.table.set = 0; } });
   }
   const op = curOp(), useOk = op && op.type === 'TABLE';
-  K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { icon: 'link', label: useOk ? (op.table === set.name ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op]) : 'MAKE ' + 'ABCD'[U.op] + ' A TABLE OPERATOR', on: useOk && op.table === set.name, col: 'opTABLE', ink: 'ink',
+  K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { icon: 'link', label: useOk ? (op.table === set.name ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op]) : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: useOk && op.table === set.name, col: 'opTABLE', ink: 'ink',
     tip: 'Use this set on operator ' + 'ABCD'[U.op] + ' of ' + V.patch().name, click: () => { if (!op.morph) op.morph = D.newMorph(); op.type = 'TABLE'; op.table = set.name; K.say('Operator ' + 'ABCD'[U.op] + ' plays ' + set.name); } });
   // ---- the frames
   const fy = c.y, fw = (c.w - 12 - 7 * 6 - 70) / 8, fh = 58;
@@ -91,13 +91,19 @@ function paint(buf, i0, v0, i1, v1) {
 function wave(f, x, y, w, h, c, wd) { const pts = []; for (let i = 0; i < 256; i += 2) pts.push([x + i / 255 * w, y + h / 2 - f[i] * h / 2]); pts.push([x + w, y + h / 2 - f[255] * h / 2]); G.poly(pts, c, wd); }
 function harmonics(set, x, y, w, h) {
   const r = K.panel(x, y, w, h, 'HARMONICS', { col: 'g3', icon: 'pMix' });
-  const hs = U.table.harm, n = 16, bw = r.w / n, bh = r.h - 30;
+  const n = 16, bw = r.w / n, bh = r.h - 30;
+  if (!K.isDrag('tb.harm')) { // what the frame is made of: the first sixteen harmonics
+    const f = set.frames[U.table.frame], mags = [];
+    for (let k = 1; k <= n; ++k) { let re = 0, im = 0; for (let i = 0; i < 256; ++i) { const a = 2 * Math.PI * k * i / 256; re += f[i] * Math.cos(a); im += f[i] * Math.sin(a); } mags.push(Math.hypot(re, im) / 128); }
+    const top = Math.max(1e-6, ...mags); U.table.harm = mags.map(m => Math.min(1, m / top));
+  }
+  const hs = U.table.harm;
   G.well(r.x, r.y, r.w, bh, 'well');
   hs.forEach((v, k) => { G.fill(r.x + k * bw + 1, r.y + bh - v * (bh - 2) - 1, bw - 2, v * (bh - 2), k % 2 ? 'opTABLE' : 'plus'); });
   K.region(r.x, r.y, r.w, bh, { id: 'tb.harm', cursor: 'ns', tip: 'Draw the harmonics (1 to 16); the frame is built from them as you draw',
     down: (mx, my) => setH(mx, my), move: (mx, my) => setH(mx, my) });
   function setH(mx, my) { const k = clamp(Math.floor((mx - r.x) / bw), 0, n - 1); hs[k] = clamp((r.y + bh - my) / bh, 0, 1); const st = editable(sets()[U.table.set]); writeFrame(st, U.table.frame, build(hs)); }
-  K.button('tb.hclr', r.x, r.y + bh + 6, r.w / 2 - 3, 20, { icon: 'init', label: 'CLEAR', tip: 'Back to just the fundamental', click: () => { hs.fill(0); hs[0] = 1; } });
+  K.button('tb.hclr', r.x, r.y + bh + 6, r.w / 2 - 3, 20, { icon: 'init', label: 'CLEAR', tip: 'Back to just the fundamental', click: () => { hs.fill(0); hs[0] = 1; const st = editable(sets()[U.table.set]); writeFrame(st, U.table.frame, build(hs)); } });
   K.button('tb.hsaw', r.x + r.w / 2 + 3, r.y + bh + 6, r.w / 2 - 3, 20, { label: '1/N', tip: 'Every harmonic at 1/n: a saw', click: () => { hs.forEach((_, k) => { hs[k] = 1 / (k + 1); }); const st = editable(sets()[U.table.set]); writeFrame(st, U.table.frame, build(hs)); } });
 }
 function build(hs) { const f = new Float32Array(256); let m = 0; for (let i = 0; i < 256; ++i) { let s = 0; hs.forEach((a, k) => { s += a * Math.sin((k + 1) * i / 256 * 2 * Math.PI); }); f[i] = s; m = Math.max(m, Math.abs(s)); } return m ? f.map(v => v / m) : f; }

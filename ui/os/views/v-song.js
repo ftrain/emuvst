@@ -16,8 +16,8 @@ function draw(r) {
   const hy = r.y + 4;
   K.seg('song.tool', r.x + 120, hy, 150, 18, { opts: [{ label: 'DRAW', icon: 'pencil', tip: 'Click empty space to place a pattern; click a clip to remove it' }, { label: 'SELECT', icon: 'hand', tip: 'Drag clips to move them; click a clip to pick its pattern' }], get: () => U.song.tool, set: v => { U.song.tool = v; } });
   K.seg('song.zoom', r.x + 278, hy, 120, 18, { opts: [{ label: '1x', tip: 'Zoom out' }, { label: '2x', tip: 'Zoom in' }, { label: '4x', tip: 'Zoom in more' }], get: () => U.song.zoom, set: v => { U.song.zoom = v; } });
-  K.field('song.l0', r.x + 410, hy, 100, 18, { label: 'LOOP', get: () => s.loop[0] + 1, set: v => { s.loop[0] = Math.min(v - 1, s.loop[1] - 1); }, min: 1, max: 256, def: 1, tip: 'Where the song starts and loops from (bar)' });
-  K.field('song.l1', r.x + 516, hy, 74, 18, { label: 'TO', get: () => s.loop[1], set: v => { s.loop[1] = Math.max(v, s.loop[0] + 1); }, min: 1, max: 256, def: 16, tip: 'Where the song loops back (bar)' });
+  K.field('song.l0', r.x + 410, hy, 100, 18, { label: 'LOOP', lc: 'g11', get: () => s.loop[0] + 1, set: v => { s.loop[0] = Math.min(v - 1, s.loop[1] - 1); }, min: 1, max: 256, def: 1, tip: 'Where the song starts and loops from (bar)' });
+  K.field('song.l1', r.x + 516, hy, 74, 18, { label: 'TO', lc: 'g11', get: () => s.loop[1], set: v => { s.loop[1] = Math.max(v, s.loop[0] + 1); }, min: 1, max: 256, def: 16, tip: 'Where the song loops back (bar)' });
   K.button('song.fit', r.x + 596, hy, 54, 18, { label: 'FIT', icon: 'loop', tip: 'Loop the whole arrangement', click: () => { const end = Math.max(1, ...s.clips.map(cl => cl.bar + cl.len)); s.loop = [0, end]; } });
   K.button('song.clear', r.x + r.w - 96, hy, 90, 18, { icon: 'init', label: 'CLEAR', tip: 'Init the arrangement: remove every clip (undo brings them back)', click: () => K.confirm('CLEAR THE ARRANGEMENT', 'Remove every clip from the song? Undo brings them back.', 'CLEAR', () => { s.clips = []; }) });
   // ---- the pattern bank of the selected track: what DRAW places
