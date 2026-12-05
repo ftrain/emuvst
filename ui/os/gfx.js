@@ -130,9 +130,9 @@ G.FONTS = {
   big: { css: '22px "Departure Mono", monospace', size: 22, cap: 16 },
   small: { css: '8px "Silkscreen", monospace', size: 8, cap: 5 },
   label: { css: '8px "Silkscreen", monospace', size: 8, cap: 5 },
-  title: { css: '600 16px "Pixelify Sans", sans-serif', size: 16, cap: 11 },
-  head: { css: '600 13px "Pixelify Sans", sans-serif', size: 13, cap: 9 },
-  logo: { css: '700 20px "Pixelify Sans", sans-serif', size: 20, cap: 14 },
+  title: { css: '16px "Silkscreen", monospace', size: 16, cap: 11 },
+  head: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  logo: { css: '700 16px "Pixelify Sans", sans-serif', size: 16, cap: 11 },
 };
 const TW = new Map();
 G.measure = null; // tests put an exact measurer here (from the font files)

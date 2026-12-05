@@ -53,7 +53,7 @@ function raster(w, h) {
   const r = {
     w, h, px,
     rect: (x, y, rw, rh, c) => { x = Math.round(x); y = Math.round(y); rw = Math.round(rw); rh = Math.round(rh); for (let j = Math.max(0, y); j < Math.min(h, y + rh); ++j) px.fill(c, j * w + Math.max(0, x), j * w + Math.min(w, x + rw)); },
-    text: (x, y, s, c, sc = 1) => { for (const ch of String(s).toUpperCase()) { const gl = FONT[ch] || FONT[ch.toUpperCase()] || FONT['?']; for (let j = 0; j < 7; ++j) for (let i = 0; i < 5; ++i) if (gl[j] & (16 >> i)) r.rect(x + i * sc, y + j * sc, sc, sc, c); x += 6 * sc; } return x; },
+    text: (x, y, s, c, sc = 1, lean = 0) => { for (const ch of String(s).toUpperCase()) { const gl = FONT[ch] || FONT[ch.toUpperCase()] || FONT['?']; for (let j = 0; j < 7; ++j) for (let i = 0; i < 5; ++i) if (gl[j] & (16 >> i)) r.rect(x + i * sc + Math.round((6 - j) * lean), y + j * sc, sc, sc, c); x += 6 * sc; } return x; },
   };
   return r;
 }
@@ -82,7 +82,7 @@ P.picture = (song, M, opts = {}) => {
   // the name, lettered by hand: a little lean and wobble
   const name = String(song.name || 'UNTITLED').toUpperCase().slice(0, 13);
   let x = lx + 10; const sc = name.length > 10 ? 2 : 3;
-  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 16 + dy, ch, 7, sc); x += 6 * sc + ((i * 3) % 2); });
+  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 16 + dy, ch, 7, sc, sc / 3); x += 6 * sc + ((i * 3) % 2); });
   // the facts
   const keyName = (M.NOTE_NAMES || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
   const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);

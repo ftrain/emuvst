@@ -266,8 +266,8 @@ K.slider = (id, x, y, w, h, o) => {
   if (o.min < 0) { const z = sx + 1 + (sw - 2) * (-o.min / (o.max - o.min)), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), 6, c); G.fill(z, ty - 1, 1, 10, 'ink'); }
   else G.fill(sx + 1, ty + 1, (sw - 2) * f, 6, c);
   // the knob: a little bevelled cap
-  const kx = sx + (sw - 2) * f - 3;
-  G.bevel(kx, y + Math.round(h / 2) - 7, 8, 14, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(kx - 1, y + Math.round(h / 2) - 8, 10, 16, 'ink');
+  const kh = Math.min(14, h - 2), kx = sx + (sw - 2) * f - 3, ky = y + Math.round((h - kh) / 2);
+  G.bevel(kx, ky, 8, kh, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(kx - 1, ky - 1, 10, kh + 2, 'ink');
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
   return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: o.tip || o.label, kind: 'slider', get: o.get,

@@ -84,7 +84,7 @@ function cell(t, i, P, x, y, w, h) {
   else G.fill(x + 1, y + 1, (w - 2) * f, h - 2, col);
   const tgt = U.perform.targets[param];
   if (tgt != null) { const tf = clamp((tgt - P.min) / (P.max - P.min), 0, 1); G.fill(x + 1 + (w - 4) * tf, y - 1, 3, h + 2, 'amber'); }
-  if (w > 34) K.label(id + '.v', x + 3, y + h / 2, w - 6, String(Math.round(tgt != null ? tgt : v)), f > 0.5 ? 'ink' : 'wellText', 'small', 'right');
+  if (w > 34) { const vs = String(Math.round(tgt != null ? tgt : v)); K.label(id + '.vs', x + 4, y + h / 2 + 1, w - 6, vs, 'black', 'small', 'right'); K.label(id + '.v', x + 3, y + h / 2, w - 6, vs, 'white', 'small', 'right'); }
   const local = { get: () => P.get(t), set: v2 => P.set(t, v2) };
   const val = mx => clamp(Math.round(P.min + (mx - x) / w * (P.max - P.min)), P.min, P.max);
   K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', tip: `${t.name} ${P.tip}. Drag; it moves ${smoothNow() === 'JUMP' ? 'at once' : 'smoothly over ' + smoothNow()} (shift: at once). Double-click resets`,

@@ -33,7 +33,7 @@ function genres() {
     const per = {}; out.forEach(g => { (per[g.family] = per[g.family] || []).push(g); });
     famList.forEach((f, fi) => {
       const arm = fi / famList.length * Math.PI * 2, list2 = per[f];
-      list2.forEach((g, k) => { const t = (k + 1) / (list2.length + 1), r = 0.08 + 0.38 * Math.sqrt(t), a = arm + t * 2.4 + Math.sin(k * 12.9898) * 0.08; g.nx = 0.5 + Math.cos(a) * r; g.ny = 0.5 + Math.sin(a) * r; });
+      list2.forEach((g, k) => { const t = (k + 1) / (list2.length + 1), r = 0.08 + 0.38 * Math.sqrt(t), a = arm + t * 2.4 + Math.sin(k * 12.9898) * 0.16, j = 1 + Math.sin(k * 78.233) * 0.07; g.nx = 0.5 + Math.cos(a) * r * j; g.ny = 0.5 + Math.sin(a) * r * j; });
     });
   }
   byName = new Map(out.map(g => [g.name, g]));
@@ -86,7 +86,8 @@ function map(list, x, y, w, h) {
   const cent = {}; for (const g of list) { const c2 = cent[g.family] = cent[g.family] || { x: 0, y: 0, n: 0 }; c2.x += g.nx; c2.y += g.ny; c2.n++; }
   for (const [f, c2] of Object.entries(cent)) {
     const cx = sx(c2.x / c2.n), cy = sy(c2.y / c2.n), rad = Math.max(16, Math.sqrt(c2.n) * 9 * v.z);
-    for (let ring = 3; ring >= 1; --ring) { const rr = rad * ring / 3; G.alpha(0.10); G.dither(cx - rr, cy - rr * 0.7, rr * 2, rr * 1.4, famCol(f) + (G.C[famCol(f) + 'd'] ? 'd' : ''), null); }
+    const nc = famCol(f) + (G.C[famCol(f) + 'd'] ? 'd' : '');
+    for (let ring = 3; ring >= 1; --ring) { const rr = rad * ring / 3; G.alpha(0.13); for (let dy = -rr * 0.7; dy < rr * 0.7; dy += 2) { const hw = rr * Math.sqrt(Math.max(0, 1 - (dy / (rr * 0.7)) ** 2)); G.dither(cx - hw, cy + dy, hw * 2, 2, nc, null); } }
     G.alpha(1);
     if (v.z < 3 && c2.n > 2) K.elide('bd.fam' + f, cx - 60, cy - rad * 0.7 - 6, 120, f, 'g6', 'small', 'center');
   }

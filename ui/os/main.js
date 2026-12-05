@@ -12,7 +12,7 @@ G.setup(cv);
 function titleBar() {
   G.fill(0, 0, W, 26, 'g2'); G.fill(0, 26, W, 1, 'black'); G.fill(0, 0, W, 1, 'g4');
   for (let i = 0; i < 8; ++i) G.fill(8 + i * 3, 6, 2, 14, G.TRACK[i]);
-  K.label('logo', 36, 14, 118, 'STELLATE 88', 'white', 'title');
+  K.label('logo', 36, 14, 118, 'STELLATE 88', 'white', 'logo');
   let x = 160;
   const room = W - x - 4, labels = V.pages.map(p => p.name), need = labels.reduce((a, s) => a + G.tw(s, 'ui') + 30, 0), pad = Math.max(0, (room - need) / V.pages.length);
   V.pages.forEach(p => {
@@ -155,7 +155,7 @@ function statusBar() {
   G.fill(0, 622, W, 18, 'g13'); G.fill(0, 622, W, 1, 'black');
   const fresh = K.now() - K.toast.t < 3500;
   const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88 · point at anything to learn what it does · double-click a value to reset it');
-  K.label('status', 8, 631, W - 200, s, fresh ? 'recDk' : 'ink', 'ui');
+  K.elide('status', 8, 631, W - 200, s, fresh ? 'recDk' : 'ink', 'ui');
   const m = M.meters ? M.meters[8] : 0;
   K.label('status.out', W - 168, 631, 30, 'OUT', 'g4', 'small');
   for (let i = 0; i < 24; ++i) G.fill(W - 136 + i * 5.5, 626, 4, 10, i / 24 < m * 1.1 ? (i > 20 ? 'rec' : i > 16 ? 'amber' : 'play') : 'g11');
@@ -261,6 +261,11 @@ V.ready = (async () => {
   G.resetMeasure();
   return true;
 })();
-V.ready.then(() => requestAnimationFrame(frame));
+V.ready.then(() => {
+  // ?tracks=N: try the screen with N tracks (for looking at the layouts)
+  const want = typeof location !== 'undefined' && /[?&]tracks=(\d+)/.exec(location.search || '');
+  if (want) { const n = K.clamp(+want[1], 1, 16); while (M.song.tracks.length < n) V.addTrack({ name: 'TRACK ' + (M.song.tracks.length + 1), mode: M.song.tracks.length % 3 === 2 ? 3 : M.song.tracks.length % 3 }); while (M.song.tracks.length > n) V.removeTrack(M.song.tracks.length - 1); V.selectTrack(0); V.resetHistory(); }
+  requestAnimationFrame(frame);
+});
 window.STELLATE88_UI = { U, V, K, G, D, L, P, draw };
 })();
