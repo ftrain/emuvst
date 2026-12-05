@@ -405,3 +405,19 @@ interpolates. I really would love the ability to have a 3D wavetable cube -- X, 
 - The engine reports the live position of each track's first TABLE operator in status (`tablePos[t] = [x, y, z]`).
 - The TABLE page shows the set as a waterfall of frames in 3D with the interpolated wave at the live position, and a
   cube view you rotate by dragging, the lattice of frames at its points and the moving point inside it.
+
+### Automorph as a gesture, and simpler operators
+
+Paul: *"The wavetable automorph is a little confusing, think about ways to simplify it. The whole operator idea is
+complex. I was thinking more like I am looking at one and I go 'automorph to frame 6' or I hit automorph and my
+pointer changes to a bullseye and i click on the target."*
+
+- AUTOMORPH is a tool, not a form. Press it and the pointer becomes a bullseye; click a frame (in the strip, the
+  waterfall or the cube) and the operator morphs from where it is to there. Each further click adds a leg; the path is
+  drawn on the frames and the cube as a dotted line with the time on each leg, which you drag to lengthen or shorten
+  (snapping to beats when synced). Escape or a click on AUTOMORPH again ends the tool; a click on the path's last
+  point removes it. One menu holds what's left: ONCE, LOOP, BACK AND FORTH.
+- A frame's own pop-up menu offers MORPH TO HERE.
+- The operator page shows each operator first as one simple card: its kind as a coloured icon, its one most
+  important control (the wave, the sample, the table, the word, the drum), its level and its envelope. The rest of
+  its controls open under MORE. The algorithm is shown as a small picture you click to choose from all twelve.
