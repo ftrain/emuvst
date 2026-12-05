@@ -117,6 +117,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         r.set("rec", rec != 0);
         r.set("metro", metro != 0);
         r.set("quant", quant);
+        r.set("songVersion", 3); // the song versions the engine reads (3: scenes, sections, progs, pattern mangles and lanes)
         r.set("maxTracks", numTracks);
         r.set("sampleRate", eng->sampleRate());
         return r;
@@ -180,12 +181,16 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const int n = std::min(int(a[1].size()), 64);
         if (n == 0) return false;
         command({ C::MotionBegin, p, play, n });
-        double t0 = a[1][0]["t"].num(0), last = 0;
+        // a point is {t (steps), v}, or [ms, v] as the screen captures it (ms into steps at the song's tempo)
+        const double msPerStep = 60000.0 / std::clamp(doc["bpm"].num(120), 20.0, 300.0) / 4;
+        auto tOf = [&](const Json& pt) { return pt.isArray() ? pt[0].num(0) / msPerStep : pt["t"].num(0); };
+        auto vOf = [&](const Json& pt) { return pt.isArray() ? pt[1].num(0) : pt["v"].num(0); };
+        double t0 = tOf(a[1][0]), last = 0;
         for (int i = 0; i < n; ++i) {
             const Json& pt = a[1][size_t(i)];
-            last = std::max(last, std::clamp(pt["t"].num(0) - t0, 0.0, 4096.0)); // times from the first, never back
+            last = std::max(last, std::clamp(tOf(pt) - t0, 0.0, 4096.0)); // times from the first, never back
             C c { C::MotionPoint, p, i, int(std::lround(last * 1000)) };
-            c.x = float(pt["v"].num(0));
+            c.x = float(vOf(pt));
             command(c);
         }
         command({ C::MotionGo, p });
@@ -193,7 +198,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     }
     if (cmd == "motionStop") { command({ C::MotionStop, a[0].isString() ? paramIndex(a[0].str()) : I(0, -1) }); return true; }
     if (cmd == "recordLane") return recordLane(I(0), I(1), a[2], a[3], a[4]);
-    if (cmd == "render") return render(I(0), I(1), I(2, 0)); // {len, notes}: the screen's ghost notes
+    if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
     if (cmd == "adoptFollow") return adoptFollow(migrateSong(a[0].isString() ? Json::parse(a[0].str()) : a[0])); // (a song in, as v3, following where it can)
     if (cmd == "spell") { // (chord, prev notes?, low?) -> notes, the bass first
         Chord c;

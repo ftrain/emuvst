@@ -21,6 +21,11 @@ upgrades every part:
 The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
 (section 7), so there is one engine. `ui/engine.js` is retired when the WebAssembly backend works.
 
+### The operating system
+
+The screen's system software is **Stellate DMAOS**, the Stellate Digital Musical Audio Operating System (Paul,
+2026-12-05). Today it is JavaScript drawing on a canvas (ui/os/), in a web view in the plugin and in a browser.
+
 ## 1. The song (JSON, version 2)
 
 `ui/model.js` holds the constructors and defaults; `src/stellate88/Model.cpp` reads the same JSON
@@ -576,3 +581,54 @@ scene.prog = id            // the chords under that scene, looped over its bars;
   ii V I, the 12-bar blues, Andalusian, ...).
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
+
+## 12. Round 5: the silicon (ISD-88 rev B, DSP-88 reverbs, MXA-88)
+
+Paul: *"take a look at our core audio chips. Should we get some hardware engineers in there to optimize them and make
+them a lot smarter? Nothing is better than working at the hardware level to make everything mix beautifully and work
+perfectly... They don't have to just be 'SID+' they can use anything."* Then: *"Bring in those engineers and get
+everything great."*
+
+**ISD-88 rev B (the voice):** voice cards (each voice slot has its own deterministic tolerances: tuning, filter
+cutoff and resonance, envelope speed, drift, like a Prophet-5's); zero-delay-feedback (topology-preserving) filters
+for every filter mode, stable under audio-rate modulation; antiderivative anti-aliasing or oversampling on every
+nonlinearity (drive, grit, crush, fold, FM feedback) and band-limited edges everywhere; a SIMD voice engine
+(structure-of-arrays, 4-8 voices per instruction on NEON/SSE and WebAssembly SIMD); stealing by audibility with
+crossfaded steals; denormal and DC safety everywhere.
+
+**DSP-88 (the effects):** algorithmic reverbs in the manner of the early-80s digital reverbs (feedback delay
+networks with modulated delays, damping and diffusion); echoes with tape wow, flutter and saturation.
+
+**MXA-88, the mix arbiter (a new chip):** each track reports its energy in bands; the mixer clears space the way an
+engineer would: frequency-selective ducking (the kick dips only the bass's sub band; a singing voice dips the pads'
+presence band a little), mono below about 120 Hz, gain compensation for drive and resonance so levels hold, presets
+levelled to a common loudness; a master section with gentle multiband glue, tape-style bus saturation, an
+oversampled true-peak limiter and a loudness meter; dithered, noise-shaped DAC output at low bit depths. Every
+arbiter move is on by default at a gentle setting, can be turned off per track, and is shown on the MIX page.
+
+**Proof:** a measurement suite (aliasing, THD, CPU per voice, LUFS, voice-to-voice spread, before and after) and
+golden renders: every preset and demo song rendered and hashed, so no change to the sound is ever silent.
+
+### Every pitched track follows the chords
+
+Paul: *"Do things follow the chords? I just changed them and nothing seemed to change."* They didn't: only tracks
+with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes played as written.
+
+- `track.follow`: OFF | DEGREE (move notes by scale degree, keeping them in the mode, the default for pitched
+  tracks) | SEMITONE (move by the chord root's interval, for riffs that keep their shape) | CHORD TONES (snap each
+  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow.
+- Notes in a pattern are written against the scene's **home chord** (the first chord of its sequence, shown at the
+  left of the piano roll); as the chord changes, the engine moves them. The piano roll shows the written notes and,
+  as ghosts, what actually sounds under the current chords (the engine's render, as with mangles).
+- The band composer writes its patterns against the home chord with `follow` set, so changing a built song's chords
+  re-harmonises every part. RIVER and the demo songs are migrated the same way.
+- Changing a chord is heard at once, from the next beat.
+
+## 13. Later: DMAOS on a virtual 68000 (queued; not started)
+
+Paul asked what it would take to run DMAOS "natively" on a 68000; he wants it, after the current rounds are merged and
+stable ("Absolutely wait"). The plan: a virtual 68000/68030 (Moira or Musashi, licence to check) in the plugin and in
+WebAssembly; the chips as memory-mapped peripherals, with a SEQ-88 sequencer chip the OS feeds by DMA (hence the name);
+a VDP-88 framebuffer (1024x640x8) with a blitter; DMAOS ported to C/asm with a m68k-elf toolchain into a ROM. Staged:
+(1) a boot ROM that opens a floppy, plays it and shows PERFORM, behind a "boot from ROM" setting; (2) page by page with
+the command-graph fuzzer checking the ROM against the JavaScript DMAOS; (3) retire the web view.

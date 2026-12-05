@@ -69,7 +69,30 @@ void writeWav(const std::string& path, const std::vector<float>& s) {
 }
 } // namespace
 
+#include "../src/stellate88/Files.h"
+#include <fstream>
+#include <iterator>
+// the floppy export's write path (the plugin's exportFile, without its dialog): base64 in, the same bytes on disk
+static void testExportWrite() {
+    const std::vector<uint8_t> png = { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 255, 0, 61 };
+    static const char* A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string b64;
+    for (size_t i = 0; i < png.size(); i += 3) {
+        uint32_t v = uint32_t(png[i]) << 16 | (i + 1 < png.size() ? uint32_t(png[i + 1]) << 8 : 0) | (i + 2 < png.size() ? png[i + 2] : 0);
+        b64 += A[(v >> 18) & 63]; b64 += A[(v >> 12) & 63]; b64 += i + 1 < png.size() ? A[(v >> 6) & 63] : '='; b64 += i + 2 < png.size() ? A[v & 63] : '=';
+    }
+    const std::string path = "s88_export_test.png";
+    check(s88::writeBase64File(path, b64), "export: the file is written");
+    std::ifstream in(path, std::ios::binary);
+    std::vector<uint8_t> back((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    check(back == png, "export: the bytes on disk are the PNG's");
+    check(!s88::writeBase64File(path, "not base64!"), "export: not base64 is refused");
+    check(!s88::writeBase64File("/no/such/dir/x.png", b64), "export: an unwritable place is refused, not reported written");
+    std::remove(path.c_str());
+}
+
 int main() {
+    testExportWrite();
     const std::string ui = S88_UI_DIR;
     if (const char* dump = std::getenv("S88_DUMP_TABLES")) { // the tables model.js mirrors, as JSON
         std::ofstream(std::string(dump) + "/mangles.json") << manglesTableJson();

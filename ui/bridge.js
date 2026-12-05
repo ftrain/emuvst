@@ -27,10 +27,11 @@
 //   launchScene(id or index) -> bool                 song v3: the scene's patterns (its rests silent) from the next bar, then it loops
 //   locate(section index | {bar}) -> bool            the song from there (now when playing, from PLAY when stopped)
 //   loopScene(on)                                    on: loop the scene playing (from the bar); off: back to the song, where it is
-//   motion(param, [{t (steps), v}], 'ONCE'|'LOOP'|'PINGPONG')   a perform gesture played in musical time (until motionStop)
+//   motion(param, points, 'ONCE'|'LOOP'|'PINGPONG')  a perform gesture played in musical time (until motionStop); a point
+//                                                    is {t (steps), v} or [ms, v] (as captured: ms at the song's tempo)
 //   motionStop(param)                                (param -1: every motion)
 //   recordLane(t, p, dst, vals, play) -> op          the op that writes a lane into pattern p ({op:'set'|'splice', path, ...})
-//   render(t, p, bars?) -> {len, notes}              what pattern p plays from its launch, mangles and lanes included: the same
+//   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
@@ -93,7 +94,7 @@
 //   M.locate(sectionOrBar) M.loopScene(on)   the song from a section ({bar: n} for a bar); loop the scene playing, or back to the song
 //   M.motion(param, points, play) M.motionStop(param)   a perform gesture in musical time (points [{t: steps, v}])
 //   M.recordLane(t, p, dst, vals, play) -> op   the op writing a lane (applied with M.applyOp when the screen has one, else here)
-//   M.render(t, p, bars?) -> {len, notes}       the pattern's output (ghost notes)     M.spell(chord, prev, low) -> notes
+//   M.render(t, p, bars?) -> [notes]            the pattern's output (ghost notes)     M.spell(chord, prev, low) -> notes
 //   M.captureScene()       the patterns and mutes playing now as a new scene
 //   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
 //   M.stutter(on, len?, mix?)       hold: on true, let go: on false
@@ -142,21 +143,22 @@ M.call = call;
 
 // ------------------------------------------------------------------ the song
 let commitTimer = null, lastCommit = 0, songVersion = -1, samplesVersion = -1;
-// GROOVE mangles name a genre; the engine plays its drum lanes, written into p.lanes from the Stellate genres here
-function fillGrooves(s) {
-  const B = M.band;
-  if (!B || !B.genre) return;
-  for (const t of s.tracks) for (const m of t.mangles || []) {
-    if (m.type !== 'GROOVE' || !m.p) continue;
-    const name = m.p.genre || m.p.text;
-    if (!name || m.p.lanesOf === name) continue;
-    const g = B.genre(name);
-    if (!g || !g.drums) continue;
-    m.p.lanes = typeof g.drums === 'string' ? g.drums : Object.entries(g.drums).map(([L, steps]) => L + steps).join('');
-    m.p.lanesOf = name;
-  }
+// GROOVE mangles name a genre; the engine plays its drum lanes, written into p.lanes from the Stellate genres as the
+// song is sent (never into the song itself: the screen's song changes only by its ops)
+const lanesCache = new Map();
+function lanesOf(name) {
+  const B = M.band; if (!B || !B.genre || !name) return null;
+  if (!lanesCache.has(name)) { const g = B.genre(name); lanesCache.set(name, g && g.drums ? (typeof g.drums === 'string' ? g.drums : Object.entries(g.drums).map(([L, steps]) => L + steps).join('')) : null); }
+  return lanesCache.get(name);
 }
-const sendSong = () => { commitTimer = null; lastCommit = performance.now(); fillGrooves(M.song); call('setSong', JSON.stringify(M.song)); };
+const withGrooves = (k, v) => {
+  if (v && v.type === 'GROOVE' && v.p && typeof v.p === 'object' && !Array.isArray(v)) { const name = v.p.genre || v.p.text, lanes = lanesOf(name); if (lanes) return Object.assign({}, v, { p: Object.assign({}, v.p, { lanes, lanesOf: name }) }); }
+  return v;
+};
+// a version 3 song goes to an engine that reads only version 2 as its version 2 projection (the screen's schema has it)
+M.songForEngine = () => { const S = window.S88Schema, v3 = M.song && M.song.v >= 3 && S && S.toV2 && !M.engineV3; return JSON.stringify(v3 ? S.toV2(M.song) : M.song, withGrooves); };
+const sendSong = () => { commitTimer = null; lastCommit = performance.now(); call('setSong', M.songForEngine()); };
+M.flush = () => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } };
 M.commit = () => {
   if (commitTimer) return;
   const wait = Math.max(0, 50 - (performance.now() - lastCommit));
@@ -166,8 +168,11 @@ const loadSong = M.loadSong, newSong = M.newSong;
 M.loadSong = json => { loadSong(json); M.commit(); };
 M.newSong = () => { newSong(); M.commit(); return M.song; };
 M.songJSON = () => JSON.stringify(M.song);
-async function fetchSong() {
-  loadSong(await call('getSong'));
+// the engine's song (recorded notes, slices to a kit): to the screen's kernel as ops when it is there
+async function fetchSong(why) {
+  const json = await call('getSong');
+  if (M.onEngineSong && M.song) { M.onEngineSong(typeof json === 'string' ? JSON.parse(json) : json, why); return; }
+  loadSong(json);
   M.onSongChanged && M.onSongChanged(M.song);
 }
 
@@ -177,6 +182,7 @@ M.meters = new Float32Array(MAXT + 1);
 M.masterMeter = 0;
 M.activity = Array.from({ length: MAXT }, () => new Float32Array(8));
 M.pool = new Int32Array(MAXT);
+M.playSteps = new Int32Array(MAXT).fill(-1);
 M.POOL = 128;
 M.speechNow = { f1: 500, f2: 1500, k: '', t: -1, word: '' };
 M.singer = 0; M.glfo = 0;
@@ -197,13 +203,21 @@ let fill = false, modWheel = 0;
 Object.defineProperty(M, 'fill', { get: () => fill, set: v => { fill = !!v; call('fill', fill); } });
 Object.defineProperty(M, 'modWheel', { get: () => modWheel, set: v => { modWheel = v; call('modWheel', v); } });
 
-function applyParams(p) { // host automation and perform ramps, written into the song in place
+// where a host parameter lives in the song, as a path (a drum track's patch-level ones are its patch's, as paramSet has it)
+const paramPath = (s, i) => { const q = M.PARAMS[i]; return (q.track != null ? ['tracks', q.track] : []).concat(q.at); };
+function applyParams(p) { // host automation and perform ramps: ops for the screen's kernel (no undo step), or in place
   const s = M.song; if (!s || !p) return;
+  const ops = [];
   for (let i = 0; i < p.length && i < M.NUM_PARAMS; ++i) {
     const q = M.PARAMS[i];
     if (q.track != null && !s.tracks[q.track]) continue;
-    if (M.paramGet(s, i) !== p[i]) M.paramSet(s, i, p[i]);
+    if (M.paramGet(s, i) === p[i]) continue;
+    const path = paramPath(s, i); let o = s, ok = true;
+    for (let k = 0; k < path.length - 1; ++k) { o = o == null ? null : o[path[k]]; if (o == null || typeof o !== 'object') { ok = false; break; } }
+    if (ok) ops.push({ op: 'set', path, value: p[i] });
   }
+  if (!ops.length) return;
+  if (M.onEngineOps) M.onEngineOps(ops); else for (const op of ops) { let o = s; for (let k = 0; k < op.path.length - 1; ++k) o = o[op.path[k]]; o[op.path[op.path.length - 1]] = op.value; }
 }
 
 function onStatus(raw) {
@@ -220,11 +234,13 @@ function onStatus(raw) {
   fill = st.fill;
   Object.assign(M.speechNow, st.speechNow);
   M.singer = Math.max(0, Math.min(1, (st.speechNow.f1 - 250) / 500)) * 2 - 1;
-  if (M.song) M.song.tracks.forEach((tr, t) => {
-    if (t >= n) return;
-    tr.playStep = st.playStep[t] >= 0 ? st.playStep[t] : undefined;
-    if (st.cur[t] !== tr.cur && tr.patterns[st.cur[t]]) tr.cur = st.cur[t];
-  });
+  // where each track's pattern is (not the song's: M.playSteps), and the pattern the engine plays (the song's, as an op)
+  for (let t = 0; t < MAXT; ++t) M.playSteps[t] = t < n && st.playStep[t] >= 0 ? st.playStep[t] : -1;
+  if (M.song) {
+    const ops = [];
+    M.song.tracks.forEach((tr, t) => { if (t < n && st.cur[t] !== tr.cur && tr.patterns[st.cur[t]]) ops.push({ op: 'set', path: ['tracks', t, 'cur'], value: st.cur[t] }); });
+    if (ops.length) { if (M.onEngineOps) M.onEngineOps(ops); else ops.forEach(op => { M.song.tracks[op.path[1]].cur = op.value; }); }
+  }
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
   M.scenePending = st.scenePending;
@@ -232,7 +248,7 @@ function onStatus(raw) {
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;
   if (st.tape) { M.tape.envelope = Float32Array.from(st.tape); M.tape.secs = st.tapeSecs; M.tape.len = Math.round(st.tapeSecs * M.sampleRate()); }
   applyParams(st.params);
-  if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong().then(() => { M.onRecord && M.onRecord(); });
+  if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong('RECORDED').then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
   samplesVersion = st.samplesVersion;
@@ -291,7 +307,7 @@ M.queuePattern = (t, p) => {
 // ------------------------------------------------------------------ scenes and perform
 M.launchScene = i => { // song v3: by id or index; the engine plays the scene from the bar and loops it
   const s = M.song, sc = typeof i === 'string' ? (s.scenes || []).find(x => x.id === i) : s.scenes[i]; if (!sc) return;
-  if (commitTimer) { clearTimeout(commitTimer); sendSong(); } // edits first, so the engine has the scene
+  M.flush(); // edits first, so the engine has the scene
   if (sc.on) (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; }); // (a version 2 scene)
   if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && p >= 0 && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
   s.curScene = sc.id != null ? sc.id : i;
@@ -302,7 +318,7 @@ M.locate = x => { T.mode = 'SONG'; return call('locate', x); };
 M.loopScene = on => { T.mode = on ? 'PATTERN' : 'SONG'; return call('loopScene', !!on); };
 M.motion = (param, points, play = 'ONCE') => call('motion', param, points, play);
 M.motionStop = param => call('motionStop', param == null ? -1 : param);
-M.render = async (t, p, bars = 0) => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } return call('render', t, p, bars); };
+M.render = async (t, p, bars = 0) => { M.flush(); return call('render', t, p, bars); };
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;
@@ -391,7 +407,7 @@ M.moveTrack = (from, to) => {
 
 // ------------------------------------------------------------------ mangles: bake (the old name: song v3 has render, and no write-back)
 M.bake = async (t, p, replace) => {
-  if (commitTimer) { clearTimeout(commitTimer); sendSong(); }
+  M.flush();
   const notes = await call('bake', t, p);
   if (!Array.isArray(notes)) return null;
   const pl = M.song.tracks[t].patterns[p].len, last = notes.reduce((a, n) => Math.max(a, n.s + 1), 0);
@@ -416,7 +432,7 @@ M.tapeEnvelope = cols => { // the 256 peaks the engine sends, resampled to cols
   return out;
 };
 M.chop = async (si, how) => { const sl = await call('chop', si, how); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
-M.slicesToKit = async (t, si) => { const ok = await call('slicesToKit', t, si); if (ok) await fetchSong(); return ok; };
+M.slicesToKit = async (t, si) => { M.flush(); const ok = await call('slicesToKit', t, si); if (ok) await fetchSong('SLICES TO KIT'); return ok; };
 M.importSample = async (arrayBuffer, name) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0) await refreshSamples(); return i; };
 
 // ------------------------------------------------------------------ the library and files
@@ -439,6 +455,7 @@ M.ready = (async () => {
   if (settings.sampleRate) rate = settings.sampleRate;
   selected = settings.selected | 0;
   M.pluginSettings = settings;
+  M.engineV3 = (settings.songVersion | 0) >= 3; // the engine reads version 3 songs itself
   await fetchSong();
   await refreshSamples();
   M.libraryLoaded = true;

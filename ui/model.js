@@ -425,6 +425,10 @@ M.chordName = (c, key, scale) => { const p = M.chordPcs(c, key, scale); if (!p) 
 // the notes of a chord: the bass at or above `low`, then the other tones above it, each nearest the previous chord's upper
 // notes (smooth voice leading), or with none in close position from the tone after the bass. [bass, ...upper]
 M.spellChord = (c, prev = [], low = 48, key, scale) => {
+  if (prev && !Array.isArray(prev) && typeof prev === 'object') { // (chord, song, near): the screen's way, voiced around `near`
+    const s = prev, near = typeof low === 'number' ? low : 60;
+    return M.spellChord(c, [near], Math.max(24, Math.round(near) - 19), s.key || 0, s.scale || 'MAJOR');
+  }
   const p = c && c.tones && c.root != null && !c.deg && !c.q ? c : M.chordPcs(c, key, scale);
   if (!p) return [];
   low = clamp(low | 0, 0, 115);
@@ -449,6 +453,10 @@ M.PROG_LIBRARY = [
   seq('PACHELBEL', 'I V vi iii IV I IV V', 2), seq('i iv v i', 'i iv v i'), seq('I IV', 'I IV'), seq('i VI III VII', 'i VI III VII'),
   seq('I bVII IV I', 'I bVII IV I'), seq('ii V I vi', 'ii:M7 V:7 I:MAJ7 vi:M7'), seq('i bVI bVII i', 'i bVI bVII i'), seq('I iii IV iv', 'I iii IV iv'),
 ];
+// the library as the screen's chord editor reads it ({name, text, bars} and the chords themselves)
+const libraryEntry = q => { const beats = (q.chords[0] && q.chords[0].beats) || 4; return Object.assign({}, q, { bars: beats / 4,
+  text: q.chords.map(c => (['MIN', 'M7', 'M6', 'MIN9', 'DIM', 'M7B5'].includes(c.q) ? c.deg.toLowerCase() : c.deg) + ({ 7: '7', MAJ7: 'maj7', M7: '7', 9: '9', MIN9: '9', DIM: 'o', M7B5: 'o7' }[c.q] || '')).join(' ') }); };
+Object.defineProperty(M, 'CHORD_LIBRARY', { get: () => M.PROG_LIBRARY.map(libraryEntry), enumerable: true });
 // the Stellate genres' chord cycles (roots, degrees of the mode from 0, a bar each) as sequences, and how often each move happens
 M.CYCLE_MOVES = {};
 M.loadCycles = genres => {
@@ -476,10 +484,12 @@ M.suggest = (prev, key = 0, mode = 'MAJOR') => {
   for (let d = 0; d < 7; ++d) score[d] += 0.02 * (M.CYCLE_MOVES[d0 + '>' + d] || 0);
   score[d0] = -1e9; // (not the same chord again)
   if (minor) score[4] += 0.5; // (the minor dominant: also offered as V7 below)
-  const out = [0, 1, 2, 3, 4, 5, 6].sort((a, b) => score[b] - score[a]).slice(0, 5).map(d => { const [deg, q] = degs[d].split(':'); return Object.assign({ deg, beats: (last && last.beats) || 4 }, q ? { q } : {}); });
-  if (minor && d0 !== 4) out.push({ deg: 'V', q: '7', beats: (last && last.beats) || 4 });
+  const out = [0, 1, 2, 3, 4, 5, 6].sort((a, b) => score[b] - score[a]).slice(0, 5).map(d => { const [deg, q] = degs[d].split(':'); return { deg, q: q || (deg === deg.toLowerCase() ? 'MIN' : 'MAJ'), inv: 0, beats: (last && last.beats) || 4 }; });
+  if (minor && d0 !== 4) out.push({ deg: 'V', q: '7', inv: 0, beats: (last && last.beats) || 4 });
   return out.slice(0, 6);
 };
+// the screen's name for it: (the chord, the song, the genre)
+M.suggestChords = (ch, s, genre) => M.suggest(ch ? [ch] : [], (s && s.key) || 0, (s && s.scale) || 'MAJOR', genre);
 
 // ======================================================================= speech
 const PH = {};

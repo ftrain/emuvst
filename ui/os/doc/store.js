@@ -1,0 +1,103 @@
+// STELLATE 88 song kernel: the store. M.song is the song (bridge.js sends it to the engine); every change to it goes
+// through dispatch(ops): each op is checked against the schema, applied purely (M.song becomes a new object that
+// shares what did not change), and the inverse ops go on the undo stack. Undo and redo apply those ops: there are no
+// snapshots. Edits the engine makes (recorded notes, slices to a kit, host automation, the pattern a track plays) come
+// in as ops too (from the engine: no undo step unless they are a person's, like recorded notes). Code not yet
+// converted to ops may still change M.song in place: sync() finds those changes (a diff against a private copy) and
+// makes them ops, one undo step a gesture. Defines window.S88Doc.
+(function () {
+'use strict';
+const M = window.S88, O = window.S88Ops, S = window.S88Schema;
+const Doc = window.S88Doc = {};
+const LIMIT = 200;
+let shadow = null; // a private deep copy of M.song: what sync() compares against
+const history = [], future = [];
+Doc.history = history; Doc.future = future;
+Doc.errors = []; // ops refused, for the tests and the status line
+Doc.listeners = [];
+Doc.log = null; // set by the tests: every dispatch {label, ops, source}
+const changed = (why) => { if (M.commit) M.commit(); for (const f of Doc.listeners) f(why); };
+
+// a song in: migrated, the history cleared (or, with undo, one step that puts the old song back)
+Doc.load = (song, o = {}) => {
+  const s = S.migrate(song);
+  if (o.undoable && M.song) return Doc.dispatch([O.set([], s)], { label: o.label || 'OPEN' });
+  M.song = s; shadow = O.clone(s);
+  if (!o.keepHistory) { history.length = 0; future.length = 0; }
+  changed('load'); return true;
+};
+Doc.ensure = () => { if (!shadow && M.song) { M.song = S.migrate(M.song); shadow = O.clone(M.song); } };
+
+// ops in: checked, applied, remembered. o: {label, history (default true), source ('user' | 'engine'), merge (a key:
+// consecutive dispatches with the same key are one undo step, a drag)}. Returns true when applied.
+Doc.dispatch = (ops, o = {}) => {
+  if (!ops || !ops.length) return false;
+  Doc.ensure(); Doc.sync();
+  let d = M.song;
+  for (const op of ops) {
+    const errs = S.checkOp(d, op);
+    if (errs.length) return refuse(o, op, errs);
+    try { d = O.apply(d, O.clone(op)); } catch (e) { return refuse(o, op, [e.message]); }
+  }
+  const before = new Set(S.invariants(M.song)), after = S.invariants(d).filter(e => !before.has(e));
+  if (after.length) return refuse(o, ops[0], after);
+  const inv = O.invertAll(M.song, ops);
+  M.song = d; shadow = O.applyAll(shadow, O.clone(ops));
+  if (o.history !== false) {
+    const top = history[history.length - 1];
+    if (o.merge && top && top.merge === o.merge) { top.ops = top.ops.concat(O.clone(ops)); top.inv = O.clone(inv).concat(top.inv); }
+    else { history.push({ label: o.label || 'EDIT', ops: O.clone(ops), inv: O.clone(inv), merge: o.merge || null }); if (history.length > LIMIT) history.shift(); }
+    future.length = 0;
+  }
+  if (Doc.log) Doc.log.push({ label: o.label, ops, source: o.source || 'user' });
+  changed(o.source || 'user');
+  return true;
+};
+function refuse(o, op, errs) {
+  const msg = (o.label || 'EDIT') + ' refused: ' + O.describe(op) + ': ' + errs.slice(0, 3).join('; ');
+  Doc.errors.push(msg);
+  if (typeof console !== 'undefined') console.error(msg);
+  return false;
+}
+// the end of a gesture: the next dispatch with the same merge key starts a new undo step
+Doc.seal = () => { const top = history[history.length - 1]; if (top) top.merge = null; };
+
+// changes made in place since the last look, as one undo step
+Doc.sync = (label) => {
+  if (!M.song) return false;
+  if (!shadow) { shadow = O.clone(M.song); return false; }
+  const ops = O.diff(shadow, M.song);
+  if (!ops.length) return false;
+  const inv = O.invertAll(shadow, ops);
+  const errs = S.validate(M.song);
+  if (errs.length) Doc.errors.push('an edit in place left the song invalid: ' + errs.slice(0, 3).join('; '));
+  shadow = O.clone(M.song);
+  history.push({ label: label || 'EDIT', ops, inv, inPlace: true }); if (history.length > LIMIT) history.shift();
+  future.length = 0;
+  if (Doc.log) Doc.log.push({ label: label || 'EDIT', ops, source: 'inplace' });
+  changed('inplace');
+  return true;
+};
+
+const replay = (ops) => { M.song = O.applyAll(M.song, O.clone(ops)); shadow = O.applyAll(shadow, O.clone(ops)); };
+Doc.undo = () => { Doc.sync(); const e = history.pop(); if (!e) return null; replay(e.inv); future.push(e); changed('undo'); return e.label; };
+Doc.redo = () => { Doc.sync(); const e = future.pop(); if (!e) return null; replay(e.ops); history.push(e); changed('redo'); return e.label; };
+Doc.canUndo = () => history.length > 0;
+Doc.canRedo = () => future.length > 0;
+Doc.clearHistory = () => { Doc.sync(); history.length = 0; future.length = 0; };
+// the engine's edits: host automation and the pattern playing (no undo step), recorded notes (one)
+Doc.fromEngine = (ops, label) => Doc.dispatch(ops, { label: label || 'ENGINE', history: !!label, source: 'engine' });
+// the engine's song (after recording or slicing): the difference, as ops
+Doc.engineSong = (song, label) => {
+  let next;
+  if (M.song && M.song.v >= 3 && !(song.v >= 3)) { // a version 2 engine: what it changes is notes, kits and sounds
+    const v = S.migrate(song); next = O.clone(M.song);
+    next.tracks.forEach((t, i) => { const e = v.tracks[i]; if (!e) return; t.patterns.forEach((q, k) => { if (e.patterns[k] && e.patterns[k].len === q.len) q.notes = e.patterns[k].notes; }); t.kit = e.kit; t.patch = e.patch; t.mode = e.mode; });
+  } else next = S.migrate(song);
+  const ops = O.diff(M.song, next);
+  if (!ops.length) return false;
+  return Doc.dispatch(ops, { label: label || 'RECORDED', source: 'engine' });
+};
+Doc.shadowEquals = () => O.equal(shadow, M.song);
+Doc._shadow = () => shadow; // for the tests: what the kernel last saw
+})();
