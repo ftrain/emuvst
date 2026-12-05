@@ -46,20 +46,22 @@ function draw(r) {
     K.button('pat.tdn', f.take(24), ty, 24, 20, { icon: 'down', tip: 'Transpose every note down a semitone', click: () => p.notes.forEach(n => n.n--) });
     K.button('pat.tup', f.take(24), ty, 24, 20, { icon: 'up', tip: 'Transpose every note up a semitone', click: () => p.notes.forEach(n => n.n++) });
   }
-  if (mono || drum) { // glide and accent up front: 303 and 909 jams
-    const pt = drum ? null : tr.patch;
-    if (pt) {
-      K.field('pat.glide', f.take(108), ty, 108, 20, { label: 'GLIDE', get: () => pt.glide || 0, set: v => { pt.glide = v; }, min: 0, max: 1000, step: 5, def: 0, fmt: K.ms, tip: 'Glide time: how long a slide takes' });
-      K.pick('pat.gmode', f.take(80), ty, 80, 20, { opts: D.GLIDE_MODES.map((s, i) => ({ label: s, icon: i === 2 ? 'slide' : 'smooth' })), get: () => pt.glideMode || 0, set: v => { pt.glideMode = v; }, def: 0, tip: 'ALWAYS glides, LEGATO only between overlapping notes, SLIDE only into notes marked slide (303)' });
-    }
-    const ap = drum ? V.patch() : pt;
-    K.field('pat.acc', f.take(96), ty, 96, 20, { label: 'ACCENT', get: () => ap.accent == null ? 50 : ap.accent, set: v => { ap.accent = v; }, min: 0, max: 100, def: 50, fmt: K.pct, tip: 'What an accent does: louder, a deeper and shorter filter envelope' });
-  }
   const gx = c.x, gy = ty + 28, gw = c.w, lowerH = 92, gh = c.h - (gy - c.y) - lowerH - 8;
   if (drum) drumGrid(tr, p, gx, gy, gw, gh);
   else if (mono && U.roll.view === 1) stepView(tr, p, gx, gy, gw, gh);
   else roll(tr, p, gx, gy, gw, gh);
   lower(tr, p, gx, gy + gh + 8, gw, lowerH);
+  // glide and accent up front, by the grid: 303 and 909 jams
+  if (mono || drum) {
+    const f2 = K.flow(gx + gw - (drum ? 96 : 296), gy + gh + 8, 6), ty2 = gy + gh + 8;
+    const pt = drum ? null : tr.patch;
+    if (pt) {
+      K.field('pat.glide', f2.take(108), ty2, 108, 18, { label: 'GLIDE', get: () => pt.glide || 0, set: v => { pt.glide = v; }, min: 0, max: 1000, step: 5, def: 0, fmt: K.ms, tip: 'Glide time: how long a slide takes' });
+      K.pick('pat.gmode', f2.take(80), ty2, 80, 18, { opts: D.GLIDE_MODES.map((s2, i) => ({ label: s2, icon: i === 2 ? 'slide' : 'smooth' })), get: () => pt.glideMode || 0, set: v => { pt.glideMode = v; }, def: 0, tip: 'ALWAYS glides, LEGATO only between overlapping notes, SLIDE only into notes marked slide (303)' });
+    }
+    const ap = drum ? V.patch() : pt;
+    K.field('pat.acc', f2.take(96), ty2, 96, 18, { label: 'ACCENT', get: () => ap.accent == null ? 50 : ap.accent, set: v => { ap.accent = v; }, min: 0, max: 100, def: 50, fmt: K.pct, tip: 'What an accent does: louder, a deeper and shorter filter envelope' });
+  }
 }
 
 function setLen(p, v) { p.len = v; const old = p.lane.vals; p.lane.vals = Array.from({ length: v }, (_, i) => old[i] != null ? old[i] : -1); }

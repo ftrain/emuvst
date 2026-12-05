@@ -78,6 +78,7 @@ function diskBox(c) {
   const sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
   const rows = Math.ceil(items.length / cols), vis = Math.floor((c.h - 40) / (fh + gap + 14));
   sc.v = clamp(sc.v, 0, Math.max(0, rows - vis));
+  K.region(c.x + 6, c.y, c.w - 12, c.h - 6, { id: 'fl.boxbg', tip: 'Scroll for more disks', wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
   items.slice(sc.v * cols, (sc.v + vis) * cols).forEach((it, k) => {
     const i = sc.v * cols + k, x = c.x + 22 + (k % cols) * (fw + gap), y = c.y + 26 + Math.floor(k / cols) * (fh + gap + 14), hv = K.isHover('fl.disk' + i);
     floppy(x, y, fw, fh, it.name, it.sub, it.kind === 'demo' ? 't3' : 't0', it.png ? imageOf(it.png) : null, hv);
@@ -86,8 +87,6 @@ function diskBox(c) {
     if (it.kind === 'saved' && hv) K.button('fl.ddel' + i, x + fw - 22, y + 4, 18, 16, { icon: 'trash', flat: true, tip: 'Throw this disk away', click: () => K.confirm('DELETE ' + it.name, 'Delete the saved song ' + it.name + '?', 'DELETE', () => L.api('deleteSong', it.name).then(refresh)) });
   });
   if (!items.length && songList) K.label('fl.nodisk', c.x + 22, c.y + 60, 400, 'No disks yet: save a song (the disk icon, top right).', 'g11');
-  K.region(c.x + 6, c.y, c.w - 12, c.h - 6, { id: 'fl.boxbg', tip: 'Scroll for more disks', wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
-  K.hits.unshift(K.hits.pop()); // the box sits under the disks
 }
 function openItem(it) {
   const go = async () => {

@@ -40,7 +40,7 @@ function genres() {
   G0 = { src: list, n: list.length, list: out };
   return out;
 }
-const genreRec = name => { const band = L.band(); try { return band.genre(name) || byName.get(name) || null; } catch (e) { return byName.get(name) || null; } };
+const genreRec = name => { const band = L.band(); if (band.stub && byName.has(name)) return byName.get(name); try { return band.genre(name) || byName.get(name) || null; } catch (e) { return byName.get(name) || null; } };
 const famCol = f => FAM_COL[(famIdx[f] || 0) % FAM_COL.length];
 const kinOf = g => [].concat(g.kin || [], g.parent ? [g.parent] : []).map(n => byName.get(String(n).toUpperCase())).filter(Boolean);
 function themesOf(rec) {

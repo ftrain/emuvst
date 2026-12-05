@@ -41,12 +41,12 @@ function draw(r) {
   }
   K.region(wx, c.y, ww, wh, { id: 'sm.wave', tip: 'The waveform. Amber lines are slices (chop to make them)' });
   // actions
-  const ay = c.y + wh + 10, f = K.flow(wx, ay, 6);
-  K.button('sm.use', f.take(200), ay, 200, 24, { icon: 'link', label: 'USE ON ' + target(), on: true, col: 'select', disabled: !s, tip: 'Put this sample on ' + target(), click: () => use(si) });
-  K.button('sm.play', f.take(80), ay, 80, 24, { icon: 'play', label: 'PLAY', disabled: !s, tip: 'Play it on this track (puts it on ' + target() + ' first)', click: () => { use(si); M.liveNoteOn(U.track, V.drum() ? 36 + U.pad : (s.root || 60), 110); setTimeout(() => M.liveNoteOff(U.track, V.drum() ? 36 + U.pad : (s.root || 60)), 600); } });
-  K.label('sm.chop', f.take(40), ay + 12, 40, 'CHOP', 'g4', 'small');
-  ['AUTO', 8, 16].forEach(how => K.button('sm.chop' + how, f.take(56), ay, 56, 24, { label: String(how), icon: how === 'AUTO' ? 'random' : null, disabled: !s, tip: how === 'AUTO' ? 'Chop at the loud onsets' : 'Chop into ' + how + ' even slices', click: () => Promise.resolve(M.chop(si, how)).then(sl => K.say((sl ? sl.length : 0) + ' slices')) }));
-  K.button('sm.kit', f.take(150), ay, 150, 24, { icon: 'mDRUMS', label: 'SLICES TO KIT', disabled: !s || !s.slices, tip: 'Make the slices this track\'s drum kit, one a pad', click: () => { if (!M.slicesToKit) return K.say('Not here'); Promise.resolve(M.slicesToKit(U.track, si)).then(ok => { if (ok) { D.normalize(M.song); K.say('The slices are the kit of ' + V.tr().name); } }); } });
+  const ay = c.y + wh + 10, ac = K.cols(wx, ww, [170, 74, 34, 64, 40, 40, '1fr'], 5), f = { i: 0, take: () => ac[f.i++][0] };
+  K.button('sm.use', f.take(), ay, ac[0][1], 24, { icon: 'link', label: 'USE ON ' + target(), on: true, col: 'select', disabled: !s, tip: 'Put this sample on ' + target(), click: () => use(si) });
+  K.button('sm.play', f.take(), ay, ac[1][1], 24, { icon: 'play', label: 'PLAY', disabled: !s, tip: 'Play it on this track (puts it on ' + target() + ' first)', click: () => { use(si); M.liveNoteOn(U.track, V.drum() ? 36 + U.pad : (s.root || 60), 110); setTimeout(() => M.liveNoteOff(U.track, V.drum() ? 36 + U.pad : (s.root || 60)), 600); } });
+  K.label('sm.chop', f.take(), ay + 12, ac[2][1], 'CHOP', 'g4', 'small');
+  ['AUTO', 8, 16].forEach((how, j) => K.button('sm.chop' + how, f.take(), ay, ac[3 + j][1], 24, { label: String(how), icon: how === 'AUTO' ? 'random' : null, disabled: !s, tip: how === 'AUTO' ? 'Chop at the loud onsets' : 'Chop into ' + how + ' even slices', click: () => Promise.resolve(M.chop(si, how)).then(sl => K.say((sl ? sl.length : 0) + ' slices')) }));
+  K.button('sm.kit', f.take(), ay, ac[6][1], 24, { icon: 'mDRUMS', label: 'TO KIT', disabled: !s || !s.slices, tip: 'Make the slices this track\'s drum kit, one a pad', click: () => { if (!M.slicesToKit) return K.say('Not here'); Promise.resolve(M.slicesToKit(U.track, si)).then(ok => { if (ok) { D.normalize(M.song); K.say('The slices are the kit of ' + V.tr().name); } }); } });
   // the tape
   tape(wx, c.y + c.h - 50, ww, 44);
   // the list, the samples in use

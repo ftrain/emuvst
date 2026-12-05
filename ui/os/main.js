@@ -186,7 +186,10 @@ function draw() {
     G.fill(CR.x - 4, CR.y - 4, CR.w + 8, CR.h + 8, 'g2');
     G.fill(CR.x, CR.y, CR.w, CR.h, 'face');
     G.clip(CR.x, CR.y, CR.w, CR.h);
+    const h0 = K.hits.length;
     page.draw(CR);
+    // the lint: no control may stick out of the page
+    for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < CR.x - 1 || h.y < CR.y - 1 || h.x + h.w > CR.x + CR.w + 1 || h.y + h.h > CR.y + CR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: CR.x + CR.w }); }
     G.unclip();
   } catch (err) { G.unclip && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + err.message, 'rec'); V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
   try { keyboard(); transport(); titleBar(); statusBar(); } catch (err) { V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
