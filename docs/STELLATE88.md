@@ -99,7 +99,21 @@ op = { type, wave, pos, ratio, fine, fixed, hz, level, fb, unison, detune, pan, 
 
 v1 `OSC` with `wave` 8, 9 or 10 (the tables) loads as `TABLE` with `table` 'SAW', 'SQUARE' or 'DRAWN'.
 
-Every type can modulate another in an algorithm: its output is the modulator.
+Every type can modulate another in an algorithm: its output is the modulator. As a carrier, OSC, FM,
+TABLE and PD follow their modulators in phase; PLUCK takes them into the string (they excite it);
+SAMPLE in its read rate; VOICE through its vocal tract (a talk box); DRUM in its oscillators' phase.
+In RING the modulated operators multiply instead.
+
+Details the engine settles: a new operator of a type starts with that type's `pos` (`M.OP_TYPE_DEFAULTS`:
+PD 64, PLUCK 90, DRUM 64; 64 is a drum circuit's own tone). A DRUM's `env.d` scales the circuit's own
+decays (400 = as the circuit has it); the drum ignores the rest of the envelope and a note-off. A DRUM
+keytracks from the pad's `note` on a drum track (so pads are in tune) and from C4 elsewhere. PLUCK's
+`damp` 0..100 is a ring time of 10 s down to 50 ms; the operator's envelope still shapes it.
+OSC SAW and PULSE are band-limited (a four-sample BLEP); TRI&SAW and PULSE&SAW are the SID's
+AND-ed waves and alias on purpose. Samples play at their own rate with cubic interpolation; in
+`ui/samples.json` an entry may carry `lo`/`hi` (its keys) and `zone` (entries with the same zone, or
+the same lo..hi, are one zone's velocity layers and round robins); a SAMPLE operator on any sample of
+a zoned group plays the zone that holds the note.
 
 **Wavetables.** `table` names a set: a ROM set from `ui/tables.json` or a `song.tables` set
 ('USER 1'...). A set has 1 to 8 frames of 256 points. The position (`pos`, plus envelope, LFO and
@@ -111,7 +125,8 @@ morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, tim
 ```
 Paul: *"automorph between wave 1-3 then morph from 3-8."* That is `from: 0, stages: [{to: 2}, {to: 7}]`.
 `time` is in ms, or with `sync` an index into SYNCS (beats). It restarts at each note. The
-morph is added to `pos` and to the modulation.
+morph is added to `pos` and to the modulation. OFF runs once and stays at the end; HOLD LAST runs
+once and then repeats its last stage.
 
 ## 2. The formant choir (VOICE)
 
@@ -134,7 +149,9 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
   `harmony` 0 UNISON | 1 OCTAVES | 2 FIFTHS | 3 TRIAD (in the song's scale) | 4 SPREAD (low and high).
   `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing).
 - **What it sings:** the track's lyric, a word per note (as v1). `cons` is how strong the consonants are; `vowel`
-  shifts the vowels along the vowel arc.
+  shifts the vowels along the vowel arc. On a MONO track, a note that overlaps the one before sings the
+  next word straight on (no new onset, the tract keeps ringing): legato word joins, for chant. The
+  dictionary knows the church Latin of the Mass (kyrie, eleison, gloria, agnus dei ...), with a tapped R.
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.
