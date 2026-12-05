@@ -1,6 +1,7 @@
 // EmuVST: a synth plugin that is a Commodore 64 running MIDI software. Host
 // MIDI goes into an emulated MIDI cartridge, the SID's output comes back out.
 #include "BinaryData.h"
+#include "Keyboard.h"
 #include "Machine.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -129,88 +130,6 @@ private:
     std::array<int, 64> keyEvents {};
 };
 
-// A clickable C64 keyboard, for hosts that keep the computer keyboard to
-// themselves. SHIFT, C= and CTRL latch: click one, then the key to use it with.
-class Keyboard : public juce::Component {
-public:
-    explicit Keyboard(std::function<void(int, bool)> sendKey) : send(std::move(sendKey)) {
-        const auto utf8 = [](const char* text) { return juce::String::fromUTF8(text); };
-        const auto left = utf8("\xe2\x86\x90"), up = utf8("\xe2\x86\x91");
-        const auto right = utf8("\xe2\x86\x92"), down = utf8("\xe2\x86\x93");
-        add(0, left, 0x04); chars(0, "1234567890+-"); add(0, utf8("\xc2\xa3"), '~');
-        add(0, "HOME", 0x0C); add(0, "DEL", 0x01);
-        add(1, "CTRL", 0x0E, 1.5f); chars(1, "QWERTYUIOP@*"); add(1, up, Machine::keyUpArrow);
-        add(1, "RESTORE", 0xFF, 1.5f);
-        add(2, "RUN STOP", 0x03, 1.5f); chars(2, "ASDFGHJKL:;="); add(2, "RETURN", 0x0D, 2.5f);
-        add(3, "C=", 0x0F); add(3, "SHIFT", Machine::keyShift, 1.5f); chars(3, "ZXCVBNM,./");
-        add(3, "SHIFT", Machine::keyShift, 1.5f); add(3, down, 0x0A); add(3, right, 0x09);
-        rowX[4] = 3.5f; add(4, {}, 0x20, 9.0f); // space bar
-        rowX[4] = 14.0f; add(4, up, 0x0B); add(4, left, 0x08); // the other two cursor directions
-        for (int row = 0; row < 4; ++row) {
-            rowX[row] = 16.5f;
-            add(row, "F" + juce::String(2 * row + 1), 0xF1 + 2 * row, 1.5f);
-        }
-        setMouseClickGrabsKeyboardFocus(false);
-    }
-
-    void paint(juce::Graphics& g) override {
-        for (const auto& key : keys) {
-            const auto area = bounds(key).reduced(2.0f);
-            const bool lit = key.code == pressed || latched.count(key.code) > 0;
-            const bool fkey = key.code >= 0xF1 && key.code <= 0xF8;
-            g.setColour(lit ? juce::Colour(0xff887ecb) : fkey ? juce::Colour(0xffc9b99a) : juce::Colour(0xff4e4640));
-            g.fillRoundedRectangle(area, 3.0f);
-            g.setColour(fkey && !lit ? juce::Colours::black : juce::Colours::white);
-            g.setFont(juce::Font(juce::FontOptions(key.label.length() > 2 ? 10.0f : 15.0f)));
-            g.drawFittedText(key.label, area.toNearestInt(), juce::Justification::centred, 2);
-        }
-    }
-
-    void mouseDown(const juce::MouseEvent& e) override {
-        if (auto* parent = getParentComponent()) parent->grabKeyboardFocus();
-        const auto key = std::find_if(keys.begin(), keys.end(), [&](const Key& k) { return bounds(k).contains(e.position); });
-        if (key == keys.end()) return;
-        if (key->code == Machine::keyShift || key->code == 0x0F || key->code == 0x0E) { // latch
-            const bool on = latched.insert(key->code).second;
-            if (!on) latched.erase(key->code);
-            send(key->code, on);
-        } else {
-            pressed = key->code;
-            send(pressed, true);
-        }
-        repaint();
-    }
-
-    void mouseUp(const juce::MouseEvent&) override {
-        if (pressed == 0) return;
-        send(pressed, false); // then let go of the latched SHIFT, C= and CTRL
-        for (int code : latched) send(code, false);
-        pressed = 0;
-        latched.clear();
-        repaint();
-    }
-
-private:
-    struct Key { juce::String label; int code; float width; int row; float x; };
-    void add(int row, juce::String label, int code, float width = 1.0f) {
-        keys.push_back({ std::move(label), code, width, row, rowX[row] });
-        rowX[row] += width;
-    }
-    void chars(int row, const char* text) {
-        for (; *text != 0; ++text) add(row, juce::String::charToString(*text), *text);
-    }
-    juce::Rectangle<float> bounds(const Key& key) const { // 18 units across, 5 rows
-        const float unit = float(getWidth()) / 18.0f, height = float(getHeight()) / 5.0f;
-        return { key.x * unit, float(key.row) * height, key.width * unit, height };
-    }
-
-    std::function<void(int, bool)> send;
-    std::vector<Key> keys;
-    float rowX[5] = {};
-    int pressed = 0;
-    std::set<int> latched;
-};
-
 class Editor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit Editor(Processor& p) : AudioProcessorEditor(p), proc(p) {
@@ -227,21 +146,27 @@ public:
         addAndMakeVisible(keyboard);
         refresh();
         setWantsKeyboardFocus(true);
-        setSize(Machine::screenWidth * 2, barHeight + Machine::screenHeight * 2 + keyboardHeight);
+        setResizable(true, true); // at the C64's aspect ratio, from half size to double
+        getConstrainer()->setFixedAspectRatio(double(width) / height);
+        setResizeLimits(width / 2, height / 2, width * 2, height * 2);
+        setSize(width, height);
         startTimerHz(50);
     }
 
     void resized() override {
-        keyboard.setBounds(getLocalBounds().removeFromBottom(keyboardHeight).reduced(6, 4));
-        auto bar = getLocalBounds().removeFromTop(barHeight).reduced(4);
-        sidBox.setBounds(bar.removeFromRight(110));
-        appBox.setBounds(bar.removeFromLeft(320));
+        const float scale = float(getWidth()) / float(width);
+        auto area = getLocalBounds();
+        auto bar = area.removeFromTop(juce::roundToInt(barHeight * scale)).reduced(4);
+        screenArea = area.removeFromTop(juce::roundToInt(screenHeight * scale));
+        keyboard.setBounds(area);
+        sidBox.setBounds(bar.removeFromRight(bar.getHeight() * 4));
+        appBox.setBounds(bar.removeFromLeft(bar.getHeight() * 12));
     }
 
     void paint(juce::Graphics& g) override {
         g.fillAll(juce::Colours::black);
         g.setImageResamplingQuality(juce::Graphics::lowResamplingQuality);
-        g.drawImage(image, getLocalBounds().withTrimmedTop(barHeight).withTrimmedBottom(keyboardHeight).toFloat());
+        g.drawImage(image, screenArea.toFloat());
     }
 
     void mouseDown(const juce::MouseEvent&) override { grabKeyboardFocus(); }
@@ -263,7 +188,9 @@ public:
     }
 
 private:
-    static constexpr int barHeight = 32, keyboardHeight = 190, loadItem = 100;
+    static constexpr int barHeight = 32, screenHeight = Machine::screenHeight * 2, keyboardHeight = 232;
+    static constexpr int width = Machine::screenWidth * 2, height = barHeight + screenHeight + keyboardHeight;
+    static constexpr int loadItem = 100;
 
     static int toC64(const juce::KeyPress& key) { // chips' C64 key codes
         using K = juce::KeyPress;
@@ -329,7 +256,9 @@ private:
 
     Processor& proc;
     juce::ComboBox appBox, sidBox;
-    Keyboard keyboard { [this](int code, bool down) { proc.pushKey(code, down); } };
+    Keyboard keyboard { BinaryData::kernal_rom, BinaryData::chargen_rom,
+                        [this](int code, bool down) { proc.pushKey(code, down); } };
+    juce::Rectangle<int> screenArea;
     juce::Image image { juce::Image::RGB, Machine::screenWidth, Machine::screenHeight, true };
     std::vector<uint8_t> pixels;
     std::map<int, int> held; // pressed host key code -> C64 key code

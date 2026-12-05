@@ -9,8 +9,9 @@ class Machine {
 public:
     struct Roms { const void* kernal; const void* basic; const void* chargen; }; // 8K, 8K, 4K
     static constexpr int screenWidth = 392, screenHeight = 272;
-    // Key codes added to chips' set: SHIFT as a key you can hold, and the ↑ key.
-    static constexpr int keyShift = 0x06, keyUpArrow = '^';
+    // Key codes added to chips' set: SHIFT as a key you can hold, SHIFT LOCK
+    // (wired to the same switch as left SHIFT) and the ↑ key.
+    static constexpr int keyShift = 0x06, keyShiftLock = 0x05, keyUpArrow = '^';
 
     // Boots the C64, loads the PRG and RUNs it (or SYSes its load address).
     Machine(const Roms& roms, const uint8_t* prg, size_t prgSize);

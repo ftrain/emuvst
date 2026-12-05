@@ -59,7 +59,11 @@ Windows, but those builds haven't been tried.
 - Click the C64 keyboard under the screen to type on the C64. Holding the
   mouse down on a key holds the key, so Cynthcart's piano rows (QWERTY and
   the numbers) work too. SHIFT, C= and CTRL stay down until you click the next
-  key: C= then F3 is C=+F3.
+  key: C= then F3 is C=+F3. SHIFT LOCK stays down until you click it again.
+  The CRSR keys work like a real C64's (down and right), except that clicking
+  the top or left half goes up or left, which on a C64 takes SHIFT. The key
+  legends and graphics come from the C64's own KERNAL and character ROMs.
+- Drag the bottom-right corner to resize the window.
 - Or click the screen and use your computer keyboard, if your host passes keys
   to plugins: letters, digits, F1–F8, the cursor keys, Return, Home, Backspace
   (DEL) and Esc (RUN/STOP).
