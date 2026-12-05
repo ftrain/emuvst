@@ -439,3 +439,124 @@ pointer changes to a bullseye and i click on the target."*
 - The operator page shows each operator first as one simple card: its kind as a coloured icon, its one most
   important control (the wave, the sample, the table, the word, the drum), its level and its envelope. The rest of
   its controls open under MORE. The algorithm is shown as a small picture you click to choose from all twelve.
+
+### Three inserts
+
+Paul: *"Let me have up to three inserts."* `track.inserts` is a list of 0 to 3 inserts in series (`{type, p, steps, mix,
+on}`), before the level and sends; a v2 song's single `insert` migrates to a list of one. Paul: *"Don't make the mix
+panels wider based on the number. Just leave blank space on the right."* Mixer strips and perform columns have a fixed
+width; fewer tracks leave blank space on the right.
+
+## 11. Round 4: the song is scenes, patterns carry their mangles, everything is a lane (song v3)
+
+Paul (2026-12-05), quoted in full where it sets the design:
+
+- *"I think mangler needs to be linked into patterns as a feature of patterns not its own thing. You can get rid of all
+  the bake and write stuff. I add manglers to patterns."*
+- *"Mangler is great, everything in it should become its own lanes. We should also have join and split."*
+- *"The post-mangle preview isn't really accurate at all."*
+- *"When I am in perform and I move a slider to set something it does it once and that's it. Instead I want to be able
+  to tell it whether to record the change or not into the pattern, and I want to be able to tell it whether the change
+  is supposed to play once, loop, or ping-pong. If recorded the lane in the pattern should reflect that and the song
+  too."*
+- *"Scenes should be sequenceable in a lane of their own and repeatable as 'ghost scenes'. Part of me wonders if we
+  should have a song mode at all but rather have a song representation of the scenes, and scenes and song chunks
+  should be representation of the same song structure."*
+- *"Velocity and lanes should have the ability to humanize and randomize."* *"I need to be able to magnify demagnify
+  pattern areas etc."* *"In perform a lot of the sliders don't work like cutoff etc."*
+
+### The song is a chain of scenes
+
+```
+song.scenes   = [{ id, name, color, pats: [per track pattern index or -1 for silent], lanes?: [...] }]
+song.sections = [{ scene: id, bars, repeat?: n }]      // the song, in order: the scene lane
+```
+- A **scene** is a song chunk: which pattern each track plays (or rests). A **section** places a scene in the song for
+  some bars. The first section using a scene shows it solid; every later one is a **ghost**: the same scene, linked
+  (edit the scene and every ghost changes), drawn as an outline. A ghost can be **unlinked** (copied to a new scene).
+- There is no separate SONG mode and no clip grid. The ARRANGE page is the scene lane on top (sections you drag,
+  stretch, duplicate as ghosts, reorder), and beneath it each track's row is *derived*: the pattern it plays in each
+  section, drawn from the scene. Editing a track's cell in a section changes that scene's pattern for the track (so
+  the ghosts follow), or, with a modifier, makes a new scene for just that section.
+- The transport plays the song (the sections in order) or **loops the current scene**; launching a scene on PERFORM
+  queues it at the bar. Launching is the same thing as moving the play position to a section. The statechart is
+  STOPPED / PLAYING / LOOPING SCENE / RECORDING.
+- Migration from v2: the clip grid is cut at every bar where any clip starts or ends; each run of bars becomes a
+  section; identical runs share one scene (the later ones are ghosts); old scenes are kept. The JS schema and the C++
+  reader both migrate, and a differential test checks they agree on every song in ui/songs/.
+
+### Patterns carry their mangles; everything is a lane
+
+```
+pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|'ONCE'|'PINGPONG', on }] }
+```
+- **Mangles belong to a pattern** (`pattern.mangles`), run live by the engine on that pattern's notes (and on MIDI
+  played into the track while the pattern plays). No BAKE, no WRITE. The NOTES page shows the pattern's mangle chain
+  as a strip above the notes; add one from a menu filtered by the track's mode.
+- **What the mangles do is shown exactly**: the engine renders the pattern's output for the pattern's length (the
+  same seeded code that plays it) and the piano roll draws it as ghost notes over the written ones. It is the same
+  function as playback, so it cannot disagree (a test asserts preview == playback for every mangle).
+- **Every mangle parameter is a lane destination**: euclid hits, arp rate, octave chance, progression chord, density,
+  the DEVELOP word... A lane can draw it step by step.
+- **New mangles: JOIN** (ties repeated or adjacent notes into longer ones, by gap and pitch rules) and **SPLIT**
+  (divides each note into n repeats or at the grid, with a velocity shape). The piano roll also gets split and join
+  for the selected notes.
+- **Lanes**: a pattern has as many lanes as it needs, each a destination (any perform parameter, any mangle
+  parameter, velocity) with values per step and a play mode: LOOP (every pass), ONCE (the first pass after launch,
+  then holds), PING-PONG (forward, then backward). Lane tools: draw, line, ramp, smooth, invert, scale, **RANDOMIZE**
+  (within a range, seeded) and **HUMANIZE** (small random drift around the drawn values, and for velocity, around
+  the notes' own). Velocity gets the same tools.
+
+### Perform records into lanes
+
+- Each perform control has two choices, set once for the page (and per gesture with a modifier): **RECORD** on or
+  off, and the gesture's play mode **ONCE / LOOP / PING-PONG**.
+- Not recorded: the gesture is a live motion, captured over the time you moved it, played back ONCE (then holds at
+  its end), LOOPed or PING-PONGed in musical time until you stop it.
+- Recorded: the motion is written, quantised to steps, into that track's current pattern as a lane of that
+  destination with that play mode; the NOTES page and the ARRANGE page show it.
+- Every perform control must actually move the sound (cutoff, resonance, drive, env, decay, age, sends, level), in
+  the browser and the plugin; a test sweeps each and measures the change in the output.
+
+### Zoom
+
+Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
+and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
+store.
+
+### Singing, not speaking
+
+Paul: *"Sung voices are very quiet even at max volume. Syllables need a little envelope, they tend to be choppy. they
+should run the whole length of a note and overlap with the next note a little (maybe) in order to simulate singing
+more accurately."*
+
+A VOICE operator at full level is as loud as an OSC saw (within 2 dB, one singer or four). A syllable is timed the way
+a singer times it: its leading consonants anticipate the beat so the vowel lands on it, the vowel sustains for the
+whole note (only vowels stretch), and its closing consonants close the note or carry into the next word. Vowels have a
+short attack and release; notes that overlap or follow within about 60 ms are sung legato: one breath, the formants
+gliding from vowel to vowel, the pitch gliding by the patch's glide, the next consonant starting in the tail of the
+last vowel.
+
+### Chord sequences
+
+Paul: *"I need a separate lane for chords, which you did, but I need to be able to have lots of different chord
+sequences for songs, not just one. When I click I should be able to edit chords, change their length, etc. You need to
+give me a proper chord sequence editor and allow me to change chords too!"*
+
+```
+song.progs = [{ id, name, chords: [{ deg: 'ii' | root: 'D', q: 'm7', inv: 0, bass?: 'F', beats: 4 }] }]
+scene.prog = id            // the chords under that scene, looped over its bars; none = the song's first prog
+```
+- A song has as many **chord sequences** as it likes; each scene picks one (so the verse and the chorus have their
+  own changes). The old `song.prog` text migrates to one sequence used by every scene.
+- A chord is a degree in the song's key (or a fixed root), a quality (MAJ MIN 7 MAJ7 M7 DIM M7B5 AUG SUS2 SUS4 6 M6 9
+  ADD9 MIN9 11 13 5), an inversion, an optional bass note, and a length in beats.
+- The **chord lane** on ARRANGE shows each section's chords as blocks. Click a chord to edit it in a pop-over:
+  degree or root, quality, inversion, bass, with the chord played as you change it, and a row of suggestions (what
+  usually comes next in this key and mode, and the Stellate genre's own cycles). Drag a chord's right edge to change
+  its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
+  a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
+  notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
+  ii V I, the 12-bar blues, Andalusian, ...).
+- The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
+  composer read it.

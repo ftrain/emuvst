@@ -1,9 +1,18 @@
-// STELLATE 88 system software: the icon set. 12 x 12 pixel art, drawn as vectors on the
-// logical grid ('#' ink, '+' the accent colour, '.' clear), at 12 or 24 logical pixels.
-// Wave shapes and algorithms are drawn as line art. Extends window.S88G.
+// STELLATE 88 system software: the icon set and the pointers, in the manner of Windows 3.1
+// (Susan Kare drew those too): a black outline, flat colours, a white highlight on the top left
+// and a shade on the bottom right, things drawn as things. Bitmaps sit on the logical grid at a
+// whole multiple, never scaled by a fraction.
+//
+// A bitmap is rows of characters: '.' clear, '#' the outline (the ink passed in for the one-colour
+// glyphs; black in a colour icon), '+' the accent passed in; a lower-case letter is a material,
+// shaded by where it sits (its top-left edge in the highlight, its bottom-right edge in the shade:
+// G.MAT); an upper-case letter is one flat colour (FLAT). Sizes: 12 (the small glyphs in buttons),
+// 16 (tools, toolbar glyphs, small operator kinds) and 32 (the operator kinds). Extends window.S88G.
 (function () {
 'use strict';
-const G = window.S88G, C = G.C;
+const G = window.S88G;
+const FLAT = { K: 'vBlack', W: 'vWhite', S: 'vSilver', G: 'vGrey', R: 'vMaroon', Y: 'vOlive', N: 'vNavy', T: 'vTeal', P: 'vPurple', D: 'vGreen',
+  A: 'mCh', L: 'mE', E: 'vRed', J: 'vYellow', F: 'mP', U: 'mB', B: 'brown', H: 'wellText', X: 'opTABLE', Z: 'mY', O: 'mO', Q: 'mQ', I: 'mDl', V: 'mV', M: 'mMl' };
 const I = G.ICONS = {
   play: ['............', '..#.........', '..##........', '..###.......', '..####......', '..#####.....', '..#####.....', '..####......', '..###.......', '..##........', '..#.........', '............'],
   stop: ['............', '............', '..########..', '..########..', '..########..', '..########..', '..########..', '..########..', '..########..', '..########..', '............', '............'],
@@ -87,56 +96,335 @@ const I = G.ICONS = {
 };
 for (const k in I) I[k] = I[k].map(r => r.slice(0, 12).padEnd(12, '.'));
 
-// ======================================================================= the operator kinds at 16 x 16: one clear picture each
-// (wave pictures are plotted, so they are true curves on the pixel grid)
-const plot16 = (rows, fn, y0, h, x0 = 0, x1 = 15) => {
-  const set = (x, y) => { if (y >= 0 && y < 16) rows[y] = rows[y].slice(0, x) + '#' + rows[y].slice(x + 1); };
-  let prev = null;
-  for (let x = x0; x <= x1; ++x) {
-    const y = Math.round(y0 + (1 - fn((x - x0) / (x1 - x0 + 1))) * (h - 1) / 2);
-    if (prev == null) set(x, y); else for (let yy = Math.min(prev, y); yy <= Math.max(prev, y); ++yy) if (yy !== prev || yy === y) set(x, yy);
-    prev = y;
-  }
+// ======================================================================= colour for the twelve-pixel glyphs
+// 'tint': the glyph is the material (a stroke, shaded on its edges); 'solid': its edge stays the
+// outline and its inside is the material; the second material, if any, is for '+'.
+const TINT = {
+  play: ['solid', 'g'], stop: ['solid', 'd'], rec: ['solid', 'r'], loop: ['tint', 'b'], plus: ['tint', 'g'], minus: ['tint', 'r'],
+  del: ['tint', 'r'], trash: ['tint', 'd'], dup: ['tint', 'd', 'y'], undo: ['tint', 'b'], redo: ['tint', 'b'], init: ['tint', 'o'],
+  save: ['tint', 'b', 'm'], open: ['solid', 'y'], export: ['tint', 'g'], import: ['tint', 'b'], newdoc: ['tint', 'd', 'g'], pencil: ['tint', 'n', 'y'],
+  eraser: ['tint', 'd', 'p'], up: ['solid', 'b'], down: ['solid', 'b'], left: ['solid', 'b'], right: ['solid', 'b'], check: ['tint', 'g'],
+  mute: ['tint', 'd', 'r'], speaker: ['tint', 'd', 'y'], solo: ['tint', 'd', 'y'], metro: ['tint', 'n'], fill: ['tint', 'd', 'o'], dice: ['solid', 'w'],
+  bake: ['tint', 'o', 'y'], power: ['tint', 'g'], gear: ['solid', 'm'], folder: ['solid', 'y'], star: ['solid', 'y'], chord: ['tint', 'v', 'y'],
+  scale: ['tint', 'v'], fold: ['tint', 'd'], piano: ['tint', 'd'], steps: ['tint', 'd', 'o'], accent: ['tint', 'o'], slide: ['tint', 'q'],
+  stutter: ['tint', 'r'], scene: ['tint', 'd', 'c'], rename: ['tint', 'd', 'y'], smooth: ['tint', 'b'], jump: ['tint', 'o'], stairs: ['tint', 'g'],
+  link: ['tint', 'b'], random: ['tint', 'v'], hand: ['solid', 's'],
+  pSong: ['tint', 'b', 'o'], pPattern: ['tint', 'g', 'y'], pSound: ['solid', 'c'], pTable: ['tint', 'e', 'g'], pMod: ['tint', 'c', 'y'], pSample: ['tint', 'c'],
+  pVoice: ['tint', 'p'], pMangle: ['tint', 'v', 'y'], pMix: ['tint', 'b'], pPerform: ['tint', 'y'], pBand: ['tint', 'y'], pFiles: ['tint', 'b', 'w'],
+  mPOLY: ['tint', 'b'], mMONO: ['tint', 'o'], mDRUMS: ['tint', 'r'],
+  oOFF: ['tint', 'd'], oOSC: ['tint', 'b'], oFM: ['tint', 'o', 'o'], oTABLE: ['tint', 'e', 'g'], oPD: ['tint', 'q'], oPLUCK: ['tint', 'n', 'y'],
+  oSAMPLE: ['tint', 'c'], oVOICE: ['solid', 's', 'r'], oDRUM: ['tint', 'r'],
 };
-const blank16 = () => Array.from({ length: 16 }, () => '.'.repeat(16));
-const sine = p => Math.sin(p * 2 * Math.PI);
-I.T_OSC = (() => { const r = blank16(); plot16(r, sine, 2, 12); return r; })();
-I.T_FM = (() => { const r = blank16(); plot16(r, sine, 0, 5, 4, 11); r[6] = '.......#........'; r[7] = '.....#####......'; r[8] = '......###.......'; plot16(r, sine, 9, 7); return r; })();
-I.T_TABLE = (() => { const r = blank16(); plot16(r, sine, 0, 6, 6, 15); plot16(r, p => Math.sin(p * 2 * Math.PI) * 0.6 + Math.sin(p * 6 * Math.PI) * 0.4, 5, 6, 3, 12); plot16(r, p => (p < 0.5 ? 1 : -1) * 0.9, 10, 6, 0, 9); return r; })();
-I.T_PD = (() => { const r = blank16(); plot16(r, p => Math.sin(2 * Math.PI * (p < 0.15 ? p / 0.15 * 0.25 : 0.25 + (p - 0.15) / 0.85 * 0.75)), 2, 12); return r; })();
-I.T_PLUCK = ['................', '##............##', '##............##', '..#..........#..', '...#........#...', '....#......#....', '.....#....#.....', '......#..#......', '.......##.......', '......####......', '.....######.....', '.....######.....', '......####......', '.......##.......', '................', '................'];
-I.T_SAMPLE = ['................', '##............##', '#..............#', '#......#.......#', '#......#..#....#', '#...#..##.#....#', '#...#.###.##...#', '#.#############.', '#...#.###.##...#', '#...#..##.#....#', '#......#..#....#', '#......#.......#', '#..............#', '##............##', '................', '................'];
-I.T_VOICE = ['.....#####......', '....#.....#.....', '...#.......#....', '...#.........#..', '...#..##......#.', '...#..........#.', '...#.........#..', '....#......###..', '....#.....#.....', '....#.....###...', '....#......#....', '....#.....#.....', '.....#...#......', '......###.......', '................', '................'];
-I.T_DRUM = ['................', '...##########...', '.##..........##.', '#..............#', '.##..........##.', '#.###########.#.', '#..#.......#...#', '#...#.....#....#', '#....#...#.....#', '#.....#.#......#', '#......#.......#', '#.....#.#......#', '.##..#...#...##.', '...##########...', '................', '................'];
-I.T_OFF = ['................', '....########....', '...#........#...', '..#..........#..', '..#..##..##..#..', '..#..##..##..#..', '..#..........#..', '..#..........#..', '..#....##....#..', '..#...####...#..', '..#..........#..', '...#........#...', '....########....', '................', '................', '................'];
+for (const [k, [mode, m1, m2]] of Object.entries(TINT)) {
+  const bm = I[k]; if (!bm) continue;
+  const at = (x, y) => (bm[y] || '')[x] || '.';
+  // 'solid': the clear pixels the outside can't reach are the inside: fill them
+  const out = new Set(), q = [];
+  for (let y = 0; y < 12; ++y) for (let x = 0; x < 12; ++x) if ((x === 0 || y === 0 || x === 11 || y === 11) && at(x, y) === '.') { out.add(x + ',' + y); q.push([x, y]); }
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, key = nx + ',' + ny; if (nx < 0 || ny < 0 || nx > 11 || ny > 11 || out.has(key) || at(nx, ny) !== '.') continue; out.add(key); q.push([nx, ny]); } }
+  if (mode === 'solid') I[k] = bm.map((row, y) => row.split('').map((ch, x) => ch === '.' && !out.has(x + ',' + y) ? '@' : ch).join(''));
+  const bm2 = I[k];
+  I[k] = bm2.map((row, y) => row.split('').map((ch, x) => {
+    if (ch === '@') return m1;
+    if (ch === '+') return m2 || ch;
+    if (ch !== '#') return ch;
+    if (mode === 'tint') return m1;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) === '.');
+    return edge ? '#' : m1;
+  }).join(''));
+}
 
-G.iconCache = {};
-// an icon at (x, y), size 12 or 24 (or any whole multiple of the 12 grid)
-G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
-  const bm = I[name];
-  if (!bm) { // unknown: a small box, so nothing is ever invisible
-    G.frame(x + size / 4, y + size / 4, size / 2, size / 2, ink); return;
-  }
-  const n = bm.length, px = size / n, a = acc || ink;
-  const key = name + ink + a + size + '@' + G.S;
-  let c = G.iconCache[key];
-  if (c === undefined) {
-    c = null;
-    try {
-      const d = Math.round(size * G.S), cv = document.createElement('canvas'); cv.width = cv.height = d;
-      const x2 = cv.getContext('2d');
-      if (x2 && x2.fillRect) {
-        bm.forEach((row, j) => { for (let i = 0; i < n; ++i) { const ch = row[i]; if (ch === '.') continue; x2.fillStyle = G.col(ch === '+' ? a : ink); const x0 = Math.round(i * px * G.S), y0 = Math.round(j * px * G.S); x2.fillRect(x0, y0, Math.round((i + 1) * px * G.S) - x0, Math.round((j + 1) * px * G.S) - y0); } });
-        c = cv;
+// ======================================================================= a little paint program for the bigger art
+function Art(w, h = w) {
+  const c = Array.from({ length: h }, () => Array(w).fill('.'));
+  const P = {
+    w, h, c,
+    px(x, y, ch) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) c[y][x] = ch; return P; },
+    get(x, y) { return x >= 0 && y >= 0 && x < w && y < h ? c[y][x] : '.'; },
+    rect(x, y, rw, rh, ch) { for (let j = 0; j < rh; ++j) for (let i = 0; i < rw; ++i) P.px(x + i, y + j, ch); return P; },
+    line(x0, y0, x1, y1, ch, t = 1) {
+      x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+      const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+      for (;;) { P.rect(x0 - ((t - 1) >> 1), y0 - ((t - 1) >> 1), t, t, ch); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+      return P;
+    },
+    ell(cx, cy, rx, ry, ch) { for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) { const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry; if (u * u + v * v <= 1) c[y][x] = ch; } return P; },
+    ring(cx, cy, r, t, ch, a0 = 0, a1 = 7) { for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); let a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx); if (a < 0) a += Math.PI * 2; if (d <= r && d > r - t && a >= a0 && a <= a1) c[y][x] = ch; } return P; },
+    // a curve y = yc - fn(t) * amp for t across x0..x1, joined up, t pixels thick
+    curve(fn, x0, x1, yc, amp, ch, t = 1) {
+      let py = null;
+      for (let x = x0; x <= x1; ++x) {
+        const y = Math.round(yc - fn((x - x0) / (x1 - x0 + 1)) * amp);
+        if (py == null) P.rect(x, y, 1, t, ch); else { const a = Math.min(py, y), b = Math.max(py, y); P.rect(x, a, 1, b - a + t, ch); }
+        py = y;
       }
-    } catch (e) { c = null; }
-    G.iconCache[key] = c;
-  }
-  if (c) { const sx = G.snap(x), sy = G.snap(y); G.g.drawImage(c, sx, sy, c.width / G.S, c.height / G.S); return; }
-  bm.forEach((row, j) => { for (let i = 0; i < n; ++i) { const ch = row[i]; if (ch !== '.') G.fill(x + i * px, y + j * px, px, px, ch === '+' ? a : ink); } });
+      return P;
+    },
+    // the black outline round everything drawn so far (4 neighbours; diag too if asked)
+    outline(ch = '#', diag = false) {
+      const add = [];
+      for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) {
+        if (c[y][x] !== '.') continue;
+        const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].concat(diag ? [[1, 1], [-1, -1], [1, -1], [-1, 1]] : []);
+        if (n.some(([dx, dy]) => { const v = P.get(x + dx, y + dy); return v !== '.' && v !== ch; })) add.push([x, y]);
+      }
+      for (const [x, y] of add) c[y][x] = ch;
+      return P;
+    },
+    rows() { return c.map(r => r.join('')); },
+  };
+  return P;
+}
+G.Art = Art;
+const sin = p => Math.sin(p * 2 * Math.PI);
+const pd = p => Math.sin(2 * Math.PI * (p < 0.18 ? p / 0.18 * 0.5 : 0.5 + (p - 0.18) / 0.82 * 0.5));
+
+// ======================================================================= the operator kinds: 32 and 16
+const OPS32 = {
+  // a sine on an oscilloscope
+  OSC: () => { const a = Art(32);
+    a.rect(1, 3, 30, 24, 'm').rect(4, 6, 17, 16, 'k').rect(24, 26, 4, 3, 'd').rect(4, 26, 4, 3, 'd');
+    a.ell(26, 10, 2.6, 2.6, 'd').ell(26, 18, 2.6, 2.6, 'd').rect(23, 23, 6, 1, 'G');
+    a.outline();
+    for (let y = 7; y < 22; y += 4) for (let x = 5; x < 21; x += 4) a.px(x, y, 'T');
+    a.rect(4, 6, 17, 1, 'G').rect(4, 6, 1, 16, 'G').rect(4, 22, 17, 1, 'W').rect(21, 6, 1, 17, 'W');
+    a.curve(sin, 5, 20, 14, 5.5, 'A', 1);
+    a.px(26, 9, 'W').px(26, 17, 'W');
+    return a.rows(); },
+  // two sines, linked: one modulates the other
+  FM: () => { const a = Art(32);
+    a.rect(1, 1, 17, 12, 'o').rect(14, 19, 17, 12, 'o');
+    a.outline();
+    a.ring(16, 16, 5, 2, 'm');
+    a.outline();
+    a.curve(sin, 3, 15, 6, 3.5, 'W', 1); a.curve(sin, 16, 28, 24, 3.5, 'W', 1);
+    return a.rows(); },
+  // a stack of waves: the frames of a table, front to back
+  TABLE: () => { const a = Art(32);
+    const card = (x, y, fn) => { a.rect(x, y, 20, 13, 'k'); for (let i = 0; i < 20; ++i) { a.px(x + i, y - 1, '#'); a.px(x + i, y + 13, '#'); } for (let j = -1; j < 14; ++j) { a.px(x - 1, y + j, '#'); a.px(x + 20, y + j, '#'); } a.curve(fn, x + 1, x + 18, y + 6, 4, 'X', 1); };
+    card(11, 2, p => 1 - 2 * p); card(6, 9, p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4)); card(1, 17, sin);
+    return a.rows(); },
+  // a wave bent out of shape: phase distortion
+  PD: () => { const a = Art(32);
+    a.rect(1, 3, 30, 26, 'q'); a.outline(); a.rect(3, 5, 26, 22, 'k');
+    a.curve(sin, 4, 27, 16, 8, 'G'); for (let x = 5; x < 28; x += 2) a.px(x, 16, 'T');
+    a.curve(pd, 4, 27, 16, 8, 'F', 2);
+    return a.rows(); },
+  // a guitar, its string plucked
+  PLUCK: () => { const a = Art(32);
+    a.ell(13, 23, 9, 7.5, 'n').ell(13, 13.5, 6.5, 5.5, 'n').rect(11, 0, 5, 3, 'B').rect(12, 3, 3, 8, 'B');
+    a.outline();
+    a.ell(13, 18, 2.6, 2.6, 'K').rect(9, 26, 9, 2, 'K');
+    a.line(12, 1, 12, 26, 'S').line(14, 1, 14, 26, 'S');
+    a.line(22, 12, 28, 12, 'y').line(23, 13, 28, 13, 'y').line(24, 14, 28, 14, 'y').line(25, 15, 27, 15, 'y').px(26, 16, 'y');
+    a.px(21, 11, '#').line(22, 11, 29, 11, '#').line(29, 12, 29, 14, '#').line(28, 15, 28, 16, '#').px(27, 17, '#').px(26, 17, '#').px(25, 16, '#').px(24, 15, '#').px(23, 14, '#').px(22, 13, '#').px(21, 12, '#');
+    a.line(18, 6, 20, 4, 'K').line(19, 8, 22, 7, 'K').line(17, 4, 18, 2, 'K');
+    return a.rows(); },
+  // a cassette: a recording
+  SAMPLE: () => { const a = Art(32);
+    a.rect(1, 5, 30, 22, 'd');
+    a.outline();
+    a.rect(4, 8, 24, 11, 'w').rect(4, 9, 24, 2, 'C').rect(9, 13, 14, 5, 'K');
+    a.ell(12, 15.5, 2.2, 2.2, 'W').ell(20, 15.5, 2.2, 2.2, 'W').px(11, 15, 'K').px(19, 15, 'K');
+    a.rect(14, 14, 4, 3, 'B');
+    for (let x = 7; x < 25; ++x) a.px(x, 21, '#'); a.line(7, 21, 5, 26, '#').line(24, 21, 26, 26, '#'); a.rect(8, 22, 16, 4, 'G').rect(7, 25, 18, 1, 'G');
+    a.px(10, 24, 'K').px(21, 24, 'K').px(3, 7, 'S').px(28, 7, 'S').px(3, 24, 'S').px(28, 24, 'S');
+    return a.rows(); },
+  // a face, singing, and its note
+  VOICE: () => { const a = Art(32);
+    a.ell(12, 18, 11, 12, 's').rect(23, 3, 2, 14, 'K').ell(22, 18, 3.6, 2.8, 'p').rect(24, 3, 6, 3, 'p');
+    a.outline();
+    a.rect(23, 4, 1, 13, '#');
+    a.rect(6, 13, 2, 2, '#').rect(15, 13, 2, 2, '#').rect(5, 11, 3, 1, '#').rect(15, 11, 3, 1, '#');
+    a.ell(11.5, 23, 3.4, 3.6, 'R').rect(10, 25, 3, 1, 'E');
+    a.px(4, 18, 'F').px(5, 18, 'F').px(18, 18, 'F').px(19, 18, 'F');
+    return a.rows(); },
+  // a snare drum and its sticks
+  DRUM: () => { const a = Art(32);
+    a.ell(16, 26, 14, 4, 'r').rect(2, 14, 28, 12, 'r').ell(16, 14, 14, 4, 'w');
+    a.line(5, 1, 15, 11, 'n', 2).line(27, 1, 18, 10, 'n', 2);
+    a.outline();
+    a.ell(16, 14, 14, 4, 'w');
+    for (let x = 2; x < 30; ++x) { a.px(x, 18, 'S'); } for (const x of [6, 11, 16, 21, 26]) a.line(x, 18, x, 27, 'S');
+    a.ell(16, 13, 3, 1.2, 'W');
+    a.line(5, 1, 14, 10, 'n', 2).line(27, 1, 19, 9, 'n', 2);
+    return a.rows(); },
+  // an empty socket: nothing plugged in
+  OFF: () => { const a = Art(32);
+    a.rect(4, 3, 24, 26, 'w');
+    a.outline();
+    a.ell(16, 16, 8.5, 8.5, 'm');
+    a.ring(16, 16, 8.5, 1, '#');
+    a.rect(12, 13, 2, 6, 'K').rect(19, 13, 2, 6, 'K').rect(15, 22, 3, 2, 'K');
+    a.px(16, 5, 'G').px(16, 27, 'G');
+    return a.rows(); },
+};
+const OPS16 = {
+  OSC: () => { const a = Art(16); a.rect(0, 1, 16, 13, 'm').rect(2, 3, 9, 8, 'k'); a.px(13, 4, 'd').px(13, 8, 'd'); a.outline(); a.curve(sin, 2, 10, 7, 2.4, 'A'); return a.rows(); },
+  FM: () => { const a = Art(16); a.rect(0, 0, 9, 6, 'o').rect(7, 10, 9, 6, 'o'); a.outline(); a.line(6, 7, 9, 8, 'm', 2); a.curve(sin, 1, 7, 3, 1.6, 'W'); a.curve(sin, 8, 14, 13, 1.6, 'W'); return a.rows(); },
+  TABLE: () => { const a = Art(16);
+    const card = (x, y, fn) => { a.rect(x, y, 10, 6, 'k'); for (let i = -1; i < 11; ++i) { a.px(x + i, y - 1, '#'); a.px(x + i, y + 6, '#'); } for (let j = -1; j < 7; ++j) { a.px(x - 1, y + j, '#'); a.px(x + 10, y + j, '#'); } a.curve(fn, x, x + 9, y + 3, 2, 'X'); };
+    card(5, 1, p => 1 - 2 * p); card(3, 5, p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4)); card(1, 9, sin); return a.rows(); },
+  PD: () => { const a = Art(16); a.rect(0, 1, 16, 14, 'q'); a.outline(); a.rect(1, 2, 14, 12, 'k'); a.curve(pd, 2, 13, 8, 4, 'F', 1); return a.rows(); },
+  PLUCK: () => { const a = Art(16); a.ell(7, 12, 5, 4, 'n').ell(7, 7, 3.5, 3, 'n').rect(6, 0, 3, 5, 'B'); a.outline(); a.ell(7, 9.5, 1.3, 1.3, 'K'); a.line(7, 0, 7, 14, 'S'); a.rect(12, 5, 3, 2, 'y').px(13, 7, 'y'); a.px(11, 4, '#').px(12, 4, '#').px(13, 4, '#').px(14, 4, '#').px(15, 5, '#').px(15, 6, '#').px(14, 7, '#').px(13, 8, '#').px(12, 7, '#').px(11, 6, '#').px(11, 5, '#'); return a.rows(); },
+  SAMPLE: () => { const a = Art(16); a.rect(0, 2, 16, 12, 'd'); a.outline(); a.rect(2, 4, 12, 5, 'w').rect(2, 4, 12, 1, 'C').rect(4, 6, 8, 2, 'K').px(5, 6, 'W').px(10, 6, 'W'); a.rect(4, 11, 8, 2, 'G'); return a.rows(); },
+  VOICE: () => { const a = Art(16); a.ell(6, 9, 6, 6.5, 's').rect(12, 1, 1, 8, 'K').ell(11.5, 9, 2, 1.5, 'p').rect(12, 1, 3, 2, 'p'); a.outline(); a.px(3, 7, '#').px(8, 7, '#'); a.ell(5.5, 12, 1.6, 1.8, 'R'); return a.rows(); },
+  DRUM: () => { const a = Art(16); a.ell(8, 13, 7, 2, 'r').rect(1, 7, 14, 6, 'r').ell(8, 7, 7, 2, 'w'); a.line(2, 0, 7, 5, 'n').line(14, 0, 9, 5, 'n'); a.outline(); a.ell(8, 7, 7, 2, 'w'); a.line(1, 9, 14, 9, 'S'); a.line(2, 0, 7, 5, 'n').line(14, 0, 9, 5, 'n'); return a.rows(); },
+  OFF: () => { const a = Art(16); a.rect(1, 1, 14, 14, 'w'); a.outline(); a.ell(8, 8, 5, 5, 'm'); a.ring(8, 8, 5, 1, '#'); a.rect(6, 6, 1, 3, 'K').rect(9, 6, 1, 3, 'K'); return a.rows(); },
+};
+const OPS12 = {
+  OFF: () => { const a = Art(12); a.rect(1, 1, 10, 10, 'w'); a.outline(); a.ell(6, 6, 3.6, 3.6, 'm'); a.rect(4, 5, 1, 2, 'K').rect(7, 5, 1, 2, 'K'); return a.rows(); },
+  OSC: () => { const a = Art(12); a.rect(0, 1, 12, 10, 'm').rect(1, 2, 8, 7, 'k'); a.outline(); a.curve(sin, 1, 8, 5, 2, 'A'); a.px(10, 4, 'd'); return a.rows(); },
+  FM: () => { const a = Art(12); a.rect(0, 0, 7, 5, 'o').rect(5, 7, 7, 5, 'o'); a.outline(); a.curve(sin, 1, 5, 2, 1, 'W'); a.curve(sin, 6, 10, 9, 1, 'W'); a.px(6, 6, 'm').px(5, 6, 'm'); return a.rows(); },
+  TABLE: () => { const a = Art(12); for (const [x, y] of [[4, 0], [2, 3], [0, 6]]) { a.rect(x, y, 8, 5, 'k'); for (let i = -1; i < 9; ++i) { a.px(x + i, y - 1, '#'); a.px(x + i, y + 5, '#'); } for (let j = -1; j < 6; ++j) { a.px(x - 1, y + j, '#'); a.px(x + 8, y + j, '#'); } a.curve(sin, x, x + 7, y + 2, 1.5, 'X'); } return a.rows(); },
+  PD: () => { const a = Art(12); a.rect(0, 1, 12, 10, 'q'); a.outline(); a.rect(1, 2, 10, 8, 'k'); a.curve(pd, 1, 10, 6, 3, 'F'); return a.rows(); },
+  PLUCK: () => { const a = Art(12); a.ell(5, 9, 4, 3, 'n').ell(5, 5.5, 2.8, 2.3, 'n').rect(4, 0, 2, 4, 'B'); a.outline(); a.px(5, 7, 'K').line(5, 0, 5, 11, 'S'); a.rect(9, 3, 2, 2, 'y'); return a.rows(); },
+  SAMPLE: () => { const a = Art(12); a.rect(0, 2, 12, 9, 'd'); a.outline(); a.rect(2, 3, 8, 4, 'w').rect(2, 3, 8, 1, 'C').rect(3, 5, 6, 1, 'K').px(4, 5, 'W').px(7, 5, 'W'); a.rect(3, 8, 6, 2, 'G'); return a.rows(); },
+  VOICE: () => { const a = Art(12); a.ell(5, 6.5, 5, 5, 's').rect(9, 0, 1, 5, 'K').rect(9, 0, 3, 1, 'p').ell(9, 5, 1.5, 1.2, 'p'); a.outline(); a.px(3, 5, '#').px(6, 5, '#'); a.rect(4, 8, 2, 2, 'R'); return a.rows(); },
+  DRUM: () => { const a = Art(12); a.ell(6, 10, 5.5, 1.6, 'r').rect(1, 5, 10, 5, 'r').ell(6, 5, 5.5, 1.6, 'w'); a.line(1, 0, 5, 4, 'n').line(11, 0, 7, 4, 'n'); a.outline(); a.ell(6, 5, 5.5, 1.6, 'w'); a.line(1, 7, 10, 7, 'S'); return a.rows(); },
+};
+for (const k of Object.keys(OPS12)) I['o' + k] = OPS12[k]();
+for (const k of Object.keys(OPS32)) I['T_' + k] = { 32: OPS32[k](), 16: OPS16[k](), 12: I['o' + k] };
+
+// ======================================================================= the tools, 16 x 16
+const TOOLS = {
+  // a yellow pencil, its pink eraser, the wood and the lead
+  pencil16: () => { const a = Art(16);
+    for (let i = 0; i < 14; ++i) { const cx = 1 + i, cy = 14 - i, m = i < 2 ? 'K' : i < 4 ? 'n' : i < 11 ? 'y' : i < 12 ? 'm' : 'p', t = i < 1 ? 0 : i < 3 ? 1 : 2; a.rect(cx - (t >> 1), cy - (t >> 1), t + 1, t + 1, m); }
+    a.outline('#', true); return a.rows(); },
+  eraser16: () => { const a = Art(16); a.rect(1, 7, 7, 6, 'p').rect(8, 7, 6, 6, 'b'); for (let j = 0; j < 3; ++j) { a.rect(2 + 3 - j, 4 + j, 7, 1, 'p'); a.rect(9 + 3 - j, 4 + j, 4, 1, 'b'); } a.outline('#', true); a.line(8, 7, 8, 12, '#').line(1, 7, 13, 7, '#'); return a.rows(); },
+  smooth16: () => { const a = Art(16); a.curve(p => Math.sin(p * Math.PI * 2) * 0.8, 1, 14, 8, 5, 'b', 2); a.outline('#', true); return a.rows(); },
+  step16: () => { const a = Art(16); a.rect(1, 10, 4, 4, 'g').rect(5, 6, 4, 8, 'g').rect(9, 2, 5, 12, 'g'); a.outline(); return a.rows(); },
+  // the automorph: a red and white target
+  bullseye16: () => { const a = Art(16); a.ell(8, 8, 7.5, 7.5, 'r').ell(8, 8, 5.5, 5.5, 'W').ell(8, 8, 3.5, 3.5, 'r').ell(8, 8, 1.5, 1.5, 'W'); a.ring(8, 8, 7.6, 1, '#'); return a.rows(); },
+  // turn the cube round
+  rotate16: () => { const a = Art(16); a.ring(8, 9, 6, 2.2, 'b', 0, 4.9); for (let j = 0; j < 4; ++j) a.rect(10 + j, 1 + j, 7 - 2 * j, 1, 'b'); a.outline(); return a.rows(); },
+  // the cube: X, Y and Z
+  cube16: () => { const a = Art(16); a.rect(1, 5, 10, 10, 'b'); for (let j = 0; j < 4; ++j) { a.rect(2 + 4 - j, 1 + j, 10, 1, 'c'); a.rect(11 + 0, 5 - j + 0, 1, 10, 'B'); } for (let j = 0; j < 4; ++j) a.rect(11 + j, 5 - j - 0, 1, 10, 'N'); a.outline('#', true); a.line(1, 5, 11, 5, '#').line(11, 5, 11, 15, '#').line(11, 5, 15, 1, '#'); return a.rows(); },
+  // the frames as a waterfall
+  waterfall16: () => { const a = Art(16); for (let k = 0; k < 4; ++k) a.curve(sin, 1 + k * 2, 9 + k * 2, 11 - k * 3, 2, k === 0 ? 'X' : 'L'); return a.rows(); },
+  more16: () => { const a = Art(16); for (const x of [2, 7, 12]) a.rect(x, 6, 3, 3, 'd'); a.outline(); return a.rows(); },
+  // morph to here: an arrow into a frame
+  morph16: () => { const a = Art(16); a.rect(7, 2, 8, 12, 'k'); a.outline(); a.curve(sin, 8, 14, 8, 3, 'X'); a.line(0, 8, 5, 8, 'g', 2); a.px(4, 5, 'g').rect(4, 5, 1, 7, 'g').rect(5, 6, 1, 5, 'g'); return a.rows(); },
+};
+for (const [k, f] of Object.entries(TOOLS)) I[k] = { 16: f() };
+I.bullseye = { 12: I.rec, 16: I.bullseye16[16] };
+// three glyphs that were all diagonal lines, made distinct
+I.scale = (() => { const a = Art(12); [[0, 9], [3, 7], [6, 5], [9, 3]].forEach(([x, y]) => a.rect(x, y, 3, 2, 'v')); a.outline(); return a.rows(); })(); // notes going up
+I.slide = (() => { const a = Art(12); a.line(1, 10, 9, 2, 'q', 2); a.rect(7, 1, 4, 1, 'q').rect(10, 1, 1, 4, 'q'); return a.rows(); })(); // a note sliding up
+I.smooth = (() => { const a = Art(12); a.curve(p => Math.cos(p * Math.PI), 0, 11, 6, 4, 'b', 2); return a.rows(); })(); // an eased curve
+I.bullseye[12] = (() => { const a = Art(12); a.ell(6, 6, 5.6, 5.6, 'r').ell(6, 6, 3.8, 3.8, 'W').ell(6, 6, 2, 2, 'r'); a.outline(); return a.rows(); })();
+// ======================================================================= the effects: inserts and send slots, 16 x 16, a thing each
+const FX = {
+  'TRANCE GATE': () => { const a = Art(16); [10, 4, 10, 4].forEach((hh, i) => a.rect(1 + i * 4, 14 - hh, 3, hh, i % 2 ? 'd' : 'g')); a.outline(); return a.rows(); }, // the gate's steps
+  CHOPPER: () => { const a = Art(16); a.rect(1, 3, 9, 9, 'm').rect(10, 5, 6, 3, 'n'); a.outline(); a.ell(7.5, 5.5, 1, 1, '#'); a.line(1, 11, 9, 11, 'W'); return a.rows(); }, // a cleaver
+  FILTER: () => { const a = Art(16); for (let j = 0; j < 7; ++j) a.rect(1 + j, 2 + j, 14 - 2 * j, 1, 'o'); a.rect(7, 9, 2, 4, 'o'); a.outline(); a.rect(2, 2, 12, 1, 'B'); a.px(8, 14, 'A').px(8, 15, 'A'); return a.rows(); }, // a funnel
+  DRIVE: () => { const a = Art(16); a.ell(8, 10, 5.5, 5, 'r').ell(8, 7, 3.5, 6, 'r').ell(5, 6, 1.6, 4, 'r').ell(11, 5, 1.6, 4, 'r'); a.outline(); a.ell(8, 11, 3, 3, 'y').ell(8, 9, 1.8, 3.5, 'y'); return a.rows(); }, // a flame
+  CRUSHER: () => { const a = Art(16); [6, 9, 11, 9, 6, 4, 3, 4].forEach((v, i) => { a.rect(i * 2, 15 - v, 2, v, 'v'); }); a.outline(); return a.rows(); }, // a wave in blocks
+  AUTOPAN: () => { const a = Art(16); a.rect(0, 5, 3, 6, 'd').rect(13, 5, 3, 6, 'd'); a.line(4, 8, 11, 8, 'b', 2); for (let j = 0; j < 3; ++j) { a.rect(4 + j, 8 - j - 1, 1, 2 * j + 2, 'b'); a.rect(11 - j, 8 - j - 1, 1, 2 * j + 2, 'b'); } a.outline(); return a.rows(); }, // left and right
+  HALL: () => { const a = Art(16); for (let j = 0; j < 4; ++j) a.rect(7 - 2 * j, 1 + j, 2 + 4 * j, 1, 'w'); a.rect(1, 5, 14, 1, 'w'); for (const x of [2, 6, 10, 13]) a.rect(x, 6, 1, 7, 'w'); a.rect(0, 13, 16, 2, 'w'); a.outline(); return a.rows(); }, // a concert hall
+  PLATE: () => { const a = Art(16); a.rect(1, 6, 14, 7, 'm'); a.outline(); for (const x of [3, 12]) for (let y = 0; y < 5; ++y) a.px(x + (y % 2), y, '#'); a.curve(sin, 2, 13, 9, 1.5, 'G'); return a.rows(); }, // a steel plate on springs, ringing
+  ROOM: () => { const a = Art(16); a.rect(1, 1, 14, 9, 'y').rect(1, 10, 14, 5, 'n'); a.outline(); a.rect(6, 4, 4, 6, 'B').px(9, 7, 'J'); return a.rows(); }, // a room with a door
+  GATED: () => { const a = Art(16); for (const x of [1, 5, 9, 13]) a.rect(x, 2, 2, 12, 'n'); a.rect(0, 5, 16, 2, 'n').rect(0, 10, 16, 2, 'n'); a.outline(); return a.rows(); }, // a gate
+  ECHO: () => { const a = Art(16); [12, 8, 5, 3].forEach((hh, i) => a.rect(1 + i * 4, 14 - hh, 2, hh, 'c')); a.outline(); return a.rows(); }, // repeats, dying away
+  'PING-PONG': () => { const a = Art(16); a.ell(6, 6, 5, 5, 'r').rect(8, 10, 2, 5, 'n'); a.outline(); a.ell(13, 3, 2, 2, 'W'); a.ring(13, 3, 2.2, 1, '#'); return a.rows(); }, // a bat and its ball
+  ENSEMBLE: () => { const a = Art(16); a.curve(sin, 0, 15, 4, 2, 'E', 1); a.curve(sin, 0, 15, 8, 2, 'D', 1); a.curve(sin, 0, 15, 12, 2, 'U', 1); return a.rows(); }, // three voices, a little apart
+  FLANGER: () => { const a = Art(16); a.rect(1, 2, 14, 4, 'y'); for (let x = 1; x < 15; x += 2) a.rect(x, 6, 1, 8, 'y'); a.outline(); return a.rows(); }, // a comb
+  PHASER: () => { const a = Art(16); for (let t = 0; t < 2.6 * Math.PI; t += 0.05) a.px(8 + Math.cos(t) * t * 0.85, 8 + Math.sin(t) * t * 0.85, 'q'); a.outline(); return a.rows(); }, // a swirl
+  'TAPE ECHO': () => { const a = Art(16); a.ell(4, 5, 4, 4, 'm').ell(12, 5, 4, 4, 'm'); a.outline(); for (const cx of [4, 12]) { a.px(cx, 5, 'K'); a.px(cx - 2, 4, 'K').px(cx + 2, 4, 'K').px(cx, 7, 'K'); } a.line(1, 9, 3, 13, 'B').line(15, 9, 13, 13, 'B').line(3, 13, 13, 13, 'B'); a.rect(7, 12, 3, 3, 'd'); return a.rows(); }, // reel to reel, past the heads
+  SHIMMER: () => { const a = Art(16); a.rect(7, 1, 2, 14, 'y').rect(1, 7, 14, 2, 'y').rect(5, 5, 6, 6, 'y'); a.outline(); a.px(2, 2, 'A').px(13, 3, 'A').px(3, 13, 'A').px(13, 13, 'A'); return a.rows(); }, // a sparkle
+};
+for (const [k, f] of Object.entries(FX)) I['fx:' + k] = { 16: f() };
+I['fx:OFF'] = I.T_OFF;
+G.fxIcon = name => 'fx:' + name;
+
+
+// ======================================================================= drawing an icon
+const matCol = (bm, x, y, ch) => { // highlight, face or shade, by where the pixel sits in its material
+  const m = G.MAT[ch]; const at = (i, j) => (bm[j] || '')[i] || '.';
+  const lo = at(x + 1, y) !== ch || at(x, y + 1) !== ch, hi = at(x - 1, y) !== ch || at(x, y - 1) !== ch;
+  return lo && !hi ? m[2] : hi && !lo ? m[0] : lo && hi ? (at(x + 1, y) !== ch && at(x, y + 1) !== ch ? m[2] : m[1]) : m[1];
+};
+const DIM = new Set(['g5', 'g6', 'g7', 'g8', 'g9']);
+// the colour of one cell; a dimmed icon (disabled) is drawn in greys
+const cellCol = (bm, x, y, ch, ink, acc, colour, dim) => {
+  if (ch === '#') return ink; // the outline: black on a light face, light on a dark one
+  if (ch === '+') return acc || ink;
+  if (G.MAT[ch]) { const c = matCol(bm, x, y, ch); if (!dim) return c; return c.endsWith('h') ? 'g12' : c.endsWith('l') ? 'g7' : 'g10'; }
+  const f = FLAT[ch]; if (!f) return ink;
+  return dim ? 'g9' : f;
+};
+const isColour = bm => bm.some(r => /[a-zA-Z]/.test(r));
+// pick the bitmap for a size: the largest that fits, else the smallest
+const pick = (ent, size) => {
+  if (Array.isArray(ent)) return ent;
+  const ns = Object.keys(ent).map(Number).filter(n => ent[n]).sort((a, b) => a - b);
+  let n = ns[0]; for (const k of ns) if (k <= size) n = k;
+  return ent[n];
+};
+// an icon at (x, y) in a box size x size (12, 16, 24, 32 ...): whole pixels, centred if it doesn't divide
+G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
+  const ent = I[name];
+  if (!ent) { G.frame(x + size / 4, y + size / 4, size / 2, size / 2, ink); return; } // unknown: a small box, so nothing is ever invisible
+  const bm = pick(ent, size), n = bm.length, sc = Math.max(1, Math.floor(size / n)), dim = DIM.has(ink);
+  const ox = x + Math.round((size - n * sc) / 2), oy = y + Math.round((size - n * sc) / 2);
+  const colour = isColour(bm);
+  G.pixmap('i:' + name + '/' + n + '/' + ink + '/' + acc + '/' + sc, n, n, sc, (i, j) => { const ch = bm[j][i]; return ch === '.' ? null : cellCol(bm, i, j, ch, ink, acc, colour, dim); }, ox, oy);
 };
 G.hasIcon = n => !!I[n];
+G.iconSizes = n => { const e = I[n]; return !e ? [] : Array.isArray(e) ? [e.length] : Object.keys(e).map(Number).filter(k => e[k]); };
 
+// ======================================================================= the pointers
+// Chunky (two logical pixels a dot), black-outlined, a light face with a highlight edge and a
+// shade on the far side, a soft drop shadow; a little colour where the thing has it.
+const PT = {};
+PT.arrow = (() => { const a = Art(13, 20);
+  for (let y = 1; y <= 11; ++y) a.rect(1, y, Math.min(y, 11) - 1 + (y === 11 ? -5 : 0), 1, 'w');
+  a.rect(1, 11, 5, 1, 'w').rect(1, 12, 2, 1, 'w').rect(4, 12, 2, 1, 'w').rect(1, 13, 1, 1, 'w').rect(5, 13, 2, 1, 'w').rect(5, 14, 2, 1, 'w').rect(6, 15, 2, 1, 'w').rect(6, 16, 2, 1, 'w');
+  a.outline(); a.px(0, 0, '#'); return { p: a.rows(), h: [0, 0] }; })();
+PT.finger = (() => { const a = Art(18, 22);
+  a.rect(6, 1, 2, 11, 's').rect(9, 6, 2, 6, 's').rect(12, 7, 2, 5, 's').rect(15, 8, 2, 5, 's');
+  a.rect(5, 11, 12, 6, 's').rect(6, 17, 10, 3, 's'); a.rect(2, 10, 2, 2, 's').rect(3, 11, 2, 3, 's').rect(4, 13, 2, 3, 's');
+  a.outline(); a.px(8, 9, '#').px(11, 10, '#').px(14, 11, '#');
+  a.px(9, 11, 'S').px(12, 11, 'S').px(15, 12, 'S').rect(6, 19, 10, 1, 'W').rect(5, 20, 12, 1, 'W'); a.outline();
+  return { p: a.rows(), h: [6, 0] }; })();
+PT.hand = (() => { const a = Art(20, 20); // open: grab
+  a.rect(4, 3, 2, 9, 's').rect(7, 1, 2, 10, 's').rect(10, 1, 2, 10, 's').rect(13, 3, 2, 9, 's').rect(4, 9, 11, 7, 's').rect(5, 16, 9, 2, 's');
+  a.rect(1, 8, 2, 3, 's').rect(2, 10, 2, 3, 's').rect(3, 12, 2, 2, 's');
+  a.outline(); a.rect(6, 4, 1, 6, '#').rect(9, 2, 1, 8, '#').rect(12, 4, 1, 6, '#');
+  return { p: a.rows(), h: [9, 9] }; })();
+PT.grabbing = (() => { const a = Art(20, 18); // closed: dragging
+  a.rect(4, 5, 11, 2, 's').rect(3, 6, 13, 8, 's').rect(5, 14, 9, 2, 's');
+  a.outline(); for (const x of [6, 9, 12]) a.rect(x, 5, 1, 3, '#'); a.rect(4, 8, 11, 1, 'S');
+  return { p: a.rows(), h: [9, 9] }; })();
+const twoWay = vert => { const a = Art(18, 18);
+  if (vert) { for (let j = 0; j < 5; ++j) { a.rect(8 - j, 1 + j, 2 * j + 2, 1, 'w'); a.rect(8 - j, 16 - j, 2 * j + 2, 1, 'w'); } a.rect(7, 6, 4, 6, 'w'); }
+  else { for (let j = 0; j < 5; ++j) { a.rect(1 + j, 8 - j, 1, 2 * j + 2, 'w'); a.rect(16 - j, 8 - j, 1, 2 * j + 2, 'w'); } a.rect(6, 7, 6, 4, 'w'); }
+  a.outline(); return { p: a.rows(), h: [9, 9] }; };
+PT.ns = twoWay(true); PT.ew = twoWay(false);
+PT.beam = (() => { const a = Art(9, 18); a.rect(1, 1, 3, 1, 'w').rect(5, 1, 3, 1, 'w').rect(4, 2, 1, 13, 'w').rect(1, 15, 3, 1, 'w').rect(5, 15, 3, 1, 'w').rect(3, 2, 3, 1, 'w').rect(3, 14, 3, 1, 'w'); a.outline('#', true); return { p: a.rows(), h: [4, 8] }; })();
+PT.pencil = (() => { const a = Art(18, 18);
+  for (let i = 0; i < 16; ++i) { const cx = 1 + i, cy = 16 - i, m = i < 2 ? 'K' : i < 5 ? 'n' : i < 12 ? 'y' : i < 13 ? 'm' : 'p', t = i < 1 ? 0 : i < 3 ? 1 : 2; a.rect(cx - (t >> 1), cy - (t >> 1), t + 1, t + 1, m); }
+  a.outline('#', true); return { p: a.rows(), h: [1, 16] }; })();
+PT.eraser = (() => { const a = Art(18, 16); for (let j = 0; j < 4; ++j) { a.rect(5 - j, 2 + j, 7, 1, 'p'); a.rect(12 - j, 2 + j, 4, 1, 'b'); } a.rect(1, 6, 8, 6, 'p').rect(9, 6, 4, 6, 'b'); a.outline('#', true); a.line(9, 6, 9, 11, '#').line(1, 6, 12, 6, '#').line(12, 6, 16, 2, '#'); return { p: a.rows(), h: [1, 12] }; })();
+PT.bullseye = (() => { const a = Art(19, 19); a.ell(9.5, 9.5, 8.5, 8.5, 'r').ell(9.5, 9.5, 6.5, 6.5, 'W').ell(9.5, 9.5, 4.5, 4.5, 'r').ell(9.5, 9.5, 2.5, 2.5, 'W').rect(9, 9, 1, 1, 'K'); a.outline(); return { p: a.rows(), h: [9, 9] }; })();
+PT.rotate = (() => { const a = Art(19, 19); a.ring(9, 10, 7.5, 3, 'b', 0, 4.9); for (let j = 0; j < 5; ++j) a.rect(11 + j, 1 + j, 8 - 2 * j, 1, 'b'); a.outline(); a.rect(8, 9, 2, 2, 'K'); return { p: a.rows(), h: [9, 10] }; })();
+PT.wait = (() => { const a = Art(14, 20); a.rect(1, 1, 12, 2, 'n').rect(1, 17, 12, 2, 'n');
+  for (let j = 0; j < 7; ++j) { a.rect(2 + j, 3 + j, 10 - 2 * j, 1, 'W'); a.rect(2 + j, 16 - j, 10 - 2 * j, 1, 'W'); }
+  a.rect(6, 10, 2, 1, 'W'); a.outline(); for (let j = 1; j < 4; ++j) a.rect(2 + j + 1, 3 + j + 1, 8 - 2 * j, 1, 'Z'); a.rect(5, 14, 4, 2, 'Z').rect(4, 15, 6, 1, 'Z').rect(6, 10, 2, 4, 'Z');
+  return { p: a.rows(), h: [7, 10] }; })();
+PT.no = (() => { const a = Art(18, 18); a.ring(9, 9, 8, 3, 'r'); a.line(4, 4, 14, 14, 'r', 3); a.outline(); return { p: a.rows(), h: [9, 9] }; })();
+PT.cross = (() => { const a = Art(17, 17); a.rect(8, 1, 1, 6, 'w').rect(8, 10, 1, 6, 'w').rect(1, 8, 6, 1, 'w').rect(10, 8, 6, 1, 'w'); a.outline('#', true); return { p: a.rows(), h: [8, 8] }; })();
+G.POINTERS = PT;
+G.pointerCache = {};
+// the pointer at (x, y): its hotspot exactly there; dragging turns the open hand into a grab
+G.pointer = (name, x, y, dragging = false) => {
+  if (dragging && name === 'hand') name = 'grabbing';
+  const c = PT[name] || PT.arrow, sc = 2, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
+  const n = c.p[0].length, m = c.p.length, nm = PT[name] ? name : 'arrow';
+  G.alpha(0.3); G.pixmap('ps:' + nm, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
+  G.pixmap('p:' + nm, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
+};
 // ======================================================================= line art: waves and algorithms
 G.WAVE_FN = {
   SINE: p => Math.sin(p * 2 * Math.PI), TRIANGLE: p => p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4, SAW: p => 1 - 2 * p,
@@ -148,38 +436,62 @@ G.waveArt = (fn, x, y, w, h, c, wd = 1, cycles = 1) => {
   for (let i = 0; i <= n; ++i) { const p = i / n * cycles % 1, v = Math.max(-1, Math.min(1, fn(i / n * cycles % 1 || (i === n ? 0.9999 : 0)))); pts.push([x + i / n * w, y + h / 2 - v * h / 2 * 0.9]); void p; }
   G.poly(pts, c, wd);
 };
-// an algorithm as a diagram: modulators above the carriers they feed, carriers on a bus line
-G.algoArt = (A, x, y, w, h, ink, hi, active) => {
-  const n = 4, mods = A.mods, out = A.out;
-  // depth: carriers at 0, a modulator one deeper than what it feeds
+// an algorithm as a diagram on the pixel grid: modulators above what they modulate, the carriers
+// on the output bus at the bottom; a feedback path (FEEDBACK LOOP: D back into A) goes round the
+// right side with an arrow. o: {ink, hi, kinds: [operator types, for the box colours], letters}
+G.algoArt = (A, x, y, w, h, o = {}) => {
+  const ink = o.ink || 'ink', hi = o.hi || 'amber', n = 4, mods = A.mods, out = A.out;
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  const fwd = [], back = [];
+  for (let i = 0; i < n; ++i) for (const m of mods[i] || []) (m < i ? fwd : back).push([m, i]);
   const depth = [0, 0, 0, 0];
-  for (let pass = 0; pass < 4; ++pass) for (let i = 0; i < n; ++i) for (const m of mods[i]) if (m !== i) depth[m] = Math.max(depth[m], depth[i] + 1);
-  for (let i = 0; i < n; ++i) if (!out.includes(i) && !mods.some(ms => ms.includes(i))) depth[i] = 0;
-  const maxD = Math.max(...depth), rows = maxD + 1;
-  const cols = {}; const pos = [];
-  for (let i = 0; i < n; ++i) { const d = depth[i]; cols[d] = (cols[d] || 0) + 1; }
-  const seen = {};
-  const bw = Math.min(10, w / 5), bh = Math.min(8, (h - 6) / rows - 3);
+  for (let pass = 0; pass < 4; ++pass) for (const [m, i] of fwd) depth[m] = Math.max(depth[m], depth[i] + 1);
+  const maxD = Math.max(...depth), rows = maxD + 1, fbRoom = back.length ? 6 : 0;
+  const bw = Math.max(7, Math.min(14, Math.floor((w - fbRoom) / 5))), rowH = Math.floor((h - 6) / rows), bh = Math.max(5, Math.min(10, rowH - (rows > 3 ? 2 : 4)));
+  const X = [0, 0, 0, 0], Y = [0, 0, 0, 0], uw = w - fbRoom;
+  for (let i = 0; i < n; ++i) Y[i] = y + 1 + (maxD - depth[i]) * rowH + Math.floor((rowH - bh) / 2);
+  const place = (ids, want) => { // centres wanted, kept apart by a box and a gap, inside the width
+    const order = ids.slice().sort((a, b) => want[a] - want[b] || a - b), gap = bw + 3;
+    const xs = order.map(i => want[i]);
+    for (let k = 1; k < xs.length; ++k) xs[k] = Math.max(xs[k], xs[k - 1] + gap);
+    const shift = (xs[0] + xs[xs.length - 1]) / 2 - (order.reduce((s2, i) => s2 + want[i], 0) / order.length);
+    order.forEach((i, k) => { X[i] = Math.round(Math.min(x + uw - bw, Math.max(x, xs[k] - shift - bw / 2))); });
+  };
+  for (let d = 0; d <= maxD; ++d) {
+    const ids = [0, 1, 2, 3].filter(i => depth[i] === d), want = {};
+    for (const i of ids) {
+      const ts = fwd.filter(([m]) => m === i).map(([, t]) => X[t] + bw / 2);
+      want[i] = d === 0 || !ts.length ? x + uw * (out.indexOf(i) + 1) / (out.length + 1) : ts.reduce((a, b) => a + b, 0) / ts.length;
+      if (d === 0 && out.indexOf(i) < 0) want[i] = x + uw / 2;
+    }
+    place(ids, want);
+  }
+  const cx = i => X[i] + (bw >> 1), top = i => Y[i], bot = i => Y[i] + bh - 1;
+  // the wires: down from a modulator, across, down into what it modulates
+  for (const [m, i] of fwd) {
+    const y0 = bot(m) + 1, y1 = top(i) - 1, my = y0 + ((y1 - y0) >> 1);
+    if (cx(m) === cx(i)) G.line(cx(m), y0, cx(i), y1, ink);
+    else { G.line(cx(m), y0, cx(m), my, ink); G.line(cx(m), my, cx(i), my, ink); G.line(cx(i), my, cx(i), y1, ink); }
+  }
+  const ring = A.ring === true ? out.filter(i => (mods[i] || []).length) : Array.isArray(A.ring) ? A.ring : [];
+  // the feedback path, round the right side, an arrow into the top
+  for (const [m, i] of back) {
+    const xr = x + w - 2, ym = Y[m] + (bh >> 1), yt = top(i) - 3;
+    G.line(X[m] + bw, ym, xr, ym, hi); G.line(xr, ym, xr, yt, hi); G.line(xr, yt, cx(i), yt, hi); G.line(cx(i), yt, cx(i), top(i) - 1, hi);
+    G.fill(cx(i) - 1, top(i) - 2, 3, 1, hi);
+  }
+  // the bus: every carrier down to it, and out
+  const busY = y + h - 2, cs = out.map(cx);
+  for (const i of out) G.line(cx(i), bot(i) + 1, cx(i), busY, ink);
+  if (cs.length) G.line(Math.min(...cs), busY, x + w - 1, busY, ink);
+  G.fill(x + w - 3, busY - 1, 1, 3, ink);
+  // the operators
   for (let i = 0; i < n; ++i) {
-    const d = depth[i], k = seen[d] = (seen[d] || 0) + 1, cnt = cols[d];
-    const cx = x + w * k / (cnt + 1), cy = y + h - 5 - (d + 0.5) * ((h - 6) / rows);
-    pos.push([cx, cy]);
+    const kind = o.kinds ? o.kinds[i] || 'OFF' : null, on = !kind || kind !== 'OFF';
+    G.fill(X[i], Y[i], bw, bh, kind ? (on ? 'op' + kind : 'g9') : out.includes(i) ? hi : ink);
+    G.frame(X[i], Y[i], bw, bh, ink);
+    if (o.letters !== false && bw >= 9 && bh >= 8) G.text(X[i] + Math.round((bw - G.tw('ABCD'[i], 'small')) / 2), Y[i] + bh / 2, 'ABCD'[i], ink, 'small');
+    if (ring.includes(i)) { G.ring(cx(i), top(i) - 3, 2.5, hi, 1); }
   }
-  for (let i = 0; i < n; ++i) for (const m of mods[i]) {
-    if (m === i || (A.fb && A.fb.includes(i) && m === i)) continue;
-    const [ax, ay] = pos[m], [bx, by] = pos[i];
-    if (depth[m] <= depth[i]) { // feedback around
-      G.poly([[ax + bw / 2, ay], [ax + bw / 2 + 3, ay], [ax + bw / 2 + 3, by - bh / 2 - 2], [bx, by - bh / 2 - 2], [bx, by - bh / 2]], ink, 1);
-    } else G.line(ax, ay + bh / 2, bx, by - bh / 2, ink);
-  }
-  const busY = y + h - 2;
-  const outs = out.map(i => pos[i][0]);
-  if (outs.length) G.fill(Math.min(...outs), busY, Math.max(...outs) - Math.min(...outs) + 1, 1, ink);
-  for (const i of out) G.fill(pos[i][0], pos[i][1] + bh / 2, 1, busY - pos[i][1] - bh / 2, ink);
-  for (let i = 0; i < n; ++i) {
-    const [cx, cy] = pos[i], on = !active || active[i];
-    G.fill(cx - bw / 2, cy - bh / 2, bw, bh, out.includes(i) ? hi : on ? ink : 'g6');
-  }
-  if (A.selfFb) for (const i of A.selfFb) { const [cx, cy] = pos[i]; G.frame(cx - bw / 2 - 2, cy - bh / 2 - 2, bw + 4, bh + 2, ink); }
 };
 })();
