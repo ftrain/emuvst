@@ -287,7 +287,7 @@ V.exportSong = () => {
 // ======================================================================= the frame
 let lastFrame = 0;
 V.errors = [];
-const LEGACY = { sound: 1, table: 1, band: 1 }; // pages being redesigned: their regions are not commands yet
+const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = [];
   G.begin();
@@ -295,6 +295,7 @@ function draw() {
   if (!M.song) { G.text(40, 60, 'STARTING…', 'white', 'title'); return; }
   pageCmds();
   V.followEngine();
+  if (U.track >= M.song.tracks.length) U.track = M.song.tracks.length - 1;
   const page = V.page(U.page) || V.pages[0];
   V.headerCol = null;
   try {

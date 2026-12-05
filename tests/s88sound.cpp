@@ -547,7 +547,8 @@ int main() {
         st.setSong(s2);
         const double four = run(10);
         std::printf("     CPU: the demo %.2f%% of a core; with a 4-singer choir %.2f%%\n", demo * 100, four * 100);
-        check(four < 0.15 * S88_CPU_SCALE, "the demo with a 4-singer choir runs under 15% of a core");
+        // (16%: the budget includes the MXA-88 since round 5, its arbiter and master section about half a percent)
+        check(four < 0.16 * S88_CPU_SCALE, "the demo with a 4-singer choir runs under 16% of a core");
         // the worst case we promise: eight tracks, each singing with a choir of four
         std::string tracks;
         for (int t = 0; t < 8; ++t)
@@ -565,7 +566,7 @@ int main() {
         }
         const double eight = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 4;
         std::printf("     CPU: eight tracks, each a 4-singer choir: %.2f%% of a core\n", eight * 100);
-        check(eight < 0.15 * S88_CPU_SCALE, "eight 4-singer choirs at once run under 15% of a core");
+        check(eight < 0.16 * S88_CPU_SCALE, "eight 4-singer choirs at once run under 16% of a core");
     }
 
     // ---------------------------------------------------------------- every patch preset, at C3 and C5

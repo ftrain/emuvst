@@ -1,9 +1,10 @@
-// DSP-88: the three effect slots every track sends to, and the master limiter.
+// DSP-88: the three effect slots every track sends to (the master is Master.h).
 // Native equivalents of the WebAudio graphs in engine.js's buildFx(). All memory is
 // allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Model.h"
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 namespace s88 {
@@ -33,13 +34,21 @@ struct DelayLine {
         d = d < 1 ? 1 : d > double(n - 2) ? double(n - 2) : d;
         const size_t i = size_t(d);
         const float fr = float(d - double(i));
-        const float a = buf[(w + n - i) % n], b = buf[(w + n - i - 1) % n];
+        size_t ia = w + n - i; // in [2, 2n): one subtraction, no division (the reverbs read 20 taps a sample)
+        if (ia >= n) ia -= n;
+        const size_t ib = ia == 0 ? n - 1 : ia - 1;
+        const float a = buf[ia], b = buf[ib];
         return a + (b - a) * fr;
     }
 };
 
+class Reverb; // DSP-88 rev B (Reverb.h)
+class Echo;
+
 class FxSlotProc {
 public:
+    FxSlotProc();
+    ~FxSlotProc();
     void prepare(double sr);
     void set(const FxSlot& slot, double bpm); // called every block; cheap when nothing changed
     void setClock(double pos16, double inc16) { clkPos = pos16; clkInc = inc16; } // musical time, for synced rates
@@ -47,16 +56,11 @@ public:
     void reset();
 
 private:
-    void reverb(const float* inL, const float* inR, float* outL, float* outR, int n);
     double lfoInc(double freeHz, int k); // per sample; synced: locked to the clock (and phase set from it)
     double clkPos = 0, clkInc = 0;
-    // shimmer: an octave up, fed back into the reverb
-    DelayLine shim[2];
-    double shimPh = 0;
-    float shimFb[2] = { 0, 0 };
-    Biquad shimHp;
-    // tape echo
-    Biquad tapeHp;
+    // ---- DSP-88 rev B hook: HALL PLATE ROOM GATED SHIMMER are Reverb, ECHO PING-PONG TAPE ECHO are Echo (Reverb.cpp)
+    std::unique_ptr<Reverb> verb;
+    std::unique_ptr<Echo> echo;
 
     double sr = 48000;
     int type = FX_OFF;
@@ -65,35 +69,16 @@ private:
     int sync = 0, div = 0;
     bool dirty = true;
 
-    // reverb: pre-delay, 4 input allpasses, an 8-line feedback delay network
-    DelayLine pre[2];
-    DelayLine ap[4];
-    DelayLine fdn[8];
-    double fdnLen[8] = {}, fdnGain[8] = {}, fdnLp[8] = {}, damp = 0.3, preLen = 1, apLen[4] = {}, apG = 0.6, wet = 0.3, width = 1;
-    double gate = 0, gateEnv = 0, gateTimer = 0, gateLen = 0;
-    bool gated = false;
-    // echoes, chorus, flanger
+    // chorus, flanger
     DelayLine dl[2], ens[2];
-    Biquad lp, lp2[3], tone;
-    double delayNow = -1, lfo[3] = { 0, 0, 0 };
-    double fbL = 0, fbR = 0;
+    Biquad lp2[3], tone;
+    double lfo[3] = { 0, 0, 0 };
     // phaser
     Biquad aps[10];
     float phFb[2] = { 0, 0 };
     // crusher
     float hold[2] = { 0, 0 };
     int holdN = 0;
-};
-
-// The master: level, then a gentle limiter (as engine.js's DynamicsCompressor: -4 dB, 3 dB knee, 16:1, 2 ms / 120 ms).
-class Limiter {
-public:
-    void prepare(double sr);
-    void process(float* L, float* R, int n);
-    float reductionDb() const { return float(gr); }
-
-private:
-    double att = 0, rel = 0, gr = 0;
 };
 
 } // namespace s88

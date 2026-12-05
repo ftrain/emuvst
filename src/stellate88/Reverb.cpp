@@ -1,0 +1,313 @@
+#include "Reverb.h"
+#include <algorithm>
+#include <cmath>
+
+namespace s88 {
+
+namespace {
+inline float padeTanh(float x) {
+    if (x > 4.97f) return 1;
+    if (x < -4.97f) return -1;
+    const float x2 = x * x;
+    return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28)));
+}
+// sin(2 pi x) for any x by Bhaskara's approximation, within 0.2% (enough for the echoes' wow and flutter)
+inline double sin2pi(double x) {
+    x -= std::floor(x);
+    double y = x < 0.5 ? x : x - 0.5; // half a cycle, then the sign
+    const double sgn = x < 0.5 ? 1 : -1;
+    y = y * 2;                         // 0..1 over the half
+    const double t = y * (1 - y);
+    return sgn * 16 * t / (5 - 4 * t);
+}
+// the network's delay lengths (ms at size 1), mutually prime in samples at the usual rates, spread over an octave
+constexpr double LINE_MS[8] = { 31.71, 37.11, 41.43, 47.27, 53.83, 59.41, 66.97, 73.53 };
+constexpr double DIF_MS[2][4] = { { 4.771, 3.595, 12.73, 9.307 }, { 4.311, 3.833, 11.97, 9.893 } };
+constexpr float INJ_SIGN[8] = { 1, 1, -1, -1, 1, -1, -1, 1 };
+constexpr float OUT_L[8] = { 1, -1, 1, -1, 1, -1, 1, -1 }, OUT_R[8] = { 1, 1, -1, -1, 1, 1, -1, -1 };
+constexpr double LAP_MS[8] = { 3.07, 4.43, 5.51, 6.79, 7.93, 9.11, 10.37, 11.71 };
+constexpr double LFO_HZ[8] = { 0.31, 0.47, 0.59, 0.73, 0.83, 0.97, 1.13, 1.29 };
+} // namespace
+
+// ====================================================================== the reverbs
+void Reverb::prepare(double rate) {
+    sr = rate;
+    for (auto& d : pre) d.init(size_t(sr * 0.25));
+    for (auto& c : dif) for (auto& d : c) d.init(size_t(sr * 0.05));
+    for (auto& d : line) d.init(size_t(sr * 0.2));
+    for (auto& d : lap) d.init(size_t(sr * 0.03));
+    for (auto& d : er) d.init(size_t(sr * 0.08));
+    shim.init(size_t(sr * 0.2));
+    for (int k = 0; k < N; ++k) {
+        rotC[k] = float(std::cos(2 * PI * LFO_HZ[k] / sr));
+        rotS[k] = float(std::sin(2 * PI * LFO_HZ[k] / sr));
+    }
+    inHpK = float(1 - std::exp(-2 * PI * 25 / sr));
+    shimHp.highpass(350, 0.7, sr);
+    reset();
+}
+
+void Reverb::reset() {
+    for (auto& d : pre) d.clear();
+    for (auto& c : dif) for (auto& d : c) d.clear();
+    for (auto& d : line) d.clear();
+    for (auto& d : lap) d.clear();
+    for (auto& d : er) d.clear();
+    shim.clear();
+    shimHp.reset();
+    for (int k = 0; k < N; ++k) { lpz[k] = 0; lfoC[k] = float(std::cos(k * 0.77)); lfoS[k] = float(std::sin(k * 0.77)); }
+    inHp[0] = inHp[1] = 0;
+    shimFb = 0;
+    shimPh = 0;
+    gate = gateEnv = gateTimer = 0;
+}
+
+void Reverb::set(int t, const float* p) {
+    if (t != type) reset();
+    type = t;
+    // the old network's lengths in seconds (engine.js convolved with noise bursts this long), kept for the ranges
+    double secs, size, rt60, hf, difScale = 1, mod = 0.00028;
+    difG = 0.62;
+    early = 0;
+    gated = false;
+    shimAmt = 0;
+    switch (type) {
+    case FX_PLATE:
+        secs = 0.6 + p[0] * 3.4; size = 0.62; rt60 = secs * 0.53; hf = 1 - p[1] * 0.8;
+        preLen = p[2] * 0.1 * sr; difG = 0.72; difScale = 1.4; mod = 0.0002;
+        wet = 0.80;
+        break;
+    case FX_ROOM:
+        secs = 0.2 + p[0] * 1.2; size = 0.34 + p[0] * 0.4; rt60 = secs * 0.42; hf = 1 - p[1] * 0.8;
+        preLen = (0.004 + (1 - p[2]) * 0.01) * sr; early = p[2]; mod = 0.00012;
+        wet = 0.44;
+        break;
+    case FX_GATED:
+        secs = 0.12 + p[0] * 0.5; size = 0.5; rt60 = 1.6; hf = 1 - p[2] * 0.8;
+        preLen = 0.004 * sr; difG = 0.3 + p[1] * 0.45; mod = 0.00012; gated = true;
+        wet = 1.25;
+        break;
+    case FX_SHIMMER:
+        secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
+        preLen = 0.02 * sr; shimAmt = p[1] * 0.5; difG = 0.7; difScale = 1.5;
+        wet = 0.77;
+        break;
+    default: // HALL
+        secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
+        preLen = std::max(1.0, p[1] * 0.2 * sr); difG = 0.7; difScale = 1.5;
+        wet = 0.717;
+        break;
+    }
+    preLen = std::max(1.0, preLen);
+    width = 0.5 + p[3] * 0.5;
+    gateLen = secs * sr;
+    modDepth = mod * sr;
+    for (int k = 0; k < N; ++k) {
+        len[k] = std::min(LINE_MS[k] * size * 0.001 * sr, double(line[k].buf.size()) - modDepth * 2 - 8);
+        lapLen[k] = std::min(LAP_MS[k] * size * 0.001 * sr, double(lap[k].buf.size()) - 4);
+        const double loop = len[k] + lapLen[k]; // the whole loop, its allpass included
+        const double gd = std::pow(10.0, -3 * loop / (rt60 * sr)), gh = std::pow(10.0, -3 * loop / (rt60 * std::max(0.08, hf) * sr));
+        gDc[k] = float(gd);
+        pole[k] = float((gd - gh) / (gd + gh));
+    }
+    for (int c = 0; c < 2; ++c) for (int k = 0; k < 4; ++k) difLen[c][k] = DIF_MS[c][k] * difScale * 0.001 * sr;
+    for (int k = 0; k < 8; ++k) { // ROOM's walls: taps from 3 ms to 40 ms (scaled by the size), falling off
+        erTap[k] = (3 + k * k * 0.55 + k * 1.7) * 0.001 * sr * (0.6 + size);
+        erGain[k] = std::pow(0.82, k) * (k & 1 ? -0.55 : 0.6);
+    }
+}
+
+void Reverb::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    const float sc = 0.35355339f; // 1/sqrt(8): the Hadamard matrix, orthonormal
+    const float wv = float(wet), wd = float(width);
+    for (int i = 0; i < n; ++i) {
+        pre[0].push(inL[i]);
+        pre[1].push(inR[i]);
+        float x[2] = { pre[0].tap(preLen), pre[1].tap(preLen) };
+        for (int c = 0; c < 2; ++c) { inHp[c] += (x[c] - inHp[c]) * inHpK; x[c] -= inHp[c]; }
+        float erL = 0, erR = 0;
+        if (early > 0) {
+            er[0].push(x[0]);
+            er[1].push(x[1]);
+            for (int k = 0; k < 8; ++k) {
+                const float a = er[k & 1].tap(erTap[k]) * float(erGain[k]);
+                if (k & 1) erR += a; else erL += a;
+            }
+        }
+        if (shimAmt > 0) { // an octave up of the tail, back into the tank
+            shim.push(shimHp.run(shimFb, 0));
+            const double W = sr * 0.08;
+            shimPh += 1.0 / W;
+            if (shimPh >= 1) shimPh -= 1;
+            double o = 0;
+            for (int h = 0; h < 2; ++h) {
+                double ph = shimPh + h * 0.5;
+                ph -= std::floor(ph);
+                o += shim.tap((1 - ph) * W + 2) * std::sin(PI * ph);
+            }
+            x[0] += float(o * shimAmt);
+            x[1] += float(o * shimAmt);
+        }
+        if (gated) { // the gate opens on a hit and holds for the gate time
+            const double a = std::fabs(0.5 * (x[0] + x[1]));
+            const bool onset = a > 0.02 && a > gateEnv * 1.6;
+            gateEnv = std::max(a, gateEnv * 0.9995);
+            if (onset) gateTimer = gateLen;
+            const double tg = gateTimer > 0 ? 1.0 : 0.0;
+            gateTimer -= 1;
+            gate += (tg - gate) * (tg > gate ? 0.05 : 0.004);
+        }
+        const float g = float(difG);
+        for (int c = 0; c < 2; ++c) // the input diffuser
+            for (int k = 0; k < 4; ++k) {
+                const float d = dif[c][k].tap(difLen[c][k]);
+                const float v = x[c] + g * d;
+                dif[c][k].push(v);
+                x[c] = d - g * v;
+            }
+        float y[N];
+        for (int k = 0; k < N; ++k) {
+            // the line's quadrature LFO turns a little each sample
+            const float c0 = lfoC[k], s0 = lfoS[k];
+            lfoC[k] = c0 * rotC[k] - s0 * rotS[k];
+            lfoS[k] = s0 * rotC[k] + c0 * rotS[k];
+            float r = line[k].tap(len[k] + modDepth * (1.0 + lfoS[k]));
+            { // the line's own allpass
+                const float d = lap[k].tap(lapLen[k]);
+                const float v = r + lapG * d;
+                lap[k].push(v);
+                r = d - lapG * v;
+            }
+            lpz[k] = gDc[k] * (1 - pole[k]) * r + pole[k] * lpz[k];
+            y[k] = lpz[k];
+        }
+        float L = 0, R = 0;
+        for (int k = 0; k < N; ++k) { L += y[k] * OUT_L[k]; R += y[k] * OUT_R[k]; }
+        // the feedback: a fast Walsh-Hadamard transform
+        float h[N];
+        for (int k = 0; k < N; ++k) h[k] = y[k];
+        for (int s = 1; s < N; s <<= 1)
+            for (int a = 0; a < N; a += 2 * s)
+                for (int b = a; b < a + s; ++b) { const float u = h[b], v = h[b + s]; h[b] = u + v; h[b + s] = u - v; }
+        for (int k = 0; k < N; ++k) line[k].push(h[k] * sc + x[k & 1] * INJ_SIGN[k] * 0.5f);
+        L = L * sc + erL * float(early);
+        R = R * sc + erR * float(early);
+        const float mid = (L + R) * 0.5f, side = (L - R) * 0.5f * wd;
+        float ol = (mid + side) * wv, orr = (mid - side) * wv;
+        if (gated) { ol *= float(gate); orr *= float(gate); }
+        shimFb = (ol + orr) * 0.5f;
+        outL[i] = ol;
+        outR[i] = orr;
+    }
+    // keep the oscillators on the unit circle and the filters out of denormals
+    for (int k = 0; k < N; ++k) {
+        const float m = 1.5f - 0.5f * (lfoC[k] * lfoC[k] + lfoS[k] * lfoS[k]);
+        lfoC[k] *= m; lfoS[k] *= m;
+        if (std::fabs(lpz[k]) < 1e-20f) lpz[k] = 0;
+    }
+    if (std::fabs(inHp[0]) < 1e-20f) inHp[0] = 0;
+    if (std::fabs(inHp[1]) < 1e-20f) inHp[1] = 0;
+}
+
+// ====================================================================== the echoes
+void Echo::prepare(double rate) {
+    sr = rate;
+    for (auto& d : dl) d.init(size_t(sr * 3.1));
+    reset();
+}
+
+void Echo::reset() {
+    for (auto& d : dl) d.clear();
+    lp.reset(); hp.reset(); bump.reset();
+    now = -1;
+    wowPh[0] = wowPh[1] = flPh[0] = flPh[1] = 0;
+    drift = driftT = 0;
+}
+
+void Echo::set(int t, const float* np, int sync, int div, double bpm) {
+    if (t != type) reset();
+    type = t;
+    for (int i = 0; i < 4; ++i) p[i] = np[i];
+    const double secs = sync ? 60.0 / bpm * ECHO_SYNC_BEATS[std::clamp(div, 0, numEchoSync - 1)] : 0.06 + p[0] * 0.9;
+    target = std::min(secs * sr, double(dl[0].buf.size()) - 8 - sr * 0.02);
+    hp.highpass(type == FX_TAPE ? 90 : 45, 0.6, sr);
+    bumpG = 0;
+    switch (type) {
+    case FX_TAPE:
+        lp.lowpass(1200 + p[2] * 7000, 0.6, sr);
+        fb = p[1] * 0.95f;
+        wowD = (0.0005 + p[3] * 0.003) * sr;
+        flD = (0.0001 + p[3] * 0.0004) * sr;
+        satDrive = 1.3f; bias = 0.06f;
+        bump.lowpass(110, 1.2, sr); bumpG = 0.18f; // the playback head's bump
+        break;
+    case FX_PINGPONG:
+        lp.lowpass(1500 + p[2] * 14000, 0.75, sr);
+        fb = p[1] * 0.85f;
+        wowD = 0.0003 * sr; flD = 0.00003 * sr; // a well-kept machine: a breath of wow
+        satDrive = 1.0f; bias = 0;
+        break;
+    default: // ECHO
+        lp.lowpass(1500 + p[2] * 14000, 0.75, sr);
+        fb = p[1] * 0.85f;
+        wowD = p[3] * 0.004 * sr;
+        flD = (0.00003 + p[3] * 0.00012) * sr;
+        satDrive = 1.0f; bias = 0;
+        break;
+    }
+}
+
+float Echo::tape(float x, int c) {
+    float y = lp.run(x, c);
+    if (type == FX_TAPE) { // the tape's band and the playback head's bump, then a biased head's saturation (even harmonics)
+        y = hp.run(y, c);
+        y += bump.run(y, c) * bumpG;
+        return (padeTanh(y * satDrive + bias) - padeTanh(bias)) / satDrive;
+    }
+    // ECHO, PING-PONG: a gentle cubic saturation in the loop (unity for small signals, 2/3 at full scale and past it)
+    const float v = y < -1.5f ? -1.5f : y > 1.5f ? 1.5f : y;
+    return v - v * v * v * (4.f / 27);
+}
+
+void Echo::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    if (now < 0) now = target;
+    const double glide = type == FX_TAPE ? 0.0002 : 0.0005;
+    const double wowHz = type == FX_TAPE ? 0.55 : type == FX_PINGPONG ? 0.3 : 0.4;
+    for (int i = 0; i < n; ++i) {
+        now += (target - now) * glide; // a new time glides (a tape speeding up or slowing down) instead of clicking
+        wowPh[0] += wowHz / sr; if (wowPh[0] >= 1) wowPh[0] -= 1;
+        wowPh[1] += 0.83 / sr; if (wowPh[1] >= 1) wowPh[1] -= 1;
+        flPh[0] += 6.3 / sr; if (flPh[0] >= 1) flPh[0] -= 1;
+        flPh[1] += 9.7 / sr; if (flPh[1] >= 1) flPh[1] -= 1;
+        if (type == FX_TAPE) { // the tape's speed wanders
+            if (--driftT <= 0) { rs = rs * 1664525u + 1013904223u; driftT = sr * 0.1; }
+            drift += ((float(rs >> 8) / float(1 << 24)) * 2 - 1 - drift) * 2e-4;
+        }
+        const double wow = sin2pi(wowPh[0]) * (type == FX_TAPE ? 0.75 : 1.0) + (type == FX_TAPE ? 0.25 * sin2pi(wowPh[1]) + 0.3 * drift : 0.0);
+        const double fl = sin2pi(flPh[0]) + 0.4 * sin2pi(flPh[1]);
+        const double d = now + wowD * (1 + wow) + flD * (1 + fl);
+        if (type == FX_PINGPONG) {
+            const float mono = (inL[i] + inR[i]) * 0.5f;
+            const float l = tape(dl[0].tap(d), 0), r = tape(dl[1].tap(d), 1);
+            dl[0].push(mono + r * fb);
+            dl[1].push(l * fb);
+            const float s = p[3];
+            const float xl = (-s + 1) * float(PI) / 4, xr = (s + 1) * float(PI) / 4; // equal-power pans of the two taps
+            outL[i] = l * std::cos(xl) + r * std::cos(xr);
+            outR[i] = l * std::sin(xl) + r * std::sin(xr);
+        } else {
+            const float yl = tape(dl[0].tap(d), 0), yr = tape(dl[1].tap(type == FX_TAPE ? d * 1.003 : d), 1);
+            if (type == FX_TAPE) { // the record head saturates too
+                dl[0].push(padeTanh(inL[i] * 0.9f + yl * fb));
+                dl[1].push(padeTanh(inR[i] * 0.9f + yr * fb));
+            } else {
+                dl[0].push(inL[i] + yl * fb);
+                dl[1].push(inR[i] + yr * fb);
+            }
+            outL[i] = yl;
+            outR[i] = yr;
+        }
+    }
+}
+
+} // namespace s88

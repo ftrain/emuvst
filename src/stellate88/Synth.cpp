@@ -1,5 +1,6 @@
-// The ISD-88 voice: four operators of nine types in one of twelve algorithms, the filter (a 12 dB
-// state-variable or a 24 dB ladder that self-oscillates), the DAC (bits and rate), glide and accent.
+// The ISD-88 voice: four operators of nine types in one of twelve algorithms, the filter (Filter.h: zero-delay
+// feedback in every mode), the DAC (bits and rate), glide and accent. Rev B's parts are in their own files:
+// Filter.h, Antialias.h (ADAA drive, 2x FM feedback, the crush's pre-filter, PD's edges), VoiceCard.h (tolerances).
 #include "EngineImpl.h"
 #include <algorithm>
 #include <cstring>
@@ -184,6 +185,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     v.fresh = true;
     v.lfoAdd[0] = v.lfoAdd[1] = 0;
     v.dacPh = 1;
+    v.fade = 1; // rev B: a slot faded out by a steal starts again at full level
+    v.fadeStep = 0;
+    v.stereo = false;
     for (auto& o : v.outv) o = 0;
     for (int k = 0; k < 2; ++k)
         if (P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k] = srand(); }
@@ -206,7 +210,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
             s.ph[u] = (o.type == OP_OSC || o.type == OP_TABLE || o.type == OP_PD) && o.unison == 1 ? 0 : o.type == OP_FM ? 0 : frand();
             s.prev[u] = s.ph[u];
             s.sp[u] = 0;
-            s.fy1[u] = s.fy2[u] = 0;
+            s.fy1[u] = s.fy2[u] = s.fy3[u] = s.fy4[u] = 0;
+            s.hb[u].reset();
         }
         s.vary = 1;
         s.gain = 1;
@@ -426,16 +431,19 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     float ol[4], opLv[4] = {}, opPan[4] = {};
     float* outv = v.outv;
     double opHz[4] = {};
+    const float slop = clampf(P.slop, 0, 100) / 100;
+    const float envK = v.card.envScale(slop);
+    const double esr = sr * envK; // the voice card's envelope times: every time is scaled by envK
     for (int i = i0; i < i1; i += CTL) {
         const int n = std::min(CTL, i1 - i);
         const double dt = n / sr;
         v.lfoT += dt;
         // the mod envelope; an accent makes its decay shorter (the 303's accent)
         const float menvD = P.menv.d * (v.accent ? 1 - 0.6f * clampf(v.accAmt, 0, 1) : 1.f);
-        if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * sr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
-        else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - std::exp(-4.6 * n / std::max(1.0, menvD * sr / 1000)));
-        else v.menv -= v.menv * float(1 - std::exp(-4.6 * n / std::max(1.0, P.menv.r * sr / 1000)));
-        double pitch = rt.bend;
+        if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
+        else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - std::exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
+        else v.menv -= v.menv * float(1 - std::exp(-4.6 * n / std::max(1.0, P.menv.r * esr / 1000)));
+        double pitch = rt.bend + v.card.semis((double(sampleClock) + i) / sr, slop);
         float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
         ol[0] = ol[1] = ol[2] = ol[3] = 1;
         float amp = 0;
@@ -479,13 +487,14 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const float lagCut = (rt.smNow[0] - rt.smPrev[0]) * behind, lagRes = (rt.smNow[1] - rt.smPrev[1]) * behind;
         const float lagDrv = (rt.smNow[2] - rt.smPrev[2]) * behind, lagEnv = (rt.smNow[3] - rt.smPrev[3]) * behind;
         const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
-        float cutBase = P.cut + mCut - lagCut, resBase = P.res + mRes - lagRes, drvBase = P.drive - lagDrv;
+        const float cardCut = v.card.cutOffset(slop), cardRes = v.card.resOffset(slop);
+        float cutBase = P.cut + mCut + cardCut - lagCut, resBase = P.res + mRes + cardRes - lagRes, drvBase = P.drive - lagDrv;
         // the pattern's lanes: a perform parameter's lane writes it (0..127 over its range) and a perform move (or
         // automation) of the track's own shifts it from there; a modulation lane moves it about its own
         float fenvLane = 0;
         bool fenvLaned = false;
-        if (lanes[LD_CUTOFF] >= 0) cutBase = lanes[LD_CUTOFF] + mCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut);
-        if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
+        if (lanes[LD_CUTOFF] >= 0) cutBase = lanes[LD_CUTOFF] + mCut + cardCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut);
+        if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + cardRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
         if (lanes[LD_DRIVE] >= 0) drvBase = lanes[LD_DRIVE] + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive);
         if (lanes[LD_ENV] >= 0) { fenvLane = TP_MIN[TP_ENV] + (TP_MAX[TP_ENV] - TP_MIN[TP_ENV]) * lanes[LD_ENV] / 127 + tr.patch.fenv - lagEnv - tr.base[0].fenv; fenvLaned = true; }
         if (lanes[LD_TABLEX] >= 0) tpos += lanes[LD_TABLEX] - 64;
@@ -506,9 +515,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const double pmul = std::pow(2.0, pitch / 12);
         const double noteHzNow = noteHz(v.pitch);
         const double baseHz = noteHzNow * pmul;
-        // the filter
-        double a1 = 0, a2 = 0, a3 = 0, kq = 2;
-        float ladG = 0, ladK = 0;
+        // the filter (Filter.h): its coefficients glide to these across the block, or jump at a note's start
         const bool grit = P.grit || age > 0.35f;
         // a patch without a filter still answers the track's CUTOFF, RES and ENV (perform, automation): moved from
         // where the song has them, they bring in the 12 dB low-pass, open at first (a drum kit's pads the same)
@@ -520,28 +527,18 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             const float me = tr.patch.fenv - lagEnv - B0.fenv;
             if (mc < -0.5f || mr > 0.5f || std::fabs(me) > 0.5f) {
                 filt = 1;
-                cutBase = 127 + std::min(0.f, mc); // (mc, mr and me have the smoothing's lag in them)
-                resBase = std::max(0.f, mr);
+                cutBase = 127 + std::min(0.f, mc) + cardCut; // (mc, mr and me have the smoothing's lag in them)
+                resBase = std::max(0.f, mr) + cardRes;
                 fenvBase = me + lagEnv;      // (fenv takes the lag off below)
             }
         }
-        const bool ladder = filt == 2;
         if (filt) {
             const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
             const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
             double fc = std::min(20 * std::pow(2.0, c / 127 * 9.8), sr * 0.45);
             if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
-            const double g = std::tan(PI * fc / sr);
             const double rr = clampd(resBase + res + (v.accent ? v.accAmt * 8 : 0.f), 0, 127) / 127;
-            if (ladder) {
-                ladG = float(g / (1 + g));
-                ladK = float(rr * 4.3); // self-oscillates from about 93%
-            } else {
-                kq = 2 - rr * 1.92;
-                a1 = 1 / (1 + g * (g + kq));
-                a2 = g * a1;
-                a3 = g * a2;
-            }
+            v.flt.set(filt, fc, rr, sr, grit, v.fresh ? 0 : n);
         }
         const float drive = 1 + clampf(drvBase + drv, 0, 127) / 127 * 6;
         bool alive = false;
@@ -560,7 +557,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                 if (!s.done && A.out[k]) alive = true;
                 opLv[k] = s.done ? 0 : o.level / 100 * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
             } else {
-                envStep(s, o.env, n, leak, sr);
+                envStep(s, o.env, n, leak, esr);
                 if (!s.done && A.out[k]) alive = true;
                 opLv[k] = o.level / 100 * std::max(s.env, s.done ? 0 : leak * 4) * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
             }
@@ -604,6 +601,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
         const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
         const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
+        if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
         // per-block operator constants
         double inc[4][8] = {};
         double srate[4][8] = {};
@@ -627,9 +625,10 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
             if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
             double maxInc = 0;
-            for (int u = 0; u < nu; ++u) {
-                const double dc = nu > 1 ? (o.detune + det) * (2.0 * u / (nu - 1) - 1) : 0;
-                const double dm = std::pow(2.0, dc / 1200);
+            // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu)
+            const double dStep = nu > 1 ? std::pow(2.0, (o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
+            double dm = nu > 1 ? std::pow(2.0, -(o.detune + det) / 1200) : 1;
+            for (int u = 0; u < nu; ++u, dm *= dStep) {
                 inc[k][u] = opHz[k] * dm / sr;
                 maxInc = std::max(maxInc, inc[k][u]);
                 if (o.type == OP_SAMPLE && smp[k] != nullptr)
@@ -642,7 +641,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
                 float a = clampf((o.pos + tpos) / 127, 0, 1);
                 if (opHz[k] > 1200) a *= float(1200 / opHz[k]);
-                pdAmt[k] = a;
+                pdAmt[k] = isd::pdLimit(o.wave, a, opHz[k] / sr); // rev B: no edge steeper than two samples
                 break;
             }
             case OP_TABLE: {
@@ -688,14 +687,13 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                 d.tune = float((o.keytrack ? std::pow(2.0, (v.pitch + pitch - ref) / 12) : pmul) * RATIOS[o.ratio] / RATIOS[3] * std::pow(2.0, (o.fine + s.drift) / 1200));
                 d.tone = clampf((o.pos + tpos) / 127, 0, 1);
                 d.snap = o.snap / 100;
-                d.decay = o.env.d / 400;
+                d.decay = o.env.d / 400 * envK;
                 d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
                 break;
             }
             default: break;
             }
         }
-        double* r = v.res;
         for (int j = 0; j < n; ++j) {
             float L = 0, R = 0;
             float choirOut = 0;
@@ -773,12 +771,27 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                     } else {
                         double ph = s.ph[u] += inc[k][u];
                         if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; }
-                        double fbv = fbk;
-                        if (o.type == OP_FM && o.fb != 0) { // DX feedback: the mean of the last two outputs; pos bends it towards a square
-                            const float f = (s.fy1[u] + s.fy2[u]) * 0.5f;
+                        const double fbv = fbk;
+                        if (o.type == OP_FM && o.fb != 0) {
+                            // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a
+                            // square. Rev B runs the loop at twice the rate (the half step, then this one) and brings
+                            // it down through a half-band (Antialias.h); the feedback still comes from one and two
+                            // whole samples back (two and four half steps), so the loop's character (the DX's grain at
+                            // high feedback) is rev A's, made without the folding
                             const float shape = clampf(o.pos / 127, 0, 1);
-                            fbv = double((f * (1 - shape) + (f * std::fabs(f) * 2 - 0.5f * f) * shape) * fbScale[k]);
-                        }
+                            float half[2];
+                            for (int h = 0; h < 2; ++h) {
+                                const float f = (s.fy2[u] + s.fy4[u]) * 0.5f;
+                                const double fb2 = double((f * (1 - shape) + (f * std::fabs(f) * 2 - 0.5f * f) * shape) * fbScale[k]);
+                                half[h] = fsin(ph - (h ? 0 : 0.5 * inc[k][u]) + pm + fb2);
+                                s.fy4[u] = s.fy3[u];
+                                s.fy3[u] = s.fy2[u];
+                                s.fy2[u] = s.fy1[u];
+                                s.fy1[u] = half[h];
+                            }
+                            w = s.hb[u].run(half[0], half[1]);
+                            s.prev[u] = ph;
+                        } else {
                         double p = wrap(ph + pm + fbv);
                         // the effective phase step, for band-limiting (PM moves it about)
                         double dtp = p - s.prev[u];
@@ -813,6 +826,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                             default: break;
                             }
                         }
+                        } // the waveforms (not an FM operator with feedback)
                     }
                     if (ring) w *= ringIn;
                     mono += w;
@@ -840,51 +854,43 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                 R = v.dacR;
             }
             if (bits > 0) { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
-            if (crush) { if (v.crushN-- <= 0) { v.crushN = crush; v.crushL = L; v.crushR = R; } L = v.crushL; R = v.crushR; }
-            if (filt) {
-                const float isd = 1.4f / std::sqrt(drive);
-                L = ftanh(L * drive) * isd;
-                R = ftanh(R * drive) * isd;
-                if (ladder) {
-                    // four one-pole stages with feedback, solved without a delay; the feedback saturates,
-                    // so the resonance can sing without blowing up
-                    const float G = ladG, G2 = G * G, G3 = G2 * G, G4 = G2 * G2, K = ladK;
-                    for (int c = 0; c < 2; ++c) {
-                        float* z = v.lad[c];
-                        const float x = c ? R : L;
-                        const float Sg = (G3 * z[0] + G2 * z[1] + G * z[2] + z[3]) * (1 - G);
-                        float u = (x - K * Sg) / (1 + K * G4);
-                        u = ftanh(u);
-                        float y = u;
-                        for (int q = 0; q < 4; ++q) {
-                            const float vv = (y - z[q]) * G;
-                            const float yy = vv + z[q];
-                            z[q] = yy + vv;
-                            y = yy;
-                        }
-                        const float out = y * (1 + K * 0.3f);
-                        if (c) R = out; else L = out;
-                    }
-                } else {
-                    for (int c = 0; c < 2; ++c) {
-                        double x = c ? R : L;
-                        const int q = c * 8;
-                        const double ic1 = r[q], ic2 = r[q + 1];
-                        const double v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-                        r[q] = 2 * v1 - ic1;
-                        r[q + 1] = 2 * v2 - ic2;
-                        if (grit) { r[q] = std::round(r[q] * 2048) / 2048; r[q + 1] = std::round(r[q + 1] * 2048) / 2048; }
-                        x = filt == 1 ? v2 : filt == 3 ? v1 : filt == 4 ? x - kq * v1 - v2 : x - kq * v1;
-                        if (c) R = float(x); else L = float(x);
-                    }
-                }
-            } else if (P.drive > 0) {
-                const float isd = 1 / std::sqrt(drive);
-                L = ftanh(L * drive) * isd;
-                R = ftanh(R * drive) * isd;
+            // a voice in the middle (left = right, so far this note) runs the crush, drive and filter once;
+            // the first sample that differs hands the left channel's state to the right
+            if (!v.stereo && L != R) {
+                v.stereo = true;
+                v.crushLp.s[1][0] = v.crushLp.s[0][0];
+                v.crushLp.s[1][1] = v.crushLp.s[0][1];
+                v.sat[1] = v.sat[0];
+                v.flt.split();
             }
-            L *= vlev * 0.3f;
-            R *= vlev * 0.3f;
+            if (crush) { // rev B: an anti-alias filter before the sample-and-hold
+                L = v.crushLp.run(0, L);
+                R = v.stereo ? v.crushLp.run(1, R) : L;
+                if (v.crushN-- <= 0) { v.crushN = crush; v.crushL = L; v.crushR = R; }
+                L = v.crushL;
+                R = v.crushR;
+            }
+            // the drive (tanh, anti-aliased by its antiderivative), into the filter
+            if (filt) {
+                const float gk = 1.4f / std::sqrt(drive);
+                if (v.stereo) {
+                    L = v.sat[0].run(L * drive) * gk;
+                    R = v.sat[1].run(R * drive) * gk;
+                    v.flt.tick(L, R);
+                } else L = R = v.flt.tickMono(v.sat[0].run(L * drive) * gk);
+            } else if (P.drive > 0) {
+                const float gk = 1 / std::sqrt(drive);
+                L = v.sat[0].run(L * drive) * gk;
+                R = v.stereo ? v.sat[1].run(R * drive) * gk : L;
+            }
+            float gain = vlev * 0.3f;
+            if (v.fadeStep > 0) { // a stolen voice, fading out (Engine::steal)
+                v.fade -= v.fadeStep;
+                if (v.fade <= 0) { v.fade = 0; v.on = false; }
+                gain *= v.fade;
+            }
+            L *= gain;
+            R *= gain;
             const int ix = i + j;
             if (std::fabs(L) < 1e-20f) L = 0;
             if (std::fabs(R) < 1e-20f) R = 0;
@@ -895,9 +901,15 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         }
     }
     // keep the filters' states out of denormal territory
-    for (auto& c : v.lad) for (auto& z : c) if (std::fabs(z) < 1e-15f) z = 0;
-    for (auto& z : v.res) if (std::fabs(z) < 1e-30) z = 0;
-    for (auto& o : v.ops) { if (std::fabs(o.pl.dcY) < 1e-20f) o.pl.dcY = 0; if (std::fabs(o.pl.apY) < 1e-20f) o.pl.apY = 0; if (std::fabs(o.nlp) < 1e-20f) o.nlp = 0; }
+    v.flt.flush();
+    v.crushLp.flush();
+    for (int k = 0; k < numOps; ++k) {
+        OpState& o = v.ops[k];
+        if (std::fabs(o.pl.dcY) < 1e-20f) o.pl.dcY = 0;
+        if (std::fabs(o.pl.apY) < 1e-20f) o.pl.apY = 0;
+        if (std::fabs(o.nlp) < 1e-20f) o.nlp = 0;
+        if (P.ops[size_t(k)].type == OP_FM) for (auto& h : o.hb) h.flush();
+    }
     return peak;
 }
 

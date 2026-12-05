@@ -1,0 +1,92 @@
+// DSP-88 REMIX (docs/STELLATE88.md section 12): the master's (or one track's) performance remixer, replacing the
+// old STUTTER. It keeps a rolling 20 s of its source; when triggered it starts on the next grid point (`quant`),
+// runs for `length` (1/4 bar .. 8 bars) or while held, then hands back to the live signal exactly on the grid
+// with a 3 ms crossfade. Every mode is tempo-synced; the random ones are deterministic per `seed`.
+//   STUTTER      the last slice repeated: 1/4 -> 1/8 -> 1/16 -> 1/32 over the length (SHRINK), or a fixed size
+//   SLOWDOWN     a tape stop over the length (curve LIN: the speed falls in a line; EXP: the pitch falls away fast)
+//   SPEED UP     a tape start from stopped, arriving back in time with the live signal at the end
+//   HALF TIME    each bar's first half at half speed (an octave down);  DOUBLE TIME: each beat's last beat twice
+//   REVERSE      the last bar (the last beat when shorter than a bar) backwards
+//   SHUFFLE      the last bar's 1/16s (or 1/8s: slice 1/8) in a seeded order
+//   SCRATCH      the playhead pushed back and forth over the last beat, an eighth a stroke
+//   GATE         a seeded 16-step pattern of mutes on the live signal
+//   BUILD        retriggers accelerating toward the end with a rising high-pass and level: a snare-roll riser
+//   ECHO OUT     a throw: the dry cut, the echoes (a dotted 1/8) carry on and fade
+//   FILTER DROP  a resonant low-pass swept down and back up over the length
+//   AUTO REMIX   a chain of the above by seed, a bar (or a beat) each, ending on a fill
+// Memory is allocated in prepare(); process() does not allocate.
+#pragma once
+#include "Insert.h"
+#include <cstdint>
+#include <vector>
+
+namespace s88 {
+
+enum RemixMode { RM_STUTTER, RM_SLOWDOWN, RM_SPEEDUP, RM_HALF, RM_DOUBLE, RM_REVERSE, RM_SHUFFLE, RM_SCRATCH, RM_GATE, RM_BUILD,
+                 RM_ECHOOUT, RM_FILTERDROP, RM_AUTO, RM_COUNT };
+extern const char* const REMIX_MODES[RM_COUNT];
+constexpr int numRemixLen = 6, numRemixQuant = 4, numRemixSlice = 5, numRemixCurve = 2;
+extern const char* const REMIX_LENGTHS[numRemixLen]; // 1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS, 8 BARS
+extern const double REMIX_LEN16[numRemixLen];       // the same in sixteenths
+extern const char* const REMIX_QUANTS[numRemixQuant]; // NOW, 1/16, BEAT, BAR
+extern const char* const REMIX_SLICES[numRemixSlice]; // SHRINK, 1/4, 1/8, 1/16, 1/32
+extern const char* const REMIX_CURVES[numRemixCurve]; // LIN, EXP
+int remixIndex(const char* const* names, int n, const std::string& s, int fallback);
+
+struct RemixOpts {
+    int mode = RM_STUTTER, length = 2, quant = 2, target = -1, slice = 0, curve = 1, hold = 0;
+    float mix = 1;
+    uint32_t seed = 1;
+};
+
+struct RemixStatus {
+    int state = 0;        // 0 idle, 1 armed (waiting for the grid), 2 running, 3 handing back
+    int mode = -1;        // the mode sounding (AUTO REMIX: the one it picked now)
+    int target = -1;      // -1 the master, else the track
+    float progress = 0;   // 0..1 through the length (held: through the bar)
+};
+
+class Remix {
+public:
+    void prepare(double sr);
+    void trigger(const RemixOpts& o); // starts at the next grid point (or now, quant NOW)
+    void release();                   // a held remix ends at the next grid point
+    void stop();                      // ends now (with the crossfade)
+    void setMix(float m) { opts.mix = clampf(m, 0, 1); }
+    // the source: -1 the master, else a track; while idle it follows the song's choice (and keeps its ring filled)
+    int source() const { return opts.target; }
+    void setSource(int t) { if (state == 0 && !pendingStart) opts.target = t; }
+    // the source in place: L and R are captured, then replaced by the remix while it runs
+    void process(float* L, float* R, int n, const Clock& clk);
+    RemixStatus status() const { return st; }
+    bool active() const { return state != 0 || pendingStart; }
+
+private:
+    struct Chunk { double start16 = 0, len16 = 16, curve16 = 16; int mode = 0; double anchor = 0, read = 0; };
+    void startChunk(double start16, int k, double s16);
+    double where(double e16, double s16, float& seam) const; // the read position of the reading modes
+    float ring(int c, double pos) const; // absolute sample position, Hermite
+    double sr = 48000;
+    std::vector<float> buf[2];
+    int64_t wTotal = 0;
+    RemixOpts opts, pendingOpts;
+    int state = 0;
+    double startAt = 0, endAt = 1e300, runLen16 = 16;
+    bool pendingStart = false, pendingRelease = false, pendingStop = false, restart = false;
+    RemixStatus st;
+    Chunk ch;
+    int chunkIdx = 0, lastAutoMode = -1;
+    double g = 0, fadeStep = 0; // the crossfade into and out of the remix (linear, 3 ms)
+    // per mode
+    int perm[16] = {};
+    uint32_t gateBits = 0xFFFF;
+    float gateEnv = 1;
+    float svf[2][2] = {}; // ic1, ic2 per channel (BUILD's high-pass, FILTER DROP's low-pass)
+    float fa1 = 0, fa2 = 0, fa3 = 0, fk = 1;
+    int coefN = 0;
+    std::vector<float> echo[2];
+    size_t ew = 0;
+    float echoLp[2] = {};
+};
+
+} // namespace s88

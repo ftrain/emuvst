@@ -1,10 +1,13 @@
 // The engine's runtime state, shared by Engine.cpp (the sequencer, MIDI, the mix) and Synth.cpp (the
 // ISD-88 voices). Internal: nothing outside the engine includes this.
 #pragma once
+#include "Antialias.h"
 #include "Drums.h"
 #include "Engine.h"
+#include "Filter.h"
 #include "Mangles.h"
 #include "Speech.h"
+#include "VoiceCard.h"
 #include <cmath>
 
 namespace s88 {
@@ -62,6 +65,8 @@ struct OpState {
     float tpos[3] = {};
     PluckState pl;
     DrumState dr;
+    isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice
+    float fy3[8] = {}, fy4[8] = {}; // and the loop's outputs three and four half-samples back
 };
 
 struct Engine::Voice {
@@ -97,6 +102,14 @@ struct Engine::Voice {
     double res[24] = {};
     int stack[16] = {};
     int nstack = 0;
+    // rev B (Filter.h, Antialias.h, VoiceCard.h): the ZDF filter, the drive's ADAA shaper per channel, the crush's
+    // anti-alias filter, this slot's tolerances, and the fade of a voice that was stolen (Engine::steal)
+    isd::Filter flt;
+    isd::Adaa1Tanh sat[2];
+    isd::Lp2 crushLp;
+    isd::VoiceCard card;
+    float fade = 1, fadeStep = 0;
+    bool stereo = false; // left and right have differed this note (until then the chain after the operators runs once)
 };
 
 struct Engine::TrackRt {
@@ -148,6 +161,7 @@ struct Engine::TrackRt {
     // MIDI CCs that override the patch (-1: not set)
     float ccGlide = -1;
     int ccGlideOn = -1;
+    float dcX[2] = {}, dcY[2] = {}; // rev B: the voices' DC blocker (Engine::renderTrackVoices)
 };
 
 } // namespace s88

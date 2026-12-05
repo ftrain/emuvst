@@ -89,7 +89,7 @@ public:
         for (int i = 0; i < s88::numParams; ++i) {
             char id[32], name[32];
             const auto info = s88::paramInfo(i, id, name);
-            const float step = i == s88::P_STUTTER || i == s88::P_STUTTER_LEN ? 1.f : 0.f;
+            const float step = i == s88::P_STUTTER || i == s88::P_STUTTER_LEN || i == s88::P_REMIX_MODE || i == s88::P_REMIX_LEN ? 1.f : 0.f;
             auto* p = new juce::AudioParameterFloat(juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float>(info.min, info.max, step), info.def);
             params[size_t(i)] = p;
             addParameter(p);
@@ -129,6 +129,7 @@ public:
     void prepareToPlay(double sampleRate, int block) override {
         const std::lock_guard<std::mutex> lock(studioLock);
         studio.prepare(sampleRate, std::max(64, block));
+        setLatencySamples(studio.engine().latencySamples()); // ---- MXA-88: the true-peak limiter's lookahead
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
     }
     void releaseResources() override {}

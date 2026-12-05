@@ -1,6 +1,8 @@
 #include "Model.h"
 #include "Mangles.h"
 #include <cstdlib>
+#include "Mix.h"
+#include "Remix.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -259,7 +261,7 @@ Patch patchFromJson(const Json& j, int version) {
         int algo = inum(j, "algo", ALGO_LAYER);
         if (version < 2 && algo == 7) algo = ALGO_LAYER; // version 1 had 8 algorithms, LAYER last
         p.algo = std::clamp(algo, 0, numAlgos - 1);
-        p.filter = std::clamp(inum(j, "filter", 1), 0, 5);
+        p.filter = std::clamp(inum(j, "filter", 1), 0, 6);
         p.cut = num(j, "cut", 110); p.res = num(j, "res", 10); p.drive = num(j, "drive", 0);
         p.grit = inum(j, "grit", 0);
         p.keytrack = num(j, "keytrack", 30); p.fenv = num(j, "fenv", 0);
@@ -273,7 +275,9 @@ Patch patchFromJson(const Json& j, int version) {
         p.bits = std::clamp(version < 2 ? (bits >= 12 ? 16 : bits) : bits, 8, 16); // version 1: 12 bits was clean
         p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
         p.crush = num(j, "crush", 0); p.age = num(j, "age", 0); p.level = num(j, "level", 90);
+        p.gain = clampf(num(j, "gain", 0), -24, 24); // ---- MXA-88 hook
         p.note = inum(j, "note", 60); p.choke = inum(j, "choke", 0);
+        p.slop = clampf(num(j, "slop", 15), 0, 100);
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
         for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);
@@ -420,6 +424,10 @@ Song songFromJson(const Json& j0) {
         }
         applyDecay(tr);
         prepareWords(tr);
+        // ---- MXA-88 hook: the track's role and arbiter (Mix.cpp)
+        tr.role = roleIndex(tj["role"].str("AUTO"));
+        tr.arbiter = inum(tj, "arbiter", 1) ? 1 : 0;
+        tr.roleNow = inferRole(tr);
     }
     for (int k = 0; k < numFx; ++k) {
         const Json& f = j["fx"][size_t(k)];
@@ -487,6 +495,39 @@ Song songFromJson(const Json& j0) {
         s.stutterLen = float(std::clamp(pf["stutterLen"].integer(2), 0, numStutterLen - 1));
     }
     s.seed = uint32_t(j["seed"].integer(1));
+    // ---- DSP-88 REMIX hook: song.remix (the old perform.stutterLen is its slice when it names none)
+    {
+        static const int LEGACY_SLICE[numStutterLen] = { 1, 2, 3, 4, 0 }; // 1/4 1/8 1/16 1/32 SHRINK
+        RemixSettings& r = s.remix;
+        r.slice = LEGACY_SLICE[std::clamp(int(std::lround(s.stutterLen)), 0, numStutterLen - 1)];
+        const Json& rj = j["remix"];
+        if (rj.isObject()) {
+            r.mode = rj["mode"].isNumber() ? std::clamp(rj["mode"].integer(0), 0, RM_COUNT - 1) : remixIndex(REMIX_MODES, RM_COUNT, rj["mode"].str(""), 0);
+            r.length = rj["length"].isNumber() ? std::clamp(rj["length"].integer(2), 0, numRemixLen - 1) : remixIndex(REMIX_LENGTHS, numRemixLen, rj["length"].str(""), 2);
+            r.quant = remixIndex(REMIX_QUANTS, numRemixQuant, rj["quant"].str(""), 2);
+            r.slice = rj.has("slice") ? remixIndex(REMIX_SLICES, numRemixSlice, rj["slice"].str(""), r.slice) : r.slice;
+            r.curve = remixIndex(REMIX_CURVES, numRemixCurve, rj["curve"].str(""), 1);
+            r.mix = clampf(num(rj, "mix", 100), 0, 100);
+            r.target = std::clamp(inum(rj, "target", -1), -1, numTracks - 1);
+            r.seed = uint32_t(rj["seed"].integer(1));
+        }
+    }
+    // ---- MXA-88 hook: song.mix (every field optional; missing: the gentle default)
+    const Json& mx = j["mix"];
+    if (mx.isObject()) {
+        MixSettings& m = s.mix;
+        m.arbiter = clampf(num(mx, "arbiter", m.arbiter), 0, 100);
+        m.gain = clampf(num(mx, "gain", m.gain), -24, 24);
+        m.monoBass = inum(mx, "monoBass", m.monoBass) ? 1 : 0;
+        m.monoHz = clampf(num(mx, "monoHz", m.monoHz), 40, 300);
+        m.comp = inum(mx, "comp", m.comp) ? 1 : 0;
+        m.glue = clampf(num(mx, "glue", m.glue), 0, 100);
+        m.tape = clampf(num(mx, "tape", m.tape), 0, 100);
+        m.limiter = inum(mx, "limiter", m.limiter) ? 1 : 0;
+        m.ceiling = clampf(num(mx, "ceiling", m.ceiling), -12, 0);
+        m.bits = std::clamp(inum(mx, "bits", m.bits), 4, 16);
+        m.dither = inum(mx, "dither", m.dither) ? 1 : 0;
+    }
     for (const auto& tm : j["tempo"].items())
         if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));
     std::sort(s.tempo.begin(), s.tempo.end());
@@ -563,6 +604,9 @@ ParamInfo paramInfo(int i, char* id, char* name) {
         std::snprintf(name, 32, "STUTTER LEN");
         return { id, name, 0, float(numStutterLen - 1), 2 };
     }
+    if (i == P_REMIX_MODE) { std::snprintf(id, 32, "remixMode"); std::snprintf(name, 32, "REMIX MODE"); return { id, name, 0, float(RM_COUNT - 1), 0 }; }
+    if (i == P_REMIX_LEN) { std::snprintf(id, 32, "remixLen"); std::snprintf(name, 32, "REMIX LEN"); return { id, name, 0, float(numRemixLen - 1), 2 }; }
+    if (i == P_REMIX_MIX) { std::snprintf(id, 32, "remixMix"); std::snprintf(name, 32, "REMIX MIX"); return { id, name, 0, 100, 100 }; }
     const int t = std::clamp(i - P_MUTE, 0, numTracks - 1);
     std::snprintf(id, 32, "t%d_mute", t + 1);
     std::snprintf(name, 32, "T%d MUTE", t + 1);
@@ -594,6 +638,9 @@ float paramFromSong(const Song& s, int i) {
     if (i < P_STUTTER) return s.fx[size_t(i - P_RETURN)].ret;
     if (i == P_STUTTER) return s.stutterOn;
     if (i == P_STUTTER_LEN) return s.stutterLen;
+    if (i == P_REMIX_MODE) return float(s.remix.mode);
+    if (i == P_REMIX_LEN) return float(s.remix.length);
+    if (i == P_REMIX_MIX) return s.remix.mix;
     return float(s.tracks[size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))].mute);
 }
 
@@ -617,7 +664,10 @@ void paramToSong(Song& s, int i, float v) {
     if (i == P_MASTER) s.master = v;
     else if (i < P_STUTTER) s.fx[size_t(i - P_RETURN)].ret = v;
     else if (i == P_STUTTER) s.stutterOn = v;
-    else if (i == P_STUTTER_LEN) s.stutterLen = v;
+    else if (i == P_STUTTER_LEN) { s.stutterLen = v; static const int LS[numStutterLen] = { 1, 2, 3, 4, 0 }; s.remix.slice = LS[std::clamp(int(std::lround(v)), 0, numStutterLen - 1)]; }
+    else if (i == P_REMIX_MODE) s.remix.mode = std::clamp(int(std::lround(v)), 0, RM_COUNT - 1);
+    else if (i == P_REMIX_LEN) s.remix.length = std::clamp(int(std::lround(v)), 0, numRemixLen - 1);
+    else if (i == P_REMIX_MIX) s.remix.mix = clampf(v, 0, 100);
     else if (i < numPerformTargets) s.tracks[size_t(i - P_MUTE)].mute = v >= 0.5f ? 1 : 0;
 }
 
@@ -643,6 +693,9 @@ float paramFromJson(const Json& song, int i) {
     if (i < P_STUTTER) return float(song["fx"][size_t(i - P_RETURN)]["ret"].num(0));
     if (i == P_STUTTER) return float(song["perform"]["stutter"].num(0));
     if (i == P_STUTTER_LEN) return float(song["perform"]["stutterLen"].num(2));
+    if (i == P_REMIX_MODE) { const Json& m = song["remix"]["mode"]; return float(m.isNumber() ? m.integer(0) : remixIndex(REMIX_MODES, RM_COUNT, m.str(""), 0)); }
+    if (i == P_REMIX_LEN) { const Json& m = song["remix"]["length"]; return float(m.isNumber() ? m.integer(2) : remixIndex(REMIX_LENGTHS, numRemixLen, m.str(""), 2)); }
+    if (i == P_REMIX_MIX) return float(song["remix"]["mix"].num(100));
     return float(song["tracks"][size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))]["mute"].num(0));
 }
 
@@ -684,6 +737,14 @@ void paramToJson(Json& song, int i, float v) {
         Json* pf = song.find("perform");
         if (pf == nullptr || !pf->isObject()) pf = &song.set("perform", Json::object());
         pf->set(i == P_STUTTER ? "stutter" : "stutterLen", num);
+        return;
+    }
+    if (i == P_REMIX_MODE || i == P_REMIX_LEN || i == P_REMIX_MIX) {
+        Json* r = song.find("remix");
+        if (r == nullptr || !r->isObject()) r = &song.set("remix", Json::object());
+        if (i == P_REMIX_MODE) r->set("mode", Json(REMIX_MODES[std::clamp(int(std::lround(v)), 0, RM_COUNT - 1)]));
+        else if (i == P_REMIX_LEN) r->set("length", Json(REMIX_LENGTHS[std::clamp(int(std::lround(v)), 0, numRemixLen - 1)]));
+        else r->set("mix", num);
         return;
     }
     if (i < numPerformTargets) {

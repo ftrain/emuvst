@@ -116,7 +116,7 @@ module.exports = (H, assert) => {
     U.roll.view = 0;
     assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
     // the pages still being redrawn are counted, so their conversion shows
-    console.log('     (pages not yet converted: ' + K.legacy.size + ' regions on SOUND, TABLE and BAND)');
+    assert.strictEqual(K.legacy.size, 0, 'every page is converted: no legacy region (' + [...K.legacy].slice(0, 5) + ')');
   };
   T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
     assert.deepStrictEqual(St.check(), []);
@@ -318,8 +318,10 @@ module.exports = (H, assert) => {
     const t = M.song.tracks.findIndex(x => x.mode === 1); V.selectTrack(t); H.page('notes');
     assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES');
     assert(!H.hit('trk.f' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum track');
+    const had = M.song.tracks[t].follow; // (a demo track whose notes cannot be written against the home chord stays OFF: the engine's adoptFollow)
+    assert(['DEGREE', 'OFF'].includes(had), 'a pitched track follows by degree, or not at all');
     C.exec('track.follow', { t, value: 3 }); assert.strictEqual(M.song.tracks[t].follow, 'CHORD TONES'); assert(/CHORD TONES/.test(C.tipOf('track.follow', { t })));
-    V.undo(); assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'pitched tracks follow by degree');
+    V.undo(); assert.strictEqual(M.song.tracks[t].follow, had, 'undo brings back how it followed');
   };
   return T;
 };

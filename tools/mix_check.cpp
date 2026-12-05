@@ -1,7 +1,7 @@
 // The demo songs' mix, measured: each track's short-term loudness (RMS over 400 ms windows, in dB below full scale,
 // the median of the windows it plays in) and its transient peak-to-RMS (crest), over the whole song in SONG mode; and
-// whether one part dominates (louder than the median of the others by more than 6 dB). Built by CMake as s88mix:
-//   build/s88mix ui/songs/river.json [more songs ...]
+// whether one part dominates (louder than the median of the others by more than 6 dB). Built by CMake as s88mixcheck:
+//   build/s88mixcheck ui/songs/river.json [more songs ...]
 #include "../src/stellate88/Studio.h"
 #include <algorithm>
 #include <chrono>

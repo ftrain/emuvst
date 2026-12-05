@@ -11,7 +11,8 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
-  src/stellate88/Song3.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp)
+  src/stellate88/Song3.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp
+  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
 if(S88_FUZZ)
@@ -121,10 +122,10 @@ add_executable(s88round3 tests/s88round3.cpp)
 target_link_libraries(s88round3 PRIVATE s88_engine)
 target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-# The demo songs' mix, measured (a tool, not a test): build/s88mix ui/songs/*.json
-add_executable(s88mix tools/mix_check.cpp)
-target_link_libraries(s88mix PRIVATE s88_engine)
-target_compile_definitions(s88mix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+# The demo songs' mix, measured (a tool, not a test): build/s88mixcheck ui/songs/*.json
+add_executable(s88mixcheck tools/mix_check.cpp)
+target_link_libraries(s88mixcheck PRIVATE s88_engine)
+target_compile_definitions(s88mixcheck PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 
 # Song version 3: the migration (tests/fixtures), sections and scenes, render == playback, lanes, JOIN/SPLIT, motions, chords
 add_executable(s88v3 tests/s88v3.cpp)
@@ -143,6 +144,13 @@ add_executable(s88sound tests/s88sound.cpp)
 target_link_libraries(s88sound PRIVATE s88_engine)
 target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The ISD-88 measured (spec section 12): aliasing, THD, filters, CPU per voice and per song, voice spread, preset
+# loudness. Not a test (it times things): run it before and after a change to the voice and compare the M lines.
+add_executable(s88measure tests/s88measure.cpp)
+target_link_libraries(s88measure PRIVATE s88_engine)
+target_compile_definitions(s88measure PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+target_compile_options(s88measure PRIVATE -O2)
 
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
@@ -185,3 +193,24 @@ foreach(fmt VST3 AU Standalone)
       VERBATIM)
   endif()
 endforeach()
+
+# MXA-88 and DSP-88 rev B: the arbiter, the master, the reverbs and the REMIX, by the numbers
+add_executable(s88mix tests/s88mix.cpp)
+target_link_libraries(s88mix PRIVATE s88_engine)
+target_compile_definitions(s88mix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88mix COMMAND s88mix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# Golden renders: every preset and demo song, hashed (S88_UPDATE_GOLDEN=1 build/s88golden rewrites tests/golden)
+add_executable(s88golden tests/s88golden.cpp)
+target_link_libraries(s88golden PRIVATE s88_engine)
+target_compile_definitions(s88golden PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
+add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# MXA-88's leveller: presets to a common loudness, the demo songs balanced (build/s88level presets|songs [ui] [--write])
+add_executable(s88level tools/level_presets.cpp)
+target_link_libraries(s88level PRIVATE s88_engine)
+
+# MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88mixmeasure ui [seconds]
+add_executable(s88mixmeasure tools/mix_measure.cpp)
+target_link_libraries(s88mixmeasure PRIVATE s88_engine)
+target_compile_definitions(s88mixmeasure PRIVATE S88_MIX_STATUS)

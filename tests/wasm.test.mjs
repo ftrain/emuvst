@@ -102,13 +102,13 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const mangles = e.call('mangles'), params = e.call('params');
   check(JSON.stringify(mangles) === JSON.stringify(M.MANGLES), `model.js M.MANGLES is the engine's table (${mangles.length} mangles)`);
   const same = params.length === M.PARAMS.length && params.every((p, i) => p.id === M.PARAMS[i].id && p.name === M.PARAMS[i].name && p.min === M.PARAMS[i].min && p.max === M.PARAMS[i].max && p.def === M.PARAMS[i].def && p.host === !M.PARAMS[i].perform);
-  check(same && M.NUM_PARAMS === 182, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
+  check(same && M.NUM_PARAMS === 185, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
   // M.paramGet reads what the engine reads
   e.call('setSong', demo);
   const st = JSON.parse(e.m.UTF8ToString(e.m._s88_status(0)));
   const song = M.migrateSong(JSON.parse(demo));
   M.song = song;
-  check(st.params.length === 182 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
+  check(st.params.length === 185 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
   // song version 3: the engine says so; render gives the notes; a chord spelled the same in the engine and in model.js
   check(e.call('settings').songVersion === 3, 'settings: the engine reads song version 3');
   const r = e.call('render', 0, 0, 2);
@@ -122,6 +122,24 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
     prev = b.slice(1);
   }
   check(agree === chords.length * 3, `spellChord: the engine's and model.js's agree (${agree} of ${chords.length * 3}, voice-led one after another)`);
+}
+
+// ---------------------------------------------------------------- every pad of every factory kit sounds
+{
+  const kits = JSON.parse(readFileSync(ui('presets/kits.json'), 'utf8')).filter(k => Array.isArray(k.kit));
+  const e = await engine(sr), silent = [];
+  for (const k of kits) {
+    const song = JSON.parse(demo); song.tracks[0].mode = 3; song.tracks[0].kit = k.kit.slice(0, 8); song.tracks[0].mute = 0; song.tracks[0].level = 100;
+    if (e.call('setSong', JSON.stringify(song)) !== true) { silent.push(k.name + ': setSong'); continue; }
+    for (let pad = 0; pad < Math.min(8, k.kit.length); ++pad) {
+      e.call('allOff'); const quiet = { L: [], R: [] }; e.render(sr * 0.05, null);
+      e.call('noteOn', 0, pad, 110); const out = { L: [], R: [] }; e.render(Math.round(sr * 0.25), out); e.call('noteOff', 0, pad); e.render(Math.round(sr * 0.1), null);
+      let peak = 0; for (const b of out.L.concat(out.R)) for (const v of b) peak = Math.max(peak, Math.abs(v));
+      if (!(peak > 1e-3) || !isFinite(peak)) silent.push(k.name + ' pad ' + (pad + 1) + ' (' + (k.kit[pad].name || '?') + ')');
+      void quiet;
+    }
+  }
+  check(silent.length === 0, `every pad of the ${kits.length} factory kits sounds${silent.length ? ': silent ' + silent.slice(0, 8).join(', ') : ''}`);
 }
 
 // ---------------------------------------------------------------- the web backend answers every command the plugin does

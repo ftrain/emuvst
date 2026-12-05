@@ -1,0 +1,84 @@
+// MXA-88, the mix arbiter (docs/STELLATE88.md section 12). Each track reports its energy in five bands; the arbiter
+// clears space as an engineer would, with dynamic EQ on the tracks that are in the way:
+//   - the kick (the sub band of a DRUMS track) dips only the BASS tracks' sub band, briefly, as it hits;
+//   - a VOICE or a LEAD dips the PAD and KEYS tracks' presence band a couple of dB while it sounds;
+//   - drive and resonance are gain-compensated per track so a patch's loudness holds as they turn.
+// Zero latency: the tracks are analysed and dipped in 32-sample pieces, the analysis of a piece setting its gain.
+// The master's mono bass, glue, tape, limiter, meter and DAC are Master.h. All memory is fixed; process() does not
+// allocate or lock.
+#pragma once
+#include "Fx.h"
+#include "Model.h"
+
+namespace s88 {
+
+// a track's role in the mix: AUTO infers it from the mode, the operators, the name and the notes (inferRole)
+enum MixRole { ROLE_AUTO, ROLE_DRUMS, ROLE_BASS, ROLE_LEAD, ROLE_VOICE, ROLE_PAD, ROLE_KEYS, ROLE_OTHER, ROLE_COUNT };
+extern const char* const ROLE_NAMES[ROLE_COUNT];
+int roleIndex(const std::string& name); // ROLE_AUTO when unknown
+int inferRole(const Track& t);          // never ROLE_AUTO
+
+// the analyser's bands: SUB < 120 Hz, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR > 6k
+constexpr int numBands = 5;
+enum { BAND_SUB, BAND_LOW, BAND_MID, BAND_PRES, BAND_AIR };
+
+// Loudness compensation for the voice's drive and filter resonance, in dB (add it to the level): measured on the
+// ISD-88 rev A voice (a saw and a sine through each filter, drive and resonance 0..100, tools/mix_measure.cpp) so a
+// patch holds its loudness within about 1 dB. The arbiter applies it per track; a voice that compensates by itself
+// calls this per voice instead and sets Song::mix.comp to 0 (or the table is zeroed when the voice no longer needs it).
+float loudnessCompDb(int filter, float drive, float res);
+
+// What the MIX page shows, per track and for the master. Band levels and reductions are dB (0 = full scale).
+struct MixStatus {
+    float bands[numTracks][numBands] = {}; // each track's band energies, dB (-100 silent), after the arbiter
+    float gr[numTracks] = {};              // the arbiter's current dip on the track, dB (>= 0)
+    float comp[numTracks] = {};            // its gain from the preset's trim and the drive/resonance compensation, dB
+    int role[numTracks] = {};              // the role it plays (resolved: never AUTO)
+    int duckBand[numTracks] = {};          // the band it dips: BAND_SUB (a bass under the kick), BAND_PRES (a pad), -1 none
+    // the master (Master.cpp)
+    float lufsM = -100, lufsS = -100, lufsI = -100; // momentary (400 ms), short-term (3 s), integrated since play
+    float truePeak = -100;                          // dBTP, the last 3 s
+    float limiterGr = 0, glueGr[3] = {}, tapeDb = 0; // dB of reduction (limiter, glue per band), tape's saturation
+};
+
+class Arbiter {
+public:
+    void prepare(double sr);
+    // L[t], R[t]: each track's signal after its insert, before its strip (the arbiter changes it in place).
+    // gain[t]: the track's fader (level x mute, 0..2), so the analysis hears what the mix hears; drive/res: the
+    // voice's, after lanes and perform (for the compensation).
+    void process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st);
+    void reset();
+
+private:
+    struct Svf { // TPT state variable filter, one channel
+        float g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
+        void set(double hz, double q, double sr);
+        inline void run(float x, float& lp, float& bp) {
+            const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+            lp = v2; bp = v1;
+        }
+    };
+    struct TrackState {
+        // the analyser (on the mono sum, at half rate): five state-variable filters side by side, eight lanes so they
+        // run as SIMD; each band's output is m0 x + m1 bp + m2 lp
+        struct Bank { float a1[8] = {}, a2[8] = {}, a3[8] = {}, m0[8] = {}, m1[8] = {}, m2[8] = {}, ic1[8] = {}, ic2[8] = {}; } an;
+        float env[numBands] = {};    // band energy, fast (mean square)
+        float slow[numBands] = {};   // the same, slow (for comparisons and the display)
+        float half = 0;              // the half-rate decimator's held sample
+        Svf eq[2];                   // the dynamic EQ, per channel
+        int eqBand = -1;             // the band its EQ is set for
+        float eqA = -1;              // the gain its coefficients are set for (sqrt of the dip)
+        float g = 1;                 // the dip now (linear, 1 none)
+        float comp = 1, compTarget = 1;
+        bool quiet = true;
+    };
+    double sr = 48000;
+    TrackState ts[numTracks];
+    float kickKey = 0, leadKey = 0;
+    // coefficients
+    float envA = 0, envR = 0, slowK = 0, keyA = 0, keyR = 0, gAtt = 0, gRel = 0, compK = 0;
+};
+
+} // namespace s88

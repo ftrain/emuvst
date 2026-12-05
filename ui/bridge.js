@@ -37,7 +37,12 @@
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
-//   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
+//   stutter(on, len, mix)                            the old master stutter, now a held REMIX STUTTER: len an M.STUTTER_LENS index, mix 0..100
+//   remix(mode, {length, quant, mix, target, seed, slice, curve, hold}) -> true
+//                                                    DSP-88 REMIX: mode an M.REMIX_MODES name (or index); every option
+//                                                    an M.REMIX_* name (or index), mix 0..100, target -1 (master) or a
+//                                                    track, hold 1: runs until remixStop. Missing: song.remix's.
+//   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
 // Capture and samples
@@ -61,10 +66,18 @@
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
 //     scenePending (-1 or the scene waiting for the bar), section (the song's section playing, -1 looping a scene), scene (the
 //     scene playing: the section's, or the one looping), loopScene (true: looping a scene, false: playing the song),
-//     stutter (held), reduction (limiter dB),
+//     stutter (the REMIX armed or running), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
-//     samplesVersion, songVersion, params: [182] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
-//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN), tape: [256] (sometimes), tapeSecs }
+//     samplesVersion, songVersion, params: [185] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
+//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX),
+//     tape: [256] (sometimes), tapeSecs,
+//     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
+//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), gr: [n] the
+//       arbiter's dip now, dB >= 0, duck: [n] 'SUB' | 'PRESENCE' | null (the band it dips), role: [n] M.ROLES name
+//       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
+//       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
+//       dB under the signal), latency (samples) },
+//     remix: { state 'IDLE'|'ARMED'|'RUNNING'|'ENDING', mode (the one sounding; AUTO REMIX's pick) | null, target, progress 0..1 } }
 //
 // ============================================================================ M, for the screen
 // Everything model.js defines (tables, constructors, M.MANGLES, M.INSERT_TYPES, M.MAX_INSERTS, M.PARAMS ...), plus:
@@ -328,6 +341,8 @@ M.captureScene = () => {
   M.commit();
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
+M.remix = (mode, opts) => call('remix', mode == null ? ((M.song.remix && M.song.remix.mode) || 'STUTTER') : mode, opts || {});
+M.remixStop = now => call('remixStop', !!now);
 M.stutter = (on, len, mix) => call('stutter', !!on, len == null ? ((M.song.perform && M.song.perform.stutterLen) | 0) || 2 : len, mix == null ? 100 : mix);
 // a recorded perform gesture: the engine makes the op writing the lane; the screen's kernel applies it (M.applyOp), or, without
 // one, it is applied here (set or splice at its path) and committed

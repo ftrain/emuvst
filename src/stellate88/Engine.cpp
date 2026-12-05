@@ -11,10 +11,16 @@ namespace {
 constexpr double TAPE_SECS = 30;
 } // namespace
 
-Engine::Engine() : voices(size_t(numTracks * numVoices)), trk(numTracks),
+Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTracks * numGhosts)), trk(numTracks),
     scratch(std::make_unique<NoteList>()), scratch2(std::make_unique<NoteList>()), liveList(std::make_unique<NoteList>()) {
-    for (int t = 0; t < numTracks; ++t)
-        for (int i = 0; i < numVoices; ++i) voices[size_t(t * numVoices + i)].t = t;
+    for (int t = 0; t < numTracks; ++t) {
+        for (int i = 0; i < numVoices; ++i) {
+            Voice& v = voices[size_t(t * numVoices + i)];
+            v.t = t;
+            v.card = isd::VoiceCard::make(t, i); // rev B: this slot's own tolerances
+        }
+        for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
+    }
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) for (float& l : rt.lane) l = -1;
 }
@@ -33,9 +39,10 @@ void Engine::prepare(double rate, int block) {
     fxOut.assign(size_t(2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
-    for (auto& t : inserts) for (auto& f : t) f.prepare(sr);
-    stut.prepare(sr);
-    limiter.prepare(sr);
+    for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
+    remixer.prepare(sr);
+    arbiter.prepare(sr); // ---- MXA-88
+    master.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
     tapePos = 0;
     tapeWrite = 0;
@@ -119,6 +126,7 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
             for (int i = 0; i < numVoices; ++i)
                 if (i != vi && vs[i].on && vs[i].pad >= 0 && tr.kit[size_t(vs[i].pad)].choke == P.choke) release(vs[i], true);
         makeRoom(t, P.cost, vi);
+        steal(vs[vi]);
         vs[vi].pad = vi;
         start(t, vi, P.note, vel, P, true, false, flags);
         return vi;
@@ -142,21 +150,25 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
             return 0;
         }
         makeRoom(t, P.cost, 0);
+        steal(vs[0]);
         vs[0].pad = -1;
         start(t, 0, note, vel, P, false, false, flags, glide && sounding ? v.pitch : -1);
         return 0;
     }
+    // rev B: a free voice, or else the least audible: released voices before held ones, the quietest first
+    // (a held voice still in its attack counts at the level it is heading for), the oldest on a tie
     int vi = 0;
     if (tr.mode == MODE_POLY) {
         double best = 1e300;
         for (int i = 0; i < numVoices; ++i) {
             const Voice& v = vs[i];
             if (!v.on) { vi = i; break; }
-            const double s = (v.held ? 1e9 : 0) + double(v.age);
+            const double s = (v.held ? 4 : 0) + (v.fadeStep > 0 ? -8 : 0) + double(audibility(v)) + double(v.age) * 1e-12;
             if (s < best) { best = s; vi = i; }
         }
     }
     makeRoom(t, P.cost, vi);
+    steal(vs[vi]);
     vs[vi].pad = -1;
     // poly glide: a new voice slides from the track's last note (ALWAYS), or only into a slide (SLIDE)
     const TrackRt& rt = trk[size_t(t)];
@@ -167,22 +179,61 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
     return vi;
 }
 
-void Engine::makeRoom(int t, int need, int keep) { // steal the quietest voices when the chip's oscillator pool is full
+// how loud a voice is now, 0..1: its loudest heard operator's envelope times its level (in its attack, where it is
+// going: the sustain, or full for a drum)
+float Engine::audibility(const Voice& v) const {
+    const Patch& P = patchOf(v);
+    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    float a = 0;
+    for (int k = 0; k < numOps; ++k) {
+        const Op& o = P.ops[size_t(k)];
+        const OpState& s = v.ops[k];
+        if (!A.out[k] || o.type == OP_OFF || s.done) continue;
+        const float e = s.st == 1 ? std::max(s.env, o.type == OP_DRUM ? 1.f : o.env.s / 100) : s.env;
+        a = std::max(a, e * o.level / 100);
+    }
+    return a * (v.fadeStep > 0 ? v.fade : 1.f);
+}
+
+// a sounding voice about to start a new note: a copy of it (a ghost) fades out over 4 ms while the voice starts
+// afresh, so a steal is a crossfade and not a click; the voice's filter starts clean (the ghost keeps the ring)
+void Engine::steal(Voice& v) {
+    if (!v.on) return;
+    v.on = false;
+    if (audibility(v) < 1e-4f) return;
+    Voice* gs = &ghosts[size_t(v.t * numGhosts)];
+    int g = 0;
+    for (int i = 0; i < numGhosts; ++i) { // a free ghost, or the one furthest through its fade
+        if (!gs[i].on) { g = i; break; }
+        if (gs[i].fade < gs[g].fade) g = i;
+    }
+    gs[g] = v; // trivially copyable (no allocation); a singing ghost reads the voice's phonemes for its last 4 ms
+    gs[g].on = true;
+    gs[g].fade = v.fadeStep > 0 ? v.fade : 1.f;
+    gs[g].fadeStep = float(1 / (0.004 * sr));
+    gs[g].held = false;
+    v.flt.reset();
+    for (auto& s : v.sat) s.reset();
+}
+
+void Engine::makeRoom(int t, int need, int keep) { // free the quietest voices when the chip's oscillator pool is full
     Voice* vs = &voices[size_t(t * numVoices)];
     for (int guard = 0; guard < numVoices; ++guard) {
         int used = 0;
-        for (int i = 0; i < numVoices; ++i) if (vs[i].on && i != keep) used += patchOf(vs[i]).cost;
+        for (int i = 0; i < numVoices; ++i) if (vs[i].on && vs[i].fadeStep <= 0 && i != keep) used += patchOf(vs[i]).cost;
         if (used + need <= opPool) return;
         int q = -1;
         float ql = 1e30f;
         for (int i = 0; i < numVoices; ++i) {
-            if (!vs[i].on || i == keep) continue;
-            float l = 0;
-            for (const auto& s : vs[i].ops) l = std::max(l, s.env);
+            if (!vs[i].on || vs[i].fadeStep > 0 || i == keep) continue;
+            const float l = audibility(vs[i]);
             if (l < ql) { ql = l; q = i; }
         }
         if (q < 0) return;
-        vs[q].on = false;
+        // rev B: it fades out where it is, over 4 ms (its oscillators leave the pool's count now)
+        vs[q].fade = 1;
+        vs[q].fadeStep = float(1 / (0.004 * sr));
+        vs[q].held = false;
     }
 }
 
@@ -220,7 +271,23 @@ void Engine::noteOff(int t, int note) {
     }
 }
 
-void Engine::allOff() { for (auto& v : voices) v.on = false; }
+void Engine::stutter(bool on, int len, float mix) {
+    if (!on) { remixer.release(); return; }
+    static const int SLICE[numStutterLen] = { 1, 2, 3, 4, 0 };
+    RemixOpts o;
+    o.mode = RM_STUTTER;
+    o.slice = SLICE[std::clamp(len, 0, numStutterLen - 1)];
+    o.quant = 1;
+    o.hold = 1;
+    o.mix = mix;
+    o.target = cur != nullptr ? cur->song.remix.target : -1;
+    remixer.trigger(o);
+}
+
+void Engine::allOff() {
+    for (auto& v : voices) v.on = false;
+    for (auto& v : ghosts) v.on = false;
+}
 void Engine::allOffSoft() { for (auto& v : voices) if (v.on) release(v, false); }
 
 void Engine::say(int t) {
@@ -235,11 +302,36 @@ void Engine::say(int t) {
 
 // ====================================================================== for the mix and the status
 void Engine::renderTrackVoices(int t, int i0, int i1) {
+    bool any = false;
     for (int vi = 0; vi < numVoices; ++vi) {
         Voice& v = voices[size_t(t * numVoices + vi)];
         if (!v.on) continue;
+        any = true;
         const float pk = renderVoice(v, i0, i1);
         if (pk > peaks[t]) peaks[t] = pk;
+    }
+    for (int g = 0; g < numGhosts; ++g) {
+        Voice& v = ghosts[size_t(t * numGhosts + g)];
+        if (v.on) { any = true; renderVoice(v, i0, i1); }
+    }
+    // rev B: the voices' DC blocker (a one-pole high-pass at 5 Hz: PD, ring, FM feedback and the AND-ed waves
+    // carry DC), run while anything sounds and until its own tail is gone
+    TrackRt& rt = trk[size_t(t)];
+    if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) return;
+    const float R = 1 - float(2 * PI * 5 / sr);
+    for (int c = 0; c < 2; ++c) {
+        float* b = &trackBuf[size_t((t * 2 + c) * maxBlock)];
+        float x1 = rt.dcX[c], y1 = rt.dcY[c];
+        for (int i = i0; i < i1; ++i) {
+            const float x = b[i];
+            y1 = x - x1 + R * y1;
+            x1 = x;
+            b[i] = y1;
+        }
+        if (std::fabs(y1) < 1e-15f) y1 = 0;
+        if (std::fabs(x1) < 1e-15f) x1 = 0;
+        rt.dcX[c] = x1;
+        rt.dcY[c] = y1;
     }
 }
 
@@ -276,6 +368,7 @@ void Engine::releaseTrack(int t, bool hard) {
         if (!v.on) continue;
         if (hard) v.on = false; else release(v, false);
     }
+    if (hard) for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].on = false;
 }
 
 } // namespace s88
