@@ -38,8 +38,6 @@ C.defs('arrange', [
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, p: rnd(r, c.s.tracks[t].patterns.length + 1) - 1, alone: r() < 0.3 }); },
     run: (c, a) => E.setCell(c.s, a.k, a.t, a.p, !!a.alone) },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'The pattern this track plays in this section (option: a new scene for it alone)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'song.prog', label: 'CHORD TRACK', noIcon: 'text', tip: "The song's chord track: Roman numerals in the key (i VI III VII) or chord names (Dm7 Bb C)", value: { path: () => ['prog', 'text'] }, gen: (c, r) => ({ value: ['i VI III VII', 'Dm7 Bb C Am', 'I IV V I', 'ii V I'][rnd(r, 4)] }) },
-  { id: 'song.progBars', label: 'BARS A CHORD', short: 'x', noIcon: 'a number', tip: 'Bars per chord', value: { path: () => ['prog', 'bars'], min: 1, max: 8 }, gen: (c, r) => ({ value: 1 + rnd(r, 8) }) },
 ]);
 
 function draw(r) {
@@ -53,10 +51,8 @@ function draw(r) {
   K.button('song.zoomout', r.x + 382, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
   K.button('song.zoomin', r.x + 406, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
   K.button('song.follow', r.x + 434, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
+  K.button('song.gochords', r.x + r.w - 96, hy, 90, 18, { cmd: 'go.chords', label: 'CHORDS', icon: 'chord' });
   K.label('song.len', r.x + 466, hy + 9, 130, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
-  K.label('song.chl', r.x + r.w - 238, hy + 9, 50, 'CHORDS', 'g11', 'small');
-  K.textField('song.prog', r.x + r.w - 192, hy, 126, 18, Object.assign(C.bind('song.prog'), { max: 400, upper: false, elide: true }));
-  K.field('song.progb', r.x + r.w - 62, hy, 56, 18, C.bind('song.progBars', {}, { lw: 12, lc: 'g11' }));
   // ---- the timeline: its viewport is gx..gx+gw; everything along it is clipped to that
   const labW = 118, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
   const total = Math.max(E.songBars(s) + 8, Math.ceil(visBars));
@@ -103,25 +99,10 @@ function draw(r) {
     dbl: mx => { const k = secAt(mx); if (k >= 0) C.exec('scene.rename', { i: E.sceneIndex(s, s.sections[k].scene) }); },
     wheel: vwheel, hwheel });
   y += sh + 2;
-  // the chord track
-  const ch = V.chords(), cy = y;
-  G.fill(c.x + 6, cy, c.w - 12, 20, 'well2');
-  G.icon('chord', c.x + 10, cy + 4, 'amber', 'amber'); K.label('song.chordl', c.x + 26, cy + 10, labW - 24, 'CHORD TRACK', 'wellText', 'small');
-  if (ch.length) {
-    const per = ch.length * ch[0].len, cells = [];
-    for (let b = Math.floor(b0 / per) * per; b < b0 + visBars; b += per) for (const k of ch) { const bb = b + k.bar; if (bb + k.len < b0 || bb > b0 + visBars) continue; const lc = cells[cells.length - 1]; if (lc && lc.text === k.text && lc.bar + lc.len === bb) lc.len += k.len; else cells.push({ bar: bb, len: k.len, text: k.text }); }
-    let lastEnd = -1e9;
-    G.clip(gx, cy, gw, 20);
-    cells.forEach((k, j) => {
-      const xx = Math.max(gx, bx(k.bar)), ww = Math.min(bx(k.bar + k.len), gx + gw) - xx; if (ww <= 1) return;
-      G.fill(xx + 1, cy + 2, ww - 2, 16, j % 2 ? 'wellLine2' : 'wellBar'); G.fill(xx, cy + 2, 1, 16, 'amber');
-      const f = G.tw(k.text, 'ui') <= ww - 6 ? 'ui' : 'small', tw = G.tw(k.text, f);
-      if (xx + 3 >= lastEnd && xx + 3 + tw <= gx + gw) { G.text(xx + 3, cy + 10, k.text, 'wellHi', f); lastEnd = xx + 3 + tw + 5; }
-    });
-    G.unclip();
-  }
-  K.region(c.x + 6, cy, c.w - 12, 20, { id: 'song.chords', cmd: 'song.prog', tip: 'The chord track: PROGRESSION, THEME and FOLLOW mangles read it. Click to type it', click: () => K.startEdit('song.prog', C.bind('song.prog', {}, { max: 40, upper: false })), hwheel, wheel: vwheel });
+  // the chord lane: each section's scene's chords; a chord picked opens its editor under the lane
+  V.chordLane(c.x, y, 22, gx, gw, labW, bx, bw, b0, visBars, hwheel, vwheel);
   y += 24;
+  if (U.chords.sel >= 0 && U.page === 'arrange') y += V.chordEditor(c.x + 8, y + 2, c.w - 16) + 2;
   // ---- the tracks: names on the left (never under a cell), the cells derived from the sections' scenes
   const n = s.tracks.length, rowH = Math.max(16, Math.min(40, Math.floor((c.y + c.h - y - 4) / n)));
   G.well(gx, y, gw, rowH * n, 'well');

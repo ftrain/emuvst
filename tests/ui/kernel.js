@@ -294,5 +294,32 @@ module.exports = (H, assert) => {
       V.undo();
     }
   };
+  T['chords: edit a quality, drag a length, add and remove, a sequence per scene, undo; who follows is said'] = async () => {
+    K.menu = null; K.dialog = null; V.setSong(fs.readFileSync(R + 'songs/river.json', 'utf8')); const start = json(M.song);
+    assert(M.song.progs.length >= 1 && M.song.progs[0].chords.length > 0, 'the old chord track is the first sequence');
+    H.page('arrange'); H.frames(1);
+    const lane = H.hit('song.chords'); H.click(lane.x + 4, lane.y + lane.h / 2); assert.strictEqual(U.chords.sel, 0, 'a click picks the first chord'); H.frames(1);
+    assert(H.hit('ch.q'), 'its editor under the lane');
+    const q0 = M.song.progs[0].chords[0].q; C.exec('chord.q', { p: 0, i: 0, value: window.S88Chords.QUALS.indexOf('SUS4') }); assert.strictEqual(M.song.progs[0].chords[0].q, 'SUS4'); assert.notStrictEqual(q0, 'SUS4');
+    assert(/FOLLOW THE NEW CHORD|FOLLOWS THE NEW CHORD/.test(K.toast.text), 'who follows is said: ' + K.toast.text);
+    assert(H.calls.some(c => c[0] === 'noteOn'), 'the chord is heard');
+    assert.notStrictEqual(M.song.prog.text, JSON.parse(start).prog.text, 'the engine\'s chord track follows the first sequence');
+    H.page('arrange'); const L2 = H.hit('song.chords'), beats0 = M.song.progs[0].chords[0].beats, bw = 16 / 4; // a beat at the default zoom
+    const edge = L2.x + beats0 * bw - 2; H.drag(edge, L2.y + L2.h / 2, edge + 2 * bw * 4, L2.y + L2.h / 2);
+    assert(M.song.progs[0].chords[0].beats > beats0, 'dragging the right edge makes it longer: ' + beats0 + ' -> ' + M.song.progs[0].chords[0].beats);
+    const n0 = M.song.progs[0].chords.length; C.exec('chord.add', { p: 0, i: 0 }); assert.strictEqual(M.song.progs[0].chords.length, n0 + 1); C.exec('chord.remove', { p: 0, i: 1 }); assert.strictEqual(M.song.progs[0].chords.length, n0);
+    C.exec('prog.library', { lib: 0 }); const id = M.song.progs[M.song.progs.length - 1].id; C.exec('scene.prog', { k: 1, p: M.song.progs.length - 1 }); assert.strictEqual(M.song.scenes[1].prog, id, 'a scene plays its own sequence');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    H.page('chords'); assert(H.hit('ch.blocks') && H.hit('ch.keys'), 'the CHORDS page');
+    while (json(M.song) !== start && Doc.canUndo()) V.undo(); assert.strictEqual(json(M.song), start, 'undo all the way');
+    U.chords.sel = -1;
+  };
+  T['follow: each pitched track says how it follows the chords, on its header and on NOTES'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 1); V.selectTrack(t); H.page('notes');
+    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES');
+    assert(!H.hit('trk.f' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum track');
+    C.exec('track.follow', { t, value: 3 }); assert.strictEqual(M.song.tracks[t].follow, 'CHORD TONES'); assert(/CHORD TONES/.test(C.tipOf('track.follow', { t })));
+    V.undo(); assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'pitched tracks follow by degree');
+  };
   return T;
 };

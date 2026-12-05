@@ -25,6 +25,7 @@ const SHAPE = {
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
   scrolls: {}, // lists' scroll positions, by list id
   tapeSel: null,
+  chords: { p: 0, sel: -1 }, // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
 };
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;

@@ -53,10 +53,15 @@ function build(M) {
   S.track = obj({
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(400, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
-    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
+    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
   }, { req: ['name', 'mode', 'patterns'] });
   // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
-  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32) }, { req: ['id', 'pats'] });
+  // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
+  // a bass note, a length in beats
+  S.QUALS = (window.S88Chords || {}).QUALS || ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
+  S.chord = obj({ deg: str(6, 'I'), root: str(3, ''), q: oneOf(S.QUALS, 'MAJ'), inv: int(0, 5, 0), bass: str(3, ''), beats: int(1, 64, 4) }, { req: ['q', 'beats'] });
+  S.prog = obj({ id: str(16, 'p1'), name: str(24, 'CHORDS'), chords: arr(S.chord, 0, 512) }, { req: ['id', 'chords'] });
+  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32), prog: str(16, '') }, { req: ['id', 'pats'] });
   S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1) }, { req: ['scene', 'bars'] });
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0) });
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
@@ -64,7 +69,7 @@ function build(M) {
     v: int(1, 3, 3), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
     scale: oneOf(M.SCALE_NAMES, 'MINOR'), master: num(0, 100, 85), tracks: arr(S.track, 1, M.MAX_TRACKS || 16), tempo: arr(obj({ bar: int(0, 9999, 0), bpm: num(20, 300, 120) }), 0, 256),
     scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
-    prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
+    prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
   }, { req: ['tracks'] });
 
@@ -139,6 +144,9 @@ function build(M) {
     });
     (s.sections || []).forEach((x, k) => { if (x && !ids.has(x.scene)) errs.push(`sections.${k}: no scene ${x.scene}`); });
     if (s.curScene != null && s.curScene >= (s.scenes || []).length) errs.push(`curScene: ${s.curScene} of ${(s.scenes || []).length}`);
+    const pids = new Set((s.progs || []).map(x => x.id));
+    if (pids.size !== (s.progs || []).length) errs.push('progs: an id twice');
+    (s.scenes || []).forEach((sc, k) => { if (sc && sc.prog && !pids.has(sc.prog)) errs.push(`scenes.${k}.prog: no sequence ${sc.prog}`); });
     return errs;
   };
   S.validate = song => S.invariants(song, S.check(S.song, song, []));
@@ -215,6 +223,7 @@ function build(M) {
     while (s.fx.length < 3) s.fx.push({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 });
     for (const t of s.tracks || []) {
       if (!Array.isArray(t.sends)) t.sends = [0, 0, 0];
+      if (t.follow == null) t.follow = t.mode === 3 ? 'OFF' : 'DEGREE'; // pitched tracks follow the chords
       if (!Array.isArray(t.inserts) && !t.insert) t.inserts = [];
       if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
       if (t.mode === 3 && !Array.isArray(t.kit)) t.kit = Array.from({ length: 8 }, (_, k) => M.patch({ name: 'PAD ' + (k + 1), note: 36 + k }));
@@ -246,6 +255,10 @@ function build(M) {
     if (!Array.isArray(s.sections)) s.sections = [];
     s.sections = s.sections.filter(x => x && ids.has(x.scene));
     if (s.curScene == null || s.curScene < 0 || s.curScene >= s.scenes.length) s.curScene = 0;
+    // the chord sequences: the old one-line chord track becomes the first, used by every scene
+    if (!Array.isArray(s.progs) || !s.progs.length) { const Ch = (typeof window !== 'undefined' && window.S88Chords) || null; s.progs = [{ id: 'p1', name: 'CHORDS', chords: Ch ? Ch.fromText(s.prog.text, s.prog.bars || 2, s) : [] }]; }
+    const pids = new Set(s.progs.map(x => x.id));
+    s.scenes.forEach(sc => { if (sc.prog && !pids.has(sc.prog)) delete sc.prog; });
     return s;
   };
   S.MIGRATIONS = [

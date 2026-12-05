@@ -259,7 +259,8 @@ function draw(r) {
   K.button('roll.zyo', zf.take(20), zy, 20, 18, { cmd: 'roll.zoom', args: { axis: 'y', d: -1 } });
   K.button('roll.zyi', zf.take(20), zy, 20, 18, { cmd: 'roll.zoom', args: { axis: 'y', d: 1 } });
   // the pattern's mangles, then the notes, then velocity and the lanes
-  const strip = mangleStrip(tr, p, c.x, ty + 26, c.w - 90);
+  const strip = mangleStrip(tr, p, c.x, ty + 26, c.w - 214);
+  if (!drum) K.pick('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'track.follow', label: 'FOLLOW', opts: V.FOLLOWS.map((f, v) => ({ label: f, icon: v ? 'chord' : 'del', tip: V.FOLLOW_TIP[v] })), get: () => Math.max(0, V.FOLLOWS.indexOf(tr.follow || 'DEGREE')), set: v => C.exec('track.follow', { t: U.track, value: v }), tip: C.tipOf('track.follow', { t: U.track }), short: v => ['OFF', 'DEG', 'SEMI', 'TONES'][v], menuW: 150 });
   const vis = Math.max(1, Math.ceil(p.len / ZX[U.roll.zx])); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, p.len - vis));
   const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = 116, gh = c.h - (gy - c.y) - lowerH - 6, xs = U.roll.xs;
   if (drum) drumGrid(tr, p, gx, gy, gw, gh, xs, vis);
@@ -319,6 +320,8 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
   G.well(x0, y0, w, h, 'well');
   const col = G.TRACK[U.track % 8];
   const pcs = new Set(V.chords().flatMap(ch => ch.notes));
+  // the scene's home chord (its sequence's first), marked at the left: what the notes follow from
+  const sc = s.scenes[s.curScene] || s.scenes[0], pr = V.progOfScene ? V.progOfScene(s, sc) : null, home = pr && pr.chords[0] ? new Set(window.S88Chords.spell(pr.chords[0], s).map(n => ((n % 12) + 12) % 12)) : new Set();
   const scroll = d => C.exec('view.scroll') && scrollRoll(d, folded, shown);
   for (let r = 0; r < rows; ++r) {
     const n = noteOfRow(r), y = y0 + r * rh; if (n == null) continue;
@@ -328,8 +331,9 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
     G.fill(gx0, y + rh - 1, gw, 1, n % 12 === 0 ? 'wellLine2' : 'wellLine');
     const blk = BLACK.includes(n % 12);
     G.fill(x0, y, labW - 1, rh, blk ? 'g2' : 'g12'); G.fill(x0, y + rh - 1, labW - 1, 1, 'g6');
+    if (home.has(n % 12)) G.fill(x0 + labW - 5, y + 1, 4, Math.max(1, rh - 2), 'amber');
     if (rh >= 9 && (folded || n % 12 === 0 || rh >= 12)) K.label('roll.lab' + r, x0 + 3, y + rh / 2, labW - 6, M.noteName(n), blk ? 'white' : 'ink', rh >= 12 ? 'ui' : 'small');
-    K.region(x0, y, labW - 1, rh, { id: 'roll.key' + r, cursor: 'finger', cmd: 'keys.play', tip: 'Play ' + M.noteName(n) + '. Scroll to see higher or lower',
+    K.region(x0, y, labW - 1, rh, { id: 'roll.key' + r, cursor: 'finger', cmd: 'keys.play', tip: 'Play ' + M.noteName(n) + (home.has(n % 12) ? ' (in the scene\'s home chord, ' + window.S88Chords.name(pr.chords[0], s) + ')' : '') + '. Scroll to see higher or lower',
       down: () => C.exec('keys.play', { n, vel: 100, on: true }), up: () => C.exec('keys.play', { n, on: false }), wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'y', d }); scroll(d, sh); } });
   }
   if (folded && !folded.length) K.label('roll.empty', gx0 + 20, y0 + h / 2, gw - 40, U.roll.fold === 3 ? 'No notes yet: set FOLD to NONE to draw' : 'Nothing to show', 'wellText', 'ui', 'center');

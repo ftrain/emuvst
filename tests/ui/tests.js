@@ -17,7 +17,7 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 11, 'eleven pages, got ' + V.pages.map(p => p.key));
+    assert.strictEqual(V.pages.length, 12, 'twelve pages, got ' + V.pages.map(p => p.key));
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {
