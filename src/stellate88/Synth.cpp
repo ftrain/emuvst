@@ -1,7 +1,7 @@
 // The ISD-88 voice: four operators of nine types in one of twelve algorithms, the filter (Filter.h: zero-delay
 // feedback in every mode), the DAC (bits and rate), glide and accent. Rev B's parts are in their own files:
 // Filter.h, Antialias.h (ADAA drive, 2x FM feedback, the crush's pre-filter, PD's edges), VoiceCard.h (tolerances).
-#include "EngineImpl.h"
+#include "VoiceDsp.h"
 #include <algorithm>
 #include <cstring>
 
@@ -14,25 +14,8 @@ const SineTable sineTable;
 }
 
 namespace {
-inline double wrap(double p) { return p - std::floor(p); }
-// a four-sample BLEP: the residual of a unit step band-limited by a cubic B-spline (the integral of the
-// kernel, less the step), x samples after the step. Cleaner than the two-sample polyBLEP at high notes.
-inline float blepR(double x) {
-    const double a = std::fabs(x);
-    double c; // the integral from -2 to -a
-    if (a >= 2) return 0;
-    if (a >= 1) { const double u = 2 - a; c = u * u * u * u / 24; }
-    else { const double y = -a; c = (4 * y - 2 * y * y * y - 0.75 * y * y * y * y + 2.75) / 6; }
-    return float(x < 0 ? c : -c);
-}
-inline float blep4(double p, double dt) { // p: the phase since the step, in cycles
-    if (p < 2 * dt) return blepR(p / dt);
-    if (p > 1 - 2 * dt) return blepR((p - 1) / dt);
-    return 0;
-}
-
-float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, double lfoT, double dt, double bpm, uint32_t r) {
-    const double hz = L.sync ? bpm / 60 / SYNC_BEATS[L.sync] : 0.02 * std::pow(2.0, clampd(L.rate + rateAdd, 0, 127) / 127 * 12);
+float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, double lfoT, double dt, double bpm, uint32_t r, Memo& memo) {
+    const double hz = L.sync ? bpm / 60 / SYNC_BEATS[L.sync] : 0.02 * memo.pow2(clampd(L.rate + rateAdd, 0, 127) / 127 * 12);
     const double prev = ph[k];
     double p = ph[k] + hz * dt;
     p -= std::floor(p);
@@ -64,58 +47,10 @@ inline void envStep(OpState& s, const Env& e, int n, float leak, double sr) {
         if (s.env >= 1) { s.env = 1; s.st = 2; }
     } else if (s.st == 2) {
         const float sus = e.s / 100;
-        s.env += (sus - s.env) * float(1 - std::exp(-4.6 * n / std::max(1.0, e.d * sr / 1000)));
+        s.env += (sus - s.env) * float(1 - s.mEnv.exp(-4.6 * n / std::max(1.0, e.d * sr / 1000)));
     } else if (s.st == 4) {
-        s.env -= s.env * float(1 - std::exp(-4.6 * n / std::max(1.0, (s.fast ? 12 : e.r) * sr / 1000)));
+        s.env -= s.env * float(1 - s.mEnv.exp(-4.6 * n / std::max(1.0, (s.fast ? 12 : e.r) * sr / 1000)));
         if (s.env < 2e-4f + leak) { s.env = 0; s.st = 0; s.done = true; }
-    }
-}
-
-// cubic (Hermite) interpolation of a sample at p, reading the loop's start after its end
-inline float hermite(const float* d, double p, size_t end, int loop) {
-    const size_t i = size_t(p);
-    const float f = float(p - double(i));
-    auto at = [&](long k) -> float {
-        if (k < 0) return d[0];
-        if (size_t(k) >= end) { if (loop >= 0 && size_t(loop) < end) k = loop + long((size_t(k) - end) % (end - size_t(loop))); else return 0.f; }
-        return d[size_t(k)];
-    };
-    const long ii = long(i);
-    const float xm = at(ii - 1), x0 = at(ii), x1 = at(ii + 1), x2 = at(ii + 2);
-    const float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2 * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
-    return ((c3 * f + c2) * f + c1) * f + x0;
-}
-
-// CZ phase distortion: the shape's waveform at phase p with the DCW amount a (0..1)
-inline float pdWave(int shape, double p, float a) {
-    switch (shape) {
-    case PD_SAW: {
-        const double d = 0.5 - 0.495 * a;
-        const double q = p < d ? 0.5 * p / d : 0.5 + 0.5 * (p - d) / (1 - d);
-        return -fsin(q + 0.25);
-    }
-    case PD_SQUARE: {
-        const double h = p < 0.5 ? p * 2 : p * 2 - 1;
-        const double w = std::min(1.0, h / (1 - 0.97 * a));
-        return -fsin((p < 0.5 ? 0 : 0.5) + 0.5 * w + 0.25);
-    }
-    case PD_PULSE: {
-        const double q = std::min(1.0, p / (1 - 0.97 * a));
-        return -fsin(q + 0.25);
-    }
-    case PD_DOUBLESINE: return -(1 - a) * fsin(p + 0.25) - a * (0.55f * fsin(2 * p + 0.25) + 0.45f * fsin(p + 0.25));
-    case PD_SAWPULSE: {
-        double q;
-        if (p < 0.5) { const double d = 0.25 - 0.245 * a; q = p < d ? 0.25 * p / d : 0.25 + 0.25 * (p - d) / (0.5 - d); }
-        else q = 0.5 + 0.5 * std::min(1.0, (p * 2 - 1) / (1 - 0.97 * a));
-        return -fsin(q + 0.25);
-    }
-    default: { // RESO 1 (saw window), 2 (triangle), 3 (trapezoid): a resonance at 1..16x, windowed
-        const double r = 1 + a * 15;
-        const float win = shape == PD_RESO1 ? float(1 - p) : shape == PD_RESO2 ? float(p < 0.5 ? 2 * p : 2 - 2 * p) : float(p < 0.5 ? 1 : 2 - 2 * p);
-        const float mean = shape == PD_RESO3 ? 0.75f : 0.5f;
-        return (win * (1 - fsin(p * r + 0.25)) - mean) * 1.2f;
-    }
     }
 }
 
@@ -414,6 +349,22 @@ void Engine::release(Voice& v, bool fast) {
 float Engine::renderVoice(Voice& v, int i0, int i1) {
     // a sung note let go waits a moment for a next note to join legato; when none comes, it is let go
     if (v.graceAt > 0 && sampleClock + uint64_t(i0) >= v.graceAt) release(v, false);
+    float peak = 0;
+    VoiceBlock& b = blockScratch();
+    for (int i = i0; i < i1; i += CTL) {
+        b.n = std::min(CTL, i1 - i);
+        if (!voiceControl(v, i, b)) break;
+        peak = std::max(peak, voiceSamples(v, b, i));
+    }
+    voiceFlush(v);
+    return peak;
+}
+
+// one control block of a voice: envelopes, LFOs, routes, glide, the filter's target, the operators' constants.
+// False when the voice has ended. It touches only this voice and the engine's dice, so a group of voices can
+// have all their blocks worked out before any of their samples (VoiceSimd.cpp), the dice in the same order.
+bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
+    const int n = b.n;
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(v.t)];
     TrackRt& rt = trk[size_t(v.t)];
@@ -422,485 +373,524 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     const Bank& bank = cur->bank;
     const int lane = rt.laneNow;
     const float* lanes = rt.lane;
-    float* outL = &trackBuf[size_t(v.t * 2 * maxBlock)];
-    float* outR = outL + maxBlock;
     const bool drums = tr.mode == MODE_DRUMS;
     // on a drum track the track's CUTOFF, RESONANCE and AGE move every pad from where it is
     const float mCut = drums ? tr.patch.cut - 110 : 0, mRes = drums ? tr.patch.res - 10 : 0, mAge = drums ? tr.patch.age : 0;
-    float peak = 0;
-    float ol[4], opLv[4] = {}, opPan[4] = {};
-    float* outv = v.outv;
+    float ol[4];
+    float* opLv = b.opLv;
+    float* opPan = b.opPan;
     double opHz[4] = {};
     const float slop = clampf(P.slop, 0, 100) / 100;
     const float envK = v.card.envScale(slop);
     const double esr = sr * envK; // the voice card's envelope times: every time is scaled by envK
-    for (int i = i0; i < i1; i += CTL) {
-        const int n = std::min(CTL, i1 - i);
-        const double dt = n / sr;
-        v.lfoT += dt;
-        // the mod envelope; an accent makes its decay shorter (the 303's accent)
-        const float menvD = P.menv.d * (v.accent ? 1 - 0.6f * clampf(v.accAmt, 0, 1) : 1.f);
-        if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
-        else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - std::exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
-        else v.menv -= v.menv * float(1 - std::exp(-4.6 * n / std::max(1.0, P.menv.r * esr / 1000)));
-        double pitch = rt.bend + v.card.semis((double(sampleClock) + i) / sr, slop);
-        float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
-        ol[0] = ol[1] = ol[2] = ol[3] = 1;
-        float amp = 0;
-        for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
-        const float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd());
-        const float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd());
-        const float src[12] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
-                                lane < 0 ? 0.f : float(lane - 64) / 64, singer };
-        float lfoRate[2] = { 0, 0 };
-        for (const Route& r : P.mod) {
-            if (!r.src || !r.dst || r.amt == 0) continue;
-            const float x = src[r.src] * r.amt / 100;
-            switch (r.dst) {
-            case 1: pitch += x * 24; break;
-            case 2: cut += x * 127; break;
-            case 3: res += x * 127; break;
-            case 4: drv += x * 127; break;
-            case 5: tpos += x * 127; break;
-            case 6: fm *= std::max(0.f, 1 + x * 2); break;
-            case 7: case 8: case 9: case 10: ol[r.dst - 7] *= std::max(0.f, 1 + x * 2); break;
-            case 11: pan += x; break;
-            case 12: vol *= std::max(0.f, 1 + x); break;
-            case 13: bend += x * 127; break;
-            case 14: det += x * 50; break;
-            case 15: sstart += x; break;
-            case 16: lfoRate[0] += x * 64; break;
-            case 17: lfoRate[1] += x * 64; break;
-            case 18: pw += x * 50; break;
-            case 19: vowel += x; break;
-            case 20: ageMod += x * 127; break;
-            case 21: tposY += x * 127; break;
-            case 22: tposZ += x * 127; break;
-            default: break;
-            }
-        }
-        v.lfoAdd[0] = lfoRate[0];
-        v.lfoAdd[1] = lfoRate[1];
-        // the pattern's lane sets its parameter outright
-        // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
-        const float behind = 1 - float(i + n) / float(blockLen);
-        const float lagCut = (rt.smNow[0] - rt.smPrev[0]) * behind, lagRes = (rt.smNow[1] - rt.smPrev[1]) * behind;
-        const float lagDrv = (rt.smNow[2] - rt.smPrev[2]) * behind, lagEnv = (rt.smNow[3] - rt.smPrev[3]) * behind;
-        const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
-        const float cardCut = v.card.cutOffset(slop), cardRes = v.card.resOffset(slop);
-        float cutBase = P.cut + mCut + cardCut - lagCut, resBase = P.res + mRes + cardRes - lagRes, drvBase = P.drive - lagDrv;
-        // the pattern's lanes: a perform parameter's lane writes it (0..127 over its range) and a perform move (or
-        // automation) of the track's own shifts it from there; a modulation lane moves it about its own
-        float fenvLane = 0;
-        bool fenvLaned = false;
-        if (lanes[LD_CUTOFF] >= 0) cutBase = lanes[LD_CUTOFF] + mCut + cardCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut);
-        if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + cardRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
-        if (lanes[LD_DRIVE] >= 0) drvBase = lanes[LD_DRIVE] + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive);
-        if (lanes[LD_ENV] >= 0) { fenvLane = TP_MIN[TP_ENV] + (TP_MAX[TP_ENV] - TP_MIN[TP_ENV]) * lanes[LD_ENV] / 127 + tr.patch.fenv - lagEnv - tr.base[0].fenv; fenvLaned = true; }
-        if (lanes[LD_TABLEX] >= 0) tpos += lanes[LD_TABLEX] - 64;
-        if (lanes[LD_TABLEY] >= 0) tposY += lanes[LD_TABLEY] - 64;
-        if (lanes[LD_TABLEZ] >= 0) tposZ += lanes[LD_TABLEZ] - 64;
-        if (lanes[LD_FM] >= 0) fm *= lanes[LD_FM] / 64;
-        if (lanes[LD_BEND] >= 0) bend += lanes[LD_BEND];
-        if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
-        const float age = clampf((lanes[LD_AGE] >= 0 ? lanes[LD_AGE] : P.age - lagAge) + mAge + ageMod, 0, 127) / 127;
-        // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
-        if (v.pitch != v.pitchTarget) {
-            if (v.glideMs > 0) {
-                const double g = 1 - std::exp(-n / (v.glideMs / 1000.0 / 3 * sr));
-                v.pitch += (v.pitchTarget - v.pitch) * g;
-                if (std::fabs(v.pitch - v.pitchTarget) < 1e-3) v.pitch = v.pitchTarget;
-            } else v.pitch = v.pitchTarget;
-        }
-        const double pmul = std::pow(2.0, pitch / 12);
-        const double noteHzNow = noteHz(v.pitch);
-        const double baseHz = noteHzNow * pmul;
-        // the filter (Filter.h): its coefficients glide to these across the block, or jump at a note's start
-        const bool grit = P.grit || age > 0.35f;
-        // a patch without a filter still answers the track's CUTOFF, RES and ENV (perform, automation): moved from
-        // where the song has them, they bring in the 12 dB low-pass, open at first (a drum kit's pads the same)
-        int filt = P.filter;
-        float fenvBase = fenvLaned ? fenvLane + lagEnv : P.fenv; // (fenv takes the lag off below)
-        if (filt == 0) {
-            const Track::Base& B0 = tr.base[0];
-            const float mc = tr.patch.cut - lagCut - (drums ? 110.f : B0.cut), mr = tr.patch.res - lagRes - (drums ? 10.f : B0.res);
-            const float me = tr.patch.fenv - lagEnv - B0.fenv;
-            if (mc < -0.5f || mr > 0.5f || std::fabs(me) > 0.5f) {
-                filt = 1;
-                cutBase = 127 + std::min(0.f, mc) + cardCut; // (mc, mr and me have the smoothing's lag in them)
-                resBase = std::max(0.f, mr) + cardRes;
-                fenvBase = me + lagEnv;      // (fenv takes the lag off below)
-            }
-        }
-        if (filt) {
-            const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
-            const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
-            double fc = std::min(20 * std::pow(2.0, c / 127 * 9.8), sr * 0.45);
-            if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
-            const double rr = clampd(resBase + res + (v.accent ? v.accAmt * 8 : 0.f), 0, 127) / 127;
-            v.flt.set(filt, fc, rr, sr, grit, v.fresh ? 0 : n);
-        }
-        const float drive = 1 + clampf(drvBase + drv, 0, 127) / 127 * 6;
-        bool alive = false;
-        const float leak = age * 0.004f;
-        for (int k = 0; k < 4; ++k) {
-            const Op& o = P.ops[size_t(k)];
-            OpState& s = v.ops[k];
-            if (o.type == OP_OFF) { opLv[k] = 0; continue; }
-            const double ratio = RATIOS[o.ratio] * std::pow(2.0, (o.fine + s.drift) / 1200);
-            opHz[k] = o.fixed ? o.hz * pmul * std::pow(2.0, s.drift / 1200) : (o.keytrack ? baseHz : 261.63 * pmul) * ratio;
-            if (o.type == OP_DRUM) {
-                // the circuit has its own envelopes; the operator's env.d scales them (above), a fast release fades it
-                if (s.fast) s.gain *= float(std::exp(-n / (0.008 * sr)));
-                s.env = s.dr.done ? 0.f : std::max(s.dr.amp, 0.05f) * s.gain;
-                if (s.dr.done || s.gain < 1e-3f) { s.done = true; s.st = 0; s.env = 0; }
-                if (!s.done && A.out[k]) alive = true;
-                opLv[k] = s.done ? 0 : o.level / 100 * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
-            } else {
-                envStep(s, o.env, n, leak, esr);
-                if (!s.done && A.out[k]) alive = true;
-                opLv[k] = o.level / 100 * std::max(s.env, s.done ? 0 : leak * 4) * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
-            }
-            opPan[k] = clampf(o.pan / 64 + pan + v.panOff, -1, 1);
-        }
-        if (!alive) { v.on = false; break; }
-        if (v.fresh) { // SAMPLE START routes move the start point of a new note
-            v.fresh = false;
-            if (sstart != 0)
-                for (int k = 0; k < 4; ++k) {
-                    OpState& s = v.ops[k];
-                    if (P.ops[size_t(k)].type != OP_SAMPLE || P.ops[size_t(k)].rev) continue;
-                    const double off = clampd(sstart, -1, 1) * (s.end - s.st0);
-                    for (double& p : s.sp) p = clampd(p + off, 0, std::max(0.0, s.end - 2));
-                }
-        }
-        // the choir: its frame clock and filters, and when its word is over, its envelope goes
-        if (v.spOn) {
-            int vo = 0;
-            while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
-            if (vo < numOps) {
-                const Op& o = P.ops[size_t(vo)];
-                v.choir.control(n, clampf(o.vowel / 64 + (o.pos + tpos) / 127 + vowel, -1, 1), baseHz);
-                if (v.choir.finished() && !v.spDone) {
-                    v.spDone = true;
-                    for (int k = 0; k < numOps; ++k)
-                        if (P.ops[size_t(k)].type == OP_VOICE && v.ops[k].st && v.ops[k].st < 4) v.ops[k].st = 4;
-                }
-                const Singer& g0 = v.choir.singer(0);
-                st.speechF1 = g0.f1;
-                st.speechF2 = g0.f2;
-                const Seg& sg = v.segs[std::clamp(v.choir.segIndex(), 0, std::max(0, v.nsegs - 1))];
-                std::memcpy(st.speechK, sg.k, sizeof st.speechK);
-                singer = clampf((g0.f1 - 250) / 500, 0, 1) * 2 - 1;
-            }
-        }
-        const float accGain = 1 + (v.accent ? 0.6f * clampf(v.accAmt, 0, 1.5f) : 0.f);
-        const float vlev = P.level / 100 * vol * accGain; // the track's level, pan and mute: its strip (Process.cpp)
-        // the DAC: bits (and AGE wearing them down) and the rate it runs at
-        const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
-        const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
-        const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
-        const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
-        if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
-        // per-block operator constants
-        double inc[4][8] = {};
-        double srate[4][8] = {};
-        int nus[4] = {};
-        float wp[4] = {}, pwv[4] = {}, pdAmt[4] = {}, nk[4] = {}, fbScale[4] = {};
-        int mip[4] = {};
-        Corners tc[4];
-        const Sample* smp[4] = {};
-        // PLUCK: integer delay, allpass coefficient, loop gain and loop filter
-        int plD[4] = {};
-        float plC[4] = {}, plG[4] = {}, plS[4] = {}, plBow[4] = {};
-        DrumParams dp[4];
-        for (int k = 0; k < 4; ++k) {
-            const Op& o = P.ops[size_t(k)];
-            OpState& s = v.ops[k];
-            if (o.type == OP_OFF) continue;
-            const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : o.unison;
-            nus[k] = nu;
-            wp[k] = clampf(o.bend + bend, 0, 127);
-            pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
-            fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
-            if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
-            double maxInc = 0;
-            // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu)
-            const double dStep = nu > 1 ? std::pow(2.0, (o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
-            double dm = nu > 1 ? std::pow(2.0, -(o.detune + det) / 1200) : 1;
-            for (int u = 0; u < nu; ++u, dm *= dStep) {
-                inc[k][u] = opHz[k] * dm / sr;
-                maxInc = std::max(maxInc, inc[k][u]);
-                if (o.type == OP_SAMPLE && smp[k] != nullptr)
-                    srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / noteHz(double(smp[k]->root) + double(smp[k]->tune) / 100) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
-            }
-            switch (o.type) {
-            case OP_OSC: // NOISE: pos darkens it
-                nk[k] = o.wave == W_NOISE ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
-                break;
-            case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
-                float a = clampf((o.pos + tpos) / 127, 0, 1);
-                if (opHz[k] > 1200) a *= float(1200 / opHz[k]);
-                pdAmt[k] = isd::pdLimit(o.wave, a, opHz[k] / sr); // rev B: no edge steeper than two samples
-                break;
-            }
-            case OP_TABLE: {
-                const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
-                const bool morphing = o.morph.on && o.morph.n > 0;
-                if (morphing) { // the morph: a path through the lattice, restarted per note
-                    s.mt += dt * 1000;
-                    morphAt(o.morph, *ws, s.mt, bpm, s.mp);
-                }
-                const float axis[3] = { o.pos + tpos, o.posY + tposY, o.posZ + tposZ };
-                float pt[3];
-                for (int a = 0; a < 3; ++a) {
-                    const float span = float(std::max(1, ws->dims[a]) - 1);
-                    pt[a] = clampf((morphing ? s.mp[a] : 0.f) + axis[a] / 127 * span, 0, span);
-                    s.tpos[a] = span > 0 ? pt[a] / span * 127 : 0.f; // (the status: 0..127, as pos)
-                }
-                cornersOf(*ws, pt, tc[k]);
-                mip[k] = WaveSet::levelFor(maxInc);
-                break;
-            }
-            case OP_PLUCK: {
-                const double hz = std::max(sr / (pluckLen - 4), opHz[k]);
-                const double per = sr / hz;
-                const float bright = clampf((o.pos + tpos) / 127, 0, 1);
-                const float sLp = 0.5f * (1 - bright) * (1 - bright) + 0.02f; // the loop filter's delay (and its darkness)
-                const double rest = per - sLp;
-                int D = int(std::floor(rest - 0.5));
-                D = std::clamp(D, 1, pluckLen - 2);
-                const double eta = std::clamp(rest - D, 0.1, 1.9);
-                plD[k] = D;
-                plC[k] = float((1 - eta) / (1 + eta));
-                plS[k] = sLp;
-                const double t60 = 10 * std::pow(0.005, o.damp / 100);
-                plG[k] = float(std::pow(10.0, -3 / (hz * t60)));
-                plBow[k] = o.wave == PL_BOWED ? 0.06f * (0.3f + bright) : 0.f;
-                break;
-            }
-            case OP_DRUM: {
-                DrumParams& d = dp[k];
-                d.model = o.wave;
-                d.sr = sr;
-                const double ref = drums ? P.note : 60;
-                d.tune = float((o.keytrack ? std::pow(2.0, (v.pitch + pitch - ref) / 12) : pmul) * RATIOS[o.ratio] / RATIOS[3] * std::pow(2.0, (o.fine + s.drift) / 1200));
-                d.tone = clampf((o.pos + tpos) / 127, 0, 1);
-                d.snap = o.snap / 100;
-                d.decay = o.env.d / 400 * envK;
-                d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
-                break;
-            }
-            default: break;
-            }
-        }
-        for (int j = 0; j < n; ++j) {
-            float L = 0, R = 0;
-            float choirOut = 0;
-            bool choirDone = false;
-            for (int k = 0; k < 4; ++k) {
-                const Op& o = P.ops[size_t(k)];
-                OpState& s = v.ops[k];
-                if (o.type == OP_OFF || (opLv[k] == 0 && s.done)) { outv[k] = 0; continue; }
-                float pm = 0;
-                for (int m = 0; m < A.numMods[k]; ++m) pm += outv[A.mods[k][m]];
-                pm *= fm;
-                const bool ring = A.ring[k];
-                const float ringIn = pm / 2.2f;
-                if (ring) pm = 0;
-                const float fbk = o.fb != 0 && o.type != OP_FM ? (s.o1 + s.o2) * 0.5f * fbScale[k] : 0;
-                const int nu = nus[k];
-                float sumL = 0, sumR = 0, mono = 0;
-                if (o.type == OP_VOICE) {
-                    if (!choirDone) { choirOut = v.choir.run(baseHz, pm); choirDone = true; }
-                    mono = choirOut;
-                } else if (o.type == OP_PLUCK) {
-                    PluckState& pl = s.pl;
-                    const int D = plD[k];
-                    const float x = pl.buf[(pl.w - D) & (pluckLen - 1)];
-                    const float lp = (1 - plS[k]) * x + plS[k] * pl.x1; // the loop's low-pass
-                    pl.x1 = x;
-                    const float ap = plC[k] * (lp - pl.apY) + pl.apX; // the fractional delay (first-order allpass)
-                    pl.apX = lp;
-                    pl.apY = ap;
-                    float in = pm * 0.25f;
-                    if (plBow[k] > 0 && s.st && s.st < 4) in += srand() * plBow[k] * (0.4f + 0.6f * s.env);
-                    const float y = ap * plG[k] + in;
-                    pl.buf[pl.w & (pluckLen - 1)] = std::fabs(y) < 1e-20f ? 0.f : y; // no denormals in the string
-                    pl.w = (pl.w + 1) & (pluckLen - 1);
-                    // a DC blocker on the way out
-                    const float dc = y - pl.dc + 0.995f * pl.dcY;
-                    pl.dc = y;
-                    pl.dcY = dc;
-                    mono = dc;
-                } else if (o.type == OP_DRUM) {
-                    mono = drumSample(s.dr, dp[k], pm);
-                } else for (int u = 0; u < nu; ++u) {
-                    float w = 0;
-                    if (o.type == OP_SAMPLE) {
-                        const Sample* sm = smp[k];
-                        if (sm == nullptr || sm->length() < 2) break;
-                        const float* d = sm->data->data();
-                        const double end = std::min(s.end, double(sm->length()));
-                        double p = s.sp[u];
-                        const double rate = srate[k][u];
-                        const bool loops = sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1;
-                        if (o.rev) {
-                            if (p <= s.st0) { w = 0; if (u == 0 && sm->loop < 0) { s.done = true; s.st = 0; } }
-                            else { w = hermite(d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }
-                        } else {
-                            if (p >= end - 1) {
-                                if (!loops) { if (u == 0) { s.done = true; s.st = 0; } continue; }
-                                p = sm->loop + std::fmod(p - (end - 1), std::max(1.0, end - 1 - sm->loop));
-                            }
-                            if (p < 0) p = 0; // FM can push the read point backwards
-                            w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
-                            s.sp[u] = p + rate * (1 + pm * 0.04);
-                        }
-                    } else if (o.type == OP_OSC && (o.wave == W_NOISE || o.wave == W_METAL)) {
-                        const bool white = o.wave == W_NOISE;
-                        s.nph += inc[k][u] * 8;
-                        while (s.nph >= 1) {
-                            s.nph -= 1;
-                            uint32_t b;
-                            if (white) { b = ((s.lfsr >> 22) ^ (s.lfsr >> 17)) & 1u; s.lfsr = ((s.lfsr << 1) | b) & ((1u << 23) - 1); if (!s.lfsr) s.lfsr = 1; s.noise = float((s.lfsr >> 18) & 31) / 15.5f - 1; }
-                            else { b = ((s.lfsr >> 4) ^ (s.lfsr >> 2)) & 1u; s.lfsr = ((s.lfsr << 1) | b) & 31u; if (!s.lfsr) s.lfsr = 1; s.noise = float(s.lfsr & 31) / 15.5f - 1; }
-                        }
-                        w = s.noise;
-                        if (white && nk[k] < 0.999f) { s.nlp += (w - s.nlp) * nk[k]; w = s.nlp * (1 + (1 - nk[k]) * 2); }
-                    } else {
-                        double ph = s.ph[u] += inc[k][u];
-                        if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; }
-                        const double fbv = fbk;
-                        if (o.type == OP_FM && o.fb != 0) {
-                            // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a
-                            // square. Rev B runs the loop at twice the rate (the half step, then this one) and brings
-                            // it down through a half-band (Antialias.h); the feedback still comes from one and two
-                            // whole samples back (two and four half steps), so the loop's character (the DX's grain at
-                            // high feedback) is rev A's, made without the folding
-                            const float shape = clampf(o.pos / 127, 0, 1);
-                            float half[2];
-                            for (int h = 0; h < 2; ++h) {
-                                const float f = (s.fy2[u] + s.fy4[u]) * 0.5f;
-                                const double fb2 = double((f * (1 - shape) + (f * std::fabs(f) * 2 - 0.5f * f) * shape) * fbScale[k]);
-                                half[h] = fsin(ph - (h ? 0 : 0.5 * inc[k][u]) + pm + fb2);
-                                s.fy4[u] = s.fy3[u];
-                                s.fy3[u] = s.fy2[u];
-                                s.fy2[u] = s.fy1[u];
-                                s.fy1[u] = half[h];
-                            }
-                            w = s.hb[u].run(half[0], half[1]);
-                            s.prev[u] = ph;
-                        } else {
-                        double p = wrap(ph + pm + fbv);
-                        // the effective phase step, for band-limiting (PM moves it about)
-                        double dtp = p - s.prev[u];
-                        dtp -= std::floor(dtp);
-                        if (dtp > 0.5 || dtp < 1e-7) dtp = inc[k][u];
-                        dtp = std::min(dtp, 0.25);
-                        s.prev[u] = p;
-                        if (wp[k] > 0 && o.type != OP_FM) { const double b = (128 - wp[k]) / 256; p = p < b ? p * 0.5 / b : 0.5 + (p - b) * 0.5 / (1 - b); }
-                        switch (o.type) {
-                        case OP_FM: w = fsin(p); s.fy2[u] = s.fy1[u]; s.fy1[u] = w; break;
-                        case OP_PD: w = pdWave(o.wave, p, pdAmt[k]); break;
-                        case OP_TABLE: { // trilinear: the frames around the point, each band-limited
-                            const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
-                            const Corners& c = tc[k];
-                            if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
-                            else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; } // (a row: two frames)
-                            else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
-                            break;
-                        }
-                        default:
-                            switch (o.wave) {
-                            case W_SINE: w = fsin(p); break;
-                            case W_TRIANGLE: w = float(p < 0.5 ? 4 * p - 1 : 3 - 4 * p); break;
-                            case W_SAW: w = float(2 * p - 1) - 2 * blep4(p, dtp); break;
-                            case W_PULSE: {
-                                double t2 = p - pwv[k];
-                                if (t2 < 0) t2 += 1;
-                                w = (p < pwv[k] ? 1.f : -1.f) + 2 * blep4(p, dtp) - 2 * blep4(t2, dtp);
-                                break;
-                            }
-                            case W_TRISAW: { const int a = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
-                            case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
-                            default: break;
-                            }
-                        }
-                        } // the waveforms (not an FM operator with feedback)
-                    }
-                    if (ring) w *= ringIn;
-                    mono += w;
-                    if (nu > 1) {
-                        const float pp = clampf(opPan[k] + (2.f * float(u) / float(nu - 1) - 1) * P.width / 100, -1, 1);
-                        sumL += w * (1 - pp);
-                        sumR += w * (1 + pp);
-                    }
-                }
-                if (ring && (o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM)) mono *= ringIn;
-                const float lv2 = opLv[k], outm = mono / float(nu) * lv2;
-                s.o2 = s.o1;
-                s.o1 = mono / float(nu);
-                outv[k] = outm * 2.2f;
-                if (A.out[k]) {
-                    if (nu > 1) { L += sumL / float(nu) * lv2; R += sumR / float(nu) * lv2; }
-                    else { const float pp = opPan[k]; L += outm * (1 - pp); R += outm * (1 + pp); }
-                }
-            }
-            // the DAC
-            if (dacInc > 0) {
-                v.dacPh += dacInc;
-                if (v.dacPh >= 1) { v.dacPh -= std::floor(v.dacPh); v.dacL = L; v.dacR = R; }
-                L = v.dacL;
-                R = v.dacR;
-            }
-            if (bits > 0) { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
-            // a voice in the middle (left = right, so far this note) runs the crush, drive and filter once;
-            // the first sample that differs hands the left channel's state to the right
-            if (!v.stereo && L != R) {
-                v.stereo = true;
-                v.crushLp.s[1][0] = v.crushLp.s[0][0];
-                v.crushLp.s[1][1] = v.crushLp.s[0][1];
-                v.sat[1] = v.sat[0];
-                v.flt.split();
-            }
-            if (crush) { // rev B: an anti-alias filter before the sample-and-hold
-                L = v.crushLp.run(0, L);
-                R = v.stereo ? v.crushLp.run(1, R) : L;
-                if (v.crushN-- <= 0) { v.crushN = crush; v.crushL = L; v.crushR = R; }
-                L = v.crushL;
-                R = v.crushR;
-            }
-            // the drive (tanh, anti-aliased by its antiderivative), into the filter
-            if (filt) {
-                const float gk = 1.4f / std::sqrt(drive);
-                if (v.stereo) {
-                    L = v.sat[0].run(L * drive) * gk;
-                    R = v.sat[1].run(R * drive) * gk;
-                    v.flt.tick(L, R);
-                } else L = R = v.flt.tickMono(v.sat[0].run(L * drive) * gk);
-            } else if (P.drive > 0) {
-                const float gk = 1 / std::sqrt(drive);
-                L = v.sat[0].run(L * drive) * gk;
-                R = v.stereo ? v.sat[1].run(R * drive) * gk : L;
-            }
-            float gain = vlev * 0.3f;
-            if (v.fadeStep > 0) { // a stolen voice, fading out (Engine::steal)
-                v.fade -= v.fadeStep;
-                if (v.fade <= 0) { v.fade = 0; v.on = false; }
-                gain *= v.fade;
-            }
-            L *= gain;
-            R *= gain;
-            const int ix = i + j;
-            if (std::fabs(L) < 1e-20f) L = 0;
-            if (std::fabs(R) < 1e-20f) R = 0;
-            outL[ix] += L;
-            outR[ix] += R;
-            const float a = std::fabs(L) + std::fabs(R);
-            if (a > peak) peak = a;
+    const double dt = n / sr;
+    v.lfoT += dt;
+    // the mod envelope; an accent makes its decay shorter (the 303's accent)
+    const float menvD = P.menv.d * (v.accent ? 1 - 0.6f * clampf(v.accAmt, 0, 1) : 1.f);
+    if (v.mst == 1) { v.menv += float(n / std::max(1.0, P.menv.a * esr / 1000)); if (v.menv >= 1) { v.menv = 1; v.mst = 2; } }
+    else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
+    else v.menv -= v.menv * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, P.menv.r * esr / 1000)));
+    double pitch = rt.bend + v.card.semis((double(sampleClock) + i) / sr, slop);
+    float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
+    ol[0] = ol[1] = ol[2] = ol[3] = 1;
+    float amp = 0;
+    for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
+    const float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
+    const float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
+    const float src[12] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
+                            lane < 0 ? 0.f : float(lane - 64) / 64, singer };
+    float lfoRate[2] = { 0, 0 };
+    for (const Route& r : P.mod) {
+        if (!r.src || !r.dst || r.amt == 0) continue;
+        const float x = src[r.src] * r.amt / 100;
+        switch (r.dst) {
+        case 1: pitch += x * 24; break;
+        case 2: cut += x * 127; break;
+        case 3: res += x * 127; break;
+        case 4: drv += x * 127; break;
+        case 5: tpos += x * 127; break;
+        case 6: fm *= std::max(0.f, 1 + x * 2); break;
+        case 7: case 8: case 9: case 10: ol[r.dst - 7] *= std::max(0.f, 1 + x * 2); break;
+        case 11: pan += x; break;
+        case 12: vol *= std::max(0.f, 1 + x); break;
+        case 13: bend += x * 127; break;
+        case 14: det += x * 50; break;
+        case 15: sstart += x; break;
+        case 16: lfoRate[0] += x * 64; break;
+        case 17: lfoRate[1] += x * 64; break;
+        case 18: pw += x * 50; break;
+        case 19: vowel += x; break;
+        case 20: ageMod += x * 127; break;
+        case 21: tposY += x * 127; break;
+        case 22: tposZ += x * 127; break;
+        default: break;
         }
     }
+    v.lfoAdd[0] = lfoRate[0];
+    v.lfoAdd[1] = lfoRate[1];
+    // the pattern's lane sets its parameter outright
+    // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
+    const float behind = 1 - float(i + n) / float(blockLen);
+    const float lagCut = (rt.smNow[0] - rt.smPrev[0]) * behind, lagRes = (rt.smNow[1] - rt.smPrev[1]) * behind;
+    const float lagDrv = (rt.smNow[2] - rt.smPrev[2]) * behind, lagEnv = (rt.smNow[3] - rt.smPrev[3]) * behind;
+    const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
+    const float cardCut = v.card.cutOffset(slop), cardRes = v.card.resOffset(slop);
+    float cutBase = P.cut + mCut + cardCut - lagCut, resBase = P.res + mRes + cardRes - lagRes, drvBase = P.drive - lagDrv;
+    // the pattern's lanes: a perform parameter's lane writes it (0..127 over its range) and a perform move (or
+    // automation) of the track's own shifts it from there; a modulation lane moves it about its own
+    float fenvLane = 0;
+    bool fenvLaned = false;
+    if (lanes[LD_CUTOFF] >= 0) cutBase = lanes[LD_CUTOFF] + mCut + cardCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut);
+    if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + cardRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
+    if (lanes[LD_DRIVE] >= 0) drvBase = lanes[LD_DRIVE] + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive);
+    if (lanes[LD_ENV] >= 0) { fenvLane = TP_MIN[TP_ENV] + (TP_MAX[TP_ENV] - TP_MIN[TP_ENV]) * lanes[LD_ENV] / 127 + tr.patch.fenv - lagEnv - tr.base[0].fenv; fenvLaned = true; }
+    if (lanes[LD_TABLEX] >= 0) tpos += lanes[LD_TABLEX] - 64;
+    if (lanes[LD_TABLEY] >= 0) tposY += lanes[LD_TABLEY] - 64;
+    if (lanes[LD_TABLEZ] >= 0) tposZ += lanes[LD_TABLEZ] - 64;
+    if (lanes[LD_FM] >= 0) fm *= lanes[LD_FM] / 64;
+    if (lanes[LD_BEND] >= 0) bend += lanes[LD_BEND];
+    if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
+    const float age = clampf((lanes[LD_AGE] >= 0 ? lanes[LD_AGE] : P.age - lagAge) + mAge + ageMod, 0, 127) / 127;
+    // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
+    if (v.pitch != v.pitchTarget) {
+        if (v.glideMs > 0) {
+            const double g = 1 - std::exp(-n / (v.glideMs / 1000.0 / 3 * sr));
+            v.pitch += (v.pitchTarget - v.pitch) * g;
+            if (std::fabs(v.pitch - v.pitchTarget) < 1e-3) v.pitch = v.pitchTarget;
+        } else v.pitch = v.pitchTarget;
+    }
+    const double pmul = std::pow(2.0, pitch / 12);
+    const double noteHzNow = 440.0 * v.mNote.pow2((v.pitch - 69) / 12); // noteHz
+    const double baseHz = noteHzNow * pmul;
+    b.baseHz = baseHz;
+    // the filter (Filter.h): its coefficients glide to these across the block, or jump at a note's start
+    const bool grit = P.grit || age > 0.35f;
+    b.grit = grit;
+    // a patch without a filter still answers the track's CUTOFF, RES and ENV (perform, automation): moved from
+    // where the song has them, they bring in the 12 dB low-pass, open at first (a drum kit's pads the same)
+    int& filt = b.filt;
+    filt = P.filter;
+    float fenvBase = fenvLaned ? fenvLane + lagEnv : P.fenv; // (fenv takes the lag off below)
+    if (filt == 0) {
+        const Track::Base& B0 = tr.base[0];
+        const float mc = tr.patch.cut - lagCut - (drums ? 110.f : B0.cut), mr = tr.patch.res - lagRes - (drums ? 10.f : B0.res);
+        const float me = tr.patch.fenv - lagEnv - B0.fenv;
+        if (mc < -0.5f || mr > 0.5f || std::fabs(me) > 0.5f) {
+            filt = 1;
+            cutBase = 127 + std::min(0.f, mc) + cardCut; // (mc, mr and me have the smoothing's lag in them)
+            resBase = std::max(0.f, mr) + cardRes;
+            fenvBase = me + lagEnv;      // (fenv takes the lag off below)
+        }
+    }
+    if (filt) {
+        const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
+        const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
+        double fc = std::min(20 * v.mFc.pow2(c / 127 * 9.8), sr * 0.45);
+        if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
+        const double rr = clampd(resBase + res + (v.accent ? v.accAmt * 8 : 0.f), 0, 127) / 127;
+        b.fc = fc;
+        b.rr = rr;
+        b.ramp = v.fresh ? 0 : n;
+    }
+    const float drive = 1 + clampf(drvBase + drv, 0, 127) / 127 * 6;
+    b.drive = drive;
+    bool alive = false;
+    const float leak = age * 0.004f;
+    for (int k = 0; k < 4; ++k) {
+        const Op& o = P.ops[size_t(k)];
+        OpState& s = v.ops[k];
+        if (o.type == OP_OFF) { opLv[k] = 0; continue; }
+        const double ratio = RATIOS[o.ratio] * s.mRatio.pow2((o.fine + s.drift) / 1200);
+        opHz[k] = o.fixed ? o.hz * pmul * s.mFixed.pow2(s.drift / 1200) : (o.keytrack ? baseHz : 261.63 * pmul) * ratio;
+        if (o.type == OP_DRUM) {
+            // the circuit has its own envelopes; the operator's env.d scales them (above), a fast release fades it
+            if (s.fast) s.gain *= float(std::exp(-n / (0.008 * sr)));
+            s.env = s.dr.done ? 0.f : std::max(s.dr.amp, 0.05f) * s.gain;
+            if (s.dr.done || s.gain < 1e-3f) { s.done = true; s.st = 0; s.env = 0; }
+            if (!s.done && A.out[k]) alive = true;
+            opLv[k] = s.done ? 0 : o.level / 100 * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
+        } else {
+            envStep(s, o.env, n, leak, esr);
+            if (!s.done && A.out[k]) alive = true;
+            opLv[k] = o.level / 100 * std::max(s.env, s.done ? 0 : leak * 4) * (1 - o.vel / 100 * (1 - v.vel)) * ol[k] * s.gain;
+        }
+        opPan[k] = clampf(o.pan / 64 + pan + v.panOff, -1, 1);
+    }
+    if (!alive) { v.on = false; return false; }
+    if (v.fresh) { // SAMPLE START routes move the start point of a new note
+        v.fresh = false;
+        if (sstart != 0)
+            for (int k = 0; k < 4; ++k) {
+                OpState& s = v.ops[k];
+                if (P.ops[size_t(k)].type != OP_SAMPLE || P.ops[size_t(k)].rev) continue;
+                const double off = clampd(sstart, -1, 1) * (s.end - s.st0);
+                for (double& p : s.sp) p = clampd(p + off, 0, std::max(0.0, s.end - 2));
+            }
+    }
+    // the choir: its frame clock and filters, and when its word is over, its envelope goes
+    if (v.spOn) {
+        int vo = 0;
+        while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
+        if (vo < numOps) {
+            const Op& o = P.ops[size_t(vo)];
+            v.choir.control(n, clampf(o.vowel / 64 + (o.pos + tpos) / 127 + vowel, -1, 1), baseHz);
+            if (v.choir.finished() && !v.spDone) {
+                v.spDone = true;
+                for (int k = 0; k < numOps; ++k)
+                    if (P.ops[size_t(k)].type == OP_VOICE && v.ops[k].st && v.ops[k].st < 4) v.ops[k].st = 4;
+            }
+            const Singer& g0 = v.choir.singer(0);
+            st.speechF1 = g0.f1;
+            st.speechF2 = g0.f2;
+            const Seg& sg = v.segs[std::clamp(v.choir.segIndex(), 0, std::max(0, v.nsegs - 1))];
+            std::memcpy(st.speechK, sg.k, sizeof st.speechK);
+            singer = clampf((g0.f1 - 250) / 500, 0, 1) * 2 - 1;
+        }
+    }
+    const float accGain = 1 + (v.accent ? 0.6f * clampf(v.accAmt, 0, 1.5f) : 0.f);
+    const float vlev = P.level / 100 * vol * accGain;
+    b.vlev = vlev; // the track's level, pan and mute: its strip (Process.cpp)
+    // the DAC: bits (and AGE wearing them down) and the rate it runs at
+    const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
+    const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
+    b.bits = bits;
+    const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
+    b.dacInc = dacInc;
+    const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
+    b.crush = crush;
+    // per-block operator constants
+    b.clear();
+    double (&inc)[4][8] = b.inc;
+    double (&srate)[4][8] = b.srate;
+    int* nus = b.nus;
+    float *wp = b.wp, *pwv = b.pwv, *pdAmt = b.pdAmt, *nk = b.nk, *fbScale = b.fbScale;
+    int* mip = b.mip;
+    Corners* tc = b.tc;
+    const Sample** smp = b.smp;
+    int* plD = b.plD;
+    float *plC = b.plC, *plG = b.plG, *plS = b.plS, *plBow = b.plBow;
+    DrumParams* dp = b.dp;
+    for (int k = 0; k < 4; ++k) {
+        const Op& o = P.ops[size_t(k)];
+        OpState& s = v.ops[k];
+        if (o.type == OP_OFF) continue;
+        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : o.unison;
+        nus[k] = nu;
+        wp[k] = clampf(o.bend + bend, 0, 127);
+        pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
+        fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
+        if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
+        double maxInc = 0;
+        // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu)
+        const double dStep = nu > 1 ? s.mDetStep.pow2((o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
+        double dm = nu > 1 ? s.mDetLow.pow2(-(o.detune + det) / 1200) : 1;
+        for (int u = 0; u < nu; ++u, dm *= dStep) {
+            inc[k][u] = opHz[k] * dm / sr;
+            maxInc = std::max(maxInc, inc[k][u]);
+            if (o.type == OP_SAMPLE && smp[k] != nullptr)
+                srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(smp[k]->root) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
+        }
+        switch (o.type) {
+        case OP_OSC: // NOISE: pos darkens it
+            nk[k] = o.wave == W_NOISE ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
+            break;
+        case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
+            float a = clampf((o.pos + tpos) / 127, 0, 1);
+            if (opHz[k] > 1200) a *= float(1200 / opHz[k]);
+            pdAmt[k] = isd::pdLimit(o.wave, a, opHz[k] / sr); // rev B: no edge steeper than two samples
+            break;
+        }
+        case OP_TABLE: {
+            const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
+            const bool morphing = o.morph.on && o.morph.n > 0;
+            if (morphing) { // the morph: a path through the lattice, restarted per note
+                s.mt += dt * 1000;
+                morphAt(o.morph, *ws, s.mt, bpm, s.mp);
+            }
+            const float axis[3] = { o.pos + tpos, o.posY + tposY, o.posZ + tposZ };
+            float pt[3];
+            for (int a = 0; a < 3; ++a) {
+                const float span = float(std::max(1, ws->dims[a]) - 1);
+                pt[a] = clampf((morphing ? s.mp[a] : 0.f) + axis[a] / 127 * span, 0, span);
+                s.tpos[a] = span > 0 ? pt[a] / span * 127 : 0.f; // (the status: 0..127, as pos)
+            }
+            cornersOf(*ws, pt, tc[k]);
+            mip[k] = WaveSet::levelFor(maxInc);
+            break;
+        }
+        case OP_PLUCK: {
+            const double hz = std::max(sr / (pluckLen - 4), opHz[k]);
+            const double per = sr / hz;
+            const float bright = clampf((o.pos + tpos) / 127, 0, 1);
+            const float sLp = 0.5f * (1 - bright) * (1 - bright) + 0.02f; // the loop filter's delay (and its darkness)
+            const double rest = per - sLp;
+            int D = int(std::floor(rest - 0.5));
+            D = std::clamp(D, 1, pluckLen - 2);
+            const double eta = std::clamp(rest - D, 0.1, 1.9);
+            plD[k] = D;
+            plC[k] = float((1 - eta) / (1 + eta));
+            plS[k] = sLp;
+            const double t60 = 10 * std::pow(0.005, o.damp / 100);
+            plG[k] = float(std::pow(10.0, -3 / (hz * t60)));
+            plBow[k] = o.wave == PL_BOWED ? 0.06f * (0.3f + bright) : 0.f;
+            break;
+        }
+        case OP_DRUM: {
+            DrumParams& d = dp[k];
+            d.model = o.wave;
+            d.sr = sr;
+            const double ref = drums ? P.note : 60;
+            d.tune = float((o.keytrack ? std::pow(2.0, (v.pitch + pitch - ref) / 12) : pmul) * RATIOS[o.ratio] / RATIOS[3] * std::pow(2.0, (o.fine + s.drift) / 1200));
+            d.tone = clampf((o.pos + tpos) / 127, 0, 1);
+            d.snap = o.snap / 100;
+            d.decay = o.env.d / 400 * envK;
+            d.accent = v.accent ? clampf(v.accAmt, 0, 1) : 0.f;
+            break;
+        }
+        default: break;
+        }
+    }
+    b.fm = fm;
+    return true;
+}
+
+// a control block's samples, one voice at a time (the reference; VoiceSimd.cpp runs four voices at once)
+float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
+    const int n = blk.n;
+    const Patch& P = patchOf(v);
+    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    float* outL = &trackBuf[size_t(v.t * 2 * maxBlock)];
+    float* outR = outL + maxBlock;
+    float* outv = v.outv;
+    const float* opLv = blk.opLv;
+    const float* opPan = blk.opPan;
+    const double (&inc)[4][8] = blk.inc;
+    const double (&srate)[4][8] = blk.srate;
+    const int* nus = blk.nus;
+    const float *wp = blk.wp, *pwv = blk.pwv, *pdAmt = blk.pdAmt, *nk = blk.nk, *fbScale = blk.fbScale;
+    const int* mip = blk.mip;
+    const Corners* tc = blk.tc;
+    const Sample* const* smp = blk.smp;
+    const int* plD = blk.plD;
+    const float *plC = blk.plC, *plG = blk.plG, *plS = blk.plS, *plBow = blk.plBow;
+    const DrumParams* dp = blk.dp;
+    const float fm = blk.fm, drive = blk.drive, vlev = blk.vlev, bits = blk.bits;
+    const double baseHz = blk.baseHz, dacInc = blk.dacInc;
+    const int crush = blk.crush, filt = blk.filt;
+    if (filt) v.flt.set(filt, blk.fc, blk.rr, sr, blk.grit, blk.ramp);
+    if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
+    float peak = 0;
+    for (int j = 0; j < n; ++j) {
+        float L = 0, R = 0;
+        float choirOut = 0;
+        bool choirDone = false;
+        for (int k = 0; k < 4; ++k) {
+            const Op& o = P.ops[size_t(k)];
+            OpState& s = v.ops[k];
+            if (o.type == OP_OFF || (opLv[k] == 0 && s.done)) { outv[k] = 0; continue; }
+            float pm = 0;
+            for (int m = 0; m < A.numMods[k]; ++m) pm += outv[A.mods[k][m]];
+            pm *= fm;
+            const bool ring = A.ring[k];
+            const float ringIn = pm / 2.2f;
+            if (ring) pm = 0;
+            const float fbk = o.fb != 0 && o.type != OP_FM ? (s.o1 + s.o2) * 0.5f * fbScale[k] : 0;
+            const int nu = nus[k];
+            float sumL = 0, sumR = 0, mono = 0;
+            if (o.type == OP_VOICE) {
+                if (!choirDone) { choirOut = v.choir.run(baseHz, pm); choirDone = true; }
+                mono = choirOut;
+            } else if (o.type == OP_PLUCK) {
+                PluckState& pl = s.pl;
+                const int D = plD[k];
+                const float x = pl.buf[(pl.w - D) & (pluckLen - 1)];
+                const float lp = (1 - plS[k]) * x + plS[k] * pl.x1; // the loop's low-pass
+                pl.x1 = x;
+                const float ap = plC[k] * (lp - pl.apY) + pl.apX; // the fractional delay (first-order allpass)
+                pl.apX = lp;
+                pl.apY = ap;
+                float in = pm * 0.25f;
+                if (plBow[k] > 0 && s.st && s.st < 4) in += srand() * plBow[k] * (0.4f + 0.6f * s.env);
+                const float y = ap * plG[k] + in;
+                pl.buf[pl.w & (pluckLen - 1)] = std::fabs(y) < 1e-20f ? 0.f : y; // no denormals in the string
+                pl.w = (pl.w + 1) & (pluckLen - 1);
+                // a DC blocker on the way out
+                const float dc = y - pl.dc + 0.995f * pl.dcY;
+                pl.dc = y;
+                pl.dcY = dc;
+                mono = dc;
+            } else if (o.type == OP_DRUM) {
+                mono = drumSample(s.dr, dp[k], pm);
+            } else for (int u = 0; u < nu; ++u) {
+                float w = 0;
+                if (o.type == OP_SAMPLE) {
+                    const Sample* sm = smp[k];
+                    if (sm == nullptr || sm->length() < 2) break;
+                    const float* d = sm->data->data();
+                    const double end = std::min(s.end, double(sm->length()));
+                    double p = s.sp[u];
+                    const double rate = srate[k][u];
+                    const bool loops = sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1;
+                    if (o.rev) {
+                        if (p <= s.st0) { w = 0; if (u == 0 && sm->loop < 0) { s.done = true; s.st = 0; } }
+                        else { w = hermite(d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }
+                    } else {
+                        if (p >= end - 1) {
+                            if (!loops) { if (u == 0) { s.done = true; s.st = 0; } continue; }
+                            p = sm->loop + std::fmod(p - (end - 1), std::max(1.0, end - 1 - sm->loop));
+                        }
+                        if (p < 0) p = 0; // FM can push the read point backwards
+                        w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
+                        s.sp[u] = p + rate * (1 + pm * 0.04);
+                    }
+                } else if (o.type == OP_OSC && (o.wave == W_NOISE || o.wave == W_METAL)) {
+                    const bool white = o.wave == W_NOISE;
+                    s.nph += inc[k][u] * 8;
+                    while (s.nph >= 1) {
+                        s.nph -= 1;
+                        uint32_t b;
+                        if (white) { b = ((s.lfsr >> 22) ^ (s.lfsr >> 17)) & 1u; s.lfsr = ((s.lfsr << 1) | b) & ((1u << 23) - 1); if (!s.lfsr) s.lfsr = 1; s.noise = float((s.lfsr >> 18) & 31) / 15.5f - 1; }
+                        else { b = ((s.lfsr >> 4) ^ (s.lfsr >> 2)) & 1u; s.lfsr = ((s.lfsr << 1) | b) & 31u; if (!s.lfsr) s.lfsr = 1; s.noise = float(s.lfsr & 31) / 15.5f - 1; }
+                    }
+                    w = s.noise;
+                    if (white && nk[k] < 0.999f) { s.nlp += (w - s.nlp) * nk[k]; w = s.nlp * (1 + (1 - nk[k]) * 2); }
+                } else {
+                    double ph = s.ph[u] += inc[k][u];
+                    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; }
+                    const double fbv = fbk;
+                    if (o.type == OP_FM && o.fb != 0) {
+                        // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a
+                        // square. Rev B runs the loop at twice the rate (the half step, then this one) and brings
+                        // it down through a half-band (Antialias.h); the feedback still comes from one and two
+                        // whole samples back (two and four half steps), so the loop's character (the DX's grain at
+                        // high feedback) is rev A's, made without the folding
+                        const float shape = clampf(o.pos / 127, 0, 1);
+                        float half[2];
+                        for (int h = 0; h < 2; ++h) {
+                            const float f = (s.fy2[u] + s.fy4[u]) * 0.5f;
+                            const double fb2 = double((f * (1 - shape) + (f * std::fabs(f) * 2 - 0.5f * f) * shape) * fbScale[k]);
+                            half[h] = fsin(ph - (h ? 0 : 0.5 * inc[k][u]) + pm + fb2);
+                            s.fy4[u] = s.fy3[u];
+                            s.fy3[u] = s.fy2[u];
+                            s.fy2[u] = s.fy1[u];
+                            s.fy1[u] = half[h];
+                        }
+                        w = s.hb[u].run(half[0], half[1]);
+                        s.prev[u] = ph;
+                    } else {
+                    double p = wrap(ph + pm + fbv);
+                    // the effective phase step, for band-limiting (PM moves it about)
+                    double dtp = p - s.prev[u];
+                    dtp -= std::floor(dtp);
+                    if (dtp > 0.5 || dtp < 1e-7) dtp = inc[k][u];
+                    dtp = std::min(dtp, 0.25);
+                    s.prev[u] = p;
+                    if (wp[k] > 0 && o.type != OP_FM) { const double b = (128 - wp[k]) / 256; p = p < b ? p * 0.5 / b : 0.5 + (p - b) * 0.5 / (1 - b); }
+                    switch (o.type) {
+                    case OP_FM: w = fsin(p); s.fy2[u] = s.fy1[u]; s.fy1[u] = w; break;
+                    case OP_PD: w = pdWave(o.wave, p, pdAmt[k]); break;
+                    case OP_TABLE: { // trilinear: the frames around the point, each band-limited
+                        const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
+                        const Corners& c = tc[k];
+                        if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
+                        else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; } // (a row: two frames)
+                        else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
+                        break;
+                    }
+                    default:
+                        switch (o.wave) {
+                        case W_SINE: w = fsin(p); break;
+                        case W_TRIANGLE: w = float(p < 0.5 ? 4 * p - 1 : 3 - 4 * p); break;
+                        case W_SAW: w = float(2 * p - 1) - 2 * blep4(p, dtp); break;
+                        case W_PULSE: {
+                            double t2 = p - pwv[k];
+                            if (t2 < 0) t2 += 1;
+                            w = (p < pwv[k] ? 1.f : -1.f) + 2 * blep4(p, dtp) - 2 * blep4(t2, dtp);
+                            break;
+                        }
+                        case W_TRISAW: { const int a = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
+                        case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
+                        default: break;
+                        }
+                    }
+                    } // the waveforms (not an FM operator with feedback)
+                }
+                if (ring) w *= ringIn;
+                mono += w;
+                if (nu > 1) {
+                    const float pp = clampf(opPan[k] + (2.f * float(u) / float(nu - 1) - 1) * P.width / 100, -1, 1);
+                    sumL += w * (1 - pp);
+                    sumR += w * (1 + pp);
+                }
+            }
+            if (ring && (o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM)) mono *= ringIn;
+            const float lv2 = opLv[k], outm = mono / float(nu) * lv2;
+            s.o2 = s.o1;
+            s.o1 = mono / float(nu);
+            outv[k] = outm * 2.2f;
+            if (A.out[k]) {
+                if (nu > 1) { L += sumL / float(nu) * lv2; R += sumR / float(nu) * lv2; }
+                else { const float pp = opPan[k]; L += outm * (1 - pp); R += outm * (1 + pp); }
+            }
+        }
+        // the DAC
+        if (dacInc > 0) {
+            v.dacPh += dacInc;
+            if (v.dacPh >= 1) { v.dacPh -= std::floor(v.dacPh); v.dacL = L; v.dacR = R; }
+            L = v.dacL;
+            R = v.dacR;
+        }
+        if (bits > 0) { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
+        // a voice in the middle (left = right, so far this note) runs the crush, drive and filter once;
+        // the first sample that differs hands the left channel's state to the right
+        if (!v.stereo && L != R) {
+            v.stereo = true;
+            v.crushLp.s[1][0] = v.crushLp.s[0][0];
+            v.crushLp.s[1][1] = v.crushLp.s[0][1];
+            v.sat[1] = v.sat[0];
+            v.flt.split();
+        }
+        if (crush) { // rev B: an anti-alias filter before the sample-and-hold
+            L = v.crushLp.run(0, L);
+            R = v.stereo ? v.crushLp.run(1, R) : L;
+            if (v.crushN-- <= 0) { v.crushN = crush; v.crushL = L; v.crushR = R; }
+            L = v.crushL;
+            R = v.crushR;
+        }
+        // the drive (tanh, anti-aliased by its antiderivative), into the filter
+        if (filt) {
+            const float gk = 1.4f / std::sqrt(drive);
+            if (v.stereo) {
+                L = v.sat[0].run(L * drive) * gk;
+                R = v.sat[1].run(R * drive) * gk;
+                v.flt.tick(L, R);
+            } else L = R = v.flt.tickMono(v.sat[0].run(L * drive) * gk);
+        } else if (P.drive > 0) {
+            const float gk = 1 / std::sqrt(drive);
+            L = v.sat[0].run(L * drive) * gk;
+            R = v.stereo ? v.sat[1].run(R * drive) * gk : L;
+        }
+        float gain = vlev * 0.3f;
+        if (v.fadeStep > 0) { // a stolen voice, fading out (Engine::steal)
+            v.fade -= v.fadeStep;
+            if (v.fade <= 0) { v.fade = 0; v.on = false; }
+            gain *= v.fade;
+        }
+        L *= gain;
+        R *= gain;
+        const int ix = i + j;
+        if (std::fabs(L) < 1e-20f) L = 0;
+        if (std::fabs(R) < 1e-20f) R = 0;
+        outL[ix] += L;
+        outR[ix] += R;
+        const float a = std::fabs(L) + std::fabs(R);
+        if (a > peak) peak = a;
+    }
+    return peak;
+}
+
+void Engine::voiceFlush(Voice& v) {
+    const Patch& P = patchOf(v);
     // keep the filters' states out of denormal territory
     v.flt.flush();
     v.crushLp.flush();
@@ -911,7 +901,6 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         if (std::fabs(o.nlp) < 1e-20f) o.nlp = 0;
         if (P.ops[size_t(k)].type == OP_FM) for (auto& h : o.hb) h.flush();
     }
-    return peak;
 }
 
 } // namespace s88

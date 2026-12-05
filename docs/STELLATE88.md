@@ -684,6 +684,47 @@ the measurements are `tests/s88measure.cpp` (`s88measure`, and `s88measure play 
 - **Safety:** flush-to-zero/denormals-are-zero on the audio thread (`Engine::process`), the new states flushed per
   block, and a 5 Hz DC blocker on each track's voice bus.
 
+### ISD-88 rev B as built (phase 2): the SIMD voice engine
+
+The voices of a POLY track share a patch, so they run four at a time, one voice per SIMD lane (`VoiceSimd.cpp`,
+`Simd.h`, `VoiceDsp.h`). The sound does not change at all: the lanes are bit-identical to the scalar reference, and
+`s88golden` checks it twice (the golden hashes do not move, and every demo song rendered with `Engine::setSimd(false)`
+hashes the same as with the lanes).
+
+- **How it stays exact.** `renderVoice` is split into `voiceControl` (a 16-sample control block: envelopes, LFOs,
+  routes, the operators' constants, into a `VoiceBlock`) and `voiceSamples` (its samples: the reference). A group
+  works out every voice's control blocks first, a voice at a time, so the engine's dice are drawn in the reference's
+  order, then runs the samples with the voices side by side; the voices' outputs are added to the track in the
+  reference's order. Every lane expression is written as the reference writes it: clang fuses multiply-adds by the
+  shape of an expression, for vectors as for scalars, so the roundings agree.
+- **Operator by operator.** When no operator hears a later one (all algorithms but FEEDBACK LOOP) and no non-FM
+  operator feeds itself back, each operator runs a whole block per unison voice with its lanes in registers, then the
+  next; the sums are the same as sample by sample.
+- **In lanes:** OSC SINE, TRIANGLE, SAW, PULSE (with their BLEPs and BEND), FM (no feedback), TABLE (each lane its
+  own frames and level, gathered), the ADAA drive, the ZDF filters (LOW 12, LOW 24, BAND, HIGH, NOTCH) and the level
+  and fade. **A lane at a time, with the reference's code:** FM feedback, PD, the AND-ed waves, NOISE and METAL,
+  a looping SAMPLE. **The reference:** PLUCK, DRUM, VOICE and one-shot or reversed SAMPLE voices (their samples
+  change the next block's control), ACID 24, a block with the DAC's grit (bits, rate, crush), a lone voice, MONO and
+  drum tracks.
+- **Control, cheaper:** each call site of a power or exponential in a control block keeps its last argument and
+  result (`Memo`, the same value bit for bit), and so does the filter's tan.
+- **Portability:** clang's vector extensions become NEON on arm64, SSE2 on x86-64 and WebAssembly SIMD
+  (`wasm/build.sh` now passes `-msimd128`); a compiler without them builds `S88_SIMD 0` and runs the reference.
+
+CPU (M1 Ultra, 48 kHz, % of one core, 10 s from the top, best of 3; `s88measure` and `tests/s88measure.mjs`):
+
+| song | native before | native after | WASM before | WASM after |
+|---|---|---|---|---|
+| river | 15.32 | 10.81 | 22.63 | 16.07 |
+| trance-gate | 9.73 | 6.92 | 13.32 | 9.97 |
+| star-path | 7.76 | 6.34 | 12.09 | 9.62 |
+| the other eight | 2.2-3.2 each | 2.1-3.1 each | 3.4-5.0 each | 3.2-4.8 each |
+| all eleven | 54.70 | 45.25 | 81.55 | 67.44 |
+
+The demo with a four-singer choir (`s88sound`'s budget) went from 16.05-16.3% to 11.3-11.4%; its budget is back to
+13.5%. What is left is mostly outside the lanes: the formant choir (`Choir::run`'s per-sample `exp2` and `sin`),
+MONO and drum voices, and the mix (MXA-88, the reverbs).
+
 ### What was built: MXA-88, DSP-88 rev B, the master, REMIX (branch s88-mxa88)
 
 **MXA-88, the arbiter** (`src/stellate88/Mix.h/.cpp`). Every track, after its insert and before its strip, is

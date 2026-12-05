@@ -1,4 +1,5 @@
 #include "EngineRt.h"
+#include "VoiceDsp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -35,6 +36,8 @@ void Engine::prepare(double rate, int block) {
     sr = rate;
     maxBlock = std::max(16, block);
     trackBuf.assign(size_t(numTracks * 2 * maxBlock), 0.f);
+    vblocks.clear(); // four voices' control blocks for a whole block, and the reference's one
+    for (int k = 0; k < 4 * (maxBlock / CTL + 2) + 1; ++k) vblocks.push_back(std::make_unique<VoiceBlock>());
     sendBuf.assign(size_t(numFx * 2 * maxBlock), 0.f);
     fxOut.assign(size_t(2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
@@ -303,13 +306,26 @@ void Engine::say(int t) {
 // ====================================================================== for the mix and the status
 void Engine::renderTrackVoices(int t, int i0, int i1) {
     bool any = false;
+    // rev B: a POLY track's voices share a patch: four at a time in SIMD lanes when its operators allow
+    // (VoiceSimd.cpp), in the voices' order, so the sum comes out as the reference's
+    const Track& tr = cur->song.tracks[size_t(t)];
+    const bool lanes = simdOn && tr.mode == MODE_POLY && groupable(tr.patch);
+    Voice* group[4];
+    int ng = 0;
     for (int vi = 0; vi < numVoices; ++vi) {
         Voice& v = voices[size_t(t * numVoices + vi)];
         if (!v.on) continue;
         any = true;
+        if (lanes && laneable(v)) {
+            group[ng++] = &v;
+            if (ng == 4) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
+            continue;
+        }
+        if (ng > 0) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; } // (the voices' order)
         const float pk = renderVoice(v, i0, i1);
         if (pk > peaks[t]) peaks[t] = pk;
     }
+    if (ng > 0) peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1));
     for (int g = 0; g < numGhosts; ++g) {
         Voice& v = ghosts[size_t(t * numGhosts + g)];
         if (v.on) { any = true; renderVoice(v, i0, i1); }

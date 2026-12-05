@@ -9,6 +9,7 @@
 #include "Speech.h"
 #include "VoiceCard.h"
 #include <cmath>
+#include <limits>
 
 namespace s88 {
 
@@ -39,6 +40,14 @@ inline double clampd(double v, double a, double b) { return v < a ? a : v > b ? 
 inline int imod(long a, int b) { const long r = a % b; return int(r < 0 ? r + b : r); }
 } // namespace eng
 
+// a control block's powers and exponentials mostly repeat the last block's (a held note): each call site keeps its
+// last argument and result, and works it out again only when the argument changes (the same value, bit for bit)
+struct Memo {
+    double x = std::numeric_limits<double>::quiet_NaN(), y = 0;
+    double pow2(double a) { if (a != x) { x = a; y = std::pow(2.0, a); } return y; }
+    double exp(double a) { if (a != x) { x = a; y = std::exp(a); } return y; }
+};
+
 struct PluckState {
     float buf[eng::pluckLen];
     int w = 0;
@@ -67,6 +76,7 @@ struct OpState {
     DrumState dr;
     isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice
     float fy3[8] = {}, fy4[8] = {}; // and the loop's outputs three and four half-samples back
+    Memo mEnv, mRatio, mFixed, mDetStep, mDetLow, mSmpRoot; // rev B: the control block's repeated maths
 };
 
 struct Engine::Voice {
@@ -109,7 +119,8 @@ struct Engine::Voice {
     isd::Lp2 crushLp;
     isd::VoiceCard card;
     float fade = 1, fadeStep = 0;
-    bool stereo = false; // left and right have differed this note (until then the chain after the operators runs once)
+    bool stereo = false;
+    Memo mMenv, mNote, mFc, mLfo[2]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
 struct Engine::TrackRt {

@@ -549,7 +549,8 @@ int main() {
         std::printf("     CPU: the demo %.2f%% of a core; with a 4-singer choir %.2f%%\n", demo * 100, four * 100);
         // (16%: the budget includes the MXA-88 since round 5, its arbiter and master section about half a percent)
         // (16.5% with song v3 and rev B together: measured 16.05-16.3%; the voices (renderVoice) are two thirds of it)
-        check(four < 0.165 * S88_CPU_SCALE, "the demo with a 4-singer choir runs under 16.5% of a core");
+        // (13.5% since the SIMD voice engine, ISD-88 rev B phase 2: measured 11.3-11.4%, bit for bit the same sound)
+        check(four < 0.135 * S88_CPU_SCALE, "the demo with a 4-singer choir runs under 13.5% of a core");
         // the worst case we promise: eight tracks, each singing with a choir of four
         std::string tracks;
         for (int t = 0; t < 8; ++t)
