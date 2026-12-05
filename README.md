@@ -129,7 +129,7 @@ protocol between the screen and the engine.
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
-cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88wasm, s88bridge
+cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88wasm, s88bridge
 node tests/ui/run.js                               # the screen: every page and control, and the layout lint
 ./wasm/build.sh                                    # the browser engine (needs Emscripten)
 ```
@@ -169,12 +169,53 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 - **Separate outputs:** each track slot has a dry stereo output. Create audio
   tracks, set "Audio From" to the STELLATE 88 track, and pick "Track 1" to
   "Track 16".
-- **Automation:** 182 parameters, by slot: LEVEL, PAN, CUTOFF, RES, DRIVE, ENV,
+- **Automation:** 185 parameters, by slot: LEVEL, PAN, CUTOFF, RES, DRIVE, ENV,
   DECAY, AGE and SEND A–C for each of 16 slots, plus MASTER, the three returns,
-  STUTTER and STUTTER LEN.
+  STUTTER and STUTTER LEN (STUTTER holds the REMIX), REMIX MODE, REMIX LEN and
+  REMIX MIX.
+- **Latency:** the master's true-peak limiter looks 1 ms ahead; the plugin
+  reports it (63 samples at 48 kHz), so Live lines everything up.
 - **Saving:** Live saves the song, the settings and your own samples with the
   set. Songs you save on the FILES page go to `~/Music/STELLATE 88/Songs/` as
   floppy PNGs; presets go to `~/Music/STELLATE 88/Presets/`.
+
+### Golden renders
+
+`tests/s88golden.cpp` renders every preset (a short phrase) and every song in
+`ui/songs/` (8 bars), quantises the output to 16 bits and hashes it, against
+`tests/golden/presets.txt` and `songs.txt`. It fails on any change to the sound,
+and names what changed.
+
+- **Update the golden files** when a change to the sound is meant: a DSP change,
+  a retuned preset, a regenerated song, a new default. Run
+  `S88_UPDATE_GOLDEN=1 build/s88golden`, listen to what it names, and commit
+  `tests/golden/` in the same commit as the change, saying why the sound moved.
+- **Don't update them** to make a refactor pass. A refactor that changes a hash
+  changed the sound.
+- After a merge that touches the engine, presets or songs, regenerate them once
+  on the merged tree. Any two branches that change the sound will both change
+  them.
+- The hashes depend on the platform's floating point. Make and check them on
+  the same kind of machine (the team's are Apple silicon, clang, Release).
+
+### Levels
+
+`build/s88level` (`tools/level_presets.cpp`) measures through the engine
+itself:
+
+- **Presets:** `build/s88level presets ui --write` levels every patch (C3,
+  velocity 100) and kit (its eight pads) to -20 LUFS (loudest 400 ms). The trim
+  goes into each preset's `level` field and its `patch.gain`, which the MXA-88
+  applies per track. It is recorded in `tools/levels.json`, which
+  `tools/make_presets.js` applies.
+- **Songs:** `build/s88level songs ui --write` balances each demo song's tracks
+  against their roles (drums 0, voice -1, bass -2, lead -2.5, keys -4.5, pad
+  -5.5, other -7 LU). Tracks within 1.5 LU are left alone. It then sets
+  `song.mix.gain` so the song plays at -14 LUFS. The trims go into
+  `tools/levels.json`, which `tools/make_songs.js` applies.
+- **The order:** after regenerating songs, run `s88level songs --write`, then
+  `node tools/make_songs.js`, two or three times until it reports nothing
+  outside.
 
 ### Samples, wavetables, presets, songs and the band
 

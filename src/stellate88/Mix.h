@@ -32,7 +32,7 @@ float loudnessCompDb(int filter, float drive, float res);
 struct MixStatus {
     float bands[numTracks][numBands] = {}; // each track's band energies, dB (-100 silent), after the arbiter
     float gr[numTracks] = {};              // the arbiter's current dip on the track, dB (>= 0)
-    float comp[numTracks] = {};            // its drive/resonance compensation, dB
+    float comp[numTracks] = {};            // its gain from the preset's trim and the drive/resonance compensation, dB
     int role[numTracks] = {};              // the role it plays (resolved: never AUTO)
     int duckBand[numTracks] = {};          // the band it dips: BAND_SUB (a bass under the kick), BAND_PRES (a pad), -1 none
     // the master (Master.cpp)

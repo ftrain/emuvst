@@ -25,6 +25,7 @@ constexpr double LINE_MS[8] = { 31.71, 37.11, 41.43, 47.27, 53.83, 59.41, 66.97,
 constexpr double DIF_MS[2][4] = { { 4.771, 3.595, 12.73, 9.307 }, { 4.311, 3.833, 11.97, 9.893 } };
 constexpr float INJ_SIGN[8] = { 1, 1, -1, -1, 1, -1, -1, 1 };
 constexpr float OUT_L[8] = { 1, -1, 1, -1, 1, -1, 1, -1 }, OUT_R[8] = { 1, 1, -1, -1, 1, 1, -1, -1 };
+constexpr double LAP_MS[8] = { 3.07, 4.43, 5.51, 6.79, 7.93, 9.11, 10.37, 11.71 };
 constexpr double LFO_HZ[8] = { 0.31, 0.47, 0.59, 0.73, 0.83, 0.97, 1.13, 1.29 };
 } // namespace
 
@@ -32,8 +33,9 @@ constexpr double LFO_HZ[8] = { 0.31, 0.47, 0.59, 0.73, 0.83, 0.97, 1.13, 1.29 };
 void Reverb::prepare(double rate) {
     sr = rate;
     for (auto& d : pre) d.init(size_t(sr * 0.25));
-    for (auto& c : dif) for (auto& d : c) d.init(size_t(sr * 0.03));
+    for (auto& c : dif) for (auto& d : c) d.init(size_t(sr * 0.05));
     for (auto& d : line) d.init(size_t(sr * 0.2));
+    for (auto& d : lap) d.init(size_t(sr * 0.03));
     for (auto& d : er) d.init(size_t(sr * 0.08));
     shim.init(size_t(sr * 0.2));
     for (int k = 0; k < N; ++k) {
@@ -49,6 +51,7 @@ void Reverb::reset() {
     for (auto& d : pre) d.clear();
     for (auto& c : dif) for (auto& d : c) d.clear();
     for (auto& d : line) d.clear();
+    for (auto& d : lap) d.clear();
     for (auto& d : er) d.clear();
     shim.clear();
     shimHp.reset();
@@ -72,27 +75,27 @@ void Reverb::set(int t, const float* p) {
     case FX_PLATE:
         secs = 0.6 + p[0] * 3.4; size = 0.62; rt60 = secs * 0.53; hf = 1 - p[1] * 0.8;
         preLen = p[2] * 0.1 * sr; difG = 0.72; difScale = 1.4; mod = 0.0002;
-        wet = 0.72;
+        wet = 0.80;
         break;
     case FX_ROOM:
         secs = 0.2 + p[0] * 1.2; size = 0.34 + p[0] * 0.4; rt60 = secs * 0.42; hf = 1 - p[1] * 0.8;
         preLen = (0.004 + (1 - p[2]) * 0.01) * sr; early = p[2]; mod = 0.00012;
-        wet = 0.43;
+        wet = 0.44;
         break;
     case FX_GATED:
         secs = 0.12 + p[0] * 0.5; size = 0.5; rt60 = 1.6; hf = 1 - p[2] * 0.8;
         preLen = 0.004 * sr; difG = 0.3 + p[1] * 0.45; mod = 0.00012; gated = true;
-        wet = 1.08;
+        wet = 1.25;
         break;
     case FX_SHIMMER:
         secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
         preLen = 0.02 * sr; shimAmt = p[1] * 0.5; difG = 0.7; difScale = 1.5;
-        wet = 0.67;
+        wet = 0.77;
         break;
     default: // HALL
         secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
         preLen = std::max(1.0, p[1] * 0.2 * sr); difG = 0.7; difScale = 1.5;
-        wet = 0.61;
+        wet = 0.717;
         break;
     }
     preLen = std::max(1.0, preLen);
@@ -101,7 +104,9 @@ void Reverb::set(int t, const float* p) {
     modDepth = mod * sr;
     for (int k = 0; k < N; ++k) {
         len[k] = std::min(LINE_MS[k] * size * 0.001 * sr, double(line[k].buf.size()) - modDepth * 2 - 8);
-        const double gd = std::pow(10.0, -3 * len[k] / (rt60 * sr)), gh = std::pow(10.0, -3 * len[k] / (rt60 * std::max(0.08, hf) * sr));
+        lapLen[k] = std::min(LAP_MS[k] * size * 0.001 * sr, double(lap[k].buf.size()) - 4);
+        const double loop = len[k] + lapLen[k]; // the whole loop, its allpass included
+        const double gd = std::pow(10.0, -3 * loop / (rt60 * sr)), gh = std::pow(10.0, -3 * loop / (rt60 * std::max(0.08, hf) * sr));
         gDc[k] = float(gd);
         pole[k] = float((gd - gh) / (gd + gh));
     }
@@ -166,7 +171,13 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
             const float c0 = lfoC[k], s0 = lfoS[k];
             lfoC[k] = c0 * rotC[k] - s0 * rotS[k];
             lfoS[k] = s0 * rotC[k] + c0 * rotS[k];
-            const float r = line[k].tap(len[k] + modDepth * (1.0 + lfoS[k]));
+            float r = line[k].tap(len[k] + modDepth * (1.0 + lfoS[k]));
+            { // the line's own allpass
+                const float d = lap[k].tap(lapLen[k]);
+                const float v = r + lapG * d;
+                lap[k].push(v);
+                r = d - lapG * v;
+            }
             lpz[k] = gDc[k] * (1 - pole[k]) * r + pole[k] * lpz[k];
             y[k] = lpz[k];
         }

@@ -22,9 +22,10 @@ private:
     static constexpr int N = 8;
     double sr = 48000;
     int type = FX_HALL;
-    DelayLine pre[2], dif[2][4], line[N], er[2];
+    DelayLine pre[2], dif[2][4], line[N], er[2], lap[N]; // lap: an allpass in each line, so the echoes multiply fast
     double preLen = 1, difLen[2][4] = {}, difG = 0.6;
-    double len[N] = {}, modDepth = 0;
+    double len[N] = {}, lapLen[N] = {}, modDepth = 0;
+    float lapG = 0.6f;
     float gDc[N] = {}, pole[N] = {}, lpz[N] = {};
     float lfoC[N] = {}, lfoS[N] = {}, rotC[N] = {}, rotS[N] = {}; // quadrature oscillators, one per line
     float inHp[2] = {}, inHpK = 0;

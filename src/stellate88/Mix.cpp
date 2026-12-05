@@ -137,15 +137,14 @@ void Arbiter::process(const Song& S, float* const* L, float* const* R, const flo
         const int role = tr.roleNow;
         st.role[t] = role;
         const int band = !tr.arbiter || amount <= 0 ? -1 : role == ROLE_BASS ? BAND_SUB : role == ROLE_PAD || role == ROLE_KEYS ? BAND_PRES : -1;
-        if (band != s.eqBand) { s.eqBand = band; s.eqA = -1; }
+        if (band != s.eqBand) { s.eqBand = band; s.eqA = -1; for (auto& f : s.eq) f.ic1 = f.ic2 = 0; }
         st.duckBand[t] = band;
+        // the preset's trim (patch.gain, the leveller's) and the drive/resonance compensation
         float cdb = 0;
-        if (S.mix.comp) {
-            if (tr.mode == MODE_DRUMS) {
-                for (const Patch& P : tr.kit) cdb += loudnessCompDb(P.filter, P.drive, P.res);
-                cdb /= float(std::max<size_t>(1, tr.kit.size()));
-            } else cdb = loudnessCompDb(tr.patch.filter, drive[t], res[t]);
-        }
+        if (tr.mode == MODE_DRUMS) {
+            for (const Patch& P : tr.kit) cdb += P.gain + (S.mix.comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0.f);
+            cdb /= float(std::max<size_t>(1, tr.kit.size()));
+        } else cdb = tr.patch.gain + (S.mix.comp ? loudnessCompDb(tr.patch.filter, drive[t], res[t]) : 0.f);
         st.comp[t] = cdb;
         s.compTarget = dbToLin(cdb);
         float pk = 0;
@@ -219,7 +218,8 @@ void Arbiter::process(const Song& S, float* const* L, float* const* R, const flo
             const float g0 = s.g, c0 = s.comp;
             s.g += (target - s.g) * (target < s.g ? gAtt : gRel) * scale;
             if (std::fabs(s.g - 1) < 1e-5f && target == 1) s.g = 1;
-            s.comp += (s.compTarget - s.comp) * compK * scale;
+            if (s.quiet) s.comp = s.compTarget; // nothing sounds: it can jump
+            else s.comp += (s.compTarget - s.comp) * compK * scale;
             if (s.quiet) continue;
             const float dg = (s.g - g0) / float(m), dc = (s.comp - c0) / float(m);
             float* l = L[t] + i0;

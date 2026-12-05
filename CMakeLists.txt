@@ -167,6 +167,10 @@ target_link_libraries(s88golden PRIVATE s88_engine)
 target_compile_definitions(s88golden PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
 add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# MXA-88's leveller: presets to a common loudness, the demo songs balanced (build/s88level presets|songs [ui] [--write])
+add_executable(s88level tools/level_presets.cpp)
+target_link_libraries(s88level PRIVATE s88_engine)
+
 # MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88measure ui [seconds]
 add_executable(s88measure tools/mix_measure.cpp)
 target_link_libraries(s88measure PRIVATE s88_engine)

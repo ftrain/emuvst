@@ -7,6 +7,7 @@
 #include "../tests/Loudness.h"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
@@ -44,7 +45,12 @@ struct SongResult { std::string name; double lufs, stMax, peakDb, tpDb, kickBass
 
 SongResult measureSong(Studio& st, const std::string& path, double maxSecs) {
     bool ok = false;
-    const Json song = Json::parse(readFile(path), &ok);
+    Json song = Json::parse(readFile(path), &ok);
+    if (const char* a = std::getenv("S88_ARBITER")) { // the arbiter at another amount (0: off), for its share of the change
+        Json* mx = song.find("mix");
+        if (mx == nullptr || !mx->isObject()) mx = &song.set("mix", Json::object());
+        mx->set("arbiter", Json(std::atof(a)));
+    }
     SongResult r {};
     r.name = song["name"].str("?");
     st.setSong(song);
@@ -196,7 +202,8 @@ int main(int argc, char** argv) {
     std::sort(files.begin(), files.end());
     std::printf("%-18s %7s %7s %7s %7s  %-27s %-27s %6s\n", "song", "LUFS-I", "ST-max", "peak", "dBTP", "kick/bass sub: overlap dip", "voice/pad pres: overlap dip", "CPU%");
     double lmin = 1e9, lmax = -1e9;
-    for (const auto& f : files) {
+    for (const auto& f : files) { // (seconds 0: the reverbs only)
+        if (maxSecs <= 0) break;
         const SongResult r = measureSong(st, ui + "/songs/" + f, maxSecs);
         char kb[32] = "-", vp[32] = "-";
         if (r.kickBass >= 0) std::snprintf(kb, sizeof kb, "%5.1f%% %+5.1f dB", r.kickBass * 100, r.kbDip);

@@ -40,7 +40,11 @@ song = {
   perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 },   // section 5
   seed: 1,                                   // the mangles' dice (a bake is what playback plays)
   tables: [{ name: 'USER 1', frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 8 frames)
-  band: { ... }                              // optional: the Stellate composer's source (section 8)
+  band: { ... },                             // optional: the Stellate composer's source (section 8)
+  mix: { arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20,
+         limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional
+  remix: { mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1,
+           slice: 'SHRINK', curve: 'EXP' }                           // the REMIX button (section 12)
 }
 ```
 
@@ -54,6 +58,7 @@ track = {
   patterns: [...], cur, div, groove, human, midiCh,
   insert: { type: 'OFF', p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0 },  // section 3; a list param stores its index; FILTER's mode LOW BAND HIGH
   decay: 50,                                                                   // the DECAY macro (perform)
+  role: 'AUTO', arbiter: 1,                     // MXA-88: AUTO DRUMS BASS LEAD VOICE PAD KEYS OTHER; 0 leaves the track alone
   mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ]                      // section 4
 }
 ```
@@ -78,6 +83,8 @@ New or changed fields over version 1, defaults in brackets:
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K (the DAC's sample rate, a choice of grit) [0].
+- `gain` dB -24..24 [0]: the preset's loudness trim, set by the leveller (section 12), applied per track by the
+  MXA-88. `level` stays the player's.
 
 ### Operator
 
@@ -231,14 +238,15 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 - **Smoothing** (`song.perform.smooth`, and per gesture): JUMP, STEP (lands on the next 16th, stepped),
   1/4 (glides over a beat), 1 BAR, 2 BARS, 4 BARS. Done in the engine as a ramp on the host
   parameter overlay, in host time, so it is the same in Ableton.
-- Master: level, the three returns, **STUTTER** (hold) with its length and mix.
+- Master: level, the three returns, **REMIX** (section 12; the old STUTTER is its STUTTER mode, held) with its
+  mode, length and mix.
 - Scenes: a **+** tile in a bright colour adds the current state as a new scene.
 
 ### Host parameters
 
 Per track slot (16 x 11, named by slot: T1 LEVEL ...): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC;
-then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 182 in all (94 when the machine had 8
-tracks). Ableton automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
+then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1: holds the REMIX), STUTTER LEN, REMIX MODE (0..12),
+REMIX LEN (0..5), REMIX MIX (0..100): 185 in all (182 before the REMIX; 94 when the machine had 8 tracks). Ableton automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
 
 ## 6. The screen
 
@@ -569,3 +577,75 @@ arbiter move is on by default at a gentle setting, can be turned off per track, 
 
 **Proof:** a measurement suite (aliasing, THD, CPU per voice, LUFS, voice-to-voice spread, before and after) and
 golden renders: every preset and demo song rendered and hashed, so no change to the sound is ever silent.
+
+### What was built: MXA-88, DSP-88 rev B, the master, REMIX (branch s88-mxa88)
+
+**MXA-88, the arbiter** (`src/stellate88/Mix.h/.cpp`). Every track, after its insert and before its strip, is
+analysed in five bands (SUB < 120 Hz, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR > 6k) at half rate, eight SIMD
+lanes, and dipped in 32-sample pieces (zero latency: a piece's analysis sets its own gain).
+- Roles: `track.role` AUTO (default) is inferred at load: DRUMS mode is DRUMS; a VOICE operator is VOICE; a name
+  with BASS or SUB, or notes whose middle is under C3, is BASS; RISER/FX/NOISE/SWEEP is OTHER; LEAD, PAD (PAD,
+  CHOIR, STRING, ORGAN), KEYS (KEYS, PIANO, STAB, CHORD, EP) by name; otherwise MONO is LEAD and POLY is PAD (long
+  notes or a slow attack) or KEYS.
+- The kick under the bass: a DRUMS track's sub-band envelope (1 ms up, 45 ms down) against each BASS track's usual
+  sub level dips that bass's sub with a low shelf at 110 Hz, up to 10 dB x `song.mix.arbiter`/100 (5 dB at the
+  default 50), released in 70 ms. Measured on a test kick and bass: -3.3 dB in the 40 ms after each hit, nothing
+  above 400 Hz moves, nothing at all with the arbiter at 0.
+- The voice over the pads: the loudest VOICE or LEAD presence envelope (5 ms up, 150 ms down) dips every PAD and
+  KEYS track's presence with a bell at 3 kHz, up to 5 dB x amount (2.5 dB at 50; measured -1.5 dB on a held pad).
+- The EQs are Simper's state-variable shelf and bell on the middle (L+R) only, so the side's width is untouched,
+  and rest (cost nothing) when not dipping. `track.arbiter: 0` leaves a track out (not dipped, not a key).
+- Gain compensation, per track and smoothed: the preset's `patch.gain` plus `loudnessCompDb(filter, drive, res)`,
+  a table measured on the rev A voice (drive 0..100 costs up to 2 dB; the ladder's resonance up to 4 dB). Over a
+  saw through both filters, resonance and drive 0..100 the loudness spans 2.6 dB with it, 8.2 dB without. A lane
+  or perform move of DRIVE or RES is followed. **For the voice engineer:** if rev B compensates inside the voice,
+  call `loudnessCompDb` per voice and set `song.mix.comp` to 0, or zero the tables in Mix.cpp; s88mix's
+  compensation check (within +-1.5 dB) will say which.
+
+**DSP-88 rev B reverbs and echoes** (`Reverb.h/.cpp`; FxSlotProc hands them their types). HALL, PLATE, ROOM, GATED
+and SHIMMER are one network: pre-delay, a stereo input diffuser (four allpasses a side), eight delay lines (31-74
+ms x size) each with its own allpass and a slow quadrature LFO (0.3-1.3 Hz, 6-13 samples), a Hadamard matrix, and
+Jot absorption per line (RT60 at DC and at Nyquist, so the highs die first, DAMPING setting the ratio). ROOM adds
+eight early reflections (EARLY), GATED keeps its gate, SHIMMER its octave-up in the loop. Same parameters and
+ranges; tuned so every setting has the old RT60 and level: HALL 1.89 s (was 1.91), PLATE 1.12 (1.13), ROOM 0.35
+(0.36), SHIMMER 2.19 (2.20), energies within 0.2 dB. The tails are smoother: spectral flatness of the tail (1 is
+white, a noise tail about 0.56, ringing modes less) HALL 0.40 -> 0.58, PLATE 0.24 -> 0.50, ROOM 0.14 -> 0.34. ECHO
+and PING-PONG gain a little wow and flutter and a soft saturation in the loop; TAPE ECHO wanders (two wows and a
+drift), flutters at 6.3 and 9.7 Hz, has a head bump and a biased (even-harmonic) saturation. Synced as before.
+
+**The master** (`Master.h/.cpp`), after the master level and the REMIX: mono bass (the side high-passed at
+`monoHz`, 4th order: 40 Hz side -38 dB, 1 kHz untouched); glue (a 4th-order low under 200 Hz, a 4th-order high
+over 2.5 kHz and the rest, each a slow compressor, ratio 1 + 1.5 x glue/100, at most 4 dB; complementary, so at
+rest it is the input); tape (a cubic soft clip whose distortion alone is antiderivative-antialiased, drive 1 +
+1.5 x tape/100, a little bias); the true-peak limiter (16-tap 4x interpolation, 1 ms lookahead, a minimum-hold and
+box-average gain that cannot overshoot, 100 ms release; at 12 dB into it the output is -0.98 dBTP); the DAC (below
+16 bits: TPDF dither and 2nd-order noise shaping; at 8 bits the quantiser's 3rd harmonic goes from -18 to -73 dB);
+the meters (BS.1770: momentary, short-term, integrated since play, true peak held 3 s; the integrated meter agrees
+with an offline BS.1770 within 0.1 LU). Latency: 63 samples at 48 kHz, reported to the host.
+
+**The MIX page** (status `mix`, ui/bridge.js): per track, its five band levels (dB, a small spectrum), its role (an
+icon), the band it ducks (SUB or PRESENCE) and how far it is dipped now (`gr`, a gain-reduction bar that pumps with
+the kick or breathes with the singer), and its compensation (`comp`, dB). On the master: LUFS momentary,
+short-term and integrated (big numbers; the integrated resets on PLAY), true peak (red above -1), the limiter's
+reduction, the glue's three bands, the tape's saturation. Controls: `song.mix` (ARBITER amount, MONO BASS and its
+frequency, GLUE, TAPE, LIMITER and CEILING, the DAC's BITS and DITHER, the song's GAIN) and per track ROLE and
+ARBITER on/off.
+
+**REMIX** (`Remix.h/.cpp`), the master STUTTER grown up. Paul: *"Stutter should have tons more options. It should
+run for a certain settable length like 1/4 a measure up to 8 measures, and it should either do a classic stutter,
+a slowdown, or other patterns of autoremix."* It keeps a rolling 20 s of the master, or of one track (`target`),
+starts on the next grid point (`quant`: NOW, 1/16, BEAT, BAR), runs for `length` (1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS,
+4 BARS, 8 BARS) or while held, then hands back exactly on the grid with a 3 ms crossfade. Modes: STUTTER (SHRINK:
+1/4 -> 1/8 -> 1/16 -> 1/32 over the length, or a fixed `slice`), SLOWDOWN (a tape stop; `curve` LIN or EXP),
+SPEED UP, HALF TIME, DOUBLE TIME, REVERSE (the last bar, or beat), SHUFFLE (the last bar's 1/16s or 1/8s in a
+seeded order), SCRATCH, GATE (a seeded 16-step pattern), BUILD (accelerating retriggers, a rising high-pass and
+level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), AUTO REMIX (a bar or a beat of each, chosen by
+`seed`, ending on a fill). Commands `remix(mode, opts)` and `remixStop(now)`; the STUTTER parameter holds it with
+`song.remix`; REMIX MODE, LEN and MIX are host parameters; status `remix: {state, mode, target, progress}`.
+
+**Levels and proof.** Presets levelled to -20 LUFS (loudest 400 ms at C3, velocity 100; kits over their pads) by
+`build/s88level presets --write`: patches from 39.6 LU of spread (the middle 80% within 14.2 LU) to 190 of 192
+within 1.5 LU (CLAVINET and BOWED STRING need more than the 24 dB a trim may give: their voices are quiet); kits
+from 8.3 LU to 0.1 LU. The demo songs: every track within 1.5 LU of its role's place, every song at -14.0 to -14.1
+LUFS (was -17.1 to -7.3 on the old master). Golden renders of every preset and song (tests/s88golden.cpp, README);
+the numbers in tests/s88mix.cpp; before and after in tools/mix_measure.cpp (`build/s88measure ui 60`).

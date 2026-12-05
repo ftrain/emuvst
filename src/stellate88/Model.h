@@ -102,6 +102,7 @@ struct Patch {
     float width = 30;
     int bits = 16, rate = 0; // the DAC: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K
     float crush = 0, age = 0, level = 90;
+    float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the arbiter
     int note = 60, choke = 0;
     Speech speech;
     std::array<Op, numOps> ops;

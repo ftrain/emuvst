@@ -440,5 +440,7 @@ const GROOVES = [
 // ======================================================================= write
 fs.mkdirSync(OUT, { recursive: true });
 const w = (f, d) => { fs.writeFileSync(path.join(OUT, f), JSON.stringify(d, null, 0).replace(/\},\{"name"/g, '},\n{"name"')); console.log(f.padEnd(14), d.length); };
+// ---- MXA-88: each preset's loudness trim (tools/levels.json, from build/s88level presets --write)
+const ML = require('./mix_levels.js'); ML.applyPresetLevels('patches', PATCHES); ML.applyPresetLevels('kits', KITS);
 w('patches.json', PATCHES); w('kits.json', KITS); w('fx.json', FX); w('inserts.json', INSERTS); w('mangles.json', MANGLES); w('grooves.json', GROOVES);
 const byCat = {}; PATCHES.forEach(p => byCat[p.cat] = (byCat[p.cat] || 0) + 1); console.log(JSON.stringify(byCat));

@@ -1,0 +1,237 @@
+// MXA-88's leveller (docs/STELLATE88.md section 12): presets levelled to a common loudness, the demo songs balanced
+// track against track. Measures through the engine itself (the master section out of the way, the arbiter's drive
+// and resonance compensation in), so what it measures is what plays.
+//
+//   build/s88level presets [ui] [--write]   every patch at C3, velocity 100 (held a second); every kit's eight pads
+//                                           in turn; its loudness is the loudest 400 ms (momentary LUFS), fair to a
+//                                           pluck and a pad alike. --write trims each preset to the target: the trim
+//                                           in dB is its `level` field and its patch.gain (every pad's, on a kit), which
+//                                           the MXA-88 applies per track, and goes into tools/levels.json (which
+//                                           tools/make_presets.js applies through tools/mix_levels.js).
+//   build/s88level songs [ui] [--write]     every demo song (up to 60 s, SONG mode): each track's loudness against its
+//                                           role's place in the mix, then the whole to -14 LUFS. --write puts the trims
+//                                           in tools/levels.json, which tools/make_songs.js applies (tools/mix_levels.js);
+//                                           then run make_songs.js. Run it again after: the trims add up.
+#include "../src/stellate88/Studio.h"
+#include "../tests/Loudness.h"
+#include <cstdio>
+#include <cstring>
+#include <dirent.h>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+constexpr double SR = 48000;
+constexpr int BLOCK = 512;
+constexpr double PRESET_TARGET = -20; // LUFS of one preset at C3 alone, track at 100, master at unity
+constexpr double SONG_TARGET = -14;   // LUFS integrated of a demo song through the whole master
+// where each role sits against the song's drums (LU)
+double roleOffset(int role) {
+    switch (role) {
+    case ROLE_DRUMS: return 0;
+    case ROLE_BASS: return -2;
+    case ROLE_VOICE: return -1;
+    case ROLE_LEAD: return -2.5;
+    case ROLE_KEYS: return -4.5;
+    case ROLE_PAD: return -5.5;
+    default: return -7;
+    }
+}
+std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
+void writeFile(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f << s; }
+// as tools/make_presets.js writes them: one preset a line
+std::string presetsText(const Json& list) {
+    std::string s = list.dump(), out;
+    out.reserve(s.size() + list.size());
+    const std::string key = "},{\"name\"";
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s.compare(i, key.size(), key) == 0) { out += "},\n{\"name\""; i += key.size() - 1; continue; }
+        out += s[i];
+    }
+    return out;
+}
+double median(std::vector<double> v) { if (v.empty()) return 0; std::sort(v.begin(), v.end()); return v[v.size() / 2]; }
+
+struct Measure {
+    std::string lib, wav, tj, tw;
+    std::unique_ptr<Studio> fresh() const {
+        auto st = std::make_unique<Studio>();
+        st->loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+        st->loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        st->prepare(SR, BLOCK);
+        return st;
+    }
+    // one preset, alone: the master at unity and out of the way
+    double preset(const Json& item) const {
+        auto st = fresh();
+        const bool kit = item["kit"].isArray();
+        bool ok = false;
+        Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":76.923077,"
+                                "\"mix\":{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
+        Json& tr = song.find("tracks")->at(0);
+        if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); }
+        else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); }
+        st->setSong(song);
+        Engine& e = st->engine();
+        std::vector<float> L(BLOCK), R(BLOCK), ml, mr;
+        e.process(L.data(), R.data(), nullptr, BLOCK);
+        auto run = [&](double secs) { for (int b = 0; b < int(secs * SR / BLOCK); ++b) { e.process(L.data(), R.data(), nullptr, BLOCK); ml.insert(ml.end(), L.begin(), L.end()); mr.insert(mr.end(), R.begin(), R.end()); } };
+        if (kit) for (int p = 0; p < 8; ++p) { e.noteOn(0, p, 100); run(0.3); }
+        else { e.noteOn(0, 48, 100); run(1.2); e.noteOff(0, 48); run(0.4); }
+        return meas::loudness(ml, mr, SR).momentaryMax; // the loudest 400 ms: fair to a pluck and a pad alike
+    }
+    // a song: the whole (through the master) and each track (its output, as the mix hears it)
+    struct SongLoud { double whole; std::vector<double> tracks; std::vector<int> roles; };
+    SongLoud song(const Json& song, double maxSecs) const {
+        auto st = fresh();
+        st->setSong(song);
+        Engine& e = st->engine();
+        std::vector<float> L(BLOCK), R(BLOCK), ml, mr;
+        std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK));
+        float* outs[32];
+        for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
+        e.process(L.data(), R.data(), outs, BLOCK);
+        st->setTransport(1, 0, 0, -1);
+        st->command({ Command::Play });
+        const int nt = int(song["tracks"].size());
+        std::vector<std::vector<float>> tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
+        const int bars = song["loop"][1].integer(16) - song["loop"][0].integer(0);
+        const double secs = std::min(maxSecs, bars * 4 * 60.0 / song["bpm"].num(120));
+        for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
+            e.process(L.data(), R.data(), outs, BLOCK);
+            ml.insert(ml.end(), L.begin(), L.end());
+            mr.insert(mr.end(), R.begin(), R.end());
+            for (int t = 0; t < nt; ++t) {
+                tl[size_t(t)].insert(tl[size_t(t)].end(), to[size_t(2 * t)].begin(), to[size_t(2 * t)].end());
+                tr[size_t(t)].insert(tr[size_t(t)].end(), to[size_t(2 * t + 1)].begin(), to[size_t(2 * t + 1)].end());
+            }
+        }
+        SongLoud r;
+        r.whole = meas::loudness(ml, mr, SR).integrated;
+        const Status s = e.status();
+        for (int t = 0; t < nt; ++t) { r.tracks.push_back(meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated); r.roles.push_back(s.mix.role[t]); }
+        return r;
+    }
+};
+} // namespace
+
+int main(int argc, char** argv) {
+    const std::string mode = argc > 1 ? argv[1] : "presets";
+    std::string ui = "ui";
+    bool write = false;
+    for (int i = 2; i < argc; ++i) { if (std::strcmp(argv[i], "--write") == 0) write = true; else ui = argv[i]; }
+    const std::string levelsPath = ui + "/../tools/levels.json";
+    Measure m { readFile(ui + "/samples.json"), readFile(ui + "/samples.wav"), readFile(ui + "/tables.json"), readFile(ui + "/tables.wav") };
+    bool ok = false;
+    Json levels = Json::parse(readFile(levelsPath), &ok);
+    if (!ok || !levels.isObject()) levels = Json::object();
+    auto section = [&](const char* k) -> Json& { Json* s = levels.find(k); return s && s->isObject() ? *s : levels.set(k, Json::object()); };
+
+    if (mode == "presets") {
+        for (const char* file : { "patches.json", "kits.json" }) {
+            const bool kits = std::strcmp(file, "kits.json") == 0;
+            Json list = Json::parse(readFile(ui + "/presets/" + file), &ok);
+            Json& rec = section(kits ? "kits" : "patches");
+            std::vector<double> before, after;
+            for (int pass = 0; pass < (write ? 3 : 1); ++pass) {
+                std::vector<double> now;
+                for (auto& item : list.items()) {
+                    const double l = m.preset(item);
+                    now.push_back(l);
+                    if (!write || pass == 2) continue;
+                    // the trim to the target, into patch.gain (every pad's, on a kit): the MXA-88 applies it per track
+                    double trim = PRESET_TARGET - l;
+                    if (std::fabs(trim) < 0.25 || l < -80) continue;
+                    const double total = std::round(std::clamp(item["level"].num(0) + trim, -24.0, 24.0) * 100) / 100;
+                    if (kits) for (auto& p : item.find("kit")->items()) p.set("gain", Json(total));
+                    else item.find("patch")->set("gain", Json(total));
+                    item.set("level", Json(total));
+                    rec.set(item["name"].str("?"), Json(total));
+                }
+                if (pass == 0) before = now; else after = now;
+            }
+            auto spread = [](const std::vector<double>& v, const char* what, const char* f) {
+                std::vector<double> s = v;
+                s.erase(std::remove_if(s.begin(), s.end(), [](double x) { return x < -60; }), s.end());
+                std::sort(s.begin(), s.end());
+                if (s.empty()) return;
+                int in = 0;
+                for (double x : s) in += std::fabs(x - PRESET_TARGET) <= 1.5;
+                std::printf("%-13s %-7s %3zu presets: %.1f .. %.1f LUFS (spread %.1f LU, middle 80%% %.1f LU), median %.1f; %d within 1.5 LU of %.0f\n",
+                            f, what, s.size(), s.front(), s.back(), s.back() - s.front(), s[s.size() * 9 / 10] - s[s.size() / 10], median(s), in, PRESET_TARGET);
+            };
+            spread(before, "before", file);
+            if (write) {
+                spread(after, "after", file);
+                for (size_t i = 0; i < after.size(); ++i)
+                    if (std::fabs(after[i] - PRESET_TARGET) > 1.5) std::printf("     outside: %s %.1f LUFS (trim %+.1f dB, the most it takes)\n", list[i]["name"].str("?").c_str(), after[i], list[i]["level"].num(0));
+                writeFile(ui + "/presets/" + file, presetsText(list));
+            } else {
+                for (size_t i = 0; i < before.size(); ++i) std::printf("     %-22s %6.1f\n", list[i]["name"].str("?").c_str(), before[i]);
+            }
+        }
+    } else if (mode == "songs") {
+        std::vector<std::string> files;
+        DIR* d = opendir((ui + "/songs").c_str());
+        for (dirent* en; d && (en = readdir(d));) { std::string n = en->d_name; if (n.size() > 5 && n.substr(n.size() - 5) == ".json" && n != "index.json" && n != "init.json") files.push_back(n); }
+        if (d) closedir(d);
+        std::sort(files.begin(), files.end());
+        Json& rec = section("songs");
+        for (const auto& f : files) {
+            Json song = Json::parse(readFile(ui + "/songs/" + f), &ok);
+            const auto a = m.song(song, 60);
+            // the anchor: where the drums are (or would be, from the other tracks), as the median of the tracks' implied anchors
+            std::vector<double> anchors;
+            for (size_t t = 0; t < a.tracks.size(); ++t) if (a.tracks[t] > -60) anchors.push_back(a.tracks[t] - roleOffset(a.roles[t]));
+            double A = median(anchors);
+            // a track that should come up but is at the top of its fader brings the others down instead (the song's
+            // gain makes the level up)
+            double shortfall = 0;
+            for (size_t t = 0; t < a.tracks.size(); ++t) {
+                if (a.tracks[t] <= -60) continue;
+                const double up = (A + roleOffset(a.roles[t])) - a.tracks[t] - 1.0; // to the dead band's edge
+                const double room = 20 * std::log10(100 / std::max(1.0, song["tracks"][t]["level"].num(80)));
+                if (up > 0.5) shortfall = std::max(shortfall, up - room);
+            }
+            A -= std::min(6.0, shortfall);
+            Json* r = rec.find(f);
+            if (r == nullptr || !r->isObject()) r = &rec.set(f, Json::object());
+            Json* trims = r->find("tracks");
+            if (trims == nullptr || !trims->isObject()) trims = &r->set("tracks", Json::object());
+            std::printf("%-22s %6.1f LUFS; tracks against their roles (LU):", f.c_str(), a.whole);
+            double worst = 0;
+            std::map<std::string, int> seen;
+            for (size_t t = 0; t < a.tracks.size(); ++t) {
+                const Json& tj = song["tracks"][t];
+                const std::string base = tj["name"].str("?");
+                const int nth = ++seen[base];
+                const std::string name = nth > 1 ? base + " #" + std::to_string(nth) : base; // as tools/mix_levels.js keys them
+                const double off = a.tracks[t] > -60 ? a.tracks[t] - (A + roleOffset(a.roles[t])) : 0;
+                std::printf(" %s %s %+.1f", name.c_str(), ROLE_NAMES[a.roles[t]], off);
+                // inside 1.5 LU: left as the composer had it; outside: brought to the edge (6 dB at most at a time; level <= 100)
+                if (std::fabs(off) <= 1.5) continue;
+                worst = std::max(worst, std::fabs(off));
+                double delta = -(off - (off > 0 ? 1.0 : -1.0));
+                delta = std::clamp(delta, -6.0, 6.0);
+                const double lv = tj["level"].num(80);
+                delta = std::min(delta, 20 * std::log10(100 / std::max(1.0, lv)));
+                const double total = std::round(((*trims)[name].num(0) + delta) * 100) / 100;
+                trims->set(name, Json(total));
+            }
+            // the whole to the target, by song.mix.gain (after the tracks moved: approximately; run it again to settle)
+            const double gain = std::round((r->operator[]("gain").num(0) + (SONG_TARGET - a.whole)) * 100) / 100;
+            r->set("gain", Json(std::clamp(gain, -24.0, 24.0)));
+            std::printf("; worst %.1f LU; gain %+.1f dB\n", worst, gain);
+        }
+    } else {
+        std::printf("usage: s88level presets|songs [ui] [--write]\n");
+        return 1;
+    }
+    if (write) { writeFile(levelsPath, levels.dump() + "\n"); std::printf("wrote %s\n", levelsPath.c_str()); }
+    return 0;
+}
