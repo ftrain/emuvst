@@ -1,0 +1,102 @@
+// Tests the Stellate band composer (ui/stellate.js) over every genre:
+//   node tools/test_band.js [seeds=3] [--dump dir]
+// Builds all 516 genres at several seeds and checks: no throw; every note in range; the out-of-key rate (a
+// note neither in the song's scale nor in the bar's chord) at most 2%, and the on-beat clash rate (a pitched
+// note starting on a beat a semitone (or a seventh or ninth) off another member's sounding note, both not
+// chord tones together) at most 3%; members silent when they should play; every genre sound mapped to a preset.
+// Reports per family, and writes the first 8 bars of a spread of genres to a text summary.
+'use strict';
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const band = require(path.join(ROOT, 'ui/stellate.js'));
+band.setGenres(JSON.parse(fs.readFileSync(path.join(ROOT, 'ui/genres.json'))));
+const P = f => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'ui/presets', f))); } catch (e) { return []; } };
+band.usePresets({ patches: P('patches.json'), kits: P('kits.json') });
+const args = process.argv.slice(2);
+const SEEDS = +(args.find(a => /^\d+$/.test(a)) || 3);
+const dumpAt = args.indexOf('--dump') >= 0 ? args[args.indexOf('--dump') + 1] : null;
+const mod = (a, n) => ((a % n) + n) % n;
+
+const pcsOf = name => null; // (chords are checked from song.band.chords via band.chordPcs)
+const stats = {}, problems = [], unmapped = new Map();
+const patchNames = new Set(band.presets().patches.map(p => p.name)), kitNames = new Set(band.presets().kits.map(k => k.name));
+
+function analyse(song) {
+  // flatten each member's notes to absolute 16th positions
+  const g = band.genre(song.band.genre), N = g.meter === '44' ? 16 : 12, BEAT = g.meter === '128' ? 3 : 4;
+  const per = song.band.members.map(t => []);
+  const barsOf = song.band.bars;
+  song.band.members.forEach((t, m) => {
+    if (t < 0) return;
+    song.clips.filter(c => c.t === t).forEach(c => {
+      const pat = song.tracks[t].patterns[c.p];
+      const startStep = (g.meter === '34' ? c.bar * 16 / 12 : c.bar) * N, steps = (g.meter === '34' ? c.len * 16 / 12 : c.len) * N;
+      for (let o = 0; o < steps; o += pat.len) pat.notes.forEach(n => { if (o + n.s < steps) per[m].push({ ...n, s: startStep + o + n.s }); });
+    });
+  });
+  const res = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, silent: [] };
+  const chordPcs = band.chordInfo(song);
+  const scale = band.MODES[{ MAJOR: 'ION', DORIAN: 'DOR', PHRYGIAN: 'PHR', LYDIAN: 'LYD', MIXOLYDIAN: 'MIX', MINOR: 'AEO', 'HARMONIC MIN': 'HAR' }[song.scale]];
+  const subj = band.MODES[g.subj] || scale;
+  const RANGE = [[0, 7], [24, 64], [40, 90], [48, 100]];
+  for (let m = 1; m < 4; ++m) per[m].forEach(n => {
+    res.notes++;
+    if (n.n < RANGE[m][0] || n.n > RANGE[m][1] || n.n < 0 || n.n > 127) res.range++;
+    const bar = Math.floor(n.s / N), ch = chordPcs(bar, n.s % N), pc = mod(n.n - song.key, 12);
+    if (!scale.includes(pc) && !subj.includes(pc) && !ch.includes(pc)) res.out++;
+    if (n.s % BEAT === 0) {
+      res.beatNotes++;
+      const others = [];
+      for (let k = 1; k < 4; ++k) if (k !== m) per[k].forEach(o => { if (o.s <= n.s && o.s + o.l > n.s) others.push(o.n); });
+      if (others.some(o => { const ic = mod(n.n - o, 12); return (ic === 1 || ic === 11) && !(ch.includes(pc) && ch.includes(mod(o - song.key, 12))); })) res.clash++;
+    }
+  });
+  per[0].forEach(n => { if (n.n < 0 || n.n > 7) res.range++; });
+  // silent: a member with no notes in the whole song, unless the genre has no drummer
+  for (let m = 0; m < 4; ++m) if (song.band.members[m] >= 0 && !per[m].length && !(m === 0 && g.flags.includes('NOKIT'))) res.silent.push(m);
+  return res;
+}
+
+const t0 = Date.now();
+const fam = {};
+let total = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0, fail: 0 };
+for (const { name, family } of band.genres()) {
+  const g = band.genre(name);
+  for (let m = 0; m < 4; ++m) { const s = band.soundFor(g, m); if (!(m ? patchNames : kitNames).has(s)) unmapped.set(s, (unmapped.get(s) || []).concat(name)); }
+  for (let seed = 1; seed <= SEEDS; ++seed) {
+    let song;
+    try { song = band.build(null, { genre: name, seed: seed * 7919 }); } catch (e) { total.fail++; problems.push(name + ' seed ' + seed + ': ' + e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
+    const r = analyse(song);
+    const f = fam[family] = fam[family] || { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0 };
+    for (const k of ['notes', 'out', 'beatNotes', 'clash', 'range']) { f[k] += r[k]; total[k] += r[k]; }
+    f.songs++; total.songs++;
+    if (r.silent.length) { f.silent++; total.silent++; problems.push(name + ' seed ' + seed + ': silent members ' + r.silent.join(',')); }
+    if (r.range) problems.push(name + ' seed ' + seed + ': ' + r.range + ' notes out of range');
+  }
+}
+const pct = (a, b) => b ? (100 * a / b).toFixed(2) + '%' : '-';
+console.log('family'.padEnd(14), 'songs', 'out-of-key', 'clash', 'silent');
+for (const [k, f] of Object.entries(fam).sort()) console.log(k.padEnd(14), String(f.songs).padStart(5), pct(f.out, f.notes).padStart(10), pct(f.clash, f.beatNotes).padStart(7), String(f.silent).padStart(6));
+console.log('ALL'.padEnd(14), String(total.songs).padStart(5), pct(total.out, total.notes).padStart(10), pct(total.clash, total.beatNotes).padStart(7), String(total.silent).padStart(6), ' failures', total.fail, ' notes', total.notes, ' range errors', total.range);
+console.log('unmapped sounds:', unmapped.size ? [...unmapped].map(([s, g]) => s + ' (' + g.length + ': ' + g.slice(0, 3).join(', ') + ')').join('; ') : 'none');
+console.log('approximated sounds:', JSON.stringify(band.APPROX || {}));
+if (problems.length) console.log(problems.length + ' problems:\n  ' + problems.slice(0, 40).join('\n  '));
+console.log('time', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03;
+console.log(okKey && okClash && !total.fail && !total.range ? 'PASS' : 'FAIL');
+
+if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
+  const SPREAD = ['TECHNO', 'HOUSE', 'ACID HOUSE', 'DRUM+BASS', 'DUB', 'BOSSA', 'JAZZ', 'BLUES', 'SLOW BLUES', 'PUNK', 'METAL', 'GOSPEL', 'GREGORIAN', 'ORGANUM', 'CHORALE', 'AMBIENT', 'AFROBEAT', 'REGGAETON', 'MINUET', 'COUNTERPOINT', 'WALTZ', 'TRAP', 'DISCO', 'FUNK', 'BOOM BAP', 'SYNTHPOP', 'COUNTRY', 'FLAMENCO'];
+  const lines = [];
+  for (const name of SPREAD) {
+    const g = band.genre(name); if (!g) { lines.push('# ' + name + ': (no such genre)\n'); continue; }
+    const song = band.build(null, { genre: name, seed: 7 });
+    lines.push(band.describe(song, 8));
+    const f = song.band.form.find(x => x.role !== 'INTRO');
+    if (f && f.start >= 8) lines.push(band.describe(song, 4, f.start));
+  }
+  fs.mkdirSync(dumpAt, { recursive: true });
+  fs.writeFileSync(path.join(dumpAt, 'band-spread.txt'), lines.join('\n'));
+  console.log('wrote', path.join(dumpAt, 'band-spread.txt'));
+}
+process.exit(okKey && okClash && !total.fail ? 0 : 1);

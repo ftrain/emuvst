@@ -1,0 +1,436 @@
+// Writes the STELLATE 88 factory presets (docs/STELLATE88.md section 9) into ui/presets/:
+//   patches.json  [{ name, cat, patch, lyric? }]   the ISD-88 voices, INIT first
+//   kits.json     [{ name, cat, pads, kit: [8 patches] }]   pads in the band's lane order: K S C H O T R B
+//   fx.json       [{ name, fx }]                   DSP-88 send-slot settings
+//   inserts.json  [{ name, insert }]               per-track inserts: trance gates, choppers, ...
+//   mangles.json  [{ name, tracks, mangles }]      mangle chains
+//   grooves.json  [{ name, feel, bpm, swing, drums, bass }]   pattern grooves (drums on the band's lanes; bass in C)
+//   node tools/make_presets.js
+// Field names follow docs/STELLATE88.md sections 1, 3 and 4. A SAMPLE operator names its instrument by the
+// library group (`sample: 'GRAND PIANO'`), a TABLE operator its set by name (`table: 'VOWELS'`).
+'use strict';
+const fs = require('fs'), path = require('path');
+const OUT = path.join(__dirname, '..', 'ui', 'presets');
+
+// ======================================================================= helpers
+const RATIOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
+const R = x => { const i = RATIOS.indexOf(x); if (i < 0) throw new Error('ratio ' + x); return i; };
+const env = (a, d, s, r) => ({ a, d, s, r });
+const OPDEF = { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
+  bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: env(2, 400, 80, 300),
+  table: '', morph: { on: 0, from: 0, stages: [], loop: 0 }, damp: 50, snap: 0, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 0 };
+const op = o => Object.assign(JSON.parse(JSON.stringify(OPDEF)), o);
+const W = { SINE: 0, TRIANGLE: 1, SAW: 2, PULSE: 3, 'TRI&SAW': 4, 'PULSE&SAW': 5, NOISE: 6, METAL: 7 };
+const PDS = { SAW: 0, SQUARE: 1, PULSE: 2, 'DOUBLE SINE': 3, 'SAW-PULSE': 4, 'RESO 1': 5, 'RESO 2': 6, 'RESO 3': 7 };
+const DRUMS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
+const osc = (w, o) => op(Object.assign({ type: 'OSC', wave: W[w] }, o));
+const fm = (ratio, o) => op(Object.assign({ type: 'FM', ratio: R(ratio) }, o));
+const tab = (t, o) => op(Object.assign({ type: 'TABLE', table: t }, o));
+const pd = (sh, o) => op(Object.assign({ type: 'PD', wave: PDS[sh] }, o));
+const pluck = (exc, o) => op(Object.assign({ type: 'PLUCK', wave: ['NOISE', 'SOFT', 'PICK', 'BOWED'].indexOf(exc) }, o));
+const smp = (name, o) => op(Object.assign({ type: 'SAMPLE', sample: name, rrMode: 1 }, o));
+const voice = o => op(Object.assign({ type: 'VOICE', choir: 1, harmony: 0, voiceType: 1, cons: 80, breath: 10 }, o));
+const drum = (model, o) => op(Object.assign({ type: 'DRUM', wave: DRUMS.indexOf(model), keytrack: 0, fixed: 1 }, o));
+const morph = (from, stages, loop) => ({ on: 1, from, stages: stages.map(([to, time, sync]) => ({ to, time, sync: sync || 0 })), loop: loop || 0 });
+const lfo = (shape, rate, o) => Object.assign({ shape, rate, sync: 0, delay: 0, retrig: 1, uni: 0 }, o);
+const SRC = { ENV: 1, LFO1: 2, LFO2: 3, GLFO: 4, VEL: 5, KEY: 6, WHEEL: 7, RAND: 8, AMP: 9, LANE: 10, SINGER: 11 };
+const DST = { PITCH: 1, CUT: 2, RES: 3, DRIVE: 4, TPOS: 5, FM: 6, OPA: 7, OPB: 8, OPC: 9, OPD: 10, PAN: 11, VOL: 12, BEND: 13, DETUNE: 14, START: 15, LFO1RATE: 16, LFO2RATE: 17, PW: 18, VOWEL: 19, AGE: 20 };
+const route = (s, d, amt) => ({ src: SRC[s], dst: DST[d], amt });
+const SYNC = { FREE: 0, '4 BARS': 1, '2 BARS': 2, '1 BAR': 3, '1/2': 4, '1/4': 5, '1/8': 6, '1/16': 7, '1/32': 8, '1/4 T': 9, '1/8 T': 10, '1/16 T': 11, '1/8 DOT': 12 };
+const FILT = { OFF: 0, LP12: 1, LP24: 2, BAND: 3, HIGH: 4, NOTCH: 5 };
+const ALGO = { STACK: 0, 'TWO INTO TWO': 1, 'TWO PAIRS': 2, 'THREE AND ONE': 3, 'ONE TO THREE': 4, 'PAIR AND TWO': 5, Y: 6, RING: 7, 'FEEDBACK LOOP': 8, 'THREE TO ONE': 9, 'CHAIN AND CARRIER': 10, LAYER: 11 };
+function patch(name, o) {
+  const p = Object.assign({ name, algo: 11, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0, menv: env(5, 300, 0, 300),
+    glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, crush: 0, age: 0, level: 90, note: 60, choke: 0,
+    speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o);
+  if (typeof p.algo === 'string') p.algo = ALGO[p.algo];
+  if (typeof p.filter === 'string') p.filter = FILT[p.filter];
+  p.ops = (o.ops || []).slice(); while (p.ops.length < 4) p.ops.push(op({}));
+  p.lfo = (o.lfo || []).slice(); while (p.lfo.length < 2) p.lfo.push(lfo(p.lfo.length ? 7 : 0, p.lfo.length ? 30 : 50));
+  p.mod = (o.mod || []).slice(); while (p.mod.length < 6) p.mod.push({ src: 0, dst: 0, amt: 0 });
+  return p;
+}
+const PATCHES = [];
+const P = (cat, name, o, extra) => PATCHES.push(Object.assign({ name, cat, patch: patch(name, o) }, extra || {}));
+
+// ======================================================================= INIT
+P('INIT', 'INIT', { ops: [osc('SAW', { env: env(2, 400, 80, 300) })] });
+
+// ======================================================================= BASS
+const acid = (name, o) => P('BASS', name, Object.assign({ algo: 'LAYER', filter: 'LP24', cut: 46, res: 78, drive: 25, fenv: 70, keytrack: 20,
+  menv: env(0, 220, 0, 120), glide: 70, glideMode: 2, accent: 80, ops: [osc('SAW', { env: env(0, 900, 70, 40), vel: 30 })], mod: [route('VEL', 'CUT', 15)] }, o));
+acid('303 ACID', {});
+acid('303 SQUELCH', { res: 90, cut: 38, fenv: 85, drive: 45, menv: env(0, 160, 0, 90), accent: 95 });
+acid('303 RUBBER', { ops: [osc('PULSE', { pw: 50, env: env(0, 700, 60, 40) })], res: 70, cut: 50, fenv: 55 });
+acid('303 DEEP', { cut: 30, res: 64, fenv: 50, drive: 10, menv: env(0, 400, 10, 150), accent: 65 });
+acid('303 SCREAM', { cut: 56, res: 96, drive: 70, fenv: 75, grit: 30, lfo: [lfo(1, 0, { sync: SYNC['2 BARS'] })], mod: [route('LFO1', 'CUT', 25), route('VEL', 'CUT', 15)] });
+P('BASS', '808 SUB', { algo: 'LAYER', filter: 'LP12', cut: 70, res: 0, drive: 30, glide: 50, glideMode: 1, ops: [osc('SINE', { env: env(0, 1800, 0, 300), bend: 0 }),
+  osc('TRIANGLE', { level: 25, env: env(0, 120, 0, 50) })], mod: [route('ENV', 'PITCH', 12)], menv: env(0, 45, 0, 40) });
+P('BASS', 'SUB BASS', { filter: 'LP12', cut: 60, ops: [osc('SINE', { env: env(2, 300, 90, 120) }), osc('TRIANGLE', { level: 30, env: env(2, 300, 90, 120) })] });
+P('BASS', 'FAT BASS', { algo: 'LAYER', filter: 'LP24', cut: 58, res: 25, drive: 30, fenv: 45, menv: env(0, 260, 20, 150), glide: 20, glideMode: 1,
+  ops: [osc('SAW', { unison: 2, detune: 10 }), osc('PULSE', { pw: 35, ratio: R(0.5), level: 70 }), osc('SINE', { ratio: R(0.5), level: 60 })] });
+P('BASS', 'SQUARE BASS', { filter: 'LP24', cut: 62, res: 20, fenv: 30, menv: env(0, 200, 10, 100), ops: [osc('PULSE', { pw: 50, env: env(0, 500, 70, 80) }), osc('PULSE', { pw: 25, ratio: R(0.5), level: 50 })] });
+P('BASS', 'MOOG BASS', { filter: 'LP24', cut: 52, res: 35, drive: 35, fenv: 55, menv: env(0, 300, 25, 150), glide: 35, glideMode: 1,
+  ops: [osc('SAW', { env: env(0, 800, 80, 90) }), osc('SAW', { fine: 7, level: 80 }), osc('PULSE', { ratio: R(0.5), level: 60 })] });
+P('BASS', 'FM BASS', { algo: 'TWO PAIRS', filter: 'LP12', cut: 90, ops: [fm(1, { level: 60, fb: 30, env: env(0, 260, 20, 120) }), fm(1, { env: env(0, 700, 70, 90) }),
+  fm(2, { level: 35, env: env(0, 150, 0, 100) }), fm(0.5, { level: 70, env: env(0, 600, 70, 90) })], mod: [route('VEL', 'FM', 30)] });
+P('BASS', 'WAVE BASS', { filter: 'LP24', cut: 70, res: 30, bits: 10, rate: 2, ops: [tab('DIGITAL 3', { pos: 20, env: env(0, 500, 70, 80), morph: morph(0, [[5, 300]], 0) })] });
+P('BASS', 'WOW BASS', { filter: 'LP24', cut: 64, res: 40, ops: [voice({ voiceType: 0, vowel: -60, env: env(10, 400, 80, 120) }), osc('SAW', { level: 40 })],
+  lfo: [lfo(0, 0, { sync: SYNC['1/4'] })], mod: [route('LFO1', 'VOWEL', 60), route('LFO1', 'CUT', 30)] }, { lyric: 'wow wow wow wow' });
+P('BASS', 'UPRIGHT BASS', { filter: 'LP12', cut: 96, ops: [smp('UPRIGHT BASS', { env: env(0, 2200, 0, 200), vel: 60 })] });
+P('BASS', 'FINGER BASS', { filter: 'LP12', cut: 104, ops: [smp('FINGER BASS', { env: env(0, 2600, 30, 160) })] });
+P('BASS', 'PICK BASS', { filter: 'LP12', cut: 110, drive: 15, ops: [smp('PICK BASS', { env: env(0, 2200, 30, 120) })] });
+P('BASS', 'SLAP BASS', { filter: 'OFF', ops: [smp('SLAP BASS', { env: env(0, 1800, 20, 120), vel: 70 })] });
+P('BASS', 'FRETLESS BASS', { filter: 'LP12', cut: 98, glide: 40, glideMode: 1, ops: [smp('FRETLESS BASS', { env: env(4, 3000, 50, 200) })], lfo: [lfo(0, 60, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('BASS', 'CONTRABASS', { filter: 'LP12', cut: 90, ops: [smp('CONTRABASS', { env: env(30, 2000, 85, 300) })] });
+P('BASS', 'REESE BASS', { filter: 'LP24', cut: 60, res: 20, drive: 35, ops: [osc('SAW', { unison: 3, detune: 28 }), osc('SAW', { fine: 14, unison: 2, detune: 20 })],
+  lfo: [lfo(0, 25)], mod: [route('LFO1', 'CUT', 18), route('LFO1', 'DETUNE', 20)] });
+P('BASS', 'PD BASS', { algo: 'LAYER', filter: 'OFF', ops: [pd('RESO 2', { pos: 70, env: env(0, 600, 40, 100) })], menv: env(0, 220, 0, 100), mod: [route('ENV', 'TPOS', 60)] });
+P('BASS', 'PLUCK BASS', { filter: 'LP12', cut: 80, ops: [pluck('PICK', { pos: 60, damp: 70, env: env(0, 2000, 0, 200) })] });
+P('BASS', 'SYNTH BASS', { filter: 'LP12', cut: 100, ops: [smp('SYNTH BASS', { env: env(0, 1500, 60, 100) })] });
+
+// ======================================================================= LEAD
+P('LEAD', 'SAW LEAD', { filter: 'LP24', cut: 92, res: 30, drive: 20, glide: 40, glideMode: 1, ops: [osc('SAW', { unison: 2, detune: 10 }), osc('SAW', { ratio: R(2), level: 35 })],
+  lfo: [lfo(0, 64, { delay: 350 })], mod: [route('LFO1', 'PITCH', 5), route('WHEEL', 'CUT', 30)] });
+P('LEAD', 'SQUARE LEAD', { filter: 'LP12', cut: 100, glide: 30, glideMode: 1, ops: [osc('PULSE', { pw: 50 }), osc('PULSE', { pw: 30, ratio: R(2), level: 30 })], lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('LEAD', 'SYNC LEAD', { algo: 'PAIR AND TWO', filter: 'LP24', cut: 100, res: 20, ops: [tab('SYNC SWEEP', { pos: 10, morph: morph(0, [[7, 700]], 2) }), osc('SAW', { level: 60 }), osc('PULSE', { ratio: R(0.5), level: 30 })],
+  mod: [route('WHEEL', 'TPOS', 60)] });
+P('LEAD', 'PULSE LEAD', { filter: 'LP12', cut: 104, bits: 8, rate: 2, ops: [osc('PULSE', { pw: 25 })], lfo: [lfo(1, 40)], mod: [route('LFO1', 'PW', 30)] });
+P('LEAD', 'LEAD GUITAR', { filter: 'LP12', cut: 100, drive: 50, glide: 20, glideMode: 1, ops: [smp('DIST GUITAR', { env: env(0, 4000, 70, 300) })], lfo: [lfo(0, 64, { delay: 500 })], mod: [route('LFO1', 'PITCH', 6)] });
+P('LEAD', 'SURF GUITAR', { filter: 'LP12', cut: 104, ops: [smp('CLEAN GUITAR', { env: env(0, 2500, 40, 300) })], lfo: [lfo(0, 80)], mod: [route('LFO1', 'VOL', 25)] });
+P('LEAD', 'FM SAX', { algo: 'Y', filter: 'LP12', cut: 104, ops: [fm(1, { level: 40, fb: 40, env: env(30, 400, 50, 150) }), fm(3, { level: 45, env: env(20, 300, 60, 150) }),
+  fm(1, { level: 30, fb: 70, env: env(0, 120, 10, 80) }), fm(1, { env: env(25, 500, 90, 180) })], lfo: [lfo(0, 70, { delay: 450 })], mod: [route('LFO1', 'PITCH', 6), route('VEL', 'FM', 30), route('ENV', 'PITCH', -6)], menv: env(0, 80, 0, 50) });
+P('LEAD', 'FM TRUMPET', { algo: 'THREE TO ONE', filter: 'LP12', cut: 108, ops: [fm(1, { level: 55, env: env(70, 300, 70, 150) }), fm(2, { level: 25, env: env(90, 300, 60, 150) }),
+  fm(3, { level: 18, fb: 30, env: env(0, 90, 0, 60) }), fm(1, { env: env(30, 400, 85, 160) })], lfo: [lfo(0, 70, { delay: 500 })], mod: [route('LFO1', 'PITCH', 5), route('VEL', 'FM', 40), route('ENV', 'PITCH', -10)], menv: env(0, 60, 0, 40) });
+P('LEAD', 'FM FLUTE', { algo: 'PAIR AND TWO', filter: 'LP12', cut: 110, ops: [fm(2, { level: 12, env: env(60, 300, 60, 200) }), fm(1, { env: env(60, 400, 90, 250) }), fm(1, { level: 18, fb: 95, env: env(0, 120, 8, 100) }), op({})],
+  lfo: [lfo(0, 68, { delay: 600 })], mod: [route('LFO1', 'PITCH', 4), route('LFO1', 'VOL', 6)] });
+P('LEAD', 'BREATHY WIND', { filter: 'BAND', cut: 84, res: 30, ops: [osc('SINE', { env: env(120, 500, 80, 400) }), osc('NOISE', { pos: 40, level: 30, env: env(80, 300, 30, 300) })], lfo: [lfo(7, 30)], mod: [route('LFO1', 'CUT', 15)] });
+P('LEAD', 'FLUTE', { filter: 'LP12', cut: 112, ops: [smp('FLUTE', { env: env(30, 1500, 85, 250) })], lfo: [lfo(0, 66, { delay: 500 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('LEAD', 'PAN FLUTE', { ops: [smp('PAN FLUTE', { env: env(40, 1500, 85, 300) })], lfo: [lfo(0, 60, { delay: 500 })], mod: [route('LFO1', 'PITCH', 3)] });
+P('LEAD', 'SHAKUHACHI', { ops: [smp('SHAKUHACHI', { env: env(60, 2000, 80, 400) }), osc('NOISE', { pos: 60, level: 15, env: env(50, 200, 10, 200) })], mod: [route('WHEEL', 'PITCH', 8)] });
+P('LEAD', 'RECORDER', { ops: [smp('RECORDER', { env: env(20, 1500, 90, 200) })] });
+P('LEAD', 'TIN WHISTLE', { ops: [smp('WHISTLE', { env: env(10, 1500, 90, 150) })], lfo: [lfo(0, 72, { delay: 300 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('LEAD', 'TENOR SAX', { filter: 'LP12', cut: 112, ops: [smp('TENOR SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, 64, { delay: 450 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('LEAD', 'ALTO SAX', { ops: [smp('ALTO SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, 66, { delay: 450 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('LEAD', 'BARI SAX', { ops: [smp('BARITONE SAX', { env: env(15, 2500, 85, 220) })] });
+P('LEAD', 'CLARINET', { filter: 'LP12', cut: 100, ops: [smp('CLARINET', { env: env(20, 2000, 85, 200) }), osc('PULSE', { pw: 50, level: 15, env: env(30, 800, 80, 200) })] });
+P('LEAD', 'OBOE', { ops: [smp('OBOE', { env: env(20, 2000, 85, 200) })], lfo: [lfo(0, 68, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('LEAD', 'SHENAI', { ops: [smp('SHENAI', { env: env(10, 2000, 90, 200) })], glide: 60, glideMode: 1 });
+P('LEAD', 'MELODICA', { filter: 'LP12', cut: 104, ops: [smp('HARMONICA', { env: env(20, 1500, 90, 200), level: 70 }), tab('REED', { pos: 40, level: 50, env: env(20, 1500, 85, 200) })] });
+P('LEAD', 'ERHU', { glide: 80, glideMode: 1, filter: 'BAND', cut: 96, res: 20, ops: [pluck('BOWED', { pos: 80, damp: 95, env: env(80, 2000, 85, 300) }), tab('STRINGS', { pos: 60, level: 40, env: env(80, 2000, 80, 300) })],
+  lfo: [lfo(0, 72, { delay: 250 })], mod: [route('LFO1', 'PITCH', 10)] });
+P('LEAD', 'ROBOT VOX', { ops: [voice({ voiceType: 4, cons: 100, breath: 0, env: env(5, 300, 90, 80) })], bits: 8, rate: 2, speech: { rate: 110, size: 90, vib: 0, glide: 10 } }, { lyric: 'we are the robots we are the sound' });
+P('LEAD', 'DIGI LEAD', { ops: [tab('DIGITAL 5', { pos: 30, morph: morph(1, [[6, 1200]], 2) })], filter: 'LP12', cut: 100, bits: 12, lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 4)] });
+
+// ======================================================================= PAD
+P('PAD', 'SOFT PAD', { filter: 'LP12', cut: 84, res: 10, width: 80, ops: [osc('SAW', { unison: 3, detune: 18, env: env(700, 2000, 85, 1500) }), osc('TRIANGLE', { ratio: R(2), level: 40, env: env(900, 2000, 80, 1500) })],
+  lfo: [lfo(1, 24), lfo(7, 15)], mod: [route('LFO1', 'CUT', 12), route('LFO2', 'PAN', 20)] });
+P('PAD', 'JUNO PAD', { filter: 'LP24', cut: 80, res: 22, width: 90, ops: [osc('PULSE', { pw: 40, unison: 2, detune: 14, env: env(500, 2000, 85, 1400) }), osc('SAW', { level: 70, env: env(500, 2000, 85, 1400) })],
+  lfo: [lfo(1, 30), lfo(0, 50)], mod: [route('LFO1', 'PW', 30), route('LFO2', 'CUT', 8)] });
+P('PAD', 'FM PAD', { algo: 'TWO PAIRS', filter: 'LP12', cut: 96, width: 80, ops: [fm(2, { level: 30, env: env(900, 3000, 60, 2000) }), fm(1, { env: env(800, 3000, 85, 2000) }), fm(3, { level: 20, env: env(1200, 3000, 50, 2000) }), fm(1, { fine: 7, env: env(1000, 3000, 85, 2000) })],
+  lfo: [lfo(0, 20)], mod: [route('LFO1', 'FM', 20)] });
+P('PAD', 'GLASS PAD', { width: 90, filter: 'LP12', cut: 90, ops: [tab('BELL PARTIALS', { pos: 20, unison: 3, detune: 16, env: env(900, 2000, 85, 1800), morph: morph(0, [[2, 2000], [7, 8000]], 2) }), smp('WINE GLASS', { level: 45, env: env(1200, 2000, 90, 2000) })],
+  lfo: [lfo(1, 22)], mod: [route('LFO1', 'TPOS', 25)] });
+P('PAD', 'STRING MACHINE', { filter: 'LP12', cut: 88, width: 100, ops: [osc('SAW', { unison: 4, detune: 22, env: env(300, 2000, 90, 1200) }), osc('SAW', { ratio: R(2), unison: 2, detune: 18, level: 50, env: env(400, 2000, 90, 1200) })],
+  lfo: [lfo(0, 58), lfo(1, 40)], mod: [route('LFO1', 'PITCH', 3), route('LFO2', 'DETUNE', 20)] });
+P('PAD', 'PWM STRINGS', { filter: 'LP24', cut: 86, res: 15, width: 90, ops: [tab('PWM', { pos: 64, unison: 2, detune: 16, env: env(400, 2000, 90, 1300) }), osc('SAW', { level: 50, env: env(500, 2000, 85, 1300) })],
+  lfo: [lfo(1, 34)], mod: [route('LFO1', 'TPOS', 45)] });
+P('PAD', 'PROPHET POLY', { filter: 'LP24', cut: 78, res: 28, fenv: 40, menv: env(20, 700, 30, 500), width: 70, ops: [osc('SAW', { unison: 2, detune: 9, env: env(15, 1500, 80, 500) }), osc('PULSE', { pw: 45, fine: 5, level: 75, env: env(15, 1500, 80, 500) })],
+  lfo: [lfo(1, 45)], mod: [route('LFO1', 'PW', 20), route('VEL', 'CUT', 20)] });
+P('PAD', 'VOWEL PAD', { filter: 'OFF', width: 90, ops: [tab('VOWELS', { pos: 0, unison: 3, detune: 14, env: env(800, 2000, 85, 1800), morph: morph(0, [[2, 3000], [4, 4000]], 2) })] });
+P('PAD', 'ANALOG DRIFT', { filter: 'LP24', cut: 70, res: 30, width: 90, ops: [osc('SAW', { unison: 2, detune: 30, env: env(1500, 3000, 80, 2500) }), osc('PULSE', { pw: 30, ratio: R(0.5), level: 50, env: env(1500, 3000, 80, 2500) })],
+  lfo: [lfo(7, 12), lfo(6, 20)], mod: [route('LFO1', 'CUT', 25), route('LFO2', 'PITCH', 2), route('RAND', 'PAN', 30)] });
+P('PAD', 'DIGITAL PAD', { filter: 'LP12', cut: 96, bits: 12, width: 80, ops: [tab('DIGITAL 2', { pos: 0, env: env(600, 2000, 85, 1500), morph: morph(0, [[2, 1500], [7, 6000]], 3) }), tab('DIGITAL 7', { pos: 60, level: 50, fine: 8, env: env(800, 2000, 80, 1500) })] });
+P('PAD', 'HALO PAD', { width: 100, ops: [smp('HALO PAD', { env: env(800, 3000, 90, 2500) })], lfo: [lfo(0, 20)], mod: [route('LFO1', 'PAN', 30)] });
+P('PAD', 'WARM PAD', { width: 90, ops: [smp('WARM PAD', { env: env(600, 3000, 90, 2000) }), osc('SAW', { unison: 2, detune: 15, level: 30, env: env(900, 3000, 80, 2000) })], filter: 'LP12', cut: 90 });
+P('PAD', 'SWEEP PAD', { width: 90, ops: [smp('SWEEP PAD', { env: env(500, 3000, 90, 2500) })], filter: 'LP24', cut: 80, res: 40, lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 35)] });
+P('PAD', 'SPACE CHOIR PAD', { width: 100, ops: [smp('SPACE VOICE', { env: env(900, 3000, 90, 2500) }), tab('CHOIR', { level: 50, env: env(1200, 3000, 85, 2500), morph: morph(0, [[7, 6000]], 2) })] });
+P('PAD', 'FANTASIA', { width: 90, ops: [smp('FANTASIA', { env: env(50, 3000, 80, 2500) })] });
+
+// ======================================================================= KEYS
+P('KEYS', 'GRAND PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 6000, 0, 400), vel: 70 })] });
+P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('BRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
+P('KEYS', 'UPRIGHT PIANO', { filter: 'OFF', ops: [smp('UPRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
+P('KEYS', 'FELT PIANO', { filter: 'LP12', cut: 88, ops: [smp('FELT PIANO', { env: env(5, 5000, 0, 600), vel: 50 })], age: 20 });
+P('KEYS', 'HONKY TONK', { filter: 'OFF', ops: [smp('HONKY TONK', { env: env(0, 4000, 0, 300) })] });
+P('KEYS', 'TINE EP', { algo: 'TWO PAIRS', filter: 'LP12', cut: 108, width: 50, ops: [fm(14, { level: 28, env: env(0, 400, 0, 300), vel: 90 }), fm(1, { pan: -25, env: env(1, 2400, 30, 500) }),
+  fm(1, { level: 42, env: env(0, 1000, 0, 400), vel: 80 }), fm(1, { fine: 6, pan: 25, env: env(1, 2400, 30, 500) })], lfo: [lfo(0, 56)], mod: [route('LFO1', 'PAN', 30), route('VEL', 'FM', 35)] });
+P('KEYS', 'FM EP', { filter: 'OFF', ops: [smp('FM EP', { env: env(0, 4000, 20, 400) })], lfo: [lfo(0, 50)], mod: [route('LFO1', 'VOL', 12)] });
+P('KEYS', 'SAMPLED EP', { filter: 'LP12', cut: 104, ops: [smp('TINE EP', { env: env(0, 4000, 20, 400) })], lfo: [lfo(0, 54)], mod: [route('LFO1', 'PAN', 35)] });
+P('KEYS', 'HARPSICHORD', { filter: 'OFF', ops: [smp('HARPSICHORD', { env: env(0, 3000, 0, 200) })] });
+P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 96, res: 20, ops: [smp('CLAVINET', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
+P('KEYS', 'PD PIANO', { ops: [pd('SAW-PULSE', { pos: 60, env: env(0, 2000, 0, 300) }), pd('DOUBLE SINE', { pos: 40, ratio: R(2), level: 40, env: env(0, 1200, 0, 300) })], menv: env(0, 600, 0, 300), mod: [route('ENV', 'TPOS', 40), route('VEL', 'TPOS', 30)] });
+P('KEYS', 'HARMONIUM', { filter: 'LP12', cut: 96, ops: [smp('REED ORGAN', { env: env(60, 1000, 95, 300) }), tab('ACCORDION', { pos: 30, level: 40, env: env(80, 1000, 90, 300) })] });
+P('KEYS', 'ACCORDION', { ops: [smp('ACCORDION', { env: env(20, 1000, 95, 200) })], lfo: [lfo(0, 60)], mod: [route('LFO1', 'VOL', 8)] });
+P('KEYS', 'BANDONEON', { ops: [smp('BANDONEON', { env: env(30, 1000, 95, 250) })] });
+P('KEYS', 'CELESTA', { filter: 'OFF', ops: [smp('CELESTA', { env: env(0, 3000, 0, 400) })] });
+
+// ======================================================================= ORGAN
+P('ORGAN', 'FULL ORGAN', { filter: 'OFF', width: 60, ops: [tab('DRAWBARS', { pos: 127, env: env(5, 100, 100, 80) }), smp('CHURCH ORGAN', { level: 50, env: env(30, 500, 95, 300) })],
+  lfo: [lfo(0, 82)], mod: [route('LFO1', 'PITCH', 2)] });
+P('ORGAN', 'JAZZ ORGAN', { filter: 'OFF', ops: [tab('DRAWBARS', { pos: 40, env: env(2, 100, 100, 60) }), fm(3, { level: 30, env: env(0, 180, 0, 60), keytrack: 1 })], lfo: [lfo(0, 86)], mod: [route('LFO1', 'PITCH', 3), route('LFO1', 'PAN', 30)] });
+P('ORGAN', 'ROCK ORGAN', { filter: 'OFF', drive: 45, ops: [smp('ROCK ORGAN', { env: env(2, 200, 100, 80) })], lfo: [lfo(0, 90)], mod: [route('LFO1', 'PAN', 40)] });
+P('ORGAN', 'GOSPEL ORGAN', { filter: 'OFF', drive: 15, ops: [smp('DRAWBAR ORGAN', { env: env(2, 200, 100, 100) }), tab('DRAWBARS', { pos: 90, level: 50, env: env(2, 200, 100, 100) })], lfo: [lfo(0, 78)], mod: [route('LFO1', 'PITCH', 3), route('WHEEL', 'LFO1RATE', 40)] });
+P('ORGAN', 'FM ORGAN', { algo: 'ONE TO THREE', filter: 'OFF', ops: [fm(2, { level: 15, fb: 20 }), fm(1, { env: env(2, 100, 100, 80) }), fm(2, { level: 60, env: env(2, 100, 100, 80) }), fm(4, { level: 35, env: env(2, 100, 100, 80) })] });
+P('ORGAN', 'CHURCH ORGAN', { filter: 'OFF', width: 70, ops: [smp('CHURCH ORGAN', { env: env(40, 500, 100, 600) })] });
+P('ORGAN', 'PERC ORGAN', { filter: 'OFF', ops: [smp('PERC ORGAN', { env: env(2, 300, 100, 100) })] });
+P('ORGAN', 'COMBO ORGAN', { filter: 'LP12', cut: 104, ops: [osc('PULSE', { pw: 40, env: env(2, 100, 100, 60) }), osc('PULSE', { ratio: R(2), pw: 50, level: 50, env: env(2, 100, 100, 60) })], lfo: [lfo(0, 76)], mod: [route('LFO1', 'PITCH', 4)] });
+
+// ======================================================================= PLUCK
+P('PLUCK', 'KS PLUCK', { filter: 'LP12', cut: 104, ops: [pluck('PICK', { pos: 80, damp: 60, env: env(0, 3000, 0, 300) })] });
+P('PLUCK', 'SYNTH PLUCK', { filter: 'LP24', cut: 70, res: 35, fenv: 55, menv: env(0, 180, 0, 150), ops: [osc('SAW', { unison: 2, detune: 12, env: env(0, 400, 0, 200) }), osc('PULSE', { ratio: R(2), level: 40, env: env(0, 300, 0, 200) })] });
+P('PLUCK', 'FM PLUCK', { algo: 'TWO PAIRS', ops: [fm(3, { level: 50, env: env(0, 200, 0, 100) }), fm(1, { env: env(0, 700, 0, 300) }), fm(5, { level: 25, env: env(0, 120, 0, 100) }), fm(1, { ratio: R(2), level: 40, env: env(0, 500, 0, 300) })] });
+P('PLUCK', '8-BIT ARP', { filter: 'OFF', bits: 8, rate: 3, ops: [osc('PULSE', { pw: 25, env: env(0, 180, 30, 60) })] });
+P('PLUCK', 'HARP', { filter: 'OFF', ops: [smp('HARP', { env: env(0, 3000, 0, 500) }), pluck('SOFT', { pos: 50, damp: 70, level: 40, env: env(0, 3000, 0, 500) })] });
+P('PLUCK', 'NYLON GUITAR', { filter: 'OFF', ops: [smp('NYLON GUITAR', { env: env(0, 4000, 0, 300) })] });
+P('PLUCK', 'STEEL GUITAR', { filter: 'OFF', ops: [smp('STEEL GUITAR', { env: env(0, 4000, 0, 300) })] });
+P('PLUCK', 'CLEAN GUITAR', { filter: 'OFF', ops: [smp('CLEAN GUITAR', { env: env(0, 4000, 10, 300) })] });
+P('PLUCK', 'JAZZ GUITAR', { filter: 'LP12', cut: 96, ops: [smp('JAZZ GUITAR', { env: env(0, 3500, 10, 300) })] });
+P('PLUCK', 'CRUNCH GUITAR', { filter: 'LP12', cut: 104, drive: 30, ops: [smp('CRUNCH GUITAR', { env: env(0, 4000, 40, 250) })] });
+P('PLUCK', 'DIST GUITAR', { filter: 'LP12', cut: 100, drive: 40, ops: [smp('DIST GUITAR', { env: env(0, 5000, 60, 250) })] });
+P('PLUCK', 'FUZZ GUITAR', { filter: 'LP12', cut: 96, drive: 80, grit: 30, ops: [smp('DIST GUITAR', { env: env(0, 5000, 70, 250) }), osc('PULSE', { pw: 50, ratio: R(0.5), level: 20, env: env(0, 2000, 50, 200) })] });
+P('PLUCK', 'WAH GUITAR', { filter: 'BAND', cut: 80, res: 55, ops: [smp('FUNK GUITAR', { env: env(0, 1500, 20, 150) })], lfo: [lfo(1, 0, { sync: SYNC['1/8'] })], mod: [route('LFO1', 'CUT', 40)] });
+P('PLUCK', 'SHOEGAZE WALL', { filter: 'LP12', cut: 92, drive: 70, width: 100, ops: [smp('DIST GUITAR', { unison: 2, detune: 18, env: env(80, 5000, 80, 1500) }), osc('SAW', { unison: 3, detune: 25, level: 30, env: env(400, 3000, 80, 1500) })] });
+P('PLUCK', 'MUTED GUITAR', { filter: 'OFF', ops: [smp('MUTED GUITAR', { env: env(0, 800, 0, 100) })] });
+P('PLUCK', 'TWELVE STRING', { filter: 'OFF', ops: [smp('TWELVE STRING', { env: env(0, 4000, 0, 400) })] });
+P('PLUCK', 'SITAR', { filter: 'OFF', ops: [smp('SITAR', { env: env(0, 5000, 20, 500) })], glide: 50, glideMode: 1 });
+P('PLUCK', 'BANJO', { filter: 'OFF', ops: [smp('BANJO', { env: env(0, 2500, 0, 200) })] });
+P('PLUCK', 'KOTO', { filter: 'OFF', ops: [smp('KOTO', { env: env(0, 3500, 0, 300) })] });
+P('PLUCK', 'SHAMISEN', { filter: 'OFF', ops: [smp('SHAMISEN', { env: env(0, 2500, 0, 200) })] });
+P('PLUCK', 'OUD', { filter: 'LP12', cut: 96, glide: 30, glideMode: 1, ops: [pluck('PICK', { pos: 64, damp: 72, env: env(0, 3000, 0, 300) }), smp('MANDOLIN', { level: 35, env: env(0, 2000, 0, 200) })] });
+P('PLUCK', 'LUTE', { filter: 'LP12', cut: 92, ops: [pluck('SOFT', { pos: 55, damp: 68, env: env(0, 3000, 0, 300) }), smp('NYLON GUITAR', { level: 40, env: env(0, 3000, 0, 300) })] });
+P('PLUCK', 'MANDOLIN', { filter: 'OFF', ops: [smp('MANDOLIN', { env: env(0, 2500, 0, 200) })] });
+P('PLUCK', 'UKULELE', { filter: 'OFF', ops: [smp('UKULELE', { env: env(0, 2500, 0, 200) })] });
+P('PLUCK', 'DULCIMER', { filter: 'OFF', ops: [smp('DULCIMER', { env: env(0, 3500, 0, 300) })] });
+P('PLUCK', 'PIZZICATO', { filter: 'OFF', ops: [smp('PIZZICATO', { env: env(0, 1000, 0, 150) })] });
+P('PLUCK', 'TANPURA', { filter: 'OFF', width: 70, ops: [pluck('SOFT', { pos: 70, damp: 96, env: env(0, 8000, 60, 2000) }), pluck('SOFT', { pos: 70, damp: 96, ratio: R(2), fine: 3, level: 60, env: env(0, 8000, 60, 2000) })] });
+P('PLUCK', 'DRONE STRING', { filter: 'LP12', cut: 90, width: 80, ops: [pluck('BOWED', { pos: 60, damp: 98, env: env(300, 6000, 85, 2500) }), tab('STRINGS', { level: 35, unison: 2, detune: 10, env: env(600, 6000, 85, 2500) })], lfo: [lfo(7, 15)], mod: [route('LFO1', 'CUT', 12)] });
+
+// ======================================================================= BRASS
+P('BRASS', 'POLY BRASS', { filter: 'LP24', cut: 70, res: 15, fenv: 50, menv: env(60, 400, 40, 300), width: 60, ops: [osc('SAW', { unison: 2, detune: 12, env: env(40, 800, 85, 300) }), osc('SAW', { fine: 6, level: 70, env: env(40, 800, 85, 300) })] });
+P('BRASS', 'SYNTH BRASS', { filter: 'LP24', cut: 76, res: 25, fenv: 45, menv: env(20, 300, 40, 200), ops: [smp('SYNTH BRASS', { env: env(10, 1500, 85, 250) }), osc('SAW', { level: 40, unison: 2, detune: 10, env: env(30, 800, 85, 250) })] });
+P('BRASS', 'FM BRASS', { algo: 'TWO PAIRS', ops: [fm(1, { level: 55, env: env(60, 300, 70, 150) }), fm(1, { env: env(30, 400, 85, 160) }), fm(1, { level: 50, fb: 20, env: env(80, 300, 60, 150) }), fm(1, { fine: 5, env: env(40, 400, 85, 160) })], mod: [route('VEL', 'FM', 35)] });
+P('BRASS', 'TRUMPET', { filter: 'OFF', ops: [smp('TRUMPET', { env: env(10, 2000, 85, 200) })], lfo: [lfo(0, 70, { delay: 500 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('BRASS', 'MUTED TRUMPET', { filter: 'OFF', ops: [smp('MUTED TRUMPET', { env: env(10, 2000, 85, 200) })] });
+P('BRASS', 'TROMBONE', { filter: 'OFF', ops: [smp('TROMBONE', { env: env(20, 2000, 85, 250) })], glide: 60, glideMode: 1 });
+P('BRASS', 'TUBA', { filter: 'OFF', ops: [smp('TUBA', { env: env(20, 2000, 85, 250) })] });
+P('BRASS', 'FRENCH HORN', { filter: 'LP12', cut: 100, ops: [smp('FRENCH HORN', { env: env(60, 2500, 85, 400) })] });
+P('BRASS', 'BRASS SECTION', { filter: 'OFF', width: 60, ops: [smp('BRASS SECTION', { env: env(15, 2000, 85, 250) }), tab('BRASS', { level: 30, env: env(40, 800, 80, 250), morph: morph(0, [[5, 300]], 0) })] });
+P('BRASS', 'RAVE STAB', { algo: 'LAYER', filter: 'LP24', cut: 96, res: 30, ops: [osc('SAW', { unison: 3, detune: 20, env: env(0, 350, 0, 120) }), osc('SAW', { ratio: R(1.5), unison: 2, detune: 20, level: 70, env: env(0, 350, 0, 120) }), smp('ORCH HIT', { level: 60, env: env(0, 500, 0, 120) })] });
+
+// ======================================================================= STRINGS
+P('STRINGS', 'STRING SECTION', { filter: 'LP12', cut: 104, width: 80, ops: [smp('STRINGS', { env: env(120, 2500, 90, 600) })], lfo: [lfo(0, 60, { delay: 500 })], mod: [route('LFO1', 'PITCH', 2)] });
+P('STRINGS', 'SLOW STRINGS', { filter: 'LP12', cut: 100, width: 90, ops: [smp('SLOW STRINGS', { env: env(500, 3000, 90, 1200) })] });
+P('STRINGS', 'TREMOLO STRINGS', { width: 80, ops: [smp('TREMOLO STRINGS', { env: env(80, 2500, 90, 600) })] });
+P('STRINGS', 'SOLO VIOLIN', { filter: 'LP12', cut: 108, glide: 40, glideMode: 1, ops: [smp('VIOLIN', { env: env(60, 2500, 90, 400) })], lfo: [lfo(0, 70, { delay: 350 })], mod: [route('LFO1', 'PITCH', 6)] });
+P('STRINGS', 'FIDDLE', { filter: 'OFF', ops: [smp('FIDDLE', { env: env(20, 2000, 90, 300) })], lfo: [lfo(0, 72, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('STRINGS', 'CELLO', { filter: 'LP12', cut: 100, ops: [smp('CELLO', { env: env(80, 2500, 90, 500) })], lfo: [lfo(0, 64, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('STRINGS', 'SYNTH STRINGS', { width: 90, ops: [smp('SYNTH STRINGS', { env: env(200, 2500, 90, 1000) }), tab('STRINGS', { level: 40, unison: 2, detune: 15, env: env(300, 2500, 85, 1000) })] });
+P('STRINGS', 'BOWED STRING', { algo: 'LAYER', filter: 'LP12', cut: 96, ops: [pluck('BOWED', { pos: 70, damp: 96, env: env(150, 3000, 85, 600) })], lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
+
+// ======================================================================= BELL and mallets
+P('BELL', 'FM BELL', { algo: 'TWO PAIRS', filter: 'OFF', ops: [fm(3.5, { level: 55, env: env(0, 2000, 0, 1500) }), fm(1, { env: env(0, 4000, 0, 2500) }), fm(7, { level: 30, env: env(0, 800, 0, 600) }), fm(2, { level: 50, env: env(0, 3000, 0, 2000) })] });
+P('BELL', 'RING BELL', { algo: 'RING', filter: 'OFF', ops: [osc('SINE', { ratio: R(3.5), env: env(0, 2500, 0, 1500) }), osc('SINE', { env: env(0, 2500, 0, 1500) }), osc('TRIANGLE', { ratio: R(5), env: env(0, 1500, 0, 1000) }), osc('SINE', { ratio: R(2), env: env(0, 1500, 0, 1000) })] });
+P('BELL', 'TUBULAR BELLS', { filter: 'OFF', ops: [smp('TUBULAR BELLS', { env: env(0, 6000, 0, 3000) })] });
+P('BELL', 'CHURCH BELL', { filter: 'OFF', ops: [smp('CHURCH BELL', { env: env(0, 8000, 0, 4000) })] });
+P('BELL', 'GONG', { filter: 'LP12', cut: 96, ops: [smp('GONG', { keytrack: 1, env: env(0, 8000, 0, 4000) }), fm(1.5, { level: 20, fb: 50, env: env(0, 3000, 0, 2000) })] });
+P('BELL', 'BELL TREE', { filter: 'OFF', ops: [smp('BELL TREE', { keytrack: 1, env: env(0, 3000, 0, 1500) }), smp('WIND CHIMES', { level: 40, env: env(0, 3000, 0, 1500) })] });
+P('BELL', 'GLASS HARMONICA', { width: 70, ops: [smp('WINE GLASS', { env: env(150, 4000, 90, 1500) }), tab('BELL PARTIALS', { pos: 10, level: 30, env: env(200, 4000, 80, 1500) })], lfo: [lfo(0, 40)], mod: [route('LFO1', 'VOL', 10)] });
+P('BELL', 'VIBES', { algo: 'TWO PAIRS', ops: [fm(4, { level: 22, env: env(0, 700, 0, 500) }), fm(1, { env: env(0, 2500, 0, 1200) }), fm(10, { level: 12, env: env(0, 300, 0, 300) }), smp('VIBRAPHONE', { level: 60, env: env(0, 2500, 0, 1200) })] });
+P('BELL', 'MARIMBA', { filter: 'OFF', ops: [smp('MARIMBA', { keytrack: 1, env: env(0, 1500, 0, 300) })] });
+P('BELL', 'XYLOPHONE', { filter: 'OFF', ops: [smp('XYLOPHONE', { env: env(0, 1200, 0, 200) })] });
+P('BELL', 'MUSIC BOX', { filter: 'OFF', ops: [smp('MUSIC BOX', { env: env(0, 2500, 0, 800) })] });
+P('BELL', 'STEEL PANS', { filter: 'OFF', ops: [smp('STEEL DRUMS', { env: env(0, 2000, 0, 400) })] });
+P('BELL', 'GAMELAN', { algo: 'TWO PAIRS', filter: 'OFF', ops: [fm(2.5, { level: 40, env: env(0, 1500, 0, 1000) }), fm(1, { env: env(0, 3500, 0, 2000) }), fm(5, { level: 25, env: env(0, 900, 0, 600) }), smp('BALAFON', { level: 60, env: env(0, 2000, 0, 800) })] });
+P('BELL', 'LOG DRUM', { filter: 'OFF', ops: [smp('LOG DRUM', { keytrack: 1, env: env(0, 800, 0, 200) })], mod: [route('VEL', 'VOL', 20)] });
+P('BELL', 'KALIMBA', { filter: 'OFF', ops: [smp('KALIMBA', { keytrack: 1, env: env(0, 2000, 0, 600) })] });
+P('BELL', 'TABLE BELLS', { ops: [tab('BELLS', { pos: 0, env: env(0, 3000, 0, 1500), morph: morph(0, [[7, 2500]], 0) })] });
+
+// ======================================================================= VOX: the formant choir
+const VT = { BASS: 0, TENOR: 1, ALTO: 2, SOPRANO: 3, ROBOT: 4, WHISPER: 5 }, HM = { UNISON: 0, OCTAVES: 1, FIFTHS: 2, TRIAD: 3, SPREAD: 4 };
+const vox = (name, o, lyric, extra) => P('VOX', name, Object.assign({ filter: 'OFF', width: 70, speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o), Object.assign({ lyric }, extra || {}));
+vox('VOX LEAD', { ops: [voice({ choir: 1, voiceType: VT.TENOR, env: env(20, 600, 90, 250) })], lfo: [lfo(0, 66, { delay: 350 })], mod: [route('LFO1', 'PITCH', 4)] }, 'listen to the river in the night');
+vox('CHOIR 1', { ops: [voice({ choir: 1, voiceType: VT.ALTO, harmony: HM.UNISON, env: env(60, 800, 90, 500) })] }, 'ooh ah ooh ah');
+vox('CHOIR 2', { ops: [voice({ choir: 2, voiceType: VT.TENOR, harmony: HM.OCTAVES, env: env(80, 800, 90, 600) })] }, 'ah ah ah ah');
+vox('CHOIR 3', { ops: [voice({ choir: 3, voiceType: VT.ALTO, harmony: HM.TRIAD, env: env(100, 900, 90, 700) })] }, 'glory glory hallelujah');
+vox('CHOIR 4', { ops: [voice({ choir: 4, voiceType: VT.SOPRANO, harmony: HM.TRIAD, env: env(120, 1000, 90, 900) }), smp('CHOIR AAH', { level: 35, env: env(300, 2000, 85, 900) })] }, 'ah men ah men');
+vox('FIFTHS CHOIR', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.FIFTHS, env: env(150, 1000, 90, 900) })] }, 'kyrie eleison');
+vox('SPREAD CHOIR', { width: 100, ops: [voice({ choir: 4, voiceType: VT.ALTO, harmony: HM.SPREAD, env: env(200, 1000, 90, 1200) })] }, 'ooh ooh ooh ooh');
+vox('BASS SINGERS', { ops: [voice({ choir: 3, voiceType: VT.BASS, harmony: HM.OCTAVES, env: env(40, 800, 90, 400) })] }, 'dum dum dum doo');
+vox('SOPRANO', { ops: [voice({ choir: 1, voiceType: VT.SOPRANO, env: env(40, 800, 90, 500) })], lfo: [lfo(0, 70, { delay: 300 })], mod: [route('LFO1', 'PITCH', 6)] }, 'ave maria');
+vox('ROBOT CHOIR', { bits: 10, ops: [voice({ choir: 3, voiceType: VT.ROBOT, harmony: HM.TRIAD, env: env(10, 400, 90, 200) })] }, 'we are the machine we are the sound');
+vox('WHISPER', { ops: [voice({ choir: 2, voiceType: VT.WHISPER, breath: 90, env: env(40, 500, 80, 400) })] }, 'come home in the night');
+vox('CHANT BASSES', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.UNISON, vowel: -20, env: env(250, 2000, 90, 1500) })], speech: { rate: 80, size: 110, vib: 10, glide: 60 } }, 'ah men ah men', { note: 'the ison: low voices holding the final' });
+vox('CHANT DRONE', { ops: [voice({ choir: 4, voiceType: VT.TENOR, harmony: HM.FIFTHS, vowel: 30, env: env(400, 2000, 90, 2000) }), smp('CHURCH ORGAN', { level: 30, env: env(600, 2000, 85, 2000) })] }, 'ooh ooh ooh ooh');
+vox('CANTOR', { ops: [voice({ choir: 2, voiceType: VT.TENOR, harmony: HM.UNISON, env: env(60, 1000, 90, 700) })], speech: { rate: 85, size: 100, vib: 20, glide: 50 } }, 'kyrie eleison christe eleison kyrie eleison agnus dei');
+vox('VOCODER', { ops: [voice({ choir: 1, voiceType: VT.ROBOT, env: env(5, 300, 90, 100) }), osc('SAW', { unison: 3, detune: 15, level: 40 })], filter: 'LP12', cut: 100, lfo: [lfo(7, 40)], mod: [route('SINGER', 'CUT', 40)] }, 'stellate eighty eight');
+vox('VOWEL SWEEP', { ops: [voice({ choir: 3, voiceType: VT.ALTO, harmony: HM.TRIAD, env: env(80, 800, 90, 800) })], lfo: [lfo(1, 0, { sync: SYNC['2 BARS'] })], mod: [route('LFO1', 'VOWEL', 70)] }, 'ah oh ooh ee');
+vox('SAMPLED CHOIR', { ops: [smp('CHOIR AAH', { env: env(200, 3000, 90, 1200) }), smp('VOICE OOH', { level: 50, env: env(300, 3000, 90, 1200) })] }, '');
+
+// ======================================================================= FX and TEXTURE
+P('FX', 'LASER ZAP', { filter: 'OFF', ops: [osc('SAW', { env: env(0, 300, 0, 100) })], menv: env(0, 300, 0, 100), mod: [route('ENV', 'PITCH', 100)] });
+P('FX', 'RISER', { filter: 'HIGH', cut: 20, res: 40, ops: [osc('NOISE', { pos: 10, env: env(4000, 100, 100, 500) }), osc('SAW', { unison: 3, detune: 30, level: 40, env: env(4000, 100, 100, 500) })], menv: env(4000, 100, 100, 500), mod: [route('ENV', 'CUT', 90), route('ENV', 'PITCH', 24)] });
+P('FX', 'DOWNLIFTER', { filter: 'LP24', cut: 120, res: 30, ops: [osc('NOISE', { env: env(0, 3000, 0, 500) })], menv: env(0, 3000, 0, 500), mod: [route('ENV', 'CUT', 80)] });
+P('FX', 'SIREN', { ops: [smp('SIREN', { keytrack: 1, env: env(0, 2000, 80, 400) })], lfo: [lfo(1, 30)], mod: [route('LFO1', 'PITCH', 20)] });
+P('FX', 'METAL HIT', { algo: 'FEEDBACK LOOP', filter: 'BAND', cut: 90, res: 40, ops: [fm(1.5, { level: 60, fb: 60, env: env(0, 500, 0, 300) }), fm(3.5, { level: 50, env: env(0, 400, 0, 300) }), fm(5, { level: 40, env: env(0, 400, 0, 300) }), fm(1, { env: env(0, 900, 0, 500) })] });
+P('FX', 'ORCH HIT', { filter: 'OFF', ops: [smp('ORCH HIT', { env: env(0, 1200, 0, 300) })] });
+P('FX', 'BOWED METAL', { filter: 'BAND', cut: 84, res: 35, ops: [smp('BOWED METAL', { keytrack: 1, env: env(200, 4000, 80, 2000) }), pluck('BOWED', { pos: 100, damp: 98, ratio: R(3.5), level: 40, env: env(300, 4000, 70, 2000) })] });
+P('FX', 'GLITCH', { filter: 'OFF', bits: 8, rate: 3, crush: 40, ops: [tab('DIGITAL 8', { env: env(0, 200, 0, 80), morph: morph(0, [[7, 60]], 1) })], lfo: [lfo(6, 90)], mod: [route('LFO1', 'PITCH', 30)] });
+P('FX', 'SEASHORE', { filter: 'LP12', cut: 90, ops: [smp('SEASHORE', { keytrack: 0, env: env(500, 3000, 90, 2000) })] });
+P('FX', 'BIRDS', { filter: 'OFF', ops: [smp('BIRDS', { keytrack: 0, env: env(10, 3000, 90, 1000) })] });
+P('TEXTURE', 'DUST', { filter: 'BAND', cut: 96, res: 20, age: 60, ops: [tab('GRIT', { pos: 30, env: env(800, 3000, 80, 2000), morph: morph(0, [[7, 9000]], 2) }), osc('NOISE', { pos: 100, level: 15, env: env(800, 3000, 80, 2000) })] });
+P('TEXTURE', 'NOISE BANDS', { filter: 'OFF', width: 100, ops: [tab('NOISE BANDS', { pos: 0, unison: 2, detune: 30, env: env(1500, 3000, 90, 3000), morph: morph(0, [[7, 12000, 0]], 2) })] });
+P('TEXTURE', 'FORMANT DRIFT', { filter: 'OFF', width: 100, ops: [tab('FORMANT SWEEP', { pos: 0, unison: 3, detune: 20, env: env(1500, 3000, 90, 3000), morph: morph(0, [[3, 4000], [7, 8000]], 2) })] });
+P('TEXTURE', 'OCEAN', { filter: 'LP12', cut: 80, ops: [smp('OCEAN DRUM', { keytrack: 0, env: env(1000, 3000, 90, 3000) })], lfo: [lfo(0, 10)], mod: [route('LFO1', 'CUT', 20)] });
+P('TEXTURE', 'TAPE HISS PAD', { filter: 'LP12', cut: 86, age: 80, width: 90, ops: [tab('PIANO', { pos: 50, unison: 2, detune: 12, env: env(900, 3000, 85, 2500), morph: morph(7, [[0, 6000]], 2) })] });
+P('TEXTURE', 'CRYSTAL', { filter: 'OFF', ops: [smp('CRYSTAL', { env: env(0, 3000, 0, 1500) })] });
+P('TEXTURE', 'BOWED GLASS', { filter: 'OFF', ops: [smp('BOWED GLASS', { env: env(400, 3000, 90, 2000) })] });
+P('TEXTURE', 'CHAIN DRONE', { algo: 'CHAIN AND CARRIER', filter: 'LP12', cut: 80, ops: [fm(0.5, { level: 30, fb: 40, env: env(2000, 4000, 80, 3000) }), fm(1.5, { level: 30, env: env(2000, 4000, 80, 3000) }), fm(1, { env: env(2000, 4000, 80, 3000) }), tab('ORGAN', { pos: 64, level: 50, env: env(2500, 4000, 85, 3000) })],
+  lfo: [lfo(7, 8), lfo(0, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'FM', 30), route('LFO2', 'TPOS', 40)] });
+P('TEXTURE', 'THREE INTO ONE', { algo: 'THREE TO ONE', filter: 'LP12', cut: 90, ops: [fm(2, { level: 25, env: env(800, 3000, 70, 2000) }), fm(3, { level: 20, env: env(1200, 3000, 60, 2000) }), fm(0.5, { level: 25, env: env(600, 3000, 70, 2000) }), fm(1, { env: env(600, 3000, 90, 2000) })],
+  lfo: [lfo(1, 15)], mod: [route('LFO1', 'FM', 25)] });
+P('TEXTURE', 'STACKED FM', { algo: 'STACK', filter: 'LP12', cut: 96, ops: [fm(3, { level: 20, env: env(0, 1500, 30, 1000) }), fm(2, { level: 30, env: env(0, 2000, 40, 1000) }), fm(1, { level: 40, env: env(0, 2500, 50, 1000) }), fm(1, { env: env(5, 3000, 80, 1500) })] });
+P('TEXTURE', 'TWO INTO TWO', { algo: 'TWO INTO TWO', ops: [fm(1, { level: 30, fb: 30 }), fm(3, { level: 25 }), fm(1, { level: 40, env: env(300, 2000, 70, 1500) }), fm(1, { env: env(300, 2000, 85, 1500) })] });
+P('TEXTURE', 'THREE AND ONE', { algo: 'THREE AND ONE', ops: [fm(5, { level: 20 }), fm(2, { level: 35 }), fm(1, { env: env(200, 2000, 80, 1500) }), tab('ADDITIVE SWEEP', { level: 50, env: env(800, 2000, 80, 1500), morph: morph(0, [[7, 5000]], 2) })] });
+
+// ======================================================================= the extras the songs use
+P('KEYS', 'EP 86', { algo: 'TWO PAIRS', filter: 'LP12', cut: 105, res: 8, width: 50, ops: [fm(8, { level: 30, env: env(0, 500, 0, 300), vel: 90 }), fm(1, { pan: -25, env: env(1, 1800, 30, 500) }),
+  fm(1, { level: 45, env: env(0, 900, 0, 400), vel: 80 }), fm(1, { fine: 6, pan: 25, env: env(1, 1800, 30, 500) })], lfo: [lfo(0, 55), lfo(7, 20)], mod: [route('LFO1', 'PAN', 25)] });
+P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('SAW', { unison: 7, detune: 35, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(2), unison: 5, detune: 30, level: 45, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(0.5), level: 40, env: env(10, 2000, 90, 600) })],
+  lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 15)] });
+
+// ======================================================================= KITS
+// a pad: a patch; the band kit's pads in lane order K S C H O T R B (kick, snare, clap, hat, open hat, tom, rim, bell)
+const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];
+const GM = [36, 38, 39, 42, 46, 45, 37, 56];
+const padP = (i, name, ops, o) => patch(name, Object.assign({ note: GM[i], filter: 'OFF', choke: i === 3 || i === 4 ? 1 : 0, ops }, o || {}));
+const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: env(0, 3000, 100, 150) }, o));
+const KITS = [];
+const K = (name, cat, pads) => KITS.push({ name, cat, pads: PADS, kit: pads.map((p, i) => p ? padP(i, p[0], p[1], p[2]) : padP(i, PADS[i], [])) });
+K('INIT KIT', 'INIT', [['KICK', [drum('808 KICK')]], ['SNARE', [drum('808 SNARE')]], ['CLAP', [drum('CLAP')]], ['HAT', [drum('CLOSED HAT')]], ['OPEN HAT', [drum('OPEN HAT')]], ['TOM', [drum('TOM')]], ['RIM', [drum('RIM')]], ['COWBELL', [drum('COWBELL')]]]);
+K('808', 'ANALOG', [['808 KICK', [drum('808 KICK', { pos: 40, snap: 20, env: env(0, 900, 0, 200) })], { mod: [route('VEL', 'VOL', 30)] }],
+  ['808 SNARE', [drum('808 SNARE', { pos: 60, snap: 60, env: env(0, 220, 0, 100) })]], ['808 CLAP', [drum('CLAP', { pos: 50, snap: 70, env: env(0, 300, 0, 100) })]],
+  ['808 HAT', [drum('CLOSED HAT', { pos: 70, env: env(0, 60, 0, 40) })]], ['808 OPEN', [drum('OPEN HAT', { pos: 70, env: env(0, 450, 0, 120) })]],
+  ['808 TOM', [drum('TOM', { pos: 40, env: env(0, 400, 0, 150) })]], ['808 RIM', [drum('RIM', { pos: 60 })]], ['808 COWBELL', [drum('COWBELL', { pos: 50, env: env(0, 300, 0, 100) })]]]);
+K('909', 'ANALOG', [['909 KICK', [drum('909 KICK', { pos: 50, snap: 60, env: env(0, 450, 0, 120) })], { drive: 20 }],
+  ['909 SNARE', [drum('909 SNARE', { pos: 60, snap: 70, env: env(0, 260, 0, 120) })]], ['909 CLAP', [drum('CLAP', { pos: 60, snap: 80, env: env(0, 280, 0, 100) })]],
+  ['909 HAT', [sp('808 HAT', { level: 50 }), drum('CLOSED HAT', { pos: 90, env: env(0, 70, 0, 40) })]], ['909 OPEN', [sp('808 OPEN HAT', { level: 50 }), drum('OPEN HAT', { pos: 90, env: env(0, 500, 0, 150) })]],
+  ['909 TOM', [drum('TOM', { pos: 55, snap: 30, env: env(0, 350, 0, 120) })]], ['909 RIM', [drum('RIM', { pos: 70 })]], ['909 RIDE', [sp('POWER RIDE', { level: 80 })]]]);
+K('CR-78', 'ANALOG', [['CR KICK', [drum('808 KICK', { pos: 70, snap: 10, env: env(0, 250, 0, 80) })]], ['CR SNARE', [drum('808 SNARE', { pos: 40, snap: 40, env: env(0, 150, 0, 60) })]],
+  ['CR CLAP', [drum('CLAP', { pos: 30, env: env(0, 200, 0, 80) })]], ['CR HAT', [drum('CLOSED HAT', { pos: 40, env: env(0, 40, 0, 30) })], { filter: 'HIGH', cut: 90 }],
+  ['CR CYMBAL', [drum('CYMBAL', { pos: 40, env: env(0, 600, 0, 200) })]], ['CR BONGO', [drum('CONGA', { pos: 80, env: env(0, 180, 0, 60) })]], ['CR RIM', [drum('RIM', { pos: 40 })]],
+  ['CR GUIRO', [sp('GUIRO', { level: 70 })]]]);
+K('LINN', 'SAMPLED', [['LINN KICK', [sp('ELEC KICK')], { filter: 'LP12', cut: 90, bits: 12, rate: 1 }], ['LINN SNARE', [sp('ROOM SNARE')], { bits: 12, rate: 1 }], ['LINN CLAP', [sp('STD CLAP')], { bits: 12, rate: 1 }],
+  ['LINN HAT', [sp('STD HAT')], { bits: 12, rate: 1 }], ['LINN OPEN', [sp('STD OPEN HAT')], { bits: 12, rate: 1 }], ['LINN TOM', [sp('ELEC TOM MID', { keytrack: 1 })], { bits: 12, rate: 1 }],
+  ['LINN RIM', [sp('STD RIM')], { bits: 12, rate: 1 }], ['LINN COWBELL', [sp('STD COWBELL')], { bits: 12, rate: 1 }]]);
+const fluid = (name, k, cat) => K(name, cat || 'FLUID', [[k + ' KICK', [sp(k + ' KICK')]], [k + ' SNARE', [sp(k + ' SNARE')]], [k + ' CLAP', [sp(k + ' CLAP')]], [k + ' HAT', [sp(k + ' HAT')]],
+  [k + ' OPEN HAT', [sp(k + ' OPEN HAT')]], [k + ' TOM', [sp(k + ' TOM MID')]], [k + ' RIM', [sp(k + ' RIM')]], [k + ' RIDE', [sp(k + ' RIDE')]]]);
+fluid('STANDARD', 'STD'); fluid('ROOM', 'ROOM'); fluid('POWER', 'POWER'); fluid('ELECTRONIC', 'ELEC'); fluid('TR-808 SAMPLES', '808'); fluid('JAZZ', 'JAZZ'); fluid('BRUSH', 'BRUSH'); fluid('ORCHESTRA', 'ORCH');
+K('PERC', 'SAMPLED', [['CONGA', [sp('CONGA')]], ['BONGO', [sp('BONGO')]], ['SHAKER', [sp('SHAKER')]], ['CABASA', [sp('CABASA')]], ['TAMBOURINE', [sp('TAMBOURINE')]], ['TUMBA', [sp('TUMBA')]], ['CLAVES', [sp('CLAVES')]], ['AGOGO', [sp('AGOGO')]]]);
+K('LO-FI', 'SAMPLED', [['DUSTY KICK', [sp('ROOM KICK')], { bits: 8, rate: 3, filter: 'LP12', cut: 80, age: 60 }], ['DUSTY SNARE', [sp('BRUSH SNARE')], { bits: 8, rate: 3, age: 60 }],
+  ['DUSTY CLAP', [sp('CLAP')], { bits: 8, rate: 2, age: 50 }], ['DUSTY HAT', [sp('JAZZ HAT')], { bits: 8, rate: 2, filter: 'LP12', cut: 96 }], ['DUSTY OPEN', [sp('JAZZ OPEN HAT')], { bits: 8, rate: 2 }],
+  ['DUSTY TOM', [sp('JAZZ TOM MID')], { bits: 8, rate: 3 }], ['DUSTY RIM', [sp('JAZZ RIM')], { bits: 8, rate: 3 }], ['VINYL', [drum('OPEN HAT', { pos: 10, snap: 0, level: 30, env: env(0, 2000, 0, 300) })], { filter: 'BAND', cut: 70, res: 10 }]]);
+K('ELECTRO', 'ANALOG', [['ELECTRO KICK', [drum('808 KICK', { pos: 30, snap: 50, env: env(0, 600, 0, 150) })], { drive: 30 }], ['ELECTRO SNARE', [drum('909 SNARE', { pos: 80, snap: 90, env: env(0, 180, 0, 80) })], { bits: 12 }],
+  ['ELECTRO CLAP', [drum('CLAP', { pos: 70 })]], ['ELECTRO HAT', [drum('CLOSED HAT', { pos: 100, env: env(0, 40, 0, 30) })]], ['ELECTRO OPEN', [drum('OPEN HAT', { pos: 100, env: env(0, 300, 0, 100) })]],
+  ['ZAP TOM', [osc('SINE', { env: env(0, 300, 0, 100) })], { menv: env(0, 200, 0, 100), mod: [route('ENV', 'PITCH', 60)] }], ['ELECTRO RIM', [drum('RIM', { pos: 90 })]], ['ELECTRO BELL', [drum('COWBELL', { pos: 80 })]]]);
+K('ACOUSTIC', 'SAMPLED', [['KICK', [sp('KICK', { rrMode: 1 })]], ['SNARE', [sp('SNARE', { rrMode: 1 })]], ['CLAP', [sp('CLAP', { rrMode: 3 })]], ['HAT', [sp('HAT CLOSED', { rrMode: 1 })]], ['OPEN HAT', [sp('HAT OPEN')]],
+  ['TOM', [sp('TOM')]], ['RIM', [sp('CLAVES')]], ['CYMBAL', [sp('CYMBAL')]]]);
+K('WORLD PERC', 'SAMPLED', [['DARBUKA', [sp('DARBUKA')]], ['DARBUKA TEK', [sp('DARBUKA TEK')]], ['FRAME DRUM', [sp('FRAME DRUM')]], ['FINGER CYMBALS', [sp('FINGER CYMBALS')]], ['BELL TREE', [sp('BELL TREE')]],
+  ['LOG DRUM', [sp('LOG DRUM')]], ['WOODBLOCK', [sp('WOODBLOCK')]], ['GONG', [sp('GONG', { level: 70 })]]]);
+
+// ======================================================================= FX slots, inserts, mangles, grooves
+const FX = [
+  ['BIG HALL', { type: 'HALL', p: [85, 30, 45, 90], ret: 80, sync: 0 }], ['SMALL HALL', { type: 'HALL', p: [50, 15, 50, 70], ret: 75, sync: 0 }],
+  ['BRIGHT PLATE', { type: 'PLATE', p: [60, 20, 15, 80], ret: 75, sync: 0 }], ['DARK PLATE', { type: 'PLATE', p: [70, 70, 25, 70], ret: 75, sync: 0 }],
+  ['DRUM ROOM', { type: 'ROOM', p: [35, 50, 70, 60], ret: 70, sync: 0 }], ['GATED 80S', { type: 'GATED', p: [45, 80, 40, 80], ret: 80, sync: 0 }],
+  ['ECHO 1/8 DOT', { type: 'ECHO', p: [50, 45, 55, 10], ret: 70, sync: 1, div: 3 }], ['ECHO 1/4', { type: 'ECHO', p: [50, 35, 50, 5], ret: 70, sync: 1, div: 5 }],
+  ['PING-PONG 1/8', { type: 'PING-PONG', p: [50, 40, 50, 80], ret: 70, sync: 1, div: 2 }], ['PING-PONG 1/4 T', { type: 'PING-PONG', p: [50, 45, 55, 90], ret: 70, sync: 1, div: 4 }],
+  ['DUB TAPE ECHO', { type: 'TAPE ECHO', p: [50, 70, 40, 40], ret: 75, sync: 1, div: 3 }], ['WOBBLY TAPE', { type: 'TAPE ECHO', p: [50, 45, 35, 80], ret: 70, sync: 1, div: 5 }],
+  ['SHIMMER', { type: 'SHIMMER', p: [80, 50, 40, 90], ret: 70, sync: 0 }], ['ENSEMBLE', { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
+  ['JET FLANGER', { type: 'FLANGER', p: [20, 70, 60, 40], ret: 60, sync: 0 }], ['SLOW PHASER', { type: 'PHASER', p: [15, 60, 40, 60], ret: 60, sync: 0 }],
+  ['BIT CRUSHER', { type: 'CRUSHER', p: [30, 40, 30, 50], ret: 60, sync: 0 }], ['WARM DRIVE', { type: 'DRIVE', p: [40, 50, 30, 70], ret: 60, sync: 0 }],
+].map(([name, fx]) => ({ name, fx }));
+// insert p: TRANCE GATE [rate (0 1/16, 1 1/8, 2 1/32), depth, smoothness, swing]; CHOPPER [slice (0 1/16 .. 3 1/2), chance, reverse, pitch-down];
+// FILTER [mode (0 low, 1 band, 2 high), cutoff, resonance, rate (an index into SYNCS)]; DRIVE [gain, tone, bite, level]; CRUSHER [bits, rate, drive, tone]; AUTOPAN [rate (SYNCS), depth, shape, phase]
+const bits = s => s.split('').reduce((a, c, i) => a | (c === 'x' ? 1 << i : 0), 0);
+const INSERTS = [
+  ['OFF', { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }],
+  ['GATE 16THS', { type: 'TRANCE GATE', p: [0, 100, 15, 0], steps: bits('xxxxxxxxxxxxxxxx'), mix: 100 }],
+  ['GATE OFFBEAT', { type: 'TRANCE GATE', p: [0, 100, 20, 0], steps: bits('..x...x...x...x.'), mix: 100 }],
+  ['GATE CLASSIC', { type: 'TRANCE GATE', p: [0, 100, 10, 0], steps: bits('x.xx.xx.x.xx.xx.'), mix: 100 }],
+  ['GATE GALLOP', { type: 'TRANCE GATE', p: [0, 100, 10, 0], steps: bits('x.xxx.xxx.xxx.xx'), mix: 100 }],
+  ['GATE STUTTER', { type: 'TRANCE GATE', p: [2, 100, 5, 0], steps: bits('xxxx..xx..x.x.x.'), mix: 100 }],
+  ['GATE SOFT 8THS', { type: 'TRANCE GATE', p: [1, 70, 60, 20], steps: bits('x.x.x.x.x.x.x.x.'), mix: 100 }],
+  ['GATE TRESILLO', { type: 'TRANCE GATE', p: [0, 100, 20, 0], steps: bits('x..x..x.x..x..x.'), mix: 100 }],
+  ['CHOP 16THS', { type: 'CHOPPER', p: [0, 40, 20, 10], steps: 0xFFFF, mix: 100 }],
+  ['CHOP BREAKS', { type: 'CHOPPER', p: [1, 60, 30, 20], steps: 0xFFFF, mix: 100 }],
+  ['CHOP REVERSE', { type: 'CHOPPER', p: [1, 50, 70, 0], steps: 0xFFFF, mix: 100 }],
+  ['CHOP TAPE STOP', { type: 'CHOPPER', p: [2, 30, 10, 60], steps: 0xFFFF, mix: 100 }],
+  ['FILTER SWEEP', { type: 'FILTER', p: [0, 50, 60, 1], steps: 0xFFFF, mix: 100 }],
+  ['FILTER WOBBLE 1/8', { type: 'FILTER', p: [0, 40, 70, 6], steps: 0xFFFF, mix: 100 }],
+  ['BAND PASS 1/4', { type: 'FILTER', p: [1, 60, 50, 5], steps: 0xFFFF, mix: 100 }],
+  ['HIGH PASS BUILD', { type: 'FILTER', p: [2, 20, 30, 2], steps: 0xFFFF, mix: 100 }],
+  ['TAPE DRIVE', { type: 'DRIVE', p: [35, 45, 20, 70], steps: 0xFFFF, mix: 100 }], ['FUZZ', { type: 'DRIVE', p: [90, 60, 80, 60], steps: 0xFFFF, mix: 100 }],
+  ['12 BIT', { type: 'CRUSHER', p: [60, 70, 10, 60], steps: 0xFFFF, mix: 100 }], ['8 BIT', { type: 'CRUSHER', p: [30, 40, 30, 50], steps: 0xFFFF, mix: 100 }],
+  ['AUTOPAN 1/8', { type: 'AUTOPAN', p: [6, 70, 0, 0], steps: 0xFFFF, mix: 100 }], ['AUTOPAN 1 BAR', { type: 'AUTOPAN', p: [3, 90, 0, 0], steps: 0xFFFF, mix: 100 }],
+].map(([name, insert]) => ({ name, insert }));
+const mg = (type, p) => ({ type, on: 1, p });
+const MANGLES = [
+  ['303 ACID', 'MONO', [mg('ACID', { seed: 303, steps: 16, density: 70, slide: 30, accent: 35, range: 1, lock: 1 }), mg('SLIDE', { slide: 25, accent: 30 })]],
+  ['ACID WANDER', 'MONO', [mg('ACID', { seed: 1988, steps: 32, density: 60, slide: 40, accent: 25, range: 2, lock: 0 }), mg('SCALE', { how: 'SNAP' })]],
+  ['EUCLID TRIBE', 'DRUMS', [mg('EUCLID', { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0 }), mg('EUCLID', { steps: 12, hits: 7, rot: 2, note: 3, vel: 80, accent: 3 }),
+    mg('EUCLID', { steps: 7, hits: 3, rot: 0, note: 5, vel: 90, accent: 0 }), mg('EUCLID', { steps: 9, hits: 4, rot: 1, note: 6, vel: 85, accent: 2 }), mg('HUMANIZE', { time: 6, vel: 10 })]],
+  ['EUCLID 3 IN 8', 'DRUMS', [mg('EUCLID', { steps: 8, hits: 3, rot: 0, note: 0, vel: 110, accent: 0 })]],
+  ['EUCLID BELL 5 IN 12', 'DRUMS', [mg('EUCLID', { steps: 12, hits: 5, rot: 0, note: 7, vel: 95, accent: 0 })]],
+  ['POP PROGRESSION I V vi IV', 'POLY', [mg('PROGRESSION', { text: 'I V vi IV', bars: 1, style: 'PAD', low: 52, spread: 1, vel: 85 })]],
+  ['MINOR LOOP i VI III VII', 'POLY', [mg('PROGRESSION', { text: 'i VI III VII', bars: 1, style: 'STAB', low: 55, spread: 0, vel: 90 })]],
+  ['SONG CHORDS OFFBEAT', 'POLY', [mg('PROGRESSION', { text: 'SONG', bars: 1, style: 'OFFBEAT', low: 55, spread: 0, vel: 85 })]],
+  ['SONG CHORDS STRUM', 'POLY', [mg('PROGRESSION', { text: 'SONG', bars: 1, style: 'STRUM', low: 48, spread: 1, vel: 90 }), mg('STRUM', { time: 12, dir: 'ALTERNATE' })]],
+  ['ROOTS ON THE CHORDS', 'MONO', [mg('PROGRESSION', { text: 'SONG', bars: 1, style: 'BLOCK', low: 36, spread: 0, vel: 100 })]],
+  ['ARP 16THS', 'POLY', [mg('ARP', { mode: 'UP', rate: 1, oct: 2, gate: 60, latch: 0 })]],
+  ['ARP UP-DOWN 8THS', 'POLY', [mg('ARP', { mode: 'UP-DOWN', rate: 0, oct: 2, gate: 80, latch: 0 })]],
+  ['ARP RANDOM TRIPLETS', 'POLY', [mg('ARP', { mode: 'RANDOM', rate: 4, oct: 3, gate: 50, latch: 1 }), mg('ECHO', { time: 1, repeats: 2, decay: 50, pitch: 12 })]],
+  ['FOLLOW THE CHORDS', 'POLY', [mg('FOLLOW', { how: 'DEGREE' }), mg('SCALE', { how: 'SNAP' })]],
+  ['THIRDS ABOVE', 'POLY', [mg('HARMONY', { interval: 2, chance: 100 })]],
+  ['SEVENTH CHORDS', 'POLY', [mg('CHORD', { kind: 'SEVENTH', inversion: 0, spread: 0 })]],
+  ['OCTAVE JUMPS', 'MONO', [mg('OCTAVE', { chance: 25, range: 1 })]],
+  ['HUMAN HANDS', 'ALL', [mg('HUMANIZE', { time: 8, vel: 12 }), mg('VELOCITY', { curve: 0, every: 4, random: 10 })]],
+  ['THINNED', 'ALL', [mg('THIN', { chance: 30, keep: 1 })]],
+  ['SNARE ROLLS', 'DRUMS', [mg('ROLL', { chance: 15, count: 3, decay: 30 })]],
+  ['DUB ECHO', 'ALL', [mg('ECHO', { time: 2, repeats: 3, decay: 55, pitch: 0 })]],
+  ['THEME RIVER', 'MONO', [mg('THEME', { text: '1--3-5--4-3-1---' })]],
+  ['THEME FOUR ON THE FLOOR', 'DRUMS', [mg('THEME', { text: 'Kx...x...x...x...H..x...x...x...x.' })]],
+  ['GROOVE HOUSE', 'DRUMS', [mg('GROOVE', { genre: 'HOUSE' })]], ['GROOVE BOSSA', 'DRUMS', [mg('GROOVE', { genre: 'BOSSA' })]],
+  ['DEVELOP EVERY 4', 'ALL', [mg('DEVELOP', { word: 'UP', every: 4, pass: 2 })]], ['DEVELOP SLOW', 'ALL', [mg('DEVELOP', { word: 'SLOW', every: 8, pass: 1 })]],
+].map(([name, tracks, mangles]) => ({ name, tracks, mangles }));
+// grooves: drums on the band lanes (pad K0 S1 C2 H3 O4 T5 R6 B7), the bass in C (36 = C2)
+const lanesTo = (lanes, len) => { const notes = []; Object.entries(lanes).forEach(([k, s]) => s.split('').forEach((c, i) => { if (c !== '.' && i < len) notes.push({ s: i, n: 'KSCHOTRB'.indexOf(k), l: 1, v: c === 'X' ? 120 : k === 'H' ? 80 : 100, p: 100, c: 0, r: 1, o: 0, ...(c === 'X' ? { a: 1 } : {}) }); })); return notes.sort((a, b) => a.s - b.s || a.n - b.n); };
+const bassTo = (spec, len) => spec.map(([s, n, l, g, a]) => ({ s, n: 36 + n, l: l || 1, v: a ? 120 : 100, p: 100, c: 0, r: 1, o: 0, ...(g ? { g: 1 } : {}), ...(a ? { a: 1 } : {}) })).filter(x => x.s < len);
+const GROOVES = [
+  ['808 BOOM-BAP', 'HIP HOP', 90, 58, { K: 'x.........x.x...', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', O: '..............x.' }, [[0, 0, 3], [10, 0, 2], [12, 3, 2], [14, -2, 2]]],
+  ['909 FOUR ON THE FLOOR', 'HOUSE', 124, 50, { K: 'x...x...x...x...', C: '....x.......x...', H: 'xxxxxxxxxxxxxxxx', O: '..x...x...x...x.' }, [[2, 0, 1], [6, 0, 1], [10, 0, 1], [14, 12, 1]]],
+  ['HOUSE PIANO GROOVE', 'HOUSE', 122, 54, { K: 'x...x...x...x...', C: '....x.......x...', O: '..x...x...x...x.', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 2], [3, 0, 1], [6, 7, 1], [8, 0, 2], [11, 10, 1], [14, 12, 1]]],
+  ['TECHNO DRIVE', 'TECHNO', 132, 50, { K: 'x...x...x...x...', H: '..x...x...x...x.', R: '...x..x....x..x.', C: '....x.......x...' }, [[0, 0, 1], [2, 0, 1], [4, 0, 1], [6, 12, 1], [8, 0, 1], [10, 0, 1], [12, 0, 1], [14, 3, 1]]],
+  ['303 ACID LINE', 'ACID', 128, 50, { K: 'x...x...x...x...', H: '..x...x...x...x.', C: '....x.......x...' }, [[0, 0, 1, 0, 1], [2, 12, 1], [3, 0, 1, 1], [4, 3, 1, 0, 1], [6, 0, 2], [8, 7, 1, 0, 1], [9, 10, 1, 1], [10, 12, 1], [12, 0, 1, 0, 1], [14, 15, 2, 1]]],
+  ['BREAKBEAT', 'BREAKS', 130, 52, { K: 'x.x.......x.....', S: '....x..x.x..x..x', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 3], [6, 0, 1], [10, 7, 2], [12, 5, 2]]],
+  ['JUNGLE AMEN', 'JUNGLE', 170, 50, { K: 'x.x.......xx....', S: '....x..x.x..x..x', H: 'x.x.x.x.x.x.x.x.', O: '..............x.' }, [[0, 0, 8], [8, -2, 4], [12, -5, 4]]],
+  ['ELECTRO', 'ELECTRO', 118, 50, { K: 'x.....x...x.....', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', T: '..........x..x..' }, [[0, 0, 1], [3, 0, 1], [6, 0, 1], [8, 7, 1], [10, 0, 1], [13, 10, 1]]],
+  ['DEMBOW', 'REGGAETON', 95, 50, { K: 'x...x...x...x...', S: '...x..x....x..x.', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 3], [6, 0, 2], [8, 0, 3], [14, -2, 2]]],
+  ['AFROBEAT', 'AFROBEAT', 110, 54, { K: 'x.....x...x.....', S: '....x.......x...', H: 'x.xxx.xxx.xxx.xx', O: '..x.......x.....', B: 'x..x..x...x.x...' }, [[0, 0, 2], [3, 0, 1], [6, 10, 1], [8, 7, 2], [11, 10, 1], [14, 12, 1]]],
+  ['ONE DROP', 'REGGAE', 76, 56, { K: '........x.......', R: '........x.......', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 3], [4, 0, 2], [8, 7, 3], [12, 5, 2]]],
+  ['BOSSA NOVA', 'BOSSA', 128, 50, { K: 'x..x x..x x..x x..x'.replace(/ /g, ''), R: 'x..x..x...x..x..', H: 'xxxxxxxxxxxxxxxx' }, [[0, 0, 3], [3, 7, 1], [4, 7, 3], [7, 0, 1], [8, 0, 3], [11, 7, 1], [12, 7, 3], [15, 0, 1]]],
+  ['TRAP', 'TRAP', 140, 50, { K: 'x.........x..x..', S: '........x.......', H: 'x.x.x.x.x.xxx.xx' }, [[0, 0, 8], [10, 0, 3], [13, -2, 3]]],
+  ['DISCO', 'DISCO', 118, 50, { K: 'x...x...x...x...', S: '....x.......x...', O: '..x...x...x...x.', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 1], [2, 12, 1], [4, 0, 1], [6, 12, 1], [8, 5, 1], [10, 17, 1], [12, 7, 1], [14, 19, 1]]],
+  ['FUNK', 'FUNK', 104, 56, { K: 'x.x.......x..x..', S: '....x..x.x..x...', H: 'xxxxxxxxxxxxxxxx', O: '...........x....' }, [[0, 0, 1], [3, 0, 1], [6, 12, 1], [7, 10, 1], [10, 7, 1], [13, 0, 1], [14, 3, 1]]],
+  ['ROCK', 'ROCK', 120, 50, { K: 'x.....x.x.......', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 2], [2, 0, 2], [4, 0, 2], [6, 0, 2], [8, 5, 2], [10, 5, 2], [12, 7, 2], [14, 7, 2]]],
+  ['SHUFFLE BLUES', 'BLUES', 96, 66, { K: 'x.......x.......', S: '....x.......x...', H: 'x..xx..xx..xx..x'.replace(/./g, (c, i) => i % 4 === 0 || i % 4 === 3 ? 'x' : '.') }, [[0, 0, 3], [3, 4, 1], [4, 7, 3], [7, 9, 1], [8, 10, 3], [11, 9, 1], [12, 7, 3], [15, 4, 1]]],
+  ['DUB STEPPERS', 'DUB', 140, 50, { K: 'x...x...x...x...', R: '....x.......x...', H: '..x...x...x...x.' }, [[0, 0, 4], [6, 0, 2], [8, -2, 4], [14, -5, 2]]],
+  ['DRUM AND BASS', 'DRUM+BASS', 174, 50, { K: 'x.........x.....', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.' }, [[0, 0, 6], [10, 0, 4], [14, 3, 2]]],
+  ['NEW WAVE', 'SYNTHPOP', 126, 50, { K: 'x...x...x...x...', S: '....x.......x...', H: 'xxxxxxxxxxxxxxxx' }, [[0, 0, 1], [2, 0, 1], [4, 0, 1], [6, 0, 1], [8, 0, 1], [10, 0, 1], [12, 12, 1], [14, 0, 1]]],
+].map(([name, feel, bpm, swing, lanes, bass]) => ({ name, feel, bpm, swing, drums: { name, len: 16, notes: lanesTo(lanes, 16) }, bass: { name, len: 16, notes: bassTo(bass, 16) } }));
+
+// ======================================================================= write
+fs.mkdirSync(OUT, { recursive: true });
+const w = (f, d) => { fs.writeFileSync(path.join(OUT, f), JSON.stringify(d, null, 0).replace(/\},\{"name"/g, '},\n{"name"')); console.log(f.padEnd(14), d.length); };
+w('patches.json', PATCHES); w('kits.json', KITS); w('fx.json', FX); w('inserts.json', INSERTS); w('mangles.json', MANGLES); w('grooves.json', GROOVES);
+const byCat = {}; PATCHES.forEach(p => byCat[p.cat] = (byCat[p.cat] || 0) + 1); console.log(JSON.stringify(byCat));
