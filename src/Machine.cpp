@@ -101,6 +101,8 @@ Machine::Machine(const Roms& roms, const uint8_t* prg, size_t prgSize) : impl(ne
     desc.roms.basic = range(roms.basic, 0x2000);
     desc.roms.chars = range(roms.chargen, 0x1000);
     c64_init(&m.c64, &desc);
+    kbd_register_key(&m.c64.kbd, keyShift, 7, 1, 0);   // left SHIFT, held like C= or CTRL
+    kbd_register_key(&m.c64.kbd, keyUpArrow, 6, 6, 0); // the ↑ key, next to RESTORE
     setSampleRate(44100);
     setSidModel(true);
 

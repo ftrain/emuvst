@@ -56,10 +56,16 @@ Windows, but those builds haven't been tried.
 
 - Put it on an instrument track and play. All three apps listen on every MIDI
   channel.
-- Click the screen, and your computer keyboard becomes the C64's keyboard:
-  letters, digits, F1–F8, the cursor keys, Return, Home, Backspace (DEL) and
-  Esc (RUN/STOP). In Cynthcart, press Return for help. In SID303 and SID101,
-  F1/F2 or the cursor keys pick a parameter and F3/F4 change its value.
+- Click the C64 keyboard under the screen to type on the C64. Holding the
+  mouse down on a key holds the key, so Cynthcart's piano rows (QWERTY and
+  the numbers) work too. SHIFT, C= and CTRL stay down until you click the next
+  key: C= then F3 is C=+F3.
+- Or click the screen and use your computer keyboard, if your host passes keys
+  to plugins: letters, digits, F1–F8, the cursor keys, Return, Home, Backspace
+  (DEL) and Esc (RUN/STOP).
+- In Cynthcart, press RETURN for a page of its key commands. In SID303 and
+  SID101, F1/F2 or the cursor keys pick a parameter, F3/F4 change its value
+  and C= with F3/F4 changes the preset.
 - The menu at the top right picks the SID chip: the 6581 (original C64) or the
   8580 (later C64C). The SidSynth apps are tuned for the 8580.
 - There's a second SID at $DF00, where a SIDcart II stereo cartridge puts it.
