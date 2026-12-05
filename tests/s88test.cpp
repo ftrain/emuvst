@@ -1,6 +1,10 @@
 // Headless check of the STELLATE 88 engine: load the demo song and the sample library, play it in
 // PATTERN and SONG modes, and check the sound, the speech, chop, capture, MIDI and host sync.
 #include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Mangles.h"
+#include <algorithm>
+#include <set>
+#include <tuple>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -265,6 +269,373 @@ int main() {
                 }
         studio.setSong(demo);
         studio.setTransport(0, 0, 0, -1);
+    }
+
+
+    // ================================================================== STELLATE 88 v2: model, mangles, DSP-88, perform
+    auto parsed = [](const std::string& s) { bool ok = false; return Json::parse(s, &ok); };
+    auto mangle = [](const char* type, std::initializer_list<std::pair<const char*, double>> p, const char* text = nullptr) {
+        Json m = Json::object();
+        m.set("type", type);
+        m.set("on", 1);
+        Json pj = Json::object();
+        for (const auto& kv : p) pj.set(kv.first, kv.second);
+        if (text) pj.set("text", text);
+        m.set("p", pj);
+        return m;
+    };
+    // a song with track t's patterns replaced by one of len steps (notes given), mangles given
+    auto withTrack = [&](int t, int len, Json notes, Json mangles) {
+        Json j = parsed(song);
+        j.set("swing", 50);
+        Json& tr = j.find("tracks")->at(size_t(t));
+        Json pat = Json::object();
+        pat.set("name", "T"); pat.set("len", len); pat.set("notes", notes);
+        Json pats = Json::array(); pats.push(pat);
+        tr.set("patterns", pats); tr.set("cur", 0); tr.set("human", 0); tr.set("groove", 0); tr.set("div", 1);
+        tr.set("mangles", mangles);
+        return j;
+    };
+    auto note = [](int s, int n, int l = 1, int v = 100) { Json x = Json::object(); x.set("s", s); x.set("n", n); x.set("l", l); x.set("v", v); return x; };
+
+    // the parameters: 16 slots x 11 + MASTER, RETURN A-C, STUTTER, STUTTER LEN
+    {
+        bool ok = numParams == 182;
+        Json j = parsed(song);
+        char id[32], nm[32];
+        for (int i = 0; i < numParams && ok; ++i) {
+            const ParamInfo p = paramInfo(i, id, nm);
+            ok = paramIndex(p.id) == i;
+            const float v = std::round((p.min + (p.max - p.min) * 0.37f) * 100) / 100;
+            paramToJson(j, i, v);
+            if (i / TP_COUNT < 8 || i >= P_MASTER) ok = ok && std::fabs(paramFromJson(j, i) - v) < 0.01f;
+            Song s = songFromJson(j);
+            paramToSong(s, i, v);
+            ok = ok && std::fabs(paramFromSong(s, i) - v) < 0.01f;
+        }
+        paramInfo(5, id, nm);
+        std::printf("     %d host parameters; #5 is %s \"%s\"\n", numParams, id, nm);
+        check(ok, "182 host parameters round-trip through the song and its JSON by id");
+    }
+
+    // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
+    {
+        Json j = parsed(song);
+        j.find("tracks")->at(1).set("mode", 2);
+        Json& fx1 = j.find("fx")->at(1);
+        fx1.set("sync", 0); fx1.set("p", parsed("[40, 45, 50, 70]"));
+        Json& fx0 = j.find("fx")->at(0);
+        fx0.set("type", "ECHO"); fx0.set("sync", 1); fx0.set("div", 3);
+        Studio s2;
+        s2.setSong(j.dump());
+        const Json& d = s2.song();
+        const Song S = songFromJson(d);
+        std::printf("     migrated: track 2 mode %d glideMode %d; fx A div %d, fx B sync %d div %d\n", d["tracks"][1]["mode"].integer(), d["tracks"][1]["patch"]["glideMode"].integer(),
+                    d["fx"][0]["div"].integer(), d["fx"][1]["sync"].integer(), d["fx"][1]["div"].integer());
+        check(d["v"].integer() == 2 && d["tracks"][1]["mode"].integer() == MODE_MONO && d["tracks"][1]["patch"]["glideMode"].integer() == 1
+                  && S.tracks[1].mode == MODE_MONO && S.tracks[1].patch.glideMode == 1,
+              "v1 song: LEGATO loads as MONO with glideMode LEGATO");
+        check(d["fx"][0]["div"].integer() == 5 && d["fx"][1]["sync"].integer() == 1 && S.fx[1].sync == 1, "v1 song: echo divisions move to ECHO_SYNC, a free echo time syncs");
+    }
+
+    // the chord track
+    {
+        const auto p = parseProgression("i VI III VII", 9, "MINOR"); // A minor: Am F C G
+        const auto q = parseProgression("Dm7 Bb C/E F#m7b5 I6 V7", 0, "MAJOR");
+        bool ok = p.size() == 4 && p[0].root == 9 && p[0].tones[1] == 3 && p[1].root == 5 && p[1].tones[1] == 4 && p[2].root == 0 && p[3].root == 7;
+        ok = ok && q.size() == 6 && q[0].root == 2 && q[0].n == 4 && q[0].tones[3] == 10 && q[1].root == 10 && q[2].root == 0 && q[2].bass == 4
+             && q[3].root == 6 && q[3].tones[2] == 6 && q[4].root == 0 && q[4].bass == 4 && q[5].root == 7 && q[5].tones[3] == 10;
+        check(ok, "the chord track reads Roman numerals (in the key's scale, inversions) and chord names (slash, m7b5)");
+        Json j = withTrack(2, 32, Json::array(), Json::array());
+        j.find("tracks")->at(2).find("mangles")->push(mangle("PROGRESSION", { { "bars", 1 }, { "style", 0 }, { "low", 48 } }, "Dm7 Bb"));
+        const Song S = songFromJson(j);
+        int len = 0;
+        const Json b = bakePattern(S, 2, 0, len);
+        std::set<int> bar0, bar1;
+        for (const auto& n : b.items()) (n["s"].integer() < 16 ? bar0 : bar1).insert(n["n"].integer() % 12);
+        check(len == 32 && bar0 == std::set<int>({ 2, 5, 9, 0 }) && bar1 == std::set<int>({ 10, 2, 5 }), "PROGRESSION writes the chords' tones, a chord a bar");
+    }
+
+    // EUCLID: hits per cycle, against the bar too
+    {
+        Json j = withTrack(2, 48, Json::array(), Json::array());
+        Json& ms = *j.find("tracks")->at(2).find("mangles");
+        ms.push(mangle("EUCLID", { { "steps", 12 }, { "hits", 7 }, { "note", 60 } }));
+        const Song S = songFromJson(j);
+        int len = 0;
+        const Json b = bakePattern(S, 2, 0, len);
+        int perCycle[4] = {};
+        for (const auto& n : b.items()) perCycle[n["s"].integer() / 12]++;
+        Json j2 = withTrack(0, 16, Json::array(), Json::array());
+        j2.find("tracks")->at(0).find("mangles")->push(mangle("EUCLID", { { "steps", 16 }, { "hits", 5 }, { "note", 38 } }));
+        const Song S2 = songFromJson(j2);
+        const Json b2 = bakePattern(S2, 0, 0, len);
+        bool pad = b2.size() == 5;
+        for (const auto& n : b2.items()) pad = pad && n["n"].integer() == 2;
+        check(b.size() == 28 && perCycle[0] == 7 && perCycle[3] == 7, "EUCLID: 7 hits in every 12 steps, across 48");
+        check(pad, "EUCLID on drums: 5 of 16, on the pad note 38 maps to (pad 3)");
+    }
+
+    // THEME and DEVELOP: the Stellate language
+    {
+        Json j = withTrack(5, 16, Json::array(), Json::array());
+        j.set("key", 0); j.set("scale", "MAJOR");
+        Json& ms = *j.find("tracks")->at(5).find("mangles");
+        ms.push(mangle("THEME", { { "note", 60 }, { "follow", 2 } }, "1-..5-..3-.21-.."));
+        Song S = songFromJson(j);
+        int len = 0;
+        Json b = bakePattern(S, 5, 0, len);
+        std::string got;
+        for (const auto& n : b.items()) got += std::to_string(n["s"].integer()) + ":" + std::to_string(n["n"].integer()) + " ";
+        std::printf("     THEME 1-..5-..3-.21-..: %s\n", got.c_str());
+        bool ok = b.size() == 5 && b[0]["n"].integer() == 60 && b[0]["l"].integer() == 2 && b[1]["n"].integer() == 67 && b[2]["n"].integer() == 64 && b[3]["n"].integer() == 62 && b[4]["s"].integer() == 12;
+        check(ok, "THEME plays degrees, holds and rests");
+        ms.push(mangle("DEVELOP", { { "word", DW_BACKWARDS }, { "every", 1 }, { "on", 1 } }));
+        S = songFromJson(j);
+        b = bakePattern(S, 5, 0, len);
+        check(b.size() == 5 && b[0]["n"].integer() == 60 && b[4]["n"].integer() == 60 && b[4]["s"].integer() == 14, "DEVELOP BACKWARDS plays the bar from its end");
+        ms.at(1).find("p")->set("word", DW_FLIPPED);
+        S = songFromJson(j);
+        b = bakePattern(S, 5, 0, len);
+        check(b.size() == 5 && b[1]["n"].integer() == 53, "DEVELOP FLIPPED turns the theme over about its first note");
+        ms.at(1).find("p")->set("word", DW_UP);
+        ms.at(1).find("p")->set("every", 2);
+        ms.at(1).find("p")->set("on", 2);
+        S = songFromJson(j);
+        b = bakePattern(S, 5, 0, len);
+        check(len == 32 && b.size() == 10 && b[0]["n"].integer() == 60 && b[5]["n"].integer() == 62, "DEVELOP UP on the second bar of two, and a bake covers the cycle");
+    }
+
+    // bake == playback: a pattern through random mangles, baked, and played
+    {
+        Json notes = Json::array();
+        for (int s = 0; s < 16; s += 2) notes.push(note(s, 60 + (s % 5), 1, 90));
+        Json ms = Json::array();
+        ms.push(mangle("EUCLID", { { "steps", 16 }, { "hits", 5 }, { "note", 72 } }));
+        ms.push(mangle("HARMONY", { { "interval", 5 }, { "chance", 50 } }));
+        ms.push(mangle("THIN", { { "chance", 30 }, { "keep", 0 } }));
+        ms.push(mangle("VELOCITY", { { "random", 40 } }));
+        ms.push(mangle("ECHO", { { "time", 2 }, { "repeats", 1 } }));
+        ms.push(mangle("DEVELOP", { { "word", DW_AGAIN }, { "every", 2 }, { "on", 2 } }));
+        Json j = withTrack(2, 32, notes, ms);
+        int len = 0;
+        const Json b = bakePattern(songFromJson(j), 2, 0, len);
+        studio.setSong(j.dump());
+        studio.setTransport(0, 0, 0, -1);
+        std::vector<NoteLogEntry> log;
+        log.reserve(4096);
+        e.noteLog = &log;
+        studio.command({ Command::Play });
+        const int blocks = int(32 * SR * 60 / 104 / 4 / BLOCK) + 2;
+        for (int k = 0; k < blocks; ++k) r.block(e);
+        e.noteLog = nullptr;
+        studio.command({ Command::Stop });
+        for (int k = 0; k < 50; ++k) r.block(e);
+        std::vector<std::tuple<long, int, int>> played, baked;
+        for (const auto& x : log) if (x.t == 2 && x.pos16 >= 0 && x.pos16 < 31.995) played.emplace_back(std::lround(x.pos16 * 100), x.n, x.v);
+        for (const auto& n : b.items()) baked.emplace_back(long(n["s"].integer()) * 100 + n["o"].integer(), n["n"].integer(), n["v"].integer());
+        std::sort(played.begin(), played.end());
+        std::sort(baked.begin(), baked.end());
+        std::printf("     baked %zu notes, played %zu\n", baked.size(), played.size());
+        if (baked != played) {
+            std::printf("     baked: "); for (auto& x : baked) std::printf("%ld/%d/%d ", std::get<0>(x), std::get<1>(x), std::get<2>(x));
+            std::printf("\n     played: "); for (auto& x : played) std::printf("%ld/%d/%d ", std::get<0>(x), std::get<1>(x), std::get<2>(x));
+            std::printf("\n");
+        }
+        check(!baked.empty() && baked == played, "BAKE is what playback plays (EUCLID HARMONY THIN VELOCITY ECHO DEVELOP)");
+    }
+
+    // live notes through the mangles: an ARP on held MIDI notes, a CHORD on a played note
+    {
+        Json ms = Json::array();
+        ms.push(mangle("ARP", { { "mode", 0 }, { "rate", 1 }, { "oct", 1 }, { "gate", 50 } }));
+        Json j = withTrack(5, 16, Json::array(), ms);
+        studio.setSong(j.dump());
+        for (int k = 0; k < 4; ++k) r.block(e);
+        std::vector<NoteLogEntry> log;
+        log.reserve(1024);
+        e.noteLog = &log;
+        MidiEvent on[3] = { { 0, 0x95, 64, 100 }, { 1, 0x95, 60, 100 }, { 2, 0x95, 67, 100 } };
+        r.block(e, on, 3);
+        for (int k = 0; k < int(SR * 60 / 104 * 2 / BLOCK); ++k) r.block(e); // two beats: 8 sixteenths
+        MidiEvent off[3] = { { 0, 0x85, 64, 0 }, { 0, 0x85, 60, 0 }, { 0, 0x85, 67, 0 } };
+        r.block(e, off, 3);
+        const size_t n1 = log.size();
+        for (int k = 0; k < 40; ++k) r.block(e);
+        e.noteLog = nullptr;
+        std::string seq;
+        for (const auto& x : log) seq += std::to_string(x.n) + " ";
+        std::printf("     ARP UP on 64 60 67 (stopped): %s\n", seq.c_str());
+        bool ok = n1 >= 7 && log.size() == n1;
+        // the first note is the one played; then the held notes, up, round and round
+        for (size_t i = 3; i + 1 < n1 && ok; ++i) ok = (log[i].n == 60 && log[i + 1].n == 64) || (log[i].n == 64 && log[i + 1].n == 67) || (log[i].n == 67 && log[i + 1].n == 60);
+        check(ok, "ARP: MIDI notes held play up in order on the step clock, and stop when let go");
+
+        Json ms2 = Json::array();
+        ms2.push(mangle("CHORD", { { "kind", 1 } }));
+        j = withTrack(2, 16, Json::array(), ms2);
+        j.set("key", 0); j.set("scale", "MAJOR");
+        studio.setSong(j.dump());
+        for (int k = 0; k < 4; ++k) r.block(e);
+        log.clear();
+        e.noteLog = &log;
+        MidiEvent c1 { 0, 0x92, 62, 100 }, c2 { 0, 0x82, 62, 0 };
+        r.block(e, &c1, 1);
+        r.block(e);
+        const Status stOn = e.status();
+        r.block(e, &c2, 1);
+        e.noteLog = nullptr;
+        std::set<int> got;
+        for (const auto& x : log) got.insert(x.n);
+        check(got == std::set<int>({ 62, 65, 69, 72 }) && stOn.pool[2] > 0, "CHORD on a live MIDI note: Dm7 in C major");
+        for (int k = 0; k < 100; ++k) r.block(e);
+        check(e.status().pool[2] == 0 || e.status().activity[2][0] < 0.2f, "... and the chord's notes end with the key");
+    }
+
+    // the DSP-88 inserts: every one sounds, stays finite; the trance gate gates
+    {
+        const char* names[] = { "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN" };
+        for (int k = 0; k < 6; ++k) {
+            Json j = withTrack(3, 16, Json::array(), Json::array());
+            Json& tr = j.find("tracks")->at(3);
+            Json pats = Json::array();
+            Json pat = Json::object(); pat.set("name", "HOLD"); pat.set("len", 16);
+            Json ns = Json::array(); ns.push(note(0, 50, 16, 100)); ns.push(note(0, 57, 16, 100));
+            pat.set("notes", ns);
+            pats.push(pat);
+            tr.set("patterns", pats);
+            Json ins = Json::object();
+            ins.set("type", names[k]);
+            ins.set("p", k == 0 ? parsed("[0, 100, 10, 0]") : k == 1 ? parsed("[1, 100, 50, 30]") : parsed("[50, 50, 50, 50]"));
+            ins.set("steps", 0x5555);
+            ins.set("mix", 100);
+            tr.set("insert", ins);
+            for (int t = 0; t < 8; ++t) if (t != 3) j.find("tracks")->at(size_t(t)).set("mute", 1);
+            Json fx = j["fx"];
+            for (auto& f : j.find("fx")->items()) f.set("ret", 0);
+            studio.setSong(j.dump());
+            studio.setTransport(0, 0, 0, -1);
+            studio.command({ Command::Play });
+            r.reset();
+            // the gate: level on the even sixteenths against the odd ones
+            double on = 0, offs = 0;
+            const double sps = SR * 60 / 104 / 4;
+            long sample = 0;
+            for (int b = 0; b < int(SR * 4 / BLOCK); ++b) {
+                r.block(e);
+                for (int i = 0; i < BLOCK; ++i, ++sample) {
+                    const double st = double(sample) / sps;
+                    if (st < 8) continue;
+                    const double fr = st - std::floor(st);
+                    const double a = std::fabs(r.tr[6][size_t(i)]) + std::fabs(r.tr[7][size_t(i)]);
+                    if (fr > 0.2 && fr < 0.6) ((long(st) % 2 == 0) ? on : offs) += a;
+                }
+            }
+            char what[96];
+            std::snprintf(what, sizeof what, "insert %s: sounds, finite (peak %.3f)", names[k], r.trackPeak[3]);
+            check(r.nonFinite == 0 && r.trackPeak[3] > 0.01, what);
+            if (k == 0) {
+                std::printf("     trance gate 0x5555: open steps %.1f, closed %.1f\n", on, offs);
+                check(on > offs * 20, "TRANCE GATE: its closed steps are silent");
+            }
+            studio.command({ Command::Stop });
+            for (int b = 0; b < 100; ++b) r.block(e);
+        }
+    }
+
+    // perform: a ramp over 1 BAR in musical time, at the host's tempo
+    {
+        studio.setSong(song);
+        for (int b = 0; b < 4; ++b) r.block(e);
+        for (int pass = 0; pass < 2; ++pass) {
+            const double bpmH = pass ? 60 : 120;
+            e.setHostClock(false, bpmH, 0); // the host stopped: its tempo, our free clock
+            const int target = paramIndex("t3_level");
+            Command c { Command::Ramp, target, 3 }; // 1 BAR
+            const float from = e.current()->song.tracks[2].level, to = 0.f;
+            c.x = to;
+            studio.command(c);
+            const double barSecs = 4 * 60 / bpmH;
+            int blocks = int(barSecs / 2 * SR / BLOCK);
+            for (int b = 0; b < blocks; ++b) { r.block(e); studio.idle(); }
+            const float half = e.current()->song.tracks[2].level;
+            for (int b = 0; b < blocks + 4; ++b) { r.block(e); studio.idle(); }
+            const float end = e.current()->song.tracks[2].level;
+            std::printf("     ramp T3 LEVEL over 1 BAR at %.0f bpm: %.1f at half a bar, %.1f after; song says %.1f\n", bpmH, half, end, studio.song()["tracks"][2]["level"].num());
+            check(std::fabs(half - (from + to) / 2) < 8 && end == to && studio.song()["tracks"][2]["level"].num() == to,
+                  pass ? "ramp: 1 BAR at 60 bpm takes 4 s" : "ramp: 1 BAR at 120 bpm takes 2 s, and lands in the song");
+            studio.setSong(song);
+            for (int b = 0; b < 4; ++b) r.block(e);
+        }
+        // STEP lands on the next sixteenth
+        e.setHostClock(false, 120, 0);
+        Command c { Command::Ramp, paramIndex("t1_cutoff"), 1 };
+        c.x = 20;
+        studio.command(c);
+        r.block(e);
+        const float before = e.current()->song.tracks[0].patch.cut;
+        for (int b = 0; b < int(SR * 0.125 / BLOCK) + 2; ++b) r.block(e);
+        check(before != 20 && e.current()->song.tracks[0].patch.cut == 20, "ramp STEP: the value lands on the next sixteenth");
+        e.clearHostClock();
+    }
+
+    // the master stutter
+    {
+        studio.setSong(song);
+        studio.setTransport(0, 0, 0, -1);
+        studio.command({ Command::Play });
+        for (int b = 0; b < 200; ++b) r.block(e);
+        Command c { Command::Stutter, 1, 2 };
+        c.x = 1;
+        studio.command(c);
+        r.reset();
+        for (int b = 0; b < 200; ++b) r.block(e);
+        const bool st1 = e.status().stutter;
+        studio.command({ Command::Stutter, 0, 2 });
+        for (int b = 0; b < 20; ++b) r.block(e);
+        check(st1 && r.nonFinite == 0 && r.mainPeak > 0.05 && !e.status().stutter, "STUTTER: repeats while held, finite, and lets go");
+        studio.command({ Command::Stop });
+        for (int b = 0; b < 100; ++b) r.block(e);
+    }
+
+    // more tracks: a song of 12, MIDI channel 12 plays track 12
+    {
+        Json j = parsed(song);
+        Json& tracks = *j.find("tracks");
+        for (int t = 8; t < 12; ++t) {
+            Json tr = tracks.at(2);
+            tr.set("name", "EXTRA " + std::to_string(t + 1));
+            tr.set("midiCh", t + 1);
+            tracks.push(tr);
+        }
+        studio.setSong(j.dump());
+        studio.setTransport(0, 0, 0, -1);
+        studio.command({ Command::Play });
+        r.reset();
+        for (int b = 0; b < 300; ++b) r.block(e);
+        const Status st = e.status();
+        MidiEvent on { 0, 0x9B, 60, 100 }, off { 0, 0x8B, 60, 0 };
+        e.follow = false;
+        r.block(e, &on, 1);
+        const int poolAfter = e.status().pool[11];
+        r.block(e, &off, 1);
+        e.follow = true;
+        bool parsedOk = songFromJson(j).nTracks == 12;
+        std::printf("     12 tracks: parsed %d, status %d, track 11 peak %.4f, pool on ch 12 %d\n", songFromJson(j).nTracks, st.nTracks, r.trackPeak[10], poolAfter);
+        check(parsedOk && st.nTracks == 12 && r.trackPeak[10] > 1e-3 && poolAfter > 0, "a song of 12 tracks plays all of them, MIDI channel 12 to track 12");
+        check(parsed(studio.statusJson(false))["meters"].size() == 13, "status: a meter per track, then the master");
+        studio.command({ Command::Stop });
+        for (int b = 0; b < 100; ++b) r.block(e);
+        studio.setSong(song);
+    }
+
+    // the mangle table: every mangle's parameters in range, and the JSON the screen builds from
+    {
+        bool ok = true;
+        for (int i = 0; i < MG_COUNT; ++i)
+            for (int k = 0; k < MANGLES[i].np; ++k) ok = ok && MANGLES[i].p[k].def >= MANGLES[i].p[k].min && MANGLES[i].p[k].def <= MANGLES[i].p[k].max;
+        const Json t = parsed(manglesTableJson());
+        check(ok && t.size() == size_t(MG_COUNT) && t[2]["name"].str() == "ARP" && t[2]["params"][0]["list"].size() == 6, "the MANGLES table is complete and self-describing");
     }
 
     // the song document round-trips through JSON

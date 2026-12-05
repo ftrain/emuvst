@@ -43,7 +43,7 @@ void Engine::runRamps(int n) {
         }
         if (done) {
             r.on = false;
-            if (i < numParams) { params[i] = v; paramSet[i] = true; }
+            if (i < numParams && paramSet[i]) params[i] = v; // the host overlay follows (the host is told by the message thread)
         }
     }
 }
