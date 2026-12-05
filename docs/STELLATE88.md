@@ -421,3 +421,10 @@ pointer changes to a bullseye and i click on the target."*
 - The operator page shows each operator first as one simple card: its kind as a coloured icon, its one most
   important control (the wave, the sample, the table, the word, the drum), its level and its envelope. The rest of
   its controls open under MORE. The algorithm is shown as a small picture you click to choose from all twelve.
+
+### Three inserts
+
+Paul: *"Let me have up to three inserts."* `track.inserts` is a list of 0 to 3 inserts in series (`{type, p, steps, mix,
+on}`), before the level and sends; a v2 song's single `insert` migrates to a list of one. Paul: *"Don't make the mix
+panels wider based on the number. Just leave blank space on the right."* Mixer strips and perform columns have a fixed
+width; fewer tracks leave blank space on the right.
