@@ -145,6 +145,31 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
   - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
   - in WebAssembly: about 20%.
 
+### STELLATE 88.app (native, macOS)
+
+The third host, beside the plugin and the browser: the machine of spec 13 as a Mac app. An SDL3 window shows the
+VDP-88's 1024 x 640 framebuffer at whole-number scales (nearest-neighbour, letterboxed, retina-correct), the engine
+plays on SDL3's audio at 48 kHz, CoreMIDI keyboards play it, and the screen is DMAOS's own JavaScript (`ui/`)
+running in QuickJS-ng (MIT) against a small shim (`src/machine/js/host.js`).
+
+```sh
+brew install sdl3                                   # QuickJS-ng and stb come by FetchContent
+cmake -B build -DCMAKE_BUILD_TYPE=Release           # S88_NATIVE is ON on macOS when SDL3 is found
+cmake --build build --target STELLATE88_Native STELLATE88_Native_resources
+open "build/STELLATE 88.app"
+ctest --test-dir build -R s88native                 # headless: RIVER plays 2 s; every page, keys, undo, floppies
+```
+
+- Double-click a floppy PNG (or drop one on the window, or File > Open Floppy) to open its song.
+- Songs and presets live in `~/Music/STELLATE 88/` (as the plugin's); localStorage in
+  `~/Library/Application Support/STELLATE 88/`.
+- Cmd+F (or Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels.
+- Headless: `"build/STELLATE 88.app/Contents/MacOS/STELLATE 88" --headless --script x.s88 --shot out.png [--wav out.wav]`
+  runs DMAOS in machine time and dumps the framebuffer; the script language is at the top of `src/machine/main.cpp`
+  (`tests/native/*.s88` are examples).
+- The fonts are baked to bitmaps (`tools/bake_fonts.sh`, checked in as `src/machine/Fonts88Data.inc`); the icon is
+  `tools/make_icon.py`. `-DS88_NATIVE=OFF` leaves the app out.
+
 ### Use it in Ableton Live
 
 - **Transport:** put STELLATE 88 on a MIDI track. Its sequencer follows Live's
@@ -262,6 +287,7 @@ This repository's code is MIT-licensed. A built EmuVST also contains JUCE
 (AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
 a whole is covered by AGPLv3. A built STELLATE 88 contains JUCE but not reSID; its
 samples are CC0 (VCSL, FreePats) and MIT (FluidR3 GM), and its font is under the SIL Open Font License.
+STELLATE 88.app contains no JUCE: SDL3 (zlib), QuickJS-ng (MIT) and stb (MIT / public domain).
 
 A built EmuVST also embeds the Commodore 64 ROMs (still under copyright) and
 Cynthcart (licensed for personal use only). That's why the build downloads

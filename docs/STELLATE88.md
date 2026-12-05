@@ -802,3 +802,78 @@ serialise its state (save states, rewind, crash reports).
 3. **The 68000s**: Moira (MIT) cores; DMAOS ported page by page to a ROM built with m68k-elf-gcc, the command-graph
    fuzzer checking the ROM against the JavaScript DMAOS; then the sequencer ROM on CPU B.
 4. Optional: the machine as a libretro core (RetroArch's shaders, run-ahead, rewind).
+
+### 13.4 Stage 1 as built (2026-12-05)
+
+STELLATE 88.app runs: DMAOS's JavaScript, unmodified but for two small host-neutral changes (below), boots on CPU A in
+QuickJS-ng, draws every page through the VDP-88 at 60 Hz, plays RIVER through the engine on SDL3's audio, and takes the
+mouse, the keys, a trackpad's scroll and CoreMIDI. CMake target `STELLATE88_Native` (option `S88_NATIVE`, on by default
+on a Mac with SDL3); README "STELLATE 88.app" has the build.
+
+![The native app: RIVER on the NOTES page, the VDP-88's framebuffer](native/river.png)
+
+| device | file | as built |
+|---|---|---|
+| scheduler, `Device` | `src/machine/Scheduler.*` | machine time in ns; runs the device furthest behind, 1 ms slices; `serialize` and `saveState` are the shape, empty |
+| CPU A | `CpuA.*`, `js/host.js` | QuickJS-ng 0.10.1; loads `host.js`, then `model.js`, `bridge.js`, `stellate.js` and the `OS` list read from `ui/index.html`; interrupts: vblank (rAF), the status page, input |
+| CPU B (SEQ-88) | `Seq88.*` | the command port: `call(cmd, argsJson)`, FDC-88's commands first, then `Studio::call`; posts `statusJson` 30 times a second (and runs `Studio::idle`) |
+| VDP-88 | `Vdp88.*`, `Fonts88.*` | 1024x640 8 bpp, 256 x 12-bit palette (DMAOS loads `G.PALETTE` into it at boot) with a 4,096-entry inverse table; off-screen surfaces with a 1-bit mask; blitter: fill, rect runs, clip, pattern, copy (nearest), glyph runs, alpha through the palette, Bresenham lines, coverage, and the pixel rule (`pxLines`, `pxFillPoly`, `pxDisc`, `pxRing`: gfx.js's algorithms in C++, the same pixels) |
+| sound chips | `Snd88.*` | the engine; live: an SDL3 audio stream, 48 kHz, 256-frame blocks, MIDI from a lock-free ring; headless: exactly the samples machine time covers |
+| FDC-88 | `Fdc88.*`, `platform/mac/MacHost.mm` | the platform commands by the plugin's names (songs, presets, exportFile, importFile, importSample) on `~/Music/STELLATE 88/` (`S88_HOME` overrides); NSOpenPanel/NSSavePanel; AudioToolbox decodes imported audio |
+| IO-88 | `Io88.*`, `main.cpp` | timestamped key, pointer and wheel events (SDL3 to DOM `key`/`code`/`clientX`); a pointer carries its id, type (mouse, touch, pen), primary flag, pressure and tilt, from SDL3's mouse, finger (direct touch only; a trackpad stays a mouse) and pen events, and the shim makes them PointerEvents of that `pointerType` (DMAOS follows the primary one); CoreMIDI (UMP MIDI 1.0) straight to the chips |
+
+**Platform-neutral core, ready for an iPad** (Paul, 2026-12-05: iOS later, conceptually the same machine). Everything
+in `src/machine/` but `platform/` is portable C++17 on SDL3, QuickJS, stb and zlib: no AppKit, no Cocoa, no CoreAudio.
+The platform layer is `src/machine/platform/Host.h` (folders, dialogs, decoding audio, the menu bar, MIDI in), with
+`platform/mac/` (MacHost.mm, Info.plist, the icon) and `platform/generic/` (no dialogs, for a headless Linux build);
+a `platform/ios/` (UIDocumentPicker, the app's Documents folder, CoreMIDI) sits beside them without touching the core.
+Audio goes only through SDL3's audio stream (`Snd88`). Every read-only file is found by one function,
+`host::resourcePath(rel)` (the bundle's Resources, else the source tree). Touch and pencil already flow through the
+IO-88 and the shim (`tap` and `pen` in the headless script exercise them). On an iPad the window code (`main.cpp`) is
+the same SDL3; the menu bar becomes DMAOS's own menus.
+
+**The window** (`main.cpp`): the largest whole-number scale that fits in the display's pixels (a 2x retina display
+opens 2048x1280 px or more), nearest-neighbour, letterboxed in black; the host cursor hides over the screen (DMAOS
+draws its own). Cmd+F and Cmd+Ctrl+F toggle fullscreen, Cmd+1/2/3 size the window. The menu bar: File (New Song,
+Open Floppy, Disk Box, Save, Export Floppy), Edit (Undo, Redo: DMAOS's `edit.undo`/`edit.redo`), View (scales,
+fullscreen). Floppy PNGs are a document type (double-click, or drop on the window). Machine time follows the clock
+and skips ahead after a stall (a modal dialog) rather than racing.
+
+**Headless** (`--headless --script x.s88 --shot out.png --wav out.wav`): the same machine in machine time, driven by a
+line script (pointer, keys, typing, pages, menu items, JavaScript, floppies, shots, `expect-*`). ctest `s88native`
+loads RIVER, plays 2 s and checks the screen (at least 24 colours) and the sound (RMS); `s88native_pages` clicks every
+page tab, renames and undoes by Cmd+Z, redoes from the menu, plays the qwerty piano, exports a floppy and opens it
+again, saves into the disk box, and checks DMAOS reported no errors.
+
+**Fonts**: `tools/bake_fonts.sh` (fontTools makes Pixelify Sans's weight-700 instance; `tools/fontbake.cpp` rasterises
+with stb_truetype at the design sizes, thresholded at half coverage) writes `src/machine/Fonts88Data.inc`: Departure
+Mono 11 and 22, Silkscreen 8 and 16, Pixelify Sans Bold 16, every glyph each font has. Advances are kept in 1/64 px, so
+`measureText` matches the browser's widths.
+
+**The shim** (`js/host.js`) is what DMAOS touches and no more: `window`/`document` (one screen canvas, little canvases,
+inert elements), a canvas-2D subset (fillRect, rect paths filled or clipped, save/restore, setTransform, globalAlpha,
+fillStyle colours and patterns, font/fillText/measureText, drawImage, createPattern), `Image` (PNG via stb_image),
+timers and rAF on machine time, `performance.now`, `localStorage` (a JSON file), `fetch` of `ui/`'s files,
+TextEncoder/Decoder, atob/btoa, Blob/Response/Compression- and DecompressionStream (zlib), console, and the backend:
+`window.S88Web` with the browser backend's interface, its calls going synchronously to the command port.
+Strokes, arcs and getImageData are absent (DMAOS draws none; a use is logged once).
+
+**Changes to shared files**: `ui/os/gfx.js`: when `window.S88Blitter` exists and one logical pixel is one device
+pixel, `G.line`/`poly`/`dots`/`fillPoly`/`disc`/`ring` hand the shape to it (browsers and the plugin never have it).
+In QuickJS the JavaScript rasteriser took a second a frame on TABLE. `ui/os/views/v-band.js`: the star map's layout
+(an n-squared repulsion over 516 genres) is kept while the genre list is the same, instead of being redone every frame
+because the composer hands out a fresh copy of its list; 170 ms a frame in QuickJS, a few ms in V8.
+`ui/os/views/v-files.js`: INIT TRACK and INIT ALL PATTERNS no longer read `song.clips`, which a version 3 song does not
+have (the command-graph walk hit it now and then, depending on timing). `node tests/ui/run.js` passes, 55 of 55.
+
+![TABLE: the cube through the VDP-88's pixel rule](native/table.png) ![BAND: the star map](native/band.png)
+
+**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, BAND 17),
+so the screen runs at 60 Hz; the engine runs on its own thread.
+
+**Gaps**: DMAOS follows one pointer (no multi-touch gestures yet; pressure and tilt reach it but nothing uses them);
+save states and rewind are stubs (stage 2); CPU B is the engine's sequencer behind the port, not a device
+with its own clock; the native screen is not yet compared pixel for pixel with the browser's (the browser antialiases
+its outline fonts; the VDP-88's are exact); the shim answers `getImageData` with blank pixels; text input is by key
+events (no IME); MIDI out and host clock sync are not wired; the app is not signed or notarised.
+
