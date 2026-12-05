@@ -1014,14 +1014,16 @@ void Engine::handleMidi(const MidiEvent& e) {
     for (int i = 0; i < nt; ++i) {
         const int t = targets[i];
         TrackRt& rt = trk[size_t(t)];
+        // drum pads from a keyboard or Drum Rack start at C1 (36), not at note 0 as in engine.js
+        const int note = cur->song.tracks[size_t(t)].mode == MODE_DRUMS ? imod(e.d1 - 36, 8) : e.d1;
         if (type == 0x90 && e.d2 > 0) {
-            rt.sustained[e.d1 & 127] = false;
-            liveNoteOn(t, e.d1, e.d2);
+            rt.sustained[note] = false;
+            liveNoteOn(t, note, e.d2);
         } else if (type == 0x80 || type == 0x90) {
             if (rt.sustain) { // the key is up: its length is recorded now, the sound waits for the pedal
-                rt.sustained[e.d1 & 127] = true;
-                recordOff(t, e.d1);
-            } else liveNoteOff(t, e.d1);
+                rt.sustained[note] = true;
+                recordOff(t, note);
+            } else liveNoteOff(t, note);
         } else if (type == 0xE0) {
             rt.bend = float(((e.d2 << 7) | e.d1) - 8192) / 8192.f * 2;
         } else if (type == 0xB0) {
