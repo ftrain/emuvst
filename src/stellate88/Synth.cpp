@@ -806,8 +806,9 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                         case OP_TABLE: { // trilinear: the frames around the point, each band-limited
                             const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
                             const Corners& c = tc[k];
-                            w = 0;
-                            for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q];
+                            if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
+                            else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; } // (a row: two frames)
+                            else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
                             break;
                         }
                         default:
