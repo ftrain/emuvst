@@ -10,7 +10,8 @@
 // A genre and four one-bar themes (drums, bass, keys, lead) become a song: a form of sections, the chord changes,
 // and in every bar each member playing its theme the way the section asks (the words: THEME AGAIN GROWS LANDS
 // CARRIES UP SLOW HEAD FLIPPED ANSWER PADS PEDAL WALKS EIGHTHS RINGS CHUGS PICKS FILL HATS BUSIER HALF RIDE STOPS ...).
-// The result is an ordinary version 2 song: the chord track (song.prog), a pattern per section per member (the same
+// The result is an ordinary version 3 song: a scene per section (a repeated section a ghost of its scene), its chord
+// sequence (song.progs, one per kind of section), a pattern per section per member (the same
 // pattern used again where the music repeats), the clips in the arranger, a scene per section, the tempo, swing, key
 // and scale, and the sounds (each genre sound mapped to a preset in ui/presets/). song.band keeps the source: the
 // genre, themes, form and chords, so a member can be added later (addMember) from any genre.
@@ -793,56 +794,113 @@ function trackFor(song, want, m) {
   if (want === 'new' || want == null || want >= song.tracks.length) { if (song.tracks.length >= MAX_TRACKS) return -1; return newTrack(song, { name: ['DRUMS', 'BASS', 'KEYS', 'LEAD'][m] }); }
   return want;
 }
-// write member m's bars (for the sections whose index is in which) as patterns and clips on track t
+// write member m's bars as a pattern per section on track t (for the sections whose index is in which): the shortest
+// stretch the section repeats (a bar, two, four ... up to 256 steps), the same pattern for the same music. Returns the
+// pattern index per section (-1: the member rests there).
 function writeMember(song, K, form, t, bars, which, namePre) {
-  const tr = song.tracks[t], BN = K.BN, odd34 = K.meter === '34';
-  const arrBar = b => odd34 ? b * 3 / 4 : b;
+  const tr = song.tracks[t], BN = K.BN, out = form.secs.map(() => -1);
   const keyOf = (notes, len) => len + ':' + JSON.stringify(notes);
   const known = new Map(tr.patterns.map((p, i) => [keyOf(p.notes, p.len), i]));
-  const firstPat = {};
   form.secs.forEach((s, si) => {
     if (which && !which(si)) return;
-    for (let c0 = 0; c0 < s.bars; c0 += 4) {
-      const nb = Math.min(4, s.bars - c0), chunk = [];
-      for (let k = 0; k < nb; ++k) chunk.push(bars[s.start + c0 + k] || []);
-      if (chunk.every(b => !b.length)) continue;
-      const sig = chunk.map(b => JSON.stringify(b.map(x => [x.s, x.n, x.l, x.v, x.r, x.g, x.a])));
-      let per = nb; for (const p of [1, 2]) if (nb % p === 0 && sig.every((x, i) => x === sig[i % p])) { per = p; break; }
-      if (odd34 && (nb * 3) % 4) per = nb;
-      if (chunk.slice(0, per).some(b => b.some(x => x.s + x.l > BN))) per = nb;  // (a note ringing over: the whole stretch)
-      const len = per * BN, notes = [];
-      for (let k = 0; k < per; ++k) chunk[k].forEach(x => {
-        const n = { s: k * BN + x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - k * BN - x.s)), v: x.v | 0 || 90, p: 100, c: 0, r: x.r || 1, o: 0 };
-        if (x.g) n.g = 1; if (x.a) n.a = 1;
-        notes.push(n);
-      });
-      notes.sort((a, b) => a.s - b.s || a.n - b.n);
-      const key = keyOf(notes, len);
-      let p = known.get(key);
-      if (p == null) {
-        const nm = (namePre ? namePre + ' ' : '') + s.role + (form.secs.filter(x => x.role === s.role).length > 1 ? ' ' + (s.nth + 1) : '') + (s.bars > 4 ? '/' + (c0 / 4 + 1) : '');
-        tr.patterns.push({ name: nm.slice(0, 16), len, notes, lane: { dst: 0, vals: Array(len).fill(-1) } });
-        p = tr.patterns.length - 1; known.set(key, p);
-      }
-      if (firstPat[si] == null) firstPat[si] = p;
-      const bar = arrBar(s.start + c0), clen = odd34 ? nb * 3 / 4 : nb;
-      const merge = song.clips.find(c => c.t === t && c.p === p && c.bar + c.len === bar);
-      if (merge && Number.isInteger(clen)) merge.len += clen;
-      else song.clips.push({ t, bar: Math.floor(bar), p, len: Math.max(1, Math.round(clen)) });
+    const chunk = [];
+    for (let k = 0; k < s.bars; ++k) chunk.push(bars[s.start + k] || []);
+    if (chunk.every(b => !b.length)) return;
+    const sig = chunk.map(b => JSON.stringify(b.map(x => [x.s, x.n, x.l, x.v, x.r, x.g, x.a])));
+    let per = s.bars;
+    for (let q = 1; q < s.bars; ++q) {
+      if (s.bars % q || q * BN > 256) continue;
+      if (!sig.every((x, i) => x === sig[i % q])) continue;
+      if (chunk.slice(0, q).some((b, k) => b.some(x => k * BN + x.s + x.l > q * BN))) continue; // (a note ringing over the end)
+      per = q; break;
     }
+    per = Math.max(1, Math.min(per, Math.floor(256 / BN)));
+    const len = per * BN, notes = [];
+    for (let k = 0; k < per; ++k) chunk[k].forEach(x => {
+      const n = { s: k * BN + x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - k * BN - x.s)), v: x.v | 0 || 90, p: 100, c: 0, r: x.r || 1, o: 0 };
+      if (x.g) n.g = 1; if (x.a) n.a = 1;
+      notes.push(n);
+    });
+    notes.sort((a, b) => a.s - b.s || a.n - b.n);
+    const key = keyOf(notes, len);
+    let pi = known.get(key);
+    if (pi == null) {
+      const nm = (namePre ? namePre + ' ' : '') + s.role + (form.secs.filter(x => x.role === s.role).length > 1 ? ' ' + (s.nth + 1) : '');
+      tr.patterns.push({ name: nm.slice(0, 16), len, notes, mangles: [], lanes: [] });
+      pi = tr.patterns.length - 1; known.set(key, pi);
+    }
+    out[si] = pi;
   });
-  return firstPat;
+  return out;
 }
-function scenesFor(song, form, firsts, prevScenes) {
+// a chord of the harmony (a degree of the mode, as numeral() spells it) as a version 3 chord
+function chordOf(mode, chord, d, dom, beats) {
+  const r0 = mode[d], third = mod(mode[(d + 2) % 7] - r0, 12), fifth = mod(mode[(d + 4) % 7] - r0, 12);
+  const minor = third !== 4, sev = dom || chord === 'SEVENS' || chord === 'JAZZ' || chord === 'DOM7', nine = !dom && chord === 'NINE';
+  let q = dom ? '7' : fifth === 6 ? (sev ? 'M7B5' : 'DIM') : fifth === 8 ? 'AUG' : nine ? (minor ? 'MIN9' : '9') : sev ? (minor ? 'M7' : '7') : minor ? 'MIN' : 'MAJ';
+  return { deg: dom || !minor ? ROMAN[d] : ROMAN[d].toLowerCase(), q, inv: 0, beats };
+}
+// the chord sequences: one per kind of section (its own harmony), the lifted ones transposed; returns {progs, ofSec}
+function progsOf(K, form, H, lift) {
+  const beatsPerBar = K.BN * (K.meter === '128' ? 4 / 3 : 1) / 4, progs = [], byKey = new Map(), ofSec = [];
+  form.secs.forEach((s, si) => {
+    const chords = [];
+    const push = c => { const last = chords[chords.length - 1]; if (last && last.deg === c.deg && last.q === c.q) last.beats += c.beats; else chords.push(c); };
+    for (let b = s.start; b < s.start + s.bars; ++b) {
+      const h = H[b] || H[0];
+      if (h.split) { push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar / 2)); push(chordOf(s.gx.mode, s.gx.chord, h.r2, false, beatsPerBar / 2)); }
+      else push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar));
+    }
+    const tr = lift && s.start >= lift.bar ? lift.by : 0;
+    if (tr) chords.forEach(c => { c.tr = tr; });
+    // the shortest repeating stretch of it (a 4-chord loop, not 16 bars of it)
+    let n = chords.length;
+    const same = (a, b) => a.deg === b.deg && a.q === b.q && a.beats === b.beats;
+    for (let q = 1; q < chords.length; ++q) if (chords.length % q === 0 && chords.every((c, i) => same(c, chords[i % q]))) { n = q; break; }
+    const seq = chords.slice(0, n);
+    if (seq.length === 1) seq[0].beats = beatsPerBar; // (one chord all through: a bar of it, looped)
+    const key = JSON.stringify(seq);
+    if (!byKey.has(key)) {
+      const sameRole = form.secs.filter(x => x.role === s.role).length > 1 && progs.some(p => p.role === s.role);
+      const id = 'P' + (progs.length + 1);
+      progs.push({ id, name: (s.role + (sameRole ? ' ' + (progs.filter(p => p.role === s.role).length + 1) : '') + (tr ? ' +' + tr : '')).slice(0, 16), chords: seq, role: s.role });
+      byKey.set(key, id);
+    }
+    ofSec[si] = byKey.get(key);
+  });
+  progs.forEach(p => { delete p.role; });
+  return { progs, ofSec };
+}
+// the song's scenes and sections from each track's pattern per section: a scene per section, a repeated section (the
+// same patterns over the same chords) a ghost of the first; sections in arranger bars
+function scenesAndSections(song, K, form, perTrack, ofSec) {
   const COL = { INTRO: 'SKY', VERSE: 'GREEN', CHORUS: 'ORANGE', BRIDGE: 'PURPLE', BUILD: 'YELLOW', DROP: 'RED', BREAK: 'TEAL', HEAD: 'GREEN', SOLO: 'PINK', TAG: 'SKY', OUTRO: 'SKY' };
-  const n = song.tracks.length;
-  return form.secs.map((s, si) => {
-    const old = prevScenes && prevScenes[si];
-    const sc = { name: (s.label || (s.role + (form.secs.filter(x => x.role === s.role).length > 1 ? ' ' + (s.nth + 1) : ''))).slice(0, 16),
-      pats: Array(n).fill(0), on: Array(n).fill(0), color: COL[s.role] || 'GREEN' };
-    if (old) for (let t = 0; t < n; ++t) { sc.pats[t] = (old.pats || [])[t] || 0; sc.on[t] = (old.on || [])[t] || 0; }
-    for (const [t, f] of firsts) if (f[si] != null) { sc.pats[t] = f[si]; sc.on[t] = 1; } else if (!old) sc.on[t] = 0;
-    return sc;
+  const n = song.tracks.length, scenes = [], sections = [], byKey = new Map();
+  const stepsPerBar = K.BN * (K.meter === '128' ? 4 / 3 : 1);
+  form.secs.forEach((s, si) => {
+    const pats = Array.from({ length: n }, (_, t) => perTrack.has(t) ? perTrack.get(t)[si] : -1);
+    const key = JSON.stringify(pats) + '|' + ofSec[si];
+    if (!byKey.has(key)) {
+      const id = 'S' + (scenes.length + 1);
+      scenes.push({ id, name: (s.label || (s.role + (form.secs.filter(x => x.role === s.role).length > 1 ? ' ' + (s.nth + 1) : ''))).slice(0, 16), color: COL[s.role] || 'GREEN', pats, prog: ofSec[si] });
+      byKey.set(key, id);
+    }
+    sections.push({ scene: byKey.get(key), bars: Math.max(1, Math.round(s.bars * stepsPerBar / 16)) });
+  });
+  song.scenes = scenes; song.sections = sections;
+}
+// what the band leaves in song v3: no clips, loop or single chord track
+function finishV3(out) {
+  out.v = 3;
+  delete out.clips; delete out.loop; delete out.prog; delete out.curScene;
+  out.tracks.forEach(tr => {
+    const mg = tr.mangles || [];
+    (tr.patterns || []).forEach(p => { // (dress puts a member's mangles on the track: they go onto each of its patterns)
+      p.mangles = (p.mangles || []).concat(mg.filter(m => !(p.mangles || []).some(x => x.type === m.type)).map(m => JSON.parse(JSON.stringify(m))));
+      if (!p.lanes) p.lanes = []; delete p.lane;
+    });
+    delete tr.mangles; delete tr.insert;
+    if (!tr.inserts) tr.inserts = [];
   });
 }
 // a member's sound, mix and colour (the genre's per-member colour: insert, sends, LFO, pan)
@@ -892,13 +950,6 @@ function liftOf(gx, form, seed) {
   if (gx.plan !== 'SONG' || gx.flags.has('SQUARE') || !pk || pk.role !== 'CHORUS' || !coin(r, 40)) return null;
   return { bar: pk.start, by: coin(r, 70) ? 2 : 1 };
 }
-// the lift as the chord track's key change (song.prog.lift, in arranger bars), so FOLLOW, THEME and PROGRESSION tracks
-// (and anything else on the chord track) go up with the band
-function liftProg(prog, lift, K) {
-  if (lift) prog.lift = [{ bar: K.meter === '34' ? Math.floor(lift.bar * 3 / 4) : lift.bar, semis: lift.by }];
-  else delete prog.lift;
-  return prog;
-}
 function applyLift(bars, lift, members, rangeOf) {
   for (const m of members) for (let b = lift.bar; b < bars[m].length; ++b) if (bars[m][b]) { bars[m][b].forEach(x => x.n += lift.by); foldBar(bars[m][b], rangeOf(m)); }
 }
@@ -907,16 +958,6 @@ function keepBand(song, K, form, H, extra) {
     form: form.secs.map(s => ({ role: s.role, start: s.start, bars: s.bars, nth: s.nth, solo: s.solo, level: s.level, stop: s.stop || null, fill: !!s.fill, bend: s.bend || null, genre: s.gx.name, cyc: s.cyc })),
     harm: H.map(h => [h.r, h.r2, h.lean ? 1 : 0]),
     chords: H.map(h => h.pc.join('.') + (h.split ? '|' + h.pc2.join('.') : '')) }, song.band || {}, extra || {});
-}
-function progOf(song, K, form, H) {
-  const songBars = Math.ceil(K.meter === '34' ? form.total * 3 / 4 : form.total), per = [];
-  for (let b = 0; b < songBars; ++b) {
-    const cb = clamp(K.meter === '34' ? Math.floor(b * 4 / 3) : b, 0, form.total - 1), h = H[cb];
-    const s = form.secs.find((x, i) => cb >= x.start && (i + 1 >= form.secs.length || cb < form.secs[i + 1].start)) || form.secs[0];
-    per.push(numeral(s.gx.mode, s.gx.chord, h.r, h.lean));
-  }
-  let period = per.length; for (let p = 1; p < per.length; ++p) if (per.length % p === 0 && per.every((x, i) => x === per[i % p])) { period = p; break; }
-  return { prog: { text: per.slice(0, period).join(' '), bars: 1 }, songBars };
 }
 function fxFor(g) {
   const n = g.name + ' ' + g.family, amb = /AMBIENT|DRONE|NEW AGE|DREAM|SHOEGAZE|CHORALE|GREGORIAN|ORGANUM|HYMN|REQUIEM/.test(n);
@@ -1052,6 +1093,8 @@ function chantCompose(K, gx, seed) {
 }
 
 // ======================================================================= build, addMember, buildPath
+// a whole new song for the genre: its band (exactly), their sounds, mix and effects, its tempo, key and mode, the
+// scenes, sections and chord sequences. Nothing of `song` is kept (the sample library is not the song's).
 B.build = (song, o) => {
   o = o || {};
   const g = B.genre(o.genre);
@@ -1065,31 +1108,29 @@ B.build = (song, o) => {
   const res = ch ? ch.res : composer(K, form, H, seed)([0, 1, 2, 3]);
   const lift = ch ? null : liftOf(gx, form, seed);
   if (lift) applyLift(res.bars, lift, [1, 2, 3], m => B.rangeFor(B.soundFor(g, m), m));
-  const out = song ? clone(song) : B.initSong(0);
-  out.v = 2; out.tracks = out.tracks || [];
-  // the band's tracks: those asked for, else found by name, else new; a member with nothing to play gets none
-  const asked = o.members || (song ? B.defaultMembers(out) : [null, null, null, null]);
-  const members = [-1, -1, -1, -1];
+  const out = B.initSong(0);
+  out.tables = [];
+  const members = [-1, -1, -1, -1], perTrack = new Map();
   for (let m = 0; m < 4; ++m) {
-    const plays = res.bars[m].some(b => b && b.length);
-    if (!plays || asked[m] === -1) continue;
-    members[m] = trackFor(out, asked[m], m);
+    if (!res.bars[m].some(b => b && b.length)) continue;
+    const t = newTrack(out, { name: ['DRUMS', 'BASS', 'KEYS', 'LEAD'][m] });
+    members[m] = t;
+    const tr = out.tracks[t]; tr.patterns = []; tr.cur = 0; tr.div = g.meter === '128' ? 3 : 1;
+    perTrack.set(t, writeMember(out, K, form, t, res.bars[m]));
+    dress(out, t, m, g, gx, o);
+    if (ch) tr.lyric = ch.lyrics[m];
+    tr.cur = Math.max(0, perTrack.get(t).find(p => p >= 0) || 0);
   }
-  members.forEach(t => { if (t >= 0) { const tr = out.tracks[t]; tr.patterns = []; tr.cur = 0; tr.div = g.meter === '128' ? 3 : 1; } });
-  out.clips = (out.clips || []).filter(c => !members.includes(c.t));
-  const firsts = [];
-  members.forEach((t, m) => { if (t >= 0) { firsts.push([t, writeMember(out, K, form, t, res.bars[m])]); dress(out, t, m, g, gx, o); if (ch) out.tracks[t].lyric = ch.lyrics[m]; } });
-  out.tracks.forEach((tr, t) => { if (!members.includes(t)) tr.mute = tr.mute || 0; });
-  out.clips.sort((a, b) => a.bar - b.bar || a.t - b.t);
-  out.scenes = scenesFor(out, form, firsts, null);
-  const { prog, songBars } = progOf(out, K, form, H);
-  out.prog = liftProg(prog, lift, K); out.loop = [0, songBars];
+  const { progs, ofSec } = progsOf(K, form, H, lift);
+  out.progs = progs;
+  scenesAndSections(out, K, form, perTrack, ofSec);
   out.bpm = g.bpm; out.swing = clamp(50 + Math.round(gx.swing / 4), 50, 75); out.swingDiv = gx.walk || g.plan === 'HEAD' || g.plan === 'BLUES' || g.meter === '128' ? 8 : 16;
   out.key = K.key; out.scale = SCALE_NAME[gx.modeName] || 'MINOR';
-  out.name = (o.name || g.name).toUpperCase().slice(0, 16);
+  out.name = (o.name || (g.name + ' ' + (seed % 100))).toUpperCase().slice(0, 16);
   out.fx = fxFor(g);
   out.band = null;
   keepBand(out, K, form, H, Object.assign({ genre: g.name, themes: gx.texts, members, seed, words: res.words, lift }, ch ? { text: ch.text } : {}));
+  finishV3(out);
   return out;
 };
 
@@ -1111,13 +1152,16 @@ function fromBand(song) {
   H.forEach((h, i) => { const n = H[i + 1] || H[0]; h.rn = n.r; h.pcn = n.pc; });
   return { K, form, H };
 }
-// the notes a track plays, bar by bar of the band's song (to listen to)
+// the notes a track plays, bar by bar of the band's song (to listen to): its pattern in each section's scene, looped
 function barsOfTrack(song, K, t) {
   const out = [], BN = K.BN;
   if (t == null || t < 0 || !song.tracks[t]) return out;
-  (song.clips || []).filter(c => c.t === t).forEach(c => {
-    const pat = song.tracks[t].patterns[c.p]; if (!pat) return;
-    const start = (K.meter === '34' ? c.bar * 16 / 12 : c.bar) * BN, steps = (K.meter === '34' ? c.len * 16 / 12 : c.len) * BN;
+  const form = (song.band && song.band.form) || [];
+  (song.sections || []).forEach((sec, si) => {
+    const sc = (song.scenes || []).find(x => x.id === sec.scene), f = form[si];
+    if (!sc || !f) return;
+    const pat = song.tracks[t].patterns[(sc.pats || [])[t]]; if (!pat) return;
+    const start = f.start * BN, steps = f.bars * BN;
     for (let o = 0; o < steps; o += pat.len) pat.notes.forEach(n => {
       if (o + n.s >= steps) return;
       const abs = start + o + n.s, bar = Math.floor(abs / BN);
@@ -1167,11 +1211,16 @@ B.addMember = (song, o) => {
   if (t < 0) throw new Error('no room for another track (16 at most)');
   const tr = out.tracks[t];
   tr.patterns = []; tr.cur = 0; tr.div = K.meter === '128' ? 3 : 1;
-  out.clips = out.clips.filter(c => c.t !== t);
-  const first = writeMember(out, K, form2, t, res.bars[m]);
+  const mine = writeMember(out, K, form2, t, res.bars[m]);
   dress(out, t, m, g, gx, o);
-  out.clips.sort((a, b) => a.bar - b.bar || a.t - b.t);
-  out.scenes = scenesFor(out, form, [[t, first]], out.scenes);
+  tr.cur = Math.max(0, mine.find(p => p >= 0) || 0);
+  // every track's pattern per section (from the scenes the sections play), the new one's in: the scenes made again
+  const perTrack = new Map(), ofSec = [];
+  (out.sections || []).forEach((sec, si) => { const sc = (out.scenes || []).find(x => x.id === sec.scene) || {}; ofSec[si] = sc.prog; });
+  for (let u = 0; u < out.tracks.length; ++u)
+    perTrack.set(u, u === t ? mine : (out.sections || []).map(sec => { const sc = (out.scenes || []).find(x => x.id === sec.scene); return sc && sc.pats && sc.pats[u] != null ? sc.pats[u] : -1; }));
+  scenesAndSections(out, K, form, perTrack, ofSec);
+  finishV3(out);
   out.band.members = (out.band.members || [-1, -1, -1, -1]).slice();
   out.band.added = (out.band.added || []).concat([{ role: ['drums', 'bass', 'keys', 'lead'][m], genre: g.name, track: t, seed }]);
   if (out.band.members[m] < 0 || o.replace) out.band.members[m] = t;
@@ -1206,11 +1255,10 @@ B.buildPath = (song, o) => {
   form.secs.forEach((s, i) => { if (i + 1 < form.secs.length && form.secs[i + 1].gx !== s.gx) s.fill = true; });
   const H = harmonise(K, form, seed);
   const res = composer(K, form, H, seed)([0, 1, 2, 3]);
-  const out = song ? clone(song) : B.initSong(0);
-  out.v = 2; out.tracks = out.tracks || [];
-  out.clips = []; out.tracks.forEach(tr => { tr.patterns = []; tr.cur = 0; });
+  const out = B.initSong(0);
+  out.tables = [];
   // a track per member per sound: the sounds change as the path goes
-  const firsts = [], members = [-1, -1, -1, -1], trackOf = {};
+  const perTrack = new Map(), members = [-1, -1, -1, -1], trackOf = {};
   for (let m = 0; m < 4; ++m) {
     const bySound = new Map();
     form.secs.forEach((s, si) => { const snd = B.soundFor(s.gx.g, m); if (!bySound.has(snd)) bySound.set(snd, []); bySound.get(snd).push(si); });
@@ -1222,27 +1270,30 @@ B.buildPath = (song, o) => {
       if (members[m] < 0) members[m] = t;
       out.tracks[t].div = K.meter === '128' ? 3 : 1;
       const set = new Set(sis);
-      firsts.push([t, writeMember(out, K, form, t, res.bars[m], si => set.has(si))]);
+      const mine = writeMember(out, K, form, t, res.bars[m], si => set.has(si)), had = perTrack.get(t);
+      perTrack.set(t, had ? had.map((p, si) => p >= 0 ? p : mine[si]) : mine);
       const s0 = form.secs[sis[0]];
       dress(out, t, m, s0.gx.g, s0.gx, o);
       out.tracks[t].name = (m === 0 ? 'DRUMS' : out.tracks[t].name).slice(0, 8) + ' ' + (bySound.size > 1 ? s0.gx.name.slice(0, 7) : '');
       out.tracks[t].name = out.tracks[t].name.trim().slice(0, 16);
     }
   }
-  out.clips.sort((a, b) => a.bar - b.bar || a.t - b.t);
-  out.scenes = scenesFor(out, form, firsts, null);
-  const { prog, songBars } = progOf(out, K, form, H);
-  out.prog = prog; out.loop = [0, songBars];
+  const { progs, ofSec } = progsOf(K, form, H, null);
+  out.progs = progs;
+  out.tracks.forEach((tr, t) => { const pt = perTrack.get(t); tr.cur = pt ? Math.max(0, pt.find(p => p >= 0) || 0) : 0; });
+  scenesAndSections(out, K, form, perTrack, ofSec);
   // the tempo map (song.tempo: [{ bar, bpm }], arranger bars): each genre's own tempo from its first section
   out.bpm = g0.bpm;
   out.tempo = [];
-  form.secs.forEach(s => { const bar = K.meter === '34' ? Math.floor(s.start * 3 / 4) : s.start; if (!out.tempo.length || out.tempo[out.tempo.length - 1].bpm !== s.gx.g.bpm) out.tempo.push({ bar, bpm: s.gx.g.bpm }); });
+  let at = 0;
+  form.secs.forEach((s, si) => { if (!out.tempo.length || out.tempo[out.tempo.length - 1].bpm !== s.gx.g.bpm) out.tempo.push({ bar: at, bpm: s.gx.g.bpm }); at += out.sections[si].bars; });
   out.swing = clamp(50 + Math.round(gx0.swing / 4), 50, 75); out.swingDiv = 16;
   out.key = K.key; out.scale = SCALE_NAME[gx0.modeName] || 'MINOR';
   out.name = (o.name || names.map(n => n.split(' ')[0]).join('>')).slice(0, 16);
   out.fx = fxFor(g0); out.band = null;
   keepBand(out, K, form, H, { genre: g0.name, path: names, themes: gx0.texts, members, seed, words: res.words,
     tempi: form.secs.map(s => s.gx.g.bpm) });
+  finishV3(out);
   return out;
 };
 
@@ -1256,7 +1307,7 @@ B.describe = (song, bars, from) => {
   const nm = n => NOTE[mod(n, 12)] + (Math.floor(n / 12) - 1);
   const lines = ['# ' + (b.path ? b.path.join(' > ') : b.genre) + '  (' + song.bpm + ' BPM, ' + NOTE[song.key] + ' ' + song.scale + ', ' + (b.meter === '44' ? '4/4' : b.meter === '34' ? '3/4' : '12/8') + ', swing ' + song.swing + ', seed ' + b.seed + ')',
     'form: ' + b.form.map(f => f.role + ' ' + f.bars + (f.stop ? ' (' + f.stop + ')' : '') + (f.genre && b.path ? ' [' + f.genre + ']' : '')).join(', ') + '  = ' + b.bars + ' bars',
-    b.text ? 'text: ' + b.text.ant.join(' / ') + ' // ' + b.text.ps.map(p => p.replace(' |', ' *')).join(' / ') : 'themes: ' + (b.themes || []).join('  |  '), 'prog: ' + song.prog.text.split(' ').slice(0, 16).join(' '),
+    b.text ? 'text: ' + b.text.ant.join(' / ') + ' // ' + b.text.ps.map(p => p.replace(' |', ' *')).join(' / ') : 'themes: ' + (b.themes || []).join('  |  '), 'progs: ' + (song.progs || []).map(p => p.name + ' ' + p.chords.map(c => c.deg + (c.q && !['MAJ', 'MIN'].includes(c.q) ? c.q.toLowerCase() : '') + (c.beats !== 4 ? '(' + c.beats + ')' : '')).join(' ')).join(' | '),
     'sounds: ' + [0, 1, 2, 3].map(m => b.members[m] >= 0 ? song.tracks[b.members[m]].name + '=' + song.tracks[b.members[m]].sound : '-').join(', ')];
   const per = [0, 1, 2, 3].map(m => barsOfTrack(song, K, b.members[m]));
   if (b0) lines.length = 0, lines.push('  ...from bar ' + (b0 + 1) + ' (' + (b.form.find(f => f.start === b0) || {}).role + '):');
@@ -1278,12 +1329,12 @@ B.describe = (song, bars, from) => {
 // ======================================================================= an empty song to build into
 B.initTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'][i % 8],
   mode: 0, patch: null, kit: null, lyric: '', level: 80, pan: 0, sends: [0, 0, 0], mute: 0, solo: 0,
-  patterns: [{ name: 'A', len: 16, notes: [], lane: { dst: 0, vals: Array(16).fill(-1) } }], cur: 0, div: 1, groove: 0, human: 0, midiCh: i + 1,
-  inserts: [], mangles: [] }, o);
-B.initSong = n => ({ v: 2, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
-  tracks: Array.from({ length: n == null ? 4 : n }, (_, i) => B.initTrack(i)), clips: [], loop: [0, 4], scenes: [], fx: [
+  patterns: [{ name: 'A', len: 16, notes: [], mangles: [], lanes: [] }], cur: 0, div: 1, groove: 0, human: 0, midiCh: i + 1,
+  inserts: [] }, o);
+B.initSong = n => ({ v: 3, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
+  tracks: Array.from({ length: n == null ? 4 : n }, (_, i) => B.initTrack(i)), scenes: [], sections: [], progs: [], fx: [
     { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [50, 40, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
-  prog: { text: 'i', bars: 1 }, perform: { smooth: 'STEP' }, tables: [] });
+  perform: { smooth: 'STEP' }, tables: [] });
 B.defaultMembers = song => {
   const T = song.tracks || [], used = [];
   const find = re => { const i = T.findIndex((t, k) => re.test(t.name || '') && !used.includes(k)); if (i >= 0) used.push(i); return i >= 0 ? i : 'new'; };

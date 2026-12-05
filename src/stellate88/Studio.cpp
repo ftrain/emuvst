@@ -83,43 +83,59 @@ void Studio::setTransport(int m, int r, int me, int q) {
 }
 
 bool Studio::launchScene(int i) {
-    Json* scenes = doc.find("scenes");
-    Json* tracks = doc.find("tracks");
-    if (scenes == nullptr || tracks == nullptr || i < 0 || size_t(i) >= scenes->size()) return false;
-    const Json sc = scenes->at(size_t(i));
-    const int n = std::min(int(tracks->size()), numTracks);
-    Command c { Command::LaunchScene, i };
-    int setMask = 0, before = 0;
-    for (int t = 0; t < numTracks; ++t) {
-        c.pats[t] = int8_t(t < n && sc["pats"][size_t(t)].isNumber() ? std::clamp(sc["pats"][size_t(t)].integer(0), 0, 127) : -1);
-        if (t < n && sc["on"][size_t(t)].isNumber()) {
-            setMask |= 1 << t;
-            if (tracks->at(size_t(t))["mute"].integer(0)) before |= 1 << t;
-        }
-    }
-    c.b = before;
-    c.c = setMask;
-    eng->command(c); // first: the engine holds the old mutes until the bar, whatever snapshot it has
+    const Json* scenes = doc.find("scenes");
+    if (scenes == nullptr || i < 0 || size_t(i) >= scenes->size()) return false;
+    eng->command({ Command::LoopScene, i }); // the engine's own snapshot has the scene: from the bar, then it loops
     const bool playing = eng->status().playing;
-    for (int t = 0; t < n; ++t) {
-        Json& tr = tracks->at(size_t(t));
-        if (setMask & (1 << t)) tr.set("mute", sc["on"][size_t(t)].integer(1) ? 0 : 1);
-        if (!playing && c.pats[t] >= 0) tr.set("cur", int(c.pats[t]));
+    if (!playing) { // stopped: the song's current patterns are the scene's now
+        Json* tracks = doc.find("tracks");
+        const Json& sc = (*scenes)[size_t(i)];
+        for (size_t t = 0; tracks != nullptr && t < tracks->size(); ++t)
+            if (sc["pats"][t].integer(-1) >= 0) tracks->at(t).set("cur", sc["pats"][t].integer(0));
     }
-    doc.set("curScene", i);
-    mode = 0; // a scene plays patterns: the engine leaves SONG at the bar
+    doc.set("curScene", (*scenes)[size_t(i)]["id"]);
+    mode = 0;
     publish();
     return true;
 }
 
-Json Studio::bake(int t, int p) {
+Json Studio::render(int t, int p, int bars) {
     Json out = Json::object();
     if (!doc.isObject()) return out;
     const Song s = songFromJson(doc);
     int len = 16;
-    out.set("notes", bakePattern(s, t, p, len));
+    out.set("notes", renderPattern(s, t, p, bars, -1, len));
     out.set("len", len);
     return out;
+}
+
+Json Studio::recordLane(int t, int p, const Json& dst, const Json& vals, const Json& play) {
+    const Json& pat = doc["tracks"][size_t(std::max(0, t))]["patterns"][size_t(std::max(0, p))];
+    if (!pat.isObject() || t < 0 || p < 0) return Json();
+    Json lane = Json::object();
+    lane.set("dst", dst);
+    Json v = Json::array();
+    const int len = std::clamp(pat["len"].integer(16), 1, 256);
+    for (int i = 0; i < len; ++i) v.push(vals[size_t(i)].isNumber() ? std::clamp(vals[size_t(i)].integer(-1), -1, 127) : -1);
+    lane.set("vals", v);
+    const std::string pl = play.str("LOOP");
+    lane.set("play", pl == "ONCE" || pl == "PINGPONG" ? pl : std::string("LOOP"));
+    lane.set("on", 1);
+    Json path = Json::array();
+    path.push("tracks"); path.push(t); path.push("patterns"); path.push(p); path.push("lanes");
+    Json op = Json::object();
+    const Json& lanes = pat["lanes"];
+    for (size_t k = 0; k < lanes.size(); ++k)
+        if (lanes[k]["dst"].dump() == dst.dump()) {
+            path.push(int(k));
+            op.set("op", "set"); op.set("path", path); op.set("value", lane);
+            return op;
+        }
+    op.set("op", "splice"); op.set("path", path); op.set("at", int(lanes.size())); op.set("n", 0);
+    Json items = Json::array();
+    items.push(lane);
+    op.set("items", items);
+    return op;
 }
 
 // ---------------------------------------------------------------- recording
@@ -310,6 +326,9 @@ std::string Studio::statusJson(bool withTape) const {
         o += '['; num(s.tablePos[t][0]); o += ','; num(s.tablePos[t][1]); o += ','; num(s.tablePos[t][2]); o += ']';
     }
     o += "],\"scenePending\":"; num(s.scenePending);
+    o += ",\"section\":"; num(s.section);
+    o += ",\"scene\":"; num(s.scene);
+    o += ",\"loopScene\":"; o += s.mode == 0 ? "true" : "false";
     o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
     o += ",\"reduction\":"; num(s.reduction);
     o += ",\"speechNow\":{\"k\":";

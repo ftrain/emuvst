@@ -44,6 +44,20 @@ void Engine::runCommand(const Command& c) {
     case Command::Ramp: ramp(c.a, c.x, c.b); break;
     case Command::Stutter: stutter(c.a != 0, c.b, c.x); break;
     case Command::ClearLive: clearLive(); break;
+    case Command::Locate: locate(c.a); break;
+    case Command::LoopScene: if (c.a >= 0) launchScene(c.a); else loopScene(c.b != 0); break;
+    case Command::MotionBegin:
+        if (c.a >= 0 && c.a < numPerformTargets) { Motion& m = motions[c.a]; m.on = false; m.ready = false; m.n = std::clamp(c.c, 0, 64); m.play = std::clamp(c.b, 0, 2); }
+        break;
+    case Command::MotionPoint:
+        if (c.a >= 0 && c.a < numPerformTargets && c.b >= 0 && c.b < 64) { Motion& m = motions[c.a]; m.t[c.b] = float(c.c) / 1000; m.v[c.b] = c.x; }
+        break;
+    case Command::MotionGo:
+        if (c.a >= 0 && c.a < numPerformTargets && motions[c.a].n > 0) { Motion& m = motions[c.a]; m.on = true; m.t0 = clock16(); ramps[c.a].on = false; }
+        break;
+    case Command::MotionStop:
+        for (int i = 0; i < numPerformTargets; ++i) if (c.a < 0 || c.a == i) motions[i].on = false;
+        break;
     }
 }
 
@@ -92,9 +106,14 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 inserts[t][k].process(tr.inserts[size_t(k)], L, R, n, clk, k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k)));
         const bool muted = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
         float sends[numFx];
-        for (int k = 0; k < numFx; ++k)
-            sends[k] = clampf(tr.sends[k] + (rt.laneNow >= 0 && rt.laneDst == 10 + k ? float(rt.laneNow - 64) : 0), 0, 100) / 100;
-        strips[t].process(L, R, tr.level, tr.pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
+        // a lane on LEVEL, PAN or a send writes it (0..127 over its range), shifted by a perform move from the song's own
+        for (int k = 0; k < numFx; ++k) {
+            const float lv = rt.lane[LD_SENDA + k];
+            sends[k] = clampf(lv >= 0 ? lv / 127 * 100 + tr.sends[k] - tr.baseSends[k] : tr.sends[k], 0, 100) / 100;
+        }
+        const float level = rt.lane[LD_LEVEL] >= 0 ? rt.lane[LD_LEVEL] / 127 * 100 + tr.level - tr.baseLevel : tr.level;
+        const float pan = rt.lane[LD_PAN] >= 0 ? rt.lane[LD_PAN] / 127 * 200 - 100 + tr.pan - tr.basePan : tr.pan;
+        strips[t].process(L, R, level, pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
         peaks[t] = strips[t].peak;
     }
     float* fl = fxOut.data();
@@ -192,6 +211,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     const double sps = s16();
     const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
     runRamps(n);
+    runMotions(n);
     smoothBlock(n);
     arpTicks(n);
     int nd = 0;
@@ -203,7 +223,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -241,9 +261,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         case ev::ON: noteOn(e.t, e.note, e.vel, e.flags); break;
         case ev::OFF: noteOff(e.t, e.note); break;
         case ev::STEP:
-            rt.laneDst = e.type >> 3;
-            rt.laneNow = e.vel != 255 ? int(e.vel) : (rt.laneDst ? rt.laneNow : -1);
-            rt.playStep = e.note;
+            rt.playStep = e.pat >= 0 ? e.local : -1;
+            applyLanes(e.t, e.pat, e.local, e.pass);
             break;
         case ev::BEAT:
             if (e.note && rs.state == 1) { rs.state = 2; rs.len = 0; recStartAt = pos; }
@@ -305,6 +324,12 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.mode = mode;
     st.bpm = bpm;
     st.scenePending = scenePending;
+    {
+        long into = 0;
+        const long bar = long(std::floor((playing ? pos16 : double(startBar) * 16) / 16 + 1e-9));
+        st.section = mode == 1 ? S.sectionAt(bar, into) : -1;
+        st.scene = st.section >= 0 ? S.sections[size_t(st.section)].scene : mode == 0 ? loopSceneIdx : -1;
+    }
     const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
     st.posSteps = playing ? (mode == 1 ? std::fmod(pos16, loopLen) : pos16) : 0;
     st.bar = int(std::floor(st.posSteps / 16));

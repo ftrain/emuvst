@@ -1,4 +1,6 @@
 #include "Model.h"
+#include "Mangles.h"
+#include <cstdlib>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -162,19 +164,54 @@ NoteEv noteFrom(const Json& j) {
     return n;
 }
 
-Pattern patternFrom(const Json& j) {
+// a lane's destination: a name (LANE_DST_NAMES), "m<i>.<param>", {mangle: i, param: id or index}, or a number
+bool laneDstFrom(const Json& d, const std::vector<MangleDef>& mangles, LaneDef& l) {
+    auto mangleParam = [&](int mi, const Json& pid, const std::string& pname) {
+        if (mi < 0 || mi >= int(mangles.size())) return false;
+        const MangleInfo& info = MANGLES[std::clamp(mangles[size_t(mi)].type, 0, MG_COUNT - 1)];
+        int k = -1;
+        if (pid.isNumber()) k = pid.integer(-1);
+        else for (int q = 0; q < info.np; ++q) if (pname == info.p[q].id) k = q;
+        if (k < 0 || k >= info.np) return false;
+        l.dst = LD_MANGLE; l.mangle = mi; l.mparam = k;
+        return true;
+    };
+    if (d.isObject()) return mangleParam(d["mangle"].integer(-1), d["param"], d["param"].str(""));
+    if (d.isNumber()) { const int k = d.integer(0); if (k <= LD_NONE || k >= LD_MANGLE) return false; l.dst = k; return true; }
+    const std::string n = d.str("");
+    if (n.size() > 1 && n[0] == 'm' && std::isdigit((unsigned char)n[1])) {
+        const size_t dot = n.find('.');
+        if (dot == std::string::npos) return false;
+        return mangleParam(std::atoi(n.c_str() + 1), Json(), n.substr(dot + 1));
+    }
+    for (int k = 1; k < LD_MANGLE; ++k) if (n == LANE_DST_NAMES[k]) { l.dst = k; return true; }
+    return false;
+}
+
+Pattern patternFrom(const Json& j, int key, const std::string& scale) {
     Pattern p;
     p.name = j["name"].str("A");
     p.len = std::clamp(inum(j, "len", 16), 1, 256);
     for (const auto& n : j["notes"].items()) {
         NoteEv e = noteFrom(n);
-        if (e.s >= 0 && e.s < p.len) p.notes.push_back(e);
+        if (e.s >= 0 && e.s < p.len && p.notes.size() < 4096) p.notes.push_back(e);
     }
-    const Json& lane = j["lane"];
-    p.lane.dst = lane.isObject() ? inum(lane, "dst", 0) : 0;
-    p.lane.vals.assign(size_t(p.len), -1);
-    if (lane.isObject())
-        for (size_t i = 0; i < lane["vals"].size() && i < size_t(p.len); ++i) p.lane.vals[i] = lane["vals"][i].integer(-1);
+    for (const auto& mj : j["mangles"].items()) {
+        if (p.mangles.size() >= size_t(maxMangles)) break;
+        MangleDef m;
+        if (mangleFromJson(mj, key, scale, m)) p.mangles.push_back(std::move(m));
+    }
+    for (const auto& lj : j["lanes"].items()) {
+        if (!lj.isObject() || p.lanes.size() >= 32) continue;
+        LaneDef l;
+        if (!laneDstFrom(lj["dst"], p.mangles, l)) continue;
+        const std::string play = lj["play"].isString() ? lj["play"].str() : "";
+        l.play = play == "ONCE" ? LP_ONCE : play == "PINGPONG" || play == "PING-PONG" ? LP_PINGPONG : lj["play"].isNumber() ? std::clamp(lj["play"].integer(0), 0, 2) : LP_LOOP;
+        l.on = inum(lj, "on", 1) ? 1 : 0;
+        l.vals.assign(size_t(p.len), -1);
+        for (size_t i = 0; i < lj["vals"].size() && i < size_t(p.len); ++i) l.vals[i] = std::clamp(lj["vals"][i].integer(-1), -1, 127);
+        p.lanes.push_back(std::move(l));
+    }
     return p;
 }
 
@@ -294,16 +331,17 @@ int fxTypeIndex(const std::string& name) {
     return FX_OFF;
 }
 
-Song songFromJson(const Json& j) {
+Song songFromJson(const Json& j0) {
     Song s;
+    const Json migrated = migrateSong(j0); // versions 1 and 2 as 3
+    const Json& j = migrated;
     s.name = j["name"].str("SONG");
-    const int version = j["v"].integer(1);
+    const int version = 3;
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;
     s.key = ((j["key"].integer(0) % 12) + 12) % 12;
     s.scale = j["scale"].str("MAJOR");
-    const bool v1 = j["v"].integer(1) < 2;
     s.nTracks = std::clamp(int(j["tracks"].size()), 1, numTracks);
     for (int t = 0; t < numTracks; ++t) {
         Track& tr = s.tracks[size_t(t)];
@@ -329,8 +367,8 @@ Song songFromJson(const Json& j) {
         for (int k = 0; k < 3; ++k) tr.sends[k] = float(tj["sends"][size_t(k)].num(0));
         tr.mute = inum(tj, "mute", 0);
         tr.solo = inum(tj, "solo", 0);
-        for (const auto& pj : tj["patterns"].items()) tr.patterns.push_back(patternFrom(pj));
-        if (tr.patterns.empty()) { Pattern p; p.name = "A"; p.lane.vals.assign(16, -1); tr.patterns.push_back(p); }
+        for (const auto& pj : tj["patterns"].items()) { if (tr.patterns.size() >= 256) break; tr.patterns.push_back(patternFrom(pj, s.key, s.scale)); }
+        if (tr.patterns.empty()) { Pattern p; p.name = "A"; tr.patterns.push_back(p); }
         tr.cur = std::clamp(inum(tj, "cur", 0), 0, int(tr.patterns.size()) - 1);
         tr.div = std::clamp(inum(tj, "div", 1), 0, 4);
         tr.groove = num(tj, "groove", 0);
@@ -351,13 +389,10 @@ Song songFromJson(const Json& j) {
         };
         if (tj["inserts"].isArray()) for (const auto& ins : tj["inserts"].items()) insertFrom(ins);
         else if (tj["insert"].isObject() && insertTypeIndex(tj["insert"]["type"].str("OFF")) != INS_OFF) insertFrom(tj["insert"]);
-        for (const auto& mj : tj["mangles"].items()) {
-            if (tr.mangles.size() >= size_t(maxMangles)) break;
-            MangleDef m;
-            if (mangleFromJson(mj, s.key, s.scale, m)) tr.mangles.push_back(std::move(m));
-        }
         tr.decay = num(tj, "decay", 50);
         tr.baseGlide = tr.patch.glide;
+        tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
+        for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
         for (int k = 0; k < 9; ++k) {
             const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
             Track::Base& b = tr.base[k];
@@ -368,12 +403,6 @@ Song songFromJson(const Json& j) {
         applyDecay(tr);
         prepareWords(tr);
     }
-    for (const auto& c : j["clips"].items()) {
-        Clip cl { inum(c, "t", 0), inum(c, "bar", 0), inum(c, "p", 0), std::max(1, inum(c, "len", 1)) };
-        if (cl.t >= 0 && cl.t < s.nTracks) s.clips.push_back(cl);
-    }
-    s.loop[0] = std::max(0, j["loop"][0].integer(0));
-    s.loop[1] = std::max(s.loop[0] + 1, j["loop"][1].integer(16));
     for (int k = 0; k < numFx; ++k) {
         const Json& f = j["fx"][size_t(k)];
         FxSlot& fx = s.fx[size_t(k)];
@@ -384,27 +413,53 @@ Song songFromJson(const Json& j) {
         const bool delay = fx.type == FX_ECHO || fx.type == FX_PINGPONG || fx.type == FX_TAPE;
         fx.sync = inum(f, "sync", delay ? 1 : 0);
         fx.div = inum(f, "div", delay ? 2 : 4);
-        if (v1 && delay) migrateEcho(fx.sync, fx.div, fx.p[0], s.bpm);
         fx.div = std::clamp(fx.div, 0, delay ? numEchoSync - 1 : numRateSync - 1);
     }
     s.master = float(j["master"].num(85));
-    for (const auto& sc : j["scenes"].items()) {
-        Scene c;
-        for (int t = 0; t < s.nTracks; ++t) {
-            if (sc["pats"][size_t(t)].isNumber()) c.pats[t] = std::max(0, sc["pats"][size_t(t)].integer(0));
-            if (sc["on"][size_t(t)].isNumber()) c.on[t] = sc["on"][size_t(t)].integer(1) ? 1 : 0;
+    // chord sequences
+    for (const auto& q : j["progs"].items()) {
+        if (!q.isObject() || s.progs.size() >= 256) continue;
+        ChordSeq cs;
+        cs.id = q["id"].str("");
+        cs.name = q["name"].str("");
+        for (const auto& cj : q["chords"].items()) {
+            if (cs.chords.size() >= 256) break;
+            Chord c;
+            double beats = 4;
+            if (!chordFromJson(cj, s.key, s.scale, c, beats)) continue;
+            cs.chords.push_back(c);
+            cs.beats.push_back(beats);
+            cs.total += beats;
         }
+        s.progs.push_back(std::move(cs));
+    }
+    // scenes, and the sections that place them
+    for (const auto& sc : j["scenes"].items()) {
+        if (!sc.isObject() || s.scenes.size() >= 256) continue;
+        Scene c;
+        c.id = sc["id"].str(std::to_string(s.scenes.size() + 1));
+        c.name = sc["name"].str("");
+        for (int t = 0; t < s.nTracks; ++t) {
+            const int p = sc["pats"][size_t(t)].isNumber() ? sc["pats"][size_t(t)].integer(-1) : -1;
+            c.pats[t] = p >= 0 && p < int(s.tracks[size_t(t)].patterns.size()) ? p : -1;
+        }
+        const std::string pid = sc["prog"].str("");
+        for (size_t k = 0; k < s.progs.size(); ++k) if (!pid.empty() && s.progs[k].id == pid) c.prog = int(k);
         s.scenes.push_back(c);
     }
-    const Json& pr = j["prog"];
-    if (pr.isObject()) {
-        s.prog = parseProgression(pr["text"].str(""), s.key, s.scale);
-        s.progBars = std::clamp(pr["bars"].integer(2), 1, 16);
-        for (const auto& l : pr["lift"].items())
-            if (l.isObject() && s.progLift.size() < 64)
-                s.progLift.emplace_back(std::clamp(l["bar"].integer(0), 0, 100000), std::clamp(l["semis"].integer(0), -12, 12));
-        std::sort(s.progLift.begin(), s.progLift.end());
+    s.sectionStart.push_back(0);
+    for (const auto& se : j["sections"].items()) {
+        if (!se.isObject() || s.sections.size() >= 1024) continue;
+        Section x;
+        x.scene = se["scene"].isString() ? s.sceneIndex(se["scene"].str()) : se["scene"].integer(-1);
+        if (x.scene < 0 || x.scene >= int(s.scenes.size())) continue;
+        x.bars = std::clamp(se["bars"].integer(1), 1, 1024);
+        x.repeat = std::clamp(se["repeat"].integer(1), 1, 64);
+        s.sections.push_back(x);
+        s.sectionStart.push_back(s.sectionStart.back() + x.bars * x.repeat);
     }
+    s.loop[0] = 0;
+    s.loop[1] = std::max(1, s.sectionStart.back());
     const Json& pf = j["perform"];
     if (pf.isObject()) {
         const std::string sm = pf["smooth"].str("STEP");
@@ -423,8 +478,10 @@ Song songFromJson(const Json& j) {
 }
 
 // ------------------------------------------------------------------ macros
-void applyDecay(Track& t) {
-    const float mul = std::pow(2.f, (clampf(t.decay, 0, 100) - 50) / 25);
+void applyDecay(Track& t) { applyDecayValue(t, t.decay); }
+
+void applyDecayValue(Track& t, float decay) {
+    const float mul = std::pow(2.f, (clampf(decay, 0, 100) - 50) / 25);
     for (int k = 0; k < 9; ++k) {
         Patch& P = k == 0 ? t.patch : t.kit[size_t(k - 1)];
         const Track::Base& b = t.base[k];
@@ -451,11 +508,11 @@ void applyDrumMacros(Track& t) { // the track's DRIVE and ENV move every pad fro
 }
 
 // ------------------------------------------------------------------ host parameters
+const float TP_MIN[TP_COUNT] = { 0, -100, 0, 0, 0, -127, 0, 0, 0, 0, 0 };
+const float TP_MAX[TP_COUNT] = { 100, 100, 127, 127, 127, 127, 100, 127, 100, 100, 100 };
 namespace {
 const char* const TP_IDS[TP_COUNT] = { "level", "pan", "cutoff", "res", "drive", "env", "decay", "age", "sendA", "sendB", "sendC" };
 const char* const TP_NAMES[TP_COUNT] = { "LEVEL", "PAN", "CUTOFF", "RESONANCE", "DRIVE", "ENV", "DECAY", "AGE", "SEND A", "SEND B", "SEND C" };
-const float TP_MIN[TP_COUNT] = { 0, -100, 0, 0, 0, -127, 0, 0, 0, 0, 0 };
-const float TP_MAX[TP_COUNT] = { 100, 100, 127, 127, 127, 127, 100, 127, 100, 100, 100 };
 const float TP_DEF[TP_COUNT] = { 80, 0, 110, 10, 0, 0, 50, 0, 0, 0, 0 };
 } // namespace
 

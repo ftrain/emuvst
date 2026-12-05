@@ -16,6 +16,7 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), trk(numTracks),
     for (int t = 0; t < numTracks; ++t)
         for (int i = 0; i < numVoices; ++i) voices[size_t(t * numVoices + i)].t = t;
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
+    for (auto& rt : trk) for (float& l : rt.lane) l = -1;
 }
 
 Engine::~Engine() {

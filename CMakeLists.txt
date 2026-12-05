@@ -10,7 +10,8 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
-  src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp)
+  src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
+  src/stellate88/Song3.cpp src/stellate88/Chords.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
 if(S88_FUZZ)
@@ -120,6 +121,11 @@ add_executable(s88round3 tests/s88round3.cpp)
 target_link_libraries(s88round3 PRIVATE s88_engine)
 target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# Song version 3: the migration (tests/fixtures), sections and scenes, render == playback, lanes, JOIN/SPLIT, motions, chords
+add_executable(s88v3 tests/s88v3.cpp)
+target_link_libraries(s88v3 PRIVATE s88_engine)
+target_compile_definitions(s88v3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
+add_test(NAME s88v3 COMMAND s88v3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
 add_executable(s88sound tests/s88sound.cpp)

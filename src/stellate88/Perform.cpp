@@ -20,6 +20,7 @@ void Engine::ramp(int target, float value, int smooth) {
     const ParamInfo info = paramInfo(target, id, nm);
     value = clampf(value, info.min, info.max);
     Ramp& r = ramps[target];
+    motions[target].on = false; // a ramp takes over from a motion
     const float from = r.on ? paramOut[target].load(std::memory_order_relaxed) : paramFromSong(S, target);
     const double now = clock16();
     r.from = from;
@@ -64,6 +65,38 @@ void Engine::smoothBlock(int n) {
             rt.smNow[k] = now[k];
         }
         rt.smInit = true;
+    }
+}
+
+// a motion's value t steps after it started: its points in a line; ONCE holds the last, LOOP goes round, PINGPONG back
+static float motionAt(const float* ts, const float* vs, int n, int play, double t, bool& done) {
+    done = false;
+    if (n <= 0) { done = true; return 0; }
+    const double len = std::max(1e-6, double(ts[n - 1]));
+    if (play == 1) t = std::fmod(t, len);
+    else if (play == 2) { const double u = std::fmod(t, 2 * len); t = u < len ? u : 2 * len - u; }
+    else if (t >= len) { done = true; return vs[n - 1]; }
+    if (t <= ts[0]) return vs[0];
+    for (int i = 1; i < n; ++i)
+        if (t <= ts[i]) { const double f = (t - ts[i - 1]) / std::max(1e-9, double(ts[i] - ts[i - 1])); return float(vs[i - 1] + (vs[i] - vs[i - 1]) * f); }
+    return vs[n - 1];
+}
+
+void Engine::runMotions(int n) {
+    if (cur == nullptr) return;
+    Song& S = cur->song;
+    const double now = clock16() + double(n) / s16();
+    for (int i = 0; i < numPerformTargets; ++i) {
+        Motion& m = motions[i];
+        if (!m.on) continue;
+        bool done = false;
+        char id[32], nm[32];
+        const ParamInfo info = paramInfo(i, id, nm);
+        const float v = clampf(motionAt(m.t, m.v, m.n, m.play, now - m.t0, done), info.min, info.max);
+        paramToSong(S, i, v);
+        paramOut[i].store(v, std::memory_order_relaxed);
+        paramDirty[i].store(true, std::memory_order_release);
+        if (done) { m.on = false; if (i < numParams && paramSet[i]) params[i] = v; }
     }
 }
 

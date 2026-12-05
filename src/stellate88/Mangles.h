@@ -17,7 +17,7 @@ namespace s88 {
 enum MangleType {
     MG_EUCLID, MG_GROOVE, MG_ARP, MG_PROGRESSION, MG_ACID, MG_THEME,
     MG_FOLLOW, MG_SCALE, MG_CHORD, MG_HARMONY, MG_STRUM, MG_OCTAVE, MG_SLIDE, MG_VELOCITY, MG_HUMANIZE, MG_THIN,
-    MG_ROLL, MG_ECHO, MG_DEVELOP, MG_COUNT
+    MG_ROLL, MG_ECHO, MG_DEVELOP, MG_JOIN, MG_SPLIT, MG_COUNT
 };
 enum DevelopWord { DW_AGAIN, DW_UP, DW_SLOW, DW_HEAD, DW_FLIPPED, DW_BACKWARDS, DW_OCTAVES, DW_BUSIER, DW_SPARSER, DW_HALF, DW_PEDAL, DW_WALKS, DW_EIGHTHS, DW_COUNT };
 
@@ -62,7 +62,13 @@ struct MangleCtx {
     int steps = 16;     // track steps in a bar
     double D = 1;       // sixteenths per track step
     double bpm = 120;
-    Chord chord, next;  // the chord track now, and in the next bar
+    Chord chord, next;  // the chord track at the bar's first beat, and at the next bar's
+    Chord beat[4];      // the chord track at each beat of the bar (it changes at beat resolution)
+    const std::vector<MangleDef>* mangles = nullptr; // the list that runs: the pattern's (or, live, the one playing)
+    int scene = -1;     // the scene whose chords these are, and the bar into it
+    long sceneBar = 0;
+    const Pattern* pattern = nullptr; // the pattern the bar starts in, for its mangle lanes
+    int local0 = 0, pass0 = 0;        // ... its step and pass there
     bool live = false;
     const NoteList* carry = nullptr; // the bar before's notes still sounding into this one (t from this bar's start)
     // notes held live (MIDI, the screen's keys) into the ARP at mangle index liveStage: while the transport plays, that
@@ -72,8 +78,10 @@ struct MangleCtx {
     int nLive = 0, liveStage = -1;
 };
 
-// The chord track (or the key's tonic chord when there is none) at a bar
-Chord chordAtBar(const Song& s, long bar);
+// The chord track for a bar of a scene: c.chord, c.next and c.beat from the scene's sequence (sceneBar bars into it)
+void chordsForBar(const Song& s, int scene, long sceneBar, MangleCtx& c); // (sets c.scene and c.sceneBar too)
+// the chord at a note's time in the bar (track steps)
+const Chord& chordAtStep(const MangleCtx& c, float t);
 
 // One bar of a track: the source notes from the pattern(s), then the mangles. getStep(k, pat, local, pass) says which
 // pattern plays track step k (false: nothing). scratch is working space.
@@ -91,9 +99,12 @@ bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io,
 // ARP: the held notes in the order the mode plays them, for tick number tick (abs). out gets the notes of this tick.
 void arpTick(const MangleDef& m, const int* held, const int* heldVel, int nheld, long tick, uint32_t seed, int* out, int* outVel, int& nout);
 
-// Bake: what one pass of pattern p of track t plays, mangles included, as a pattern's notes (JSON array), and its
-// length in steps (longer than the pattern when the mangles cycle over more bars, at most 64).
-Json bakePattern(const Song& s, int t, int p, int& len);
+// Render: what pattern p of track t plays from its launch, mangles, lanes and humanize included, the same code and the
+// same dice as playback (the screen's ghost notes): bars bars (0: the pattern's length, or the mangles' cycle up to 64
+// steps), over scene `scene`'s chords (-1: the first scene that plays p on t). Notes: {s, n, l, v, p, c, r, o, g, a}.
+Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len);
+// where scheduleStep puts a note's humanize (both use it, so a render is what plays)
+void humanizeNote(const Song& s, int t, long k0, int i, double D, float human, double& at, int& vel);
 
 inline uint32_t hash32(uint32_t a, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0) {
     uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA77u;

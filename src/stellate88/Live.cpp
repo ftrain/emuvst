@@ -11,6 +11,12 @@ void Engine::pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int f
     liveQ[numLive++] = { at, type, int8_t(t), uint8_t(std::clamp(note, 0, 127)), uint8_t(std::clamp(vel, 0, 127)), uint8_t(flags) };
 }
 
+// live notes take the mangles of the pattern the track plays now
+const std::vector<MangleDef>& Engine::liveMangles(int t) const {
+    const Track& tr = cur->song.tracks[size_t(t)];
+    return tr.patterns[size_t(std::clamp(trk[size_t(t)].cur, 0, int(tr.patterns.size()) - 1))].mangles;
+}
+
 void Engine::liveCtx(int t, MangleCtx& c) const {
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(t)];
@@ -22,9 +28,11 @@ void Engine::liveCtx(int t, MangleCtx& c) const {
     c.steps = std::max(1, int(std::lround(16 / c.D)));
     c.bpm = bpm;
     const double pos = clock16();
-    c.bar = mode == 1 && playing ? S.loop[0] + long(std::floor(std::fmod(pos, double(S.loop[1] - S.loop[0]) * 16) / 16)) : long(std::floor(pos / 16 + 1e-9));
-    c.chord = chordAtBar(S, c.bar);
-    c.next = chordAtBar(S, c.bar + 1);
+    c.bar = mode == 1 && playing ? long(std::floor(std::fmod(pos, double(S.loop[1] - S.loop[0]) * 16) / 16)) : long(std::floor(pos / 16 + 1e-9));
+    long sceneBar = 0;
+    const int scene = sceneFor(c.bar, sceneBar);
+    chordsForBar(S, scene, sceneBar, c);
+    c.mangles = &liveMangles(t);
     c.live = true;
 }
 
@@ -33,8 +41,8 @@ void Engine::emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key
     TrackRt& rt = trk[size_t(t)];
     MangleCtx c;
     liveCtx(t, c);
-    for (int i = fromStage; i < int(tr.mangles.size()); ++i)
-        if (!mangleLive(tr.mangles[size_t(i)], i, c, list, *scratch2, rnd())) break; // a second ARP lets them by
+    for (int i = fromStage; i < int(liveMangles(t).size()); ++i)
+        if (!mangleLive(liveMangles(t)[size_t(i)], i, c, list, *scratch2, rnd())) break; // a second ARP lets them by
     const double stepSamples = s16() * c.D;
     const uint64_t now = sampleClock + uint64_t(blockPos);
     const bool drum = tr.mode == MODE_DRUMS;
@@ -55,7 +63,7 @@ void Engine::liveIn(int t, int note, int vel, uint64_t at) {
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
     note &= 127;
-    if (tr.mangles.empty()) { noteOn(t, note, vel); rt.outs[note][0] = { int16_t(note), at }; rt.nouts[note] = 1; return; }
+    if (liveMangles(t).empty()) { noteOn(t, note, vel); rt.outs[note][0] = { int16_t(note), at }; rt.nouts[note] = 1; return; }
     MangleCtx c;
     liveCtx(t, c);
     NoteList& list = *liveList;
@@ -64,10 +72,10 @@ void Engine::liveIn(int t, int note, int vel, uint64_t at) {
     x.t = 0; x.len = -1; x.n = int16_t(note); x.v = uint8_t(std::clamp(vel, 1, 127));
     list.add(x);
     ++rt.keysDown;
-    for (int i = 0; i < int(tr.mangles.size()); ++i) {
-        if (mangleLive(tr.mangles[size_t(i)], i, c, list, *scratch2, rnd())) continue;
+    for (int i = 0; i < int(liveMangles(t).size()); ++i) {
+        if (mangleLive(liveMangles(t)[size_t(i)], i, c, list, *scratch2, rnd())) continue;
         // an ARP: the notes join the held ones and play on its clock
-        const MangleDef& m = tr.mangles[size_t(i)];
+        const MangleDef& m = liveMangles(t)[size_t(i)];
         if (rt.arpStage != i || (rt.latched && rt.keysDown == 1)) { rt.nheld = 0; rt.latched = false; }
         const bool start = rt.nheld == 0;
         rt.arpStage = i;
@@ -92,7 +100,7 @@ void Engine::liveIn(int t, int note, int vel, uint64_t at) {
         }
         return;
     }
-    emitLive(t, list, int(tr.mangles.size()), at, note);
+    emitLive(t, list, int(liveMangles(t).size()), at, note);
 }
 
 void Engine::liveUp(int t, int note, uint64_t at) {
@@ -101,7 +109,7 @@ void Engine::liveUp(int t, int note, uint64_t at) {
     note &= 127;
     rt.keysDown = std::max(0, rt.keysDown - 1);
     if (rt.arpNn[note] > 0) {
-        const MangleDef* m = rt.arpStage >= 0 && rt.arpStage < int(cur->song.tracks[size_t(t)].mangles.size()) ? &cur->song.tracks[size_t(t)].mangles[size_t(rt.arpStage)] : nullptr;
+        const MangleDef* m = rt.arpStage >= 0 && rt.arpStage < int(liveMangles(t).size()) ? &liveMangles(t)[size_t(rt.arpStage)] : nullptr;
         const bool latch = m != nullptr && m->p[4] >= 0.5f;
         if (latch) { if (rt.keysDown == 0) rt.latched = true; }
         else
@@ -131,8 +139,8 @@ void Engine::arpTicks(int n) {
         if (rt.arpStage < 0 || rt.nheld == 0) continue;
         if (playing) continue; // the transport's ARP plays them, merged with the pattern's held notes (Sequencer.cpp)
         const Track& tr = S.tracks[size_t(t)];
-        if (rt.arpStage >= int(tr.mangles.size()) || tr.mangles[size_t(rt.arpStage)].type != MG_ARP) { rt.arpStage = -1; rt.nheld = 0; continue; }
-        const MangleDef& m = tr.mangles[size_t(rt.arpStage)];
+        if (rt.arpStage >= int(liveMangles(t).size()) || liveMangles(t)[size_t(rt.arpStage)].type != MG_ARP) { rt.arpStage = -1; rt.nheld = 0; continue; }
+        const MangleDef& m = liveMangles(t)[size_t(rt.arpStage)];
         if (!m.on) continue;
         const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)], D = DIV_STEPS[tr.div];
         for (long k = long(std::ceil(c0 / rate16 - 1e-9)); double(k) * rate16 < c1; ++k) {

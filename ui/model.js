@@ -58,7 +58,31 @@ M.CONDS = ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL'];
 M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER'];
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
   'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z'];
-M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
+M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z']; // version 2's single lane
+// Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids, or a mangle's
+// parameter: 'm<index>.<param id>' or {mangle: index, param: id}. A perform parameter's lane writes the value (0..127 over
+// its range; a perform move shifts it from there); TABLE X/Y/Z, FM, BEND and VOWEL move the voice about its own; VELOCITY
+// sets the velocity of the notes on its steps (before the mangles); a mangle's parameter takes the value where the bar starts.
+M.LANES = [
+  { id: 'level', name: 'LEVEL', perform: 'LEVEL' }, { id: 'pan', name: 'PAN', perform: 'PAN' }, { id: 'cutoff', name: 'CUTOFF', perform: 'CUTOFF' },
+  { id: 'res', name: 'RESONANCE', perform: 'RES' }, { id: 'drive', name: 'DRIVE', perform: 'DRIVE' }, { id: 'env', name: 'ENV', perform: 'ENV' },
+  { id: 'decay', name: 'DECAY', perform: 'DECAY' }, { id: 'age', name: 'AGE', perform: 'AGE' }, { id: 'sendA', name: 'SEND A', perform: 'SENDA' },
+  { id: 'sendB', name: 'SEND B', perform: 'SENDB' }, { id: 'sendC', name: 'SEND C', perform: 'SENDC' }, { id: 'tableX', name: 'TABLE X' },
+  { id: 'tableY', name: 'TABLE Y' }, { id: 'tableZ', name: 'TABLE Z' }, { id: 'fm', name: 'FM AMOUNT' }, { id: 'bend', name: 'BEND' },
+  { id: 'vowel', name: 'VOWEL' }, { id: 'velocity', name: 'VELOCITY' },
+];
+M.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG']; // every pass; the first pass after launch, then its last value; forward, then back
+M.MOTION_PLAY = ['ONCE', 'LOOP', 'PINGPONG']; // M.motion's
+M.laneDstId = (d) => typeof d === 'object' && d ? 'm' + d.mangle + '.' + d.param : String(d);
+// v2's single lane as v3's lanes (the engine's migration, src/stellate88/Song3.cpp)
+M.LANE_FROM_V2 = [null, 'cutoff', 'res', 'drive', 'tableX', 'fm', 'bend', 'vowel', 'age', 'pan', 'sendA', 'sendB', 'sendC', 'tableY', 'tableZ'];
+// a lane's value at a step in a pass (-1 none), as the engine plays it
+M.laneValue = (lane, local, pass, len) => {
+  const n = Math.min(len, (lane.vals || []).length); if (n <= 0) return -1; local %= n;
+  if (lane.play === 'ONCE' && pass > 0) { for (let i = n - 1; i >= 0; --i) if (lane.vals[i] >= 0) return lane.vals[i]; return -1; }
+  if (lane.play === 'PINGPONG' && (pass & 1)) local = n - 1 - local;
+  const v = lane.vals[local]; return v == null ? -1 : v;
+};
 M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'];
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
@@ -129,6 +153,8 @@ M.MANGLES = [
   {"name": "ROLL", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES ROLLED"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 3, "help": "HITS IN A STEP"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 30, "help": "EACH HIT SOFTER BY"}], "help": "TURNS NOTES INTO ROLLS"},
   {"name": "ECHO", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "time", "label": "TIME", "min": 0, "max": 8, "def": 3, "list": ["1/16", "1/8 T", "1/8", "1/8 DOT", "1/4 T", "1/4", "1/4 DOT", "1/2", "1 BAR"], "help": "BETWEEN REPEATS"}, {"id": "repeats", "label": "REPEATS", "min": 1, "max": 8, "def": 2, "help": "HOW MANY"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 40, "help": "EACH REPEAT SOFTER BY"}, {"id": "pitch", "label": "PITCH", "min": -12, "max": 12, "def": 0, "help": "SEMITONES PER REPEAT"}], "help": "REPEATS NOTES, AS MIDI"},
   {"name": "DEVELOP", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "word", "label": "WORD", "min": 0, "max": 12, "def": 0, "list": ["AGAIN", "UP", "SLOW", "HEAD", "FLIPPED", "BACKWARDS", "OCTAVES", "BUSIER", "SPARSER", "HALF", "PEDAL", "WALKS", "EIGHTHS"], "help": "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)"}, {"id": "every", "label": "EVERY", "min": 1, "max": 16, "def": 4, "help": "A CYCLE OF THIS MANY BARS"}, {"id": "on", "label": "ON BAR", "min": 1, "max": 16, "def": 4, "help": "THE BAR OF THE CYCLE IT HAPPENS ON"}], "help": "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES"},
+  {"name": "JOIN", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "gap", "label": "GAP", "min": 0, "max": 8, "def": 1, "help": "JOIN NOTES AT MOST THIS MANY STEPS APART (0: TOUCHING)"}, {"id": "pitch", "label": "PITCH", "min": 0, "max": 2, "def": 0, "list": ["SAME", "NEAR", "ANY"], "help": "WHICH NOTES JOIN: THE SAME PITCH, WITHIN A TONE, OR ANY"}, {"id": "vel", "label": "VELOCITY", "min": 0, "max": 1, "def": 0, "list": ["FIRST", "LOUDEST"], "help": "THE JOINED NOTE'S VELOCITY"}], "help": "TIES REPEATED OR NEIGHBOURING NOTES INTO LONGER ONES"},
+  {"name": "SPLIT", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "how", "label": "HOW", "min": 0, "max": 1, "def": 0, "list": ["COUNT", "GRID"], "help": "INTO A COUNT OF PIECES, OR AT EVERY STEP"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 2, "help": "PIECES PER NOTE"}, {"id": "shape", "label": "VELOCITY", "min": 0, "max": 3, "def": 0, "list": ["FLAT", "FALLING", "RISING", "ACCENT FIRST"], "help": "THE PIECES' VELOCITIES"}, {"id": "gate", "label": "GATE", "min": 10, "max": 100, "def": 80, "help": "EACH PIECE'S LENGTH, %"}], "help": "DIVIDES EACH NOTE INTO REPEATS"}
 ];
 M.MANGLE_NAMES = M.MANGLES.map(m => m.name);
 M.DEVELOP_WORDS = M.MANGLES.find(m => m.name === 'DEVELOP').params[0].list;
@@ -356,6 +382,102 @@ M.tableRead = (set, x, y, z, ix) => {
 // an operator's point in the lattice: its axes (pos, posY, posZ 0..127) over a morph's point (lattice units), as the engine adds them
 M.tablePoint = (set, op, morph = [0, 0, 0]) => [op.pos || 0, op.posY || 0, op.posZ || 0].map((v, a) => clamp(morph[a] + v / 127 * (set.dims[a] - 1), 0, set.dims[a] - 1));
 M.tableNames = (song = M.song) => [...((song && song.tables) || []).map(t => t.name), ...M.TABLE_ROM.map(t => t.name)];
+
+// ======================================================================= chord sequences (song version 3)
+// song.progs = [{ id, name, chords: [{ deg: 'ii' | root: 'D', q, inv, bass?, beats, tr? }] }]; scene.prog = id. The engine's
+// twin is src/stellate88/Chords.cpp (chordFromJson, spellChord); tests/wasm.test.mjs checks they agree.
+M.CHORD_QUALITIES = ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
+M.CHORD_TONES = { MAJ: [0, 4, 7], MIN: [0, 3, 7], 7: [0, 4, 7, 10], MAJ7: [0, 4, 7, 11], M7: [0, 3, 7, 10], DIM: [0, 3, 6], M7B5: [0, 3, 6, 10],
+  AUG: [0, 4, 8], SUS2: [0, 2, 7], SUS4: [0, 5, 7], 6: [0, 4, 7, 9], M6: [0, 3, 7, 9], 9: [0, 4, 7, 10, 14], ADD9: [0, 4, 7, 14], MIN9: [0, 3, 7, 10, 14],
+  11: [0, 4, 7, 10, 14, 17], 13: [0, 4, 7, 10, 14, 21], 5: [0, 7] };
+M.CHORD_QUALITY_NAMES = { MAJ: '', MIN: 'm', 7: '7', MAJ7: 'maj7', M7: 'm7', DIM: 'dim', M7B5: 'm7b5', AUG: 'aug', SUS2: 'sus2', SUS4: 'sus4', 6: '6', M6: 'm6',
+  9: '9', ADD9: 'add9', MIN9: 'm9', 11: '11', 13: '13', 5: '5' };
+const NOTE_PCS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+M.NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const notePc = n => { if (!n) return -1; let r = NOTE_PCS[n[0].toUpperCase()]; if (r == null) return -1; for (const c of n.slice(1)) r += c === '#' ? 1 : c === 'b' ? -1 : 0; return ((r % 12) + 12) % 12; };
+const ROMANS = [['VII', 7], ['III', 3], ['VI', 6], ['IV', 4], ['II', 2], ['V', 5], ['I', 1]];
+// a degree ('bVII', 'ii') in a key and scale: { root, minor } or null
+M.degreeRoot = (d, key, scale) => {
+  let i = 0, acc = 0;
+  while (i < d.length && (d[i] === 'b' || d[i] === '#')) { acc += d[i] === '#' ? 1 : -1; ++i; }
+  const body = d.slice(i), hit = ROMANS.find(([r]) => body.toUpperCase().startsWith(r));
+  if (!hit) return null;
+  const sc = M.SCALES[scale] && M.SCALES[scale].length === 7 ? M.SCALES[scale] : M.SCALES.MAJOR;
+  return { root: (((key + sc[hit[1] - 1] + acc) % 12) + 12) % 12, minor: body[0] === body[0].toLowerCase(), used: i + hit[0].length };
+};
+// a chord as pitch classes: { root, bass, tones (semitones above the root), lift }, or null
+M.chordPcs = (c, key = (M.song && M.song.key) || 0, scale = (M.song && M.song.scale) || 'MAJOR') => {
+  if (!c) return null;
+  let root, minor = false;
+  if (c.deg) { const d = M.degreeRoot(c.deg, key, scale); if (!d) return null; root = d.root; minor = d.minor; }
+  else { root = notePc(c.root); if (root < 0) return null; }
+  const q = M.CHORD_TONES[c.q] ? c.q : minor ? 'MIN' : 'MAJ', tones = M.CHORD_TONES[q];
+  const inv = clamp(c.inv | 0, 0, tones.length - 1);
+  let bass = inv > 0 ? (root + tones[inv]) % 12 : root;
+  if (c.bass && notePc(c.bass) >= 0) bass = notePc(c.bass);
+  const tr = clamp(c.tr | 0, -12, 12);
+  return { root: (((root + tr) % 12) + 12) % 12, bass: (((bass + tr) % 12) + 12) % 12, tones: tones.slice(), lift: tr, q };
+};
+// a chord's name as the screen shows it ('Dm7/F', 'bVII')
+M.chordName = (c, key, scale) => { const p = M.chordPcs(c, key, scale); if (!p) return '?'; return M.NOTE_NAMES[p.root] + M.CHORD_QUALITY_NAMES[p.q] + (p.bass !== p.root ? '/' + M.NOTE_NAMES[p.bass] : ''); };
+// the notes of a chord: the bass at or above `low`, then the other tones above it, each nearest the previous chord's upper
+// notes (smooth voice leading), or with none in close position from the tone after the bass. [bass, ...upper]
+M.spellChord = (c, prev = [], low = 48, key, scale) => {
+  const p = c && c.tones && c.root != null && !c.deg && !c.q ? c : M.chordPcs(c, key, scale);
+  if (!p) return [];
+  low = clamp(low | 0, 0, 115);
+  const bassNote = low + (((p.bass - low) % 12) + 12) % 12, pcs = [];
+  for (const t of p.tones.slice(0, 6)) { const pc = (((p.root + t) % 12) + 12) % 12; if (!pcs.includes(pc)) pcs.push(pc); }
+  const out = [];
+  if (prev && prev.length) {
+    const centre = prev.reduce((a, b) => a + b, 0) / prev.length;
+    for (const pc of pcs) { let best = -1; for (let n = pc; n < 128; n += 12) { if (n <= bassNote) continue; if (best < 0 || Math.abs(n - centre) < Math.abs(best - centre)) best = n; } if (best >= 0) out.push(best); }
+  } else {
+    let start = 0; pcs.forEach((pc, q) => { if (pc === p.bass) start = (q + 1) % pcs.length; });
+    let last = bassNote;
+    for (let q = 0; q < pcs.length; ++q) { const pc = pcs[(start + q) % pcs.length], n = last + 1 + ((((pc - (last + 1)) % 12) + 12) % 12); if (n > 127) break; out.push(n); last = n; }
+  }
+  return [bassNote, ...out.sort((a, b) => a - b)];
+};
+// named sequences: the common ones, then the Stellate cycles (M.loadCycles adds those from ui/genres.json)
+const seq = (name, degs, beats = 4) => ({ name, chords: degs.split(' ').map(t => { const [d, q] = t.split(':'); return Object.assign({ deg: d, beats }, q ? { q } : {}); }) });
+M.PROG_LIBRARY = [
+  seq('I V vi IV', 'I V vi IV'), seq('I vi IV V', 'I vi IV V'), seq('ii V I', 'ii:M7 V:7 I:MAJ7 I:MAJ7'), seq('vi IV I V', 'vi IV I V'),
+  seq('12-BAR BLUES', 'I:7 I:7 I:7 I:7 IV:7 IV:7 I:7 I:7 V:7 IV:7 I:7 V:7'), seq('ANDALUSIAN', 'i VII VI V'), seq('i VII VI V', 'i VII VI V:7'),
+  seq('PACHELBEL', 'I V vi iii IV I IV V', 2), seq('i iv v i', 'i iv v i'), seq('I IV', 'I IV'), seq('i VI III VII', 'i VI III VII'),
+  seq('I bVII IV I', 'I bVII IV I'), seq('ii V I vi', 'ii:M7 V:7 I:MAJ7 vi:M7'), seq('i bVI bVII i', 'i bVI bVII i'), seq('I iii IV iv', 'I iii IV iv'),
+];
+// the Stellate genres' chord cycles (roots, degrees of the mode from 0, a bar each) as sequences, and how often each move happens
+M.CYCLE_MOVES = {};
+M.loadCycles = genres => {
+  const list = (genres && genres.genres) || genres || [], seen = new Set();
+  for (const g of list) (g.cycles || []).forEach((cy, k) => {
+    if (!cy || cy.length < 2) return;
+    for (let i = 0; i < cy.length; ++i) { const a = cy[i], b = cy[(i + 1) % cy.length], key = a + '>' + b; M.CYCLE_MOVES[key] = (M.CYCLE_MOVES[key] || 0) + 1; }
+    const name = ((g.cycleNames && g.cycleNames[k]) || g.name) + '';
+    const id = cy.join(',');
+    if (seen.has(id)) return; seen.add(id);
+    M.PROG_LIBRARY.push({ name: 'STELLATE ' + name, stellate: true, chords: cy.map(d => ({ deg: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][((d % 7) + 7) % 7], beats: 4 })) });
+  });
+};
+// what usually comes next: functional harmony (tonic, subdominant, dominant moves) weighted by how often the Stellate
+// cycles make each move. prev: the chords so far (the last counts); mode: the scale name. Returns up to 6 chords, best first.
+M.suggest = (prev, key = 0, mode = 'MAJOR') => {
+  const minor = (M.SCALES[mode] || M.SCALES.MAJOR)[2] === 3;
+  const degs = minor ? ['i', 'ii:DIM', 'III', 'iv', 'v', 'VI', 'VII'] : ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii:DIM'];
+  const last = prev && prev.length ? prev[prev.length - 1] : null;
+  const d0 = last && last.deg ? (ROMANS.find(([r]) => last.deg.replace(/^[b#]+/, '').toUpperCase().startsWith(r)) || [0, 1])[1] - 1 : 0;
+  // functional pulls from each degree (0-based): where a progression likes to go next
+  const PULL = [[4, 3, 5, 1, 2], [4, 6, 3, 0], [5, 3, 0], [4, 0, 1, 6], [0, 5, 3], [3, 1, 4, 2], [0, 2, 5]];
+  const score = new Array(7).fill(0);
+  PULL[d0].forEach((d, i) => { score[d] += 6 - i; });
+  for (let d = 0; d < 7; ++d) score[d] += 0.02 * (M.CYCLE_MOVES[d0 + '>' + d] || 0);
+  score[d0] = -1e9; // (not the same chord again)
+  if (minor) score[4] += 0.5; // (the minor dominant: also offered as V7 below)
+  const out = [0, 1, 2, 3, 4, 5, 6].sort((a, b) => score[b] - score[a]).slice(0, 5).map(d => { const [deg, q] = degs[d].split(':'); return Object.assign({ deg, beats: (last && last.beats) || 4 }, q ? { q } : {}); });
+  if (minor && d0 !== 4) out.push({ deg: 'V', q: '7', beats: (last && last.beats) || 4 });
+  return out.slice(0, 6);
+};
 
 // ======================================================================= speech
 const PH = {};

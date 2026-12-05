@@ -103,7 +103,12 @@ struct Engine::TrackRt {
     double queuedAt = 0, origin = 0;
     long k = 0;
     int pass = 0;
-    int laneDst = 0, laneNow = -1, playStep = -1;
+    int playStep = -1;
+    bool silent = false;          // the scene rests this track (until a pattern is launched on it)
+    // the pattern's lanes where it is now: a value 0..127 per destination (< 0: none); laneNow: the first lane's (the LANE source)
+    float lane[LD_COUNT] = {};
+    int laneNow = -1;
+    float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
     int word = 0, songWord = -1;
     float bend = 0, modWheel = 0;
     bool sustain = false;

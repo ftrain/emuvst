@@ -38,8 +38,11 @@ public:
     // transport and notes (any of engine.js's calls the screen makes)
     void command(const Command& c) { eng->command(c); }
     void setTransport(int mode, int rec, int metro, int quant);
-    bool launchScene(int i); // the scene's mutes and patterns, together, from the next bar (now when stopped)
-    Json bake(int t, int p);  // {len, notes}: what pattern p of track t plays through its mangles, as a pattern
+    bool launchScene(int i); // the scene's patterns (its rests silent), from the next bar (now when stopped); then it loops
+    // {len, notes}: what pattern p of track t plays from its launch, mangles and lanes included (bars, or its cycle)
+    Json render(int t, int p, int bars);
+    // an op for the screen to apply: a lane on pattern p of track t (its dst's lane replaced, or a new one)
+    Json recordLane(int t, int p, const Json& dst, const Json& vals, const Json& play);
 
     // Every engine command by name (ui/bridge.js lists them); args is the array of arguments after the name.
     // handled is false for a command that is the platform's (files, dialogs, decoding audio).

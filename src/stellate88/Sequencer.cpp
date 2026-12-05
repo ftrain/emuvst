@@ -1,5 +1,6 @@
-// The sequencer: each track's patterns (or the arrangement's clips) a bar at a time, through its mangles, onto the
-// pending queue; queued patterns and scenes at the bar.
+// The sequencer: each track's patterns a bar at a time, through the pattern's mangles, onto the pending queue. In the
+// song (mode 1) the sections play in order, each its scene's patterns; looping a scene (mode 0) each track plays its
+// current pattern (a launched scene's, from the bar), or rests where the scene rests it.
 #include "EngineRt.h"
 #include <algorithm>
 #include <cmath>
@@ -7,10 +8,11 @@
 namespace s88 {
 
 namespace {
-// Which pattern plays track step k: the track's own (PATTERN), or the clip there (SONG)
-bool stepSource(const Song& S, int t, int mode, int curPat, long k, int& pat, int& local, int& pass) {
+// Which pattern plays track step k: the track's own (looping a scene), or the one its section's scene names (the song)
+bool stepSource(const Song& S, int t, int mode, int curPat, bool silent, long k, int& pat, int& local, int& pass) {
     const Track& tr = S.tracks[size_t(t)];
-    if (mode == 0) {
+    if (mode == 0 || S.sections.empty()) {
+        if (silent) return false;
         pat = std::clamp(curPat, 0, int(tr.patterns.size()) - 1);
         const int len = tr.patterns[size_t(pat)].len;
         local = int(k % len);
@@ -18,25 +20,25 @@ bool stepSource(const Song& S, int t, int mode, int curPat, long k, int& pat, in
         return true;
     }
     const double D = DIV_STEPS[tr.div];
-    const double p16 = double(k) * D + S.loop[0] * 16;
-    const int bar = int(std::floor(p16 / 16 + 1e-9));
-    for (const Clip& c : S.clips) {
-        if (c.t != t || bar < c.bar || bar >= c.bar + c.len) continue;
-        if (c.p < 0 || c.p >= int(tr.patterns.size())) return false;
-        pat = c.p;
-        const long into = long(std::lround((p16 - c.bar * 16) / D));
-        const int len = tr.patterns[size_t(pat)].len;
-        local = int(into % len);
-        pass = int(into / len);
-        return true;
-    }
-    return false;
+    const double p16 = double(k) * D;
+    const long bar = long(std::floor(p16 / 16 + 1e-9));
+    long into = 0;
+    const int sec = S.sectionAt(bar, into);
+    if (sec < 0) return false;
+    pat = S.scenes[size_t(S.sections[size_t(sec)].scene)].pats[t];
+    if (pat < 0 || pat >= int(tr.patterns.size())) return false;
+    const long steps = long(std::lround((p16 - double(bar - into) * 16) / D)); // from the section's start
+    const int len = tr.patterns[size_t(pat)].len;
+    local = int(steps % len);
+    pass = int(steps / len);
+    return true;
 }
 
 struct EngineSource : BarSource {
     const Song* S = nullptr;
     int t = 0, mode = 0, cur = 0;
-    bool step(long k, int& pat, int& local, int& pass) const override { return stepSource(*S, t, mode, cur, k, pat, local, pass); }
+    bool silent = false;
+    bool step(long k, int& pat, int& local, int& pass) const override { return stepSource(*S, t, mode, cur, silent, k, pat, local, pass); }
 };
 
 inline int barSteps(double D) { return std::max(1, int(std::lround(16 / D))); }
@@ -44,7 +46,54 @@ inline int barSteps(double D) { return std::max(1, int(std::lround(16 / D))); }
 
 bool Engine::patternFor(int t, long k, int& pat, int& local) const {
     int pass = 0;
-    return stepSource(cur->song, t, mode, trk[size_t(t)].cur, k, pat, local, pass);
+    return stepSource(cur->song, t, mode, trk[size_t(t)].cur, trk[size_t(t)].silent, k, pat, local, pass);
+}
+
+int Engine::sceneFor(long bar, long& sceneBar) const {
+    const Song& S = cur->song;
+    sceneBar = 0;
+    if (mode == 1 && !S.sections.empty()) {
+        long into = 0;
+        const int sec = S.sectionAt(bar, into);
+        if (sec >= 0) { sceneBar = into; return S.sections[size_t(sec)].scene; }
+    }
+    sceneBar = std::max(0L, bar - sceneOrigin);
+    return loopSceneIdx >= 0 && loopSceneIdx < int(S.scenes.size()) ? loopSceneIdx : S.scenes.empty() ? -1 : 0;
+}
+
+void Engine::launchScene(int i) {
+    if (cur == nullptr || i < 0 || i >= int(cur->song.scenes.size())) return;
+    const Scene& sc = cur->song.scenes[size_t(i)];
+    int8_t pats[numTracks];
+    for (int t = 0; t < numTracks; ++t) pats[t] = int8_t(sc.pats[t] >= 0 ? std::min(sc.pats[t], 127) : -2);
+    launchScene(i, pats, 0, 0);
+}
+
+void Engine::locate(int bar) {
+    if (cur == nullptr) return;
+    bar = std::max(0, bar);
+    startBar = bar;
+    if (mode != 1) { mode = 1; sceneModeAt = -1; }
+    if (playing) { pos16 = double(bar) * 16; relocate(pos16); }
+}
+
+void Engine::loopScene(bool on) {
+    if (cur == nullptr) return;
+    const Song& S = cur->song;
+    if (on) {
+        if (mode == 0) return;
+        long into = 0;
+        const int sec = S.sectionAt(long(std::floor((playing ? pos16 : double(startBar) * 16) / 16 + 1e-9)), into);
+        if (sec >= 0) launchScene(S.sections[size_t(sec)].scene); // from the bar (now, stopped)
+        else { mode = 0; sceneModeAt = -1; }
+        return;
+    }
+    if (mode == 1) return;
+    mode = 1;
+    sceneModeAt = -1;
+    scenePending = -1;
+    for (auto& rt : trk) { rt.queued = -1; rt.silent = false; }
+    if (playing) relocate(pos16);
 }
 
 void Engine::queuePattern(int t, int p) {
@@ -52,7 +101,7 @@ void Engine::queuePattern(int t, int p) {
     const Song& S = cur->song;
     TrackRt& rt = trk[size_t(t)];
     p = std::clamp(p, 0, int(S.tracks[size_t(t)].patterns.size()) - 1);
-    if (!playing) { rt.cur = p; rt.queued = -1; rt.barDirty = true; return; }
+    if (!playing) { rt.cur = p; rt.silent = false; rt.queued = -1; rt.barDirty = true; return; }
     const double at = (std::floor(pos16 / 16 + 1e-9) + 1) * 16;
     rt.queued = p;
     rt.queuedAt = at;
@@ -70,29 +119,36 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
     if (cur == nullptr) return;
     const Song& S = cur->song;
     Scene sc;
-    for (int t = 0; t < numTracks; ++t) { sc.pats[t] = pats[t]; sc.on[t] = (setMask >> t) & 1 ? 1 : -1; }
+    int on[numTracks];
+    for (int t = 0; t < numTracks; ++t) on[t] = (setMask >> t) & 1 ? 1 : -1;
     if (!playing) { // now
         for (int t = 0; t < S.nTracks; ++t) {
             TrackRt& rt = trk[size_t(t)];
-            if (sc.pats[t] >= 0) rt.cur = std::clamp(sc.pats[t], 0, int(S.tracks[size_t(t)].patterns.size()) - 1);
+            if (pats[t] >= 0) { rt.cur = std::clamp(int(pats[t]), 0, int(S.tracks[size_t(t)].patterns.size()) - 1); rt.silent = false; }
+            if (pats[t] == -2) rt.silent = true;
             rt.queued = -1;
             rt.muteHold = -1;
             rt.barDirty = true;
         }
         mode = 0;
         scenePending = -1;
+        loopSceneIdx = i;
+        sceneOrigin = long(std::floor(pos16 / 16 + 1e-9));
         return;
     }
     const double at = (std::floor(pos16 / 16 + 1e-9) + 1) * 16;
     for (int t = 0; t < S.nTracks; ++t) {
         TrackRt& rt = trk[size_t(t)];
-        if (sc.pats[t] >= 0) { rt.queued = std::clamp(sc.pats[t], 0, int(S.tracks[size_t(t)].patterns.size()) - 1); rt.queuedAt = at; }
+        if (pats[t] >= 0) { rt.queued = std::clamp(int(pats[t]), 0, int(S.tracks[size_t(t)].patterns.size()) - 1); rt.queuedAt = at; }
+        else if (pats[t] == -2) { rt.queued = -2; rt.queuedAt = at; } // a rest, from the bar
         else if (mode == 1) { rt.queued = rt.cur; rt.queuedAt = at; }
-        if (sc.on[t] >= 0) {
+        if (on[t] >= 0) {
             rt.muteHold = (mutesBefore >> t) & 1;
             schedule(at, ev::MUTE, t, 0, 0);
         }
     }
+    loopSceneIdx = i;
+    sceneOrigin = long(std::lround(at / 16));
     if (mode == 1) sceneModeAt = at;
     scenePending = i;
     sceneAt = at;
@@ -101,8 +157,9 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
 void Engine::play() {
     if (playing || cur == nullptr) return;
     playing = true;
-    pos16 = 0;
-    relocate(0);
+    pos16 = mode == 1 ? double(startBar) * 16 : 0;
+    if (mode == 0) sceneOrigin = 0; // the scene looping starts with the transport
+    relocate(pos16);
     for (auto& rt : trk) if (rt.queued >= 0) rt.queuedAt = 0;
     if (sceneModeAt >= 0) sceneModeAt = 0;
 }
@@ -113,7 +170,9 @@ void Engine::stop() {
     allOffSoft();
     numPending = 0;
     for (auto& rt : trk) {
-        rt.laneNow = -1; rt.laneDst = 0; rt.playStep = -1;
+        rt.laneNow = -1; rt.playStep = -1;
+        rt.silent = false; // (stopped: every track on its current pattern again)
+        for (float& l : rt.lane) l = -1;
         rt.muteHold = -1;
         rt.barK0 = -1;
         rt.carry.clear();
@@ -177,8 +236,10 @@ void Engine::buildTrackBar(int t, long k0) {
     MangleCtx c;
     c.song = &S; c.track = &tr; c.t = t; c.mode = tr.mode; c.steps = K; c.D = D; c.bpm = bpm;
     c.bar = mode == 1 ? S.loop[0] + long(std::floor(double(k0) * D / 16 + 1e-9)) : long(std::floor((rt.origin + double(k0) * D) / 16 + 1e-9));
-    c.chord = chordAtBar(S, c.bar);
-    c.next = chordAtBar(S, c.bar + 1);
+    long sceneBar = 0;
+    const int scene = sceneFor(c.bar, sceneBar);
+    chordsForBar(S, scene, sceneBar, c);
+    c.mangles = &tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))].mangles; // (a bar with no pattern: the current one's, for live notes)
     // the bar before's notes still sounding: kept from when it was built (a rebuild of the same bar keeps them)
     if (rt.barK0 != k0) {
         if (rt.barK0 == k0 - K) std::swap(rt.carry, rt.carryNext);
@@ -187,7 +248,7 @@ void Engine::buildTrackBar(int t, long k0) {
     c.carry = &rt.carry;
     if (rt.arpStage >= 0 && rt.nheld > 0) { c.liveHeld = rt.held; c.liveVel = rt.heldV; c.nLive = rt.nheld; c.liveStage = rt.arpStage; }
     EngineSource src;
-    src.S = &S; src.t = t; src.mode = mode; src.cur = rt.cur;
+    src.S = &S; src.t = t; src.mode = mode; src.cur = rt.cur; src.silent = rt.silent;
     buildBar(c, src, k0, rt.bar, rt.carryNext, *scratch);
     rt.barK0 = k0;
     rt.barDirty = false;
@@ -202,17 +263,16 @@ void Engine::scheduleStep(int t, long k) {
     const long k0 = k - rtmod(k, K);
     if (rt.barK0 != k0 || rt.barDirty) buildTrackBar(t, k0);
     const int j = int(k - k0);
-    // the step event: the playhead and the lane's value
-    int pat = 0, local = 0;
-    if (patternFor(t, k, pat, local)) {
-        const Pattern& P = tr.patterns[size_t(pat)];
-        if (mode == 1) rt.cur = pat;
-        const int laneV = P.lane.dst ? P.lane.vals[size_t(local)] : -1;
-        schedule(stepPos(t, k), uint8_t(ev::STEP | (std::clamp(P.lane.dst, 0, 31) << 3)), t, local & 127, laneV < 0 ? 255 : std::min(laneV, 127));
-        if (local > 127) pend[numPending - 1].note = uint8_t(local & 127);
+    // the step event: the playhead and the pattern's lanes (where it is: its step and pass); a rest clears them
+    int pat = 0, local = 0, pass = 0;
+    const bool plays = stepSource(S, t, mode, rt.cur, rt.silent, k, pat, local, pass);
+    if (plays && mode == 1) rt.cur = pat;
+    if (numPending < maxPending) {
+        schedule(stepPos(t, k), ev::STEP, t, local & 127, 0);
+        Pending& e = pend[numPending - 1];
+        e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
     }
     const bool drum = tr.mode == MODE_DRUMS;
-    const double hum = tr.human / 100;
     for (int i = 0; i < rt.bar.n; ++i) {
         const MNote& x = rt.bar.e[i];
         const int s = int(std::floor(x.t + 1e-4f));
@@ -222,13 +282,36 @@ void Engine::scheduleStep(int t, long k) {
         const long ks = k0 + std::clamp(long(std::lround(x.t)), 0L, long(K)) ;
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
-        if (hum > 0) {
-            const uint32_t h = hash32(S.seed, uint32_t(t), uint32_t(k0), uint32_t(i) + 991u);
-            at += (hash01(h) * 2 - 1) * hum * D * 0.15;
-            vel = std::clamp(int(std::lround(vel + (hash01(hash32(h, 5)) * 2 - 1) * hum * 22)), 1, 127);
-        }
+        humanizeNote(S, t, k0, i, D, tr.human, at, vel);
         schedule(at, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A));
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
+    }
+}
+
+// a step: the pattern's lanes take their values there (a lane's -1 holds its last); the rest go; a lane on DECAY
+// puts its value into the envelopes (shifted by a perform move), and the song's own comes back when it goes
+void Engine::applyLanes(int t, int pat, int local, int pass) {
+    if (cur == nullptr || t < 0 || t >= numTracks) return;
+    Track& tr = cur->song.tracks[size_t(t)];
+    TrackRt& rt = trk[size_t(t)];
+    float next[LD_COUNT];
+    for (float& v : next) v = -1;
+    int first = -1;
+    if (pat >= 0 && pat < int(tr.patterns.size())) {
+        const Pattern& P = tr.patterns[size_t(pat)];
+        for (const LaneDef& l : P.lanes) {
+            if (!l.on || l.dst <= LD_NONE || l.dst >= LD_VELOCITY) continue;
+            const int v = laneValue(l, local, pass, P.len);
+            next[l.dst] = v >= 0 ? float(v) : rt.lane[l.dst];
+            if (first < 0) first = int(next[l.dst]);
+        }
+    }
+    std::copy(next, next + LD_COUNT, rt.lane);
+    rt.laneNow = first;
+    const float dec = rt.lane[LD_DECAY] >= 0 ? clampf(rt.lane[LD_DECAY] / 127 * 100 + tr.decay - tr.baseDecay, 0, 100) : -1;
+    if (dec != rt.decayApplied) {
+        applyDecayValue(tr, dec >= 0 ? dec : tr.decay);
+        rt.decayApplied = dec;
     }
 }
 
@@ -242,8 +325,9 @@ void Engine::sequenceTo(double p1, double limit) {
         for (int guard = 0; guard < 4096; ++guard) {
             const double nominal = rt.origin + double(rt.k) * D;
             if (limit >= 0 && nominal >= limit - 1e-9) break;
-            if (rt.queued >= 0 && nominal >= rt.queuedAt - 1e-9) { // a queued pattern starts at its bar
-                rt.cur = rt.queued;
+            if (rt.queued != -1 && nominal >= rt.queuedAt - 1e-9) { // a queued pattern (or a rest, -2) starts at its bar
+                if (rt.queued >= 0) { rt.cur = rt.queued; rt.silent = false; }
+                else rt.silent = true;
                 rt.queued = -1;
                 rt.origin = rt.queuedAt;
                 rt.k = 0;

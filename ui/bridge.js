@@ -24,10 +24,18 @@
 //   say(t)                                           the track's whole lyric
 // Patterns, scenes, perform
 //   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
-//   launchScene(i) -> bool                           the scene's patterns and mutes together at the next bar
+//   launchScene(id or index) -> bool                 song v3: the scene's patterns (its rests silent) from the next bar, then it loops
+//   locate(section index | {bar}) -> bool            the song from there (now when playing, from PLAY when stopped)
+//   loopScene(on)                                    on: loop the scene playing (from the bar); off: back to the song, where it is
+//   motion(param, [{t (steps), v}], 'ONCE'|'LOOP'|'PINGPONG')   a perform gesture played in musical time (until motionStop)
+//   motionStop(param)                                (param -1: every motion)
+//   recordLane(t, p, dst, vals, play) -> op          the op that writes a lane into pattern p ({op:'set'|'splice', path, ...})
+//   render(t, p, bars?) -> {len, notes}              what pattern p plays from its launch, mangles and lanes included: the same
+//                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
+//   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
 //   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
-//   bake(t, p) -> [notes]                            what pattern p plays through track t's mangles (a pass, or the mangles' cycle up to 64 steps)
+//   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
@@ -48,7 +56,9 @@
 //     playStep: [n], cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
-//     scenePending (-1 or the scene waiting for the bar), stutter (held), reduction (limiter dB),
+//     scenePending (-1 or the scene waiting for the bar), section (the song's section playing, -1 looping a scene), scene (the
+//     scene playing: the section's, or the one looping), loopScene (true: looping a scene, false: playing the song),
+//     stutter (held), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
 //     samplesVersion, songVersion, params: [182] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
 //     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN), tape: [256] (sometimes), tapeSecs }
@@ -79,7 +89,11 @@
 //   M.play()  M.stop()  M.noteOn(t, n, v)  M.noteOff(t, n)  M.liveNoteOn(t, n, v)  M.liveNoteOff(t, n)  M.allOff()  M.allOffSoft()
 //   M.say(t)  M.select(t)  M.settings(o)  M.queuePattern(t, p)  M.recordLane(t, value)
 // Scenes, perform
-//   M.launchScene(i)       the scene from the next bar (mutes and patterns together; SONG hands over to PATTERN)
+//   M.launchScene(id|i)    the scene from the next bar, then it loops (song v3: its rests are silent)
+//   M.locate(sectionOrBar) M.loopScene(on)   the song from a section ({bar: n} for a bar); loop the scene playing, or back to the song
+//   M.motion(param, points, play) M.motionStop(param)   a perform gesture in musical time (points [{t: steps, v}])
+//   M.recordLane(t, p, dst, vals, play) -> op   the op writing a lane (applied with M.applyOp when the screen has one, else here)
+//   M.render(t, p, bars?) -> {len, notes}       the pattern's output (ghost notes)     M.spell(chord, prev, low) -> notes
 //   M.captureScene()       the patterns and mutes playing now as a new scene
 //   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
 //   M.stutter(on, len?, mix?)       hold: on true, let go: on false
@@ -275,15 +289,21 @@ M.queuePattern = (t, p) => {
 };
 
 // ------------------------------------------------------------------ scenes and perform
-M.launchScene = i => { // one engine command: the engine holds the mutes and the patterns for the bar together
-  const s = M.song, sc = s.scenes[i]; if (!sc) return;
+M.launchScene = i => { // song v3: by id or index; the engine plays the scene from the bar and loops it
+  const s = M.song, sc = typeof i === 'string' ? (s.scenes || []).find(x => x.id === i) : s.scenes[i]; if (!sc) return;
   if (commitTimer) { clearTimeout(commitTimer); sendSong(); } // edits first, so the engine has the scene
-  (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; });
-  if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
-  s.curScene = i;
-  if (T.mode === 'SONG') T.mode = 'PATTERN';
-  return call('launchScene', i);
+  if (sc.on) (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; }); // (a version 2 scene)
+  if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && p >= 0 && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
+  s.curScene = sc.id != null ? sc.id : i;
+  T.mode = 'PATTERN';
+  return call('launchScene', sc.id != null ? sc.id : i);
 };
+M.locate = x => { T.mode = 'SONG'; return call('locate', x); };
+M.loopScene = on => { T.mode = on ? 'PATTERN' : 'SONG'; return call('loopScene', !!on); };
+M.motion = (param, points, play = 'ONCE') => call('motion', param, points, play);
+M.motionStop = param => call('motionStop', param == null ? -1 : param);
+M.render = async (t, p, bars = 0) => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } return call('render', t, p, bars); };
+M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;
   s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
@@ -291,12 +311,19 @@ M.captureScene = () => {
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
 M.stutter = (on, len, mix) => call('stutter', !!on, len == null ? ((M.song.perform && M.song.perform.stutterLen) | 0) || 2 : len, mix == null ? 100 : mix);
-M.recordLane = (t, value) => { // a control moved while recording writes the track's lane
-  const tr = M.song.tracks[t]; if (!T.playing || !T.rec || T.mode !== 'PATTERN') return;
-  const p = tr.patterns[tr.cur]; if (!p || !p.lane.dst) return;
-  const s = Math.floor(T.posSteps / M._internal.DIV_STEPS[tr.div]) % p.len;
-  p.lane.vals[s] = M.clamp(Math.round(value), 0, 127);
-  M.commit();
+// a recorded perform gesture: the engine makes the op writing the lane; the screen's kernel applies it (M.applyOp), or, without
+// one, it is applied here (set or splice at its path) and committed
+M.recordLane = async (t, p, dst, vals, play = 'LOOP') => {
+  const op = await call('recordLane', t, p, dst, vals, play);
+  if (!op || !op.op) return null;
+  if (M.applyOp) M.applyOp(op);
+  else {
+    let o = M.song; for (const k of op.path.slice(0, -1)) o = o[k];
+    const last = op.path[op.path.length - 1];
+    if (op.op === 'set') o[last] = op.value; else { if (!o[last]) o[last] = []; o[last].splice(op.at, op.n, ...op.items); }
+    M.commit();
+  }
+  return op;
 };
 M.updateFx = () => M.commit();
 M.applyLevels = () => M.commit();
@@ -362,7 +389,7 @@ M.moveTrack = (from, to) => {
   return true;
 };
 
-// ------------------------------------------------------------------ mangles: bake
+// ------------------------------------------------------------------ mangles: bake (the old name: song v3 has render, and no write-back)
 M.bake = async (t, p, replace) => {
   if (commitTimer) { clearTimeout(commitTimer); sendSong(); }
   const notes = await call('bake', t, p);

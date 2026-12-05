@@ -153,7 +153,58 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         meta.set("pcm", base64Encode(reinterpret_cast<const uint8_t*>(pcm.data()), pcm.size() * 2));
         return meta;
     }
-    if (cmd == "launchScene") return launchScene(I(0, -1));
+    if (cmd == "launchScene") { // by id or index
+        int i = I(0, -1);
+        if (a[0].isString()) { i = -1; if (const Json* sc = doc.find("scenes")) for (size_t k = 0; k < sc->size(); ++k) if ((*sc)[k]["id"].str("") == a[0].str()) i = int(k); }
+        return launchScene(i);
+    }
+    if (cmd == "locate") { // a section's index, or {bar}
+        int bar = -1;
+        if (a[0].isObject()) bar = a[0]["bar"].integer(-1);
+        else if (a[0].isNumber()) {
+            const Song s = songFromJson(doc);
+            const int k = I(0, -1);
+            if (k >= 0 && k + 1 < int(s.sectionStart.size())) bar = s.sectionStart[size_t(k)];
+        }
+        if (bar < 0) return false;
+        mode = 1;
+        command({ C::Locate, bar });
+        return true;
+    }
+    if (cmd == "loopScene") { mode = B(0) ? 0 : 1; command({ C::LoopScene, -1, int(B(0)) }); return true; }
+    if (cmd == "motion") { // (param, [{t (steps), v}], play: ONCE|LOOP|PINGPONG)
+        const int p = a[0].isString() ? paramIndex(a[0].str()) : I(0, -1);
+        if (p < 0 || p >= numPerformTargets || !a[1].isArray()) return false;
+        const std::string pl = a[2].str("ONCE");
+        const int play = a[2].isNumber() ? std::clamp(I(2), 0, 2) : pl == "LOOP" ? 1 : pl == "PINGPONG" || pl == "PING-PONG" ? 2 : 0;
+        const int n = std::min(int(a[1].size()), 64);
+        if (n == 0) return false;
+        command({ C::MotionBegin, p, play, n });
+        double t0 = a[1][0]["t"].num(0), last = 0;
+        for (int i = 0; i < n; ++i) {
+            const Json& pt = a[1][size_t(i)];
+            last = std::max(last, std::clamp(pt["t"].num(0) - t0, 0.0, 4096.0)); // times from the first, never back
+            C c { C::MotionPoint, p, i, int(std::lround(last * 1000)) };
+            c.x = float(pt["v"].num(0));
+            command(c);
+        }
+        command({ C::MotionGo, p });
+        return true;
+    }
+    if (cmd == "motionStop") { command({ C::MotionStop, a[0].isString() ? paramIndex(a[0].str()) : I(0, -1) }); return true; }
+    if (cmd == "recordLane") return recordLane(I(0), I(1), a[2], a[3], a[4]);
+    if (cmd == "render") return render(I(0), I(1), I(2, 0)); // {len, notes}: the screen's ghost notes
+    if (cmd == "spell") { // (chord, prev notes?, low?) -> notes, the bass first
+        Chord c;
+        double beats = 4;
+        if (!chordFromJson(a[0], doc["key"].integer(0), doc["scale"].str("MAJOR"), c, beats)) return Json::array();
+        int prev[8], np = 0, out[8];
+        for (const auto& x : a[1].items()) if (np < 8 && x.isNumber()) prev[np++] = std::clamp(x.integer(60), 0, 127);
+        const int n = spellChord(c, prev, np, std::clamp(I(2, 48), 0, 115), out);
+        Json r = Json::array();
+        for (int i = 0; i < n; ++i) r.push(out[i]);
+        return r;
+    }
     if (cmd == "ramp") {
         const int p = a[0].isString() ? paramIndex(a[0].str()) : I(0, -1);
         if (p < 0) return false;
@@ -166,7 +217,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return true;
     }
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
-    if (cmd == "bake") return bake(I(0), I(1))["notes"]; // the notes (a pass, or the mangles' cycle up to 64 steps)
+    if (cmd == "bake") return render(I(0), I(1), 0)["notes"]; // (the old name: render's notes)
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }
     if (cmd == "params") return paramsJson();
     handled = false;

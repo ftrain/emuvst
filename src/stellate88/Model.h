@@ -114,8 +114,6 @@ struct Patch {
 };
 
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
-struct Lane { int dst = 0; std::vector<int> vals; };
-struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; Lane lane; };
 
 // speech (Phonemes.cpp): a segment is one Klatt target. kind: V vowel, G the glide of a diphthong, S semivowel,
 // N nasal, F fricative, C stop closure, B burst, A aspiration, P pause
@@ -138,11 +136,20 @@ extern const char* const VOWEL_ARC[5];
 
 struct Word { std::string word; std::vector<Seg> segs; };
 
-// A chord: its root and tones as pitch classes (0..11, C = 0), the bass (the root unless a slash chord).
-struct Chord { int root = 0, bass = 0, n = 0; int tones[6] = {}; }; // tones: semitones above the root, tones[0] = 0
+// A chord: its root and tones as pitch classes (0..11, C = 0), the bass (the root unless a slash chord), and the key
+// it is in, as semitones over the song's (a lifted sequence, or a chord's own transpose `tr`)
+struct Chord { int root = 0, bass = 0, n = 0; int tones[6] = {}; int lift = 0; }; // tones: semitones above the root, tones[0] = 0
 // "i VI III VII" (Roman numerals in the key and scale), or "Dm7 Bb C/E F#m7b5" (names). Unknown tokens are skipped.
 std::vector<Chord> parseProgression(const std::string& text, int key, const std::string& scale);
 bool parseChord(const std::string& token, int key, const std::string& scale, Chord& out);
+// Song version 3's chord: { deg: 'ii' | root: 'D', q: 'M7', inv: 0, bass?: 'F', beats: 4, tr?: 0 } (CHORD_QUALITIES)
+constexpr int numQualities = 18;
+extern const char* const CHORD_QUALITIES[numQualities]; // MAJ MIN 7 MAJ7 M7 DIM M7B5 AUG SUS2 SUS4 6 M6 9 ADD9 MIN9 11 13 5
+bool chordFromJson(const Json& j, int key, const std::string& scale, Chord& out, double& beats);
+Json chordToJson(const std::string& token, int beats); // an old token ('ii7', 'Dm7/A') as a version 3 chord ({} if unknown)
+// The notes of a chord: its bass at or above `low`, the rest above it, each tone placed nearest the previous voicing's
+// upper notes (smooth voice leading) or, with none, in close position from the inversion. out[0] is the bass.
+int spellChord(const Chord& c, const int* prev, int nprev, int low, int* out); // out: room for 7
 
 struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1; };
 constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
@@ -155,7 +162,23 @@ struct MangleDef {
     std::string text, text2; // the progression, theme or genre; GROOVE's lanes, THEME's lanes
     std::vector<Chord> chords; // a PROGRESSION's own text, parsed
 };
-struct Scene { int pats[numTracks]; int on[numTracks]; Scene() { for (int t = 0; t < numTracks; ++t) { pats[t] = -1; on[t] = -1; } } }; // -1: unchanged
+// A lane (song version 3): a destination, a value per step (0..127, -1 holds), how it plays across the pattern's passes.
+// dst: a perform parameter of the track, a voice modulation, the notes' velocity, or a parameter of one of the pattern's
+// mangles (mangle, mparam). By name in the song: LANE_DST_NAMES, or "m<i>.<param id>", or {mangle: i, param: id}.
+enum LaneDst { LD_NONE, LD_LEVEL, LD_PAN, LD_CUTOFF, LD_RES, LD_DRIVE, LD_ENV, LD_DECAY, LD_AGE, LD_SENDA, LD_SENDB, LD_SENDC,
+               LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_VELOCITY, LD_MANGLE, LD_COUNT };
+extern const char* const LANE_DST_NAMES[LD_COUNT];
+enum LanePlay { LP_LOOP, LP_ONCE, LP_PINGPONG };
+struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; };
+// the lane's value at a pattern's step in a pass (-1: none); ONCE plays the first pass, then holds its last value
+int laneValue(const LaneDef& l, int local, int pass, int len);
+struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; };
+
+// Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
+// by sections; chord sequences
+struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
+struct Section { int scene = 0, bars = 1, repeat = 1; };
+struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; };
 
 struct Track {
     std::string name;
@@ -175,15 +198,14 @@ struct Track {
     int midiCh = 1;
     std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
     int nInserts = 0;
-    std::vector<MangleDef> mangles;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
     float baseGlide = 0;
+    float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
 };
 
-struct Clip { int t = 0, bar = 0, p = 0, len = 1; };
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };
 
@@ -195,15 +217,16 @@ struct Song {
     std::string scale = "MAJOR";
     std::array<Track, numTracks> tracks; // slots; the song has nTracks of them
     int nTracks = 8;
-    std::vector<Clip> clips;
-    int loop[2] = { 0, 16 };
+    int loop[2] = { 0, 1 }; // the song's bars: 0 to the sections' end
     std::array<FxSlot, numFx> fx;
     float master = 85;
     std::vector<Scene> scenes;
-    std::vector<Chord> prog; // the chord track: a chord every progBars bars, looped
-    int progBars = 2;
-    std::vector<std::pair<int, int>> progLift; // prog.lift: from bar, the key raised by semitones (a last-chorus lift), sorted
-    int liftAt(long bar) const { int k = 0; for (const auto& l : progLift) { if (l.first <= bar) k = l.second; else break; } return k; }
+    std::vector<Section> sections;
+    std::vector<int> sectionStart; // each section's first bar (repeats included), then the end
+    std::vector<ChordSeq> progs;
+    // the section playing at a song bar (looped over the sections), the bar into it; -1 if there are none
+    int sectionAt(long bar, long& into) const;
+    int sceneIndex(const std::string& id) const;
     int smooth = 1; // perform smoothing, SMOOTH_NAMES
     float stutterOn = 0, stutterLen = 2;
     uint32_t seed = 1;
@@ -212,8 +235,14 @@ struct Song {
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
 };
 
-// Reads a song in engine.js's JSON shape, filling in engine.js's defaults.
+// Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.
 Song songFromJson(const Json& j);
+// A song of version 1 or 2 as version 3 (the same JSON, moved): clips cut into sections and scenes, prog into progs (a
+// lift as a lifted sequence), the track's mangles onto each pattern, the single lane into lanes, the single insert into
+// inserts, version 1's patches and echoes. A version 3 song comes back as it is.
+Json migrateSong(const Json& j);
+// The chord under a scene, beats into it (the scene's sequence looped; the key's tonic chord when there is none)
+Chord chordAt(const Song& s, int scene, double beat);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
 // Points every TABLE operator at its set: the song's own by name, then the ROM, then the ROM's first.
 void resolveTables(Song& s, const TableRom* rom);
@@ -241,6 +270,8 @@ float paramFromJson(const Json& song, int i);
 
 // small helpers
 void applyDecay(Track& t);                  // the DECAY macro onto the envelopes
+void applyDecayValue(Track& t, float decay); // ... at another value (a lane on DECAY)
+extern const float TP_MIN[TP_COUNT], TP_MAX[TP_COUNT];
 void applyDrumMacros(Track& t);            // DRIVE and ENV on a drum track onto its pads
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 inline double noteHz(double n) { return 440.0 * std::pow(2.0, (n - 69) / 12); }

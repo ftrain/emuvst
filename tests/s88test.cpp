@@ -361,7 +361,7 @@ int main() {
         j.find("tracks")->at(2).find("mangles")->push(mangle("PROGRESSION", { { "bars", 1 }, { "style", 0 }, { "low", 48 } }, "Dm7 Bb"));
         const Song S = songFromJson(j);
         int len = 0;
-        const Json b = bakePattern(S, 2, 0, len);
+        const Json b = renderPattern(S, 2, 0, 0, -1, len);
         std::set<int> bar0, bar1;
         for (const auto& n : b.items()) (n["s"].integer() < 16 ? bar0 : bar1).insert(n["n"].integer() % 12);
         check(len == 32 && bar0 == std::set<int>({ 2, 5, 9, 0 }) && bar1 == std::set<int>({ 10, 2, 5 }), "PROGRESSION writes the chords' tones, a chord a bar");
@@ -374,13 +374,13 @@ int main() {
         ms.push(mangle("EUCLID", { { "steps", 12 }, { "hits", 7 }, { "note", 60 } }));
         const Song S = songFromJson(j);
         int len = 0;
-        const Json b = bakePattern(S, 2, 0, len);
+        const Json b = renderPattern(S, 2, 0, 0, -1, len);
         int perCycle[4] = {};
         for (const auto& n : b.items()) perCycle[n["s"].integer() / 12]++;
         Json j2 = withTrack(0, 16, Json::array(), Json::array());
         j2.find("tracks")->at(0).find("mangles")->push(mangle("EUCLID", { { "steps", 16 }, { "hits", 5 }, { "note", 38 } }));
         const Song S2 = songFromJson(j2);
-        const Json b2 = bakePattern(S2, 0, 0, len);
+        const Json b2 = renderPattern(S2, 0, 0, 0, -1, len);
         bool pad = b2.size() == 5;
         for (const auto& n : b2.items()) pad = pad && n["n"].integer() == 2;
         check(b.size() == 28 && perCycle[0] == 7 && perCycle[3] == 7, "EUCLID: 7 hits in every 12 steps, across 48");
@@ -396,7 +396,7 @@ int main() {
         ms.push(mangle("THEME", { { "note", 60 }, { "follow", 2 } }, "1-..5-..3-.21-.."));
         Song S = songFromJson(j);
         int len = 0;
-        Json b = bakePattern(S, 5, 0, len);
+        Json b = renderPattern(S, 5, 0, 0, -1, len);
         std::string got;
         for (const auto& n : b.items()) got += std::to_string(n["s"].integer()) + ":" + std::to_string(n["n"].integer()) + " ";
         std::printf("     THEME 1-..5-..3-.21-..: %s\n", got.c_str());
@@ -404,17 +404,17 @@ int main() {
         check(ok, "THEME plays degrees, holds and rests");
         ms.push(mangle("DEVELOP", { { "word", DW_BACKWARDS }, { "every", 1 }, { "on", 1 } }));
         S = songFromJson(j);
-        b = bakePattern(S, 5, 0, len);
+        b = renderPattern(S, 5, 0, 0, -1, len);
         check(b.size() == 5 && b[0]["n"].integer() == 60 && b[4]["n"].integer() == 60 && b[4]["s"].integer() == 14, "DEVELOP BACKWARDS plays the bar from its end");
         ms.at(1).find("p")->set("word", DW_FLIPPED);
         S = songFromJson(j);
-        b = bakePattern(S, 5, 0, len);
+        b = renderPattern(S, 5, 0, 0, -1, len);
         check(b.size() == 5 && b[1]["n"].integer() == 53, "DEVELOP FLIPPED turns the theme over about its first note");
         ms.at(1).find("p")->set("word", DW_UP);
         ms.at(1).find("p")->set("every", 2);
         ms.at(1).find("p")->set("on", 2);
         S = songFromJson(j);
-        b = bakePattern(S, 5, 0, len);
+        b = renderPattern(S, 5, 0, 0, -1, len);
         check(len == 32 && b.size() == 10 && b[0]["n"].integer() == 60 && b[5]["n"].integer() == 62, "DEVELOP UP on the second bar of two, and a bake covers the cycle");
     }
 
@@ -431,7 +431,7 @@ int main() {
         ms.push(mangle("DEVELOP", { { "word", DW_AGAIN }, { "every", 2 }, { "on", 2 } }));
         Json j = withTrack(2, 32, notes, ms);
         int len = 0;
-        const Json b = bakePattern(songFromJson(j), 2, 0, len);
+        const Json b = renderPattern(songFromJson(j), 2, 0, 0, -1, len);
         studio.setSong(j.dump());
         studio.setTransport(0, 0, 0, -1);
         std::vector<NoteLogEntry> log;

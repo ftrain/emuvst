@@ -312,7 +312,14 @@ int main() {
                                ",\"mangles\":[{\"type\":\"THEME\",\"on\":1,\"p\":{\"text\":\"1...............\",\"note\":60,\"follow\":0}}]}";
         const std::string t3 = "{\"name\":\"P\",\"mode\":1,\"level\":100,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2}") +
                                ",\"mangles\":[{\"type\":\"PROGRESSION\",\"on\":1,\"p\":{\"text\":\"SONG\",\"style\":0,\"low\":48}}]}";
-        rig.studio.setSong(songWith(t1 + "," + t2 + "," + t3, ",\"prog\":{\"text\":\"i iv\",\"bars\":1,\"lift\":[{\"bar\":2,\"semis\":2}]}"));
+        // a version 2 song: the arrangement cut at bar 2 (where the lift starts), so the migration makes two sections,
+        // the second's scene on the lifted sequence; played as the song
+        std::string clips = ",\"clips\":[";
+        for (int t = 0; t < 3; ++t) clips += std::string(t ? "," : "") + "{\"t\":" + std::to_string(t) + ",\"bar\":0,\"p\":0,\"len\":2},{\"t\":" + std::to_string(t) + ",\"bar\":2,\"p\":0,\"len\":2}";
+        clips += "]";
+        const std::string liftSong = songWith(t1 + "," + t2 + "," + t3, ",\"prog\":{\"text\":\"i iv\",\"bars\":1,\"lift\":[{\"bar\":2,\"semis\":2}]}" + clips);
+        rig.studio.setSong(liftSong);
+        rig.studio.setTransport(1, 0, 0, 100);
         rig.run(2);
         std::vector<NoteLogEntry> log;
         log.reserve(4096);
@@ -329,8 +336,10 @@ int main() {
         bool ok = true;
         for (int t = 0; t < 3; ++t) ok = ok && n[t][0] >= 0 && n[t][2] == n[t][0] + 2 && n[t][3] == n[t][1] + 2;
         check(ok, "the lift: from bar 3 the chord track is up a tone, and FOLLOW, THEME and PROGRESSION go up with it");
-        const Song s = songFromJson(parsed(songWith(t1, ",\"prog\":{\"text\":\"i\",\"bars\":1,\"lift\":[{\"bar\":2,\"semis\":2}]}")));
-        check(chordAtBar(s, 1).root == 0 && chordAtBar(s, 2).root == 2 && chordAtBar(s, 9).root == 2, "chordAtBar: the lift from its bar to the end");
+        const Song s = songFromJson(parsed(liftSong));
+        check(s.sections.size() == 2 && chordAt(s, s.sections[0].scene, 0).root == 0 && chordAt(s, s.sections[0].scene, 4).root == 5 &&
+              chordAt(s, s.sections[1].scene, 0).root == 2 && chordAt(s, s.sections[1].scene, 4).root == 7,
+              "the migration: the lift is a lifted sequence under the sections from its bar");
     }
 
     // ---------------------------------------------------------------- three inserts in series

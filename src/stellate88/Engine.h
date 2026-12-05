@@ -56,6 +56,12 @@ struct Command {
         Ramp,         // a: perform target (paramIndex), b: smoothing (SMOOTH_NAMES, -1 the song's), x: value
         Stutter,      // a: on, b: length (STUTTER_STEPS index), x: mix 0..1
         ClearLive,    // every live note, the ARPs' held notes and latches
+        Locate,       // a: the song bar to play from (in the song: there and then; stopped: when PLAY is pressed)
+        LoopScene,    // a: on (loop the scene playing, from the bar) or off (back to the song, where it is)
+        MotionBegin,  // a: perform target, b: play (0 ONCE 1 LOOP 2 PINGPONG), c: points to come
+        MotionPoint,  // a: target, b: index, c: t in thousandths of a step, x: the value
+        MotionGo,     // a: target: from now
+        MotionStop,   // a: target (-1: all)
     } type = Play;
     int a = 0, b = 0, c = 0;
     float x = 0;
@@ -87,6 +93,7 @@ struct Status {
     float reduction = 0;
     bool stutter = false;
     int scenePending = -1; // a scene launched, waiting for the bar
+    int section = -1, scene = -1; // the section playing (in the song) and its scene, or the scene looping
     // each track's first TABLE operator on its most recent voice: where it reads in the set (0..127 per axis, as pos)
     bool tableOn[numTracks] = {};
     float tablePos[numTracks][3] = {};
@@ -143,7 +150,10 @@ public:
     void allOff();
     void allOffSoft();
     void queuePattern(int t, int p);
-    void launchScene(int i, const int8_t* pats, int setMask, int mutesBefore);
+    void launchScene(int i, const int8_t* pats, int setMask, int mutesBefore); // pats: -1 unchanged, -2 silent
+    void launchScene(int i); // song version 3: scene i's patterns (its rests silent), from the next bar
+    void locate(int bar);
+    void loopScene(bool on);
     void ramp(int target, float value, int smooth);
     void stutter(bool on, int len, float mix) { stutOn = on; stutLen = len; stutMix = mix; }
     void clearLive();
@@ -166,6 +176,7 @@ private:
     void buildTrackBar(int t, long k0);
     void scheduleStep(int t, long k);
     void sceneArrives();
+    void applyLanes(int t, int pat, int local, int pass);
     // Live.cpp
     void liveIn(int t, int note, int vel, uint64_t at);
     void liveUp(int t, int note, uint64_t at);
@@ -173,9 +184,11 @@ private:
     void arpTicks(int n);
     void pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags);
     void liveCtx(int t, MangleCtx& c) const;
+    const std::vector<MangleDef>& liveMangles(int t) const;
     // Perform.cpp
     void runRamps(int n);
     void smoothBlock(int n);
+    void runMotions(int n);
     int blockLen = 1;
     float masterPrev = -1, retPrev[numFx] = { -1, -1, -1 };
     // Process.cpp
@@ -231,11 +244,11 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; };
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; };
     Due due[maxPending];
 
     // buffers
@@ -263,13 +276,20 @@ private:
     double free16 = 0;     // the step clock while the transport is stopped (live ARPs, inserts)
     std::unique_ptr<NoteList> scratch, scratch2, liveList;
 
-    // scenes
+    // scenes: the one looping (and the bar it started on); where PLAY starts in the song
+    int loopSceneIdx = -1;
+    long sceneOrigin = 0;
+    int startBar = 0;
+    int sceneFor(long bar, long& sceneBar) const; // the scene whose chords play at a bar (song or loop), the bar into it
     int scenePending = -1;
     double sceneAt = -1, sceneModeAt = -1;
 
     // perform ramps on the host parameters (and the mutes)
     struct Ramp { bool on = false; float from = 0, to = 0; double t0 = 0, t1 = 0; bool stepped = false; };
     Ramp ramps[numPerformTargets];
+    // perform motions: a captured gesture (t in steps, value) played ONCE, LOOP or PINGPONG in musical time
+    struct Motion { bool on = false, ready = false; int n = 0, play = 0; float t[64] = {}, v[64] = {}; double t0 = 0; };
+    Motion motions[numPerformTargets];
     std::atomic<float> paramOut[numPerformTargets];
     std::atomic<bool> paramDirty[numPerformTargets];
 

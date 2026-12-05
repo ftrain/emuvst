@@ -190,7 +190,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     const float w = P.width / 100;
     v.panOff = P.panMode == 1 ? (rt.altPan = -rt.altPan) * w * 0.8f : P.panMode == 2 ? srand() * w : P.panMode == 3 ? clampf(float(note - 60) / 24, -1, 1) * w : 0;
     const float macroAge = tr.mode == MODE_DRUMS ? tr.patch.age : 0;
-    const float ageAmt = clampf(P.age + macroAge + (rt.laneNow >= 0 && rt.laneDst == 8 ? float(rt.laneNow) : 0), 0, 127) / 127;
+    const float ageAmt = clampf((rt.lane[LD_AGE] >= 0 ? rt.lane[LD_AGE] : P.age) + macroAge, 0, 127) / 127;
     const Bank& bank = cur->bank;
     int voiceOp = -1;
     for (int i = 0; i < numOps; ++i) {
@@ -397,7 +397,8 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     const Patch& P = patchOf(v);
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     const Bank& bank = cur->bank;
-    const int lane = rt.laneNow, laneDst = rt.laneDst;
+    const int lane = rt.laneNow;
+    const float* lanes = rt.lane;
     float* outL = &trackBuf[size_t(v.t * 2 * maxBlock)];
     float* outR = outL + maxBlock;
     const bool drums = tr.mode == MODE_DRUMS;
@@ -461,22 +462,21 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const float lagDrv = (rt.smNow[2] - rt.smPrev[2]) * behind, lagEnv = (rt.smNow[3] - rt.smPrev[3]) * behind;
         const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
         float cutBase = P.cut + mCut - lagCut, resBase = P.res + mRes - lagRes, drvBase = P.drive - lagDrv;
-        if (lane >= 0) switch (laneDst) {
-            // a lane writes the value; a perform move (or automation) of the track's own shifts it from there
-            case 1: cutBase = float(lane) + mCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut); break;
-            case 2: resBase = float(lane) + mRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res); break;
-            case 3: drvBase = float(lane) + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive); break;
-            case 4: tpos += float(lane - 64); break;
-            case 5: fm *= float(lane) / 64; break;
-            case 6: bend += float(lane); break;
-            case 7: vowel += float(lane - 64) / 64; break;
-            case 8: ageMod += float(lane); break;
-            case 9: pan += float(lane - 64) / 64; break;
-            case 13: tposY += float(lane - 64); break;
-            case 14: tposZ += float(lane - 64); break;
-            default: break;
-            }
-        const float age = clampf(P.age + mAge + ageMod - lagAge, 0, 127) / 127;
+        // the pattern's lanes: a perform parameter's lane writes it (0..127 over its range) and a perform move (or
+        // automation) of the track's own shifts it from there; a modulation lane moves it about its own
+        float fenvLane = 0;
+        bool fenvLaned = false;
+        if (lanes[LD_CUTOFF] >= 0) cutBase = lanes[LD_CUTOFF] + mCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut);
+        if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
+        if (lanes[LD_DRIVE] >= 0) drvBase = lanes[LD_DRIVE] + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive);
+        if (lanes[LD_ENV] >= 0) { fenvLane = TP_MIN[TP_ENV] + (TP_MAX[TP_ENV] - TP_MIN[TP_ENV]) * lanes[LD_ENV] / 127 + tr.patch.fenv - lagEnv - tr.base[0].fenv; fenvLaned = true; }
+        if (lanes[LD_TABLEX] >= 0) tpos += lanes[LD_TABLEX] - 64;
+        if (lanes[LD_TABLEY] >= 0) tposY += lanes[LD_TABLEY] - 64;
+        if (lanes[LD_TABLEZ] >= 0) tposZ += lanes[LD_TABLEZ] - 64;
+        if (lanes[LD_FM] >= 0) fm *= lanes[LD_FM] / 64;
+        if (lanes[LD_BEND] >= 0) bend += lanes[LD_BEND];
+        if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
+        const float age = clampf((lanes[LD_AGE] >= 0 ? lanes[LD_AGE] : P.age - lagAge) + mAge + ageMod, 0, 127) / 127;
         // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
         if (v.pitch != v.pitchTarget) {
             if (v.glideMs > 0) {
@@ -495,7 +495,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         // a patch without a filter still answers the track's CUTOFF, RES and ENV (perform, automation): moved from
         // where the song has them, they bring in the 12 dB low-pass, open at first (a drum kit's pads the same)
         int filt = P.filter;
-        float fenvBase = P.fenv;
+        float fenvBase = fenvLaned ? fenvLane + lagEnv : P.fenv; // (fenv takes the lag off below)
         if (filt == 0) {
             const Track::Base& B0 = tr.base[0];
             const float mc = tr.patch.cut - lagCut - (drums ? 110.f : B0.cut), mr = tr.patch.res - lagRes - (drums ? 10.f : B0.res);
