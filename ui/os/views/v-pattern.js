@@ -37,7 +37,7 @@ function draw(r) {
   K.field('pat.len', f.take(88), ty, 88, 20, { label: 'STEPS', get: () => p.len, set: v => setLen(p, v), min: 1, max: 64, def: 16, tip: 'Pattern length in steps: any length, for polyrhythms' });
   K.pick('pat.div', f.take(96), ty, 96, 20, { label: 'STEP', opts: D.DIVS, get: () => tr.div, set: v => { tr.div = v; }, def: 1, tip: 'How long each step is' });
   if (!drum) {
-    if (mono) K.seg('pat.view', f.take(110), ty, 110, 20, { opts: [{ label: 'ROLL', icon: 'piano', tip: 'The piano roll' }, { label: 'STEPS', icon: 'steps', tip: 'The 303 step view: a note, a slide and an accent a step' }], get: () => U.roll.view, set: v => { U.roll.view = v; } });
+    if (mono) K.seg('pat.view', f.take(134), ty, 134, 20, { opts: [{ label: 'ROLL', icon: 'piano', tip: 'The piano roll' }, { label: 'STEPS', icon: 'steps', tip: 'The 303 step view: a note, a slide and an accent a step' }], get: () => U.roll.view, set: v => { U.roll.view = v; } });
     if (!mono || U.roll.view === 0) {
       K.pick('pat.fold', f.take(112), ty, 112, 20, { label: 'FOLD', opts: D.FOLDS.map((s, i) => ({ label: s, icon: 'fold', tip: D.FOLD_TIP[i] })), get: () => U.roll.fold, set: v => { U.roll.fold = v; }, def: 0, tip: 'Fold the rows: NONE, SCALE, CHORD (the chord track) or ACTIVE (rows with notes)' });
       K.pick('pat.chord', f.take(110), ty, 110, 20, { label: 'DRAW', opts: (M.CHORDS || ['NOTE']).map(s => ({ label: s, icon: s === 'NOTE' ? 'piano' : 'chord' })), get: () => U.roll.chord, set: v => { U.roll.chord = v; }, def: 0, tip: 'Draw single notes or chords built from the scale' });

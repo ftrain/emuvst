@@ -35,7 +35,7 @@ function transport() {
   K.button('t.stop', f.take(34), y, 34, h, { icon: 'stop', tip: 'Stop, and release every note', click: () => { M.stop(); M.allOff && M.allOff(); } });
   K.button('t.rec', f.take(34), y, 34, h, { icon: 'rec', on: T.rec, col: 'rec', acc: 'rec', ink: 'white', inkOff: 'recDk', tip: 'Record: notes you play and controls you move go into the pattern as it loops', click: () => { T.rec = !T.rec; if (T.rec && T.mode !== 'PATTERN') T.mode = 'PATTERN'; } });
   f.take(2);
-  K.seg('t.mode', f.take(136), y, 136, h, { opts: [{ label: 'PATTERN', icon: 'loop', tip: 'Pattern mode: each track loops its pattern' }, { label: 'SONG', icon: 'pSong', tip: 'Song mode: play the arrangement' }],
+  K.seg('t.mode', f.take(160), y, 160, h, { opts: [{ label: 'PATTERN', icon: 'loop', tip: 'Pattern mode: each track loops its pattern' }, { label: 'SONG', icon: 'pSong', tip: 'Song mode: play the arrangement' }],
     get: () => T.mode === 'SONG' ? 1 : 0, set: i => { const was = T.playing; if (was) M.stop(); T.mode = i ? 'SONG' : 'PATTERN'; if (was) M.play(); } });
   f.take(4);
   K.field('t.bpm', f.take(76), y, 76, h, { label: 'BPM', get: () => s.bpm, set: v => { s.bpm = v; if (M.updateFx) s.fx.forEach((fx, k) => fx.sync && M.updateFx(k)); }, min: 40, max: 240, def: 120, tip: 'Tempo, beats a minute. Drag up and down; double-click for 120' });
@@ -86,23 +86,23 @@ function sidebar() {
     G.fill(x + 2, y, 6, ch, c); G.fill(x + 8, y, 1, ch, 'ink');
     if (sel) G.frame(x + 1, y - 1, w - 2, ch + 2, 'ink', 2);
     const silent = t.mute || (anySolo && !t.solo);
-    K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', tip: `${t.name}: click to edit, drag up or down to reorder. ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
-      down: () => { V.selectTrack(i); }, move: (mx, my) => { const to = K.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },
-      up: () => { const to = K.drag && K.drag.to; if (to != null && to !== i) { V.moveTrack(i, to); } } });
+    K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', tip: `${t.name}: click to edit, drag up or down to reorder, double-click to rename. ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
+      down: () => { V.selectTrack(i); }, dbl: () => V.renameTrack(i), move: (mx, my) => { const to = K.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },
+      up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d.moved) { V.moveTrack(i, to); } } });
     const act = M.activity && M.activity[i], m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.5);
     const mh = compact ? Math.min(18, ch - 4) : 18, my = compact ? y + (ch - mh) / 2 : y + 4;
     K.button('trk.m' + i, x + 122, my, 19, mh, { icon: 'mute', on: !!t.mute, col: 'g4', ink: 'white', acc: 'rec', tip: 'Mute ' + t.name, click: () => { t.mute = t.mute ? 0 : 1; } });
     K.button('trk.s' + i, x + 144, my, 19, mh, { icon: 'solo', on: !!t.solo, col: 'amber', ink: 'ink', tip: 'Solo ' + t.name, click: () => { t.solo = t.solo ? 0 : 1; } });
     if (compact) {
       G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 12, y + (ch - 12) / 2, silent ? 'g7' : 'ink');
-      K.label('trk.n' + i, x + 28, y + ch / 2 - (ch >= 26 ? 3 : 0), 90, t.name, silent ? 'g6' : 'ink', 'ui');
+      K.elide('trk.n' + i, x + 28, y + ch / 2 - (ch >= 26 ? 3 : 0), 90, t.name, silent ? 'g6' : 'ink', 'ui');
       if (ch >= 26) { G.fill(x + 28, y + ch - 6, 88, 3, 'g8'); G.fill(x + 28, y + ch - 6, 88 * m, 3, m > 0.95 ? 'rec' : silent ? 'g6' : 'g2'); }
       return;
     }
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 14, y + 6, silent ? 'g7' : 'ink');
     K.label('trk.n' + i, x + 30, y + 12, 86, t.name, silent ? 'g6' : 'ink', 'ui');
     const p = t.patterns[t.cur];
-    K.label('trk.p' + i, x + 14, y + 28, 102, (p ? p.name : '—') + ' · ' + D.MODE_NAME(t.mode), 'g4', 'small');
+    K.elide('trk.p' + i, x + 14, y + 28, 102, (p ? p.name : '—') + ' · ' + D.MODE_NAME(t.mode), 'g4', 'small');
     for (let v = 0; v < 8; ++v) { const a = act ? act[v] : 0; G.fill(x + 14 + v * 9, y + 40, 7, 6, a > 0.4 ? c : a > 0.05 ? c + 'd' : 'g8'); }
     G.fill(x + 14, y + ch - 10, 148, 5, 'g8'); G.fill(x + 14, y + ch - 10, 148 * m, 5, m > 0.95 ? 'rec' : silent ? 'g6' : 'g2');
     const mg = (t.mangles || []).filter(q => q.on).length;
@@ -112,10 +112,10 @@ function sidebar() {
   if (K.drag && /^trk\.\d+$/.test(K.drag.h.id) && K.drag.to != null && K.drag.moved) G.fill(2, y0 + K.drag.to * (ch + 1) - 1, w - 4, 3, 'amber');
   // add, duplicate, remove
   const by = 574 - 24, can = n < maxT;
-  K.menuButton('trk.add', 4, by, 72, 20, { icon: 'plus', label: 'TRACK', on: false, col: 'plus', disabled: !can, face: 'plus', tip: can ? 'Add a track: POLY, MONO or DRUMS, or from a preset' : 'Sixteen tracks is the most', items: () => V.addTrackItems() });
-  K.button('trk.dup', 80, by, 28, 20, { icon: 'dup', disabled: !can, tip: 'Duplicate the selected track', click: () => V.dupTrack(U.track) });
-  K.button('trk.del', 112, by, 28, 20, { icon: 'trash', disabled: n <= 1, tip: 'Remove the selected track (undo brings it back)', click: () => V.removeTrack(U.track) });
-  K.label('trk.count', 144, by + 10, 22, n + '/' + maxT, 'g11', 'small');
+  K.menuButton('trk.add', 4, by, 64, 20, { icon: 'plus', label: 'TRACK', on: false, col: 'plus', disabled: !can, face: 'plus', tip: can ? 'Add a track: POLY, MONO or DRUMS, or from a preset' : 'Sixteen tracks is the most', items: () => V.addTrackItems() });
+  K.button('trk.dup', 72, by, 26, 20, { icon: 'dup', disabled: !can, tip: 'Duplicate the selected track', click: () => V.dupTrack(U.track) });
+  K.button('trk.del', 102, by, 26, 20, { icon: 'trash', disabled: n <= 1, tip: 'Remove the selected track (undo brings it back)', click: () => V.removeTrack(U.track) });
+  K.label('trk.count', 132, by + 10, 34, n + '/' + maxT, 'g11', 'small', 'right');
 }
 
 // ======================================================================= the keyboard

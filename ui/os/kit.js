@@ -95,6 +95,13 @@ K.label = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
   G.text(tx, cy, s, c, f);
 };
 
+// data in a space it cannot choose (a clip's name in a short clip): shortened on purpose, not a lint
+K.elide = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
+  s = G.fit(String(s), w, f); if (s === '…') return;
+  const tw = G.tw(s, f), tx = align === 'center' ? x + (w - tw) / 2 : align === 'right' ? x + w - tw : x;
+  G.text(tx, cy, s, c, f);
+};
+
 // ======================================================================= layout
 // cols(x, w, [specs], gap): specs are numbers (logical px) or 'Nfr'. Returns [[x, w], ...].
 K.cols = (x, w, specs, gap = 4) => {

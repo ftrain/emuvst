@@ -35,8 +35,8 @@ P.toB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += Str
 P.fromB64 = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
 
 // ======================================================================= a tiny raster for the picture
-const PAL = ['112', '223', '334', '889', 'eed', 'f63', 'fb2', '9d4', '3cb', '5af', '87f', 'c6e', 'f7b', '556', '9f6', 'fff'];
-const TC = [5, 6, 7, 8, 9, 10, 11, 12];
+const PAL = ['000', '223', '445', 'bbc', '778', 'eed', '9bd', '127', 'f63', 'fb2', '9d4', '3cb', '5af', '87f', 'c6e', 'fff'];
+const TC = [8, 9, 10, 11, 12, 13, 14, 8];
 const FONT = { // 5 x 7, rows as 5-bit numbers
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
   G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
@@ -57,53 +57,63 @@ function raster(w, h) {
   };
   return r;
 }
-// the picture of a song: 512 x 288
-P.picture = (song, M) => {
-  const r = raster(512, 288);
-  r.rect(0, 0, 512, 288, 0);
-  for (let y = 0; y < 288; y += 2) for (let x = (y / 2) % 2; x < 512; x += 2) r.px[y * 512 + x] = 1; // the desk, dithered
-  r.rect(8, 8, 496, 40, 2); r.rect(8, 8, 496, 1, 3);
-  for (let i = 0; i < 8; ++i) r.rect(16 + i * 4, 16, 3, 24, TC[i]);
-  const name = String(song.name || 'UNTITLED').slice(0, 20);
-  r.text(56, 14, name, 15, 2);
+// the picture of a song: a 3.5" floppy disk, 360 x 376, its label lettered by hand
+// palette: 0 black, 1 the disk, 2 its edge, 3 the shutter, 4 the shutter's shade, 5 the label, 6 the label's rules, 7 the ink, 8..15 the track colours
+P.picture = (song, M, opts = {}) => {
+  const W = 360, H = 376, r = raster(W, H);
+  const rr = r.rect;
+  // the disk: a dark body, a chamfered corner, an edge highlight
+  rr(0, 0, W, H, 0);
+  rr(2, 2, W - 4, H - 4, 1);
+  for (let k = 0; k < 14; ++k) rr(W - 2 - 14 + k, 2 + k, 14 - k, 1, 0); // the cut corner, top right
+  rr(2, 2, W - 18, 2, 2); rr(2, 2, 2, H - 4, 2);
+  // the shutter, with its window and the hub showing through
+  rr(84, 2, 192, 128, 3); rr(84, 2, 192, 2, 15); rr(84, 128, 192, 2, 4); rr(274, 2, 2, 128, 4);
+  rr(178, 14, 44, 98, 0); rr(186, 22, 28, 82, 1);
+  rr(104, 116, 30, 6, 4); // the slider grip
+  // the hub on the back shows as a ring through the window edge; and the two holes
+  rr(18, H - 34, 16, 18, 0); rr(20, H - 32, 12, 7, 3); // write-protect, open
+  rr(W - 34, H - 34, 16, 18, 0); // HD hole
+  rr(22, 140, 6, 6, 0); rr(W - 28, 140, 6, 6, 0); // the alignment marks
+  // the label
+  const lx = 40, ly = 152, lw = W - 80, lh = H - ly - 6;
+  rr(lx, ly, lw, lh, 5); rr(lx, ly, lw, 10, TC[(opts.colour || 0) % 8]);
+  for (let y = ly + 34; y < ly + lh - 4; y += 16) rr(lx + 6, y, lw - 12, 1, 6);
+  // the name, lettered by hand: a little lean and wobble
+  const name = String(song.name || 'UNTITLED').toUpperCase().slice(0, 13);
+  let x = lx + 10; const sc = name.length > 10 ? 2 : 3;
+  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 16 + dy, ch, 7, sc); x += 6 * sc + ((i * 3) % 2); });
+  // the facts
   const keyName = (M.NOTE_NAMES || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
-  r.text(56, 34, `${song.bpm} BPM  ${keyName} ${song.scale || ''}  STELLATE 88`.slice(0, 70), 3);
-  // the arrangement
-  const clips = song.clips || [], bars = Math.max(16, ...clips.map(c => c.bar + c.len), (song.loop || [0, 16])[1]);
-  const ax = 16, aw = 480, ay = 58, rowH = 24, bw = aw / bars;
-  r.rect(ax - 2, ay - 2, aw + 4, rowH * 8 + 4, 0);
-  for (let b = 0; b <= bars; b += 4) r.rect(ax + b * bw, ay, 1, rowH * 8, 13);
-  (song.tracks || []).forEach((t, ti) => {
-    const y = ay + ti * rowH;
-    r.rect(ax, y + rowH - 1, aw, 1, 1);
-    for (const c of clips.filter(c => c.t === ti)) {
-      const x = ax + c.bar * bw, w = Math.max(2, c.len * bw - 1);
-      r.rect(x, y + 1, w, rowH - 3, TC[ti]);
-      r.rect(x, y + 1, w, 1, 15);
-      const p = t.patterns && t.patterns[c.p]; if (!p || !p.notes || !p.notes.length) continue;
-      const steps = c.len * 16, notes = p.notes, lo = Math.min(...notes.map(n => n.n)), hi = Math.max(...notes.map(n => n.n)), span = Math.max(1, hi - lo);
-      for (let s0 = 0; s0 < steps; s0 += p.len || 16) for (const n of notes) {
-        if (s0 + n.s >= steps) continue;
-        const nx = x + (s0 + n.s) / steps * w, ny = y + rowH - 5 - Math.round((n.n - lo) / span * (rowH - 9));
-        r.rect(nx, ny, Math.max(1, Math.min(n.l || 1, steps - s0 - n.s) / steps * w), 2, 0);
-      }
-    }
-  });
-  // the chord track
-  const cy = ay + rowH * 8 + 8;
-  r.rect(ax - 2, cy, aw + 4, 22, 2);
-  const prog = String((song.prog && song.prog.text) || '').trim().split(/\s+/).filter(Boolean), pb = Math.max(1, (song.prog && song.prog.bars) || 1);
-  if (prog.length) for (let b = 0, k = 0; b < bars; b += pb, ++k) { const x = ax + b * bw; r.rect(x, cy, 1, 22, 13); if (pb * bw >= 14) r.text(x + 3, cy + 8, prog[k % prog.length].slice(0, Math.max(1, Math.floor((pb * bw - 4) / 6))), k % 2 ? 4 : 14); }
+  const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
+  const date = opts.date || new Date().toISOString().slice(0, 10);
+  const facts = [date + '  STELLATE 88', `${song.bpm} BPM  ${keyName} ${String(song.scale || '').slice(0, 12)}`, `${(song.tracks || []).length} TRACKS  ${bars} BARS`];
+  if (song.band && song.band.genre) facts.push(String(song.band.genre).toUpperCase().slice(0, 24));
+  facts.forEach((f, i) => r.text(lx + 10, ly + 54 + i * 16, f, 7, 1));
+  // a small picture: the arrangement as coloured bars, or the genre's star
+  const px = lx + 10, py = ly + lh - 58, pw = lw - 20, ph = 48;
+  if (song.band && song.band.genre && !clips.length) {
+    const cx = px + pw / 2, cy = py + ph / 2;
+    for (let k = -10; k <= 10; ++k) { rr(cx + k, cy, 1, 1, 7); rr(cx, cy + k * 0.8, 1, 1, 7); }
+    rr(cx - 3, cy - 3, 7, 7, TC[(opts.colour || 2) % 8]); rr(cx - 1, cy - 1, 3, 3, 15);
+  } else {
+    const n = Math.max(1, (song.tracks || []).length), rh = Math.max(1, Math.floor(ph / n)), bw = pw / bars;
+    rr(px, py, pw, rh * n, 6);
+    for (const c of clips) rr(px + c.bar * bw, py + c.t * rh, Math.max(1, c.len * bw - 1), Math.max(1, rh - 1), TC[c.t % 8]);
+  }
   return r;
 };
+P.PAL = PAL;
 
 // ======================================================================= PNG encode (indexed, 4 bits) and decode
-P.encode = async (r, extra) => {
+P.encode = async (r, extra, meta) => {
   const rowB = Math.ceil(r.w / 2), raw = new Uint8Array((rowB + 1) * r.h);
   for (let y = 0; y < r.h; ++y) { raw[y * (rowB + 1)] = 0; for (let x = 0; x < r.w; x += 2) raw[y * (rowB + 1) + 1 + x / 2] = (r.px[y * r.w + x] << 4) | (x + 1 < r.w ? r.px[y * r.w + x + 1] : 0); }
   const ihdr = new Uint8Array([...u32(r.w), ...u32(r.h), 4, 3, 0, 0, 0]);
   const plte = new Uint8Array(PAL.length * 3); PAL.forEach((h, i) => { for (let k = 0; k < 3; ++k) plte[i * 3 + k] = parseInt(h[k], 16) * 17; });
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('PLTE', plte)];
+  for (const [k, v] of Object.entries(meta || {})) { const t = String(v).replace(/[^\x20-\x7e]/g, '?'); parts.push(chunk('tEXt', cat([te.encode(k), new Uint8Array([0]), te.encode(t)]))); }
+  if (meta && meta.Title && /[^\x20-\x7e]/.test(meta.Title)) parts.push(chunk('iTXt', cat([te.encode('Title'), new Uint8Array([0, 0, 0, 0, 0]), te.encode(String(meta.Title))])));
   if (extra) parts.push(chunk('stLa', extra));
   parts.push(chunk('IDAT', await P.deflate(raw)), chunk('IEND', new Uint8Array(0)));
   return cat(parts);
@@ -126,8 +136,16 @@ P.exportSong = async (song, M, samples = []) => {
     parts.push(new Uint8Array([(nb.length >> 8) & 255, nb.length & 255]), nb, new Uint8Array(u32(s.rate || 44100)), new Uint8Array([s.root || 60]), new Uint8Array(u32(dp.length)), dp);
   }
   const songObj = typeof song === 'string' ? JSON.parse(song) : song;
-  return P.encode(P.picture(songObj, M), cat(parts));
+  return P.encode(P.picture(songObj, M), cat(parts), P.meta(songObj, M));
 };
+// the readable metadata: standard tEXt keys, and the song's own
+P.meta = (song, M) => {
+  const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
+  const keyName = ((M && M.NOTE_NAMES) || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
+  return { Title: song.name || 'UNTITLED', Software: 'STELLATE 88', 'Creation Time': new Date().toUTCString(), Comment: 'A STELLATE 88 song. Open this picture in STELLATE 88 to load it: the song is inside (chunk stLa).',
+    bpm: song.bpm, key: keyName, scale: song.scale || '', tracks: (song.tracks || []).length, genre: (song.band && song.band.genre) || '', length: bars + ' bars' };
+};
+P.readMeta = png => { const o = {}; for (const c of P.chunks(png)) if (c.type === 'tEXt') { const z = c.data.indexOf(0); o[td.decode(c.data.subarray(0, z))] = td.decode(c.data.subarray(z + 1)); } return o; };
 // returns {json, samples: [{name, rate, root, pcm}]} or null when the PNG carries no song
 P.importSong = async png => {
   const c = P.chunks(png).find(k => k.type === 'stLa'); if (!c) return null;

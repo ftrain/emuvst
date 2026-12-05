@@ -53,16 +53,18 @@ V.undo = () => { if (!history.length) return K.say('Nothing to undo'); future.pu
 V.redo = () => { if (!future.length) return K.say('Nothing to redo'); history.push(lastJSON); restore(future.pop()); K.say('Redone'); };
 V.canUndo = () => history.length > 0; V.canRedo = () => future.length > 0;
 K.onEdit = V.edited;
-// replace the whole song (new, open, build): normalised, the history cleared
+// replace the whole song (new, open, build): normalised; undo brings the old one back
 V.setSong = (json, name) => {
   if (typeof json !== 'string') json = JSON.stringify(json);
   const was = V.playing(); if (was && M.stop) M.stop();
   M.loadSong(json); D.normalize(M.song); if (name) M.song.name = name;
-  if (M.song.tracks.length < 8) for (let i = M.song.tracks.length; i < 8; ++i) M.song.tracks.push(M.newTrack(i));
-  U.track = Math.min(U.track, 7); U.pad = 0; U.roll.sel = null;
+  if (!M.song.tracks.length) M.song.tracks.push(M.newTrack(0));
+  U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = null;
   V.commit(); if (M.updateFx) M.song.fx.forEach((_, k) => M.updateFx(k)); if (M.applyLevels) M.applyLevels();
-  V.resetHistory();
+  if (lastJSON) { history.push(lastJSON); future.length = 0; }
+  lastJSON = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
 };
+V.pushHistory = () => {}; // setSong keeps the song it replaced
 
 // ======================================================================= inits: every part has one
 V.INIT = {
@@ -166,6 +168,7 @@ V.addTrackItems = () => {
   for (const c of Object.keys(cats).slice(0, 12)) { const p = cats[c][0]; const mono = /BASS|LEAD/.test(c); items.push({ label: p.name, icon: mono ? 'mMONO' : 'mPOLY', hint: c, tip: 'A ' + (mono ? 'MONO' : 'POLY') + ' track playing ' + p.name, act: () => V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: M.patch(V.clone(p.patch)) }) }); }
   return items;
 };
+V.renameTrack = i => { const t = M.song.tracks[i]; K.prompt('RENAME TRACK', 'The track\'s name:', t.name, v => { t.name = v; }, { max: 10 }); };
 V.dupTrack = i => {
   const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Sixteen tracks is the most');
   if (M.duplicateTrack) M.duplicateTrack(i);
