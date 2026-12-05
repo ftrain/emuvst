@@ -7,6 +7,8 @@
 // process() never allocates, locks or frees.
 #pragma once
 #include "Fx.h"
+#include "Insert.h"
+#include "Mangles.h"
 #include "Model.h"
 #include "Samples.h"
 #include <atomic>
@@ -50,11 +52,16 @@ struct Command {
     enum Type : uint8_t {
         Play, Stop, NoteOn, NoteOff, LiveNoteOn, LiveNoteOff, Queue, Say, AllOff, AllOffSoft,
         SetMode, SetRec, SetMetro, SetQuant, SetFill, SetModWheel, StartResample, FinishResample, SetCur,
+        LaunchScene,  // a: scene, pats: its patterns (-1 unchanged), c: the tracks whose mute it sets, b: their mutes before (held to the bar)
+        Ramp,         // a: perform target (paramIndex), b: smoothing (SMOOTH_NAMES, -1 the song's), x: value
+        Stutter,      // a: on, b: length (STUTTER_STEPS index), x: mix 0..1
+        ClearLive,    // every live note, the ARPs' held notes and latches
     } type = Play;
     int a = 0, b = 0, c = 0;
     float x = 0;
     float* buf = nullptr;
     size_t cap = 0;
+    int8_t pats[numTracks] = {};
 };
 
 // Notes recorded on the audio thread, for the message thread to write into the song.
@@ -64,7 +71,8 @@ struct RecordEvent { bool on = true; int t = 0, pat = 0, s = 0, n = 0, v = 100, 
 struct MidiEvent { int offset = 0; uint8_t status = 0, d1 = 0, d2 = 0; };
 
 struct Status {
-    float meters[9] = {};
+    int nTracks = 8;
+    float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks]
     float activity[numTracks][numVoices] = {};
     int pool[numTracks] = {};
     bool playing = false, rec = false, fill = false, metro = false;
@@ -77,7 +85,12 @@ struct Status {
     int speechT = -1;
     int resample = 0; // 0 idle, 1 armed (waiting for the bar), 2 recording
     float reduction = 0;
+    bool stutter = false;
+    int scenePending = -1; // a scene launched, waiting for the bar
 };
+
+// For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
+struct NoteLogEntry { double pos16; int t, n, v, flags; };
 
 class Engine {
 public:
@@ -106,14 +119,16 @@ public:
     std::atomic<int> selected { 0 };
 
     // audio thread
-    void setParam(int i, float v); // host parameter, applied over the song
+    void setParam(int i, float v); // host parameter, applied over the song (and ends a ramp on it)
+    // perform ramps and the stutter report the values they set: the message thread takes them for the song and the host
+    bool takeParam(int i, float& v);
     void setHostClock(bool playing, double bpm, double pos16); // call before process() each block
     void clearHostClock() { host.valid = false; }
     // outs: main L/R; trackOuts: 16 channels (L/R per track) or nullptr
     void process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi = nullptr, int numMidi = 0);
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
-    int noteOn(int t, int note, int vel);
+    int noteOn(int t, int note, int vel, int glide = 0, int accent = 0);
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
@@ -124,6 +139,11 @@ public:
     void allOff();
     void allOffSoft();
     void queuePattern(int t, int p);
+    void launchScene(int i, const int8_t* pats, int setMask, int mutesBefore);
+    void ramp(int target, float value, int smooth);
+    void stutter(bool on, int len, float mix) { stutOn = on; stutLen = len; stutMix = mix; }
+    void clearLive();
+    std::vector<NoteLogEntry>* noteLog = nullptr; // tests: reserve() it first; the engine stops at capacity
     void setMode(int m) { mode = m; }
     void setRec(bool r) { rec = r; }
     void setFill(bool f) { fill = f; }
@@ -133,6 +153,27 @@ public:
     struct TrackRt;
 
 private:
+    // Engine.cpp (the voices)
+    void renderTrackVoices(int t, int i0, int i1);
+    void voiceStatus(int t, float decay);
+    void releaseTrack(int t, bool hard);
+    // Sequencer.cpp
+    void sequenceTo(double p1, double limitNominal);
+    void buildTrackBar(int t, long k0);
+    void scheduleStep(int t, long k);
+    void sceneArrives();
+    // Live.cpp
+    void liveIn(int t, int note, int vel, uint64_t at);
+    void liveUp(int t, int note, uint64_t at);
+    void emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key);
+    void arpTicks(int n);
+    void pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags);
+    void liveCtx(int t, MangleCtx& c) const;
+    // Perform.cpp
+    void runRamps(int n);
+    // Process.cpp
+    void mix(float* mainL, float* mainR, float* const* trackOuts, int n);
+    double clock16() const { return playing ? pos16 : free16; }
     void swapIn();
     void runCommand(const Command& c);
     void handleMidi(const MidiEvent& e);
@@ -146,7 +187,7 @@ private:
     void relocate(double pos16);
     double stepPos(int t, long k) const;
     bool patternFor(int t, long k, int& pat, int& local) const;
-    void schedule(double pos, uint8_t type, int t, int note, int vel);
+    void schedule(double pos, uint8_t type, int t, int note, int vel, int flags = 0);
     void renderSpan(int i0, int i1);
     double s16() const { return sr * 60.0 / bpm / 4; }
     uint32_t rnd();
@@ -182,11 +223,11 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel; };
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel; double pos; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; };
     Due due[maxPending];
 
     // buffers
@@ -197,6 +238,32 @@ private:
     FxSlotProc fx[numFx];
     Limiter limiter;
     float peaks[numTracks] = {};
+    InsertProc inserts[numTracks];
+    TrackStrip strips[numTracks];
+    Stutter stut;
+    bool stutOn = false;
+    int stutLen = 2;
+    float stutMix = 1;
+
+    // live notes: delayed and generated events, in samples
+    struct LiveEv { uint64_t at; uint8_t type; int8_t t; uint8_t note, vel, flags; };
+    static constexpr int maxLive = 2048;
+    LiveEv liveQ[maxLive];
+    int numLive = 0;
+    uint64_t sampleClock = 0;
+    int blockPos = 0;      // the sample in the block being handled (MIDI, events)
+    double free16 = 0;     // the step clock while the transport is stopped (live ARPs, inserts)
+    std::unique_ptr<NoteList> scratch, scratch2, liveList;
+
+    // scenes
+    int scenePending = -1;
+    double sceneAt = -1, sceneModeAt = -1;
+
+    // perform ramps on the host parameters (and the mutes)
+    struct Ramp { bool on = false; float from = 0, to = 0; double t0 = 0, t1 = 0; bool stepped = false; };
+    Ramp ramps[numPerformTargets];
+    std::atomic<float> paramOut[numPerformTargets];
+    std::atomic<bool> paramDirty[numPerformTargets];
 
     // capture
     std::vector<float> tape;

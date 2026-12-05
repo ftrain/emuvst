@@ -28,12 +28,12 @@ constexpr int BLOCK = 512;
 
 struct Render {
     std::vector<float> L = std::vector<float>(BLOCK), R = std::vector<float>(BLOCK);
-    std::vector<std::vector<float>> tr = std::vector<std::vector<float>>(16, std::vector<float>(BLOCK));
-    float* outs[16];
+    std::vector<std::vector<float>> tr = std::vector<std::vector<float>>(32, std::vector<float>(BLOCK));
+    float* outs[32];
     double trackPeak[8] = {}, trackMeter[8] = {}, mainPeak = 0; // meter: |L| + |R|, as engine.js's meters
     long nonFinite = 0;
     std::vector<float> wav;
-    Render() { for (int c = 0; c < 16; ++c) outs[c] = tr[size_t(c)].data(); }
+    Render() { for (int c = 0; c < 32; ++c) outs[c] = tr[size_t(c)].data(); }
     void block(Engine& e, const MidiEvent* m = nullptr, int nm = 0, bool keep = false) {
         e.process(L.data(), R.data(), outs, BLOCK, m, nm);
         for (int i = 0; i < BLOCK; ++i) {
@@ -212,6 +212,59 @@ int main() {
         st = e.status();
         check(!st.playing, "stops when the host stops");
         e.clearHostClock();
+    }
+
+    // scenes: launching each demo scene while playing keeps the music going (Paul: "Clicking 'Intro' stopped all
+    // music"). The bridge's sequence: the mutes written into the song and committed, then a queue per track; and
+    // the engine's own LAUNCH SCENE command. PATTERN and SONG mode; no host, the host stopped, the host playing.
+    {
+        const std::string demo = song;
+        const char* hostNames[3] = { "no host", "host stopped", "host playing" };
+        for (int m = 0; m < 2; ++m)
+            for (int h = 0; h < 3; ++h)
+                for (int how = 0; how < 2; ++how) {
+                    studio.setSong(demo);
+                    studio.setTransport(m, 0, 0, -1);
+                    e.clearHostClock();
+                    double hpos = 16 * 8, hbpm = 104;
+                    auto blk = [&]() {
+                        if (h == 1) e.setHostClock(false, hbpm, hpos);
+                        if (h == 2) { e.setHostClock(true, hbpm, hpos); hpos += BLOCK / (SR * 60 / hbpm / 4); }
+                        r.block(e);
+                        studio.idle();
+                    };
+                    if (h != 2) studio.command({ Command::Play });
+                    const int barBlocks = int(SR * 60 / 104 * 4 / BLOCK) + 1;
+                    for (int b = 0; b < barBlocks * 2; ++b) blk();
+                    bool ok = true;
+                    double worst = 1;
+                    const Json scenes = studio.song()["scenes"];
+                    for (size_t sc = 0; sc < scenes.size(); ++sc) {
+                        if (how == 0) { // as bridge.js: commit the mutes, then queue each track
+                            Json j = studio.song();
+                            Json* tracks = j.find("tracks");
+                            for (size_t t = 0; t < 8; ++t) tracks->at(t).set("mute", scenes[sc]["on"][t].integer(1) ? 0 : 1);
+                            j.set("curScene", int(sc));
+                            for (int t = 0; t < 8; ++t) studio.command({ Command::Queue, t, scenes[sc]["pats"][size_t(t)].integer(0) });
+                            studio.setSong(std::move(j));
+                        } else studio.launchScene(int(sc));
+                        for (int bar = 0; bar < 4; ++bar) {
+                            r.reset();
+                            for (int b = 0; b < barBlocks; ++b) blk();
+                            worst = std::min(worst, r.mainPeak);
+                            if (r.mainPeak < 0.02 || !e.status().playing) ok = false;
+                        }
+                    }
+                    char what[160];
+                    std::snprintf(what, sizeof what, "scenes keep sounding: %s, %s, %s (quietest bar %.3f)", m ? "SONG" : "PATTERN", hostNames[h],
+                                  how ? "launchScene" : "bridge commit + queue", worst);
+                    check(ok, what);
+                    e.clearHostClock();
+                    studio.command({ Command::Stop });
+                    for (int b = 0; b < 100; ++b) r.block(e);
+                }
+        studio.setSong(demo);
+        studio.setTransport(0, 0, 0, -1);
     }
 
     // the song document round-trips through JSON

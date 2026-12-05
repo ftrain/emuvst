@@ -1,0 +1,292 @@
+#include "Insert.h"
+#include "Mangles.h"
+#include <algorithm>
+#include <cmath>
+
+namespace s88 {
+
+namespace {
+inline float softClip(float x) {
+    if (x > 3) return 1;
+    if (x < -3) return -1;
+    return x * (27 + x * x) / (27 + 9 * x * x);
+}
+inline double rateBeats(float idx) { return RATE_SYNC_BEATS[std::clamp(int(std::lround(idx)), 0, numRateSync - 1)]; }
+inline float ringAt(const std::vector<float>& r, double p) {
+    const size_t n = r.size();
+    double q = std::fmod(p, double(n));
+    if (q < 0) q += double(n);
+    const size_t i = size_t(q), j = (i + 1) % n;
+    const float f = float(q - double(i));
+    return r[i] + (r[j] - r[i]) * f;
+}
+} // namespace
+
+void InsertProc::prepare(double rate) {
+    sr = rate;
+    for (auto& r : ring) r.assign(size_t(sr * 4), 0.f);
+    reset();
+}
+
+void InsertProc::reset() {
+    ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0;
+    tone.reset();
+    hold[0] = hold[1] = 0;
+    holdN = 0;
+    gateEnv = 1;
+    slice = -1;
+    rd[0] = rd[1] = Reader {};
+    fade = 0;
+}
+
+void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {
+    if (s.type != type) { // a new effect fades in from dry
+        if (s.type != INS_OFF) { reset(); wet = 0; }
+        type = s.type == INS_OFF && wet > 1e-4f ? type : s.type;
+        if (s.type != INS_OFF) type = s.type;
+    }
+    const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
+    if (type == INS_OFF || (target == 0 && wet < 1e-4f)) { wet = 0; type = s.type; return; }
+    const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    // the chopper keeps its ring running and works on the whole block
+    if (type == INS_CHOPPER) {
+        // process wet into the buffers, mixing with dry inside
+        chopper(s, L, R, n, clk, seed);
+        wet += (target - wet) * (1 - std::pow(1 - wk, float(n)));
+        if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
+        return;
+    }
+    const float* p = s.p;
+    switch (type) {
+    case INS_GATE: {
+        static const double RATE[3] = { 1, 2, 0.5 };
+        const double step = RATE[std::clamp(int(std::lround(p[0])), 0, 2)];
+        const float depth = clampf(p[1], 0, 100) / 100, smooth = clampf(p[2], 0, 100) / 100, swing = clampf(p[3], 0, 100) / 100 * 0.33f;
+        const float att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))), rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr)));
+        for (int i = 0; i < n; ++i) {
+            const double pos = clk.pos16 + clk.inc16 * i;
+            const double sp = pos / step;
+            const long si = long(std::floor(sp));
+            double fr = sp - double(si);
+            const int idx = int(((si % 16) + 16) % 16);
+            bool open = (s.steps >> idx) & 1;
+            if (si & 1) { if (fr < swing) open = false; fr = (fr - swing) / (1 - swing); }
+            if (fr > 0.72) open = false;
+            const float tg = open ? 1.f : 1 - depth;
+            gateEnv += (tg - gateEnv) * (tg > gateEnv ? att : rel);
+            wet += (target - wet) * wk;
+            const float g = 1 - wet + wet * gateEnv;
+            L[i] *= g;
+            R[i] *= g;
+        }
+        break;
+    }
+    case INS_FILTER: {
+        const double beats = rateBeats(p[3]);
+        const double base = 40 * std::pow(2.0, clampf(p[0], 0, 100) / 100 * 8.6), depthOct = clampf(p[2], 0, 100) / 100 * 4;
+        k = 2 - clampf(p[1], 0, 100) / 100 * 1.9;
+        for (int i = 0; i < n; i += 16) {
+            const int m = std::min(16, n - i);
+            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4);
+            const double hz = std::clamp(base * std::pow(2.0, depthOct * std::sin(2 * PI * ph)), 20.0, sr * 0.45);
+            const double g = std::tan(PI * hz / sr);
+            a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+            for (int j = i; j < i + m; ++j) {
+                wet += (target - wet) * wk;
+                float* io[2] = { &L[j], &R[j] };
+                for (int c = 0; c < 2; ++c) {
+                    const double x = *io[c], v3 = x - ic2[c], v1 = a1 * ic1[c] + a2 * v3, v2 = ic2[c] + a2 * ic1[c] + a3 * v3;
+                    ic1[c] = 2 * v1 - ic1[c];
+                    ic2[c] = 2 * v2 - ic2[c];
+                    const double y = s.mode == 1 ? v1 * k : s.mode == 2 ? x - k * v1 - v2 : v2;
+                    *io[c] = float(x + (y - x) * wet);
+                }
+            }
+        }
+        break;
+    }
+    case INS_DRIVE: {
+        const float drive = 1 + clampf(p[0], 0, 100) / 100 * 24, bias = clampf(p[2], 0, 100) / 100 * 0.4f, lev = clampf(p[3], 0, 100) / 100 * 1.6f;
+        tone.lowpass(800 + clampf(p[1], 0, 100) / 100 * 16000, 0.7, sr);
+        const float comp = 1 / std::sqrt(drive);
+        for (int i = 0; i < n; ++i) {
+            wet += (target - wet) * wk;
+            float io[2] = { L[i], R[i] };
+            for (int c = 0; c < 2; ++c) {
+                const float y = tone.run((softClip(io[c] * drive + bias) - softClip(bias)) * comp * 1.6f, c) * lev;
+                io[c] += (y - io[c]) * wet;
+            }
+            L[i] = io[0]; R[i] = io[1];
+        }
+        break;
+    }
+    case INS_CRUSHER: {
+        const float steps = std::pow(2.f, 1 + (1 - clampf(p[0], 0, 100) / 100) * 14);
+        const int every = 1 + int(std::pow(clampf(p[1], 0, 100) / 100, 2.f) * 31);
+        const float drive = 1 + clampf(p[2], 0, 100) / 100 * 6;
+        tone.lowpass(1000 + clampf(p[3], 0, 100) / 100 * 17000, 0.7, sr);
+        for (int i = 0; i < n; ++i) {
+            wet += (target - wet) * wk;
+            if (--holdN <= 0) {
+                holdN = every;
+                hold[0] = std::round(softClip(L[i] * drive) * steps) / steps;
+                hold[1] = std::round(softClip(R[i] * drive) * steps) / steps;
+            }
+            const float yl = tone.run(hold[0], 0), yr = tone.run(hold[1], 1);
+            L[i] += (yl - L[i]) * wet;
+            R[i] += (yr - R[i]) * wet;
+        }
+        break;
+    }
+    case INS_AUTOPAN: {
+        const double beats = rateBeats(p[0]);
+        const float depth = clampf(p[1], 0, 100) / 100, shape = clampf(p[2], 0, 100) / 100, off = clampf(p[3], 0, 100) / 100;
+        for (int i = 0; i < n; ++i) {
+            wet += (target - wet) * wk;
+            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + off;
+            const float sn = float(std::sin(2 * PI * ph));
+            const float sq = clampf(sn * 6, -1, 1);
+            const float pan = (sn + (sq - sn) * shape) * depth * wet; // -1..1
+            const float a = (pan + 1) * float(PI) / 4;
+            const float gl = std::cos(a) * 1.4142f, gr = std::sin(a) * 1.4142f;
+            L[i] *= gl;
+            R[i] *= gr;
+        }
+        break;
+    }
+    default: break;
+    }
+    if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
+}
+
+void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {
+    static const double SLICE[4] = { 0.5, 1, 2, 4 };
+    const double sl16 = SLICE[std::clamp(int(std::lround(s.p[0])), 0, 3)];
+    const double sliceSamples = sl16 / std::max(1e-9, clk.inc16);
+    const size_t N = ring[0].size();
+    const int FADE = int(std::max(32.0, sr * 0.003));
+    const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
+    for (int i = 0; i < n; ++i) {
+        ring[0][w] = L[i];
+        ring[1][w] = R[i];
+        const double pos = clk.pos16 + clk.inc16 * i;
+        const long si = long(std::floor(pos / sl16 + 1e-9));
+        if (si != slice) { // a slice boundary: what does the next one do?
+            slice = si;
+            rd[1] = rd[0];
+            Reader r;
+            const uint32_t h = hash32(seed, uint32_t(si), 77u);
+            if (clk.running && hash01(h) * 100 < s.p[1]) {
+                r.mode = 1;
+                if (hash01(hash32(h, 1)) * 100 < s.p[2]) r.mode = 2;
+                else if (hash01(hash32(h, 2)) * 100 < s.p[3]) r.mode = 3;
+                r.len = std::min(sliceSamples, double(N) / 2);
+                r.start = double(w) - r.len * (1 + double(hash32(h, 3) % 2)); // the slice before (or the one before that)
+            }
+            rd[0] = r;
+            fade = FADE;
+        }
+        float out[2];
+        for (int c = 0; c < 2; ++c) {
+            auto read = [&](Reader& r) -> float {
+                switch (r.mode) {
+                case 1: return ringAt(ring[c], r.start + std::fmod(r.pos, r.len));
+                case 2: return ringAt(ring[c], r.start + r.len - 1 - std::fmod(r.pos, r.len));
+                case 3: return ringAt(ring[c], r.start + std::fmod(r.pos * 0.5, r.len));
+                default: return c ? R[i] : L[i];
+                }
+            };
+            const float a = read(rd[0]);
+            if (fade > 0) { const float b = read(rd[1]), f = float(fade) / float(FADE); out[c] = a + (b - a) * f; }
+            else out[c] = a;
+        }
+        rd[0].pos += 1;
+        rd[1].pos += 1;
+        if (fade > 0) --fade;
+        wet += (target - wet) * wk;
+        L[i] += (out[0] - L[i]) * wet;
+        R[i] += (out[1] - R[i]) * wet;
+        if (++w == N) w = 0;
+    }
+}
+
+void TrackStrip::process(const float* L, const float* R, float level, float pan, bool muted, const float* sends,
+                         float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr) {
+    const float p = clampf(pan / 100, -1, 1), lv = muted ? 0.f : clampf(level, 0, 200) / 100;
+    const float tl = lv * std::min(1.f, 1 - p), tr = lv * std::min(1.f, 1 + p);
+    const float k = float(1 - std::exp(-1 / (0.004 * sr)));
+    if (gl < 0) { gl = tl; gr = tr; for (int s = 0; s < numFx; ++s) gs[s] = sends[s]; }
+    float pk = 0;
+    for (int i = 0; i < n; ++i) {
+        gl += (tl - gl) * k;
+        gr += (tr - gr) * k;
+        const float l = L[i] * gl, r = R[i] * gr;
+        mainL[i] += l;
+        mainR[i] += r;
+        if (outL) outL[i] = l;
+        if (outR) outR[i] = r;
+        pk = std::max(pk, std::fabs(l) + std::fabs(r));
+        for (int s = 0; s < numFx; ++s) {
+            gs[s] += (sends[s] - gs[s]) * k;
+            if (gs[s] > 1e-5f) { sendL[s][i] += l * gs[s]; sendR[s][i] += r * gs[s]; }
+        }
+    }
+    peak = pk;
+}
+
+void Stutter::prepare(double rate) {
+    sr = rate;
+    for (auto& r : ring) r.assign(size_t(sr * 8), 0.f);
+    w = 0;
+    active = false;
+    g = 0;
+}
+
+void Stutter::process(float* L, float* R, int n, bool on, int len, float mix, const Clock& clk) {
+    if (ring[0].empty()) return;
+    const size_t N = ring[0].size();
+    const int li = std::clamp(len, 0, numStutterLen - 1);
+    const double s16 = 1 / std::max(1e-9, clk.inc16);
+    const float gk = float(1 - std::exp(-1 / (0.004 * sr)));
+    const double XF = std::max(32.0, sr * 0.002);
+    for (int i = 0; i < n; ++i) {
+        if (on && !active) { // take the slice just played
+            active = true;
+            loopLen = std::min(STUTTER_STEPS[li] * s16, double(N) / 3);
+            loopStart = double(w) - loopLen;
+            pos = 0;
+            reps = 0;
+        }
+        if (!on && active && g < 1e-4f) active = false;
+        const float target = on ? clampf(mix, 0, 1) : 0.f;
+        g += (target - g) * gk;
+        float yl = L[i], yr = R[i];
+        if (active) {
+            const double q = std::fmod(pos, loopLen);
+            float a[2];
+            for (int c = 0; c < 2; ++c) {
+                float x = ringAt(ring[c], loopStart + q);
+                if (q < XF && pos >= loopLen) { // crossfade the loop's seam
+                    const float f = float(q / XF);
+                    x = x * f + ringAt(ring[c], loopStart + loopLen + q) * (1 - f);
+                }
+                a[c] = x;
+            }
+            pos += 1;
+            if (pos >= loopLen * (reps + 1)) {
+                ++reps;
+                if (li == numStutterLen - 1 && reps % 2 == 0 && loopLen > 0.5 * s16 + 1) { loopLen *= 0.5; pos = 0; reps = 0; }
+            }
+            yl = L[i] + (a[0] - L[i]) * g;
+            yr = R[i] + (a[1] - R[i]) * g;
+        }
+        ring[0][w] = L[i];
+        ring[1][w] = R[i];
+        if (++w == N) w = 0;
+        L[i] = yl;
+        R[i] = yr;
+    }
+}
+
+} // namespace s88

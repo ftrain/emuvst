@@ -11,6 +11,7 @@ struct Biquad {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1[2] = { 0, 0 }, z2[2] = { 0, 0 };
     void lowpass(double hz, double q, double sr);
     void allpass(double hz, double q, double sr);
+    void highpass(double hz, double q, double sr);
     void reset() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
     float run(float x, int c) {
         const double y = b0 * x + z1[c];
@@ -40,11 +41,22 @@ class FxSlotProc {
 public:
     void prepare(double sr);
     void set(const FxSlot& slot, double bpm); // called every block; cheap when nothing changed
+    void setClock(double pos16, double inc16) { clkPos = pos16; clkInc = inc16; } // musical time, for synced rates
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
 
 private:
     void reverb(const float* inL, const float* inR, float* outL, float* outR, int n);
+    double lfoInc(double freeHz, int k); // per sample; synced: locked to the clock (and phase set from it)
+    double clkPos = 0, clkInc = 0;
+    // shimmer: an octave up, fed back into the reverb
+    DelayLine shim[2];
+    double shimPh = 0;
+    float shimFb[2] = { 0, 0 };
+    Biquad shimHp;
+    // tape echo
+    Biquad tapeHp;
+
     double sr = 48000;
     int type = FX_OFF;
     float p[4] = { 0.5f, 0.5f, 0.5f, 0.5f };

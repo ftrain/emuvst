@@ -1,0 +1,174 @@
+// Every engine command the screen sends, by name, as JSON (ui/bridge.js documents them). Plugin.cpp and
+// WasmApi.cpp both come here; they add only what is theirs (files, dialogs, decoding audio files).
+#include "Mangles.h"
+#include "Studio.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace s88 {
+
+std::string base64Encode(const uint8_t* d, size_t n) {
+    static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string o;
+    o.reserve((n + 2) / 3 * 4);
+    for (size_t i = 0; i < n; i += 3) {
+        const uint32_t v = uint32_t(d[i]) << 16 | (i + 1 < n ? uint32_t(d[i + 1]) << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
+        o += T[(v >> 18) & 63];
+        o += T[(v >> 12) & 63];
+        o += i + 1 < n ? T[(v >> 6) & 63] : '=';
+        o += i + 2 < n ? T[v & 63] : '=';
+    }
+    return o;
+}
+
+std::vector<uint8_t> base64Decode(const std::string& s) {
+    std::vector<uint8_t> o;
+    o.reserve(s.size() * 3 / 4);
+    uint32_t v = 0;
+    int bits = 0;
+    for (char c : s) {
+        int x;
+        if (c >= 'A' && c <= 'Z') x = c - 'A';
+        else if (c >= 'a' && c <= 'z') x = c - 'a' + 26;
+        else if (c >= '0' && c <= '9') x = c - '0' + 52;
+        else if (c == '+' || c == '-') x = 62;
+        else if (c == '/' || c == '_') x = 63;
+        else continue;
+        v = v << 6 | uint32_t(x);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; o.push_back(uint8_t((v >> bits) & 255)); }
+    }
+    return o;
+}
+
+Json Studio::sampleMeta(int i) const {
+    const Sample& s = bnk.samples[size_t(i)];
+    Json o = Json::object();
+    o.set("index", i);
+    o.set("name", s.name);
+    o.set("group", s.group);
+    o.set("cat", s.cat);
+    o.set("vel", s.vel);
+    o.set("rr", s.rr);
+    o.set("rate", s.rate);
+    o.set("root", s.root);
+    o.set("loop", s.loop >= 0 ? Json(s.loop) : Json());
+    o.set("len", int(s.length()));
+    o.set("user", s.user);
+    if (s.slices.empty()) o.set("slices", Json());
+    else { Json sl = Json::array(); for (int x : s.slices) sl.push(x); o.set("slices", sl); }
+    return o;
+}
+
+Json Studio::paramsJson() const {
+    Json out = Json::array();
+    for (int i = 0; i < numPerformTargets; ++i) {
+        char id[32], nm[32];
+        const ParamInfo p = paramInfo(i, id, nm);
+        Json o = Json::object();
+        o.set("index", i); o.set("id", std::string(p.id)); o.set("name", std::string(p.name));
+        o.set("min", double(p.min)); o.set("max", double(p.max)); o.set("def", double(p.def)); o.set("host", i < numParams);
+        out.push(o);
+    }
+    return out;
+}
+
+Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
+    handled = true;
+    auto I = [&](size_t k, int d = 0) { return a[k].isNumber() ? a[k].integer(d) : d; };
+    auto D = [&](size_t k, double d = 0) { return a[k].isNumber() ? a[k].num(d) : d; };
+    auto B = [&](size_t k) { return a[k].isNumber() ? a[k].num() != 0 : false; };
+    using C = Command;
+    if (cmd == "setSong") return a[0].isString() ? setSong(a[0].str()) : setSong(Json(a[0]));
+    if (cmd == "getSong") return songJson(true);
+    if (cmd == "status") return statusJson(true);
+    if (cmd == "play") { command({ C::Play }); return true; }
+    if (cmd == "stop") { command({ C::Stop }); return true; }
+    if (cmd == "allOff") { command({ C::AllOff }); return true; }
+    if (cmd == "allOffSoft") { command({ C::AllOffSoft }); return true; }
+    if (cmd == "noteOn" || cmd == "liveNoteOn") { command({ cmd == "noteOn" ? C::NoteOn : C::LiveNoteOn, I(0), I(1, 60), I(2, 100) }); return true; }
+    if (cmd == "noteOff" || cmd == "liveNoteOff") { command({ cmd == "noteOff" ? C::NoteOff : C::LiveNoteOff, I(0), I(1, 60) }); return true; }
+    if (cmd == "queuePattern") { command({ C::Queue, I(0), I(1) }); return true; }
+    if (cmd == "say") { command({ C::Say, I(0) }); return true; }
+    if (cmd == "transport") {
+        const Json& o = a[0];
+        auto field = [&](const char* k) { return o[k].isNumber() ? o[k].integer() : -1; };
+        const int m = o["mode"].isString() ? (o["mode"].str() == "SONG" ? 1 : 0) : -1;
+        setTransport(m, o.has("rec") ? int(o["rec"].num() != 0) : -1, o.has("metro") ? int(o["metro"].num() != 0) : -1, field("quant"));
+        return true;
+    }
+    if (cmd == "fill") { command({ C::SetFill, int(B(0)) }); return true; }
+    if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(0)); command(c); return true; }
+    if (cmd == "select") { eng->selected = std::clamp(I(0), 0, numTracks - 1); return true; }
+    if (cmd == "settings") {
+        const Json& o = a[0];
+        if (o.isObject()) {
+            if (o.has("follow")) eng->follow = o["follow"].num() != 0;
+            if (o.has("syncToHost")) eng->syncToHost = o["syncToHost"].num() != 0;
+            if (o.has("selected")) eng->selected = std::clamp(o["selected"].integer(0), 0, numTracks - 1);
+        }
+        Json r = Json::object();
+        r.set("follow", eng->follow.load());
+        r.set("syncToHost", eng->syncToHost.load());
+        r.set("selected", eng->selected.load());
+        r.set("mode", mode == 1 ? "SONG" : "PATTERN");
+        r.set("rec", rec != 0);
+        r.set("metro", metro != 0);
+        r.set("quant", quant);
+        r.set("maxTracks", numTracks);
+        return r;
+    }
+    if (cmd == "startResample") return startResample(I(0, -1), I(1, 2));
+    if (cmd == "finishResample") { finishResample(); return true; }
+    if (cmd == "grabTape") return grabTape(D(0, 4), D(1, 4));
+    if (cmd == "chop") {
+        const int how = a[1].isString() ? (a[1].str() == "AUTO" ? 0 : std::atoi(a[1].str().c_str()) == 16 ? 16 : 8) : (I(1, 8) == 16 ? 16 : 8);
+        Json out = Json::array();
+        for (int x : chop(I(0), how)) out.push(x);
+        return out;
+    }
+    if (cmd == "slicesToKit") return slicesToKit(I(0), I(1));
+    if (cmd == "importPcm") { // base64 of float32 little-endian mono, its rate, a name
+        const std::vector<uint8_t> b = base64Decode(a[0].str(""));
+        std::vector<float> mono(b.size() / 4);
+        if (!mono.empty()) std::memcpy(mono.data(), b.data(), mono.size() * 4);
+        if (mono.empty()) return -1;
+        return importSample(mono.data(), mono.size(), D(1, 44100), a[2].str("SAMPLE"));
+    }
+    if (cmd == "getSamples") {
+        Json out = Json::array();
+        for (int i = 0; i < int(bnk.samples.size()); ++i) out.push(sampleMeta(i));
+        return out;
+    }
+    if (cmd == "getSample") {
+        const int i = I(0, -1);
+        if (i < 0 || size_t(i) >= bnk.samples.size()) return Json();
+        Json meta = sampleMeta(i);
+        const Sample& s = bnk.samples[size_t(i)];
+        std::vector<int16_t> pcm(s.length());
+        for (size_t k = 0; k < pcm.size(); ++k) pcm[k] = int16_t(std::lround(std::clamp((*s.data)[k], -1.f, 1.f) * 32767));
+        meta.set("pcm", base64Encode(reinterpret_cast<const uint8_t*>(pcm.data()), pcm.size() * 2));
+        return meta;
+    }
+    if (cmd == "launchScene") return launchScene(I(0, -1));
+    if (cmd == "ramp") {
+        const int p = a[0].isString() ? paramIndex(a[0].str()) : I(0, -1);
+        if (p < 0) return false;
+        int sm = -1;
+        if (a[2].isString()) for (int k = 0; k < numSmooth; ++k) { if (a[2].str() == SMOOTH_NAMES[k]) sm = k; }
+        else if (a[2].isNumber()) sm = I(2, -1);
+        C c { C::Ramp, p, sm };
+        c.x = float(D(1));
+        command(c);
+        return true;
+    }
+    if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
+    if (cmd == "bake") return bake(I(0), I(1));
+    if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }
+    if (cmd == "params") return paramsJson();
+    handled = false;
+    return Json();
+}
+
+} // namespace s88
