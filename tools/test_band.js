@@ -74,6 +74,8 @@ for (const { name, family } of band.genres()) {
     f.songs++; total.songs++;
     if (r.silent.length) { f.silent++; total.silent++; problems.push(name + ' seed ' + seed + ': silent members ' + r.silent.join(',')); }
     if (r.range) problems.push(name + ' seed ' + seed + ': ' + r.range + ' notes out of range');
+    const L = song.band.lift, PL = song.prog.lift; // the last-chorus lift is the chord track's key change too
+    if (L ? !(PL && PL.length === 1 && PL[0].semis === L.by) : PL) problems.push(name + ' seed ' + seed + ': the lift is not in song.prog.lift');
   }
 }
 const pct = (a, b) => b ? (100 * a / b).toFixed(2) + '%' : '-';

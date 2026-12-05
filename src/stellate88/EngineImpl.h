@@ -56,10 +56,10 @@ struct OpState {
     bool done = true, fast = false;
     double end = 0, st0 = 0;
     float drift = 0;
-    // TABLE morph: the position in frames, the stage, ms into it, direction (ping-pong)
-    float mpos = 0, mfrom = 0;
-    int mstage = 0, mdir = 1;
+    // TABLE: the morph's point in the lattice, ms into the morph; where the operator read last (0..1 per axis, the status)
+    float mp[3] = {};
     double mt = 0;
+    float tpos[3] = {};
     PluckState pl;
     DrumState dr;
 };
@@ -135,6 +135,10 @@ struct Engine::TrackRt {
     int held[32] = {}, heldV[32] = {}, nheld = 0;
     bool latched = false;
     int keysDown = 0;
+    // the track's CUTOFF, RES, DRIVE, ENV and AGE at the last block's end and this one's: the voices glide between
+    static constexpr int numSmooth = 5;
+    float smPrev[numSmooth] = {}, smNow[numSmooth] = {};
+    bool smInit = false;
     // MIDI CCs that override the patch (-1: not set)
     float ccGlide = -1;
     int ccGlideOn = -1;

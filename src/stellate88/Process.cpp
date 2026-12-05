@@ -87,7 +87,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         const TrackRt& rt = trk[size_t(t)];
         float* L = &trackBuf[size_t(t * 2 * maxBlock)];
         float* R = L + maxBlock;
-        inserts[t].process(tr.insert, L, R, n, clk, hash32(S.seed, uint32_t(t), 0x1A5u));
+        for (int k = 0; k < tr.nInserts; ++k) // in series; each its own dice (the first's as when there was one)
+            if (tr.inserts[size_t(k)].on)
+                inserts[t][k].process(tr.inserts[size_t(k)], L, R, n, clk, k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k)));
         const bool muted = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
         float sends[numFx];
         for (int k = 0; k < numFx; ++k)
@@ -103,9 +105,11 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         fx[k].setClock(clk.pos16, clk.inc16);
         if (slot.type == FX_OFF) continue;
         fx[k].process(sl[k], sr2[k], fl, fr, n);
-        const float g = slot.ret / 100 * 1.4f;
-        for (int i = 0; i < n; ++i) { mainL[i] += fl[i] * g; mainR[i] += fr[i] * g; }
+        const float g = slot.ret / 100 * 1.4f, g0 = retPrev[k] < 0 ? g : retPrev[k], dg = (g - g0) / float(n);
+        retPrev[k] = g;
+        for (int i = 0; i < n; ++i) { const float gi = g0 + dg * float(i + 1); mainL[i] += fl[i] * gi; mainR[i] += fr[i] * gi; }
     }
+    for (int k = 0; k < numFx; ++k) if (S.fx[size_t(k)].type == FX_OFF) retPrev[k] = S.fx[size_t(k)].ret / 100 * 1.4f;
     if (click) {
         const float a = click == 2 ? 0.25f : 0.15f, w = click == 2 ? 0.25f : 0.18f;
         for (int i = clickAt; i < std::min(n, clickAt + 400); ++i) {
@@ -115,8 +119,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         }
         click = 0;
     }
-    const float mg = S.master / 100 * 1.3f;
-    for (int i = 0; i < n; ++i) { mainL[i] *= mg; mainR[i] *= mg; }
+    const float mg = S.master / 100 * 1.3f, mg0 = masterPrev < 0 ? mg : masterPrev, dm = (mg - mg0) / float(n);
+    masterPrev = mg;
+    for (int i = 0; i < n; ++i) { const float g = mg0 + dm * float(i + 1); mainL[i] *= g; mainR[i] *= g; }
     const bool son = stutOn || S.stutterOn >= 0.5f;
     stut.process(mainL, mainR, n, son, stutOn ? stutLen : int(std::lround(S.stutterLen)), stutOn ? stutMix : 1.f, clk);
     st.stutter = son;
@@ -187,6 +192,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     const double sps = s16();
     const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
     runRamps(n);
+    smoothBlock(n);
     arpTicks(n);
     int nd = 0;
     if (playing) {

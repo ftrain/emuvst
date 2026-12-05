@@ -59,13 +59,20 @@ int opType(const Json& j) {
 Op::Morph morphFrom(const Json& j) {
     Op::Morph m;
     if (!j.isObject()) return m;
-    m.on = inum(j, "on", 0);
-    m.from = clampf(num(j, "from", 0), 0, 7);
+    const float maxF = float(WaveSet::maxFrames - 1);
+    auto point = [&](const Json& p, float& x, float& y, float& z) {
+        x = clampf(num(p, "x", 0), 0, maxF); y = clampf(num(p, "y", 0), 0, maxF); z = clampf(num(p, "z", 0), 0, maxF);
+    };
+    m.on = inum(j, "on", 0) ? 1 : 0;
+    if (j["from"].isObject()) { m.from = -1; point(j["from"], m.fx, m.fy, m.fz); }
+    else m.from = clampf(num(j, "from", 0), 0, maxF);
     m.loop = std::clamp(inum(j, "loop", 0), 0, 3);
+    if (m.loop == 3) m.loop = 1; // HOLD LAST (once, then its last stage over and over) is LOOP now
     for (const auto& st : j["stages"].items()) {
         if (m.n >= int(m.st.size()) || !st.isObject()) continue;
         Op::Stage& g = m.st[size_t(m.n++)];
-        g.to = clampf(num(st, "to", 0), 0, 7);
+        if (!st["to"].isNumber() && (st["x"].isNumber() || st["y"].isNumber() || st["z"].isNumber())) { g.to = -1; point(st, g.x, g.y, g.z); }
+        else g.to = clampf(num(st, "to", 0), 0, maxF);
         g.time = clampf(num(st, "time", 400), 0, 60000);
         g.sync = std::clamp(inum(st, "sync", 0), 0, 12);
     }
@@ -88,6 +95,8 @@ Op opFrom(const Json& j, int version) {
     const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : 1;
     o.wave = std::clamp(wave, 0, waves - 1);
     o.pos = num(j, "pos", o.pos);
+    o.posY = clampf(num(j, "posY", 0), 0, 127);
+    o.posZ = clampf(num(j, "posZ", 0), 0, 127);
     o.ratio = std::clamp(inum(j, "ratio", 3), 0, 19);
     o.fine = num(j, "fine", 0);
     o.fixed = inum(j, "fixed", 0);
@@ -223,7 +232,7 @@ Patch patchFromJson(const Json& j, int version) {
         for (int k = 0; k < 2; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
         for (int k = 0; k < 6; ++k) {
             const Json& r = j["mod"][size_t(k)];
-            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, 11), std::clamp(inum(r, "dst", 0), 0, 20), num(r, "amt", 0) };
+            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, 11), std::clamp(inum(r, "dst", 0), 0, 22), num(r, "amt", 0) };
         }
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
@@ -327,14 +336,21 @@ Song songFromJson(const Json& j) {
         tr.groove = num(tj, "groove", 0);
         tr.human = num(tj, "human", 0);
         tr.midiCh = t < s.nTracks ? std::clamp(inum(tj, "midiCh", t + 1), 0, 16) : 0; // an empty slot claims no channel
-        const Json& ins = tj["insert"];
-        if (ins.isObject()) {
-            tr.insert.type = insertTypeIndex(ins["type"].str("OFF"));
-            for (int q = 0; q < 4; ++q) tr.insert.p[q] = float(ins["p"][size_t(q)].num(50));
-            tr.insert.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
-            tr.insert.mix = num(ins, "mix", 100);
-            tr.insert.mode = inum(ins, "mode", 0);
-        }
+        // inserts: up to three in series; an older song's single insert is the first (none if it is OFF)
+        auto insertFrom = [&](const Json& ins) {
+            if (!ins.isObject() || tr.nInserts >= maxInserts) return;
+            InsertSlot& is = tr.inserts[size_t(tr.nInserts)];
+            is = InsertSlot {};
+            is.type = insertTypeIndex(ins["type"].str("OFF"));
+            for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
+            is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
+            is.mix = clampf(num(ins, "mix", 100), 0, 100);
+            is.mode = std::clamp(inum(ins, "mode", 0), 0, 2);
+            is.on = inum(ins, "on", 1) ? 1 : 0;
+            ++tr.nInserts;
+        };
+        if (tj["inserts"].isArray()) for (const auto& ins : tj["inserts"].items()) insertFrom(ins);
+        else if (tj["insert"].isObject() && insertTypeIndex(tj["insert"]["type"].str("OFF")) != INS_OFF) insertFrom(tj["insert"]);
         for (const auto& mj : tj["mangles"].items()) {
             if (tr.mangles.size() >= size_t(maxMangles)) break;
             MangleDef m;
@@ -383,6 +399,10 @@ Song songFromJson(const Json& j) {
     if (pr.isObject()) {
         s.prog = parseProgression(pr["text"].str(""), s.key, s.scale);
         s.progBars = std::clamp(pr["bars"].integer(2), 1, 16);
+        for (const auto& l : pr["lift"].items())
+            if (l.isObject() && s.progLift.size() < 64)
+                s.progLift.emplace_back(std::clamp(l["bar"].integer(0), 0, 100000), std::clamp(l["semis"].integer(0), -12, 12));
+        std::sort(s.progLift.begin(), s.progLift.end());
     }
     const Json& pf = j["perform"];
     if (pf.isObject()) {

@@ -12,19 +12,28 @@ inline float softClip(float x) {
     return x * (27 + x * x) / (27 + 9 * x * x);
 }
 inline double rateBeats(float idx) { return RATE_SYNC_BEATS[std::clamp(int(std::lround(idx)), 0, numRateSync - 1)]; }
+inline float ringAt(const std::vector<int16_t>& r, double p) {
+    const size_t n = r.size();
+    double q = std::fmod(p, double(n));
+    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
+    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
+    const float f = float(q - double(i));
+    return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
+}
 inline float ringAt(const std::vector<float>& r, double p) {
     const size_t n = r.size();
     double q = std::fmod(p, double(n));
-    if (q < 0) q += double(n);
-    const size_t i = size_t(q), j = (i + 1) % n;
+    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
+    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
     const float f = float(q - double(i));
     return r[i] + (r[j] - r[i]) * f;
 }
+inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
 void InsertProc::prepare(double rate) {
     sr = rate;
-    for (auto& r : ring) r.assign(size_t(sr * 4), 0.f);
+    for (auto& r : ring) r.assign(size_t(sr * 3), 0);
     reset();
 }
 
@@ -168,8 +177,8 @@ void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const C
     const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
     const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
     for (int i = 0; i < n; ++i) {
-        ring[0][w] = L[i];
-        ring[1][w] = R[i];
+        ring[0][w] = toRing(L[i]);
+        ring[1][w] = toRing(R[i]);
         const double pos = clk.pos16 + clk.inc16 * i;
         const long si = long(std::floor(pos / sl16 + 1e-9));
         if (si != slice) { // a slice boundary: what does the next one do?
@@ -216,11 +225,16 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
     const float p = clampf(pan / 100, -1, 1), lv = muted ? 0.f : clampf(level, 0, 200) / 100;
     const float tl = lv * std::min(1.f, 1 - p), tr = lv * std::min(1.f, 1 + p);
     const float k = float(1 - std::exp(-1 / (0.004 * sr)));
-    if (gl < 0) { gl = tl; gr = tr; for (int s = 0; s < numFx; ++s) gs[s] = sends[s]; }
+    if (gl < 0) { gl = tl0 = tl; gr = tr0 = tr; for (int s = 0; s < numFx; ++s) gs[s] = ts0[s] = sends[s]; }
+    // the targets glide in a line across the block (a ramp's steps join up), and a 4 ms one-pole takes off the corners
+    const float inv = 1.f / float(std::max(1, n)), dl = (tl - tl0) * inv, dr = (tr - tr0) * inv;
+    float ds[numFx];
+    for (int s = 0; s < numFx; ++s) ds[s] = (sends[s] - ts0[s]) * inv;
     float pk = 0;
     for (int i = 0; i < n; ++i) {
-        gl += (tl - gl) * k;
-        gr += (tr - gr) * k;
+        const float fi = float(i + 1);
+        gl += (tl0 + dl * fi - gl) * k;
+        gr += (tr0 + dr * fi - gr) * k;
         const float l = L[i] * gl, r = R[i] * gr;
         mainL[i] += l;
         mainR[i] += r;
@@ -228,11 +242,13 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
         if (outR) outR[i] = r;
         pk = std::max(pk, std::fabs(l) + std::fabs(r));
         for (int s = 0; s < numFx; ++s) {
-            gs[s] += (sends[s] - gs[s]) * k;
+            gs[s] += (ts0[s] + ds[s] * fi - gs[s]) * k;
             if (gs[s] > 1e-5f) { sendL[s][i] += l * gs[s]; sendR[s][i] += r * gs[s]; }
         }
     }
     peak = pk;
+    tl0 = tl; tr0 = tr;
+    for (int s = 0; s < numFx; ++s) ts0[s] = sends[s];
 }
 
 void Stutter::prepare(double rate) {

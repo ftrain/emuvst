@@ -185,6 +185,7 @@ void Engine::buildTrackBar(int t, long k0) {
         else rt.carry.clear();
     }
     c.carry = &rt.carry;
+    if (rt.arpStage >= 0 && rt.nheld > 0) { c.liveHeld = rt.held; c.liveVel = rt.heldV; c.nLive = rt.nheld; c.liveStage = rt.arpStage; }
     EngineSource src;
     src.S = &S; src.t = t; src.mode = mode; src.cur = rt.cur;
     buildBar(c, src, k0, rt.bar, rt.carryNext, *scratch);

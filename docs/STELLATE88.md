@@ -36,10 +36,10 @@ song = {
   clips: [{t, bar, p, len}], loop: [startBar, endBar],
   scenes: [{name, pats: [per track], on: [per track], color}],  // shorter than the tracks: the rest unchanged
   fx: [3 send slots], 
-  prog: { text: 'i VI III VII', bars: 2 },   // the song chord track (section 4)
+  prog: { text: 'i VI III VII', bars: 2, lift: [{bar, semis}] },   // the song chord track (section 4); lift: the key up from a bar on
   perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 },   // section 5
   seed: 1,                                   // the mangles' dice (a bake is what playback plays)
-  tables: [{ name: 'USER 1', frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 8 frames)
+  tables: [{ name: 'USER 1', dims: [nx, ny, nz], frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 64 frames; dims optional, section 10)
   band: { ... }                              // optional: the Stellate composer's source (section 8)
 }
 ```
@@ -52,7 +52,8 @@ track = {
   patch, kit: [8 patches] (DRUMS), lyric,
   level, pan, sends: [3], mute, solo,
   patterns: [...], cur, div, groove, human, midiCh,
-  insert: { type: 'OFF', p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0 },  // section 3; a list param stores its index; FILTER's mode LOW BAND HIGH
+  inserts: [ { type, p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0, on: 1 } ],  // 0 to 3, in series (section 3); a list param stores its index; FILTER's mode LOW BAND HIGH
+                                                                               // an older song's single `insert` loads as [insert] (none if OFF)
   decay: 50,                                                                   // the DECAY macro (perform)
   mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ]                      // section 4
 }
@@ -82,7 +83,7 @@ New or changed fields over version 1, defaults in brackets:
 ### Operator
 
 ```
-op = { type, wave, pos, ratio, fine, fixed, hz, level, fb, unison, detune, pan, pw, bend,
+op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, detune, pan, pw, bend,
        sample, rrMode, slice, start, rev, keytrack, vel, env,
        table, morph, damp, snap, choir, harmony, voiceType, vowel, cons, breath }
 ```
@@ -120,17 +121,18 @@ the same lo..hi, are one zone's velocity layers and round robins); a SAMPLE oper
 a zoned group plays the zone that holds the note.
 
 **Wavetables.** `table` names a set: a ROM set from `ui/tables.json` or a `song.tables` set
-('USER 1'...). A set has 1 to 8 frames of 256 points. The position (`pos`, plus envelope, LFO and
-mod-matrix TABLE POS) crossfades between neighbouring frames. **`morph`** moves the position by
-itself:
+('USER 1'...). A set has 1 to 64 frames of 256 points, as a lattice `dims` [nx, ny, nz] (section 10; a set
+without dims is a row). The position (`pos` on X, `posY`, `posZ`, plus envelope, LFO and mod-matrix TABLE X, Y and
+Z) reads between the frames around it (trilinear). **`morph`** moves the position by itself:
 
 ```
-morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 OFF | 1 LOOP | 2 PING-PONG | 3 HOLD LAST }
+morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { x: 1, y: 0, z: 1, time: 2000, sync: 0 }], loop: 0 ONCE | 1 LOOP | 2 BACK AND FORTH }
 ```
 Paul: *"automorph between wave 1-3 then morph from 3-8."* That is `from: 0, stages: [{to: 2}, {to: 7}]`.
 `time` is in ms, or with `sync` an index into SYNCS (beats). It restarts at each note. The
-morph is added to `pos` and to the modulation. OFF runs once and stays at the end; HOLD LAST runs
-once and then repeats its last stage.
+morph is added to `pos` and to the modulation. A stage's `to` is a frame (it goes to that frame's lattice point);
+without `to`, `x`, `y`, `z` name a point in lattice units (frames along each axis); `from` is a frame or {x, y, z}.
+ONCE runs once and stays at the end; an older song's HOLD LAST (3) loads as LOOP.
 
 ## 2. The formant choir (VOICE)
 
@@ -166,7 +168,7 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
   **TAPE ECHO** and **SHIMMER**. ECHO, PING-PONG and TAPE ECHO are synced to the tempo by default
   (`sync: 1`, `div` an index into ECHO_SYNC = 1/16, 1/8 T, 1/8, 1/8 DOT, 1/4 T, 1/4, 1/4 DOT, 1/2, 1 BAR).
   Paul: *"Let the delay work with the tempo."* Every modulated effect's rate can also sync.
-- **Insert, one per track** (before the track's level and sends): OFF, **TRANCE GATE** (a 16-step gate
+- **Inserts, up to three per track** (in series, before the track's level and sends; Paul: *"Let me have up to three inserts."*): OFF, **TRANCE GATE** (a 16-step gate
   pattern `steps`, synced; p: rate (1/16, 1/8, 1/32), depth, attack/release smoothness, swing),
   **CHOPPER** (slices the track into synced pieces and replays, reverses or skips them at random;
   p: slice length, chance, reverse chance, pitch-down chance), **FILTER** (a resonant band/low/high
@@ -403,6 +405,22 @@ interpolates. I really would love the ability to have a 3D wavetable cube -- X, 
   TABLE POS), TABLE Y, TABLE Z. Morph stages may name a frame (`to`) or a point (`x`, `y`, `z`), so an automorph is a
   path through the cube.
 - The engine reports the live position of each track's first TABLE operator in status (`tablePos[t] = [x, y, z]`).
+- Built: `ui/tables.json` entries carry `dims`; the ROM's CUBE category holds VOWEL CUBE (4x2x2: A E I O x bright/dark
+  x chest/head), ANALOG CUBE (3x3x3: saw/square/triangle x filter x width), DIGITAL CUBE (4x4x4: harmonics x bits x
+  spread), FM CUBE (4x4x4: ratio x index x feedback), ORGAN CUBE (3x3x3: drawbar groups), FORMANT CUBE (3x3x3: F1 x F2
+  x F3), SYNC CUBE (4x4x2: ratio x shape x hard/soft) and SAMPLED CUBE (4x2x2: piano/strings/brass/choir x attack/sustain
+  x low/high). Mod and lane destinations: TABLE POS is TABLE X (the same number); TABLE Y and TABLE Z are new at the
+  end of each list. `model.js`: `M.tableSet` (with dims), `M.tableDims`, `M.tableLattice`, `M.tableFrameAt`,
+  `M.tableRead` (trilinear, for drawing), `M.tablePoint`; the bridge keeps `M.tablePos`.
+- **Ramps are smooth.** A perform ramp is worked out each block for the block's end and everything that reads it glides
+  there across the block: the voices' cutoff, resonance, drive, env and age at their 16-sample control rate, the
+  strips' level, pan and sends, the master and the returns a sample at a time. A 2-bar filter fade has no more
+  high-passed (4th-difference) energy than the filter standing still (`tests/s88round3.cpp`).
+- **One ARP per track.** While the transport plays, notes held live into a track's ARP join the pattern's held notes in
+  the same arpeggio (the bar is built again when a key goes down or up); stopped, the ARP runs on its free clock.
+- **The key lift is real.** `song.prog.lift: [{bar, semis}]`: from that bar on the chord track is raised, and with it
+  the key the mangles use: FOLLOW, THEME, PROGRESSION (song or its own), ACID, and the scale rewriters. The Stellate
+  composer writes its last-chorus lift there.
 - The TABLE page shows the set as a waterfall of frames in 3D with the interpolated wave at the live position, and a
   cube view you rotate by dragging, the lattice of frames at its points and the moving point inside it.
 

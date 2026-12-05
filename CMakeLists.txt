@@ -106,6 +106,12 @@ if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
 endif()
 
+# Round 3: the wavetable cube, smoothed ramps, one ARP, the key lift, three inserts, the fuzzers' regressions
+add_executable(s88round3 tests/s88round3.cpp)
+target_link_libraries(s88round3 PRIVATE s88_engine)
+target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
+add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
 add_executable(s88sound tests/s88sound.cpp)
 target_link_libraries(s88sound PRIVATE s88_engine)

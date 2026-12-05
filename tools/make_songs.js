@@ -24,7 +24,7 @@ band.usePresets({ patches: PATCHES, kits: KITS });
 const clone = o => JSON.parse(JSON.stringify(o));
 const patchOf = name => { const p = PATCHES.find(x => x.name === name); if (!p) throw new Error('no patch ' + name); return clone(p.patch); };
 const kitOf = name => { const k = KITS.find(x => x.name === name); if (!k) throw new Error('no kit ' + name); return clone(k.kit); };
-const insertOf = name => clone(INSERTS.find(x => x.name === name).insert);
+const insertsOf = name => [Object.assign({ on: 1 }, clone(INSERTS.find(x => x.name === name).insert))];
 const fxOf = name => clone(FXP.find(x => x.name === name).fx);
 const manglesOf = name => clone(MANGLES.find(x => x.name === name).mangles);
 const OFF_INSERT = () => ({ type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 });
@@ -51,7 +51,7 @@ function trackV2(t, i) {
   if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
   if (t.patch) t.patch = patchV2(t.patch);
   if (t.kit) t.kit = t.kit.map(patchV2);
-  t.insert = t.insert || OFF_INSERT(); t.mangles = t.mangles || []; t.midiCh = i + 1;
+  t.inserts = t.inserts || (t.insert && t.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, t.insert)] : []); delete t.insert; t.mangles = t.mangles || []; t.midiCh = i + 1;
   delete t.word; delete t.snap;
   return t;
 }
@@ -102,7 +102,7 @@ function river() {
   T[CHOIR].patterns.push(pat('CHORUS B', 64, [N(0, 65, 12, 90), N(16, 74, 6, 88), N(24, 70, 6, 85), N(32, 76, 14, 98), N(48, 72, 14, 85)]));
   T[CHOIR].patterns.push(pat('OOH', 64, [N(0, 62, 30, 70), N(32, 64, 30, 70)]));
   const GATE = T.length;
-  T.push(track(GATE, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), insert: insertOf('GATE CLASSIC'), level: 64, sends: [30, 25, 20] }));
+  T.push(track(GATE, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), inserts: insertsOf('GATE CLASSIC'), level: 64, sends: [30, 25, 20] }));
   T[GATE].patterns.push(pat('GATED', 64, CH.flatMap((c, i) => c.map(n => N(i * 16, n, 16, 80)))));
   const RISE = T.length;
   T.push(track(RISE, { name: 'RISER', color: 'SKY', mode: 0, patch: patchOf('RISER'), level: 60, sends: [40, 30, 0] }));
@@ -154,7 +154,7 @@ function acidJam() {
   kit[3] = k909[3]; kit[4] = k909[4]; kit[7] = k909[7];   // 909 hats and ride over the 808
   const T = [
     track(0, { name: 'DRUMS', mode: 3, kit, level: 96, sends: [8, 0, 0] }),
-    track(1, { name: '303', color: 'ORANGE', mode: 1, patch: patchOf('303 ACID'), level: 86, sends: [10, 30, 0], insert: insertOf('TAPE DRIVE') }),
+    track(1, { name: '303', color: 'ORANGE', mode: 1, patch: patchOf('303 ACID'), level: 86, sends: [10, 30, 0], inserts: insertsOf('TAPE DRIVE') }),
     track(2, { name: '303 SCREAM', color: 'YELLOW', mode: 1, patch: patchOf('303 SCREAM'), level: 70, sends: [15, 40, 0], mangles: manglesOf('303 ACID') }),
     track(3, { name: '808 SUB', color: 'GREEN', mode: 1, patch: patchOf('808 SUB'), level: 82 }),
     track(4, { name: 'STAB', color: 'PURPLE', mode: 0, patch: patchOf('RAVE STAB'), level: 64, sends: [25, 35, 0] }),
@@ -192,7 +192,7 @@ function tranceGate() {
   const T = [
     track(0, { name: 'DRUMS', mode: 3, kit: kitOf('909'), level: 94, sends: [10, 0, 0] }),
     track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0] }),
-    track(2, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), level: 76, sends: [35, 30, 20], insert: insertOf('GATE CLASSIC') }),
+    track(2, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), level: 76, sends: [35, 30, 20], inserts: insertsOf('GATE CLASSIC') }),
     track(3, { name: 'LEAD', color: 'GREEN', mode: 1, patch: patchOf('SAW LEAD'), level: 70, sends: [35, 40, 0] }),
     track(4, { name: 'RISER', color: 'SKY', mode: 0, patch: patchOf('RISER'), level: 58, sends: [40, 20, 0] }),
     track(5, { name: 'CHOIR', color: 'PINK', mode: 0, patch: patchOf('SPREAD CHOIR'), lyric: 'ooh ah ooh ah', level: 62, sends: [60, 20, 20] }),

@@ -17,12 +17,14 @@ M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
 M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
 M.WAVE_NAMES = { OSC: M.WAVES, PD: M.PD_SHAPES, PLUCK: M.PLUCK_EXCITE, DRUM: M.DRUM_MODELS };
 // what `pos` (0..127) does per type
-M.POS_NAMES = { OSC: 'COLOUR', FM: 'FB SHAPE', TABLE: 'POSITION', PD: 'DCW', PLUCK: 'BRIGHT', VOICE: 'VOWEL', DRUM: 'TONE' };
+M.POS_NAMES = { OSC: 'COLOUR', FM: 'FB SHAPE', TABLE: 'X', PD: 'DCW', PLUCK: 'BRIGHT', VOICE: 'VOWEL', DRUM: 'TONE' };
 M.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
 M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
 M.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
 M.DAC_RATES = ['FULL', '32K', '22K', '11K'];
-M.MORPH_LOOPS = ['OFF', 'LOOP', 'PING-PONG', 'HOLD LAST']; // HOLD LAST: once through, then repeats the last stage
+M.MORPH_LOOPS = ['ONCE', 'LOOP', 'BACK AND FORTH']; // (an older song's 3, HOLD LAST, loads as LOOP)
+M.TABLE_AXES = ['X', 'Y', 'Z']; // a TABLE operator's position: pos (X), posY, posZ, 0..127 each
+M.MAX_TABLE_FRAMES = 64;       // a set: up to 64 frames, as a lattice dims [nx, ny, nz] (a 4x4x4 cube)
 const W_NOISE = 6, W_METAL = 7, W_TABLE = 8;
 M.isTable = w => w >= W_TABLE; // version 1 only: OSC waves 8..10 were the tables (they load as TABLE ops now)
 M.RATIOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
@@ -54,9 +56,9 @@ M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];
 const DIV_STEPS = [2, 1, 0.5, 4 / 3, 2 / 3]; // in sixteenths
 M.CONDS = ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL'];
 M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER'];
-M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE POS', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
-  'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE'];
-M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE POS', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C'];
+M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
+  'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z'];
+M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
 M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'];
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
@@ -71,7 +73,8 @@ M.ECHO_SYNC = ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/
 const ECHO_BEATS = [0.25, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 2, 4];
 const V1_ECHO_DIVS = [0, 2, 3, 5, 6, 7]; // v1's 1/16 1/8 1/8 DOT 1/4 1/4 DOT 1/2, as ECHO_SYNC indexes
 M.RATE_SYNC = ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32']; // synced modulation, inserts
-// DSP-88 inserts, one per track before its level and sends. p: 4 numbers; a param with a list stores the index.
+// DSP-88 inserts: up to M.MAX_INSERTS per track (track.inserts), in series before its level and sends. p: 4 numbers; a
+// param with a list stores the index; on: 0 bypasses one.
 const RATES = M.RATE_SYNC;
 M.INSERT_TYPES = [
   { name: 'OFF', params: [] },
@@ -91,8 +94,17 @@ M.INSERT_TYPES = [
   { name: 'AUTOPAN', params: [{ id: 'rate', label: 'RATE', min: 0, max: 7, def: 4, list: RATES }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 70 },
     { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 0 }, { id: 'phase', label: 'PHASE', min: 0, max: 100, def: 0 }] },
 ];
+M.MAX_INSERTS = 3;
 M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];
-  return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: 100, mode: 0 }, o); };
+  return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: 100, mode: 0, on: 1 }, o); };
+// a track's single `insert` (songs before inserts were a list) as `inserts`: [it], or [] when it is OFF; in place
+M.migrateInserts = t => {
+  if (!t) return t;
+  if (!Array.isArray(t.inserts)) t.inserts = t.insert && t.insert.type && t.insert.type !== 'OFF' ? [M.insert(t.insert)] : [];
+  if (t.inserts.length > M.MAX_INSERTS) t.inserts.length = M.MAX_INSERTS;
+  delete t.insert;
+  return t;
+};
 // Mangles (MIDI generators and rewriters per track, in list order; docs/STELLATE88.md section 4). The engine's own
 // table (src/stellate88/Mangles.cpp); tests/wasm.test.mjs checks they agree. kind 'gen' | 'rew'; modes: the track
 // modes it works on; text: the mangle has a text field p.text (def, drums: its default on a drum track); params:
@@ -180,19 +192,23 @@ M.chordOf = (root, st, kind) => { // stacked within the scale
 // ======================================================================= patches
 const env = (a, d, s, r) => ({ a, d, s, r }); // ms, ms, percent, ms
 M.env = env;
-// morph: from a frame, through stages (to a frame in time ms, or with sync in SYNCS beats), restarted per note
-M.morph = o => Object.assign({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 }, o);
+// morph: from a frame (or a point {x, y, z}), through stages, restarted per note. A stage goes to a frame (`to`: its
+// lattice point) or to a point (x, y, z in lattice units, frames along each axis; no `to`), in time ms or with sync in
+// SYNCS beats; loop M.MORPH_LOOPS: 0 ONCE, 1 LOOP, 2 BACK AND FORTH
+M.morph = o => { const m = Object.assign({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 }, o);
+  if (m.loop === 3) m.loop = 1; return m; };
 // what a new operator of a type starts with, over the defaults (the screen applies them when the type changes)
 M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 } };
 M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
 M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
   bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300),
-  table: 'SAW', morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1 }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
+  table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1 }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
   o && o.morph ? { morph: M.morph(o.morph) } : {});
 // version 1 operators: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
 M.migrateOp = o => {
   if (o.type === 'OSC' && o.wave >= 8 && o.wave <= 10) { o.type = 'TABLE'; o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.wave = 0; }
   if (o.type === 'VOICE' && o.choir == null) { o.choir = clamp(o.unison || 1, 1, 4); o.unison = 1; }
+  if (o.morph && o.morph.loop === 3) o.morph.loop = 1; // HOLD LAST is LOOP now
   return o;
 };
 // version 1 patches: 8 algorithms (LAYER was 7), 12 bits was clean
@@ -297,23 +313,48 @@ M.tableAt = (wave, pos, ix) => { const b = TABLE_BASE[wave - W_TABLE], n = TABLE
 M.drawnTable = k => M.tables[16 + k];
 // wavetable sets: { name, cat, frames: [Float32Array(256)] }. The ROM from tables.json + tables.wav, or the
 // built-in SAW, SQUARE and DRAWN sets; a song's own (song.tables, base64 int8 frames) are found by name first.
-M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', frames: M.tables.slice(k * 8, k * 8 + 8) }));
+M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', dims: [8, 1, 1], frames: M.tables.slice(k * 8, k * 8 + 8) }));
 M.loadTables = async (base = '') => {
   try {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
     const pcm = wavFloats(await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
-    const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => ({ name: m.name, cat: m.cat || 'ROM',
-      frames: Array.from({ length: Math.min(8, m.frames) }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }));
+    const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
+      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n),
+        frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
   } catch (e) { /* no ROM file: the built-in sets */ }
 };
 M.encodeFrame = f => btoa(String.fromCharCode(...Array.from(f, v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255)));
 M.decodeFrame = b => { const s = atob(b), out = new Float32Array(256); for (let i = 0; i < 256 && i < s.length; ++i) { const c = s.charCodeAt(i); out[i] = (c > 127 ? c - 256 : c) / 127; } return out; };
+// a set's lattice: dims [nx, ny, nz] when they multiply to its frames, else a row [frames, 1, 1] (as the engine reads it)
+M.tableDims = (dims, frames) => Array.isArray(dims) && dims.length === 3 && dims.every(d => Number.isInteger(d) && d >= 1) &&
+  dims[0] * dims[1] * dims[2] === frames ? dims.slice() : [Math.max(1, frames), 1, 1];
+// { name, cat, dims, frames: [Float32Array(256)] }: the song's own set by name, else the ROM's, else the ROM's first
 M.tableSet = (name, song = M.song) => {
   const own = song && (song.tables || []).find(t => t.name === name);
-  if (own) return { name: own.name, cat: 'USER', frames: own.frames.map(M.decodeFrame) };
-  return M.TABLE_ROM.find(t => t.name === name) || M.TABLE_ROM[0];
+  if (own) { const frames = own.frames.slice(0, M.MAX_TABLE_FRAMES).map(f => typeof f === 'string' ? M.decodeFrame(f) : Float32Array.from(f));
+    return { name: own.name, cat: 'USER', dims: M.tableDims(own.dims, frames.length), frames }; }
+  const r = M.TABLE_ROM.find(t => t.name === name) || M.TABLE_ROM[0];
+  if (!r.dims) r.dims = M.tableDims(null, r.frames.length);
+  return r;
 };
+// frame index <-> lattice point (frame (x, y, z) is frames[x + nx * (y + ny * z)])
+M.tableFrameAt = (set, x, y, z) => x + set.dims[0] * (y + set.dims[1] * z);
+M.tableLattice = (set, i) => { const [nx, ny] = set.dims; i = clamp(i | 0, 0, set.frames.length - 1); return [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))]; };
+// the wave at a point of the lattice (lattice units, clamped), point ix 0..255: trilinear between the eight frames around it
+M.tableRead = (set, x, y, z, ix) => {
+  const p = [x, y, z].map((v, a) => clamp(v, 0, set.dims[a] - 1)), i0 = p.map(Math.floor), f = p.map((v, a) => v - i0[a]);
+  let w = 0;
+  for (let c = 0; c < 8; ++c) {
+    const k = [c & 1, (c >> 1) & 1, (c >> 2) & 1], wt = k.reduce((m, b, a) => m * (b ? f[a] : 1 - f[a]), 1);
+    if (wt <= 0) continue;
+    const q = k.map((b, a) => Math.min(set.dims[a] - 1, i0[a] + b));
+    w += set.frames[M.tableFrameAt(set, q[0], q[1], q[2])][ix] * wt;
+  }
+  return w;
+};
+// an operator's point in the lattice: its axes (pos, posY, posZ 0..127) over a morph's point (lattice units), as the engine adds them
+M.tablePoint = (set, op, morph = [0, 0, 0]) => [op.pos || 0, op.posY || 0, op.posZ || 0].map((v, a) => clamp(morph[a] + v / 127 * (set.dims[a] - 1), 0, set.dims[a] - 1));
 M.tableNames = (song = M.song) => [...((song && song.tables) || []).map(t => t.name), ...M.TABLE_ROM.map(t => t.name)];
 
 // ======================================================================= speech
@@ -380,7 +421,7 @@ M.newPattern = (name, len = 16) => M.pattern(name, len, []);
 M.COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
 M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i % 8], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
   sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: Math.min(16, i + 1),
-  insert: M.insert(), mangles: [], decay: 50 }, o);
+  inserts: [], mangles: [], decay: 50 }, o);
 M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 // Song defaults for version 2 (section 1 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong()
 M.SONG_DEFAULTS = () => ({ v: 2, prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 });
@@ -392,10 +433,11 @@ M.initSong = (n = 8) => Object.assign({ name: 'NEW SONG', id: M.newId(), bpm: 12
 M.migrateSong = song => {
   if (!song || !song.tracks) return song;
   song.tracks.forEach(t => { if (t.perfDecay != null) { if (t.decay == null) t.decay = t.perfDecay; delete t.perfDecay; } }); // (the screen's old name)
+  song.tracks.forEach(M.migrateInserts); // one insert, before there could be three
   if (song.v >= 2) return song; // version 2 is left as it is: what is missing, the engine reads as its default
   song.tracks.forEach(t => {
     if (t.mode === 2) { t.mode = 1; t.patch = t.patch || {}; t.patch.glideMode = 1; }
-    if (!t.insert) t.insert = M.insert(); if (!t.mangles) t.mangles = []; if (t.decay == null) t.decay = 50;
+    if (!t.mangles) t.mangles = []; if (t.decay == null) t.decay = 50;
     (t.patterns || []).forEach(p => (p.notes || []).forEach(n => { if (n.g == null) n.g = 0; if (n.a == null) n.a = 0; }));
   });
   (song.fx || []).forEach(f => {

@@ -87,11 +87,49 @@ std::vector<uint8_t> unbase64(const std::string& s) {
 
 const float* table(int i) { return raw().t[std::clamp(i, 0, 23)]; }
 
-WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::vector<std::vector<float>>& frames) {
+void dimsFor(const Json& j, int frames, int* dims) {
+    dims[0] = frames; dims[1] = 1; dims[2] = 1;
+    if (!j.isArray() || j.size() != 3) return;
+    int d[3];
+    for (size_t k = 0; k < 3; ++k) {
+        const double v = j[k].num(0);
+        if (!(v >= 1 && v <= WaveSet::maxFrames)) return;
+        d[k] = int(v);
+    }
+    if (d[0] * d[1] * d[2] != frames) return;
+    dims[0] = d[0]; dims[1] = d[1]; dims[2] = d[2];
+}
+
+void cornersOf(const WaveSet& s, const float* p, Corners& out) {
+    out.n = 0;
+    int i0[3], i1[3];
+    float f[3];
+    for (int a = 0; a < 3; ++a) {
+        const int n = std::max(1, s.dims[a]);
+        const float x = std::isfinite(p[a]) ? std::clamp(p[a], 0.f, float(n - 1)) : 0.f;
+        i0[a] = std::min(n - 1, int(x));
+        i1[a] = std::min(n - 1, i0[a] + 1);
+        f[a] = x - float(i0[a]);
+        if (i1[a] == i0[a]) f[a] = 0;
+    }
+    for (int c = 0; c < 8; ++c) {
+        const float w = ((c & 1) ? f[0] : 1 - f[0]) * ((c & 2) ? f[1] : 1 - f[1]) * ((c & 4) ? f[2] : 1 - f[2]);
+        if (w <= 0) continue;
+        const int fr = s.frameAt((c & 1) ? i1[0] : i0[0], (c & 2) ? i1[1] : i0[1], (c & 4) ? i1[2] : i0[2]);
+        out.frame[out.n] = std::clamp(fr, 0, std::max(0, s.frames - 1));
+        out.w[out.n++] = w;
+    }
+    if (out.n == 0) { out.frame[0] = 0; out.w[0] = 1; out.n = 1; }
+}
+
+WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::vector<std::vector<float>>& frames, const int* dims) {
     WaveSet w;
     w.name = name;
     w.cat = cat;
     w.frames = std::min(int(frames.size()), WaveSet::maxFrames);
+    w.dims[0] = w.frames; w.dims[1] = 1; w.dims[2] = 1;
+    if (dims != nullptr && dims[0] >= 1 && dims[1] >= 1 && dims[2] >= 1 && dims[0] * dims[1] * dims[2] == w.frames)
+        for (int k = 0; k < 3; ++k) w.dims[k] = dims[k];
     auto mips = std::make_shared<std::vector<float>>(size_t(w.frames) * WaveSet::perFrame, 0.f);
     auto rw = std::make_shared<std::vector<float>>(size_t(w.frames) * WaveSet::points, 0.f);
     std::vector<std::complex<double>> spec(WaveSet::points), buf;
@@ -180,8 +218,11 @@ std::shared_ptr<const TableRom> loadTableRom(const std::string& json, const uint
     const size_t total = len / 2;
     auto r = std::make_shared<TableRom>();
     for (const auto& m : meta.items()) {
+        if (!m.isObject()) continue;
         const int frames = std::clamp(m["frames"].integer(0), 0, WaveSet::maxFrames);
-        const size_t off = size_t(std::max(0, m["offset"].integer(0)));
+        const double offd = m["offset"].num(0);
+        if (!(offd >= 0 && offd < 1e9)) continue;
+        const size_t off = size_t(offd);
         if (frames == 0 || (off + size_t(frames)) * WaveSet::points > total) continue;
         std::vector<std::vector<float>> fr(static_cast<size_t>(frames), std::vector<float>(static_cast<size_t>(WaveSet::points)));
         for (int f = 0; f < frames; ++f)
@@ -189,7 +230,9 @@ std::shared_ptr<const TableRom> loadTableRom(const std::string& json, const uint
                 const size_t k = ((off + size_t(f)) * WaveSet::points + size_t(i)) * 2;
                 fr[size_t(f)][size_t(i)] = float(int16_t(uint16_t(data[k] | data[k + 1] << 8))) / 32768.f;
             }
-        r->sets.push_back(makeWaveSet(m["name"].str("TABLE"), m["cat"].str("ROM"), fr));
+        int dims[3];
+        dimsFor(m["dims"], frames, dims);
+        r->sets.push_back(makeWaveSet(m["name"].str("TABLE"), m["cat"].str("ROM"), fr, dims));
     }
     if (r->sets.empty()) return builtinTableRom();
     // the old sets stay reachable by name for version 1 songs, after the ROM's own
@@ -212,7 +255,9 @@ WaveSet waveSetFromJson(const Json& j) {
         fr.push_back(std::move(v));
     }
     if (fr.empty()) return {};
-    return makeWaveSet(j["name"].str("USER"), "USER", fr);
+    int dims[3];
+    dimsFor(j["dims"], int(fr.size()), dims);
+    return makeWaveSet(j["name"].str("USER"), "USER", fr, dims);
 }
 
 } // namespace s88

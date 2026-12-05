@@ -72,6 +72,7 @@ void Engine::liveIn(int t, int note, int vel, uint64_t at) {
         const bool start = rt.nheld == 0;
         rt.arpStage = i;
         rt.arpNn[note] = 0;
+        rt.barDirty = true; // playing: the bar's ARP takes them in with the pattern's notes, from the next step
         for (int q = 0; q < list.n; ++q) {
             const int n = list.e[q].n;
             bool have = false;
@@ -109,6 +110,7 @@ void Engine::liveUp(int t, int note, uint64_t at) {
                 int w = 0;
                 for (int h = 0; h < rt.nheld; ++h) if (rt.held[h] != n) { rt.held[w] = rt.held[h]; rt.heldV[w++] = rt.heldV[h]; }
                 rt.nheld = w;
+                rt.barDirty = true;
             }
         rt.arpNn[note] = 0;
     }
@@ -127,6 +129,7 @@ void Engine::arpTicks(int n) {
     for (int t = 0; t < S.nTracks; ++t) {
         TrackRt& rt = trk[size_t(t)];
         if (rt.arpStage < 0 || rt.nheld == 0) continue;
+        if (playing) continue; // the transport's ARP plays them, merged with the pattern's held notes (Sequencer.cpp)
         const Track& tr = S.tracks[size_t(t)];
         if (rt.arpStage >= int(tr.mangles.size()) || tr.mangles[size_t(rt.arpStage)].type != MG_ARP) { rt.arpStage = -1; rt.nheld = 0; continue; }
         const MangleDef& m = tr.mangles[size_t(rt.arpStage)];
@@ -148,6 +151,7 @@ void Engine::arpTicks(int n) {
 void Engine::clearLive() {
     numLive = 0;
     for (auto& rt : trk) {
+        if (rt.nheld > 0) rt.barDirty = true;
         rt.nheld = 0; rt.latched = false; rt.keysDown = 0; rt.arpStage = -1;
         for (int n = 0; n < 128; ++n) { rt.nouts[n] = 0; rt.arpNn[n] = 0; }
     }
@@ -239,7 +243,7 @@ void Engine::handleMidi(const MidiEvent& e) {
                 releaseTrack(t, e.d1 == 120);
                 for (auto& s : rt.sustained) s = false;
                 for (int n = 0; n < 128; ++n) { rt.nouts[n] = 0; rt.arpNn[n] = 0; }
-                rt.nheld = 0; rt.latched = false; rt.keysDown = 0;
+                rt.nheld = 0; rt.latched = false; rt.keysDown = 0; rt.barDirty = true;
                 int w = 0;
                 for (int q = 0; q < numLive; ++q) if (liveQ[q].t != t) liveQ[w++] = liveQ[q];
                 numLive = w;

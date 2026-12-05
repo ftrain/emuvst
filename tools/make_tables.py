@@ -1,5 +1,7 @@
 # Builds the STELLATE 88 wavetable ROM: ui/tables.json [{name, cat, frames, offset}] + ui/tables.wav
-# (16-bit mono, frames of 256 points, a set of 1..8 frames; `offset` in frames: the set starts at sample offset * 256, as ui/model.js and src/stellate88/Tables.cpp read it).
+# (16-bit mono, frames of 256 points, a set of 1..64 frames; `offset` in frames: the set starts at sample offset * 256, as ui/model.js and src/stellate88/Tables.cpp read it).
+# A cube carries `dims` [nx, ny, nz] (nx * ny * nz = frames; frame (x, y, z) is frames[x + nx * (y + ny * z)]): the
+# TABLE operator reads it at a point by trilinear interpolation. A set without dims is a row: [frames, 1, 1].
 #
 #   python3 -I tools/make_tables.py UI_DIR
 #
@@ -44,9 +46,17 @@ def additive(amps, phases=None):
     return np.fft.irfft(s, N)
 
 
-def add(name, cat, frames):
-    assert 1 <= len(frames) <= 8, name
-    sets.append((name, cat, [norm(f) for f in frames]))
+def add(name, cat, frames, dims=None):
+    assert 1 <= len(frames) <= (64 if dims else 8), name
+    if dims:
+        assert dims[0] * dims[1] * dims[2] == len(frames), name
+    sets.append((name, cat, [norm(f) for f in frames], dims))
+
+
+def cube(name, cat, dims, fn):
+    """A cube: fn(x, y, z) for each lattice point, x fastest."""
+    nx, ny, nz = dims
+    add(name, cat, [fn(x, y, z) for z in range(nz) for y in range(ny) for x in range(nx)], list(dims))
 
 
 # ------------------------------------------------------------------ BASIC
@@ -120,11 +130,11 @@ add('ADDITIVE SWEEP', 'ADDITIVE', [peak_sweep(c) for c in np.geomspace(1, 40, 8)
 VOW = {'A': (730, 1090, 2440), 'E': (530, 1840, 2480), 'I': (270, 2290, 3010), 'O': (570, 840, 2410), 'U': (300, 870, 2240),
        'IY': (270, 2290, 3010), 'EH': (530, 1840, 2480), 'AE': (660, 1720, 2410), 'AA': (730, 1090, 2440), 'AO': (570, 840, 2410),
        'UH': (440, 1020, 2240), 'UW': (300, 870, 2240), 'ER': (490, 1350, 1690)}
-def formant(fs, f0=130.0, bws=(80, 90, 120, 150), extra=(3300,)):
+def formant(fs, f0=130.0, bws=(80, 90, 120, 150), extra=(3300,), tilt=1.0):
     amps = []
     for k in range(1, H + 1):
         f = k * f0
-        g = 1.0 / k  # source and radiation, -6 dB an octave
+        g = 1.0 / k ** tilt  # source and radiation, -6 dB an octave (tilt 1)
         for F, B in zip(list(fs) + list(extra), bws):
             g *= 1 / np.sqrt((1 - (f / F) ** 2) ** 2 + (f * B / F ** 2) ** 2)
         amps.append(g)
@@ -181,6 +191,63 @@ def band(lo, hi, seed, tilt=0.0):
     return additive([0.6] + amps[1:], list(r.uniform(0, TWO_PI, H)))
 add('NOISE BANDS', 'NOISE', [band(lo, hi, i) for i, (lo, hi) in enumerate(((1, 4), (2, 8), (4, 12), (6, 18), (10, 26), (16, 36), (24, 50), (2, 64)))])
 add('GRIT', 'NOISE', [bandlimit(saw * (1 - a) + norm(band(2, 64, 40 + i, 0.3)) * a) for i, a in enumerate(np.linspace(0, 0.9, 8))])
+
+
+# ------------------------------------------------------------------ CUBES (dims [nx, ny, nz]: X, Y and Z to morph along)
+# VOWEL CUBE: X the vowel (A E I O), Y bright to dark, Z chest to head voice
+VC = ['AA', 'EH', 'IY', 'AO']
+cube('VOWEL CUBE', 'CUBE', (4, 2, 2), lambda x, y, z: formant([f * (1.12 if z else 1.0) for f in VOW[VC[x]]], f0=(240.0 if z else 120.0),
+                                                              tilt=(0.75 if y == 0 else 1.45)))
+# ANALOG CUBE: X saw, square, triangle; Y the filter open, half, closed (a resonant 24 dB slope); Z the pulse width
+def lp(amps, cut, res=0.35):
+    out = []
+    for k, a in enumerate(amps, start=1):
+        r = k / cut
+        out.append(a / np.sqrt(1 + r ** 8) * (1 + res * np.exp(-((k - cut) / (0.3 * cut + 1)) ** 2) * 3))
+    return out
+def analog(x, y, z):
+    w = (0.5, 0.3, 0.12)[z]
+    if x == 0:   # saw, its PWM the saw plus a shifted saw (a supersaw's beat frozen)
+        amps = [1 / k for k in range(1, H + 1)]
+        shift = [(np.pi * k * 2 * w) * (z > 0) for k in range(1, H + 1)]
+        base = additive(amps) + (z > 0) * 0.7 * additive(amps, shift)
+        sp = np.fft.rfft(base)
+        amps, phases = list(np.abs(sp[1:H + 1]) / (N / 2)), list(np.angle(sp[1:H + 1]) + np.pi / 2)
+    elif x == 1:  # pulse of width w
+        amps = [abs(np.sin(np.pi * k * w)) / k for k in range(1, H + 1)]
+        phases = [np.pi / 2 - np.pi * k * w + (np.pi if np.sin(np.pi * k * w) < 0 else 0) for k in range(1, H + 1)]
+    else:         # triangle, skewed toward a saw as the width narrows
+        t = ph
+        sk = (0.5, 0.3, 0.12)[z]
+        tri_ = np.where(t < sk, t / sk, (1 - t) / (1 - sk)) * 2 - 1
+        sp = np.fft.rfft(tri_)
+        amps, phases = list(np.abs(sp[1:H + 1]) / (N / 2)), list(np.angle(sp[1:H + 1]) + np.pi / 2)
+    cut = (64, 10, 3.5)[y]
+    return additive(lp(amps, cut, 0.0 if y == 0 else 0.6), phases)
+cube('ANALOG CUBE', 'CUBE', (3, 3, 3), analog)
+# DIGITAL CUBE: X which harmonics (every one, odd, every third, octaves), Y the bits (8 6 4 3), Z the partials' spread (8 to 64)
+def digital(x, y, z):
+    keep = [lambda k: True, lambda k: k % 2 == 1, lambda k: k % 3 == 1, lambda k: (k & (k - 1)) == 0][x]
+    top = (8, 16, 32, 64)[z]
+    f = additive([1 / k ** 0.6 if keep(k) and k <= top else 0 for k in range(1, H + 1)])
+    return bl(quant(f, (8, 6, 4, 3)[y]))
+cube('DIGITAL CUBE', 'CUBE', (4, 4, 4), digital)
+# FM CUBE: X the modulator's ratio (1 2 3 5), Y the index (0.5 to 5), Z the modulator's feedback (0 to 1.2)
+cube('FM CUBE', 'CUBE', (4, 4, 4), lambda x, y, z: fm(1, (1, 2, 3, 5)[x], (0.5, 1.5, 3.0, 5.0)[y], (0.0, 0.4, 0.8, 1.2)[z]))
+# ORGAN CUBE: drawbars. X the 16' and 5 1/3' (0 4 8), Y the 8' and 4' (0 4 8), Z the upper five (0 4 8); the 8' always in a little
+def organ(x, y, z):
+    a, b, c = (0, 4, 8)[x], (0, 4, 8)[y], (0, 4, 8)[z]
+    return drawbars(f'{a}{a // 2}{max(b, 3)}{b}{c}{c}{c // 2}{c // 2}{c}')
+cube('ORGAN CUBE', 'CUBE', (3, 3, 3), organ)
+# FORMANT CUBE: X F1 (300 550 800 Hz), Y F2 (900 1500 2300 Hz), Z F3 (2200 2700 3200 Hz): the tract, one formant an axis
+cube('FORMANT CUBE', 'CUBE', (3, 3, 3), lambda x, y, z: formant(((300, 550, 800)[x], (900, 1500, 2300)[y], (2200, 2700, 3200)[z]), f0=110))
+# SYNC CUBE: X the slave's ratio (1 to 6), Y its shape saw > square > sine > triangle, Z hard sync or soft (windowed)
+def sync_wave(x, y, z):
+    r = (1.0, 1.9, 3.3, 5.7)[x]
+    p = (ph * r) % 1.0
+    sh = [1 - 2 * p, np.where(p < 0.5, 1.0, -1.0), np.sin(TWO_PI * p), 1 - 4 * np.abs(p - 0.5)][y]
+    return bandlimit(sh * (np.sin(np.pi * ph) if z else 1.0))
+cube('SYNC CUBE', 'CUBE', (4, 4, 2), sync_wave)
 
 # ------------------------------------------------------------------ SAMPLED: single cycles from the library
 meta = json.load(open(os.path.join(UI, 'samples.json')))
@@ -248,12 +315,17 @@ sampled('SYNTH', [('SAW LEAD', 60, 0.2), ('SQUARE LEAD', 60, 0.2), ('POLYSYNTH',
 sampled('PLUCKED', [('SITAR', 55, 0.05), ('SITAR', 55, 0.4), ('KOTO', 60, 0.05), ('SHAMISEN', 60, 0.05), ('BANJO', 60, 0.05),
                     ('MANDOLIN', 67, 0.05), ('HARP', 69, 0.05), ('KALIMBA', 69, 0.05)])
 
+
+# SAMPLED CUBE: X piano, strings, brass, choir; Y the attack or the sustain; Z low or high
+SCI = [('GRAND PIANO', 0.02, 0.6), ('STRINGS', 0.08, 0.6), ('BRASS SECTION', 0.03, 0.5), ('CHOIR AAH', 0.1, 0.6)]
+cube('SAMPLED CUBE', 'CUBE', (4, 2, 2), lambda x, y, z: cycle(SCI[x][0], (48, 72)[z], SCI[x][1 + y]))
+
 # ------------------------------------------------------------------ write
 offset, chunks, index = 0, [], []
-for name, cat, frames in sets:
+for name, cat, frames, dims in sets:
     data = np.concatenate(frames)
     chunks.append(np.clip(np.round(data * 32767), -32767, 32767).astype('<i2'))
-    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset // N))
+    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset // N, **({'dims': dims} if dims else {})))
     offset += len(data)
 write_wav(os.path.join(UI, 'tables.wav'), np.concatenate(chunks), 44100)
 with open(os.path.join(UI, 'tables.json'), 'w') as f:

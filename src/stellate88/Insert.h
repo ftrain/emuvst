@@ -28,7 +28,7 @@ private:
     float hold[2] = {};
     int holdN = 0;
     // chopper: a ring of the track, two readers crossfading at the slice boundaries
-    std::vector<float> ring[2];
+    std::vector<int16_t> ring[2]; // 16-bit, 3 s: 3 inserts x 16 tracks of them
     size_t w = 0;
     long slice = -1;
     struct Reader { int mode = 0; double start = 0, pos = 0, len = 1; };
@@ -44,6 +44,7 @@ public:
 
 private:
     float gl = -1, gr = -1, gs[numFx] = { -1, -1, -1 };
+    float tl0 = 0, tr0 = 0, ts0[numFx] = {}; // the last block's targets: this block's glide from them
 };
 
 class Stutter {

@@ -211,7 +211,10 @@ struct Scale {
     int snap(int n) const { for (int d = 0; d < 12; ++d) { if (in(n - d)) return n - d; if (in(n + d)) return n + d; } return n; }
     int shift(int n, int d) const { int rem; const int g = degOf(n, rem); return note(g + d) + rem; }
 };
-Scale scaleOf(const MangleCtx& c) { return { c.song->key, &scaleSteps(c.song->scale) }; }
+// the key at this bar: the song's, raised by the chord track's lift (prog.lift) from its bar on
+inline int liftOf(const MangleCtx& c) { return c.song->liftAt(c.bar); }
+Scale scaleOf(const MangleCtx& c) { return { pmod(c.song->key + liftOf(c), 12), &scaleSteps(c.song->scale) }; }
+Scale baseScale(const MangleCtx& c) { return { c.song->key, &scaleSteps(c.song->scale) }; } // the song's key, unlifted
 
 inline int near6(int s) { s = pmod(s, 12); return s > 5 ? s - 12 : s; }
 inline int clampNote(int n) { return std::clamp(n, 0, 127); }
@@ -224,23 +227,26 @@ inline int nearPc(int n, int pc) { return n - pmod(n - pc, 12); } // at or below
 int rootNear(const MangleCtx& c, int around) { return nearPc(around + 6, c.chord.root); }
 
 // The scale degree the chord's root is on, for DEGREE following (-1 if it is not in the scale)
-int chordShift(const MangleCtx& c, bool& inScale) {
-    const Scale s = scaleOf(c);
+int chordShift(const MangleCtx& c, bool& inScale) { // (the chord's root before the lift, in the song's own key)
+    const Scale s = baseScale(c);
+    const int root = pmod(c.chord.root - liftOf(c), 12);
     int rem;
-    const int g = s.degOf(c.chord.root + 60, rem) - s.degOf(c.song->key + 60, rem);
+    const int g = s.degOf(root + 60, rem) - s.degOf(c.song->key + 60, rem);
     int r0;
-    s.degOf(c.chord.root + 60, r0);
+    s.degOf(root + 60, r0);
     inScale = r0 == 0;
     const int L = s.len(), d = pmod(g, L);
     return d > L / 2 ? d - L : d;
 }
 
+// a note written in the song's key, moved with the chord track (and up with its lift: a key change moves everything)
 int followNote(const MangleCtx& c, int n, int how) { // how 0 DEGREE, 1 SEMITONE, 2 NONE
-    if (how == 2) return n;
+    const int lift = liftOf(c);
+    if (how == 2) return n + lift;
     bool in = true;
     const int s = chordShift(c, in);
-    if (how == 0 && in) return scaleOf(c).shift(n, s);
-    return n + near6(c.chord.root - c.song->key);
+    if (how == 0 && in) return baseScale(c).shift(n, s) + lift;
+    return n + near6(c.chord.root - lift - c.song->key) + lift;
 }
 
 // ---------------------------------------------------------------------- lanes: "Kx...x...Hx.x." per lane letter
@@ -306,13 +312,15 @@ void progression(const MangleDef& m, const MangleCtx& c, NoteList& io) {
     const int bars = song ? c.song->progBars : std::max(1, int(m.p[0]));
     Chord ch;
     long into = 0;
-    if (list.empty()) ch = c.chord;
+    if (list.empty() || song) ch = c.chord; // (the chord track's chord: lifted already)
     else {
-        const long idx = (c.bar / bars) % long(list.size());
+        const long nl = long(list.size()), idx = ((c.bar / bars) % nl + nl) % nl;
         ch = list[size_t(idx)];
-        into = c.bar % bars;
+        into = ((c.bar % bars) + bars) % bars;
+        const int lift = liftOf(c); // its own progression goes up with the key too
+        if (lift) { ch.root = pmod(ch.root + lift, 12); ch.bass = pmod(ch.bass + lift, 12); }
     }
-    if (song) into = c.bar % std::max(1, c.song->progBars);
+    if (song) { const long pb = std::max(1, c.song->progBars); into = ((c.bar % pb) + pb) % pb; }
     int v[8], n = 0;
     chordVoicing(ch, int(m.p[2]), int(m.p[3]), v, n);
     if (c.mode == MODE_MONO) { v[0] = int(m.p[2]) + pmod(ch.bass - int(m.p[2]), 12); n = 1; }
@@ -333,7 +341,8 @@ void progression(const MangleDef& m, const MangleCtx& c, NoteList& io) {
 }
 
 void acid(const MangleDef& m, const MangleCtx& c, NoteList& io, uint32_t seed) {
-    const Scale sc = scaleOf(c);
+    const Scale sc = baseScale(c);
+    const int lift = liftOf(c);
     const int S = std::max(1, int(m.p[1])), base = int(m.p[7]), range = std::max(1, int(m.p[5]));
     const bool lock = m.p[6] >= 0.5f;
     const int tonic = base - pmod(base - c.song->key, 12);
@@ -350,7 +359,7 @@ void acid(const MangleDef& m, const MangleCtx& c, NoteList& io, uint32_t seed) {
         const int oct = int((h2 >> 8) % uint32_t(range));
         MNote x;
         x.t = float(j);
-        x.n = int16_t(clampNote(sc.shift(tonic, d) + 12 * oct));
+        x.n = int16_t(clampNote(sc.shift(tonic, d) + 12 * oct + lift));
         const bool accent = hash01(h3) * 100 < m.p[4];
         x.v = accent ? 127 : 92;
         if (accent) x.flags |= MNote::A;
@@ -372,7 +381,7 @@ void theme(const MangleDef& m, const MangleCtx& c, NoteList& io) {
         return;
     }
     const int L = int(tx.size());
-    const Scale sc = scaleOf(c);
+    const Scale sc = baseScale(c); // followNote lifts it
     const int base = int(m.p[0]), tonic = base - pmod(base - c.song->key, 12);
     const long g0 = c.bar * c.steps;
     for (int s = 0; s < c.steps; ++s) {
@@ -393,7 +402,7 @@ void theme(const MangleDef& m, const MangleCtx& c, NoteList& io) {
 }
 
 // ---------------------------------------------------------------------- the ARP on a bar's notes
-void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t seed) {
+void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t seed, bool withLive) {
     tmp.clear();
     const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)];
     const float stepLen = float(rate16 / c.D);
@@ -410,6 +419,12 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
         };
         for (int i = 0; i < io.n; ++i) take(io.e[i]);
         if (c.carry) for (int i = 0; i < c.carry->n; ++i) take(c.carry->e[i]);
+        if (withLive && c.liveHeld != nullptr)
+            for (int i = 0; i < c.nLive && nh < 64; ++i) {
+                bool have = false;
+                for (int q = 0; q < nh; ++q) have = have || held[q] == c.liveHeld[i];
+                if (!have) { held[nh] = c.liveHeld[i]; hv[nh++] = c.liveVel != nullptr ? c.liveVel[i] : 100; }
+            }
         if (nh == 0 && m.p[4] >= 0.5f && nlast > 0) { std::copy(lastHeld, lastHeld + nlast, held); std::copy(lastV, lastV + nlast, hv); nh = nlast; }
         if (nh == 0) continue;
         std::copy(held, held + nh, lastHeld); std::copy(hv, hv + nh, lastV); nlast = nh;
@@ -748,13 +763,16 @@ uint32_t stageSalt(const MangleCtx& c, int si) { return hash32(c.song->seed, uin
 
 // ====================================================================== bars, live, bake
 Chord chordAtBar(const Song& s, long bar) {
+    const int lift = s.liftAt(bar);
     if (!s.prog.empty()) {
         const long n = long(s.prog.size()), b = std::max(1, s.progBars);
-        return s.prog[size_t(((bar / b) % n + n) % n)];
+        Chord c = s.prog[size_t(((bar / b) % n + n) % n)];
+        if (lift) { c.root = pmod(c.root + lift, 12); c.bass = pmod(c.bass + lift, 12); }
+        return c;
     }
     Chord c; // the key's tonic chord, stacked in the scale
     const auto& sc = scaleSteps(s.scale);
-    c.root = c.bass = s.key;
+    c.root = c.bass = pmod(s.key + lift, 12);
     c.n = 3;
     c.tones[0] = 0;
     if (sc.size() == 7) { c.tones[1] = sc[2]; c.tones[2] = sc[4]; }
@@ -775,7 +793,7 @@ void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch) {
         switch (m.type) {
         case MG_EUCLID: euclid(m, c, io); break;
         case MG_GROOVE: { if (c.mode != MODE_DRUMS) break; lanes(c, m.text2, m.p, 100, io, c.bar * c.steps); break; }
-        case MG_ARP: arpBar(m, c, io, scratch, salt); break;
+        case MG_ARP: arpBar(m, c, io, scratch, salt, si == c.liveStage); break;
         case MG_PROGRESSION: progression(m, c, io); break;
         case MG_ACID: acid(m, c, io, c.song->seed); break;
         case MG_THEME: theme(m, c, io); break;

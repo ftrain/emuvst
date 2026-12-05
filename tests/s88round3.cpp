@@ -1,0 +1,424 @@
+// Round 3 of the STELLATE 88 engine, measured: the wavetable cube (trilinear reading, a morph's path through the
+// lattice in time, the live position in the status), ramps smoothed a sample at a time (the zipper on a filter fade),
+// one ARP for a track's pattern and live notes, the chord track's key lift, three inserts in series, and the inputs
+// the fuzzers once found (tests/fuzz/regressions).
+#include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Mangles.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
+    if (!ok) ++failures;
+}
+std::string readFile(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+Json parsed(const std::string& s) { bool ok = false; Json j = Json::parse(s, &ok); if (!ok) std::printf("bad json: %s\n", s.c_str()); return j; }
+
+constexpr double SR = 48000;
+
+// eight frames: frame k a sine at harmonic k + 1 (exact in the mips: one harmonic each)
+std::vector<std::vector<float>> sineFrames(int n) {
+    std::vector<std::vector<float>> fr;
+    for (int k = 0; k < n; ++k) {
+        std::vector<float> f(256);
+        for (int i = 0; i < 256; ++i) f[size_t(i)] = float(std::sin(2 * PI * (k % 30 + 1) * i / 256) * (k < 30 ? 1 : -1));
+        fr.push_back(f);
+    }
+    return fr;
+}
+float readAt(const WaveSet& s, float x, float y, float z, double phase) {
+    const float p[3] = { x, y, z };
+    Corners c;
+    cornersOf(s, p, c);
+    float w = 0;
+    for (int q = 0; q < c.n; ++q) w += s.at(c.frame[q], 0, phase) * c.w[q];
+    return w;
+}
+
+struct Rig {
+    Studio studio;
+    int block;
+    std::vector<float> L, R;
+    std::vector<std::vector<float>> tr = std::vector<std::vector<float>>(32);
+    float* outs[32];
+    explicit Rig(int blk = 256) : block(blk), L(size_t(blk)), R(size_t(blk)) {
+        studio.prepare(SR, block);
+        for (int c = 0; c < 32; ++c) { tr[size_t(c)].assign(size_t(block), 0.f); outs[c] = tr[size_t(c)].data(); }
+    }
+    Engine& e() { return studio.engine(); }
+    void run(int blocks, const MidiEvent* m = nullptr, int nm = 0) {
+        for (int b = 0; b < blocks; ++b) { e().process(L.data(), R.data(), outs, block, b == 0 ? m : nullptr, b == 0 ? nm : 0); studio.idle(); }
+    }
+    Json status() { return parsed(studio.statusJson(false)); }
+};
+
+std::string songWith(const std::string& tracks, const std::string& extra = "") {
+    return "{\"v\":2,\"name\":\"T\",\"bpm\":120,\"swing\":50,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[" + tracks + "]" + extra + "}";
+}
+std::string tableOp(const std::string& fields) {
+    return "{\"type\":\"TABLE\",\"level\":100,\"env\":{\"a\":1,\"d\":400,\"s\":100,\"r\":30}" + (fields.empty() ? "" : "," + fields) + "}";
+}
+std::string trackWith(const std::string& patch, const std::string& more = "") {
+    return "{\"name\":\"A\",\"mode\":0,\"level\":100,\"pan\":0,\"patch\":" + patch + more + "}";
+}
+std::string patchWith(const std::string& ops, const std::string& more = "") {
+    // (more first: the first of a repeated key is the one read)
+    return "{" + (more.empty() ? "" : more + ",") + "\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"ops\":[" + ops + "]}";
+}
+// a song.tables entry of n sine frames (int8 base64 would lose little; numbers keep the test exact)
+std::string userSet(const std::string& name, int n, const std::string& dims) {
+    std::string s = "{\"name\":\"" + name + "\",\"dims\":" + dims + ",\"frames\":[";
+    const auto fr = sineFrames(n);
+    for (int k = 0; k < n; ++k) {
+        s += k ? ",[" : "[";
+        for (int i = 0; i < 256; ++i) { char b[24]; std::snprintf(b, sizeof b, "%s%.5f", i ? "," : "", double(fr[size_t(k)][size_t(i)])); s += b; }
+        s += "]";
+    }
+    return s + "]}";
+}
+} // namespace
+
+int main() {
+    const std::string ui = S88_UI_DIR;
+
+    // ---------------------------------------------------------------- trilinear reading
+    {
+        const auto fr = sineFrames(8);
+        const int d[3] = { 2, 2, 2 };
+        const WaveSet s = makeWaveSet("CUBE", "T", fr, d);
+        double cornerErr = 0, centreErr = 0, edgeErr = 0;
+        for (int i = 0; i < 64; ++i) {
+            const double ph = i / 64.0;
+            for (int f = 0; f < 8; ++f) {
+                float p[3];
+                s.latticeOf(f, p);
+                cornerErr = std::max(cornerErr, double(std::fabs(readAt(s, p[0], p[1], p[2], ph) - s.at(f, 0, ph))));
+            }
+            double mean = 0;
+            for (int f = 0; f < 8; ++f) mean += s.at(f, 0, ph) / 8;
+            centreErr = std::max(centreErr, std::fabs(readAt(s, 0.5f, 0.5f, 0.5f, ph) - mean));
+            // halfway along the edge from (0,1,1) to (1,1,1): the two frames' mean
+            edgeErr = std::max(edgeErr, double(std::fabs(readAt(s, 0.5f, 1, 1, ph) - (s.at(s.frameAt(0, 1, 1), 0, ph) + s.at(s.frameAt(1, 1, 1), 0, ph)) / 2)));
+        }
+        std::printf("     2x2x2: corners off by %.2g, the centre off the mean of eight by %.2g, an edge's middle by %.2g\n", cornerErr, centreErr, edgeErr);
+        check(cornerErr < 1e-6 && centreErr < 1e-6 && edgeErr < 1e-6, "trilinear: each corner is its frame exactly, the centre the mean of the eight");
+        // 4x4x4 against the formula at an arbitrary point
+        const int d4[3] = { 4, 4, 4 };
+        const WaveSet s4 = makeWaveSet("CUBE4", "T", sineFrames(64), d4);
+        const float x = 1.3f, y = 2.75f, z = 0.4f;
+        double err = 0;
+        for (int i = 0; i < 64; ++i) {
+            const double ph = i / 64.0;
+            double want = 0;
+            for (int c = 0; c < 8; ++c) {
+                const int xi = int(x) + (c & 1), yi = int(y) + ((c >> 1) & 1), zi = int(z) + ((c >> 2) & 1);
+                const double w = ((c & 1) ? x - 1 : 2 - x) * (((c >> 1) & 1) ? y - 2 : 3 - y) * (((c >> 2) & 1) ? z : 1 - z);
+                want += w * s4.at(s4.frameAt(xi, yi, zi), 0, ph);
+            }
+            err = std::max(err, std::fabs(readAt(s4, x, y, z, ph) - want));
+        }
+        check(err < 1e-5 && s4.dims[0] == 4 && s4.frames == 64, "trilinear in a 4x4x4 cube matches the formula at (1.3, 2.75, 0.4)");
+        const int bad[3] = { 3, 3, 1 };
+        const WaveSet sb = makeWaveSet("X", "T", sineFrames(8), bad);
+        check(sb.dims[0] == 8 && sb.dims[1] == 1 && sb.dims[2] == 1, "dims that do not multiply to the frames fall back to [frames, 1, 1]");
+    }
+
+    // ---------------------------------------------------------------- the ROM's cubes
+    {
+        const std::string tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
+        auto rom = loadTableRom(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        int cubes = 0;
+        bool ok = true;
+        for (const auto& s : rom->sets) {
+            if (s.dims[1] * s.dims[2] > 1) {
+                ++cubes;
+                std::printf("     %-14s %dx%dx%d\n", s.name.c_str(), s.dims[0], s.dims[1], s.dims[2]);
+            }
+            ok = ok && s.dims[0] * s.dims[1] * s.dims[2] == s.frames;
+        }
+        check(cubes >= 8 && ok, "the ROM has at least eight cubes, every set's dims multiply to its frames");
+        check(tw.size() < 1500000, "tables.wav stays under 1.5 MB (" + std::to_string(tw.size()) + " bytes)");
+    }
+
+    // ---------------------------------------------------------------- a morph's path through the cube, in time
+    for (int loop = 0; loop < 3; ++loop) {
+        Rig rig(240); // 5 ms blocks
+        const std::string morph = "\"morph\":{\"on\":1,\"from\":0,\"loop\":" + std::to_string(loop) +
+                                  ",\"stages\":[{\"to\":7,\"time\":500},{\"x\":1,\"y\":0,\"z\":0,\"time\":500}]}";
+        const std::string s = songWith(trackWith(patchWith(tableOp("\"table\":\"CUBE\"," + morph))), ",\"tables\":[" + userSet("CUBE", 8, "[2,2,2]") + "]");
+        rig.studio.setSong(s);
+        rig.run(2);
+        rig.e().noteOn(0, 57, 100);
+        std::map<int, std::vector<double>> at; // ms -> position
+        for (int b = 1; b <= 300; ++b) {
+            rig.run(1);
+            const int ms = b * 5;
+            if (ms == 250 || ms == 500 || ms == 750 || ms == 1000 || ms == 1250 || ms == 1450) {
+                const Json p = rig.status()["tablePos"][0];
+                at[ms] = { p[0].num(-1), p[1].num(-1), p[2].num(-1) };
+            }
+        }
+        auto near = [&](int ms, double x, double y, double z) {
+            const auto& p = at[ms];
+            return std::fabs(p[0] - x) < 0.03 && std::fabs(p[1] - y) < 0.03 && std::fabs(p[2] - z) < 0.03;
+        };
+        const char* names[] = { "ONCE", "LOOP", "BACK AND FORTH" };
+        std::printf("     %s: 250 ms (%.2f %.2f %.2f), 500 (%.2f %.2f %.2f), 750 (%.2f %.2f %.2f), 1250 (%.2f %.2f %.2f)\n", names[loop],
+                    at[250][0], at[250][1], at[250][2], at[500][0], at[500][1], at[500][2], at[750][0], at[750][1], at[750][2], at[1250][0], at[1250][1], at[1250][2]);
+        bool ok = near(250, 0.5, 0.5, 0.5) && near(500, 1, 1, 1) && near(750, 1, 0.5, 0.5);
+        if (loop == 0) ok = ok && near(1250, 1, 0, 0) && near(1450, 1, 0, 0);
+        if (loop == 1) ok = ok && near(1250, 0.5, 0.5, 0.5);
+        if (loop == 2) ok = ok && near(1250, 1, 0.5, 0.5) && near(1450, 1, 0.9, 0.9);
+        check(ok, std::string("cube morph ") + names[loop] + ": frame 0 to frame 7 (the far corner) in 500 ms, then to the point (1,0,0) in 500, on time");
+    }
+
+    // ---------------------------------------------------------------- tablePos: the axes, the routes, no TABLE
+    {
+        Rig rig;
+        const std::string a = trackWith(patchWith(tableOp("\"table\":\"CUBE\",\"pos\":127,\"posY\":0,\"posZ\":63.5")));
+        const std::string b = trackWith(patchWith("{\"type\":\"OSC\",\"wave\":2}"));
+        // a route from the velocity to TABLE Y (destination 21)
+        const std::string c = trackWith(patchWith(tableOp("\"table\":\"CUBE\""), "\"mod\":[{\"src\":5,\"dst\":21,\"amt\":100}]"));
+        rig.studio.setSong(songWith(a + "," + b + "," + c, ",\"tables\":[" + userSet("CUBE", 8, "[2,2,2]") + "]"));
+        rig.run(2);
+        Json st = rig.status();
+        const Json& p0 = st["tablePos"][0];
+        check(std::fabs(p0[0].num() - 1) < 1e-3 && p0[1].num() == 0 && std::fabs(p0[2].num() - 0.5) < 1e-3 && st["tablePos"][1].isNull(),
+              "tablePos: before a note, where pos/posY/posZ put it; null on a track without a TABLE");
+        rig.e().noteOn(2, 60, 127);
+        rig.run(4);
+        st = rig.status();
+        const Json& p2 = st["tablePos"][2];
+        std::printf("     velocity 127 -> TABLE Y: (%.2f %.2f %.2f)\n", p2[0].num(), p2[1].num(), p2[2].num());
+        check(p2[0].num() == 0 && p2[1].num() > 0.99 && p2[2].num() == 0, "a route to TABLE Y moves the voice along Y (and the status says so)");
+        // an old song's TABLE POS route (destination 5) is TABLE X; an 8-frame set is [8, 1, 1]
+        Rig r2;
+        r2.studio.setSong(songWith(trackWith(patchWith(tableOp("\"table\":\"SAW\""), "\"mod\":[{\"src\":5,\"dst\":5,\"amt\":50}]"))));
+        r2.run(1);
+        r2.e().noteOn(0, 60, 127);
+        r2.run(3);
+        const Json q = r2.status()["tablePos"][0];
+        check(std::fabs(q[0].num() - 0.5) < 0.02 && q[1].num() == 0, "TABLE POS (an old song's) moves X, as before");
+    }
+
+    // ---------------------------------------------------------------- HOLD LAST loads as LOOP; morph `to` past 7
+    {
+        const Song s = songFromJson(parsed(songWith(trackWith(patchWith(tableOp("\"table\":\"SAW\",\"morph\":{\"on\":1,\"loop\":3,\"stages\":[{\"to\":40}]}"))))));
+        check(s.tracks[0].patch.ops[0].morph.loop == 1 && s.tracks[0].patch.ops[0].morph.st[0].to == 40, "morph: HOLD LAST loads as LOOP; a stage may go to frame 40");
+    }
+
+    // ---------------------------------------------------------------- the zipper on a 2-bar filter fade
+    {
+        // a sine through the resonant filter, its cutoff ramped 30 -> 90 over 2 bars (4 s) in 512-sample blocks;
+        // the zipper: the energy of the fourth difference (a steep high-pass) against a render whose cutoff stands still
+        auto render = [&](bool ramp, float cutStatic) {
+            Rig rig(512);
+            const std::string p = patchWith("{\"type\":\"OSC\",\"wave\":0,\"level\":100,\"env\":{\"a\":1,\"d\":100,\"s\":100,\"r\":30}}",
+                                            "\"filter\":1,\"cut\":" + std::to_string(cutStatic) + ",\"res\":110,\"keytrack\":0");
+            rig.studio.setSong(songWith(trackWith(p)));
+            rig.run(2);
+            rig.e().noteOn(0, 45, 100);
+            rig.run(40);
+            if (ramp) { Command c { Command::Ramp, paramIndex("t1_cutoff"), 4 }; c.x = 90; rig.studio.command(c); }
+            std::vector<float> y;
+            for (int b = 0; b < int(4 * SR / 512); ++b) { rig.run(1); for (int i = 0; i < 512; ++i) y.push_back(rig.L[size_t(i)]); }
+            double z = 0, e = 0;
+            for (size_t i = 4; i < y.size(); ++i) { // the 4th difference: a steep high-pass (the 110 Hz tone itself is down by 10^-15)
+                const double d4 = double(y[i]) - 4 * double(y[i - 1]) + 6 * double(y[i - 2]) - 4 * double(y[i - 3]) + double(y[i - 4]);
+                z += d4 * d4; e += double(y[i]) * y[i];
+            }
+            return std::make_pair(z / std::max(1e-20, e), rig.e().current()->song.tracks[0].patch.cut);
+        };
+        const auto r = render(true, 30), lo = render(false, 30), hi = render(false, 90);
+        const double ref = std::max(lo.first, hi.first);
+        std::printf("     zipper (4th-difference energy / energy): ramp %.3g, still at 30 %.3g, still at 90 %.3g: %.1f dB over the worse still one\n",
+                    r.first, lo.first, hi.first, 10 * std::log10(r.first / ref));
+        check(r.second == 90 && r.first < ref * 1.6, "a 2-bar cutoff ramp is zipper-free: no more high-passed energy than the filter standing still");
+    }
+
+    // ---------------------------------------------------------------- one ARP for the pattern's and the live notes
+    {
+        Rig rig(512);
+        const std::string arp = "\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{\"mode\":0,\"rate\":1,\"oct\":1,\"gate\":50}}]";
+        const std::string pat = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":60,\"l\":16,\"v\":100},{\"s\":0,\"n\":64,\"l\":16,\"v\":100},{\"s\":0,\"n\":67,\"l\":16,\"v\":100}]}],";
+        rig.studio.setSong(songWith("{\"name\":\"A\",\"mode\":0,\"level\":100,\"midiCh\":1,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2}") + pat + arp + "}"));
+        rig.run(2);
+        std::vector<NoteLogEntry> log;
+        log.reserve(4096);
+        rig.e().noteLog = &log;
+        rig.studio.command({ Command::Play });
+        const double barBlocks = 2 * SR / 512; // 120 bpm: 2 s a bar
+        rig.run(int(barBlocks));                 // a bar of the pattern alone
+        MidiEvent on { 0, 0x90, 71, 90 };
+        rig.run(1, &on, 1);
+        rig.run(int(barBlocks * 2));           // two bars with B held
+        MidiEvent off { 0, 0x80, 71, 0 };
+        rig.run(1, &off, 1);
+        rig.run(int(barBlocks));
+        rig.e().noteLog = nullptr;
+        std::map<long, std::vector<int>> byTick;
+        for (const auto& x : log) if (x.t == 0 && x.pos16 >= 0) byTick[std::lround(x.pos16 * 4)].push_back(x.n);
+        bool one = true;
+        std::string held, before, after;
+        std::vector<int> mid;
+        for (const auto& kv : byTick) {
+            one = one && kv.second.size() == 1;
+            const double p = double(kv.first) / 4;
+            if (p >= 20 && p < 44) mid.push_back(kv.second[0]);
+            if (p < 16) before += std::to_string(kv.second[0]) + " ";
+            if (p >= 20 && p < 28) held += std::to_string(kv.second[0]) + " ";
+            if (p >= 52 && p < 60) after += std::to_string(kv.second[0]) + " ";
+        }
+        std::printf("     ARP UP, pattern C E G: %s| B held: %s| let go: %s\n", before.substr(0, 24).c_str(), held.c_str(), after.c_str());
+        bool up = mid.size() >= 16;
+        for (size_t i = 0; i + 1 < mid.size() && up; ++i) {
+            static const int nx[128] = {};
+            (void)nx;
+            const int a = mid[i], b = mid[i + 1];
+            up = (a == 60 && b == 64) || (a == 64 && b == 67) || (a == 67 && b == 71) || (a == 71 && b == 60);
+        }
+        const bool has71 = std::count(mid.begin(), mid.end(), 71) >= 4;
+        check(one && up && has71 && after.find("71") == std::string::npos && before.find("71") == std::string::npos,
+              "ARP: a live note held during a pattern joins its arpeggio (one note a tick, C E G B up), and leaves it when let go");
+        rig.studio.command({ Command::Stop });
+    }
+
+    // ---------------------------------------------------------------- the key lift
+    {
+        Rig rig(512);
+        // track 1: a C every bar through FOLLOW; track 2: a THEME; track 3: PROGRESSION from the song's chord track
+        const std::string patC = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":60,\"l\":2,\"v\":100}]}]";
+        const std::string t1 = "{\"name\":\"F\",\"mode\":1,\"level\":100,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2}") + patC +
+                               ",\"mangles\":[{\"type\":\"FOLLOW\",\"on\":1,\"p\":{\"how\":0}}]}";
+        const std::string t2 = "{\"name\":\"T\",\"mode\":1,\"level\":100,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2}") +
+                               ",\"mangles\":[{\"type\":\"THEME\",\"on\":1,\"p\":{\"text\":\"1...............\",\"note\":60,\"follow\":0}}]}";
+        const std::string t3 = "{\"name\":\"P\",\"mode\":1,\"level\":100,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2}") +
+                               ",\"mangles\":[{\"type\":\"PROGRESSION\",\"on\":1,\"p\":{\"text\":\"SONG\",\"style\":0,\"low\":48}}]}";
+        rig.studio.setSong(songWith(t1 + "," + t2 + "," + t3, ",\"prog\":{\"text\":\"i iv\",\"bars\":1,\"lift\":[{\"bar\":2,\"semis\":2}]}"));
+        rig.run(2);
+        std::vector<NoteLogEntry> log;
+        log.reserve(4096);
+        rig.e().noteLog = &log;
+        rig.studio.command({ Command::Play });
+        rig.run(int(4 * 2 * SR / 512) + 4);
+        rig.e().noteLog = nullptr;
+        rig.studio.command({ Command::Stop });
+        int n[3][4];
+        for (auto& r : n) for (int& x : r) x = -1;
+        if (std::getenv("S88_DEBUG")) for (const auto& x : log) std::printf("     t%d %.3f %d\n", x.t, x.pos16, x.n);
+        for (const auto& x : log) if (x.pos16 >= 0 && x.t < 3) { const int bar = int(std::lround(x.pos16) / 16); if (bar < 4 && n[x.t][bar] < 0) n[x.t][bar] = x.n; }
+        for (int t = 0; t < 3; ++t) std::printf("     %s: bars 1-4 %d %d | %d %d\n", t == 0 ? "FOLLOW" : t == 1 ? "THEME" : "PROGRESSION", n[t][0], n[t][1], n[t][2], n[t][3]);
+        bool ok = true;
+        for (int t = 0; t < 3; ++t) ok = ok && n[t][0] >= 0 && n[t][2] == n[t][0] + 2 && n[t][3] == n[t][1] + 2;
+        check(ok, "the lift: from bar 3 the chord track is up a tone, and FOLLOW, THEME and PROGRESSION go up with it");
+        const Song s = songFromJson(parsed(songWith(t1, ",\"prog\":{\"text\":\"i\",\"bars\":1,\"lift\":[{\"bar\":2,\"semis\":2}]}")));
+        check(chordAtBar(s, 1).root == 0 && chordAtBar(s, 2).root == 2 && chordAtBar(s, 9).root == 2, "chordAtBar: the lift from its bar to the end");
+    }
+
+    // ---------------------------------------------------------------- three inserts in series
+    {
+        // the track dry, then through GATE > CHOPPER > FILTER in the engine; the same three run by hand in that order
+        // on the dry track must match it, and the other order must not
+        const std::string pat = ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":48,\"l\":16,\"v\":100},{\"s\":0,\"n\":55,\"l\":16,\"v\":100}]}]";
+        const std::string ins = ",\"inserts\":[{\"type\":\"TRANCE GATE\",\"p\":[0,100,10,0],\"steps\":21845,\"mix\":100},"
+                                "{\"type\":\"CHOPPER\",\"p\":[1,100,50,30],\"mix\":100},{\"type\":\"FILTER\",\"p\":[40,60,50,2],\"mix\":100,\"mode\":0}]";
+        auto play = [&](const std::string& extra, std::vector<float>& L, std::vector<float>& R) {
+            Rig rig(512);
+            rig.studio.setSong(songWith("{\"name\":\"A\",\"mode\":0,\"level\":100,\"pan\":0,\"patch\":" + patchWith("{\"type\":\"OSC\",\"wave\":2,\"unison\":1}") + pat + extra + "}",
+                                        ",\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]"));
+            rig.run(2);
+            rig.studio.command({ Command::Play });
+            for (int b = 0; b < 200; ++b) {
+                rig.run(1);
+                L.insert(L.end(), rig.tr[0].begin(), rig.tr[0].end());
+                R.insert(R.end(), rig.tr[1].begin(), rig.tr[1].end());
+            }
+            return rig.e().current()->song;
+        };
+        std::vector<float> dL, dR, wL, wR;
+        play("", dL, dR);
+        const Song s = play(ins, wL, wR);
+        auto byHand = [&](std::initializer_list<int> order) {
+            std::vector<float> L = dL, R = dR;
+            InsertProc p[3];
+            for (auto& q : p) q.prepare(SR);
+            for (int b = -2; b < 0; ++b) { // the two blocks before PLAY: silence, the free clock (the inserts fade in)
+                std::vector<float> zl(512, 0.f), zr(512, 0.f);
+                Clock clk;
+                clk.inc16 = 1 / (SR * 60 / 120 / 4);
+                clk.pos16 = (b + 2) * 512 * clk.inc16;
+                clk.bpm = 120; clk.sr = SR; clk.running = false;
+                for (int k : order) p[k].process(s.tracks[0].inserts[size_t(k)], zl.data(), zr.data(), 512, clk, k == 0 ? hash32(s.seed, 0, 0x1A5u) : hash32(s.seed, 0, 0x1A5u + uint32_t(k)));
+            }
+            for (int b = 0; b < 200; ++b) {
+                Clock clk;
+                clk.inc16 = 1 / (SR * 60 / 120 / 4);
+                clk.pos16 = b * 512 * clk.inc16; // the transport starts with the first block recorded
+                clk.bpm = 120; clk.sr = SR; clk.running = true;
+                for (int k : order) p[k].process(s.tracks[0].inserts[size_t(k)], &L[size_t(b) * 512], &R[size_t(b) * 512], 512, clk, k == 0 ? hash32(s.seed, 0, 0x1A5u) : hash32(s.seed, 0, 0x1A5u + uint32_t(k)));
+            }
+            double d = 0;
+            for (size_t i = 0; i < L.size(); ++i) d = std::max(d, double(std::fabs(L[i] - wL[i]) + std::fabs(R[i] - wR[i])));
+            return d;
+        };
+        const double inOrder = byHand({ 0, 1, 2 }), reversed = byHand({ 2, 1, 0 });
+        double dry = 0;
+        for (size_t i = 0; i < dL.size(); ++i) dry = std::max(dry, double(std::fabs(dL[i] - wL[i])));
+        std::printf("     3 inserts: off the hand-run GATE>CHOPPER>FILTER by %.2g, off FILTER>CHOPPER>GATE by %.2g, off dry by %.2g\n", inOrder, reversed, dry);
+        check(s.tracks[0].nInserts == 3 && inOrder < 0.02 && reversed > 0.3 && dry > 1e-2, "three inserts run in series, in their order (a gate, a chopper, a filter)");
+        // an old song's single insert is the first of the list; an OFF one is none
+        const Song o = songFromJson(parsed(songWith("{\"name\":\"A\",\"insert\":{\"type\":\"DRIVE\",\"p\":[60,50,50,50],\"mix\":80}},{\"name\":\"B\",\"insert\":{\"type\":\"OFF\"}}")));
+        check(o.tracks[0].nInserts == 1 && o.tracks[0].inserts[0].type == INS_DRIVE && o.tracks[0].inserts[0].mix == 80 && o.tracks[1].nInserts == 0,
+              "an old song's single insert loads as the first of three (an OFF one as none)");
+    }
+
+    // ---------------------------------------------------------------- the fuzzers' finds, replayed
+    {
+        namespace fs = std::filesystem;
+        const std::string dir = std::string(S88_TESTS_DIR) + "/fuzz/regressions";
+        int n = 0;
+        bool ok = true;
+        if (fs::exists(dir)) {
+            std::vector<fs::path> files;
+            for (const auto& f : fs::directory_iterator(dir)) files.push_back(f.path());
+            std::sort(files.begin(), files.end());
+            Rig rig(256);
+            for (const auto& f : files) {
+                const std::string text = readFile(f.string());
+                ++n;
+                rig.studio.setSong(text);
+                rig.e().noteOn(0, 60, 100);
+                rig.studio.command({ Command::Play });
+                for (int b = 0; b < 8; ++b) {
+                    rig.run(1);
+                    for (int i = 0; i < 256; ++i) ok = ok && std::isfinite(rig.L[size_t(i)]) && std::isfinite(rig.R[size_t(i)]) && std::fabs(rig.L[size_t(i)]) < 4;
+                }
+                rig.studio.command({ Command::Stop });
+                rig.studio.command({ Command::AllOff });
+                rig.run(1);
+            }
+        }
+        check(ok, "the fuzzers' " + std::to_string(n) + " regression inputs load and play, finite");
+    }
+
+    std::printf("%s\n", failures ? "STELLATE 88 ROUND 3 TEST FAILED" : "STELLATE 88 ROUND 3 TEST PASSED");
+    return failures ? 1 : 0;
+}

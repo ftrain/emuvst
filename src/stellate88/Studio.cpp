@@ -303,6 +303,12 @@ std::string Studio::statusJson(bool withTape) const {
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.cur[t]); }
     o += "],\"queued\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.queued[t]); }
+    o += "],\"tablePos\":[";
+    for (int t = 0; t < nt; ++t) {
+        if (t) o += ',';
+        if (!s.tableOn[t]) { o += "null"; continue; }
+        o += '['; num(s.tablePos[t][0]); o += ','; num(s.tablePos[t][1]); o += ','; num(s.tablePos[t][2]); o += ']';
+    }
     o += "],\"scenePending\":"; num(s.scenePending);
     o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
     o += ",\"reduction\":"; num(s.reduction);

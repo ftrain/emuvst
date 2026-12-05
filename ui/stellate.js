@@ -865,12 +865,12 @@ function dress(song, t, m, g, gx, o) {
     if (m === 1 && gx.flags.has('ACID') && tr.patch) { tr.patch.glideMode = 2; tr.patch.glide = tr.patch.glide || 60; tr.patch.accent = Math.max(tr.patch.accent || 0, 70); }
     if ((tr.patch && (tr.patch.ops || []).some(op => op.type === 'VOICE')) || /VOX|CHOIR|CANTOR|CHANT|WHISPER|WOW BASS/.test(snd)) tr.lyric = (o && o.lyric && m === 3) ? o.lyric : B.lyricFor(g, m);
   }
-  tr.insert = { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 };
+  delete tr.insert; tr.inserts = [];
   tr.sends = [0, 0, 0];
   if (col) {
     const [ins, ia, imix, cho, dly, rev, lfo, amt, sync, pan] = col;
-    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.insert = { type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, 70], steps: 0xFFFF, mix: clamp(imix, 0, 100) };
-    else if (ins === 'CRUSH') tr.insert = { type: 'CRUSHER', p: [clamp(ia, 0, 100), 50, 30, 60], steps: 0xFFFF, mix: clamp(imix, 0, 100) };
+    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.inserts = [{ type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, 70], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
+    else if (ins === 'CRUSH') tr.inserts = [{ type: 'CRUSHER', p: [clamp(ia, 0, 100), 50, 30, 60], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
     tr.sends = [clamp(Math.round(rev * 0.9), 0, 60), clamp(dly, 0, 60), clamp(cho + (['PHASR', 'FLANG', 'CHOR'].includes(ins) ? 25 : 0), 0, 70)];
     tr.pan = clamp(pan | 0, -100, 100);
     if (tr.patch && m && lfo !== 'NONE' && tr.patch.lfo && tr.patch.mod) {
@@ -881,7 +881,7 @@ function dress(song, t, m, g, gx, o) {
       if (free >= 0) tr.patch.mod[free] = { src: 3, dst, amt: a };
     }
   }
-  if (gx.chant && m) { tr.sends = [55, 0, 20]; tr.insert = { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }; }
+  if (gx.chant && m) { tr.sends = [55, 0, 20]; delete tr.insert; tr.inserts = []; }
   tr.mangles = (tr.mangles || []).filter(x => x.type !== 'STRUM');
   if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
 }
@@ -891,6 +891,13 @@ function liftOf(gx, form, seed) {
   const r = rng(hash(seed, 4, 31)), pk = form.secs[form.peak];
   if (gx.plan !== 'SONG' || gx.flags.has('SQUARE') || !pk || pk.role !== 'CHORUS' || !coin(r, 40)) return null;
   return { bar: pk.start, by: coin(r, 70) ? 2 : 1 };
+}
+// the lift as the chord track's key change (song.prog.lift, in arranger bars), so FOLLOW, THEME and PROGRESSION tracks
+// (and anything else on the chord track) go up with the band
+function liftProg(prog, lift, K) {
+  if (lift) prog.lift = [{ bar: K.meter === '34' ? Math.floor(lift.bar * 3 / 4) : lift.bar, semis: lift.by }];
+  else delete prog.lift;
+  return prog;
 }
 function applyLift(bars, lift, members, rangeOf) {
   for (const m of members) for (let b = lift.bar; b < bars[m].length; ++b) if (bars[m][b]) { bars[m][b].forEach(x => x.n += lift.by); foldBar(bars[m][b], rangeOf(m)); }
@@ -1076,7 +1083,7 @@ B.build = (song, o) => {
   out.clips.sort((a, b) => a.bar - b.bar || a.t - b.t);
   out.scenes = scenesFor(out, form, firsts, null);
   const { prog, songBars } = progOf(out, K, form, H);
-  out.prog = prog; out.loop = [0, songBars];
+  out.prog = liftProg(prog, lift, K); out.loop = [0, songBars];
   out.bpm = g.bpm; out.swing = clamp(50 + Math.round(gx.swing / 4), 50, 75); out.swingDiv = gx.walk || g.plan === 'HEAD' || g.plan === 'BLUES' || g.meter === '128' ? 8 : 16;
   out.key = K.key; out.scale = SCALE_NAME[gx.modeName] || 'MINOR';
   out.name = (o.name || g.name).toUpperCase().slice(0, 16);
@@ -1272,7 +1279,7 @@ B.describe = (song, bars, from) => {
 B.initTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'][i % 8],
   mode: 0, patch: null, kit: null, lyric: '', level: 80, pan: 0, sends: [0, 0, 0], mute: 0, solo: 0,
   patterns: [{ name: 'A', len: 16, notes: [], lane: { dst: 0, vals: Array(16).fill(-1) } }], cur: 0, div: 1, groove: 0, human: 0, midiCh: i + 1,
-  insert: { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, mangles: [] }, o);
+  inserts: [], mangles: [] }, o);
 B.initSong = n => ({ v: 2, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
   tracks: Array.from({ length: n == null ? 4 : n }, (_, i) => B.initTrack(i)), clips: [], loop: [0, 4], scenes: [], fx: [
     { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [50, 40, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],

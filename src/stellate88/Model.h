@@ -74,8 +74,11 @@ struct Op {
     // TABLE
     std::string table = "SAW";
     const WaveSet* tab = nullptr; // resolved by resolveTables() against the ROM and the song's sets
-    struct Stage { float to = 0, time = 400; int sync = 0; };
-    struct Morph { int on = 0; float from = 0; int n = 0; std::array<Stage, 8> st {}; int loop = 0; } morph;
+    float posY = 0, posZ = 0; // the cube's other axes (pos is X), 0..127
+    // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z in lattice units: frames along each axis)
+    struct Stage { float to = 0, x = 0, y = 0, z = 0, time = 400; int sync = 0; };
+    // from: a frame (from >= 0) or a point; loop 0 ONCE, 1 LOOP, 2 BACK AND FORTH (version 2's HOLD LAST loads as LOOP)
+    struct Morph { int on = 0; float from = 0, fx = 0, fy = 0, fz = 0; int n = 0; std::array<Stage, 8> st {}; int loop = 0; } morph;
     // PLUCK: damp is the decay (0 rings long .. 100 dead); DRUM: snap is the attack/noise amount
     float damp = 40, snap = 50;
     // VOICE
@@ -141,7 +144,8 @@ struct Chord { int root = 0, bass = 0, n = 0; int tones[6] = {}; }; // tones: se
 std::vector<Chord> parseProgression(const std::string& text, int key, const std::string& scale);
 bool parseChord(const std::string& token, int key, const std::string& scale, Chord& out);
 
-struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; };
+struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1; };
+constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.
 constexpr int maxMangles = 8, mangleParams = 8;
@@ -169,7 +173,8 @@ struct Track {
     int cur = 0, div = 1;
     float groove = 0, human = 0;
     int midiCh = 1;
-    InsertSlot insert;
+    std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
+    int nInserts = 0;
     std::vector<MangleDef> mangles;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
@@ -197,6 +202,8 @@ struct Song {
     std::vector<Scene> scenes;
     std::vector<Chord> prog; // the chord track: a chord every progBars bars, looped
     int progBars = 2;
+    std::vector<std::pair<int, int>> progLift; // prog.lift: from bar, the key raised by semitones (a last-chorus lift), sorted
+    int liftAt(long bar) const { int k = 0; for (const auto& l : progLift) { if (l.first <= bar) k = l.second; else break; } return k; }
     int smooth = 1; // perform smoothing, SMOOTH_NAMES
     float stutterOn = 0, stutterLen = 2;
     uint32_t seed = 1;

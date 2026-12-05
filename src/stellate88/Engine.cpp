@@ -32,7 +32,7 @@ void Engine::prepare(double rate, int block) {
     fxOut.assign(size_t(2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
-    for (auto& f : inserts) f.prepare(sr);
+    for (auto& t : inserts) for (auto& f : t) f.prepare(sr);
     stut.prepare(sr);
     limiter.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
@@ -245,6 +245,21 @@ void Engine::voiceStatus(int t, float decay) {
         st.activity[t][vi] = a;
     }
     st.pool[t] = used;
+    // the TABLE operator's place: on the most recent voice, else where the patch puts it
+    st.tableOn[t] = false;
+    if (cur == nullptr || t >= cur->song.nTracks) return;
+    int vi = -1;
+    uint64_t best = 0;
+    for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; vi = i; } }
+    const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].patch;
+    for (int k = 0; k < numOps; ++k) {
+        const Op& o = P.ops[size_t(k)];
+        if (o.type != OP_TABLE) continue;
+        st.tableOn[t] = true;
+        if (vi >= 0) for (int a = 0; a < 3; ++a) st.tablePos[t][a] = voices[size_t(t * numVoices + vi)].ops[k].tpos[a];
+        else { st.tablePos[t][0] = clampf(o.pos / 127, 0, 1); st.tablePos[t][1] = clampf(o.posY / 127, 0, 1); st.tablePos[t][2] = clampf(o.posZ / 127, 0, 1); }
+        break;
+    }
 }
 
 void Engine::releaseTrack(int t, bool hard) {

@@ -65,6 +65,11 @@ struct MangleCtx {
     Chord chord, next;  // the chord track now, and in the next bar
     bool live = false;
     const NoteList* carry = nullptr; // the bar before's notes still sounding into this one (t from this bar's start)
+    // notes held live (MIDI, the screen's keys) into the ARP at mangle index liveStage: while the transport plays, that
+    // ARP plays them and the pattern's held notes as one set (none in a bake, so a bake is still what playback plays)
+    const int* liveHeld = nullptr;
+    const int* liveVel = nullptr;
+    int nLive = 0, liveStage = -1;
 };
 
 // The chord track (or the key's tonic chord when there is none) at a bar

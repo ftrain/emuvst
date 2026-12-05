@@ -81,7 +81,9 @@ songs.forEach(f => {
     if (!COLORS.includes(t.color)) err(tw, 'color ' + t.color);
     if (t.mode === 3) { if (!t.kit || t.kit.length !== 8) err(tw, 'a drum track wants a kit of 8'); else t.kit.forEach((p, k) => checkPatch(tw + ' pad ' + k, p)); }
     else checkPatch(tw, t.patch);
-    if (t.insert) checkInsert(tw, t.insert);
+    if (t.insert) err(tw, 'a single insert (inserts is a list now)');
+    if (t.inserts && (!Array.isArray(t.inserts) || t.inserts.length > 3)) err(tw, 'inserts: a list of 0 to 3');
+    (t.inserts || []).forEach(ins => checkInsert(tw, ins));
     (t.mangles || []).forEach(m => checkMangle(tw, m));
     rng(tw, 'level', t.level, 0, 100); (t.sends || []).forEach(v => rng(tw, 'send', v, 0, 100));
     t.patterns.forEach((p, k) => {

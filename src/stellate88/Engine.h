@@ -87,6 +87,9 @@ struct Status {
     float reduction = 0;
     bool stutter = false;
     int scenePending = -1; // a scene launched, waiting for the bar
+    // each track's first TABLE operator on its most recent voice: where it reads in the set's lattice (0..1 per axis)
+    bool tableOn[numTracks] = {};
+    float tablePos[numTracks][3] = {};
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -172,6 +175,9 @@ private:
     void liveCtx(int t, MangleCtx& c) const;
     // Perform.cpp
     void runRamps(int n);
+    void smoothBlock(int n);
+    int blockLen = 1;
+    float masterPrev = -1, retPrev[numFx] = { -1, -1, -1 };
     // Process.cpp
     void mix(float* mainL, float* mainR, float* const* trackOuts, int n);
     double clock16() const { return playing ? pos16 : free16; }
@@ -240,7 +246,7 @@ private:
     FxSlotProc fx[numFx];
     Limiter limiter;
     float peaks[numTracks] = {};
-    InsertProc inserts[numTracks];
+    InsertProc inserts[numTracks][maxInserts];
     TrackStrip strips[numTracks];
     Stutter stut;
     bool stutOn = false;

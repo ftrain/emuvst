@@ -120,34 +120,40 @@ inline float pdWave(int shape, double p, float a) {
 
 const double DAC_RATES[4] = { 0, 32000, 22050, 11025 };
 
-// where a morph is (in frames) t ms after the note: from, then each stage's target in its time;
-// loop 0 OFF (stays at the end), 1 LOOP, 2 PING-PONG, 3 HOLD LAST (then repeats the last stage)
-float morphAt(const Op::Morph& M, double t, double bpm) {
+// where a morph is (a point in the set's lattice) t ms after the note: from, then each stage's target in its time;
+// loop 0 ONCE (stays at the end), 1 LOOP, 2 BACK AND FORTH
+void morphPoint(const WaveSet& ws, float from, const float* fp, float* out) {
+    if (from >= 0) ws.latticeOf(int(std::lround(from)), out);
+    else { out[0] = fp[0]; out[1] = fp[1]; out[2] = fp[2]; }
+}
+void morphAt(const Op::Morph& M, const WaveSet& ws, double t, double bpm, float* out) {
     double len[8], total = 0;
     for (int i = 0; i < M.n; ++i) {
         const Op::Stage& g = M.st[size_t(i)];
         len[i] = std::max(0.0, g.sync ? SYNC_BEATS[std::clamp(g.sync, 0, 12)] * 60000 / bpm : double(g.time));
         total += len[i];
     }
-    if (total <= 0) return M.st[size_t(M.n - 1)].to;
+    auto stagePoint = [&](int i, float* p) { const Op::Stage& g = M.st[size_t(i)]; const float q[3] = { g.x, g.y, g.z }; morphPoint(ws, g.to, q, p); };
+    if (!(total > 0) || !std::isfinite(t)) { stagePoint(M.n - 1, out); return; }
     switch (M.loop) {
     case 1: t = std::fmod(t, total); break;
     case 2: { const double u = std::fmod(t, 2 * total); t = u < total ? u : 2 * total - u; break; }
-    case 3: {
-        const double last = len[M.n - 1];
-        if (t > total && last > 0) t = total - last + std::fmod(t - total, last);
-        break;
-    }
     default: break;
     }
-    float from = M.from;
+    float a[3], b[3];
+    const float fq[3] = { M.fx, M.fy, M.fz };
+    morphPoint(ws, M.from, fq, a);
     for (int i = 0; i < M.n; ++i) {
-        const float to = M.st[size_t(i)].to;
-        if (t <= len[i]) return len[i] > 0 ? from + (to - from) * float(t / len[i]) : to;
+        stagePoint(i, b);
+        if (t <= len[i]) {
+            const float f = len[i] > 0 ? float(t / len[i]) : 1.f;
+            for (int k = 0; k < 3; ++k) out[k] = a[k] + (b[k] - a[k]) * f;
+            return;
+        }
         t -= len[i];
-        from = to;
+        for (int k = 0; k < 3; ++k) a[k] = b[k];
     }
-    return from;
+    for (int k = 0; k < 3; ++k) out[k] = a[k];
 }
 } // namespace
 
@@ -227,10 +233,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
             break;
         }
         case OP_TABLE:
-            s.mpos = s.mfrom = o.morph.from;
-            s.mstage = 0;
-            s.mdir = 1;
             s.mt = 0;
+            s.mp[0] = s.mp[1] = s.mp[2] = 0;
+            if (o.morph.on && o.morph.n > 0 && o.tab != nullptr) morphAt(o.morph, *o.tab, 0, bpm, s.mp);
             break;
         case OP_PLUCK: { // the string, excited: a burst of noise one period long, shaped by the excitation
             PluckState& pl = s.pl;
@@ -412,7 +417,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - std::exp(-4.6 * n / std::max(1.0, menvD * sr / 1000)));
         else v.menv -= v.menv * float(1 - std::exp(-4.6 * n / std::max(1.0, P.menv.r * sr / 1000)));
         double pitch = rt.bend;
-        float cut = 0, res = 0, drv = 0, tpos = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
+        float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
         ol[0] = ol[1] = ol[2] = ol[3] = 1;
         float amp = 0;
         for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
@@ -442,13 +447,20 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             case 18: pw += x * 50; break;
             case 19: vowel += x; break;
             case 20: ageMod += x * 127; break;
+            case 21: tposY += x * 127; break;
+            case 22: tposZ += x * 127; break;
             default: break;
             }
         }
         v.lfoAdd[0] = lfoRate[0];
         v.lfoAdd[1] = lfoRate[1];
         // the pattern's lane sets its parameter outright
-        float cutBase = P.cut + mCut, resBase = P.res + mRes, drvBase = P.drive;
+        // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
+        const float behind = 1 - float(i + n) / float(blockLen);
+        const float lagCut = (rt.smNow[0] - rt.smPrev[0]) * behind, lagRes = (rt.smNow[1] - rt.smPrev[1]) * behind;
+        const float lagDrv = (rt.smNow[2] - rt.smPrev[2]) * behind, lagEnv = (rt.smNow[3] - rt.smPrev[3]) * behind;
+        const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
+        float cutBase = P.cut + mCut - lagCut, resBase = P.res + mRes - lagRes, drvBase = P.drive - lagDrv;
         if (lane >= 0) switch (laneDst) {
             case 1: cutBase = float(lane) + mCut; break;
             case 2: resBase = float(lane) + mRes; break;
@@ -459,9 +471,11 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             case 7: vowel += float(lane - 64) / 64; break;
             case 8: ageMod += float(lane); break;
             case 9: pan += float(lane - 64) / 64; break;
+            case 13: tposY += float(lane - 64); break;
+            case 14: tposZ += float(lane - 64); break;
             default: break;
             }
-        const float age = clampf(P.age + mAge + ageMod, 0, 127) / 127;
+        const float age = clampf(P.age + mAge + ageMod - lagAge, 0, 127) / 127;
         // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
         if (v.pitch != v.pitchTarget) {
             if (v.glideMs > 0) {
@@ -479,7 +493,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const bool grit = P.grit || age > 0.35f;
         const bool ladder = P.filter == 2;
         if (P.filter) {
-            const float fenv = P.fenv + (v.accent ? v.accAmt * 45 : 0.f);
+            const float fenv = P.fenv - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
             const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
             double fc = std::min(20 * std::pow(2.0, c / 127 * 9.8), sr * 0.45);
             if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
@@ -561,8 +575,8 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         double srate[4][8] = {};
         int nus[4] = {};
         float wp[4] = {}, pwv[4] = {}, pdAmt[4] = {}, nk[4] = {}, fbScale[4] = {};
-        int mip[4] = {}, fr0[4] = {};
-        float frX[4] = {};
+        int mip[4] = {};
+        Corners tc[4];
         const Sample* smp[4] = {};
         // PLUCK: integer delay, allpass coefficient, loop gain and loop filter
         int plD[4] = {};
@@ -599,15 +613,19 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             }
             case OP_TABLE: {
                 const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
-                const int nf = std::max(1, ws->frames);
-                if (o.morph.on && o.morph.n > 0) { // the morph: a path through the frames, restarted per note
+                const bool morphing = o.morph.on && o.morph.n > 0;
+                if (morphing) { // the morph: a path through the lattice, restarted per note
                     s.mt += dt * 1000;
-                    s.mpos = morphAt(o.morph, s.mt, bpm);
+                    morphAt(o.morph, *ws, s.mt, bpm, s.mp);
                 }
-                const float base = (o.morph.on && o.morph.n > 0 ? s.mpos : 0.f) + (o.pos + tpos) / 127 * float(nf - 1);
-                const float fpos = clampf(base, 0, float(nf - 1));
-                fr0[k] = std::min(nf - 1, int(fpos));
-                frX[k] = fpos - float(fr0[k]);
+                const float axis[3] = { o.pos + tpos, o.posY + tposY, o.posZ + tposZ };
+                float pt[3];
+                for (int a = 0; a < 3; ++a) {
+                    const float span = float(std::max(1, ws->dims[a]) - 1);
+                    pt[a] = clampf((morphing ? s.mp[a] : 0.f) + axis[a] / 127 * span, 0, span);
+                    s.tpos[a] = span > 0 ? pt[a] / span : 0.f;
+                }
+                cornersOf(*ws, pt, tc[k]);
                 mip[k] = WaveSet::levelFor(maxInc);
                 break;
             }
@@ -738,11 +756,11 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                         switch (o.type) {
                         case OP_FM: w = fsin(p); s.fy2[u] = s.fy1[u]; s.fy1[u] = w; break;
                         case OP_PD: w = pdWave(o.wave, p, pdAmt[k]); break;
-                        case OP_TABLE: {
+                        case OP_TABLE: { // trilinear: the frames around the point, each band-limited
                             const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
-                            const int f0 = fr0[k], f1 = std::min(ws->frames - 1, f0 + 1);
-                            const float a = ws->at(f0, mip[k], p);
-                            w = frX[k] > 0 ? a + (ws->at(f1, mip[k], p) - a) * frX[k] : a;
+                            const Corners& c = tc[k];
+                            w = 0;
+                            for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q];
                             break;
                         }
                         default:

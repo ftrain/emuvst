@@ -504,7 +504,7 @@ int main() {
         check(e.status().pool[2] == 0 || e.status().activity[2][0] < 0.2f, "... and the chord's notes end with the key");
     }
 
-    // the DSP-88 inserts: every one sounds, stays finite; the trance gate gates
+    // the DSP-88 inserts (each as an older song's single `insert`): every one sounds, stays finite; the trance gate gates
     {
         const char* names[] = { "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN" };
         for (int k = 0; k < 6; ++k) {
@@ -521,6 +521,9 @@ int main() {
             ins.set("p", k == 0 ? parsed("[0, 100, 10, 0]") : k == 1 ? parsed("[1, 100, 50, 30]") : parsed("[50, 50, 50, 50]"));
             ins.set("steps", 0x5555);
             ins.set("mix", 100);
+            // an older song's single insert (the demo song's track has the list now: taken out, so the old key plays)
+            auto& mem = tr.members();
+            mem.erase(std::remove_if(mem.begin(), mem.end(), [](const auto& kv) { return kv.first == "inserts"; }), mem.end());
             tr.set("insert", ins);
             for (int t = 0; t < 8; ++t) if (t != 3) j.find("tracks")->at(size_t(t)).set("mute", 1);
             Json fx = j["fx"];
