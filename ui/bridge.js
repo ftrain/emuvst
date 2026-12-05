@@ -365,12 +365,14 @@ M.applyLevels = () => M.commit();
 let selected = 0;
 const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
   const s = M.song;
-  s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) }));
-  s.scenes.forEach(sc => {
+  if (s.clips) s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) })); // (version 2)
+  const v3 = s.v >= 3;
+  (s.scenes || []).forEach(sc => {
     for (const k of ['pats', 'on']) {
+      if (k === 'on' && !sc.on) continue; // (version 3: a rest is pats -1)
       const old = sc[k] || [], out = [];
       old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
-      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? 0 : 1;
+      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : 1;
       sc[k] = out;
     }
   });
@@ -400,9 +402,9 @@ M.duplicateTrack = i => {
   copy.name = (copy.name + ' 2').slice(0, 14);
   s.tracks.splice(i + 1, 0, copy);
   // the copy plays where the original does, in the arranger and in the scenes
-  const clips = s.clips.filter(c => c.t === i).map(c => ({ ...c }));
+  const clips = (s.clips || []).filter(c => c.t === i).map(c => ({ ...c }));
   fixRefs(t => (t > i ? t + 1 : t));
-  clips.forEach(c => s.clips.push({ ...c, t: i + 1 }));
+  if (s.clips) clips.forEach(c => s.clips.push({ ...c, t: i + 1 }));
   s.scenes.forEach(sc => { if (sc.pats) sc.pats[i + 1] = sc.pats[i]; if (sc.on) sc.on[i + 1] = sc.on[i]; });
   M.commit();
   return i + 1;

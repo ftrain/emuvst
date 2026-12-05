@@ -80,12 +80,10 @@ function river() {
     fx: [{ type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
     prog: { text: 'i7 VI7 VII7 v7', bars: 1 } };
   const T = song.tracks, [DR, BA, KE, PA, PE, LE, SI, TX] = [0, 1, 2, 3, 4, 5, 6, 7];
-  // the keys sit under the lead and the choir: 12.5 dB down, the lead 3 dB up; the carriers come in over 9 ms; the tine (the modulators) a
+  // the keys sit under the lead and the choir (their level: tools/levels.json, the MXA-88 leveller's); the carriers come in over 9 ms; the tine (the modulators) a
   // gentle bell, not a click: less of it and less with velocity; the top a little darker
   {
     const P = T[KE].patch;
-    T[KE].level = Math.round(T[KE].level * Math.pow(10, -12.5 / 20)); // (measured, tools/mix_check.cpp: from 9 dB over the mix to 6 under the lead)
-    T[LE].level = Math.min(100, Math.round(T[LE].level * Math.pow(10, 3 / 20)));
     P.ops.forEach((o, k) => {
       if (k === 1 || k === 3) o.env.a = 9;                        // carriers (algorithm 2: A into B, C into D)
       else { o.level = Math.round(o.level * 0.6); o.vel = Math.round(o.vel * 0.55); }

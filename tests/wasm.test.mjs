@@ -74,7 +74,7 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const e = await engine(sr);
   e.call('setSong', demo);
   const s = JSON.parse(e.call('getSong'));
-  check(s.v === 2 && s.tracks.length === 11 && s.name === 'RIVER', 'getSong: RIVER, 11 tracks');
+  check(s.v === 3 && s.tracks.length === 11 && s.name === 'RIVER', 'getSong: RIVER, 11 tracks, version 3');
   const b = e.call('bake', 0, 0);
   check(Array.isArray(b) && b.length > 0, 'bake returns the notes');
   check(e.call('launchScene', 0) === true && JSON.parse(e.call('getSong')).curScene === 0, 'launchScene');

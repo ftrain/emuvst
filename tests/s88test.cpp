@@ -331,7 +331,8 @@ int main() {
         pat.set("name", "T"); pat.set("len", len); pat.set("notes", notes);
         Json pats = Json::array(); pats.push(pat);
         tr.set("patterns", pats); tr.set("cur", 0); tr.set("human", 0); tr.set("groove", 0); tr.set("div", 1);
-        tr.set("mangles", mangles);
+        tr.set("follow", "OFF"); // (these test the mangles on notes as written; following the chords is tests/s88v3.cpp's)
+        if (Json* ps = tr.find("patterns")) for (auto& p : ps->items()) p.set("mangles", mangles); // (version 3: a pattern's)
         return j;
     };
     auto note = [](int s, int n, int l = 1, int v = 100) { Json x = Json::object(); x.set("s", s); x.set("n", n); x.set("l", l); x.set("v", v); return x; };
@@ -382,7 +383,7 @@ int main() {
              && q[3].root == 6 && q[3].tones[2] == 6 && q[4].root == 0 && q[4].bass == 4 && q[5].root == 7 && q[5].tones[3] == 10;
         check(ok, "the chord track reads Roman numerals (in the key's scale, inversions) and chord names (slash, m7b5)");
         Json j = withTrack(2, 32, Json::array(), Json::array());
-        j.find("tracks")->at(2).find("mangles")->push(mangle("PROGRESSION", { { "bars", 1 }, { "style", 0 }, { "low", 48 } }, "Dm7 Bb"));
+        j.find("tracks")->at(2).find("patterns")->at(0).find("mangles")->push(mangle("PROGRESSION", { { "bars", 1 }, { "style", 0 }, { "low", 48 } }, "Dm7 Bb"));
         const Song S = songFromJson(j);
         int len = 0;
         const Json b = renderPattern(S, 2, 0, 0, -1, len);
@@ -394,7 +395,7 @@ int main() {
     // EUCLID: hits per cycle, against the bar too
     {
         Json j = withTrack(2, 48, Json::array(), Json::array());
-        Json& ms = *j.find("tracks")->at(2).find("mangles");
+        Json& ms = *j.find("tracks")->at(2).find("patterns")->at(0).find("mangles");
         ms.push(mangle("EUCLID", { { "steps", 12 }, { "hits", 7 }, { "note", 60 } }));
         const Song S = songFromJson(j);
         int len = 0;
@@ -402,7 +403,7 @@ int main() {
         int perCycle[4] = {};
         for (const auto& n : b.items()) perCycle[n["s"].integer() / 12]++;
         Json j2 = withTrack(0, 16, Json::array(), Json::array());
-        j2.find("tracks")->at(0).find("mangles")->push(mangle("EUCLID", { { "steps", 16 }, { "hits", 5 }, { "note", 38 } }));
+        j2.find("tracks")->at(0).find("patterns")->at(0).find("mangles")->push(mangle("EUCLID", { { "steps", 16 }, { "hits", 5 }, { "note", 38 } }));
         const Song S2 = songFromJson(j2);
         const Json b2 = renderPattern(S2, 0, 0, 0, -1, len);
         bool pad = b2.size() == 5;
@@ -415,8 +416,8 @@ int main() {
     {
         Json j = withTrack(5, 16, Json::array(), Json::array());
         j.set("key", 0); j.set("scale", "MAJOR");
-        j.set("prog", Json::object()); // no chord track: the cycle is the DEVELOP word's
-        Json& ms = *j.find("tracks")->at(5).find("mangles");
+        j.set("prog", Json::object()); j.set("progs", Json::array()); // no chord track: the cycle is the DEVELOP word's
+        Json& ms = *j.find("tracks")->at(5).find("patterns")->at(0).find("mangles");
         ms.push(mangle("THEME", { { "note", 60 }, { "follow", 2 } }, "1-..5-..3-.21-.."));
         Song S = songFromJson(j);
         int len = 0;

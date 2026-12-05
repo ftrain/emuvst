@@ -37,7 +37,7 @@ const ctx = vm.createContext({ window, fetch: fakeFetch, performance: { now: () 
 for (const f of ['model.js', 'bridge.js']) vm.runInContext(readFileSync(ui(f), 'utf8'), ctx, { filename: f });
 const M = window.S88;
 await M.ready;
-check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v === 2 && M.song.tracks.length === 11 && M.samples.length > 1, 'bridge on the web backend: ready with the song (v2) and the samples');
+check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v >= 2 && M.song.tracks.length === 11 && M.samples.length > 1, 'bridge on the web backend: ready with the song and the samples');
 M.play();
 pump(400);
 console.log('     ', M.transport.playing, M.meters[16], M.masterMeter, JSON.stringify(M.status.meters));
@@ -47,10 +47,11 @@ const n0 = M.song.tracks.length;
 const added = M.addTrack({ name: 'NEW' });
 const dup = M.duplicateTrack(2);
 check(added === n0 && M.song.tracks.length === n0 + 2 && M.song.tracks[3].name.startsWith('KEYS'), 'addTrack, duplicateTrack');
-const keysClips = M.song.clips.filter(c => c.t === 2).length;
-check(M.song.clips.filter(c => c.t === 3).length === keysClips && M.song.scenes[0].on.length === n0 + 1, 'the duplicate plays where the original does (clips, scenes)');
+// (version 3: where a track plays is its pattern in each scene)
+const keysPats = JSON.stringify(M.song.scenes.map(sc => sc.pats[2]));
+check(JSON.stringify(M.song.scenes.map(sc => sc.pats[3])) === keysPats && M.song.scenes[0].pats.length >= n0 + 1, 'the duplicate plays where the original does (the scenes)');
 M.moveTrack(3, 0);
-check(M.song.tracks[0].name.startsWith('KEYS') && M.song.clips.filter(c => c.t === 0).length === keysClips, 'moveTrack: the clips follow');
+check(M.song.tracks[0].name.startsWith('KEYS') && JSON.stringify(M.song.scenes.map(sc => sc.pats[0])) === keysPats, 'moveTrack: the scenes follow');
 M.removeTrack(0);
 M.removeTrack(M.song.tracks.length - 1);
 check(M.song.tracks.length === n0 && M.song.tracks[0].name === 'DRUMS', 'removeTrack');
