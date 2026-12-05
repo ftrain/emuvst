@@ -65,9 +65,9 @@ void writeWav(const std::string& path, const std::vector<float>& s) {
 
 int main() {
     const std::string ui = S88_UI_DIR;
-    const std::string meta = readFile(ui + "/samples.json"), bin = readFile(ui + "/samples.bin"), song = readFile(ui + "/demo_song.json");
+    const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav"), song = readFile(ui + "/demo_song.json");
     Studio studio;
-    check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size()), "sample library loads");
+    check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size()), "sample library loads");
     std::printf("     %zu samples\n", studio.bank().samples.size());
     studio.prepare(SR, BLOCK);
     check(studio.setSong(song), "demo song parses");
