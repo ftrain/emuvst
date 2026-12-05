@@ -11,6 +11,15 @@ constexpr int cyclesPerMidiByte = 315;        // 10 bits at 31250 baud = 320 us
 
 chips_range_t range(const void* p, size_t n) { return { const_cast<void*>(p), n }; }
 
+// reSID models leakage in the SID's envelope DAC, so an envelope at zero still
+// lets through about 1/255 of the oscillator, which keeps running after a note
+// ends. Real SIDs bleed like this, but in a synth it's an endless hum at the
+// pitch of the last note. Make zero silent; the tables are built once, by the
+// first SID constructed.
+struct SilentEnvelopeZero : reSID::EnvelopeGenerator {
+    static void apply() { model_dac[0][0] = model_dac[1][0] = 0; }
+};
+
 // MC6850 ACIA wired as on a Datel/Siel/JMS MIDI cartridge, interrupting on IRQ:
 // $DE04 control (w), $DE05 transmit (w), $DE06 status (r), $DE07 receive (r).
 // Cynthcart autodetects it, the SidSynth programs use it by default.
@@ -55,10 +64,12 @@ struct Machine::Impl {
         const int room = int(out.size() / 2);
         while (pending > 0) {
             if (outCount == room) outCount = 0; // nobody is listening
+            // Both SIDs get the same cycles and the same room, so they stay in
+            // step. (Asking the second for only as many samples as the first
+            // made doesn't work: given room for none, reSID doesn't clock it.)
             reSID::cycle_count cycles = pending;
             const int n = sid[0].clock(pending, &out[size_t(2 * outCount)], room - outCount, 2);
-            cycles -= pending; // the second SID runs the same cycles into the same n samples
-            sid[1].clock(cycles, &out[size_t(2 * outCount + 1)], n, 2);
+            sid[1].clock(cycles, &out[size_t(2 * outCount + 1)], room - outCount, 2);
             outCount += n;
         }
     }
@@ -96,6 +107,7 @@ struct Machine::Impl {
 
 Machine::Machine(const Roms& roms, const uint8_t* prg, size_t prgSize) : impl(new Impl) {
     auto& m = *impl;
+    SilentEnvelopeZero::apply();
     c64_desc_t desc = {};
     desc.roms.kernal = range(roms.kernal, 0x2000);
     desc.roms.basic = range(roms.basic, 0x2000);

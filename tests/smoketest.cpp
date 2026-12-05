@@ -1,6 +1,7 @@
 // Boots each bundled app headless, plays a few MIDI notes into it and checks
 // that sound comes out, and that a program using the second SID plays on the
-// right. Writes <app>.wav and <app>.ppm (screen) to the cwd.
+// right, that a second SID sounds as clean as the first, and that notes
+// end in silence. Writes <app>.wav and <app>.ppm (screen) to the cwd.
 #include "../src/Machine.h"
 #include <cmath>
 #include <cstdio>
@@ -48,12 +49,17 @@ int main() {
     const int rate = 48000, block = 256;
     const auto kernal = slurp("kernal.rom"), basic = slurp("basic.rom"), chargen = slurp("chargen.rom");
     int failures = 0;
-    for (const char* app : { "cynthcart", "sid303", "sid101", "sid2tone" }) {
-        const auto prg = std::string(app) == "sid2tone" ? sid2Tone : slurp(std::string(app) + ".prg");
+    // cynthcart6581: on the 6581 every released note would leave the oscillator humming
+    for (const char* app : { "cynthcart", "cynthcart6581", "sid303", "sid101", "sid2tone" }) {
+        const std::string name = app, file = name == "cynthcart6581" ? "cynthcart" : name;
+        const auto prg = name == "sid2tone" ? sid2Tone : slurp(file + ".prg");
         Machine m({ kernal.data(), basic.data(), chargen.data() }, prg.data(), prg.size());
         m.setSampleRate(rate);
+        if (name == "cynthcart6581") m.setSidModel(false);
         std::vector<float> wav, left(block), right(block);
-        double quiet = 0, loudL = 0, loudR = 0, maxDiff = 0;
+        double quiet = 0, loudL = 0, loudR = 0, maxDiff = 0, tail = 0, tailMean[2] = {}, tailSq[2] = {};
+        int spikesL = 0, spikesR = 0; // samples far off the line through their neighbours: clicks
+        float prev[2][2] = {};        // the two samples before this one, per channel
         for (int b = 0; b < 4 * rate / block; ++b) { // 4 s: silence, then notes
             const int t = b * block;
             if (t >= rate && (t - rate) % (rate / 2) < block && t < 3 * rate) {
@@ -62,24 +68,37 @@ int main() {
                 if (t > rate + block) m.midiIn(off, 3);
                 m.midiIn(on, 3);
             }
-            if (t >= 3 * rate && t < 3 * rate + block) { const uint8_t off[] = { 0xB0, 123, 0 }; m.midiIn(off, 3); }
+            if (t >= 3 * rate && t < 3 * rate + block) { const uint8_t off[] = { 0x80, 48 + 7 * 3, 0 }; m.midiIn(off, 3); }
             m.render(left.data(), right.data(), block);
             for (int i = 0; i < block; ++i) {
+                if (t >= 3.5 * rate) // the last half second, well after all notes off
+                    for (int c = 0; c < 2; ++c) { const double v = c ? right[i] : left[i]; tailMean[c] += v; tailSq[c] += v * v; }
                 if (t < rate) quiet += double(left[i]) * left[i];
                 else { loudL += double(left[i]) * left[i]; loudR += double(right[i]) * right[i]; }
                 maxDiff = std::fmax(maxDiff, std::fabs(left[i] - right[i]));
+                const float now[2] = { left[i], right[i] };
+                for (int c = 0; c < 2; ++c) {
+                    if (t >= rate && std::fabs(2 * prev[c][1] - prev[c][0] - now[c]) > 0.25f) ++(c ? spikesR : spikesL);
+                    prev[c][0] = prev[c][1];
+                    prev[c][1] = now[c];
+                }
                 wav.push_back(left[i]);
                 wav.push_back(right[i]);
             }
         }
         const double rmsQuiet = std::sqrt(quiet / rate);
+        for (int c = 0; c < 2; ++c) { // AC only: a released note must not leave a hum
+            const double n = 0.5 * rate, mean = tailMean[c] / n;
+            tail = std::fmax(tail, std::sqrt(std::fmax(0, tailSq[c] / n - mean * mean)));
+        }
         const double rmsL = std::sqrt(loudL / (3.0 * rate)), rmsR = std::sqrt(loudR / (3.0 * rate));
-        const std::string name = app;
         const bool ok = name == "sid2tone"  ? rmsL < 0.001 && rmsR > 0.01            // second SID: right only
-                      : name == "cynthcart" ? rmsL > 0.01 && rmsR > 0.01 && rmsL > 4 * rmsQuiet
+                      : name == "cynthcart6581" ? rmsL > 0.01 && tail < 0.0003 // its DC offset fails the rest
+                      : name == "cynthcart" ? rmsL > 0.01 && rmsR > 0.01 && rmsL > 4 * rmsQuiet // doubled on both SIDs
+                                              && spikesR < spikesL * 1.1 + 10 && tail < 0.0003
                                             : rmsL > 0.01 && rmsL > 4 * rmsQuiet && maxDiff == 0; // one SID: centred
-        std::printf("%-10s silence %.4f, left %.4f, right %.4f, max L-R %.4f  %s\n",
-                    app, rmsQuiet, rmsL, rmsR, maxDiff, ok ? "ok" : "FAIL");
+        std::printf("%-13s silence %.4f, left %.4f, right %.4f, max L-R %.4f, clicks %d/%d, tail %.5f  %s\n",
+                    app, rmsQuiet, rmsL, rmsR, maxDiff, spikesL, spikesR, tail, ok ? "ok" : "FAIL");
         failures += !ok;
         writeWav(name + ".wav", wav, rate);
         writePpm(name + ".ppm", m);
