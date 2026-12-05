@@ -582,6 +582,29 @@ scene.prog = id            // the chords under that scene, looped over its bars;
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
 
+### The engine's side of version 3 (built)
+
+- `migrateSong` (src/stellate88/Song3.cpp) reads versions 1 and 2 as 3, JSON to JSON, the same algorithm as the screen's
+  schema (ids `s1`, `PART A` ..., colours `t0` ...; old scenes first, a muted track resting; the clip grid cut at every
+  clip boundary; the track's mangles onto every pattern; the lane into lanes), plus what the schema does not do: the old
+  one-line chord track becomes sequences rotated to where each section starts (and a lift a sequence with `tr` on its
+  chords), so every section hears the chords it had; and every migrated track is `follow: 'OFF'` (its notes were written
+  as they sound). `tests/fixtures/v3/` holds what it makes of every demo song (from `tests/fixtures/v2/`).
+- `adoptFollow(song)`: a migrated song with every pitched track that can written against its scenes' home chords and
+  `follow: 'DEGREE'`; a track stays OFF where a pattern would need writing two ways (it plays under different chords) or
+  has mangles. Tested: every demo song plays the same, note for note. The demo songs in `ui/songs/` are made this way.
+- A sequence may carry `home` (the chord its scenes' patterns are written against), kept when its chords are edited, so
+  changing the first chord moves the parts too; without it the home is the first chord.
+- Lanes: `dst` as the schema names them (`CUTOFF`, `SEND A`, `VELOCITY`, `MANGLE 0 hits`; the engine also reads
+  `m0.hits` and `{mangle, param}`). A perform parameter's lane writes it (0..127 over its range), a perform move shifts
+  it from there; a modulation lane (TABLE X/Y/Z, FM AMOUNT, BEND, VOWEL) moves the voice about its own; VELOCITY sets
+  the notes on its steps before the mangles; a mangle's parameter takes the value where the bar starts (bars are built a
+  bar at a time).
+- `render(t, p, bars?)` is `renderPattern`: playback's own code (buildBar, the mangles' dice, lanes, follow, humanize).
+- Commands: `launchScene(id or index)`, `locate(section or {bar})`, `loopScene(on)`, `motion(param, points, play)`
+  (points `{t steps, v}` or the screen's `[ms, v]`), `motionStop`, `recordLane(t, p, dst, vals, play) -> op`,
+  `render`, `spell`, `adoptFollow`; `settings().songVersion` is 3. Not built: `remix`/`remixStop` (they answer null).
+
 ## 12. Round 5: the silicon (ISD-88 rev B, DSP-88 reverbs, MXA-88)
 
 Paul: *"take a look at our core audio chips. Should we get some hardware engineers in there to optimize them and make

@@ -4,6 +4,7 @@
 //   build/s88mix ui/songs/river.json [more songs ...]
 #include "../src/stellate88/Studio.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -44,8 +45,11 @@ int main(int argc, char** argv) {
         std::vector<std::vector<double>> win(static_cast<size_t>(nt)); // each window's mean square, per track
         std::vector<double> acc(size_t(nt), 0), peak(size_t(nt), 0), all2(size_t(nt), 0);
         std::vector<long> heard(size_t(nt), 0);
+        double used = 0;
         for (int b = 0; b < blocks; ++b) {
+            const auto c0 = std::chrono::steady_clock::now();
             st.engine().process(L.data(), R.data(), op, B);
+            used += std::chrono::duration<double>(std::chrono::steady_clock::now() - c0).count();
             for (int t = 0; t < nt; ++t)
                 for (int i = 0; i < B; ++i) {
                     const double x = 0.5 * (double(outs[size_t(2 * t)][size_t(i)]) + outs[size_t(2 * t + 1)][size_t(i)]);
@@ -55,7 +59,7 @@ int main(int argc, char** argv) {
             if ((b + 1) % WIN == 0)
                 for (int t = 0; t < nt; ++t) { win[size_t(t)].push_back(acc[size_t(t)] / (WIN * B)); acc[size_t(t)] = 0; }
         }
-        std::printf("%s (%s, %.0f s)\n", argv[a], s.name.c_str(), secs);
+        std::printf("%s (%s, %.0f s): the engine %.1f%% of a core (48 kHz, %d-sample blocks, the track outputs on)\n", argv[a], s.name.c_str(), secs, used / secs * 100, B);
         std::vector<double> loud(size_t(nt), -120);
         for (int t = 0; t < nt; ++t) {
             std::vector<double> w;

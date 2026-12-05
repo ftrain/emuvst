@@ -16,7 +16,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     {
         const s88::Song s = s88::songFromJson(j);
         for (int t = 0; t < s.nTracks; ++t)
-            for (int p = 0; p < int(s.tracks[size_t(t)].patterns.size()) && p < 4; ++p) { int len = 0; (void)s88::bakePattern(s, t, p, len); }
+            for (int p = 0; p < int(s.tracks[size_t(t)].patterns.size()) && p < 4; ++p) { int len = 0; (void)s88::renderPattern(s, t, p, 0, -1, len); }
     }
     if (!st.setSong(j)) { fz::settle(st); return 0; }
     st.setTransport(d.upTo(2), 0, d.upTo(2), 100);
@@ -29,6 +29,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     s.x = 0.7f;
     if (d.upTo(3) == 0) st.command(s);
     fz::playBlocks(st, d, 3);
+    // song version 3 on the transport: a scene launched, a section located, back to the song, a motion
+    bool h = false;
+    s88::Json a1 = s88::Json::array(); a1.push(d.upTo(4)); st.call("launchScene", a1, h);
+    s88::Json a2 = s88::Json::array(); a2.push(d.upTo(6)); st.call("locate", a2, h);
+    fz::playBlocks(st, d, 2);
+    s88::Json a3 = s88::Json::array(); a3.push(false); st.call("loopScene", a3, h);
     st.setSong(j); // the same song again: a swap while the transport runs
     st.engine().liveNoteOn(d.upTo(16), d.upTo(128), 1 + d.upTo(127));
     fz::playBlocks(st, d, 3);
