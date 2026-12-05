@@ -74,7 +74,7 @@ G.col = col;
 G.fill = (x, y, w, h, c) => {
   if (w <= 0 || h <= 0) return;
   const x0 = snap(x), y0 = snap(y), x1 = snap(x + w), y1 = snap(y + h);
-  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(1 / G.S, x1 - x0), Math.max(1 / G.S, y1 - y0));
+  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(snap(1), x1 - x0), Math.max(snap(1), y1 - y0)); // never thinner than a logical pixel
 };
 G.frame = (x, y, w, h, c, t = 1) => { G.fill(x, y, w, t, c); G.fill(x, y + h - t, w, t, c); G.fill(x, y + t, t, h - 2 * t, c); G.fill(x + w - t, y + t, t, h - 2 * t, c); };
 G.hline = (x, y, w, c) => G.fill(x, y, w, 1, c);

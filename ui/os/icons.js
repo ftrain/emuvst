@@ -105,15 +105,15 @@ const TINT = {
   save: ['tint', 'b', 'm'], open: ['solid', 'y'], export: ['tint', 'g'], import: ['tint', 'b'], newdoc: ['tint', 'd', 'g'], pencil: ['tint', 'n', 'y'],
   eraser: ['tint', 'd', 'p'], up: ['solid', 'b'], down: ['solid', 'b'], left: ['solid', 'b'], right: ['solid', 'b'], check: ['tint', 'g'],
   mute: ['tint', 'd', 'r'], speaker: ['tint', 'd', 'y'], solo: ['tint', 'd', 'y'], metro: ['tint', 'n'], fill: ['tint', 'd', 'o'], dice: ['solid', 'w'],
-  bake: ['tint', 'o', 'y'], power: ['tint', 'g'], gear: ['solid', 'm'], folder: ['solid', 'y'], star: ['solid', 'y'], chord: ['tint', 'd', 'v'],
+  bake: ['tint', 'o', 'y'], power: ['tint', 'g'], gear: ['solid', 'm'], folder: ['solid', 'y'], star: ['solid', 'y'], chord: ['tint', 'v', 'y'],
   scale: ['tint', 'v'], fold: ['tint', 'd'], piano: ['tint', 'd'], steps: ['tint', 'd', 'o'], accent: ['tint', 'o'], slide: ['tint', 'q'],
   stutter: ['tint', 'r'], scene: ['tint', 'd', 'c'], rename: ['tint', 'd', 'y'], smooth: ['tint', 'b'], jump: ['tint', 'o'], stairs: ['tint', 'g'],
-  link: ['tint', 'm'], random: ['tint', 'v'], hand: ['tint', 's'],
-  pSong: ['tint', 'b', 'o'], pPattern: ['tint', 'g', 'y'], pSound: ['tint', 'd'], pTable: ['tint', 'e', 'g'], pMod: ['tint', 'c', 'y'], pSample: ['tint', 'c'],
-  pVoice: ['tint', 'p'], pMangle: ['tint', 'v', 'y'], pMix: ['tint', 'm'], pPerform: ['tint', 'y'], pBand: ['tint', 'y'], pFiles: ['tint', 'b', 'w'],
+  link: ['tint', 'b'], random: ['tint', 'v'], hand: ['solid', 's'],
+  pSong: ['tint', 'b', 'o'], pPattern: ['tint', 'g', 'y'], pSound: ['solid', 'c'], pTable: ['tint', 'e', 'g'], pMod: ['tint', 'c', 'y'], pSample: ['tint', 'c'],
+  pVoice: ['tint', 'p'], pMangle: ['tint', 'v', 'y'], pMix: ['tint', 'b'], pPerform: ['tint', 'y'], pBand: ['tint', 'y'], pFiles: ['tint', 'b', 'w'],
   mPOLY: ['tint', 'b'], mMONO: ['tint', 'o'], mDRUMS: ['tint', 'r'],
   oOFF: ['tint', 'd'], oOSC: ['tint', 'b'], oFM: ['tint', 'o', 'o'], oTABLE: ['tint', 'e', 'g'], oPD: ['tint', 'q'], oPLUCK: ['tint', 'n', 'y'],
-  oSAMPLE: ['tint', 'c'], oVOICE: ['tint', 's', 'r'], oDRUM: ['tint', 'r'],
+  oSAMPLE: ['tint', 'c'], oVOICE: ['solid', 's', 'r'], oDRUM: ['tint', 'r'],
 };
 for (const [k, [mode, m1, m2]] of Object.entries(TINT)) {
   const bm = I[k]; if (!bm) continue;
@@ -272,6 +272,18 @@ const OPS16 = {
   DRUM: () => { const a = Art(16); a.ell(8, 13, 7, 2, 'r').rect(1, 7, 14, 6, 'r').ell(8, 7, 7, 2, 'w'); a.line(2, 0, 7, 5, 'n').line(14, 0, 9, 5, 'n'); a.outline(); a.ell(8, 7, 7, 2, 'w'); a.line(1, 9, 14, 9, 'S'); a.line(2, 0, 7, 5, 'n').line(14, 0, 9, 5, 'n'); return a.rows(); },
   OFF: () => { const a = Art(16); a.rect(1, 1, 14, 14, 'w'); a.outline(); a.ell(8, 8, 5, 5, 'm'); a.ring(8, 8, 5, 1, '#'); a.rect(6, 6, 1, 3, 'K').rect(9, 6, 1, 3, 'K'); return a.rows(); },
 };
+const OPS12 = {
+  OFF: () => { const a = Art(12); a.rect(1, 1, 10, 10, 'w'); a.outline(); a.ell(6, 6, 3.6, 3.6, 'm'); a.rect(4, 5, 1, 2, 'K').rect(7, 5, 1, 2, 'K'); return a.rows(); },
+  OSC: () => { const a = Art(12); a.rect(0, 1, 12, 10, 'm').rect(1, 2, 8, 7, 'k'); a.outline(); a.curve(sin, 1, 8, 5, 2, 'A'); a.px(10, 4, 'd'); return a.rows(); },
+  FM: () => { const a = Art(12); a.rect(0, 0, 7, 5, 'o').rect(5, 7, 7, 5, 'o'); a.outline(); a.curve(sin, 1, 5, 2, 1, 'W'); a.curve(sin, 6, 10, 9, 1, 'W'); a.px(6, 6, 'm').px(5, 6, 'm'); return a.rows(); },
+  TABLE: () => { const a = Art(12); for (const [x, y] of [[4, 0], [2, 3], [0, 6]]) { a.rect(x, y, 8, 5, 'k'); for (let i = -1; i < 9; ++i) { a.px(x + i, y - 1, '#'); a.px(x + i, y + 5, '#'); } for (let j = -1; j < 6; ++j) { a.px(x - 1, y + j, '#'); a.px(x + 8, y + j, '#'); } a.curve(sin, x, x + 7, y + 2, 1.5, 'X'); } return a.rows(); },
+  PD: () => { const a = Art(12); a.rect(0, 1, 12, 10, 'q'); a.outline(); a.rect(1, 2, 10, 8, 'k'); a.curve(pd, 1, 10, 6, 3, 'F'); return a.rows(); },
+  PLUCK: () => { const a = Art(12); a.ell(5, 9, 4, 3, 'n').ell(5, 5.5, 2.8, 2.3, 'n').rect(4, 0, 2, 4, 'B'); a.outline(); a.px(5, 7, 'K').line(5, 0, 5, 11, 'S'); a.rect(9, 3, 2, 2, 'y'); return a.rows(); },
+  SAMPLE: () => { const a = Art(12); a.rect(0, 2, 12, 9, 'd'); a.outline(); a.rect(2, 3, 8, 4, 'w').rect(2, 3, 8, 1, 'C').rect(3, 5, 6, 1, 'K').px(4, 5, 'W').px(7, 5, 'W'); a.rect(3, 8, 6, 2, 'G'); return a.rows(); },
+  VOICE: () => { const a = Art(12); a.ell(5, 6.5, 5, 5, 's').rect(9, 0, 1, 5, 'K').rect(9, 0, 3, 1, 'p').ell(9, 5, 1.5, 1.2, 'p'); a.outline(); a.px(3, 5, '#').px(6, 5, '#'); a.rect(4, 8, 2, 2, 'R'); return a.rows(); },
+  DRUM: () => { const a = Art(12); a.ell(6, 10, 5.5, 1.6, 'r').rect(1, 5, 10, 5, 'r').ell(6, 5, 5.5, 1.6, 'w'); a.line(1, 0, 5, 4, 'n').line(11, 0, 7, 4, 'n'); a.outline(); a.ell(6, 5, 5.5, 1.6, 'w'); a.line(1, 7, 10, 7, 'S'); return a.rows(); },
+};
+for (const k of Object.keys(OPS12)) I['o' + k] = OPS12[k]();
 for (const k of Object.keys(OPS32)) I['T_' + k] = { 32: OPS32[k](), 16: OPS16[k](), 12: I['o' + k] };
 
 // ======================================================================= the tools, 16 x 16
@@ -286,7 +298,7 @@ const TOOLS = {
   // the automorph: a red and white target
   bullseye16: () => { const a = Art(16); a.ell(8, 8, 7.5, 7.5, 'r').ell(8, 8, 5.5, 5.5, 'W').ell(8, 8, 3.5, 3.5, 'r').ell(8, 8, 1.5, 1.5, 'W'); a.ring(8, 8, 7.6, 1, '#'); return a.rows(); },
   // turn the cube round
-  rotate16: () => { const a = Art(16); a.ring(8, 8, 6.5, 2.2, 'b', 0.6, 5.6); a.rect(11, 0, 1, 1, 'b'); for (let j = 0; j < 4; ++j) a.rect(9 + j, 1 + j, 6 - 2 * j > 0 ? 6 - 2 * j : 1, 1, 'b'); a.outline(); return a.rows(); },
+  rotate16: () => { const a = Art(16); a.ring(8, 9, 6, 2.2, 'b', 0, 4.9); for (let j = 0; j < 4; ++j) a.rect(10 + j, 1 + j, 7 - 2 * j, 1, 'b'); a.outline(); return a.rows(); },
   // the cube: X, Y and Z
   cube16: () => { const a = Art(16); a.rect(1, 5, 10, 10, 'b'); for (let j = 0; j < 4; ++j) { a.rect(2 + 4 - j, 1 + j, 10, 1, 'c'); a.rect(11 + 0, 5 - j + 0, 1, 10, 'B'); } for (let j = 0; j < 4; ++j) a.rect(11 + j, 5 - j - 0, 1, 10, 'N'); a.outline('#', true); a.line(1, 5, 11, 5, '#').line(11, 5, 11, 15, '#').line(11, 5, 15, 1, '#'); return a.rows(); },
   // the frames as a waterfall
@@ -297,16 +309,21 @@ const TOOLS = {
 };
 for (const [k, f] of Object.entries(TOOLS)) I[k] = { 16: f() };
 I.bullseye = { 12: I.rec, 16: I.bullseye16[16] };
+// three glyphs that were all diagonal lines, made distinct
+I.scale = (() => { const a = Art(12); [[0, 9], [3, 7], [6, 5], [9, 3]].forEach(([x, y]) => a.rect(x, y, 3, 2, 'v')); a.outline(); return a.rows(); })(); // notes going up
+I.slide = (() => { const a = Art(12); a.line(1, 10, 9, 2, 'q', 2); a.rect(7, 1, 4, 1, 'q').rect(10, 1, 1, 4, 'q'); return a.rows(); })(); // a note sliding up
+I.smooth = (() => { const a = Art(12); a.curve(p => Math.cos(p * Math.PI), 0, 11, 6, 4, 'b', 2); return a.rows(); })(); // an eased curve
+I.bullseye[12] = (() => { const a = Art(12); a.ell(6, 6, 5.6, 5.6, 'r').ell(6, 6, 3.8, 3.8, 'W').ell(6, 6, 2, 2, 'r'); a.outline(); return a.rows(); })();
 // ======================================================================= the effects: inserts and send slots, 16 x 16, a thing each
 const FX = {
   'TRANCE GATE': () => { const a = Art(16); [10, 4, 10, 4].forEach((hh, i) => a.rect(1 + i * 4, 14 - hh, 3, hh, i % 2 ? 'd' : 'g')); a.outline(); return a.rows(); }, // the gate's steps
-  CHOPPER: () => { const a = Art(16); a.rect(2, 2, 10, 7, 'm').rect(11, 9, 3, 6, 'n'); a.rect(12, 7, 1, 2, 'm'); a.outline(); a.px(4, 4, 'K'); return a.rows(); }, // a cleaver
+  CHOPPER: () => { const a = Art(16); a.rect(1, 3, 9, 9, 'm').rect(10, 5, 6, 3, 'n'); a.outline(); a.ell(7.5, 5.5, 1, 1, '#'); a.line(1, 11, 9, 11, 'W'); return a.rows(); }, // a cleaver
   FILTER: () => { const a = Art(16); for (let j = 0; j < 7; ++j) a.rect(1 + j, 2 + j, 14 - 2 * j, 1, 'o'); a.rect(7, 9, 2, 4, 'o'); a.outline(); a.rect(2, 2, 12, 1, 'B'); a.px(8, 14, 'A').px(8, 15, 'A'); return a.rows(); }, // a funnel
   DRIVE: () => { const a = Art(16); a.ell(8, 10, 5.5, 5, 'r').ell(8, 7, 3.5, 6, 'r').ell(5, 6, 1.6, 4, 'r').ell(11, 5, 1.6, 4, 'r'); a.outline(); a.ell(8, 11, 3, 3, 'y').ell(8, 9, 1.8, 3.5, 'y'); return a.rows(); }, // a flame
   CRUSHER: () => { const a = Art(16); [6, 9, 11, 9, 6, 4, 3, 4].forEach((v, i) => { a.rect(i * 2, 15 - v, 2, v, 'v'); }); a.outline(); return a.rows(); }, // a wave in blocks
   AUTOPAN: () => { const a = Art(16); a.rect(0, 5, 3, 6, 'd').rect(13, 5, 3, 6, 'd'); a.line(4, 8, 11, 8, 'b', 2); for (let j = 0; j < 3; ++j) { a.rect(4 + j, 8 - j - 1, 1, 2 * j + 2, 'b'); a.rect(11 - j, 8 - j - 1, 1, 2 * j + 2, 'b'); } a.outline(); return a.rows(); }, // left and right
   HALL: () => { const a = Art(16); for (let j = 0; j < 4; ++j) a.rect(7 - 2 * j, 1 + j, 2 + 4 * j, 1, 'w'); a.rect(1, 5, 14, 1, 'w'); for (const x of [2, 6, 10, 13]) a.rect(x, 6, 1, 7, 'w'); a.rect(0, 13, 16, 2, 'w'); a.outline(); return a.rows(); }, // a concert hall
-  PLATE: () => { const a = Art(16); a.rect(1, 5, 14, 9, 'm'); a.outline(); a.line(3, 0, 3, 4, '#').line(12, 0, 12, 4, '#'); a.px(4, 7, 'W').px(5, 7, 'W'); return a.rows(); }, // a steel plate on its wires
+  PLATE: () => { const a = Art(16); a.rect(1, 6, 14, 7, 'm'); a.outline(); for (const x of [3, 12]) for (let y = 0; y < 5; ++y) a.px(x + (y % 2), y, '#'); a.curve(sin, 2, 13, 9, 1.5, 'G'); return a.rows(); }, // a steel plate on springs, ringing
   ROOM: () => { const a = Art(16); a.rect(1, 1, 14, 9, 'y').rect(1, 10, 14, 5, 'n'); a.outline(); a.rect(6, 4, 4, 6, 'B').px(9, 7, 'J'); return a.rows(); }, // a room with a door
   GATED: () => { const a = Art(16); for (const x of [1, 5, 9, 13]) a.rect(x, 2, 2, 12, 'n'); a.rect(0, 5, 16, 2, 'n').rect(0, 10, 16, 2, 'n'); a.outline(); return a.rows(); }, // a gate
   ECHO: () => { const a = Art(16); [12, 8, 5, 3].forEach((hh, i) => a.rect(1 + i * 4, 14 - hh, 2, hh, 'c')); a.outline(); return a.rows(); }, // repeats, dying away
@@ -314,7 +331,7 @@ const FX = {
   ENSEMBLE: () => { const a = Art(16); a.curve(sin, 0, 15, 4, 2, 'E', 1); a.curve(sin, 0, 15, 8, 2, 'D', 1); a.curve(sin, 0, 15, 12, 2, 'U', 1); return a.rows(); }, // three voices, a little apart
   FLANGER: () => { const a = Art(16); a.rect(1, 2, 14, 4, 'y'); for (let x = 1; x < 15; x += 2) a.rect(x, 6, 1, 8, 'y'); a.outline(); return a.rows(); }, // a comb
   PHASER: () => { const a = Art(16); for (let t = 0; t < 2.6 * Math.PI; t += 0.05) a.px(8 + Math.cos(t) * t * 0.85, 8 + Math.sin(t) * t * 0.85, 'q'); a.outline(); return a.rows(); }, // a swirl
-  'TAPE ECHO': () => { const a = Art(16); a.ell(4, 6, 3.6, 3.6, 'm').ell(12, 6, 3.6, 3.6, 'm'); a.rect(0, 11, 16, 4, 'd'); a.outline(); a.px(4, 6, 'K').px(12, 6, 'K'); a.line(1, 9, 3, 12, 'B').line(15, 9, 13, 12, 'B').line(3, 12, 13, 12, 'B'); return a.rows(); }, // reel to reel
+  'TAPE ECHO': () => { const a = Art(16); a.ell(4, 5, 4, 4, 'm').ell(12, 5, 4, 4, 'm'); a.outline(); for (const cx of [4, 12]) { a.px(cx, 5, 'K'); a.px(cx - 2, 4, 'K').px(cx + 2, 4, 'K').px(cx, 7, 'K'); } a.line(1, 9, 3, 13, 'B').line(15, 9, 13, 13, 'B').line(3, 13, 13, 13, 'B'); a.rect(7, 12, 3, 3, 'd'); return a.rows(); }, // reel to reel, past the heads
   SHIMMER: () => { const a = Art(16); a.rect(7, 1, 2, 14, 'y').rect(1, 7, 14, 2, 'y').rect(5, 5, 6, 6, 'y'); a.outline(); a.px(2, 2, 'A').px(13, 3, 'A').px(3, 13, 'A').px(13, 13, 'A'); return a.rows(); }, // a sparkle
 };
 for (const [k, f] of Object.entries(FX)) I['fx:' + k] = { 16: f() };
@@ -331,7 +348,7 @@ const matCol = (bm, x, y, ch) => { // highlight, face or shade, by where the pix
 const DIM = new Set(['g5', 'g6', 'g7', 'g8', 'g9']);
 // the colour of one cell; a dimmed icon (disabled) is drawn in greys
 const cellCol = (bm, x, y, ch, ink, acc, colour, dim) => {
-  if (ch === '#') return colour && !dim ? 'ink' : ink;
+  if (ch === '#') return ink; // the outline: black on a light face, light on a dark one
   if (ch === '+') return acc || ink;
   if (G.MAT[ch]) { const c = matCol(bm, x, y, ch); if (!dim) return c; return c.endsWith('h') ? 'g12' : c.endsWith('l') ? 'g7' : 'g10'; }
   const f = FLAT[ch]; if (!f) return ink;
@@ -391,7 +408,7 @@ PT.pencil = (() => { const a = Art(18, 18);
   a.outline('#', true); return { p: a.rows(), h: [1, 16] }; })();
 PT.eraser = (() => { const a = Art(18, 16); for (let j = 0; j < 4; ++j) { a.rect(5 - j, 2 + j, 7, 1, 'p'); a.rect(12 - j, 2 + j, 4, 1, 'b'); } a.rect(1, 6, 8, 6, 'p').rect(9, 6, 4, 6, 'b'); a.outline('#', true); a.line(9, 6, 9, 11, '#').line(1, 6, 12, 6, '#').line(12, 6, 16, 2, '#'); return { p: a.rows(), h: [1, 12] }; })();
 PT.bullseye = (() => { const a = Art(19, 19); a.ell(9.5, 9.5, 8.5, 8.5, 'r').ell(9.5, 9.5, 6.5, 6.5, 'W').ell(9.5, 9.5, 4.5, 4.5, 'r').ell(9.5, 9.5, 2.5, 2.5, 'W').rect(9, 9, 1, 1, 'K'); a.outline(); return { p: a.rows(), h: [9, 9] }; })();
-PT.rotate = (() => { const a = Art(18, 18); a.ring(9, 9, 7.5, 3, 'b', 0.5, 5.7); for (let j = 0; j < 4; ++j) a.rect(12 + j - 3, 1 + j, 7 - 2 * j, 1, 'b'); a.outline('#', true); a.rect(8, 8, 2, 2, 'K'); return { p: a.rows(), h: [9, 9] }; })();
+PT.rotate = (() => { const a = Art(19, 19); a.ring(9, 10, 7.5, 3, 'b', 0, 4.9); for (let j = 0; j < 5; ++j) a.rect(11 + j, 1 + j, 8 - 2 * j, 1, 'b'); a.outline(); a.rect(8, 9, 2, 2, 'K'); return { p: a.rows(), h: [9, 10] }; })();
 PT.wait = (() => { const a = Art(14, 20); a.rect(1, 1, 12, 2, 'n').rect(1, 17, 12, 2, 'n');
   for (let j = 0; j < 7; ++j) { a.rect(2 + j, 3 + j, 10 - 2 * j, 1, 'W'); a.rect(2 + j, 16 - j, 10 - 2 * j, 1, 'W'); }
   a.rect(6, 10, 2, 1, 'W'); a.outline(); for (let j = 1; j < 4; ++j) a.rect(2 + j + 1, 3 + j + 1, 8 - 2 * j, 1, 'Z'); a.rect(5, 14, 4, 2, 'Z').rect(4, 15, 6, 1, 'Z').rect(6, 10, 2, 4, 'Z');

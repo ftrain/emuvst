@@ -116,13 +116,19 @@ function map(list, x, y, w, h) {
     G.alpha(1);
     if (v.z < 3 && c2.n > 2) famLabels.push([f, cx, cy - rad * 0.7 - 6]);
   }
-  // kin lines
-  // faint threads from each genre to the template it was made from; the selected genre's kin drawn bright
-  G.alpha(0.16);
-  for (const g of list) if (g.parent) { const p = byName.get(String(g.parent).toUpperCase()); if (p) G.line(sx(g.nx), sy(g.ny), sx(p.nx), sy(p.ny), famCol(p.family)); }
-  G.alpha(1);
+  // threads only for the genre you point at or have picked: its parent and its kin, nothing else
+  // (all of them at once were a hairball)
+  const inMap = K.over(x, y + 28, w, h - 28);
+  const hov0 = inMap ? list.find(g => Math.abs(K.mouse.x - sx(g.nx)) < 5 && Math.abs(K.mouse.y - sy(g.ny)) < 5) : null;
+  const threads = (g, c, a) => {
+    if (!g) return; G.alpha(a);
+    const par = g.parent ? byName.get(String(g.parent).toUpperCase()) : null;
+    for (const k of kinOf(g)) G.line(sx(g.nx), sy(g.ny), sx(k.nx), sy(k.ny), k === par ? c : famCol(k.family));
+    G.alpha(1);
+  };
   const selG = byName.get(U.band.genre);
-  if (selG) { G.alpha(0.8); for (const k of kinOf(selG)) G.line(sx(selG.nx), sy(selG.ny), sx(k.nx), sy(k.ny), 'white'); G.alpha(1); }
+  threads(selG, 'white', 0.75);
+  if (hov0 && hov0 !== selG) threads(hov0, 'amber', 0.9);
   // the path being drawn, or the song's path
   const path = (U.band.path && U.band.path.length ? U.band.path : (M.song.band && M.song.band.path) || []).map(p => byName.get(String(p.genre || p).toUpperCase())).filter(Boolean);
   if (path.length > 1) G.poly(path.map(g => [sx(g.nx), sy(g.ny)]), 'amber', 2);

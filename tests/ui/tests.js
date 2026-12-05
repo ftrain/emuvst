@@ -355,6 +355,36 @@ module.exports = (H, assert) => {
     assert.strictEqual(K.lint.size, 0, 'text overflows:\n' + over.join('\n'));
     assert.strictEqual(K.tipless.size, 0, 'controls without a tooltip: ' + [...K.tipless].slice(0, 12).join(', '));
   };
+  // ------------------------------------------------------------------ the pixel rule: everything is drawn in logical pixels, through gfx
+  T['pixel lint: no raw canvas strokes outside gfx.js, nothing thinner than a logical pixel'] = async () => {
+    const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
+    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f))).filter(f => f.endsWith('.js') && !f.endsWith('gfx.js'));
+    const RAW = /\.(stroke|strokeRect|strokeText|lineTo|moveTo|arc|arcTo|ellipse|bezierCurveTo|quadraticCurveTo|fillRect|drawImage|getContext|createPattern)\(|lineWidth\s*=/;
+    const bad = [];
+    for (const f of files) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (RAW.test(l)) bad.push(path.basename(f) + ':' + (i + 1) + ' ' + l.trim().slice(0, 90)); });
+    assert.deepStrictEqual(bad, [], 'raw canvas drawing outside gfx.js:\n' + bad.join('\n'));
+    // and at run time: every page, every state, the context touched only by gfx; every line at least a logical pixel
+    const G = H.G, real = G.g, used = [];
+    G.g = new Proxy(real, { get(t, k) { if (typeof k === 'string' && /^(stroke|lineTo|moveTo|arc|fillRect|drawImage|fill|rect|beginPath)$/.test(k)) used.push(k); return t[k]; } });
+    const thin = []; const line0 = G.line, poly0 = G.poly, ring0 = G.ring;
+    G.line = (a, b, c2, d2, col, wd = 1) => { if (wd < 1) thin.push('line ' + wd); return line0(a, b, c2, d2, col, wd); };
+    G.poly = (pts, col, wd = 1, ...r) => { if (col && wd < 1) thin.push('poly ' + wd); return poly0(pts, col, wd, ...r); };
+    G.ring = (a, b, r2, col, wd = 1, ...r) => { if (wd < 1) thin.push('ring ' + wd); return ring0(a, b, r2, col, wd, ...r); };
+    try { for (const st of STATES) for (const p of V.pages) { st(); H.page(p.key); } U.table.view = 2; H.page('table'); U.table.view = 1; H.page('table'); }
+    finally { G.g = real; G.line = line0; G.poly = poly0; G.ring = ring0; }
+    assert.deepStrictEqual(used.filter(k => k !== 'restore'), [], 'drawing on the context from outside gfx: ' + used.slice(0, 10));
+    assert.deepStrictEqual(thin, [], 'lines thinner than a logical pixel: ' + thin.slice(0, 10));
+  };
+  // ------------------------------------------------------------------ no panel covers another's controls
+  T['layout lint: no panel is drawn over a control'] = async () => {
+    const panel0 = K.panel, panels = [];
+    K.panel = (x, y, w, h, title, o) => { panels.push({ x, y, w, h, title, at: K.hits.length, page: U.page }); return panel0(x, y, w, h, title, o); };
+    const over = [];
+    const check = () => { for (const p of panels) for (let i = 0; i < p.at; ++i) { const c = K.hits[i]; if (!c || c.layer || /^(pop\.|menu\.|page\.|trk\.|t\.|tr\.|k\d|kb\.)/.test(c.id) || (!c.click && !c.down)) continue; const ix = Math.min(c.x + c.w, p.x + p.w) - Math.max(c.x, p.x), iy = Math.min(c.y + c.h, p.y + p.h) - Math.max(c.y, p.y); if (ix > 1 && iy > 1) over.push(p.page + ': ' + c.id + ' under the panel ' + p.title); } panels.length = 0; };
+    try { for (const st of STATES) for (const p of V.pages) { st(); for (const v of p.key === 'table' ? [0, 1, 2] : [0]) { U.table.view = v; panels.length = 0; H.page(p.key); H.frames(1); check(); } } }
+    finally { K.panel = panel0; }
+    assert.deepStrictEqual([...new Set(over)], [], 'controls covered by a panel:\n' + [...new Set(over)].slice(0, 20).join('\n'));
+  };
   // ------------------------------------------------------------------ the integration: names, the library, the tables, the lanes
   T['samples are named: SOUND, SAMPLE and assigning use the instrument name'] = async () => {
     const t = trackOfMode(3); keys(t); U.pad = 0; H.page('sound');

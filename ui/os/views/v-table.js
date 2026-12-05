@@ -167,11 +167,11 @@ function draw(r) {
   strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
   const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + 60, vy = ty + 26, vh = c.y + c.h - 6 - vy;
-  K.seg('tb.view', lx, ty, 210, 20, { opts: VIEWS, get: () => T.view, set: v => { T.view = v; } });
+  K.seg('tb.view', lx, ty, 192, 20, { opts: VIEWS, get: () => T.view, set: v => { T.view = v; } });
   if (T.view === 0) {
-    const tb = K.flow(lx + 222, ty, 4);
-    K.seg('tb.tool', tb.take(96), ty, 96, 20, { opts: TOOLS, get: () => T.tool, set: v => { T.tool = v; } });
-    K.menuButton('tb.shape', tb.take(104) + 4, ty, 100, 20, { icon: 'plus', label: 'NEW WAVE', menuW: 150, tip: 'Replace the frame with a plain wave', items: () => Object.keys(SHAPES).map(n => ({ label: n, tip: 'Replace the frame with a ' + n.toLowerCase(), act: () => { set = editable(set); writeFrame(set, T.frame, Float32Array.from({ length: 256 }, (_, i) => SHAPES[n](i))); } })) });
+    const tb = K.flow(lx + 200, ty, 4);
+    K.seg('tb.tool', tb.take(84), ty, 84, 20, { opts: TOOLS, get: () => T.tool, set: v => { T.tool = v; } });
+    K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { icon: 'plus', label: 'NEW WAVE', menuW: 150, tip: 'Replace the frame with a plain wave', items: () => Object.keys(SHAPES).map(n => ({ label: n, tip: 'Replace the frame with a ' + n.toLowerCase(), act: () => { set = editable(set); writeFrame(set, T.frame, Float32Array.from({ length: 256 }, (_, i) => SHAPES[n](i))); } })) });
     tb.take(4);
     const op1 = (lab, tip, fn) => K.button('tb.op' + lab, tb.take(46), ty, 46, 20, { label: lab, tip, click: () => { set = editable(set); writeFrame(set, T.frame, fn(Float32Array.from(set.frames[T.frame]))); } });
     op1('NORM', 'Normalize: as loud as it can be, centred', f => { let m = 0, a = 0; f.forEach(v => { a += v; }); a /= 256; f.forEach((v, i) => { f[i] = v - a; m = Math.max(m, Math.abs(f[i])); }); return m ? f.map(v => v / m) : f; });
@@ -181,7 +181,7 @@ function draw(r) {
     harmonics(set, lx, vy + vh - 78, lw, 78);
   } else if (T.view === 1) waterfall(set, d, op, plays, live, lx, vy, lw, vh);
   else {
-    K.button('tb.reset', lx + 222, ty, 110, 20, { icon: 'rotate16', iconSize: 16, label: 'SQUARE ON', tip: 'Turn the cube back to the way it started', click: () => { T.rot = { yaw: -0.65, pitch: 0.42 }; } });
+    K.button('tb.reset', lx + 200, ty, 110, 20, { icon: 'rotate16', iconSize: 16, label: 'SQUARE ON', tip: 'Turn the cube back to the way it started', click: () => { T.rot = { yaw: -0.65, pitch: 0.42 }; } });
     cube(set, d, op, plays, live, lx, vy, lw, vh);
   }
   position(set, d, op, plays, live, lx + lw + 10, ty, rw, 150);
