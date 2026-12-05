@@ -151,6 +151,9 @@ Json chordToJson(const std::string& token, int beats); // an old token ('ii7', '
 // upper notes (smooth voice leading) or, with none, in close position from the inversion. out[0] is the bass.
 int spellChord(const Chord& c, const int* prev, int nprev, int low, int* out); // out: room for 7
 
+// a track's follow: OFF, DEGREE (in the scale; the default), SEMITONE (the riff's shape), CHORD TONES (each note to the nearest)
+enum FollowMode { FOLLOW_OFF, FOLLOW_DEGREE, FOLLOW_SEMITONE, FOLLOW_TONES };
+extern const char* const FOLLOW_NAMES[4];
 struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1; };
 constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 
@@ -178,7 +181,7 @@ struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std:
 // by sections; chord sequences
 struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
 struct Section { int scene = 0, bars = 1, repeat = 1; };
-struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; };
+struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
 
 struct Track {
     std::string name;
@@ -199,6 +202,7 @@ struct Track {
     std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
     int nInserts = 0;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
+    int follow = 1;   // how the notes follow the chords (FOLLOW_NAMES): written against the scene's home chord, moved as it changes
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
@@ -243,6 +247,15 @@ Song songFromJson(const Json& j);
 Json migrateSong(const Json& j);
 // The chord under a scene, beats into it (the scene's sequence looped; the key's tonic chord when there is none)
 Chord chordAt(const Song& s, int scene, double beat);
+// The home chord the scene's patterns are written against: its sequence's `home` (kept when its chords are edited), else its first
+Chord homeChord(const Song& s, int scene);
+// A note written against `home` as it sounds under `ch` (FollowMode), and back (-1 when no written note sounds as n)
+int followTrack(const Song& s, int n, const Chord& ch, const Chord& home, int how);
+int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int how);
+// Song version 3: every pitched track that can follows the chords: its notes written against each scene's home chord
+// (the inverse of what sounds), follow DEGREE; a track whose notes cannot (a pattern heard under chords that would need
+// it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
+Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
 // Points every TABLE operator at its set: the song's own by name, then the ROM, then the ROM's first.
 void resolveTables(Song& s, const TableRom* rom);

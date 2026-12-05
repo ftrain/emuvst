@@ -115,7 +115,7 @@ Json Studio::recordLane(int t, int p, const Json& dst, const Json& vals, const J
     Json lane = Json::object();
     lane.set("dst", dst);
     Json v = Json::array();
-    const int len = std::clamp(pat["len"].integer(16), 1, 256);
+    const int len = std::clamp(pat["len"].integer(16), 1, 1024);
     for (int i = 0; i < len; ++i) v.push(vals[size_t(i)].isNumber() ? std::clamp(vals[size_t(i)].integer(-1), -1, 127) : -1);
     lane.set("vals", v);
     const std::string pl = play.str("LOOP");

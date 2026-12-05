@@ -11,8 +11,9 @@
 
 namespace s88 {
 
-const char* const LANE_DST_NAMES[LD_COUNT] = { "", "level", "pan", "cutoff", "res", "drive", "env", "decay", "age", "sendA", "sendB",
-                                               "sendC", "tableX", "tableY", "tableZ", "fm", "bend", "vowel", "velocity", "mangle" };
+// as the screen's schema names them (ui/os/doc/schema.js S.LANE.DSTS); a mangle's parameter is 'MANGLE <index> <param id>'
+const char* const LANE_DST_NAMES[LD_COUNT] = { "", "LEVEL", "PAN", "CUTOFF", "RESONANCE", "DRIVE", "ENV", "DECAY", "AGE", "SEND A", "SEND B",
+                                               "SEND C", "TABLE X", "TABLE Y", "TABLE Z", "FM AMOUNT", "BEND", "VOWEL", "VELOCITY", "MANGLE" };
 
 int laneValue(const LaneDef& l, int local, int pass, int len) {
     const int n = std::min(len, int(l.vals.size()));
@@ -39,6 +40,15 @@ int Song::sectionAt(long bar, long& into) const {
 int Song::sceneIndex(const std::string& id) const {
     for (size_t i = 0; i < scenes.size(); ++i) if (scenes[i].id == id) return int(i);
     return -1;
+}
+
+Chord homeChord(const Song& s, int scene) {
+    const ChordSeq* q = nullptr;
+    if (scene >= 0 && scene < int(s.scenes.size()) && s.scenes[size_t(scene)].prog >= 0 && s.scenes[size_t(scene)].prog < int(s.progs.size()))
+        q = &s.progs[size_t(s.scenes[size_t(scene)].prog)];
+    else if (!s.progs.empty()) q = &s.progs[0];
+    if (q != nullptr && q->hasHome) return q->home;
+    return chordAt(s, scene, 0);
 }
 
 Chord chordAt(const Song& s, int scene, double beat) {
@@ -75,7 +85,6 @@ void erase(Json& o, const char* key) {
     auto& m = o.members();
     m.erase(std::remove_if(m.begin(), m.end(), [&](const auto& kv) { return kv.first == key; }), m.end());
 }
-const char* const COLORS[8] = { "RED", "ORANGE", "YELLOW", "GREEN", "TEAL", "SKY", "PURPLE", "PINK" };
 // version 2's lane destinations (M.LANE_DSTS), as version 3's
 const int OLD_LANE[15] = { LD_NONE, LD_CUTOFF, LD_RES, LD_DRIVE, LD_TABLEX, LD_FM, LD_BEND, LD_VOWEL, LD_AGE, LD_PAN, LD_SENDA, LD_SENDB, LD_SENDC, LD_TABLEY, LD_TABLEZ };
 
@@ -130,6 +139,7 @@ Json migrateSong(const Json& in) {
             t.set("inserts", ins);
         }
         erase(t, "insert");
+        if (!t["follow"].isString()) t.set("follow", "OFF"); // written as they sound: an older song's notes do not move with the chords
         const Json mangles = t["mangles"].isArray() ? t["mangles"] : arr();
         if (!t["patterns"].isArray() || t["patterns"].size() == 0) { // (a track without patterns had its mangles play over an empty one)
             Json pats = arr(), p = obj();
@@ -148,7 +158,10 @@ Json migrateSong(const Json& in) {
                     if (l.isObject() && d > 0 && d < 15) {
                         Json x = obj();
                         x.set("dst", LANE_DST_NAMES[OLD_LANE[d]]);
-                        x.set("vals", l["vals"].isArray() ? l["vals"] : arr());
+                        Json vals = arr();
+                        const int len = std::clamp(p["len"].integer(16), 1, 1024);
+                        for (int i = 0; i < len; ++i) vals.push(l["vals"][size_t(i)].isNumber() ? l["vals"][size_t(i)].integer(-1) : -1);
+                        x.set("vals", vals);
                         x.set("play", "LOOP");
                         x.set("on", 1);
                         lanes.push(x);
@@ -186,7 +199,7 @@ Json migrateSong(const Json& in) {
         auto it = progIds.find(k);
         if (it != progIds.end()) return it->second;
         char id[16];
-        std::snprintf(id, sizeof id, "P%d", int(progIds.size()) + 1);
+        std::snprintf(id, sizeof id, "p%d", int(progIds.size()) + 1);
         Json q = obj();
         q.set("id", id);
         std::string name = "CHORDS";
@@ -215,19 +228,22 @@ Json migrateSong(const Json& in) {
     std::vector<std::vector<int>> scenePats;
     std::vector<std::string> sceneProg;
     auto trackCur = [&](int t) { return std::max(0, (*tracks)[size_t(t)]["cur"].integer(0)); };
+    auto nPats = [&](int t) { return int((*tracks)[size_t(t)]["patterns"].size()); };
     for (const auto& sc : j["scenes"].items()) {
         if (!sc.isObject()) continue;
         std::vector<int> pats(size_t(nt), -1);
-        for (int t = 0; t < nt; ++t) {
-            const bool off = sc["on"][size_t(t)].isNumber() && sc["on"][size_t(t)].integer(1) == 0;
-            pats[size_t(t)] = off ? -1 : sc["pats"][size_t(t)].isNumber() ? std::max(0, sc["pats"][size_t(t)].integer(0)) : trackCur(t);
+        for (int t = 0; t < nt; ++t) { // (as the screen's schema does: off rests; a pattern missing or out of range is the first)
+            const Json& pj = sc["pats"].isArray() ? sc["pats"][size_t(t)] : (*tracks)[size_t(t)]["cur"];
+            const bool off = sc["on"].isArray() && sc["on"][size_t(t)].isNumber() && sc["on"][size_t(t)].integer(1) == 0;
+            const int p = pj.isNumber() ? pj.integer(-1) : -1;
+            pats[size_t(t)] = off ? -1 : p < 0 || p >= nPats(t) ? 0 : p;
         }
         Json x = obj();
         char id[16];
-        std::snprintf(id, sizeof id, "S%d", int(scenes.size()) + 1);
+        std::snprintf(id, sizeof id, "s%d", int(scenes.size()) + 1);
         x.set("id", id);
-        x.set("name", sc["name"].str(std::string("SCENE ") + std::to_string(scenes.size() + 1)));
-        x.set("color", sc["color"].str(COLORS[scenes.size() % 8]));
+        x.set("name", sc["name"].str(std::string("SCENE ") + std::to_string(scenes.size() + 1)).substr(0, 16));
+        x.set("color", sc["color"].str("t" + std::to_string(scenes.size() % 8)));
         Json pj = arr();
         for (int p : pats) pj.push(p);
         x.set("pats", pj);
@@ -249,16 +265,15 @@ Json migrateSong(const Json& in) {
     std::sort(cuts.begin(), cuts.end());
     cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
     Json sections = arr();
-    auto sceneFor = [&](const std::vector<int>& pats, const std::string& pid, const char* base) {
-        for (size_t i = 0; i < scenePats.size(); ++i) if (scenePats[i] == pats && sceneProg[i] == pid) return scenes[i]["id"].str();
+    const size_t nOld = scenes.size();
+    auto sceneFor = [&](const std::vector<int>& pats, const std::string& pid) { // the same run (among the new scenes) is one scene
+        for (size_t i = nOld; i < scenePats.size(); ++i) if (scenePats[i] == pats && sceneProg[i] == pid) return scenes[i]["id"].str();
         Json x = obj();
         char id[16];
-        std::snprintf(id, sizeof id, "S%d", int(scenes.size()) + 1);
+        std::snprintf(id, sizeof id, "s%d", int(scenes.size()) + 1);
         x.set("id", id);
-        int nth = 1;
-        for (const auto& s : scenes.items()) if (s["name"].str("").rfind(base, 0) == 0) ++nth;
-        x.set("name", std::string(base) + " " + std::to_string(nth));
-        x.set("color", COLORS[scenes.size() % 8]);
+        x.set("name", std::string("PART ") + char('A' + (scenes.size() - nOld) % 26));
+        x.set("color", "t" + std::to_string(scenes.size() % 8));
         Json pj = arr();
         for (int p : pats) pj.push(p);
         x.set("pats", pj);
@@ -275,32 +290,29 @@ Json migrateSong(const Json& in) {
             for (int t = 0; t < nt; ++t)
                 for (const auto& c : clips) if (c.t == t && b0 >= c.bar && b0 < c.bar + c.len) { pats[size_t(t)] = std::max(0, c.p); break; }
             Json s = obj();
-            s.set("scene", sceneFor(pats, progFor(b0), "PART"));
+            s.set("scene", sceneFor(pats, progFor(b0)));
             s.set("bars", b1 - b0);
             sections.push(s);
         }
-    } else { // no arrangement: the patterns playing, as one scene, for the longest of them
+    } else { // no arrangement: the patterns playing, one section as long as the old loop
         std::vector<int> pats(size_t(nt), -1);
-        int bars = 1;
-        for (int t = 0; t < nt; ++t) {
-            const Json& tr = (*tracks)[size_t(t)];
-            pats[size_t(t)] = trackCur(t);
-            const Json& p = tr["patterns"][size_t(trackCur(t))];
-            const double D = DIV_STEPS[std::clamp(tr["div"].integer(1), 0, 4)];
-            bars = std::max(bars, int(std::ceil(std::clamp(p["len"].num(16), 1.0, 256.0) * D / 16 - 1e-9)));
-        }
+        for (int t = 0; t < nt; ++t) pats[size_t(t)] = trackCur(t);
+        const Json& loop = j["loop"];
+        const int bars = loop.isArray() ? loop[1].integer(8) - loop[0].integer(0) : 8;
         Json s = obj();
-        s.set("scene", sceneFor(pats, progFor(0), "MAIN"));
-        s.set("bars", std::min(bars, 64));
+        s.set("scene", sceneFor(pats, progFor(0)));
+        s.set("bars", std::clamp(bars, 1, 1024));
         sections.push(s);
+    }
+    { // the scene the screen shows: the old current one, else the first new one
+        const int cs = j["curScene"].integer(-1);
+        j.set("curScene", cs >= 0 && cs < int(nOld) ? cs : nOld < scenes.size() ? int(nOld) : 0);
     }
     j.set("scenes", scenes);
     j.set("sections", sections);
     j.set("progs", progs);
     erase(j, "clips");
     erase(j, "loop");
-    erase(j, "prog");
-    erase(j, "curScene");
     j.set("v", 3);
     return j;
 }

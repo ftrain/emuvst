@@ -179,19 +179,30 @@ bool laneDstFrom(const Json& d, const std::vector<MangleDef>& mangles, LaneDef& 
     if (d.isObject()) return mangleParam(d["mangle"].integer(-1), d["param"], d["param"].str(""));
     if (d.isNumber()) { const int k = d.integer(0); if (k <= LD_NONE || k >= LD_MANGLE) return false; l.dst = k; return true; }
     const std::string n = d.str("");
+    // 'MANGLE <index> <param id>' (the screen's), or 'm<index>.<param id>'
+    if (n.rfind("MANGLE ", 0) == 0) {
+        const size_t sp = n.find(' ', 7);
+        if (sp == std::string::npos) return false;
+        return mangleParam(std::atoi(n.c_str() + 7), Json(), n.substr(sp + 1));
+    }
     if (n.size() > 1 && n[0] == 'm' && std::isdigit((unsigned char)n[1])) {
         const size_t dot = n.find('.');
         if (dot == std::string::npos) return false;
         return mangleParam(std::atoi(n.c_str() + 1), Json(), n.substr(dot + 1));
     }
-    for (int k = 1; k < LD_MANGLE; ++k) if (n == LANE_DST_NAMES[k]) { l.dst = k; return true; }
+    // a name as the screen writes it ('CUTOFF', 'SEND A'), in any case, spaces or none ('sendA', 'cutoff')
+    auto squash = [](std::string x) { std::string o; for (char c : x) if (c != ' ' && c != '_') o += char(std::toupper((unsigned char)c)); return o; };
+    const std::string q = squash(n);
+    for (int k = 1; k < LD_MANGLE; ++k) if (q == squash(LANE_DST_NAMES[k])) { l.dst = k; return true; }
+    if (q == "RES") { l.dst = LD_RES; return true; }
+    if (q == "FM") { l.dst = LD_FM; return true; }
     return false;
 }
 
 Pattern patternFrom(const Json& j, int key, const std::string& scale) {
     Pattern p;
     p.name = j["name"].str("A");
-    p.len = std::clamp(inum(j, "len", 16), 1, 256);
+    p.len = std::clamp(inum(j, "len", 16), 1, 1024); // (a band section of 64 bars at most)
     for (const auto& n : j["notes"].items()) {
         NoteEv e = noteFrom(n);
         if (e.s >= 0 && e.s < p.len && p.notes.size() < 4096) p.notes.push_back(e);
@@ -390,6 +401,13 @@ Song songFromJson(const Json& j0) {
         if (tj["inserts"].isArray()) for (const auto& ins : tj["inserts"].items()) insertFrom(ins);
         else if (tj["insert"].isObject() && insertTypeIndex(tj["insert"]["type"].str("OFF")) != INS_OFF) insertFrom(tj["insert"]);
         tr.decay = num(tj, "decay", 50);
+        {
+            const Json& f = tj["follow"];
+            tr.follow = FOLLOW_DEGREE;
+            if (f.isString()) { for (int k = 0; k < 4; ++k) if (f.str() == FOLLOW_NAMES[k]) tr.follow = k; }
+            else if (f.isNumber()) tr.follow = std::clamp(f.integer(1), 0, 3);
+            if (tr.mode == MODE_DRUMS) tr.follow = FOLLOW_OFF; // drums never follow
+        }
         tr.baseGlide = tr.patch.glide;
         tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
         for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
@@ -431,6 +449,8 @@ Song songFromJson(const Json& j0) {
             cs.beats.push_back(beats);
             cs.total += beats;
         }
+        double hb = 0;
+        if (q["home"].isObject() && chordFromJson(q["home"], s.key, s.scale, cs.home, hb)) cs.hasHome = true;
         s.progs.push_back(std::move(cs));
     }
     // scenes, and the sections that place them

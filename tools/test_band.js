@@ -28,11 +28,7 @@ function analyse(song) {
   const who = song.band.members.map((t, m) => [t, m]).concat((song.band.added || []).map(a => [a.track, ['drums', 'bass', 'keys', 'lead'].indexOf(a.role)]));
   who.forEach(([t, m]) => {
     if (t < 0) return;
-    song.clips.filter(c => c.t === t).forEach(c => {
-      const pat = song.tracks[t].patterns[c.p];
-      const startStep = (g.meter === '34' ? c.bar * 16 / 12 : c.bar) * N, steps = (g.meter === '34' ? c.len * 16 / 12 : c.len) * N;
-      for (let o = 0; o < steps; o += pat.len) pat.notes.forEach(n => { if (o + n.s < steps) per[m].push({ ...n, s: startStep + o + n.s, t }); });
-    });
+    band.flatten(song, t).forEach((ns, bar) => (ns || []).forEach(n => per[m].push({ ...n, s: bar * N + n.s, t }))); // (as they sound)
   });
   const res = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, silent: [] };
   const chordPcs = band.chordInfo(song);
@@ -67,15 +63,16 @@ for (const { name, family } of band.genres()) {
   for (let m = 0; m < 4; ++m) { const s = band.soundFor(g, m); if (!(m ? patchNames : kitNames).has(s)) unmapped.set(s, (unmapped.get(s) || []).concat(name)); }
   for (let seed = 1; seed <= SEEDS; ++seed) {
     let song;
-    try { song = band.build(null, { genre: name, seed: seed * 7919 }); } catch (e) { total.fail++; problems.push(name + ' seed ' + seed + ': ' + e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
+    try { song = band.build(null, { genre: name, seed: seed * 7919, literal: !!process.env.LITERAL }); } catch (e) { total.fail++; problems.push(name + ' seed ' + seed + ': ' + e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
     const r = analyse(song);
     const f = fam[family] = fam[family] || { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0 };
     for (const k of ['notes', 'out', 'beatNotes', 'clash', 'range']) { f[k] += r[k]; total[k] += r[k]; }
     f.songs++; total.songs++;
     if (r.silent.length) { f.silent++; total.silent++; problems.push(name + ' seed ' + seed + ': silent members ' + r.silent.join(',')); }
     if (r.range) problems.push(name + ' seed ' + seed + ': ' + r.range + ' notes out of range');
-    const L = song.band.lift, PL = song.prog.lift; // the last-chorus lift is the chord track's key change too
-    if (L ? !(PL && PL.length === 1 && PL[0].semis === L.by) : PL) problems.push(name + ' seed ' + seed + ': the lift is not in song.prog.lift');
+    const L = song.band.lift, lifted = (song.progs || []).some(p => p.chords.some(c => c.tr)); // the last-chorus lift is the chords' too
+    if (L ? !(song.progs || []).some(p => p.chords.every(c => c.tr === L.by)) : lifted) problems.push(name + ' seed ' + seed + ': the lift is not a lifted chord sequence');
+    if (song.v !== 3 || song.clips || !song.sections.length || !song.scenes.length) problems.push(name + ' seed ' + seed + ': not a version 3 song');
   }
 }
 const pct = (a, b) => b ? (100 * a / b).toFixed(2) + '%' : '-';
@@ -115,7 +112,7 @@ for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALT
   for (const [role, from] of [['drums', 'TRIP HOP'], ['drums', 'TECHNO'], ['drums', 'BOOM BAP'], ['drums', 'DRUM+BASS'], ['drums', 'AFROBEAT'], ['bass', 'DUB'], ['bass', 'HOUSE'], ['keys', 'JAZZ'], ['lead', 'FUNK']]) {
     try {
       const s = band.addMember(s0, { role, genre: from, seed: 5 }), t = s.tracks.length - 1, r = analyse(s);
-      const notes = s.clips.filter(c => c.t === t).length;
+      const notes = s.sections.filter(sec => { const sc = s.scenes.find(x => x.id === sec.scene); return sc && sc.pats[t] >= 0; }).length;
       if (!notes) problems.push('addMember ' + base + ' + ' + role + ' from ' + from + ': nothing played');
       flows.push(base + '+' + from + ' ' + role + ': ' + pct(r.out, r.notes) + ' out, ' + pct(r.clash, r.beatNotes) + ' clash');
       total.notes += r.notes; total.out += r.out; total.beatNotes += r.beatNotes; total.clash += r.clash;
@@ -125,13 +122,29 @@ for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALT
 for (const p of [['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], ['GREGORIAN', 'AMBIENT', 'TRIP HOP'], ['BLUES', 'FUNK', 'DISCO', 'HOUSE'], ['WALTZ', 'JAZZ', 'BOSSA'], ['PUNK', 'METAL', 'DRUM+BASS']]) {
   try {
     const s = band.buildPath(null, { genres: p, seed: 4 });
-    const ab = b => s.band.meter === '34' ? Math.floor(b * 3 / 4) : b;
-    const empty = s.band.form.filter(f => !s.clips.some(c => c.bar <= ab(f.start) && c.bar + c.len > ab(f.start)));
+    const empty = s.sections.filter(sec => { const sc = s.scenes.find(x => x.id === sec.scene); return !sc || sc.pats.every(p => p < 0); });
     flows.push('path ' + p.join('>') + ': ' + s.tracks.length + ' tracks, ' + s.band.bars + ' bars' + (empty.length ? ', SILENT SECTIONS ' + empty.length : ''));
     if (empty.length) problems.push('path ' + p.join('>') + ': silent sections');
   } catch (e) { total.fail++; problems.push('path ' + p.join('>') + ': ' + e.message); }
 }
 console.log('flows (addMember, buildPath):\n  ' + flows.join('\n  '));
+
+// build replaces the song: ACID HOUSE over RIVER keeps nothing of RIVER (its tracks, sounds, effects, chords)
+{
+  const river = JSON.parse(fs.readFileSync(path.join(ROOT, 'ui/songs/river.json')));
+  const s = band.build(river, { genre: 'ACID HOUSE', seed: 7 });
+  const rPatches = new Set([].concat(...river.tracks.map(t => [JSON.stringify(t.patch)].concat((t.kit || []).map(k => JSON.stringify(k))))));
+  const kept = [];
+  s.tracks.forEach(t => { if (rPatches.has(JSON.stringify(t.patch))) kept.push(t.name + "'s patch"); if ((t.lyric || '') && river.tracks.some(r => r.lyric === t.lyric)) kept.push(t.name + "'s lyric"); });
+  if (JSON.stringify(s.fx) === JSON.stringify(river.fx)) kept.push('the effects');
+  if (s.bpm === river.bpm && s.key === river.key) kept.push('tempo and key');
+  if (s.tracks.length !== s.band.members.filter(m => m >= 0).length) kept.push(s.tracks.length + ' tracks for a band of ' + s.band.members.filter(m => m >= 0).length);
+  if (!/^ACID HOUSE/.test(s.name)) kept.push('the name ' + s.name);
+  const t303 = s.tracks.find(t => t.patch && /303/.test(t.patch.name));
+  if (!t303) kept.push('no 303');
+  console.log('ACID HOUSE over RIVER: ' + s.name + ', ' + s.tracks.map(t => t.name + '=' + (t.patch ? t.patch.name : '?') + (t.inserts.length ? '+' + t.inserts.map(i => i.type).join('+') : '')).join(', ') + '; fx ' + s.fx.map(f => f.type).join(', ') + (kept.length ? '; KEPT: ' + kept.join(', ') : '; nothing of RIVER kept'));
+  if (kept.length) problems.push('build over RIVER kept: ' + kept.join(', '));
+}
 const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 

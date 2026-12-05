@@ -64,6 +64,7 @@ struct MangleCtx {
     double bpm = 120;
     Chord chord, next;  // the chord track at the bar's first beat, and at the next bar's
     Chord beat[4];      // the chord track at each beat of the bar (it changes at beat resolution)
+    Chord home;         // the scene's home chord: its sequence's first (what the patterns are written against)
     const std::vector<MangleDef>* mangles = nullptr; // the list that runs: the pattern's (or, live, the one playing)
     int scene = -1;     // the scene whose chords these are, and the bar into it
     long sceneBar = 0;

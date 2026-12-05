@@ -59,23 +59,25 @@ M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
   'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z'];
 M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z']; // version 2's single lane
-// Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids, or a mangle's
-// parameter: 'm<index>.<param id>' or {mangle: index, param: id}. A perform parameter's lane writes the value (0..127 over
+// Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids (as the screen's
+// schema names them, S.LANE.DSTS), or a mangle's parameter: 'MANGLE <index> <param id>' ('MANGLE 0 hits'). A perform parameter's lane writes the value (0..127 over
 // its range; a perform move shifts it from there); TABLE X/Y/Z, FM, BEND and VOWEL move the voice about its own; VELOCITY
 // sets the velocity of the notes on its steps (before the mangles); a mangle's parameter takes the value where the bar starts.
 M.LANES = [
-  { id: 'level', name: 'LEVEL', perform: 'LEVEL' }, { id: 'pan', name: 'PAN', perform: 'PAN' }, { id: 'cutoff', name: 'CUTOFF', perform: 'CUTOFF' },
-  { id: 'res', name: 'RESONANCE', perform: 'RES' }, { id: 'drive', name: 'DRIVE', perform: 'DRIVE' }, { id: 'env', name: 'ENV', perform: 'ENV' },
-  { id: 'decay', name: 'DECAY', perform: 'DECAY' }, { id: 'age', name: 'AGE', perform: 'AGE' }, { id: 'sendA', name: 'SEND A', perform: 'SENDA' },
-  { id: 'sendB', name: 'SEND B', perform: 'SENDB' }, { id: 'sendC', name: 'SEND C', perform: 'SENDC' }, { id: 'tableX', name: 'TABLE X' },
-  { id: 'tableY', name: 'TABLE Y' }, { id: 'tableZ', name: 'TABLE Z' }, { id: 'fm', name: 'FM AMOUNT' }, { id: 'bend', name: 'BEND' },
-  { id: 'vowel', name: 'VOWEL' }, { id: 'velocity', name: 'VELOCITY' },
+  { id: 'VELOCITY' }, { id: 'LEVEL', perform: 'LEVEL' }, { id: 'PAN', perform: 'PAN' }, { id: 'CUTOFF', perform: 'CUTOFF' },
+  { id: 'RESONANCE', perform: 'RES' }, { id: 'DRIVE', perform: 'DRIVE' }, { id: 'ENV', perform: 'ENV' }, { id: 'DECAY', perform: 'DECAY' },
+  { id: 'AGE', perform: 'AGE' }, { id: 'SEND A', perform: 'SENDA' }, { id: 'SEND B', perform: 'SENDB' }, { id: 'SEND C', perform: 'SENDC' },
+  { id: 'TABLE X' }, { id: 'TABLE Y' }, { id: 'TABLE Z' }, { id: 'FM AMOUNT' }, { id: 'BEND' }, { id: 'VOWEL' },
 ];
+// track.follow: how a pitched track's notes (written against the scene's home chord, prog.home or its first chord) move as the
+// chords change, after the pattern's mangles: OFF | DEGREE (the default) | SEMITONE | CHORD TONES; drums never follow, nor a
+// pattern whose own mangles read the chord track (FOLLOW, PROGRESSION, THEME)
+M.FOLLOW_MODES = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
 M.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG']; // every pass; the first pass after launch, then its last value; forward, then back
 M.MOTION_PLAY = ['ONCE', 'LOOP', 'PINGPONG']; // M.motion's
-M.laneDstId = (d) => typeof d === 'object' && d ? 'm' + d.mangle + '.' + d.param : String(d);
-// v2's single lane as v3's lanes (the engine's migration, src/stellate88/Song3.cpp)
-M.LANE_FROM_V2 = [null, 'cutoff', 'res', 'drive', 'tableX', 'fm', 'bend', 'vowel', 'age', 'pan', 'sendA', 'sendB', 'sendC', 'tableY', 'tableZ'];
+M.laneDstId = (d) => typeof d === 'object' && d ? 'MANGLE ' + d.mangle + ' ' + d.param : String(d);
+// v2's single lane as v3's lanes (the engine's migration, src/stellate88/Song3.cpp, and the screen's schema)
+M.LANE_FROM_V2 = [null, 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
 // a lane's value at a step in a pass (-1 none), as the engine plays it
 M.laneValue = (lane, local, pass, len) => {
   const n = Math.min(len, (lane.vals || []).length); if (n <= 0) return -1; local %= n;
@@ -538,19 +540,23 @@ M.lyricWords = s => (s || '').trim().split(/\s+/).filter(Boolean);
 // ======================================================================= song
 const note = ([s, n, l, v, p, c, r, o, g, a]) => ({ s, n, l: l || 1, v: v || 100, p: p == null ? 100 : p, c: c || 0, r: r || 1, o: o || 0, g: g || 0, a: a || 0 });
 M.note = o => Object.assign({ s: 0, n: 60, l: 1, v: 100, p: 100, c: 0, r: 1, o: 0, g: 0, a: 0 }, o);
-M.pattern = (name, len, notes, lane) => ({ name, len, notes: notes.map(note), lane: lane || { dst: 0, vals: Array(len).fill(-1) } });
+// song v3: a pattern carries its mangles and lanes (an old single lane {dst: index, vals} is taken as one lane)
+M.pattern = (name, len, notes, lanes) => ({ name, len, notes: notes.map(note), mangles: [],
+  lanes: Array.isArray(lanes) ? lanes : lanes && lanes.dst ? [{ dst: M.LANE_FROM_V2[lanes.dst] || 'CUTOFF', vals: lanes.vals, play: 'LOOP', on: 1 }] : [] });
 M.newPattern = (name, len = 16) => M.pattern(name, len, []);
 M.COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
 M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i % 8], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
   sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: Math.min(16, i + 1),
-  inserts: [], mangles: [], decay: 50 }, o);
+  inserts: [], follow: 'DEGREE', decay: 50 }, o);
 M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-// Song defaults for version 2 (section 1 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong()
-M.SONG_DEFAULTS = () => ({ v: 2, prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 });
-M.initSong = (n = 8) => Object.assign({ name: 'NEW SONG', id: M.newId(), bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
-  tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)), clips: [], loop: [0, 8], scenes: [],
-  fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0 }] },
-  M.SONG_DEFAULTS());
+// Song defaults (sections 1 and 11 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong(): version 3, a scene
+// of every track's first pattern placed once for four bars, a chord sequence of the key's tonic under it
+M.SONG_DEFAULTS = () => ({ v: 3, progs: [], sections: [], perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 });
+M.initSong = (n = 8) => Object.assign(M.SONG_DEFAULTS(), { name: 'NEW SONG', id: M.newId(), bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
+  tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)),
+  scenes: [{ id: 'S1', name: 'A', color: 'GREEN', pats: Array(n).fill(0), prog: 'P1' }], sections: [{ scene: 'S1', bars: 4 }],
+  progs: [{ id: 'P1', name: 'CHORDS', chords: [{ deg: 'i', q: 'MIN', beats: 16 }], home: { deg: 'i', q: 'MIN', beats: 16 } }],
+  fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0 }] });
 // Version 1 songs (no v) to version 2, in place: LEGATO tracks, echo divisions, a free echo synced, and the new fields
 M.migrateSong = song => {
   if (!song || !song.tracks) return song;
@@ -571,7 +577,7 @@ M.migrateSong = song => {
       f.sync = 1; f.div = best;
     }
   });
-  const d = M.SONG_DEFAULTS();
+  const d = { prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 }; // (version 2's)
   for (const k of Object.keys(d)) if (song[k] == null) song[k] = d[k];
   if (!song.id) song.id = M.newId();
   song.v = 2;

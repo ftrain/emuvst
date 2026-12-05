@@ -1,4 +1,5 @@
 #include "Mangles.h"
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -261,6 +262,53 @@ int followNote(const MangleCtx& c, int n, int how, float t = 0) { // how 0 DEGRE
     return n + near6(ch.root - lift - c.song->key) + lift;
 }
 
+// the scale degree a chord's root is on (before its lift), wrapped to the nearest; whether it is in the scale
+int rootDegree(const Song& s, const Chord& ch, bool& in) {
+    const Scale sc { s.key, &scaleSteps(s.scale) };
+    int r0 = 0, rem = 0;
+    const int g = sc.degOf(pmod(ch.root - ch.lift, 12) + 60, rem) - sc.degOf(s.key + 60, r0);
+    in = rem == 0;
+    const int L = sc.len(), d = pmod(g, L);
+    return d > L / 2 ? d - L : d;
+}
+} // namespace
+
+const char* const FOLLOW_NAMES[4] = { "OFF", "DEGREE", "SEMITONE", "CHORD TONES" };
+
+int followTrack(const Song& s, int n, const Chord& ch, const Chord& home, int how) {
+    if (how == FOLLOW_OFF) return n;
+    const int liftD = ch.lift - home.lift;
+    const int semis = near6(pmod(ch.root - ch.lift, 12) - pmod(home.root - home.lift, 12));
+    if (how == FOLLOW_TONES) { // the nearest tone of the chord (the lower when two are as near)
+        for (int d = 0; d < 7; ++d)
+            for (int sg : { -1, 1 }) {
+                const int m = n + sg * d, pc = pmod(m - ch.root, 12);
+                for (int k = 0; k < ch.n; ++k) if (pmod(ch.tones[k], 12) == pc) return m;
+            }
+        return n;
+    }
+    if (how == FOLLOW_DEGREE) {
+        bool ia = true, ib = true;
+        const int a = rootDegree(s, ch, ia), b = rootDegree(s, home, ib);
+        if (ia && ib) return Scale { s.key, &scaleSteps(s.scale) }.shift(n, a - b) + liftD;
+    }
+    return n + semis + liftD;
+}
+
+int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int how) {
+    if (how == FOLLOW_OFF) return n;
+    if (how == FOLLOW_TONES) return followTrack(s, n, ch, home, how) == n ? n : -1;
+    const int liftD = ch.lift - home.lift;
+    int w = n - liftD - near6(pmod(ch.root - ch.lift, 12) - pmod(home.root - home.lift, 12));
+    if (how == FOLLOW_DEGREE) {
+        bool ia = true, ib = true;
+        const int a = rootDegree(s, ch, ia), b = rootDegree(s, home, ib);
+        if (ia && ib) w = Scale { s.key, &scaleSteps(s.scale) }.shift(n - liftD, b - a);
+    }
+    return w >= 0 && w <= 127 && followTrack(s, w, ch, home, how) == n ? w : -1;
+}
+
+namespace {
 // ---------------------------------------------------------------------- lanes: "Kx...x...Hx.x." per lane letter
 void lanes(const MangleCtx& c, const std::string& text, const float* map, float vel, NoteList& out, long g0) {
     static const char LETTERS[] = "KSCHOTRB";
@@ -841,6 +889,7 @@ uint32_t stageSalt(const MangleCtx& c, int si) { return hash32(c.song->seed, uin
 
 // ====================================================================== bars, live, bake
 void chordsForBar(const Song& s, int scene, long sceneBar, MangleCtx& c) {
+    c.home = homeChord(s, scene);
     c.scene = scene;
     c.sceneBar = sceneBar;
     for (int b = 0; b < 4; ++b) c.beat[b] = chordAt(s, scene, double(sceneBar) * 4 + b);
@@ -930,6 +979,15 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
         if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryOut.add(x); }
     if (c.pattern == nullptr && c.nLive == 0) return; // a rest: no pattern, so none of its mangles (but an ARP's live notes)
     runMangles(c, out, scratch);
+    // the track follows the chords: after the mangles, each note from the home chord to the chord under it (at its beat);
+    // not on drums, and not when the pattern's own mangles already read the chord track (FOLLOW, PROGRESSION, THEME)
+    if (c.track->follow != FOLLOW_OFF && c.mode != MODE_DRUMS && c.song != nullptr) {
+        bool own = false;
+        if (c.mangles != nullptr)
+            for (const auto& m : *c.mangles) own = own || (m.on && (m.type == MG_FOLLOW || m.type == MG_PROGRESSION || m.type == MG_THEME));
+        if (!own)
+            for (int i = 0; i < out.n; ++i) out.e[i].n = int16_t(clampNote(followTrack(*c.song, out.e[i].n, chordAtStep(c, out.e[i].t), c.home, c.track->follow)));
+    }
 }
 
 bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io, NoteList& scratch, uint32_t dice) {
@@ -967,6 +1025,58 @@ void arpTick(const MangleDef& m, const int* held, const int* heldVel, int nheld,
     nout = 1;
 }
 
+
+Json adoptFollow(const Json& in) {
+    Json j = in;
+    const Song s = songFromJson(in);
+    Json* tracks = j.find("tracks");
+    if (tracks == nullptr) return j;
+    for (int t = 0; t < s.nTracks && t < int(tracks->size()); ++t) {
+        const Track& tr = s.tracks[size_t(t)];
+        Json& tj = tracks->at(size_t(t));
+        if (tr.mode == MODE_DRUMS) { tj.set("follow", "OFF"); continue; }
+        // what each written note must be, for every place its pattern plays (section, pass); one answer or none
+        std::map<std::pair<int, int>, int> want; // (pattern, note index) -> written
+        bool ok = true;
+        const double D = DIV_STEPS[std::clamp(tr.div, 0, 4)];
+        for (size_t si = 0; si < s.sections.size() && ok; ++si) {
+            const int scene = s.sections[si].scene, p = s.scenes[size_t(scene)].pats[t];
+            if (p < 0) continue;
+            const Pattern& P = tr.patterns[size_t(p)];
+            if (!P.mangles.empty()) { ok = false; break; } // (through mangles it cannot be undone)
+            const Chord home = homeChord(s, scene);
+            const long steps = long(std::lround(double(s.sections[si].bars * s.sections[si].repeat) * 16 / D));
+            for (long k = 0; k < steps && ok; ++k)
+                for (size_t ni = 0; ni < P.notes.size() && ok; ++ni) {
+                    const NoteEv& e = P.notes[ni];
+                    if (e.s != int(k % P.len)) continue;
+                    const long bars = long(std::floor(double(k) * D / 16 + 1e-9));
+                    const double beat = double(bars) * 4 + std::floor(std::fmod(double(k) * D, 16) / 4 + 1e-6);
+                    const int w = unfollowTrack(s, e.n, chordAt(s, scene, beat), home, FOLLOW_DEGREE);
+                    if (w < 0) { ok = false; break; }
+                    auto it = want.find({ p, int(ni) });
+                    if (it == want.end()) want[{ p, int(ni) }] = w;
+                    else if (it->second != w) ok = false;
+                }
+        }
+        Json* pats = tj.find("patterns");
+        for (size_t p = 0; ok && pats != nullptr && p < pats->size() && p < tr.patterns.size(); ++p)
+            ok = (*pats)[p]["notes"].size() == tr.patterns[p].notes.size(); // (a note the reader dropped: the indexes would slip)
+        if (!ok || pats == nullptr) { tj.set("follow", "OFF"); continue; }
+        for (const auto& kv : want) {
+            Json& pj = pats->at(size_t(kv.first.first));
+            Json* notes = pj.find("notes");
+            if (notes == nullptr || size_t(kv.first.second) >= notes->size()) continue;
+            // (patternFrom keeps notes in order and drops none it can read: indexes match; arrays [s, n, ...] too)
+            Json& nj = notes->at(size_t(kv.first.second));
+            if (nj.isArray()) nj.at(1) = Json(kv.second); else nj.set("n", kv.second);
+        }
+        tj.set("follow", "DEGREE");
+    }
+    if (Json* progs = j.find("progs")) // the home each is written against, kept when the chords are edited
+        for (auto& q : progs->items()) if (q.isObject() && !q["home"].isObject() && q["chords"].size() > 0 && q["chords"][0].isObject()) q.set("home", q["chords"][0]);
+    return j;
+}
 
 void humanizeNote(const Song& s, int t, long k0, int i, double D, float human, double& at, int& vel) {
     const double hum = human / 100;
