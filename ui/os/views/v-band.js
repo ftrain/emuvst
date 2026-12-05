@@ -202,8 +202,9 @@ function playingGenre() {
 // first; a genre without one sorts last. (By FAMILY, the old order: each genre followed by the ones derived from it.)
 const COLS = [['NAME', 'name', 0.34], ['YEAR', 'year', 0.12], ['PLACE', 'place', 0.2], ['FAMILY', 'family', 0.14], ['BPM', 'bpm', 0.08], ['MODE', 'mode', 0.12]];
 const yearOf = g => { const y = Array.isArray(g.year) ? g.year[0] : g.year; return typeof y === 'number' && isFinite(y) ? y : null; };
-const yearText = g => Array.isArray(g.year) ? g.year[0] + '–' + g.year[1] : yearOf(g) != null ? String(yearOf(g)) : '—';
-const era = y => y == null ? 'NO YEAR' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
+const yr = y => y < 0 ? (-y) + ' BC' : String(y);
+const yearText = g => Array.isArray(g.year) ? yr(g.year[0]) + '–' + yr(g.year[1]) : yearOf(g) != null ? yr(yearOf(g)) : '—';
+const era = y => y == null ? 'NO YEAR' : y < 0 ? (Math.ceil(-y / 100) * 100) + 's BC' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
 window.S88C.def({ id: 'band.sort', scope: 'band', label: (c, a) => 'SORT BY ' + a.col, noIcon: 'its column', tip: (c, a) => 'Sort the genres by ' + String(a.col).toLowerCase() + ' (again: the other way)', when: (c, a) => COLS.some(k => k[0] === a.col),
   gen: (c, r) => ({ col: COLS[Math.floor(r() * COLS.length)][0] }), run: (c, a) => { const B = U.band; if (B.sort === a.col) B.desc = B.desc ? 0 : 1; else { B.sort = a.col; B.desc = 0; } } });
 function genreList(list, x, y, w, h) {
