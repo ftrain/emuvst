@@ -208,6 +208,11 @@ C.defs('table', [
   { id: 'morph.sync', label: 'SYNC THE LEG', icon: 'metro', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], on: (c, a) => !!(morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync), tip: (c, a) => (morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync) ? 'Synced to the tempo: click for milliseconds' : 'In milliseconds: click to sync to the tempo', gen: legArgs,
     run: (c, a) => [O.set(morphPath().concat('stages', a.k, 'sync'), morphOf().stages[a.k].sync ? 0 : 5)] },
   { id: 'morph.delLeg', label: 'REMOVE THE LEG', icon: 'del', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'Remove this leg', gen: legArgs, run: (c, a) => [O.remove(morphPath().concat('stages'), a.k)] },
+  { id: 'morph.aimPoint', label: 'MORPH TO A POINT', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && isCube(dimsOf(curSet())) && [a.x, a.y, a.z].every(v => v >= 0 && v <= 127),
+    tip: 'Aiming in the cube: click anywhere inside it to morph to that point (on the plane of the last point: Z held; shift holds X, option holds Y)', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128), z: rnd(r, 128) }), run: (c, a) => { aimPoint(a.x, a.y, a.z); } },
+  { id: 'morph.point', label: 'A LEG\'S POINT', noIcon: 'a field', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k] && morphOf().stages[a.k].x != null && a.axis >= 0 && a.axis < 3,
+    tip: (c, a) => 'Where leg ' + (a.k + 1) + ' goes along ' + 'XYZ'[a.axis || 0] + ', 0 to 127: drag, or the wheel', gen: (c, r) => { const x = legArgs(c, r); return x && morphOf().stages[x.k].x != null ? Object.assign(x, { axis: rnd(r, 3), value: rnd(r, 128) }) : null; },
+    run: (c, a) => { const st = morphOf().stages[a.k], key = 'xyz'[a.axis], v = clamp(Math.round(a.value), 0, 127); return (st[key] || 0) === v ? [] : [O.set(morphPath().concat('stages', a.k, key), v)]; } },
   { id: 'morph.clear', label: 'CLEAR THE PATH', icon: 'init', when: () => !!morphOf() && morphOf().stages.length > 0, tip: 'Remove every leg', gen: () => ({}), run: () => [O.set(morphPath().concat('stages'), []), O.set(morphPath().concat('on'), 0)] },
 ]);
 // after the ops land: the page's own selection follows (the new set)
@@ -398,7 +403,25 @@ function cube(set, d, op, plays, live, x, y, w, h) {
     wave(set.frames[f], bx + 1, by + 2, tw - 2, th - 4, wgt > 0.001 ? 'amber' : near ? 'opTABLE' : 'wellText', 1);
     if (wgt > 0.001) { const s = Math.round(wgt * 100) + '%', sw2 = Math.ceil(G.tw(s, 'small')) + 4; G.fill(bx + tw - sw2 + 2, by + th + 1, sw2, 9, 'amber'); K.label('tb.cw' + f, bx + tw - sw2 + 4, by + th + 5, sw2, s, 'ink', 'small'); }
   }
-  if (plays) { G.disc(lp[0], lp[1], 4, 'amber'); G.ring(lp[0], lp[1], 6, 'white', 1); }
+  if (plays) {
+    // where it has been (the last second or so, fading), the lines down to the floor and back to the walls, the point
+    const key = live.map(v => v.toFixed(2)).join(',');
+    if (!trail.length || trail[trail.length - 1].key !== key) { trail.push({ key, p: live.slice() }); if (trail.length > 28) trail.shift(); }
+    for (let k = 1; k < trail.length; ++k) { const a = L3(...trail[k - 1].p), b = L3(...trail[k].p); G.alpha(0.15 + 0.6 * k / trail.length); G.line(a[0], a[1], b[0], b[1], 'amber', 1); }
+    G.alpha(1);
+    const un = [0, 1, 2].map(a => unit(a, live[a])), fl = proj(un[0], -1, un[2]), wl = proj(-1, un[1], un[2]), bk = proj(un[0], un[1], -1);
+    for (const [q, col] of [[fl, 'mGh'], [wl, 'mRh'], [bk, 'mBh']]) { G.alpha(0.55); G.line(lp[0], lp[1], q[0], q[1], col, 1); G.alpha(1); G.fill(q[0] - 1, q[1] - 1, 3, 3, col); }
+    G.disc(lp[0], lp[1], 4, 'amber'); G.ring(lp[0], lp[1], 6, 'white', 1);
+    const tp = M.status && M.status.tablePos && M.status.tablePos[U.track];
+    K.label('tb.lpos', lp[0] + 9, lp[1] - 8, 96, Array.isArray(tp) ? tp.map(v => Math.round(v)).join(' ') : live.map(v => v.toFixed(1)).join(' '), 'amber', 'small');
+  }
+  // aiming: where a click would put the next point (the plane of the last point: Z held; shift: X; option: Y)
+  const pathPts = (pathOf(op, d) || { pts: [basePos(op, d)] }).pts, lastP = pathPts[pathPts.length - 1], lastU = [0, 1, 2].map(a => unit(a, lastP[a]));
+  const held = K.mouse.shift ? 0 : K.mouse.alt ? 1 : 2;
+  if (T.aim && plays && isCube(d) && K.isHover('tb.cube')) {
+    const pk = pickInCube(proj, lastU, held, K.mouse.x, K.mouse.y);
+    if (pk) { const u = pk.map(v => v / 127 * 2 - 1), q = proj(u[0], u[1], u[2]), lq = proj(...lastU); G.alpha(0.6); G.line(lq[0], lq[1], q[0], q[1], 'rec', 1); G.alpha(1); G.ring(q[0], q[1], 6, 'rec', 2); G.ring(q[0], q[1], 3, 'white', 1); K.label('tb.aimp', q[0] + 9, q[1] + 8, 96, pk.join(' '), 'rec', 'small'); }
+  }
   G.unclip();
   if (plays) drawPath(op, d, p => { const q = L3(p[0], p[1], p[2]); return [q[0], q[1]]; }, 'tb.cp', { x, y, w, h });
   // the live wave, big, in the corner
@@ -411,12 +434,42 @@ function cube(set, d, op, plays, live, x, y, w, h) {
   K.label('tb.cd', x + 8, y + 10, w - 16, d[0] + ' x ' + d[1] + ' x ' + d[2] + (isCube(d) ? ' · THE EIGHT FRAMES ROUND THE POINT, BY WEIGHT' : ' · A ROW OF FRAMES: MAKE A CUBE ON THE RIGHT'), 'wellText', 'small');
   // drag to turn it; click a frame to pick it (or aim at it)
   const near = (mx, my) => { let best = null, bd = 16; for (const [f, p] of pts) { const dd = Math.hypot(p[0] - mx, p[1] - my); if (dd < bd) { bd = dd; best = f; } } return best; };
-  K.region(x, y + 18, w, h - 18, { id: 'tb.cube', cursor: T.aim ? 'bullseye' : 'rotate', cursorDrag: 'rotate', cmds: ['table.turn', 'table.frame', 'table.aimAt'], tip: T.aim ? 'Click a frame: morph to it' : 'Drag to turn the cube; click a frame to pick it',
+  K.region(x, y + 18, w, h - 18, { id: 'tb.cube', cursor: T.aim ? 'bullseye' : 'rotate', cursorDrag: 'rotate', cmds: ['table.turn', 'table.frame', 'table.aimAt', 'morph.aimPoint'],
+    tip: T.aim ? (isCube(d) ? 'Click a frame to morph to it, or anywhere in the cube for a point between them (the plane of the last point: Z held; shift holds X, option holds Y)' : 'Click a frame: morph to it') : 'Drag to turn the cube; click a frame to pick it',
     move: (mx, my, ddx, ddy) => C.exec('table.turn', { yaw: ddx * 0.012, pitch: ddy * 0.012 }),
-    up: (mx, my, dd) => { if (dd.moved) return; const f = near(mx, my); if (f == null) return; C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }); } });
+    up: (mx, my, dd) => {
+      if (dd.moved) return; const f = near(mx, my), fp = f == null ? null : pts.find(q => q[0] === f)[1], onFrame = fp && Math.hypot(fp[0] - mx, fp[1] - my) < 7;
+      if (f != null && (!T.aim || !isCube(d) || onFrame)) { C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }); return; } // (aiming in a cube: on a frame, the frame; else a point)
+      if (T.aim && isCube(d) && plays) { const pk = pickInCube(proj, lastU, K.mouse.shift ? 0 : K.mouse.alt ? 1 : 2, mx, my); if (pk) C.exec('morph.aimPoint', { x: pk[0], y: pk[1], z: pk[2] }); else K.say('Click inside the cube'); return; }
+      if (f != null) C.exec('table.frame', { f });
+    } });
 }
 
 // ======================================================================= the operator's position: X, Y, Z
+// aim at a point in the cube (0..127 on each axis): a leg to anywhere inside it, not only to a frame
+function aimPoint(px, py, pz) {
+  const op = curOp(); if (!isTableOp(op)) return;
+  const set = sets()[T.set], d = dimsOf(set);
+  if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
+  let m = op.morph ? O.clone(op.morph) : null;
+  if (!m || !m.on || T.fresh) { const b = basePos(op, d); m = Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) }); T.fresh = false; }
+  if (m.stages.length >= 8) { K.say('Eight legs is the most'); return; }
+  const last = m.stages[m.stages.length - 1], t = last ? last.time || 400 : 400, q = v => clamp(Math.round(v), 0, 127);
+  m.stages.push({ x: q(px), y: q(py), z: q(pz), time: t, sync: 0 }); m.on = 1; setMorph(m);
+  K.say('Morph to X ' + q(px) + ' Y ' + q(py) + ' Z ' + q(pz) + ' in ' + K.ms(t));
+}
+// the point a click in the cube means: on the plane through the last point of the path (Z held; shift: X held;
+// option: Y held), found by search on the projection; [x, y, z] 0..127
+function pickInCube(proj, lastU, held, mx, my) {
+  const best = { d: 1e9, u: null };
+  const at = (a, b) => held === 0 ? [lastU[0], a, b] : held === 1 ? [a, lastU[1], b] : [a, b, lastU[2]];
+  const look = (a0, a1, b0, b1, n) => { for (let i = 0; i <= n; ++i) for (let j = 0; j <= n; ++j) { const a = a0 + (a1 - a0) * i / n, b = b0 + (b1 - b0) * j / n, u = at(a, b), p = proj(u[0], u[1], u[2]), dd = Math.hypot(p[0] - mx, p[1] - my); if (dd < best.d) { best.d = dd; best.u = u; best.a = a; best.b = b; } } };
+  look(-1, 1, -1, 1, 32);
+  for (let r = 0.0625, k = 0; k < 4; ++k, r /= 4) look(best.a - r, best.a + r, best.b - r, best.b + r, 8);
+  return best.d < 12 ? best.u.map(v => clamp(Math.round((v + 1) / 2 * 127), 0, 127)) : null;
+}
+const trail = []; // the live point's last places (drawn fading: where it has been)
+
 function position(set, d, op, plays, live, x, y, w, h) {
   const r = K.panel(x, y, w, h, 'OPERATOR ' + 'ABCD'[U.op] + (plays ? ' · ' + set.name : ''), { col: 'opTABLE', ink: 'ink', icon: 'T_TABLE' });
   if (!plays) {
@@ -439,7 +492,7 @@ function automorph(set, d, op, plays, x, y, w, h) {
   const r = K.panel(x, y, w, h, 'AUTOMORPH', { col: 'plusDk', icon: 'bullseye' });
   if (!plays) { G.wrap('Play this set on the operator first: the button at the top right.', r.w, 'ui').forEach((l, i) => K.label('tb.mx' + i, r.x, r.y + 8 + i * 14, r.w, l, 'g3')); return; }
   const m = op.morph || D.newMorph();
-  K.button('tb.aim', r.x, r.y, r.w, 26, { cmd: 'table.aim', iconSize: 16, label: T.aim ? 'AIMING: CLICK FRAMES' : 'AIM', col: 'amber', ink: 'ink' });
+  K.button('tb.aim', r.x, r.y, r.w, 26, { cmd: 'table.aim', iconSize: 16, label: T.aim ? (isCube(d) && T.view === 2 ? 'AIMING: CLICK IN THE CUBE' : 'AIMING: CLICK FRAMES') : 'AIM', col: 'amber', ink: 'ink' });
   K.button('tb.mon', r.x, r.y + 32, 70, 18, { cmd: 'morph.on', label: m.on ? 'ON' : 'OFF', col: 'play', ink: 'ink' });
   K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
   // the legs, as words
@@ -448,9 +501,13 @@ function automorph(set, d, op, plays, x, y, w, h) {
   K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1) + (isCube(d) ? ' (' + d0.join(' ') + ')' : ''), 'ink', 'small');
   m.stages.slice(0, rows - 1).forEach((st, k) => {
     const yy = ly + (k + 1) * rowH, p = stagePoint(st, d), name = st.x != null ? 'X' + p[0].toFixed(1) + ' Y' + p[1].toFixed(1) + ' Z' + p[2].toFixed(1) : 'FRAME ' + ((st.to | 0) + 1);
-    K.elide('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
-    if (st.sync) K.pick('tb.sst' + k, r.x + 100, yy, r.w - 146, 18, { cmd: 'morph.time', opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'How long this leg takes, in beats' });
-    else K.field('tb.stm' + k, r.x + 100, yy, r.w - 146, 18, { cmd: 'morph.time', get: () => st.time, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'How long this leg takes' });
+    if (st.x != null && isCube(d)) { // a point in the cube: X, Y and Z to set by hand
+      K.label('tb.sn' + k, r.x, yy + 9, 12, String(k + 1), 'ink', 'small');
+      ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.sp' + k + key, r.x + 10 + axis * 38, yy, 37, 18, { cmd: 'morph.point', get: () => st[key] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.point', { k, axis }) }));
+    } else K.elide('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
+    const tx0 = st.x != null && isCube(d) ? 125 : 100; // (a point's X Y Z take a little more room than a frame's name)
+    if (st.sync) K.pick('tb.sst' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'How long this leg takes, in beats' });
+    else K.field('tb.stm' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', get: () => st.time, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'How long this leg takes' });
     K.button('tb.ssy' + k, r.x + r.w - 42, yy, 20, 18, { cmd: 'morph.sync', args: { k }, label: '', col: 'amber', ink: 'ink' });
     K.button('tb.sdel' + k, r.x + r.w - 20, yy, 20, 18, { cmd: 'morph.delLeg', args: { k }, label: '' });
   });

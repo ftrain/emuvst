@@ -341,7 +341,10 @@ G.fxIcon = name => 'fx:' + name;
 // ======================================================================= REMIX (PERFORM): 16 x 16, a thing each, told apart at a glance
 const RX = {
   // a slice, repeated, each one shorter: the classic stutter
-  STUTTER: () => { const a = Art(16); [[0, 4, 12], [6, 3, 10], [11, 2, 8], [15, 1, 6]].forEach(([x, w2, h2]) => a.rect(x, 8 - h2 / 2, w2, h2, 'r')); a.outline(); return a.rows(); }, // a slice, again, each time shorter
+  // the same slice, again and again, each time shorter: three cards fanned out, red, orange, yellow, a wave on each
+  STUTTER: () => { const a = Art(16), card = (x, y, w2, h2, m) => a.rect(x, y, w2, h2, '#').rect(x + 1, y + 1, w2 - 2, h2 - 2, m);
+    card(10, 4, 6, 8, 'y'); card(5, 2, 7, 12, 'o'); card(0, 0, 8, 16, 'r');
+    a.curve(p => Math.sin(p * 2 * Math.PI), 1, 6, 8, 3, 'W'); a.rect(8, 6, 2, 1, 'W').rect(8, 9, 2, 1, 'W'); a.rect(12, 7, 2, 1, 'K').rect(12, 8, 2, 1, 'K'); return a.rows(); },
   // a tape reel winding down: the pitch falls away
   SLOWDOWN: () => { const a = Art(16); a.curve(p => Math.sin(2 * Math.PI * (4 * p - 2.4 * p * p)), 0, 15, 7, 4, 'b', 1); a.outline(); a.rect(10, 14, 6, 1, 'U'); return a.rows(); }, // the wave's cycles stretch: it slows to a halt
   // a tape reel winding up: the pitch climbs
@@ -365,7 +368,14 @@ const RX = {
   // the low-pass falling: the curve drops, an arrow down
   'FILTER DROP': () => { const a = Art(16); a.rect(0, 3, 6, 2, 'o'); a.curve(p => -p * p * 2, 5, 11, 4, 4, 'o', 2); a.outline(); a.rect(13, 2, 2, 9, 'U'); for (let j = 0; j < 3; ++j) a.rect(11 + j, 10 + j, 6 - 2 * j, 1, 'U'); return a.rows(); },
   // a die, rolling: the engine picks
-  'AUTO REMIX': () => { const a = Art(16); a.rect(1, 3, 11, 11, 'w'); a.outline(); for (const [x, y] of [[3, 5], [9, 5], [6, 8], [3, 11], [9, 11]]) a.rect(x, y, 2, 2, 'K'); a.line(12, 1, 15, 4, 'g', 1).px(15, 2, 'g').px(14, 1, 'g'); return a.rows(); },
+  'AUTO REMIX': () => { const a = Art(16); // a die in the round: five on the front (the middle one red), its top and side, and a spark: the engine rolls
+    const R = ['................', '...###########..', '..#MMMMMMMMM##..', '.#MMMMMMMMM#D#..', '###########DD#..'];
+    for (let y = 5; y <= 11; ++y) R.push('#WWWWWWWWW#DD#..');
+    R.push('#WWWWWWWWW#D#...', '#WWWWWWWWW##....', '###########.....');
+    R.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') a.px(x, y, ch); }));
+    for (const [x, y] of [[2, 6], [7, 6], [2, 11], [7, 11]]) a.rect(x, y, 2, 2, 'K');
+    a.rect(4, 8, 3, 3, 'R').px(4, 8, 'P'); a.rect(6, 2, 2, 1, 'K'); a.px(12, 6, 'W').px(11, 10, 'W');
+    a.px(14, 13, 'Y').px(15, 14, 'Y').px(13, 14, 'Y').px(14, 15, 'Y').px(14, 14, 'W'); return a.rows(); },
 };
 for (const [k, f] of Object.entries(RX)) I['rx:' + k] = { 16: f() };
 G.remixIcon = name => 'rx:' + name;
