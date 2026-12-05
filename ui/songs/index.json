@@ -1,0 +1,122 @@
+[
+ {
+  "file": "river.json",
+  "name": "RIVER",
+  "kind": "demo",
+  "about": "The demo song finished: a D dorian groove with an intro, two verses, a chorus where the choir sings, a gated breakdown, a peak and an outro.",
+  "bpm": 104,
+  "bars": 96,
+  "length": "3:42",
+  "tracks": 11
+ },
+ {
+  "file": "acid-jam.json",
+  "name": "ACID JAM",
+  "kind": "showcase",
+  "about": "An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs.",
+  "bpm": 128,
+  "bars": 48,
+  "length": "1:30",
+  "tracks": 5
+ },
+ {
+  "file": "trance-gate.json",
+  "name": "TRANCE GATE",
+  "kind": "showcase",
+  "about": "A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.",
+  "bpm": 138,
+  "bars": 52,
+  "length": "1:30",
+  "tracks": 6
+ },
+ {
+  "file": "choir.json",
+  "name": "CHOIR",
+  "kind": "showcase",
+  "about": "A hymn for four formant singers, soprano, alto, tenor and bass, each its own voice type, the same words together.",
+  "bpm": 72,
+  "bars": 24,
+  "length": "1:20",
+  "tracks": 5
+ },
+ {
+  "file": "euclid.json",
+  "name": "EUCLID",
+  "kind": "showcase",
+  "about": "Euclidean rhythms against each other: 5 in 16, 7 in 12, 9 in 16, 3 in 7, 5 in 12, 4 in 9, 3 in 8. Each track has its EUCLID mangle (off) and the pattern it bakes.",
+  "bpm": 112,
+  "bars": 32,
+  "length": "1:09",
+  "tracks": 7
+ },
+ {
+  "file": "band-bossa.json",
+  "name": "BOSSA BAND",
+  "kind": "band",
+  "about": "Built by the Stellate band from the BOSSA genre, seed 11.",
+  "bpm": 132,
+  "bars": 56,
+  "length": "1:42",
+  "tracks": 4
+ },
+ {
+  "file": "band-afrobeat.json",
+  "name": "AFROBEAT BAND",
+  "kind": "band",
+  "about": "Built by the Stellate band from AFROBEAT, seed 4.",
+  "bpm": 112,
+  "bars": 104,
+  "length": "3:43",
+  "tracks": 4
+ },
+ {
+  "file": "band-jazz.json",
+  "name": "JAZZ HEAD",
+  "kind": "band",
+  "about": "A jazz head built by the band: head, two solos (traded), the head again, the tag.",
+  "bpm": 150,
+  "bars": 72,
+  "length": "1:55",
+  "tracks": 4
+ },
+ {
+  "file": "band-acid-house.json",
+  "name": "ACID HOUSE BAND",
+  "kind": "band",
+  "about": "A dance plan from ACID HOUSE: builds, drops and a 303 that slides.",
+  "bpm": 124,
+  "bars": 112,
+  "length": "3:37",
+  "tracks": 4
+ },
+ {
+  "file": "chant-beat.json",
+  "name": "CHANT + BEAT",
+  "kind": "band",
+  "about": "GREGORIAN built by the band (chant over a drone, no drums), then a TRIP HOP drummer and a DUB bass added with addMember.",
+  "bpm": 76,
+  "bars": 56,
+  "length": "2:57",
+  "tracks": 5
+ },
+ {
+  "file": "star-path.json",
+  "name": "STAR PATH",
+  "kind": "band",
+  "about": "A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).",
+  "bpm": 99,
+  "bars": 56,
+  "length": "2:16",
+  "tracks": 15
+ },
+ {
+  "file": "init.json",
+  "name": "INIT",
+  "kind": "template",
+  "about": "The empty song: four tracks, an INIT kit and INIT patches.",
+  "bpm": 120,
+  "bars": 4,
+  "length": "0:08",
+  "tracks": 4
+ }
+]
