@@ -634,10 +634,10 @@ function envGraph(id, x, y, w, h, e, col) {
   handle(id + 'd', dx, sy, (mx, my) => { e.d = Math.round(clamp(inv(mx - ax), 1, 20000)); e.s = Math.round(clamp((y + h - 2 - my) / (h - 4) * 100, 0, 100)); }, 'DECAY AND SUSTAIN: DRAG');
   handle(id + 'r', rx, y + h - 2, mx => { e.r = Math.round(clamp(inv(mx - dx - hold), 1, 20000)); }, 'RELEASE: DRAG');
 }
-function envFields(id, x, y, w, e) {
-  const q = (w - 6) / 4;
+function envFields(id, x, y, w, e) { // two rows: attack and decay, sustain and release
+  const q = (w - 4) / 2;
   [['A', 'a', 0, 20000, 2], ['D', 'd', 1, 20000, 400], ['S', 's', 0, 100, 80], ['R', 'r', 1, 20000, 300]].forEach(([l, k, mn, mx, df], i) =>
-    field(id + 'e' + k, x + i * (q + 2), y, q, l, { get: () => e[k], set: v => e[k] = v, min: mn, max: mx, def: df, bw: q - 8, step: k === 's' ? 1 : e[k] > 2000 ? 100 : e[k] > 200 ? 10 : 1, fmt: k === 's' ? pct : v => v >= 1000 ? (+(v / 1000).toFixed(v >= 10000 ? 0 : 1)) + 'S' : v + '', help: { a: 'ATTACK', d: 'DECAY', s: 'SUSTAIN LEVEL', r: 'RELEASE' }[k] }));
+    field(id + 'e' + k, x + (i % 2) * (q + 4), y + Math.floor(i / 2) * 12, q, l, { get: () => e[k], set: v => e[k] = v, min: mn, max: mx, def: df, bw: q - 14, step: k === 's' ? 1 : e[k] > 2000 ? 100 : e[k] > 200 ? 10 : 1, fmt: k === 's' ? pct : v => v >= 1000 ? (+(v / 1000).toFixed(v >= 10000 ? 0 : 1)) + 'S' : v + '', help: { a: 'ATTACK', d: 'DECAY', s: 'SUSTAIN LEVEL', r: 'RELEASE' }[k] }));
 }
 
 // ======================================================================= MOD
@@ -668,7 +668,7 @@ function viewMod() {
   panel(ex, y, ew, lh, 'MOD ENVELOPE');
   envGraph('menv', ex + 5, y + 16, ew - 10, 64, P.menv, C.TEAL);
   envFields('menv', ex + 5, y + 84, ew - 10, P.menv);
-  text(ex + 5, y + 102, 'ROUTE IT BELOW. FOR A', C.GREY); text(ex + 5, y + 111, 'WAVETABLE SWEEP: MOD ENV', C.GREY); text(ex + 5, y + 120, '→ TABLE POS.', C.GREY);
+  text(ex + 5, y + 112, 'FOR A WAVETABLE SWEEP, ROUTE', C.GREY); text(ex + 5, y + 121, 'MOD ENV → TABLE POS BELOW.', C.GREY);
   // matrix
   const my = y + lh + 4, mh = CY + CH - my;
   panel(x0, my, CW, mh, 'MOD MATRIX: SOURCE → DESTINATION, AND HOW MUCH');
