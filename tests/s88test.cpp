@@ -65,7 +65,9 @@ void writeWav(const std::string& path, const std::vector<float>& s) {
 
 int main() {
     const std::string ui = S88_UI_DIR;
-    const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav"), song = readFile(ui + "/demo_song.json");
+    const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav"), river = readFile(ui + "/songs/river.json");
+    const std::string song = readFile(ui + "/demo_song.json");
+    (void)river;
     Studio studio;
     check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size()), "sample library loads");
     std::printf("     %zu samples\n", studio.bank().samples.size());
@@ -153,8 +155,15 @@ int main() {
         const auto autoSl = studio.chop(si, 0);
         const auto even = studio.chop(si, 8);
         std::printf("     %s: %zu onset slices, %zu even slices\n", studio.bank().samples[size_t(si)].name.c_str(), autoSl.size(), even.size());
-        check(autoSl.size() > 1 && even.size() == 8, "chop makes slices");
-        check(studio.slicesToKit(7, si), "slices become a kit");
+        // onsets: the demo (a version 1 song) plays whatever the 16-bit library has at its old sample numbers, so
+        // its mix may have no hits; four clicks a quarter second apart surely have
+        std::vector<float> clicks(32000);
+        for (size_t i = 0; i < clicks.size(); ++i) clicks[i] = (i % 8000) < 400 ? float(std::sin(double(i) * 0.3)) * float(1 - double(i % 8000) / 400) : 0.f;
+        const int ci = studio.importSample(clicks.data(), clicks.size(), 32000, "CLICKS");
+        const auto clickSl = studio.chop(ci, 0);
+        std::printf("     CLICKS: %zu onset slices\n", clickSl.size());
+        check(clickSl.size() == 4 && even.size() == 8, "chop makes slices");
+        check(studio.slicesToKit(7, ci), "slices become a kit");
         studio.setTransport(0, -1, -1, -1);
         studio.command({ Command::Play });
         r.reset();

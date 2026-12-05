@@ -15,6 +15,7 @@ upgrades every part:
 | effects chip | DSP-86: 3 send slots | **DSP-88**: 3 send slots synced to the tempo, an insert per track (trance gate, chopper ...), a master stutter |
 | samples | 8-bit 32 kHz, 2 MB | 16-bit, up to 44.1 kHz, as much as the library holds |
 | screen | 680x400, 16 of 4,096 colours | **1024x640, 256 of 4,096 colours**, drawn crisp at any size (section 6) |
+| tracks | 8 (one ISD-86 each) | **1 to 16**, added and removed freely (one ISD-88 each) |
 | sequencer | patterns, scenes, a song arranger | the same, plus **mangles** (MIDI generators and rewriters per track), a song chord track, and the **Stellate band composer** |
 
 The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
@@ -30,7 +31,7 @@ song = {
   v: 2, name: 'RIVER', id: '<random id>',
   bpm, swing (50..75), swingDiv (8|16), key (0..11), scale (name from SCALES),
   master (0..100),
-  tracks: [8 tracks],
+  tracks: [1..16 tracks],   // Paul: "I need to be able to add and remove tracks"
   clips: [{t, bar, p, len}], loop: [startBar, endBar],
   scenes: [{name, pats: [8], on: [8], color}],
   fx: [3 send slots], 
@@ -226,8 +227,8 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 
 ### Host parameters
 
-Per track (8 x 11): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
-RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 94 in all. Ableton automates all of them.
+Per track slot (16 x 11, named by slot): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
+RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 182 in all. Ableton automates all of them.
 
 ## 6. The screen
 
@@ -265,10 +266,15 @@ setting, off by default.
 
 Paul: *"export one in a nice tight binary file that comes as a PNG visualizing the song."*
 
-The export is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
+Paul: *"when we export songs they should be 3.5\" floppy PNGs with names labels and images, and all song metadata inside the png."*
+The export is a picture of a 3.5" floppy disk (shutter, hub, write-protect notch, a label with the song's name hand-lettered, the date, tempo, key, tracks, length and a small picture of the song), with readable metadata in tEXt/iTXt chunks (Title, Software, Creation Time, Comment, bpm, key, scale, tracks, genre, length). The library shows saved songs as floppies in a disk box. It is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
 the notes, the chord track) and carries the song itself in a private chunk `stLa`: the song JSON
 deflated (CompressionStream), with the user's own samples and drawn tables as 16-bit deflated
 PCM. Opening the PNG loads the song. Library samples are referenced by name, not stored.
+
+### Design
+
+Paul: *"be an acolyte of the great genius susan kare, and you have been hired by stellate to make the 88 a beautiful experience."* Clear, friendly pixel icons, each one a metaphor; a calm grid; generous space; wit without clutter; nothing that needs explaining.
 
 ## 7. The engine in the browser and in the plugin
 
@@ -306,7 +312,8 @@ in every bar each member plays its theme as the section asks (the words: THEME A
 CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 
 In STELLATE 88:
-- `ui/genres.json`: the 516 genres, converted.
+- `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
+- Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin), and `S88.band.addMember(song, {role, genre, track})` adds one member from any genre to a song already built.
 - The **BAND** page: pick a genre, see and type the four themes in the language (and on a grid), pick
   which tracks are the band, and BUILD: it writes the chord track, a pattern per section per member
   (the words applied), the clips in the arranger, the scenes, the tempo and the sounds (each genre

@@ -1,0 +1,126 @@
+// A node harness for the STELLATE 88 screen: a fake canvas that measures text from the real
+// font files, a fake plugin backend behind ui/bridge.js (window.__JUCE__), and helpers to
+// draw frames, click, drag, hover and type. Usage: const H = await require('./harness').boot()
+'use strict';
+const fs = require('fs'), path = require('path');
+const FM = require('./fontmetrics');
+const R = path.join(__dirname, '../../ui/');
+
+function boot(opts = {}) {
+  const fonts = {
+    dep: FM.load(path.join(__dirname, 'fonts/DepartureMono-Regular.otf')),
+    silk: FM.load(path.join(R, 'fonts/Silkscreen-Regular.ttf')),
+    pix: FM.load(path.join(R, 'fonts/PixelifySans.ttf')),
+  };
+  const handlers = {}, winH = {}, errors = [], calls = [], listeners = {};
+  const texts = []; // every fillText this frame: {s, x, y, font}
+  let curFont = '';
+  const mkctx = () => new Proxy({}, {
+    get(t, k) {
+      if (k === 'measureText') return s => ({ width: measureCss(String(s), curFont), actualBoundingBoxAscent: 8 });
+      if (k === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      if (k === 'createPattern') return () => ({ setTransform() {} });
+      if (k === 'fillText') return (s, x, y) => texts.push({ s: String(s), x, y, font: curFont });
+      if (k === 'font') return curFont;
+      if (k in t) return t[k];
+      return () => {};
+    },
+    set(t, k, v) { if (k === 'font') curFont = v; t[k] = v; return true; },
+  });
+  function measureCss(s, css) {
+    const m = /(\d+)px\s+"([^"]+)"/.exec(css || ''); if (!m) return s.length * 7;
+    const px = +m[1], fam = m[2];
+    const f = fam === 'Departure Mono' ? fonts.dep : fam === 'Silkscreen' ? fonts.silk : fonts.pix;
+    return f.width(s, px);
+  }
+  const ctx = mkctx();
+  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1024, height: 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
+  const elements = [];
+  global.document = {
+    getElementById: () => canvas,
+    createElement: tag => { const el = { tag, getContext: () => mkctx(), style: {}, addEventListener() {}, click() { el.clicked = true; }, remove() {}, width: 0, height: 0 }; elements.push(el); return el; },
+    body: { appendChild() {} }, fonts: { load: () => Promise.resolve() },
+  };
+  global.location = { hash: opts.hash || '' };
+  global.history = { replaceState() {} };
+  let rafQ = [], now = 0;
+  global.requestAnimationFrame = f => rafQ.push(f);
+  global.performance = { now: () => now };
+  // ---------------------------------------------------------------- the fake plugin
+  const saved = { songs: new Map(), presets: {} };
+  const meta = JSON.parse(fs.readFileSync(R + 'samples.json'));
+  const reply = (cmd, args) => {
+    calls.push([cmd, ...args]);
+    switch (cmd) {
+      case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true };
+      case 'getSong': return fs.readFileSync(R + 'demo_song.json', 'utf8');
+      case 'getSamples': return meta.map((m, i) => ({ index: i, name: m.name, group: m.group, cat: m.cat, vel: m.vel, rr: m.rr, rate: m.rate, root: m.root, loop: m.loop, len: m.len, user: false, slices: null }));
+      case 'setSong': JSON.parse(args[0]); return true;
+      case 'play': T.playing = true; return true;
+      case 'stop': T.playing = false; return true;
+      case 'listSongs': return [...saved.songs.entries()].map(([name, png]) => ({ name, modified: 1, png }));
+      case 'saveSong': saved.songs.set(args[0], args[1]); return true;
+      case 'loadSong': return saved.songs.get(args[0]) || null;
+      case 'deleteSong': saved.songs.delete(args[0]); return true;
+      case 'exportFile': saved.exported = { name: args[0], base64: args[1], mime: args[2] }; return true;
+      case 'importFile': return saved.importNext || null;
+      case 'listPresets': return (saved.presets[args[0]] || []);
+      case 'savePreset': (saved.presets[args[0]] = saved.presets[args[0]] || []).push({ name: args[1], json: args[2] }); return true;
+      case 'deletePreset': return true;
+      case 'ramp': case 'stutter': return true;
+      case 'bake': return [{ s: 0, n: 0, l: 1, v: 120 }, { s: 3, n: 0, l: 1, v: 120 }, { s: 6, n: 0, l: 1, v: 120 }];
+      case 'chop': return [0, 1000, 2000];
+      case 'grabTape': return -1;
+      default: return true;
+    }
+  };
+  const T = { playing: false };
+  global.window = global;
+  global.addEventListener = (n, f) => { winH[n] = f; };
+  global.devicePixelRatio = 1;
+  global.__JUCE__ = { backend: { addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, emitEvent: (n, d) => {
+    if (n !== '__juce__invoke') return;
+    const result = reply(d.params[0], d.params.slice(1));
+    Promise.resolve().then(() => (listeners.__juce__complete || []).forEach(f => f({ promiseId: d.resultId, result })));
+  } } };
+  global.fetch = async p => { const f = R + String(p).replace(/^\.\//, ''); const ok = fs.existsSync(f); return { ok, json: async () => JSON.parse(fs.readFileSync(f)), arrayBuffer: async () => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; };
+  const origErr = console.error;
+  console.error = (...a) => errors.push(a.map(x => String(x && x.stack || x)).join(' ').slice(0, 400));
+  process.on('unhandledRejection', e => errors.push('REJECTION ' + (e && e.stack || e)));
+  let step = 0;
+  const status = () => JSON.stringify({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
+    transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: false, mode: 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
+    speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 });
+  // ---------------------------------------------------------------- load the screen as index.html does
+  const html = fs.readFileSync(R + 'index.html', 'utf8');
+  const OS = JSON.parse('[' + /const OS = \[([\s\S]*?)\];/.exec(html)[1].replace(/'/g, '"') + ']');
+  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr };
+  require(R + 'model.js');
+  require(R + 'bridge.js');
+  if (fs.existsSync(R + 'stellate.js')) { try { require(R + 'stellate.js'); } catch (e) { errors.push('stellate.js: ' + e.message); } }
+  window.S88G = undefined;
+  for (const f of OS) {
+    require(R + f);
+    if (f === 'os/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
+  }
+  H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
+  H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
+  H.tick = async (n = 1) => { for (let i = 0; i < n; ++i) { await new Promise(r => setImmediate(r)); } };
+  H.wait = ms => { now += ms; };
+  H.ev = (x, y, o = {}) => Object.assign({ clientX: x, clientY: y, pointerId: 1, shiftKey: false, altKey: false, preventDefault() {}, deltaY: -1 }, o);
+  H.move = (x, y, o) => { handlers.pointermove(H.ev(x, y, o)); };
+  H.down = (x, y, o) => { handlers.pointermove(H.ev(x, y, o)); handlers.pointerdown(H.ev(x, y, o)); };
+  H.up = (x, y, o) => { handlers.pointerup(H.ev(x, y, o)); };
+  H.click = (x, y, o) => { H.frames(1); H.down(x, y, o); H.up(x, y, o); H.frames(1); };
+  H.dbl = (x, y) => { H.frames(1); H.down(x, y); H.up(x, y); H.wait(50); H.down(x, y); H.up(x, y); H.frames(1); };
+  H.drag = (x0, y0, x1, y1, steps = 6, o) => { H.frames(1); H.down(x0, y0, o); for (let i = 1; i <= steps; ++i) { H.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, o); } H.frames(1); H.up(x1, y1, o); H.frames(1); };
+  H.hit = id => H.K.hits.find(h => h.id === id);
+  H.center = h => [h.x + h.w / 2, h.y + h.h / 2];
+  H.clickId = (id, o) => { H.frames(1); const h = H.hit(id); if (!h) throw new Error('no control ' + id + ' on ' + H.U.page); const [x, y] = H.center(h); H.click(x, y, o); return h; };
+  H.key = (key, o = {}) => { const e = Object.assign({ key, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false }, o); winH.keydown && winH.keydown(e); winH.keyup && winH.keyup(e); H.frames(1); };
+  H.type = s => { for (const ch of s) H.key(ch); };
+  H.page = key => { H.V.go(key); H.frames(2); };
+  H.ready = (async () => { await H.M.ready; await H.V.ready; await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
+  return H;
+}
+module.exports = { boot };
