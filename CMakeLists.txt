@@ -121,6 +121,11 @@ add_executable(s88round3 tests/s88round3.cpp)
 target_link_libraries(s88round3 PRIVATE s88_engine)
 target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# The demo songs' mix, measured (a tool, not a test): build/s88mix ui/songs/*.json
+add_executable(s88mix tools/mix_check.cpp)
+target_link_libraries(s88mix PRIVATE s88_engine)
+target_compile_definitions(s88mix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+
 # Song version 3: the migration (tests/fixtures), sections and scenes, render == playback, lanes, JOIN/SPLIT, motions, chords
 add_executable(s88v3 tests/s88v3.cpp)
 target_link_libraries(s88v3 PRIVATE s88_engine)

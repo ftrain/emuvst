@@ -1,4 +1,7 @@
-// Writes the STELLATE 88 demo songs into ui/songs/ (version 2 songs, docs/STELLATE88.md section 1):
+// Writes the STELLATE 88 demo songs into ui/songs/ as version 3 songs (docs/STELLATE88.md section 11). The hand-made
+// ones are written here as version 2 and moved by the engine itself (ui/s88engine.*: migrateSong, then adoptFollow: every
+// pitched track that can follows the chords, its notes written against the home chord, playing the same); the band's
+// are version 3 from the composer:
 //   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song
 //   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats
 //   trance-gate.json  a gated supersaw pad, four on the floor
@@ -59,6 +62,7 @@ const N = (s, n, l, v, o) => Object.assign({ s, n, l: l || 1, v: v || 100, p: 10
 const pat = (name, len, notes, lane) => ({ name, len, notes: notes.sort((a, b) => a.s - b.s || a.n - b.n), lane: lane || { dst: 0, vals: Array(len).fill(-1) } });
 const track = (i, o) => Object.assign(band.initTrack(i), { patterns: [] }, o, { midiCh: i + 1 });
 function finish(song) {                                // the song's own bookkeeping: an id, the defaults, the loop
+  if (song.v >= 3) { song.id = song.id || 'demo-' + song.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'); song.tracks.forEach((t, i) => { t.midiCh = i + 1; }); return song; } // (the band's: version 3 already)
   song.v = 2; song.id = song.id || 'demo-' + song.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   song.master = song.master || 85; song.perform = song.perform || { smooth: 'STEP' }; song.tables = song.tables || [];
   song.tracks.forEach((t, i) => { t.midiCh = i + 1; t.cur = 0; });
@@ -76,6 +80,18 @@ function river() {
     fx: [{ type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
     prog: { text: 'i7 VI7 VII7 v7', bars: 1 } };
   const T = song.tracks, [DR, BA, KE, PA, PE, LE, SI, TX] = [0, 1, 2, 3, 4, 5, 6, 7];
+  // the keys sit under the lead and the choir: 12.5 dB down, the lead 3 dB up; the carriers come in over 9 ms; the tine (the modulators) a
+  // gentle bell, not a click: less of it and less with velocity; the top a little darker
+  {
+    const P = T[KE].patch;
+    T[KE].level = Math.round(T[KE].level * Math.pow(10, -12.5 / 20)); // (measured, tools/mix_check.cpp: from 9 dB over the mix to 6 under the lead)
+    T[LE].level = Math.min(100, Math.round(T[LE].level * Math.pow(10, 3 / 20)));
+    P.ops.forEach((o, k) => {
+      if (k === 1 || k === 3) o.env.a = 9;                        // carriers (algorithm 2: A into B, C into D)
+      else { o.level = Math.round(o.level * 0.6); o.vel = Math.round(o.vel * 0.55); }
+    });
+    P.cut = 92;
+  }
   const D = 50;
   // the drums: a build, the chorus beat with open hats, the last hit
   T[DR].patterns.push(pat('BUILD', 16, [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2)), N(15, 7, 1, 70)]));
@@ -303,15 +319,31 @@ function init() {
     fx: [fxOf('SMALL HALL'), fxOf('ECHO 1/8 DOT'), fxOf('ENSEMBLE')], prog: { text: 'i', bars: 1 } });
 }
 
-// ======================================================================= write
+// ======================================================================= write: version 3, by the engine's own migration
+const S88Engine = require(path.join(UI, 's88engine.js'));
+let engine = null;
+const toV3 = song => {
+  if (song.v >= 3) return song;
+  const m = engine, str = x => { const n = m.lengthBytesUTF8(x) + 1, q = m._malloc(n); m.stringToUTF8(x, q, n); return q; };
+  const a = str('adoptFollow'), b = str(JSON.stringify([JSON.stringify(song)]));
+  const r = JSON.parse(m.UTF8ToString(m._s88_call(a, b)));
+  m._free(a); m._free(b);
+  if (!r || r.v !== 3) throw new Error('the engine did not migrate ' + song.name);
+  return r;
+};
 fs.mkdirSync(OUT, { recursive: true });
 const idx = [];
-const write = (file, song, kind, about) => {
+const write = (file, song0, kind, about) => {
+  const song = toV3(song0);
   fs.writeFileSync(path.join(OUT, file), JSON.stringify(song));
-  const bars = song.loop[1] - song.loop[0], secs = Math.round(bars * 4 * 60 / song.bpm);
+  const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
   idx.push({ file, name: song.name, kind, about, bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length });
-  console.log(file.padEnd(22), song.name.padEnd(16), song.tracks.length + ' tracks', bars + ' bars', idx[idx.length - 1].length);
+  console.log(file.padEnd(22), song.name.padEnd(16), song.tracks.length + ' tracks', bars + ' bars', idx[idx.length - 1].length,
+    'follow: ' + song.tracks.map(t => t.follow === 'DEGREE' ? 'D' : t.follow === 'OFF' ? '-' : '?').join(''));
 };
+(async () => {
+engine = await S88Engine({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
+engine._s88_init(48000, 128);
 write('river.json', river(), 'demo', 'The demo song finished: a D dorian groove with an intro, two verses, a chorus where the choir sings, a gated breakdown, a peak and an outro.');
 write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs.');
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
@@ -325,3 +357,4 @@ write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN built by the band (chan
 write('star-path.json', starPath(), 'band', 'A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).');
 write('init.json', init(), 'template', 'The empty song: four tracks, an INIT kit and INIT patches.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
+})();

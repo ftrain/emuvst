@@ -70,7 +70,7 @@ let index = []; try { index = J('songs/index.json'); } catch (e) { if (songs.len
 index.forEach(e => { if (!songs.includes(e.file)) err('songs/index.json', 'no file ' + e.file); });
 songs.forEach(f => {
   const s = J('songs/' + f), w = 'song ' + f;
-  if (s.v !== 2) err(w, 'v is not 2');
+  if (s.v !== 3) err(w, 'v is not 3');
   rng(w, 'bpm', s.bpm, 20, 300); rng(w, 'swing', s.swing, 50, 75); rng(w, 'key', s.key, 0, 11);
   if (!SCALES.includes(s.scale)) err(w, 'scale ' + s.scale);
   if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 16) err(w, 'tracks: 1..16');
@@ -84,10 +84,15 @@ songs.forEach(f => {
     if (t.insert) err(tw, 'a single insert (inserts is a list now)');
     if (t.inserts && (!Array.isArray(t.inserts) || t.inserts.length > 3)) err(tw, 'inserts: a list of 0 to 3');
     (t.inserts || []).forEach(ins => checkInsert(tw, ins));
-    (t.mangles || []).forEach(m => checkMangle(tw, m));
+    if (t.mangles) err(tw, 'track mangles (version 3: on the patterns)');
+    if (!['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'].includes(t.follow)) err(tw, 'follow ' + t.follow);
+    if (t.mode === 3 && t.follow !== 'OFF') err(tw, 'a drum track follows');
     rng(tw, 'level', t.level, 0, 100); (t.sends || []).forEach(v => rng(tw, 'send', v, 0, 100));
     t.patterns.forEach((p, k) => {
       rng(tw + ' pattern ' + k, 'len', p.len, 1, 64);
+      if (p.lane) err(tw + ' pattern ' + k, 'a single lane (version 3: lanes)');
+      (p.mangles || []).forEach(m => checkMangle(tw + ' pattern ' + k, m));
+      (p.lanes || []).forEach(l => { if (!Array.isArray(l.vals) || l.vals.length !== p.len) err(tw + ' pattern ' + k, 'lane values not ' + p.len); if (!['LOOP', 'ONCE', 'PINGPONG'].includes(l.play)) err(tw + ' pattern ' + k, 'lane play ' + l.play); });
       p.notes.forEach(n => {
         if (!(n.s >= 0 && n.s < p.len)) err(tw + ' pattern ' + p.name, 'note step ' + n.s);
         if (t.mode === 3 ? !(n.n >= 0 && n.n <= 7) : !(n.n >= 0 && n.n <= 127)) err(tw + ' pattern ' + p.name, 'note ' + n.n);
@@ -96,12 +101,14 @@ songs.forEach(f => {
     });
     if (t.lyric != null && typeof t.lyric !== 'string') err(tw, 'lyric');
   });
-  (s.clips || []).forEach(c => { const t = s.tracks[c.t]; if (!t) return err(w, 'clip on no track ' + c.t); if (!t.patterns[c.p]) err(w, 'clip on no pattern ' + c.t + '/' + c.p); if (!(c.len >= 1) || !(c.bar >= 0)) err(w, 'clip bar/len'); });
-  for (let t = 0; t < s.tracks.length; ++t) { const cs = s.clips.filter(c => c.t === t).sort((a, b) => a.bar - b.bar); cs.forEach((c, i) => { if (i && c.bar < cs[i - 1].bar + cs[i - 1].len) err(w, 'overlapping clips on track ' + t + ' at bar ' + c.bar); }); }
-  (s.scenes || []).forEach(sc => { if (sc.pats.length !== s.tracks.length || sc.on.length !== s.tracks.length) err(w, 'scene ' + sc.name + ': arrays not ' + s.tracks.length); sc.pats.forEach((p, t) => { if (!s.tracks[t].patterns[p]) err(w, 'scene ' + sc.name + ' pattern ' + p + ' on track ' + t); }); });
-  if (!s.loop || s.loop[1] <= s.loop[0]) err(w, 'loop');
+  if (s.clips || s.loop) err(w, 'clips or a loop (version 3: sections)');
+  const ids = new Set();
+  (s.scenes || []).forEach(sc => { if (ids.has(sc.id)) err(w, 'scene id twice ' + sc.id); ids.add(sc.id); if (sc.pats.length !== s.tracks.length) err(w, 'scene ' + sc.name + ': pats not ' + s.tracks.length); sc.pats.forEach((p, t) => { if (p >= 0 && !s.tracks[t].patterns[p]) err(w, 'scene ' + sc.name + ' pattern ' + p + ' on track ' + t); }); if (sc.prog && !(s.progs || []).some(q => q.id === sc.prog)) err(w, 'scene ' + sc.name + ': no sequence ' + sc.prog); });
+  if (!Array.isArray(s.sections) || !s.sections.length) err(w, 'no sections');
+  (s.sections || []).forEach((x, i) => { if (!ids.has(x.scene)) err(w, 'section ' + i + ': no scene ' + x.scene); if (!(x.bars >= 1)) err(w, 'section ' + i + ' bars'); });
+  (s.progs || []).forEach(q => q.chords.forEach((c, i) => { if (!c.deg && !c.root) err(w, 'sequence ' + q.name + ' chord ' + i + ': no degree or root'); if (!(c.beats > 0)) err(w, 'sequence ' + q.name + ' chord ' + i + ': beats'); }));
   (s.fx || []).forEach((x, i) => checkFx(w + ' fx ' + i, x));
-  if (!s.prog || typeof s.prog.text !== 'string') err(w, 'prog');
+  if (!Array.isArray(s.progs)) err(w, 'progs');
   (s.tempo || []).forEach((x, i) => { rng(w, 'tempo bpm', x.bpm, 20, 300); if (!(x.bar >= 0) || (i && x.bar <= s.tempo[i - 1].bar)) err(w, 'tempo map bars'); });
 });
 console.log('patches', patches.length, ' kits', kits.length, ' songs', songs.length);

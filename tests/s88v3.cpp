@@ -179,6 +179,57 @@ int main() {
             }
             else std::printf("     %s: %zu notes as written, %zu following\n", f.filename().string().c_str(), pa.size(), pb.size());
         }
+        // and the demo songs as ui/songs has them now (version 3, made by tools/make_songs.js through the engine's
+        // migration and adoptFollow) against the version 2 files they were: the same notes
+        int demoSame = 0, demoN = 0;
+        for (const char* f : { "river.json", "acid-jam.json", "trance-gate.json", "choir.json", "euclid.json" }) {
+            const std::string now = readFile(ui + "/songs/" + f), was = readFile(tests + "/fixtures/v2/" + f);
+            if (now.empty() || was.empty()) continue;
+            ++demoN;
+            const Json a = migrateSong(parsed(was)), b = parsed(now);
+            const Song sa = songFromJson(a);
+            const int bars = std::min(16, std::max(1, sa.loop[1]));
+            (void)bars;
+            auto pa = std::vector<std::tuple<long, int, int>>(), pb = pa;
+            {
+                auto play2 = [&](const Json& j) {
+                    rig.studio.setSong(j);
+                    rig.studio.setTransport(1, 0, 0, 100);
+                    rig.studio.command({ Command::Stop });
+                    rig.studio.command({ Command::AllOff });
+                    rig.run(2);
+                    std::vector<NoteLogEntry> log;
+                    log.reserve(20000);
+                    rig.e().noteLog = &log;
+                    rig.studio.command({ Command::Play });
+                    rig.run(int(16 * 4 * 60 / std::max(20.0, j["bpm"].num(120)) * SR / BLOCK) + 2);
+                    rig.e().noteLog = nullptr;
+                    rig.studio.command({ Command::Stop });
+                    rig.run(2);
+                    std::vector<std::tuple<long, int, int>> out;
+                    for (const auto& x : log) if (x.pos16 >= 0) out.emplace_back(x.t, long(std::floor((x.pos16 + 1) / 16)), x.n);
+                    std::sort(out.begin(), out.end());
+                    return out;
+                };
+                pa = play2(a); pb = play2(b);
+            }
+            if (pa == pb) ++demoSame;
+            else {
+                std::map<int, int> na, nb;
+                for (const auto& x : pa) na[std::get<0>(x)]++;
+                for (const auto& x : pb) nb[std::get<0>(x)]++;
+                std::string tr;
+                for (int t = 0; t < 16; ++t) {
+                    std::vector<std::pair<long, int>> xa, xb;
+                    for (const auto& x : pa) if (std::get<0>(x) == t) xa.push_back({ std::get<1>(x), std::get<2>(x) });
+                    for (const auto& x : pb) if (std::get<0>(x) == t) xb.push_back({ std::get<1>(x), std::get<2>(x) });
+                    if (xa != xb) tr += " t" + std::to_string(t + 1) + " (" + std::to_string(xa.size()) + "/" + std::to_string(xb.size()) + ")";
+                }
+                std::printf("     %s: ui/songs (v3, following) plays other notes than the version 2 file did:%s\n", f, tr.c_str());
+            }
+        }
+        std::printf("     %d of %d hand-made demo songs in ui/songs play the notes their version 2 files did\n", demoSame, demoN);
+        check(demoSame == demoN, "the demo songs regenerated as version 3, their pitched tracks following the chords, play note for note as before");
         std::printf("     %d of %d demo songs play the same written against their home chords (%d of %d tracks follow DEGREE)\n", same, n, following, tracks);
         check(same == n && following > 0, "adoptFollow: the demo songs' notes written against the home chord, following, play note for note as before");
     }

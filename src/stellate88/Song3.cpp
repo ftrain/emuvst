@@ -150,7 +150,7 @@ Json migrateSong(const Json& in) {
         if (Json* pats = t.find("patterns"))
             for (auto& p : pats->items()) {
                 if (!p.isObject()) continue;
-                if (!p["mangles"].isArray()) p.set("mangles", mangles);
+                p.set("mangles", mangles); // (version 2's chain is the track's: every pattern gets it, as the screen's schema does)
                 if (!p["lanes"].isArray()) {
                     Json lanes = arr();
                     const Json& l = p["lane"];

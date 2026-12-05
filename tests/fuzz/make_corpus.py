@@ -17,6 +17,13 @@ def put(kind, data, name=None):
     open(os.path.join(OUT, kind, name or '%05d' % n[0]), 'wb').write(data)
 
 songs = [f for f in sorted(os.listdir(os.path.join(UI, 'songs'))) if f.endswith('.json') and f != 'index.json']
+# version 2 and 3 of the demo songs, and the band's built songs (tests/fixtures): the migration and the v3 reader
+FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fixtures')
+for sub in ('v2', 'v3', 'band'):
+    d = os.path.join(FIX, sub)
+    if os.path.isdir(d):
+        for f in sorted(os.listdir(d)):
+            if f.endswith('.json'): put('song', open(os.path.join(d, f), 'rb').read(), sub + '-' + f)
 small = None
 for f in songs:
     s = J('songs', f)
@@ -83,7 +90,10 @@ cmds = [('setSong', [json.dumps(small or song([track()]))]), ('getSong', []), ('
         ('settings', [{'follow': True, 'syncToHost': False, 'selected': 2}]), ('startResample', [-1, 1]), ('finishResample', []), ('grabTape', [2, 1]),
         ('chop', [0, 'AUTO']), ('chop', [0, 16]), ('slicesToKit', [1, 0]), ('importPcm', ['AAAAAAAAgD8AAIC/AAAAAA==', 44100, 'PCM']), ('getSamples', []),
         ('getSample', [3]), ('launchScene', [1]), ('ramp', ['t1_cutoff', 20, '2 BARS']), ('ramp', [5, 0, 0]), ('stutter', [True, 2, 80]), ('bake', [0, 0]),
-        ('mangles', []), ('params', [])]
+        ('mangles', []), ('params', []), ('launchScene', ['s2']), ('locate', [1]), ('locate', [{'bar': 3}]), ('loopScene', [True]), ('loopScene', [False]),
+        ('motion', ['t1_cutoff', [{'t': 0, 'v': 20}, {'t': 4, 'v': 120}], 'PINGPONG']), ('motion', [3, [[0, 10], [250, 90], [600, 30]], 'LOOP']), ('motionStop', [-1]),
+        ('recordLane', [0, 0, 'CUTOFF', [10, 20, 30], 'ONCE']), ('recordLane', [1, 0, 'MANGLE 0 hits', [1, 2], 'LOOP']), ('render', [0, 0, 4]), ('render', [2, 1]),
+        ('spell', [{'deg': 'ii', 'q': 'M7', 'inv': 2}, [60, 64], 40]), ('spell', [{'root': 'F#', 'q': '13', 'bass': 'C'}]), ('adoptFollow', [{'v': 2, 'tracks': [{'patterns': [{'len': 16, 'notes': [[0, 60]]}]}], 'prog': {'text': 'i iv', 'bars': 1}}]), ('settings', [])]
 for c, a in cmds:
     put('commands', c + '\n' + json.dumps(a if isinstance(a, list) else [a]))
 

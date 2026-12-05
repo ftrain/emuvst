@@ -1010,7 +1010,8 @@ function dress(song, t, m, g, gx, o) {
   tr.color = ['RED', 'ORANGE', 'YELLOW', 'GREEN'][m];
   tr.mode = m === 0 ? 3 : gx.chant ? 1 : m === 2 ? 0 : m === 3 && gx.flags.has('HARM') ? 0 : 1;   // (chant: every voice MONO, legato)
   tr.human = gx.flags.has('HUMAN') ? 18 : 0; tr.groove = 0;
-  tr.level = clamp(Math.round(78 + ((g.trim || [])[m] || 0) * 0.5), 45, 100);
+  // the mix (measured over the demo songs, tools/mix_check.cpp): the bass sat 8 to 16 dB over the others, the drums 10
+  tr.level = clamp(Math.round((78 + ((g.trim || [])[m] || 0) * 0.5) * [0.6, 0.45, 1, 1][m]), 25, 100);
   tr.sound = snd;
   if (m === 0) {
     const kit = PRESETS.kits.find(k => k.name === snd);
