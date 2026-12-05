@@ -589,3 +589,12 @@ with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes p
 - The band composer writes its patterns against the home chord with `follow` set, so changing a built song's chords
   re-harmonises every part. RIVER and the demo songs are migrated the same way.
 - Changing a chord is heard at once, from the next beat.
+
+## 13. Later: DMAOS on a virtual 68000 (queued; not started)
+
+Paul asked what it would take to run DMAOS "natively" on a 68000; he wants it, after the current rounds are merged and
+stable ("Absolutely wait"). The plan: a virtual 68000/68030 (Moira or Musashi, licence to check) in the plugin and in
+WebAssembly; the chips as memory-mapped peripherals, with a SEQ-88 sequencer chip the OS feeds by DMA (hence the name);
+a VDP-88 framebuffer (1024x640x8) with a blitter; DMAOS ported to C/asm with a m68k-elf toolchain into a ROM. Staged:
+(1) a boot ROM that opens a floppy, plays it and shows PERFORM, behind a "boot from ROM" setting; (2) page by page with
+the command-graph fuzzer checking the ROM against the JavaScript DMAOS; (3) retire the web view.
