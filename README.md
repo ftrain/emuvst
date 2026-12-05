@@ -96,70 +96,85 @@ Not emulated: MIDI out, and the disk drive, so apps can't save or load files.
 
 ## STELLATE 88
 
-STELLATE 88 is a second plugin in this repository: a groovebox from 1986 that never
-existed. It has eight ISD-88 sound chips, one per track. Each chip plays 8
-voices of 4 operators: oscillators, samples, or a formant voice that sings the
-track's lyric word by word, arranged by 8 FM algorithms. Each voice has a
-filter with drive and grit, an AGE control, two LFOs and a 6-route mod matrix.
-A DSP-88 has three effect slots that every track sends to: HALL, PLATE, ROOM,
-GATED, ECHO, PING-PONG, ENSEMBLE, FLANGER, PHASER, CRUSHER and DRIVE. A step
-sequencer plays a pattern on each track, with its own length and time
-division, probability, conditions, ratchets, offsets, groove, humanise and an
-automation lane. Scenes switch patterns at the bar, and a song arranger chains
-them. You can resample the master or one track, grab the last 30 seconds from
-a tape loop, chop a sample into slices and play the slices as a kit, and
-import your own sounds.
+STELLATE 88 is a second plugin in this repository: a groovebox from a 1988 that
+never happened. `docs/STELLATE88.md` is its spec.
 
-It has no emulated CPU and no C64. The engine (`src/stellate88/`) is plain C++17
-with no JUCE in it. It is a port of the JavaScript prototype engine, and it
-loads the prototype's song format. The screen is HTML (`ui/`) shown in the
-plugin window. `ui/bridge.js` connects the screen to the engine and documents
-the protocol between them.
+- **Tracks:** 1 to 16, each its own ISD-88 sound chip: 8 voices of 4 operators.
+- **Operators:** each can be an oscillator (OSC), an FM sine, a morphing
+  wavetable (TABLE), phase distortion (PD), a plucked string (PLUCK), a sample
+  (SAMPLE), a formant choir of up to four singers (VOICE), or an 808/909-style
+  drum circuit (DRUM). 12 algorithms arrange them.
+- **Voice:** glide with 303 slide and accent, a filter (including a 24 dB
+  ladder), the DAC's bits and rate, two LFOs and a 6-route mod matrix.
+- **DSP-88:** three send effects (tempo-synced echoes, reverbs, modulation,
+  TAPE ECHO, SHIMMER), an insert per track (TRANCE GATE, CHOPPER, FILTER, DRIVE,
+  CRUSHER, AUTOPAN) and a master STUTTER.
+- **Sequencer:** patterns with a piano roll, a drum grid or 303 steps; scenes;
+  a song arranger with a chord track.
+- **Mangles:** MIDI generators and rewriters per track (EUCLID, ARP,
+  PROGRESSION, ACID, THEME, DEVELOP and more). They run on the patterns and on
+  incoming MIDI.
+- **The Stellate band:** a composer for 516 genres, browsed on a star map.
+- **Perform:** moves that land in musical time.
+- **Files:** songs save as 3.5" floppy-disk PNGs with the song inside.
+
+The engine (`src/stellate88/`) is plain C++17 with no JUCE in it. The plugin
+shows the screen (`ui/`, HTML and a canvas) in a web view. In a browser the
+same C++ engine runs as WebAssembly in an AudioWorklet (`ui/s88engine.wasm`,
+built by `wasm/build.sh`; `ui/web-backend.js`). `ui/bridge.js` documents the
+protocol between the screen and the engine.
 
 ### Build
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
-cmake --build build --target s88test && ctest --test-dir build
+cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88wasm, s88bridge
+node tests/ui/run.js                               # the screen: every page and control, and the layout lint
+./wasm/build.sh                                    # the browser engine (needs Emscripten)
 ```
 
 The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
-`~/Library/Audio/Plug-Ins/VST3` or `.../Components` on macOS. Everything in
-`ui/` is built into the plugin, so changing the screen means rebuilding.
-`s88test` plays the demo song for 12 seconds in each mode. It checks the
-sound, speech, chop, capture, MIDI routing, recording and host sync, and
-prints the CPU time. On an M1 Ultra the demo song uses about 5% of one core
-with all eight tracks playing at once.
+`~/Library/Audio/Plug-Ins/VST3` or `.../Components` on macOS.
+
+- `ui/` is built into the plugin, so changing the screen means rebuilding.
+- `samples.wav` and `tables.wav` are copied into the bundle's Resources folder.
+- To run it in a browser, serve `ui/` with any static server
+  (`python3 -m http.server -d ui`).
+- CPU, on an M1 Ultra, one core:
+  - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
+  - in WebAssembly: about 20%.
 
 ### Use it in Ableton Live
 
-- Put STELLATE 88 on a MIDI track. Its own sequencer follows Live's tempo and
-  transport. In SONG mode it follows Live's bar position. In PATTERN mode the
-  patterns line up with Live's bars. When Live is stopped, the PLAY button on
-  the screen runs the sequencer on its own. Turn off SYNC TO HOST if you don't
-  want STELLATE 88 to follow Live.
-- Each track listens on its own MIDI channel, 1 to 8 in the demo song. With
-  FOLLOW on (the default), notes on a channel that no track listens on go to
-  the track that's selected on the screen. So the MIDI track that STELLATE 88 sits
-  on plays whichever part you're editing.
-- To play a part from another MIDI track, set that track's "MIDI To" to the
-  STELLATE 88 track and pick the part's channel underneath.
-- STELLATE 88 handles note on and off, velocity, pitch bend (±2 semitones), the
-  mod wheel (the MOD WHEEL source in the mod matrix), sustain (CC64) and all
-  notes off (CC123). On a drum track, C1 plays the first pad and the next seven
-  notes play the others.
-- If the internal sequencer is recording (REC), notes you play are written
-  into the pattern.
-- To mix the parts separately, create audio tracks, set their "Audio From" to
-  the STELLATE 88 track, and pick "Track 1" to "Track 8" in the menu below. Those
-  outputs are dry: they come before the effects. Every part still feeds the
-  effect sends and the main output.
-- Each part's LEVEL, PAN, CUTOFF, RESONANCE, AGE and SEND A, B and C, plus the
-  master level and the three effect returns, can be automated. On a drum part,
-  CUTOFF, RESONANCE and AGE shift every pad from where it's set.
-- Live saves the song, the plugin settings and the samples you've made with
-  the set.
+- **Transport:** put STELLATE 88 on a MIDI track. Its sequencer follows Live's
+  tempo and transport.
+  - SONG mode follows Live's bar position.
+  - PATTERN mode lines patterns up with Live's bars.
+  - When Live is stopped, PLAY on the screen runs it on its own.
+  - Turn off SYNC TO HOST if you don't want it to follow Live.
+- **MIDI channels:** each track listens on its own channel, track 1 on channel
+  1 and so on. With FOLLOW on (the default), notes on a channel no track
+  listens on go to the track selected on the screen. So the MIDI track
+  STELLATE 88 sits on plays whichever part you're editing.
+- **Other MIDI tracks:** to play a part from another MIDI track, set that
+  track's "MIDI To" to the STELLATE 88 track and pick the part's channel.
+- **Mangles on MIDI:** notes from Live go through the track's mangles, so an
+  ARP on a part arpeggiates the chord you hold.
+- **MIDI messages:** note on and off, velocity, pitch bend, CC 1 (mod wheel),
+  CC 5 (glide time), CC 64 (sustain), CC 65 (glide on/off) and CC 120/123. On a
+  drum track C1 plays the first pad.
+- **Recording:** if the sequencer is recording (REC), the notes you play are
+  written into the pattern.
+- **Separate outputs:** each track slot has a dry stereo output. Create audio
+  tracks, set "Audio From" to the STELLATE 88 track, and pick "Track 1" to
+  "Track 16".
+- **Automation:** 182 parameters, by slot: LEVEL, PAN, CUTOFF, RES, DRIVE, ENV,
+  DECAY, AGE and SEND A–C for each of 16 slots, plus MASTER, the three returns,
+  STUTTER and STUTTER LEN.
+- **Saving:** Live saves the song, the settings and your own samples with the
+  set. Songs you save on the FILES page go to `~/Music/STELLATE 88/Songs/` as
+  floppy PNGs; presets go to `~/Music/STELLATE 88/Presets/`.
 
 ### Samples, wavetables, presets, songs and the band
 
@@ -197,8 +212,8 @@ that travels across the star map, a genre a section. `node tools/test_band.js`
 builds every genre at three seeds and checks each note is in key and off
 clashes; `tools/band-spread.txt` shows what it wrote for a spread of genres.
 
-The screen's pixel font is [Silkscreen](https://github.com/googlefonts/silkscreen)
-(`ui/fonts/`), under the SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
+The screen's fonts (`ui/fonts/`) are Departure Mono, Silkscreen and Pixelify
+Sans, all under the SIL Open Font License 1.1 (their licences are beside them).
 
 ## Licensing
 
