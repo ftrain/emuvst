@@ -398,6 +398,7 @@ struct App {
         // machine time follows the wall clock; after a stall (a dialog) it skips ahead rather than racing to catch up
         auto t0 = std::chrono::steady_clock::now();
         Time base = 0;
+        Uint64 lastPresent = 0;
         while (!quit) {
             SDL_Event ev;
             while (SDL_PollEvent(&ev)) event(ev);
@@ -430,6 +431,10 @@ struct App {
             }
             SDL_RenderPresent(ren); // waits for the display's vsync
             ++presented;
+            // a hidden or occluded window gets no vsync: never spin faster than 120 Hz
+            const Uint64 nowNs = SDL_GetTicksNS();
+            if (nowNs - lastPresent < 8333333) SDL_DelayNS(8333333 - (nowNs - lastPresent));
+            lastPresent = SDL_GetTicksNS();
         }
         m.snd.closeLive();
         SDL_Quit();
