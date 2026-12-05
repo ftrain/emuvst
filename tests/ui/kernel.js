@@ -78,6 +78,22 @@ module.exports = (H, assert) => {
     for (const [k, v] of Object.entries(M.patch({}))) { const n = S.patch.fields[k]; if (n && n.def !== undefined && typeof v !== 'object') assert.strictEqual(n.def, v, 'patch.' + k + ' default'); }
     for (const [k, v] of Object.entries(M.op({}))) { const n = S.op.fields[k]; if (n && n.def !== undefined && typeof v !== 'object' && k !== 'sample') assert.strictEqual(n.def, v, 'op.' + k + ' default'); }
   };
+  T['schema: the screen\'s v2 to v3 migration is the engine\'s, document for document (tests/fixtures/v3, every demo song)'] = async () => {
+    const F = path.join(__dirname, '../fixtures/'), sortk = x => Array.isArray(x) ? x.map(sortk) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sortk(x[k])])) : x;
+    const files = fs.readdirSync(F + 'v2').filter(f => f.endsWith('.json'));
+    assert(files.length >= 10, 'the demo songs as they were (tests/fixtures/v2)');
+    for (const f of files) {
+      const v2 = JSON.parse(fs.readFileSync(F + 'v2/' + f, 'utf8')), engine = JSON.parse(fs.readFileSync(F + 'v3/' + f, 'utf8'));
+      assert.deepStrictEqual(sortk(S.migrateRaw(v2)), sortk(engine), f + ': the screen migrates it as the engine does (src/stellate88/Song3.cpp)');
+      assert.strictEqual(json(S.migrate(v2)), json(S.migrate(engine)), f + ': and with defaults filled, the same document');
+    }
+    // every demo song (version 3 now): neither migration changes it (the engine returns a v3 song as it is)
+    for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); if (raw.v >= 3) assert.deepStrictEqual(sortk(S.migrateRaw(raw)), sortk(raw), f + ': left as it is'); }
+    // the old chord track's language as the engine reads it
+    assert.deepStrictEqual(S.chordFromToken('iiø7', 4), { deg: 'ii', q: 'M7B5', inv: 0, beats: 4 });
+    assert.deepStrictEqual(S.chordFromToken('V65', 8), { deg: 'V', q: '7', inv: 1, beats: 8 });
+    assert.deepStrictEqual(S.chordFromToken('Bb/D', 4), { root: 'Bb', q: 'MAJ', inv: 0, bass: 'D', beats: 4 });
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');
