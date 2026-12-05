@@ -25,6 +25,15 @@ const NAMED = {
   t6: 'c6e', t6d: '738', t6l: 'ebf', t7: 'f7b', t7d: 'a35', t7l: 'fbd',
   // operator types
   opOFF: '667', opOSC: '5af', opFM: 'f73', opTABLE: '9d4', opPD: 'c6e', opPLUCK: 'fb2', opSAMPLE: '3cb', opVOICE: 'f7b', opDRUM: 'e44',
+  // icons and pointers: the VGA sixteen, and each icon material as highlight, face and shade (Windows 3.1)
+  vBlack: '000', vMaroon: '800', vGreen: '080', vOlive: '880', vNavy: '008', vPurple: '808', vTeal: '088', vSilver: 'ccc',
+  vGrey: '888', vRed: 'f00', vLime: '0f0', vYellow: 'ff0', vBlue: '00f', vFuchsia: 'f0f', vAqua: '0ff', vWhite: 'fff',
+  mRh: 'f99', mR: 'e22', mRl: '800', mYh: 'ffc', mY: 'fe2', mYl: 'a80', mGh: '9f9', mG: '2c3', mGl: '060',
+  mBh: '9bf', mB: '36e', mBl: '018', mCh: 'cff', mC: '2cc', mCl: '077', mQh: 'fbf', mQ: 'c4c', mQl: '626',
+  mOh: 'fc8', mO: 'f82', mOl: 'a40', mSh: 'fed', mS: 'fca', mSl: 'c86', mNh: 'db7', mN: 'b74', mNl: '642',
+  mMh: 'fff', mM: 'ccc', mMl: '777', mDh: 'aaa', mD: '777', mDl: '333', mWh: 'fff', mW: 'eee', mWl: 'aaa',
+  mPh: 'fde', mP: 'f8b', mPl: 'b46', mEh: 'cf8', mE: '8c3', mEl: '361', mKh: '245', mK: '012', mKl: '012',
+  mVh: 'ccf', mV: '86e', mVl: '427', brown: '742', skin: 'fca',
 };
 const PAL = []; const C = G.C = {}; const seen = new Set();
 const hex = h => '#' + h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -36,6 +45,8 @@ G.PALETTE = PAL.map(hex);
 G.TRACK = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'];
 G.tc = (t, shade) => C['t' + (((t % 8) + 8) % 8) + (shade || '')];
 G.inkOn = t => C.black;
+// the icon materials, by letter: [highlight, face, shade]
+G.MAT = {}; for (const k of 'RYGBCQOSNMDWPEKV') G.MAT[k.toLowerCase()] = ['m' + k + 'h', 'm' + k, 'm' + k + 'l'];
 
 // ======================================================================= the canvas
 let cv = null, g = null;
@@ -49,7 +60,7 @@ G.resize = () => {
   const devW = Math.max(W / 2, Math.round(cssW * dpr));
   G.S = devW / W;
   const devH = Math.round(H * G.S);
-  if (cv.width !== devW || cv.height !== devH) { cv.width = devW; cv.height = devH; G.patCache = {}; G.iconCache = {}; }
+  if (cv.width !== devW || cv.height !== devH) { cv.width = devW; cv.height = devH; G.patCache = {}; G.iconCache = {}; G.pixCache = {}; }
   g.imageSmoothingEnabled = false;
 };
 G.begin = () => { g.setTransform(G.S, 0, 0, G.S, 0, 0); g.imageSmoothingEnabled = false; g.globalAlpha = 1; };
@@ -63,7 +74,7 @@ G.col = col;
 G.fill = (x, y, w, h, c) => {
   if (w <= 0 || h <= 0) return;
   const x0 = snap(x), y0 = snap(y), x1 = snap(x + w), y1 = snap(y + h);
-  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(1 / G.S, x1 - x0), Math.max(1 / G.S, y1 - y0));
+  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(snap(1), x1 - x0), Math.max(snap(1), y1 - y0)); // never thinner than a logical pixel
 };
 G.frame = (x, y, w, h, c, t = 1) => { G.fill(x, y, w, t, c); G.fill(x, y + h - t, w, t, c); G.fill(x, y + t, t, h - 2 * t, c); G.fill(x + w - t, y + t, t, h - 2 * t, c); };
 G.hline = (x, y, w, c) => G.fill(x, y, w, 1, c);
@@ -77,23 +88,102 @@ G.bevel = (x, y, w, h, up = true, face = 'face', hi = 'faceHi', lo = 'faceLo') =
 G.well = (x, y, w, h, face = 'well') => { // a recessed display
   G.fill(x - 1, y - 1, w + 2, h + 2, 'faceHi'); G.fill(x - 1, y - 1, w + 1, h + 1, 'faceLo'); G.fill(x, y, w, h, face);
 };
-G.line = (x0, y0, x1, y1, c, wd = 1) => {
-  g.strokeStyle = col(c); g.lineWidth = wd; g.lineCap = 'square';
-  g.beginPath();
-  if (x0 === x1) { const x = snap(x0) + 0.5 / G.S * (Math.round(wd * G.S) % 2); g.moveTo(x, y0); g.lineTo(x, y1); }
-  else if (y0 === y1) { const y = snap(y0) + 0.5 / G.S * (Math.round(wd * G.S) % 2); g.moveTo(x0, y); g.lineTo(x1, y); }
-  else { g.moveTo(x0, y0); g.lineTo(x1, y1); }
-  g.stroke();
+// ======================================================================= the pixel rule
+// One logical pixel is the smallest thing drawn. Lines, curves, rings and filled shapes are
+// rasterised here onto the logical grid (Bresenham, midpoint), at least one logical pixel wide,
+// and filled as runs of whole logical pixels: a waveform is the same kind of thing as a glyph.
+// Every other file draws through these; a test fails on raw canvas strokes anywhere else.
+const PX = { rows: new Map() };
+const ip = v => Math.floor(v + 1e-6);
+const pxBegin = () => { PX.rows = new Map(); };
+const pxSet = (x, y) => { let r = PX.rows.get(y); if (!r) PX.rows.set(y, r = new Set()); r.add(x); };
+const pxBrush = (x, y, wd) => { if (wd <= 1) { pxSet(x, y); return; } const o = (wd - 1) >> 1; for (let j = 0; j < wd; ++j) for (let i = 0; i < wd; ++i) pxSet(x - o + i, y - o + j); };
+// the pixels of a line from (x0, y0) to (x1, y1), already on the grid; skip: a dash pattern [on, off]
+const pxLine = (x0, y0, x1, y1, wd, dash, phase = 0) => {
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy, x = x0, y = y0, k = phase;
+  for (let guard = 0; guard < 20000; ++guard) {
+    if (!dash || (k % (dash[0] + dash[1])) < dash[0]) pxBrush(x, y, wd);
+    k++;
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+  }
+  return k;
 };
+const pxEnd = c => { // fill the collected pixels as horizontal runs, one path
+  if (!PX.rows.size) return;
+  g.fillStyle = col(c); g.beginPath();
+  for (const [y, set] of PX.rows) {
+    const xs = [...set].sort((a, b) => a - b);
+    let a = xs[0], b = a;
+    const run = (p, q) => { const x0 = snap(p), x1 = snap(q + 1), y0 = snap(y), y1 = snap(y + 1); g.rect(x0, y0, x1 - x0, y1 - y0); };
+    for (let i = 1; i < xs.length; ++i) { if (xs[i] === b + 1) b = xs[i]; else { run(a, b); a = b = xs[i]; } }
+    run(a, b);
+  }
+  g.fill(); PX.rows = new Map();
+};
+const W1 = wd => Math.max(1, Math.round(wd || 1)); // never thinner than a logical pixel
+G.pixelWidth = W1;
+// a line, in logical pixels
+G.line = (x0, y0, x1, y1, c, wd = 1) => {
+  wd = W1(wd);
+  if (ip(x0) === ip(x1) && wd === 1) { const a = Math.min(ip(y0), ip(y1)), b = Math.max(ip(y0), ip(y1)); G.fill(ip(x0), a, 1, b - a + 1, c); return; }
+  if (ip(y0) === ip(y1) && wd === 1) { const a = Math.min(ip(x0), ip(x1)), b = Math.max(ip(x0), ip(x1)); G.fill(a, ip(y0), b - a + 1, 1, c); return; }
+  pxBegin(); pxLine(ip(x0), ip(y0), ip(x1), ip(y1), wd); pxEnd(c);
+};
+// a polyline (and optionally its filled inside), in logical pixels
 G.poly = (pts, c, wd = 1, close = false, fillc = null) => {
   if (pts.length < 2) return;
-  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; ++i) g.lineTo(pts[i][0], pts[i][1]);
-  if (close) g.closePath();
-  if (fillc) { g.fillStyle = col(fillc); g.fill(); }
-  if (c) { g.strokeStyle = col(c); g.lineWidth = wd; g.lineJoin = 'round'; g.stroke(); }
+  if (fillc) G.fillPoly(pts, fillc);
+  if (!c) return;
+  wd = W1(wd); pxBegin();
+  const P = pts.map(p => [ip(p[0]), ip(p[1])]);
+  for (let i = 1; i < P.length; ++i) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd);
+  if (close) pxLine(P[P.length - 1][0], P[P.length - 1][1], P[0][0], P[0][1], wd);
+  pxEnd(c);
 };
-G.disc = (x, y, r, c) => { g.fillStyle = col(c); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
-G.ring = (x, y, r, c, wd = 1, a0 = 0, a1 = Math.PI * 2) => { g.strokeStyle = col(c); g.lineWidth = wd; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); };
+// a dotted polyline: on pixels, off pixels (the automorph's path)
+G.dots = (pts, c, on = 1, off = 1, wd = 1) => {
+  if (pts.length < 2) return;
+  wd = W1(wd); pxBegin(); let k = 0;
+  const P = pts.map(p => [ip(p[0]), ip(p[1])]);
+  for (let i = 1; i < P.length; ++i) k = pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd, [on, off], k) - 1;
+  pxEnd(c);
+};
+// a filled polygon, by scanlines through the centres of the logical pixels
+G.fillPoly = (pts, c) => {
+  if (pts.length < 3) return;
+  let y0 = Infinity, y1 = -Infinity; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  pxBegin();
+  for (let y = ip(y0); y <= ip(y1); ++y) {
+    const cy = y + 0.5, xs = [];
+    for (let i = 0; i < pts.length; ++i) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length]; if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) xs.push(ax + (cy - ay) / (by - ay) * (bx - ax)); }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.ceil(xs[k] - 0.5); x + 0.5 < xs[k + 1]; ++x) pxSet(x, y);
+  }
+  pxEnd(c);
+};
+// one logical pixel
+G.plot = (x, y, c) => G.fill(ip(x), ip(y), 1, 1, c);
+// a filled circle and a ring (or an arc from a0 to a1, clockwise in screen terms), midpoint style
+G.disc = (x, y, r, c) => {
+  pxBegin(); const R = Math.max(0.5, r);
+  for (let py = ip(y - R - 1); py <= ip(y + R + 1); ++py) for (let px = ip(x - R - 1); px <= ip(x + R + 1); ++px) if (Math.hypot(px + 0.5 - x, py + 0.5 - y) <= R + 0.05) pxSet(px, py);
+  pxEnd(c);
+};
+G.ring = (x, y, r, c, wd = 1, a0 = 0, a1 = Math.PI * 2) => {
+  wd = W1(wd); pxBegin();
+  const full = a1 - a0 >= Math.PI * 2 - 1e-6, TAU = Math.PI * 2, span = ((a1 - a0) % TAU + TAU) % TAU, half = wd / 2 + 0.05;
+  for (let py = ip(y - r - wd - 1); py <= ip(y + r + wd + 1); ++py) for (let px = ip(x - r - wd - 1); px <= ip(x + r + wd + 1); ++px) {
+    const dx = px + 0.5 - x, dy = py + 0.5 - y, d = Math.hypot(dx, dy);
+    if (Math.abs(d - r) > half) continue;
+    if (!full) { const a = ((Math.atan2(dy, dx) - a0) % TAU + TAU) % TAU; if (a > span) continue; }
+    pxSet(px, py);
+  }
+  pxEnd(c);
+};
 G.clip = (x, y, w, h) => { g.save(); g.beginPath(); g.rect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); g.clip(); };
 G.unclip = () => g.restore();
 G.alpha = a => { g.globalAlpha = a; };
@@ -162,6 +252,28 @@ G.wrap = (s, w, f = 'ui') => {
     out.push(line);
   }
   return out;
+};
+
+// ======================================================================= pixel maps: little bitmaps (icons) built once at device resolution
+// cell(i, j) gives a colour name or null for each of the n x m cells; each cell is sc logical pixels.
+G.pixCache = {};
+G.pixmap = (key, n, m, sc, cell, x, y) => {
+  const k = key + '@' + G.S;
+  let c = G.pixCache[k];
+  if (c === undefined) {
+    c = null;
+    try {
+      const cv2 = document.createElement('canvas'); cv2.width = Math.round(n * sc * G.S); cv2.height = Math.round(m * sc * G.S);
+      const x2 = cv2.getContext('2d');
+      if (x2 && x2.fillRect) {
+        for (let j = 0; j < m; ++j) for (let i = 0; i < n; ++i) { const cc = cell(i, j); if (!cc) continue; x2.fillStyle = col(cc); const x0 = Math.round(i * sc * G.S), y0 = Math.round(j * sc * G.S); x2.fillRect(x0, y0, Math.round((i + 1) * sc * G.S) - x0, Math.round((j + 1) * sc * G.S) - y0); }
+        c = cv2;
+      }
+    } catch (e) { c = null; }
+    G.pixCache[k] = c;
+  }
+  if (c) { G.image(c, x, y, n * sc, m * sc); return; }
+  for (let j = 0; j < m; ++j) for (let i = 0; i < n; ++i) { const cc = cell(i, j); if (cc) G.fill(x + i * sc, y + j * sc, sc, sc, cc); }
 };
 
 // ======================================================================= images (thumbnails, previews)
