@@ -827,7 +827,7 @@ function dress(song, t, m, g, gx, o) {
   }
   if (gx.chant && m) { tr.sends = [55, 0, 20]; tr.insert = { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }; }
   tr.mangles = (tr.mangles || []).filter(x => x.type !== 'STRUM');
-  if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 'ALTERNATE' } });
+  if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
 }
 // the band's source kept with the song, so a member can be added later
 function keepBand(song, K, form, H, extra) {

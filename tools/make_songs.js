@@ -257,13 +257,13 @@ function euclid() {
   const hitsOn = (steps, hits, rot, pad, v) => bj(steps, hits, rot).map((h, i) => h ? N(i, pad, 1, v - (i % 4 ? 15 : 0)) : null).filter(Boolean);
   const kit = kitOf('PERC'), world = kitOf('WORLD PERC');
   const T = [
-    track(0, { name: 'KICK 5/16', mode: 3, kit: kitOf('808'), level: 92, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0 } }] }),
-    track(1, { name: 'CONGA 7/12', color: 'ORANGE', mode: 3, kit, level: 82, pan: -20, sends: [15, 0, 0], human: 12, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 12, hits: 7, rot: 2, note: 0, vel: 100, accent: 3 } }] }),
-    track(2, { name: 'SHAKE 9/16', color: 'YELLOW', mode: 3, kit, level: 70, pan: 25, human: 10, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 9, rot: 1, note: 2, vel: 90, accent: 2 } }] }),
-    track(3, { name: 'WORLD 3/7', color: 'GREEN', mode: 3, kit: world, level: 78, pan: 10, sends: [20, 15, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 7, hits: 3, rot: 0, note: 0, vel: 100, accent: 0 } }] }),
-    track(4, { name: 'BELL 5/12', color: 'TEAL', mode: 3, kit: world, level: 66, pan: -35, sends: [25, 30, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 12, hits: 5, rot: 0, note: 3, vel: 90, accent: 0 } }] }),
-    track(5, { name: 'LOG 4/9', color: 'SKY', mode: 0, patch: patchOf('LOG DRUM'), level: 74, sends: [20, 25, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 9, hits: 4, rot: 1, note: 57, vel: 100, accent: 0 } }, { type: 'SCALE', on: 1, p: { how: 'SNAP' } }] }),
-    track(6, { name: 'BASS 3/8', color: 'PURPLE', mode: 1, patch: patchOf('FM BASS'), level: 80, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 8, hits: 3, rot: 0, note: 33, vel: 105, accent: 0 } }] }),
+    track(0, { name: 'KICK 5/16', mode: 3, kit: kitOf('808'), level: 92, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 5, rot: 0, note: 0, vel: 110, accent: 0, len: 1 } }] }),
+    track(1, { name: 'CONGA 7/12', color: 'ORANGE', mode: 3, kit, level: 82, pan: -20, sends: [15, 0, 0], human: 12, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 12, hits: 7, rot: 2, note: 0, vel: 100, accent: 3, len: 1 } }] }),
+    track(2, { name: 'SHAKE 9/16', color: 'YELLOW', mode: 3, kit, level: 70, pan: 25, human: 10, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 16, hits: 9, rot: 1, note: 2, vel: 90, accent: 2, len: 1 } }] }),
+    track(3, { name: 'WORLD 3/7', color: 'GREEN', mode: 3, kit: world, level: 78, pan: 10, sends: [20, 15, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 7, hits: 3, rot: 0, note: 0, vel: 100, accent: 0, len: 1 } }] }),
+    track(4, { name: 'BELL 5/12', color: 'TEAL', mode: 3, kit: world, level: 66, pan: -35, sends: [25, 30, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 12, hits: 5, rot: 0, note: 3, vel: 90, accent: 0, len: 1 } }] }),
+    track(5, { name: 'LOG 4/9', color: 'SKY', mode: 0, patch: patchOf('LOG DRUM'), level: 74, sends: [20, 25, 0], mangles: [{ type: 'EUCLID', on: 0, p: { steps: 9, hits: 4, rot: 1, note: 57, vel: 100, accent: 0, len: 1 } }, { type: 'SCALE', on: 1, p: { how: 0 } }] }),
+    track(6, { name: 'BASS 3/8', color: 'PURPLE', mode: 1, patch: patchOf('FM BASS'), level: 80, mangles: [{ type: 'EUCLID', on: 0, p: { steps: 8, hits: 3, rot: 0, note: 33, vel: 105, accent: 0, len: 1 } }] }),
   ];
   // the generators baked into patterns (the mangles sit there, off: switch one on to hear it live)
   T[0].patterns = [pat('5 IN 16', 16, hitsOn(16, 5, 0, 0, 110)), pat('4 FLOOR', 16, hitsOn(16, 4, 0, 0, 110))];
