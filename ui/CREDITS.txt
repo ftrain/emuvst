@@ -1,0 +1,106 @@
+STELLATE 88: credits for the sample library (ui/samples.json, ui/samples.wav) and the wavetable ROM
+(ui/tables.json, ui/tables.wav)
+===================================================================================================
+
+Every sound here comes from one of three permissively licensed sources: FluidR3 GM (MIT), FreePats
+(CC0 1.0) and the Versilian Community Sample Library (CC0 1.0). Nothing under a NonCommercial,
+NoDerivatives or unknown licence is used. The library is rebuilt from the original downloads by
+tools/make_library.py (and checked by tools/check_library.py); the tables by tools/make_tables.py.
+All sounds were converted to 16-bit mono (stereo pairs mixed down), resampled to 32 kHz or 44.1 kHz,
+retuned so each zone's root key is exact, trimmed, looped (a SoundFont's own loop where it fits,
+otherwise a crossfaded loop), faded and level-matched. Those edits are ours and are released under
+the same terms as their sources.
+
+
+1. FluidR3 GM SoundFont (Release 3), by Frank Wen
+-------------------------------------------------
+Licence: MIT (below). Obtained from Debian's fluid-soundfont 3.1 source package
+(http://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont_3.1.orig.tar.gz),
+file FluidR3_GM.sf2.
+
+Used for: every melodic instrument group not named in sections 2 and 3 (pianos GRAND PIANO, BRIGHT
+PIANO, HONKY TONK and the derived FELT PIANO; electric pianos, harpsichord, clavinet, celesta, the
+organs, accordion, bandoneon, the mallets and bells; NYLON, STEEL, CRUNCH, MUTED, FUNK and TWELVE
+STRING guitars, sitar, banjo, shamisen, koto, mandolin, ukulele; the basses; the strings, orchestra
+hit and timpani; the brass; the woodwinds but the tenor sax; the choirs and voices; the synth leads
+and pads; the sound effects FRET NOISE, BREATH, SEASHORE, BIRDS, TELEPHONE, HELICOPTER, APPLAUSE,
+REVERSE CYMBAL) and the eight drum kits, one-shots named STD, ROOM, POWER, ELEC, 808, JAZZ, BRUSH and
+ORCH followed by the drum (from FluidR3's Standard, Room, Power, Electronic, TR-808, Jazz, Brush and
+Orchestra kits; the names describe the kits and imply no affiliation).
+
+FluidR3's README credits, besides Frank Wen: Suren M. Seron, Scott Hanan, Steve Aupperle, Chris
+Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan
+Winer (http://www.ethanwiner.com).
+
+The licence (FluidR3's COPYING, in full):
+
+    Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+    Permission is hereby granted, free of charge, to any person
+    obtaining a copy of this software and associated documentation
+    files (the "Software"), to deal in the Software without
+    restriction, including without limitation the rights to use,
+    copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following
+    conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+    OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+    HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+    WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+    OTHER DEALINGS IN THE SOFTWARE.
+
+
+2. FreePats (https://freepats.zenvoid.org/)
+-------------------------------------------
+Licence: Creative Commons CC0 1.0 public domain dedication
+(https://creativecommons.org/publicdomain/zero/1.0/). Each bank's own README says so.
+
+- UPRIGHT PIANO: "Upright piano KW" (small SF2, version 2019-07-03), a Kawai upright recorded by
+  Gonzalo and Roberto (roberto@zenvoid.org) in January 2017, thanks to Inma Martinez de Miguel.
+  https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
+- CLEAN GUITAR: "Electric Guitar FSBS (clean)", bridge pickup, small SF2, version 2026-08-07.
+  https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+- JAZZ GUITAR: "Electric Guitar FSBS (jazz)", bridge pickup, small SF2, version 2026-08-07.
+  https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+- DIST GUITAR: "Electric Guitar FSBS bridge pickups (dist1)", SF2, version 2022-09-11.
+  https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html
+  (The FSBS banks: a Fender electric guitar sampled direct, processed through an amplifier and
+  effects rack, by FreePats.)
+- TENOR SAX: "Tenor Saxophone" (small SF2, version 2020-07-17), assembled by roberto@zenvoid.org from
+  VCSL samples (Versilian Studios LLC, CC0). https://freepats.zenvoid.org/Reed/saxophone.html#TenorSax
+
+
+3. VCSL: the Versilian Community Sample Library, by Versilian Studios LLC
+-------------------------------------------------------------------------
+Licence: Creative Commons CC0 1.0 public domain dedication. https://github.com/sgossner/VCSL
+Files fetched from https://raw.githubusercontent.com/sgossner/VCSL/master/ (the paths are in
+tools/make_library.py).
+
+Used for: KICK, SNARE, HAT CLOSED, HAT OPEN, CLAP, TOM, CYMBAL, CLASH CYMBAL, FRAME DRUM, CONGA,
+QUINTO, TUMBA, CONGA SLAP, BONGO, COWBELL, CLAVES, TAMBOURINE, SHAKER, BIG SHAKER, CABASA, WOODBLOCK,
+AGOGO, TRIANGLE, CAJON, GUIRO, LOG DRUM, LOG DRUM LO, DARBUKA, DARBUKA TEK, VIBRASLAP, BELL TREE,
+FINGER CYMBALS, MARIMBA, KALIMBA, GLOCKENSPIEL, VIBES, CHIMES, BALAFON, HAND CHIMES, PIANO (Steinway
+B), FM PIANO (a Yamaha TX81Z recording), HARP, HARMONICA, ORGAN (pipe organ), DIDGERIDOO, DIDGE BARK,
+WINE GLASS, OCEAN DRUM, RATCHET, FLEXATONE, WIND CHIMES, SIREN, BOWED METAL, BRAKE DRUM, HAND BELL,
+SLEIGH BELLS, SLAPSTICK, ANVIL, GONG, TOY WHISTLE.
+
+
+4. Derived sounds
+-----------------
+- FELT PIANO: made from FluidR3's Yamaha Grand Piano, its soft velocity layer, through a gentle
+  two-pole low-pass that follows the key and with a softened attack (tools/make_library.py). MIT, as
+  its source.
+- The wavetable ROM (ui/tables.wav): the SAW and SQUARE sets are the MULTI86's own (additive, 2^k
+  harmonics a frame); the BASIC, PWM, SYNC, ADDITIVE, VOWELS, FORMANT SWEEP, FM, DIGITAL, RESO, FOLD
+  and NOISE sets are synthesised by tools/make_tables.py (no source material). The sampled sets (CHOIR,
+  ORGAN, PIANO, EP, STRINGS, BRASS, REED, FLUTE, GUITAR, BASS, BELLS, HARPSICHORD, ACCORDION, SYNTH,
+  PLUCKED) are single cycles read from this library's own samples above (FluidR3 GM: MIT, credited
+  as in section 1; FreePats and VCSL: CC0), averaged over four periods and kept to 64 harmonics.
