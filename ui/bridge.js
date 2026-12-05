@@ -2,7 +2,8 @@
 // provides it (window.__JUCE__); in a browser ui/web-backend.js does (window.S88Web: the same C++ engine as
 // WebAssembly in an AudioWorklet). The screen (ui.js) is written against M and never sees which.
 //
-// Load order (index.html): model.js, web-backend.js (browser only), bridge.js, ui.js.
+// Load order (index.html): model.js, web-backend.js (browser only), bridge.js, stellate.js, then the screen (os/*.js).
+// The plugin's window is 1024x640 logical pixels, resizable at that aspect (the screen draws crisp at any size).
 //
 // ============================================================================ the native protocol
 // One native function, "s88": its first argument the command, the rest its arguments. Engine commands are
@@ -26,7 +27,7 @@
 //   launchScene(i) -> bool                           the scene's patterns and mutes together at the next bar
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
 //   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
-//   bake(t, p) -> {len, notes}                       what pattern p plays through track t's mangles, as a pattern
+//   bake(t, p) -> [notes]                            what pattern p plays through track t's mangles (a pass, or the mangles' cycle up to 64 steps)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
@@ -77,10 +78,13 @@
 //   M.captureScene()       the patterns and mutes playing now as a new scene
 //   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
 //   M.stutter(on, len?, mix?)       hold: on true, let go: on false
+//   M.paramIndex(id) or (t, key)    a parameter's index: 't2_cutoff', or (1, 'CUTOFF'); (-1, 'MASTER') for the master's (model.js)
+//   track.decay                     the DECAY macro (0..100, 50 as written): host parameter T<n> DECAY
 // Tracks (1..16; clips, scenes and the selected track follow)
 //   M.addTrack(o?) -> index         M.removeTrack(i)   M.duplicateTrack(i) -> index   M.moveTrack(from, to)
 // Mangles
 //   M.bake(t, p, replace?) -> {len, notes}   replace: write it into the pattern (and the track's mangles off)
+//   GROOVE mangles: p.genre names a Stellate genre; the bridge writes its drum lanes into p.lanes when it sends the song
 // Capture and samples
 //   M.startResample(track, bars)  M.finishResample()  M.grabTape(back, len)  M.tapeEnvelope(cols)
 //   M.chop(si, how)  M.slicesToKit(t, si)  M.importSample(arrayBuffer, name)  M.getSample(i)  M.samples
@@ -119,7 +123,21 @@ M.call = call;
 
 // ------------------------------------------------------------------ the song
 let commitTimer = null, lastCommit = 0, songVersion = -1, samplesVersion = -1;
-const sendSong = () => { commitTimer = null; lastCommit = performance.now(); call('setSong', JSON.stringify(M.song)); };
+// GROOVE mangles name a genre; the engine plays its drum lanes, written into p.lanes from the Stellate genres here
+function fillGrooves(s) {
+  const B = M.band;
+  if (!B || !B.genre) return;
+  for (const t of s.tracks) for (const m of t.mangles || []) {
+    if (m.type !== 'GROOVE' || !m.p) continue;
+    const name = m.p.genre || m.p.text;
+    if (!name || m.p.lanesOf === name) continue;
+    const g = B.genre(name);
+    if (!g || !g.drums) continue;
+    m.p.lanes = typeof g.drums === 'string' ? g.drums : Object.entries(g.drums).map(([L, steps]) => L + steps).join('');
+    m.p.lanesOf = name;
+  }
+}
+const sendSong = () => { commitTimer = null; lastCommit = performance.now(); fillGrooves(M.song); call('setSong', JSON.stringify(M.song)); };
 M.commit = () => {
   if (commitTimer) return;
   const wait = Math.max(0, 50 - (performance.now() - lastCommit));
@@ -340,8 +358,11 @@ M.moveTrack = (from, to) => {
 // ------------------------------------------------------------------ mangles: bake
 M.bake = async (t, p, replace) => {
   if (commitTimer) { clearTimeout(commitTimer); sendSong(); }
-  const r = await call('bake', t, p);
-  if (r && replace) {
+  const notes = await call('bake', t, p);
+  if (!Array.isArray(notes)) return null;
+  const pl = M.song.tracks[t].patterns[p].len, last = notes.reduce((a, n) => Math.max(a, n.s + 1), 0);
+  const r = { notes, len: Math.min(64, Math.max(pl, last > pl ? Math.ceil(last / 16) * 16 : pl)) };
+  if (replace) {
     const pat = M.song.tracks[t].patterns[p];
     pat.notes = r.notes.map(M.note);
     if (r.len !== pat.len) { pat.len = r.len; const v = pat.lane.vals; pat.lane.vals = Array.from({ length: r.len }, (_, k) => v[k % v.length] == null ? -1 : v[k % v.length]); }

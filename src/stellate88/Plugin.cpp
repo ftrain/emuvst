@@ -30,12 +30,14 @@ juce::File bundleResources() {
     return juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
 }
 
-// A ui/ file: from the bundle's Resources if it is there, else from BinaryData
+// A ui/ file by its path in ui/ ("os/views/v-mangle.js"): from the bundle's Resources if it is there (the big WAVs),
+// else from BinaryData (which has it as "os__views__v-mangle.js")
 bool readResource(const juce::String& file, juce::MemoryBlock& out) {
+    if (file.isEmpty() || file.contains("..")) return false;
     const auto f = bundleResources().getChildFile(file);
     if (f.existsAsFile() && f.loadFileAsData(out)) return true;
     int size = 0;
-    const char* d = findResource(file, size);
+    const char* d = findResource(file.replace("/", "__"), size);
     if (d == nullptr) return false;
     out.replaceAll(d, size_t(size));
     return true;
@@ -95,17 +97,20 @@ public:
             if (auto* p = params[size_t(i)]; p != nullptr && std::abs(p->get() - v) > 1e-4f) p->setValueNotifyingHost(p->convertTo0to1(v));
         };
         loadLibrary();
-        studio.setSong(resourceString("demo_song.json"));
+        studio.setSong(resourceString("songs/river.json"));
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
         startTimerHz(30);
     }
     ~Processor() override { stopTimer(); }
 
-    // The one place the sample library is loaded: samples.json + samples.wav (16-bit; samples.bin before it)
+    // The one place the sample library and the wavetable ROM are loaded: samples.json + samples.wav, tables.json +
+    // tables.wav (the WAVs from the bundle's Resources folder, BinaryData if they are not there)
     void loadLibrary() {
-        juce::MemoryBlock wav;
-        if (!readResource("samples.wav", wav)) readResource("samples.bin", wav);
+        juce::MemoryBlock wav, tables;
+        readResource("samples.wav", wav);
         studio.loadLibrary(resourceString("samples.json"), static_cast<const uint8_t*>(wav.getData()), wav.getSize());
+        readResource("tables.wav", tables);
+        studio.loadTables(resourceString("tables.json"), static_cast<const uint8_t*>(tables.getData()), tables.getSize());
     }
 
     static BusesProperties buses() {
@@ -318,7 +323,8 @@ private:
         path = path.fromFirstOccurrenceOf("/", false, false); // past the host
         if (path.isEmpty()) path = "index.html";
         juce::MemoryBlock b;
-        if (!readResource(path, b) && !readResource(path.fromLastOccurrenceOf("/", false, false), b)) return std::nullopt;
+        path = juce::URL::removeEscapeChars(path);
+        if (!readResource(path, b)) return std::nullopt;
         juce::WebBrowserComponent::Resource r;
         r.data.resize(b.getSize());
         std::memcpy(r.data.data(), b.getData(), b.getSize());

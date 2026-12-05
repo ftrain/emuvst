@@ -59,8 +59,11 @@ async function boot() {
   // the library: the same bytes model.js shows the samples from
   const [json, lib] = await Promise.all([fetch('samples.json').then(r => r.text()).catch(() => '[]'), M.libraryBytes().catch(() => ({ buf: new ArrayBuffer(0) }))]);
   await post({ type: 'library', json, bytes: lib.buf.slice(0) });
-  // the song: the demo, as the plugin starts with it
-  const demo = await fetch('demo_song.json').then(r => r.text()).catch(() => null);
+  // the wavetable ROM
+  const [tj, tw] = await Promise.all([fetch('tables.json').then(r => r.text()).catch(() => '{}'), fetch('tables.wav').then(r => r.arrayBuffer()).catch(() => new ArrayBuffer(0))]);
+  await post({ type: 'tables', json: tj, bytes: tw }, [tw]);
+  // the song: RIVER, as the plugin starts with it
+  const demo = await fetch('songs/river.json').then(r => r.text()).catch(() => null);
   if (demo) await post({ type: 'call', cmd: 'setSong', args: [demo] });
 }
 

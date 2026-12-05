@@ -42,7 +42,7 @@ void Engine::emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key
         const MNote& x = list.e[i];
         const uint64_t on = at + uint64_t(std::max(0.0, double(x.t) * stepSamples));
         const int fl = x.flags & (MNote::G | MNote::A);
-        if (on <= now) noteOn(t, x.n, x.v, fl & 1, (fl >> 1) & 1);
+        if (on <= now) noteOn(t, x.n, x.v, fl);
         else pushLive(on, ev::ON, t, x.n, x.v, fl);
         if (drum) continue;
         if (x.len >= 0) pushLive(on + uint64_t(std::max(1.0, double(x.len) * stepSamples - 2)), ev::OFF, t, x.n, 0, 0);

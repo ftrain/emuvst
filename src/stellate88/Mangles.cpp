@@ -175,7 +175,7 @@ bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef&
     out.on = j["on"].integer(1) ? 1 : 0;
     const Json& p = j["p"];
     for (int k = 0; k < mangleParams; ++k) out.p[k] = k < info.np ? clampf(float(p[info.p[k].id].num(info.p[k].def)), info.p[k].min, info.p[k].max) : 0;
-    out.text = info.text ? j["p"]["text"].str(j["text"].str(info.textDef)) : std::string();
+    out.text = info.text ? p["text"].str(p["genre"].str(j["text"].str(info.textDef))) : std::string(); // GROOVE: its genre
     out.text2 = p["lanes"].str("");
     if (type == MG_PROGRESSION && out.text != "SONG") out.chords = parseProgression(out.text, key, scale);
     return true;

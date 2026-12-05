@@ -1,0 +1,170 @@
+// STELLATE 88 system software: the screen's own tables. Each prefers the engine's table on
+// window.S88 when model.js has it and falls back to the spec (docs/STELLATE88.md) when it does
+// not, so the screen runs against either. Also: normalize(song), which fills the version 2
+// fields the screen edits. Defines window.S88D.
+(function () {
+'use strict';
+const M = window.S88, D = window.S88D = {};
+const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok || ok(v)) ? v : fallback; };
+
+D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
+D.OPTYPE_TIP = { OFF: 'Off: this operator is silent', OSC: 'Oscillator: the classic waves', FM: 'FM: a sine with self-feedback, the DX way', TABLE: 'Wavetable: a set of drawn waves, morphing',
+  PD: 'Phase distortion, the CZ way', PLUCK: 'Pluck: a plucked string (Karplus-Strong)', SAMPLE: 'Sample: one from the library', VOICE: 'Voice: the formant singer, a choir of 1 to 4', DRUM: 'Drum: an analog drum circuit' };
+D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL'];
+D.PD_SHAPES = pref('PD_SHAPES', ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3']);
+D.PLUCK_EXC = pref('PLUCK_EXCITE', ['NOISE', 'SOFT', 'PICK', 'BOWED']);
+D.DRUMS = pref('DRUM_MODELS', ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);
+D.RATIOS = pref('RATIOS', [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]);
+D.ALGOS = pref('ALGOS', [
+  { name: 'STACK', mods: [[], [0], [1], [2]], out: [3] },
+  { name: 'TWO INTO TWO', mods: [[], [], [0, 1], [2]], out: [3] },
+  { name: 'TWO PAIRS', mods: [[], [0], [], [2]], out: [1, 3] },
+  { name: 'THREE AND ONE', mods: [[], [0], [1], []], out: [2, 3] },
+  { name: 'ONE TO THREE', mods: [[], [0], [0], [0]], out: [1, 2, 3] },
+  { name: 'PAIR AND TWO', mods: [[], [0], [], []], out: [1, 2, 3] },
+  { name: 'Y', mods: [[], [0], [], [1, 2]], out: [3] },
+  { name: 'RING', mods: [[], [0], [], [2]], out: [1, 3], ring: true },
+  { name: 'FEEDBACK LOOP', mods: [[3], [0], [1], [2]], out: [3] },
+  { name: 'THREE TO ONE', mods: [[], [], [], [0, 1, 2]], out: [3] },
+  { name: 'CHAIN AND CARRIER', mods: [[], [0], [1], []], out: [2, 3] },
+  { name: 'LAYER', mods: [[], [], [], []], out: [0, 1, 2, 3] },
+], v => v.length >= 12);
+D.ALGO_TIP = ['A into B into C into D: the deepest FM', 'A and B both into C, into D', 'Two FM pairs: A>B and C>D', 'A>B>C heard, and D alone', 'A modulates B, C and D', 'A>B, with C and D alone', 'A>B and C, both into D',
+  'Ring: B rings A, D rings C', 'Feedback loop: D feeds A, A>B>C>D', 'Three to one: A, B and C into D', 'Chain and carrier: A>B>C heard, D heard', 'Layer: all four heard, no modulation'];
+D.TMODES = ['POLY', 'MONO', 'MONO', 'DRUMS']; // mode 2 (LEGATO) is shown as MONO
+D.MODE_ICON = { 0: 'mPOLY', 1: 'mMONO', 2: 'mMONO', 3: 'mDRUMS' };
+D.MODE_NAME = m => m === 3 ? 'DRUMS' : m === 0 ? 'POLY' : 'MONO';
+D.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
+D.DAC_RATES = ['FULL', '32K', '22K', '11K'];
+D.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
+D.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
+D.FILTERS = pref('FILTERS', ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH']);
+D.FX_TYPES = pref('FX_TYPES', ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'], v => v.includes('TAPE ECHO'));
+D.FX_PARAMS = Object.assign({ 'TAPE ECHO': ['TIME', 'FEEDBACK', 'WOW', 'TONE'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'] }, M.FX_PARAMS || {}, M.FX_PARAMS && M.FX_PARAMS['TAPE ECHO'] ? {} : {});
+for (const t of D.FX_TYPES) if (!D.FX_PARAMS[t]) D.FX_PARAMS[t] = ['P1', 'P2', 'P3', 'P4'];
+D.ECHO_SYNC = pref('ECHO_SYNC', ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'], v => v.length >= 9);
+D.SYNCED_FX = ['ECHO', 'PING-PONG', 'TAPE ECHO'];
+D.INSERTS = pref('INSERT_TYPES', ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN']);
+D.INSERT_PARAMS = pref('INSERT_PARAMS', {
+  OFF: [], 'TRANCE GATE': ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], CHOPPER: ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], FILTER: ['TYPE', 'FREQ', 'RES', 'LFO RATE'],
+  DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'], CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], AUTOPAN: ['RATE', 'DEPTH', 'SHAPE', 'PHASE'],
+});
+D.INSERT_TIP = { OFF: 'No insert on this track', 'TRANCE GATE': 'Trance gate: a 16-step gate synced to the tempo', CHOPPER: 'Chopper: replays, reverses or skips synced slices at random',
+  FILTER: 'A resonant filter swept by a synced LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan, synced' };
+D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
+D.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
+D.SMOOTH_TIP = ['Jump: changes land at once', 'Step: lands on the next 16th, in steps', 'Glides over a beat', 'Glides over one bar', 'Glides over two bars', 'Glides over four bars'];
+D.SMOOTH_ICON = ['jump', 'stairs', 'smooth', 'smooth', 'smooth', 'smooth'];
+// the 94 host parameters (spec 5): per track 11, then the master group
+D.TRACK_PARAMS = ['LEVEL', 'PAN', 'CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SENDA', 'SENDB', 'SENDC'];
+D.param = (t, k) => t * 11 + D.TRACK_PARAMS.indexOf(k);
+D.MASTER_PARAMS = { MASTER: 88, RETURNA: 89, RETURNB: 90, RETURNC: 91, STUTTER: 92, STUTTERLEN: 93 };
+D.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
+D.CONDS = pref('CONDS', ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL']);
+D.DIVS = pref('DIVS', ['1/8', '1/16', '1/32', '1/8 T', '1/16 T']);
+D.FOLDS = ['NONE', 'SCALE', 'CHORD', 'ACTIVE'];
+D.FOLD_TIP = ['Show every row', 'Fold to the notes of the scale', "Fold to the chord track's notes", 'Fold to the rows that have notes'];
+D.COLOR_NAMES = pref('COLORS', ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK']);
+
+// ======================================================================= mangles (spec 4)
+// p: [key, label, kind, a, b, default]: kind 'n' a number a..b, 'o' one of the list a, 't' text
+const DEVELOP_WORDS = ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS'];
+const ALL = [0, 1, 3], MP = [0, 1];
+D.MANGLE_DEFS = [
+  { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Euclidean rhythm: hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },
+  { type: 'GROOVE', kind: 'gen', modes: [3], tip: "A genre's drum lanes, mapped to the kit", p: [['genre', 'GENRE', 't', 0, 0, 'HOUSE']] },
+  { type: 'ARP', kind: 'gen', modes: MP, tip: 'Arpeggiates the notes held', p: [['mode', 'MODE', 'o', ['UP', 'DOWN', 'UP-DOWN', 'RANDOM', 'ORDER', 'CHORD'], 0, 0], ['rate', 'RATE', 'o', 'DIVS', 0, 1], ['oct', 'OCTAVES', 'n', 1, 4, 1], ['gate', 'GATE %', 'n', 5, 100, 50], ['latch', 'LATCH', 'o', ['OFF', 'ON'], 0, 0]] },
+  { type: 'PROGRESSION', kind: 'gen', modes: [0, 1], tip: 'Writes a chord progression you type, or follows the song chord track', p: [['text', 'CHORDS', 't', 0, 0, 'SONG'], ['bars', 'BARS EACH', 'n', 1, 8, 1], ['style', 'STYLE', 'o', ['BLOCK', 'STAB', 'OFFBEAT', 'STRUM', 'PAD', 'ARP'], 0, 0], ['low', 'LOW NOTE', 'n', 24, 84, 48], ['spread', 'SPREAD', 'n', 0, 3, 0], ['vel', 'VELOCITY', 'n', 1, 127, 90]] },
+  { type: 'ACID', kind: 'gen', modes: [1], tip: 'A 303 line from a seed: slides and accents', p: [['seed', 'SEED', 'n', 0, 999, 1], ['steps', 'STEPS', 'n', 1, 32, 16], ['density', 'DENSITY %', 'n', 0, 100, 70], ['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 30], ['range', 'OCTAVES', 'n', 1, 3, 1], ['lock', 'LOCK', 'o', ['OFF', 'ON'], 0, 1]] },
+  { type: 'THEME', kind: 'gen', modes: ALL, tip: 'Plays a Stellate theme that follows the chord track', p: [['text', 'THEME', 't', 0, 0, '1-..5-..3-..5-..']] },
+  { type: 'FOLLOW', kind: 'rew', modes: MP, tip: 'Transposes the notes to follow the chord track', p: [['how', 'HOW', 'o', ['DEGREE', 'SEMITONE'], 0, 0]] },
+  { type: 'SCALE', kind: 'rew', modes: MP, tip: "Snaps or drops notes outside the song's scale", p: [['how', 'HOW', 'o', ['SNAP', 'DROP'], 0, 0]] },
+  { type: 'CHORD', kind: 'rew', modes: [0], tip: 'Turns each note into a chord from the scale', p: [['kind', 'CHORD', 'o', 'CHORDS', 0, 1], ['inv', 'INVERSION', 'n', 0, 3, 0], ['spread', 'SPREAD', 'n', 0, 3, 0]] },
+  { type: 'HARMONY', kind: 'rew', modes: [0], tip: 'Adds a harmony a scale interval away', p: [['interval', 'INTERVAL', 'o', ['+3RD', '+4TH', '+5TH', '+6TH', '+OCT', '-3RD', '-4TH', '-5TH', '-6TH'], 0, 0], ['chance', 'CHANCE %', 'n', 0, 100, 100]] },
+  { type: 'STRUM', kind: 'rew', modes: [0], tip: 'Strums chords: the notes a little apart', p: [['time', 'TIME MS', 'n', 0, 200, 30], ['dir', 'DIRECTION', 'o', ['DOWN', 'UP', 'ALTERNATE'], 0, 0]] },
+  { type: 'OCTAVE', kind: 'rew', modes: MP, tip: 'Moves notes up or down octaves at random', p: [['chance', 'CHANCE %', 'n', 0, 100, 25], ['range', 'RANGE', 'n', -2, 2, 1]] },
+  { type: 'SLIDE', kind: 'rew', modes: [1], tip: 'Sets slide and accent on notes at random, 303 style', p: [['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 25]] },
+  { type: 'VELOCITY', kind: 'rew', modes: ALL, tip: 'Shapes velocity: a curve, accents, randomness', p: [['curve', 'CURVE', 'n', -50, 50, 0], ['every', 'ACCENT EVERY', 'n', 0, 16, 4], ['random', 'RANDOM %', 'n', 0, 100, 10]] },
+  { type: 'HUMANIZE', kind: 'rew', modes: ALL, tip: 'Loosens timing and velocity', p: [['time', 'TIME MS', 'n', 0, 40, 8], ['vel', 'VELOCITY %', 'n', 0, 50, 10]] },
+  { type: 'THIN', kind: 'rew', modes: ALL, tip: 'Drops notes at random', p: [['chance', 'DROP %', 'n', 0, 100, 25], ['keep', 'KEEP DOWNBEATS', 'o', ['OFF', 'ON'], 0, 1]] },
+  { type: 'ROLL', kind: 'rew', modes: ALL, tip: 'Turns notes into rolls', p: [['chance', 'CHANCE %', 'n', 0, 100, 20], ['count', 'COUNT', 'n', 2, 8, 3], ['decay', 'DECAY %', 'n', 0, 100, 30]] },
+  { type: 'ECHO', kind: 'rew', modes: ALL, tip: 'Echoes notes as notes', p: [['time', 'TIME', 'o', 'DIVS', 0, 1], ['repeats', 'REPEATS', 'n', 1, 8, 2], ['decay', 'DECAY %', 'n', 0, 100, 40], ['pitch', 'PITCH', 'n', -12, 12, 0]] },
+  { type: 'DEVELOP', kind: 'rew', modes: ALL, tip: 'A Stellate development word applied every N bars', p: [['word', 'WORD', 'o', DEVELOP_WORDS, 0, 0], ['every', 'EVERY BARS', 'n', 1, 16, 4], ['pass', 'ON PASS', 'n', 1, 16, 4]] },
+];
+// the engine's table wins when it is there: {type|name, kind, modes, p|params}
+(function adopt() {
+  const E = M.MANGLES; if (!E) return;
+  const list = Array.isArray(E) ? E : Object.entries(E).map(([k, v]) => Object.assign({ type: k }, v));
+  for (const e of list) {
+    const type = e.type || e.name; if (!type) continue;
+    let d = D.MANGLE_DEFS.find(x => x.type === type);
+    if (!d) { d = { type, kind: e.kind || 'rew', modes: e.modes || ALL, tip: e.tip || e.about || type, p: [] }; D.MANGLE_DEFS.push(d); }
+    if (e.modes) d.modes = e.modes.map(m => typeof m === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[m] : m).filter(m => m != null);
+    if (e.kind) d.kind = e.kind;
+    const ps = e.p || e.params;
+    if (Array.isArray(ps) && ps.length && Array.isArray(ps[0])) d.p = ps;
+    else if (Array.isArray(ps) && ps.length && typeof ps[0] === 'object')
+      d.p = ps.map(q => { const k = q.id || q.key || q.k, opts = q.list || q.opts; return [k, (q.label || k).toUpperCase(), opts ? 'o' : q.text ? 't' : 'n', opts || q.min || 0, opts ? 0 : (q.max || 0), q.def != null ? q.def : 0]; });
+    // the engine's table: a mangle's text (a progression, a theme, a genre) is p.text (GROOVE keeps p.genre)
+    if (e.text && typeof e.text === 'object') {
+      const tk = type === 'GROOVE' ? 'genre' : 'text';
+      d.p = [[tk, tk.toUpperCase(), 't', 0, 0, e.text.def]].concat(d.p.filter(p => p[0] !== tk));
+      d.textDrums = e.text.drums;
+    }
+    if (e.help) d.tip = e.help;
+  }
+})();
+D.mangleDef = type => D.MANGLE_DEFS.find(d => d.type === type);
+D.manglesFor = mode => D.MANGLE_DEFS.filter(d => d.modes.includes(mode === 2 ? 1 : mode));
+D.optsOf = a => a === 'DIVS' ? D.DIVS : a === 'CHORDS' ? (M.CHORDS || ['NOTE', 'TRIAD', 'SEVENTH']) : a;
+D.newMangle = type => { const d = D.mangleDef(type), p = {}; for (const [k, , , , , def] of d.p) p[k] = def; return { type, on: 1, p }; };
+
+// ======================================================================= op / patch helpers
+D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };
+D.newMorph = () => ({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }], loop: 0 });
+D.initOp = () => M.op ? M.op({}) : { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } };
+D.initPatch = () => { const p = M.patch({}); p.ops[0].type = 'OSC'; p.ops[0].wave = 2; if (p.algo === 7 && !(M.ALGOS && M.ALGOS.length >= 12)) p.algo = 11; return p; };
+
+// ======================================================================= normalize: fill the version 2 fields the screen edits
+D.normalize = s => {
+  if (!s) return s;
+  if (!s.prog) s.prog = { text: 'i VI III VII', bars: 2 };
+  if (!s.perform) s.perform = { smooth: 'STEP' };
+  if (!Array.isArray(s.tables)) s.tables = [];
+  if (!Array.isArray(s.scenes)) s.scenes = [];
+  if (!Array.isArray(s.clips)) s.clips = [];
+  if (!s.loop) s.loop = [0, 16];
+  if (!s.name) s.name = 'UNTITLED';
+  const v1 = !s.v;
+  for (const t of s.tracks || []) {
+    if (!Array.isArray(t.mangles)) t.mangles = [];
+    if (!t.insert) t.insert = { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 };
+    if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
+    const pats = [t.patch].concat(t.kit || []).filter(Boolean);
+    for (const p of pats) {
+      if (p.glideMode == null) p.glideMode = 0;
+      if (p.accent == null) p.accent = 50;
+      if (p.rate == null) p.rate = 0;
+      if (v1 && p.algo === 7) p.algo = 11; // version 1 LAYER
+      for (const o of p.ops || []) if (o.type === 'OSC' && o.wave >= 8) { o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.type = 'TABLE'; o.wave = 0; }
+    }
+    for (const q of t.patterns || []) { if (!q.lane) q.lane = { dst: 0, vals: Array(q.len).fill(-1) }; }
+  }
+  s.v = 2;
+  return s;
+};
+
+// ======================================================================= wavetable frames: 256 int8, stored as base64
+D.frameToB64 = f => { const u = new Uint8Array(256); for (let i = 0; i < 256; ++i) u[i] = (Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255; let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
+D.b64ToFrame = b => { const out = new Float32Array(256); try { const s = atob(b); for (let i = 0; i < 256 && i < s.length; ++i) { let v = s.charCodeAt(i); if (v > 127) v -= 256; out[i] = v / 127; } } catch (e) { /* empty */ } return out; };
+D.romTables = () => {
+  const sets = (M.romTables && M.romTables.length ? M.romTables : null) || D._rom;
+  if (sets) return sets;
+  // the ROM sets from model.js's tables until ui/tables.json arrives
+  const T = M.tables || [];
+  D._rom = [{ name: 'SAW', frames: T.slice(0, 8) }, { name: 'SQUARE', frames: T.slice(8, 16) }, { name: 'DRAWN', frames: T.slice(16, 24) }].filter(s => s.frames.length);
+  return D._rom;
+};
+D.tableSets = song => D.romTables().map(s => ({ name: s.name, rom: true, frames: s.frames })).concat((song.tables || []).map(s => ({ name: s.name, rom: false, user: s, frames: s.frames.map(D.b64ToFrame) })));
+})();

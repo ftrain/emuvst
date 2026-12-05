@@ -33,10 +33,16 @@ S88_API void s88_init(double sampleRate, int block) {
     midi.reserve(256);
 }
 
-// The sample library: samples.json's text and samples.wav's bytes (or samples.bin's), both in the heap
+// The sample library: samples.json's text and samples.wav's bytes, both in the heap
 S88_API int s88_load_library(const char* json, const uint8_t* bytes, int size) {
     if (!studio) studio = std::make_unique<s88::Studio>();
     return studio->loadLibrary(json != nullptr ? json : "[]", bytes, size_t(size > 0 ? size : 0)) ? 1 : 0;
+}
+
+// The wavetable ROM: tables.json's text and tables.wav's bytes
+S88_API int s88_load_tables(const char* json, const uint8_t* bytes, int size) {
+    if (!studio) studio = std::make_unique<s88::Studio>();
+    return studio->loadTables(json != nullptr ? json : "{}", bytes, size_t(size > 0 ? size : 0)) ? 1 : 0;
 }
 
 // A command: its name and its arguments as a JSON array. The result is JSON text (valid until the next call).

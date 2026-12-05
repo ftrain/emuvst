@@ -166,7 +166,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return true;
     }
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
-    if (cmd == "bake") return bake(I(0), I(1));
+    if (cmd == "bake") return bake(I(0), I(1))["notes"]; // the notes (a pass, or the mangles' cycle up to 64 steps)
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }
     if (cmd == "params") return paramsJson();
     handled = false;

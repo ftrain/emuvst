@@ -1,0 +1,143 @@
+// The engine's runtime state, shared by Engine.cpp (the sequencer, MIDI, the mix) and Synth.cpp (the
+// ISD-88 voices). Internal: nothing outside the engine includes this.
+#pragma once
+#include "Drums.h"
+#include "Engine.h"
+#include "Mangles.h"
+#include "Speech.h"
+#include <cmath>
+
+namespace s88 {
+
+namespace eng {
+constexpr int CTL = 16;            // control rate: envelopes, LFOs and routes run every 16 samples
+constexpr int maxSegs = 384;       // phoneme segments a voice can hold (a whole lyric for SAY)
+constexpr int pluckLen = 4096;     // the longest string (12 Hz at 48 kHz)
+
+struct SineTable {
+    float t[4097];
+    SineTable() { for (int i = 0; i <= 4096; ++i) t[i] = float(std::sin(2 * PI * i / 4096)); }
+};
+extern const SineTable sineTable;
+inline float fsin(double p) { // p in cycles
+    p -= std::floor(p);
+    const double x = p * 4096;
+    const int i = int(x);
+    const float fr = float(x - i);
+    return sineTable.t[i] + (sineTable.t[i + 1] - sineTable.t[i]) * fr;
+}
+inline float ftanh(float x) {
+    if (x > 4.97f) return 1;
+    if (x < -4.97f) return -1;
+    const float x2 = x * x;
+    return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28)));
+}
+inline double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+inline int imod(long a, int b) { const long r = a % b; return int(r < 0 ? r + b : r); }
+} // namespace eng
+
+struct PluckState {
+    float buf[eng::pluckLen];
+    int w = 0;
+    float x1 = 0, apX = 0, apY = 0, dc = 0, dcY = 0;
+};
+
+struct OpState {
+    double ph[8] = {}, sp[8] = {}, prev[8] = {};
+    float env = 0;
+    int st = 0; // 0 off, 1 attack, 2 decay/sustain, 4 release
+    float o1 = 0, o2 = 0;
+    float fy1[8] = {}, fy2[8] = {}; // FM feedback, per unison voice
+    uint32_t lfsr = 0x7FFFF;
+    float noise = 0, nlp = 0;
+    double nph = 0;
+    int smp = 0;
+    float vary = 1, gain = 1;
+    bool done = true, fast = false;
+    double end = 0, st0 = 0;
+    float drift = 0;
+    // TABLE morph: the position in frames, the stage, ms into it, direction (ping-pong)
+    float mpos = 0, mfrom = 0;
+    int mstage = 0, mdir = 1;
+    double mt = 0;
+    PluckState pl;
+    DrumState dr;
+};
+
+struct Engine::Voice {
+    bool on = false;
+    OpState ops[numOps];
+    int note = 60;
+    float vel = 1;
+    uint64_t age = 0;
+    int t = 0, pad = -1;
+    float menv = 0;
+    int mst = 0;
+    double lfoPh[2] = {}, lfoT = 0;
+    float lfoHold[4] = {}, lfoAdd[2] = {};
+    float rnd = 0, panOff = 0;
+    double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, 303 style
+    float glideMs = 0;
+    bool held = false, fresh = false;
+    bool accent = false;
+    float accAmt = 0;  // the accent's sweep, built up by accents in a row
+    uint32_t rs = 12345;
+    int crushN = 0;
+    float crushL = 0, crushR = 0;
+    double dacPh = 0;
+    float dacL = 0, dacR = 0;
+    float outv[4] = {};      // operator outputs, kept between samples (FEEDBACK LOOP reads D's last)
+    float lad[2][4] = {};    // the 24 dB ladder, per channel
+    // speech
+    bool spOn = false, released = false, spDone = false;
+    Seg segs[eng::maxSegs];
+    int nsegs = 0, hold = -1;
+    Choir choir;
+    double res[24] = {};
+    int stack[16] = {};
+    int nstack = 0;
+};
+
+struct Engine::TrackRt {
+    int cur = 0, songCur = -1, queued = -1;
+    double queuedAt = 0, origin = 0;
+    long k = 0;
+    int pass = 0;
+    int laneDst = 0, laneNow = -1, playStep = -1;
+    int word = 0, songWord = -1;
+    float bend = 0, modWheel = 0;
+    bool sustain = false;
+    bool sustained[128] = {};
+    float altPan = 1;
+    int rr[8][numOps] = {};
+    // notes being recorded
+    bool recHeld[128] = {};
+    double recAt[128] = {};
+    int recS[128] = {}, recPat[128] = {}, recN[128] = {};
+    // the voices' memory across notes: the last pitch (poly glide) and accents in a row (the 303's sweep)
+    double lastPitch = -1;
+    float accRun = 0;
+    uint64_t lastAccentAge = 0;
+
+    // the bar being played, mangled (Sequencer.cpp)
+    NoteList bar, carry, carryNext;
+    long barK0 = -1;       // the track step the bar starts at (-1: none built)
+    bool barDirty = true;  // the song changed: build it again from where we are
+    int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+
+    // live notes through the mangles (Live.cpp)
+    struct Out { int16_t n = 0; uint64_t on = 0; };
+    Out outs[128][12];
+    uint8_t nouts[128] = {};
+    int arpStage = -1;            // the mangle index of the ARP that collects live notes
+    int arpN[128][8] = {};        // the notes each key put into the ARP
+    uint8_t arpNn[128] = {};
+    int held[32] = {}, heldV[32] = {}, nheld = 0;
+    bool latched = false;
+    int keysDown = 0;
+    // MIDI CCs that override the patch (-1: not set)
+    float ccGlide = -1;
+    int ccGlideOn = -1;
+};
+
+} // namespace s88

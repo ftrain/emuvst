@@ -18,8 +18,8 @@ const S88Engine = require(ui('s88engine.js'));
 const wasmBinary = readFileSync(ui('s88engine.wasm'));
 const libJson = readFileSync(ui('samples.json'), 'utf8');
 let libBytes;
-try { libBytes = readFileSync(ui('samples.wav')); } catch { libBytes = readFileSync(ui('samples.bin')); }
-const demo = readFileSync(ui('demo_song.json'), 'utf8');
+libBytes = readFileSync(ui('samples.wav'));
+const demo = readFileSync(ui('songs/river.json'), 'utf8');
 
 async function engine(sr = 48000, block = 128) {
   const m = await S88Engine({ wasmBinary, print() {}, printErr() {} });
@@ -29,6 +29,10 @@ async function engine(sr = 48000, block = 128) {
   m.HEAPU8.set(libBytes, pb);
   m._s88_load_library(pj, pb, libBytes.length);
   m._free(pj); m._free(pb);
+  const tw = readFileSync(ui('tables.wav')), tj = str(readFileSync(ui('tables.json'), 'utf8')), pt = m._malloc(tw.length);
+  m.HEAPU8.set(tw, pt);
+  m._s88_load_tables(tj, pt, tw.length);
+  m._free(tj); m._free(pt);
   const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); const r = m.UTF8ToString(m._s88_call(a, b)); m._free(a); m._free(b); return JSON.parse(r); };
   const render = (frames, out) => {
     for (let done = 0; done < frames; done += block) {
@@ -70,9 +74,9 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const e = await engine(sr);
   e.call('setSong', demo);
   const s = JSON.parse(e.call('getSong'));
-  check(s.v === 2 && s.tracks.length === 8 && s.name === 'RIVER', 'getSong: the song, migrated to version 2');
+  check(s.v === 2 && s.tracks.length === 11 && s.name === 'RIVER', 'getSong: RIVER, 11 tracks');
   const b = e.call('bake', 0, 0);
-  check(b && Array.isArray(b.notes) && b.notes.length > 0 && b.len >= 16, 'bake returns notes and a length');
+  check(Array.isArray(b) && b.length > 0, 'bake returns the notes');
   check(e.call('launchScene', 0) === true && JSON.parse(e.call('getSong')).curScene === 0, 'launchScene');
   check(e.call('ramp', 't1_level', 10, 'JUMP') === true, 'ramp by id');
   e.render(256);
@@ -103,6 +107,7 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   e.call('setSong', demo);
   const st = JSON.parse(e.m.UTF8ToString(e.m._s88_status(0)));
   const song = M.migrateSong(JSON.parse(demo));
+  M.song = song;
   check(st.params.length === 182 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
 }
 

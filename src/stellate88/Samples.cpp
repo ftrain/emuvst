@@ -1,19 +1,24 @@
 #include "Samples.h"
 #include "Json.h"
+#include "Model.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
 
 namespace s88 {
 
-bool Bank::loadLibrary(const std::string& json, const uint8_t* bin, size_t size) {
+bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size) {
     samples.clear();
     bool ok = false;
     const Json meta = Json::parse(json, &ok);
-    if (ok && meta.isArray()) {
+    const uint8_t* data = nullptr;
+    size_t bytes = 0;
+    int bits = 0, ch = 0, rate = 0;
+    if (ok && meta.isArray() && wavData(wav, size, data, bytes, bits, ch, rate) && ch == 1) {
+        const size_t width = size_t(bits / 8), total = bytes / width;
         for (const auto& m : meta.items()) {
             const size_t off = size_t(std::max(0, m["offset"].integer(0))), len = size_t(std::max(0, m["len"].integer(0)));
-            if (bin == nullptr || off + len > size) continue;
+            if (off + len > total || len == 0) continue;
             Sample s;
             s.name = m["name"].str("");
             s.group = m["group"].str(s.name);
@@ -22,9 +27,21 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* bin, size_t size)
             s.rr = m["rr"].integer(1);
             s.rate = m["rate"].integer(32000);
             s.root = m["root"].integer(60);
-            s.loop = m["loop"].isNull() ? -1 : m["loop"].integer(-1);
+            s.tune = float(m["tune"].num(0)) + float(m["root"].num(60) - s.root) * 100; // cents: a "tune" field, or a fractional root
+            const Json& lp = m["loop"]; // a start, or [start, end] (relative to the sample)
+            s.loop = lp.isArray() ? lp[0].integer(-1) : lp.isNull() ? -1 : lp.integer(-1);
+            s.loopEnd = lp.isArray() ? std::clamp(lp[1].integer(int(len)), 0, int(len)) : -1;
+            if (s.loop >= (s.loopEnd > 0 ? s.loopEnd : int(len)) - 1) { s.loop = -1; s.loopEnd = -1; }
+            s.lo = std::clamp(m["lo"].integer(0), 0, 127);
+            s.hi = std::clamp(m["hi"].integer(127), s.lo, 127);
+            s.zone = m["zone"].isString() ? m["zone"].str() : m["zone"].isNumber() ? std::to_string(m["zone"].integer(0)) : std::string();
             auto d = std::make_shared<std::vector<float>>(len);
-            for (size_t i = 0; i < len; ++i) (*d)[i] = float(int8_t(bin[off + i])) / 127.f;
+            if (width == 2) {
+                const uint8_t* p = data + off * 2;
+                for (size_t i = 0; i < len; ++i) (*d)[i] = float(int16_t(uint16_t(p[2 * i] | p[2 * i + 1] << 8))) / 32768.f;
+            } else {
+                for (size_t i = 0; i < len; ++i) (*d)[i] = float(int(data[off + i]) - 128) / 128.f;
+            }
             s.data = std::move(d);
             samples.push_back(std::move(s));
         }
@@ -44,6 +61,11 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* bin, size_t size)
     return !samples.empty() && !samples[0].user;
 }
 
+bool Bank::loadTables(const std::string& json, const uint8_t* wav, size_t size) {
+    tables = loadTableRom(json, wav, size);
+    return tables != builtinTableRom();
+}
+
 void Bank::index() {
     groups.clear();
     std::map<std::pair<std::string, bool>, int> ids;
@@ -54,23 +76,89 @@ void Bank::index() {
         samples[i].groupIndex = it->second;
         groups[size_t(it->second)].size++;
     }
+    std::vector<std::vector<std::string>> zoneKeys(groups.size());
     for (size_t i = 0; i < samples.size(); ++i) {
-        SampleGroup& g = groups[size_t(samples[i].groupIndex)];
-        const int v = samples[i].vel;
-        auto at = std::lower_bound(g.layers.begin(), g.layers.end(), v);
-        if (at == g.layers.end() || *at != v) {
-            const auto k = at - g.layers.begin();
-            g.layers.insert(at, v);
-            g.cands.insert(g.cands.begin() + k, std::vector<int>());
+        const Sample& s = samples[i];
+        SampleGroup& g = groups[size_t(s.groupIndex)];
+        auto& keys = zoneKeys[size_t(s.groupIndex)];
+        const std::string zk = !s.zone.empty() ? s.zone : std::to_string(s.lo) + ":" + std::to_string(s.hi);
+        size_t z = 0;
+        while (z < keys.size() && keys[z] != zk) ++z;
+        if (z == keys.size()) {
+            keys.push_back(zk);
+            SampleZone nz;
+            nz.lo = s.lo;
+            nz.hi = s.hi;
+            g.zones.push_back(nz);
         }
-        const auto k = size_t(std::lower_bound(g.layers.begin(), g.layers.end(), v) - g.layers.begin());
-        g.cands[k].push_back(int(i));
+        SampleZone& Z = g.zones[z];
+        Z.lo = std::min(Z.lo, s.lo);
+        Z.hi = std::max(Z.hi, s.hi);
+        const int v = s.vel;
+        auto at = std::lower_bound(Z.layers.begin(), Z.layers.end(), v);
+        if (at == Z.layers.end() || *at != v) {
+            const auto k = at - Z.layers.begin();
+            Z.layers.insert(at, v);
+            Z.cands.insert(Z.cands.begin() + k, std::vector<int>());
+        }
+        const auto k = size_t(std::lower_bound(Z.layers.begin(), Z.layers.end(), v) - Z.layers.begin());
+        Z.cands[k].push_back(int(i));
     }
+    for (auto& g : groups) std::sort(g.zones.begin(), g.zones.end(), [](const SampleZone& a, const SampleZone& b) { return a.lo < b.lo; });
+}
+
+const SampleZone& SampleGroup::zoneFor(int note) const {
+    size_t best = 0;
+    int bd = 1 << 30;
+    for (size_t z = 0; z < zones.size(); ++z) {
+        const SampleZone& Z = zones[z];
+        const int d = note < Z.lo ? Z.lo - note : note > Z.hi ? note - Z.hi : 0;
+        if (d < bd) { bd = d; best = z; }
+        if (d == 0) break;
+    }
+    return zones[best];
+}
+
+int Bank::pick(int smp, int note, int vel, int rrMode, int& rr, uint32_t rnd) const {
+    if (smp < 0 || size_t(smp) >= samples.size()) return smp;
+    const int gi = samples[size_t(smp)].groupIndex;
+    if (gi < 0 || size_t(gi) >= groups.size()) return smp;
+    const SampleGroup& g = groups[size_t(gi)];
+    if (g.zones.empty()) return smp;
+    const bool zoned = g.zones.size() > 1;
+    if (!zoned && (rrMode == 0 || g.size <= 1)) return smp;
+    const SampleZone& Z = zoned ? g.zoneFor(note) : g.zones[0];
+    const int nl = int(Z.layers.size());
+    if (nl == 0) return smp;
+    const auto& cands = Z.cands[size_t(std::min(nl - 1, int(float(vel) / 128 * float(nl))))];
+    if (cands.empty()) return smp;
+    if (rrMode == 0) return cands[0];
+    if (rrMode == 2) return cands[size_t(rnd % cands.size())];
+    rr = (rr + 1) % int(cands.size());
+    return cands[size_t(rr)];
 }
 
 int Bank::find(const std::string& name) const {
     for (size_t i = 0; i < samples.size(); ++i) if (samples[i].name == name) return int(i);
     return 0;
+}
+
+int Bank::findGroup(const std::string& g) const {
+    for (size_t i = 0; i < samples.size(); ++i) if (samples[i].group == g && !samples[i].user) return int(i);
+    for (size_t i = 0; i < samples.size(); ++i) if (samples[i].name == g || samples[i].group == g) return int(i);
+    return -1;
+}
+
+void resolveSamples(Song& s, const Bank& b) {
+    auto fix = [&](Op& o) {
+        if (o.type != OP_SAMPLE || o.sampleName.empty()) return;
+        const int i = b.findGroup(o.sampleName);
+        o.sample = i >= 0 ? i : 0;
+    };
+    for (auto& tr : s.tracks) {
+        for (auto& o : tr.patch.ops) fix(o);
+        for (auto& p : tr.kit) for (auto& o : p.ops) fix(o);
+    }
 }
 
 int Bank::numUser() const {
@@ -125,7 +213,7 @@ int Bank::addSample(const float* src, size_t n, double rate, const std::string& 
         (*out)[i] = a + (b - a) * fr;
         pk = std::max(pk, std::fabs((*out)[i]));
     }
-    for (auto& v : *out) v = std::round(v / (pk > 0 ? pk : 1) * 0.95f * 2047) / 2047; // 12-bit, as the chip stores it
+    for (auto& v : *out) v = std::round(v / (pk > 0 ? pk : 1) * 0.95f * 32767) / 32767; // 16-bit, as the chip stores it
     Sample s;
     s.name = name;
     s.group = "U" + std::to_string(samples.size());

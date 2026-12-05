@@ -2,7 +2,7 @@
 // ui/web-backend.js loads s88engine.js and then this file into the worklet (one global scope), hands over the
 // .wasm's bytes in processorOptions, and talks over the port (postMessage only: no SharedArrayBuffer, so it works
 // from a plain static server and inside a claude.ai artifact).
-//   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library', id, json, bytes}  {type: 'midi', status, d1, d2}
+//   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library' | 'tables', id, json, bytes}  {type: 'midi', status, d1, d2}
 //   worklet -> main: {type: 'ready'}  {type: 'result', id, json}  {type: 'status', json} (about 30 a second)
 /* global S88Engine, sampleRate, registerProcessor, AudioWorkletProcessor */
 class S88Processor extends AudioWorkletProcessor {
@@ -13,7 +13,7 @@ class S88Processor extends AudioWorkletProcessor {
     this.frames = 0;
     this.ticks = 0;
     this.port.onmessage = e => (this.m ? this.handle(e.data) : this.waiting.push(e.data));
-    S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
+    globalThis.S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
       this.m = m;
       m._s88_init(sampleRate, 128);
       this.port.postMessage({ type: 'ready', sampleRate });
@@ -35,10 +35,10 @@ class S88Processor extends AudioWorkletProcessor {
       const json = m.UTF8ToString(m._s88_call(a, b));
       m._free(a); m._free(b);
       this.port.postMessage({ type: 'result', id: d.id, json });
-    } else if (d.type === 'library') {
-      const bytes = new Uint8Array(d.bytes), j = this.str(d.json), p = m._malloc(bytes.length);
+    } else if (d.type === 'library' || d.type === 'tables') {
+      const bytes = new Uint8Array(d.bytes), j = this.str(d.json), p = m._malloc(Math.max(1, bytes.length));
       m.HEAPU8.set(bytes, p);
-      const ok = m._s88_load_library(j, p, bytes.length);
+      const ok = (d.type === 'library' ? m._s88_load_library : m._s88_load_tables)(j, p, bytes.length);
       m._free(j); m._free(p);
       this.port.postMessage({ type: 'result', id: d.id, json: ok ? 'true' : 'false' });
     } else if (d.type === 'midi') {

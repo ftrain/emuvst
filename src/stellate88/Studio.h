@@ -18,8 +18,9 @@ public:
 
     Engine& engine() { return *eng; }
 
-    // setup: the library's index (samples.json) and its audio (samples.wav; the one call site in each platform)
-    bool loadLibrary(const std::string& json, const uint8_t* bin, size_t size);
+    // setup
+    bool loadLibrary(const std::string& json, const uint8_t* wav, size_t size); // samples.json + samples.wav
+    bool loadTables(const std::string& json, const uint8_t* wav, size_t size);  // tables.json + tables.wav (optional)
     void prepare(double sampleRate, int maxBlock);
 
     // the song

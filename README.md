@@ -161,12 +161,41 @@ with all eight tracks playing at once.
 - Live saves the song, the plugin settings and the samples you've made with
   the set.
 
-### Samples
+### Samples, wavetables, presets, songs and the band
 
-The sample library (`ui/samples.json` and `ui/samples.bin`: signed 8-bit,
-32 kHz) comes from the
-[Versilian Community Sample Library](https://github.com/sgossner/VCSL)
-(VCSL), which is CC0 (public domain).
+The sample library (`ui/samples.json` + `ui/samples.wav`: 16-bit mono, 32 or
+44.1 kHz per sample, about 28 MB, 299 instruments in 644 zones with their loop
+points) is built by `tools/make_library.py` from three permissive sources only:
+
+- [FluidR3 GM](https://packages.debian.org/source/sid/fluid-soundfont) by Frank Wen, MIT
+  (its melodic keymaps and its eight drum kits as one-shots);
+- [FreePats](https://freepats.zenvoid.org/), CC0 (the FSBS electric guitars, the
+  tenor saxophone, Upright Piano KW);
+- the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (VCSL), CC0.
+
+`ui/CREDITS.txt` lists every source, its licence and the FluidR3 licence text.
+The wavetable ROM (`ui/tables.json` + `ui/tables.wav`, 50 sets of up to 8
+frames: the saw and square sets, PWM, sync, additive, vowels and formants,
+FM-made, late-80s digital sets, noise, and single cycles taken from the
+samples) is made by `tools/make_tables.py`.
+
+The factory presets (`ui/presets/`: 190 patches, 18 kits, send effects,
+inserts, mangle chains and grooves) are written by `tools/make_presets.js`; the
+songs (`ui/songs/`, listed in `index.json`: RIVER finished, ACID JAM, TRANCE
+GATE, CHOIR, EUCLID, songs the band built, and the INIT template) by
+`tools/make_songs.js`. `node tools/check_content.js` checks all of it against
+the spec and the library.
+
+The Stellate band (`ui/stellate.js`, section 8 of `docs/STELLATE88.md`) is a
+port of the composer in Stellate's lilguys firmware: pick one of the 516 genres
+in `ui/genres.json` (made by `tools/make_genres.py` from Stellate's genre data,
+with each genre's place on Stellate's star map) and it writes the whole song:
+the form, the chord track, a pattern per section per member, the clips, the
+scenes and the sounds. `addMember` adds a member from any genre to a song the
+band made (a chant, then a drummer from trip hop); `buildPath` makes a song
+that travels across the star map, a genre a section. `node tools/test_band.js`
+builds every genre at three seeds and checks each note is in key and off
+clashes; `tools/band-spread.txt` shows what it wrote for a spread of genres.
 
 The screen's pixel font is [Silkscreen](https://github.com/googlefonts/silkscreen)
 (`ui/fonts/`), under the SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
@@ -176,7 +205,7 @@ The screen's pixel font is [Silkscreen](https://github.com/googlefonts/silkscree
 This repository's code is MIT-licensed. A built EmuVST also contains JUCE
 (AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
 a whole is covered by AGPLv3. A built STELLATE 88 contains JUCE but not reSID; its
-samples are CC0 and its font is under the SIL Open Font License.
+samples are CC0 (VCSL, FreePats) and MIT (FluidR3 GM), and its font is under the SIL Open Font License.
 
 A built EmuVST also embeds the Commodore 64 ROMs (still under copyright) and
 Cynthcart (licensed for personal use only). That's why the build downloads

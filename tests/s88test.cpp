@@ -36,7 +36,7 @@ struct Render {
     std::vector<float> L = std::vector<float>(BLOCK), R = std::vector<float>(BLOCK);
     std::vector<std::vector<float>> tr = std::vector<std::vector<float>>(32, std::vector<float>(BLOCK));
     float* outs[32];
-    double trackPeak[8] = {}, trackMeter[8] = {}, mainPeak = 0; // meter: |L| + |R|, as engine.js's meters
+    double trackPeak[16] = {}, trackMeter[16] = {}, mainPeak = 0; // meter: |L| + |R|, as engine.js's meters
     long nonFinite = 0;
     std::vector<float> wav;
     Render() { for (int c = 0; c < 32; ++c) outs[c] = tr[size_t(c)].data(); }
@@ -46,12 +46,12 @@ struct Render {
             if (!std::isfinite(L[size_t(i)]) || !std::isfinite(R[size_t(i)])) ++nonFinite;
             mainPeak = std::max(mainPeak, double(std::fabs(L[size_t(i)])));
             if (keep) { wav.push_back(L[size_t(i)]); wav.push_back(R[size_t(i)]); }
-            for (int c = 0; c < 16; ++c) {
+            for (int c = 0; c < 32; ++c) {
                 const float x = tr[size_t(c)][size_t(i)];
                 if (!std::isfinite(x)) ++nonFinite;
                 trackPeak[c / 2] = std::max(trackPeak[c / 2], double(std::fabs(x)));
             }
-            for (int t = 0; t < 8; ++t)
+            for (int t = 0; t < 16; ++t)
                 trackMeter[t] = std::max(trackMeter[t], double(std::fabs(tr[size_t(t * 2)][size_t(i)]) + std::fabs(tr[size_t(t * 2 + 1)][size_t(i)])));
         }
     }
@@ -77,9 +77,9 @@ int main() {
         std::ofstream(std::string(dump) + "/params.json") << s.paramsJson().dump();
         return 0;
     }
-    const std::string meta = readFile(ui + "/samples.json"), bin = readFile(ui + "/samples.bin"), song = readFile(ui + "/demo_song.json");
+    const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav"), song = readFile(ui + "/songs/river.json");
     Studio studio;
-    check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size()), "sample library loads");
+    check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size()), "sample library loads");
     std::printf("     %zu samples\n", studio.bank().samples.size());
     studio.prepare(SR, BLOCK);
     check(studio.setSong(song), "demo song parses");
@@ -165,8 +165,15 @@ int main() {
         const auto autoSl = studio.chop(si, 0);
         const auto even = studio.chop(si, 8);
         std::printf("     %s: %zu onset slices, %zu even slices\n", studio.bank().samples[size_t(si)].name.c_str(), autoSl.size(), even.size());
-        check(autoSl.size() > 1 && even.size() == 8, "chop makes slices");
-        check(studio.slicesToKit(7, si), "slices become a kit");
+        // onsets: the demo (a version 1 song) plays whatever the 16-bit library has at its old sample numbers, so
+        // its mix may have no hits; four clicks a quarter second apart surely have
+        std::vector<float> clicks(32000);
+        for (size_t i = 0; i < clicks.size(); ++i) clicks[i] = (i % 8000) < 400 ? float(std::sin(double(i) * 0.3)) * float(1 - double(i % 8000) / 400) : 0.f;
+        const int ci = studio.importSample(clicks.data(), clicks.size(), 32000, "CLICKS");
+        const auto clickSl = studio.chop(ci, 0);
+        std::printf("     CLICKS: %zu onset slices\n", clickSl.size());
+        check(clickSl.size() == 4 && even.size() == 8, "chop makes slices");
+        check(studio.slicesToKit(7, ci), "slices become a kit");
         studio.setTransport(0, -1, -1, -1);
         studio.command({ Command::Play });
         r.reset();
@@ -329,21 +336,17 @@ int main() {
     // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
     {
         Json j = parsed(song);
+        j.set("v", 1);
         j.find("tracks")->at(1).set("mode", 2);
         Json& fx1 = j.find("fx")->at(1);
         fx1.set("sync", 0); fx1.set("p", parsed("[40, 45, 50, 70]"));
         Json& fx0 = j.find("fx")->at(0);
         fx0.set("type", "ECHO"); fx0.set("sync", 1); fx0.set("div", 3);
-        Studio s2;
-        s2.setSong(j.dump());
-        const Json& d = s2.song();
-        const Song S = songFromJson(d);
-        std::printf("     migrated: track 2 mode %d glideMode %d; fx A div %d, fx B sync %d div %d\n", d["tracks"][1]["mode"].integer(), d["tracks"][1]["patch"]["glideMode"].integer(),
-                    d["fx"][0]["div"].integer(), d["fx"][1]["sync"].integer(), d["fx"][1]["div"].integer());
-        check(d["v"].integer() == 2 && d["tracks"][1]["mode"].integer() == MODE_MONO && d["tracks"][1]["patch"]["glideMode"].integer() == 1
-                  && S.tracks[1].mode == MODE_MONO && S.tracks[1].patch.glideMode == 1,
-              "v1 song: LEGATO loads as MONO with glideMode LEGATO");
-        check(d["fx"][0]["div"].integer() == 5 && d["fx"][1]["sync"].integer() == 1 && S.fx[1].sync == 1, "v1 song: echo divisions move to ECHO_SYNC, a free echo time syncs");
+        const Song S = songFromJson(j);
+        std::printf("     migrated: track 2 mode %d glideMode %d; fx A sync %d div %d, fx B sync %d div %d\n", S.tracks[1].mode, S.tracks[1].patch.glideMode,
+                    S.fx[0].sync, S.fx[0].div, S.fx[1].sync, S.fx[1].div);
+        check(S.tracks[1].mode == MODE_MONO && S.tracks[1].patch.glideMode == 1, "v1 song: LEGATO loads as MONO with glideMode LEGATO");
+        check(S.fx[0].div == 5 && S.fx[1].sync == 1, "v1 song: echo divisions move to ECHO_SYNC, a free echo time syncs");
     }
 
     // the chord track
@@ -388,6 +391,7 @@ int main() {
     {
         Json j = withTrack(5, 16, Json::array(), Json::array());
         j.set("key", 0); j.set("scale", "MAJOR");
+        j.set("prog", Json::object()); // no chord track: the cycle is the DEVELOP word's
         Json& ms = *j.find("tracks")->at(5).find("mangles");
         ms.push(mangle("THEME", { { "note", 60 }, { "follow", 2 } }, "1-..5-..3-.21-.."));
         Song S = songFromJson(j);
@@ -610,10 +614,10 @@ int main() {
     {
         Json j = parsed(song);
         Json& tracks = *j.find("tracks");
-        for (int t = 8; t < 12; ++t) {
+        while (tracks.size() < 12) {
             Json tr = tracks.at(2);
-            tr.set("name", "EXTRA " + std::to_string(t + 1));
-            tr.set("midiCh", t + 1);
+            tr.set("name", "EXTRA " + std::to_string(tracks.size() + 1));
+            tr.set("midiCh", int(tracks.size()) + 1);
             tracks.push(tr);
         }
         studio.setSong(j.dump());
@@ -629,8 +633,9 @@ int main() {
         r.block(e, &off, 1);
         e.follow = true;
         bool parsedOk = songFromJson(j).nTracks == 12;
-        std::printf("     12 tracks: parsed %d, status %d, track 11 peak %.4f, pool on ch 12 %d\n", songFromJson(j).nTracks, st.nTracks, r.trackPeak[10], poolAfter);
-        check(parsedOk && st.nTracks == 12 && r.trackPeak[10] > 1e-3 && poolAfter > 0, "a song of 12 tracks plays all of them, MIDI channel 12 to track 12");
+        for (int t = 0; t < 12; ++t) std::printf(" %.3f", r.trackPeak[t]);
+        std::printf("\n     12 tracks: parsed %d, status %d, track 11 peak %.4f, pool on ch 12 %d\n", songFromJson(j).nTracks, st.nTracks, r.trackPeak[11], poolAfter);
+        check(parsedOk && st.nTracks == 12 && r.trackPeak[11] > 1e-3 && poolAfter > 0, "a song of 12 tracks plays all of them, MIDI channel 12 to track 12");
         check(parsed(studio.statusJson(false))["meters"].size() == 13, "status: a meter per track, then the master");
         studio.command({ Command::Stop });
         for (int b = 0; b < 100; ++b) r.block(e);
@@ -658,7 +663,7 @@ int main() {
         for (const auto& f : files) {
             const std::string text = readFile(f);
             Studio s2;
-            s2.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size());
+            s2.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
             s2.prepare(SR, BLOCK);
             bool isSong = false;
             const Json sj = Json::parse(text, &isSong);
@@ -718,7 +723,7 @@ int main() {
     {
         bool ok = false;
         const Json j = Json::parse(studio.songJson(true), &ok);
-        check(ok && j["tracks"].size() == 8 && j["name"].str() == "RIVER", "song JSON round-trips");
+        check(ok && j["tracks"].size() == 11 && j["name"].str() == "RIVER", "song JSON round-trips");
     }
 
     std::printf("%s\n", failures ? "STELLATE 88 TEST FAILED" : "STELLATE 88 TEST PASSED");

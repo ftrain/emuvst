@@ -17,10 +17,11 @@ const m = await require(ui('s88engine.js'))({ wasmBinary: readFileSync(ui('s88en
 const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
 m._s88_init(48000, 128);
 const read = f => { try { return readFileSync(ui(f)); } catch { return null; } };
-const lib = read('samples.wav') || read('samples.bin');
+const lib = read('samples.wav');
 { const pj = str(readFileSync(ui('samples.json'), 'utf8')), pb = m._malloc(lib.length); m.HEAPU8.set(lib, pb); m._s88_load_library(pj, pb, lib.length); }
+{ const tw = read('tables.wav'), tj = str(readFileSync(ui('tables.json'), 'utf8')), pt = m._malloc(tw.length); m.HEAPU8.set(tw, pt); m._s88_load_tables(tj, pt, tw.length); }
 const engineCall = (cmd, args) => { const a = str(cmd), b = str(JSON.stringify(args)); const r = m.UTF8ToString(m._s88_call(a, b)); m._free(a); m._free(b); return JSON.parse(r); };
-engineCall('setSong', [readFileSync(ui('demo_song.json'), 'utf8')]);
+engineCall('setSong', [readFileSync(ui('songs/river.json'), 'utf8')]);
 const statusFns = new Set();
 const pump = blocks => { for (let k = 0; k < blocks; ++k) m._s88_process(128); const j = m.UTF8ToString(m._s88_status(1)); for (const fn of statusFns) fn(j); };
 const fakeFetch = async f => { const b = read(f); if (!b) throw new Error('no ' + f); return { ok: true, text: async () => b.toString('utf8'), json: async () => JSON.parse(b.toString('utf8')), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
@@ -36,7 +37,7 @@ const ctx = vm.createContext({ window, fetch: fakeFetch, performance: { now: () 
 for (const f of ['model.js', 'bridge.js']) vm.runInContext(readFileSync(ui(f), 'utf8'), ctx, { filename: f });
 const M = window.S88;
 await M.ready;
-check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v === 2 && M.samples.length > 1, 'bridge on the web backend: ready with the song (v2) and the samples');
+check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v === 2 && M.song.tracks.length === 11 && M.samples.length > 1, 'bridge on the web backend: ready with the song (v2) and the samples');
 M.play();
 pump(400);
 console.log('     ', M.transport.playing, M.meters[16], M.masterMeter, JSON.stringify(M.status.meters));

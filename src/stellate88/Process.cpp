@@ -223,7 +223,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (nextLive <= nextDue && nextLive <= nextMidi && li >= 0) {
             const LiveEv e = liveQ[li];
             liveQ[li] = liveQ[--numLive];
-            if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags & 1, (e.flags >> 1) & 1);
+            if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
             else noteOff(e.t, e.note);
             continue;
         }
@@ -232,7 +232,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags & 1, (e.flags >> 1) & 1); break;
+        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags); break;
         case ev::OFF: noteOff(e.t, e.note); break;
         case ev::STEP:
             rt.laneDst = e.type >> 3;
