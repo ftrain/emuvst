@@ -152,6 +152,13 @@ B.WHO = {
 };
 B.AMPS = { CLEAN: 'CLEAN GUITAR', CRUNCH: 'CRUNCH GUITAR', DRIVE: 'DIST GUITAR', FUZZ: 'FUZZ GUITAR', JAZZ: 'JAZZ GUITAR',
   NYLON: 'NYLON GUITAR', WAH: 'WAH GUITAR', WASH: 'SHOEGAZE WALL' };
+// where the STELLATE 88 has no such instrument, the nearest it can make (the test lists these)
+B.APPROX = { OUD: 'PLUCK model + mandolin sample', LUTE: 'PLUCK model + nylon guitar', ERHU: 'bowed PLUCK model + STRINGS table, glide',
+  TANPURA: 'two long-decay PLUCK strings', SARON: 'FM bell + balafon (GAMELAN)', BONANG: 'FM bell + balafon (GAMELAN)', GLASS: 'wine glass sample',
+  PANS: 'FluidR3 steel drums', MC: 'robot formant voice', TRIANGLE: 'bell tree sample', MELODICA: 'harmonica sample + REED table',
+  HARMONIUM: 'reed organ sample + ACCORDION table', 'PHYS:BELL TREE': 'bell tree + wind chimes samples', 'PHYS:DRONE STRING': 'bowed PLUCK + STRINGS table',
+  'VOICE:WOW BASS': 'formant bass voice, vowel LFO', 'TRIO:RING BELL': 'RING algorithm sines', 'WHEEL:*': 'drawbar table + organ samples',
+  CHANT: 'formant choir: basses on the final, a fifths drone, a cantor' };
 B.KITS = { STD: 'STANDARD', TIGHT: '909', DEEP: '808', '80': 'LINN', '10': 'ELECTRO', PERC: 'PERC' };
 // chant: the voices are the band, modal, no drummer, a Latin text
 const CHANT = /^(GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG|ISORHYTHM|ARS NOVA)$/;
@@ -937,6 +944,22 @@ B.addMember = (song, o) => {
   const form2 = { secs, total: form.total, peak: form.peak };
   const listen = [0, 1, 2, 3].map(k => k === m ? null : barsOfTrack(out, K, (out.band.members || [])[k]));
   const res = composer(K, form2, H, seed)([m], listen);
+  // the ear: a member joining a song it was not written with keeps to the song's scale and steps off a semitone
+  // clash with what the others sound on the beat (they were there first)
+  if (m) {
+    const BN = K.BN, BT = K.BT, secOf = b => form.secs.find((x, k) => b >= x.start && (k + 1 >= form.secs.length || b < form.secs[k + 1].start)) || form.secs[0];
+    res.bars[m] = res.bars[m].map((ns, bar) => (ns || []).map(x => {
+      const sgx = secOf(bar).gx, h = H[bar], pc = x.s >= BN / 2 && h.split ? h.pc2 : h.pc;
+      const ok = p => { const q = mod(p - K.key, 12); return sgx.mode.includes(q) || sgx.subj.includes(q) || pc.includes(q); };
+      const beats = []; for (let st = x.s; st < Math.min(BN, x.s + x.l); ++st) if (st % BT === 0) beats.push(st);
+      const others = new Set(); beats.forEach(st => listen.forEach(L => ((L && L[bar]) || []).forEach(y => { if (y.s <= st && y.s + y.l > st) others.add(mod(y.n, 12)); })));
+      const bad = p => !ok(p) || others.has(mod(p + 1, 12)) || others.has(mod(p + 11, 12));
+      if (!bad(x.n)) return x;
+      for (let d = 1; d <= 3; ++d) for (const c of [x.n - d, x.n + d]) if (!bad(c) && pc.includes(mod(c - K.key, 12))) return Object.assign({}, x, { n: c });
+      for (let d = 1; d <= 3; ++d) for (const c of [x.n - d, x.n + d]) if (!bad(c)) return Object.assign({}, x, { n: c });
+      return x;
+    }));
+  }
   const t = trackFor(out, o.track == null ? 'new' : o.track, m);
   if (t < 0) throw new Error('no room for another track (16 at most)');
   const tr = out.tracks[t];

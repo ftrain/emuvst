@@ -24,9 +24,9 @@ const patchNames = new Set(band.presets().patches.map(p => p.name)), kitNames = 
 function analyse(song) {
   // flatten each member's notes to absolute 16th positions
   const g = band.genre(song.band.genre), N = g.meter === '44' ? 16 : 12, BEAT = g.meter === '128' ? 3 : 4;
-  const per = song.band.members.map(t => []);
-  const barsOf = song.band.bars;
-  song.band.members.forEach((t, m) => {
+  const per = [[], [], [], []];
+  const who = song.band.members.map((t, m) => [t, m]).concat((song.band.added || []).map(a => [a.track, ['drums', 'bass', 'keys', 'lead'].indexOf(a.role)]));
+  who.forEach(([t, m]) => {
     if (t < 0) return;
     song.clips.filter(c => c.t === t).forEach(c => {
       const pat = song.tracks[t].patterns[c.p];
@@ -79,9 +79,33 @@ console.log('family'.padEnd(14), 'songs', 'out-of-key', 'clash', 'silent');
 for (const [k, f] of Object.entries(fam).sort()) console.log(k.padEnd(14), String(f.songs).padStart(5), pct(f.out, f.notes).padStart(10), pct(f.clash, f.beatNotes).padStart(7), String(f.silent).padStart(6));
 console.log('ALL'.padEnd(14), String(total.songs).padStart(5), pct(total.out, total.notes).padStart(10), pct(total.clash, total.beatNotes).padStart(7), String(total.silent).padStart(6), ' failures', total.fail, ' notes', total.notes, ' range errors', total.range);
 console.log('unmapped sounds:', unmapped.size ? [...unmapped].map(([s, g]) => s + ' (' + g.length + ': ' + g.slice(0, 3).join(', ') + ')').join('; ') : 'none');
-console.log('approximated sounds:', JSON.stringify(band.APPROX || {}));
+console.log('approximated sounds:\n  ' + Object.entries(band.APPROX || {}).map(([k, v]) => k + ': ' + v).join('\n  '));
 if (problems.length) console.log(problems.length + ' problems:\n  ' + problems.slice(0, 40).join('\n  '));
 console.log('time', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+// addMember: a chant (and others) with a member added from other genres; buildPath along a few paths
+const flows = [];
+for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALTZ']) {
+  const s0 = band.build(null, { genre: base, seed: 3 });
+  for (const [role, from] of [['drums', 'TRIP HOP'], ['drums', 'TECHNO'], ['drums', 'BOOM BAP'], ['drums', 'DRUM+BASS'], ['drums', 'AFROBEAT'], ['bass', 'DUB'], ['bass', 'HOUSE'], ['keys', 'JAZZ'], ['lead', 'FUNK']]) {
+    try {
+      const s = band.addMember(s0, { role, genre: from, seed: 5 }), t = s.tracks.length - 1, r = analyse(s);
+      const notes = s.clips.filter(c => c.t === t).length;
+      if (!notes) problems.push('addMember ' + base + ' + ' + role + ' from ' + from + ': nothing played');
+      flows.push(base + '+' + from + ' ' + role + ': ' + pct(r.out, r.notes) + ' out, ' + pct(r.clash, r.beatNotes) + ' clash');
+      total.notes += r.notes; total.out += r.out; total.beatNotes += r.beatNotes; total.clash += r.clash;
+    } catch (e) { total.fail++; problems.push('addMember ' + base + ' + ' + from + ': ' + e.message); }
+  }
+}
+for (const p of [['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], ['GREGORIAN', 'AMBIENT', 'TRIP HOP'], ['BLUES', 'FUNK', 'DISCO', 'HOUSE'], ['WALTZ', 'JAZZ', 'BOSSA'], ['PUNK', 'METAL', 'DRUM+BASS']]) {
+  try {
+    const s = band.buildPath(null, { genres: p, seed: 4 });
+    const ab = b => s.band.meter === '34' ? Math.floor(b * 3 / 4) : b;
+    const empty = s.band.form.filter(f => !s.clips.some(c => c.bar <= ab(f.start) && c.bar + c.len > ab(f.start)));
+    flows.push('path ' + p.join('>') + ': ' + s.tracks.length + ' tracks, ' + s.band.bars + ' bars' + (empty.length ? ', SILENT SECTIONS ' + empty.length : ''));
+    if (empty.length) problems.push('path ' + p.join('>') + ': silent sections');
+  } catch (e) { total.fail++; problems.push('path ' + p.join('>') + ': ' + e.message); }
+}
+console.log('flows (addMember, buildPath):\n  ' + flows.join('\n  '));
 const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03;
 console.log(okKey && okClash && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
