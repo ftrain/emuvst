@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>STELLATE 88: the icon sheet</title>
+<style>body{margin:0;background:#334}canvas{display:block;width:1024px;height:640px}</style></head>
+<body><canvas id="c" width="1024" height="640"></canvas>
+<script src="os/gfx.js"></script><script src="os/icons.js"></script>
+<script>
+// The icon sheet: every icon and pointer, at its own size, on light and dark faces. Open
+// ui/sheet.html (served) to look at them; ?s=3 draws at three device pixels a logical pixel.
+const G = window.S88G, cv = document.getElementById('c');
+const S = +(new URLSearchParams(location.search).get('s') || devicePixelRatio || 1);
+cv.style.width = '1024px'; cv.style.height = '640px';
+G.setup(cv); cv.width = 1024 * S; cv.height = 640 * S; G.S = S; G.iconCache = {}; G.begin();
+document.fonts.load(G.FONTS.small.css).then(() => {
+  G.begin(); G.fill(0, 0, 1024, 640, 'face');
+  let x = 10, y = 8;
+  G.text(10, y + 4, 'OPERATOR KINDS 32 · 16 · ON LIGHT AND ON DARK', 'ink', 'small'); y += 12;
+  for (const k of ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM']) {
+    G.fill(x, y, 100, 64, 'g12'); G.icon('T_' + k, x + 4, y + 4, 'ink', null, 32); G.icon('T_' + k, x + 40, y + 4, 'ink', null, 16); G.icon('T_' + k, x + 60, y + 4, 'ink', null, 12);
+    G.fill(x + 40, y + 24, 56, 36, 'ink'); G.icon('T_' + k, x + 42, y + 26, 'white', null, 32); G.icon('T_' + k, x + 78, y + 26, 'g7', null, 16);
+    G.text(x + 4, y + 52, k, 'ink', 'small'); x += 110;
+  }
+  y += 72; x = 10;
+  G.text(10, y + 4, 'TOOLS 16', 'ink', 'small'); y += 12;
+  for (const k of ['pencil16', 'eraser16', 'smooth16', 'step16', 'bullseye16', 'rotate16', 'cube16', 'waterfall16', 'more16', 'morph16'].concat(Object.keys(G.ICONS).filter(n => n.startsWith('fx:')))) { G.fill(x, y, 40, 34, 'g12'); G.icon(k, x + 4, y + 4, 'ink', null, 16); G.icon(k, x + 22, y + 4, 'ink', null, 16); G.fill(x + 20, y + 2, 1, 1, 'g12'); G.text(x + 2, y + 28, k.replace('16', '').replace('fx:', '').slice(0, 8), 'ink', 'small'); x += 46; if (x > 990) { x = 10; y += 40; } }
+  y += 42; x = 10;
+  G.text(10, y + 4, 'GLYPHS 12', 'ink', 'small'); y += 12;
+  const names = Object.keys(G.ICONS).filter(k => G.iconSizes(k)[0] === 12 && !/^T_/.test(k));
+  for (const k of names) { G.fill(x, y, 30, 18, 'g11'); G.icon(k, x + 2, y + 3, 'ink', null, 12); G.fill(x + 15, y, 15, 18, 'ink'); G.icon(k, x + 16, y + 3, 'white', null, 12); x += 34; if (x > 990) { x = 10; y += 22; } }
+  y += 28; x = 10;
+  G.text(10, y + 4, 'POINTERS', 'ink', 'small'); y += 12;
+  for (const k of Object.keys(G.POINTERS)) { G.fill(x, y, 60, 52, 'g11'); const p = G.POINTERS[k]; G.pointer(k, x + 14 + p.h[0] * 2, y + 6 + p.h[1] * 2); G.fill(x + 14 + p.h[0] * 2, y + 6 + p.h[1] * 2, 1, 1, 'vLime'); G.text(x + 2, y + 48, k, 'ink', 'small'); x += 64; if (x > 980) { x = 10; y += 58; } }
+  y += 58; x = 10;
+  G.text(10, y + 4, 'LINES: THE PIXEL RULE', 'ink', 'small'); y += 10;
+  G.well(x, y, 300, 60); G.poly(Array.from({ length: 300 }, (_, i) => [x + i, y + 30 - Math.sin(i / 300 * 6.28 * 2) * 24]), 'opTABLE', 1);
+  G.poly(Array.from({ length: 300 }, (_, i) => [x + i, y + 30 - Math.sin(i / 300 * 6.28) * 14]), 'amber', 2);
+  G.ring(x + 340, y + 30, 22, 'select', 3, Math.PI * 0.75, Math.PI * 2.25); G.disc(x + 340, y + 30, 12, 'g12'); G.ring(x + 340, y + 30, 12, 'ink', 1);
+  G.dots([[x + 380, y + 50], [x + 460, y + 10], [x + 540, y + 40]], 'plus', 2, 2, 1);
+  G.fillPoly([[x + 560, y + 55], [x + 580, y + 5], [x + 620, y + 20], [x + 660, y + 55]], 'opPD'); G.poly([[x + 560, y + 55], [x + 580, y + 5], [x + 620, y + 20], [x + 660, y + 55]], 'ink', 1);
+  document.title = 'done';
+});
+</script></body></html>

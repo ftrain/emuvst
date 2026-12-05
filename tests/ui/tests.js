@@ -256,18 +256,80 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ the sound page
   T['sound: nine operator kinds, twelve algorithms, glide up front'] = async () => {
     keys(trackOfMode(0)); H.page('sound');
-    for (let i = 0; i < D.OPTYPES.length; ++i) { H.clickId('op1.type' + i); assert.strictEqual(V.patch().ops[1].type, D.OPTYPES[i]); H.page('sound'); }
-    for (let a = 0; a < 12; ++a) { H.clickId('snd.alg' + a); assert.strictEqual(V.patch().algo, a); }
+    for (let i = 0; i < D.OPTYPES.length; ++i) { H.clickId('op1.kind'); assert(H.hit('op1.type' + i), 'the kinds pop over'); H.clickId('op1.type' + i); assert.strictEqual(V.patch().ops[1].type, D.OPTYPES[i]); assert(!V.pop, 'closed after a choice'); }
     assert(H.hit('v.glide') && H.hit('v.gmode') && H.hit('v.accent'), 'glide, glide mode, accent');
     H.clickId('snd.init'); assert.strictEqual(V.patch().name, 'INIT');
   };
-  T['table: draw a frame (a copy of ROM), add a morph stage'] = async () => {
+  T['sound: the algorithm is one small picture; its pop-over picks from all twelve'] = async () => {
+    keys(trackOfMode(0)); H.page('sound');
+    assert(!H.hit('snd.alg3'), 'the twelve are not on the page until asked');
+    for (let a = 0; a < 12; ++a) { H.clickId('snd.algo'); assert.strictEqual(V.pop, 'algos', 'opens'); H.clickId('snd.alg' + a); assert.strictEqual(V.patch().algo, a); assert(!V.pop, 'closes'); }
+    H.clickId('snd.algo'); H.clickId('pop.away'); assert(!V.pop, 'a click outside closes it');
+  };
+  T['sound: an operator card is simple; MORE turns it over to the rest'] = async () => {
+    keys(trackOfMode(0)); H.page('sound'); const op = V.patch().ops[0]; op.type = 'OSC'; U.opMore = [0, 0, 0, 0]; H.page('sound');
+    assert(H.hit('op0.wave') && H.hit('op0.level') && H.hit('op0.env.a'), 'the front: wave, level, envelope');
+    assert(!H.hit('op0.pan') && !H.hit('op0.uni'), 'the rest is under MORE');
+    H.clickId('op0.more'); assert(H.hit('op0.pan') && H.hit('op0.uni') && H.hit('op0.fine'), 'MORE shows the rest');
+    H.clickId('op0.more'); assert(!H.hit('op0.pan') && H.hit('op0.wave'), 'BACK to the simple card');
+  };
+  T['sound: on a drum track PRESET is kits only, and a kit loads all eight pads'] = async () => {
+    const t = trackOfMode(3); keys(t); H.page('sound'); await H.tick(3);
+    H.clickId('snd.preset'); H.frames(1);
+    const labels = K.menu.opts.map(o => o.label), kits = (L.presets.kits || []).map(k => k.name), pats = (L.presets.patches || []).map(p => p.name);
+    assert(labels.length > 2 && labels.every(l => kits.includes(l) || l === 'INIT KIT'), 'kits only: ' + labels.slice(0, 8));
+    assert(!labels.some(l => pats.includes(l) && !kits.includes(l)), 'no patches');
+    const i = labels.findIndex(l => l === '909') >= 0 ? labels.indexOf('909') : 1, kit = L.presets.kits.find(k => k.name === labels[i]);
+    const before = json(); H.click(...H.center(K.hits.find(h => h.menuItem === i))); H.frames(1);
+    assert.deepStrictEqual(M.song.tracks[t].kit.map(p => p.name), kit.kit.slice(0, 8).map(p => p.name), 'all eight pads');
+    assert.notStrictEqual(json(), before, 'the song changed'); assert(V.canUndo(), 'and it committed (undo has it)');
+    H.clickId('snd.padsnd'); H.frames(1);
+    const padNames = new Set([].concat(...L.presets.kits.filter(k => k.kit).map(k => k.kit.map(p => p.name))));
+    assert(K.menu.opts.filter(o => !o.sep).every(o => padNames.has(o.label)), 'a pad picks drum sounds only'); closeAll();
+    keys(trackOfMode(0)); H.page('sound'); H.clickId('snd.preset'); H.frames(1);
+    assert(!K.menu.opts.some(o => kits.includes(o.label) && o.label !== 'INIT'), 'POLY and MONO get patches, not kits'); closeAll();
+    V.setSong(before); H.frames(1);
+  };
+  T['table: draw a frame (a copy of ROM)'] = async () => {
     keys(trackOfMode(0)); U.op = 0; V.patch().ops[0].type = 'TABLE'; V.patch().ops[0].table = 'SAW'; V.patch().ops[0].morph = D.newMorph();
-    U.table.set = 0; H.page('table');
+    U.table.set = 0; U.table.view = 0; H.page('table');
     const n = M.song.tables.length, d = H.hit('tb.draw');
     H.drag(d.x + 10, d.y + 10, d.x + d.w - 10, d.y + d.h - 10);
     assert.strictEqual(M.song.tables.length, n + 1, 'a user set'); assert(V.patch().ops[0].table.startsWith('USER'), 'the operator plays the copy');
-    H.page('table'); const st = V.patch().ops[0].morph.stages.length; H.clickId('tb.madd'); assert.strictEqual(V.patch().ops[0].morph.stages.length, st + 1);
+    for (const id of ['tb.tool.0', 'tb.shape', 'tb.opNORM', 'tb.opINV', 'tb.opREV', 'tb.harm', 'tb.hclr', 'tb.hsaw']) assert(H.hit(id), 'every tool is there: ' + id);
+  };
+  T['table: the automorph tool adds legs by clicking frames'] = async () => {
+    keys(trackOfMode(0)); U.op = 0; const op = V.patch().ops[0]; op.type = 'TABLE'; op.table = 'SAW'; op.pos = 0; op.morph = D.newMorph();
+    U.table.set = 0; U.table.view = 1; H.page('table');
+    H.clickId('tb.aim'); assert(U.table.aim, 'aiming'); H.frames(1);
+    assert.strictEqual(H.hit('tb.f3').cursor, 'bullseye', 'the pointer is a bullseye over a frame');
+    H.clickId('tb.f3'); H.clickId('tb.wf5'); H.clickId('tb.f7');
+    assert.deepStrictEqual(op.morph.stages.map(s => s.to), [3, 5, 7], 'three legs, from the strip and the waterfall'); assert.strictEqual(op.morph.on, 1); assert.strictEqual(op.morph.from, 0, 'from where it was');
+    H.clickId('tb.f7'); assert.deepStrictEqual(op.morph.stages.map(s => s.to), [3, 5], 'a click on the last point takes it back');
+    const leg = H.hit('tb.sp.leg0'); assert(leg, 'the time of a leg, on the path'); const t0 = op.morph.stages[0].time;
+    H.drag(leg.x + 4, leg.y + 5, leg.x + 60, leg.y + 5); assert(op.morph.stages[0].time > t0, 'drag a leg longer: ' + t0 + ' -> ' + op.morph.stages[0].time);
+    H.key('Escape'); assert(!U.table.aim, 'Escape ends the tool');
+    H.clickId('tb.mloop'); H.frames(1); assert.deepStrictEqual(K.menu.opts, ['ONCE', 'LOOP', 'BACK AND FORTH']); closeAll();
+    // a frame's own menu: MORPH TO HERE
+    H.page('table'); const f2 = H.hit('tb.f2'); H.frames(1); H.down(...H.center(f2), { button: 2 }); H.up(...H.center(f2)); H.frames(1);
+    assert(K.menu && K.menu.opts.some(o => o.label === 'MORPH TO HERE'), 'right-click a frame: its menu');
+    H.click(...H.center(K.hits.find(h => h.menuItem === K.menu.opts.findIndex(o => o.label === 'MORPH TO HERE'))));
+    assert.strictEqual(op.morph.stages[op.morph.stages.length - 1].to, 2, 'MORPH TO HERE adds the leg');
+  };
+  T['table: the cube turns by dragging, a NEW CUBE has dims, the eight corners are weighed'] = async () => {
+    keys(trackOfMode(0)); U.op = 0; const op = V.patch().ops[0]; op.type = 'TABLE'; op.table = 'SAW'; U.table.set = 0; U.table.view = 2; H.page('table');
+    const n = M.song.tables.length; H.clickId('tb.ncube');
+    const cubeSet = M.song.tables[n]; assert(cubeSet && cubeSet.dims.join() === '2,2,2' && cubeSet.frames.length === 8, 'a 2x2x2 cube');
+    assert.strictEqual(op.table, cubeSet.name, 'the operator plays it'); H.page('table');
+    for (const id of ['tb.pos', 'tb.posY', 'tb.posZ']) assert(H.hit(id), 'X Y Z: ' + id);
+    op.pos = 64; op.posY = 64; op.posZ = 64; op.morph = { on: 0, from: 0, stages: [], loop: 0 }; H.page('table');
+    const cb = H.hit('tb.cube'), ws = H.texts.filter(t => /^\d+%$/.test(t.s) && t.x >= cb.x && t.x <= cb.x + cb.w && t.y >= cb.y && t.y <= cb.y + cb.h); assert.strictEqual(ws.length, 8, 'eight weights at the centre: ' + ws.map(t => t.s));
+    const r0 = Object.assign({}, U.table.rot), c = H.hit('tb.cube');
+    H.drag(c.x + c.w / 2, c.y + c.h / 2, c.x + c.w / 2 + 80, c.y + c.h / 2 + 30);
+    assert(U.table.rot.yaw !== r0.yaw && U.table.rot.pitch !== r0.pitch, 'it turned');
+    H.clickId('tb.reset'); assert.strictEqual(U.table.rot.yaw, r0.yaw, 'and back');
+    H.clickId('tb.aim'); H.frames(1); const lat = K.hits.find(h => h.id === 'tb.cube'); assert.strictEqual(lat.cursor, 'bullseye');
+    H.clickId('tb.aim');
   };
   T['band: the genres, a build, a member, a path'] = async () => {
     U.band.list = 0; H.page('band'); assert(K.hits.some(h => h.id === 'bd.map'), 'the map');
