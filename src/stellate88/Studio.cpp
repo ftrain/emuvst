@@ -93,7 +93,7 @@ bool Studio::launchScene(int i) {
         for (size_t t = 0; tracks != nullptr && t < tracks->size(); ++t)
             if (sc["pats"][t].integer(-1) >= 0) tracks->at(t).set("cur", sc["pats"][t].integer(0));
     }
-    doc.set("curScene", (*scenes)[size_t(i)]["id"]);
+    doc.set("curScene", i); // (the schema's: an index)
     mode = 0;
     publish();
     return true;

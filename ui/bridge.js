@@ -34,6 +34,8 @@
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
+//   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
+//                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
 //   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
 //   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
@@ -306,11 +308,11 @@ M.queuePattern = (t, p) => {
 
 // ------------------------------------------------------------------ scenes and perform
 M.launchScene = i => { // song v3: by id or index; the engine plays the scene from the bar and loops it
-  const s = M.song, sc = typeof i === 'string' ? (s.scenes || []).find(x => x.id === i) : s.scenes[i]; if (!sc) return;
+  const s = M.song, idx = typeof i === 'string' ? (s.scenes || []).findIndex(x => x.id === i) : i, sc = (s.scenes || [])[idx]; if (!sc) return;
   M.flush(); // edits first, so the engine has the scene
   if (sc.on) (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; }); // (a version 2 scene)
   if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && p >= 0 && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
-  s.curScene = sc.id != null ? sc.id : i;
+  s.curScene = idx;
   T.mode = 'PATTERN';
   return call('launchScene', sc.id != null ? sc.id : i);
 };

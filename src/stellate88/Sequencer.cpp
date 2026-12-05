@@ -147,6 +147,7 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
             schedule(at, ev::MUTE, t, 0, 0);
         }
     }
+    if (setMask == 0) schedule(at, ev::MUTE, 0, 0, 0); // (no mutes to hand over: the event that says the scene has arrived)
     loopSceneIdx = i;
     sceneOrigin = long(std::lround(at / 16));
     if (mode == 1) sceneModeAt = at;
