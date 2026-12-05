@@ -685,6 +685,35 @@ int main() {
         std::printf("     %zu songs in ui/songs\n", files.size());
     }
 
+
+    // Ableton loops a 2-bar region at 128 bpm: the engine follows the jumps, keeps playing, and an ARP on live MIDI
+    // runs at the host's tempo; when the host stops, the notes end
+    {
+        studio.setSong(song);
+        studio.setTransport(0, 0, 0, -1);
+        double pos = 0;
+        const double bpmH = 128, inc = BLOCK / (SR * 60 / bpmH / 4);
+        bool ok = true;
+        double maxPos = 0;
+        r.reset();
+        for (int b = 0; b < int(SR * 12 / BLOCK); ++b) {
+            e.setHostClock(true, bpmH, pos);
+            r.block(e);
+            pos += inc;
+            if (pos >= 32) pos -= 32; // the loop brace
+            const Status st = e.status();
+            ok = ok && st.playing && std::fabs(st.bpm - bpmH) < 1e-6;
+            maxPos = std::max(maxPos, st.posSteps);
+        }
+        check(ok && maxPos < 33 && r.mainPeak > 0.05 && r.nonFinite == 0, "host loops: follows Live's loop and tempo, keeps playing");
+        e.setHostClock(false, bpmH, pos);
+        for (int b = 0; b < int(SR * 6 / BLOCK); ++b) r.block(e);
+        int pool = 0;
+        for (int t = 0; t < 8; ++t) pool += e.status().pool[t];
+        check(!e.status().playing && pool == 0, "host stops: the engine stops and every note ends");
+        e.clearHostClock();
+    }
+
     // the song document round-trips through JSON
     {
         bool ok = false;

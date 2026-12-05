@@ -30,12 +30,14 @@ song = {
   v: 2, name: 'RIVER', id: '<random id>',
   bpm, swing (50..75), swingDiv (8|16), key (0..11), scale (name from SCALES),
   master (0..100),
-  tracks: [8 tracks],
+  tracks: [1 to 16 tracks],                  // Paul: "I need to be able to add and remove tracks"
+  tempo: [{bar, bpm}],                       // optional tempo map: the arrangement follows it unless the host sets the tempo
   clips: [{t, bar, p, len}], loop: [startBar, endBar],
-  scenes: [{name, pats: [8], on: [8], color}],
+  scenes: [{name, pats: [per track], on: [per track], color}],  // shorter than the tracks: the rest unchanged
   fx: [3 send slots], 
   prog: { text: 'i VI III VII', bars: 2 },   // the song chord track (section 4)
-  perform: { smooth: 'STEP' },               // section 5
+  perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 },   // section 5
+  seed: 1,                                   // the mangles' dice (a bake is what playback plays)
   tables: [{ name: 'USER 1', frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 8 frames)
   band: { ... }                              // optional: the Stellate composer's source (section 8)
 }
@@ -49,7 +51,8 @@ track = {
   patch, kit: [8 patches] (DRUMS), lyric,
   level, pan, sends: [3], mute, solo,
   patterns: [...], cur, div, groove, human, midiCh,
-  insert: { type: 'OFF', p: [4 numbers 0..100], steps: 0xFFFF, mix: 100 },  // section 3
+  insert: { type: 'OFF', p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0 },  // section 3; a list param stores its index; FILTER's mode LOW BAND HIGH
+  decay: 50,                                                                   // the DECAY macro (perform)
   mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ]                      // section 4
 }
 ```
@@ -188,6 +191,12 @@ the notes going past. `on: 0` bypasses one. Any mangle's output can be **baked**
 | ECHO | rew | all | time (DIVS), repeats, decay %, pitch (semitones per repeat) |
 | DEVELOP | rew | all | word: AGAIN UP SLOW HEAD FLIPPED BACKWARDS OCTAVES BUSIER SPARSER HALF PEDAL WALKS EIGHTHS (the Stellate development words), every N bars, on which pass |
 
+The full table (every parameter with its range, default, labels and help) is `MANGLES` in
+`src/stellate88/Mangles.cpp`, mirrored as `M.MANGLES` in `ui/model.js` (a test keeps them equal); the screen builds
+the mangle editor from it. Live notes take the list a note at a time: the one-note rewriters apply, an ARP collects
+them and plays them on the step clock (the transport's, or a free clock when stopped), and the other generators and
+DEVELOP let them pass.
+
 **The chord track.** `song.prog` is a progression in Roman numerals relative to the song's key and
 scale (or chord names) with `bars` bars per chord, looped across the song. The arranger shows it as a
 lane; PROGRESSION, THEME and FOLLOW read it.
@@ -209,8 +218,9 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 
 ### Host parameters
 
-Per track (8 x 11): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
-RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 94 in all. Ableton automates all of them.
+Per track slot (16 x 11, named by slot: T1 LEVEL ...): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC;
+then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 182 in all (94 when the machine had 8
+tracks). Ableton automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
 
 ## 6. The screen
 
@@ -256,7 +266,8 @@ PCM. Opening the PNG loads the song. Library samples are referenced by name, not
 ## 7. The engine in the browser and in the plugin
 
 One native function, `s88(cmd, ...args)`, and one status event, `s88status`, as documented at the top
-of `ui/bridge.js`. In the plugin the JUCE backend provides them. In a browser `ui/web-backend.js`
+of `ui/bridge.js` (with the whole `M` API the screen uses). Engine commands are answered by `Studio::call`
+(`src/stellate88/Commands.cpp`) in both backends; the plugin and the web backend add only the platform's. In the plugin the JUCE backend provides them. In a browser `ui/web-backend.js`
 provides them: the engine compiled with Emscripten (`wasm/`, output `ui/s88engine.js` +
 `ui/s88engine.wasm`) runs in an AudioWorklet; commands and status go over its message port; the
 library is loaded from `ui/samples.json` + `ui/samples.wav`.
