@@ -173,6 +173,100 @@ for r in recs:
 recs.sort(key=lambda r: r['order'])
 print('placed:', {k: sum(1 for v in how.values() if v.split()[0] == k) for k in ('map', 'parents', 'near')})
 
+# ---- the years and places: when and where each genre began, from Stellate's own anchors
+# Each Stellate genre is anchored to a place and a year in its label ("Kingston 1969", "Ur 2500 BC": nukernel/genres/*.json,
+# and atlas.js's WHEN table baked from genres.js). A lilguys genre is found by the name the importer gave it (Wikipedia's
+# title as nukernel/wiki.js names it, shortened as lilguys tools/import_web_genres.py shortens it), or by its key. One
+# with no anchor takes a year not in dispute (COMMON), else its template's. Years are signed integers: -2500 is 2500 BC.
+import unicodedata
+ST = os.path.dirname(web_dir.rstrip('/')) if web_dir else None
+WIKI, LAB = {}, {}
+if ST:
+    for line in open(os.path.join(ST, 'wiki.js'), encoding='utf8'):
+        m = re.match(r'^\s+"(\w+)": (\{.*\}),?\s*$', line)
+        if m:
+            try:
+                WIKI[m.group(1)] = json.loads(m.group(2))
+            except Exception:
+                pass
+    for k, d in WEB.items():
+        if isinstance(d, dict) and d.get('label'):
+            LAB[k] = d['label']
+    for m in re.finditer(r'^\s+(\w+):\s+\{ place: "([^"]*)", year: (-?\d+) \}', open(os.path.join(ST, 'atlas.js'), encoding='utf8').read(), re.M):
+        y = int(m.group(3))
+        LAB.setdefault(m.group(1), m.group(2) + ' ' + (str(y) if y >= 0 else str(-y) + ' BC'))
+SAME = {"acid": "ACID HOUSE", "dnb": "DRUM+BASS", "chiptune": "CHIP", "krautrock": "KRAUT", "psychedelic": "PSYCH",
+        "newjackswing": "NEW JACK", "gfunk": "G-FUNK", "ukgarage": "UK GARAGE", "surfrock": "SURF", "lofihiphop": "LO-FI"}
+NAMES = {"politicalhiphop": "CONSCIOUS", "contemporaryrnb": "R&B", "rnb": "R&B", "blueeyedsoul": "BLUE-EYED",
+         "breakingnews": "NEWS THEME", "tinpanalley": "TIN PAN", "newwaveprog": "NEWWAVE PROG", "conscious": "CONSCIOUS",
+         "secondapratica": "SECONDA PRAT", "territoryband": "TERRITORY", "colognescool": "COLOGNE", "rockenespanol": "ROCK ESPANOL",
+         "nhacvang": "NHAC VANG", "beatgroup": "BEAT GROUP", "worldfolk": "WORLD FOLK"}
+ABBR = [("CONTEMPORARY", "CONTEMP"), ("PROGRESSIVE", "PROG"), ("PSYCHEDELIC", "PSYCH"), ("ALTERNATIVE", "ALT"),
+        ("ELECTRONIC", "ELECTRO"), ("INDUSTRIAL", "INDUS"), ("SYMPHONIC", "SYMPH"), ("ORCHESTRAL", "ORCH"),
+        ("TRADITIONAL", "TRAD"), ("CLASSICAL", "CLASSIC"), ("AMERICAN", "AM"), ("SOUTHERN", "STHN"), ("NORTHERN", "NTHN"),
+        ("COUNTRY", "CTRY"), ("POLYPHONY", "POLY"), ("POLYCHORAL", "POLYCHOR"), ("ORIENTED", "ORIENT"), ("INSTRUMENTAL", "INSTR"),
+        ("SINGER-SONGWRITER", "SONGWRITER"), ("TRADITION", "TRAD"), ("MOUNTAIN", "MTN"), ("NEOTRADITIONAL", "NEOTRAD"),
+        ("CONTINENTAL", "CONT"), ("SOPHISTI-POP", "SOPHISTIPOP"), ("ENGLISH", "ENG"), ("JAPANESE", "J"), ("CHINESE", "CHN"),
+        ("ANDALUSIAN", "ANDALUS"), ("CONCERTO", "CONC"), ("QUARTET", "QT"), ("WESTERN", "WEST"), ("SOUNDTRACK", "SCORE"),
+        ("SEPTEMBER", "SEPT"), ("POPULAR", "POP"), ("PERFORMANCE", "PERF"), ("MOVEMENT", "MVT")]
+DROP = (" MUSIC", " (MUSIC)", " (GENRE)", " STYLE", " SONG")
+
+
+def wtitle(k):
+    w = WIKI.get(k)
+    return (w.get('as') or w.get('title') or k).replace('_', ' ') if w else k
+
+
+def short_name(t, gid):  # the importer's naming, so a lilguys name finds the Stellate genre it came from
+    n = unicodedata.normalize("NFKD", t or gid).encode("ascii", "ignore").decode().upper()
+    n = re.sub(r"\s*#\d+$", "", re.sub(r"\s*\(.*?\)", "", n))
+    for d in DROP:
+        if n.endswith(d) and len(n) > len(d) + 2:
+            n = n[:-len(d)]
+    n = n.replace(" AND ", " & ")
+    for a, b in ABBR:
+        if len(n) <= 12:
+            break
+        n = re.sub(r"\b" + re.escape(a) + r"\b", b, n)
+    lossy = len(n) > 12
+    while len(n) > 12 and " " in n:
+        n = re.sub(r"\s+(&|OF|THE|EN|DE)$", "", n.rsplit(" ", 1)[0])
+    if lossy and len(gid) <= 12:
+        n = gid.upper()
+    return NAMES.get(gid, n)[:12].strip()
+
+
+BYNAME = {}
+for k in LAB:
+    for cand in (short_name(wtitle(k), k), SAME.get(k, ''), k.upper()[:12]):
+        if cand:
+            BYNAME.setdefault(cand, k)
+# the templates Stellate has no anchor for: years not in dispute
+COMMON = {'SOUL': 1959, 'SURF': 1961, 'METAL': 1968, 'JAZZ WALTZ': 1957, 'JIG': 1600, 'MINUET': 1650, 'BREAKBEAT': 1990,
+          'MOTOWN': 1959, 'SPY': 1962, 'ORCHESTRAL': 1750, 'NEO-SOUL': 1995, 'DEEP HOUSE': 1985, 'PSYCH': 1966, 'RAGA': 1200}
+LABEL_RE = re.compile(r'^(.+?)\s+(?:(\d{1,5})\s+BC|(\d{3,4}))$')   # atlas.js's own reading of a label
+for r in recs:
+    k = BYNAME.get(r['name']) or (nm(r['name']) if nm(r['name']) in LAB else None) or BYNAME.get(re.sub(r'\s+\d+$', '', r['name']))
+    m = LABEL_RE.match(LAB[k]) if k else None
+    if m:
+        r['year'] = -int(m.group(2)) if m.group(2) else int(m.group(3))
+        r['place'] = m.group(1)
+        r['yearSource'] = 'stellate'
+    elif r['name'] in COMMON:
+        r['year'], r['yearSource'] = COMMON[r['name']], 'common'
+RELATED = {'SLOW BLUES': 'BLUES'}   # (a template with no anchor of its own, whose kin is clear)
+for r in recs:
+    if 'year' not in r:
+        f = next((x for x in recs if x['name'] == RELATED.get(r['name'], r['family'])), None)
+        if f and 'year' in f:
+            r['year'], r['yearSource'] = f['year'], 'parent'
+            if f.get('place'):
+                r['place'] = f['place']
+src_count = {}
+for r in recs:
+    src_count[r.get('yearSource', 'none')] = src_count.get(r.get('yearSource', 'none'), 0) + 1
+print('years:', src_count)
+
 doc = {
     'about': 'The 516 Stellate genres (aboard-io/stellate-lilguys stellate/genres.json and cycles.json), each '
              'resolved over its template. See docs/STELLATE88.md section 8 and ui/stellate.js.',
@@ -194,6 +288,8 @@ doc = {
         'placed': 'map: on Stellate\'s star map; parents: at its web genre\'s parents\' weighted centre; near X: by its template',
         'order': 'Stellate\'s kin order: each template followed by the genres made from it', 'parent': 'the template it was made from',
         'kin': 'a template: the genres made from it; a variant: its template and its nearest siblings on the map',
+        'year': 'when it began: a signed integer, negative for BC (-2500 is 2500 BC)', 'place': 'where it began (Stellate\'s anchor)',
+        'yearSource': 'stellate: Stellate\'s own anchor; common: a year not in dispute; parent: its template\'s',
         'colour': 'per member: [insert, insert amount, insert mix, chorus, delay, reverb, lfo, lfo amount, lfo sync, pan]',
     },
     'genres': recs,
