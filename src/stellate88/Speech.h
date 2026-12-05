@@ -47,6 +47,11 @@ struct Singer {
     float f1 = 500, f2 = 1500; // for the screen
     float xPrev = 0;
     bool steady = false; // a held sound: the filters are already where they should be
+    // legato: the frame the last word was at when this one took over; its first segment glides from there
+    bool carryOn = false;
+    float pw = 2.66f, agc = 1; // the voiced power followed, and the gain evening the vowels out
+    bool voiced = false;       // voiced in the last block
+    ChoirFrame carry;
 };
 
 struct ChoirSetup {
@@ -67,8 +72,8 @@ public:
     static constexpr int maxSingers = 4;
     void start(const Seg* segs, int n, int hold, bool released, const ChoirSetup& s, double sr);
     void release() { released = true; }
-    // every control block: the frame clock, then the filters for this block
-    void control(int n, float vowelShift);
+    // every control block: the frame clock, then the filters for this block; hz the voice's pitch now
+    void control(int n, float vowelShift, double hz = 220);
     // one sample; hz is the voice's pitch now, in the talking-box input (an operator's modulators)
     float run(double hz, float in);
     bool finished() const { return fin; }
@@ -87,6 +92,9 @@ private:
     double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0;
     float stepMs = 10, transK = 1, cons = 1, breath = 0, vib = 0.3f, oq = 0.6f, tiltK = 0.6f, jitter = 0.01f, shimmer = 0.06f, gain = 1;
     float shift = 0;
+    float atkMs = 25, relMs = 30; // the syllable's envelope: in at a word's start, out at its end
+    double hzNow = 220;
+    float agcPw = 0, agcK = 0;
     Singer sg[maxSingers];
 };
 

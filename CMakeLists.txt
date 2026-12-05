@@ -127,6 +127,12 @@ target_link_libraries(s88v3 PRIVATE s88_engine)
 target_compile_definitions(s88v3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88v3 COMMAND s88v3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# The sung voice: as loud as a saw, legato phrases without holes or clicks, the vowel on the beat
+add_executable(s88voice tests/s88voice.cpp)
+target_link_libraries(s88voice PRIVATE s88_engine)
+target_compile_definitions(s88voice PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88voice COMMAND s88voice WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
 add_executable(s88sound tests/s88sound.cpp)
 target_link_libraries(s88sound PRIVATE s88_engine)

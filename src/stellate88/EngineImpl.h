@@ -79,6 +79,7 @@ struct Engine::Voice {
     double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, 303 style
     float glideMs = 0;
     bool held = false, fresh = false;
+    uint64_t graceAt = 0; // a sung MONO note let go: released at this sample unless a next note joins it legato
     bool accent = false;
     float accAmt = 0;  // the accent's sweep, built up by accents in a row
     uint32_t rs = 12345;

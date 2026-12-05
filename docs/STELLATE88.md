@@ -158,6 +158,22 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
   shifts the vowels along the vowel arc. On a MONO track, a note that overlaps the one before sings the
   next word straight on (no new onset, the tract keeps ringing): legato word joins, for chant. The
   dictionary knows the church Latin of the Mass (kyrie, eleison, gloria, agnus dei ...), with a tapped R.
+- **Sung like a singer** (Paul: *"Sung voices are very quiet ... Syllables ... tend to be choppy. They should run the
+  whole length of a note and overlap with the next note a little"*):
+  - *Loudness:* a VOICE at level 100 is as loud as an OSC saw at level 100 (within 2 dB, one singer or four: the
+    singers add in power). The vowels are evened out as a singer does: the voiced sound's power is followed and
+    brought toward AH's (80% of the way, at most +10 dB), so EE and OO are no longer 7 dB down (`Choir::run`/`control`).
+  - *On the beat:* a sequenced note's leading consonants start early by their own length (at most 150 ms and a
+    step), so the vowel lands on the beat (`Engine::scheduleStep`). The last vowel sustains for the whole note.
+  - *Envelope:* a word's first sound comes in, and its last goes out, over 15..40 ms (slower with a slower
+    `speech.glide`, faster at a higher `speech.rate`).
+  - *Legato:* on a MONO track a sung note let go waits 60 ms for a next one; a note that comes (or overlaps) is
+    sung on in the same breath: the glottis keeps running, the pitch glides by the patch's glide, the formants and
+    the amplitudes glide from where the last word was, and the last word's closing consonants not yet sung are
+    carried onto the front of the next ("lis-ten-to"). On a POLY track the early consonants of the next word overlap
+    the last word's release.
+  - *Proof:* `tests/s88voice.cpp` (loudness against a saw, a legato and a detached phrase without holes or clicks,
+    the vowel on the beat, the demo choirs not clipping).
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.

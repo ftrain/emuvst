@@ -273,6 +273,9 @@ void Engine::scheduleStep(int t, long k) {
         e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
     }
     const bool drum = tr.mode == MODE_DRUMS;
+    bool singing = false; // a track that sings its lyric (a VOICE operator)
+    if (!drum && !tr.words.empty()) for (const auto& o : tr.patch.ops) singing = singing || o.type == OP_VOICE;
+    const float speechRate = tr.patch.speech.rate;
     for (int i = 0; i < rt.bar.n; ++i) {
         const MNote& x = rt.bar.e[i];
         const int s = int(std::floor(x.t + 1e-4f));
@@ -283,7 +286,19 @@ void Engine::scheduleStep(int t, long k) {
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
         humanizeNote(S, t, k0, i, D, tr.human, at, vel);
-        schedule(at, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A));
+        // a singer starts a word's leading consonants early, so its vowel lands on the beat: by their length,
+        // at most 150 ms and a step (the step is scheduled a step ahead)
+        double early = 0;
+        if (singing) {
+            int queued = 0;
+            for (int q = 0; q < numPending; ++q) queued += pend[q].type == ev::ON && pend[q].t == t ? 1 : 0;
+            const Word& wd = tr.words[size_t((rt.word + queued) % int(tr.words.size()))];
+            double ms = 0;
+            for (const Seg& g : wd.segs) { if (g.kind == 'V' || g.kind == 'G') break; ms += g.dur; }
+            ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
+            early = std::min(ms / 1000 * bpm / 15, D * 0.95);
+        }
+        schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
     }
 }
