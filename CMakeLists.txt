@@ -77,3 +77,22 @@ target_link_libraries(smoketest PRIVATE machine)
 target_compile_definitions(smoketest PRIVATE RES_DIR="${RES}")
 enable_testing()
 add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# =============================================================================
+# MULTI86: an imaginary 1986 groovebox (src/multi86, ui/)
+# =============================================================================
+# The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
+add_library(multi86_engine STATIC
+  src/multi86/Json.cpp src/multi86/Model.cpp src/multi86/Samples.cpp
+  src/multi86/Fx.cpp src/multi86/Engine.cpp src/multi86/Studio.cpp)
+target_compile_features(multi86_engine PUBLIC cxx_std_17)
+if(MSVC)
+  target_compile_options(multi86_engine PRIVATE /W4)
+else()
+  target_compile_options(multi86_engine PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
+endif()
+
+add_executable(multi86test tests/multi86test.cpp)
+target_link_libraries(multi86test PRIVATE multi86_engine)
+target_compile_definitions(multi86test PRIVATE M86_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME multi86test COMMAND multi86test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

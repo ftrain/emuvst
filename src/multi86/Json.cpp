@@ -1,0 +1,218 @@
+#include "Json.h"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace m86 {
+
+namespace {
+const Json nullJson;
+
+struct Parser {
+    const std::string& s;
+    size_t i = 0;
+    bool ok = true;
+
+    void ws() { while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) ++i; }
+    bool lit(const char* w) {
+        size_t n = 0;
+        while (w[n] != 0) ++n;
+        if (s.compare(i, n, w) != 0) return false;
+        i += n;
+        return true;
+    }
+    static void utf8(std::string& out, unsigned cp) {
+        if (cp < 0x80) out += char(cp);
+        else if (cp < 0x800) { out += char(0xC0 | (cp >> 6)); out += char(0x80 | (cp & 0x3F)); }
+        else if (cp < 0x10000) { out += char(0xE0 | (cp >> 12)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }
+        else { out += char(0xF0 | (cp >> 18)); out += char(0x80 | ((cp >> 12) & 0x3F)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }
+    }
+    unsigned hex4() {
+        if (i + 4 > s.size()) { ok = false; return 0; }
+        unsigned v = unsigned(std::strtoul(s.substr(i, 4).c_str(), nullptr, 16));
+        i += 4;
+        return v;
+    }
+    std::string string() {
+        std::string out;
+        ++i; // opening quote
+        while (i < s.size() && s[i] != '"') {
+            char c = s[i++];
+            if (c != '\\') { out += c; continue; }
+            if (i >= s.size()) break;
+            char e = s[i++];
+            switch (e) {
+            case 'n': out += '\n'; break;
+            case 't': out += '\t'; break;
+            case 'r': out += '\r'; break;
+            case 'b': out += '\b'; break;
+            case 'f': out += '\f'; break;
+            case 'u': {
+                unsigned cp = hex4();
+                if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < s.size() && s[i] == '\\' && s[i + 1] == 'u') {
+                    i += 2;
+                    unsigned lo = hex4();
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                }
+                utf8(out, cp);
+                break;
+            }
+            default: out += e;
+            }
+        }
+        if (i >= s.size()) ok = false;
+        ++i;
+        return out;
+    }
+    Json value(int depth) {
+        ws();
+        if (i >= s.size() || depth > 200) { ok = false; return {}; }
+        char c = s[i];
+        if (c == '{') {
+            Json o = Json::object();
+            ++i; ws();
+            if (i < s.size() && s[i] == '}') { ++i; return o; }
+            while (ok) {
+                ws();
+                if (i >= s.size() || s[i] != '"') { ok = false; break; }
+                std::string k = string();
+                ws();
+                if (i >= s.size() || s[i] != ':') { ok = false; break; }
+                ++i;
+                o.members().emplace_back(std::move(k), value(depth + 1));
+                ws();
+                if (i < s.size() && s[i] == ',') { ++i; continue; }
+                if (i < s.size() && s[i] == '}') { ++i; break; }
+                ok = false;
+            }
+            return o;
+        }
+        if (c == '[') {
+            Json a = Json::array();
+            ++i; ws();
+            if (i < s.size() && s[i] == ']') { ++i; return a; }
+            while (ok) {
+                a.items().push_back(value(depth + 1));
+                ws();
+                if (i < s.size() && s[i] == ',') { ++i; continue; }
+                if (i < s.size() && s[i] == ']') { ++i; break; }
+                ok = false;
+            }
+            return a;
+        }
+        if (c == '"') return Json(string());
+        if (lit("true")) return Json(true);
+        if (lit("false")) return Json(false);
+        if (lit("null")) return {};
+        const char* start = s.c_str() + i;
+        char* end = nullptr;
+        double d = std::strtod(start, &end);
+        if (end == start) { ok = false; return {}; }
+        i += size_t(end - start);
+        return Json(d);
+    }
+};
+} // namespace
+
+int Json::integer(int fallback) const {
+    if (!isNumber() || !std::isfinite(num_)) return fallback;
+    return int(std::lround(num_));
+}
+
+const Json& Json::operator[](size_t i) const { return isArray() && i < arr_.size() ? arr_[i] : nullJson; }
+
+void Json::push(Json v) {
+    if (type_ != Type::Array) { *this = array(); }
+    arr_.push_back(std::move(v));
+}
+
+const Json& Json::operator[](const std::string& key) const {
+    if (!isObject()) return nullJson;
+    for (const auto& kv : obj_) if (kv.first == key) return kv.second;
+    return nullJson;
+}
+
+bool Json::has(const std::string& key) const {
+    if (!isObject()) return false;
+    for (const auto& kv : obj_) if (kv.first == key) return true;
+    return false;
+}
+
+Json* Json::find(const std::string& key) {
+    if (!isObject()) return nullptr;
+    for (auto& kv : obj_) if (kv.first == key) return &kv.second;
+    return nullptr;
+}
+
+Json& Json::set(const std::string& key, Json v) {
+    if (type_ != Type::Object) *this = object();
+    for (auto& kv : obj_) if (kv.first == key) { kv.second = std::move(v); return kv.second; }
+    obj_.emplace_back(key, std::move(v));
+    return obj_.back().second;
+}
+
+Json Json::parse(const std::string& text, bool* ok) {
+    Parser p { text };
+    Json v = p.value(0);
+    p.ws();
+    if (p.i != text.size()) p.ok = false;
+    if (ok != nullptr) *ok = p.ok;
+    return p.ok ? v : Json();
+}
+
+std::string Json::dump() const {
+    std::string out;
+    out.reserve(4096);
+    write(out);
+    return out;
+}
+
+static void writeString(std::string& out, const std::string& s) {
+    out += '"';
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (c < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", c); out += b; }
+            else out += char(c);
+        }
+    }
+    out += '"';
+}
+
+void Json::write(std::string& out) const {
+    switch (type_) {
+    case Type::Null: out += "null"; break;
+    case Type::Bool: out += num_ != 0 ? "true" : "false"; break;
+    case Type::Number: {
+        if (!std::isfinite(num_)) { out += "null"; break; }
+        char b[32];
+        if (num_ == std::floor(num_) && std::fabs(num_) < 1e15) std::snprintf(b, sizeof b, "%lld", (long long)num_);
+        else std::snprintf(b, sizeof b, "%.10g", num_);
+        out += b;
+        break;
+    }
+    case Type::String: writeString(out, str_); break;
+    case Type::Array:
+        out += '[';
+        for (size_t k = 0; k < arr_.size(); ++k) { if (k) out += ','; arr_[k].write(out); }
+        out += ']';
+        break;
+    case Type::Object:
+        out += '{';
+        for (size_t k = 0; k < obj_.size(); ++k) {
+            if (k) out += ',';
+            writeString(out, obj_[k].first);
+            out += ':';
+            obj_[k].second.write(out);
+        }
+        out += '}';
+        break;
+    }
+}
+
+} // namespace m86

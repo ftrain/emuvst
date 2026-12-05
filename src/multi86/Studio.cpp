@@ -1,0 +1,271 @@
+#include "Studio.h"
+#include <algorithm>
+#include <cmath>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+
+namespace m86 {
+
+Studio::Studio() : eng(std::make_unique<Engine>()) {}
+Studio::~Studio() = default;
+
+bool Studio::loadLibrary(const std::string& json, const uint8_t* bin, size_t size) {
+    const bool ok = bnk.loadLibrary(json, bin, size);
+    ++samplesVer;
+    return ok;
+}
+
+void Studio::prepare(double sampleRate, int maxBlock) {
+    eng->prepare(sampleRate, maxBlock);
+    publish();
+}
+
+void Studio::publish() {
+    if (!doc.isObject()) return;
+    auto s = std::make_unique<Snapshot>();
+    s->song = songFromJson(doc);
+    s->bank = bnk;
+    eng->setSnapshot(std::move(s));
+    eng->collectGarbage();
+}
+
+bool Studio::setSong(const std::string& json) {
+    bool ok = false;
+    Json j = Json::parse(json, &ok);
+    if (!ok || !j.isObject()) return false;
+    return setSong(std::move(j));
+}
+
+bool Studio::setSong(Json j) {
+    if (!j.isObject() || !j["tracks"].isArray()) return false;
+    const Json old = std::move(doc);
+    doc = std::move(j);
+    if (onParamFromSong)
+        for (int i = 0; i < numParams; ++i) {
+            const float v = paramFromJson(doc, i);
+            if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
+        }
+    publish();
+    return true;
+}
+
+bool Studio::paramFromHost(int i, float v) {
+    if (!doc.isObject() || std::fabs(paramFromJson(doc, i) - v) < 1e-4f) return false;
+    paramToJson(doc, i, v); // the engine already has it; this keeps the document (and the screen) in step
+    return true;
+}
+
+std::string Studio::songJson(bool withRuntime) const {
+    if (!withRuntime || !doc.isObject()) return doc.dump();
+    Json j = doc;
+    const Status s = eng->status();
+    if (Json* tr = j.find("tracks"))
+        for (size_t t = 0; t < tr->size() && t < size_t(numTracks); ++t) tr->at(t).set("cur", Json(s.cur[t]));
+    return j.dump();
+}
+
+void Studio::setTransport(int m, int r, int me, int q) {
+    if (m >= 0) { mode = m; eng->command({ Command::SetMode, m }); }
+    if (r >= 0) { rec = r; eng->command({ Command::SetRec, r }); }
+    if (me >= 0) { metro = me; eng->command({ Command::SetMetro, me }); }
+    if (q >= 0) { quant = q; eng->command({ Command::SetQuant, q }); }
+}
+
+// ---------------------------------------------------------------- recording
+void Studio::applyRecord(const RecordEvent& e) {
+    Json* tracks = doc.find("tracks");
+    if (tracks == nullptr || size_t(e.t) >= tracks->size()) return;
+    Json* pats = tracks->at(size_t(e.t)).find("patterns");
+    if (pats == nullptr || size_t(e.pat) >= pats->size()) return;
+    Json* notes = pats->at(size_t(e.pat)).find("notes");
+    if (notes == nullptr) notes = &pats->at(size_t(e.pat)).set("notes", Json::array());
+    auto& items = notes->items();
+    if (e.on) {
+        items.erase(std::remove_if(items.begin(), items.end(), [&](const Json& n) { return n["s"].integer(-1) == e.s && n["n"].integer(-1) == e.n; }), items.end());
+        Json n = Json::object();
+        n.set("s", e.s); n.set("n", e.n); n.set("l", 1); n.set("v", e.v); n.set("p", 100); n.set("c", 0); n.set("r", 1); n.set("o", e.o);
+        items.push_back(std::move(n));
+    } else {
+        for (auto& n : items)
+            if (n["s"].integer(-1) == e.s && n["n"].integer(-1) == e.n) n.set("l", e.l);
+    }
+}
+
+void Studio::idle() {
+    eng->collectGarbage();
+    RecordEvent e;
+    bool changed = false;
+    while (eng->popRecord(e)) { applyRecord(e); changed = true; }
+    if (changed) { ++songVer; publish(); }
+    size_t len = 0;
+    int track = -1;
+    if (eng->resampleDone(len, track) && rsBuf) {
+        rsActive = false;
+        if (len > 0) {
+            std::string label = "MIX";
+            if (track >= 0) label = doc["tracks"][size_t(track)]["name"].str("TRACK");
+            bnk.addSample(rsBuf->data(), len, eng->sampleRate(), Bank::labelFor(label, bnk.numUser() + 1));
+            samplesChanged();
+        }
+        rsBuf.reset();
+    }
+}
+
+// ---------------------------------------------------------------- capture
+bool Studio::startResample(int track, int bars) {
+    if (rsActive) return false;
+    const double bpm = eng->status().bpm > 0 ? eng->status().bpm : doc["bpm"].num(120);
+    const size_t cap = size_t(eng->sampleRate() * 60 / bpm / 4 * 16 * std::clamp(bars, 1, 16));
+    rsBuf = std::make_unique<std::vector<float>>(cap);
+    rsActive = true;
+    Command c { Command::StartResample, std::clamp(track, -1, numTracks - 1) };
+    c.buf = rsBuf->data();
+    c.cap = cap;
+    eng->command(c);
+    return true;
+}
+
+void Studio::finishResample() { eng->command({ Command::FinishResample }); }
+
+int Studio::grabTape(double secsBack, double secsLen) {
+    std::vector<float> data;
+    eng->readTape(secsBack, secsLen, data);
+    if (data.empty()) return -1;
+    const int i = bnk.addSample(data.data(), data.size(), eng->sampleRate(), Bank::labelFor("TAPE", bnk.numUser() + 1));
+    samplesChanged();
+    return i;
+}
+
+std::vector<int> Studio::chop(int si, int how) {
+    std::vector<int> s = bnk.chop(si, how);
+    samplesChanged();
+    return s;
+}
+
+bool Studio::slicesToKit(int t, int si) { // a chopped sample becomes a drum track, and a pattern that plays it in order
+    if (si < 0 || size_t(si) >= bnk.samples.size() || bnk.samples[size_t(si)].slices.empty()) return false;
+    Json* tracks = doc.find("tracks");
+    if (tracks == nullptr || t < 0 || size_t(t) >= tracks->size()) return false;
+    const Sample& s = bnk.samples[size_t(si)];
+    const int nsl = int(s.slices.size());
+    Json& tr = tracks->at(size_t(t));
+    tr.set("mode", 3);
+    Json kit = Json::array();
+    for (int k = 0; k < 8; ++k) {
+        Json op = Json::object();
+        op.set("type", "SAMPLE"); op.set("sample", si); op.set("slice", k % nsl); op.set("keytrack", 0); op.set("rrMode", 0);
+        Json env = Json::object();
+        env.set("a", 0); env.set("d", 4000); env.set("s", 100); env.set("r", 60);
+        op.set("env", env);
+        Json p = Json::object();
+        p.set("name", s.name.substr(0, 6) + " " + std::to_string(k + 1));
+        Json ops = Json::array();
+        ops.push(op);
+        p.set("ops", ops);
+        p.set("filter", 0);
+        kit.push(p);
+    }
+    tr.set("kit", kit);
+    const int per = std::max(1, int(std::lround(16.0 / std::min(8, nsl))));
+    Json pat = Json::object();
+    pat.set("name", "CHOP");
+    pat.set("len", 16);
+    Json notes = Json::array();
+    for (int k = 0; k < std::min(8, nsl); ++k) {
+        Json n = Json::object();
+        n.set("s", k * per); n.set("n", k); n.set("l", 1); n.set("v", 100); n.set("p", 100); n.set("c", 0); n.set("r", 1); n.set("o", 0);
+        notes.push(n);
+    }
+    pat.set("notes", notes);
+    Json lane = Json::object();
+    lane.set("dst", 0);
+    Json vals = Json::array();
+    for (int k = 0; k < 16; ++k) vals.push(-1);
+    lane.set("vals", vals);
+    pat.set("lane", lane);
+    Json* pats = tr.find("patterns");
+    if (pats == nullptr || !pats->isArray()) pats = &tr.set("patterns", Json::array());
+    pats->push(pat);
+    tr.set("cur", int(pats->size()) - 1);
+    ++songVer;
+    publish();
+    return true;
+}
+
+int Studio::importSample(const float* mono, size_t n, double rate, const std::string& name) {
+    // engine.js: mono, 32 kHz, 12-bit, at most 12 seconds, named after the file
+    std::string nm;
+    for (char c : name) nm += char(std::toupper((unsigned char)c));
+    const size_t dot = nm.find_last_of('.');
+    if (dot != std::string::npos && dot > 0) nm = nm.substr(0, dot);
+    nm = nm.substr(0, 14);
+    if (nm.empty()) nm = "SAMPLE";
+    const int i = bnk.addSample(mono, n, rate, nm, size_t(32000 * 12));
+    samplesChanged();
+    return i;
+}
+
+// ---------------------------------------------------------------- status for the screen
+std::string Studio::statusJson(bool withTape) const {
+    const Status s = eng->status();
+    std::string o;
+    o.reserve(4096);
+    char b[96];
+    auto num = [&](double v) {
+        if (!std::isfinite(v)) v = 0;
+        std::snprintf(b, sizeof b, "%.4g", v);
+        o += b;
+    };
+    o += "{\"meters\":[";
+    for (int i = 0; i < 9; ++i) { if (i) o += ','; num(s.meters[i]); }
+    o += "],\"activity\":[";
+    for (int t = 0; t < numTracks; ++t) {
+        if (t) o += ',';
+        o += '[';
+        for (int v = 0; v < numVoices; ++v) { if (v) o += ','; num(s.activity[t][v]); }
+        o += ']';
+    }
+    o += "],\"pool\":[";
+    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.pool[t]); }
+    o += "],\"transport\":{\"playing\":";
+    o += s.playing ? "true" : "false";
+    o += ",\"posSteps\":"; num(s.posSteps);
+    o += ",\"bar\":"; num(s.bar);
+    o += ",\"rec\":"; o += s.rec ? "true" : "false";
+    o += ",\"mode\":\""; o += s.mode == 1 ? "SONG" : "PATTERN";
+    o += "\",\"metro\":"; o += s.metro ? "true" : "false";
+    o += ",\"bpm\":"; num(s.bpm);
+    o += "},\"fill\":"; o += s.fill ? "true" : "false";
+    o += ",\"playStep\":[";
+    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.playStep[t]); }
+    o += "],\"cur\":[";
+    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.cur[t]); }
+    o += "],\"queued\":[";
+    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.queued[t]); }
+    o += "],\"speechNow\":{\"k\":";
+    o += Json(std::string(s.speechK, strnlen(s.speechK, sizeof s.speechK))).dump();
+    o += ",\"word\":";
+    o += Json(std::string(s.speechWord, strnlen(s.speechWord, sizeof s.speechWord))).dump();
+    o += ",\"f1\":"; num(s.speechF1);
+    o += ",\"f2\":"; num(s.speechF2);
+    o += ",\"t\":"; num(s.speechT);
+    o += "},\"resample\":"; num(s.resample);
+    o += ",\"samplesVersion\":"; num(samplesVer);
+    o += ",\"songVersion\":"; num(songVer);
+    o += ",\"params\":[";
+    for (int i = 0; i < numParams; ++i) { if (i) o += ','; num(paramFromJson(doc, i)); }
+    o += "]";
+    if (withTape) {
+        float env[256];
+        eng->tapeEnvelope(env, 256);
+        o += ",\"tape\":[";
+        for (int i = 0; i < 256; ++i) { if (i) o += ','; std::snprintf(b, sizeof b, "%.3f", double(env[i])); o += b; }
+        o += "],\"tapeSecs\":";
+        num(double(eng->tapeLength()) / eng->sampleRate());
+    }
+    o += "}";
+    return o;
+}
+
+} // namespace m86

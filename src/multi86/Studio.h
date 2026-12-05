@@ -1,0 +1,69 @@
+// The MULTI86's message-thread side: it owns the song (as JSON, the same document the screen
+// edits), the sample bank and the Engine, and turns edits into Snapshots for the audio thread.
+// No JUCE here either, so tests can drive it headless.
+#pragma once
+#include "Engine.h"
+#include "Json.h"
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace m86 {
+
+class Studio {
+public:
+    Studio();
+    ~Studio();
+
+    Engine& engine() { return *eng; }
+
+    // setup
+    bool loadLibrary(const std::string& json, const uint8_t* bin, size_t size);
+    void prepare(double sampleRate, int maxBlock);
+
+    // the song
+    bool setSong(const std::string& json); // from the screen or a saved state
+    bool setSong(Json song);
+    const Json& song() const { return doc; }
+    std::string songJson(bool withRuntime) const; // withRuntime: the patterns and mutes playing now
+    int songVersion() const { return songVer; }   // bumped when the song changes here (recording, chop to kit)
+    int samplesVersion() const { return samplesVer; }
+
+    // host parameters: called when the song moves one (so the host's control follows)
+    std::function<void(int, float)> onParamFromSong;
+    bool paramFromHost(int i, float v); // the host moved one: write it into the song
+
+    // transport and notes (any of engine.js's calls the screen makes)
+    void command(const Command& c) { eng->command(c); }
+    void setTransport(int mode, int rec, int metro, int quant);
+    int mode = 0, rec = 0, metro = 0, quant = 100;
+
+    // capture
+    bool startResample(int track, int bars);
+    void finishResample();
+    int grabTape(double secsBack, double secsLen);
+    std::vector<int> chop(int si, int how); // how: 0 AUTO (onsets), 8 or 16
+    bool slicesToKit(int t, int si);
+    int importSample(const float* mono, size_t n, double rate, const std::string& name);
+    const Bank& bank() const { return bnk; }
+    Bank& bankForRestore() { return bnk; }
+    void samplesChanged() { ++samplesVer; publish(); }
+
+    // call ~30 times a second on the message thread: garbage, recorded notes, finished resamples
+    void idle();
+    std::string statusJson(bool withTape) const;
+
+    void publish();
+
+private:
+    void applyRecord(const RecordEvent& e);
+    std::unique_ptr<Engine> eng;
+    Json doc;
+    Bank bnk;
+    int songVer = 0, samplesVer = 0;
+    std::unique_ptr<std::vector<float>> rsBuf;
+    bool rsActive = false;
+};
+
+} // namespace m86
