@@ -8,7 +8,7 @@ SRC=src/stellate88
 EMCC=${EMCC:-em++}
 $EMCC -std=c++17 -O3 -fno-exceptions -DNDEBUG \
   $SRC/Json.cpp $SRC/Model.cpp $SRC/Samples.cpp $SRC/Fx.cpp $SRC/Engine.cpp $SRC/Studio.cpp \
-  $SRC/Tables.cpp $SRC/Phonemes.cpp $SRC/Speech.cpp $SRC/Drums.cpp $SRC/Synth.cpp \
+  $SRC/Tables.cpp $SRC/Phonemes.cpp $SRC/Speech.cpp $SRC/Drums.cpp $SRC/Synth.cpp $SRC/Filter.cpp $SRC/Antialias.cpp \
   $SRC/Harmony.cpp $SRC/Mangles.cpp $SRC/Insert.cpp $SRC/Sequencer.cpp $SRC/Live.cpp $SRC/Perform.cpp \
   $SRC/Process.cpp $SRC/Commands.cpp $SRC/WasmApi.cpp \
   --extern-post-js wasm/post.js -o ui/s88engine.js \

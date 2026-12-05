@@ -83,6 +83,8 @@ New or changed fields over version 1, defaults in brackets:
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
 - `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K (the DAC's sample rate, a choice of grit) [0].
+- `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
+- `slop` 0..100 [15]: how far the voice cards' tolerances go (section 12); 0 is an exact digital chip.
 
 ### Operator
 
@@ -589,6 +591,33 @@ with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes p
 - The band composer writes its patterns against the home chord with `follow` set, so changing a built song's chords
   re-harmonises every part. RIVER and the demo songs are migrated the same way.
 - Changing a chord is heard at once, from the next beat.
+
+### ISD-88 rev B as built (phase 1)
+
+New files, with small hooks in `Synth.cpp` and `Engine.cpp`: `Filter.h/.cpp`, `Antialias.h/.cpp`, `VoiceCard.h`;
+the measurements are `tests/s88measure.cpp` (`s88measure`, and `s88measure play <song>` for a profiler) and
+`tests/s88measure.mjs` (the songs in WebAssembly); the records are `docs/measure/isd88-revA.txt` and
+`docs/measure/isd88-revB-phase1.txt`.
+
+- **Filters:** every mode is ZDF/TPT (rev A's SVF and ladder already were; they move into `Filter.h` unchanged in
+  mapping), with the coefficients gliding sample by sample across a control block (no zipper when an envelope snaps
+  the cutoff). New mode 6 **ACID 24**: the ladder with every stage saturating (an OTA ladder, its stage gains
+  linearised and solved twice per sample), stable at any setting: resonance that squelches and compresses with level.
+- **Anti-aliasing:** DRIVE's tanh by first-order ADAA (log cosh from a table) with a one-pole emphasis after it
+  (the ADAA's half-sample mean costs -0.7 dB at 10 kHz, -2.2 dB at 15 kHz net); FM feedback runs at 2x through a
+  polyphase IIR half-band, its loop still fed from one and two whole samples back so high feedback keeps its DX grain;
+  CRUSH has a two-pole anti-alias filter at the crushed Nyquist before its sample-and-hold (the stair-step images, the
+  crush's sound, stay); PD's DCW is held back so no edge is steeper than two samples and RESO stays under 0.45 of the
+  rate. GRIT (fixed-point rounding inside the filter loop) is unchanged: no antiderivative applies; it measures as noise
+  near -72 dB. The DAC's RATE is unchanged (a deliberate grit). Drum squares were already polyBLEP.
+- **Voice cards:** `patch.slop` (0..100, default 15) scales each slot's fixed tolerances (VoiceCard.h); at 15 the
+  slots differ by about 0.5-0.7 cents (sd), 1.4% in brightness and 3% in envelope times.
+- **Stealing:** POLY takes a free voice, else the least audible (released before held, by envelope times level, a voice
+  in its attack counted at its sustain). Any sounding voice that is reused (a POLY steal, a MONO retrigger, a drum pad
+  hit again) is copied to one of two ghosts per track and fades out over 4 ms while the new note starts with a clean
+  filter; the oscillator pool's steals fade where they are.
+- **Safety:** flush-to-zero/denormals-are-zero on the audio thread (`Engine::process`), the new states flushed per
+  block, and a 5 Hz DC blocker on each track's voice bus.
 
 ## 13. Later: DMAOS on a virtual 68000 (queued; not started)
 
