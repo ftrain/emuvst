@@ -165,6 +165,15 @@ function draw(r) {
     move: mx => { const d = K.drag; if (!d.b || !d.moved) return; const merge = { merge: 'drag:' + d.t0 }; if (d.mode === 'len') C.exec('chord.beats', { p, i: d.b.i, beats: d.beats0 + Math.round((mx - d.x0) / (bw / 4)) }, merge); else { const t = at(mx); if (t && t.i !== d.b.i) { C.exec('chord.move', { p, i: d.b.i, to: t.i }, merge); d.b = Object.assign({}, d.b, { i: t.i }); } } } });
   y += bh + 8;
   if (U.chords.p === p && U.chords.sel >= 0) y += V.chordEditor(ex, y, ew) + 4;
+  // who follows the chords: a chip a pitched track (amber: the chords move it), and the way to make them all follow
+  { const pitched = s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0), un = V.unfollowing(s);
+    K.label('ch.fl', ex, y + 9, 56, 'FOLLOW', un.length === pitched.length ? 'recDk' : 'g3', 'small');
+    const bwid = un.length ? 168 : 0, cw = Math.min(70, Math.floor((ew - 60 - bwid - 6) / Math.max(1, pitched.length)) - 2);
+    pitched.forEach((t, k) => { const tr = s.tracks[t], fo = tr.follow || 'DEGREE';
+      K.menuButton('ch.f' + t, ex + 58 + k * (cw + 2), y, cw, 18, { cmd: 'menu.follow', icon: null, label: G.fit(tr.name, cw - 8, 'small'), on: fo !== 'OFF', col: 'amber', ink: 'ink', inkOff: 'g6', font: 'small', menuW: 210,
+        tip: tr.name + (fo !== 'OFF' ? ' follows the chords: ' + fo : ' does not follow the chords: changing them leaves it as written') + '. Click to choose', items: () => V.followItems(t) }); });
+    if (un.length) K.button('ch.adopt', ex + ew - bwid, y, bwid, 18, { cmd: 'follow.adopt', args: {}, icon: 'chord', face: 'amber', font: 'small', label: 'MAKE THEM FOLLOW' });
+    y += 24; }
   // the keyboard: each chord's notes, voice-led, and how the voices move from one to the next
   const ky = y, kh = c.y + c.h - 6 - ky, lo = 36, hi = 84, rows = hi - lo, rh = kh / rows, kw = 22;
   G.well(ex, ky, ew, kh, 'well');

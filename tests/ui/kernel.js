@@ -78,6 +78,22 @@ module.exports = (H, assert) => {
     for (const [k, v] of Object.entries(M.patch({}))) { const n = S.patch.fields[k]; if (n && n.def !== undefined && typeof v !== 'object') assert.strictEqual(n.def, v, 'patch.' + k + ' default'); }
     for (const [k, v] of Object.entries(M.op({}))) { const n = S.op.fields[k]; if (n && n.def !== undefined && typeof v !== 'object' && k !== 'sample') assert.strictEqual(n.def, v, 'op.' + k + ' default'); }
   };
+  T['schema: the screen\'s v2 to v3 migration is the engine\'s, document for document (tests/fixtures/v3, every demo song)'] = async () => {
+    const F = path.join(__dirname, '../fixtures/'), sortk = x => Array.isArray(x) ? x.map(sortk) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sortk(x[k])])) : x;
+    const files = fs.readdirSync(F + 'v2').filter(f => f.endsWith('.json'));
+    assert(files.length >= 10, 'the demo songs as they were (tests/fixtures/v2)');
+    for (const f of files) {
+      const v2 = JSON.parse(fs.readFileSync(F + 'v2/' + f, 'utf8')), engine = JSON.parse(fs.readFileSync(F + 'v3/' + f, 'utf8'));
+      assert.deepStrictEqual(sortk(S.migrateRaw(v2)), sortk(engine), f + ': the screen migrates it as the engine does (src/stellate88/Song3.cpp)');
+      assert.strictEqual(json(S.migrate(v2)), json(S.migrate(engine)), f + ': and with defaults filled, the same document');
+    }
+    // every demo song (version 3 now): neither migration changes it (the engine returns a v3 song as it is)
+    for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); if (raw.v >= 3) assert.deepStrictEqual(sortk(S.migrateRaw(raw)), sortk(raw), f + ': left as it is'); }
+    // the old chord track's language as the engine reads it
+    assert.deepStrictEqual(S.chordFromToken('iiø7', 4), { deg: 'ii', q: 'M7B5', inv: 0, beats: 4 });
+    assert.deepStrictEqual(S.chordFromToken('V65', 8), { deg: 'V', q: '7', inv: 1, beats: 8 });
+    assert.deepStrictEqual(S.chordFromToken('Bb/D', 4), { root: 'Bb', q: 'MAJ', inv: 0, bass: 'D', beats: 4 });
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');
@@ -117,6 +133,32 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
     // the pages still being redrawn are counted, so their conversion shows
     assert.strictEqual(K.legacy.size, 0, 'every page is converted: no legacy region (' + [...K.legacy].slice(0, 5) + ')');
+  };
+  T['layout: no two controls overlap on any page (a control inside another is fine; a partial overlap hides one)'] = async () => {
+    const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
+    const found = [];
+    for (const st of states) for (const p of V.pages) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); K.overlaps.clear(); K.overlapCheck().forEach(o => found.push(p.key + ': ' + o)); U.roll.sel = []; }
+    U.roll.view = 0;
+    assert.deepStrictEqual(found, [], 'controls that overlap');
+    // the lint sees one: two buttons half on top of each other
+    K.hits = []; K.region(0, 0, 20, 20, { id: 'a', click() {}, tip: 'a', cmd: 'transport.play' }); K.region(10, 10, 20, 20, { id: 'b', click() {}, tip: 'b', cmd: 'transport.play' });
+    K.region(2, 2, 4, 4, { id: 'inside', click() {}, tip: 'c', cmd: 'transport.play' });
+    K.overlaps.clear(); assert.deepStrictEqual([...K.overlapCheck()], ['a × b']); K.overlaps.clear(); H.frames(1);
+  };
+  T['lists: the stripes, the hover and the selection stay inside the well (never over its bevel); the last row is cut'] = async () => {
+    K.rowLint.clear();
+    for (const p of V.pages) { H.page(p.key); H.frames(1); }
+    for (const v of [1, 2, 3]) { U.files.tab = v; H.page('files'); H.frames(1); } U.files.tab = 0; // (the disk box, the presets' lists, init)
+    assert.deepStrictEqual([...K.rowLint.values()], [], 'list rows that cross their well');
+    // a list's stripe, drawn: every fill inside the inner rect of the sunken well
+    const fills = [], G0 = G.fill; G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); return G0(x, y, w, h, c); };
+    try { K.list('t.l', 100, 100, 200, 95, { n: 20, rowH: 18, draw: (i, x, y, w, h) => { G.fill(x, y, w, h, 'g11'); }, tip: () => 'row' }); } finally { G.fill = G0; }
+    const rows = fills.filter(f => f[4] === 'paper2' || f[4] === 'g11');
+    assert(rows.length >= 5, 'the rows drew');
+    for (const [x, y, w] of rows) assert(x >= 101 && x + w <= 300 && y >= 101, 'inside the bevel: ' + [x, y, w]);
+    assert.deepStrictEqual([...K.rowLint.values()], []);
+    K.list('t.l2', 100, 100, 200, 95, { n: 20, rowH: 18, draw: (i, x, y, w, h) => { G.fill(x - 1, y, w + 2, h, 'g11'); }, tip: () => 'row' });
+    assert(K.rowLint.size > 0, 'the lint sees a row drawn over the bevel'); K.rowLint.clear(); H.frames(1);
   };
   T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
     assert.deepStrictEqual(St.check(), []);
@@ -316,12 +358,21 @@ module.exports = (H, assert) => {
   };
   T['follow: each pitched track says how it follows the chords, on its header and on NOTES'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 1); V.selectTrack(t); H.page('notes');
-    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES');
+    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES'); U.roll.lane = -1; H.page('notes'); assert(H.hit('pat.glide') && H.hit('pat.acc'), 'GLIDE and ACCENT beside the steps (MONO)');
     assert(!H.hit('trk.f' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum track');
     const had = M.song.tracks[t].follow; // (a demo track whose notes cannot be written against the home chord stays OFF: the engine's adoptFollow)
     assert(['DEGREE', 'OFF'].includes(had), 'a pitched track follows by degree, or not at all');
     C.exec('track.follow', { t, value: 3 }); assert.strictEqual(M.song.tracks[t].follow, 'CHORD TONES'); assert(/CHORD TONES/.test(C.tipOf('track.follow', { t })));
     V.undo(); assert.strictEqual(M.song.tracks[t].follow, had, 'undo brings back how it followed');
+    // visible where the notes are: on ARRANGE a chip a pitched track, on CHORDS who follows and MAKE THEM FOLLOW
+    H.page('arrange'); assert(H.hit('song.f' + t), 'FOLLOW on the arranger\'s track'); H.page('chords'); assert(H.hit('ch.f' + t), 'and on CHORDS');
+    // FOLLOW, KEEPING THE SOUND: the engine's adoptFollow, as ops (follow, the notes written against the home chord); one undo
+    C.exec('track.follow', { t, value: 0 }); H.page('chords'); assert(H.hit('ch.adopt'), 'MAKE THEM FOLLOW, when one does not');
+    const before = JSON.stringify(M.song.tracks[t]), p0 = M.song.tracks[t].patterns.findIndex(q => q.notes.length);
+    H.replyOverride = (cmd, args) => { if (cmd !== 'adoptFollow') return undefined; const o = JSON.parse(args[0]); o.tracks[t].follow = 'DEGREE'; o.tracks[t].patterns[p0].notes[0].n += 2; return o; };
+    await C.exec('follow.adopt', { t }); H.replyOverride = null;
+    assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows'); assert.strictEqual(M.song.tracks[t].patterns[p0].notes[0].n, JSON.parse(before).patterns[p0].notes[0].n + 2, 'its note, written against the home chord');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo'); V.undo();
   };
   return T;
 };

@@ -132,8 +132,12 @@ function draw(r) {
   s.tracks.forEach((t, ti) => {
     const ty = y + ti * rowH, col = G.TRACK[ti % 8], sel = ti === U.track;
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
-    K.elide('song.tn' + ti, c.x + 16, ty + rowH / 2, labW - 26, t.name, t.mute ? 'g6' : 'ink');
-    K.region(c.x + 6, ty, labW - 8, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: ti }) });
+    const fw = t.mode === 3 ? 0 : 36; // FOLLOW: how the chords move it (a pitched track), at a glance and a click
+    K.elide('song.tn' + ti, c.x + 16, ty + rowH / 2, labW - 26 - fw, t.name, t.mute ? 'g6' : 'ink');
+    K.region(c.x + 6, ty, labW - 8 - fw, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: ti }) });
+    if (fw) { const fo = t.follow || 'DEGREE', on = fo !== 'OFF';
+      K.menuButton('song.f' + ti, c.x + labW - 2 - fw, ty + 1, fw, Math.min(18, rowH - 3), { cmd: 'menu.follow', icon: null, label: V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
+        tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords (OFF)') + '. Click to choose; FOLLOW, KEEPING THE SOUND writes its notes so it plays as now and then follows', items: () => V.followItems(ti) }); }
   });
   // a click on a cell: the patterns of that track, to play in that section (option: for this section alone)
   K.region(gx, y, gw, rowH * n, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'arrange.scroll'],

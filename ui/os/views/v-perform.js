@@ -73,7 +73,28 @@ function recordLane(t, dst, mo, q, play) {
   return j >= 0 ? [O.set(P.concat(j, 'vals'), vals), O.set(P.concat(j, 'play'), play)] : [O.insert(P, pat.lanes.length, { dst, vals, play, on: 1 })];
 }
 const okTrack = (c, a) => !!c.s.tracks[a.t];
+// recorded automation: the lanes a perform control writes, in the track's current pattern (what CLEAR takes away)
+const PERF_DSTS = Object.values(LANE_OF);
+const curPat = (c, t) => { const tr = c.s.tracks[t]; return tr ? tr.patterns[tr.cur] : null; };
+const laneIdx = (c, t, k) => { const pat = curPat(c, t); return pat && LANE_OF[k] ? pat.lanes.findIndex(l => l.dst === LANE_OF[k]) : -1; };
+const perfLanes = (c, t) => { const pat = curPat(c, t); return pat ? pat.lanes.map((l, j) => PERF_DSTS.includes(l.dst) ? j : -1).filter(j => j >= 0) : []; };
+const lanesPath = (c, t) => ['tracks', t, 'patterns', c.s.tracks[t].cur, 'lanes'];
+const stopMotion = param => { if (M.motionStop) M.motionStop(param); if (param < 0) Object.keys(U.perform.targets).forEach(k => delete U.perform.targets[k]); else delete U.perform.targets[param]; U.perform.motion = null; };
+const withLane = (c, r) => { const all = []; c.s.tracks.forEach((t, i) => PARAMS.forEach(P => { if (laneIdx(c, i, P.k) >= 0) all.push({ t: i, k: P.k }); })); return all.length ? all[rnd(r, all.length)] : null; };
+function cellMenu(t, k, x, y) {
+  const items = [{ cmd: 'perform.clearLane', args: { t, k } }, { cmd: 'perform.clearTrack', args: { t } }, { cmd: 'perform.stop', args: {} }];
+  C.exec('menu.perfCell', { open: () => K.openMenu('pf.cmenu', x, y, 230, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), null, 'menu.perfCell') });
+}
 C.defs('perform', [
+  { id: 'perform.clearLane', label: 'CLEAR THIS LANE', icon: 'del', when: (c, a) => laneIdx(c, a.t, a.k) >= 0,
+    tip: (c, a) => { const t = c.s.tracks[a.t] || c.tr, pat = curPat(c, a.t) || {}; return 'Clear the recorded ' + (LANE_OF[a.k] || 'control') + ' automation of ' + t.name + ' in pattern ' + pat.name + ', and stop its motion (undo brings it back)'; },
+    gen: withLane, run: (c, a) => { stopMotion(paramIndex(a.t, a.k)); K.say('Cleared ' + LANE_OF[a.k] + ' on ' + c.s.tracks[a.t].name); return [O.splice(lanesPath(c, a.t), laneIdx(c, a.t, a.k), 1)]; } },
+  { id: 'perform.clearTrack', label: "CLEAR THE TRACK'S LANES", icon: 'trash', when: (c, a) => okTrack(c, a) && perfLanes(c, a.t).length > 0,
+    tip: (c, a) => { const t = c.s.tracks[a.t] || c.tr, n = okTrack(c, a) ? perfLanes(c, a.t).length : 0; return 'Clear every automation recorded here for ' + t.name + ' in pattern ' + ((curPat(c, a.t) || {}).name || '') + ' (' + n + ' lane' + (n === 1 ? '' : 's') + ': level, filter, drive, envelope, decay, age, sends), and stop its motions. Undo brings them back'; },
+    gen: (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => perfLanes(c, i).length); return ts.length ? { t: ts[rnd(r, ts.length)] } : null; },
+    run: (c, a) => { PARAMS.forEach(P => stopMotion(paramIndex(a.t, P.k))); K.say('Cleared the lanes of ' + c.s.tracks[a.t].name); return perfLanes(c, a.t).reverse().map(j => O.splice(lanesPath(c, a.t), j, 1)); } },
+  { id: 'perform.stop', label: 'STOP THE MOTIONS', short: 'STOP', icon: 'stop', tip: 'Stop every gesture still moving (a LOOP or PING-PONG motion plays until stopped); recorded lanes stay', gen: () => ({}), run: () => { stopMotion(-1); K.say('Every motion stopped'); } },
+  { id: 'menu.perfCell', label: 'THIS CONTROL', icon: 'caret', tip: 'Right-click a control: clear its lane, the track\'s lanes, or stop the motions', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'perform.smooth', label: 'SMOOTHING', noIcon: 'its label', short: (c, a) => D.SMOOTH[a.v], icon: (c, a) => a.v === 0 ? 'jump' : a.v === 1 ? 'stairs' : null, on: (c, a) => smoothNow() === D.SMOOTH[a.v], tip: (c, a) => D.SMOOTH_TIP[a.v], gen: (c, r) => ({ v: rnd(r, 6) }),
     run: (c, a) => smoothNow() === D.SMOOTH[a.v] ? [] : [O.set(['perform', 'smooth'], D.SMOOTH[a.v])] },
   { id: 'pattern.queue', label: 'PLAY A PATTERN', noIcon: 'a choice', when: (c, a) => okTrack(c, a) && !!c.s.tracks[a.t].patterns[a.value], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ': the pattern playing; a new one starts at the next bar',
@@ -110,6 +131,7 @@ function draw(r) {
   K.label('pf.sml', r.x + 140, r.y + 13, 50, 'SMOOTH', 'g11', 'small');
   const sw = 50; D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, r.x + 184 + v * (sw + 2), r.y + 4, sw, 18, { cmd: 'perform.smooth', args: { v }, col: 'amber', ink: 'ink', font: 'small', dbl: () => C.exec('perform.smooth', { v: 1 }) }));
   K.button('pf.rec', r.x + 504, r.y + 4, 76, 18, { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', font: 'small' });
+  K.button('pf.stop', r.x + 584 + 3 * 72, r.y + 4, 22, 18, { cmd: 'perform.stop', label: '' });
   [0, 1, 2].forEach(v => K.button('pf.play' + v, r.x + 584 + v * 72, r.y + 4, 70, 18, { cmd: 'perform.play', args: { v }, col: 'select', font: 'small' }));
   const masterW = 150, gx = c.x + 6, labW = 62, cw = COL;
   let y = c.y;
@@ -138,7 +160,12 @@ function draw(r) {
     K.label('pf.pn' + pi, gx + 4, ry + rh / 2 - 1, labW - 8, P.name, 'ink', 'small');
     s.tracks.forEach((t, i) => cell(t, i, P, gx + labW + i * cw + 2, ry + 2, cw - 4, rh - 6));
   });
-  y += PARAMS.length * rh + 6;
+  y += PARAMS.length * rh;
+  // the lanes recorded: per track, how many, and a button that clears them
+  K.label('pf.ln', gx + 4, y + 8, labW - 8, 'LANES', 'g3', 'small');
+  s.tracks.forEach((t, i) => { const nl = perfLanes(C.ctx(), i).length, x = gx + labW + i * cw + 2;
+    K.button('pf.clr' + i, x, y, cw - 4, 16, { cmd: 'perform.clearTrack', args: { t: i }, label: nl ? String(nl) : '', icon: nl ? 'trash' : null, font: 'small', face: nl ? 'rec' : null, inkOff: nl ? 'white' : 'g8', iconSize: 12 }); });
+  y += 22;
   master(c.x + c.w - masterW - 6, c.y, masterW, y - c.y - 6);
   scenes(gx, y, c.w - 12, c.y + c.h - y);
 }
@@ -155,10 +182,11 @@ function cell(t, i, P, x, y, w, h) {
   const val = mx => clamp(Math.round(P.min + (mx - x) / w * (P.max - P.min)), P.min, P.max);
   const go = (mx, final) => C.exec('perform.gesture', { t: i, k: P.k, value: val(mx), final }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
   const lane = (V.tr && M.song.tracks[i].patterns[M.song.tracks[i].cur] || {}).lanes || [];
-  if (lane.some(l => l.dst === LANE_OF[P.k])) G.fill(x + w - 4, y + 1, 3, 3, 'rec'); // recorded: a lane moves it
-  K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', cmd: 'perform.gesture', tip: C.tipOf('perform.gesture', { t: i, k: P.k }),
-    down: mx => go(mx, false), move: mx => go(mx, false), up: mx => go(mx, true),
+  const has = lane.some(l => l.dst === LANE_OF[P.k]); // recorded: a lane moves it
+  K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', cmds: ['perform.gesture', 'menu.perfCell'], tip: C.tipOf('perform.gesture', { t: i, k: P.k }) + (has ? '. A recorded lane moves it: right-click to clear' : '. Right-click: clear, stop'),
+    down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; cellMenu(i, P.k, mx, my); return; } go(mx, false); }, move: mx => go(mx, false), up: mx => go(mx, true),
     dbl: () => C.exec('perform.gesture', { t: i, k: P.k, value: P.def, final: true, smooth: smoothNow() }) });
+  if (has) { G.fill(x + 1, y + 1, 9, h - 2, 'rec'); K.label(id + '.lane', x + 1, y + h / 2, 9, 'L', 'white', 'small', 'center'); } // the LANE marker (right-click clears it)
 }
 
 function master(x, y, w, h) {

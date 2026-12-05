@@ -1,7 +1,9 @@
 // STELLATE 88 page: MIX. A strip a track, each the same width however many tracks there are (blank to the right
 // when there are few; scrolled when they do not fit): up to three inserts in series, the sends, the pan, the level and
-// the meter. The selected insert slot's editor (with the trance gate's sixteen steps), the DSP-88's three send effects
-// (synced to the tempo where it matters) and the master.
+// the meter, and the MXA-88's view of the track (its role, the arbiter on or off, five bands, what it dips and by how
+// much, the drive and resonance compensation), live from the engine's status. The selected insert slot's editor (with
+// the trance gate's sixteen steps), the MXA-88 master (song.mix: the arbiter, glue, tape, mono bass, the limiter, and
+// the loudness, true peak and limiter readouts above), the DSP-88's three send effects.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
@@ -18,6 +20,29 @@ const editSlot = (t, slot, fn) => V.insertOps(t, list => { list[slot] = fn(Objec
 const ICON = { OFF: 'del', 'TRANCE GATE': 'steps', CHOPPER: 'random', FILTER: 'fold', DRIVE: 'jump', CRUSHER: 'stairs', AUTOPAN: 'smooth' };
 const COL = { OFF: 'g8', 'TRANCE GATE': 't3', CHOPPER: 't0', FILTER: 't4', DRIVE: 't1', CRUSHER: 't5', AUTOPAN: 't6' };
 const SHORT = { 'TRANCE GATE': 'GATE', CHOPPER: 'CHOP', FILTER: 'FILT', DRIVE: 'DRIV', CRUSHER: 'CRSH', AUTOPAN: 'PAN', OFF: 'OFF' };
+const S = window.S88Schema;
+const ROLES = () => M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'];
+const ROLE_SHORT = { AUTO: 'AUTO', DRUMS: 'DRUMS', BASS: 'BASS', LEAD: 'LEAD', VOICE: 'VOICE', PAD: 'PAD', KEYS: 'KEYS', OTHER: 'OTHER' };
+const mixOf = s => Object.assign(M.MIX_DEFAULTS ? M.MIX_DEFAULTS() : {}, s.mix || {});
+// the engine's MXA-88 status (M.status.mix), for a track or the master
+const mixStat = (k, t) => { const m = M.status && M.status.mix; if (!m || m[k] == null) return null; return t == null ? m[k] : m[k][t]; };
+const dbf = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1);
+// song.mix's values: [key, label, short, tip, fmt]; and its switches
+const MIXV = [
+  ['arbiter', 'ARBITER', 'ARBITER', 'How hard the arbiter makes room: it dips a track a few dB in one band (SUB under the kick, PRESENCE under the voice) while a more important part plays', K.pct],
+  ['glue', 'GLUE', 'GLUE', 'The three-band glue compressor on the master', K.pct],
+  ['tape', 'TAPE', 'TAPE', 'Tape saturation on the master', K.pct],
+  ['gain', 'MIX GAIN', 'GAIN', 'The mix into the master section, in dB', dbf],
+  ['monoHz', 'MONO BELOW', 'HZ', 'Below this the bass is mono', v => Math.round(v) + ' Hz'],
+  ['ceiling', 'CEILING', 'CEIL', 'The limiter\'s ceiling, in dB true peak', v => dbf(v)],
+  ['bits', 'OUTPUT BITS', 'BITS', 'The output\'s bits: 16 is clean, fewer is the old samplers\' grit', v => String(v)],
+];
+const MIXB = [
+  ['monoBass', 'MONO BASS', 'MONO', 'The low end in mono (below MONO BELOW)'],
+  ['comp', 'COMPENSATION', 'COMP', 'Loudness compensation: drive and resonance change the sound, not the level'],
+  ['limiter', 'LIMITER', 'LIMIT', 'The true-peak limiter on the output'],
+  ['dither', 'DITHER', 'DITH', 'Dither when the output has fewer bits'],
+];
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
 const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args) }, extra);
@@ -43,6 +68,14 @@ C.defs('mix', [
   { id: 'track.send', label: 'SEND', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', label: 'PAN', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
   { id: 'track.level', label: 'LEVEL', noIcon: 'a fader', tip: (c, a) => (T(c, a) || c.tr).name + ' level: ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
+  // MXA-88 (src/stellate88/Mix.h): a track's role and whether the arbiter may dip it; the master section (song.mix)
+  { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (heard as ' + res + ')' : '') + '. The arbiter keeps the BASS and the kick apart, and the VOICE or LEAD clear of the PAD and KEYS'; },
+    value: { path: (c, a) => ['tracks', a.t, 'role'], show: v => Math.max(0, ROLES().indexOf(v || 'AUTO')), unshow: i => ROLES()[i] || 'AUTO', choices: () => ROLES() }, gen: (c, r) => ({ t: tg(c, r), value: ROLES()[rnd(r, ROLES().length)] }) },
+  { id: 'track.arbiter', label: 'ARBITER ON THE TRACK', short: 'A', noIcon: 'its letter', when: (c, a) => !!T(c, a), on: (c, a) => !!T(c, a) && T(c, a).arbiter !== 0,
+    tip: (c, a) => { const t = T(c, a) || c.tr; return 'The arbiter on ' + t.name + ': ' + (t.arbiter === 0 ? 'off, it is never dipped' : 'on, it may be dipped (a little, in one band) to make room for a more important part'); }, gen: (c, r) => ({ t: tg(c, r) }),
+    run: (c, a) => [O.set(['tracks', a.t, 'arbiter'], T(c, a).arbiter === 0 ? 1 : 0)] },
+  ...MIXV.map(([k, label, short, tip, fmt]) => ({ id: 'mix.' + k, label, short, noIcon: 'a slider', tip, value: { path: () => ['mix', k], fmt }, gen: (c, r) => { const n = S.at(['mix', k]); return { value: n.min + rnd(r, n.max - n.min + 1) }; } })),
+  ...MIXB.map(([k, label, short, tip]) => ({ id: 'mix.' + k, label, short, noIcon: 'its label', tip, on: c => mixOf(c.s)[k] !== 0, gen: () => ({}), run: c => [O.set(['mix', k], mixOf(c.s)[k] !== 0 ? 0 : 1)] })),
   { id: 'song.master', label: 'MASTER', short: 'MASTER', noIcon: 'a number', tip: 'Master level', value: { path: () => ['master'] }, gen: (c, r) => ({ value: rnd(r, 101) }) },
   { id: 'mix.flat', label: 'FLAT MIX', short: 'FLAT MIX', icon: 'init', tip: 'Init the mix: every level 80, centred, no sends', confirm: { title: 'FLAT MIX', text: 'Set every track to level 80, centred, with no sends?', ok: 'FLAT' }, gen: () => ({}),
     run: c => c.s.tracks.flatMap((q, i) => [O.set(['tracks', i, 'level'], 80), O.set(['tracks', i, 'pan'], 0), O.set(['tracks', i, 'sends'], [0, 0, 0])]) },
@@ -64,7 +97,8 @@ function draw(r) {
   const c = V.header(r, 'MIX', 'pMix');
   K.field('mx.master', r.x + r.w - 230, r.y + 4, 120, 18, C.bind('song.master', {}, { lc: 'g11' }));
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { cmd: 'mix.flat' });
-  const fxW = 250, areaW = c.w - 12 - fxW - 8, sh = 300, fit = Math.floor(areaW / STRIP);
+  readouts(r.x + 96, r.y + 4, r.w - 230 - 96 - 8);
+  const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 120, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
   const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
   K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll left and right for more strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
@@ -77,7 +111,9 @@ function draw(r) {
     K.button('mx.right', bx, c.y + 40, bw, 30, { cmd: 'mix.scroll', args: { by: 1 }, label: '', icon: 'right', disabled: first + shown >= n });
     K.label('mx.more', bx - 2, c.y + 84, bw + 4, (first + 1) + '-' + (first + shown), 'g3', 'small', 'center');
   }
-  insert(V.tr(), c.x + 6, c.y + sh + 8, areaW, c.h - sh - 14);
+  const mw = 268;
+  insert(V.tr(), c.x + 6, c.y + sh + 8, areaW - mw - 6, c.h - sh - 14);
+  masterPanel(c.x + 6 + areaW - mw, c.y + sh + 8, mw, c.h - sh - 14);
   const fx0 = c.x + c.w - fxW - 6, fh = (c.h - 6 - 12) / 3;
   for (let k = 0; k < 3; ++k) fxSlot(k, fx0, c.y + k * (fh + 6), fxW, fh);
 }
@@ -88,8 +124,12 @@ function strip(t, i, x, y, w, h) {
   G.fill(x + 1, y + 1, w - 2, 16, col);
   K.elide('mx.n' + i, x + 2, y + 9, w - 4, t.name, 'ink', 'small', 'center');
   K.region(x, y, w, 18, { id: 'mx.sel' + i, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name + ' (its inserts are below)', click: () => C.exec('track.select', { t: i }) });
+  // the MXA-88 role (AUTO shows, in grey, what the engine hears it as) and the arbiter switch
+  const role = t.role || 'AUTO', res = mixStat('role', i) || '';
+  K.pick('mx.role' + i, x + 2, y + 19, w - 4, 14, Object.assign(C.bind('track.role', { t: i }), { label: undefined, opts: ROLES().map(n => ({ label: n === 'AUTO' && res ? 'AUTO: ' + res : n })), menuW: 110,
+    short: v => v === 0 ? (ROLE_SHORT[res] || 'AUTO') : ROLE_SHORT[ROLES()[v]] || '?', ink: role === 'AUTO' ? 'g6' : 'ink' }));
   // the three insert slots: the type's colour and short name, or an empty + slot
-  let yy = y + 21;
+  let yy = y + 36;
   const list = V.inserts(t);
   for (let k = 0; k < 3; ++k) {
     const it = list[k], id = 'mx.ins' + i + '.' + k, on = sel && U.mix.slot === k, sy = yy + k * 17;
@@ -106,7 +146,8 @@ function strip(t, i, x, y, w, h) {
       K.region(x + 2, sy, w - 4, 15, { id, cursor: 'finger', cmd: 'insert.add', tip: 'An empty slot: click to add a TRANCE GATE (then pick its type below)', click: () => C.exec('insert.add', { t: i, type: 'TRANCE GATE' }) });
     } else G.fill(x + 2, sy, w - 4, 15, 'g12');
   }
-  yy += 3 * 17 + 4;
+  yy += 3 * 17 + 2;
+  mxa(i, x + 2, yy, w - 4); yy += 46;
   // the sends and the pan, two knobs a row
   const kw = (w - 6) / 2, kh = 32;
   [0, 1, 2].forEach(k => K.miniKnob('mx.send' + i + '.' + k, x + 3 + (k % 2) * kw, yy + Math.floor(k / 2) * kh, kw, kh, C.bind('track.send', { t: i, k }, { label: 'ABC'[k], col: SEND_COL[k] })));
@@ -123,11 +164,64 @@ function strip(t, i, x, y, w, h) {
   K.button('mx.s' + i, x + 6 + bw, y + h - 24, bw, 20, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
 }
 
+// the MXA-88 on a strip: five bands (SUB LOW MID PRESENCE AIR, dB), the band the arbiter dips in red, how much it
+// dips now, and the drive/resonance compensation
+const BANDS = ['SUB', 'LOW', 'MID', 'PRESENCE', 'AIR'];
+function mxa(i, x, y, w) {
+  const b = mixStat('bands', i), gr = mixStat('gr', i) || 0, duck = mixStat('duck', i), comp = mixStat('comp', i), on = M.song.tracks[i].arbiter !== 0;
+  G.well(x, y, w, 24, 'well');
+  const bw = (w - 2) / 5;
+  BANDS.forEach((nm, k) => { const v = b ? b[k] : -100, f = clamp((v + 66) / 54, 0, 1), hh = Math.round(f * 20), dk = duck === nm;
+    G.fill(Math.round(x + 1 + k * bw), y + 22 - hh, Math.max(1, Math.round(bw) - 1), hh, dk && gr > 0.05 ? 'rec' : k === 0 ? 't6' : k === 4 ? 't4' : 'play'); });
+  const tip = M.song.tracks[i].name + ' in five bands (SUB, LOW, MID, PRESENCE, AIR)' + (b ? ': ' + b.map((v, k) => BANDS[k] + ' ' + Math.round(v)).join(', ') + ' dB' : ' (while the engine plays)') + '. In red: the band the arbiter dips';
+  K.region(x, y, w, 24, { id: 'mx.bands' + i, tip });
+  const dipped = on && gr > 0.05, short = v => Math.abs(v) >= 9.95 ? (v > 0 ? '+' : '') + Math.round(v) : dbf(v);
+  // the arbiter's switch, what it dips now (red) and the compensation
+  K.button('mx.arb' + i, x, y + 26, 13, 17, { cmd: 'track.arbiter', args: { t: i }, font: 'small', col: 'amber', ink: 'ink' });
+  K.label('mx.gr' + i, x + 14, y + 30, w - 14, !on ? '--' : dipped ? '-' + gr.toFixed(1) : '0.0', dipped ? 'rec' : 'g6', 'small', 'right');
+  K.label('mx.cmp' + i, x + 14, y + 39, w - 14, comp == null ? '' : short(comp), 'g5', 'small', 'right');
+  K.region(x + 14, y + 25, w - 14, 18, { id: 'mx.dip' + i, tip: (dipped ? 'The arbiter dips ' + M.song.tracks[i].name + ' ' + gr.toFixed(1) + ' dB in ' + (duck || 'a band') : on ? 'The arbiter is not dipping ' + M.song.tracks[i].name + ' now' : 'The arbiter leaves ' + M.song.tracks[i].name + ' alone') + (comp != null ? '. Compensation for its drive and resonance: ' + dbf(comp) + ' dB' : '') });
+}
+// the loudness, the true peak and the limiter, in the header (live)
+function readouts(x, y, w) {
+  const v = k => mixStat(k), items = [
+    ['S', v('lufsS'), 'LUFS short-term (3 s)', 'LUFS'], ['I', v('lufsI'), 'LUFS integrated, since play', 'LUFS'],
+    ['TP', v('truePeak'), 'True peak, held three seconds', 'dB'], ['LIM', v('limiter') == null ? null : -v('limiter'), 'The limiter\'s gain reduction now', 'dB']];
+  const iw = Math.min(92, Math.floor((w - 3 * 4) / 4));
+  if (iw < 60) return;
+  items.forEach(([k, val, tip, unit], n) => {
+    const ix = x + n * (iw + 4), hot = k === 'TP' && val != null && val > -1.05 || k === 'LIM' && val != null && val < -3;
+    G.well(ix, y, iw, 18, 'lcd');
+    K.label('mx.ro' + k, ix + 4, y + 9, 22, k, 'lcdDim', 'small');
+    K.label('mx.rv' + k, ix + 24, y + 9, iw - 28, val == null || val < -99 ? '--' : dbf(val) + ' ' + unit, hot ? 'amber' : 'lcdText', 'small', 'right');
+    K.region(ix, y, iw, 18, { id: 'mx.ro.' + k, tip: tip + (val == null ? ' (while the engine plays)' : ': ' + dbf(val) + ' ' + unit) });
+  });
+}
+// MXA-88's master section: song.mix
+function masterPanel(x, y, w, h) {
+  const r = K.panel(x, y, w, h, 'MXA-88 · MASTER', { col: 'g3', icon: 'pMix' }), m = mixOf(M.song);
+  const glue = mixStat('glue');
+  K.slider('mx.arbiter', r.x, r.y, r.w, 16, C.bind('mix.arbiter', {}, { lw: 58, vw: 34, col: 'rec' }));
+  const half = (r.w - 6) / 2;
+  K.slider('mx.glue', r.x, r.y + 20, half, 16, C.bind('mix.glue', {}, { lw: 34, vw: 30, col: 't3', tip: C.tipOf('mix.glue') + (glue ? ' (now ' + glue.map(g => g.toFixed(1)).join(' / ') + ' dB)' : '') }));
+  K.slider('mx.tape', r.x + half + 6, r.y + 20, half, 16, C.bind('mix.tape', {}, { lw: 34, vw: 30, col: 't1' }));
+  const f1 = K.flow(r.x, r.y + 40, 4);
+  K.button('mx.mono', f1.take(46), r.y + 40, 46, 16, { cmd: 'mix.monoBass', font: 'small', col: 'select' });
+  K.field('mx.monoHz', f1.take(62), r.y + 40, 62, 16, Object.assign(C.bind('mix.monoHz'), { label: undefined, dim: !m.monoBass }));
+  K.button('mx.comp', f1.take(46), r.y + 40, 46, 16, { cmd: 'mix.comp', font: 'small', col: 'select' });
+  const gw = r.x + r.w - f1.x; K.field('mx.gain', f1.take(gw), r.y + 40, gw, 16, Object.assign(C.bind('mix.gain'), { label: 'GAIN', lw: 34, step: 0.5 }));
+  const f2 = K.flow(r.x, r.y + 60, 4);
+  K.button('mx.lim', f2.take(46), r.y + 60, 46, 16, { cmd: 'mix.limiter', font: 'small', col: 'select' });
+  K.field('mx.ceil', f2.take(62), r.y + 60, 62, 16, Object.assign(C.bind('mix.ceiling'), { label: undefined, step: 0.1 }));
+  K.button('mx.dith', f2.take(46), r.y + 60, 46, 16, { cmd: 'mix.dither', font: 'small', col: 'select' });
+  const bw2 = r.x + r.w - f2.x; K.field('mx.bits', f2.take(bw2), r.y + 60, bw2, 16, Object.assign(C.bind('mix.bits'), { label: 'BITS', lw: 34 }));
+}
+
 function insert(t, x, y, w, h) {
   const ti = U.track, list = V.inserts(t), slot = U.mix.slot = clamp(U.mix.slot, 0, Math.max(0, list.length - 1)), it = list[slot], A = { t: ti, slot };
-  const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + ' OF ' + list.length + ' · ' + t.name + ' · ' + it.type : 'INSERTS · ' + t.name, { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
+  const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + '/' + list.length + ' · ' + it.type : 'INSERTS', /* (the track: the strip lit above) */ { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
   if (!it) {
-    K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts on ' + t.name + ': up to three, in series.', 'g3');
+    K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts: up to three, in series.', 'g3');
     K.button('mx.iadd', r.x, r.y + 26, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
     return;
   }

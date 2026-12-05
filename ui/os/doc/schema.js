@@ -183,44 +183,185 @@ function build(M) {
   S.LANE = { DSTS: ['VELOCITY', 'LEVEL', 'PAN', 'CUTOFF', 'RESONANCE', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SEND A', 'SEND B', 'SEND C', 'TABLE X', 'TABLE Y', 'TABLE Z', 'FM AMOUNT', 'BEND', 'VOWEL'] };
   const sceneId = (s, k) => { const used = new Set((s.scenes || []).map(x => x.id)); let n = k + 1; while (used.has('s' + n)) n++; return 's' + n; };
   S.newSceneId = s => sceneId(s, (s.scenes || []).length);
-  // version 2 to 3 (section 11): the clip grid becomes sections of scenes; mangles move into the patterns; the one lane
-  // becomes a list of lanes. The grid is cut at every bar where a clip starts or ends; each run of bars between two
-  // cuts (from bar 0 to the last clip's end) is a section; runs that play the same patterns share one scene (the later
-  // ones are its ghosts). The old scenes are kept, first (a muted track rests: -1). With no clips at all, the song is
-  // one section of the patterns the tracks play, as long as the old loop.
-  const v2to3 = s => {
-    if (M.migrateSong) M.migrateSong(s);
-    const nT = (s.tracks || []).length, clips = (s.clips || []).filter(c => c && c.t < nT && c.len > 0);
-    const old = (s.scenes || []).map((sc, k) => ({ id: 's' + (k + 1), name: String(sc.name || 'SCENE ' + (k + 1)).slice(0, 16), color: sc.color || 't' + (k % 8),
-      pats: s.tracks.map((t, i) => { const p = sc.pats ? sc.pats[i] : t.cur; const on = sc.on ? sc.on[i] : 1; return on === 0 || p == null || p < 0 || p >= t.patterns.length ? (on === 0 ? -1 : 0) : p; }) }));
-    const scenes = old.slice(), sections = [];
-    const add = (pats, bars) => {
-      let sc = scenes.slice(old.length).find(x => x.pats.every((p, i) => p === pats[i]));
-      if (!sc) { sc = { id: 's' + (scenes.length + 1), name: 'PART ' + String.fromCharCode(65 + (scenes.length - old.length) % 26), color: 't' + (scenes.length % 8), pats }; scenes.push(sc); }
-      sections.push({ scene: sc.id, bars });
-    };
-    if (clips.length) {
-      const cuts = [...new Set([0].concat(clips.map(c => c.bar), clips.map(c => c.bar + c.len)))].sort((a, b) => a - b);
-      for (let k = 0; k + 1 < cuts.length; ++k) {
-        const a = cuts[k], b = cuts[k + 1];
-        add(s.tracks.map((t, i) => { const c = clips.find(q => q.t === i && q.bar <= a && a < q.bar + q.len); return c && c.p < t.patterns.length ? c.p : -1; }), b - a);
+  // version 2 to 3 (section 11), as the engine does it (src/stellate88/Song3.cpp migrateSong; tests/fixtures/v3 holds
+  // what both make of every demo song, and tests/ui/kernel.js checks they agree): the clip grid becomes sections of
+  // scenes; mangles move into the patterns; the one lane becomes a list of lanes; the one-line chord track becomes
+  // chord sequences. The grid is cut at every bar where a clip starts or ends; each run of bars between two cuts is a
+  // section; runs that play the same patterns (and chords) share one scene. The old scenes are kept, first (a muted
+  // track rests: -1). With no clips at all, the song is one section of the patterns the tracks play, as long as the old
+  // loop. A track's notes were written as they sound: follow is OFF (FOLLOW on NOTES, or ADOPT, turns it on).
+  const jint = (x, f) => typeof x === 'number' && isFinite(x) ? (x < 0 ? -Math.round(-x) : Math.round(x)) : f; // (Json::integer)
+  const jstr = (x, f) => typeof x === 'string' ? x : f;
+  const isObj = x => x != null && typeof x === 'object' && !Array.isArray(x);
+  const clampI = (x, a, b) => Math.max(a, Math.min(b, x));
+  // the old chord track's language (src/stellate88/Harmony.cpp parseChord): is a token a chord
+  const NAME_SUFFIXES = ['m7b5', 'maj9', 'maj7', 'min7', 'dim7', 'add9', 'sus2', 'sus4', '7sus4', 'mmaj7', 'M7', 'm9', 'm7', 'm6', 'min', 'maj', 'dim', 'aug', 'sus',
+    '13', '11', '9', '7', '6', '5', 'm', '-', 'o', '+', ''];
+  const LETTER = c => { const i = 'ABCDEFG'.indexOf(String(c).toUpperCase()); return c && i >= 0 ? [9, 11, 0, 2, 4, 5, 7][i] : -1; };
+  const isUpper = c => c >= 'A' && c <= 'Z';
+  const nameChordOk = tok => {
+    if (LETTER(tok[0]) < 0) return false;
+    let i = 1; while (i < tok.length && (tok[i] === '#' || tok[i] === 'b')) ++i;
+    let rest = tok.slice(i), bass = '';
+    const sl = rest.indexOf('/'); if (sl >= 0) { bass = rest.slice(sl + 1); rest = rest.slice(0, sl); }
+    if (rest === 'ø' || rest === 'ø7') rest = 'm7b5';
+    if (!NAME_SUFFIXES.includes(rest)) return false;
+    return !bass || LETTER(bass[0]) >= 0;
+  };
+  const romanAt = s => { for (const r of ['VII', 'III', 'VI', 'IV', 'II', 'V', 'I']) if (s.slice(0, r.length).toUpperCase() === r) return r.length; return 0; };
+  const figured = suf => { // [suffix without the figures, inversion, a seventh]
+    const ends = e => suf.length >= e.length && suf.endsWith(e);
+    if (ends('64')) return [suf.slice(0, -2), 2, false];
+    if (ends('65')) return [suf.slice(0, -2), 1, true];
+    if (ends('43')) return [suf.slice(0, -2), 2, true];
+    if (ends('42')) return [suf.slice(0, -2), 3, true];
+    if (ends('6') && !ends('add6')) return [suf.slice(0, -1), 1, false];
+    return [suf, 0, false];
+  };
+  const romanChordOk = tok => {
+    let i = 0; while (i < tok.length && (tok[i] === 'b' || tok[i] === '#')) ++i;
+    const body = tok.slice(i), len = romanAt(body);
+    if (!len) return false;
+    let [suf, , seventh] = figured(body.slice(len));
+    if (suf === 'add6') suf = '6';
+    if (seventh && !suf) suf = '7';
+    return ['', 'o', '°', 'dim', 'o7', '°7', 'dim7', 'ø', 'ø7', 'm7b5', '+', 'aug', '7', 'maj7', 'M7', '9', 'sus4', 'sus', 'sus2', '6', '5'].includes(suf);
+  };
+  const chordOk = tok => !!tok && ((LETTER(tok[0]) >= 0 && isUpper(tok[0]) && nameChordOk(tok)) || romanChordOk(tok) || (LETTER(tok[0]) >= 0 && nameChordOk(tok[0].toUpperCase() + tok.slice(1))));
+  // a token as a chord of a sequence (src/stellate88/Chords.cpp chordToJson)
+  const NAME_Q = { '': 'MAJ', maj: 'MAJ', m: 'MIN', min: 'MIN', '-': 'MIN', 7: '7', maj7: 'MAJ7', M7: 'MAJ7', m7: 'M7', min7: 'M7', dim: 'DIM', o: 'DIM', dim7: 'DIM', m7b5: 'M7B5',
+    'ø': 'M7B5', 'ø7': 'M7B5', aug: 'AUG', '+': 'AUG', sus2: 'SUS2', sus4: 'SUS4', sus: 'SUS4', '7sus4': 'SUS4', 6: '6', m6: 'M6', 9: '9', maj9: 'MAJ7', add9: 'ADD9', m9: 'MIN9',
+    mmaj7: 'MIN', 11: '11', 13: '13', 5: '5' };
+  const notePc = n => { if (!n) return -1; let r = LETTER(n[0]); if (r < 0) return -1; for (const c of n.slice(1)) r += c === '#' ? 1 : c === 'b' ? -1 : 0; return ((r % 12) + 12) % 12; };
+  const chordToJson = (tok, beats) => {
+    if (!tok) return {};
+    if (LETTER(tok[0]) >= 0 && isUpper(tok[0])) {
+      let i = 1; while (i < tok.length && (tok[i] === '#' || tok[i] === 'b')) ++i;
+      let rest = tok.slice(i), bass = '';
+      const sl = rest.indexOf('/'); if (sl >= 0) { bass = rest.slice(sl + 1); rest = rest.slice(0, sl); }
+      if (Object.prototype.hasOwnProperty.call(NAME_Q, rest) && (!bass || notePc(bass) >= 0)) {
+        const o = { root: tok.slice(0, i), q: NAME_Q[rest], inv: 0 }; if (bass) o.bass = bass; o.beats = beats; return o;
       }
-    } else {
-      const loop = Array.isArray(s.loop) ? s.loop : [0, 8];
-      add(s.tracks.map(t => t.cur || 0), Math.max(1, (loop[1] | 0) - (loop[0] | 0)));
     }
-    s.scenes = scenes; s.sections = sections;
-    const cs = s.curScene; s.curScene = cs != null && cs >= 0 && cs < old.length ? cs : old.length < scenes.length ? old.length : 0;
-    for (const t of s.tracks || []) {
-      const chain = Array.isArray(t.mangles) ? t.mangles : [];
-      for (const q of t.patterns || []) {
-        q.mangles = clone(chain);
-        const l = q.lane, dst = l && OLD_LANE[l.dst | 0];
-        q.lanes = l && l.dst && dst ? [{ dst, vals: Array.from({ length: q.len }, (_, i) => (l.vals || [])[i] != null ? l.vals[i] : -1), play: 'LOOP', on: 1 }] : [];
-        delete q.lane;
+    let i = 0; while (i < tok.length && (tok[i] === 'b' || tok[i] === '#')) ++i;
+    const len = romanAt(tok.slice(i));
+    if (!len) return {};
+    const minor = tok[i] >= 'a' && tok[i] <= 'z';
+    let [suf, inv, seventh] = figured(tok.slice(i + len));
+    if (suf === 'add6') suf = '6';
+    if (seventh && !suf) suf = '7';
+    let q = minor ? 'MIN' : 'MAJ';
+    if (['o', '°', 'dim', 'o7', '°7', 'dim7'].includes(suf)) q = 'DIM';
+    else if (['ø', 'ø7', 'm7b5'].includes(suf)) q = 'M7B5';
+    else if (suf === '+' || suf === 'aug') q = 'AUG';
+    else if (suf === '7') q = minor ? 'M7' : '7';
+    else if (suf === 'maj7' || suf === 'M7') q = 'MAJ7';
+    else if (suf === '9') q = minor ? 'MIN9' : '9';
+    else if (suf === 'sus4' || suf === 'sus') q = 'SUS4';
+    else if (suf === 'sus2') q = 'SUS2';
+    else if (suf === '6') q = minor ? 'M6' : '6';
+    else if (suf === '5') q = '5';
+    else if (suf) return {};
+    return { deg: tok.slice(0, i + len), q, inv, beats };
+  };
+  S.chordFromToken = chordToJson;
+  const v2to3 = s => {
+    const nTracks = 16;
+    if (!Array.isArray(s.tracks)) s.tracks = [];
+    const tracks = s.tracks, nt = Math.min(tracks.length, nTracks);
+    for (const t of tracks) if (isObj(t) && t.perfDecay != null) { if (t.decay == null) t.decay = t.perfDecay; delete t.perfDecay; } // (the screen's old name)
+    // ---- the tracks: inserts, mangles onto patterns, lanes
+    for (const t of tracks) {
+      if (!isObj(t)) continue;
+      if (!Array.isArray(t.inserts)) {
+        const one = t.insert, ins = [];
+        if (isObj(one) && (M.INSERT_TYPES ? M.INSERT_TYPES.findIndex(x => x.name === jstr(one.type, 'OFF')) > 0 : jstr(one.type, 'OFF') !== 'OFF')) { const x = clone(one); if (typeof x.on !== 'number') x.on = 1; ins.push(x); }
+        t.inserts = ins;
+      }
+      delete t.insert;
+      if (typeof t.follow !== 'string') t.follow = 'OFF'; // written as they sound: an older song's notes do not move with the chords
+      const mangles = Array.isArray(t.mangles) ? t.mangles : [];
+      if (!Array.isArray(t.patterns) || !t.patterns.length) t.patterns = [{ name: 'A', len: 16, notes: [] }];
+      for (const p of t.patterns) {
+        if (!isObj(p)) continue;
+        p.mangles = clone(mangles); // (version 2's chain is the track's: every pattern gets it)
+        if (!Array.isArray(p.lanes)) {
+          const l = p.lane, lanes = [], d = isObj(l) ? jint(l.dst, 0) : 0;
+          if (isObj(l) && d > 0 && d < 15) {
+            const len = clampI(jint(p.len, 16), 1, 1024), vals = Array.isArray(l.vals) ? l.vals : [];
+            lanes.push({ dst: OLD_LANE[d], vals: Array.from({ length: len }, (_, i) => jint(vals[i], -1)), play: 'LOOP', on: 1 });
+          }
+          p.lanes = lanes;
+        }
+        delete p.lane;
       }
       delete t.mangles;
     }
+    // ---- the chord track: prog {text, bars, lift} to progs, rotated to where each section starts
+    const prog = s.prog, toks = [];
+    const progBars = clampI(jint(isObj(prog) ? prog.bars : undefined, 2), 1, 16);
+    if (isObj(prog)) for (const tok of jstr(prog.text, '').split(/[ \t\n,|]+/)) if (tok && chordOk(tok)) toks.push(tok);
+    const lift = (isObj(prog) && Array.isArray(prog.lift) ? prog.lift : []).filter(isObj).map(l => [Math.max(0, jint(l.bar, 0)), clampI(jint(l.semis, 0), -12, 12)])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const seqBars = toks.length * progBars, progs = [], progIds = new Map();
+    const progFor = startBar => {
+      if (!toks.length) return '';
+      let semis = 0; for (const l of lift) if (l[0] <= startBar) semis = l[1];
+      const rot = ((startBar % seqBars) + seqBars) % seqBars, k = rot + ',' + semis;
+      if (progIds.has(k)) return progIds.get(k);
+      const id = 'p' + (progIds.size + 1);
+      let name = 'CHORDS'; if (rot) name += ' @' + (rot + 1); if (semis) name += (semis > 0 ? ' +' : ' ') + semis;
+      const chords = [];
+      for (let b = rot, done = 0; done < seqBars;) {
+        const i = Math.floor(b / progBars) % toks.length, left = progBars - b % progBars, len = Math.min(left, seqBars - done);
+        const c = chordToJson(toks[i], len * 4); if (semis) c.tr = semis;
+        chords.push(c); done += len; b = (b + len) % seqBars;
+      }
+      progs.push({ id, name, chords }); progIds.set(k, id);
+      return id;
+    };
+    // ---- scenes: the old ones kept (a track left unchanged plays its current pattern; off is silent)
+    const scenes = [], scenePats = [], sceneProg = [];
+    const nPats = t => tracks[t].patterns.length;
+    for (const sc of Array.isArray(s.scenes) ? s.scenes : []) {
+      if (!isObj(sc)) continue;
+      const pats = Array.from({ length: nt }, (_, t) => {
+        const pj = Array.isArray(sc.pats) ? sc.pats[t] : tracks[t].cur;
+        const off = Array.isArray(sc.on) && typeof sc.on[t] === 'number' && jint(sc.on[t], 1) === 0;
+        const p = jint(pj, -1);
+        return off ? -1 : p < 0 || p >= nPats(t) ? 0 : p;
+      });
+      const x = { id: 's' + (scenes.length + 1), name: jstr(sc.name, 'SCENE ' + (scenes.length + 1)).slice(0, 16), color: jstr(sc.color, 't' + (scenes.length % 8)), pats };
+      const pid = progFor(0); if (pid) x.prog = pid;
+      scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
+    }
+    // ---- sections: the clip grid cut at every bar where a clip starts or ends; each run a section, the same runs one scene
+    const clips = (Array.isArray(s.clips) ? s.clips : []).map(c => ({ t: jint(c && c.t, 0), bar: Math.max(0, jint(c && c.bar, 0)), p: jint(c && c.p, 0), len: Math.max(1, jint(c && c.len, 1)) }))
+      .filter(x => x.t >= 0 && x.t < nt && x.bar < 100000 && x.len < 100000);
+    const cuts = [...new Set([0].concat(...clips.map(c => [c.bar, c.bar + c.len])))].sort((a, b) => a - b);
+    const sections = [], nOld = scenes.length;
+    const sceneFor = (pats, pid) => {
+      for (let i = nOld; i < scenePats.length; ++i) if (scenePats[i].every((p, k) => p === pats[k]) && sceneProg[i] === pid) return scenes[i].id;
+      const id = 's' + (scenes.length + 1);
+      const x = { id, name: 'PART ' + String.fromCharCode(65 + (scenes.length - nOld) % 26), color: 't' + (scenes.length % 8), pats };
+      if (pid) x.prog = pid;
+      scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
+      return id;
+    };
+    if (clips.length) {
+      for (let k = 0; k + 1 < cuts.length; ++k) {
+        const b0 = cuts[k], b1 = cuts[k + 1];
+        const pats = Array.from({ length: nt }, (_, t) => { const c = clips.find(q => q.t === t && b0 >= q.bar && b0 < q.bar + q.len); return c ? Math.max(0, c.p) : -1; });
+        sections.push({ scene: sceneFor(pats, progFor(b0)), bars: b1 - b0 });
+      }
+    } else { // no arrangement: the patterns playing, one section as long as the old loop
+      const pats = Array.from({ length: nt }, (_, t) => Math.max(0, jint(tracks[t].cur, 0)));
+      const bars = Array.isArray(s.loop) ? jint(s.loop[1], 8) - jint(s.loop[0], 0) : 8;
+      sections.push({ scene: sceneFor(pats, progFor(0)), bars: clampI(bars, 1, 1024) });
+    }
+    const cs = jint(s.curScene, -1);
+    s.curScene = cs >= 0 && cs < nOld ? cs : nOld < scenes.length ? nOld : 0;
+    s.scenes = scenes; s.sections = sections; s.progs = progs;
     delete s.clips; delete s.loop;
     return s;
   };
@@ -230,6 +371,8 @@ function build(M) {
     if (s.prog.bars == null) s.prog.bars = 2;
     if (!s.perform) s.perform = { smooth: 'STEP' };
     if (!Array.isArray(s.tables)) s.tables = [];
+    // MXA-88's master section: what is missing is the engine's default (the MIX page edits it in place)
+    if (M.MIX_DEFAULTS) s.mix = Object.assign(M.MIX_DEFAULTS(), isObj(s.mix) ? s.mix : {});
     if (!s.name) s.name = 'UNTITLED';
     if (!Array.isArray(s.fx)) s.fx = [];
     while (s.fx.length < 3) s.fx.push({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 });
@@ -282,9 +425,14 @@ function build(M) {
     { to: 3, run: v2to3 },
   ];
   S.VERSION = 3;
-  S.migrate = input => {
+  // the migrations alone (no defaults filled): for a version 2 song, the engine's migrateSong exactly (tests/fixtures/v3)
+  S.migrateRaw = input => {
     let s = clone(typeof input === 'string' ? JSON.parse(input) : input);
     for (const m of S.MIGRATIONS) if (!(s.v >= m.to)) { s = m.run(s); s.v = m.to; }
+    return s;
+  };
+  S.migrate = input => {
+    const s = S.migrateRaw(input);
     s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };
