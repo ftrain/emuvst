@@ -249,10 +249,15 @@ setting, off by default.
 
 Paul: *"export one in a nice tight binary file that comes as a PNG visualizing the song."*
 
-The export is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
+Paul: *"when we export songs they should be 3.5\" floppy PNGs with names labels and images, and all song metadata inside the png."*
+The export is a picture of a 3.5" floppy disk (shutter, hub, write-protect notch, a label with the song's name hand-lettered, the date, tempo, key, tracks, length and a small picture of the song), with readable metadata in tEXt/iTXt chunks (Title, Software, Creation Time, Comment, bpm, key, scale, tracks, genre, length). The library shows saved songs as floppies in a disk box. It is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
 the notes, the chord track) and carries the song itself in a private chunk `stLa`: the song JSON
 deflated (CompressionStream), with the user's own samples and drawn tables as 16-bit deflated
 PCM. Opening the PNG loads the song. Library samples are referenced by name, not stored.
+
+### Design
+
+Paul: *"be an acolyte of the great genius susan kare, and you have been hired by stellate to make the 88 a beautiful experience."* Clear, friendly pixel icons, each one a metaphor; a calm grid; generous space; wit without clutter; nothing that needs explaining.
 
 ## 7. The engine in the browser and in the plugin
 
