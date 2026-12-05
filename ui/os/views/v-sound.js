@@ -15,7 +15,7 @@ V.popToggle = id => { U.pop = U.pop === id ? null : id; };
 V.popover = (id, x, y, w, h, title, body) => {
   if (U.pop !== id) return null;
   const CR = V.CR; x = clamp(Math.round(x), CR.x + 4, CR.x + CR.w - w - 6); y = clamp(Math.round(y), CR.y + 4, CR.y + CR.h - h - 6);
-  K.region(CR.x, CR.y, CR.w, CR.h, { id: 'pop.away', cmd: 'pop.close', tip: 'Click outside to close', click: () => C.exec('pop.close') });
+  K.region(CR.x, CR.y, CR.w, CR.h, { id: 'pop.away', modal: true, cmd: 'pop.close', tip: 'Click outside to close', click: () => C.exec('pop.close') });
   const r = K.panel(x, y, w, h, title, { col: 'g2', icon: 'more16' });
   K.region(x, y, w, h, { id: 'pop.bg', tip: title });
   body(r);

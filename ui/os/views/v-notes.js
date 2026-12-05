@@ -583,11 +583,11 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   for (const k of ['ramp', 'smooth', 'invert', 'randomize', 'humanize', 'clear']) { if (j < 0 && (k === 'ramp' || k === 'smooth' || k === 'invert')) continue; const bw = Math.ceil(G.tw(C.get('lane.' + k).short || '', 'small')) + 12; K.button('lane.' + k, g.take(bw), y1, bw, 18, { cmd: 'lane.' + k, args: k === 'randomize' || k === 'humanize' ? Object.assign({ seed: 1 + Math.floor(K.now()) % 997 }, A) : A, font: 'small', icon: null }); }
   if (j >= 0) K.button('lane.del', g.take(22), y1, 22, 18, { cmd: 'lane.remove', args: A, label: '' });
   // the 303 workflow: glide, when it glides, and the accent, beside the steps (on a MONO track)
-  if (V.mono() && !sideW) { const gf = K.flow(x0 + lw - 300, y1, 4); K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
+  if (V.mono() && !sideW && g.x + 4 <= x0 + lw - 300) { const gf = K.flow(x0 + lw - 300, y1, 4); // (where the lane's tools leave room) K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
     K.pick('pat.gmode', gf.take(86), y1, 86, 18, Object.assign(C.bind('patch.value', { key: 'glideMode' }), { label: undefined, opts: D.GLIDE_MODES.map((s2, i) => ({ label: s2, icon: i === 2 ? 'slide' : 'smooth' })), min: 0, max: 2, def: 0, short: v => D.GLIDE_MODES[v].slice(0, 4) }));
     K.field('pat.acc', gf.take(98), y1, 98, 18, Object.assign(C.bind('patch.value', { key: 'accent' }), { label: 'ACCENT', min: 0, max: 100, def: 50, fmt: K.pct })); }
   if (selIdx.length && j < 0) {
-    const sf = K.flow(Math.max(g.x + 6, x0 + lw - 10 * 25), y0, 3);
+    const sf = K.flow(Math.max(f.x + 6, x0 + lw - 10 * 25), y0, 3);
     for (const [id, cmd] of [['sel.copy', 'sel.copy'], ['sel.cut', 'sel.cut'], ['sel.paste', 'sel.paste'], ['sel.dup', 'sel.dup'], ['sel.del', 'sel.delete'], ['sel.flip', 'sel.flip'], ['sel.rev', 'sel.reverse'], ['sel.q', 'sel.quantize'], ['sel.split', 'sel.split'], ['sel.join', 'sel.join']])
       K.button(id, sf.take(22), y0, 22, 18, { cmd, label: '' });
   } else if (U.roll.clip && U.roll.clip.drum === V.drum()) K.button('sel.paste', x0 + lw - 24, y0, 22, 18, { cmd: 'sel.paste', label: '' });

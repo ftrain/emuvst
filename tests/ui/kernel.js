@@ -134,6 +134,32 @@ module.exports = (H, assert) => {
     // the pages still being redrawn are counted, so their conversion shows
     assert.strictEqual(K.legacy.size, 0, 'every page is converted: no legacy region (' + [...K.legacy].slice(0, 5) + ')');
   };
+  T['layout: no two controls overlap on any page (a control inside another is fine; a partial overlap hides one)'] = async () => {
+    const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
+    const found = [];
+    for (const st of states) for (const p of V.pages) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); K.overlaps.clear(); K.overlapCheck().forEach(o => found.push(p.key + ': ' + o)); U.roll.sel = []; }
+    U.roll.view = 0;
+    assert.deepStrictEqual(found, [], 'controls that overlap');
+    // the lint sees one: two buttons half on top of each other
+    K.hits = []; K.region(0, 0, 20, 20, { id: 'a', click() {}, tip: 'a', cmd: 'transport.play' }); K.region(10, 10, 20, 20, { id: 'b', click() {}, tip: 'b', cmd: 'transport.play' });
+    K.region(2, 2, 4, 4, { id: 'inside', click() {}, tip: 'c', cmd: 'transport.play' });
+    K.overlaps.clear(); assert.deepStrictEqual([...K.overlapCheck()], ['a × b']); K.overlaps.clear(); H.frames(1);
+  };
+  T['lists: the stripes, the hover and the selection stay inside the well (never over its bevel); the last row is cut'] = async () => {
+    K.rowLint.clear();
+    for (const p of V.pages) { H.page(p.key); H.frames(1); }
+    U.files.tab = 1; H.page('files'); H.frames(1); U.files.tab = 0; // (the presets' lists)
+    assert.deepStrictEqual([...K.rowLint.values()], [], 'list rows that cross their well');
+    // a list's stripe, drawn: every fill inside the inner rect of the sunken well
+    const fills = [], G0 = G.fill; G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); return G0(x, y, w, h, c); };
+    try { K.list('t.l', 100, 100, 200, 95, { n: 20, rowH: 18, draw: (i, x, y, w, h) => { G.fill(x, y, w, h, 'g11'); }, tip: () => 'row' }); } finally { G.fill = G0; }
+    const rows = fills.filter(f => f[4] === 'paper2' || f[4] === 'g11');
+    assert(rows.length >= 5, 'the rows drew');
+    for (const [x, y, w] of rows) assert(x >= 101 && x + w <= 300 && y >= 101, 'inside the bevel: ' + [x, y, w]);
+    assert.deepStrictEqual([...K.rowLint.values()], []);
+    K.list('t.l2', 100, 100, 200, 95, { n: 20, rowH: 18, draw: (i, x, y, w, h) => { G.fill(x - 1, y, w + 2, h, 'g11'); }, tip: () => 'row' });
+    assert(K.rowLint.size > 0, 'the lint sees a row drawn over the bevel'); K.rowLint.clear(); H.frames(1);
+  };
   T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
     assert.deepStrictEqual(St.check(), []);
     assert.strictEqual(K.menu, U.ui.menu); K.menu = { id: 'x' }; assert.strictEqual(U.ui.menu.id, 'x'); K.menu = null;

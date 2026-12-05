@@ -140,7 +140,7 @@ function drawPath(op, d, toXY, idp, clipR) {
     if (clipR && (lx < clipR.x || lx + tw > clipR.x + clipR.w || ly < clipR.y || ly + 10 > clipR.y + clipR.h)) return;
     G.fill(lx, ly, tw, 10, on ? 'amber' : 'g8'); G.frame(lx - 1, ly - 1, tw + 2, 12, 'black');
     K.label(idp + '.tl' + k, lx + 3, ly + 5, tw - 4, s, 'ink', 'small');
-    K.region(lx - 1, ly - 1, tw + 2, 12, { id: idp + '.leg' + k, cursor: 'ew', cmd: 'morph.leg', tip: 'Leg ' + (k + 1) + ': ' + s + '. Drag across to make it longer or shorter' + (st.sync ? ' (in beats)' : ''),
+    K.region(lx - 1, ly - 1, tw + 2, 12, { id: idp + '.leg' + k, float: true, cursor: 'ew', cmd: 'morph.leg', tip: 'Leg ' + (k + 1) + ': ' + s + '. Drag across to make it longer or shorter' + (st.sync ? ' (in beats)' : ''),
       move: (mx, my, dx) => { const dd = K.drag; dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('morph.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } });
   });
 }
@@ -361,8 +361,9 @@ function waterfall(set, d, op, plays, live, x, y, w, h) {
   }
   G.unclip();
   // the frames to click (front ones on top), and the path
-  const band = Math.max(6, Math.round(dy * (sub + 1)));
-  for (let k = n - 1; k >= 0; --k) { const [ox, oy] = org(k * (sub + 1)); frameHit('tb.wf' + k, k, Math.round(ox), Math.round(oy - band / 2), Math.round(ww), band, 'Frame ' + (k + 1) + ': click to select it; right-click for MORPH TO HERE'); }
+  // (each frame's band from halfway to the one behind to halfway to the one in front: they touch, never overlap)
+  const sp = dy * (sub + 1), half = n > 1 ? sp / 2 : 6;
+  for (let k = n - 1; k >= 0; --k) { const [ox, oy] = org(k * (sub + 1)), y0 = Math.round(oy - half), y1 = Math.round(oy + half); frameHit('tb.wf' + k, k, Math.round(ox), y0, Math.round(ww), Math.max(1, y1 - y0), 'Frame ' + (k + 1) + ': click to select it; right-click for MORPH TO HERE'); }
   if (plays && !isCube(d)) drawPath(op, d, p => { const [ox, oy] = org(p[0] * (sub + 1)); return [Math.round(ox), Math.round(oy)]; }, 'tb.wp', { x, y, w, h });
   K.label('tb.wl', x + 8, y + 10, w - 16, plays ? 'THE LIVE WAVE IN AMBER · THE WAVES IN BETWEEN, FAINT' : 'FRAMES FRONT TO BACK · THE WAVES IN BETWEEN, FAINT', 'wellText', 'small');
 }

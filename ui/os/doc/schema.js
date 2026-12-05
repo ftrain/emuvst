@@ -371,6 +371,8 @@ function build(M) {
     if (s.prog.bars == null) s.prog.bars = 2;
     if (!s.perform) s.perform = { smooth: 'STEP' };
     if (!Array.isArray(s.tables)) s.tables = [];
+    // MXA-88's master section: what is missing is the engine's default (the MIX page edits it in place)
+    if (M.MIX_DEFAULTS) s.mix = Object.assign(M.MIX_DEFAULTS(), isObj(s.mix) ? s.mix : {});
     if (!s.name) s.name = 'UNTITLED';
     if (!Array.isArray(s.fx)) s.fx = [];
     while (s.fx.length < 3) s.fx.push({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 });

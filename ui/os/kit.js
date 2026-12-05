@@ -44,6 +44,30 @@ K.region = (x, y, w, h, o) => {
   }
   K.hits.push(o); return o;
 };
+// the overlap lint: no two controls (regions a person can use, on the screen's layer) may overlap, unless one holds
+// the other whole (a button on a panel that scrolls, a note on the grid it sits in: the one on top takes the click
+// where it is, the one under it everywhere else) or the one under says so (o.under: a background meant to be
+// covered), or the one on top floats (o.float: a handle drawn over a picture, such as a morph path's leg, that is
+// meant to sit across what is under it). A partial overlap means a control hides part of another. K.overlapCheck()
+// returns them, as "a × b". A modal region (o.modal: a popover's click-away) hides what was drawn under it before.
+K.overlaps = new Set();
+K.overlapCheck = () => {
+  let m = -1; K.hits.forEach((h, i) => { if (h.modal && h.layer === 0) m = i; });
+  const md = m >= 0 ? K.hits[m] : null, hidden = (h, i) => md && i < m && h.x >= md.x && h.y >= md.y && h.x + h.w <= md.x + md.w && h.y + h.h <= md.y + md.h;
+  const hs = K.hits.filter((h, i) => !hidden(h, i) && h.layer === 0 && !h.under && h.w > 0 && h.h > 0 && (h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move)).sort((a, b) => a.x - b.x);
+  const E = 0.5, inside = (a, b) => b.x >= a.x - E && b.y >= a.y - E && b.x + b.w <= a.x + a.w + E && b.y + b.h <= a.y + a.h + E;
+  for (let i = 0; i < hs.length; ++i) {
+    const a = hs[i];
+    for (let j = i + 1; j < hs.length && hs[j].x < a.x + a.w - E; ++j) {
+      const b = hs[j];
+      if (b.y >= a.y + a.h - E || a.y >= b.y + b.h - E || b.x >= a.x + a.w - E) continue;
+      const same = Math.abs(a.x - b.x) < E && Math.abs(a.y - b.y) < E && Math.abs(a.w - b.w) < E && Math.abs(a.h - b.h) < E;
+      if (a.float || b.float) continue;
+      if (same ? a.id !== b.id : !inside(a, b) && !inside(b, a)) K.overlaps.add(a.id + ' × ' + b.id);
+    }
+  }
+  return K.overlaps;
+};
 K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
 K.isHover = id => K.hover && K.hover.id === id;
 K.isDrag = id => K.drag && K.drag.h.id === id;
@@ -430,24 +454,37 @@ K.key = e => {
 // ======================================================================= list with a scroll bar
 // o: {n, rowH, sel, draw(i, x, y, w, h, hover, selected), click(i), dbl(i), tip(i), scroll: {v}, cmd (what a row runs)}
 // The scroll bar is the Windows 3.1 one: an arrow button at each end and a raised thumb between them.
+// The rows (their stripes, the hover and the selection, and whatever a row draws) stay inside the well: inside its
+// sunken bevel's two lines (top and left: grey, black; bottom and right: white), the last row cut where the well ends.
+// K.rowLint: a row's fill that would have crossed the bevel (the toolkit's own test; it should stay empty).
+K.rowLint = new Map();
 K.list = (id, x, y, w, h, o) => {
-  const rowH = o.rowH || 18, vis = Math.floor(h / rowH), n = o.n, sc = o.scroll || (K.scrolls[id] = K.scrolls[id] || { v: 0 });
+  const ix = x + 1, iy = y + 1, iw = w - 1, ih = h - 1; // the well's inner rect (the bevel: x - 1 and x; x + w)
+  const rowH = o.rowH || 18, vis = Math.floor(ih / rowH), n = o.n, sc = o.scroll || (K.scrolls[id] = K.scrolls[id] || { v: 0 });
   const maxS = Math.max(0, n - vis); sc.v = clamp(sc.v, 0, maxS);
   K.sunken(x - 1, y - 1, w + 2, h + 2, o.face || 'paper');
-  const bw = n > vis ? 14 : 0, lw = w - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
-  K.region(x, y, lw, h, { id: id + '.bgw', tip: o.bgTip || 'Scroll for more', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
-  G.clip(x, y, w, h);
+  const bw = n > vis ? 14 : 0, lw = iw - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
+  K.region(ix, iy, lw, ih, { id: id + '.bgw', tip: o.bgTip || 'Scroll for more', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
+  G.clip(ix, iy, lw, ih);
+  const fill0 = G.fill, inner = (fx, fy, fw, fh) => fx >= ix - 0.01 && fy >= iy - 0.01 && fx + fw <= ix + lw + 0.01 && fy + fh <= iy + ih + 0.01;
+  const rowFill = (fx, fy, fw, fh, c) => { // a stripe or a highlight: the row cut to the well
+    const x0 = Math.max(fx, ix), y0 = Math.max(fy, iy), x1 = Math.min(fx + fw, ix + lw), y1 = Math.min(fy + fh, iy + ih);
+    if (!inner(x0, y0, x1 - x0, y1 - y0)) K.rowLint.set(id, { id, rect: [fx, fy, fw, fh], well: [ix, iy, lw, ih] });
+    if (x1 > x0 && y1 > y0) fill0(x0, y0, x1 - x0, y1 - y0, c);
+  };
   for (let r = 0; r < vis + 1; ++r) {
     const i = sc.v + r; if (i >= n) break;
-    const ry = y + r * rowH, hv = K.over(x, ry, lw, rowH) && !K.menu && !K.dialog, sel = o.sel === i;
-    if (sel) G.fill(x, ry, lw, rowH, 'select'); else if (hv) G.fill(x, ry, lw, rowH, 'g12'); else if (i % 2) G.fill(x, ry, lw, rowH, 'paper2');
-    o.draw(i, x, ry, lw, rowH, hv, sel);
-    if (ry + rowH <= y + h) K.region(x, ry, lw, rowH, { id: id + '.' + i, cursor: 'finger', tip: o.tip ? o.tip(i) : 'Choose', click: () => o.click && o.click(i), dbl: o.dbl ? () => o.dbl(i) : null,
+    const ry = iy + r * rowH, hv = K.over(ix, ry, lw, Math.min(rowH, iy + ih - ry)) && !K.menu && !K.dialog, sel = o.sel === i;
+    if (sel) rowFill(ix, ry, lw, rowH, 'select'); else if (hv) rowFill(ix, ry, lw, rowH, 'g12'); else if (i % 2) rowFill(ix, ry, lw, rowH, 'paper2');
+    // what the row draws: across the row, never past the bevel at the sides (below, the clip cuts the last row)
+    G.fill = (fx, fy, fw, fh, c) => { if (fx < ix - 0.01 || fx + fw > ix + lw + 0.01) K.rowLint.set(id + '.draw', { id, rect: [fx, fy, fw, fh], well: [ix, iy, lw, ih] }); return fill0(fx, fy, fw, fh, c); };
+    try { o.draw(i, ix, ry, lw, rowH, hv, sel); } finally { G.fill = fill0; }
+    if (ry + rowH <= iy + ih) K.region(ix, ry, lw, rowH, { id: id + '.' + i, cursor: 'finger', tip: o.tip ? o.tip(i) : 'Choose', click: () => o.click && o.click(i), dbl: o.dbl ? () => o.dbl(i) : null,
       wheel: scroll, down: o.down ? (mx, my) => o.down(i, mx, my) : null, cmd: o.cmd || 'list.choose', cmds: o.cmds });
   }
   G.unclip();
   if (bw) {
-    const bx = x + w - bw, ab = bw, ty0 = y + ab, th0 = h - 2 * ab;
+    const bx = ix + lw, ab = bw, ty0 = iy + ab, th0 = ih - 2 * ab, y = iy, h = ih;
     G.fill(bx, y, bw, h, 'g11'); G.dither(bx, ty0, bw, th0, 'g10', 'g12');
     const arrow = (aid, ay, icon, d) => {
       const pr = K.isDrag(aid);
