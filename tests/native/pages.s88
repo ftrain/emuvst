@@ -1,0 +1,71 @@
+# STELLATE 88.app, headless (ctest s88native_pages): every page by the mouse, keys, undo and redo from the menu bar,
+# the qwerty piano, a floppy exported and opened again, a save into the disk box. Shots: s88native_<page>.png.
+expect-js window.STELLATE88_UI && S88.song
+click 205 45
+expect-js S88V.U.page === 'arrange'
+shot s88native_arrange.png
+click 288 45
+expect-js S88V.U.page === 'chords'
+shot s88native_chords.png
+click 360 45
+expect-js S88V.U.page === 'notes'
+click 432 45
+expect-js S88V.U.page === 'sound'
+shot s88native_sound.png
+click 503 45
+expect-js S88V.U.page === 'table'
+wait 300
+shot s88native_table.png
+click 570 45
+expect-js S88V.U.page === 'mod'
+click 640 45
+expect-js S88V.U.page === 'sample'
+shot s88native_sample.png
+click 708 45
+expect-js S88V.U.page === 'voice'
+click 770 45
+expect-js S88V.U.page === 'mix'
+key space
+wait 1500
+shot s88native_mix.png
+key space
+click 840 45
+expect-js S88V.U.page === 'perform'
+shot s88native_perform.png
+pen 912 45
+expect-js S88V.U.page === 'band'
+shot s88native_band.png
+tap 980 45
+expect-js S88V.U.page === 'files'
+wait 300
+shot s88native_files.png
+# a rename, undone by the keys and redone from the menu bar
+page notes
+js S88C.exec('file.rename', { value: 'TYPED' })
+wait 100
+expect-js S88.song.name === 'TYPED'
+key cmd+z
+expect-js S88.song.name !== 'TYPED'
+menu edit.redo
+expect-js S88.song.name === 'TYPED'
+# the qwerty piano plays the selected track
+reset-sound
+type asdfg
+wait 400
+expect-sound 0.001
+# a floppy out (to S88_EXPORT_DIR) and back in
+menu file.export
+wait 1000
+js S88C.exec('file.rename', { value: 'OTHER' })
+wait 100
+expect-js S88.song.name === 'OTHER'
+open-last-export
+wait 500
+expect-js S88.song.name === 'TYPED'
+# into the disk box (S88_HOME/Songs)
+menu file.save
+wait 500
+js S88.call('listSongs').then(l => { window.__saved = l.map(s => s.name).join(','); })
+wait 100
+expect-js /TYPED/.test(window.__saved)
+expect-no-errors
