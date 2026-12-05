@@ -125,12 +125,16 @@ const pxEnd = c => { // fill the collected pixels as horizontal runs, one path
   g.fill(); PX.rows = new Map();
 };
 const W1 = wd => Math.max(1, Math.round(wd || 1)); // never thinner than a logical pixel
+// A machine whose video chip has these in its blitter (the native STELLATE 88's VDP-88, src/machine/) rasterises them
+// itself, pixel for pixel as below, when one logical pixel is one device pixel. Browsers and the plugin never have it.
+const BL = () => (G.S === 1 && typeof window !== 'undefined' && window.S88Blitter) || null;
 G.pixelWidth = W1;
 // a line, in logical pixels
 G.line = (x0, y0, x1, y1, c, wd = 1) => {
   wd = W1(wd);
   if (ip(x0) === ip(x1) && wd === 1) { const a = Math.min(ip(y0), ip(y1)), b = Math.max(ip(y0), ip(y1)); G.fill(ip(x0), a, 1, b - a + 1, c); return; }
   if (ip(y0) === ip(y1) && wd === 1) { const a = Math.min(ip(x0), ip(x1)), b = Math.max(ip(x0), ip(x1)); G.fill(a, ip(y0), b - a + 1, 1, c); return; }
+  const b = BL(); if (b) { b.lines([x0, y0, x1, y1], c, wd, false, 0, 0); return; }
   pxBegin(); pxLine(ip(x0), ip(y0), ip(x1), ip(y1), wd); pxEnd(c);
 };
 // a polyline (and optionally its filled inside), in logical pixels
@@ -138,7 +142,9 @@ G.poly = (pts, c, wd = 1, close = false, fillc = null) => {
   if (pts.length < 2) return;
   if (fillc) G.fillPoly(pts, fillc);
   if (!c) return;
-  wd = W1(wd); pxBegin();
+  wd = W1(wd);
+  const b = BL(); if (b) { b.lines(pts.flat(), c, wd, close, 0, 0); return; }
+  pxBegin();
   const P = pts.map(p => [ip(p[0]), ip(p[1])]);
   for (let i = 1; i < P.length; ++i) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd);
   if (close) pxLine(P[P.length - 1][0], P[P.length - 1][1], P[0][0], P[0][1], wd);
@@ -147,7 +153,9 @@ G.poly = (pts, c, wd = 1, close = false, fillc = null) => {
 // a dotted polyline: on pixels, off pixels (the automorph's path)
 G.dots = (pts, c, on = 1, off = 1, wd = 1) => {
   if (pts.length < 2) return;
-  wd = W1(wd); pxBegin(); let k = 0;
+  wd = W1(wd);
+  const b = BL(); if (b) { b.lines(pts.flat(), c, wd, false, on, off); return; }
+  pxBegin(); let k = 0;
   const P = pts.map(p => [ip(p[0]), ip(p[1])]);
   for (let i = 1; i < P.length; ++i) k = pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd, [on, off], k) - 1;
   pxEnd(c);
@@ -155,6 +163,7 @@ G.dots = (pts, c, on = 1, off = 1, wd = 1) => {
 // a filled polygon, by scanlines through the centres of the logical pixels
 G.fillPoly = (pts, c) => {
   if (pts.length < 3) return;
+  const b = BL(); if (b) { b.fillPoly(pts.flat(), c); return; }
   let y0 = Infinity, y1 = -Infinity; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   pxBegin();
   for (let y = ip(y0); y <= ip(y1); ++y) {
@@ -169,12 +178,15 @@ G.fillPoly = (pts, c) => {
 G.plot = (x, y, c) => G.fill(ip(x), ip(y), 1, 1, c);
 // a filled circle and a ring (or an arc from a0 to a1, clockwise in screen terms), midpoint style
 G.disc = (x, y, r, c) => {
+  const b = BL(); if (b) { b.disc(x, y, r, c); return; }
   pxBegin(); const R = Math.max(0.5, r);
   for (let py = ip(y - R - 1); py <= ip(y + R + 1); ++py) for (let px = ip(x - R - 1); px <= ip(x + R + 1); ++px) if (Math.hypot(px + 0.5 - x, py + 0.5 - y) <= R + 0.05) pxSet(px, py);
   pxEnd(c);
 };
 G.ring = (x, y, r, c, wd = 1, a0 = 0, a1 = Math.PI * 2) => {
-  wd = W1(wd); pxBegin();
+  wd = W1(wd);
+  const b = BL(); if (b) { b.ring(x, y, r, c, wd, a0, a1); return; }
+  pxBegin();
   const full = a1 - a0 >= Math.PI * 2 - 1e-6, TAU = Math.PI * 2, span = ((a1 - a0) % TAU + TAU) % TAU, half = wd / 2 + 0.05;
   for (let py = ip(y - r - wd - 1); py <= ip(y + r + wd + 1); ++py) for (let px = ip(x - r - wd - 1); px <= ip(x + r + wd + 1); ++px) {
     const dx = px + 0.5 - x, dy = py + 0.5 - y, d = Math.hypot(dx, dy);

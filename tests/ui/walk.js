@@ -40,6 +40,8 @@ module.exports = (H, assert) => {
     if (K.lint.size) bad.push('text overflows: ' + [...K.lint.values()].slice(0, 3).map(l => l.id + ' "' + l.text + '"').join(', '));
     if (K.cmdless.size) bad.push('clickable without a command: ' + [...K.cmdless].slice(0, 4).join(', '));
     if (K.tipless.size) bad.push('without a tooltip: ' + [...K.tipless].slice(0, 4).join(', '));
+    if (K.rowLint.size) { bad.push('a list row crosses its well: ' + [...K.rowLint.values()].slice(0, 2).map(l => l.id + ' ' + JSON.stringify(l.rect) + ' in ' + JSON.stringify(l.well)).join(', ')); K.rowLint.clear(); }
+    K.overlaps.clear(); if (K.overlapCheck().size) bad.push('controls overlap: ' + [...K.overlaps].slice(0, 4).join(', ') + ' (on ' + U.page + ')');
     const st = St.check(); if (st.length) bad.push('the state store drifted: ' + st.slice(0, 3).join(', '));
     return bad;
   }
@@ -51,8 +53,20 @@ module.exports = (H, assert) => {
     St.reset(); U.transport = X.initial(); Doc.load(O.clone(start)); Doc.errors.length = 0; V.errors.length = 0; H.errors.length = 0; K.lint.clear(); K.cmdless.clear(); K.tipless.clear();
     V.go('notes'); await settle();
   }
+  // the commands that may start the transport: a person pressing PLAY, LOOP SCENE, the space bar or RECORD (and RESAMPLE,
+  // which plays the song to record it). Nothing else (a rename, a scene launched while stopped, a page, a preset, a
+  // build) may: Paul's "out of nowhere the river song just starts playing"
+  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample']);
   async function run(step) {
     const c = C.get(step.id); if (!c || !inForce(c) || !C.when(step.id, step.args)) return 'skip';
+    const stopped = V.chart().state === 'STOPPED' && !V.playing(), n0 = H.calls.length;
+    const r0 = await run1(step);
+    if (r0 !== 'ok' || !stopped || STARTS.has(step.id)) return r0;
+    const sent = H.calls.slice(n0).map(x => x[0]);
+    if (sent.includes('play') || V.playing() || V.chart().state !== 'STOPPED') return 'the transport left STOPPED without a PLAY, LOOP, TOGGLE or REC: ' + step.id + ' (' + V.chart().state + ', sent ' + sent.filter(x => /play|scene|locate|resample/i.test(x)).join(' ') + ')';
+    return r0;
+  }
+  async function run1(step) {
     let r; try { r = C.exec(step.id, O.clone(step.args), { confirmed: true }); } catch (e) { return 'threw: ' + (e && e.stack || e); }
     if (r && typeof r.then === 'function') { const x = await withTimeout(r.then(() => 'ok', e => 'rejected: ' + (e && e.stack || e)), 3000); if (x !== 'ok') return x; }
     K.menu = null; K.dialog = null; K.edit = null;

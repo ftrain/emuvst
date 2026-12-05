@@ -145,6 +145,12 @@ target_link_libraries(s88sound PRIVATE s88_engine)
 target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# Pitch: vibrato and glide only where asked for, at the size asked for (factory patches, demo songs)
+add_executable(s88tune tests/s88tune.cpp)
+target_link_libraries(s88tune PRIVATE s88_engine)
+target_compile_definitions(s88tune PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88tune COMMAND s88tune WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # The ISD-88 measured (spec section 12): aliasing, THD, filters, CPU per voice and per song, voice spread, preset
 # loudness. Not a test (it times things): run it before and after a change to the voice and compare the M lines.
 add_executable(s88measure tests/s88measure.cpp)
@@ -210,7 +216,84 @@ add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88level tools/level_presets.cpp)
 target_link_libraries(s88level PRIVATE s88_engine)
 
+# Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
+add_executable(s88pitch tools/pitch_check.cpp)
+target_link_libraries(s88pitch PRIVATE s88_engine)
+
 # MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88mixmeasure ui [seconds]
 add_executable(s88mixmeasure tools/mix_measure.cpp)
 target_link_libraries(s88mixmeasure PRIVATE s88_engine)
 target_compile_definitions(s88mixmeasure PRIVATE S88_MIX_STATUS)
+
+# =============================================================================
+# STELLATE 88.app: the machine (spec 13), native. An SDL3 window on the VDP-88's framebuffer, the engine as the sound
+# chips (HLE), DMAOS's JavaScript (ui/) on CPU A in QuickJS-ng. src/machine/; -DS88_NATIVE=OFF leaves it out.
+# =============================================================================
+find_package(SDL3 CONFIG QUIET)
+set(S88_NATIVE_DEFAULT OFF)
+if(APPLE AND SDL3_FOUND)
+  set(S88_NATIVE_DEFAULT ON)
+endif()
+option(S88_NATIVE "Build STELLATE 88.app, the native machine (needs SDL3: brew install sdl3)" ${S88_NATIVE_DEFAULT})
+if(S88_NATIVE)
+  find_package(SDL3 CONFIG REQUIRED)
+  find_package(ZLIB REQUIRED)
+  # QuickJS-ng (MIT) for CPU A; stb (MIT / public domain) for fonts and PNG in and out
+  FetchContent_Declare(quickjs GIT_REPOSITORY https://github.com/quickjs-ng/quickjs.git GIT_TAG v0.10.1 GIT_SHALLOW TRUE)
+  FetchContent_Declare(stb GIT_REPOSITORY https://github.com/nothings/stb.git GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799)
+  set(QJS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(quickjs stb)
+
+  # the fonts, baked to bitmaps at the sizes DMAOS draws (tools/bake_fonts.sh rewrites src/machine/Fonts88Data.inc)
+  add_executable(s88fontbake tools/fontbake.cpp)
+  target_include_directories(s88fontbake PRIVATE ${stb_SOURCE_DIR})
+
+  set(S88_MACHINE_SOURCES
+    src/machine/Scheduler.cpp src/machine/Vdp88.cpp src/machine/Fonts88.cpp src/machine/Io88.cpp
+    src/machine/Fdc88.cpp src/machine/Snd88.cpp src/machine/Seq88.cpp src/machine/CpuA.cpp src/machine/Stb.cpp
+    src/machine/Stellate88.cpp)
+  if(APPLE)
+    enable_language(OBJCXX)
+    list(APPEND S88_MACHINE_SOURCES src/machine/platform/mac/MacHost.mm) # the platform layer (an ios/ one can sit beside it)
+  else()
+    list(APPEND S88_MACHINE_SOURCES src/machine/platform/generic/Host.cpp)
+  endif()
+  add_library(s88_machine STATIC ${S88_MACHINE_SOURCES})
+  target_include_directories(s88_machine PUBLIC src/machine src/machine/platform src/stellate88 PRIVATE ${stb_SOURCE_DIR})
+  target_link_libraries(s88_machine PUBLIC s88_engine qjs SDL3::SDL3 ZLIB::ZLIB)
+  target_compile_definitions(s88_machine PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_HOSTJS_DIR="${CMAKE_SOURCE_DIR}/src/machine/js")
+  if(APPLE)
+    target_link_libraries(s88_machine PUBLIC "-framework Cocoa" "-framework CoreMIDI" "-framework AudioToolbox" "-framework UniformTypeIdentifiers")
+    target_compile_options(s88_machine PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+  endif()
+
+  # the app: a bundle with ui/ and the shim in Resources, a floppy-PNG document type and an icon
+  set(S88_APP_ICON ${CMAKE_SOURCE_DIR}/src/machine/platform/mac/STELLATE88.icns)
+  add_executable(STELLATE88_Native MACOSX_BUNDLE src/machine/main.cpp ${S88_APP_ICON})
+  target_link_libraries(STELLATE88_Native PRIVATE s88_machine)
+  target_include_directories(STELLATE88_Native PRIVATE ${stb_SOURCE_DIR})
+  set_source_files_properties(${S88_APP_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  set_target_properties(STELLATE88_Native PROPERTIES
+    OUTPUT_NAME "STELLATE 88"
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/machine/platform/mac/Info.plist.in
+    MACOSX_BUNDLE_GUI_IDENTIFIER com.emuvst.stellate88
+    MACOSX_BUNDLE_BUNDLE_NAME "STELLATE 88"
+    MACOSX_BUNDLE_ICON_FILE STELLATE88.icns
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+  # ui/ (but the browser's engine) and the shim go into Resources, on every build (DMAOS changes without a relink)
+  add_custom_target(STELLATE88_Native_resources ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ui $<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_Native>/Resources/ui
+    COMMAND ${CMAKE_COMMAND} -E rm -f $<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_Native>/Resources/ui/s88engine.wasm
+            $<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_Native>/Resources/ui/s88engine.js $<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_Native>/Resources/ui/worklet.js
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/src/machine/js $<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_Native>/Resources/js
+    DEPENDS STELLATE88_Native VERBATIM)
+
+  # headless: boot DMAOS, load RIVER, play 2 s; the screen must be more than a blank and the sound more than silence
+  add_test(NAME s88native COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/river.s88
+           --shot ${CMAKE_BINARY_DIR}/s88native_river.png)
+  # every page by the mouse, keys, undo/redo, the qwerty piano, a floppy out and back in, a save (in a scratch home)
+  add_test(NAME s88native_pages COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/pages.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  set_tests_properties(s88native s88native_pages PROPERTIES TIMEOUT 300
+    ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
+endif()

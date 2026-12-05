@@ -1,0 +1,53 @@
+// The sound chips (ISD-88 x16, DSP-88, MXA-88): the engine, as high-level emulation (spec 13.1). Software sees them
+// only through the command port. Two ways to run: live, on an SDL3 audio stream (48 kHz, small blocks, the audio
+// thread pulls); or in machine time (headless), rendering exactly the samples the scheduler's time covers, so a
+// headless run is the same every time.
+#pragma once
+#include "Engine.h"
+#include "Scheduler.h"
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+struct SDL_AudioStream;
+namespace s88 { class Studio; }
+
+namespace s88m {
+
+struct MidiRing;
+
+class Snd88 : public Device {
+public:
+    static constexpr int kRate = 48000, kBlock = 256;
+    Snd88(s88::Studio& s, MidiRing& m);
+    ~Snd88() override;
+    bool openLive();   // the SDL3 audio stream; false if there is no audio device
+    void closeLive();
+    bool live() const { return stream != nullptr; }
+    void runUntil(Time t) override; // headless: render up to t
+    void reset() override;
+
+    // what came out (headless): for the tests
+    double sumSquares = 0, peak = 0;
+    int64_t frames = 0;   // measured since resetStats
+    int64_t rendered = 0; // where the chips are, in samples
+    void resetStats() { sumSquares = 0; peak = 0; frames = 0; }
+    double rms() const { return frames ? std::sqrt(sumSquares / double(2 * frames)) : 0; }
+    bool recordWav(const std::string& path); // headless: everything rendered from now goes into a WAV
+    void finishWav();
+
+private:
+    void render(float* interleaved, int n);
+    static void pull(void* self, SDL_AudioStream* s, int additional, int total);
+    s88::Studio& studio;
+    MidiRing& midi;
+    SDL_AudioStream* stream = nullptr;
+    std::vector<float> L, R, inter;
+    std::vector<s88::MidiEvent> events;
+    std::FILE* wav = nullptr;
+    int64_t wavFrames = 0;
+};
+
+} // namespace s88m

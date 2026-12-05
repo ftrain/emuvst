@@ -1,0 +1,95 @@
+#include "Snd88.h"
+#include "Io88.h"
+#include "Studio.h"
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cmath>
+
+namespace s88m {
+
+Snd88::Snd88(s88::Studio& s, MidiRing& m) : Device("ISD-88"), studio(s), midi(m) {
+    L.assign(kBlock, 0.f);
+    R.assign(kBlock, 0.f);
+    inter.assign(2 * kBlock, 0.f);
+    events.reserve(256);
+}
+Snd88::~Snd88() { closeLive(); finishWav(); }
+
+void Snd88::reset() { Device::reset(); resetStats(); rendered = 0; }
+
+// n <= kBlock frames, interleaved stereo; MIDI that came in since the last block plays at its start
+void Snd88::render(float* out, int n) {
+    events.clear();
+    uint32_t m;
+    while (events.size() < 256 && midi.pop(m)) events.push_back({ 0, uint8_t(m), uint8_t(m >> 8), uint8_t(m >> 16) });
+    studio.engine().process(L.data(), R.data(), nullptr, n, events.data(), int(events.size()));
+    for (int i = 0; i < n; ++i) { out[2 * i] = L[size_t(i)]; out[2 * i + 1] = R[size_t(i)]; }
+}
+
+void Snd88::pull(void* self, SDL_AudioStream* s, int additional, int) {
+    auto* me = static_cast<Snd88*>(self);
+    int want = additional / int(2 * sizeof(float));
+    while (want > 0) {
+        const int n = std::min(want, int(kBlock));
+        me->render(me->inter.data(), n);
+        SDL_PutAudioStreamData(s, me->inter.data(), n * int(2 * sizeof(float)));
+        want -= n;
+    }
+}
+
+bool Snd88::openLive() {
+    if (stream) return true;
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "256");
+    const SDL_AudioSpec spec { SDL_AUDIO_F32, 2, kRate };
+    stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, &Snd88::pull, this);
+    if (!stream) { SDL_Log("STELLATE 88: no audio: %s", SDL_GetError()); return false; }
+    SDL_ResumeAudioStreamDevice(stream);
+    return true;
+}
+
+void Snd88::closeLive() {
+    if (stream) { SDL_DestroyAudioStream(stream); stream = nullptr; }
+}
+
+void Snd88::runUntil(Time t) {
+    if (!live()) { // machine time: exactly the frames up to t
+        const int64_t want = (t * kRate) / kSecond;
+        while (rendered < want) {
+            const int n = int(std::min<int64_t>(want - rendered, kBlock));
+            render(inter.data(), n);
+            for (int i = 0; i < 2 * n; ++i) { const double v = inter[size_t(i)]; sumSquares += v * v; peak = std::max(peak, std::abs(v)); }
+            if (wav) {
+                for (int i = 0; i < 2 * n; ++i) { const int16_t v = int16_t(std::lround(std::clamp(inter[size_t(i)], -1.f, 1.f) * 32767)); std::fwrite(&v, 2, 1, wav); }
+                wavFrames += n;
+            }
+            frames += n;
+            rendered += n;
+        }
+    }
+    clock = t;
+}
+
+static void put32(std::FILE* f, uint32_t v) { for (int k = 0; k < 4; ++k) std::fputc(int(v >> (8 * k)) & 255, f); }
+static void put16(std::FILE* f, uint16_t v) { std::fputc(v & 255, f); std::fputc(v >> 8, f); }
+
+bool Snd88::recordWav(const std::string& path) {
+    finishWav();
+    wav = std::fopen(path.c_str(), "wb");
+    if (!wav) return false;
+    std::fwrite("RIFF\0\0\0\0WAVEfmt ", 1, 16, wav);
+    put32(wav, 16); put16(wav, 1); put16(wav, 2); put32(wav, kRate); put32(wav, kRate * 4); put16(wav, 4); put16(wav, 16);
+    std::fwrite("data\0\0\0\0", 1, 8, wav);
+    wavFrames = 0;
+    return true;
+}
+
+void Snd88::finishWav() {
+    if (!wav) return;
+    const uint32_t bytes = uint32_t(wavFrames * 4);
+    std::fseek(wav, 4, SEEK_SET); put32(wav, 36 + bytes);
+    std::fseek(wav, 40, SEEK_SET); put32(wav, bytes);
+    std::fclose(wav);
+    wav = nullptr;
+}
+
+} // namespace s88m

@@ -261,7 +261,10 @@ function draw(r) {
   K.button('roll.zyi', zf.take(20), zy, 20, 18, { cmd: 'roll.zoom', args: { axis: 'y', d: 1 } });
   // the pattern's mangles, then the notes, then velocity and the lanes
   const strip = mangleStrip(tr, p, c.x, ty + 26, c.w - 214);
-  if (!drum) K.pick('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'track.follow', label: 'FOLLOW', opts: V.FOLLOWS.map((f, v) => ({ label: f, icon: v ? 'chord' : 'del', tip: V.FOLLOW_TIP[v] })), get: () => Math.max(0, V.FOLLOWS.indexOf(tr.follow || 'DEGREE')), set: v => C.exec('track.follow', { t: U.track, value: v }), tip: C.tipOf('track.follow', { t: U.track }), short: v => ['OFF', 'DEG', 'SEMI', 'TONES'][v], menuW: 150 });
+  // FOLLOW, where you see the notes: amber when the chords move them; OFF in red (the menu has FOLLOW, KEEPING THE SOUND)
+  if (!drum) { const fo = tr.follow || 'DEGREE', on = fo !== 'OFF';
+    K.menuButton('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'menu.follow', label: 'FOLLOW ' + V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], icon: 'chord', on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
+      tip: tr.name + (on ? ' follows the chords: ' + fo + '. Click to change how' : ' does not follow the chords (OFF): changing a chord leaves it as written. Click: FOLLOW, KEEPING THE SOUND, or a way to follow'), items: () => V.followItems(U.track) }); }
   const vis = Math.max(1, Math.ceil(p.len / ZX[U.roll.zx])); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, p.len - vis));
   const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = [116, 156, 206][U.roll.lz] || 116, gh = c.h - (gy - c.y) - lowerH - 6, xs = U.roll.xs;
   if (drum) drumGrid(tr, p, gx, gy, gw, gh, xs, vis);
@@ -583,11 +586,11 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   for (const k of ['ramp', 'smooth', 'invert', 'randomize', 'humanize', 'clear']) { if (j < 0 && (k === 'ramp' || k === 'smooth' || k === 'invert')) continue; const bw = Math.ceil(G.tw(C.get('lane.' + k).short || '', 'small')) + 12; K.button('lane.' + k, g.take(bw), y1, bw, 18, { cmd: 'lane.' + k, args: k === 'randomize' || k === 'humanize' ? Object.assign({ seed: 1 + Math.floor(K.now()) % 997 }, A) : A, font: 'small', icon: null }); }
   if (j >= 0) K.button('lane.del', g.take(22), y1, 22, 18, { cmd: 'lane.remove', args: A, label: '' });
   // the 303 workflow: glide, when it glides, and the accent, beside the steps (on a MONO track)
-  if (V.mono() && !sideW) { const gf = K.flow(x0 + lw - 300, y1, 4); K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
+  if (V.mono() && !sideW && g.x + 4 <= x0 + lw - 300) { const gf = K.flow(x0 + lw - 300, y1, 4); /* (where the lane's tools leave room) */ K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
     K.pick('pat.gmode', gf.take(86), y1, 86, 18, Object.assign(C.bind('patch.value', { key: 'glideMode' }), { label: undefined, opts: D.GLIDE_MODES.map((s2, i) => ({ label: s2, icon: i === 2 ? 'slide' : 'smooth' })), min: 0, max: 2, def: 0, short: v => D.GLIDE_MODES[v].slice(0, 4) }));
     K.field('pat.acc', gf.take(98), y1, 98, 18, Object.assign(C.bind('patch.value', { key: 'accent' }), { label: 'ACCENT', min: 0, max: 100, def: 50, fmt: K.pct })); }
   if (selIdx.length && j < 0) {
-    const sf = K.flow(Math.max(g.x + 6, x0 + lw - 10 * 25), y0, 3);
+    const sf = K.flow(Math.max(f.x + 6, x0 + lw - 10 * 25), y0, 3);
     for (const [id, cmd] of [['sel.copy', 'sel.copy'], ['sel.cut', 'sel.cut'], ['sel.paste', 'sel.paste'], ['sel.dup', 'sel.dup'], ['sel.del', 'sel.delete'], ['sel.flip', 'sel.flip'], ['sel.rev', 'sel.reverse'], ['sel.q', 'sel.quantize'], ['sel.split', 'sel.split'], ['sel.join', 'sel.join']])
       K.button(id, sf.take(22), y0, 22, 18, { cmd, label: '' });
   } else if (U.roll.clip && U.roll.clip.drum === V.drum()) K.button('sel.paste', x0 + lw - 24, y0, 22, 18, { cmd: 'sel.paste', label: '' });

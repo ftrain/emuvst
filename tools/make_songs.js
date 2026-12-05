@@ -90,6 +90,27 @@ function river() {
     });
     P.cut = 92;
   }
+  // the lead (Paul: "the lead on river sounds like an angry baby"). It was the demo's BEND LEAD: a sine at four times
+  // the pitch FM'ing a saw (a nasal, metallic buzz), a pulse an octave up, a resonant (35) driven (30) 24 dB filter,
+  // a vibrato of 192 cents each way at 1.2 Hz, and a 60 ms glide from any note still sounding. Now: a saw pair a
+  // little apart, a triangle an octave under for body, a touch of FM for the warmth of a second harmonic, a darker
+  // and gentler filter that blooms a little on each note, a soft attack, a 5 Hz vibrato of 12 cents that comes in
+  // after half a second, a short glide only between notes played legato, and a little chorus and width.
+  {
+    const R = r => [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4].indexOf(r), env = (a, d, s, r) => ({ a, d, s, r });
+    const O = (o) => opV2(Object.assign({ type: 'OSC', wave: 0, pos: 0, ratio: R(1), fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0,
+      sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 40 }, o));
+    const P = T[LE].patch;
+    Object.assign(P, { name: 'RIVER LEAD', algo: 5, filter: 2, cut: 86, res: 10, drive: 6, keytrack: 45, fenv: 0, glide: 35, glideMode: 1, width: 55,
+      menv: env(15, 600, 25, 400), panMode: 0 });
+    P.ops = [O({ wave: 0, ratio: R(1), level: 16, env: env(10, 700, 30, 350), vel: 30 }),              // A: a little FM into B (the warmth)
+      O({ wave: 2, unison: 2, detune: 7, level: 78, env: env(22, 1200, 80, 380) }),                   // B: the saw pair
+      O({ wave: 1, ratio: R(0.5), level: 34, env: env(22, 1200, 85, 380) }),                         // C: a triangle an octave down
+      O({ type: 'OFF', level: 100, env: env(2, 400, 80, 300) })];
+    P.lfo = [{ shape: 0, rate: Math.round(127 / 12 * Math.log2(5.2 / 0.02)), sync: 0, delay: 500, retrig: 1, uni: 0 }, P.lfo[1]];
+    P.mod = [{ src: 2, dst: 1, amt: 0.5 }, { src: 1, dst: 2, amt: 12 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }]; // 12 cents of vibrato; the bloom
+    T[LE].sends = [30, 35, 18];
+  }
   const D = 50;
   // the drums: a build, the chorus beat with open hats, the last hit
   T[DR].patterns.push(pat('BUILD', 16, [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2)), N(15, 7, 1, 70)]));

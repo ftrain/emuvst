@@ -99,6 +99,26 @@ module.exports = (H, assert) => {
     assert.strictEqual(V.patch().name, 'GLASS');
     assert(!JSON.stringify(H.calls).includes('prompt'), 'no window.prompt');
   };
+  // Paul: "Sometimes out of nowhere on the demo the river song just starts playing." A click on a rename dialog off its
+  // field ended the typing but left the dialog open; the name typed next went to the machine: its space was PLAY OR
+  // STOP, its letters played notes.
+  T['a dialog keeps every key: a name typed after a click on the dialog never starts the song or plays a note'] = async () => {
+    closeAll(); if (V.playing()) { M.stop(); await H.tick(2); } U.transport = window.S88Transport.initial(); H.page('notes'); H.frames(1);
+    const h = H.hit('trk.1'); H.dbl(...H.center(h)); assert(K.dialog && K.edit, 'rename dialog, typing');
+    const [x, y] = H.center(H.hit('dlg.input')); H.click(x, y - 20); // the dialog's text, not its field
+    assert(K.dialog && !K.edit, 'the click ended the typing, the dialog is open');
+    const n0 = H.calls.length;
+    for (let i = 0; i < 12; ++i) H.key('Backspace');
+    H.type('MY SONG'); await H.tick(3); H.frames(1);
+    const sent = H.calls.slice(n0).map(c => c[0]);
+    assert(!sent.includes('play'), 'the space bar started the song behind the dialog: ' + sent.join(' '));
+    assert(!sent.some(c => /note/i.test(c)), 'the letters played notes behind the dialog: ' + sent.join(' '));
+    assert.strictEqual(V.chart().state, 'STOPPED');
+    H.key('Enter');
+    assert.strictEqual(M.song.tracks[1].name, 'MY SONG', 'the keys went into the name');
+    H.dbl(...H.center(H.hit('trk.1'))); H.click(x, y - 20); H.key(' '); H.key('Escape'); H.key('Escape'); await H.tick(2);
+    assert(!K.dialog && V.chart().state === 'STOPPED', 'a confirmation or a cancelled rename: still stopped');
+  };
 
   // ------------------------------------------------------------------ the piano roll (every edit is ops: read the pattern again after one)
   T['piano roll: click a note to remove it, drag to draw, drag a note to move it'] = async () => {
@@ -335,6 +355,15 @@ module.exports = (H, assert) => {
     assert(U.table.rot.yaw !== r0.yaw && U.table.rot.pitch !== r0.pitch, 'it turned');
     H.clickId('tb.reset'); assert.strictEqual(U.table.rot.yaw, r0.yaw, 'and back');
     H.clickId('tb.aim'); H.frames(1); const lat = K.hits.find(h => h.id === 'tb.cube'); assert.strictEqual(lat.cursor, 'bullseye');
+    // the live point: where the engine says (status tablePos), labelled; it moves with the status
+    const lpos = () => (H.texts.find(t => /^[\d.]+ [\d.]+ [\d.]+$/.test(t.s) && t.x >= lat.x && t.x <= lat.x + lat.w) || {}).s;
+    H.frames(1); const p1 = lpos(); H.frames(1); const p2 = lpos(); assert(p1 && p2 && p1 !== p2, 'the live point moves: ' + p1 + ' then ' + p2);
+    // aiming in the cube: a click between the frames is a point (X Y Z), not a frame; its fields edit it
+    const legs0 = opNow().morph.stages.length, cx = lat.x + lat.w / 2 + 20 + 9, cy = lat.y - 18 + (lat.h + 18) / 2 + 6 + 5;
+    H.click(cx, cy); const st = opNow().morph.stages[opNow().morph.stages.length - 1];
+    assert.strictEqual(opNow().morph.stages.length, legs0 + 1, 'a leg'); assert(st.x != null && st.to == null && st.z === 64 && st.x > 0 && st.x < 127, 'to a point in the cube: ' + JSON.stringify(st));
+    const k = opNow().morph.stages.length - 1; H.frames(1); assert(H.hit('tb.sp' + k + 'y'), 'its Y, to set by hand');
+    C.exec('morph.point', { k, axis: 1, value: 100 }); assert.strictEqual(opNow().morph.stages[k].y, 100); V.undo(); assert.strictEqual(opNow().morph.stages[k].y, st.y);
     V.undo(); assert(!M.song.tables[n] || M.song.tables.length <= n + 1, 'the cube is an undo step'); V.redo();
     H.clickId('tb.aim');
   };

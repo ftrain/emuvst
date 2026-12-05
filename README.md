@@ -129,7 +129,7 @@ protocol between the screen and the engine.
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
-cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88wasm, s88bridge
+cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88tune, s88wasm, s88bridge
 node tests/ui/run.js                               # the screen: every page and control, and the layout lint
 ./wasm/build.sh                                    # the browser engine (needs Emscripten)
 ```
@@ -144,6 +144,31 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 - CPU, on an M1 Ultra, one core:
   - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
   - in WebAssembly: about 20%.
+
+### STELLATE 88.app (native, macOS)
+
+The third host, beside the plugin and the browser: the machine of spec 13 as a Mac app. An SDL3 window shows the
+VDP-88's 1024 x 640 framebuffer at whole-number scales (nearest-neighbour, letterboxed, retina-correct), the engine
+plays on SDL3's audio at 48 kHz, CoreMIDI keyboards play it, and the screen is DMAOS's own JavaScript (`ui/`)
+running in QuickJS-ng (MIT) against a small shim (`src/machine/js/host.js`).
+
+```sh
+brew install sdl3                                   # QuickJS-ng and stb come by FetchContent
+cmake -B build -DCMAKE_BUILD_TYPE=Release           # S88_NATIVE is ON on macOS when SDL3 is found
+cmake --build build --target STELLATE88_Native STELLATE88_Native_resources
+open "build/STELLATE 88.app"
+ctest --test-dir build -R s88native                 # headless: RIVER plays 2 s; every page, keys, undo, floppies
+```
+
+- Double-click a floppy PNG (or drop one on the window, or File > Open Floppy) to open its song.
+- Songs and presets live in `~/Music/STELLATE 88/` (as the plugin's); localStorage in
+  `~/Library/Application Support/STELLATE 88/`.
+- Cmd+F (or Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels.
+- Headless: `"build/STELLATE 88.app/Contents/MacOS/STELLATE 88" --headless --script x.s88 --shot out.png [--wav out.wav]`
+  runs DMAOS in machine time and dumps the framebuffer; the script language is at the top of `src/machine/main.cpp`
+  (`tests/native/*.s88` are examples).
+- The fonts are baked to bitmaps (`tools/bake_fonts.sh`, checked in as `src/machine/Fonts88Data.inc`); the icon is
+  `tools/make_icon.py`. `-DS88_NATIVE=OFF` leaves the app out.
 
 ### Use it in Ableton Live
 
@@ -197,6 +222,28 @@ and names what changed.
   them.
 - The hashes depend on the platform's floating point. Make and check them on
   the same kind of machine (the team's are Apple silicon, clang, Release).
+
+### Pitch
+
+`build/s88pitch` (`tools/pitch_check.cpp`, the tracker in `tests/Pitch.h`)
+measures pitch through the engine:
+
+- `build/s88pitch patches` every factory patch: a held note's offset, its
+  wobble (a vibrato's depth, cents each way) and drift, and how long a legato
+  and a detached second note take to arrive (glide).
+- `build/s88pitch notes "GRAND PIANO"` one patch's tuning across the keyboard.
+- `build/s88pitch song ui/songs/river.json 90` each pitched track: how much of
+  it sits more than 20 cents off a note, the wobble of its held notes, how long
+  its notes take to arrive, and its tone (spectral centroid, the share in 2-5
+  kHz). `node tools/band_song.js TAQSIM 1 /tmp/taqsim.json` writes a band build
+  to measure.
+
+`s88tune` (a test) holds the line: every factory vibrato is 4-8 Hz and at most
+30 cents each way; detached notes and a chord's notes never glide; legato notes
+glide only when the patch asks, for the time it asks; a demo song's track with
+no glide and no slides never glides. A vibrato in `tools/make_presets.js` is
+written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
+2^(rate/127 x 12) and a PITCH route moves 24 semitones at 100.
 
 ### Levels
 
@@ -262,6 +309,7 @@ This repository's code is MIT-licensed. A built EmuVST also contains JUCE
 (AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
 a whole is covered by AGPLv3. A built STELLATE 88 contains JUCE but not reSID; its
 samples are CC0 (VCSL, FreePats) and MIT (FluidR3 GM), and its font is under the SIL Open Font License.
+STELLATE 88.app contains no JUCE: SDL3 (zlib), QuickJS-ng (MIT) and stb (MIT / public domain).
 
 A built EmuVST also embeds the Commodore 64 ROMs (still under copyright) and
 Cynthcart (licensed for personal use only). That's why the build downloads

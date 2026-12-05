@@ -154,6 +154,7 @@ public:
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
     void recordOff(int t, int note);
+    uint32_t glides(int t) const; // notes on track t that have started (or moved) with a glide since the engine started
     void play();
     void stop();
     void say(int t);

@@ -117,6 +117,8 @@ const Patch& Engine::patchOf(const Voice& v) const {
     return tr.patch;
 }
 
+uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? trk[size_t(t)].glides : 0; }
+
 int Engine::noteOn(int t, int note, int vel, int flags) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
     if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
@@ -173,11 +175,19 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
     makeRoom(t, P.cost, vi);
     steal(vs[vi]);
     vs[vi].pad = -1;
-    // poly glide: a new voice slides from the track's last note (ALWAYS), or only into a slide (SLIDE)
+    // poly glide: a new voice slides from the track's last note (ALWAYS), only into a slide (SLIDE), or (LEGATO) only
+    // while that last note is still held and nothing else is: one line, played legato. Never from a note that started
+    // with this one (within 30 ms: a chord, a strum), and never under LEGATO because other notes are held (chords, a
+    // pad under the line): those slid every chord tone from its neighbour (Paul: "the viola in taqsim is just endless
+    // pitch wobble").
     const TrackRt& rt = trk[size_t(t)];
-    bool anyHeld = false;
-    for (int i = 0; i < numVoices; ++i) anyHeld = anyHeld || (vs[i].on && vs[i].held && i != vi);
-    const bool glide = rt.lastPitch >= 0 && (P.glideMode == GM_ALWAYS ? P.glide > 0 : P.glideMode == GM_SLIDE ? slide : anyHeld && P.glide > 0);
+    const uint64_t now = sampleClock + uint64_t(std::max(0, blockPos));
+    const bool apart = now - rt.lastStartAt > uint64_t(0.03 * sr);
+    const Voice* lv = rt.lastVoice >= 0 && rt.lastVoice != vi ? &vs[rt.lastVoice] : nullptr;
+    int othersHeld = 0;
+    for (int i = 0; i < numVoices; ++i) othersHeld += i != vi && i != rt.lastVoice && vs[i].on && vs[i].held;
+    const bool lineHeld = lv != nullptr && lv->on && lv->held && lv->note == int(rt.lastPitch) && othersHeld == 0; // one line, played legato
+    const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? P.glide > 0 : P.glideMode == GM_SLIDE ? slide : lineHeld && P.glide > 0);
     start(t, vi, note, vel, P, false, false, flags, glide ? rt.lastPitch : -1);
     return vi;
 }

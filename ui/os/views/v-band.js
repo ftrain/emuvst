@@ -15,7 +15,7 @@ const ROLES = ['DRUMS', 'BASS', 'KEYS', 'LEAD'];
 const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 'glide', 'ok', 'warn', 'wellHi', 'lcdText', 'accent'];
 
 // ======================================================================= the genres: from the band, or ui/genres.json, laid out once
-let G0 = null, famList = [], famIdx = {}, byName = new Map(), fileGenres = null;
+let G0 = null, layout = null, famList = [], famIdx = {}, byName = new Map(), fileGenres = null;
 const LANES = 'KSCHOTRB', LANE_NAME = { K: 'KICK', S: 'SNARE', C: 'CLAP', H: 'HAT', O: 'OPEN HAT', T: 'TOM', R: 'RIM', B: 'BELL' };
 L.fetchJSON('genres.json').then(v => { const a = v && (Array.isArray(v) ? v : v.genres); if (Array.isArray(a) && a.length) { fileGenres = a; G0 = null; } });
 function genres() {
@@ -34,7 +34,11 @@ function genres() {
   });
   famList = [...new Set(out.map(g => g.family))].sort(); famIdx = {}; famList.forEach((f, i) => { famIdx[f] = i; });
   const hasXY = out.some(g => typeof g.x === 'number' && typeof g.y === 'number');
-  if (hasXY) {
+  // the composer hands out a fresh copy of its list on every call; the layout of the same names is the same, so it is
+  // worked out once (the repulsion is n squared: a frame's worth of time on a slow machine)
+  const sig = out.map(g => g.name + ',' + g.x + ',' + g.y + ',' + g.family).join(';');
+  if (layout && layout.sig === sig) out.forEach((g, i) => { g.nx = layout.xy[2 * i]; g.ny = layout.xy[2 * i + 1]; });
+  else if (hasXY) {
     // rank-normalise x and y (Stellate's space bunches in the middle), then a gentle repulsion so no two stars sit on each other
     const rank = key => { const idx = out.map((g, i) => [g[key] || 0, i]).sort((a, b) => a[0] - b[0]); const r = new Float64Array(out.length); idx.forEach(([, i], k) => { r[i] = k / Math.max(1, out.length - 1); }); return r; };
     const rx = rank('x'), ry = rank('y');
@@ -53,6 +57,7 @@ function genres() {
       list2.forEach((g, k) => { const t = (k + 1) / (list2.length + 1), r = 0.08 + 0.38 * Math.sqrt(t), a = arm + t * 2.4 + Math.sin(k * 12.9898) * 0.16, j = 1 + Math.sin(k * 78.233) * 0.07; g.nx = 0.5 + Math.cos(a) * r * j; g.ny = 0.5 + Math.sin(a) * r * j; });
     });
   }
+  if (!layout || layout.sig !== sig) layout = { sig, xy: out.flatMap(g => [g.nx, g.ny]) };
   out.forEach(g => { g.rank = (g.parent ? 0 : 100) + (g.kin ? g.kin.length : 0); });
   byName = new Map(out.map(g => [g.name, g])); recCache.clear();
   G0 = { src: list, n: list.length, list: out, f: fileGenres };
