@@ -26,7 +26,12 @@
 //   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
 //   launchScene(i) -> bool                           the scene's patterns and mutes together at the next bar
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
-//   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
+//   stutter(on, len, mix)                            the old master stutter, now a held REMIX STUTTER: len an M.STUTTER_LENS index, mix 0..100
+//   remix(mode, {length, quant, mix, target, seed, slice, curve, hold}) -> true
+//                                                    DSP-88 REMIX: mode an M.REMIX_MODES name (or index); every option
+//                                                    an M.REMIX_* name (or index), mix 0..100, target -1 (master) or a
+//                                                    track, hold 1: runs until remixStop. Missing: song.remix's.
+//   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            what pattern p plays through track t's mangles (a pass, or the mangles' cycle up to 64 steps)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
 // Capture and samples
@@ -46,10 +51,18 @@
 //   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
 //     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
 //     playStep: [n], cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
-//     scenePending (-1 or the scene waiting for the bar), stutter (held), reduction (limiter dB),
+//     scenePending (-1 or the scene waiting for the bar), stutter (the REMIX armed or running), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
-//     samplesVersion, songVersion, params: [182] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
-//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN), tape: [256] (sometimes), tapeSecs }
+//     samplesVersion, songVersion, params: [185] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
+//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX),
+//     tape: [256] (sometimes), tapeSecs,
+//     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
+//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), gr: [n] the
+//       arbiter's dip now, dB >= 0, duck: [n] 'SUB' | 'PRESENCE' | null (the band it dips), role: [n] M.ROLES name
+//       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
+//       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
+//       dB under the signal), latency (samples) },
+//     remix: { state 'IDLE'|'ARMED'|'RUNNING'|'ENDING', mode (the one sounding; AUTO REMIX's pick) | null, target, progress 0..1 } }
 //
 // ============================================================================ M, for the screen
 // Everything model.js defines (tables, constructors, M.MANGLES, M.INSERT_TYPES, M.PARAMS ...), plus:
@@ -283,6 +296,8 @@ M.captureScene = () => {
   M.commit();
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
+M.remix = (mode, opts) => call('remix', mode == null ? ((M.song.remix && M.song.remix.mode) || 'STUTTER') : mode, opts || {});
+M.remixStop = now => call('remixStop', !!now);
 M.stutter = (on, len, mix) => call('stutter', !!on, len == null ? ((M.song.perform && M.song.perform.stutterLen) | 0) || 2 : len, mix == null ? 100 : mix);
 M.recordLane = (t, value) => { // a control moved while recording writes the track's lane
   const tr = M.song.tracks[t]; if (!T.playing || !T.rec || T.mode !== 'PATTERN') return;

@@ -87,7 +87,8 @@ add_library(s88_engine STATIC
   src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
-  src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp)
+  src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
+  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp)
 target_compile_features(s88_engine PUBLIC cxx_std_17)
 if(MSVC)
   target_compile_options(s88_engine PRIVATE /W4)
@@ -153,3 +154,20 @@ foreach(fmt VST3 AU Standalone)
       VERBATIM)
   endif()
 endforeach()
+
+# MXA-88 and DSP-88 rev B: the arbiter, the master, the reverbs and the REMIX, by the numbers
+add_executable(s88mix tests/s88mix.cpp)
+target_link_libraries(s88mix PRIVATE s88_engine)
+target_compile_definitions(s88mix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88mix COMMAND s88mix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# Golden renders: every preset and demo song, hashed (S88_UPDATE_GOLDEN=1 build/s88golden rewrites tests/golden)
+add_executable(s88golden tests/s88golden.cpp)
+target_link_libraries(s88golden PRIVATE s88_engine)
+target_compile_definitions(s88golden PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
+add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88measure ui [seconds]
+add_executable(s88measure tools/mix_measure.cpp)
+target_link_libraries(s88measure PRIVATE s88_engine)
+target_compile_definitions(s88measure PRIVATE S88_MIX_STATUS)

@@ -43,6 +43,15 @@ void Engine::runCommand(const Command& c) {
     case Command::LaunchScene: launchScene(c.a, c.pats, c.c, c.b); break;
     case Command::Ramp: ramp(c.a, c.x, c.b); break;
     case Command::Stutter: stutter(c.a != 0, c.b, c.x); break;
+    case Command::Remix: {
+        RemixOpts o;
+        o.mode = c.a; o.length = c.b; o.quant = c.c; o.mix = c.x;
+        o.target = (c.d & 0xFF) - 1; o.hold = (c.d >> 8) & 1; o.slice = (c.d >> 12) & 15; o.curve = (c.d >> 16) & 15;
+        o.seed = c.u;
+        remixer.trigger(o);
+        break;
+    }
+    case Command::RemixStop: remixStop(c.a != 0); break;
     case Command::ClearLive: clearLive(); break;
     }
 }
@@ -79,16 +88,50 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     float* sl[numFx];
     float* sr2[numFx];
     for (int k = 0; k < numFx; ++k) { sl[k] = &sendBuf[size_t(k * 2 * maxBlock)]; sr2[k] = sl[k] + maxBlock; }
+    // ---- MXA-88 hook: every track's insert, then the arbiter across the tracks (Mix.cpp), then the strips
+    float* aL[numTracks];
+    float* aR[numTracks];
+    float aGain[numTracks], aDrive[numTracks], aRes[numTracks];
+    bool aMuted[numTracks];
+    for (int t = 0; t < S.nTracks; ++t) {
+        const Track& tr = S.tracks[size_t(t)];
+        const TrackRt& rt = trk[size_t(t)];
+        aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
+        aR[t] = aL[t] + maxBlock;
+        inserts[t].process(tr.insert, aL[t], aR[t], n, clk, hash32(S.seed, uint32_t(t), 0x1A5u));
+        aMuted[t] = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
+        aGain[t] = aMuted[t] ? 0.f : clampf(tr.level, 0, 200) / 100;
+        aDrive[t] = rt.laneNow >= 0 && rt.laneDst == 3 ? float(rt.laneNow) : tr.patch.drive; // a lane sets it outright (Synth.cpp)
+        aRes[t] = rt.laneNow >= 0 && rt.laneDst == 2 ? float(rt.laneNow) : tr.patch.res;
+    }
+    arbiter.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix);
+    // ---- DSP-88 REMIX hook: the STUTTER parameter holds it; a track's remix comes before its strip
+    {
+        const bool hs = S.stutterOn >= 0.5f;
+        if (hs != hostStutter) {
+            hostStutter = hs;
+            if (hs) {
+                const RemixSettings& r = S.remix;
+                RemixOpts o;
+                o.mode = r.mode; o.length = r.length; o.quant = r.quant; o.target = r.target; o.slice = r.slice; o.curve = r.curve;
+                o.mix = r.mix / 100; o.seed = r.seed; o.hold = 1;
+                remixer.trigger(o);
+            } else remixer.release();
+        }
+        remixer.setSource(S.remix.target);
+        if (hostStutter) remixer.setMix(S.remix.mix / 100); // REMIX MIX automates a remix the parameter holds
+    }
+    const int rsrc = remixer.source();
+    if (rsrc >= 0 && rsrc < S.nTracks) remixer.process(aL[rsrc], aR[rsrc], n, clk);
     for (int t = 0; t < numTracks; ++t) {
         float* oL = trackOuts != nullptr ? trackOuts[t * 2] : nullptr;
         float* oR = trackOuts != nullptr ? trackOuts[t * 2 + 1] : nullptr;
         if (t >= S.nTracks) { if (oL) std::fill_n(oL, n, 0.f); if (oR) std::fill_n(oR, n, 0.f); continue; }
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
-        float* L = &trackBuf[size_t(t * 2 * maxBlock)];
-        float* R = L + maxBlock;
-        inserts[t].process(tr.insert, L, R, n, clk, hash32(S.seed, uint32_t(t), 0x1A5u));
-        const bool muted = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
+        float* L = aL[t];
+        float* R = aR[t];
+        const bool muted = aMuted[t];
         float sends[numFx];
         for (int k = 0; k < numFx; ++k)
             sends[k] = clampf(tr.sends[k] + (rt.laneNow >= 0 && rt.laneDst == 10 + k ? float(rt.laneNow - 64) : 0), 0, 100) / 100;
@@ -117,10 +160,10 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     }
     const float mg = S.master / 100 * 1.3f;
     for (int i = 0; i < n; ++i) { mainL[i] *= mg; mainR[i] *= mg; }
-    const bool son = stutOn || S.stutterOn >= 0.5f;
-    stut.process(mainL, mainR, n, son, stutOn ? stutLen : int(std::lround(S.stutterLen)), stutOn ? stutMix : 1.f, clk);
-    st.stutter = son;
-    limiter.process(mainL, mainR, n);
+    if (rsrc < 0 || rsrc >= S.nTracks) remixer.process(mainL, mainR, n, clk); // ---- DSP-88 REMIX hook: on the master
+    st.remix = remixer.status();
+    st.stutter = remixer.active();
+    master.process(mainL, mainR, n, S.mix, playing, st.mix); // ---- MXA-88 hook: the master section (Master.cpp)
 }
 
 void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
@@ -303,7 +346,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.posSteps = playing ? (mode == 1 ? std::fmod(pos16, loopLen) : pos16) : 0;
     st.bar = int(std::floor(st.posSteps / 16));
     st.resample = rs.state;
-    st.reduction = limiter.reductionDb();
+    st.reduction = st.mix.limiterGr;
     o = st;
     sBack = sLatest.exchange(sBack | 4, std::memory_order_acq_rel) & 3;
 }

@@ -306,6 +306,41 @@ std::string Studio::statusJson(bool withTape) const {
     o += "],\"scenePending\":"; num(s.scenePending);
     o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
     o += ",\"reduction\":"; num(s.reduction);
+    // ---- MXA-88 hook: the MIX page's arbiter and master meters; the REMIX
+    {
+        const MixStatus& m = s.mix;
+        o += ",\"mix\":{\"bands\":[";
+        for (int t = 0; t < nt; ++t) {
+            if (t) o += ',';
+            o += '[';
+            for (int b2 = 0; b2 < numBands; ++b2) { if (b2) o += ','; num(std::round(m.bands[t][b2] * 10) / 10); }
+            o += ']';
+        }
+        o += "],\"gr\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; num(std::round(m.gr[t] * 100) / 100); }
+        o += "],\"comp\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; num(std::round(m.comp[t] * 100) / 100); }
+        o += "],\"role\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; o += '"'; o += ROLE_NAMES[std::clamp(m.role[t], 0, ROLE_COUNT - 1)]; o += '"'; }
+        o += "],\"duck\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; o += m.duckBand[t] == BAND_SUB ? "\"SUB\"" : m.duckBand[t] == BAND_PRES ? "\"PRESENCE\"" : "null"; }
+        o += "],\"lufsM\":"; num(std::round(m.lufsM * 10) / 10);
+        o += ",\"lufsS\":"; num(std::round(m.lufsS * 10) / 10);
+        o += ",\"lufsI\":"; num(std::round(m.lufsI * 10) / 10);
+        o += ",\"truePeak\":"; num(std::round(m.truePeak * 10) / 10);
+        o += ",\"limiter\":"; num(std::round(m.limiterGr * 100) / 100);
+        o += ",\"glue\":["; num(std::round(m.glueGr[0] * 100) / 100); o += ','; num(std::round(m.glueGr[1] * 100) / 100); o += ','; num(std::round(m.glueGr[2] * 100) / 100);
+        o += "],\"tape\":"; num(std::round(m.tapeDb * 10) / 10);
+        o += ",\"latency\":"; num(eng->latencySamples());
+        o += "},\"remix\":{\"state\":\"";
+        static const char* const RS[4] = { "IDLE", "ARMED", "RUNNING", "ENDING" };
+        o += RS[std::clamp(s.remix.state, 0, 3)];
+        o += "\",\"mode\":";
+        if (s.remix.mode >= 0 && s.remix.mode < RM_COUNT) { o += '"'; o += REMIX_MODES[s.remix.mode]; o += '"'; } else o += "null";
+        o += ",\"target\":"; num(s.remix.target);
+        o += ",\"progress\":"; num(std::round(s.remix.progress * 1000) / 1000);
+        o += '}';
+    }
     o += ",\"speechNow\":{\"k\":";
     o += Json(std::string(s.speechK, strnlen(s.speechK, sizeof s.speechK))).dump();
     o += ",\"word\":";

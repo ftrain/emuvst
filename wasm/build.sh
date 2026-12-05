@@ -10,7 +10,7 @@ $EMCC -std=c++17 -O3 -fno-exceptions -DNDEBUG \
   $SRC/Json.cpp $SRC/Model.cpp $SRC/Samples.cpp $SRC/Fx.cpp $SRC/Engine.cpp $SRC/Studio.cpp \
   $SRC/Tables.cpp $SRC/Phonemes.cpp $SRC/Speech.cpp $SRC/Drums.cpp $SRC/Synth.cpp \
   $SRC/Harmony.cpp $SRC/Mangles.cpp $SRC/Insert.cpp $SRC/Sequencer.cpp $SRC/Live.cpp $SRC/Perform.cpp \
-  $SRC/Process.cpp $SRC/Commands.cpp $SRC/WasmApi.cpp \
+  $SRC/Process.cpp $SRC/Commands.cpp $SRC/Mix.cpp $SRC/Master.cpp $SRC/Reverb.cpp $SRC/Remix.cpp $SRC/WasmApi.cpp \
   --extern-post-js wasm/post.js -o ui/s88engine.js \
   -sMODULARIZE=1 -sEXPORT_NAME=S88Engine -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB \

@@ -176,11 +176,31 @@ struct Track {
     struct Base { float d[4] = {}, r[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0; };
     Base base[9]; // the patch, then the 8 pads
     float baseGlide = 0;
+    // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the arbiter on it, the role resolved
+    int role = 0, arbiter = 1, roleNow = 0;
 };
 
 struct Clip { int t = 0, bar = 0, p = 0, len = 1; };
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };
+
+// ---- MXA-88: song.mix, the mix arbiter and the master section (Mix.h, Master.h)
+struct MixSettings {
+    float arbiter = 50;      // 0..100: how hard the arbiter clears space (0 off)
+    float gain = 0;          // dB, -24..24: the song's trim into the master section (the leveller sets it)
+    int monoBass = 1;        // mono below monoHz on the master
+    float monoHz = 120;
+    int comp = 1;            // drive and resonance gain compensation per track
+    float glue = 30;         // 0..100: the three-band glue
+    float tape = 20;         // 0..100: tape saturation on the bus
+    int limiter = 1;         // the true-peak limiter
+    float ceiling = -1;      // dBTP
+    int bits = 16;           // the DAC: 16 is clean; 4..15 quantise (with TPDF dither and noise shaping when dither is on)
+    int dither = 1;
+};
+
+// ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
+struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
 
 struct Song {
     std::string name;
@@ -203,6 +223,8 @@ struct Song {
     std::vector<std::pair<int, double>> tempo; // the tempo map: from bar, bpm (SONG mode, when not synced to the host)
     double bpmAt(int bar) const { double b = bpm; for (const auto& t : tempo) { if (t.first <= bar) b = t.second; else break; } return b; }
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
+    MixSettings mix;             // ---- MXA-88
+    RemixSettings remix;         // ---- DSP-88 REMIX
 };
 
 // Reads a song in engine.js's JSON shape, filling in engine.js's defaults.
@@ -218,10 +240,12 @@ void migrateEcho(int& sync, int& div, float time, double bpm); // a v1 echo's di
 bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef& out); // Mangles.cpp
 
 
-// Host parameters that map into the song: per track (8 x 11), then MASTER, RETURN A-C, STUTTER, STUTTER LEN: 94.
+// Host parameters that map into the song: per track (16 x 11), then MASTER, RETURN A-C, STUTTER, STUTTER LEN, then
+// (appended, so the numbering above holds) REMIX MODE, REMIX LEN, REMIX MIX: 185. STUTTER holds the REMIX.
 enum TrackParam { TP_LEVEL, TP_PAN, TP_CUTOFF, TP_RES, TP_DRIVE, TP_ENV, TP_DECAY, TP_AGE, TP_SENDA, TP_SENDB, TP_SENDC, TP_COUNT };
 constexpr int P_MASTER = numTracks * TP_COUNT, P_RETURN = P_MASTER + 1, P_STUTTER = P_RETURN + numFx, P_STUTTER_LEN = P_STUTTER + 1;
-constexpr int numParams = P_STUTTER_LEN + 1;
+constexpr int P_REMIX_MODE = P_STUTTER_LEN + 1, P_REMIX_LEN = P_REMIX_MODE + 1, P_REMIX_MIX = P_REMIX_LEN + 1;
+constexpr int numParams = P_REMIX_MIX + 1;
 // Perform-only targets after the host parameters: a track's MUTE (ramp only; not automatable)
 constexpr int P_MUTE = numParams, numPerformTargets = numParams + numTracks;
 int paramIndex(const std::string& id); // "t1_level" .. "stutterLen", "t3_mute"; -1 if unknown

@@ -126,6 +126,18 @@ M.mangle = (type, o, drums) => { const t = M.MANGLES.find(m => m.name === type);
 // Perform: smoothing for ramps, and the stutter's lengths
 M.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
 M.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
+// DSP-88 REMIX (src/stellate88/Remix.h): the old STUTTER grown up. song.remix is what the REMIX button (and the STUTTER
+// parameter, held) does; the bridge's remix(mode, opts) can override any of it. The JSON stores names (an index loads too).
+M.REMIX_MODES = ['STUTTER', 'SLOWDOWN', 'SPEED UP', 'HALF TIME', 'DOUBLE TIME', 'REVERSE', 'SHUFFLE', 'SCRATCH', 'GATE', 'BUILD',
+  'ECHO OUT', 'FILTER DROP', 'AUTO REMIX'];
+M.REMIX_LENGTHS = ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
+M.REMIX_QUANTS = ['NOW', '1/16', 'BEAT', 'BAR'];          // when it starts (and, held, when it ends)
+M.REMIX_SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32']; // STUTTER's slice (SHRINK: 1/4 -> 1/32 over the length); SHUFFLE: 1/8 or 1/16
+M.REMIX_CURVES = ['LIN', 'EXP'];                           // SLOWDOWN and SPEED UP
+M.REMIX_DEFAULTS = () => ({ mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1, slice: 'SHRINK', curve: 'EXP' });
+// MXA-88, the mix arbiter, and the master section (src/stellate88/Mix.h, Master.h): song.mix, all on at gentle settings
+M.ROLES = ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER']; // track.role (AUTO: from the mode, name and notes)
+M.MIX_DEFAULTS = () => ({ arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 });
 // Host parameters (what Ableton automates), by index: per track slot (16 x 11), then the master's; after them the
 // perform-only targets (each slot's MUTE). key: where it lives in the song (track / patch / sends / song / perform).
 M.TRACK_PARAMS = [
@@ -140,11 +152,16 @@ for (let t = 0; t < 16; ++t) M.TRACK_PARAMS.forEach(q => M.PARAMS.push({ id: 't'
 M.PARAMS.push({ id: 'master', name: 'MASTER', min: 0, max: 100, def: 85, at: ['master'] });
 for (let k = 0; k < 3; ++k) M.PARAMS.push({ id: 'return' + 'ABC'[k], name: 'RETURN ' + 'ABC'[k], min: 0, max: 100, def: 0, at: ['fx', k, 'ret'] });
 M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['perform', 'stutter'] }, { id: 'stutterLen', name: 'STUTTER LEN', min: 0, max: 4, def: 2, at: ['perform', 'stutterLen'] });
-M.NUM_PARAMS = M.PARAMS.length; // 182
+// appended (the numbering above holds): the REMIX's mode and length (indexes into the lists; song.remix keeps the names), its mix
+M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: 12, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
+  { id: 'remixLen', name: 'REMIX LEN', min: 0, max: 5, def: 2, at: ['remix', 'length'], list: M.REMIX_LENGTHS },
+  { id: 'remixMix', name: 'REMIX MIX', min: 0, max: 100, def: 100, at: ['remix', 'mix'] });
+M.NUM_PARAMS = M.PARAMS.length; // 185
 for (let t = 0; t < 16; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
 // by id ('t3_cutoff', 'master'), or by track and key as the perform page names them (t -1: the master's)
 const PERFORM_KEYS = { LEVEL: 'level', PAN: 'pan', CUTOFF: 'cutoff', RES: 'res', DRIVE: 'drive', ENV: 'env', DECAY: 'decay', AGE: 'age', SENDA: 'sendA', SENDB: 'sendB', SENDC: 'sendC', MUTE: 'mute',
-  MASTER: 'master', RETURNA: 'returnA', RETURNB: 'returnB', RETURNC: 'returnC', STUTTER: 'stutter', STUTTERLEN: 'stutterLen' };
+  MASTER: 'master', RETURNA: 'returnA', RETURNB: 'returnB', RETURNC: 'returnC', STUTTER: 'stutter', STUTTERLEN: 'stutterLen',
+  REMIXMODE: 'remixMode', REMIXLEN: 'remixLen', REMIXMIX: 'remixMix' };
 M.paramIndex = (a, key) => {
   if (typeof a === 'string') return M.PARAMS.findIndex(q => q.id === a);
   const k = PERFORM_KEYS[String(key).toUpperCase().replace(/[^A-Z]/g, '')] || key;
@@ -152,10 +169,12 @@ M.paramIndex = (a, key) => {
 };
 // a parameter's value in a song, and setting it (in place)
 M.paramGet = (song, i) => { const q = M.PARAMS[i]; let o = q.track != null ? song.tracks[q.track] : song; if (!o) return q.def;
-  for (const k of q.at) { if (o == null) return q.def; o = o[k]; } return o == null ? q.def : o; };
+  for (const k of q.at) { if (o == null) return q.def; o = o[k]; }
+  if (q.list && typeof o === 'string') { const i = q.list.indexOf(o); return i < 0 ? q.def : i; }
+  return o == null ? q.def : o; };
 M.paramSet = (song, i, v) => { const q = M.PARAMS[i]; let o = q.track != null ? song.tracks[q.track] : song; if (!o) return;
   for (let k = 0; k < q.at.length - 1; ++k) { if (o[q.at[k]] == null) o[q.at[k]] = typeof q.at[k + 1] === 'number' ? [] : {}; o = o[q.at[k]]; }
-  o[q.at[q.at.length - 1]] = v; };
+  o[q.at[q.at.length - 1]] = q.list ? q.list[Math.max(0, Math.min(q.list.length - 1, Math.round(v)))] : v; };
 M.SCALES = {
   MAJOR: [0, 2, 4, 5, 7, 9, 11], MINOR: [0, 2, 3, 5, 7, 8, 10], DORIAN: [0, 2, 3, 5, 7, 9, 10], PHRYGIAN: [0, 1, 3, 5, 7, 8, 10],
   LYDIAN: [0, 2, 4, 6, 7, 9, 11], MIXOLYDIAN: [0, 2, 4, 5, 7, 9, 10], 'HARMONIC MIN': [0, 2, 3, 5, 7, 8, 11], 'PENTA MAJOR': [0, 2, 4, 7, 9],
@@ -380,10 +399,11 @@ M.newPattern = (name, len = 16) => M.pattern(name, len, []);
 M.COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
 M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i % 8], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
   sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: Math.min(16, i + 1),
-  insert: M.insert(), mangles: [], decay: 50 }, o);
+  insert: M.insert(), mangles: [], decay: 50, role: 'AUTO', arbiter: 1 }, o);
 M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 // Song defaults for version 2 (section 1 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong()
-M.SONG_DEFAULTS = () => ({ v: 2, prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 });
+M.SONG_DEFAULTS = () => ({ v: 2, prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1,
+  mix: M.MIX_DEFAULTS(), remix: M.REMIX_DEFAULTS() });
 M.initSong = (n = 8) => Object.assign({ name: 'NEW SONG', id: M.newId(), bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
   tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)), clips: [], loop: [0, 8], scenes: [],
   fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0 }] },

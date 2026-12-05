@@ -8,6 +8,9 @@
 #pragma once
 #include "Fx.h"
 #include "Insert.h"
+#include "Master.h"
+#include "Mix.h"
+#include "Remix.h"
 #include "Mangles.h"
 #include "Model.h"
 #include "Samples.h"
@@ -56,8 +59,11 @@ struct Command {
         Ramp,         // a: perform target (paramIndex), b: smoothing (SMOOTH_NAMES, -1 the song's), x: value
         Stutter,      // a: on, b: length (STUTTER_STEPS index), x: mix 0..1
         ClearLive,    // every live note, the ARPs' held notes and latches
+        Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16, u: seed
+        RemixStop,    // a: 1 now, 0 at the next grid point (a held remix)
     } type = Play;
-    int a = 0, b = 0, c = 0;
+    int a = 0, b = 0, c = 0, d = 0;
+    uint32_t u = 0;
     float x = 0;
     float* buf = nullptr;
     size_t cap = 0;
@@ -85,8 +91,10 @@ struct Status {
     int speechT = -1;
     int resample = 0; // 0 idle, 1 armed (waiting for the bar), 2 recording
     float reduction = 0;
-    bool stutter = false;
+    bool stutter = false;  // the REMIX is armed or running
+    RemixStatus remix;     // ---- DSP-88 REMIX
     int scenePending = -1; // a scene launched, waiting for the bar
+    MixStatus mix;         // ---- MXA-88: the arbiter per track, the master's meters (Mix.h)
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -105,6 +113,7 @@ public:
     bool popRecord(RecordEvent& e) { return records.pop(e); }
     Status status() const; // a copy of the last block's status (not for the audio thread)
     double sampleRate() const { return sr; }
+    int latencySamples() const { return master.latency(); } // ---- MXA-88: the limiter's lookahead (report it to the host)
 
     // resample handshake: when finished, the message thread takes the buffer
     bool resampleDone(size_t& len, int& track);
@@ -142,7 +151,9 @@ public:
     void queuePattern(int t, int p);
     void launchScene(int i, const int8_t* pats, int setMask, int mutesBefore);
     void ramp(int target, float value, int smooth);
-    void stutter(bool on, int len, float mix) { stutOn = on; stutLen = len; stutMix = mix; }
+    void stutter(bool on, int len, float mix); // the old STUTTER: a held REMIX STUTTER, len a STUTTER_STEPS index
+    void remixStart(const RemixOpts& o) { remixer.trigger(o); }
+    void remixStop(bool now) { if (now) remixer.stop(); else remixer.release(); }
     void clearLive();
     std::vector<NoteLogEntry>* noteLog = nullptr; // tests: reserve() it first; the engine stops at capacity
     void setMode(int m) { mode = m; }
@@ -238,14 +249,13 @@ private:
     std::vector<float> fxOut;     // 2 * maxBlock
     std::vector<float> recMono;   // maxBlock
     FxSlotProc fx[numFx];
-    Limiter limiter;
+    Arbiter arbiter; // ---- MXA-88 (Mix.h, Master.h)
+    Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks];
     TrackStrip strips[numTracks];
-    Stutter stut;
-    bool stutOn = false;
-    int stutLen = 2;
-    float stutMix = 1;
+    Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
+    bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)
 
     // live notes: delayed and generated events, in samples
     struct LiveEv { uint64_t at; uint8_t type; int8_t t; uint8_t note, vel, flags; };

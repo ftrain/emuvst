@@ -1,0 +1,291 @@
+#include "Remix.h"
+#include "Mangles.h"
+#include <algorithm>
+#include <cmath>
+
+namespace s88 {
+
+const char* const REMIX_MODES[RM_COUNT] = { "STUTTER", "SLOWDOWN", "SPEED UP", "HALF TIME", "DOUBLE TIME", "REVERSE", "SHUFFLE",
+                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "AUTO REMIX" };
+const char* const REMIX_LENGTHS[numRemixLen] = { "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
+const double REMIX_LEN16[numRemixLen] = { 4, 8, 16, 32, 64, 128 };
+const char* const REMIX_QUANTS[numRemixQuant] = { "NOW", "1/16", "BEAT", "BAR" };
+const char* const REMIX_SLICES[numRemixSlice] = { "SHRINK", "1/4", "1/8", "1/16", "1/32" };
+const char* const REMIX_CURVES[numRemixCurve] = { "LIN", "EXP" };
+
+int remixIndex(const char* const* names, int n, const std::string& s, int fallback) {
+    for (int i = 0; i < n; ++i) if (s == names[i]) return i;
+    return fallback;
+}
+
+namespace {
+constexpr double QUANT16[numRemixQuant] = { 0, 1, 4, 16 };
+constexpr double SLICE16[numRemixSlice] = { 0, 4, 2, 1, 0.5 };
+const double E5 = std::exp(-5.0);
+inline double slowCurve(double x, int curve) { return curve == 0 ? 1 - x : (std::exp(-5 * x) - E5) / (1 - E5); } // the speed, 1 -> 0
+inline double fastCurve(double x, int curve) { return curve == 0 ? x : 1 - slowCurve(x, 1); }                     // 0 -> 1
+} // namespace
+
+void Remix::prepare(double rate) {
+    sr = rate;
+    for (auto& b : buf) b.assign(size_t(sr * 20), 0.f);
+    for (auto& e : echo) e.assign(size_t(sr * 1.2), 0.f);
+    wTotal = 0;
+    ew = 0;
+    state = 0;
+    pendingStart = pendingRelease = pendingStop = false;
+    g = 0;
+    fadeStep = 1 / std::max(1.0, sr * 0.003);
+    st = RemixStatus();
+}
+
+void Remix::trigger(const RemixOpts& o) {
+    pendingOpts = o;
+    pendingOpts.mode = std::clamp(o.mode, 0, RM_COUNT - 1);
+    pendingOpts.length = std::clamp(o.length, 0, numRemixLen - 1);
+    pendingOpts.quant = std::clamp(o.quant, 0, numRemixQuant - 1);
+    pendingOpts.slice = std::clamp(o.slice, 0, numRemixSlice - 1);
+    pendingOpts.curve = std::clamp(o.curve, 0, numRemixCurve - 1);
+    pendingOpts.mix = clampf(o.mix, 0, 1);
+    pendingStart = true;
+    pendingRelease = pendingStop = false;
+}
+
+void Remix::release() { if (active()) pendingRelease = true; }
+void Remix::stop() { if (active()) { pendingStop = true; pendingStart = false; } }
+
+float Remix::ring(int c, double p) const {
+    const auto N = int64_t(buf[0].size());
+    p = std::clamp(p, double(wTotal - N + 4), double(wTotal - 3));
+    const double fl = std::floor(p);
+    const auto i = int64_t(fl);
+    const float f = float(p - fl);
+    const float* b = buf[c].data();
+    auto at = [&](int64_t k) { return b[((k % N) + N) % N]; };
+    const float xm = at(i - 1), x0 = at(i), x1 = at(i + 1), x2 = at(i + 2);
+    const float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2 * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
+    return ((c3 * f + c2) * f + c1) * f + x0;
+}
+
+void Remix::startChunk(double start16, int k, double s16) {
+    ch.start16 = start16;
+    ch.anchor = double(wTotal);
+    const bool hold = opts.hold != 0;
+    const double total = hold ? 1e12 : runLen16;
+    const double left = total - (start16 - startAt);
+    if (opts.mode != RM_AUTO) {
+        ch.mode = opts.mode;
+        ch.len16 = left;
+        ch.curve16 = hold ? 16 : runLen16;
+    } else { // a bar (or a beat, when the whole is under a bar) each; sometimes two halves; a fill to end on
+        const uint32_t h = hash32(opts.seed, uint32_t(k), 0xA070u);
+        double len = runLen16 < 16 && !hold ? 4 : (left >= 16 && hash01(h) < 0.3 ? 8 : 16);
+        len = std::min(len, left);
+        const bool last = !hold && left - len < 1e-9;
+        static const int body[] = { RM_STUTTER, RM_REVERSE, RM_SHUFFLE, RM_GATE, RM_SCRATCH, RM_HALF, RM_DOUBLE, RM_FILTERDROP };
+        static const int fills[] = { RM_BUILD, RM_SLOWDOWN, RM_ECHOOUT, RM_STUTTER };
+        int m;
+        int guard = 0;
+        do {
+            const uint32_t r = hash32(h, uint32_t(guard++));
+            m = last && len >= 4 ? fills[r % 4] : body[r % 8];
+        } while (m == lastAutoMode && guard < 8);
+        lastAutoMode = m;
+        ch.mode = m;
+        ch.len16 = len;
+        ch.curve16 = len;
+    }
+    // the mode's own set-up
+    const uint32_t seed = opts.mode == RM_AUTO ? hash32(opts.seed, uint32_t(k)) : opts.seed;
+    if (ch.mode == RM_SHUFFLE) {
+        const int nS = opts.slice == 2 ? 8 : 16;
+        for (int i = 0; i < nS; ++i) perm[i] = i;
+        for (int i = nS - 1; i > 0; --i) { const int j = int(hash32(seed, uint32_t(i), 0x5Fu) % uint32_t(i + 1)); std::swap(perm[i], perm[j]); }
+        if (nS > 1 && perm[0] == 0) std::swap(perm[0], perm[1]); // it should not open as the bar did
+    }
+    if (ch.mode == RM_GATE) {
+        gateBits = (hash32(seed, 0x6A7Eu) & 0xFFFFu) | 0x1111u; // every beat's downbeat, and a seeded rest
+        gateEnv = 1;
+    }
+    if (ch.mode == RM_SLOWDOWN || ch.mode == RM_SPEEDUP) ch.read = ch.anchor - 1;
+    if (ch.mode == RM_BUILD || ch.mode == RM_FILTERDROP) { for (auto& c : svf) c[0] = c[1] = 0; coefN = 0; }
+    (void)s16;
+}
+
+double Remix::where(double e16, double s16, float& seam) const {
+    const double x = std::clamp(e16 / ch.curve16, 0.0, 1.0);
+    auto seamOf = [&](double idx, double size) {
+        const double F = std::min(sr * 0.0015, size / 4);
+        seam = float(std::clamp(std::min(idx, size - idx) / F, 0.0, 1.0));
+    };
+    seam = 1;
+    switch (ch.mode) {
+    case RM_STUTTER: case RM_BUILD: {
+        double size, local;
+        if (ch.mode == RM_BUILD) {
+            static const double S[4] = { 2, 1, 0.5, 0.25 }, AT[4] = { 0, 0.5, 0.75, 0.875 };
+            const int sg = x < 0.5 ? 0 : x < 0.75 ? 1 : x < 0.875 ? 2 : 3;
+            size = S[sg];
+            local = e16 - AT[sg] * ch.curve16;
+        } else if (opts.slice == 0) {
+            static const double S[4] = { 4, 2, 1, 0.5 };
+            const int sg = std::min(3, int(x * 4));
+            size = S[sg];
+            local = e16 - sg * ch.curve16 / 4;
+        } else { size = SLICE16[opts.slice]; local = e16; }
+        const double idx = std::fmod(std::max(0.0, local), size) * s16;
+        seamOf(idx, size * s16);
+        return ch.anchor - size * s16 + idx;
+    }
+    case RM_SLOWDOWN: case RM_SPEEDUP: return ch.read;
+    case RM_HALF: {
+        const double seg = std::min(16.0, ch.curve16), k = std::floor(e16 / seg), local = e16 - k * seg;
+        seamOf(local * s16, seg * s16);
+        return ch.anchor + k * seg * s16 + 0.5 * local * s16;
+    }
+    case RM_DOUBLE: {
+        const double k = std::floor(e16 / 4), sp = std::fmod(2 * (e16 - 4 * k), 4.0);
+        seamOf(sp * s16, 4 * s16);
+        return ch.anchor + (4 * k - 4 + sp) * s16;
+    }
+    case RM_REVERSE: {
+        const double W = ch.curve16 >= 16 ? 16 : 4, idx = std::fmod(e16, W) * s16;
+        seamOf(idx, W * s16);
+        return ch.anchor - 1 - idx;
+    }
+    case RM_SHUFFLE: {
+        const double gs = opts.slice == 2 ? 2 : 1;
+        const int nS = int(16 / gs), j = int(std::floor(e16 / gs)) % nS;
+        const double local = std::fmod(e16, gs);
+        seamOf(local * s16, gs * s16);
+        return ch.anchor + (perm[j] * gs + local - 16) * s16;
+    }
+    case RM_SCRATCH: {
+        const double ph = std::fmod(e16, 2.0) / 2, drift = std::fmod(e16, 8.0);
+        seamOf(drift * s16, 8 * s16);
+        return ch.anchor + (-4 + drift * 0.25 + 1.5 * (0.5 - 0.5 * std::cos(2 * PI * ph))) * s16;
+    }
+    default: return ch.anchor;
+    }
+}
+
+void Remix::process(float* L, float* R, int n, const Clock& clk) {
+    if (buf[0].empty()) return;
+    const auto N = int64_t(buf[0].size());
+    const double inc = std::max(1e-9, clk.inc16), s16 = 1 / inc;
+    const auto EN = echo[0].size();
+    const double echoD = std::min(3 * s16, double(EN) - 4);
+    for (int i = 0; i < n; ++i) {
+        const double pos = clk.pos16 + i * inc;
+        // commands, resolved on the grid
+        if (pendingStart) {
+            pendingStart = false;
+            opts = pendingOpts;
+            const double q = QUANT16[opts.quant];
+            startAt = q > 0 ? std::ceil(pos / q - 1e-9) * q : pos;
+            runLen16 = REMIX_LEN16[opts.length];
+            endAt = opts.hold ? 1e300 : startAt + runLen16;
+            if (state == 0) state = 1;
+            else restart = true; // a new remix over a running one: the old one plays on until the new one starts
+            lastAutoMode = -1;
+        }
+        if (pendingRelease) {
+            pendingRelease = false;
+            const double q = std::max(1.0, QUANT16[opts.quant]);
+            endAt = std::max(startAt + q, std::ceil(pos / q - 1e-9) * q);
+        }
+        if (pendingStop) { pendingStop = false; endAt = pos; restart = false; if (state == 1) state = 0; }
+        // the source into the ring
+        const int64_t wi = wTotal % N;
+        buf[0][size_t(wi)] = L[i];
+        buf[1][size_t(wi)] = R[i];
+        ++wTotal;
+        if ((state == 1 || restart) && pos >= startAt - 1e-9) { state = 2; restart = false; chunkIdx = 0; startChunk(startAt, 0, s16); }
+        if (state == 2 && pos >= endAt - 1e-9) state = 3;
+        if (state == 2 && pos - ch.start16 >= ch.len16 - 1e-9) startChunk(ch.start16 + ch.len16, ++chunkIdx, s16);
+        const bool on = state == 2 || state == 3;
+        const double e16 = on ? pos - ch.start16 : 0;
+        // the echo line is always fed, so a throw has the bars before it in flight
+        float ey[2];
+        const bool throwing = on && ch.mode == RM_ECHOOUT;
+        for (int c = 0; c < 2; ++c) {
+            const float* in = c ? R : L;
+            const double rp = double(ew) - echoD;
+            const double fl = std::floor(rp);
+            const float fr = float(rp - fl);
+            const auto a = size_t((int64_t(fl) % int64_t(EN) + int64_t(EN)) % int64_t(EN)), b = (a + 1) % EN;
+            const float y = echo[c][a] + (echo[c][b] - echo[c][a]) * fr;
+            echoLp[c] += (y - echoLp[c]) * 0.35f;
+            ey[c] = echoLp[c];
+            echo[c][ew] = (!throwing || e16 < 1 ? in[i] : 0.f) + (throwing ? ey[c] * 0.62f : 0.f);
+        }
+        if (++ew >= EN) ew = 0;
+        if (!on) { st.state = state; continue; }
+        // the remix's signal
+        float wet[2] = { L[i], R[i] };
+        const double x = std::clamp(e16 / ch.curve16, 0.0, 1.0);
+        switch (ch.mode) {
+        case RM_GATE: {
+            const int step = int(std::floor(e16)) & 15;
+            const float tg = (gateBits >> step) & 1 ? 1.f : 0.f;
+            gateEnv += (tg - gateEnv) * 0.03f;
+            wet[0] *= gateEnv; wet[1] *= gateEnv;
+            break;
+        }
+        case RM_ECHOOUT: wet[0] = ey[0]; wet[1] = ey[1]; break;
+        case RM_FILTERDROP: case RM_BUILD: {
+            if (ch.mode == RM_BUILD) {
+                float seam;
+                const double p = where(e16, s16, seam);
+                wet[0] = ring(0, p) * seam;
+                wet[1] = ring(1, p) * seam;
+            }
+            if (coefN-- <= 0) {
+                coefN = 16;
+                const double tri = x < 0.5 ? 2 * x : 2 - 2 * x;
+                const double hz = ch.mode == RM_BUILD ? 40 * std::pow(80.0, x) : 18000 * std::pow(220.0 / 18000, tri);
+                const double gg = std::tan(PI * std::min(hz, sr * 0.45) / sr), q = ch.mode == RM_BUILD ? 0.8 : 1.1;
+                fk = float(1 / q);
+                fa1 = float(1 / (1 + gg * (gg + 1 / q)));
+                fa2 = float(gg) * fa1;
+                fa3 = float(gg) * fa2;
+            }
+            const float lev = ch.mode == RM_BUILD ? std::pow(10.f, float(-9 + 9 * x) / 20) : 1.f;
+            for (int c = 0; c < 2; ++c) {
+                float* z = svf[c];
+                const float v3 = wet[c] - z[1], v1 = fa1 * z[0] + fa2 * v3, v2 = z[1] + fa2 * z[0] + fa3 * v3;
+                z[0] = 2 * v1 - z[0];
+                z[1] = 2 * v2 - z[1];
+                wet[c] = (ch.mode == RM_BUILD ? wet[c] - fk * v1 - v2 : v2) * lev;
+            }
+            break;
+        }
+        default: {
+            float seam;
+            const double p = where(e16, s16, seam);
+            wet[0] = ring(0, p) * seam;
+            wet[1] = ring(1, p) * seam;
+            if (ch.mode == RM_SLOWDOWN) ch.read += slowCurve(x, opts.curve);
+            if (ch.mode == RM_SPEEDUP) ch.read += fastCurve(x, opts.curve);
+            break;
+        }
+        }
+        // the crossfade: in over 3 ms from the grid, out over 3 ms from the grid
+        g = state == 2 ? std::min(1.0, g + fadeStep) : std::max(0.0, g - fadeStep);
+        const float k = float(g) * opts.mix;
+        L[i] += (wet[0] - L[i]) * k;
+        R[i] += (wet[1] - R[i]) * k;
+        if (state == 3 && g <= 0) state = restart ? 1 : 0;
+        st.state = state;
+        st.mode = ch.mode;
+        st.progress = float(opts.hold ? std::fmod(pos - startAt, 16.0) / 16 : std::clamp((pos - startAt) / runLen16, 0.0, 1.0));
+    }
+    for (auto& c : svf) for (auto& z : c) if (std::fabs(z) < 1e-20f) z = 0;
+    if (std::fabs(echoLp[0]) < 1e-20f) echoLp[0] = 0;
+    if (std::fabs(echoLp[1]) < 1e-20f) echoLp[1] = 0;
+    st.state = pendingStart ? std::max(st.state, 1) : state;
+    st.target = opts.target;
+    if (state == 0) st.mode = -1;
+}
+
+} // namespace s88

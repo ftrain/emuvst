@@ -33,8 +33,9 @@ void Engine::prepare(double rate, int block) {
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
     for (auto& f : inserts) f.prepare(sr);
-    stut.prepare(sr);
-    limiter.prepare(sr);
+    remixer.prepare(sr);
+    arbiter.prepare(sr); // ---- MXA-88
+    master.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
     tapePos = 0;
     tapeWrite = 0;
@@ -210,6 +211,19 @@ void Engine::noteOff(int t, int note) {
         // engine.js releases a MONO voice on any note-off; that cuts a held note when an earlier one ends
         if (v.note == note) release(v, false);
     }
+}
+
+void Engine::stutter(bool on, int len, float mix) {
+    if (!on) { remixer.release(); return; }
+    static const int SLICE[numStutterLen] = { 1, 2, 3, 4, 0 };
+    RemixOpts o;
+    o.mode = RM_STUTTER;
+    o.slice = SLICE[std::clamp(len, 0, numStutterLen - 1)];
+    o.quant = 1;
+    o.hold = 1;
+    o.mix = mix;
+    o.target = cur != nullptr ? cur->song.remix.target : -1;
+    remixer.trigger(o);
 }
 
 void Engine::allOff() { for (auto& v : voices) v.on = false; }

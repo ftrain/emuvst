@@ -165,6 +165,28 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         command(c);
         return true;
     }
+    // ---- DSP-88 REMIX: remix(mode, {length, quant, mix, target, seed, slice, curve, hold}) and remixStop(now)
+    if (cmd == "remix") {
+        const Json& r = doc["remix"];
+        const Json& o = a[1];
+        auto pick = [&](const char* key, const char* const* names, int n, int def) {
+            const Json& v = o.has(key) ? o[key] : r[key];
+            return v.isNumber() ? std::clamp(v.integer(def), 0, n - 1) : remixIndex(names, n, v.str(""), def);
+        };
+        C c { C::Remix };
+        c.a = a[0].isNumber() ? std::clamp(I(0, 0), 0, RM_COUNT - 1) : a[0].isString() ? remixIndex(REMIX_MODES, RM_COUNT, a[0].str(), 0) : pick("mode", REMIX_MODES, RM_COUNT, 0);
+        c.b = pick("length", REMIX_LENGTHS, numRemixLen, 2);
+        c.c = pick("quant", REMIX_QUANTS, numRemixQuant, 2);
+        const double mx = o.has("mix") ? o["mix"].num(100) : r["mix"].num(100);
+        c.x = float(std::clamp(mx > 1 || !o.has("mix") ? mx / 100 : mx, 0.0, 1.0));
+        const int target = std::clamp((o.has("target") ? o["target"] : r["target"]).integer(-1), -1, numTracks - 1);
+        const int hold = (o.has("hold") ? o["hold"] : r["hold"]).integer(0) ? 1 : 0;
+        c.d = (target + 1) | hold << 8 | pick("slice", REMIX_SLICES, numRemixSlice, 0) << 12 | pick("curve", REMIX_CURVES, numRemixCurve, 1) << 16;
+        c.u = uint32_t((o.has("seed") ? o["seed"] : r["seed"]).integer(1));
+        command(c);
+        return true;
+    }
+    if (cmd == "remixStop") { C c { C::RemixStop, a[0].isNumber() || a[0].type() == Json::Type::Bool ? int(a[0].num(0) != 0) : 0 }; command(c); return true; }
     if (cmd == "stutter") { C c { C::Stutter, int(B(0)), I(1, 2) }; c.x = float(a[2].isNumber() ? D(2) : 1.0); if (c.x > 1) c.x /= 100; command(c); return true; }
     if (cmd == "bake") return bake(I(0), I(1))["notes"]; // the notes (a pass, or the mangles' cycle up to 64 steps)
     if (cmd == "mangles") { bool ok = false; return Json::parse(manglesTableJson(), &ok); }

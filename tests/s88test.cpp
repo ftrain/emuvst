@@ -313,15 +313,16 @@ int main() {
     };
     auto note = [](int s, int n, int l = 1, int v = 100) { Json x = Json::object(); x.set("s", s); x.set("n", n); x.set("l", l); x.set("v", v); return x; };
 
-    // the parameters: 16 slots x 11 + MASTER, RETURN A-C, STUTTER, STUTTER LEN
+    // the parameters: 16 slots x 11 + MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX
     {
-        bool ok = numParams == 182;
+        bool ok = numParams == 185;
         Json j = parsed(song);
         char id[32], nm[32];
         for (int i = 0; i < numParams && ok; ++i) {
             const ParamInfo p = paramInfo(i, id, nm);
             ok = paramIndex(p.id) == i;
-            const float v = std::round((p.min + (p.max - p.min) * 0.37f) * 100) / 100;
+            float v = std::round((p.min + (p.max - p.min) * 0.37f) * 100) / 100;
+            if (i == P_REMIX_MODE || i == P_REMIX_LEN) v = std::round(v); // a choice from a list
             paramToJson(j, i, v);
             if (i / TP_COUNT < 8 || i >= P_MASTER) ok = ok && std::fabs(paramFromJson(j, i) - v) < 0.01f;
             Song s = songFromJson(j);
@@ -330,7 +331,7 @@ int main() {
         }
         paramInfo(5, id, nm);
         std::printf("     %d host parameters; #5 is %s \"%s\"\n", numParams, id, nm);
-        check(ok, "182 host parameters round-trip through the song and its JSON by id");
+        check(ok, "185 host parameters round-trip through the song and its JSON by id");
     }
 
     // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
