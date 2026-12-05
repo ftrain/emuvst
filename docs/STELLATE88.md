@@ -21,6 +21,11 @@ upgrades every part:
 The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
 (section 7), so there is one engine. `ui/engine.js` is retired when the WebAssembly backend works.
 
+### The operating system
+
+The screen's system software is **Stellate DMAOS**, the Stellate Digital Musical Audio Operating System (Paul,
+2026-12-05). Today it is JavaScript drawing on a canvas (ui/os/), in a web view in the plugin and in a browser.
+
 ## 1. The song (JSON, version 2)
 
 `ui/model.js` holds the constructors and defaults; `src/stellate88/Model.cpp` reads the same JSON
