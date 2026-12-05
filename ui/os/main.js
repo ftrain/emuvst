@@ -227,7 +227,7 @@ cv.addEventListener('drop', async e => {
   e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return;
   const u = new Uint8Array(await f.arrayBuffer());
   if (/\.png$/i.test(f.name)) { if (await L.loadPNG(u)) { D.normalize(M.song); V.commit(); V.resetHistory(); K.say('Opened ' + M.song.name); } else K.say('That PNG has no song in it'); }
-  else if (M.importSample) { const i = await M.importSample(u.buffer, f.name); if (i >= 0) { U.sample.sel = i; V.go('sample'); K.say('Imported ' + f.name); } else K.say("Couldn't read that file"); }
+  else if (M.importSample) { const i = await M.importSample(u.buffer, f.name); if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; V.go('sample'); K.say('Imported ' + f.name); } else K.say("Couldn't read that file"); }
 });
 const QW = 'awsedftgyhujkolp';
 const keyNote = new Map();

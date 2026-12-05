@@ -45,13 +45,21 @@ D.FX_PARAMS = Object.assign({ 'TAPE ECHO': ['TIME', 'FEEDBACK', 'WOW', 'TONE'], 
 for (const t of D.FX_TYPES) if (!D.FX_PARAMS[t]) D.FX_PARAMS[t] = ['P1', 'P2', 'P3', 'P4'];
 D.ECHO_SYNC = pref('ECHO_SYNC', ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'], v => v.length >= 9);
 D.SYNCED_FX = ['ECHO', 'PING-PONG', 'TAPE ECHO'];
-D.INSERTS = pref('INSERT_TYPES', ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN']);
-D.INSERT_PARAMS = pref('INSERT_PARAMS', {
-  OFF: [], 'TRANCE GATE': ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], CHOPPER: ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], FILTER: ['TYPE', 'FREQ', 'RES', 'LFO RATE'],
-  DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'], CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], AUTOPAN: ['RATE', 'DEPTH', 'SHAPE', 'PHASE'],
-});
-D.INSERT_TIP = { OFF: 'No insert on this track', 'TRANCE GATE': 'Trance gate: a 16-step gate synced to the tempo', CHOPPER: 'Chopper: replays, reverses or skips synced slices at random',
+// inserts: the engine's table is objects {name, params: [{id, label, min, max, def, list}], help, steps, modes}
+D.INSERT_DEFS = (M.INSERT_TYPES && typeof M.INSERT_TYPES[0] === 'object') ? M.INSERT_TYPES : ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN'].map(name => ({ name,
+  params: ({ OFF: [], 'TRANCE GATE': ['RATE', 'DEPTH', 'SMOOTH', 'SWING'], CHOPPER: ['SLICE', 'CHANCE', 'REVERSE', 'PITCH DOWN'], FILTER: ['FREQ', 'RES', 'SWEEP', 'RATE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'], CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], AUTOPAN: ['RATE', 'DEPTH', 'SHAPE', 'PHASE'] }[name]).map(l => ({ id: l.toLowerCase(), label: l, min: 0, max: 100, def: 50 })) }));
+D.INSERTS = D.INSERT_DEFS.map(t => t.name);
+D.insertDef = name => D.INSERT_DEFS.find(t => t.name === name) || D.INSERT_DEFS[0];
+D.INSERT_PARAMS = {}; for (const t of D.INSERT_DEFS) D.INSERT_PARAMS[t.name] = (t.params || []).map(q => q.label);
+D.FX_SYNC = M.FX_SYNC || { ECHO: 'ECHO', 'PING-PONG': 'ECHO', 'TAPE ECHO': 'ECHO', ENSEMBLE: 'RATE', FLANGER: 'RATE', PHASER: 'RATE' };
+D.RATE_SYNC = M.RATE_SYNC || ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32'];
+// a table from model.js as names, whatever its entries are
+D.names = list => (list || []).map(x => x == null ? '' : typeof x === 'object' ? String(x.name || x.label || x.id || '') : String(x));
+// help sentences in sentence case (the engine's tables write them in capitals): labels are CAPS, help is a sentence
+D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|303|808|909|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
+D.INSERT_TIP_0 = { OFF: 'No insert on this track', 'TRANCE GATE': 'Trance gate: a 16-step gate synced to the tempo', CHOPPER: 'Chopper: replays, reverses or skips synced slices at random',
   FILTER: 'A resonant filter swept by a synced LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan, synced' };
+D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSERT_TIP_0[t.name] || D.sentence(t.help) || t.name;
 D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
 D.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
 D.SMOOTH_TIP = ['Jump: changes land at once', 'Step: lands on the next 16th, in steps', 'Glides over a beat', 'Glides over one bar', 'Glides over two bars', 'Glides over four bars'];
@@ -99,7 +107,7 @@ D.MANGLE_DEFS = [
   for (const e of list) {
     const type = e.type || e.name; if (!type) continue;
     let d = D.MANGLE_DEFS.find(x => x.type === type);
-    if (!d) { d = { type, kind: e.kind || 'rew', modes: e.modes || ALL, tip: e.tip || e.about || type, p: [] }; D.MANGLE_DEFS.push(d); }
+    if (!d) { d = { type, kind: e.kind || 'rew', modes: e.modes || ALL, tip: D.sentence(e.tip || e.help || e.about || type), p: [] }; D.MANGLE_DEFS.push(d); }
     if (e.modes) d.modes = e.modes.map(m => typeof m === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[m] : m).filter(m => m != null);
     if (e.kind) d.kind = e.kind;
     const ps = e.p || e.params;
@@ -112,13 +120,35 @@ D.MANGLE_DEFS = [
       d.p = [[tk, tk.toUpperCase(), 't', 0, 0, e.text.def]].concat(d.p.filter(p => p[0] !== tk));
       d.textDrums = e.text.drums;
     }
-    if (e.help) d.tip = e.help;
+    if (e.help && !d.tip) d.tip = D.sentence(e.help);
   }
 })();
 D.mangleDef = type => D.MANGLE_DEFS.find(d => d.type === type);
 D.manglesFor = mode => D.MANGLE_DEFS.filter(d => d.modes.includes(mode === 2 ? 1 : mode));
 D.optsOf = a => a === 'DIVS' ? D.DIVS : a === 'CHORDS' ? (M.CHORDS || ['NOTE', 'TRIAD', 'SEVENTH']) : a;
-D.newMangle = type => { const d = D.mangleDef(type), p = {}; for (const [k, , , , , def] of d.p) p[k] = def; return { type, on: 1, p }; };
+D.newMangle = (type, drums) => { if (M.mangle) { const m = M.mangle(type, null, drums); if (m) return m; } const d = D.mangleDef(type), p = {}; for (const [k, , , , , def] of d.p) p[k] = def; if (drums && d.textDrums) p[d.p[0][0]] = d.textDrums; return { type, on: 1, p }; };
+
+// ======================================================================= the sample library, by instrument
+// A SAMPLE operator names its instrument (op.sample is the group's name; old songs keep a number).
+const CAT_ORDER = ['DRUM', 'PERC', 'KEYS', 'PIANO', 'GUITAR', 'BASS', 'STRINGS', 'BRASS', 'WIND', 'VOX', 'SYNTH', 'FOUND'];
+let groupsAt = -1, groupsCache = [];
+D.sampleGroups = () => {
+  const S = M.samples || [];
+  if (groupsAt === S.length && groupsCache.length) return groupsCache;
+  const by = new Map();
+  S.forEach((s, i) => { if (!s) return; const k = s.user ? s.name : (s.group || s.name); let g = by.get(k);
+    if (!g) { g = { group: k, cat: s.user ? 'USER' : (s.cat || 'FOUND'), zones: 0, lo: 127, hi: 0, first: i, best: i, user: !!s.user, idx: [] }; by.set(k, g); }
+    g.zones++; g.idx.push(i); if (s.lo != null) { g.lo = Math.min(g.lo, s.lo); g.hi = Math.max(g.hi, s.hi); } else { g.lo = Math.min(g.lo, s.root || 60); g.hi = Math.max(g.hi, s.root || 60); }
+    if (Math.abs((S[i].root || 60) - 60) < Math.abs((S[g.best].root || 60) - 60) && (S[i].rr || 1) === 1) g.best = i; });
+  groupsCache = [...by.values()]; groupsAt = S.length; return groupsCache;
+};
+D.sampleCats = () => { const have = new Set(D.sampleGroups().map(g => g.cat)); return CAT_ORDER.filter(c => have.has(c)).concat([...have].filter(c => !CAT_ORDER.includes(c) && c !== 'USER').sort(), ['USER']); };
+D.groupOf = op => { const gs = D.sampleGroups(); if (op == null) return null; const v = typeof op === 'object' ? op.sample : op;
+  if (typeof v === 'string') return gs.find(g => g.group === v) || gs.find(g => (M.samples[g.first] || {}).name === v) || null;
+  const s = M.samples[v | 0]; if (!s) return null; return gs.find(g => g.idx.includes(v | 0)) || null; };
+D.sampleLabel = op => { const g = D.groupOf(op); return g ? g.group : (typeof (op && op.sample) === 'string' ? op.sample : 'NONE'); };
+D.sampleValue = g => g.user ? g.first : g.group; // what a SAMPLE operator stores: the group's name (a user sample: its index)
+D.keyRange = g => g.zones > 1 || g.lo !== g.hi ? M.noteName(g.lo) + '–' + M.noteName(g.hi) : M.noteName(g.lo);
 
 // ======================================================================= op / patch helpers
 D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };

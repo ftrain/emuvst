@@ -89,6 +89,7 @@ K.cursor = () => {
 // Draws s inside the box; if it does not fit, records it in K.lint and cuts it with an ellipsis.
 K.label = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
   s = String(s); const need = G.tw(s, f);
+  if (s.includes('[object')) K.lint.set(id + ':obj', { id, text: s, need: 0, have: 0 });
   if (need > w + 0.01) { K.lint.set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w) }); s = G.fit(s, w, f); }
   const tw = G.tw(s, f);
   const tx = align === 'center' ? x + (w - tw) / 2 : align === 'right' ? x + w - tw : x;
@@ -204,12 +205,13 @@ K.pick = (id, x, y, w, h, o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0;
   if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, o.lc || 'ink');
   const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id), open = K.menu && K.menu.id === id;
-  const it = o.opts[v]; const lab = it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label;
+  const it = o.opts[v]; let lab = it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label;
   G.bevel(bx, y, bw, h, !open, open ? 'select' : hv ? 'g13' : 'g12', 'white', 'g6');
   G.frame(bx - 1, y - 1, bw + 2, h + 2, hv || open ? 'ink' : 'g5');
   let tx = bx + 5;
   if (it && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
-  K.label(id, tx, y + h / 2, bx + bw - 14 - tx, lab, open ? 'white' : (o.ink || 'ink'));
+  let lf = 'ui'; if (o.short && G.tw(lab, 'ui') > bx + bw - 14 - tx) { lab = G.tw(lab, 'small') <= bx + bw - 14 - tx ? lab : o.short(v); lf = 'small'; }
+  K.label(id, tx, y + h / 2, bx + bw - 14 - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
   G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
   const set = i => { if (i !== o.get()) o.set(i); };
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || o.label, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length,
@@ -307,6 +309,23 @@ K.knob = (id, x, y, w, h, o) => {
   return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'slider', get: o.get,
     move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * range / 120 * (K.mouse.shift ? 0.2 : 1); const k = Math.trunc(d.acc); if (k) { d.acc -= k; o.set(clamp(o.get() + k, o.min, o.max)); } },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round(range / 64)), o.min, o.max)),
+    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
+};
+
+// a small knob with a letter under it (the value is in its tooltip): sends, pan
+K.miniKnob = (id, x, y, w, h, o) => {
+  const v = o.get(), hv = K.isHover(id) || K.isDrag(id), f = clamp((v - o.min) / (o.max - o.min), 0, 1);
+  const r = Math.max(4, Math.min(w, h - 10) / 2 - 3), cx = x + w / 2, cy = y + 2 + r + 1;
+  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, a = a0 + (a1 - a0) * f;
+  G.ring(cx, cy, r + 1.5, 'well', 3, a0, a1);
+  G.ring(cx, cy, r + 1.5, o.col || 'select', 3, o.min < 0 ? Math.PI * 1.5 : a0, a);
+  G.disc(cx, cy, r - 1, hv ? 'white' : 'g12'); G.ring(cx, cy, r - 1, 'ink', 1);
+  G.line(cx, cy, cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2), 'ink', 1.5);
+  K.label(id + '.l', x, y + h - 4, w, o.label, 'ink', 'small', 'center');
+  const range = o.max - o.min;
+  return K.region(x, y, w, h, { id, cursor: 'ns', tip: (o.tip || o.label) + ': ' + (o.fmt ? o.fmt(v) : v) + '. Drag up or down; double-click resets', kind: 'slider', get: o.get,
+    move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * range / 100 * (K.mouse.shift ? 0.2 : 1); const k = Math.trunc(d.acc); if (k) { d.acc -= k; o.set(clamp(o.get() + k, o.min, o.max)); } },
+    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round(range / 50)), o.min, o.max)),
     dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
 };
 

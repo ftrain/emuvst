@@ -58,7 +58,7 @@ function draw(r) {
   K.label('pf.pl', gx, y + 9, labW - 4, 'PATTERN', 'g3', 'small');
   s.tracks.forEach((t, i) => {
     const x = gx + labW + i * cw, q = M.trackState && M.trackState[i] ? M.trackState[i].queued : -1;
-    K.pick('pf.pat' + i, x + 1, y, cw - 2, 18, { opts: t.patterns.map(p => p.name), get: () => t.cur, set: v => { M.queuePattern(i, v); }, tip: t.name + ': the pattern playing; a new one starts at the next bar' + (q >= 0 ? ' (one is waiting)' : ''), ink: q >= 0 ? 'recDk' : 'ink' });
+    K.pick('pf.pat' + i, x + 1, y, cw - 2, 18, { opts: t.patterns.map(p => p.name), short: v => String(v + 1), get: () => t.cur, set: v => { M.queuePattern(i, v); }, tip: t.name + ': the pattern playing; a new one starts at the next bar' + (q >= 0 ? ' (one is waiting)' : ''), ink: q >= 0 ? 'recDk' : 'ink' });
   });
   y += 24;
   // ---- the parameter matrix
@@ -115,35 +115,41 @@ function scenes(x, y, w, h) {
   const s = M.song, n = s.tracks.length;
   G.fill(x, y, w, 1, 'g6');
   K.label('pf.sc', x, y + 10, 70, 'SCENES', 'g3', 'head');
-  const tw = 118, th = h - 22, ty = y + 18;
-  const max = Math.floor((w - 70) / (tw + 6));
-  s.scenes.slice(0, max - 1).forEach((sc, k) => {
-    const tx = x + 70 + k * (tw + 6), on = s.curScene === k, hv = K.isHover('pf.scene' + k), col = sc.color ? (G.C[sc.color] ? sc.color : 'select') : 'select';
-    G.bevel(tx, ty, tw, th, !on, on ? col : hv ? 'g13' : 'g12', 'white', 'g5'); G.frame(tx - 1, ty - 1, tw + 2, th + 2, on ? 'white' : 'ink');
-    K.elide('pf.scn' + k, tx + 6, ty + 10, tw - 30, sc.name, on ? 'white' : 'ink');
-    // what it does: a cell a track, lit if on, with the pattern's name
-    const mw = (tw - 12) / n, my = ty + 22, mh = th - 30;
-    for (let t = 0; t < n; ++t) {
-      const lit = sc.on ? sc.on[t] : 1, tr = s.tracks[t], pat = tr && tr.patterns[sc.pats ? sc.pats[t] : 0];
-      G.fill(tx + 6 + t * mw, my, mw - 1, mh, lit ? G.TRACK[t % 8] : 'g8');
-      if (mw >= 9 && mh >= 14 && pat) K.elide('pf.scp' + k + '.' + t, tx + 6 + t * mw, my + mh - 6, mw - 1, pat.name.slice(0, 1), lit ? 'ink' : 'g5', 'small', 'center');
-    }
+  // two rows of tiles; the + tile always at the right; more scenes scroll
+  const plusW = 96, gap = 6, ty = y + 18, th = (h - 22 - gap) / 2, area = w - 70 - plusW - gap;
+  const cols = Math.max(1, Math.floor((area + gap) / (112 + gap))), tw = (area - (cols - 1) * gap) / cols, per = cols * 2;
+  const pages = Math.max(1, Math.ceil(s.scenes.length / per)); U.perform.scenePage = K.clamp(U.perform.scenePage || 0, 0, pages - 1);
+  const first = U.perform.scenePage * per;
+  if (pages > 1) {
+    K.button('pf.scup', x, y + 24, 30, 20, { icon: 'up', disabled: U.perform.scenePage === 0, tip: 'Earlier scenes', click: () => { U.perform.scenePage--; } });
+    K.button('pf.scdn', x + 34, y + 24, 30, 20, { icon: 'down', disabled: U.perform.scenePage >= pages - 1, tip: 'More scenes', click: () => { U.perform.scenePage++; } });
+    K.label('pf.scpg', x, y + 54, 64, (U.perform.scenePage + 1) + ' OF ' + pages, 'g4', 'small');
+  }
+  s.scenes.slice(first, first + per).forEach((sc, j) => {
+    const k = first + j, tx = x + 70 + (j % cols) * (tw + gap), tyk = ty + Math.floor(j / cols) * (th + gap);
+    const on = s.curScene === k, hv = K.isHover('pf.scene' + k), col = sc.color && G.C[sc.color] ? sc.color : 'select';
+    G.bevel(tx, tyk, tw, th, !on, on ? col : hv ? 'g13' : 'g12', 'white', 'g5'); G.frame(tx - 1, tyk - 1, tw + 2, th + 2, on ? 'white' : 'ink');
+    K.elide('pf.scn' + k, tx + 6, tyk + 9, tw - 50, sc.name, on ? 'white' : 'ink');
+    // what it does: a cell a track, lit if on
+    const mw = (tw - 12) / n, my = tyk + 18, mh = th - 23;
+    for (let t = 0; t < n; ++t) G.fill(tx + 6 + t * mw, my, Math.max(1, mw - 1), mh, (sc.on ? sc.on[t] : 1) ? G.TRACK[t % 8] : 'g8');
     const desc = s.tracks.map((tr, t) => (sc.on && !sc.on[t]) ? null : tr.name + ' ' + (tr.patterns[sc.pats ? sc.pats[t] : 0] || {}).name).filter(Boolean).join(', ');
-    K.region(tx, ty, tw, th, { id: 'pf.scene' + k, cursor: 'finger', tip: 'Scene ' + sc.name + ': ' + (desc || 'everything muted') + '. Click to switch at the next bar', click: () => { M.launchScene(k); s.curScene = k; K.say('Scene ' + sc.name + ' from the next bar'); } });
+    K.region(tx, tyk, tw, th, { id: 'pf.scene' + k, cursor: 'finger', tip: 'Scene ' + sc.name + ': ' + (desc || 'everything muted') + '. Click to switch at the next bar', click: () => { M.launchScene(k); s.curScene = k; K.say('Scene ' + sc.name + ' from the next bar'); }, wheel: d => { U.perform.scenePage = K.clamp(U.perform.scenePage - d, 0, pages - 1); } });
     if (on || hv) {
-      K.button('pf.scren' + k, tx + tw - 22, ty + 3, 18, 14, { icon: 'rename', flat: true, tip: 'Rename this scene', click: () => K.prompt('RENAME SCENE', 'The scene\'s name:', sc.name, v => { sc.name = v; }, { max: 10 }) });
-      K.button('pf.scdel' + k, tx + tw - 42, ty + 3, 18, 14, { icon: 'trash', flat: true, tip: 'Delete this scene (undo brings it back)', click: () => { s.scenes.splice(k, 1); if (s.curScene >= s.scenes.length) s.curScene = s.scenes.length - 1; } });
+      K.button('pf.scren' + k, tx + tw - 22, tyk + 2, 18, 14, { icon: 'rename', flat: true, tip: 'Rename this scene', click: () => K.prompt('RENAME SCENE', "The scene's name:", sc.name, v => { sc.name = v; }, { max: 10 }) });
+      K.button('pf.scdel' + k, tx + tw - 42, tyk + 2, 18, 14, { icon: 'trash', flat: true, tip: 'Delete this scene (undo brings it back)', click: () => { s.scenes.splice(k, 1); if (s.curScene >= s.scenes.length) s.curScene = s.scenes.length - 1; } });
     }
   });
   // the + tile: keep what is playing now as a scene
-  const k = Math.min(s.scenes.length, max - 1), tx = x + 70 + k * (tw + 6), hv = K.isHover('pf.addscene');
-  G.bevel(tx, ty, tw, th, !hv, hv ? 'plus' : 'plusDk', 'white', 'g3'); G.frame(tx - 1, ty - 1, tw + 2, th + 2, 'ink');
-  G.icon('plus', tx + tw / 2 - 12, ty + th / 2 - 20, 'white', 'white', 24);
-  K.label('pf.addl', tx + 4, ty + th / 2 + 14, tw - 8, 'ADD SCENE', 'white', 'ui', 'center');
-  K.region(tx, ty, tw, th, { id: 'pf.addscene', cursor: 'finger', tip: 'Keep what is playing now (patterns and mutes) as a new scene',
+  const tx = x + w - plusW, th2 = h - 22, hv = K.isHover('pf.addscene');
+  G.bevel(tx, ty, plusW, th2, !hv, hv ? 'plus' : 'plusDk', 'white', 'g3'); G.frame(tx - 1, ty - 1, plusW + 2, th2 + 2, 'ink');
+  G.icon('plus', tx + plusW / 2 - 12, ty + th2 / 2 - 20, 'white', 'white', 24);
+  K.label('pf.addl', tx + 4, ty + th2 / 2 + 14, plusW - 8, 'ADD SCENE', 'white', 'ui', 'center');
+  K.region(tx, ty, plusW, th2, { id: 'pf.addscene', cursor: 'finger', tip: 'Keep what is playing now (patterns and mutes) as a new scene',
     click: () => {
       if (M.captureScene) M.captureScene(); else s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
-      const sc = s.scenes[s.scenes.length - 1]; if (sc && !sc.color) sc.color = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'][(s.scenes.length - 1) % 8];
+      const sc = s.scenes[s.scenes.length - 1]; if (sc && !sc.color) sc.color = G.TRACK[(s.scenes.length - 1) % 8];
+      U.perform.scenePage = Math.floor((s.scenes.length - 1) / per);
       K.say('Kept what is playing as ' + (sc ? sc.name : 'a scene'));
     } });
 }

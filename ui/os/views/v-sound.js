@@ -127,8 +127,7 @@ function opColumn(pt, k, x, y, w, h, A) {
       F('damp', g(1, 1), { label: 'DAMP', get: () => op.damp == null ? 50 : op.damp, set: v => { op.damp = v; }, min: 0, max: 100, def: 50, tip: 'Damping: how quickly the string dies' });
       ratio(2); level(3); panVel(4); break;
     case 'SAMPLE': {
-      const s = M.samples[op.sample];
-      K.menuButton('op' + k + '.smp', g(0).x, g(0).y, g(0).w, 18, { icon: 'oSAMPLE', label: s ? s.name : 'NONE', menuW: 160, tip: 'Choose a sample from the library, by category', items: () => sampleCats(op) });
+      K.menuButton('op' + k + '.smp', g(0).x, g(0).y, g(0).w, 18, { icon: 'oSAMPLE', label: D.sampleLabel(op), menuW: 160, tip: 'Choose a sample from the library, by category', items: () => sampleCats(op) });
       Pk('rr', g(1), { label: 'PLAY', opts: M.RRMODES || ['ONE SAMPLE'], get: () => op.rrMode || 0, set: v => { op.rrMode = v; }, def: 1, tip: 'Round robin: which take each hit plays' });
       F('start', g(2, 0), { label: 'START', get: () => op.start || 0, set: v => { op.start = v; }, min: 0, max: 100, def: 0, fmt: K.pct, tip: 'Start point' });
       K.toggle('op' + k + '.rev', g(2, 1).x, g(2, 1).y, g(2, 1).w, 18, { label: 'REVERSE', get: () => op.rev, set: v => { op.rev = v; }, tip: 'Play backwards' });
@@ -164,13 +163,13 @@ function setType(op, ty) {
   if (ty === 'PLUCK' || ty === 'DRUM') op.wave = Math.min(op.wave || 0, ty === 'PLUCK' ? 3 : 11);
 }
 function sampleCats(op) {
-  const cats = M.SAMPLE_CATS || ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
-  return cats.map(cat => ({ label: cat, icon: 'folder', tip: 'Samples in ' + cat, act: () => {
-    const list = M.librarySorted ? M.librarySorted(cat) : M.samples.map((s, i) => i).filter(i => M.samples[i].cat === cat);
-    const opts = list.map(i => ({ label: M.samples[i].name, icon: 'oSAMPLE' }));
+  const groups = D.sampleGroups();
+  return D.sampleCats().map(cat => ({ label: cat, icon: 'folder', hint: String(groups.filter(g => g.cat === cat).length), tip: 'Instruments in ' + cat, act: () => {
+    const list = groups.filter(g => g.cat === cat);
+    const opts = list.map(g => ({ label: g.group, icon: 'oSAMPLE', hint: g.zones > 1 ? g.zones + 'Z' : '', tip: g.group + ': ' + D.keyRange(g) }));
     if (!opts.length) opts.push({ label: 'NONE HERE', disabled: true });
-    K.openMenu('op.smpl', K.mouse.x - 60, K.mouse.y, 160, opts, -1, i => { if (list[i] != null) op.sample = list[i]; });
-  } }));
+    K.openMenu('op.smpl', K.mouse.x - 60, K.mouse.y, 190, opts, list.findIndex(g => g.group === D.sampleLabel(op)), i => { if (list[i]) op.sample = D.sampleValue(list[i]); });
+  } })).concat([{ sep: true }, { label: 'THE LIBRARY…', icon: 'pSample', tip: 'Open the SAMPLE page: search and listen', act: () => { const g = D.groupOf(op); if (g) { U.sample.cat = g.cat; U.sample.sel = g.group; } V.go('sample'); } }]);
 }
 function waveThumb(x, y, fn) { if (!fn) return; }
 // an envelope: the shape, and its four times

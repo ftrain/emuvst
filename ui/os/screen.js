@@ -16,7 +16,7 @@ const U = V.U = {
   roll: { scroll: 48, fold: 0, chord: 0, sel: null, view: 0, lower: 0 },
   song: { tool: 0, zoom: 1, scroll: 0 },
   table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0) },
-  sample: { cat: 0, sel: -1 },
+  sample: { cat: null, sel: null, q: '' },
   mangle: { sel: 0 },
   mix: { insertTrack: -1 },
   perform: { held: {}, targets: {} },

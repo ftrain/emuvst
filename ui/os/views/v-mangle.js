@@ -44,7 +44,7 @@ function draw(r) {
   const d = D.mangleDef(m.type) || { kind: 'rew', p: [], tip: m.type };
   const er = K.panel(ex, ly, ew, lh - 158, m.type + (d.kind === 'gen' ? ' · GENERATOR' : ' · REWRITER'), { col: d.kind === 'gen' ? 'plusDk' : 'select', icon: 'pMangle' });
   K.label('mg.tip', er.x + 2, er.y + 8, er.w - 4, d.tip || '', 'g3');
-  K.button('mg.einit', er.x + er.w - 70, er.y, 70, 18, { icon: 'init', label: 'INIT', tip: 'Init this mangle\'s settings', click: () => { const fresh = D.newMangle(m.type); m.p = fresh.p; } });
+  K.button('mg.einit', er.x + er.w - 70, er.y, 70, 18, { icon: 'init', label: 'INIT', tip: 'Init this mangle\'s settings', click: () => { const fresh = D.newMangle(m.type, V.tr().mode === 3); m.p = fresh.p; } });
   const g = K.grid(er.x, er.y + 26, er.w, 22 * 4 + 18, 2, 4, 10);
   m.p = m.p || {};
   d.p.forEach(([k, label, kind, a, b, def], i) => {
@@ -68,7 +68,7 @@ function summary(m, d) {
 }
 function addItems(tr) {
   const defs = D.manglesFor(tr.mode), gens = defs.filter(d => d.kind === 'gen'), rews = defs.filter(d => d.kind !== 'gen');
-  const mk = d => ({ label: d.type, icon: d.kind === 'gen' ? 'plus' : 'pMangle', tip: d.tip, act: () => { tr.mangles.push(D.newMangle(d.type)); U.mangle.sel = tr.mangles.length - 1; K.say('Added ' + d.type); } });
+  const mk = d => ({ label: d.type, icon: d.kind === 'gen' ? 'plus' : 'pMangle', tip: d.tip, act: () => { tr.mangles.push(D.newMangle(d.type, tr.mode === 3)); U.mangle.sel = tr.mangles.length - 1; K.say('Added ' + d.type); } });
   return [{ sep: true, label: 'GENERATORS' }].concat(gens.map(mk), [{ sep: true, label: 'REWRITERS' }], rews.map(mk));
 }
 function presetItems(tr) {

@@ -46,8 +46,8 @@ function newSong(c) {
   // templates
   r = K.panel(cs[1][0], c.y, cs[1][1], h, 'FROM A TEMPLATE', { col: 'g3', icon: 'pSong' });
   const idx = L.loadSongIndex();
-  K.list('fl.tpl', r.x, r.y, r.w, r.h, { n: idx.length, rowH: 38, bgTip: 'Song templates and demos (ui/songs)',
-    draw: (i, x, y, w, hh, hv, sel) => { const t = idx[i]; G.icon('pSong', x + 6, y + 6, sel ? 'white' : 'ink'); K.label('fl.tn' + i, x + 24, y + 12, w - 30, t.name, sel ? 'white' : 'ink'); K.label('fl.ta' + i, x + 24, y + 27, w - 30, t.about || '', sel ? 'white' : 'g5', 'small'); },
+  K.list('fl.tpl', r.x, r.y, r.w, r.h, { n: idx.length, rowH: 50, bgTip: 'Song templates and demos (ui/songs)',
+    draw: (i, x, y, w, hh, hv, sel) => { const t = idx[i]; G.icon('pSong', x + 6, y + 6, sel ? 'white' : 'ink'); K.elide('fl.tn' + i, x + 24, y + 11, w - 30, t.name, sel ? 'white' : 'ink'); const ln = G.wrap(t.about || '', w - 30, 'small'); ln.slice(0, 3).forEach((l, j) => K.elide('fl.ta' + i + '.' + j, x + 24, y + 24 + j * 9, w - 30, j === 2 && ln.length > 3 ? l + '…' : l, sel ? 'white' : 'g5', 'small')); },
     tip: i => (idx[i].about || idx[i].name) + '. Click to start from it',
     click: i => replaceSong(idx[i].name, () => L.fetchJSON('songs/' + idx[i].file).then(j => j ? JSON.stringify(j) : (K.say("Couldn't load " + idx[i].name), null))) });
   if (!idx.length) K.label('fl.notpl', r.x + 8, r.y + 16, r.w - 16, 'No templates yet (ui/songs)', 'g5');

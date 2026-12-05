@@ -16,20 +16,30 @@ function peakOf(i, cols) {
 let tapeSel = null;
 
 function draw(r) {
-  const cats = M.SAMPLE_CATS || ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
+  const cats = D.sampleCats(), groups = D.sampleGroups();
   const c = V.header(r, 'SAMPLE', 'pSample');
-  K.seg('sm.cat', r.x + 140, r.y + 4, 420, 18, { opts: cats.map(x => ({ label: x, tip: 'Samples: ' + x })), get: () => U.sample.cat, set: v => { U.sample.cat = v; } });
+  K.label('sm.count', r.x + 140, r.y + 13, 170, groups.length + ' INSTRUMENTS · ' + (M.samples || []).length + ' ZONES', 'g11', 'small');
+  K.textField('sm.q', r.x + 320, r.y + 4, 200, 18, { get: () => U.sample.q || '', set: v => { U.sample.q = v; }, allowEmpty: true, placeholder: 'search the library…', max: 24, tip: 'Type part of a name: the list shows every instrument that matches' });
+  if (U.sample.q) K.button('sm.qx', r.x + 524, r.y + 4, 22, 18, { icon: 'del', tip: 'Clear the search', click: () => { U.sample.q = ''; } });
   K.button('sm.import', r.x + r.w - 196, r.y + 4, 92, 18, { icon: 'import', label: 'IMPORT', tip: 'Import a WAV (or drop one on the screen)', click: importWav });
   K.button('sm.resample', r.x + r.w - 98, r.y + 4, 92, 18, { icon: 'rec', label: 'RESAMPLE', acc: 'rec', tip: 'Record the master for two bars into a new sample (from the next bar)', click: () => { if (M.startResample) { M.startResample(-1, 2); K.say('Resampling two bars from the next bar'); } else K.say('No resampling here'); } });
-  const cat = cats[U.sample.cat] || cats[0];
-  const list = M.librarySorted ? M.librarySorted(cat) : M.samples.map((s, i) => i).filter(i => M.samples[i] && M.samples[i].cat === cat);
-  if (U.sample.sel < 0 && list.length) U.sample.sel = list[0];
-  const lw = 230;
-  K.list('sm.list', c.x + 6, c.y, lw, c.h - 54, { n: list.length, rowH: 20, sel: list.indexOf(U.sample.sel),
-    draw: (k, x, y, w, h, hv, sel) => { const s = M.samples[list[k]]; G.icon('oSAMPLE', x + 4, y + 4, sel ? 'white' : 'g4'); K.label('sm.n' + k, x + 20, y + h / 2, w - 74, s.name, sel ? 'white' : 'ink'); K.label('sm.d' + k, x + w - 50, y + h / 2, 46, (s.data.length / (s.rate || 32000)).toFixed(1) + 's', sel ? 'white' : 'g5', 'small', 'right'); },
-    click: k => { U.sample.sel = list[k]; }, dbl: k => use(list[k]), tip: k => (M.samples[list[k]] || {}).name + ': click to look; double-click to use it on ' + target() });
-  if (!list.length) K.label('sm.empty', c.x + 16, c.y + 20, lw - 20, cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
-  const si = U.sample.sel, s = M.samples[si], wx = c.x + lw + 16, ww = c.w - lw - 22;
+  if (typeof U.sample.cat !== 'string' || !cats.includes(U.sample.cat)) U.sample.cat = cats[0];
+  const q = (U.sample.q || '').toUpperCase().trim();
+  // the categories
+  const cw = 112;
+  K.list('sm.cats', c.x + 6, c.y, cw, c.h - 6, { n: cats.length, rowH: 22, sel: q ? -1 : cats.indexOf(U.sample.cat),
+    draw: (k, x, y, w, h, hv, sel) => { const n = groups.filter(g => g.cat === cats[k]).length; G.icon('folder', x + 4, y + 5, sel ? 'white' : 'g4'); K.label('sm.c' + k, x + 20, y + h / 2, w - 48, cats[k], sel ? 'white' : 'ink'); K.label('sm.cn' + k, x + w - 28, y + h / 2, 24, String(n), sel ? 'white' : 'g6', 'small', 'right'); },
+    click: k => { U.sample.cat = cats[k]; U.sample.q = ''; }, tip: k => cats[k] + ': ' + groups.filter(g => g.cat === cats[k]).length + ' instruments' });
+  const list = q ? groups.filter(g => g.group.toUpperCase().includes(q) || g.cat.includes(q)) : groups.filter(g => g.cat === U.sample.cat);
+  if (U.sample.sel == null || typeof U.sample.sel !== 'string' || !groups.some(g => g.group === U.sample.sel)) U.sample.sel = list.length ? list[0].group : null;
+  const lx = c.x + 6 + cw + 6, lw = 246;
+  K.list('sm.list', lx, c.y, lw, c.h - 6, { n: list.length, rowH: 30, sel: list.findIndex(g => g.group === U.sample.sel),
+    draw: (k, x, y, w, h, hv, sel) => { const g = list[k]; G.icon('oSAMPLE', x + 4, y + 9, sel ? 'white' : 'g4');
+      K.elide('sm.n' + k, x + 20, y + 10, w - 26, g.group, sel ? 'white' : 'ink');
+      K.elide('sm.d' + k, x + 20, y + 22, w - 26, (q ? g.cat + ' · ' : '') + (g.zones > 1 ? g.zones + ' ZONES · ' : '1 ZONE · ') + D.keyRange(g), sel ? 'white' : 'g5', 'small'); },
+    click: k => { U.sample.sel = list[k].group; }, dbl: k => use(list[k]), tip: k => list[k].group + ': ' + list[k].zones + ' zone' + (list[k].zones > 1 ? 's' : '') + ', ' + D.keyRange(list[k]) + '. Click to look; double-click to use it on ' + target() });
+  if (!list.length) K.label('sm.empty', lx + 10, c.y + 20, lw - 20, q ? 'Nothing called that' : U.sample.cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
+  const grp = groups.find(g => g.group === U.sample.sel), si = grp ? grp.best : -1, s = M.samples[si], wx = lx + lw + 10, ww = c.x + c.w - 6 - wx;
   // the waveform
   const wh = 230; G.well(wx, c.y, ww, wh, 'well');
   if (s) {
@@ -37,13 +47,14 @@ function draw(r) {
     if (pk) for (let x = 0; x < Math.floor(ww); ++x) { const lo = pk[x * 2], hi = pk[x * 2 + 1]; G.fill(wx + x, c.y + wh / 2 - hi * (wh / 2 - 6), 1, Math.max(1, (hi - lo) * (wh / 2 - 6)), 't3'); }
     if (s.slices) s.slices.forEach((p, k) => { const x = wx + p / s.data.length * ww; G.fill(x, c.y, 1, wh, 'amber'); K.label('sm.sl' + k, x + 2, c.y + 8, 20, String(k + 1), 'amber', 'small'); });
     if (s.loop != null && s.loop >= 0) { const x = wx + s.loop / s.data.length * ww; G.fill(x, c.y, 1, wh, 'glide'); }
-    K.label('sm.t', wx + 8, c.y + 12, ww - 16, s.name + ' · ' + (s.rate || 32000) + ' HZ · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellText', 'ui');
+    K.elide('sm.t', wx + 8, c.y + 12, ww - 16, grp.group + ' · ' + grp.zones + (grp.zones > 1 ? ' ZONES' : ' ZONE') + ' · ' + D.keyRange(grp), 'wellText', 'ui');
+    K.elide('sm.t2', wx + 8, c.y + 26, ww - 16, 'THIS ZONE: ' + s.name + ' · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.rate || 32000) + ' HZ · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellDim', 'small');
   }
   K.region(wx, c.y, ww, wh, { id: 'sm.wave', tip: 'The waveform. Amber lines are slices (chop to make them)' });
   // actions
-  const ay = c.y + wh + 10, ac = K.cols(wx, ww, [170, 74, 34, 64, 40, 40, '1fr'], 5), f = { i: 0, take: () => ac[f.i++][0] };
-  K.button('sm.use', f.take(), ay, ac[0][1], 24, { icon: 'link', label: 'USE ON ' + target(), on: true, col: 'select', disabled: !s, tip: 'Put this sample on ' + target(), click: () => use(si) });
-  K.button('sm.play', f.take(), ay, ac[1][1], 24, { icon: 'play', label: 'PLAY', disabled: !s, tip: 'Play it on this track (puts it on ' + target() + ' first)', click: () => { use(si); M.liveNoteOn(U.track, V.drum() ? 36 + U.pad : (s.root || 60), 110); setTimeout(() => M.liveNoteOff(U.track, V.drum() ? 36 + U.pad : (s.root || 60)), 600); } });
+  const ay = c.y + wh + 10, ac = K.cols(wx, ww, ['3fr', '2fr', 30, '1.4fr', '1fr', '1fr', '1.8fr'], 4), f = { i: 0, take: () => ac[f.i++][0] };
+  K.button('sm.use', f.take(), ay, ac[0][1], 24, { icon: 'link', label: 'USE', on: true, col: 'select', disabled: !grp, tip: 'Put ' + (grp ? grp.group : 'it') + ' on ' + target(), click: () => use(grp) });
+  K.button('sm.play', f.take(), ay, ac[1][1], 24, { icon: 'play', label: 'PLAY', disabled: !s, tip: 'Play it on this track (puts it on ' + target() + ' first)', click: () => { use(grp); M.liveNoteOn(U.track, V.drum() ? 36 + U.pad : (s.root || 60), 110); setTimeout(() => M.liveNoteOff(U.track, V.drum() ? 36 + U.pad : (s.root || 60)), 600); } });
   K.label('sm.chop', f.take(), ay + 12, ac[2][1], 'CHOP', 'g4', 'small');
   ['AUTO', 8, 16].forEach((how, j) => K.button('sm.chop' + how, f.take(), ay, ac[3 + j][1], 24, { label: String(how), icon: how === 'AUTO' ? 'random' : null, disabled: !s, tip: how === 'AUTO' ? 'Chop at the loud onsets' : 'Chop into ' + how + ' even slices', click: () => Promise.resolve(M.chop(si, how)).then(sl => K.say((sl ? sl.length : 0) + ' slices')) }));
   K.button('sm.kit', f.take(), ay, ac[6][1], 24, { icon: 'mDRUMS', label: 'TO KIT', disabled: !s || !s.slices, tip: 'Make the slices this track\'s drum kit, one a pad', click: () => { if (!M.slicesToKit) return K.say('Not here'); Promise.resolve(M.slicesToKit(U.track, si)).then(ok => { if (ok) { D.normalize(M.song); K.say('The slices are the kit of ' + V.tr().name); } }); } });
@@ -53,19 +64,20 @@ function draw(r) {
   const uy = ay + 34, uh = c.y + c.h - 60 - uy;
   if (uh > 40) { G.fill(wx, uy, ww, uh, 'g12'); G.frame(wx, uy, ww, uh, 'g6'); K.label('sm.ul', wx + 8, uy + 10, ww - 16, 'ON THIS TRACK', 'g4', 'small');
     const pts = V.drum() ? (V.tr().kit || []) : [V.tr().patch];
-    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; const sm = M.samples[o.sample]; K.label('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + (sm ? sm.name : '?'), 'ink'); yy += 14; })); }
+    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o), 'ink'); yy += 14; })); }
 }
 function target() { return V.drum() ? 'PAD ' + (U.pad + 1) : 'OPERATOR ' + 'ABCD'[U.op]; }
-function use(si) {
-  const pt = V.patch(), op = pt.ops[V.drum() ? 0 : U.op]; if (!op) return;
-  op.type = 'SAMPLE'; op.sample = si; if (V.drum()) { op.keytrack = 0; pt.name = (M.samples[si].name || pt.name).slice(0, 10); }
-  K.say((M.samples[si] || {}).name + ' is on ' + target());
+function use(g) {
+  if (!g) return; const pt = V.patch(), op = pt.ops[V.drum() ? 0 : U.op]; if (!op) return;
+  op.type = 'SAMPLE'; op.sample = D.sampleValue(g); if (V.drum()) { op.keytrack = 0; pt.name = g.group.slice(0, 10); }
+  K.say(g.group + ' is on ' + target());
 }
+V.useSample = use;
 async function importWav() {
   const f = await L.api('importFile', ['wav', 'aif', 'aiff', 'mp3', 'flac']); if (!f || !f.base64) return;
   if (!M.importSample) return K.say('No importing here');
   const u = P.fromB64(f.base64), i = await M.importSample(u.buffer, f.name);
-  if (i >= 0) { U.sample.sel = i; U.sample.cat = 5; K.say('Imported ' + f.name); } else K.say("Couldn't read " + f.name);
+  if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; K.say('Imported ' + f.name); } else K.say("Couldn't read " + f.name);
 }
 function tape(x, y, w, h) {
   G.fill(x, y, w, h, 'g2'); G.frame(x, y, w, h, 'black');
@@ -79,6 +91,6 @@ function tape(x, y, w, h) {
   K.region(tx, ty, tw, th, { id: 'sm.tapeg', cursor: 'cross', tip: 'The last thirty seconds of the mix, always recording. Drag across it to keep a piece as a sample',
     down: mx => { tapeSel = [mx, mx]; }, move: mx => { if (tapeSel) tapeSel[1] = clamp(mx, tx, tx + tw); },
     up: () => { if (!tapeSel) return; const a = Math.min(...tapeSel), b = Math.max(...tapeSel); tapeSel = null; if (b - a < 2 || !M.grabTape) return;
-      const back = (tx + tw - a) / tw * 30, len = (b - a) / tw * 30; Promise.resolve(M.grabTape(back, len)).then(i => { if (i >= 0 && M.samples[i]) { U.sample.sel = i; U.sample.cat = 5; K.say('Kept ' + len.toFixed(1) + ' s as ' + M.samples[i].name); } }); } });
+      const back = (tx + tw - a) / tw * 30, len = (b - a) / tw * 30; Promise.resolve(M.grabTape(back, len)).then(i => { if (i >= 0 && M.samples[i]) { U.sample.cat = 'USER'; U.sample.sel = M.samples[i].name; K.say('Kept ' + len.toFixed(1) + ' s as ' + M.samples[i].name); } }); } });
 }
 })();

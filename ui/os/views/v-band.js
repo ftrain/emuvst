@@ -12,23 +12,36 @@ const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 
 
 // ======================================================================= the genres: from the band, or ui/genres.json, laid out once
 let G0 = null, famList = [], famIdx = {}, byName = new Map(), fileGenres = null;
-L.fetchJSON('genres.json').then(v => { if (Array.isArray(v) && v.length) { fileGenres = v; G0 = null; } });
+const LANES = 'KSCHOTRB', LANE_NAME = { K: 'KICK', S: 'SNARE', C: 'CLAP', H: 'HAT', O: 'OPEN HAT', T: 'TOM', R: 'RIM', B: 'BELL' };
+L.fetchJSON('genres.json').then(v => { const a = v && (Array.isArray(v) ? v : v.genres); if (Array.isArray(a) && a.length) { fileGenres = a; G0 = null; } });
 function genres() {
   const band = L.band();
   let list = !band.stub ? band.genres() : (fileGenres || band.genres());
-  if (G0 && G0.src === list && G0.n === list.length) return G0.list;
+  if (!list.length && fileGenres) list = fileGenres;
+  if (G0 && G0.src === list && G0.n === list.length && G0.f === fileGenres) return G0.list;
+  const file = new Map((fileGenres || []).map(g => [String(g.name).toUpperCase(), g]));
   const out = list.map(g => {
-    const rec = Object.assign({}, g);
-    rec.family = String(g.family || g.plan || 'OTHER').toUpperCase();
+    const f = file.get(String(g.name).toUpperCase()) || {};
+    const rec = Object.assign({}, f, g);
+    rec.family = String(g.family || f.family || g.plan || 'OTHER').toUpperCase();
     rec.name = String(g.name).toUpperCase();
+    rec.parent = f.parent || g.parent || null; rec.kin = f.kin || g.kin || []; rec.mode = f.mode || g.mode;
     return rec;
   });
   famList = [...new Set(out.map(g => g.family))].sort(); famIdx = {}; famList.forEach((f, i) => { famIdx[f] = i; });
-  // where each star goes: its x/y if it has them, else on a spiral arm by family
   const hasXY = out.some(g => typeof g.x === 'number' && typeof g.y === 'number');
   if (hasXY) {
-    const xs = out.map(g => g.x || 0), ys = out.map(g => g.y || 0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    out.forEach(g => { g.nx = 0.05 + 0.9 * ((g.x || 0) - x0) / ((x1 - x0) || 1); g.ny = 0.05 + 0.9 * ((g.y || 0) - y0) / ((y1 - y0) || 1); });
+    // rank-normalise x and y (Stellate's space bunches in the middle), then a gentle repulsion so no two stars sit on each other
+    const rank = key => { const idx = out.map((g, i) => [g[key] || 0, i]).sort((a, b) => a[0] - b[0]); const r = new Float64Array(out.length); idx.forEach(([, i], k) => { r[i] = k / Math.max(1, out.length - 1); }); return r; };
+    const rx = rank('x'), ry = rank('y');
+    out.forEach((g, i) => { g.nx = 0.06 + 0.88 * (0.55 * rx[i] + 0.45 * ((g.x || 0))); g.ny = 0.06 + 0.88 * (0.55 * ry[i] + 0.45 * ((g.y || 0))); });
+    const n = out.length, minD = 0.016;
+    for (let it = 0; it < 14; ++it) for (let i = 0; i < n; ++i) for (let j = i + 1; j < n; ++j) {
+      const a = out[i], b = out[j]; let dx = b.nx - a.nx, dy = b.ny - a.ny; const d2 = dx * dx + dy * dy; if (d2 >= minD * minD) continue;
+      const d = Math.sqrt(d2) || 1e-4; if (d2 === 0) { dx = Math.cos(i); dy = Math.sin(j); } const push = (minD - d) / 2 / (d || 1);
+      a.nx -= dx * push; a.ny -= dy * push; b.nx += dx * push; b.ny += dy * push;
+    }
+    out.forEach(g => { g.nx = clamp(g.nx, 0.02, 0.98); g.ny = clamp(g.ny, 0.02, 0.98); });
   } else {
     const per = {}; out.forEach(g => { (per[g.family] = per[g.family] || []).push(g); });
     famList.forEach((f, fi) => {
@@ -36,19 +49,30 @@ function genres() {
       list2.forEach((g, k) => { const t = (k + 1) / (list2.length + 1), r = 0.08 + 0.38 * Math.sqrt(t), a = arm + t * 2.4 + Math.sin(k * 12.9898) * 0.16, j = 1 + Math.sin(k * 78.233) * 0.07; g.nx = 0.5 + Math.cos(a) * r * j; g.ny = 0.5 + Math.sin(a) * r * j; });
     });
   }
-  byName = new Map(out.map(g => [g.name, g]));
-  G0 = { src: list, n: list.length, list: out };
+  out.forEach(g => { g.rank = (g.parent ? 0 : 100) + (g.kin ? g.kin.length : 0); });
+  byName = new Map(out.map(g => [g.name, g])); recCache.clear();
+  G0 = { src: list, n: list.length, list: out, f: fileGenres };
   return out;
 }
-const genreRec = name => { const band = L.band(); if (band.stub && byName.has(name)) return byName.get(name); try { return band.genre(name) || byName.get(name) || null; } catch (e) { return byName.get(name) || null; } };
+const recCache = new Map();
+const genreRec = name => {
+  if (recCache.has(name)) return recCache.get(name);
+  const band = L.band(); let r = null;
+  if (!band.stub) { try { r = band.genre(name); } catch (e) { r = null; } }
+  r = r || byName.get(name) || null; if (r) recCache.set(name, r); return r;
+};
 const famCol = f => FAM_COL[(famIdx[f] || 0) % FAM_COL.length];
 const kinOf = g => [].concat(g.kin || [], g.parent ? [g.parent] : []).map(n => byName.get(String(n).toUpperCase())).filter(Boolean);
+// drums are lanes keyed by letter ({K: 'x...x...', H: '.x.x'}): as text, Stellate's own 'Kx...x...Hx.x.'
+const lanesText = d => { if (!d) return ''; if (typeof d === 'string') return d; const B = L.band(); if (B.drumText) try { return B.drumText(d); } catch (e) { /* ours */ } return LANES.split('').filter(k => d[k] && /[xX]/.test(d[k])).map(k => k + d[k]).join(''); };
+const parseLanes = t => { const o = {}; let cur = null; for (const ch of String(t || '')) { if (LANES.includes(ch)) { cur = ch; o[cur] = ''; } else if (cur && '.xX-'.includes(ch)) o[cur] += ch === '-' ? '.' : ch; } return o; };
+const lanesToText = o => LANES.split('').filter(k => o[k] && /[xX]/.test(o[k])).map(k => k + o[k]).join('');
 function themesOf(rec) {
   if (!rec) return ['', '', '', ''];
   const t = rec.themes;
-  if (Array.isArray(t)) return [rec.drums ? String(rec.drums).slice(0, 17) : (t[3] || ''), t[0] || '', t[1] || '', t[2] || ''];
-  if (t && typeof t === 'object') return [t.drums || '', t.bass || '', t.keys || '', t.lead || ''];
-  return ['', '', '', ''];
+  if (Array.isArray(t)) return [lanesText(rec.drums), t[0] || '', t[1] || '', t[2] || ''];
+  if (t && typeof t === 'object') return [lanesText(t.drums || rec.drums), t.bass || '', t.keys || '', t.lead || ''];
+  return [lanesText(rec.drums), '', '', ''];
 }
 function bandOf(rec) {
   if (!rec) return [];
@@ -83,13 +107,14 @@ function map(list, x, y, w, h) {
   const sx = nx => x + w / 2 + (nx - v.cx) * v.z * Math.min(w, h), sy = ny => y + h / 2 + (ny - v.cy) * v.z * Math.min(w, h);
   // the faint far stars, then nebulae: a dithered cloud at the heart of each family
   for (let i = 0; i < 90; ++i) { const px = x + ((i * 97.3) % w), py = y + ((i * 57.7 + i * i * 0.31) % h); G.fill(px, py, 1, 1, i % 3 ? 'g3' : 'g5'); }
+  const famLabels = [];
   const cent = {}; for (const g of list) { const c2 = cent[g.family] = cent[g.family] || { x: 0, y: 0, n: 0 }; c2.x += g.nx; c2.y += g.ny; c2.n++; }
   for (const [f, c2] of Object.entries(cent)) {
     const cx = sx(c2.x / c2.n), cy = sy(c2.y / c2.n), rad = Math.max(16, Math.sqrt(c2.n) * 9 * v.z);
     const nc = famCol(f) + (G.C[famCol(f) + 'd'] ? 'd' : '');
     for (let ring = 3; ring >= 1; --ring) { const rr = rad * ring / 3; G.alpha(0.13); for (let dy = -rr * 0.7; dy < rr * 0.7; dy += 2) { const hw = rr * Math.sqrt(Math.max(0, 1 - (dy / (rr * 0.7)) ** 2)); G.dither(cx - hw, cy + dy, hw * 2, 2, nc, null); } }
     G.alpha(1);
-    if (v.z < 3 && c2.n > 2) K.elide('bd.fam' + f, cx - 60, cy - rad * 0.7 - 6, 120, f, 'g6', 'small', 'center');
+    if (v.z < 3 && c2.n > 2) famLabels.push([f, cx, cy - rad * 0.7 - 6]);
   }
   // kin lines
   G.alpha(0.35);
@@ -100,15 +125,33 @@ function map(list, x, y, w, h) {
   if (path.length > 1) G.poly(path.map(g => [sx(g.nx), sy(g.ny)]), 'amber', 2);
   // the stars
   const sel = U.band.genre, now = playingGenre();
-  let hover = null;
+  let hover = null; const vis = [];
   for (const g of list) {
     const px = sx(g.nx), py = sy(g.ny); if (px < x - 4 || px > x + w + 4 || py < y - 4 || py > y + h + 4) continue;
-    const big = g.name === sel || g.name === now, s = big ? 3 : v.z > 2.5 ? 2 : 1;
+    vis.push([g, px, py]);
+    const big = g.name === sel || g.name === now, s = big ? 2 : v.z > 2.5 ? 2 : 1;
     G.fill(px - s, py - s, s * 2 + 1, s * 2 + 1, famCol(g.family));
-    if (big) { G.fill(px - s - 3, py, 2, 1, 'white'); G.fill(px + s + 2, py, 2, 1, 'white'); G.fill(px, py - s - 3, 1, 2, 'white'); G.fill(px, py + s + 2, 1, 2, 'white'); }
     if (g.name === now) G.ring(px, py, 9 + (K.now() / 120 % 4), 'play', 1);
-    if (v.z >= 3 || big) K.elide('bd.s:' + g.name, px + 6, py - 6, 110, g.name, big ? 'white' : 'g9', 'small');
     if (Math.abs(K.mouse.x - px) < 5 && Math.abs(K.mouse.y - py) < 5) hover = g;
+  }
+  // the selected star: a crosshair
+  const sg = byName.get(sel);
+  if (sg) { const px = sx(sg.nx), py = sy(sg.ny); G.alpha(0.55); G.fill(x, py, px - 7 - x, 1, 'white'); G.fill(px + 8, py, x + w - px - 8, 1, 'white'); G.fill(px, y, 1, py - 7 - y, 'white'); G.fill(px, py + 8, 1, y + h - py - 8, 'white'); G.alpha(1); G.frame(px - 5, py - 5, 11, 11, 'white'); }
+  // labels: the selected and the playing first, then the templates, then the rest as zoom allows; never two on top of each other
+  const placed = [], famPlaced = []; for (const [f, fx, fy] of famLabels) { const tw = G.tw(f, 'small'); if (famPlaced.some(p => Math.abs(p[0] - fx) < (tw + p[2]) / 2 + 4 && Math.abs(p[1] - fy) < 12)) continue; famPlaced.push([fx, fy, tw]); G.text(fx - tw / 2, fy, f, 'g6', 'small'); }
+  placed.push(...famPlaced.map(p => [p[0] - p[2] / 2 - 2, p[1] - 6, p[2] + 4, 12]));
+  const fits = (bx, by, bw, bh) => !placed.some(p => bx < p[0] + p[2] && bx + bw > p[0] && by < p[1] + p[3] && by + bh > p[1]);
+  const order = vis.slice().sort((a, b) => ((b[0].name === sel || b[0].name === now) - (a[0].name === sel || a[0].name === now)) || (b[0].rank - a[0].rank));
+  const maxLabels = Math.round(14 * v.z * v.z);
+  let count = 0;
+  for (const [g, px, py] of order) {
+    const key = g.name === sel || g.name === now;
+    if (!key && count >= maxLabels) break;
+    const tw = G.tw(g.name, 'small') + 2, bx = px + 6, by = py - 9;
+    if (!fits(bx - 1, by - 1, tw + 2, 11) || bx + tw > x + w - 2) continue;
+    placed.push([bx - 1, by - 1, tw + 2, 11]); count++;
+    if (key) { G.fill(bx - 1, by - 1, tw + 2, 11, 'black'); }
+    G.text(bx, by + 4, g.name, key ? 'white' : g.parent ? 'g8' : 'g11', 'small');
   }
   G.unclip();
   // the tools on the map
@@ -133,6 +176,8 @@ function map(list, x, y, w, h) {
 }
 function playingGenre() {
   const b = M.song.band; if (!b || !V.playing()) return null;
+  const bar0 = Math.floor((M.transport.posSteps || 0) / 16) + (M.transport.mode === 'SONG' ? (M.song.loop || [0])[0] : 0);
+  if (Array.isArray(b.form) && b.form.length && b.form[0].genre) { const sec = b.form.find(sc => bar0 >= sc.start && bar0 < sc.start + sc.bars) || b.form[b.form.length - 1]; return String(sec.genre).toUpperCase(); }
   if (Array.isArray(b.path) && b.path.length) {
     const bar = Math.floor((M.transport.posSteps || 0) / 16) + (M.transport.mode === 'SONG' ? (M.song.loop || [0])[0] : 0);
     let at = 0; for (const p of b.path) { const bars = p.bars || 8; if (bar < at + bars) return String(p.genre || p).toUpperCase(); at += bars; }
@@ -170,11 +215,23 @@ function panel(x, y, w, h) {
   K.label('bd.who', r.x, r.y + 36, r.w, bandL.length ? 'THE BAND: ' + bandL.map(b => b[1]).join(' · ') : 'THE BAND: DRUMS, BASS, KEYS, LEAD', 'g3', 'small');
   // the themes
   let yy = r.y + 48; U.band.themes = U.band.themes || themesOf(rec);
+  // the drummer's lanes: a row a lane, click a step for a hit, again for an accent, again for nothing
+  { const lanes = parseLanes(U.band.themes[0]), n = Math.max(16, ...Object.values(lanes).map(l => l.length)), lx = r.x + 46, lw = r.w - 46, cw = lw / n, rh = 6;
+    K.label('bd.tl0', r.x, yy + 4, 44, 'DRUMS', 'ink', 'small');
+    LANES.split('').forEach((ln, li) => {
+      const row = lanes[ln] || '', ly = yy + li * (rh + 1);
+      K.label('bd.ln' + ln, r.x + 34, ly + 3, 10, ln, row ? 'ink' : 'g8', 'small');
+      for (let st = 0; st < n; ++st) { const ch = row[st] || '.'; G.fill(lx + st * cw, ly, cw - 1, rh, ch === 'X' ? 'accent' : ch === 'x' ? G.TRACK[0] : st % 4 ? 'g10' : 'g9'); }
+    });
+    K.region(lx, yy, lw, 8 * (rh + 1), { id: 'bd.lanes', cursor: 'finger', tip: "The drummer's theme, a lane a row (K kick, S snare, C clap, H hat, O open hat, T tom, R rim, B bell): click a step for a hit, again for an accent",
+      click: (mx, my) => { const st = clamp(Math.floor((mx - lx) / cw), 0, n - 1), ln = LANES[clamp(Math.floor((my - yy) / (rh + 1)), 0, 7)]; const row = (lanes[ln] || '.'.repeat(n)).padEnd(n, '.').split(''); row[st] = row[st] === '.' ? 'x' : row[st] === 'x' ? 'X' : '.'; lanes[ln] = row.join(''); U.band.themes[0] = lanesToText(lanes); } });
+    yy += 8 * (rh + 1) + 6; }
   ROLES.forEach((role, k) => {
+    if (k === 0) return;
     K.label('bd.tl' + k, r.x, yy + 9, 44, role, 'ink', 'small');
-    K.textField('bd.th' + k, r.x + 46, yy, r.w - 46, 18, { get: () => U.band.themes[k], set: v => { U.band.themes[k] = v; }, upper: k === 0, allowEmpty: true, max: 32, tip: role + "'s theme, a step a character: . rest, - hold, 1-9 scale degrees, a-i below" + (k === 0 ? '; drums: K S C H O T R B, X an accent' : ''), font: 'ui' });
+    K.textField('bd.th' + k, r.x + 46, yy, r.w - 46, 18, { get: () => U.band.themes[k], set: v => { U.band.themes[k] = v; }, upper: false, allowEmpty: true, max: 32, tip: role + "'s theme, a step a character: . rest, - hold, 1-9 scale degrees, a-i below", font: 'ui' });
     themeGrid(U.band.themes[k], r.x + 46, yy + 20, r.w - 46, 10, k);
-    yy += 34;
+    yy += 32;
   });
   // who plays
   K.label('bd.ml', r.x, yy + 6, r.w, 'WHO PLAYS', 'g4', 'small'); yy += 14;
@@ -205,7 +262,7 @@ function build(name) {
   K.confirm('BUILD ' + name, 'Replace ' + M.song.name + ' with a new ' + name + ' song? Undo brings it back.', 'BUILD', async () => {
     const band = L.band(), before = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
     try {
-      const themes = { drums: U.band.themes[0], bass: U.band.themes[1], keys: U.band.themes[2], lead: U.band.themes[3] };
+      const themes = U.band.themes.slice(0, 4);
       let out = await band.build(V.clone(M.song), { genre: name, themes, members: U.band.members.slice(), seed: U.band.seed });
       if (band.stub || !out) out = stubBuild(name);
       V.setSong(result(out)); M.song.band = Object.assign({}, M.song.band || {}, { genre: name, seed: U.band.seed });

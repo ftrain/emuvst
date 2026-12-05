@@ -97,7 +97,7 @@ function boot(opts = {}) {
   const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr };
   require(R + 'model.js');
   require(R + 'bridge.js');
-  if (fs.existsSync(R + 'stellate.js')) { try { require(R + 'stellate.js'); } catch (e) { errors.push('stellate.js: ' + e.message); } }
+  if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }
   window.S88G = undefined;
   for (const f of OS) {
     require(R + f);
