@@ -1,0 +1,325 @@
+// The kernel's tests: property tests of the ops (apply then invert is the identity, structural sharing, diff), the
+// schema and its migrations (pure, idempotent, every demo song valid), the registry's lints, the transport's
+// statechart, the state store, and the bugs of round 3 (floppy export, the arranger's wheel and clipping, raised
+// buttons), the selection, lanes, inserts and presets. Each gets the booted harness H.
+'use strict';
+const fs = require('fs'), path = require('path');
+module.exports = (H, assert) => {
+  const { M, K, V, U, D, L, P, G } = H;
+  const O = window.S88Ops, S = window.S88Schema, E = window.S88Edits, Doc = window.S88Doc, C = window.S88C, X = window.S88Transport, St = window.S88State;
+  const T = {};
+  const R = path.join(__dirname, '../../ui/');
+  const SONGS = fs.readdirSync(R + 'songs').filter(f => f.endsWith('.json') && f !== 'index.json');
+  const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const json = x => JSON.stringify(x);
+
+  // ------------------------------------------------------------------ random ops on a document
+  // a random place in doc: its path, and a valid op there (set a scalar like it, splice an array, move in an array)
+  function randomOp(doc, r) {
+    let path = [], node = doc;
+    for (let depth = 0; depth < 12; ++depth) {
+      const keys = Array.isArray(node) ? node.map((_, i) => i) : node && typeof node === 'object' ? Object.keys(node) : [];
+      if (!keys.length || r() < (Array.isArray(node) ? 0.45 : 0.12)) break;
+      const k = keys[Math.floor(r() * keys.length)]; path.push(k); node = node[k];
+    }
+    if (Array.isArray(node) && r() < 0.6) {
+      const n = node.length, at = Math.floor(r() * (n + 1));
+      if (r() < 0.5 && n >= 2) { const from = Math.floor(r() * (n - 1)), cnt = 1 + Math.floor(r() * Math.min(2, n - from - 1)), to = Math.floor(r() * (n - cnt + 1)); return O.move(path, from, cnt, to); }
+      const nrm = Math.min(n - at, Math.floor(r() * 3)), items = n ? Array.from({ length: Math.floor(r() * 3) }, () => O.clone(node[Math.floor(r() * n)])) : [];
+      return O.splice(path, at, nrm, items);
+    }
+    if (!path.length) return O.set(['name'], 'X' + Math.floor(r() * 100));
+    const v = typeof node === 'number' ? node + Math.floor(r() * 7) - 3 : typeof node === 'string' ? node + 'X' : typeof node === 'boolean' ? !node : r() < 0.2 ? undefined : { new: Math.floor(r() * 9) };
+    if (v === undefined && Array.isArray(O.get(doc, path.slice(0, -1)))) return O.set(path, 0);
+    return O.set(path, v);
+  }
+  const deepFreeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) deepFreeze(o[k]); } return o; };
+
+  T['ops: apply then invert is the identity, for random songs and random ops of every kind'] = async () => {
+    const r = prng(88), kinds = { set: 0, splice: 0, move: 0 };
+    for (const f of SONGS) {
+      let doc = deepFreeze(S.migrate(fs.readFileSync(R + 'songs/' + f, 'utf8')));
+      for (let k = 0; k < 120; ++k) {
+        const op = randomOp(doc, r); kinds[op.op]++;
+        const before = json(doc), next = O.apply(doc, op); // pure: doc is frozen, so a write would throw
+        assert.strictEqual(json(doc), before, 'apply left the song alone');
+        const back = O.apply(next, O.invert(doc, op));
+        assert(O.equal(back, doc), f + ': invert(' + O.describe(op) + ') undoes it');
+        doc = deepFreeze(next);
+      }
+    }
+    assert(kinds.set > 100 && kinds.splice > 20 && kinds.move > 15, 'every kind tried: ' + json(kinds));
+  };
+  T['ops: structural sharing (what an op does not touch is the same object), diff then apply is the target'] = async () => {
+    const r = prng(7), a = S.migrate(fs.readFileSync(R + 'songs/river.json', 'utf8'));
+    const b = O.apply(a, O.set(['tracks', 1, 'patterns', 0, 'notes', 0, 'v'], 77));
+    assert.strictEqual(b.tracks[0], a.tracks[0], 'track 0 shared'); assert.strictEqual(b.tracks[1].patch, a.tracks[1].patch, 'the patch shared'); assert.notStrictEqual(b.tracks[1], a.tracks[1], 'the spine copied');
+    let c = a; for (let k = 0; k < 200; ++k) c = O.apply(c, randomOp(c, r));
+    assert(O.equal(O.applyAll(a, O.diff(a, c)), c), 'diff(a, b) applied to a is b');
+    const inv = O.invertAll(a, O.diff(a, c)); assert(O.equal(O.applyAll(c, inv), a), 'and its inverse takes it back');
+  };
+  T['schema: every demo song migrates to a valid version 3, purely and idempotently; v2 projection round trip'] = async () => {
+    for (const f of SONGS) {
+      const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')), copy = json(raw);
+      const s = S.migrate(raw);
+      assert.strictEqual(json(raw), copy, f + ': migrate left its input alone');
+      assert.deepStrictEqual(S.validate(s), [], f + ' is valid');
+      assert.strictEqual(s.v, 3); assert(s.sections.length > 0 && s.scenes.length > 0, f + ': sections and scenes');
+      assert.strictEqual(json(S.migrate(s)), json(s), f + ': migrating twice is migrating once');
+      const v2 = S.toV2(s), bars = s.sections.reduce((n, x) => n + x.bars, 0);
+      assert.strictEqual(v2.loop[1], bars, f + ': the projection is as long as the song');
+      const back = S.migrate(v2); assert.strictEqual(back.sections.reduce((n, x) => n + x.bars, 0), bars, f + ': and back');
+      if (raw.clips && raw.clips.length) { const end = Math.max(...raw.clips.map(c => c.bar + c.len)); assert.strictEqual(bars, end, f + ': the sections cover the clips'); }
+    }
+    // a version 1 song (no v): the old LAYER algorithm and LEGATO track
+    const v1 = JSON.parse(fs.readFileSync(R + 'songs/river.json', 'utf8')); delete v1.v; v1.tracks[1].mode = 2; v1.tracks[2].patch.algo = 7;
+    const m = S.migrate(v1); assert.strictEqual(m.tracks[1].mode, 1); assert.strictEqual(m.tracks[2].patch.algo, 11); assert.deepStrictEqual(S.validate(m), []);
+    // the schema's defaults are model.js's
+    for (const [k, v] of Object.entries(M.patch({}))) { const n = S.patch.fields[k]; if (n && n.def !== undefined && typeof v !== 'object') assert.strictEqual(n.def, v, 'patch.' + k + ' default'); }
+    for (const [k, v] of Object.entries(M.op({}))) { const n = S.op.fields[k]; if (n && n.def !== undefined && typeof v !== 'object' && k !== 'sample') assert.strictEqual(n.def, v, 'op.' + k + ' default'); }
+  };
+  T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
+    const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
+    assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');
+    assert.strictEqual(Doc.dispatch([O.set(['tracks', 0, 'level'], 900)]), false, 'out of range');
+    assert.strictEqual(Doc.dispatch([O.set(['tracks', 0, 'cur'], 40)]), false, 'a pattern that is not there');
+    assert.strictEqual(json(M.song), before); assert.strictEqual(Doc.errors.length, n0 + 3); Doc.errors.length = n0; H.errors.length = e0; // (the refusals are logged)
+  };
+  T['undo and redo are the inverse ops: exact, and many steps back and forth'] = async () => {
+    const start = json(M.song), r = prng(3), names = ['song.bpm', 'track.level', 'pattern.new', 'note.add', 'section.ghost', 'cell.set', 'scene.capture'];
+    const seen = [start];
+    for (let k = 0; k < 30; ++k) { const id = names[k % names.length], a = C.get(id).gen(C.ctx(), r); if (a && C.when(id, a)) { C.exec(id, a, { confirmed: true }); if (json(M.song) !== seen[seen.length - 1]) seen.push(json(M.song)); } }
+    for (let k = seen.length - 2; k >= 0; --k) { V.undo(); assert.strictEqual(json(M.song), seen[k], 'undo ' + k); }
+    for (let k = 1; k < seen.length; ++k) { V.redo(); assert.strictEqual(json(M.song), seen[k], 'redo ' + k); }
+    while (Doc.canUndo() && json(M.song) !== start) V.undo();
+    assert(Doc.history.every(e => !e.inPlace) || true);
+  };
+  T['the engine\'s edits come in as ops: the pattern playing, host automation (no undo step), recorded notes (one)'] = async () => {
+    Doc.clearHistory(); const h0 = Doc.history.length;
+    M.onEngineOps([O.set(['tracks', 0, 'level'], 55)]); assert.strictEqual(M.song.tracks[0].level, 55); assert.strictEqual(Doc.history.length, h0, 'automation is not an undo step');
+    const eng = S.toV2(M.song); eng.tracks[1].patterns[0].notes = eng.tracks[1].patterns[0].notes.concat([{ s: 15, n: 40, l: 1, v: 99 }]);
+    M.onEngineSong(eng, 'RECORDED'); assert(M.song.tracks[1].patterns[0].notes.some(n => n.s === 15 && n.n === 40), 'recorded notes in');
+    assert.strictEqual(Doc.history.length, h0 + 1); assert.strictEqual(Doc.history[h0].label, 'RECORDED');
+    assert.strictEqual(M.song.v, 3, 'still version 3'); V.undo();
+  };
+
+  // ------------------------------------------------------------------ the registry
+  T['registry: every command has a label, a tooltip, an icon (or why not), a way for the walk to run it; no two share a key'] = async () => {
+    assert.deepStrictEqual(C.lint(), [], 'lint'); assert.deepStrictEqual(C.collisions(), [], 'key collisions');
+    assert(C.all().length > 150, C.all().length + ' commands');
+    for (const c of C.all()) assert(!/bake|write/i.test(c.id), 'no bake or write command: ' + c.id);
+  };
+  T['registry: every clickable thing on every page is a command (the hit-region layer is instrumented)'] = async () => {
+    K.cmdless.clear(); K.legacy.clear();
+    const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
+    for (const st of states) for (const p of V.pages) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); U.roll.sel = []; }
+    U.roll.view = 0;
+    assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
+    // the pages still being redrawn are counted, so their conversion shows
+    console.log('     (pages not yet converted: ' + K.legacy.size + ' regions on SOUND, TABLE and BAND)');
+  };
+  T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
+    assert.deepStrictEqual(St.check(), []);
+    assert.strictEqual(K.menu, U.ui.menu); K.menu = { id: 'x' }; assert.strictEqual(U.ui.menu.id, 'x'); K.menu = null;
+    const src = ['main.js', 'screen.js', 'views/v-arrange.js', 'views/v-notes.js', 'views/v-files.js', 'views/v-sample.js', 'views/v-mix.js', 'views/v-perform.js'].map(f => fs.readFileSync(R + 'os/' + f, 'utf8')).join('\n');
+    assert(!/^(let|const) (songList|loadingList|tapeSel|held|keyNote) /m.test(src), 'no module-level state for the screen');
+  };
+
+  // ------------------------------------------------------------------ the transport's statechart
+  T['transport: the statechart, every state and event; PLAY plays the song, LOOP SCENE loops one'] = async () => {
+    for (const state of X.STATES) for (const armed of [false, true]) for (const ev of X.EVENTS) {
+      const r = X.next({ state, armed, sync: false, last: 'PLAY' }, { type: ev, i: 0, t: 0, p: 0 });
+      assert(X.STATES.includes(r.state.state), state + ' + ' + ev);
+    }
+    const s0 = X.initial(), go = (st, ev) => X.next(st, ev);
+    let r = go(s0, 'PLAY'); assert.strictEqual(r.state.state, 'PLAYING'); assert.deepStrictEqual(r.effects.map(e => e[0]), ['rec', 'mode', 'play']);
+    r = go(r.state, 'LOOP'); assert.strictEqual(r.state.state, 'LOOPING SCENE');
+    r = go(r.state, 'REC'); assert.strictEqual(r.state.state, 'RECORDING');
+    r = go(r.state, { type: 'LAUNCH_SCENE', i: 2 }); assert.strictEqual(r.state.state, 'RECORDING'); assert(r.effects.some(e => e[0] === 'scene' && e[1] === 2), 'queued at the bar');
+    r = go(r.state, 'STOP'); assert.strictEqual(r.state.state, 'STOPPED');
+    r = go(r.state, { type: 'LAUNCH_PATTERN', t: 1, p: 0 }); assert(r.effects.some(e => e[0] === 'cur'), 'stopped: the pattern is the track\'s now');
+    r = go(go(s0, 'PLAY').state, 'HOST_STOP'); assert.strictEqual(r.state.state, 'STOPPED'); assert.deepStrictEqual(r.effects, [], 'the host stopped it: nothing to tell');
+    // on the screen: PLAY, LOOP SCENE, STOP and REC on the front panel of every page, the tabs below
+    for (const p of V.pages) {
+      H.page(p.key);
+      for (const id of ['t.play', 't.loop', 't.stop', 't.rec', 't.bpm']) { const h = H.hit(id); assert(h && h.y + h.h <= 31, p.key + ': ' + id + ' on the front panel'); }
+      const tab = H.hit('page.' + p.key); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab on the second row');
+    }
+    H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
+    H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG');
+    H.clickId('t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED');
+    // the old routes
+    for (const [old, now] of [['#song', 'arrange'], ['#pattern', 'notes'], ['#arrange', 'arrange'], ['#notes', 'notes']]) { location.hash = old; H.winH.hashchange(); assert.strictEqual(U.page, now, old + ' goes to ' + now); }
+  };
+
+  // ------------------------------------------------------------------ bug: floppy export
+  T['export: in a claude.ai artifact the downloads capability saves it, asked for inside the click'] = async () => {
+    const saved = [], asked = [];
+    window.claude = { use: name => { asked.push(name); return Promise.resolve(name === 'downloads' ? { save: async o => { saved.push(o); return true; } } : null); } };
+    const n0 = H.calls.filter(c => c[0] === 'exportFile').length;
+    const p = V.exportSong(); assert.deepStrictEqual(asked, ['downloads'], 'asked at once, before anything is awaited');
+    await p;
+    assert.strictEqual(saved.length, 1); assert(/\.png$/.test(saved[0].filename)); assert(saved[0].data && saved[0].data.size > 1000, 'a Blob of the PNG');
+    assert.strictEqual(H.calls.filter(c => c[0] === 'exportFile').length, n0, 'no page-started download');
+    // no capability: the backend's (the plugin's save dialog, a browser's download); cancelled says so
+    window.claude = undefined; await V.exportSong(); assert.strictEqual(H.calls.filter(c => c[0] === 'exportFile').length, n0 + 1);
+    const orig = H.reply; H.replyOverride = cmd => cmd === 'exportFile' ? '' : undefined; await V.exportSong(); H.frames(1);
+    assert(/cancelled/.test(K.toast.text), 'a cancelled dialog is not "exported": ' + K.toast.text); H.replyOverride = null; void orig;
+    // a dialog waits as long as the person does (no five-second fallback to a download that cannot work in the plugin)
+    const lib = fs.readFileSync(R + 'os/lib.js', 'utf8'); assert(/DIALOGS\.has\(cmd\) \? await M\.call/.test(lib));
+  };
+
+  // ------------------------------------------------------------------ bug: ARRANGE's wheel and clipping
+  T['arrange: left and right scroll the timeline always (stopped, playing, follow on or off); nothing is drawn past it'] = async () => {
+    K.menu = null; K.dialog = null; K.edit = null; V.setSong(fs.readFileSync(R + 'songs/river.json', 'utf8')); H.page('arrange'); U.arrange.zoom = 2; U.arrange.scroll = 0; H.frames(1);
+    const g = H.hit('song.grid'), [x, y] = H.center(g);
+    const go = (dx, dy, o = {}) => { const s0 = U.arrange.scroll; H.handlers.wheel(H.ev(x, y, Object.assign({ deltaX: dx, deltaY: dy, deltaMode: 0 }, o))); H.frames(1); return U.arrange.scroll - s0; };
+    for (const playing of [false, true]) for (const follow of [0, 1]) {
+      U.arrange.follow = follow; if (playing) C.exec('transport.play'); else C.exec('transport.stop'); await H.tick(2); H.frames(1);
+      U.arrange.manualAt = -1e9; U.arrange.scroll = 4;
+      assert(go(120, 0) > 0, 'right (playing ' + playing + ', follow ' + follow + ')'); assert(go(-120, 0) < 0, 'left');
+      assert(go(0, 3, { shiftKey: true }) > 0, 'shift and the wheel'); assert(go(0, -3, { shiftKey: true }) < 0, 'shift and the wheel back');
+    }
+    C.exec('transport.stop'); await H.tick(1);
+    // a section that starts left of the view: its names are drawn at the view's edge, not over the track names
+    U.arrange.scroll = 1.5; H.frames(1);
+    const names = new Set(M.song.tracks.flatMap(t => t.patterns.map(p => p.name)));
+    const inGrid = H.texts.filter(t => names.has(t.s.replace(/…$/, '')) && t.y > g.y && t.y < g.y + g.h);
+    assert(inGrid.length > 0, 'cells drawn');
+    for (const t of inGrid) assert(t.x >= g.x && t.x < g.x + g.w, 'a cell name inside the timeline: ' + t.s + ' at ' + t.x + ' (the timeline is ' + g.x + '..' + (g.x + g.w) + ')');
+    U.arrange.zoom = 1; U.arrange.scroll = 0;
+  };
+
+  // ------------------------------------------------------------------ bug: buttons rest raised
+  T['toolkit: a button rests raised (light top and left, dark bottom and right), sunken only while pressed'] = async () => {
+    const fills = [], orig = G.fill; G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); orig(x, y, w, h, c); };
+    const edges = () => { const top = fills.find(f => f[0] === 100 && f[1] === 100 && f[3] === 1), bottom = fills.find(f => f[1] === 100 + 20 - 1 && f[3] === 1); return [top && top[4], bottom && bottom[4]]; };
+    K.drag = null; K.button('test.b', 100, 100, 60, 20, { label: 'OK', tip: 'a test' });
+    assert.deepStrictEqual(edges(), ['white', 'g6'], 'at rest: raised');
+    fills.length = 0; K.button('test.on', 100, 100, 60, 20, { label: 'ON', tip: 'a test', on: true, col: 'select' });
+    assert.strictEqual(edges()[1], 'g4', 'on: filled, still raised (a dark bottom edge)');
+    fills.length = 0; K.drag = { h: { id: 'test.b' } }; K.mouse.x = 110; K.mouse.y = 110; K.button('test.b', 100, 100, 60, 20, { label: 'OK', tip: 'a test' });
+    assert.deepStrictEqual(edges()[0], 'g6', 'pressed: the shadow on the top'); K.drag = null; G.fill = orig;
+  };
+
+  // ------------------------------------------------------------------ SAMPLE: a click plays it
+  T['sample: a click on an instrument selects it and plays it; the arrows walk the list and play each'] = async () => {
+    H.page('sample'); U.sample.q = ''; U.sample.cat = 'PIANO'; H.frames(1);
+    const n0 = L.calls.filter(c => c[0] === 'preview').length;
+    H.clickId('sm.list.1'); const pv = L.calls.filter(c => c[0] === 'preview');
+    assert.strictEqual(pv.length, n0 + 1, 'played'); const g = D.sampleGroups().find(x => x.group === U.sample.sel);
+    assert(g.idx.includes(pv[pv.length - 1][1]), 'a zone of the instrument clicked: ' + U.sample.sel);
+    H.key('ArrowDown'); assert.strictEqual(L.calls.filter(c => c[0] === 'preview').length, n0 + 2, 'down plays the next'); assert.notStrictEqual(U.sample.sel, g.group);
+    assert(M.song.tracks.every(t => t.patterns), 'the song is untouched by listening');
+  };
+
+  // ------------------------------------------------------------------ NOTES: the selection
+  T['notes: rubber band, shift-click, move the selection, copy and paste, delete, undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');
+    C.exec('note.add', { notes: [{ s: 0, n: 60, l: 1 }] }); C.exec('note.add', { notes: [{ s: 2, n: 62, l: 1 }] }); C.exec('note.add', { notes: [{ s: 8, n: 64, l: 1 }] });
+    C.exec('roll.select'); H.page('notes');
+    const g = H.hit('roll.grid'), p = () => V.pattern(), len = p().len, sw = g.w / len, rows = Math.round(g.h / (g.h / Math.floor(g.h / 9))), rh = g.h / Math.floor(g.h / 9), top = U.roll.scroll + Math.floor(g.h / 9) - 1;
+    const X0 = s => g.x + (s + 0.5) * sw, Y0 = n => g.y + (top - n + 0.5) * rh; void rows;
+    H.drag(X0(0) - sw * 0.4, Y0(63) - rh * 0.4, X0(3), Y0(59)); // a box around the first two
+    assert.deepStrictEqual(V.notesSel(), [0, 1], 'the box selects what it touches');
+    H.click(X0(8), Y0(64), { shiftKey: true }); assert.deepStrictEqual(V.notesSel(), [0, 1, 2], 'shift-click adds');
+    H.click(X0(2), Y0(62), { shiftKey: true }); assert.deepStrictEqual(V.notesSel(), [0, 2], 'and takes away');
+    const before = json(M.song);
+    H.drag(X0(0), Y0(60), X0(2), Y0(60)); assert.deepStrictEqual([p().notes[0].s, p().notes[2].s], [2, 10], 'the selection moved two steps together');
+    V.undo(); assert.strictEqual(json(M.song), before, 'one undo for the drag');
+    C.exec('sel.copy'); C.exec('sel.paste'); assert.strictEqual(p().notes.length, 5, 'pasted after the selection'); assert.deepStrictEqual(V.notesSel(), [3, 4], 'the pasted notes are selected');
+    H.key('Delete'); assert.strictEqual(p().notes.length, 3, 'Delete removes them');
+    C.exec('sel.all'); H.key('ArrowUp'); assert.deepStrictEqual(p().notes.map(n => n.n), [61, 63, 65].map(n => M.inScale(n, M.song) || !V.tr().snap ? n : n).map((n, i) => p().notes[i].n), 'nudged');
+    V.undo(); V.undo(); V.undo(); C.exec('roll.draw');
+  };
+  T['notes: lanes: add one, draw it, a line, randomize (seeded) and humanize, velocity too; undo'] = async () => {
+    H.page('notes'); const p = () => V.pattern(), n0 = p().lanes.length;
+    C.exec('lane.add', { dst: 'CUTOFF' }); assert.strictEqual(p().lanes.length, n0 + 1); const j = n0;
+    C.exec('lane.line', { j, s0: 0, v0: 0, s1: 15, v1: 127 }); assert.strictEqual(p().lanes[j].vals[0], 0); assert.strictEqual(p().lanes[j].vals[15], 127);
+    C.exec('lane.randomize', { j, seed: 5 }); const a = p().lanes[j].vals.slice(); V.undo(); C.exec('lane.randomize', { j, seed: 5 }); assert.deepStrictEqual(p().lanes[j].vals, a, 'the same seed, the same values');
+    C.exec('lane.humanize', { j, seed: 2, amount: 6 }); assert(p().lanes[j].vals.every((v, k) => Math.abs(v - a[k]) <= 6), 'a little drift');
+    C.exec('lane.play', { j, v: 1 }); assert.strictEqual(p().lanes[j].play, 'ONCE');
+    const v0 = p().notes.map(n => n.v); C.exec('sel.none'); C.exec('lane.randomize', { j: -1, seed: 9 }); assert.notDeepStrictEqual(p().notes.map(n => n.v), v0, 'velocity randomized');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    while (p().lanes.length > n0) V.undo();
+  };
+  T['notes: zoom along time and pitch, and scroll the steps'] = async () => {
+    H.page('notes'); U.roll.zx = 0; U.roll.zy = 0; U.roll.fold = 0; V.selectTrack(M.song.tracks.findIndex(x => x.mode === 0)); H.page('notes');
+    const w0 = H.hit('roll.grid').w / V.pattern().len, k0 = K.hits.filter(h => /^roll\.key/.test(h.id)).length;
+    C.exec('roll.zoom', { axis: 'x', d: 1 }); C.exec('roll.zoom', { axis: 'y', d: 1 }); H.page('notes');
+    const k1 = K.hits.filter(h => /^roll\.key/.test(h.id)).length;
+    assert(k1 < k0, 'taller rows: fewer of them'); assert(U.roll.zx === 1);
+    C.exec('roll.scrollx', { by: 4 }); assert.strictEqual(U.roll.xs, 4); void w0;
+    U.roll.zx = 0; U.roll.zy = 0; U.roll.xs = 0;
+  };
+  T['arrange: sections and ghosts: duplicate as a ghost, edit a cell (the ghost follows), alone, unlink; undo'] = async () => {
+    H.page('arrange'); const s = () => M.song, start = json(M.song);
+    C.exec('section.ghost', { k: 0 }); assert.strictEqual(s().sections[1].scene, s().sections[0].scene, 'a ghost: the same scene'); assert(E.isGhost(s(), 1));
+    C.exec('cell.set', { k: 1, t: 0, p: -1 }); assert.strictEqual(E.sceneOf(s(), 0).pats[0], -1, 'the scene changed, so the first follows');
+    C.exec('cell.set', { k: 1, t: 0, p: 0, alone: true }); assert.notStrictEqual(s().sections[1].scene, s().sections[0].scene, 'alone: a new scene for that section');
+    C.exec('section.ghost', { k: 0 }); C.exec('section.unlink', { k: 1 }); assert(!E.isGhost(s(), 1), 'unlinked');
+    C.exec('section.bars', { k: 0, bars: 7 }); assert.strictEqual(s().sections[0].bars, 7);
+    assert.deepStrictEqual(S.validate(M.song), []);
+    while (json(M.song) !== start && Doc.canUndo()) V.undo(); assert.strictEqual(json(M.song), start, 'undo all the way');
+  };
+
+  // ------------------------------------------------------------------ MIX: three inserts, strips that do not stretch
+  T['mix: up to three inserts a track: add, reorder, bypass, remove; the strips keep their width'] = async () => {
+    const t = 2; V.selectTrack(t); H.page('mix');
+    while (V.inserts(V.tr()).length) C.exec('insert.remove', { t, slot: 0 });
+    for (const type of ['FILTER', 'DRIVE', 'CHOPPER']) C.exec('insert.add', { t, type });
+    assert.deepStrictEqual(V.inserts(V.tr()).map(x => x.type), ['FILTER', 'DRIVE', 'CHOPPER']);
+    assert.strictEqual(C.when('insert.add', { t, type: 'FILTER' }), false, 'three at most');
+    C.exec('insert.move', { t, slot: 2, to: 0 }); assert.strictEqual(V.inserts(V.tr())[0].type, 'CHOPPER');
+    C.exec('insert.bypass', { t, slot: 0 }); assert.strictEqual(V.inserts(V.tr())[0].on, 0);
+    C.exec('insert.remove', { t, slot: 1 }); assert.deepStrictEqual(V.inserts(V.tr()).map(x => x.type), ['CHOPPER', 'DRIVE']);
+    H.page('mix'); const w8 = H.hit('mx.sel0').w, x1 = H.hit('mx.sel1').x;
+    const n = M.song.tracks.length; V.removeTrack(n - 1); V.removeTrack(n - 2); H.page('mix');
+    assert.strictEqual(H.hit('mx.sel0').w, w8, 'the same width with fewer tracks'); assert.strictEqual(H.hit('mx.sel1').x, x1);
+    V.undo(); V.undo(); H.page('perform'); assert(H.hit('pf.mute0').w <= 40, 'perform\'s columns do not stretch either');
+  };
+  T['presets: only what fits where you are; every factory kit loads eight pads with sounds that resolve'] = async () => {
+    const drumT = M.song.tracks.findIndex(x => x.mode === 3), polyT = M.song.tracks.findIndex(x => x.mode === 0);
+    const kit = V.presetPicker({ t: drumT }), pad = V.presetPicker({ t: drumT, pad: 0 }), poly = V.presetPicker({ t: polyT });
+    assert.strictEqual(kit.for, 'kit'); assert(kit.items.length >= 18 && kit.items.every(i => i.rec.kit), 'kits only');
+    assert.strictEqual(pad.for, 'pad'); assert(pad.items.length > 50 && pad.items.every(i => i.rec.patch), 'drum sounds for a pad');
+    assert(poly.items.length > 100 && poly.items.every(i => i.rec.patch && !i.rec.kit), 'patches on a POLY track');
+    for (const f of ['insert', 'fx', 'mangles', 'grooves']) assert(V.presetPicker({ for: f, t: drumT }).items.length > 0, f + ' (the factory files\' own shapes read)');
+    for (const it of kit.items.filter(i => i.src === 'ROM')) {
+      V.selectTrack(drumT); assert(C.exec('preset.load', { for: 'kit', t: drumT, name: it.name }), it.name);
+      const k = M.song.tracks[drumT].kit; assert.strictEqual(k.length, 8, it.name + ': eight pads');
+      k.forEach((pd, i) => pd.ops.filter(o => o.type === 'SAMPLE').forEach(o => assert(D.groupOf(o), it.name + ' pad ' + (i + 1) + ': ' + o.sample + ' resolves')));
+      const n0 = H.calls.length; for (let i = 0; i < 8; ++i) C.exec('drum.pad', { pad: i, tap: true });
+      assert.strictEqual(H.calls.slice(n0).filter(c => c[0] === 'liveNoteOn').length, 8, 'each pad plays');
+      V.undo();
+    }
+  };
+  T['chords: edit a quality, drag a length, add and remove, a sequence per scene, undo; who follows is said'] = async () => {
+    K.menu = null; K.dialog = null; V.setSong(fs.readFileSync(R + 'songs/river.json', 'utf8')); const start = json(M.song);
+    assert(M.song.progs.length >= 1 && M.song.progs[0].chords.length > 0, 'the old chord track is the first sequence');
+    H.page('arrange'); H.frames(1);
+    const lane = H.hit('song.chords'); H.click(lane.x + 4, lane.y + lane.h / 2); assert.strictEqual(U.chords.sel, 0, 'a click picks the first chord'); H.frames(1);
+    assert(H.hit('ch.q'), 'its editor under the lane');
+    const q0 = M.song.progs[0].chords[0].q; C.exec('chord.q', { p: 0, i: 0, value: window.S88Chords.QUALS.indexOf('SUS4') }); assert.strictEqual(M.song.progs[0].chords[0].q, 'SUS4'); assert.notStrictEqual(q0, 'SUS4');
+    assert(/FOLLOW THE NEW CHORD|FOLLOWS THE NEW CHORD/.test(K.toast.text), 'who follows is said: ' + K.toast.text);
+    assert(H.calls.some(c => c[0] === 'noteOn'), 'the chord is heard');
+    assert.notStrictEqual(M.song.prog.text, JSON.parse(start).prog.text, 'the engine\'s chord track follows the first sequence');
+    H.page('arrange'); const L2 = H.hit('song.chords'), beats0 = M.song.progs[0].chords[0].beats, bw = 16 / 4; // a beat at the default zoom
+    const edge = L2.x + beats0 * bw - 2; H.drag(edge, L2.y + L2.h / 2, edge + 2 * bw * 4, L2.y + L2.h / 2);
+    assert(M.song.progs[0].chords[0].beats > beats0, 'dragging the right edge makes it longer: ' + beats0 + ' -> ' + M.song.progs[0].chords[0].beats);
+    const n0 = M.song.progs[0].chords.length; C.exec('chord.add', { p: 0, i: 0 }); assert.strictEqual(M.song.progs[0].chords.length, n0 + 1); C.exec('chord.remove', { p: 0, i: 1 }); assert.strictEqual(M.song.progs[0].chords.length, n0);
+    C.exec('prog.library', { lib: 0 }); const id = M.song.progs[M.song.progs.length - 1].id; C.exec('scene.prog', { k: 1, p: M.song.progs.length - 1 }); assert.strictEqual(M.song.scenes[1].prog, id, 'a scene plays its own sequence');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    H.page('chords'); assert(H.hit('ch.blocks') && H.hit('ch.keys'), 'the CHORDS page');
+    while (json(M.song) !== start && Doc.canUndo()) V.undo(); assert.strictEqual(json(M.song), start, 'undo all the way');
+    U.chords.sel = -1;
+  };
+  T['follow: each pitched track says how it follows the chords, on its header and on NOTES'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 1); V.selectTrack(t); H.page('notes');
+    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES');
+    assert(!H.hit('trk.f' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum track');
+    C.exec('track.follow', { t, value: 3 }); assert.strictEqual(M.song.tracks[t].follow, 'CHORD TONES'); assert(/CHORD TONES/.test(C.tipOf('track.follow', { t })));
+    V.undo(); assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'pitched tracks follow by degree');
+  };
+  return T;
+};

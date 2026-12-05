@@ -145,7 +145,9 @@ P.exportSong = async (song, M, samples = []) => {
     const nb = te.encode(s.name || 'SAMPLE'), pcm = new Uint8Array(s.pcm.buffer, s.pcm.byteOffset, s.pcm.byteLength), dp = await P.deflate(pcm);
     parts.push(new Uint8Array([(nb.length >> 8) & 255, nb.length & 255]), nb, new Uint8Array(u32(s.rate || 44100)), new Uint8Array([s.root || 60]), new Uint8Array(u32(dp.length)), dp);
   }
-  const songObj = typeof song === 'string' ? JSON.parse(song) : song;
+  let songObj = typeof song === 'string' ? JSON.parse(song) : song;
+  // the picture and the facts draw the arrangement as clips: a version 3 song's sections, laid out so
+  if (songObj.v >= 3 && typeof window !== 'undefined' && window.S88Schema) songObj = window.S88Schema.toV2(songObj);
   return P.encode(P.picture(songObj, M), cat(parts), P.meta(songObj, M));
 };
 // the readable metadata: standard tEXt keys, and the song's own

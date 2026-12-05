@@ -1,68 +1,137 @@
-// STELLATE 88 page: PERFORM. Per track: the mute pad, the pattern, and level, cutoff, resonance,
-// drive, filter envelope, decay, age and the three sends, each a gesture smoothed in time (JUMP,
-// STEP, a beat, a bar, two bars, four bars) by the engine. The master, the returns, the STUTTER.
-// Scenes, with a bright + tile to keep what is playing as a new one.
+// STELLATE 88 page: PERFORM. Per track (a column each, the same width however many tracks; blank to the right): the
+// mute pad, the pattern, and level, cutoff, resonance, drive, filter envelope, decay, age and the three sends, each a
+// gesture smoothed in time (JUMP, STEP, a beat, a bar, two bars, four bars) by the engine. The master, the returns,
+// the STUTTER. Scenes, with a bright + tile to keep what is playing as a new one.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const clamp = K.clamp;
-V.add({ key: 'perform', name: 'PERFORM', icon: 'pPerform', tip: 'Play the song live: mutes, filters, levels and sends, smoothed in time; scenes; the stutter', draw });
-
+V.add({ key: 'perform', name: 'PERFORM', icon: 'pPerform', tip: 'Play the song live: mutes, filters, levels and sends, smoothed in time; scenes; REMIX', draw });
+const rnd = (r, n) => Math.floor(r() * n);
 const PARAMS = [
-  { k: 'LEVEL', name: 'LEVEL', get: t => t.level, set: (t, v) => { t.level = v; }, min: 0, max: 100, tip: 'Track level' },
-  { k: 'CUTOFF', name: 'CUTOFF', get: t => pp(t).cut, set: (t, v) => { pp(t).cut = v; }, min: 0, max: 127, tip: 'Filter cutoff' },
-  { k: 'RES', name: 'RESO', get: t => pp(t).res, set: (t, v) => { pp(t).res = v; }, min: 0, max: 100, tip: 'Filter resonance' },
-  { k: 'DRIVE', name: 'DRIVE', get: t => pp(t).drive || 0, set: (t, v) => { pp(t).drive = v; }, min: 0, max: 100, tip: 'Drive' },
-  { k: 'ENV', name: 'ENV', get: t => pp(t).fenv || 0, set: (t, v) => { pp(t).fenv = v; }, min: -100, max: 100, tip: 'Filter envelope amount' },
-  { k: 'DECAY', name: 'DECAY', get: t => t.decay == null ? 50 : t.decay, set: (t, v) => { t.decay = v; }, min: 0, max: 100, tip: 'Decay: shorter or longer notes (50 is as the sound is)' },
-  { k: 'AGE', name: 'AGE', get: t => pp(t).age || 0, set: (t, v) => { pp(t).age = v; }, min: 0, max: 100, tip: 'Age: drift and wobble' },
-  { k: 'SENDA', name: 'SEND A', get: t => t.sends[0], set: (t, v) => { t.sends[0] = v; }, min: 0, max: 100, tip: 'Send to effect A' },
-  { k: 'SENDB', name: 'SEND B', get: t => t.sends[1], set: (t, v) => { t.sends[1] = v; }, min: 0, max: 100, tip: 'Send to effect B' },
-  { k: 'SENDC', name: 'SEND C', get: t => t.sends[2], set: (t, v) => { t.sends[2] = v; }, min: 0, max: 100, tip: 'Send to effect C' },
+  { k: 'LEVEL', name: 'LEVEL', min: 0, max: 100, def: 80, tip: 'Track level' },
+  { k: 'CUTOFF', name: 'CUTOFF', min: 0, max: 127, def: 110, tip: 'Filter cutoff' },
+  { k: 'RES', name: 'RESO', min: 0, max: 100, def: 10, tip: 'Filter resonance' },
+  { k: 'DRIVE', name: 'DRIVE', min: 0, max: 100, def: 0, tip: 'Drive' },
+  { k: 'ENV', name: 'ENV', min: -100, max: 100, def: 0, tip: 'Filter envelope amount' },
+  { k: 'DECAY', name: 'DECAY', min: 0, max: 100, def: 50, tip: 'Decay: shorter or longer notes (50 is as the sound is)' },
+  { k: 'AGE', name: 'AGE', min: 0, max: 100, def: 0, tip: 'Age: drift and wobble' },
+  { k: 'SENDA', name: 'SEND A', min: 0, max: 100, def: 0, tip: 'Send to effect A' },
+  { k: 'SENDB', name: 'SEND B', min: 0, max: 100, def: 0, tip: 'Send to effect B' },
+  { k: 'SENDC', name: 'SEND C', min: 0, max: 100, def: 0, tip: 'Send to effect C' },
 ];
-function pp(t) { return t.patch || (t.kit && t.kit[0]) || {}; }
+const MASTER = [{ k: 'MASTER', name: 'OUT', col: 'g3' }, { k: 'RETURNA', name: 'RET A', col: 't3' }, { k: 'RETURNB', name: 'RET B', col: 't5' }, { k: 'RETURNC', name: 'RET C', col: 't6' }];
+const COL = 38;
+// the REMIX modes: [name, icon, colour, what it does]; lengths in bars
+const REMIX = [['STUTTER', 'stutter', 't0', 'Repeats a slice, faster and faster'], ['SLOWDOWN', 'smooth', 't4', 'A tape stop: it slows to a halt'], ['SPEED UP', 'jump', 't1', 'A tape start: it winds up'],
+  ['HALF TIME', 'down', 't5', 'Half speed, in time'], ['DOUBLE TIME', 'up', 't2', 'Double speed, in time'], ['REVERSE', 'left', 't6', 'Backwards'], ['SHUFFLE', 'random', 't3', 'The slices of the bar in another order'],
+  ['SCRATCH', 'slide', 't7', 'Back and forth, by hand'], ['GATE', 'steps', 't3', 'A rhythmic gate'], ['BUILD', 'stairs', 't1', 'Rolls that tighten towards the drop'], ['ECHO OUT', 'loop', 't4', 'Echoes, and away'],
+  ['FILTER DROP', 'fold', 't5', 'The filter closes, then opens on the one'], ['AUTO REMIX', 'dice', 'plus', 'The engine picks: a different remix each bar, from the seed']];
+const LENS = ['1/4', '1/2', '1', '2', '4', '8'], LEN_BARS = [0.25, 0.5, 1, 2, 4, 8];
+const RX = () => U.perform.remix;
+// the engine's remix when it has one; else the stutter, for STUTTER (the others need the new engine)
+function remixStart(mode) {
+  const x = RX(); x.mode = mode; x.t0 = K.now(); x.bars = LEN_BARS[x.len];
+  const o = { length: LEN_BARS[x.len], quant: 1, mix: x.mix, target: x.target, seed: x.seed, hold: !!x.hold };
+  L.api('remix', mode, o).then(r => { if (r === null && mode === 'STUTTER') L.api('stutter', true, 2, x.mix); });
+}
+function remixStop() { const x = RX(); x.mode = null; L.api('remixStop'); L.api('stutter', false, 2, x.mix); } // a track's column: the width it has with sixteen tracks, always
 const paramIndex = (t, k) => M.paramIndex ? M.paramIndex(t, k) : D.param(t, k);
 const masterIndex = k => M.paramIndex ? M.paramIndex(-1, k) : D.MASTER_PARAMS[k];
 const smoothNow = () => (M.song.perform && M.song.perform.smooth) || 'STEP';
-// a gesture: JUMP moves at once; anything else shows the target and ramps on release
-function gesture(param, value, local, final) {
-  const sm = K.mouse.shift ? 'JUMP' : smoothNow();
-  if (sm === 'JUMP') { local.set(value); if (final) V.ramp(param, value, 'JUMP'); return; }
-  U.perform.targets[param] = value;
-  if (final) { V.ramp(param, value, sm, local); delete U.perform.targets[param]; if (M.call) local.setQuiet && local.setQuiet(value); }
+// where a host parameter is in the song, and its value there
+const pathOf = i => { const q = M.PARAMS[i]; return (q.track != null ? ['tracks', q.track] : []).concat(q.at); };
+const valueOf = i => { const v = O.get(M.song, pathOf(i)); return v == null ? M.PARAMS[i].def : v; };
+// a gesture (song version 3): the motion is captured over the time you move it. RECORD on (option flips it for one
+// gesture): written, a value a step, into the track's current pattern as a lane of that destination, with the play
+// mode (ONCE, LOOP, PING-PONG). RECORD off: a live motion, the engine plays it back ONCE (then holds), LOOPs or
+// PING-PONGs in musical time (an engine without motions ramps to where you let go, smoothed as the page says)
+const PLAYS = ['ONCE', 'LOOP', 'PINGPONG'];
+const LANE_OF = { LEVEL: 'LEVEL', CUTOFF: 'CUTOFF', RES: 'RESONANCE', DRIVE: 'DRIVE', ENV: 'ENV', DECAY: 'DECAY', AGE: 'AGE', SENDA: 'SEND A', SENDB: 'SEND B', SENDC: 'SEND C' };
+const stepMs = () => 60000 / (M.song.bpm || 120) / 4;
+function gesture(i, value, final, smooth, a = {}) {
+  const sm = smooth || (K.mouse.shift ? 'JUMP' : smoothNow()), q = M.PARAMS[i]; value = clamp(Math.round(value), q.min, q.max);
+  const mo = U.perform.motion && U.perform.motion.param === i ? U.perform.motion : (U.perform.motion = { param: i, t0: K.now(), pts: [], step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
+  mo.pts.push([Math.round(K.now() - mo.t0), value]);
+  U.perform.targets[i] = value;
+  if (!final) return sm === 'JUMP' && !a.record ? (valueOf(i) === value ? [] : [O.set(pathOf(i), value)]) : [];
+  delete U.perform.targets[i]; U.perform.motion = null;
+  const record = a.record != null ? !!a.record : !!U.perform.record !== !!K.mouse.alt, play = PLAYS[a.play != null ? a.play : U.perform.play] || 'ONCE';
+  if (record && q.track != null && LANE_OF[a.k]) return recordLane(q.track, LANE_OF[a.k], mo, q, play);
+  if (M.engineV3 && M.call && mo.pts.length > 1) { M.call('motion', i, mo.pts, play); return []; }
+  V.ramp(i, value, sm);
+  return M.call ? (sm === 'JUMP' && valueOf(i) !== value ? [O.set(pathOf(i), value)] : []) : [O.set(pathOf(i), value)];
 }
+// the motion, quantised to steps, into the track's current pattern as a lane (from the step it started on)
+function recordLane(t, dst, mo, q, play) {
+  const tr = M.song.tracks[t], pi = tr.cur, pat = tr.patterns[pi], len = pat.len, j = pat.lanes.findIndex(l => l.dst === dst);
+  const dur = mo.pts[mo.pts.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = V.playing() ? mo.step0 % len : 0;
+  const vals = j >= 0 ? pat.lanes[j].vals.slice() : Array(len).fill(-1);
+  for (let k = 0; k < steps; ++k) { const tms = k * stepMs(); let v = mo.pts[0][1]; for (const [ms, x] of mo.pts) if (ms <= tms) v = x; vals[(s0 + k) % len] = clamp(Math.round((v - q.min) / (q.max - q.min) * 127), 0, 127); }
+  const P = ['tracks', t, 'patterns', pi, 'lanes'];
+  K.say('Recorded ' + dst + ' into ' + pat.name + ' (' + play + ')');
+  return j >= 0 ? [O.set(P.concat(j, 'vals'), vals), O.set(P.concat(j, 'play'), play)] : [O.insert(P, pat.lanes.length, { dst, vals, play, on: 1 })];
+}
+const okTrack = (c, a) => !!c.s.tracks[a.t];
+C.defs('perform', [
+  { id: 'perform.smooth', label: 'SMOOTHING', noIcon: 'its label', short: (c, a) => D.SMOOTH[a.v], icon: (c, a) => a.v === 0 ? 'jump' : a.v === 1 ? 'stairs' : null, on: (c, a) => smoothNow() === D.SMOOTH[a.v], tip: (c, a) => D.SMOOTH_TIP[a.v], gen: (c, r) => ({ v: rnd(r, 6) }),
+    run: (c, a) => smoothNow() === D.SMOOTH[a.v] ? [] : [O.set(['perform', 'smooth'], D.SMOOTH[a.v])] },
+  { id: 'pattern.queue', label: 'PLAY A PATTERN', noIcon: 'a choice', when: (c, a) => okTrack(c, a) && !!c.s.tracks[a.t].patterns[a.value], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ': the pattern playing; a new one starts at the next bar',
+    gen: (c, r) => { const t = rnd(r, c.s.tracks.length); return { t, value: rnd(r, c.s.tracks[t].patterns.length) }; }, run: (c, a) => { V.transport({ type: 'LAUNCH_PATTERN', t: a.t, p: a.value }); } },
+  { id: 'perform.gesture', label: 'A GESTURE', noIcon: 'a bar', when: (c, a) => okTrack(c, a) && PARAMS.some(p => p.k === a.k), tip: (c, a) => { const P = PARAMS.find(p => p.k === a.k) || PARAMS[0]; return `${(c.s.tracks[a.t] || c.tr).name} ${P.tip}. Drag; it moves ${smoothNow() === 'JUMP' ? 'at once' : 'smoothly over ' + smoothNow()} (shift: at once). Double-click resets`; },
+    gen: (c, r) => { const P = PARAMS[rnd(r, PARAMS.length)]; return { t: rnd(r, c.s.tracks.length), k: P.k, value: P.min + rnd(r, P.max - P.min + 1), final: true, record: rnd(r, 2), play: rnd(r, 3) }; }, run: (c, a) => gesture(paramIndex(a.t, a.k), a.value, a.final, a.smooth, a) },
+  { id: 'perform.record', label: 'RECORD GESTURES', short: 'RECORD', icon: 'rec', on: () => !!U.perform.record, tip: 'RECORD on: a gesture is written into the track\'s pattern as a lane. Off: it plays live (option flips it for one gesture)', gen: () => ({}), run: () => { U.perform.record = U.perform.record ? 0 : 1; } },
+  { id: 'perform.play', label: 'GESTURES PLAY', noIcon: 'its label', short: (c, a) => ['ONCE', 'LOOP', 'PING-PONG'][a.v], on: (c, a) => U.perform.play === a.v, tip: (c, a) => ['ONCE: the motion plays once, then holds where it ended', 'LOOP: the motion repeats, in time', 'PING-PONG: the motion forward, then back'][a.v], gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { U.perform.play = a.v; } },
+  { id: 'perform.master', label: 'A MASTER FADER', noIcon: 'a fader', when: (c, a) => MASTER.some(m => m.k === a.k), tip: (c, a) => (MASTER.find(m => m.k === a.k) || MASTER[0]).name + ': drag (smoothed); double-click resets',
+    gen: (c, r) => ({ k: MASTER[rnd(r, 4)].k, value: rnd(r, 101), final: true }), run: (c, a) => gesture(masterIndex(a.k), a.value, a.final, a.smooth, Object.assign({}, a, { record: 0 })) },
+  // REMIX (it was STUTTER): a pad a mode; it runs its length (LATCH) or while held (HOLD), on the master or a track
+  { id: 'remix.pad', label: (c, a) => a.mode || 'REMIX', icon: (c, a) => (REMIX.find(m => m[0] === a.mode) || [])[1] || 'stutter', when: (c, a) => REMIX.some(m => m[0] === a.mode), on: (c, a) => RX().mode === a.mode,
+    tip: (c, a) => ((REMIX.find(m => m[0] === a.mode) || [])[3] || '') + '. ' + (RX().hold ? 'Hold it' : 'Click: it runs ' + LENS[RX().len] + (RX().len < 2 ? ' of a bar' : ' bar' + (RX().len > 2 ? 's' : ''))), gen: (c, r) => ({ mode: REMIX[rnd(r, REMIX.length)][0], on: r() < 0.6 }),
+    run: (c, a) => { const x = RX(); if (a.on === false || (!x.hold && x.mode === a.mode)) return remixStop(); remixStart(a.mode); } },
+  { id: 'remix.len', label: 'REMIX LENGTH', short: 'LEN', noIcon: 'a choice', tip: 'How long a pad runs: a quarter of a bar to eight bars', get: () => RX().len, gen: (c, r) => ({ value: rnd(r, LENS.length) }), run: (c, a) => { RX().len = clamp(a.value | 0, 0, LENS.length - 1); } },
+  { id: 'remix.hold', label: 'HOLD OR LATCH', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!RX().hold === !!a.v, tip: (c, a) => a.v ? 'HOLD: it runs while you hold the pad' : 'LATCH: press to start; it runs its length', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { RX().hold = a.v ? 1 : 0; } },
+  { id: 'remix.target', label: 'REMIX ON', short: 'ON', noIcon: 'a choice', tip: 'What it remixes: the master, or one track', get: () => RX().target + 1, gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => { RX().target = clamp((a.value | 0) - 1, -1, M.song.tracks.length - 1); } },
+  { id: 'remix.mix', label: 'REMIX MIX', short: 'MIX', noIcon: 'a slider', tip: 'How much of the remix you hear', get: () => RX().mix, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().mix = clamp(a.value, 0, 100); } },
+  { id: 'remix.seed', label: 'REMIX SEED', short: 'SEED', noIcon: 'a number', tip: 'The dice for SHUFFLE, SCRATCH and AUTO REMIX: the same seed, the same remix', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
+  { id: 'remix.dice', label: 'NEW SEED', icon: 'dice', tip: 'Roll the dice: a new seed', gen: () => ({}), run: () => { RX().seed = 1 + Math.floor(Math.random() * 999); } },
+  { id: 'scene.launch', label: 'LAUNCH A SCENE', icon: 'scene', when: (c, a) => !!c.s.scenes[a.i], tip: (c, a) => { const sc = c.s.scenes[a.i]; if (!sc) return ''; const desc = c.s.tracks.map((tr, t) => !(sc.pats[t] >= 0) ? null : tr.name + ' ' + (tr.patterns[sc.pats[t]] || {}).name).filter(Boolean).join(', '); return 'Scene ' + sc.name + ': ' + (desc || 'everything rests') + '. Stopped: it is the scene you are on; playing: it plays from the next bar'; },
+    gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { V.transport({ type: 'LAUNCH_SCENE', i: a.i }); K.say('Scene ' + c.s.scenes[a.i].name + (V.playing() ? ' from the next bar' : '')); } },
+  { id: 'scene.capture', label: 'ADD SCENE', short: 'ADD SCENE', icon: 'plus', when: c => c.s.scenes.length < 64, tip: 'Keep what is playing now (patterns and mutes) as a new scene', gen: () => ({}),
+    run: c => { K.say('Kept what is playing as SCENE ' + (c.s.scenes.length + 1)); return E.captureScene(c.s, { color: G.TRACK[c.s.scenes.length % 8] }); } },
+  { id: 'scene.rename', label: 'RENAME A SCENE', icon: 'rename', when: (c, a) => !!c.s.scenes[a.i], tip: 'Rename this scene', prompt: { title: 'RENAME SCENE', text: "The scene's name:", value: (c, a) => c.s.scenes[a.i].name, max: 10 },
+    gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length), value: 'S' + rnd(r, 99) } : null, run: (c, a) => [O.set(['scenes', a.i, 'name'], String(a.value).slice(0, 10))] },
+  { id: 'scene.delete', label: 'DELETE A SCENE', icon: 'trash', when: (c, a) => !!c.s.scenes[a.i] && c.s.scenes.length > 1, tip: 'Delete this scene (undo brings it back)', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => E.deleteScene(c.s, a.i) },
+  { id: 'scenes.page', label: 'MORE SCENES', icon: (c, a) => a.d < 0 ? 'up' : 'down', tip: (c, a) => a.d < 0 ? 'Earlier scenes' : 'More scenes', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.perform.scenePage = Math.max(0, U.perform.scenePage + a.d); } },
+]);
 
 function draw(r) {
   const s = M.song, n = s.tracks.length;
-  if (!s.perform) s.perform = { smooth: 'STEP' };
   const c = V.header(r, 'PERFORM', 'pPerform');
-  K.label('pf.sml', r.x + 150, r.y + 13, 60, 'SMOOTH', 'g11', 'small');
-  K.seg('pf.smooth', r.x + 200, r.y + 4, 380, 18, { opts: D.SMOOTH.map((sm, i) => ({ label: sm, icon: i === 0 ? 'jump' : i === 1 ? 'stairs' : null, tip: D.SMOOTH_TIP[i] })), get: () => Math.max(0, D.SMOOTH.indexOf(smoothNow())), set: i => { s.perform.smooth = D.SMOOTH[i]; }, col: 'amber', ink: 'ink', def: 1 });
-  K.label('pf.hint', r.x + 590, r.y + 13, r.w - 596, 'shift: jump', 'g8', 'small');
-  const masterW = 150, gx = c.x + 6, gw = c.w - 12 - masterW - 8, labW = 62, cw = (gw - labW) / n;
+  K.label('pf.sml', r.x + 140, r.y + 13, 50, 'SMOOTH', 'g11', 'small');
+  const sw = 50; D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, r.x + 184 + v * (sw + 2), r.y + 4, sw, 18, { cmd: 'perform.smooth', args: { v }, col: 'amber', ink: 'ink', font: 'small', dbl: () => C.exec('perform.smooth', { v: 1 }) }));
+  K.button('pf.rec', r.x + 504, r.y + 4, 76, 18, { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', font: 'small' });
+  [0, 1, 2].forEach(v => K.button('pf.play' + v, r.x + 584 + v * 72, r.y + 4, 70, 18, { cmd: 'perform.play', args: { v }, col: 'select', font: 'small' }));
+  const masterW = 150, gx = c.x + 6, labW = 62, cw = COL;
   let y = c.y;
-  // ---- names and mute pads
   s.tracks.forEach((t, i) => {
     const x = gx + labW + i * cw, col = G.TRACK[i % 8], silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
-    G.fill(x + 1, y, cw - 2, 16, col); K.elide('pf.tn' + i, x + 3, y + 8, cw - 6, t.name, 'ink', cw > 50 ? 'ui' : 'small', 'center');
+    G.fill(x + 1, y, cw - 2, 16, col); K.elide('pf.tn' + i, x + 3, y + 8, cw - 6, t.name, 'ink', 'small', 'center');
     const hv = K.isHover('pf.mute' + i);
     G.bevel(x + 1, y + 18, cw - 2, 38, silent, silent ? 'g3' : col + 'l', silent ? 'g2' : 'white', silent ? 'g4' : col + 'd'); G.frame(x, y + 17, cw, 40, hv ? 'white' : 'ink');
     const act = M.activity && M.activity[i];
     if (act) for (let v = 0; v < 8; ++v) if (act[v] > 0.05) G.fill(x + 4 + v * (cw - 8) / 8, y + 48, (cw - 8) / 8 - 1, 4, silent ? 'g6' : col + 'd');
     G.icon(silent ? 'mute' : 'speaker', x + cw / 2 - 6, y + 24, silent ? 'g7' : 'ink', silent ? 'rec' : 'ink');
-    K.region(x + 1, y + 18, cw - 2, 38, { id: 'pf.mute' + i, cursor: 'finger', tip: (silent ? 'Unmute ' : 'Mute ') + t.name + ' now', click: () => { t.mute = t.mute ? 0 : 1; } });
+    K.region(x + 1, y + 18, cw - 2, 38, { id: 'pf.mute' + i, cursor: 'finger', cmd: 'track.mute', tip: (silent ? 'Unmute ' : 'Mute ') + t.name + ' now', click: () => C.exec('track.mute', { t: i }) });
   });
   K.label('pf.ml', gx, y + 37, labW - 4, 'MUTE', 'g3', 'small');
   y += 62;
-  // ---- the pattern each track plays
   K.label('pf.pl', gx, y + 9, labW - 4, 'PATTERN', 'g3', 'small');
   s.tracks.forEach((t, i) => {
     const x = gx + labW + i * cw, q = M.trackState && M.trackState[i] ? M.trackState[i].queued : -1;
-    K.pick('pf.pat' + i, x + 1, y, cw - 2, 18, { opts: t.patterns.map(p => p.name), short: v => String(v + 1), get: () => t.cur, set: v => { M.queuePattern(i, v); }, tip: t.name + ': the pattern playing; a new one starts at the next bar' + (q >= 0 ? ' (one is waiting)' : ''), ink: q >= 0 ? 'recDk' : 'ink' });
+    K.pick('pf.pat' + i, x + 1, y, cw - 2, 18, { cmd: 'pattern.queue', opts: t.patterns.map(p => p.name), short: v => String(v + 1), get: () => t.cur, set: v => C.exec('pattern.queue', { t: i, value: v }), tip: C.tipOf('pattern.queue', { t: i }) + (q >= 0 ? ' (one is waiting)' : ''), ink: q >= 0 ? 'recDk' : 'ink' });
   });
   y += 24;
-  // ---- the parameter matrix
-  const rh = 23;
+  const rh = 23, gw = labW + n * cw;
   PARAMS.forEach((P, pi) => {
     const ry = y + pi * rh;
     G.fill(gx, ry, gw, rh - 2, pi % 2 ? 'g11' : 'g12');
@@ -70,87 +139,91 @@ function draw(r) {
     s.tracks.forEach((t, i) => cell(t, i, P, gx + labW + i * cw + 2, ry + 2, cw - 4, rh - 6));
   });
   y += PARAMS.length * rh + 6;
-  // ---- the master
   master(c.x + c.w - masterW - 6, c.y, masterW, y - c.y - 6);
-  // ---- scenes
   scenes(gx, y, c.w - 12, c.y + c.h - y);
 }
 
 function cell(t, i, P, x, y, w, h) {
-  const id = 'pf.' + P.k + '.' + i, param = paramIndex(i, P.k), v = P.get(t), f = clamp((v - P.min) / (P.max - P.min), 0, 1), hv = K.isHover(id) || K.isDrag(id);
+  const id = 'pf.' + P.k + '.' + i, param = paramIndex(i, P.k), v = valueOf(param), f = clamp((v - P.min) / (P.max - P.min), 0, 1), hv = K.isHover(id) || K.isDrag(id);
   G.fill(x, y, w, h, 'well'); G.frame(x, y, w, h, hv ? 'white' : 'wellLine2');
   const col = G.TRACK[i % 8];
   if (P.min < 0) { const z = x + w / 2, e = x + 1 + (w - 2) * f; G.fill(Math.min(z, e), y + 1, Math.abs(e - z), h - 2, col); G.fill(z, y, 1, h, 'wellText'); }
   else G.fill(x + 1, y + 1, (w - 2) * f, h - 2, col);
   const tgt = U.perform.targets[param];
   if (tgt != null) { const tf = clamp((tgt - P.min) / (P.max - P.min), 0, 1); G.fill(x + 1 + (w - 4) * tf, y - 1, 3, h + 2, 'amber'); }
-  if (w > 34) { const vs = String(Math.round(tgt != null ? tgt : v)); K.label(id + '.vs', x + 4, y + h / 2 + 1, w - 6, vs, 'black', 'small', 'right'); K.label(id + '.v', x + 3, y + h / 2, w - 6, vs, 'white', 'small', 'right'); }
-  const local = { get: () => P.get(t), set: v2 => P.set(t, v2) };
+  if (w > 30) { const vs = String(Math.round(tgt != null ? tgt : v)); K.label(id + '.vs', x + 4, y + h / 2 + 1, w - 6, vs, 'black', 'small', 'right'); K.label(id + '.v', x + 3, y + h / 2, w - 6, vs, 'white', 'small', 'right'); }
   const val = mx => clamp(Math.round(P.min + (mx - x) / w * (P.max - P.min)), P.min, P.max);
-  K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', tip: `${t.name} ${P.tip}. Drag; it moves ${smoothNow() === 'JUMP' ? 'at once' : 'smoothly over ' + smoothNow()} (shift: at once). Double-click resets`,
-    down: mx => gesture(param, val(mx), local, false), move: mx => gesture(param, val(mx), local, false), up: mx => gesture(param, val(mx), local, true),
-    dbl: () => { const def = P.k === 'LEVEL' ? 80 : P.k === 'CUTOFF' ? 110 : P.k === 'DECAY' ? 50 : 0; V.ramp(param, def, smoothNow(), local); } });
+  const go = (mx, final) => C.exec('perform.gesture', { t: i, k: P.k, value: val(mx), final }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
+  const lane = (V.tr && M.song.tracks[i].patterns[M.song.tracks[i].cur] || {}).lanes || [];
+  if (lane.some(l => l.dst === LANE_OF[P.k])) G.fill(x + w - 4, y + 1, 3, 3, 'rec'); // recorded: a lane moves it
+  K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', cmd: 'perform.gesture', tip: C.tipOf('perform.gesture', { t: i, k: P.k }),
+    down: mx => go(mx, false), move: mx => go(mx, false), up: mx => go(mx, true),
+    dbl: () => C.exec('perform.gesture', { t: i, k: P.k, value: P.def, final: true, smooth: smoothNow() }) });
 }
 
 function master(x, y, w, h) {
-  const s = M.song;
   G.bevel(x, y, w, h, true, 'g12'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g5');
   K.label('pf.mt', x + 8, y + 10, w - 16, 'MASTER', 'ink', 'head');
-  const fx = s.fx || [];
-  const faders = [{ k: 'MASTER', name: 'OUT', get: () => s.master == null ? 85 : s.master, set: v => { s.master = v; }, col: 'g3' }].concat([0, 1, 2].map(k => ({ k: 'RETURN' + 'ABC'[k], name: 'RET ' + 'ABC'[k], get: () => fx[k] ? fx[k].ret : 0, set: v => { if (fx[k]) fx[k].ret = v; }, col: ['t3', 't5', 't6'][k] })));
-  const fh = Math.max(60, h - 170), fw = (w - 16) / 4;
-  faders.forEach((F, k) => {
+  const fh = Math.max(50, h - 262), fw = (w - 16) / 4;
+  MASTER.forEach((F, k) => {
     const fx0 = x + 8 + k * fw, param = masterIndex(F.k);
-    K.vslider('pf.m' + k, fx0 + 2, y + 26, fw - 4, fh, { get: F.get, set: v => gesture(param, v, F, false), up: () => gesture(param, U.perform.targets[param] != null ? U.perform.targets[param] : F.get(), F, true), min: 0, max: 100, def: 85, col: F.col, target: U.perform.targets[param], tip: F.name + ': drag (smoothed); double-click resets' });
+    K.vslider('pf.m' + k, fx0 + 2, y + 26, fw - 4, fh, { cmd: 'perform.master', get: () => valueOf(param), set: v => C.exec('perform.master', { k: F.k, value: v, final: false }, { merge: K.drag ? 'drag:' + K.drag.t0 : null }),
+      up: () => C.exec('perform.master', { k: F.k, value: U.perform.targets[param] != null ? U.perform.targets[param] : valueOf(param), final: true }), min: 0, max: 100, def: 85, col: F.col, target: U.perform.targets[param], tip: C.tipOf('perform.master', { k: F.k }) });
     K.label('pf.mn' + k, fx0, y + 34 + fh, fw, F.name, 'ink', 'small', 'center');
   });
-  // the stutter
-  const sy = y + fh + 48, st = U.perform.stutter = U.perform.stutter || { on: false, len: 2, mix: 100 };
-  K.button('pf.stutter', x + 8, sy, w - 16, 40, { icon: 'stutter', label: 'STUTTER', iconSize: 24, on: st.on, col: 'rec', ink: 'white', tip: 'Hold: the master repeats its last slice', hold: on => { st.on = on; L.api('stutter', on, st.len, st.mix); } });
-  K.pick('pf.stlen', x + 8, sy + 46, w - 16, 18, { label: 'LEN', opts: D.STUTTER_LENS, get: () => st.len, set: v => { st.len = v; }, def: 2, tip: 'Stutter slice: a quarter down to a 32nd, or shrinking' });
-  K.slider('pf.stmix', x + 8, sy + 70, w - 16, 18, { label: 'MIX', lw: 30, vw: 30, get: () => st.mix, set: v => { st.mix = v; }, min: 0, max: 100, def: 100, col: 'rec', tip: 'Stutter mix: how much of the repeat you hear' });
+  remix(x + 6, y + fh + 44, w - 12, y + h - (y + fh + 44) - 4);
+}
+// the REMIX panel: the mode pads, how long, HOLD or LATCH, on what, the mix, the seed, and where it is in its length
+function remix(x, y, w, h) {
+  const R = RX(), cols = 3, pw = Math.floor((w - (cols - 1) * 2) / cols), ph = 16;
+  K.label('pf.rxt', x, y + 5, w, 'REMIX', 'ink', 'head');
+  REMIX.forEach(([mode, icon, col], k) => {
+    const px = x + (k % cols) * (pw + 2), py = y + 12 + Math.floor(k / cols) * (ph + 2);
+    K.button('pf.rx' + k, px, py, pw, ph, { cmd: 'remix.pad', args: { mode }, label: '', icon, col, ink: 'ink', acc: col, hold: R.hold ? on => C.exec('remix.pad', { mode, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode }) });
+  });
+  let yy = y + 12 + Math.ceil(REMIX.length / cols) * (ph + 2) + 2;
+  // where it is: the bar fills over its length
+  G.fill(x, yy, w, 5, 'well'); if (R.mode) { const ms = (R.bars || 1) * 4 * 60000 / (M.song.bpm || 120), f = R.hold ? 1 : Math.min(1, (K.now() - R.t0) / ms); G.fill(x + 1, yy + 1, (w - 2) * f, 3, 'rec'); if (!R.hold && f >= 1) R.mode = null; }
+  K.region(x, yy, w, 5, { id: 'pf.rxbar', tip: R.mode ? R.mode + ' runs' : 'Where the remix is in its length' });
+  yy += 8;
+  K.pick('pf.rxlen', x, yy, w, 16, Object.assign(C.bind('remix.len'), { label: 'LEN', opts: LENS.map(l => l + (l === '1' ? ' BAR' : l.includes('/') ? '' : ' BARS')), def: 2 })); yy += 19;
+  K.button('pf.rxl', x, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 0 }, font: 'small' }); K.button('pf.rxh', x + w / 2 + 1, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 1 }, font: 'small' }); yy += 19;
+  K.pick('pf.rxtg', x, yy, w, 16, Object.assign(C.bind('remix.target'), { label: 'ON', opts: ['MASTER'].concat(M.song.tracks.map(t => t.name)), short: v => v ? String(v) : 'MST' })); yy += 19;
+  K.slider('pf.rxmix', x, yy, w, 16, Object.assign(C.bind('remix.mix'), { label: 'MIX', lw: 30, vw: 26, min: 0, max: 100, def: 100, col: 'rec' })); yy += 19;
+  if (yy + 16 <= y + h + 4) { K.field('pf.rxseed', x, yy, w - 24, 16, Object.assign(C.bind('remix.seed'), { label: 'SEED', min: 1, max: 999, def: 1 })); K.button('pf.rxdice', x + w - 20, yy, 20, 16, { cmd: 'remix.dice', label: '' }); }
 }
 
 function scenes(x, y, w, h) {
   const s = M.song, n = s.tracks.length;
   G.fill(x, y, w, 1, 'g6');
   K.label('pf.sc', x, y + 10, 70, 'SCENES', 'g3', 'head');
-  // two rows of tiles; the + tile always at the right; more scenes scroll
   const plusW = 96, gap = 6, ty = y + 18, th = (h - 22 - gap) / 2, area = w - 70 - plusW - gap;
   const cols = Math.max(1, Math.floor((area + gap) / (112 + gap))), tw = (area - (cols - 1) * gap) / cols, per = cols * 2;
   const pages = Math.max(1, Math.ceil(s.scenes.length / per)); U.perform.scenePage = K.clamp(U.perform.scenePage || 0, 0, pages - 1);
   const first = U.perform.scenePage * per;
   if (pages > 1) {
-    K.button('pf.scup', x, y + 24, 30, 20, { icon: 'up', disabled: U.perform.scenePage === 0, tip: 'Earlier scenes', click: () => { U.perform.scenePage--; } });
-    K.button('pf.scdn', x + 34, y + 24, 30, 20, { icon: 'down', disabled: U.perform.scenePage >= pages - 1, tip: 'More scenes', click: () => { U.perform.scenePage++; } });
+    K.button('pf.scup', x, y + 24, 30, 20, { cmd: 'scenes.page', args: { d: -1 }, label: '', disabled: U.perform.scenePage === 0 });
+    K.button('pf.scdn', x + 34, y + 24, 30, 20, { cmd: 'scenes.page', args: { d: 1 }, label: '', disabled: U.perform.scenePage >= pages - 1 });
     K.label('pf.scpg', x, y + 54, 64, (U.perform.scenePage + 1) + ' OF ' + pages, 'g4', 'small');
   }
   s.scenes.slice(first, first + per).forEach((sc, j) => {
     const k = first + j, tx = x + 70 + (j % cols) * (tw + gap), tyk = ty + Math.floor(j / cols) * (th + gap);
     const on = s.curScene === k, hv = K.isHover('pf.scene' + k), col = sc.color && G.C[sc.color] ? sc.color : 'select';
-    G.bevel(tx, tyk, tw, th, !on, on ? col : hv ? 'g13' : 'g12', 'white', 'g5'); G.frame(tx - 1, tyk - 1, tw + 2, th + 2, on ? 'white' : 'ink');
+    K.bevel3(tx, tyk, tw, th, false, on ? col : hv ? 'g13' : 'g12');
     K.elide('pf.scn' + k, tx + 6, tyk + 9, tw - 50, sc.name, on ? 'white' : 'ink');
-    // what it does: a cell a track, lit if on
     const mw = (tw - 12) / n, my = tyk + 18, mh = th - 23;
-    for (let t = 0; t < n; ++t) G.fill(tx + 6 + t * mw, my, Math.max(1, mw - 1), mh, (sc.on ? sc.on[t] : 1) ? G.TRACK[t % 8] : 'g8');
-    const desc = s.tracks.map((tr, t) => (sc.on && !sc.on[t]) ? null : tr.name + ' ' + (tr.patterns[sc.pats ? sc.pats[t] : 0] || {}).name).filter(Boolean).join(', ');
-    K.region(tx, tyk, tw, th, { id: 'pf.scene' + k, cursor: 'finger', tip: 'Scene ' + sc.name + ': ' + (desc || 'everything muted') + '. Click to switch at the next bar', click: () => { M.launchScene(k); s.curScene = k; K.say('Scene ' + sc.name + ' from the next bar'); }, wheel: d => { U.perform.scenePage = K.clamp(U.perform.scenePage - d, 0, pages - 1); } });
+    for (let t = 0; t < n; ++t) G.fill(tx + 6 + t * mw, my, Math.max(1, mw - 1), mh, sc.pats[t] >= 0 ? G.TRACK[t % 8] : 'g8');
+    K.region(tx, tyk, tw, th, { id: 'pf.scene' + k, cursor: 'finger', cmd: 'scene.launch', tip: C.tipOf('scene.launch', { i: k }), click: () => C.exec('scene.launch', { i: k }), wheel: d => C.exec('scenes.page', { d: -d }) });
     if (on || hv) {
-      K.button('pf.scren' + k, tx + tw - 22, tyk + 2, 18, 14, { icon: 'rename', flat: true, tip: 'Rename this scene', click: () => K.prompt('RENAME SCENE', "The scene's name:", sc.name, v => { sc.name = v; }, { max: 10 }) });
-      K.button('pf.scdel' + k, tx + tw - 42, tyk + 2, 18, 14, { icon: 'trash', flat: true, tip: 'Delete this scene (undo brings it back)', click: () => { s.scenes.splice(k, 1); if (s.curScene >= s.scenes.length) s.curScene = s.scenes.length - 1; } });
+      K.button('pf.scren' + k, tx + tw - 22, tyk + 2, 18, 14, { cmd: 'scene.rename', args: { i: k }, label: '', flat: true });
+      K.button('pf.scdel' + k, tx + tw - 42, tyk + 2, 18, 14, { cmd: 'scene.delete', args: { i: k }, label: '', flat: true });
     }
   });
-  // the + tile: keep what is playing now as a scene
   const tx = x + w - plusW, th2 = h - 22, hv = K.isHover('pf.addscene');
-  G.bevel(tx, ty, plusW, th2, !hv, hv ? 'plus' : 'plusDk', 'white', 'g3'); G.frame(tx - 1, ty - 1, plusW + 2, th2 + 2, 'ink');
+  K.bevel3(tx, ty, plusW, th2, K.isDrag('pf.addscene'), hv ? 'plus' : 'plusDk');
   G.icon('plus', tx + plusW / 2 - 12, ty + th2 / 2 - 20, 'white', 'white', 24);
   K.label('pf.addl', tx + 4, ty + th2 / 2 + 14, plusW - 8, 'ADD SCENE', 'white', 'ui', 'center');
-  K.region(tx, ty, plusW, th2, { id: 'pf.addscene', cursor: 'finger', tip: 'Keep what is playing now (patterns and mutes) as a new scene',
-    click: () => {
-      if (M.captureScene) M.captureScene(); else s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
-      const sc = s.scenes[s.scenes.length - 1]; if (sc && !sc.color) sc.color = G.TRACK[(s.scenes.length - 1) % 8];
-      U.perform.scenePage = Math.floor((s.scenes.length - 1) / per);
-      K.say('Kept what is playing as ' + (sc ? sc.name : 'a scene'));
-    } });
+  K.region(tx, ty, plusW, th2, { id: 'pf.addscene', cursor: 'finger', cmd: 'scene.capture', tip: C.tipOf('scene.capture'),
+    click: () => { C.exec('scene.capture'); U.perform.scenePage = Math.floor((M.song.scenes.length - 1) / per); } });
 }
 })();

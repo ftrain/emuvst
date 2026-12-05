@@ -1,0 +1,52 @@
+// STELLATE 88 system software: the screen's state, in one store, declared here with its shape. Not the song (that is
+// the kernel's, ui/os/doc) and not the engine's (M.transport, the meters): what the screen shows and where, what is
+// selected, the tools, the scroll positions, the open menu and dialog, the keys held. Everything else on the screen
+// is drawn from these and the song each frame. V.U is this store (pages read U.track, U.roll ...). Defines
+// window.S88State; check() lists any field that has drifted from its declared kind.
+(function () {
+'use strict';
+const St = window.S88State = {};
+// the shape: a default value for every field; [kind, default] where the kind is not the default's own
+const SHAPE = {
+  page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
+  // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT; sel: indexes into the pattern's notes
+  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0 },
+  // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
+  arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0 },
+  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
+  opMore: [0, 0, 0, 0], // SOUND: which operator cards are turned over to MORE
+  sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
+  mix: { insertTrack: -1, slot: 0, scroll: 0 },
+  perform: { held: {}, targets: {}, scenePage: 0, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, motion: null },
+  band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null, list: 0, sort: 'FAMILY', desc: 0, view: { cx: 0.5, cy: 0.5, z: 1 }, tool: 0, q: '', path: [], addRole: 0, addTrack: -1 },
+  files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
+  // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
+  ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
+  keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
+  scrolls: {}, // lists' scroll positions, by list id
+  tapeSel: null,
+  chords: { p: 0, sel: -1 }, // CHORDS and the chord lane: the sequence, the chord being edited
+  transport: null, // the transport's statechart state (ui/os/transport.js), set at start
+};
+const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+St.SHAPE = SHAPE;
+const fresh = () => JSON.parse(JSON.stringify(SHAPE));
+const U = window.S88State.U = fresh();
+// back to the shape's values, in place (a page may hold one of the store's objects: it stays the store's)
+const into = (dst, src) => { for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k]; for (const [k, v] of Object.entries(src)) { if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) into(dst[k], v); else dst[k] = v; } };
+St.reset = () => into(U, fresh());
+// what has drifted from the shape: a field of another kind (null stands for 'not chosen' anywhere)
+St.check = () => {
+  const out = [];
+  const walk = (shape, v, path) => {
+    for (const [k, d] of Object.entries(shape)) {
+      if (!(k in v)) { out.push(path + k + ': missing'); continue; }
+      const kd = kindOf(d), kv = kindOf(v[k]);
+      if (d && kd === 'object' && kv === 'object' && !['ui', 'held', 'targets', 'typed', 'scrolls'].includes(k)) walk(d, v[k], path + k + '.');
+      else if (kd !== kv && kd !== 'null' && kv !== 'null') out.push(path + k + ': ' + kv + ', declared ' + kd);
+    }
+  };
+  walk(SHAPE, U, '');
+  return out;
+};
+})();

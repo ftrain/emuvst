@@ -51,11 +51,13 @@ function boot(opts = {}) {
   const meta = JSON.parse(fs.readFileSync(R + 'samples.json'));
   const reply = (cmd, args) => {
     calls.push([cmd, ...args]);
+    if (H.replyOverride) { const v = H.replyOverride(cmd, args); if (v !== undefined) return v; }
     switch (cmd) {
       case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true };
       case 'getSong': return fs.readFileSync(R + 'songs/river.json', 'utf8');
       case 'getSamples': return meta.map((m, i) => ({ index: i, name: m.name, group: m.group, cat: m.cat, vel: m.vel, rr: m.rr, rate: m.rate, root: m.root, loop: m.loop, len: m.len, user: false, slices: null }));
       case 'setSong': JSON.parse(args[0]); return true;
+      case 'transport': Object.assign(T, args[0] || {}); return true;
       case 'play': T.playing = true; return true;
       case 'stop': T.playing = false; return true;
       case 'listSongs': return [...saved.songs.entries()].map(([name, png]) => ({ name, modified: 1, png }));
@@ -89,7 +91,7 @@ function boot(opts = {}) {
   process.on('unhandledRejection', e => errors.push('REJECTION ' + (e && e.stack || e)));
   let step = 0;
   const status = () => JSON.stringify({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
-    transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: false, mode: 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
+    transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: !!T.rec, mode: T.mode || 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
     speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 });
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');

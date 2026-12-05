@@ -84,7 +84,7 @@ add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
 add_library(s88_engine STATIC
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
-  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
+  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp src/stellate88/Files.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp)

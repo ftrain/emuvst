@@ -1,0 +1,111 @@
+// STELLATE 88 song kernel: the operations. Every change to the song is one of three ops on a JSON path:
+//   { op: 'set',    path, value }            put value at path (undefined removes the key); path [] replaces the song
+//   { op: 'splice', path, at, n, items }     in the array at path: remove n items at `at`, put `items` there
+//   { op: 'move',   path, at, n, to }        in the array at path: the n items at `at` moved before index `to` of the
+//                                            array without them
+// apply(doc, op) is pure: it copies only the containers along the path (structural sharing) and never touches doc.
+// invert(doc, op) is the op that undoes op applied to doc. diff(a, b) is the ops that turn a into b (how edits made in
+// place, by code that has not been converted to ops yet, come in). Defines window.S88Ops (and module.exports in node).
+(function (root) {
+'use strict';
+const O = {};
+const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+O.clone = clone;
+O.get = (doc, path) => { let o = doc; for (const k of path) { if (o == null) return undefined; o = o[k]; } return o; };
+const fail = (op, why) => { throw new Error('op ' + op.op + ' ' + JSON.stringify(op.path) + ': ' + why); };
+
+// a copy of doc with fn applied to the container at path (the spine copied, everything else shared)
+function update(doc, path, i, fn) {
+  if (i === path.length) return fn(doc);
+  const k = path[i];
+  if (Array.isArray(doc)) {
+    if (typeof k !== 'number' || k < 0 || k >= doc.length) throw new Error('no index ' + k + ' at ' + JSON.stringify(path.slice(0, i)));
+    const out = doc.slice(); out[k] = update(doc[k], path, i + 1, fn); return out;
+  }
+  if (isObj(doc)) {
+    if (i === path.length - 1) { const out = Object.assign({}, doc); const v = fn(doc[k], true); if (v === undefined) delete out[k]; else out[k] = v; return out; }
+    if (!(k in doc)) throw new Error('no key ' + k + ' at ' + JSON.stringify(path.slice(0, i)));
+    const out = Object.assign({}, doc); out[k] = update(doc[k], path, i + 1, fn); return out;
+  }
+  throw new Error('not a container at ' + JSON.stringify(path.slice(0, i)));
+}
+const setIn = (doc, path, value) => {
+  if (!path.length) return value;
+  const parent = path.slice(0, -1), k = path[path.length - 1];
+  return update(doc, parent, 0, c => {
+    if (Array.isArray(c)) { if (typeof k !== 'number' || k < 0 || k > c.length) throw new Error('no index ' + k); if (value === undefined) throw new Error('cannot remove an array index with set'); const out = c.slice(); out[k] = value; return out; }
+    if (!isObj(c)) throw new Error('not an object at ' + JSON.stringify(parent));
+    const out = Object.assign({}, c); if (value === undefined) delete out[k]; else out[k] = value; return out;
+  });
+};
+
+O.apply = (doc, op) => {
+  if (!op || !Array.isArray(op.path)) throw new Error('not an op: ' + JSON.stringify(op));
+  if (op.op === 'set') return setIn(doc, op.path, op.value);
+  const arr = O.get(doc, op.path);
+  if (!Array.isArray(arr)) fail(op, 'not an array');
+  if (op.op === 'splice') {
+    const at = op.at, n = op.n | 0, items = op.items || [];
+    if (!(at >= 0 && at <= arr.length) || n < 0 || at + n > arr.length) fail(op, `out of range (at ${at} n ${n} of ${arr.length})`);
+    const out = arr.slice(); out.splice(at, n, ...items); return setIn(doc, op.path, out);
+  }
+  if (op.op === 'move') {
+    const { at, n, to } = op;
+    if (!(at >= 0 && n >= 1 && at + n <= arr.length && to >= 0 && to <= arr.length - n)) fail(op, `out of range (at ${at} n ${n} to ${to} of ${arr.length})`);
+    const span = arr.slice(at, at + n), rest = arr.slice(0, at).concat(arr.slice(at + n));
+    rest.splice(to, 0, ...span); return setIn(doc, op.path, rest);
+  }
+  fail(op, 'unknown op');
+};
+O.invert = (doc, op) => {
+  if (op.op === 'set') return { op: 'set', path: op.path, value: O.get(doc, op.path) };
+  if (op.op === 'splice') { const arr = O.get(doc, op.path); return { op: 'splice', path: op.path, at: op.at, n: (op.items || []).length, items: arr.slice(op.at, op.at + (op.n | 0)) }; }
+  if (op.op === 'move') return { op: 'move', path: op.path, at: op.to, n: op.n, to: op.at };
+  fail(op, 'unknown op');
+};
+O.applyAll = (doc, ops) => ops.reduce(O.apply, doc);
+// the ops that undo ops applied to doc, in the order to apply them
+O.invertAll = (doc, ops) => { const inv = []; let d = doc; for (const op of ops) { inv.push(O.invert(d, op)); d = O.apply(d, op); } return inv.reverse(); };
+
+// ======================================================================= equality and diff
+O.equal = (a, b) => {
+  if (a === b) return true;
+  if (Array.isArray(a)) { if (!Array.isArray(b) || a.length !== b.length) return false; for (let i = 0; i < a.length; ++i) if (!O.equal(a[i], b[i])) return false; return true; }
+  if (isObj(a)) {
+    if (!isObj(b)) return false;
+    for (const k in a) if (a[k] !== undefined && !O.equal(a[k], b[k])) return false;
+    for (const k in b) if (b[k] !== undefined && a[k] === undefined) return false;
+    return true;
+  }
+  return typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b);
+};
+O.diff = (a, b, path = [], out = []) => {
+  if (a === b) return out;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length === b.length) { for (let i = 0; i < a.length; ++i) O.diff(a[i], b[i], path.concat(i), out); return out; }
+    let p = 0; while (p < a.length && p < b.length && O.equal(a[p], b[p])) p++;
+    let s = 0; while (s < a.length - p && s < b.length - p && O.equal(a[a.length - 1 - s], b[b.length - 1 - s])) s++;
+    // the same count in the middle: recurse there; otherwise one splice
+    out.push({ op: 'splice', path, at: p, n: a.length - p - s, items: clone(b.slice(p, b.length - s)) });
+    return out;
+  }
+  if (isObj(a) && isObj(b)) {
+    for (const k in b) { if (b[k] === undefined) continue; if (a[k] === undefined) out.push({ op: 'set', path: path.concat(k), value: clone(b[k]) }); else O.diff(a[k], b[k], path.concat(k), out); }
+    for (const k in a) if (a[k] !== undefined && b[k] === undefined) out.push({ op: 'set', path: path.concat(k), value: undefined });
+    return out;
+  }
+  if (!O.equal(a, b)) out.push({ op: 'set', path, value: clone(b) });
+  return out;
+};
+// shorthand for the composed edits
+O.set = (path, value) => ({ op: 'set', path, value });
+O.splice = (path, at, n, items) => ({ op: 'splice', path, at, n, items: items || [] });
+O.insert = (path, at, ...items) => ({ op: 'splice', path, at, n: 0, items });
+O.remove = (path, at, n = 1) => ({ op: 'splice', path, at, n, items: [] });
+O.move = (path, at, n, to) => ({ op: 'move', path, at, n, to });
+O.describe = op => op.op + ' ' + op.path.join('.') + (op.op === 'splice' ? ` @${op.at} -${op.n} +${(op.items || []).length}` : op.op === 'move' ? ` @${op.at} x${op.n} ->${op.to}` : '');
+
+root.S88Ops = O;
+if (typeof module !== 'undefined' && module.exports) module.exports = O;
+})(typeof window !== 'undefined' ? window : globalThis);
