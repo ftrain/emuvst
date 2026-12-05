@@ -89,6 +89,8 @@ module.exports = (H, assert) => {
       for (const c of C.all()) { if (!inForce(c) || !c.gen) continue; let a; try { a = c.gen(ctx, r); } catch (e) { a = null; } if (a == null || !C.when(c.id, a, ctx)) continue; cands.push([c.id, a]); }
       if (!cands.length) continue;
       const fresh = cands.filter(([id]) => !C.reached.has(id)), unseen = cands.filter(([id]) => !seenEdge.has(from + '|' + id));
+      // a command never reached that says what it needs first (TABLE, a TABLE operator, a cube): that step
+      if (!fresh.length && r() < 0.5) { const nd = C.all().filter(c => !C.reached.has(c.id) && inForce(c) && c.needs).map(c => { try { return c.needs(ctx); } catch (e) { return null; } }).filter(x => x && C.get(x[0]) && C.when(x[0], x[1], ctx)); if (nd.length) fresh.push(nd[Math.floor(r() * nd.length)]); }
       // a command never reached that cannot run yet: one of its family that can (lane.add before lane.dst ...)
       if (!fresh.length && r() < 0.5) { const want = new Set(C.all().filter(c => !C.reached.has(c.id) && inForce(c)).map(c => c.id.split('.')[0])); const kin = cands.filter(([id]) => want.has(id.split('.')[0]) || (want.has('roll') && id === 'roll.zoom')); if (kin.length) fresh.push(kin[Math.floor(r() * kin.length)]); }
       // nothing new here: go to a page that still has commands never reached (a person looking around)

@@ -59,7 +59,7 @@ const shape = (c, j, fn) => j < 0 ? velShape(c, (v, s) => clamp(fn(v, s), 1, 127
 // the velocities: of the selected notes (or every note), as fn(velocity, step, the steps' velocities) says
 const velShape = (c, fn, reset) => {
   const idx = hasSel(c) ? sel(c) : c.pat.notes.map((_, i) => i), vals = Array.from({ length: c.pat.len }, (_, s) => { const n = c.pat.notes.find((q, i) => q.s === s && idx.includes(i)); return n ? n.v : -1; });
-  return E.setNotes(c.s, c.t, c.p, idx, nt => ({ v: reset ? 100 : clamp(Math.round(fn(nt.v, nt.s, vals)), 1, 127) }));
+  return E.setNotes(c.s, c.t, c.p, idx, nt => { const x = reset ? 100 : fn(nt.v, nt.s, vals); return { v: Number.isFinite(x) ? clamp(Math.round(x), 1, 127) : nt.v }; }); // (a note past a shortened pattern's end keeps its own)
 };
 const velAt = (c, s, v) => { const idx = c.pat.notes.map((n, i) => n.s === s && (!c.drum || n.n === U.pad) && (!hasSel(c) || sel(c).includes(i)) ? i : -1).filter(i => i >= 0); return E.setNotes(c.s, c.t, c.p, idx, () => ({ v: clamp(Math.round(v), 1, 127) })); };
 // what the pattern's mangles make of it: the engine's own render when it has one (the same code that plays it), else a

@@ -147,6 +147,7 @@ function drawPath(op, d, toXY, idp, clipR) {
 
 
 // ======================================================================= the commands
+const cubeNeeds = () => U.page !== 'table' ? ['go.table', {}] : !isTableOp(curOp()) ? ['op.kind', { k: U.op, type: 'TABLE' }] : !isCube(dimsOf(curSet())) ? ['table.newCube', { size: 2 }] : null;
 const curSet = () => sets()[clamp(T.set, 0, sets().length - 1)];
 const playsSet = () => { const op = curOp(); return isTableOp(op) && op.table === curSet().name; };
 const morphOf = () => { const op = curOp(); return isTableOp(op) && op.morph ? op.morph : null; };
@@ -208,9 +209,11 @@ C.defs('table', [
   { id: 'morph.sync', label: 'SYNC THE LEG', icon: 'metro', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], on: (c, a) => !!(morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync), tip: (c, a) => (morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync) ? 'Synced to the tempo: click for milliseconds' : 'In milliseconds: click to sync to the tempo', gen: legArgs,
     run: (c, a) => [O.set(morphPath().concat('stages', a.k, 'sync'), morphOf().stages[a.k].sync ? 0 : 5)] },
   { id: 'morph.delLeg', label: 'REMOVE THE LEG', icon: 'del', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'Remove this leg', gen: legArgs, run: (c, a) => [O.remove(morphPath().concat('stages'), a.k)] },
-  { id: 'morph.aimPoint', label: 'MORPH TO A POINT', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && isCube(dimsOf(curSet())) && [a.x, a.y, a.z].every(v => v >= 0 && v <= 127),
+  // needs: the step that brings a command within reach (the walk takes it when the command was never run): here,
+  // TABLE with a TABLE operator playing a cube
+  { id: 'morph.aimPoint', label: 'MORPH TO A POINT', icon: 'bullseye', needs: cubeNeeds, when: (c, a) => isTableOp(curOp()) && isCube(dimsOf(curSet())) && [a.x, a.y, a.z].every(v => v >= 0 && v <= 127),
     tip: 'Aiming in the cube: click anywhere inside it to morph to that point (on the plane of the last point: Z held; shift holds X, option holds Y)', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128), z: rnd(r, 128) }), run: (c, a) => { aimPoint(a.x, a.y, a.z); } },
-  { id: 'morph.point', label: 'A LEG\'S POINT', noIcon: 'a field', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k] && morphOf().stages[a.k].x != null && a.axis >= 0 && a.axis < 3,
+  { id: 'morph.point', label: 'A LEG\'S POINT', noIcon: 'a field', needs: c => cubeNeeds(c) || (C.when('morph.aimPoint', { x: 64, y: 64, z: 64 }) ? ['morph.aimPoint', { x: 64, y: 64, z: 64 }] : null), when: (c, a) => !!morphOf() && !!morphOf().stages[a.k] && morphOf().stages[a.k].x != null && a.axis >= 0 && a.axis < 3,
     tip: (c, a) => 'Where leg ' + (a.k + 1) + ' goes along ' + 'XYZ'[a.axis || 0] + ', 0 to 127: drag, or the wheel', gen: (c, r) => { const x = legArgs(c, r); return x && morphOf().stages[x.k].x != null ? Object.assign(x, { axis: rnd(r, 3), value: rnd(r, 128) }) : null; },
     run: (c, a) => { const st = morphOf().stages[a.k], key = 'xyz'[a.axis], v = clamp(Math.round(a.value), 0, 127); return (st[key] || 0) === v ? [] : [O.set(morphPath().concat('stages', a.k, key), v)]; } },
   { id: 'morph.clear', label: 'CLEAR THE PATH', icon: 'init', when: () => !!morphOf() && morphOf().stages.length > 0, tip: 'Remove every leg', gen: () => ({}), run: () => [O.set(morphPath().concat('stages'), []), O.set(morphPath().concat('on'), 0)] },

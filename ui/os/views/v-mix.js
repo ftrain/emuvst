@@ -239,8 +239,8 @@ function insert(t, x, y, w, h) {
   if (!ps.length) { K.label('mx.inone', r.x, r.y + 34, r.w, 'This slot is OFF: choose a TYPE.', 'g3'); return; }
   const g = K.grid(r.x, r.y + 26, r.w, 40, 2, 2, 12);
   ps.forEach((q, k) => { const cell = g(k % 2, Math.floor(k / 2)), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50, a = Object.assign({ k }, A);
-    if (q.list) K.pick('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, () => clamp(get() | 0, 0, q.list.length - 1), { label: q.label, lw: 84, opts: q.list, def: q.def }));
-    else K.slider('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, get, { label: q.label, lw: 84, vw: 30, min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, col: G.TRACK[U.track % 8] })); });
+    if (q.list) K.pick('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, () => clamp(get() | 0, 0, q.list.length - 1), { label: q.label, lw: 76, opts: q.list, def: q.def }));
+    else K.slider('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, get, { label: q.label, lw: 76, vw: 30, min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, col: G.TRACK[U.track % 8] })); });
   if (it.type === 'TRANCE GATE') {
     const sy = r.y + 72, sw = (r.w - 60) / 16, psn = V.playStep(U.track);
     K.label('mx.gl', r.x, sy + 9, 56, 'GATE', 'ink', 'small');

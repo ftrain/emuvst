@@ -4,7 +4,8 @@
 //     run(ctx, args) -> Op[] (the kernel applies them, one undo step) or a Promise or nothing (an effect),
 //     value?: { path(ctx, args), min, max, def, step, fmt, opts } (a control bound to a place in the song: its range
 //     and default from the schema there), confirm?: {title, text, ok}, prompt?: {title, text, value(ctx), max},
-//     gen?(ctx, rnd) -> args (what the fuzz walk passes it; null when it cannot run now) }
+//     gen?(ctx, rnd) -> args (what the fuzz walk passes it; null when it cannot run now),
+//     needs?(ctx) -> [id, args] | null (the step that brings it within reach when it cannot run: the walk takes it) }
 // Widgets name a command (K.button(id, ..., {cmd, args}) or C.bind(cmd, args) for a value); their label, icon and
 // tooltip come from here. A key goes to the command of the page first, then the everywhere ones. Commands are pages'
 // too: each page's file registers its own with C.defs. Defines window.S88C.
