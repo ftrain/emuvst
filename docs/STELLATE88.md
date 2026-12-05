@@ -505,3 +505,16 @@ pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|
 Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
 and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
 store.
+
+### Singing, not speaking
+
+Paul: *"Sung voices are very quiet even at max volume. Syllables need a little envelope, they tend to be choppy. they
+should run the whole length of a note and overlap with the next note a little (maybe) in order to simulate singing
+more accurately."*
+
+A VOICE operator at full level is as loud as an OSC saw (within 2 dB, one singer or four). A syllable is timed the way
+a singer times it: its leading consonants anticipate the beat so the vowel lands on it, the vowel sustains for the
+whole note (only vowels stretch), and its closing consonants close the note or carry into the next word. Vowels have a
+short attack and release; notes that overlap or follow within about 60 ms are sung legato: one breath, the formants
+gliding from vowel to vowel, the pitch gliding by the patch's glide, the next consonant starting in the tail of the
+last vowel.
