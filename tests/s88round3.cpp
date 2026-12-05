@@ -162,7 +162,7 @@ int main() {
     for (int loop = 0; loop < 3; ++loop) {
         Rig rig(240); // 5 ms blocks
         const std::string morph = "\"morph\":{\"on\":1,\"from\":0,\"loop\":" + std::to_string(loop) +
-                                  ",\"stages\":[{\"to\":7,\"time\":500},{\"x\":1,\"y\":0,\"z\":0,\"time\":500}]}";
+                                  ",\"stages\":[{\"to\":7,\"time\":500},{\"x\":127,\"y\":0,\"z\":0,\"time\":500}]}";
         const std::string s = songWith(trackWith(patchWith(tableOp("\"table\":\"CUBE\"," + morph))), ",\"tables\":[" + userSet("CUBE", 8, "[2,2,2]") + "]");
         rig.studio.setSong(s);
         rig.run(2);
@@ -172,8 +172,8 @@ int main() {
             rig.run(1);
             const int ms = b * 5;
             if (ms == 250 || ms == 500 || ms == 750 || ms == 1000 || ms == 1250 || ms == 1450) {
-                const Json p = rig.status()["tablePos"][0];
-                at[ms] = { p[0].num(-1), p[1].num(-1), p[2].num(-1) };
+                const Json p = rig.status()["tablePos"][0]; // 0..127
+                at[ms] = { p[0].num(-127) / 127, p[1].num(-127) / 127, p[2].num(-127) / 127 };
             }
         }
         auto near = [&](int ms, double x, double y, double z) {
@@ -201,14 +201,14 @@ int main() {
         rig.run(2);
         Json st = rig.status();
         const Json& p0 = st["tablePos"][0];
-        check(std::fabs(p0[0].num() - 1) < 1e-3 && p0[1].num() == 0 && std::fabs(p0[2].num() - 0.5) < 1e-3 && st["tablePos"][1].isNull(),
+        check(std::fabs(p0[0].num() - 127) < 0.1 && p0[1].num() == 0 && std::fabs(p0[2].num() - 63.5) < 0.1 && st["tablePos"][1].isNull(),
               "tablePos: before a note, where pos/posY/posZ put it; null on a track without a TABLE");
         rig.e().noteOn(2, 60, 127);
         rig.run(4);
         st = rig.status();
         const Json& p2 = st["tablePos"][2];
         std::printf("     velocity 127 -> TABLE Y: (%.2f %.2f %.2f)\n", p2[0].num(), p2[1].num(), p2[2].num());
-        check(p2[0].num() == 0 && p2[1].num() > 0.99 && p2[2].num() == 0, "a route to TABLE Y moves the voice along Y (and the status says so)");
+        check(p2[0].num() == 0 && p2[1].num() > 126 && p2[2].num() == 0, "a route to TABLE Y moves the voice along Y (and the status says so)");
         // an old song's TABLE POS route (destination 5) is TABLE X; an 8-frame set is [8, 1, 1]
         Rig r2;
         r2.studio.setSong(songWith(trackWith(patchWith(tableOp("\"table\":\"SAW\""), "\"mod\":[{\"src\":5,\"dst\":5,\"amt\":50}]"))));
@@ -216,7 +216,7 @@ int main() {
         r2.e().noteOn(0, 60, 127);
         r2.run(3);
         const Json q = r2.status()["tablePos"][0];
-        check(std::fabs(q[0].num() - 0.5) < 0.02 && q[1].num() == 0, "TABLE POS (an old song's) moves X, as before");
+        check(std::fabs(q[0].num() - 63.5) < 2 && q[1].num() == 0, "TABLE POS (an old song's) moves X, as before");
     }
 
     // ---------------------------------------------------------------- HOLD LAST loads as LOOP; morph `to` past 7
@@ -388,6 +388,91 @@ int main() {
         const Song o = songFromJson(parsed(songWith("{\"name\":\"A\",\"insert\":{\"type\":\"DRIVE\",\"p\":[60,50,50,50],\"mix\":80}},{\"name\":\"B\",\"insert\":{\"type\":\"OFF\"}}")));
         check(o.tracks[0].nInserts == 1 && o.tracks[0].inserts[0].type == INS_DRIVE && o.tracks[0].inserts[0].mix == 80 && o.tracks[1].nInserts == 0,
               "an old song's single insert loads as the first of three (an OFF one as none)");
+    }
+
+    // ---------------------------------------------------------------- every perform control moves the sound
+    // Paul: "In perform a lot of the sliders don't work like cutoff etc." Every demo song, every track that plays
+    // in its first bar, soloed; each perform control set low then high by a JUMP ramp (as the PERFORM page does);
+    // the two renders must differ: by more than 3% of the signal (LEVEL, CUTOFF, RES, DRIVE, ENV, DECAY, AGE, the
+    // sends), or in the balance (PAN)
+    if (!std::getenv("S88_SKIP_SWEEP")) {
+        namespace fs = std::filesystem;
+        const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav");
+        const std::string tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
+        Rig rig(512);
+        rig.studio.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+        rig.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        struct P { const char* k; float lo, hi; };
+        const P params[] = { { "level", 20, 100 }, { "cutoff", 25, 125 }, { "res", 0, 110 }, { "drive", 0, 110 }, { "env", 0, 100 },
+                             { "decay", 5, 95 }, { "age", 0, 110 }, { "sendA", 0, 100 }, { "sendB", 0, 100 }, { "sendC", 0, 100 }, { "pan", -100, 100 } };
+        std::map<std::string, std::pair<int, int>> tally; // param -> (moved, tried)
+        std::vector<std::string> stuck;
+        std::vector<fs::path> files;
+        for (const auto& f : fs::directory_iterator(ui + "/songs")) if (f.path().extension() == ".json" && f.path().filename() != "index.json") files.push_back(f.path());
+        std::sort(files.begin(), files.end());
+        for (const auto& f : files) {
+            const Json song = parsed(readFile(f.string()));
+            const int nt = std::min(int(song["tracks"].size()), numTracks);
+            for (int t = 0; t < nt; ++t) {
+                double trackEnergy = 0;
+                auto render = [&](const char* k, float v, std::vector<float>& L, std::vector<float>& R) {
+                    Json j = song;
+                    for (int u = 0; u < nt; ++u) { j.find("tracks")->at(size_t(u)).set("solo", u == t ? 1 : 0); j.find("tracks")->at(size_t(u)).set("mute", 0); }
+                    rig.studio.setSong(j);
+                    rig.studio.setTransport(0, 0, 0, 100);
+                    rig.studio.command({ Command::Stop });
+                    rig.studio.command({ Command::AllOff });
+                    rig.run(2);
+                    if (k != nullptr) {
+                        char id[32];
+                        std::snprintf(id, sizeof id, "t%d_%s", t + 1, k);
+                        Command c { Command::Ramp, paramIndex(id), 0 };
+                        c.x = v;
+                        rig.studio.command(c);
+                    }
+                    rig.studio.command({ Command::Play });
+                    const double bpm = song["bpm"].num(120);
+                    const int blocks = int(4 * 60 / bpm * SR / 512) + 1;
+                    L.clear(); R.clear();
+                    trackEnergy = 0;
+                    for (int b = 0; b < blocks; ++b) {
+                        rig.run(1);
+                        L.insert(L.end(), rig.L.begin(), rig.L.end()); R.insert(R.end(), rig.R.begin(), rig.R.end());
+                        for (int i = 0; i < 512; ++i) trackEnergy += double(rig.tr[size_t(2 * t)][size_t(i)]) * rig.tr[size_t(2 * t)][size_t(i)];
+                    }
+                };
+                std::vector<float> L0, R0;
+                render(nullptr, 0, L0, R0);
+                double e0 = 0;
+                for (size_t i = 0; i < L0.size(); ++i) e0 += double(L0[i]) * L0[i] + double(R0[i]) * R0[i];
+                if (trackEnergy / double(L0.size()) < 1e-6) continue; // the track plays nothing in its first bar
+                for (const auto& p : params) {
+                    if (std::string(p.k).rfind("send", 0) == 0) { // a send needs an effect that returns
+                        const Json& fx = song["fx"][size_t(p.k[4] - 'A')];
+                        if (fx["type"].str("OFF") == "OFF" || fx["ret"].num(0) < 5) continue;
+                    }
+                    std::vector<float> La, Ra, Lb, Rb;
+                    render(p.k, p.lo, La, Ra);
+                    render(p.k, p.hi, Lb, Rb);
+                    double d = 0, e = 0, bal = 0;
+                    for (size_t i = 0; i < La.size() && i < Lb.size(); ++i) {
+                        d += (double(La[i]) - Lb[i]) * (double(La[i]) - Lb[i]) + (double(Ra[i]) - Rb[i]) * (double(Ra[i]) - Rb[i]);
+                        e += double(Lb[i]) * Lb[i] + double(Rb[i]) * Rb[i] + double(La[i]) * La[i] + double(Ra[i]) * Ra[i];
+                        bal += (std::fabs(La[i]) - std::fabs(Ra[i])) - (std::fabs(Lb[i]) - std::fabs(Rb[i]));
+                    }
+                    const bool moved = std::string(p.k) == "pan" ? std::fabs(bal) > 1e-3 * double(La.size()) * std::sqrt(e0 / double(L0.size())) : std::sqrt(d / std::max(1e-20, e)) > 0.03;
+                    auto& tl = tally[p.k];
+                    tl.second++;
+                    if (moved) tl.first++;
+                    else stuck.push_back(f.filename().string() + " t" + std::to_string(t + 1) + " " + p.k);
+                }
+            }
+        }
+        std::string line;
+        for (const auto& kv : tally) line += kv.first + " " + std::to_string(kv.second.first) + "/" + std::to_string(kv.second.second) + "  ";
+        std::printf("     perform controls that moved the sound: %s\n", line.c_str());
+        for (size_t i = 0; i < stuck.size() && i < 40; ++i) std::printf("     stuck: %s\n", stuck[i].c_str());
+        check(stuck.empty() && !tally.empty(), "every perform control moves the sound of every demo track that plays (" + std::to_string(stuck.size()) + " stuck)");
     }
 
     // ---------------------------------------------------------------- the fuzzers' finds, replayed

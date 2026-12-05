@@ -60,8 +60,8 @@ Op::Morph morphFrom(const Json& j) {
     Op::Morph m;
     if (!j.isObject()) return m;
     const float maxF = float(WaveSet::maxFrames - 1);
-    auto point = [&](const Json& p, float& x, float& y, float& z) {
-        x = clampf(num(p, "x", 0), 0, maxF); y = clampf(num(p, "y", 0), 0, maxF); z = clampf(num(p, "z", 0), 0, maxF);
+    auto point = [&](const Json& p, float& x, float& y, float& z) { // 0..127 on each axis, as pos, posY and posZ
+        x = clampf(num(p, "x", 0), 0, 127); y = clampf(num(p, "y", 0), 0, 127); z = clampf(num(p, "z", 0), 0, 127);
     };
     m.on = inum(j, "on", 0) ? 1 : 0;
     if (j["from"].isObject()) { m.from = -1; point(j["from"], m.fx, m.fy, m.fz); }
@@ -362,7 +362,8 @@ Song songFromJson(const Json& j) {
             const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
             Track::Base& b = tr.base[k];
             for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
-            b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv;
+            b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv; b.cut = P.cut; b.res = P.res;
+            for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
         }
         applyDecay(tr);
         prepareWords(tr);
@@ -427,7 +428,13 @@ void applyDecay(Track& t) {
     for (int k = 0; k < 9; ++k) {
         Patch& P = k == 0 ? t.patch : t.kit[size_t(k - 1)];
         const Track::Base& b = t.base[k];
-        for (int o = 0; o < numOps; ++o) { P.ops[size_t(o)].env.d = b.d[o] * mul; P.ops[size_t(o)].env.r = b.r[o] * mul; }
+        // shorter: the decay and release scale down and the sustain comes down with them (or a held or drum
+        // note, its sustain at full, would not get any shorter); longer: the decay and release scale up
+        for (int o = 0; o < numOps; ++o) {
+            Op& op = P.ops[size_t(o)];
+            op.env.d = b.d[o] * mul; op.env.r = b.r[o] * mul;
+            op.env.s = b.s[o] * std::min(1.f, mul * mul);
+        }
         P.menv.d = b.md * mul;
         P.menv.r = b.mr * mul;
     }

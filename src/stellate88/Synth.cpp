@@ -124,7 +124,7 @@ const double DAC_RATES[4] = { 0, 32000, 22050, 11025 };
 // loop 0 ONCE (stays at the end), 1 LOOP, 2 BACK AND FORTH
 void morphPoint(const WaveSet& ws, float from, const float* fp, float* out) {
     if (from >= 0) ws.latticeOf(int(std::lround(from)), out);
-    else { out[0] = fp[0]; out[1] = fp[1]; out[2] = fp[2]; }
+    else for (int a = 0; a < 3; ++a) out[a] = fp[a] / 127 * float(std::max(1, ws.dims[a]) - 1); // 0..127 to the lattice
 }
 void morphAt(const Op::Morph& M, const WaveSet& ws, double t, double bpm, float* out) {
     double len[8], total = 0;
@@ -462,9 +462,10 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         const float lagAge = (rt.smNow[4] - rt.smPrev[4]) * behind;
         float cutBase = P.cut + mCut - lagCut, resBase = P.res + mRes - lagRes, drvBase = P.drive - lagDrv;
         if (lane >= 0) switch (laneDst) {
-            case 1: cutBase = float(lane) + mCut; break;
-            case 2: resBase = float(lane) + mRes; break;
-            case 3: drvBase = float(lane); break;
+            // a lane writes the value; a perform move (or automation) of the track's own shifts it from there
+            case 1: cutBase = float(lane) + mCut + (drums ? 0.f : tr.patch.cut - lagCut - tr.base[0].cut); break;
+            case 2: resBase = float(lane) + mRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res); break;
+            case 3: drvBase = float(lane) + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive); break;
             case 4: tpos += float(lane - 64); break;
             case 5: fm *= float(lane) / 64; break;
             case 6: bend += float(lane); break;
@@ -491,9 +492,24 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
         double a1 = 0, a2 = 0, a3 = 0, kq = 2;
         float ladG = 0, ladK = 0;
         const bool grit = P.grit || age > 0.35f;
-        const bool ladder = P.filter == 2;
-        if (P.filter) {
-            const float fenv = P.fenv - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
+        // a patch without a filter still answers the track's CUTOFF, RES and ENV (perform, automation): moved from
+        // where the song has them, they bring in the 12 dB low-pass, open at first (a drum kit's pads the same)
+        int filt = P.filter;
+        float fenvBase = P.fenv;
+        if (filt == 0) {
+            const Track::Base& B0 = tr.base[0];
+            const float mc = tr.patch.cut - lagCut - (drums ? 110.f : B0.cut), mr = tr.patch.res - lagRes - (drums ? 10.f : B0.res);
+            const float me = tr.patch.fenv - lagEnv - B0.fenv;
+            if (mc < -0.5f || mr > 0.5f || std::fabs(me) > 0.5f) {
+                filt = 1;
+                cutBase = 127 + std::min(0.f, mc); // (mc, mr and me have the smoothing's lag in them)
+                resBase = std::max(0.f, mr);
+                fenvBase = me + lagEnv;      // (fenv takes the lag off below)
+            }
+        }
+        const bool ladder = filt == 2;
+        if (filt) {
+            const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
             const double c = clampd(cutBase + cut + fenv * v.menv + P.keytrack / 100 * float(v.pitch - 60), 0, 127);
             double fc = std::min(20 * std::pow(2.0, c / 127 * 9.8), sr * 0.45);
             if (grit) fc = 20 * std::pow(2.0, std::round(std::log2(fc / 20) * 8) / 8);
@@ -623,7 +639,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                 for (int a = 0; a < 3; ++a) {
                     const float span = float(std::max(1, ws->dims[a]) - 1);
                     pt[a] = clampf((morphing ? s.mp[a] : 0.f) + axis[a] / 127 * span, 0, span);
-                    s.tpos[a] = span > 0 ? pt[a] / span : 0.f;
+                    s.tpos[a] = span > 0 ? pt[a] / span * 127 : 0.f; // (the status: 0..127, as pos)
                 }
                 cornersOf(*ws, pt, tc[k]);
                 mip[k] = WaveSet::levelFor(maxInc);
@@ -807,7 +823,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             }
             if (bits > 0) { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
             if (crush) { if (v.crushN-- <= 0) { v.crushN = crush; v.crushL = L; v.crushR = R; } L = v.crushL; R = v.crushR; }
-            if (P.filter) {
+            if (filt) {
                 const float isd = 1.4f / std::sqrt(drive);
                 L = ftanh(L * drive) * isd;
                 R = ftanh(R * drive) * isd;
@@ -840,7 +856,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                         r[q] = 2 * v1 - ic1;
                         r[q + 1] = 2 * v2 - ic2;
                         if (grit) { r[q] = std::round(r[q] * 2048) / 2048; r[q + 1] = std::round(r[q + 1] * 2048) / 2048; }
-                        x = P.filter == 1 ? v2 : P.filter == 3 ? v1 : P.filter == 4 ? x - kq * v1 - v2 : x - kq * v1;
+                        x = filt == 1 ? v2 : filt == 3 ? v1 : filt == 4 ? x - kq * v1 - v2 : x - kq * v1;
                         if (c) R = float(x); else L = float(x);
                     }
                 }

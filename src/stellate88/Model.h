@@ -75,7 +75,7 @@ struct Op {
     std::string table = "SAW";
     const WaveSet* tab = nullptr; // resolved by resolveTables() against the ROM and the song's sets
     float posY = 0, posZ = 0; // the cube's other axes (pos is X), 0..127
-    // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z in lattice units: frames along each axis)
+    // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z 0..127 across each axis, as pos/posY/posZ)
     struct Stage { float to = 0, x = 0, y = 0, z = 0, time = 400; int sync = 0; };
     // from: a frame (from >= 0) or a point; loop 0 ONCE, 1 LOOP, 2 BACK AND FORTH (version 2's HOLD LAST loads as LOOP)
     struct Morph { int on = 0; float from = 0, fx = 0, fy = 0, fz = 0; int n = 0; std::array<Stage, 8> st {}; int loop = 0; } morph;
@@ -178,7 +178,7 @@ struct Track {
     std::vector<MangleDef> mangles;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
-    struct Base { float d[4] = {}, r[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0; };
+    struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
     float baseGlide = 0;
 };

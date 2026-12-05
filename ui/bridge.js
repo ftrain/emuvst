@@ -46,7 +46,7 @@
 //   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
 //     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
 //     playStep: [n], cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
-//     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..1 along each axis of
+//     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
 //     scenePending (-1 or the scene waiting for the bar), stutter (held), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
@@ -72,7 +72,7 @@
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
 //   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
-//   M.tablePos[t]          [x, y, z] 0..1 or null: where track t's TABLE operator reads in its set (the cube view's point)
+//   M.tablePos[t]          [x, y, z] 0..127 or null: where track t's TABLE operator reads in its set (the cube view's point)
 //   song.tracks[t].playStep, .cur                            written in place from the status
 // Transport and notes
 //   M.start() (the browser's audio, on a click; the plugin's is always on)   M.started()   M.sampleRate()   M.stepSamples()

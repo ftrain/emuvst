@@ -1,7 +1,9 @@
 #include "Json.h"
 #include <cmath>
 #include <cstdio>
+#include <clocale>
 #include <cstdlib>
+#include <cstring>
 
 namespace s88 {
 
@@ -104,18 +106,39 @@ struct Parser {
         if (lit("true")) return Json(true);
         if (lit("false")) return Json(false);
         if (lit("null")) return {};
-        const char* start = s.c_str() + i;
-        char* end = nullptr;
-        double d = std::strtod(start, &end);
-        if (end == start) { ok = false; return {}; }
-        i += size_t(end - start);
-        return Json(d);
+        // a number, by JSON's grammar only (strtod alone also takes nan, inf and hex, and a number too big is inf):
+        // -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?, finite
+        const size_t b = i;
+        auto digits = [&] { const size_t a = i; while (i < s.size() && s[i] >= '0' && s[i] <= '9') ++i; return i > a; };
+        if (i < s.size() && s[i] == '-') ++i;
+        if (!digits()) { ok = false; return {}; }
+        if (i < s.size() && s[i] == '.') { ++i; if (!digits()) { ok = false; return {}; } }
+        if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+            ++i;
+            if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
+            if (!digits()) { ok = false; return {}; }
+        }
+        char buf[64];
+        std::string big;
+        const size_t n = i - b;
+        char* text = buf;
+        if (n >= sizeof buf) { big.assign(s, b, n); text = &big[0]; }
+        else { std::memcpy(buf, s.data() + b, n); buf[n] = 0; }
+        // the C library reads the decimal point of the process's locale (a host may set one with a comma)
+        const char dp = std::localeconv() != nullptr && std::localeconv()->decimal_point != nullptr ? std::localeconv()->decimal_point[0] : '.';
+        if (dp != '.' && dp != 0) for (size_t k = 0; k < n; ++k) if (text[k] == '.') text[k] = dp;
+        const double d = std::strtod(text, nullptr);
+        if (!std::isfinite(d)) { ok = false; return {}; }
+        // nothing in a song needs more: kept in range, every number fits a float and an int's neighbourhood
+        return Json(d > 1e12 ? 1e12 : d < -1e12 ? -1e12 : d);
     }
 };
 } // namespace
 
 int Json::integer(int fallback) const {
     if (!isNumber() || !std::isfinite(num_)) return fallback;
+    if (num_ >= 2147483647.0) return 2147483647; // (lround of a huge number, then int: undefined)
+    if (num_ <= -2147483648.0) return -2147483647 - 1;
     return int(std::lround(num_));
 }
 
@@ -192,7 +215,10 @@ void Json::write(std::string& out) const {
         if (!std::isfinite(num_)) { out += "null"; break; }
         char b[32];
         if (num_ == std::floor(num_) && std::fabs(num_) < 1e15) std::snprintf(b, sizeof b, "%lld", (long long)num_);
-        else std::snprintf(b, sizeof b, "%.10g", num_);
+        else {
+            std::snprintf(b, sizeof b, "%.10g", num_);
+            for (char* c = b; *c != 0; ++c) if (*c == ',') *c = '.'; // (a locale's decimal comma)
+        }
         out += b;
         break;
     }

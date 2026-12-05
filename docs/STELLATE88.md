@@ -126,12 +126,12 @@ without dims is a row). The position (`pos` on X, `posY`, `posZ`, plus envelope,
 Z) reads between the frames around it (trilinear). **`morph`** moves the position by itself:
 
 ```
-morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { x: 1, y: 0, z: 1, time: 2000, sync: 0 }], loop: 0 ONCE | 1 LOOP | 2 BACK AND FORTH }
+morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { x: 127, y: 0, z: 127, time: 2000, sync: 0 }], loop: 0 ONCE | 1 LOOP | 2 BACK AND FORTH }
 ```
 Paul: *"automorph between wave 1-3 then morph from 3-8."* That is `from: 0, stages: [{to: 2}, {to: 7}]`.
 `time` is in ms, or with `sync` an index into SYNCS (beats). It restarts at each note. The
 morph is added to `pos` and to the modulation. A stage's `to` is a frame (it goes to that frame's lattice point);
-without `to`, `x`, `y`, `z` name a point in lattice units (frames along each axis); `from` is a frame or {x, y, z}.
+without `to`, `x`, `y`, `z` name a point, 0..127 on each axis as `pos`, `posY`, `posZ` (a cube's stages); `from` is a frame.
 ONCE runs once and stays at the end; an older song's HOLD LAST (3) loads as LOOP.
 
 ## 2. The formant choir (VOICE)

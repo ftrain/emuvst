@@ -193,7 +193,7 @@ M.chordOf = (root, st, kind) => { // stacked within the scale
 const env = (a, d, s, r) => ({ a, d, s, r }); // ms, ms, percent, ms
 M.env = env;
 // morph: from a frame (or a point {x, y, z}), through stages, restarted per note. A stage goes to a frame (`to`: its
-// lattice point) or to a point (x, y, z in lattice units, frames along each axis; no `to`), in time ms or with sync in
+// lattice point) or, on a cube, to a point (x, y, z 0..127, as pos/posY/posZ; no `to`), in time ms or with sync in
 // SYNCS beats; loop M.MORPH_LOOPS: 0 ONCE, 1 LOOP, 2 BACK AND FORTH
 M.morph = o => { const m = Object.assign({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 }, o);
   if (m.loop === 3) m.loop = 1; return m; };

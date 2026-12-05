@@ -1,0 +1,105 @@
+# Seeds the STELLATE 88 fuzzers' corpora from the content: the demo songs, every patch and kit preset as a song of
+# its own, the insert, effect and mangle presets on a track, cube songs with morphs, the ROM and library loaders' files
+# cut small, and a call of every command the screen sends. Also the songs' dictionary (their keys and names).
+#
+#   python3 -I tests/fuzz/make_corpus.py UI_DIR OUT_DIR
+import json, os, struct, sys
+
+UI, OUT = sys.argv[1], sys.argv[2]
+J = lambda *p: json.load(open(os.path.join(UI, *p)))
+for d in ('json', 'song', 'loaders', 'commands'):
+    os.makedirs(os.path.join(OUT, d), exist_ok=True)
+n = [0]
+def put(kind, data, name=None):
+    n[0] += 1
+    if isinstance(data, (dict, list)): data = json.dumps(data, separators=(',', ':'))
+    if isinstance(data, str): data = data.encode()
+    open(os.path.join(OUT, kind, name or '%05d' % n[0]), 'wb').write(data)
+
+songs = [f for f in sorted(os.listdir(os.path.join(UI, 'songs'))) if f.endswith('.json') and f != 'index.json']
+small = None
+for f in songs:
+    s = J('songs', f)
+    put('song', s, f)
+    put('json', s, f)
+    if f == 'init.json': small = s
+def track(**o):
+    t = {'name': 'T', 'mode': 0, 'level': 90, 'pan': 0, 'sends': [10, 10, 0], 'midiCh': 1, 'cur': 0, 'div': 1,
+         'patterns': [{'name': 'A', 'len': 16, 'notes': [{'s': s, 'n': 48 + (s * 7) % 24, 'l': 2, 'v': 100, 'p': 100, 'c': 0, 'r': 1, 'o': 0, 'g': s % 3 == 0, 'a': s % 4 == 0} for s in range(0, 16, 2)],
+                       'lane': {'dst': 1, 'vals': [(i * 9) % 128 for i in range(16)]}}]}
+    t.update(o)
+    return t
+def song(tracks, **o):
+    s = {'v': 2, 'name': 'FUZZ', 'bpm': 128, 'key': 2, 'scale': 'DORIAN', 'tracks': tracks, 'prog': {'text': 'i iv VII III', 'bars': 1, 'lift': [{'bar': 2, 'semis': 2}]},
+         'fx': [{'type': 'HALL', 'p': [50, 50, 50, 50], 'ret': 50}, {'type': 'PING-PONG', 'p': [50, 50, 50, 50], 'ret': 40, 'sync': 1, 'div': 3}, {'type': 'SHIMMER', 'p': [50, 50, 50, 50], 'ret': 30}]}
+    s.update(o)
+    return s
+patches = J('presets', 'patches.json')
+for i, p in enumerate(patches):
+    put('song', song([track(patch=p['patch'], mode=[0, 1][i % 2])]))
+for k in J('presets', 'kits.json'):
+    put('song', song([track(mode=3, kit=k['kit'], patch=k['kit'][0], patterns=[{'name': 'A', 'len': 16, 'notes': [{'s': s, 'n': s % 8, 'l': 1, 'v': 110} for s in range(16)]}])]))
+inserts = [x['insert'] for x in J('presets', 'inserts.json')]
+mangles = J('presets', 'mangles.json')
+for i in range(0, len(inserts), 3):
+    put('song', song([track(patch=patches[i % len(patches)]['patch'], inserts=inserts[i:i + 3])]))
+for i, m in enumerate(mangles):
+    mode = {'MONO': 1, 'DRUMS': 3}.get(m.get('tracks'), 0)
+    put('song', song([track(patch=patches[(i * 5) % len(patches)]['patch'], mode=mode, mangles=m.get('mangles', []))]))
+for i, fx in enumerate(J('presets', 'fx.json')):
+    f = fx.get('fx', fx)
+    put('song', song([track(patch=patches[i % len(patches)]['patch'])], fx=[f, f, f]))
+# cubes with morphs through them
+tabs = J('tables.json')
+for i, t in enumerate(x for x in tabs if 'dims' in x):
+    op = {'type': 'TABLE', 'table': t['name'], 'pos': 20, 'posY': 64, 'posZ': 100, 'level': 100, 'unison': 3,
+          'morph': {'on': 1, 'from': 0, 'loop': i % 3, 'stages': [{'to': t['frames'] - 1, 'time': 300}, {'x': 1, 'y': 0.5, 'z': 2, 'time': 200, 'sync': i % 2}]}}
+    put('song', song([track(patch={'name': 'C', 'algo': 11, 'ops': [op], 'mod': [{'src': 2, 'dst': 21, 'amt': 50}, {'src': 1, 'dst': 22, 'amt': -40}]})],
+                     tables=[{'name': 'USER 1', 'dims': [2, 2, 1], 'frames': ['AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' * 8] * 4}]))
+for d in ('song',):
+    for f in os.listdir(os.path.join(OUT, d))[:40]:
+        open(os.path.join(OUT, 'json', 'from_' + f), 'wb').write(open(os.path.join(OUT, d, f), 'rb').read())
+
+# loaders: [mode][u16 json length][json][wav]
+def wav16(samples):
+    data = struct.pack('<%dh' % len(samples), *samples)
+    return b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 44100, 88200, 2, 16) + b'data' + struct.pack('<I', len(data)) + data
+def loader(mode, js, wav):
+    b = js.encode()
+    return bytes([mode]) + struct.pack('<H', len(b)) + b + wav
+import math
+frames = [int(30000 * math.sin(2 * math.pi * (1 + (i // 256) % 5) * (i % 256) / 256)) for i in range(256 * 12)]
+put('loaders', loader(0, json.dumps([{'name': 'A', 'cat': 'X', 'frames': 8, 'offset': 0}, {'name': 'C', 'cat': 'CUBE', 'frames': 8, 'offset': 2, 'dims': [2, 2, 2]},
+                                      {'name': 'B', 'cat': 'X', 'frames': 4, 'offset': 8, 'dims': [4, 1, 1]}]), wav16(frames)))
+put('loaders', loader(1, json.dumps([{'name': 'S', 'group': 'S', 'cat': 'X', 'vel': 1, 'rr': 1, 'rate': 32000, 'root': 60, 'loop': [100, 2000], 'offset': 0, 'len': 3000, 'lo': 0, 'hi': 127},
+                                      {'name': 'S2', 'group': 'S', 'cat': 'X', 'vel': 2, 'rr': 1, 'rate': 22050, 'root': 48, 'loop': None, 'offset': 10, 'len': 2000, 'lo': 0, 'hi': 127, 'zone': 'z'}]), wav16(frames)))
+put('loaders', loader(2, json.dumps({'name': 'USER 1', 'dims': [2, 1, 2], 'frames': ['AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=', [0.1, -0.5, 1], 'gICA', '']}), b''))
+put('loaders', loader(3, '', wav16(frames[:500])))
+
+# commands: the name, a newline, the arguments as JSON
+cmds = [('setSong', [json.dumps(small or song([track()]))]), ('getSong', []), ('status', []), ('play', []), ('stop', []), ('allOff', []), ('allOffSoft', []),
+        ('noteOn', [0, 60, 100]), ('noteOff', [0, 60]), ('liveNoteOn', [2, 64, 90]), ('liveNoteOff', [2, 64]), ('queuePattern', [1, 2]), ('say', [0]),
+        ('transport', {'mode': 'SONG', 'rec': True, 'metro': True, 'quant': 50}), ('fill', [True]), ('modWheel', [0.5]), ('select', [3]),
+        ('settings', [{'follow': True, 'syncToHost': False, 'selected': 2}]), ('startResample', [-1, 1]), ('finishResample', []), ('grabTape', [2, 1]),
+        ('chop', [0, 'AUTO']), ('chop', [0, 16]), ('slicesToKit', [1, 0]), ('importPcm', ['AAAAAAAAgD8AAIC/AAAAAA==', 44100, 'PCM']), ('getSamples', []),
+        ('getSample', [3]), ('launchScene', [1]), ('ramp', ['t1_cutoff', 20, '2 BARS']), ('ramp', [5, 0, 0]), ('stutter', [True, 2, 80]), ('bake', [0, 0]),
+        ('mangles', []), ('params', [])]
+for c, a in cmds:
+    put('commands', c + '\n' + json.dumps(a if isinstance(a, list) else [a]))
+
+# the dictionary: keys and names the songs use
+words = set()
+def walk(x):
+    if isinstance(x, dict):
+        for k, v in x.items(): words.add(k); walk(v)
+    elif isinstance(x, list):
+        for v in x: walk(v)
+    elif isinstance(x, str) and len(x) < 20 and x.isupper(): words.add(x)
+for f in songs: walk(J('songs', f))
+walk(patches[:40]); walk(mangles); walk(inserts)
+with open(os.path.join(OUT, 'song.dict'), 'w') as f:
+    for w in sorted(words):
+        if all(32 <= ord(c) < 127 and c not in '"\\' for c in w): f.write('"%s"\n' % ('\\"' + w + '\\"'))
+    for t in ('{', '}', '[', ']', ':', ',', '-1e300', '1e308', 'NaN', 'Infinity', '-0', '1e-320', 'null', 'true', '65536', '2147483648', '-2147483649'):
+        f.write('"%s"\n' % t.replace('"', '\\"'))
+print('corpus:', n[0], 'inputs,', len(words), 'dictionary words', file=sys.stderr)

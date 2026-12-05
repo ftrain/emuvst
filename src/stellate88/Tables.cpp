@@ -203,7 +203,7 @@ bool wavData(const uint8_t* b, size_t size, const uint8_t*& data, size_t& len, i
             len = std::min(size_t(sz), size - (o + 8));
             return bits == 16 || bits == 8;
         }
-        o += 8 + sz + (sz & 1);
+        o += 8 + size_t(sz) + (sz & 1); // (in 32 bits, a size of 0xFFFFFFF8 came back to o: a loop forever)
     }
     return false;
 }

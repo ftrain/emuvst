@@ -87,7 +87,7 @@ struct Status {
     float reduction = 0;
     bool stutter = false;
     int scenePending = -1; // a scene launched, waiting for the bar
-    // each track's first TABLE operator on its most recent voice: where it reads in the set's lattice (0..1 per axis)
+    // each track's first TABLE operator on its most recent voice: where it reads in the set (0..127 per axis, as pos)
     bool tableOn[numTracks] = {};
     float tablePos[numTracks][3] = {};
 };

@@ -257,7 +257,7 @@ void Engine::voiceStatus(int t, float decay) {
         if (o.type != OP_TABLE) continue;
         st.tableOn[t] = true;
         if (vi >= 0) for (int a = 0; a < 3; ++a) st.tablePos[t][a] = voices[size_t(t * numVoices + vi)].ops[k].tpos[a];
-        else { st.tablePos[t][0] = clampf(o.pos / 127, 0, 1); st.tablePos[t][1] = clampf(o.posY / 127, 0, 1); st.tablePos[t][2] = clampf(o.posZ / 127, 0, 1); }
+        else { st.tablePos[t][0] = clampf(o.pos, 0, 127); st.tablePos[t][1] = clampf(o.posY, 0, 127); st.tablePos[t][2] = clampf(o.posZ, 0, 127); }
         break;
     }
 }
