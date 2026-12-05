@@ -124,6 +124,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
 }
 
 void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
+    const isd::FlushDenormals ftz; // rev B: denormals are zero on the audio thread, whatever the host set
     // long blocks run in pieces
     int done = 0, mi = 0;
     while (n - done > maxBlock) {

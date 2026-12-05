@@ -44,7 +44,7 @@ M.ALGO_LAYER = 11;
 M.LFO_SHAPES = ['SINE', 'TRIANGLE', 'SAW UP', 'SAW DOWN', 'SQUARE', 'PULSE', 'SAMPLE+HOLD', 'SMOOTH', 'STEPS', 'BOUNCE', 'EXPO', 'DRAWN'];
 M.SYNCS = ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT'];
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
-M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH'];
+M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
 M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
 M.MAX_TRACKS = 16; // a song has 1..16 tracks (the 1988 machine holds 16 ISD-88 chips)
@@ -204,7 +204,7 @@ M.migratePatch = p => {
 };
 M.patch = o => {
   const p = Object.assign({ name: 'INIT', algo: 11, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0,
-    menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, crush: 0, age: 0, level: 90, note: 60, choke: 0,
+    menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, crush: 0, age: 0, level: 90, note: 60, choke: 0, slop: 15,
     speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o);
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
   p.lfo = (o && o.lfo || []).map(lfo); while (p.lfo.length < 2) p.lfo.push(lfo(p.lfo.length ? { shape: 7, rate: 30 } : {}));

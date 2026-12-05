@@ -103,6 +103,7 @@ struct Patch {
     int bits = 16, rate = 0; // the DAC: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K
     float crush = 0, age = 0, level = 90;
     int note = 60, choke = 0;
+    float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
     std::array<Op, numOps> ops;
     std::array<Lfo, 2> lfo;
