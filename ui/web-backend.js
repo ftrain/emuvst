@@ -24,6 +24,23 @@ function post(msg, transfer) {
 async function boot() {
   const AC = window.AudioContext || window.webkitAudioContext;
   ctx = new AC({ latencyHint: 'interactive' });
+  // A browser starts audio only after a click or a key (and some run the worklet only then): until then, a sign
+  // that says so, and the first click or key anywhere starts it.
+  if (ctx.state !== 'running' && document.body) {
+    const sign = document.createElement('button');
+    sign.textContent = '\u25B6 CLICK TO START THE STELLATE 88';
+    sign.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;padding:14px 22px;font:700 16px/1 system-ui,sans-serif;letter-spacing:.05em;color:#111;background:#ffd23c;border:0;border-radius:6px;box-shadow:0 4px 18px #0008;cursor:pointer';
+    document.body.appendChild(sign);
+    const wake = () => {
+      start();
+      sign.remove();
+      window.removeEventListener('pointerdown', wake, true);
+      window.removeEventListener('keydown', wake, true);
+    };
+    window.addEventListener('pointerdown', wake, true);
+    window.addEventListener('keydown', wake, true);
+    ctx.addEventListener('statechange', () => { if (ctx.state === 'running') sign.remove(); });
+  }
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
   await ctx.audioWorklet.addModule('worklet.js');
@@ -45,10 +62,6 @@ async function boot() {
   // the song: the demo, as the plugin starts with it
   const demo = await fetch('demo_song.json').then(r => r.text()).catch(() => null);
   if (demo) await post({ type: 'call', cmd: 'setSong', args: [demo] });
-  // the audio starts with the first click or key anywhere
-  const wake = () => { start(); window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true); };
-  window.addEventListener('pointerdown', wake, true);
-  window.addEventListener('keydown', wake, true);
 }
 
 function start() {
