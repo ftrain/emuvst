@@ -1,14 +1,14 @@
 # every song in ui/songs: 8 bars from the top, SONG mode
 # name<TAB>FNV-1a 64 of the 16-bit output (tests/s88golden.cpp; S88_UPDATE_GOLDEN=1 rewrites)
-acid-jam.json	d6c94470af74e9e2
-band-acid-house.json	615811221398e089
-band-afrobeat.json	2978b5adf9290f4e
-band-bossa.json	7f914b10668fa5d4
-band-jazz.json	4407568ee6645c52
-chant-beat.json	9210fd5f2d5091aa
-choir.json	8fe3fde55f1f53d5
-euclid.json	65a5cfd24f62be37
+acid-jam.json	c2f05787a7fc75a0
+band-acid-house.json	048c5c566490943a
+band-afrobeat.json	6afd54ee1cb9540b
+band-bossa.json	351904601e399e98
+band-jazz.json	ce1c6c5ea30f488c
+chant-beat.json	ae78a958725d0936
+choir.json	f8b1c520e1c17076
+euclid.json	014117cbd9c3a624
 init.json	25b412286cb3b383
-river.json	603ad50114d3d772
-star-path.json	13ae70e50ed93e7d
-trance-gate.json	2604eec50dada67e
+river.json	dee89bdd04e4363b
+star-path.json	251b0fd2f3b8e304
+trance-gate.json	c27cf5aa992dd7b5

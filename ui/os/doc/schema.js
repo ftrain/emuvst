@@ -1,0 +1,317 @@
+// STELLATE 88 song kernel: the song's schema, one source for its types, ranges and defaults, read by the screen, the
+// tests and the C++ defaults check (tests/ui/kernel.js compares it with model.js and src/stellate88/Model.cpp's
+// defaults). validate(song) lists what is wrong; checkOp(doc, op) checks one op before the store applies it; migrate(song)
+// brings any version up to the current one, purely (the input is never touched), and is idempotent. Defines
+// window.S88Schema (and module.exports in node: build(M) from model.js).
+(function (root) {
+'use strict';
+function build(M) {
+  const S = {};
+  // ===================================================================== the builders
+  const int = (min, max, def) => ({ t: 'int', min, max, def });
+  const num = (min, max, def) => ({ t: 'num', min, max, def });
+  const bit = (def = 0) => ({ t: 'int', min: 0, max: 1, def, bool: true });
+  const str = (max, def = '') => ({ t: 'str', max, def });
+  const oneOf = (list, def) => ({ t: 'enum', list, def: def === undefined ? list[0] : def });
+  const obj = (fields, o = {}) => Object.assign({ t: 'obj', fields }, o);
+  const arr = (item, min, max, o = {}) => Object.assign({ t: 'arr', item, min, max }, o);
+  const any = (def) => ({ t: 'any', def });
+  const either = (...alts) => ({ t: 'or', alts, def: alts[0].def });
+  const nul = x => Object.assign({}, x, { nullable: true });
+  const WIDE = 1e7;
+  S.T = { int, num, bit, str, oneOf, obj, arr, any, either, nul };
+
+  // ===================================================================== the song (docs/STELLATE88.md section 1)
+  const env = obj({ a: num(0, 60000, 2), d: num(0, 60000, 400), s: num(0, 100, 80), r: num(0, 60000, 300) });
+  const stage = obj({ to: int(0, 63, 2), time: num(0, 600000, 400), sync: int(0, 64, 0) });
+  const morph = obj({ on: bit(0), from: int(0, 63, 0), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
+  S.op = obj({
+    type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 15, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
+    level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
+    sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-1, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
+    vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
+    choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 5, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
+  });
+  const lfo = obj({ shape: int(0, 11, 0), rate: num(0, 127, 50), sync: int(0, 12, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0) });
+  const route = obj({ src: int(0, 11, 0), dst: int(0, 20, 0), amt: num(-100, 100, 0) });
+  S.patch = obj({
+    name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 6, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
+    keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
+    width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0), slop: num(0, 100, 15),
+    gain: num(-24, 24, 0), // MXA-88: the preset's loudness trim in dB (the leveller's), applied per track
+    speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
+    ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 2), mod: arr(route, 0, 8),
+  });
+  S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0) }, { req: ['s', 'n'] });
+  // version 3 (section 11): a pattern carries its mangles and its lanes. A lane's dst names what it moves: a perform
+  // parameter or a synth target by its name in LANE.DSTS ('CUTOFF', 'SEND A' ...), 'VELOCITY', or a mangle's parameter
+  // as 'MANGLE <index in pattern.mangles> <parameter id>' ('MANGLE 0 hits').
+  S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
+  S.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
+  S.lane = obj({ dst: str(64, 'CUTOFF'), vals: arr(int(-1, 127, -1), 0, 64), play: oneOf(S.LANE_PLAY, 'LOOP'), on: bit(1) }, { req: ['dst', 'vals'] });
+  S.pattern = obj({ name: str(16, 'A'), len: int(1, 64, 16), notes: arr(S.note, 0, 4096), mangles: arr(S.mangle, 0, 16), lanes: arr(S.lane, 0, 32) }, { req: ['name', 'len', 'notes'] });
+  const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1) });
+  S.track = obj({
+    name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(400, ''), word: int(0, 99999, 0),
+    level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
+    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
+    role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
+  }, { req: ['name', 'mode', 'patterns'] });
+  // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
+  // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
+  // a bass note, a length in beats
+  S.QUALS = (window.S88Chords || {}).QUALS || ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
+  S.chord = obj({ deg: str(6, 'I'), root: str(3, ''), q: oneOf(S.QUALS, 'MAJ'), inv: int(0, 5, 0), bass: str(3, ''), beats: int(1, 64, 4) }, { req: ['q', 'beats'] });
+  S.prog = obj({ id: str(16, 'p1'), name: str(24, 'CHORDS'), chords: arr(S.chord, 0, 512) }, { req: ['id', 'chords'] });
+  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32), prog: str(16, '') }, { req: ['id', 'pats'] });
+  S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1) }, { req: ['scene', 'bars'] });
+  const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0) });
+  const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
+  S.song = obj({
+    v: int(1, 3, 3), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
+    scale: oneOf(M.SCALE_NAMES, 'MINOR'), master: num(0, 100, 85), tracks: arr(S.track, 1, M.MAX_TRACKS || 16), tempo: arr(obj({ bar: int(0, 9999, 0), bpm: num(20, 300, 120) }), 0, 256),
+    scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
+    prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
+    seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
+    // MXA-88 (src/stellate88/Mix.h, Master.h): the arbiter and the master section; every field optional
+    mix: obj({ arbiter: num(0, 100, 50), gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
+      tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1) }),
+    // DSP-88 REMIX (src/stellate88/Remix.h): names are stored; an index (host automation) loads too
+    remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, 12, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
+      quant: oneOf(M.REMIX_QUANTS, 'BEAT'), mix: num(0, 100, 100), target: int(-1, 15, -1), seed: int(0, 1e9, 1), slice: oneOf(M.REMIX_SLICES, 'SHRINK'),
+      curve: oneOf(M.REMIX_CURVES, 'EXP'), hold: bit(0) }),
+  }, { req: ['tracks'] });
+
+  // ===================================================================== the schema at a path
+  S.at = (path, node = S.song) => {
+    let n = node;
+    for (const k of path) {
+      if (!n) return null;
+      if (n.t === 'or') n = n.alts.find(a => a.t === 'obj' || a.t === 'arr') || n.alts[0];
+      if (n.t === 'obj') n = n.fields[k] || (n.open || n.t === 'any' ? any() : any());
+      else if (n.t === 'arr') n = n.item;
+      else if (n.t === 'any') return any();
+      else return null;
+    }
+    return n;
+  };
+  // the default value a schema node describes (an object fills its fields)
+  S.def = n => {
+    if (!n) return undefined;
+    if (n.t === 'obj') { const o = {}; for (const [k, f] of Object.entries(n.fields)) { const d = S.def(f); if (d !== undefined && d !== null) o[k] = d; } return o; }
+    if (n.t === 'arr') return n.min ? Array.from({ length: n.min }, () => S.def(n.item)) : [];
+    return n.def === undefined ? undefined : JSON.parse(JSON.stringify(n.def));
+  };
+
+  // ===================================================================== validation
+  const typeOk = (n, v) => {
+    switch (n.t) {
+      case 'int': return typeof v === 'number' && Number.isInteger(v) && v >= n.min && v <= n.max;
+      case 'num': return typeof v === 'number' && isFinite(v) && v >= n.min && v <= n.max;
+      case 'str': return typeof v === 'string' && v.length <= n.max;
+      case 'enum': return n.list.includes(v);
+      default: return true;
+    }
+  };
+  const show = v => { const s = JSON.stringify(v); return s && s.length > 40 ? s.slice(0, 40) + '…' : s; };
+  S.check = (n, v, path = [], errs = []) => {
+    if (errs.length > 40) return errs;
+    if (v === undefined) return errs;
+    if (v === null) { if (!n.nullable && n.t !== 'any') errs.push(path.join('.') + ': null'); return errs; }
+    if (n.t === 'or') { if (!n.alts.some(a => !S.check(a, v, path, []).length)) errs.push(path.join('.') + ': ' + show(v) + ' is none of the kinds'); return errs; }
+    if (n.t === 'any') return errs;
+    if (n.t === 'obj') {
+      if (typeof v !== 'object' || Array.isArray(v)) { errs.push(path.join('.') + ': not an object'); return errs; }
+      for (const k of n.req || []) if (v[k] === undefined) errs.push(path.concat(k).join('.') + ': missing');
+      for (const [k, f] of Object.entries(n.fields)) S.check(f, v[k], path.concat(k), errs);
+      return errs;
+    }
+    if (n.t === 'arr') {
+      if (!Array.isArray(v)) { errs.push(path.join('.') + ': not a list'); return errs; }
+      if (v.length < n.min || v.length > n.max) errs.push(path.join('.') + `: ${v.length} items (${n.min} to ${n.max})`);
+      v.forEach((x, i) => S.check(n.item, x, path.concat(i), errs));
+      return errs;
+    }
+    if (!typeOk(n, v)) errs.push(path.join('.') + ': ' + show(v) + (n.t === 'enum' ? ' is not one of ' + show(n.list) : n.t === 'str' ? ` (text up to ${n.max})` : ` (${n.t} ${n.min} to ${n.max})`));
+    return errs;
+  };
+  // what must hold across fields: references point at things that are there
+  S.invariants = (s, errs = []) => {
+    if (!s || !Array.isArray(s.tracks)) return errs;
+    const nT = s.tracks.length, ids = new Set();
+    s.tracks.forEach((t, i) => {
+      if (!t || !Array.isArray(t.patterns)) return;
+      if (t.cur != null && t.cur >= t.patterns.length) errs.push(`tracks.${i}.cur: ${t.cur} of ${t.patterns.length} patterns`);
+      if (t.mode === 3 && !Array.isArray(t.kit)) errs.push(`tracks.${i}.kit: a drum track without a kit`);
+      t.patterns.forEach((p, k) => (p && p.lanes || []).forEach((l, j) => { if (l && Array.isArray(l.vals) && l.vals.length !== p.len) errs.push(`tracks.${i}.patterns.${k}.lanes.${j}: ${l.vals.length} values for ${p.len} steps`); }));
+    });
+    (s.scenes || []).forEach((sc, k) => {
+      if (!sc) return;
+      if (ids.has(sc.id)) errs.push(`scenes.${k}: the id ${sc.id} twice`); ids.add(sc.id);
+      if ((sc.pats || []).length > nT) errs.push(`scenes.${k}: longer than the tracks`);
+      (sc.pats || []).forEach((p, t) => { if (p >= 0 && s.tracks[t] && p >= s.tracks[t].patterns.length) errs.push(`scenes.${k}.pats.${t}: pattern ${p} of ${s.tracks[t].patterns.length}`); });
+    });
+    (s.sections || []).forEach((x, k) => { if (x && !ids.has(x.scene)) errs.push(`sections.${k}: no scene ${x.scene}`); });
+    if (s.curScene != null && s.curScene >= (s.scenes || []).length) errs.push(`curScene: ${s.curScene} of ${(s.scenes || []).length}`);
+    const pids = new Set((s.progs || []).map(x => x.id));
+    if (pids.size !== (s.progs || []).length) errs.push('progs: an id twice');
+    (s.scenes || []).forEach((sc, k) => { if (sc && sc.prog && !pids.has(sc.prog)) errs.push(`scenes.${k}.prog: no sequence ${sc.prog}`); });
+    return errs;
+  };
+  S.validate = song => S.invariants(song, S.check(S.song, song, []));
+  // an op is checked where it lands: its value against the schema there (the whole song's invariants are checked after)
+  S.checkOp = (doc, op) => {
+    const errs = [];
+    if (!op || !Array.isArray(op.path)) return ['not an op'];
+    const n = S.at(op.path);
+    if (!n) return [op.path.join('.') + ': no such place in a song'];
+    if (op.op === 'set') { if (op.value === undefined) { const parent = S.at(op.path.slice(0, -1)); if (parent && parent.req && parent.req.includes(op.path[op.path.length - 1])) errs.push(op.path.join('.') + ': required'); } else S.check(n, op.value, op.path, errs); }
+    else if (op.op === 'splice') {
+      if (n.t !== 'arr') return [op.path.join('.') + ': not a list'];
+      (op.items || []).forEach((x, i) => S.check(n.item, x, op.path.concat(op.at + i), errs));
+    } else if (op.op === 'move') { if (n.t !== 'arr') return [op.path.join('.') + ': not a list']; }
+    else errs.push('unknown op ' + op.op);
+    return errs;
+  };
+
+  // ===================================================================== migrations: pure, in order, idempotent
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const OLD_LANE = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
+  S.LANE = { DSTS: ['VELOCITY', 'LEVEL', 'PAN', 'CUTOFF', 'RESONANCE', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SEND A', 'SEND B', 'SEND C', 'TABLE X', 'TABLE Y', 'TABLE Z', 'FM AMOUNT', 'BEND', 'VOWEL'] };
+  const sceneId = (s, k) => { const used = new Set((s.scenes || []).map(x => x.id)); let n = k + 1; while (used.has('s' + n)) n++; return 's' + n; };
+  S.newSceneId = s => sceneId(s, (s.scenes || []).length);
+  // version 2 to 3 (section 11): the clip grid becomes sections of scenes; mangles move into the patterns; the one lane
+  // becomes a list of lanes. The grid is cut at every bar where a clip starts or ends; each run of bars between two
+  // cuts (from bar 0 to the last clip's end) is a section; runs that play the same patterns share one scene (the later
+  // ones are its ghosts). The old scenes are kept, first (a muted track rests: -1). With no clips at all, the song is
+  // one section of the patterns the tracks play, as long as the old loop.
+  const v2to3 = s => {
+    if (M.migrateSong) M.migrateSong(s);
+    const nT = (s.tracks || []).length, clips = (s.clips || []).filter(c => c && c.t < nT && c.len > 0);
+    const old = (s.scenes || []).map((sc, k) => ({ id: 's' + (k + 1), name: String(sc.name || 'SCENE ' + (k + 1)).slice(0, 16), color: sc.color || 't' + (k % 8),
+      pats: s.tracks.map((t, i) => { const p = sc.pats ? sc.pats[i] : t.cur; const on = sc.on ? sc.on[i] : 1; return on === 0 || p == null || p < 0 || p >= t.patterns.length ? (on === 0 ? -1 : 0) : p; }) }));
+    const scenes = old.slice(), sections = [];
+    const add = (pats, bars) => {
+      let sc = scenes.slice(old.length).find(x => x.pats.every((p, i) => p === pats[i]));
+      if (!sc) { sc = { id: 's' + (scenes.length + 1), name: 'PART ' + String.fromCharCode(65 + (scenes.length - old.length) % 26), color: 't' + (scenes.length % 8), pats }; scenes.push(sc); }
+      sections.push({ scene: sc.id, bars });
+    };
+    if (clips.length) {
+      const cuts = [...new Set([0].concat(clips.map(c => c.bar), clips.map(c => c.bar + c.len)))].sort((a, b) => a - b);
+      for (let k = 0; k + 1 < cuts.length; ++k) {
+        const a = cuts[k], b = cuts[k + 1];
+        add(s.tracks.map((t, i) => { const c = clips.find(q => q.t === i && q.bar <= a && a < q.bar + q.len); return c && c.p < t.patterns.length ? c.p : -1; }), b - a);
+      }
+    } else {
+      const loop = Array.isArray(s.loop) ? s.loop : [0, 8];
+      add(s.tracks.map(t => t.cur || 0), Math.max(1, (loop[1] | 0) - (loop[0] | 0)));
+    }
+    s.scenes = scenes; s.sections = sections;
+    const cs = s.curScene; s.curScene = cs != null && cs >= 0 && cs < old.length ? cs : old.length < scenes.length ? old.length : 0;
+    for (const t of s.tracks || []) {
+      const chain = Array.isArray(t.mangles) ? t.mangles : [];
+      for (const q of t.patterns || []) {
+        q.mangles = clone(chain);
+        const l = q.lane, dst = l && OLD_LANE[l.dst | 0];
+        q.lanes = l && l.dst && dst ? [{ dst, vals: Array.from({ length: q.len }, (_, i) => (l.vals || [])[i] != null ? l.vals[i] : -1), play: 'LOOP', on: 1 }] : [];
+        delete q.lane;
+      }
+      delete t.mangles;
+    }
+    delete s.clips; delete s.loop;
+    return s;
+  };
+  // the v3 song's fields the screen and the engine edit, filled where missing (what normalize did)
+  const fill = s => {
+    if (!s.prog) s.prog = { text: 'i VI III VII', bars: 2 };
+    if (s.prog.bars == null) s.prog.bars = 2;
+    if (!s.perform) s.perform = { smooth: 'STEP' };
+    if (!Array.isArray(s.tables)) s.tables = [];
+    if (!s.name) s.name = 'UNTITLED';
+    if (!Array.isArray(s.fx)) s.fx = [];
+    while (s.fx.length < 3) s.fx.push({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 });
+    for (const t of s.tracks || []) {
+      if (!Array.isArray(t.sends)) t.sends = [0, 0, 0];
+      if (t.follow == null) t.follow = t.mode === 3 ? 'OFF' : 'DEGREE'; // pitched tracks follow the chords
+      if (!Array.isArray(t.inserts) && !t.insert) t.inserts = [];
+      if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
+      if (t.mode === 3 && !Array.isArray(t.kit)) t.kit = Array.from({ length: 8 }, (_, k) => M.patch({ name: 'PAD ' + (k + 1), note: 36 + k }));
+      if (!Array.isArray(t.patterns) || !t.patterns.length) t.patterns = [M.newPattern('A')];
+      if (t.cur == null || t.cur >= t.patterns.length) t.cur = 0;
+      delete t.playStep;
+      for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) {
+        if (p.glideMode == null) p.glideMode = 0;
+        if (p.accent == null) p.accent = 50;
+        if (p.rate == null) p.rate = 0;
+        for (const o of p.ops || []) if (o.type === 'OSC' && o.wave >= 8 && o.wave <= 10) { o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.type = 'TABLE'; o.wave = 0; }
+      }
+      for (const q of t.patterns) {
+        delete q.lane;
+        if (!Array.isArray(q.mangles)) q.mangles = [];
+        if (!Array.isArray(q.lanes)) q.lanes = [];
+        for (const l of q.lanes) { if (!Array.isArray(l.vals)) l.vals = []; if (l.vals.length !== q.len) l.vals = Array.from({ length: q.len }, (_, i) => l.vals[i] != null ? l.vals[i] : -1); if (!l.play) l.play = 'LOOP'; if (l.on == null) l.on = 1; }
+      }
+    }
+    const nT = (s.tracks || []).length;
+    if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = [{ id: 's1', name: 'SCENE 1', color: 't0', pats: (s.tracks || []).map(t => t.cur || 0) }];
+    s.scenes.forEach((sc, k) => {
+      if (!sc.id) sc.id = sceneId(s, k);
+      if (!Array.isArray(sc.pats)) sc.pats = [];
+      sc.pats = sc.pats.slice(0, nT).map((p, t) => p == null ? 0 : p >= s.tracks[t].patterns.length ? 0 : p);
+      delete sc.on;
+    });
+    const ids = new Set(s.scenes.map(x => x.id));
+    if (!Array.isArray(s.sections)) s.sections = [];
+    s.sections = s.sections.filter(x => x && ids.has(x.scene));
+    if (s.curScene == null || s.curScene < 0 || s.curScene >= s.scenes.length) s.curScene = 0;
+    // the chord sequences: the old one-line chord track becomes the first, used by every scene
+    if (!Array.isArray(s.progs) || !s.progs.length) { const Ch = (typeof window !== 'undefined' && window.S88Chords) || null; s.progs = [{ id: 'p1', name: 'CHORDS', chords: Ch ? Ch.fromText(s.prog.text, s.prog.bars || 2, s) : [] }]; }
+    const pids = new Set(s.progs.map(x => x.id));
+    s.scenes.forEach(sc => { if (sc.prog && !pids.has(sc.prog)) delete sc.prog; });
+    return s;
+  };
+  S.MIGRATIONS = [
+    // version 1 (no v) to 2: model.js's own migration (LEGATO tracks, echo divisions, the new fields, the 12 algorithms)
+    { to: 2, run: s => {
+      if (s.tracks) s.tracks.forEach(t => { if (t.patch) M.migratePatch(t.patch); if (t.kit) t.kit.forEach(M.migratePatch); });
+      M.migrateSong(s); return s;
+    } },
+    { to: 3, run: v2to3 },
+  ];
+  S.VERSION = 3;
+  S.migrate = input => {
+    let s = clone(typeof input === 'string' ? JSON.parse(input) : input);
+    for (const m of S.MIGRATIONS) if (!(s.v >= m.to)) { s = m.run(s); s.v = m.to; }
+    s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
+    return fill(s);
+  };
+  S.fillInPlace = s => fill(s);
+  // a v3 song as the version 2 engine reads it (until the engine reads v3): the sections laid out as clips, the
+  // pattern playing's mangles as the track's, its first synth lane as the lane, the scenes with mutes for rests
+  S.toV2 = s3 => {
+    const s = clone(s3), clips = [];
+    let bar = 0;
+    for (const x of s.sections || []) {
+      const sc = (s.scenes || []).find(q => q.id === x.scene); const n = (x.bars || 1) * (x.repeat || 1);
+      if (sc) sc.pats.forEach((p, t) => { if (p >= 0 && s.tracks[t]) clips.push({ t, bar, p, len: n }); });
+      bar += n;
+    }
+    s.clips = clips; s.loop = [0, Math.max(1, bar)];
+    s.scenes = (s.scenes || []).map(sc => ({ name: sc.name, color: sc.color, pats: sc.pats.map(p => Math.max(0, p)), on: sc.pats.map(p => p >= 0 ? 1 : 0) }));
+    for (const t of s.tracks) {
+      t.mangles = clone((t.patterns[t.cur] || t.patterns[0]).mangles || []);
+      for (const q of t.patterns) {
+        const l = (q.lanes || []).find(x => x.on !== 0 && OLD_LANE.indexOf(x.dst) > 0);
+        q.lane = l ? { dst: OLD_LANE.indexOf(l.dst), vals: l.vals.slice() } : { dst: 0, vals: Array(q.len).fill(-1) };
+        delete q.lanes; delete q.mangles;
+      }
+    }
+    s.v = 2;
+    return s;
+  };
+  return S;
+}
+const S = root.S88 ? build(root.S88) : null;
+if (S) root.S88Schema = S;
+if (typeof module !== 'undefined' && module.exports) module.exports = S || { build };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -40,9 +40,10 @@ int inferRole(const Track& t) {
 
 // ====================================================================== drive and resonance compensation
 namespace {
-// dB to add, measured on the rev A voice at C3 (a saw and a sine, cutoff 110 and 70, averaged): see Mix.h
+// dB to add, measured on the rev A voice at C3 (rev B's ZDF filters and ADAA drive measure the same, within 0.2 dB) (a saw and a sine, cutoff 110 and 70, averaged): see Mix.h
 constexpr float DRIVE_DB[6] = { 0, -0.45f, 0.2f, 0.9f, 1.6f, 2.15f };      // drive 0, 20 .. 100
 constexpr float LADDER_RES_DB[5] = { 0, 1.45f, 2.7f, 3.5f, 3.9f };        // the 24 dB ladder, resonance 0, 25 .. 100
+constexpr float ACID_RES_DB[5] = { 0, 2.2f, 3.6f, 4.5f, 4.9f };          // rev B's ACID 24 (the saturating ladder)
 constexpr float SVF_RES_DB[5] = { 0, -0.1f, -0.3f, -0.55f, -0.9f };       // the 12 dB state-variable modes
 float lerpTable(const float* t, int n, float x01) {
     const float x = clampf(x01, 0, 1) * float(n - 1);
@@ -74,6 +75,7 @@ inline float fastDbToLin(float db) { // 10^(db / 20)
 float loudnessCompDb(int filter, float drive, float res) {
     float db = lerpTable(DRIVE_DB, 6, drive / 100);
     if (filter == 2) db += lerpTable(LADDER_RES_DB, 5, res / 100);
+    else if (filter == 6) db += lerpTable(ACID_RES_DB, 5, res / 100);
     else if (filter > 0) db += lerpTable(SVF_RES_DB, 5, res / 100);
     return db;
 }

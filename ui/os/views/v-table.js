@@ -8,7 +8,8 @@
 // interpolates ... a 3D wavetable cube -- X, Y, and Z -- that I can rotate."
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
+const rnd = (r, n) => Math.floor(r() * n);
 const clamp = K.clamp;
 V.add({ key: 'table', name: 'TABLE', icon: 'pTable', tip: 'Wavetables in 3D: draw them, turn the cube, aim the automorph', draw });
 const TOOLS = [{ icon: 'smooth16', tip: 'Smooth brush: draws and softens' }, { icon: 'step16', tip: 'Steps: sixteen flat steps, a stepped wave' }, { icon: 'pencil16', tip: 'Pencil: exactly where you draw' }];
@@ -16,14 +17,13 @@ const SHAPES = { SINE: i => Math.sin(i / 256 * 2 * Math.PI), SAW: i => 1 - i / 1
 const VIEWS = [{ label: 'DRAW', icon: 'pencil16', tip: 'Draw a frame with the mouse, or build it from harmonics' }, { label: '3D', icon: 'waterfall16', tip: 'The set as a waterfall: every frame, the waves in between, and the live one moving' }, { label: 'CUBE', icon: 'cube16', tip: 'The set as a cube of frames, X Y and Z: drag to turn it' }];
 const LOOPS = ['ONCE', 'LOOP', 'BACK AND FORTH'];
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
-const T = U.table;
-if (T.view == null) T.view = 1;
-if (!T.rot) T.rot = { yaw: -0.65, pitch: 0.42 };
-T.aim = !!T.aim; T.page = T.page || 0;
-if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('keydown', e => { if (e.key === 'Escape' && T.aim) { T.aim = false; K.say('Automorph: done aiming'); } });
+const T = U.table; // the store's (ui/os/state.js): set, frame, view, tool, rotation, aiming
 
 function sets() { return D.tableSets(M.song); }
 function curOp() { const pt = V.patch(); return pt.ops[U.op]; }
+const opPath = () => { const t = U.track, tr = M.song.tracks[t]; return (tr.mode === 3 ? ['tracks', t, 'kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['tracks', t, 'patch']).concat('ops', U.op); };
+const userIdx = set => M.song.tables.indexOf(set.user);
+const run = (ops, label, merge) => ops.length ? Doc.dispatch(ops, { label: label || 'TABLE', merge }) : false;
 function isTableOp(op) { return op && op.type === 'TABLE'; }
 // a set's shape: [nx, ny, nz], frames = nx·ny·nz; a set without dims is a row of frames
 function dimsOf(set) {
@@ -37,16 +37,21 @@ const isCube = d => d[1] > 1 || d[2] > 1;
 const fIndex = (d, i, j, k) => i + d[0] * (j + d[1] * k);
 const fCoord = (d, f) => [f % d[0], Math.floor(f / d[0]) % d[1], Math.floor(f / (d[0] * d[1]))];
 // a user set to draw in: drawing on a ROM set copies it first
-function editable(set) {
+function editable(set, merge) {
   if (!set.rom) return set;
   const s = M.song, name = 'USER ' + (s.tables.length + 1);
   const u = { name, frames: set.frames.map(f => D.frameToB64(f)) }; const d = dimsOf(set); if (isCube(d)) u.dims = d.slice();
-  s.tables.push(u); T.set = sets().findIndex(x => x.name === name);
-  const op = curOp(); if (isTableOp(op) && op.table === set.name) op.table = name;
+  const ops = [O.insert(['tables'], s.tables.length, u)], op = curOp();
+  if (isTableOp(op) && op.table === set.name) ops.push(O.set(opPath().concat('table'), name));
+  run(ops, 'DRAW', merge); T.set = sets().findIndex(x => x.name === name);
   K.say(set.name + ' is in ROM: drawing in a copy, ' + name);
   return sets()[T.set];
 }
-function writeFrame(set, k, f) { set.user.frames[k] = D.frameToB64(f); }
+// a frame, written: an op on the song's set (a drag's writes are one undo step)
+function writeFrame(set, k, f, merge) { const i = userIdx(set); if (i < 0) return; run([O.set(['tables', i, 'frames', k], D.frameToB64(f))], 'DRAW', merge); }
+const frameOps = (set, fn) => { const i = userIdx(set); if (i < 0) return []; const a = set.user.frames.slice(); const r = fn(a); return [O.set(['tables', i, 'frames'], r || a)]; };
+const morphPath = () => opPath().concat('morph');
+const setMorph = (m, merge) => run([O.set(morphPath(), m)], 'AUTOMORPH', merge);
 
 // ======================================================================= interpolation: what the operator hears
 // trilinear between the eight frames around a point (lattice units); returns the wave and the corners with their weights
@@ -100,32 +105,28 @@ function newMorph() { return { on: 1, from: 0, stages: [], loop: 0 }; }
 function aimAt(f) {
   const op = curOp(); if (!isTableOp(op)) { K.say('Operator ' + 'ABCD'[U.op] + ' is not a TABLE operator'); return; }
   const set = sets()[T.set], d = dimsOf(set);
-  if (op.table !== set.name) { op.table = set.name; }
-  let m = op.morph;
-  if (!m || !m.on || T.fresh) { const b = basePos(op, d); m = op.morph = Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) }); T.fresh = false; }
+  if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
+  let m = op.morph ? O.clone(op.morph) : null;
+  if (!m || !m.on || T.fresh) { const b = basePos(op, d); m = Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) }); T.fresh = false; }
   const last = m.stages[m.stages.length - 1];
   const same = st => st && (st.x != null ? fIndex(d, ...stagePoint(st, d).map(Math.round)) === f : st.to === f);
-  if (same(last)) { m.stages.pop(); K.say('Took back the last leg'); return; }
+  if (same(last)) { m.stages.pop(); setMorph(m); K.say('Took back the last leg'); return; }
   if (m.stages.length >= 8) { K.say('Eight legs is the most'); return; }
   const t = last ? last.time || 400 : 400;
   if (isCube(d)) { const [i, j, k] = fCoord(d, f); m.stages.push({ x: Math.round(i / Math.max(1, d[0] - 1) * 127), y: Math.round(j / Math.max(1, d[1] - 1) * 127), z: Math.round(k / Math.max(1, d[2] - 1) * 127), time: t, sync: 0 }); }
   else m.stages.push({ to: f, time: t, sync: 0 });
-  m.on = 1;
+  m.on = 1; setMorph(m);
   K.say('Morph to frame ' + (f + 1) + ' in ' + K.ms(t));
 }
 function frameMenu(f, x, y) {
-  const items = [
-    { label: 'DRAW IT', icon: 'pencil', tip: 'Select this frame and draw it', act: () => { T.frame = f; T.view = 0; } },
-    { label: 'MORPH TO HERE', icon: 'bullseye', tip: 'The operator morphs from where it is to this frame', act: () => { T.fresh = !T.aim; aimAt(f); } },
-    { label: 'PLAY FROM HERE', icon: 'play', tip: 'Set the operator\'s position to this frame', act: () => { const op = curOp(); if (!isTableOp(op)) return; const d = dimsOf(sets()[T.set]), [i, j, k] = fCoord(d, f); op.pos = Math.round(i / Math.max(1, d[0] - 1) * 127); op.posY = Math.round(j / Math.max(1, d[1] - 1) * 127); op.posZ = Math.round(k / Math.max(1, d[2] - 1) * 127); } },
-  ];
-  K.openMenu('tb.fmenu', x, y, 170, items, -1, i => items[i].act());
+  const items = [{ cmd: 'table.drawFrame', args: { f } }, { cmd: 'table.morphTo', args: { f } }, { cmd: 'table.playFrom', args: { f } }];
+  C.exec('menu.frame', { open: () => K.openMenu('tb.fmenu', x, y, 170, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), null, 'menu.frame') });
 }
 // a frame's region: select (or aim), and its menu on a right click
 function frameHit(id, f, x, y, w, h, tip) {
-  K.region(x, y, w, h, { id, cursor: T.aim ? 'bullseye' : 'finger', tip: T.aim ? 'Morph to frame ' + (f + 1) + ' (click the last one again to take it back)' : tip,
+  K.region(x, y, w, h, { id, cursor: T.aim ? 'bullseye' : 'finger', cmds: ['table.frame', 'table.aimAt', 'menu.frame'], tip: T.aim ? 'Morph to frame ' + (f + 1) + ' (click the last one again to take it back)' : tip,
     down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; frameMenu(f, mx, my); } },
-    click: () => { if (T.aim) aimAt(f); else T.frame = f; } });
+    click: () => C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }) });
 }
 // the path drawn over any view: dotted, a time on each leg you drag to change it
 function drawPath(op, d, toXY, idp, clipR) {
@@ -139,11 +140,79 @@ function drawPath(op, d, toXY, idp, clipR) {
     if (clipR && (lx < clipR.x || lx + tw > clipR.x + clipR.w || ly < clipR.y || ly + 10 > clipR.y + clipR.h)) return;
     G.fill(lx, ly, tw, 10, on ? 'amber' : 'g8'); G.frame(lx - 1, ly - 1, tw + 2, 12, 'black');
     K.label(idp + '.tl' + k, lx + 3, ly + 5, tw - 4, s, 'ink', 'small');
-    K.region(lx - 1, ly - 1, tw + 2, 12, { id: idp + '.leg' + k, cursor: 'ew', tip: 'Leg ' + (k + 1) + ': ' + s + '. Drag across to make it longer or shorter' + (st.sync ? ' (in beats)' : ''),
-      move: (mx, my, dx) => { const dd = K.drag; dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4;
-        if (st.sync) st.sync = clamp(st.sync - steps, 1, D.SYNCS.length - 1); else st.time = clamp(Math.round(((st.time || 400) * Math.pow(1.06, steps)) / 10) * 10, 10, 20000); } });
+    K.region(lx - 1, ly - 1, tw + 2, 12, { id: idp + '.leg' + k, cursor: 'ew', cmd: 'morph.leg', tip: 'Leg ' + (k + 1) + ': ' + s + '. Drag across to make it longer or shorter' + (st.sync ? ' (in beats)' : ''),
+      move: (mx, my, dx) => { const dd = K.drag; dd.acc += dx; const steps = Math.trunc(dd.acc / 4); if (!steps) return; dd.acc -= steps * 4; C.exec('morph.leg', { k, steps }, { merge: 'drag:' + dd.t0 }); } });
   });
 }
+
+
+// ======================================================================= the commands
+const curSet = () => sets()[clamp(T.set, 0, sets().length - 1)];
+const playsSet = () => { const op = curOp(); return isTableOp(op) && op.table === curSet().name; };
+const morphOf = () => { const op = curOp(); return isTableOp(op) && op.morph ? op.morph : null; };
+const legArgs = (c, r) => { const m = morphOf(); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
+const fArgs = (c, r) => ({ f: rnd(r, curSet().frames.length) });
+const userSet = () => !curSet().rom && !isCube(dimsOf(curSet()));
+C.defs('table', [
+  { id: 'table.set', label: 'A WAVETABLE SET', noIcon: 'a choice', tip: 'The wavetable set: ROM sets, and the ones drawn for this song', gen: (c, r) => ({ value: rnd(r, sets().length) }), run: (c, a) => { T.set = clamp(a.value | 0, 0, sets().length - 1); T.frame = 0; T.page = 0; } },
+  { id: 'table.new', label: 'A NEW SET', icon: 'plus', when: c => c.s.tables.length < 64, tip: 'A new set: one sine frame', gen: () => ({}),
+    run: c => { const ops = [O.insert(['tables'], c.s.tables.length, { name: 'USER ' + (c.s.tables.length + 1), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] })]; setTimeout0(() => { T.set = sets().length - 1; T.frame = 0; }); return ops; } },
+  { id: 'table.copy', label: 'COPY THE SET', icon: 'dup', when: c => c.s.tables.length < 64, tip: 'Copy this set to a new user set', gen: () => ({}),
+    run: c => { const set = curSet(), d = dimsOf(set), u = { name: 'USER ' + (c.s.tables.length + 1), frames: set.frames.map(f => D.frameToB64(f)) }; if (isCube(d)) u.dims = d.slice(); setTimeout0(() => { T.set = sets().length - 1; }); return [O.insert(['tables'], c.s.tables.length, u)]; } },
+  { id: 'table.rename', label: 'RENAME THE SET', icon: 'rename', when: () => !curSet().rom, tip: "The set's name: click to rename it (the operators playing it follow)", gen: (c, r) => ({ value: 'SET ' + rnd(r, 99) }),
+    run: (c, a) => { const set = curSet(), i = userIdx(set), old = set.user.name, v = String(a.value).slice(0, 10); if (!v || v === old || c.s.tables.some(t => t.name === v)) return []; const ops = [O.set(['tables', i, 'name'], v)];
+      c.s.tracks.forEach((t, ti) => [['patch', t.patch]].concat((t.kit || []).map((p, k) => [['kit', k], p])).forEach(([w, p]) => { if (p) p.ops.forEach((o, k) => { if (o.table === old) ops.push(O.set(['tracks', ti].concat(w, 'ops', k, 'table'), v)); }); })); return ops; } },
+  { id: 'table.delete', label: 'DELETE THE SET', icon: 'trash', when: () => !curSet().rom, tip: 'Delete this set (undo brings it back)', gen: () => ({}), run: () => { const i = userIdx(curSet()); T.set = 0; return [O.remove(['tables'], i)]; } },
+  { id: 'table.use', label: 'PLAY ON THE OPERATOR', icon: 'link', on: () => playsSet(), tip: () => 'Use this set on operator ' + 'ABCD'[U.op] + ' of ' + V.patch().name, gen: () => ({}),
+    run: () => { const set = curSet(), op = curOp(), n = Object.assign(O.clone(op), { type: 'TABLE', table: set.name }); if (!n.morph) n.morph = D.newMorph(); K.say('Operator ' + 'ABCD'[U.op] + ' plays ' + set.name); return [O.set(opPath(), n)]; } },
+  { id: 'table.view', label: 'A VIEW', noIcon: 'its label', short: (c, a) => VIEWS[a.v].label, icon: (c, a) => VIEWS[a.v].icon, on: (c, a) => T.view === a.v, tip: (c, a) => VIEWS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { T.view = a.v; } },
+  { id: 'table.tool', label: 'A BRUSH', icon: (c, a) => TOOLS[a.v].icon, on: (c, a) => T.tool === a.v, tip: (c, a) => TOOLS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 3) }), run: (c, a) => { T.tool = a.v; } },
+  { id: 'menu.tableShape', label: 'NEW WAVE', icon: 'plus', tip: 'Replace the frame with a plain wave', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'table.shape', label: (c, a) => a.name || 'A WAVE', icon: 'pencil', when: (c, a) => !!SHAPES[a.name], tip: (c, a) => 'Replace the frame with a ' + String(a.name).toLowerCase(), gen: (c, r) => ({ name: Object.keys(SHAPES)[rnd(r, 4)] }),
+    run: (c, a) => { const set = editable(curSet()); writeFrame(set, T.frame, Float32Array.from({ length: 256 }, (_, i) => SHAPES[a.name](i))); } },
+  { id: 'table.frameOp', label: (c, a) => a.kind || 'A FRAME OP', noIcon: 'its label', when: (c, a) => ['NORM', 'INV', 'REV'].includes(a.kind), tip: (c, a) => ({ NORM: 'Normalize: as loud as it can be, centred', INV: 'Invert: upside down', REV: 'Reverse: back to front' })[a.kind] || '', gen: (c, r) => ({ kind: ['NORM', 'INV', 'REV'][rnd(r, 3)] }),
+    run: (c, a) => { const set = editable(curSet()), f = Float32Array.from(set.frames[T.frame]); let out = f;
+      if (a.kind === 'NORM') { let m = 0, av = 0; f.forEach(v => { av += v; }); av /= 256; f.forEach((v, i) => { f[i] = v - av; m = Math.max(m, Math.abs(f[i])); }); out = m ? f.map(v => v / m) : f; } else if (a.kind === 'INV') out = f.map(v => -v); else out = f.reverse();
+      writeFrame(set, T.frame, out); } },
+  { id: 'table.frame', label: 'A FRAME', icon: 'oTABLE', when: (c, a) => a.f >= 0 && a.f < curSet().frames.length, tip: 'Click a frame to select it; right-click for MORPH TO HERE', gen: fArgs, run: (c, a) => { T.frame = a.f; } },
+  { id: 'table.page', label: 'MORE FRAMES', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const per = a.per || 16, pages = Math.ceil(curSet().frames.length / per); return T.page + a.d >= 0 && T.page + a.d < pages; }, tip: (c, a) => a.d < 0 ? 'Earlier frames' : 'Later frames', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1, per: 16 }), run: (c, a) => { T.page += a.d; T.frame = T.page * (a.per || 16); } },
+  { id: 'table.addFrame', label: 'ADD A FRAME', icon: 'plus', when: () => userSet() && curSet().frames.length < 8, tip: 'Add a frame: a copy of the last', gen: () => ({}), run: () => { const set = curSet(); T.frame = set.frames.length; return frameOps(set, a => { a.push(a[a.length - 1]); }); } },
+  { id: 'table.dupFrame', label: 'DUPLICATE THE FRAME', icon: 'dup', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length < 8, tip: 'Duplicate this frame after itself (a cube keeps its shape)', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { a.splice(k + 1, 0, a[k]); }); } },
+  { id: 'table.delFrame', label: 'DELETE THE FRAME', icon: 'trash', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length > 1, tip: 'Delete this frame (a cube keeps its shape)', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = Math.max(0, k - 1); return frameOps(set, a => { a.splice(k, 1); }); } },
+  { id: 'table.moveFrame', label: 'MOVE THE FRAME LATER', icon: 'right', when: () => !isCube(dimsOf(curSet())) && T.frame < curSet().frames.length - 1, tip: 'Move this frame one later', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { [a[k], a[k + 1]] = [a[k + 1], a[k]]; }); } },
+  { id: 'table.draw', label: 'DRAW A FRAME', icon: 'pencil', when: (c, a) => typeof a.data === 'string' && a.f >= 0 && a.f < curSet().frames.length, tip: 'Draw the frame with the mouse', gen: (c, r) => ({ f: T.frame, data: D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => Math.sin(i / 256 * 2 * Math.PI * (1 + rnd(r, 4))))) }),
+    run: (c, a) => { const set = editable(curSet()), i = userIdx(set); return i < 0 ? [] : [O.set(['tables', i, 'frames', a.f], a.data)]; } },
+  { id: 'table.harmonics', label: 'HARMONICS', noIcon: 'bars', when: (c, a) => Array.isArray(a.hs) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Draw the harmonics (1 to 16); the frame is built from them as you draw', gen: (c, r) => ({ f: T.frame, hs: Array.from({ length: 16 }, () => r()) }),
+    run: (c, a) => { const set = editable(curSet()), i = userIdx(set); T.harm = a.hs.slice(); return i < 0 ? [] : [O.set(['tables', i, 'frames', a.f], D.frameToB64(build(a.hs)))]; } },
+  { id: 'table.turn', label: 'TURN THE CUBE', icon: 'rotate16', tip: 'Drag to turn the cube', gen: (c, r) => ({ yaw: r() - 0.5, pitch: r() - 0.5 }), run: (c, a) => { T.rot.yaw += a.yaw || 0; T.rot.pitch = clamp(T.rot.pitch + (a.pitch || 0), -1.45, 1.45); } },
+  { id: 'table.squareOn', label: 'SQUARE ON', icon: 'rotate16', tip: 'Turn the cube back to the way it started', gen: () => ({}), run: () => { T.rot = { yaw: -0.65, pitch: 0.42 }; } },
+  { id: 'table.newCube', label: 'NEW CUBE', icon: 'cube16', when: c => c.s.tables.length < 64, tip: 'A new 2 x 2 x 2 cube made from the first eight frames of this set: X, Y and Z to move through', gen: (c, r) => ({ size: 2 + rnd(r, 3) }),
+    run: (c, a) => { const set = curSet(), name = 'CUBE ' + (c.s.tables.filter(t => /^CUBE/.test(t.name)).length + 1), n = set.frames.length, op = curOp(), z = clamp(a.size || 2, 2, 4);
+      const ops = [O.insert(['tables'], c.s.tables.length, { name, dims: [z, z, z], frames: Array.from({ length: z * z * z }, (_, i) => D.frameToB64(set.frames[i % n])) })];
+      if (isTableOp(op)) ops.push(O.set(opPath().concat('table'), name));
+      setTimeout0(() => { T.set = sets().findIndex(x => x.name === name); T.frame = 0; T.view = 2; }); K.say('Made ' + name + ' from ' + set.name + ': eight corners. Draw them, turn it, move X Y Z'); return ops; } },
+  { id: 'menu.frame', label: 'THIS FRAME', icon: 'caret', tip: 'This frame: draw it, morph to here, play from here', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'table.drawFrame', label: 'DRAW IT', icon: 'pencil', when: (c, a) => a.f >= 0 && a.f < curSet().frames.length, tip: 'Select this frame and draw it', gen: fArgs, run: (c, a) => { T.frame = a.f; T.view = 0; } },
+  { id: 'table.morphTo', label: 'MORPH TO HERE', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'The operator morphs from where it is to this frame', gen: fArgs, run: (c, a) => { T.fresh = !T.aim; aimAt(a.f); } },
+  { id: 'table.playFrom', label: 'PLAY FROM HERE', icon: 'play', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: "Set the operator's position to this frame", gen: fArgs,
+    run: (c, a) => { const d = dimsOf(curSet()), [i, j, k] = fCoord(d, a.f), P = opPath(); return [O.set(P.concat('pos'), Math.round(i / Math.max(1, d[0] - 1) * 127)), O.set(P.concat('posY'), Math.round(j / Math.max(1, d[1] - 1) * 127)), O.set(P.concat('posZ'), Math.round(k / Math.max(1, d[2] - 1) * 127))]; } },
+  { id: 'table.aim', label: 'AIM', icon: 'bullseye16', on: () => !!T.aim, keys: ['esc'], keyArgs: () => ({ off: true }), when: (c, a) => !a.off || T.aim, tip: () => T.aim ? 'Click frames in the strip, the waterfall or the cube; click here or press Escape when done' : 'Aim the automorph: the pointer becomes a bullseye; click the frames to morph through', gen: () => ({}),
+    run: (c, a) => { const m = morphOf(); T.aim = a.off ? false : !T.aim; T.fresh = T.aim && !(m && m.on && m.stages.length); if (!T.aim) K.say('Automorph: done aiming'); } },
+  { id: 'table.aimAt', label: 'MORPH TO A FRAME', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Click a frame: morph to it (the last one again takes it back)', gen: fArgs, run: (c, a) => { aimAt(a.f); } },
+  { id: 'morph.on', label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => !!(morphOf() || {}).on, tip: 'Automorph on or off: it starts again at each note', gen: () => ({}), run: () => [O.set(morphPath().concat('on'), morphOf().on ? 0 : 1)] },
+  { id: 'morph.loop', label: 'AT THE END', noIcon: 'a choice', when: () => !!morphOf(), tip: 'At the end: stop there (ONCE), start again (LOOP), or go back and forth', gen: (c, r) => ({ value: rnd(r, 3) }), run: (c, a) => [O.set(morphPath().concat('loop'), clamp(a.value | 0, 0, 2))] },
+  { id: 'morph.time', label: 'A LEG\'S TIME', noIcon: 'a field', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'How long this leg takes', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, r() < 0.5 ? { time: 10 + rnd(r, 4000) } : { sync: 1 + rnd(r, 12) }) : null; },
+    run: (c, a) => a.sync != null ? [O.set(morphPath().concat('stages', a.k, 'sync'), clamp(a.sync | 0, 1, D.SYNCS.length - 1))] : [O.set(morphPath().concat('stages', a.k, 'time'), clamp(Math.round(a.time), 10, 20000))] },
+  { id: 'morph.leg', label: 'DRAG A LEG', noIcon: 'a drag', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'Drag across to make it longer or shorter', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, { steps: rnd(r, 7) - 3 }) : null; },
+    run: (c, a) => { const st = morphOf().stages[a.k], P = morphPath().concat('stages', a.k); return st.sync ? [O.set(P.concat('sync'), clamp(st.sync - a.steps, 1, D.SYNCS.length - 1))] : [O.set(P.concat('time'), clamp(Math.round(((st.time || 400) * Math.pow(1.06, a.steps)) / 10) * 10, 10, 20000))]; } },
+  { id: 'morph.sync', label: 'SYNC THE LEG', icon: 'metro', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], on: (c, a) => !!(morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync), tip: (c, a) => (morphOf() && morphOf().stages[a.k] && morphOf().stages[a.k].sync) ? 'Synced to the tempo: click for milliseconds' : 'In milliseconds: click to sync to the tempo', gen: legArgs,
+    run: (c, a) => [O.set(morphPath().concat('stages', a.k, 'sync'), morphOf().stages[a.k].sync ? 0 : 5)] },
+  { id: 'morph.delLeg', label: 'REMOVE THE LEG', icon: 'del', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'Remove this leg', gen: legArgs, run: (c, a) => [O.remove(morphPath().concat('stages'), a.k)] },
+  { id: 'morph.clear', label: 'CLEAR THE PATH', icon: 'init', when: () => !!morphOf() && morphOf().stages.length > 0, tip: 'Remove every leg', gen: () => ({}), run: () => [O.set(morphPath().concat('stages'), []), O.set(morphPath().concat('on'), 0)] },
+]);
+// after the ops land: the page's own selection follows (the new set)
+let after = null; const setTimeout0 = f => { after = f; };
+Doc.listeners.push(() => { const f = after; after = null; if (f) f(); });
 
 // ======================================================================= the page
 function draw(r) {
@@ -153,35 +222,31 @@ function draw(r) {
   const d = dimsOf(set), op = curOp(), useOk = isTableOp(op), plays = useOk && op.table === set.name;
   const c = V.header(r, 'TABLE', 'pTable');
   const hy = r.y + 4;
-  K.pick('tb.set', r.x + 130, hy, 190, 18, { label: 'SET', lc: 'g11', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => T.set, set: v => { T.set = v; T.frame = 0; T.page = 0; }, tip: 'The wavetable set: ROM sets, and the ones drawn for this song' });
-  K.button('tb.new', r.x + 326, hy, 26, 18, { icon: 'plus', tip: 'A new set: one sine frame', click: () => { s.tables.push({ name: 'USER ' + (s.tables.length + 1), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] }); T.set = sets().length - 1; T.frame = 0; } });
-  K.button('tb.copy', r.x + 356, hy, 26, 18, { icon: 'dup', tip: 'Copy this set to a new user set', click: () => { const u = { name: 'USER ' + (s.tables.length + 1), frames: set.frames.map(f => D.frameToB64(f)) }; if (isCube(d)) u.dims = d.slice(); s.tables.push(u); T.set = sets().length - 1; } });
+  K.pick('tb.set', r.x + 130, hy, 190, 18, { cmd: 'table.set', label: 'SET', lc: 'g11', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => T.set, set: v => C.exec('table.set', { value: v }), tip: C.tipOf('table.set') });
+  K.button('tb.new', r.x + 326, hy, 26, 18, { cmd: 'table.new', label: '' });
+  K.button('tb.copy', r.x + 356, hy, 26, 18, { cmd: 'table.copy', label: '' });
   if (!set.rom) {
-    K.textField('tb.name', r.x + 388, hy, 110, 18, { get: () => set.user.name, set: v => { const old = set.user.name; set.user.name = v; for (const t of s.tracks) for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) for (const o of p.ops) if (o.table === old) o.table = v; }, max: 10, tip: "The set's name: click to rename it" });
-    K.button('tb.del', r.x + 502, hy, 26, 18, { icon: 'trash', tip: 'Delete this set (undo brings it back)', click: () => { s.tables.splice(s.tables.indexOf(set.user), 1); T.set = 0; } });
+    K.textField('tb.name', r.x + 388, hy, 110, 18, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, elide: true, tip: C.tipOf('table.rename') });
+    K.button('tb.del', r.x + 502, hy, 26, 18, { cmd: 'table.delete', label: '' });
   }
-  K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink',
-    tip: 'Use this set on operator ' + 'ABCD'[U.op] + ' of ' + V.patch().name, click: () => { if (!op.morph) op.morph = D.newMorph(); op.type = 'TABLE'; op.table = set.name; K.say('Operator ' + 'ABCD'[U.op] + ' plays ' + set.name); } });
+  K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { cmd: 'table.use', icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink' });
   const live = useOk && plays ? livePos(op, d) : [T.frame % d[0], 0, 0];
   // ---- the strip of frames
   strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
   const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + 60, vy = ty + 26, vh = c.y + c.h - 6 - vy;
-  K.seg('tb.view', lx, ty, 192, 20, { opts: VIEWS, get: () => T.view, set: v => { T.view = v; } });
+  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 64, ty, 62, 20, { cmd: 'table.view', args: { v } }));
   if (T.view === 0) {
     const tb = K.flow(lx + 200, ty, 4);
-    K.seg('tb.tool', tb.take(84), ty, 84, 20, { opts: TOOLS, get: () => T.tool, set: v => { T.tool = v; } });
-    K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { icon: 'plus', label: 'NEW WAVE', menuW: 150, tip: 'Replace the frame with a plain wave', items: () => Object.keys(SHAPES).map(n => ({ label: n, tip: 'Replace the frame with a ' + n.toLowerCase(), act: () => { set = editable(set); writeFrame(set, T.frame, Float32Array.from({ length: 256 }, (_, i) => SHAPES[n](i))); } })) });
+    const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '' }));
+    K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { cmd: 'menu.tableShape', icon: 'plus', label: 'NEW WAVE', menuW: 150, items: () => Object.keys(SHAPES).map(n => ({ cmd: 'table.shape', args: { name: n } })) });
     tb.take(4);
-    const op1 = (lab, tip, fn) => K.button('tb.op' + lab, tb.take(46), ty, 46, 20, { label: lab, tip, click: () => { set = editable(set); writeFrame(set, T.frame, fn(Float32Array.from(set.frames[T.frame]))); } });
-    op1('NORM', 'Normalize: as loud as it can be, centred', f => { let m = 0, a = 0; f.forEach(v => { a += v; }); a /= 256; f.forEach((v, i) => { f[i] = v - a; m = Math.max(m, Math.abs(f[i])); }); return m ? f.map(v => v / m) : f; });
-    op1('INV', 'Invert: upside down', f => f.map(v => -v));
-    op1('REV', 'Reverse: back to front', f => f.reverse());
+    for (const lab of ['NORM', 'INV', 'REV']) K.button('tb.op' + lab, tb.take(46), ty, 46, 20, { cmd: 'table.frameOp', args: { kind: lab }, label: lab, icon: null });
     drawView(set, lx, vy, lw, vh - 84);
     harmonics(set, lx, vy + vh - 78, lw, 78);
   } else if (T.view === 1) waterfall(set, d, op, plays, live, lx, vy, lw, vh);
   else {
-    K.button('tb.reset', lx + 200, ty, 110, 20, { icon: 'rotate16', iconSize: 16, label: 'SQUARE ON', tip: 'Turn the cube back to the way it started', click: () => { T.rot = { yaw: -0.65, pitch: 0.42 }; } });
+    K.button('tb.reset', lx + 200, ty, 110, 20, { cmd: 'table.squareOn', iconSize: 16, label: 'SQUARE ON' });
     cube(set, d, op, plays, live, lx, vy, lw, vh);
   }
   position(set, d, op, plays, live, lx + lw + 10, ty, rw, 150);
@@ -197,7 +262,7 @@ function strip(set, d, op, plays, live, x, y, w, h) {
   for (let s2 = 0; s2 < per; ++s2) {
     const k = f0 + s2, fx = Math.round(x + s2 * (fw + 4)), fww = Math.round(fw), f = set.frames[k];
     if (!f) {
-      if (k === n && !set.rom && n < 8 && !isCube(d)) K.button('tb.addf', fx, y, fww, h, { icon: 'plus', label: fww > 60 ? 'FRAME' : '', tip: 'Add a frame: a copy of the last', click: () => { set = editable(set); set.user.frames.push(set.user.frames[set.user.frames.length - 1]); T.frame = set.user.frames.length - 1; } });
+      if (k === n && !set.rom && n < 8 && !isCube(d)) K.button('tb.addf', fx, y, fww, h, { cmd: 'table.addFrame', label: fww > 60 ? 'FRAME' : '' });
       else G.dither(fx, y, fww, h, 'g10', 'g11');
       continue;
     }
@@ -208,15 +273,14 @@ function strip(set, d, op, plays, live, x, y, w, h) {
     const [i, j, kk] = fCoord(d, k);
     K.label('tb.fn' + k, fx + 4, y + h - 9, fww - 8, isCube(d) && fww > 50 ? (k + 1) + ' · ' + i + j + kk : String(k + 1), sel ? 'amber' : 'wellDim', 'small');
     frameHit('tb.f' + k, k, fx, y, fww, h, 'Frame ' + (k + 1) + (isCube(d) ? ' (X' + i + ' Y' + j + ' Z' + kk + ')' : '') + ': click to select it; right-click for MORPH TO HERE');
-    if (sel) K.button('tb.fm' + k, fx + fww - 15, y + 2, 13, 12, { icon: 'caret', flat: true, face: 'well', inkOff: 'wellText', tip: 'This frame: draw it, morph to here, play from here', click: () => frameMenu(k, fx + fww - 15, y + 15) });
+    if (sel) K.button('tb.fm' + k, fx + fww - 15, y + 2, 13, 12, { cmd: 'menu.frame', icon: 'caret', label: '', flat: true, face: 'well', inkOff: 'wellText', click: () => frameMenu(k, fx + fww - 15, y + 15) });
   }
   if (plays && !isCube(d)) drawPath(op, d, p => [Math.round(cx(p[0])), y + Math.round(h / 2)], 'tb.sp', { x, y, w: sw, h });
   const bx = x + w - bw;
-  if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { icon: 'left', disabled: T.page === 0, tip: 'Earlier frames', click: () => { T.page--; T.frame = T.page * per; } }); K.button('tb.pgr', bx, y + 18, bw, 16, { icon: 'right', disabled: T.page >= pages - 1, tip: 'Later frames', click: () => { T.page++; T.frame = T.page * per; } }); return; }
-  const cube3 = isCube(d);
-  K.button('tb.fdup', bx, y, bw, 16, { icon: 'dup', disabled: n >= 8 || cube3, tip: cube3 ? 'A cube keeps its shape: draw its frames instead' : 'Duplicate this frame after itself', click: () => { const k = T.frame; set = editable(set); set.user.frames.splice(k + 1, 0, set.user.frames[k]); T.frame = k + 1; } });
-  K.button('tb.fdel', bx, y + 18, bw, 16, { icon: 'trash', disabled: n <= 1 || cube3, tip: cube3 ? 'A cube keeps its shape' : 'Delete this frame', click: () => { set = editable(set); set.user.frames.splice(T.frame, 1); T.frame = Math.max(0, T.frame - 1); } });
-  K.button('tb.fmov', bx, y + 36, bw, 16, { icon: 'right', disabled: T.frame >= n - 1 || cube3, tip: 'Move this frame one later', click: () => { const k = T.frame; set = editable(set); const a = set.user.frames; [a[k], a[k + 1]] = [a[k + 1], a[k]]; T.frame = k + 1; } });
+  if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { cmd: 'table.page', args: { d: -1, per }, label: '', icon: 'left' }); K.button('tb.pgr', bx, y + 18, bw, 16, { cmd: 'table.page', args: { d: 1, per }, label: '', icon: 'right' }); return; }
+  K.button('tb.fdup', bx, y, bw, 16, { cmd: 'table.dupFrame', label: '' });
+  K.button('tb.fdel', bx, y + 18, bw, 16, { cmd: 'table.delFrame', label: '' });
+  K.button('tb.fmov', bx, y + 36, bw, 16, { cmd: 'table.moveFrame', label: '' });
 }
 
 // ======================================================================= DRAW: a frame with the mouse
@@ -229,9 +293,9 @@ function drawView(set, gx, gy, dw, dh) {
   wave(frame, gx, gy + 4, dw, dh - 8, 'opTABLE', 2);
   K.label('tb.fl', gx + 6, gy + 10, 200, 'FRAME ' + (T.frame + 1) + ' OF ' + set.frames.length + (set.rom ? ' · ROM' : ''), 'wellText', 'small');
   const toV = my => clamp(1 - (my - gy - 4) / (dh - 8) * 2, -1, 1), toI = mx => clamp(Math.round((mx - gx) / dw * 255), 0, 255);
-  K.region(gx, gy, dw, dh, { id: 'tb.draw', cursor: 'pencil', tip: 'Draw the frame with the mouse. ' + TOOLS[T.tool].tip,
-    down: (mx, my) => { set = editable(set); K.drag.buf = Float32Array.from(set.frames[T.frame]); K.drag.last = [toI(mx), toV(my)]; paint(K.drag.buf, toI(mx), toV(my), toI(mx), toV(my)); writeFrame(set, T.frame, K.drag.buf); },
-    move: (mx, my) => { const dd = K.drag; if (!dd.buf) return; const i = toI(mx), v = toV(my); paint(dd.buf, dd.last[0], dd.last[1], i, v); dd.last = [i, v]; writeFrame(sets()[T.set], T.frame, dd.buf); } });
+  K.region(gx, gy, dw, dh, { id: 'tb.draw', cursor: 'pencil', cmd: 'table.draw', tip: 'Draw the frame with the mouse. ' + TOOLS[T.tool].tip,
+    down: (mx, my) => { const dd = K.drag, mg = 'drag:' + dd.t0; set = editable(set, mg); dd.buf = Float32Array.from(set.frames[T.frame]); dd.last = [toI(mx), toV(my)]; paint(dd.buf, toI(mx), toV(my), toI(mx), toV(my)); C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: mg }); },
+    move: (mx, my) => { const dd = K.drag; if (!dd.buf) return; const i = toI(mx), v = toV(my); paint(dd.buf, dd.last[0], dd.last[1], i, v); dd.last = [i, v]; C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: 'drag:' + dd.t0 }); } });
 }
 function paint(buf, i0, v0, i1, v1) {
   const tool = T.tool, a = Math.min(i0, i1), b = Math.max(i0, i1);
@@ -259,12 +323,12 @@ function harmonics(set, x, y, w, h) {
   const hs = T.harm;
   G.well(r.x, r.y, hw, bh, 'well');
   hs.forEach((v, k) => { const hh = Math.round(v * (bh - 2)); G.fill(Math.round(r.x + k * bw + 1), r.y + bh - 1 - hh, Math.max(1, Math.round(bw) - 2), hh, k % 2 ? 'opTABLE' : 'plus'); });
-  K.region(r.x, r.y, hw, bh, { id: 'tb.harm', cursor: 'ns', tip: 'Draw the harmonics (1 to 16); the frame is built from them as you draw',
+  K.region(r.x, r.y, hw, bh, { id: 'tb.harm', cursor: 'ns', cmd: 'table.harmonics', tip: 'Draw the harmonics (1 to 16); the frame is built from them as you draw',
     down: (mx, my) => setH(mx, my), move: (mx, my) => setH(mx, my) });
-  function setH(mx, my) { const k = clamp(Math.floor((mx - r.x) / bw), 0, n - 1); hs[k] = clamp((r.y + bh - my) / bh, 0, 1); const st = editable(sets()[T.set]); writeFrame(st, T.frame, build(hs)); }
+  function setH(mx, my) { const k = clamp(Math.floor((mx - r.x) / bw), 0, n - 1); hs[k] = clamp((r.y + bh - my) / bh, 0, 1); C.exec('table.harmonics', { f: T.frame, hs: hs.slice() }, { merge: K.drag ? 'drag:' + K.drag.t0 : null }); }
   const bx = r.x + r.w - bwid;
-  K.button('tb.hclr', bx, r.y, bwid, Math.floor(bh / 2) - 2, { icon: 'init', label: 'ONE', tip: 'Back to just the fundamental: a sine', click: () => { hs.fill(0); hs[0] = 1; const st = editable(sets()[T.set]); writeFrame(st, T.frame, build(hs)); } });
-  K.button('tb.hsaw', bx, r.y + Math.ceil(bh / 2) + 2, bwid, Math.floor(bh / 2) - 2, { label: '1/N', tip: 'Every harmonic at 1/n: a saw', click: () => { hs.forEach((_, k) => { hs[k] = 1 / (k + 1); }); const st = editable(sets()[T.set]); writeFrame(st, T.frame, build(hs)); } });
+  K.button('tb.hclr', bx, r.y, bwid, Math.floor(bh / 2) - 2, { cmd: 'table.harmonics', args: { f: T.frame, hs: Array.from({ length: 16 }, (_, k) => k ? 0 : 1) }, icon: 'init', label: 'ONE', tip: 'Back to just the fundamental: a sine' });
+  K.button('tb.hsaw', bx, r.y + Math.ceil(bh / 2) + 2, bwid, Math.floor(bh / 2) - 2, { cmd: 'table.harmonics', args: { f: T.frame, hs: Array.from({ length: 16 }, (_, k) => 1 / (k + 1)) }, icon: null, label: '1/N', tip: 'Every harmonic at 1/n: a saw' });
 }
 function build(hs) { const f = new Float32Array(256); let m = 0; for (let i = 0; i < 256; ++i) { let s = 0; hs.forEach((a, k) => { s += a * Math.sin((k + 1) * i / 256 * 2 * Math.PI); }); f[i] = s; m = Math.max(m, Math.abs(s)); } return m ? f.map(v => v / m) : f; }
 
@@ -346,9 +410,9 @@ function cube(set, d, op, plays, live, x, y, w, h) {
   K.label('tb.cd', x + 8, y + 10, w - 16, d[0] + ' x ' + d[1] + ' x ' + d[2] + (isCube(d) ? ' · THE EIGHT FRAMES ROUND THE POINT, BY WEIGHT' : ' · A ROW OF FRAMES: MAKE A CUBE ON THE RIGHT'), 'wellText', 'small');
   // drag to turn it; click a frame to pick it (or aim at it)
   const near = (mx, my) => { let best = null, bd = 16; for (const [f, p] of pts) { const dd = Math.hypot(p[0] - mx, p[1] - my); if (dd < bd) { bd = dd; best = f; } } return best; };
-  K.region(x, y + 18, w, h - 18, { id: 'tb.cube', cursor: T.aim ? 'bullseye' : 'rotate', cursorDrag: 'rotate', tip: T.aim ? 'Click a frame: morph to it' : 'Drag to turn the cube; click a frame to pick it',
-    move: (mx, my, ddx, ddy) => { R.yaw += ddx * 0.012; R.pitch = clamp(R.pitch + ddy * 0.012, -1.45, 1.45); },
-    up: (mx, my, dd) => { if (dd.moved) return; const f = near(mx, my); if (f == null) return; if (T.aim) aimAt(f); else T.frame = f; } });
+  K.region(x, y + 18, w, h - 18, { id: 'tb.cube', cursor: T.aim ? 'bullseye' : 'rotate', cursorDrag: 'rotate', cmds: ['table.turn', 'table.frame', 'table.aimAt'], tip: T.aim ? 'Click a frame: morph to it' : 'Drag to turn the cube; click a frame to pick it',
+    move: (mx, my, ddx, ddy) => C.exec('table.turn', { yaw: ddx * 0.012, pitch: ddy * 0.012 }),
+    up: (mx, my, dd) => { if (dd.moved) return; const f = near(mx, my); if (f == null) return; C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }); } });
 }
 
 // ======================================================================= the operator's position: X, Y, Z
@@ -361,42 +425,35 @@ function position(set, d, op, plays, live, x, y, w, h) {
     const axes = [['pos', 'X', 0], ['posY', 'Y', 1], ['posZ', 'Z', 2]];
     axes.forEach(([key, lab, a], i) => {
       const flat = d[a] < 2;
-      K.slider('tb.' + key, r.x, r.y + i * 22, r.w, 18, { label: lab, lw: 16, vw: 28, get: () => op[key] || 0, set: v => { op[key] = v; }, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? lab + ': this set has one frame along ' + lab + ' (make a cube to use it)' : 'Where operator ' + 'ABCD'[U.op] + ' sits along ' + lab + ' (TABLE ' + lab + ' in the mod matrix)' });
+      K.slider('tb.' + key, r.x, r.y + i * 22, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? lab + ': this set has one frame along ' + lab + ' (make a cube to use it)' : 'Where operator ' + 'ABCD'[U.op] + ' sits along ' + lab + ' (TABLE ' + lab + ' in the mod matrix)' }));
     });
   }
   const yy = r.y + r.h - 18;
   K.label('tb.dims', r.x, yy + 9, r.w - 104, set.frames.length + ' FRAMES · ' + d.join(' x '), 'g3', 'small');
-  K.button('tb.ncube', r.x + r.w - 98, yy, 98, 18, { icon: 'cube16', iconSize: 16, label: 'NEW CUBE', tip: 'A new 2 x 2 x 2 cube made from the first eight frames of this set: X, Y and Z to move through', click: () => newCube(set) });
-}
-function newCube(set) {
-  const s = M.song, name = 'CUBE ' + (s.tables.filter(t => /^CUBE/.test(t.name)).length + 1), n = set.frames.length;
-  s.tables.push({ name, dims: [2, 2, 2], frames: Array.from({ length: 8 }, (_, i) => D.frameToB64(set.frames[i % n])) });
-  T.set = sets().findIndex(x => x.name === name); T.frame = 0; T.view = 2;
-  const op = curOp(); if (isTableOp(op)) { op.table = name; }
-  K.say('Made ' + name + ' from ' + set.name + ': eight corners. Draw them, turn it, move X Y Z');
+  K.button('tb.ncube', r.x + r.w - 98, yy, 98, 18, { cmd: 'table.newCube', iconSize: 16, label: 'NEW CUBE' });
 }
 
 // ======================================================================= the automorph: aim, and what's left in one menu
 function automorph(set, d, op, plays, x, y, w, h) {
   const r = K.panel(x, y, w, h, 'AUTOMORPH', { col: 'plusDk', icon: 'bullseye' });
   if (!plays) { G.wrap('Play this set on the operator first: the button at the top right.', r.w, 'ui').forEach((l, i) => K.label('tb.mx' + i, r.x, r.y + 8 + i * 14, r.w, l, 'g3')); return; }
-  const m = op.morph = op.morph || D.newMorph();
-  K.toggle('tb.aim', r.x, r.y, r.w, 26, { icon: 'bullseye16', iconSize: 16, label: T.aim ? 'AIMING: CLICK FRAMES' : 'AIM', col: 'amber', ink: 'ink', get: () => T.aim, set: v => { T.aim = !!v; T.fresh = !!v && !(m.on && m.stages.length); }, tip: T.aim ? 'Click frames in the strip, the waterfall or the cube; click here or press Escape when done' : 'Aim the automorph: the pointer becomes a bullseye; click the frames to morph through' });
-  K.toggle('tb.mon', r.x, r.y + 32, 70, 18, { icon: 'power', label: m.on ? 'ON' : 'OFF', col: 'play', ink: 'ink', get: () => m.on, set: v => { m.on = v; }, tip: 'Automorph on or off: it starts again at each note' });
-  K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => { m.loop = v; }, def: 0, tip: 'At the end: stop there (ONCE), start again (LOOP), or go back and forth' });
+  const m = op.morph || D.newMorph();
+  K.button('tb.aim', r.x, r.y, r.w, 26, { cmd: 'table.aim', iconSize: 16, label: T.aim ? 'AIMING: CLICK FRAMES' : 'AIM', col: 'amber', ink: 'ink' });
+  K.button('tb.mon', r.x, r.y + 32, 70, 18, { cmd: 'morph.on', label: m.on ? 'ON' : 'OFF', col: 'play', ink: 'ink' });
+  K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
   // the legs, as words
   const ly = r.y + 58, rowH = 20, rows = Math.floor((r.h - 58 - 24) / rowH);
   const d0 = fCoord(d, m.from | 0);
-  K.label('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1) + (isCube(d) ? ' (' + d0.join(' ') + ')' : ''), 'ink', 'small');
+  K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1) + (isCube(d) ? ' (' + d0.join(' ') + ')' : ''), 'ink', 'small');
   m.stages.slice(0, rows - 1).forEach((st, k) => {
     const yy = ly + (k + 1) * rowH, p = stagePoint(st, d), name = st.x != null ? 'X' + p[0].toFixed(1) + ' Y' + p[1].toFixed(1) + ' Z' + p[2].toFixed(1) : 'FRAME ' + ((st.to | 0) + 1);
-    K.label('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
-    if (st.sync) K.pick('tb.sst' + k, r.x + 100, yy, r.w - 146, 18, { opts: D.SYNCS, get: () => st.sync, set: v => { st.sync = Math.max(1, v); }, tip: 'How long this leg takes, in beats' });
-    else K.field('tb.stm' + k, r.x + 100, yy, r.w - 146, 18, { get: () => st.time, set: v => { st.time = v; }, min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'How long this leg takes' });
-    K.button('tb.ssy' + k, r.x + r.w - 42, yy, 20, 18, { icon: 'metro', on: !!st.sync, col: 'amber', ink: 'ink', tip: st.sync ? 'Synced to the tempo: click for milliseconds' : 'In milliseconds: click to sync to the tempo', click: () => { st.sync = st.sync ? 0 : 5; } });
-    K.button('tb.sdel' + k, r.x + r.w - 20, yy, 20, 18, { icon: 'del', tip: 'Remove this leg', click: () => { m.stages.splice(k, 1); } });
+    K.elide('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
+    if (st.sync) K.pick('tb.sst' + k, r.x + 100, yy, r.w - 146, 18, { cmd: 'morph.time', opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'How long this leg takes, in beats' });
+    else K.field('tb.stm' + k, r.x + 100, yy, r.w - 146, 18, { cmd: 'morph.time', get: () => st.time, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'How long this leg takes' });
+    K.button('tb.ssy' + k, r.x + r.w - 42, yy, 20, 18, { cmd: 'morph.sync', args: { k }, label: '', col: 'amber', ink: 'ink' });
+    K.button('tb.sdel' + k, r.x + r.w - 20, yy, 20, 18, { cmd: 'morph.delLeg', args: { k }, label: '' });
   });
   if (!m.stages.length) G.wrap('No legs yet. Press AIM, then click the frames to morph through, in order.', r.w, 'ui').slice(0, 3).forEach((l, i) => K.label('tb.mh' + i, r.x, ly + rowH + 9 + i * 14, r.w, l, 'g4'));
-  K.button('tb.mclr', r.x, r.y + r.h - 18, r.w, 18, { icon: 'init', label: 'CLEAR THE PATH', disabled: !m.stages.length, tip: 'Remove every leg', click: () => { m.stages = []; m.on = 0; } });
+  K.button('tb.mclr', r.x, r.y + r.h - 18, r.w, 18, { cmd: 'morph.clear', label: 'CLEAR THE PATH' });
 }
 })();

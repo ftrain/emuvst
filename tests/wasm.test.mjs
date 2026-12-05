@@ -111,6 +111,24 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   check(st.params.length === 185 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
 }
 
+// ---------------------------------------------------------------- every pad of every factory kit sounds
+{
+  const kits = JSON.parse(readFileSync(ui('presets/kits.json'), 'utf8')).filter(k => Array.isArray(k.kit));
+  const e = await engine(sr), silent = [];
+  for (const k of kits) {
+    const song = JSON.parse(demo); song.tracks[0].mode = 3; song.tracks[0].kit = k.kit.slice(0, 8); song.tracks[0].mute = 0; song.tracks[0].level = 100;
+    if (e.call('setSong', JSON.stringify(song)) !== true) { silent.push(k.name + ': setSong'); continue; }
+    for (let pad = 0; pad < Math.min(8, k.kit.length); ++pad) {
+      e.call('allOff'); const quiet = { L: [], R: [] }; e.render(sr * 0.05, null);
+      e.call('noteOn', 0, pad, 110); const out = { L: [], R: [] }; e.render(Math.round(sr * 0.25), out); e.call('noteOff', 0, pad); e.render(Math.round(sr * 0.1), null);
+      let peak = 0; for (const b of out.L.concat(out.R)) for (const v of b) peak = Math.max(peak, Math.abs(v));
+      if (!(peak > 1e-3) || !isFinite(peak)) silent.push(k.name + ' pad ' + (pad + 1) + ' (' + (k.kit[pad].name || '?') + ')');
+      void quiet;
+    }
+  }
+  check(silent.length === 0, `every pad of the ${kits.length} factory kits sounds${silent.length ? ': silent ' + silent.slice(0, 8).join(', ') : ''}`);
+}
+
 // ---------------------------------------------------------------- the web backend answers every command the plugin does
 {
   const src = f => readFileSync(join(root, f), 'utf8');

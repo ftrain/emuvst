@@ -2,7 +2,7 @@
 // (integrated LUFS, max short-term), sample and true peak; masking (how much of the bass's sub band collides with the
 // kick, and of the pads' presence band with the voice or lead); per reverb its RT60, echo density and the tail's
 // modal smoothness; CPU. Only the engine's public API, so the same file builds against an older engine.
-//   cmake --build build --target s88measure && build/s88measure ui [seconds]
+//   cmake --build build --target s88mixmeasure && build/s88mixmeasure ui [seconds]
 #include "../src/stellate88/Studio.h"
 #include "../tests/Loudness.h"
 #include <chrono>

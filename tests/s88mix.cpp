@@ -139,7 +139,7 @@ int main() {
     {
         double lo[2] = { 1e9, 1e9 }, hi[2] = { -1e9, -1e9 };
         for (int comp = 0; comp < 2; ++comp)
-            for (int filter : { 1, 2 })
+            for (int filter : { 1, 2, 6 })
                 for (float res : { 0.f, 50.f, 100.f })
                     for (float drive : { 0.f, 50.f, 100.f }) {
                         char ex[96];

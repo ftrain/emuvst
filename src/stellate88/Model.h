@@ -104,6 +104,7 @@ struct Patch {
     float crush = 0, age = 0, level = 90;
     float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the arbiter
     int note = 60, choke = 0;
+    float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
     std::array<Op, numOps> ops;
     std::array<Lfo, 2> lfo;

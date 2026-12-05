@@ -84,8 +84,9 @@ add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
 add_library(s88_engine STATIC
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
-  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
+  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp src/stellate88/Files.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
+  src/stellate88/Filter.cpp src/stellate88/Antialias.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp)
@@ -112,6 +113,13 @@ add_executable(s88sound tests/s88sound.cpp)
 target_link_libraries(s88sound PRIVATE s88_engine)
 target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The ISD-88 measured (spec section 12): aliasing, THD, filters, CPU per voice and per song, voice spread, preset
+# loudness. Not a test (it times things): run it before and after a change to the voice and compare the M lines.
+add_executable(s88measure tests/s88measure.cpp)
+target_link_libraries(s88measure PRIVATE s88_engine)
+target_compile_definitions(s88measure PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+target_compile_options(s88measure PRIVATE -O2)
 
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
@@ -171,7 +179,7 @@ add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_executable(s88level tools/level_presets.cpp)
 target_link_libraries(s88level PRIVATE s88_engine)
 
-# MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88measure ui [seconds]
-add_executable(s88measure tools/mix_measure.cpp)
-target_link_libraries(s88measure PRIVATE s88_engine)
-target_compile_definitions(s88measure PRIVATE S88_MIX_STATUS)
+# MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88mixmeasure ui [seconds]
+add_executable(s88mixmeasure tools/mix_measure.cpp)
+target_link_libraries(s88mixmeasure PRIVATE s88_engine)
+target_compile_definitions(s88mixmeasure PRIVATE S88_MIX_STATUS)

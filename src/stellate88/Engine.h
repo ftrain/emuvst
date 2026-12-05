@@ -194,6 +194,8 @@ private:
     void retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide); // a legato note or a slide on a sounding voice
     void release(Voice& v, bool fast);
     void makeRoom(int t, int need, int keep);
+    float audibility(const Voice& v) const;
+    void steal(Voice& v); // rev B: a sounding voice about to be reused fades out from a copy (a ghost) over 4 ms
     const Patch& patchOf(const Voice& v) const;
     float renderVoice(Voice& v, int i0, int i1);
     void sequence(double p1);
@@ -217,6 +219,8 @@ private:
 
     // runtime
     std::vector<Voice> voices; // numTracks * numVoices
+    static constexpr int numGhosts = 2; // per track: stolen voices fading out
+    std::vector<Voice> ghosts;          // numTracks * numGhosts
     std::vector<TrackRt> trk;
     uint64_t ageCount = 0;
     uint32_t seed = 0x1234567;
