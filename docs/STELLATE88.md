@@ -810,3 +810,12 @@ serialise its state (save states, rewind, crash reports).
 - PERFORM "rotated" the same way: per-track rows instead of columns, lined up with the track list.
 - Or: no track list on those pages at all; the pages run full width, and solo/mute move into the pages themselves.
 These are DMAOS layout changes (ui/os), so they apply to the browser, the plugin and the native app alike.
+
+### 13.5 iOS, conceptually (Paul, 2026-12-05)
+
+The same machine on iPad, later. Kept possible now: the machine core (src/machine/) is platform-neutral, with macOS
+behind a small platform layer; IO-88 events carry touch and pencil; audio only through SDL3. Two forms when it comes:
+an AUv3 from the existing JUCE plugin (runs inside AUM, Logic for iPad, GarageBand, Cubasis; the fastest route) and
+the SDL3 machine app. DMAOS was designed for a mouse, so the iPad needs a touch pass: finger-sized targets (the
+1024x640 screen at 2x on an 11" iPad gives ~6-8 pt controls; most need doubling), no reliance on hover tooltips,
+right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone is out of scope.
