@@ -818,4 +818,5 @@ behind a small platform layer; IO-88 events carry touch and pencil; audio only t
 an AUv3 from the existing JUCE plugin (runs inside AUM, Logic for iPad, GarageBand, Cubasis; the fastest route) and
 the SDL3 machine app. DMAOS was designed for a mouse, so the iPad needs a touch pass: finger-sized targets (the
 1024x640 screen at 2x on an 11" iPad gives ~6-8 pt controls; most need doubling), no reliance on hover tooltips,
-right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone is out of scope.
+right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone, later: the same widgets
+and engine with its own UX (pages rebuilt for a phone), or the full screen with a zoom-and-pan strategy; to be decided.
