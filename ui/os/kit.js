@@ -408,6 +408,15 @@ K.key = e => {
   if (K.dialog && !K.edit && e.key === 'Escape') { K.dialog = null; return true; }
   if (K.dialog && !K.edit && e.key === 'Enter' && K.dialog.enter) { K.dialog.enter(); return true; }
   if (K.menu && e.key === 'Escape') { K.menu = null; return true; }
+  // A dialog is modal: it keeps every key. A click on the dialog off its field ends the typing (K.pointerDown commits
+  // the edit) but the dialog stays open, and the keys used to fall through to the machine: a name typed with a space
+  // started the song (the space bar is PLAY OR STOP), its letters played notes, BACKSPACE deleted notes. Now a key
+  // with the field idle goes back into the field.
+  if (K.dialog && !K.edit) {
+    const d = K.dialog;
+    if (!d.input || !(e.key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || /^Arrow|^Home$|^End$/.test(e.key))) || e.metaKey || e.ctrlKey) return true;
+    dialogEdit(d);
+  }
   const ed = K.edit; if (!ed) return false;
   const max = ed.o.max || 24;
   if (e.key === 'Enter') { K.commitEdit(); if (K.dialog && K.dialog.enter) K.dialog.enter(); return true; }
@@ -467,7 +476,8 @@ K.list = (id, x, y, w, h, o) => {
 
 // ======================================================================= dialogs (modal; never window.prompt, alert or confirm)
 // K.ask({title, text, buttons: [{label, icon, act, col}], input: {get, set, placeholder}})
-K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper }); } };
+const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper });
+K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; dialogEdit(o); } };
 K.confirm = (title, text, label, act) => K.ask({ title, text, buttons: [{ label: 'CANCEL', act: () => {} }, { label, act, col: 'rec' }], enter: () => { K.dialog = null; act(); K.onEdit(); } });
 K.prompt = (title, text, value, act, o = {}) => {
   const d = { title, text, input: { value, max: o.max || 24, upper: o.upper }, buttons: [{ label: 'CANCEL', act: () => {} }, { label: o.ok || 'OK', act: () => act(d.value), col: 'select' }] };

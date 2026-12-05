@@ -239,7 +239,9 @@ function baseSound(g, member) {
   if (CHANT.test(g.name)) return ['', B.chantKind(g.name) === 'organum' ? 'ORGANALIS' : 'CHANT BASSES', 'SCHOLA', 'CANTOR'][member];
   const who = (g.who || [])[member - 1], snd = g.sounds[member] || '';
   if (member === 2 && g.amp && g.amp !== 'NONE' && B.AMPS[g.amp]) return B.AMPS[g.amp];
-  if (member === 3 && (g.flags || []).includes('LEADGTR')) return g.amp === 'NYLON' ? 'NYLON GUITAR' : g.flags.includes('TREM') ? 'SURF GUITAR' : 'LEAD GUITAR';
+  // LEADGTR (the lead is a guitar) unless the chair names its instrument: TAQSIM's OUD, RAGA's SITAR, GUQIN's KOTO,
+  // BLUEGRASS's BANJO and ESTAMPIE's DULCIMER were played on a distorted LEAD GUITAR ("the oud sounds like an angry cat")
+  if (member === 3 && (g.flags || []).includes('LEADGTR') && !(who && B.WHO[who] && who !== 'LEAD GTR')) return g.amp === 'NYLON' ? 'NYLON GUITAR' : g.flags.includes('TREM') ? 'SURF GUITAR' : 'LEAD GUITAR';
   if (who && B.WHO[who]) return B.WHO[who];
   if (snd === 'PHYS:PLUCK') return member === 1 ? (who === 'BASS' ? 'FINGER BASS' : 'UPRIGHT BASS') : who === 'GUITAR' ? 'STEEL GUITAR' : 'KS PLUCK';
   if (who === 'SINGER' && snd.startsWith('VOICE:')) return snd === 'VOICE:CHOIR AAH' ? 'CHOIR 4' : snd === 'VOICE:WHISPER' ? 'WHISPER' : 'VOX LEAD';
@@ -1034,10 +1036,17 @@ function dress(song, t, m, g, gx, o) {
     tr.pan = clamp(pan | 0, -100, 100);
     if (tr.patch && m && lfo !== 'NONE' && tr.patch.lfo && tr.patch.mod) {
       const SY = { FREE: 0, '4BAR': 1, '2BAR': 2, '1': 3, '2': 4, '4': 5, '8': 6 };
-      tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: lfo === 'VIB' ? 70 : 55, sync: SY[sync] || 0, delay: lfo === 'VIB' ? 300 : 0 });
-      const dst = lfo === 'TREM' ? 12 : lfo === 'VIB' ? 1 : 2, a = lfo === 'VIB' ? clamp(amt, 1, 12) : clamp(amt, 5, 60);
-      const free = tr.patch.mod.findIndex(r => !r.src || !r.dst);
-      if (free >= 0) tr.patch.mod[free] = { src: 3, dst, amt: a };
+      // VIB: a singer's or a player's vibrato, about 5.5 Hz (rate 86: the LFO is 0.02 Hz x 2^(rate/127 x 12)) and 8, 12 or
+      // 16 cents each way for the colour's 1, 2, 3 (a PITCH route is 24 semitones at 100). It was rate 70 (2 Hz) and
+      // amount 1-12 (24 to 288 cents), on top of the patch's own vibrato: Paul's "endless pitch wobble". A patch that
+      // has a vibrato keeps its own.
+      const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => r.dst === 1 && (r.src === 2 || r.src === 3) && r.amt);
+      if (!(vib && hasVib)) {
+        tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: vib ? 86 : 55, sync: vib ? 0 : SY[sync] || 0, delay: vib ? 350 : 0 });
+        const dst = lfo === 'TREM' ? 12 : vib ? 1 : 2, a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
+        const free = tr.patch.mod.findIndex(r => !r.src || !r.dst);
+        if (free >= 0) tr.patch.mod[free] = { src: 3, dst, amt: a };
+      }
     }
   }
   if (gx.chant && m) { tr.sends = [55, 0, 20]; delete tr.insert; tr.inserts = []; }

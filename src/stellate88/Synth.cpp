@@ -174,7 +174,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     v.pitchTarget = note;
     v.glideMs = P.glide > 0 ? P.glide : (flags & NOTE_SLIDE) ? 60.f : 0.f; // a slide without a glide time slides as a 303 does
     v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : double(note);
-    if (!drum) rt.lastPitch = note;
+    if (v.pitch != double(note)) ++rt.glides;
+    if (!drum) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
     v.accent = (flags & NOTE_ACCENT) != 0;
     rt.accRun = v.accent ? std::min(rt.accRun + 1, 3.f) : 0.f;
     v.accAmt = v.accent ? P.accent / 100 * (1 + 0.3f * (rt.accRun - 1)) : 0.f;
@@ -347,6 +348,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     v.pitchTarget = note;
     v.glideMs = P.glide > 0 ? P.glide : (flags & NOTE_SLIDE) ? 60.f : 0.f;
     if (!glide || v.glideMs <= 0) v.pitch = note;
+    else if (v.pitch != double(note)) ++rt.glides;
     v.vel = float(vel) / 127.f;
     rt.lastPitch = note;
     if (v.nstack < 16) v.stack[v.nstack++] = note;

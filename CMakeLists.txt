@@ -145,6 +145,12 @@ target_link_libraries(s88sound PRIVATE s88_engine)
 target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# Pitch: vibrato and glide only where asked for, at the size asked for (factory patches, demo songs)
+add_executable(s88tune tests/s88tune.cpp)
+target_link_libraries(s88tune PRIVATE s88_engine)
+target_compile_definitions(s88tune PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88tune COMMAND s88tune WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # The ISD-88 measured (spec section 12): aliasing, THD, filters, CPU per voice and per song, voice spread, preset
 # loudness. Not a test (it times things): run it before and after a change to the voice and compare the M lines.
 add_executable(s88measure tests/s88measure.cpp)
@@ -209,6 +215,10 @@ add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # MXA-88's leveller: presets to a common loudness, the demo songs balanced (build/s88level presets|songs [ui] [--write])
 add_executable(s88level tools/level_presets.cpp)
 target_link_libraries(s88level PRIVATE s88_engine)
+
+# Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
+add_executable(s88pitch tools/pitch_check.cpp)
+target_link_libraries(s88pitch PRIVATE s88_engine)
 
 # MXA-88 / DSP-88 measurements (loudness, masking, reverbs, CPU), before and after: build/s88mixmeasure ui [seconds]
 add_executable(s88mixmeasure tools/mix_measure.cpp)

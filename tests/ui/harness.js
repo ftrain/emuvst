@@ -60,6 +60,7 @@ function boot(opts = {}) {
       case 'transport': Object.assign(T, args[0] || {}); return true;
       case 'play': T.playing = true; return true;
       case 'stop': T.playing = false; return true;
+      case 'startResample': if (!T.playing) T.playing = true; return true; // as the engine: a resample plays the song to record it
       case 'listSongs': return [...saved.songs.entries()].map(([name, png]) => ({ name, modified: 1, png }));
       case 'saveSong': saved.songs.set(args[0], args[1]); return true;
       case 'loadSong': return saved.songs.get(args[0]) || null;

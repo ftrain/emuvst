@@ -99,6 +99,26 @@ module.exports = (H, assert) => {
     assert.strictEqual(V.patch().name, 'GLASS');
     assert(!JSON.stringify(H.calls).includes('prompt'), 'no window.prompt');
   };
+  // Paul: "Sometimes out of nowhere on the demo the river song just starts playing." A click on a rename dialog off its
+  // field ended the typing but left the dialog open; the name typed next went to the machine: its space was PLAY OR
+  // STOP, its letters played notes.
+  T['a dialog keeps every key: a name typed after a click on the dialog never starts the song or plays a note'] = async () => {
+    closeAll(); if (V.playing()) { M.stop(); await H.tick(2); } U.transport = window.S88Transport.initial(); H.page('notes'); H.frames(1);
+    const h = H.hit('trk.1'); H.dbl(...H.center(h)); assert(K.dialog && K.edit, 'rename dialog, typing');
+    const [x, y] = H.center(H.hit('dlg.input')); H.click(x, y - 20); // the dialog's text, not its field
+    assert(K.dialog && !K.edit, 'the click ended the typing, the dialog is open');
+    const n0 = H.calls.length;
+    for (let i = 0; i < 12; ++i) H.key('Backspace');
+    H.type('MY SONG'); await H.tick(3); H.frames(1);
+    const sent = H.calls.slice(n0).map(c => c[0]);
+    assert(!sent.includes('play'), 'the space bar started the song behind the dialog: ' + sent.join(' '));
+    assert(!sent.some(c => /note/i.test(c)), 'the letters played notes behind the dialog: ' + sent.join(' '));
+    assert.strictEqual(V.chart().state, 'STOPPED');
+    H.key('Enter');
+    assert.strictEqual(M.song.tracks[1].name, 'MY SONG', 'the keys went into the name');
+    H.dbl(...H.center(H.hit('trk.1'))); H.click(x, y - 20); H.key(' '); H.key('Escape'); H.key('Escape'); await H.tick(2);
+    assert(!K.dialog && V.chart().state === 'STOPPED', 'a confirmation or a cancelled rename: still stopped');
+  };
 
   // ------------------------------------------------------------------ the piano roll (every edit is ops: read the pattern again after one)
   T['piano roll: click a note to remove it, drag to draw, drag a note to move it'] = async () => {

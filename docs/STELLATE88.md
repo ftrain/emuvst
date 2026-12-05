@@ -756,6 +756,35 @@ from 8.3 LU to 0.1 LU. The demo songs: every track within 1.5 LU of its role's p
 LUFS (was -17.1 to -7.3 on the old master). Golden renders of every preset and song (tests/s88golden.cpp, README);
 the numbers in tests/s88mix.cpp; before and after in tools/mix_measure.cpp (`build/s88mixmeasure ui 60`).
 
+### Pitch: vibrato and glide where they are asked for (round 5, fixed)
+
+Paul: *"The lead on river sounds like an angry baby."* *"The viola in taqsim is just endless pitch wobble. Everything
+sounds drunk. The Oud sounds like an angry cat."* *"The saxophone on Jazz Head also sounds completely bananas and full
+of glissandos."*
+
+- **The global cause: every factory vibrato.** The free LFO runs at 0.02 Hz x 2^(rate/127 x 12) and a PITCH route
+  moves 24 semitones at amount 100; the presets were written as rate 60-72 and amount 3-10, meant as about 5 Hz and a
+  few cents, and played at 1 to 2 Hz and 70 to 240 cents each way (a held note's wobble, measured: TENOR SAX 116
+  cents, SOLO VIOLIN 141, SAW LEAD 116). They are written in Hz and cents now (`HZ(5.5)`, `CENTS(15)` in
+  tools/make_presets.js): 4.5-6.8 Hz, 6-25 cents, the strings' and winds' delayed; the singers have their own (no
+  second LFO); brass and reed scoops are 30-40 cents, not 1.5-2.4 semitones. Measured now: 10-16 cents (the violin's
+  and the whistle's samples carry a little of their own).
+- **The band stacked a second vibrato** (the genre colour's VIB: rate 70, 2 Hz, 24-72 cents on LFO 2) on the patch's
+  own. VIB is 5.5 Hz and 8/12/16 cents now, and only on a patch without one.
+- **A POLY track with a glide slid every chord tone from its neighbour** (the glide came from the track's last note,
+  which for a chord's second note is its first), and under LEGATO every note while anything else was held. Now a
+  note never glides from one that started within 30 ms of it, and LEGATO on POLY glides only a single line played
+  legato (the last note still held, nothing else). `Engine::glides(t)` counts glided notes for the tests.
+- **TAQSIM's oud was a distorted LEAD GUITAR** (the genre's LEADGTR flag beat the chair's named instrument; so were
+  RAGA's sitar, GUQIN's koto, BLUEGRASS's banjo, ESTAMPIE's dulcimer). A chair that names its instrument gets it. The
+  OUD itself: a nylon-string body under a dark pick, no glide (it was a bright pick, a mandolin and a 30 ms glide).
+- **RIVER's lead** was the demo's BEND LEAD: 4x sine FM on a saw, a pulse an octave up, resonance 35 and drive 30 into
+  a 24 dB filter, 192 cents of vibrato at 1.2 Hz, a 60 ms glide from any note still sounding. Now RIVER LEAD: a saw pair,
+  a triangle an octave down, a touch of 1:1 FM, a darker gentler filter with a little bloom, a soft attack, 12 cents
+  at 5.2 Hz after 500 ms, a 35 ms glide only between legato notes, some chorus and width. Its spectral centroid
+  2288 -> 639 Hz, its 2-5 kHz share 30% -> 3%, its held-note wobble 46 -> 8 cents.
+- Proof: `s88tune` (tests/s88tune.cpp), the pitch check in `node tools/test_band.js`, and `build/s88pitch` (README).
+
 ## 13. The machine: a native STELLATE 88, then DMAOS on virtual 68000s
 
 Paul chose (2026-12-05) a native Mac app first, "a kind of fun DAW", built the way modern emulators are built so the
