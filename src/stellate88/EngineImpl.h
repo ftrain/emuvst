@@ -135,6 +135,9 @@ struct Engine::TrackRt {
     int recS[128] = {}, recPat[128] = {}, recN[128] = {};
     // the voices' memory across notes: the last pitch (poly glide) and accents in a row (the 303's sweep)
     double lastPitch = -1;
+    uint64_t lastStartAt = 0; // the sample the last note started on (poly glide: a chord's notes don't slide into each other)
+    int lastVoice = -1;       // the voice that plays lastPitch
+    uint32_t glides = 0;      // notes that started with a glide (tests: no note glides unless the patch or the step asks)
     float accRun = 0;
     uint64_t lastAccentAge = 0;
 

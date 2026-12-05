@@ -145,7 +145,27 @@ console.log('flows (addMember, buildPath):\n  ' + flows.join('\n  '));
   console.log('ACID HOUSE over RIVER: ' + s.name + ', ' + s.tracks.map(t => t.name + '=' + (t.patch ? t.patch.name : '?') + (t.inserts.length ? '+' + t.inserts.map(i => i.type).join('+') : '')).join(', ') + '; fx ' + s.fx.map(f => f.type).join(', ') + (kept.length ? '; KEPT: ' + kept.join(', ') : '; nothing of RIVER kept'));
   if (kept.length) problems.push('build over RIVER kept: ' + kept.join(', '));
 }
-const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length;
+// Pitch (Paul: "The viola in taqsim is just endless pitch wobble", "the Oud sounds like an angry cat", "the saxophone
+// on Jazz Head ... completely bananas"): every member's vibrato, the patch's and the genre colour's together, one LFO
+// at most and 30 cents each way at most; a chair that names its instrument gets it (TAQSIM's OUD is an oud, not the
+// LEAD GUITAR its LEADGTR flag used to put there).
+const pitchBad = [];
+for (const name of band.genres().map(g => g.name || g)) {
+  const g = band.genre(name);
+  let song; try { song = band.build(null, { genre: name, seed: 7 }); } catch (e) { continue; }
+  song.tracks.forEach(t => {
+    if (!t.patch || t.mode === 3 || !t.patch.mod) return;
+    const vib = t.patch.mod.filter(r => r.dst === 1 && (r.src === 2 || r.src === 3) && r.amt);
+    const cents = vib.reduce((a, r) => a + Math.abs(r.amt) * 24, 0);
+    if (vib.length > 1 || cents > 30) pitchBad.push(name + ' ' + t.name + ' (' + t.patch.name + '): ' + vib.length + ' vibratos, ' + Math.round(cents) + ' cents');
+  });
+  const who = (g.who || [])[2], want = who && band.WHO && band.WHO[who];
+  const lead = band.soundFor(g, 3);
+  if (want && who !== 'LEAD GTR' && lead !== want && !/CHANT|GREGORIAN|ORGANUM/.test(name) && (g.flags || []).includes('LEADGTR')) pitchBad.push(name + ': the ' + who + ' chair plays ' + lead);
+}
+if (pitchBad.length) { console.log('pitch: ' + pitchBad.length + ' problems'); pitchBad.slice(0, 12).forEach(p => console.log('  ' + p)); }
+else console.log('pitch: every member has one vibrato at most, 30 cents at most; named chairs get their instrument');
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
 if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
