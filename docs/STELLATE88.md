@@ -756,11 +756,49 @@ from 8.3 LU to 0.1 LU. The demo songs: every track within 1.5 LU of its role's p
 LUFS (was -17.1 to -7.3 on the old master). Golden renders of every preset and song (tests/s88golden.cpp, README);
 the numbers in tests/s88mix.cpp; before and after in tools/mix_measure.cpp (`build/s88mixmeasure ui 60`).
 
-## 13. Later: DMAOS on a virtual 68000 (queued; not started)
+## 13. The machine: a native STELLATE 88, then DMAOS on virtual 68000s
 
-Paul asked what it would take to run DMAOS "natively" on a 68000; he wants it, after the current rounds are merged and
-stable ("Absolutely wait"). The plan: a virtual 68000/68030 (Moira or Musashi, licence to check) in the plugin and in
-WebAssembly; the chips as memory-mapped peripherals, with a SEQ-88 sequencer chip the OS feeds by DMA (hence the name);
-a VDP-88 framebuffer (1024x640x8) with a blitter; DMAOS ported to C/asm with a m68k-elf toolchain into a ROM. Staged:
-(1) a boot ROM that opens a floppy, plays it and shows PERFORM, behind a "boot from ROM" setting; (2) page by page with
-the command-graph fuzzer checking the ROM against the JavaScript DMAOS; (3) retire the web view.
+Paul chose (2026-12-05) a native Mac app first, "a kind of fun DAW", built the way modern emulators are built so the
+68000s can come later without starting over. The STELLATE 88 is a machine of devices on a bus, kept in time by a
+scheduler (as MAME composes machines and ares keeps chips in step); its sound chips are high-level emulation by nature:
+the C++ engine *is* the chip, seen by software only through its registers and its command port.
+
+### 13.1 The machine
+
+| device | job | stage 1 (the SDL3 app) | stage 3 (68000s) |
+|---|---|---|---|
+| **CPU A** "the DMAOS processor" | screen, commands, files, the song document | DMAOS JavaScript in QuickJS | a 68000 (Moira) running DMAOS ROM, C/asm |
+| **CPU B** "SEQ-88, the sequencer processor" | clock, scenes and sections, patterns, mangles, lanes; timed events to the chips | the engine's sequencer, behind the event interface | a second 68000 running the sequencer ROM |
+| **VDP-88** | 1024x640 framebuffer, 8 bits per pixel into a 256-of-4,096 palette; a blitter | in C++: the framebuffer, palette and blitter ops | the same, as registers |
+| **ISD-88 x16, DSP-88, MXA-88** | sound | the engine (HLE) | the engine (HLE) |
+| **FDC-88** | the 3.5" drive: floppy PNGs | the host's files | the same, as registers |
+| **IO-88** | keyboard, mouse, MIDI in/out, clock | SDL3 + CoreMIDI | the same, as registers |
+
+A real 1988 split, as in the MPC60 or the Fairlight: the screen can never make the timing drift because the clock lives
+on its own processor. Each device keeps its own clock; the scheduler runs whichever is furthest behind; every device can
+serialise its state (save states, rewind, crash reports).
+
+### 13.2 The interfaces (stage 1 builds these; stage 3 maps them to addresses)
+
+- **The command port**: `s88(cmd, ...args)` and the status stream, exactly the protocol the plugin and the browser use
+  (`ui/bridge.js`). One protocol, three hosts.
+- **The blitter**: what `ui/os/gfx.js` asks of a canvas, and nothing else: fill rect, clip, copy a bitmap (icons,
+  pointers), draw a glyph run from a bitmap font, plot lines/polylines with the pixel rule, and 1-bit coverage for the
+  few antialiased curves. The pixel rule becomes hardware: DMAOS cannot draw off the grid because the grid is all there is.
+- **Fonts**: Departure Mono, Silkscreen and Pixelify Sans (OFL) baked to bitmap fonts at the sizes DMAOS uses.
+- **Input**: an event queue of key, pointer and MIDI events with timestamps.
+- **Memory map (stage 3, 24-bit bus)**: 0x000000 ROM (1 MB); 0x100000 RAM (8 MB); 0xA00000 VDP-88 (framebuffer 640 KB,
+  palette, blitter registers); 0xB00000 command port mailbox and status page (shared by CPU A and CPU B); 0xB80000 FDC-88;
+  0xBC0000 IO-88. CPUs fictionally clocked well above 8 MHz (a "68000 at 32 MHz", as a 1988 workstation might dream).
+
+### 13.3 Stages
+
+1. **STELLATE 88.app, native** (now): an SDL3 window showing the VDP-88 framebuffer scaled by whole numbers
+   (nearest-neighbour; optional CRT shader later), the engine on SDL3's audio, CoreMIDI in, DMAOS's JavaScript running
+   unmodified in QuickJS against a small canvas shim that calls the blitter. Floppy PNGs open by double-click; songs
+   and presets in ~/Music/STELLATE 88. The plugin and the browser keep working, sharing ui/os/ and the engine.
+2. **The scheduler and devices made real**: save states, rewind, the event log replayable (the fuzz walk can drive the
+   native machine headlessly and compare framebuffers with the browser's).
+3. **The 68000s**: Moira (MIT) cores; DMAOS ported page by page to a ROM built with m68k-elf-gcc, the command-graph
+   fuzzer checking the ROM against the JavaScript DMAOS; then the sequencer ROM on CPU B.
+4. Optional: the machine as a libretro core (RetroArch's shaders, run-ahead, rewind).
