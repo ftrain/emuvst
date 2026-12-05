@@ -129,7 +129,7 @@ protocol between the screen and the engine.
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
-cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88wasm, s88bridge
+cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88tune, s88wasm, s88bridge
 node tests/ui/run.js                               # the screen: every page and control, and the layout lint
 ./wasm/build.sh                                    # the browser engine (needs Emscripten)
 ```
@@ -222,6 +222,28 @@ and names what changed.
   them.
 - The hashes depend on the platform's floating point. Make and check them on
   the same kind of machine (the team's are Apple silicon, clang, Release).
+
+### Pitch
+
+`build/s88pitch` (`tools/pitch_check.cpp`, the tracker in `tests/Pitch.h`)
+measures pitch through the engine:
+
+- `build/s88pitch patches` every factory patch: a held note's offset, its
+  wobble (a vibrato's depth, cents each way) and drift, and how long a legato
+  and a detached second note take to arrive (glide).
+- `build/s88pitch notes "GRAND PIANO"` one patch's tuning across the keyboard.
+- `build/s88pitch song ui/songs/river.json 90` each pitched track: how much of
+  it sits more than 20 cents off a note, the wobble of its held notes, how long
+  its notes take to arrive, and its tone (spectral centroid, the share in 2-5
+  kHz). `node tools/band_song.js TAQSIM 1 /tmp/taqsim.json` writes a band build
+  to measure.
+
+`s88tune` (a test) holds the line: every factory vibrato is 4-8 Hz and at most
+30 cents each way; detached notes and a chord's notes never glide; legato notes
+glide only when the patch asks, for the time it asks; a demo song's track with
+no glide and no slides never glides. A vibrato in `tools/make_presets.js` is
+written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
+2^(rate/127 x 12) and a PITCH route moves 24 semitones at 100.
 
 ### Levels
 

@@ -33,6 +33,12 @@ const voice = o => op(Object.assign({ type: 'VOICE', choir: 1, harmony: 0, voice
 const drum = (model, o) => op(Object.assign({ type: 'DRUM', wave: DRUMS.indexOf(model), keytrack: 0, fixed: 1 }, o));
 const morph = (from, stages, loop) => ({ on: 1, from, stages: stages.map(([to, time, sync]) => ({ to, time, sync: sync || 0 })), loop: loop || 0 });
 const lfo = (shape, rate, o) => Object.assign({ shape, rate, sync: 0, delay: 0, retrig: 1, uni: 0 }, o);
+// Vibrato in a player's units. The engine's free LFO runs at 0.02 Hz x 2^(rate/127 x 12) (rate 64 is 1.3 Hz) and a PITCH
+// route moves 24 semitones at amount 100 (amount 5 is 120 cents). The factory vibratos were written as rate 60-72 and
+// amount 3-10, meant as about 5 Hz and a few cents; they played at 1 to 2 Hz and 70 to 240 cents each way: Paul's
+// "endless pitch wobble", "everything sounds drunk". Now each says its rate in Hz and its depth in cents (each way).
+const HZ = hz => Math.round(127 / 12 * Math.log2(hz / 0.02));
+const CENTS = c => Math.round(c / 24 * 100) / 100; // a PITCH route's amount for c cents at the source's full swing
 const SRC = { ENV: 1, LFO1: 2, LFO2: 3, GLFO: 4, VEL: 5, KEY: 6, WHEEL: 7, RAND: 8, AMP: 9, LANE: 10, SINGER: 11 };
 const DST = { PITCH: 1, CUT: 2, RES: 3, DRIVE: 4, TPOS: 5, FM: 6, OPA: 7, OPB: 8, OPC: 9, OPD: 10, PAN: 11, VOL: 12, BEND: 13, DETUNE: 14, START: 15, LFO1RATE: 16, LFO2RATE: 17, PW: 18, VOWEL: 19, AGE: 20 };
 const route = (s, d, amt) => ({ src: SRC[s], dst: DST[d], amt });
@@ -81,7 +87,7 @@ P('BASS', 'UPRIGHT BASS', { filter: 'LP12', cut: 96, ops: [smp('UPRIGHT BASS', {
 P('BASS', 'FINGER BASS', { filter: 'LP12', cut: 104, ops: [smp('FINGER BASS', { env: env(0, 2600, 30, 160) })] });
 P('BASS', 'PICK BASS', { filter: 'LP12', cut: 110, drive: 15, ops: [smp('PICK BASS', { env: env(0, 2200, 30, 120) })] });
 P('BASS', 'SLAP BASS', { filter: 'OFF', ops: [smp('SLAP BASS', { env: env(0, 1800, 20, 120), vel: 70 })] });
-P('BASS', 'FRETLESS BASS', { filter: 'LP12', cut: 98, glide: 40, glideMode: 1, ops: [smp('FRETLESS BASS', { env: env(4, 3000, 50, 200) })], lfo: [lfo(0, 60, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('BASS', 'FRETLESS BASS', { filter: 'LP12', cut: 98, glide: 40, glideMode: 1, ops: [smp('FRETLESS BASS', { env: env(4, 3000, 50, 200) })], lfo: [lfo(0, HZ(5.0), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(10))] });
 P('BASS', 'CONTRABASS', { filter: 'LP12', cut: 90, ops: [smp('CONTRABASS', { env: env(30, 2000, 85, 300) })] });
 P('BASS', 'REESE BASS', { filter: 'LP24', cut: 60, res: 20, drive: 35, ops: [osc('SAW', { unison: 3, detune: 28 }), osc('SAW', { fine: 14, unison: 2, detune: 20 })],
   lfo: [lfo(0, 25)], mod: [route('LFO1', 'CUT', 18), route('LFO1', 'DETUNE', 20)] });
@@ -91,36 +97,36 @@ P('BASS', 'SYNTH BASS', { filter: 'LP12', cut: 100, ops: [smp('SYNTH BASS', { en
 
 // ======================================================================= LEAD
 P('LEAD', 'SAW LEAD', { filter: 'LP24', cut: 92, res: 30, drive: 20, glide: 40, glideMode: 1, ops: [osc('SAW', { unison: 2, detune: 10 }), osc('SAW', { ratio: R(2), level: 35 })],
-  lfo: [lfo(0, 64, { delay: 350 })], mod: [route('LFO1', 'PITCH', 5), route('WHEEL', 'CUT', 30)] });
-P('LEAD', 'SQUARE LEAD', { filter: 'LP12', cut: 100, glide: 30, glideMode: 1, ops: [osc('PULSE', { pw: 50 }), osc('PULSE', { pw: 30, ratio: R(2), level: 30 })], lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
+  lfo: [lfo(0, HZ(5.5), { delay: 350 })], mod: [route('LFO1', 'PITCH', CENTS(15)), route('WHEEL', 'CUT', 30)] });
+P('LEAD', 'SQUARE LEAD', { filter: 'LP12', cut: 100, glide: 30, glideMode: 1, ops: [osc('PULSE', { pw: 50 }), osc('PULSE', { pw: 30, ratio: R(2), level: 30 })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 P('LEAD', 'SYNC LEAD', { algo: 'PAIR AND TWO', filter: 'LP24', cut: 100, res: 20, ops: [tab('SYNC SWEEP', { pos: 10, morph: morph(0, [[7, 700]], 2) }), osc('SAW', { level: 60 }), osc('PULSE', { ratio: R(0.5), level: 30 })],
   mod: [route('WHEEL', 'TPOS', 60)] });
 P('LEAD', 'PULSE LEAD', { filter: 'LP12', cut: 104, bits: 8, rate: 2, ops: [osc('PULSE', { pw: 25 })], lfo: [lfo(1, 40)], mod: [route('LFO1', 'PW', 30)] });
-P('LEAD', 'LEAD GUITAR', { filter: 'LP12', cut: 100, drive: 50, glide: 20, glideMode: 1, ops: [smp('DIST GUITAR', { env: env(0, 4000, 70, 300) })], lfo: [lfo(0, 64, { delay: 500 })], mod: [route('LFO1', 'PITCH', 6)] });
+P('LEAD', 'LEAD GUITAR', { filter: 'LP12', cut: 100, drive: 50, glide: 20, glideMode: 1, ops: [smp('DIST GUITAR', { env: env(0, 4000, 70, 300) })], lfo: [lfo(0, HZ(5.5), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(18))] });
 P('LEAD', 'SURF GUITAR', { filter: 'LP12', cut: 104, ops: [smp('CLEAN GUITAR', { env: env(0, 2500, 40, 300) })], lfo: [lfo(0, 80)], mod: [route('LFO1', 'VOL', 25)] });
 P('LEAD', 'FM SAX', { algo: 'Y', filter: 'LP12', cut: 104, ops: [fm(1, { level: 40, fb: 40, env: env(30, 400, 50, 150) }), fm(3, { level: 45, env: env(20, 300, 60, 150) }),
-  fm(1, { level: 30, fb: 70, env: env(0, 120, 10, 80) }), fm(1, { env: env(25, 500, 90, 180) })], lfo: [lfo(0, 70, { delay: 450 })], mod: [route('LFO1', 'PITCH', 6), route('VEL', 'FM', 30), route('ENV', 'PITCH', -6)], menv: env(0, 80, 0, 50) });
+  fm(1, { level: 30, fb: 70, env: env(0, 120, 10, 80) }), fm(1, { env: env(25, 500, 90, 180) })], lfo: [lfo(0, HZ(5.2), { delay: 450 })], mod: [route('LFO1', 'PITCH', CENTS(15)), route('VEL', 'FM', 30), route('ENV', 'PITCH', CENTS(-30))], menv: env(0, 80, 0, 50) });
 P('LEAD', 'FM TRUMPET', { algo: 'THREE TO ONE', filter: 'LP12', cut: 108, ops: [fm(1, { level: 55, env: env(70, 300, 70, 150) }), fm(2, { level: 25, env: env(90, 300, 60, 150) }),
-  fm(3, { level: 18, fb: 30, env: env(0, 90, 0, 60) }), fm(1, { env: env(30, 400, 85, 160) })], lfo: [lfo(0, 70, { delay: 500 })], mod: [route('LFO1', 'PITCH', 5), route('VEL', 'FM', 40), route('ENV', 'PITCH', -10)], menv: env(0, 60, 0, 40) });
+  fm(3, { level: 18, fb: 30, env: env(0, 90, 0, 60) }), fm(1, { env: env(30, 400, 85, 160) })], lfo: [lfo(0, HZ(5.5), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(12)), route('VEL', 'FM', 40), route('ENV', 'PITCH', CENTS(-40))], menv: env(0, 60, 0, 40) });
 P('LEAD', 'FM FLUTE', { algo: 'PAIR AND TWO', filter: 'LP12', cut: 110, ops: [fm(2, { level: 12, env: env(60, 300, 60, 200) }), fm(1, { env: env(60, 400, 90, 250) }), fm(1, { level: 18, fb: 95, env: env(0, 120, 8, 100) }), op({})],
-  lfo: [lfo(0, 68, { delay: 600 })], mod: [route('LFO1', 'PITCH', 4), route('LFO1', 'VOL', 6)] });
+  lfo: [lfo(0, HZ(5.0), { delay: 600 })], mod: [route('LFO1', 'PITCH', CENTS(12)), route('LFO1', 'VOL', 6)] });
 P('LEAD', 'BREATHY WIND', { filter: 'BAND', cut: 84, res: 30, ops: [osc('SINE', { env: env(120, 500, 80, 400) }), osc('NOISE', { pos: 40, level: 30, env: env(80, 300, 30, 300) })], lfo: [lfo(7, 30)], mod: [route('LFO1', 'CUT', 15)] });
-P('LEAD', 'FLUTE', { filter: 'LP12', cut: 112, ops: [smp('FLUTE', { env: env(30, 1500, 85, 250) })], lfo: [lfo(0, 66, { delay: 500 })], mod: [route('LFO1', 'PITCH', 4)] });
-P('LEAD', 'PAN FLUTE', { ops: [smp('PAN FLUTE', { env: env(40, 1500, 85, 300) })], lfo: [lfo(0, 60, { delay: 500 })], mod: [route('LFO1', 'PITCH', 3)] });
+P('LEAD', 'FLUTE', { filter: 'LP12', cut: 112, ops: [smp('FLUTE', { env: env(30, 1500, 85, 250) })], lfo: [lfo(0, HZ(5.0), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(12))] });
+P('LEAD', 'PAN FLUTE', { ops: [smp('PAN FLUTE', { env: env(40, 1500, 85, 300) })], lfo: [lfo(0, HZ(4.5), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(10))] });
 P('LEAD', 'SHAKUHACHI', { ops: [smp('SHAKUHACHI', { env: env(60, 2000, 80, 400) }), osc('NOISE', { pos: 60, level: 15, env: env(50, 200, 10, 200) })], mod: [route('WHEEL', 'PITCH', 8)] });
 P('LEAD', 'RECORDER', { ops: [smp('RECORDER', { env: env(20, 1500, 90, 200) })] });
-P('LEAD', 'TIN WHISTLE', { ops: [smp('WHISTLE', { env: env(10, 1500, 90, 150) })], lfo: [lfo(0, 72, { delay: 300 })], mod: [route('LFO1', 'PITCH', 4)] });
-P('LEAD', 'TENOR SAX', { filter: 'LP12', cut: 112, ops: [smp('TENOR SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, 64, { delay: 450 })], mod: [route('LFO1', 'PITCH', 5)] });
-P('LEAD', 'ALTO SAX', { ops: [smp('ALTO SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, 66, { delay: 450 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('LEAD', 'TIN WHISTLE', { ops: [smp('WHISTLE', { env: env(10, 1500, 90, 150) })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(6))] });
+P('LEAD', 'TENOR SAX', { filter: 'LP12', cut: 112, ops: [smp('TENOR SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, HZ(5.2), { delay: 450 })], mod: [route('LFO1', 'PITCH', CENTS(15))] });
+P('LEAD', 'ALTO SAX', { ops: [smp('ALTO SAX', { env: env(15, 2500, 85, 220) })], lfo: [lfo(0, HZ(5.5), { delay: 450 })], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 P('LEAD', 'BARI SAX', { ops: [smp('BARITONE SAX', { env: env(15, 2500, 85, 220) })] });
 P('LEAD', 'CLARINET', { filter: 'LP12', cut: 100, ops: [smp('CLARINET', { env: env(20, 2000, 85, 200) }), osc('PULSE', { pw: 50, level: 15, env: env(30, 800, 80, 200) })] });
-P('LEAD', 'OBOE', { ops: [smp('OBOE', { env: env(20, 2000, 85, 200) })], lfo: [lfo(0, 68, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('LEAD', 'OBOE', { ops: [smp('OBOE', { env: env(20, 2000, 85, 200) })], lfo: [lfo(0, HZ(5.5), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(12))] });
 P('LEAD', 'SHENAI', { ops: [smp('SHENAI', { env: env(10, 2000, 90, 200) })], glide: 60, glideMode: 1 });
 P('LEAD', 'MELODICA', { filter: 'LP12', cut: 104, ops: [smp('HARMONICA', { env: env(20, 1500, 90, 200), level: 70 }), tab('REED', { pos: 40, level: 50, env: env(20, 1500, 85, 200) })] });
 P('LEAD', 'ERHU', { glide: 80, glideMode: 1, filter: 'BAND', cut: 96, res: 20, ops: [pluck('BOWED', { pos: 80, damp: 95, env: env(80, 2000, 85, 300) }), tab('STRINGS', { pos: 60, level: 40, env: env(80, 2000, 80, 300) })],
-  lfo: [lfo(0, 72, { delay: 250 })], mod: [route('LFO1', 'PITCH', 10)] });
+  lfo: [lfo(0, HZ(6.0), { delay: 250 })], mod: [route('LFO1', 'PITCH', CENTS(25))] });
 P('LEAD', 'ROBOT VOX', { ops: [voice({ voiceType: 4, cons: 100, breath: 0, env: env(5, 300, 90, 80) })], bits: 8, rate: 2, speech: { rate: 110, size: 90, vib: 0, glide: 10 } }, { lyric: 'we are the robots we are the sound' });
-P('LEAD', 'DIGI LEAD', { ops: [tab('DIGITAL 5', { pos: 30, morph: morph(1, [[6, 1200]], 2) })], filter: 'LP12', cut: 100, bits: 12, lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('LEAD', 'DIGI LEAD', { ops: [tab('DIGITAL 5', { pos: 30, morph: morph(1, [[6, 1200]], 2) })], filter: 'LP12', cut: 100, bits: 12, lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(12))] });
 
 // ======================================================================= PAD
 P('PAD', 'SOFT PAD', { filter: 'LP12', cut: 84, res: 10, width: 80, ops: [osc('SAW', { unison: 3, detune: 18, env: env(700, 2000, 85, 1500) }), osc('TRIANGLE', { ratio: R(2), level: 40, env: env(900, 2000, 80, 1500) })],
@@ -132,14 +138,14 @@ P('PAD', 'FM PAD', { algo: 'TWO PAIRS', filter: 'LP12', cut: 96, width: 80, ops:
 P('PAD', 'GLASS PAD', { width: 90, filter: 'LP12', cut: 90, ops: [tab('BELL PARTIALS', { pos: 20, unison: 3, detune: 16, env: env(900, 2000, 85, 1800), morph: morph(0, [[2, 2000], [7, 8000]], 2) }), smp('WINE GLASS', { level: 45, env: env(1200, 2000, 90, 2000) })],
   lfo: [lfo(1, 22)], mod: [route('LFO1', 'TPOS', 25)] });
 P('PAD', 'STRING MACHINE', { filter: 'LP12', cut: 88, width: 100, ops: [osc('SAW', { unison: 4, detune: 22, env: env(300, 2000, 90, 1200) }), osc('SAW', { ratio: R(2), unison: 2, detune: 18, level: 50, env: env(400, 2000, 90, 1200) })],
-  lfo: [lfo(0, 58), lfo(1, 40)], mod: [route('LFO1', 'PITCH', 3), route('LFO2', 'DETUNE', 20)] });
+  lfo: [lfo(0, HZ(5.5)), lfo(1, 40)], mod: [route('LFO1', 'PITCH', CENTS(6)), route('LFO2', 'DETUNE', 20)] });
 P('PAD', 'PWM STRINGS', { filter: 'LP24', cut: 86, res: 15, width: 90, ops: [tab('PWM', { pos: 64, unison: 2, detune: 16, env: env(400, 2000, 90, 1300) }), osc('SAW', { level: 50, env: env(500, 2000, 85, 1300) })],
   lfo: [lfo(1, 34)], mod: [route('LFO1', 'TPOS', 45)] });
 P('PAD', 'PROPHET POLY', { filter: 'LP24', cut: 78, res: 28, fenv: 40, menv: env(20, 700, 30, 500), width: 70, ops: [osc('SAW', { unison: 2, detune: 9, env: env(15, 1500, 80, 500) }), osc('PULSE', { pw: 45, fine: 5, level: 75, env: env(15, 1500, 80, 500) })],
   lfo: [lfo(1, 45)], mod: [route('LFO1', 'PW', 20), route('VEL', 'CUT', 20)] });
 P('PAD', 'VOWEL PAD', { filter: 'OFF', width: 90, ops: [tab('VOWELS', { pos: 0, unison: 3, detune: 14, env: env(800, 2000, 85, 1800), morph: morph(0, [[2, 3000], [4, 4000]], 2) })] });
 P('PAD', 'ANALOG DRIFT', { filter: 'LP24', cut: 70, res: 30, width: 90, ops: [osc('SAW', { unison: 2, detune: 30, env: env(1500, 3000, 80, 2500) }), osc('PULSE', { pw: 30, ratio: R(0.5), level: 50, env: env(1500, 3000, 80, 2500) })],
-  lfo: [lfo(7, 12), lfo(6, 20)], mod: [route('LFO1', 'CUT', 25), route('LFO2', 'PITCH', 2), route('RAND', 'PAN', 30)] });
+  lfo: [lfo(7, 12), lfo(6, 20)], mod: [route('LFO1', 'CUT', 25), route('LFO2', 'PITCH', CENTS(8)), route('RAND', 'PAN', 30)] });
 P('PAD', 'DIGITAL PAD', { filter: 'LP12', cut: 96, bits: 12, width: 80, ops: [tab('DIGITAL 2', { pos: 0, env: env(600, 2000, 85, 1500), morph: morph(0, [[2, 1500], [7, 6000]], 3) }), tab('DIGITAL 7', { pos: 60, level: 50, fine: 8, env: env(800, 2000, 80, 1500) })] });
 P('PAD', 'HALO PAD', { width: 100, ops: [smp('HALO PAD', { env: env(800, 3000, 90, 2500) })], lfo: [lfo(0, 20)], mod: [route('LFO1', 'PAN', 30)] });
 P('PAD', 'WARM PAD', { width: 90, ops: [smp('WARM PAD', { env: env(600, 3000, 90, 2000) }), osc('SAW', { unison: 2, detune: 15, level: 30, env: env(900, 3000, 80, 2000) })], filter: 'LP12', cut: 90 });
@@ -167,14 +173,14 @@ P('KEYS', 'CELESTA', { filter: 'OFF', ops: [smp('CELESTA', { env: env(0, 3000, 0
 
 // ======================================================================= ORGAN
 P('ORGAN', 'FULL ORGAN', { filter: 'OFF', width: 60, ops: [tab('DRAWBARS', { pos: 127, env: env(5, 100, 100, 80) }), smp('CHURCH ORGAN', { level: 50, env: env(30, 500, 95, 300) })],
-  lfo: [lfo(0, 82)], mod: [route('LFO1', 'PITCH', 2)] });
-P('ORGAN', 'JAZZ ORGAN', { filter: 'OFF', ops: [tab('DRAWBARS', { pos: 40, env: env(2, 100, 100, 60) }), fm(3, { level: 30, env: env(0, 180, 0, 60), keytrack: 1 })], lfo: [lfo(0, 86)], mod: [route('LFO1', 'PITCH', 3), route('LFO1', 'PAN', 30)] });
+  lfo: [lfo(0, HZ(6.8))], mod: [route('LFO1', 'PITCH', CENTS(10))] });
+P('ORGAN', 'JAZZ ORGAN', { filter: 'OFF', ops: [tab('DRAWBARS', { pos: 40, env: env(2, 100, 100, 60) }), fm(3, { level: 30, env: env(0, 180, 0, 60), keytrack: 1 })], lfo: [lfo(0, HZ(6.8))], mod: [route('LFO1', 'PITCH', CENTS(14)), route('LFO1', 'PAN', 30)] });
 P('ORGAN', 'ROCK ORGAN', { filter: 'OFF', drive: 45, ops: [smp('ROCK ORGAN', { env: env(2, 200, 100, 80) })], lfo: [lfo(0, 90)], mod: [route('LFO1', 'PAN', 40)] });
-P('ORGAN', 'GOSPEL ORGAN', { filter: 'OFF', drive: 15, ops: [smp('DRAWBAR ORGAN', { env: env(2, 200, 100, 100) }), tab('DRAWBARS', { pos: 90, level: 50, env: env(2, 200, 100, 100) })], lfo: [lfo(0, 78)], mod: [route('LFO1', 'PITCH', 3), route('WHEEL', 'LFO1RATE', 40)] });
+P('ORGAN', 'GOSPEL ORGAN', { filter: 'OFF', drive: 15, ops: [smp('DRAWBAR ORGAN', { env: env(2, 200, 100, 100) }), tab('DRAWBARS', { pos: 90, level: 50, env: env(2, 200, 100, 100) })], lfo: [lfo(0, HZ(6.8))], mod: [route('LFO1', 'PITCH', CENTS(14)), route('WHEEL', 'LFO1RATE', 40)] });
 P('ORGAN', 'FM ORGAN', { algo: 'ONE TO THREE', filter: 'OFF', ops: [fm(2, { level: 15, fb: 20 }), fm(1, { env: env(2, 100, 100, 80) }), fm(2, { level: 60, env: env(2, 100, 100, 80) }), fm(4, { level: 35, env: env(2, 100, 100, 80) })] });
 P('ORGAN', 'CHURCH ORGAN', { filter: 'OFF', width: 70, ops: [smp('CHURCH ORGAN', { env: env(40, 500, 100, 600) })] });
 P('ORGAN', 'PERC ORGAN', { filter: 'OFF', ops: [smp('PERC ORGAN', { env: env(2, 300, 100, 100) })] });
-P('ORGAN', 'COMBO ORGAN', { filter: 'LP12', cut: 104, ops: [osc('PULSE', { pw: 40, env: env(2, 100, 100, 60) }), osc('PULSE', { ratio: R(2), pw: 50, level: 50, env: env(2, 100, 100, 60) })], lfo: [lfo(0, 76)], mod: [route('LFO1', 'PITCH', 4)] });
+P('ORGAN', 'COMBO ORGAN', { filter: 'LP12', cut: 104, ops: [osc('PULSE', { pw: 40, env: env(2, 100, 100, 60) }), osc('PULSE', { ratio: R(2), pw: 50, level: 50, env: env(2, 100, 100, 60) })], lfo: [lfo(0, HZ(6.5))], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 
 // ======================================================================= PLUCK
 P('PLUCK', 'KS PLUCK', { filter: 'LP12', cut: 104, ops: [pluck('PICK', { pos: 80, damp: 60, env: env(0, 3000, 0, 300) })] });
@@ -197,7 +203,9 @@ P('PLUCK', 'SITAR', { filter: 'OFF', ops: [smp('SITAR', { env: env(0, 5000, 20, 
 P('PLUCK', 'BANJO', { filter: 'OFF', ops: [smp('BANJO', { env: env(0, 2500, 0, 200) })] });
 P('PLUCK', 'KOTO', { filter: 'OFF', ops: [smp('KOTO', { env: env(0, 3500, 0, 300) })] });
 P('PLUCK', 'SHAMISEN', { filter: 'OFF', ops: [smp('SHAMISEN', { env: env(0, 2500, 0, 200) })] });
-P('PLUCK', 'OUD', { filter: 'LP12', cut: 96, glide: 30, glideMode: 1, ops: [pluck('PICK', { pos: 64, damp: 72, env: env(0, 3000, 0, 300) }), smp('MANDOLIN', { level: 35, env: env(0, 2000, 0, 200) })] });
+// the oud: a short-necked lute, gut or nylon strings and a plectrum; round, woody, dark. (It was a bright PICK with a
+// mandolin over it and a 30 ms glide between notes: nasal, and in a POLY part every note slid.)
+P('PLUCK', 'OUD', { filter: 'LP12', cut: 86, res: 5, ops: [smp('NYLON GUITAR', { env: env(0, 2600, 0, 280) }), pluck('PICK', { pos: 40, damp: 55, level: 45, env: env(0, 2000, 0, 250) })] });
 P('PLUCK', 'LUTE', { filter: 'LP12', cut: 92, ops: [pluck('SOFT', { pos: 55, damp: 68, env: env(0, 3000, 0, 300) }), smp('NYLON GUITAR', { level: 40, env: env(0, 3000, 0, 300) })] });
 P('PLUCK', 'MANDOLIN', { filter: 'OFF', ops: [smp('MANDOLIN', { env: env(0, 2500, 0, 200) })] });
 P('PLUCK', 'UKULELE', { filter: 'OFF', ops: [smp('UKULELE', { env: env(0, 2500, 0, 200) })] });
@@ -210,7 +218,7 @@ P('PLUCK', 'DRONE STRING', { filter: 'LP12', cut: 90, width: 80, ops: [pluck('BO
 P('BRASS', 'POLY BRASS', { filter: 'LP24', cut: 70, res: 15, fenv: 50, menv: env(60, 400, 40, 300), width: 60, ops: [osc('SAW', { unison: 2, detune: 12, env: env(40, 800, 85, 300) }), osc('SAW', { fine: 6, level: 70, env: env(40, 800, 85, 300) })] });
 P('BRASS', 'SYNTH BRASS', { filter: 'LP24', cut: 76, res: 25, fenv: 45, menv: env(20, 300, 40, 200), ops: [smp('SYNTH BRASS', { env: env(10, 1500, 85, 250) }), osc('SAW', { level: 40, unison: 2, detune: 10, env: env(30, 800, 85, 250) })] });
 P('BRASS', 'FM BRASS', { algo: 'TWO PAIRS', ops: [fm(1, { level: 55, env: env(60, 300, 70, 150) }), fm(1, { env: env(30, 400, 85, 160) }), fm(1, { level: 50, fb: 20, env: env(80, 300, 60, 150) }), fm(1, { fine: 5, env: env(40, 400, 85, 160) })], mod: [route('VEL', 'FM', 35)] });
-P('BRASS', 'TRUMPET', { filter: 'OFF', ops: [smp('TRUMPET', { env: env(10, 2000, 85, 200) })], lfo: [lfo(0, 70, { delay: 500 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('BRASS', 'TRUMPET', { filter: 'OFF', ops: [smp('TRUMPET', { env: env(10, 2000, 85, 200) })], lfo: [lfo(0, HZ(5.5), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(12))] });
 P('BRASS', 'MUTED TRUMPET', { filter: 'OFF', ops: [smp('MUTED TRUMPET', { env: env(10, 2000, 85, 200) })] });
 P('BRASS', 'TROMBONE', { filter: 'OFF', ops: [smp('TROMBONE', { env: env(20, 2000, 85, 250) })], glide: 60, glideMode: 1 });
 P('BRASS', 'TUBA', { filter: 'OFF', ops: [smp('TUBA', { env: env(20, 2000, 85, 250) })] });
@@ -219,14 +227,14 @@ P('BRASS', 'BRASS SECTION', { filter: 'OFF', width: 60, ops: [smp('BRASS SECTION
 P('BRASS', 'RAVE STAB', { algo: 'LAYER', filter: 'LP24', cut: 96, res: 30, ops: [osc('SAW', { unison: 3, detune: 20, env: env(0, 350, 0, 120) }), osc('SAW', { ratio: R(1.5), unison: 2, detune: 20, level: 70, env: env(0, 350, 0, 120) }), smp('ORCH HIT', { level: 60, env: env(0, 500, 0, 120) })] });
 
 // ======================================================================= STRINGS
-P('STRINGS', 'STRING SECTION', { filter: 'LP12', cut: 104, width: 80, ops: [smp('STRINGS', { env: env(120, 2500, 90, 600) })], lfo: [lfo(0, 60, { delay: 500 })], mod: [route('LFO1', 'PITCH', 2)] });
+P('STRINGS', 'STRING SECTION', { filter: 'LP12', cut: 104, width: 80, ops: [smp('STRINGS', { env: env(120, 2500, 90, 600) })], lfo: [lfo(0, HZ(5.5), { delay: 500 })], mod: [route('LFO1', 'PITCH', CENTS(8))] });
 P('STRINGS', 'SLOW STRINGS', { filter: 'LP12', cut: 100, width: 90, ops: [smp('SLOW STRINGS', { env: env(500, 3000, 90, 1200) })] });
 P('STRINGS', 'TREMOLO STRINGS', { width: 80, ops: [smp('TREMOLO STRINGS', { env: env(80, 2500, 90, 600) })] });
-P('STRINGS', 'SOLO VIOLIN', { filter: 'LP12', cut: 108, glide: 40, glideMode: 1, ops: [smp('VIOLIN', { env: env(60, 2500, 90, 400) })], lfo: [lfo(0, 70, { delay: 350 })], mod: [route('LFO1', 'PITCH', 6)] });
-P('STRINGS', 'FIDDLE', { filter: 'OFF', ops: [smp('FIDDLE', { env: env(20, 2000, 90, 300) })], lfo: [lfo(0, 72, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
-P('STRINGS', 'CELLO', { filter: 'LP12', cut: 100, ops: [smp('CELLO', { env: env(80, 2500, 90, 500) })], lfo: [lfo(0, 64, { delay: 400 })], mod: [route('LFO1', 'PITCH', 4)] });
+P('STRINGS', 'SOLO VIOLIN', { filter: 'LP12', cut: 108, glide: 40, glideMode: 1, ops: [smp('VIOLIN', { env: env(60, 2500, 90, 400) })], lfo: [lfo(0, HZ(5.8), { delay: 350 })], mod: [route('LFO1', 'PITCH', CENTS(10))] });
+P('STRINGS', 'FIDDLE', { filter: 'OFF', ops: [smp('FIDDLE', { env: env(20, 2000, 90, 300) })], lfo: [lfo(0, HZ(6.0), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(8))] });
+P('STRINGS', 'CELLO', { filter: 'LP12', cut: 100, ops: [smp('CELLO', { env: env(80, 2500, 90, 500) })], lfo: [lfo(0, HZ(5.2), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 P('STRINGS', 'SYNTH STRINGS', { width: 90, ops: [smp('SYNTH STRINGS', { env: env(200, 2500, 90, 1000) }), tab('STRINGS', { level: 40, unison: 2, detune: 15, env: env(300, 2500, 85, 1000) })] });
-P('STRINGS', 'BOWED STRING', { algo: 'LAYER', filter: 'LP12', cut: 96, ops: [pluck('BOWED', { pos: 70, damp: 96, env: env(150, 3000, 85, 600) })], lfo: [lfo(0, 66, { delay: 300 })], mod: [route('LFO1', 'PITCH', 5)] });
+P('STRINGS', 'BOWED STRING', { algo: 'LAYER', filter: 'LP12', cut: 96, ops: [pluck('BOWED', { pos: 70, damp: 96, env: env(150, 3000, 85, 600) })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(14))] });
 
 // ======================================================================= BELL and mallets
 P('BELL', 'FM BELL', { algo: 'TWO PAIRS', filter: 'OFF', ops: [fm(3.5, { level: 55, env: env(0, 2000, 0, 1500) }), fm(1, { env: env(0, 4000, 0, 2500) }), fm(7, { level: 30, env: env(0, 800, 0, 600) }), fm(2, { level: 50, env: env(0, 3000, 0, 2000) })] });
@@ -249,7 +257,7 @@ P('BELL', 'TABLE BELLS', { ops: [tab('BELLS', { pos: 0, env: env(0, 3000, 0, 150
 // ======================================================================= VOX: the formant choir
 const VT = { BASS: 0, TENOR: 1, ALTO: 2, SOPRANO: 3, ROBOT: 4, WHISPER: 5 }, HM = { UNISON: 0, OCTAVES: 1, FIFTHS: 2, TRIAD: 3, SPREAD: 4 };
 const vox = (name, o, lyric, extra) => P('VOX', name, Object.assign({ filter: 'OFF', width: 70, speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o), Object.assign({ lyric }, extra || {}));
-vox('VOX LEAD', { ops: [voice({ choir: 1, voiceType: VT.TENOR, env: env(20, 600, 90, 250) })], lfo: [lfo(0, 66, { delay: 350 })], mod: [route('LFO1', 'PITCH', 4)] }, 'listen to the river in the night');
+vox('VOX LEAD', { ops: [voice({ choir: 1, voiceType: VT.TENOR, env: env(20, 600, 90, 250) })] }, 'listen to the river in the night');
 vox('CHOIR 1', { ops: [voice({ choir: 1, voiceType: VT.ALTO, harmony: HM.UNISON, env: env(60, 800, 90, 500) })] }, 'ooh ah ooh ah');
 vox('CHOIR 2', { ops: [voice({ choir: 2, voiceType: VT.TENOR, harmony: HM.OCTAVES, env: env(80, 800, 90, 600) })] }, 'ah ah ah ah');
 vox('CHOIR 3', { ops: [voice({ choir: 3, voiceType: VT.ALTO, harmony: HM.TRIAD, env: env(100, 900, 90, 700) })] }, 'glory glory hallelujah');
@@ -257,7 +265,7 @@ vox('CHOIR 4', { ops: [voice({ choir: 4, voiceType: VT.SOPRANO, harmony: HM.TRIA
 vox('FIFTHS CHOIR', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.FIFTHS, env: env(150, 1000, 90, 900) })] }, 'kyrie eleison');
 vox('SPREAD CHOIR', { width: 100, ops: [voice({ choir: 4, voiceType: VT.ALTO, harmony: HM.SPREAD, env: env(200, 1000, 90, 1200) })] }, 'ooh ooh ooh ooh');
 vox('BASS SINGERS', { ops: [voice({ choir: 3, voiceType: VT.BASS, harmony: HM.OCTAVES, env: env(40, 800, 90, 400) })] }, 'dum dum dum doo');
-vox('SOPRANO', { ops: [voice({ choir: 1, voiceType: VT.SOPRANO, env: env(40, 800, 90, 500) })], lfo: [lfo(0, 70, { delay: 300 })], mod: [route('LFO1', 'PITCH', 6)] }, 'ave maria');
+vox('SOPRANO', { ops: [voice({ choir: 1, voiceType: VT.SOPRANO, env: env(40, 800, 90, 500) })] }, 'ave maria');
 vox('ROBOT CHOIR', { bits: 10, ops: [voice({ choir: 3, voiceType: VT.ROBOT, harmony: HM.TRIAD, env: env(10, 400, 90, 200) })] }, 'we are the machine we are the sound');
 vox('WHISPER', { ops: [voice({ choir: 2, voiceType: VT.WHISPER, breath: 90, env: env(40, 500, 80, 400) })] }, 'come home in the night');
 vox('CHANT BASSES', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.UNISON, vowel: -20, env: env(250, 2000, 90, 1500) })], speech: { rate: 80, size: 110, vib: 10, glide: 60 } }, 'ah men ah men', { note: 'the ison: low voices holding the final' });
