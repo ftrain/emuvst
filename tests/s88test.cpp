@@ -6,6 +6,8 @@
 #include <set>
 #include <tuple>
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -69,6 +71,12 @@ void writeWav(const std::string& path, const std::vector<float>& s) {
 
 int main() {
     const std::string ui = S88_UI_DIR;
+    if (const char* dump = std::getenv("S88_DUMP_TABLES")) { // the tables model.js mirrors, as JSON
+        std::ofstream(std::string(dump) + "/mangles.json") << manglesTableJson();
+        Studio s;
+        std::ofstream(std::string(dump) + "/params.json") << s.paramsJson().dump();
+        return 0;
+    }
     const std::string meta = readFile(ui + "/samples.json"), bin = readFile(ui + "/samples.bin"), song = readFile(ui + "/demo_song.json");
     Studio studio;
     check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size()), "sample library loads");
@@ -636,6 +644,45 @@ int main() {
             for (int k = 0; k < MANGLES[i].np; ++k) ok = ok && MANGLES[i].p[k].def >= MANGLES[i].p[k].min && MANGLES[i].p[k].def <= MANGLES[i].p[k].max;
         const Json t = parsed(manglesTableJson());
         check(ok && t.size() == size_t(MG_COUNT) && t[2]["name"].str() == "ARP" && t[2]["params"][0]["list"].size() == 6, "the MANGLES table is complete and self-describing");
+    }
+
+
+    // every song in ui/songs/ plays: 8 bars, sound, no NaN (in SONG mode when it has an arrangement)
+    {
+        std::error_code ec;
+        std::vector<std::string> files;
+        const char* sd = std::getenv("S88_SONGS_DIR"); // (another folder of songs to try)
+        for (const auto& f : std::filesystem::directory_iterator(sd ? std::string(sd) : ui + "/songs", ec))
+            if (f.path().extension() == ".json") files.push_back(f.path().string());
+        std::sort(files.begin(), files.end());
+        for (const auto& f : files) {
+            const std::string text = readFile(f);
+            Studio s2;
+            s2.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size());
+            s2.prepare(SR, BLOCK);
+            bool isSong = false;
+            const Json sj = Json::parse(text, &isSong);
+            if (!isSong || !sj["tracks"].isArray()) continue; // (an index, not a song)
+            const bool ok = s2.setSong(text);
+            bool anyNotes = false;
+            for (const auto& t : sj["tracks"].items()) {
+                anyNotes = anyNotes || t["mangles"].size() > 0;
+                for (const auto& pt : t["patterns"].items()) anyNotes = anyNotes || pt["notes"].size() > 0;
+            }
+            Engine& e2 = s2.engine();
+            const bool song = s2.song()["clips"].size() > 0;
+            s2.setTransport(song ? 1 : 0, 0, 0, -1);
+            s2.command({ Command::Play });
+            Render r2;
+            const double bpm2 = s2.song()["bpm"].num(120);
+            const int blocks2 = int(8 * 4 * 60 / bpm2 * SR / BLOCK);
+            for (int b = 0; b < blocks2; ++b) { r2.block(e2); if (b % 16 == 0) s2.idle(); }
+            const std::string name = f.substr(f.find_last_of('/') + 1);
+            char what[200];
+            std::snprintf(what, sizeof what, "song %s: 8 bars in %s mode, peak %.3f", name.c_str(), song ? "SONG" : "PATTERN", r2.mainPeak);
+            check(ok && r2.nonFinite == 0 && (r2.mainPeak > 0.02 || !anyNotes), what);
+        }
+        std::printf("     %zu songs in ui/songs\n", files.size());
     }
 
     // the song document round-trips through JSON

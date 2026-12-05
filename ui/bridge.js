@@ -1,75 +1,120 @@
-// STELLATE 88 bridge: inside the plugin, window.S88 is backed by the native engine.
+// STELLATE 88 bridge: window.S88 (M below) backed by the engine. One engine, two backends: inside the plugin JUCE
+// provides it (window.__JUCE__); in a browser ui/web-backend.js does (window.S88Web: the same C++ engine as
+// WebAssembly in an AudioWorklet). The screen (ui.js) is written against M and never sees which.
 //
-// ============================================================================ the protocol
-// Load order: model.js, then bridge.js (in the plugin) or engine.js (in a browser). Both define
-// window.S88 with the same names, so a screen written against engine.js runs in the plugin.
-// bridge.js does nothing when window.__JUCE__ is missing.
+// Load order (index.html): model.js, web-backend.js (browser only), bridge.js, ui.js.
 //
-// Differences a screen has to know about:
-//   * Await S88.ready before drawing: it resolves once the song, settings and samples are in.
-//   * The screen edits S88.song in place, as with engine.js, then calls S88.commit(). The whole
-//     song goes to the engine at most 20 times a second (the last edit always arrives).
-//     updateFx(k) and applyLevels() are commits too.
-//   * The engine sometimes changes the song itself: notes recorded while playing, slicesToKit,
-//     host automation of the 68 parameters. Recorded notes and slicesToKit replace S88.song with
-//     a fresh copy (S88.onSongChanged(song) is called, then S88.onRecord() as with engine.js);
-//     automated parameters are written into the current S88.song in place.
-//   * Calls that return something in engine.js return a Promise here: noteOn (voice index),
-//     grabTape (sample index), chop (slices), importSample (sample index), getSample.
-//   * S88.transport.mode / rec / metro / quant can be set as in engine.js (setters send them);
-//     playing, posSteps and bar are read-only and come from the engine.
-//   * S88.fill and S88.modWheel are setters too.
+// ============================================================================ the native protocol
+// One native function, "s88": its first argument the command, the rest its arguments. Engine commands are
+// answered by Studio::call (src/stellate88/Commands.cpp) in both backends; the platform's by Plugin.cpp in the
+// plugin and by web-backend.js in a browser.
 //
-// Native function (one, named "s88"; first argument the command, the rest its arguments):
-//   setSong(json) -> bool          getSong() -> json (with the patterns playing now)
-//   status() -> status json        play()  stop()  allOff()  allOffSoft()
-//   noteOn(t, note, vel)  noteOff(t, note)  liveNoteOn(t, note, vel)  liveNoteOff(t, note)
-//   queuePattern(t, p)  say(t)  fill(bool)  modWheel(0..1)  select(t)
-//   transport({mode: 'PATTERN'|'SONG', rec, metro, quant})
-//   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, plugin, wrapper}
-//   startResample(track (-1 = master), bars)  finishResample()  grabTape(secsBack, secsLen) -> index
-//   chop(sampleIndex, 'AUTO'|8|16) -> slices  slicesToKit(t, sampleIndex) -> bool
-//   importSample(base64 file bytes, name) -> index (-1 if it can't be read)
+// The song and the transport
+//   setSong(json) -> bool             the whole song (JSON text); version 1 songs are migrated
+//   getSong() -> json text            the song with the patterns playing now
+//   status() -> json text             the status (below), on demand
+//   play()   stop()   allOff()   allOffSoft()
+//   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
+//   fill(bool)   modWheel(0..1)   select(t)
+//   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
+// Notes (t: track 0..15; on a drum track note is the pad 0..7)
+//   noteOn(t, note, vel)   noteOff(t, note)          a sound, as is (previews)
+//   liveNoteOn(t, note, vel)   liveNoteOff(t, note)  played: through the track's mangles, recorded when recording
+//   say(t)                                           the track's whole lyric
+// Patterns, scenes, perform
+//   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
+//   launchScene(i) -> bool                           the scene's patterns and mutes together at the next bar
+//   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
+//   stutter(on, len, mix)                            the master stutter: len an M.STUTTER_LENS index, mix 0..100
+//   bake(t, p) -> {len, notes}                       what pattern p plays through track t's mangles, as a pattern
+//   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
+// Capture and samples
+//   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
+//   chop(sampleIndex, 'AUTO'|8|16) -> slices   slicesToKit(t, sampleIndex) -> bool
+//   importSample(base64 of a file, name) -> index (-1 if it can't be read)    importPcm(base64 float32 mono, rate, name) -> index
 //   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices}]
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
+// The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
+//   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
+//   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
+//   exportFile(name, base64, mime) -> path|name ('' if cancelled)   (a save dialog / a download)
+//   importFile(['png', 'wav', ...]) -> {name, base64} | null           (an open dialog / a file input)
+// ====END
 //
-// Event from native, about 30 times a second: "s88status", a JSON string:
-//   { meters: [9] (tracks, then master; peak, decaying), activity: [8][8] (voice levels),
-//     pool: [8] (oscillators in use, of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm},
-//     fill, playStep: [8], cur: [8] (pattern playing), queued: [8] (-1 or the pattern waiting for the bar),
+// Event "s88status", about 30 times a second, JSON text:
+//   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
+//     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
+//     playStep: [n], cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
+//     scenePending (-1 or the scene waiting for the bar), stutter (held), reduction (limiter dB),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
-//     samplesVersion, songVersion, params: [68] (per track LEVEL PAN CUTOFF RES AGE SENDA SENDB SENDC,
-//     then master and returns A-C), tape: [256] (peaks of the last 30 s, oldest first), tapeSecs }
-// The bridge applies all of it to S88 (meters, activity, pool, transport, speechNow, singer,
-// song.tracks[t].playStep and .cur, trackState[t].queued, rec, tape) and then calls
-// S88.onStatus(status) if the screen set it.
+//     samplesVersion, songVersion, params: [182] (M.PARAMS order: per slot LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE
+//     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN), tape: [256] (sometimes), tapeSecs }
 //
-// Plugin settings: S88.settings({follow: true}) etc. FOLLOW (on by default) sends notes on MIDI
-// channels no track claims to the selected track; call S88.select(t) when the screen's track
-// changes. syncToHost (on) follows the host's tempo and transport while the host plays.
-//
-// The editor window is 680x400 logical pixels times a scale (1, 1.5, 2 ...); scale the page with
-// window.innerWidth / 680.
+// ============================================================================ M, for the screen
+// Everything model.js defines (tables, constructors, M.MANGLES, M.INSERT_TYPES, M.PARAMS ...), plus:
+//   M.ready                Promise: the song, settings and samples are in. Await it before drawing.
+//   M.backend              'juce' | 'web'        M.plugin  true inside the plugin
+//   M.call(cmd, ...args)   the native function, a Promise
+//   M.song                 the song; edit it in place, then M.commit() (sent at most 20 times a second)
+//   M.commit()             send the song      M.updateFx(k), M.applyLevels(): the same
+//   M.loadSong(json)       replace the song (migrated) and send it      M.newSong()  the demo song      M.songJSON()
+//   M.onSongChanged(song)  set by the screen: the engine changed the song (recorded notes, slicesToKit, a bake)
+//   M.onRecord()           set by the screen: notes were recorded       M.onStatus(st)  every status
+//   M.onSamplesChanged()   set by the screen: the sample list changed
+// Live state (updated from the status)
+//   M.meters               Float32Array(17): [0..15] the tracks, [16] the master     M.masterMeter (the same as [16])
+//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(16)  oscillators in use
+//   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
+//   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
+//   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
+//   song.tracks[t].playStep, .cur                            written in place from the status
+// Transport and notes
+//   M.start() (the browser's audio, on a click; the plugin's is always on)   M.started()   M.sampleRate()   M.stepSamples()
+//   M.play()  M.stop()  M.noteOn(t, n, v)  M.noteOff(t, n)  M.liveNoteOn(t, n, v)  M.liveNoteOff(t, n)  M.allOff()  M.allOffSoft()
+//   M.say(t)  M.select(t)  M.settings(o)  M.queuePattern(t, p)  M.recordLane(t, value)
+// Scenes, perform
+//   M.launchScene(i)       the scene from the next bar (mutes and patterns together; SONG hands over to PATTERN)
+//   M.captureScene()       the patterns and mutes playing now as a new scene
+//   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
+//   M.stutter(on, len?, mix?)       hold: on true, let go: on false
+// Tracks (1..16; clips, scenes and the selected track follow)
+//   M.addTrack(o?) -> index         M.removeTrack(i)   M.duplicateTrack(i) -> index   M.moveTrack(from, to)
+// Mangles
+//   M.bake(t, p, replace?) -> {len, notes}   replace: write it into the pattern (and the track's mangles off)
+// Capture and samples
+//   M.startResample(track, bars)  M.finishResample()  M.grabTape(back, len)  M.tapeEnvelope(cols)
+//   M.chop(si, how)  M.slicesToKit(t, si)  M.importSample(arrayBuffer, name)  M.getSample(i)  M.samples
+// The library and files
+//   M.files.listSongs()  .saveSong(name, png)  .loadSong(name)  .deleteSong(name)
+//   M.files.listPresets(kind)  .savePreset(kind, name, json)  .deletePreset(kind, name)
+//   M.files.exportFile(name, base64, mime)  .importFile(exts)
+//   M.enableMidi()         a browser only: Web MIDI keyboards play the selected track (the plugin gets MIDI from the host)
 // =========================================================================================
 (function () {
 'use strict';
-if (!window.__JUCE__ || !window.__JUCE__.backend) return;
+const juce = window.__JUCE__ && window.__JUCE__.backend;
+const web = !juce && window.S88Web;
+if (!juce && !web) return;
 const M = window.S88;
-const backend = window.__JUCE__.backend;
-M.plugin = true;
+M.plugin = !!juce;
+M.backend = juce ? 'juce' : 'web';
 
 // ------------------------------------------------------------------ calling native
-const calls = new Map();
-let nextId = 1e9; // clear of the ids JUCE's own frontend module uses
-backend.addEventListener('__juce__complete', ({ promiseId, result }) => {
-  const done = calls.get(promiseId);
-  if (done) { calls.delete(promiseId); done(result); }
-});
-const call = (cmd, ...args) => new Promise(resolve => {
-  const id = nextId++;
-  calls.set(id, resolve);
-  backend.emitEvent('__juce__invoke', { name: 's88', params: [cmd, ...args], resultId: id });
-});
+let call;
+if (juce) {
+  const calls = new Map();
+  let nextId = 1e9; // clear of the ids JUCE's own frontend module uses
+  juce.addEventListener('__juce__complete', ({ promiseId, result }) => {
+    const done = calls.get(promiseId);
+    if (done) { calls.delete(promiseId); done(result); }
+  });
+  call = (cmd, ...args) => new Promise(resolve => {
+    const id = nextId++;
+    calls.set(id, resolve);
+    juce.emitEvent('__juce__invoke', { name: 's88', params: [cmd, ...args], resultId: id });
+  });
+} else call = web.call;
+const onEvent = (name, fn) => (juce || web).addEventListener(name, fn);
 M.call = call;
 
 // ------------------------------------------------------------------ the song
@@ -89,15 +134,20 @@ async function fetchSong() {
   M.onSongChanged && M.onSongChanged(M.song);
 }
 
-// ------------------------------------------------------------------ live state, as engine.js keeps it
-M.meters = new Float32Array(9);
-M.activity = Array.from({ length: 8 }, () => new Float32Array(8));
-M.pool = new Int32Array(8);
+// ------------------------------------------------------------------ live state
+const MAXT = M.MAX_TRACKS || 16;
+M.meters = new Float32Array(MAXT + 1);
+M.masterMeter = 0;
+M.activity = Array.from({ length: MAXT }, () => new Float32Array(8));
+M.pool = new Int32Array(MAXT);
+M.POOL = 128;
 M.speechNow = { f1: 500, f2: 1500, k: '', t: -1, word: '' };
 M.singer = 0; M.glfo = 0;
-M.trackState = Array.from({ length: 8 }, () => ({ k: 0, pass: 0, queued: -1 }));
+M.trackState = Array.from({ length: MAXT }, () => ({ k: 0, pass: 0, queued: -1 }));
 M.voices = []; // the voices live in the engine; see activity and pool
 M.rec = null;
+M.scenePending = -1;
+M.stutterOn = false;
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
@@ -109,53 +159,59 @@ let fill = false, modWheel = 0;
 Object.defineProperty(M, 'fill', { get: () => fill, set: v => { fill = !!v; call('fill', fill); } });
 Object.defineProperty(M, 'modWheel', { get: () => modWheel, set: v => { modWheel = v; call('modWheel', v); } });
 
-const PARAM_KEYS = ['level', 'pan', 'cut', 'res', 'age', 0, 1, 2];
-function applyParams(p) { // host automation, written into the song in place
+function applyParams(p) { // host automation and perform ramps, written into the song in place
   const s = M.song; if (!s || !p) return;
-  for (let t = 0; t < 8; ++t) {
-    const tr = s.tracks[t]; if (!tr) continue;
-    for (let k = 0; k < 8; ++k) {
-      const v = p[t * 8 + k];
-      if (k < 2) { if (tr[PARAM_KEYS[k]] !== v) tr[PARAM_KEYS[k]] = v; }
-      else if (k < 5) { if (tr.patch && tr.patch[PARAM_KEYS[k]] !== v) tr.patch[PARAM_KEYS[k]] = v; }
-      else if (tr.sends && tr.sends[k - 5] !== v) tr.sends[k - 5] = v;
-    }
+  for (let i = 0; i < p.length && i < M.NUM_PARAMS; ++i) {
+    const q = M.PARAMS[i];
+    if (q.track != null && !s.tracks[q.track]) continue;
+    if (M.paramGet(s, i) !== p[i]) M.paramSet(s, i, p[i]);
   }
-  if (s.master !== p[64]) s.master = p[64];
-  for (let k = 0; k < 3; ++k) if (s.fx && s.fx[k] && s.fx[k].ret !== p[65 + k]) s.fx[k].ret = p[65 + k];
 }
 
-backend.addEventListener('s88status', raw => {
+function onStatus(raw) {
   const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
   M.status = st;
-  M.meters.set(st.meters);
+  const n = st.tracks || 8;
+  M.meters.fill(0);
+  for (let t = 0; t < n; ++t) M.meters[t] = st.meters[t];
+  M.meters[MAXT] = M.masterMeter = st.meters[n];
   st.activity.forEach((a, t) => M.activity[t].set(a));
-  M.pool.set(st.pool);
+  M.pool.fill(0);
+  st.pool.forEach((v, t) => { M.pool[t] = v; });
   Object.assign(T, st.transport);
   fill = st.fill;
   Object.assign(M.speechNow, st.speechNow);
   M.singer = Math.max(0, Math.min(1, (st.speechNow.f1 - 250) / 500)) * 2 - 1;
-  if (M.song) M.song.tracks.forEach((tr, t) => { tr.playStep = st.playStep[t] >= 0 ? st.playStep[t] : undefined; if (st.cur[t] !== tr.cur && tr.patterns[st.cur[t]]) tr.cur = st.cur[t]; });
+  if (M.song) M.song.tracks.forEach((tr, t) => {
+    if (t >= n) return;
+    tr.playStep = st.playStep[t] >= 0 ? st.playStep[t] : undefined;
+    if (st.cur[t] !== tr.cur && tr.patterns[st.cur[t]]) tr.cur = st.cur[t];
+  });
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
+  M.scenePending = st.scenePending;
+  M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;
-  if (st.tape) { M.tape.envelope = Float32Array.from(st.tape); M.tape.secs = st.tapeSecs; M.tape.len = Math.round(st.tapeSecs * 48000); }
+  if (st.tape) { M.tape.envelope = Float32Array.from(st.tape); M.tape.secs = st.tapeSecs; M.tape.len = Math.round(st.tapeSecs * M.sampleRate()); }
   applyParams(st.params);
   if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong().then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
   samplesVersion = st.samplesVersion;
   M.onStatus && M.onStatus(st);
-});
+}
+onEvent('s88status', onStatus);
 
 // ------------------------------------------------------------------ samples
 const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u.buffer; };
 const toBase64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+M.toBase64 = toBase64; M.fromBase64 = fromBase64;
 M.getSample = async i => {
   const r = await call('getSample', i); if (!r) return null;
   const pcm = new Int16Array(fromBase64(r.pcm));
   return { ...r, data: Float32Array.from(pcm, v => v / 32767) };
 };
-async function refreshSamples() { // the library comes from samples.json/bin; samples made in the plugin from getSample
+let lastSampleCount = 0;
+async function refreshSamples() { // the library comes from samples.json/wav; samples made on the machine from getSample
   const list = await call('getSamples');
   for (const m of list) {
     const have = M.samples[m.index];
@@ -165,13 +221,16 @@ async function refreshSamples() { // the library comes from samples.json/bin; sa
     } else have.slices = m.slices;
   }
   M.samples.length = list.length;
+  if (lastSampleCount && list.length > lastSampleCount && list[list.length - 1].user) M.lastBounce = list.length - 1;
+  lastSampleCount = list.length;
   M.onSamplesChanged && M.onSamplesChanged();
 }
 
-// ------------------------------------------------------------------ engine.js's calls
-M.started = () => true;
-M.start = () => true; // the plugin's audio is always on
-M.sampleRate = () => 48000;
+// ------------------------------------------------------------------ transport and notes
+M.started = () => M.plugin || !web.context() || web.context().state === 'running';
+M.start = () => { if (web) web.start(); return true; };
+let rate = 48000;
+M.sampleRate = () => rate;
 M.stepSamples = () => M.sampleRate() * 60 / (T.bpm || M.song.bpm) / 4;
 M.play = () => call('play');
 M.stop = () => call('stop');
@@ -184,22 +243,29 @@ M.allOffSoft = () => call('allOffSoft');
 M.say = t => call('say', t);
 M.select = t => call('select', t);
 M.settings = o => call('settings', o || null);
+M.enableMidi = () => (web ? web.enableMidi() : Promise.resolve(false));
 M.queuePattern = (t, p) => {
   if (!T.playing) { M.song.tracks[t].cur = p; M.commit(); }
   return call('queuePattern', t, p);
 };
-M.launchScene = i => {
-  const sc = M.song.scenes[i]; if (!sc) return;
-  sc.on.forEach((on, t) => { M.song.tracks[t].mute = on ? 0 : 1; });
-  M.song.curScene = i;
-  M.commit();
-  sc.pats.forEach((p, t) => M.queuePattern(t, p));
+
+// ------------------------------------------------------------------ scenes and perform
+M.launchScene = i => { // one engine command: the engine holds the mutes and the patterns for the bar together
+  const s = M.song, sc = s.scenes[i]; if (!sc) return;
+  if (commitTimer) { clearTimeout(commitTimer); sendSong(); } // edits first, so the engine has the scene
+  (sc.on || []).forEach((on, t) => { if (s.tracks[t] && on != null) s.tracks[t].mute = on ? 0 : 1; });
+  if (!T.playing) (sc.pats || []).forEach((p, t) => { if (s.tracks[t] && p != null && s.tracks[t].patterns[p]) s.tracks[t].cur = p; });
+  s.curScene = i;
+  if (T.mode === 'SONG') T.mode = 'PATTERN';
+  return call('launchScene', i);
 };
 M.captureScene = () => {
   const s = M.song;
   s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
   M.commit();
 };
+M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
+M.stutter = (on, len, mix) => call('stutter', !!on, len == null ? ((M.song.perform && M.song.perform.stutterLen) | 0) || 2 : len, mix == null ? 100 : mix);
 M.recordLane = (t, value) => { // a control moved while recording writes the track's lane
   const tr = M.song.tracks[t]; if (!T.playing || !T.rec || T.mode !== 'PATTERN') return;
   const p = tr.patterns[tr.cur]; if (!p || !p.lane.dst) return;
@@ -209,6 +275,83 @@ M.recordLane = (t, value) => { // a control moved while recording writes the tra
 };
 M.updateFx = () => M.commit();
 M.applyLevels = () => M.commit();
+
+// ------------------------------------------------------------------ tracks: 1..16, and what points at them
+let selected = 0;
+const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
+  const s = M.song;
+  s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) }));
+  s.scenes.forEach(sc => {
+    for (const k of ['pats', 'on']) {
+      const old = sc[k] || [], out = [];
+      old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? 0 : 1;
+      sc[k] = out;
+    }
+  });
+  const ns = map(selected);
+  selected = ns >= 0 ? ns : Math.max(0, Math.min(selected, s.tracks.length - 1));
+  M.select(selected);
+};
+M.select = t => { selected = t; return call('select', t); };
+M.addTrack = o => {
+  const s = M.song; if (s.tracks.length >= MAXT) return -1;
+  const i = s.tracks.length;
+  s.tracks.push(M.newTrack(i, o));
+  s.tracks[i].midiCh = Math.min(16, i + 1);
+  M.commit();
+  return i;
+};
+M.removeTrack = i => {
+  const s = M.song; if (s.tracks.length <= 1 || !s.tracks[i]) return false;
+  s.tracks.splice(i, 1);
+  fixRefs(t => (t === i ? -1 : t > i ? t - 1 : t));
+  M.commit();
+  return true;
+};
+M.duplicateTrack = i => {
+  const s = M.song; if (s.tracks.length >= MAXT || !s.tracks[i]) return -1;
+  const copy = JSON.parse(JSON.stringify(s.tracks[i]));
+  copy.name = (copy.name + ' 2').slice(0, 14);
+  s.tracks.splice(i + 1, 0, copy);
+  // the copy plays where the original does, in the arranger and in the scenes
+  const clips = s.clips.filter(c => c.t === i).map(c => ({ ...c }));
+  fixRefs(t => (t > i ? t + 1 : t));
+  clips.forEach(c => s.clips.push({ ...c, t: i + 1 }));
+  s.scenes.forEach(sc => { if (sc.pats) sc.pats[i + 1] = sc.pats[i]; if (sc.on) sc.on[i + 1] = sc.on[i]; });
+  M.commit();
+  return i + 1;
+};
+M.moveTrack = (from, to) => {
+  const s = M.song, n = s.tracks.length;
+  if (from < 0 || from >= n || to < 0 || to >= n || from === to) return false;
+  const [tr] = s.tracks.splice(from, 1);
+  s.tracks.splice(to, 0, tr);
+  fixRefs(t => {
+    if (t === from) return to;
+    if (from < to && t > from && t <= to) return t - 1;
+    if (to < from && t >= to && t < from) return t + 1;
+    return t;
+  });
+  M.commit();
+  return true;
+};
+
+// ------------------------------------------------------------------ mangles: bake
+M.bake = async (t, p, replace) => {
+  if (commitTimer) { clearTimeout(commitTimer); sendSong(); }
+  const r = await call('bake', t, p);
+  if (r && replace) {
+    const pat = M.song.tracks[t].patterns[p];
+    pat.notes = r.notes.map(M.note);
+    if (r.len !== pat.len) { pat.len = r.len; const v = pat.lane.vals; pat.lane.vals = Array.from({ length: r.len }, (_, k) => v[k % v.length] == null ? -1 : v[k % v.length]); }
+    M.song.tracks[t].mangles.forEach(m => { m.on = 0; });
+    M.commit();
+  }
+  return r;
+};
+
+// ------------------------------------------------------------------ capture
 M.startResample = (track = -1, bars = 2) => call('startResample', track, bars);
 M.finishResample = () => call('finishResample');
 M.grabTape = (secsBack, secsLen) => call('grabTape', secsBack, secsLen);
@@ -221,10 +364,25 @@ M.chop = async (si, how) => { const sl = await call('chop', si, how); if (M.samp
 M.slicesToKit = async (t, si) => { const ok = await call('slicesToKit', t, si); if (ok) await fetchSong(); return ok; };
 M.importSample = async (arrayBuffer, name) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0) await refreshSamples(); return i; };
 
+// ------------------------------------------------------------------ the library and files
+M.files = {
+  listSongs: () => call('listSongs'),
+  saveSong: (name, png) => call('saveSong', name, png),
+  loadSong: name => call('loadSong', name),
+  deleteSong: name => call('deleteSong', name),
+  listPresets: kind => call('listPresets', kind),
+  savePreset: (kind, name, json) => call('savePreset', kind, name, typeof json === 'string' ? json : JSON.stringify(json)),
+  deletePreset: (kind, name) => call('deletePreset', kind, name),
+  exportFile: (name, base64, mime) => call('exportFile', name, base64, mime),
+  importFile: exts => call('importFile', exts || []),
+};
+
 // ------------------------------------------------------------------ start
 M.ready = (async () => {
   const [settings] = await Promise.all([call('settings'), M.loadLibrary()]);
   T.mode = settings.mode; T.rec = settings.rec; T.metro = settings.metro; T.quant = settings.quant;
+  if (settings.sampleRate) rate = settings.sampleRate;
+  selected = settings.selected | 0;
   M.pluginSettings = settings;
   await fetchSong();
   await refreshSamples();

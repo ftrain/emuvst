@@ -170,6 +170,8 @@ struct Song {
     int smooth = 1; // perform smoothing, SMOOTH_NAMES
     float stutterOn = 0, stutterLen = 2;
     uint32_t seed = 1;
+    std::vector<std::pair<int, double>> tempo; // the tempo map: from bar, bpm (SONG mode, when not synced to the host)
+    double bpmAt(int bar) const { double b = bpm; for (const auto& t : tempo) { if (t.first <= bar) b = t.second; else break; } return b; }
 };
 
 // Reads a song in engine.js's JSON shape, filling in engine.js's defaults.

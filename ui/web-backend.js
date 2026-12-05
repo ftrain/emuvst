@@ -1,0 +1,157 @@
+// STELLATE 88 in a browser: the backend that stands in for the plugin's. It runs the engine (WebAssembly, the same
+// C++ as the plugin) in an AudioWorklet (worklet.js) and provides what JUCE provides inside the plugin:
+//   window.S88Web.call(cmd, ...args) -> Promise   (JUCE: the native function "s88")
+//   window.S88Web.addEventListener('s88status', fn)  fn(json text), about 30 times a second (JUCE: the "s88status" event)
+// plus start() (the audio, after a click), context(), midi(status, d1, d2) and enableMidi() (Web MIDI keyboards).
+// Engine commands go to the worklet; the platform's (songs and presets in IndexedDB, downloads for export, a file
+// input for import, decoding audio files) are answered here, by the names Plugin.cpp answers them.
+// Loaded after model.js and before bridge.js, only when there is no window.__JUCE__.
+(function () {
+'use strict';
+if (window.__JUCE__) return;
+const M = window.S88 = window.S88 || {};
+const listeners = { s88status: new Set() };
+const pending = new Map();
+let nextId = 1, ctx = null, node = null, booted = null, midiOn = false;
+
+const toBase64 = buf => { const u = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
+
+function post(msg, transfer) {
+  return new Promise(resolve => { const id = nextId++; pending.set(id, resolve); node.port.postMessage({ ...msg, id }, transfer || []); });
+}
+
+async function boot() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  ctx = new AC({ latencyHint: 'interactive' });
+  const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
+    ctx.audioWorklet.addModule('s88engine.js')]);
+  await ctx.audioWorklet.addModule('worklet.js');
+  node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm } });
+  node.connect(ctx.destination);
+  const ready = new Promise((resolve, reject) => {
+    node.port.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'status') { for (const fn of listeners.s88status) fn(d.json); return; }
+      if (d.type === 'result') { const done = pending.get(d.id); if (done) { pending.delete(d.id); done(JSON.parse(d.json)); } return; }
+      if (d.type === 'ready') resolve();
+      if (d.type === 'error') reject(new Error(d.message));
+    };
+  });
+  await ready;
+  // the library: the same bytes model.js shows the samples from
+  const [json, lib] = await Promise.all([fetch('samples.json').then(r => r.text()).catch(() => '[]'), M.libraryBytes().catch(() => ({ buf: new ArrayBuffer(0) }))]);
+  await post({ type: 'library', json, bytes: lib.buf.slice(0) });
+  // the song: the demo, as the plugin starts with it
+  const demo = await fetch('demo_song.json').then(r => r.text()).catch(() => null);
+  if (demo) await post({ type: 'call', cmd: 'setSong', args: [demo] });
+  // the audio starts with the first click or key anywhere
+  const wake = () => { start(); window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true); };
+  window.addEventListener('pointerdown', wake, true);
+  window.addEventListener('keydown', wake, true);
+}
+
+function start() {
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  return true;
+}
+
+// ------------------------------------------------------------------ storage: IndexedDB
+let dbp = null;
+const db = () => dbp || (dbp = new Promise((resolve, reject) => {
+  const r = indexedDB.open('stellate88', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('songs', { keyPath: 'name' }); r.result.createObjectStore('presets', { keyPath: 'key' }); };
+  r.onsuccess = () => resolve(r.result);
+  r.onerror = () => reject(r.error);
+}));
+const tx = async (store, mode, fn) => { const d = await db(); return new Promise((resolve, reject) => {
+  const t = d.transaction(store, mode), s = t.objectStore(store), r = fn(s);
+  t.oncomplete = () => resolve(r && 'result' in r ? r.result : true);
+  t.onerror = () => reject(t.error);
+}); };
+const safe = s => String(s || 'UNTITLED').replace(/[\/\\:*?"<>|]/g, '').trim().slice(0, 64) || 'UNTITLED';
+
+// ------------------------------------------------------------------ files: downloads and a file input
+function download(name, bytes, mime) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function pickFile(exts) {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    if (exts && exts.length) input.accept = exts.map(e => '.' + e).join(',');
+    input.style.display = 'none';
+    input.onchange = async () => {
+      const f = input.files && input.files[0]; input.remove();
+      if (!f) return resolve(null);
+      resolve({ name: f.name, base64: toBase64(new Uint8Array(await f.arrayBuffer())) });
+    };
+    input.oncancel = () => { input.remove(); resolve(null); };
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+// ------------------------------------------------------------------ the platform's commands (Plugin.cpp's, here)
+// <platform>
+const platform = {
+    async settings(o) {
+      const r = await post({ type: 'call', cmd: 'settings', args: [o || null] });
+      return Object.assign(r || {}, { plugin: false, wrapper: 'Web', sampleRate: ctx ? ctx.sampleRate : 48000 });
+    },
+    async importSample(b64, name) { // any audio file the browser can decode, mono, to the engine
+      const buf = await ctx.decodeAudioData(fromBase64(b64).buffer).catch(() => null);
+      if (!buf) return -1;
+      const n = Math.min(buf.length, Math.floor(buf.sampleRate * 12) + 16), mono = new Float32Array(n);
+      for (let c = 0; c < buf.numberOfChannels; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) mono[i] += d[i] / buf.numberOfChannels; }
+      return post({ type: 'call', cmd: 'importPcm', args: [toBase64(mono), buf.sampleRate, name || 'SAMPLE'] });
+    },
+    async listSongs() {
+      const all = await tx('songs', 'readonly', s => s.getAll());
+      return all.sort((a, b) => a.name < b.name ? -1 : 1).map(x => ({ name: x.name, modified: x.modified, png: x.png }));
+    },
+    saveSong: (name, png) => tx('songs', 'readwrite', s => s.put({ name: safe(name), modified: Date.now(), png })).then(() => true),
+    loadSong: async name => { const r = await tx('songs', 'readonly', s => s.get(safe(name))); return r ? r.png : null; },
+    deleteSong: name => tx('songs', 'readwrite', s => s.delete(safe(name))).then(() => true),
+    async listPresets(kind) {
+      const all = await tx('presets', 'readonly', s => s.getAll());
+      return all.filter(x => x.kind === safe(kind)).sort((a, b) => a.name < b.name ? -1 : 1).map(x => ({ name: x.name, modified: x.modified, json: x.json }));
+    },
+    savePreset: (kind, name, json) => tx('presets', 'readwrite', s => s.put({ key: safe(kind) + '/' + safe(name), kind: safe(kind), name: safe(name), modified: Date.now(),
+      json: typeof json === 'string' ? JSON.parse(json) : json })).then(() => true),
+    deletePreset: (kind, name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
+    exportFile(name, b64, mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
+    importFile: exts => pickFile(exts),
+};
+// </platform>
+
+async function call(cmd, ...args) {
+  await (booted || (booted = boot()));
+  if (platform[cmd]) return platform[cmd](...args);
+  return post({ type: 'call', cmd, args });
+}
+
+window.S88Web = {
+  call,
+  addEventListener: (name, fn) => { (listeners[name] || (listeners[name] = new Set())).add(fn); },
+  removeEventListener: (name, fn) => { listeners[name] && listeners[name].delete(fn); },
+  start,
+  context: () => ctx,
+  ready: () => booted || (booted = boot()),
+  midi: (status, d1, d2) => node && node.port.postMessage({ type: 'midi', status, d1, d2 }),
+  async enableMidi() { // a MIDI keyboard on the computer, as the plugin gets MIDI from the host
+    if (midiOn || !navigator.requestMIDIAccess) return midiOn;
+    const access = await navigator.requestMIDIAccess();
+    const hook = input => { input.onmidimessage = e => { const [s, a, b] = e.data; if (s >= 0x80 && s < 0xF0) window.S88Web.midi(s, a, b || 0); }; };
+    access.inputs.forEach(hook);
+    access.onstatechange = e => { if (e.port.type === 'input' && e.port.state === 'connected') hook(e.port); };
+    return (midiOn = true);
+  },
+};
+booted = boot();
+booted.catch(e => console.error('STELLATE 88: the engine could not start:', e));
+})();

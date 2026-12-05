@@ -4,6 +4,7 @@
 #include "Studio.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace s88 {
@@ -117,6 +118,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         r.set("metro", metro != 0);
         r.set("quant", quant);
         r.set("maxTracks", numTracks);
+        r.set("sampleRate", eng->sampleRate());
         return r;
     }
     if (cmd == "startResample") return startResample(I(0, -1), I(1, 2));

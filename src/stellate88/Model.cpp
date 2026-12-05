@@ -563,6 +563,9 @@ Song songFromJson(const Json& j) {
         s.stutterLen = float(std::clamp(pf["stutterLen"].integer(2), 0, numStutterLen - 1));
     }
     s.seed = uint32_t(j["seed"].integer(1));
+    for (const auto& tm : j["tempo"].items())
+        if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));
+    std::sort(s.tempo.begin(), s.tempo.end());
     return s;
 }
 

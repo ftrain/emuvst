@@ -44,7 +44,8 @@ body.plugin canvas{border-radius:0;width:100vw;height:100vh;aspect-ratio:auto}
   const inPlugin = !!window.__JUCE__;
   if (inPlugin) document.body.classList.add('plugin');
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
-  load('model.js').then(() => load(inPlugin ? 'bridge.js' : 'engine.js')).then(() => load('ui.js')).catch(e => { document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>'); });
+  // the engine: the plugin's (JUCE) or, in a browser, the same engine as WebAssembly (web-backend.js)
+  load('model.js').then(() => inPlugin ? null : load('web-backend.js')).then(() => load('bridge.js')).then(() => load('ui.js')).catch(e => { document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>'); });
 }
 </script>
 </body>

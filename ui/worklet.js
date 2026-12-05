@@ -1,0 +1,66 @@
+// STELLATE 88 in the browser: the engine (s88engine.js + .wasm, the same C++ as the plugin) in an AudioWorklet.
+// ui/web-backend.js loads s88engine.js and then this file into the worklet (one global scope), hands over the
+// .wasm's bytes in processorOptions, and talks over the port (postMessage only: no SharedArrayBuffer, so it works
+// from a plain static server and inside a claude.ai artifact).
+//   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library', id, json, bytes}  {type: 'midi', status, d1, d2}
+//   worklet -> main: {type: 'ready'}  {type: 'result', id, json}  {type: 'status', json} (about 30 a second)
+/* global S88Engine, sampleRate, registerProcessor, AudioWorkletProcessor */
+class S88Processor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.m = null;
+    this.waiting = [];
+    this.frames = 0;
+    this.ticks = 0;
+    this.port.onmessage = e => (this.m ? this.handle(e.data) : this.waiting.push(e.data));
+    S88Engine({ wasmBinary: options.processorOptions.wasm, print() {}, printErr() {} }).then(m => {
+      this.m = m;
+      m._s88_init(sampleRate, 128);
+      this.port.postMessage({ type: 'ready', sampleRate });
+      for (const d of this.waiting) this.handle(d);
+      this.waiting = [];
+    }, err => this.port.postMessage({ type: 'error', message: String(err) }));
+  }
+
+  str(s) {
+    const m = this.m, n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n);
+    m.stringToUTF8(s, p, n);
+    return p;
+  }
+
+  handle(d) {
+    const m = this.m;
+    if (d.type === 'call') {
+      const a = this.str(d.cmd), b = this.str(JSON.stringify(d.args || []));
+      const json = m.UTF8ToString(m._s88_call(a, b));
+      m._free(a); m._free(b);
+      this.port.postMessage({ type: 'result', id: d.id, json });
+    } else if (d.type === 'library') {
+      const bytes = new Uint8Array(d.bytes), j = this.str(d.json), p = m._malloc(bytes.length);
+      m.HEAPU8.set(bytes, p);
+      const ok = m._s88_load_library(j, p, bytes.length);
+      m._free(j); m._free(p);
+      this.port.postMessage({ type: 'result', id: d.id, json: ok ? 'true' : 'false' });
+    } else if (d.type === 'midi') {
+      m._s88_midi(0, d.status | 0, d.d1 | 0, d.d2 | 0);
+    }
+  }
+
+  process(inputs, outputs) {
+    const m = this.m, out = outputs[0];
+    if (!m || !out || !out[0]) return true;
+    const n = out[0].length;
+    m._s88_process(n);
+    const l = m._s88_out_left() >> 2, r = m._s88_out_right() >> 2;
+    out[0].set(m.HEAPF32.subarray(l, l + n));
+    if (out[1]) out[1].set(m.HEAPF32.subarray(r, r + n));
+    this.frames += n;
+    if (this.frames >= sampleRate / 30) { // the status, as the plugin's editor sends it; the tape's picture every so often
+      this.frames = 0;
+      const json = m.UTF8ToString(m._s88_status(++this.ticks % 8 === 0 ? 1 : 0));
+      this.port.postMessage({ type: 'status', json });
+    }
+    return true;
+  }
+}
+registerProcessor('s88', S88Processor);

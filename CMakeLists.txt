@@ -98,6 +98,12 @@ add_executable(s88test tests/s88test.cpp)
 target_link_libraries(s88test PRIVATE s88_engine)
 target_compile_definitions(s88test PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88test COMMAND s88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the same engine as WebAssembly (wasm/build.sh makes ui/s88engine.*), and the bridge on it, in node
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
+  add_test(NAME s88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/wasm.test.mjs)
+  add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
+endif()
 
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
@@ -110,10 +116,24 @@ juce_add_plugin(STELLATE88
   NEEDS_WEB_BROWSER TRUE
   FORMATS VST3 AU Standalone
   PRODUCT_NAME "STELLATE 88")
+# ui/ goes into the binary, but for the big audio (samples.wav, tables.wav: the library can be tens of MB), which
+# is copied into each bundle's Resources folder instead, and the browser-only engine (WebAssembly, the worklet).
 file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
+set(STELLATE88_BIG ${CMAKE_SOURCE_DIR}/ui/samples.wav ${CMAKE_SOURCE_DIR}/ui/tables.wav)
+list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend)\\.js$|/\\.[^/]*$")
 juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_UI})
 target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp)
 target_compile_definitions(STELLATE88 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 target_include_directories(STELLATE88 PRIVATE src/stellate88)
+
+# the big audio into Resources, for every bundle (the plugin reads it from there; BinaryData is the fallback)
+foreach(fmt VST3 AU Standalone)
+  if(TARGET STELLATE88_${fmt})
+    add_custom_command(TARGET STELLATE88_${fmt} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_${fmt}>/Resources "-DFILES=${STELLATE88_BIG}"
+              -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
+      VERBATIM)
+  endif()
+endforeach()

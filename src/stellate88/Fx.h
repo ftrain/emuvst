@@ -3,6 +3,7 @@
 // allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Model.h"
+#include <algorithm>
 #include <vector>
 
 namespace s88 {

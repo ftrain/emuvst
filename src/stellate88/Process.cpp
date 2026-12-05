@@ -164,7 +164,10 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     // the clock: the host's when it plays and we follow it, our own otherwise; the host's tempo whenever we have it
     const bool sync = host.valid && syncToHost.load(std::memory_order_relaxed);
     const bool follow_ = sync && host.playing;
-    bpm = sync ? std::clamp(host.bpm, 20.0, 400.0) : S.bpm;
+    // the song's tempo map leads the arrangement (SONG mode) unless the host sets the tempo
+    const double loopLen16 = double(S.loop[1] - S.loop[0]) * 16;
+    bpm = sync ? std::clamp(host.bpm, 20.0, 400.0)
+        : mode == 1 && playing && !S.tempo.empty() ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm;
     if (follow_) {
         if (!playing) { playing = true; pos16 = host.pos16; relocate(pos16); }
         else if (!hostWasPlaying || std::fabs(host.pos16 - expectedPos) > 0.05) { pos16 = host.pos16; relocate(pos16); } // a loop or a jump
