@@ -1,4 +1,4 @@
-// MULTI86: an imaginary 1986 groovebox as an instrument plugin. The sound is the JUCE-free engine
+// STELLATE 88: an imaginary 1986 groovebox as an instrument plugin. The sound is the JUCE-free engine
 // in this folder; the screen is the HTML in ui/, shown in a WebBrowserComponent and talking to the
 // engine through ui/bridge.js (see the protocol at the top of that file).
 #include "BinaryData.h"
@@ -43,9 +43,9 @@ juce::String mimeFor(const juce::String& path) {
 class Processor : public juce::AudioProcessor, private juce::Timer {
 public:
     Processor() : AudioProcessor(buses()) {
-        for (int i = 0; i < m86::numParams; ++i) {
+        for (int i = 0; i < s88::numParams; ++i) {
             char id[32], name[32];
-            const auto info = m86::paramInfo(i, id, name);
+            const auto info = s88::paramInfo(i, id, name);
             auto* p = new juce::AudioParameterFloat(juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float>(info.min, info.max, 1.f), info.def);
             params[size_t(i)] = p;
             addParameter(p);
@@ -63,7 +63,7 @@ public:
 
     static BusesProperties buses() {
         auto b = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
-        for (int t = 0; t < m86::numTracks; ++t) b = b.withOutput("Track " + juce::String(t + 1), juce::AudioChannelSet::stereo(), false);
+        for (int t = 0; t < s88::numTracks; ++t) b = b.withOutput("Track " + juce::String(t + 1), juce::AudioChannelSet::stereo(), false);
         return b;
     }
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
@@ -84,7 +84,7 @@ public:
         juce::ScopedNoDenormals noDenormals;
         auto& e = studio.engine();
         const int n = buffer.getNumSamples();
-        for (int i = 0; i < m86::numParams; ++i) { // host automation into the song
+        for (int i = 0; i < s88::numParams; ++i) { // host automation into the song
             const float v = params[size_t(i)]->get();
             if (!(std::abs(v - lastParam[size_t(i)]) < 1e-6f)) { lastParam[size_t(i)] = v; e.setParam(i, v); } // NaN at first: always set
         }
@@ -108,7 +108,7 @@ public:
         auto main = getBusBuffer(buffer, false, 0);
         float* outs[16] = {};
         bool anyTrack = false;
-        for (int t = 0; t < m86::numTracks; ++t) {
+        for (int t = 0; t < s88::numTracks; ++t) {
             if (t + 1 >= getBusCount(false) || !getBus(false, t + 1)->isEnabled()) continue;
             auto b = getBusBuffer(buffer, false, t + 1);
             if (b.getNumChannels() < 2) continue;
@@ -122,7 +122,7 @@ public:
     // ------------------------------------------------------------------ state
     void getStateInformation(juce::MemoryBlock& dest) override {
         const std::lock_guard<std::mutex> lock(studioLock);
-        juce::ValueTree state("multi86");
+        juce::ValueTree state("stellate88");
         state.setProperty("song", juce::String(studio.songJson(true)), nullptr);
         state.setProperty("follow", studio.engine().follow.load(), nullptr);
         state.setProperty("syncToHost", studio.engine().syncToHost.load(), nullptr);
@@ -158,10 +158,10 @@ public:
 
     void setStateInformation(const void* data, int size) override {
         const auto state = juce::ValueTree::readFromData(data, size_t(size));
-        if (!state.hasType("multi86")) return;
+        if (!state.hasType("stellate88")) return;
         const std::lock_guard<std::mutex> lock(studioLock);
         auto& bank = studio.bankForRestore();
-        bank.samples.erase(std::remove_if(bank.samples.begin(), bank.samples.end(), [](const m86::Sample& s) { return s.user; }), bank.samples.end());
+        bank.samples.erase(std::remove_if(bank.samples.begin(), bank.samples.end(), [](const s88::Sample& s) { return s.user; }), bank.samples.end());
         for (auto& s : bank.samples) s.slices.clear();
         for (const auto& v : state.getChildWithName("samples")) {
             std::vector<int> slices;
@@ -172,7 +172,7 @@ public:
                 continue;
             }
             const auto* pcm = v.getProperty("pcm").getBinaryData();
-            m86::Sample s;
+            s88::Sample s;
             s.name = v.getProperty("name").toString().toStdString();
             s.group = "U" + std::to_string(bank.samples.size());
             s.cat = "USER";
@@ -201,7 +201,7 @@ public:
     // ------------------------------------------------------------------ the rest
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return "MULTI86"; }
+    const juce::String getName() const override { return "STELLATE 88"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 6; }
@@ -211,20 +211,20 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
-    m86::Studio studio;
+    s88::Studio studio;
     std::mutex studioLock; // between the message thread and hosts that save or load state on other threads; never on the audio thread
     juce::Point<int> editorSize { screenW * 2, screenH * 2 };
 
 private:
     void timerCallback() override {
         const std::lock_guard<std::mutex> lock(studioLock);
-        for (int i = 0; i < m86::numParams; ++i) studio.paramFromHost(i, params[size_t(i)]->get());
+        for (int i = 0; i < s88::numParams; ++i) studio.paramFromHost(i, params[size_t(i)]->get());
         studio.idle();
     }
 
-    std::array<juce::AudioParameterFloat*, m86::numParams> params {};
-    std::array<float, m86::numParams> lastParam {};
-    std::array<m86::MidiEvent, 1024> midiEvents {};
+    std::array<juce::AudioParameterFloat*, s88::numParams> params {};
+    std::array<float, s88::numParams> lastParam {};
+    std::array<s88::MidiEvent, 1024> midiEvents {};
 };
 
 // =============================================================================== editor
@@ -268,12 +268,12 @@ private:
 #if JUCE_WINDOWS
             .withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
             .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2 {}.withUserDataFolder(
-                juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("MULTI86")))
+                juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("STELLATE 88")))
 #endif
             .withNativeIntegrationEnabled()
             .withKeepPageLoadedWhenBrowserIsHidden()
             .withResourceProvider([](const juce::String& url) { return resource(url); })
-            .withNativeFunction("m86", [this](const Args& a, Done done) { done(call(a)); });
+            .withNativeFunction("s88", [this](const Args& a, Done done) { done(call(a)); });
     }
 
     static std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url) {
@@ -319,7 +319,7 @@ private:
         const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
         auto I = [&](int k, int d = 0) { return a.size() > k && !a[k].isVoid() && !a[k].isUndefined() ? int(a[k]) : d; };
         auto D = [&](int k, double d = 0) { return a.size() > k && !a[k].isVoid() && !a[k].isUndefined() ? double(a[k]) : d; };
-        using C = m86::Command;
+        using C = s88::Command;
         if (cmd == "setSong") return st.setSong(a[1].toString().toStdString());
         if (cmd == "getSong") return juce::String(st.songJson(true));
         if (cmd == "status") return juce::String(st.statusJson(true));
@@ -340,12 +340,12 @@ private:
         }
         if (cmd == "fill") { st.command({ C::SetFill, int(bool(a[1])) }); return true; }
         if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(1)); st.command(c); return true; }
-        if (cmd == "select") { e.selected = juce::jlimit(0, m86::numTracks - 1, I(1)); return true; }
+        if (cmd == "select") { e.selected = juce::jlimit(0, s88::numTracks - 1, I(1)); return true; }
         if (cmd == "settings") {
             if (a.size() > 1 && a[1].isObject()) {
                 if (a[1].hasProperty("follow")) e.follow = bool(a[1]["follow"]);
                 if (a[1].hasProperty("syncToHost")) e.syncToHost = bool(a[1]["syncToHost"]);
-                if (a[1].hasProperty("selected")) e.selected = juce::jlimit(0, m86::numTracks - 1, int(a[1]["selected"]));
+                if (a[1].hasProperty("selected")) e.selected = juce::jlimit(0, s88::numTracks - 1, int(a[1]["selected"]));
             }
             auto* o = new juce::DynamicObject();
             o->setProperty("follow", e.follow.load());
@@ -408,7 +408,7 @@ private:
             const std::lock_guard<std::mutex> lock(proc.studioLock);
             s = proc.studio.statusJson(true);
         }
-        web.emitEventIfBrowserIsVisible("m86status", juce::var(juce::String(s)));
+        web.emitEventIfBrowserIsVisible("s88status", juce::var(juce::String(s)));
     }
 
     Processor& proc;

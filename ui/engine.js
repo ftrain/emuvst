@@ -1,9 +1,9 @@
-// MULTI86 prototype: the sound engine and sequencer in the browser (revision 4), on top of ui/model.js.
-// The same model and behaviour are the spec for the plugin's native engine (src/multi86).
-// Load ui/model.js first; this adds the audio parts to window.M86.
+// STELLATE 88 prototype: the sound engine and sequencer in the browser (revision 4), on top of ui/model.js.
+// The same model and behaviour are the spec for the plugin's native engine (src/stellate88).
+// Load ui/model.js first; this adds the audio parts to window.S88.
 (function () {
 'use strict';
-const M = window.M86;
+const M = window.S88;
 const clamp = M.clamp, env = M.env;
 const { W_NOISE, W_METAL, W_TABLE, DIV_STEPS, ECHO_BEATS, PH, lfoValue, vowelArc } = M._internal;
 

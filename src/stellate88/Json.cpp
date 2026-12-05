@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace m86 {
+namespace s88 {
 
 namespace {
 const Json nullJson;
@@ -215,4 +215,4 @@ void Json::write(std::string& out) const {
     }
 }
 
-} // namespace m86
+} // namespace s88

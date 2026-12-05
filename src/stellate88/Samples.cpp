@@ -4,7 +4,7 @@
 #include <cmath>
 #include <map>
 
-namespace m86 {
+namespace s88 {
 
 bool Bank::loadLibrary(const std::string& json, const uint8_t* bin, size_t size) {
     samples.clear();
@@ -137,4 +137,4 @@ int Bank::addSample(const float* src, size_t n, double rate, const std::string& 
     return int(samples.size()) - 1;
 }
 
-} // namespace m86
+} // namespace s88

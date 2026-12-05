@@ -1,4 +1,4 @@
-// The MULTI86's message-thread side: it owns the song (as JSON, the same document the screen
+// The STELLATE 88's message-thread side: it owns the song (as JSON, the same document the screen
 // edits), the sample bank and the Engine, and turns edits into Snapshots for the audio thread.
 // No JUCE here either, so tests can drive it headless.
 #pragma once
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 
 class Studio {
 public:
@@ -66,4 +66,4 @@ private:
     bool rsActive = false;
 };
 
-} // namespace m86
+} // namespace s88

@@ -1,13 +1,13 @@
-// Headless check of the MULTI86 engine: load the demo song and the sample library, play it in
+// Headless check of the STELLATE 88 engine: load the demo song and the sample library, play it in
 // PATTERN and SONG modes, and check the sound, the speech, chop, capture, MIDI and host sync.
-#include "../src/multi86/Studio.h"
+#include "../src/stellate88/Studio.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 
-using namespace m86;
+using namespace s88;
 
 namespace {
 int failures = 0;
@@ -64,7 +64,7 @@ void writeWav(const std::string& path, const std::vector<float>& s) {
 } // namespace
 
 int main() {
-    const std::string ui = M86_UI_DIR;
+    const std::string ui = S88_UI_DIR;
     const std::string meta = readFile(ui + "/samples.json"), bin = readFile(ui + "/samples.bin"), song = readFile(ui + "/demo_song.json");
     Studio studio;
     check(studio.loadLibrary(meta, reinterpret_cast<const uint8_t*>(bin.data()), bin.size()), "sample library loads");
@@ -101,7 +101,7 @@ int main() {
         } else {
             check(st.bar >= 4 && st.bar <= 6, "SONG mode: at bar 5 after 12 s");
         }
-        writeWav(m ? "multi86_song.wav" : "multi86_pattern.wav", r.wav);
+        writeWav(m ? "s88_song.wav" : "s88_pattern.wav", r.wav);
         r.wav.clear();
         studio.command({ Command::Stop });
         for (int b = 0; b < 200; ++b) r.block(e);
@@ -221,6 +221,6 @@ int main() {
         check(ok && j["tracks"].size() == 8 && j["name"].str() == "RIVER", "song JSON round-trips");
     }
 
-    std::printf("%s\n", failures ? "MULTI86 TEST FAILED" : "MULTI86 TEST PASSED");
+    std::printf("%s\n", failures ? "STELLATE 88 TEST FAILED" : "STELLATE 88 TEST PASSED");
     return failures ? 1 : 0;
 }

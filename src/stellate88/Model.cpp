@@ -5,7 +5,7 @@
 #include <cstring>
 #include <map>
 
-namespace m86 {
+namespace s88 {
 
 const float RATIOS[20] = { 0.25f, 0.5f, 0.75f, 1, 1.5f, 2, 2.5f, 3, 3.5f, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16 };
 
@@ -579,4 +579,4 @@ void paramToJson(Json& song, int i, float v) {
     fx->at(size_t(k - 1)).set("ret", num);
 }
 
-} // namespace m86
+} // namespace s88

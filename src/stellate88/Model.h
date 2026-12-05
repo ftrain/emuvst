@@ -1,4 +1,4 @@
-// MULTI86 song model and constant tables, as in the prototype's engine.js.
+// STELLATE 88 song model and constant tables, as in the prototype's engine.js.
 // Plain C++17, no JUCE: the same code runs headless, in the plugin and (later) in WebAssembly.
 #pragma once
 #include "Json.h"
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 constexpr double PI = 3.14159265358979323846;
 
 constexpr int numTracks = 8, numVoices = 8, numOps = 4, opPool = 128;
@@ -141,4 +141,4 @@ float paramFromJson(const Json& song, int i);
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 inline double noteHz(double n) { return 440.0 * std::pow(2.0, (n - 69) / 12); }
 
-} // namespace m86
+} // namespace s88

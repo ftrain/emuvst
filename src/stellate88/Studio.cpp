@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace m86 {
+namespace s88 {
 
 Studio::Studio() : eng(std::make_unique<Engine>()) {}
 Studio::~Studio() = default;
@@ -268,4 +268,4 @@ std::string Studio::statusJson(bool withTape) const {
     return o;
 }
 
-} // namespace m86
+} // namespace s88

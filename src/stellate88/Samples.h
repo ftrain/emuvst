@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 
 struct Sample {
     std::string name, group, cat;
@@ -42,4 +42,4 @@ struct Bank {
     static std::string labelFor(const std::string& base, int n); // "TAPE 3", up to 14 characters
 };
 
-} // namespace m86
+} // namespace s88

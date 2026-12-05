@@ -79,39 +79,39 @@ enable_testing()
 add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # =============================================================================
-# MULTI86: an imaginary 1986 groovebox (src/multi86, ui/)
+# STELLATE 88: an imaginary 1986 groovebox (src/stellate88, ui/)
 # =============================================================================
 # The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
-add_library(multi86_engine STATIC
-  src/multi86/Json.cpp src/multi86/Model.cpp src/multi86/Samples.cpp
-  src/multi86/Fx.cpp src/multi86/Engine.cpp src/multi86/Studio.cpp)
-target_compile_features(multi86_engine PUBLIC cxx_std_17)
+add_library(s88_engine STATIC
+  src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
+  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp)
+target_compile_features(s88_engine PUBLIC cxx_std_17)
 if(MSVC)
-  target_compile_options(multi86_engine PRIVATE /W4)
+  target_compile_options(s88_engine PRIVATE /W4)
 else()
-  target_compile_options(multi86_engine PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
+  target_compile_options(s88_engine PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
 endif()
 
-add_executable(multi86test tests/multi86test.cpp)
-target_link_libraries(multi86test PRIVATE multi86_engine)
-target_compile_definitions(multi86test PRIVATE M86_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
-add_test(NAME multi86test COMMAND multi86test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+add_executable(s88test tests/s88test.cpp)
+target_link_libraries(s88test PRIVATE s88_engine)
+target_compile_definitions(s88test PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88test COMMAND s88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
-juce_add_plugin(MULTI86
+juce_add_plugin(STELLATE88
   COMPANY_NAME emuvst
   PLUGIN_MANUFACTURER_CODE Emuv
-  PLUGIN_CODE M86a
+  PLUGIN_CODE S88a
   IS_SYNTH TRUE
   NEEDS_MIDI_INPUT TRUE
   NEEDS_WEB_BROWSER TRUE
   FORMATS VST3 AU Standalone
-  PRODUCT_NAME MULTI86)
-file(GLOB_RECURSE MULTI86_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
-juce_add_binary_data(MULTI86Data SOURCES ${MULTI86_UI})
-target_sources(MULTI86 PRIVATE src/multi86/Plugin.cpp)
-target_compile_definitions(MULTI86 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(MULTI86 PRIVATE multi86_engine MULTI86Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
+  PRODUCT_NAME "STELLATE 88")
+file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
+juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_UI})
+target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp)
+target_compile_definitions(STELLATE88 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
-target_include_directories(MULTI86 PRIVATE src/multi86)
+target_include_directories(STELLATE88 PRIVATE src/stellate88)

@@ -1,26 +1,26 @@
-// MULTI86 bridge: inside the plugin, window.M86 is backed by the native engine.
+// STELLATE 88 bridge: inside the plugin, window.S88 is backed by the native engine.
 //
 // ============================================================================ the protocol
 // Load order: model.js, then bridge.js (in the plugin) or engine.js (in a browser). Both define
-// window.M86 with the same names, so a screen written against engine.js runs in the plugin.
+// window.S88 with the same names, so a screen written against engine.js runs in the plugin.
 // bridge.js does nothing when window.__JUCE__ is missing.
 //
 // Differences a screen has to know about:
-//   * Await M86.ready before drawing: it resolves once the song, settings and samples are in.
-//   * The screen edits M86.song in place, as with engine.js, then calls M86.commit(). The whole
+//   * Await S88.ready before drawing: it resolves once the song, settings and samples are in.
+//   * The screen edits S88.song in place, as with engine.js, then calls S88.commit(). The whole
 //     song goes to the engine at most 20 times a second (the last edit always arrives).
 //     updateFx(k) and applyLevels() are commits too.
 //   * The engine sometimes changes the song itself: notes recorded while playing, slicesToKit,
-//     host automation of the 68 parameters. Recorded notes and slicesToKit replace M86.song with
-//     a fresh copy (M86.onSongChanged(song) is called, then M86.onRecord() as with engine.js);
-//     automated parameters are written into the current M86.song in place.
+//     host automation of the 68 parameters. Recorded notes and slicesToKit replace S88.song with
+//     a fresh copy (S88.onSongChanged(song) is called, then S88.onRecord() as with engine.js);
+//     automated parameters are written into the current S88.song in place.
 //   * Calls that return something in engine.js return a Promise here: noteOn (voice index),
 //     grabTape (sample index), chop (slices), importSample (sample index), getSample.
-//   * M86.transport.mode / rec / metro / quant can be set as in engine.js (setters send them);
+//   * S88.transport.mode / rec / metro / quant can be set as in engine.js (setters send them);
 //     playing, posSteps and bar are read-only and come from the engine.
-//   * M86.fill and M86.modWheel are setters too.
+//   * S88.fill and S88.modWheel are setters too.
 //
-// Native function (one, named "m86"; first argument the command, the rest its arguments):
+// Native function (one, named "s88"; first argument the command, the rest its arguments):
 //   setSong(json) -> bool          getSong() -> json (with the patterns playing now)
 //   status() -> status json        play()  stop()  allOff()  allOffSoft()
 //   noteOn(t, note, vel)  noteOff(t, note)  liveNoteOn(t, note, vel)  liveNoteOff(t, note)
@@ -33,19 +33,19 @@
 //   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices}]
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
 //
-// Event from native, about 30 times a second: "m86status", a JSON string:
+// Event from native, about 30 times a second: "s88status", a JSON string:
 //   { meters: [9] (tracks, then master; peak, decaying), activity: [8][8] (voice levels),
 //     pool: [8] (oscillators in use, of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm},
 //     fill, playStep: [8], cur: [8] (pattern playing), queued: [8] (-1 or the pattern waiting for the bar),
 //     speechNow: {k, word, f1, f2, t}, resample: 0 idle | 1 waiting for the bar | 2 recording,
 //     samplesVersion, songVersion, params: [68] (per track LEVEL PAN CUTOFF RES AGE SENDA SENDB SENDC,
 //     then master and returns A-C), tape: [256] (peaks of the last 30 s, oldest first), tapeSecs }
-// The bridge applies all of it to M86 (meters, activity, pool, transport, speechNow, singer,
+// The bridge applies all of it to S88 (meters, activity, pool, transport, speechNow, singer,
 // song.tracks[t].playStep and .cur, trackState[t].queued, rec, tape) and then calls
-// M86.onStatus(status) if the screen set it.
+// S88.onStatus(status) if the screen set it.
 //
-// Plugin settings: M86.settings({follow: true}) etc. FOLLOW (on by default) sends notes on MIDI
-// channels no track claims to the selected track; call M86.select(t) when the screen's track
+// Plugin settings: S88.settings({follow: true}) etc. FOLLOW (on by default) sends notes on MIDI
+// channels no track claims to the selected track; call S88.select(t) when the screen's track
 // changes. syncToHost (on) follows the host's tempo and transport while the host plays.
 //
 // The editor window is 680x400 logical pixels times a scale (1, 1.5, 2 ...); scale the page with
@@ -54,7 +54,7 @@
 (function () {
 'use strict';
 if (!window.__JUCE__ || !window.__JUCE__.backend) return;
-const M = window.M86;
+const M = window.S88;
 const backend = window.__JUCE__.backend;
 M.plugin = true;
 
@@ -68,7 +68,7 @@ backend.addEventListener('__juce__complete', ({ promiseId, result }) => {
 const call = (cmd, ...args) => new Promise(resolve => {
   const id = nextId++;
   calls.set(id, resolve);
-  backend.emitEvent('__juce__invoke', { name: 'm86', params: [cmd, ...args], resultId: id });
+  backend.emitEvent('__juce__invoke', { name: 's88', params: [cmd, ...args], resultId: id });
 });
 M.call = call;
 
@@ -125,7 +125,7 @@ function applyParams(p) { // host automation, written into the song in place
   for (let k = 0; k < 3; ++k) if (s.fx && s.fx[k] && s.fx[k].ret !== p[65 + k]) s.fx[k].ret = p[65 + k];
 }
 
-backend.addEventListener('m86status', raw => {
+backend.addEventListener('s88status', raw => {
   const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
   M.status = st;
   M.meters.set(st.meters);

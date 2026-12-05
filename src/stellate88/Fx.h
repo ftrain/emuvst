@@ -1,11 +1,11 @@
-// DSP-86: the three effect slots every track sends to, and the master limiter.
+// DSP-88: the three effect slots every track sends to, and the master limiter.
 // Native equivalents of the WebAudio graphs in engine.js's buildFx(). All memory is
 // allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Model.h"
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 
 struct Biquad {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1[2] = { 0, 0 }, z2[2] = { 0, 0 };
@@ -83,4 +83,4 @@ private:
     double att = 0, rel = 0, gr = 0;
 };
 
-} // namespace m86
+} // namespace s88

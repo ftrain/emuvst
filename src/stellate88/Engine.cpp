@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace m86 {
+namespace s88 {
 
 namespace {
 constexpr int CTL = 16;            // control rate: envelopes, LFOs and routes run every 16 samples
@@ -1301,4 +1301,4 @@ void Engine::tapeEnvelope(float* out, int cols) const { // peaks of the tape, ol
     }
 }
 
-} // namespace m86
+} // namespace s88

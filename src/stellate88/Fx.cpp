@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace m86 {
+namespace s88 {
 
 namespace {
 inline float fastTanh(float x) { // Pade approximation, exact enough for a drive stage
@@ -307,4 +307,4 @@ void Limiter::process(float* L, float* R, int n) {
     }
 }
 
-} // namespace m86
+} // namespace s88

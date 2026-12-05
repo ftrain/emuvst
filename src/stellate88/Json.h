@@ -1,11 +1,11 @@
-// A small JSON document model for the MULTI86 song: parse, edit, write.
+// A small JSON document model for the STELLATE 88 song: parse, edit, write.
 // Objects keep their key order, so a song round-trips unchanged.
 #pragma once
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 
 class Json {
 public:
@@ -65,4 +65,4 @@ private:
     Object obj_;
 };
 
-} // namespace m86
+} // namespace s88

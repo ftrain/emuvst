@@ -94,14 +94,14 @@ one CPU core.
 
 Not emulated: MIDI out, and the disk drive, so apps can't save or load files.
 
-## MULTI86
+## STELLATE 88
 
-MULTI86 is a second plugin in this repository: a groovebox from 1986 that never
-existed. It has eight ISD-86 sound chips, one per track. Each chip plays 8
+STELLATE 88 is a second plugin in this repository: a groovebox from 1986 that never
+existed. It has eight ISD-88 sound chips, one per track. Each chip plays 8
 voices of 4 operators: oscillators, samples, or a formant voice that sings the
 track's lyric word by word, arranged by 8 FM algorithms. Each voice has a
 filter with drive and grit, an AGE control, two LFOs and a 6-route mod matrix.
-A DSP-86 has three effect slots that every track sends to: HALL, PLATE, ROOM,
+A DSP-88 has three effect slots that every track sends to: HALL, PLATE, ROOM,
 GATED, ECHO, PING-PONG, ENSEMBLE, FLANGER, PHASER, CRUSHER and DRIVE. A step
 sequencer plays a pattern on each track, with its own length and time
 division, probability, conditions, ratchets, offsets, groove, humanise and an
@@ -110,7 +110,7 @@ them. You can resample the master or one track, grab the last 30 seconds from
 a tape loop, chop a sample into slices and play the slices as a kit, and
 import your own sounds.
 
-It has no emulated CPU and no C64. The engine (`src/multi86/`) is plain C++17
+It has no emulated CPU and no C64. The engine (`src/stellate88/`) is plain C++17
 with no JUCE in it. It is a port of the JavaScript prototype engine, and it
 loads the prototype's song format. The screen is HTML (`ui/`) shown in the
 plugin window. `ui/bridge.js` connects the screen to the engine and documents
@@ -120,39 +120,39 @@ the protocol between them.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target MULTI86_VST3 MULTI86_AU MULTI86_Standalone
-cmake --build build --target multi86test && ctest --test-dir build
+cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
+cmake --build build --target s88test && ctest --test-dir build
 ```
 
-The plugins end up in `build/MULTI86_artefacts/Release/`. Copy them to
+The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 `~/Library/Audio/Plug-Ins/VST3` or `.../Components` on macOS. Everything in
 `ui/` is built into the plugin, so changing the screen means rebuilding.
-`multi86test` plays the demo song for 12 seconds in each mode. It checks the
+`s88test` plays the demo song for 12 seconds in each mode. It checks the
 sound, speech, chop, capture, MIDI routing, recording and host sync, and
 prints the CPU time. On an M1 Ultra the demo song uses about 5% of one core
 with all eight tracks playing at once.
 
 ### Use it in Ableton Live
 
-- Put MULTI86 on a MIDI track. Its own sequencer follows Live's tempo and
+- Put STELLATE 88 on a MIDI track. Its own sequencer follows Live's tempo and
   transport. In SONG mode it follows Live's bar position. In PATTERN mode the
   patterns line up with Live's bars. When Live is stopped, the PLAY button on
   the screen runs the sequencer on its own. Turn off SYNC TO HOST if you don't
-  want MULTI86 to follow Live.
+  want STELLATE 88 to follow Live.
 - Each track listens on its own MIDI channel, 1 to 8 in the demo song. With
   FOLLOW on (the default), notes on a channel that no track listens on go to
-  the track that's selected on the screen. So the MIDI track that MULTI86 sits
+  the track that's selected on the screen. So the MIDI track that STELLATE 88 sits
   on plays whichever part you're editing.
 - To play a part from another MIDI track, set that track's "MIDI To" to the
-  MULTI86 track and pick the part's channel underneath.
-- MULTI86 handles note on and off, velocity, pitch bend (±2 semitones), the
+  STELLATE 88 track and pick the part's channel underneath.
+- STELLATE 88 handles note on and off, velocity, pitch bend (±2 semitones), the
   mod wheel (the MOD WHEEL source in the mod matrix), sustain (CC64) and all
   notes off (CC123). On a drum track, C1 plays the first pad and the next seven
   notes play the others.
 - If the internal sequencer is recording (REC), notes you play are written
   into the pattern.
 - To mix the parts separately, create audio tracks, set their "Audio From" to
-  the MULTI86 track, and pick "Track 1" to "Track 8" in the menu below. Those
+  the STELLATE 88 track, and pick "Track 1" to "Track 8" in the menu below. Those
   outputs are dry: they come before the effects. Every part still feeds the
   effect sends and the main output.
 - Each part's LEVEL, PAN, CUTOFF, RESONANCE, AGE and SEND A, B and C, plus the
@@ -175,7 +175,7 @@ The screen's pixel font is [Silkscreen](https://github.com/googlefonts/silkscree
 
 This repository's code is MIT-licensed. A built EmuVST also contains JUCE
 (AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
-a whole is covered by AGPLv3. A built MULTI86 contains JUCE but not reSID; its
+a whole is covered by AGPLv3. A built STELLATE 88 contains JUCE but not reSID; its
 samples are CC0 and its font is under the SIL Open Font License.
 
 A built EmuVST also embeds the Commodore 64 ROMs (still under copyright) and

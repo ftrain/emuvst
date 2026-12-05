@@ -1,5 +1,5 @@
-// The MULTI86 sound engine: eight ISD-86 chips (8 voices x 4 operators each), the
-// sequencer, the DSP-86 effects, the master, and capture (tape, resample).
+// The STELLATE 88 sound engine: eight ISD-88 chips (8 voices x 4 operators each), the
+// sequencer, the DSP-88 effects, the master, and capture (tape, resample).
 //
 // Threads: the message thread builds Snapshots (song + sample bank) and hands them over with
 // setSnapshot(); the audio thread picks them up at the start of a block and passes the old ones
@@ -15,7 +15,7 @@
 #include <mutex>
 #include <vector>
 
-namespace m86 {
+namespace s88 {
 
 struct Snapshot {
     Song song;
@@ -216,4 +216,4 @@ private:
     mutable std::mutex statusMutex; // between readers only; the audio thread never takes it
 };
 
-} // namespace m86
+} // namespace s88

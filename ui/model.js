@@ -1,10 +1,10 @@
-// MULTI86 model: the tables, patch and song constructors, sample metadata, speech rules and
+// STELLATE 88 model: the tables, patch and song constructors, sample metadata, speech rules and
 // other pure helpers from the prototype's engine.js, with no audio. Loaded first by the browser
 // prototype (ui/engine.js adds the sound engine on top) and by the plugin's screen (ui/bridge.js
-// adds the bridge to the native engine on top). Defines window.M86.
+// adds the bridge to the native engine on top). Defines window.S88.
 (function () {
 'use strict';
-const M = window.M86 = window.M86 || {};
+const M = window.S88 = window.S88 || {};
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 M.clamp = clamp;
 

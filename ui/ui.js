@@ -1,8 +1,8 @@
-// MULTI86 system software: the screen. Runs on window.M86, from engine.js in a
+// STELLATE 88 system software: the screen. Runs on window.S88, from engine.js in a
 // browser or from bridge.js inside the plugin. 680 x 400, 16 colours of 4,096.
 (function () {
 'use strict';
-const M = window.M86;
+const M = window.S88;
 const W = 680, H = 400;
 const cv = document.getElementById('scr');
 const g = cv.getContext('2d', { willReadFrequently: true });
@@ -220,7 +220,7 @@ function menuBar() {
   fill(0, 0, W, 13, C.WHITE); fill(0, 13, W, 1, C.BLACK);
   // logo: eight bars in the track colours
   for (let i = 0; i < 8; ++i) fill(5 + i * 2, 3, 2, 7, tcol(i));
-  text(24, 3, 'MULTI86', C.BLACK);
+  text(24, 3, 'STELLATE 88', C.BLACK);
   let x = 82;
   VIEWS.forEach((v, i) => {
     const w = tw(v) + 14, on = UI.view === i, hv = over(x, 0, w, 13);
@@ -328,7 +328,7 @@ function keyHit(id, x, y, w, h, n) {
 function statusBar() {
   fill(0, 388, W, 12, C.WHITE); fill(0, 388, W, 1, C.BLACK);
   const fresh = performance.now() - toast.t < 3500;
-  const s = fresh ? toast.text : (hover && hover.help) || (loading() ? 'LOADING SAMPLES…' : 'MULTI86 · CLICK ANYTHING · DOUBLE-CLICK A VALUE TO RESET IT');
+  const s = fresh ? toast.text : (hover && hover.help) || (loading() ? 'LOADING SAMPLES…' : 'STELLATE 88 · CLICK ANYTHING · DOUBLE-CLICK A VALUE TO RESET IT');
   text(5, 391, fit(s, W - 90), fresh ? C.RED : C.BLACK);
   const m = M.meters[8]; text(W - 82, 391, 'OUT');
   for (let i = 0; i < 16; ++i) fill(W - 60 + i * 3.5, 391, 2.5, 7, i / 16 < m * 1.1 ? (i > 13 ? C.RED : i > 10 ? C.YELLOW : C.GREEN) : C.LIGHT);
@@ -1011,6 +1011,6 @@ function boot() {
 // open a screen by name: #song, #pattern, #sound, #mod, #sample, #speech, #mix, #perform
 const fromHash = () => { const m = /^#([a-z]+)(\d)?$/i.exec(location.hash || ''); if (!m) return; const i = VIEWS.indexOf(m[1].toUpperCase()); if (i >= 0) UI.view = i; if (m[2]) UI.track = clamp(+m[2] - 1, 0, 7); };
 if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
-window.MULTI86_UI = { UI, boot, VIEWS };
+window.STELLATE88_UI = { UI, boot, VIEWS };
 boot();
 })();
