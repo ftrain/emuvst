@@ -148,7 +148,7 @@ D.groupOf = op => { const gs = D.sampleGroups(); if (op == null) return null; co
   const s = M.samples[v | 0]; if (!s) return null; return gs.find(g => g.idx.includes(v | 0)) || null; };
 D.sampleLabel = op => { const g = D.groupOf(op); return g ? g.group : (typeof (op && op.sample) === 'string' ? op.sample : 'NONE'); };
 D.sampleValue = g => g.user ? g.first : g.group; // what a SAMPLE operator stores: the group's name (a user sample: its index)
-D.keyRange = g => g.zones > 1 || g.lo !== g.hi ? M.noteName(g.lo) + '–' + M.noteName(g.hi) : M.noteName(g.lo);
+D.keyRange = g => g.lo <= 0 && g.hi >= 127 ? 'EVERY KEY' : g.zones > 1 || g.lo !== g.hi ? M.noteName(g.lo) + '–' + M.noteName(g.hi) : M.noteName(g.lo);
 
 // ======================================================================= op / patch helpers
 D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };

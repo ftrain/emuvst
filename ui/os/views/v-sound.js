@@ -79,9 +79,9 @@ function opColumn(pt, k, x, y, w, h, A) {
   K.button('op.copy' + k, x + w - 22, y + 3, 19, 14, { icon: 'dup', tip: 'Copy this operator to the next one', click: () => { pt.ops[(k + 1) % 4] = V.clone(op); K.say('Copied ' + OPN[k] + ' to ' + OPN[(k + 1) % 4]); }, flat: true });
   // the nine kinds, as icons
   const types = D.OPTYPES, tw = (w - 8) / types.length;
-  types.forEach((ty, i) => K.button('op' + k + '.type' + i, x + 4 + i * tw, y + 22, tw - 2, 20, { icon: 'o' + ty, on: t === ty, col: 'op' + ty, ink: 'ink', tip: D.OPTYPE_TIP[ty] || ty,
+  types.forEach((ty, i) => K.button('op' + k + '.type' + i, x + 4 + i * tw, y + 22, tw - 2, 22, { icon: G.hasIcon('T_' + ty) ? 'T_' + ty : 'o' + ty, iconSize: 16, on: t === ty, col: 'ink', ink: 'white', inkOff: 'ink', face: 'g13', tip: D.OPTYPE_TIP[ty] || ty,
     click: () => { setType(op, ty); U.op = k; } }));
-  const cy = y + 48, g = (row, half) => ({ x: x + 6 + (half === 1 ? (w - 12) / 2 + 3 : 0), y: cy + row * 22, w: half != null ? (w - 12) / 2 - 3 : w - 12, h: 18 });
+  const cy = y + 50, g = (row, half) => ({ x: x + 6 + (half === 1 ? (w - 12) / 2 + 3 : 0), y: cy + row * 22, w: half != null ? (w - 12) / 2 - 3 : w - 12, h: 18 });
   const F = (id, cell, o) => K.field('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, o);
   const S = (id, cell, o) => K.slider('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, Object.assign({ vw: 30 }, o));
   const Pk = (id, cell, o) => K.pick('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, o);

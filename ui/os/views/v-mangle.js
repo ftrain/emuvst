@@ -80,7 +80,7 @@ function presetItems(tr) {
 }
 function preview(tr, x, y, w, h) {
   const p = V.pattern(), notes = L.localBake(M.song, U.track, tr.cur) || [];
-  K.label('mg.pv', x, y + 6, w, 'WHAT THE CHAIN MAKES OF ' + p.name + ' (A SKETCH: THE ENGINE HAS THE LAST WORD)', 'g4', 'small');
+  K.label('mg.pv', x, y + 6, w, p.name + ' AFTER THE MANGLES', 'g4', 'small');
   const gy = y + 14, gh = h - 16; G.well(x, gy, w, gh, 'well');
   const sw = w / p.len;
   for (let s = 0; s <= p.len; ++s) G.fill(x + s * sw, gy, 1, gh, s % 4 ? 'wellLine' : 'wellLine2');

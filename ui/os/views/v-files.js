@@ -60,33 +60,50 @@ function newSong(c) {
 }
 
 // ======================================================================= the disk box
-function floppy(x, y, w, h, name, sub, col, img, hv) {
-  if (img) { G.image(img, x, y, w, h); if (hv) G.frame(x - 2, y - 2, w + 4, h + 4, 'amber', 2); return; }
-  G.fill(x, y, w, h, 'g2'); G.frame(x, y, w, h, hv ? 'amber' : 'black');
-  G.fill(x + w * 0.25, y, w * 0.5, h * 0.3, 'g10'); G.fill(x + w * 0.55, y + 4, w * 0.1, h * 0.3 - 8, 'g2');
-  G.fill(x + 6, y + h * 0.42, w - 12, h * 0.55, 'paper'); G.fill(x + 6, y + h * 0.42, w - 12, 5, col);
-  K.elide('fl.fn:' + name, x + 10, y + h * 0.42 + 16, w - 20, name, 'ink');
-  K.elide('fl.fs:' + name + sub, x + 10, y + h * 0.42 + 30, w - 20, sub, 'g4', 'small');
-  G.fill(x + 3, y + h - 7, 4, 4, 'black');
+function floppy(x, y, w, h, name, sub, col, img) {
+  if (img) { G.image(img, x, y, w, h); return; }
+  // a disk drawn the same way as the exported picture: the shutter with its window, the label
+  G.fill(x, y, w, h, 'black'); G.fill(x + 1, y + 1, w - 2, h - 2, 'g2');
+  const sx = x + w * 0.27, sw = w * 0.57, sh = h * 0.34;
+  G.dither(x + w * 0.11, y + 1, w * 0.73, sh + 2, 'black', 'g2');
+  G.fill(sx, y + 1, sw, sh, 'g10'); G.fill(sx, y + 1, sw, 1, 'white'); G.fill(sx + sw * 0.58, y + 5, sw * 0.22, sh - 10, 'black');
+  G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, h * 0.6, 'paper'); G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, 3, col);
+  K.elide('fl.fn:' + name, x + w * 0.12 + 4, y + h * 0.39 + 12, w * 0.76 - 8, name, 'ink', 'small');
+  K.elide('fl.fs:' + name + sub, x + w * 0.12 + 4, y + h * 0.39 + 22, w * 0.76 - 8, sub, 'g5', 'small');
 }
 function diskBox(c) {
   const saved = songList || [], idx = L.loadSongIndex();
   const items = saved.map(s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })).concat(idx.map(t => ({ kind: 'demo', name: t.name, file: t.file, sub: 'DEMO' })));
-  G.fill(c.x + 6, c.y, c.w - 12, c.h - 6, 'g3'); G.frame(c.x + 6, c.y, c.w - 12, c.h - 6, 'black');
-  K.label('fl.box', c.x + 16, c.y + 12, 400, loadingList && !songList ? 'READING THE DISKS…' : 'THE DISK BOX · ' + saved.length + ' SAVED · ' + idx.length + ' DEMOS', 'g11', 'small');
-  const fw = 120, fh = 120, gap = 16, cols = Math.floor((c.w - 32) / (fw + gap));
+  const bx = c.x + 6, by = c.y, bw = c.w - 12, bh = c.h - 6;
+  // the box: a dark wooden-ish tray seen from the front, its rows of disks standing up
+  G.fill(bx, by, bw, bh, 'g2'); G.frame(bx, by, bw, bh, 'black'); G.fill(bx + 1, by + 1, bw - 2, 1, 'g4');
+  K.label('fl.box', bx + 10, by + 12, 400, loadingList && !songList ? 'READING THE DISKS…' : 'THE DISK BOX · ' + saved.length + ' SAVED · ' + idx.length + ' DEMOS', 'g11', 'small');
+  const fw = 104, fh = 108, gap = 10, lip = 30, cols = Math.floor((bw - 24 + gap) / (fw + gap)), rowH = fh - 22 + lip + 10;
   const sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
-  const rows = Math.ceil(items.length / cols), vis = Math.floor((c.h - 40) / (fh + gap + 14));
+  const rows = Math.ceil(items.length / cols), vis = Math.max(1, Math.floor((bh - 30) / rowH));
   sc.v = clamp(sc.v, 0, Math.max(0, rows - vis));
-  K.region(c.x + 6, c.y, c.w - 12, c.h - 6, { id: 'fl.boxbg', tip: 'Scroll for more disks', wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
-  items.slice(sc.v * cols, (sc.v + vis) * cols).forEach((it, k) => {
-    const i = sc.v * cols + k, x = c.x + 22 + (k % cols) * (fw + gap), y = c.y + 26 + Math.floor(k / cols) * (fh + gap + 14), hv = K.isHover('fl.disk' + i);
-    floppy(x, y, fw, fh, it.name, it.sub, it.kind === 'demo' ? 't3' : 't0', it.png ? imageOf(it.png) : null, hv);
-    K.elide('fl.dn' + i, x, y + fh + 9, fw, it.name, 'g12', 'small', 'center');
-    K.region(x, y, fw, fh, { id: 'fl.disk' + i, cursor: 'finger', tip: (it.kind === 'demo' ? 'Demo: ' : 'Saved: ') + it.name + '. Click to open it', click: () => openItem(it), wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
-    if (it.kind === 'saved' && hv) K.button('fl.ddel' + i, x + fw - 22, y + 4, 18, 16, { icon: 'trash', flat: true, tip: 'Throw this disk away', click: () => K.confirm('DELETE ' + it.name, 'Delete the saved song ' + it.name + '?', 'DELETE', () => L.api('deleteSong', it.name).then(refresh)) });
-  });
-  if (!items.length && songList) K.label('fl.nodisk', c.x + 22, c.y + 60, 400, 'No disks yet: save a song (the disk icon, top right).', 'g11');
+  K.region(bx, by, bw, bh, { id: 'fl.boxbg', tip: 'Scroll for more disks', wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
+  const x0 = bx + (bw - (cols * (fw + gap) - gap)) / 2;
+  for (let rI = 0; rI < vis; ++rI) {
+    const ry = by + 26 + rI * rowH, row = items.slice((sc.v + rI) * cols, (sc.v + rI + 1) * cols);
+    if (!row.length) break;
+    G.fill(bx + 8, ry - 4, bw - 16, fh - 18, 'g1'); // the compartment's back wall
+    row.forEach((it, k) => {
+      const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap), hv = K.isHover('fl.disk' + i), y = ry + (hv ? -8 : 0);
+      floppy(x, y, fw, fh, it.name, it.sub, it.kind === 'demo' ? 't3' : 't0', it.png ? imageOf(it.png) : null);
+      K.region(x, ry - 8, fw, fh - 22 + 8, { id: 'fl.disk' + i, cursor: 'finger', tip: (it.kind === 'demo' ? 'Demo: ' : 'Saved: ') + it.name + '. Click to open it', click: () => openItem(it), wheel: d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); } });
+    });
+    // the front lip, with each disk's name on an index tab
+    const ly = ry + fh - 22;
+    G.fill(bx + 4, ly, bw - 8, lip, 'g3'); G.fill(bx + 4, ly, bw - 8, 1, 'g6'); G.fill(bx + 4, ly + lip - 1, bw - 8, 1, 'black');
+    row.forEach((it, k) => {
+      const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap);
+      G.fill(x + 6, ly + 6, fw - 12, 18, 'paper'); G.fill(x + 6, ly + 6, 3, 18, it.kind === 'demo' ? 't3' : 't0');
+      K.elide('fl.dn' + i, x + 12, ly + 15, fw - 20, it.name, 'ink', 'small');
+      if (it.kind === 'saved' && K.isHover('fl.disk' + i)) K.button('fl.ddel' + i, x + fw - 22, ry - 4, 18, 16, { icon: 'trash', flat: true, tip: 'Throw this disk away', click: () => K.confirm('DELETE ' + it.name, 'Delete the saved song ' + it.name + '?', 'DELETE', () => L.api('deleteSong', it.name).then(refresh)) });
+    });
+  }
+  if (!items.length && songList) K.label('fl.nodisk', bx + 16, by + 60, 400, 'No disks yet: save a song (the disk icon, top right).', 'g11');
 }
 function openItem(it) {
   const go = async () => {

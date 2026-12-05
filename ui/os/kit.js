@@ -210,9 +210,10 @@ K.pick = (id, x, y, w, h, o) => {
   G.frame(bx - 1, y - 1, bw + 2, h + 2, hv || open ? 'ink' : 'g5');
   let tx = bx + 5;
   if (it && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
-  let lf = 'ui'; if (o.short && G.tw(lab, 'ui') > bx + bw - 14 - tx) { lab = G.tw(lab, 'small') <= bx + bw - 14 - tx ? lab : o.short(v); lf = 'small'; }
-  K.label(id, tx, y + h / 2, bx + bw - 14 - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
-  G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
+  const narrow = bw < 60, room = bx + bw - (narrow ? 3 : 14) - tx;
+  let lf = 'ui'; if (o.short && G.tw(lab, 'ui') > room) { lab = G.tw(lab, 'small') <= room ? lab : o.short(v); lf = 'small'; }
+  K.label(id, tx, y + h / 2, bx + bw - (narrow ? 3 : 14) - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
+  if (!narrow) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
   const set = i => { if (i !== o.get()) o.set(i); };
   return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || o.label, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length,
     down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols); },
@@ -420,7 +421,7 @@ K.drawDialog = () => {
   const d = K.dialog; if (!d) return;
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
-  const w = 420, lines = d.text ? G.wrap(d.text, w - 32) : [], h = 40 + lines.length * 15 + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = (G.H - h) / 2 - 40;
+  const w = d.w || 420, lines = d.text ? G.wrap(d.text, w - 32) : [], h = 40 + lines.length * 15 + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = (G.H - h) / 2 - 40;
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
   lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * 15, r.w - 12, l, 'ink'));

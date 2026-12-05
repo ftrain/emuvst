@@ -86,6 +86,30 @@ const I = G.ICONS = {
   oDRUM: ['............', '..########..', '.#........#.', '##........##', '#.########.#', '#..........#', '#.#.#..#.#.#', '#.#.#..#.#.#', '#..........#', '.##########.', '............', '............'],
 };
 for (const k in I) I[k] = I[k].map(r => r.slice(0, 12).padEnd(12, '.'));
+
+// ======================================================================= the operator kinds at 16 x 16: one clear picture each
+// (wave pictures are plotted, so they are true curves on the pixel grid)
+const plot16 = (rows, fn, y0, h, x0 = 0, x1 = 15) => {
+  const set = (x, y) => { if (y >= 0 && y < 16) rows[y] = rows[y].slice(0, x) + '#' + rows[y].slice(x + 1); };
+  let prev = null;
+  for (let x = x0; x <= x1; ++x) {
+    const y = Math.round(y0 + (1 - fn((x - x0) / (x1 - x0 + 1))) * (h - 1) / 2);
+    if (prev == null) set(x, y); else for (let yy = Math.min(prev, y); yy <= Math.max(prev, y); ++yy) if (yy !== prev || yy === y) set(x, yy);
+    prev = y;
+  }
+};
+const blank16 = () => Array.from({ length: 16 }, () => '.'.repeat(16));
+const sine = p => Math.sin(p * 2 * Math.PI);
+I.T_OSC = (() => { const r = blank16(); plot16(r, sine, 2, 12); return r; })();
+I.T_FM = (() => { const r = blank16(); plot16(r, sine, 0, 5, 4, 11); r[6] = '.......#........'; r[7] = '.....#####......'; r[8] = '......###.......'; plot16(r, sine, 9, 7); return r; })();
+I.T_TABLE = (() => { const r = blank16(); plot16(r, sine, 0, 6, 6, 15); plot16(r, p => Math.sin(p * 2 * Math.PI) * 0.6 + Math.sin(p * 6 * Math.PI) * 0.4, 5, 6, 3, 12); plot16(r, p => (p < 0.5 ? 1 : -1) * 0.9, 10, 6, 0, 9); return r; })();
+I.T_PD = (() => { const r = blank16(); plot16(r, p => Math.sin(2 * Math.PI * (p < 0.15 ? p / 0.15 * 0.25 : 0.25 + (p - 0.15) / 0.85 * 0.75)), 2, 12); return r; })();
+I.T_PLUCK = ['................', '##............##', '##............##', '..#..........#..', '...#........#...', '....#......#....', '.....#....#.....', '......#..#......', '.......##.......', '......####......', '.....######.....', '.....######.....', '......####......', '.......##.......', '................', '................'];
+I.T_SAMPLE = ['................', '##............##', '#..............#', '#......#.......#', '#......#..#....#', '#...#..##.#....#', '#...#.###.##...#', '#.#############.', '#...#.###.##...#', '#...#..##.#....#', '#......#..#....#', '#......#.......#', '#..............#', '##............##', '................', '................'];
+I.T_VOICE = ['.....#####......', '....#.....#.....', '...#.......#....', '...#.........#..', '...#..##......#.', '...#..........#.', '...#.........#..', '....#......###..', '....#.....#.....', '....#.....###...', '....#......#....', '....#.....#.....', '.....#...#......', '......###.......', '................', '................'];
+I.T_DRUM = ['................', '...##########...', '.##..........##.', '#..............#', '.##..........##.', '#.###########.#.', '#..#.......#...#', '#...#.....#....#', '#....#...#.....#', '#.....#.#......#', '#......#.......#', '#.....#.#......#', '.##..#...#...##.', '...##########...', '................', '................'];
+I.T_OFF = ['................', '....########....', '...#........#...', '..#..........#..', '..#..##..##..#..', '..#..##..##..#..', '..#..........#..', '..#..........#..', '..#....##....#..', '..#...####...#..', '..#..........#..', '...#........#...', '....########....', '................', '................', '................'];
+
 G.iconCache = {};
 // an icon at (x, y), size 12 or 24 (or any whole multiple of the 12 grid)
 G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
@@ -93,7 +117,7 @@ G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
   if (!bm) { // unknown: a small box, so nothing is ever invisible
     G.frame(x + size / 4, y + size / 4, size / 2, size / 2, ink); return;
   }
-  const px = size / 12, a = acc || ink;
+  const n = bm.length, px = size / n, a = acc || ink;
   const key = name + ink + a + size + '@' + G.S;
   let c = G.iconCache[key];
   if (c === undefined) {
@@ -102,14 +126,14 @@ G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
       const d = Math.round(size * G.S), cv = document.createElement('canvas'); cv.width = cv.height = d;
       const x2 = cv.getContext('2d');
       if (x2 && x2.fillRect) {
-        bm.forEach((row, j) => { for (let i = 0; i < 12; ++i) { const ch = row[i]; if (ch === '.') continue; x2.fillStyle = G.col(ch === '+' ? a : ink); const x0 = Math.round(i * px * G.S), y0 = Math.round(j * px * G.S); x2.fillRect(x0, y0, Math.round((i + 1) * px * G.S) - x0, Math.round((j + 1) * px * G.S) - y0); } });
+        bm.forEach((row, j) => { for (let i = 0; i < n; ++i) { const ch = row[i]; if (ch === '.') continue; x2.fillStyle = G.col(ch === '+' ? a : ink); const x0 = Math.round(i * px * G.S), y0 = Math.round(j * px * G.S); x2.fillRect(x0, y0, Math.round((i + 1) * px * G.S) - x0, Math.round((j + 1) * px * G.S) - y0); } });
         c = cv;
       }
     } catch (e) { c = null; }
     G.iconCache[key] = c;
   }
   if (c) { const sx = G.snap(x), sy = G.snap(y); G.g.drawImage(c, sx, sy, c.width / G.S, c.height / G.S); return; }
-  bm.forEach((row, j) => { for (let i = 0; i < 12; ++i) { const ch = row[i]; if (ch !== '.') G.fill(x + i * px, y + j * px, px, px, ch === '+' ? a : ink); } });
+  bm.forEach((row, j) => { for (let i = 0; i < n; ++i) { const ch = row[i]; if (ch !== '.') G.fill(x + i * px, y + j * px, px, px, ch === '+' ? a : ink); } });
 };
 G.hasIcon = n => !!I[n];
 

@@ -81,7 +81,7 @@ async function importWav() {
 }
 function tape(x, y, w, h) {
   G.fill(x, y, w, h, 'g2'); G.frame(x, y, w, h, 'black');
-  K.label('sm.tape', x + 8, y + 10, w - 16, 'THE TAPE · LAST 30 SECONDS · DRAG TO KEEP A PIECE', 'g11', 'small');
+  K.label('sm.tape', x + 8, y + 10, w - 16, 'THE TAPE · THE LAST 30 SECONDS', 'g11', 'small');
   const tx = x + 6, tw = w - 12, ty = y + 18, th = h - 22;
   G.fill(tx, ty, tw, th, 'black');
   const env = M.tapeEnvelope ? M.tapeEnvelope(Math.floor(tw)) : null;

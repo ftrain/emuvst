@@ -60,46 +60,56 @@ function raster(w, h) {
 // the picture of a song: a 3.5" floppy disk, 360 x 376, its label lettered by hand
 // palette: 0 black, 1 the disk, 2 its edge, 3 the shutter, 4 the shutter's shade, 5 the label, 6 the label's rules, 7 the ink, 8..15 the track colours
 P.picture = (song, M, opts = {}) => {
-  const W = 360, H = 376, r = raster(W, H);
-  const rr = r.rect;
-  // the disk: a dark body, a chamfered corner, an edge highlight
-  rr(0, 0, W, H, 0);
-  rr(2, 2, W - 4, H - 4, 1);
-  for (let k = 0; k < 14; ++k) rr(W - 2 - 14 + k, 2 + k, 14 - k, 1, 0); // the cut corner, top right
-  rr(2, 2, W - 18, 2, 2); rr(2, 2, 2, H - 4, 2);
-  // the shutter, with its window and the hub showing through
-  rr(84, 2, 192, 128, 3); rr(84, 2, 192, 2, 15); rr(84, 128, 192, 2, 4); rr(274, 2, 2, 128, 4);
-  rr(178, 14, 44, 98, 0); rr(186, 22, 28, 82, 1);
-  rr(104, 116, 30, 6, 4); // the slider grip
-  // the hub on the back shows as a ring through the window edge; and the two holes
-  rr(18, H - 34, 16, 18, 0); rr(20, H - 32, 12, 7, 3); // write-protect, open
-  rr(W - 34, H - 34, 16, 18, 0); // HD hole
-  rr(22, 140, 6, 6, 0); rr(W - 28, 140, 6, 6, 0); // the alignment marks
-  // the label
-  const lx = 40, ly = 152, lw = W - 80, lh = H - ly - 6;
-  rr(lx, ly, lw, lh, 5); rr(lx, ly, lw, 10, TC[(opts.colour || 0) % 8]);
-  for (let y = ly + 34; y < ly + lh - 4; y += 16) rr(lx + 6, y, lw - 12, 1, 6);
-  // the name, lettered by hand: a little lean and wobble
-  const name = String(song.name || 'UNTITLED').toUpperCase().slice(0, 13);
-  let x = lx + 10; const sc = name.length > 10 ? 2 : 3;
-  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 16 + dy, ch, 7, sc, sc / 3); x += 6 * sc + ((i * 3) % 2); });
-  // the facts
+  const W = 360, H = 376, r = raster(W, H), rr = r.rect;
+  const dith = (x, y, w, h, a, b) => { for (let j = y; j < y + h; ++j) for (let i = x; i < x + w; ++i) if (i >= 0 && j >= 0 && i < W && j < H) r.px[j * W + i] = (i + j) & 1 ? a : b; };
+  // the body: dark plastic, the cut corner top right, an edge catching the light
+  rr(0, 0, W, H, 0); rr(2, 2, W - 4, H - 4, 1);
+  for (let k = 0; k < 16; ++k) rr(W - 18 + k, 2 + k, 18 - k, 1, 0);
+  rr(2, 2, W - 20, 1, 2); rr(2, 2, 1, H - 4, 2);
+  // the recess the shutter slides along, and the shutter: a wide metal plate with an off-centre window
+  dith(40, 3, 262, 132, 0, 1);
+  const sx = 98, sw = 204, sh = 128;
+  rr(sx, 2, sw, sh, 3); rr(sx, 2, sw, 2, 15); rr(sx, 2, 2, sh, 15); rr(sx + sw - 2, 2, 2, sh, 4); rr(sx, sh, sw, 2, 4);
+  rr(sx + 18, 10, 2, sh - 22, 4); // the folded edge
+  const wx = sx + 118, wy = 18, ww = 44, wh = 92;
+  rr(wx - 2, wy - 2, ww + 4, wh + 4, 4); rr(wx, wy, ww, wh, 0); rr(wx + 4, wy + 6, ww - 8, wh - 12, 1); rr(wx + 4, wy + 6, ww - 8, 2, 2);
+  rr(sx + 40, 112, 26, 6, 4); rr(sx + 40, 112, 26, 1, 15); // the slider's grip
+  // the embossed arrow: insert this way
+  for (let k = 0; k < 7; ++k) rr(18 + k, 20 + k, 14 - 2 * k, 1, 2);
+  rr(23, 10, 4, 10, 2);
+  // the two holes: write-protect (with its slider) and HD
+  rr(14, H - 40, 20, 24, 0); rr(16, H - 38, 16, 9, 3); rr(16, H - 38, 16, 1, 15);
+  rr(W - 34, H - 40, 20, 24, 0);
+  r.text(W - 37, H - 13, 'HD', 2, 1);
+  // the label: ruled, a coloured band, the maker's mark
+  const lx = 44, ly = 148, lw = W - 88, lh = H - ly - 6, col = TC[(opts.colour || 0) % 8];
+  rr(lx, ly, lw, lh, 5); rr(lx, ly, lw, 8, col); rr(lx, ly + 8, lw, 1, 6);
+  for (let y = ly + 44; y < ly + lh - 84; y += 14) rr(lx + 8, y, lw - 16, 1, 6);
+  for (let i = 0; i < 8; ++i) rr(lx + lw - 82 + i * 3, ly + 13, 2, 8, TC[i]);
+  r.text(lx + lw - 56, ly + 14, 'STELLATE', 7, 1); r.text(lx + lw - 56, ly + 22, '88', 7, 1);
+  // the name, lettered by pen: a lean and a wobble
+  const name = String(song.name || 'UNTITLED').toUpperCase().slice(0, 14);
+  const sc = name.length > 10 ? 2 : 3;
+  let x = lx + 10;
+  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 18 + dy, ch, 7, sc, sc / 3); x += 6 * sc + (i % 2); });
+  // the facts, on the rules
   const keyName = (M.NOTE_NAMES || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
   const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
   const date = opts.date || new Date().toISOString().slice(0, 10);
-  const facts = [date + '  STELLATE 88', `${song.bpm} BPM  ${keyName} ${String(song.scale || '').slice(0, 12)}`, `${(song.tracks || []).length} TRACKS  ${bars} BARS`];
-  if (song.band && song.band.genre) facts.push(String(song.band.genre).toUpperCase().slice(0, 24));
-  facts.forEach((f, i) => r.text(lx + 10, ly + 54 + i * 16, f, 7, 1));
-  // a small picture: the arrangement as coloured bars, or the genre's star
-  const px = lx + 10, py = ly + lh - 58, pw = lw - 20, ph = 48;
+  const facts = [`${song.bpm} BPM  ${keyName} ${String(song.scale || '').slice(0, 12)}`, `${(song.tracks || []).length} TRACKS  ${bars} BARS  ${date}`];
+  if (song.band && song.band.genre) facts.push('THE BAND: ' + String(song.band.genre).toUpperCase().slice(0, 30));
+  facts.forEach((f, i) => r.text(lx + 10, ly + 48 + i * 14, f, 7, 1));
+  // the picture: the arrangement as coloured bars (or the genre's star), large
+  const px = lx + 8, ph = 74, py = ly + lh - ph - 8, pw = lw - 16;
+  rr(px - 1, py - 1, pw + 2, ph + 2, 6); rr(px, py, pw, ph, 15);
   if (song.band && song.band.genre && !clips.length) {
     const cx = px + pw / 2, cy = py + ph / 2;
-    for (let k = -10; k <= 10; ++k) { rr(cx + k, cy, 1, 1, 7); rr(cx, cy + k * 0.8, 1, 1, 7); }
-    rr(cx - 3, cy - 3, 7, 7, TC[(opts.colour || 2) % 8]); rr(cx - 1, cy - 1, 3, 3, 15);
+    for (let k = -24; k <= 24; ++k) { rr(cx + k, cy, 1, 1, 7); if (Math.abs(k) < 18) rr(cx, cy + k * 0.8, 1, 1, 7); }
+    rr(cx - 4, cy - 4, 9, 9, col); rr(cx - 1, cy - 1, 3, 3, 15);
   } else {
-    const n = Math.max(1, (song.tracks || []).length), rh = Math.max(1, Math.floor(ph / n)), bw = pw / bars;
-    rr(px, py, pw, rh * n, 6);
-    for (const c of clips) rr(px + c.bar * bw, py + c.t * rh, Math.max(1, c.len * bw - 1), Math.max(1, rh - 1), TC[c.t % 8]);
+    const n = Math.max(1, (song.tracks || []).length), rh = Math.max(2, Math.floor((ph - 4) / n)), bw = (pw - 4) / bars;
+    for (let b = 0; b <= bars; b += 4) rr(px + 2 + b * bw, py + 2, 1, rh * n, 6);
+    for (const c of clips) rr(px + 2 + c.bar * bw, py + 2 + c.t * rh, Math.max(1, c.len * bw - 1), Math.max(1, rh - 1), TC[c.t % 8]);
   }
   return r;
 };

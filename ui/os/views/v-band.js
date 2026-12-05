@@ -34,7 +34,7 @@ function genres() {
     // rank-normalise x and y (Stellate's space bunches in the middle), then a gentle repulsion so no two stars sit on each other
     const rank = key => { const idx = out.map((g, i) => [g[key] || 0, i]).sort((a, b) => a[0] - b[0]); const r = new Float64Array(out.length); idx.forEach(([, i], k) => { r[i] = k / Math.max(1, out.length - 1); }); return r; };
     const rx = rank('x'), ry = rank('y');
-    out.forEach((g, i) => { g.nx = 0.06 + 0.88 * (0.55 * rx[i] + 0.45 * ((g.x || 0))); g.ny = 0.06 + 0.88 * (0.55 * ry[i] + 0.45 * ((g.y || 0))); });
+    out.forEach((g, i) => { g.nx = 0.06 + 0.88 * (0.75 * rx[i] + 0.25 * ((g.x || 0))); g.ny = 0.06 + 0.88 * (0.75 * ry[i] + 0.25 * ((g.y || 0))); });
     const n = out.length, minD = 0.016;
     for (let it = 0; it < 14; ++it) for (let i = 0; i < n; ++i) for (let j = i + 1; j < n; ++j) {
       const a = out[i], b = out[j]; let dx = b.nx - a.nx, dy = b.ny - a.ny; const d2 = dx * dx + dy * dy; if (d2 >= minD * minD) continue;
@@ -117,9 +117,12 @@ function map(list, x, y, w, h) {
     if (v.z < 3 && c2.n > 2) famLabels.push([f, cx, cy - rad * 0.7 - 6]);
   }
   // kin lines
-  G.alpha(0.35);
-  for (const g of list) for (const k of kinOf(g)) G.line(sx(g.nx), sy(g.ny), sx(k.nx), sy(k.ny), famCol(g.family));
+  // faint threads from each genre to the template it was made from; the selected genre's kin drawn bright
+  G.alpha(0.16);
+  for (const g of list) if (g.parent) { const p = byName.get(String(g.parent).toUpperCase()); if (p) G.line(sx(g.nx), sy(g.ny), sx(p.nx), sy(p.ny), famCol(p.family)); }
   G.alpha(1);
+  const selG = byName.get(U.band.genre);
+  if (selG) { G.alpha(0.8); for (const k of kinOf(selG)) G.line(sx(selG.nx), sy(selG.ny), sx(k.nx), sy(k.ny), 'white'); G.alpha(1); }
   // the path being drawn, or the song's path
   const path = (U.band.path && U.band.path.length ? U.band.path : (M.song.band && M.song.band.path) || []).map(p => byName.get(String(p.genre || p).toUpperCase())).filter(Boolean);
   if (path.length > 1) G.poly(path.map(g => [sx(g.nx), sy(g.ny)]), 'amber', 2);
@@ -216,11 +219,11 @@ function panel(x, y, w, h) {
   // the themes
   let yy = r.y + 48; U.band.themes = U.band.themes || themesOf(rec);
   // the drummer's lanes: a row a lane, click a step for a hit, again for an accent, again for nothing
-  { const lanes = parseLanes(U.band.themes[0]), n = Math.max(16, ...Object.values(lanes).map(l => l.length)), lx = r.x + 46, lw = r.w - 46, cw = lw / n, rh = 6;
+  { const lanes = parseLanes(U.band.themes[0]), n = Math.max(16, ...Object.values(lanes).map(l => l.length)), lx = r.x + 46, lw = r.w - 46, cw = lw / n, rh = 7;
     K.label('bd.tl0', r.x, yy + 4, 44, 'DRUMS', 'ink', 'small');
     LANES.split('').forEach((ln, li) => {
       const row = lanes[ln] || '', ly = yy + li * (rh + 1);
-      K.label('bd.ln' + ln, r.x + 34, ly + 3, 10, ln, row ? 'ink' : 'g8', 'small');
+      K.label('bd.ln' + ln, r.x + 34, ly + rh / 2, 10, ln, row ? 'ink' : 'g8', 'small');
       for (let st = 0; st < n; ++st) { const ch = row[st] || '.'; G.fill(lx + st * cw, ly, cw - 1, rh, ch === 'X' ? 'accent' : ch === 'x' ? G.TRACK[0] : st % 4 ? 'g10' : 'g9'); }
     });
     K.region(lx, yy, lw, 8 * (rh + 1), { id: 'bd.lanes', cursor: 'finger', tip: "The drummer's theme, a lane a row (K kick, S snare, C clap, H hat, O open hat, T tom, R rim, B bell): click a step for a hit, again for an accent",

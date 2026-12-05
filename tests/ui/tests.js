@@ -293,6 +293,51 @@ module.exports = (H, assert) => {
     assert.strictEqual(K.lint.size, 0, 'text overflows:\n' + over.join('\n'));
     assert.strictEqual(K.tipless.size, 0, 'controls without a tooltip: ' + [...K.tipless].slice(0, 12).join(', '));
   };
+  // ------------------------------------------------------------------ the integration: names, the library, the tables, the lanes
+  T['samples are named: SOUND, SAMPLE and assigning use the instrument name'] = async () => {
+    const t = trackOfMode(3); keys(t); U.pad = 0; H.page('sound');
+    const op = V.patch().ops.find(o => o.type === 'SAMPLE'), k = V.patch().ops.indexOf(op);
+    assert(op, 'a sample operator on pad 1');
+    const label = D.sampleLabel(op); assert(label && label !== 'NONE', 'resolves: ' + JSON.stringify(op.sample));
+    assert(H.texts.some(x => x.s === label), 'SOUND shows ' + label);
+    H.page('sample');
+    assert(!H.texts.some(x => / · \?$/.test(x.s)), 'ON THIS TRACK names every sample');
+    const g = D.sampleGroups().find(x => x.cat === 'PIANO') || D.sampleGroups()[0];
+    V.useSample(g); assert.strictEqual(V.patch().ops[0].sample, g.group, 'assigning writes the name');
+    assert.strictEqual(typeof V.patch().ops[0].sample, 'string');
+    void k;
+  };
+  T['the library: categories from the data, one row an instrument, search'] = async () => {
+    H.page('sample');
+    const cats = D.sampleCats(), groups = D.sampleGroups();
+    for (const c of ['DRUM', 'PIANO', 'GUITAR', 'BASS', 'STRINGS', 'BRASS', 'WIND', 'VOX', 'SYNTH']) assert(cats.includes(c), 'category ' + c + ' in ' + cats);
+    assert(groups.length > 100 && groups.length < M.samples.length, groups.length + ' instruments of ' + M.samples.length + ' zones');
+    U.sample.cat = 'PIANO'; U.sample.q = ''; H.frames(2);
+    const rows = K.hits.filter(h => /^sm\.list\.\d+$/.test(h.id)).length;
+    assert.strictEqual(rows, Math.min(groups.filter(g => g.cat === 'PIANO').length, rows), 'a row an instrument');
+    assert(K.hits.find(h => h.id === 'sm.list.0').tip.includes('zone'), 'rows show zones');
+    H.clickId('sm.q'); H.type('flute'); H.key('Enter'); H.frames(1);
+    const hits = K.hits.filter(h => /^sm\.list\.\d+$/.test(h.id));
+    assert(hits.length >= 1 && hits.every(h => /FLUTE/.test(h.tip)), 'search finds flutes: ' + hits.map(h => h.tip.split(':')[0]));
+    U.sample.q = '';
+  };
+  T['no pop-up shows [object Object]: inserts, effects, every table from model.js'] = async () => {
+    keys(0); H.page('mix');
+    H.clickId('mx.itype'); H.frames(1);
+    assert(K.menu.opts.every(o => typeof (o.label || o) === 'string' && !/\[object/.test(o.label || o)), 'insert types: ' + K.menu.opts.map(o => o.label));
+    assert(K.menu.opts.some(o => o.label === 'TRANCE GATE'));
+    H.click(...H.center(K.hits.find(h => h.menuItem === K.menu.opts.findIndex(o => o.label === 'TRANCE GATE')))); H.frames(1);
+    assert.strictEqual(V.tr().insert.type, 'TRANCE GATE');
+    assert(!H.texts.some(x => /\[object/.test(x.s)), 'nothing on screen says [object');
+    for (const p of V.pages) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
+  };
+  T['band: drums are lanes, as text and as a grid'] = async () => {
+    U.band.list = 0; H.page('band'); H.clickId('bd.dice'); H.frames(1);
+    const d = U.band.themes[0];
+    assert(/^[KSCHOTRB][.xX]+/.test(d) && !/object/.test(d), 'lanes text: ' + d);
+    const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
+    const before = d; H.click(lanes.x + 2, lanes.y + 2); assert.notStrictEqual(U.band.themes[0], before, 'a click edits the kick lane');
+  };
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f))).filter(f => f.endsWith('.js'));

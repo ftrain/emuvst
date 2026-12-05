@@ -54,7 +54,18 @@ function draw(r) {
   const ch = V.chords(), cy = y;
   G.fill(c.x + 6, cy, c.w - 12, 24, 'well2');
   G.icon('chord', c.x + 10, cy + 6, 'amber', 'amber'); K.label('song.chordl', c.x + 26, cy + 12, labW - 24, 'CHORD TRACK', 'wellText', 'small');
-  if (ch.length) { const per = ch.length * ch[0].len; for (let b = Math.floor(b0 / per) * per; b < b0 + visBars; b += per) for (const k of ch) { const bb = b + k.bar; if (bb + k.len < b0 || bb > b0 + visBars) continue; const xx = Math.max(gx, bx(bb)), ww = Math.min(bx(bb + k.len), gx + gw) - xx; if (ww <= 2) continue; G.fill(xx + 1, cy + 3, ww - 2, 18, k.i % 2 ? 'wellLine2' : 'wellBar'); if (ww > 14) K.elide('song.ch' + bb, xx + 4, cy + 12, ww - 8, k.text, 'wellHi', 'ui'); } }
+  if (ch.length) {
+    // every chord in view, repeats merged into one block; a tick where each starts; a name where it fits, never cut
+    const per = ch.length * ch[0].len, cells = [];
+    for (let b = Math.floor(b0 / per) * per; b < b0 + visBars; b += per) for (const k of ch) { const bb = b + k.bar; if (bb + k.len < b0 || bb > b0 + visBars) continue; const last = cells[cells.length - 1]; if (last && last.text === k.text && last.bar + last.len === bb) last.len += k.len; else cells.push({ bar: bb, len: k.len, text: k.text }); }
+    let lastEnd = -1e9;
+    cells.forEach((k, j) => {
+      const xx = Math.max(gx, bx(k.bar)), ww = Math.min(bx(k.bar + k.len), gx + gw) - xx; if (ww <= 1) return;
+      G.fill(xx + 1, cy + 3, ww - 2, 18, j % 2 ? 'wellLine2' : 'wellBar'); G.fill(xx, cy + 3, 1, 18, 'amber');
+      const f = G.tw(k.text, 'ui') <= ww - 6 ? 'ui' : 'small', tw = G.tw(k.text, f);
+      if (xx + 3 >= lastEnd && xx + 3 + tw <= gx + gw) { G.text(xx + 3, cy + 12, k.text, 'wellHi', f); lastEnd = xx + 3 + tw + 5; }
+    });
+  }
   K.region(c.x + 6, cy, c.w - 12, 24, { id: 'song.chords', tip: 'The chord track: PROGRESSION, THEME and FOLLOW mangles read it. Type it at the top right', click: () => K.startEdit('song.prog', { get: () => s.prog.text, set: v => { s.prog.text = v; }, max: 40, upper: false }) });
   y += 28;
   // the tracks

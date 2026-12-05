@@ -35,7 +35,7 @@ function strip(t, i, x, y, w, h) {
   // the sends and the pan, as four labelled knobs, the same place on every strip
   const knobs = [0, 1, 2].map(k => ({ id: 'mx.send' + i + '.' + k, label: 'ABC'[k], get: () => t.sends[k], set: v => { t.sends[k] = v; M.applyLevels && M.applyLevels(); }, min: 0, max: 100, def: 0, col: SEND_COL[k], tip: t.name + ' send to effect ' + 'ABC'[k] + ' (' + (s.fx[k] ? s.fx[k].type : '') + ')' }))
     .concat([{ id: 'mx.pan' + i, label: 'PAN', get: () => t.pan, set: v => { t.pan = v; M.applyLevels && M.applyLevels(); }, min: -100, max: 100, def: 0, col: 'g3', fmt: K.pan, tip: t.name + ' pan' }]);
-  const two = w >= 56, kw = two ? (w - 6) / 2 : w - 6, kh = two ? 36 : 30;
+  const two = w >= 44, kw = two ? (w - 6) / 2 : w - 6, kh = two ? 34 : 30;
   knobs.forEach((kb, k) => K.miniKnob(kb.id, x + 3 + (two ? (k % 2) * kw : 0), yy + (two ? Math.floor(k / 2) : k) * kh, kw, kh, kb));
   yy += (two ? 2 : 4) * kh + 2;
   const fh = y + h - yy - 46;

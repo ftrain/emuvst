@@ -13,6 +13,7 @@ function titleBar() {
   G.fill(0, 0, W, 26, 'g2'); G.fill(0, 26, W, 1, 'black'); G.fill(0, 0, W, 1, 'g4');
   for (let i = 0; i < 8; ++i) G.fill(8 + i * 3, 6, 2, 14, G.TRACK[i]);
   K.label('logo', 36, 14, 118, 'STELLATE 88', 'white', 'logo');
+  K.region(4, 2, 152, 24, { id: 'logo.about', cursor: 'finger', tip: 'About the STELLATE 88: credits, and the keys', click: () => V.about() });
   let x = 160;
   const room = W - x - 4, labels = V.pages.map(p => p.name), need = labels.reduce((a, s) => a + G.tw(s, 'ui') + 30, 0), pad = Math.max(0, (room - need) / V.pages.length);
   V.pages.forEach(p => {
@@ -25,6 +26,16 @@ function titleBar() {
     x += w;
   });
 }
+
+V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, text: [
+  'A groovebox from a 1988 that never happened: eight to sixteen ISD-88 voices, the DSP-88, and the Stellate band.',
+  '',
+  'Keys: space plays and stops. A to K play notes; Z and X change the octave. Cmd-Z undoes, shift-cmd-Z redoes. Everything else is the mouse: point at anything to learn what it does; double-click a value to reset it.',
+  '',
+  'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince; all under the SIL Open Font License.',
+  'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). See CREDITS.txt.',
+  'The band: the Stellate composer (aboard-io/stellate), used with permission.',
+].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
 // ======================================================================= the transport
 function transport() {

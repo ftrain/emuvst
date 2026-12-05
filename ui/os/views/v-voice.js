@@ -10,29 +10,37 @@ function draw(r) {
   const tr = V.tr(), pt = V.patch();
   const c = V.header(r, 'VOICE', 'pVoice', G.tc(U.track, 'd'));
   K.button('vc.say', r.x + r.w - 96, r.y + 4, 90, 18, { icon: 'speaker', label: 'SAY IT', tip: 'Speak the lyric once on this track', click: () => { if (M.say) M.say(U.track); } });
-  // the lyric
-  const lr = K.panel(c.x + 6, c.y, c.w - 12, 150, 'LYRIC · ' + tr.name + ' SINGS A WORD A NOTE', { col: 'g3', icon: 'pVoice' });
-  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, { get: () => tr.lyric || '', set: v => { tr.lyric = v.toLowerCase(); tr.word = 0; }, upper: false, max: 120, allowEmpty: true, placeholder: 'type the words it sings…', tip: 'The words: each note sings the next one, and it loops' });
+  // the lyric: the words in a row, each with its sounds beneath and the note that will sing it
   const words = M.lyricWords ? M.lyricWords(tr.lyric) : String(tr.lyric || '').split(/\s+/).filter(Boolean);
-  let x = lr.x, y = lr.y + 32;
+  const notes = V.pattern().notes.slice().sort((a, b) => a.s - b.s || b.n - a.n).filter((n, i, a) => !i || n.s !== a[i - 1].s);
   const now = (M.speechNow && M.speechNow.word || '').toLowerCase();
-  words.forEach((w, i) => {
-    const ph = M.wordPhonemes ? M.wordPhonemes(w).join(' ') : '', ww = Math.max(G.tw(w), G.tw(ph, 'small')) + 16;
-    if (x + ww > lr.x + lr.w) { x = lr.x; y += 40; } if (y + 34 > lr.y + lr.h) return;
-    const on = now && now === w.toLowerCase();
-    G.bevel(x, y, ww, 34, !on, on ? 'amber' : 'paper', 'white', 'g6');
-    K.label('vc.w' + i, x + 8, y + 11, ww - 12, w, 'ink');
-    K.label('vc.p' + i, x + 8, y + 25, ww - 12, ph, 'g4', 'small');
-    K.region(x, y, ww, 34, { id: 'vc.word' + i, tip: '"' + w + '" sung as ' + ph });
-    x += ww + 6;
+  const cards = words.map((w, i) => { const ph = M.wordPhonemes ? M.wordPhonemes(w).join(' ') : ''; const nt = notes.length ? notes[i % notes.length] : null, pass = notes.length ? Math.floor(i / notes.length) + 1 : 0;
+    const sung = nt ? M.noteName(nt.n) + ' · STEP ' + (nt.s + 1) + (pass > 1 ? ' · PASS ' + pass : '') : 'NO NOTES';
+    return { w, ph, sung, ww: Math.max(G.tw(w, 'ui'), G.tw(ph, 'small'), G.tw(sung, 'small')) + 18 }; });
+  const iw = c.w - 24; let rowsN = 1, xx = 0; for (const cd of cards) { if (xx + cd.ww > iw) { rowsN++; xx = 0; } xx += cd.ww + 6; }
+  rowsN = Math.min(3, Math.max(1, words.length ? rowsN : 1));
+  const lh = 18 + 6 + 26 + 6 + rowsN * 52 + 4;
+  const lr = K.panel(c.x + 6, c.y, c.w - 12, lh, 'LYRIC · ' + tr.name + ' SINGS A WORD A NOTE', { col: 'g3', icon: 'pVoice' });
+  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, { get: () => tr.lyric || '', set: v => { tr.lyric = v.toLowerCase(); tr.word = 0; }, upper: false, max: 120, allowEmpty: true, placeholder: 'Type the words it sings', tip: 'The words: each note of the pattern sings the next word, and the words loop' });
+  let x = lr.x, y = lr.y + 32;
+  if (!words.length) K.label('vc.nowords', lr.x + 4, y + 20, lr.w - 8, 'No words yet: type a lyric above.', 'g4');
+  cards.forEach((cd, i) => {
+    if (x + cd.ww > lr.x + lr.w) { x = lr.x; y += 52; } if (y + 46 > lr.y + lr.h + 4) return;
+    const on = now && now === cd.w.toLowerCase();
+    G.bevel(x, y, cd.ww, 46, !on, on ? 'amber' : 'paper', 'white', 'g6'); if (on) G.frame(x - 1, y - 1, cd.ww + 2, 48, 'ink');
+    K.label('vc.w' + i, x + 8, y + 10, cd.ww - 12, cd.w, 'ink');
+    K.label('vc.p' + i, x + 8, y + 24, cd.ww - 12, cd.ph, 'g4', 'small');
+    K.label('vc.n' + i, x + 8, y + 37, cd.ww - 12, cd.sung, on ? 'ink' : 'amberDk', 'small');
+    K.region(x, y, cd.ww, 46, { id: 'vc.word' + i, tip: '"' + cd.w + '" is sung as ' + cd.ph + ', on ' + cd.sung.toLowerCase() });
+    x += cd.ww + 6;
   });
   // the singers
   const vops = pt.ops.map((o, k) => [o, k]).filter(([o]) => o.type === 'VOICE');
-  const sw = 420, sy = c.y + 158, sh = c.h - 164;
+  const sw = 420, sy = c.y + lh + 8, sh = c.h - lh - 14;
   const sr = K.panel(c.x + 6, sy, sw, sh, 'THE CHOIR', { col: 'g3', icon: 'oVOICE' });
   if (!vops.length) {
     K.label('vc.none', sr.x, sr.y + 10, sr.w, pt.name + ' has no VOICE operator.', 'ink');
-    K.button('vc.add', sr.x, sr.y + 28, 240, 24, { icon: 'oVOICE', label: 'MAKE OPERATOR A A VOICE', tip: 'Turn operator A into the formant singer', click: () => { const o = pt.ops[0]; o.type = 'VOICE'; Object.keys(D.opDefaults).forEach(k => { if (o[k] === undefined) o[k] = D.opDefaults[k]; }); } });
+    K.button('vc.add', sr.x, sr.y + 28, 240, 24, { icon: 'oVOICE', label: 'MAKE A INTO A VOICE', tip: 'Turn operator A into the formant singer', click: () => { const o = pt.ops[0]; o.type = 'VOICE'; Object.keys(D.opDefaults).forEach(k => { if (o[k] === undefined) o[k] = D.opDefaults[k]; }); } });
   } else {
     const [o, k] = vops[0];
     K.label('vc.op', sr.x, sr.y + 8, sr.w, 'OPERATOR ' + 'ABCD'[k] + (vops.length > 1 ? ' (AND ' + (vops.length - 1) + ' MORE)' : ''), 'g4', 'small');
