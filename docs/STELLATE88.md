@@ -346,3 +346,62 @@ In STELLATE 88:
 - **Demo songs** (`ui/songs/*.json`): RIVER finished as a full song (Paul: *"Excellent work on the
   sample song. Go ahead and finish it."*), plus a few short ones that show off a feature each: an
   808/909/303 jam, a trance-gated pad, a choir, a Stellate build.
+
+## 10. Round 3: order, pixels and the cube (2026-12-05)
+
+Paul: *"There are tons of commands inside this tool. Commands should be in a graph structure and fuzz tested, like on
+tiny little office. We shouldn't have all this state all over the place. What other great comp sci tools could you use
+to bring order."*
+
+The screen gets the architecture of Tiny Little Office (aboard-io/tinylittleoffice: docs/kernel.md, test/commands-graph.ts,
+test/walks-model.ts):
+
+- **A song kernel of ops.** Every change to the song is an op: `{op:'set', path, value}`, `{op:'splice', path, at, n,
+  items}`, `{op:'move', path, at, n, to}`. `apply(song, op)` is pure with structural sharing; `invert(song, op)` gives
+  the op that undoes it. Composed edits (add a track, bake, build a genre) return `Op[]`. Undo and redo are inverse
+  ops, not JSON snapshots. Every op is checked against the song schema before it is applied.
+- **One schema** for the song, its defaults and its migrations (v1 to v2 and onward, each a pure function), read by
+  the screen, the tests and the generator of the C++ defaults check.
+- **A command registry.** Every action a person can take is a command: `{id, label, icon, tip, scope (page or
+  everywhere), keys?, when(state) -> bool, run(ctx) -> Op[] or an effect}`. Widgets name a command; they do not carry
+  their own closures. Labels, icons and tooltips come from the registry. Lints: every command has a label, an icon
+  or a reason not to, a tooltip; no two commands in force share a key; every clickable thing on screen is a command.
+- **One store for screen state** (page, track, selection, zoom, scroll, open menu), declared in one place.
+- **A statechart for the transport**: STOPPED, PLAYING SONG, LOOPING (patterns and scenes), RECORDING, and how host
+  sync moves between them. Paul: *"I don't understand pattern and song as menu options vs modes."* The pages are
+  renamed ARRANGE (the song) and NOTES (the pattern editor); the transport says SONG or LOOP, with the statechart
+  deciding what launching a clip or a scene does.
+- **Model-based fuzzing**: a model of what a person can do from each state; fast-check walks it against the real
+  screen and bridge; after every step it checks invariants (the song passes the schema, the engine accepts it, undo
+  then redo is the identity, nothing throws, the layout lint holds); a failure is shrunk to a replay. The commands
+  reached are recorded (`tests/ui/commands-covered.json`) and every registered command must be reached.
+- **Property tests**: apply then invert is the identity for every op kind; PNG export then import is the identity;
+  bake equals playback; migrations are idempotent.
+- **The engine side**: the C++ song parser and `process()` fuzzed with libFuzzer under AddressSanitizer and
+  UndefinedBehaviorSanitizer, so no song, however broken, can crash a DAW.
+
+### The pixel rule
+
+Paul: *"Sudden vector things are confusing such as waveforms. Everything should use the same pixel resolution and
+rendering. Antialiasing is fine there. Same with envelopes. We are on a 2D canvas at a certain resolution. Stick to it."*
+
+One logical pixel is the smallest unit anything is drawn in. Lines are at least one logical pixel wide and their
+points sit on the logical grid; waveforms, envelopes, LFO shapes, the star map and the 3D views are drawn as logical
+pixel lines (antialiased edges are fine), never as device-pixel hairlines. A lint checks drawing calls.
+
+Also: buttons rest raised (light top-left edge, dark bottom-right) and invert only while pressed or when on; icons use
+colour from the palette; the algorithm tiles take less room; the FEEDBACK LOOP diagram is redrawn.
+
+### The wavetable cube
+
+Paul: *"When you make a wavetable I want to see a wavetable moving and see it in 3d and understand how it
+interpolates. I really would love the ability to have a 3D wavetable cube -- X, Y, and Z -- that I can rotate."*
+
+- A table set has `dims: [nx, ny, nz]` (default `[frames, 1, 1]`), frames = nx·ny·nz, up to 64 (4x4x4). A 2x2x2 set is
+  a cube of eight corner waves; trilinear interpolation between the eight frames around the point.
+- A TABLE operator has a position on each axis: `pos` (X), `posY`, `posZ` (0..127). Mod destinations TABLE X (the old
+  TABLE POS), TABLE Y, TABLE Z. Morph stages may name a frame (`to`) or a point (`x`, `y`, `z`), so an automorph is a
+  path through the cube.
+- The engine reports the live position of each track's first TABLE operator in status (`tablePos[t] = [x, y, z]`).
+- The TABLE page shows the set as a waterfall of frames in 3D with the interpolated wave at the live position, and a
+  cube view you rotate by dragging, the lattice of frames at its points and the moving point inside it.
