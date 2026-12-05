@@ -447,7 +447,7 @@ G.algoArt = (A, x, y, w, h, o = {}) => {
   const depth = [0, 0, 0, 0];
   for (let pass = 0; pass < 4; ++pass) for (const [m, i] of fwd) depth[m] = Math.max(depth[m], depth[i] + 1);
   const maxD = Math.max(...depth), rows = maxD + 1, fbRoom = back.length ? 6 : 0;
-  const bw = Math.max(7, Math.min(14, Math.floor((w - fbRoom) / 5))), rowH = Math.floor((h - 6) / rows), bh = Math.max(5, Math.min(10, rowH - 4));
+  const bw = Math.max(7, Math.min(14, Math.floor((w - fbRoom) / 5))), rowH = Math.floor((h - 6) / rows), bh = Math.max(5, Math.min(10, rowH - (rows > 3 ? 2 : 4)));
   const X = [0, 0, 0, 0], Y = [0, 0, 0, 0], uw = w - fbRoom;
   for (let i = 0; i < n; ++i) Y[i] = y + 1 + (maxD - depth[i]) * rowH + Math.floor((rowH - bh) / 2);
   const place = (ids, want) => { // centres wanted, kept apart by a box and a gap, inside the width

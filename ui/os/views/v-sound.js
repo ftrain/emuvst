@@ -60,13 +60,13 @@ function draw(r) {
   oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A));
   voice(tr, pt, c.x + 6, c.y + c.h - voiceH, c.w - 12, voiceH, drum);
   // ---- the pop-overs, over everything
-  V.popover('algos', ax, y - 4, 4 * 104 + 16, 3 * 72 + 34, 'ALGORITHM: WHO MODULATES WHOM', p => {
+  V.popover('algos', ax, y - 4, 4 * 124 + 16, 3 * 72 + 34, 'ALGORITHM: WHO MODULATES WHOM', p => {
     D.ALGOS.forEach((al, i) => {
-      const tx = p.x + (i % 4) * 104, ty = p.y + Math.floor(i / 4) * 72, on = pt.algo === i, h2 = K.isHover('snd.alg' + i);
-      G.bevel(tx, ty, 100, 68, !on, on ? 'g13' : h2 ? 'white' : 'g12', 'white', 'g6'); G.frame(tx - 1, ty - 1, 102, 70, on ? 'amber' : h2 ? 'ink' : 'g6', on ? 2 : 1);
-      G.algoArt(al, tx + 10, ty + 4, 80, 46, { kinds });
-      K.label('snd.algl' + i, tx + 4, ty + 60, 92, (i + 1) + ' ' + al.name, 'ink', 'small', 'center');
-      K.region(tx, ty, 100, 68, { id: 'snd.alg' + i, cursor: 'finger', tip: (i + 1) + ' ' + al.name + ': ' + (D.ALGO_TIP[i] || ''), click: () => { pt.algo = i; V.pop = null; }, dbl: () => { pt.algo = 11; V.pop = null; } });
+      const tx = p.x + (i % 4) * 124, ty = p.y + Math.floor(i / 4) * 72, on = pt.algo === i, h2 = K.isHover('snd.alg' + i);
+      G.bevel(tx, ty, 120, 68, !on, on ? 'g13' : h2 ? 'white' : 'g12', 'white', 'g6'); G.frame(tx - 1, ty - 1, 122, 70, on ? 'amber' : h2 ? 'ink' : 'g6', on ? 2 : 1);
+      G.algoArt(al, tx + 20, ty + 4, 80, 46, { kinds });
+      K.label('snd.algl' + i, tx + 4, ty + 60, 112, (i + 1) + ' ' + al.name, 'ink', 'small', 'center');
+      K.region(tx, ty, 120, 68, { id: 'snd.alg' + i, cursor: 'finger', tip: (i + 1) + ' ' + al.name + ': ' + (D.ALGO_TIP[i] || ''), click: () => { pt.algo = i; V.pop = null; }, dbl: () => { pt.algo = 11; V.pop = null; } });
     });
   });
   for (let k = 0; k < 4; ++k) {
@@ -143,7 +143,7 @@ function opCard(tr, pt, k, x, y, w, h, A) {
   if (t === 'OFF') {
     const lines = G.wrap('Nothing is plugged in. Click the socket to choose what this operator is.', bw - 8, 'ui');
     lines.forEach((l, i) => K.label('op.off' + k + '.' + i, bx + 4, by + 14 + i * 14, bw - 8, l, 'g4'));
-    K.button('op' + k + '.choose', bx, by + 20 + lines.length * 14, bw, 22, { icon: 'T_OSC', iconSize: 16, label: 'CHOOSE A KIND', tip: 'Choose what operator ' + OPN[k] + ' is: nine kinds', click: () => { U.op = k; V.popToggle('kind' + k); } });
+    K.button('op' + k + '.choose', bx, by + 20 + lines.length * 14, bw, 22, { icon: 'plus', label: 'CHOOSE A KIND', tip: 'Choose what operator ' + OPN[k] + ' is: nine kinds', click: () => { U.op = k; V.popToggle('kind' + k); } });
     return;
   }
   if (!more) front(tr, op, k, bx, by, bw, foot - 6 - by, heard, tc);

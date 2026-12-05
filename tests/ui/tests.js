@@ -348,6 +348,13 @@ module.exports = (H, assert) => {
       if (p.key === 'files') for (let t = 0; t < 4; ++t) { U.files.tab = t; H.frames(1); }
       if (p.key === 'band') { U.band.list = 1; H.frames(1); U.band.list = 0; }
     }
+    // the pop-overs and the backs of the cards too
+    keys(trackOfMode(0)); H.page('sound'); for (const pop of ['algos', 'kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
+    for (const ty of D.OPTYPES) { V.patch().ops[2].type = ty; U.opMore = [0, 0, 0, 0]; H.frames(1); U.opMore = [0, 0, 1, 0]; H.frames(1); } U.opMore = [0, 0, 0, 0];
+    const saved = json(), op0 = V.patch().ops[0]; U.op = 0; op0.type = 'TABLE'; op0.table = D.tableSets(M.song)[0].name; U.table.set = 0;
+    op0.morph = { on: 1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 5, time: 800, sync: 5 }], loop: 2 };
+    for (const v of [0, 1, 2]) { U.table.view = v; H.page('table'); U.table.aim = true; H.frames(1); U.table.aim = false; }
+    V.setSong(saved); H.frames(1);
     // menus too
     H.page('sound'); H.clickId('snd.preset'); H.frames(1); closeAll();
     H.page('pattern'); H.clickId('pat.groove'); H.frames(1); closeAll();
@@ -424,7 +431,7 @@ module.exports = (H, assert) => {
     for (const p of V.pages) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
   };
   T['band: drums are lanes, as text and as a grid'] = async () => {
-    U.band.list = 0; H.page('band'); H.clickId('bd.dice'); H.frames(1);
+    U.band.list = 0; H.page('band'); for (let i = 0; i < 40; ++i) { H.clickId('bd.dice'); H.frames(1); if (U.band.themes[0]) break; } // ANY is random: some genres have no drums
     const d = U.band.themes[0];
     assert(/^[KSCHOTRB][.xX]+/.test(d) && !/object/.test(d), 'lanes text: ' + d);
     const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
