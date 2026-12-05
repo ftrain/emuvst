@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MULTI86</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #16161a; }
+  #scr { position: absolute; left: 0; top: 0; width: 680px; height: 400px; transform-origin: 0 0; background: #f0ede4; color: #161618;
+         font: 10px/1.4 Menlo, monospace; box-sizing: border-box; padding: 12px 16px; }
+  h1 { font-size: 16px; margin: 0 0 8px; letter-spacing: 2px; }
+  button, select { font: inherit; background: #f0ede4; color: #161618; border: 1px solid #161618; padding: 2px 8px; margin-right: 4px; }
+  button.on { background: #161618; color: #f0ede4; }
+  .row { margin: 6px 0; }
+  .meters { display: flex; gap: 6px; align-items: flex-end; height: 70px; margin: 8px 0; }
+  .meter { width: 56px; text-align: center; }
+  .bar { height: 50px; border: 1px solid #161618; position: relative; }
+  .fill { position: absolute; bottom: 0; left: 0; right: 0; background: #161618; }
+  canvas { border: 1px solid #161618; }
+  .dim { opacity: 0.6; }
+</style>
+</head>
+<body>
+<div id="scr">
+  <h1>MULTI86 <span class="dim" id="where"></span></h1>
+  <div class="row">
+    <button id="play">PLAY</button><button id="stop">STOP</button>
+    <button id="mode">PATTERN</button><button id="rec">REC</button><button id="follow">FOLLOW</button><button id="sync">SYNC TO HOST</button>
+  </div>
+  <div class="row">
+    TRACK <select id="track"></select>
+    <button id="note">TEST NOTE</button><button id="say">SAY</button>
+  </div>
+  <div class="row" id="transport">-</div>
+  <div class="meters" id="meters"></div>
+  <div class="row" id="speech">-</div>
+  <div class="row" id="pool">-</div>
+  <div class="row">TAPE <canvas id="tape" width="512" height="32"></canvas></div>
+  <div class="row dim" id="info">loading...</div>
+</div>
+<script src="model.js"></script>
+<script>
+// This page is a placeholder for the MULTI86 screen. In the plugin, bridge.js connects M86 to the
+// native engine; in a browser, engine.js runs the prototype engine instead.
+document.write(window.__JUCE__ && window.__JUCE__.backend ? '<script src="bridge.js"><\/script>' : '<script src="engine.js"><\/script>');
+</script>
+<script>
+(async () => {
+  const M = window.M86, $ = id => document.getElementById(id);
+  const scr = $('scr');
+  const fit = () => { const s = Math.min(innerWidth / 680, innerHeight / 400); scr.style.transform = `scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  if (M.plugin) await M.ready; else { await M.loadLibrary(); M.newSong(); }
+  $('where').textContent = M.plugin ? 'PLUGIN ' + (M.pluginSettings.wrapper || '') : 'BROWSER';
+  const meters = [];
+  M.song.tracks.forEach((tr, t) => {
+    $('track').add(new Option((t + 1) + ' ' + tr.name, t));
+    const m = document.createElement('div'); m.className = 'meter';
+    m.innerHTML = `<div class="bar"><div class="fill"></div></div>${tr.name}`; $('meters').appendChild(m); meters.push(m.querySelector('.fill'));
+  });
+  const mm = document.createElement('div'); mm.className = 'meter'; mm.innerHTML = '<div class="bar"><div class="fill"></div></div>MASTER'; $('meters').appendChild(mm); meters.push(mm.querySelector('.fill'));
+  let settings = M.plugin ? M.pluginSettings : { follow: false, syncToHost: false };
+  const showSettings = () => { $('follow').className = settings.follow ? 'on' : ''; $('sync').className = settings.syncToHost ? 'on' : ''; };
+  showSettings();
+  const track = () => +$('track').value;
+  $('track').onchange = () => M.select && M.select(track());
+  $('play').onclick = () => { M.start(); M.play(); };
+  $('stop').onclick = () => M.stop();
+  $('mode').onclick = () => { M.transport.mode = M.transport.mode === 'SONG' ? 'PATTERN' : 'SONG'; };
+  $('rec').onclick = () => { M.transport.rec = !M.transport.rec; };
+  $('follow').onclick = async () => { if (M.plugin) { settings = await M.settings({ follow: !settings.follow }); showSettings(); } };
+  $('sync').onclick = async () => { if (M.plugin) { settings = await M.settings({ syncToHost: !settings.syncToHost }); showSettings(); } };
+  const tr = () => M.song.tracks[track()];
+  const testNote = () => tr().mode === 3 ? 0 : tr().patch.note || 60;
+  $('note').onpointerdown = () => { M.start(); M.liveNoteOn(track(), testNote(), 100); };
+  $('note').onpointerup = $('note').onpointerleave = () => M.liveNoteOff(track(), testNote());
+  $('say').onclick = () => { M.start(); M.say(track()); };
+  const tape = $('tape').getContext('2d');
+  const frame = () => {
+    const T = M.transport;
+    $('mode').textContent = T.mode; $('rec').className = T.rec ? 'on' : ''; $('play').className = T.playing ? 'on' : '';
+    $('transport').textContent = `${T.playing ? 'PLAYING' : 'STOPPED'}  BAR ${T.bar + 1}  STEP ${Math.floor(T.posSteps % 16) + 1}  ` +
+      `${Math.round(T.bpm || M.song.bpm)} BPM  STEPS ` + M.song.tracks.map(t => t.playStep == null ? '-' : t.playStep + 1).join(' ');
+    meters.forEach((f, i) => { f.style.height = Math.min(100, M.meters[i] * 100) + '%'; });
+    $('speech').textContent = `SINGER  WORD ${M.speechNow.word || '-'}  PHONEME ${M.speechNow.k || '-'}  F1 ${Math.round(M.speechNow.f1)}  F2 ${Math.round(M.speechNow.f2)}`;
+    $('pool').textContent = 'POOL ' + Array.from(M.pool).map(p => String(p).padStart(3)).join(' ') + '  (oscillators of 128 per chip)';
+    const env = M.tapeEnvelope(512); tape.clearRect(0, 0, 512, 32); tape.fillStyle = '#161618';
+    env.forEach((v, x) => { const h = Math.min(32, v * 32); tape.fillRect(x, 16 - h / 2, 1, Math.max(1, h)); });
+    $('info').textContent = `SONG ${M.song.name}  ${M.samples.length} SAMPLES  ` + (M.plugin ? `SONG v${M.status ? M.status.songVersion : 0}  SAMPLES v${M.status ? M.status.samplesVersion : 0}` : '');
+    requestAnimationFrame(frame);
+  };
+  frame();
+})();
+</script>
+</body>
+</html>

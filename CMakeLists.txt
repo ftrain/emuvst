@@ -96,3 +96,22 @@ add_executable(multi86test tests/multi86test.cpp)
 target_link_libraries(multi86test PRIVATE multi86_engine)
 target_compile_definitions(multi86test PRIVATE M86_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME multi86test COMMAND multi86test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
+# screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
+juce_add_plugin(MULTI86
+  COMPANY_NAME emuvst
+  PLUGIN_MANUFACTURER_CODE Emuv
+  PLUGIN_CODE M86a
+  IS_SYNTH TRUE
+  NEEDS_MIDI_INPUT TRUE
+  NEEDS_WEB_BROWSER TRUE
+  FORMATS VST3 AU Standalone
+  PRODUCT_NAME MULTI86)
+file(GLOB_RECURSE MULTI86_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
+juce_add_binary_data(MULTI86Data SOURCES ${MULTI86_UI})
+target_sources(MULTI86 PRIVATE src/multi86/Plugin.cpp)
+target_compile_definitions(MULTI86 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(MULTI86 PRIVATE multi86_engine MULTI86Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
+  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+target_include_directories(MULTI86 PRIVATE src/multi86)
