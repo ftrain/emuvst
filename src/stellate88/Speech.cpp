@@ -9,6 +9,7 @@ namespace {
 inline float rnd(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) / 2147483648.f; } // -1..1
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 constexpr float EMPH = 2.0f; // the output stage's lift in the highs
+constexpr float AGC_REF = 1.63f; // the voiced power (at full voicing) that AH has at A3: what the vowels are evened to
 inline float polyblep(double t, double dt) {
     if (t < dt) { const double x = t / dt; return float(x + x - x * x - 1); }
     if (t > 1 - dt) { const double x = (t - 1) / dt; return float(x * x + x + x + 1); }
@@ -86,7 +87,12 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     tiltK = ti.tilt;
     jitter = ti.jitter;
     shimmer = ti.shimmer;
-    gain = 1 / std::sqrt(float(n));
+    gain = 1 / std::sqrt(float(n)); // singers apart in pitch and phase add in power, as unison does
+    agcPw = float(1 - std::exp(-1 / (0.06 * sr)));
+    agcK = float(1 - std::exp(-16 / (0.09 * sr))); // (a control block of 16)
+    // the syllable's envelope, 15..40 ms: slower with a slow glide, faster when the words come fast
+    atkMs = std::clamp(22.f * std::sqrt(transK) / std::sqrt(std::max(0.25f, su.rate / 100)), 15.f, 40.f);
+    relMs = std::clamp(atkMs * 1.3f, 15.f, 40.f);
     // the harmony: semitones per singer
     int iv[maxSingers] = { 0, 0, 0, 0 };
     switch (su.harmony) {
@@ -119,17 +125,29 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
         g.vibPh = float(i) * 1.7f;
         g.wait = legato ? 0 : onset[i] * (n > 1 ? 1 : 0);
         g.rng = su.seed * 2654435761u + uint32_t(i) * 40503u + 1;
-        if (legato && i < n) { // carry on from where the last word was
-            g.ph = keep.ph; g.tilt = keep.tilt;
+        if (legato && i < n) { // carry on from where the last word was: one breath, the filters ringing on
+            g.ph = keep.ph; g.tilt = keep.tilt; g.asp = keep.asp; g.xPrev = keep.xPrev; g.jit = keep.jit; g.shim = keep.shim;
             for (int k = 0; k < 5; ++k) g.r[k] = keep.r[k];
-            g.npole = keep.npole; g.nzero = keep.nzero; g.from = keep.to;
+            g.npole = keep.npole; g.nzero = keep.nzero; g.p1 = keep.p1; g.p2 = keep.p2;
+            g.fp1 = keep.fp1; g.bp1 = keep.bp1; g.fp2 = keep.fp2; g.bp2 = keep.bp2;
             g.vibPh = keep.vibPh;
+            // the frame it is at now (between its last two targets): the new word's first sound glides from it
+            const float k0 = float(frameAt / std::max(1.0, frameLen));
+            ChoirFrame& c = g.carry;
+            const ChoirFrame &a = keep.from, &b = keep.to;
+            for (int q = 0; q < 5; ++q) { c.f[q] = lerpf(a.f[q], b.f[q], k0); c.bw[q] = lerpf(a.bw[q], b.bw[q], k0); }
+            c.av = lerpf(a.av, b.av, k0); c.ah = lerpf(a.ah, b.ah, k0); c.af = lerpf(a.af, b.af, k0); c.ab = lerpf(a.ab, b.ab, k0);
+            c.nasal = lerpf(a.nasal, b.nasal, k0);
+            c.fp1 = b.fp1; c.bp1 = b.bp1; c.ap1 = b.ap1; c.fp2 = b.fp2; c.bp2 = b.bp2; c.ap2 = b.ap2;
+            g.carryOn = c.av + c.ah + c.af > 1e-3f;
+            g.from = c;
         }
         g.idx = 0;
         g.t = 0;
         g.done = i >= n;
-        if (!legato) g.from = eval(g, 0, 0, 0), g.from.av = g.from.ah = g.from.af = g.from.ab = 0;
+        if (!g.carryOn) g.from = eval(g, 0, 0, 0), g.from.av = g.from.ah = g.from.af = g.from.ab = 0;
         g.to = eval(g, 0, 0, 0);
+        if (legato && i < n) { g.pw = keep.pw; g.agc = keep.agc; }
         coeffs(g, 0);
     }
 }
@@ -141,7 +159,12 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
     const Seg& q = idx + 1 < nsegs ? segs[idx + 1] : g;
     const double D = g.dur;
     const double tin = std::min(double(transMs(p.kind, g.kind) * transK), D / 2), tout = std::min(double(transMs(g.kind, q.kind) * transK), D / 2);
-    const double ain = std::min(8.0, D / 2), aout = std::min(8.0, D / 2);
+    const bool first = idx == 0, last = idx + 1 >= nsegs;
+    const bool carried = first && s.carryOn; // legato: from where the last word was, not from silence
+    // the amplitudes between segments move in 8 ms; a word's first sound comes in, and its last goes out, over the
+    // syllable's envelope (15..40 ms), so no word starts or stops with a click
+    const double ain = first && !carried ? std::min(double(atkMs), D * 0.6) : std::min(8.0, D / 2);
+    const double aout = last ? std::min(double(relMs), D * 0.6) : std::min(8.0, D / 2);
     if (idx == hold && !released) t = std::min(t, D - tout);
     auto shape = [&](float a, float v, float b, double ti, double to) { // boundary -> target -> boundary
         const float bin = (a + v) / 2, bout = (v + b) / 2;
@@ -159,20 +182,34 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
         mv(g, tv); mv(p, pv); mv(q, qv);
     }
     const float tb[3] = { g.b1, g.b2, g.b3 }, pb[3] = { p.b1, p.b2, p.b3 }, qb[3] = { q.b1, q.b2, q.b3 };
+    // legato: the first segment's formants glide from the last word's (coarticulation across the join)
+    const double tLeg = std::min(D * 0.8, 45.0 * transK);
+    auto glide = [&](float from, float v, float b, double to) { // from the carried value to the target, then on
+        if (t < tLeg) return lerpf(from, v, float(t / tLeg));
+        if (to > 0 && t > D - to) return lerpf(v, (v + b) / 2, float((t - (D - to)) / to));
+        return v;
+    };
     for (int k = 0; k < 3; ++k) {
-        F.f[k] = shape(pv[k], tv[k], qv[k], tin, tout) * s.scale;
-        F.bw[k] = shape(pb[k], tb[k], qb[k], tin, tout);
+        F.f[k] = carried ? glide(s.carry.f[k], tv[k] * s.scale, qv[k] * s.scale, tout) : shape(pv[k], tv[k], qv[k], tin, tout) * s.scale;
+        F.bw[k] = carried ? glide(s.carry.bw[k], tb[k], qb[k], tout) : shape(pb[k], tb[k], qb[k], tin, tout);
     }
     F.f[3] = 3300 * s.scale;
     F.f[4] = 3850 * s.scale;
-    // the amplitudes: from silence at the start of a word, to silence at its end
-    const bool first = idx == 0, last = idx + 1 >= nsegs;
-    auto amp = [&](float a, float v, float b) { return shape(first ? 0 : a, v, last ? 0 : b, first ? ain : ain, last ? aout * 2 : aout); };
-    F.av = amp(p.av, g.av, q.av);
-    F.ah = amp(p.ah, g.ah, q.ah);
-    F.af = g.kind == 'B' ? 0 : amp(p.kind == 'B' ? 0 : p.af, g.af, q.kind == 'B' ? 0 : q.af);
-    F.ab = g.kind == 'B' ? 0 : amp(p.kind == 'B' ? 0 : p.ab, g.ab, q.kind == 'B' ? 0 : q.ab);
-    F.nasal = shape(p.nasal, g.nasal, q.nasal, std::min(30.0, D / 2), std::min(30.0, D / 2));
+    // the amplitudes: from silence at the start of a word (or from the last word's, legato), to silence at its end
+    auto amp = [&](float a, float v, float b, float carry) {
+        const float bout = last ? 0 : (v + b) / 2;
+        const double ti = carried ? tLeg : ain;
+        const float bin = carried ? carry : first ? 0 : (a + v) / 2;
+        if (ti > 0 && t < ti) return lerpf(bin, v, float(t / ti));
+        const double to = last ? aout : tout > 0 ? std::min(tout, aout) : 0;
+        if (to > 0 && t > D - to) return lerpf(v, bout, float((t - (D - to)) / to));
+        return v;
+    };
+    F.av = amp(p.av, g.av, q.av, s.carry.av);
+    F.ah = amp(p.ah, g.ah, q.ah, s.carry.ah);
+    F.af = g.kind == 'B' ? 0 : amp(p.kind == 'B' ? 0 : p.af, g.af, q.kind == 'B' ? 0 : q.af, s.carry.af);
+    F.ab = g.kind == 'B' ? 0 : amp(p.kind == 'B' ? 0 : p.ab, g.ab, q.kind == 'B' ? 0 : q.ab, s.carry.ab);
+    F.nasal = carried ? glide(s.carry.nasal, g.nasal, q.nasal, std::min(30.0, D / 2)) : shape(p.nasal, g.nasal, q.nasal, std::min(30.0, D / 2), std::min(30.0, D / 2));
     // the parallel filters: this segment's, or the neighbour's whose noise is fading in or out
     const Seg& src = g.af > 0 || g.ab > 0 || g.kind == 'B' ? g : (q.af > 0 || q.ab > 0) ? q : p;
     F.fp1 = src.fp1; F.bp1 = src.bp1; F.ap1 = src.ap1; F.fp2 = src.fp2; F.bp2 = src.bp2; F.ap2 = src.ap2;
@@ -193,6 +230,7 @@ void Choir::advance(Singer& s, double ms) {
         if (s.idx + 1 >= nsegs) { s.done = true; s.t = g.dur; return; }
         s.t -= g.dur;
         s.idx++;
+        s.carryOn = false;
         const Seg& ng = segs[s.idx];
         if (ng.kind == 'B') { // the release of a stop: a click and a burst of shaped noise
             s.burst = ng.af * cons;
@@ -219,9 +257,10 @@ void Choir::coeffs(Singer& s, float k) {
     s.f2 = F.f[1];
 }
 
-void Choir::control(int count, float vowelShift) {
+void Choir::control(int count, float vowelShift, double hz) {
     if (!on) return;
     shift = vowelShift;
+    hzNow = hz;
     ageMs += count * 1000 / sr;
     frameAt += count;
     bool all = true;
@@ -248,6 +287,11 @@ void Choir::control(int count, float vowelShift) {
         if (!same) s.steady = false;
         coeffs(s, k);
         s.steady = same;
+        if (s.voiced) { // the vowels evened out (run() follows the voiced power)
+            s.voiced = false;
+            const float want = std::clamp(std::pow(AGC_REF / std::sqrt(std::max(1e-9f, s.pw)), 0.8f), 0.8f, 3.2f);
+            s.agc += (want - s.agc) * agcK * float(count) / 16;
+        }
         all = all && sg[i].done && sg[i].from.av + sg[i].from.ah + sg[i].from.af + sg[i].from.ab < 1e-4f;
     }
     if (all) fin = true;
@@ -308,7 +352,10 @@ float Choir::run(double hz, float in) {
         }
         const float bright = x + EMPH * (x - s.xPrev); // the chip's output stage: a lift in the highs, for the consonants and the buzz
         s.xPrev = x;
-        out += bright * 0.55f + fr * 0.5f;
+        // a singer evens the vowels out: EE, OO and a hum let less of the buzz through the tract than AH does. The
+        // voiced sound's        // power (over its voicing) is followed while it is voiced; control() brings it toward AH's, partly
+        if (av > 0.25f && type != VT_WHISPER) { s.pw += (bright * bright / (av * av) - s.pw) * agcPw; s.voiced = true; }
+        out += bright * s.agc * 0.55f + fr * 0.5f;
     }
     return out * gain * 0.6f;
 }

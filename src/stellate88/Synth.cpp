@@ -279,6 +279,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
         }
     }
     v.spOn = false;
+    v.graceAt = 0;
     v.choir = Choir();
     if (voiceOp >= 0) {
         v.nsegs = 0;
@@ -323,6 +324,18 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     }
 }
 
+// The segments a note sings: carried (the last word's closing consonants, sung legato into this one), then the word.
+// hold: the last vowel (held for the note's length), else a sound that can be held.
+static void wordInto(Engine::Voice& v, const Seg* carried, int nCarried, const Word* wd) {
+    v.nsegs = 0;
+    for (int j = 0; j < nCarried && v.nsegs < eng::maxSegs; ++j) v.segs[v.nsegs++] = carried[j];
+    if (wd != nullptr) for (const auto& g : wd->segs) if (v.nsegs < eng::maxSegs) v.segs[v.nsegs++] = g;
+    if (v.nsegs == nCarried && v.nsegs < eng::maxSegs) phoneme("AH", v.segs[v.nsegs++]);
+    v.hold = -1;
+    for (int j = nCarried; j < v.nsegs; ++j) if (v.segs[j].kind == 'V') v.hold = j;
+    if (v.hold < 0) for (int j = nCarried; j < v.nsegs; ++j) if (v.segs[j].kind == 'G' || v.segs[j].kind == 'S' || v.segs[j].kind == 'N') v.hold = j;
+}
+
 void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide) {
     TrackRt& rt = trk[size_t(v.t)];
     v.note = note;
@@ -345,17 +358,19 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
         if (s.st == 4 && !s.fast) s.st = 2;
     }
     if (v.mst == 3) v.mst = 2;
-    if (v.spOn) { // the next word, sung straight on from this one
+    v.graceAt = 0;
+    if (v.spOn) { // the next word, sung straight on from this one (legato: one breath, the tract gliding)
         const Track& tr = cur->song.tracks[size_t(v.t)];
         if (!tr.words.empty()) {
             const Word& wd = tr.words[size_t(rt.word % int(tr.words.size()))];
-            v.nsegs = 0;
-            for (const auto& g : wd.segs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
-            if (v.nsegs == 0) { phoneme("AH", v.segs[0]); v.nsegs = 1; }
+            // the last word's closing consonants, not sung yet, go on the front of this one ("lis-ten-to": the N
+            // carried into "to"), so the vowel sustains to the join and the consonants make the join
+            Seg carried[16];
+            int nc = 0;
+            if (!v.spDone && v.hold >= 0 && v.choir.segIndex() <= v.hold)
+                for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j) if (v.segs[j].kind != 'P') carried[nc++] = v.segs[j];
+            wordInto(v, carried, nc, &wd);
             rt.word = (rt.word + 1) % int(tr.words.size());
-            v.hold = -1;
-            for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'V') v.hold = j;
-            if (v.hold < 0) for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'G' || v.segs[j].kind == 'S' || v.segs[j].kind == 'N') v.hold = j;
             v.spDone = false;
             int vo = 0;
             while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
@@ -375,6 +390,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
 }
 
 void Engine::release(Voice& v, bool fast) {
+    v.graceAt = 0;
     v.held = false;
     v.released = true;
     v.choir.release();
@@ -391,6 +407,8 @@ void Engine::release(Voice& v, bool fast) {
 
 // ====================================================================== render
 float Engine::renderVoice(Voice& v, int i0, int i1) {
+    // a sung note let go waits a moment for a next note to join legato; when none comes, it is let go
+    if (v.graceAt > 0 && sampleClock + uint64_t(i0) >= v.graceAt) release(v, false);
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(v.t)];
     TrackRt& rt = trk[size_t(v.t)];
@@ -565,7 +583,7 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
             if (vo < numOps) {
                 const Op& o = P.ops[size_t(vo)];
-                v.choir.control(n, clampf(o.vowel / 64 + (o.pos + tpos) / 127 + vowel, -1, 1));
+                v.choir.control(n, clampf(o.vowel / 64 + (o.pos + tpos) / 127 + vowel, -1, 1), baseHz);
                 if (v.choir.finished() && !v.spDone) {
                     v.spDone = true;
                     for (int k = 0; k < numOps; ++k)

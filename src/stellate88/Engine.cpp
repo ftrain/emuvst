@@ -208,7 +208,14 @@ void Engine::noteOff(int t, int note) {
             v.nstack = 1;
         }
         // engine.js releases a MONO voice on any note-off; that cuts a held note when an earlier one ends
-        if (v.note == note) release(v, false);
+        if (v.note != note) continue;
+        // a sung word on a MONO track waits up to 60 ms for the next note: one that comes is sung legato
+        if (tr.mode != MODE_POLY && v.spOn && !v.spDone && !v.released) {
+            v.graceAt = sampleClock + uint64_t(blockPos) + uint64_t(0.06 * sr);
+            v.nstack = 0;
+            continue;
+        }
+        release(v, false);
     }
 }
 

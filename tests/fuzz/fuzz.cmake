@@ -43,7 +43,7 @@ foreach(f json song loaders commands)
 endforeach()
 
 # the engine's tests, sanitized
-foreach(t s88test s88sound s88round3)
+foreach(t s88test s88sound s88round3 s88voice)
   add_executable(${t} tests/${t}.cpp)
   target_link_libraries(${t} PRIVATE s88_engine_san)
   target_compile_definitions(${t} PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
