@@ -202,7 +202,7 @@ Patch patchFromJson(const Json& j, int version) {
         int algo = inum(j, "algo", ALGO_LAYER);
         if (version < 2 && algo == 7) algo = ALGO_LAYER; // version 1 had 8 algorithms, LAYER last
         p.algo = std::clamp(algo, 0, numAlgos - 1);
-        p.filter = std::clamp(inum(j, "filter", 1), 0, 5);
+        p.filter = std::clamp(inum(j, "filter", 1), 0, 6);
         p.cut = num(j, "cut", 110); p.res = num(j, "res", 10); p.drive = num(j, "drive", 0);
         p.grit = inum(j, "grit", 0);
         p.keytrack = num(j, "keytrack", 30); p.fenv = num(j, "fenv", 0);
@@ -217,6 +217,7 @@ Patch patchFromJson(const Json& j, int version) {
         p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
         p.crush = num(j, "crush", 0); p.age = num(j, "age", 0); p.level = num(j, "level", 90);
         p.note = inum(j, "note", 60); p.choke = inum(j, "choke", 0);
+        p.slop = clampf(num(j, "slop", 15), 0, 100);
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
         for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);

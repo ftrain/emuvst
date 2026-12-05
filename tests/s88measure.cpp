@@ -232,6 +232,25 @@ int main(int argc, char** argv) {
     Rig rig(lib, wav);
     rig.studio.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
 
+    // s88measure play <song> [seconds]: just play a demo song (for a profiler), and print its CPU
+    if (argc > 2 && std::strcmp(argv[1], "play") == 0) {
+        Studio st;
+        st.loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+        st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        st.prepare(SR, 128);
+        std::vector<float> L(128), R(128);
+        bool h = false;
+        Json a = Json::array();
+        a.push(Json(readFile(ui + "/songs/" + argv[2] + ".json")));
+        st.call("setSong", a, h);
+        st.call("play", Json::array(), h);
+        const double secs = argc > 3 ? std::atof(argv[3]) : 30;
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int b = 0; b < int(secs * SR / 128); ++b) st.engine().process(L.data(), R.data(), nullptr, 128);
+        std::printf("%s: %.2f%% of a core\n", argv[2], std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / secs * 100);
+        return 0;
+    }
+
     // ================================================================ 1. aliasing: saw, pulse and FM feedback, stepped up the keyboard
     std::printf("\n1. ALIASING: energy off the harmonics (below 20 kHz) against the harmonics, dB; filter off\n");
     std::printf("   %-14s", "note:");
@@ -498,7 +517,7 @@ int main(int argc, char** argv) {
         rig.song(patch("{\"type\":\"OSC\",\"wave\":0,\"env\":{\"a\":1,\"d\":400,\"s\":100,\"r\":2000}}", "\"filter\":0,\"level\":60"));
         std::vector<Rig::Ev> evs;
         for (int k = 0; k < 8; ++k) evs.push_back({ 0.0, 1, 48 + k * 3, 100 });
-        evs.push_back({ 0.5, 1, 80, 100 });
+        evs.push_back({ 0.5, 1, 48, 100 }); // the oldest note again: the voice it takes is at the same pitch
         const auto x = rig.render(1.0, evs);
         double before = 0, at = 0;
         const size_t s0 = size_t(0.5 * SR) - BLOCK * 2;
