@@ -487,12 +487,14 @@ int main() {
     // ---------------------------------------------------------------- the fuzzers' finds, replayed
     {
         namespace fs = std::filesystem;
-        const std::string dir = std::string(S88_TESTS_DIR) + "/fuzz/regressions";
         int n = 0;
         bool ok = true;
-        if (fs::exists(dir)) {
+        { // (the fuzzers' song and JSON finds, as songs; the loaders' are replayed by the fuzzers' smoke runs in ctest)
             std::vector<fs::path> files;
-            for (const auto& f : fs::directory_iterator(dir)) files.push_back(f.path());
+            for (const char* sub : { "song", "json" }) {
+                const std::string dir = std::string(S88_TESTS_DIR) + "/fuzz/regressions/" + sub;
+                if (fs::exists(dir)) for (const auto& f : fs::directory_iterator(dir)) if (f.is_regular_file()) files.push_back(f.path());
+            }
             std::sort(files.begin(), files.end());
             Rig rig(256);
             for (const auto& f : files) {
