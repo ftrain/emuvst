@@ -186,11 +186,7 @@ function cell(t, i, P, x, y, w, h) {
   K.region(x, y - 2, w, h + 4, { id, cursor: 'ew', kind: 'perf', cmds: ['perform.gesture', 'menu.perfCell'], tip: C.tipOf('perform.gesture', { t: i, k: P.k }) + (has ? '. A recorded lane moves it: right-click to clear' : '. Right-click: clear, stop'),
     down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; cellMenu(i, P.k, mx, my); return; } go(mx, false); }, move: mx => go(mx, false), up: mx => go(mx, true),
     dbl: () => C.exec('perform.gesture', { t: i, k: P.k, value: P.def, final: true, smooth: smoothNow() }) });
-  if (has) { // the LANE marker: an L in red; a click clears that lane
-    const mid = id + '.lane', hl = K.isHover(mid);
-    G.fill(x + 1, y + 1, 9, h - 2, hl ? 'white' : 'rec'); K.label(mid + '.l', x + 1, y + h / 2, 9, hl ? 'X' : 'L', hl ? 'rec' : 'white', 'small', 'center');
-    K.region(x, y - 2, 11, h + 4, { id: mid, cursor: 'finger', cmd: 'perform.clearLane', tip: C.tipOf('perform.clearLane', { t: i, k: P.k }), click: () => C.exec('perform.clearLane', { t: i, k: P.k }) });
-  }
+  if (has) { G.fill(x + 1, y + 1, 9, h - 2, 'rec'); K.label(id + '.lane', x + 1, y + h / 2, 9, 'L', 'white', 'small', 'center'); } // the LANE marker (right-click clears it)
 }
 
 function master(x, y, w, h) {

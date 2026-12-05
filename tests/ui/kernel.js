@@ -148,7 +148,7 @@ module.exports = (H, assert) => {
   T['lists: the stripes, the hover and the selection stay inside the well (never over its bevel); the last row is cut'] = async () => {
     K.rowLint.clear();
     for (const p of V.pages) { H.page(p.key); H.frames(1); }
-    U.files.tab = 1; H.page('files'); H.frames(1); U.files.tab = 0; // (the presets' lists)
+    for (const v of [1, 2, 3]) { U.files.tab = v; H.page('files'); H.frames(1); } U.files.tab = 0; // (the disk box, the presets' lists, init)
     assert.deepStrictEqual([...K.rowLint.values()], [], 'list rows that cross their well');
     // a list's stripe, drawn: every fill inside the inner rect of the sunken well
     const fills = [], G0 = G.fill; G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); return G0(x, y, w, h, c); };
@@ -358,12 +358,21 @@ module.exports = (H, assert) => {
   };
   T['follow: each pitched track says how it follows the chords, on its header and on NOTES'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 1); V.selectTrack(t); H.page('notes');
-    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES');
+    assert(H.hit('trk.f' + t) && H.hit('pat.follow'), 'a FOLLOW control on the header and on NOTES'); U.roll.lane = -1; H.page('notes'); assert(H.hit('pat.glide') && H.hit('pat.acc'), 'GLIDE and ACCENT beside the steps (MONO)');
     assert(!H.hit('trk.f' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum track');
     const had = M.song.tracks[t].follow; // (a demo track whose notes cannot be written against the home chord stays OFF: the engine's adoptFollow)
     assert(['DEGREE', 'OFF'].includes(had), 'a pitched track follows by degree, or not at all');
     C.exec('track.follow', { t, value: 3 }); assert.strictEqual(M.song.tracks[t].follow, 'CHORD TONES'); assert(/CHORD TONES/.test(C.tipOf('track.follow', { t })));
     V.undo(); assert.strictEqual(M.song.tracks[t].follow, had, 'undo brings back how it followed');
+    // visible where the notes are: on ARRANGE a chip a pitched track, on CHORDS who follows and MAKE THEM FOLLOW
+    H.page('arrange'); assert(H.hit('song.f' + t), 'FOLLOW on the arranger\'s track'); H.page('chords'); assert(H.hit('ch.f' + t), 'and on CHORDS');
+    // FOLLOW, KEEPING THE SOUND: the engine's adoptFollow, as ops (follow, the notes written against the home chord); one undo
+    C.exec('track.follow', { t, value: 0 }); H.page('chords'); assert(H.hit('ch.adopt'), 'MAKE THEM FOLLOW, when one does not');
+    const before = JSON.stringify(M.song.tracks[t]), p0 = M.song.tracks[t].patterns.findIndex(q => q.notes.length);
+    H.replyOverride = (cmd, args) => { if (cmd !== 'adoptFollow') return undefined; const o = JSON.parse(args[0]); o.tracks[t].follow = 'DEGREE'; o.tracks[t].patterns[p0].notes[0].n += 2; return o; };
+    await C.exec('follow.adopt', { t }); H.replyOverride = null;
+    assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows'); assert.strictEqual(M.song.tracks[t].patterns[p0].notes[0].n, JSON.parse(before).patterns[p0].notes[0].n + 2, 'its note, written against the home chord');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo'); V.undo();
   };
   return T;
 };

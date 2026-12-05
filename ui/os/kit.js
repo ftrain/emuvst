@@ -291,8 +291,8 @@ K.menuButton = (id, x, y, w, h, o) => {
     K.openMenu(id, x, y + h + 1, Math.max(w, o.menuW || 0), items, -1, i => { const it = items[i]; if (!it) return; if (it.cmd && C()) C().exec(it.cmd, it.args); else if (it.act) it.act(); }, o.cols, o.cmd);
   };
   return K.button(id, x, y, w, h, Object.assign({}, o, {
-    cmd: undefined, cmds: o.cmd ? [o.cmd] : undefined, on: K.menu && K.menu.id === id, click: null,
-    tip: o.tip || (reg ? C().tipOf(o.cmd, o.args) : ''), icon: o.icon || (reg ? reg.icon : null), label: o.label != null ? o.label : reg && reg.short ? reg.short : '',
+    cmd: undefined, cmds: o.cmd ? [o.cmd] : undefined, on: (K.menu && K.menu.id === id) || !!o.on, click: null,
+    tip: o.tip || (reg ? C().tipOf(o.cmd, o.args) : ''), icon: 'icon' in o ? o.icon : reg ? reg.icon : null, label: o.label != null ? o.label : reg && reg.short ? reg.short : '',
     down: () => { if (K.menu && K.menu.id === id) { K.menu = null; return; } if (reg) C().exec(o.cmd, Object.assign({ open }, o.args)); else open(); },
   }));
 };

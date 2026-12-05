@@ -17,7 +17,22 @@ const QW = 'awsedftgyhujkolp';
 const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
 const FOLLOW_TIP = ['OFF: the notes play as written, whatever the chord', 'DEGREE: the notes move with the chord within the scale (a third stays a third)', 'SEMITONE: the notes move by the chord root\'s distance from the key, shape kept', 'CHORD TONES: every note goes to the nearest note of the chord'];
 V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
-V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'chord' : 'del', tip: FOLLOW_TIP[v] }));
+V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'chord' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
+V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
+// follow.adopt: the engine's adoptFollow writes a track's notes against the scene's home chord so that, following
+// (DEGREE), it plays what it played before, and the chords then move it. Its answer, as ops: follow and the notes moved.
+const adoptOps = (s, out, only) => {
+  const ops = [];
+  (out && out.tracks || []).forEach((t, i) => {
+    const old = s.tracks[i]; // (only a track that does not follow yet, and only if the engine could make it follow)
+    if (!old || old.mode === 3 || (only != null && i !== only) || !t || (old.follow || 'DEGREE') !== 'OFF' || !t.follow || t.follow === 'OFF') return;
+    ops.push(O.set(['tracks', i, 'follow'], t.follow));
+    (t.patterns || []).forEach((p, pi) => (p.notes || []).forEach((n, ni) => { const was = old.patterns[pi] && old.patterns[pi].notes[ni], nn = Array.isArray(n) ? n[1] : n && n.n; if (was && typeof nn === 'number' && nn !== was.n) ops.push(O.set(['tracks', i, 'patterns', pi, 'notes', ni, 'n'], nn)); }));
+  });
+  (out && out.progs || []).forEach((q, k) => { if (s.progs[k] && q && q.home && !s.progs[k].home) ops.push(O.set(['progs', k, 'home'], q.home)); });
+  return ops;
+};
+V.unfollowing = s => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
 C.defs('global', [
   // the transport (ui/os/transport.js is the statechart)
   { id: 'transport.toggle', label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play (or loop the scene, if that is what you did last), or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
@@ -59,6 +74,18 @@ C.defs('global', [
     gen: (c, r) => { const ts = c.s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0); return ts.length ? { t: ts[Math.floor(r() * ts.length)], value: Math.floor(r() * 4) } : null; },
     run: (c, a) => { const v = FOLLOWS[a.value]; return (c.s.tracks[a.t].follow || 'DEGREE') === v ? [] : [O.set(['tracks', a.t, 'follow'], v)]; } },
   { id: 'menu.follow', label: 'FOLLOW', icon: 'chord', tip: 'How this track follows the chords', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'follow.adopt', label: (c, a) => a.t == null ? 'MAKE THE TRACKS FOLLOW' : 'FOLLOW, KEEPING THE SOUND', icon: 'chord',
+    when: (c, a) => !!M.call && (a.t == null ? V.unfollowing(c.s).length > 0 : !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && (c.s.tracks[a.t].follow || 'DEGREE') === 'OFF'),
+    tip: (c, a) => (a.t == null ? 'Every pitched track that does not follow the chords (' + V.unfollowing(c.s).map(i => c.s.tracks[i].name).join(', ') + ')' : (c.s.tracks[a.t] || c.tr).name) + ': follow them (DEGREE), its notes written so it plays just as it does now; then changing a chord moves it. A track through mangles stays OFF. Undo brings it back',
+    gen: (c, r) => { const u = V.unfollowing(c.s); return !u.length ? null : r() < 0.5 ? {} : { t: u[Math.floor(r() * u.length)] }; },
+    run: (c, a) => Promise.resolve(M.call('adoptFollow', JSON.stringify(c.s))).then(out => {
+      if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { out = null; } }
+      const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
+      const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
+      const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
+      K.say(now.size ? [...now].map(i => M.song.tracks[i].name).join(', ') + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords, sounding as before' + (left.length ? '; ' + left.join(', ') + ' cannot (mangles, or notes that would move)' : '') : left.length ? left.join(', ') + ' cannot follow and sound the same (mangles, or notes that would move): set FOLLOW by hand' : 'Nothing to change');
+      return ops;
+    }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
     gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
   { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a track: POLY, MONO or DRUMS, or from a preset' : 'Sixteen tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },

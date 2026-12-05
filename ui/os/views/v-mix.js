@@ -219,7 +219,7 @@ function masterPanel(x, y, w, h) {
 
 function insert(t, x, y, w, h) {
   const ti = U.track, list = V.inserts(t), slot = U.mix.slot = clamp(U.mix.slot, 0, Math.max(0, list.length - 1)), it = list[slot], A = { t: ti, slot };
-  const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + ' OF ' + list.length + ' · ' + t.name + ' · ' + it.type : 'INSERTS · ' + t.name, { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
+  const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + '/' + list.length + ' · ' + it.type : 'INSERTS', /* (the track: the strip lit above) */ { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
   if (!it) {
     K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts: up to three, in series.', 'g3');
     K.button('mx.iadd', r.x, r.y + 26, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
