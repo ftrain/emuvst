@@ -5,7 +5,8 @@
 //
 // Hold the mouse on a key to hold it. SHIFT, C= and CTRL latch until the next
 // key is released; SHIFT LOCK locks. The top or left half of a CRSR key goes
-// up or left, which on a real C64 takes SHIFT.
+// up or left, which on a real C64 takes SHIFT. There's also a modern set of
+// arrow keys, which isn't on a real C64: each one goes its own way.
 #include "Machine.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
@@ -41,8 +42,10 @@ public:
         special("SHIFT", Machine::keyShift, 1.5f);
         special(utf8("\xe2\x86\x91\nCRSR\n\xe2\x86\x93"), 0x0A);
         special(utf8("\xe2\x86\x90 CRSR \xe2\x86\x92"), 0x09);
-        row = 4, x = 3.5f;
-        special({}, 0x20, 9.0f); // space
+        row = 4, x = spaceX;
+        special({}, 0x20, spaceWidth); // space
+        x = arrowsX; // arrow keys: left, up, down, right
+        arrow(0x08, 0); arrow(0x0B, 1); arrow(0x0A, 3); arrow(0x09, 2);
         for (row = 0; row < 4; ++row) { // f1/f2 .. f7/f8
             x = fkeysX;
             special("f" + juce::String(2 * row + 1), 0xF1 + 2 * row, 1.5f);
@@ -57,9 +60,9 @@ public:
         g.setGradientFill({ juce::Colour(0xffc8bca2), 0, 0, juce::Colour(0xffad9f83), 0, float(getHeight()), false });
         g.fillAll();
         g.setColour(juce::Colour(0xff221c17)); // the dark well the keys sit in
-        for (auto well : { area(0, 0, 16, 4), area(3.5f, 4, 9, 1), area(fkeysX, 0, 1.5f, 4) })
+        for (auto well : { area(0, 0, 16, 4), area(spaceX, 4, spaceWidth, 1), area(arrowsX, 4, 4, 1), area(fkeysX, 0, 1.5f, 4) })
             g.fillRoundedRectangle(well.expanded(u * 0.06f), u * 0.1f);
-        drawBadge(g, area(0.15f, 4, 3.1f, 1).reduced(u * 0.06f, u * 0.2f));
+        drawBadge(g, area(0.1f, 4, spaceX - 0.35f, 1).reduced(u * 0.06f, u * 0.2f));
         drawPowerLight(g, area(fkeysX, 4, 1.5f, 1));
         g.setImageResamplingQuality(juce::Graphics::lowResamplingQuality);
         for (size_t i = 0; i < keys.size(); ++i) {
@@ -105,7 +108,7 @@ public:
     }
 
 private:
-    static constexpr float fkeysX = 16.6f, unitsWide = 18.1f, margin = 10.0f;
+    static constexpr float spaceX = 3.0f, spaceWidth = 8.6f, arrowsX = 12.0f, fkeysX = 16.6f, unitsWide = 18.1f, margin = 10.0f;
 
     struct Key {
         int code, row;
@@ -113,7 +116,13 @@ private:
         juce::String legend, front;  // top face, front face
         int glyphs[2] = { -1, -1 };  // PETSCII on the front face: with C= (left), with SHIFT (right)
         bool fkey = false;
+        int arrow = -1;              // an arrow key: left, up, right, down
     };
+
+    void arrow(int code, int direction) {
+        special({}, code);
+        keys.back().arrow = direction;
+    }
 
     void special(juce::String legend, int code, float width = 1.0f) {
         keys.push_back({ code, row, x, width, std::move(legend), {} });
@@ -158,11 +167,11 @@ private:
     float unit() const {
         return std::min((float(getWidth()) - 2 * margin) / unitsWide, (float(getHeight()) - 2 * margin) / 5.0f);
     }
-    juce::Rectangle<float> area(float kx, int krow, float kw, int rows) const {
+    juce::Rectangle<float> area(float kx, float krow, float kw, float rows) const {
         const float u = unit(), left = (float(getWidth()) - unitsWide * u) / 2, top = (float(getHeight()) - 5 * u) / 2;
-        return { left + kx * u, top + float(krow) * u, kw * u, float(rows) * u };
+        return { left + kx * u, top + krow * u, kw * u, rows * u };
     }
-    juce::Rectangle<float> bounds(const Key& key) const { return area(key.x, key.row, key.width, 1); }
+    juce::Rectangle<float> bounds(const Key& key) const { return area(key.x, float(key.row), key.width, 1); }
 
     void drawKey(juce::Graphics& g, const Key& key, bool held) {
         const float u = unit();
@@ -183,6 +192,13 @@ private:
 
         g.setColour(ink);
         if (key.code == 0x0F) drawLogo(g, face.getCentre(), face.getHeight() * 0.62f, ink, ink, ink);
+        if (key.arrow >= 0) {
+            const float r = u * 0.12f;
+            juce::Path triangle;
+            triangle.addTriangle(-r, r * 0.85f, r, r * 0.85f, 0, -r * 0.85f); // pointing up
+            const float turn = juce::MathConstants<float>::halfPi * float(key.arrow - 1);
+            g.fillPath(triangle, juce::AffineTransform::rotation(turn).translated(face.getCentre()));
+        }
         const auto lines = juce::StringArray::fromLines(key.legend);
         const bool symbols = key.legend.length() == 3 && lines.size() == 2; // e.g. ! over 1
         const float size = key.legend.length() == 1 ? 0.36f : symbols ? 0.26f : key.fkey ? 0.32f : 0.19f;
