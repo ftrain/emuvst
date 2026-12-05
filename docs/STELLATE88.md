@@ -428,3 +428,80 @@ Paul: *"Let me have up to three inserts."* `track.inserts` is a list of 0 to 3 i
 on}`), before the level and sends; a v2 song's single `insert` migrates to a list of one. Paul: *"Don't make the mix
 panels wider based on the number. Just leave blank space on the right."* Mixer strips and perform columns have a fixed
 width; fewer tracks leave blank space on the right.
+
+## 11. Round 4: the song is scenes, patterns carry their mangles, everything is a lane (song v3)
+
+Paul (2026-12-05), quoted in full where it sets the design:
+
+- *"I think mangler needs to be linked into patterns as a feature of patterns not its own thing. You can get rid of all
+  the bake and write stuff. I add manglers to patterns."*
+- *"Mangler is great, everything in it should become its own lanes. We should also have join and split."*
+- *"The post-mangle preview isn't really accurate at all."*
+- *"When I am in perform and I move a slider to set something it does it once and that's it. Instead I want to be able
+  to tell it whether to record the change or not into the pattern, and I want to be able to tell it whether the change
+  is supposed to play once, loop, or ping-pong. If recorded the lane in the pattern should reflect that and the song
+  too."*
+- *"Scenes should be sequenceable in a lane of their own and repeatable as 'ghost scenes'. Part of me wonders if we
+  should have a song mode at all but rather have a song representation of the scenes, and scenes and song chunks
+  should be representation of the same song structure."*
+- *"Velocity and lanes should have the ability to humanize and randomize."* *"I need to be able to magnify demagnify
+  pattern areas etc."* *"In perform a lot of the sliders don't work like cutoff etc."*
+
+### The song is a chain of scenes
+
+```
+song.scenes   = [{ id, name, color, pats: [per track pattern index or -1 for silent], lanes?: [...] }]
+song.sections = [{ scene: id, bars, repeat?: n }]      // the song, in order: the scene lane
+```
+- A **scene** is a song chunk: which pattern each track plays (or rests). A **section** places a scene in the song for
+  some bars. The first section using a scene shows it solid; every later one is a **ghost**: the same scene, linked
+  (edit the scene and every ghost changes), drawn as an outline. A ghost can be **unlinked** (copied to a new scene).
+- There is no separate SONG mode and no clip grid. The ARRANGE page is the scene lane on top (sections you drag,
+  stretch, duplicate as ghosts, reorder), and beneath it each track's row is *derived*: the pattern it plays in each
+  section, drawn from the scene. Editing a track's cell in a section changes that scene's pattern for the track (so
+  the ghosts follow), or, with a modifier, makes a new scene for just that section.
+- The transport plays the song (the sections in order) or **loops the current scene**; launching a scene on PERFORM
+  queues it at the bar. Launching is the same thing as moving the play position to a section. The statechart is
+  STOPPED / PLAYING / LOOPING SCENE / RECORDING.
+- Migration from v2: the clip grid is cut at every bar where any clip starts or ends; each run of bars becomes a
+  section; identical runs share one scene (the later ones are ghosts); old scenes are kept. The JS schema and the C++
+  reader both migrate, and a differential test checks they agree on every song in ui/songs/.
+
+### Patterns carry their mangles; everything is a lane
+
+```
+pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|'ONCE'|'PINGPONG', on }] }
+```
+- **Mangles belong to a pattern** (`pattern.mangles`), run live by the engine on that pattern's notes (and on MIDI
+  played into the track while the pattern plays). No BAKE, no WRITE. The NOTES page shows the pattern's mangle chain
+  as a strip above the notes; add one from a menu filtered by the track's mode.
+- **What the mangles do is shown exactly**: the engine renders the pattern's output for the pattern's length (the
+  same seeded code that plays it) and the piano roll draws it as ghost notes over the written ones. It is the same
+  function as playback, so it cannot disagree (a test asserts preview == playback for every mangle).
+- **Every mangle parameter is a lane destination**: euclid hits, arp rate, octave chance, progression chord, density,
+  the DEVELOP word... A lane can draw it step by step.
+- **New mangles: JOIN** (ties repeated or adjacent notes into longer ones, by gap and pitch rules) and **SPLIT**
+  (divides each note into n repeats or at the grid, with a velocity shape). The piano roll also gets split and join
+  for the selected notes.
+- **Lanes**: a pattern has as many lanes as it needs, each a destination (any perform parameter, any mangle
+  parameter, velocity) with values per step and a play mode: LOOP (every pass), ONCE (the first pass after launch,
+  then holds), PING-PONG (forward, then backward). Lane tools: draw, line, ramp, smooth, invert, scale, **RANDOMIZE**
+  (within a range, seeded) and **HUMANIZE** (small random drift around the drawn values, and for velocity, around
+  the notes' own). Velocity gets the same tools.
+
+### Perform records into lanes
+
+- Each perform control has two choices, set once for the page (and per gesture with a modifier): **RECORD** on or
+  off, and the gesture's play mode **ONCE / LOOP / PING-PONG**.
+- Not recorded: the gesture is a live motion, captured over the time you moved it, played back ONCE (then holds at
+  its end), LOOPed or PING-PONGed in musical time until you stop it.
+- Recorded: the motion is written, quantised to steps, into that track's current pattern as a lane of that
+  destination with that play mode; the NOTES page and the ARRANGE page show it.
+- Every perform control must actually move the sound (cutoff, resonance, drive, env, decay, age, sends, level), in
+  the browser and the plugin; a test sweeps each and measures the change in the output.
+
+### Zoom
+
+Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
+and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
+store.
