@@ -112,6 +112,13 @@ target_link_libraries(s88sound PRIVATE s88_engine)
 target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# The ISD-88 measured (spec section 12): aliasing, THD, filters, CPU per voice and per song, voice spread, preset
+# loudness. Not a test (it times things): run it before and after a change to the voice and compare the M lines.
+add_executable(s88measure tests/s88measure.cpp)
+target_link_libraries(s88measure PRIVATE s88_engine)
+target_compile_definitions(s88measure PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+target_compile_options(s88measure PRIVATE -O2)
+
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).
 juce_add_plugin(STELLATE88
