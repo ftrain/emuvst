@@ -518,3 +518,27 @@ whole note (only vowels stretch), and its closing consonants close the note or c
 short attack and release; notes that overlap or follow within about 60 ms are sung legato: one breath, the formants
 gliding from vowel to vowel, the pitch gliding by the patch's glide, the next consonant starting in the tail of the
 last vowel.
+
+### Chord sequences
+
+Paul: *"I need a separate lane for chords, which you did, but I need to be able to have lots of different chord
+sequences for songs, not just one. When I click I should be able to edit chords, change their length, etc. You need to
+give me a proper chord sequence editor and allow me to change chords too!"*
+
+```
+song.progs = [{ id, name, chords: [{ deg: 'ii' | root: 'D', q: 'm7', inv: 0, bass?: 'F', beats: 4 }] }]
+scene.prog = id            // the chords under that scene, looped over its bars; none = the song's first prog
+```
+- A song has as many **chord sequences** as it likes; each scene picks one (so the verse and the chorus have their
+  own changes). The old `song.prog` text migrates to one sequence used by every scene.
+- A chord is a degree in the song's key (or a fixed root), a quality (MAJ MIN 7 MAJ7 M7 DIM M7B5 AUG SUS2 SUS4 6 M6 9
+  ADD9 MIN9 11 13 5), an inversion, an optional bass note, and a length in beats.
+- The **chord lane** on ARRANGE shows each section's chords as blocks. Click a chord to edit it in a pop-over:
+  degree or root, quality, inversion, bass, with the chord played as you change it, and a row of suggestions (what
+  usually comes next in this key and mode, and the Stellate genre's own cycles). Drag a chord's right edge to change
+  its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
+  a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
+  notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
+  ii V I, the 12-bar blues, Andalusian, ...).
+- The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
+  composer read it.
