@@ -569,3 +569,18 @@ arbiter move is on by default at a gentle setting, can be turned off per track, 
 
 **Proof:** a measurement suite (aliasing, THD, CPU per voice, LUFS, voice-to-voice spread, before and after) and
 golden renders: every preset and demo song rendered and hashed, so no change to the sound is ever silent.
+
+### Every pitched track follows the chords
+
+Paul: *"Do things follow the chords? I just changed them and nothing seemed to change."* They didn't: only tracks
+with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes played as written.
+
+- `track.follow`: OFF | DEGREE (move notes by scale degree, keeping them in the mode, the default for pitched
+  tracks) | SEMITONE (move by the chord root's interval, for riffs that keep their shape) | CHORD TONES (snap each
+  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow.
+- Notes in a pattern are written against the scene's **home chord** (the first chord of its sequence, shown at the
+  left of the piano roll); as the chord changes, the engine moves them. The piano roll shows the written notes and,
+  as ghosts, what actually sounds under the current chords (the engine's render, as with mangles).
+- The band composer writes its patterns against the home chord with `follow` set, so changing a built song's chords
+  re-harmonises every part. RIVER and the demo songs are migrated the same way.
+- Changing a chord is heard at once, from the next beat.
