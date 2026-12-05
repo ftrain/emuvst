@@ -1,0 +1,443 @@
+// STELLATE 88 system software: the toolkit. Immediate mode: every frame the views draw their
+// controls and register hit regions; input goes to the topmost region. Every control measures
+// its text and never overflows (an overflow is recorded in K.lint, which the tests fail on),
+// every control has a tooltip, double-click resets, menus select on click and on release.
+// Defines window.S88K.
+(function () {
+'use strict';
+const G = window.S88G, K = window.S88K = {};
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+K.clamp = clamp;
+K.H = 18; // the standard control height
+K.ROW = 22; // the standard row pitch
+
+// ======================================================================= state
+K.hits = [];
+K.hover = null; K.drag = null; K.menu = null; K.edit = null; K.dialog = null;
+K.mouse = { x: -100, y: -100, shift: false, alt: false, inside: false, still: 0 };
+K.toast = { text: '', t: -1e9 };
+K.lint = new Map(); // id -> {text, need, have}
+K.tipless = new Set();
+K.onEdit = () => {}; // main sets this: called after any change (undo + commit)
+K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+K.say = s => { K.toast = { text: s, t: K.now() }; };
+let lastDown = { id: '', t: 0 };
+let layer = 0; // 0 the screen, 1 a menu, 2 a dialog
+K.overlayBegin = l => { layer = l; };
+
+// ======================================================================= regions
+K.region = (x, y, w, h, o) => {
+  o.x = x; o.y = y; o.w = w; o.h = h; o.layer = layer;
+  if (!o.tip && (o.down || o.click || o.wheel)) K.tipless.add(o.id);
+  K.hits.push(o); return o;
+};
+K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
+K.isHover = id => K.hover && K.hover.id === id;
+K.isDrag = id => K.drag && K.drag.h.id === id;
+K.find = (x, y) => {
+  const top = K.dialog ? 2 : K.menu ? 1 : 0;
+  for (let i = K.hits.length - 1; i >= 0; --i) { const h = K.hits[i]; if (h.layer < top) continue; if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h; }
+  return null;
+};
+K.byId = id => K.hits.find(h => h.id === id);
+
+// ======================================================================= input (main forwards the DOM events in logical coordinates)
+K.pointerDown = (x, y, e = {}) => {
+  Object.assign(K.mouse, { x, y, shift: !!e.shiftKey, alt: !!e.altKey, inside: true });
+  K.tipHide = true;
+  const h = K.find(x, y);
+  if (K.edit && (!h || h.id !== K.edit.id)) K.commitEdit();
+  if (K.menu && (!h || h.layer < 1)) { K.menu = null; return; } // a click outside a menu just closes it
+  if (!h) return;
+  const now = K.now();
+  if (h.dbl && lastDown.id === h.id && now - lastDown.t < 400) { lastDown = { id: '', t: 0 }; h.dbl(x, y); K.onEdit(); return; }
+  lastDown = { id: h.id, t: now };
+  K.drag = { h, x0: x, y0: y, lx: x, ly: y, acc: 0, moved: false, t0: now };
+  if (h.down) h.down(x, y, e);
+};
+K.pointerMove = (x, y, e = {}) => {
+  if (Math.abs(x - K.mouse.x) + Math.abs(y - K.mouse.y) > 0.5) { K.mouse.still = K.now(); K.tipHide = false; }
+  Object.assign(K.mouse, { x, y, shift: !!e.shiftKey, alt: !!e.altKey, inside: true });
+  const d = K.drag; if (!d) return;
+  if (Math.abs(x - d.x0) + Math.abs(y - d.y0) > 3) d.moved = true;
+  if (d.h.move) d.h.move(x, y, x - d.lx, y - d.ly, e);
+  d.lx = x; d.ly = y;
+};
+K.pointerUp = (x, y) => {
+  const d = K.drag; K.drag = null;
+  if (!d) return;
+  Object.assign(K.mouse, { x, y });
+  if (d.h.up) d.h.up(x, y, d);
+  const inside = x >= d.h.x && x < d.h.x + d.h.w && y >= d.h.y && y < d.h.y + d.h.h;
+  if (d.h.click && inside) d.h.click(x, y, d);
+  // press on a menu button, drag to an item, release: that selects it
+  if (K.menu && d.h.opensMenu && !inside) { const it = K.find(x, y); if (it && it.menuItem != null) it.choose(); }
+  K.onEdit();
+};
+K.wheel = (x, y, dy, e = {}) => {
+  const h = K.find(x, y);
+  if (h && h.wheel) { h.wheel(dy < 0 ? 1 : -1, !!e.shiftKey); K.onEdit(); return true; }
+  return false;
+};
+K.cursor = () => {
+  if (K.drag) return K.drag.h.cursorDrag || K.drag.h.cursor || 'arrow';
+  if (K.edit && K.hover && K.hover.id === K.edit.id) return 'beam';
+  return K.hover ? (K.hover.cursor || 'arrow') : 'arrow';
+};
+
+// ======================================================================= text that must fit
+// Draws s inside the box; if it does not fit, records it in K.lint and cuts it with an ellipsis.
+K.label = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
+  s = String(s); const need = G.tw(s, f);
+  if (need > w + 0.01) { K.lint.set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w) }); s = G.fit(s, w, f); }
+  const tw = G.tw(s, f);
+  const tx = align === 'center' ? x + (w - tw) / 2 : align === 'right' ? x + w - tw : x;
+  G.text(tx, cy, s, c, f);
+};
+
+// ======================================================================= layout
+// cols(x, w, [specs], gap): specs are numbers (logical px) or 'Nfr'. Returns [[x, w], ...].
+K.cols = (x, w, specs, gap = 4) => {
+  const fixed = specs.reduce((a, s) => a + (typeof s === 'number' ? s : 0), 0), frs = specs.reduce((a, s) => a + (typeof s === 'string' ? parseFloat(s) || 1 : 0), 0);
+  const free = Math.max(0, w - fixed - gap * (specs.length - 1));
+  let cx = x; return specs.map(s => { const sw = typeof s === 'number' ? s : free * (parseFloat(s) || 1) / frs; const r = [Math.round(cx), Math.round(cx + sw) - Math.round(cx)]; cx += sw + gap; return r; });
+};
+// grid(x, y, w, h, cols, rows, gap): cell(c, r, cs, rs) -> {x, y, w, h}
+K.grid = (x, y, w, h, cols, rows, gap = 4) => {
+  const cw = (w - gap * (cols - 1)) / cols, rh = (h - gap * (rows - 1)) / rows;
+  return (c, r, cs = 1, rs = 1) => ({ x: Math.round(x + c * (cw + gap)), y: Math.round(y + r * (rh + gap)), w: Math.round(cw * cs + gap * (cs - 1)), h: Math.round(rh * rs + gap * (rs - 1)) });
+};
+// a flow of controls in a row: each takes the width it asks for
+K.flow = (x, y, gap = 4) => { const f = { x, y, gap, take: w => { const at = f.x; f.x += w + gap; return at; } }; return f; };
+
+// ======================================================================= chrome pieces
+K.panel = (x, y, w, h, title, o = {}) => {
+  G.fill(x + 3, y + 3, w, h, 'black'); G.alpha(1);
+  G.bevel(x, y, w, h, true, o.face || 'face');
+  G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');
+  if (title != null) {
+    const th = 18, hc = o.col || 'g3';
+    G.fill(x + 1, y + 1, w - 2, th, hc);
+    G.fill(x + 1, y + th + 1, w - 2, 1, 'ink');
+    let tx = x + 6;
+    if (o.icon) { G.icon(o.icon, x + 5, y + 4, o.ink || 'white', o.acc); tx += 16; }
+    K.label('panel:' + title, tx, y + 1 + th / 2, w - (tx - x) - 6 - (o.right || 0), title, o.ink || 'white', 'head');
+    return { x: x + 6, y: y + th + 6, w: w - 12, h: h - th - 12 };
+  }
+  return { x: x + 6, y: y + 6, w: w - 12, h: h - 12 };
+};
+K.section = (x, y, w, title, c = 'g4') => { // a ruled caption inside a panel
+  const tw = G.tw(title, 'small');
+  K.label('sec:' + title, x, y + 4, Math.min(w, tw + 1), title, c, 'small');
+  G.fill(x + Math.min(w, tw) + 6, y + 4, Math.max(0, w - tw - 6), 1, 'faceLo');
+  G.fill(x + Math.min(w, tw) + 6, y + 5, Math.max(0, w - tw - 6), 1, 'faceHi');
+};
+
+// ======================================================================= button
+// o: {label, icon, on, col, ink, tip, click, hold, dbl, font, disabled, acc, iconSize, flat}
+K.button = (id, x, y, w, h, o) => {
+  const hv = K.isHover(id) && !o.disabled, pressed = K.isDrag(id) && K.over(x, y, w, h), on = !!o.on;
+  const face = on ? (o.col || 'select') : pressed ? 'g8' : hv ? 'g12' : (o.face || 'g11');
+  if (o.flat) G.fill(x, y, w, h, face); else G.bevel(x, y, w, h, !pressed && !on, face, on ? (o.colHi || 'white') : 'white', on ? 'ink' : 'g6');
+  G.frame(x - 1, y - 1, w + 2, h + 2, hv || on ? 'ink' : 'g5');
+  const ink = o.disabled ? 'g7' : on ? (o.ink || 'white') : (o.inkOff || 'ink');
+  const isz = o.iconSize || (h >= 30 ? 24 : 12), lab = o.label != null && o.label !== '' ? String(o.label) : '';
+  const f = o.font || 'ui', off = pressed ? 1 : 0;
+  if (o.icon && lab) {
+    const tw = Math.min(G.tw(lab, f), w - isz - 10), total = isz + 5 + tw, ix = x + Math.max(4, (w - total) / 2);
+    G.icon(o.icon, ix + off, y + (h - isz) / 2 + off, ink, o.acc, isz);
+    K.label(id, ix + isz + 5 + off, y + h / 2 + off, w - (ix - x) - isz - 9, lab, ink, f);
+  } else if (o.icon) G.icon(o.icon, x + (w - isz) / 2 + off, y + (h - isz) / 2 + off, ink, o.acc, isz);
+  else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
+  if (o.disabled) return K.region(x, y, w, h, { id, tip: o.tip || lab, cursor: 'arrow' });
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab,
+    down: o.hold ? () => o.hold(true) : o.down || null,
+    up: o.hold ? () => o.hold(false) : null,
+    click: o.hold ? null : o.click ? () => o.click() : null,
+    dbl: o.dbl || null, wheel: o.wheel || null });
+};
+K.toggle = (id, x, y, w, h, o) => K.button(id, x, y, w, h, Object.assign({}, o, { on: !!o.get(), click: () => { o.set(o.get() ? 0 : 1); } }));
+
+// ======================================================================= segmented choice (radio buttons in a bar)
+// o: {opts: [string | {label, icon, tip}], get, set, tip, col, def}
+K.seg = (id, x, y, w, h, o) => {
+  const n = o.opts.length, cur = o.get(), cs = K.cols(x, w, Array(n).fill('1fr'), 2);
+  o.opts.forEach((op, i) => {
+    const it = typeof op === 'string' ? { label: op } : op;
+    K.button(id + '.' + i, cs[i][0], y, cs[i][1], h, { label: it.label, icon: it.icon, on: cur === i, col: o.col, ink: o.ink, font: o.font, acc: it.acc,
+      tip: it.tip || ((o.tip ? o.tip + ': ' : '') + (it.label || '')), click: () => { if (o.get() !== i) o.set(i); }, dbl: o.def != null ? () => o.set(o.def) : null });
+  });
+};
+
+// ======================================================================= number field: drag up and down, wheel, arrows; double-click resets
+// o: {label, lw, get, set, min, max, step, def, fmt, tip, col}
+K.field = (id, x, y, w, h, o) => {
+  const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0;
+  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, o.dim ? 'g6' : 'ink');
+  const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id) || K.isDrag(id), act = K.isDrag(id) && K.drag.moved;
+  G.fill(bx, y, bw, h, act ? (o.col || 'select') : hv ? 'white' : 'paper');
+  G.frame(bx, y, bw, h, hv ? 'ink' : 'g6'); G.fill(bx + 1, y + 1, bw - 2, 1, 'g11');
+  const s = o.fmt ? o.fmt(v) : String(v);
+  K.label(id, bx + 4, y + h / 2, bw - 15, s, act ? 'white' : 'ink');
+  const ax = bx + bw - 9, my = y + h / 2;
+  G.fill(ax + 2, my - 5, 1, 1, 'g4'); G.fill(ax + 1, my - 4, 3, 1, 'g4'); G.fill(ax, my - 3, 5, 1, 'g4');
+  G.fill(ax, my + 2, 5, 1, 'g4'); G.fill(ax + 1, my + 3, 3, 1, 'g4'); G.fill(ax + 2, my + 4, 1, 1, 'g4');
+  const step = o.step || 1, range = o.max - o.min;
+  const set = nv => { nv = clamp(Math.round(nv / step) * step, o.min, o.max); if (nv !== o.get()) o.set(nv); };
+  return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'field', get: o.get,
+    down: (mx, my2) => { if (mx >= ax - 2) set(o.get() + (my2 < my ? step : -step)); },
+    move: (mx, my2, dx, dy) => { const d = K.drag; d.acc -= dy * Math.max(step, range / 160) * (K.mouse.shift ? 0.15 : 1); const k = Math.trunc(d.acc / step); if (k) { d.acc -= k * step; set(o.get() + k * step); } },
+    wheel: (d, sh) => set(o.get() + d * step * (sh ? 1 : Math.max(1, Math.round(range / step / 64)))),
+    dbl: o.def !== undefined ? () => set(o.def) : null, def: o.def, set });
+};
+
+// ======================================================================= pop-up menu
+// o: {label, lw, opts: [string | {label, icon, tip, col}], get, set, def, tip, menuW, cols, ink}
+K.pick = (id, x, y, w, h, o) => {
+  const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0;
+  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
+  const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id), open = K.menu && K.menu.id === id;
+  const it = o.opts[v]; const lab = it == null ? (o.none || '—') : typeof it === 'string' ? it : it.label;
+  G.bevel(bx, y, bw, h, !open, open ? 'select' : hv ? 'g13' : 'g12', 'white', 'g6');
+  G.frame(bx - 1, y - 1, bw + 2, h + 2, hv || open ? 'ink' : 'g5');
+  let tx = bx + 5;
+  if (it && it.icon) { G.icon(it.icon, bx + 4, y + (h - 12) / 2, open ? 'white' : 'ink', it.acc); tx += 15; }
+  K.label(id, tx, y + h / 2, bx + bw - 14 - tx, lab, open ? 'white' : (o.ink || 'ink'));
+  G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
+  const set = i => { if (i !== o.get()) o.set(i); };
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || o.label, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length,
+    down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols); },
+    wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
+    dbl: o.def !== undefined ? () => { K.menu = null; set(o.def); } : null, set });
+};
+// a menu from a button (an action list): items [{label, icon, tip, act}]
+K.menuButton = (id, x, y, w, h, o) => K.button(id, x, y, w, h, Object.assign({}, o, {
+  on: K.menu && K.menu.id === id,
+  click: null, down: () => { if (K.menu && K.menu.id === id) { K.menu = null; return; } const items = typeof o.items === 'function' ? o.items() : o.items; K.openMenu(id, x, y + h + 1, Math.max(w, o.menuW || 0), items, -1, i => { const it = items[i]; if (it && it.act) it.act(); }, o.cols); },
+}));
+K.openMenu = (id, x, y, w, opts, cur, set, cols) => { K.menu = { id, x, y, w, opts, cur, set, cols, scroll: 0 }; };
+K.drawMenu = () => {
+  const m = K.menu; if (!m) return;
+  K.overlayBegin(1);
+  const n = m.opts.length, rowH = 18;
+  const maxRows = Math.floor((G.H - 40) / rowH);
+  const cols = m.cols || Math.max(1, Math.ceil(n / maxRows)), per = Math.ceil(n / cols);
+  // the width each column needs
+  let need = m.w; for (const op of m.opts) { const it = typeof op === 'string' ? { label: op } : op; need = Math.max(need, G.tw(it.label || '', 'ui') + (it.icon ? 34 : 18) + (it.hint ? G.tw(it.hint, 'small') + 12 : 0)); }
+  const cw = Math.min(Math.ceil(need), Math.floor((G.W - 8) / cols)), w = cw * cols, h = per * rowH + 4;
+  let x = clamp(m.x, 4, G.W - w - 4), y = m.y; if (y + h > G.H - 4) y = Math.max(4, m.y - h - 22); if (y + h > G.H - 4) y = Math.max(4, G.H - 4 - h);
+  m.box = { x, y, w, h };
+  G.fill(x + 4, y + 4, w, h, 'black');
+  G.fill(x, y, w, h, 'paper'); G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');
+  K.region(x - 1, y - 1, w + 2, h + 2, { id: 'menu.bg' }); // first, so the items sit above it
+  m.opts.forEach((op, i) => {
+    const it = typeof op === 'string' ? { label: op } : op;
+    const cx = x + Math.floor(i / per) * cw, cy = y + 2 + (i % per) * rowH, hv = K.over(cx, cy, cw, rowH) && !it.sep;
+    if (it.sep) { G.fill(cx + 4, cy + rowH / 2, cw - 8, 1, 'g8'); if (it.label) { G.fill(cx + 8, cy + 2, G.tw(it.label, 'small') + 8, rowH - 4, 'paper'); K.label('menu:' + it.label, cx + 12, cy + rowH / 2, cw - 16, it.label, 'g5', 'small'); } return; }
+    if (hv || i === m.cur) G.fill(cx + 1, cy, cw - 2, rowH, hv ? 'select' : 'g12');
+    let tx = cx + 8;
+    if (it.icon) { G.icon(it.icon, cx + 6, cy + 3, hv ? 'white' : (it.col || 'ink'), it.acc); tx += 18; }
+    if (it.swatch) { G.fill(cx + 6, cy + 4, 10, 10, it.swatch); G.frame(cx + 6, cy + 4, 10, 10, 'ink'); tx += 16; }
+    const hintW = it.hint ? G.tw(it.hint, 'small') + 8 : 0;
+    K.label('menu:' + (it.label || ''), tx, cy + rowH / 2, cx + cw - tx - 6 - hintW, it.label || '', hv ? 'white' : it.disabled ? 'g7' : 'ink');
+    if (it.hint) K.label('menu.h:' + it.hint, cx + cw - hintW, cy + rowH / 2, hintW - 6, it.hint, hv ? 'white' : 'g6', 'small');
+    const choose = () => { const mm = K.menu; K.menu = null; if (!it.disabled) mm.set(i); K.onEdit(); };
+    K.region(cx, cy, cw, rowH, { id: 'menu.' + i, menuItem: i, cursor: 'finger', tip: it.tip || it.label, choose, down: choose });
+  });
+  K.overlayBegin(0);
+};
+
+// ======================================================================= sliders
+// o: {label, lw, vw, get, set, min, max, def, fmt, col, tip}
+K.slider = (id, x, y, w, h, o) => {
+  const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40);
+  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
+  const sx = x + lw, sw = w - lw - (vw ? vw + 4 : 0), v = o.get(), hv = K.isHover(id) || K.isDrag(id);
+  const ty = y + Math.round(h / 2) - 4;
+  G.fill(sx, ty, sw, 8, 'well'); G.frame(sx, ty, sw, 8, hv ? 'ink' : 'g5');
+  const f = (v - o.min) / (o.max - o.min), c = o.col || 'select';
+  if (o.min < 0) { const z = sx + 1 + (sw - 2) * (-o.min / (o.max - o.min)), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), 6, c); G.fill(z, ty - 1, 1, 10, 'ink'); }
+  else G.fill(sx + 1, ty + 1, (sw - 2) * f, 6, c);
+  // the knob: a little bevelled cap
+  const kx = sx + (sw - 2) * f - 3;
+  G.bevel(kx, y + Math.round(h / 2) - 7, 8, 14, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(kx - 1, y + Math.round(h / 2) - 8, 10, 16, 'ink');
+  if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
+  const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
+  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: o.tip || o.label, kind: 'slider', get: o.get,
+    down: mx => { if (!K.mouse.shift) setX(mx); },
+    move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
+    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),
+    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
+};
+// a vertical fader: o {get, set, min, max, def, col, tip, target (a ghost marker), cap}
+K.vslider = (id, x, y, w, h, o) => {
+  const v = o.get(), hv = K.isHover(id) || K.isDrag(id), f = clamp((v - o.min) / (o.max - o.min), 0, 1);
+  const tx = x + Math.floor(w / 2) - 3;
+  G.fill(tx, y, 6, h, 'well'); G.frame(tx, y, 6, h, hv ? 'ink' : 'g5');
+  for (let k = 0; k <= 4; ++k) G.fill(x + 1, y + Math.round(k * (h - 1) / 4), 3, 1, 'g5');
+  G.fill(tx + 1, y + h - 1 - (h - 2) * f, 4, (h - 2) * f, o.col || 'select');
+  if (o.target != null) { const tf = clamp((o.target - o.min) / (o.max - o.min), 0, 1), ty = y + h - 1 - (h - 2) * tf; G.fill(x, ty - 1, w, 2, 'amber'); }
+  const ky = y + h - 1 - (h - 2) * f - 5;
+  G.bevel(x + 2, ky, w - 4, 10, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(x + 1, ky - 1, w - 2, 12, 'ink'); G.fill(x + 4, ky + 4, w - 8, 1, 'ink');
+  const setY = my => { const nv = clamp(Math.round(o.min + (y + h - my) / h * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
+  return K.region(x, y - 6, w, h + 12, { id, cursor: 'ns', tip: o.tip, kind: 'slider', get: o.get,
+    down: (mx, my) => { if (!K.mouse.shift) setY(my); }, move: (mx, my) => setY(my), up: o.up || null,
+    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 50)), o.min, o.max)),
+    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
+};
+// a knob: drag up and down; o {label, get, set, min, max, def, fmt, col, tip}
+K.knob = (id, x, y, w, h, o) => {
+  const v = o.get(), hv = K.isHover(id) || K.isDrag(id), f = clamp((v - o.min) / (o.max - o.min), 0, 1);
+  const r = Math.min(w / 2 - 2, (h - 22) / 2), cx = x + w / 2, cy = y + 2 + r;
+  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+  G.disc(cx, cy, r, hv ? 'g13' : 'g11'); G.ring(cx, cy, r, 'ink', 1);
+  G.ring(cx, cy, r + 2.5, 'well', 3, a0, a1);
+  G.ring(cx, cy, r + 2.5, o.col || 'select', 3, o.min < 0 ? Math.PI * 1.5 : a0, a0 + (a1 - a0) * f);
+  const a = a0 + (a1 - a0) * f; G.line(cx + Math.cos(a) * r * 0.3, cy + Math.sin(a) * r * 0.3, cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1), 'ink', 2);
+  K.label(id + '.l', x, y + h - 14, w, o.label || '', 'ink', 'small', 'center');
+  K.label(id + '.v', x, y + h - 4, w, o.fmt ? o.fmt(v) : String(v), 'g3', 'small', 'center');
+  const range = o.max - o.min;
+  return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'slider', get: o.get,
+    move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * range / 120 * (K.mouse.shift ? 0.2 : 1); const k = Math.trunc(d.acc); if (k) { d.acc -= k; o.set(clamp(o.get() + k, o.min, o.max)); } },
+    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round(range / 64)), o.min, o.max)),
+    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
+};
+
+// ======================================================================= text input (rename)
+// o: {get, set, tip, max, upper, font, placeholder, ink, face}
+K.textField = (id, x, y, w, h, o) => {
+  const editing = K.edit && K.edit.id === id, hv = K.isHover(id), f = o.font || 'ui';
+  G.fill(x, y, w, h, editing ? 'white' : o.face || (hv ? 'white' : 'paper'));
+  G.frame(x, y, w, h, editing ? 'select' : hv ? 'ink' : 'g6');
+  if (editing) G.frame(x + 1, y + 1, w - 2, h - 2, 'selectHi');
+  const val = editing ? K.edit.value : String(o.get() == null ? '' : o.get());
+  if (editing) {
+    // keep the caret in view: show the tail when it is long
+    let shown = val, start = 0; while (G.tw(shown, f) > w - 12 && shown.length) { shown = shown.slice(1); start++; }
+    G.text(x + 5, y + h / 2, shown, 'ink', f);
+    const cxp = x + 5 + G.tw(val.slice(start, K.edit.caret), f);
+    if (Math.floor(K.now() / 450) % 2 === 0) G.fill(cxp, y + 3, 2, h - 6, 'select');
+  } else if (!val && o.placeholder) K.label(id, x + 5, y + h / 2, w - 10, o.placeholder, 'g7', f);
+  else K.label(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f);
+  return K.region(x, y, w, h, { id, cursor: 'beam', tip: o.tip || 'Click to type', kind: 'text',
+    down: () => { if (!editing) K.startEdit(id, o); } });
+};
+K.startEdit = (id, o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = { id, value: v, caret: v.length, o, orig: v }; };
+K.commitEdit = () => {
+  const e = K.edit; if (!e) return; K.edit = null;
+  let v = e.value; if (e.o.upper !== false) v = v.toUpperCase();
+  if (v !== e.orig && (v.trim() || e.o.allowEmpty)) { e.o.set(e.o.allowEmpty ? v : v.trim()); K.onEdit(); }
+};
+K.cancelEdit = () => { K.edit = null; };
+// keys while typing; returns true when used
+K.key = e => {
+  if (K.dialog && !K.edit && e.key === 'Escape') { K.dialog = null; return true; }
+  if (K.dialog && !K.edit && e.key === 'Enter' && K.dialog.enter) { K.dialog.enter(); return true; }
+  if (K.menu && e.key === 'Escape') { K.menu = null; return true; }
+  const ed = K.edit; if (!ed) return false;
+  const max = ed.o.max || 24;
+  if (e.key === 'Enter') { K.commitEdit(); if (K.dialog && K.dialog.enter) K.dialog.enter(); return true; }
+  if (e.key === 'Escape') { K.cancelEdit(); return true; }
+  if (e.key === 'Backspace') { if (ed.caret > 0) { ed.value = ed.value.slice(0, ed.caret - 1) + ed.value.slice(ed.caret); ed.caret--; } return true; }
+  if (e.key === 'Delete') { ed.value = ed.value.slice(0, ed.caret) + ed.value.slice(ed.caret + 1); return true; }
+  if (e.key === 'ArrowLeft') { ed.caret = Math.max(0, ed.caret - 1); return true; }
+  if (e.key === 'ArrowRight') { ed.caret = Math.min(ed.value.length, ed.caret + 1); return true; }
+  if (e.key === 'Home') { ed.caret = 0; return true; }
+  if (e.key === 'End') { ed.caret = ed.value.length; return true; }
+  if (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+    let ch = e.key; if (ed.o.upper !== false) ch = ch.toUpperCase();
+    if (ed.o.filter && !ed.o.filter.test(ch)) return true;
+    if (ed.value.length < max) { ed.value = ed.value.slice(0, ed.caret) + ch + ed.value.slice(ed.caret); ed.caret++; }
+    return true;
+  }
+  return true; // the field keeps every other key while it is open
+};
+
+// ======================================================================= list with a scroll bar
+// o: {n, rowH, sel, draw(i, x, y, w, h, hover, selected), click(i), dbl(i), tip(i), scroll: {v}}
+K.list = (id, x, y, w, h, o) => {
+  const rowH = o.rowH || 18, vis = Math.floor(h / rowH), n = o.n, sc = o.scroll || (K.scrolls[id] = K.scrolls[id] || { v: 0 });
+  const maxS = Math.max(0, n - vis); sc.v = clamp(sc.v, 0, maxS);
+  G.fill(x, y, w, h, o.face || 'paper'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g5');
+  const bw = n > vis ? 12 : 0, lw = w - bw;
+  K.region(x, y, lw, h, { id: id + '.bgw', tip: o.bgTip || 'Scroll for more', wheel: d => { sc.v = clamp(sc.v - d * 3, 0, maxS); }, click: o.bgClick || null });
+  G.clip(x, y, w, h);
+  for (let r = 0; r < vis + 1; ++r) {
+    const i = sc.v + r; if (i >= n) break;
+    const ry = y + r * rowH, hv = K.over(x, ry, lw, rowH) && !K.menu && !K.dialog, sel = o.sel === i;
+    if (sel) G.fill(x, ry, lw, rowH, 'select'); else if (hv) G.fill(x, ry, lw, rowH, 'g12'); else if (i % 2) G.fill(x, ry, lw, rowH, 'paper2');
+    o.draw(i, x, ry, lw, rowH, hv, sel);
+    if (ry + rowH <= y + h) K.region(x, ry, lw, rowH, { id: id + '.' + i, cursor: 'finger', tip: o.tip ? o.tip(i) : 'Choose', click: () => o.click && o.click(i), dbl: o.dbl ? () => o.dbl(i) : null,
+      wheel: d => { sc.v = clamp(sc.v - d * 3, 0, maxS); }, down: o.down ? (mx, my) => o.down(i, mx, my) : null });
+  }
+  G.unclip();
+  if (bw) { // the scroll bar
+    const bx = x + w - bw; G.fill(bx, y, bw, h, 'g10'); G.fill(bx, y, 1, h, 'g6');
+    const th = Math.max(20, h * vis / n), ty = y + (h - th) * (sc.v / maxS);
+    G.bevel(bx + 1, ty, bw - 1, th, true, 'g12', 'white', 'g5');
+    K.region(bx, y, bw, h, { id: id + '.bar', cursor: 'ns', tip: 'Scroll', down: (mx, my) => { sc.v = clamp(Math.round((my - y - th / 2) / (h - th) * maxS), 0, maxS); }, move: (mx, my) => { sc.v = clamp(Math.round((my - y - th / 2) / (h - th) * maxS), 0, maxS); }, wheel: d => { sc.v = clamp(sc.v - d * 3, 0, maxS); } });
+  }
+  return sc;
+};
+K.scrolls = {};
+
+// ======================================================================= dialogs (modal; never window.prompt, alert or confirm)
+// K.ask({title, text, buttons: [{label, icon, act, col}], input: {get, set, placeholder}})
+K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper }); } };
+K.confirm = (title, text, label, act) => K.ask({ title, text, buttons: [{ label: 'CANCEL', act: () => {} }, { label, act, col: 'rec' }], enter: () => { K.dialog = null; act(); K.onEdit(); } });
+K.prompt = (title, text, value, act, o = {}) => {
+  const d = { title, text, input: { value, max: o.max || 24, upper: o.upper }, buttons: [{ label: 'CANCEL', act: () => {} }, { label: o.ok || 'OK', act: () => act(d.value), col: 'select' }] };
+  d.enter = () => { K.commitEdit(); const v = d.value; K.dialog = null; if (v && v.trim()) act(v.trim()); K.onEdit(); };
+  K.ask(d);
+};
+K.drawDialog = () => {
+  const d = K.dialog; if (!d) return;
+  K.overlayBegin(2);
+  G.dither(0, 0, G.W, G.H, 'black', null);
+  const w = 420, lines = d.text ? G.wrap(d.text, w - 32) : [], h = 40 + lines.length * 15 + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = (G.H - h) / 2 - 40;
+  K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
+  const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
+  lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * 15, r.w - 12, l, 'ink'));
+  let by = r.y + 8 + lines.length * 15 + 4;
+  if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
+  const bs = d.buttons.length, bw = 100;
+  d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 26, bw, 22, { label: b.label, icon: b.icon, on: !!b.col, col: b.col, tip: b.tip || b.label,
+    click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));
+  K.overlayBegin(0);
+};
+
+// ======================================================================= tooltip (after half a second still)
+K.drawTip = () => {
+  const h = K.hover; if (!h || !h.tip || K.drag || K.tipHide || K.edit) return;
+  if (K.now() - K.mouse.still < 500) return;
+  const lines = G.wrap(h.tip, 260), w = Math.min(280, Math.max(...lines.map(l => G.tw(l, 'ui'))) + 14), th = lines.length * 14 + 8;
+  let x = K.mouse.x + 18, y = K.mouse.y + 26;
+  if (x + w > G.W - 4) x = K.mouse.x - w - 8; if (y + th > G.H - 4) y = K.mouse.y - th - 8;
+  G.fill(x + 3, y + 3, w, th, 'black'); G.fill(x, y, w, th, 'tip'); G.frame(x, y, w, th, 'ink');
+  lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, 'ink', 'ui'));
+};
+
+// ======================================================================= cursors: pixel art at two logical pixels a dot
+const CUR = {
+  arrow: { h: [0, 0], p: ['#           ', '##          ', '#.#         ', '#..#        ', '#...#       ', '#....#      ', '#.....#     ', '#......#    ', '#.......#   ', '#........#  ', '#.....#####  ', '#..#..#     ', '#.# #..#    ', '##  #..#    ', '#    #..#   ', '     ####   '] },
+  finger: { h: [5, 0], p: ['    ##      ', '   #..#     ', '   #..#     ', '   #..#     ', '   #..###   ', '   #..#..## ', '## #..#..#.#', '#..#.....#.#', '#.........#', ' #........#', '  #.......#', '  #.......#', '   #.....#  ', '   #.....#  ', '    #####   ', '            '] },
+  hand: { h: [6, 6], p: ['    ##      ', ' ##.#.##    ', '#..#.#..#   ', '#..#.#..# # ', ' #.#.#.#.#.#', ' #.......#.#', '##........# ', '#.#.......# ', '#.........# ', ' #........# ', '  #......#  ', '   #.....#  ', '   #.....#  ', '   ######   ', '            ', '            '] },
+  ns: { h: [5, 7], p: ['     #      ', '    #.#     ', '   #...#    ', '  #.....#   ', '  ###.###   ', '    #.#     ', '    #.#     ', '    #.#     ', '    #.#     ', '    #.#     ', '  ###.###   ', '  #.....#   ', '   #...#    ', '    #.#     ', '     #      ', '            '] },
+  ew: { h: [7, 5], p: ['            ', '            ', '   #    #   ', '  ##    ##  ', ' #.######.# ', '#..........#', ' #.######.# ', '  ##    ##  ', '   #    #   ', '            ', '            ', '            ', '            ', '            ', '            ', '            '] },
+  pencil: { h: [0, 15], p: ['         ## ', '        #..#', '       #.#.#', '      #.#.# ', '     #.#.#  ', '    #.#.#   ', '   #.#.#    ', '  #.#.#     ', ' #.#.#      ', ' #..#       ', '#..#        ', '###         ', '            ', '            ', '            ', '#           '] },
+  cross: { h: [6, 6], p: ['     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '####    ####', '####    ####', '            ', '     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '            ', '            ', '            '] },
+  beam: { h: [5, 7], p: ['  ### ###   ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '  ### ###   ', '            ', '            '] },
+};
+K.drawCursor = () => {
+  if (!K.mouse.inside) return;
+  const c = CUR[K.cursor()] || CUR.arrow, sc = 2, x0 = K.mouse.x - c.h[0] * sc, y0 = K.mouse.y - c.h[1] * sc;
+  c.p.forEach((row, y) => { for (let x = 0; x < row.length; ++x) { const ch = row[x]; if (ch === '#') G.fill(x0 + x * sc, y0 + y * sc, sc, sc, 'black'); else if (ch === '.') G.fill(x0 + x * sc, y0 + y * sc, sc, sc, 'white'); } });
+};
+
+// ======================================================================= formats
+K.pct = v => v + '%';
+K.ms = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 's' : Math.round(v) + 'ms';
+K.pan = v => v === 0 ? 'C' : (v < 0 ? 'L' : 'R') + Math.abs(v);
+K.db = v => v <= 0 ? '-INF' : (20 * Math.log10(v / 100)).toFixed(1) + 'dB';
+K.signed = v => (v > 0 ? '+' : '') + v;
+})();
