@@ -99,4 +99,5 @@ Doc.engineSong = (song, label) => {
   return Doc.dispatch(ops, { label: label || 'RECORDED', source: 'engine' });
 };
 Doc.shadowEquals = () => O.equal(shadow, M.song);
+Doc._shadow = () => shadow; // for the tests: what the kernel last saw
 })();

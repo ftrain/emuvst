@@ -14,17 +14,17 @@ const sp = (key, extra) => Object.assign({ path: c => PP(c).concat('speech', key
 const hasV = c => vop(c) >= 0;
 C.defs('voice', [
   { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the lyric once on this track', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
-  { id: 'track.lyric', label: 'LYRIC', noIcon: 'text', tip: 'The words: each note of the pattern sings the next word, and the words loop', value: { path: c => ['tracks', c.t, 'lyric'], map: v => String(v).toLowerCase(), also: (c, a, v) => c.tr.word ? [O.set(['tracks', c.t, 'word'], 0)] : [] }, gen: r => ({ value: ['hello world', 'kyrie eleison', 'listen to the river', ''][rnd(r, 4)] }) },
+  { id: 'track.lyric', label: 'LYRIC', noIcon: 'text', tip: 'The words: each note of the pattern sings the next word, and the words loop', value: { path: c => ['tracks', c.t, 'lyric'], map: v => String(v).toLowerCase(), also: (c, a, v) => c.tr.word ? [O.set(['tracks', c.t, 'word'], 0)] : [] }, gen: (c, r) => ({ value: ['hello world', 'kyrie eleison', 'listen to the river', ''][rnd(r, 4)] }) },
   { id: 'voice.make', label: 'MAKE A INTO A VOICE', short: 'MAKE A INTO A VOICE', icon: 'oVOICE', when: c => !hasV(c), tip: 'Turn operator A into the formant singer', gen: () => ({}),
     run: c => { const o = Object.assign({}, pt(c).ops[0], { type: 'VOICE' }); Object.keys(D.opDefaults).forEach(k => { if (o[k] === undefined) o[k] = D.opDefaults[k]; }); return [O.set(PP(c).concat('ops', 0), o)]; } },
-  { id: 'voice.singers', label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', when: hasV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: r => ({ value: 1 + rnd(r, 4) }) },
-  { id: 'voice.harmony', label: 'SING', short: 'SING', noIcon: 'a choice', when: hasV, tip: 'Unison, octaves, fifths, a triad in the scale, or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: r => ({ value: rnd(r, 5) }) },
-  { id: 'voice.type', label: 'VOICE TYPE', short: 'VOICE', noIcon: 'a choice', when: hasV, tip: 'Bass to soprano, a robot, a whisper', value: opV('voiceType', { choices: () => D.VOICE_TYPES }), gen: r => ({ value: rnd(r, 6) }) },
-  { id: 'voice.vowel', label: 'VOWEL', short: 'VOWEL', noIcon: 'a number', when: hasV, tip: 'Shift the vowels', value: opV('vowel', { fmt: K.signed }), gen: r => ({ value: rnd(r, 201) - 100 }) },
-  { id: 'voice.cons', label: 'CONSONANTS', short: 'CONSONANTS', noIcon: 'a number', when: hasV, tip: 'How strong the consonants are', value: opV('cons'), gen: r => ({ value: rnd(r, 101) }) },
-  { id: 'voice.breath', label: 'BREATH', short: 'BREATH', noIcon: 'a number', when: hasV, tip: 'Breathiness', value: opV('breath', { def: 10 }), gen: r => ({ value: rnd(r, 101) }) },
-  { id: 'voice.rate', label: 'SPEED', short: 'SPEED', noIcon: 'a number', when: hasV, tip: 'How fast it talks', value: sp('rate', { min: 25, max: 300, fmt: K.pct }), gen: r => ({ value: 25 + rnd(r, 276) }) },
-  { id: 'voice.vib', label: 'VIBRATO', short: 'VIBRATO', noIcon: 'a number', when: hasV, tip: 'Vibrato', value: sp('vib'), gen: r => ({ value: rnd(r, 101) }) },
+  { id: 'voice.singers', label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', when: hasV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
+  { id: 'voice.harmony', label: 'SING', short: 'SING', noIcon: 'a choice', when: hasV, tip: 'Unison, octaves, fifths, a triad in the scale, or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
+  { id: 'voice.type', label: 'VOICE TYPE', short: 'VOICE', noIcon: 'a choice', when: hasV, tip: 'Bass to soprano, a robot, a whisper', value: opV('voiceType', { choices: () => D.VOICE_TYPES }), gen: (c, r) => ({ value: rnd(r, 6) }) },
+  { id: 'voice.vowel', label: 'VOWEL', short: 'VOWEL', noIcon: 'a number', when: hasV, tip: 'Shift the vowels', value: opV('vowel', { fmt: K.signed }), gen: (c, r) => ({ value: rnd(r, 201) - 100 }) },
+  { id: 'voice.cons', label: 'CONSONANTS', short: 'CONSONANTS', noIcon: 'a number', when: hasV, tip: 'How strong the consonants are', value: opV('cons'), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'voice.breath', label: 'BREATH', short: 'BREATH', noIcon: 'a number', when: hasV, tip: 'Breathiness', value: opV('breath', { def: 10 }), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'voice.rate', label: 'SPEED', short: 'SPEED', noIcon: 'a number', when: hasV, tip: 'How fast it talks', value: sp('rate', { min: 25, max: 300, fmt: K.pct }), gen: (c, r) => ({ value: 25 + rnd(r, 276) }) },
+  { id: 'voice.vib', label: 'VIBRATO', short: 'VIBRATO', noIcon: 'a number', when: hasV, tip: 'Vibrato', value: sp('vib'), gen: (c, r) => ({ value: rnd(r, 101) }) },
 ]);
 
 function draw(r) {

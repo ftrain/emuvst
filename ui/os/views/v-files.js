@@ -34,8 +34,8 @@ const INITS = () => {
     ['EFFECTS', 'pMix', 'All three send effects off', () => [O.set(['fx'], [V.INIT.fx(), V.INIT.fx(), V.INIT.fx()])]],
     ['INSERT', 'link', 'This track\'s inserts off', () => V.insertOps(t, () => [])],
     ['MANGLES', 'pMangle', 'No mangles on this track', () => [O.set(T.concat('mangles'), [])]],
-    ['ARRANGEMENT', 'pSong', 'No clips in the song', () => [O.set(['clips'], [])]],
-    ['SCENES', 'scene', 'No scenes', () => [O.set(['scenes'], []), O.set(['curScene'], -1)]],
+    ['ARRANGEMENT', 'pSong', 'The song one section: the first scene, eight bars', () => [O.set(['sections'], [{ scene: s.scenes[0].id, bars: 8 }])]],
+    ['SCENES', 'scene', 'One scene (what the tracks play now), the song one section of it', () => [O.set(['sections'], [{ scene: 's1', bars: 8 }]), O.set(['curScene'], 0), O.set(['scenes'], [{ id: 's1', name: 'SCENE 1', color: 't0', pats: s.tracks.map(t => t.cur) }])]],
     ['MIX', 'pMix', 'Every level 80, centred, no sends', () => s.tracks.flatMap((q, i) => [O.set(['tracks', i, 'level'], 80), O.set(['tracks', i, 'pan'], 0), O.set(['tracks', i, 'sends'], [0, 0, 0])])],
     ['TABLES', 'pTable', 'No drawn wavetables', () => [O.set(['tables'], [])]],
   ];
@@ -43,29 +43,29 @@ const INITS = () => {
 const replace = (label, make) => ({ title: 'NEW SONG', text: c => 'Replace ' + c.s.name + ' with ' + label + '? Save first if you want to keep it.', ok: 'REPLACE' });
 
 C.defs('files', [
-  { id: 'files.tab', label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => U.files.tab === a.v, tip: (c, a) => TABS[a.v].tip, gen: r => ({ v: rnd(r, 4) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
+  { id: 'files.tab', label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => U.files.tab === a.v, tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 4) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
   { id: 'song.init', label: 'INIT SONG', short: 'INIT SONG', icon: 'newdoc', tip: 'An empty song: eight tracks (two of drums), INIT sounds, 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { V.setSong(V.INIT.song()); K.say('New song: ' + M.song.name); } },
   { id: 'song.demo', label: 'THE DEMO: RIVER', short: 'THE DEMO: RIVER', icon: 'star', tip: 'The demo song, RIVER', confirm: replace('RIVER'), gen: () => ({}), run: () => L.fetchJSON('songs/river.json').then(j => { if (j) { V.setSong(j); K.say('New song: ' + M.song.name); } }) },
   { id: 'song.template', label: 'FROM A TEMPLATE', icon: 'pSong', tip: (c, a) => { const t = L.loadSongIndex()[a.i]; return t ? (t.about || t.name) + '. Click to start from it' : ''; }, when: (c, a) => !!L.loadSongIndex()[a.i],
-    confirm: { title: 'NEW SONG', text: (c, a) => 'Replace ' + c.s.name + ' with ' + L.loadSongIndex()[a.i].name + '? Save first if you want to keep it.', ok: 'REPLACE' }, gen: r => { const n = L.loadSongIndex().length; return n ? { i: rnd(r, n) } : null; },
+    confirm: { title: 'NEW SONG', text: (c, a) => 'Replace ' + c.s.name + ' with ' + L.loadSongIndex()[a.i].name + '? Save first if you want to keep it.', ok: 'REPLACE' }, gen: (c, r) => { const n = L.loadSongIndex().length; return n ? { i: rnd(r, n) } : null; },
     run: (c, a) => { const t = L.loadSongIndex()[a.i]; return L.fetchJSON('songs/' + t.file).then(j => { if (j) { V.setSong(j); K.say('New song: ' + M.song.name); } else K.say("Couldn't load " + t.name); }); } },
   { id: 'disk.open', label: 'OPEN A DISK', icon: 'open', tip: (c, a) => (a.kind === 'demo' ? 'Demo: ' : 'Saved: ') + a.name + '. Click to open it', when: (c, a) => !!a.name,
     confirm: { title: (c, a) => 'OPEN ' + a.name, text: (c, a) => 'Replace ' + c.s.name + ' with ' + a.name + '? Save first if you want to keep it.', ok: 'OPEN' },
-    gen: r => { const it = diskItems(); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
+    gen: (c, r) => { const it = diskItems(); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
     run: async (c, a) => {
       if (a.kind === 'demo') { const j = await L.fetchJSON('songs/' + a.file); if (!j) return K.say("Couldn't load " + a.name); V.setSong(j); }
       else { const b = await L.api('loadSong', a.name); if (!b) return K.say("Couldn't read " + a.name); const s = await L.songFromPNG(P.fromB64(b)); if (!s) return K.say(a.name + ' has no song in it'); Doc.load(s, { undoable: true, label: 'OPEN' }); }
       K.say('Opened ' + M.song.name);
     } },
   { id: 'disk.delete', label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
-    gen: r => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(refresh) },
-  { id: 'presets.kind', label: 'PRESET KIND', noIcon: 'its label', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: r => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
-  { id: 'presets.cat', label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: r => { const cats = ['ALL'].concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
-  { id: 'presets.pick', label: 'LOOK AT A PRESET', icon: 'star', tip: 'Click to look, double-click to load', gen: r => { const n = shownPresets().length; return n ? { i: rnd(r, n) } : null; }, run: (c, a) => { U.files.sel = a.i; } },
+    gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(refresh) },
+  { id: 'presets.kind', label: 'PRESET KIND', noIcon: 'its label', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
+  { id: 'presets.cat', label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = ['ALL'].concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
+  { id: 'presets.pick', label: 'LOOK AT A PRESET', icon: 'star', tip: 'Click to look, double-click to load', gen: (c, r) => { const n = shownPresets().length; return n ? { i: rnd(r, n) } : null; }, run: (c, a) => { U.files.sel = a.i; } },
   { id: 'preset.delete', label: 'DELETE A PRESET', icon: 'trash', tip: (c, a) => 'Delete your preset ' + a.name, when: (c, a) => !!a.name, confirm: { title: 'DELETE PRESET', text: (c, a) => 'Delete ' + a.name + '?', ok: 'DELETE' },
-    gen: r => { const u = L.user[U.files.kind] || []; const x = u[rnd(r, u.length)]; return x ? { kind: U.files.kind, name: x.name } : null; }, run: (c, a) => L.api('deletePreset', a.kind, a.name).then(() => L.refreshUser(a.kind)) },
+    gen: (c, r) => { const all = KINDS.flatMap(([k]) => (L.user[k] || []).map(u => ({ kind: k, name: u.name }))); return all.length ? all[rnd(r, all.length)] : null; }, run: (c, a) => L.api('deletePreset', a.kind, a.name).then(() => L.refreshUser(a.kind)) },
   { id: 'init.part', label: (c, a) => 'INIT ' + ((INITS()[a.i] || [])[0] || ''), icon: (c, a) => (INITS()[a.i] || [])[1] || 'init', tip: (c, a) => 'Init: ' + ((INITS()[a.i] || [])[2] || '') + '. Undo brings it back', when: (c, a) => !!INITS()[a.i],
-    confirm: { title: (c, a) => 'INIT ' + INITS()[a.i][0], text: (c, a) => INITS()[a.i][2] + '. Undo brings it back.', ok: 'INIT' }, gen: r => ({ i: rnd(r, 14) }),
+    confirm: { title: (c, a) => 'INIT ' + INITS()[a.i][0], text: (c, a) => INITS()[a.i][2] + '. Undo brings it back.', ok: 'INIT' }, gen: (c, r) => ({ i: rnd(r, 14) }),
     run: (c, a) => { const [label, , , act] = INITS()[a.i]; const ops = act(); K.say('Init ' + label); return ops; } },
 ]);
 

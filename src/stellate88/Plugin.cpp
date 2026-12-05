@@ -3,6 +3,7 @@
 // ui/bridge.js (the protocol is at the top of that file). Engine commands go to Studio::call (Commands.cpp), the
 // same code the browser's WebAssembly build runs; this file adds what is the plugin's: the host (parameters,
 // MIDI, the playhead, outputs), the window, files and dialogs, and decoding audio files.
+#include "Files.h"
 #include "BinaryData.h"
 #include "Studio.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -378,21 +379,39 @@ private:
         const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
         auto S = [&](int k) { return a.size() > k ? a[k].toString() : juce::String(); };
         // the dialogs answer later, without the lock
+        // A save dialog (attached to this window, so it is not lost behind the host's), answered when the person picks
+        // or cancels: the path written, or "" (cancelled or not written). With S88_EXPORT_DIR set, no dialog: the file
+        // goes there (how the write path is tested without a dialog no one can click). One dialog at a time: a second
+        // export while one is open is answered "" at once, never left hanging.
         if (cmd == "exportFile") {
-            const auto name = safeName(S(1)), b64 = S(2);
-            chooser = std::make_unique<juce::FileChooser>("Export", userFolder("Exports").getChildFile(name), "*." + name.fromLastOccurrenceOf(".", false, false));
+            const auto name = safeName(S(1));
+            const std::string b64 = S(2).toStdString();
+            const auto dir = s88::exportDirFromEnv();
+            if (!dir.empty()) {
+                const auto f = juce::File(juce::String(dir)).getChildFile(name);
+                done(s88::writeBase64File(f.getFullPathName().toStdString(), b64) ? juce::var(f.getFullPathName()) : juce::var(""));
+                return;
+            }
+            if (dialogOpen) { done(juce::var("")); return; }
+            dialogOpen = true;
+            chooser = std::make_unique<juce::FileChooser>("Export", userFolder("Exports").getChildFile(name), "*." + name.fromLastOccurrenceOf(".", false, false), true, false, this);
             chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                                 [b64, done](const juce::FileChooser& fc) {
-                                     const auto f = fc.getResult();
-                                     done(f != juce::File() && writeBase64(f, b64) ? juce::var(f.getFullPathName()) : juce::var(""));
+                                 [this, b64, done](const juce::FileChooser& fc) {
+                                     dialogOpen = false;
+                                     auto f = fc.getResult();
+                                     if (f != juce::File() && !f.hasFileExtension("png")) f = f.withFileExtension("png");
+                                     done(f != juce::File() && s88::writeBase64File(f.getFullPathName().toStdString(), b64) ? juce::var(f.getFullPathName()) : juce::var(""));
                                  });
             return;
         }
         if (cmd == "importFile") {
             juce::StringArray pats;
             if (a.size() > 1 && a[1].isArray()) for (const auto& x : *a[1].getArray()) pats.add("*." + x.toString());
-            chooser = std::make_unique<juce::FileChooser>("Import", userFolder(""), pats.isEmpty() ? "*" : pats.joinIntoString(";"));
-            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [done](const juce::FileChooser& fc) {
+            if (dialogOpen) { done(juce::var()); return; }
+            dialogOpen = true;
+            chooser = std::make_unique<juce::FileChooser>("Import", userFolder(""), pats.isEmpty() ? "*" : pats.joinIntoString(";"), true, false, this);
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, done](const juce::FileChooser& fc) {
+                dialogOpen = false;
                 const auto f = fc.getResult();
                 juce::MemoryBlock b;
                 if (f == juce::File() || !f.loadFileAsData(b)) { done(juce::var()); return; }
@@ -460,6 +479,7 @@ private:
     juce::ComponentBoundsConstrainer constrainer;
     juce::WebBrowserComponent web;
     std::unique_ptr<juce::FileChooser> chooser;
+    bool dialogOpen = false;
 };
 
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }

@@ -23,6 +23,7 @@ K.tipless = new Set();
 K.cmdless = new Set(); // regions a person can click that name no command (the registry lint)
 K.legacyPage = null; // set while a page not yet converted to commands draws: its regions are counted, not linted
 K.legacy = new Set();
+K.legacyLint = new Map(); // overflows on those pages: reported by the walk, theirs to fix
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 K.say = s => { K.toast = { text: s, t: K.now() }; };
@@ -89,6 +90,7 @@ K.pointerUp = (x, y) => {
 // a wheel or a trackpad: dy up and down (one notch a call, its sign), dx left and right in pixels. Shift with an
 // up-and-down wheel is left and right (a mouse without a sideways wheel). A region takes hwheel(px) for sideways.
 K.wheel = (x, y, dx, dy, e = {}) => {
+  K.mouse.meta = !!(e.metaKey || e.ctrlKey); K.mouse.shift = !!e.shiftKey; K.mouse.alt = !!e.altKey;
   const h = K.find(x, y); if (!h) return false;
   const side = dx || (e.shiftKey ? dy : 0);
   if (h.hwheel && side && Math.abs(side) >= Math.abs(dx ? dy : 0)) { h.hwheel(side, e); K.onEdit(); return true; }
@@ -106,7 +108,7 @@ K.cursor = () => {
 K.label = (id, x, cy, w, s, c = 'ink', f = 'ui', align = 'left') => {
   s = String(s); const need = G.tw(s, f);
   if (s.includes('[object')) K.lint.set(id + ':obj', { id, text: s, need: 0, have: 0 });
-  if (need > w + 0.01) { K.lint.set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w) }); s = G.fit(s, w, f); }
+  if (need > w + 0.01) { (K.legacyPage ? K.legacyLint : K.lint).set(id + ':' + s, { id, text: s, need: Math.ceil(need), have: Math.floor(w), page: K.legacyPage }); s = G.fit(s, w, f); }
   const tw = G.tw(s, f);
   const tx = align === 'center' ? x + (w - tw) / 2 : align === 'right' ? x + w - tw : x;
   G.text(tx, cy, s, c, f);
@@ -389,6 +391,7 @@ K.textField = (id, x, y, w, h, o) => {
     const cxp = x + 5 + G.tw(val.slice(start, K.edit.caret), f);
     if (Math.floor(K.now() / 450) % 2 === 0) G.fill(cxp, y + 3, 2, h - 6, 'select');
   } else if (!val && o.placeholder) K.label(id, x + 5, y + h / 2, w - 10, o.placeholder, 'g7', f);
+  else if (o.elide) K.elide(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f); // a name a person chose: shortened to show, kept whole
   else K.label(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f);
   return K.region(x, y, w, h, { id, cursor: 'beam', tip: o.tip || 'Click to type', kind: 'text', cmd: o.cmd || 'text.type',
     down: () => { if (!editing) K.startEdit(id, o); } });
@@ -499,16 +502,6 @@ K.drawTip = () => {
 };
 
 // ======================================================================= cursors: pixel art at two logical pixels a dot
-const CUR = {
-  arrow: { h: [0, 0], p: ['#           ', '##          ', '#.#         ', '#..#        ', '#...#       ', '#....#      ', '#.....#     ', '#......#    ', '#.......#   ', '#........#  ', '#.....#####  ', '#..#..#     ', '#.# #..#    ', '##  #..#    ', '#    #..#   ', '     ####   '] },
-  finger: { h: [5, 0], p: ['    ##      ', '   #..#     ', '   #..#     ', '   #..#     ', '   #..###   ', '   #..#..## ', '## #..#..#.#', '#..#.....#.#', '#.........#', ' #........#', '  #.......#', '  #.......#', '   #.....#  ', '   #.....#  ', '    #####   ', '            '] },
-  hand: { h: [6, 6], p: ['    ##      ', ' ##.#.##    ', '#..#.#..#   ', '#..#.#..# # ', ' #.#.#.#.#.#', ' #.......#.#', '##........# ', '#.#.......# ', '#.........# ', ' #........# ', '  #......#  ', '   #.....#  ', '   #.....#  ', '   ######   ', '            ', '            '] },
-  ns: { h: [5, 7], p: ['     #      ', '    #.#     ', '   #...#    ', '  #.....#   ', '  ###.###   ', '    #.#     ', '    #.#     ', '    #.#     ', '    #.#     ', '    #.#     ', '  ###.###   ', '  #.....#   ', '   #...#    ', '    #.#     ', '     #      ', '            '] },
-  ew: { h: [7, 5], p: ['            ', '            ', '   #    #   ', '  ##    ##  ', ' #.######.# ', '#..........#', ' #.######.# ', '  ##    ##  ', '   #    #   ', '            ', '            ', '            ', '            ', '            ', '            ', '            '] },
-  pencil: { h: [0, 15], p: ['         ## ', '        #..#', '       #.#.#', '      #.#.# ', '     #.#.#  ', '    #.#.#   ', '   #.#.#    ', '  #.#.#     ', ' #.#.#      ', ' #..#       ', '#..#        ', '###         ', '            ', '            ', '            ', '#           '] },
-  cross: { h: [6, 6], p: ['     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '####    ####', '####    ####', '            ', '     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '            ', '            ', '            '] },
-  beam: { h: [5, 7], p: ['  ### ###   ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '  ### ###   ', '            ', '            '] },
-};
 K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mouse.y, !!K.drag); }; // the pointers are drawn in icons.js
 
 // ======================================================================= formats

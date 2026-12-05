@@ -9,7 +9,7 @@ const results = [];
 (async () => {
   const H = boot();
   await H.ready;
-  const tests = require('./tests')(H, assert);
+  const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./walk')(H, assert));
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
     const before = H.errors.length;

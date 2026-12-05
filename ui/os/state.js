@@ -13,11 +13,12 @@ const SHAPE = {
   roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0 },
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0 },
-  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0) },
+  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
+  opMore: [0, 0, 0, 0], // SOUND: which operator cards are turned over to MORE
   sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
   mix: { insertTrack: -1, slot: 0, scroll: 0 },
-  perform: { held: {}, targets: {}, scenePage: 0, stutter: { on: false, len: 2, mix: 100 }, record: 0, play: 0 },
-  band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null, list: 0 },
+  perform: { held: {}, targets: {}, scenePage: 0, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, motion: null },
+  band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null, list: 0, sort: 'FAMILY', desc: 0, view: { cx: 0.5, cy: 0.5, z: 1 }, tool: 0, q: '', path: [], addRole: 0, addTrack: -1 },
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
@@ -30,7 +31,9 @@ const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 St.SHAPE = SHAPE;
 const fresh = () => JSON.parse(JSON.stringify(SHAPE));
 const U = window.S88State.U = fresh();
-St.reset = () => { const f = fresh(); for (const k of Object.keys(U)) delete U[k]; Object.assign(U, f); };
+// back to the shape's values, in place (a page may hold one of the store's objects: it stays the store's)
+const into = (dst, src) => { for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k]; for (const [k, v] of Object.entries(src)) { if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) into(dst[k], v); else dst[k] = v; } };
+St.reset = () => into(U, fresh());
 // what has drifted from the shape: a field of another kind (null stands for 'not chosen' anywhere)
 St.check = () => {
   const out = [];

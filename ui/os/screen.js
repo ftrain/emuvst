@@ -49,6 +49,9 @@ V.setSong = (json, name) => {
   U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
 };
 V.pushHistory = () => {}; // setSong keeps the song it replaced
+// the Stellate composer (ui/stellate.js) reads and writes version 2 songs (clips): it gets the song as version 2, and
+// what it returns comes back through setSong, migrated
+V.forBand = () => window.S88Schema.toV2(M.song);
 
 // ======================================================================= the transport's statechart
 V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec), last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY' }));

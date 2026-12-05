@@ -29,7 +29,7 @@ C.defs('mix', [
     run: (c, a) => { const n = V.inserts(T(c, a)).length; V.selectTrack(a.t); U.mix.slot = n; return V.insertOps(a.t, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
   { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', when: (c, a) => !!ins(c, a), tip: 'Remove this insert (undo brings it back)', gen: withSlot, run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)); } },
   { id: 'insert.move', label: 'REORDER INSERTS', icon: 'hand', when: (c, a) => !!ins(c, a) && a.to >= 0 && a.to < V.inserts(T(c, a)).length && a.to !== a.slot, tip: 'Drag an insert to another slot: the order is the signal flow',
-    gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { to: rnd(r, 3) }) : null; }, run: (c, a) => { U.mix.slot = a.to; return V.insertOps(a.t, l => { const [x] = l.splice(a.slot, 1); l.splice(a.to, 0, x); return l; }); } },
+    gen: (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length > 1); if (!ts.length) return null; const t = ts[rnd(r, ts.length)], n = V.inserts(c.s.tracks[t]).length, slot = rnd(r, n); return { t, slot, to: (slot + 1 + rnd(r, n - 1)) % n }; }, run: (c, a) => { U.mix.slot = a.to; return V.insertOps(a.t, l => { const [x] = l.splice(a.slot, 1); l.splice(a.to, 0, x); return l; }); } },
   { id: 'insert.bypass', label: 'BYPASS', icon: 'power', on: (c, a) => { const x = ins(c, a); return !!x && x.on !== 0; }, when: (c, a) => !!ins(c, a), tip: 'On, or bypassed (heard dry)', gen: withSlot, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { on: x.on === 0 ? 1 : 0 })) },
   { id: 'insert.type', label: 'INSERT TYPE', short: 'TYPE', noIcon: 'a choice', when: (c, a) => !!ins(c, a), tip: 'The insert: before the level and the sends', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, D.INSERTS.length) }) : null; },
     run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(newInsert(D.INSERTS[a.value]), { steps: x.steps, mix: x.mix, on: x.on })) },
@@ -43,20 +43,20 @@ C.defs('mix', [
   { id: 'track.send', label: 'SEND', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', label: 'PAN', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
   { id: 'track.level', label: 'LEVEL', noIcon: 'a fader', tip: (c, a) => (T(c, a) || c.tr).name + ' level: ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
-  { id: 'song.master', label: 'MASTER', short: 'MASTER', noIcon: 'a number', tip: 'Master level', value: { path: () => ['master'] }, gen: r => ({ value: rnd(r, 101) }) },
+  { id: 'song.master', label: 'MASTER', short: 'MASTER', noIcon: 'a number', tip: 'Master level', value: { path: () => ['master'] }, gen: (c, r) => ({ value: rnd(r, 101) }) },
   { id: 'mix.flat', label: 'FLAT MIX', short: 'FLAT MIX', icon: 'init', tip: 'Init the mix: every level 80, centred, no sends', confirm: { title: 'FLAT MIX', text: 'Set every track to level 80, centred, with no sends?', ok: 'FLAT' }, gen: () => ({}),
     run: c => c.s.tracks.flatMap((q, i) => [O.set(['tracks', i, 'level'], 80), O.set(['tracks', i, 'pan'], 0), O.set(['tracks', i, 'sends'], [0, 0, 0])]) },
-  { id: 'mix.scroll', label: 'SCROLL THE STRIPS', icon: 'right', tip: 'More strips: scroll left and right', gen: r => ({ by: rnd(r, 5) - 2 }), run: (c, a) => { U.mix.scroll = clamp(U.mix.scroll + a.by, 0, Math.max(0, c.s.tracks.length - 1)); } },
+  { id: 'mix.scroll', label: 'SCROLL THE STRIPS', icon: 'right', tip: 'More strips: scroll left and right', gen: (c, r) => ({ by: rnd(r, 5) - 2 }), run: (c, a) => { U.mix.scroll = clamp(U.mix.scroll + a.by, 0, Math.max(0, c.s.tracks.length - 1)); } },
   // the effects
-  { id: 'fx.type', label: 'EFFECT TYPE', noIcon: 'a choice', tip: (c, a) => 'The effect in slot ' + 'ABC'[a.k], gen: r => ({ k: rnd(r, 3), value: rnd(r, D.FX_TYPES.length) }),
+  { id: 'fx.type', label: 'EFFECT TYPE', noIcon: 'a choice', tip: (c, a) => 'The effect in slot ' + 'ABC'[a.k], gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, D.FX_TYPES.length) }),
     run: (c, a) => { const fx = Object.assign({}, c.s.fx[a.k], { type: D.FX_TYPES[a.value] }); if (D.SYNCED_FX.includes(fx.type) && fx.sync == null) { fx.sync = 1; fx.div = 5; } return O.equal(fx, c.s.fx[a.k]) ? [] : [O.set(['fx', a.k], fx)]; } },
   { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Effect presets: into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Init this slot: off', gen: r => ({ k: rnd(r, 3) }), run: (c, a) => [O.set(['fx', a.k], V.INIT.fx())] },
-  { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'How much of the effect you hear', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: r => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
-  { id: 'fx.sync', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(c.s.fx[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(c.s.fx[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: r => ({ k: rnd(r, 3) }),
+  { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Init this slot: off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => [O.set(['fx', a.k], V.INIT.fx())] },
+  { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'How much of the effect you hear', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
+  { id: 'fx.sync', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(c.s.fx[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(c.s.fx[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: (c, r) => ({ k: rnd(r, 3) }),
     run: (c, a) => { const fx = c.s.fx[a.k], ops = [O.set(['fx', a.k, 'sync'], fx.sync ? 0 : 1)]; if (fx.div == null) ops.push(O.set(['fx', a.k, 'div'], 5)); return ops; } },
-  { id: 'fx.div', label: 'SYNCED TIME', noIcon: 'a choice', tip: 'The time, in notes', when: (c, a) => !!(c.s.fx[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], max: (c, a) => ((D.FX_SYNC[c.s.fx[a.k].type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).length - 1) }, gen: r => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
-  { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: r => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
+  { id: 'fx.div', label: 'SYNCED TIME', noIcon: 'a choice', tip: 'The time, in notes', when: (c, a) => !!(c.s.fx[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], max: (c, a) => ((D.FX_SYNC[c.s.fx[a.k].type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).length - 1) }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
+  { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: (c, r) => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
 ]);
 
 function draw(r) {
@@ -127,7 +127,7 @@ function insert(t, x, y, w, h) {
   const ti = U.track, list = V.inserts(t), slot = U.mix.slot = clamp(U.mix.slot, 0, Math.max(0, list.length - 1)), it = list[slot], A = { t: ti, slot };
   const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + ' OF ' + list.length + ' · ' + t.name + ' · ' + it.type : 'INSERTS · ' + t.name, { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
   if (!it) {
-    K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts on ' + t.name + '. Up to three, in series: a TRANCE GATE on a pad, a CHOPPER on the drums.', 'g3');
+    K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts on ' + t.name + ': up to three, in series.', 'g3');
     K.button('mx.iadd', r.x, r.y + 26, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
     return;
   }

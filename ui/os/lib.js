@@ -156,7 +156,7 @@ L.localBake = (song, t, pi) => {
   const tr = song.tracks[t], pat = tr.patterns[pi]; if (!pat) return null;
   let notes = pat.notes.map(n => Object.assign({}, n));
   const len = pat.len, drum = tr.mode === 3;
-  for (const m of tr.mangles || []) {
+  for (const m of pat.mangles || tr.mangles || []) {
     if (!m.on) continue; const p = m.p || {}, R = rng((p.seed || 1) + 17);
     switch (m.type) {
       case 'EUCLID': { const st = p.steps || 16, k = Math.min(p.hits || 0, st); let a = 0;

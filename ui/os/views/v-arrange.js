@@ -21,9 +21,9 @@ const sceneName = (s, k) => (E.sceneOf(s, k) || {}).name || '?';
 
 C.defs('arrange', [
   { id: 'arrange.zoom', label: 'ZOOM', noIcon: 'its label is the zoom', short: (c, a) => a.d < 0 ? '−' : '+', tip: (c, a) => a.d < 0 ? 'Zoom out: more of the song' : 'Zoom in: the bars wider (or Cmd and the wheel, or a pinch)', when: (c, a) => U.arrange.zoom + a.d >= 0 && U.arrange.zoom + a.d < BW.length,
-    gen: r => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.arrange.zoom = clamp(U.arrange.zoom + a.d, 0, BW.length - 1); scrollTo(U.arrange.scroll); } },
+    gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.arrange.zoom = clamp(U.arrange.zoom + a.d, 0, BW.length - 1); scrollTo(U.arrange.scroll); } },
   { id: 'arrange.follow', label: 'FOLLOW', icon: 'right', on: () => !!U.arrange.follow, tip: 'Follow the playhead: the view turns the page when the song plays past it (scrolling by hand still works)', gen: () => ({}), run: () => { U.arrange.follow = U.arrange.follow ? 0 : 1; } },
-  { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Left and right on a wheel or a trackpad (or shift and the wheel) move along the song', gen: r => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
+  { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Left and right on a wheel or a trackpad (or shift and the wheel) move along the song', gen: (c, r) => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
   { id: 'section.select', label: 'A SECTION', icon: 'scene', when: hasSec, tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost: the same scene again)' : '') + ': click to choose it, drag to move it, drag its right edge to stretch it, double-click to rename the scene'; }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
   { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'A new scene from what the tracks play now, as a section after the chosen one', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
     run: c => { const cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8) }), id = cap[0].items[0].id, at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1); U.arrange.at = at; return cap.concat(E.addSection(c.s, at, id, 4)); } },
@@ -38,24 +38,24 @@ C.defs('arrange', [
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, p: rnd(r, c.s.tracks[t].patterns.length + 1) - 1, alone: r() < 0.3 }); },
     run: (c, a) => E.setCell(c.s, a.k, a.t, a.p, !!a.alone) },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'The pattern this track plays in this section (option: a new scene for it alone)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'song.prog', label: 'CHORD TRACK', noIcon: 'text', tip: "The song's chord track: Roman numerals in the key (i VI III VII) or chord names (Dm7 Bb C)", value: { path: () => ['prog', 'text'] }, gen: r => ({ value: ['i VI III VII', 'Dm7 Bb C Am', 'I IV V I', 'ii V I'][rnd(r, 4)] }) },
-  { id: 'song.progBars', label: 'BARS A CHORD', short: 'x', noIcon: 'a number', tip: 'Bars per chord', value: { path: () => ['prog', 'bars'], min: 1, max: 8 }, gen: r => ({ value: 1 + rnd(r, 8) }) },
+  { id: 'song.prog', label: 'CHORD TRACK', noIcon: 'text', tip: "The song's chord track: Roman numerals in the key (i VI III VII) or chord names (Dm7 Bb C)", value: { path: () => ['prog', 'text'] }, gen: (c, r) => ({ value: ['i VI III VII', 'Dm7 Bb C Am', 'I IV V I', 'ii V I'][rnd(r, 4)] }) },
+  { id: 'song.progBars', label: 'BARS A CHORD', short: 'x', noIcon: 'a number', tip: 'Bars per chord', value: { path: () => ['prog', 'bars'], min: 1, max: 8 }, gen: (c, r) => ({ value: 1 + rnd(r, 8) }) },
 ]);
 
 function draw(r) {
   const s = M.song;
   const c = V.header(r, 'ARRANGE', 'pSong');
   const hy = r.y + 4, at = U.arrange.at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1)), A = { k: at };
-  K.button('song.add', r.x + 132, hy, 86, 18, { cmd: 'section.add', face: 'plus' });
-  K.button('song.ghost', r.x + 222, hy, 26, 18, { cmd: 'section.ghost', args: A, label: '' });
-  K.button('song.unlink', r.x + 252, hy, 74, 18, { cmd: 'section.unlink', args: A });
-  K.button('song.del', r.x + 330, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
-  K.button('song.zoomout', r.x + 366, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
-  K.button('song.zoomin', r.x + 390, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
-  K.button('song.follow', r.x + 418, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
-  K.label('song.len', r.x + 452, hy + 9, 150, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
+  K.button('song.add', r.x + 150, hy, 86, 18, { cmd: 'section.add', face: 'plus' });
+  K.button('song.ghost', r.x + 240, hy, 26, 18, { cmd: 'section.ghost', args: A, label: '' });
+  K.button('song.unlink', r.x + 270, hy, 74, 18, { cmd: 'section.unlink', args: A });
+  K.button('song.del', r.x + 348, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
+  K.button('song.zoomout', r.x + 382, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
+  K.button('song.zoomin', r.x + 406, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
+  K.button('song.follow', r.x + 434, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
+  K.label('song.len', r.x + 466, hy + 9, 130, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
   K.label('song.chl', r.x + r.w - 238, hy + 9, 50, 'CHORDS', 'g11', 'small');
-  K.textField('song.prog', r.x + r.w - 192, hy, 126, 18, Object.assign(C.bind('song.prog'), { max: 40, upper: false }));
+  K.textField('song.prog', r.x + r.w - 192, hy, 126, 18, Object.assign(C.bind('song.prog'), { max: 400, upper: false, elide: true }));
   K.field('song.progb', r.x + r.w - 62, hy, 56, 18, C.bind('song.progBars', {}, { lw: 12, lc: 'g11' }));
   // ---- the timeline: its viewport is gx..gx+gw; everything along it is clipped to that
   const labW = 118, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
@@ -139,7 +139,7 @@ function draw(r) {
       G.fill(xx, ty + 2, ww, rowH - 5, ghost ? col + 'd' : col); G.fill(xx, ty + 2, ww, 1, col + 'l'); G.frame(xx, ty + 2, ww, rowH - 5, 'black');
       if (p.notes.length && rowH >= 22) {
         const lo = Math.min(...p.notes.map(q => q.n)), hi = Math.max(...p.notes.map(q => q.n)), span = Math.max(1, hi - lo), steps = x.bars * 16;
-        for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, q.l / steps * ww), 2, col + (ghost ? '' : 'd')); }
+        for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, Math.min(q.l, steps - s0 - q.s) / steps * ww), 2, col + (ghost ? '' : 'd')); }
       }
       const vx = Math.max(xx, gx), vw = Math.min(xx + ww, gx + gw) - vx;
       if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6, p.name, ghost ? 'white' : 'ink', 'small');

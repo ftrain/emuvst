@@ -52,11 +52,11 @@ function build(M) {
   const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1) });
   S.track = obj({
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(400, ''), word: int(0, 99999, 0),
-    level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 32), cur: int(0, 31, 0),
+    level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
   }, { req: ['name', 'mode', 'patterns'] });
   // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
-  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 31, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32) }, { req: ['id', 'pats'] });
+  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32) }, { req: ['id', 'pats'] });
   S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1) }, { req: ['scene', 'bars'] });
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0) });
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });

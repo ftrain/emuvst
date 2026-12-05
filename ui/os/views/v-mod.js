@@ -11,15 +11,15 @@ const routeV = (key, extra) => Object.assign({ path: (c, a) => PP(c).concat('mod
 C.defs('mod', [
   { id: 'mod.init', label: 'INIT MODULATION', short: 'INIT', icon: 'init', tip: 'Init the modulation: LFOs, envelope and routes back to plain', gen: () => ({}),
     run: c => { const f = D.initPatch(), P = PP(c); return [O.set(P.concat('lfo'), f.lfo), O.set(P.concat('mod'), f.mod), O.set(P.concat('menv'), f.menv)]; } },
-  { id: 'lfo.shape', label: 'LFO SHAPE', short: 'SHAPE', noIcon: 'a choice', tip: 'The shape', value: lfoV('shape', { choices: () => M.LFO_SHAPES }), gen: r => ({ k: rnd(r, 2), value: rnd(r, 12) }) },
-  { id: 'lfo.sync', label: 'LFO SYNC', short: 'SYNC', noIcon: 'a choice', tip: 'FREE runs at its rate; anything else locks to the tempo', value: lfoV('sync', { choices: () => D.SYNCS }), gen: r => ({ k: rnd(r, 2), value: rnd(r, 13) }) },
-  { id: 'lfo.rate', label: 'LFO RATE', short: 'RATE', noIcon: 'a number', tip: 'Rate (free)', value: lfoV('rate'), gen: r => ({ k: rnd(r, 2), value: rnd(r, 128) }) },
-  { id: 'lfo.delay', label: 'LFO DELAY', short: 'DELAY', noIcon: 'a number', tip: 'Fade in after the note starts', value: lfoV('delay', { max: 5000, step: 10, fmt: K.ms }), gen: r => ({ k: rnd(r, 2), value: rnd(r, 5000) }) },
-  { id: 'lfo.retrig', label: 'KEY SYNC', short: 'KEY', noIcon: 'its label', on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'retrig')), tip: 'Restart with each note', gen: r => ({ k: rnd(r, 2) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'retrig'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
-  { id: 'lfo.uni', label: 'UNIPOLAR', short: 'UNI', noIcon: 'its label', on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'uni')), tip: 'Unipolar: 0 to 1 instead of -1 to 1', gen: r => ({ k: rnd(r, 2) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'uni'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
-  { id: 'mod.src', label: 'ROUTE SOURCE', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the source', value: routeV('src', { choices: () => M.MOD_SRCS }), gen: r => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
-  { id: 'mod.dst', label: 'ROUTE DESTINATION', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the destination', value: routeV('dst', { choices: () => M.MOD_DSTS }), gen: r => ({ k: rnd(r, 6), value: rnd(r, M.MOD_DSTS.length) }) },
-  { id: 'mod.amt', label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', tip: 'How much, either way', value: routeV('amt', { fmt: K.signed }), gen: r => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
+  { id: 'lfo.shape', label: 'LFO SHAPE', short: 'SHAPE', noIcon: 'a choice', tip: 'The shape', value: lfoV('shape', { choices: () => M.LFO_SHAPES }), gen: (c, r) => ({ k: rnd(r, 2), value: rnd(r, 12) }) },
+  { id: 'lfo.sync', label: 'LFO SYNC', short: 'SYNC', noIcon: 'a choice', tip: 'FREE runs at its rate; anything else locks to the tempo', value: lfoV('sync', { choices: () => D.SYNCS }), gen: (c, r) => ({ k: rnd(r, 2), value: rnd(r, 13) }) },
+  { id: 'lfo.rate', label: 'LFO RATE', short: 'RATE', noIcon: 'a number', tip: 'Rate (free)', value: lfoV('rate'), gen: (c, r) => ({ k: rnd(r, 2), value: rnd(r, 128) }) },
+  { id: 'lfo.delay', label: 'LFO DELAY', short: 'DELAY', noIcon: 'a number', tip: 'Fade in after the note starts', value: lfoV('delay', { max: 5000, step: 10, fmt: K.ms }), gen: (c, r) => ({ k: rnd(r, 2), value: rnd(r, 5000) }) },
+  { id: 'lfo.retrig', label: 'KEY SYNC', short: 'KEY', noIcon: 'its label', on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'retrig')), tip: 'Restart with each note', gen: (c, r) => ({ k: rnd(r, 2) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'retrig'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
+  { id: 'lfo.uni', label: 'UNIPOLAR', short: 'UNI', noIcon: 'its label', on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'uni')), tip: 'Unipolar: 0 to 1 instead of -1 to 1', gen: (c, r) => ({ k: rnd(r, 2) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'uni'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
+  { id: 'mod.src', label: 'ROUTE SOURCE', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the source', value: routeV('src', { choices: () => M.MOD_SRCS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
+  { id: 'mod.dst', label: 'ROUTE DESTINATION', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the destination', value: routeV('dst', { choices: () => M.MOD_DSTS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_DSTS.length) }) },
+  { id: 'mod.amt', label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', tip: 'How much, either way', value: routeV('amt', { fmt: K.signed }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
 ]);
 
 function draw(r) {

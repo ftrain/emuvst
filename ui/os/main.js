@@ -25,22 +25,22 @@ C.defs('global', [
   { id: 'transport.rec', label: 'RECORD', icon: 'rec', on: () => chart().armed || chart().state === 'RECORDING', gen: () => ({}),
     tip: () => chart().state === 'RECORDING' ? 'Recording: click to stop recording (the scene loops on)' : 'Record: the scene loops and what you play goes into its patterns (perform gestures into lanes)', run: () => { V.transport('REC'); } },
   { id: 'transport.metro', label: 'METRONOME', icon: 'metro', on: () => !!(M.transport && M.transport.metro), tip: 'The metronome, on or off', gen: () => ({}), run: () => { M.transport.metro = !M.transport.metro; } },
-  { id: 'transport.fill', label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold for the fill: FILL steps play, NOT FILL steps rest', gen: r => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
+  { id: 'transport.fill', label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold for the fill: FILL steps play, NOT FILL steps rest', gen: (c, r) => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
   // the song's own values, up top
-  { id: 'song.bpm', label: 'TEMPO', short: 'BPM', noIcon: 'a number', tip: 'Tempo, beats a minute. Drag up and down; double-click for 120', value: { path: () => ['bpm'], min: 40, max: 240, def: 120 }, gen: r => ({ value: 40 + Math.floor(r() * 200) }) },
-  { id: 'song.swing', label: 'SWING', short: 'SWING', noIcon: 'a number', tip: 'Swing: 50% is straight, 66% a triplet shuffle', value: { path: () => ['swing'], fmt: K.pct }, gen: r => ({ value: 50 + Math.floor(r() * 26) }) },
-  { id: 'song.key', label: 'KEY', short: 'KEY', noIcon: 'a choice', tip: 'The key: shades the piano roll and builds the chords', value: { path: () => ['key'], choices: () => M.NOTE_NAMES }, gen: r => ({ value: Math.floor(r() * 12) }) },
-  { id: 'song.scale', label: 'SCALE', noIcon: 'a choice', tip: 'The scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: r => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
-  { id: 'song.name', label: 'SONG NAME', noIcon: 'text', tip: 'The song: click to rename it', value: { path: () => ['name'] }, gen: r => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
+  { id: 'song.bpm', label: 'TEMPO', short: 'BPM', noIcon: 'a number', tip: 'Tempo, beats a minute. Drag up and down; double-click for 120', value: { path: () => ['bpm'], min: 40, max: 240, def: 120 }, gen: (c, r) => ({ value: 40 + Math.floor(r() * 200) }) },
+  { id: 'song.swing', label: 'SWING', short: 'SWING', noIcon: 'a number', tip: 'Swing: 50% is straight, 66% a triplet shuffle', value: { path: () => ['swing'], fmt: K.pct }, gen: (c, r) => ({ value: 50 + Math.floor(r() * 26) }) },
+  { id: 'song.key', label: 'KEY', short: 'KEY', noIcon: 'a choice', tip: 'The key: shades the piano roll and builds the chords', value: { path: () => ['key'], choices: () => M.NOTE_NAMES }, gen: (c, r) => ({ value: Math.floor(r() * 12) }) },
+  { id: 'song.scale', label: 'SCALE', noIcon: 'a choice', tip: 'The scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: (c, r) => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
+  { id: 'song.name', label: 'SONG NAME', noIcon: 'text', tip: 'The song: click to rename it', value: { path: () => ['name'] }, gen: (c, r) => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
   // undo
   { id: 'edit.undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], when: () => Doc.canUndo(), tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
   { id: 'edit.redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], when: () => Doc.canRedo(), tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
   // files
   { id: 'menu.song', label: 'SONGS', icon: 'pFiles', tip: 'Songs: new, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'file.save', label: 'SAVE', icon: 'save', tip: 'Save the song into the disk box (a PNG with the song inside)', gen: () => ({}), run: () => V.saveSong() },
-  { id: 'file.saveAs', label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: r => ({ value: 'COPY ' + Math.floor(r() * 9) }),
+  { id: 'file.saveAs', label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
-  { id: 'file.rename', label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: r => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
+  { id: 'file.rename', label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
   { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a Stellate genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
   { id: 'file.open', label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song: a floppy-disk PNG with the song inside', gen: () => ({}), run: () => V.exportSong() },
@@ -79,7 +79,7 @@ C.defs('global', [
     tip: (c, a) => { const pk = V.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; },
     gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = V.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = V.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; K.say('Loaded ' + it.name); return V.presetOps(a, it.rec); } },
-  { id: 'keys.modwheel', label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'The mod wheel: a source in the mod matrix. Double-click for zero', gen: r => ({ value: r() }), run: (c, a) => { M.modWheel = K.clamp(a.value, 0, 1); } },
+  { id: 'keys.modwheel', label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'The mod wheel: a source in the mod matrix. Double-click for zero', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = K.clamp(a.value, 0, 1); } },
 ]);
 // a command a page: the tabs
 const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, scope: 'global', label: p.name, icon: p.icon, tip: p.tip, gen: () => ({}), run: () => { V.go(p.key); } }); });
@@ -123,7 +123,7 @@ function tabRow() {
   G.fill(0, y0, W, h, 'g3'); G.fill(0, ROW2 - 1, W, 1, 'black');
   // the song: its name, save, the song menu (over the tracks)
   const y = y0 + 4, bh = 19;
-  K.textField('t.name', 4, y, 106, bh, Object.assign(C.bind('song.name'), { max: 20, font: 'ui' }));
+  K.textField('t.name', 4, y, 106, bh, Object.assign(C.bind('song.name'), { max: 20, font: 'ui', elide: true }));
   K.button('t.save', 114, y, 24, bh, { cmd: 'file.save', label: '' });
   K.menuButton('t.files', 142, y, 24, bh, { cmd: 'menu.song', label: '', menuW: 190, items: () => V.songMenu() });
   // the tabs: the selected one is the page's own colour and runs down into it
