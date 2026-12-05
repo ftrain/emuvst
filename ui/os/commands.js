@@ -1,0 +1,149 @@
+// STELLATE 88 system software: the command registry. Every action a person can take is a command:
+//   { id, label, short?, icon (or noIcon: the reason), tip (text, or fn(ctx, args)), scope ('global' or a page key, or
+//     'ui' for the toolkit's own gestures), keys?: ['space', 'cmd+z' ...], when?(ctx, args) -> bool, on?(ctx, args),
+//     run(ctx, args) -> Op[] (the kernel applies them, one undo step) or a Promise or nothing (an effect),
+//     value?: { path(ctx, args), min, max, def, step, fmt, opts } (a control bound to a place in the song: its range
+//     and default from the schema there), confirm?: {title, text, ok}, prompt?: {title, text, value(ctx), max},
+//     gen?(ctx, rnd) -> args (what the fuzz walk passes it; null when it cannot run now) }
+// Widgets name a command (K.button(id, ..., {cmd, args}) or C.bind(cmd, args) for a value); their label, icon and
+// tooltip come from here. A key goes to the command of the page first, then the everywhere ones. Commands are pages'
+// too: each page's file registers its own with C.defs. Defines window.S88C.
+(function () {
+'use strict';
+const M = window.S88, K = window.S88K, O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, E = window.S88Edits;
+const U = window.S88State.U;
+const C = window.S88C = {};
+const reg = new Map();
+C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
+C.ran = []; // the last commands run, for a replay
+C.all = () => [...reg.values()];
+C.get = id => reg.get(id);
+C.def = spec => {
+  if (!spec.id) throw new Error('a command without an id');
+  if (reg.has(spec.id)) throw new Error('two commands called ' + spec.id);
+  spec.scope = spec.scope || 'global';
+  reg.set(spec.id, spec); return spec;
+};
+C.defs = (scope, list) => list.forEach(s => C.def(Object.assign({ scope }, s)));
+// what a command sees
+C.ctx = () => {
+  const s = M.song, t = Math.min(U.track, s.tracks.length - 1), tr = s.tracks[t], p = Math.min(tr.cur, tr.patterns.length - 1);
+  return { s, t, tr, p, pat: tr.patterns[p], U, M, V: window.S88V, K, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
+};
+const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
+C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
+C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
+C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
+C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
+
+// ======================================================================= running a command
+// o: {confirmed} (the walk and a dialog's OK skip the question), {merge} (a drag: one undo step)
+C.exec = (id, args = {}, o = {}) => {
+  const c = reg.get(id); if (!c) throw new Error('no command ' + id);
+  const ctx = C.ctx();
+  if (c.when && !c.when(ctx, args)) return false;
+  if (c.confirm && !o.confirmed) {
+    const q = c.confirm; K.confirm(call(q.title, ctx, args), call(q.text, ctx, args), q.ok || 'OK', () => C.exec(id, args, Object.assign({}, o, { confirmed: true })));
+    return 'asked';
+  }
+  if (c.prompt && args.value === undefined) {
+    const q = c.prompt; K.prompt(call(q.title, ctx, args), call(q.text, ctx, args), call(q.value, ctx, args, ''), v => C.exec(id, Object.assign({}, args, { value: v }), o), { max: q.max || 20, upper: q.upper });
+    return 'asked';
+  }
+  C.reached.set(id, (C.reached.get(id) || 0) + 1);
+  C.ran.push({ id, args: Object.assign({}, args, { open: undefined }) }); if (C.ran.length > 400) C.ran.shift();
+  let r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
+  const label = typeof c.label === 'string' ? c.label : id;
+  const merge = o.merge || (c.value && K.drag ? 'drag:' + K.drag.t0 + ':' + id : null);
+  if (Array.isArray(r)) { if (r.length) Doc.dispatch(r, { label, merge }); return true; }
+  if (r && typeof r.then === 'function') return r.then(x => { if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
+  return r == null ? true : r;
+};
+// a value command: the value at its path, kept in its range
+const nodeOf = (c, ctx, args) => S.at(c.value.path(ctx, args));
+C.range = (id, args) => {
+  const c = reg.get(id), ctx = C.ctx(), n = nodeOf(c, ctx, args) || {}, v = c.value;
+  return { min: call(v.min, ctx, args, n.min), max: call(v.max, ctx, args, n.max), def: call(v.def, ctx, args, n.def), step: v.step || 1, opts: call(v.opts, ctx, args, n.list) };
+};
+C.getValue = (id, args) => { const c = reg.get(id), ctx = C.ctx(); const v = O.get(ctx.s, c.value.path(ctx, args)); return v === undefined ? C.range(id, args).def : v; };
+C.setValue = (c, ctx, args) => {
+  const path = c.value.path(ctx, args), r = nodeOf(c, ctx, args) || {};
+  let v = args.value;
+  if (c.value.map) v = c.value.map(v, ctx, args);
+  if (typeof v === 'number' && r.min != null) v = Math.max(r.min, Math.min(r.max, v));
+  if (O.equal(O.get(ctx.s, path), v)) return [];
+  const extra = c.value.also ? c.value.also(ctx, args, v) : [];
+  return [O.set(path, v)].concat(extra || []);
+};
+// the options a kit control takes for a command
+C.bind = (id, args = {}, extra = {}) => {
+  const c = reg.get(id); if (!c) throw new Error('no command ' + id);
+  const r = c.value ? C.range(id, args) : {};
+  const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
+  return Object.assign({ cmd: id, args, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
+    set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
+    min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);
+};
+C.buttonOpts = (id, args) => {
+  const c = reg.get(id); if (!c) throw new Error('no command ' + id);
+  const ctx = C.ctx();
+  return { label: c.short != null ? call(c.short, ctx, args) : undefined, icon: call(c.icon, ctx, args), tip: C.tipOf(id, args), on: c.on ? !!c.on(ctx, args || {}) : undefined,
+    disabled: c.when ? !C.when(id, args, ctx) : false, click: () => C.exec(id, args) };
+};
+C.itemOpts = (id, args) => { const c = reg.get(id), ctx = C.ctx(); return { label: call(c.label, ctx, args), icon: call(c.icon, ctx, args), tip: C.tipOf(id, args), disabled: !C.when(id, args, ctx) }; };
+
+// ======================================================================= keys
+const keyOf = e => {
+  let k = e.key === ' ' ? 'space' : String(e.key || '').toLowerCase();
+  if (k === 'arrowleft') k = 'left'; if (k === 'arrowright') k = 'right'; if (k === 'arrowup') k = 'up'; if (k === 'arrowdown') k = 'down';
+  if (k === 'escape') k = 'esc';
+  return (e.metaKey || e.ctrlKey ? 'cmd+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey && k.length > 1 && k !== 'space' ? 'shift+' : e.shiftKey && (e.metaKey || e.ctrlKey) ? 'shift+' : '') + k;
+};
+C.keyOf = keyOf;
+// the command a key runs here: the page's first, then the everywhere ones
+C.forKey = (key, page = U.page) => {
+  const ctx = C.ctx();
+  for (const scope of [page, 'global']) for (const c of reg.values()) if (c.scope === scope && c.keys && c.keys.includes(key) && (!c.when || C.when(c.id, c.keyArgs ? c.keyArgs(ctx, key) : {}, ctx))) return c;
+  return null;
+};
+C.key = e => {
+  const key = keyOf(e), c = C.forKey(key); if (!c) return false;
+  C.exec(c.id, c.keyArgs ? c.keyArgs(C.ctx(), key, e) : {}); return true;
+};
+// two commands in force at once on one key: a page's and an everywhere one is a shadow (the page's wins) only when the
+// page's says so; two of one scope never
+C.collisions = () => {
+  const out = [], list = C.all().filter(c => c.keys);
+  for (let i = 0; i < list.length; ++i) for (let j = i + 1; j < list.length; ++j) {
+    const a = list[i], b = list[j], shared = a.keys.filter(k => b.keys.includes(k)); if (!shared.length) continue;
+    const meet = a.scope === b.scope || a.scope === 'global' || b.scope === 'global';
+    if (!meet) continue;
+    const shadow = (x, y) => x.scope !== 'global' && y.scope === 'global' && (x.shadows || []).includes(y.id);
+    if (a.scope !== b.scope && (shadow(a, b) || shadow(b, a))) continue;
+    out.push(a.id + ' ~ ' + b.id + ' on ' + shared.join(','));
+  }
+  return out;
+};
+// the lint: every command has a label, a tooltip, an icon or the reason it has none
+C.lint = () => {
+  const out = [];
+  for (const c of reg.values()) {
+    if (!c.label) out.push(c.id + ': no label');
+    if (!c.tip) out.push(c.id + ': no tooltip');
+    if (!c.icon && !c.noIcon) out.push(c.id + ': no icon (or noIcon: why)');
+    if (!c.run && !c.value && c.scope !== 'ui') out.push(c.id + ': does nothing');
+    if (!c.gen && c.scope !== 'ui') out.push(c.id + ': no gen (the walk cannot reach it)');
+  }
+  return out;
+};
+
+// ======================================================================= the toolkit's own gestures (scope 'ui')
+// Regions that only scroll, type into a field, or choose in an open menu: the command is the toolkit's.
+C.defs('ui', [
+  { id: 'view.scroll', label: 'SCROLL', noIcon: 'a gesture', tip: 'Scroll the list or the view', gen: () => ({}), run: () => null },
+  { id: 'text.type', label: 'TYPE', noIcon: 'a gesture', tip: 'Click to type; Enter keeps it, Escape leaves it', gen: () => ({}), run: () => null },
+  { id: 'menu.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose an item', gen: () => ({}), run: () => null },
+  { id: 'list.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose a row', gen: () => ({}), run: () => null },
+  { id: 'dialog.answer', label: 'ANSWER', noIcon: 'a gesture', tip: 'Answer the question', gen: () => ({}), run: () => null },
+]);
+})();

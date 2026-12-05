@@ -1,86 +1,95 @@
-// STELLATE 88 system software: the screen's state, shared by every page. The page registry,
-// what is selected, undo, and small helpers the pages share. Defines window.S88V.
+// STELLATE 88 system software: what every page shares. The page registry (with the old names redirected), the
+// selection helpers, undo and redo (the kernel's), the transport's statechart driven against the engine, and small
+// drawing helpers. The state is the store's (ui/os/state.js), the song the kernel's (ui/os/doc). Defines window.S88V.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const V = window.S88V = {};
 V.pages = []; // {key, name, icon, tip, draw(r)}
 V.add = p => { V.pages.push(p); return p; };
-V.page = key => V.pages.find(p => p.key === key);
+V.ALIAS = { song: 'arrange', pattern: 'notes' }; // the pages' old names (and hash routes)
+V.page = key => V.pages.find(p => p.key === (V.ALIAS[key] || key));
 // the content area, logical pixels
 V.CR = { x: 174, y: 62, w: 844, h: 512 };
 
-// ======================================================================= what is selected
-const U = V.U = {
-  page: 'pattern', track: 0, pad: 0, op: 0,
-  roll: { scroll: 48, fold: 0, chord: 0, sel: null, view: 0, lower: 0 },
-  song: { tool: 0, zoom: 1, scroll: 0 },
-  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0) },
-  sample: { cat: null, sel: null, q: '' },
-  mangle: { sel: 0 },
-  mix: { insertTrack: -1 },
-  perform: { held: {}, targets: {} },
-  band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null },
-  files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1 },
-  oct: 0,
-};
+// ======================================================================= what is selected (the store)
+const U = V.U = window.S88State.U;
 V.song = () => M.song;
-V.tr = () => M.song.tracks[U.track];
+V.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
 V.patch = () => { const t = V.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
 V.pattern = () => { const t = V.tr(); return t.patterns[t.cur] || t.patterns[0]; };
 V.drum = () => V.tr().mode === 3;
 V.mono = () => { const m = V.tr().mode; return m === 1 || m === 2; };
-V.go = key => { U.page = key; K.menu = null; if (typeof location !== 'undefined' && location.hash !== '#' + key) try { history.replaceState(null, '', '#' + key); } catch (e) { /* file:// */ } };
-V.selectTrack = t => { U.track = t; U.pad = 0; U.roll.sel = null; if (M.select) M.select(t); };
+V.go = key => {
+  key = V.ALIAS[key] || key; if (!V.page(key)) return;
+  U.page = key; K.menu = null;
+  if (typeof location !== 'undefined' && location.hash !== '#' + key) try { history.replaceState(null, '', '#' + key); } catch (e) { /* file:// */ }
+};
+V.selectTrack = t => { U.track = Math.max(0, Math.min(t, M.song.tracks.length - 1)); U.pad = 0; U.roll.sel = []; if (M.select) M.select(U.track); };
 V.playing = () => !!(M.transport && M.transport.playing);
-V.playStep = t => { const tr = M.song.tracks[t]; return V.playing() && tr && tr.playStep != null ? tr.playStep : null; };
+V.playStep = t => { const tr = M.song.tracks[t]; const ps = M.playSteps ? M.playSteps[t] : tr && tr.playStep; return V.playing() && ps != null && ps >= 0 ? ps : null; };
 V.say = K.say;
 
-// ======================================================================= undo, and telling the engine
-const history = [], future = [];
-let lastJSON = '';
+// ======================================================================= the song: the kernel's store
 V.commit = () => { if (M.commit) M.commit(); };
-V.edited = () => {
-  if (!M.song) return;
-  const j = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
-  if (j === lastJSON) return;
-  if (lastJSON) { history.push(lastJSON); if (history.length > 100) history.shift(); future.length = 0; }
-  lastJSON = j; V.commit();
-};
-V.resetHistory = () => { history.length = 0; future.length = 0; lastJSON = M.songJSON ? M.songJSON() : JSON.stringify(M.song); };
-const restore = j => { M.loadSong(j); D.normalize(M.song); lastJSON = M.songJSON ? M.songJSON() : JSON.stringify(M.song); V.commit(); if (M.updateFx) M.song.fx.forEach((_, k) => M.updateFx(k)); if (M.applyLevels) M.applyLevels(); };
-V.undo = () => { if (!history.length) return K.say('Nothing to undo'); future.push(lastJSON); restore(history.pop()); K.say('Undone'); };
-V.redo = () => { if (!future.length) return K.say('Nothing to redo'); history.push(lastJSON); restore(future.pop()); K.say('Redone'); };
-V.canUndo = () => history.length > 0; V.canRedo = () => future.length > 0;
-K.onEdit = V.edited;
-// replace the whole song (new, open, build): normalised; undo brings the old one back
+V.edited = () => { Doc.sync(); };          // after a gesture: edits made in place become ops
+K.onEdit = () => { Doc.sync(); Doc.seal(); };
+V.undo = () => { const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
+V.redo = () => { const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
+V.canUndo = Doc.canUndo; V.canRedo = Doc.canRedo;
+V.resetHistory = () => Doc.clearHistory();
+V.dispatch = (ops, label) => Doc.dispatch(ops, { label });
+// replace the whole song (new, open, build): one undo step brings the old one back
 V.setSong = (json, name) => {
-  if (typeof json !== 'string') json = JSON.stringify(json);
   const was = V.playing(); if (was && M.stop) M.stop();
-  M.loadSong(json); D.normalize(M.song); if (name) M.song.name = name;
-  if (!M.song.tracks.length) M.song.tracks.push(M.newTrack(0));
-  U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = null;
-  V.commit(); if (M.updateFx) M.song.fx.forEach((_, k) => M.updateFx(k)); if (M.applyLevels) M.applyLevels();
-  if (lastJSON) { history.push(lastJSON); future.length = 0; }
-  lastJSON = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+  let s = typeof json === 'string' ? JSON.parse(json) : O.clone(json);
+  if (name) s.name = name;
+  if (!s.tracks || !s.tracks.length) s.tracks = [M.newTrack(0)];
+  Doc.load(s, { undoable: true, label: 'NEW SONG' });
+  U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
 };
 V.pushHistory = () => {}; // setSong keeps the song it replaced
+
+// ======================================================================= the transport's statechart
+V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec), last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY' }));
+V.transport = ev => {
+  const r = X.next(V.chart(), ev); U.transport = r.state;
+  for (const [kind, a, b] of r.effects) {
+    switch (kind) {
+      case 'mode': if (M.transport && M.transport.mode !== a) M.transport.mode = a; break;
+      case 'rec': if (M.transport && M.transport.rec !== a) M.transport.rec = a; break;
+      case 'play': if (M.start) M.start(); if (M.flush) M.flush(); M.play(); break;
+      case 'stop': M.stop(); break;
+      case 'allOff': if (M.allOff) M.allOff(); break;
+      case 'cur': Doc.dispatch([O.set(['tracks', a, 'cur'], b)], { label: 'PATTERN' }); break;
+      case 'queue': if (M.flush) M.flush(); if (M.call) M.call('queuePattern', a, b); break;
+      case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;
+      case 'curScene': if (M.song.curScene !== a) Doc.dispatch([O.set(['curScene'], a)], { label: 'SCENE' }); break;
+      case 'scene': if (M.flush) M.flush(); if (M.call) M.call('launchScene', a); break;
+      case 'locate': U.arrange.at = Math.max(0, M.song.sections.findIndex(x => x.scene === (M.song.scenes[a] || {}).id)); break;
+      default: break;
+    }
+  }
+  return r.state;
+};
+// the engine (or the host) moved the transport: the chart follows
+V.followEngine = () => { if (!M.transport) return; const st = V.chart(), now = st.state !== 'STOPPED'; if (now !== !!M.transport.playing) U.transport = X.fromEngine(st, M.transport); };
 
 // ======================================================================= inits: every part has one
 V.INIT = {
   song: () => {
-    const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 2,
-      tracks: Array.from({ length: 8 }, (_, i) => M.newTrack(i, i === 0 ? { name: 'DRUMS', mode: 3, kit: Array.from({ length: 8 }, (_, k) => Object.assign(D.initPatch(), { name: 'PAD ' + (k + 1), note: 36 + k })) } : { name: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'PERC', 'LEAD', 'VOICE', 'TEXTURE'][i], mode: i === 1 || i === 5 ? 1 : 0, patch: D.initPatch() })),
-      clips: [], loop: [0, 8], scenes: [], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
+    const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 3, sections: [{ scene: 's1', bars: 8 }],
+      tracks: Array.from({ length: 8 }, (_, i) => M.newTrack(i, i === 0 ? { name: 'DRUMS', mode: 3, kit: V.INIT.kit() } : { name: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'PERC', 'LEAD', 'VOICE', 'TEXTURE'][i], mode: i === 1 || i === 5 ? 1 : 0, patch: D.initPatch() })),
+      scenes: [{ id: 's1', name: 'SCENE 1', color: 't0', pats: Array(8).fill(0) }], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
       fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 70, sync: 0 }, { type: 'ECHO', p: [50, 40, 50, 20], ret: 60, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 50, sync: 0 }] };
-    s.tracks[4].mode = 3; s.tracks[4].name = 'PERC'; s.tracks[4].kit = Array.from({ length: 8 }, (_, k) => Object.assign(D.initPatch(), { name: 'PAD ' + (k + 1), note: 36 + k })); s.tracks[4].patch = D.initPatch();
+    s.tracks[4].mode = 3; s.tracks[4].name = 'PERC'; s.tracks[4].kit = V.INIT.kit(); s.tracks[4].patch = D.initPatch();
     return s;
   },
-  track: i => M.newTrack(i, { patch: D.initPatch() }),
-  pattern: (name, len) => M.newPattern(name || 'A', len || 16),
+  track: i => { const t = M.newTrack(i, { patch: D.initPatch() }); delete t.mangles; t.inserts = []; delete t.insert; t.patterns = [E.newPattern('A', 16)]; return t; },
+  pattern: (name, len) => E.newPattern(name || 'A', len || 16),
   patch: () => D.initPatch(),
   kit: () => Array.from({ length: 8 }, (_, k) => Object.assign(D.initPatch(), { name: 'PAD ' + (k + 1), note: 36 + k })),
-  op: () => { const o = D.initOp(); return o; },
+  op: () => D.initOp(),
   fx: () => ({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0 }),
   insert: () => ({ type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }),
 };
@@ -89,13 +98,8 @@ V.clone = o => JSON.parse(JSON.stringify(o));
 // ======================================================================= perform: ramps in the engine, or here
 V.ramp = (param, value, smooth, local) => {
   L.api('ramp', param, value, smooth);
-  if (!M.call && local) { // no engine ramps (the old browser engine): glide the song value here
-    const from = local.get(), steps = { JUMP: 0, STEP: 1, '1/4': 4, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64 }[smooth] || 0;
-    if (!steps) { local.set(value); return; }
-    const ms = steps * 60000 / (M.song.bpm || 120) / 4, t0 = K.now();
-    const id = (V.rampIds = V.rampIds || {})[param] = Math.random();
-    const tick = () => { if (V.rampIds[param] !== id) return; const f = Math.min(1, (K.now() - t0) / ms), q = smooth === 'STEP' ? 1 : f; local.set(Math.round(from + (value - from) * q)); if (M.applyLevels) M.applyLevels(); if (f < 1) setTimeout(tick, 30); };
-    tick();
+  if (!M.call && local) { // no engine ramps: set it here
+    local.set(value);
   }
 };
 
@@ -105,6 +109,7 @@ V.noteName = n => M.noteName(n);
 V.keyName = () => M.NOTE_NAMES[M.song.key] + ' ' + M.song.scale;
 // a header strip at the top of a page: a title with an icon, then controls laid out from the right
 V.header = (r, title, icon, col) => {
+  V.headerCol = col || 'g2';
   G.fill(r.x, r.y, r.w, 26, col || 'g2');
   G.fill(r.x, r.y + 26, r.w, 1, 'ink');
   if (icon) G.icon(icon, r.x + 8, r.y + 1, 'white', col ? 'white' : 'amber', 24);
@@ -131,66 +136,78 @@ V.chordNotes = sym => {
   const iv = n[3] ? [0, 3, 7] : [0, 4, 7]; if (/7/.test(n[4])) iv.push(/maj7/.test(n[4]) ? 11 : 10);
   return iv.map(k => ((root + k) % 12 + 12) % 12);
 };
-})();
 
-// ======================================================================= tracks: 1 to 16 (the engine's calls when it has them)
-(function () {
-const M = window.S88, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U;
+// ======================================================================= tracks: 1 to 16, as composed edits
 V.maxTracks = () => M.MAX_TRACKS || 16;
-const remap = (fn) => { // clips and scenes follow their tracks: fn(oldIndex) -> new index or -1
-  const s = M.song;
-  s.clips = s.clips.filter(c => fn(c.t) >= 0).map(c => Object.assign(c, { t: fn(c.t) }));
-};
-const fixScenes = (op) => { for (const sc of M.song.scenes || []) { if (Array.isArray(sc.pats)) op(sc.pats, 0); if (Array.isArray(sc.on)) op(sc.on, 1); } };
 V.addTrack = (o) => {
   const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Sixteen tracks is the most');
-  let t;
-  if (M.addTrack) { M.addTrack(o); t = s.tracks.length - 1; }
-  else {
-    const i = s.tracks.length;
-    const tr = M.newTrack(i, Object.assign({ patch: D.initPatch() }, o)); tr.midiCh = Math.min(16, i + 1); tr.color = D.COLOR_NAMES[i % 8];
-    if (tr.mode === 3 && !tr.kit) tr.kit = V.INIT.kit();
-    s.tracks.push(tr); fixScenes((a, k) => a.push(k ? 1 : 0)); t = i;
-  }
-  D.normalize(s); V.selectTrack(t); V.commit(); V.edited(); K.say('Added ' + s.tracks[t].name);
+  if (Doc.dispatch(E.addTrack(s, o), { label: 'ADD TRACK' })) { V.selectTrack(M.song.tracks.length - 1); K.say('Added ' + V.tr().name); }
 };
-V.addTrackItems = () => {
-  const n = M.song.tracks.length + 1;
-  const items = [
-    { label: 'POLY TRACK', icon: 'mPOLY', tip: 'A polyphonic track: chords and pads', act: () => V.addTrack({ name: 'POLY ' + n, mode: 0 }) },
-    { label: 'MONO TRACK', icon: 'mMONO', tip: 'A monophonic track with glide: basses and leads, 303 style', act: () => V.addTrack({ name: 'MONO ' + n, mode: 1 }) },
-    { label: 'DRUM TRACK', icon: 'mDRUMS', tip: 'A drum track: eight pads', act: () => V.addTrack({ name: 'DRUMS ' + n, mode: 3, kit: V.INIT.kit() }) },
-  ];
-  const pats = (L.presets.patches || []).filter(p => p.patch), kits = (L.presets.kits || []).filter(k => k.kit);
-  if (pats.length || kits.length) items.push({ sep: true, label: 'FROM A PRESET' });
-  for (const k of kits.slice(0, 8)) items.push({ label: k.name, icon: 'mDRUMS', hint: 'KIT', tip: 'A drum track with the ' + k.name + ' kit', act: () => V.addTrack({ name: k.name.slice(0, 10), mode: 3, kit: k.kit.map(p => M.patch(V.clone(p))) }) });
-  const cats = {}; for (const p of pats) (cats[p.cat] = cats[p.cat] || []).push(p);
-  for (const c of Object.keys(cats).slice(0, 12)) { const p = cats[c][0]; const mono = /BASS|LEAD/.test(c); items.push({ label: p.name, icon: mono ? 'mMONO' : 'mPOLY', hint: c, tip: 'A ' + (mono ? 'MONO' : 'POLY') + ' track playing ' + p.name, act: () => V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: M.patch(V.clone(p.patch)) }) }); }
-  return items;
+V.renameTrack = i => window.S88C.exec('track.rename', { t: i });
+V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Sixteen tracks is the most'); };
+V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name + ' (undo brings it back)'); } else K.say('A song keeps at least one track'); };
+V.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) V.selectTrack(to); };
+
+// ======================================================================= presets, by where you are (one rule)
+// presetPicker(context) -> {kind, title, items: [{name, cat, src, rec}]}: only what fits. context: {for: 'kit' | 'pad' |
+// 'patch' | 'insert' | 'fx' | 'mangles' | 'grooves', t, slot, pad}; omitted, it is the selected track's sound (a kit
+// on a drum track, the pad's sound with a pad chosen, the patch otherwise). Load with the command preset.load.
+V.presetPicker = (cx = {}) => {
+  const t = cx.t != null ? cx.t : U.track, tr = M.song.tracks[t], drum = tr.mode === 3;
+  const want = cx.for || (drum ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
+  const users = kind => (L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean);
+  // the factory files' own shapes, read as one: an effect's slot (fx), a chain's modes (tracks: 'MONO' ... 'ALL'), a
+  // groove's pattern (drums on a drum track, the bass line elsewhere)
+  const shape = p => {
+    const o = Object.assign({}, p);
+    if (!o.slot && o.fx) o.slot = o.fx;
+    if (!o.modes && typeof o.tracks === 'string' && o.tracks !== 'ALL') o.modes = [o.tracks];
+    if (!o.pattern && (o.drums || o.bass)) { o.pattern = drum ? o.drums : o.bass; o.mode = drum ? 3 : 1; }
+    return o;
+  };
+  const rom = kind => (L.loadPresets(kind) || []).map(p => shape(Object.assign({ src: 'ROM' }, p)));
+  const modeOk = p => { const ms = p.modes ? p.modes.map(x => typeof x === 'string' ? ({ POLY: 0, MONO: 1, DRUMS: 3 })[x] : x) : p.mode != null ? [p.mode] : null; return !ms || ms.includes(tr.mode === 2 ? 1 : tr.mode); };
+  // a drum sound: every pad of every kit, and the patches filed as drums
+  const pads = () => rom('kits').concat(users('kits')).filter(k => Array.isArray(k.kit)).flatMap(k => k.kit.map((q, i) => ({ name: k.name + ' · ' + (q.name || 'PAD ' + (i + 1)), cat: k.name, src: k.src, patch: q })));
+  let kind, list;
+  if (want === 'kit') { kind = 'kits'; list = rom('kits').concat(users('kits')).filter(p => p.kit); }
+  else if (want === 'pad') { kind = 'patches'; list = pads().concat(rom('patches'), users('patches').map(shape)).filter(p => p.patch && (p.cat && (/DRUM|PERC|KIT/i.test(p.cat) || p.name.includes(' · ')))); }
+  else if (want === 'patch') { kind = 'patches'; list = rom('patches').concat(users('patches')).filter(p => p.patch && !/^(DRUM|PERC)$/i.test(p.cat || '')); }
+  else if (want === 'insert') { kind = 'inserts'; list = rom('inserts').concat(users('inserts')).filter(p => p.insert); }
+  else if (want === 'fx') { kind = 'fx'; list = rom('fx').concat(users('fx').map(shape)).filter(p => p.slot); }
+  else if (want === 'mangles') { kind = 'mangles'; list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && modeOk(p)); }
+  else if (want === 'grooves') { kind = 'grooves'; list = rom('grooves').concat(users('grooves').map(shape)).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode == null || (p.mode === 3) === drum)); }
+  else list = [];
+  const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES' };
+  return { kind, for: want, title: TITLE[want] || '', t, items: list.map(p => ({ name: p.name, cat: p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : 'OTHER'), src: p.src, rec: p })) };
 };
-V.renameTrack = i => { const t = M.song.tracks[i]; K.prompt('RENAME TRACK', 'The track\'s name:', t.name, v => { t.name = v; }, { max: 10 }); };
-V.dupTrack = i => {
-  const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Sixteen tracks is the most');
-  if (M.duplicateTrack) M.duplicateTrack(i);
-  else { const c = V.clone(s.tracks[i]); c.name = (c.name.slice(0, 8) + '+'); c.midiCh = Math.min(16, s.tracks.length + 1); s.tracks.splice(i + 1, 0, c);
-    remap(t => t > i ? t + 1 : t); s.clips.filter(c2 => c2.t === i).forEach(c2 => s.clips.push(Object.assign({}, c2, { t: i + 1 }))); fixScenes(a => a.splice(i + 1, 0, a[i])); }
-  V.selectTrack(i + 1); V.commit(); V.edited(); K.say('Duplicated ' + s.tracks[i].name);
+// the ops that load a preset: what (a presetPicker item's rec), into where (the same context)
+V.presetOps = (cx, rec) => {
+  const s = M.song, t = cx.t != null ? cx.t : U.track, tr = s.tracks[t], P = ['tracks', t], ops = [];
+  const want = cx.for || (tr.mode === 3 ? (cx.pad != null ? 'pad' : 'kit') : 'patch');
+  if (want === 'kit') {
+    const kit = rec.kit ? rec.kit.map((p, k) => M.patch(Object.assign({ note: 36 + k }, V.clone(p)))) : V.INIT.kit();
+    while (kit.length < 8) kit.push(Object.assign(D.initPatch(), { name: 'PAD ' + (kit.length + 1), note: 36 + kit.length }));
+    if (tr.mode !== 3) ops.push(O.set(P.concat('mode'), 3));
+    ops.push(O.set(P.concat('kit'), kit.slice(0, 8)));
+  } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(rec), { note: 36 + pad }))); }
+  else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
+  else if (want === 'insert') ops.push(...V.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, V.clone(rec.insert)); return l; }));
+  else if (want === 'fx') ops.push(O.set(['fx', cx.slot || 0], Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 }, V.clone(rec.slot))));
+  else if (want === 'mangles') ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || [])));
+  else if (want === 'grooves') { const p = tr.cur; ops.push(...E.replacePattern(s, t, p, V.clone(rec.pattern))); }
+  return ops;
 };
-V.removeTrack = i => {
-  const s = M.song; if (s.tracks.length <= 1) return K.say('A song keeps at least one track');
-  const name = s.tracks[i].name;
-  if (M.removeTrack) M.removeTrack(i);
-  else { s.tracks.splice(i, 1); remap(t => t === i ? -1 : t > i ? t - 1 : t); fixScenes(a => a.splice(i, 1)); }
-  V.selectTrack(Math.min(i, s.tracks.length - 1)); V.commit(); V.edited(); K.say('Removed ' + name + ' (undo brings it back)');
-};
-V.moveTrack = (from, to) => {
-  const s = M.song; if (from === to) return;
-  if (M.moveTrack) M.moveTrack(from, to);
-  else {
-    const [tr] = s.tracks.splice(from, 1); s.tracks.splice(to, 0, tr);
-    const map = t => { if (t === from) return to; if (from < to && t > from && t <= to) return t - 1; if (from > to && t >= to && t < from) return t + 1; return t; };
-    remap(map); fixScenes(a => { const [v] = a.splice(from, 1); a.splice(to, 0, v); });
-  }
-  V.selectTrack(to); V.commit(); V.edited();
+
+// ======================================================================= inserts: up to three a track (or the one)
+// track.inserts (0..3, in series, each {type, p, steps, mix, on}) when the engine has it; else track.insert alone.
+V.inserts = tr => Array.isArray(tr.inserts) ? tr.inserts : tr.insert && tr.insert.type !== 'OFF' ? [Object.assign({ on: 1 }, tr.insert)] : [];
+// the ops that make a track's inserts fn(list): written as inserts, and the first also as insert (the engine reads it)
+V.insertOps = (t, fn) => {
+  const tr = M.song.tracks[t], list = fn(V.inserts(tr).map(x => Object.assign({}, x))).slice(0, 3);
+  const first = list.find(x => x.on !== 0) || V.INIT.insert(), plain = Object.assign({}, first); delete plain.on;
+  const ops = [O.set(['tracks', t, 'inserts'], list)];
+  if ('insert' in tr && !O.equal(plain, tr.insert)) ops.push(O.set(['tracks', t, 'insert'], Object.assign({ mode: 0 }, plain)));
+  return ops;
 };
 })();

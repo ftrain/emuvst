@@ -8,6 +8,7 @@
 const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = {};
 const TIMEOUT = {};
 const later = ms => new Promise(r => setTimeout(() => r(TIMEOUT), ms));
+const DIALOGS = new Set(['exportFile', 'importFile']);
 L.calls = []; // every api call, for the tests
 
 // ======================================================================= the local stand-ins
@@ -19,9 +20,7 @@ const local = {
   saveSong: (name, b64) => { const l = getJ('s88.songs', []).filter(s => s.name !== name); l.unshift({ name, modified: Date.now() }); store.setItem('s88.song.' + name, b64); return setJ('s88.songs', l); },
   loadSong: name => store.getItem('s88.song.' + name),
   deleteSong: name => { setJ('s88.songs', getJ('s88.songs', []).filter(s => s.name !== name)); store.removeItem('s88.song.' + name); return true; },
-  exportFile: (name, b64, mime) => {
-    try { const a = document.createElement('a'); a.href = 'data:' + (mime || 'application/octet-stream') + ';base64,' + b64; a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; }
-  },
+  exportFile: (name, b64, mime) => L.download(name, P.fromB64(b64), mime) ? name : '',
   importFile: exts => new Promise(resolve => {
     try {
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = (exts || []).map(e => '.' + e).join(',');
@@ -40,13 +39,42 @@ L.api = async (cmd, ...args) => {
   L.calls.push([cmd, ...args]);
   if (M.call) {
     try {
-      const r = await Promise.race([M.call(cmd, ...args), later(cmd === 'importFile' ? 600000 : 5000)]);
+      // a dialog waits for the person (no time limit: a save dialog left open is not a failure to fall back from)
+      const r = DIALOGS.has(cmd) ? await M.call(cmd, ...args) : await Promise.race([M.call(cmd, ...args), later(5000)]);
       if (r !== TIMEOUT && r !== undefined && !(r && r.error === 'unknown command')) return typeof r === 'string' && /^\s*[[{]/.test(r) && cmd.startsWith('list') ? JSON.parse(r) : r;
     } catch (e) { /* fall back */ }
   }
   return local[cmd] ? local[cmd](...args) : null;
 };
 L.hasBackend = cmd => !!M.call; // whether the engine answers at all
+
+// ======================================================================= files out: the three ways
+// A download a page starts: an <a download> on a blob (not a data: address, which some browsers refuse past a size).
+L.download = (name, bytes, mime) => {
+  try {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
+  } catch (e) { return false; }
+};
+// In a claude.ai artifact the sandbox refuses a download the page starts; the host's downloads capability saves the
+// file instead. It must be asked for inside the click's handling: call this first, before any await, and hand what it
+// gives to exportFile. null when there is no such host.
+L.downloadsCapability = () => {
+  try { const c = typeof window !== 'undefined' && window.claude; return c && typeof c.use === 'function' ? Promise.resolve(c.use('downloads')).catch(() => null) : null; } catch (e) { return null; }
+};
+// -> {ok, where, cancelled, error, via}: the capability, then the backend (the plugin's save dialog, the browser's
+// download), then a plain download
+L.exportFile = async (name, bytes, mime, cap) => {
+  const d = cap ? await cap : null;
+  if (d && typeof d.save === 'function') {
+    try { const r = await d.save({ filename: name, data: new Blob([bytes], { type: mime }) }); if (r !== false) return { ok: true, where: name, via: 'claude' }; return { ok: false, cancelled: true, via: 'claude' }; }
+    catch (e) { /* fall through to a download */ }
+  }
+  const r = await L.api('exportFile', name, P.toB64(bytes), mime);
+  if (r === '' || r === null || r === false) return { ok: false, cancelled: r === '', via: M.plugin ? 'plugin' : 'browser' };
+  return { ok: true, where: typeof r === 'string' ? r : name, via: M.plugin ? 'plugin' : 'browser' };
+};
 
 // ======================================================================= presets, fetched once
 const cache = {};
@@ -103,9 +131,9 @@ L.songPNG = async () => {
   if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name })); json = JSON.stringify(o); }
   return P.exportSong(json, M, samples);
 };
-// loads a song from PNG bytes; returns true when it worked
-L.loadPNG = async bytes => {
-  const r = await P.importSong(bytes); if (!r) return false;
+// the song in PNG bytes (its own samples imported into the library first), or null: it is not loaded
+L.songFromPNG = async bytes => {
+  const r = await P.importSong(bytes); if (!r) return null;
   let json = r.json;
   if (r.samples.length && M.importSample) {
     const o = JSON.parse(json), map = {};
@@ -117,9 +145,9 @@ L.loadPNG = async bytes => {
     for (const t of o.tracks) for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) for (const op of p.ops || []) if (op.type === 'SAMPLE' && map[op.sample] != null) op.sample = map[op.sample];
     delete o.userSamples; json = JSON.stringify(o);
   } else if (/"userSamples"/.test(json)) { const o = JSON.parse(json); delete o.userSamples; json = JSON.stringify(o); }
-  M.loadSong(json);
-  return true;
+  return JSON.parse(json);
 };
+L.loadPNG = async bytes => { const s = await L.songFromPNG(bytes); if (!s) return false; window.S88Doc.load(s, { undoable: true, label: 'OPEN' }); return true; };
 
 // ======================================================================= a local bake, for when the engine cannot
 // Generators write a pattern from nothing, rewriters change the notes there. Seeded so a bake repeats.
