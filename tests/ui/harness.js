@@ -76,7 +76,7 @@ function boot(opts = {}) {
   };
   const T = { playing: false };
   global.window = global;
-  global.addEventListener = (n, f) => { winH[n] = f; };
+  global.addEventListener = (n, f) => { const prev = winH[n]; winH[n] = prev ? e => { prev(e); f(e); } : f; }; // every listener, as a browser would
   global.devicePixelRatio = 1;
   global.__JUCE__ = { backend: { addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, emitEvent: (n, d) => {
     if (n !== '__juce__invoke') return;

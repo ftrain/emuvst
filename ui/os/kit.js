@@ -509,11 +509,7 @@ const CUR = {
   cross: { h: [6, 6], p: ['     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '####    ####', '####    ####', '            ', '     ##     ', '     ##     ', '     ##     ', '     ##     ', '            ', '            ', '            ', '            '] },
   beam: { h: [5, 7], p: ['  ### ###   ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '     #      ', '  ### ###   ', '            ', '            '] },
 };
-K.drawCursor = () => {
-  if (!K.mouse.inside) return;
-  const c = CUR[K.cursor()] || CUR.arrow, sc = 2, x0 = K.mouse.x - c.h[0] * sc, y0 = K.mouse.y - c.h[1] * sc;
-  c.p.forEach((row, y) => { for (let x = 0; x < row.length; ++x) { const ch = row[x]; if (ch === '#') G.fill(x0 + x * sc, y0 + y * sc, sc, sc, 'black'); else if (ch === '.') G.fill(x0 + x * sc, y0 + y * sc, sc, sc, 'white'); } });
-};
+K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mouse.y, !!K.drag); }; // the pointers are drawn in icons.js
 
 // ======================================================================= formats
 K.pct = v => v + '%';
