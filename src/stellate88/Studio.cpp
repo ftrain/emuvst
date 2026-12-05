@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "Mangles.h"
 #include <algorithm>
 #include <cmath>
 #include <cctype>
@@ -46,7 +47,8 @@ bool Studio::setSong(const std::string& json) {
 }
 
 bool Studio::setSong(Json j) {
-    if (!j.isObject() || !j["tracks"].isArray()) return false;
+    if (!j.isObject() || !j["tracks"].isArray() || j["tracks"].size() < 1) return false;
+    // a version 1 song is read as one (songFromJson migrates it each time); the screen migrates its copy (M.loadSong)
     const Json old = std::move(doc);
     doc = std::move(j);
     if (onParamFromSong)
@@ -80,6 +82,46 @@ void Studio::setTransport(int m, int r, int me, int q) {
     if (q >= 0) { quant = q; eng->command({ Command::SetQuant, q }); }
 }
 
+bool Studio::launchScene(int i) {
+    Json* scenes = doc.find("scenes");
+    Json* tracks = doc.find("tracks");
+    if (scenes == nullptr || tracks == nullptr || i < 0 || size_t(i) >= scenes->size()) return false;
+    const Json sc = scenes->at(size_t(i));
+    const int n = std::min(int(tracks->size()), numTracks);
+    Command c { Command::LaunchScene, i };
+    int setMask = 0, before = 0;
+    for (int t = 0; t < numTracks; ++t) {
+        c.pats[t] = int8_t(t < n && sc["pats"][size_t(t)].isNumber() ? std::clamp(sc["pats"][size_t(t)].integer(0), 0, 127) : -1);
+        if (t < n && sc["on"][size_t(t)].isNumber()) {
+            setMask |= 1 << t;
+            if (tracks->at(size_t(t))["mute"].integer(0)) before |= 1 << t;
+        }
+    }
+    c.b = before;
+    c.c = setMask;
+    eng->command(c); // first: the engine holds the old mutes until the bar, whatever snapshot it has
+    const bool playing = eng->status().playing;
+    for (int t = 0; t < n; ++t) {
+        Json& tr = tracks->at(size_t(t));
+        if (setMask & (1 << t)) tr.set("mute", sc["on"][size_t(t)].integer(1) ? 0 : 1);
+        if (!playing && c.pats[t] >= 0) tr.set("cur", int(c.pats[t]));
+    }
+    doc.set("curScene", i);
+    mode = 0; // a scene plays patterns: the engine leaves SONG at the bar
+    publish();
+    return true;
+}
+
+Json Studio::bake(int t, int p) {
+    Json out = Json::object();
+    if (!doc.isObject()) return out;
+    const Song s = songFromJson(doc);
+    int len = 16;
+    out.set("notes", bakePattern(s, t, p, len));
+    out.set("len", len);
+    return out;
+}
+
 // ---------------------------------------------------------------- recording
 void Studio::applyRecord(const RecordEvent& e) {
     Json* tracks = doc.find("tracks");
@@ -102,6 +144,13 @@ void Studio::applyRecord(const RecordEvent& e) {
 
 void Studio::idle() {
     eng->collectGarbage();
+    // perform ramps: their values into the song and back to the host's controls
+    for (int i = 0; i < numPerformTargets; ++i) {
+        float v;
+        if (!eng->takeParam(i, v)) continue;
+        paramToJson(doc, i, v);
+        if (i < numParams && onParamFromSong) onParamFromSong(i, v);
+    }
     RecordEvent e;
     bool changed = false;
     while (eng->popRecord(e)) { applyRecord(e); changed = true; }
@@ -225,17 +274,20 @@ std::string Studio::statusJson(bool withTape) const {
         std::snprintf(b, sizeof b, "%.4g", v);
         o += b;
     };
-    o += "{\"meters\":[";
-    for (int i = 0; i < 9; ++i) { if (i) o += ','; num(s.meters[i]); }
+    const int nt = std::clamp(s.nTracks, 1, numTracks);
+    o += "{\"tracks\":"; num(nt);
+    o += ",\"meters\":[";
+    for (int i = 0; i < nt; ++i) { num(s.meters[i]); o += ','; }
+    num(s.meters[numTracks]);
     o += "],\"activity\":[";
-    for (int t = 0; t < numTracks; ++t) {
+    for (int t = 0; t < nt; ++t) {
         if (t) o += ',';
         o += '[';
         for (int v = 0; v < numVoices; ++v) { if (v) o += ','; num(s.activity[t][v]); }
         o += ']';
     }
     o += "],\"pool\":[";
-    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.pool[t]); }
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.pool[t]); }
     o += "],\"transport\":{\"playing\":";
     o += s.playing ? "true" : "false";
     o += ",\"posSteps\":"; num(s.posSteps);
@@ -246,12 +298,15 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"bpm\":"; num(s.bpm);
     o += "},\"fill\":"; o += s.fill ? "true" : "false";
     o += ",\"playStep\":[";
-    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.playStep[t]); }
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.playStep[t]); }
     o += "],\"cur\":[";
-    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.cur[t]); }
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.cur[t]); }
     o += "],\"queued\":[";
-    for (int t = 0; t < numTracks; ++t) { if (t) o += ','; num(s.queued[t]); }
-    o += "],\"speechNow\":{\"k\":";
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.queued[t]); }
+    o += "],\"scenePending\":"; num(s.scenePending);
+    o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
+    o += ",\"reduction\":"; num(s.reduction);
+    o += ",\"speechNow\":{\"k\":";
     o += Json(std::string(s.speechK, strnlen(s.speechK, sizeof s.speechK))).dump();
     o += ",\"word\":";
     o += Json(std::string(s.speechWord, strnlen(s.speechWord, sizeof s.speechWord))).dump();

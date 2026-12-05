@@ -1,0 +1,65 @@
+// DSP-88: the insert on every track (before its level and sends), the track strip (level, pan, mute, sends,
+// smoothed so nothing clicks) and the master STUTTER. Memory is allocated in prepare(); process() does not allocate.
+#pragma once
+#include "Fx.h"
+#include "Model.h"
+#include <vector>
+
+namespace s88 {
+
+// Musical time across a block: pos16 at its first sample, inc16 sixteenths per sample
+struct Clock { double pos16 = 0, inc16 = 0, bpm = 120, sr = 48000; bool running = false; };
+
+class InsertProc {
+public:
+    void prepare(double sr);
+    void process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
+    void reset();
+
+private:
+    void chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
+    double sr = 48000;
+    int type = INS_OFF;
+    float wet = 0, gateEnv = 1;
+    // filter (TPT state variable)
+    double ic1[2] = {}, ic2[2] = {}, a1 = 0, a2 = 0, a3 = 0, k = 1;
+    // drive, crusher
+    Biquad tone;
+    float hold[2] = {};
+    int holdN = 0;
+    // chopper: a ring of the track, two readers crossfading at the slice boundaries
+    std::vector<float> ring[2];
+    size_t w = 0;
+    long slice = -1;
+    struct Reader { int mode = 0; double start = 0, pos = 0, len = 1; };
+    Reader rd[2];
+    int fade = 0;
+};
+
+class TrackStrip { // level, pan and mute into the main mix; the sends
+public:
+    void process(const float* L, const float* R, float level, float pan, bool muted, const float* sends,
+                 float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr);
+    float peak = 0;
+
+private:
+    float gl = -1, gr = -1, gs[numFx] = { -1, -1, -1 };
+};
+
+class Stutter {
+public:
+    void prepare(double sr);
+    // on: held; len: STUTTER_STEPS index; mix 0..1
+    void process(float* L, float* R, int n, bool on, int len, float mix, const Clock& clk);
+
+private:
+    double sr = 48000;
+    std::vector<float> ring[2];
+    size_t w = 0;
+    bool active = false;
+    float g = 0;
+    double loopStart = 0, loopLen = 1, pos = 0;
+    int reps = 0;
+};
+
+} // namespace s88

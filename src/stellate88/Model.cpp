@@ -29,7 +29,14 @@ const Algo ALGOS[numAlgos] = {
 const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 0.75 };
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
-const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE" };
+const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
+                                         "TAPE ECHO", "SHIMMER" };
+const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN" };
+const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
+const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
+const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS" };
+const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64 };
+const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
 
 
@@ -137,6 +144,7 @@ NoteEv noteFrom(const Json& j) {
     } else {
         n.s = inum(j, "s", 0); n.n = inum(j, "n", 60); n.l = std::max(1, inum(j, "l", 1)); n.v = inum(j, "v", 100);
         n.p = inum(j, "p", 100); n.c = inum(j, "c", 0); n.r = std::max(1, inum(j, "r", 1)); n.o = num(j, "o", 0);
+        n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0;
     }
     if (j.isObject()) { n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0; }
     n.v = std::clamp(n.v, 1, 127);
@@ -226,6 +234,25 @@ Patch patchFromJson(const Json& j, int version) {
     return p;
 }
 
+int insertTypeIndex(const std::string& name) {
+    for (int i = 0; i < INS_COUNT; ++i) if (name == INSERT_NAMES[i]) return i;
+    return INS_OFF;
+}
+
+void migrateEcho(int& sync, int& div, float time, double bpm) {
+    if (sync) { // v1's divisions: 1/16, 1/8, 1/8 DOT, 1/4, 1/4 DOT, 1/2
+        static const int map[6] = { 0, 2, 3, 5, 6, 7 };
+        div = map[std::clamp(div, 0, 5)];
+        return;
+    }
+    // a free time becomes the nearest division at the song's tempo: the delay plays with the tempo
+    const double secs = 0.06 + clampf(time, 0, 100) / 100 * 0.9, beats = secs * bpm / 60;
+    int best = 0;
+    for (int k = 1; k < numEchoSync; ++k) if (std::fabs(std::log(ECHO_SYNC_BEATS[k] / beats)) < std::fabs(std::log(ECHO_SYNC_BEATS[best] / beats))) best = k;
+    sync = 1;
+    div = best;
+}
+
 void resolveTables(Song& s, const TableRom* rom) {
     auto find = [&](const std::string& name) -> const WaveSet* {
         for (const auto& t : s.tables) if (t.name == name && t.frames > 0) return &t;
@@ -265,8 +292,10 @@ Song songFromJson(const Json& j) {
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;
-    s.key = j["key"].integer(0);
+    s.key = ((j["key"].integer(0) % 12) + 12) % 12;
     s.scale = j["scale"].str("MAJOR");
+    const bool v1 = j["v"].integer(1) < 2;
+    s.nTracks = std::clamp(int(j["tracks"].size()), 1, numTracks);
     for (int t = 0; t < numTracks; ++t) {
         Track& tr = s.tracks[size_t(t)];
         const Json& tj = j["tracks"][size_t(t)];
@@ -297,12 +326,34 @@ Song songFromJson(const Json& j) {
         tr.div = std::clamp(inum(tj, "div", 1), 0, 4);
         tr.groove = num(tj, "groove", 0);
         tr.human = num(tj, "human", 0);
-        tr.midiCh = std::clamp(inum(tj, "midiCh", t + 1), 0, 16);
+        tr.midiCh = t < s.nTracks ? std::clamp(inum(tj, "midiCh", t + 1), 0, 16) : 0; // an empty slot claims no channel
+        const Json& ins = tj["insert"];
+        if (ins.isObject()) {
+            tr.insert.type = insertTypeIndex(ins["type"].str("OFF"));
+            for (int q = 0; q < 4; ++q) tr.insert.p[q] = float(ins["p"][size_t(q)].num(50));
+            tr.insert.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
+            tr.insert.mix = num(ins, "mix", 100);
+            tr.insert.mode = inum(ins, "mode", 0);
+        }
+        for (const auto& mj : tj["mangles"].items()) {
+            if (tr.mangles.size() >= size_t(maxMangles)) break;
+            MangleDef m;
+            if (mangleFromJson(mj, s.key, s.scale, m)) tr.mangles.push_back(std::move(m));
+        }
+        tr.decay = num(tj, "decay", 50);
+        tr.baseGlide = tr.patch.glide;
+        for (int k = 0; k < 9; ++k) {
+            const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
+            Track::Base& b = tr.base[k];
+            for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
+            b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv;
+        }
+        applyDecay(tr);
         prepareWords(tr);
     }
     for (const auto& c : j["clips"].items()) {
         Clip cl { inum(c, "t", 0), inum(c, "bar", 0), inum(c, "p", 0), std::max(1, inum(c, "len", 1)) };
-        if (cl.t >= 0 && cl.t < numTracks) s.clips.push_back(cl);
+        if (cl.t >= 0 && cl.t < s.nTracks) s.clips.push_back(cl);
     }
     s.loop[0] = std::max(0, j["loop"][0].integer(0));
     s.loop[1] = std::max(s.loop[0] + 1, j["loop"][1].integer(16));
@@ -313,10 +364,36 @@ Song songFromJson(const Json& j) {
         fx.type = fxTypeIndex(f["type"].str("OFF"));
         for (int q = 0; q < 4; ++q) fx.p[q] = float(f["p"][size_t(q)].num(50));
         fx.ret = num(f, "ret", 0);
-        fx.sync = inum(f, "sync", 0);
-        fx.div = std::clamp(inum(f, "div", 0), 0, 5);
+        const bool delay = fx.type == FX_ECHO || fx.type == FX_PINGPONG || fx.type == FX_TAPE;
+        fx.sync = inum(f, "sync", delay ? 1 : 0);
+        fx.div = inum(f, "div", delay ? 2 : 4);
+        if (v1 && delay) migrateEcho(fx.sync, fx.div, fx.p[0], s.bpm);
+        fx.div = std::clamp(fx.div, 0, delay ? numEchoSync - 1 : numRateSync - 1);
     }
     s.master = float(j["master"].num(85));
+    for (const auto& sc : j["scenes"].items()) {
+        Scene c;
+        for (int t = 0; t < s.nTracks; ++t) {
+            if (sc["pats"][size_t(t)].isNumber()) c.pats[t] = std::max(0, sc["pats"][size_t(t)].integer(0));
+            if (sc["on"][size_t(t)].isNumber()) c.on[t] = sc["on"][size_t(t)].integer(1) ? 1 : 0;
+        }
+        s.scenes.push_back(c);
+    }
+    const Json& pr = j["prog"];
+    if (pr.isObject()) {
+        s.prog = parseProgression(pr["text"].str(""), s.key, s.scale);
+        s.progBars = std::clamp(pr["bars"].integer(2), 1, 16);
+    }
+    const Json& pf = j["perform"];
+    if (pf.isObject()) {
+        const std::string sm = pf["smooth"].str("STEP");
+        for (int k = 0; k < numSmooth; ++k) if (sm == SMOOTH_NAMES[k]) s.smooth = k;
+        s.stutterLen = float(std::clamp(pf["stutterLen"].integer(2), 0, numStutterLen - 1));
+    }
+    s.seed = uint32_t(j["seed"].integer(1));
+    for (const auto& tm : j["tempo"].items())
+        if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));
+    std::sort(s.tempo.begin(), s.tempo.end());
     for (const auto& t : j["tables"].items()) {
         WaveSet w = waveSetFromJson(t);
         if (w.frames > 0) s.tables.push_back(std::move(w));
@@ -324,71 +401,126 @@ Song songFromJson(const Json& j) {
     return s;
 }
 
+// ------------------------------------------------------------------ macros
+void applyDecay(Track& t) {
+    const float mul = std::pow(2.f, (clampf(t.decay, 0, 100) - 50) / 25);
+    for (int k = 0; k < 9; ++k) {
+        Patch& P = k == 0 ? t.patch : t.kit[size_t(k - 1)];
+        const Track::Base& b = t.base[k];
+        for (int o = 0; o < numOps; ++o) { P.ops[size_t(o)].env.d = b.d[o] * mul; P.ops[size_t(o)].env.r = b.r[o] * mul; }
+        P.menv.d = b.md * mul;
+        P.menv.r = b.mr * mul;
+    }
+}
+
+void applyDrumMacros(Track& t) { // the track's DRIVE and ENV move every pad from where it is
+    if (t.mode != MODE_DRUMS) return;
+    const float dd = t.patch.drive - t.base[0].drive, de = t.patch.fenv - t.base[0].fenv;
+    for (int k = 0; k < 8; ++k) {
+        Patch& P = t.kit[size_t(k)];
+        P.drive = clampf(t.base[k + 1].drive + dd, 0, 127);
+        P.fenv = clampf(t.base[k + 1].fenv + de, -127, 127);
+    }
+}
+
 // ------------------------------------------------------------------ host parameters
 namespace {
-const char* const TP_IDS[TP_COUNT] = { "level", "pan", "cutoff", "res", "age", "sendA", "sendB", "sendC" };
-const char* const TP_NAMES[TP_COUNT] = { "Level", "Pan", "Cutoff", "Resonance", "Age", "Send A", "Send B", "Send C" };
-const float TP_MIN[TP_COUNT] = { 0, -100, 0, 0, 0, 0, 0, 0 };
-const float TP_MAX[TP_COUNT] = { 100, 100, 127, 127, 127, 100, 100, 100 };
-const float TP_DEF[TP_COUNT] = { 80, 0, 110, 10, 0, 0, 0, 0 };
+const char* const TP_IDS[TP_COUNT] = { "level", "pan", "cutoff", "res", "drive", "env", "decay", "age", "sendA", "sendB", "sendC" };
+const char* const TP_NAMES[TP_COUNT] = { "LEVEL", "PAN", "CUTOFF", "RESONANCE", "DRIVE", "ENV", "DECAY", "AGE", "SEND A", "SEND B", "SEND C" };
+const float TP_MIN[TP_COUNT] = { 0, -100, 0, 0, 0, -127, 0, 0, 0, 0, 0 };
+const float TP_MAX[TP_COUNT] = { 100, 100, 127, 127, 127, 127, 100, 127, 100, 100, 100 };
+const float TP_DEF[TP_COUNT] = { 80, 0, 110, 10, 0, 0, 50, 0, 0, 0, 0 };
 } // namespace
 
 ParamInfo paramInfo(int i, char* id, char* name) {
-    if (i < numTracks * TP_COUNT) {
+    if (i < P_MASTER) {
         const int t = i / TP_COUNT, k = i % TP_COUNT;
         std::snprintf(id, 32, "t%d_%s", t + 1, TP_IDS[k]);
-        std::snprintf(name, 32, "Track %d %s", t + 1, TP_NAMES[k]);
+        std::snprintf(name, 32, "T%d %s", t + 1, TP_NAMES[k]);
         return { id, name, TP_MIN[k], TP_MAX[k], TP_DEF[k] };
     }
-    const int k = i - numTracks * TP_COUNT;
-    if (k == 0) {
+    if (i == P_MASTER) {
         std::snprintf(id, 32, "master");
-        std::snprintf(name, 32, "Master Level");
+        std::snprintf(name, 32, "MASTER");
         return { id, name, 0, 100, 85 };
     }
-    std::snprintf(id, 32, "return%c", 'A' + k - 1);
-    std::snprintf(name, 32, "Return %c", 'A' + k - 1);
-    return { id, name, 0, 100, 0 };
+    if (i < P_STUTTER) {
+        std::snprintf(id, 32, "return%c", 'A' + i - P_RETURN);
+        std::snprintf(name, 32, "RETURN %c", 'A' + i - P_RETURN);
+        return { id, name, 0, 100, 0 };
+    }
+    if (i == P_STUTTER) {
+        std::snprintf(id, 32, "stutter");
+        std::snprintf(name, 32, "STUTTER");
+        return { id, name, 0, 1, 0 };
+    }
+    if (i == P_STUTTER_LEN) {
+        std::snprintf(id, 32, "stutterLen");
+        std::snprintf(name, 32, "STUTTER LEN");
+        return { id, name, 0, float(numStutterLen - 1), 2 };
+    }
+    const int t = std::clamp(i - P_MUTE, 0, numTracks - 1);
+    std::snprintf(id, 32, "t%d_mute", t + 1);
+    std::snprintf(name, 32, "T%d MUTE", t + 1);
+    return { id, name, 0, 1, 0 };
+}
+
+int paramIndex(const std::string& id) {
+    char a[32], b[32];
+    for (int i = 0; i < numPerformTargets; ++i) if (id == paramInfo(i, a, b).id) return i;
+    return -1;
 }
 
 float paramFromSong(const Song& s, int i) {
-    if (i < numTracks * TP_COUNT) {
+    if (i < P_MASTER) {
         const Track& t = s.tracks[size_t(i / TP_COUNT)];
         switch (i % TP_COUNT) {
         case TP_LEVEL: return t.level;
         case TP_PAN: return t.pan;
         case TP_CUTOFF: return t.patch.cut;
         case TP_RES: return t.patch.res;
+        case TP_DRIVE: return t.patch.drive;
+        case TP_ENV: return t.patch.fenv;
+        case TP_DECAY: return t.decay;
         case TP_AGE: return t.patch.age;
         default: return t.sends[i % TP_COUNT - TP_SENDA];
         }
     }
-    const int k = i - numTracks * TP_COUNT;
-    return k == 0 ? s.master : s.fx[size_t(k - 1)].ret;
+    if (i == P_MASTER) return s.master;
+    if (i < P_STUTTER) return s.fx[size_t(i - P_RETURN)].ret;
+    if (i == P_STUTTER) return s.stutterOn;
+    if (i == P_STUTTER_LEN) return s.stutterLen;
+    return float(s.tracks[size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))].mute);
 }
 
 void paramToSong(Song& s, int i, float v) {
-    if (i < numTracks * TP_COUNT) {
+    if (i < 0) return;
+    if (i < P_MASTER) {
         Track& t = s.tracks[size_t(i / TP_COUNT)];
         switch (i % TP_COUNT) {
         case TP_LEVEL: t.level = v; break;
         case TP_PAN: t.pan = v; break;
         case TP_CUTOFF: t.patch.cut = v; break;
         case TP_RES: t.patch.res = v; break;
+        case TP_DRIVE: t.patch.drive = v; applyDrumMacros(t); break;
+        case TP_ENV: t.patch.fenv = v; applyDrumMacros(t); break;
+        case TP_DECAY: t.decay = v; applyDecay(t); break;
         case TP_AGE: t.patch.age = v; break;
         default: t.sends[i % TP_COUNT - TP_SENDA] = v;
         }
         return;
     }
-    const int k = i - numTracks * TP_COUNT;
-    if (k == 0) s.master = v;
-    else s.fx[size_t(k - 1)].ret = v;
+    if (i == P_MASTER) s.master = v;
+    else if (i < P_STUTTER) s.fx[size_t(i - P_RETURN)].ret = v;
+    else if (i == P_STUTTER) s.stutterOn = v;
+    else if (i == P_STUTTER_LEN) s.stutterLen = v;
+    else if (i < numPerformTargets) s.tracks[size_t(i - P_MUTE)].mute = v >= 0.5f ? 1 : 0;
 }
 
 float paramFromJson(const Json& song, int i) {
     char id[32], nm[32];
     const ParamInfo info = paramInfo(i, id, nm);
-    if (i < numTracks * TP_COUNT) {
+    if (i < P_MASTER) {
         const Json& t = song["tracks"][size_t(i / TP_COUNT)];
         const int k = i % TP_COUNT;
         switch (k) {
@@ -396,17 +528,24 @@ float paramFromJson(const Json& song, int i) {
         case TP_PAN: return float(t["pan"].num(info.def));
         case TP_CUTOFF: return float(t["patch"]["cut"].num(info.def));
         case TP_RES: return float(t["patch"]["res"].num(info.def));
+        case TP_DRIVE: return float(t["patch"]["drive"].num(info.def));
+        case TP_ENV: return float(t["patch"]["fenv"].num(info.def));
+        case TP_DECAY: return float(t["decay"].num(info.def));
         case TP_AGE: return float(t["patch"]["age"].num(info.def));
         default: return float(t["sends"][size_t(k - TP_SENDA)].num(0));
         }
     }
-    const int k = i - numTracks * TP_COUNT;
-    return k == 0 ? float(song["master"].num(85)) : float(song["fx"][size_t(k - 1)]["ret"].num(0));
+    if (i == P_MASTER) return float(song["master"].num(85));
+    if (i < P_STUTTER) return float(song["fx"][size_t(i - P_RETURN)]["ret"].num(0));
+    if (i == P_STUTTER) return float(song["perform"]["stutter"].num(0));
+    if (i == P_STUTTER_LEN) return float(song["perform"]["stutterLen"].num(2));
+    return float(song["tracks"][size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))]["mute"].num(0));
 }
 
 void paramToJson(Json& song, int i, float v) {
     const Json num(double(std::round(v * 100) / 100));
-    if (i < numTracks * TP_COUNT) {
+    if (i < 0) return;
+    if (i < P_MASTER) {
         Json* tracks = song.find("tracks");
         if (tracks == nullptr || !tracks->isArray() || size_t(i / TP_COUNT) >= tracks->size()) return;
         Json& t = tracks->at(size_t(i / TP_COUNT));
@@ -414,10 +553,11 @@ void paramToJson(Json& song, int i, float v) {
         switch (k) {
         case TP_LEVEL: t.set("level", num); break;
         case TP_PAN: t.set("pan", num); break;
-        case TP_CUTOFF: case TP_RES: case TP_AGE: {
+        case TP_DECAY: t.set("decay", num); break;
+        case TP_CUTOFF: case TP_RES: case TP_AGE: case TP_DRIVE: case TP_ENV: {
             Json* p = t.find("patch");
             if (p == nullptr || !p->isObject()) p = &t.set("patch", Json::object());
-            p->set(k == TP_CUTOFF ? "cut" : k == TP_RES ? "res" : "age", num);
+            p->set(k == TP_CUTOFF ? "cut" : k == TP_RES ? "res" : k == TP_AGE ? "age" : k == TP_DRIVE ? "drive" : "fenv", num);
             break;
         }
         default: {
@@ -429,11 +569,23 @@ void paramToJson(Json& song, int i, float v) {
         }
         return;
     }
-    const int k = i - numTracks * TP_COUNT;
-    if (k == 0) { song.set("master", num); return; }
-    Json* fx = song.find("fx");
-    if (fx == nullptr || !fx->isArray() || size_t(k - 1) >= fx->size()) return;
-    fx->at(size_t(k - 1)).set("ret", num);
+    if (i == P_MASTER) { song.set("master", num); return; }
+    if (i < P_STUTTER) {
+        Json* fx = song.find("fx");
+        if (fx == nullptr || !fx->isArray() || size_t(i - P_RETURN) >= fx->size()) return;
+        fx->at(size_t(i - P_RETURN)).set("ret", num);
+        return;
+    }
+    if (i == P_STUTTER || i == P_STUTTER_LEN) {
+        Json* pf = song.find("perform");
+        if (pf == nullptr || !pf->isObject()) pf = &song.set("perform", Json::object());
+        pf->set(i == P_STUTTER ? "stutter" : "stutterLen", num);
+        return;
+    }
+    if (i < numPerformTargets) {
+        Json* tracks = song.find("tracks");
+        if (tracks != nullptr && tracks->isArray() && size_t(i - P_MUTE) < tracks->size()) tracks->at(size_t(i - P_MUTE)).set("mute", v >= 0.5f ? 1 : 0);
+    }
 }
 
 } // namespace s88

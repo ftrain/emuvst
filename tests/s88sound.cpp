@@ -522,7 +522,7 @@ int main() {
         st.loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         st.prepare(SR, 512);
         bool ok = false;
-        Json song = Json::parse(readFile(ui + "/demo_song.json"), &ok);
+        Json song = Json::parse(readFile(ui + "/songs/river.json"), &ok);
         st.setSong(song);
         std::vector<float> L(512), R(512);
         auto run = [&](double secs) {

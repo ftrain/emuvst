@@ -38,6 +38,13 @@ public:
     // transport and notes (any of engine.js's calls the screen makes)
     void command(const Command& c) { eng->command(c); }
     void setTransport(int mode, int rec, int metro, int quant);
+    bool launchScene(int i); // the scene's mutes and patterns, together, from the next bar (now when stopped)
+    Json bake(int t, int p);  // {len, notes}: what pattern p of track t plays through its mangles, as a pattern
+
+    // Every engine command by name (ui/bridge.js lists them); args is the array of arguments after the name.
+    // handled is false for a command that is the platform's (files, dialogs, decoding audio).
+    Json call(const std::string& cmd, const Json& args, bool& handled);
+    Json paramsJson() const;
     int mode = 0, rec = 0, metro = 0, quant = 100;
 
     // capture
@@ -58,6 +65,7 @@ public:
     void publish();
 
 private:
+    Json sampleMeta(int i) const;
     void applyRecord(const RecordEvent& e);
     std::unique_ptr<Engine> eng;
     Json doc;

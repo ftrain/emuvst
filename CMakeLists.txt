@@ -85,7 +85,9 @@ add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 add_library(s88_engine STATIC
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
   src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
-  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp)
+  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
+  src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
+  src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp)
 target_compile_features(s88_engine PUBLIC cxx_std_17)
 if(MSVC)
   target_compile_options(s88_engine PRIVATE /W4)
@@ -97,6 +99,12 @@ add_executable(s88test tests/s88test.cpp)
 target_link_libraries(s88test PRIVATE s88_engine)
 target_compile_definitions(s88test PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88test COMMAND s88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the same engine as WebAssembly (wasm/build.sh makes ui/s88engine.*), and the bridge on it, in node
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
+  add_test(NAME s88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/wasm.test.mjs)
+  add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
+endif()
 
 # The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
 add_executable(s88sound tests/s88sound.cpp)
@@ -115,10 +123,33 @@ juce_add_plugin(STELLATE88
   NEEDS_WEB_BROWSER TRUE
   FORMATS VST3 AU Standalone
   PRODUCT_NAME "STELLATE 88")
+# ui/ goes into the binary, but for the big audio (samples.wav, tables.wav: the library can be tens of MB), which
+# is copied into each bundle's Resources folder instead, and the browser-only engine (WebAssembly, the worklet).
 file(GLOB_RECURSE STELLATE88_UI CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
-juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_UI})
+set(STELLATE88_BIG ${CMAKE_SOURCE_DIR}/ui/samples.wav ${CMAKE_SOURCE_DIR}/ui/tables.wav)
+list(FILTER STELLATE88_UI EXCLUDE REGEX "/ui/(samples|tables)\\.wav$|/ui/s88engine\\.(js|wasm)$|/ui/(worklet|web-backend)\\.js$|/\\.[^/]*$")
+# BinaryData keeps only file names: each file goes in under its path with the folders as "__" (os/views/a.js is
+# os__views__a.js), so the page's folders survive (Plugin.cpp's resource provider turns them back)
+set(STELLATE88_FLAT)
+foreach(f ${STELLATE88_UI})
+  file(RELATIVE_PATH rel ${CMAKE_SOURCE_DIR}/ui ${f})
+  string(REPLACE "/" "__" flat ${rel})
+  configure_file(${f} ${CMAKE_BINARY_DIR}/ui_flat/${flat} COPYONLY)
+  list(APPEND STELLATE88_FLAT ${CMAKE_BINARY_DIR}/ui_flat/${flat})
+endforeach()
+juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_FLAT})
 target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp)
 target_compile_definitions(STELLATE88 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 target_include_directories(STELLATE88 PRIVATE src/stellate88)
+
+# the big audio into Resources, for every bundle (the plugin reads it from there; BinaryData is the fallback)
+foreach(fmt VST3 AU Standalone)
+  if(TARGET STELLATE88_${fmt})
+    add_custom_command(TARGET STELLATE88_${fmt} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -DDEST=$<TARGET_BUNDLE_CONTENT_DIR:STELLATE88_${fmt}>/Resources "-DFILES=${STELLATE88_BIG}"
+              -P ${CMAKE_SOURCE_DIR}/cmake/copy_if_exists.cmake
+      VERBATIM)
+  endif()
+endforeach()

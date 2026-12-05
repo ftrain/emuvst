@@ -1,0 +1,101 @@
+// Mangles (docs/STELLATE88.md section 4): MIDI generators and rewriters, a list per track, run in the engine in
+// real time on the pattern's notes (a bar at a time) and on notes played live (a note at a time).
+//
+// A bar is built from the pattern's notes (chance, conditions and ratchets resolved, deterministically), then each
+// mangle in the list, in order, changes the bar's list of notes. Randomness comes from a hash of the song's seed,
+// the track, the bar and the note, so a bar always comes out the same: a BAKE is what playback plays.
+//
+// Live notes take the same list a note at a time: the rewriters that work on one note apply; an ARP collects
+// them and plays them on the step clock; the other generators and DEVELOP let them pass.
+#pragma once
+#include "Model.h"
+#include <cstdint>
+#include <string>
+
+namespace s88 {
+
+enum MangleType {
+    MG_EUCLID, MG_GROOVE, MG_ARP, MG_PROGRESSION, MG_ACID, MG_THEME,
+    MG_FOLLOW, MG_SCALE, MG_CHORD, MG_HARMONY, MG_STRUM, MG_OCTAVE, MG_SLIDE, MG_VELOCITY, MG_HUMANIZE, MG_THIN,
+    MG_ROLL, MG_ECHO, MG_DEVELOP, MG_COUNT
+};
+enum DevelopWord { DW_AGAIN, DW_UP, DW_SLOW, DW_HEAD, DW_FLIPPED, DW_BACKWARDS, DW_OCTAVES, DW_BUSIER, DW_SPARSER, DW_HALF, DW_PEDAL, DW_WALKS, DW_EIGHTHS, DW_COUNT };
+
+struct MangleParam { const char* id; const char* label; float min, max, def; const char* list; const char* help; }; // list: '|'-separated labels, the value an index
+struct MangleInfo {
+    const char* name;
+    const char* kind;  // "gen" or "rew"
+    int modes;         // bit (1 << track mode): 1 POLY, 2 MONO, 8 DRUMS
+    const char* text;  // the text field's id ("text"), or nullptr
+    const char* textDef, *textDrums, *textHelp;
+    int np;
+    MangleParam p[mangleParams];
+    const char* help;
+};
+extern const MangleInfo MANGLES[MG_COUNT];
+int mangleTypeIndex(const std::string& name);
+std::string manglesTableJson(); // MANGLES as JSON, the same shape as model.js's M.MANGLES
+
+// A note going through the mangles. t and len are in the track's steps from the start of the bar (live: from now);
+// len < 0 is a live note held until its key is let go. On a drum track n is the pad.
+struct MNote {
+    float t = 0, len = 1;
+    int16_t n = 60;
+    uint8_t v = 100, flags = 0; // flags: G slide, A accent, FILL only on a fill, NOFILL only off one
+    enum : uint8_t { G = 1, A = 2, FILL = 4, NOFILL = 8 };
+};
+struct NoteList {
+    static constexpr int cap = 384;
+    MNote e[cap];
+    int n = 0;
+    void clear() { n = 0; }
+    bool add(const MNote& x) { if (n >= cap) return false; e[n++] = x; return true; }
+    void sort(); // by time, then pitch (no allocation)
+};
+
+// What a mangle needs to know about where it is
+struct MangleCtx {
+    const Song* song = nullptr;
+    const Track* track = nullptr;
+    int t = 0, mode = 0;
+    long bar = 0;       // the bar counted from the start (the chord track, cycles, the dice)
+    int steps = 16;     // track steps in a bar
+    double D = 1;       // sixteenths per track step
+    double bpm = 120;
+    Chord chord, next;  // the chord track now, and in the next bar
+    bool live = false;
+    const NoteList* carry = nullptr; // the bar before's notes still sounding into this one (t from this bar's start)
+};
+
+// The chord track (or the key's tonic chord when there is none) at a bar
+Chord chordAtBar(const Song& s, long bar);
+
+// One bar of a track: the source notes from the pattern(s), then the mangles. getStep(k, pat, local, pass) says which
+// pattern plays track step k (false: nothing). scratch is working space.
+struct BarSource {
+    virtual ~BarSource() = default;
+    virtual bool step(long k, int& pat, int& local, int& pass) const = 0;
+};
+void buildBar(const MangleCtx& c, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch);
+// The mangles only (on a list already gathered)
+void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch);
+
+// Live: one stage on a list of notes that just arrived (t from now). Returns false for an ARP (it collects).
+bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io, NoteList& scratch, uint32_t dice);
+
+// ARP: the held notes in the order the mode plays them, for tick number tick (abs). out gets the notes of this tick.
+void arpTick(const MangleDef& m, const int* held, const int* heldVel, int nheld, long tick, uint32_t seed, int* out, int* outVel, int& nout);
+
+// Bake: what one pass of pattern p of track t plays, mangles included, as a pattern's notes (JSON array), and its
+// length in steps (longer than the pattern when the mangles cycle over more bars, at most 64).
+Json bakePattern(const Song& s, int t, int p, int& len);
+
+inline uint32_t hash32(uint32_t a, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0) {
+    uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA77u;
+    h ^= h >> 15; h *= 0xC2B2AE3Du; h ^= c * 0x27D4EB2Fu + (h >> 13);
+    h *= 0x165667B1u; h ^= d * 0x9E3779B1u + (h >> 16); h *= 0x85EBCA77u; h ^= h >> 13;
+    return h;
+}
+inline float hash01(uint32_t h) { return float(h >> 8) / float(1 << 24); }
+
+} // namespace s88

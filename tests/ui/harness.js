@@ -53,7 +53,7 @@ function boot(opts = {}) {
     calls.push([cmd, ...args]);
     switch (cmd) {
       case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true };
-      case 'getSong': return fs.readFileSync(R + 'demo_song.json', 'utf8');
+      case 'getSong': return fs.readFileSync(R + 'songs/river.json', 'utf8');
       case 'getSamples': return meta.map((m, i) => ({ index: i, name: m.name, group: m.group, cat: m.cat, vel: m.vel, rr: m.rr, rate: m.rate, root: m.root, loop: m.loop, len: m.len, user: false, slices: null }));
       case 'setSong': JSON.parse(args[0]); return true;
       case 'play': T.playing = true; return true;

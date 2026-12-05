@@ -1,6 +1,8 @@
-// STELLATE 88: an imaginary 1986 groovebox as an instrument plugin. The sound is the JUCE-free engine
-// in this folder; the screen is the HTML in ui/, shown in a WebBrowserComponent and talking to the
-// engine through ui/bridge.js (see the protocol at the top of that file).
+// STELLATE 88: an imaginary 1988 groovebox as an instrument plugin. The sound is the JUCE-free engine in this
+// folder; the screen is the HTML in ui/, shown in a WebBrowserComponent and talking to the engine through
+// ui/bridge.js (the protocol is at the top of that file). Engine commands go to Studio::call (Commands.cpp), the
+// same code the browser's WebAssembly build runs; this file adds what is the plugin's: the host (parameters,
+// MIDI, the playhead, outputs), the window, files and dialogs, and decoding audio files.
 #include "BinaryData.h"
 #include "Studio.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -9,7 +11,7 @@
 #include <mutex>
 
 namespace {
-constexpr int screenW = 680, screenH = 400;
+constexpr int screenW = 1024, screenH = 640; // logical pixels; the page draws crisp at any size
 
 const char* findResource(const juce::String& file, int& size) {
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
@@ -18,10 +20,32 @@ const char* findResource(const juce::String& file, int& size) {
     return nullptr;
 }
 
-std::string resourceString(const char* file) {
+// Large data (samples.wav, tables.wav) lives in the bundle's Resources folder, not in the binary
+juce::File bundleResources() {
+    auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile); // the plugin's own binary
+    for (int up = 0; up < 4; ++up) {
+        exe = exe.getParentDirectory();
+        if (exe.getFileName() == "Contents") return exe.getChildFile("Resources");
+    }
+    return juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+}
+
+// A ui/ file by its path in ui/ ("os/views/v-mangle.js"): from the bundle's Resources if it is there (the big WAVs),
+// else from BinaryData (which has it as "os__views__v-mangle.js")
+bool readResource(const juce::String& file, juce::MemoryBlock& out) {
+    if (file.isEmpty() || file.contains("..")) return false;
+    const auto f = bundleResources().getChildFile(file);
+    if (f.existsAsFile() && f.loadFileAsData(out)) return true;
     int size = 0;
-    const char* d = findResource(file, size);
-    return d != nullptr ? std::string(d, size_t(size)) : std::string();
+    const char* d = findResource(file.replace("/", "__"), size);
+    if (d == nullptr) return false;
+    out.replaceAll(d, size_t(size));
+    return true;
+}
+
+std::string resourceString(const char* file) {
+    juce::MemoryBlock b;
+    return readResource(file, b) ? std::string(static_cast<const char*>(b.getData()), b.getSize()) : std::string();
 }
 
 juce::String mimeFor(const juce::String& path) {
@@ -36,8 +60,26 @@ juce::String mimeFor(const juce::String& path) {
     if (ext == "woff") return "font/woff";
     if (ext == "ttf") return "font/ttf";
     if (ext == "wav") return "audio/wav";
+    if (ext == "wasm") return "application/wasm";
     return "application/octet-stream";
 }
+
+juce::File userFolder(const juce::String& sub) {
+    auto f = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("STELLATE 88").getChildFile(sub);
+    f.createDirectory();
+    return f;
+}
+
+juce::String safeName(const juce::String& s) {
+    auto n = s.removeCharacters("/\\:*?\"<>|").trim();
+    return n.isEmpty() ? juce::String("UNTITLED") : n.substring(0, 64);
+}
+
+s88::Json toJson(const juce::var& v) {
+    bool ok = false;
+    return s88::Json::parse(juce::JSON::toString(v, true).toStdString(), &ok);
+}
+juce::var toVar(const s88::Json& j) { return juce::JSON::parse(juce::String(j.dump())); }
 } // namespace
 
 class Processor : public juce::AudioProcessor, private juce::Timer {
@@ -46,21 +88,30 @@ public:
         for (int i = 0; i < s88::numParams; ++i) {
             char id[32], name[32];
             const auto info = s88::paramInfo(i, id, name);
-            auto* p = new juce::AudioParameterFloat(juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float>(info.min, info.max, 1.f), info.def);
+            const float step = i == s88::P_STUTTER || i == s88::P_STUTTER_LEN ? 1.f : 0.f;
+            auto* p = new juce::AudioParameterFloat(juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float>(info.min, info.max, step), info.def);
             params[size_t(i)] = p;
             addParameter(p);
         }
         studio.onParamFromSong = [this](int i, float v) {
-            if (auto* p = params[size_t(i)]; p != nullptr && std::abs(p->get() - v) > 1e-4f) *p = v;
+            if (auto* p = params[size_t(i)]; p != nullptr && std::abs(p->get() - v) > 1e-4f) p->setValueNotifyingHost(p->convertTo0to1(v));
         };
-        const std::string wav = resourceString("samples.wav"), tables = resourceString("tables.wav");
-        studio.loadLibrary(resourceString("samples.json"), reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
-        studio.loadTables(resourceString("tables.json"), reinterpret_cast<const uint8_t*>(tables.data()), tables.size());
-        studio.setSong(resourceString("demo_song.json"));
+        loadLibrary();
+        studio.setSong(resourceString("songs/river.json"));
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
         startTimerHz(30);
     }
     ~Processor() override { stopTimer(); }
+
+    // The one place the sample library and the wavetable ROM are loaded: samples.json + samples.wav, tables.json +
+    // tables.wav (the WAVs from the bundle's Resources folder, BinaryData if they are not there)
+    void loadLibrary() {
+        juce::MemoryBlock wav, tables;
+        readResource("samples.wav", wav);
+        studio.loadLibrary(resourceString("samples.json"), static_cast<const uint8_t*>(wav.getData()), wav.getSize());
+        readResource("tables.wav", tables);
+        studio.loadTables(resourceString("tables.json"), static_cast<const uint8_t*>(tables.getData()), tables.getSize());
+    }
 
     static BusesProperties buses() {
         auto b = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
@@ -89,14 +140,15 @@ public:
             const float v = params[size_t(i)]->get();
             if (!(std::abs(v - lastParam[size_t(i)]) < 1e-6f)) { lastParam[size_t(i)] = v; e.setParam(i, v); } // NaN at first: always set
         }
-        if (auto* ph = getPlayHead()) {
+        // the host's tempo and position: synced mangles, effects and ramps follow it, loops and jumps included
+        bool clock = false;
+        if (auto* ph = getPlayHead())
             if (auto pos = ph->getPosition()) {
                 const auto ppq = pos->getPpqPosition();
                 const auto bpm = pos->getBpm();
-                if (ppq && bpm && *bpm > 0) e.setHostClock(pos->getIsPlaying(), *bpm, *ppq * 4);
-                else e.clearHostClock();
-            } else e.clearHostClock();
-        } else e.clearHostClock();
+                if (bpm && *bpm > 0) { e.setHostClock(pos->getIsPlaying(), *bpm, ppq ? *ppq * 4 : 0); clock = true; }
+            }
+        if (!clock) e.clearHostClock();
 
         int nm = 0;
         for (const auto meta : midi) {
@@ -107,7 +159,7 @@ public:
         }
 
         auto main = getBusBuffer(buffer, false, 0);
-        float* outs[16] = {};
+        float* outs[2 * s88::numTracks] = {};
         bool anyTrack = false;
         for (int t = 0; t < s88::numTracks; ++t) {
             if (t + 1 >= getBusCount(false) || !getBus(false, t + 1)->isEnabled()) continue;
@@ -145,6 +197,7 @@ public:
                 v.setProperty("name", juce::String(s.name), nullptr);
                 v.setProperty("root", s.root, nullptr);
                 v.setProperty("loop", s.loop, nullptr);
+                v.setProperty("rate", s.rate, nullptr);
                 juce::MemoryBlock pcm(s.length() * 2);
                 auto* d = static_cast<int16_t*>(pcm.getData());
                 for (size_t k = 0; k < s.length(); ++k) d[k] = int16_t(juce::roundToInt(juce::jlimit(-1.f, 1.f, (*s.data)[k]) * 32767));
@@ -180,6 +233,7 @@ public:
             s.user = true;
             s.root = v.getProperty("root", 60);
             s.loop = v.getProperty("loop", -1);
+            s.rate = v.getProperty("rate", 32000);
             auto d = std::make_shared<std::vector<float>>(pcm != nullptr ? pcm->getSize() / 2 : 0);
             if (pcm != nullptr) {
                 const auto* p = static_cast<const int16_t*>(pcm->getData());
@@ -214,7 +268,7 @@ public:
 
     s88::Studio studio;
     std::mutex studioLock; // between the message thread and hosts that save or load state on other threads; never on the audio thread
-    juce::Point<int> editorSize { screenW * 2, screenH * 2 };
+    juce::Point<int> editorSize { screenW, screenH };
 
 private:
     void timerCallback() override {
@@ -229,28 +283,15 @@ private:
 };
 
 // =============================================================================== editor
-class ScaleConstrainer : public juce::ComponentBoundsConstrainer { // the screen at 1x, 1.5x, 2x, 2.5x ...
-public:
-    void checkBounds(juce::Rectangle<int>& b, const juce::Rectangle<int>& old, const juce::Rectangle<int>& limits,
-                     bool top, bool left, bool bottom, bool right) override {
-        const double sw = double(b.getWidth()) / screenW, sh = double(b.getHeight()) / screenH;
-        const double s = juce::jlimit(1.0, 4.0, std::round(std::max(sw, sh) * 2) / 2);
-        const int w = juce::roundToInt(screenW * s), h = juce::roundToInt(screenH * s);
-        if (left) b.setX(b.getRight() - w);
-        if (top) b.setY(b.getBottom() - h);
-        b.setSize(w, h);
-        juce::ignoreUnused(old, limits, bottom, right);
-    }
-};
-
 class Editor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit Editor(Processor& p) : AudioProcessorEditor(p), proc(p), web(options()) {
         addAndMakeVisible(web);
         web.goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
+        constrainer.setFixedAspectRatio(double(screenW) / screenH);
+        constrainer.setSizeLimits(screenW / 2, screenH / 2, screenW * 4, screenH * 4);
         setConstrainer(&constrainer);
         setResizable(true, true);
-        setResizeLimits(screenW, screenH, screenW * 4, screenH * 4);
         setSize(proc.editorSize.x, proc.editorSize.y);
         startTimerHz(30);
     }
@@ -274,133 +315,136 @@ private:
             .withNativeIntegrationEnabled()
             .withKeepPageLoadedWhenBrowserIsHidden()
             .withResourceProvider([](const juce::String& url) { return resource(url); })
-            .withNativeFunction("s88", [this](const Args& a, Done done) { done(call(a)); });
+            .withNativeFunction("s88", [this](const Args& a, Done done) { call(a, std::move(done)); });
     }
 
     static std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url) {
-        auto path = url.upToFirstOccurrenceOf("?", false, false).fromLastOccurrenceOf("/", false, false);
+        auto path = url.upToFirstOccurrenceOf("?", false, false).fromFirstOccurrenceOf("://", false, false);
+        path = path.fromFirstOccurrenceOf("/", false, false); // past the host
         if (path.isEmpty()) path = "index.html";
-        int size = 0;
-        const char* d = findResource(path, size);
-        if (d == nullptr) return std::nullopt;
+        juce::MemoryBlock b;
+        path = juce::URL::removeEscapeChars(path);
+        if (!readResource(path, b)) return std::nullopt;
         juce::WebBrowserComponent::Resource r;
-        r.data.resize(size_t(size));
-        std::memcpy(r.data.data(), d, size_t(size));
+        r.data.resize(b.getSize());
+        std::memcpy(r.data.data(), b.getData(), b.getSize());
         r.mimeType = mimeFor(path);
         return r;
     }
 
-    static juce::var parsed(const std::string& json) { return juce::JSON::parse(juce::String(json)); }
+    // ---------------------------------------------------------------------- the platform's commands
+    static juce::var fileList(const juce::File& dir, const juce::String& pattern, bool withData) {
+        juce::Array<juce::var> out;
+        auto files = dir.findChildFiles(juce::File::findFiles, false, pattern);
+        files.sort();
+        for (const auto& f : files) {
+            auto* o = new juce::DynamicObject();
+            o->setProperty("name", f.getFileNameWithoutExtension());
+            o->setProperty("modified", double(f.getLastModificationTime().toMilliseconds()));
+            if (withData) {
+                juce::MemoryBlock b;
+                f.loadFileAsData(b);
+                if (f.hasFileExtension("json")) o->setProperty("json", juce::JSON::parse(b.toString()));
+                else o->setProperty("png", juce::Base64::toBase64(b.getData(), b.getSize()));
+            }
+            out.add(juce::var(o));
+        }
+        return out;
+    }
 
-    juce::var sampleMeta(int i) {
-        const auto& s = proc.studio.bank().samples[size_t(i)];
-        auto* o = new juce::DynamicObject();
-        o->setProperty("index", i);
-        o->setProperty("name", juce::String(s.name));
-        o->setProperty("group", juce::String(s.group));
-        o->setProperty("cat", juce::String(s.cat));
-        o->setProperty("vel", s.vel);
-        o->setProperty("rr", s.rr);
-        o->setProperty("rate", s.rate);
-        o->setProperty("root", s.root);
-        o->setProperty("loop", s.loop >= 0 ? juce::var(s.loop) : juce::var());
-        o->setProperty("len", int(s.length()));
-        o->setProperty("user", s.user);
-        juce::Array<juce::var> sl;
-        for (int x : s.slices) sl.add(x);
-        o->setProperty("slices", s.slices.empty() ? juce::var() : juce::var(sl));
-        return juce::var(o);
+    static bool writeBase64(const juce::File& f, const juce::String& b64) {
+        juce::MemoryOutputStream bytes;
+        if (!juce::Base64::convertFromBase64(bytes, b64)) return false;
+        return f.replaceWithData(bytes.getData(), bytes.getDataSize());
+    }
+
+    int importAudio(const juce::String& b64, const juce::String& name) { // decode any audio file the host can read
+        juce::MemoryOutputStream bytes;
+        if (!juce::Base64::convertFromBase64(bytes, b64)) return -1;
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> r(fm.createReaderFor(std::make_unique<juce::MemoryInputStream>(bytes.getMemoryBlock(), false)));
+        if (r == nullptr || r->lengthInSamples <= 0) return -1;
+        const int len = int(std::min<juce::int64>(r->lengthInSamples, juce::int64(r->sampleRate * 12) + 16));
+        juce::AudioBuffer<float> buf(int(r->numChannels), len);
+        r->read(&buf, 0, len, 0, true, true);
+        std::vector<float> mono(size_t(len), 0.f);
+        for (int c = 0; c < buf.getNumChannels(); ++c)
+            for (int i = 0; i < len; ++i) mono[size_t(i)] += buf.getSample(c, i) / float(buf.getNumChannels());
+        return proc.studio.importSample(mono.data(), mono.size(), r->sampleRate, name.toStdString());
+    }
+
+    void call(const Args& a, Done done) {
+        const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
+        auto S = [&](int k) { return a.size() > k ? a[k].toString() : juce::String(); };
+        // the dialogs answer later, without the lock
+        if (cmd == "exportFile") {
+            const auto name = safeName(S(1)), b64 = S(2);
+            chooser = std::make_unique<juce::FileChooser>("Export", userFolder("Exports").getChildFile(name), "*." + name.fromLastOccurrenceOf(".", false, false));
+            chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                 [b64, done](const juce::FileChooser& fc) {
+                                     const auto f = fc.getResult();
+                                     done(f != juce::File() && writeBase64(f, b64) ? juce::var(f.getFullPathName()) : juce::var(""));
+                                 });
+            return;
+        }
+        if (cmd == "importFile") {
+            juce::StringArray pats;
+            if (a.size() > 1 && a[1].isArray()) for (const auto& x : *a[1].getArray()) pats.add("*." + x.toString());
+            chooser = std::make_unique<juce::FileChooser>("Import", userFolder(""), pats.isEmpty() ? "*" : pats.joinIntoString(";"));
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [done](const juce::FileChooser& fc) {
+                const auto f = fc.getResult();
+                juce::MemoryBlock b;
+                if (f == juce::File() || !f.loadFileAsData(b)) { done(juce::var()); return; }
+                auto* o = new juce::DynamicObject();
+                o->setProperty("name", f.getFileName());
+                o->setProperty("base64", juce::Base64::toBase64(b.getData(), b.getSize()));
+                done(juce::var(o));
+            });
+            return;
+        }
+        done(callNow(a));
     }
 
     // Every call the screen makes, by name: see ui/bridge.js.
-    juce::var call(const Args& a) {
+    juce::var callNow(const Args& a) {
         const std::lock_guard<std::mutex> lock(proc.studioLock);
         auto& st = proc.studio;
-        auto& e = st.engine();
         const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
-        auto I = [&](int k, int d = 0) { return a.size() > k && !a[k].isVoid() && !a[k].isUndefined() ? int(a[k]) : d; };
-        auto D = [&](int k, double d = 0) { return a.size() > k && !a[k].isVoid() && !a[k].isUndefined() ? double(a[k]) : d; };
-        using C = s88::Command;
-        if (cmd == "setSong") return st.setSong(a[1].toString().toStdString());
-        if (cmd == "getSong") return juce::String(st.songJson(true));
-        if (cmd == "status") return juce::String(st.statusJson(true));
-        if (cmd == "play") { st.command({ C::Play }); return true; }
-        if (cmd == "stop") { st.command({ C::Stop }); return true; }
-        if (cmd == "allOff") { st.command({ C::AllOff }); return true; }
-        if (cmd == "allOffSoft") { st.command({ C::AllOffSoft }); return true; }
-        if (cmd == "noteOn" || cmd == "liveNoteOn") { st.command({ cmd == "noteOn" ? C::NoteOn : C::LiveNoteOn, I(1), I(2, 60), I(3, 100) }); return true; }
-        if (cmd == "noteOff" || cmd == "liveNoteOff") { st.command({ cmd == "noteOff" ? C::NoteOff : C::LiveNoteOff, I(1), I(2, 60) }); return true; }
-        if (cmd == "queuePattern") { st.command({ C::Queue, I(1), I(2) }); return true; }
-        if (cmd == "say") { st.command({ C::Say, I(1) }); return true; }
-        if (cmd == "transport") {
-            const auto o = a[1];
-            auto field = [&](const char* k) { return o.hasProperty(k) ? int(o[k]) : -1; };
-            const int mode = o.hasProperty("mode") ? (o["mode"].toString() == "SONG" ? 1 : 0) : -1;
-            st.setTransport(mode, o.hasProperty("rec") ? int(bool(o["rec"])) : -1, o.hasProperty("metro") ? int(bool(o["metro"])) : -1, field("quant"));
-            return true;
+        auto S = [&](int k) { return a.size() > k ? a[k].toString() : juce::String(); };
+        if (cmd == "importSample") return importAudio(S(1), S(2));
+        if (cmd == "listSongs") return fileList(userFolder("Songs"), "*.png", true);
+        if (cmd == "saveSong") return writeBase64(userFolder("Songs").getChildFile(safeName(S(1)) + ".png"), S(2));
+        if (cmd == "loadSong") {
+            juce::MemoryBlock b;
+            const auto f = userFolder("Songs").getChildFile(safeName(S(1)) + ".png");
+            return f.loadFileAsData(b) ? juce::var(juce::Base64::toBase64(b.getData(), b.getSize())) : juce::var();
         }
-        if (cmd == "fill") { st.command({ C::SetFill, int(bool(a[1])) }); return true; }
-        if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(1)); st.command(c); return true; }
-        if (cmd == "select") { e.selected = juce::jlimit(0, s88::numTracks - 1, I(1)); return true; }
+        if (cmd == "deleteSong") return userFolder("Songs").getChildFile(safeName(S(1)) + ".png").deleteFile();
+        if (cmd == "listPresets") return fileList(userFolder("Presets").getChildFile(safeName(S(1))), "*.json", true);
+        if (cmd == "savePreset") {
+            auto dir = userFolder("Presets").getChildFile(safeName(S(1)));
+            dir.createDirectory();
+            const auto json = a.size() > 3 && !a[3].isString() ? juce::JSON::toString(a[3]) : S(3);
+            return dir.getChildFile(safeName(S(2)) + ".json").replaceWithText(json);
+        }
+        if (cmd == "deletePreset") return userFolder("Presets").getChildFile(safeName(S(1))).getChildFile(safeName(S(2)) + ".json").deleteFile();
+        // the engine's: the same code as the browser's
+        s88::Json args = s88::Json::array();
+        for (int k = 1; k < a.size(); ++k) args.push(a[k].isString() ? s88::Json(a[k].toString().toStdString()) : toJson(a[k]));
+        bool handled = false;
+        const s88::Json r = st.call(cmd.toStdString(), args, handled);
+        if (!handled) return juce::var();
         if (cmd == "settings") {
-            if (a.size() > 1 && a[1].isObject()) {
-                if (a[1].hasProperty("follow")) e.follow = bool(a[1]["follow"]);
-                if (a[1].hasProperty("syncToHost")) e.syncToHost = bool(a[1]["syncToHost"]);
-                if (a[1].hasProperty("selected")) e.selected = juce::jlimit(0, s88::numTracks - 1, int(a[1]["selected"]));
+            juce::var v = toVar(r);
+            if (auto* o = v.getDynamicObject()) {
+                o->setProperty("plugin", true);
+                o->setProperty("wrapper", juce::String(juce::AudioProcessor::getWrapperTypeDescription(proc.wrapperType)));
             }
-            auto* o = new juce::DynamicObject();
-            o->setProperty("follow", e.follow.load());
-            o->setProperty("syncToHost", e.syncToHost.load());
-            o->setProperty("selected", e.selected.load());
-            o->setProperty("mode", st.mode == 1 ? "SONG" : "PATTERN");
-            o->setProperty("rec", st.rec != 0);
-            o->setProperty("metro", st.metro != 0);
-            o->setProperty("quant", st.quant);
-            o->setProperty("plugin", true);
-            o->setProperty("wrapper", juce::String(juce::AudioProcessor::getWrapperTypeDescription(proc.wrapperType)));
-            return juce::var(o);
+            return v;
         }
-        if (cmd == "startResample") return st.startResample(I(1, -1), I(2, 2));
-        if (cmd == "finishResample") { st.finishResample(); return true; }
-        if (cmd == "grabTape") return st.grabTape(D(1, 4), D(2, 4));
-        if (cmd == "chop") {
-            const auto how = a[2].toString();
-            juce::Array<juce::var> out;
-            for (int x : st.chop(I(1), how == "AUTO" ? 0 : how.getIntValue() == 16 ? 16 : 8)) out.add(x);
-            return out;
-        }
-        if (cmd == "slicesToKit") return st.slicesToKit(I(1), I(2));
-        if (cmd == "importSample") {
-            juce::MemoryOutputStream bytes;
-            if (!juce::Base64::convertFromBase64(bytes, a[1].toString())) return -1;
-            juce::AudioFormatManager fm;
-            fm.registerBasicFormats();
-            std::unique_ptr<juce::AudioFormatReader> r(fm.createReaderFor(std::make_unique<juce::MemoryInputStream>(bytes.getMemoryBlock(), false)));
-            if (r == nullptr || r->lengthInSamples <= 0) return -1;
-            const int len = int(std::min<juce::int64>(r->lengthInSamples, juce::int64(r->sampleRate * 12) + 16));
-            juce::AudioBuffer<float> buf(int(r->numChannels), len);
-            r->read(&buf, 0, len, 0, true, true);
-            std::vector<float> mono(size_t(len), 0.f);
-            for (int c = 0; c < buf.getNumChannels(); ++c)
-                for (int i = 0; i < len; ++i) mono[size_t(i)] += buf.getSample(c, i) / float(buf.getNumChannels());
-            return st.importSample(mono.data(), mono.size(), r->sampleRate, a[2].toString().toStdString());
-        }
-        if (cmd == "getSamples") {
-            juce::Array<juce::var> out;
-            for (int i = 0; i < int(st.bank().samples.size()); ++i) out.add(sampleMeta(i));
-            return out;
-        }
-        if (cmd == "getSample") {
-            const int i = I(1, -1);
-            if (i < 0 || size_t(i) >= st.bank().samples.size()) return {};
-            juce::var meta = sampleMeta(i);
-            const auto& s = st.bank().samples[size_t(i)];
-            std::vector<int16_t> pcm(s.length());
-            for (size_t k = 0; k < pcm.size(); ++k) pcm[k] = int16_t(juce::roundToInt(juce::jlimit(-1.f, 1.f, (*s.data)[k]) * 32767)); // little-endian on every target JUCE builds for
-            meta.getDynamicObject()->setProperty("pcm", juce::Base64::toBase64(pcm.data(), pcm.size() * 2));
-            return meta;
-        }
-        return juce::var();
+        if (r.isString()) return juce::String(r.str()); // songs and status stay JSON text
+        return toVar(r);
     }
 
     void timerCallback() override {
@@ -413,8 +457,9 @@ private:
     }
 
     Processor& proc;
-    ScaleConstrainer constrainer;
+    juce::ComponentBoundsConstrainer constrainer;
     juce::WebBrowserComponent web;
+    std::unique_ptr<juce::FileChooser> chooser;
 };
 
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }

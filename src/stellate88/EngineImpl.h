@@ -3,6 +3,7 @@
 #pragma once
 #include "Drums.h"
 #include "Engine.h"
+#include "Mangles.h"
 #include "Speech.h"
 #include <cmath>
 
@@ -117,6 +118,26 @@ struct Engine::TrackRt {
     double lastPitch = -1;
     float accRun = 0;
     uint64_t lastAccentAge = 0;
+
+    // the bar being played, mangled (Sequencer.cpp)
+    NoteList bar, carry, carryNext;
+    long barK0 = -1;       // the track step the bar starts at (-1: none built)
+    bool barDirty = true;  // the song changed: build it again from where we are
+    int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+
+    // live notes through the mangles (Live.cpp)
+    struct Out { int16_t n = 0; uint64_t on = 0; };
+    Out outs[128][12];
+    uint8_t nouts[128] = {};
+    int arpStage = -1;            // the mangle index of the ARP that collects live notes
+    int arpN[128][8] = {};        // the notes each key put into the ARP
+    uint8_t arpNn[128] = {};
+    int held[32] = {}, heldV[32] = {}, nheld = 0;
+    bool latched = false;
+    int keysDown = 0;
+    // MIDI CCs that override the patch (-1: not set)
+    float ccGlide = -1;
+    int ccGlideOn = -1;
 };
 
 } // namespace s88

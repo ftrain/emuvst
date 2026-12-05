@@ -37,9 +37,9 @@ body.plugin .note{display:none}
     'os/views/v-voice.js', 'os/views/v-mangle.js', 'os/views/v-mix.js', 'os/views/v-perform.js', 'os/views/v-band.js', 'os/views/v-files.js', 'os/main.js'];
   (async () => {
     await load('model.js');
-    // the engine: the plugin's bridge, else the WebAssembly backend, else the old JavaScript engine
-    if (inPlugin) await load('bridge.js');
-    else if (!(await optional('web-backend.js'))) await load('engine.js');
+    // the engine: the plugin's (JUCE), or in a browser the same engine as WebAssembly (web-backend.js); bridge.js on either
+    if (!inPlugin) await load('web-backend.js');
+    await load('bridge.js');
     await optional('stellate.js'); // the Stellate band composer, when it is there
     for (const f of OS) await load(f);
   })().catch(e => { document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>'); });

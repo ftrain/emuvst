@@ -1,0 +1,928 @@
+#include "Mangles.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace s88 {
+
+// ====================================================================== the table (ui/model.js M.MANGLES mirrors it)
+namespace {
+constexpr int PO = 1, MO = 2, DR = 8, ALL = PO | MO | DR, PITCHED = PO | MO;
+const char* const DIV_LIST = "1/8|1/16|1/32|1/8 T|1/16 T";
+const char* const ECHO_LIST = "1/16|1/8 T|1/8|1/8 DOT|1/4 T|1/4|1/4 DOT|1/2|1 BAR";
+const char* const WORDS = "AGAIN|UP|SLOW|HEAD|FLIPPED|BACKWARDS|OCTAVES|BUSIER|SPARSER|HALF|PEDAL|WALKS|EIGHTHS";
+} // namespace
+
+const MangleInfo MANGLES[MG_COUNT] = {
+    { "EUCLID", "gen", ALL, nullptr, nullptr, nullptr, nullptr, 7, {
+        { "steps", "STEPS", 1, 32, 16, nullptr, "THE CYCLE, IN STEPS (IT CAN RUN AGAINST THE BAR)" },
+        { "hits", "HITS", 0, 32, 5, nullptr, "HOW MANY HITS, SPREAD AS EVENLY AS THEY GO" },
+        { "rot", "ROTATE", 0, 31, 0, nullptr, "TURN THE PATTERN" },
+        { "note", "NOTE", 0, 127, 36, nullptr, "THE NOTE (ON DRUMS: 36 = PAD 1 .. 43 = PAD 8, OR 0..7)" },
+        { "vel", "VELOCITY", 1, 127, 100, nullptr, "HOW HARD" },
+        { "accent", "ACCENT", 0, 16, 0, nullptr, "ACCENT EVERY NTH HIT (0: NONE)" },
+        { "len", "LENGTH", 1, 16, 1, nullptr, "NOTE LENGTH IN STEPS" } },
+      "HITS SPREAD EVENLY OVER A CYCLE OF STEPS" },
+    { "GROOVE", "gen", DR, "text", "HOUSE", "HOUSE", "A GENRE'S DRUMS (ITS LANES ARE KEPT IN lanes)", 8, {
+        { "K", "KICK", 0, 7, 0, nullptr, "THE PAD THE KICK LANE PLAYS" }, { "S", "SNARE", 0, 7, 1, nullptr, "THE PAD THE SNARE LANE PLAYS" },
+        { "C", "CLAP", 0, 7, 4, nullptr, "THE PAD THE CLAP LANE PLAYS" }, { "H", "HAT", 0, 7, 2, nullptr, "THE PAD THE CLOSED HAT LANE PLAYS" },
+        { "O", "OPEN HAT", 0, 7, 3, nullptr, "THE PAD THE OPEN HAT LANE PLAYS" }, { "T", "TOM", 0, 7, 5, nullptr, "THE PAD THE TOM LANE PLAYS" },
+        { "R", "RIDE", 0, 7, 6, nullptr, "THE PAD THE RIDE LANE PLAYS" }, { "B", "BELL", 0, 7, 7, nullptr, "THE PAD THE BELL LANE PLAYS" } },
+      "A GENRE'S DRUM LANES (Kx...x... PER LANE), MAPPED TO THE KIT" },
+    { "ARP", "gen", PITCHED, nullptr, nullptr, nullptr, nullptr, 5, {
+        { "mode", "MODE", 0, 5, 0, "UP|DOWN|UP-DOWN|RANDOM|ORDER|CHORD", "THE ORDER IT PLAYS THE HELD NOTES IN" },
+        { "rate", "RATE", 0, 4, 1, DIV_LIST, "HOW FAST" },
+        { "oct", "OCTAVES", 1, 4, 1, nullptr, "OVER HOW MANY OCTAVES" },
+        { "gate", "GATE", 5, 100, 60, nullptr, "NOTE LENGTH, % OF A STEP" },
+        { "latch", "LATCH", 0, 1, 0, "OFF|ON", "KEEP PLAYING AFTER THE KEYS ARE LET GO" } },
+      "PLAYS THE NOTES HELD (IN THE PATTERN OR FROM MIDI) ONE AT A TIME" },
+    { "PROGRESSION", "gen", PO | MO, "text", "SONG", "SONG", "'SONG' FOLLOWS THE CHORD TRACK; OR ROMAN NUMERALS (i VI III VII) OR CHORDS (Dm7 Bb C/E)", 5, {
+        { "bars", "BARS", 1, 8, 2, nullptr, "BARS PER CHORD (YOUR OWN TEXT)" },
+        { "style", "STYLE", 0, 5, 0, "BLOCK|STAB|OFFBEAT|STRUM|PAD|ARP", "HOW THE CHORDS ARE PLAYED" },
+        { "low", "LOW NOTE", 24, 84, 48, nullptr, "THE LOWEST NOTE OF THE VOICING" },
+        { "spread", "SPREAD", 0, 2, 0, nullptr, "OPEN THE VOICING BY OCTAVES" },
+        { "vel", "VELOCITY", 1, 127, 90, nullptr, "HOW HARD" } },
+      "WRITES THE CHORDS OF A PROGRESSION (A MONO TRACK PLAYS THE ROOTS)" },
+    { "ACID", "gen", MO, nullptr, nullptr, nullptr, nullptr, 8, {
+        { "seed", "SEED", 1, 999, 1, nullptr, "A NEW NUMBER, A NEW LINE" },
+        { "steps", "STEPS", 1, 32, 16, nullptr, "THE LINE'S LENGTH" },
+        { "density", "DENSITY", 0, 100, 65, nullptr, "% OF STEPS THAT PLAY" },
+        { "slide", "SLIDE", 0, 100, 25, nullptr, "% OF NOTES THAT SLIDE IN" },
+        { "accent", "ACCENT", 0, 100, 25, nullptr, "% OF NOTES ACCENTED" },
+        { "range", "RANGE", 1, 3, 1, nullptr, "OCTAVES" },
+        { "lock", "LOCK", 0, 1, 1, "OFF|ON", "ON: THE SAME LINE EVERY BAR UNTIL THE SEED CHANGES" },
+        { "note", "ROOT", 24, 72, 36, nullptr, "THE LINE'S LOWEST ROOT" } },
+      "A 303 LINE IN THE SONG'S SCALE: SLIDES AND ACCENTS" },
+    { "THEME", "gen", ALL, "text", "1-..5-..3-.21-..", "Kx...x...x...x...Hx.x.x.x.x.x.x.x.", "A STELLATE THEME: . REST, - HOLD, 1..9 DEGREES, a..i DEGREES BELOW; DRUMS: Kx..X. PER LANE", 4, {
+        { "note", "OCTAVE NOTE", 24, 96, 60, nullptr, "WHERE DEGREE 1 SITS" },
+        { "follow", "FOLLOW", 0, 2, 0, "DEGREE|SEMITONE|NONE", "HOW IT FOLLOWS THE CHORD TRACK" },
+        { "vel", "VELOCITY", 1, 127, 100, nullptr, "HOW HARD" },
+        { "len", "GATE", 10, 100, 90, nullptr, "NOTE LENGTH, % OF ITS STEPS" } },
+      "PLAYS A THEME IN THE STELLATE LANGUAGE OVER THE CHORD TRACK" },
+    { "FOLLOW", "rew", PITCHED, nullptr, nullptr, nullptr, nullptr, 1, {
+        { "how", "HOW", 0, 1, 0, "DEGREE|SEMITONE", "DEGREE: MOVE IN THE SCALE; SEMITONE: MOVE THE SHAPE" } },
+      "TRANSPOSES NOTES WRITTEN ON THE KEY'S CHORD TO THE CHORD TRACK" },
+    { "SCALE", "rew", PITCHED, nullptr, nullptr, nullptr, nullptr, 1, {
+        { "how", "HOW", 0, 1, 0, "SNAP|DROP", "NOTES OUT OF THE SCALE: MOVED TO THE NEAREST, OR DROPPED" } },
+      "KEEPS NOTES IN THE SONG'S SCALE" },
+    { "CHORD", "rew", PO, nullptr, nullptr, nullptr, nullptr, 3, {
+        { "kind", "KIND", 0, 7, 0, "TRIAD|SEVENTH|SUS|OPEN|OCTAVE|POWER|SIXTH|NINTH", "THE CHORD BUILT ON EACH NOTE, IN THE SCALE" },
+        { "inversion", "INVERSION", 0, 3, 0, nullptr, "THE LOWEST TONES MOVED UP AN OCTAVE" },
+        { "spread", "SPREAD", 0, 2, 0, nullptr, "OPEN THE CHORD BY OCTAVES" } },
+      "MAKES EVERY NOTE A CHORD" },
+    { "HARMONY", "rew", PO, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "interval", "INTERVAL", 0, 9, 5, "-OCT|-6TH|-5TH|-4TH|-3RD|+3RD|+4TH|+5TH|+6TH|+OCT", "A SECOND VOICE, IN SCALE DEGREES" },
+        { "chance", "CHANCE", 0, 100, 100, nullptr, "% OF NOTES HARMONISED" } },
+      "ADDS A HARMONY IN THE SCALE" },
+    { "STRUM", "rew", PO, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "time", "TIME MS", 0, 120, 25, nullptr, "BETWEEN STRINGS" },
+        { "dir", "DIRECTION", 0, 2, 0, "DOWN|UP|ALTERNATE", "LOW TO HIGH, HIGH TO LOW, OR BOTH IN TURN" } },
+      "SPREADS A CHORD'S NOTES LIKE A STRUM" },
+    { "OCTAVE", "rew", PITCHED, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "chance", "CHANCE", 0, 100, 50, nullptr, "% OF NOTES MOVED" },
+        { "range", "RANGE", -2, 2, 1, nullptr, "BY HOW MANY OCTAVES (0: UP OR DOWN ONE)" } },
+      "MOVES NOTES BY OCTAVES AT RANDOM" },
+    { "SLIDE", "rew", MO, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "slide", "SLIDE", 0, 100, 30, nullptr, "% OF NOTES THAT SLIDE IN" },
+        { "accent", "ACCENT", 0, 100, 25, nullptr, "% OF NOTES ACCENTED" } },
+      "ADDS 303 SLIDES AND ACCENTS" },
+    { "VELOCITY", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 4, {
+        { "curve", "CURVE", -100, 100, 0, nullptr, "SOFTER (-) OR HARDER (+)" },
+        { "every", "ACCENT EVERY", 0, 16, 4, nullptr, "ACCENT THE NOTES ON EVERY NTH STEP (0: NONE)" },
+        { "amount", "ACCENT", 0, 60, 20, nullptr, "HOW MUCH LOUDER AN ACCENT IS" },
+        { "random", "RANDOM", 0, 100, 0, nullptr, "% OF RANDOM VARIATION" } },
+      "SHAPES HOW HARD NOTES PLAY" },
+    { "HUMANIZE", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "time", "TIME MS", 0, 40, 8, nullptr, "EARLY OR LATE, AT MOST" },
+        { "vel", "VELOCITY %", 0, 50, 10, nullptr, "SOFTER OR HARDER, AT MOST" } },
+      "PLAYS A LITTLE LIKE A PERSON" },
+    { "THIN", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 2, {
+        { "chance", "CHANCE", 0, 100, 30, nullptr, "% OF NOTES DROPPED" },
+        { "keep", "KEEP BEATS", 0, 1, 1, "OFF|ON", "NEVER DROP A NOTE ON THE BEAT" } },
+      "DROPS NOTES AT RANDOM" },
+    { "ROLL", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 3, {
+        { "chance", "CHANCE", 0, 100, 25, nullptr, "% OF NOTES ROLLED" },
+        { "count", "COUNT", 2, 8, 3, nullptr, "HITS IN A STEP" },
+        { "decay", "DECAY", 0, 100, 30, nullptr, "EACH HIT SOFTER BY" } },
+      "TURNS NOTES INTO ROLLS" },
+    { "ECHO", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 4, {
+        { "time", "TIME", 0, 8, 3, ECHO_LIST, "BETWEEN REPEATS" },
+        { "repeats", "REPEATS", 1, 8, 2, nullptr, "HOW MANY" },
+        { "decay", "DECAY", 0, 100, 40, nullptr, "EACH REPEAT SOFTER BY" },
+        { "pitch", "PITCH", -12, 12, 0, nullptr, "SEMITONES PER REPEAT" } },
+      "REPEATS NOTES, AS MIDI" },
+    { "DEVELOP", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 3, {
+        { "word", "WORD", 0, 12, 0, WORDS, "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)" },
+        { "every", "EVERY", 1, 16, 4, nullptr, "A CYCLE OF THIS MANY BARS" },
+        { "on", "ON BAR", 1, 16, 4, nullptr, "THE BAR OF THE CYCLE IT HAPPENS ON" } },
+      "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES" },
+};
+
+int mangleTypeIndex(const std::string& name) {
+    for (int i = 0; i < MG_COUNT; ++i) if (name == MANGLES[i].name) return i;
+    return -1;
+}
+
+namespace {
+std::string q(const char* s) { return Json(std::string(s != nullptr ? s : "")).dump(); }
+std::string numStr(double v) { char b[32]; std::snprintf(b, sizeof b, "%g", v); return b; }
+} // namespace
+
+std::string manglesTableJson() {
+    std::string o = "[";
+    for (int i = 0; i < MG_COUNT; ++i) {
+        const MangleInfo& m = MANGLES[i];
+        if (i) o += ',';
+        o += "{\"name\":" + q(m.name) + ",\"kind\":" + q(m.kind) + ",\"modes\":[";
+        bool first = true;
+        for (int md : { 0, 1, 3 }) if (m.modes & (1 << md)) { if (!first) o += ','; o += std::to_string(md); first = false; }
+        o += "],\"text\":";
+        o += m.text ? "{\"def\":" + q(m.textDef) + ",\"drums\":" + q(m.textDrums) + ",\"help\":" + q(m.textHelp) + "}" : "null";
+        o += ",\"params\":[";
+        for (int k = 0; k < m.np; ++k) {
+            const MangleParam& p = m.p[k];
+            if (k) o += ',';
+            o += "{\"id\":" + q(p.id) + ",\"label\":" + q(p.label) + ",\"min\":" + numStr(p.min) + ",\"max\":" + numStr(p.max) + ",\"def\":" + numStr(p.def);
+            if (p.list) {
+                o += ",\"list\":[";
+                std::string s = p.list;
+                size_t a = 0;
+                bool f2 = true;
+                while (true) {
+                    const size_t b = s.find('|', a);
+                    if (!f2) o += ',';
+                    o += q(s.substr(a, b == std::string::npos ? std::string::npos : b - a).c_str());
+                    f2 = false;
+                    if (b == std::string::npos) break;
+                    a = b + 1;
+                }
+                o += "]";
+            }
+            o += ",\"help\":" + q(p.help) + "}";
+        }
+        o += "],\"help\":" + q(m.help) + "}";
+    }
+    return o + "]";
+}
+
+bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef& out) {
+    if (!j.isObject()) return false;
+    const int type = mangleTypeIndex(j["type"].str(""));
+    if (type < 0) return false;
+    const MangleInfo& info = MANGLES[type];
+    out.type = type;
+    out.on = j["on"].integer(1) ? 1 : 0;
+    const Json& p = j["p"];
+    for (int k = 0; k < mangleParams; ++k) out.p[k] = k < info.np ? clampf(float(p[info.p[k].id].num(info.p[k].def)), info.p[k].min, info.p[k].max) : 0;
+    out.text = info.text ? p["text"].str(p["genre"].str(j["text"].str(info.textDef))) : std::string(); // GROOVE: its genre
+    out.text2 = p["lanes"].str("");
+    if (type == MG_PROGRESSION && out.text != "SONG") out.chords = parseProgression(out.text, key, scale);
+    return true;
+}
+
+// ====================================================================== helpers
+void NoteList::sort() { // insertion sort: small lists, no allocation
+    for (int i = 1; i < n; ++i) {
+        const MNote x = e[i];
+        int j = i - 1;
+        while (j >= 0 && (e[j].t > x.t || (e[j].t == x.t && e[j].n > x.n))) { e[j + 1] = e[j]; --j; }
+        e[j + 1] = x;
+    }
+}
+
+namespace {
+inline int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+inline int pmod(int a, int b) { const int r = a % b; return r < 0 ? r + b : r; }
+
+struct Scale {
+    int key = 0;
+    const std::vector<int>* sc = nullptr;
+    int len() const { return int(sc->size()); }
+    int degOf(int n, int& rem) const { // the scale note at or below n, as a degree from the key's C-octave 0
+        const int rel = n - key, oct = floorDiv(rel, 12), pc = rel - oct * 12;
+        int k = 0;
+        for (int i = 0; i < len(); ++i) if ((*sc)[size_t(i)] <= pc) k = i;
+        rem = pc - (*sc)[size_t(k)];
+        return oct * len() + k;
+    }
+    int note(int deg) const { const int L = len(), oct = floorDiv(deg, L); return key + oct * 12 + (*sc)[size_t(deg - oct * L)]; }
+    bool in(int n) const { const int pc = pmod(n - key, 12); for (int x : *sc) if (x == pc) return true; return false; }
+    int snap(int n) const { for (int d = 0; d < 12; ++d) { if (in(n - d)) return n - d; if (in(n + d)) return n + d; } return n; }
+    int shift(int n, int d) const { int rem; const int g = degOf(n, rem); return note(g + d) + rem; }
+};
+Scale scaleOf(const MangleCtx& c) { return { c.song->key, &scaleSteps(c.song->scale) }; }
+
+inline int near6(int s) { s = pmod(s, 12); return s > 5 ? s - 12 : s; }
+inline int clampNote(int n) { return std::clamp(n, 0, 127); }
+inline uint8_t clampVel(float v) { return uint8_t(std::clamp(int(std::lround(v)), 1, 127)); }
+inline int beatSteps(const MangleCtx& c) { return std::max(1, c.steps % 4 == 0 ? c.steps / 4 : c.steps / 3); }
+inline float msToSteps(const MangleCtx& c, float ms) { return float(ms / 1000.0 * c.bpm / 60 * 4 / c.D); }
+inline bool drums(const MangleCtx& c) { return c.mode == MODE_DRUMS; }
+// a note an octave-ish near n with pitch class pc
+inline int nearPc(int n, int pc) { return n - pmod(n - pc, 12); } // at or below n
+int rootNear(const MangleCtx& c, int around) { return nearPc(around + 6, c.chord.root); }
+
+// The scale degree the chord's root is on, for DEGREE following (-1 if it is not in the scale)
+int chordShift(const MangleCtx& c, bool& inScale) {
+    const Scale s = scaleOf(c);
+    int rem;
+    const int g = s.degOf(c.chord.root + 60, rem) - s.degOf(c.song->key + 60, rem);
+    int r0;
+    s.degOf(c.chord.root + 60, r0);
+    inScale = r0 == 0;
+    const int L = s.len(), d = pmod(g, L);
+    return d > L / 2 ? d - L : d;
+}
+
+int followNote(const MangleCtx& c, int n, int how) { // how 0 DEGREE, 1 SEMITONE, 2 NONE
+    if (how == 2) return n;
+    bool in = true;
+    const int s = chordShift(c, in);
+    if (how == 0 && in) return scaleOf(c).shift(n, s);
+    return n + near6(c.chord.root - c.song->key);
+}
+
+// ---------------------------------------------------------------------- lanes: "Kx...x...Hx.x." per lane letter
+void lanes(const MangleCtx& c, const std::string& text, const float* map, float vel, NoteList& out, long g0) {
+    static const char LETTERS[] = "KSCHOTRB";
+    size_t i = 0;
+    while (i < text.size()) {
+        const char* L = std::strchr(LETTERS, std::toupper((unsigned char)text[i]));
+        if (L == nullptr || *L == 0) { ++i; continue; }
+        const int pad = std::clamp(int(map[L - LETTERS]), 0, 7);
+        size_t j = i + 1;
+        while (j < text.size() && (text[j] == '.' || text[j] == 'x' || text[j] == 'X' || text[j] == '-')) ++j;
+        const int n = int(j - i - 1);
+        if (n > 0)
+            for (int s = 0; s < c.steps; ++s) {
+                const char ch = text[i + 1 + size_t((g0 + s) % n)];
+                if (ch != 'x' && ch != 'X') continue;
+                MNote m;
+                m.t = float(s); m.len = 1; m.n = int16_t(pad);
+                m.v = clampVel(ch == 'X' ? 127 : vel);
+                if (ch == 'X') m.flags |= MNote::A;
+                out.add(m);
+            }
+        i = j;
+    }
+}
+
+// ---------------------------------------------------------------------- generators
+void euclid(const MangleDef& m, const MangleCtx& c, NoteList& io) {
+    const int S = std::max(1, int(m.p[0])), H = std::min(S, int(m.p[1])), rot = int(m.p[2]);
+    int note = int(m.p[3]);
+    if (drums(c)) note = note < 8 ? note : pmod(note - 36, 8);
+    const int acc = int(m.p[5]);
+    for (int j = 0; j < c.steps; ++j) {
+        const long g = c.bar * c.steps + j;
+        const int idx = int(((g % S) + S) % S);
+        const int r = (idx + rot) % S;
+        if (H <= 0 || (r * H) % S >= H) continue;
+        const int hit = r * H / S;
+        MNote x;
+        x.t = float(j); x.len = m.p[6]; x.n = int16_t(note); x.v = uint8_t(m.p[4]);
+        if (acc > 0 && hit % acc == 0) { x.v = 127; x.flags |= MNote::A; }
+        io.add(x);
+    }
+}
+
+void chordVoicing(const Chord& ch, int low, int spread, int* out, int& n) { // close, above low, opened by spread
+    n = 0;
+    const int root = low + pmod(ch.root - low, 12);
+    for (int k = 0; k < ch.n && n < 6; ++k) {
+        int v = root + ch.tones[k];
+        while (v >= low + 12 + (k > 0 && ch.tones[k] > 12 ? 12 : 0) && ch.tones[k] <= 12) v -= 12; // fold into the octave
+        v += 12 * ((k * spread) / 2);
+        out[n++] = v;
+    }
+    std::sort(out, out + n);
+    if (ch.bass != ch.root && n < 6) { int b = low + pmod(ch.bass - low, 12) - 12; out[n++] = std::max(0, b); }
+}
+
+void progression(const MangleDef& m, const MangleCtx& c, NoteList& io) {
+    const bool song = m.text == "SONG";
+    const std::vector<Chord>& list = song ? c.song->prog : m.chords;
+    const int bars = song ? c.song->progBars : std::max(1, int(m.p[0]));
+    Chord ch;
+    long into = 0;
+    if (list.empty()) ch = c.chord;
+    else {
+        const long idx = (c.bar / bars) % long(list.size());
+        ch = list[size_t(idx)];
+        into = c.bar % bars;
+    }
+    if (song) into = c.bar % std::max(1, c.song->progBars);
+    int v[8], n = 0;
+    chordVoicing(ch, int(m.p[2]), int(m.p[3]), v, n);
+    if (c.mode == MODE_MONO) { v[0] = int(m.p[2]) + pmod(ch.bass - int(m.p[2]), 12); n = 1; }
+    const uint8_t vel = uint8_t(m.p[4]);
+    const int K = c.steps, beat = beatSteps(c);
+    auto put = [&](float t, float len, float strum) {
+        for (int k = 0; k < n; ++k) { MNote x; x.t = t + strum * float(k); x.len = len; x.n = int16_t(clampNote(v[k])); x.v = vel; io.add(x); }
+    };
+    switch (int(m.p[1])) {
+    case 0: if (into == 0) put(0, float(bars * K) - 0.25f, 0); break;                          // BLOCK
+    case 1: for (int b = 0; b < K; b += beat) put(float(b), 1, 0); break;                      // STAB
+    case 2: for (int b = beat / 2; b < K; b += beat) put(float(b), 1, 0); break;               // OFFBEAT
+    case 3: put(0, float(K / 2) - 0.5f, msToSteps(c, 18)); put(float(K / 2), float(K / 2) - 0.5f, msToSteps(c, 18)); break; // STRUM
+    case 4: put(0, float(K) - 0.1f, 0); break;                                                  // PAD
+    default:                                                                                    // ARP
+        for (int s = 0; s < K && n > 0; ++s) { MNote x; x.t = float(s); x.len = 0.8f; x.n = int16_t(clampNote(v[s % n])); x.v = vel; io.add(x); }
+    }
+}
+
+void acid(const MangleDef& m, const MangleCtx& c, NoteList& io, uint32_t seed) {
+    const Scale sc = scaleOf(c);
+    const int S = std::max(1, int(m.p[1])), base = int(m.p[7]), range = std::max(1, int(m.p[5]));
+    const bool lock = m.p[6] >= 0.5f;
+    const int tonic = base - pmod(base - c.song->key, 12);
+    static const int DEG[12] = { 0, 0, 0, 0, 7, 4, 2, 6, -1, 0, 3, 7 };
+    const int first = io.n;
+    for (int j = 0; j < c.steps; ++j) {
+        const long g = c.bar * c.steps + j;
+        const uint32_t key = lock ? uint32_t(((g % S) + S) % S) : uint32_t(g);
+        const uint32_t h = hash32(seed, uint32_t(m.p[0]), key, lock ? 7u : 9u);
+        if (hash01(h) * 100 >= m.p[2]) continue;
+        const uint32_t h2 = hash32(h, 1), h3 = hash32(h, 2), h4 = hash32(h, 3);
+        int d = DEG[h2 % 12];
+        if (sc.len() != 7) d = d * sc.len() / 7;
+        const int oct = int((h2 >> 8) % uint32_t(range));
+        MNote x;
+        x.t = float(j);
+        x.n = int16_t(clampNote(sc.shift(tonic, d) + 12 * oct));
+        const bool accent = hash01(h3) * 100 < m.p[4];
+        x.v = accent ? 127 : 92;
+        if (accent) x.flags |= MNote::A;
+        if (hash01(h4) * 100 < m.p[3]) x.flags |= MNote::G;
+        x.len = 0.55f;
+        io.add(x);
+    }
+    for (int i = first; i < io.n; ++i) { // a note tied to a slide into the next one
+        if (i + 1 < io.n && (io.e[i + 1].flags & MNote::G) && io.e[i + 1].t - io.e[i].t <= 1.01f) io.e[i].len = io.e[i + 1].t - io.e[i].t + 0.05f;
+    }
+}
+
+void theme(const MangleDef& m, const MangleCtx& c, NoteList& io) {
+    const std::string& tx = m.text;
+    if (tx.empty()) return;
+    if (drums(c)) {
+        static const float map[8] = { 0, 1, 4, 2, 3, 5, 6, 7 };
+        lanes(c, tx, map, m.p[2], io, c.bar * c.steps);
+        return;
+    }
+    const int L = int(tx.size());
+    const Scale sc = scaleOf(c);
+    const int base = int(m.p[0]), tonic = base - pmod(base - c.song->key, 12);
+    const long g0 = c.bar * c.steps;
+    for (int s = 0; s < c.steps; ++s) {
+        const char ch = tx[size_t((g0 + s) % L)];
+        int deg;
+        if (ch >= '1' && ch <= '9') deg = ch - '1';
+        else if (ch >= 'a' && ch <= 'i') deg = -(ch - 'a') - 1;
+        else continue;
+        int len = 1;
+        while (len < L && tx[size_t((g0 + s + len) % L)] == '-') ++len;
+        MNote x;
+        x.t = float(s);
+        x.len = float(len) * m.p[3] / 100;
+        x.n = int16_t(clampNote(followNote(c, sc.shift(tonic, deg), int(m.p[1]))));
+        x.v = uint8_t(m.p[2]);
+        io.add(x);
+    }
+}
+
+// ---------------------------------------------------------------------- the ARP on a bar's notes
+void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t seed) {
+    tmp.clear();
+    const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)];
+    const float stepLen = float(rate16 / c.D);
+    int held[64], hv[64], nh = 0, lastHeld[64], lastV[64], nlast = 0;
+    const long ticksPerBar = long(std::floor(float(c.steps) / stepLen + 1e-6f));
+    for (long k = 0; k < ticksPerBar; ++k) {
+        const float at = float(k) * stepLen;
+        nh = 0;
+        auto take = [&](const MNote& x) {
+            if (x.t <= at + 1e-4f && x.t + x.len > at + 1e-4f && nh < 64) {
+                for (int q = 0; q < nh; ++q) if (held[q] == x.n) return;
+                held[nh] = x.n; hv[nh++] = x.v;
+            }
+        };
+        for (int i = 0; i < io.n; ++i) take(io.e[i]);
+        if (c.carry) for (int i = 0; i < c.carry->n; ++i) take(c.carry->e[i]);
+        if (nh == 0 && m.p[4] >= 0.5f && nlast > 0) { std::copy(lastHeld, lastHeld + nlast, held); std::copy(lastV, lastV + nlast, hv); nh = nlast; }
+        if (nh == 0) continue;
+        std::copy(held, held + nh, lastHeld); std::copy(hv, hv + nh, lastV); nlast = nh;
+        int out[64], ov[64], no = 0;
+        arpTick(m, held, hv, nh, c.bar * ticksPerBar + k, seed, out, ov, no);
+        for (int q = 0; q < no; ++q) {
+            MNote x;
+            x.t = at; x.len = stepLen * m.p[3] / 100; x.n = int16_t(clampNote(out[q])); x.v = uint8_t(ov[q]);
+            tmp.add(x);
+        }
+    }
+    io.n = 0;
+    for (int i = 0; i < tmp.n; ++i) io.add(tmp.e[i]);
+}
+
+// ---------------------------------------------------------------------- rewriters
+void chordOn(const MangleCtx& c, int root, int kind, int* out, int& n) {
+    n = 0;
+    const Scale s = scaleOf(c);
+    auto add = [&](int x) { if (n < 8) out[n++] = x; };
+    switch (kind) {
+    case 4: add(root); add(root + 12); return;           // OCTAVE
+    case 5: add(root); add(root + 7); return;            // POWER
+    default: break;
+    }
+    static const int DEGS[8][5] = { { 0, 2, 4 }, { 0, 2, 4, 6 }, { 0, 3, 4 }, { 0, 4, 9 }, {}, {}, { 0, 2, 4, 5 }, { 0, 2, 4, 6, 8 } };
+    static const int ND[8] = { 3, 4, 3, 3, 0, 0, 4, 5 };
+    if (s.len() < 7) { add(root); add(root + 7); return; }
+    for (int k = 0; k < ND[kind]; ++k) add(s.shift(root, DEGS[kind][k]));
+}
+
+void rewrite(const MangleDef& m, int si, const MangleCtx& c, NoteList& io, NoteList& tmp, uint32_t salt) {
+    const Scale sc = scaleOf(c);
+    const bool dr = drums(c);
+    auto dice = [&](int i, int k) { return hash01(hash32(salt, uint32_t(i), uint32_t(k), uint32_t(si))); };
+    auto noteKey = [&](const MNote& x) { return c.live ? 0 : int(std::lround(x.t * 16)) * 131 + x.n; };
+    tmp.clear();
+    switch (m.type) {
+    case MG_FOLLOW:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) io.e[i].n = int16_t(clampNote(followNote(c, io.e[i].n, int(m.p[0]))));
+        return;
+    case MG_SCALE:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) {
+            if (sc.in(io.e[i].n)) tmp.add(io.e[i]);
+            else if (m.p[0] < 0.5f) { MNote x = io.e[i]; x.n = int16_t(sc.snap(x.n)); tmp.add(x); }
+        }
+        break;
+    case MG_CHORD:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) {
+            int v[8], n = 0;
+            chordOn(c, io.e[i].n, std::clamp(int(m.p[0]), 0, 7), v, n);
+            const int inv = std::min(int(m.p[1]), n - 1);
+            for (int k = 0; k < inv; ++k) v[k] += 12;
+            for (int k = 0; k < n; ++k) v[k] += 12 * ((k * int(m.p[2])) / 2);
+            for (int k = 0; k < n; ++k) { MNote x = io.e[i]; x.n = int16_t(clampNote(v[k])); tmp.add(x); }
+        }
+        break;
+    case MG_HARMONY: {
+        if (dr) return;
+        static const int IV[10] = { -7, -5, -4, -3, -2, 2, 3, 4, 5, 7 };
+        const int d = IV[std::clamp(int(m.p[0]), 0, 9)];
+        for (int i = 0; i < io.n; ++i) {
+            tmp.add(io.e[i]);
+            if (dice(noteKey(io.e[i]), 1) * 100 < m.p[1]) {
+                MNote x = io.e[i];
+                x.n = int16_t(clampNote(sc.shift(x.n, d)));
+                x.v = clampVel(x.v * 0.85f);
+                tmp.add(x);
+            }
+        }
+        break;
+    }
+    case MG_STRUM: {
+        if (dr) return;
+        io.sort();
+        const float gap = msToSteps(c, m.p[0]);
+
+        for (int i = 0; i < io.n;) {
+            int j = i;
+            while (j < io.n && std::fabs(io.e[j].t - io.e[i].t) < 0.02f) ++j;
+            const bool up = int(m.p[1]) == 1 || (int(m.p[1]) == 2 && (c.live ? (salt & 1) : (int(std::floor(io.e[i].t / float(beatSteps(c)) * 2)) & 1)));
+            for (int k = i; k < j; ++k) {
+                MNote x = io.e[k];
+                const int order = up ? (j - 1 - k) : (k - i);
+                x.t += gap * float(order);
+                if (x.len > 0) x.len = std::max(0.1f, x.len - gap * float(order));
+                tmp.add(x);
+            }
+            i = j;
+
+        }
+        break;
+    }
+    case MG_OCTAVE:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) {
+            MNote x = io.e[i];
+            if (dice(noteKey(x), 2) * 100 < m.p[0]) {
+                const int r = int(m.p[1]);
+                x.n = int16_t(clampNote(x.n + 12 * (r != 0 ? r : (dice(noteKey(x), 3) < 0.5f ? -1 : 1))));
+            }
+            tmp.add(x);
+        }
+        break;
+    case MG_SLIDE:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) {
+            MNote& x = io.e[i];
+            if (dice(noteKey(x), 4) * 100 < m.p[0]) x.flags |= MNote::G;
+            if (dice(noteKey(x), 5) * 100 < m.p[1]) { x.flags |= MNote::A; x.v = clampVel(std::max(110.f, float(x.v))); }
+        }
+        return;
+    case MG_VELOCITY: {
+        const float ex = std::pow(2.f, -m.p[0] / 50);
+        const int every = int(m.p[1]);
+        for (int i = 0; i < io.n; ++i) {
+            MNote& x = io.e[i];
+            float v = 127 * std::pow(float(x.v) / 127, ex);
+            const int st = int(std::lround(x.t));
+            if (every > 0 && !c.live && std::fabs(x.t - float(st)) < 0.1f && st % every == 0) { v += m.p[2]; x.flags |= MNote::A; }
+            if (m.p[3] > 0) v *= 1 + (dice(noteKey(x), 6) * 2 - 1) * m.p[3] / 100 * 0.5f;
+            x.v = clampVel(v);
+        }
+        return;
+    }
+    case MG_HUMANIZE: {
+        const float span = msToSteps(c, m.p[0]);
+        for (int i = 0; i < io.n; ++i) {
+            MNote& x = io.e[i];
+            const float r = dice(noteKey(x), 7) * 2 - 1;
+            x.t += c.live ? std::fabs(r) * span : r * span;
+            x.v = clampVel(float(x.v) * (1 + (dice(noteKey(x), 8) * 2 - 1) * m.p[1] / 100));
+        }
+        return;
+    }
+    case MG_THIN: {
+        const int beat = beatSteps(c);
+        for (int i = 0; i < io.n; ++i) {
+            const MNote& x = io.e[i];
+            const bool onBeat = !c.live && std::fabs(x.t / float(beat) - std::round(x.t / float(beat))) < 0.02f;
+            if ((m.p[1] >= 0.5f && onBeat) || dice(noteKey(x), 9) * 100 >= m.p[0]) tmp.add(x);
+        }
+        break;
+    }
+    case MG_ROLL: {
+        const int count = std::clamp(int(m.p[1]), 2, 8);
+        for (int i = 0; i < io.n; ++i) {
+            const MNote& x = io.e[i];
+            if (dice(noteKey(x), 10) * 100 >= m.p[0]) { tmp.add(x); continue; }
+            const float gap = 1.f / float(count);
+            for (int k = 0; k < count; ++k) {
+                MNote y = x;
+                y.t = x.t + gap * float(k);
+                y.len = k + 1 < count ? gap * 0.9f : (x.len < 0 ? -1.f : std::max(gap * 0.9f, x.len - gap * float(k)));
+                y.v = clampVel(float(x.v) * std::pow(1 - m.p[2] / 100, float(count - 1 - k) * 0.5f));
+                if (k) y.flags &= uint8_t(~MNote::G);
+                tmp.add(y);
+            }
+        }
+        break;
+    }
+    case MG_ECHO: {
+        const float gap = float(ECHO_SYNC_BEATS[std::clamp(int(m.p[0]), 0, numEchoSync - 1)] * 4 / c.D);
+        const int reps = std::clamp(int(m.p[1]), 1, 8);
+        for (int i = 0; i < io.n; ++i) {
+            const MNote x = io.e[i];
+            tmp.add(x);
+            for (int k = 1; k <= reps; ++k) {
+                MNote y = x;
+                y.t = x.t + gap * float(k);
+                y.len = x.len < 0 ? gap * 0.8f : std::min(x.len, gap * 0.9f);
+                y.v = clampVel(float(x.v) * std::pow(1 - m.p[2] / 100, float(k)));
+                if (!dr) y.n = int16_t(clampNote(x.n + int(m.p[3]) * k));
+                y.flags &= uint8_t(~(MNote::G | MNote::A));
+                tmp.add(y);
+            }
+        }
+        break;
+    }
+    default: return;
+    }
+    io.n = 0;
+    for (int i = 0; i < tmp.n; ++i) io.add(tmp.e[i]);
+}
+
+// ---------------------------------------------------------------------- DEVELOP: the Stellate band's words
+void develop(int word, const MangleCtx& c, NoteList& io, NoteList& tmp) {
+    const int K = c.steps;
+    const float half = float(K) / 2;
+    const bool dr = drums(c);
+    const Scale sc = scaleOf(c);
+    io.sort();
+    tmp.clear();
+    auto lowest = [&]() { int lo = 128; for (int i = 0; i < io.n; ++i) lo = std::min(lo, int(io.e[i].n)); return lo; };
+    auto firstVel = [&]() { return io.n ? io.e[0].v : uint8_t(100); };
+    auto replace = [&]() { io.n = 0; for (int i = 0; i < tmp.n; ++i) io.add(tmp.e[i]); };
+    switch (word) {
+    case DW_AGAIN: { // the last onset moved to the first free step after it, else before
+        if (io.n < 1) return;
+        const float last = io.e[io.n - 1].t;
+        auto taken = [&](int s) { for (int i = 0; i < io.n; ++i) if (int(std::floor(io.e[i].t + 0.01f)) == s) return true; return false; };
+        int to = -1;
+        for (int s = int(std::floor(last)) + 1; s < K && to < 0; ++s) if (!taken(s)) to = s;
+        for (int s = int(std::floor(last)) - 1; s >= 0 && to < 0; --s) if (!taken(s)) to = s;
+        if (to < 0) return;
+        for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - last) < 0.01f) { io.e[i].t = float(to); io.e[i].len = std::min(io.e[i].len, float(K - to)); }
+        io.sort();
+        return;
+    }
+    case DW_UP:
+        if (dr) return;
+        for (int i = 0; i < io.n; ++i) io.e[i].n = int16_t(clampNote(sc.shift(io.e[i].n, 1)));
+        return;
+    case DW_SLOW: { // augmented over two bars: this bar plays half of the theme, twice as slow
+        const float h = (c.bar % 2) ? half : 0;
+        for (int i = 0; i < io.n; ++i) {
+            MNote x = io.e[i];
+            if (x.t < h || x.t >= h + half) continue;
+            x.t = 2 * (x.t - h); x.len *= 2;
+            tmp.add(x);
+        }
+        replace();
+        return;
+    }
+    case DW_HEAD: // the head, ringing; then nothing
+        for (int i = 0; i < io.n; ++i) if (io.e[i].t < half) tmp.add(io.e[i]);
+        if (tmp.n && !dr) { MNote& l = tmp.e[tmp.n - 1]; l.len = float(K) - l.t; }
+        replace();
+        return;
+    case DW_FLIPPED: { // upside down, about the first note
+        if (dr || io.n == 0) return;
+        int rem;
+        const int p = sc.degOf(io.e[0].n, rem);
+        for (int i = 0; i < io.n; ++i) { int r; const int d = sc.degOf(io.e[i].n, r); io.e[i].n = int16_t(clampNote(sc.note(2 * p - d) + r)); }
+        return;
+    }
+    case DW_BACKWARDS:
+        for (int i = 0; i < io.n; ++i) {
+            MNote& x = io.e[i];
+            x.t = dr ? float(K - 1) - x.t : std::max(0.f, float(K) - x.t - std::min(x.len, float(K)));
+        }
+        io.sort();
+        return;
+    case DW_OCTAVES: {
+        if (dr) return;
+        int g = 0;
+        for (int i = 0; i < io.n; ++i) {
+            if (i > 0 && std::fabs(io.e[i].t - io.e[i - 1].t) > 0.01f) ++g;
+            if (g & 1) io.e[i].n = int16_t(clampNote(io.e[i].n + 12));
+        }
+        return;
+    }
+    case DW_BUSIER: {
+        for (int i = 0; i < io.n; ++i) tmp.add(io.e[i]);
+        for (int i = 0; i < io.n; ++i) {
+            const MNote& x = io.e[i];
+            const int s = int(std::lround(x.t));
+            if (s % 2 != 0 || s + 1 >= K) continue;
+            bool busy = false;
+            for (int j = 0; j < io.n; ++j) if (int(std::lround(io.e[j].t)) == s + 1 && (dr ? io.e[j].n == x.n : true)) busy = true;
+            if (busy) continue;
+            MNote y = x;
+            y.t = float(s + 1); y.len = std::min(x.len, 1.f); y.v = clampVel(x.v * 0.6f);
+            y.flags &= uint8_t(~(MNote::G | MNote::A));
+            tmp.add(y);
+        }
+        replace();
+        io.sort();
+        return;
+    }
+    case DW_SPARSER: {
+        const int beat = beatSteps(c);
+        for (int i = 0; i < io.n; ++i) {
+            const float b = io.e[i].t / float(beat);
+            if (i == 0 || std::fabs(b - std::round(b)) < 0.02f) tmp.add(io.e[i]);
+        }
+        replace();
+        return;
+    }
+    case DW_HALF:
+        for (int i = 0; i < io.n; ++i) {
+            MNote x = io.e[i];
+            if (x.t >= half) continue;
+            x.t *= 2; x.len *= 2;
+            tmp.add(x);
+        }
+        replace();
+        return;
+    case DW_PEDAL: {
+        if (io.n == 0) return;
+        if (dr) { // the lowest pad on every beat
+            int pad = 8;
+            for (int i = 0; i < io.n; ++i) pad = std::min(pad, int(io.e[i].n));
+            for (int b = 0; b < K; b += beatSteps(c)) { MNote x; x.t = float(b); x.n = int16_t(pad); x.v = firstVel(); tmp.add(x); }
+        } else {
+            const int r = rootNear(c, lowest());
+            for (int k = 0; k < 2; ++k) { MNote x; x.t = float(k) * half; x.len = half - 0.5f; x.n = int16_t(clampNote(r)); x.v = firstVel(); tmp.add(x); }
+        }
+        replace();
+        return;
+    }
+    case DW_WALKS: {
+        if (dr || io.n == 0) return;
+        const int beat = beatSteps(c), r = rootNear(c, lowest());
+        const int third = c.chord.n > 1 ? c.chord.tones[1] : 4, fifth = c.chord.n > 2 ? c.chord.tones[2] : 7;
+        int ap = nearPc(r + fifth + 6, c.next.root) - 1;
+        const int notes[4] = { r, r + third, r + fifth, ap };
+        const int beats = K / beat;
+        for (int b = 0; b < beats; ++b) {
+            MNote x;
+            x.t = float(b * beat); x.len = float(beat) * 0.9f;
+            x.n = int16_t(clampNote(notes[b == beats - 1 ? 3 : std::min(b, 2)]));
+            x.v = clampVel(b ? firstVel() * 0.85f : firstVel());
+            tmp.add(x);
+        }
+        replace();
+        return;
+    }
+    case DW_EIGHTHS: {
+        if (dr || io.n == 0) return;
+        const int r = rootNear(c, lowest());
+        const float e = float(K) / 8;
+        for (int k = 0; k < 8; ++k) { MNote x; x.t = float(k) * e; x.len = e * 0.5f; x.n = int16_t(clampNote(r)); x.v = clampVel(k % 2 ? firstVel() * 0.8f : firstVel()); tmp.add(x); }
+        replace();
+        return;
+    }
+    default: return;
+    }
+}
+
+uint32_t stageSalt(const MangleCtx& c, int si) { return hash32(c.song->seed, uint32_t(c.t), uint32_t(c.bar), uint32_t(si) + 101u); }
+} // namespace
+
+// ====================================================================== bars, live, bake
+Chord chordAtBar(const Song& s, long bar) {
+    if (!s.prog.empty()) {
+        const long n = long(s.prog.size()), b = std::max(1, s.progBars);
+        return s.prog[size_t(((bar / b) % n + n) % n)];
+    }
+    Chord c; // the key's tonic chord, stacked in the scale
+    const auto& sc = scaleSteps(s.scale);
+    c.root = c.bass = s.key;
+    c.n = 3;
+    c.tones[0] = 0;
+    if (sc.size() == 7) { c.tones[1] = sc[2]; c.tones[2] = sc[4]; }
+    else {
+        const bool minor = std::find(sc.begin(), sc.end(), 3) != sc.end() && std::find(sc.begin(), sc.end(), 4) == sc.end();
+        c.tones[1] = minor ? 3 : 4; c.tones[2] = 7;
+    }
+    return c;
+}
+
+void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch) {
+    if (c.track == nullptr) return;
+    for (size_t i = 0; i < c.track->mangles.size(); ++i) {
+        const MangleDef& m = c.track->mangles[i];
+        if (!m.on || !(MANGLES[m.type].modes & (1 << c.mode))) continue;
+        const int si = int(i);
+        const uint32_t salt = stageSalt(c, si);
+        switch (m.type) {
+        case MG_EUCLID: euclid(m, c, io); break;
+        case MG_GROOVE: { if (c.mode != MODE_DRUMS) break; lanes(c, m.text2, m.p, 100, io, c.bar * c.steps); break; }
+        case MG_ARP: arpBar(m, c, io, scratch, salt); break;
+        case MG_PROGRESSION: progression(m, c, io); break;
+        case MG_ACID: acid(m, c, io, c.song->seed); break;
+        case MG_THEME: theme(m, c, io); break;
+        case MG_DEVELOP: {
+            const int every = std::max(1, int(m.p[1])), on = (std::max(1, int(m.p[2])) - 1) % every;
+            if (((c.bar % every) + every) % every == on) develop(std::clamp(int(m.p[0]), 0, DW_COUNT - 1), c, io, scratch);
+            break;
+        }
+        default: rewrite(m, si, c, io, scratch, salt);
+        }
+    }
+    io.sort();
+}
+
+void buildBar(const MangleCtx& c, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch) {
+    out.clear();
+    carryOut.clear();
+    const Track& tr = *c.track;
+    for (int j = 0; j < c.steps; ++j) {
+        int pat = 0, local = 0, pass = 0;
+        if (!src.step(kStart + j, pat, local, pass) || pat < 0 || pat >= int(tr.patterns.size())) continue;
+        const Pattern& P = tr.patterns[size_t(pat)];
+        for (size_t ni = 0; ni < P.notes.size(); ++ni) {
+            const NoteEv& nt = P.notes[ni];
+            if (nt.s != local) continue;
+            if (nt.p < 100 && hash01(hash32(c.song->seed, uint32_t(c.t) * 977u + uint32_t(pat), uint32_t(c.bar) * 64u + uint32_t(j), uint32_t(ni))) * 100 >= float(nt.p)) continue;
+            if (nt.c >= 1 && nt.c <= 3 && pass % (nt.c + 1) != 0) continue;
+            const int reps = std::max(1, nt.r);
+            for (int q = 0; q < reps; ++q) {
+                MNote x;
+                x.t = float(j) + nt.o / 100 + float(q) / float(reps);
+                x.len = reps > 1 && q + 1 < reps ? 0.9f / float(reps) : float(nt.l) - float(q) / float(reps);
+                x.n = int16_t(nt.n);
+                x.v = clampVel(float(nt.v) * (1 - float(q) * 0.12f));
+                if (nt.g && q == 0) x.flags |= MNote::G;
+                if (nt.a) x.flags |= MNote::A;
+                if (nt.c == 4) x.flags |= MNote::FILL;
+                if (nt.c == 5) x.flags |= MNote::NOFILL;
+                out.add(x);
+            }
+        }
+    }
+    for (int i = 0; i < out.n; ++i)
+        if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryOut.add(x); }
+    runMangles(c, out, scratch);
+}
+
+bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io, NoteList& scratch, uint32_t dice) {
+    if (!m.on || !(MANGLES[m.type].modes & (1 << c.mode))) return true;
+    if (m.type == MG_ARP) return false;
+    if (std::strcmp(MANGLES[m.type].kind, "gen") == 0 || m.type == MG_DEVELOP) return true;
+    rewrite(m, index, c, io, scratch, dice);
+    return true;
+}
+
+void arpTick(const MangleDef& m, const int* held, const int* heldVel, int nheld, long tick, uint32_t seed, int* out, int* outVel, int& nout) {
+    nout = 0;
+    if (nheld <= 0) return;
+    int order[64], vel[64];
+    const int nh = std::min(nheld, 16);
+    for (int i = 0; i < nh; ++i) { order[i] = held[i]; vel[i] = heldVel[i]; }
+    const int mode = int(m.p[0]);
+    if (mode != 4) // ORDER keeps the order played; the rest sort by pitch
+        for (int i = 1; i < nh; ++i) for (int j = i; j > 0 && order[j - 1] > order[j]; --j) { std::swap(order[j - 1], order[j]); std::swap(vel[j - 1], vel[j]); }
+    const int oct = std::clamp(int(m.p[2]), 1, 4);
+    int seq[64], sv[64], L = 0;
+    for (int o = 0; o < oct; ++o) for (int i = 0; i < nh && L < 64; ++i) { seq[L] = order[i] + 12 * o; sv[L++] = vel[i]; }
+    if (mode == 5) { for (int i = 0; i < L; ++i) { out[nout] = seq[i]; outVel[nout++] = sv[i]; } return; } // CHORD
+    long idx = 0;
+    const long t = tick < 0 ? 0 : tick;
+    switch (mode) {
+    case 1: idx = L - 1 - long(t % L); break;                                      // DOWN
+    case 2: { const long P2 = L > 1 ? 2 * L - 2 : 1, x = t % P2; idx = x < L ? x : P2 - x; break; } // UP-DOWN
+    case 3: idx = long(hash32(seed, uint32_t(t), 33u) % uint32_t(L)); break;       // RANDOM
+    default: idx = long(t % L);                                                     // UP, ORDER
+    }
+    out[0] = seq[idx];
+    outVel[0] = sv[idx];
+    nout = 1;
+}
+
+namespace {
+struct FixedSource : BarSource {
+    const Pattern* P = nullptr;
+    int pat = 0;
+    bool step(long k, int& p, int& local, int& pass) const override {
+        p = pat;
+        local = int(k % P->len);
+        pass = int(k / P->len);
+        return true;
+    }
+};
+} // namespace
+
+Json bakePattern(const Song& s, int t, int p, int& len) {
+    Json notes = Json::array();
+    len = 16;
+    if (t < 0 || t >= numTracks) return notes;
+    const Track& tr = s.tracks[size_t(t)];
+    if (p < 0 || p >= int(tr.patterns.size())) return notes;
+    const Pattern& P = tr.patterns[size_t(p)];
+    const double D = DIV_STEPS[std::clamp(tr.div, 0, 4)];
+    const int K = std::max(1, int(std::lround(16 / D)));
+    // the length: the pattern's, or the mangles' cycle (DEVELOP, a chord every N bars), at most 64 steps
+    long cycleBars = 1;
+    for (const auto& m : tr.mangles) {
+        if (!m.on) continue;
+        if (m.type == MG_DEVELOP) cycleBars = std::max(cycleBars, long(std::max(1.f, m.p[1])));
+        if (m.type == MG_PROGRESSION) {
+            const bool song = m.text == "SONG";
+            const long n = long(song ? s.prog.size() : m.chords.size()) * (song ? s.progBars : long(std::max(1.f, m.p[0])));
+            cycleBars = std::max(cycleBars, n);
+        }
+        if (m.type == MG_THEME || m.type == MG_FOLLOW) cycleBars = std::max(cycleBars, long(s.prog.size()) * s.progBars);
+    }
+    len = std::clamp(int(std::max<long>(P.len, cycleBars * K)), 1, 64);
+    auto list = std::make_unique<NoteList>(), carry = std::make_unique<NoteList>(), carry2 = std::make_unique<NoteList>(), scratch = std::make_unique<NoteList>();
+    FixedSource src;
+    src.P = &P;
+    src.pat = p;
+    MangleCtx c;
+    c.song = &s; c.track = &tr; c.t = t; c.mode = tr.mode; c.steps = K; c.D = D; c.bpm = s.bpm;
+    const int bars = (len + K - 1) / K;
+    for (int b = 0; b < bars; ++b) {
+        c.bar = b;
+        c.chord = chordAtBar(s, b);
+        c.next = chordAtBar(s, b + 1);
+        c.carry = carry.get();
+        buildBar(c, src, long(b) * K, *list, *carry2, *scratch);
+        std::swap(carry, carry2);
+        for (int i = 0; i < list->n; ++i) {
+            const MNote& x = list->e[i];
+            const double at = double(b) * K + x.t;
+            if (at < 0 || at >= len) continue;
+            int st = int(std::floor(at + 0.5));
+            int o = int(std::lround((at - st) * 100));
+            if (st >= len) { st = len - 1; o = 50; }
+            Json n = Json::object();
+            n.set("s", st); n.set("n", int(x.n)); n.set("l", std::max(1, int(std::lround(x.len < 0 ? 1 : x.len))));
+            n.set("v", int(x.v)); n.set("p", 100);
+            n.set("c", (x.flags & MNote::FILL) ? 4 : (x.flags & MNote::NOFILL) ? 5 : 0);
+            n.set("r", 1); n.set("o", std::clamp(o, -50, 50));
+            n.set("g", (x.flags & MNote::G) ? 1 : 0); n.set("a", (x.flags & MNote::A) ? 1 : 0);
+            notes.push(std::move(n));
+        }
+    }
+    return notes;
+}
+
+} // namespace s88

@@ -1,7 +1,7 @@
-// STELLATE 88 model: the tables, patch and song constructors, sample metadata, speech rules and
-// other pure helpers from the prototype's engine.js, with no audio. Loaded first by the browser
-// prototype (ui/engine.js adds the sound engine on top) and by the plugin's screen (ui/bridge.js
-// adds the bridge to the native engine on top). Defines window.S88.
+// STELLATE 88 model: the tables, patch and song constructors (song version 2), the mangle, insert and parameter
+// tables, sample metadata, speech rules and other pure helpers, with no audio. Loaded first; ui/bridge.js adds the
+// engine on top (the plugin's, or in a browser the same engine as WebAssembly through ui/web-backend.js).
+// Defines window.S88.
 (function () {
 'use strict';
 const M = window.S88 = window.S88 || {};
@@ -45,7 +45,9 @@ M.LFO_SHAPES = ['SINE', 'TRIANGLE', 'SAW UP', 'SAW DOWN', 'SQUARE', 'PULSE', 'SA
 M.SYNCS = ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT'];
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH'];
-M.TMODES = ['POLY', 'MONO', 'LEGATO', 'DRUMS'];
+M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
+M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
+M.MAX_TRACKS = 16; // a song has 1..16 tracks (the 1988 machine holds 16 ISD-88 chips)
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
 M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];
@@ -55,15 +57,105 @@ M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE POS', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
   'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE'];
 M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE POS', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C'];
-M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE'];
+M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'];
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
   GATED: ['GATE TIME', 'DENSITY', 'DAMPING', 'WIDTH'], ECHO: ['TIME', 'FEEDBACK', 'TONE', 'WOW'], 'PING-PONG': ['TIME', 'FEEDBACK', 'TONE', 'SPREAD'],
   ENSEMBLE: ['RATE', 'DEPTH', 'WIDTH', 'TONE'], FLANGER: ['RATE', 'DEPTH', 'FEEDBACK', 'MANUAL'], PHASER: ['RATE', 'DEPTH', 'FEEDBACK', 'STAGES'],
   CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'],
+  'TAPE ECHO': ['TIME', 'FEEDBACK', 'TONE', 'WOW'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'],
 };
-M.ECHO_SYNC = ['1/16', '1/8', '1/8 DOT', '1/4', '1/4 DOT', '1/2']; // echo times when synced
-const ECHO_BEATS = [0.25, 0.5, 0.75, 1, 1.5, 2];
+// What sync means for a slot: 'ECHO' (div indexes ECHO_SYNC; synced by default), 'RATE' (div indexes RATE_SYNC), or none
+M.FX_SYNC = { ECHO: 'ECHO', 'PING-PONG': 'ECHO', 'TAPE ECHO': 'ECHO', ENSEMBLE: 'RATE', FLANGER: 'RATE', PHASER: 'RATE' };
+M.ECHO_SYNC = ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR']; // echo times when synced
+const ECHO_BEATS = [0.25, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 2, 4];
+const V1_ECHO_DIVS = [0, 2, 3, 5, 6, 7]; // v1's 1/16 1/8 1/8 DOT 1/4 1/4 DOT 1/2, as ECHO_SYNC indexes
+M.RATE_SYNC = ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32']; // synced modulation, inserts
+// DSP-88 inserts, one per track before its level and sends. p: 4 numbers; a param with a list stores the index.
+const RATES = M.RATE_SYNC;
+M.INSERT_TYPES = [
+  { name: 'OFF', params: [] },
+  { name: 'TRANCE GATE', steps: true, help: 'A 16-STEP GATE, SYNCED', params: [
+    { id: 'rate', label: 'RATE', min: 0, max: 2, def: 0, list: ['1/16', '1/8', '1/32'] }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 100 },
+    { id: 'smooth', label: 'SMOOTH', min: 0, max: 100, def: 20 }, { id: 'swing', label: 'SWING', min: 0, max: 100, def: 0 }] },
+  { name: 'CHOPPER', help: 'REPEATS, REVERSES AND DROPS SYNCED SLICES OF THE TRACK AT RANDOM', params: [
+    { id: 'slice', label: 'SLICE', min: 0, max: 3, def: 1, list: ['1/32', '1/16', '1/8', '1/4'] }, { id: 'chance', label: 'CHANCE', min: 0, max: 100, def: 40 },
+    { id: 'reverse', label: 'REVERSE', min: 0, max: 100, def: 25 }, { id: 'down', label: 'PITCH DOWN', min: 0, max: 100, def: 15 }] },
+  { name: 'FILTER', modes: ['LOW', 'BAND', 'HIGH'], help: 'A RESONANT FILTER SWEPT BY A SYNCED LFO', params: [
+    { id: 'cutoff', label: 'CUTOFF', min: 0, max: 100, def: 55 }, { id: 'res', label: 'RESONANCE', min: 0, max: 100, def: 50 },
+    { id: 'depth', label: 'SWEEP', min: 0, max: 100, def: 40 }, { id: 'rate', label: 'RATE', min: 0, max: 7, def: 2, list: RATES }] },
+  { name: 'DRIVE', params: [{ id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 40 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 60 },
+    { id: 'bite', label: 'BITE', min: 0, max: 100, def: 20 }, { id: 'level', label: 'LEVEL', min: 0, max: 100, def: 60 }] },
+  { name: 'CRUSHER', params: [{ id: 'bits', label: 'BITS', min: 0, max: 100, def: 50 }, { id: 'rate', label: 'RATE', min: 0, max: 100, def: 30 },
+    { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 20 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 70 }] },
+  { name: 'AUTOPAN', params: [{ id: 'rate', label: 'RATE', min: 0, max: 7, def: 4, list: RATES }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 70 },
+    { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 0 }, { id: 'phase', label: 'PHASE', min: 0, max: 100, def: 0 }] },
+];
+M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];
+  return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: 100, mode: 0 }, o); };
+// Mangles (MIDI generators and rewriters per track, in list order; docs/STELLATE88.md section 4). The engine's own
+// table (src/stellate88/Mangles.cpp); tests/wasm.test.mjs checks they agree. kind 'gen' | 'rew'; modes: the track
+// modes it works on; text: the mangle has a text field p.text (def, drums: its default on a drum track); params:
+// p[id], min..max, def, list (the value is an index into it).
+M.MANGLES = [
+  {"name": "EUCLID", "kind": "gen", "modes": [0, 1, 3], "text": null, "params": [{"id": "steps", "label": "STEPS", "min": 1, "max": 32, "def": 16, "help": "THE CYCLE, IN STEPS (IT CAN RUN AGAINST THE BAR)"}, {"id": "hits", "label": "HITS", "min": 0, "max": 32, "def": 5, "help": "HOW MANY HITS, SPREAD AS EVENLY AS THEY GO"}, {"id": "rot", "label": "ROTATE", "min": 0, "max": 31, "def": 0, "help": "TURN THE PATTERN"}, {"id": "note", "label": "NOTE", "min": 0, "max": 127, "def": 36, "help": "THE NOTE (ON DRUMS: 36 = PAD 1 .. 43 = PAD 8, OR 0..7)"}, {"id": "vel", "label": "VELOCITY", "min": 1, "max": 127, "def": 100, "help": "HOW HARD"}, {"id": "accent", "label": "ACCENT", "min": 0, "max": 16, "def": 0, "help": "ACCENT EVERY NTH HIT (0: NONE)"}, {"id": "len", "label": "LENGTH", "min": 1, "max": 16, "def": 1, "help": "NOTE LENGTH IN STEPS"}], "help": "HITS SPREAD EVENLY OVER A CYCLE OF STEPS"},
+  {"name": "GROOVE", "kind": "gen", "modes": [3], "text": {"def": "HOUSE", "drums": "HOUSE", "help": "A GENRE'S DRUMS (ITS LANES ARE KEPT IN lanes)"}, "params": [{"id": "K", "label": "KICK", "min": 0, "max": 7, "def": 0, "help": "THE PAD THE KICK LANE PLAYS"}, {"id": "S", "label": "SNARE", "min": 0, "max": 7, "def": 1, "help": "THE PAD THE SNARE LANE PLAYS"}, {"id": "C", "label": "CLAP", "min": 0, "max": 7, "def": 4, "help": "THE PAD THE CLAP LANE PLAYS"}, {"id": "H", "label": "HAT", "min": 0, "max": 7, "def": 2, "help": "THE PAD THE CLOSED HAT LANE PLAYS"}, {"id": "O", "label": "OPEN HAT", "min": 0, "max": 7, "def": 3, "help": "THE PAD THE OPEN HAT LANE PLAYS"}, {"id": "T", "label": "TOM", "min": 0, "max": 7, "def": 5, "help": "THE PAD THE TOM LANE PLAYS"}, {"id": "R", "label": "RIDE", "min": 0, "max": 7, "def": 6, "help": "THE PAD THE RIDE LANE PLAYS"}, {"id": "B", "label": "BELL", "min": 0, "max": 7, "def": 7, "help": "THE PAD THE BELL LANE PLAYS"}], "help": "A GENRE'S DRUM LANES (Kx...x... PER LANE), MAPPED TO THE KIT"},
+  {"name": "ARP", "kind": "gen", "modes": [0, 1], "text": null, "params": [{"id": "mode", "label": "MODE", "min": 0, "max": 5, "def": 0, "list": ["UP", "DOWN", "UP-DOWN", "RANDOM", "ORDER", "CHORD"], "help": "THE ORDER IT PLAYS THE HELD NOTES IN"}, {"id": "rate", "label": "RATE", "min": 0, "max": 4, "def": 1, "list": ["1/8", "1/16", "1/32", "1/8 T", "1/16 T"], "help": "HOW FAST"}, {"id": "oct", "label": "OCTAVES", "min": 1, "max": 4, "def": 1, "help": "OVER HOW MANY OCTAVES"}, {"id": "gate", "label": "GATE", "min": 5, "max": 100, "def": 60, "help": "NOTE LENGTH, % OF A STEP"}, {"id": "latch", "label": "LATCH", "min": 0, "max": 1, "def": 0, "list": ["OFF", "ON"], "help": "KEEP PLAYING AFTER THE KEYS ARE LET GO"}], "help": "PLAYS THE NOTES HELD (IN THE PATTERN OR FROM MIDI) ONE AT A TIME"},
+  {"name": "PROGRESSION", "kind": "gen", "modes": [0, 1], "text": {"def": "SONG", "drums": "SONG", "help": "'SONG' FOLLOWS THE CHORD TRACK; OR ROMAN NUMERALS (i VI III VII) OR CHORDS (Dm7 Bb C/E)"}, "params": [{"id": "bars", "label": "BARS", "min": 1, "max": 8, "def": 2, "help": "BARS PER CHORD (YOUR OWN TEXT)"}, {"id": "style", "label": "STYLE", "min": 0, "max": 5, "def": 0, "list": ["BLOCK", "STAB", "OFFBEAT", "STRUM", "PAD", "ARP"], "help": "HOW THE CHORDS ARE PLAYED"}, {"id": "low", "label": "LOW NOTE", "min": 24, "max": 84, "def": 48, "help": "THE LOWEST NOTE OF THE VOICING"}, {"id": "spread", "label": "SPREAD", "min": 0, "max": 2, "def": 0, "help": "OPEN THE VOICING BY OCTAVES"}, {"id": "vel", "label": "VELOCITY", "min": 1, "max": 127, "def": 90, "help": "HOW HARD"}], "help": "WRITES THE CHORDS OF A PROGRESSION (A MONO TRACK PLAYS THE ROOTS)"},
+  {"name": "ACID", "kind": "gen", "modes": [1], "text": null, "params": [{"id": "seed", "label": "SEED", "min": 1, "max": 999, "def": 1, "help": "A NEW NUMBER, A NEW LINE"}, {"id": "steps", "label": "STEPS", "min": 1, "max": 32, "def": 16, "help": "THE LINE'S LENGTH"}, {"id": "density", "label": "DENSITY", "min": 0, "max": 100, "def": 65, "help": "% OF STEPS THAT PLAY"}, {"id": "slide", "label": "SLIDE", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES THAT SLIDE IN"}, {"id": "accent", "label": "ACCENT", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES ACCENTED"}, {"id": "range", "label": "RANGE", "min": 1, "max": 3, "def": 1, "help": "OCTAVES"}, {"id": "lock", "label": "LOCK", "min": 0, "max": 1, "def": 1, "list": ["OFF", "ON"], "help": "ON: THE SAME LINE EVERY BAR UNTIL THE SEED CHANGES"}, {"id": "note", "label": "ROOT", "min": 24, "max": 72, "def": 36, "help": "THE LINE'S LOWEST ROOT"}], "help": "A 303 LINE IN THE SONG'S SCALE: SLIDES AND ACCENTS"},
+  {"name": "THEME", "kind": "gen", "modes": [0, 1, 3], "text": {"def": "1-..5-..3-.21-..", "drums": "Kx...x...x...x...Hx.x.x.x.x.x.x.x.", "help": "A STELLATE THEME: . REST, - HOLD, 1..9 DEGREES, a..i DEGREES BELOW; DRUMS: Kx..X. PER LANE"}, "params": [{"id": "note", "label": "OCTAVE NOTE", "min": 24, "max": 96, "def": 60, "help": "WHERE DEGREE 1 SITS"}, {"id": "follow", "label": "FOLLOW", "min": 0, "max": 2, "def": 0, "list": ["DEGREE", "SEMITONE", "NONE"], "help": "HOW IT FOLLOWS THE CHORD TRACK"}, {"id": "vel", "label": "VELOCITY", "min": 1, "max": 127, "def": 100, "help": "HOW HARD"}, {"id": "len", "label": "GATE", "min": 10, "max": 100, "def": 90, "help": "NOTE LENGTH, % OF ITS STEPS"}], "help": "PLAYS A THEME IN THE STELLATE LANGUAGE OVER THE CHORD TRACK"},
+  {"name": "FOLLOW", "kind": "rew", "modes": [0, 1], "text": null, "params": [{"id": "how", "label": "HOW", "min": 0, "max": 1, "def": 0, "list": ["DEGREE", "SEMITONE"], "help": "DEGREE: MOVE IN THE SCALE; SEMITONE: MOVE THE SHAPE"}], "help": "TRANSPOSES NOTES WRITTEN ON THE KEY'S CHORD TO THE CHORD TRACK"},
+  {"name": "SCALE", "kind": "rew", "modes": [0, 1], "text": null, "params": [{"id": "how", "label": "HOW", "min": 0, "max": 1, "def": 0, "list": ["SNAP", "DROP"], "help": "NOTES OUT OF THE SCALE: MOVED TO THE NEAREST, OR DROPPED"}], "help": "KEEPS NOTES IN THE SONG'S SCALE"},
+  {"name": "CHORD", "kind": "rew", "modes": [0], "text": null, "params": [{"id": "kind", "label": "KIND", "min": 0, "max": 7, "def": 0, "list": ["TRIAD", "SEVENTH", "SUS", "OPEN", "OCTAVE", "POWER", "SIXTH", "NINTH"], "help": "THE CHORD BUILT ON EACH NOTE, IN THE SCALE"}, {"id": "inversion", "label": "INVERSION", "min": 0, "max": 3, "def": 0, "help": "THE LOWEST TONES MOVED UP AN OCTAVE"}, {"id": "spread", "label": "SPREAD", "min": 0, "max": 2, "def": 0, "help": "OPEN THE CHORD BY OCTAVES"}], "help": "MAKES EVERY NOTE A CHORD"},
+  {"name": "HARMONY", "kind": "rew", "modes": [0], "text": null, "params": [{"id": "interval", "label": "INTERVAL", "min": 0, "max": 9, "def": 5, "list": ["-OCT", "-6TH", "-5TH", "-4TH", "-3RD", "+3RD", "+4TH", "+5TH", "+6TH", "+OCT"], "help": "A SECOND VOICE, IN SCALE DEGREES"}, {"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 100, "help": "% OF NOTES HARMONISED"}], "help": "ADDS A HARMONY IN THE SCALE"},
+  {"name": "STRUM", "kind": "rew", "modes": [0], "text": null, "params": [{"id": "time", "label": "TIME MS", "min": 0, "max": 120, "def": 25, "help": "BETWEEN STRINGS"}, {"id": "dir", "label": "DIRECTION", "min": 0, "max": 2, "def": 0, "list": ["DOWN", "UP", "ALTERNATE"], "help": "LOW TO HIGH, HIGH TO LOW, OR BOTH IN TURN"}], "help": "SPREADS A CHORD'S NOTES LIKE A STRUM"},
+  {"name": "OCTAVE", "kind": "rew", "modes": [0, 1], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 50, "help": "% OF NOTES MOVED"}, {"id": "range", "label": "RANGE", "min": -2, "max": 2, "def": 1, "help": "BY HOW MANY OCTAVES (0: UP OR DOWN ONE)"}], "help": "MOVES NOTES BY OCTAVES AT RANDOM"},
+  {"name": "SLIDE", "kind": "rew", "modes": [1], "text": null, "params": [{"id": "slide", "label": "SLIDE", "min": 0, "max": 100, "def": 30, "help": "% OF NOTES THAT SLIDE IN"}, {"id": "accent", "label": "ACCENT", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES ACCENTED"}], "help": "ADDS 303 SLIDES AND ACCENTS"},
+  {"name": "VELOCITY", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "curve", "label": "CURVE", "min": -100, "max": 100, "def": 0, "help": "SOFTER (-) OR HARDER (+)"}, {"id": "every", "label": "ACCENT EVERY", "min": 0, "max": 16, "def": 4, "help": "ACCENT THE NOTES ON EVERY NTH STEP (0: NONE)"}, {"id": "amount", "label": "ACCENT", "min": 0, "max": 60, "def": 20, "help": "HOW MUCH LOUDER AN ACCENT IS"}, {"id": "random", "label": "RANDOM", "min": 0, "max": 100, "def": 0, "help": "% OF RANDOM VARIATION"}], "help": "SHAPES HOW HARD NOTES PLAY"},
+  {"name": "HUMANIZE", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "time", "label": "TIME MS", "min": 0, "max": 40, "def": 8, "help": "EARLY OR LATE, AT MOST"}, {"id": "vel", "label": "VELOCITY %", "min": 0, "max": 50, "def": 10, "help": "SOFTER OR HARDER, AT MOST"}], "help": "PLAYS A LITTLE LIKE A PERSON"},
+  {"name": "THIN", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 30, "help": "% OF NOTES DROPPED"}, {"id": "keep", "label": "KEEP BEATS", "min": 0, "max": 1, "def": 1, "list": ["OFF", "ON"], "help": "NEVER DROP A NOTE ON THE BEAT"}], "help": "DROPS NOTES AT RANDOM"},
+  {"name": "ROLL", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES ROLLED"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 3, "help": "HITS IN A STEP"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 30, "help": "EACH HIT SOFTER BY"}], "help": "TURNS NOTES INTO ROLLS"},
+  {"name": "ECHO", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "time", "label": "TIME", "min": 0, "max": 8, "def": 3, "list": ["1/16", "1/8 T", "1/8", "1/8 DOT", "1/4 T", "1/4", "1/4 DOT", "1/2", "1 BAR"], "help": "BETWEEN REPEATS"}, {"id": "repeats", "label": "REPEATS", "min": 1, "max": 8, "def": 2, "help": "HOW MANY"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 40, "help": "EACH REPEAT SOFTER BY"}, {"id": "pitch", "label": "PITCH", "min": -12, "max": 12, "def": 0, "help": "SEMITONES PER REPEAT"}], "help": "REPEATS NOTES, AS MIDI"},
+  {"name": "DEVELOP", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "word", "label": "WORD", "min": 0, "max": 12, "def": 0, "list": ["AGAIN", "UP", "SLOW", "HEAD", "FLIPPED", "BACKWARDS", "OCTAVES", "BUSIER", "SPARSER", "HALF", "PEDAL", "WALKS", "EIGHTHS"], "help": "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)"}, {"id": "every", "label": "EVERY", "min": 1, "max": 16, "def": 4, "help": "A CYCLE OF THIS MANY BARS"}, {"id": "on", "label": "ON BAR", "min": 1, "max": 16, "def": 4, "help": "THE BAR OF THE CYCLE IT HAPPENS ON"}], "help": "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES"},
+];
+M.MANGLE_NAMES = M.MANGLES.map(m => m.name);
+M.DEVELOP_WORDS = M.MANGLES.find(m => m.name === 'DEVELOP').params[0].list;
+M.mangle = (type, o, drums) => { const t = M.MANGLES.find(m => m.name === type); if (!t) return null; const p = {};
+  t.params.forEach(q => { p[q.id] = q.def; }); if (t.text) p.text = drums ? t.text.drums : t.text.def;
+  return { type, on: 1, p: Object.assign(p, o && o.p) }; };
+// Perform: smoothing for ramps, and the stutter's lengths
+M.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
+M.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
+// Host parameters (what Ableton automates), by index: per track slot (16 x 11), then the master's; after them the
+// perform-only targets (each slot's MUTE). key: where it lives in the song (track / patch / sends / song / perform).
+M.TRACK_PARAMS = [
+  { id: 'level', name: 'LEVEL', min: 0, max: 100, def: 80, at: ['level'] }, { id: 'pan', name: 'PAN', min: -100, max: 100, def: 0, at: ['pan'] },
+  { id: 'cutoff', name: 'CUTOFF', min: 0, max: 127, def: 110, at: ['patch', 'cut'] }, { id: 'res', name: 'RESONANCE', min: 0, max: 127, def: 10, at: ['patch', 'res'] },
+  { id: 'drive', name: 'DRIVE', min: 0, max: 127, def: 0, at: ['patch', 'drive'] }, { id: 'env', name: 'ENV', min: -127, max: 127, def: 0, at: ['patch', 'fenv'] },
+  { id: 'decay', name: 'DECAY', min: 0, max: 100, def: 50, at: ['decay'] }, { id: 'age', name: 'AGE', min: 0, max: 127, def: 0, at: ['patch', 'age'] },
+  { id: 'sendA', name: 'SEND A', min: 0, max: 100, def: 0, at: ['sends', 0] }, { id: 'sendB', name: 'SEND B', min: 0, max: 100, def: 0, at: ['sends', 1] },
+  { id: 'sendC', name: 'SEND C', min: 0, max: 100, def: 0, at: ['sends', 2] }];
+M.PARAMS = [];
+for (let t = 0; t < 16; ++t) M.TRACK_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: q.min, max: q.max, def: q.def, track: t, at: q.at }));
+M.PARAMS.push({ id: 'master', name: 'MASTER', min: 0, max: 100, def: 85, at: ['master'] });
+for (let k = 0; k < 3; ++k) M.PARAMS.push({ id: 'return' + 'ABC'[k], name: 'RETURN ' + 'ABC'[k], min: 0, max: 100, def: 0, at: ['fx', k, 'ret'] });
+M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['perform', 'stutter'] }, { id: 'stutterLen', name: 'STUTTER LEN', min: 0, max: 4, def: 2, at: ['perform', 'stutterLen'] });
+M.NUM_PARAMS = M.PARAMS.length; // 182
+for (let t = 0; t < 16; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
+// by id ('t3_cutoff', 'master'), or by track and key as the perform page names them (t -1: the master's)
+const PERFORM_KEYS = { LEVEL: 'level', PAN: 'pan', CUTOFF: 'cutoff', RES: 'res', DRIVE: 'drive', ENV: 'env', DECAY: 'decay', AGE: 'age', SENDA: 'sendA', SENDB: 'sendB', SENDC: 'sendC', MUTE: 'mute',
+  MASTER: 'master', RETURNA: 'returnA', RETURNB: 'returnB', RETURNC: 'returnC', STUTTER: 'stutter', STUTTERLEN: 'stutterLen' };
+M.paramIndex = (a, key) => {
+  if (typeof a === 'string') return M.PARAMS.findIndex(q => q.id === a);
+  const k = PERFORM_KEYS[String(key).toUpperCase().replace(/[^A-Z]/g, '')] || key;
+  return M.PARAMS.findIndex(q => q.id === (a == null || a < 0 ? k : 't' + (a + 1) + '_' + k));
+};
+// a parameter's value in a song, and setting it (in place)
+M.paramGet = (song, i) => { const q = M.PARAMS[i]; let o = q.track != null ? song.tracks[q.track] : song; if (!o) return q.def;
+  for (const k of q.at) { if (o == null) return q.def; o = o[k]; } return o == null ? q.def : o; };
+M.paramSet = (song, i, v) => { const q = M.PARAMS[i]; let o = q.track != null ? song.tracks[q.track] : song; if (!o) return;
+  for (let k = 0; k < q.at.length - 1; ++k) { if (o[q.at[k]] == null) o[q.at[k]] = typeof q.at[k + 1] === 'number' ? [] : {}; o = o[q.at[k]]; }
+  o[q.at[q.at.length - 1]] = v; };
 M.SCALES = {
   MAJOR: [0, 2, 4, 5, 7, 9, 11], MINOR: [0, 2, 3, 5, 7, 8, 10], DORIAN: [0, 2, 3, 5, 7, 9, 10], PHRYGIAN: [0, 1, 3, 5, 7, 8, 10],
   LYDIAN: [0, 2, 4, 6, 7, 9, 11], MIXOLYDIAN: [0, 2, 4, 5, 7, 9, 10], 'HARMONIC MIN': [0, 2, 3, 5, 7, 8, 11], 'PENTA MAJOR': [0, 2, 4, 7, 9],
@@ -126,6 +218,11 @@ M.DEFAULTS = { patch: M.patch({}), op: M.op({}), lfo: lfo(), track: { level: 80,
 
 // ======================================================================= samples
 M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, loop, slices, user }
+// The library's audio, fetched once (the web backend hands the same bytes to the engine): samples.wav
+M.libraryBytes = (base = '') => M._libraryBytes || (M._libraryBytes = (async () => {
+  const buf = await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw new Error('samples.wav: ' + r.status); return r.arrayBuffer(); });
+  return { buf, wav: true };
+})());
 // the WAV's data chunk as Float32 (16-bit or 8-bit PCM, mono)
 function wavFloats(buf) {
   const dv = new DataView(buf); let o = 12, bits = 16, start = -1, len = 0;
@@ -144,7 +241,7 @@ M.wavFloats = wavFloats;
 M.loadLibrary = async (base = '') => {
   try {
     const meta = await fetch(base + 'samples.json').then(r => r.json());
-    const pcm = wavFloats(await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    const pcm = wavFloats((await M.libraryBytes(base)).buf);
     M.samples = meta.filter(m => m.offset + m.len <= pcm.length).map(m => ({ ...m, data: pcm.subarray(m.offset, m.offset + m.len), slices: null }));
   } catch (e) { M.samples = []; }
   if (!M.samples.length) M.samples.push(synthSample('BLIP', 60, 0.3));
@@ -276,12 +373,46 @@ M.wordSegments = word => M.wordPhonemes(word).flatMap(expand);
 M.lyricWords = s => (s || '').trim().split(/\s+/).filter(Boolean);
 
 // ======================================================================= song
-const note = ([s, n, l, v, p, c, r, o]) => ({ s, n, l: l || 1, v: v || 100, p: p == null ? 100 : p, c: c || 0, r: r || 1, o: o || 0 });
+const note = ([s, n, l, v, p, c, r, o, g, a]) => ({ s, n, l: l || 1, v: v || 100, p: p == null ? 100 : p, c: c || 0, r: r || 1, o: o || 0, g: g || 0, a: a || 0 });
+M.note = o => Object.assign({ s: 0, n: 60, l: 1, v: 100, p: 100, c: 0, r: 1, o: 0, g: 0, a: 0 }, o);
 M.pattern = (name, len, notes, lane) => ({ name, len, notes: notes.map(note), lane: lane || { dst: 0, vals: Array(len).fill(-1) } });
 M.newPattern = (name, len = 16) => M.pattern(name, len, []);
 M.COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
-M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
-  sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: i + 1 }, o);
+M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS[i % 8], mode: 0, patch: M.patch({}), kit: null, lyric: '', word: 0, level: 80, pan: 0,
+  sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: Math.min(16, i + 1),
+  insert: M.insert(), mangles: [], decay: 50 }, o);
+M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+// Song defaults for version 2 (section 1 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong()
+M.SONG_DEFAULTS = () => ({ v: 2, prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 });
+M.initSong = (n = 8) => Object.assign({ name: 'NEW SONG', id: M.newId(), bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
+  tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)), clips: [], loop: [0, 8], scenes: [],
+  fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0 }] },
+  M.SONG_DEFAULTS());
+// Version 1 songs (no v) to version 2, in place: LEGATO tracks, echo divisions, a free echo synced, and the new fields
+M.migrateSong = song => {
+  if (!song || !song.tracks) return song;
+  song.tracks.forEach(t => { if (t.perfDecay != null) { if (t.decay == null) t.decay = t.perfDecay; delete t.perfDecay; } }); // (the screen's old name)
+  if (song.v >= 2) return song; // version 2 is left as it is: what is missing, the engine reads as its default
+  song.tracks.forEach(t => {
+    if (t.mode === 2) { t.mode = 1; t.patch = t.patch || {}; t.patch.glideMode = 1; }
+    if (!t.insert) t.insert = M.insert(); if (!t.mangles) t.mangles = []; if (t.decay == null) t.decay = 50;
+    (t.patterns || []).forEach(p => (p.notes || []).forEach(n => { if (n.g == null) n.g = 0; if (n.a == null) n.a = 0; }));
+  });
+  (song.fx || []).forEach(f => {
+    if (!f || M.FX_SYNC[f.type] !== 'ECHO') return;
+    if (f.sync) f.div = V1_ECHO_DIVS[clamp(f.div | 0, 0, 5)];
+    else { // a free time becomes the nearest division at the song's tempo
+      const beats = (0.06 + clamp((f.p && f.p[0]) || 50, 0, 100) / 100 * 0.9) * (song.bpm || 120) / 60;
+      let best = 0; ECHO_BEATS.forEach((b, k) => { if (Math.abs(Math.log(b / beats)) < Math.abs(Math.log(ECHO_BEATS[best] / beats))) best = k; });
+      f.sync = 1; f.div = best;
+    }
+  });
+  const d = M.SONG_DEFAULTS();
+  for (const k of Object.keys(d)) if (song[k] == null) song[k] = d[k];
+  if (!song.id) song.id = M.newId();
+  song.v = 2;
+  return song;
+};
 
 function demo() {
   const smp = (name, o) => M.op(Object.assign({ type: 'SAMPLE', sample: name, keytrack: 0, rrMode: 1, env: env(0, 3000, 100, 150) }, o));
@@ -346,22 +477,17 @@ function demo() {
   const scenes = [{ name: 'INTRO', pats: [2, 0, 0, 0, 0, 0, 0, 0], on: [1, 0, 0, 1, 1, 0, 0, 1] }, { name: 'GROOVE', pats: [0, 0, 0, 0, 0, 0, 0, 0], on: [1, 1, 0, 1, 1, 0, 0, 1] },
     { name: 'SONG', pats: [0, 0, 0, 0, 0, 0, 0, 0], on: [1, 1, 1, 1, 1, 0, 1, 0] }, { name: 'PEAK', pats: [0, 0, 0, 0, 1, 0, 0, 0], on: [1, 1, 1, 1, 1, 1, 1, 1] }];
   return { v: 2, name: 'RIVER', bpm: 104, swing: 56, swingDiv: 16, key: 2, scale: 'DORIAN', tracks: T, clips, loop: [0, 16], scenes, fx: [
-    { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 2 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }], master: 85 };
+    { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }], master: 85,
+    ...M.SONG_DEFAULTS(), id: M.newId(), prog: { text: 'i VII VI v', bars: 4 } };
 }
 M.newSong = () => { M.song = demo(); return M.song; };
 M.songJSON = () => JSON.stringify(M.song);
+// a song in (JSON text or an object): version 1 migrated (patches here, the rest in M.migrateSong), filled with defaults
 M.loadSong = json => {
-  M.song = JSON.parse(json);
-  const v1 = !M.song.v;
-  M.song.tracks.forEach(t => {
-    if (v1) { // version 1: migrate the patches; LEGATO tracks are MONO with LEGATO glide
-      if (t.patch) M.migratePatch(t.patch);
-      if (t.kit) t.kit.forEach(M.migratePatch);
-      if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
-    }
-    if (t.patch) t.patch = M.patch(t.patch); if (t.kit) t.kit = t.kit.map(M.patch);
-  });
-  if (v1) M.song.v = 2;
+  M.song = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!(M.song.v >= 2)) M.song.tracks.forEach(t => { if (t.patch) M.migratePatch(t.patch); if (t.kit) t.kit.forEach(M.migratePatch); });
+  M.migrateSong(M.song);
+  M.song.tracks.forEach(t => { if (t.patch) t.patch = M.patch(t.patch); if (t.kit) t.kit = t.kit.map(M.patch); });
   if (!M.song.tables) M.song.tables = [];
 };
 

@@ -104,7 +104,15 @@ D.MANGLE_DEFS = [
     if (e.kind) d.kind = e.kind;
     const ps = e.p || e.params;
     if (Array.isArray(ps) && ps.length && Array.isArray(ps[0])) d.p = ps;
-    else if (Array.isArray(ps) && ps.length && typeof ps[0] === 'object') d.p = ps.map(q => [q.key || q.k, (q.label || q.key || q.k).toUpperCase(), q.opts ? 'o' : q.text ? 't' : 'n', q.opts || q.min || 0, q.max || 0, q.def != null ? q.def : 0]);
+    else if (Array.isArray(ps) && ps.length && typeof ps[0] === 'object')
+      d.p = ps.map(q => { const k = q.id || q.key || q.k, opts = q.list || q.opts; return [k, (q.label || k).toUpperCase(), opts ? 'o' : q.text ? 't' : 'n', opts || q.min || 0, opts ? 0 : (q.max || 0), q.def != null ? q.def : 0]; });
+    // the engine's table: a mangle's text (a progression, a theme, a genre) is p.text (GROOVE keeps p.genre)
+    if (e.text && typeof e.text === 'object') {
+      const tk = type === 'GROOVE' ? 'genre' : 'text';
+      d.p = [[tk, tk.toUpperCase(), 't', 0, 0, e.text.def]].concat(d.p.filter(p => p[0] !== tk));
+      d.textDrums = e.text.drums;
+    }
+    if (e.help) d.tip = e.help;
   }
 })();
 D.mangleDef = type => D.MANGLE_DEFS.find(d => d.type === type);

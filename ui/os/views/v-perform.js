@@ -14,7 +14,7 @@ const PARAMS = [
   { k: 'RES', name: 'RESO', get: t => pp(t).res, set: (t, v) => { pp(t).res = v; }, min: 0, max: 100, tip: 'Filter resonance' },
   { k: 'DRIVE', name: 'DRIVE', get: t => pp(t).drive || 0, set: (t, v) => { pp(t).drive = v; }, min: 0, max: 100, tip: 'Drive' },
   { k: 'ENV', name: 'ENV', get: t => pp(t).fenv || 0, set: (t, v) => { pp(t).fenv = v; }, min: -100, max: 100, tip: 'Filter envelope amount' },
-  { k: 'DECAY', name: 'DECAY', get: t => t.perfDecay == null ? 50 : t.perfDecay, set: (t, v) => { t.perfDecay = v; }, min: 0, max: 100, tip: 'Decay: shorter or longer notes (50 is as the sound is)' },
+  { k: 'DECAY', name: 'DECAY', get: t => t.decay == null ? 50 : t.decay, set: (t, v) => { t.decay = v; }, min: 0, max: 100, tip: 'Decay: shorter or longer notes (50 is as the sound is)' },
   { k: 'AGE', name: 'AGE', get: t => pp(t).age || 0, set: (t, v) => { pp(t).age = v; }, min: 0, max: 100, tip: 'Age: drift and wobble' },
   { k: 'SENDA', name: 'SEND A', get: t => t.sends[0], set: (t, v) => { t.sends[0] = v; }, min: 0, max: 100, tip: 'Send to effect A' },
   { k: 'SENDB', name: 'SEND B', get: t => t.sends[1], set: (t, v) => { t.sends[1] = v; }, min: 0, max: 100, tip: 'Send to effect B' },

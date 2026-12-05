@@ -1,0 +1,332 @@
+// The block: commands, the clock (ours or the host's), the sequencer, live notes, the voices between events,
+// then each track's insert and strip, the DSP-88 sends, the master (stutter, limiter), capture and the status.
+#include "EngineRt.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace s88 {
+
+void Engine::runCommand(const Command& c) {
+    switch (c.type) {
+    case Command::Play: play(); break;
+    case Command::Stop: stop(); break;
+    case Command::NoteOn: noteOn(c.a, c.b, c.c); break;
+    case Command::NoteOff: noteOff(c.a, c.b); break;
+    case Command::LiveNoteOn: liveNoteOn(c.a, c.b, c.c); break;
+    case Command::LiveNoteOff: liveNoteOff(c.a, c.b); break;
+    case Command::Queue: queuePattern(c.a, c.b); break;
+    case Command::SetCur:
+        if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }
+        break;
+    case Command::Say: say(c.a); break;
+    case Command::AllOff: allOff(); clearLive(); break;
+    case Command::AllOffSoft: allOffSoft(); clearLive(); break;
+    case Command::SetMode:
+        if (c.a != mode) { mode = c.a; sceneModeAt = -1; if (playing) relocate(pos16); }
+        break;
+    case Command::SetRec: rec = c.a != 0; break;
+    case Command::SetMetro: metro = c.a != 0; break;
+    case Command::SetQuant: quant = std::clamp(c.a, 0, 100); break;
+    case Command::SetFill: fill = c.a != 0; break;
+    case Command::SetModWheel: modWheelUi = clampf(c.x, 0, 1); break;
+    case Command::StartResample:
+        if (rs.state == 0 && c.buf != nullptr) {
+            rs = { 1, c.a, c.buf, c.cap, 0 };
+            rsDone = false;
+            if (!playing) play();
+        }
+        break;
+    case Command::FinishResample:
+        if (rs.state != 0) { rsLen = rs.len; rsTrack = rs.track; rs.state = 0; rsDone.store(true, std::memory_order_release); }
+        break;
+    case Command::LaunchScene: launchScene(c.a, c.pats, c.c, c.b); break;
+    case Command::Ramp: ramp(c.a, c.x, c.b); break;
+    case Command::Stutter: stutter(c.a != 0, c.b, c.x); break;
+    case Command::ClearLive: clearLive(); break;
+    }
+}
+
+bool Engine::resampleDone(size_t& len, int& track) {
+    if (!rsDone.exchange(false, std::memory_order_acquire)) return false;
+    len = rsLen;
+    track = rsTrack;
+    return true;
+}
+
+void Engine::setHostClock(bool isPlaying, double hostBpm, double hostPos16) {
+    host.valid = true;
+    host.playing = isPlaying;
+    host.bpm = hostBpm;
+    host.pos16 = hostPos16;
+}
+
+void Engine::renderSpan(int i0, int i1) {
+    if (i1 <= i0) return;
+    for (int t = 0; t < cur->song.nTracks; ++t) renderTrackVoices(t, i0, i1);
+}
+
+void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
+    const Song& S = cur->song;
+    Clock clk;
+    clk.inc16 = 1 / s16();
+    clk.pos16 = clock16() - n * clk.inc16; // the clock has moved on to the block's end
+    clk.bpm = bpm;
+    clk.sr = sr;
+    clk.running = playing;
+    std::fill_n(mainL, n, 0.f);
+    std::fill_n(mainR, n, 0.f);
+    float* sl[numFx];
+    float* sr2[numFx];
+    for (int k = 0; k < numFx; ++k) { sl[k] = &sendBuf[size_t(k * 2 * maxBlock)]; sr2[k] = sl[k] + maxBlock; }
+    for (int t = 0; t < numTracks; ++t) {
+        float* oL = trackOuts != nullptr ? trackOuts[t * 2] : nullptr;
+        float* oR = trackOuts != nullptr ? trackOuts[t * 2 + 1] : nullptr;
+        if (t >= S.nTracks) { if (oL) std::fill_n(oL, n, 0.f); if (oR) std::fill_n(oR, n, 0.f); continue; }
+        const Track& tr = S.tracks[size_t(t)];
+        const TrackRt& rt = trk[size_t(t)];
+        float* L = &trackBuf[size_t(t * 2 * maxBlock)];
+        float* R = L + maxBlock;
+        inserts[t].process(tr.insert, L, R, n, clk, hash32(S.seed, uint32_t(t), 0x1A5u));
+        const bool muted = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
+        float sends[numFx];
+        for (int k = 0; k < numFx; ++k)
+            sends[k] = clampf(tr.sends[k] + (rt.laneNow >= 0 && rt.laneDst == 10 + k ? float(rt.laneNow - 64) : 0), 0, 100) / 100;
+        strips[t].process(L, R, tr.level, tr.pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
+        peaks[t] = strips[t].peak;
+    }
+    float* fl = fxOut.data();
+    float* fr = fl + maxBlock;
+    for (int k = 0; k < numFx; ++k) {
+        const FxSlot& slot = S.fx[size_t(k)];
+        fx[k].set(slot, bpm);
+        fx[k].setClock(clk.pos16, clk.inc16);
+        if (slot.type == FX_OFF) continue;
+        fx[k].process(sl[k], sr2[k], fl, fr, n);
+        const float g = slot.ret / 100 * 1.4f;
+        for (int i = 0; i < n; ++i) { mainL[i] += fl[i] * g; mainR[i] += fr[i] * g; }
+    }
+    if (click) {
+        const float a = click == 2 ? 0.25f : 0.15f, w = click == 2 ? 0.25f : 0.18f;
+        for (int i = clickAt; i < std::min(n, clickAt + 400); ++i) {
+            const float s = std::sin(float(i - clickAt) * w) * a * (1 - float(i - clickAt) / 400);
+            mainL[i] += s;
+            mainR[i] += s;
+        }
+        click = 0;
+    }
+    const float mg = S.master / 100 * 1.3f;
+    for (int i = 0; i < n; ++i) { mainL[i] *= mg; mainR[i] *= mg; }
+    const bool son = stutOn || S.stutterOn >= 0.5f;
+    stut.process(mainL, mainR, n, son, stutOn ? stutLen : int(std::lround(S.stutterLen)), stutOn ? stutMix : 1.f, clk);
+    st.stutter = son;
+    limiter.process(mainL, mainR, n);
+}
+
+void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
+    // long blocks run in pieces
+    int done = 0, mi = 0;
+    while (n - done > maxBlock) {
+        const int end = done + maxBlock;
+        const int m0 = mi;
+        while (mi < numMidi && midi[mi].offset < end) ++mi;
+        MidiEvent local[256];
+        int nl = 0;
+        for (int k = m0; k < mi && nl < 256; ++k) { local[nl] = midi[k]; local[nl++].offset -= done; }
+        float* to[2 * numTracks];
+        if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
+        process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, maxBlock, local, nl);
+        done = end;
+        if (host.valid) host.pos16 += maxBlock / s16();
+    }
+    if (done > 0) {
+        MidiEvent local[256];
+        int nl = 0;
+        for (int k = mi; k < numMidi && nl < 256; ++k) { local[nl] = midi[k]; local[nl++].offset -= done; }
+        float* to[2 * numTracks];
+        if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
+        process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, n - done, local, nl);
+        return;
+    }
+
+    swapIn();
+    if (cur == nullptr || maxBlock == 0) {
+        std::fill(mainL, mainL + n, 0.f);
+        std::fill(mainR, mainR + n, 0.f);
+        if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) if (trackOuts[c] != nullptr) std::fill(trackOuts[c], trackOuts[c] + n, 0.f);
+        return;
+    }
+    const Song& S = cur->song;
+    blockPos = 0;
+    Command c;
+    while (commands.pop(c)) runCommand(c);
+
+    // the clock: the host's when it plays and we follow it, our own otherwise; the host's tempo whenever we have it
+    const bool sync = host.valid && syncToHost.load(std::memory_order_relaxed);
+    const bool follow_ = sync && host.playing;
+    // the song's tempo map leads the arrangement (SONG mode) unless the host sets the tempo
+    const double loopLen16 = double(S.loop[1] - S.loop[0]) * 16;
+    bpm = sync ? std::clamp(host.bpm, 20.0, 400.0)
+        : mode == 1 && playing && !S.tempo.empty() ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm;
+    if (follow_) {
+        if (!playing) { playing = true; pos16 = host.pos16; relocate(pos16); }
+        else if (!hostWasPlaying || std::fabs(host.pos16 - expectedPos) > 0.05) { pos16 = host.pos16; relocate(pos16); } // a loop or a jump
+        else pos16 = host.pos16;
+    } else if (hostWasPlaying && sync) stop(); // the host stopped
+    hostWasPlaying = follow_;
+
+    for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
+    std::fill(sendBuf.begin(), sendBuf.end(), 0.f);
+    for (auto& p : peaks) p = 0;
+    anySolo = false;
+    for (int t = 0; t < S.nTracks; ++t) anySolo = anySolo || S.tracks[size_t(t)].solo;
+    glfoPh += n / sr * bpm / 60 / 4;
+    glfoPh -= std::floor(glfoPh);
+    glfo = std::sin(float(2 * PI * glfoPh));
+
+    const double sps = s16();
+    const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
+    runRamps(n);
+    arpTicks(n);
+    int nd = 0;
+    if (playing) {
+        sequence(p1);
+        // beats: the metronome, and an armed resample starts on a bar
+        for (; barNext * 4 < p1 && numPending < maxPending; barNext += 1) pend[numPending++] = { barNext * 4, ev::BEAT, 0, uint8_t(rtmod(long(barNext), 4) == 0 ? 1 : 0), 0, 0 };
+        // take the events that fall in this block
+        for (int i = 0; i < numPending;) {
+            if (pend[i].pos < p1) {
+                const Pending& e = pend[i];
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos };
+                pend[i] = pend[--numPending];
+            } else ++i;
+        }
+        std::sort(due, due + nd, [](const Due& a, const Due& b) { return a.pos < b.pos; });
+    }
+
+    int pos = 0, di = 0, mj = 0;
+    const uint64_t end = sampleClock + uint64_t(n);
+    const int recT = rs.state > 0 && rs.track >= 0 ? rs.track : -1;
+    for (;;) {
+        const int nextDue = di < nd ? due[di].off : n;
+        const int nextMidi = mj < numMidi ? std::clamp(midi[mj].offset, 0, n - 1) : n;
+        int li = -1;
+        uint64_t la = end;
+        for (int q = 0; q < numLive; ++q) if (liveQ[q].at < la) { la = liveQ[q].at; li = q; }
+        const int nextLive = li >= 0 ? int(std::max<uint64_t>(la, sampleClock + uint64_t(pos)) - sampleClock) : n;
+        const int next = std::min(nextDue, std::min(nextMidi, nextLive));
+        if (next >= n) break;
+        renderSpan(pos, next);
+        pos = std::max(pos, next);
+        blockPos = pos;
+        if (playing) pos16 = p0 + pos / sps; // so live notes record at the right place
+        if (nextLive <= nextDue && nextLive <= nextMidi && li >= 0) {
+            const LiveEv e = liveQ[li];
+            liveQ[li] = liveQ[--numLive];
+            if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
+            else noteOff(e.t, e.note);
+            continue;
+        }
+        if (nextMidi <= nextDue) { handleMidi(midi[mj++]); continue; }
+        const Due& e = due[di++];
+        const int type = e.type & 7;
+        TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
+        switch (type) {
+        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags); break;
+        case ev::OFF: noteOff(e.t, e.note); break;
+        case ev::STEP:
+            rt.laneDst = e.type >> 3;
+            rt.laneNow = e.vel != 255 ? int(e.vel) : (rt.laneDst ? rt.laneNow : -1);
+            rt.playStep = e.note;
+            break;
+        case ev::BEAT:
+            if (e.note && rs.state == 1) { rs.state = 2; rs.len = 0; recStartAt = pos; }
+            if (metro) click = e.note ? 2 : 1;
+            if (click) clickAt = pos;
+            break;
+        case ev::MUTE: rt.muteHold = -1; scenePending = -1; break;
+        default: break;
+        }
+    }
+    renderSpan(pos, n);
+    blockPos = n;
+    if (playing) pos16 = p1;
+    else free16 += n / sps;
+    expectedPos = p1;
+
+    mix(mainL, mainR, trackOuts, n);
+
+    // capture: the tape, and a resample of the master or one track
+    if (!tape.empty()) {
+        for (int i = 0; i < n; ++i) {
+            tape[tapePos] = (mainL[i] + mainR[i]) * 0.5f;
+            if (++tapePos == tape.size()) tapePos = 0;
+        }
+        tapeWrite.store(tapePos, std::memory_order_release);
+        tapeLen.store(std::min(tape.size(), tapeLen.load(std::memory_order_relaxed) + size_t(n)), std::memory_order_release);
+    }
+    if (rs.state == 2) {
+        const int from = recStartAt >= 0 ? recStartAt : 0;
+        for (int i = from; i < n && rs.len < rs.cap; ++i) {
+            float x;
+            if (recT >= 0) { const float* L = &trackBuf[size_t(recT * 2 * maxBlock)]; x = L[i] + L[i + maxBlock]; }
+            else x = (mainL[i] + mainR[i]) * 0.5f;
+            rs.buf[rs.len++] = x;
+        }
+        if (rs.len >= rs.cap) { rsLen = rs.len; rsTrack = rs.track; rs.state = 0; rsDone.store(true, std::memory_order_release); }
+    }
+    recStartAt = -1;
+    sampleClock += uint64_t(n);
+
+    // status
+    Status& o = sbuf[sBack];
+    const float decay = std::pow(0.85f, float(n) / 2048);
+    float mp = 0;
+    for (int i = 0; i < n; ++i) mp = std::max(mp, std::max(std::fabs(mainL[i]), std::fabs(mainR[i])));
+    st.nTracks = S.nTracks;
+    st.meters[numTracks] = std::max(st.meters[numTracks] * decay, mp);
+    for (int t = 0; t < numTracks; ++t) {
+        st.meters[t] = std::max(st.meters[t] * decay, peaks[t]);
+        voiceStatus(t, decay);
+        st.playStep[t] = trk[size_t(t)].playStep;
+        st.cur[t] = trk[size_t(t)].cur;
+        st.queued[t] = trk[size_t(t)].queued;
+    }
+    st.playing = playing;
+    st.rec = rec;
+    st.fill = fill;
+    st.metro = metro;
+    st.mode = mode;
+    st.bpm = bpm;
+    st.scenePending = scenePending;
+    const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
+    st.posSteps = playing ? (mode == 1 ? std::fmod(pos16, loopLen) : pos16) : 0;
+    st.bar = int(std::floor(st.posSteps / 16));
+    st.resample = rs.state;
+    st.reduction = limiter.reductionDb();
+    o = st;
+    sBack = sLatest.exchange(sBack | 4, std::memory_order_acq_rel) & 3;
+}
+
+void Engine::readTape(double secsBack, double secsLen, std::vector<float>& out) const {
+    out.clear();
+    if (tape.empty()) return;
+    const size_t total = tape.size(), have = tapeLen.load(std::memory_order_acquire), w = tapeWrite.load(std::memory_order_acquire);
+    const size_t n = std::min(size_t(std::max(0.0, secsLen) * sr), have), back = std::min(size_t(std::max(0.0, secsBack) * sr), have);
+    out.resize(n);
+    for (size_t i = 0; i < n; ++i) out[i] = tape[(w + total - back + i) % total];
+}
+
+void Engine::tapeEnvelope(float* out, int cols) const { // peaks of the tape, oldest first, for drawing
+    std::fill(out, out + cols, 0.f);
+    if (tape.empty() || cols <= 0) return;
+    const size_t total = tape.size(), w = tapeWrite.load(std::memory_order_acquire), per = total / size_t(cols);
+    for (int c = 0; c < cols; ++c) {
+        float pk = 0;
+        const size_t s0 = w + size_t(c) * per;
+        for (size_t i = 0; i < per; i += 64) pk = std::max(pk, std::fabs(tape[(s0 + i) % total]));
+        out[c] = pk;
+    }
+}
+
+} // namespace s88

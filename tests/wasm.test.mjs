@@ -1,0 +1,132 @@
+// The STELLATE 88 engine compiled to WebAssembly (wasm/build.sh), run in node the way ui/worklet.js runs it:
+// load, the library, the demo song, render, non-silent, deterministic, its CPU; the tables model.js mirrors; and
+// that the web backend covers every command the plugin answers.
+//   node tests/wasm.test.mjs
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ui = f => join(root, 'ui', f);
+const require = createRequire(import.meta.url);
+let failures = 0;
+const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) ++failures; };
+
+const S88Engine = require(ui('s88engine.js'));
+const wasmBinary = readFileSync(ui('s88engine.wasm'));
+const libJson = readFileSync(ui('samples.json'), 'utf8');
+let libBytes;
+libBytes = readFileSync(ui('samples.wav'));
+const demo = readFileSync(ui('songs/river.json'), 'utf8');
+
+async function engine(sr = 48000, block = 128) {
+  const m = await S88Engine({ wasmBinary, print() {}, printErr() {} });
+  const str = s => { const n = m.lengthBytesUTF8(s) + 1, p = m._malloc(n); m.stringToUTF8(s, p, n); return p; };
+  m._s88_init(sr, block);
+  const pj = str(libJson), pb = m._malloc(libBytes.length);
+  m.HEAPU8.set(libBytes, pb);
+  m._s88_load_library(pj, pb, libBytes.length);
+  m._free(pj); m._free(pb);
+  const tw = readFileSync(ui('tables.wav')), tj = str(readFileSync(ui('tables.json'), 'utf8')), pt = m._malloc(tw.length);
+  m.HEAPU8.set(tw, pt);
+  m._s88_load_tables(tj, pt, tw.length);
+  m._free(tj); m._free(pt);
+  const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); const r = m.UTF8ToString(m._s88_call(a, b)); m._free(a); m._free(b); return JSON.parse(r); };
+  const render = (frames, out) => {
+    for (let done = 0; done < frames; done += block) {
+      m._s88_process(block);
+      const L = m.HEAPF32.subarray(m._s88_out_left() >> 2, (m._s88_out_left() >> 2) + block), R = m.HEAPF32.subarray(m._s88_out_right() >> 2, (m._s88_out_right() >> 2) + block);
+      if (out) { out.L.push(Float32Array.from(L)); out.R.push(Float32Array.from(R)); }
+    }
+  };
+  const status = () => JSON.parse(m.UTF8ToString(m._s88_status(0)));
+  return { m, call, render, status };
+}
+
+// ---------------------------------------------------------------- load, play, sound, CPU, determinism
+const secs = 8, sr = 48000;
+const runs = [];
+for (let k = 0; k < 2; ++k) {
+  const e = await engine(sr);
+  check(e.call('setSong', demo) === true, 'setSong takes the demo song');
+  e.call('transport', { mode: 'PATTERN' });
+  e.call('play');
+  const out = { L: [], R: [] };
+  const t0 = process.hrtime.bigint();
+  e.render(secs * sr, out);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  let peak = 0, sum = 0, bad = 0, h = 0;
+  for (const b of out.L.concat(out.R)) for (const x of b) { if (!Number.isFinite(x)) bad++; peak = Math.max(peak, Math.abs(x)); sum += x * x; h = (h * 31 + Math.round(x * 1e6)) | 0; }
+  const st = e.status();
+  runs.push({ ms, peak, rms: Math.sqrt(sum / (secs * sr * 2)), bad, h, st });
+}
+const r0 = runs[0];
+console.log(`     ${secs} s of the demo song in ${r0.ms.toFixed(0)} ms: ${(r0.ms / (secs * 1000) * 100).toFixed(1)}% of realtime (one core, node); second run ${(runs[1].ms / (secs * 1000) * 100).toFixed(1)}%; peak ${r0.peak.toFixed(3)}, rms ${r0.rms.toFixed(4)}`);
+check(r0.bad === 0 && r0.peak > 0.05 && r0.rms > 0.005, 'the WebAssembly engine plays the demo song: non-silent, finite');
+check(r0.st.transport.playing && r0.st.transport.posSteps > 50, 'its status: playing, the transport moved');
+check(runs[0].h === runs[1].h, 'deterministic: two engines render the same samples');
+check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one core');
+
+// ---------------------------------------------------------------- commands through the C API
+{
+  const e = await engine(sr);
+  e.call('setSong', demo);
+  const s = JSON.parse(e.call('getSong'));
+  check(s.v === 2 && s.tracks.length === 11 && s.name === 'RIVER', 'getSong: RIVER, 11 tracks');
+  const b = e.call('bake', 0, 0);
+  check(Array.isArray(b) && b.length > 0, 'bake returns the notes');
+  check(e.call('launchScene', 0) === true && JSON.parse(e.call('getSong')).curScene === 0, 'launchScene');
+  check(e.call('ramp', 't1_level', 10, 'JUMP') === true, 'ramp by id');
+  e.render(256);
+  e.m._s88_status(0);
+  check(Math.abs(JSON.parse(e.call('getSong')).tracks[0].level - 10) < 0.01, 'a JUMP ramp lands in the song');
+  check(e.call('stutter', 1, 2, 100) === true, 'stutter');
+  const samples = e.call('getSamples');
+  check(Array.isArray(samples) && samples.length > 0, `getSamples: ${samples.length}`);
+  check(e.call('noSuchCommand') === null, 'an unknown command answers null');
+  // live MIDI into the engine
+  e.call('setSong', demo);
+  e.m._s88_midi(0, 0x92, 60, 100);
+  e.render(4096);
+  check(e.status().pool[2] > 0, 's88_midi: a note on channel 3 plays track 3');
+}
+
+// ---------------------------------------------------------------- model.js mirrors the engine's tables
+{
+  const window = {};
+  vm.runInNewContext(readFileSync(ui('model.js'), 'utf8'), { window, fetch: () => Promise.reject(new Error('no fetch')), Math, Date, JSON, Array, Object, Float32Array, Int8Array, Int16Array, Uint8Array, DataView, String, Number, Promise, console });
+  const M = window.S88;
+  const e = await engine(sr);
+  const mangles = e.call('mangles'), params = e.call('params');
+  check(JSON.stringify(mangles) === JSON.stringify(M.MANGLES), `model.js M.MANGLES is the engine's table (${mangles.length} mangles)`);
+  const same = params.length === M.PARAMS.length && params.every((p, i) => p.id === M.PARAMS[i].id && p.name === M.PARAMS[i].name && p.min === M.PARAMS[i].min && p.max === M.PARAMS[i].max && p.def === M.PARAMS[i].def && p.host === !M.PARAMS[i].perform);
+  check(same && M.NUM_PARAMS === 182, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
+  // M.paramGet reads what the engine reads
+  e.call('setSong', demo);
+  const st = JSON.parse(e.m.UTF8ToString(e.m._s88_status(0)));
+  const song = M.migrateSong(JSON.parse(demo));
+  M.song = song;
+  check(st.params.length === 182 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
+}
+
+// ---------------------------------------------------------------- the web backend answers every command the plugin does
+{
+  const src = f => readFileSync(join(root, f), 'utf8');
+  const cmds = (text, re) => new Set([...text.matchAll(re)].map(m => m[1]));
+  const engineCmds = cmds(src('src/stellate88/Commands.cpp'), /cmd == "(\w+)"/g);
+  const pluginCmds = cmds(src('src/stellate88/Plugin.cpp'), /cmd == "(\w+)"/g);
+  const wb = src('ui/web-backend.js');
+  const platform = new Set([...wb.slice(wb.indexOf('// <platform>'), wb.indexOf('// </platform>')).matchAll(/^ {4}(?:async )?(\w+)(?:: | ?\()/gm)].map(m => m[1]));
+  const missing = [...pluginCmds].filter(c => !engineCmds.has(c) && !platform.has(c));
+  check(missing.length === 0, `web-backend.js covers the plugin's own commands (${[...pluginCmds].filter(c => !engineCmds.has(c)).join(' ')})${missing.length ? ': missing ' + missing.join(' ') : ''}`);
+  const bridge = src('ui/bridge.js');
+  const documented = cmds(bridge.slice(bridge.indexOf('// The song and the transport'), bridge.indexOf('// ====END')), /\b(\w+)\(/g);
+  const undocumented = [...engineCmds, ...pluginCmds].filter(c => !documented.has(c));
+  const unknown = [...documented].filter(c => !engineCmds.has(c) && !pluginCmds.has(c) && !platform.has(c));
+  check(undocumented.length === 0 && unknown.length === 0, `bridge.js documents every command (${documented.size})${undocumented.length ? ': undocumented ' + undocumented.join(' ') : ''}${unknown.length ? '; unknown ' + unknown.join(' ') : ''}`);
+}
+
+console.log(failures ? 'WASM TEST FAILED' : 'WASM TEST PASSED');
+process.exit(failures ? 1 : 0);

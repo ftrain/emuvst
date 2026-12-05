@@ -26,6 +26,12 @@ void Biquad::lowpass(double hz, double q, double sr) {
     b0 = (1 - c) / 2 / a0; b1 = (1 - c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
 }
 
+void Biquad::highpass(double hz, double q, double sr) {
+    hz = std::clamp(hz, 10.0, sr * 0.45);
+    const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
+    b0 = (1 + c) / 2 / a0; b1 = -(1 + c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - al) / a0;
+}
+
 void Biquad::allpass(double hz, double q, double sr) {
     hz = std::clamp(hz, 10.0, sr * 0.45);
     const double w = 2 * PI * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al;
@@ -39,6 +45,7 @@ void FxSlotProc::prepare(double rate) {
     for (auto& d : fdn) d.init(size_t(sr * 0.2));
     for (auto& d : dl) d.init(size_t(sr * 3.1));
     for (auto& d : ens) d.init(size_t(sr * 0.06));
+    for (auto& d : shim) d.init(size_t(sr * 0.2));
     dirty = true;
     reset();
 }
@@ -49,6 +56,9 @@ void FxSlotProc::reset() {
     for (auto& d : fdn) d.clear();
     for (auto& d : dl) d.clear();
     for (auto& d : ens) d.clear();
+    for (auto& d : shim) d.clear();
+    shimFb[0] = shimFb[1] = 0;
+    shimHp.reset(); tapeHp.reset();
     for (auto& x : fdnLp) x = 0;
     lp.reset(); tone.reset();
     for (auto& b : lp2) b.reset();
@@ -74,10 +84,10 @@ void FxSlotProc::set(const FxSlot& slot, double newBpm) {
     dirty = false;
 
     switch (type) {
-    case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED: {
+    case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED: case FX_SHIMMER: {
         // engine.js convolves with a decaying noise burst of these lengths; the network is tuned to match
-        const double secs = type == FX_HALL ? 1 + p[0] * 5 : type == FX_PLATE ? 0.6 + p[0] * 3.4 : type == FX_ROOM ? 0.2 + p[0] * 1.2 : 0.12 + p[0] * 0.5;
-        const double size = type == FX_HALL ? 0.8 + p[0] * 0.7 : type == FX_PLATE ? 0.55 : type == FX_ROOM ? 0.3 + p[0] * 0.4 : 0.5;
+        const double secs = type == FX_HALL || type == FX_SHIMMER ? 1 + p[0] * 5 : type == FX_PLATE ? 0.6 + p[0] * 3.4 : type == FX_ROOM ? 0.2 + p[0] * 1.2 : 0.12 + p[0] * 0.5;
+        const double size = type == FX_HALL || type == FX_SHIMMER ? 0.8 + p[0] * 0.7 : type == FX_PLATE ? 0.55 : type == FX_ROOM ? 0.3 + p[0] * 0.4 : 0.5;
         const double rt60 = type == FX_GATED ? 3.0 : secs * 0.55;
         const double base[8] = { 29.7, 37.1, 41.1, 43.7, 53.3, 59.9, 67.7, 73.1 };
         for (int i = 0; i < 8; ++i) {
@@ -87,8 +97,9 @@ void FxSlotProc::set(const FxSlot& slot, double newBpm) {
         const double apBase[4] = { 4.77, 3.59, 12.73, 9.31 };
         for (int i = 0; i < 4; ++i) apLen[i] = apBase[i] * 0.001 * sr * (type == FX_PLATE ? 1.4 : 1.0);
         const double dampP = type == FX_PLATE ? p[1] : p[2];
+        shimHp.highpass(350, 0.7, sr);
         damp = 0.05 + dampP * 0.85;
-        preLen = std::max(1.0, sr * (type == FX_HALL ? p[1] * 0.2 : type == FX_PLATE ? p[2] * 0.1 : type == FX_ROOM ? 0.004 + (1 - p[2]) * 0.01 : 0.004));
+        preLen = std::max(1.0, sr * (type == FX_SHIMMER ? 0.02 : type == FX_HALL ? p[1] * 0.2 : type == FX_PLATE ? p[2] * 0.1 : type == FX_ROOM ? 0.004 + (1 - p[2]) * 0.01 : 0.004));
         width = 0.5 + p[3] * 0.5;
         apG = type == FX_GATED ? 0.3 + p[1] * 0.4 : type == FX_PLATE ? 0.7 : 0.6;
         wet = type == FX_GATED ? 0.5 : 0.35;
@@ -98,6 +109,10 @@ void FxSlotProc::set(const FxSlot& slot, double newBpm) {
     }
     case FX_ECHO: case FX_PINGPONG:
         lp.lowpass(1500 + p[2] * 14000, 0.75, sr);
+        break;
+    case FX_TAPE:
+        lp.lowpass(1200 + p[2] * 7000, 0.6, sr);
+        tapeHp.highpass(90, 0.6, sr);
         break;
     case FX_ENSEMBLE:
         for (auto& b : lp2) b.lowpass(2000 + p[3] * 16000, 0.75, sr);
@@ -118,6 +133,21 @@ void FxSlotProc::reverb(const float* inL, const float* inR, float* outL, float* 
         pre[1].push(inR[i]);
         const float l = pre[0].tap(preLen), r = pre[1].tap(preLen);
         float x = (l + r) * 0.5f;
+        if (type == FX_SHIMMER) { // an octave up of the tail, back into the tank
+            const float fb = (shimFb[0] + shimFb[1]) * 0.5f;
+            shim[0].push(shimHp.run(fb, 0));
+            const double W = sr * 0.08;
+            shimPh += 1.0 / W; // two read heads moving at twice speed, crossfaded
+            if (shimPh >= 1) shimPh -= 1;
+            double o = 0;
+            for (int h = 0; h < 2; ++h) {
+                double ph = shimPh + h * 0.5;
+                ph -= std::floor(ph);
+                const double d = (1 - ph) * W + 2;
+                o += shim[0].tap(d) * std::sin(PI * ph);
+            }
+            x += float(o) * p[1] * 0.55f;
+        }
         if (gated) { // the gate opens on a hit and holds for the gate time
             const double a = std::fabs(x);
             const bool onset = a > 0.02 && a > gateEnv * 1.6;
@@ -150,18 +180,50 @@ void FxSlotProc::reverb(const float* inL, const float* inR, float* outL, float* 
         wl = (mid + side) * float(wet);
         wr = (mid - side) * float(wet);
         if (gated) { wl *= float(gate); wr *= float(gate); }
+        shimFb[0] = wl; shimFb[1] = wr;
         outL[i] = wl;
         outR[i] = wr;
     }
 }
 
+double FxSlotProc::lfoInc(double freeHz, int k) {
+    if (!sync) return freeHz / sr;
+    const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)];
+    (void)k;
+    return clkInc / (beats * 4);
+}
+
 void FxSlotProc::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    if (sync && (type == FX_ENSEMBLE || type == FX_FLANGER || type == FX_PHASER)) { // locked to the bar
+        const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)];
+        for (int k = 0; k < 3; ++k) { double ph = clkPos / (beats * 4) + k / 3.0; lfo[k] = ph - std::floor(ph) + 1e-9; }
+    }
     switch (type) {
-    case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED:
+    case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED: case FX_SHIMMER:
         reverb(inL, inR, outL, outR, n);
         return;
+    case FX_TAPE: { // a tape loop: wow and flutter, the tape's saturation and its band in the feedback
+        const double secs = sync ? 60.0 / bpm * ECHO_SYNC_BEATS[std::clamp(div, 0, numEchoSync - 1)] : 0.06 + p[0] * 0.9;
+        const double target = std::min(secs * sr, double(dl[0].buf.size()) - 8 - sr * 0.02);
+        if (delayNow < 0) delayNow = target;
+        const float fb = p[1] * 0.95f;
+        const double wowD = (0.0005 + p[3] * 0.003) * sr, flD = (0.0001 + p[3] * 0.0004) * sr;
+        for (int i = 0; i < n; ++i) {
+            delayNow += (target - delayNow) * 0.0002;
+            lfo[0] += 0.6 / sr; if (lfo[0] >= 1) lfo[0] -= 1;
+            lfo[1] += 6.3 / sr; if (lfo[1] >= 1) lfo[1] -= 1;
+            const double d = delayNow + wowD * (1 + std::sin(2 * PI * lfo[0])) + flD * std::sin(2 * PI * lfo[1]);
+            const float yl = dl[0].tap(d), yr = dl[1].tap(d * 1.003);
+            const float sl = fastTanh(tapeHp.run(lp.run(yl, 0), 0) * 1.3f) * 0.8f, sr2 = fastTanh(tapeHp.run(lp.run(yr, 1), 1) * 1.3f) * 0.8f;
+            dl[0].push(fastTanh(inL[i] * 0.9f + sl * fb));
+            dl[1].push(fastTanh(inR[i] * 0.9f + sr2 * fb));
+            outL[i] = sl;
+            outR[i] = sr2;
+        }
+        return;
+    }
     case FX_ECHO: case FX_PINGPONG: {
-        const double secs = sync ? 60.0 / bpm * ECHO_BEATS[std::clamp(div, 0, 5)] : 0.06 + p[0] * 0.9;
+        const double secs = sync ? 60.0 / bpm * ECHO_SYNC_BEATS[std::clamp(div, 0, numEchoSync - 1)] : 0.06 + p[0] * 0.9;
         const double target = std::min(secs * sr, double(dl[0].buf.size() - 8));
         if (delayNow < 0) delayNow = target;
         const float fb = p[1] * 0.85f;
@@ -197,7 +259,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
             float L = 0, R = 0;
             for (int k = 0; k < 3; ++k) {
                 if (lfo[k] == 0) lfo[k] = (0.2 + p[0] * 5 + k * 0.13) * 0.3 * k; // the oscillators start 0.3 s apart
-                lfo[k] += (0.2 + p[0] * 5 + k * 0.13) / sr;
+                lfo[k] += lfoInc(0.2 + p[0] * 5 + k * 0.13, k);
                 if (lfo[k] >= 1) lfo[k] -= 1;
                 const double d = (0.01 + k * 0.005 + std::sin(2 * PI * lfo[k]) * (0.001 + p[1] * 0.006)) * sr;
                 float l = lp2[k].run(ens[0].tap(d), 0), r = lp2[k].run(ens[1].tap(d), 1);
@@ -213,7 +275,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
     case FX_FLANGER: {
         const float g = p[2] * 0.9f;
         for (int i = 0; i < n; ++i) {
-            lfo[0] += (0.05 + p[0] * 3) / sr;
+            lfo[0] += lfoInc(0.05 + p[0] * 3, 0);
             if (lfo[0] >= 1) lfo[0] -= 1;
             const double d = (0.001 + p[3] * 0.006 + std::sin(2 * PI * lfo[0]) * (0.0005 + p[1] * 0.003)) * sr;
             const float yl = dl[0].tap(d), yr = dl[1].tap(d);
@@ -229,7 +291,7 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
         const float fbk = p[2] * 0.7f; // engine.js leaves FEEDBACK unused
         for (int i = 0; i < n; i += 16) {
             const int m = std::min(16, n - i);
-            lfo[0] += (0.05 + p[0] * 4) * m / sr;
+            lfo[0] += lfoInc(0.05 + p[0] * 4, 0) * m;
             if (lfo[0] >= 1) lfo[0] -= 1;
             const double hz = std::max(20.0, 700 + std::sin(2 * PI * lfo[0]) * (100 + p[1] * 1500));
             for (int k = 0; k < stages; ++k) aps[k].allpass(hz, 1.0, sr);

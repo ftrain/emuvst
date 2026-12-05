@@ -393,7 +393,6 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     const Bank& bank = cur->bank;
     const int lane = rt.laneNow, laneDst = rt.laneDst;
-    const bool silent = tr.mute || (anySolo && !tr.solo);
     float* outL = &trackBuf[size_t(v.t * 2 * maxBlock)];
     float* outR = outL + maxBlock;
     const bool drums = tr.mode == MODE_DRUMS;
@@ -551,13 +550,12 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
             }
         }
         const float accGain = 1 + (v.accent ? 0.6f * clampf(v.accAmt, 0, 1.5f) : 0.f);
-        const float vlev = P.level / 100 * vol * (silent ? 0 : 1) * (tr.level / 100) * accGain;
+        const float vlev = P.level / 100 * vol * accGain; // the track's level, pan and mute: its strip (Process.cpp)
         // the DAC: bits (and AGE wearing them down) and the rate it runs at
         const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
         const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
         const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
         const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
-        const float tp = clampf(tr.pan / 100, -1, 1), tl = std::min(1.f, 1 - tp), trr = std::min(1.f, 1 + tp);
         // per-block operator constants
         double inc[4][8] = {};
         double srate[4][8] = {};
@@ -833,8 +831,8 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                 L = ftanh(L * drive) * isd;
                 R = ftanh(R * drive) * isd;
             }
-            L *= vlev * 0.3f * tl;
-            R *= vlev * 0.3f * trr;
+            L *= vlev * 0.3f;
+            R *= vlev * 0.3f;
             const int ix = i + j;
             if (std::fabs(L) < 1e-20f) L = 0;
             if (std::fabs(R) < 1e-20f) R = 0;
