@@ -168,12 +168,15 @@ The sample library (`ui/samples.json` and `ui/samples.bin`: signed 8-bit,
 [Versilian Community Sample Library](https://github.com/sgossner/VCSL)
 (VCSL), which is CC0 (public domain).
 
+The screen's pixel font is [Silkscreen](https://github.com/googlefonts/silkscreen)
+(`ui/fonts/`), under the SIL Open Font License 1.1 (`ui/fonts/OFL.txt`).
+
 ## Licensing
 
 This repository's code is MIT-licensed. A built EmuVST also contains JUCE
 (AGPLv3 unless you have a JUCE license) and reSID (GPLv2+), so the binary as
-a whole is covered by AGPLv3. A built MULTI86 contains JUCE but not reSID, and
-its samples are CC0.
+a whole is covered by AGPLv3. A built MULTI86 contains JUCE but not reSID; its
+samples are CC0 and its font is under the SIL Open Font License.
 
 A built EmuVST also embeds the Commodore 64 ROMs (still under copyright) and
 Cynthcart (licensed for personal use only). That's why the build downloads
