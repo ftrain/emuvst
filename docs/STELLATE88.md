@@ -802,3 +802,11 @@ serialise its state (save states, rewind, crash reports).
 3. **The 68000s**: Moira (MIT) cores; DMAOS ported page by page to a ROM built with m68k-elf-gcc, the command-graph
    fuzzer checking the ROM against the JavaScript DMAOS; then the sequencer ROM on CPU B.
 4. Optional: the machine as a libretro core (RetroArch's shaders, run-ahead, rewind).
+
+### 13.4 Layout ideas to work through (Paul, 2026-12-05; after the native app boots)
+
+- The track list on the left feeds straight into the song lanes: one row per track serves as both its header and its
+  lane, removing the duplicate list and giving width back to the piano roll.
+- PERFORM "rotated" the same way: per-track rows instead of columns, lined up with the track list.
+- Or: no track list on those pages at all; the pages run full width, and solo/mute move into the pages themselves.
+These are DMAOS layout changes (ui/os), so they apply to the browser, the plugin and the native app alike.
