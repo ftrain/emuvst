@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <memory>
 
-// A PAL Commodore 64 (chips) with a reSID SID chip and a Datel-style MC6850
+// A PAL Commodore 64 (chips) with two reSID SID chips and a Datel-style MC6850
 // MIDI cartridge. Push MIDI bytes in, pull audio out. Not thread safe.
 class Machine {
 public:
@@ -18,7 +18,10 @@ public:
     void setSidModel(bool mos8580);
     void midiIn(const uint8_t* bytes, size_t n); // into the cartridge's receive queue
     void key(int c64Key, bool down);             // chips C64_KEY_* or ASCII codes
-    void render(float* out, int numSamples);     // emulate for as long as the samples last
+    // Emulates for as long as the samples last. First SID left, second SID
+    // (at $DF00) right; until a program uses the second, the first plays in
+    // the centre. right == nullptr: mono mix into left.
+    void render(float* left, float* right, int numSamples);
     bool copyScreen(uint8_t* dst);               // palette indices; false if no new frame
     static const uint32_t* palette();            // 16 colours, 0xAABBGGRR
 

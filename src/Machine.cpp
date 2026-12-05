@@ -39,21 +39,27 @@ struct Acia {
 
 struct Machine::Impl {
     c64_t c64;
-    reSID::SID sid;
+    reSID::SID sid[2];  // $D400 (mirrored up to $D7FF), and $DF00 like a SIDcart II
+    bool stereo = false; // the program has written to the second SID
     Acia acia;
-    std::vector<short> out = std::vector<short>(1 << 16); // rendered, not yet consumed
-    int outCount = 0;
-    reSID::cycle_count pending = 0; // cycles the SID still has to catch up on
+    std::vector<short> out = std::vector<short>(1 << 16); // L/R pairs, rendered, not yet consumed
+    int outCount = 0;                                       // in pairs
+    reSID::cycle_count pending = 0; // cycles the SIDs still have to catch up on
     double sampleRate = 44100;
     bool muted = false;
     int frameCycles = 0;
     bool newFrame = false;
 
     void syncSid() {
-        if (muted) { sid.clock(pending); pending = 0; }
+        if (muted) { sid[0].clock(pending); sid[1].clock(pending); pending = 0; }
+        const int room = int(out.size() / 2);
         while (pending > 0) {
-            if (outCount == (int) out.size()) outCount = 0; // nobody is listening
-            outCount += sid.clock(pending, out.data() + outCount, (int) out.size() - outCount);
+            if (outCount == room) outCount = 0; // nobody is listening
+            reSID::cycle_count cycles = pending;
+            const int n = sid[0].clock(pending, &out[size_t(2 * outCount)], room - outCount, 2);
+            cycles -= pending; // the second SID runs the same cycles into the same n samples
+            sid[1].clock(cycles, &out[size_t(2 * outCount + 1)], n, 2);
+            outCount += n;
         }
     }
 
@@ -63,10 +69,14 @@ struct Machine::Impl {
         const uint16_t addr = M6502_GET_ADDR(pins);
         const bool read = (pins & M6502_RW) != 0;
         ++pending;
-        if (c64.io_mapped && (addr & 0xFC00) == 0xD400) { // SID, $D400-$D7FF: reSID
+        const int chip = !c64.io_mapped ? -1
+                       : (addr & 0xFC00) == 0xD400 ? 0  // $D400-$D7FF
+                       : (addr & 0xFFE0) == 0xDF00 ? 1  // $DF00-$DF1F, in I/O 2
+                       : -1;
+        if (chip >= 0) {
             syncSid();
-            if (read) { M6502_SET_DATA(pins, (uint8_t) sid.read(addr & 0x1F)); }
-            else sid.write(addr & 0x1F, M6502_GET_DATA(pins));
+            if (read) { M6502_SET_DATA(pins, (uint8_t) sid[chip].read(addr & 0x1F)); }
+            else { sid[chip].write(addr & 0x1F, M6502_GET_DATA(pins)); stereo |= chip == 1; }
         } else if (c64.io_mapped && (addr & 0xFF00) == 0xDE00) { // I/O 1: MIDI cartridge
             if (read && addr == 0xDE06) { M6502_SET_DATA(pins, acia.status()); }
             else if (read && addr == 0xDE07) { M6502_SET_DATA(pins, acia.rx); acia.full = false; }
@@ -111,12 +121,12 @@ Machine::~Machine() = default;
 
 void Machine::setSampleRate(double hz) {
     impl->sampleRate = hz;
-    impl->sid.set_sampling_parameters(clockHz, reSID::SAMPLE_RESAMPLE, hz);
+    for (auto& sid : impl->sid) sid.set_sampling_parameters(clockHz, reSID::SAMPLE_RESAMPLE, hz);
     impl->outCount = 0;
 }
 
 void Machine::setSidModel(bool mos8580) {
-    impl->sid.set_chip_model(mos8580 ? reSID::MOS8580 : reSID::MOS6581);
+    for (auto& sid : impl->sid) sid.set_chip_model(mos8580 ? reSID::MOS8580 : reSID::MOS6581);
 }
 
 void Machine::midiIn(const uint8_t* bytes, size_t n) {
@@ -128,15 +138,20 @@ void Machine::key(int c64Key, bool down) {
     else c64_key_up(&impl->c64, c64Key);
 }
 
-void Machine::render(float* dst, int n) {
+void Machine::render(float* left, float* right, int n) {
     auto& m = *impl;
     while (m.outCount < n) {
         const int cycles = int((n - m.outCount) * clockHz / m.sampleRate) + 1;
         for (int i = 0; i < cycles; ++i) m.tick();
         m.syncSid();
     }
-    for (int i = 0; i < n; ++i) dst[i] = m.out[size_t(i)] / 32768.0f;
-    std::memmove(m.out.data(), m.out.data() + n, size_t(m.outCount - n) * sizeof(short));
+    for (int i = 0; i < n; ++i) {
+        const float l = m.out[size_t(2 * i)] / 32768.0f;
+        const float r = m.stereo ? m.out[size_t(2 * i + 1)] / 32768.0f : l; // one SID: centre it
+        if (right != nullptr) { left[i] = l; right[i] = r; }
+        else left[i] = 0.5f * (l + r);
+    }
+    std::memmove(m.out.data(), m.out.data() + 2 * n, size_t(2 * (m.outCount - n)) * sizeof(short));
     m.outCount -= n;
     kbd_update(&m.c64.kbd, uint32_t(n * 1e6 / m.sampleRate));
 }

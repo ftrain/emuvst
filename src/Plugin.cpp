@@ -66,16 +66,17 @@ public:
             m.key(keyEvents[size_t(i)] & 0xFF, keyEvents[size_t(i)] & 0x100);
         });
 
-        float* out = buffer.getWritePointer(0);
+        float* left = buffer.getWritePointer(0);
+        float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
         int pos = 0;
         for (const auto meta : midi) { // run the C64 up to each event, then send it
             const int t = juce::jlimit(pos, n, meta.samplePosition);
-            if (t > pos) m.render(out + pos, t - pos);
+            if (t > pos) m.render(left + pos, right != nullptr ? right + pos : nullptr, t - pos);
             pos = t;
             m.midiIn(meta.data, size_t(meta.numBytes));
         }
-        if (n > pos) m.render(out + pos, n - pos);
-        for (int ch = 1; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);
+        if (n > pos) m.render(left + pos, right != nullptr ? right + pos : nullptr, n - pos);
+        for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear(ch, 0, n);
 
         const juce::SpinLock::ScopedTryLockType screenLock(screenMutex);
         if (screenLock.isLocked() && m.copyScreen(screen.data())) screenDirty = true;

@@ -13,7 +13,7 @@ comes from the emulated SID chip, and the plugin window shows the C64's screen.
 |---|---|---|
 | Plugin | [JUCE](https://juce.com) 9 | AGPLv3 or commercial |
 | C64 (6510, CIAs, VIC-II) | [floooh/chips](https://github.com/floooh/chips) `c64.h` | zlib |
-| SID chip | [reSID](https://github.com/libsidplayfp/resid) | GPLv2+ |
+| Two SID chips | [reSID](https://github.com/libsidplayfp/resid) | GPLv2+ |
 | MIDI cartridge | `src/Machine.cpp`: a 6850 ACIA wired like a Datel/Siel/JMS cartridge | MIT |
 
 The C64 software, downloaded when you build:
@@ -62,6 +62,10 @@ Windows, but those builds haven't been tried.
   F1/F2 or the cursor keys pick a parameter and F3/F4 change its value.
 - The menu at the top right picks the SID chip: the 6581 (original C64) or the
   8580 (later C64C). The SidSynth apps are tuned for the 8580.
+- There's a second SID at $DF00, where a SIDcart II stereo cartridge puts it.
+  The first SID plays on the left, the second on the right. Programs that only
+  use one SID play in the centre. Cynthcart uses both: by default it doubles
+  its voices across them for stereo, and its 6-voice mode gives each SID three.
 - The plugin saves the chosen app and SID model with your project, including
   the program itself if you loaded your own PRG.
 
@@ -73,11 +77,10 @@ receive queue at its exact sample position, and the cartridge passes the bytes
 on at MIDI's real 31250 baud, raising an IRQ for each one. The C64 program
 handles the interrupt, reads the byte and plays the SID. Switching apps boots
 a fresh C64 off the audio thread and swaps it in, so the old app keeps playing
-until the new one is ready. On the test machine the emulator used about 14% of
+until the new one is ready. On the test machine the emulator used about 18% of
 one CPU core.
 
-Not emulated: MIDI out, a second SID (Cynthcart's stereo mode), and the disk
-drive, so apps can't save or load files.
+Not emulated: MIDI out, and the disk drive, so apps can't save or load files.
 
 ## Licensing
 
