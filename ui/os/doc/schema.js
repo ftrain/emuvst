@@ -37,7 +37,7 @@ function build(M) {
   S.patch = obj({
     name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 5, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
     keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
-    width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0),
+    width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0), slop: num(0, 100, 15),
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 2), mod: arr(route, 0, 8),
   });

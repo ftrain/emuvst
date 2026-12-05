@@ -10,7 +10,7 @@ const St = window.S88State = {};
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
   // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT; sel: indexes into the pattern's notes
-  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0 },
+  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0 },
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0 },
   table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
@@ -25,6 +25,7 @@ const SHAPE = {
   keys: { held: {}, typed: {} }, // notes held: on the screen's keyboard (by key id) and from the computer's keys
   scrolls: {}, // lists' scroll positions, by list id
   tapeSel: null,
+  pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
   chords: { p: 0, sel: -1 }, // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
 };

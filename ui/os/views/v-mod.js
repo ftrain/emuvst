@@ -30,8 +30,7 @@ function draw(r) {
   const cs = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr'], 8), ph = 196;
   for (let k = 0; k < 2; ++k) lfo(pt, k, cs[k][0], c.y, cs[k][1], ph);
   const er = K.panel(cs[2][0], c.y, cs[2][1], ph, 'MOD ENVELOPE', { col: 'g3', icon: 'pMod' });
-  K.legacyPage = 'sound'; // the envelope editor is the SOUND page's (being redrawn)
-  try { V.envBox(pt.menv, 'md.env', er.x, er.y, er.w, er.h - 4, 't3'); } finally { K.legacyPage = null; }
+  V.envBox(pt.menv, 'md.env', er.x, er.y, er.w, er.h - 4, 't3', 'menv');
   matrix(pt, c.x + 6, c.y + ph + 10, c.w - 12, c.h - ph - 16);
 }
 function lfo(pt, k, x, y, w, h) {

@@ -116,7 +116,7 @@ module.exports = (H, assert) => {
     U.roll.view = 0;
     assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
     // the pages still being redrawn are counted, so their conversion shows
-    console.log('     (pages not yet converted: ' + K.legacy.size + ' regions on SOUND, TABLE and BAND)');
+    assert.strictEqual(K.legacy.size, 0, 'every page is converted: no legacy region (' + [...K.legacy].slice(0, 5) + ')');
   };
   T['state: one store, every field its declared kind; the old module state is gone'] = async () => {
     assert.deepStrictEqual(St.check(), []);

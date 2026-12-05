@@ -85,7 +85,7 @@ C.defs('perform', [
   { id: 'perform.master', label: 'A MASTER FADER', noIcon: 'a fader', when: (c, a) => MASTER.some(m => m.k === a.k), tip: (c, a) => (MASTER.find(m => m.k === a.k) || MASTER[0]).name + ': drag (smoothed); double-click resets',
     gen: (c, r) => ({ k: MASTER[rnd(r, 4)].k, value: rnd(r, 101), final: true }), run: (c, a) => gesture(masterIndex(a.k), a.value, a.final, a.smooth, Object.assign({}, a, { record: 0 })) },
   // REMIX (it was STUTTER): a pad a mode; it runs its length (LATCH) or while held (HOLD), on the master or a track
-  { id: 'remix.pad', label: (c, a) => a.mode || 'REMIX', icon: (c, a) => (REMIX.find(m => m[0] === a.mode) || [])[1] || 'stutter', when: (c, a) => REMIX.some(m => m[0] === a.mode), on: (c, a) => RX().mode === a.mode,
+  { id: 'remix.pad', label: (c, a) => a.mode || 'REMIX', icon: (c, a) => G.remixIcon ? G.remixIcon(a.mode) : (REMIX.find(m => m[0] === a.mode) || [])[1] || 'stutter', when: (c, a) => REMIX.some(m => m[0] === a.mode), on: (c, a) => RX().mode === a.mode,
     tip: (c, a) => ((REMIX.find(m => m[0] === a.mode) || [])[3] || '') + '. ' + (RX().hold ? 'Hold it' : 'Click: it runs ' + LENS[RX().len] + (RX().len < 2 ? ' of a bar' : ' bar' + (RX().len > 2 ? 's' : ''))), gen: (c, r) => ({ mode: REMIX[rnd(r, REMIX.length)][0], on: r() < 0.6 }),
     run: (c, a) => { const x = RX(); if (a.on === false || (!x.hold && x.mode === a.mode)) return remixStop(); remixStart(a.mode); } },
   { id: 'remix.len', label: 'REMIX LENGTH', short: 'LEN', noIcon: 'a choice', tip: 'How long a pad runs: a quarter of a bar to eight bars', get: () => RX().len, gen: (c, r) => ({ value: rnd(r, LENS.length) }), run: (c, a) => { RX().len = clamp(a.value | 0, 0, LENS.length - 1); } },
@@ -175,11 +175,11 @@ function master(x, y, w, h) {
 }
 // the REMIX panel: the mode pads, how long, HOLD or LATCH, on what, the mix, the seed, and where it is in its length
 function remix(x, y, w, h) {
-  const R = RX(), cols = 3, pw = Math.floor((w - (cols - 1) * 2) / cols), ph = 16;
+  const R = RX(), cols = 3, pw = Math.floor((w - (cols - 1) * 2) / cols), ph = 18;
   K.label('pf.rxt', x, y + 5, w, 'REMIX', 'ink', 'head');
   REMIX.forEach(([mode, icon, col], k) => {
     const px = x + (k % cols) * (pw + 2), py = y + 12 + Math.floor(k / cols) * (ph + 2);
-    K.button('pf.rx' + k, px, py, pw, ph, { cmd: 'remix.pad', args: { mode }, label: '', icon, col, ink: 'ink', acc: col, hold: R.hold ? on => C.exec('remix.pad', { mode, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode }) });
+    K.button('pf.rx' + k, px, py, pw, ph, { cmd: 'remix.pad', args: { mode }, label: '', icon: G.remixIcon ? G.remixIcon(mode) : icon, iconSize: 16, col, ink: 'ink', acc: col, hold: R.hold ? on => C.exec('remix.pad', { mode, on }) : null, click: R.hold ? null : () => C.exec('remix.pad', { mode }) });
   });
   let yy = y + 12 + Math.ceil(REMIX.length / cols) * (ph + 2) + 2;
   // where it is: the bar fills over its length

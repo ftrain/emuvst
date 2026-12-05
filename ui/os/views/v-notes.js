@@ -210,6 +210,7 @@ C.defs('notes', [
   { id: 'roll.zoom', label: 'ZOOM', noIcon: 'its label', short: (c, a) => (a.axis === 'y' ? (a.d < 0 ? '▼' : '▲') : (a.d < 0 ? '−' : '+')), when: (c, a) => a.axis === 'y' ? U.roll.zy + a.d >= 0 && U.roll.zy + a.d < ROWH.length : U.roll.zx + a.d >= 0 && U.roll.zx + a.d < ZX.length,
     tip: (c, a) => (a.axis === 'y' ? (a.d < 0 ? 'Shorter rows: more notes up and down' : 'Taller rows') : (a.d < 0 ? 'Zoom out: more steps' : 'Zoom in: wider steps')) + ' (or Cmd and the wheel, or a pinch)', gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { if (a.axis === 'y') U.roll.zy = clamp(U.roll.zy + a.d, 0, ROWH.length - 1); else { U.roll.zx = clamp(U.roll.zx + a.d, 0, ZX.length - 1); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, c.pat.len - Math.ceil(c.pat.len / ZX[U.roll.zx]))); } } },
+  { id: 'lane.zoom', label: 'TALLER LANES', noIcon: 'its label', short: (c, a) => a.d < 0 ? '▼' : '▲', when: (c, a) => (U.roll.lz | 0) + a.d >= 0 && (U.roll.lz | 0) + a.d <= 2, tip: (c, a) => a.d < 0 ? 'Shorter lanes: more room for the notes' : 'Taller lanes: finer values', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.roll.lz = clamp((U.roll.lz | 0) + a.d, 0, 2); } },
   { id: 'roll.scrollx', label: 'SCROLL THE STEPS', icon: 'right', when: () => U.roll.zx > 0, tip: 'Left and right (or shift and the wheel) along the pattern when zoomed in', gen: (c, r) => ({ by: rnd(r, 9) - 4 }), run: (c, a) => { U.roll.xs = clamp(U.roll.xs + a.by, 0, Math.max(0, c.pat.len - Math.ceil(c.pat.len / ZX[U.roll.zx]))); } },
   { id: 'sel.split', label: 'SPLIT', icon: 'steps', when: c => hasSel(c) && !c.drum, tip: 'Split each selected note in two (repeats)', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.splitNotes(c.s, c.t, c.p, idx, 2); } },
   { id: 'sel.join', label: 'JOIN', icon: 'link', when: c => sel(c).length > 1 && !c.drum, tip: 'Join selected notes of the same pitch that touch into one longer note', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.joinNotes(c.s, c.t, c.p, idx); } },
@@ -262,7 +263,7 @@ function draw(r) {
   const strip = mangleStrip(tr, p, c.x, ty + 26, c.w - 214);
   if (!drum) K.pick('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'track.follow', label: 'FOLLOW', opts: V.FOLLOWS.map((f, v) => ({ label: f, icon: v ? 'chord' : 'del', tip: V.FOLLOW_TIP[v] })), get: () => Math.max(0, V.FOLLOWS.indexOf(tr.follow || 'DEGREE')), set: v => C.exec('track.follow', { t: U.track, value: v }), tip: C.tipOf('track.follow', { t: U.track }), short: v => ['OFF', 'DEG', 'SEMI', 'TONES'][v], menuW: 150 });
   const vis = Math.max(1, Math.ceil(p.len / ZX[U.roll.zx])); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, p.len - vis));
-  const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = 116, gh = c.h - (gy - c.y) - lowerH - 6, xs = U.roll.xs;
+  const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = [116, 156, 206][U.roll.lz] || 116, gh = c.h - (gy - c.y) - lowerH - 6, xs = U.roll.xs;
   if (drum) drumGrid(tr, p, gx, gy, gw, gh, xs, vis);
   else if (mono && U.roll.view === 1) stepView(tr, p, gx, gy, gw, gh, xs, vis);
   else roll(tr, p, gx, gy, gw, gh, xs, vis);
@@ -570,6 +571,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   K.button('lane.t-1', f.take(70), y0, 70, 18, { cmd: 'lane.tab', args: { j: -1 }, font: 'small' });
   p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, font: 'small', face: l.on === 0 ? 'g9' : null }); });
   K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => laneDsts(C.ctx()).map(dst => ({ cmd: 'lane.add', args: { dst } })) });
+  K.button('lane.zo', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: -1 } }); K.button('lane.zi', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: 1 } });
   // the tools for the tab
   const y1 = y0 + 21, g = K.flow(x0, y1, 3), A = { j };
   if (j >= 0) {
@@ -580,6 +582,10 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   [0, 1].forEach(v => K.button('lane.tool' + v, g.take(40), y1, 40, 18, { cmd: 'lane.tool', args: { v }, font: 'small', icon: null }));
   for (const k of ['ramp', 'smooth', 'invert', 'randomize', 'humanize', 'clear']) { if (j < 0 && (k === 'ramp' || k === 'smooth' || k === 'invert')) continue; const bw = Math.ceil(G.tw(C.get('lane.' + k).short || '', 'small')) + 12; K.button('lane.' + k, g.take(bw), y1, bw, 18, { cmd: 'lane.' + k, args: k === 'randomize' || k === 'humanize' ? Object.assign({ seed: 1 + Math.floor(K.now()) % 997 }, A) : A, font: 'small', icon: null }); }
   if (j >= 0) K.button('lane.del', g.take(22), y1, 22, 18, { cmd: 'lane.remove', args: A, label: '' });
+  // the 303 workflow: glide, when it glides, and the accent, beside the steps (on a MONO track)
+  if (V.mono() && !sideW) { const gf = K.flow(x0 + lw - 300, y1, 4); K.field('pat.glide', gf.take(104), y1, 104, 18, Object.assign(C.bind('patch.value', { key: 'glide' }), { label: 'GLIDE', min: 0, max: 1000, step: 5, def: 0, fmt: K.ms }));
+    K.pick('pat.gmode', gf.take(86), y1, 86, 18, Object.assign(C.bind('patch.value', { key: 'glideMode' }), { label: undefined, opts: D.GLIDE_MODES.map((s2, i) => ({ label: s2, icon: i === 2 ? 'slide' : 'smooth' })), min: 0, max: 2, def: 0, short: v => D.GLIDE_MODES[v].slice(0, 4) }));
+    K.field('pat.acc', gf.take(98), y1, 98, 18, Object.assign(C.bind('patch.value', { key: 'accent' }), { label: 'ACCENT', min: 0, max: 100, def: 50, fmt: K.pct })); }
   if (selIdx.length && j < 0) {
     const sf = K.flow(Math.max(g.x + 6, x0 + lw - 10 * 25), y0, 3);
     for (const [id, cmd] of [['sel.copy', 'sel.copy'], ['sel.cut', 'sel.cut'], ['sel.paste', 'sel.paste'], ['sel.dup', 'sel.dup'], ['sel.del', 'sel.delete'], ['sel.flip', 'sel.flip'], ['sel.rev', 'sel.reverse'], ['sel.q', 'sel.quantize'], ['sel.split', 'sel.split'], ['sel.join', 'sel.join']])

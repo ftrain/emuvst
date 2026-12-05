@@ -338,6 +338,38 @@ for (const [k, f] of Object.entries(FX)) I['fx:' + k] = { 16: f() };
 I['fx:OFF'] = I.T_OFF;
 G.fxIcon = name => 'fx:' + name;
 
+// ======================================================================= REMIX (PERFORM): 16 x 16, a thing each, told apart at a glance
+const RX = {
+  // a slice, repeated, each one shorter: the classic stutter
+  STUTTER: () => { const a = Art(16); [[0, 4, 12], [6, 3, 10], [11, 2, 8], [15, 1, 6]].forEach(([x, w2, h2]) => a.rect(x, 8 - h2 / 2, w2, h2, 'r')); a.outline(); return a.rows(); }, // a slice, again, each time shorter
+  // a tape reel winding down: the pitch falls away
+  SLOWDOWN: () => { const a = Art(16); a.curve(p => Math.sin(2 * Math.PI * (4 * p - 2.4 * p * p)), 0, 15, 7, 4, 'b', 1); a.outline(); a.rect(10, 14, 6, 1, 'U'); return a.rows(); }, // the wave's cycles stretch: it slows to a halt
+  // a tape reel winding up: the pitch climbs
+  'SPEED UP': () => { const a = Art(16); a.curve(p => Math.sin(2 * Math.PI * (1 * p + 2.4 * p * p)), 0, 15, 7, 4, 'o', 1); a.outline(); a.rect(0, 14, 6, 1, 'O'); return a.rows(); }, // the cycles crowd: it winds up
+  // two long beats where there were four: half time
+  'HALF TIME': () => { const a = Art(16); a.rect(1, 4, 6, 9, 'n').rect(9, 4, 6, 9, 'n'); a.outline(); a.rect(2, 5, 4, 1, 'J').rect(10, 5, 4, 1, 'J'); return a.rows(); },
+  // eight short beats where there were four: double time
+  'DOUBLE TIME': () => { const a = Art(16); for (let i = 0; i < 4; ++i) a.rect(1 + i * 4, 3, 2, 10, 'g'); a.outline(); for (let i = 0; i < 4; ++i) a.px(1 + i * 4, 4, 'W'); return a.rows(); },
+  // a wave with a big arrow back over it: reversed
+  REVERSE: () => { const a = Art(16); a.rect(1, 10, 14, 5, 'k'); a.outline(); a.curve(p => Math.sin(p * 2 * Math.PI), 2, 13, 12, 1.5, 'X'); a.rect(5, 3, 10, 3, 'v'); for (let j = 0; j < 4; ++j) a.rect(4 - j, 1 + j, 1, 7 - 2 * j, 'v'); a.outline(); return a.rows(); },
+  // two arrows crossing: the slices in another order
+  SHUFFLE: () => { const a = Art(16); a.line(0, 3, 11, 12, 'c', 2).line(0, 12, 11, 3, 'c', 2); for (const y of [3, 12]) for (let j = 0; j < 4; ++j) a.rect(11 + j, y - 3 + j, 1, 7 - 2 * j, 'c'); a.outline(); return a.rows(); }, // two arrows crossing
+  // a record, and the hand's back and forth
+  SCRATCH: () => { const a = Art(16); a.ell(7, 8, 7, 7, 'k'); a.outline(); a.ell(7, 8, 2.6, 2.6, 'R'); a.px(7, 8, 'W'); a.ring(7, 8, 5, 1, 'G'); a.line(11, 0, 15, 4, 'm', 2); return a.rows(); },
+  // a square wave: the sound let through, then shut out, in time
+  GATE: () => { const a = Art(16); a.rect(1, 3, 4, 10, 'y').rect(9, 3, 4, 10, 'y'); a.outline(); a.rect(5, 12, 4, 1, '#').rect(13, 12, 3, 1, '#'); return a.rows(); },
+  // a crescendo opening to the drop: rolls tightening
+  BUILD: () => { const a = Art(16); for (let x = 0; x < 13; ++x) { const hh = 1 + Math.round(x * 0.55); a.rect(x, 8 - hh, 1, 2 * hh, 'q'); } a.outline(); a.rect(14, 1, 2, 9, 'E').rect(14, 12, 2, 2, 'E'); return a.rows(); },
+  // a speaker sending out rings that grow faint
+  'ECHO OUT': () => { const a = Art(16); a.rect(0, 5, 3, 6, 'd'); for (let j = 0; j < 3; ++j) a.rect(3 + j, 4 - j, 1, 8 + 2 * j, 'd'); a.outline(); a.ring(5, 8, 6, 1, 'C', -0.9, 0.9); a.ring(5, 8, 8.5, 1, 'H', -0.8, 0.8); a.ring(5, 8, 11, 1, 'S', -0.7, 0.7); return a.rows(); },
+  // the low-pass falling: the curve drops, an arrow down
+  'FILTER DROP': () => { const a = Art(16); a.rect(0, 3, 6, 2, 'o'); a.curve(p => -p * p * 2, 5, 11, 4, 4, 'o', 2); a.outline(); a.rect(13, 2, 2, 9, 'U'); for (let j = 0; j < 3; ++j) a.rect(11 + j, 10 + j, 6 - 2 * j, 1, 'U'); return a.rows(); },
+  // a die, rolling: the engine picks
+  'AUTO REMIX': () => { const a = Art(16); a.rect(1, 3, 11, 11, 'w'); a.outline(); for (const [x, y] of [[3, 5], [9, 5], [6, 8], [3, 11], [9, 11]]) a.rect(x, y, 2, 2, 'K'); a.line(12, 1, 15, 4, 'g', 1).px(15, 2, 'g').px(14, 1, 'g'); return a.rows(); },
+};
+for (const [k, f] of Object.entries(RX)) I['rx:' + k] = { 16: f() };
+G.remixIcon = name => 'rx:' + name;
+
 
 // ======================================================================= drawing an icon
 const matCol = (bm, x, y, ch) => { // highlight, face or shade, by where the pixel sits in its material
