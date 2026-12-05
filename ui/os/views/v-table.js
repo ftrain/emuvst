@@ -506,7 +506,7 @@ function automorph(set, d, op, plays, x, y, w, h) {
     const yy = ly + (k + 1) * rowH, p = stagePoint(st, d), name = st.x != null ? 'X' + p[0].toFixed(1) + ' Y' + p[1].toFixed(1) + ' Z' + p[2].toFixed(1) : 'FRAME ' + ((st.to | 0) + 1);
     if (st.x != null && isCube(d)) { // a point in the cube: X, Y and Z to set by hand
       K.label('tb.sn' + k, r.x, yy + 9, 12, String(k + 1), 'ink', 'small');
-      ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.sp' + k + key, r.x + 10 + axis * 38, yy, 37, 18, { cmd: 'morph.point', get: () => st[key] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.point', { k, axis }) }));
+      ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.sp' + k + key, r.x + 10 + axis * 38, yy, 37, 18, { cmd: 'morph.point', get: () => st[key] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, bare: true, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.point', { k, axis }) + ' (drag up and down, or the wheel)' }));
     } else K.elide('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
     const tx0 = st.x != null && isCube(d) ? 125 : 100; // (a point's X Y Z take a little more room than a frame's name)
     if (st.sync) K.pick('tb.sst' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'How long this leg takes, in beats' });

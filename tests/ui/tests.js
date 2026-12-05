@@ -363,7 +363,9 @@ module.exports = (H, assert) => {
     H.click(cx, cy); const st = opNow().morph.stages[opNow().morph.stages.length - 1];
     assert.strictEqual(opNow().morph.stages.length, legs0 + 1, 'a leg'); assert(st.x != null && st.to == null && st.z === 64 && st.x > 0 && st.x < 127, 'to a point in the cube: ' + JSON.stringify(st));
     const k = opNow().morph.stages.length - 1; H.frames(1); assert(H.hit('tb.sp' + k + 'y'), 'its Y, to set by hand');
-    C.exec('morph.point', { k, axis: 1, value: 100 }); assert.strictEqual(opNow().morph.stages[k].y, 100); V.undo(); assert.strictEqual(opNow().morph.stages[k].y, st.y);
+    C.exec('morph.point', { k, axis: 1, value: 100 }); assert.strictEqual(opNow().morph.stages[k].y, 100);
+    K.lint.clear(); C.exec('morph.point', { k, axis: 0, value: 127 }); H.frames(1); const f = H.hit('tb.sp' + k + 'x');
+    assert(H.texts.some(t => t.s === '127' && t.x >= f.x && t.x < f.x + f.w), 'X 127, shown whole'); assert.deepStrictEqual([...K.lint.keys()].filter(x => /^tb\.sp/.test(x)), [], 'not cut short'); V.undo(); V.undo(); assert.strictEqual(opNow().morph.stages[k].y, st.y);
     V.undo(); assert(!M.song.tables[n] || M.song.tables.length <= n + 1, 'the cube is an undo step'); V.redo();
     H.clickId('tb.aim');
   };

@@ -248,10 +248,13 @@ K.field = (id, x, y, w, h, o) => {
   const bx = x + lw, bw = w - lw, v = o.get(), hv = K.isHover(id) || K.isDrag(id), act = K.isDrag(id) && K.drag.moved;
   K.sunken(bx, y, bw, h, act ? (o.col || 'select') : hv ? 'white' : 'paper');
   const s = o.fmt ? o.fmt(v) : String(v);
-  K.label(id, bx + 4, y + h / 2, bw - 15, s, act ? 'white' : 'ink');
-  const ax = bx + bw - 9, my = y + h / 2;
-  G.fill(ax + 2, my - 5, 1, 1, 'g4'); G.fill(ax + 1, my - 4, 3, 1, 'g4'); G.fill(ax, my - 3, 5, 1, 'g4');
-  G.fill(ax, my + 2, 5, 1, 'g4'); G.fill(ax + 1, my + 3, 3, 1, 'g4'); G.fill(ax + 2, my + 4, 1, 1, 'g4');
+  // o.bare: no arrows (a narrow field: the value takes the room; drag and the wheel still work)
+  K.label(id, bx + (o.bare ? 3 : 4), y + h / 2, bw - (o.bare ? 6 : 15), s, act ? 'white' : 'ink', 'ui', o.bare ? 'center' : 'left');
+  const ax = o.bare ? bx + bw + 100 : bx + bw - 9, my = y + h / 2;
+  if (!o.bare) {
+    G.fill(ax + 2, my - 5, 1, 1, 'g4'); G.fill(ax + 1, my - 4, 3, 1, 'g4'); G.fill(ax, my - 3, 5, 1, 'g4');
+    G.fill(ax, my + 2, 5, 1, 'g4'); G.fill(ax + 1, my + 3, 3, 1, 'g4'); G.fill(ax + 2, my + 4, 1, 1, 'g4');
+  }
   const step = o.step || 1, range = o.max - o.min;
   const set = nv => { nv = clamp(Math.round(nv / step) * step, o.min, o.max); if (nv !== o.get()) o.set(nv); };
   return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'field', get: o.get, cmd: o.cmd,
