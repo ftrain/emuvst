@@ -84,7 +84,8 @@ add_test(NAME smoketest COMMAND smoketest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # The engine is plain C++17 with no JUCE, so it can run headless (and in WebAssembly).
 add_library(s88_engine STATIC
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
-  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp)
+  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
+  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp)
 target_compile_features(s88_engine PUBLIC cxx_std_17)
 if(MSVC)
   target_compile_options(s88_engine PRIVATE /W4)
@@ -96,6 +97,12 @@ add_executable(s88test tests/s88test.cpp)
 target_link_libraries(s88test PRIVATE s88_engine)
 target_compile_definitions(s88test PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88test COMMAND s88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
+add_executable(s88sound tests/s88sound.cpp)
+target_link_libraries(s88sound PRIVATE s88_engine)
+target_compile_definitions(s88sound PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88sound COMMAND s88sound WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The plugin: the engine, MIDI from the host, host sync, nine stereo outputs, and the
 # screen (everything in ui/, served from BinaryData to a WebBrowserComponent).

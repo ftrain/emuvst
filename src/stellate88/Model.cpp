@@ -9,258 +9,29 @@ namespace s88 {
 
 const float RATIOS[20] = { 0.25f, 0.5f, 0.75f, 1, 1.5f, 2, 2.5f, 3, 3.5f, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16 };
 
-// mods[i]: the operators modulating operator i; out: the ones you hear
-const Algo ALGOS[8] = {
-    { "STACK",         { {}, { 0 }, { 1 }, { 2 } },    { 0, 1, 1, 1 }, { false, false, false, true } },
-    { "TWO INTO TWO",  { {}, {}, { 0, 1 }, { 2 } },    { 0, 0, 2, 1 }, { false, false, false, true } },
-    { "TWO PAIRS",     { {}, { 0 }, {}, { 2 } },       { 0, 1, 0, 1 }, { false, true, false, true } },
-    { "THREE AND ONE", { {}, { 0 }, { 1 }, {} },       { 0, 1, 1, 0 }, { false, false, true, true } },
-    { "ONE TO THREE",  { {}, { 0 }, { 0 }, { 0 } },    { 0, 1, 1, 1 }, { false, true, true, true } },
-    { "PAIR AND TWO",  { {}, { 0 }, {}, {} },          { 0, 1, 0, 0 }, { false, true, true, true } },
-    { "Y",             { {}, { 0 }, {}, { 1, 2 } },    { 0, 1, 0, 2 }, { false, false, false, true } },
-    { "LAYER",         { {}, {}, {}, {} },             { 0, 0, 0, 0 }, { true, true, true, true } },
+// mods[i]: the operators modulating operator i; out: the ones you hear; ring: multiplies instead of modulating
+// (FEEDBACK LOOP's A reads D's previous sample, since D is computed after it)
+const Algo ALGOS[numAlgos] = {
+    { "STACK",             { {}, { 0 }, { 1 }, { 2 } },    { 0, 1, 1, 1 }, { false, false, false, true }, {} },
+    { "TWO INTO TWO",      { {}, {}, { 0, 1 }, { 2 } },    { 0, 0, 2, 1 }, { false, false, false, true }, {} },
+    { "TWO PAIRS",         { {}, { 0 }, {}, { 2 } },       { 0, 1, 0, 1 }, { false, true, false, true }, {} },
+    { "THREE AND ONE",     { {}, { 0 }, { 1 }, {} },       { 0, 1, 1, 0 }, { false, false, true, true }, {} },
+    { "ONE TO THREE",      { {}, { 0 }, { 0 }, { 0 } },    { 0, 1, 1, 1 }, { false, true, true, true }, {} },
+    { "PAIR AND TWO",      { {}, { 0 }, {}, {} },          { 0, 1, 0, 0 }, { false, true, true, true }, {} },
+    { "Y",                 { {}, { 0 }, {}, { 1, 2 } },    { 0, 1, 0, 2 }, { false, false, false, true }, {} },
+    { "RING",              { {}, { 0 }, {}, { 2 } },       { 0, 1, 0, 1 }, { false, true, false, true }, { false, true, false, true } },
+    { "FEEDBACK LOOP",     { { 3 }, { 0 }, { 1 }, { 2 } }, { 1, 1, 1, 1 }, { false, false, false, true }, {} },
+    { "THREE TO ONE",      { {}, {}, {}, { 0, 1, 2 } },    { 0, 0, 0, 3 }, { false, false, false, true }, {} },
+    { "CHAIN AND CARRIER", { {}, { 0 }, { 1 }, {} },       { 0, 1, 1, 0 }, { false, false, true, true }, {} },
+    { "LAYER",             { {}, {}, {}, {} },             { 0, 0, 0, 0 }, { true, true, true, true }, {} },
 };
 
 const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 0.75 };
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE" };
-const char* const OP_TYPE_NAMES[4] = { "OFF", "OSC", "SAMPLE", "VOICE" };
+const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
 
-// ------------------------------------------------------------------ wavetables
-namespace {
-struct Tables {
-    float t[24][256];
-    Tables() {
-        for (int k = 0; k < 16; ++k) { // ROM: 8 saws then 8 squares, 2^k harmonics each
-            const int n = 1 << (k & 7);
-            const bool odd = k >= 8;
-            double peak = 0, v[256];
-            for (int i = 0; i < 256; ++i) {
-                double s = 0;
-                for (int h = 1, c = 0; c < n && h < 128; h += odd ? 2 : 1, ++c) s += std::sin(2 * PI * h * i / 256) / h;
-                v[i] = s;
-                peak = std::max(peak, std::fabs(s));
-            }
-            for (int i = 0; i < 256; ++i) t[k][i] = float(v[i] / peak);
-        }
-        for (int k = 0; k < 8; ++k) { // RAM: drawn tables, a morphing set to start
-            double v[256], pk = 0;
-            for (int i = 0; i < 256; ++i) {
-                const double w = 2 * PI * i / 256;
-                const double sq = std::sin(w * k);
-                v[i] = std::sin(w + std::sin(w * (1 + k * 0.5)) * k * 0.35) * (1 - k * 0.04) + (k > 4 ? 0.2 * (sq > 0 ? 1 : sq < 0 ? -1 : 0) : 0);
-                pk = std::max(pk, std::fabs(v[i]));
-            }
-            for (int i = 0; i < 256; ++i) t[16 + k][i] = float(v[i] / pk);
-        }
-    }
-};
-const Tables& tables() { static const Tables t; return t; }
-} // namespace
-
-const float* table(int i) { return tables().t[std::clamp(i, 0, 23)]; }
-
-float tableAt(int wave, float pos, int ix) {
-    const int b = (wave - W_TABLE_SAW) * 8;
-    const float p = clampf(pos, 0, 127) / 127 * 7;
-    const int t0 = int(p);
-    const float fr = p - float(t0);
-    const auto& T = tables().t;
-    const float a = T[b + t0][ix & 255], c = T[b + std::min(7, t0 + 1)][ix & 255];
-    return a + (c - a) * fr;
-}
-
-// ------------------------------------------------------------------ speech
-namespace {
-Seg mk(const char* k, float f1, float f2, float f3, float av, float an, float fn, float dur, char kind) {
-    Seg s;
-    std::snprintf(s.k, sizeof s.k, "%s", k);
-    s.f1 = f1; s.f2 = f2; s.f3 = f3; s.av = av; s.an = an; s.fn = fn; s.dur = dur; s.kind = kind;
-    return s;
-}
-const std::map<std::string, Seg>& PH() {
-    static const std::map<std::string, Seg> m = [] {
-        std::map<std::string, Seg> p;
-        auto ph = [&](const char* k, float f1, float f2, float f3, float av, float an, float fn, float dur, char kind) { p[k] = mk(k, f1, f2, f3, av, an, fn, dur, kind); };
-        ph("IY", 270, 2290, 3010, 1, 0, 0, 150, 'V'); ph("IH", 390, 1990, 2550, 1, 0, 0, 110, 'V'); ph("EH", 530, 1840, 2480, 1, 0, 0, 120, 'V');
-        ph("AE", 660, 1720, 2410, 1, 0, 0, 150, 'V'); ph("AA", 730, 1090, 2440, 1, 0, 0, 150, 'V'); ph("AO", 570, 840, 2410, 1, 0, 0, 150, 'V');
-        ph("UH", 440, 1020, 2240, 1, 0, 0, 110, 'V'); ph("UW", 300, 870, 2240, 1, 0, 0, 150, 'V'); ph("AH", 640, 1190, 2390, 1, 0, 0, 110, 'V');
-        ph("ER", 490, 1350, 1690, 1, 0, 0, 150, 'V'); ph("AX", 500, 1500, 2500, 1, 0, 0, 70, 'V'); ph("OW", 500, 900, 2300, 1, 0, 0, 130, 'V');
-        ph("W", 300, 610, 2200, 0.7f, 0, 0, 70, 'S'); ph("Y", 280, 2250, 3000, 0.7f, 0, 0, 70, 'S'); ph("R", 310, 1060, 1380, 0.7f, 0, 0, 70, 'S'); ph("L", 360, 1050, 2800, 0.7f, 0, 0, 70, 'S');
-        ph("M", 480, 1270, 2130, 0.45f, 0, 0, 80, 'N'); ph("N", 480, 1340, 2470, 0.45f, 0, 0, 80, 'N'); ph("NG", 480, 2000, 2900, 0.45f, 0, 0, 80, 'N');
-        ph("F", 0, 0, 0, 0, 0.25f, 7000, 100, 'F'); ph("TH", 0, 0, 0, 0, 0.2f, 6000, 100, 'F'); ph("S", 0, 0, 0, 0, 0.6f, 6000, 110, 'F');
-        ph("SH", 0, 0, 0, 0, 0.6f, 2800, 110, 'F'); ph("H", 0, 0, 0, 0, 0.35f, -1, 70, 'F');
-        ph("V", 0, 0, 0, 0.4f, 0.2f, 7000, 80, 'F'); ph("DH", 0, 0, 0, 0.4f, 0.15f, 6000, 60, 'F'); ph("Z", 0, 0, 0, 0.4f, 0.45f, 6000, 90, 'F'); ph("ZH", 0, 0, 0, 0.4f, 0.45f, 2800, 90, 'F');
-        ph("_", 0, 0, 0, 0, 0, 0, 90, 'P');
-        return p;
-    }();
-    return m;
-}
-
-const std::map<std::string, std::string>& DICT() {
-    static const std::map<std::string, std::string> d = {
-        { "the", "DH AX" }, { "a", "AX" }, { "i", "AY" }, { "you", "Y UW" }, { "to", "T UW" }, { "do", "D UW" }, { "of", "AX V" }, { "is", "IH Z" }, { "was", "W AA Z" },
-        { "one", "W AH N" }, { "two", "T UW" }, { "hello", "H EH L OH" }, { "world", "W ER L D" }, { "love", "L AH V" }, { "my", "M AY" },
-        { "computer", "K AX M P Y UW T ER" }, { "sound", "S AW N D" }, { "music", "M Y UW Z IH K" }, { "multi", "M AH L T IY" }, { "eighty", "EY T IY" },
-        { "six", "S IH K S" }, { "we", "W IY" }, { "are", "AA R" }, { "what", "W AH T" }, { "your", "Y AO R" }, { "heart", "H AA R T" }, { "machine", "M AX SH IY N" },
-        { "says", "S EH Z" }, { "said", "S EH D" }, { "nineteen", "N AY N T IY N" }, { "water", "W AO T ER" }, { "there", "DH EH R" }, { "their", "DH EH R" },
-        { "here", "H IY R" }, { "come", "K AH M" }, { "some", "S AH M" }, { "voice", "V OY S" }, { "night", "N AY T" }, { "light", "L AY T" }, { "eye", "AY" },
-        { "eyes", "AY Z" }, { "fire", "F AY ER" }, { "rain", "R EY N" }, { "and", "AE N D" }, { "be", "B IY" }, { "me", "M IY" }, { "he", "H IY" }, { "she", "SH IY" },
-        { "no", "N OH" }, { "go", "G OH" }, { "so", "S OH" }, { "oh", "OH" }, { "ah", "AA" }, { "ooh", "UW" }, { "la", "L AA" }, { "dream", "D R IY M" },
-        { "home", "H OH M" }, { "shadow", "SH AE D OH" }, { "drum", "D R AH M" }, { "drums", "D R AH M Z" }, { "rhythm", "R IH DH AX M" }, { "from", "F R AH M" },
-        { "river", "R IH V ER" }, { "listen", "L IH S AX N" },
-    };
-    return d;
-}
-
-void splitInto(std::vector<std::string>& out, const std::string& s) {
-    size_t i = 0;
-    while (i < s.size()) {
-        while (i < s.size() && std::isspace((unsigned char)s[i])) ++i;
-        size_t j = i;
-        while (j < s.size() && !std::isspace((unsigned char)s[j])) ++j;
-        if (j > i) out.push_back(s.substr(i, j - i));
-        i = j;
-    }
-}
-
-bool isVowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; }
-
-const char* consonant(char c) {
-    switch (c) {
-    case 'a': return "AE"; case 'e': return "EH"; case 'i': return "IH"; case 'o': return "AA"; case 'u': return "AH";
-    case 'b': return "B"; case 'd': return "D"; case 'f': return "F"; case 'g': return "G"; case 'h': return "H"; case 'j': return "J";
-    case 'k': return "K"; case 'l': return "L"; case 'm': return "M"; case 'n': return "N"; case 'p': return "P"; case 'q': return "K";
-    case 'r': return "R"; case 's': return "S"; case 't': return "T"; case 'v': return "V"; case 'w': return "W"; case 'z': return "Z";
-    default: return nullptr;
-    }
-}
-
-// letter-to-sound rules, as engine.js's letters()
-std::vector<std::string> letters(const std::string& w, bool beforeE = false) {
-    static const std::pair<const char*, const char*> rules[] = {
-        { "tion", "SH AX N" }, { "igh", "AY" }, { "ch", "CH" }, { "sh", "SH" }, { "th", "TH" }, { "ph", "F" }, { "ng", "NG" }, { "ck", "K" }, { "qu", "K W" },
-        { "wh", "W" }, { "ee", "IY" }, { "ea", "IY" }, { "oo", "UW" }, { "ou", "AW" }, { "ow", "OH" }, { "oi", "OY" }, { "oy", "OY" }, { "ai", "EY" }, { "ay", "EY" },
-        { "er", "ER" }, { "ir", "ER" }, { "ur", "ER" }, { "ar", "AA R" }, { "or", "AO R" },
-    };
-    std::vector<std::string> out;
-    size_t i = 0;
-    const size_t L = w.size();
-    while (i < L) {
-        const char c = w[i], n = i + 1 < L ? w[i + 1] : 0;
-        const bool magic = isVowel(c) && n != 0 && !isVowel(n) && i + 2 < L && w[i + 2] == 'e' && i + 3 == L;
-        bool matched = false;
-        for (const auto& r : rules) {
-            const size_t rl = std::strlen(r.first);
-            if (w.compare(i, rl, r.first) == 0) {
-                splitInto(out, r.second);
-                i += rl;
-                matched = true;
-                break;
-            }
-        }
-        if (matched) continue;
-        if (magic) {
-            static const std::map<char, const char*> longV = { { 'a', "EY" }, { 'e', "IY" }, { 'i', "AY" }, { 'o', "OH" }, { 'u', "UW" } };
-            out.push_back(longV.at(c));
-            for (auto& p : letters(std::string(1, n), true)) out.push_back(p);
-            i += 3;
-            continue;
-        }
-        if (c == 'e' && i == L - 1 && i > 1) { ++i; continue; }
-        if (c == 'y') { out.push_back(i == 0 ? "Y" : (L <= 3 ? "AY" : "IY")); ++i; continue; }
-        if (c == 'c') {
-            // engine.js reads a final c as S (''.includes quirk); a c before a magic e is soft, otherwise hard
-            const bool soft = n == 'e' || n == 'i' || n == 'y' || (n == 0 && beforeE);
-            out.push_back(soft ? "S" : "K");
-            ++i;
-            continue;
-        }
-        if (c == 'x') { out.push_back("K"); out.push_back("S"); ++i; continue; }
-        const char* m = consonant(c);
-        if (m != nullptr && !(!out.empty() && out.back() == m && !isVowel(c))) out.push_back(m);
-        ++i;
-    }
-    return out;
-}
-
-void expand(const std::string& code, std::vector<Seg>& out) {
-    const auto& ph = PH();
-    struct Stop { const char* k; float fn; bool voiced; };
-    static const Stop stops[] = { { "P", 900, false }, { "B", 900, true }, { "T", 4500, false }, { "D", 4500, true }, { "K", 2000, false }, { "G", 2000, true } };
-    for (const auto& s : stops) {
-        if (code != s.k) continue;
-        Seg a = ph.at("_");
-        std::snprintf(a.k, sizeof a.k, "%s", s.k);
-        a.dur = 45;
-        out.push_back(a);
-        out.push_back(mk(s.k, 0, 0, 0, 0, 0.55f, s.fn, 14, 'B'));
-        out.push_back(s.voiced ? mk(s.k, 0, 0, 0, 0.5f, 0, 0, 20, 'B') : mk(s.k, 0, 0, 0, 0, 0.3f, -1, 35, 'B'));
-        return;
-    }
-    if (code == "CH" || code == "J") {
-        std::vector<Seg> st;
-        expand(code == "CH" ? "T" : "D", st);
-        out.push_back(st[0]);
-        out.push_back(st[1]);
-        Seg f = ph.at(code == "CH" ? "SH" : "ZH");
-        std::snprintf(f.k, sizeof f.k, "%s", code.c_str());
-        f.dur = code == "CH" ? 70.f : 60.f;
-        out.push_back(f);
-        return;
-    }
-    static const std::map<std::string, std::pair<const char*, const char*>> di = {
-        { "AY", { "AA", "IY" } }, { "EY", { "EH", "IY" } }, { "AW", { "AA", "UW" } }, { "OY", { "AO", "IY" } }, { "OH", { "OW", "UW" } },
-    };
-    auto d = di.find(code);
-    if (d != di.end()) {
-        Seg a = ph.at(d->second.first), b = ph.at(d->second.second);
-        std::snprintf(a.k, sizeof a.k, "%s", code.c_str());
-        std::snprintf(b.k, sizeof b.k, "%s", code.c_str());
-        b.kind = 'G';
-        b.dur = 85;
-        out.push_back(a);
-        out.push_back(b);
-        return;
-    }
-    auto p = ph.find(code);
-    if (p != ph.end()) out.push_back(p->second);
-}
-} // namespace
-
-const char* const VOWEL_ARC[5] = { "IY", "EH", "AA", "AO", "UW" };
-
-bool phoneme(const std::string& k, Seg& out) {
-    auto p = PH().find(k);
-    if (p == PH().end()) return false;
-    out = p->second;
-    return true;
-}
-
-std::vector<std::string> wordPhonemes(const std::string& word) {
-    std::string w;
-    for (char c : word) {
-        const char l = char(std::tolower((unsigned char)c));
-        if ((l >= 'a' && l <= 'z') || l == '\'') w += l;
-    }
-    if (w.empty()) return {};
-    auto d = DICT().find(w);
-    if (d != DICT().end()) { std::vector<std::string> out; splitInto(out, d->second); return out; }
-    return letters(w);
-}
-
-std::vector<Seg> wordSegments(const std::string& word) {
-    std::vector<Seg> out;
-    for (const auto& p : wordPhonemes(word)) expand(p, out);
-    return out;
-}
-
-std::vector<std::string> lyricWords(const std::string& s) {
-    std::vector<std::string> out;
-    splitInto(out, s);
-    return out;
-}
 
 // ------------------------------------------------------------------ song from JSON
 namespace {
@@ -274,16 +45,42 @@ Env envFrom(const Json& j, Env d) {
 
 int opType(const Json& j) {
     const std::string t = j.str("OFF");
-    for (int i = 0; i < 4; ++i) if (t == OP_TYPE_NAMES[i]) return i;
+    for (int i = 0; i < OP_TYPE_COUNT; ++i) if (t == OP_TYPE_NAMES[i]) return i;
     return OP_OFF;
 }
 
-Op opFrom(const Json& j) {
+Op::Morph morphFrom(const Json& j) {
+    Op::Morph m;
+    if (!j.isObject()) return m;
+    m.on = inum(j, "on", 0);
+    m.from = clampf(num(j, "from", 0), 0, 7);
+    m.loop = std::clamp(inum(j, "loop", 0), 0, 3);
+    for (const auto& st : j["stages"].items()) {
+        if (m.n >= int(m.st.size()) || !st.isObject()) continue;
+        Op::Stage& g = m.st[size_t(m.n++)];
+        g.to = clampf(num(st, "to", 0), 0, 7);
+        g.time = clampf(num(st, "time", 400), 0, 60000);
+        g.sync = std::clamp(inum(st, "sync", 0), 0, 12);
+    }
+    return m;
+}
+
+// version 1: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
+Op opFrom(const Json& j, int version) {
     Op o;
     if (!j.isObject()) return o;
-    o.type = opType(j["type"]);
-    o.wave = std::clamp(inum(j, "wave", 0), 0, 10);
-    o.pos = num(j, "pos", 0);
+    int type = opType(j["type"]);
+    int wave = inum(j, "wave", 0);
+    if (type == OP_OSC && wave >= 8 && wave <= 10) {
+        static const char* const names[3] = { "SAW", "SQUARE", "DRAWN" };
+        type = OP_TABLE;
+        o.table = names[wave - 8];
+        wave = 0;
+    }
+    applyTypeDefaults(o, type);
+    const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : 1;
+    o.wave = std::clamp(wave, 0, waves - 1);
+    o.pos = num(j, "pos", o.pos);
     o.ratio = std::clamp(inum(j, "ratio", 3), 0, 19);
     o.fine = num(j, "fine", 0);
     o.fixed = inum(j, "fixed", 0);
@@ -295,17 +92,26 @@ Op opFrom(const Json& j) {
     o.pan = num(j, "pan", 0);
     o.pw = num(j, "pw", 50);
     o.bend = num(j, "bend", 0);
-    o.sample = std::max(0, inum(j, "sample", 0));
+    if (j["sample"].isString()) o.sampleName = j["sample"].str(); // a library group, by name
+    else o.sample = std::max(0, inum(j, "sample", 0));           // version 1: an index
     o.rrMode = std::clamp(inum(j, "rrMode", 1), 0, 3);
     o.slice = inum(j, "slice", -1);
     o.start = num(j, "start", 0);
     o.rev = inum(j, "rev", 0);
-    o.keytrack = inum(j, "keytrack", 1);
+    o.keytrack = inum(j, "keytrack", o.keytrack);
     o.vel = num(j, "vel", 50);
     o.vowel = num(j, "vowel", 0);
     o.cons = num(j, "cons", 100);
     o.breath = num(j, "breath", 0);
     o.env = envFrom(j["env"], Env {});
+    if (j["table"].isString() && !j["table"].str().empty()) o.table = j["table"].str();
+    o.morph = morphFrom(j["morph"]);
+    o.damp = clampf(num(j, "damp", o.damp), 0, 100);
+    o.snap = clampf(num(j, "snap", o.snap), 0, 100);
+    o.choir = std::clamp(inum(j, "choir", version < 2 && type == OP_VOICE ? std::min(4, o.unison) : o.choir), 1, 4);
+    o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
+    o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
+    if (version < 2 && type == OP_VOICE) o.unison = 1;
     return o;
 }
 
@@ -332,6 +138,7 @@ NoteEv noteFrom(const Json& j) {
         n.s = inum(j, "s", 0); n.n = inum(j, "n", 60); n.l = std::max(1, inum(j, "l", 1)); n.v = inum(j, "v", 100);
         n.p = inum(j, "p", 100); n.c = inum(j, "c", 0); n.r = std::max(1, inum(j, "r", 1)); n.o = num(j, "o", 0);
     }
+    if (j.isObject()) { n.g = inum(j, "g", 0) ? 1 : 0; n.a = inum(j, "a", 0) ? 1 : 0; }
     n.v = std::clamp(n.v, 1, 127);
     n.r = std::clamp(n.r, 1, 16);
     n.o = clampf(n.o, -50, 50);
@@ -370,25 +177,41 @@ void prepareWords(Track& t) {
 }
 } // namespace
 
-Patch patchFromJson(const Json& j) {
+void applyTypeDefaults(Op& o, int type) {
+    o.type = type;
+    switch (type) {
+    case OP_PD: o.pos = 64; break;    // the DCW halfway
+    case OP_PLUCK: o.pos = 90; break; // brightness
+    case OP_DRUM: o.pos = 64; break;  // the circuit's own tone
+    default: break;
+    }
+}
+
+Patch patchFromJson(const Json& j, int version) {
     Patch p;
     if (j.isObject()) {
         p.name = j["name"].str("INIT");
-        p.algo = std::clamp(inum(j, "algo", 7), 0, 7);
+        int algo = inum(j, "algo", ALGO_LAYER);
+        if (version < 2 && algo == 7) algo = ALGO_LAYER; // version 1 had 8 algorithms, LAYER last
+        p.algo = std::clamp(algo, 0, numAlgos - 1);
         p.filter = std::clamp(inum(j, "filter", 1), 0, 5);
         p.cut = num(j, "cut", 110); p.res = num(j, "res", 10); p.drive = num(j, "drive", 0);
         p.grit = inum(j, "grit", 0);
         p.keytrack = num(j, "keytrack", 30); p.fenv = num(j, "fenv", 0);
         p.menv = envFrom(j["menv"], Env { 5, 300, 0, 300 });
-        p.glide = num(j, "glide", 0);
+        p.glide = std::max(0.f, num(j, "glide", 0));
+        p.glideMode = std::clamp(inum(j, "glideMode", GM_ALWAYS), 0, 2);
+        p.accent = clampf(num(j, "accent", 50), 0, 100);
         p.panMode = std::clamp(inum(j, "panMode", 0), 0, 3);
         p.width = num(j, "width", 30);
-        p.bits = std::clamp(inum(j, "bits", 12), 1, 12);
+        const int bits = inum(j, "bits", 16);
+        p.bits = std::clamp(version < 2 ? (bits >= 12 ? 16 : bits) : bits, 8, 16); // version 1: 12 bits was clean
+        p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
         p.crush = num(j, "crush", 0); p.age = num(j, "age", 0); p.level = num(j, "level", 90);
         p.note = inum(j, "note", 60); p.choke = inum(j, "choke", 0);
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
-        for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)]);
+        for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);
         for (int k = 0; k < 2; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
         for (int k = 0; k < 6; ++k) {
             const Json& r = j["mod"][size_t(k)];
@@ -398,8 +221,36 @@ Patch patchFromJson(const Json& j) {
         p.lfo[1] = lfoFrom(Json(), 1);
     }
     p.cost = 0;
-    for (const auto& o : p.ops) if (o.type != OP_OFF) p.cost += o.unison;
+    for (const auto& o : p.ops)
+        if (o.type != OP_OFF) p.cost += o.type == OP_VOICE ? o.choir : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : o.unison;
     return p;
+}
+
+void resolveTables(Song& s, const TableRom* rom) {
+    auto find = [&](const std::string& name) -> const WaveSet* {
+        for (const auto& t : s.tables) if (t.name == name && t.frames > 0) return &t;
+        if (rom != nullptr) {
+            if (const WaveSet* w = rom->find(name)) return w;
+            if (!rom->sets.empty()) return &rom->sets[0];
+        }
+        return nullptr;
+    };
+    for (auto& tr : s.tracks) {
+        for (auto& o : tr.patch.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+        for (auto& p : tr.kit) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+    }
+}
+
+const std::vector<int>& scaleSteps(const std::string& name) {
+    static const std::map<std::string, std::vector<int>> scales = {
+        { "MAJOR", { 0, 2, 4, 5, 7, 9, 11 } }, { "MINOR", { 0, 2, 3, 5, 7, 8, 10 } }, { "DORIAN", { 0, 2, 3, 5, 7, 9, 10 } },
+        { "PHRYGIAN", { 0, 1, 3, 5, 7, 8, 10 } }, { "LYDIAN", { 0, 2, 4, 6, 7, 9, 11 } }, { "MIXOLYDIAN", { 0, 2, 4, 5, 7, 9, 10 } },
+        { "HARMONIC MIN", { 0, 2, 3, 5, 7, 8, 11 } }, { "PENTA MAJOR", { 0, 2, 4, 7, 9 } }, { "PENTA MINOR", { 0, 3, 5, 7, 10 } },
+        { "BLUES", { 0, 3, 5, 6, 7, 10 } }, { "HIJAZ", { 0, 1, 4, 5, 7, 8, 10 } }, { "PELOG", { 0, 1, 3, 7, 8 } },
+        { "CHROMATIC", { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } },
+    };
+    auto it = scales.find(name);
+    return it != scales.end() ? it->second : scales.at("MAJOR");
 }
 
 int fxTypeIndex(const std::string& name) {
@@ -410,6 +261,7 @@ int fxTypeIndex(const std::string& name) {
 Song songFromJson(const Json& j) {
     Song s;
     s.name = j["name"].str("SONG");
+    const int version = j["v"].integer(1);
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;
@@ -422,9 +274,10 @@ Song songFromJson(const Json& j) {
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
         tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
-        tr.patch = patchFromJson(tj["patch"]);
+        tr.patch = patchFromJson(tj["patch"], version);
+        if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
         if (tj["kit"].isArray())
-            for (const auto& pj : tj["kit"].items()) tr.kit.push_back(patchFromJson(pj));
+            for (const auto& pj : tj["kit"].items()) tr.kit.push_back(patchFromJson(pj, version));
         while (tr.kit.size() < 8) { // a drum track without a kit plays its patch on every pad
             Patch p = tr.patch;
             p.note = 36 + int(tr.kit.size());
@@ -464,6 +317,10 @@ Song songFromJson(const Json& j) {
         fx.div = std::clamp(inum(f, "div", 0), 0, 5);
     }
     s.master = float(j["master"].num(85));
+    for (const auto& t : j["tables"].items()) {
+        WaveSet w = waveSetFromJson(t);
+        if (w.frames > 0) s.tables.push_back(std::move(w));
+    }
     return s;
 }
 

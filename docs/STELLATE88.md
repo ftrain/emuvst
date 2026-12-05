@@ -15,6 +15,7 @@ upgrades every part:
 | effects chip | DSP-86: 3 send slots | **DSP-88**: 3 send slots synced to the tempo, an insert per track (trance gate, chopper ...), a master stutter |
 | samples | 8-bit 32 kHz, 2 MB | 16-bit, up to 44.1 kHz, as much as the library holds |
 | screen | 680x400, 16 of 4,096 colours | **1024x640, 256 of 4,096 colours**, drawn crisp at any size (section 6) |
+| tracks | 8 (one ISD-86 each) | **1 to 16**, added and removed freely (one ISD-88 each) |
 | sequencer | patterns, scenes, a song arranger | the same, plus **mangles** (MIDI generators and rewriters per track), a song chord track, and the **Stellate band composer** |
 
 The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
@@ -30,7 +31,7 @@ song = {
   v: 2, name: 'RIVER', id: '<random id>',
   bpm, swing (50..75), swingDiv (8|16), key (0..11), scale (name from SCALES),
   master (0..100),
-  tracks: [8 tracks],
+  tracks: [1..16 tracks],   // Paul: "I need to be able to add and remove tracks"
   clips: [{t, bar, p, len}], loop: [startBar, endBar],
   scenes: [{name, pats: [8], on: [8], color}],
   fx: [3 send slots], 
@@ -99,7 +100,21 @@ op = { type, wave, pos, ratio, fine, fixed, hz, level, fb, unison, detune, pan, 
 
 v1 `OSC` with `wave` 8, 9 or 10 (the tables) loads as `TABLE` with `table` 'SAW', 'SQUARE' or 'DRAWN'.
 
-Every type can modulate another in an algorithm: its output is the modulator.
+Every type can modulate another in an algorithm: its output is the modulator. As a carrier, OSC, FM,
+TABLE and PD follow their modulators in phase; PLUCK takes them into the string (they excite it);
+SAMPLE in its read rate; VOICE through its vocal tract (a talk box); DRUM in its oscillators' phase.
+In RING the modulated operators multiply instead.
+
+Details the engine settles: a new operator of a type starts with that type's `pos` (`M.OP_TYPE_DEFAULTS`:
+PD 64, PLUCK 90, DRUM 64; 64 is a drum circuit's own tone). A DRUM's `env.d` scales the circuit's own
+decays (400 = as the circuit has it); the drum ignores the rest of the envelope and a note-off. A DRUM
+keytracks from the pad's `note` on a drum track (so pads are in tune) and from C4 elsewhere. PLUCK's
+`damp` 0..100 is a ring time of 10 s down to 50 ms; the operator's envelope still shapes it.
+OSC SAW and PULSE are band-limited (a four-sample BLEP); TRI&SAW and PULSE&SAW are the SID's
+AND-ed waves and alias on purpose. Samples play at their own rate with cubic interpolation; in
+`ui/samples.json` an entry may carry `lo`/`hi` (its keys) and `zone` (entries with the same zone, or
+the same lo..hi, are one zone's velocity layers and round robins); a SAMPLE operator on any sample of
+a zoned group plays the zone that holds the note.
 
 **Wavetables.** `table` names a set: a ROM set from `ui/tables.json` or a `song.tables` set
 ('USER 1'...). A set has 1 to 8 frames of 256 points. The position (`pos`, plus envelope, LFO and
@@ -111,7 +126,8 @@ morph = { on: 0|1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, tim
 ```
 Paul: *"automorph between wave 1-3 then morph from 3-8."* That is `from: 0, stages: [{to: 2}, {to: 7}]`.
 `time` is in ms, or with `sync` an index into SYNCS (beats). It restarts at each note. The
-morph is added to `pos` and to the modulation.
+morph is added to `pos` and to the modulation. OFF runs once and stays at the end; HOLD LAST runs
+once and then repeats its last stage.
 
 ## 2. The formant choir (VOICE)
 
@@ -134,7 +150,9 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
   `harmony` 0 UNISON | 1 OCTAVES | 2 FIFTHS | 3 TRIAD (in the song's scale) | 4 SPREAD (low and high).
   `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing).
 - **What it sings:** the track's lyric, a word per note (as v1). `cons` is how strong the consonants are; `vowel`
-  shifts the vowels along the vowel arc.
+  shifts the vowels along the vowel arc. On a MONO track, a note that overlaps the one before sings the
+  next word straight on (no new onset, the tract keeps ringing): legato word joins, for chant. The
+  dictionary knows the church Latin of the Mass (kyrie, eleison, gloria, agnus dei ...), with a tapped R.
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.
@@ -209,8 +227,8 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 
 ### Host parameters
 
-Per track (8 x 11): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
-RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 94 in all. Ableton automates all of them.
+Per track slot (16 x 11, named by slot): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC; then MASTER,
+RETURN A, RETURN B, RETURN C, STUTTER (0/1), STUTTER LEN: 182 in all. Ableton automates all of them.
 
 ## 6. The screen
 
@@ -248,10 +266,15 @@ setting, off by default.
 
 Paul: *"export one in a nice tight binary file that comes as a PNG visualizing the song."*
 
-The export is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
+Paul: *"when we export songs they should be 3.5\" floppy PNGs with names labels and images, and all song metadata inside the png."*
+The export is a picture of a 3.5" floppy disk (shutter, hub, write-protect notch, a label with the song's name hand-lettered, the date, tempo, key, tracks, length and a small picture of the song), with readable metadata in tEXt/iTXt chunks (Title, Software, Creation Time, Comment, bpm, key, scale, tracks, genre, length). The library shows saved songs as floppies in a disk box. It is a PNG that is a picture of the song (the title, the arrangement as coloured clips,
 the notes, the chord track) and carries the song itself in a private chunk `stLa`: the song JSON
 deflated (CompressionStream), with the user's own samples and drawn tables as 16-bit deflated
 PCM. Opening the PNG loads the song. Library samples are referenced by name, not stored.
+
+### Design
+
+Paul: *"be an acolyte of the great genius susan kare, and you have been hired by stellate to make the 88 a beautiful experience."* Clear, friendly pixel icons, each one a metaphor; a calm grid; generous space; wit without clutter; nothing that needs explaining.
 
 ## 7. The engine in the browser and in the plugin
 
@@ -289,7 +312,8 @@ in every bar each member plays its theme as the section asks (the words: THEME A
 CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 
 In STELLATE 88:
-- `ui/genres.json`: the 516 genres, converted.
+- `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
+- Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin), and `S88.band.addMember(song, {role, genre, track})` adds one member from any genre to a song already built.
 - The **BAND** page: pick a genre, see and type the four themes in the language (and on a grid), pick
   which tracks are the band, and BUILD: it writes the chord track, a pattern per section per member
   (the words applied), the clips in the arranger, the scenes, the tempo and the sounds (each genre

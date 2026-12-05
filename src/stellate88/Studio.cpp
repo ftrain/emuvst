@@ -10,9 +10,15 @@ namespace s88 {
 Studio::Studio() : eng(std::make_unique<Engine>()) {}
 Studio::~Studio() = default;
 
-bool Studio::loadLibrary(const std::string& json, const uint8_t* bin, size_t size) {
-    const bool ok = bnk.loadLibrary(json, bin, size);
+bool Studio::loadLibrary(const std::string& json, const uint8_t* wav, size_t size) {
+    const bool ok = bnk.loadLibrary(json, wav, size);
     ++samplesVer;
+    return ok;
+}
+
+bool Studio::loadTables(const std::string& json, const uint8_t* wav, size_t size) {
+    const bool ok = bnk.loadTables(json, wav, size);
+    publish();
     return ok;
 }
 
@@ -26,6 +32,8 @@ void Studio::publish() {
     auto s = std::make_unique<Snapshot>();
     s->song = songFromJson(doc);
     s->bank = bnk;
+    resolveTables(s->song, s->bank.tables.get());
+    resolveSamples(s->song, s->bank);
     eng->setSnapshot(std::move(s));
     eng->collectGarbage();
 }

@@ -1,6 +1,8 @@
-// Sample memory: the library (signed 8-bit, 32 kHz) plus samples made on the machine.
-// A Bank is copied cheaply (sample data is shared), so the audio thread can be handed a new one.
+// Sample memory: the library (16-bit, at each sample's own rate) plus samples made on the machine,
+// and the wavetable ROM. A Bank is copied cheaply (sample data is shared), so the audio thread can be
+// handed a new one.
 #pragma once
+#include "Tables.h"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -8,9 +10,15 @@
 
 namespace s88 {
 
+struct Song;
+
 struct Sample {
     std::string name, group, cat;
     int vel = 1, rr = 1, rate = 32000, root = 60, loop = -1; // loop: start of the loop, -1 for none
+    int loopEnd = -1;                                         // its end (exclusive), -1 for the sample's end
+    float tune = 0;                                           // cents the recording sits above its root (pitch correction)
+    int lo = 0, hi = 127;  // the keys this sample's zone covers (multi-zone instruments)
+    std::string zone;      // samples with the same zone (or the same lo..hi) are one zone's layers and round robins
     bool user = false;
     std::shared_ptr<const std::vector<float>> data;
     std::vector<int> slices; // empty until chopped
@@ -18,28 +26,45 @@ struct Sample {
     size_t length() const { return data ? data->size() : 0; }
 };
 
-struct SampleGroup { // velocity layers, then round robin candidates in each
+struct SampleZone { // velocity layers, then round robin candidates in each
+    int lo = 0, hi = 127;
     std::vector<int> layers;
     std::vector<std::vector<int>> cands;
+};
+
+struct SampleGroup {
+    std::vector<SampleZone> zones; // in key order; one zone (0..127) for a single-sample instrument
     int size = 0;
+    const SampleZone& zoneFor(int note) const; // the zone holding the note, else the nearest
 };
 
 struct Bank {
     std::vector<Sample> samples;
     std::vector<SampleGroup> groups;
+    std::shared_ptr<const TableRom> tables = builtinTableRom();
 
-    // Reads samples.json + samples.bin. Returns false (and adds a synthetic BLIP) if they don't parse.
-    bool loadLibrary(const std::string& json, const uint8_t* bin, size_t size);
+    // Reads samples.json + samples.wav (16-bit mono PCM; offset and len count samples). Returns false
+    // (and adds a synthetic BLIP) if they don't parse.
+    bool loadLibrary(const std::string& json, const uint8_t* wav, size_t size);
+    // Reads tables.json + tables.wav (256-point frames); keeps the built-in sets if they don't parse.
+    bool loadTables(const std::string& json, const uint8_t* wav, size_t size);
     void index(); // rebuild groups after adding samples
     int find(const std::string& name) const;
+    int findGroup(const std::string& group) const; // a sample of the group (or of that name), -1 if none
     int numUser() const;
+    // the sample to play for a note: zone by key, layer by velocity, then round robin
+    // (rrMode 0 ONE SAMPLE, 1 ROUND ROBIN with the counter rr, 2 RANDOM with the number rnd)
+    int pick(int sample, int note, int vel, int rrMode, int& rr, uint32_t rnd) const;
 
     // Even slices (8 or 16) or slices at loud onsets (how == 0). Stores and returns them.
     const std::vector<int>& chop(int si, int how);
 
-    // Adds a sample made from audio at any rate: resampled to 32 kHz, normalised, 12-bit. Returns its index.
+    // Adds a sample made from audio at any rate: resampled to 32 kHz, normalised, 16-bit. Returns its index.
     int addSample(const float* data, size_t n, double rate, const std::string& name, size_t maxLen = 0);
     static std::string labelFor(const std::string& base, int n); // "TAPE 3", up to 14 characters
 };
+
+// Points every SAMPLE operator that names a library group at a sample of it.
+void resolveSamples(Song& s, const Bank& b);
 
 } // namespace s88

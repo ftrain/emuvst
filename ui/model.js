@@ -9,12 +9,24 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 M.clamp = clamp;
 
 // ======================================================================= tables
-M.OPTYPES = ['OFF', 'OSC', 'SAMPLE', 'VOICE'];
-M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', 'SAW TABLE', 'SQUARE TABLE', 'DRAWN TABLE'];
+// the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL']; // OSC
+M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
+M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
+M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
+M.WAVE_NAMES = { OSC: M.WAVES, PD: M.PD_SHAPES, PLUCK: M.PLUCK_EXCITE, DRUM: M.DRUM_MODELS };
+// what `pos` (0..127) does per type
+M.POS_NAMES = { OSC: 'COLOUR', FM: 'FB SHAPE', TABLE: 'POSITION', PD: 'DCW', PLUCK: 'BRIGHT', VOICE: 'VOWEL', DRUM: 'TONE' };
+M.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
+M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
+M.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
+M.DAC_RATES = ['FULL', '32K', '22K', '11K'];
+M.MORPH_LOOPS = ['OFF', 'LOOP', 'PING-PONG', 'HOLD LAST']; // HOLD LAST: once through, then repeats the last stage
 const W_NOISE = 6, W_METAL = 7, W_TABLE = 8;
-M.isTable = w => w >= W_TABLE;
+M.isTable = w => w >= W_TABLE; // version 1 only: OSC waves 8..10 were the tables (they load as TABLE ops now)
 M.RATIOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
-M.ALGOS = [ // mods[i]: operators modulating operator i; out: the ones you hear
+M.ALGOS = [ // mods[i]: operators modulating operator i; out: the ones you hear; ring: these multiply their modulators instead
   { name: 'STACK', mods: [[], [0], [1], [2]], out: [3] },
   { name: 'TWO INTO TWO', mods: [[], [], [0, 1], [2]], out: [3] },
   { name: 'TWO PAIRS', mods: [[], [0], [], [2]], out: [1, 3] },
@@ -22,8 +34,13 @@ M.ALGOS = [ // mods[i]: operators modulating operator i; out: the ones you hear
   { name: 'ONE TO THREE', mods: [[], [0], [0], [0]], out: [1, 2, 3] },
   { name: 'PAIR AND TWO', mods: [[], [0], [], []], out: [1, 2, 3] },
   { name: 'Y', mods: [[], [0], [], [1, 2]], out: [3] },
+  { name: 'RING', mods: [[], [0], [], [2]], out: [1, 3], ring: [1, 3] },
+  { name: 'FEEDBACK LOOP', mods: [[3], [0], [1], [2]], out: [3] }, // A reads D's last sample
+  { name: 'THREE TO ONE', mods: [[], [], [], [0, 1, 2]], out: [3] },
+  { name: 'CHAIN AND CARRIER', mods: [[], [0], [1], []], out: [2, 3] },
   { name: 'LAYER', mods: [[], [], [], []], out: [0, 1, 2, 3] },
 ];
+M.ALGO_LAYER = 11;
 M.LFO_SHAPES = ['SINE', 'TRIANGLE', 'SAW UP', 'SAW DOWN', 'SQUARE', 'PULSE', 'SAMPLE+HOLD', 'SMOOTH', 'STEPS', 'BOUNCE', 'EXPO', 'DRAWN'];
 M.SYNCS = ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT'];
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
@@ -71,11 +88,31 @@ M.chordOf = (root, st, kind) => { // stacked within the scale
 // ======================================================================= patches
 const env = (a, d, s, r) => ({ a, d, s, r }); // ms, ms, percent, ms
 M.env = env;
+// morph: from a frame, through stages (to a frame in time ms, or with sync in SYNCS beats), restarted per note
+M.morph = o => Object.assign({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 7, time: 2000, sync: 0 }], loop: 0 }, o);
+// what a new operator of a type starts with, over the defaults (the screen applies them when the type changes)
+M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 } };
+M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
 M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
-  bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300) }, o);
+  bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300),
+  table: 'SAW', morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1 }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
+  o && o.morph ? { morph: M.morph(o.morph) } : {});
+// version 1 operators: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
+M.migrateOp = o => {
+  if (o.type === 'OSC' && o.wave >= 8 && o.wave <= 10) { o.type = 'TABLE'; o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.wave = 0; }
+  if (o.type === 'VOICE' && o.choir == null) { o.choir = clamp(o.unison || 1, 1, 4); o.unison = 1; }
+  return o;
+};
+// version 1 patches: 8 algorithms (LAYER was 7), 12 bits was clean
+M.migratePatch = p => {
+  if (p.algo === 7) p.algo = 11;
+  if (p.bits == null || p.bits >= 12) p.bits = 16; else p.bits = clamp(p.bits, 8, 16);
+  (p.ops || []).forEach(M.migrateOp);
+  return p;
+};
 M.patch = o => {
-  const p = Object.assign({ name: 'INIT', algo: 7, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0,
-    menv: env(5, 300, 0, 300), glide: 0, panMode: 0, width: 30, bits: 12, crush: 0, age: 0, level: 90, note: 60, choke: 0,
+  const p = Object.assign({ name: 'INIT', algo: 11, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0,
+    menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, crush: 0, age: 0, level: 90, note: 60, choke: 0,
     speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o);
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
   p.lfo = (o && o.lfo || []).map(lfo); while (p.lfo.length < 2) p.lfo.push(lfo(p.lfo.length ? { shape: 7, rate: 30 } : {}));
@@ -89,19 +126,29 @@ M.DEFAULTS = { patch: M.patch({}), op: M.op({}), lfo: lfo(), track: { level: 80,
 
 // ======================================================================= samples
 M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, loop, slices, user }
+// the WAV's data chunk as Float32 (16-bit or 8-bit PCM, mono)
+function wavFloats(buf) {
+  const dv = new DataView(buf); let o = 12, bits = 16, start = -1, len = 0;
+  while (o + 8 <= buf.byteLength) {
+    const id = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3)), sz = dv.getUint32(o + 4, true);
+    if (id === 'fmt ') bits = dv.getUint16(o + 22, true);
+    if (id === 'data') { start = o + 8; len = Math.min(sz, buf.byteLength - start); break; }
+    o += 8 + sz + (sz & 1);
+  }
+  if (start < 0) throw new Error('no data chunk');
+  if (bits === 16) { const n = len >> 1, out = new Float32Array(n); for (let i = 0; i < n; ++i) out[i] = dv.getInt16(start + 2 * i, true) / 32768; return out; }
+  const u = new Uint8Array(buf, start, len), out = new Float32Array(len); for (let i = 0; i < len; ++i) out[i] = (u[i] - 128) / 128; return out;
+}
+M.wavFloats = wavFloats;
+// the library: samples.json (offset and len count samples; lo/hi and zone for multi-zone instruments) + samples.wav (16-bit)
 M.loadLibrary = async (base = '') => {
   try {
     const meta = await fetch(base + 'samples.json').then(r => r.json());
-    let b;
-    try { // the library as an 8-bit WAV: unsigned samples after the data chunk header
-      const buf = await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
-      const dv = new DataView(buf); let o = 12, start = -1, len = 0;
-      while (o + 8 <= buf.byteLength) { const id = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3)), sz = dv.getUint32(o + 4, true); if (id === 'data') { start = o + 8; len = sz; break; } o += 8 + sz + (sz & 1); }
-      const u = new Uint8Array(buf, start, len); b = new Int8Array(len); for (let i = 0; i < len; ++i) b[i] = u[i] - 128;
-    } catch (e) { b = new Int8Array(await fetch(base + 'samples.bin').then(r => r.arrayBuffer())); }
-    M.samples = meta.map(m => ({ ...m, data: Float32Array.from(b.subarray(m.offset, m.offset + m.len), v => v / 127), slices: null }));
+    const pcm = wavFloats(await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    M.samples = meta.filter(m => m.offset + m.len <= pcm.length).map(m => ({ ...m, data: pcm.subarray(m.offset, m.offset + m.len), slices: null }));
   } catch (e) { M.samples = []; }
   if (!M.samples.length) M.samples.push(synthSample('BLIP', 60, 0.3));
+  await M.loadTables(base);
   M.libraryLoaded = true;
 };
 function synthSample(name, root, secs) {
@@ -110,6 +157,8 @@ function synthSample(name, root, secs) {
   return { name, group: name, vel: 1, rr: 1, cat: 'USER', data: d, rate: r, root, loop: null, slices: null, user: true };
 }
 M.sampleIndex = name => Math.max(0, M.samples.findIndex(s => s.name === name));
+// an operator's sample: version 2 names a library group (a string), version 1 an index
+M.sampleOf = op => typeof op.sample === 'string' ? Math.max(0, M.samples.findIndex(s => s.group === op.sample || s.name === op.sample)) : (op.sample || 0);
 M.SAMPLE_CATS = ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
 M.librarySorted = cat => M.samples.map((s, i) => [s, i]).filter(([s]) => s.cat === cat && (s.rr === 1 && s.vel === (M.samples.some(x => x.group === s.group && x.vel === 2) ? 2 : 1) || s.user)).map(([, i]) => i);
 // slices: even, or at loud onsets
@@ -128,7 +177,7 @@ M.chop = (si, how) => {
   s.slices = out;
   return out;
 };
-M.sampleBytes = () => M.samples.filter(s => s.user).reduce((a, s) => a + s.data.length * 1.5, 0);
+M.sampleBytes = () => M.samples.filter(s => s.user).reduce((a, s) => a + s.data.length * 2, 0);
 
 // ======================================================================= wavetables
 M.tables = [];
@@ -149,6 +198,26 @@ const TABLE_BASE = [0, 8, 16], TABLE_COUNT = [8, 8, 8];
 M.tableAt = (wave, pos, ix) => { const b = TABLE_BASE[wave - W_TABLE], n = TABLE_COUNT[wave - W_TABLE], p = clamp(pos, 0, 127) / 127 * (n - 1), t0 = Math.floor(p), fr = p - t0;
   const a = M.tables[b + t0][ix], c = M.tables[b + Math.min(n - 1, t0 + 1)][ix]; return a + (c - a) * fr; };
 M.drawnTable = k => M.tables[16 + k];
+// wavetable sets: { name, cat, frames: [Float32Array(256)] }. The ROM from tables.json + tables.wav, or the
+// built-in SAW, SQUARE and DRAWN sets; a song's own (song.tables, base64 int8 frames) are found by name first.
+M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', frames: M.tables.slice(k * 8, k * 8 + 8) }));
+M.loadTables = async (base = '') => {
+  try {
+    const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+    const pcm = wavFloats(await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => ({ name: m.name, cat: m.cat || 'ROM',
+      frames: Array.from({ length: Math.min(8, m.frames) }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }));
+    if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
+  } catch (e) { /* no ROM file: the built-in sets */ }
+};
+M.encodeFrame = f => btoa(String.fromCharCode(...Array.from(f, v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255)));
+M.decodeFrame = b => { const s = atob(b), out = new Float32Array(256); for (let i = 0; i < 256 && i < s.length; ++i) { const c = s.charCodeAt(i); out[i] = (c > 127 ? c - 256 : c) / 127; } return out; };
+M.tableSet = (name, song = M.song) => {
+  const own = song && (song.tables || []).find(t => t.name === name);
+  if (own) return { name: own.name, cat: 'USER', frames: own.frames.map(M.decodeFrame) };
+  return M.TABLE_ROM.find(t => t.name === name) || M.TABLE_ROM[0];
+};
+M.tableNames = (song = M.song) => [...((song && song.tables) || []).map(t => t.name), ...M.TABLE_ROM.map(t => t.name)];
 
 // ======================================================================= speech
 const PH = {};
@@ -215,8 +284,7 @@ M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS
   sends: [0, 0, 0], mute: 0, solo: 0, patterns: [M.newPattern('A')], cur: 0, div: 1, groove: 0, human: 0, snap: 1, midiCh: i + 1 }, o);
 
 function demo() {
-  const S = M.sampleIndex;
-  const smp = (name, o) => M.op(Object.assign({ type: 'SAMPLE', sample: S(name), keytrack: 0, rrMode: 1, env: env(0, 3000, 100, 150) }, o));
+  const smp = (name, o) => M.op(Object.assign({ type: 'SAMPLE', sample: name, keytrack: 0, rrMode: 1, env: env(0, 3000, 100, 150) }, o));
   const osc = (o) => M.op(Object.assign({ type: 'OSC' }, o));
   const drumKit = [
     M.patch({ name: 'KICK', note: 36, ops: [smp('KICK'), osc({ wave: 0, fixed: 1, hz: 48, keytrack: 0, level: 75, env: env(0, 220, 0, 90) })], mod: [route({ src: 1, dst: 1, amt: 35 })], menv: env(0, 50, 0, 50), filter: 0 }),
@@ -232,7 +300,7 @@ function demo() {
     M.patch({ name: n, note: 60, ops: [smp(n, { rrMode: n === 'CONGA' ? 1 : 3, pan: [-40, 30, 50, -20, 10, -55, 45, -30][i] })], filter: 0, level: 85 }));
   const T = [
     M.newTrack(0, { name: 'DRUMS', mode: 3, kit: drumKit, level: 100, sends: [12, 0, 0], groove: 0 }),
-    M.newTrack(1, { name: 'BASS', mode: 2, patch: M.patch({ name: 'FM BASS', algo: 2, glide: 40, ops: [
+    M.newTrack(1, { name: 'BASS', mode: 1, patch: M.patch({ name: 'FM BASS', algo: 2, glide: 40, glideMode: 1, ops: [
       osc({ wave: 0, ratio: 3, level: 62, env: env(0, 260, 20, 120) }), osc({ wave: 0, ratio: 3, level: 95, env: env(1, 600, 70, 90) }),
       osc({ wave: 2, ratio: 1, level: 40, unison: 2, detune: 10, env: env(1, 500, 60, 90) })],
       filter: 2, cut: 64, res: 30, drive: 40, fenv: 30, menv: env(0, 220, 0, 150) }), level: 92 }),
@@ -241,7 +309,7 @@ function demo() {
       osc({ wave: 0, ratio: 3, level: 45, env: env(0, 900, 0, 400), vel: 80 }), osc({ wave: 0, ratio: 3, fine: 6, level: 85, pan: 25, env: env(1, 1800, 30, 500) })],
       filter: 1, cut: 105, res: 8, lfo: [lfo({ shape: 0, rate: 55 }), lfo({ shape: 7, rate: 20 })], mod: [route({ src: 2, dst: 11, amt: 25 })], width: 50 }), level: 78, pan: -10, sends: [35, 0, 20] }),
     M.newTrack(3, { name: 'PAD', mode: 0, patch: M.patch({ name: 'GLASS PAD', algo: 7, ops: [
-      osc({ wave: 8, pos: 30, unison: 4, detune: 18, level: 70, env: env(900, 2000, 85, 1800) }),
+      M.op({ type: 'TABLE', table: 'SAW', pos: 30, unison: 4, detune: 18, level: 70, env: env(900, 2000, 85, 1800) }),
       smp('WINE GLASS', { keytrack: 1, rrMode: 0, level: 45, env: env(1200, 2000, 90, 2000) }),
       osc({ wave: 2, ratio: 1, unison: 3, detune: 25, level: 35, env: env(1500, 2000, 80, 2000) })],
       filter: 1, cut: 80, res: 20, lfo: [lfo({ shape: 1, rate: 22 }), lfo({ shape: 7, rate: 15 })], mod: [route({ src: 1, dst: 5, amt: 45 }), route({ src: 2, dst: 5, amt: 30 }), route({ src: 3, dst: 2, amt: 15 })],
@@ -251,9 +319,9 @@ function demo() {
       osc({ wave: 0, ratio: 9, level: 45, env: env(0, 700, 30, 300) }), osc({ wave: 2, ratio: 3, level: 85, unison: 2, detune: 8, bend: 30, env: env(5, 900, 75, 300) }),
       osc({ wave: 3, ratio: 5, pw: 30, level: 40, env: env(5, 900, 70, 300) })],
       filter: 2, cut: 88, res: 35, drive: 30, lfo: [lfo({ shape: 0, rate: 62, delay: 400 }), lfo()], mod: [route({ src: 2, dst: 1, amt: 8 }), route({ src: 1, dst: 2, amt: 30 })], menv: env(0, 500, 20, 300) }), level: 70, pan: 15, sends: [20, 35, 0] }),
-    M.newTrack(6, { name: 'SINGER', mode: 0, patch: M.patch({ name: 'CHOIR BOT', ops: [M.op({ type: 'VOICE', unison: 3, detune: 14, env: env(20, 500, 90, 250) })], filter: 0, width: 70 }),
+    M.newTrack(6, { name: 'SINGER', mode: 0, patch: M.patch({ name: 'CHOIR BOT', ops: [M.op({ type: 'VOICE', choir: 3, detune: 14, env: env(20, 500, 90, 250) })], filter: 0, width: 70 }),
       lyric: 'listen to the rhythm of the river in the night', level: 82, sends: [45, 0, 25] }),
-    M.newTrack(7, { name: 'TEXTURE', mode: 0, patch: M.patch({ name: 'KALIMBA ECHO', ops: [smp('KALIMBA', { keytrack: 1, rrMode: 0, env: env(0, 3000, 100, 600) }), osc({ wave: 8, pos: 10, level: 30, env: env(0, 800, 0, 400) })], filter: 0, panMode: 1, width: 60 }),
+    M.newTrack(7, { name: 'TEXTURE', mode: 0, patch: M.patch({ name: 'KALIMBA ECHO', ops: [smp('KALIMBA', { keytrack: 1, rrMode: 0, env: env(0, 3000, 100, 600) }), M.op({ type: 'TABLE', table: 'SAW', pos: 10, level: 30, env: env(0, 800, 0, 400) })], filter: 0, panMode: 1, width: 60 }),
       level: 70, sends: [20, 50, 0] }),
   ];
   const D = 50; // D3, in D dorian
@@ -277,12 +345,25 @@ function demo() {
   put(4, 0, 16, 2); put(7, 0, 4, 2); put(0, 2, 6, 1); put(0, 8, 7, 1); put(0, 15, 1, 1, 1); put(1, 4, 12, 2); put(3, 4, 12, 4); put(2, 8, 8, 4); put(6, 8, 8, 4); put(5, 12, 4, 2);
   const scenes = [{ name: 'INTRO', pats: [2, 0, 0, 0, 0, 0, 0, 0], on: [1, 0, 0, 1, 1, 0, 0, 1] }, { name: 'GROOVE', pats: [0, 0, 0, 0, 0, 0, 0, 0], on: [1, 1, 0, 1, 1, 0, 0, 1] },
     { name: 'SONG', pats: [0, 0, 0, 0, 0, 0, 0, 0], on: [1, 1, 1, 1, 1, 0, 1, 0] }, { name: 'PEAK', pats: [0, 0, 0, 0, 1, 0, 0, 0], on: [1, 1, 1, 1, 1, 1, 1, 1] }];
-  return { name: 'RIVER', bpm: 104, swing: 56, swingDiv: 16, key: 2, scale: 'DORIAN', tracks: T, clips, loop: [0, 16], scenes, fx: [
+  return { v: 2, name: 'RIVER', bpm: 104, swing: 56, swingDiv: 16, key: 2, scale: 'DORIAN', tracks: T, clips, loop: [0, 16], scenes, fx: [
     { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 2 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }], master: 85 };
 }
 M.newSong = () => { M.song = demo(); return M.song; };
 M.songJSON = () => JSON.stringify(M.song);
-M.loadSong = json => { M.song = JSON.parse(json); M.song.tracks.forEach(t => { if (t.patch) t.patch = M.patch(t.patch); if (t.kit) t.kit = t.kit.map(M.patch); }); };
+M.loadSong = json => {
+  M.song = JSON.parse(json);
+  const v1 = !M.song.v;
+  M.song.tracks.forEach(t => {
+    if (v1) { // version 1: migrate the patches; LEGATO tracks are MONO with LEGATO glide
+      if (t.patch) M.migratePatch(t.patch);
+      if (t.kit) t.kit.forEach(M.migratePatch);
+      if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
+    }
+    if (t.patch) t.patch = M.patch(t.patch); if (t.kit) t.kit = t.kit.map(M.patch);
+  });
+  if (v1) M.song.v = 2;
+  if (!M.song.tables) M.song.tables = [];
+};
 
 // ======================================================================= LFO shapes (pure; the engine uses them too)
 function lfoValue(L, rateAdd, v, k, dt, bpm) {

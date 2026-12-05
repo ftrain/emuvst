@@ -1,0 +1,243 @@
+// STELLATE 88 page: BAND. The Stellate composer (ui/stellate.js): every genre as a star on a map,
+// coloured by family with faint lines to its kin; pan, zoom, search, a random genre; a genre's
+// tempo, mode, band and four themes; BUILD a song, ADD A MEMBER from any genre, or DRAW A PATH
+// across the stars for a song that travels through them.
+(function () {
+'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U;
+const clamp = K.clamp;
+V.add({ key: 'band', name: 'BAND', icon: 'pBand', tip: 'The Stellate band: a map of every genre; build a song in one, add members from others, draw a path', draw });
+const ROLES = ['DRUMS', 'BASS', 'KEYS', 'LEAD'];
+const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 'glide', 'ok', 'warn', 'wellHi', 'lcdText', 'accent'];
+
+// ======================================================================= the genres: from the band, or ui/genres.json, laid out once
+let G0 = null, famList = [], famIdx = {}, byName = new Map(), fileGenres = null;
+L.fetchJSON('genres.json').then(v => { if (Array.isArray(v) && v.length) { fileGenres = v; G0 = null; } });
+function genres() {
+  const band = L.band();
+  let list = !band.stub ? band.genres() : (fileGenres || band.genres());
+  if (G0 && G0.src === list && G0.n === list.length) return G0.list;
+  const out = list.map(g => {
+    const rec = Object.assign({}, g);
+    rec.family = String(g.family || g.plan || 'OTHER').toUpperCase();
+    rec.name = String(g.name).toUpperCase();
+    return rec;
+  });
+  famList = [...new Set(out.map(g => g.family))].sort(); famIdx = {}; famList.forEach((f, i) => { famIdx[f] = i; });
+  // where each star goes: its x/y if it has them, else on a spiral arm by family
+  const hasXY = out.some(g => typeof g.x === 'number' && typeof g.y === 'number');
+  if (hasXY) {
+    const xs = out.map(g => g.x || 0), ys = out.map(g => g.y || 0), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    out.forEach(g => { g.nx = 0.05 + 0.9 * ((g.x || 0) - x0) / ((x1 - x0) || 1); g.ny = 0.05 + 0.9 * ((g.y || 0) - y0) / ((y1 - y0) || 1); });
+  } else {
+    const per = {}; out.forEach(g => { (per[g.family] = per[g.family] || []).push(g); });
+    famList.forEach((f, fi) => {
+      const arm = fi / famList.length * Math.PI * 2, list2 = per[f];
+      list2.forEach((g, k) => { const t = (k + 1) / (list2.length + 1), r = 0.08 + 0.38 * Math.sqrt(t), a = arm + t * 2.4 + Math.sin(k * 12.9898) * 0.16, j = 1 + Math.sin(k * 78.233) * 0.07; g.nx = 0.5 + Math.cos(a) * r * j; g.ny = 0.5 + Math.sin(a) * r * j; });
+    });
+  }
+  byName = new Map(out.map(g => [g.name, g]));
+  G0 = { src: list, n: list.length, list: out };
+  return out;
+}
+const genreRec = name => { const band = L.band(); if (band.stub && byName.has(name)) return byName.get(name); try { return band.genre(name) || byName.get(name) || null; } catch (e) { return byName.get(name) || null; } };
+const famCol = f => FAM_COL[(famIdx[f] || 0) % FAM_COL.length];
+const kinOf = g => [].concat(g.kin || [], g.parent ? [g.parent] : []).map(n => byName.get(String(n).toUpperCase())).filter(Boolean);
+function themesOf(rec) {
+  if (!rec) return ['', '', '', ''];
+  const t = rec.themes;
+  if (Array.isArray(t)) return [rec.drums ? String(rec.drums).slice(0, 17) : (t[3] || ''), t[0] || '', t[1] || '', t[2] || ''];
+  if (t && typeof t === 'object') return [t.drums || '', t.bass || '', t.keys || '', t.lead || ''];
+  return ['', '', '', ''];
+}
+function bandOf(rec) {
+  if (!rec) return [];
+  if (Array.isArray(rec.sounds)) return rec.sounds.map((s, i) => [ROLES[i] || 'PART ' + (i + 1), String(s).split(':').pop()]);
+  if (rec.band && typeof rec.band === 'object') return Object.entries(rec.band).map(([k, v]) => [k.toUpperCase(), String(v)]);
+  if (Array.isArray(rec.who)) return [['DRUMS', 'KIT']].concat(rec.who.map((w, i) => [ROLES[i + 1] || 'PART', w]));
+  return [];
+}
+function select(name) { U.band.genre = name; const rec = genreRec(name); U.band.themes = themesOf(rec); }
+
+// ======================================================================= the page
+function draw(r) {
+  const list = genres(), band = L.band();
+  if (!U.band.view) U.band.view = { cx: 0.5, cy: 0.5, z: 1 };
+  if (!U.band.genre && list.length) select((M.song.band && M.song.band.genre) || list[0].name);
+  const c = V.header(r, 'BAND', 'pBand');
+  K.label('bd.n', r.x + 104, r.y + 13, 230, list.length + ' GENRES · ' + famList.length + ' FAMILIES', 'g11', 'small');
+  if (band.stub) K.region(r.x + 104, r.y + 4, 230, 18, { id: 'bd.stub', tip: 'The Stellate composer (ui/stellate.js) is not here yet: the map shows what it can, BUILD sets the tempo and key only' });
+  K.seg('bd.mode', r.x + 340, r.y + 4, 150, 18, { opts: [{ label: 'MAP', icon: 'star', tip: 'The genres as a star map' }, { label: 'LIST', icon: 'folder', tip: 'The genres by family, with the ones derived from them' }], get: () => U.band.list ? 1 : 0, set: v => { U.band.list = v; } });
+  K.textField('bd.search', r.x + 498, r.y + 4, 180, 18, { get: () => U.band.q || '', set: v => { U.band.q = v; const hit = list.find(g => g.name.startsWith(v.toUpperCase())) || list.find(g => g.name.includes(v.toUpperCase())); if (hit) { select(hit.name); fly(hit); } }, allowEmpty: true, placeholder: 'search a genre…', max: 24, tip: 'Type a genre and press return: the map flies to it' });
+  K.button('bd.dice', r.x + 684, r.y + 4, 64, 18, { icon: 'dice', label: 'ANY', tip: 'A random genre', click: () => { const g = list[Math.floor(Math.random() * list.length)]; if (g) { select(g.name); fly(g); } } });
+  const pw = 318, mx = c.x + 6, mw = c.w - 12 - pw - 8, my = c.y, mh = c.h - 6;
+  if (U.band.list) genreList(list, mx, my, mw, mh); else map(list, mx, my, mw, mh);
+  panel(c.x + c.w - 6 - pw, c.y, pw, mh);
+}
+function fly(g) { const v = U.band.view; v.cx = g.nx; v.cy = g.ny; v.z = Math.max(v.z, 2.5); }
+
+function map(list, x, y, w, h) {
+  const v = U.band.view, tool = U.band.tool || 0;
+  G.fill(x, y, w, h, 'black'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g5');
+  G.clip(x, y, w, h);
+  const sx = nx => x + w / 2 + (nx - v.cx) * v.z * Math.min(w, h), sy = ny => y + h / 2 + (ny - v.cy) * v.z * Math.min(w, h);
+  // the faint far stars, then nebulae: a dithered cloud at the heart of each family
+  for (let i = 0; i < 90; ++i) { const px = x + ((i * 97.3) % w), py = y + ((i * 57.7 + i * i * 0.31) % h); G.fill(px, py, 1, 1, i % 3 ? 'g3' : 'g5'); }
+  const cent = {}; for (const g of list) { const c2 = cent[g.family] = cent[g.family] || { x: 0, y: 0, n: 0 }; c2.x += g.nx; c2.y += g.ny; c2.n++; }
+  for (const [f, c2] of Object.entries(cent)) {
+    const cx = sx(c2.x / c2.n), cy = sy(c2.y / c2.n), rad = Math.max(16, Math.sqrt(c2.n) * 9 * v.z);
+    const nc = famCol(f) + (G.C[famCol(f) + 'd'] ? 'd' : '');
+    for (let ring = 3; ring >= 1; --ring) { const rr = rad * ring / 3; G.alpha(0.13); for (let dy = -rr * 0.7; dy < rr * 0.7; dy += 2) { const hw = rr * Math.sqrt(Math.max(0, 1 - (dy / (rr * 0.7)) ** 2)); G.dither(cx - hw, cy + dy, hw * 2, 2, nc, null); } }
+    G.alpha(1);
+    if (v.z < 3 && c2.n > 2) K.elide('bd.fam' + f, cx - 60, cy - rad * 0.7 - 6, 120, f, 'g6', 'small', 'center');
+  }
+  // kin lines
+  G.alpha(0.35);
+  for (const g of list) for (const k of kinOf(g)) G.line(sx(g.nx), sy(g.ny), sx(k.nx), sy(k.ny), famCol(g.family));
+  G.alpha(1);
+  // the path being drawn, or the song's path
+  const path = (U.band.path && U.band.path.length ? U.band.path : (M.song.band && M.song.band.path) || []).map(p => byName.get(String(p.genre || p).toUpperCase())).filter(Boolean);
+  if (path.length > 1) G.poly(path.map(g => [sx(g.nx), sy(g.ny)]), 'amber', 2);
+  // the stars
+  const sel = U.band.genre, now = playingGenre();
+  let hover = null;
+  for (const g of list) {
+    const px = sx(g.nx), py = sy(g.ny); if (px < x - 4 || px > x + w + 4 || py < y - 4 || py > y + h + 4) continue;
+    const big = g.name === sel || g.name === now, s = big ? 3 : v.z > 2.5 ? 2 : 1;
+    G.fill(px - s, py - s, s * 2 + 1, s * 2 + 1, famCol(g.family));
+    if (big) { G.fill(px - s - 3, py, 2, 1, 'white'); G.fill(px + s + 2, py, 2, 1, 'white'); G.fill(px, py - s - 3, 1, 2, 'white'); G.fill(px, py + s + 2, 1, 2, 'white'); }
+    if (g.name === now) G.ring(px, py, 9 + (K.now() / 120 % 4), 'play', 1);
+    if (v.z >= 3 || big) K.elide('bd.s:' + g.name, px + 6, py - 6, 110, g.name, big ? 'white' : 'g9', 'small');
+    if (Math.abs(K.mouse.x - px) < 5 && Math.abs(K.mouse.y - py) < 5) hover = g;
+  }
+  G.unclip();
+  // the tools on the map
+  K.seg('bd.tool', x + 6, y + 6, 190, 18, { opts: [{ label: 'LOOK', icon: 'hand', tip: 'Drag to pan, scroll to zoom, click a star to pick it' }, { label: 'PATH', icon: 'pencil', tip: 'Draw a path across the stars: a song that travels through them' }], get: () => tool, set: t2 => { U.band.tool = t2; U.band.path = []; } });
+  K.button('bd.zin', x + w - 54, y + 6, 22, 18, { icon: 'plus', tip: 'Zoom in', click: () => { v.z = Math.min(12, v.z * 1.5); } });
+  K.button('bd.zout', x + w - 28, y + 6, 22, 18, { icon: 'minus', tip: 'Zoom out', click: () => { v.z = Math.max(0.6, v.z / 1.5); } });
+  const tipOf = g => g.name + ' · ' + (g.family || '') + ' · ' + (g.bpm || '?') + ' BPM' + (g.mode ? ' · ' + g.mode : '') + (bandOf(genreRec(g.name)).length ? ' · ' + bandOf(genreRec(g.name)).map(b => b[1]).join(', ') : '');
+  K.region(x, y + 28, w, h - 28, { id: 'bd.map', cursor: tool ? 'pencil' : 'hand', tip: hover ? tipOf(hover) : tool ? 'Drag across the stars to draw a path' : 'The genres: drag to pan, scroll to zoom, click a star',
+    down: () => { K.drag.cx = v.cx; K.drag.cy = v.cy; if (tool) U.band.path = []; },
+    move: (mx2, my2) => {
+      const d = K.drag; const k = v.z * Math.min(w, h);
+      if (!tool) { v.cx = d.cx - (mx2 - d.x0) / k; v.cy = d.cy - (my2 - d.y0) / k; return; }
+      const near = list.find(g => Math.abs(sx(g.nx) - mx2) < 7 && Math.abs(sy(g.ny) - my2) < 7);
+      if (near && U.band.path[U.band.path.length - 1] !== near.name) U.band.path.push(near.name);
+    },
+    up: (mx2, my2, d) => {
+      if (!d.moved) { const near = list.find(g => Math.abs(sx(g.nx) - mx2) < 7 && Math.abs(sy(g.ny) - my2) < 7); if (near) select(near.name); return; }
+      if (tool && U.band.path.length >= 2) buildPath(U.band.path.slice());
+    },
+    wheel: dd => { v.z = clamp(v.z * (dd > 0 ? 1.25 : 0.8), 0.6, 12); } });
+  if (U.band.path && U.band.path.length) K.elide('bd.pathl', x + 8, y + h - 10, w - 16, 'PATH: ' + U.band.path.join(' > '), 'amber', 'small');
+}
+function playingGenre() {
+  const b = M.song.band; if (!b || !V.playing()) return null;
+  if (Array.isArray(b.path) && b.path.length) {
+    const bar = Math.floor((M.transport.posSteps || 0) / 16) + (M.transport.mode === 'SONG' ? (M.song.loop || [0])[0] : 0);
+    let at = 0; for (const p of b.path) { const bars = p.bars || 8; if (bar < at + bars) return String(p.genre || p).toUpperCase(); at += bars; }
+    return String(b.path[b.path.length - 1].genre || b.path[b.path.length - 1]).toUpperCase();
+  }
+  return b.genre ? String(b.genre).toUpperCase() : null;
+}
+function genreList(list, x, y, w, h) {
+  // by family, each genre followed by the ones derived from it
+  const rows = [];
+  for (const f of famList) {
+    rows.push({ fam: f });
+    const fam = list.filter(g => g.family === f), names = new Set(fam.map(g => g.name));
+    const roots = fam.filter(g => !g.parent || !names.has(String(g.parent).toUpperCase()));
+    const add = (g, depth) => { rows.push({ g, depth }); fam.filter(k => String(k.parent || '').toUpperCase() === g.name).forEach(k => add(k, depth + 1)); };
+    roots.forEach(g => add(g, 0));
+  }
+  const selRow = rows.findIndex(rw => rw.g && rw.g.name === U.band.genre);
+  K.list('bd.list', x, y, w, h, { n: rows.length, rowH: 18, sel: selRow,
+    draw: (i, xx, yy, ww, hh, hv, sel) => { const rw = rows[i]; if (rw.fam) { G.fill(xx, yy, ww, hh, 'g3'); K.label('bd.lf' + i, xx + 8, yy + hh / 2, ww - 16, rw.fam, 'white', 'small'); return; }
+      const g = rw.g; G.fill(xx + 6 + rw.depth * 14, yy + 6, 6, 6, famCol(g.family)); if (rw.depth) G.fill(xx + rw.depth * 14, yy + 9, 6, 1, 'g6');
+      K.label('bd.lg' + i, xx + 18 + rw.depth * 14, yy + hh / 2, ww - 120 - rw.depth * 14, g.name, sel ? 'white' : 'ink'); K.label('bd.lb' + i, xx + ww - 96, yy + hh / 2, 92, (g.bpm || '') + ' BPM ' + (g.mode || ''), sel ? 'white' : 'g5', 'small', 'right'); },
+    click: i => { if (rows[i].g) select(rows[i].g.name); }, dbl: i => { if (rows[i].g) { select(rows[i].g.name); U.band.list = 0; fly(rows[i].g); } },
+    tip: i => rows[i].g ? rows[i].g.name + ': click to pick, double-click to see it on the map' : rows[i].fam + ' family' });
+}
+
+// ======================================================================= the genre and the band
+function panel(x, y, w, h) {
+  const s = M.song, name = U.band.genre, rec = name ? genreRec(name) : null, g = name ? byName.get(name) : null;
+  const r = K.panel(x, y, w, h, name || 'PICK A GENRE', { col: g ? famCol(g.family) + (G.C[famCol(g.family) + 'd'] ? 'd' : '') : 'g3', icon: 'star' });
+  if (!rec) { K.label('bd.none', r.x, r.y + 10, r.w, 'Click a star.', 'g4'); return; }
+  K.label('bd.fam', r.x, r.y + 6, r.w, (g && g.family || '') + (rec.parent ? ' · FROM ' + String(rec.parent).toUpperCase() : ''), 'g4', 'small');
+  K.label('bd.meta', r.x, r.y + 20, r.w, (rec.bpm || '?') + ' BPM · ' + (M.NOTE_NAMES[rec.key || 0] || '') + ' ' + (rec.mode || '') + (rec.swing ? ' · SWING ' + rec.swing : '') + (rec.plan ? ' · ' + rec.plan : ''), 'ink');
+  const bandL = bandOf(rec);
+  K.label('bd.who', r.x, r.y + 36, r.w, bandL.length ? 'THE BAND: ' + bandL.map(b => b[1]).join(' · ') : 'THE BAND: DRUMS, BASS, KEYS, LEAD', 'g3', 'small');
+  // the themes
+  let yy = r.y + 48; U.band.themes = U.band.themes || themesOf(rec);
+  ROLES.forEach((role, k) => {
+    K.label('bd.tl' + k, r.x, yy + 9, 44, role, 'ink', 'small');
+    K.textField('bd.th' + k, r.x + 46, yy, r.w - 46, 18, { get: () => U.band.themes[k], set: v => { U.band.themes[k] = v; }, upper: k === 0, allowEmpty: true, max: 32, tip: role + "'s theme, a step a character: . rest, - hold, 1-9 scale degrees, a-i below" + (k === 0 ? '; drums: K S C H O T R B, X an accent' : ''), font: 'ui' });
+    themeGrid(U.band.themes[k], r.x + 46, yy + 20, r.w - 46, 10, k);
+    yy += 34;
+  });
+  // who plays
+  K.label('bd.ml', r.x, yy + 6, r.w, 'WHO PLAYS', 'g4', 'small'); yy += 14;
+  const trackOpts = s.tracks.map((t, i) => (i + 1) + ' ' + t.name);
+  const cs = K.cols(r.x, r.w, ['1fr', '1fr'], 6);
+  ROLES.forEach((role, k) => { const cc = cs[k % 2], yk = yy + Math.floor(k / 2) * 22; U.band.members[k] = clamp(U.band.members[k] == null ? k : U.band.members[k], 0, s.tracks.length - 1);
+    K.pick('bd.mem' + k, cc[0], yk, cc[1], 18, { label: role.slice(0, 4), lw: 36, opts: trackOpts, get: () => U.band.members[k], set: v => { U.band.members[k] = v; }, tip: 'Which track plays the ' + role.toLowerCase() }); });
+  yy += 48;
+  K.field('bd.seed', r.x, yy, 120, 18, { label: 'SEED', get: () => U.band.seed, set: v => { U.band.seed = v; }, min: 1, max: 9999, def: 1, tip: 'The same seed builds the same song' });
+  K.button('bd.reseed', r.x + 126, yy, 26, 18, { icon: 'dice', tip: 'A new seed', click: () => { U.band.seed = 1 + Math.floor(Math.random() * 9999); } });
+  yy += 26;
+  K.button('bd.build', r.x, yy, r.w, 32, { icon: 'pBand', label: 'BUILD A ' + name + ' SONG', on: true, col: 'plusDk', font: 'head', tip: 'Write a new song in this genre: chords, patterns, clips, scenes, tempo and sounds. It replaces this one (undo brings it back)', click: () => build(name) });
+  yy += 38;
+  // add a member from this genre to the song as it is
+  K.label('bd.al', r.x, yy + 6, r.w, 'OR ADD ONE MEMBER TO THIS SONG', 'g4', 'small'); yy += 14;
+  U.band.addRole = U.band.addRole || 0; U.band.addTrack = U.band.addTrack == null ? -1 : U.band.addTrack;
+  K.pick('bd.arole', r.x, yy, 110, 18, { opts: ROLES.map(x2 => ({ label: x2, icon: x2 === 'DRUMS' ? 'mDRUMS' : x2 === 'BASS' ? 'mMONO' : 'mPOLY' })), get: () => U.band.addRole, set: v => { U.band.addRole = v; }, tip: 'Which member to add' });
+  K.pick('bd.atrk', r.x + 116, yy, r.w - 116, 18, { label: 'ON', lw: 22, opts: [{ label: 'A NEW TRACK', icon: 'plus' }].concat(trackOpts), get: () => U.band.addTrack + 1, set: v => { U.band.addTrack = v - 1; }, tip: 'A new track, or one to replace' });
+  yy += 24;
+  K.button('bd.add', r.x, yy, r.w, 26, { icon: 'plus', label: 'ADD A ' + name + ' ' + ROLES[U.band.addRole], face: 'plus', tip: 'Add a ' + ROLES[U.band.addRole].toLowerCase() + ' playing ' + name + ' to the song you have (say, a drumbeat under a chant)', click: () => addMember(name) });
+}
+function themeGrid(t, x, y, w, h, k) {
+  const s = String(t || ''), n = Math.max(16, Math.min(32, s.length)), cw = w / n;
+  for (let i = 0; i < n; ++i) { const ch = s[i] || '.'; const on = ch !== '.' && ch !== ' '; G.fill(x + i * cw, y, cw - 1, h, on ? (ch === '-' ? G.TRACK[k * 2] + 'd' : G.TRACK[k * 2]) : 'g10'); }
+}
+function result(r) { if (!r) return null; return typeof r === 'string' ? r : JSON.stringify(r); }
+function build(name) {
+  K.confirm('BUILD ' + name, 'Replace ' + M.song.name + ' with a new ' + name + ' song? Undo brings it back.', 'BUILD', async () => {
+    const band = L.band(), before = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    try {
+      const themes = { drums: U.band.themes[0], bass: U.band.themes[1], keys: U.band.themes[2], lead: U.band.themes[3] };
+      let out = await band.build(V.clone(M.song), { genre: name, themes, members: U.band.members.slice(), seed: U.band.seed });
+      if (band.stub || !out) out = stubBuild(name);
+      V.setSong(result(out)); M.song.band = Object.assign({}, M.song.band || {}, { genre: name, seed: U.band.seed });
+      V.pushHistory(before); K.say('Built a ' + name + ' song');
+    } catch (e) { K.say("Couldn't build: " + e.message); }
+  });
+}
+async function addMember(name) {
+  const band = L.band(), role = ROLES[U.band.addRole].toLowerCase();
+  if (!band.addMember) { K.say('The composer cannot add members yet'); return; }
+  try {
+    const before = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    const out = await band.addMember(V.clone(M.song), { role, genre: name, track: U.band.addTrack < 0 ? 'new' : U.band.addTrack, seed: U.band.seed });
+    if (out) { V.setSong(result(out)); V.pushHistory(before); K.say('Added a ' + name + ' ' + role); }
+  } catch (e) { K.say("Couldn't add: " + e.message); }
+}
+function buildPath(names) {
+  K.confirm('A SONG ALONG THE PATH', 'Build a song that travels ' + names.join(' > ') + '? It replaces ' + M.song.name + ' (undo brings it back).', 'BUILD', async () => {
+    const band = L.band(), before = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    try {
+      let out = band.buildPath ? await band.buildPath(V.clone(M.song), { genres: names, seed: U.band.seed, members: U.band.members.slice() }) : null;
+      if (!out) { out = band.stub ? stubBuild(names[0]) : await band.build(V.clone(M.song), { genre: names[0], members: U.band.members.slice(), seed: U.band.seed }); K.say('The composer has no paths yet: built ' + names[0]); }
+      V.setSong(result(out)); if (!M.song.band || !M.song.band.path) M.song.band = Object.assign({}, M.song.band || {}, { genre: names[0], path: names.map(n => ({ genre: n, bars: 8 })) });
+      V.pushHistory(before); U.band.path = []; K.say('Built a song through ' + names.length + ' genres');
+    } catch (e) { K.say("Couldn't build: " + e.message); }
+  });
+}
+// without the composer: the genre's tempo, key and chords on an empty song
+function stubBuild(name) {
+  const rec = genreRec(name) || {}, s = V.INIT.song();
+  s.name = name.slice(0, 20); s.bpm = rec.bpm || 120; s.swing = rec.swing ? clamp(50 + rec.swing, 50, 75) : 50; s.key = rec.key || 0;
+  s.band = { genre: name, seed: U.band.seed };
+  return s;
+}
+})();

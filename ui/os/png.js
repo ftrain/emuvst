@@ -1,0 +1,177 @@
+// STELLATE 88 system software: the song as a PNG. The picture is the song (its title, the
+// arrangement as coloured clips with their notes, the chord track) drawn into a 16-colour
+// indexed image; the song itself rides along in a private chunk, 'stLa':
+//
+//   'S88' 0x01 | u32 length of the deflated JSON | the song JSON, deflated (zlib)
+//   | u16 user samples | per sample: u16 name bytes, name (UTF-8), u32 rate, u8 root,
+//     u32 length of the deflated PCM, the PCM (16-bit little-endian, mono), deflated
+//
+// Library samples are referenced by name, not stored. Drawn tables are in the JSON already
+// (song.tables). Deflate is CompressionStream('deflate'). Defines window.S88PNG.
+(function () {
+'use strict';
+const P = window.S88PNG = {};
+const te = new TextEncoder(), td = new TextDecoder();
+
+// ======================================================================= deflate, crc
+async function pipe(bytes, stream) {
+  const s = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+P.deflate = b => pipe(b, new CompressionStream('deflate'));
+P.inflate = b => pipe(b, new DecompressionStream('deflate'));
+const CRC = new Uint32Array(256);
+for (let n = 0; n < 256; ++n) { let c = n; for (let k = 0; k < 8; ++k) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+const crc32 = (b, c = 0xffffffff) => { for (let i = 0; i < b.length; ++i) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return c; };
+const u32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+function chunk(type, data) {
+  const t = te.encode(type), out = new Uint8Array(12 + data.length);
+  out.set(u32(data.length), 0); out.set(t, 4); out.set(data, 8);
+  const c = (crc32(data, crc32(t)) ^ 0xffffffff) >>> 0; out.set(u32(c), 8 + data.length);
+  return out;
+}
+const cat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o; };
+P.toB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+P.fromB64 = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
+
+// ======================================================================= a tiny raster for the picture
+const PAL = ['000', '223', '445', 'bbc', '778', 'eed', '9bd', '127', 'f63', 'fb2', '9d4', '3cb', '5af', '87f', 'c6e', 'fff'];
+const TC = [8, 9, 10, 11, 12, 13, 14, 8];
+const FONT = { // 5 x 7, rows as 5-bit numbers
+  A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
+  G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17], N: [17, 17, 25, 21, 19, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17],
+  S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
+  Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31], 0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14],
+  4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+  ' ': [0, 0, 0, 0, 0, 0, 0], '.': [0, 0, 0, 0, 0, 12, 12], '-': [0, 0, 0, 31, 0, 0, 0], ':': [0, 12, 12, 0, 12, 12, 0], '/': [1, 1, 2, 4, 8, 16, 16], '#': [10, 10, 31, 10, 31, 10, 10],
+  '+': [0, 4, 4, 31, 4, 4, 0], "'": [4, 4, 8, 0, 0, 0, 0], '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '&': [12, 18, 20, 8, 21, 18, 13],
+  ',': [0, 0, 0, 0, 12, 4, 8], '*': [0, 4, 21, 14, 21, 4, 0], b: [16, 16, 22, 25, 17, 17, 30],
+};
+function raster(w, h) {
+  const px = new Uint8Array(w * h);
+  const r = {
+    w, h, px,
+    rect: (x, y, rw, rh, c) => { x = Math.round(x); y = Math.round(y); rw = Math.round(rw); rh = Math.round(rh); for (let j = Math.max(0, y); j < Math.min(h, y + rh); ++j) px.fill(c, j * w + Math.max(0, x), j * w + Math.min(w, x + rw)); },
+    text: (x, y, s, c, sc = 1, lean = 0) => { for (const ch of String(s).toUpperCase()) { const gl = FONT[ch] || FONT[ch.toUpperCase()] || FONT['?']; for (let j = 0; j < 7; ++j) for (let i = 0; i < 5; ++i) if (gl[j] & (16 >> i)) r.rect(x + i * sc + Math.round((6 - j) * lean), y + j * sc, sc, sc, c); x += 6 * sc; } return x; },
+  };
+  return r;
+}
+// the picture of a song: a 3.5" floppy disk, 360 x 376, its label lettered by hand
+// palette: 0 black, 1 the disk, 2 its edge, 3 the shutter, 4 the shutter's shade, 5 the label, 6 the label's rules, 7 the ink, 8..15 the track colours
+P.picture = (song, M, opts = {}) => {
+  const W = 360, H = 376, r = raster(W, H);
+  const rr = r.rect;
+  // the disk: a dark body, a chamfered corner, an edge highlight
+  rr(0, 0, W, H, 0);
+  rr(2, 2, W - 4, H - 4, 1);
+  for (let k = 0; k < 14; ++k) rr(W - 2 - 14 + k, 2 + k, 14 - k, 1, 0); // the cut corner, top right
+  rr(2, 2, W - 18, 2, 2); rr(2, 2, 2, H - 4, 2);
+  // the shutter, with its window and the hub showing through
+  rr(84, 2, 192, 128, 3); rr(84, 2, 192, 2, 15); rr(84, 128, 192, 2, 4); rr(274, 2, 2, 128, 4);
+  rr(178, 14, 44, 98, 0); rr(186, 22, 28, 82, 1);
+  rr(104, 116, 30, 6, 4); // the slider grip
+  // the hub on the back shows as a ring through the window edge; and the two holes
+  rr(18, H - 34, 16, 18, 0); rr(20, H - 32, 12, 7, 3); // write-protect, open
+  rr(W - 34, H - 34, 16, 18, 0); // HD hole
+  rr(22, 140, 6, 6, 0); rr(W - 28, 140, 6, 6, 0); // the alignment marks
+  // the label
+  const lx = 40, ly = 152, lw = W - 80, lh = H - ly - 6;
+  rr(lx, ly, lw, lh, 5); rr(lx, ly, lw, 10, TC[(opts.colour || 0) % 8]);
+  for (let y = ly + 34; y < ly + lh - 4; y += 16) rr(lx + 6, y, lw - 12, 1, 6);
+  // the name, lettered by hand: a little lean and wobble
+  const name = String(song.name || 'UNTITLED').toUpperCase().slice(0, 13);
+  let x = lx + 10; const sc = name.length > 10 ? 2 : 3;
+  [...name].forEach((ch, i) => { const dy = [0, -1, 1, 0, -1, 0, 1][(i * 5 + name.length) % 7]; r.text(x, ly + 16 + dy, ch, 7, sc, sc / 3); x += 6 * sc + ((i * 3) % 2); });
+  // the facts
+  const keyName = (M.NOTE_NAMES || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
+  const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
+  const date = opts.date || new Date().toISOString().slice(0, 10);
+  const facts = [date + '  STELLATE 88', `${song.bpm} BPM  ${keyName} ${String(song.scale || '').slice(0, 12)}`, `${(song.tracks || []).length} TRACKS  ${bars} BARS`];
+  if (song.band && song.band.genre) facts.push(String(song.band.genre).toUpperCase().slice(0, 24));
+  facts.forEach((f, i) => r.text(lx + 10, ly + 54 + i * 16, f, 7, 1));
+  // a small picture: the arrangement as coloured bars, or the genre's star
+  const px = lx + 10, py = ly + lh - 58, pw = lw - 20, ph = 48;
+  if (song.band && song.band.genre && !clips.length) {
+    const cx = px + pw / 2, cy = py + ph / 2;
+    for (let k = -10; k <= 10; ++k) { rr(cx + k, cy, 1, 1, 7); rr(cx, cy + k * 0.8, 1, 1, 7); }
+    rr(cx - 3, cy - 3, 7, 7, TC[(opts.colour || 2) % 8]); rr(cx - 1, cy - 1, 3, 3, 15);
+  } else {
+    const n = Math.max(1, (song.tracks || []).length), rh = Math.max(1, Math.floor(ph / n)), bw = pw / bars;
+    rr(px, py, pw, rh * n, 6);
+    for (const c of clips) rr(px + c.bar * bw, py + c.t * rh, Math.max(1, c.len * bw - 1), Math.max(1, rh - 1), TC[c.t % 8]);
+  }
+  return r;
+};
+P.PAL = PAL;
+
+// ======================================================================= PNG encode (indexed, 4 bits) and decode
+P.encode = async (r, extra, meta) => {
+  const rowB = Math.ceil(r.w / 2), raw = new Uint8Array((rowB + 1) * r.h);
+  for (let y = 0; y < r.h; ++y) { raw[y * (rowB + 1)] = 0; for (let x = 0; x < r.w; x += 2) raw[y * (rowB + 1) + 1 + x / 2] = (r.px[y * r.w + x] << 4) | (x + 1 < r.w ? r.px[y * r.w + x + 1] : 0); }
+  const ihdr = new Uint8Array([...u32(r.w), ...u32(r.h), 4, 3, 0, 0, 0]);
+  const plte = new Uint8Array(PAL.length * 3); PAL.forEach((h, i) => { for (let k = 0; k < 3; ++k) plte[i * 3 + k] = parseInt(h[k], 16) * 17; });
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('PLTE', plte)];
+  for (const [k, v] of Object.entries(meta || {})) { const t = String(v).replace(/[^\x20-\x7e]/g, '?'); parts.push(chunk('tEXt', cat([te.encode(k), new Uint8Array([0]), te.encode(t)]))); }
+  if (meta && meta.Title && /[^\x20-\x7e]/.test(meta.Title)) parts.push(chunk('iTXt', cat([te.encode('Title'), new Uint8Array([0, 0, 0, 0, 0]), te.encode(String(meta.Title))])));
+  if (extra) parts.push(chunk('stLa', extra));
+  parts.push(chunk('IDAT', await P.deflate(raw)), chunk('IEND', new Uint8Array(0)));
+  return cat(parts);
+};
+P.chunks = png => {
+  const out = []; const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  if (png[0] !== 137 || png[1] !== 80) return out;
+  for (let o = 8; o + 12 <= png.length;) { const n = dv.getUint32(o), type = td.decode(png.subarray(o + 4, o + 8)); out.push({ type, data: png.subarray(o + 8, o + 8 + n) }); o += 12 + n; }
+  return out;
+};
+
+// ======================================================================= the song in and out
+// samples: [{name, rate, root, pcm: Int16Array}] (the user's own); returns the PNG bytes
+P.exportSong = async (song, M, samples = []) => {
+  const json = te.encode(typeof song === 'string' ? song : JSON.stringify(song));
+  const dj = await P.deflate(json);
+  const parts = [new Uint8Array([83, 56, 56, 1]), new Uint8Array(u32(dj.length)), dj, new Uint8Array([(samples.length >> 8) & 255, samples.length & 255])];
+  for (const s of samples) {
+    const nb = te.encode(s.name || 'SAMPLE'), pcm = new Uint8Array(s.pcm.buffer, s.pcm.byteOffset, s.pcm.byteLength), dp = await P.deflate(pcm);
+    parts.push(new Uint8Array([(nb.length >> 8) & 255, nb.length & 255]), nb, new Uint8Array(u32(s.rate || 44100)), new Uint8Array([s.root || 60]), new Uint8Array(u32(dp.length)), dp);
+  }
+  const songObj = typeof song === 'string' ? JSON.parse(song) : song;
+  return P.encode(P.picture(songObj, M), cat(parts), P.meta(songObj, M));
+};
+// the readable metadata: standard tEXt keys, and the song's own
+P.meta = (song, M) => {
+  const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
+  const keyName = ((M && M.NOTE_NAMES) || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
+  return { Title: song.name || 'UNTITLED', Software: 'STELLATE 88', 'Creation Time': new Date().toUTCString(), Comment: 'A STELLATE 88 song. Open this picture in STELLATE 88 to load it: the song is inside (chunk stLa).',
+    bpm: song.bpm, key: keyName, scale: song.scale || '', tracks: (song.tracks || []).length, genre: (song.band && song.band.genre) || '', length: bars + ' bars' };
+};
+P.readMeta = png => { const o = {}; for (const c of P.chunks(png)) if (c.type === 'tEXt') { const z = c.data.indexOf(0); o[td.decode(c.data.subarray(0, z))] = td.decode(c.data.subarray(z + 1)); } return o; };
+// returns {json, samples: [{name, rate, root, pcm}]} or null when the PNG carries no song
+P.importSong = async png => {
+  const c = P.chunks(png).find(k => k.type === 'stLa'); if (!c) return null;
+  const d = c.data; if (d[0] !== 83 || d[1] !== 56 || d[2] !== 56) return null;
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  let o = 4; const n = dv.getUint32(o); o += 4;
+  const json = td.decode(await P.inflate(d.subarray(o, o + n))); o += n;
+  const samples = [];
+  if (o + 2 <= d.length) {
+    const ns = dv.getUint16(o); o += 2;
+    for (let i = 0; i < ns; ++i) {
+      const nl = dv.getUint16(o); o += 2; const name = td.decode(d.subarray(o, o + nl)); o += nl;
+      const rate = dv.getUint32(o); o += 4; const root = d[o]; o += 1; const pl = dv.getUint32(o); o += 4;
+      const raw = await P.inflate(d.subarray(o, o + pl)); o += pl;
+      samples.push({ name, rate, root, pcm: new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength >> 1) });
+    }
+  }
+  return { json, samples };
+};
+// a WAV file from 16-bit PCM, for handing an imported sample back to the engine
+P.wav = (pcm, rate) => {
+  const n = pcm.length * 2, b = new Uint8Array(44 + n), dv = new DataView(b.buffer);
+  const s = (o, t) => { for (let i = 0; i < t.length; ++i) b[o + i] = t.charCodeAt(i); };
+  s(0, 'RIFF'); dv.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); s(36, 'data'); dv.setUint32(40, n, true);
+  b.set(new Uint8Array(pcm.buffer, pcm.byteOffset, n), 44);
+  return b;
+};
+})();

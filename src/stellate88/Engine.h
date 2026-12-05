@@ -113,7 +113,8 @@ public:
     void process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi = nullptr, int numMidi = 0);
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
-    int noteOn(int t, int note, int vel);
+    enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2 }; // a pattern note's g and a
+    int noteOn(int t, int note, int vel, int flags = 0);
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
@@ -136,17 +137,18 @@ private:
     void swapIn();
     void runCommand(const Command& c);
     void handleMidi(const MidiEvent& e);
-    void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false);
+    // glideFrom: the pitch to glide from (semitones), or < 0 for none
+    void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);
+    void retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide); // a legato note or a slide on a sounding voice
     void release(Voice& v, bool fast);
     void makeRoom(int t, int need, int keep);
     const Patch& patchOf(const Voice& v) const;
     float renderVoice(Voice& v, int i0, int i1);
-    float voiceSample(Voice& v, const Patch& P, const Op& o, double hz, float vowelMod);
     void sequence(double p1);
     void relocate(double pos16);
     double stepPos(int t, long k) const;
     bool patternFor(int t, long k, int& pat, int& local) const;
-    void schedule(double pos, uint8_t type, int t, int note, int vel);
+    void schedule(double pos, uint8_t type, int t, int note, int vel, int flags = 0);
     void renderSpan(int i0, int i1);
     double s16() const { return sr * 60.0 / bpm / 4; }
     uint32_t rnd();
@@ -182,11 +184,11 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel; };
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel; double pos; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel; double pos; uint8_t flags; };
     Due due[maxPending];
 
     // buffers

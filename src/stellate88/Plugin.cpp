@@ -53,8 +53,9 @@ public:
         studio.onParamFromSong = [this](int i, float v) {
             if (auto* p = params[size_t(i)]; p != nullptr && std::abs(p->get() - v) > 1e-4f) *p = v;
         };
-        const std::string bin = resourceString("samples.bin");
-        studio.loadLibrary(resourceString("samples.json"), reinterpret_cast<const uint8_t*>(bin.data()), bin.size());
+        const std::string wav = resourceString("samples.wav"), tables = resourceString("tables.wav");
+        studio.loadLibrary(resourceString("samples.json"), reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+        studio.loadTables(resourceString("tables.json"), reinterpret_cast<const uint8_t*>(tables.data()), tables.size());
         studio.setSong(resourceString("demo_song.json"));
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
         startTimerHz(30);
