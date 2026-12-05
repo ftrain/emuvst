@@ -100,6 +100,7 @@ songs.forEach(f => {
   if (!s.loop || s.loop[1] <= s.loop[0]) err(w, 'loop');
   (s.fx || []).forEach((x, i) => checkFx(w + ' fx ' + i, x));
   if (!s.prog || typeof s.prog.text !== 'string') err(w, 'prog');
+  (s.tempo || []).forEach((x, i) => { rng(w, 'tempo bpm', x.bpm, 20, 300); if (!(x.bar >= 0) || (i && x.bar <= s.tempo[i - 1].bar)) err(w, 'tempo map bars'); });
 });
 console.log('patches', patches.length, ' kits', kits.length, ' songs', songs.length);
 console.log('op types used:', [...used.optypes].sort().join(' '), ' algorithms used:', [...used.algos].sort((a, b) => a - b).join(' '));

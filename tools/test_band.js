@@ -18,7 +18,7 @@ const dumpAt = args.indexOf('--dump') >= 0 ? args[args.indexOf('--dump') + 1] : 
 const mod = (a, n) => ((a % n) + n) % n;
 
 const pcsOf = name => null; // (chords are checked from song.band.chords via band.chordPcs)
-const stats = {}, problems = [], unmapped = new Map();
+const stats = {}, problems = [], unmapped = new Map(), rangeErr = [];
 const patchNames = new Set(band.presets().patches.map(p => p.name)), kitNames = new Set(band.presets().kits.map(k => k.name));
 
 function analyse(song) {
@@ -31,18 +31,20 @@ function analyse(song) {
     song.clips.filter(c => c.t === t).forEach(c => {
       const pat = song.tracks[t].patterns[c.p];
       const startStep = (g.meter === '34' ? c.bar * 16 / 12 : c.bar) * N, steps = (g.meter === '34' ? c.len * 16 / 12 : c.len) * N;
-      for (let o = 0; o < steps; o += pat.len) pat.notes.forEach(n => { if (o + n.s < steps) per[m].push({ ...n, s: startStep + o + n.s }); });
+      for (let o = 0; o < steps; o += pat.len) pat.notes.forEach(n => { if (o + n.s < steps) per[m].push({ ...n, s: startStep + o + n.s, t }); });
     });
   });
   const res = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, silent: [] };
   const chordPcs = band.chordInfo(song);
   const scale = band.MODES[{ MAJOR: 'ION', DORIAN: 'DOR', PHRYGIAN: 'PHR', LYDIAN: 'LYD', MIXOLYDIAN: 'MIX', MINOR: 'AEO', 'HARMONIC MIN': 'HAR' }[song.scale]];
   const subj = band.MODES[g.subj] || scale;
-  const RANGE = [[0, 7], [24, 64], [40, 90], [48, 100]];
+  const lift = song.band.lift || { bar: 1e9, by: 0 };
   for (let m = 1; m < 4; ++m) per[m].forEach(n => {
     res.notes++;
-    if (n.n < RANGE[m][0] || n.n > RANGE[m][1] || n.n < 0 || n.n > 127) res.range++;
-    const bar = Math.floor(n.s / N), ch = chordPcs(bar, n.s % N), pc = mod(n.n - song.key, 12);
+    const snd = song.tracks[n.t].sound, r = band.rangeFor(snd, m);
+    if (n.n < r[0] || n.n > r[1] || n.n < 0 || n.n > 127) { res.range++; rangeErr.push(song.band.genre + ' ' + snd + ' ' + n.n); }
+    if (m === 3 && n.n > 84 && !band.HIGH.has(snd)) { res.range++; rangeErr.push(song.band.genre + ' lead ' + snd + ' above C6: ' + n.n); }
+    const bar = Math.floor(n.s / N), ch = chordPcs(bar, n.s % N), pc = mod(n.n - song.key - (bar >= lift.bar ? lift.by : 0), 12);
     if (!scale.includes(pc) && !subj.includes(pc) && !ch.includes(pc)) res.out++;
     if (n.s % BEAT === 0) {
       res.beatNotes++;
@@ -80,8 +82,30 @@ for (const [k, f] of Object.entries(fam).sort()) console.log(k.padEnd(14), Strin
 console.log('ALL'.padEnd(14), String(total.songs).padStart(5), pct(total.out, total.notes).padStart(10), pct(total.clash, total.beatNotes).padStart(7), String(total.silent).padStart(6), ' failures', total.fail, ' notes', total.notes, ' range errors', total.range);
 console.log('unmapped sounds:', unmapped.size ? [...unmapped].map(([s, g]) => s + ' (' + g.length + ': ' + g.slice(0, 3).join(', ') + ')').join('; ') : 'none');
 console.log('approximated sounds:\n  ' + Object.entries(band.APPROX || {}).map(([k, v]) => k + ': ' + v).join('\n  '));
+if (rangeErr.length) console.log('range: ' + rangeErr.slice(0, 12).join('; '));
 if (problems.length) console.log(problems.length + ' problems:\n  ' + problems.slice(0, 40).join('\n  '));
 console.log('time', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+// kit sanity: an acoustic band on a drum machine, or a synth band on an acoustic kit, is flagged
+const ACOUSTIC_WHO = /UPRIGHT|BASSES|PIANO|ORGAN|STRINGS|HORNS|TRUMPET|SAX|FIDDLE|VIOLIN|CELLO|BANJO|ACCORDION|SQUEEZE|CLARINET|FLUTE|HARP|SITAR|OUD|LUTE|GUITAR|RHODES|VIBES|TUBA|BRASS|MANDOLIN/;
+const kitFlags = [], kitKept = [];
+// looked at and kept: hip hop is the 808 whatever the band samples; gqom is a machine genre; goth's Doktor Avalanche and
+// cold wave's boxes were drum machines; rock, prog and metal named so keep a drummer whatever synths the band holds;
+// drum and bass is breaks; motorik and new jack bands play live
+const KIT_KEPT = new Set(['GQOM', 'ALT HIP-HOP', 'STHN HIP-HOP', 'HIP-HOP SOUL', 'INDUS ROCK', 'ARENA FUNK', 'PROG METAL', 'BOOGIE ROCK', 'ROCK OPERA',
+  'COLD WAVE', 'LEEDS GOTH', 'DRUM+BASS', 'MOTORIK', 'STUDIO PROG', 'BLEAK PROG', 'SUITE PROG', 'NEWJACKBAND']);
+for (const { name } of band.genres()) {
+  const g = band.genre(name), kit = band.kitFor(g), eng = i => (g.sounds[i] || '').split(':')[0];
+  if (g.flags.includes('NOKIT')) continue;
+  const acoustic = (ACOUSTIC_WHO.test(g.who[0] || '') || eng(1) === 'PHYS') && (g.amp !== 'NONE' || ACOUSTIC_WHO.test(g.who[1] || '') || ['SAMPLE', 'WHEEL', 'PHYS'].includes(eng(2))) && !['ANALOG', 'TRIO', 'LOFI'].includes(eng(3));
+  const electronic = ['ANALOG', 'TRIO', 'LOFI', 'FM6'].includes(eng(1)) && ['ANALOG', 'TRIO', 'LOFI', 'FM6'].includes(eng(2)) && g.amp === 'NONE' && !ACOUSTIC_WHO.test((g.who[0] || '') + ' ' + (g.who[1] || ''));
+  const flag = acoustic && band.MACHINE_KITS.includes(kit) ? name + ' (acoustic band) on ' + kit : electronic && ['STANDARD', 'ROOM', 'POWER', 'JAZZ', 'BRUSH', 'ORCHESTRA'].includes(kit) ? name + ' (synth band) on ' + kit : null;
+  if (flag) (KIT_KEPT.has(name) ? kitKept : kitFlags).push(flag);
+}
+const KITLIST = {}; band.genres().forEach(({ name }) => { const k = band.kitFor(band.genre(name)); KITLIST[k] = (KITLIST[k] || 0) + 1; });
+console.log('kits:', JSON.stringify(KITLIST));
+console.log('kit sanity: ' + (kitFlags.length ? kitFlags.length + ' FLAGGED:\n  ' + kitFlags.join('\n  ') : 'none flagged') + ' (' + kitKept.length + ' looked at and kept: ' + kitKept.join('; ') + ')');
+if (kitFlags.length) problems.push(kitFlags.length + ' genres on the wrong kind of kit');
+
 // addMember: a chant (and others) with a member added from other genres; buildPath along a few paths
 const flows = [];
 for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALTZ']) {
@@ -106,8 +130,8 @@ for (const p of [['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], ['GREGORIAN', 'AMBIENT',
   } catch (e) { total.fail++; problems.push('path ' + p.join('>') + ': ' + e.message); }
 }
 console.log('flows (addMember, buildPath):\n  ' + flows.join('\n  '));
-const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03;
-console.log(okKey && okClash && !total.fail && !total.range ? 'PASS' : 'FAIL');
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length;
+console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
 if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
   const SPREAD = ['TECHNO', 'HOUSE', 'ACID HOUSE', 'DRUM+BASS', 'DUB', 'BOSSA', 'JAZZ', 'BLUES', 'SLOW BLUES', 'PUNK', 'METAL', 'GOSPEL', 'GREGORIAN', 'ORGANUM', 'CHORALE', 'AMBIENT', 'AFROBEAT', 'REGGAETON', 'MINUET', 'COUNTERPOINT', 'WALTZ', 'TRAP', 'DISCO', 'FUNK', 'BOOM BAP', 'SYNTHPOP', 'COUNTRY', 'FLAMENCO'];
@@ -115,12 +139,12 @@ if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
   for (const name of SPREAD) {
     const g = band.genre(name); if (!g) { lines.push('# ' + name + ': (no such genre)\n'); continue; }
     const song = band.build(null, { genre: name, seed: 7 });
-    lines.push(band.describe(song, 8));
-    const f = song.band.form.find(x => x.role !== 'INTRO');
+    lines.push(band.describe(song, band.isChant(name) ? 16 : 8));
+    const f = band.isChant(name) ? null : song.band.form.find(x => x.role !== 'INTRO');
     if (f && f.start >= 8) lines.push(band.describe(song, 4, f.start));
   }
   fs.mkdirSync(dumpAt, { recursive: true });
   fs.writeFileSync(path.join(dumpAt, 'band-spread.txt'), lines.join('\n'));
   console.log('wrote', path.join(dumpAt, 'band-spread.txt'));
 }
-process.exit(okKey && okClash && !total.fail ? 0 : 1);
+process.exit(okKey && okClash && okKits && !total.fail && !total.range ? 0 : 1);

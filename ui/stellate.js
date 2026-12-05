@@ -161,14 +161,46 @@ B.APPROX = { OUD: 'PLUCK model + mandolin sample', LUTE: 'PLUCK model + nylon gu
   CHANT: 'formant choir: basses on the final, a fifths drone, a cantor' };
 B.KITS = { STD: 'STANDARD', TIGHT: '909', DEEP: '808', '80': 'LINN', '10': 'ELECTRO', PERC: 'PERC' };
 // chant: the voices are the band, modal, no drummer, a Latin text
-const CHANT = /^(GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG|ISORHYTHM|ARS NOVA)$/;
+// chant: the voices are the band; no drummer. Plain (one line), organum (a parallel voice below), or over an ison (a drone)
+const CHANT = /^(GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG)$/;
+const CHANT_KIND = { ORGANUM: 'organum', WINCHESTER: 'organum', STICHERON: 'ison', BYZANTINE: 'ison', ZEMA: 'ison', CHAZZANUT: 'ison' };
 B.isChant = name => CHANT.test(name);
-B.soundFor = (g, member) => {
-  if (member === 0) {
-    const s = g.sounds[0] || '';
-    return s === 'DRUM:PERC KIT' ? 'PERC' : s === 'DRUM:TIGHT KIT' ? '909' : s === 'DRUM:DEEP KIT' ? '808' : B.KITS[g.kit] || 'STANDARD';
+B.chantKind = name => CHANT.test(name) ? CHANT_KIND[name] || 'plain' : null;
+// THE KITS. Stellate's `kit` is the character of its synthesised kit (STD, TIGHT, DEEP, 80, 10, PERC), not a drum machine,
+// so the kit comes from what the genre is: rock and metal a big acoustic kit, jazz a jazz kit or brushes, hip hop the 808,
+// house and techno the 909, the 80s a LinnDrum, lo-fi a dusty one ... and the genre's own kit field only where its name
+// says nothing. Machine kits: 808 909 LINN ELECTRO ELECTRONIC CR-78; acoustic: STANDARD ROOM POWER JAZZ BRUSH ORCHESTRA PERC.
+const KIT_RULES = [   // in order; the first that names the genre wins
+  [/^(ACID JAZZ|JAZZ-FUNK|JAZZ FUSION|ETHIO-JAZZ|CAPE JAZZ|INDO JAZZ|POST-PUNK|ART PUNK|WORSHIP|SHOEGAZE|JANGLE POP|DANGDUT|RETROFUNKPOP|J-POP|MANDOPOP|LATIN POP|SMOOTH JAZZ)$/, 'STANDARD'], [/^NU JAZZ$/, '909'], [/^JAZZ RAP$/, 'LO-FI'], [/SCORE|TRAILER|EPICHYBRID/, 'ORCHESTRA'],
+  [/LO-FI|LOFI|CHILLHOP|VAPORWAVE|TRIP HOP|NOIR-HOP|WHISPER RAP|BRISTOL|TORCH BREAKS|CHILL-OUT|DOWNTEMPO|CHOPPED|WITCH HOUSE|INSTR HIP|^CHIP$|NEWS THEME|DUNGEONSYNTH/, 'LO-FI'],
+  [/METAL|THRASH|GRUNGE|PUNK|HARDCORE$|^EMO$|SCREAMO|GREBO|NWOBHM|GARAGE ROCK|SLUDGE|ARENA|STADIUM|POWER BALLAD|HEAVY|GLAM|RAP ROCK|ROCK OPERA|POWER POP|^ROCK$|BLUES ROCK|ACID ROCK|PSYCH ROCK|BOOGIE ROCK|DEATHROCK|INDUS ROCK/, 'POWER'],
+  [/BRUSH|BALLAD|CROONER|QUIET STORM|BOSSA|TORCH|SHIDAIQU|SWEET BAND|JAZZ WALTZ|MODAL JAZZ|J JAZZ|CRIME JAZZ|KWELA|TSABA/, 'BRUSH'],
+  [/JAZZ|SWING|BEBOP|BIG BAND|TERRITORY|JUMP BLUES|GYPSY|DESCARGA|EXOTICA|BALKAN BRASS|NEWORLEANS|NEW ORLEANS/, 'JAZZ'],
+  [/TRAP|DRILL|CRUNK|HIP|RAP$|BOOM BAP|G-FUNK|GRIME|MIAMI|FUNK CARIOCA|DANCEHALL|REGGAETON|MAHRAGANAT|FOOTWORK|PHONK|BAILE|BLOCKPARTY/, '808'],
+  [/^ELECTRO$|ELECTRO BODY|INDUS DANCE|ELECTRO-INDU|^INDUS$|BATCAVE|LEEDS GOTH|COLD WAVE|ROBOT POP|DUSSELDORF|ANALOGUE|GOTHSYNTH/, 'ELECTRO'],
+  [/HOUSE|TECHNO$|TRANCE|GARAGE|RAVE|BIGROOM|^MELODIC$|KWAITO|GQOM|AMAPIANO|EURODANCE|HI-NRG|BLEEP|DUBSTEP|^IDM$|HYPERPOP|BALEARIC|TROMSO|ALT DANCE|K-POP|DANCE-POP|EURODISCO|ITALO|COUPE-DECALE|SYNTHDUO/, '909'],
+  [/DRUM\+BASS|JUNGLE|BREAKBEAT|AMENBREAK|BIG BEAT|MADCHESTER|BAGGY/, 'ROOM'],
+  [/QAWWALI|TAPPA|THUMRI|KRITI|VARNAM|CARNATIC|RAGA|KHYAL|DHRUPAD|TARAB|MUWASHSHAH|NUBA|FIRQA|SHAABI|ARABESQUE|ZAJAL|LAUTARI|SIZHU|QINQIANG|KUNQU|HUI OPERA|PEKING OPERA|YAYUE|GAGAKU|ESTAMPIE|IRISH TRAD|BEIRUT|LUNDU|CHORO|SON CUBANO|CUBAN RUMBA|MAMBO|HABANERA|DANZON|MAXIXE|PALM-WINE|NUEVACANCION|HUAYNO|FILMI|AFGHAN|LUK THUNG|NHAC VANG|CALYPSO|MENTO/, 'PERC'],
+  [/ORCHESTRAL|SPACEOPERA|GRAND OPERA|BALLET|^MARCH$|WEST FILM|SPAGHETTI|SPY|GOLDEN AGE|SUSPENSE|PHOTOPLAY|BANDA|SYMPH|HORRORSCORE/, 'ORCHESTRA'],
+  [/SYNTH|NEW WAVE|NEW POP|CITY POP|TECHNO-POP|OUTRUN|HORROR|J-POP|CANTOPOP|MANDOPOP|VERSAILLES|NEW JACK|R&B|BOY BAND|TEEN POP|FM SOUL|FM POP|MINNEAPOLIS|COPSHOW|CHASE THEME|SOPHISTI|DANCE-ROCK|^BOOGIE$|AL JEEL|^RAI$|KIZOMBA|NEO-SOUL|SITCOM STING|INDIETRONICA|GOSPEL POP|ELECTROPOP|RETROFUNKPOP|NEWWAVE PROG|SYNTH PROG|LATIN POP|PUNJABI POP|^DREAM POP$|AMBIENT POP|HIPLIFE/, 'LINN'],
+  [/ROCK|BRITPOP|PROG|POP$|FOLK|BEAT$|PSYCH|SOFT/, 'STANDARD'],
+];
+const KIT_LATE = [[/BLUES|ROCK & ROLL|ROCKABILLY|DOO-WOP|SKIFFLE|MERSEYBEAT|BEAT GROUP|MOTOWN|GIRL GROUP|SOUL|GOSPEL|RAGTIME|TRAD JAZZ|SURF|HONKY|OUTLAW|COUNTRY|CTRY|BLUEGRASS|HAMBONE|ZYDECO|CAJUN|POLKA|MUSIC-HALL|ENKA|TROT|MARABI|CHRISTMAS|CORRIDOS|NORTENO|SCHLAGER|PIZZICA/, 'ROOM']];
+B.MACHINE_KITS = ['808', '909', 'LINN', 'ELECTRO', 'ELECTRONIC', 'CR-78', 'TR-808 SAMPLES'];
+B.kitFor = g => {
+  for (const [re, kit] of KIT_RULES) if (re.test(g.name)) return kit;
+  if ((g.sounds[0] || '') === 'DRUM:PERC KIT' || g.kit === 'PERC') return 'PERC';
+  for (const [re, kit] of KIT_LATE) if (re.test(g.name)) return kit;
+  for (const [re, kit] of KIT_RULES.concat(KIT_LATE)) if (re.test(g.family)) {   // (its template's kind, where its own name says nothing)
+    if (kit === 'POWER') return 'STANDARD';
+    if (B.MACHINE_KITS.includes(kit) && !['80', '10', 'TIGHT'].includes(g.kit)) return 'STANDARD';
+    return kit;
   }
-  if (CHANT.test(g.name)) return ['', 'CHANT BASSES', 'CHANT DRONE', 'CANTOR'][member];
+  return { '80': 'LINN', '10': '909' }[g.kit] || 'STANDARD';
+};
+B.soundFor = (g, member) => {
+  if (member === 0) return B.kitFor(g);
+  if (CHANT.test(g.name)) return ['', B.chantKind(g.name) === 'organum' ? 'ORGANALIS' : 'CHANT BASSES', 'SCHOLA', 'CANTOR'][member];
   const who = (g.who || [])[member - 1], snd = g.sounds[member] || '';
   if (member === 2 && g.amp && g.amp !== 'NONE' && B.AMPS[g.amp]) return B.AMPS[g.amp];
   if (member === 3 && (g.flags || []).includes('LEADGTR')) return g.amp === 'NYLON' ? 'NYLON GUITAR' : g.flags.includes('TREM') ? 'SURF GUITAR' : 'LEAD GUITAR';
@@ -453,7 +485,31 @@ function develop(l, dev, BN) {
 
 // ---- a member's whole part across the song: per bar, notes { s, n, l, v, a, g, r } and a word
 const ST_LOW = [36, 31, 53, 62];
-const RANGE = [[0, 127], [28, 64], [40, 90], [48, 100]];   // each member's notes, folded by octaves into these                       // each member's register: its tonic the first at or above
+const RANGE = [[0, 127], [28, 64], [40, 88], [52, 84]];   // each member's notes, by default, folded by octaves into these
+// each instrument's natural range (MIDI notes), where it is not its chair's default: no lead above C6 but a flute, a bell and the like
+B.RANGES = {
+  FLUTE: [60, 96], 'FM FLUTE': [60, 96], 'PAN FLUTE': [55, 91], RECORDER: [60, 93], 'TIN WHISTLE': [62, 96], SHAKUHACHI: [55, 88], 'BREATHY WIND': [55, 88],
+  'FM BELL': [55, 96], 'RING BELL': [55, 96], 'TUBULAR BELLS': [55, 84], 'GLASS HARMONICA': [55, 96], VIBES: [53, 89], MARIMBA: [45, 96], 'MUSIC BOX': [60, 100],
+  'BELL TREE': [60, 100], GAMELAN: [55, 91], 'STEEL PANS': [55, 89], '8-BIT ARP': [48, 96], 'SOLO VIOLIN': [55, 91], FIDDLE: [55, 88], OBOE: [58, 88],
+  'SAW LEAD': [48, 88], 'SQUARE LEAD': [50, 88], 'SYNC LEAD': [48, 88], 'PULSE LEAD': [50, 88], 'LEAD GUITAR': [52, 88], 'SURF GUITAR': [47, 84],
+  'TENOR SAX': [44, 75], 'ALTO SAX': [49, 80], 'BARI SAX': [36, 69], 'FM SAX': [46, 80], CLARINET: [50, 86], TRUMPET: [54, 82], 'FM TRUMPET': [54, 82],
+  'BRASS SECTION': [46, 82], 'FRENCH HORN': [41, 77], TUBA: [28, 58], TROMBONE: [40, 72], CELLO: [36, 76], CONTRABASS: [28, 55], SHENAI: [55, 84], ERHU: [55, 86], MELODICA: [53, 84],
+  'VOX LEAD': [48, 74], CANTOR: [48, 67], SCHOLA: [48, 67], 'CHANT BASSES': [36, 52], ORGANALIS: [41, 60], 'CHOIR 1': [48, 76], 'CHOIR 2': [48, 74], 'CHOIR 3': [48, 76],
+  'CHOIR 4': [48, 79], SOPRANO: [60, 81], WHISPER: [48, 74], 'ROBOT VOX': [45, 72], 'BASS SINGERS': [36, 62], 'WOW BASS': [28, 55],
+  'NYLON GUITAR': [40, 84], 'STEEL GUITAR': [40, 84], 'CLEAN GUITAR': [40, 84], 'JAZZ GUITAR': [40, 84], 'CRUNCH GUITAR': [40, 84], 'DIST GUITAR': [40, 84],
+  'FUZZ GUITAR': [40, 84], 'WAH GUITAR': [40, 84], 'SHOEGAZE WALL': [40, 84], SITAR: [48, 84], BANJO: [48, 84], OUD: [43, 79], LUTE: [43, 79], KOTO: [48, 88],
+  SHAMISEN: [48, 84], HARP: [36, 96], 'GRAND PIANO': [36, 96], 'TINE EP': [40, 88], 'FM EP': [40, 88], HARPSICHORD: [41, 89], ACCORDION: [48, 84], HARMONIUM: [45, 84],
+};
+B.HIGH = new Set(Object.keys(B.RANGES).filter(k => B.RANGES[k][1] > 86));
+B.rangeFor = (sound, m) => B.RANGES[sound] || RANGE[m];
+// a bar into the range: the whole bar by octaves first (the contour kept), then any note still outside
+function foldBar(notes, r) {
+  if (!notes.length) return;
+  let mx = Math.max(...notes.map(x => x.n)), mn = Math.min(...notes.map(x => x.n));
+  while (mx > r[1] && mn - 12 >= r[0]) { notes.forEach(x => x.n -= 12); mx -= 12; mn -= 12; }
+  while (mn < r[0] && mx + 12 <= r[1]) { notes.forEach(x => x.n += 12); mx += 12; mn += 12; }
+  notes.forEach(x => { while (x.n > r[1]) x.n -= 12; while (x.n < r[0]) x.n += 12; });
+}   // each member's notes, folded by octaves into these                       // each member's register: its tonic the first at or above
 function composer(K, form, H, seed) {
   const { secs } = form, BN = K.BN, BT = K.BT, E8 = K.E8, total = form.total;
   const secAt = b => { let i = 0; while (i + 1 < secs.length && b >= secs[i + 1].start) i++; return i; };
@@ -705,7 +761,7 @@ function composer(K, form, H, seed) {
           const sounding = m === 3 ? at => { const set = new Set(); [1, 2].forEach(k => (parts[k].notes || []).forEach(x => { if (x.s <= at && x.s + x.l > at) set.add(mod(x.n, 12)); })); return set; } : null;
           p = pitched(m, bar, sounding);
         }
-        if (m) p.notes.forEach(x => { while (x.n > RANGE[m][1]) x.n -= 12; while (x.n < RANGE[m][0]) x.n += 12; });
+        if (m) foldBar(p.notes, B.rangeFor(B.soundFor(gx.g, m), m));
         parts[m] = stop(bar, m, p);
       }
       for (const m of want) out[m][bar] = parts[m].notes;
@@ -792,7 +848,7 @@ function scenesFor(song, form, firsts, prevScenes) {
 // a member's sound, mix and colour (the genre's per-member colour: insert, sends, LFO, pan)
 function dress(song, t, m, g, gx, o) {
   const tr = song.tracks[t], snd = B.soundFor(g, m), col = (g.colour || [])[m];
-  tr.name = (m === 0 ? 'DRUMS' : (gx.chant ? ['', 'BASSES', 'DRONE', 'CANTOR'][m] : ((g.who || [])[m - 1] || ['', 'BASS', 'KEYS', 'LEAD'][m]))).slice(0, 12);
+  tr.name = (m === 0 ? 'DRUMS' : (gx.chant ? ['', B.chantKind(gx.name) === 'organum' ? 'ORGANALIS' : 'ISON', 'SCHOLA', 'CANTOR'][m] : ((g.who || [])[m - 1] || ['', 'BASS', 'KEYS', 'LEAD'][m]))).slice(0, 12);
   tr.color = ['RED', 'ORANGE', 'YELLOW', 'GREEN'][m];
   tr.mode = m === 0 ? 3 : m === 2 ? 0 : m === 3 && (gx.flags.has('HARM') || gx.chant) ? 0 : 1;
   tr.human = gx.flags.has('HUMAN') ? 18 : 0; tr.groove = 0;
@@ -830,6 +886,15 @@ function dress(song, t, m, g, gx, o) {
   if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
 }
 // the band's source kept with the song, so a member can be added later
+// THE LIFT: now and then a pop song's last chorus goes up a step (or a half step) and stays there to the end
+function liftOf(gx, form, seed) {
+  const r = rng(hash(seed, 4, 31)), pk = form.secs[form.peak];
+  if (gx.plan !== 'SONG' || gx.flags.has('SQUARE') || !pk || pk.role !== 'CHORUS' || !coin(r, 40)) return null;
+  return { bar: pk.start, by: coin(r, 70) ? 2 : 1 };
+}
+function applyLift(bars, lift, members, rangeOf) {
+  for (const m of members) for (let b = lift.bar; b < bars[m].length; ++b) if (bars[m][b]) { bars[m][b].forEach(x => x.n += lift.by); foldBar(bars[m][b], rangeOf(m)); }
+}
 function keepBand(song, K, form, H, extra) {
   song.band = Object.assign({ meter: K.meter, key: K.key, bars: form.total,
     form: form.secs.map(s => ({ role: s.role, start: s.start, bars: s.bars, nth: s.nth, solo: s.solo, level: s.level, stop: s.stop || null, fill: !!s.fill, bend: s.bend || null, genre: s.gx.name, cyc: s.cyc })),
@@ -853,6 +918,129 @@ function fxFor(g) {
     { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }];
 }
 
+// ======================================================================= plainchant
+// The chant genres are not a band playing themes: a cantor intones, the schola answers (the antiphon), the cantor sings
+// the psalm verses on the mode's reciting tone, the antiphon comes back between them, a doxology, and an Amen that
+// comes home to the final. Free rhythm on the grid: a syllable a neume, longer on the stressed vowels (two to four notes:
+// pes, clivis, torculus, porrectus), a melisma on an Alleluia's last vowel (the jubilus), each line falling to the final.
+// The voices are men's (the final between D3 and A3). ORGANUM adds the vox organalis a fourth below (a fifth where the
+// fourth would leave the mode), meeting the chant in unison at the start and the end of each line; the Byzantine and
+// Ethiopian kinds hold an ison (a drone on the final) under the singing. A word a note in the lyric: each note of a
+// melisma sings its syllable's vowel again.
+const CHANT_TEXTS = [
+  { ant: ['Kyrie eleison', 'Christe eleison', 'Kyrie eleison'], ps: ['Dixit Dominus Domino meo | sede a dextris meis', 'Donec ponam inimicos tuos | scabellum pedum tuorum', 'Gloria Patri et Filio | et Spiritui Sancto'] },
+  { ant: ['Agnus Dei qui tollis peccata mundi', 'miserere nobis', 'dona nobis pacem'], ps: ['Laudate Dominum omnes gentes | laudate eum omnes populi', 'Quoniam confirmata est super nos | misericordia eius', 'Gloria Patri et Filio | et Spiritui Sancto'] },
+  { ant: ['Alleluia', 'Alleluia', 'Alleluia'], ps: ['Dies sanctificatus illuxit nobis | venite gentes et adorate Dominum', 'Quia hodie descendit lux magna | super terram', 'Gloria Patri et Filio | et Spiritui Sancto'], jubilus: true },
+  { ant: ['Salve Regina mater misericordiae', 'vita dulcedo et spes nostra salve', 'O clemens o pia o dulcis Virgo Maria'], ps: ['Ad te clamamus exsules filii Hevae | ad te suspiramus gementes et flentes', 'Eia ergo advocata nostra | illos tuos misericordes oculos ad nos converte', 'Gloria Patri et Filio | et Spiritui Sancto'] },
+];
+B.CHANT_TEXTS = CHANT_TEXTS;
+// Latin into syllables: vowel nuclei (ae oe au ei one), a consonant between two vowels goes with the second, of two the
+// second (a stop with l or r, ch ph th qu together); the stress on the penult when it is long (a diphthong, or two
+// consonants after), else on the antepenult; of two syllables, the first
+function latin(word) {
+  const w = word.toLowerCase().replace(/[^a-z]/g, ''), V = 'aeiouy', parts = [];
+  const isV = i => V.includes(w[i]) && !(w[i] === 'u' && w[i - 1] === 'q');
+  for (let i = 0; i < w.length;) {
+    if (isV(i)) { const n = ['ae', 'oe', 'au', 'ei'].includes(w.slice(i, i + 2)) ? 2 : 1; parts.push({ v: w.slice(i, i + n) }); i += n; }
+    else { let j = i; while (j < w.length && !isV(j)) j++; parts.push({ c: w.slice(i, j) }); i = j; }
+  }
+  const syl = []; let onset = '';
+  parts.forEach((p, k) => {
+    if (p.v) { syl.push({ t: onset + p.v, v: p.v[0], long: p.v.length > 1 }); onset = ''; return; }
+    if (!syl.length) { onset = p.c; return; }
+    if (!parts[k + 1]) { syl[syl.length - 1].t += p.c; return; }
+    let keep = p.c.length - 1;
+    if (p.c.length >= 2 && /^([bcdfgpt][lr]|ch|ph|th|qu)$/.test(p.c.slice(-2))) keep = p.c.length - 2;
+    if (p.c.length >= 2) syl[syl.length - 1].long = true;
+    syl[syl.length - 1].t += p.c.slice(0, Math.max(0, keep)); onset = p.c.slice(Math.max(0, keep));
+  });
+  const n = syl.length, st = n <= 2 ? 0 : (syl[n - 2].long ? n - 2 : n - 3);
+  syl.forEach((x, i) => { x.stress = i === st && n > 1; });
+  if (n) syl[n - 1].end = true;
+  return syl;
+}
+B.latin = latin;
+function chantCompose(K, gx, seed) {
+  const BN = K.BN, r = rng(hash(seed, 77)), text = CHANT_TEXTS[seed % CHANT_TEXTS.length], kind = B.chantKind(gx.name);
+  const m7 = gx.mode, tdeg = gx.modeName === 'PHR' ? 5 : 4;
+  let F = 50 + mod(K.key - 50, 12); if (F > 57) F -= 12; if (F < 50) F += 12;   // the final: D3..A3, men's voices
+  const pitch = d => { const o = Math.floor(d / 7); return F + 12 * o + m7[d - 7 * o]; };
+  const syls = line => line.split(/\s+/).filter(Boolean).flatMap(latin);
+  function neumatic(line, jubilus) {                  // an antiphon line as neumes: [{ d, l, tok, stress }]
+    const S = syls(line), n = S.length, out = []; let prev = 0;
+    const peak = tdeg + (r() < 0.5 ? 0 : 1);
+    S.forEach((x, i) => {
+      const last = i === n - 1, f = n < 2 ? 1 : i / (n - 1);
+      let t = last ? 0 : Math.round(peak * Math.sin(Math.PI * Math.min(1, f * 1.15)) + (r() < 0.3 ? (r() < 0.5 ? -1 : 1) : 0));
+      t = clamp(clamp(t, prev - 2, prev + 2), -2, tdeg);   // (the line stays under the tenor but for its neumes: D3..E4 or so)
+      let notes;
+      if (last && jubilus) {                         // the jubilus: a long melisma up round the tenor and home
+        notes = []; let d = prev; const len = 8 + Math.floor(r() * 7);
+        for (let k = 0; k < len; ++k) { const goal = k < len / 2 ? tdeg : 0; d = clamp(d + (d < goal ? 1 : d > goal ? -1 : (r() < 0.5 ? -1 : 1)), -1, tdeg + 1); notes.push({ d, l: k % 3 === 2 ? 2 : 1 }); }
+        notes.push({ d: 1, l: 1 }, { d: 0, l: 6 });
+      } else if (last) notes = prev > 1 ? [{ d: 1, l: 2 }, { d: 0, l: 6 }] : prev < 0 ? [{ d: -1, l: 2 }, { d: 0, l: 6 }] : [{ d: 0, l: 6 }];
+      else if (x.stress) {                            // a neume on the accent: pes, torculus, clivis, porrectus, scandicus
+        const shape = [[0, 1], [0, 1, 0], [1, 0], [1, 0, 1], [-1, 0, 1]][Math.floor(r() * 5)];
+        notes = shape.map((o, k) => ({ d: t + o, l: k === 0 || k === shape.length - 1 ? 2 : 1 }));
+      } else notes = r() < 0.15 ? [{ d: t, l: 1 }, { d: t + (t > prev ? -1 : 1), l: 1 }] : [{ d: t, l: x.end ? 3 : 2 }];
+      notes.forEach((nt, k) => out.push({ d: nt.d, l: nt.l, tok: k ? x.v : x.t, stress: x.stress && !k }));
+      prev = notes[notes.length - 1].d;
+    });
+    return out;
+  }
+  function psalm(verse) {                             // the psalm tone: initium, recitation, mediant (a pause), recitation, termination
+    const [a, b] = verse.split('|').map(h => syls(h.trim())), out = [];
+    const put = (x, d, l, k) => out.push({ d, l, tok: k ? x.v : x.t, stress: x.stress && !k });
+    a.forEach((x, i) => {
+      if (i === 0) put(x, tdeg - 2, 2); else if (i === 1) { put(x, tdeg - 1, 1); put(x, tdeg, 1, 1); }
+      else if (i === a.length - 1) put(x, tdeg, 4);
+      else if (i === a.length - 2 && x.stress) put(x, tdeg + 1, 2);
+      else put(x, tdeg, 2);
+    });
+    out[out.length - 1].pause = 2;
+    b.forEach((x, i) => {
+      const fromEnd = b.length - 1 - i;
+      if (fromEnd >= 4) put(x, tdeg, 2);
+      else if (fromEnd === 0) put(x, 0, 6);
+      else if (x.stress) { put(x, fromEnd, 2); put(x, fromEnd - 1, 1, 1); }
+      else put(x, Math.min(tdeg, fromEnd), 2);
+    });
+    return out;
+  }
+  const amen = [{ d: 2, l: 2, tok: 'a' }, { d: 3, l: 1, tok: 'a' }, { d: 2, l: 1, tok: 'a' }, { d: 1, l: 2, tok: 'a' }, { d: 1, l: 2, tok: 'men' }, { d: 0, l: 8, tok: 'en' }];
+  const ant0 = neumatic(text.ant[0], text.jubilus);
+  const plan = [['INTONATION', 3, ant0], ['ANTIPHON', 2, ant0], ['PSALM', 3, psalm(text.ps[0])], ['ANTIPHON', 2, neumatic(text.ant[1], text.jubilus)],
+    ['PSALM', 3, psalm(text.ps[1])], ['ANTIPHON', 2, neumatic(text.ant[2], text.jubilus)], ['DOXOLOGY', 3, psalm(text.ps[2])], ['AMEN', 2, amen]];
+  const secs = [], bars = [[], [], [], []], words = [], toks = [[], [], [], []], cnt = {};
+  let bar = 0;
+  plan.forEach(([role, who, line]) => {
+    let st = 0;
+    const notes = line.map(x => { const n = { s: st, n: pitch(x.d), l: x.l, v: 78 + (x.stress ? 10 : 0) + (who === 2 ? 6 : 0), tok: x.tok }; st += x.l + (x.pause || 0); return n; });
+    const nb = Math.max(1, Math.ceil(st / BN));
+    cnt[role] = (cnt[role] || 0) + 1;
+    secs.push({ role, bars: nb, start: bar, nth: cnt[role] - 1, gx, cyc: 0, level: role === 'AMEN' ? 90 : who === 2 ? 75 : 60, fill: false, stop: null,
+      label: role + (role === 'PSALM' || role === 'ANTIPHON' ? ' ' + cnt[role] : '') });
+    const lay = (m, ns) => ns.forEach(x => { const b = bar + Math.floor(x.s / BN); (bars[m][b] = bars[m][b] || []).push({ s: x.s % BN, n: x.n, l: x.l, v: clamp(x.v, 1, 126) }); toks[m].push(x.tok); });
+    const sing = role === 'AMEN' ? [2, 3] : [who];
+    sing.forEach(m => lay(m, notes.map(x => Object.assign({}, x, { v: x.v - (m === 3 && sing.length > 1 ? 8 : 0) }))));
+    if (kind === 'organum' && role !== 'INTONATION') {   // the vox organalis
+      let last = null; const inMode = p => m7.includes(mod(p - K.key, 12));
+      lay(1, notes.map((x, i) => {
+        const p = i === 0 || i === notes.length - 1 ? x.n : inMode(x.n - 5) ? x.n - 5 : inMode(x.n - 7) ? x.n - 7 : last == null ? x.n - 5 : last;
+        last = p; return Object.assign({}, x, { n: p, v: x.v - 10 });
+      }));
+    }
+    if (kind === 'ison') for (let k = role === 'INTONATION' ? 1 : 0; k < nb; ++k) lay(1, [{ s: k * BN, n: F - 12, l: BN, v: 64, tok: 'ah' }]);
+    for (let k = 0; k < nb; ++k) words[bar + k] = ['', kind === 'organum' && role !== 'INTONATION' ? 'ORGANUM' : kind === 'ison' ? 'ISON' : '',
+      role === 'AMEN' ? 'AMEN' : who === 2 ? 'ANTIPHON' : '', role === 'AMEN' ? 'AMEN' : role === 'INTONATION' ? 'INTONES' : who === 3 ? 'TONE' : ''];
+    bar += nb;
+  });
+  for (let m = 0; m < 4; ++m) for (let b = 0; b < bar; ++b) bars[m][b] = bars[m][b] || [];
+  const pc = [m7[0], m7[4]];
+  const H = Array.from({ length: bar }, () => ({ r: 0, r2: 0, lean: false, split: false, pc, pc2: pc, rn: 0, pcn: pc, mode: m7 }));
+  return { form: { secs, total: bar, peak: secs.length - 1 }, H, res: { bars, words }, lyrics: toks.map(t => t.join(' ')), text };
+}
+
 // ======================================================================= build, addMember, buildPath
 B.build = (song, o) => {
   o = o || {};
@@ -861,9 +1049,12 @@ B.build = (song, o) => {
   const seed = (o.seed == null ? 1 : o.seed) >>> 0;
   const K = songCtx(g.meter, g.key);
   const gx = genreCtx(g, o.themes, K.BN);
-  const form = shapeForm(sectionsOf(gx, seed, o.bars), seed, g.meter !== '44');
-  const H = harmonise(K, form, seed);
-  const res = composer(K, form, H, seed)([0, 1, 2, 3]);
+  const ch = gx.chant ? chantCompose(K, gx, seed) : null;   // (chant is not a band: its own composer, above)
+  const form = ch ? ch.form : shapeForm(sectionsOf(gx, seed, o.bars), seed, g.meter !== '44');
+  const H = ch ? ch.H : harmonise(K, form, seed);
+  const res = ch ? ch.res : composer(K, form, H, seed)([0, 1, 2, 3]);
+  const lift = ch ? null : liftOf(gx, form, seed);
+  if (lift) applyLift(res.bars, lift, [1, 2, 3], m => B.rangeFor(B.soundFor(g, m), m));
   const out = song ? clone(song) : B.initSong(0);
   out.v = 2; out.tracks = out.tracks || [];
   // the band's tracks: those asked for, else found by name, else new; a member with nothing to play gets none
@@ -877,7 +1068,7 @@ B.build = (song, o) => {
   members.forEach(t => { if (t >= 0) { const tr = out.tracks[t]; tr.patterns = []; tr.cur = 0; tr.div = g.meter === '128' ? 3 : 1; } });
   out.clips = (out.clips || []).filter(c => !members.includes(c.t));
   const firsts = [];
-  members.forEach((t, m) => { if (t >= 0) { firsts.push([t, writeMember(out, K, form, t, res.bars[m])]); dress(out, t, m, g, gx, o); } });
+  members.forEach((t, m) => { if (t >= 0) { firsts.push([t, writeMember(out, K, form, t, res.bars[m])]); dress(out, t, m, g, gx, o); if (ch) out.tracks[t].lyric = ch.lyrics[m]; } });
   out.tracks.forEach((tr, t) => { if (!members.includes(t)) tr.mute = tr.mute || 0; });
   out.clips.sort((a, b) => a.bar - b.bar || a.t - b.t);
   out.scenes = scenesFor(out, form, firsts, null);
@@ -888,7 +1079,7 @@ B.build = (song, o) => {
   out.name = (o.name || g.name).toUpperCase().slice(0, 16);
   out.fx = fxFor(g);
   out.band = null;
-  keepBand(out, K, form, H, { genre: g.name, themes: gx.texts, members, seed, words: res.words });
+  keepBand(out, K, form, H, { genre: g.name, themes: gx.texts, members, seed, words: res.words, lift });
   return out;
 };
 
@@ -942,7 +1133,8 @@ B.addMember = (song, o) => {
   const secs = form.secs.map(s => Object.assign({}, s, { gx: Object.assign({}, gx, { mode: s.gx.mode, modeName: s.gx.modeName, subj: m === 0 ? gx.subj : s.gx.subj,
     follow: s.gx.chant && m !== 0 ? 'NONE' : gx.follow, cycles: s.gx.cycles, plan: s.gx.plan }) }));
   const form2 = { secs, total: form.total, peak: form.peak };
-  const listen = [0, 1, 2, 3].map(k => k === m ? null : barsOfTrack(out, K, (out.band.members || [])[k]));
+  const lift = out.band.lift || null;
+  const listen = [0, 1, 2, 3].map(k => { if (k === m) return null; const L = barsOfTrack(out, K, (out.band.members || [])[k]); if (lift) L.forEach((ns, b) => { if (b >= lift.bar && ns) ns.forEach(x => x.n -= lift.by); }); return L; });
   const res = composer(K, form2, H, seed)([m], listen);
   // the ear: a member joining a song it was not written with keeps to the song's scale and steps off a semitone
   // clash with what the others sound on the beat (they were there first)
@@ -960,6 +1152,7 @@ B.addMember = (song, o) => {
       return x;
     }));
   }
+  if (lift && m) applyLift(res.bars, lift, [m], () => B.rangeFor(B.soundFor(g, m), m));
   const t = trackFor(out, o.track == null ? 'new' : o.track, m);
   if (t < 0) throw new Error('no room for another track (16 at most)');
   const tr = out.tracks[t];
@@ -1030,8 +1223,10 @@ B.buildPath = (song, o) => {
   out.scenes = scenesFor(out, form, firsts, null);
   const { prog, songBars } = progOf(out, K, form, H);
   out.prog = prog; out.loop = [0, songBars];
-  const bpms = gxs.map(x => x.g.bpm);
-  out.bpm = Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
+  // the tempo map (song.tempo: [{ bar, bpm }], arranger bars): each genre's own tempo from its first section
+  out.bpm = g0.bpm;
+  out.tempo = [];
+  form.secs.forEach(s => { const bar = K.meter === '34' ? Math.floor(s.start * 3 / 4) : s.start; if (!out.tempo.length || out.tempo[out.tempo.length - 1].bpm !== s.gx.g.bpm) out.tempo.push({ bar, bpm: s.gx.g.bpm }); });
   out.swing = clamp(50 + Math.round(gx0.swing / 4), 50, 75); out.swingDiv = 16;
   out.key = K.key; out.scale = SCALE_NAME[gx0.modeName] || 'MINOR';
   out.name = (o.name || names.map(n => n.split(' ')[0]).join('>')).slice(0, 16);

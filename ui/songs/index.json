@@ -95,19 +95,19 @@
   "kind": "band",
   "about": "GREGORIAN built by the band (chant over a drone, no drums), then a TRIP HOP drummer and a DUB bass added with addMember.",
   "bpm": 76,
-  "bars": 56,
-  "length": "2:57",
-  "tracks": 5
+  "bars": 24,
+  "length": "1:16",
+  "tracks": 4
  },
  {
   "file": "star-path.json",
   "name": "STAR PATH",
   "kind": "band",
   "about": "A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).",
-  "bpm": 99,
+  "bpm": 70,
   "bars": 56,
-  "length": "2:16",
-  "tracks": 15
+  "length": "3:12",
+  "tracks": 14
  },
  {
   "file": "init.json",
