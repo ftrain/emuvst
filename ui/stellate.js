@@ -19,7 +19,7 @@
 //   const band = require('./ui/stellate.js'); band.setGenres(require('./ui/genres.json'));
 //   band.usePresets({ patches: require('./ui/presets/patches.json'), kits: require('./ui/presets/kits.json') });
 //
-//   band.genres()            -> [{ name, family, bpm, x, y }]
+//   band.genres()            -> [{ name, family, bpm, x, y, year, place }]   (year: when it began; negative is BC)
 //   band.genre(name)         -> the full genre record (a copy)
 //   band.parseTheme(text)    -> { len, notes: [{ s, d, l }] }   (drums: { len, drums: true, lanes: { K: [{ s, acc }] } })
 //   band.themeText(theme)    -> text
@@ -69,7 +69,7 @@ const coin = (r, pct) => r() * 100 < pct;
 // ======================================================================= the genres and the presets
 let GENRES = [], BY = new Map();
 B.setGenres = doc => { GENRES = (doc && doc.genres) || doc || []; BY = new Map(GENRES.map(g => [g.name, g])); return GENRES.length; };
-B.genres = () => GENRES.map(g => ({ name: g.name, family: g.family, bpm: g.bpm, x: g.x, y: g.y }));
+B.genres = () => GENRES.map(g => ({ name: g.name, family: g.family, bpm: g.bpm, x: g.x, y: g.y, year: g.year, place: g.place }));   // (year: negative is BC)
 B.genre = name => BY.has(name) ? clone(BY.get(name)) : null;
 let PRESETS = { patches: [], kits: [] };
 B.usePresets = p => { PRESETS = { patches: (p && p.patches) || [], kits: (p && p.kits) || [] }; };

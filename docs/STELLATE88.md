@@ -505,3 +505,82 @@ pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|
 Every time-based view (the piano roll, the drum grid, the 303 steps, lanes, ARRANGE) zooms in and out horizontally,
 and the piano roll and lanes vertically, with + and − buttons, Cmd-scroll and a pinch; zoom is per view in the state
 store.
+
+### Singing, not speaking
+
+Paul: *"Sung voices are very quiet even at max volume. Syllables need a little envelope, they tend to be choppy. they
+should run the whole length of a note and overlap with the next note a little (maybe) in order to simulate singing
+more accurately."*
+
+A VOICE operator at full level is as loud as an OSC saw (within 2 dB, one singer or four). A syllable is timed the way
+a singer times it: its leading consonants anticipate the beat so the vowel lands on it, the vowel sustains for the
+whole note (only vowels stretch), and its closing consonants close the note or carry into the next word. Vowels have a
+short attack and release; notes that overlap or follow within about 60 ms are sung legato: one breath, the formants
+gliding from vowel to vowel, the pitch gliding by the patch's glide, the next consonant starting in the tail of the
+last vowel.
+
+### Chord sequences
+
+Paul: *"I need a separate lane for chords, which you did, but I need to be able to have lots of different chord
+sequences for songs, not just one. When I click I should be able to edit chords, change their length, etc. You need to
+give me a proper chord sequence editor and allow me to change chords too!"*
+
+```
+song.progs = [{ id, name, chords: [{ deg: 'ii' | root: 'D', q: 'm7', inv: 0, bass?: 'F', beats: 4 }] }]
+scene.prog = id            // the chords under that scene, looped over its bars; none = the song's first prog
+```
+- A song has as many **chord sequences** as it likes; each scene picks one (so the verse and the chorus have their
+  own changes). The old `song.prog` text migrates to one sequence used by every scene.
+- A chord is a degree in the song's key (or a fixed root), a quality (MAJ MIN 7 MAJ7 M7 DIM M7B5 AUG SUS2 SUS4 6 M6 9
+  ADD9 MIN9 11 13 5), an inversion, an optional bass note, and a length in beats.
+- The **chord lane** on ARRANGE shows each section's chords as blocks. Click a chord to edit it in a pop-over:
+  degree or root, quality, inversion, bass, with the chord played as you change it, and a row of suggestions (what
+  usually comes next in this key and mode, and the Stellate genre's own cycles). Drag a chord's right edge to change
+  its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
+  a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
+  notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
+  ii V I, the 12-bar blues, Andalusian, ...).
+- The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
+  composer read it.
+
+## 12. Round 5: the silicon (ISD-88 rev B, DSP-88 reverbs, MXA-88)
+
+Paul: *"take a look at our core audio chips. Should we get some hardware engineers in there to optimize them and make
+them a lot smarter? Nothing is better than working at the hardware level to make everything mix beautifully and work
+perfectly... They don't have to just be 'SID+' they can use anything."* Then: *"Bring in those engineers and get
+everything great."*
+
+**ISD-88 rev B (the voice):** voice cards (each voice slot has its own deterministic tolerances: tuning, filter
+cutoff and resonance, envelope speed, drift, like a Prophet-5's); zero-delay-feedback (topology-preserving) filters
+for every filter mode, stable under audio-rate modulation; antiderivative anti-aliasing or oversampling on every
+nonlinearity (drive, grit, crush, fold, FM feedback) and band-limited edges everywhere; a SIMD voice engine
+(structure-of-arrays, 4-8 voices per instruction on NEON/SSE and WebAssembly SIMD); stealing by audibility with
+crossfaded steals; denormal and DC safety everywhere.
+
+**DSP-88 (the effects):** algorithmic reverbs in the manner of the early-80s digital reverbs (feedback delay
+networks with modulated delays, damping and diffusion); echoes with tape wow, flutter and saturation.
+
+**MXA-88, the mix arbiter (a new chip):** each track reports its energy in bands; the mixer clears space the way an
+engineer would: frequency-selective ducking (the kick dips only the bass's sub band; a singing voice dips the pads'
+presence band a little), mono below about 120 Hz, gain compensation for drive and resonance so levels hold, presets
+levelled to a common loudness; a master section with gentle multiband glue, tape-style bus saturation, an
+oversampled true-peak limiter and a loudness meter; dithered, noise-shaped DAC output at low bit depths. Every
+arbiter move is on by default at a gentle setting, can be turned off per track, and is shown on the MIX page.
+
+**Proof:** a measurement suite (aliasing, THD, CPU per voice, LUFS, voice-to-voice spread, before and after) and
+golden renders: every preset and demo song rendered and hashed, so no change to the sound is ever silent.
+
+### Every pitched track follows the chords
+
+Paul: *"Do things follow the chords? I just changed them and nothing seemed to change."* They didn't: only tracks
+with a FOLLOW, PROGRESSION or THEME mangle read the chord track; written notes played as written.
+
+- `track.follow`: OFF | DEGREE (move notes by scale degree, keeping them in the mode, the default for pitched
+  tracks) | SEMITONE (move by the chord root's interval, for riffs that keep their shape) | CHORD TONES (snap each
+  note to the nearest tone of the current chord: pads and comping). Drum tracks never follow.
+- Notes in a pattern are written against the scene's **home chord** (the first chord of its sequence, shown at the
+  left of the piano roll); as the chord changes, the engine moves them. The piano roll shows the written notes and,
+  as ghosts, what actually sounds under the current chords (the engine's render, as with mangles).
+- The band composer writes its patterns against the home chord with `follow` set, so changing a built song's chords
+  re-harmonises every part. RIVER and the demo songs are migrated the same way.
+- Changing a chord is heard at once, from the next beat.
