@@ -850,7 +850,7 @@ function dress(song, t, m, g, gx, o) {
   const tr = song.tracks[t], snd = B.soundFor(g, m), col = (g.colour || [])[m];
   tr.name = (m === 0 ? 'DRUMS' : (gx.chant ? ['', B.chantKind(gx.name) === 'organum' ? 'ORGANALIS' : 'ISON', 'SCHOLA', 'CANTOR'][m] : ((g.who || [])[m - 1] || ['', 'BASS', 'KEYS', 'LEAD'][m]))).slice(0, 12);
   tr.color = ['RED', 'ORANGE', 'YELLOW', 'GREEN'][m];
-  tr.mode = m === 0 ? 3 : m === 2 ? 0 : m === 3 && (gx.flags.has('HARM') || gx.chant) ? 0 : 1;
+  tr.mode = m === 0 ? 3 : gx.chant ? 1 : m === 2 ? 0 : m === 3 && gx.flags.has('HARM') ? 0 : 1;   // (chant: every voice MONO, legato)
   tr.human = gx.flags.has('HUMAN') ? 18 : 0; tr.groove = 0;
   tr.level = clamp(Math.round(78 + ((g.trim || [])[m] || 0) * 0.5), 45, 100);
   tr.sound = snd;
@@ -1015,7 +1015,10 @@ function chantCompose(K, gx, seed) {
   let bar = 0;
   plan.forEach(([role, who, line]) => {
     let st = 0;
-    const notes = line.map(x => { const n = { s: st, n: pitch(x.d), l: x.l, v: 78 + (x.stress ? 10 : 0) + (who === 2 ? 6 : 0), tok: x.tok }; st += x.l + (x.pause || 0); return n; });
+    const notes = line.map(x => { const n = { s: st, n: pitch(x.d), l: x.l, v: 78 + (x.stress ? 10 : 0) + (who === 2 ? 6 : 0), tok: x.tok, pause: x.pause }; st += x.l + (x.pause || 0); return n; });
+    // legato: on a MONO track a note that overlaps the next sings straight on into it (the next syllable, or the
+    // melisma's vowel again) without a new attack; a line breathes only at its pauses and its end
+    notes.forEach((x, i) => { if (i + 1 < notes.length && !x.pause) x.l += 1; delete x.pause; });
     const nb = Math.max(1, Math.ceil(st / BN));
     cnt[role] = (cnt[role] || 0) + 1;
     secs.push({ role, bars: nb, start: bar, nth: cnt[role] - 1, gx, cyc: 0, level: role === 'AMEN' ? 90 : who === 2 ? 75 : 60, fill: false, stop: null,
@@ -1079,7 +1082,7 @@ B.build = (song, o) => {
   out.name = (o.name || g.name).toUpperCase().slice(0, 16);
   out.fx = fxFor(g);
   out.band = null;
-  keepBand(out, K, form, H, { genre: g.name, themes: gx.texts, members, seed, words: res.words, lift });
+  keepBand(out, K, form, H, Object.assign({ genre: g.name, themes: gx.texts, members, seed, words: res.words, lift }, ch ? { text: ch.text } : {}));
   return out;
 };
 
@@ -1246,7 +1249,7 @@ B.describe = (song, bars, from) => {
   const nm = n => NOTE[mod(n, 12)] + (Math.floor(n / 12) - 1);
   const lines = ['# ' + (b.path ? b.path.join(' > ') : b.genre) + '  (' + song.bpm + ' BPM, ' + NOTE[song.key] + ' ' + song.scale + ', ' + (b.meter === '44' ? '4/4' : b.meter === '34' ? '3/4' : '12/8') + ', swing ' + song.swing + ', seed ' + b.seed + ')',
     'form: ' + b.form.map(f => f.role + ' ' + f.bars + (f.stop ? ' (' + f.stop + ')' : '') + (f.genre && b.path ? ' [' + f.genre + ']' : '')).join(', ') + '  = ' + b.bars + ' bars',
-    'themes: ' + (b.themes || []).join('  |  '), 'prog: ' + song.prog.text.split(' ').slice(0, 16).join(' '),
+    b.text ? 'text: ' + b.text.ant.join(' / ') + ' // ' + b.text.ps.map(p => p.replace(' |', ' *')).join(' / ') : 'themes: ' + (b.themes || []).join('  |  '), 'prog: ' + song.prog.text.split(' ').slice(0, 16).join(' '),
     'sounds: ' + [0, 1, 2, 3].map(m => b.members[m] >= 0 ? song.tracks[b.members[m]].name + '=' + song.tracks[b.members[m]].sound : '-').join(', ')];
   const per = [0, 1, 2, 3].map(m => barsOfTrack(song, K, b.members[m]));
   if (b0) lines.length = 0, lines.push('  ...from bar ' + (b0 + 1) + ' (' + (b.form.find(f => f.start === b0) || {}).role + '):');

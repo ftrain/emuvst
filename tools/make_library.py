@@ -504,6 +504,9 @@ def main():
     write_wav(os.path.join(OUT, 'samples.wav'), data, 44100)
     with open(os.path.join(OUT, 'samples.json'), 'w') as f:
         f.write('[\n' + ',\n'.join(json.dumps(m, separators=(',', ':')) for m in meta) + '\n]\n')
+    # each pitched zone's tuning, measured, as `tune` (cents above its root)
+    from tune_library import tune
+    tune(OUT)
     # the size table, by category (bytes counted once even when shared)
     by = {}
     counted = set()

@@ -1,5 +1,5 @@
 # Builds the STELLATE 88 wavetable ROM: ui/tables.json [{name, cat, frames, offset}] + ui/tables.wav
-# (16-bit mono, frames of 256 points, a set of 1..8 frames; `offset` in samples into the data).
+# (16-bit mono, frames of 256 points, a set of 1..8 frames; `offset` in frames: the set starts at sample offset * 256, as ui/model.js and src/stellate88/Tables.cpp read it).
 #
 #   python3 -I tools/make_tables.py UI_DIR
 #
@@ -253,7 +253,7 @@ offset, chunks, index = 0, [], []
 for name, cat, frames in sets:
     data = np.concatenate(frames)
     chunks.append(np.clip(np.round(data * 32767), -32767, 32767).astype('<i2'))
-    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset))
+    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset // N))
     offset += len(data)
 write_wav(os.path.join(UI, 'tables.wav'), np.concatenate(chunks), 44100)
 with open(os.path.join(UI, 'tables.json'), 'w') as f:
