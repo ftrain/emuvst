@@ -89,6 +89,38 @@ for (const [from, to, way] of journeys) {
   if (j.sections.length !== s.sections.length) say('journey ' + from + ' > ' + to + ': the sections changed');
   jout.push(from + ' > ' + (way.length ? way.join(' > ') + ' > ' : '') + to + ': ' + secs.map(x => x.genre).join(' -> '));
 }
+// a journey's mix, section by section (B.journeyMix), with a stand-in SMART MIX: each section's tracks wanted at a level
+// of its own genre's (by the profile's name length: deterministic, different across sections); the opening's levels
+// are the first section's; a later section's differing levels are LEVEL lanes on its patterns; the master's gain once
+(async () => {
+  const s = band.build(null, { genre: 'GREGORIAN', seed: 3 });
+  const j = band.moreLike(s, { genre: 'TECHNO', amount: 100, seed: 3, journey: true });
+  const calls = [];
+  const fake = async (songJson, profile) => {
+    const one = JSON.parse(songJson), sec = one.sections[0], sc = one.scenes.find(x => x.id === sec.scene), si = j.sections.findIndex(x => x.scene === sec.scene);
+    calls.push(si);
+    const ops = sc.pats.map((p, t) => p < 0 ? null : { op: 'set', path: ['tracks', t, 'level'], value: 20 + 10 * ((si + t) % 6) }).filter(Boolean);
+    ops.push({ op: 'set', path: ['mix', 'gain'], value: si });
+    return { ops };
+  };
+  const m = await band.journeyMix(j, fake);
+  if (calls.length !== j.sections.length) say('journey mix: SMART MIX ran ' + calls.length + ' times for ' + j.sections.length + ' sections');
+  let wrong = 0;
+  m.sections.forEach((sec, si) => {
+    const sc = m.scenes.find(x => x.id === sec.scene);
+    sc.pats.forEach((p, t) => {
+      if (p < 0) return;
+      const want = 20 + 10 * ((si + t) % 6), lane = (m.tracks[t].patterns[p].lanes || []).find(l => l.dst === 'LEVEL');
+      const got = lane ? lane.vals[0] / 127 * 100 : m.tracks[t].level;
+      if (Math.abs(20 * Math.log10(got / want)) > 1.1) ++wrong;
+    });
+  });
+  if (wrong) say('journey mix: ' + wrong + ' section-tracks not at the level their section wanted');
+  if (!(m.mix && typeof m.mix.gain === 'number')) say('journey mix: no master gain');
+  console.log('journey mix (a stand-in SMART MIX): ' + m.band.moreLike.mix.lanes + ' LEVEL lanes, master gain ' + m.mix.gain + ', ' + wrong + ' section-tracks off');
+  finish();
+})();
+function finish() {
 const okContour = contourOk / Math.max(1, contourAll) >= 0.95;
 console.log(checked + ' moves over ' + songs.length + ' songs and ' + targets.length + ' genres; the slowest ' + ms + ' ms');
 console.log('contours kept: ' + contourOk + ' of ' + contourAll + ' moved patterns (' + (100 * contourOk / Math.max(1, contourAll)).toFixed(1) + '%)');
@@ -96,3 +128,4 @@ jout.forEach(x => console.log('  ' + x));
 if (bad.length) console.log(bad.length + ' problems:\n  ' + bad.slice(0, 30).join('\n  '));
 console.log(!bad.length && okContour ? 'PASS' : 'FAIL');
 process.exit(!bad.length && okContour ? 0 : 1);
+}

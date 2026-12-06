@@ -2061,6 +2061,69 @@ B.moreLike = (song0, o) => {
   return song;
 };
 
+
+// ======================================================================= a journey's mix, section by section
+// A journey's sections each play their own genre (its instruments, its scene and its patterns), so each is mixed
+// against its own genre's profile: SMART MIX (the engine's, analytic; `call(songJson, profile)` returns its {ops,
+// report}) on the song cut to that one section; the first section's levels are the tracks' own, and where a later
+// section wants a track more than 1 dB away from them, a LEVEL lane on the patterns that section plays (the value
+// written, LOOP; a pattern two sections share with levels apart is copied for the one). The master's gain once: the
+// sections' gains, weighted by their bars, at their median. Returns the song (a promise).
+B.journeyMix = async (song0, call) => {
+  const song = clone(song0), info = song.band && song.band.moreLike, secs = song.sections || [];
+  if (!info || !info.journey || !secs.length) return song;
+  const levelOf = ops => { const m = new Map(); (ops || []).forEach(o => { if (o.op === 'set' && o.path[0] === 'tracks' && o.path[2] === 'level') m.set(o.path[1], o.value); }); return m; };
+  const gainOf = ops => { const o = (ops || []).find(x => x.op === 'set' && x.path[0] === 'mix' && x.path[1] === 'gain'); return o ? o.value : null; };
+  const scene = sec => (song.scenes || []).find(x => x.id === sec.scene);
+  const want = [], gains = [];
+  let bar = 0;
+  for (let si = 0; si < secs.length; ++si) {
+    const sec = secs[si], g = (info.sections[si] || {}).genre || info.to, prof = B.mixProfile(g);
+    const one = clone(song);
+    one.sections = [Object.assign({}, sec, { repeat: 1 })];
+    if (Array.isArray(song.tempo) && song.tempo.length) { const tp = song.tempo.filter(x => x.bar <= bar).pop() || song.tempo[0]; one.bpm = tp.bpm; delete one.tempo; }
+    let r = null;
+    try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined); } catch (e) { r = null; }
+    const lv = levelOf(r && r.ops), sc = scene(sec);
+    want[si] = song.tracks.map((tr, t) => sc && sc.pats && sc.pats[t] >= 0 ? (lv.has(t) ? lv.get(t) : tr.level) : null);
+    const gn = gainOf(r && r.ops);
+    gains.push([gn == null ? ((song.mix && song.mix.gain) || 0) : gn, sec.bars * (sec.repeat || 1)]);
+    bar += sec.bars * (sec.repeat || 1);
+  }
+  // the opening: each track's level where it first plays
+  const open = song.tracks.map((tr, t) => { const si = want.findIndex(w => w && w[t] != null); return si >= 0 ? want[si][t] : tr.level; });
+  song.tracks.forEach((tr, t) => { tr.level = open[t]; });
+  const dB = (x, y) => 20 * Math.log10(Math.max(0.1, x) / Math.max(0.1, y));
+  // the lanes: per track and pattern, the sections that play it and the levels they want
+  const laned = [];
+  song.tracks.forEach((tr, t) => {
+    const byPat = new Map();
+    secs.forEach((sec, si) => { const sc = scene(sec), p = sc && sc.pats ? sc.pats[t] : -1; if (p >= 0 && want[si][t] != null) (byPat.get(p) || byPat.set(p, []).get(p)).push(si); });
+    for (const [p, sis] of byPat) {
+      const levels = sis.map(si => want[si][t]);
+      if (levels.every(l => Math.abs(dB(l, open[t])) <= 1)) continue;
+      // the sections that want this pattern near one level share a lane; another level, a copy of the pattern
+      const groups = [];
+      sis.forEach(si => { const l = want[si][t], gr = groups.find(x => Math.abs(dB(l, x.l)) <= 1); if (gr) gr.sis.push(si); else groups.push({ l, sis: [si] }); });
+      groups.forEach((gr, gi) => {
+        if (Math.abs(dB(gr.l, open[t])) <= 1 && groups.length === 1) return;
+        let q = p;
+        if (gi > 0) { if (tr.patterns.length >= 64) return; tr.patterns.push(clone(tr.patterns[p])); q = tr.patterns.length - 1; gr.sis.forEach(si => { const sc = scene(secs[si]); if (sc) sc.pats[t] = q; }); }
+        const pat = tr.patterns[q], v = clamp(Math.round(gr.l / 100 * 127), 0, 127);
+        pat.lanes = (pat.lanes || []).filter(l => l.dst !== 'LEVEL');
+        if (Math.abs(dB(gr.l, open[t])) > 1 || gi > 0) { pat.lanes.push({ dst: 'LEVEL', vals: new Array(Math.min(64, pat.len || 16)).fill(v), play: 'LOOP', on: 1 }); laned.push([t, q, Math.round(gr.l * 10) / 10]); }
+      });
+    }
+  });
+  // the master's gain, once: the sections' at their bar-weighted median
+  const sorted = gains.slice().sort((x, y) => x[0] - y[0]), total = sorted.reduce((s, x) => s + x[1], 0);
+  let acc = 0, gm = sorted.length ? sorted[0][0] : 0;
+  for (const [gn, w] of sorted) { acc += w; if (acc >= total / 2) { gm = gn; break; } }
+  song.mix = Object.assign({}, song.mix || {}, { gain: Math.round(gm * 10) / 10 });
+  song.band.moreLike = Object.assign({}, info, { mix: { perSection: true, lanes: laned.length, gain: song.mix.gain } });
+  return song;
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = B;
 else if (typeof fetch === 'function') {
   const here = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) ? document.currentScript.src.replace(/[^/]*$/, '') : '';

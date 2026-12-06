@@ -320,7 +320,8 @@ function sourceOf() {
   return srcCache.g;
 }
 // MORE LIKE: the band moves the song (one undo step); what it inferred, said
-// SMART MIX last, with the target's mix profile (a journey: the genre it ends in), before the screen takes it (one undo)
+// SMART MIX last, before the screen takes it (one undo): the target's mix profile; a journey section by section, each
+// against its own genre's (B.journeyMix: the opening's levels, LEVEL lanes where a section differs, the master once)
 async function moreLike(name, reroll) {
   const band = L.band(), ml = ML();
   if (!band.moreLike) { K.say('The composer cannot do that yet'); return; }
@@ -328,7 +329,9 @@ async function moreLike(name, reroll) {
   try {
     let out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, waypoints: ml.journey ? (U.band.path || []).slice() : [] });
     const i = out.band && out.band.moreLike;
-    if (ml.amount > 0) out = await smartMixBuilt(out, name);
+    if (ml.amount > 0 && i && i.journey && band.journeyMix && M.smartMix && M.call) // (a journey: each section against its own genre's profile)
+      out = await band.journeyMix(out, (songJson, profile) => M.call('smartMix', { song: songJson, profile }));
+    else if (ml.amount > 0) out = await smartMixBuilt(out, name);
     V.setSong(out);
     K.say((i && i.journey ? 'A JOURNEY FROM ' + i.from + ' TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%' + (i && i.inferred ? ' — FROM ' + i.from + ', INFERRED: ' + i.why : '') + ' (UNDO BRINGS IT BACK)');
   } catch (e) { K.say("Couldn't: " + e.message); }
