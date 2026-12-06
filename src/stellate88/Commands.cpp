@@ -3,6 +3,7 @@
 #include "Mangles.h"
 #include "Studio.h"
 #include "Dests.h"
+#include "SmartMix.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -200,6 +201,13 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     }
     if (cmd == "motionStop") { command({ C::MotionStop, a[0].isString() ? paramIndex(a[0].str()) : I(0, -1) }); return true; }
     if (cmd == "recordLane") return recordLane(I(0), I(1), a[2], a[3], a[4]);
+    if (cmd == "smartMix") { // (opts?) -> {ops, report}: SMART MIX, estimated from the song's model (SmartMix.h); nothing rendered
+        if (!doc.isObject()) return Json();
+        Song s = songFromJson(doc);
+        resolveTables(s, bnk.tables.get());
+        resolveSamples(s, bnk);
+        return smart::smartMix(s, doc, bnk, a[0].isObject() ? a[0] : Json::object());
+    }
     if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
     if (cmd == "adoptFollow") return adoptFollow(migrateSong(a[0].isString() ? Json::parse(a[0].str()) : a[0])); // (a song in, as v3, following where it can)
     if (cmd == "spell") { // (chord, prev notes?, low?) -> notes, the bass first

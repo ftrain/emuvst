@@ -70,6 +70,8 @@ function boot(opts = {}) {
       case 'listPresets': return (saved.presets[args[0]] || []);
       case 'savePreset': (saved.presets[args[0]] = saved.presets[args[0]] || []).push({ name: args[1], json: args[2] }); return true;
       case 'deletePreset': return true;
+      case 'smartMix': return { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 42 }, { op: 'set', path: ['tracks', 1, 'level'], value: 57 }, H.M.song.mix ? { op: 'set', path: ['mix', 'gain'], value: 3.5 } : { op: 'set', path: ['mix'], value: { gain: 3.5 } }],
+        report: { tracks: [], master: { before: -12, after: -14, gainBefore: 0, gainAfter: 3.5, peak: -2, limited: false, target: -14 } } };
       case 'ramp': case 'stutter': return true;
       case 'bake': return [{ s: 0, n: 0, l: 1, v: 120 }, { s: 3, n: 0, l: 1, v: 120 }, { s: 6, n: 0, l: 1, v: 120 }];
       case 'chop': return [0, 1000, 2000];

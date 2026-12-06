@@ -12,7 +12,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/VoiceSimd.cpp
-  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp)
+  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
 if(S88_FUZZ)
@@ -238,6 +238,16 @@ target_link_libraries(s88reverb PRIVATE s88_engine)
 # The formant choir's gain staging: peak and crest per stage, and how linear (build/s88voicegain [ui])
 add_executable(s88voicegain tools/voice_gain.cpp)
 target_link_libraries(s88voicegain PRIVATE s88_engine)
+
+# SMART MIX: quick, deterministic, the estimate against the engine, idempotent, a track 20 dB too loud
+add_executable(s88smartmix tests/s88smartmix.cpp)
+target_link_libraries(s88smartmix PRIVATE s88_engine)
+target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
+add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# SMART MIX's constants fitted against the engine (it renders; SMART MIX does not): build/s88smartfit [ui] [--write]
+add_executable(s88smartfit tools/smartmix_fit.cpp)
+target_link_libraries(s88smartfit PRIVATE s88_engine)
 
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)

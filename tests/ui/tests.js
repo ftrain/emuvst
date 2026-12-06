@@ -492,6 +492,19 @@ module.exports = (H, assert) => {
     const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
     const before = d; H.click(lanes.x + 2, lanes.y + 2); assert.notStrictEqual(U.band.themes[0], before, 'a click edits the kick lane');
   };
+  // SMART MIX (the engine's smartMix, src/stellate88/SmartMix.h): its ops are applied as one step, and one undo takes them off
+  T['SMART MIX: its ops are one undo step'] = async () => {
+    const Doc = window.S88Doc, before = JSON.stringify(M.song);
+    const r = await M.smartMix({});
+    assert(r && Array.isArray(r.ops) && r.ops.length === 3, 'smartMix answers ops');
+    Doc.dispatch(r.ops, { label: 'SMART MIX' });
+    assert.strictEqual(M.song.tracks[0].level, 42);
+    assert.strictEqual(M.song.tracks[1].level, 57);
+    assert.strictEqual(M.song.mix.gain, 3.5);
+    V.undo();
+    assert.strictEqual(JSON.stringify(M.song), before, 'one undo restores the song');
+  };
+
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f))).filter(f => f.endsWith('.js'));

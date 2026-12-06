@@ -1114,3 +1114,40 @@ Paul: *"I want everything modulatable."*
 
 - Sixteen routes a patch (twelve before). The MOD page's destination picker goes group, then parameter; the routes are
   listed under the group of what they move.
+
+## 16. SMART MIX: the mix from the model, never a render (2026-12-06)
+
+Paul: *"There should be a one click smartmix function that evaluates the dynamic range of each track based on its notes
+and adjusts the mix accordingly."* Then: *"It should never render! It should evaluate the math of each track and the
+range of the notes."*
+
+`smartMix(opts) -> {ops, report}` (src/stellate88/SmartMix.h; Commands.cpp, so the plugin, the browser and the native
+app answer it alike; ui/bridge.js documents the args and the return for the screen). Arithmetic over the model, a few
+milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
+- **The patch:** a reference loudness (a held C3 at velocity 100, its loudest 400 ms, as the preset leveller measures
+  it) from the carriers' levels, kinds and velocity sensitivities, their envelopes' power, unison, the spectrum at the
+  note (harmonics falling by kind: a sine one, a triangle n^-4, a saw n^-2, FM brighter with its modulation, a noise
+  white through its pos) through the filter's response (mode, cut keytracked, opened by the mod envelope where it is in
+  the note: an acid sweep, a riser's high-pass) and BS.1770's K-weighting; a sample zone's own K-weighted loudest 400 ms
+  (`Sample::loudDb`, worked out once when the library loads); the compensation, patch.level, patch.gain. Its
+  constants (a carrier kind's, a drum model's) are fitted against the engine by `build/s88smartfit` (tools/
+  smartmix_fit.cpp, which renders; SMART MIX does not) into SmartMixFit.h: the 336 presets and pads within 3.4 LU
+  rms, 225 within 2 LU (the drum pads and the distorted guitars are the worst).
+- **The notes:** each section as its scene plays it (`renderPattern`: mangles, velocity lanes, follow), each note's
+  energy (velocity through each carrier's sensitivity, its envelope integrated over its length and release, MONO cut
+  at the next note, its register), drums per pad hit and accent, LEVEL and CUTOFF lanes, mute; a bin a beat.
+- **The track:** its loudness while it plays (BS.1770's gating over the beats), its activity (the share of beats), its
+  dynamic range (P95 - P10 of its beats), its velocities' spread, an estimated peak (a crest by role); through its
+  inserts (a TRANCE GATE's duty; a DRIVE's gain into its clip; a CRUSHER's noise) and strip.
+- **The master:** the tracks and their reverb sends, the master level and the trim, the limiter's ceiling.
+- Measured against the engine on the demo songs: the tracks within 1.7 LU rms (94 of 128 within 2 LU, whole songs and
+  their first minutes); the masters within 1.8 LU. SMART MIX's moves against the leveller's rule applied to measured
+  loudness over the same 40 s: 37 of 52 within 1.5 dB, 43 within 2.5 (`s88smartmix`).
+- **The mix:** the tracks to their roles' places (the leveller's anchor, a 1.5 LU dead band, the fader's top; a peaky
+  track kept 3 dB under full scale), then song.mix.gain for -14 LUFS within the limiter's cap; idempotent. `opts.profile`
+  = `{roleTargets: {DRUMS, BASS, LEAD, PAD, KEYS, VOX, PERC, FX: dB}, drums: dB, space: dB}`: a genre's places (BUILD
+  passes its genre's), the drums and percussion up by `drums`, the reverbs' returns set so their wet sits `space` dB
+  under the dry mix. Absent: the leveller's targets.
+- Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
+  bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
+  its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).

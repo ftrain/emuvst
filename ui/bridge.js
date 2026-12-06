@@ -35,6 +35,24 @@
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
+//   smartMix(opts?) -> {ops, report}                 SMART MIX: each track's loudness, activity and dynamics estimated from the
+//                                                    song's model (its patches' parameters, its notes as the sections play them:
+//                                                    nothing is rendered; a few ms; src/stellate88/SmartMix.h), the tracks set
+//                                                    against their roles' places and song.mix.gain for the target within the
+//                                                    limiter's cap. opts: {target: -14 (LUFS), limit: 3 (dB the limiter may take
+//                                                    at the 99th percentile), headroom: -3 (dBFS: a track's estimated peak at its
+//                                                    strip)}. ops: [{op:'set', path:['tracks', t, 'level'], value}, ...,
+//                                                    {op:'set', path:['mix','gain'] (or ['mix'] when the song has none), value}]:
+//                                                    apply them as ONE undo step (the screen's Doc.dispatch, label 'SMART MIX'); none
+//                                                    when the mix is already there (running it twice changes nothing). report:
+//                                                    {tracks: [{t, name, role, levelBefore, levelAfter, moved (dB), loudness and
+//                                                    loudnessAfter (LUFS while it plays), target, activity (0..1, the share of
+//                                                    beats it plays), dr (dB: its beats' 95th less 10th percentile), velLo,
+//                                                    velHi (its velocities' 10th, 90th percentiles), peak (dBFS at its strip),
+//                                                    why: 'within'|'up'|'down'|'headroom'|'at the top'|'muted'|'silent'}],
+//                                                    master: {before, after (LUFS), gainBefore, gainAfter (dB), peak (dB, the
+//                                                    bus's 99th percentile before the limiter), limited (the cap held the
+//                                                    gain), target}, seconds (of song it looked at)}
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
@@ -118,6 +136,7 @@
 //   M.motion(param, points, play) M.motionStop(param)   a perform gesture in musical time (points [{t: steps, v}])
 //   M.recordLane(t, p, dst, vals, play) -> op   the op writing a lane (applied with M.applyOp when the screen has one, else here)
 //   M.render(t, p, bars?) -> [notes]            the pattern's output (ghost notes)     M.spell(chord, prev, low) -> notes
+//   M.smartMix(opts?) -> {ops, report}  SMART MIX (above): the screen applies ops as one undo step and shows the report
 //   M.captureScene()       the patterns and mutes playing now as a new scene
 //   M.ramp(param, value, smooth?)   param: index or id; smooth: M.SMOOTH name (default song.perform.smooth)
 //   M.stutter(on, len?, mix?)       hold: on true, let go: on false
@@ -384,6 +403,7 @@ M.loopScene = on => { T.mode = on ? 'PATTERN' : 'SONG'; return call('loopScene',
 M.motion = (param, points, play = 'ONCE') => call('motion', param, points, play);
 M.motionStop = param => call('motionStop', param == null ? -1 : param);
 M.render = async (t, p, bars = 0) => { M.flush(); return call('render', t, p, bars); };
+M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', opts); }; // (the edits first: it reads the song the engine has)
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;
