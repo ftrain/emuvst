@@ -81,7 +81,8 @@ C.bind = (id, args = {}, extra = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   const r = c.value ? C.range(id, args) : {};
   const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
-  return Object.assign({ cmd: id, args, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
+  const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
+  return Object.assign({ cmd: id, args, dest, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
     set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
     min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);
 };

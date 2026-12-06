@@ -44,7 +44,7 @@ const MIXB = [
 ];
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
-const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args) }, extra);
+const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
 
 C.defs('mix', [
   { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? 'Insert ' + (a.slot + 1) + ' of ' + T(c, a).name + ': ' + (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') + '. Click to edit it; drag it to another slot to reorder' : 'An empty slot: click to add an insert'; },

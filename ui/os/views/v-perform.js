@@ -141,7 +141,8 @@ const lanesPath = (c, t) => ['tracks', t, 'patterns', c.s.tracks[t].cur, 'lanes'
 const stopMotion = key => { if (M.motionStop && typeof key === 'number') M.motionStop(key); if (key === -1) Object.keys(U.perform.targets).forEach(k => delete U.perform.targets[k]); else delete U.perform.targets[key]; U.perform.motion = null; };
 const withLane = (c, r) => { const all = []; c.s.tracks.forEach((t, i) => PERF.forEach(P => { if (laneIdx(c, i, P.k) >= 0) all.push({ t: i, k: P.k }); })); return all.length ? all[rnd(r, all.length)] : null; };
 function cellMenu(t, k, x, y) {
-  const items = [{ cmd: 'perform.clearLane', args: { t, k } }, { cmd: 'perform.clearTrack', args: { t } }, { cmd: 'perform.stop', args: {} }];
+  const dest = V.destFor ? V.destFor('perform.gesture', { t, k }) : null;
+  const items = (dest ? [{ cmd: 'mod.modulate', args: { dst: dest.id, t } }, { cmd: 'lane.automate', args: { dst: dest.id, t } }] : []).concat([{ cmd: 'perform.clearLane', args: { t, k } }, { cmd: 'perform.clearTrack', args: { t } }, { cmd: 'perform.stop', args: {} }]);
   C.exec('menu.perfCell', { open: () => K.openMenu('pf.cmenu', x, y, 230, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), null, 'menu.perfCell') });
 }
 const eqOf = t => Object.assign({}, EQ_DEF, (M.song.tracks[t] || {}).eq || {});
@@ -210,7 +211,9 @@ function bar(cl, x, y, w, h, o) {
   const val = mx => clamp(Math.round(cl.min + (mx - x) / w * (cl.max - cl.min)), cl.min, cl.max);
   const go = (value, final, sm) => C.exec(o.cmd, Object.assign({}, o.args, { value, final, smooth: sm }), { merge: K.drag ? 'drag:' + K.drag.t0 : null });
   const step = Math.max(1, Math.round((cl.max - cl.min) / 64));
-  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: o.tip,
+  if (o.dest && K.destHook && K.destHook.routes(o.dest).length) { G.fill(x + w - 8, y + 1, 7, h - 2, 't3'); G.text(x + w - 7, y + h / 2, 'M', 'black', 'small'); } // a route moves it
+  const rts = o.dest && K.destHook ? K.destHook.routes(o.dest) : [];
+  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', dest: o.dest, ownMenu: !!o.menu, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: o.tip + (rts.length ? '. Moved by ' + rts.join(', ') : ''),
     down: (mx, my, e) => { if (e && e.button === 2 && o.menu) { K.drag = null; o.menu(mx, my); return; } go(val(mx), false); }, move: mx => go(val(mx), false), up: mx => go(val(mx), true),
     wheel: d => go(clamp(valueOf(cl) + d * step, cl.min, cl.max), true, 'JUMP'),
     dbl: () => go(cl.def, true, smoothNow()) });
@@ -219,7 +222,7 @@ function bar(cl, x, y, w, h, o) {
 V.perfCell = (t, k, x, y, w, h, o = {}) => {
   const cl = ctl(t, k); if (!cl) return;
   const lane = (curPat(C.ctx(), t) || {}).lanes || [], has = lane.some(l => l.dst === cl.P.lane);
-  bar(cl, x, y, w, h, { id: (o.idp || 'pf') + '.' + k + '.' + t, col: o.col || G.TRACK[t % 8], label: o.label, lane: has, cmd: 'perform.gesture', args: { t, k },
+  bar(cl, x, y, w, h, { id: (o.idp || 'pf') + '.' + k + '.' + t, col: o.col || G.TRACK[t % 8], label: o.label, lane: has, cmd: 'perform.gesture', args: { t, k }, dest: V.destFor ? V.destFor('perform.gesture', { t, k }) : null,
     tip: C.tipOf('perform.gesture', { t, k }) + (has ? '. A recorded lane moves it: right-click to clear' : '. Right-click: clear, stop'), menu: (mx, my) => cellMenu(t, k, mx, my) });
 };
 V.PERF_COLS = 5;

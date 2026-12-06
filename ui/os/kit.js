@@ -68,6 +68,12 @@ K.overlapCheck = () => {
   }
   return K.overlaps;
 };
+// a control whose value is a destination (M.DESTS: what a route or a lane can move) carries o.dest ({id, t}): a
+// right-click on it opens MODULATE / AUTOMATE (K.destHook.menu), a cyan M marks it when routes move it, and its tooltip
+// lists them (K.destHook.routes). The hook is the screen's (ui/os/views/v-mod.js); the toolkit only asks it.
+K.destHook = null;
+const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
+K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
 K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
 K.isHover = id => K.hover && K.hover.id === id;
 K.isDrag = id => K.drag && K.drag.h.id === id;
@@ -90,6 +96,7 @@ K.pointerDown = (x, y, e = {}) => {
   if (h.dbl && lastDown.id === h.id && now - lastDown.t < 400) { lastDown = { id: '', t: 0 }; h.dbl(x, y); K.onEdit(); return; }
   lastDown = { id: h.id, t: now };
   K.drag = { h, x0: x, y0: y, lx: x, ly: y, acc: 0, moved: false, t0: now };
+  if (e.button === 2 && h.dest && !h.ownMenu && K.destHook) { K.drag = null; K.destHook.menu(h.dest, x, y); return; } // MODULATE / AUTOMATE
   if (h.down) h.down(x, y, e);
 };
 K.pointerMove = (x, y, e = {}) => {
@@ -257,7 +264,8 @@ K.field = (id, x, y, w, h, o) => {
   }
   const step = o.step || 1, range = o.max - o.min;
   const set = nv => { nv = clamp(Math.round(nv / step) * step, o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'field', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 10, y - 3);
+  return K.region(x, y, w, h, { id, cursor: 'ns', tip: destTip(o), dest: o.dest, kind: 'field', get: o.get, cmd: o.cmd,
     down: (mx, my2) => { if (mx >= ax - 2) set(o.get() + (my2 < my ? step : -step)); },
     move: (mx, my2, dx, dy) => { const d = K.drag; d.acc -= dy * Math.max(step, range / 160) * (K.mouse.shift ? 0.15 : 1); const k = Math.trunc(d.acc / step); if (k) { d.acc -= k * step; set(o.get() + k * step); } },
     wheel: (d, sh) => set(o.get() + d * step * (sh ? 1 : Math.max(1, Math.round(range / step / 64)))),
@@ -279,7 +287,8 @@ K.pick = (id, x, y, w, h, o) => {
   K.label(id, tx, y + h / 2, bx + bw - (narrow ? 3 : 14) - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
   if (!narrow) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
   const set = i => { if (i !== o.get()) o.set(i); };
-  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || o.label, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 10, y - 3);
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: destTip(o), dest: o.dest, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd,
     down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); },
     wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
     dbl: o.def !== undefined ? () => { K.menu = null; set(o.def); } : null, set });
@@ -345,7 +354,8 @@ K.slider = (id, x, y, w, h, o) => {
   else G.fill(sx + 1, ty + 1, (sw - 2) * f, bh - 2, c);
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: o.tip || o.label, kind: 'slider', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, sx + sw - 9, y - 3);
+  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: mx => { if (!K.mouse.shift) setX(mx); },
     move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),
@@ -362,7 +372,8 @@ K.vslider = (id, x, y, w, h, o) => {
   const ky = y + h - 1 - (h - 2) * f - 5;
   G.bevel(x + 2, ky, w - 4, 10, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(x + 1, ky - 1, w - 2, 12, 'ink'); G.fill(x + 4, ky + 4, w - 8, 1, 'ink');
   const setY = my => { const nv = clamp(Math.round(o.min + (y + h - my) / h * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y - 6, w, h + 12, { id, cursor: 'ns', tip: o.tip, kind: 'slider', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 9, y - 6);
+  return K.region(x, y - 6, w, h + 12, { id, cursor: 'ns', tip: destTip(Object.assign({}, o, { label: '' })), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: (mx, my) => { if (!K.mouse.shift) setY(my); }, move: (mx, my) => setY(my), up: o.up || null,
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 50)), o.min, o.max)),
     dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });

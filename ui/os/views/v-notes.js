@@ -46,8 +46,10 @@ const LP = c => ['tracks', c.t, 'patterns', c.p, 'lanes'];
 const MP = c => ['tracks', c.t, 'patterns', c.p, 'mangles'];
 const S3 = window.S88Schema;
 // what a lane can move: the perform parameters and sound targets, and each mangle's parameters
-const laneDsts = c => S3.LANE.DSTS.filter(d => d !== 'VELOCITY').concat(c.pat.mangles.flatMap((m, i) => ((D.mangleDef(m.type) || {}).p || []).filter(q => q[2] !== 't').map(q => 'MANGLE ' + i + ' ' + q[0])));
-const dstLabel = (c, dst) => { const m = /^MANGLE (\d+) (.+)$/.exec(dst || ''); if (!m) return dst || ''; const mg = c.pat.mangles[+m[1]], d = mg && D.mangleDef(mg.type), q = d && d.p.find(x => x[0] === m[2]); return (mg ? mg.type : 'MANGLE') + ' ' + (q ? q[1] : m[2]); };
+// what a lane can move (section 15): every destination (M.DESTS, by group), the perform parameters, a mangle's
+const mangleDsts = c => c.pat.mangles.flatMap((m, i) => ((D.mangleDef(m.type) || {}).p || []).filter(q => q[2] !== 't').map(q => 'MANGLE ' + i + ' ' + q[0]));
+const laneDsts = c => [...new Set(S3.LANE.DSTS.filter(d => d !== 'VELOCITY').concat((M.DESTS || []).map(x => x.id).filter(x => x !== 'OFF')))].concat(mangleDsts(c));
+const dstLabel = (c, dst) => { const m = /^MANGLE (\d+) (.+)$/.exec(dst || ''); if (!m) return V.destLabel ? V.destLabel(dst, c.t) : dst || ''; const mg = c.pat.mangles[+m[1]], d = mg && D.mangleDef(mg.type), q = d && d.p.find(x => x[0] === m[2]); return (mg ? mg.type : 'MANGLE') + ' ' + (q ? q[1] : m[2]); };
 const laneName = (c, j) => c.pat.lanes[j] ? dstLabel(c, c.pat.lanes[j].dst) : '';
 const laneArgs = (c, r) => c.pat.lanes.length ? { j: rnd(r, c.pat.lanes.length) } : null;
 const mArgs = (c, r) => c.pat.mangles.length ? { i: rnd(r, c.pat.mangles.length) } : null;
@@ -166,7 +168,8 @@ C.defs('notes', [
   // under the grid: velocity and the lanes (song version 3: a pattern has as many lanes as it needs)
   { id: 'lane.tab', label: 'A LANE', noIcon: 'its label', short: (c, a) => a.j < 0 ? 'VELOCITY' : laneName(c, a.j), on: (c, a) => U.roll.lane === a.j, when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j],
     tip: (c, a) => a.j < 0 ? 'Velocity: of each step (of the selected notes, when there are some)' : 'The lane moving ' + laneName(c, a.j) + ', ' + c.pat.lanes[a.j].play, gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1 }), run: (c, a) => { U.roll.lane = a.j; } },
-  { id: 'menu.laneAdd', label: 'ADD A LANE', short: 'LANE', icon: 'plus', tip: 'A lane: a perform parameter, a sound target or a mangle\'s parameter, a value a step', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.laneAdd', label: 'ADD A LANE', short: 'LANE', icon: 'plus', tip: 'A lane: anything that moves (by group: an operator, the voice, the filter ... the mix, the inserts) or a mangle\'s parameter, a value a step', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.laneDst', label: 'WHAT THE LANE MOVES', icon: 'caret', tip: 'What this lane moves: a group, then a parameter in it', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'lane.add', label: (c, a) => dstLabel(c, a.dst), icon: 'plus', when: (c, a) => laneDsts(c).includes(a.dst) && c.pat.lanes.length < 32, tip: (c, a) => 'A lane that moves ' + dstLabel(c, a.dst), gen: (c, r) => { const d = laneDsts(c); return { dst: d[rnd(r, d.length)] }; },
     run: (c, a) => { U.roll.lane = c.pat.lanes.length; return E.addLane(c.s, c.t, c.p, a.dst); } },
   { id: 'lane.remove', label: 'REMOVE THE LANE', icon: 'trash', when: (c, a) => !!c.pat.lanes[a.j], tip: 'Remove this lane (undo brings it back)', gen: laneArgs, run: (c, a) => { U.roll.lane = -1; return [O.remove(LP(c), a.j)]; } },
@@ -564,6 +567,15 @@ function mangleStrip(tr, p, x0, y0, w) {
   return 24;
 }
 
+// a destination picked in two steps: the group (M.DEST_GROUPS, then the pattern's mangles), then the parameter
+function destItems(c, cmd, args) {
+  const groups = (M.DEST_GROUPS || []).map(g => ({ label: (M.DEST_GROUP_NAMES || {})[g] || g, icon: 'folder', hint: String(M.destsIn(g).length), tip: 'What it moves in ' + g, list: M.destsIn(g).map(x => x.id) }));
+  const mg = mangleDsts(c); if (mg.length) groups.push({ label: 'MANGLES', icon: 'pMangle', hint: String(mg.length), tip: 'A mangle\'s parameter, where its bar starts', list: mg });
+  return groups.map(g => ({ label: g.label, icon: g.icon, hint: g.hint, tip: g.tip, act: () => {
+    const items = g.list.map(dst => Object.assign(C.itemOpts(cmd, Object.assign({}, args, { dst })), { cmd, args: Object.assign({}, args, { dst }), label: V.destLabel && !/^MANGLE /.test(dst) ? V.destLabel(dst, c.t, true) : dstLabel(c, dst) }));
+    K.openMenu('lane.dsts', K.mouse.x + 20, Math.max(70, K.mouse.y - 40), 230, items, -1, i => { if (items[i]) C.exec(items[i].cmd, items[i].args); }, items.length > 14 ? 2 : null, cmd);
+  } }));
+}
 // ======================================================================= under the grid: velocity and the lanes
 function lower(tr, p, x0, y0, w, h, xs, vis) {
   const ctx = C.ctx(), selIdx = sel(ctx), first = selIdx.length ? p.notes[selIdx[0]] : null;
@@ -573,12 +585,12 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   const f = K.flow(x0, y0, 3);
   K.button('lane.t-1', f.take(70), y0, 70, 18, { cmd: 'lane.tab', args: { j: -1 }, font: 'small' });
   p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, font: 'small', face: l.on === 0 ? 'g9' : null }); });
-  K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => laneDsts(C.ctx()).map(dst => ({ cmd: 'lane.add', args: { dst } })) });
+  K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => destItems(C.ctx(), 'lane.add', {}) });
   K.button('lane.zo', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: -1 } }); K.button('lane.zi', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: 1 } });
   // the tools for the tab
   const y1 = y0 + 21, g = K.flow(x0, y1, 3), A = { j };
   if (j >= 0) {
-    K.pick('lane.dst', g.take(136), y1, 136, 18, { cmd: 'lane.dst', opts: laneDsts(ctx).map(dd => dstLabel(ctx, dd)), get: () => Math.max(0, laneDsts(C.ctx()).indexOf(p.lanes[j].dst)), set: v => C.exec('lane.dst', { j, dst: laneDsts(C.ctx())[v] }), tip: C.tipOf('lane.dst', A), menuW: 220, short: v => dstLabel(C.ctx(), laneDsts(C.ctx())[v]).replace(/^(\w)\w+ /, '$1 ').slice(0, 14) });
+    { const lab = dstLabel(ctx, p.lanes[j].dst); K.menuButton('lane.dst', g.take(136), y1, 136, 18, { cmd: 'menu.laneDst', icon: null, label: G.fit(lab, 124, 'small'), font: 'small', menuW: 220, tip: 'This lane moves ' + lab + '. Click to choose another: a group, then a parameter', items: () => destItems(C.ctx(), 'lane.dst', { j }) }); }
     [0, 1, 2].forEach(v => K.button('lane.play' + v, g.take(v === 2 ? 74 : 46), y1, v === 2 ? 74 : 46, 18, { cmd: 'lane.play', args: { j, v }, font: 'small' }));
     K.button('lane.on', g.take(20), y1, 20, 18, { cmd: 'lane.on', args: A, label: '', col: 'play', ink: 'ink' });
   }

@@ -25,7 +25,8 @@ const SHAPE = {
   scrolls: {}, // lists' scroll positions, by list id
   tapeSel: null,
   pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
-  chords: { p: 0, sel: -1 }, // CHORDS and the chord lane: the sequence, the chord being edited
+  chords: { p: 0, sel: -1 },
+  modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
 };
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;

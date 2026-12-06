@@ -539,5 +539,32 @@ module.exports = (H, assert) => {
       assert.strictEqual(V.patch().ops[k].type, 'VOICE', 'operator ' + 'ABCD'[k] + ' sings'); V.undo();
     }
   };
+  T['MODULATE and AUTOMATE from any control: a right-click, a route (from a free LFO) or a lane; the cyan M and the tooltip; the lane picker by group; inserts by their type'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0 && x.patch.ops[0].type !== 'OFF'); V.selectTrack(t); H.page('sound');
+    const lv = H.hit('op0.level'); assert(lv && lv.dest && lv.dest.id === 'OP A LEVEL', 'the operator level is a destination');
+    const mod0 = JSON.stringify(V.patch().mod);
+    H.wait(500); H.down(...H.center(lv), { button: 2 }); H.up(...H.center(lv), { button: 2 }); H.frames(1);
+    assert(K.menu && K.menu.id === 'dest.menu', 'a right-click: the MODULATE / AUTOMATE menu');
+    const items = K.hits.filter(h => h.menuItem != null); assert(items.length === 2 && /MODULATE OP A LEVEL/.test(items[0].tip + K.menu.opts.map(o => o.label).join()), 'MODULATE and AUTOMATE');
+    H.click(...H.center(items[0])); H.frames(1);
+    const r = V.patch().mod.find(m => m.dst === 'OP A LEVEL'); assert(r && r.amt === 25 && [2, 3, 12, 13].includes(r.src), 'a route from a free LFO, a little: ' + JSON.stringify(r));
+    assert.strictEqual(U.page, 'mod', 'MOD opens on it'); assert(U.modFocus >= 0);
+    H.page('sound'); const lv2 = H.hit('op0.level'); assert(/Moved by LFO/.test(lv2.tip), 'its tooltip says what moves it: ' + lv2.tip);
+    assert(H.texts.some(x => x.s === 'M' && x.x >= lv2.x && x.x <= lv2.x + lv2.w), 'the cyan M');
+    V.undo(); assert.strictEqual(JSON.stringify(V.patch().mod), mod0, 'one undo');
+    // PERFORM's bars: the same, on their own menu
+    H.page('perform'); const b = H.hit('pf.CUTOFF.' + t); H.wait(500); H.down(...H.center(b), { button: 2 }); H.up(...H.center(b), { button: 2 }); H.frames(1);
+    assert(K.menu && K.menu.opts.some(o => /MODULATE CUTOFF/.test(o.label)), 'a perform bar: MODULATE in its menu'); K.menu = null;
+    // AUTOMATE a MIX bar: a lane in the pattern, NOTES on it
+    const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur], n0 = pat().lanes.length;
+    C.exec('lane.automate', { dst: 'EQ LOW', t }); assert.strictEqual(U.page, 'notes'); assert.strictEqual(pat().lanes[n0].dst, 'EQ LOW', 'a lane for EQ LOW'); assert.strictEqual(U.roll.lane, n0); V.undo();
+    // the lane picker: a group, then a parameter
+    U.roll.lane = -1; H.page('notes'); H.clickId('lane.add'); assert(K.menu, 'groups'); const g = K.hits.filter(h => h.menuItem != null);
+    assert(g.length >= (M.DEST_GROUPS || []).length, 'every group: ' + g.length);
+    H.click(...H.center(g[M.DEST_GROUPS.indexOf('FILTER')])); H.frames(1); assert(K.menu && K.menu.id === 'lane.dsts', 'then its parameters');
+    const it = K.hits.filter(h => h.menuItem != null)[0]; H.click(...H.center(it)); assert.strictEqual(pat().lanes[n0].dst, M.destsIn('FILTER')[0].id, 'the id written to lane.dst'); V.undo();
+    // an insert's parameter named by the insert
+    V.selectTrack(t); const ni = V.inserts(M.song.tracks[t]).length; if (ni < 3) { C.exec('insert.add', { t, type: 'TRANCE GATE' }); const id = 'INSERT ' + (ni + 1) + ' P1'; assert(new RegExp('^INSERT ' + (ni + 1) + ' · TRANCE GATE · ').test(V.destLabel(id, t)), V.destLabel(id, t)); V.undo(); }
+  };
   return T;
 };
