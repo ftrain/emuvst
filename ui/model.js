@@ -68,6 +68,7 @@ M.LANES = [
   { id: 'RESONANCE', perform: 'RES' }, { id: 'DRIVE', perform: 'DRIVE' }, { id: 'ENV', perform: 'ENV' }, { id: 'DECAY', perform: 'DECAY' },
   { id: 'AGE', perform: 'AGE' }, { id: 'SEND A', perform: 'SENDA' }, { id: 'SEND B', perform: 'SENDB' }, { id: 'SEND C', perform: 'SENDC' },
   { id: 'TABLE X' }, { id: 'TABLE Y' }, { id: 'TABLE Z' }, { id: 'FM AMOUNT' }, { id: 'BEND' }, { id: 'VOWEL' },
+  { id: 'EQ LOW', perform: 'EQLO' }, { id: 'EQ MID', perform: 'EQMID' }, { id: 'EQ MID FREQ', perform: 'EQMIDF' }, { id: 'EQ HIGH', perform: 'EQHI' },
 ];
 // track.follow: how a pitched track's notes (written against the scene's home chord, prog.home or its first chord) move as the
 // chords change, after the pattern's mangles: OFF | DEGREE (the default) | SEMITONE | CHORD TONES; drums never follow, nor a
@@ -196,12 +197,22 @@ M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['pe
 M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: 12, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
   { id: 'remixLen', name: 'REMIX LEN', min: 0, max: 5, def: 2, at: ['remix', 'length'], list: M.REMIX_LENGTHS },
   { id: 'remixMix', name: 'REMIX MIX', min: 0, max: 100, def: 100, at: ['remix', 'mix'] });
-M.NUM_PARAMS = M.PARAMS.length; // 185
+// appended: each track's strip EQ (docs/STELLATE88.md 14.1), 0..127: EQ LOW, EQ MID, EQ MID FREQ, EQ HIGH (64 is 0 dB / 1 kHz)
+M.EQ_DEFAULTS = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 }); // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
+M.EQ_PARAMS = [{ id: 'eqLow', name: 'EQ LOW', key: 'low', def: 64 }, { id: 'eqMid', name: 'EQ MID', key: 'mid', def: 64 },
+  { id: 'eqMidF', name: 'EQ MID FREQ', key: 'midF', def: 55 }, { id: 'eqHigh', name: 'EQ HIGH', key: 'high', def: 64 }];
+for (let t = 0; t < 16; ++t) M.EQ_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: 0, max: 127, def: q.def, track: t, at: ['eq', q.key] }));
+// the values as heard: gain in dB, frequencies in Hz, the bell's Q (src/stellate88/Eq.h)
+M.eqDb = v => v >= 64 ? (v - 64) / 63 * 15 : (v - 64) / 64 * 15;
+// a log scale lo (0) .. hi (127) through mid at the default d (two log segments): the defaults land exactly (src/stellate88/Eq.h)
+const eqLog = (v, lo, mid, hi, d) => v <= d ? lo * Math.pow(mid / lo, v / d) : mid * Math.pow(hi / mid, (v - d) / (127 - d));
+M.eqLowHz = v => eqLog(v, 20, 100, 500, 64); M.eqMidHz = v => eqLog(v, 200, 1000, 8000, 55); M.eqQ = v => eqLog(v, 0.3, 1, 6, 51); M.eqHighHz = v => eqLog(v, 1500, 8000, 16000, 90);
+M.NUM_PARAMS = M.PARAMS.length; // 249: 185, then 16 x 4 EQ
 for (let t = 0; t < 16; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
 // by id ('t3_cutoff', 'master'), or by track and key as the perform page names them (t -1: the master's)
 const PERFORM_KEYS = { LEVEL: 'level', PAN: 'pan', CUTOFF: 'cutoff', RES: 'res', DRIVE: 'drive', ENV: 'env', DECAY: 'decay', AGE: 'age', SENDA: 'sendA', SENDB: 'sendB', SENDC: 'sendC', MUTE: 'mute',
   MASTER: 'master', RETURNA: 'returnA', RETURNB: 'returnB', RETURNC: 'returnC', STUTTER: 'stutter', STUTTERLEN: 'stutterLen',
-  REMIXMODE: 'remixMode', REMIXLEN: 'remixLen', REMIXMIX: 'remixMix' };
+  REMIXMODE: 'remixMode', REMIXLEN: 'remixLen', REMIXMIX: 'remixMix', EQLO: 'eqLow', EQMID: 'eqMid', EQMIDF: 'eqMidF', EQHI: 'eqHigh' };
 M.paramIndex = (a, key) => {
   if (typeof a === 'string') return M.PARAMS.findIndex(q => q.id === a);
   const k = PERFORM_KEYS[String(key).toUpperCase().replace(/[^A-Z]/g, '')] || key;

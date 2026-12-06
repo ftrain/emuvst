@@ -115,6 +115,17 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
             if (tr.inserts[size_t(k)].on)
                 inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k)));
+        { // the strip EQ (14.1): a lane writes a value (0..127), a perform move of the track's own shifts it from there
+            EqSettings e = tr.eq;
+            auto laned = [&](int ld, float now, float base) { return rt.lane[ld] >= 0 ? clampf(rt.lane[ld] + now - base, 0, 127) : now; };
+            e.low = laned(LD_EQLO, tr.eq.low, tr.baseEq.low);
+            e.mid = laned(LD_EQMID, tr.eq.mid, tr.baseEq.mid);
+            e.midF = laned(LD_EQMIDF, tr.eq.midF, tr.baseEq.midF);
+            e.high = laned(LD_EQHI, tr.eq.high, tr.baseEq.high);
+            eqs[t].process(e, aL[t], aR[t], n);
+            st.eqOn[t] = !e.flat();
+            st.eqNow[t][0] = e.low; st.eqNow[t][1] = e.mid; st.eqNow[t][2] = e.midF; st.eqNow[t][3] = e.high;
+        }
         aMuted[t] = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
         aGain[t] = aMuted[t] ? 0.f : clampf(tr.level, 0, 200) / 100;
         aDrive[t] = rt.lane[LD_DRIVE] >= 0 ? rt.lane[LD_DRIVE] : tr.patch.drive; // a lane sets it (Synth.cpp)

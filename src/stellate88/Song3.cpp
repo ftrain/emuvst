@@ -13,7 +13,8 @@ namespace s88 {
 
 // as the screen's schema names them (ui/os/doc/schema.js S.LANE.DSTS); a mangle's parameter is 'MANGLE <index> <param id>'
 const char* const LANE_DST_NAMES[LD_COUNT] = { "", "LEVEL", "PAN", "CUTOFF", "RESONANCE", "DRIVE", "ENV", "DECAY", "AGE", "SEND A", "SEND B",
-                                               "SEND C", "TABLE X", "TABLE Y", "TABLE Z", "FM AMOUNT", "BEND", "VOWEL", "VELOCITY", "MANGLE" };
+                                               "SEND C", "TABLE X", "TABLE Y", "TABLE Z", "FM AMOUNT", "BEND", "VOWEL", "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH",
+                                               "VELOCITY", "MANGLE" };
 
 int laneValue(const LaneDef& l, int local, int pass, int len) {
     const int n = std::min(len, int(l.vals.size()));

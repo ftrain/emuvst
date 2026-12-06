@@ -189,7 +189,7 @@ D.normalize = s => {
 D.frameToB64 = f => { const u = new Uint8Array(256); for (let i = 0; i < 256; ++i) u[i] = (Math.max(-127, Math.min(127, Math.round(f[i] * 127))) + 256) & 255; let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
 D.b64ToFrame = b => { const out = new Float32Array(256); try { const s = atob(b); for (let i = 0; i < 256 && i < s.length; ++i) { let v = s.charCodeAt(i); if (v > 127) v -= 256; out[i] = v / 127; } } catch (e) { /* empty */ } return out; };
 D.romTables = () => {
-  const sets = (M.romTables && M.romTables.length ? M.romTables : null) || D._rom;
+  const sets = (M.romTables && M.romTables.length ? M.romTables : null) || (M.TABLE_ROM && M.TABLE_ROM.length > 3 ? M.TABLE_ROM : null) || D._rom; // (model.js loads the ROM into M.TABLE_ROM)
   if (sets) return sets;
   // the ROM sets from model.js's tables until ui/tables.json arrives
   const T = M.tables || [];

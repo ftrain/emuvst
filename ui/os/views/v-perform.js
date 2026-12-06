@@ -34,7 +34,7 @@ const PERF = [
 // track.eq's defaults (14.1), each 0..127: gains 64 (0 dB); lowF 100 Hz of 20..500, midF 1 kHz of 200..8k, midQ 1 of
 // 0.3..6, highF 8 kHz of 1.5k..16k, on log scales
 const logPos = (v, a, b) => Math.round(Math.log(v / a) / Math.log(b / a) * 127);
-const EQ_DEF = { on: 1, low: 64, lowF: logPos(100, 20, 500), mid: 64, midF: logPos(1000, 200, 8000), midQ: logPos(1, 0.3, 6), high: 64, highF: logPos(8000, 1500, 16000) };
+const EQ_DEF = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: logPos(100, 20, 500), mid: 64, midF: logPos(1000, 200, 8000), midQ: logPos(1, 0.3, 6), high: 64, highF: logPos(8000, 1500, 16000) }; // (model.js's: the scales are there, M.eqLowHz ...)
 V.EQ_DEF = EQ_DEF;
 PERF.forEach(P => { if (P.eq) Object.assign(P, { min: 0, max: 127, def: EQ_DEF[P.eq] }); });
 V.PERF = PERF;

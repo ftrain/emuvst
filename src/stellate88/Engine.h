@@ -105,6 +105,8 @@ struct Status {
     // each track's first TABLE operator on its most recent voice: where it reads in the set (0..127 per axis, as pos)
     bool tableOn[numTracks] = {};
     float tablePos[numTracks][3] = {};
+    bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
+    float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the arbiter per track, the master's meters (Mix.h)
 };
 
@@ -287,6 +289,7 @@ private:
     Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks][maxInserts];
+    StripEq eqs[numTracks]; // MXA-88 strip EQ (14.1), after the inserts
     TrackStrip strips[numTracks];
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)

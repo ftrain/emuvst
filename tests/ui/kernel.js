@@ -387,7 +387,8 @@ module.exports = (H, assert) => {
     assert(H.hit('mx.eq' + t), 'the EQ switch');
     // EQ without RECORD: written into track.eq (made flat first when the track had none), undo takes it back
     const eq0 = JSON.stringify(M.song.tracks[t].eq); U.perform.record = 0;
-    const b = H.hit('mx.EQLO.' + t); H.drag(b.x + b.w / 2, b.y + b.h / 2, b.x + b.w - 2, b.y + b.h / 2);
+    // (EQ LOW is a host parameter: a move ramps in the engine; shift, JUMP, writes the song as it goes)
+    const b = H.hit('mx.EQLO.' + t); H.drag(b.x + b.w / 2, b.y + b.h / 2, b.x + b.w - 2, b.y + b.h / 2, 6, { shiftKey: true });
     assert(M.song.tracks[t].eq && M.song.tracks[t].eq.low > 64, 'EQ LOW up: ' + JSON.stringify(M.song.tracks[t].eq)); assert.strictEqual(M.song.tracks[t].eq.midF, 55, 'the rest flat, as specced');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t].eq), eq0, 'one undo');
     C.exec('track.eqOn', { t }); assert.strictEqual(M.song.tracks[t].eq.on, 0, 'EQ off'); V.undo();

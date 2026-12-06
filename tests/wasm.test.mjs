@@ -102,13 +102,13 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const mangles = e.call('mangles'), params = e.call('params');
   check(JSON.stringify(mangles) === JSON.stringify(M.MANGLES), `model.js M.MANGLES is the engine's table (${mangles.length} mangles)`);
   const same = params.length === M.PARAMS.length && params.every((p, i) => p.id === M.PARAMS[i].id && p.name === M.PARAMS[i].name && p.min === M.PARAMS[i].min && p.max === M.PARAMS[i].max && p.def === M.PARAMS[i].def && p.host === !M.PARAMS[i].perform);
-  check(same && M.NUM_PARAMS === 185, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
+  check(same && M.NUM_PARAMS === 249, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
   // M.paramGet reads what the engine reads
   e.call('setSong', demo);
   const st = JSON.parse(e.m.UTF8ToString(e.m._s88_status(0)));
   const song = M.migrateSong(JSON.parse(demo));
   M.song = song;
-  check(st.params.length === 185 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
+  check(st.params.length === 249 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
   // song version 3: the engine says so; render gives the notes; a chord spelled the same in the engine and in model.js
   check(e.call('settings').songVersion === 3, 'settings: the engine reads song version 3');
   const r = e.call('render', 0, 0, 2);
