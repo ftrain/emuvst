@@ -81,7 +81,7 @@ const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.us
 const ALL = [['roll.select', {}], ['sel.all', {}]], SUB = [['roll.sub', {}], ['sub.add', {}]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
-  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.add', { type: 'TRANCE GATE' }]], 'band.buildPath': [['band.pathStar', {}], ['band.pathStar', {}]],
+  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.add', { type: 'TRANCE GATE' }]], 'band.buildJourney': [['band.journeyAdd', {}], ['band.journeyAdd', {}]], 'band.journeyDrop': [['band.journeyAdd', {}]], 'band.journeyClear': [['band.journeyAdd', {}]],
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
   'step.tie': [['lo.tool', { value: 0 }]], 'step.slide': [['lo.tool', { value: 1 }]], 'step.accent': [['lo.tool', { value: 2 }]],
   'drum.accent': [['drum.hit', {}], ['lo.tool', { value: 1 }]], 'drum.accentStep': [['drum.hit', {}], ['lo.tool', { value: 2 }]], 'drum.velocity': [['drum.hit', {}], ['lo.tool', { value: 3 }]],
@@ -90,7 +90,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
 });
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
-['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
+['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
 ['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
 ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
 LO.pathOf = id => LO.PATHS[id] || null;

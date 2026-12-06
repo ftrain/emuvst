@@ -89,13 +89,13 @@ C.defs('global', [
       const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
       const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
       const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      const names = l => l.length <= 2 ? l.join(', ') : l.length + ' tracks'; // (a status line stays short)
-      K.say(now.size ? names([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + names(left) + ' cannot' : '') : left.length ? names(left) + ' cannot follow as they are. Set FOLLOW by hand' : 'Nothing to change');
+      const who = names => names.length > 2 ? names.length + ' tracks' : names.join(', '); // (a status line stays short)
+      K.say(now.size ? who([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + who(left) + ' cannot' : '') : left.length ? who(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
     gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
-  { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Sixteen tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.add', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], when: c => c.s.tracks.length < V.maxTracks(),
     tip: (c, a) => ['Chords and pads, up to eight voices', 'One note at a time, with glide', '', 'Eight drum pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
     run: (c, a) => { const n = c.s.tracks.length + 1; V.addTrack({ name: ['POLY ', 'MONO ', '', 'DRUMS '][a.mode || 0] + n, mode: a.mode || 0 }); } },
@@ -150,7 +150,7 @@ function frontPanel() {
   K.region(lx, y, 84, h, { id: 't.posr', tip: 'Bar, beat, sixteenth. ' + st.state + (M.pluginSettings && M.pluginSettings.syncToHost && M.plugin ? ', synced to the host' : '') });
   f.take(2);
   K.field('t.bpm', f.take(76), y, 76, h, C.bind('song.bpm', {}, { label: 'BPM' }));
-  K.field('t.swing', f.take(88), y, 88, h, C.bind('song.swing', {}, { label: 'SWING' }));
+  K.field('t.swing', f.take(78), y, 78, h, C.bind('song.swing', {}, { label: 'SWING' }));
   K.pick('t.key', f.take(66), y, 66, h, Object.assign(C.bind('song.key', {}, { label: 'KEY' }), { cols: 2 }));
   K.pick('t.scale', f.take(110), y, 110, h, Object.assign(C.bind('song.scale'), { menuW: 140 }));
   f.take(2);
@@ -159,14 +159,15 @@ function frontPanel() {
   f.take(2);
   K.button('t.undo', f.take(26), y, 26, h, { cmd: 'edit.undo', label: '' });
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
-  // the master volume, always in reach, and the output beside it
+  // the budget: the slots in use, the ROM and the RAM (section 22); then the master volume, always in reach, and the output
+  if (V.budgetGauge) V.budgetGauge('t.budget', f.take(18), y, 18, h);
   f.take(4); const mw = W - 6 - 12 - f.x;
   if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
     const mx = W - 6 - 8, m = Math.min(1, (M.masterMeter || 0) * 1.3), n = 8; G.fill(mx, y, 8, h, 'well');
     for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
     K.region(mx, y, 8, h, { id: 't.meter', tip: 'Output level' }); }
 }
-V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'setup.boot' }];
+V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 
 // ======================================================================= row two: the song, and the page tabs
 function tabRow() {
@@ -198,7 +199,7 @@ function tabRow() {
 }
 
 V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, text: [
-  'Groovebox. Up to sixteen ISD-88 voices, the DSP-88 and the Stellate band.',
+  'Groovebox. Eight tracks on the ISD-88, the DSP-88 and the Stellate band.',
   '',
   'Space: play or stop. A to K: notes. Z, X: octave. Cmd-Z, Shift-Cmd-Z: undo, redo.',
   'NOTES: D draw, S select, arrows nudge, Delete removes. Cmd-A, C, X, V, D: select all, copy, cut, paste, duplicate.',
@@ -222,7 +223,7 @@ function sidebar() {
   const room = 574 - y0 - 26, ch = Math.min(63, Math.floor(room / n) - 1), compact = ch < 50;
   const anySolo = s.tracks.some(t => t.solo);
   s.tracks.forEach((t, i) => {
-    const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = G.TRACK[i % 8];
+    const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = V.stealFlash && V.stealFlash(i) ? 'rec' : G.TRACK[i % 8]; // (red a moment: the budget took a note)
     G.bevel(x + 2, y, w - 4, ch, !sel, sel ? 'g13' : hv ? 'g11' : 'face');
     G.fill(x + 2, y, 6, ch, c); G.fill(x + 8, y, 1, ch, 'ink');
     if (sel) G.frame(x + 1, y - 1, w - 2, ch + 2, 'ink', 2);

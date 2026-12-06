@@ -5,7 +5,8 @@
 //   SELECT (S): click a note to select it, shift-click to add or take it away, drag empty space for a box; drag a
 //   selected note to move them all (on the grid, in the scale when snap is on), its end to lengthen them all.
 //   SUB (B): drag a box over notes to make a SUB (section 19), a part of the pattern that changes each time it loops;
-//   its chain of variants is the strip under the grid.
+//   its chain of variants is the strip under the grid. Over a SUB: drag its edges or corners to resize it, inside it to
+//   move it. With any tool, its letter tag can be dragged to move it too.
 // With a selection: arrows nudge (shift: an octave or a bar), Delete removes, Cmd-A all, Cmd-C, X, V copy, cut and
 // paste (at the playhead, or after the selection when stopped), Cmd-D duplicates it after itself, and transpose,
 // FLIPPED, BACKWARDS and quantise; the velocity lane sets the selected notes together. The selection is the store's
@@ -228,7 +229,7 @@ const subsOf = c => c.pat.subs || [];
 const subK = c => { const n = subsOf(c).length; return n ? clamp(U.roll.sub | 0, 0, n - 1) : -1; };
 const LETTER = v => String.fromCharCode(65 + v);
 const subName = k => 'SUB ' + (k + 1);
-const SUB_TIP = 'Box notes to make a SUB';
+const SUB_TIP = 'Box notes to make a SUB. Drag a SUB to move it, its edges to resize it';
 // a free place for a SUB (the walk's way in): one step, one row, where no SUB is
 const freeRect = c => { const rows = c.drum ? [0, 1, 2, 3, 4, 5, 6, 7] : [60, 62, 64, 67, 69, 48, 72]; for (let s = 0; s < c.pat.len; ++s) for (const n of rows) { const r = { s, len: 1, lo: n, hi: n }; if (E.subFits(c.pat, r)) return r; } return null; };
 const needSub = c => subsOf(c).length ? null : (r => r ? ['sub.add', r] : null)(freeRect(c));
@@ -263,7 +264,88 @@ C.defs('notes', [
     value: { path: (c, a) => ['tracks', c.t, 'patterns', c.p, 'subs', a.k, 'vars', a.v, 'rep'] }, gen: (c, r) => { const a = varArgs(c, r); return a ? Object.assign(a, { value: 1 + rnd(r, 16) }) : null; } },
   { id: 'sub.dissolve', label: 'PLAIN NOTES', icon: 'init', when: (c, a) => !!subsOf(c)[a.k], needs: needSub, tip: 'Turn the SUB back into notes, keeping the variant shown', gen: subArgs,
     run: (c, a) => { U.roll.sub = Math.max(0, a.k - 1); K.say(subName(a.k) + ' is plain notes again'); return E.dissolveSub(c.s, c.t, c.p, a.k); } },
+  // the box: its steps and rows (the notes stay where they are: the box decides which are the shown variant's)
+  { id: 'sub.resize', label: 'RESIZE SUB', icon: 'ruler', when: (c, a) => E.resizeSub(c.s, c.t, c.p, a.k, rectOf(a), topOf(c)).length > 0, needs: needSub,
+    tip: 'Change the steps and rows the SUB covers', gen: (c, r) => { const a = subArgs(c, r); if (!a) return null; const x = Object.assign(E.subRect(subsOf(c)[a.k]), a); x[['s', 'len', 'lo', 'hi'][rnd(r, 4)]] += r() < 0.5 ? -1 : 1; return x; },
+    run: (c, a) => { U.roll.sub = a.k; const n = E.subDrops(c.pat, a.k, rectOf(a)); if (n) K.say(dropText(n)); return E.resizeSub(c.s, c.t, c.p, a.k, rectOf(a), topOf(c)); } },
+  { id: 'sub.move', label: 'MOVE SUB', icon: 'hand', when: (c, a) => E.moveSub(c.s, c.t, c.p, a.k, a, topOf(c)).length > 0, needs: needSub,
+    tip: 'Move the SUB and its variants. The notes under it stay', gen: (c, r) => { const a = subArgs(c, r); if (!a) return null; const u = subsOf(c)[a.k], d = r() < 0.5 ? -1 : 1; return Object.assign(a, r() < 0.5 ? { s: u.s + d, lo: u.lo } : { s: u.s, lo: u.lo + d }); },
+    run: (c, a) => { U.roll.sub = a.k; return E.moveSub(c.s, c.t, c.p, a.k, a, topOf(c)); } },
 ]);
+// ======================================================================= a SUB's box by hand: with the SUB tool its edges and
+// corners resize it and a drag inside moves it; with any tool, a drag of its letter tag moves it. Nothing changes until
+// the drag ends (one undo step); meanwhile the box it will be is drawn dashed, and what it drops is said beside it
+const topOf = c => c.drum ? 7 : 127;
+const rectOf = a => ({ s: a.s, len: a.len, lo: a.lo, hi: a.hi });
+const GRIP = /^sub\.(move|tag|l|r|t|b|tl|tr|bl|br)\d+$/;
+const dropText = n => n + (n > 1 ? ' notes' : ' note') + ' in other variants dropped. Undo brings them back';
+// geo (a grid's): box(u) -> [x, y, w, h] or null; clip [x, y, w, h]; gx, sw (step 0's x, a step's width); rows: null
+// (the 303 steps: no rows) or { y0, rh, n, note(r) (the note of the row r from the top), down (notes rise downward) }
+function subWant(c, k, part, d, mx, my, geo) {
+  const u = subsOf(c)[k], R = geo.rows, rowAt = y => R ? R.note(clamp(Math.floor((y - R.y0) / R.rh), 0, R.n - 1)) : null;
+  if (part === 'move' || part === 'tag') {
+    const n0 = rowAt(d.y0), n1 = rowAt(my), want = { s: u.s + Math.round((mx - d.x0) / geo.sw), lo: u.lo + (n0 != null && n1 != null ? n1 - n0 : 0) };
+    return { want: Object.assign({ len: u.len }, want, { hi: want.lo + u.hi - u.lo }), r: E.subReach(c.pat, k, want, topOf(c), true) };
+  }
+  const want = E.subRect(u), edge = Math.round((mx - geo.gx) / geo.sw);
+  if (/l/.test(part)) { want.len = u.s + u.len - edge; want.s = edge; }
+  if (/r/.test(part)) want.len = edge - u.s;
+  if (R && /[tb]/.test(part)) { // the line between two rows nearest the finger: the row past it is the box's last
+    const e = clamp(Math.round((my - R.y0) / R.rh), 0, R.n), n = R.note(/t/.test(part) ? Math.min(R.n - 1, e) : Math.max(0, e - 1));
+    if (n != null) want[/t/.test(part) === !R.down ? 'hi' : 'lo'] = n;
+  }
+  return { want, r: E.subReach(c.pat, k, want, topOf(c)) };
+}
+// the grips of the SUBs on a grid (after its own region, so they take the pointer where they are)
+function subGrips(c, geo) {
+  const [cx, cy, cw, ch] = geo.clip, tool = U.roll.tool === 2;
+  const cut = (x, y, w, h) => { const x0 = Math.max(cx, x), y0 = Math.max(cy, y), x1 = Math.min(cx + cw, x + w), y1 = Math.min(cy + ch, y + h); return x1 - x0 >= 2 && y1 - y0 >= 2 ? [x0, y0, x1 - x0, y1 - y0] : null; };
+  subsOf(c).forEach((u, k) => {
+    const b = geo.box(u); if (!b) return;
+    const [x, y, w, h] = b.map(Math.round), name = subName(k), e = clamp(Math.floor(Math.min(w, h) / 4), 2, 4);
+    const grip = (part, rect, cursor, tip, float) => { const q = cut(...rect); if (!q) return;
+      const moving = part === 'move' || part === 'tag';
+      K.region(...q, { id: 'sub.' + part + k, cursor, float, cmds: moving ? ['sub.move', 'sub.pick'] : ['sub.resize'], tip,
+        down: () => { U.roll.sedit = null; },
+        move: (mx, my) => { const d = K.drag; if (!d.moved) return; const cc = C.ctx(), w2 = subWant(cc, k, part, d, mx, my, geo); U.roll.sedit = Object.assign(w2, { k, drop: moving ? 0 : E.subDrops(cc.pat, k, w2.r) }); },
+        up: (mx, my, d) => {
+          const ed = U.roll.sedit, cc = C.ctx(), now = subsOf(cc)[k]; U.roll.sedit = null;
+          if (!d.moved) { C.exec('sub.pick', { k }); return; }
+          if (!ed || !now) return;
+          if (!E.sameRect(ed.r, ed.want)) { const w2 = ed.want, inside = w2.s >= 0 && w2.s + w2.len <= cc.pat.len && w2.lo >= 0 && w2.hi <= topOf(cc); K.say(inside ? 'Stopped at the next SUB. SUBs cannot overlap' : 'Stopped at the edge of the pattern'); }
+          if (E.sameRect(ed.r, now)) return;
+          if (moving) C.exec('sub.move', { k, s: ed.r.s, lo: ed.r.lo }); else C.exec('sub.resize', Object.assign({ k }, ed.r));
+        } }); };
+    if (tool) {
+      grip('move', [x, y, w, h], 'hand', 'Drag to move ' + name + '. Click to show its chain');
+      grip('l', [x - e, y + e, 2 * e, h - 2 * e], 'ew', 'Drag to change where ' + name + ' starts', true);
+      grip('r', [x + w - e, y + e, 2 * e, h - 2 * e], 'ew', 'Drag to change where ' + name + ' ends', true);
+      if (geo.rows) {
+        grip('t', [x + e, y - e, w - 2 * e, 2 * e], 'ns', 'Drag to change the rows ' + name + ' covers', true);
+        grip('b', [x + e, y + h - e, w - 2 * e, 2 * e], 'ns', 'Drag to change the rows ' + name + ' covers', true);
+        for (const [p, px, py] of [['tl', x, y], ['tr', x + w, y], ['bl', x, y + h], ['br', x + w, y + h]]) grip(p, [px - e, py - e, 2 * e, 2 * e], 'cross', 'Drag to resize ' + name, true);
+      }
+    } else {
+      const tw = Math.ceil(G.tw(LETTER(u.sel || 0), 'small')) + 6;
+      if (w > tw + 2 && h > 10) grip('tag', [x + 1, y + 1, tw, 10], 'hand', 'Drag to move ' + name + '. Click to show its chain');
+    }
+  });
+}
+// a SUB's handles (on hover, with the SUB tool) and the box it is becoming (a drag), drawn on its grid
+function subHandles(c, k, b, rows) {
+  const [x, y, w, h] = b.map(Math.round), dragging = K.drag && GRIP.test(K.drag.h.id);
+  if (U.roll.tool === 2 && !dragging && K.over(x - 5, y - 5, w + 10, h + 10)) {
+    const pts = rows ? [[x, y], [x + w / 2, y], [x + w, y], [x, y + h / 2], [x + w, y + h / 2], [x, y + h], [x + w / 2, y + h], [x + w, y + h]] : [[x, y + h / 2], [x + w, y + h / 2]];
+    for (const [px, py] of pts) { G.fill(Math.round(px) - 3, Math.round(py) - 3, 6, 6, 'white'); G.frame(Math.round(px) - 3, Math.round(py) - 3, 6, 6, 'black'); }
+  }
+  if (K.isHover('sub.tag' + k)) G.frame(x + 1, y + 1, Math.ceil(G.tw(LETTER(subsOf(c)[k].sel || 0), 'small')) + 6, 10, 'white');
+}
+function subPreview(c, box) {
+  const ed = U.roll.sedit; if (!ed || !ed.r || !K.drag || !GRIP.test(K.drag.h.id)) return;
+  const b = box(ed.r); if (!b) return;
+  const [x, y, w, h] = b.map(Math.round); band(x, y, x + w - 1, y + h - 1);
+  if (ed.drop) { const s = 'DROPS ' + ed.drop + (ed.drop > 1 ? ' NOTES' : ' NOTE'), tw = Math.ceil(G.tw(s, 'small')) + 6; G.fill(x + 1, y + h - 11, tw, 10, 'rec'); K.label('sub.drop', x + 2, y + h - 6, tw - 2, s, 'white', 'small'); }
+}
 // a box drawn with the SUB tool: steps s0..s1 and rows of notes n0..n1 (in any order). A click inside a SUB picks it
 function subGesture(c, s0, s1, n0, n1, moved) {
   const r = { s: Math.min(s0, s1), len: Math.abs(s1 - s0) + 1, lo: Math.min(n0, n1), hi: Math.max(n0, n1) };
@@ -275,7 +357,7 @@ function subGesture(c, s0, s1, n0, n1, moved) {
 }
 // the SUBs on a grid: box(u) -> [x, y, w, h] or null (not in view). The one whose chain shows is framed in amber; the
 // variant playing, when it is not the one shown, is drawn as outlines
-function drawSubs(c, box, noteBox) {
+function drawSubs(c, box, noteBox, rows = true) {
   const kk = subK(c);
   subsOf(c).forEach((u, k) => {
     const b = box(u); if (!b) return;
@@ -286,7 +368,9 @@ function drawSubs(c, box, noteBox) {
     if (w > tw + 2 && h > 10) { G.fill(x + 1, y + 1, tw, 10, on ? 'amber' : 'amberDk'); K.label('sub.tag' + k, x + 2, y + 6, tw - 2, tag, 'ink', 'small', 'center'); }
     const pv = playingVar(c, k);
     if (pv != null && pv !== (u.sel || 0) && noteBox) for (const nt of E.variantNotes(c.pat, k, pv)) { const nb = noteBox(nt); if (nb) G.frame(...nb.map(Math.round), 'amber'); }
+    subHandles(c, k, b, rows);
   });
+  subPreview(c, box);
 }
 // the strip under the grid: the SUBs, then the chain of the one picked (a cell a variant, as wide as its repeats, the
 // shown one lit, the one playing marked), its repeats, add, copy, delete, plain notes
@@ -473,8 +557,9 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
     if (nt.p < 100) for (let k = 2; k < nw - 2; k += 4) G.fill(x + k, y + nh - 2, 2, 1, 'black');
   });
   // the SUBs: rows from the highest note to the lowest it holds
-  drawSubs(ctx, u => { let r0, r1; if (folded) { const rs = []; for (let r = 0; r < rows; ++r) { const n = noteOfRow(r); if (n != null && n >= u.lo && n <= u.hi) rs.push(r); } if (!rs.length) return null; r0 = rs[0]; r1 = rs[rs.length - 1]; } else { r0 = Math.max(0, rowOf(u.hi)); r1 = Math.min(rows - 1, rowOf(u.lo)); if (r1 < 0 || r0 >= rows) return null; }
-    return [gx + u.s * sw, y0 + r0 * rh, u.len * sw, (r1 - r0 + 1) * rh]; }, nt => { const r = rowOf(nt.n); return r < 0 || r >= rows ? null : [gx + nt.s * sw + 2, y0 + r * rh + 2, Math.max(3, Math.min(nt.l, p.len - nt.s) * sw - 4), Math.max(2, rh - 4)]; });
+  const subBox = u => { let r0, r1; if (folded) { const rs = []; for (let r = 0; r < rows; ++r) { const n = noteOfRow(r); if (n != null && n >= u.lo && n <= u.hi) rs.push(r); } if (!rs.length) return null; r0 = rs[0]; r1 = rs[rs.length - 1]; } else { r0 = Math.max(0, rowOf(u.hi)); r1 = Math.min(rows - 1, rowOf(u.lo)); if (r1 < 0 || r0 >= rows) return null; }
+    return [gx + u.s * sw, y0 + r0 * rh, u.len * sw, (r1 - r0 + 1) * rh]; };
+  drawSubs(ctx, subBox, nt => { const r = rowOf(nt.n); return r < 0 || r >= rows ? null : [gx + nt.s * sw + 2, y0 + r * rh + 2, Math.max(3, Math.min(nt.l, p.len - nt.s) * sw - 4), Math.max(2, rh - 4)]; });
   if (U.roll.band && K.drag && K.drag.h.id === 'roll.grid') band(...U.roll.band);
   sband('roll.grid');
   G.unclip();
@@ -521,6 +606,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
       if ((d.mode === 'move' || d.mode === 'len') && !d.moved) C.exec('note.remove', { i: d.note });
     },
     wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'x', d }); scroll(d, sh); }, hwheel: px => C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }) });
+  subGrips(ctx, { box: subBox, clip: [gx0, y0, gw, h], gx, sw, rows: { y0, rh, n: rows, note: noteOfRow, down: false } });
 }
 function scrollRoll(d, folded, shown) {
   if (folded) U.roll.fscroll = clamp((U.roll.fscroll || 0) - d * 2, 0, Math.max(0, folded.length - shown));
@@ -562,7 +648,8 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
     const any = p.notes.filter(n => n.s === st), acc = any.length && any.every(n => n.a);
     G.fill(gx + st * sw + 2, ay + 3, sw - 3, rh - 6, acc ? 'accent' : 'well2'); G.frame(gx + st * sw + 2, ay + 3, sw - 3, rh - 6, acc ? 'black' : 'wellLine2');
   }
-  drawSubs(C.ctx(), u => u.lo > 7 ? null : [gx + u.s * sw, y0 + u.lo * rh, u.len * sw, (Math.min(7, u.hi) - u.lo + 1) * rh], nt => nt.n < 0 || nt.n > 7 ? null : [gx + nt.s * sw + 4, y0 + nt.n * rh + 4, Math.max(2, sw - 7), Math.max(2, rh - 8)]);
+  const subBox = u => u.lo > 7 ? null : [gx + u.s * sw, y0 + u.lo * rh, u.len * sw, (Math.min(7, u.hi) - u.lo + 1) * rh];
+  drawSubs(C.ctx(), subBox, nt => nt.n < 0 || nt.n > 7 ? null : [gx + nt.s * sw + 4, y0 + nt.n * rh + 4, Math.max(2, sw - 7), Math.max(2, rh - 8)]);
   if (U.roll.band && K.drag && K.drag.h.id === 'dg.grid') band(...U.roll.band);
   sband('dg.grid');
   G.unclip();
@@ -596,6 +683,7 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
     },
     up: (mx, my, d) => { if (d.mode === 'band') { boxEnd(d, inside); return; } if (d.mode === 'sub') { U.roll.sband = null; subGesture(C.ctx(), d.s0, clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), d.r0, clamp(Math.floor((my - y0) / rh), 0, 7), d.moved); return; } if (d.mode === 'hit' && !d.velDrag) C.exec('drum.hit', { s: p.notes[d.note].s, pad: p.notes[d.note].n }); },
     wheel: d => { if (K.mouse.meta) C.exec('roll.zoom', { axis: 'x', d }); }, hwheel: px => C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }) });
+  subGrips(C.ctx(), { box: subBox, clip: [gx0, y0, gw, rh * 8], gx, sw, rows: { y0, rh, n: 8, note: r => r, down: true } });
 }
 
 // ======================================================================= the 303 step view
@@ -638,7 +726,8 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
     let yy2 = y0 + ph;
     cells.forEach((on, k) => { G.fill(x + 3, yy2 + 4, sw - 5, 14, on ? cc[k] : 'well2'); G.frame(x + 3, yy2 + 4, sw - 5, 14, on ? 'black' : 'wellLine2'); yy2 += 22; });
   }
-  drawSubs(C.ctx(), u => [gx + u.s * sw, y0, u.len * sw, ph], null);
+  const subBox = u => [gx + u.s * sw, y0, u.len * sw, ph];
+  drawSubs(C.ctx(), subBox, null, false);
   sband('st.notes');
   G.unclip();
   for (let m = lo0; m <= hi; m += 12) K.label('st.oct' + m, x0 + 40, y0 + ph - (m - lo0) / (hi - lo0) * ph, 28, 'C' + (m / 12 - 1), 'g5', 'small');
@@ -650,6 +739,7 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
       d.step = stepAt(mx); const v = pitchAt(my); C.exec('step.pitch', { s: d.step, n: v }, { merge: 'drag:' + d.t0 }); audition(v); },
     move: (mx, my) => { const d = K.drag; if (d.mode === 'sub') { U.roll.sband = [d.x0, y0 + 1, mx, y0 + ph - 2]; return; } if (d.mode === 'range') { const a = Math.min(d.s0, stepAt(mx)), b = Math.max(d.s0, stepAt(mx)); C.exec('sel.set', { idxs: V.pattern().notes.map((q, i) => q.s >= a && q.s <= b ? i : -1).filter(i => i >= 0), add: K.mouse.shift }); return; }
       if (d.step != null) { const v = pitchAt(my), nt = at(d.step); if (!nt || nt.n !== v) { C.exec('step.pitch', { s: d.step, n: v }, { merge: 'drag:' + d.t0 }); audition(v); } } } });
+  subGrips(C.ctx(), { box: subBox, clip: [gx0, y0, gw, ph], gx, sw, rows: null });
   ['gate', 'tie', 'slide', 'accent'].forEach((k, i) => {
     const ry = y0 + ph + i * 22;
     K.region(gx0, ry, gw, 22, { id: 'st.' + k, cursor: 'finger', cmd: 'step.' + k, tip: C.tipOf('step.' + k), click: mx => C.exec('step.' + k, { s: stepAt(mx) }) });

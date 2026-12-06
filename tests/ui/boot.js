@@ -29,8 +29,9 @@ module.exports = (H, assert) => {
     for (const x of ext) assert(G.iconSizes(x.icon).includes(16) && G.iconSizes(x.icon).includes(32), x.icon + ' at 16 and 32');
     // the memory test's sizes are the memory map's (one place: M.MEMORY), the sample ROM's its real size
     const regs = BS.regions();
-    assert.deepStrictEqual(regs.map(r => r.name), ['ROM', 'RAM', 'VIDEO', 'SAMPLE ROM']);
-    assert.strictEqual(regs[1].size, H.M.MEMORY.ram.size); assert.strictEqual(regs[3].size, B.line('samples').bytes);
+    assert.deepStrictEqual(regs.map(r => r.name), ['ROM', 'RAM', 'VIDEO', 'SAMPLE ROM', 'SAMPLE RAM']);
+    assert.strictEqual(regs[1].size, H.M.MEMORY.ram.size);
+    assert.strictEqual(regs[3].size, H.M.BUDGET.rom, 'the sample ROM: the chip budget'); assert.strictEqual(regs[4].size, H.M.song.machine && H.M.song.machine.expanded ? H.M.BUDGET.ramExpanded : H.M.BUDGET.ram, 'the sample RAM: the budget, by the card');
   };
 
   T['boot: HI-RES, the lines land one by one over MIN_MS and never before they happen; then it hands over'] = async () => {

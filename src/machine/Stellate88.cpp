@@ -1,5 +1,6 @@
 #include "Stellate88.h"
 #include "Host.h"
+#include "Model.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -56,7 +57,7 @@ std::string Stellate88::bootLogJson() const {
 Stellate88::Stellate88(const Paths& p, bool headless) : paths(p), fdc(studio), snd(studio, io.midi), seq(studio, fdc) {
     fdc.headless = headless;
     // the devices as they were built (the stamps between them, Stellate88.h), then CPU A
-    logBoot("dev:snd", "SOUND CHIPS", "ISD-88 x16, DSP-88, MXA-88", "bt:isd", m0.t, m1.t - m0.t);
+    logBoot("dev:snd", "SOUND CHIPS", "ISD-88 x" + std::to_string(s88::numTracks) + ", DSP-88, MXA-88", "bt:isd", m0.t, m1.t - m0.t);
     logBoot("dev:io", "IO-88", "KEYS, POINTER, MIDI", "bt:io", m1.t, m2.t - m1.t);
     logBoot("dev:vdp", "VDP-88", std::to_string(Vdp88::W) + " X " + std::to_string(Vdp88::H) + ", " + mb(size_t(Vdp88::W) * Vdp88::H) + ", 256 COLOURS", "bt:vdp", m2.t, m3.t - m2.t);
     logBoot("dev:fdc", "FDC-88", headless ? "NO DIALOGS" : "~/MUSIC/STELLATE 88", "bt:fdc", m3.t, m4.t - m3.t);
