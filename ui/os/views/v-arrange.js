@@ -56,12 +56,12 @@ function draw(r) {
     K.button('song.ghost', r.x + 240, hy, 26, 18, { cmd: 'section.ghost', args: A, label: '' });
     K.button('song.unlink', r.x + 270, hy, 74, 18, { cmd: 'section.unlink', args: A });
     K.button('song.del', r.x + 348, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
-    K.label('song.len', r.x + 466, hy + 9, 120, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
+    K.label('song.len', r.x + 466, hy + 9, r.w - 220 - 466 - 6, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
   } else V.PERF_SETS.forEach((st, v) => K.button('pf.set.' + v, r.x + 150 + v * 56, hy, 54, 18, { cmd: 'perform.set', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   K.button('song.zoomout', r.x + 382, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
   K.button('song.zoomin', r.x + 406, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
   K.button('song.follow', r.x + 434, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
-  VIEWS.forEach((vw, v) => K.button('song.view.' + v, r.x + r.w - 290 + v * 96, hy, 94, 18, { cmd: 'arrange.view', args: { v }, col: 'select', font: 'small', iconSize: 12 }));
+  VIEWS.forEach((vw, v) => K.button('song.view.' + v, r.x + r.w - 220 + v * 60, hy, 58, 18, { cmd: 'arrange.view', args: { v }, col: 'select', font: 'small', icon: null }));
   K.button('song.gochords', r.x + r.w - 96, hy, 90, 18, { cmd: 'go.chords', label: 'CHORDS', icon: 'chord' });
   V.perfPanel(c0.x + c0.w - SIDE + 2, c.y, SIDE - 8, c.h - 6);
   // ---- the timeline: its viewport is gx..gx+gw; everything along it is clipped to that
