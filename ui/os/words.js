@@ -148,7 +148,7 @@ W.openLyric = c0 => {
   if (!idxs.length) { K.say('No notes to put words on'); return; }
   const groups = W.onsets(c.pat, idxs), lang = W.lang(c.tr), t = c.t, p = c.p, key = c.t + ':' + c.p;
   const lo = G.mode === 'lores';
-  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, tip: 'Type the words' },
+  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: 4, tip: 'Type the words' },
     text: (selIdx.length ? groups.length + ' NOTES PICKED' : 'THE WHOLE PATTERN, ' + groups.length + ' NOTES') + '. A hyphen holds the vowel on, an underline breathes. Hyphens inside a word split it',
     extraH: lo ? 0 : 86, buttons: [{ label: 'CANCEL', act: () => {} }, { label: 'WRITE', col: 'select', act: () => go() }] };
   Object.defineProperty(d, 'title', { get: () => { const typed = K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value, syl = W.split(typed || '', lang); return 'LYRIC · ' + Math.min(syl.length, groups.length) + ' OF ' + groups.length + ' NOTES' + (syl.length > groups.length ? ' · ' + (syl.length - groups.length) + ' LEFT OVER' : ''); } });

@@ -712,6 +712,7 @@ function wordsLane(tr, p, x0, y0, w, h, xs, vis) {
   K.button('wl.lyric', g.take(70), y0, 70, 18, { cmd: 'words.open', font: 'small' });
   K.pick('wl.lang', g.take(170), y0, 170, 18, Object.assign(C.bind('track.lang'), { label: 'LANGUAGE', font: 'small', short: v => W.LANGS[v] }));
   K.pick('wl.from', g.take(200), y0, 200, 18, Object.assign(C.bind('track.wordsFrom'), { label: 'SAME WORDS AS', short: v => v ? String(v) : 'OWN' }));
+  K.button('wl.say', g.take(70), y0, 70, 18, { cmd: 'voice.say', font: 'small' });
   const sideW = 250, gy = y0 + 22, gh = h - 22, lw = w - sideW - 8, labW = V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, sw = (lw - labW) / vis, gx = gx0 - xs * sw;
   G.well(x0, gy, labW, gh, 'well'); K.elide('wl.lab', x0 + 4, gy + gh / 2, labW - 8, 'WORDS', 'wellText', 'small');
   W.lane(gx0, gy, lw - labW, gh, gx, sw, xs, vis);

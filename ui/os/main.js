@@ -82,8 +82,8 @@ C.defs('global', [
       if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { out = null; } }
       const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
       const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
-      const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      K.say(now.size ? [...now].map(i => M.song.tracks[i].name).join(', ') + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + left.join(', ') + ' cannot' : '') : left.length ? left.join(', ') + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
+      const left0 = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name), left = left0.length > 1 ? [left0.length + ' tracks'] : left0; // (many: how many, so the line stays short)
+      K.say(now.size ? (now.size > 1 ? now.size + ' tracks' : [...now].map(i => M.song.tracks[i].name).join(', ')) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + left.join(', ') + ' cannot' : '') : left.length ? left.join(', ') + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },

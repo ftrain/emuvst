@@ -419,6 +419,7 @@ K.textField = (id, x, y, w, h, o) => {
   const editing = K.edit && K.edit.id === id, hv = K.isHover(id), f = o.font || 'ui';
   K.sunken(x, y, w, h, editing ? 'white' : o.face || (hv ? 'white' : 'paper'));
   if (editing) G.frame(x + 2, y + 2, w - 3, h - 3, 'selectHi');
+  if (editing && K.edit.all && K.edit.value) G.fill(x + 4, y + 3, Math.min(w - 8, G.tw(K.edit.value, o.font || 'ui') + 2), h - 6, 'selectHi'); // (Cmd+A: all of it chosen)
   const val = editing ? K.edit.value : String(o.get() == null ? '' : o.get());
   if (editing) {
     // keep the caret in view: show the tail when it is long
@@ -442,6 +443,7 @@ K.cancelEdit = () => { K.edit = null; };
 // text pasted while typing: in at the caret (lines and tabs as spaces), cut to the field's length; false when not typing
 K.paste = text => {
   const ed = K.edit; if (!ed) return false;
+  if (ed.all) { ed.value = ''; ed.caret = 0; ed.all = false; }
   let t = String(text).replace(/[\r\n\t]+/g, ' '); if (ed.o.upper !== false) t = t.toUpperCase();
   t = t.slice(0, Math.max(0, (ed.o.max || 24) - ed.value.length));
   ed.value = ed.value.slice(0, ed.caret) + t + ed.value.slice(ed.caret); ed.caret += t.length; return true;
@@ -461,6 +463,10 @@ K.key = e => {
     dialogEdit(d);
   }
   const ed = K.edit; if (!ed) return false;
+  // Cmd+A chooses all of it: what is typed next (or Backspace, Delete) takes its place (until the toolkit's own editor)
+  if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'a') { ed.all = true; ed.caret = ed.value.length; return true; }
+  if (ed.all && (e.key === 'Backspace' || e.key === 'Delete' || (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey))) { ed.value = ''; ed.caret = 0; ed.all = false; if (e.key === 'Backspace' || e.key === 'Delete') return true; }
+  if (e.key && /^Arrow|^Home$|^End$/.test(e.key)) ed.all = false;
   const max = ed.o.max || 24;
   if (e.key === 'Enter') { K.commitEdit(); if (K.dialog && K.dialog.enter) K.dialog.enter(); return true; }
   if (e.key === 'Escape') { K.cancelEdit(); return true; }
@@ -545,12 +551,13 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - (d.input ? 34 : 0)) / lh) : 99), h = 40 + lines.length * lh + (d.input ? 34 : 0) + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
+  const area = d.input && d.input.lines > 1 && typeof K.textArea === 'function', ih = area ? d.input.lines * 15 + 10 : 22, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
+  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - ib) / lh) : 99), h = 40 + lines.length * lh + ib + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
   lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));
   let by = r.y + 8 + lines.length * lh + 4;
-  if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: d.input.tip || 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
+  if (d.input) { (area ? K.textArea : K.textField)('dlg.input', r.x + 6, by, r.w - 12, ih, { get: () => d.value, set: v => { d.value = v; }, tip: d.input.tip || 'Type a name', max: d.input.max, upper: d.input.upper }); by += ib; }
   if (d.extraDraw) { d.extraDraw(r.x + 6, by, r.w - 12, d.extraH || 0, K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value); by += d.extraH || 0; } // (what the typing makes, live: the LYRIC pop-up)
   const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
   d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',

@@ -762,7 +762,9 @@ module.exports = (H, assert) => {
     // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), Enter writes them as one step
     const groups = W.onsets(pat()).slice(0, 5), idxs = groups.flat();
     C.exec('sel.set', { idxs }); C.exec('words.open'); assert(K.dialog && /LYRIC/.test(K.dialog.title), 'the pop-up');
-    K.edit.value = 'hal-le-lu-jah glorb'; K.edit.caret = K.edit.value.length;
+    assert(K.edit && K.edit.value.length > 0, 'it opens on the words the notes have: ' + (K.edit && K.edit.value));
+    H.key('a', { metaKey: true }); H.type('hal-le-lu-jah glorb'); // (Cmd+A, then typing: the typing takes the place of all of it)
+    assert.strictEqual(K.edit.value, 'hal-le-lu-jah glorb', 'Cmd+A then typing replaces the text');
     assert(await H.until(() => { H.frames(1); return /5 OF 5 NOTES/.test(K.dialog.title); }), 'five syllables on five notes: ' + K.dialog.title);
     await H.tick(4); H.frames(1); assert(H.texts.some(x => /^glorb/.test(x.s) && /\?$/.test(x.s)) || H.texts.some(x => /GUESSED/.test(x.s)), 'glorb is marked: ' + H.texts.map(x => x.s).filter(s => /hal|glorb|GUESS|lu/i.test(s)).join(' '));
     const steps0 = Doc.history ? Doc.history.length : 0; void steps0;
@@ -782,7 +784,7 @@ module.exports = (H, assert) => {
     const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('track.wordsFrom', { value: t });
     assert.strictEqual(M.song.tracks[ch].wordsFrom, t);
     assert(await H.until(() => { const r = W.notes(ch, M.song.tracks[ch].cur); return r.length && r.every(x => x.from === t); }), 'its notes take the SINGER\'s syllables');
-    H.page('voice'); H.frames(2); assert(H.texts.some(x => /SINGS THE WORDS OF SINGER/.test(x.s)), 'VOICE says so');
+    U.roll.lane = -2; H.page('notes'); H.frames(2); assert.strictEqual(H.hit('wl.from').get(), t + 1, 'NOTES says so (SAME WORDS AS)');
     // back to the start, step by step
     while (json(M.song) !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(M.song), start, 'undo all the way');

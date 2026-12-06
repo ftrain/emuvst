@@ -1,8 +1,8 @@
-// STELLATE 88 page: VOICE. The formant choir: the words on the notes (a syllable a note: spec 21.x), their sounds, the
+// STELLATE 88 page: VOICE. The formant choir (the words are on NOTES, spec 21.x): the
 // singers (one to four, their harmony and voice), and the vowel chart with the singer on it.
 (function () {
 'use strict';
-const W = window.S88V.W, M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 const clamp = K.clamp;
 V.add({ key: 'voice', name: 'VOICE', icon: 'pVoice', tip: 'Lyric, choir and vowels', draw });
 const rnd = (r, n) => Math.floor(r() * n);
@@ -32,39 +32,8 @@ function draw(r) {
   const tr = V.tr(), pt = V.patch();
   const c = V.header(r, 'VOICE', 'pVoice', G.tc(U.track, 'd'));
   K.button('vc.say', r.x + r.w - 96, r.y + 4, 90, 18, { cmd: 'voice.say' });
-  // the lyric: how the words fall on the notes of the pattern, a card an onset: its syllable (a word the dictionary does
-  // not know in amber, marked ?), its sounds, the note. A click shows its word beside (and fixes how it is said); a
-  // double click retypes it. LYRIC types the whole line (or the notes picked on NOTES)
-  const pat = V.pattern(), ctx = C.ctx(), groups = W.onsets(pat), info = W.notes(U.track, tr.cur);
-  const now = (M.speechNow && M.speechNow.t === U.track && M.speechNow.word || '').toLowerCase();
-  const sideW = 250, cw0 = c.w - 12 - sideW - 8;
-  const cards = groups.map(g => { const i = g[0], n = pat.notes[i], x = info[i] || {}, kind = x.kind != null ? x.kind : W.kindOf(n), w = kind === 1 ? '-' : kind === 2 ? '_' : (x.w || W.text(n) || '-');
-    const ph = x.ph || '', sung = M.noteName(n.n) + ' · STEP ' + (n.s + 1);
-    return { i, w: w + (x.unknown ? '?' : ''), ph, sung, kind, unknown: !!x.unknown, ww: Math.min(cw0 - 12, Math.max(G.tw(w + '?', 'ui'), G.tw(ph, 'small'), G.tw(sung, 'small')) + 18) }; });
-  const iw = cw0 - 12; let rowsN = 1, xx = 0; for (const cd of cards) { if (xx + cd.ww > iw) { rowsN++; xx = 0; } xx += cd.ww + 6; }
-  rowsN = Math.min(3, Math.max(1, cards.length ? rowsN : 1));
-  const lh = 18 + 6 + 26 + 6 + Math.max(rowsN * 52, 84) + 4;
-  const from = tr.wordsFrom >= 0 && M.song.tracks[tr.wordsFrom] ? M.song.tracks[tr.wordsFrom].name : null;
-  const lr = K.panel(c.x + 6, c.y, c.w - 12, lh, 'LYRIC · ' + tr.name + (from ? ' SINGS THE WORDS OF ' + from : ' SINGS A SYLLABLE A NOTE'), { col: 'g3', icon: 'pVoice' });
-  { const f = K.flow(lr.x, lr.y, 6);
-    K.button('vc.lyric', f.take(90), lr.y, 90, 22, { cmd: 'words.open' });
-    if (tr.mode !== 3) K.pick('vc.lang', f.take(220), lr.y + 2, 220, 18, Object.assign(C.bind('track.lang'), { label: 'LANGUAGE' }));
-    if (tr.mode !== 3) K.pick('vc.from', f.take(250), lr.y + 2, 250, 18, Object.assign(C.bind('track.wordsFrom'), { label: 'SAME WORDS AS' })); }
-  let x = lr.x, y = lr.y + 32;
-  if (!cards.length) K.label('vc.nowords', lr.x + 4, y + 20, cw0 - 8, 'No notes yet: draw some on NOTES, then type their words with LYRIC.', 'g4');
-  cards.forEach((cd, k) => {
-    if (x + cd.ww > lr.x + cw0) { x = lr.x; y += 52; } if (y + 46 > lr.y + lr.h + 4) return;
-    const on = !!now && now === cd.w.replace(/\?$/, '').toLowerCase(), picked = U.words.pick === cd.i;
-    G.bevel(x, y, cd.ww, 46, !on, on ? 'amber' : cd.unknown ? 'tip' : cd.kind ? 'g12' : 'paper', 'white', 'g6'); if (on || picked) G.frame(x - 1, y - 1, cd.ww + 2, 48, picked ? 'select' : 'ink');
-    K.label('vc.w' + k, x + 8, y + 10, cd.ww - 12, G.fit(cd.w, cd.ww - 12, 'ui'), cd.unknown ? 'amberDk' : 'ink');
-    K.label('vc.p' + k, x + 8, y + 24, cd.ww - 12, G.fit(cd.ph, cd.ww - 12, 'small'), 'g4', 'small');
-    K.label('vc.n' + k, x + 8, y + 37, cd.ww - 12, G.fit(cd.sung, cd.ww - 12, 'small'), on ? 'ink' : 'amberDk', 'small');
-    K.region(x, y, cd.ww, 46, { id: 'vc.word' + k, cursor: 'finger', cmd: 'words.pick', tip: cd.kind === 1 ? 'Carries the vowel on. Double click to retype it' : cd.kind === 2 ? 'A breath. Double click to retype it' : 'Click for how it is said. Double click to retype it',
-      click: () => C.exec('words.pick', { i: cd.i }), dbl: () => C.exec('note.word', { i: cd.i }) });
-    x += cd.ww + 6;
-  });
-  W.side(lr.x + cw0 + 8, lr.y + 28, sideW, lh - 28 - 22);
-  void ctx;
+  // (the words are on NOTES: the WORDS tab under the grid, LYRIC, the syllables on the notes: spec 21.x)
+  const lh = -8;
   // the singers
   const vops = pt.ops.map((o, k) => [o, k]).filter(([o]) => o.type === 'VOICE');
   const sw = 420, sy = c.y + lh + 8, sh = c.h - lh - 14;

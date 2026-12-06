@@ -1710,8 +1710,9 @@ changes sings the chord's syllable and the rest carry the vowel on, a generator'
 variants each carry their own words: a variant duplicated and retyped is a words-only variation, verse 1, 2 and 3 on
 the loops of one pattern.
 
-**The screen.**
-- **LYRIC** (NOTES and VOICE; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
+**The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
+opens from SOUND). VOICE keeps no lyric panel.
+- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
   shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
   over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
   Text can be pasted.
@@ -1723,12 +1724,11 @@ the loops of one pattern.
   it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
   dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
   word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
-  tab: LYRIC, LANGUAGE, SAME WORDS AS.
-- **VOICE's lyric panel:** a card a note (syllable, sounds, note and step; unknown words amber), the word picked beside
-  with the same fixes, LYRIC, LANGUAGE and SAME WORDS AS.
-- **LO-RES:** VOICE's WORDS lists the notes, one a row: a tap types its syllable on LO-RES's keyboard; SOUNDS shows its
-  word with EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's others. NOTES has a WORDS view (a tap
-  on a note types its syllable; the notes show theirs) and LYRIC on EDIT's selection.
+  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
+- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
+  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
+  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
+  tap on a note types it; EDIT has LYRIC for the selection.
 - Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
   `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
   The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
@@ -1736,9 +1736,9 @@ the loops of one pattern.
 
 ![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
 ![LYRIC typing on nine notes](words/words-lyric.png)
-![VOICE: the alto singing the soprano's words](words/words-voice-alto.png)
+![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
 ![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
-![LO-RES VOICE WORDS](words/words-lores-voice.png) ![LO-RES NOTES, the WORDS view](words/words-lores-notes.png)
+![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
 
 **The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
 Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
