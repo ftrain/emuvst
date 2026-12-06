@@ -140,6 +140,13 @@ function map(list, x, y, w, h) {
   // the path being drawn, or the song's path
   const path = (U.band.path && U.band.path.length ? U.band.path : (M.song.band && M.song.band.path) || []).map(p => byName.get(String(p.genre || p).toUpperCase())).filter(Boolean);
   if (path.length > 1) G.poly(path.map(g => [sx(g.nx), sy(g.ny)]), 'amber', 2);
+  { // MORE LIKE's journey: from the song's genre through the path's stars to the one picked; the one the song took
+    const ml = ML(), src = ml.journey ? sourceOf() : null, tgt = U.band.genre && byName.get(U.band.genre);
+    const plan = src && tgt ? [byName.get(src.name)].concat(path, [tgt]).filter(Boolean) : [];
+    if (plan.length > 1) G.poly(plan.map(g => [sx(g.nx), sy(g.ny)]), 'link', 1);
+    const took = M.song.band && M.song.band.moreLike && M.song.band.moreLike.journey ? M.song.band.moreLike.sections.map(x => byName.get(x.genre)).filter(Boolean) : [];
+    if (took.length > 1) { G.poly(took.map(g => [sx(g.nx), sy(g.ny)]), 'glide', 2); took.forEach(g => G.fill(sx(g.nx) - 2, sy(g.ny) - 2, 4, 4, 'glide')); }
+  }
   // the stars
   const sel = U.band.genre, now = playingGenre();
   let hover = null; const vis = [];
@@ -293,6 +300,36 @@ function panel(x, y, w, h) {
   K.pick('bd.atrk', r.x + 116, yy, r.w - 116, 18, { cmd: 'band.onTrack', label: 'ON', lw: 22, opts: [{ label: 'A NEW TRACK', icon: 'plus' }].concat(trackOpts), get: () => U.band.addTrack + 1, set: v => C.exec('band.onTrack', { value: v - 1 }), tip: C.tipOf('band.onTrack'), short: v => v ? String(v) : 'NEW' });
   yy += 24;
   K.button('bd.add', r.x, yy, r.w, 26, { cmd: 'band.addMember', args: { genre: name }, icon: 'plus', label: 'ADD A ' + name + ' ' + ROLES[U.band.addRole], face: 'plus' });
+  yy += 32;
+  // MORE LIKE: this song moved toward the genre by an amount (section 17); a JOURNEY through the path's stars
+  const ml = ML();
+  K.label('bd.mll', r.x, yy + 6, r.w, 'OR MAKE THIS SONG MORE LIKE ' + name, 'g4', 'small'); yy += 14;
+  K.slider('bd.mla', r.x, yy, r.w, 18, { cmd: 'band.mlAmount', label: 'AMOUNT', lw: 52, vw: 34, min: 0, max: 100, def: 50, col: 'accent', get: () => ml.amount, set: v => C.exec('band.mlAmount', { value: v }), fmt: v => Math.round(v) + '%', tip: C.tipOf('band.mlAmount') });
+  yy += 22;
+  K.button('bd.mlj', r.x, yy, (r.w - 4) / 2, 18, { cmd: 'band.mlJourney' });
+  K.button('bd.mlr', r.x + (r.w + 4) / 2, yy, (r.w - 4) / 2, 18, { cmd: 'band.moreLike', args: { genre: name, reroll: true }, icon: 'dice', label: 'RE-ROLL' });
+  yy += 22;
+  K.button('bd.ml', r.x, yy, r.w, 26, { cmd: 'band.moreLike', args: { genre: name }, icon: 'star', label: (ml.journey ? 'A JOURNEY TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%', face: 'plus' });
+}
+const ML = () => U.band.ml || (U.band.ml = { amount: 50, journey: 0, seed: 1 });
+// the song's genre as the band sees it (its own, or inferred), kept while the song is the same
+let srcCache = { song: null, g: null };
+function sourceOf() {
+  const band = L.band();
+  if (srcCache.song !== M.song) { srcCache = { song: M.song, g: null }; try { srcCache.g = band.inferGenre ? band.inferGenre(M.song) : null; } catch (e) { srcCache.g = null; } }
+  return srcCache.g;
+}
+// MORE LIKE: the band moves the song (one undo step); what it inferred, said
+function moreLike(name, reroll) {
+  const band = L.band(), ml = ML();
+  if (!band.moreLike) { K.say('The composer cannot do that yet'); return; }
+  if (reroll) ml.seed = 1 + Math.floor(Math.random() * 9999);
+  try {
+    const out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, waypoints: ml.journey ? (U.band.path || []).slice() : [] });
+    const i = out.band && out.band.moreLike;
+    V.setSong(out);
+    K.say((i && i.journey ? 'A JOURNEY FROM ' + i.from + ' TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%' + (i && i.inferred ? ' — FROM ' + i.from + ', INFERRED: ' + i.why : '') + ' (UNDO BRINGS IT BACK)');
+  } catch (e) { K.say("Couldn't: " + e.message); }
 }
 function themeGrid(t, x, y, w, h, k) {
   const s = String(t || ''), n = Math.max(16, Math.min(32, s.length)), cw = w / n;
@@ -354,6 +391,11 @@ C.defs('band', [
   { id: 'band.seed', label: 'THE SEED', noIcon: 'a number', tip: 'The same seed builds the same song', gen: (c, r) => r() < 0.5 ? { roll: true } : { value: 1 + rnd(r, 9999) }, run: (c, a) => { U.band.seed = a.roll ? 1 + Math.floor(Math.random() * 9999) : clamp(a.value | 0, 1, 9999); } },
   { id: 'band.role', label: 'WHICH MEMBER', noIcon: 'a choice', tip: 'Which member to add', gen: (c, r) => ({ value: rnd(r, ROLES.length) }), run: (c, a) => { U.band.addRole = clamp(a.value | 0, 0, ROLES.length - 1); } },
   { id: 'band.onTrack', label: 'ON WHICH TRACK', noIcon: 'a choice', tip: 'A new track, or one to replace', gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) - 1 }), run: (c, a) => { U.band.addTrack = clamp(a.value | 0, -1, M.song.tracks.length - 1); } },
+  { id: 'band.mlAmount', label: 'MORE LIKE: HOW MUCH', noIcon: 'a slider', tip: 'How far toward the genre: 0 is the song as it is, 100 a member of the genre playing it', gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { ML().amount = clamp(+a.value || 0, 0, 100); } },
+  { id: 'band.mlJourney', label: 'JOURNEY', short: 'JOURNEY', icon: 'pencil', on: () => !!ML().journey, tip: "A journey: the song's sections travel from its genre to this one, through the stars of a drawn path (PATH), each section the genre nearest its point", gen: () => ({}), run: () => { ML().journey = ML().journey ? 0 : 1; } },
+  { id: 'band.moreLike', label: (c, a) => (a.reroll ? 'RE-ROLL: ' : '') + 'MORE LIKE ' + (a.genre || ''), icon: 'star', when: (c, a) => !!a.genre && !!genres().find(g => g.name === a.genre),
+    tip: (c, a) => 'This song, more like ' + a.genre + ': its chords, themes, sections and words kept; its tempo, feel, instruments, drums and mix moved by the amount' + (a.reroll ? ' (a new seed)' : '') + '; undo brings it back',
+    gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name, reroll: r() < 0.3 } : null; }, run: (c, a) => { moreLike(a.genre, !!a.reroll); } },
   { id: 'band.addMember', label: 'ADD A MEMBER', icon: 'plus', when: (c, a) => !!a.genre && (U.band.addTrack >= 0 || c.s.tracks.length < 16), tip: (c, a) => 'Add a ' + ROLES[U.band.addRole].toLowerCase() + ' playing ' + a.genre + ' to the song you have (say, a drumbeat under a chant); undo takes it out', gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name } : null; }, run: (c, a) => addMember(a.genre).then(() => null) },
 ]);
 // without the composer: the genre's tempo, key and chords on an empty song
