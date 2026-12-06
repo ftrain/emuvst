@@ -323,8 +323,8 @@ const I = G.ICONS = {
   'mg:ECHO': { 12: ['............', '.###........', '#rrr#.......', 'rrrrr#......', 'rrrrr###....', 'rrrrr#rr#...', '#rrr#rrrr#..', '.####rrrr##.', '.....#rr#rr#', '......###rr#', '.........##.', 'GGGGGGGGGGGG'] },
   // a seedling in its pot: the theme develops
   'mg:DEVELOP': { 12: ['.......###..', '..###.#ggg#.', '.#ggg#ggggg#', '#ggggg#ggg#.', '.#gggg####..', '..###g#.....', '...##g###...', '..########..', '..#oooooo#..', '..#oooooo#..', '..#oooooo#..', '...######...'] },
-  // a magic wand over the faders: the mix set by itself
-  smartmix: { 12: ['..........J.', '..#...#..JJJ', '..#..###..J.', '..#.#mmm#...', '..#.#mmm#...', '..#..###.WW.', '.###..#..KK.', '#mmm#.#..K..', '#mmm#.#.KK..', '.###..#.K...', '..#...#KK...', '..#...#KK...'] },
+  // a magic wand over a fader: the mix set by itself
+  smartmix: { 12: ['.....J......', '..#.JJJ.....', '..#..J...J..', '..#...##....', '..#..#WW#...', '.###.#WWK#J.', '#mmm#.#KK#..', '#mmm#..#KK#.', '.###...#KKK#', '..#.....#KK#', '..#......#KK', '..#......#K#'] },
   // a clean page with a note on it and a plus: a new pattern
   newnotes: { 12: ['.#####......', '#wwwww#.....', '#wwwww##....', '#wwwKw#w#...', '#wwwKK####..', '#wwwKKwwg#..', '#wwwKwwwg##.', '#wKKKwggggg#', '#wKKKwggggg#', '#wwKwwwwg##.', '#wwwwwwww#..', '.########...'] },
   // the wavetable cube and an arrow out of it: open the table

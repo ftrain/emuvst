@@ -1,9 +1,9 @@
 // Icons for commands on their way: SMART MIX (a magic wand over the faders), NEW NOTES (a page with a note and a
 // plus), OPEN TABLE (the cube, an arrow out of it).
 export const icons = {
-  smartmix: { is: 'a magic wand over the faders: the mix set by itself',
-    12: P => { for (const x of [2, 6]) P.rect(x, 1, 1, 11, '#'); P.rect(1, 7, 3, 2, 'm').rect(5, 3, 3, 2, 'm').outline();
-      return P.bar(7.5, 11.8, 10.4, 5.2, 1.6, 'K').bar(10, 6, 10.6, 4.6, 1.6, 'W').bits(9, 0, ['.J.', 'JJJ', '.J.']); } },
+  smartmix: { is: 'a magic wand over a fader: the mix set by itself',
+    12: P => P.rect(2, 1, 1, 11, '#').rect(1, 6, 3, 2, 'm').outline().bar(11.4, 11.4, 7.6, 5.6, 1.8, 'K').bar(7.8, 5.9, 6.6, 4.1, 1.8, 'W').outline()
+      .bits(4, 0, ['.J.', 'JJJ', '.J.']).px(9, 2, 'J').px(10, 5, 'J') },
   newnotes: { is: 'a clean page with a note on it and a plus: a new pattern',
     12: P => P.poly([[1, 1], [6, 1], [9, 4], [9, 11], [1, 11]], 'w').outline().line(6, 1, 6, 4, '#').line(6, 4, 9, 4, '#')
       .ell(3.4, 8.4, 1.6, 1.2, 'K').rect(4, 3, 1, 5, 'K').pxs([[5, 4], [5, 5]], 'K').rect(6, 7, 5, 1.6, 'g').rect(7.7, 5.2, 1.6, 5, 'g').outline() },

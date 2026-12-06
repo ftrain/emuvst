@@ -39,7 +39,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bake` | 12 | a loaf of bread: bake into notes |  |
 | `fill` | 12 | two drumsticks crossed over a drum: a fill | transport.fill, scene.color |
 | `more16` | 12, 16 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
-| `smartmix` | 12 | a magic wand over the faders: the mix set by itself |  |
+| `smartmix` | 12 | a magic wand over a fader: the mix set by itself |  |
 
 ## Arrows
 
