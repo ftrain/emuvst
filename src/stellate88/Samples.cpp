@@ -67,6 +67,37 @@ bool Bank::loadTables(const std::string& json, const uint8_t* wav, size_t size) 
 }
 
 void Bank::index() {
+    // each sample's loudest 400 ms, K-weighted as BS.1770 weighs it (its two stages at the sample's rate, libebur128's
+    // analog prototypes), its loop played on to fill the window: SMART MIX's figure for a zone (SmartMix.cpp)
+    for (auto& sm : samples) {
+        if (sm.loudDb > -199 || !sm.data || sm.data->empty()) continue;
+        const std::vector<float>& d = *sm.data;
+        const double sr = std::max(8000, sm.rate);
+        double f0 = 1681.974450955533, Q = 0.7071752369554196, K = std::tan(PI * f0 / sr), Vh = std::pow(10.0, 3.999843853973347 / 20), Vb = std::pow(Vh, 0.4996667741545416);
+        double a0 = 1 + K / Q + K * K;
+        const double s0 = (Vh + Vb * K / Q + K * K) / a0, s1 = 2 * (K * K - Vh) / a0, s2 = (Vh - Vb * K / Q + K * K) / a0, sa1 = 2 * (K * K - 1) / a0, sa2 = (1 - K / Q + K * K) / a0;
+        f0 = 38.13547087602444; Q = 0.5003270373238773; K = std::tan(PI * f0 / sr); a0 = 1 + K / Q + K * K;
+        const double ha1 = 2 * (K * K - 1) / a0, ha2 = (1 - K / Q + K * K) / a0;
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, z1 = 0, z2 = 0;
+        const size_t w = std::max<size_t>(1, size_t(sr * 0.4));
+        const bool loops = sm.loop >= 0 && sm.loop < int(d.size()) - 8;
+        const size_t lend = sm.loopEnd > sm.loop + 8 ? std::min(d.size(), size_t(sm.loopEnd)) : d.size();
+        const size_t total = std::max(d.size(), loops ? w + size_t(std::min<size_t>(d.size(), w)) : d.size());
+        std::vector<double> e(total);
+        double acc = 0, best = 0;
+        for (size_t i = 0; i < total; ++i) {
+            const size_t j = i < lend ? i : size_t(sm.loop) + (i - lend) % (lend - size_t(sm.loop));
+            const double x = j < d.size() ? d[j] : 0.0;
+            const double y = s0 * x + s1 * x1 + s2 * x2 - sa1 * y1 - sa2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+            const double z = y - 2 * u1 + u2 - ha1 * z1 - ha2 * z2; u2 = u1; u1 = y; z2 = z1; z1 = z;
+            e[i] = z * z;
+            acc += e[i];
+            if (i >= w) acc -= e[i - w];
+            if (i + 1 >= w || i + 1 == total) best = std::max(best, acc);
+            if (!loops && i + 1 >= d.size()) break;
+        }
+        sm.loudDb = float(10 * std::log10(std::max(best / double(w), 1e-12)));
+    }
     groups.clear();
     std::map<std::pair<std::string, bool>, int> ids;
     for (size_t i = 0; i < samples.size(); ++i) {

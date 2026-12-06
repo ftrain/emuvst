@@ -1265,3 +1265,66 @@ mix) stands in for the glue, and there is no punch.
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
 `B.SOUND_TRIMS` (KIT <name> for a kit). SMART MIX, when it lands, refines from there with `roleTargetsDb`.
+
+## 17. SMART MIX: the mix from the model, never a render (2026-12-06)
+
+Paul: *"There should be a one click smartmix function that evaluates the dynamic range of each track based on its notes
+and adjusts the mix accordingly."* Then: *"It should never render! It should evaluate the math of each track and the
+range of the notes."*
+
+`smartMix(opts) -> {ops, report}` (src/stellate88/SmartMix.h; Commands.cpp, so the plugin, the browser and the native
+app answer it alike; ui/bridge.js documents the args and the return for the screen). Arithmetic over the model, a few
+milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
+- **The patch:** a reference loudness (a held C3 at velocity 100, its loudest 400 ms, as the preset leveller measures
+  it) from the carriers' levels, kinds and velocity sensitivities, their envelopes' power, unison, the spectrum at the
+  note (harmonics falling by kind: a sine one, a triangle n^-4, a saw n^-2, FM brighter with its modulation, a noise
+  white through its pos) through the filter's response (mode, cut keytracked, opened by the mod envelope where it is in
+  the note: an acid sweep, a riser's high-pass) and BS.1770's K-weighting; a sample zone's own K-weighted loudest 400 ms
+  (`Sample::loudDb`, worked out once when the library loads); the compensation, patch.level, patch.gain. Its
+  constants (a carrier kind's, a drum model's) are fitted against the engine by `build/s88smartfit` (tools/
+  smartmix_fit.cpp, which renders; SMART MIX does not) into SmartMixFit.h: the 336 presets and pads within 3.4 LU
+  rms, 225 within 2 LU (the drum pads and the distorted guitars are the worst).
+- **The notes:** each section as its scene plays it (`renderPattern`: mangles, velocity lanes, follow), each note's
+  energy (velocity through each carrier's sensitivity, its envelope integrated over its length and release, MONO cut
+  at the next note, its register), drums per pad hit and accent, LEVEL and CUTOFF lanes, mute; a bin a beat.
+- **The track:** its loudness while it plays (BS.1770's gating over the beats), its activity (the share of beats), its
+  dynamic range (P95 - P10 of its beats), its velocities' spread, an estimated peak (a crest by role); through its
+  inserts (a TRANCE GATE's duty; a DRIVE's gain into its clip; a CRUSHER's noise) and strip.
+- **The master:** the tracks and their reverb sends, the master level and the trim, the limiter's ceiling.
+- Measured against the engine on the demo songs: the tracks within 1.7 LU rms (94 of 128 within 2 LU, whole songs and
+  their first minutes); the masters within 1.8 LU. SMART MIX's moves against the leveller's rule applied to measured
+  loudness over the same 40 s: 37 of 52 within 1.5 dB, 43 within 2.5 (`s88smartmix`).
+- **The mix:** the tracks to their roles' places (the leveller's anchor, a 1.5 LU dead band, the fader's top; a peaky
+  track kept 3 dB under full scale), then song.mix.gain for -14 LUFS within the limiter's cap; idempotent. `opts.profile`
+  = `{roleTargets: {DRUMS, BASS, LEAD, PAD, KEYS, VOX, PERC, FX: dB}, drums: dB, space: dB}`: a genre's places (BUILD
+  passes its genre's), the drums and percussion up by `drums`, the reverbs' returns set so their wet sits `space` dB
+  under the dry mix. Absent: the leveller's targets. The band's genre profiles (16.1, B.MIX_PROFILES) come as
+  `{roleDb: {drums, bass, keys, pad, lead, voice}}`, offsets on these places; BUILD (and a path) runs SMART MIX on the
+  song it made before the screen takes it (`opts.song`), so BUILD stays one undo step (v-band.js: the composer's own
+  hook, B.smartMix, is called inside build and cannot wait for the engine).
+- A role that wants more with its fader at 100 (post-rock's drums) brings the others down instead (up to 24 dB) and the
+  master's trim brings the song back up: no fader past 100. A song left quiet with its trim at 0 (BUILD's post-rock and
+  ambient, about -20 LUFS) gets its trim: -14.
+- Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
+  bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
+  its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).
+
+## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
+
+Paul: *"the drums should sound huge on post-rock."* Two insert types (Insert.cpp; their units in Insert.h `dyn::`; the
+screen's table in ui/model.js M.INSERT_TYPES):
+- **COMPRESSOR** `[THRESHOLD, RATIO, ATTACK, RELEASE]` (0..100 each: -60..0 dB, 1:1..20:1, 0.1..100 ms, 10..1000 ms),
+  the slot's MIX for parallel ("New York") compression. Feed-forward, stereo-linked; the detector half a peak follower
+  and half a 5 ms mean square; a 6 dB soft knee; the reduction smoothed with the attack going down and the release
+  coming back; auto makeup (what it takes off a -18 dBFS level). Moving parameters glide: the curve every sample, the
+  times every 16.
+- **TRANSIENT** `[ATTACK, SUSTAIN, SPEED, OUTPUT]` (50: none; ATTACK and SUSTAIN -100..+100%, SPEED x0.5..2, OUTPUT
+  -12..+12 dB): the SPL Transient Designer's differential envelope (followers with a fast and a slow attack and the same
+  release give the attack; with the same fast attack and a fast and a slow release, the sustain), at most 18 dB either
+  way.
+- Presets (presets/inserts.json): DRUM SMASH (-30 dB, 10:1, 1 ms, 80 ms, MIX 60), GLUE, VOCAL LEVEL, BASS CONTROL,
+  PUMP; PUNCH, SUSTAIN, TIGHT, SOFT ATTACK. Icons: a spring squeezed between two plates, a wave with a lightning front.
+- Measured (`s88dynamics`): the curve its formula; a sine's steady-state gain the curve's within 0.08 dB; attack 5 and
+  30 ms reach 63% in 5.5 and 30.5 ms, release 100 and 400 ms in 169 and 380 ms; a 60 dB threshold sweep in 100 ms steps
+  at most 11 mdB a sample (no zipper); MIX 50 exactly half; on a drum hit ATTACK 100 +18 dB on its first 15 ms, ATTACK 0
+  -12, the body within 0.7 dB, SUSTAIN 100 +11 dB on the body; 16 and 14 ns a stereo sample (0.08% of a core).

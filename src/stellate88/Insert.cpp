@@ -39,6 +39,8 @@ void InsertProc::prepare(double rate) {
 
 void InsertProc::reset() {
     ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0;
+    cPk = cMs = cGr = 0;
+    tA1 = tA2 = tR1 = tR2 = 0;
     tone.reset();
     hold[0] = hold[1] = 0;
     holdN = 0;
@@ -195,6 +197,66 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             L[i] *= gl;
             R[i] *= gr;
         }
+        break;
+    }
+    case INS_COMPRESSOR: {
+        // Feed-forward, stereo-linked. The detector: half a peak follower (instant up, down over the release) and half a
+        // 5 ms mean square, in dB; the gain computer (dyn::compGainDb: a 6 dB soft knee); the reduction smoothed with
+        // the attack going down and the release coming back; auto makeup (what it takes off a -18 dBFS level); the
+        // slot's MIX is the dry/wet: parallel ("New York") compression. Parameters glide across the block when they
+        // move: the curve every sample, the times every 16.
+        float thr = dyn::thresholdDb(p[0]), rat = dyn::ratio(p[1]);
+        double atk = std::exp(-1 / (dyn::attackMs(p[2]) * 0.001 * sr)), rel = std::exp(-1 / (dyn::releaseMs(p[3]) * 0.001 * sr));
+        float mk = dyn::makeupDb(thr, rat);
+        const double msK = 1 - std::exp(-1 / (0.005 * sr));
+        for (int i = 0; i < n; ++i) {
+            if (moving) { // the curve every sample (its makeup is heard at once); the times every 16
+                thr = dyn::thresholdDb(at(0, i)); rat = dyn::ratio(at(1, i)); mk = dyn::makeupDb(thr, rat);
+                if ((i & 15) == 0) { atk = std::exp(-1 / (dyn::attackMs(at(2, i)) * 0.001 * sr)); rel = std::exp(-1 / (dyn::releaseMs(at(3, i)) * 0.001 * sr)); }
+            }
+            const float x = std::max(std::fabs(L[i]), std::fabs(R[i]));
+            cPk = x > cPk ? x : float(cPk * rel + x * (1 - rel));
+            cMs += float(((L[i] * L[i] + R[i] * R[i]) * 0.5f - cMs) * msK);
+            const float lv = 0.5f * (20 * std::log10(cPk + 1e-9f)) + 0.5f * (10 * std::log10(cMs + 1e-12f));
+            const float want = dyn::compGainDb(lv, thr, rat);
+            cGr = want < cGr ? float(want + (cGr - want) * atk) : float(want + (cGr - want) * rel);
+            const float g = std::pow(10.f, (cGr + mk) / 20);
+            wet += (target - wet) * wk;
+            L[i] += (L[i] * g - L[i]) * wet;
+            R[i] += (R[i] * g - R[i]) * wet;
+        }
+        if (std::fabs(cPk) < 1e-20f) cPk = 0;
+        if (cMs < 1e-30f) cMs = 0;
+        break;
+    }
+    case INS_TRANSIENT: {
+        // The differential envelope of the SPL Transient Designer: two followers with the same release and a fast and a
+        // slow attack (their ratio, in dB, is how much a sound is rising: the attack), two with the same fast attack and
+        // a fast and a slow release (how much it is dying away: the sustain). ATTACK and SUSTAIN (50: none) scale those
+        // into a gain, at most 18 dB either way; SPEED scales the times (x 0.5 .. 2); OUTPUT -12 .. +12 dB.
+        float aAmt = dyn::transientAmount(p[0]), sAmt = dyn::transientAmount(p[1]), spd = dyn::transientSpeed(p[2]), out = dyn::outputDb(p[3]);
+        auto coef = [&](float ms) { return float(std::exp(-1 / (double(ms) * spd * 0.001 * sr))); };
+        float kFastA = coef(1), kSlowA = coef(25), kRelA = coef(60), kRelFast = coef(15), kRelSlow = coef(250);
+        for (int i = 0; i < n; ++i) {
+            if (moving && (i & 15) == 0) {
+                aAmt = dyn::transientAmount(at(0, i)); sAmt = dyn::transientAmount(at(1, i)); out = dyn::outputDb(at(3, i));
+                const float sp2 = dyn::transientSpeed(at(2, i));
+                if (sp2 != spd) { spd = sp2; kFastA = coef(1); kSlowA = coef(25); kRelA = coef(60); kRelFast = coef(15); kRelSlow = coef(250); }
+            }
+            const float x = std::max(std::fabs(L[i]), std::fabs(R[i]));
+            auto follow = [x](float& e, float up, float down) { const float k = x > e ? up : down; e = x + (e - x) * k; };
+            follow(tA1, kFastA, kRelA);
+            follow(tA2, kSlowA, kRelA);
+            follow(tR1, kFastA, kRelFast);
+            follow(tR2, kFastA, kRelSlow);
+            const float attackDb = 20 * std::log10((tA1 + 1e-6f) / (tA2 + 1e-6f)), sustainDb = 20 * std::log10((tR2 + 1e-6f) / (tR1 + 1e-6f));
+            const float gDb = clampf(aAmt * std::max(0.f, attackDb) + sAmt * std::max(0.f, sustainDb), -18, 18) + out;
+            const float g = std::pow(10.f, gDb / 20);
+            wet += (target - wet) * wk;
+            L[i] += (L[i] * g - L[i]) * wet;
+            R[i] += (R[i] * g - R[i]) * wet;
+        }
+        for (float* e : { &tA1, &tA2, &tR1, &tR2 }) if (*e < 1e-20f) *e = 0;
         break;
     }
     default: break;
