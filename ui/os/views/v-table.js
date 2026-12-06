@@ -311,7 +311,8 @@ function strip(set, d, op, plays, live, x, y, w, h) {
   }
   if (plays && !isCube(d)) drawPath(op, d, p => [Math.round(cx(p[0])), y + Math.round(h / 2)], 'tb.sp', { x, y, w: sw, h });
   // where it reads now (a row of frames): a line at the fractional frame, moving as the sound plays
-  if (plays && !isCube(d) && live[0] >= f0 && live[0] <= f0 + per - 1) { const lx = Math.round(cx(live[0])); G.fill(lx, y - 2, 1, h + 4, 'white'); G.fill(lx - 1, y - 3, 3, 2, 'amber'); G.fill(lx - 1, y + h + 1, 3, 2, 'amber'); }
+  const pp = ((M.playPos && M.playPos[U.track]) || []).find(q => q && q.kind === 'TABLE' && q.op === U.op), fr = pp && typeof pp.frame === 'number' ? pp.frame : live[0]; // (the engine's frame, the voice heard last)
+  if (plays && !isCube(d) && fr >= f0 && fr <= f0 + per - 1) { const lx = Math.round(cx(fr)); G.fill(lx, y - 2, 1, h + 4, 'white'); G.fill(lx - 1, y - 3, 3, 2, 'amber'); G.fill(lx - 1, y + h + 1, 3, 2, 'amber'); }
   const bx = x + w - bw;
   if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { cmd: 'table.page', args: { d: -1, per }, label: '', icon: 'left' }); K.button('tb.pgr', bx, y + 18, bw, 16, { cmd: 'table.page', args: { d: 1, per }, label: '', icon: 'right' }); return; }
   K.button('tb.fdup', bx, y, bw, 16, { cmd: 'table.dupFrame', label: '' });

@@ -222,6 +222,9 @@ const FAMILY_SOUNDS = [
   [/^HOUSE$/, 2, ['SOFT PAD', 'STRING SECTION'], 'FM ORGAN'],
   [/DUB|REGGAE/, 2, ['SOFT PAD'], 'COMBO ORGAN'],
   [/SYNTHPOP|CITY POP/, 2, ['SOFT PAD'], 'JUNO PAD'],
+  [/POST-ROCK|SPACE ROCK|MATH ROCK|SHOEGAZE|NOISE POP/, 1, ['UPRIGHT BASS', 'FAT BASS', 'SUB BASS'], 'PICK BASS'],
+  [/POST-ROCK|SPACE ROCK|MATH ROCK/, 2, ['STRING SECTION', 'SOFT PAD', 'GLASS PAD'], 'CLEAN GUITAR'],
+  [/SHOEGAZE|NOISE POP/, 2, ['SOFT PAD', 'STRING SECTION'], 'SHOEGAZE WALL'],
   [/AMBIENT/, 3, ['VOX LEAD'], 'GLASS PAD'],
   [/GAMELAN/, 3, ['VOX LEAD'], 'GAMELAN'],
   [/PUNK|METAL|GRUNGE/, 3, ['SAW LEAD'], 'LEAD GUITAR'],
@@ -1013,11 +1016,19 @@ function dress(song, t, m, g, gx, o) {
   tr.mode = m === 0 ? 3 : gx.chant ? 1 : m === 2 ? 0 : m === 3 && gx.flags.has('HARM') ? 0 : 1;   // (chant: every voice MONO, legato)
   tr.human = gx.flags.has('HUMAN') ? 18 : 0; tr.groove = 0;
   // the mix (measured over the demo songs, tools/mix_check.cpp): the bass sat 8 to 16 dB over the others, the drums 10
-  tr.level = clamp(Math.round((78 + ((g.trim || [])[m] || 0) * 0.5) * [0.6, 0.45, 1, 1][m]), 25, 100);
+  // by role, measured over a dozen built genres (s88level, docs/STELLATE88.md 16): a sustained third chair (a pad, an
+  // organ, strings) sits 5 dB under comping keys; a bass 2 dB over where it was; a brushed or hand kit 1.4 dB up
+  // (a kit through a drive insert: the insert's own level is down, so nothing clips before the fader; the fader makes it up)
+  const padChair = m === 2 && isPad(snd) && !gx.chant, softKit = m === 0 && /JAZZ|BRUSH|PERC/.test(snd), c0 = (g.colour || [])[0];
+  const drumDrive = m === 0 && c0 && ['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(c0[0]) && !gx.chant ? 1.5 : 1;
+  tr.level = clamp(Math.round((78 + ((g.trim || [])[m] || 0) * 0.5) * [(softKit ? 0.7 : 0.6) * drumDrive, 0.55, padChair ? 0.55 : 1, 1][m]), 25, 100);
   tr.sound = snd;
   if (m === 0) {
     const kit = PRESETS.kits.find(k => k.name === snd);
     if (kit) tr.kit = clone(kit.kit);
+    // a kit's accents peak over full scale at its pads' own level: the pads 3 dB down, the fader 3 dB up (nothing over
+    // 0 dBFS before the fader, the same loudness after it)
+    if (tr.kit) { tr.kit.forEach(p => { if (p) p.level = Math.round((p.level == null ? 90 : p.level) * 0.708); }); tr.level = clamp(Math.round(tr.level * 1.413), 25, 100); }
     tr.patch = tr.patch || (tr.kit && tr.kit[0]) || null;
   } else {
     const pr = PRESETS.patches.find(p => p.name === snd);
@@ -1030,7 +1041,7 @@ function dress(song, t, m, g, gx, o) {
   tr.sends = [0, 0, 0];
   if (col) {
     const [ins, ia, imix, cho, dly, rev, lfo, amt, sync, pan] = col;
-    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.inserts = [{ type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, 70], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
+    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.inserts = [{ type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, m === 0 ? 40 : 70], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
     else if (ins === 'CRUSH') tr.inserts = [{ type: 'CRUSHER', p: [clamp(ia, 0, 100), 50, 30, 60], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
     tr.sends = [clamp(Math.round(rev * 0.9), 0, 60), clamp(dly, 0, 60), clamp(cho + (['PHASR', 'FLANG', 'CHOR'].includes(ins) ? 25 : 0), 0, 70)];
     tr.pan = clamp(pan | 0, -100, 100);
@@ -1040,12 +1051,11 @@ function dress(song, t, m, g, gx, o) {
       // 16 cents each way for the colour's 1, 2, 3 (a PITCH route is 24 semitones at 100). It was rate 70 (2 Hz) and
       // amount 1-12 (24 to 288 cents), on top of the patch's own vibrato: Paul's "endless pitch wobble". A patch that
       // has a vibrato keeps its own.
-      const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => r.dst === 1 && (r.src === 2 || r.src === 3) && r.amt);
+      const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => (r.dst === 1 || r.dst === 'PITCH') && (r.src === 2 || r.src === 3) && r.amt);
       if (!(vib && hasVib)) {
         tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: vib ? 86 : 55, sync: vib ? 0 : SY[sync] || 0, delay: vib ? 350 : 0 });
-        const dst = lfo === 'TREM' ? 12 : vib ? 1 : 2, a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
-        const free = tr.patch.mod.findIndex(r => !r.src || !r.dst);
-        if (free >= 0) tr.patch.mod[free] = { src: 3, dst, amt: a };
+        const dst = lfo === 'TREM' ? 'VOICE VOLUME' : vib ? 'PITCH' : 'CUTOFF', a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
+        route(tr.patch, 3, dst, a); // (by name, section 15; not where the patch cannot hear it: a WOB on a patch without a filter)
       }
     }
   }
@@ -1057,7 +1067,273 @@ function dress(song, t, m, g, gx, o) {
   if (/BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE/.test(nm) && m === 0 && !tr.inserts.length) tr.inserts = [{ type: 'CHOPPER', p: [1, 25, 20, 10], steps: 0xFFFF, mix: 100, on: 1 }];
   tr.mangles = (tr.mangles || []).filter(x => x.type !== 'STRUM');
   if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
+  produceTrack(song, t, m, g, gx);
+  profileTrack(song, t, m, g, gx);
 }
+// ======================================================================= the producer (docs/STELLATE88.md 16)
+// What Stellate decides around the notes, per genre and member (the lilguys firmware's genre rows and the web desk's
+// role rules): the sends and their effects, the inserts, the filter and envelopes, the EQ, the modulation, glide,
+// a singer's vibrato and breath, the master. Deterministic: only the genre and the member.
+const KINDS = {
+  amb: /AMBIENT|DRONE|NEW AGE|DREAM|SHOEGAZE|CHORALE|GREGORIAN|ORGANUM|HYMN|REQUIEM|ANTIPHON|PLAINSONG/,
+  dub: /DUB|REGGAE|ROCKSTEADY|LOVERS/,
+  dance: /HOUSE|TECHNO|TRANCE|RAVE|EURODANCE|GARAGE|ELECTRO|IDM|BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE|DISCO|HI-NRG|ITALO|SYNTHWAVE/,
+  rock: /ROCK|PUNK|METAL|GRUNGE|KRAUT|SURF|ROCKABILLY/,
+  jazz: /JAZZ|SWING|BEBOP|BOSSA|BLUES|EXOTICA/,
+  soul: /SOUL|GOSPEL|MOTOWN|R&B|FUNK|NEW JACK|DOO-WOP/,
+  dark: /DUB|TRIP HOP|LO-FI|LOFI|BOOM BAP|VAPOR/,
+  worn: /LO-FI|LOFI|BOOM BAP|VAPOR|TRIP HOP|DUB/,
+};
+const kindsOf = g => { const n = g.name + ' ' + (g.family || ''), k = {}; for (const x in KINDS) k[x] = KINDS[x].test(n); k.n = n; return k; };
+B.kindsOf = kindsOf;
+// the strip EQ's 0..127 (14.1): a gain in dB, a frequency in Hz (model.js M.eqLowHz ... inverted)
+const eqDb = db => clamp(Math.round((64 + (db >= 0 ? db / 15 * 63 : db / 15 * 64)) * 10) / 10, 0, 127);
+const eqLowF = hz => clamp(Math.round((hz <= 100 ? 64 * Math.log(hz / 20) / Math.log(5) : 64 + 63 * Math.log(hz / 100) / Math.log(5)) * 10) / 10, 0, 127);
+const eqMidF = hz => clamp(Math.round((hz <= 1000 ? 55 * Math.log(hz / 200) / Math.log(5) : 55 + 72 * Math.log(hz / 1000) / Math.log(8)) * 10) / 10, 0, 127);
+const EQ_FLAT = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 });
+// what a patch can hear of a destination (model.js M.DESTS need: here the ones the producer routes to)
+B.canHear = (patch, dst) => {
+  if (!patch) return false;
+  const ops = patch.ops || [];
+  if (dst === 'CUTOFF' || dst === 'RESONANCE') return (patch.filter | 0) > 0;
+  const m = /^OP ([ABCD]) TABLE [XYZ]$/.exec(dst);
+  if (m) { const o = ops['ABCD'.indexOf(m[1])]; return !!o && o.type === 'TABLE'; }
+  if (dst === 'LFO 3 AMOUNT' || dst === 'LFO 4 AMOUNT') return true;
+  return true;
+};
+const isPad = snd => /PAD|STRINGS|STRING MACHINE|CHOIR|ORGAN|DRONE|ISON|SCHOLA|ORGANALIS|WALL/.test(snd || '');
+const isWind = snd => /SAX|FLUTE|TRUMPET|CLARINET|OBOE|RECORDER|WHISTLE|SHAKUHACHI|SHENAI|MELODICA|HARMONICA|BRASS|HORN|DUDUK|NEY|BANSURI/.test(snd || '');
+const voiceOp = patch => (patch && patch.ops || []).find(o => o.type === 'VOICE');
+// a route by name into the first free slot (sixteen at most); a route the patch cannot hear is not made
+function route(patch, src, dst, amt) {
+  if (!patch || !B.canHear(patch, dst)) return false;
+  if (!patch.mod) patch.mod = [];
+  const free = patch.mod.findIndex(r => !r || !r.src || !r.dst || r.dst === 'OFF' || r.dst === 0);
+  const r = { src, dst, amt };
+  if (free >= 0) patch.mod[free] = r; else if (patch.mod.length < 16) patch.mod.push(r); else return false;
+  return true;
+}
+const lfoAt = (patch, k, o) => {
+  if (!patch.lfo) patch.lfo = [];
+  while (patch.lfo.length < 4) patch.lfo.push({ shape: patch.lfo.length === 1 ? 7 : 0, rate: patch.lfo.length === 1 ? 30 : 50, sync: 0, delay: 0, retrig: 1, uni: 0 });
+  patch.lfo[k] = Object.assign({}, patch.lfo[k], o);
+};
+const usesSrc = (patch, src) => (patch.mod || []).some(r => r && r.src === src && r.amt && r.dst && r.dst !== 'OFF');
+// the guitarist's amp (the firmware's ST_AMP): its insert, chorus and reverb (0..100 here)
+const AMP_FX = {
+  CLEAN: { cho: 16, rev: 28 }, CRUNCH: { ins: ['DRIVE', [59, 55, 40, 70], 100], rev: 20 }, DRIVE: { ins: ['DRIVE', [55, 50, 40, 70], 100], rev: 20, scoop: 1 },
+  FUZZ: { ins: ['DRIVE', [71, 45, 80, 65], 100], rev: 16, scoop: 1 }, JAZZ: { rev: 28 }, NYLON: { cho: 10, rev: 28 },
+  WAH: { ins: ['FILTER', [45, 60, 70, 5], 90, 1], also: ['DRIVE', [35, 55, 40, 70], 55], rev: 12 }, WASH: { ins: ['DRIVE', [55, 50, 80, 65], 55], cho: 47, rev: 80 },
+};
+const ins = (type, p, mix, mode) => ({ type, p, steps: 0xFFFF, mix, on: 1, mode: mode || 0 });
+function produceTrack(song, t, m, g, gx) {
+  const tr = song.tracks[t], P = tr.patch, k = kindsOf(g), snd = tr.sound || '', col = (g.colour || [])[m];
+  const pad = m === 2 && (isPad(snd) || k.amb), lead = m === 3, vop = voiceOp(P);
+  // ---- sends: the colour's floors (reverb capped at 45 of 127, as the firmware's), drums half, pads a touch more
+  if (col && !gx.chant) {
+    const rev = col[5] | 0;
+    let a = Math.round(Math.min(rev, 45) * 0.9);
+    if (m === 0) a = Math.min(30, Math.round(a * 0.5));
+    if (pad) a += 12;
+    tr.sends[0] = clamp(a, 0, 70);
+  }
+  // ---- the guitarist's amp (the third chair)
+  const amp = m === 2 && gx.amp ? AMP_FX[gx.amp] : null;
+  if (amp) {
+    if (amp.ins && !tr.inserts.length) { tr.inserts.push(ins(amp.ins[0], amp.ins[1].slice(), amp.ins[2], amp.ins[3])); if (amp.also) tr.inserts.push(ins(amp.also[0], amp.also[1].slice(), amp.also[2])); }
+    if (amp.cho) tr.sends[2] = clamp(Math.max(tr.sends[2], amp.cho), 0, 70);
+    if (amp.rev) tr.sends[0] = clamp(gx.amp === 'WASH' ? amp.rev : Math.max(tr.sends[0], amp.rev), 0, 85);
+  }
+  // ---- the EQ (the web desk's channel strips)
+  if (!gx.chant) {
+    const e = Object.assign(EQ_FLAT(), tr.eq || {});
+    if (m === 1) { e.low = eqDb(1.5); e.lowF = eqLowF(100); e.high = eqDb(-1.5); }
+    if (m === 2) { e.low = eqDb(pad ? -5 : -3); e.lowF = eqLowF(120); }
+    if (lead) { e.low = eqDb(-2); e.lowF = eqLowF(120); e.mid = eqDb(vop ? 2.5 : 3); e.midF = eqMidF(vop ? 2600 : 3000); }
+    if (amp && amp.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); }
+    if (k.dark && (m === 2 || lead)) { e.high = eqDb(-2); e.highF = 90; }
+    if (m > 0) tr.eq = e;
+  }
+  if (!P || m === 0) return;
+  // ---- envelopes: a drifting genre's keys come in slowly and ring; a choir lets go slowly
+  if (m === 2 && k.amb) (P.ops || []).forEach(o => { if (o.env && o.type !== 'OFF') { o.env.a = Math.max(o.env.a || 0, 300); o.env.r = Math.min(60000, Math.max(o.env.r || 0, 1500)); } });
+  if (vop && /CHOIR|SCHOLA|ORGANALIS|ISON/.test(snd) && vop.env) vop.env.r = Math.max(vop.env.r || 0, 700);
+  // ---- modulation: a wind's late vibrato; a drifting genre's pad moving slowly
+  const hasVib = (P.mod || []).some(r => r && r.amt && [2, 3, 12, 13].includes(r.src) && (r.dst === 'PITCH' || r.dst === 1));
+  if (isWind(snd) && !hasVib) { // (a patch with a vibrato of its own keeps it)
+    lfoAt(P, 2, { shape: 0, rate: 85, sync: 0, delay: 400, retrig: 1, uni: 0 });
+    route(P, 12, 'PITCH', 0.5); // (12 cents each way: a PITCH route is 24 semitones at 100)
+  }
+  if (pad && !gx.chant && (k.amb || k.dub) && !usesSrc(P, 13)) {
+    lfoAt(P, 3, { shape: 0, rate: 20, sync: 0, delay: 0, retrig: 0, uni: 0 });
+    route(P, 13, 'CUTOFF', 8);
+    route(P, 13, 'VOICE PAN', 20);
+    if ((P.ops || [])[0] && P.ops[0].type === 'TABLE') route(P, 13, 'OP A TABLE X', 10);
+  }
+  // ---- glide: an acid bass slides; the gliding genres' leads; a fretless lead always
+  if (lead) {
+    const G = /TRANCE/.test(k.n) ? [50, 0] : /SYNTHWAVE/.test(k.n) ? [45, 0] : /G-FUNK/.test(k.n) ? [60, 0] : /ITALO/.test(k.n) ? [30, 0]
+      : /EURODANCE/.test(k.n) ? [70, 2] : /HI-NRG/.test(k.n) ? [80, 2] : /ELECTRO/.test(k.n) ? [100, 2] : /OUD|ERHU/.test(snd) ? [/OUD/.test(snd) ? 160 : 90, 1] : null;
+    if (G) { P.glide = G[0]; P.glideMode = G[1]; }
+  }
+  // ---- a singer's vibrato and breath (the web's MOUTHS)
+  if (vop) {
+    if (!P.speech) P.speech = { rate: 100, size: 100, vib: 30, glide: 35 };
+    P.speech.vib = gx.chant ? 0 : k.soul || k.jazz ? 60 : k.amb ? 20 : 35;
+    vop.breath = Math.max(vop.breath || 0, /CHOIR|SCHOLA/.test(snd) || (vop.choir | 0) > 1 ? 22 : 12);
+  }
+}
+B.produceTrack = produceTrack;
+// the song's: the echo's character, the reverb budget against density, the master
+function produceSong(out, g) {
+  const k = kindsOf(g), members = (out.band && out.band.members) || [];
+  // the echo takes its character from the member that sends most to it (the firmware's ECHO: time, feedback)
+  const echo = out.fx && out.fx[1];
+  if (echo && /ECHO|PING-PONG/.test(echo.type)) {
+    const e = Math.min(10, Math.round(Math.max(0, ...out.tracks.map(t => (t.sends || [])[1] || 0)) / 6));
+    echo.sync = 1;
+    echo.div = (g.swing | 0) > 20 ? 2 : e <= 3 ? 2 : e <= 6 ? 3 : e <= 8 ? 5 : 6;
+    echo.p = (echo.p || [50, 50, 50, 50]).slice();
+    echo.p[1] = Math.min(80, Math.round((60 + 5.5 * e) / 127 * 100));
+  }
+  // the reverb budget (the web desk's): the busier the drums, the less wash the sends may add up to
+  const drums = members[0];
+  const secs = out.sections || [], scenes = out.scenes || [];
+  let withDrums = 0;
+  secs.forEach(s => { const sc = scenes.find(x => x.id === s.scene); if (drums != null && drums >= 0 && sc && sc.pats && sc.pats[drums] >= 0) withDrums += s.bars * (s.repeat || 1); });
+  const total = secs.reduce((a, s) => a + s.bars * (s.repeat || 1), 0) || 1, density = withDrums / total;
+  const cap = 2.2 - 1.9 * density, ret = out.fx && out.fx[0] ? (out.fx[0].ret || 0) / 100 : 0.7;
+  const sum = out.tracks.reduce((a, t) => a + ((t.sends || [])[0] || 0) / 100, 0) * ret * 0.75;
+  const scale = sum > cap && !B.mixProfile(g) ? Math.max(0.55, cap / sum) : 1; // (a genre with a mix profile has its space by design)
+  if (scale < 1) out.tracks.forEach(t => { if (t.sends) t.sends[0] = Math.round(t.sends[0] * scale); });
+  out.band = Object.assign(out.band || {}, { produced: { density: Math.round(density * 100) / 100, reverbScale: Math.round(scale * 100) / 100 } });
+  // the master: glue from the genre's (0..10), tape by family, the arbiter harder for dance, lighter for ambient
+  const glue = clamp(10 + (g.glue == null ? 4 : g.glue) * 9, 10, 100);
+  const tape = k.worn ? 50 : k.soul ? 40 : k.jazz ? 25 : k.dance ? 20 : 15;
+  out.mix = Object.assign({ arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 }, out.mix || {},
+    { glue, tape, arbiter: k.dance ? 60 : k.amb ? 35 : 50 });
+}
+B.produceSong = produceSong;
+// ======================================================================= the genre's mix character
+// A genre's mix as data (docs/STELLATE88.md 16.1): who is up front (roleDb, dB against the role's own level; SMART MIX
+// takes these as its targets' offsets), the drums' treatment (their own space on send C: its type, size, pre-delay and
+// how much they send; parallel compression, transient punch and tape when the engine has those inserts; their width
+// and the toms' and cymbals' prominence), the space (the reverb and the delay, how wet each role is) and the master.
+// Where Stellate has a rule it is quoted (src); the rest are ours (src 'ours'), from how these records are made.
+// The first profile whose match fits the genre's name or family is the genre's; none: DEFAULT (no change).
+const ROLES5 = ['drums', 'bass', 'keys', 'pad', 'lead', 'voice'];
+B.MIX_PROFILES = [
+  { id: 'POST-ROCK', match: /POST-ROCK|SPACE ROCK|POST-METAL|MATH ROCK/, src: 'ours',
+    note: 'huge drums and walls of guitars up front, the bass full under them, the voice sitting in; everything in one big hall',
+    roleDb: { drums: 3, bass: 1.5, keys: 2, pad: 1, lead: 1, voice: -2 },
+    drums: { space: 'HALL', size: 92, preDelay: 18, send: 48, parallel: 55, punch: 45, tape: 10, width: 1.6, toms: 3, cymbals: 2 },
+    space: { reverb: { type: 'HALL', p: [90, 30, 40, 95], ret: 80 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 60, 55, 60], ret: 55 },
+      wet: { bass: 4, keys: 38, pad: 45, lead: 34, voice: 30 } },
+    master: { glue: 60, tape: 30, arbiter: 45 } },
+  { id: 'SHOEGAZE', match: /SHOEGAZE|DREAM POP|AMBIENT POP|NOISE POP/, src: 'ours + Stellate (the WASH amp: fuzz into a long reverb, 110)',
+    note: 'the guitars a wall, the voice buried in it, the drums steady and roomy under the wash',
+    roleDb: { drums: 1, bass: 0, keys: 3, pad: 2, lead: 0, voice: -1 }, // (the wash buries the voice by itself: -1 here measured about -5)
+    drums: { space: 'ROOM', size: 80, preDelay: 10, send: 30, parallel: 40, punch: 20, tape: 15, width: 1.3, toms: 1, cymbals: -1 },
+    space: { reverb: { type: 'SHIMMER', p: [85, 40, 45, 95], ret: 75 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 55, 45, 70], ret: 50 },
+      wet: { bass: 0, keys: 55, pad: 55, lead: 45, voice: 55 } },
+    master: { glue: 55, tape: 40, arbiter: 40 } },
+  { id: '80S POP', match: /SYNTHPOP|NEW WAVE|POWER BALLAD|HI-NRG|MINNEAPOLIS|ELECTROPOP|SYNTHDUO|TEEN POP|FM POP|ITALO|SYNTHWAVE|ARENA/, src: 'ours',
+    note: 'the gated reverb snare (a big room cut off short), punchy compressed drums, the voice and the hook in front, bright and wide',
+    roleDb: { drums: 2, bass: 0, keys: 0, pad: -1, lead: 1, voice: 1.5 },
+    drums: { space: 'GATED', size: 70, preDelay: 0, send: 45, parallel: 50, punch: 50, tape: 0, width: 1.4, toms: 2, cymbals: 0 },
+    space: { reverb: { type: 'PLATE', p: [60, 35, 30, 85], ret: 70 }, delay: { type: 'PING-PONG', div: 3, p: [50, 40, 60, 80], ret: 55 },
+      wet: { bass: 0, keys: 25, pad: 30, lead: 28, voice: 24 } },
+    master: { glue: 55, tape: 15, arbiter: 55 } },
+  { id: 'HIP-HOP', match: /BOOM BAP|TRAP|HIP-HOP|HIP HOP|JAZZ RAP|CRUNK|INSTR HIP|DRILL|GRIME|LO-FI|LOFI/, src: 'Stellate (boom bap: tape warm/worn, glue squash, no space) + ours',
+    note: 'the kick and the bass rule; the drums dry, crushed and up front; the sample under the voice; little space',
+    roleDb: { drums: 3, bass: 3, keys: -3, pad: -4, lead: 0, voice: 1 },
+    drums: { space: 'ROOM', size: 30, preDelay: 0, send: 8, parallel: 60, punch: 40, tape: 45, width: 1.0, toms: 0, cymbals: -2 },
+    space: { reverb: { type: 'ROOM', p: [40, 55, 40, 60], ret: 45 }, delay: { type: 'ECHO', div: 3, p: [50, 30, 35, 40], ret: 35 },
+      wet: { bass: 0, keys: 12, pad: 15, lead: 12, voice: 8 } },
+    master: { glue: 70, tape: 50, arbiter: 60 } },
+  { id: 'AMBIENT', match: /AMBIENT|DRONE|NEW AGE|NEOCLASSICAL|DRAMASCORE|NORDIC SCORE|TAPEMUSIC|MINIMAL/, src: 'Stellate (drift: hall/cavern, wide; the reverb budget keeps a beatless wash) + ours',
+    note: 'pads and drones forward, the drums small and far away, everything wet and wide, a gentle master',
+    roleDb: { drums: -6, bass: -1, keys: 1, pad: 0, lead: 0, voice: -1 }, // (pads forward already: their sustain and the wash; 0 here measured +7 against the role)
+    drums: { space: 'HALL', size: 95, preDelay: 40, send: 55, parallel: 0, punch: 0, tape: 0, width: 1.5, toms: -2, cymbals: -3 },
+    space: { reverb: { type: 'HALL', p: [95, 40, 50, 100], ret: 85 }, delay: { type: 'TAPE ECHO', div: 6, p: [50, 65, 40, 75], ret: 50 },
+      wet: { bass: 15, keys: 55, pad: 60, lead: 50, voice: 50 } },
+    master: { glue: 25, tape: 15, arbiter: 30 } },
+  { id: 'JAZZ', match: /JAZZ|BEBOP|SWING|BOSSA|COOL|HARD BOP/, src: 'Stellate (jazz: glue soft, space room, tape warm) + ours',
+    note: 'natural: the band as it stands in a room, little processing, the bass clear, the drums not compressed',
+    roleDb: { drums: 0, bass: 1, keys: 0, pad: 0, lead: 0, voice: 0 },
+    drums: { space: 'ROOM', size: 55, preDelay: 8, send: 18, parallel: 0, punch: 0, tape: 10, width: 1.1, toms: 0, cymbals: 1 },
+    space: { reverb: { type: 'ROOM', p: [55, 50, 45, 70], ret: 55 }, delay: null, wet: { bass: 4, keys: 20, pad: 22, lead: 22, voice: 20 } },
+    master: { glue: 25, tape: 25, arbiter: 35 } },
+];
+B.MIX_PROFILES.forEach(p => { p.roleTargetsDb = p.roleDb; }); // (SMART MIX reads roleTargetsDb)
+B.mixProfile = g => { const n = typeof g === 'string' ? g : g.name + ' ' + (g.family || ''); return B.MIX_PROFILES.find(p => p.match.test(n)) || null; };
+// the engine's inserts (model.js M.INSERT_TYPES): COMPRESSOR and TRANSIENT when the mix engineer's land
+const insertNames = () => { const M = (typeof window !== 'undefined' && window.S88) || (typeof global !== 'undefined' && global.window && global.window.S88) || null; return M && M.INSERT_TYPES ? M.INSERT_TYPES.map(x => x.name) : []; };
+B.hasInsert = name => insertNames().includes(name);
+const roleOf = (tr, m) => m === 0 ? 'drums' : m === 1 ? 'bass' : m === 3 ? (voiceOp(tr.patch) ? 'voice' : 'lead') : isPad(tr.sound) ? 'pad' : 'keys';
+B.roleOfMember = roleOf;
+function profileTrack(song, t, m, g, gx) {
+  const P = B.mixProfile(g);
+  const tr = song.tracks[t];
+  if (!gx.chant) tr.level = clamp(Math.round(tr.level * Math.pow(10, soundTrim(tr.sound, m) / 20)), 20, 100); // (the sound's own, measured)
+  if (!P || gx.chant) return;
+  const role = roleOf(tr, m);
+  tr.level = clamp(Math.round(tr.level * Math.pow(10, (P.roleDb[role] || 0) / 20)), 20, 100);
+  if (m === 0) {
+    const D = P.drums;
+    tr.sends = [Math.round((tr.sends[0] || 0) * (D.space === P.space.reverb.type ? 1 : 0.5)), tr.sends[1] || 0, D.send];
+    // parallel compression and punch: the engine's COMPRESSOR and TRANSIENT if it has them; without, a little drive for glue
+    const ins = [];
+    if (D.parallel > 0) {
+      if (B.hasInsert('COMPRESSOR')) ins.push({ type: 'COMPRESSOR', p: [60, 70, 40, 60], steps: 0xFFFF, mix: D.parallel, on: 1 });
+      else if (!tr.inserts.some(x => x.type === 'DRIVE')) ins.push({ type: 'DRIVE', p: [Math.round(D.parallel / 4), 70, 20, 40], steps: 0xFFFF, mix: Math.round(D.parallel * 0.6), on: 1 });
+    }
+    if (D.punch > 0 && B.hasInsert('TRANSIENT')) ins.push({ type: 'TRANSIENT', p: [D.punch, 50, 50, 50], steps: 0xFFFF, mix: 100, on: 1 });
+    if (D.tape > 0 && !tr.inserts.some(x => x.type === 'CRUSHER') && ins.length + tr.inserts.length < 3 && D.tape >= 40) ins.push({ type: 'CRUSHER', p: [10, 0, Math.round(D.tape / 3), 70], steps: 0xFFFF, mix: Math.round(D.tape * 0.6), on: 1 });
+    tr.inserts = tr.inserts.concat(ins).slice(0, 3);
+    // the kit's width (hats, toms, ride spread) and its toms' and cymbals' prominence
+    (tr.kit || []).forEach((pad, k) => {
+      if (!pad) return;
+      const spread = { 3: 18, 4: 22, 5: -28, 7: 32 }[k];
+      if (spread && pad.ops) pad.ops.forEach(o => { if (o && o.type !== 'OFF') o.pan = clamp(Math.round((o.pan || 0) + spread * D.width), -100, 100); });
+      const db = k === 5 ? D.toms : k === 3 || k === 4 || k === 7 ? D.cymbals : 0;
+      if (db) pad.level = clamp(Math.round((pad.level == null ? 90 : pad.level) * Math.pow(10, db / 20)), 10, Math.max(pad.level == null ? 90 : pad.level, 92)); // (up a little at most: nothing over 0 dBFS before the fader)
+    });
+  } else {
+    const w = P.space.wet[role];
+    if (w != null) tr.sends[0] = w;
+    if (tr.sends[2] && P.drums.space !== 'ENSEMBLE') tr.sends[2] = 0; // (send C is the drums' space now)
+  }
+}
+B.profileTrack = profileTrack;
+function profileSong(out, g) {
+  const P = B.mixProfile(g);
+  if (!P || !out.fx) return;
+  const D = P.drums, sp = P.space;
+  out.fx[0] = Object.assign({ sync: 0 }, sp.reverb, { p: sp.reverb.p.slice() });
+  if (sp.delay) out.fx[1] = Object.assign({}, out.fx[1] || {}, { type: sp.delay.type, sync: 1, div: sp.delay.div, p: sp.delay.p.slice(), ret: sp.delay.ret });
+  // the drums' own space on send C: its size, pre-delay (a hall's and a plate's), wide
+  const room = { type: D.space, sync: 0, ret: 75, p: [D.size, 50, 40, 90] };
+  if (D.space === 'HALL') room.p = [D.size, D.preDelay, 45, 95];
+  if (D.space === 'ROOM') room.p = [D.size, 50, 60, 85];
+  if (D.space === 'GATED') room.p = [D.size, 80, 30, 90];
+  if (D.space === 'PLATE') room.p = [D.size, 40, D.preDelay, 90];
+  out.fx[2] = room;
+  out.mix = Object.assign({}, out.mix || {}, P.master);
+  out.band = Object.assign(out.band || {}, { mixProfile: P.id });
+}
+B.profileSong = profileSong;
+// a sound's own trim in its role (tools/band_trims.js measures them; B.useTrims replaces them, {} for none)
+// BEGIN TRIMS (tools/band_trims.js: dB per sound, KIT <name> a kit; measured over 200 genres)
+B.SOUND_TRIMS = {"303 ACID":-1.3, "8-BIT ARP":-5.6, "808 SUB":1.1, "ACCORDION":-4.7, "BOWED METAL":-8, "BRASS SECTION":-6.2, "CHOIR 4":2.1, "CLARINET":-6.5, "CLAVINET":-6.3, "CLEAN GUITAR":-2.8, "CONTRABASS":-3.9, "CRUNCH GUITAR":-7.5, "DIST GUITAR":-6.6, "FAT BASS":2.3, "FM BASS":0.9, "FM EP":-4.8, "FULL ORGAN":-1.5, "FUZZ GUITAR":-5.6, "GOSPEL ORGAN":-5.7, "HARMONIUM":-6, "JUNO PAD":2, "KIT 808":2, "KIT 909":1.3, "KIT BRUSH":2.9, "KIT ELECTRO":1, "KIT JAZZ":2.7, "KIT LINN":1.3, "KIT LO-FI":2.9, "KIT ORCHESTRA":2.9, "KIT PERC":3.2, "KIT POWER":1.1, "KIT ROOM":1.8, "KIT STANDARD":1.2, "LEAD GUITAR":-3, "MOOG BASS":-1.3, "NYLON GUITAR":-4.8, "PICK BASS":2.5, "POLY BRASS":-3.1, "PROPHET POLY":-4.9, "ROCK ORGAN":-1.8, "SAW LEAD":-3.4, "SLAP BASS":-3.3, "SOFT PAD":-1, "SQUARE BASS":1.9, "STEEL GUITAR":-6.9, "STRING MACHINE":-1.7, "STRING SECTION":-5.7, "SYNC LEAD":1.9, "SYNTH BASS":-0.9, "TENOR SAX":-5.1, "TINE EP":-2.6, "TRUMPET":-5.3, "TUBA":2.8, "TUBULAR BELLS":-2.3, "UPRIGHT BASS":1.9, "VIBES":-3.5, "VOX LEAD":-1};
+// END TRIMS
+let trimsNow = null;
+B.useTrims = t => { trimsNow = t; };
+const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; return T[(m === 0 ? 'KIT ' : '') + snd] || 0; };
+
+// B.smartMix(song): set by whoever has the engine's SMART MIX (s88-smartmix); BUILD and a path call it last
+B.smartMix = B.smartMix || null;
+
 // the band's source kept with the song, so a member can be added later
 // THE LIFT: now and then a pop song's last chorus goes up a step (or a half step) and stays there to the end
 function liftOf(gx, form, seed) {
@@ -1268,6 +1544,9 @@ B.build = (song, o) => {
   keepBand(out, K, form, H, Object.assign({ genre: g.name, themes: gx.texts, members, seed, words: res.words, lift }, ch ? { text: ch.text } : {}));
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
+  produceSong(out, g);
+  profileSong(out, g);
+  if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
   return out;
 };
 
@@ -1359,6 +1638,7 @@ B.addMember = (song, o) => {
   const units = out.band.units ? { secs: out.band.units.map(u => Object.assign({}, form2.secs[u.si], { start: u.start, bars: u.bars, si: u.si })), total: form.total } : unitsOf(K, form2);
   const mine = writeMember(out, K, units, t, res.bars[m]);
   dress(out, t, m, g, gx, o);
+  { const pr = out.band && out.band.produced; if (pr && pr.reverbScale < 1 && tr.sends) tr.sends[0] = Math.round(tr.sends[0] * pr.reverbScale); } // (the song's reverb budget)
   tr.follow = 'OFF'; // (written as it sounds over the song's chords)
   tr.cur = Math.max(0, mine.find(p => p >= 0) || 0);
   // every track's pattern per section (from the scenes the sections play), the new one's in: the scenes made again
@@ -1444,6 +1724,9 @@ B.buildPath = (song, o) => {
     tempi: form.secs.map(s => s.gx.g.bpm) });
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
+  produceSong(out, g0);
+  profileSong(out, g0);
+  if (typeof B.smartMix === 'function') B.smartMix(out);
   return out;
 };
 

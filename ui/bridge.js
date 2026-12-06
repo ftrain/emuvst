@@ -41,7 +41,11 @@
 //                                                    against their roles' places and song.mix.gain for the target within the
 //                                                    limiter's cap. opts: {target: -14 (LUFS), limit: 3 (dB the limiter may take
 //                                                    at the 99th percentile), headroom: -3 (dBFS: a track's estimated peak at its
-//                                                    strip)}. ops: [{op:'set', path:['tracks', t, 'level'], value}, ...,
+//                                                    strip), profile: {roleTargets: {DRUMS..: dB} (the places), roleDb |
+//                                                    roleTargetsDb: {drums, bass, keys, pad, lead, voice: dB} (offsets on
+//                                                    them: the band's B.MIX_PROFILES), drums: dB, space: dB}, song: a song
+//                                                    (JSON) to work on instead of the one playing (BUILD's, before the screen
+//                                                    takes it)}. ops: [{op:'set', path:['tracks', t, 'level'], value}, ...,
 //                                                    {op:'set', path:['mix','gain'] (or ['mix'] when the song has none), value}]:
 //                                                    apply them as ONE undo step (the screen's Doc.dispatch, label 'SMART MIX'); none
 //                                                    when the mix is already there (running it twice changes nothing). report:

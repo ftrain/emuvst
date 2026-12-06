@@ -44,7 +44,7 @@ const MIXB = [
 ];
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
-const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args) }, extra);
+const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
 
 C.defs('mix', [
   { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? 'Insert ' + (a.slot + 1) + ' of ' + T(c, a).name + ': ' + (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') + '. Click to edit it; drag it to another slot to reorder' : 'An empty slot: click to add an insert'; },
@@ -252,7 +252,7 @@ function insert(t, x, y, w, h) {
 function fxSlot(k, x, y, w, h) {
   const s = M.song, fx = s.fx[k];
   const r = K.panel(x, y, w, h, 'EFFECT ' + 'ABC'[k] + ' · ' + fx.type, { col: SEND_COL[k] + 'd', icon: 'pMix' });
-  K.pick('fx.type' + k, r.x, r.y, 140, 18, { cmd: 'fx.type', opts: D.FX_TYPES, get: () => Math.max(0, D.FX_TYPES.indexOf(fx.type)), set: v => C.exec('fx.type', { k, value: v }), def: 0, tip: C.tipOf('fx.type', { k }), menuW: 150, cols: 2 });
+  K.pick('fx.type' + k, r.x, r.y, 140, 18, { cmd: 'fx.type', opts: D.FX_TYPES.map(n => ({ label: n, icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), get: () => Math.max(0, D.FX_TYPES.indexOf(fx.type)), set: v => C.exec('fx.type', { k, value: v }), def: 0, tip: C.tipOf('fx.type', { k }), menuW: 150, cols: 2 });
   K.menuButton('fx.pre' + k, r.x + 144, r.y, 26, 18, { cmd: 'menu.fxPreset', args: { k }, label: '', menuW: 180, items: () => { const pk = V.presetPicker({ for: 'fx' }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, hint: p.rec.slot.type })) : [{ label: 'NONE YET', disabled: true }]; } });
   K.button('fx.init' + k, r.x + 174, r.y, 26, 18, { cmd: 'fx.init', args: { k }, label: '' });
   K.slider('fx.ret' + k, r.x, r.y + r.h - 18, r.w, 16, C.bind('fx.ret', { k }, { label: 'RETURN', lw: 54, vw: 30, col: SEND_COL[k] }));

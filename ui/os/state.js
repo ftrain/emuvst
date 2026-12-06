@@ -25,8 +25,13 @@ const SHAPE = {
   scrolls: {}, // lists' scroll positions, by list id
   tapeSel: null,
   pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
-  chords: { p: 0, sel: -1 }, // CHORDS and the chord lane: the sequence, the chord being edited
+  chords: { p: 0, sel: -1 },
+  modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
+  // LO-RES (spec 13.6, ui/os/lores/): on, the tab (play notes mix scenes more), the card MORE shows ('' its list),
+  // PLAY's set of bars, MIX on the master, NOTES' zoom and scroll and the steps page, the info mode, the tip shown
+  // (a long press), the sheet open (a full-screen list: patterns, presets)
+  lo: { on: 0, tab: 'notes', card: '', set: 0, master: 0, zoom: 1, sx: 0, sy: -1, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '' },
 };
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 St.SHAPE = SHAPE;

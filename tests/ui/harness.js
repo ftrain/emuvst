@@ -33,15 +33,15 @@ function boot(opts = {}) {
     const f = fam === 'Departure Mono' ? fonts.dep : fam === 'Silkscreen' ? fonts.silk : fonts.pix;
     return f.width(s, px);
   }
-  const ctx = mkctx();
-  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1024, height: 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
+  const ctx = mkctx(); // (the canvas: one CSS pixel a logical pixel, in either mode)
+  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: window.S88G ? window.S88G.W : 1024, height: window.S88G ? window.S88G.H : 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
   const elements = [];
   global.document = {
     getElementById: () => canvas,
     createElement: tag => { const el = { tag, getContext: () => mkctx(), style: {}, addEventListener() {}, click() { el.clicked = true; }, remove() {}, width: 0, height: 0 }; elements.push(el); return el; },
     body: { appendChild() {} }, fonts: { load: () => Promise.resolve() },
   };
-  global.location = { hash: opts.hash || '' };
+  global.location = { hash: opts.hash || '', search: opts.search || '' };
   global.history = { replaceState() {} };
   let rafQ = [], now = 0;
   global.requestAnimationFrame = f => rafQ.push(f);
@@ -70,7 +70,7 @@ function boot(opts = {}) {
       case 'listPresets': return (saved.presets[args[0]] || []);
       case 'savePreset': (saved.presets[args[0]] = saved.presets[args[0]] || []).push({ name: args[1], json: args[2] }); return true;
       case 'deletePreset': return true;
-      case 'smartMix': return { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 42 }, { op: 'set', path: ['tracks', 1, 'level'], value: 57 }, H.M.song.mix ? { op: 'set', path: ['mix', 'gain'], value: 3.5 } : { op: 'set', path: ['mix'], value: { gain: 3.5 } }],
+      case 'smartMix': if (args[0] && args[0].song) return { ops: [], report: { tracks: [], master: {} } }; return { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 42 }, { op: 'set', path: ['tracks', 1, 'level'], value: 57 }, H.M.song.mix ? { op: 'set', path: ['mix', 'gain'], value: 3.5 } : { op: 'set', path: ['mix'], value: { gain: 3.5 } }],
         report: { tracks: [], master: { before: -12, after: -14, gainBefore: 0, gainAfter: 3.5, peak: -2, limited: false, target: -14 } } };
       case 'ramp': case 'stutter': return true;
       case 'bake': return [{ s: 0, n: 0, l: 1, v: 120 }, { s: 3, n: 0, l: 1, v: 120 }, { s: 6, n: 0, l: 1, v: 120 }];
@@ -112,6 +112,8 @@ function boot(opts = {}) {
     if (f === 'os/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
+  // every icon a page asks for that does not exist, over the whole run (the icons test reads it)
+  H.missingIcons = new Set(); { const icon0 = H.G.icon; H.G.icon = (name, ...rest) => { if (!H.G.hasIcon(name)) H.missingIcons.add(name); return icon0(name, ...rest); }; }
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep

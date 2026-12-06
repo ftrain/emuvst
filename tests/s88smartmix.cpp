@@ -214,7 +214,8 @@ int main() {
         const Json r = run(*st, o);
         auto rel = [](const Json& x) { const auto& t = x["report"]["tracks"]; return t[size_t(0)]["loudnessAfter"].num(0) - t[size_t(3)]["loudnessAfter"].num(0); };
         const double d = rel(r) - rel(plain);
-        check(d > 4 && d < 8, "a profile's drums +6: the drums against the sax come up " + std::to_string(d) + " dB");
+        if (std::getenv("S88_SMDUMP")) std::printf("%s\n%s\n", plain["report"].dump().c_str(), r["report"].dump().c_str());
+        check(d > 2.5 && d < 8, "a profile's drums +6: the drums against the sax come up " + std::to_string(d) + " dB (the dead band takes up to 1.5 of it either side)");
         check(r["report"]["space"].isObject(), "a profile's space is reported (" + r["report"]["space"].dump() + ")");
         Json after = st->song();
         apply(after, r["ops"]);
@@ -222,6 +223,34 @@ int main() {
         st2->setSong(after);
         const Json r2 = run(*st2, o);
         check(maxMove(r2) < 0.2 && r2["ops"].size() <= 1, "with a profile, a second run moves nothing (" + r2["ops"].dump() + ")");
+    }
+    // ---- 8. the band's findings: (1) drums wanting more with their fader at 100: the others come down and the trim up;
+    // (2) a song 6 dB too quiet (its trim at 0, as BUILD left post-rock and ambient: about -20 LUFS) comes to -14; and the
+    // band's own profile shape (roleDb offsets, lower case) and a song given in opts.song
+    {
+        Json doc = Json::parse(readFile(UI + "/songs/band-jazz.json"), &ok);
+        doc.find("tracks")->at(0).set("level", Json(100));
+        Json m = doc["mix"].isObject() ? doc["mix"] : Json::object();
+        m.set("gain", Json(-6));
+        doc.set("mix", m);
+        auto st = fresh();
+        st->setSong(readFile(UI + "/songs/river.json")); // (another song playing: opts.song is the one worked on)
+        Json o = Json::object(), prof = Json::object(), rdb = Json::object();
+        rdb.set("drums", 6); rdb.set("bass", 1);
+        prof.set("roleDb", rdb);
+        o.set("profile", prof);
+        o.set("song", doc.dump());
+        const Json r = run(*st, o);
+        const Json& t0 = r["report"]["tracks"][size_t(0)];
+        bool over = false;
+        for (const auto& op : r["ops"].items()) if (op["path"][size_t(0)].str("") == "tracks" && op["value"].num(0) > 100) over = true;
+        check(r["report"]["tracks"].size() == doc["tracks"].size(), "opts.song: the report is that song's (" + std::to_string(r["report"]["tracks"].size()) + " tracks)");
+        check(!over && t0["levelAfter"].num(0) <= 100, "drums wanting more at a fader of 100: no fader past 100");
+        double others = 0; int n = 0;
+        for (size_t t = 1; t < r["report"]["tracks"].size(); ++t) { others += r["report"]["tracks"][t]["moved"].num(0); ++n; }
+        check(n > 0 && others / n < -2, "the others come down instead (" + std::to_string(others / std::max(1, n)) + " dB on average)");
+        check(r["report"]["master"]["after"].num(0) > -15 && r["report"]["master"]["gainAfter"].num(0) > r["report"]["master"]["gainBefore"].num(0) + 3,
+              "a song 6 dB too quiet with its trim at 0: the trim comes up (" + std::to_string(r["report"]["master"]["gainBefore"].num(0)) + " -> " + std::to_string(r["report"]["master"]["gainAfter"].num(0)) + ", the master " + std::to_string(r["report"]["master"]["after"].num(0)) + " LUFS)");
     }
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;

@@ -81,7 +81,8 @@ C.bind = (id, args = {}, extra = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   const r = c.value ? C.range(id, args) : {};
   const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
-  return Object.assign({ cmd: id, args, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
+  const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
+  return Object.assign({ cmd: id, args, dest, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
     set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
     min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);
 };
@@ -101,10 +102,11 @@ const keyOf = e => {
   return (e.metaKey || e.ctrlKey ? 'cmd+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey && k.length > 1 && k !== 'space' ? 'shift+' : e.shiftKey && (e.metaKey || e.ctrlKey) ? 'shift+' : '') + k;
 };
 C.keyOf = keyOf;
-// the command a key runs here: the page's first, then the everywhere ones
+// the command a key runs here: the page's first, then the everywhere ones (in LO-RES: LO-RES's, then the everywhere
+// ones; a HI-RES page's keys wait for its page)
 C.forKey = (key, page = U.page) => {
   const ctx = C.ctx();
-  for (const scope of [page, 'global']) for (const c of reg.values()) if (c.scope === scope && c.keys && c.keys.includes(key) && (!c.when || C.when(c.id, c.keyArgs ? c.keyArgs(ctx, key) : {}, ctx))) return c;
+  for (const scope of U.lo && U.lo.on ? ['lores', 'global'] : [page, 'global']) for (const c of reg.values()) if (c.scope === scope && c.keys && c.keys.includes(key) && (!c.when || C.when(c.id, c.keyArgs ? c.keyArgs(ctx, key) : {}, ctx))) return c;
   return null;
 };
 C.key = e => {
