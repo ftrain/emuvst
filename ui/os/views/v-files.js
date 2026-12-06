@@ -97,7 +97,7 @@ function newSong(c) {
     tip: i => C.tipOf('song.template', { i }), click: i => C.exec('song.template', { i }) });
   if (!idx.length) K.label('fl.notpl', r.x + 8, r.y + 16, r.w - 16, 'No templates', 'g5');
   r = K.panel(cs[2][0], c.y, cs[2][1], h, 'FROM A GENRE', { col: 'g3', icon: 'pBand' });
-  K.button('fl.band', r.x, r.y, r.w, 80, { cmd: 'go.band', label: 'THE BAND', iconSize: 24, font: 'title', face: 'select', inkOff: 'white', tip: 'Build a song from a genre' });
+  K.button('fl.band', r.x, r.y, r.w, 80, { cmd: 'go.band', label: 'COMPOSE', iconSize: 24, font: 'title', face: 'select', inkOff: 'white', tip: 'Build a song from a genre' });
 }
 
 // ======================================================================= the disk box

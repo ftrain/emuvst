@@ -361,11 +361,11 @@ CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
 - Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
-- The **BAND** page: the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
+- The **COMPOSE** page (it was BAND; section 13.9): the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
   by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
   language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
   applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
-  is a song you then edit like any other.
+  is a song you then edit like any other: the screen goes to ARRANGE to show it.
 - **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
   most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
   through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
@@ -1061,7 +1061,7 @@ have (the command-graph walk hit it now and then, depending on timing). `node te
 
 ![TABLE: the cube through the VDP-88's pixel rule](native/table.png)
 
-**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, BAND 17),
+**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, COMPOSE 17),
 so the screen runs at 60 Hz; the engine runs on its own thread.
 
 **Gaps**: DMAOS follows one pointer (no multi-touch gestures yet; pressure and tilt reach it but nothing uses them);
@@ -1138,7 +1138,7 @@ ones only, never a HI-RES page's, whose commands can lean on their page having d
 - **MORE** ![SOUND's card](lores/more-sound.png): a list of cards. Two are LO-RES's own: KEYS (sixteen pads in the
   key and scale, two octaves, lower on a pad for louder; on a drum track the eight pads) and SONG (name, BPM, swing,
   key, scale). SOUND (the sound's name and operators; PRESETS, INIT), FILES (OPEN: the demo, INIT, saved songs and
-  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, BAND (a summary each and
+  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, COMPOSE (a summary each and
   "HI-RES only for now"); every card has HI-RES, which leaves LO-RES on that page.
 - **The sheet**: long lists (tracks, patterns, presets, grooves, songs) as a full screen of 26 px rows in two columns;
   a tap chooses, a drag scrolls, the arrows page.
@@ -1214,7 +1214,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 | NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
-| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, BAND (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
+| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, COMPOSE (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
 
 **Touch.** Nothing needs a hover: every control is named on screen; the long press (or ? then a tap) shows a card
 saying what a thing does, and on a value it also offers TYPE (the number pad), RESET and, on what a route or a lane
@@ -1304,6 +1304,30 @@ rule); ctest `s88native_boot` (the devices' lines, the hand-over, a key, a faile
 The LO-RES touch walk's sweep (13.7) now has caps of 20,000 gestures and 8 tries a command (`SWEEP_LO`,
 `SWEEP_TRIES`): at 12,000 and 3 it ended a few commands short whenever a change anywhere moved the seeded walk; a walk
 that reaches everything stops there, so the caps cost nothing then.
+
+### 13.9 Pages without the track list; BAND is COMPOSE (2026-12-06, branch s88-pages)
+
+Paul: *"When in mix mode, the left version of the tracks can go and we can reclaim that space. Since we have eight
+tracks we can widen each track. There's no need for the left track listing for chords. This is also true for 'Band.'
+After a song is made, dismiss the band view and go straight for the arrange view. Rename 'Band' to 'Compose'."*
+
+- **No track list** beside ARRANGE (14.3), MIX, CHORDS and COMPOSE (`V.WIDE` in ui/os/screen.js): each runs the
+  full width, 1012 pixels where it had 844.
+- **MIX**: the strips are the tracks. A strip is an eighth of the room the strips have (92 pixels, from 48; never
+  under 48), the same width however many tracks there are. Its head is the track's colour, kind and name: a click
+  selects the track, a double-click renames it; MUTE and SOLO stay at its foot. Every bar, the EQ, the sends and the
+  insert slots gain the width; an insert slot shows its effect's whole name when it fits (COMPRESSOR, TRANCE GATE),
+  and the bars grow taller into the room under them. With fewer than eight tracks, + TRACK stands where the next
+  strip would.
+- **CHORDS**: the library, the sequence, its editor and the keyboard take the width (the FOLLOW chips with them).
+- **COMPOSE** (the page that was BAND): the same Stellate band, the composer; the page is named for what you do on
+  it. The tab, the LO-RES card, FILES' button, the start-up screen's extension line and ABOUT say COMPOSE; "the
+  band" stays where it means the composer and its members (THE BAND: on the genre panel, STELLATE BAND on the start-up
+  screen's system line). The page's key (`band`, `#band`), its commands (`band.*`), `V.band`, ui/stellate.js's `B` and
+  the files (v-band.js, lo-band.js) keep the old name, so saved hashes and the command registry stay as they were.
+- **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
+  LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
+  is a tab away to build another.
 
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
@@ -1516,11 +1540,11 @@ schola 8-10 LU too quiet and the 909 drums 5-7 LU too loud, and it took no accou
 and instant (no rendering when it runs). It is calibrated offline against a corpus:
 
 - **The corpus** (`node tools/smartcal_corpus.js DIR`), 336 songs and 1271 tracks:
-  - 212 BAND builds (106 genres, the chants among them, two seeds each);
+  - 212 band builds (106 genres, the chants among them, two seeds each);
   - the 11 demo songs;
   - 32 MORE LIKE moves;
   - 4 JOURNEYs and their 48 sections, each cut to a song as B.journeyMix cuts it;
-  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and BAND builds with a swell and an
+  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and band builds with a swell and an
     accent lane).
 - **The tool** (`build/s88smartcal DIR [--write]`):
   - Renders each song (60 s; a section whole). Each track's integrated loudness at its strip and the master's are
@@ -1603,7 +1627,7 @@ screen's table in ui/model.js M.INSERT_TYPES):
 Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
 into the track."*
 
-- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on BAND (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on COMPOSE (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
   `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
   One undo step; the same seed gives the same song; RE-ROLL a new seed.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
@@ -1626,7 +1650,7 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on BAND, `via`),
+- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on COMPOSE, `via`),
   the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
   first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
   members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
@@ -1864,7 +1888,7 @@ percentile, then in period mode, the notes taken):
 | the rest | 24 to 37 | | 0 |
 
 Every demo fits; RIVER needed choices (22.6). A big choir runs into it audibly: four tracks of four singers in chords of
-four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a BAND build of a choral genre
+four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a band build of a choral genre
 (POLYCHORAL, MBUBE, CHORALE) or a supersaw genre comes near it, and the band plans for that (22.4).
 
 ### 22.3 ROM, RAM and the disk
@@ -1918,7 +1942,7 @@ songs are untouched.
 
 ![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
-![BAND: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
+![COMPOSE: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
 
 ### 22.6 The demo songs on eight tracks
 
@@ -1979,7 +2003,7 @@ tools/test_band.js: journeys of a track a member with program changes; tools/tes
 picked genres in order; tools/check_content.js: eight tracks at most, programs and program changes valid.
 
 **For Paul to decide**: the pool (256) is generous for the demos (most use 24 to 54); 192 would make TRANCE GATE and
-dense BAND builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
+dense band builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
 by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
 not carried.
 

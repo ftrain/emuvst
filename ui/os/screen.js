@@ -11,8 +11,9 @@ V.ALIAS = { song: 'arrange', pattern: 'notes', perform: 'arrange' }; // the page
 V.page = key => V.pages.find(p => p.key === (V.ALIAS[key] || key));
 // the content area, logical pixels
 V.CR = { x: 174, y: 62, w: 844, h: 512 };
-// the page's rect: ARRANGE (both views) has no track list beside it, its rows are the tracks (14.3)
-V.WIDE = { arrange: 1 };
+// the page's rect: a page with no track list beside it takes that width too. ARRANGE (both views) and MIX: their rows
+// and strips are the tracks (14.3); CHORDS and COMPOSE are the song's, not a track's
+V.WIDE = { arrange: 1, mix: 1, chords: 1, band: 1 };
 const CR_WIDE = { x: 6, y: V.CR.y, w: V.CR.x + V.CR.w - 6, h: V.CR.h };
 V.pageRect = () => V.WIDE[U.page] ? CR_WIDE : V.CR;
 
