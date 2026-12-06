@@ -382,17 +382,17 @@ const write = (file, song0, kind, about) => {
 (async () => {
 engine = await S88Engine({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
 engine._s88_init(48000, 128);
-write('river.json', river(), 'demo', 'The demo song finished: a D dorian groove with an intro, two verses, a chorus where the choir sings, a gated breakdown, a peak and an outro.');
-write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs.');
+write('river.json', river(), 'demo', 'The demo. D dorian: intro, two verses, a choir chorus, a gated breakdown, a peak and an outro.');
+write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a sliding 303 bass, a second 303 from the ACID mangle, a sub and rave stabs.');
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
-write('choir.json', choir(), 'showcase', 'A hymn for four formant singers, soprano, alto, tenor and bass, each its own voice type, the same words together.');
-write('euclid.json', euclid(), 'showcase', 'Euclidean rhythms against each other: 5 in 16, 7 in 12, 9 in 16, 3 in 7, 5 in 12, 4 in 9, 3 in 8. Each track has its EUCLID mangle (off) and the pattern it bakes.');
-write('band-bossa.json', bandSong('BOSSA', 11, 'BOSSA BAND'), 'band', 'Built by the Stellate band from the BOSSA genre, seed 11.');
-write('band-afrobeat.json', bandSong('AFROBEAT', 4, 'AFROBEAT BAND'), 'band', 'Built by the Stellate band from AFROBEAT, seed 4.');
-write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head built by the band: head, two solos (traded), the head again, the tag.');
+write('choir.json', choir(), 'showcase', 'A hymn for four singers: soprano, alto, tenor and bass.');
+write('euclid.json', euclid(), 'showcase', 'Euclidean rhythms against each other: 5 in 16, 7 in 12, 9 in 16, 3 in 7, 5 in 12, 4 in 9, 3 in 8.');
+write('band-bossa.json', bandSong('BOSSA', 11, 'BOSSA BAND'), 'band', 'Built by the band from BOSSA.');
+write('band-afrobeat.json', bandSong('AFROBEAT', 4, 'AFROBEAT BAND'), 'band', 'Built by the band from AFROBEAT.');
+write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head built by the band: head, traded solos, head, tag.');
 write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
-write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN built by the band (chant over a drone, no drums), then a TRIP HOP drummer and a DUB bass added with addMember.');
-write('star-path.json', starPath(), 'band', 'A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).');
-write('init.json', init(), 'template', 'The empty song: four tracks, an INIT kit and INIT patches.');
+write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, with a TRIP HOP drummer and a DUB bass added.');
+write('star-path.json', starPath(), 'band', 'A path across the band map: AMBIENT, DUB, HOUSE, TECHNO, a section each.');
+write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 })();

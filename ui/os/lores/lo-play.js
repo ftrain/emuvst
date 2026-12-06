@@ -32,7 +32,7 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
   K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
   const m = Math.min(1, (M.meters && M.meters[o.title ? M.meters.length - 1 : t] || 0) * 1.4);
   G.fill(cx + 10, y + h - 3, (cw - 14) * m, 1, m > 0.95 ? 'rec' : 'play');
-  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], tip: (o.title || tr.name) + ': tap for the list of tracks; swipe left or right for the next',
+  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], tip: (o.title || tr.name) + ': tap for the tracks, swipe for the next',
     click: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24) { C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); return; } if (d && d.moved) return; C.exec('lo.sheet', { kind: 'tracks' }); },
     up: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24 && !(mx >= cx && mx < cx + cw && my >= y && my < y + h)) C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); } });
 };
@@ -61,11 +61,11 @@ LO.add({ key: 'play', draw(r) {
   // (how a move of a bar is timed, as on PERFORM and MIX: SMOOTH, a tap lists the lengths; LATCH or HOLD, a tap flips it)
   const y2 = r.y + 33, sw = 54, mw = 44, hw = 40, sm = LO.smoothNow(), hold = !!U.perform.hold;
   LO.patternChips(x, y2, w - sw - 2 - 32 - mw - 2 - hw - 2, 26);
-  LO.btn('lo.smooth', x + w - sw - 32 - hw - 2 - mw - 2, y2, mw, 26, { cmd: 'lo.sheet', args: { kind: 'smooth' }, label: D.SMOOTH_SHORT[D.SMOOTH.indexOf(sm)] || sm, icon: null, col: 'select', tip: 'SMOOTH: how long a move of a bar takes to arrive (' + sm + '). Tap for the lengths' });
-  LO.btn('lo.hold', x + w - sw - 32 - hw - 2, y2, hw, 26, { cmd: 'perform.hold', args: { v: hold ? 0 : 1 }, label: hold ? 'HOLD' : 'LATCH', icon: null, on: hold, col: 'select', tip: hold ? 'HOLD: a move lasts while you hold the bar and goes back when you let go. Tap for LATCH' : 'LATCH: a move stays where you let go. Tap for HOLD' });
+  LO.btn('lo.smooth', x + w - sw - 32 - hw - 2 - mw - 2, y2, mw, 26, { cmd: 'lo.sheet', args: { kind: 'smooth' }, label: D.SMOOTH_SHORT[D.SMOOTH.indexOf(sm)] || sm, icon: null, col: 'select', tip: 'SMOOTH: how long a move takes (' + sm + ')' });
+  LO.btn('lo.hold', x + w - sw - 32 - hw - 2, y2, hw, 26, { cmd: 'perform.hold', args: { v: hold ? 0 : 1 }, label: hold ? 'HOLD' : 'LATCH', icon: null, on: hold, col: 'select', tip: hold ? 'HOLD: a move springs back when you let go' : 'LATCH: a move stays where you let go' });
   LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
   const set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
-  LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'The bars: ' + LO.SETS[set][2] + '. Tap for ' + LO.SETS[next][0] });
+  LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'The bars: ' + LO.SETS[set][2] });
   // the bars, large (a drum track has no filter of its own: the ones it has)
   const keys = LO.SETS[set][1].filter(k => V.perfCtl(t, k)), y3 = y2 + 28, bh = 26;
   keys.forEach((k, j) => V.perfCell(t, k, x, y3 + j * (bh + 1), w, bh, { idp: 'lo', label: (V.PERF.find(P => P.k === k) || {}).name }));

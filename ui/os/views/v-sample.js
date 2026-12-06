@@ -5,7 +5,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 const clamp = K.clamp;
-V.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tip: 'The sample library: click to listen, chop, put on a pad or an operator, import, resample, keep a piece of the tape', draw });
+V.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tip: 'Browse, chop, import and record samples', draw });
 // where this sample is playing now (the engine's status.playPos, M.playPos[t]: [{op, kind, sample, pos, loop, rev}]): a
 // line on the waveform for each voice playing it, the loop shaded; nothing while the engine does not say
 V.samplePlayhead = (si, s, x, y, w, h) => {
@@ -63,23 +63,23 @@ V.useSample = g => window.S88Doc.dispatch(use(g), { label: 'USE SAMPLE' });
 const pickGroup = (c, r) => { const l = listNow(); return l.length ? { group: l[rnd(r, l.length)].group } : null; };
 
 C.defs('sample', [
-  { id: 'sample.search', label: 'SEARCH THE LIBRARY', noIcon: 'text', tip: 'Type part of a name: the list shows every instrument that matches', get: () => U.sample.q || '', gen: (c, r) => ({ value: ['FLUTE', 'PIANO', 'KICK', ''][rnd(r, 4)] }), run: (c, a) => { U.sample.q = String(a.value || ''); } },
+  { id: 'sample.search', label: 'SEARCH THE LIBRARY', noIcon: 'text', tip: 'Search by name', get: () => U.sample.q || '', gen: (c, r) => ({ value: ['FLUTE', 'PIANO', 'KICK', ''][rnd(r, 4)] }), run: (c, a) => { U.sample.q = String(a.value || ''); } },
   { id: 'sample.clearSearch', label: 'CLEAR THE SEARCH', icon: 'del', when: () => !!U.sample.q, tip: 'Clear the search', gen: () => ({}), run: () => { U.sample.q = ''; } },
   { id: 'sample.import', label: 'IMPORT', short: 'IMPORT', icon: 'import', tip: 'Import a WAV (or drop one on the screen)', gen: () => ({}), run: () => importWav() },
-  { id: 'sample.resample', label: 'RESAMPLE', short: 'RESAMPLE', icon: 'rec', tip: 'Record the master for two bars into a new sample (from the next bar)', gen: () => ({}), run: () => { if (M.startResample) { M.startResample(-1, 2); K.say('Resampling two bars from the next bar'); } else K.say('No resampling here'); } },
+  { id: 'sample.resample', label: 'RESAMPLE', short: 'RESAMPLE', icon: 'rec', tip: 'Record two bars of the master into a new sample, from the next bar', gen: () => ({}), run: () => { if (M.startResample) { M.startResample(-1, 2); K.say('Resampling two bars from the next bar'); } else K.say('Resampling is not available here'); } },
   { id: 'sample.cat', label: 'A CATEGORY', icon: 'folder', tip: (c, a) => a.cat + ': ' + D.sampleGroups().filter(g => g.cat === a.cat).length + ' instruments', gen: (c, r) => { const cs = D.sampleCats(); return { cat: cs[rnd(r, cs.length)] }; }, run: (c, a) => { U.sample.cat = a.cat; U.sample.q = ''; } },
-  { id: 'sample.audition', label: 'LISTEN', icon: 'speaker', when: (c, a) => !!groupNamed(a.group), tip: (c, a) => { const g = groupNamed(a.group); return g ? g.group + ': ' + g.zones + ' zone' + (g.zones > 1 ? 's' : '') + ', ' + D.keyRange(g) + '. Click to hear it; double-click to use it on ' + target() : ''; },
+  { id: 'sample.audition', label: 'LISTEN', icon: 'speaker', when: (c, a) => !!groupNamed(a.group), tip: (c, a) => { const g = groupNamed(a.group); return g ? 'Listen to ' + g.group : ''; },
     gen: pickGroup, run: (c, a) => { U.sample.sel = a.group; audition(groupNamed(a.group)); } },
-  { id: 'sample.next', label: 'NEXT INSTRUMENT', icon: 'down', keys: ['down'], tip: 'The next instrument in the list, played', gen: () => ({}), run: () => step(1) },
-  { id: 'sample.prev', label: 'PREVIOUS INSTRUMENT', icon: 'up', keys: ['up'], tip: 'The instrument before, played', gen: () => ({}), run: () => step(-1) },
+  { id: 'sample.next', label: 'NEXT INSTRUMENT', icon: 'down', keys: ['down'], tip: 'Play the next instrument', gen: () => ({}), run: () => step(1) },
+  { id: 'sample.prev', label: 'PREVIOUS INSTRUMENT', icon: 'up', keys: ['up'], tip: 'Play the previous instrument', gen: () => ({}), run: () => step(-1) },
   { id: 'sample.use', label: 'USE', short: 'USE', icon: 'link', when: (c, a) => !!groupNamed(a.group || U.sample.sel), tip: (c, a) => 'Put ' + (a.group || U.sample.sel || 'it') + ' on ' + target(), gen: pickGroup, run: (c, a) => use(groupNamed(a.group || U.sample.sel)) },
-  { id: 'sample.play', label: 'PLAY ON THE TRACK', short: 'PLAY', icon: 'play', when: () => !!groupNamed(U.sample.sel), tip: () => 'Play it on this track (puts it on ' + target() + ' first)', gen: () => ({}),
+  { id: 'sample.play', label: 'PLAY ON THE TRACK', short: 'PLAY', icon: 'play', when: () => !!groupNamed(U.sample.sel), tip: () => 'Put it on ' + target() + ' and play it', gen: () => ({}),
     run: c => { const g = groupNamed(U.sample.sel), s = M.samples[g.best] || {}, n = V.drum() ? 36 + U.pad : (s.root || 60); const ops = use(g); setTimeout(() => { M.liveNoteOn(c.t, n, 110); setTimeout(() => M.liveNoteOff(c.t, n), 600); }, 0); return ops; } },
   { id: 'sample.chop', label: 'CHOP', noIcon: 'its label', short: (c, a) => String(a.how), icon: (c, a) => a.how === 'AUTO' ? 'random' : null, when: () => !!groupNamed(U.sample.sel), tip: (c, a) => a.how === 'AUTO' ? 'Chop at the loud onsets' : 'Chop into ' + a.how + ' even slices', gen: (c, r) => ({ how: ['AUTO', 8, 16][rnd(r, 3)] }),
     run: (c, a) => { const si = groupNamed(U.sample.sel).best; return Promise.resolve(M.chop(si, a.how)).then(sl => { K.say((sl ? sl.length : 0) + ' slices'); return null; }); } },
-  { id: 'sample.toKit', label: 'TO KIT', short: 'TO KIT', icon: 'mDRUMS', when: () => { const g = groupNamed(U.sample.sel); return !!g && !!(M.samples[g.best] || {}).slices; }, tip: "Make the slices this track's drum kit, one a pad", gen: () => ({}),
-    run: c => { if (!M.slicesToKit) return K.say('Not here'); const si = groupNamed(U.sample.sel).best; return Promise.resolve(M.slicesToKit(c.t, si)).then(ok => { if (ok) K.say('The slices are the kit of ' + V.tr().name); return null; }); } },
-  { id: 'tape.grab', label: 'KEEP A PIECE OF THE TAPE', icon: 'rec', tip: 'The last thirty seconds of the mix, always recording. Drag across it to keep a piece as a sample', when: (c, a) => a.len > 0.05 && a.back > 0, gen: (c, r) => ({ back: 2 + rnd(r, 20), len: 1 + rnd(r, 2) }),
+  { id: 'sample.toKit', label: 'TO KIT', short: 'TO KIT', icon: 'mDRUMS', when: () => { const g = groupNamed(U.sample.sel); return !!g && !!(M.samples[g.best] || {}).slices; }, tip: "Make the slices this track's kit, one per pad", gen: () => ({}),
+    run: c => { if (!M.slicesToKit) return K.say('Not available here'); const si = groupNamed(U.sample.sel).best; return Promise.resolve(M.slicesToKit(c.t, si)).then(ok => { if (ok) K.say('The slices are now the kit of ' + V.tr().name); return null; }); } },
+  { id: 'tape.grab', label: 'KEEP A PIECE OF THE TAPE', icon: 'rec', tip: 'The last 30 seconds of the mix. Drag across to keep a piece as a sample', when: (c, a) => a.len > 0.05 && a.back > 0, gen: (c, r) => ({ back: 2 + rnd(r, 20), len: 1 + rnd(r, 2) }),
     run: (c, a) => Promise.resolve(M.grabTape ? M.grabTape(a.back, a.len) : -1).then(i => { if (i >= 0 && M.samples[i]) { U.sample.cat = 'USER'; U.sample.sel = M.samples[i].name; K.say('Kept ' + a.len.toFixed(1) + ' s as ' + M.samples[i].name); } return null; }) },
 ]);
 function step(d) {
@@ -92,9 +92,8 @@ function step(d) {
 function draw(r) {
   const cats = D.sampleCats(), groups = D.sampleGroups();
   const c = V.header(r, 'SAMPLE', 'pSample');
-  K.label('sm.count', r.x + 140, r.y + 13, 170, groups.length + ' INSTRUMENTS · ' + (M.samples || []).length + ' ZONES', 'g11', 'small');
-  K.textField('sm.q', r.x + 320, r.y + 4, 200, 18, Object.assign(C.bind('sample.search'), { set: v => C.exec('sample.search', { value: v }), allowEmpty: true, placeholder: 'search the library…', max: 24 }));
-  if (U.sample.q) K.button('sm.qx', r.x + 524, r.y + 4, 22, 18, { cmd: 'sample.clearSearch', label: '' });
+  K.textField('sm.q', r.x + 140, r.y + 4, 200, 18, Object.assign(C.bind('sample.search'), { set: v => C.exec('sample.search', { value: v }), allowEmpty: true, placeholder: 'search the library…', max: 24 }));
+  if (U.sample.q) K.button('sm.qx', r.x + 344, r.y + 4, 22, 18, { cmd: 'sample.clearSearch', label: '' });
   K.button('sm.import', r.x + r.w - 196, r.y + 4, 92, 18, { cmd: 'sample.import' });
   K.button('sm.resample', r.x + r.w - 98, r.y + 4, 92, 18, { cmd: 'sample.resample', acc: 'rec' });
   if (typeof U.sample.cat !== 'string' || !cats.includes(U.sample.cat)) U.sample.cat = cats[0];
@@ -111,7 +110,7 @@ function draw(r) {
       K.elide('sm.n' + k, x + 20, y + 10, w - 26, g.group, sel ? 'white' : 'ink');
       K.elide('sm.d' + k, x + 20, y + 22, w - 26, (q ? g.cat + ' · ' : '') + (g.zones > 1 ? g.zones + ' ZONES · ' : '1 ZONE · ') + D.keyRange(g), sel ? 'white' : 'g5', 'small'); },
     click: k => C.exec('sample.audition', { group: list[k].group }), dbl: k => C.exec('sample.use', { group: list[k].group }), tip: k => C.tipOf('sample.audition', { group: list[k].group }) });
-  if (!list.length) K.label('sm.empty', lx + 10, c.y + 20, lw - 20, q ? 'Nothing called that' : U.sample.cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
+  if (!list.length) K.label('sm.empty', lx + 10, c.y + 20, lw - 20, q ? 'No matches' : U.sample.cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
   const grp = groups.find(g => g.group === U.sample.sel), si = grp ? zoneFor(grp, U.sample.last || 60) : -1, s = M.samples[si], wx = lx + lw + 10, ww = c.x + c.w - 6 - wx;
   const wh = 230; G.well(wx, c.y, ww, wh, 'well'); V.sampleShown = si; // (the zone the waveform shows)
   if (s) {
@@ -123,9 +122,9 @@ function draw(r) {
     V.samplePlayhead(si, s, wx, c.y, ww, wh);
     G.unclip();
     K.elide('sm.t', wx + 8, c.y + 12, ww - 16, grp.group + ' · ' + grp.zones + (grp.zones > 1 ? ' ZONES' : ' ZONE') + ' · ' + D.keyRange(grp), 'wellText', 'ui');
-    K.elide('sm.t2', wx + 8, c.y + 26, ww - 16, 'THIS ZONE: ' + s.name + ' · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.rate || 32000) + ' HZ · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellDim', 'small');
+    K.elide('sm.t2', wx + 8, c.y + 26, ww - 16, s.name + ' · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.rate || 32000) + ' HZ · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellDim', 'small');
   }
-  K.region(wx, c.y, ww, wh, { id: 'sm.wave', cmd: 'sample.audition', tip: 'The waveform. Amber lines are slices (chop to make them). Click to hear it', click: () => grp && C.exec('sample.audition', { group: grp.group }) });
+  K.region(wx, c.y, ww, wh, { id: 'sm.wave', cmd: 'sample.audition', tip: 'Click to listen. Amber lines mark slices', click: () => grp && C.exec('sample.audition', { group: grp.group }) });
   const ay = c.y + wh + 10, ac = K.cols(wx, ww, ['3fr', '2fr', 30, '1.4fr', '1fr', '1fr', '1.8fr'], 4);
   K.button('sm.use', ac[0][0], ay, ac[0][1], 24, { cmd: 'sample.use', args: {}, face: 'select', inkOff: 'white' });
   K.button('sm.play', ac[1][0], ay, ac[1][1], 24, { cmd: 'sample.play' });
@@ -140,14 +139,14 @@ function draw(r) {
 }
 async function importWav() {
   const f = await L.api('importFile', ['wav', 'aif', 'aiff', 'mp3', 'flac']); if (!f || !f.base64) return null;
-  if (!M.importSample) { K.say('No importing here'); return null; }
+  if (!M.importSample) { K.say('Importing is not available here'); return null; }
   const u = P.fromB64(f.base64), i = await M.importSample(u.buffer, f.name);
   if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; K.say('Imported ' + f.name); } else K.say("Couldn't read " + f.name);
   return null;
 }
 function tape(x, y, w, h) {
   G.fill(x, y, w, h, 'g2'); G.frame(x, y, w, h, 'black');
-  K.label('sm.tape', x + 8, y + 10, w - 16, 'THE TAPE · THE LAST 30 SECONDS', 'g11', 'small');
+  K.label('sm.tape', x + 8, y + 10, w - 16, 'TAPE · LAST 30 S', 'g11', 'small');
   const tx = x + 6, tw = w - 12, ty = y + 18, th = h - 22;
   G.fill(tx, ty, tw, th, 'black');
   const env = M.tapeEnvelope ? M.tapeEnvelope(Math.floor(tw)) : null;

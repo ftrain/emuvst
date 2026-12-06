@@ -585,7 +585,7 @@ module.exports = (H, assert) => {
     // an engine without the command (an old build): the stand-in, by role, said so
     H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined;
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
-    assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
+    assert(H.texts.some(x => /LEVELS ONLY/.test(x.s)), 'it says it set levels only'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
     // it covers INSERTS while open: a click outside it closes it and goes on (a strip's slot: its insert editor)
     await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && !H.hit('mx.itype'), 'the report over INSERTS');
     const sl = H.hit('mx.ins2.0'); assert(sl, 'a slot of a strip'); H.wait(500); H.click(...H.center(sl)); H.frames(1);

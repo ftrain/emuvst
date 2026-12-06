@@ -16,7 +16,7 @@ LO.bar = (id, x, y, w, h, o, label, col) => {
   K.label(id + '.n', x + 4, y + h / 2 + 1, w - 40, label, 'black', 'small'); K.label(id + '.nn', x + 3, y + h / 2, w - 40, label, 'white', 'small');
   const vs = o.fmt ? o.fmt(v) : String(v); K.label(id + '.v', x + w - 36, y + h / 2, 33, vs, 'white', 'small', 'right');
   const at = mx => clamp(Math.round(o.min + (mx - x) / w * (o.max - o.min)), o.min, o.max), set = nv => { if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y, w, h, { id, cursor: 'ew', kind: 'slider', cmd: o.cmd, tip: o.tip + '. Drag; double-tap resets', down: mx => set(at(mx)), move: mx => set(at(mx)),
+  return K.region(x, y, w, h, { id, cursor: 'ew', kind: 'slider', cmd: o.cmd, tip: o.tip, down: mx => set(at(mx)), move: mx => set(at(mx)),
     wheel: d => set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)), dbl: o.def != null ? () => set(o.def) : null });
 };
 
@@ -24,7 +24,7 @@ function strip(r) {
   const t = U.track, tr = M.song.tracks[t], x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8];
   // (its inserts: a tap lists them; a slot's sheet removes it, or moves or copies it to another strip)
   const ni = V.inserts(tr).length;
-  LO.trackHeader(x, r.y + 1, w, 30, { extra: [{ id: 'lo.mx.fx', w: 30, o: { cmd: 'lo.sheet', args: { kind: 'inserts' }, label: 'FX' + (ni ? ni : ''), icon: null, on: ni > 0, col: 'select', tip: tr.name + "'s inserts (" + ni + '): tap for the list; a slot to remove it, move it or copy it' } }] });
+  LO.trackHeader(x, r.y + 1, w, 30, { extra: [{ id: 'lo.mx.fx', w: 30, o: { cmd: 'lo.sheet', args: { kind: 'inserts' }, label: 'FX' + (ni ? ni : ''), icon: null, on: ni > 0, col: 'select', tip: tr.name + "'s inserts" } }] });
   const y = r.y + 33, bh = 26, row = bh + 1, cw = Math.floor((w - 2) / 2), xb = x + cw + 2, eqOn = (tr.eq || {}).on !== 0;
   V.perfCell(t, 'LEVEL', x, y, cw, bh, { idp: 'lo.mx', label: 'LEVEL', col });
   V.perfCell(t, 'PAN', xb, y, cw, bh, { idp: 'lo.mx', label: 'PAN', col: 'g3' });
@@ -41,7 +41,7 @@ function master(r) {
   // SMART MIX (as on HI-RES's MIX): a tap, the engine sets the mix; then how many changes, and UNDO takes them all back
   const S = U.mix.smart, sm = S ? { cmd: 'mix.smartUndo', label: 'UNDO', icon: 'undo', col: 'plus' } : { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? null : 'smartmix', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy };
   LO.trackHeader(x, r.y + 1, w, 30, { title: 'MASTER', col: 'g3', extra: [{ id: 'lo.mx.smart', w: 80, o: sm }],
-    line: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + ' · UNDO' + (S.stub ? ' · A STAND-IN' : '') : 'LUFS ' + f1(m && m.lufsS) + ' · PEAK ' + f1(m && m.truePeak) + ' DB' });
+    line: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + ' · UNDO' + (S.stub ? ' · LEVELS ONLY' : '') : 'LUFS ' + f1(m && m.lufsS) + ' · PEAK ' + f1(m && m.truePeak) + ' DB' });
   const y = r.y + 33, bh = 26, row = bh + 1;
   LO.bar('lo.mx.master', x, y, w, bh, C.bind('song.master'), 'MASTER', 'g3');
   for (let k = 0; k < 3; ++k) LO.bar('lo.mx.ret' + k, x, y + (k + 1) * row, w, bh, C.bind('fx.ret', { k }), 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k]);

@@ -11,20 +11,20 @@ const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 const ZOOM = [[10, 10], [16, 14], [24, 22]]; // a cell: [step width, row height]
 const LENS = [1, 2, 4, 8];
 C.defs('lores', [
-  { id: 'lo.zoom', label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Smaller cells: more steps and notes at once' : 'Bigger cells: easier to hit', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
+  { id: 'lo.zoom', label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Smaller cells' : 'Bigger cells', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
   { id: 'lo.scroll', label: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'LOWER NOTES' : 'HIGHER NOTES') : (a.d < 0 ? 'EARLIER STEPS' : 'LATER STEPS'), icon: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'down' : 'up') : (a.d < 0 ? 'left' : 'right'),
     tip: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'Scroll down to lower notes' : 'Scroll up to higher notes') : (a.d < 0 ? 'Scroll to the steps before' : 'Scroll to the steps after'), gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { if (a.axis === 'y') U.lo.sy = Math.max(0, (U.lo.sy < 0 ? 0 : U.lo.sy) + a.d * 3); else U.lo.sx = Math.max(0, U.lo.sx + a.d * 8); } },
-  { id: 'lo.len', label: 'NOTE LENGTH', noIcon: 'its label', short: () => 'LEN ' + LENS[U.lo.len | 0], tip: () => 'A tap draws a note ' + LENS[U.lo.len | 0] + ' step' + (LENS[U.lo.len | 0] > 1 ? 's' : '') + ' long. Tap for longer', gen: (c, r) => ({ v: rnd(r, LENS.length) }),
+  { id: 'lo.len', label: 'NOTE LENGTH', noIcon: 'its label', short: () => 'LEN ' + LENS[U.lo.len | 0], tip: () => 'New notes are ' + LENS[U.lo.len | 0] + ' step' + (LENS[U.lo.len | 0] > 1 ? 's' : '') + ' long', gen: (c, r) => ({ v: rnd(r, LENS.length) }),
     run: (c, a) => { U.lo.len = a.v != null ? clamp(a.v, 0, LENS.length - 1) : ((U.lo.len | 0) + 1) % LENS.length; } },
   { id: 'lo.page', label: (c, a) => a.d < 0 ? 'STEPS BEFORE' : 'STEPS AFTER', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const n = Math.ceil(c.pat.len / 16); return U.lo.page + a.d >= 0 && U.lo.page + a.d < n; },
-    tip: (c, a) => (a.d < 0 ? 'The sixteen steps before' : 'The next sixteen steps') + ' (' + c.pat.len + ' in all)', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
+    tip: (c, a) => (a.d < 0 ? 'The sixteen steps before' : 'The next sixteen steps'), gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
 ]);
 
 // the pattern button: its name; a tap lists the patterns (and NEW)
 function patternButton(x, y, w, h) {
   const p = V.pattern();
-  LO.btn('lo.n.pat', x, y, w, h, { cmd: 'lo.sheet', args: { kind: 'patterns' }, label: G.fit(p.name, w - 24, 'small'), icon: 'pPattern', col: G.TRACK[U.track % 8], tip: 'Pattern ' + p.name + ', ' + p.len + ' steps: tap for the others, or a new one' });
+  LO.btn('lo.n.pat', x, y, w, h, { cmd: 'lo.sheet', args: { kind: 'patterns' }, label: G.fit(p.name, w - 24, 'small'), icon: 'pPattern', col: G.TRACK[U.track % 8], tip: 'Pattern ' + p.name + ', ' + p.len + ' steps' });
 }
 
 // ======================================================================= a drum track: pads, then the steps of the pad
@@ -59,7 +59,7 @@ function drums(r) {
     if (hit && hit.a) G.icon('accent', c[0] + c[1] - 15, y + 3, 'ink');
     K.label(id + '.n', c[0] + 4, y + 9, c[1] - 8, String(s + 1), hit ? 'ink' : 'g6', 'small');
     if (s === now) G.frame(c[0] + 1, y + 1, c[1] - 2, sh - 2, 'rec', 2);
-    K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: 'drum.hit', tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad') + ': tap to ' + (hit ? 'take the hit away' : 'put a hit there'), click: () => C.exec('drum.hit', { s, pad: U.pad }) });
+    K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: 'drum.hit', tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad'), click: () => C.exec('drum.hit', { s, pad: U.pad }) });
   }
   // the whole pattern, small: eight lanes, the page shown framed
   const y4 = y3 + 2 * (sh + 2), oh = r.y + r.h - y4 - 1, sw = w / pat.len, lh = Math.max(1, Math.floor(oh / 8));
@@ -67,7 +67,7 @@ function drums(r) {
   for (const n of pat.notes) if (n.n >= 0 && n.n < 8) G.fill(x + n.s * sw, y4 + n.n * lh, Math.max(1, sw - 1), Math.max(1, lh - (lh > 2 ? 1 : 0)), n.n === U.pad ? 'white' : col);
   G.frame(x + s0 * sw, y4, Math.min(16, pat.len - s0) * sw, oh, 'amber');
   if (now >= 0) G.fill(x + now * sw, y4, Math.max(1, sw), oh, 'rec');
-  K.region(x, y4, w, oh, { id: 'lo.n.over', tip: 'The whole pattern, every pad (the one you are on in white); the steps shown are framed' });
+  K.region(x, y4, w, oh, { id: 'lo.n.over', tip: 'The whole pattern, every pad' });
 }
 
 // ======================================================================= a pitched track: a piano roll for a finger
@@ -114,7 +114,7 @@ function roll(r) {
   // one region, the grid: a tap draws or takes away; a drag from empty draws a longer note; a drag of a note moves it
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: clamp(r0 + Math.floor((gy + gh - my) / rh), 0, rows.length - 1) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: ['note.add', 'note.remove', 'note.edit'], tip: 'The notes: tap an empty cell to draw one (LEN ' + LENS[U.lo.len | 0] + '), tap a note to take it away; drag from an empty cell for a longer note, drag a note to move it',
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: ['note.add', 'note.remove', 'note.edit'], tip: 'Tap to draw a note, tap a note to remove it',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); },
     wheel: d => C.exec('lo.scroll', { axis: 'y', d }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
     up: (mx, my, d) => {
@@ -128,7 +128,7 @@ function roll(r) {
       C.exec('note.add', { notes: [{ s: a.s, n, l: Math.min(l, pat.len - a.s) }], mono });
       if (M.liveNoteOn) { M.liveNoteOn(t, n, 100); M.liveNoteOff(t, n); }
     } });
-  K.region(kx, gy, kw, gh, { id: 'lo.n.keys', tip: 'The rows: the notes of ' + V.keyName() + ' (and any row with a note on it); the key\'s root is lit' });
+  K.region(kx, gy, kw, gh, { id: 'lo.n.keys', tip: 'The notes of ' + V.keyName() });
 }
 
 LO.add({ key: 'notes', draw(r) { if (V.drum()) drums(r); else roll(r); } });

@@ -24,11 +24,11 @@ const lo = () => U.lo;
 // PLAY is ARRANGE's PERFORM view for one track; SCENES is ARRANGE's scenes; NOTES and MIX are theirs; MORE lists the
 // rest (each a LO-RES card: a summary and its key commands, or HI-RES only for now)
 const TABS = [
-  { key: 'play', name: 'PLAY', icon: 'pPerform', hi: 'arrange', tip: 'PLAY: one track at a time, its patterns and its bars, played live (PERFORM)' },
-  { key: 'notes', name: 'NOTES', icon: 'pPattern', hi: 'notes', tip: "NOTES: the track's pattern: the steps of a drum, a piano roll for the rest" },
-  { key: 'mix', name: 'MIX', icon: 'pMix', hi: 'mix', tip: 'MIX: one strip at a time, its level, pan, EQ and sends; past the last, the master' },
-  { key: 'scenes', name: 'SCENES', icon: 'scene', hi: 'arrange', tip: 'SCENES: launch a scene with a tap; it plays from the next bar' },
-  { key: 'more', name: 'MORE', icon: 'more16', hi: null, tip: 'MORE: the other pages (SOUND, FILES, KEYS ...): a summary each, and what they do most' },
+  { key: 'play', name: 'PLAY', icon: 'pPerform', hi: 'arrange', tip: 'Play a track live' },
+  { key: 'notes', name: 'NOTES', icon: 'pPattern', hi: 'notes', tip: "Edit the track's pattern" },
+  { key: 'mix', name: 'MIX', icon: 'pMix', hi: 'mix', tip: 'Level, pan, EQ and sends, a strip at a time' },
+  { key: 'scenes', name: 'SCENES', icon: 'scene', hi: 'arrange', tip: 'Launch scenes' },
+  { key: 'more', name: 'MORE', icon: 'more16', hi: null, tip: 'The other pages' },
 ];
 LO.TABS = TABS;
 // the tab a HI-RES page is shown on
@@ -54,32 +54,32 @@ LO.cards = () => [{ key: 'keys', name: 'KEYS', icon: 'piano', own: true }, { key
 
 // ======================================================================= the commands (scope 'lores': in force in LO-RES)
 const rnd = (r, n) => Math.floor(r() * n);
-LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'The sound: cutoff, resonance, decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, the filter envelope, age'],
-  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan, send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ: low, mid, high']];
+LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance, decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, filter envelope, age'],
+  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan, send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'EQ low, mid, high']];
 C.def({ id: 'view.lores', scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
-  tip: () => U.lo.on ? 'Back to HI-RES: 1024 x 640, every page at once' : 'LO-RES: 320 x 200, the TV mode (and the phone): one thing at a time, finger-sized',
-  gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; K.say(U.lo.on ? 'LO-RES: 320 x 200' : 'HI-RES: 1024 x 640'); } });
+  tip: () => U.lo.on ? 'Switch to HI-RES' : 'Switch to LO-RES',
+  gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; } });
 C.defs('lores', [
   { id: 'lo.tab', label: (c, a) => (TABS.find(t => t.key === a.tab) || TABS[0]).name, icon: (c, a) => (TABS.find(t => t.key === a.tab) || TABS[0]).icon, on: (c, a) => lo().tab === a.tab, when: (c, a) => !!TABS.find(t => t.key === a.tab),
     tip: (c, a) => (TABS.find(t => t.key === a.tab) || TABS[0]).tip, gen: (c, r) => ({ tab: TABS[rnd(r, TABS.length)].key }), run: (c, a) => { LO.goTab(a.tab); } },
   { id: 'lo.track', label: (c, a) => a.d < 0 ? 'THE TRACK BEFORE' : 'THE NEXT TRACK', icon: (c, a) => a.d < 0 ? 'left' : 'right', keys: ['left', 'right'], keyArgs: (c, key) => ({ d: key === 'left' ? -1 : 1 }),
     when: (c, a) => ['play', 'mix'].includes(lo().tab) && !lo().sheet && (a.d === -1 || a.d === 1),
-    tip: (c, a) => lo().tab === 'mix' ? (a.d < 0 ? 'The strip before' : 'The next strip (after the last: the master)') : a.d < 0 ? 'The track before (or swipe right on its name)' : 'The next track (or swipe left on its name)',
+    tip: (c, a) => (a.d < 0 ? 'Previous ' : 'Next ') + (lo().tab === 'mix' ? 'strip' : 'track'),
     gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => LO.step(a.d) },
   { id: 'lo.set', label: 'WHICH BARS', noIcon: 'its label', short: (c, a) => (LO.SETS[a.v] || LO.SETS[0])[0], on: (c, a) => lo().set === a.v, when: (c, a) => a.v >= 0 && a.v < LO.SETS.length,
-    tip: (c, a) => 'The bars PLAY shows: ' + (LO.SETS[a.v] || LO.SETS[0])[2] + '. Tap for the next set', gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
+    tip: (c, a) => (LO.SETS[a.v] || LO.SETS[0])[2], gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
   { id: 'lo.card', label: (c, a) => a.card ? ((LO.cards().find(k => k.key === a.card) || {}).name || a.card) : 'MORE', icon: (c, a) => a.card ? (LO.cards().find(k => k.key === a.card) || {}).icon || 'more16' : 'left',
     when: (c, a) => !a.card || !!LO.cards().find(k => k.key === a.card),
     tip: (c, a) => a.card ? 'Open ' + ((LO.cards().find(k => k.key === a.card) || {}).name || a.card) : 'Back to the list of pages', gen: (c, r) => { const k = LO.cards(); return r() < 0.2 ? { card: '' } : { card: k[rnd(r, k.length)].key }; },
     run: (c, a) => { const l = lo(), k = LO.cards().find(q => q.key === a.card); l.tab = 'more'; l.card = a.card || ''; if (k && !k.own && !V.pageWhy(k.key)) V.go(k.key); l.last = U.page; } },
-  { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Info is on: tap anything to learn what it does; tap ? again to use them' : 'Info: then tap anything to learn what it does (or press and hold it)',
-    gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap anything to learn what it does. Tap ? again when you are done', id: 'lo.info' } : null; } },
+  { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Turn info off' : 'Tap a control to see what it does',
+    gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap a control to see what it does', id: 'lo.info' } : null; } },
   { id: 'lo.tipClose', label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
   { id: 'lo.sheet', label: (c, a) => ({ tracks: 'TRACKS', patterns: 'PATTERNS', presets: 'PRESETS', songs: 'OPEN A SONG', grooves: 'GROOVES', inserts: 'INSERTS', slot: 'THIS INSERT', slotTo: (a.mode === 'copy' ? 'COPY' : 'MOVE') + ' TO…', smooth: 'SMOOTH' })[a.kind] || 'A LIST', icon: (c, a) => ({ tracks: 'hand', patterns: 'pPattern', presets: 'star', songs: 'open', grooves: 'star', inserts: 'link', slot: 'link', slotTo: a.mode === 'copy' ? 'dup' : 'hand', smooth: 'stairs' })[a.kind] || 'more16',
-    when: (c, a) => !!SHEETS[a.kind], tip: (c, a) => ({ tracks: 'Choose a track (or add one)', patterns: "The track's patterns: choose one, or a new one", presets: 'Load a preset into the track', songs: 'Open a song: the demo, or one you saved', grooves: 'Load a groove into the pattern', inserts: "The strip's inserts: tap one to remove it, move it or copy it", slot: 'This insert: remove it, move it or copy it', slotTo: (a.mode === 'copy' ? 'Copy' : 'Move') + ' the insert: to which slot or strip', smooth: 'SMOOTH: how long a move of a bar takes to arrive' })[a.kind] || 'A list',
+    when: (c, a) => !!SHEETS[a.kind], tip: (c, a) => ({ tracks: 'Choose a track', patterns: 'Choose a pattern', presets: 'Load a preset into the track', songs: 'Open a song', grooves: 'Load a groove into the pattern', inserts: "The strip's inserts", slot: 'Remove, move or copy this insert', slotTo: (a.mode === 'copy' ? 'Copy' : 'Move') + ' the insert to a slot', smooth: 'How long a move takes to arrive' })[a.kind] || 'A list',
     gen: (c, r) => { const kind = Object.keys(SHEETS)[rnd(r, Object.keys(SHEETS).length)]; return Object.assign({ kind }, /^slot/.test(kind) ? { slot: rnd(r, 3), mode: r() < 0.5 ? 'move' : 'copy' } : {}); }, run: (c, a) => { lo().sheet = Object.assign({}, a, { scroll: 0 }); } },
   { id: 'lo.sheetClose', label: 'CLOSE THE LIST', icon: 'del', when: () => !!lo().sheet, tip: 'Close the list', gen: () => ({}), run: () => { lo().sheet = null; } },
-  { id: 'lo.sheetScroll', label: 'SCROLL THE LIST', icon: (c, a) => a.d < 0 ? 'up' : 'down', when: () => !!lo().sheet, tip: (c, a) => a.d < 0 ? 'Up the list' : 'Down the list', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }),
+  { id: 'lo.sheetScroll', label: 'SCROLL THE LIST', icon: (c, a) => a.d < 0 ? 'up' : 'down', when: () => !!lo().sheet, tip: (c, a) => a.d < 0 ? 'Scroll up' : 'Scroll down', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { const s = lo().sheet; s.scroll = Math.max(0, s.scroll + a.d * 8); } },
 ]);
 // next and previous: a track (PLAY), a strip (MIX: past the last track, the master)
@@ -103,7 +103,7 @@ LO.num = (id, x, y, w, h, o) => {
   if (o.label) K.label(id + '.l', x + 3, y + 6, w - 6, o.label, act ? 'white' : 'g5', 'small');
   K.label(id + '.v', x + 3, y + h / 2 + (o.label ? 3 : 0), w - 6, o.fmt ? o.fmt(v) : String(v), act ? 'white' : 'ink', 'title', 'center');
   const step = o.step || 1, set = nv => { nv = clamp(Math.round(nv / step) * step, o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y, w, h, { id, cursor: 'ns', kind: 'field', cmd: o.cmd, tip: o.tip + '. Drag up or down; double-tap resets',
+  return K.region(x, y, w, h, { id, cursor: 'ns', kind: 'field', cmd: o.cmd, tip: o.tip,
     move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * Math.max(step, (o.max - o.min) / 100); const k = Math.trunc(d.acc / step); if (k) { d.acc -= k * step; set(o.get() + k * step); } },
     wheel: dd => set(o.get() + dd * step), dbl: o.def != null ? () => set(o.def) : null });
 };
@@ -123,7 +123,7 @@ function transport() {
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
   K.label('lo.t.pos', lx + 3, y + 8, 50, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.label('lo.t.state', lx + 3, y + 19, 50, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.region(lx, y, 62, h, { id: 'lo.t.posr', tip: 'Where the song is (bar and beat) and what plays: ' + st.state });
+  K.region(lx, y, 62, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   const ix = W - 2 - 30;
@@ -207,7 +207,7 @@ function sheet() {
       wheel: d => { s.scroll = clamp(s.scroll - d * per, 0, maxS); },
       click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say('Not here'); return; } lo().sheet = null; C.exec(it.cmd, it.args || {}); } });
   }
-  if (!n) K.label('lo.sh.none', 8, y0 + 44, w - 16, 'NOTHING HERE YET', 'g9', 'small');
+  if (!n) K.label('lo.sh.none', 8, y0 + 44, w - 16, 'EMPTY', 'g9', 'small');
 }
 
 // ======================================================================= what a thing does: a long press, or ? then a tap
