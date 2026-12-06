@@ -1207,6 +1207,8 @@ function produceSong(out, g) {
     { glue, tape, arbiter: k.dance ? 60 : k.amb ? 35 : 50 });
 }
 B.produceSong = produceSong;
+// B.smartMix(song): set by whoever has the engine's SMART MIX (s88-smartmix); BUILD and a path call it last
+B.smartMix = B.smartMix || null;
 
 // the band's source kept with the song, so a member can be added later
 // THE LIFT: now and then a pop song's last chorus goes up a step (or a half step) and stays there to the end
@@ -1419,6 +1421,7 @@ B.build = (song, o) => {
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
   produceSong(out, g);
+  if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
   return out;
 };
 
@@ -1597,6 +1600,7 @@ B.buildPath = (song, o) => {
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
   produceSong(out, g0);
+  if (typeof B.smartMix === 'function') B.smartMix(out);
   return out;
 };
 
