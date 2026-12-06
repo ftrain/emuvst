@@ -98,7 +98,7 @@ T.del = (ed, back, unit = 'char', lines) => {
   else to = back ? T.prev(v, c) : T.next(v, c);
   return T.erase(ed, c, to, unit === 'char' ? 'del' : 'delw');
 };
-T.moveTo = (ed, i, extend, keepGoal) => {
+T.goTo = (ed, i, extend, keepGoal) => {
   ed.caret = Math.max(0, Math.min(ed.value.length, i));
   if (!extend) ed.anchor = ed.caret;
   ed.kind = 'move'; if (!keepGoal) ed.goal = null;
@@ -152,8 +152,8 @@ T.vertical = (ed, n, lines, cw, extend) => {
   const v = ed.value, k = T.lineOf(lines, ed.caret);
   if (ed.goal == null) ed.goal = T.xOf(v, lines[k], ed.caret, cw);
   const to = k + n;
-  if (to < 0) return T.moveTo(ed, 0, extend, true);
-  if (to >= lines.length) return T.moveTo(ed, v.length, extend, true);
-  T.moveTo(ed, T.hitLine(v, lines[to], ed.goal, cw), extend, true);
+  if (to < 0) return T.goTo(ed, 0, extend, true);
+  if (to >= lines.length) return T.goTo(ed, v.length, extend, true);
+  T.goTo(ed, T.hitLine(v, lines[to], ed.goal, cw), extend, true);
 };
 })();

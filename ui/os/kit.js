@@ -511,7 +511,7 @@ K.textDown = (eid, o, multi, hitAt, mx, my, e = {}) => {
   const ed = K.edit, i = hitAt(mx, my), now = K.now(), cl = ed.clicks;
   const n = cl && now - cl.t < 450 && Math.abs(mx - cl.x) < 5 && Math.abs(my - cl.y) < 5 ? cl.n % 3 + 1 : 1;
   ed.clicks = { n, t: now, x: mx, y: my }; ed.t = now; ed.gran = n;
-  if (n === 1) { TX.moveTo(ed, i, !!e.shiftKey); ed.from = [ed.anchor, ed.anchor]; }
+  if (n === 1) { TX.goTo(ed, i, !!e.shiftKey); ed.from = [ed.anchor, ed.anchor]; }
   else { const [a, b] = n === 2 ? TX.wordAt(ed.value, i) : ed.multi ? TX.paraAt(ed.value, i) : [0, ed.value.length]; TX.select(ed, a, b); ed.from = [a, b]; }
 };
 // a drag from that press: the selection from where it began to here (a word or a line at a time after a double or a
@@ -561,8 +561,8 @@ K.editCmd = (name, ed = K.edit) => {
   else if (name === 'paste') K.clip.read(s => { if (K.edit === ed && s) { TX.insert(ed, s, 'paste'); ed.t = K.now(); } });
   else if (name === 'undo') TX.undo(ed);
   else if (name === 'redo') TX.redo(ed);
-  else if (name === 'left') TX.moveTo(ed, a < b ? a : TX.prev(ed.value, ed.caret), false);
-  else if (name === 'right') TX.moveTo(ed, a < b ? b : TX.next(ed.value, ed.caret), false);
+  else if (name === 'left') TX.goTo(ed, a < b ? a : TX.prev(ed.value, ed.caret), false);
+  else if (name === 'right') TX.goTo(ed, a < b ? b : TX.next(ed.value, ed.caret), false);
   else return false;
   return true;
 };
@@ -581,14 +581,14 @@ K.editKey = (ed, e) => {
     case 'Tab': K.tabField(sh); return true;
     case 'Backspace': TX.del(ed, true, cmd ? 'line' : alt ? 'word' : 'char', lines()); return true;
     case 'Delete': TX.del(ed, false, cmd ? 'line' : alt ? 'word' : 'char', lines()); return true;
-    case 'ArrowLeft': TX.moveTo(ed, cmd ? line().s : alt ? TX.wordLeft(v, ed.caret) : sel && !sh ? a : TX.prev(v, ed.caret), sh); return true;
-    case 'ArrowRight': TX.moveTo(ed, cmd ? line().end : alt ? TX.wordRight(v, ed.caret) : sel && !sh ? b : TX.next(v, ed.caret), sh); return true;
-    case 'ArrowUp': if (cmd || !ed.multi) TX.moveTo(ed, 0, sh); else TX.vertical(ed, -1, lines(), cw, sh); return true;
-    case 'ArrowDown': if (cmd || !ed.multi) TX.moveTo(ed, v.length, sh); else TX.vertical(ed, 1, lines(), cw, sh); return true;
-    case 'PageUp': if (ed.multi) TX.vertical(ed, -(ed.vis || 4), lines(), cw, sh); else TX.moveTo(ed, 0, sh); return true;
-    case 'PageDown': if (ed.multi) TX.vertical(ed, ed.vis || 4, lines(), cw, sh); else TX.moveTo(ed, v.length, sh); return true;
-    case 'Home': TX.moveTo(ed, cmd || !ed.multi ? 0 : line().s, sh); return true;
-    case 'End': TX.moveTo(ed, cmd || !ed.multi ? v.length : line().end, sh); return true;
+    case 'ArrowLeft': TX.goTo(ed, cmd ? line().s : alt ? TX.wordLeft(v, ed.caret) : sel && !sh ? a : TX.prev(v, ed.caret), sh); return true;
+    case 'ArrowRight': TX.goTo(ed, cmd ? line().end : alt ? TX.wordRight(v, ed.caret) : sel && !sh ? b : TX.next(v, ed.caret), sh); return true;
+    case 'ArrowUp': if (cmd || !ed.multi) TX.goTo(ed, 0, sh); else TX.vertical(ed, -1, lines(), cw, sh); return true;
+    case 'ArrowDown': if (cmd || !ed.multi) TX.goTo(ed, v.length, sh); else TX.vertical(ed, 1, lines(), cw, sh); return true;
+    case 'PageUp': if (ed.multi) TX.vertical(ed, -(ed.vis || 4), lines(), cw, sh); else TX.goTo(ed, 0, sh); return true;
+    case 'PageDown': if (ed.multi) TX.vertical(ed, ed.vis || 4, lines(), cw, sh); else TX.goTo(ed, v.length, sh); return true;
+    case 'Home': TX.goTo(ed, cmd || !ed.multi ? 0 : line().s, sh); return true;
+    case 'End': TX.goTo(ed, cmd || !ed.multi ? v.length : line().end, sh); return true;
     default: break;
   }
   if (cmd) {
