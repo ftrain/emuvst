@@ -405,7 +405,7 @@ module.exports = (H, assert) => {
     H.page('perform'); assert.strictEqual(U.page, 'arrange'); assert.strictEqual(U.arrange.view, 1, '#perform is ARRANGE in its PERFORM view');
     const n = M.song.tracks.length;
     for (let t = 0; t < n; ++t) assert(H.hit('pf.CUTOFF.' + t) && H.hit('pf.mute' + t) && H.hit('pf.pat' + t), 'row ' + t + ': its header and bars');
-    assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('pf.scene0') && H.hit('pf.addscene'), 'the scenes, to launch');
+    assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('song.scmenu') && H.hit('song.scadd') && !H.hit('pf.scene0'), 'the scenes: from the SCENES row, no tiles');
     C.exec('perform.set', { v: 2 }); H.frames(1); assert(H.hit('pf.EQHI.0') && !H.hit('pf.CUTOFF.0'), 'the EQ set'); C.exec('perform.set', { v: 3 }); H.frames(1);
     assert(H.hit('pf.slideR'), 'ALL slides'); C.exec('perform.slide', { by: 1 }); H.frames(1); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); C.exec('perform.set', { v: 0 });
     C.exec('perform.expand', { t: 1 }); H.frames(1);

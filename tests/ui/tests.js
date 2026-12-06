@@ -92,10 +92,9 @@ module.exports = (H, assert) => {
     const h = H.hit('trk.1'); H.dbl(...H.center(h)); assert(K.dialog, 'rename dialog');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('WOBBLE'); H.key('Enter');
     assert.strictEqual(M.song.tracks[1].name, 'WOBBLE');
-    U.perform.scenePage = 0; H.page('perform'); H.move(...H.center(H.hit('pf.scene0'))); H.frames(1);
-    H.clickId('pf.scren0'); assert(K.dialog, 'scene rename dialog');
+    U.arrange.scroll = 0; H.page('perform'); const sc = H.hit('song.scenes'), sx = sc.x + 4; H.dbl(sx, sc.y + sc.h / 2); assert(K.dialog, 'scene rename dialog (a double-click on its section)');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('DROP'); H.key('Enter');
-    assert.strictEqual(M.song.scenes[0].name, 'DROP');
+    const k0 = M.song.scenes.findIndex(x => x.name === 'DROP'); assert(k0 >= 0, 'renamed: ' + M.song.scenes.map(x => x.name)); assert.strictEqual(M.song.sections.length && M.song.scenes[k0].id, M.song.sections[0].scene, 'the first section\'s scene');
     H.page('sound'); H.clickId('snd.name'); for (let i = 0; i < 20; ++i) H.key('Backspace'); H.type('GLASS'); H.key('Enter');
     assert.strictEqual(V.patch().name, 'GLASS');
     assert(!JSON.stringify(H.calls).includes('prompt'), 'no window.prompt');
@@ -192,7 +191,7 @@ module.exports = (H, assert) => {
     V.go('files'); U.files.tab = 1; U.files.songs = null; H.frames(2); await H.tick(3); H.frames(2);
     const disk = K.hits.find(h => /^fl\.disk\d/.test(h.id) && h.tip.includes('BOXED')); assert(disk, 'the disk is in the box');
     H.click(...H.center(disk)); assert(K.dialog, 'asks first');
-    H.clickId('dlg.b1'); await new Promise(r => setTimeout(r, 80)); H.frames(1);
+    H.clickId('dlg.b1'); assert(await H.until(() => M.song.bpm === JSON.parse(before).bpm), 'it opened'); H.frames(1);
     const o = JSON.parse(json()), b = JSON.parse(before); assert.strictEqual(o.bpm, b.bpm); assert.strictEqual(o.name, 'BOXED');
   };
 
@@ -244,20 +243,29 @@ module.exports = (H, assert) => {
     V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), lanes0, 'one undo puts the lanes back');
     C.exec('perform.record'); C.exec('perform.play', { v: 0 });
   };
-  T['scenes: clicking a tile launches it once and the music keeps playing'] = async () => {
-    const c0 = H.calls.length; U.perform.scenePage = 0; H.page('perform'); C.exec('transport.loop'); await H.tick(3); H.frames(2);
+  T['scenes: on PERFORM a click on a section launches its scene once (the music keeps playing); every scene from the SCENES menu'] = async () => {
+    H.wait(500); U.arrange.follow = 0; U.arrange.scroll = 0; const c0 = H.calls.length; H.page('perform'); C.exec('transport.loop'); await H.tick(3); H.frames(2); // (follow off: the view stays where the test clicks)
     assert(M.transport.playing, 'playing');
-    const per = K.hits.filter(h => /^pf\.scene\d+$/.test(h.id)).length;
-    for (let k = 0; k < Math.min(per, 4); ++k) {
-      const n = H.calls.length; H.clickId('pf.scene' + k); await H.tick(2); H.frames(1);
-      assert(M.transport.playing, 'still playing after scene ' + k);
-      assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [k], 'launched once');
+    const row = H.hit('song.scenes'), bw = 16 * [8, 16, 32][U.arrange.zoom] / 16; let bar = 0;
+    for (let k = 0; k < Math.min(M.song.sections.length, 3); ++k) {
+      const x = row.x + (bar + 0.5) * [8, 16, 32][U.arrange.zoom]; bar += M.song.sections[k].bars * (M.song.sections[k].repeat || 1); if (x > row.x + row.w - 4) break;
+      const want = M.song.scenes.findIndex(q => q.id === M.song.sections[k].scene);
+      H.wait(500); const n = H.calls.length; H.click(x, row.y + row.h / 2); await H.tick(2); H.frames(1); // (apart: not a double-click)
+      assert(M.transport.playing, 'still playing after section ' + k);
+      assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [want], 'launched once: scene ' + want);
     }
+    void bw;
     assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
-    const n = M.song.scenes.length; H.clickId('pf.addscene'); assert.strictEqual(M.song.scenes.length, n + 1, 'the + tile adds a scene');
-    U.perform.scenePage = 0; H.page('perform');
-    const tip = H.hit('pf.scene0').tip; assert(/: /.test(tip), 'the tile says what it does: ' + tip);
-    C.exec('transport.stop'); await H.tick(2);
+    // scenes not in the song (RIVER's PART A..F) launch from the SCENES menu; + SCENE keeps what plays
+    const placed = new Set(M.song.sections.map(x => x.scene)), lone = M.song.scenes.findIndex(q => !placed.has(q.id));
+    H.clickId('song.scmenu'); assert(K.menu, 'the SCENES menu'); const items = K.hits.filter(h => h.menuItem != null); assert.strictEqual(items.length, M.song.scenes.length, 'every scene in it');
+    if (lone >= 0) { const n = H.calls.length; H.click(...H.center(items[lone])); await H.tick(2); assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [lone], 'a scene not in the song, launched'); }
+    K.menu = null; const ns = M.song.sections.length; C.exec('section.append', { i: Math.max(0, lone) }); assert.strictEqual(M.song.sections.length, ns + 1, 'added to the song'); V.undo();
+    const n = M.song.scenes.length; H.clickId('song.scadd'); assert.strictEqual(M.song.scenes.length, n + 1, '+ SCENE adds a scene');
+    // right-click a section: its menu
+    H.page('perform'); const r2 = H.hit('song.scenes'); H.down(r2.x + 4, r2.y + 10, { button: 2 }); H.up(r2.x + 4, r2.y + 10, { button: 2 }); H.frames(1); assert(K.menu && K.menu.id === 'song.secmenu', 'a section\'s menu'); K.menu = null;
+    assert(!H.hit('pf.scene0'), 'no scene tiles any more');
+    C.exec('transport.stop'); await H.tick(2); U.arrange.follow = 1;
   };
 
   // ------------------------------------------------------------------ tracks: 1 to 16
@@ -349,8 +357,8 @@ module.exports = (H, assert) => {
     const cubeSet = M.song.tables[n]; assert(cubeSet && cubeSet.dims.join() === '2,2,2' && cubeSet.frames.length === 8, 'a 2x2x2 cube');
     assert.strictEqual(opNow().table, cubeSet.name, 'the operator plays it'); H.page('table');
     for (const id of ['tb.pos', 'tb.posY', 'tb.posZ']) assert(H.hit(id), 'X Y Z: ' + id);
-    const oo = opNow(); oo.pos = 64; oo.posY = 64; oo.posZ = 64; oo.morph = { on: 0, from: 0, stages: [], loop: 0 }; H.page('table');
-    const cb = H.hit('tb.cube'), ws = H.texts.filter(t => /^\d+%$/.test(t.s) && t.x >= cb.x && t.x <= cb.x + cb.w && t.y >= cb.y && t.y <= cb.y + cb.h); assert.strictEqual(ws.length, 8, 'eight weights at the centre: ' + ws.map(t => t.s));
+    const oo = opNow(); oo.pos = 64; oo.posY = 64; oo.posZ = 64; oo.morph = { on: 0, from: 0, stages: [], loop: 0 }; H.statusPatch = { tablePos: null }; H.page('table'); // (where the patch puts it, not the fake engine's moving point)
+    const cb = H.hit('tb.cube'), ws = H.texts.filter(t => /^\d+%$/.test(t.s) && t.x >= cb.x && t.x <= cb.x + cb.w && t.y >= cb.y && t.y <= cb.y + cb.h); assert.strictEqual(ws.length, 8, 'eight weights at the centre: ' + ws.map(t => t.s)); H.statusPatch = null; H.frames(1);
     const r0 = Object.assign({}, U.table.rot), c = H.hit('tb.cube');
     H.drag(c.x + c.w / 2, c.y + c.h / 2, c.x + c.w / 2 + 80, c.y + c.h / 2 + 30);
     assert(U.table.rot.yaw !== r0.yaw && U.table.rot.pitch !== r0.pitch, 'it turned');

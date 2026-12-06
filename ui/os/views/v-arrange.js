@@ -43,6 +43,15 @@ C.defs('arrange', [
     tip: (c, a) => (a.p === -1 ? 'Rest' : 'Play ' + ((c.s.tracks[a.t] || {}).patterns || [])[a.p].name) + (a.alone ? ' here alone (a new scene for this section)' : ' in ' + sceneName(c.s, a.k) + ' (its ghosts too)'),
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, p: rnd(r, c.s.tracks[t].patterns.length + 1) - 1, alone: r() < 0.3 }); },
     run: (c, a) => E.setCell(c.s, a.k, a.t, a.p, !!a.alone) },
+  // the scenes, from the SCENES row: every scene (placed in the song or not) to launch or to add as a section; a
+  // section's menu (right-click): launch, rename, colour, ghost, unlink, remove, delete its scene
+  { id: 'menu.scenes', label: 'SCENES', icon: 'scene', tip: 'Every scene, placed in the song or not: launch one (playing: from the next bar)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.toSong', label: 'TO THE SONG', short: 'ADD', icon: 'plus', tip: 'Add a scene to the end of the song, as a section of four bars', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'section.append', label: 'ADD TO THE SONG', icon: 'plus', when: (c, a) => !!c.s.scenes[a.i] && c.s.sections.length < 512, tip: (c, a) => 'Scene ' + ((c.s.scenes[a.i] || {}).name || '') + ' at the end of the song, for four bars',
+    gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { U.arrange.at = c.s.sections.length; return E.addSection(c.s, c.s.sections.length, c.s.scenes[a.i].id, 4); } },
+  { id: 'scene.color', label: 'ANOTHER COLOUR', icon: 'fill', when: (c, a) => !!c.s.scenes[a.i], tip: 'The scene in the next colour', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null,
+    run: (c, a) => { const cols = G.TRACK, now = cols.indexOf(c.s.scenes[a.i].color); return [O.set(['scenes', a.i, 'color'], cols[(now + 1 + cols.length) % cols.length])]; } },
+  { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Right-click a section: launch it, rename or colour its scene, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'The pattern this track plays in this section (option: a new scene for it alone)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
 ]);
 
@@ -93,7 +102,11 @@ function draw(r) {
   // ---- the scene lane: the sections
   const sy = y, sh = 30, starts = []; { let b = 0; s.sections.forEach((x, k) => { starts.push(b); b += x.bars * (x.repeat || 1); }); }
   G.fill(c.x + 6, sy, c.w - 12, sh, 'g3');
-  G.icon('scene', c.x + 10, sy + 9, 'amber', 'amber'); K.label('song.scl', c.x + 26, sy + 15, labW - 24, 'SCENES', 'white', 'small');
+  // its header: every scene (placed or not) to launch, to add to the song, and + SCENE (what plays now, kept)
+  const sceneItems = cmd => s.scenes.map((sc, i) => ({ cmd, args: { i }, label: sc.name, icon: 'scene', hint: s.sections.some(x => x.scene === sc.id) ? '' : 'NOT IN SONG' }));
+  K.menuButton('song.scmenu', c.x + 10, sy + 6, 84, 18, { cmd: 'menu.scenes', font: 'small', menuW: 200, items: () => sceneItems('scene.launch') });
+  K.menuButton('song.sctosong', c.x + 98, sy + 6, 40, 18, { cmd: 'menu.toSong', font: 'small', icon: null, menuW: 200, items: () => sceneItems('section.append') });
+  K.button('song.scadd', c.x + 142, sy + 6, 22, 18, { cmd: 'scene.capture', label: '', face: 'plus' });
   G.clip(gx, sy, gw, sh);
   s.sections.forEach((x, k) => {
     const sc = E.sceneOf(s, k) || {}, xx = bx(starts[k]) + 1, ww = x.bars * (x.repeat || 1) * bw - 2, ghost = E.isGhost(s, k), sel = k === at, col = sc.color && G.C[sc.color] ? sc.color : 'select';
@@ -107,9 +120,13 @@ function draw(r) {
   });
   G.unclip();
   const secAt = mx => { const b = (mx - gx) / bw + b0; for (let k = 0; k < s.sections.length; ++k) if (b >= starts[k] && b < starts[k] + s.sections[k].bars * (s.sections[k].repeat || 1)) return k; return -1; };
-  K.region(gx, sy, gw, sh, { id: 'song.scenes', cursor: 'hand', cmds: ['section.select', 'section.move', 'section.bars', 'section.launch', 'scene.rename', 'arrange.scroll'],
-    tip: 'The scene lane: click a section to choose it, drag it to move it, drag its right edge to stretch it, double-click to rename its scene. Left and right scroll the song',
-    down: mx => { const k = secAt(mx), d = K.drag; if (k < 0) return; C.exec('section.select', { k }); d.sec = k; const end = bx(starts[k] + s.sections[k].bars); d.mode = mx > end - 6 ? 'stretch' : 'move'; d.bars0 = s.sections[k].bars; d.h.cursorDrag = d.mode === 'stretch' ? 'ew' : 'hand'; },
+  const secMenu = (k, mx, my) => { const i = E.sceneIndex(s, s.sections[k].scene), items = [{ cmd: 'section.launch', args: { k } }, { cmd: 'scene.rename', args: { i } }, { cmd: 'scene.color', args: { i } }, { cmd: 'section.ghost', args: { k } }, { cmd: 'section.unlink', args: { k } }, { cmd: 'section.remove', args: { k } }, { cmd: 'scene.delete', args: { i } }];
+    C.exec('section.select', { k }); C.exec('menu.section', { open: () => K.openMenu('song.secmenu', mx, my + 4, 200, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, j => C.exec(items[j].cmd, items[j].args), null, 'menu.section') }); };
+  K.region(gx, sy, gw, sh, { id: 'song.scenes', cursor: 'hand', cmds: ['section.select', 'section.move', 'section.bars', 'section.launch', 'scene.rename', 'menu.section', 'arrange.scroll'],
+    tip: perf ? 'The scenes: click a section to launch its scene (playing: from the next bar), double-click to rename it, right-click for more. Left and right scroll the song'
+      : 'The scene lane: click a section to choose it, drag it to move it, drag its right edge to stretch it, double-click to rename its scene, right-click for more. Left and right scroll the song',
+    up: (mx, my, d) => { if (perf && d && !d.moved && d.sec != null && d.mode === 'move') C.exec('section.launch', { k: d.sec }); },
+    down: (mx, my, e) => { const k = secAt(mx), d = K.drag; if (k < 0) return; if (e && e.button === 2) { K.drag = null; secMenu(k, mx, my); return; } C.exec('section.select', { k }); d.sec = k; const end = bx(starts[k] + s.sections[k].bars); d.mode = mx > end - 6 ? 'stretch' : 'move'; d.bars0 = s.sections[k].bars; d.h.cursorDrag = d.mode === 'stretch' ? 'ew' : 'hand'; },
     move: mx => { const d = K.drag; if (d.sec == null || !d.moved) return; const merge = { merge: 'drag:' + d.t0 };
       if (d.mode === 'stretch') C.exec('section.bars', { k: d.sec, bars: d.bars0 + Math.round((mx - d.x0) / bw) }, merge);
       else { const k = secAt(mx); if (k >= 0 && k !== d.sec) { C.exec('section.move', { k: d.sec, to: k }, merge); d.sec = k; } } },
@@ -124,8 +141,8 @@ function draw(r) {
   }
   // ---- the tracks: names (or, in PERFORM, a header and the bars) on the left, never under a cell; the cells derived
   // from the sections' scenes. A PERFORM row opened to all its controls is taller
-  const n = s.tracks.length, scH = perf ? 46 : 0, avail = c.y + c.h - y - 4 - scH, extra = perf && U.perform.open >= 0 && U.perform.open < n ? V.perfRowH(U.perform.open, 0) : 0;
-  const rowH = perf ? Math.max(18, Math.min(30, Math.floor((avail - extra) / n))) : Math.max(16, Math.min(40, Math.floor(avail / n)));
+  const n = s.tracks.length, scH = 0, avail = c.y + c.h - y - 4 - scH, extra = perf && U.perform.open >= 0 && U.perform.open < n ? V.perfRowH(U.perform.open, 0) : 0;
+  const rowH = perf ? Math.max(18, Math.min(40, Math.floor((avail - extra) / n))) : Math.max(16, Math.min(40, Math.floor(avail / n)));
   const rowHs = s.tracks.map((t, ti) => perf ? V.perfRowH(ti, rowH) : rowH), rowYs = []; { let yy = y; rowHs.forEach(h => { rowYs.push(yy); yy += h; }); }
   const gridH = rowHs.reduce((a, b) => a + b, 0), rowAt = my => { for (let ti = 0; ti < n; ++ti) if (my < rowYs[ti] + rowHs[ti]) return ti; return n - 1; };
   G.well(gx, y, gw, gridH, 'well');
@@ -180,6 +197,5 @@ function draw(r) {
     },
     wheel: (d, sh) => { if (K.mouse.meta) return C.exec('arrange.zoom', { d }); vwheel(d, sh); }, hwheel });
   void zwheel;
-  if (perf) V.perfScenes(c.x + 6, y + gridH + 4, c.w - 12, c.y + c.h - (y + gridH + 4) - 2);
 }
 })();

@@ -5,7 +5,7 @@
 // a bar, two bars, four bars); with RECORD on it is written into the playing pattern as a lane (ONCE, LOOP or
 // PING-PONG). The panel beside ARRANGE in both views: RECORD and how gestures play, SMOOTH, the master's bars and the
 // REMIX. A track's row in the PERFORM view: its header (name, mute, solo, pattern, FOLLOW) and its bars (the SET).
-// The scenes, as tiles to launch. The STELLATE 88 has no knobs: values are bar-sliders (and faders in the master).
+// The scenes launch from ARRANGE's SCENES row. The STELLATE 88 has no knobs: values are bar-sliders (and faders in the master).
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
@@ -192,7 +192,6 @@ C.defs('arrange', [
   { id: 'scene.rename', label: 'RENAME A SCENE', icon: 'rename', when: (c, a) => !!c.s.scenes[a.i], tip: 'Rename this scene', prompt: { title: 'RENAME SCENE', text: "The scene's name:", value: (c, a) => c.s.scenes[a.i].name, max: 10 },
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length), value: 'S' + rnd(r, 99) } : null, run: (c, a) => [O.set(['scenes', a.i, 'name'], String(a.value).slice(0, 10))] },
   { id: 'scene.delete', label: 'DELETE A SCENE', icon: 'trash', when: (c, a) => !!c.s.scenes[a.i] && c.s.scenes.length > 1, tip: 'Delete this scene (undo brings it back)', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => E.deleteScene(c.s, a.i) },
-  { id: 'scenes.page', label: 'MORE SCENES', icon: (c, a) => a.d < 0 ? 'up' : 'down', tip: (c, a) => a.d < 0 ? 'Earlier scenes' : 'More scenes', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.perform.scenePage = Math.max(0, U.perform.scenePage + a.d); } },
 ]);
 
 // ======================================================================= a bar-slider (the PERFORM cell)
@@ -297,37 +296,4 @@ function remix(x, y, w, h) {
   if (yy + 16 <= y + h + 4) { K.field('pf.rxseed', x, yy, w - 24, 16, Object.assign(C.bind('remix.seed'), { label: 'SEED', min: 1, max: 999, def: 1 })); K.button('pf.rxdice', x + w - 20, yy, 20, 16, { cmd: 'remix.dice', label: '' }); }
 }
 
-// ======================================================================= the scenes, as tiles to launch (PERFORM view)
-V.perfScenes = (x, y, w, h) => {
-  const s = M.song, n = s.tracks.length, rows = h >= 90 ? 2 : 1;
-  G.fill(x, y, w, 1, 'g6');
-  K.label('pf.sc', x, y + 10, 64, 'SCENES', 'g3', 'small');
-  const plusW = 76, gap = 4, ty = y + 4, th = (h - 6 - gap * (rows - 1)) / rows, area = w - 66 - plusW - gap;
-  const cols = Math.max(1, Math.floor((area + gap) / (96 + gap))), tw = (area - (cols - 1) * gap) / cols, per = cols * rows;
-  const pages = Math.max(1, Math.ceil(s.scenes.length / per)); U.perform.scenePage = K.clamp(U.perform.scenePage || 0, 0, pages - 1);
-  const first = U.perform.scenePage * per;
-  if (pages > 1) {
-    K.button('pf.scup', x, y + 18, 28, Math.min(18, h - 20), { cmd: 'scenes.page', args: { d: -1 }, label: '', disabled: U.perform.scenePage === 0 });
-    K.button('pf.scdn', x + 31, y + 18, 28, Math.min(18, h - 20), { cmd: 'scenes.page', args: { d: 1 }, label: '', disabled: U.perform.scenePage >= pages - 1 });
-  }
-  s.scenes.slice(first, first + per).forEach((sc, j) => {
-    const k = first + j, tx = x + 66 + (j % cols) * (tw + gap), tyk = ty + Math.floor(j / cols) * (th + gap);
-    const on = s.curScene === k, hv = K.isHover('pf.scene' + k), col = sc.color && G.C[sc.color] ? sc.color : 'select';
-    K.bevel3(tx, tyk, tw, th, false, on ? col : hv ? 'g13' : 'g12');
-    K.elide('pf.scn' + k, tx + 5, tyk + 8, tw - (on || hv ? 46 : 10), sc.name, on ? 'white' : 'ink', 'small');
-    const mw = (tw - 10) / n, my = tyk + 15, mh = th - 19;
-    if (mh >= 2) for (let t = 0; t < n; ++t) G.fill(tx + 5 + t * mw, my, Math.max(1, mw - 1), mh, sc.pats[t] >= 0 ? G.TRACK[t % 8] : 'g8');
-    K.region(tx, tyk, tw, th, { id: 'pf.scene' + k, cursor: 'finger', cmd: 'scene.launch', tip: C.tipOf('scene.launch', { i: k }), click: () => C.exec('scene.launch', { i: k }), wheel: d => C.exec('scenes.page', { d: -d }) });
-    if (on || hv) {
-      K.button('pf.scren' + k, tx + tw - 20, tyk + 2, 17, 12, { cmd: 'scene.rename', args: { i: k }, label: '', flat: true });
-      K.button('pf.scdel' + k, tx + tw - 39, tyk + 2, 17, 12, { cmd: 'scene.delete', args: { i: k }, label: '', flat: true });
-    }
-  });
-  const tx = x + w - plusW, th2 = h - 6, hv = K.isHover('pf.addscene');
-  K.bevel3(tx, ty, plusW, th2, K.isDrag('pf.addscene'), hv ? 'plus' : 'plusDk');
-  G.icon('plus', tx + 6, ty + th2 / 2 - 6, 'white', 'white', 12);
-  K.label('pf.addl', tx + 20, ty + th2 / 2, plusW - 24, 'SCENE', 'white', 'small');
-  K.region(tx, ty, plusW, th2, { id: 'pf.addscene', cursor: 'finger', cmd: 'scene.capture', tip: C.tipOf('scene.capture'),
-    click: () => { C.exec('scene.capture'); U.perform.scenePage = Math.floor((M.song.scenes.length - 1) / per); } });
-};
 })();

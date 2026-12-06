@@ -17,7 +17,7 @@ const SHAPE = {
   opMore: [0, 0, 0, 0], // SOUND: which operator cards are turned over to MORE
   sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
   mix: { insertTrack: -1, slot: 0, scroll: 0 },
-  perform: { held: {}, targets: {}, scenePage: 0, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
+  perform: { held: {}, targets: {}, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
   band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null, list: 0, sort: 'FAMILY', desc: 0, view: { cx: 0.5, cy: 0.5, z: 1 }, tool: 0, q: '', path: [], addRole: 0, addTrack: -1 },
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
