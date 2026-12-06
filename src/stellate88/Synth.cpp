@@ -56,6 +56,15 @@ inline void envStep(OpState& s, const Env& e, int n, float leak, double sr) {
 }
 
 const double DAC_RATES[4] = { 0, 32000, 22050, 11025 };
+// LAW COMPAND: the word holds mu-law (mu 255, as the telephone's and the Emulator II's 8-bit words): fine steps
+// near zero, coarse ones near full scale, so a quiet tail keeps its detail at 8 bits and a loud one wears the grit
+static float compand(float x, float steps) {
+    constexpr float MU = 255, LN = 5.5451774f; // ln(1 + mu)
+    const float a = std::min(std::fabs(x), 1.f);
+    const float c = std::round(std::log1p(MU * a) / LN * steps) / steps;
+    const float y = std::expm1(c * LN) / MU + (std::fabs(x) - a); // (beyond full scale: as it was)
+    return x < 0 ? -y : y;
+}
 
 // where a morph is (a point in the set's lattice) t ms after the note: from, then each stage's target in its time;
 // loop 0 ONCE (stays at the end), 1 LOOP, 2 BACK AND FORTH
@@ -156,6 +165,8 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.fresh = true;
     v.lfoAdd[0] = v.lfoAdd[1] = v.lfoAdd[2] = v.lfoAdd[3] = 0;
     v.dacPh = 1;
+    v.dacL = v.dacR = 0;
+    v.dacX[0] = v.dacX[1] = v.dacY[0] = v.dacY[1] = 0;
     v.fade = 1; // rev B: a slot faded out by a steal starts again at full level
     v.fadeStep = 0;
     v.stereo = false;
@@ -649,6 +660,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const int bitsN = age > 0 ? std::min(P.bits, int(std::lround(12 - age * 8))) : P.bits;
     const float bits = bitsN < 16 ? std::pow(2.f, float(bitsN - 1)) : 0;
     b.bits = bits;
+    b.law = bits > 0 ? P.law : 0;
     const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
     b.dacInc = dacInc;
     const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
@@ -967,13 +979,31 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             }
         }
         // the DAC
+        // the voice's word clock (RATE): a hold at its own rate, the voice's samples taken at its ticks (no
+        // anti-alias filter, as a sampler's pitched-down sample) and its steps band-limited (polyBLEP, a sample
+        // late): the images are a real hold's, not the engine's sample grid's. The chip's filter does not follow
+        // the rate (Converter.h): the images above the word's Nyquist stay, as on the SP-1200
         if (dacInc > 0) {
+            float oL = v.dacY[0], oR = v.dacY[1], nL = v.dacL, nR = v.dacR;
             v.dacPh += dacInc;
-            if (v.dacPh >= 1) { v.dacPh -= std::floor(v.dacPh); v.dacL = L; v.dacR = R; }
-            L = v.dacL;
-            R = v.dacR;
+            if (v.dacPh >= 1) {
+                v.dacPh -= std::floor(v.dacPh);
+                const float a = std::min(1.f, float(v.dacPh / dacInc)), b1 = 1 - a; // the tick was a samples ago
+                const float hL = L - a * (L - v.dacX[0]), hR = R - a * (R - v.dacX[1]);
+                const float dL = hL - v.dacL, dR = hR - v.dacR;
+                oL += dL * 0.5f * a * a; oR += dR * 0.5f * a * a;
+                nL = hL - dL * 0.5f * b1 * b1; nR = hR - dR * 0.5f * b1 * b1;
+                v.dacL = hL; v.dacR = hR;
+            }
+            v.dacX[0] = L; v.dacX[1] = R;
+            v.dacY[0] = nL; v.dacY[1] = nR;
+            L = oL;
+            R = oR;
         }
-        if (bits > 0) { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
+        if (bits > 0) {
+            if (blk.law) { L = compand(L, bits); R = compand(R, bits); } // COMPAND: mu-law words, expanded
+            else { L = std::round(L * bits) / bits; R = std::round(R * bits) / bits; }
+        }
         // a voice in the middle (left = right, so far this note) runs the crush, drive and filter once;
         // the first sample that differs hands the left channel's state to the right
         if (!v.stereo && L != R) {

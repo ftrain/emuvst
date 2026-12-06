@@ -50,6 +50,17 @@ const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
+// slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
+const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2 };
+int patchCost(const Patch& p) {
+    int c = 0;
+    for (const auto& o : p.ops) {
+        if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
+        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : std::clamp(o.unison, 1, 8);
+        c += OP_COST[o.type] * n;
+    }
+    return c;
+}
 
 
 // ------------------------------------------------------------------ song from JSON
@@ -311,6 +322,7 @@ Patch patchFromJson(const Json& j, int version) {
         const int bits = inum(j, "bits", 16);
         p.bits = std::clamp(version < 2 ? (bits >= 12 ? 16 : bits) : bits, 8, 16); // version 1: 12 bits was clean
         p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
+        { const Json& lw = j["law"]; p.law = lw.isString() ? (lw.str("") == "COMPAND" ? 1 : 0) : std::clamp(inum(j, "law", 0), 0, 1); }
         p.crush = num(j, "crush", 0); p.age = num(j, "age", 0); p.level = num(j, "level", 90);
         p.gain = clampf(num(j, "gain", 0), -24, 24); // ---- MXA-88 hook
         p.note = inum(j, "note", 60); p.choke = inum(j, "choke", 0);
@@ -333,9 +345,7 @@ Patch patchFromJson(const Json& j, int version) {
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }
-    p.cost = 0;
-    for (const auto& o : p.ops)
-        if (o.type != OP_OFF) p.cost += o.type == OP_VOICE ? o.choir : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : o.unison;
+    p.cost = patchCost(p);
     return p;
 }
 
@@ -367,10 +377,11 @@ void resolveTables(Song& s, const TableRom* rom) {
         }
         return nullptr;
     };
-    for (auto& tr : s.tracks) {
-        for (auto& o : tr.patch.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
-        for (auto& p : tr.kit) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
-    }
+    for (auto& tr : s.tracks)
+        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+            for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+        }
 }
 
 const std::vector<int>& scaleSteps(const std::string& name) {
@@ -392,31 +403,46 @@ int fxTypeIndex(const std::string& name) {
 
 namespace {
 // a track's patch and kit (songFromJson, and an edit to a patch alone: patchesFromJson)
+void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj, int version) {
+    kit.clear();
+    if (kj.isArray())
+        for (const auto& pj : kj.items()) kit.push_back(patchFromJson(pj, version));
+    while (kit.size() < 8) { // a drum track without a kit plays its patch on every pad
+        Patch p = patch;
+        p.note = 36 + int(kit.size());
+        kit.push_back(p);
+    }
+    kit.resize(8);
+}
 void readTrackPatch(Track& tr, const Json& tj, int version) {
     tr.patch = patchFromJson(tj["patch"], version);
     if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
-    tr.kit.clear();
-    if (tj["kit"].isArray())
-        for (const auto& pj : tj["kit"].items()) tr.kit.push_back(patchFromJson(pj, version));
-    while (tr.kit.size() < 8) { // a drum track without a kit plays its patch on every pad
-        Patch p = tr.patch;
-        p.note = 36 + int(tr.kit.size());
-        tr.kit.push_back(p);
+    readKit(tr.kit, tr.patch, tj["kit"], version);
+    // programs (section 22): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
+    tr.progs.clear();
+    for (const auto& pj : tj["programs"].items()) {
+        if (!pj.isObject() || int(tr.progs.size()) >= Track::maxProgs) continue;
+        Track::Program g;
+        g.name = pj["name"].str("PROGRAM");
+        g.patch = pj["patch"].isObject() ? patchFromJson(pj["patch"], version) : tr.patch;
+        if (tr.mode == MODE_DRUMS && pj["kit"].isArray()) readKit(g.kit, g.patch, pj["kit"], version);
+        else g.kit = tr.kit;
+        tr.progs.push_back(std::move(g));
     }
-    tr.kit.resize(8);
 }
 // what a track keeps of its patch as written (a perform move goes from there), and the DECAY macro over it
 void trackBases(Track& tr) {
     tr.baseGlide = tr.patch.glide;
     tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
     for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
-    for (int k = 0; k < 9; ++k) {
-        const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
-        Track::Base& b = tr.base[k];
-        for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
-        b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv; b.cut = P.cut; b.res = P.res;
-        for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
-    }
+    for (int g = 0; g <= int(tr.progs.size()); ++g)
+        for (int k = 0; k < 9; ++k) {
+            const Patch& P = k == 0 ? tr.sound(g) : tr.kitOf(g)[size_t(k - 1)];
+            Track::Base& b = tr.basesOf(g)[k];
+            for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
+            b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv; b.cut = P.cut; b.res = P.res;
+            for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
+        }
     applyDecay(tr);
 }
 } // namespace
@@ -438,7 +464,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
 
 Song songFromJson(const Json& j0) {
     Song s;
-    const Json migrated = migrateSong(j0); // versions 1 and 2 as 3
+    const Json migrated = foldTracks(migrateSong(j0)); // versions 1 and 2 as 3; more than 8 tracks folded (section 22)
     const Json& j = migrated;
     s.name = j["name"].str("SONG");
     const int version = 3;
@@ -463,6 +489,8 @@ Song songFromJson(const Json& j0) {
         for (int k = 0; k < 3; ++k) tr.sends[k] = float(tj["sends"][size_t(k)].num(0));
         tr.mute = inum(tj, "mute", 0);
         tr.solo = inum(tj, "solo", 0);
+        tr.padMute = inum(tj, "padMute", 0) & 255;
+        tr.padSolo = inum(tj, "padSolo", 0) & 255;
         for (const auto& pj : tj["patterns"].items()) { if (tr.patterns.size() >= 256) break; tr.patterns.push_back(patternFrom(pj, s.key, s.scale)); }
         if (tr.patterns.empty()) { Pattern p; p.name = "A"; tr.patterns.push_back(p); }
         tr.cur = std::clamp(inum(tj, "cur", 0), 0, int(tr.patterns.size()) - 1);
@@ -506,9 +534,8 @@ Song songFromJson(const Json& j0) {
         }
         trackBases(tr);
         prepareWords(tr);
-        // ---- MXA-88 hook: the track's role and arbiter (Mix.cpp)
+        // ---- MXA-88 hook: the track's role (Mix.cpp; an old song's "arbiter" is ignored)
         tr.role = roleIndex(tj["role"].str("AUTO"));
-        tr.arbiter = inum(tj, "arbiter", 1) ? 1 : 0;
         tr.roleNow = inferRole(tr);
         resolveDests(tr);
     }
@@ -553,6 +580,7 @@ Song songFromJson(const Json& j0) {
         for (int t = 0; t < s.nTracks; ++t) {
             const int p = sc["pats"][size_t(t)].isNumber() ? sc["pats"][size_t(t)].integer(-1) : -1;
             c.pats[t] = p >= 0 && p < int(s.tracks[size_t(t)].patterns.size()) ? p : -1;
+            c.padMute[t] = uint8_t(sc["padMute"][size_t(t)].isNumber() ? sc["padMute"][size_t(t)].integer(0) & 255 : 0);
         }
         const std::string pid = sc["prog"].str("");
         for (size_t k = 0; k < s.progs.size(); ++k) if (!pid.empty() && s.progs[k].id == pid) c.prog = int(k);
@@ -566,11 +594,27 @@ Song songFromJson(const Json& j0) {
         if (x.scene < 0 || x.scene >= int(s.scenes.size())) continue;
         x.bars = std::clamp(se["bars"].integer(1), 1, 1024);
         x.repeat = std::clamp(se["repeat"].integer(1), 1, 64);
+        for (int t = 0; t < s.nTracks; ++t) {
+            const Json& p = se["pc"][size_t(t)];
+            if (p.isNumber()) x.pc[t] = int8_t(std::clamp(p.integer(-1), -1, int(s.tracks[size_t(t)].progs.size())));
+        }
         s.sections.push_back(x);
         s.sectionStart.push_back(s.sectionStart.back() + x.bars * x.repeat);
     }
     s.loop[0] = 0;
     s.loop[1] = std::max(1, s.sectionStart.back());
+    // the programs each section plays, chased from the start; a scene looped plays them as its first section does
+    {
+        std::array<int8_t, numTracks> now {};
+        s.sceneProg.assign(s.scenes.size(), std::array<int8_t, numTracks> {});
+        for (auto& a : s.sceneProg) a.fill(-1);
+        std::vector<bool> seen(s.scenes.size(), false);
+        for (const Section& x : s.sections) {
+            for (int t = 0; t < numTracks; ++t) if (x.pc[t] >= 0) now[size_t(t)] = x.pc[t];
+            s.secProg.push_back(now);
+            if (!seen[size_t(x.scene)]) { seen[size_t(x.scene)] = true; s.sceneProg[size_t(x.scene)] = now; }
+        }
+    }
     const Json& pf = j["perform"];
     if (pf.isObject()) {
         const std::string sm = pf["smooth"].str("STEP");
@@ -595,11 +639,11 @@ Song songFromJson(const Json& j0) {
             r.seed = uint32_t(rj["seed"].integer(1));
         }
     }
+    s.expanded = j["machine"]["expanded"].integer(0) ? 1 : 0; // (song.machine, the machine's settings: section 22)
     // ---- MXA-88 hook: song.mix (every field optional; missing: the gentle default)
     const Json& mx = j["mix"];
     if (mx.isObject()) {
         MixSettings& m = s.mix;
-        m.arbiter = clampf(num(mx, "arbiter", m.arbiter), 0, 100);
         m.gain = clampf(num(mx, "gain", m.gain), -24, 24);
         m.monoBass = inum(mx, "monoBass", m.monoBass) ? 1 : 0;
         m.monoHz = clampf(num(mx, "monoHz", m.monoHz), 40, 300);
@@ -610,6 +654,10 @@ Song songFromJson(const Json& j0) {
         m.ceiling = clampf(num(mx, "ceiling", m.ceiling), -12, 0);
         m.bits = std::clamp(inum(mx, "bits", m.bits), 4, 16);
         m.dither = inum(mx, "dither", m.dither) ? 1 : 0;
+    }
+    { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
+        const Json& dj = j["machine"]["dac"];
+        s.machine.dac = dj.isString() ? (dj.str("") == "CLEAN" ? DAC_CLEAN : DAC_PERIOD) : std::clamp(int(dj.integer(DAC_PERIOD)), 0, 1);
     }
     for (const auto& tm : j["tempo"].items())
         if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));
@@ -626,9 +674,10 @@ void applyDecay(Track& t) { applyDecayValue(t, t.decay); }
 
 void applyDecayValue(Track& t, float decay) {
     const float mul = std::pow(2.f, (clampf(decay, 0, 100) - 50) / 25);
+    for (int g = 0; g <= int(t.progs.size()); ++g)
     for (int k = 0; k < 9; ++k) {
-        Patch& P = k == 0 ? t.patch : t.kit[size_t(k - 1)];
-        const Track::Base& b = t.base[k];
+        Patch& P = k == 0 ? t.sound(g) : t.kitOf(g)[size_t(k - 1)];
+        const Track::Base& b = t.basesOf(g)[k];
         // shorter: the decay and release scale down and the sustain comes down with them (or a held or drum
         // note, its sustain at full, would not get any shorter); longer: the decay and release scale up
         for (int o = 0; o < numOps; ++o) {
@@ -644,11 +693,13 @@ void applyDecayValue(Track& t, float decay) {
 void applyDrumMacros(Track& t) { // the track's DRIVE and ENV move every pad from where it is
     if (t.mode != MODE_DRUMS) return;
     const float dd = t.patch.drive - t.base[0].drive, de = t.patch.fenv - t.base[0].fenv;
-    for (int k = 0; k < 8; ++k) {
-        Patch& P = t.kit[size_t(k)];
-        P.drive = clampf(t.base[k + 1].drive + dd, 0, 127);
-        P.fenv = clampf(t.base[k + 1].fenv + de, -127, 127);
-    }
+    for (int g = 0; g <= int(t.progs.size()); ++g)
+        for (int k = 0; k < 8; ++k) {
+            Patch& P = t.kitOf(g)[size_t(k)];
+            const Track::Base* B = t.basesOf(g);
+            P.drive = clampf(B[k + 1].drive + dd, 0, 127);
+            P.fenv = clampf(B[k + 1].fenv + de, -127, 127);
+        }
 }
 
 // ------------------------------------------------------------------ host parameters

@@ -55,7 +55,7 @@ Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
     auto st = fresh();
     bool ok = false;
     Json song = Json::parse("{\"v\":2,\"name\":\"P\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100,\"sends\":[0,0,0]}],"
-                            "\"mix\":{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
+                            "\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1},\"machine\":{\"dac\":\"CLEAN\"}}", &ok); // (CLEAN: the voice's pitch, not the converter's images)
     Json& tr = song.find("tracks")->at(0);
     tr.set("mode", Json(mode));
     tr.set("patch", patch);
@@ -308,7 +308,8 @@ int main() {
             if (named) check(std::fabs(m) <= 3, g + " at " + std::to_string(root) + ": plays within 3 cents of its note (" + std::to_string(m) + ")");
             if (std::fabs(m) > 3 && worst.size() < 300) worst += " " + g + "@" + std::to_string(root) + ":" + std::to_string(int(std::lround(m)));
         }
-        check(n > 300 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
+        // (n: the 16 MB library, trimmed, has 222 pitched zones: section 22; it had 366)
+        check(n > 200 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
     }
 
     // ---- 6. the HALL's tail on its note: a sine at C2..C5 every three semitones, held 2 s and let go; the power-weighted

@@ -8,6 +8,8 @@
 //   node tools/make_presets.js
 // Field names follow docs/STELLATE88.md sections 1, 3 and 4. A SAMPLE operator names its instrument by the
 // library group (`sample: 'GRAND PIANO'`), a TABLE operator its set by name (`table: 'VOWELS'`).
+// The library is the trimmed ROM (tools/trim_library.py): a preset whose own sample was dropped plays the kept one
+// that serves it (BRIGHT PIANO plays GRAND PIANO, CRUNCH GUITAR and WAH GUITAR play CLEAN GUITAR, and so on).
 'use strict';
 const fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, '..', 'ui', 'presets');
@@ -88,7 +90,7 @@ P('BASS', 'FINGER BASS', { filter: 'LP12', cut: 104, ops: [smp('FINGER BASS', { 
 P('BASS', 'PICK BASS', { filter: 'LP12', cut: 110, drive: 15, ops: [smp('PICK BASS', { env: env(0, 2200, 30, 120) })] });
 P('BASS', 'SLAP BASS', { filter: 'OFF', ops: [smp('SLAP BASS', { env: env(0, 1800, 20, 120), vel: 70 })] });
 P('BASS', 'FRETLESS BASS', { filter: 'LP12', cut: 98, glide: 40, glideMode: 1, ops: [smp('FRETLESS BASS', { env: env(4, 3000, 50, 200) })], lfo: [lfo(0, HZ(5.0), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(10))] });
-P('BASS', 'CONTRABASS', { filter: 'LP12', cut: 90, ops: [smp('CONTRABASS', { env: env(30, 2000, 85, 300) })] });
+P('BASS', 'CONTRABASS', { filter: 'LP12', cut: 90, ops: [smp('CELLO', { env: env(30, 2000, 85, 300) })] });
 P('BASS', 'REESE BASS', { filter: 'LP24', cut: 60, res: 20, drive: 35, ops: [osc('SAW', { unison: 3, detune: 28 }), osc('SAW', { fine: 14, unison: 2, detune: 20 })],
   lfo: [lfo(0, 25)], mod: [route('LFO1', 'CUT', 18), route('LFO1', 'DETUNE', 20)] });
 P('BASS', 'PD BASS', { algo: 'LAYER', filter: 'OFF', ops: [pd('RESO 2', { pos: 70, env: env(0, 600, 40, 100) })], menv: env(0, 220, 0, 100), mod: [route('ENV', 'TPOS', 60)] });
@@ -155,7 +157,7 @@ P('PAD', 'FANTASIA', { width: 90, ops: [smp('FANTASIA', { env: env(50, 3000, 80,
 
 // ======================================================================= KEYS
 P('KEYS', 'GRAND PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 6000, 0, 400), vel: 70 })] });
-P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('BRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
+P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'UPRIGHT PIANO', { filter: 'OFF', ops: [smp('UPRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'FELT PIANO', { filter: 'LP12', cut: 88, ops: [smp('FELT PIANO', { env: env(5, 5000, 0, 600), vel: 50 })], age: 20 });
 P('KEYS', 'HONKY TONK', { filter: 'OFF', ops: [smp('HONKY TONK', { env: env(0, 4000, 0, 300) })] });
@@ -170,7 +172,7 @@ P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', 
 P('KEYS', 'PD PIANO', { ops: [pd('SAW-PULSE', { pos: 60, env: env(0, 2000, 0, 300) }), pd('DOUBLE SINE', { pos: 40, ratio: R(2), level: 40, env: env(0, 1200, 0, 300) })], menv: env(0, 600, 0, 300), mod: [route('ENV', 'TPOS', 40), route('VEL', 'TPOS', 30)] });
 P('KEYS', 'HARMONIUM', { filter: 'LP12', cut: 96, ops: [smp('REED ORGAN', { env: env(60, 1000, 95, 300) }), tab('ACCORDION', { pos: 30, level: 40, env: env(80, 1000, 90, 300) })] });
 P('KEYS', 'ACCORDION', { ops: [smp('ACCORDION', { env: env(20, 1000, 95, 200) })], lfo: [lfo(0, 60)], mod: [route('LFO1', 'VOL', 8)] });
-P('KEYS', 'BANDONEON', { ops: [smp('BANDONEON', { env: env(30, 1000, 95, 250) })] });
+P('KEYS', 'BANDONEON', { ops: [smp('ACCORDION', { env: env(30, 1000, 95, 250) })] });
 P('KEYS', 'CELESTA', { filter: 'OFF', ops: [smp('CELESTA', { env: env(0, 3000, 0, 400) })] });
 
 // ======================================================================= ORGAN
@@ -181,7 +183,7 @@ P('ORGAN', 'ROCK ORGAN', { filter: 'OFF', drive: 45, ops: [smp('ROCK ORGAN', { e
 P('ORGAN', 'GOSPEL ORGAN', { filter: 'OFF', drive: 15, ops: [smp('DRAWBAR ORGAN', { env: env(2, 200, 100, 100) }), tab('DRAWBARS', { pos: 90, level: 50, env: env(2, 200, 100, 100) })], lfo: [lfo(0, HZ(6.8))], mod: [route('LFO1', 'PITCH', CENTS(14)), route('WHEEL', 'LFO1RATE', 40)] });
 P('ORGAN', 'FM ORGAN', { algo: 'ONE TO THREE', filter: 'OFF', ops: [fm(2, { level: 15, fb: 20 }), fm(1, { env: env(2, 100, 100, 80) }), fm(2, { level: 60, env: env(2, 100, 100, 80) }), fm(4, { level: 35, env: env(2, 100, 100, 80) })] });
 P('ORGAN', 'CHURCH ORGAN', { filter: 'OFF', width: 70, ops: [smp('CHURCH ORGAN', { env: env(40, 500, 100, 600) })] });
-P('ORGAN', 'PERC ORGAN', { filter: 'OFF', ops: [smp('PERC ORGAN', { env: env(2, 300, 100, 100) })] });
+P('ORGAN', 'PERC ORGAN', { filter: 'OFF', ops: [smp('DRAWBAR ORGAN', { env: env(2, 300, 100, 100) })] });
 P('ORGAN', 'COMBO ORGAN', { filter: 'LP12', cut: 104, ops: [osc('PULSE', { pw: 40, env: env(2, 100, 100, 60) }), osc('PULSE', { ratio: R(2), pw: 50, level: 50, env: env(2, 100, 100, 60) })], lfo: [lfo(0, HZ(6.5))], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 
 // ======================================================================= PLUCK
@@ -194,13 +196,13 @@ P('PLUCK', 'NYLON GUITAR', { filter: 'OFF', ops: [smp('NYLON GUITAR', { env: env
 P('PLUCK', 'STEEL GUITAR', { filter: 'OFF', ops: [smp('STEEL GUITAR', { env: env(0, 4000, 0, 300) })] });
 P('PLUCK', 'CLEAN GUITAR', { filter: 'OFF', ops: [smp('CLEAN GUITAR', { env: env(0, 4000, 10, 300) })] });
 P('PLUCK', 'JAZZ GUITAR', { filter: 'LP12', cut: 96, ops: [smp('JAZZ GUITAR', { env: env(0, 3500, 10, 300) })] });
-P('PLUCK', 'CRUNCH GUITAR', { filter: 'LP12', cut: 104, drive: 30, ops: [smp('CRUNCH GUITAR', { env: env(0, 4000, 40, 250) })] });
+P('PLUCK', 'CRUNCH GUITAR', { filter: 'LP12', cut: 104, drive: 55, ops: [smp('CLEAN GUITAR', { env: env(0, 4000, 40, 250) })] });
 P('PLUCK', 'DIST GUITAR', { filter: 'LP12', cut: 100, drive: 40, ops: [smp('DIST GUITAR', { env: env(0, 5000, 60, 250) })] });
 P('PLUCK', 'FUZZ GUITAR', { filter: 'LP12', cut: 96, drive: 80, grit: 30, ops: [smp('DIST GUITAR', { env: env(0, 5000, 70, 250) }), osc('PULSE', { pw: 50, ratio: R(0.5), level: 20, env: env(0, 2000, 50, 200) })] });
-P('PLUCK', 'WAH GUITAR', { filter: 'BAND', cut: 80, res: 55, ops: [smp('FUNK GUITAR', { env: env(0, 1500, 20, 150) })], lfo: [lfo(1, 0, { sync: SYNC['1/8'] })], mod: [route('LFO1', 'CUT', 40)] });
+P('PLUCK', 'WAH GUITAR', { filter: 'BAND', cut: 80, res: 55, ops: [smp('CLEAN GUITAR', { env: env(0, 1500, 20, 150) })], lfo: [lfo(1, 0, { sync: SYNC['1/8'] })], mod: [route('LFO1', 'CUT', 40)] });
 P('PLUCK', 'SHOEGAZE WALL', { filter: 'LP12', cut: 92, drive: 70, width: 100, ops: [smp('DIST GUITAR', { unison: 2, detune: 18, env: env(80, 5000, 80, 1500) }), osc('SAW', { unison: 3, detune: 25, level: 30, env: env(400, 3000, 80, 1500) })] });
 P('PLUCK', 'MUTED GUITAR', { filter: 'OFF', ops: [smp('MUTED GUITAR', { env: env(0, 800, 0, 100) })] });
-P('PLUCK', 'TWELVE STRING', { filter: 'OFF', ops: [smp('TWELVE STRING', { env: env(0, 4000, 0, 400) })] });
+P('PLUCK', 'TWELVE STRING', { filter: 'OFF', ops: [smp('STEEL GUITAR', { env: env(0, 4000, 0, 400) })] });
 P('PLUCK', 'SITAR', { filter: 'OFF', ops: [smp('SITAR', { env: env(0, 5000, 20, 500) })], glide: 50, glideMode: 1 });
 P('PLUCK', 'BANJO', { filter: 'OFF', ops: [smp('BANJO', { env: env(0, 2500, 0, 200) })] });
 P('PLUCK', 'KOTO', { filter: 'OFF', ops: [smp('KOTO', { env: env(0, 3500, 0, 300) })] });
@@ -210,7 +212,7 @@ P('PLUCK', 'SHAMISEN', { filter: 'OFF', ops: [smp('SHAMISEN', { env: env(0, 2500
 P('PLUCK', 'OUD', { filter: 'LP12', cut: 86, res: 5, ops: [smp('NYLON GUITAR', { env: env(0, 2600, 0, 280) }), pluck('PICK', { pos: 40, damp: 55, level: 45, env: env(0, 2000, 0, 250) })] });
 P('PLUCK', 'LUTE', { filter: 'LP12', cut: 92, ops: [pluck('SOFT', { pos: 55, damp: 68, env: env(0, 3000, 0, 300) }), smp('NYLON GUITAR', { level: 40, env: env(0, 3000, 0, 300) })] });
 P('PLUCK', 'MANDOLIN', { filter: 'OFF', ops: [smp('MANDOLIN', { env: env(0, 2500, 0, 200) })] });
-P('PLUCK', 'UKULELE', { filter: 'OFF', ops: [smp('UKULELE', { env: env(0, 2500, 0, 200) })] });
+P('PLUCK', 'UKULELE', { filter: 'OFF', ops: [smp('NYLON GUITAR', { env: env(0, 2500, 0, 200) })] });
 P('PLUCK', 'DULCIMER', { filter: 'OFF', ops: [smp('DULCIMER', { env: env(0, 3500, 0, 300) })] });
 P('PLUCK', 'PIZZICATO', { filter: 'OFF', ops: [smp('PIZZICATO', { env: env(0, 1000, 0, 150) })] });
 P('PLUCK', 'TANPURA', { filter: 'OFF', width: 70, ops: [pluck('SOFT', { pos: 70, damp: 96, env: env(0, 8000, 60, 2000) }), pluck('SOFT', { pos: 70, damp: 96, ratio: R(2), fine: 3, level: 60, env: env(0, 8000, 60, 2000) })] });
@@ -319,7 +321,11 @@ P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];
 const GM = [36, 38, 39, 42, 46, 45, 37, 56];
 const padP = (i, name, ops, o) => patch(name, Object.assign({ note: GM[i], filter: 'OFF', choke: i === 3 || i === 4 ? 1 : 0, ops }, o || {}));
-const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: env(0, 3000, 100, 150) }, o));
+// a sampled pad plays its one-shot to the end (a drum track ignores a note's length). A recording cut off before it has
+// died away (the gong, a cymbal, an orchestral hat: 17 to 20 dB down at their last sample) stops dead there and rings
+// like a held note at an unrelated pitch: those decay to silence inside their length instead (tools: tails measured)
+const SHOT_DECAY = { GONG: 1500, CYMBAL: 1100, 'ORCH HAT': 260 };
+const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: SHOT_DECAY[name] ? env(0, SHOT_DECAY[name], 0, SHOT_DECAY[name] / 2) : env(0, 3000, 100, 150) }, o));
 const KITS = [];
 const K = (name, cat, pads) => KITS.push({ name, cat, pads: PADS, kit: pads.map((p, i) => p ? padP(i, p[0], p[1], p[2]) : padP(i, PADS[i], [])) });
 K('INIT KIT', 'INIT', [['KICK', [drum('808 KICK')]], ['SNARE', [drum('808 SNARE')]], ['CLAP', [drum('CLAP')]], ['HAT', [drum('CLOSED HAT')]], ['OPEN HAT', [drum('OPEN HAT')]], ['TOM', [drum('TOM')]], ['RIM', [drum('RIM')]], ['COWBELL', [drum('COWBELL')]]]);

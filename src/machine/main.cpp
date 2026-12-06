@@ -1,13 +1,16 @@
 // STELLATE 88.app: the machine (Stellate88.h) in an SDL3 window, or headless.
 //
 //   "STELLATE 88" [--lores] [floppy.png]             the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
-//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores]
+//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores] [--boot [full|short]]
 //
 // The window shows the framebuffer (HI-RES 1024 x 640, or LO-RES 320 x 200: DMAOS's view.lores switches the mode and
 // the framebuffer follows) at the largest whole-number scale that fits (nearest-neighbour, letterboxed, retina-correct:
 // scaled in the display's pixels, not its points); a change of mode keeps the window and rescales. Cmd+F (or
 // Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels of the mode. The menu bar
 // (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up).
+//
+// The start-up screen (spec 13.8, ui/os/boot.js) shows in the window as the setting says; a headless run skips it
+// unless --boot (then the script starts at the machine's first frame, the start-up screen up, in machine time).
 //
 // Headless, nothing is opened: the machine runs in machine time (as fast as it can, the same every time), the sound
 // chips render exactly the samples that time covers, and a script drives it (see runScript below). Exit status 0
@@ -238,11 +241,11 @@ struct Runner {
 
 const char* kLoresOn = "S88C.exec('view.lores', { on: 1 })";
 
-int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav, bool lores) {
+int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav, bool lores, bool boot) {
     Runner r { m };
     if (!wav.empty()) m.snd.recordWav(wav);
     const auto t0 = std::chrono::steady_clock::now();
-    r.run(1000); // DMAOS boots: the library, the song, the first frames
+    r.run(boot ? 17 : 1000); // DMAOS boots: the library, the song, the first frames (--boot: one frame, the script watches it)
     if (lores) r.line(std::string("js ") + kLoresOn);
     if (!script.empty()) {
         std::ifstream f(script);
@@ -429,7 +432,7 @@ struct App {
         followMode();
         host::installMenu([this](const std::string& id) { menu(id); });
         host::startMidi([this](uint8_t s, uint8_t a, uint8_t b) { m.io.midiIn(s, a, b); });
-        m.snd.openLive();
+        m.audioOpened(m.snd.openLive()); // (a line of the start-up screen's)
         for (const auto& f : files) open(f);
 
         // machine time follows the wall clock; after a stall (a dialog) it skips ahead rather than racing to catch up
@@ -484,7 +487,8 @@ struct App {
 } // namespace
 
 int main(int argc, char** argv) {
-    bool isHeadless = false, lores = false;
+    bool isHeadless = false, lores = false, boot = false;
+    std::string bootMode;
     std::string script, shot, wav, ui;
     std::vector<std::string> files;
     for (int i = 1; i < argc; ++i) {
@@ -496,13 +500,15 @@ int main(int argc, char** argv) {
         else if (a == "--wav") wav = next();
         else if (a == "--ui") ui = next();
         else if (a == "--lores") lores = true;
+        else if (a == "--boot") { boot = true; bootMode = (i + 1 < argc && (std::string(argv[i + 1]) == "full" || std::string(argv[i + 1]) == "short")) ? next() : "full"; }
         else if (a.rfind("-psn_", 0) == 0) {} // old Finder launches
         else if (a.size() > 4 && a[0] != '-') files.push_back(a);
     }
     Stellate88 m(findPaths(ui), isHeadless);
     m.cpuA->verbose = std::getenv("S88_VERBOSE") != nullptr || !isHeadless;
+    m.cpuA->bootMode = isHeadless ? (boot ? bootMode : "off") : bootMode; // (the window: the setting, unless --boot names one)
     if (!m.powerOn()) std::fprintf(stderr, "STELLATE 88: DMAOS did not boot cleanly (see above)\n");
-    if (isHeadless) return headless(m, script, shot, wav, lores);
+    if (isHeadless) return headless(m, script, shot, wav, lores, boot);
     App app { m };
     app.shot = shot;
     app.lores = lores;

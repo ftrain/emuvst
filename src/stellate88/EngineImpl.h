@@ -92,6 +92,7 @@ struct Engine::Voice {
     float vel = 1;
     uint64_t age = 0;
     int t = 0, pad = -1;
+    int prog = 0; // the track's program the note started on (section 22)
     float menv = 0;
     int mst = 0;
     double lfoPh[4] = {}, lfoT = 0;
@@ -107,7 +108,8 @@ struct Engine::Voice {
     int crushN = 0;
     float crushL = 0, crushR = 0;
     double dacPh = 0;
-    float dacL = 0, dacR = 0;
+    float dacL = 0, dacR = 0;          // the word clock's held sample (RATE)
+    float dacX[2] = {}, dacY[2] = {};  // the last input, and the last output waiting for its step's correction
     float outv[4] = {};      // operator outputs, kept between samples (FEEDBACK LOOP reads D's last)
     float lad[2][4] = {};    // the 24 dB ladder, per channel
     // speech
@@ -138,6 +140,8 @@ struct Engine::Voice {
 
 struct Engine::TrackRt {
     int cur = 0, songCur = -1, queued = -1;
+    int prog = 0;     // the program a note without one plays (live, MIDI): the last a scheduled note or a scene set
+    uint32_t stolen = 0; // notes taken from this track by the budget (section 22): the screen flashes the track
     double queuedAt = 0, origin = 0;
     long k = 0;
     int pass = 0;
@@ -174,6 +178,9 @@ struct Engine::TrackRt {
     long barK0 = -1;       // the track step the bar starts at (-1: none built)
     bool barDirty = true;  // the song changed: build it again from where we are
     int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+    // a DRUMS track's pads dropped: by the scene of the bar being built, by a PAD n MUTE lane where the sequence is (held
+    // as lanes hold), and the live mask (Track's padMute and padSolo) the voices last saw
+    int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
     // live notes through the mangles (Live.cpp)
     struct Out { int16_t n = 0; uint64_t on = 0; };

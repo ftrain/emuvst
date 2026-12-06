@@ -72,7 +72,9 @@ const rnd = (r, n) => Math.floor(r() * n);
 const inBrowser = () => typeof location !== 'undefined' && !M.plugin && !(typeof navigator !== 'undefined' && /\(native\)/.test(navigator.userAgent || ''));
 const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
 LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance and decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, filter envelope and age'],
-  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan and send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ, low, mid and high']];
+  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan and send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ, low, mid and high'],
+  ['PADS', [], 'Each drum pad, to mute or solo']]; // (PADS: a drum track's only)
+LO.setOk = v => !!LO.SETS[v] && (LO.SETS[v][0] !== 'PADS' || V.drum());
 C.def({ id: 'view.lores', scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
   tip: () => U.lo.on ? 'Switch to HI-RES' : 'Switch to LO-RES',
   gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; if (inBrowser() && store()) try { store().setItem('s88.lores', String(U.lo.on)); } catch (e) { /* private mode */ } } });
@@ -94,8 +96,8 @@ C.defs('lores', [
     when: (c, a) => (a.d === -1 || a.d === 1) && !lo().sheet,
     tip: (c, a) => lo().tab === 'mix' ? (a.d < 0 ? 'The strip before' : 'Next strip, then the master') : a.d < 0 ? 'Previous track' : 'Next track',
     gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => LO.step(a.d) },
-  { id: 'lo.set', label: 'WHICH BARS', noIcon: 'its label', short: (c, a) => (LO.SETS[a.v] || LO.SETS[0])[0], on: (c, a) => lo().set === a.v, when: (c, a) => a.v >= 0 && a.v < LO.SETS.length,
-    tip: (c, a) => 'PLAY shows ' + (LO.SETS[a.v] || LO.SETS[0])[2].toLowerCase() + '. Tap for the next', gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
+  { id: 'lo.set', label: 'WHICH BARS', noIcon: 'its label', short: (c, a) => (LO.SETS[a.v] || LO.SETS[0])[0], on: (c, a) => lo().set === a.v, when: (c, a) => a.v >= 0 && a.v < LO.SETS.length && LO.setOk(a.v),
+    tip: (c, a) => 'PLAY shows ' + (LO.SETS[a.v] || LO.SETS[0])[2].toLowerCase() + '. Tap for the next', gen: (c, r) => ({ v: rnd(r, LO.SETS.length - (V.drum() ? 0 : 1)) }), run: (c, a) => { lo().set = a.v; } },
   { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Turn info off' : 'Tap a control to see what it does',
     gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap a control to see what it does', id: 'lo.info' } : null; } },
   { id: 'lo.tipClose', label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
@@ -126,9 +128,10 @@ function transport() {
   // where it is, and what plays, on the little LCD
   const lx = f.take(62); G.well(lx, y, 62, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
-  K.label('lo.t.pos', lx + 3, y + 8, 50, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.label('lo.t.state', lx + 3, y + 19, 50, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.region(lx, y, 62, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
+  K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
+  K.label('lo.t.state', lx + 3, y + 19, 40, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
+  K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
+  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + 45, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });

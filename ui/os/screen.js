@@ -93,7 +93,7 @@ V.INIT = {
   song: () => {
     const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 3, sections: [{ scene: 's1', bars: 8 }],
       tracks: Array.from({ length: 8 }, (_, i) => M.newTrack(i, i === 0 ? { name: 'DRUMS', mode: 3, kit: V.INIT.kit() } : { name: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'PERC', 'LEAD', 'VOICE', 'TEXTURE'][i], mode: i === 1 || i === 5 ? 1 : 0, patch: D.initPatch() })),
-      scenes: [{ id: 's1', name: 'SCENE 1', color: 't0', pats: Array(8).fill(0) }], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
+      scenes: [{ id: 's1', name: 'LOOP', color: 't0', pats: Array(8).fill(0) }], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
       fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 70, sync: 0 }, { type: 'ECHO', p: [50, 40, 50, 20], ret: 60, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 50, sync: 0 }] };
     s.tracks[4].mode = 3; s.tracks[4].name = 'PERC'; s.tracks[4].kit = V.INIT.kit(); s.tracks[4].patch = D.initPatch();
     return s;
@@ -153,11 +153,11 @@ V.chordNotes = sym => {
 // ======================================================================= tracks: 1 to 16, as composed edits
 V.maxTracks = () => M.MAX_TRACKS || 16;
 V.addTrack = (o) => {
-  const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Sixteen tracks is the most');
+  const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Eight tracks is the most');
   if (Doc.dispatch(E.addTrack(s, o), { label: 'ADD TRACK' })) { V.selectTrack(M.song.tracks.length - 1); K.say('Added ' + V.tr().name); }
 };
 V.renameTrack = i => window.S88C.exec('track.rename', { t: i });
-V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Sixteen tracks is the most'); };
+V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Eight tracks is the most'); };
 V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name); } else K.say('A song keeps at least one track'); };
 V.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) V.selectTrack(to); };
 

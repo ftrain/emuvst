@@ -84,14 +84,18 @@ L.fetchJSON = url => cache[url] || (cache[url] = (async () => {
 L.KINDS = { patches: 'presets/patches.json', kits: 'presets/kits.json', fx: 'presets/fx.json', inserts: 'presets/inserts.json', mangles: 'presets/mangles.json', grooves: 'presets/grooves.json' };
 L.presets = {}; // kind -> [{name, cat, ...}] once loaded
 L.user = {}; // kind -> [{name, json}]
+const presetWait = {}; // kind -> a promise: the presets and the ones saved here are in
 L.loadPresets = kind => {
-  if (!L.presets[kind]) { L.presets[kind] = []; L.fetchJSON(L.KINDS[kind]).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }); L.refreshUser(kind); }
+  if (!L.presets[kind]) { L.presets[kind] = []; presetWait[kind] = Promise.all([L.fetchJSON(L.KINDS[kind]).then(v => { if (Array.isArray(v)) L.presets[kind] = v.concat(L.builtin[kind] || []); else L.presets[kind] = (L.builtin[kind] || []).slice(); }), L.refreshUser(kind).catch(() => {})]); }
   return L.presets[kind];
 };
+L.presetsReady = kind => { L.loadPresets(kind); return presetWait[kind]; };
 L.refreshUser = async kind => { const v = await L.api('listPresets', kind); L.user[kind] = Array.isArray(v) ? v : []; };
 L.saveUser = async (kind, name, obj) => { await L.api('savePreset', kind, name, JSON.stringify(obj)); await L.refreshUser(kind); };
 L.songIndex = null;
-L.loadSongIndex = () => { if (!L.songIndex) { L.songIndex = []; L.fetchJSON('songs/index.json').then(v => { L.songIndex = Array.isArray(v) ? v : []; }); } return L.songIndex; };
+let songWait = null;
+L.loadSongIndex = () => { if (!L.songIndex) { L.songIndex = []; songWait = L.fetchJSON('songs/index.json').then(v => { L.songIndex = Array.isArray(v) ? v : []; return L.songIndex; }); } return L.songIndex; };
+L.songIndexReady = () => { L.loadSongIndex(); return songWait || Promise.resolve(L.songIndex); };
 L.genres = null;
 
 // a few presets that are always there, so every menu has an init and something to pick

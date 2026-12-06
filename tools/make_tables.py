@@ -10,6 +10,8 @@
 # the average of four periods at a moment of a note, read pitch-synchronously, kept to its first 64
 # harmonics (no aliasing when played up the keyboard) and turned so its fundamental starts at phase 0,
 # so neighbouring frames crossfade without cancelling. Every frame: no DC, peak 0.95.
+# Run it on the full library, before tools/trim_library.py: some sets read instruments the ROM trim drops (BANDONEON,
+# PERC ORGAN, SOPRANO SAX, ...). The tables are in the 16 MB ROM as stored (all 58 sets: about 0.3 MB).
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

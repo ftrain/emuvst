@@ -172,7 +172,8 @@ console.log('kits:', JSON.stringify(KITLIST));
 console.log('kit sanity: ' + (kitFlags.length ? kitFlags.length + ' FLAGGED:\n  ' + kitFlags.join('\n  ') : 'none flagged') + ' (' + kitKept.length + ' looked at and kept: ' + kitKept.join('; ') + ')');
 if (kitFlags.length) problems.push(kitFlags.length + ' genres on the wrong kind of kit');
 
-// addMember: a chant (and others) with a member added from other genres; buildPath along a few paths
+// addMember (MORE LIKE adds a missing member with it): a chant (and others) with a member added from other genres;
+// buildJourney through a few lists of genres: a track a member, a program a sound, never more than 8 tracks
 const flows = [];
 for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALTZ']) {
   const s0 = band.build(null, { genre: base, seed: 3 });
@@ -188,13 +189,18 @@ for (const base of ['GREGORIAN', 'ORGANUM', 'CHORALE', 'BOSSA', 'AMBIENT', 'WALT
 }
 for (const p of [['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], ['GREGORIAN', 'AMBIENT', 'TRIP HOP'], ['BLUES', 'FUNK', 'DISCO', 'HOUSE'], ['WALTZ', 'JAZZ', 'BOSSA'], ['PUNK', 'METAL', 'DRUM+BASS']]) {
   try {
-    const s = band.buildPath(null, { genres: p, seed: 4 });
+    const s = band.buildJourney(null, { genres: p, seed: 4 });
     const empty = s.sections.filter(sec => { const sc = s.scenes.find(x => x.id === sec.scene); return !sc || sc.pats.every(p => p < 0); });
-    flows.push('path ' + p.join('>') + ': ' + s.tracks.length + ' tracks, ' + s.band.bars + ' bars' + (empty.length ? ', SILENT SECTIONS ' + empty.length : ''));
-    if (empty.length) problems.push('path ' + p.join('>') + ': silent sections');
-  } catch (e) { total.fail++; problems.push('path ' + p.join('>') + ': ' + e.message); }
+    const progs = s.tracks.reduce((a, t) => a + (t.programs || []).length, 0), pcs = s.sections.filter(x => x.pc).length;
+    flows.push('journey ' + p.join('>') + ': ' + s.tracks.length + ' tracks, ' + progs + ' programs, ' + pcs + ' program changes, ' + s.band.bars + ' bars' + (empty.length ? ', SILENT SECTIONS ' + empty.length : ''));
+    if (empty.length) problems.push('journey ' + p.join('>') + ': silent sections');
+    if (s.tracks.length > 4) problems.push('journey ' + p.join('>') + ': ' + s.tracks.length + ' tracks (a track a member)');
+    if (s.sections.length !== p.length) problems.push('journey ' + p.join('>') + ': ' + s.sections.length + ' sections for ' + p.length + ' genres');
+    s.sections.forEach((x, k) => (x.pc || []).forEach((v, t) => { if (v > ((s.tracks[t] || {}).programs || []).length) problems.push('journey ' + p.join('>') + ': section ' + k + ' changes to a program track ' + t + ' has not'); }));
+    if (!progs || !pcs) problems.push('journey ' + p.join('>') + ': no program changes (the sounds should change as it goes)');
+  } catch (e) { total.fail++; problems.push('journey ' + p.join('>') + ': ' + e.message); }
 }
-console.log('flows (addMember, buildPath):\n  ' + flows.join('\n  '));
+console.log('flows (addMember, buildJourney):\n  ' + flows.join('\n  '));
 
 // build replaces the song: ACID HOUSE over RIVER keeps nothing of RIVER (its tracks, sounds, effects, chords)
 {

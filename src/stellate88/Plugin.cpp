@@ -181,6 +181,7 @@ public:
         state.setProperty("song", juce::String(studio.songJson(true)), nullptr);
         state.setProperty("follow", studio.engine().follow.load(), nullptr);
         state.setProperty("syncToHost", studio.engine().syncToHost.load(), nullptr);
+
         state.setProperty("selected", studio.engine().selected.load(), nullptr);
         state.setProperty("mode", studio.mode, nullptr);
         state.setProperty("quant", studio.quant, nullptr);
@@ -249,6 +250,7 @@ public:
         auto& e = studio.engine();
         e.follow = bool(state.getProperty("follow", true));
         e.syncToHost = bool(state.getProperty("syncToHost", true));
+
         e.selected = int(state.getProperty("selected", 0));
         studio.setTransport(state.getProperty("mode", 0), 0, state.getProperty("metro", 0), state.getProperty("quant", 100));
         studio.setSong(state.getProperty("song").toString().toStdString());

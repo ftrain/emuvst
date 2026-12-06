@@ -40,7 +40,7 @@ for (const f of ['river.json', 'band-jazz.json', 'choir.json', 'chant-beat.json'
 const journeys = [['GREGORIAN', 'TECHNO', [], 3], ['GREGORIAN', 'TECHNO', [], 8], ['JAZZ', 'DRUM+BASS', ['DUB'], 3], ['AMBIENT', 'PUNK', ['HOUSE', 'BLUES'], 3]];
 for (const [from, to, way, seed] of journeys) {
   const s = band.build(null, { genre: from, seed });
-  const j = band.moreLike(s, { genre: to, amount: 100, seed, journey: true, waypoints: way });
+  const j = band.moreLike(s, { genre: to, amount: 100, seed, journey: true, via: way });
   const base = 'journey-' + slug(from) + '-' + slug(to) + '-' + seed;
   put(base + '.json', j, 'journey', from + ' > ' + to);
   let bar = 0;
