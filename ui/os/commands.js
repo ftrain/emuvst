@@ -108,6 +108,7 @@ C.forKey = (key, page = U.page) => {
   return null;
 };
 C.key = e => {
+  if (!M.song || !M.song.tracks) return false; // still starting (or the start failed): no commands yet
   const key = keyOf(e), c = C.forKey(key); if (!c) return false;
   C.exec(c.id, c.keyArgs ? c.keyArgs(C.ctx(), key, e) : {}); return true;
 };
