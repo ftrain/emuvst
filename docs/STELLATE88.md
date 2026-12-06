@@ -1738,7 +1738,7 @@ four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a B
 
 - **ROM: 16 MB** (`romBytes`): the factory library and the table sets. The library was about 26.6 MB of sample data; it
   is trimmed to fit (`tools/trim_library.py`, its lists with a reason a line): 644 entries in 299 groups became 434 in
-  240; samples 15.14 MB, tables 0.33 MB, 15.46 MB in all. Near duplicates went (BRIGHT PIANO, PIANO, FM PIANO, PERC
+  240; samples 15.17 MB, tables 0.33 MB, 15.50 MB in all. Near duplicates went (BRIGHT PIANO, PIANO, FM PIANO, PERC
   ORGAN, BANDONEON, VIBES, CHIMES, HAND CHIMES, TWELVE STRING, UKULELE, FUNK GUITAR, CRUNCH GUITAR, CONTRABASS, CLASH
   CYMBAL), and weak or unused ones (SYNTH BASS 2 and 3, POLYSYNTH, SYNTH VOX, SOLO VOX, SOPRANO SAX, PICCOLO, BASSOON,
   OCARINA, BAGPIPE), and the kit parts no kit plays (second kicks and snares, ride bells, some toms, pedal hats). Big
@@ -1778,8 +1778,13 @@ songs are untouched.
 - **A steal**: the track's colour bar flashes red for 300 ms (HI-RES's track list); nothing in the normal state.
 - **Costs**: the operator socket picker shows each kind's slots in the corner of its tile and in its tip ("... (3 slots a
   note)"); SOUND says what a note of the sound takes beside the algorithm ("17 SLOTS A NOTE · D IS HEARD").
-- **EXPANDED** is in the song menu (and the gauge), a machine setting: the plugin keeps it in its state, the browser in
-  its storage; `settings({expanded})`.
+- **EXPANDED** is in the song menu (and the gauge; LO-RES: SETUP), a machine setting: the plugin keeps it in its state,
+  the browser in its storage; `settings({expanded})`.
+- **Programs** in LO-RES: SOUND's PROGRAMS sheet (keep, edit, remove); a cell's sheet in ARRANGE has the program change.
+
+![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
+![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
+![BAND: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
 
 ### 20.6 The demo songs on eight tracks
 
@@ -1793,6 +1798,19 @@ to use the machine (tools/make_songs.js `river`, then `riverPost` after the engi
   snare rows, and the gong): as written seven times, the old FILL the eighth, so a 16-bar section ends on its fill. The
   perc's sevens (VERSE 2, the breakdown, the peak) are three **EUCLID** mangles of 7 steps against the bar. GLUE and
   PUNCH inserts. The builds' EQ LOW rises back over the four bars and EQ HIGH brightens the roll.
+- **The gong** (Paul: *"mixed so that it sounds musical and atonal, not percussive, and throws off the mix"*): its
+  recording is cut off 17 dB down at 2 s and hardly decays before that, so held it rang like a part at an unrelated
+  pitch (its pitch centre, measured: 142.1 Hz, C#3 and 43 cents). Now it is a strike: decay 1.5 s to nothing inside its
+  length, 6 dB lower, a 12 dB high-pass at about 120 Hz under the bass, tuned 57 cents up to D, the song's root. It
+  plays a step at phrase starts only: the intro's first bar every other loop (a SUB), the end of a build, the fills, the
+  last hit; there SEND A is thrown up for a beat (a lane) so it blooms in the hall behind the band. The kits' sampled pads
+  whose recordings stop before they die away (GONG, CYMBAL, ORCH HAT: `SHOT_DECAY` in tools/make_presets.js) decay inside
+  their length the same way. SMART MIX reads a sample's loudest 400 ms and its operator's envelope, bounded by the
+  sample's length, so its figure for the old gong (2 s at full level) was what played; with the decay it follows the decay.
+  Renders before and after: the intro's share at the gong's pitch (130 to 160 Hz) is 3.8 dB lower.
+- **Scenes named for what they do** (Paul): the migration's PART A, B ... become INTRO, VERSE, BUILD, CHORUS, VERSE 2,
+  BREAKDOWN, BUILD 2, PEAK, OUTRO (a second scene in the same part: B, C ...); the version 2 file's own scenes, which no
+  section played, are gone.
 - **BASS**: its RIFF's last half bar is a **SUB**: as written three times, a turnaround up to the root the fourth; BASS
   CONTROL; an EQ with a little more low and less low-mid.
 - **KEYS**: the pushed chords' CUTOFF opens over the peak's four bars; a low cut under the pad.

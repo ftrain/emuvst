@@ -362,7 +362,7 @@ module.exports = (H, assert) => {
     // another beside it is fine: two SUBs, two chips
     H.page('notes'); H.drag(X0(12), Y0(62), X0(13), Y0(58)); assert.strictEqual(p().subs.length, 2, 'a second SUB beside the first'); H.page('notes'); assert(H.hit('sub.k1'), 'its chip');
     // the lints, with two SUBs and the strip: no text overflows, nothing overlaps, nothing off the screen
-    for (const mode of [0, 3]) { if (mode === 3) { V.selectTrack(M.song.tracks.findIndex(x => x.mode === 3)); C.exec('sub.add', { s: 0, len: 4, lo: 6, hi: 7 }); C.exec('sub.addVar', { k: 0 }); }
+    for (const mode of [0, 3]) { if (mode === 3) { V.selectTrack(M.song.tracks.findIndex(x => x.mode === 3)); C.exec('sub.add', { s: 4, len: 4, lo: 5, hi: 6 }); C.exec('sub.addVar', { k: (V.pattern().subs || []).length - 1 }); } // (beside RIVER's own drum SUBs)
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.page('notes'); H.frames(1); K.overlaps.clear(); K.bounds.clear();
       assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on NOTES with SUBs (mode ' + mode + ')'); }
     V.undo(); V.undo(); V.selectTrack(t); H.page('notes');

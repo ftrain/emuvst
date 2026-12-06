@@ -264,7 +264,7 @@ C.defs('band', [
   { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type a genre and press return: the list goes to it', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),
     run: (c, a) => { U.band.q = String(a.value || ''); const v = U.band.q.toUpperCase(), list = genres(), hit = v && (list.find(g => g.name.startsWith(v)) || list.find(g => g.name.includes(v))); if (hit) select(hit.name); } },
   { id: 'band.any', label: 'ANY GENRE', icon: 'dice', tip: 'A random genre', gen: () => ({}), run: () => { const list = genres(), g = list[Math.floor(Math.random() * list.length)]; if (g) select(g.name); } },
-  { id: 'band.pick', label: 'A GENRE', icon: 'star', when: (c, a) => !!genres().find(g => g.name === a.name), tip: (c, a) => a.name ? a.name + ': click to pick it' : 'Pick a genre', gen: pickArgs,
+  { id: 'band.pick', label: 'A GENRE', icon: 'star', when: (c, a) => !!genres().find(g => g.name === a.name), tip: 'Pick this genre', gen: pickArgs,
     run: (c, a) => { select(a.name); U.band.reveal = null; } },
   { id: 'band.journeyAdd', label: (c, a) => 'ADD ' + (a.name || 'A GENRE') + ' TO THE JOURNEY', icon: 'plus', when: (c, a) => !!genres().find(g => g.name === a.name) && journey().length < JMAX && journey()[journey().length - 1] !== a.name,
     tip: (c, a) => (a.name || 'The genre') + ' as the journey\'s next section', gen: pickArgs, run: (c, a) => { journey().push(a.name); } },
