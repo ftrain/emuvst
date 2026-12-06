@@ -490,6 +490,11 @@ module.exports = (H, assert) => {
     assert(M.song.tracks[t].eq && M.song.tracks[t].eq.low > 64, 'EQ LOW up: ' + JSON.stringify(M.song.tracks[t].eq)); assert.strictEqual(M.song.tracks[t].eq.midF, 55, 'the rest flat, as specced');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t].eq), eq0, 'one undo');
     C.exec('track.eqOn', { t }); assert.strictEqual(M.song.tracks[t].eq.on, 0, 'EQ off'); V.undo();
+    // a strip with no EQ, dragged at the default SMOOTH (not JUMP): the move sticks (it used to ramp an EQ the engine did not have, and snap back)
+    { const tr = M.song.tracks[t]; const had = tr.eq, pf = M.song.perform; delete tr.eq; M.song.perform = Object.assign({}, pf, { smooth: '1 BAR' });
+      const b3 = H.hit('mx.EQHI.' + t); H.drag(b3.x + b3.w / 2, b3.y + b3.h / 2, b3.x + b3.w - 2, b3.y + b3.h / 2, 6); await H.tick(1);
+      assert(M.song.tracks[t].eq && M.song.tracks[t].eq.on === 1, 'the first move gives a strip with no EQ one, so the engine has an EQ to ramp: ' + JSON.stringify(M.song.tracks[t].eq));
+      V.undo(); M.song.tracks[t].eq = had; M.song.perform = pf; }
     // RECORD on (one record state with PERFORM): the move is an EQ LOW lane in the playing pattern
     C.exec('perform.record'); C.exec('perform.play', { v: 1 }); H.page('mix');
     const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur];

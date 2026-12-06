@@ -103,6 +103,8 @@ function heard(mo, to, sm, play) {
 V.perfHeard = heard;
 function gesture(c, value, final, smooth, a = {}) {
   const sm = smooth || (K.mouse.shift ? 'JUMP' : smoothNow()); value = clamp(Math.round(value), c.min, c.max);
+  // a strip with no EQ yet: the engine has none to ramp, so the first move writes one into the song (flat, then this)
+  if (c.P && c.P.eq && O.get(M.song, c.path.slice(0, -1)) == null && !(a.record != null ? a.record : !!U.perform.record !== !!K.mouse.alt)) return setOps(c, value);
   const mo = U.perform.motion && U.perform.motion.param === c.key ? U.perform.motion : (U.perform.motion = { param: c.key, t0: K.now(), pts: [], from: valueOf(c), step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
   mo.pts.push([Math.round(K.now() - mo.t0), value]);
   U.perform.targets[c.key] = value;
