@@ -135,6 +135,7 @@ C.defs('mix', [
   { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: (c, r) => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
 ]);
 
+let mixBar = null; // the strips' scroll bar, this frame's (a trackpad over the strips moves it)
 function draw(r) {
   const s = M.song, n = s.tracks.length;
   const c = V.header(r, 'MIX', 'pMix');
@@ -144,19 +145,16 @@ function draw(r) {
   readouts(r.x + 96, r.y + 4, r.w - 334 - 96 - 8);
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
-  const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
-  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll the strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
-  G.clip(c.x + 6, c.y - 1, areaW, sh + 2);
+  // more strips than room: the machine's scroll bar under them (a strip a step), the strips that much shorter
+  const more = n > fit, ssh = more ? sh - K.SB() - 2 : sh, first = more ? U.mix.scroll : 0, shown = Math.min(n - first, fit);
+  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll the strips', hwheel: px => { if (mixBar) mixBar.hwheel(px); } });
+  G.clip(c.x + 6, c.y - 1, areaW, ssh + 2);
   geo.x0 = c.x + 6; geo.first = first; geo.shown = shown; geo.y0 = c.y + 36; geo.n = n;
-  for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, sh);
+  for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, ssh);
   dragGhost();
   G.unclip();
-  if (n > fit) { // more strips than room: a scroll column at the right of them
-    const bx = c.x + 6 + shown * STRIP + 4, bw = STRIP - 10;
-    K.button('mx.left', bx, c.y + 4, bw, 30, { cmd: 'mix.scroll', args: { by: -1 }, label: '', icon: 'left', disabled: first === 0 });
-    K.button('mx.right', bx, c.y + 40, bw, 30, { cmd: 'mix.scroll', args: { by: 1 }, label: '', icon: 'right', disabled: first + shown >= n });
-    K.label('mx.more', bx - 2, c.y + 84, bw + 4, (first + 1) + '-' + (first + shown), 'g3', 'small', 'center');
-  }
+  mixBar = more ? K.scrollbar('mx.sb', c.x + 6, c.y + ssh + 2, areaW, K.SB(), { pos: first, view: fit, total: n, cmd: 'mix.scroll', tip: 'Scroll the strips', area: { x: c.x + 6, y: c.y, w: areaW, h: ssh },
+    set: v => C.exec('mix.scroll', { by: v - U.mix.scroll }) }) : null;
   const mw = 268;
   if (U.mix.smart) smartPanel(c.x + 6, c.y + sh + 8, areaW, c.h - sh - 14);
   else {

@@ -77,7 +77,10 @@ LO.optsOf = (cmd, args) => { if (LO.opts[cmd]) return LO.opts[cmd](args || {}); 
 // ======================================================================= a list that scrolls under a finger
 // The rows are drawn by draw(y0) from y0 (the top of the content); a drag up or down anywhere on it scrolls it, even
 // one that starts on a button (the button lets go); a flick carries on and slows; it settles on a whole row (o.snap).
-// o.state: where its scroll lives (else U.lo.scr[id]). Returns the state ({y, v, max}).
+// o.state: where its scroll lives (else U.lo.scr[id]). Returns the state ({y, v, max}). When it does not all fit, the
+// machine's scroll bar (K.scrollbar, a finger wide) runs down its right side: draw(y0, w) gets the width left for the
+// rows (LO.innerW: the same before the draw)
+LO.innerW = (r, contentH) => contentH > r.h ? r.w - K.SB() - LO.GAP : r.w;
 LO.scroller = (id, r, contentH, draw, o = {}) => {
   const s = o.state || (U.lo.scr[id] = U.lo.scr[id] || { y: 0, v: 0, t: 0 }), max = Math.max(0, Math.ceil(contentH - r.h)), snap = o.snap || 0, now = K.now();
   if (!K.isDrag(id) && s.v) {
@@ -86,19 +89,21 @@ LO.scroller = (id, r, contentH, draw, o = {}) => {
     if (Math.abs(s.v) < 0.03 || s.y <= 0 || s.y >= max) { s.v = 0; if (snap) s.y = Math.round(s.y / snap) * snap; }
   }
   s.t = now; s.y = clamp(s.y, 0, max); s.max = max;
-  if (max <= 0) { s.y = 0; draw(r.y); return s; }
-  const host = K.region(r.x, r.y, r.w, r.h, { id, cursor: 'ns', cmd: 'view.scroll', axis: 'y', tip: o.tip || 'Scroll',
+  if (max <= 0) { s.y = 0; draw(r.y, r.w); return s; }
+  const iw = LO.innerW(r, contentH);
+  const host = K.region(r.x, r.y, iw, r.h, { id, cursor: 'ns', cmd: 'view.scroll', axis: 'y', tip: o.tip || 'Scroll',
     down: () => { s.v = 0; if (K.drag) K.drag.lt = K.now(); },
     move: (mx, my, dx, dy) => { const d = K.drag, t = K.now(), dt = Math.max(16, t - (d.lt || t)); s.y = clamp(s.y - dy, 0, max); s.v = 0.5 * s.v + 0.5 * (-dy / dt); d.lt = t; },
     up: () => { if (Math.abs(s.v) < 0.05) { s.v = 0; if (snap) s.y = clamp(Math.round(s.y / snap) * snap, 0, max); } },
     wheel: d => { s.v = 0; s.y = clamp(s.y - d * (snap || 20), 0, max); } });
   // a control half out of view: only its visible part takes a press (and it is not linted as small: it is cut)
-  host.clipTo = h => { const x0 = Math.max(h.x, r.x), y0 = Math.max(h.y, r.y), x1 = Math.min(h.x + h.w, r.x + r.w), y1 = Math.min(h.y + h.h, r.y + r.h); if (x0 !== h.x || y0 !== h.y || x1 !== h.x + h.w || y1 !== h.y + h.h) { h.small = true; if (x1 <= x0 || y1 <= y0) { h.x = r.x; h.y = r.y; h.w = 0; h.h = 0; } else { h.x = x0; h.y = y0; h.w = x1 - x0; h.h = y1 - y0; } } };
-  G.clip(r.x, r.y, r.w, r.h); const prev = K.scrollHost; K.scrollHost = host;
-  try { draw(r.y - Math.round(s.y)); } finally { K.scrollHost = prev; G.unclip(); }
-  // where it is: a thin thumb on the right edge (a picture, not a target)
-  const th = Math.max(10, r.h * r.h / contentH), ty = r.y + (r.h - th) * (s.y / max);
-  G.fill(r.x + r.w - 3, r.y, 3, r.h, 'g10'); G.fill(r.x + r.w - 3, ty, 3, th, 'g4');
+  host.clipTo = h => { const x0 = Math.max(h.x, r.x), y0 = Math.max(h.y, r.y), x1 = Math.min(h.x + h.w, r.x + iw), y1 = Math.min(h.y + h.h, r.y + r.h); if (x0 !== h.x || y0 !== h.y || x1 !== h.x + h.w || y1 !== h.y + h.h) { h.small = true; if (x1 <= x0 || y1 <= y0) { h.x = r.x; h.y = r.y; h.w = 0; h.h = 0; } else { h.x = x0; h.y = y0; h.w = x1 - x0; h.h = y1 - y0; } } };
+  G.clip(r.x, r.y, iw, r.h); const prev = K.scrollHost; K.scrollHost = host;
+  try { draw(r.y - Math.round(s.y), iw); } finally { K.scrollHost = prev; G.unclip(); }
+  // where it is: the machine's bar, a finger wide (a row an arrow, a screen the well)
+  const row = snap || 20;
+  K.scrollbar(id + '.sb', r.x + r.w - K.SB(), r.y, K.SB(), r.h, { pos: s.y, view: r.h, total: r.h + max, step: row, page: Math.max(row, r.h - row), notch: row, area: { x: r.x, y: r.y, w: iw, h: r.h },
+    set: v => { s.v = 0; s.y = v; } });
   return s;
 };
 LO.scrollBy = (id, by) => { const s = U.lo.scr[id]; if (s) { s.v = 0; s.y = clamp(s.y + by, 0, s.max || 0); } };
@@ -128,7 +133,7 @@ LO.form = (id, r, rows, o = {}) => {
   return LO.scroller(id, r, LO.formH(rows), y0 => {
     let y = y0;
     rows.forEach((rw, i) => {
-      const h = rowH(rw), x = r.x, w = r.w - (LO.formH(rows) > r.h ? 5 : 0), rid = id + '.' + i;
+      const h = rowH(rw), x = r.x, w = LO.innerW(r, LO.formH(rows)), rid = id + '.' + i;
       if (y + h >= r.y - 40 && y <= r.y + r.h + 40) { // (only what can be seen)
         if (rw.head) LO.head(rid, x, y, w, rw.head);
         else if (rw.text != null) K.elide(rid, x + 3, y + 6, w - 6, rw.text, rw.col || 'ink', 'small');
@@ -225,11 +230,13 @@ LO.drawMenu = () => {
 // items: [{label, hint, icon, col, on, disabled, cmd, args, act}] or {head} (a caption across). A tap runs act, or
 // the command; o.after(): what follows a choice (a sheet closes)
 LO.list = (id, r, items, o = {}) => {
-  const per = 2, cw = Math.floor((r.w - 4 - 6) / per), RH = 26;
-  // the layout: heads take a line of their own
-  const at = []; let col = 0, y = 0;
-  items.forEach(it => { if (it.head) { if (col) { y += RH + 2; col = 0; } at.push({ x: 0, y, w: r.w - 8, h: 14, it }); y += 16; return; } at.push({ x: col * (cw + 2), y, w: cw, h: RH, it }); col++; if (col === per) { col = 0; y += RH + 2; } });
-  const total = y + (col ? RH + 2 : 0) + 2;
+  const per = 2, RH = 26;
+  // the layout: heads take a line of their own (laid out twice: the second time in the width the bar leaves)
+  let at = [], total = 0;
+  const lay = rw => { const cw = Math.floor((rw - 4 - 6) / per); at = []; let col = 0, y = 0;
+    items.forEach(it => { if (it.head) { if (col) { y += RH + 2; col = 0; } at.push({ x: 0, y, w: rw - 8, h: 14, it }); y += 16; return; } at.push({ x: col * (cw + 2), y, w: cw, h: RH, it }); col++; if (col === per) { col = 0; y += RH + 2; } });
+    total = y + (col ? RH + 2 : 0) + 2; };
+  lay(r.w); lay(LO.innerW(r, total));
   return LO.scroller(id, { x: r.x, y: r.y, w: r.w, h: r.h }, total, y0 => {
     at.forEach((a, k) => {
       const x = r.x + 2 + a.x, yy = y0 + 2 + a.y, it = a.it, rid = id + '.' + k;

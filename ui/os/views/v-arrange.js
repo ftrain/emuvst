@@ -16,6 +16,9 @@ V.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tip: 'Arrange the song a
 const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections and the patterns each track plays'], ['PERFORM', 'pPerform', 'Play the song live: launch scenes, move each track\'s bars']];
 const SIDE = 152; // the panel on the right (RECORD, SMOOTH, the master, the REMIX)
 const BW = [8, 16, 32];
+// the timeline has no scroll bar (the scroll lint, tests/ui/scroll.js, is told why): it is a canvas a person pans
+// directly, by the wheel and a trackpad, and the playhead pans it when it follows; the ruler numbers the bars it shows
+K.SCROLL_EXEMPT['^song\\.(ruler|scenes|grid|chords)$'] = "ARRANGE's timeline: panned directly by the wheel, a trackpad and the playhead; the ruler numbers the bars shown";
 const view = { gw: 600, total: 64 }; // the timeline's width and length, from the last frame (the scroll commands keep to them)
 const maxScroll = () => Math.max(0, view.total - view.gw / BW[U.arrange.zoom]);
 const scrollTo = b => { U.arrange.scroll = clamp(b, 0, maxScroll()); };
@@ -35,7 +38,7 @@ C.defs('arrange', [
   { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'Add a scene of what the tracks play now, after the chosen section', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
     run: c => { const at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1), cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8), at, bars: 4 }), id = cap[0].items[0].id; U.arrange.at = at; K.say('Added ' + cap[0].items[0].name); return cap.concat(E.addSection(c.s, at, id, 4)); } },
   { id: 'section.ghost', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Repeat this section as a ghost that changes with it', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
-  { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k), tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
+  { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k) && c.s.scenes.length < E.SCENES_MAX, tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
   { id: 'section.remove', label: 'REMOVE THE SECTION', icon: 'trash', when: hasSec, tip: 'Remove the section from the song. Its scene stays', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
   { id: 'section.move', label: 'MOVE A SECTION', icon: 'hand', when: (c, a) => hasSec(c, a) && a.to >= 0 && a.to < c.s.sections.length && a.to !== a.k, tip: 'Move a section along the song', gen: (c, r) => c.s.sections.length > 1 ? { k: rnd(r, c.s.sections.length), to: rnd(r, c.s.sections.length) } : null, run: (c, a) => { U.arrange.at = a.to; return E.moveSection(c.s, a.k, a.to); } },
   { id: 'section.bars', label: 'STRETCH A SECTION', icon: 'right', when: (c, a) => hasSec(c, a) && a.bars >= 1, tip: 'Set how many bars a section plays', gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { bars: 1 + rnd(r, 16) }) : null; }, run: (c, a) => E.sectionBars(c.s, a.k, clamp(Math.round(a.bars), 1, 256)) },
@@ -182,7 +185,7 @@ function draw(r) {
   }
   // ---- the tracks: names (or, in PERFORM, a header and the bars) on the left, never under a cell; the cells derived
   // from the sections' scenes. A PERFORM row opened to all its controls is taller
-  const n = s.tracks.length, scH = 0, avail = c.y + c.h - y - 4 - scH, extra = perf && U.perform.open >= 0 && U.perform.open < n ? V.perfRowH(U.perform.open, 0) : 0;
+  const n = s.tracks.length, scH = perf && V.perfSlides() ? K.SB() + 2 : 0, avail = c.y + c.h - y - 4 - scH, extra = perf && U.perform.open >= 0 && U.perform.open < n ? V.perfRowH(U.perform.open, 0) : 0;
   const rowH = perf ? Math.max(18, Math.min(40, Math.floor((avail - extra) / n))) : Math.max(16, Math.min(40, Math.floor(avail / n)));
   const rowHs = s.tracks.map((t, ti) => perf ? V.perfRowH(ti, rowH) : rowH), rowYs = []; { let yy = y; rowHs.forEach(h => { rowYs.push(yy); yy += h; }); }
   const gridH = rowHs.reduce((a, b) => a + b, 0), rowAt = my => { for (let ti = 0; ti < n; ++ti) if (my < rowYs[ti] + rowHs[ti]) return ti; return n - 1; };
@@ -217,7 +220,7 @@ function draw(r) {
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
   G.unclip();
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) { G.fill(px, sy, 2, sh, 'play'); G.fill(px - 3, sy, 8, 4, 'play'); } }
-  if (perf) s.tracks.forEach((t, ti) => V.perfRow(ti, c.x + 6, rowYs[ti], labW - 8, rowHs[ti], rowH));
+  if (perf) { s.tracks.forEach((t, ti) => V.perfRow(ti, c.x + 6, rowYs[ti], labW - 8, rowHs[ti], rowH)); if (scH) V.perfSlideBar(c.x + 6 + V.PERF_HEAD, y + gridH + 2, V.PERF_W, { x: c.x + 6 + V.PERF_HEAD, y: c.y, w: V.PERF_W, h: y + gridH - c.y }); } // (the area: from the names in the ruler down)
   else s.tracks.forEach((t, ti) => {
     const ty = rowYs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);

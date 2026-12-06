@@ -152,7 +152,8 @@ K.pointerUp = (x, y) => {
 // up-and-down wheel is left and right (a mouse without a sideways wheel). A region takes hwheel(px) for sideways.
 K.wheel = (x, y, dx, dy, e = {}) => {
   K.mouse.meta = !!(e.metaKey || e.ctrlKey); K.mouse.shift = !!e.shiftKey; K.mouse.alt = !!e.altKey;
-  const h = K.find(x, y); if (!h) return false;
+  let h = K.find(x, y); if (!h) return false;
+  if (!h.wheel && !h.hwheel && h.pass) h = h.pass; // (a control in a list that scrolls, with no wheel of its own: the list takes it)
   const side = dx || (e.shiftKey ? dy : 0);
   if (h.hwheel && side && Math.abs(side) >= Math.abs(dx ? dy : 0)) { h.hwheel(side, e); K.onEdit(); return true; }
   if (h.wheel && dy && !(e.shiftKey && h.hwheel)) { h.wheel(dy < 0 ? 1 : -1, !!e.shiftKey); K.onEdit(); return true; }
@@ -478,7 +479,7 @@ K.key = e => {
 
 // ======================================================================= list with a scroll bar
 // o: {n, rowH, sel, draw(i, x, y, w, h, hover, selected), click(i), dbl(i), tip(i), scroll: {v}, cmd (what a row runs)}
-// The scroll bar is the Windows 3.1 one: an arrow button at each end and a raised thumb between them.
+// The scroll bar is the machine's one (K.scrollbar, below), down the right side of the well.
 // The rows (their stripes, the hover and the selection, and whatever a row draws) stay inside the well: inside its
 // sunken bevel's two lines (top and left: grey, black; bottom and right: white), the last row cut where the well ends.
 // K.rowLint: a row's fill that would have crossed the bevel (the toolkit's own test; it should stay empty).
@@ -488,7 +489,7 @@ K.list = (id, x, y, w, h, o) => {
   const rowH = o.rowH || 18, vis = Math.floor(ih / rowH), n = o.n, sc = o.scroll || (K.scrolls[id] = K.scrolls[id] || { v: 0 });
   const maxS = Math.max(0, n - vis); sc.v = clamp(sc.v, 0, maxS);
   K.sunken(x - 1, y - 1, w + 2, h + 2, o.face || 'paper');
-  const bw = n > vis ? 14 : 0, lw = iw - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
+  const bw = n > vis ? K.SB() : 0, lw = iw - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
   K.region(ix, iy, lw, ih, { id: id + '.bgw', tip: o.bgTip || 'Scroll', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
   G.clip(ix, iy, lw, ih);
   const fill0 = G.fill, inner = (fx, fy, fw, fh) => fx >= ix - 0.01 && fy >= iy - 0.01 && fx + fw <= ix + lw + 0.01 && fy + fh <= iy + ih + 0.01;
@@ -508,22 +509,79 @@ K.list = (id, x, y, w, h, o) => {
       wheel: scroll, down: o.down ? (mx, my) => o.down(i, mx, my) : null, cmd: o.cmd || 'list.choose', cmds: o.cmds });
   }
   G.unclip();
-  if (bw) {
-    const bx = ix + lw, ab = bw, ty0 = iy + ab, th0 = ih - 2 * ab, y = iy, h = ih;
-    G.fill(bx, y, bw, h, 'g11'); G.dither(bx, ty0, bw, th0, 'g10', 'g12');
-    const arrow = (aid, ay, icon, d) => {
-      const pr = K.isDrag(aid);
-      K.bevel3(bx + 1, ay + 1, ab - 2, ab - 2, pr, 'g12');
-      G.icon(icon, bx + 1 + (ab - 14) / 2 + (pr ? 1 : 0), ay + 1 + (ab - 14) / 2 + (pr ? 1 : 0), 'ink', null, 12);
-      K.region(bx, ay, bw, ab, { id: aid, cursor: 'finger', tip: d > 0 ? 'Scroll up' : 'Scroll down', cmd: 'view.scroll', down: () => { sc.v = clamp(sc.v - d, 0, maxS); } });
-    };
-    arrow(id + '.up', y, 'up', 1); arrow(id + '.dn', y + h - ab, 'down', -1);
-    const th = Math.max(12, th0 * vis / n), ty = ty0 + (th0 - th) * (sc.v / maxS);
-    K.bevel3(bx + 1, ty + 1, bw - 2, th - 2, false, 'g12');
-    const at = my => clamp(Math.round((my - ty0 - th / 2) / Math.max(1, th0 - th) * maxS), 0, maxS);
-    K.region(bx, ty0, bw, th0, { id: id + '.bar', cursor: 'ns', tip: 'Scroll', cmd: 'view.scroll', down: (mx, my) => { sc.v = at(my); }, move: (mx, my) => { sc.v = at(my); }, wheel: scroll });
-  }
+  if (bw) K.scrollbar(id + '.sb', ix + lw, iy, bw, ih, { pos: sc.v, view: vis, total: n, set: v => { sc.v = v; }, notch: 3, area: { x: ix, y: iy, w: lw, h: ih } });
   return sc;
+};
+
+// ======================================================================= the scroll bar (one for the machine)
+// Whatever scrolls (a list, the piano roll's rows and steps, the disk box, the strip of frames, LO-RES's lists) has
+// this bar beside it, and no view draws a position of its own (tests/ui/scroll.js). The DMAOS bevel: a dithered well,
+// a raised arrow button at each end (a black triangle on it) and a raised thumb between them, three ridges on it to
+// grip; its length is the part shown of the whole. K.SB() thick, the same everywhere: 14 in HI-RES, 26 in LO-RES (a
+// finger: the same bar, bigger); an arrow is square and the thumb never shorter than one. A press on an arrow moves a
+// step (held, it repeats); on the well, a page towards the press (held, until the thumb gets there); a drag of the
+// thumb moves with the pointer; the wheel and a trackpad move it anywhere on the bar.
+// K.scrollbar(id, x, y, w, h, o): upright when h >= w, else across. o: {pos, view (how much shows), total, set(v),
+// step (an arrow's: 1), page (the well's: view), notch (a wheel notch's: step), ints (whole steps: true), area (the
+// rect it scrolls: the lint finds the bar of what scrolls by it; the trackpad's pixels are its pixels), cmd (what its
+// parts name: view.scroll), args, tip}. Returns {wheel, hwheel} for the regions of the area itself (sb.wheel(d),
+// sb.hwheel(px)), and by(n) and to(v).
+K.SB = () => G.mode === 'lores' ? 26 : 14;
+K.bars = []; // this frame's bars, {id, axis, x, y, w, h, area, pos, view, total} (main clears it with the regions)
+K.inBar = 0; // drawing a bar (the scroll lint tells the bar's pixels from a view's)
+// what scrolls with no bar, and why: a region id's pattern -> the reason (a canvas a person pans directly, whose ruler
+// shows where it is). The views add theirs; the scroll lint reads it.
+K.SCROLL_EXEMPT = K.SCROLL_EXEMPT || {};
+const sbAcc = {}; // a trackpad's pixels left over, by bar
+K.scrollbar = (id, x, y, w, h, o) => {
+  const up = o.axis ? o.axis === 'y' : h >= w, t = up ? w : h, L = up ? h : w, area = o.area || { x, y, w, h };
+  const total = Math.max(0, o.total), view = Math.max(0, Math.min(o.view, total)), max = Math.max(0, total - view), ints = o.ints !== false;
+  const step = o.step || 1, page = o.page || Math.max(step, view), notch = o.notch || step;
+  const norm = v => { v = clamp(v, 0, max); return ints ? Math.round(v) : v; };
+  const pos = norm(o.pos), set = v => { v = norm(v); if (v !== norm(o.pos)) o.set(v); o.pos = v; };
+  const cmd = o.cmd || 'view.scroll', args = o.args;
+  const unitPx = ((up ? area.h : area.w) || L) / Math.max(1, view); // (a pixel of a trackpad: a pixel of the content)
+  const sb = { by: n => set(norm(o.pos) + n), to: set, wheel: d => sb.by(-d * notch),
+    hwheel: px => { const a = (sbAcc[id] || 0) + px / unitPx, n = ints ? Math.trunc(a) : a; sbAcc[id] = a - n; if (n) sb.by(n); } };
+  K.bars.push({ id, axis: up ? 'y' : 'x', x, y, w, h, area, pos, view, total });
+  K.inBar++;
+  try {
+    const at = (a, b) => up ? [x, y + a, t, b] : [x + a, y, b, t]; // a span along the bar, as a rect
+    const a = L < 3 * t ? Math.floor(L / 2) : t, track = L - 2 * a, now = K.now(); // (too short for a thumb: the two arrows, no more)
+    G.fill(x, y, w, h, 'g11'); G.dither(...at(a, track), 'g10', 'g12');
+    // held: an arrow again and again, the well a page at a time until the thumb is under the pointer
+    const repeat = (rid, f) => { const d = K.drag; if (!K.isDrag(rid) || now - d.t0 < 350 || now - (d.rep || 0) < 60) return; d.rep = now; f(d); };
+    const wheel = sb.wheel, hwheel = up ? null : sb.hwheel; // (a plain wheel moves an across bar too; shift, a trackpad: hwheel)
+    // the arrows: a triangle in ink (grey at the end it cannot go past)
+    const arrow = (s, d) => {
+      const aid = id + (up ? (d < 0 ? '.up' : '.dn') : (d < 0 ? '.lt' : '.rt')), pr = K.isDrag(aid), [ax, ay] = at(s, a), off = pr ? 1 : 0, can = d < 0 ? pos > 0 : pos < max;
+      K.bevel3(ax + 1, ay + 1, (up ? t : a) - 2, (up ? a : t) - 2, pr, 'g12');
+      const n = t >= 20 ? 5 : 4, cx = ax + Math.floor((up ? t : a) / 2) + off, cy = ay + Math.floor((up ? a : t) / 2) + off, ink = can ? 'ink' : 'g8';
+      for (let i = 0; i < n; ++i) { const len = 2 * i + 1, j = d < 0 ? i - (n >> 1) : (n >> 1) - i; if (up) G.fill(cx - i, cy + j - 1, len, 1, ink); else G.fill(cx + j - 1, cy - i, 1, len, ink); }
+      K.region(ax, ay, up ? t : a, up ? a : t, { id: aid, cursor: 'finger', cmd, args, sbar: id, tip: o.tip || ['Scroll up', 'Scroll down', 'Scroll left', 'Scroll right'][(up ? 0 : 2) + (d > 0 ? 1 : 0)],
+        down: () => sb.by(d * step), wheel, hwheel });
+      repeat(aid, () => sb.by(d * step));
+    };
+    arrow(0, -1); arrow(L - a, 1);
+    if (track <= 0) return sb;
+    // the well: a press pages towards it; the thumb: its length the part shown, dragged
+    const th = max > 0 ? Math.min(track, Math.max(t, Math.round(track * view / Math.max(1, total)))) : track, tp = a + (max > 0 ? Math.round((track - th) * pos / max) : 0);
+    const wid = id + '.well', tid = id + '.thumb', P = (mx, my) => (up ? my - y : mx - x);
+    K.region(...at(a, track), { id: wid, cursor: 'finger', cmd, args, sbar: id, tip: o.tip || 'Scroll a page',
+      down: (mx, my) => { if (max > 0) sb.by((P(mx, my) < tp ? -1 : 1) * page); }, wheel, hwheel });
+    repeat(wid, d => { const p = P(d.lx, d.ly); if (p < tp) sb.by(-page); else if (p >= tp + th) sb.by(page); });
+    if (max <= 0) return sb;
+    const pr = K.isDrag(tid), [qx, qy, qw, qh] = at(tp, th);
+    K.bevel3(qx + 1, qy + 1, qw - 2, qh - 2, false, pr || K.isHover(tid) ? 'g13' : 'g12');
+    if (th >= t) for (let i = -1; i <= 1; ++i) { // the grip: three ridges across the middle (it is the thumb, not a button)
+      const c = (up ? qy + qh / 2 : qx + qw / 2) + i * 3 - 1, ln = Math.round(t / 2) - 1, s0 = (up ? qx : qy) + Math.round((t - ln) / 2);
+      if (up) { G.fill(s0, c, ln, 1, 'white'); G.fill(s0, c + 1, ln, 1, 'g6'); } else { G.fill(c, s0, 1, ln, 'white'); G.fill(c + 1, s0, 1, ln, 'g6'); }
+    }
+    K.region(qx, qy, qw, qh, { id: tid, cursor: up ? 'ns' : 'ew', axis: up ? 'y' : 'x', cmd, args, sbar: id, tip: o.tip || 'Drag to scroll',
+      down: (mx, my) => { K.drag.grab = P(mx, my) - tp; },
+      move: (mx, my) => { const d = K.drag; set((P(mx, my) - d.grab - a) / Math.max(1, track - th) * max); }, wheel, hwheel });
+    return sb;
+  } finally { K.inBar--; }
 };
 
 

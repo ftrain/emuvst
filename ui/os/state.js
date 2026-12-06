@@ -44,6 +44,15 @@ const U = window.S88State.U = fresh();
 // back to the shape's values, in place (a page may hold one of the store's objects: it stays the store's)
 const into = (dst, src) => { for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k]; for (const [k, v] of Object.entries(src)) { if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) into(dst[k], v); else dst[k] = v; } };
 St.reset = () => into(U, fresh());
+// where everything that scrolls is scrolled to, and nothing else (the scroll lint, tests/ui/scroll.js, sees what a
+// wheel moved): the lists', NOTES' rows and steps, ARRANGE's bars, MIX's strips, TABLE's frames, PERFORM's bars,
+// LO-RES's lists, its roll, its steps' page, a sheet's and an open menu's
+St.scrollState = () => {
+  const ys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v && typeof v === 'object' ? (v.y != null ? Math.round(v.y) : v.v) : v]));
+  const m = U.ui.menu, sh = U.lo.sheet;
+  return { lists: ys(U.scrolls), roll: [U.roll.scroll, U.roll.fscroll, U.roll.xs], arrange: U.arrange.scroll, mix: U.mix.scroll, table: U.table.page, perform: U.perform.slide,
+    lo: [ys(U.lo.scr), U.lo.sy, U.lo.sx, U.lo.page, sh && sh.sc ? Math.round(sh.sc.y) : null], menu: m && m.sc ? Math.round(m.sc.y) : null };
+};
 // what has drifted from the shape: a field of another kind (null stands for 'not chosen' anywhere)
 St.check = () => {
   const out = [];

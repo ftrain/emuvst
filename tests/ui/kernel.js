@@ -636,7 +636,7 @@ module.exports = (H, assert) => {
     for (let t = 0; t < n; ++t) assert(H.hit('pf.CUTOFF.' + t) && H.hit('pf.mute' + t) && H.hit('pf.pat' + t), 'row ' + t + ': its header and bars');
     assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('song.scmenu') && H.hit('song.scadd') && !H.hit('pf.scene0'), 'the scenes: from the SCENES row, no tiles');
     C.exec('perform.set', { v: 2 }); H.frames(1); assert(H.hit('pf.EQHI.0') && !H.hit('pf.CUTOFF.0'), 'the EQ set'); C.exec('perform.set', { v: 3 }); H.frames(1);
-    assert(H.hit('pf.slideR'), 'ALL slides'); C.exec('perform.slide', { by: 1 }); H.frames(1); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); C.exec('perform.set', { v: 0 });
+    assert(H.hit('pf.sb.thumb') && H.hit('pf.sb.rt'), 'ALL slides, by the scroll bar under the rows'); H.clickId('pf.sb.rt'); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); assert(!H.hit('pf.sb'), 'one bar'); C.exec('perform.slide', { by: -1 }); C.exec('perform.set', { v: 0 });
     C.exec('perform.expand', { t: 1 }); H.frames(1);
     for (const k of V.PERF.map(P => P.k)) assert(H.hit('pfx.' + k + '.1'), 'opened: ' + k);
     assert(H.hit('pf.eq1'), 'and the EQ switch'); C.exec('perform.expand', { t: 1 }); H.frames(1); assert(!H.hit('pfx.LEVEL.1'), 'closed');

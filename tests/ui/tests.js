@@ -40,7 +40,7 @@ module.exports = (H, assert) => {
       }
       await H.tick(1);
     }
-    V.setSong(saved); H.frames(2);
+    V.setSong(saved); U.perform.slide = 0; H.frames(2); // (PERFORM's scroll bar was clicked through too: its bars back at the start)
     assert(clicked > 600, 'clicked ' + clicked);
     assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
   };

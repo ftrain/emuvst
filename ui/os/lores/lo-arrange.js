@@ -34,10 +34,10 @@ function song(r, p) {
   const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, RH = 28, now = playingSection(), d = K.drag, moving = d && /^lo\.ar\.h\d+$/.test(d.h.id) && d.moved ? d : null;
   if (!s.sections.length) { K.label('lo.ar.none', x + 4, lr.y + 14, w - 8, 'NO SECTIONS', 'g5', 'small'); return; }
   const maxBars = Math.max(8, ...s.sections.map(q => q.bars * (q.repeat || 1)));
-  LO.scroller('lo.ar.list', lr, s.sections.length * RH + 2, y0 => {
+  LO.scroller('lo.ar.list', lr, s.sections.length * RH + 2, (y0, iw) => {
     s.sections.forEach((sec, k) => {
       const y = y0 + 1 + k * RH; if (y + RH < lr.y - 2 || y > lr.y + lr.h + 2) return;
-      const ghost = E.isGhost(s, k), sel = k === at, col = secCol(k), cx = x + 28, cw = 128, gx = cx + cw + 2, gw = x + w - 5 - gx;
+      const ghost = E.isGhost(s, k), sel = k === at, col = secCol(k), cx = x + 28, cw = 128, gx = cx + cw + 2, gw = lr.x + iw - 2 - gx;
       // the handle: drag it up or down to move the section
       const hid = 'lo.ar.h' + k; K.bevel3(x, y, 26, 26, K.isDrag(hid), 'g12');
       for (let q = 0; q < 3; ++q) G.fill(x + 7, y + 8 + q * 4, 12, 2, 'g5');
@@ -110,8 +110,8 @@ function scenes(r, p) {
   const s = M.song, b = LO.header(r, p), x = b.x + 2, w = b.w - 4, playing = V.playing();
   LO.btn('lo.sc.add', x, b.y, (w - 2) / 2, 26, { cmd: 'scene.capture', label: 'ADD SCENE', face: 'plus', inkOff: 'white' });
   LO.btn('lo.sc.loop', x + (w + 2) / 2, b.y, (w - 2) / 2, 26, { cmd: 'transport.loop', label: 'LOOP', col: 'select' });
-  const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, TH = 54, cs = K.cols(x, w - 5, ['1fr', '1fr', '1fr'], 2);
-  LO.scroller('lo.sc.list', lr, Math.ceil(s.scenes.length / 3) * (TH + 2) + 2, y0 => {
+  const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, TH = 54, sH = Math.ceil(s.scenes.length / 3) * (TH + 2) + 2, cs = K.cols(x, LO.innerW(lr, sH) - 4, ['1fr', '1fr', '1fr'], 2);
+  LO.scroller('lo.sc.list', lr, sH, y0 => {
     s.scenes.forEach((sc, i) => {
       const c = cs[i % 3], y = y0 + 1 + Math.floor(i / 3) * (TH + 2), id = 'lo.sc.' + i; if (y + TH < lr.y - 2 || y > lr.y + lr.h + 2) return;
       const cur = s.curScene === i, pr = K.isDrag(id) && !K.drag.moved, col = sc.color && G.C[sc.color] ? sc.color : G.TRACK[i % 8];
