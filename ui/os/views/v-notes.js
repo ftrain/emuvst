@@ -584,7 +584,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   // the tabs: velocity, then each lane, then + LANE
   const f = K.flow(x0, y0, 3);
   K.button('lane.t-1', f.take(70), y0, 70, 18, { cmd: 'lane.tab', args: { j: -1 }, font: 'small' });
-  p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, font: 'small', face: l.on === 0 ? 'g9' : null }); });
+  p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; let lab = nm; while (lab.length > 4 && Math.ceil(G.tw(lab, 'small')) + 8 > lw2) lab = lab.slice(0, -1); K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, font: 'small', face: l.on === 0 ? 'g9' : null, label: lab === nm ? undefined : lab.trim(), tip: nm }); }); // (a long destination's name cut to its tab)
   K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => destItems(C.ctx(), 'lane.add', {}) });
   K.button('lane.zo', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: -1 } }); K.button('lane.zi', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: 1 } });
   // the tools for the tab

@@ -1935,16 +1935,41 @@ B.moreLike = (song0, o) => {
   const src = B.inferGenre(song);
   const info = { from: src.name, inferred: src.inferred, why: src.why, to, amount: Math.round(a * 100), seed, journey: !!o.journey, sections: [] };
   if (!a) { song.band = Object.assign({}, song.band || {}, { moreLike: info }); return song; }
-  const secs = song.sections || [], cache = new Map();
+  const cache = new Map();
+  let secs = song.sections || [];
   // each section's genre: the target, or (a journey) the genre nearest its point along the path
-  const pts = o.journey ? B.journeyPoints(src.name, (o.waypoints || []).map(w => String(w).toUpperCase()).filter(w => BY.has(w)), to, secs.length) : null;
+  const pts = o.journey ? B.journeyPoints(src.name, (o.waypoints || []).map(w => String(w).toUpperCase()).filter(w => BY.has(w)), to, secs.length) : null; // (each section's point along the path)
+  const way = o.journey ? (o.waypoints || []).map(w => String(w).toUpperCase()).filter(w => BY.has(w)) : [];
   const secGenre = secs.map((s, i) => o.journey ? (i === 0 ? src.name : i === secs.length - 1 ? to : nearest(pts[i])) : to);
+  way.forEach(w => { // (a clicked waypoint is played: by the section nearest it)
+    const wp = posOf(w); let bi = -1;
+    for (let i = 1; i < secs.length - 1; ++i) if (bi < 0 || Math.hypot(pts[i][0] - wp[0], pts[i][1] - wp[1]) < Math.hypot(pts[bi][0] - wp[0], pts[bi][1] - wp[1])) bi = i;
+    if (bi > 0) secGenre[bi] = w;
+  });
   info.sections = secGenre.map((g, i) => ({ genre: g, point: pts ? pts[i].map(v => Math.round(v * 1000) / 1000) : posOf(g) }));
+  // ---- members the song lacks (a chant's drums and bass): the target's, when their own flip falls under the amount;
+  // on a journey they rest in the sections whose genre plays without them (and come in as the path goes on)
+  const added = [];
+  const Tt = refOf(to, seed, cache), gainEnd0 = a >= 0.5 ? ((Tt.R.mix && Tt.R.mix.gain) || 0) : ((song.mix && song.mix.gain) || 0);
+  if (song.band && song.band.form) for (const m of [0, 1]) {
+    const have = membersOf(song);
+    if (have.includes(m) || Tt.byM[m] < 0 || h01(seed, 31, m) >= a) continue;
+    try {
+      const before = song.tracks.length, out = B.addMember(song, { genre: to, role: m, seed, track: 'new' });
+      if (out.tracks.length <= before) continue;
+      Object.keys(song).forEach(k => delete song[k]); Object.assign(song, out);
+      const t = song.tracks.length - 1;
+      song.tracks[t].level = clamp(Math.round(song.tracks[t].level * Math.pow(10, -gainEnd0 / 20) * 10) / 10, 1, 100);
+      added.push([m, t]);
+      info.added = (info.added || []).concat([['drums', 'bass'][m]]);
+    } catch (e) { info.addFailed = e.message; }
+  }
   const mem = membersOf(song);
-  const S = refOf(src.name, seed, cache), T0 = refOf(to, seed, cache);
+  const S = refOf(src.name, seed, cache), T0 = Tt;
   // the song's own playing, a member at a time (what it is moved from)
   const own = [0, 1, 2, 3].map(m => { const ts = mem.map((x, t) => x === m ? t : -1).filter(t => t >= 0); const ns = [].concat(...ts.map(t => memberNotes(song, t))); return ns.length ? Object.assign(statsOf(ns), { perBar: ns.length / Math.max(1, ts.reduce((acc, t) => acc + (song.tracks[t].patterns || []).reduce((x, p) => x + p.len / 16, 0), 0)) }) : null; });
   // ---- the notes, a section at a time: each (track, pattern, genre) moved once, the scenes pointing at the moved ones
+  secs = song.sections || [];
   const moved = new Map(), scenes = song.scenes || [], newScenes = [];
   secs.forEach((sec, si) => {
     const g = secGenre[si], T = refOf(g, seed, cache), sc = scenes.find(x => x.id === sec.scene);
@@ -1966,13 +1991,20 @@ B.moreLike = (song0, o) => {
       moved.set(key, idx);
       return idx;
     });
-    const label = (si === 0 && o.journey ? src.name : g).slice(0, 10) + (ga && g !== src.name ? ' ' + Math.round(ga * 100) : '');
-    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: ((sc.name || '').slice(0, 5) + ' ' + label).trim().slice(0, 16), pats })); sec.scene = id; }
-    else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = ((sc.name || '').slice(0, 6) + ' ' + label).trim().slice(0, 16); }
+    // the section's genre on its scene's name (ARRANGE shows it): the scene's own name, then the genre and the amount
+    const label = (si === 0 && o.journey ? src.name : g).slice(0, 8).trim() + (ga && g !== src.name ? ' ' + Math.round(ga * 100) : '');
+    const named = nm => { const room = 16 - label.length - 1; return (room > 0 ? (nm || '').slice(0, room).trim() + ' ' : '') + label; };
+    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: named(sc.name).trim().slice(0, 16), pats })); sec.scene = id; }
+    else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = named(sc.name).trim().slice(0, 16); }
     info.sections[si].label = label;
   });
   scenes.forEach(sc => delete sc._moved);
   if (o.journey) song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id)));
+  if (o.journey) added.forEach(([m, t]) => secs.forEach((sec, si) => {
+    const gname = secGenre[si], gg = BY.get(gname), sc = song.scenes.find(x => x.id === sec.scene);
+    const none = !gg || CHANT.test(gname) || (gg.flags || []).includes('NOKIT') || h01(seed, 32, m, si) >= Math.min(1, a * 1.5 * si / Math.max(1, secs.length - 1));
+    if (sc && sc.pats && none) sc.pats[t] = -1;
+  }));
   // ---- the members' instruments, kits and production (each its own flip), and their feel
   const T = T0, lerp = (x, y) => x + (y - x) * a;
   // the target's neighbourhood's instruments for each member (its family and the ten genres nearest it on the map: a
@@ -1982,6 +2014,10 @@ B.moreLike = (song0, o) => {
   const famSounds = [0, 1, 2, 3].map(m => [...new Set(fam.map(x => B.soundFor(x, m)))].filter(n => m === 0 ? PRESETS.kits.some(k => k.name === n) : PRESETS.patches.some(q => q.name === n)));
   info.family = T.g.family;
   const firstOf = [0, 1, 2, 3].map(m => mem.indexOf(m));
+  // the levels: a song's faders sit against its master gain (the leveller's); the target's against its own
+  const gainNow = (song.mix && song.mix.gain) || 0, gainEnd = a >= 0.5 ? ((T.R.mix && T.R.mix.gain) || 0) : gainNow;
+  const toEnd = lv => clamp(Math.round(lv * Math.pow(10, -gainEnd / 20) * 10) / 10, 1, 100); // (a target level into the song's domain)
+  song.tracks.forEach((tr, t) => { if (mem[t] < 0 || gainEnd === gainNow) return; tr.level = clamp(Math.round(tr.level * Math.pow(10, (gainNow - gainEnd) / 20) * 10) / 10, 1, 100); });
   song.tracks.forEach((tr, t) => {
     const m = mem[t]; if (m < 0) return;
     let rt = T.byM[m] >= 0 ? T.R.tracks[T.byM[m]] : null; if (!rt) return;
@@ -1995,10 +2031,12 @@ B.moreLike = (song0, o) => {
     const sings = !!voiceOp(tr.patch) || !!tr.lyric;
     if (h01(seed, t, 11) < a && !(sings && !voiceOp(rt.patch))) { // the instrument (a singer stays a singer)
       if (m === 0) { tr.kit = clone(rt.kit); tr.patch = clone(rt.patch); } else { tr.patch = clone(rt.patch); if (tr.mode !== 3) tr.mode = rt.mode; }
+      const base = T.R.tracks[T.byM[m]], trimD = soundTrim(rt.sound, m) - soundTrim(base.sound, m);
+      tr.level = toEnd(base.level * Math.pow(10, trimD / 20)); // (the new instrument at the target's level for it)
       tr.sound = rt.sound;
     }
     if (h01(seed, t, 12) < a) { tr.sends = clone(rt.sends); tr.inserts = clone(rt.inserts || []); if (rt.eq) tr.eq = clone(rt.eq); else delete tr.eq; if (!extra) tr.pan = rt.pan; }
-    if (h01(seed, t, 13) < a && !extra) tr.level = Math.round(lerp(tr.level, rt.level)); // (the member's other tracks keep their balance)
+    if (h01(seed, t, 13) < a && !extra && tr.sound !== rt.sound) tr.level = Math.round(lerp(tr.level, toEnd(rt.level)) * 10) / 10; // (the member's other tracks keep their balance)
   });
   // ---- the song: tempo and swing between (a journey: a tempo a section), the chords respelled, scale, effects, master
   const tg = T.g, sg = BY.get(src.name);

@@ -1265,3 +1265,41 @@ mix) stands in for the glue, and there is no punch.
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
 `B.SOUND_TRIMS` (KIT <name> for a kit). SMART MIX, when it lands, refines from there with `roleTargetsDb`.
+
+## 17. Round 11: MORE LIKE — a song moved toward another genre (2026-12-06)
+
+Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
+into the track."*
+
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on BAND (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
+  `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, waypoints})` in ui/stellate.js.
+  One undo step; the same seed gives the same song; RE-ROLL a new seed.
+- **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
+  velocities, note lengths, register, onsets (a 16-step histogram) and density, its drums' main pattern lane by lane,
+  its chord style (PLAIN, SEVENS, NINE, DOM7, JAZZ), its instruments, its production (section 16) and its master.
+- **What is kept** (the song's identity): its sections and their bars, its chord sequences' roots and functions (the
+  degrees), its themes' contours (a moved line's pitches run in the order they were: an octave or a re-strike aside),
+  its lyrics; a singer stays a singer.
+- **What moves.** Continuous things by AMOUNT: tempo, swing, each note's velocity (toward the target member's mean and
+  spread), its length (by the ratio of the members' mean lengths), humanize and groove; a note off the target's onsets
+  moves to a neighbouring step the target plays; a sparser target drops off-beat notes, a busier one re-strikes long
+  notes on its onsets. Discrete things flip when their own hash (the seed, the track, the thing) falls under AMOUNT:
+  the register (whole octaves), each drum lane (kick, snare, hats ...: the target's hits), each member's instrument
+  (the band's four from the target's band; a song's other tracks from the target's family and the ten genres nearest
+  it), its production (sends, inserts, EQ, pan) and level, each chord's quality (respelled in the target's style over
+  the same root), the scale (a mode of the same colour, never major for minor), the send effects; the master from 50%.
+  A member the song lacks (a chant's drums and bass) is added from the target when its flip falls under AMOUNT.
+- **Levels**: a song's faders sit against its master gain (the leveller's); a new instrument comes in at the target's
+  level for it (its measured trim), the kept tracks re-expressed when the master changes. SMART MIX, when it lands,
+  balances last (`B.smartMix`).
+- **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
+  nearest genre) and the message says what was inferred and why.
+- **JOURNEY**: the song's sections travel a path through genre space (Stellate's x, y): from the song's genre, through
+  the stars of the drawn PATH (each one played by the section nearest it), to the target. Each section's point is a
+  step along the path by length; its genre the one nearest that point; the first section the song as it is. Tempo a
+  section (song.tempo), each section its own scene and moved patterns; members the song lacks come in as the path goes
+  on, resting where a section's genre plays without them. The plan is drawn on the star map (the song's genre to the
+  target through the path), the journey a song took in another colour, and each section's genre and amount is its
+  scene's name on ARRANGE.
+- Tests: tools/test_morelike.js (6 songs x 40 genres at 0, 50 and 100%; contours, chords, sections, lyrics; the
+  target's tempo, swing, kit and instruments at 100%; determinism and re-roll; three journeys).
