@@ -405,7 +405,7 @@ module.exports = (H, assert) => {
     H.clickId('md.add1'); H.frames(1);
     const mod = M.song.tracks[t].patch.mod, k = mod.findIndex(m => (M.destOf(M.destId(m.dst)) || {}).group === 'OP B');
     assert(k >= 0 && M.MOD_SRCS[mod[k].src] === 'LFO 1', 'the new route moves OP B (its first: PITCH), from LFO 1: ' + JSON.stringify(mod));
-    const head = H.hit('md.hadd1'), row = H.hit('md.src' + k);
+    const head = H.hit('md.add1'), row = H.hit('md.src' + k);
     assert(head && row && row.y > head.y, 'it is listed under OP B: ' + JSON.stringify([head && head.y, row && row.y]));
     // everything modulatable: OP B's FINE, picked as a group and a parameter
     C.exec('mod.group', { k, value: M.DEST_GROUPS.indexOf('OP B') }); C.exec('mod.dst', { k, value: 'OP B FINE' });
@@ -417,7 +417,7 @@ module.exports = (H, assert) => {
     // sixteen at most: fill them, the + says no more
     while (C.when('mod.add', { g: 5 })) C.exec('mod.add', { g: 5 });
     assert.strictEqual(M.song.tracks[t].patch.mod.length, 16, 'up to sixteen routes');
-    H.frames(1); assert(H.hit('md.src15'), 'the sixteenth is listed (two columns)');
+    H.frames(1); assert(H.hit('md.src15'), 'the sixteenth is listed (the groups in columns over the whole width)');
     C.exec('mod.remove', { k }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 'OFF', 'removed');
     while (JSON.stringify(M.song.tracks[t].patch.mod) !== before && V.undo()) {}
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');

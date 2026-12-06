@@ -103,7 +103,7 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
 M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS'];
-M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX (THE MOST RECENT VOICE)' };
+M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
 M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
 M.modGroupOf = dst => { const id = M.destId(dst); return M.MOD_GROUPS.findIndex(x => x.dsts.includes(id)); }; // -1: OFF

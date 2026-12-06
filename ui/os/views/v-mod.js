@@ -20,6 +20,7 @@ const GROUPS = () => M.MOD_GROUPS || [];
 const groupOf = m => (M.modGroupOf ? M.modGroupOf(m.dst) : -1);
 const dstId = m => M.destId ? M.destId(m.dst) : m.dst;
 const assigned = m => !!m && (dstId(m) !== 'OFF' || m.src > 0 || m.amt !== 0); // a route in use (an empty one is a free slot)
+const SRC_SHORT = ['OFF', 'MENV', 'LFO1', 'LFO2', 'GLFO', 'VEL', 'KEY', 'WHEEL', 'RAND', 'AENV', 'LANE', 'SING', 'LFO3', 'LFO4'];
 const groupDests = g => (GROUPS()[g] || { dsts: [] }).dsts;
 const GSHORT = { 'OP A': 'OP A', 'OP B': 'OP B', 'OP C': 'OP C', 'OP D': 'OP D', VOICE: 'VOICE', FILTER: 'FILTER', AMP: 'AMP', ENVELOPES: 'ENVS', LFOS: 'LFOS', DAC: 'DAC', SPEECH: 'SING', 'TRACK/MIX': 'MIX', INSERTS: 'INS' };
 // where a new route goes: the first free slot, else a new one (twelve at most)
@@ -83,49 +84,55 @@ function lfo(pt, k, x, y, w, h) {
   K.button('md.l' + k + '.uni', r.x + r.w / 2 + 2, yy, r.w / 2 - 2, 18, { cmd: 'lfo.uni', args: A });
 }
 // the matrix: a column of groups (each a header with its + and its routes), flowing into a second column
+// the matrix over the panel's whole width: a card for each group (its header, its +, its routes), OP A..D across the
+// top as four columns (as the operators on SOUND), the other groups below, each into the shortest column
 function matrix(pt, x, y, w, h) {
   const used = (pt.mod || []).filter(assigned).length;
   const r = K.panel(x, y, w, h, 'MOD MATRIX · ' + used + ' OF ' + NR() + ' ROUTES, BY WHAT THEY MOVE', { col: 'g3', icon: 'link' });
-  // a route to any group: its +
-  const gs = GROUPS(), bw = (r.w - 4 * (gs.length - 1)) / gs.length;
-  K.label('md.addl', r.x, r.y + 7, 60, '', 'g5', 'small');
-  gs.forEach((g, gi) => K.button('md.add' + gi, r.x + gi * (bw + 4), r.y, bw, 15, { cmd: 'mod.add', args: { g: gi }, icon: 'plus', iconSize: 12, label: GSHORT[g.id] || g.id, font: 'small' }));
-  const mod = pt.mod || [], items = [];
+  const gs = GROUPS(), mod = pt.mod || [];
   const byGroup = gs.map(() => []), loose = [];
   mod.forEach((m, k) => { if (!assigned(m)) return; const g = groupOf(m); (g >= 0 ? byGroup[g] : loose).push(k); });
-  gs.forEach((g, gi) => { if (!byGroup[gi].length) return; items.push({ head: gi }); byGroup[gi].forEach(k => items.push({ k })); });
-  if (loose.length) { items.push({ head: -1 }); loose.forEach(k => items.push({ k })); }
-  if (!items.length) K.label('md.none', r.x + 6, r.y + 32, r.w - 12, 'NO ROUTES: A + ABOVE ADDS ONE TO WHAT IT MOVES (EVERYTHING CONTINUOUS CAN BE MOVED)', 'g5', 'small');
-  const hh = 15, rh = 21, cols = 2, gap = 10, cw = (r.w - gap) / cols, top = r.y + 20;
-  let col = 0, yy = top;
-  const bottom = r.y + r.h - 2;
-  for (const it of items) {
-    const ih = it.head != null ? hh : rh;
-    if (yy + ih > bottom && col < cols - 1) { col++; yy = top; }
-    if (yy + ih > bottom) break;
-    const xx = r.x + col * (cw + gap);
-    if (it.head != null) header(it.head, xx, yy, cw);
-    else route(mod[it.k], it.k, xx, yy, cw);
-    yy += ih;
-  }
+  const ncol = 4, gap = 8, cw = (r.w - gap * (ncol - 1)) / ncol, hh = 16, rh = 38, cg = 4, bottom = r.y + r.h - 1;
+  const colY = Array(ncol).fill(r.y), X = c => r.x + c * (cw + gap);
+  const shortest = (not = -1) => { let c = -1; for (let i = 0; i < ncol; ++i) if (i !== not && (c < 0 || colY[i] < colY[c])) c = i; return c; };
+  const group = (gi, force) => { // its header, then its routes (a long group goes on in the next column)
+    const ks = gi < 0 ? loose : byGroup[gi];
+    let c = force != null ? force : shortest();
+    if (colY[c] + hh > bottom) return;
+    header(gi, X(c), colY[c], cw, ks.length); colY[c] += hh;
+    ks.forEach(k => {
+      if (colY[c] + rh > bottom) { const n = shortest(c); if (colY[n] + hh + rh > bottom) return; c = n; cont(gi, X(c), colY[c], cw); colY[c] += hh; }
+      route(mod[k], k, X(c), colY[c], cw); colY[c] += rh;
+    });
+    colY[c] += cg;
+  };
+  gs.forEach((g, gi) => { if (gi < 4) group(gi, gi); }); // OP A..D, one a column
+  gs.forEach((g, gi) => { if (gi >= 4) group(gi); });
+  if (loose.length) group(-1);
 }
-function header(gi, x, y, w) {
+function cont(gi, x, y, w) { // a group going on in another column
   const g = GROUPS()[gi];
-  G.fill(x, y + 1, w, 13, 'g11');
-  K.label('md.gh' + gi, x + 5, y + 8, w - 40, gi < 0 ? 'NOT ROUTED (NO DESTINATION)' : g.name, 'white', 'small');
-  if (gi >= 0) K.button('md.hadd' + gi, x + w - 30, y + 1, 30, 13, { cmd: 'mod.add', args: { g: gi }, icon: 'plus', iconSize: 12, label: '' });
+  G.fill(x, y + 1, w, 14, 'g11');
+  K.label('md.gc' + gi, x + 5, y + 8, w - 10, (gi < 0 ? 'NOT ROUTED' : g.name) + ' (ON)', 'white', 'small');
 }
+function header(gi, x, y, w, n) {
+  const g = GROUPS()[gi];
+  G.fill(x, y + 1, w, 14, n ? 'g11' : 'g12');
+  K.label('md.gh' + gi, x + 5, y + 8, w - 40, gi < 0 ? 'NOT ROUTED' : g.name, n ? 'white' : 'g5', 'small');
+  if (gi >= 0) K.button('md.add' + gi, x + w - 28, y + 1, 28, 14, { cmd: 'mod.add', args: { g: gi }, icon: 'plus', iconSize: 12, label: '' });
+}
+// a route, two lines: its source to its parameter; its group, its amount, its remove
 function route(m, k, x, y, w) {
   const A = { k }, on = m.src && dstId(m) !== 'OFF' && m.amt, id = dstId(m), gi = groupOf(m), ds = gi >= 0 ? groupDests(gi) : [];
-  G.fill(x, y + 1, w, 19, on ? 'g13' : 'g12');
-  K.label('md.mn' + k, x + 4, y + 10, 16, String(k + 1), 'g5', 'small');
-  const cs = K.cols(x + 20, w - 22, ['1fr', 10, '0.8fr', '1.1fr', '1.3fr', 16], 4), yc = y + 2;
-  K.pick('md.src' + k, cs[0][0], yc, cs[0][1], 17, Object.assign(C.bind('mod.src', A), { label: undefined, cols: 2 }));
-  G.icon('right', cs[1][0] - 1, yc + 3, 'g4');
-  K.pick('md.grp' + k, cs[2][0], yc, cs[2][1], 17, { cmd: 'mod.group', args: A, tip: C.tipOf('mod.group', A), opts: GROUPS().map(g => GSHORT[g.id] || g.id), get: () => gi, set: i => C.exec('mod.group', { k, value: i }), cols: 2, none: '—' });
-  K.pick('md.dst' + k, cs[3][0], yc, cs[3][1], 17, { cmd: 'mod.dst', args: A, tip: C.tipOf('mod.dst', Object.assign({ value: id }, A)), opts: ds.map(x => M.destShort(x)), get: () => ds.indexOf(id),
-    set: i => C.exec('mod.dst', { k, value: ds[i] }), cols: ds.length > 12 ? 3 : 2, none: '—', menuW: 160, short: i => (M.destShort(ds[i] || '') || '').replace('SAMPLE ', '').slice(0, 6) });
-  K.slider('md.amt' + k, cs[4][0], yc, cs[4][1], 17, C.bind('mod.amt', A, { lw: 0, vw: 30, col: 't3', label: undefined }));
-  K.button('md.rm' + k, cs[5][0], yc + 1, cs[5][1], 15, { cmd: 'mod.remove', args: A, icon: 'trash', iconSize: 12, label: '' });
+  G.fill(x, y + 1, w, 36, on ? 'g13' : 'g12');
+  K.label('md.mn' + k, x + 3, y + 10, 14, String(k + 1), 'g5', 'small');
+  const c1 = K.cols(x + 17, w - 19, ['1fr', 10, '1.3fr'], 3), c2 = K.cols(x + 17, w - 19, ['0.8fr', '1.4fr', 16], 3), y1 = y + 2, y2 = y + 20;
+  K.pick('md.src' + k, c1[0][0], y1, c1[0][1], 16, Object.assign(C.bind('mod.src', A), { label: undefined, cols: 2, short: v => SRC_SHORT[v] || '' }));
+  G.icon('right', c1[1][0] - 1, y1 + 2, 'g4');
+  K.pick('md.dst' + k, c1[2][0], y1, c1[2][1], 16, { cmd: 'mod.dst', args: A, tip: C.tipOf('mod.dst', Object.assign({ value: id }, A)), opts: ds.map(x => M.destShort(x)), get: () => ds.indexOf(id),
+    set: i => C.exec('mod.dst', { k, value: ds[i] }), cols: ds.length > 12 ? 3 : 2, none: '—', menuW: 170, short: i => (M.destShort(ds[i] || '') || '').replace('SAMPLE ', '').slice(0, 6) });
+  K.pick('md.grp' + k, c2[0][0], y2, c2[0][1], 16, { cmd: 'mod.group', args: A, tip: C.tipOf('mod.group', A), opts: GROUPS().map(g => GSHORT[g.id] || g.id), get: () => gi, set: i => C.exec('mod.group', { k, value: i }), cols: 2, none: '—', menuW: 120, short: i => (GSHORT[(GROUPS()[i] || {}).id] || '').slice(0, 4) });
+  K.slider('md.amt' + k, c2[1][0], y2, c2[1][1], 16, C.bind('mod.amt', A, { lw: 0, vw: 28, col: 't3', label: undefined }));
+  K.button('md.rm' + k, c2[2][0], y2 + 1, c2[2][1], 14, { cmd: 'mod.remove', args: A, icon: 'trash', iconSize: 12, label: '' });
 }
 })();
