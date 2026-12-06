@@ -46,6 +46,9 @@ void InsertProc::reset() {
     slice = -1;
     rd[0] = rd[1] = Reader {};
     fade = 0;
+    haveLast = false;
+    phOff = 0;
+    lastBeats = -1;
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {
@@ -66,13 +69,26 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         return;
     }
     const float* p = s.p;
+    // moving: a parameter differs from the last block's; each glides across the block (still: exactly as ever)
+    const bool moving = haveLast && (p[0] != lastP[0] || p[1] != lastP[1] || p[2] != lastP[2] || p[3] != lastP[3]);
+    const float inv = 1.f / float(std::max(1, n));
+    auto at = [&](int q, int i) { return lastP[q] + (p[q] - lastP[q]) * (float(i + 1) * inv); };
+    // a synced rate that changes: the phase goes on from where it was (phOff), not from where the new rate would put it
+    auto syncPhase = [&](double beats) {
+        if (lastBeats > 0 && beats != lastBeats) phOff += clk.pos16 / (lastBeats * 4) - clk.pos16 / (beats * 4);
+        lastBeats = beats;
+    };
     switch (type) {
     case INS_GATE: {
         static const double RATE[3] = { 1, 2, 0.5 };
         const double step = RATE[std::clamp(int(std::lround(p[0])), 0, 2)];
-        const float depth = clampf(p[1], 0, 100) / 100, smooth = clampf(p[2], 0, 100) / 100, swing = clampf(p[3], 0, 100) / 100 * 0.33f;
-        const float att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))), rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr)));
+        float depth = clampf(p[1], 0, 100) / 100, smooth = clampf(p[2], 0, 100) / 100, swing = clampf(p[3], 0, 100) / 100 * 0.33f;
+        float att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))), rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr)));
         for (int i = 0; i < n; ++i) {
+            if (moving) {
+                depth = clampf(at(1, i), 0, 100) / 100; swing = clampf(at(3, i), 0, 100) / 100 * 0.33f;
+                if ((i & 15) == 0) { smooth = clampf(at(2, i), 0, 100) / 100; att = float(1 - std::exp(-1 / ((0.0005 + smooth * 0.012) * sr))); rel = float(1 - std::exp(-1 / ((0.002 + smooth * 0.04) * sr))); }
+            }
             const double pos = clk.pos16 + clk.inc16 * i;
             const double sp = pos / step;
             const long si = long(std::floor(sp));
@@ -92,11 +108,16 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     }
     case INS_FILTER: {
         const double beats = rateBeats(p[3]);
-        const double base = 40 * std::pow(2.0, clampf(p[0], 0, 100) / 100 * 8.6), depthOct = clampf(p[2], 0, 100) / 100 * 4;
+        syncPhase(beats);
+        double base = 40 * std::pow(2.0, clampf(p[0], 0, 100) / 100 * 8.6), depthOct = clampf(p[2], 0, 100) / 100 * 4;
         k = 2 - clampf(p[1], 0, 100) / 100 * 1.9;
         for (int i = 0; i < n; i += 16) {
             const int m = std::min(16, n - i);
-            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4);
+            if (moving) { // (the coefficients every 16 samples, from the parameters there)
+                base = 40 * std::pow(2.0, clampf(at(0, i), 0, 100) / 100 * 8.6); depthOct = clampf(at(2, i), 0, 100) / 100 * 4;
+                k = 2 - clampf(at(1, i), 0, 100) / 100 * 1.9;
+            }
+            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + phOff;
             const double hz = std::clamp(base * std::pow(2.0, depthOct * std::sin(2 * PI * ph)), 20.0, sr * 0.45);
             const double g = std::tan(PI * hz / sr);
             a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
@@ -115,10 +136,15 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         break;
     }
     case INS_DRIVE: {
-        const float drive = 1 + clampf(p[0], 0, 100) / 100 * 24, bias = clampf(p[2], 0, 100) / 100 * 0.4f, lev = clampf(p[3], 0, 100) / 100 * 1.6f;
-        tone.lowpass(800 + clampf(p[1], 0, 100) / 100 * 16000, 0.7, sr);
-        const float comp = 1 / std::sqrt(drive);
+        float drive = 1 + clampf(p[0], 0, 100) / 100 * 24, bias = clampf(p[2], 0, 100) / 100 * 0.4f, lev = clampf(p[3], 0, 100) / 100 * 1.6f;
+        if (!moving) tone.lowpass(800 + clampf(p[1], 0, 100) / 100 * 16000, 0.7, sr);
+        float comp = 1 / std::sqrt(drive);
         for (int i = 0; i < n; ++i) {
+            if (moving) {
+                drive = 1 + clampf(at(0, i), 0, 100) / 100 * 24; bias = clampf(at(2, i), 0, 100) / 100 * 0.4f; lev = clampf(at(3, i), 0, 100) / 100 * 1.6f;
+                comp = 1 / std::sqrt(drive);
+                if ((i & 15) == 0) tone.lowpass(800 + clampf(at(1, i), 0, 100) / 100 * 16000, 0.7, sr);
+            }
             wet += (target - wet) * wk;
             float io[2] = { L[i], R[i] };
             for (int c = 0; c < 2; ++c) {
@@ -130,11 +156,17 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         break;
     }
     case INS_CRUSHER: {
-        const float steps = std::pow(2.f, 1 + (1 - clampf(p[0], 0, 100) / 100) * 14);
-        const int every = 1 + int(std::pow(clampf(p[1], 0, 100) / 100, 2.f) * 31);
-        const float drive = 1 + clampf(p[2], 0, 100) / 100 * 6;
-        tone.lowpass(1000 + clampf(p[3], 0, 100) / 100 * 17000, 0.7, sr);
+        float steps = std::pow(2.f, 1 + (1 - clampf(p[0], 0, 100) / 100) * 14);
+        int every = 1 + int(std::pow(clampf(p[1], 0, 100) / 100, 2.f) * 31);
+        float drive = 1 + clampf(p[2], 0, 100) / 100 * 6;
+        if (!moving) tone.lowpass(1000 + clampf(p[3], 0, 100) / 100 * 17000, 0.7, sr);
         for (int i = 0; i < n; ++i) {
+            if (moving) {
+                steps = std::pow(2.f, 1 + (1 - clampf(at(0, i), 0, 100) / 100) * 14);
+                every = 1 + int(std::pow(clampf(at(1, i), 0, 100) / 100, 2.f) * 31);
+                drive = 1 + clampf(at(2, i), 0, 100) / 100 * 6;
+                if ((i & 15) == 0) tone.lowpass(1000 + clampf(at(3, i), 0, 100) / 100 * 17000, 0.7, sr);
+            }
             wet += (target - wet) * wk;
             if (--holdN <= 0) {
                 holdN = every;
@@ -149,10 +181,12 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     }
     case INS_AUTOPAN: {
         const double beats = rateBeats(p[0]);
-        const float depth = clampf(p[1], 0, 100) / 100, shape = clampf(p[2], 0, 100) / 100, off = clampf(p[3], 0, 100) / 100;
+        syncPhase(beats);
+        float depth = clampf(p[1], 0, 100) / 100, shape = clampf(p[2], 0, 100) / 100, off = clampf(p[3], 0, 100) / 100;
         for (int i = 0; i < n; ++i) {
+            if (moving) { depth = clampf(at(1, i), 0, 100) / 100; shape = clampf(at(2, i), 0, 100) / 100; off = clampf(at(3, i), 0, 100) / 100; }
             wet += (target - wet) * wk;
-            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + off;
+            const double ph = (clk.pos16 + clk.inc16 * i) / (beats * 4) + off + phOff;
             const float sn = float(std::sin(2 * PI * ph));
             const float sq = clampf(sn * 6, -1, 1);
             const float pan = (sn + (sq - sn) * shape) * depth * wet; // -1..1
@@ -165,6 +199,8 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     }
     default: break;
     }
+    for (int q = 0; q < 4; ++q) lastP[q] = p[q];
+    haveLast = true;
     if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
 }
 
