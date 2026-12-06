@@ -416,7 +416,7 @@ module.exports = (H, assert) => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
     await V.bandBuild('ORGANUM'); H.frames(1);
     assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
-    // (the lyric is put onto the notes, a word an onset: spec 20.x)
+    // (the lyric is put onto the notes, a word an onset: spec 21.x)
     const wordsOn = t => t.patterns.reduce((a, q) => a + q.notes.filter(n => n.w).length, 0);
     assert(M.song.tracks.some(t => wordsOn(t) > 60), 'the long lyric is on the notes: ' + M.song.tracks.map(wordsOn));
     // and every page that shows the words shows them within its box, the singer's track selected (VOICE, SOUND's card)

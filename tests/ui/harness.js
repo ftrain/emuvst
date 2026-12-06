@@ -65,7 +65,7 @@ function boot(opts = {}) {
   // ---------------------------------------------------------------- the fake plugin
   const saved = { songs: new Map(), presets: {} };
   const meta = JSON.parse(fs.readFileSync(R + 'samples.json'));
-  // the words (spec 20.x) come from the real engine, as WebAssembly: the dictionary, the rules, the syllables, on the
+  // the words (spec 21.x) come from the real engine, as WebAssembly: the dictionary, the rules, the syllables, on the
   // song the screen has (sent when it has changed). Until it has started, the screen's own sketch stands in
   let eng = null, engSent = null;
   const engReady = (async () => {

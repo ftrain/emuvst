@@ -228,7 +228,7 @@ module.exports = (H, assert) => {
         if (target) {
           stuck++;
           const need = (() => { try { const c = C.get(target), n = c.needs && c.needs(C.ctx()); if (!n) return null; if (/^go\./.test(n[0])) return { page: LO.pageFor(n[0].slice(3)) }; return routes.has(n[0]) && C.when(n[0], n[1]) ? { id: n[0] } : null; } catch (e) { return null; } })(); // (what it needs first, where that lives)
-          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), rt = rs[stuck % rs.length], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
+          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), isHere = q => { const pq = q.page && LO.page(q.page); if (!pq) return false; const on = pq.tab === 'more' ? U.lo.tab === 'more' && U.lo.card === q.page : U.lo.tab === q.page; return on && (!q.view || LO.viewOf(q.page) === q.view); }, here = rs.find(isHere), rt = here && stuck % 40 < 30 ? here : rs[stuck % rs.length], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
           const steps2 = rt.page ? LO.navTo(rt.page, rt.view) : [];
           const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card : id === 'lo.view' ? LO.viewOf(a.page) === a.v : false;
           const next = steps2.find(([id, a]) => !at(id, a));
@@ -240,6 +240,8 @@ module.exports = (H, assert) => {
           if (!pick && there && nearOk.length && r() < 0.7) pick = nearOk[Math.floor(r() * nearOk.length)];
           if (!pick && top && (!there || r() < 0.3)) pick = hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$/.test(h.id)) || null;
           if (!pick && U.lo.sheet && !there) pick = hs.find(h => h.id === 'lo.sh.x') || null;
+          // (a view for another kind of track, STEPS on a drum track: the track first, or the views sheet opens and closes forever)
+          if (!pick && next && next[0] === 'lo.view' && !U.lo.sheet && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk') || null;
           if (!pick && next) pick = (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || find(steps2[0][0], steps2[0][1]) || null;
           if (!pick && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk') || null;
           if (!pick && there) { // below the fold, or one tap away: scroll, or anything on the page

@@ -1,4 +1,4 @@
-// The words side of the singer (docs/STELLATE88.md 20.x "Words"; src/stellate88/Words.h): the CMU dictionary embedded
+// The words side of the singer (docs/STELLATE88.md 21.x "Words"; src/stellate88/Words.h): the CMU dictionary embedded
 // (lookups, words with several pronunciations: the first unless the song says), the NRL rules for the words it does
 // not know, syllables by the maximal onset, a syllable a note with melismas and breaths, church Latin and Japanese,
 // the phoneme stream and its timing, and the engine singing the syllables on the notes: an older song's lyric put onto

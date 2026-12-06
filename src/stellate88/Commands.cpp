@@ -215,7 +215,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return smart::smartMix(s, d, bnk, opts);
     }
     if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
-    // ---- the words (spec 20.x): what each note of a pattern sings, typed text split into syllables, a word's sounds
+    // ---- the words (spec 21.x): what each note of a pattern sings, typed text split into syllables, a word's sounds
     if (cmd == "words") return wordsOf(I(0), I(1), a[2].isObject() ? a[2] : Json());
     if (cmd == "lyricSplit") { // (text, lang) -> [{w, ph, src, unknown, word, wph}]
         const int lang = langFromName(a[1].str("EN"));

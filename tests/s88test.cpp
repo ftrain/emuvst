@@ -187,7 +187,7 @@ int main() {
             for (int b = 0; b < 30; ++b) r.block(e);
         }
         std::printf("     sang: %s %s %s\n", words[0].c_str(), words[1].c_str(), words[2].c_str());
-        // (its words: on the notes of the pattern it plays, in time order, a chord one: spec 20.x)
+        // (its words: on the notes of the pattern it plays, in time order, a chord one: spec 21.x)
         std::vector<std::string> lyric;
         {
             const Json& tj = studio.song()["tracks"][6];

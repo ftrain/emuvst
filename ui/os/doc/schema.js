@@ -46,7 +46,7 @@ function build(M) {
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 16),
   });
-  // the words (spec 20.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
+  // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
   // ph its own phonemes (ARPAbet), cl how many ms before the beat its consonants start (-1: as long as they are)
   S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0),
     w: str(24, ""), ph: str(64, ""), cl: int(-1, 400, -1) }, { req: ["s", "n"] });
@@ -464,7 +464,7 @@ function build(M) {
     for (const m of S.MIGRATIONS) if (!(s.v >= m.to)) { s = m.run(s); s.v = m.to; }
     return s;
   };
-  // the words (spec 20.x): an older song's lyric (track.lyric, a word a note in the order they play) put onto its notes,
+  // the words (spec 21.x): an older song's lyric (track.lyric, a word a note in the order they play) put onto its notes,
   // as the engine's flowLyric (src/stellate88/Model.cpp) does: the patterns in the order the song first plays them (the
   // sections, then the rest; with none, the current one first), each onset (a chord is one) the next word from
   // track.word. A track whose notes carry words already keeps them. A lyric with the Mass's words in it is Latin.

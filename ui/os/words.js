@@ -1,4 +1,4 @@
-// STELLATE 88 system software: the words (docs/STELLATE88.md 20.x "Words"). Words live on the notes: a note's w is the
+// STELLATE 88 system software: the words (docs/STELLATE88.md 21.x "Words"). Words live on the notes: a note's w is the
 // syllable it sings ("hal-" goes on into the next note's syllable, "-" carries the vowel on, "_" is a breath, nothing:
 // the vowel carried on), its ph its own sounds (ARPAbet, typed in /slashes/), its cl how many ms before the beat its
 // consonants start. Notes that start together sing one syllable. A track can sing another's words by time (wordsFrom).

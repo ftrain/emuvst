@@ -1,4 +1,4 @@
-// STELLATE 88: LO-RES VOICE (spec 13.6, 13.7, 20.x; HI-RES's VOICE, the formant choir). WORDS: the words on the notes,
+// STELLATE 88: LO-RES VOICE (spec 13.6, 13.7, 21.x; HI-RES's VOICE, the formant choir). WORDS: the words on the notes,
 // a note at a time: each onset's syllable (a tap retypes it), LYRIC for the whole line, the language, another track's
 // words, SAY IT; a note picked shows its word's sounds, where they came from, how early its consonants come, and the
 // dictionary's other ways to say it. CHOIR: a sound without a singer gets one (MAKE A A VOICE ...); then the singers,
@@ -21,10 +21,11 @@ function words(r, p) {
   groups.forEach(g => {
     const i = g[0], n = pat.notes[i], x = info[i] || {}, kind = x.kind != null ? x.kind : W.kindOf(n), w = kind === 1 ? '-' : kind === 2 ? '_' : (x.w || W.text(n));
     const lab = (now && now === w.toLowerCase() ? '> ' : '') + M.noteName(n.n) + ' ' + (n.s + 1) + '  ' + (w || '-').toUpperCase() + (x.unknown ? '?' : '');
-    rows.push({ row: [{ btn: { cmd: 'note.word', args: { i }, label: lab, tip: 'Tap to type what this note sings', on: g.includes(picked), col: x.unknown ? 'amber' : 'select' }, w: '3fr' },
-      { btn: { cmd: 'words.pick', args: { i }, label: x.ph ? x.ph.split(' ').slice(0, 3).join(' ') : 'SOUNDS', tip: 'Its sounds, and where they came from' } }] });
+    // a row a note: a tap picks it (its word, its sounds, RETYPE ... open under it)
+    rows.push({ btn: { cmd: 'words.pick', args: { i }, label: lab + (x.ph ? '  ' + x.ph : ''), tip: 'Tap for its sounds and to retype it', on: g.includes(picked), col: x.unknown ? 'amber' : 'select' } });
     if (g.includes(picked)) {
       const word = x.word;
+      rows.push({ btn: { cmd: 'note.word', args: { i }, label: 'RETYPE ' + (w || '-').toUpperCase(), icon: 'rename', tip: 'Type what this note sings' } });
       rows.push({ text: (word ? word.toUpperCase() + '  ' : '') + (x.ph || ''), col: 'ink' });
       rows.push({ text: W.SRC[x.src] || '', col: x.unknown ? 'recDk' : 'g5' });
       const lead = x.lead >= 0 ? x.lead : Math.round(x.onset || 0);

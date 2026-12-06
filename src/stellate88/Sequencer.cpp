@@ -368,7 +368,7 @@ void Engine::applyLanes(int t, int pat, int local, int pass) {
 void Engine::sequenceTo(double p1, double limit) {
     const Song& S = cur->song;
     const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
-    // the tracks that sing another's words after the rest, so the words they take by time are there (spec 20.x)
+    // the tracks that sing another's words after the rest, so the words they take by time are there (spec 21.x)
     for (int t0 = 0; t0 < 2 * S.nTracks; ++t0) {
         const int t = t0 % S.nTracks;
         if ((S.tracks[size_t(t)].wordsFrom >= 0) != (t0 >= S.nTracks)) continue;

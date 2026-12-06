@@ -704,7 +704,7 @@ function destItems(c, cmd, args) {
     K.openMenu('lane.dsts', K.mouse.x + 20, Math.max(70, K.mouse.y - 40), 230, items, -1, i => { if (items[i]) C.exec(items[i].cmd, items[i].args); }, items.length > 14 ? 2 : null, cmd);
   } }));
 }
-// ======================================================================= the WORDS tab (spec 20.x): LYRIC, the language, the words of another
+// ======================================================================= the WORDS tab (spec 21.x): LYRIC, the language, the words of another
 // track; then each note's syllable and its sounds in time, and beside it the word picked
 const wordsTab = tr => !!tr && tr.mode !== 3 && (W.sings(tr) || tr.patterns.some(q => q.notes.some(n => n.w || n.ph)));
 function wordsLane(tr, p, x0, y0, w, h, xs, vis) {

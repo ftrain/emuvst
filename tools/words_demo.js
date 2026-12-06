@@ -1,4 +1,4 @@
-// The demo songs' words (docs/STELLATE88.md 20.x "Words"): every lyric put onto its notes (the screen's and the engine's
+// The demo songs' words (docs/STELLATE88.md 21.x "Words"): every lyric put onto its notes (the screen's and the engine's
 // migration, ui/os/doc/schema.js S.flowLyrics), CHANT BEAT's singers in church Latin, and HYMN: four singers, one tune,
 // three verses. Its soprano carries the words, its line a SUB of three variants (the same notes, other words: verse 1, 2
 // and 3 on the three times round); the alto, tenor and bass sing the soprano's words by time (wordsFrom); the organ's

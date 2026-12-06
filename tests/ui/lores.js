@@ -321,5 +321,27 @@ module.exports = (H, assert) => {
       tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
+
+  T['lo-res: the words by a finger (spec 21.x): VOICE WORDS, a row tapped retypes its syllable; NOTES WORDS, a note tapped; undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(), W = V.W;
+    await lores(async () => {
+      V.selectTrack(t); C.exec('lo.card', { card: 'voice' }); view('voice', 'words'); H.frames(2);
+      const g0 = W.onsets(V.pattern())[0][0];
+      const rowId = K.hits.map(h => h.id).find(id => /^lo\.vc\.w\.\d+$/.test(id) && H.hit(id).cmd === 'words.pick' && (H.hit(id).args || {}).i === g0);
+      assert(rowId, 'a row a note: ' + K.hits.map(h => h.id).filter(id => /^lo\.vc/.test(id)).slice(0, 12).join(' '));
+      tapId(rowId); assert.strictEqual(U.words.pick, g0, 'a tap picks it'); H.frames(1);
+      const re = K.hits.map(h => h.id).find(id => /^lo\.vc\.w\.\d+$/.test(id) && H.hit(id).cmd === 'note.word');
+      assert(re, 'RETYPE under it'); tapId(re); assert(K.dialog && K.edit, 'the keyboard, to type its syllable');
+      K.edit.value = 'hush'; K.edit.caret = 4; H.key('Enter');
+      assert.strictEqual(V.pattern().notes[g0].w, 'hush', 'retyped by a finger');
+      // NOTES: the WORDS view; the notes show their syllables; a tap on one types it
+      C.exec('lo.tab', { tab: 'notes' }); view('notes', 'words'); U.lo.zoom = 1; H.frames(2);
+      assert(H.texts.some(x => /^hush|^hu/.test(x.s)), 'the note shows its syllable');
+      assert.strictEqual(hit('lo.n.grid').cmds[0], 'note.word', 'a tap types a syllable');
+      C.exec('roll.draw');
+    });
+    while (json() !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(), start, 'undo');
+  };
   return T;
 };

@@ -1,4 +1,4 @@
-// The words side of the singer (Words.h; spec 20.x "Words"): pronunciations (the song's, the CMU dictionary, the NRL
+// The words side of the singer (Words.h; spec 21.x "Words"): pronunciations (the song's, the CMU dictionary, the NRL
 // rules, church Latin, Japanese), syllables by the maximal onset, the lyric typed into syllables, and the phoneme
 // stream a line of notes sings.
 #include "Words.h"

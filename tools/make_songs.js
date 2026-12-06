@@ -396,5 +396,5 @@ write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, wit
 write('star-path.json', starPath(), 'band', 'A path across the band map: AMBIENT, DUB, HOUSE, TECHNO, a section each.');
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
-require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 20.x)
+require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)
 })();

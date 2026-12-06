@@ -35,7 +35,7 @@
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
 //   words(t, p, {from}?) -> [{w, kind, ph, src, unknown, word, wph, onset, stress, lead, ev, from?}]  what each note of
-//                                                    pattern p sings (spec 20.x): its syllable (kind 0 sings, 1 carries the
+//                                                    pattern p sings (spec 21.x): its syllable (kind 0 sings, 1 carries the
 //                                                    vowel on, 2 a breath), its sounds (ARPAbet), where they came from (D the
 //                                                    dictionary, R the letter rules, L Latin, J Japanese, S the song's own, N the
 //                                                    note's own), its word and the word's sounds, its consonants' ms before the

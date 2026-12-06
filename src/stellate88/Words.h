@@ -1,4 +1,4 @@
-// The words side of the singer (spec 20.x "Words"): a syllable on each note, to a pronunciation, to the phoneme stream.
+// The words side of the singer (spec 21.x "Words"): a syllable on each note, to a pronunciation, to the phoneme stream.
 //
 // A note's text (note.w in the song):
 //   "love"   a whole word (all its syllables sung on this note)

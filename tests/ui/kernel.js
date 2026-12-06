@@ -724,7 +724,7 @@ module.exports = (H, assert) => {
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
   };
 
-  // ------------------------------------------------------------------ the words (spec 20.x)
+  // ------------------------------------------------------------------ the words (spec 21.x)
   T['words: the lyric on the notes; the WORDS lane (syllables, sounds, a consonant dragged), the song\'s own pronunciation, retyping, LYRIC, a SUB variant\'s words, a choir part; undo'] = async () => {
     const W = V.W, t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(M.song);
     assert(t >= 0, 'RIVER has its SINGER');
@@ -786,6 +786,7 @@ module.exports = (H, assert) => {
     // back to the start, step by step
     while (json(M.song) !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(M.song), start, 'undo all the way');
+    U.roll.lane = -1; U.words.pick = -1; V.selectTrack(0); H.page('notes');
   };
   return T;
 };

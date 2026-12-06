@@ -1,4 +1,4 @@
-// STELLATE 88 page: VOICE. The formant choir: the words on the notes (a syllable a note: spec 20.x), their sounds, the
+// STELLATE 88 page: VOICE. The formant choir: the words on the notes (a syllable a note: spec 21.x), their sounds, the
 // singers (one to four, their harmony and voice), and the vowel chart with the singer on it.
 (function () {
 'use strict';
