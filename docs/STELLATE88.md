@@ -1328,6 +1328,11 @@ After a song is made, dismiss the band view and go straight for the arrange view
 - **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
   LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
   is a tab away to build another.
+- **ARRANGE fills its height** (Paul: *"Arrange should use 100% of the vertical space available to it"*): under the
+  section row and the chord lane, the track rows share what is left, up to 96 pixels a row (40 before), the pixels a
+  division leaves over a pixel each to the first rows, so eight tracks end on the page's foot. Fewer tracks get taller
+  cells (more room for the notes in them and the SUB and pad marks); in PERFORM the bars grow with the row, 20 pixels
+  up to 34. One track stops at 96.
 
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
