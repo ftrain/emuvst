@@ -174,6 +174,8 @@ module.exports = (H, assert) => {
     const pm0 = tr().padMute | 0, ps0 = tr().padSolo | 0;
     // NOTES: each pad's row has MUTE and SOLO; a muted pad is silent now (V.padOff), the others play
     H.page('notes'); assert(H.hit('dg.m0') && H.hit('dg.s7'), 'MUTE and SOLO on each pad row');
+    // a pad pressed plays the note a keyboard plays it with (36 + pad, as the engine maps a screen's and MIDI's notes)
+    for (let k = 0; k < 8; ++k) { const n0 = H.calls.length; C.exec('drum.pad', { pad: k, tap: true }); const on = H.calls.slice(n0).find(c => c[0] === 'liveNoteOn'); assert(on && on[2] === 36 + k, 'pad ' + (k + 1) + ' sends ' + (36 + k) + ', got ' + (on && on[2])); }
     H.clickId('dg.m0'); assert.strictEqual(tr().padMute, pm0 ^ 1, 'MUTE on the KICK row'); assert(V.padOff(tr(), 0) && !V.padOff(tr(), 1), 'the kick is silent, the snare plays');
     await H.tick(1); assert.strictEqual(sent().tracks[t].padMute, pm0 ^ 1, 'the engine has it');
     V.undo(); assert.strictEqual(tr().padMute | 0, pm0, 'one undo');
