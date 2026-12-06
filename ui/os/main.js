@@ -421,7 +421,7 @@ V.ready = (async () => {
 })();
 V.ready.catch(e => { // the screen could not start: say so on the canvas rather than stay blank
   console.error('STELLATE 88: the screen could not start:', e);
-  try { const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fb3'; g.font = '16px monospace'; g.fillText('STELLATE 88 could not start: ' + String(e && (e.message || e)), 20, 40); if (V.bootError) g.fillText('engine: ' + V.bootError, 20, 64); } catch (x) { /* nothing to draw on */ }
+  try { const d = document.createElement('pre'); d.textContent = 'STELLATE 88 could not start: ' + String(e && (e.message || e)) + (V.bootError ? '\nengine: ' + V.bootError : ''); d.style.cssText = 'position:fixed;left:16px;top:16px;margin:0;padding:12px;background:#000;color:#fb3;font:14px monospace;white-space:pre-wrap;z-index:9'; document.body.appendChild(d); } catch (x) { /* nowhere to say it */ }
 });
 V.ready.then(() => {
   // ?tracks=N: try the screen with N tracks (for looking at the layouts)
