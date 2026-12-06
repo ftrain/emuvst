@@ -1,4 +1,4 @@
-// The music driver (docs/STELLATE88.md section 20): a patch's tick tables, the way a C64 player ran its instruments.
+// The music driver (docs/STELLATE88.md section 23): a patch's tick tables, the way a C64 player ran its instruments.
 // Checks: the ticks land on their samples at every rate (50 Hz, 60 Hz, 2X, 4X, synced to the tempo) and at another
 // speed; an ARP table plays 0 4 7 round and round at the tick rate, LOOP and END do what they say, a chord struck
 // together folds into one voice; the SID's AND-ed waves are the AND of the digital waves; hard sync and SID ring

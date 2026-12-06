@@ -22,7 +22,7 @@ using namespace eng;
 // a drum dies, a string is bowed with the dice, a choir sings), and a filter mode the lanes know
 bool groupable(const Patch& P) {
     if (P.filter == isd::FILTER_ACID) return false;
-    if (P.drv.on) return false; // (section 20: a driver's voices tick on their own, and run the reference)
+    if (P.drv.on) return false; // (section 23: a driver's voices tick on their own, and run the reference)
     for (const Op& o : P.ops) {
         if (o.sync || o.ring) return false; // (the chip tricks read another operator's phase sample by sample)
         switch (o.type) {

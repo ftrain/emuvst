@@ -104,7 +104,7 @@ const Row ROWS[] = {
     { "EQ MID FREQ", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 2, 0, 0, false, "" },
     { "EQ HIGH", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 3, 0, 0, false, "" },
 };
-// the music driver (section 20), after the inserts (the numbering before holds)
+// the music driver (section 23), after the inserts (the numbering before holds)
 const Row DRIVER_ROWS[] = {
     { "DRIVER SPEED", "DRIVER", DS_VOICE, DC_LOG, 10, 1000, F_DRV_SPEED, 0, 0, 0, false, "DRIVER" },
     { "VIB DEPTH", "DRIVER", DS_VOICE, DC_LIN, 0, 1200, F_DRV_VIB_DEPTH, 0, 0, 0, false, "DRIVER" },
@@ -309,8 +309,10 @@ void resolveDests(Track& tr) {
             if (r.dst > 0 && r.amt != 0 && r.src != 0) r.slot = slotOf(r.dst);
         }
     };
-    patch(tr.patch);
-    for (Patch& p : tr.kit) patch(p);
+    for (int g = 0; g <= int(tr.progs.size()); ++g) { // (every program's routes: section 22)
+        patch(tr.sound(g));
+        for (Patch& p : tr.kitOf(g)) patch(p);
+    }
     for (Pattern& P : tr.patterns)
         for (LaneDef& l : P.lanes) {
             l.slot = -1;

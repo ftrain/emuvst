@@ -8,6 +8,43 @@ const M = window.S88 = window.S88 || {};
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 M.clamp = clamp;
 
+// ======================================================================= the start-up log (ui/os/boot.js shows it)
+// Whatever loads or checks something while the machine starts writes a line here, when it happens, with what it found
+// (bytes, counts, a rate) and how long it took: the engine's backend, the bridge, the library, DMAOS. The start-up
+// screen shows these lines in this order and nothing else, so what it says is what happened. Times are real ms (the
+// native machine's steady clock when there is one: DMAOS's own clock is machine time there).
+//   B.begin(id, label, o)   a part starts loading (o: {icon, group}); the line shows as busy
+//   B.done(id, detail, o)   it is in: detail is what it found ('1.4 MB', '310 SAMPLES')
+//   B.fail(id, why, fix)    it failed: why, in plain words, and fix, what to do about it
+//   B.note(id, label, detail, o)   a check that takes no time worth counting: begun and done at once
+//   B.set(id, o)            more about a line (o merged in)
+const BOOT = window.S88Boot = window.S88Boot || {};
+BOOT.clock = BOOT.clock || (() => (typeof __s88 !== 'undefined' && __s88.clock ? __s88.clock() : typeof performance !== 'undefined' ? performance.now() : Date.now()));
+if (!BOOT.lines) {
+  BOOT.t0 = BOOT.clock(); BOOT.lines = []; BOOT.version = 0; // version: a change the screen can watch for
+  const line = id => BOOT.lines.find(l => l.id === id);
+  BOOT.line = line;
+  // (two loaders of one part, the engine's copy and the screen's: begun twice, it is done when both are)
+  BOOT.begin = (id, label, o = {}) => { let l = line(id); if (l && l.state === 'busy') { l.need++; return l; } if (!l) BOOT.lines.push(l = { id, t: BOOT.clock() }); Object.assign(l, { label, state: 'busy', ms: null, need: 1 }, o); BOOT.version++; return l; };
+  BOOT.done = (id, detail, o = {}) => { const l = line(id) || BOOT.begin(id, id.toUpperCase()); if (l.state === 'fail') return l; Object.assign(l, o); if (detail != null) l.detail = detail; if (--l.need > 0) return l; Object.assign(l, { state: 'ok', ms: BOOT.clock() - l.t }); BOOT.version++; return l; };
+  BOOT.fail = (id, why, fix, o = {}) => { const l = line(id) || BOOT.begin(id, id.toUpperCase()); Object.assign(l, { state: 'fail', why: String(why || 'it did not load'), fix: fix || '', ms: BOOT.clock() - l.t }, o); BOOT.version++; return l; };
+  BOOT.note = (id, label, detail, o = {}) => { BOOT.begin(id, label, o); return BOOT.done(id, detail); };
+  BOOT.set = (id, o) => { const l = line(id); if (l) { Object.assign(l, o); BOOT.version++; } return l; };
+  BOOT.failed = () => BOOT.lines.filter(l => l.state === 'fail');
+}
+// bytes as a 1988 screen says them
+M.bytesText = n => n >= 1 << 20 ? (n / (1 << 20)).toFixed(n >= 10 << 20 ? 0 : 1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n | 0) + ' BYTES';
+// The memory map (spec 13.2, stage 3's 24-bit bus): what the start-up screen's memory test counts. One place for the
+// sizes; the sample ROM and RAM are the chip budget's (section 22, M.BUDGET below: 16 MB of ROM, 2 MB of RAM, 8 MB
+// with the EXPANDED card the song asks for). Without a budget, the sample ROM is the library's size as loaded.
+M.MEMORY = {
+  rom: { at: 0x000000, size: 1 << 20 },      // DMAOS ROM, 1 MB
+  ram: { at: 0x100000, size: 8 << 20 },      // RAM, 8 MB, eight banks of 1 MB
+  vram: { at: 0xA00000, size: 640 << 10 },   // the VDP-88's framebuffer: 1024 x 640, a byte a pixel
+  get sampleRom() { return (M.BUDGET && M.BUDGET.rom) || 0; }, // 0: the size of the sample library as loaded (samples.wav)
+  get sampleRam() { const B = M.BUDGET; return !B ? 0 : M.song && M.song.machine && M.song.machine.expanded ? B.ramExpanded : B.ram; },
+};
+
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
@@ -50,7 +87,18 @@ const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
 M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
-M.MAX_TRACKS = 16; // a song has 1..16 tracks (the 1988 machine holds 16 ISD-88 chips)
+M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
+// the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
+// (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
+M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
+// the slots one note of a patch takes
+M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
+  if (!o || !M.OP_COST[o.type]) return a;
+  const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : Math.min(8, Math.max(1, o.unison || 1));
+  return a + M.OP_COST[o.type] * n + (o.sync || o.ring ? 1 : 0); // (section 23: sync and ring read another operator, off the SIMD lanes)
+}, 0) + (p && p.drv ? 1 : 0); // (section 23: a driven voice ticks a voice at a time)
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
 M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];
@@ -96,7 +144,7 @@ M.DESTS = (() => {
   T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
   T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
   for (let i = 1; i <= 3; ++i) { for (let q = 1; q <= 4; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); row('INSERT ' + i + ' MIX', 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); }
-  // the music driver (section 20), after the inserts
+  // the music driver (section 23), after the inserts
   V('DRIVER SPEED', 'DRIVER', 'log', 10, 1000, 0, 0, 'DRIVER'); V('VIB DEPTH', 'DRIVER', 'lin', 0, 1200, 0, 0, 'DRIVER'); V('VIB SPEED', 'DRIVER', 'lin', 1, 64, 0, 0, 'DRIVER');
   V('VIB DELAY', 'DRIVER', 'lin', 0, 255, 0, 0, 'DRIVER'); V('PORTAMENTO', 'DRIVER', 'lin', 0, 400, 0, 0, 'DRIVER');
   return d;
@@ -242,7 +290,7 @@ M.REMIX_DEFAULTS = () => ({ mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix
 // MXA-88, the mix arbiter, and the master section (src/stellate88/Mix.h, Master.h): song.mix, all on at gentle settings
 M.ROLES = ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER']; // track.role (AUTO: from the mode, name and notes)
 M.MIX_DEFAULTS = () => ({ arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 });
-// Host parameters (what Ableton automates), by index: per track slot (16 x 11), then the master's; after them the
+// Host parameters (what Ableton automates), by index: per track slot (8 x 11), then the master's; after them the
 // perform-only targets (each slot's MUTE). key: where it lives in the song (track / patch / sends / song / perform).
 M.TRACK_PARAMS = [
   { id: 'level', name: 'LEVEL', min: 0, max: 100, def: 80, at: ['level'] }, { id: 'pan', name: 'PAN', min: -100, max: 100, def: 0, at: ['pan'] },
@@ -252,7 +300,7 @@ M.TRACK_PARAMS = [
   { id: 'sendA', name: 'SEND A', min: 0, max: 100, def: 0, at: ['sends', 0] }, { id: 'sendB', name: 'SEND B', min: 0, max: 100, def: 0, at: ['sends', 1] },
   { id: 'sendC', name: 'SEND C', min: 0, max: 100, def: 0, at: ['sends', 2] }];
 M.PARAMS = [];
-for (let t = 0; t < 16; ++t) M.TRACK_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: q.min, max: q.max, def: q.def, track: t, at: q.at }));
+for (let t = 0; t < M.MAX_TRACKS; ++t) M.TRACK_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: q.min, max: q.max, def: q.def, track: t, at: q.at }));
 M.PARAMS.push({ id: 'master', name: 'MASTER', min: 0, max: 100, def: 85, at: ['master'] });
 for (let k = 0; k < 3; ++k) M.PARAMS.push({ id: 'return' + 'ABC'[k], name: 'RETURN ' + 'ABC'[k], min: 0, max: 100, def: 0, at: ['fx', k, 'ret'] });
 M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['perform', 'stutter'] }, { id: 'stutterLen', name: 'STUTTER LEN', min: 0, max: 4, def: 2, at: ['perform', 'stutterLen'] });
@@ -264,14 +312,14 @@ M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: 12, def: 0, at
 M.EQ_DEFAULTS = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 }); // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
 M.EQ_PARAMS = [{ id: 'eqLow', name: 'EQ LOW', key: 'low', def: 64 }, { id: 'eqMid', name: 'EQ MID', key: 'mid', def: 64 },
   { id: 'eqMidF', name: 'EQ MID FREQ', key: 'midF', def: 55 }, { id: 'eqHigh', name: 'EQ HIGH', key: 'high', def: 64 }];
-for (let t = 0; t < 16; ++t) M.EQ_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: 0, max: 127, def: q.def, track: t, at: ['eq', q.key] }));
+for (let t = 0; t < M.MAX_TRACKS; ++t) M.EQ_PARAMS.forEach(q => M.PARAMS.push({ id: 't' + (t + 1) + '_' + q.id, name: 'T' + (t + 1) + ' ' + q.name, min: 0, max: 127, def: q.def, track: t, at: ['eq', q.key] }));
 // the values as heard: gain in dB, frequencies in Hz, the bell's Q (src/stellate88/Eq.h)
 M.eqDb = v => v >= 64 ? (v - 64) / 63 * 15 : (v - 64) / 64 * 15;
 // a log scale lo (0) .. hi (127) through mid at the default d (two log segments): the defaults land exactly (src/stellate88/Eq.h)
 const eqLog = (v, lo, mid, hi, d) => v <= d ? lo * Math.pow(mid / lo, v / d) : mid * Math.pow(hi / mid, (v - d) / (127 - d));
 M.eqLowHz = v => eqLog(v, 20, 100, 500, 64); M.eqMidHz = v => eqLog(v, 200, 1000, 8000, 55); M.eqQ = v => eqLog(v, 0.3, 1, 6, 51); M.eqHighHz = v => eqLog(v, 1500, 8000, 16000, 90);
-M.NUM_PARAMS = M.PARAMS.length; // 249: 185, then 16 x 4 EQ
-for (let t = 0; t < 16; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
+M.NUM_PARAMS = M.PARAMS.length; // 129: 97, then 8 x 4 EQ
+for (let t = 0; t < M.MAX_TRACKS; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
 // by id ('t3_cutoff', 'master'), or by track and key as the perform page names them (t -1: the master's)
 const PERFORM_KEYS = { LEVEL: 'level', PAN: 'pan', CUTOFF: 'cutoff', RES: 'res', DRIVE: 'drive', ENV: 'env', DECAY: 'decay', AGE: 'age', SENDA: 'sendA', SENDB: 'sendB', SENDC: 'sendC', MUTE: 'mute',
   MASTER: 'master', RETURNA: 'returnA', RETURNB: 'returnB', RETURNC: 'returnC', STUTTER: 'stutter', STUTTERLEN: 'stutterLen',
@@ -358,6 +406,7 @@ M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, 
 // The library's audio, fetched once (the web backend hands the same bytes to the engine): samples.wav
 M.libraryBytes = (base = '') => M._libraryBytes || (M._libraryBytes = (async () => {
   const buf = await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw new Error('samples.wav: ' + r.status); return r.arrayBuffer(); });
+  BOOT.set('samples', { bytes: buf.byteLength });
   return { buf, wav: true };
 })());
 // the WAV's data chunk as Float32 (16-bit or 8-bit PCM, mono)
@@ -376,12 +425,18 @@ function wavFloats(buf) {
 M.wavFloats = wavFloats;
 // the library: samples.json (offset and len count samples; lo/hi and zone for multi-zone instruments) + samples.wav (16-bit)
 M.loadLibrary = async (base = '') => {
+  // (on the native machine the sound chips load their own, a line of the machine's: this is the screen's copy)
+  const native = !!(window.S88Web && window.S88Web.native);
+  BOOT.begin('samples', native ? 'SAMPLES, CPU A' : 'SAMPLE ROM', { icon: 'bt:srom' });
+  let lib = null;
   try {
     const meta = await fetch(base + 'samples.json').then(r => r.json());
-    const pcm = wavFloats((await M.libraryBytes(base)).buf);
+    lib = await M.libraryBytes(base);
+    const pcm = wavFloats(lib.buf);
     M.samples = meta.filter(m => m.offset + m.len <= pcm.length).map(m => ({ ...m, data: pcm.subarray(m.offset, m.offset + m.len), slices: null }));
-  } catch (e) { M.samples = []; }
+  } catch (e) { M.samples = []; BOOT.fail('samples', 'The sample library (samples.wav) could not be read: ' + (e && e.message || e), 'Sounds made from samples will be silent. Reinstall, or reload to try again.'); }
   if (!M.samples.length) M.samples.push(synthSample('BLIP', 60, 0.3));
+  else BOOT.done('samples', M.bytesText(lib.buf.byteLength) + ', ' + M.samples.length + ' SAMPLES', { bytes: lib.buf.byteLength, count: M.samples.length });
   await M.loadTables(base);
   M.libraryLoaded = true;
 };
@@ -436,14 +491,16 @@ M.drawnTable = k => M.tables[16 + k];
 // built-in SAW, SQUARE and DRAWN sets; a song's own (song.tables, base64 int8 frames) are found by name first.
 M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', dims: [8, 1, 1], frames: M.tables.slice(k * 8, k * 8 + 8) }));
 M.loadTables = async (base = '') => {
+  BOOT.begin('tables', window.S88Web && window.S88Web.native ? 'TABLES, CPU A' : 'WAVETABLE ROM', { icon: 'bt:trom' });
   try {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
-    const pcm = wavFloats(await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    const buf = await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }), pcm = wavFloats(buf);
     const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
       return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n),
         frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
-  } catch (e) { /* no ROM file: the built-in sets */ }
+    BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });
+  } catch (e) { BOOT.done('tables', 'NOT FOUND, ' + M.TABLE_ROM.length + ' BUILT-IN SETS', { count: M.TABLE_ROM.length, warn: true }); } // (no ROM file: the built-in sets)
 };
 M.encodeFrame = f => btoa(String.fromCharCode(...Array.from(f, v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255)));
 M.decodeFrame = b => { const s = atob(b), out = new Float32Array(256); for (let i = 0; i < 256 && i < s.length; ++i) { const c = s.charCodeAt(i); out[i] = (c > 127 ? c - 256 : c) / 127; } return out; };

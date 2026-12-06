@@ -19,7 +19,8 @@
 //   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
 //   fill(bool)   modWheel(0..1)   select(t)
 //   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
-// Notes (t: track 0..15; on a drum track note is the pad 0..7)
+//   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds}   the ISD-88's budget (section 22)
+// Notes (t: track 0..7; on a drum track note is the pad 0..7)
 //   noteOn(t, note, vel)   noteOff(t, note)          a sound, as is (previews)
 //   liveNoteOn(t, note, vel)   liveNoteOff(t, note)  played: through the track's mangles, recorded when recording
 //   say(t)                                           the track's whole lyric
@@ -83,7 +84,7 @@
 //
 // Event "s88status", about 30 times a second, JSON text:
 //   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
-//     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
+//     pool: [n] (each track's slots in use), slots, slotsMax (the machine's, and the pool), stolen: [n] (notes the budget took), prog: [n], transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
 //     playStep: [n], playPass: [n] (the pass of the pattern playing, for its SUBs), cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
@@ -122,7 +123,7 @@
 //   M.onSamplesChanged()   set by the screen: the sample list changed
 // Live state (updated from the status)
 //   M.meters               Float32Array(17): [0..15] the tracks, [16] the master     M.masterMeter (the same as [16])
-//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(16)  oscillators in use
+//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(8)  each track's slots in use (M.status.slots, slotsMax, stolen: section 22)
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
 //   M.trackState[t]        {queued, pass}                    M.scenePending   M.stutterOn   M.status (the last)
@@ -414,7 +415,8 @@ M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', opts); };
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;
-  s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
+  const name = window.S88Names ? window.S88Names.nameFor(s, s.tracks.map(t => t.mute ? -1 : t.cur)) : 'SCENE ' + (s.scenes.length + 1); // (named for what it does: os/doc/names.js)
+  s.scenes.push({ name, pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
   M.commit();
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);
@@ -545,8 +547,21 @@ M.files = {
 };
 
 // ------------------------------------------------------------------ start
+// (each step written to the start-up log, ui/model.js's S88Boot: the start-up screen shows it as it happens)
 M.ready = (async () => {
+  const B = window.S88Boot, native = !!(web && web.native);
+  // the plugin's engine and the native machine's are there already (the host built them): attached when they answer
+  // (the native machine's audio output is its own line, the Snd88's: src/machine/Stellate88.cpp)
+  if (juce || native) B.begin('engine', 'ENGINE', { icon: 'bt:engine' });
+  if (juce) B.begin('audio', 'AUDIO OUT', { icon: 'bt:audio' });
   const [settings] = await Promise.all([call('settings'), M.loadLibrary()]);
+  if (!settings || typeof settings !== 'object') throw new Error('the engine did not answer');
+  if (juce || native) B.done('engine', (juce ? 'PLUGIN, ' + String(settings.wrapper || 'HOST').toUpperCase() : 'NATIVE') + ', ATTACHED');
+  if (juce) B.done('audio', 'THE HOST' + (settings.sampleRate > 0 ? ', ' + (settings.sampleRate | 0) + ' HZ' : ''), { rate: settings.sampleRate | 0 });
+  // the sound chips answered (the engine's settings): how many ISD-88s it holds, the DSP-88's effects, the MXA-88
+  B.note('isd', 'ISD-88 x' + (settings.maxTracks || M.MAX_TRACKS), (M.OPTYPES.length - 1) + ' OPERATOR KINDS', { icon: 'bt:isd' });
+  B.note('dsp', 'DSP-88', (M.FX_TYPES.length - 1) + ' EFFECTS, ' + (M.INSERT_TYPES.length - 1) + ' INSERTS', { icon: 'bt:dsp' });
+  B.note('mxa', 'MXA-88', 'MIX AND MASTER', { icon: 'bt:mxa' });
   T.mode = settings.mode; T.rec = settings.rec; T.metro = settings.metro; T.quant = settings.quant;
   if (settings.sampleRate) rate = settings.sampleRate;
   selected = settings.selected | 0;

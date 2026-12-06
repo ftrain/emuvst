@@ -236,6 +236,9 @@ JSValue n_fromBase64(JSContext* c, JSValueConst, int argc, JSValueConst* argv) {
 JSValue n_clock(JSContext* c, JSValueConst, int, JSValueConst*) { // real time, ms (for profiling; DMAOS sees machine time)
     return JS_NewFloat64(c, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
+JSValue n_machineLog(JSContext* c, JSValueConst, int, JSValueConst*) { auto& a = cpu(c); const std::string j = a.machineLog ? a.machineLog() : "[]"; return JS_NewStringLen(c, j.data(), j.size()); }
+JSValue n_machineLogVersion(JSContext* c, JSValueConst, int, JSValueConst*) { auto& a = cpu(c); return JS_NewInt32(c, a.machineLogVersion ? a.machineLogVersion() : 0); }
+JSValue n_bootMode(JSContext* c, JSValueConst, int, JSValueConst*) { return JS_NewString(c, cpu(c).bootMode.c_str()); }
 JSValue n_log(JSContext* c, JSValueConst, int argc, JSValueConst* argv) { cpu(c).report(I(c, ARG(0)), S(c, ARG(1))); return JS_UNDEFINED; }
 JSValue n_unsupported(JSContext* c, JSValueConst, int argc, JSValueConst* argv) {
     static std::map<std::string, bool> said;
@@ -281,7 +284,7 @@ CpuA::CpuA(Vdp88& v, Seq88& s, Io88& io, std::string ui, std::string js, std::st
         { "call", n_call }, { "midi", n_midi }, { "sampleRate", n_sampleRate },
         { "readFile", n_readFile }, { "storeGet", n_storeGet }, { "storeSet", n_storeSet }, { "storeRemove", n_storeRemove }, { "storeKeys", n_storeKeys },
         { "zlib", n_zlib }, { "utf8Encode", n_utf8Encode }, { "utf8Decode", n_utf8Decode }, { "btoa", n_btoa }, { "atob", n_atob },
-        { "fromBase64", n_fromBase64 }, { "clock", n_clock }, { "log", n_log }, { "unsupported", n_unsupported },
+        { "fromBase64", n_fromBase64 }, { "clock", n_clock }, { "log", n_log }, { "machineLog", n_machineLog }, { "machineLogVersion", n_machineLogVersion }, { "bootMode", n_bootMode }, { "unsupported", n_unsupported },
     };
     for (const auto& f : fns) JS_SetPropertyStr(ctx, n, f.first, JS_NewCFunction(ctx, f.second, f.first, 0));
     JS_SetPropertyStr(ctx, glob, "__s88", n);
@@ -327,6 +330,7 @@ void CpuA::checkException() {
 bool CpuA::load(const std::string& path, const std::string& name) {
     std::vector<uint8_t> b;
     if (!Fdc88::readFile(path, b)) { report(2, "can't read " + path); return false; }
+    ++bootFiles; bootBytes += b.size();
     b.push_back(0);
     JSValue r = JS_Eval(ctx, reinterpret_cast<const char*>(b.data()), b.size() - 1, name.c_str(), JS_EVAL_TYPE_GLOBAL);
     const bool ok = !JS_IsException(r);

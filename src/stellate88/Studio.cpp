@@ -230,8 +230,11 @@ void Studio::idle() {
         if (len > 0) {
             std::string label = "MIX";
             if (track >= 0) label = doc["tracks"][size_t(track)]["name"].str("TRACK");
-            bnk.addSample(rsBuf->data(), len, eng->sampleRate(), Bank::labelFor(label, bnk.numUser() + 1));
-            samplesChanged();
+            const size_t room = size_t(double(ramRoom()) * eng->sampleRate() / 32000); // (stored at 32 kHz)
+            if (room > 0) {
+                bnk.addSample(rsBuf->data(), std::min(len, room), eng->sampleRate(), Bank::labelFor(label, bnk.numUser() + 1));
+                samplesChanged();
+            }
         }
         rsBuf.reset();
     }
@@ -256,8 +259,9 @@ void Studio::finishResample() { eng->command({ Command::FinishResample }); }
 int Studio::grabTape(double secsBack, double secsLen) {
     std::vector<float> data;
     eng->readTape(secsBack, secsLen, data);
-    if (data.empty()) return -1;
-    const int i = bnk.addSample(data.data(), data.size(), eng->sampleRate(), Bank::labelFor("TAPE", bnk.numUser() + 1));
+    const size_t room = size_t(double(ramRoom()) * eng->sampleRate() / 32000);
+    if (data.empty() || room == 0) return -1; // (RAM is full)
+    const int i = bnk.addSample(data.data(), std::min(data.size(), room), eng->sampleRate(), Bank::labelFor("TAPE", bnk.numUser() + 1));
     samplesChanged();
     return i;
 }
@@ -326,9 +330,49 @@ int Studio::importSample(const float* mono, size_t n, double rate, const std::st
     if (dot != std::string::npos && dot > 0) nm = nm.substr(0, dot);
     nm = nm.substr(0, 14);
     if (nm.empty()) nm = "SAMPLE";
-    const int i = bnk.addSample(mono, n, rate, nm, size_t(32000 * 12));
+    const size_t room = std::min(ramRoom(), size_t(32000 * 12));
+    if (room == 0 || n == 0) return -1; // (RAM is full)
+    const int i = bnk.addSample(mono, n, rate, nm, room);
     samplesChanged();
     return i;
+}
+
+MemoryTally Studio::memory() const {
+    const bool ex = doc["machine"]["expanded"].integer(0) != 0; // (song.machine: the machine the song asks for, section 22)
+    MemoryTally m;
+    m.size[MEM_ROM] = romBytes;
+    m.size[MEM_RAM] = ex ? ramExpanded : ramPeriod;
+    m.size[MEM_DISK] = ex ? diskExpanded : 0;
+    for (const auto& s : bnk.samples) if (s.user) m.add(MK_USER_SAMPLES, long(s.length()) * 2, ex);
+    m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
+    if (bnk.tables) for (const auto& w : bnk.tables->sets) m.add(MK_TABLES_ROM, long(w.frames) * 256 * 2, ex);
+    for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
+    return m;
+}
+
+Json Studio::budgetJson() const {
+    Json r = Json::object();
+    const Status s = eng->status();
+    r.set("expanded", doc["machine"]["expanded"].integer(0) != 0);
+    r.set("pool", eng->poolSize());
+    r.set("poolPeriod", poolPeriod);
+    r.set("poolExpanded", poolExpanded);
+    r.set("slots", s.slots);
+    Json c = Json::object();
+    for (int k = 0; k < OP_TYPE_COUNT; ++k) c.set(OP_TYPE_NAMES[k], OP_COST[k]);
+    r.set("costs", c);
+    const MemoryTally m = memory();
+    r.set("rom", double(m.size[MEM_ROM]));
+    r.set("romUsed", double(m.used[MEM_ROM]));
+    r.set("ram", double(m.size[MEM_RAM]));
+    r.set("ramUsed", double(m.used[MEM_RAM]));
+    r.set("disk", double(m.size[MEM_DISK]));
+    r.set("diskUsed", double(m.used[MEM_DISK]));
+    Json k = Json::object();
+    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio" };
+    for (int i = 0; i < MK_KINDS; ++i) k.set(KIND[i], double(m.kind[i]));
+    r.set("kinds", k);
+    return r;
 }
 
 // ---------------------------------------------------------------- status for the screen
@@ -356,6 +400,12 @@ std::string Studio::statusJson(bool withTape) const {
     }
     o += "],\"pool\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.pool[t]); }
+    o += "],\"slots\":"; num(s.slots);
+    o += ",\"slotsMax\":"; num(s.slotsMax);
+    o += ",\"stolen\":[";
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(double(s.stolen[t])); }
+    o += "],\"prog\":[";
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.prog[t]); }
     o += "],\"transport\":{\"playing\":";
     o += s.playing ? "true" : "false";
     o += ",\"posSteps\":"; num(s.posSteps);
@@ -406,7 +456,7 @@ std::string Studio::statusJson(bool withTape) const {
         o += ']';
     }
     o += "],\"drvRow\":[";
-    for (int t = 0; t < nt; ++t) { // the music driver (section 20): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
+    for (int t = 0; t < nt; ++t) { // the music driver (section 23): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
         if (t) o += ',';
         if (!s.drvOn[t]) { o += "null"; continue; }
         o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]); o += ']';

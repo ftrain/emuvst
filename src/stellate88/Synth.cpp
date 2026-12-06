@@ -94,7 +94,7 @@ void morphAt(const Op::Morph& M, const WaveSet& ws, double t, double bpm, float*
 }
 } // namespace
 
-// ====================================================================== the music driver (section 20)
+// ====================================================================== the music driver (section 23)
 // One tick of a voice's driver: each table moves on (a row lasts its t ticks; LOOP goes to a row, END and the table's end
 // hold), the per-tick rows add, the vibrato and the portamento step, a folded chord moves to its next tone
 static void driverTick(Engine::Voice& v, const Patch& P) {
@@ -208,7 +208,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.pitchTarget = note;
     v.glideMs = glideTime(P, flags); // a slide without a glide time slides as a 303 does
     v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : double(note);
-    v.drv = DrvState(); // ---- the music driver (section 20): its tables from the top, tick 0 on this sample
+    v.drv = DrvState(); // ---- the music driver (section 23): its tables from the top, tick 0 on this sample
     if (P.drv.on) {
         v.drv.on = true;
         v.drv.chord[0] = note;
@@ -486,7 +486,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const Patch& P = patchOf(v);
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     const Bank& bank = cur->bank;
-    // ---- the music driver (section 20): the ticks due at this block's first sample (renderVoice ends blocks on them)
+    // ---- the music driver (section 23): the ticks due at this block's first sample (renderVoice ends blocks on them)
     DrvState& dv = v.drv;
     const bool dOn = dv.on && P.drv.on;
     if (dOn) {
@@ -927,7 +927,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             if (o.type == OP_OFF || (opLv[k] == 0 && s.done)) { outv[k] = 0; continue; }
             const int wv = blk.wave[k];
             float rsign = 1;
-            if (tricks) { // (section 20) the test bit holds it at zero; hard sync restarts it; SID ring flips its sign
+            if (tricks) { // (section 23) the test bit holds it at zero; hard sync restarts it; SID ring flips its sign
                 if (blk.test[k]) {
                     for (int u = 0; u < 8; ++u) s.ph[u] = s.prev[u] = 0;
                     s.lfsr = 0x7FFFF;

@@ -22,7 +22,7 @@ m._s88_init(sr, block);
 { const pj = str(tjs), pb = m._malloc(tw.length); m.HEAPU8.set(tw, pb); m._s88_load_tables(pj, pb, tw.length); m._free(pj); m._free(pb); }
 const call = (cmd, ...args) => { const a = str(cmd), b = str(JSON.stringify(args)); const r = m.UTF8ToString(m._s88_call(a, b)); m._free(a); m._free(b); return JSON.parse(r); };
 
-const songs = ['river', 'acid-jam', 'band-acid-house', 'band-afrobeat', 'band-bossa', 'band-jazz', 'chant-beat', 'choir', 'euclid', 'star-path', 'trance-gate'];
+const songs = ['river', 'acid-jam', 'band-acid-house', 'band-afrobeat', 'band-bossa', 'band-jazz', 'chant-beat', 'choir', 'euclid', 'trance-gate'];
 let total = 0;
 console.log(`WASM CPU of the demo songs: ${secs} s from the start, % of one core (best of 3), block ${block}`);
 for (const s of songs) {

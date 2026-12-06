@@ -49,7 +49,7 @@ function checkPatch(w, p) {
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
   (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
-  // the music driver (section 20): its tables' rows in range, a LOOP to a row that is there
+  // the music driver (section 23): its tables' rows in range, a LOOP to a row that is there
   if (p.drv) {
     const d = p.drv, dw = w + ' drv';
     rng(dw, 'rate', d.rate, 0, 4); rng(dw, 'hr', d.hr || 0, 0, 8); rng(dw, 'chord', d.chord || 0, 0, 16);
@@ -98,7 +98,7 @@ songs.forEach(f => {
   if (s.v !== 3) err(w, 'v is not 3');
   rng(w, 'bpm', s.bpm, 20, 300); rng(w, 'swing', s.swing, 50, 75); rng(w, 'key', s.key, 0, 11);
   if (!SCALES.includes(s.scale)) err(w, 'scale ' + s.scale);
-  if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 16) err(w, 'tracks: 1..16');
+  if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 8) err(w, 'tracks: 1..8 (docs/STELLATE88.md 22)');
   s.tracks.forEach((t, i) => {
     const tw = w + ' track ' + i + ' ' + t.name;
     if (t.midiCh !== i + 1) err(tw, 'midiCh ' + t.midiCh);
@@ -106,6 +106,9 @@ songs.forEach(f => {
     if (!COLORS.includes(t.color)) err(tw, 'color ' + t.color);
     if (t.mode === 3) { if (!t.kit || t.kit.length !== 8) err(tw, 'a drum track wants a kit of 8'); else t.kit.forEach((p, k) => checkPatch(tw + ' pad ' + k, p)); }
     else checkPatch(tw, t.patch);
+    // programs (section 22): each a patch, or on a drum track a kit of 8
+    if (t.programs && (!Array.isArray(t.programs) || t.programs.length > 15)) err(tw, 'programs: a list of 0 to 15');
+    (t.programs || []).forEach((g, k) => { const gw = tw + ' program ' + (k + 1) + ' ' + g.name; if (t.mode === 3 && g.kit) { if (g.kit.length !== 8) err(gw, 'a kit of 8'); else g.kit.forEach((p, j) => checkPatch(gw + ' pad ' + j, p)); } else checkPatch(gw, g.patch); });
     if (t.insert) err(tw, 'a single insert (inserts is a list now)');
     if (t.inserts && (!Array.isArray(t.inserts) || t.inserts.length > 3)) err(tw, 'inserts: a list of 0 to 3');
     (t.inserts || []).forEach(ins => checkInsert(tw, ins));
@@ -130,7 +133,8 @@ songs.forEach(f => {
   const ids = new Set();
   (s.scenes || []).forEach(sc => { if (ids.has(sc.id)) err(w, 'scene id twice ' + sc.id); ids.add(sc.id); if (sc.pats.length !== s.tracks.length) err(w, 'scene ' + sc.name + ': pats not ' + s.tracks.length); sc.pats.forEach((p, t) => { if (p >= 0 && !s.tracks[t].patterns[p]) err(w, 'scene ' + sc.name + ' pattern ' + p + ' on track ' + t); }); if (sc.prog && !(s.progs || []).some(q => q.id === sc.prog)) err(w, 'scene ' + sc.name + ': no sequence ' + sc.prog); });
   if (!Array.isArray(s.sections) || !s.sections.length) err(w, 'no sections');
-  (s.sections || []).forEach((x, i) => { if (!ids.has(x.scene)) err(w, 'section ' + i + ': no scene ' + x.scene); if (!(x.bars >= 1)) err(w, 'section ' + i + ' bars'); });
+  (s.sections || []).forEach((x, i) => { if (!ids.has(x.scene)) err(w, 'section ' + i + ': no scene ' + x.scene); if (!(x.bars >= 1)) err(w, 'section ' + i + ' bars');
+    (x.pc || []).forEach((v, t) => { if (t >= s.tracks.length || v < -1 || v > ((s.tracks[t] || {}).programs || []).length) err(w, 'section ' + i + ': program change ' + v + ' on track ' + t); }); });
   (s.progs || []).forEach(q => q.chords.forEach((c, i) => { if (!c.deg && !c.root) err(w, 'sequence ' + q.name + ' chord ' + i + ': no degree or root'); if (!(c.beats > 0)) err(w, 'sequence ' + q.name + ' chord ' + i + ': beats'); }));
   (s.fx || []).forEach((x, i) => checkFx(w + ' fx ' + i, x));
   if (!Array.isArray(s.progs)) err(w, 'progs');

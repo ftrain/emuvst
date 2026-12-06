@@ -1,4 +1,4 @@
-// FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md section 20), a C64 tune in A minor at 125 BPM (where
+// FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md section 23), a C64 tune in A minor at 125 BPM (where
 // six ticks a sixteenth is the PAL 50 Hz). Six tracks: the SID DRUMS kit (each pad a driver program: noise into a
 // falling tone, a digi clap), the SWEEP BASS (a FILTER table program, hard restart), chords struck as triads and folded
 // onto one voice that arpeggiates them at the tick rate, the HUBBARD LEAD (PWM, delayed vibrato, slides), RING BELLS

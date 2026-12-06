@@ -85,7 +85,7 @@ struct OpState {
     Memo mEnv, mRatio, mFixed, mDetStep, mDetLow, mSmpRoot; // rev B: the control block's repeated maths
 };
 
-// ---- the music driver (section 20): where a voice is in its patch's tick tables. Ticks count from the note's start
+// ---- the music driver (section 23): where a voice is in its patch's tick tables. Ticks count from the note's start
 // (tick 0 is its first sample): a voice's control blocks end on a tick, so a tick is exact to the sample
 struct DrvTabState { int next = 0, cur = -1, left = 0; bool done = false; };
 struct DrvState {
@@ -115,6 +115,7 @@ struct Engine::Voice {
     float vel = 1;
     uint64_t age = 0;
     int t = 0, pad = -1;
+    int prog = 0; // the track's program the note started on (section 22)
     float menv = 0;
     int mst = 0;
     double lfoPh[4] = {}, lfoT = 0;
@@ -156,12 +157,14 @@ struct Engine::Voice {
     const Patch* mpBase = nullptr;
     float gxM[Track::maxGen] = {}, gxN[Track::maxGen] = {}, glM[Track::maxGen] = {}, glN[Track::maxGen] = {};
     float lfoAmt[4] = { 1, 1, 1, 1 };
-    DrvState drv; // ---- the music driver (section 20)
+    DrvState drv; // ---- the music driver (section 23)
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
 struct Engine::TrackRt {
     int cur = 0, songCur = -1, queued = -1;
+    int prog = 0;     // the program a note without one plays (live, MIDI): the last a scheduled note or a scene set
+    uint32_t stolen = 0; // notes taken from this track by the budget (section 22): the screen flashes the track
     double queuedAt = 0, origin = 0;
     long k = 0;
     int pass = 0;

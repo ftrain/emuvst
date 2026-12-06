@@ -25,7 +25,7 @@ enum DestField {
     F_MENV_A, F_MENV_D, F_MENV_S, F_MENV_R, F_AMP_A, F_AMP_D, F_AMP_S, F_AMP_R,
     F_LFO_AMOUNT, F_LFO_DELAY, // (op: the LFO, 0..3)
     F_BITS, F_RATE, F_CRUSH, F_SP_RATE, F_SP_SIZE, F_SP_VIB, F_SP_GLIDE,
-    F_DRV_SPEED, F_DRV_VIB_DEPTH, F_DRV_VIB_SPEED, F_DRV_VIB_DELAY, F_DRV_PORTA, // the music driver's (section 20)
+    F_DRV_SPEED, F_DRV_VIB_DEPTH, F_DRV_VIB_SPEED, F_DRV_VIB_DELAY, F_DRV_PORTA, // the music driver's (section 23)
     // the track's
     F_T_LEVEL, F_T_PAN, F_T_SEND, F_T_EQ, F_T_INS, F_T_INSMIX // (op: the send 0..2, the EQ band 0..3, the insert 0..2; sub: its parameter)
 };

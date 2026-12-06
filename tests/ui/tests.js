@@ -256,7 +256,7 @@ module.exports = (H, assert) => {
     }
     void bw;
     assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
-    // scenes not in the song (RIVER's PART A..F) launch from the SCENES menu; + SCENE keeps what plays
+    // scenes not in the song (RIVER's old INTRO, VERSE, OUTRO) launch from the SCENES menu; + SCENE keeps what plays
     const placed = new Set(M.song.sections.map(x => x.scene)), lone = M.song.scenes.findIndex(q => !placed.has(q.id));
     H.clickId('song.scmenu'); assert(K.menu, 'the SCENES menu'); const items = K.hits.filter(h => h.menuItem != null); assert.strictEqual(items.length, M.song.scenes.length, 'every scene in it');
     if (lone >= 0) { const n = H.calls.length; H.click(...H.center(items[lone])); await H.tick(2); assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [lone], 'a scene not in the song, launched'); }
@@ -269,23 +269,28 @@ module.exports = (H, assert) => {
   };
 
   // ------------------------------------------------------------------ tracks: 1 to 16
-  T['tracks: add, duplicate, reorder, remove, undo'] = async () => {
+  T['tracks: add, duplicate, reorder, remove, undo; eight at most'] = async () => {
+    const start = json();
+    while (M.song.tracks.length > 6) V.removeTrack(M.song.tracks.length - 1); // (room for two)
     const n = M.song.tracks.length;
     H.page('arrange'); H.clickId('trk.add'); H.frames(1);
     H.click(...H.center(K.hits.find(h => h.menuItem === 2))); // DRUMS
     assert.strictEqual(M.song.tracks.length, n + 1); assert.strictEqual(M.song.tracks[n].mode, 3);
     H.clickId('trk.dup'); assert.strictEqual(M.song.tracks.length, n + 2);
     for (const p of V.pages) H.page(p.key);
-    while (M.song.tracks.length < 16) V.addTrack({ name: 'T' + M.song.tracks.length, mode: 0 });
+    while (M.song.tracks.length < 8) V.addTrack({ name: 'T' + M.song.tracks.length, mode: 0 });
+    V.addTrack({ name: 'NINE', mode: 0 }); assert.strictEqual(M.song.tracks.length, 8, 'no ninth track');
+    assert(!C.when('track.dup') && !C.when('menu.addTrack'), 'ADD and DUPLICATE say no at eight');
     for (const p of V.pages) H.page(p.key);
     assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
-    assert(H.hit('trk.add') && H.hit('trk.add').tip.includes('Sixteen'), 'sixteen is the most');
+    assert(H.hit('trk.add') && H.hit('trk.add').tip.includes('Eight'), 'eight is the most');
     const name0 = M.song.tracks[0].name; const h0 = H.hit('trk.0'), h2 = H.hit('trk.2');
     H.drag(...H.center(h0), h2.x + 4, h2.y + h2.h / 2); assert.strictEqual(M.song.tracks[2].name, name0, 'dragged to third');
     const cnt = M.song.tracks.length; V.selectTrack(3); H.frames(1); H.clickId('trk.del'); assert.strictEqual(M.song.tracks.length, cnt - 1, 'removed');
     V.undo(); assert.strictEqual(M.song.tracks.length, cnt, 'undo brings it back');
     while (M.song.tracks.length > n) V.removeTrack(M.song.tracks.length - 1);
     assert.deepStrictEqual(window.S88Schema.validate(M.song), [], 'the scenes followed the tracks');
+    V.setSong(start); H.frames(1);
   };
 
   // ------------------------------------------------------------------ the sound page
@@ -400,10 +405,10 @@ module.exports = (H, assert) => {
     V.undo(); assert(!M.song.tables[n] || M.song.tables.length <= n + 1, 'the cube is an undo step'); V.redo();
     H.clickId('tb.aim');
   };
-  T['band: the genres, a build, a member, a path'] = async () => {
-    U.band.list = 0; H.page('band'); assert(K.hits.some(h => h.id === 'bd.map'), 'the map');
+  T['band: the genres as a list, a build'] = async () => {
+    H.page('band'); assert(K.hits.some(h => /^bd\.list\.\d/.test(h.id)), 'the list');
+    assert(!K.hits.some(h => /^bd\.(map|tool|add|arole|atrk)/.test(h.id)), 'no map, no ADD A MEMBER');
     H.clickId('bd.dice'); assert(U.band.genre, 'a genre');
-    U.band.list = 1; H.page('band'); assert(K.hits.some(h => /^bd\.list\.\d/.test(h.id)), 'the list'); U.band.list = 0;
     V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); const river = json(), sounds = M.song.tracks.map(t => JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]));
     H.page('band'); H.clickId('bd.build'); assert(!K.dialog, 'no question: it builds'); await H.tick(6); H.frames(1);
     assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
@@ -411,6 +416,19 @@ module.exports = (H, assert) => {
     assert(/^Built /.test(K.toast.text), K.toast.text);
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
+  };
+  T['band: a journey, genres picked in order: a track a member, its sounds by program change, eight tracks at most'] = async () => {
+    const before = json(); U.band.journey = []; H.page('band');
+    for (const n of ['AMBIENT', 'DUB', 'HOUSE', 'TECHNO']) C.exec('band.journeyAdd', { name: n });
+    C.exec('band.journeyAdd', { name: 'TECHNO' }); assert.deepStrictEqual(U.band.journey, ['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], 'in order, the same genre not twice running');
+    C.exec('band.journeyDrop', { i: 1 }); assert.deepStrictEqual(U.band.journey, ['AMBIENT', 'HOUSE', 'TECHNO'], 'one taken out');
+    H.frames(1); H.clickId('bd.jgo'); await H.tick(6); H.frames(1);
+    assert(M.song.band && Array.isArray(M.song.band.journey) && M.song.band.journey.join('>') === 'AMBIENT>HOUSE>TECHNO', 'built the journey: ' + JSON.stringify(M.song.band && M.song.band.journey));
+    assert(M.song.tracks.length <= 8, M.song.tracks.length + ' tracks');
+    assert(M.song.tracks.some(t => (t.programs || []).length), 'a member changes its sound by program');
+    assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
+    H.page('arrange'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
+    V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
   };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
@@ -431,7 +449,7 @@ module.exports = (H, assert) => {
     for (const st of STATES) for (const p of VIEWS()) {
       st(); H.page(p.key);
       if (p.key === 'files') for (let t = 0; t < 4; ++t) { U.files.tab = t; H.frames(1); }
-      if (p.key === 'band') { U.band.list = 1; H.frames(1); U.band.list = 0; }
+      if (p.key === 'band') { U.band.journey = ['JAZZ', 'DUB']; H.frames(1); U.band.journey = []; }
     }
     // the pop-overs and the backs of the cards too
     keys(trackOfMode(0)); H.page('sound'); for (const pop of ['kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
@@ -516,7 +534,7 @@ module.exports = (H, assert) => {
     for (const p of VIEWS()) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
   };
   T['band: drums are lanes, as text and as a grid'] = async () => {
-    U.band.list = 0; H.page('band'); for (let i = 0; i < 40; ++i) { H.clickId('bd.dice'); H.frames(1); if (U.band.themes[0]) break; } // ANY is random: some genres have no drums
+    H.page('band'); for (let i = 0; i < 40; ++i) { H.clickId('bd.dice'); H.frames(1); if (U.band.themes[0]) break; } // ANY is random: some genres have no drums
     const d = U.band.themes[0];
     assert(/^[KSCHOTRB][.xX]+/.test(d) && !/object/.test(d), 'lanes text: ' + d);
     const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
@@ -540,7 +558,7 @@ module.exports = (H, assert) => {
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
   };
-  // the music driver (spec 20): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
+  // the music driver (spec 23): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
   // playing lit from the engine's status; LO-RES one table at a time
   T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
    try { await (async () => {

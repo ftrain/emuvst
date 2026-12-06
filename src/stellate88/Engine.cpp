@@ -128,32 +128,37 @@ const Patch& Engine::patchOf(const Voice& v) const {
 
 const Patch& Engine::basePatchOf(const Voice& v) const {
     const Track& tr = cur->song.tracks[size_t(v.t)];
-    if (tr.mode == MODE_DRUMS && v.pad >= 0 && v.pad < int(tr.kit.size())) return tr.kit[size_t(v.pad)];
-    return tr.patch;
+    if (tr.mode == MODE_DRUMS && v.pad >= 0) { const auto& kit = tr.kitOf(v.prog); if (v.pad < int(kit.size())) return kit[size_t(v.pad)]; }
+    return tr.sound(v.prog);
 }
 
 uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? trk[size_t(t)].glides : 0; }
 
-int Engine::noteOn(int t, int note, int vel, int flags) {
+int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
     if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     const Track& tr = cur->song.tracks[size_t(t)];
+    TrackRt& rtp = trk[size_t(t)];
+    if (prog >= 0) rtp.prog = tr.progOk(prog); // (a scheduled note's program: what live notes play from now on)
+    const int pg = tr.progOk(rtp.prog);
     Voice* vs = &voices[size_t(t * numVoices)];
     if (tr.mode == MODE_DRUMS) {
         const int vi = imod(note, 8);
-        const Patch& P = tr.kit[size_t(vi)];
+        const auto& kit = tr.kitOf(pg);
+        const Patch& P = kit[size_t(vi)];
         if (P.choke)
             for (int i = 0; i < numVoices; ++i)
-                if (i != vi && vs[i].on && vs[i].pad >= 0 && tr.kit[size_t(vs[i].pad)].choke == P.choke) release(vs[i], true);
+                if (i != vi && vs[i].on && vs[i].pad >= 0 && basePatchOf(vs[i]).choke == P.choke) release(vs[i], true);
         makeRoom(t, P.cost, vi);
         steal(vs[vi]);
         vs[vi].pad = vi;
+        vs[vi].prog = pg;
         start(t, vi, P.note, vel, P, true, false, flags);
         return vi;
     }
-    const Patch& P = tr.patch;
+    const Patch& P = tr.sound(pg);
     const bool slide = (flags & NOTE_SLIDE) != 0;
-    // ---- the music driver (section 20): a note struck with the last (within 30 ms) folds into its voice, which cycles
+    // ---- the music driver (section 23): a note struck with the last (within 30 ms) folds into its voice, which cycles
     // through the chord a tone every `chord` ticks
     if (P.drv.on && P.drv.chord > 0) {
         const TrackRt& rt0 = trk[size_t(t)];
@@ -180,13 +185,14 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
         case GM_SLIDE: legato = (slide && sounding) || overlap; glide = slide && sounding; break;
         default: legato = overlap; glide = sounding; break;
         }
-        if (legato) {
+        if (legato && v.prog == pg) {
             retarget(v, note, vel, P, flags, glide);
             return 0;
         }
         makeRoom(t, P.cost, 0);
         steal(vs[0]);
         vs[0].pad = -1;
+        vs[0].prog = pg;
         start(t, 0, note, vel, P, false, false, flags, glide && sounding ? v.pitch : -1);
         return 0;
     }
@@ -205,6 +211,7 @@ int Engine::noteOn(int t, int note, int vel, int flags) {
     makeRoom(t, P.cost, vi);
     steal(vs[vi]);
     vs[vi].pad = -1;
+    vs[vi].prog = pg;
     // poly glide: a new voice slides from the track's last note (ALWAYS), only into a slide (SLIDE), or (LEGATO) only
     // while that last note is still held and nothing else is: one line, played legato. Never from a note that started
     // with this one (within 30 ms: a chord, a strum), and never under LEGATO because other notes are held (chords, a
@@ -261,24 +268,39 @@ void Engine::steal(Voice& v) {
     for (auto& s : v.sat) s.reset();
 }
 
-void Engine::makeRoom(int t, int need, int keep) { // free the quietest voices when the chip's oscillator pool is full
-    Voice* vs = &voices[size_t(t * numVoices)];
-    for (int guard = 0; guard < numVoices; ++guard) {
-        int used = 0;
-        for (int i = 0; i < numVoices; ++i) if (vs[i].on && vs[i].fadeStep <= 0 && i != keep) used += patchOf(vs[i]).cost;
-        if (used + need <= opPool) return;
+int Engine::slotsInUse(int t, int keep) const {
+    int used = 0;
+    for (int i = 0; i < numTracks * numVoices; ++i) {
+        const Voice& v = voices[size_t(i)];
+        if (v.on && v.fadeStep <= 0 && !(v.t == t && i - t * numVoices == keep)) used += patchOf(v).cost;
+    }
+    return used;
+}
+
+// section 22: the machine's voices share the ISD-88's pool of operator slots. A note that would go past it takes the
+// slots of the least audible voice anywhere (as a POLY track picks its voice: released before held, the quietest first,
+// the oldest on a tie), which fades out where it is over 4 ms; its track is flashed. A note bigger than the whole pool
+// still plays, alone.
+void Engine::makeRoom(int t, int need, int keep) {
+    const int pool = poolSize();
+    int used = slotsInUse(t, keep);
+    for (int guard = 0; guard < numTracks * numVoices && used + need > pool; ++guard) {
         int q = -1;
-        float ql = 1e30f;
-        for (int i = 0; i < numVoices; ++i) {
-            if (!vs[i].on || vs[i].fadeStep > 0 || i == keep) continue;
-            const float l = audibility(vs[i]);
-            if (l < ql) { ql = l; q = i; }
+        double best = 1e300;
+        for (int i = 0; i < numTracks * numVoices; ++i) {
+            const Voice& v = voices[size_t(i)];
+            if (!v.on || v.fadeStep > 0 || (v.t == t && i - t * numVoices == keep)) continue;
+            const double s = (v.held ? 4 : 0) + double(audibility(v)) + double(v.age) * 1e-12;
+            if (s < best) { best = s; q = i; }
         }
         if (q < 0) return;
-        // rev B: it fades out where it is, over 4 ms (its oscillators leave the pool's count now)
-        vs[q].fade = 1;
-        vs[q].fadeStep = float(1 / (0.004 * sr));
-        vs[q].held = false;
+        Voice& v = voices[size_t(q)];
+        used -= patchOf(v).cost;
+        // rev B: it fades out where it is, over 4 ms (its slots leave the pool's count now)
+        v.fade = 1;
+        v.fadeStep = float(1 / (0.004 * sr));
+        v.held = false;
+        ++trk[size_t(v.t)].stolen;
     }
 }
 
@@ -304,7 +326,7 @@ void Engine::noteOff(int t, int note) {
             }
             v.nstack = 1;
         }
-        if (v.drv.nchord > 1 && v.note != note) { // a folded chord's other tones: out of the cycle (section 20)
+        if (v.drv.nchord > 1 && v.note != note) { // a folded chord's other tones: out of the cycle (section 23)
             int w = 0;
             for (int j = 0; j < v.drv.nchord; ++j) if (v.drv.chord[j] != note) v.drv.chord[w++] = v.drv.chord[j];
             if (w > 0) v.drv.nchord = w;
@@ -322,7 +344,7 @@ void Engine::noteOff(int t, int note) {
     }
 }
 
-// ---- the music driver (section 20): a tick or two before a sequenced note, the track's held notes are let go fast, so
+// ---- the music driver (section 23): a tick or two before a sequenced note, the track's held notes are let go fast, so
 // the note starts from silence and always attacks (the SID's hard restart); it never runs into a held note legato
 void Engine::hardRestart(int t) {
     if (cur == nullptr || t < 0 || t >= numTracks || cur->song.tracks[size_t(t)].mode == MODE_DRUMS) return;
@@ -357,7 +379,8 @@ void Engine::say(int t) {
     if (tr.mode == MODE_DRUMS) return;
     Voice& v = voices[size_t(t * numVoices)];
     v.pad = -1;
-    start(t, 0, 57, 100, tr.patch, false, true);
+    v.prog = tr.progOk(trk[size_t(t)].prog);
+    start(t, 0, 57, 100, tr.sound(v.prog), false, true);
     release(v, false);
 }
 
@@ -367,14 +390,16 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     // rev B: a POLY track's voices share a patch: four at a time in SIMD lanes when its operators allow
     // (VoiceSimd.cpp), in the voices' order, so the sum comes out as the reference's
     const Track& tr = cur->song.tracks[size_t(t)];
-    const bool lanes = simdOn && tr.mode == MODE_POLY && groupable(tr.patch);
+    const bool lanes = simdOn && tr.mode == MODE_POLY;
     Voice* group[4];
-    int ng = 0;
+    int ng = 0, gprog = -1; // (a group's voices play one program's patch)
     for (int vi = 0; vi < numVoices; ++vi) {
         Voice& v = voices[size_t(t * numVoices + vi)];
         if (!v.on) continue;
         any = true;
-        if (lanes && laneable(v)) {
+        if (lanes && groupable(tr.sound(v.prog)) && laneable(v)) {
+            if (ng > 0 && v.prog != gprog) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
+            gprog = v.prog;
             group[ng++] = &v;
             if (ng == 4) { peaks[t] = std::max(peaks[t], renderGroup(group, ng, i0, i1)); ng = 0; }
             continue;
@@ -414,12 +439,12 @@ void Engine::voiceStatus(int t, float decay) {
     for (int vi = 0; vi < numVoices; ++vi) {
         const Voice& v = voices[size_t(t * numVoices + vi)];
         float a = 0;
-        if (v.on) { used += patchOf(v).cost; a = 0.15f; for (const auto& s : v.ops) a = std::max(a, s.env); }
+        if (v.on) { if (v.fadeStep <= 0) used += patchOf(v).cost; a = 0.15f; /* (a voice fading out has given its slots back) */ for (const auto& s : v.ops) a = std::max(a, s.env); }
         else a = st.activity[t][vi] * decay;
         st.activity[t][vi] = a;
     }
     st.pool[t] = used;
-    // ---- the music driver (section 20): the rows its newest sounding voice plays (the screen's cursor), and its pad
+    // ---- the music driver (section 23): the rows its newest sounding voice plays (the screen's cursor), and its pad
     st.drvOn[t] = false;
     {
         uint64_t newest = 0;
@@ -438,7 +463,7 @@ void Engine::voiceStatus(int t, float decay) {
     int vi = -1;
     uint64_t best = 0;
     for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; vi = i; } }
-    const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].patch;
+    const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].sound(trk[size_t(t)].prog);
     // the play positions: the four most recent sounding voices
     {
         int order[numVoices], n = 0;

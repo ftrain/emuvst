@@ -254,6 +254,42 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), start);
   };
 
+  T['lo-res: a SUB\'s box by touch: its edges a step or a row at a time (what it drops said, undone), moved by the buttons and by a drag inside it, stopped at the pattern\'s start'] = async () => {
+    const start = json(), E = window.S88Edits;
+    await lores(async () => {
+      const p = trackOfMode(0); V.selectTrack(p); C.exec('pattern.new');
+      const pat = () => M.song.tracks[p].patterns[M.song.tracks[p].cur], u = () => pat().subs[0], at = () => [u().s, u().len, u().lo, u().hi], rows = LO.rowsOf(pat());
+      const plain = () => JSON.stringify(pat().notes.map(n => [n.s, n.n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+      const lo = rows[rows.indexOf(rows.find(n => n >= 60))], hi = rows[rows.indexOf(lo) + 2];
+      C.exec('note.add', { notes: [{ s: 2, n: lo, l: 1 }] }); C.exec('sub.add', { s: 0, len: 4, lo, hi }); C.exec('sub.addVar', { k: 0 }); C.exec('note.add', { notes: [{ s: 3, n: lo, l: 1 }] }); C.exec('sub.show', { k: 0, v: 0 });
+      const notes0 = plain();
+      tapId('lo.tab.notes'); view('notes', 'subs');
+      const tapCmd = (cmd, f) => { let h = null; U.lo.scr['lo.n.sb'] = { y: 0, v: 0 }; for (let k = 0; k < 16 && !h; ++k) { H.frames(1); h = K.hits.find(q => q.cmd === cmd && (!f || f(q.args || {})) && q.h >= 20 && q.y + q.h <= 200); if (!h) U.lo.scr['lo.n.sb'].y += 28; } assert(h, 'a control for ' + cmd); tap(...H.center(h)); return h; };
+      assert(H.texts.some(x => /^ITS BOX/.test(x.s)) || (() => { for (let k = 0; k < 8; ++k) { U.lo.scr['lo.n.sb'] = { y: 28 * k, v: 0 }; H.frames(1); if (H.texts.some(x => /^ITS BOX/.test(x.s))) return true; } return false; })(), 'the box\'s own rows');
+      // the end a step later, the start a step later: the box covers steps 2 to 5 (1-based); B's note stays where it plays
+      tapCmd('sub.resize', a => a.len === 5 && a.s === 0); assert.deepStrictEqual(at(), [0, 5, lo, hi], 'END: a step more');
+      const s0 = json(); tapCmd('sub.resize', a => a.s === -1); assert.strictEqual(json(), s0, 'START cannot go before the pattern');
+      tapCmd('sub.resize', a => a.s === 1); assert.deepStrictEqual(at(), [1, 4, lo, hi], 'START: a step later'); assert.deepStrictEqual(u().vars[1].notes.map(n => [n.s, n.n - 0]), [[2, 0]], 'B\'s note where it was');
+      // the end two steps sooner: B's note on step 4 is dropped, and the status line says so; undo brings it back
+      tapCmd('sub.resize', a => a.len === 3 && a.s === 1); tapCmd('sub.resize', a => a.len === 2 && a.s === 1); assert.deepStrictEqual(at(), [1, 2, lo, hi]);
+      assert.strictEqual(u().vars[1].notes.length, 0, 'B\'s note dropped'); assert(/^1 note in other variants dropped/.test(K.toast.text), 'said: ' + K.toast.text);
+      assert.strictEqual(plain(), notes0, 'the plain notes are where they were');
+      tap(...H.center(K.hits.find(q => q.cmd === 'edit.undo'))); assert.strictEqual(u().vars[1].notes.length, 1, 'UNDO: it is back'); assert.deepStrictEqual(at(), [1, 3, lo, hi]);
+      // the top a row higher, then the whole box a step later and a row lower
+      tapCmd('sub.resize', a => a.hi > hi); assert.strictEqual(u().hi, rows[rows.indexOf(hi) + 1], 'TOP: a row higher');
+      tapCmd('sub.move', a => a.s === 2); assert.deepStrictEqual(at().slice(0, 2), [2, 3], 'MOVE: a step later'); assert.deepStrictEqual(u().vars[1].notes.map(n => [n.s, n.n]), [[2, 0]], 'B goes with it');
+      tapCmd('sub.move', a => a.lo < lo); assert(u().lo < lo, 'MOVE: lower'); assert.strictEqual(plain(), notes0, 'no note moved');
+      // a drag inside it on the notes, with the SUB tool, moves it too
+      view('notes', 'grid'); C.exec('roll.sub'); U.lo.zoom = 2; U.lo.sx = 0; U.lo.vy = 0; U.lo.sy = Math.max(0, rows.indexOf(u().lo) - 1); H.frames(2);
+      const g = hit('lo.n.grid'), r0 = U.lo.sy, cell = (s, n) => [g.x + (s + 0.5) * 24, g.y + g.h - (rows.indexOf(n) - r0 + 1) * 22 + 11];
+      const was = at(); H.drag(...cell(was[0], was[2]), ...cell(was[0] + 2, was[2]), 6, touch); assert.deepStrictEqual(at(), [was[0] + 2].concat(was.slice(1)), 'dragged two steps later');
+      K.lint.clear(); K.overlaps.clear(); view('notes', 'subs'); H.frames(1); assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()]], [[], []], 'the lints hold with the box\'s rows');
+      C.exec('roll.draw'); void E;
+    });
+    while (window.S88Doc.canUndo() && json() !== start) V.undo();
+    assert.strictEqual(json(), start);
+  };
+
   T['lo-res: a sound kept with KEEP (named on the keyboard), found in FILES as yours, deleted'] = async () => {
     await lores(async () => {
       const t = trackOfMode(0); V.selectTrack(t); tapId('lo.tab.more'); tapId('lo.more.sound'); C.exec('lo.view', { page: 'sound', v: 'main' }); H.frames(1);
@@ -315,13 +351,13 @@ module.exports = (H, assert) => {
       const it = K.hits.find(h => h.layer === 1 && /^lo\.mn\.\d+$/.test(h.id) && h.h >= 26); assert(it, 'a row a finger can hit'); tap(...H.center(it)); assert.strictEqual(U.__menu, 0); delete U.__menu; assert(!K.menu);
       // BAND: a journey picked from the list in order, then built
       tapId('lo.tab.more'); tapId('lo.more.band'); view('band', 'journey'); tapId('lo.bd.jdraw');
-      const jr = () => K.hits.filter(h => h.cmd === 'band.pathStar' && h.h >= 20); tap(...H.center(jr()[0])); U.lo.scr['lo.bd.j'] = { y: 60, v: 0 }; H.frames(1); tap(...H.center(jr()[0])); assert.strictEqual(U.band.path.length, 2, 'two genres, in order');
-      H.replyOverride = cmd => cmd === 'buildPath' || cmd === 'bandBuild' ? null : undefined; tapId('lo.bd.jbuild'); await H.tick(4); H.replyOverride = null; assert(C.reached.get('band.buildPath') > 0, 'BUILD IT');
+      const jr = () => K.hits.filter(h => h.cmd === 'band.journeyAdd' && h.h >= 20); tap(...H.center(jr()[0])); U.lo.scr['lo.bd.j'] = { y: 60, v: 0 }; H.frames(1); tap(...H.center(jr()[0])); assert.strictEqual(U.band.journey.length, 2, 'two genres, in order');
+      tapId('lo.bd.jbuild'); await H.tick(4); assert(C.reached.get('band.buildJourney') > 0, 'BUILD IT'); assert(M.song.tracks.length <= 8 && M.song.sections.some(x => x.pc), 'a journey: its sounds change by program');
       while (window.S88Doc.canUndo()) V.undo();
       tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
-  // the music driver (spec 20) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks
+  // the music driver (spec 23) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks
   // dragged, SETUP's chip tricks and settings from their lists, the driver removed; every step undone after
   T['lo-res: DRIVER by finger: a driver, rows, a loop, a flag, ticks dragged, the chip tricks, SETUP, removed'] = () => lores(async () => {
     const O = window.S88Ops, t = trackOfMode(1); V.selectTrack(t); const path = ['tracks', t, 'patch', 'drv'], had = O.clone(O.get(M.song, path));

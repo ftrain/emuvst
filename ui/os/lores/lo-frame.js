@@ -126,9 +126,10 @@ function transport() {
   // where it is, and what plays, on the little LCD
   const lx = f.take(62); G.well(lx, y, 62, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
-  K.label('lo.t.pos', lx + 3, y + 8, 50, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.label('lo.t.state', lx + 3, y + 19, 50, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.region(lx, y, 62, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
+  K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
+  K.label('lo.t.state', lx + 3, y + 19, 40, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
+  K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
+  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + 45, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });

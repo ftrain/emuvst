@@ -14,12 +14,12 @@
 namespace s88 {
 constexpr double PI = 3.14159265358979323846;
 
-constexpr int numTracks = 16, numVoices = 8, numOps = 4, opPool = 128; // numTracks: track slots (a song uses 1..16)
+constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slots (a song uses 1..8; docs/STELLATE88.md 22)
 constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_TYPE_COUNT };
-// PULSE&TRI and PULSE&TRI&SAW (section 20): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
+// PULSE&TRI and PULSE&TRI&SAW (section 23): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
 enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12, W_COUNT };
 inline int oscWave(int w) { return w < 0 ? 0 : w > W_METAL && w < W_PULSETRI ? W_METAL : w >= W_COUNT ? W_COUNT - 1 : w; }
@@ -59,6 +59,30 @@ extern const double ECHO_BEATS[6]; // v1's echo divisions, for migration
 extern const char* const FX_NAMES[FX_COUNT];
 extern const char* const OP_TYPE_NAMES[OP_TYPE_COUNT];
 
+// ---- the budget (docs/STELLATE88.md section 22): the ISD-88's shared pool of operator slots, and its sample memory.
+// A sounding operator costs OP_COST of its kind for each of its unison voices (a VOICE: each singer). The whole machine
+// shares the pool; a note that would go past it steals the least audible voice anywhere. EXPANDED is the memory card.
+extern const int OP_COST[OP_TYPE_COUNT];
+constexpr int poolPeriod = 256, poolExpanded = 512;                          // operator slots
+constexpr long romBytes = 16L << 20;                                          // the sample and wavetable ROM: 16 MB
+constexpr long ramPeriod = 2L << 20, ramExpanded = 8L << 20;                  // user samples and drawn tables
+constexpr long diskExpanded = 40L << 20;                                      // EXPANDED's hard-disk recorder (period: none)
+// The machine's memory, tallied in one place (Studio::memory): what each thing takes and which store holds it. ROM is the
+// factory library; RAM holds what is made on the machine; the disk (EXPANDED only) is where audio goes when there is one.
+enum MemStore { MEM_ROM, MEM_RAM, MEM_DISK, MEM_STORES };
+enum MemKind { MK_LIBRARY, MK_TABLES_ROM, MK_USER_SAMPLES, MK_TABLES_DRAWN, MK_AUDIO, MK_KINDS }; // MK_AUDIO: audio clips (next round)
+// where a kind lives: audio on the disk when the card has one, else in RAM; the rest where they always are
+inline MemStore memStoreOf(MemKind k, bool expanded) {
+    return k == MK_LIBRARY || k == MK_TABLES_ROM ? MEM_ROM : k == MK_AUDIO && expanded ? MEM_DISK : MEM_RAM;
+}
+struct MemoryTally {
+    long kind[MK_KINDS] = {};      // bytes, by kind
+    long used[MEM_STORES] = {};    // bytes, by store
+    long size[MEM_STORES] = {};    // each store's size (the disk 0 without the card)
+    long room(MemStore s) const { return size[s] > used[s] ? size[s] - used[s] : 0; }
+    void add(MemKind k, long bytes, bool expanded) { kind[k] += bytes; used[memStoreOf(k, expanded)] += bytes; }
+};
+
 struct Env { float a = 2, d = 400, s = 80, r = 300; };
 
 struct Op {
@@ -88,7 +112,7 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
-    // the chip tricks (section 20): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
+    // the chip tricks (section 23): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
     // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
     int sync = 0, ring = 0;
 };
@@ -105,7 +129,7 @@ enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
 
-// ---- the music driver (section 20): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
+// ---- the music driver (section 23): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
 // WAVE, PULSE, FILTER), each up to 32 rows; a row lasts t ticks. c: 0 a value row, 1 LOOP (go to row v), 2 END (hold).
 // ARP: m 0 v semitones over the note, m 1 v an absolute note. WAVE: v the wave (OSC) or shape (PD) of the operators in
 // the table's mask, -1 keeps it; f: DRV_SYNC, DRV_RING, DRV_TEST, DRV_MUTE. PULSE: m 0 sets the width to v (0..4095, the
@@ -158,8 +182,8 @@ struct Patch {
     std::array<Lfo, 4> lfo;
     std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
-    int cost = 0; // oscillators this patch uses from the chip's pool
-    Driver drv;   // ---- the music driver (section 20)
+    int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
+    Driver drv;   // ---- the music driver (section 23)
 };
 
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
@@ -240,7 +264,8 @@ struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std:
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
 struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
-struct Section { int scene = 0, bars = 1, repeat = 1; };
+// pc: a program change per track at the section's start (-1 none, 0 the track's own sound, k its program k)
+struct Section { int scene = 0, bars = 1, repeat = 1; int8_t pc[numTracks]; Section() { for (auto& p : pc) p = -1; } };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
 
 struct Track {
@@ -267,6 +292,16 @@ struct Track {
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
+    // programs (section 22): other sounds the track switches to at a section's program change; program 0 is patch/kit
+    struct Program { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; };
+    std::vector<Program> progs; // programs 1..n
+    static constexpr int maxProgs = 15;
+    int progOk(int p) const { return p > 0 && p <= int(progs.size()) ? p : 0; }
+    const Patch& sound(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].patch : patch; }
+    Patch& sound(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].patch : patch; }
+    const std::vector<Patch>& kitOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
+    std::vector<Patch>& kitOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
+    Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
     float baseGlide = 0;
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
     // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the arbiter on it, the role resolved
@@ -319,6 +354,9 @@ struct Song {
     std::vector<Scene> scenes;
     std::vector<Section> sections;
     std::vector<int> sectionStart; // each section's first bar (repeats included), then the end
+    // the program each track plays in each section (its program changes chased from the song's start, where every track
+    // plays its own sound), and in each scene looped (as in the first section that plays the scene; -1 unchanged)
+    std::vector<std::array<int8_t, numTracks>> secProg, sceneProg;
     std::vector<ChordSeq> progs;
     // the section playing at a song bar (looped over the sections), the bar into it; -1 if there are none
     int sectionAt(long bar, long& into) const;
@@ -330,6 +368,7 @@ struct Song {
     double bpmAt(int bar) const { double b = bpm; for (const auto& t : tempo) { if (t.first <= bar) b = t.second; else break; } return b; }
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
     MixSettings mix;             // ---- MXA-88
+    int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
     RemixSettings remix;         // ---- DSP-88 REMIX
 };
 
@@ -342,6 +381,10 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks);
 // lift as a lifted sequence), the track's mangles onto each pattern, the single lane into lanes, the single insert into
 // inserts, version 1's patches and echoes. A version 3 song comes back as it is.
 Json migrateSong(const Json& j);
+// Names for the new scenes ids of a version 3 song (docs/STELLATE88.md section 11, "Scene names"; ui/os/doc/names.js is
+// the same): each its first section's role in the song (INTRO, VERSE, BUILD, CHORUS / DROP / PEAK, BREAK, BREAKDOWN, FILL,
+// OUTRO, LOOP), a scene in no section its music's, numbered where taken (VERSE 2), unique, at most 16 characters.
+std::vector<std::string> sceneNames(const Json& song, const std::vector<std::string>& ids);
 // The chord under a scene, beats into it (the scene's sequence looped; the key's tonic chord when there is none)
 Chord chordAt(const Song& s, int scene, double beat);
 // The home chord the scene's patterns are written against: its sequence's `home` (kept when its chords are edited), else its first
@@ -354,6 +397,11 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
+int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 23)
+// A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
+// where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
+// What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)
+Json foldTracks(const Json& v3);
 // Points every TABLE operator at its set: the song's own by name, then the ROM, then the ROM's first.
 void resolveTables(Song& s, const TableRom* rom);
 // the song's scale as semitones from the key (MAJOR when unknown), for the choir's TRIAD
@@ -364,8 +412,8 @@ void migrateEcho(int& sync, int& div, float time, double bpm); // a v1 echo's di
 bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef& out); // Mangles.cpp
 
 
-// Host parameters that map into the song: per track (16 x 11), then MASTER, RETURN A-C, STUTTER, STUTTER LEN, then
-// (appended, so the numbering above holds) REMIX MODE, REMIX LEN, REMIX MIX: 185. STUTTER holds the REMIX.
+// Host parameters that map into the song: per track (8 x 11), then MASTER, RETURN A-C, STUTTER, STUTTER LEN, then
+// (appended, so the numbering above holds) REMIX MODE, REMIX LEN, REMIX MIX: 97. STUTTER holds the REMIX.
 enum TrackParam { TP_LEVEL, TP_PAN, TP_CUTOFF, TP_RES, TP_DRIVE, TP_ENV, TP_DECAY, TP_AGE, TP_SENDA, TP_SENDB, TP_SENDC, TP_COUNT };
 constexpr int P_MASTER = numTracks * TP_COUNT, P_RETURN = P_MASTER + 1, P_STUTTER = P_RETURN + numFx, P_STUTTER_LEN = P_STUTTER + 1;
 constexpr int P_REMIX_MODE = P_STUTTER_LEN + 1, P_REMIX_LEN = P_REMIX_MODE + 1, P_REMIX_MIX = P_REMIX_LEN + 1;

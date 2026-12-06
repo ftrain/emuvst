@@ -31,7 +31,7 @@ body.plugin .note{display:none}
   if (inPlugin) document.body.classList.add('plugin');
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.body.appendChild(s); });
   const optional = src => load(src).then(() => true, () => false);
-  const OS = ['os/gfx.js', 'os/icons.js', 'os/state.js', 'os/kit.js', 'os/defs.js', 'os/doc/ops.js', 'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'os/transport.js', 'os/chords.js', 'os/commands.js', 'os/png.js', 'os/lib.js', 'os/screen.js',
+  const OS = ['os/gfx.js', 'os/icons.js', 'os/state.js', 'os/kit.js', 'os/boot.js', 'os/defs.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js', 'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'os/transport.js', 'os/chords.js', 'os/commands.js', 'os/png.js', 'os/lib.js', 'os/screen.js', 'os/budget.js',
     'os/views/v-arrange.js', 'os/views/v-chords.js', 'os/views/v-notes.js', 'os/views/v-sound.js', 'os/views/v-table.js', 'os/views/v-driver.js', 'os/views/v-mod.js', 'os/views/v-sample.js',
     'os/views/v-voice.js', 'os/views/v-mix.js', 'os/views/v-perform.js', 'os/views/v-band.js', 'os/views/v-files.js',
     'os/lores/lo-kit.js', 'os/lores/lo-frame.js', 'os/lores/lo-play.js', 'os/lores/lo-notes.js', 'os/lores/lo-arrange.js', 'os/lores/lo-mix.js',
@@ -43,8 +43,16 @@ body.plugin .note{display:none}
     if (!inPlugin) await load('web-backend.js');
     await load('bridge.js');
     await optional('stellate.js'); // the Stellate band composer, when it is there
-    for (const f of OS) await load(f);
-  })().catch(e => { document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>'); });
+    // DMAOS, file by file (the start-up log: the start-up screen, os/boot.js, shows it from the toolkit on)
+    const B = window.S88Boot; B.begin('os', 'DMAOS', { icon: 'bt:os' });
+    for (let i = 0; i < OS.length; ++i) { await load(OS[i]); B.set('os', { detail: (i + 1) + ' OF ' + OS.length + ' FILES' }); }
+    B.done('os', OS.length + ' FILES');
+  })().catch(e => {
+    // a file of the screen did not load: the start-up screen says so if it is up, and this note says so either way
+    if (window.S88Boot) window.S88Boot.fail('os', 'A file did not load: ' + String(e && e.message || e), 'Reload to try again.');
+    if (window.S88BootScreen) window.S88BootScreen.settled(new Error(String(e && e.message || e) + ' did not load'));
+    document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>');
+  });
 }
 </script>
 </body>
