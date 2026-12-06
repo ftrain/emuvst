@@ -965,3 +965,52 @@ the SDL3 machine app. DMAOS was designed for a mouse, so the iPad needs a touch 
 1024x640 screen at 2x on an 11" iPad gives ~6-8 pt controls; most need doubling), no reliance on hover tooltips,
 right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone, later: the same widgets
 and engine with its own UX (pages rebuilt for a phone), or the full screen with a zoom-and-pan strategy; to be decided.
+
+## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
+
+Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we
+use in perform."* *"Make the sample song use wavetable cube and see how that works and it should be visible."*
+*"Perform should just be another view of arrange -- the sliders all show up on the track and we watch the patterns go
+by, the remix tools are there too."*
+
+### 14.1 EQ on every strip (MXA-88 strip EQ)
+
+- `track.eq = {on, low, lowF, mid, midF, midQ, high, highF}`, every value 0..127 like the perform controls. Gains: 64 is
+  0 dB, 0 is -15 dB, 127 is +15 dB. LOW is a shelf (lowF 20..500 Hz, log), MID a bell (midF 200 Hz..8 kHz, log; midQ
+  0.3..6), HIGH a shelf (highF 1.5..16 kHz, log). Defaults: on, gains 64, lowF 100 Hz, midF 1 kHz, midQ 1, highF 8 kHz.
+  Missing `eq` means flat; flat is bit-transparent (bypassed), so the golden renders don't move.
+- ZDF/TPT biquads (Simper's SVF-based shelves and bell), per sample smoothed like the other ramps, after the inserts and
+  before level/pan and the arbiter's analysis.
+- Lanes: `EQ LOW`, `EQ MID`, `EQ MID FREQ`, `EQ HIGH` join M.LANES (perform: 'EQLO','EQMID','EQMIDF','EQHI'), so EQ is
+  performable, recordable (ONCE/LOOP/PING-PONG) and automatable like CUTOFF. LEVEL, PAN, SEND A/B/C already are.
+
+### 14.2 MIX without knobs
+
+Every strip control is a perform bar-slider (the PERFORM cell: a horizontal bar 0..127 in the track's colour, drag,
+wheel, double-click resets, right-click CLEAR THIS LANE, red L when a lane exists). The strip: LEVEL, PAN, SEND A/B/C,
+EQ LOW/MID/MID FREQ/HIGH (and EQ on/off, ROLE, ARBITER, inserts as today). Moving one obeys the same RECORD and
+ONCE/LOOP/PING-PONG choice as PERFORM (one shared record state), so mixes are automated exactly the way performances
+are recorded: into the playing pattern's lanes. Knobs are retired from MIX (and from the screen wherever a bar-slider
+fits; the master section may keep vertical faders).
+
+### 14.3 PERFORM is a view of ARRANGE
+
+- One page, ARRANGE, with a view switch: ARRANGE | PERFORM. The PERFORM tab goes; its commands stay (the registry ids
+  remain, now on ARRANGE in PERFORM view).
+- In PERFORM view each track is one row: its header (name, colour, mute, solo, FOLLOW), then its performance sliders as
+  bar-cells laid along the row, then its lane of patterns/scenes scrolling past under the playhead (the timeline still
+  visible, smaller). Rows are tall enough for one line of sliders; which sliders a row shows is the SET picker (TONE:
+  CUTOFF RES DRIVE ENV DECAY; MIX: LEVEL PAN SEND A B C; EQ: LOW MID MIDF HIGH; ALL scrolls). A track row can expand to
+  show all its sliders.
+- The playhead and the patterns go by while you play; scenes launch from the scene row as now.
+- The REMIX tools (all 13 modes, LEN, LATCH/HOLD, ON, MIX, SEED) and RECORD / ONCE / LOOP / PING-PONG / SMOOTH live in
+  a panel on the page, in both views.
+- This is the first step of 13.5's layout idea: the track header and its lane are one row, so the separate track list is
+  not repeated beside ARRANGE.
+
+### 14.4 RIVER plays a cube
+
+RIVER gains (or changes one track to) a TABLE operator on a ROM cube (e.g. VOWEL 4x2x2 or ANALOG 3x3x3), with an
+automorph path through the cube (x, y, z legs, BACK AND FORTH) and a TABLE Y/Z lane, so the cube is heard moving and the
+live point is seen moving on TABLE's cube view and on its row in ARRANGE (a small cube glyph with the point). It must sit
+in the mix (levelled by s88level) and suit the song.
