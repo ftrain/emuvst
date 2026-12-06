@@ -161,7 +161,7 @@ function tablePanel(c0, drv, k, x, y, w, h) {
     .forEach(([id, cmd, args], i) => K.button('drv.t' + k + '.' + id, tb[i][0], p.y, tb[i][1], 18, { cmd, args, label: '', iconSize: 12 }));
   // the column heads
   const hy = p.y + 26, ly = hy + 12;
-  const heads = [['ROW', 0], ['TICKS', 20], [['NOTE', 'WAVE', 'WIDTH', 'CUTOFF'][k], 54]];
+  const heads = [['#', 4], ['TICKS', 22], [['NOTE', 'WAVE', 'WIDTH', 'CUTOFF'][k], 54]];
   heads.forEach(([s, dx], i) => K.label('drv.t' + k + '.h' + i, p.x + dx, hy + 4, i === 2 ? 60 : 32, s, 'g4', 'small'));
   G.fill(p.x, ly - 2, p.w, 1, 'faceLo');
   // the rows
