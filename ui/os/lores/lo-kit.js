@@ -244,7 +244,7 @@ LO.list = (id, r, items, o = {}) => {
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
       if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
       K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
-        click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say('Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); } });
+        click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); } });
     });
   }, { snap: RH + 2, state: o.state });
 };
