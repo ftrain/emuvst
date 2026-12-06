@@ -49,8 +49,8 @@ const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
 M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
-M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 20; an older song of more is folded: ui/os/doc/fold.js)
-// the budget (section 20; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
+M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
+// the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
 M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };

@@ -126,6 +126,13 @@ module.exports = (H, assert) => {
     assert.strictEqual(M.song.sections[1].pc[t - 1], 1, 'the change moved with its track'); assert.deepStrictEqual(S.validate(M.song), []);
     V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before);
   };
+  T['budget: the gauge on the transport row; EXPANDED is the song\'s machine (song.machine.expanded), one undo step'] = async () => {
+    const before = json(M.song); H.page('arrange');
+    assert(H.hit('t.budget'), 'the gauge'); assert(/^Slots \d+ of 256, ROM/.test(H.hit('t.budget').tip), 'it says the slots, ROM and RAM: ' + H.hit('t.budget').tip);
+    C.exec('machine.expanded'); assert.strictEqual(M.song.machine.expanded, 1, 'the card is in'); assert.deepStrictEqual(S.validate(M.song), []);
+    H.frames(1); assert(/of 512, ROM/.test(H.hit('t.budget').tip), 'the pool doubles: ' + H.hit('t.budget').tip);
+    V.undo(); assert.strictEqual(json(M.song), before, 'one undo takes it out');
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');

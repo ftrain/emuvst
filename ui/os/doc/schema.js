@@ -69,7 +69,7 @@ function build(M) {
     level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
-    // programs (section 20): other sounds the track switches to at a section's program change (program 0 is its own)
+    // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
     // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
     // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
@@ -96,7 +96,8 @@ function build(M) {
     scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
     prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
-    fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 20; ui/os/doc/fold.js)
+    fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
+    machine: obj({ expanded: bit(0) }), // the machine the song asks for: the EXPANDED card (section 22)
     // MXA-88 (src/stellate88/Mix.h, Master.h): the arbiter and the master section; every field optional
     mix: obj({ arbiter: num(0, 100, 50), gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
       tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1) }),
@@ -467,7 +468,7 @@ function build(M) {
     for (const m of S.MIGRATIONS) if (!(s.v >= m.to)) { s = m.run(s); s.v = m.to; }
     return s;
   };
-  // more than eight tracks: folded into eight (section 20; ui/os/doc/fold.js, as the engine's foldTracks)
+  // more than eight tracks: folded into eight (section 22; ui/os/doc/fold.js, as the engine's foldTracks)
   const Fold = (typeof window !== 'undefined' && window.S88Fold) || (typeof require === 'function' ? require('./fold.js') : null);
   S.fold = s => Fold ? Fold.fold(s) : s;
   S.migrate = input => {

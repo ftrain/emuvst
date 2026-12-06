@@ -18,8 +18,8 @@
 //   play()   stop()   allOff()   allOffSoft()
 //   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
 //   fill(bool)   modWheel(0..1)   select(t)
-//   settings({follow, syncToHost, selected, expanded}?) -> {follow, syncToHost, selected, expanded, mode, rec, metro, quant, maxTracks, plugin, wrapper}
-//   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds}   the ISD-88's budget (section 20)
+//   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
+//   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds}   the ISD-88's budget (section 22)
 // Notes (t: track 0..7; on a drum track note is the pad 0..7)
 //   noteOn(t, note, vel)   noteOff(t, note)          a sound, as is (previews)
 //   liveNoteOn(t, note, vel)   liveNoteOff(t, note)  played: through the track's mangles, recorded when recording
@@ -123,7 +123,7 @@
 //   M.onSamplesChanged()   set by the screen: the sample list changed
 // Live state (updated from the status)
 //   M.meters               Float32Array(17): [0..15] the tracks, [16] the master     M.masterMeter (the same as [16])
-//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(8)  each track's slots in use (M.status.slots, slotsMax, stolen: section 20)
+//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(8)  each track's slots in use (M.status.slots, slotsMax, stolen: section 22)
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
 //   M.trackState[t]        {queued, pass}                    M.scenePending   M.stutterOn   M.status (the last)

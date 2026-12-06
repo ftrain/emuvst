@@ -50,7 +50,7 @@ const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
-// slots per sounding operator (per unison voice, per singer): section 20 has the reasoning
+// slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2 };
 int patchCost(const Patch& p) {
     int c = 0;
@@ -417,7 +417,7 @@ void readTrackPatch(Track& tr, const Json& tj, int version) {
     tr.patch = patchFromJson(tj["patch"], version);
     if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
     readKit(tr.kit, tr.patch, tj["kit"], version);
-    // programs (section 20): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
+    // programs (section 22): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
     tr.progs.clear();
     for (const auto& pj : tj["programs"].items()) {
         if (!pj.isObject() || int(tr.progs.size()) >= Track::maxProgs) continue;
@@ -463,7 +463,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
 
 Song songFromJson(const Json& j0) {
     Song s;
-    const Json migrated = foldTracks(migrateSong(j0)); // versions 1 and 2 as 3; more than 8 tracks folded (section 20)
+    const Json migrated = foldTracks(migrateSong(j0)); // versions 1 and 2 as 3; more than 8 tracks folded (section 22)
     const Json& j = migrated;
     s.name = j["name"].str("SONG");
     const int version = 3;
@@ -636,6 +636,7 @@ Song songFromJson(const Json& j0) {
             r.seed = uint32_t(rj["seed"].integer(1));
         }
     }
+    s.expanded = j["machine"]["expanded"].integer(0) ? 1 : 0; // (song.machine, the machine's settings: section 22)
     // ---- MXA-88 hook: song.mix (every field optional; missing: the gentle default)
     const Json& mx = j["mix"];
     if (mx.isObject()) {

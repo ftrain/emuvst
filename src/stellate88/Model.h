@@ -13,7 +13,7 @@
 namespace s88 {
 constexpr double PI = 3.14159265358979323846;
 
-constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slots (a song uses 1..8; docs/STELLATE88.md 20)
+constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slots (a song uses 1..8; docs/STELLATE88.md 22)
 constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
@@ -55,7 +55,7 @@ extern const double ECHO_BEATS[6]; // v1's echo divisions, for migration
 extern const char* const FX_NAMES[FX_COUNT];
 extern const char* const OP_TYPE_NAMES[OP_TYPE_COUNT];
 
-// ---- the budget (docs/STELLATE88.md section 20): the ISD-88's shared pool of operator slots, and its sample memory.
+// ---- the budget (docs/STELLATE88.md section 22): the ISD-88's shared pool of operator slots, and its sample memory.
 // A sounding operator costs OP_COST of its kind for each of its unison voices (a VOICE: each singer). The whole machine
 // shares the pool; a note that would go past it steals the least audible voice anywhere. EXPANDED is the memory card.
 extern const int OP_COST[OP_TYPE_COUNT];
@@ -145,7 +145,7 @@ struct Patch {
     std::array<Lfo, 4> lfo;
     std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
-    int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 20)
+    int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
 };
 
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
@@ -254,7 +254,7 @@ struct Track {
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
     Base base[9]; // the patch, then the 8 pads
-    // programs (section 20): other sounds the track switches to at a section's program change; program 0 is patch/kit
+    // programs (section 22): other sounds the track switches to at a section's program change; program 0 is patch/kit
     struct Program { std::string name; Patch patch; std::vector<Patch> kit; Base base[9]; };
     std::vector<Program> progs; // programs 1..n
     static constexpr int maxProgs = 15;
@@ -330,6 +330,7 @@ struct Song {
     double bpmAt(int bar) const { double b = bpm; for (const auto& t : tempo) { if (t.first <= bar) b = t.second; else break; } return b; }
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
     MixSettings mix;             // ---- MXA-88
+    int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
     RemixSettings remix;         // ---- DSP-88 REMIX
 };
 
@@ -355,7 +356,7 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST)
-// A song of more than 8 tracks folded into 8 (section 20): a drum track onto another kit's free pads, a track that rests
+// A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
 // What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)
 Json foldTracks(const Json& v3);

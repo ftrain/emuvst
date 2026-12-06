@@ -20,7 +20,7 @@ const remapScenes = (s, map, fill = -1) => {
     for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = fill;
     if (!O.equal(out, sc.pats)) ops.push(O.set(['scenes', k, 'pats'], out));
   });
-  // the sections' program changes follow their tracks (section 20)
+  // the sections' program changes follow their tracks (section 22)
   (s.sections || []).forEach((x, k) => {
     if (!Array.isArray(x.pc)) return;
     const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
@@ -60,7 +60,7 @@ E.moveTrack = (s, from, to) => {
   return [O.move(['tracks'], from, 1, to)].concat(remapScenes(s, map));
 };
 
-// ======================================================================= programs (docs/STELLATE88.md 20)
+// ======================================================================= programs (docs/STELLATE88.md 22)
 // A track's programs: other sounds it switches to where a section sends a program change (program 0 is its own sound).
 const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
   const pc = Array.isArray(x.pc) ? x.pc.slice() : [];

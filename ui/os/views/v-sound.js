@@ -73,7 +73,7 @@ C.defs('sound', [
   { id: 'menu.padSound', label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', when: c => c.drum, tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
-  // programs (section 20): the track's other sounds, for a section to switch to
+  // programs (section 22): the track's other sounds, for a section to switch to
   { id: 'menu.programs', label: 'PROGRAMS', icon: 'pSound', tip: 'The sounds this track can switch to at a section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'program.keep', label: 'KEEP AS A PROGRAM', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Keep this sound as a program, then change it: a section can switch back',
     gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
@@ -156,7 +156,7 @@ function draw(r) {
     K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
   });
   y += th + 4;
-  // the current one's name; and what a note of this sound takes from the pool (section 20)
+  // the current one's name; and what a note of this sound takes from the pool (section 22)
   const cost = V.patchCost ? V.patchCost(pt) : 0, hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE', hw = Math.ceil(G.tw(hd, 'small')) + 4;
   K.label('snd.algn', sx0, y + 7, sw0 - hw - 8, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
   K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
@@ -174,7 +174,7 @@ function draw(r) {
         K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, tyy - 1, 70, 60, 'amber', 2);
         G.icon('T_' + ty, tx + 18, tyy + 5, 'ink', null, 32);
         K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, 'ink', 'small', 'center');
-        const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 20)
+        const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)
         if (cost) K.label('op' + k + '.tyc' + i, tx + 44, tyy + 9, 20, String(cost), 'g4', 'small', 'right');
         K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: 'finger', cmd: 'op.kind', tip: C.tipOf('op.kind', { k, type: ty }), click: () => C.exec('op.kind', { k, type: ty }) });
       });

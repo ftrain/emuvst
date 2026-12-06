@@ -74,7 +74,7 @@ function finish(song) {                                // the song's own bookkee
 const clipper = clips => (t, bar, n, p) => clips.push({ t, bar, p, len: n });
 
 // ======================================================================= RIVER, finished
-// Eight tracks (docs/STELLATE88.md 20): it was eleven. The PERC kit's congas, bongos and shaker sit on the DRUMS kit's
+// Eight tracks (docs/STELLATE88.md 22): it was eleven. The PERC kit's congas, bongos and shaker sit on the DRUMS kit's
 // pads in place of its clap and metal (the frame drum's hits go to the conga); the RISER is a program on TEXTURE (it
 // plays where the drips rest), the gated SUPERSAW a program on SINGER (from the breakdown to the peak, where the singer
 // rests). The drum fills are SUBs; the perc's sevens are EUCLID mangles against the bar; riverPost (after the engine's
@@ -252,7 +252,7 @@ function riverPost(song) {
   const dB = (a, b) => Math.round(20 * Math.log10(a / b) * 10) / 10;
   // ---- the programs: the riser on TEXTURE, the gated SUPERSAW on SINGER, each at its own level against the track's
   const DR = tr('DRUMS'), BA = tr('BASS'), KE = tr('KEYS'), PA = tr('PAD'), TX = tr('TEXTURE'), LE = tr('LEAD'), SI = tr('SINGER'), CH = tr('CHOIR');
-  // the budget's choices (section 20: the peak asks the most of the pool): the gated SUPERSAW with three and three saws, not
+  // the budget's choices (section 22: the peak asks the most of the pool): the gated SUPERSAW with three and three saws, not
   // seven and five, its release under the gate's own (a chord no longer rings under the next); the choir three singers
   const riser = patchOf('RISER'), saw = patchOf('SUPERSAW');
   saw.ops[0].unison = 3; saw.ops[1].unison = 3; saw.ops.forEach(o => { if (o.env) o.env.r = Math.min(o.env.r, 250); });

@@ -29,7 +29,7 @@
 //   band.addMember(song, { role: 'drums'|'bass'|'keys'|'lead', genre, track: index | 'new', seed, theme })
 //              -> a NEW song with that member written across the song's own form and chords, from any genre
 //   band.buildJourney(song, { genres: [names in order], seed, themes, carry }) -> a NEW song, a section a genre, the tune
-//              carried through: a track a member, each genre's sound a program on it (section 20)
+//              carried through: a track a member, each genre's sound a program on it (section 22)
 //   band.describe(song, bars) -> text: the first bars, member by member (to read what was made)
 (function (root) {
 'use strict';
@@ -53,7 +53,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const clone = o => JSON.parse(JSON.stringify(o));
 const idiv = (a, b) => Math.floor(a / b);
 B.MODES = MODES; B.SCALE_NAME = SCALE_NAME;
-const MAX_TRACKS = 8; // the machine's (docs/STELLATE88.md 20)
+const MAX_TRACKS = 8; // the machine's (docs/STELLATE88.md 22)
 
 // the dice: a hash for the decisions that must come out the same each time round, and a seeded stream
 function hash() {
@@ -1331,7 +1331,7 @@ let trimsNow = null;
 B.useTrims = t => { trimsNow = t; };
 const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; return T[(m === 0 ? 'KIT ' : '') + snd] || 0; };
 
-// ======================================================================= the budget (docs/STELLATE88.md 20)
+// ======================================================================= the budget (docs/STELLATE88.md 22)
 // The ISD-88's pool of operator slots, shared by the whole machine; what each operator kind costs (ui/model.js has the
 // same: M.OP_COST, M.BUDGET). The band plans within it as a 1988 programmer would: it reckons the slots each section
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
@@ -1716,7 +1716,7 @@ B.addMember = (song, o) => {
   return out;
 };
 // a JOURNEY: genres picked in order, a section each, the tune carried through. One track per member; each genre's sound
-// for a member is a program on that member's track, and each section sends the program changes (section 20)
+// for a member is a program on that member's track, and each section sends the program changes (section 22)
 B.buildJourney = (song, o) => {
   o = o || {};
   const names = (o.genres || []).filter(n => BY.has(n));

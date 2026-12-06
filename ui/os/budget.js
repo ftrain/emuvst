@@ -1,4 +1,4 @@
-// STELLATE 88 system software: the budget (docs/STELLATE88.md section 20). The ISD-88's pool of operator slots in use
+// STELLATE 88 system software: the budget (docs/STELLATE88.md section 22). The ISD-88's pool of operator slots in use
 // (live, from the engine's status), the ROM and the RAM (and with EXPANDED the disk) from the engine's memory tally
 // (Studio::memory, the command 'budget'); a small gauge HI-RES and LO-RES both draw; a track flashes when the budget
 // takes one of its notes; EXPANDED, the memory card, as a machine setting. Defines V.budget, V.budgetGauge,
@@ -16,7 +16,7 @@ V.budget = () => {
     mem.busy = true; mem.at = t;
     Promise.resolve(M.call('budget')).then(r => { if (r && typeof r === 'object') mem.r = r; }).catch(() => {}).then(() => { mem.busy = false; });
   }
-  const r = mem.r || {}, ex = !!(M.pluginSettings && M.pluginSettings.expanded);
+  const r = mem.r || {}, ex = !!(M.song && M.song.machine && M.song.machine.expanded);
   // a steal since the last look: that track flashes
   (st.stolen || []).forEach((n, i) => { if (flash.seen[i] != null && n > flash.seen[i]) flash.at[i] = t; flash.seen[i] = n; });
   return { slots: st.slots | 0, pool: st.slotsMax || r.pool || (ex ? B.poolExpanded : B.pool), expanded: ex,
@@ -44,16 +44,13 @@ V.budgetGauge = (id, x, y, w, h, o = {}) => {
 // what a note of a patch takes, said
 V.patchCost = p => M.patchCost ? M.patchCost(p) : 0;
 C.defs('global', [
-  { id: 'machine.expanded', label: 'EXPANDED', noIcon: 'a card: its label', on: () => !!(M.pluginSettings && M.pluginSettings.expanded),
-    tip: () => (M.pluginSettings && M.pluginSettings.expanded) ? 'EXPANDED is in: twice the slots, 8 MB of RAM and a disk' : 'The EXPANDED card: twice the slots, 8 MB of RAM and a disk',
-    gen: () => ({}), run: () => {
-      const on = !(M.pluginSettings && M.pluginSettings.expanded);
-      M.pluginSettings = Object.assign({}, M.pluginSettings || {}, { expanded: on }); mem.at = 0;
-      if (M.settings) M.settings({ expanded: on ? 1 : 0 });
-      try { localStorage.setItem('s88.expanded', on ? '1' : '0'); } catch (e) { /* (no storage: this session) */ }
+  // the card is the song's machine (song.machine.expanded): a song made with it plays with it anywhere; one undo step
+  { id: 'machine.expanded', label: 'EXPANDED', noIcon: 'a card: its label', on: c => !!(c.s.machine && c.s.machine.expanded),
+    tip: c => (c.s.machine && c.s.machine.expanded) ? 'EXPANDED is in: twice the slots, 8 MB of RAM and a disk' : 'The EXPANDED card: twice the slots, 8 MB of RAM and a disk',
+    gen: () => ({}), run: c => {
+      const on = !(c.s.machine && c.s.machine.expanded); mem.at = 0;
       K.say(on ? 'EXPANDED: ' + B.poolExpanded + ' slots, ' + MB(B.ramExpanded) + ' MB RAM' : 'PERIOD: ' + B.pool + ' slots, ' + MB(B.ram) + ' MB RAM');
+      return [window.S88Ops.set(['machine'], Object.assign({}, c.s.machine || {}, { expanded: on ? 1 : 0 }))];
     } },
 ]);
-// the card as it was left (the plugin keeps its own in its state)
-if (M.ready && !M.plugin) Promise.resolve(M.ready).then(() => { try { if (localStorage.getItem('s88.expanded') === '1') { M.pluginSettings = Object.assign({}, M.pluginSettings || {}, { expanded: true }); if (M.settings) M.settings({ expanded: 1 }); } } catch (e) { /* none */ } });
 })();

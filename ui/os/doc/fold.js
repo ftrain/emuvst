@@ -1,4 +1,4 @@
-// STELLATE 88 song kernel: the fold-down (docs/STELLATE88.md section 20). The machine has eight tracks; a song saved
+// STELLATE 88 song kernel: the fold-down (docs/STELLATE88.md section 22). The machine has eight tracks; a song saved
 // with more is folded into eight as it loads, so its music is kept where it can be:
 //   PADS     a drum track whose pads fit in another drum track's free pads plays from there (its patterns merged
 //            into that track's, its level put into the pads' trims);

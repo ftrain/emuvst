@@ -68,7 +68,7 @@ C.defs('arrange', [
       K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (it loops)' : ''));
       return ops;
     } },
-  // a program change (section 20): at the section's start the track switches to another of its sounds, and stays
+  // a program change (section 22): at the section's start the track switches to another of its sounds, and stays
   { id: 'section.pc', label: (c, a) => a.v < 0 ? 'NO CHANGE' : 'PROGRAM ' + a.v, icon: 'pSound', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && a.v >= -1 && a.v <= (c.s.tracks[a.t].programs || []).length,
     on: (c, a) => hasSec(c, a) && ((c.s.sections[a.k].pc || [])[a.t] != null ? c.s.sections[a.k].pc[a.t] : -1) === a.v,
     tip: (c, a) => a.v < 0 ? 'No program change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',

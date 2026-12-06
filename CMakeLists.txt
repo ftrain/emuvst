@@ -232,7 +232,7 @@ add_executable(s88level tools/level_presets.cpp)
 target_link_libraries(s88level PRIVATE s88_engine)
 add_test(NAME s88levels COMMAND s88level presets ${CMAKE_SOURCE_DIR}/ui --check)
 
-# The ISD-88's budget against the demo songs (section 20): peak slots, time over the pool, notes taken (build/s88budget [ui] [songs])
+# The ISD-88's budget against the demo songs (section 22): peak slots, time over the pool, notes taken (build/s88budget [ui] [songs])
 add_executable(s88budget tools/budget_check.cpp)
 target_link_libraries(s88budget PRIVATE s88_engine)
 
@@ -256,7 +256,7 @@ target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/u
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
-# The budget (section 20): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
+# The budget (section 22): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
 add_executable(s88budgettest tests/s88budget.cpp)
 target_link_libraries(s88budgettest PRIVATE s88_engine)
 target_compile_definitions(s88budgettest PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")

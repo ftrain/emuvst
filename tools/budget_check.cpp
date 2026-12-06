@@ -1,4 +1,4 @@
-// The ISD-88's budget against the songs (docs/STELLATE88.md section 20): plays each song (ui/songs/*.json, or the files
+// The ISD-88's budget against the songs (docs/STELLATE88.md section 22): plays each song (ui/songs/*.json, or the files
 // named) through the engine in SONG mode, start to end, with a pool too big to run out, and reports the slots its voices
 // take: the peak, the 99th percentile of the blocks, the share of time over the period pool; then plays it again in
 // period mode and counts the notes the budget takes.

@@ -182,7 +182,7 @@ int main() {
         // and the demo songs as ui/songs has them now (version 3, made by tools/make_songs.js through the engine's
         // migration and adoptFollow) against the version 2 files they were: the same notes
         int demoSame = 0, demoN = 0;
-        // (RIVER is re-authored on eight tracks, section 20: new music, its version 2 file another song)
+        // (RIVER is re-authored on eight tracks, section 22: new music, its version 2 file another song)
         for (const char* f : { "acid-jam.json", "trance-gate.json", "choir.json", "euclid.json" }) {
             const std::string now = readFile(ui + "/songs/" + f), was = readFile(tests + "/fixtures/v2/" + f);
             if (now.empty() || was.empty()) continue;

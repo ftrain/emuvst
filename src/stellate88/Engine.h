@@ -87,7 +87,7 @@ struct Status {
     int nTracks = 8;
     float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks]
     float activity[numTracks][numVoices] = {};
-    int pool[numTracks] = {};  // the slots each track's voices take now (section 20)
+    int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
     int slots = 0, slotsMax = poolPeriod; // the whole machine's, and the pool
     uint32_t stolen[numTracks] = {}; // each track's notes taken by the budget, counted (a change: the screen flashes it)
     int prog[numTracks] = {};  // the program each track plays now
@@ -149,11 +149,11 @@ public:
 
     // settings (any thread)
     std::atomic<bool> follow { true }, syncToHost { true };
-    std::atomic<bool> expanded { false }; // the EXPANDED memory card: a larger pool and RAM (section 20)
     std::atomic<int> poolOverride { 0 }; // tests and tools: a pool of this many slots (0: the machine's)
+    // the pool: the song's machine has the EXPANDED card in (song.machine.expanded, section 22) or not
     int poolSize() const {
         const int o = poolOverride.load(std::memory_order_relaxed);
-        return o > 0 ? o : expanded.load(std::memory_order_relaxed) ? poolExpanded : poolPeriod;
+        return o > 0 ? o : cur != nullptr && cur->song.expanded ? poolExpanded : poolPeriod;
     }
     std::atomic<int> selected { 0 };
 
@@ -208,7 +208,7 @@ private:
     void sequenceTo(double p1, double limitNominal);
     void buildTrackBar(int t, long k0);
     void scheduleStep(int t, long k);
-    int progAt(int t, long k) const; // the program track t's step k plays (section 20; -1: the one it is on)
+    int progAt(int t, long k) const; // the program track t's step k plays (section 22; -1: the one it is on)
     void sceneArrives();
     void applyLanes(int t, int pat, int local, int pass);
     // Live.cpp

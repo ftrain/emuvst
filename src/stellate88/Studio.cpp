@@ -338,7 +338,7 @@ int Studio::importSample(const float* mono, size_t n, double rate, const std::st
 }
 
 MemoryTally Studio::memory() const {
-    const bool ex = eng->expanded.load();
+    const bool ex = doc["machine"]["expanded"].integer(0) != 0; // (song.machine: the machine the song asks for, section 22)
     MemoryTally m;
     m.size[MEM_ROM] = romBytes;
     m.size[MEM_RAM] = ex ? ramExpanded : ramPeriod;
@@ -353,7 +353,7 @@ MemoryTally Studio::memory() const {
 Json Studio::budgetJson() const {
     Json r = Json::object();
     const Status s = eng->status();
-    r.set("expanded", eng->expanded.load());
+    r.set("expanded", doc["machine"]["expanded"].integer(0) != 0);
     r.set("pool", eng->poolSize());
     r.set("poolPeriod", poolPeriod);
     r.set("poolExpanded", poolExpanded);

@@ -152,7 +152,7 @@ function frontPanel() {
   f.take(2);
   K.button('t.undo', f.take(26), y, 26, h, { cmd: 'edit.undo', label: '' });
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
-  // the budget: the slots in use, the ROM and the RAM (section 20); then the master volume, always in reach, and the output
+  // the budget: the slots in use, the ROM and the RAM (section 22); then the master volume, always in reach, and the output
   if (V.budgetGauge) V.budgetGauge('t.budget', f.take(18), y, 18, h);
   f.take(4); const mw = W - 6 - 12 - f.x;
   if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);

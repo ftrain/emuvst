@@ -1,4 +1,4 @@
-// The fold-down (docs/STELLATE88.md section 20): a song of more than eight tracks folded into eight as it loads. The same
+// The fold-down (docs/STELLATE88.md section 22): a song of more than eight tracks folded into eight as it loads. The same
 // as ui/os/doc/fold.js, step for step (tests/fixtures/fold holds what both make; tests/s88budget.cpp and
 // tests/ui/kernel.js check them):
 //   PADS     a drum track whose pads fit in another drum track's free pads plays from there;

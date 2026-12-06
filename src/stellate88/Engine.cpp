@@ -261,7 +261,7 @@ int Engine::slotsInUse(int t, int keep) const {
     return used;
 }
 
-// section 20: the machine's voices share the ISD-88's pool of operator slots. A note that would go past it takes the
+// section 22: the machine's voices share the ISD-88's pool of operator slots. A note that would go past it takes the
 // slots of the least audible voice anywhere (as a POLY track picks its voice: released before held, the quietest first,
 // the oldest on a tie), which fades out where it is over 4 ms; its track is flashed. A note bigger than the whole pool
 // still plays, alone.

@@ -79,7 +79,7 @@ songs.forEach(f => {
   if (s.v !== 3) err(w, 'v is not 3');
   rng(w, 'bpm', s.bpm, 20, 300); rng(w, 'swing', s.swing, 50, 75); rng(w, 'key', s.key, 0, 11);
   if (!SCALES.includes(s.scale)) err(w, 'scale ' + s.scale);
-  if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 8) err(w, 'tracks: 1..8 (docs/STELLATE88.md 20)');
+  if (!Array.isArray(s.tracks) || s.tracks.length < 1 || s.tracks.length > 8) err(w, 'tracks: 1..8 (docs/STELLATE88.md 22)');
   s.tracks.forEach((t, i) => {
     const tw = w + ' track ' + i + ' ' + t.name;
     if (t.midiCh !== i + 1) err(tw, 'midiCh ' + t.midiCh);
@@ -87,7 +87,7 @@ songs.forEach(f => {
     if (!COLORS.includes(t.color)) err(tw, 'color ' + t.color);
     if (t.mode === 3) { if (!t.kit || t.kit.length !== 8) err(tw, 'a drum track wants a kit of 8'); else t.kit.forEach((p, k) => checkPatch(tw + ' pad ' + k, p)); }
     else checkPatch(tw, t.patch);
-    // programs (section 20): each a patch, or on a drum track a kit of 8
+    // programs (section 22): each a patch, or on a drum track a kit of 8
     if (t.programs && (!Array.isArray(t.programs) || t.programs.length > 15)) err(tw, 'programs: a list of 0 to 15');
     (t.programs || []).forEach((g, k) => { const gw = tw + ' program ' + (k + 1) + ' ' + g.name; if (t.mode === 3 && g.kit) { if (g.kit.length !== 8) err(gw, 'a kit of 8'); else g.kit.forEach((p, j) => checkPatch(gw + ' pad ' + j, p)); } else checkPatch(gw, g.patch); });
     if (t.insert) err(tw, 'a single insert (inserts is a list now)');

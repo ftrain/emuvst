@@ -671,7 +671,7 @@ int main() {
         for (int b = 0; b < 100; ++b) r.block(e);
     }
 
-    // eight tracks at most (section 20): a song of 12 loads folded into 8, and MIDI channel 8 plays track 8
+    // eight tracks at most (section 22): a song of 12 loads folded into 8, and MIDI channel 8 plays track 8
     {
         Json j = parsed(song);
         Json& tracks = *j.find("tracks");

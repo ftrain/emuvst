@@ -101,7 +101,7 @@ function operator(r, p) {
   }
   LO.form('lo.op', b, rows.map(wide));
 }
-// the track's programs (section 20): keep this sound as one, bring one to the front to edit it, remove one
+// the track's programs (section 22): keep this sound as one, bring one to the front to edit it, remove one
 LO.SHEETS.programs = () => { const tr = V.tr();
   return { title: tr.name + ' PROGRAMS', items: [{ label: 'KEEP AS A PROGRAM', icon: 'plus', cmd: 'program.keep', args: {} }].concat(...(tr.programs || []).map((g, i) => [
     { label: 'EDIT ' + (i + 1) + ' ' + g.name, icon: 'pSound', cmd: 'program.edit', args: { p: i + 1 } }, { label: 'REMOVE ' + (i + 1) + ' ' + g.name, icon: 'trash', cmd: 'program.remove', args: { p: i + 1 } }])) }; };

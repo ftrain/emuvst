@@ -1,4 +1,4 @@
-// The budget (docs/STELLATE88.md section 20). Checks: eight tracks at most (a song of more loads folded: PADS, PROGRAM,
+// The budget (docs/STELLATE88.md section 22). Checks: eight tracks at most (a song of more loads folded: PADS, PROGRAM,
 // DROPPED, as tests/fixtures/fold says, which the JS kernel's fold must agree with); a program change switches a track's
 // sound where its section starts, chased on a locate, and a looped scene plays its first section's; the pool: a note
 // past it takes the least audible voice anywhere, the track it came from counted (the screen flashes it), and EXPANDED
@@ -71,9 +71,10 @@ std::string patch(int n, const char* type = "OSC") {
 std::string track(const std::string& name, const std::string& p, const std::string& notes, const std::string& extra = "") {
     return "{\"name\":\"" + name + "\",\"mode\":0,\"level\":100,\"pan\":0,\"follow\":\"OFF\",\"patch\":" + p + extra + ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + notes + "]}]}";
 }
-std::string songOf(const std::string& tracks, const std::string& scenes, const std::string& sections) {
+// expanded: the song's machine has the EXPANDED card (song.machine.expanded)
+std::string songOf(const std::string& tracks, const std::string& scenes, const std::string& sections, bool expanded = false) {
     return "{\"v\":3,\"name\":\"T\",\"bpm\":120,\"swing\":50,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[" + tracks + "],\"scenes\":" + scenes + ",\"sections\":" + sections +
-           ",\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],\"mix\":{\"limiter\":0,\"glue\":0,\"tape\":0}}";
+           ",\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],\"mix\":{\"limiter\":0,\"glue\":0,\"tape\":0}" + (expanded ? ",\"machine\":{\"expanded\":1}" : "") + "}";
 }
 } // namespace
 
@@ -184,15 +185,13 @@ int main() {
         check(s0.slots == 8 && s1.slots <= 8 && s1.pool[1] == 4, "a third note of four slots in a pool of eight plays");
         check(s1.stolen[0] == s0.stolen[0] + 1 && s1.stolen[1] == s0.stolen[1], "it took one of the other track's voices (counted against that track)");
         check(s1.pool[0] == 4, "track A keeps one of its two");
-        // EXPANDED: twice the pool
+        // EXPANDED (the song's machine): twice the pool
         e.poolOverride = 0;
-        e.expanded = false;
         r.run(1);
         const int period = e.status().slotsMax;
-        e.expanded = true;
+        r.studio.setSong(songOf(track("A", patch(4), "") + "," + track("B", patch(4), ""), "[{\"id\":\"s1\",\"pats\":[0,0]}]", "[]", true));
         r.run(1);
         const int expanded = e.status().slotsMax;
-        e.expanded = false;
         check(period == poolPeriod && expanded == poolExpanded && poolExpanded == 2 * poolPeriod, "EXPANDED doubles the pool (" + std::to_string(period) + " to " + std::to_string(expanded) + ")");
         // a big choir: four tracks of four singers in four-note chords ask more than the period pool holds
         std::string choir, pats;
@@ -214,7 +213,8 @@ int main() {
         check(taken > before && cs.slots <= cs.slotsMax, "a big choir runs into the period pool: notes taken, never past it");
         c.studio.command({ Command::Stop });
         c.run(10);
-        c.e().expanded = true;
+        c.studio.setSong(songOf(choir, "[{\"id\":\"s1\",\"pats\":[" + pats + "]}]", "[{\"scene\":\"s1\",\"bars\":2}]", true));
+        c.run(2);
         c.studio.command({ Command::Play });
         uint32_t before2 = 0; for (int t = 0; t < numTracks; ++t) before2 += c.e().status().stolen[t];
         c.run(barBlocks(120, 1));
@@ -236,7 +236,7 @@ int main() {
         const MemoryTally m1 = st.memory();
         std::printf("     four 12 s samples: %d made, RAM %.2f of %.2f MB\n", made, m1.used[MEM_RAM] / 1048576.0, m1.size[MEM_RAM] / 1048576.0);
         check(made == 3 && last < 0 && m1.used[MEM_RAM] <= m1.size[MEM_RAM], "RAM full: the third cut short, the fourth refused");
-        st.engine().expanded = true;
+        st.setSong(songOf(track("A", patch(1), ""), "[{\"id\":\"s1\",\"pats\":[0]}]", "[]", true));
         check(st.importSample(twelve.data(), twelve.size(), 32000, "TAKE") >= 0 && st.memory().size[MEM_DISK] == diskExpanded, "EXPANDED: more RAM, and a disk");
         check(memStoreOf(MK_AUDIO, false) == MEM_RAM && memStoreOf(MK_AUDIO, true) == MEM_DISK && memStoreOf(MK_USER_SAMPLES, true) == MEM_RAM, "audio lives in RAM, or on EXPANDED's disk");
     }
