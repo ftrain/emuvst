@@ -9,7 +9,7 @@ namespace s88 {
 // what a voice's control block (16 samples) works out for its samples
 struct VoiceBlock {
     int n = 0;
-    int filt = 0, ramp = 0, crush = 0;
+    int filt = 0, ramp = 0, crush = 0, law = 0;
     bool grit = false;
     double fc = 0, rr = 0, baseHz = 0, dacInc = 0;
     float drive = 1, vlev = 0, bits = 0, fm = 1;

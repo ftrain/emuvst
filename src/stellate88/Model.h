@@ -171,9 +171,10 @@ struct Patch {
     float accent = 50;  // what an accented note does, 0..100
     int panMode = 0;
     float width = 30;
-    int bits = 16, rate = 0; // the DAC: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K
+    int bits = 16, rate = 0; // the voice's word: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K (its own clock)
+    int law = 0;             // its companding: 0 LINEAR | 1 COMPAND (mu-law, 255), at fewer than 16 bits
     float crush = 0, age = 0, level = 90;
-    float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the arbiter
+    float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the trim (Mix.h)
     int note = 60, choke = 0;
     float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
@@ -307,8 +308,8 @@ struct Track {
     Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
     float baseGlide = 0;
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
-    // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the arbiter on it, the role resolved
-    int role = 0, arbiter = 1, roleNow = 0;
+    // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the role resolved
+    int role = 0, roleNow = 0;
     // everything modulatable (Dests.h): the new voice destinations its routes (patch and pads) and lanes move, each a slot
     // a voice keeps its glide in; and whether any route or lane moves a track destination
     static constexpr int maxGen = 24;
@@ -327,9 +328,8 @@ void resolveDests(Track& tr);
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };
 
-// ---- MXA-88: song.mix, the mix arbiter and the master section (Mix.h, Master.h)
+// ---- MXA-88: song.mix, the track trim and the master section (Mix.h, Master.h); an old song's "arbiter" is ignored
 struct MixSettings {
-    float arbiter = 50;      // 0..100: how hard the arbiter clears space (0 off)
     float gain = 0;          // dB, -24..24: the song's trim into the master section (the leveller sets it)
     int monoBass = 1;        // mono below monoHz on the master
     float monoHz = 120;
@@ -341,6 +341,10 @@ struct MixSettings {
     int bits = 16;           // the DAC: 16 is clean; 4..15 quantise (with TPDF dither and noise shaping when dither is on)
     int dither = 1;
 };
+
+// the machine's settings (song.machine): the converter, PERIOD (the ISD-88's own, Converter.h) or CLEAN (a hi-fi card)
+enum { DAC_PERIOD = 0, DAC_CLEAN = 1 };
+struct MachineSettings { int dac = DAC_PERIOD; };
 
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
 struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
@@ -374,6 +378,7 @@ struct Song {
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
     MixSettings mix;             // ---- MXA-88
     int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
+    MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
 };
 

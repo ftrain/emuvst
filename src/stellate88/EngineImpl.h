@@ -131,7 +131,8 @@ struct Engine::Voice {
     int crushN = 0;
     float crushL = 0, crushR = 0;
     double dacPh = 0;
-    float dacL = 0, dacR = 0;
+    float dacL = 0, dacR = 0;          // the word clock's held sample (RATE)
+    float dacX[2] = {}, dacY[2] = {};  // the last input, and the last output waiting for its step's correction
     float outv[4] = {};      // operator outputs, kept between samples (FEEDBACK LOOP reads D's last)
     float lad[2][4] = {};    // the 24 dB ladder, per channel
     // speech

@@ -51,25 +51,7 @@ float lerpTable(const float* t, int n, float x01) {
     return t[i] + (t[i + 1] - t[i]) * (x - float(i));
 }
 inline float dbToLin(float db) { return std::pow(10.f, db / 20); }
-inline float linToDb(float x) { return x > 1e-10f ? 20 * std::log10(x) : -200.f; }
 inline float msToDb(float ms) { return ms > 1e-10f ? 10 * std::log10(ms) : -100.f; }
-// fast log2 and exp2 for the control path (within 0.01 dB), so the arbiter's 1500 decisions a second per track cost nothing
-inline float fastLog2(float x) {
-    uint32_t b;
-    std::memcpy(&b, &x, 4);
-    const float e = float(int((b >> 23) & 255) - 128);
-    b = (b & 0x007FFFFFu) | 0x3F800000u; // the mantissa, 1..2
-    float m;
-    std::memcpy(&m, &b, 4);
-    return e + (-0.34484843f * m + 2.02466578f) * m - 0.67487759f; // (the exponent less 128, so this part is 1..2)
-}
-inline float fastDb10(float ratio) { return ratio > 1e-12f ? 3.0103f * fastLog2(ratio) : -120.f; } // 10 log10
-inline float fastDbToLin(float db) { // 10^(db / 20)
-    const float x = db * 0.16609640f; // log2(10) / 20
-    const float fl = std::floor(x), f = x - fl;
-    const float p = 1 + f * (0.69606564f + f * (0.22449433f + f * 0.07944023f)); // 2^f on 0..1
-    return std::ldexp(p, int(fl));
-}
 } // namespace
 
 float loudnessCompDb(int filter, float drive, float res) {
@@ -80,8 +62,8 @@ float loudnessCompDb(int filter, float drive, float res) {
     return db;
 }
 
-// ====================================================================== the arbiter
-void Arbiter::Svf::set(double hz, double q, double rate) {
+// ====================================================================== the trim
+void TrackTrim::Svf::set(double hz, double q, double rate) {
     const double gg = std::tan(PI * std::min(hz, rate * 0.45) / rate);
     g = float(gg);
     k = float(1 / q);
@@ -91,12 +73,12 @@ void Arbiter::Svf::set(double hz, double q, double rate) {
 }
 
 namespace {
-constexpr int PIECE = 32; // the arbiter's step: analysis and gain every 32 samples (0.7 ms at 48 kHz)
+constexpr int PIECE = 32; // the analysis and the compensation's glide every 32 samples (0.7 ms at 48 kHz)
 constexpr double AN_HZ[numBands] = { 120, 280, 1000, 3500, 7500 };
 constexpr double AN_Q[numBands] = { 0.7071, 0.8, 0.7, 0.9, 0.7071 };
 } // namespace
 
-void Arbiter::prepare(double rate) {
+void TrackTrim::prepare(double rate) {
     sr = rate;
     const double hr = sr / 2; // the analyser runs at half rate
     for (auto& t : ts) {
@@ -111,37 +93,27 @@ void Arbiter::prepare(double rate) {
     }
     const double piece = PIECE / sr;
     auto k = [&](double secs) { return float(1 - std::exp(-piece / secs)); };
-    envA = k(0.001); envR = k(0.045);   // fast band envelopes: the kick's hit
-    slowK = k(0.25);                   // slow: what a track usually has in a band
-    keyA = k(0.005); keyR = k(0.15);   // the voice or lead's presence key
-    gAtt = k(0.0015); gRel = k(0.07);  // the dip itself
+    slowK = k(0.25); // what a track usually has in a band (the MIX page's display)
     compK = k(0.05);
     reset();
 }
 
-void Arbiter::reset() {
+void TrackTrim::reset() {
     for (auto& t : ts) {
         for (int b = 0; b < 8; ++b) t.an.ic1[b] = t.an.ic2[b] = 0;
-        for (auto& f : t.eq) f.ic1 = f.ic2 = 0;
-        for (int b = 0; b < numBands; ++b) t.env[b] = t.slow[b] = 0;
-        t.g = 1; t.comp = 1; t.compTarget = 1; t.half = 0; t.eqBand = -1; t.quiet = true;
+        for (int b = 0; b < numBands; ++b) t.slow[b] = 0;
+        t.comp = 1; t.compTarget = 1; t.half = 0; t.quiet = true;
     }
-    kickKey = leadKey = 0;
 }
 
-void Arbiter::process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st,
-                      const int* prog) {
+void TrackTrim::process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st,
+                        const int* prog) {
     const int nt = std::clamp(S.nTracks, 0, numTracks);
-    const float amount = clampf(S.mix.arbiter, 0, 100) / 100;
-    // the tracks' roles, their EQs, their compensation and whether they sound at all this block
+    // the tracks' roles, their compensation and whether they sound at all this block
     for (int t = 0; t < nt; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         TrackState& s = ts[t];
-        const int role = tr.roleNow;
-        st.role[t] = role;
-        const int band = !tr.arbiter || amount <= 0 ? -1 : role == ROLE_BASS ? BAND_SUB : role == ROLE_PAD || role == ROLE_KEYS ? BAND_PRES : -1;
-        if (band != s.eqBand) { s.eqBand = band; s.eqA = -1; for (auto& f : s.eq) f.ic1 = f.ic2 = 0; }
-        st.duckBand[t] = band;
+        st.role[t] = tr.roleNow;
         // the preset's trim (patch.gain, the leveller's) and the drive/resonance compensation
         float cdb = 0;
         const int pg = prog != nullptr ? prog[t] : 0;
@@ -159,11 +131,9 @@ void Arbiter::process(const Song& S, float* const* L, float* const* R, const flo
     for (int i0 = 0; i0 < n; i0 += PIECE) {
         const int m = std::min(PIECE, n - i0);
         const float scale = float(m) / PIECE;
-        // analyse: each track's band energies, as the mix hears it (after its fader)
-        float kick = 0, lead = 0;
         for (int t = 0; t < nt; ++t) {
             TrackState& s = ts[t];
-            const Track& tr = S.tracks[size_t(t)];
+            // analyse: each track's band energies, as the mix hears it (after its fader), for the MIX page
             float acc[numBands] = {}, acc8[8] = {};
             if (!s.quiet && gain[t] > 0) {
                 const float gg = gain[t] * 0.5f;
@@ -197,77 +167,26 @@ void Arbiter::process(const Song& S, float* const* L, float* const* R, const flo
                 for (int b = 0; b < numBands; ++b) acc[b] = acc8[b] * 2.f / float(std::max(1, m));
             }
             for (int b = 0; b < numBands; ++b) {
-                s.env[b] += (acc[b] - s.env[b]) * (acc[b] > s.env[b] ? envA : envR) * scale;
                 s.slow[b] += (acc[b] - s.slow[b]) * slowK * scale;
-                if (s.env[b] < 1e-12f) s.env[b] = 0;
                 if (s.slow[b] < 1e-12f) s.slow[b] = 0;
             }
-            if (!tr.arbiter) continue;
-            if (tr.roleNow == ROLE_DRUMS) kick = std::max(kick, s.env[BAND_SUB]);
-            if (tr.roleNow == ROLE_VOICE || tr.roleNow == ROLE_LEAD) lead = std::max(lead, s.env[BAND_PRES]);
-        }
-        kickKey = kick; // the kick's own envelope is already fast up, quick down
-        leadKey += (lead - leadKey) * (lead > leadKey ? keyA : keyR) * scale;
-
-        // the dips, and the EQs that make them
-        for (int t = 0; t < nt; ++t) {
-            TrackState& s = ts[t];
-            float target = 1;
-            if (s.eqBand == BAND_SUB && kickKey > 1e-9f) { // the kick against this bass's usual sub: dip up to 10 dB x amount
-                const float f = clampf((fastDb10(kickKey / (s.slow[BAND_SUB] + 1e-12f)) + 9) / 9, 0, 1);
-                target = f > 0 ? fastDbToLin(-10 * amount * f) : 1.f;
-            } else if (s.eqBand == BAND_PRES && leadKey > 1e-9f) { // a voice or lead over this pad: up to 5 dB x amount
-                const float f = clampf((fastDb10(leadKey / (s.slow[BAND_PRES] + 1e-12f)) + 6) / 12, 0, 1);
-                target = f > 0 ? fastDbToLin(-5 * amount * f) : 1.f;
-            }
-            const float g0 = s.g, c0 = s.comp;
-            s.g += (target - s.g) * (target < s.g ? gAtt : gRel) * scale;
-            if (std::fabs(s.g - 1) < 1e-5f && target == 1) s.g = 1;
+            // the trim and compensation, glided
+            const float c0 = s.comp;
             if (s.quiet) s.comp = s.compTarget; // nothing sounds: it can jump
             else s.comp += (s.compTarget - s.comp) * compK * scale;
             if (s.quiet) continue;
-            const float dg = (s.g - g0) / float(m), dc = (s.comp - c0) / float(m);
+            const float dc = (s.comp - c0) / float(m);
             float* l = L[t] + i0;
             float* r = R[t] + i0;
-            if (s.eqBand < 0 || (s.g == 1 && g0 == 1)) { // no dip: the EQ rests (its state starts from zero, where a dip starts from 0 dB)
-                for (auto& f : s.eq) f.ic1 = f.ic2 = 0;
-                if (c0 != 1 || dc != 0) for (int i = 0; i < m; ++i) { const float c = c0 + dc * float(i + 1); l[i] *= c; r[i] *= c; }
-                continue;
-            }
-            // Simper's state-variable shelf and bell: the gain exact at the band, the filter's state kept as it moves
-            //   low shelf under 100 Hz: y = x + k (A - 1) bp + (A^2 - 1) lp, g = tan(pi f / fs) / sqrt(A)
-            //   bell at 3 kHz:          y = x + k (A^2 - 1) bp, k = 1 / (Q A)
-            const bool sub = s.eqBand == BAND_SUB;
-            const float A = std::sqrt(s.g);
-            if (s.eqA < 0) { // the filter is fixed; the gain moves only the mix of its outputs (Simper's shelf and bell, at their mean width)
-                s.eqA = 1;
-                if (sub) s.eq[0].set(110, 0.7071, sr);
-                else s.eq[0].set(3000, 0.7, sr);
-                s.eq[1].g = s.eq[0].g; s.eq[1].k = s.eq[0].k; s.eq[1].a1 = s.eq[0].a1; s.eq[1].a2 = s.eq[0].a2; s.eq[1].a3 = s.eq[0].a3;
-            }
-            const float m1 = sub ? s.eq[0].k * (A - 1) : s.eq[0].k * (A * A - 1), m2 = sub ? A * A - 1 : 0.f;
-            (void)dg;
-            // on the middle only: what the kick and the voice sit in (the side's width is left as it is)
-            Svf e0 = s.eq[0]; // in a local: no aliasing with the buffers
-            for (int i = 0; i < m; ++i) {
-                const float c = c0 + dc * float(i + 1);
-                float lp, bp;
-                e0.run((l[i] + r[i]) * 0.5f, lp, bp);
-                const float d = m1 * bp + m2 * lp;
-                l[i] = (l[i] + d) * c;
-                r[i] = (r[i] + d) * c;
-            }
-            s.eq[0] = e0;
+            if (c0 != 1 || dc != 0) for (int i = 0; i < m; ++i) { const float c = c0 + dc * float(i + 1); l[i] *= c; r[i] *= c; }
         }
     }
     for (int t = 0; t < nt; ++t) {
         TrackState& s = ts[t];
         for (int b = 0; b < numBands; ++b) st.bands[t][b] = msToDb(s.slow[b]);
-        st.gr[t] = -linToDb(s.g);
-        for (auto& f : s.eq) { if (std::fabs(f.ic1) < 1e-20f) f.ic1 = 0; if (std::fabs(f.ic2) < 1e-20f) f.ic2 = 0; }
         for (int b = 0; b < 8; ++b) { if (std::fabs(s.an.ic1[b]) < 1e-20f) s.an.ic1[b] = 0; if (std::fabs(s.an.ic2[b]) < 1e-20f) s.an.ic2[b] = 0; }
     }
-    for (int t = nt; t < numTracks; ++t) { st.gr[t] = 0; st.comp[t] = 0; st.duckBand[t] = -1; for (auto& b : st.bands[t]) b = -100; }
+    for (int t = nt; t < numTracks; ++t) { st.comp[t] = 0; for (auto& b : st.bands[t]) b = -100; }
 }
 
 } // namespace s88

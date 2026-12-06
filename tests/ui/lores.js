@@ -378,6 +378,13 @@ module.exports = (H, assert) => {
       view('mix', 'master'); const lv = M.song.tracks.map(t => t.level);
       H.replyOverride = cmd => cmd === 'smartMix' ? null : undefined; tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
       assert(U.mix.smart, 'SMART MIX ran'); tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert(!U.mix.smart); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'UNDO: every change');
+      // its EQ and inserts (17.3): each change a line with its reason; UNDO takes them back with the levels
+      const ins0 = JSON.stringify(V.inserts(M.song.tracks[1])), eq0 = JSON.stringify(M.song.tracks[1].eq || null);
+      H.replyOverride = cmd => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'eq'], value: Object.assign({}, V.EQ_DEF, { cut: 40 }) }, { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
+        report: { tracks: [{ t: 1, role: 'BASS', levelBefore: 70, levelAfter: 70, eq: [{ what: 'LOW CUT', to: '46 HZ', why: 'under its lowest note, C2' }], inserts: [{ type: 'COMPRESSOR', what: 'added', why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
+      assert(H.texts.some(x => /CUT 46 HZ · Low cut: under its lowest note, C2/.test(x.s)) && H.texts.some(x => /\+COMP · Added COMPRESSOR/.test(x.s)), 'LO-RES lists each change with its reason');
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert.strictEqual(JSON.stringify(V.inserts(M.song.tracks[1])), ins0, 'UNDO: the inserts'); assert.strictEqual(JSON.stringify(M.song.tracks[1].eq || null), eq0, 'UNDO: the EQ');
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
@@ -441,5 +448,32 @@ module.exports = (H, assert) => {
     const s0 = V.inserts(M.song.tracks[t])[slot].steps; tap(...H.center(g)); assert.notStrictEqual(V.inserts(M.song.tracks[t])[slot].steps, s0, 'the step flipped');
     window.S88Doc.dispatch([O.set(['tracks', t, 'inserts'], before)], { label: 'BACK' });
   });
+  T['lo-res: SOUND VOICE: the DAC (PERIOD or CLEAN, the machine\'s) chosen by a finger, one undo'] = async () => {
+    await lores(async () => {
+      V.selectTrack(trackOfMode(0)); tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'voice');
+      const find = () => K.hits.find(h => h.cmd === 'machine.dac' && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      for (let k = 0; k < 20 && !find(); ++k) { H.drag(160, 160, 160, 60, 6, touch); H.wait(400); H.frames(2); }
+      const h = find(); assert(h, 'the DAC row');
+      tap(...H.center(h)); row('CLEAN');
+      assert.strictEqual((M.song.machine || {}).dac, 'CLEAN', 'CLEAN chosen');
+      V.undo(); assert.notStrictEqual((M.song.machine || {}).dac, 'CLEAN', 'one undo');
+    });
+  };
+  T['lo-res: MIX: an insert opened: a setting dragged and a gate step tapped by a finger'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1;
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'TRANCE GATE' });
+    await lores(async () => {
+      V.selectTrack(a); tapId('lo.tab.mix'); view('mix', 'inserts'); U.mix.slot = 0; H.frames(1);
+      const seen = f => K.hits.find(h => f(h) && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      const find = f => { for (let k = 0; k < 20 && !seen(f); ++k) { H.drag(160, 170, 160, 90, 6, touch); H.wait(400); H.frames(2); } return seen(f); };
+      const p = find(h => h.cmd === 'insert.param'); assert(p, 'a setting');
+      const before = JSON.stringify(I(a)[0].p), [px, py] = H.center(p); drag(p, px, py, Math.min(p.x + p.w - 2, px + 40), py);
+      assert.notStrictEqual(JSON.stringify(I(a)[0].p), before, 'a setting moved'); V.undo();
+      const g = find(h => h.cmd === 'insert.gate'); assert(g, 'a gate step');
+      const s0 = I(a)[0].steps; tap(...H.center(g)); assert.notStrictEqual(I(a)[0].steps, s0, 'a step turned'); V.undo();
+    });
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
+  };
   return T;
 };

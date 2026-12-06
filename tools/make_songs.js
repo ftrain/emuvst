@@ -361,7 +361,8 @@ function acidJam() {
 function tranceGate() {
   const T = [
     track(0, { name: 'DRUMS', mode: 3, kit: kitOf('909'), level: 94, sends: [10, 0, 0] }),
-    track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0] }),
+    track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0],
+      eq: { on: 1, low: 51.2, lowF: 49.8, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 } }), // the sub under 70 Hz left to the kick, -3 dB (ROOM's work, cut in round 12)
     track(2, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), level: 76, sends: [35, 30, 20], inserts: insertsOf('GATE CLASSIC') }),
     track(3, { name: 'LEAD', color: 'GREEN', mode: 1, patch: patchOf('SAW LEAD'), level: 70, sends: [35, 40, 0] }),
     track(4, { name: 'RISER', color: 'SKY', mode: 0, patch: patchOf('RISER'), level: 58, sends: [40, 20, 0] }),

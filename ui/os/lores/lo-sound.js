@@ -23,7 +23,9 @@ const opList = (op, key) => {
   return null;
 };
 LO.opts['op.value'] = a => (opList(V.patch().ops[a.k], a.key) || []).slice();
-const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES };
+const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
+LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
+LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
 LO.opts['patch.value'] = a => (PLIST[a.key] ? PLIST[a.key]() : []).slice();
 LO.opts['op.table'] = () => D.tableSets(M.song).map(s => s.name);
 LO.gets['op.table'] = a => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (V.patch().ops[a.k] || {}).table));
@@ -131,7 +133,7 @@ function voice(r, p) {
     { head: 'GLIDE AND ACCENT' }, pRow('glide'), pRow('glideMode', 'GLIDE WHEN'), pRow('accent'),
     { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
     { head: 'THE VOICE' }, pRow('level'), pRow('width'), pRow('panMode', 'SPREAD'), drum ? pRow('choke') : pRow('age'), pRow('slop', 'VOICE CARDS'),
-    { head: 'THE DAC' }, pRow('bits'), pRow('rate'),
+    { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'machine.dac', label: 'DAC' },
   ]);
 }
 
@@ -139,6 +141,6 @@ LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', 
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card'] },
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value'] }],
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] }],
   draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else main(r, p); } });
 })();

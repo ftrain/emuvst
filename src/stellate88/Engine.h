@@ -6,6 +6,7 @@
 // back for deletion (collectGarbage()). Commands go the same way through a lock-free FIFO.
 // process() never allocates, locks or frees.
 #pragma once
+#include "Converter.h"
 #include "Fx.h"
 #include "Insert.h"
 #include "Master.h"
@@ -121,7 +122,7 @@ struct Status {
     int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
-    MixStatus mix;         // ---- MXA-88: the arbiter per track, the master's meters (Mix.h)
+    MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -313,11 +314,14 @@ private:
     std::vector<float> fxOut;     // 2 * maxBlock
     std::vector<float> recMono;   // maxBlock
     FxSlotProc fx[numFx];
-    Arbiter arbiter; // ---- MXA-88 (Mix.h, Master.h)
+    TrackTrim trim;  // ---- MXA-88 (Mix.h, Master.h)
     Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks][maxInserts];
     StripEq eqs[numTracks]; // MXA-88 strip EQ (14.1), after the inserts
+    isd::Ladder ladders[numTracks];    // each chip's converter (Converter.h): its ladder's own errors
+    isd::Converter convs[numTracks];   // after the voices (and their DC blocker), before the inserts
+    int dacMode = -1;                  // the song's machine.dac last block (a change wakes the converters clean)
     TrackStrip strips[numTracks];
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)

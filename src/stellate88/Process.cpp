@@ -110,7 +110,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     float* sl[numFx];
     float* sr2[numFx];
     for (int k = 0; k < numFx; ++k) { sl[k] = &sendBuf[size_t(k * 2 * maxBlock)]; sr2[k] = sl[k] + maxBlock; }
-    // ---- MXA-88 hook: every track's insert, then the arbiter across the tracks (Mix.cpp), then the strips
+    // ---- MXA-88 hook: every track's insert, then its trim (Mix.cpp), then the strips
     float* aL[numTracks];
     float* aR[numTracks];
     float aGain[numTracks], aDrive[numTracks], aRes[numTracks];
@@ -171,7 +171,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     }
     int aProg[numTracks];
     for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
-    arbiter.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
+    trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
     // ---- DSP-88 REMIX hook: the STUTTER parameter holds it; a track's remix comes before its strip
     {
         const bool hs = S.stutterOn >= 0.5f;
@@ -300,6 +300,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     hostWasPlaying = follow_;
 
     for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
+    if (S.machine.dac != dacMode) { dacMode = S.machine.dac; for (auto& cv : convs) cv.reset(); } // PERIOD or CLEAN: the converters start clean
     std::fill(sendBuf.begin(), sendBuf.end(), 0.f);
     for (auto& p : peaks) p = 0;
     anySolo = false;
