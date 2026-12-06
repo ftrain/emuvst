@@ -462,6 +462,12 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);
                 }
                 std::sort(ns.begin(), ns.end());
+                // a driver that folds a chord onto one voice (section 24): notes struck within 30 ms of the one before sound as one
+                if (!drums && tr.patch.drv.on && tr.patch.drv.chord > 0 && ns.size() > 1) {
+                    size_t w = 1;
+                    for (size_t i = 1; i < ns.size(); ++i) if (std::get<0>(ns[i]) - std::get<0>(ns[w - 1]) > 0.03) ns[w++] = ns[i];
+                    ns.resize(w);
+                }
                 // (drums: hits on one step play the higher pad first, so of a choke group the lower one sounds on)
                 if (drums) std::stable_sort(ns.begin(), ns.end(), [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b) - 1e-9 || (std::fabs(std::get<0>(a) - std::get<0>(b)) <= 1e-9 && std::get<1>(a) > std::get<1>(b)); });
                 for (size_t i = 0; i < ns.size(); ++i) {
