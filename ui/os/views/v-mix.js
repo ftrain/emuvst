@@ -168,8 +168,8 @@ function draw(r) {
     masterPanel(c.x + 6 + areaW - mw, c.y + sh + 8, mw, c.h - sh - 14);
   }
   // how a move of a bar is timed (as on ARRANGE's panel: one state): RECORD, how it plays, SMOOTH, LATCH or HOLD
-  const fx0 = c.x + c.w - fxW - 6, mvH = 118;
-  { const pr = K.panel(fx0, c.y, fxW, mvH, 'MOVES · HOW A BAR MOVES', { col: 'amberDk', icon: 'smooth' }); V.movesBlock(pr.x, pr.y, pr.w); }
+  const fx0 = c.x + c.w - fxW - 6, mvH = 98;
+  { const pr = K.panel(fx0, c.y, fxW, mvH, 'MOVES · HOW A BAR MOVES', { col: 'amberDk', icon: 'smooth' }); V.movesBlock(pr.x, pr.y, pr.w, true); }
   const fy0 = c.y + mvH + 6, fh = (c.y + c.h - fy0 - 12) / 3;
   for (let k = 0; k < 3; ++k) fxSlot(k, fx0, fy0 + k * (fh + 6), fxW, fh);
 }
@@ -389,17 +389,15 @@ function fxSlot(k, x, y, w, h) {
   K.pick('fx.type' + k, r.x, r.y, 140, 18, { cmd: 'fx.type', opts: D.FX_TYPES, get: () => Math.max(0, D.FX_TYPES.indexOf(fx.type)), set: v => C.exec('fx.type', { k, value: v }), def: 0, tip: C.tipOf('fx.type', { k }), menuW: 150, cols: 2 });
   K.menuButton('fx.pre' + k, r.x + 144, r.y, 26, 18, { cmd: 'menu.fxPreset', args: { k }, label: '', menuW: 180, items: () => { const pk = V.presetPicker({ for: 'fx' }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, hint: p.rec.slot.type })) : [{ label: 'NONE YET', disabled: true }]; } });
   K.button('fx.init' + k, r.x + 174, r.y, 26, 18, { cmd: 'fx.init', args: { k }, label: '' });
-  K.slider('fx.ret' + k, r.x, r.y + r.h - 18, r.w, 16, C.bind('fx.ret', { k }, { label: 'RETURN', lw: 54, vw: 30, col: SEND_COL[k] }));
-  if (fx.type === 'OFF') { K.label('fx.off' + k, r.x, r.y + 30, r.w, 'Slot ' + 'ABC'[k] + ' is empty', 'g4'); return; }
-  let y0 = r.y + 22;
-  const sk = D.FX_SYNC[fx.type], syncList = sk === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC;
+  // under the type, two columns: the return and the sync (when it has one), then its four settings
+  const g = K.grid(r.x, r.y + 22, r.w, Math.min(3 * 19 - 3, r.h - 22), 2, 3, 3), cell = (c2, row) => g(c2, row);
+  { const c0 = cell(0, 0); K.slider('fx.ret' + k, c0.x, c0.y, c0.w, 16, C.bind('fx.ret', { k }, { label: 'RETURN', inside: true, col: SEND_COL[k] })); }
+  if (fx.type === 'OFF') { K.label('fx.off' + k, r.x, r.y + 52, r.w, 'Slot ' + 'ABC'[k] + ' is empty', 'g4'); return; }
+  const sk = D.FX_SYNC[fx.type], syncList = sk === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC, c1 = cell(1, 0);
   if (sk) {
-    K.button('fx.sync' + k, r.x, y0, 64, 16, { cmd: 'fx.sync', args: { k } });
-    if (fx.sync) K.pick('fx.div' + k, r.x + 70, y0, r.w - 70, 16, Object.assign(C.bind('fx.div', { k }), { opts: syncList, get: () => clamp(fx.div == null ? 5 : fx.div, 0, syncList.length - 1), def: 5 }));
-    y0 += 20;
+    K.button('fx.sync' + k, c1.x, c1.y, 40, 16, { cmd: 'fx.sync', args: { k }, font: 'small', icon: null });
+    if (fx.sync) K.pick('fx.div' + k, c1.x + 43, c1.y, c1.w - 43, 16, Object.assign(C.bind('fx.div', { k }), { label: undefined, opts: syncList, get: () => clamp(fx.div == null ? 5 : fx.div, 0, syncList.length - 1), def: 5 }));
   }
-  const names = D.FX_PARAMS[fx.type] || [];
-  const avail = r.y + r.h - 22 - y0, ph = Math.min(16, Math.floor(avail / 4) - 2);
-  names.forEach((nm, j) => { if (ph < 10) return; K.slider('fx.p' + k + '.' + j, r.x, y0 + j * (ph + 2), r.w, ph, C.bind('fx.param', { k, j }, { label: nm, lw: 76, vw: 28, col: SEND_COL[k] })); });
+  (D.FX_PARAMS[fx.type] || []).slice(0, 4).forEach((nm, j) => { const c2 = cell(j % 2, 1 + (j >> 1)); K.slider('fx.p' + k + '.' + j, c2.x, c2.y, c2.w, 16, C.bind('fx.param', { k, j }, { label: nm, inside: true, col: SEND_COL[k] })); });
 }
 })();

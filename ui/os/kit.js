@@ -359,8 +359,9 @@ K.drawMenu = () => {
 // ======================================================================= sliders
 // o: {label, lw, vw, get, set, min, max, def, fmt, col, tip}
 K.slider = (id, x, y, w, h, o) => {
-  const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40);
-  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
+  // o.inside: the name and the value drawn in the bar (as PERFORM's cells), the bar the whole width
+  const lw = o.inside ? 0 : o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.inside ? 0 : o.vw === 0 ? 0 : (o.vw || 40);
+  if (o.label && !o.inside) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
   const sx = x + lw, sw = w - lw - (vw ? vw + 4 : 0), v = o.get(), hv = K.isHover(id) || K.isDrag(id);
   // a bar, as PERFORM's: a well the bar fills (from the middle when the range goes below zero), no cap to grab
   const bh = Math.min(12, h - 2), ty = y + Math.round((h - bh) / 2);
@@ -369,9 +370,13 @@ K.slider = (id, x, y, w, h, o) => {
   if (o.min < 0) { const z = Math.round(sx + 1 + (sw - 2) * (-o.min / (o.max - o.min))), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), bh - 2, c); G.fill(z, ty, 1, bh, 'wellText'); }
   else G.fill(sx + 1, ty + 1, (sw - 2) * f, bh - 2, c);
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
+  if (o.inside) { const vs = o.fmt ? o.fmt(v) : String(v), vw2 = Math.ceil(G.tw(vs, 'small')) + 3;
+    if (o.label) { K.label(id + '.ls', sx + 4, ty + bh / 2 + 1, sw - vw2 - 8, o.label, 'black', 'small'); K.label(id + '.l', sx + 3, ty + bh / 2, sw - vw2 - 8, o.label, 'white', 'small'); }
+    K.label(id + '.vs', sx + sw - vw2 - 1, ty + bh / 2 + 1, vw2, vs, 'black', 'small', 'right'); K.label(id + '.v', sx + sw - vw2 - 2, ty + bh / 2, vw2, vs, 'white', 'small', 'right'); }
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
   K.destMark(o.dest, sx + sw - 9, y - 3);
-  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
+  const pad = o.inside ? 0 : 3; // (a bar with its name inside sits edge to edge with its neighbours)
+  return K.region(sx - pad, y, sw + 2 * pad, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: mx => { if (!K.mouse.shift) setX(mx); },
     move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),

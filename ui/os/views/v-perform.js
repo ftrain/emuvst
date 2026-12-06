@@ -279,15 +279,15 @@ V.perfRow = (ti, x, y, w, h, base) => {
 
 // how moves are timed (PERFORM's bars, MIX's, the master): RECORD, ONCE / LOOP / PING-PONG, STOP, SMOOTH (a beat to eight
 // bars), LATCH or HOLD. One state for every page that shows it; returns the height used
-V.movesBlock = (ix, yy, iw) => {
+V.movesBlock = (ix, yy, iw, compact) => {
   const y0 = yy;
   K.button('pf.rec', ix, yy, iw - 26, 18, { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', font: 'small' });
   K.button('pf.stop', ix + iw - 22, yy, 22, 18, { cmd: 'perform.stop', label: '' }); yy += 21;
   const plw = [Math.floor((iw - 62) / 2), Math.floor((iw - 62) / 2), 58];
   [0, 1, 2].forEach(v => K.button('pf.play' + v, ix + (v ? plw[0] + 2 : 0) + (v === 2 ? plw[1] + 2 : 0), yy, plw[v], 16, { cmd: 'perform.play', args: { v }, col: 'select', font: 'small' })); yy += 19;
-  const sw = (iw - 6) / 4;
-  D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, Math.round(ix + (v % 4) * (sw + 2)), yy + Math.floor(v / 4) * 18, Math.round(sw), 16, { cmd: 'perform.smooth', args: { v }, label: (D.SMOOTH_SHORT || D.SMOOTH)[v], col: 'amber', ink: 'ink', font: 'small', icon: null, dbl: () => C.exec('perform.smooth', { v: 1 }) }));
-  yy += 38;
+  const per = compact ? 8 : 4, sw = (iw - 2 * (per - 1)) / per; // (compact: SMOOTH in one row)
+  D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, Math.round(ix + (v % per) * (sw + 2)), yy + Math.floor(v / per) * 18, Math.round(sw) - 1, 16, { cmd: 'perform.smooth', args: { v }, label: (compact ? ['JMP', 'STP', '1/4', '1/2', '1', '2', '4', '8'] : (D.SMOOTH_SHORT || D.SMOOTH))[v], col: 'amber', ink: 'ink', font: 'small', icon: null, dbl: () => C.exec('perform.smooth', { v: 1 }) }));
+  yy += compact ? 19 : 38;
   const hw = (iw - 2) / 2;
   K.button('pf.mlatch', ix, yy, Math.floor(hw), 16, { cmd: 'perform.hold', args: { v: 0 }, col: 'select', font: 'small' }); K.button('pf.mhold', Math.round(ix + hw + 2), yy, Math.floor(hw), 16, { cmd: 'perform.hold', args: { v: 1 }, col: 'select', font: 'small' }); yy += 19;
   return yy - y0;
