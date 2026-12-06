@@ -21,6 +21,10 @@ const U = V.U = window.S88State.U;
 V.song = () => M.song;
 V.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
 V.patch = () => { const t = V.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
+// a page that needs something of the selected sound: TABLE needs a wavetable operator. why(key): the reason it is
+// closed, or '' when it is open
+V.PAGE_NEEDS = { table: () => ((V.patch() || {}).ops || []).some(o => o && o.type === 'TABLE') ? '' : 'TABLE: this sound has no wavetable operator; set an operator to TABLE on SOUND' };
+V.pageWhy = key => V.PAGE_NEEDS[key] ? V.PAGE_NEEDS[key]() : '';
 V.pattern = () => { const t = V.tr(); return t.patterns[t.cur] || t.patterns[0]; };
 V.drum = () => V.tr().mode === 3;
 V.mono = () => { const m = V.tr().mode; return m === 1 || m === 2; };

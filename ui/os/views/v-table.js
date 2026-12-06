@@ -150,7 +150,7 @@ function drawPath(op, d, toXY, idp, clipR) {
 
 
 // ======================================================================= the commands
-const cubeNeeds = () => U.page !== 'table' ? ['go.table', {}] : !isTableOp(curOp()) ? ['op.kind', { k: U.op, type: 'TABLE' }] : !isCube(dimsOf(curSet())) ? ['table.newCube', { size: 2 }] : null;
+const cubeNeeds = () => !isTableOp(curOp()) ? ['op.kind', { k: U.op, type: 'TABLE' }] : U.page !== 'table' ? ['go.table', {}] : !isCube(dimsOf(curSet())) ? ['table.newCube', { size: 2 }] : null;
 const curSet = () => sets()[clamp(T.set, 0, sets().length - 1)];
 const playsSet = () => { const op = curOp(); return isTableOp(op) && op.table === curSet().name; };
 const morphOf = () => { const op = curOp(); return isTableOp(op) && op.morph ? op.morph : null; };

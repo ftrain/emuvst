@@ -458,5 +458,14 @@ module.exports = (H, assert) => {
       assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
   };
+  T['TABLE opens only for a sound with a wavetable operator; picking a track without one leaves TABLE for SOUND'] = async () => {
+    const noTab = M.song.tracks.findIndex((t, i) => t.mode !== 3 && V.tableOpOf(i) < 0), withTab = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0);
+    V.selectTrack(noTab); H.page('notes');
+    const tab = H.hit('page.table'); assert(tab && !tab.click && /no wavetable operator/.test(tab.tip), 'the TABLE tab inert, and it says why: ' + (tab && tab.tip));
+    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run'); assert.strictEqual(U.page, 'notes');
+    C.exec('track.select', { t: withTab }); H.frames(1); assert(H.hit('page.table').click, 'a track with one: open'); U.op = 0;
+    H.clickId('page.table'); assert.strictEqual(U.page, 'table'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE', 'its first TABLE operator selected');
+    C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
+  };
   return T;
 };
