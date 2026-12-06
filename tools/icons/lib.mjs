@@ -41,6 +41,7 @@ export function pointerCells(G, name) {
 // ---------------------------------------------------------------- who uses an icon
 // A static read of ui/os: every `icon:` on a line with a command id (or cmd:, or a page key), every G.icon('...')
 // call, and the few tables that map things to icons. Returns name -> [uses].
+const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT'];
 export function usage(G) {
   const names = new Set(Object.keys(G.ICONS)), use = new Map();
   const add = (n, who) => { if (!names.has(n)) return; if (!use.has(n)) use.set(n, new Set()); use.get(n).add(who); };
@@ -78,7 +79,7 @@ export function usage(G) {
         if (/remixIcon/.test(e)) for (const n of names) if (n.startsWith('rx:')) add(n, w);
         if (/'T_' \+/.test(e)) for (const n of names) if (n.startsWith('T_')) add(n, w);
         if (/mangleIcon/.test(e)) for (const n of names) if (n.startsWith('mg:')) add(n, w);
-        if (/fxIcon/.test(e)) for (const n of names) if (n.startsWith('fx:')) add(n, w);
+        if (/fxIcon/.test(e)) for (const n of names) if (n.startsWith('fx:') && (/FX_TYPES/.test(line) ? !INSERTS.includes(n.slice(3)) : INSERTS.includes(n.slice(3)))) add(n, w);
       }
       for (const m of line.matchAll(/G\.icon\(/g)) {
         const e = expr(line, m.index + m[0].length), first = e.split(/,\s*(?=[\w.]+\s*[+,)])/)[0], w = who(m.index);
@@ -99,13 +100,13 @@ export function usage(G) {
 // ---------------------------------------------------------------- families
 export const FAMILIES = [
   ['transport', 'Transport', n => ['play', 'stop', 'rec', 'loop', 'metro'].includes(n)],
-  ['edit', 'Edit', n => ['plus', 'minus', 'del', 'trash', 'dup', 'undo', 'redo', 'init', 'rename', 'check', 'power', 'gear', 'link', 'random', 'dice', 'bake', 'fill', 'more16'].includes(n)],
+  ['edit', 'Edit', n => ['plus', 'minus', 'del', 'trash', 'dup', 'undo', 'redo', 'init', 'rename', 'check', 'power', 'gear', 'link', 'random', 'dice', 'bake', 'fill', 'more16', 'smartmix'].includes(n)],
   ['arrows', 'Arrows', n => ['up', 'down', 'left', 'right', 'caret'].includes(n)],
-  ['files', 'Files', n => ['save', 'open', 'export', 'import', 'newdoc', 'folder', 'star'].includes(n)],
+  ['files', 'Files', n => ['save', 'open', 'export', 'import', 'newdoc', 'folder', 'star', 'newnotes'].includes(n)],
   ['notes', 'Notes tools', n => ['pencil', 'eraser', 'hand', 'piano', 'steps', 'chord', 'scale', 'fold', 'accent', 'slide', 'stutter', 'smooth', 'jump', 'stairs', 'scene', 'mute', 'speaker', 'solo', 'ruler', 'flip', 'follow'].includes(n)],
   ['pages', 'Pages and track kinds', n => /^p[A-Z]/.test(n) || /^m[A-Z]+$/.test(n)],
   ['operators', 'Operators', n => /^o[A-Z]/.test(n) || n.startsWith('T_')],
-  ['table', 'Wavetable tools', n => /16$/.test(n) || n === 'bullseye'],
+  ['table', 'Wavetable tools', n => /16$/.test(n) || n === 'bullseye' || n === 'opentable'],
   ['effects', 'Effects: inserts and sends', n => n.startsWith('fx:')],
   ['remix', 'Remix', n => n.startsWith('rx:')],
   ['mangles', 'Mangles', n => n.startsWith('mg:')],

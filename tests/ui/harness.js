@@ -110,6 +110,8 @@ function boot(opts = {}) {
     if (f === 'os/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
+  // every icon a page asks for that does not exist, over the whole run (the icons test reads it)
+  H.missingIcons = new Set(); { const icon0 = H.G.icon; H.G.icon = (name, ...rest) => { if (!H.G.hasIcon(name)) H.missingIcons.add(name); return icon0(name, ...rest); }; }
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep
