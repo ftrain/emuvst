@@ -338,7 +338,12 @@ module.exports = (H, assert) => {
       let b = null; for (let k = 0; k < 40 && !b; ++k) { b = K.hits.find(h => h.id === 'lo.ar.pad' + d + '.0' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!b) { U.lo.scr['lo.ar.sec'] = { y: k * 28, v: 0 }; H.frames(1); } }
       // (and a 303's TIE by a finger: the touch walk's reach shifts with what is on the screen)
       V.selectTrack(trackOfMode(1)); tapId('lo.tab.notes'); view('notes', 'steps'); U.lo.dtool = 0; H.frames(1); const ty = M.song.tracks[trackOfMode(1)]; const tl = JSON.stringify(ty.patterns[ty.cur].notes);
-      tapId('lo.n.fl0'); assert.notStrictEqual(JSON.stringify(M.song.tracks[trackOfMode(1)].patterns[ty.cur].notes), tl, 'TIE on a step'); V.undo(); V.selectTrack(d); tapId('lo.tab.arrange'); view('arrange', 'section'); H.frames(1);
+      tapId('lo.n.fl0'); assert.notStrictEqual(JSON.stringify(M.song.tracks[trackOfMode(1)].patterns[ty.cur].notes), tl, 'TIE on a step'); V.undo();
+      U.lo.dtool = 1; H.frames(1); tapId('lo.n.fl0'); assert(C.reached.get('step.slide') > 0, 'SLIDE on a step'); V.undo(); U.lo.dtool = 0;
+      // (and a TRANCE GATE's steps, on MIX)
+      const gt = M.song.tracks.findIndex(q => window.S88V.inserts(q).length < 3); assert(gt >= 0, 'a track with room for an insert'); const ni = window.S88V.inserts(M.song.tracks[gt]).length; C.exec('insert.add', { t: gt, type: 'TRANCE GATE' }); assert.strictEqual(window.S88V.inserts(M.song.tracks[gt]).length, ni + 1, 'a TRANCE GATE added'); V.selectTrack(gt); tapId('lo.tab.mix'); view('mix', 'inserts'); U.mix.slot = window.S88V.inserts(M.song.tracks[gt]).length - 1; H.frames(1);
+      let gb = null; for (let k = 0; k < 40 && !gb; ++k) { gb = K.hits.find(h => h.cmd === 'insert.gate' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!gb) { U.lo.scr['lo.mx.in'] = { y: k * 28, v: 0 }; H.frames(1); } }
+      assert(gb, 'a gate step'); const g0 = C.reached.get('insert.gate') || 0; tap(...H.center(gb)); assert(C.reached.get('insert.gate') > g0, 'a gate step tapped'); V.undo(); V.undo(); V.selectTrack(d); tapId('lo.tab.arrange'); view('arrange', 'section'); H.frames(1);
       b = null; for (let k = 0; k < 40 && !b; ++k) { b = K.hits.find(h => h.id === 'lo.ar.pad' + d + '.0' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!b) { U.lo.scr['lo.ar.sec'] = { y: k * 28, v: 0 }; H.frames(1); } }
       assert(b, 'the drum track\'s pads in the section'); tap(...H.center(b)); assert.strictEqual(window.S88Edits.scenePads(sc(), d), d0 ^ 1, 'the kick dropped there'); V.undo(); assert.strictEqual(window.S88Edits.scenePads(sc(), d), d0);
     });
