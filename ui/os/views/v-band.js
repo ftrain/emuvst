@@ -270,7 +270,7 @@ C.defs('band', [
     tip: (c, a) => (a.name || 'The genre') + ' as the journey\'s next section', gen: pickArgs, run: (c, a) => { journey().push(a.name); } },
   { id: 'band.journeyDrop', label: (c, a) => 'TAKE OUT ' + (journey()[a.i] || ''), icon: 'del', when: (c, a) => a.i >= 0 && a.i < journey().length, tip: 'Take this genre out of the journey',
     gen: (c, r) => journey().length ? { i: rnd(r, journey().length) } : null, run: (c, a) => { journey().splice(a.i, 1); } },
-  { id: 'band.journeyClear', label: 'CLEAR THE JOURNEY', icon: 'del', when: () => journey().length > 0, tip: 'Start the journey again', gen: () => ({}), run: () => { U.band.journey = []; } },
+  { id: 'band.journeyClear', label: 'CLEAR THE JOURNEY', icon: 'del', tip: 'Start the journey again', gen: () => ({}), run: () => { U.band.journey = []; } },
   { id: 'band.buildJourney', label: 'BUILD THE JOURNEY', icon: 'pBand', when: (c, a) => Array.isArray(a.names) && a.names.length >= 2 && a.names.every(n => !!genres().find(g => g.name === n)),
     tip: 'Replace this song with one through these genres, a section each', gen: (c, r) => { const gl = genres(); return gl.length > 1 ? { names: [gl[rnd(r, gl.length)].name, gl[rnd(r, gl.length)].name] } : null; },
     run: (c, a) => buildJourney(a.names).then(() => null) },

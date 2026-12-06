@@ -81,7 +81,7 @@ const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.us
 const ALL = [['roll.select', {}], ['sel.all', {}]], SUB = [['roll.sub', {}], ['sub.add', {}]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
-  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.add', { type: 'TRANCE GATE' }]], 'band.buildJourney': [['band.journeyAdd', {}], ['band.journeyAdd', {}]], 'band.journeyDrop': [['band.journeyAdd', {}]],
+  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.add', { type: 'TRANCE GATE' }]], 'band.buildJourney': [['band.journeyAdd', {}], ['band.journeyAdd', {}]], 'band.journeyDrop': [['band.journeyAdd', {}]], 'band.journeyClear': [['band.journeyAdd', {}]],
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
   'step.tie': [['lo.tool', { value: 0 }]], 'step.slide': [['lo.tool', { value: 1 }]], 'step.accent': [['lo.tool', { value: 2 }]],
   'drum.accent': [['drum.hit', {}], ['lo.tool', { value: 1 }]], 'drum.accentStep': [['drum.hit', {}], ['lo.tool', { value: 2 }]], 'drum.velocity': [['drum.hit', {}], ['lo.tool', { value: 3 }]],
