@@ -100,7 +100,7 @@ C.defs('sound', [
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
   { id: 'op.morph', label: 'AUTOMORPH ON', icon: 'bullseye', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => !!(opOf(c, a.k) && opOf(c, a.k).morph && opOf(c, a.k).morph.on), tip: 'Automorph: move through the frames by itself. Draw the path on the TABLE page', gen: kArgs,
     run: (c, a) => { const op = opOf(c, a.k), m = Object.assign(D.newMorph(), op.morph || {}); m.on = m.on ? 0 : 1; return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
-  { id: 'op.toTable', label: 'TO THE TABLE PAGE', icon: 'cube16', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'Open the TABLE page: see the set in 3D, draw frames, aim the automorph', gen: kArgs,
+  { id: 'op.toTable', label: 'OPEN TABLE', icon: 'opentable', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'Open the TABLE page: see the set in 3D, draw frames, aim the automorph', gen: kArgs,
     run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); V.go('table'); } },
   { id: 'op.table', label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'The wavetable set: ROM, or one you drew (USER)', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
@@ -266,7 +266,7 @@ function back(op, k, x, y, w, heard, tc) {
     case 'TABLE':
       K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'X', lw: 20, vw: 28, col: tc, tip: 'Position across the set (X)' })); row++;
       K.button('op' + k + '.morph', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, { cmd: 'op.morph', args: { k }, icon: 'bullseye', label: 'MORPH', col: 'opTABLE', ink: 'ink' });
-      K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, iconSize: 16, label: 'TABLE' }); row++;
+      K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: 'OPEN TABLE', font: 'small' }); row++;
       ratio(); uni(); panVel(); break;
     case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'How much distortion (the DCW)' })); row++; ratio(); uni(); panVel(); break;
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); panVel(); break;

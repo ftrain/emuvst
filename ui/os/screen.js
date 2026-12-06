@@ -31,6 +31,7 @@ V.mono = () => { const m = V.tr().mode; return m === 1 || m === 2; };
 V.go = key => {
   if (key === 'perform') U.arrange.view = 1;
   key = V.ALIAS[key] || key; if (!V.page(key)) return;
+  if (U.page !== key && U.mix) U.mix.smart = null; // (SMART MIX's report: for when you come back to MIX, not after)
   U.page = key; K.menu = null;
   if (typeof location !== 'undefined' && location.hash !== '#' + key) try { history.replaceState(null, '', '#' + key); } catch (e) { /* file:// */ }
 };

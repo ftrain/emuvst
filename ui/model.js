@@ -216,7 +216,7 @@ M.mangle = (type, o, drums) => { const t = M.MANGLES.find(m => m.name === type);
   t.params.forEach(q => { p[q.id] = q.def; }); if (t.text) p.text = drums ? t.text.drums : t.text.def;
   return { type, on: 1, p: Object.assign(p, o && o.p) }; };
 // Perform: smoothing for ramps, and the stutter's lengths
-M.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
+M.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS', '1/2', '8 BARS']; // (the engine's order; 1/2 and 8 BARS last)
 M.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
 // DSP-88 REMIX (src/stellate88/Remix.h): the old STUTTER grown up. song.remix is what the REMIX button (and the STUTTER
 // parameter, held) does; the bridge's remix(mode, opts) can override any of it. The JSON stores names (an index loads too).

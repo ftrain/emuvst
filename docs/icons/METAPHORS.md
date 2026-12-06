@@ -14,7 +14,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `play` | 12 | a green triangle: go | drawn in lo-scenes, transport.play, section.launch, sample.play, table.playFrom |
 | `stop` | 12 | a square block: stop | transport.stop, perform.stop |
 | `rec` | 12 | a red lamp: record | transport.rec, perform.record, sample.resample, tape.grab |
-| `loop` | 12 | an arrow chasing its tail: go round again | transport.loop |
+| `loop` | 12 | an arrow chasing its tail: go round again | transport.loop, mix.smart |
 | `metro` | 12 | a wooden metronome, its arm swinging | transport.metro, fx.sync, morph.sync |
 
 ## Edit
@@ -25,21 +25,21 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `minus` | 12 | a red bar: take one away, zoom out | band.zoom |
 | `del` | 12 | a red X: remove this one | lo.tipClose, lo.sheetClose, track.follow, cell.set, chord.close, drawn in v-mix, ... |
 | `trash` | 12 | a metal dustbin with its lid: delete | track.remove, section.remove, chord.remove, prog.remove, disk.delete, preset.delete, ... |
-| `dup` | 12 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, pattern.dup, sel.copy, ... |
+| `dup` | 12 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
 | `undo` | 12 | an arrow turning back to the left | edit.undo |
 | `redo` | 12 | an arrow turning back to the right | edit.redo |
 | `init` | 12 | a broom: sweep it back to plain | sound.init, v-files INIT, init.part, mix.flat, fx.init, mod.init, ... |
 | `rename` | 12 | a name field and the text cursor: type a new name | file.rename, track.rename, prog.rename, file.saveAs, scene.rename, table.rename |
 | `check` | 12 | a green tick: done |  |
 | `power` | 12 | the power switch sign: on and off | insert.bypass, lane.on, mangle.bypass, track.eqOn, morph.on |
-| `gear` | 12 | a steel cog: settings | kit:512, dialog title (kit) |
-| `link` | 12 | two links of a chain: joined | section.unlink, mix.slot, drawn in v-mix, v-mix:223, v-mod:91, sel.join, ... |
+| `gear` | 12 | a steel cog: settings | kit:533, dialog title (kit) |
+| `link` | 12 | two links of a chain: joined | section.unlink, mix.slot, drawn in v-mix, v-mix:357, v-mod:91, sel.join, ... |
 | `random` | 12 | two arrows crossing: shuffled | lane.randomize, sample.chop |
 | `dice` | 12 | a die showing five: at random | band.seed, band.any, remix.dice |
 | `bake` | 12 | a loaf of bread: bake into notes |  |
 | `fill` | 12 | two drumsticks crossed over a drum: a fill | transport.fill, scene.color |
 | `more16` | 12, 16 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
-| `smartmix` | 12 | a magic wand over a fader: the mix set by itself |  |
+| `smartmix` | 12 | a magic wand over a fader: the mix set by itself | mix.smart |
 
 ## Arrows
 
@@ -49,7 +49,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `down` | 12 | a blue arrow down | lo.sheetScroll, lo.oct, lo.scroll, prog.transpose, notes.transpose, perform.expand, ... |
 | `left` | 12 | a blue arrow left | lo.track, lo.card, lo.scroll, lo.page, lo.scenes, keys.octDown, ... |
 | `right` | 12 | a blue arrow right | lo.track, lo.scroll, lo.page, lo.scenes, keys.octUp, arrange.follow, ... |
-| `caret` | 12 | a small black triangle: a menu opens here | drawn in kit, menu.section, menu.dest, menu.laneDst, menu.perfCell, menu.frame, ... |
+| `caret` | 12 | a small black triangle: a menu opens here | drawn in kit, menu.section, menu.insertSlot, menu.dest, menu.laneDst, menu.perfCell, ... |
 
 ## Files
 
@@ -61,8 +61,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `import` | 12 | a blue arrow into a tray: bring it in | file.import, preset.load, sel.paste, sample.import |
 | `newdoc` | 12 | a clean page, its corner turned: a new one | song.init, file.new, prog.new, v-files NEW SONG, v-files:89 |
 | `folder` | 12 | a yellow folder: a category | band.view, presets.cat, drawn in v-files, v-notes:572, sample.cat, drawn in v-sample, ... |
-| `star` | 12 | a gold star: a preset, a favourite | lo.sheet, app.about, preset.load, main:185, v-band:257, band.view, ... |
-| `newnotes` | 12 | a clean page with a note on it and a plus: a new pattern |  |
+| `star` | 12 | a gold star: a preset, a favourite | lo.sheet, app.about, preset.load, main:193, v-band:257, band.view, ... |
+| `newnotes` | 12 | a clean page with a note on it and a plus: a new pattern | cell.newNotes |
 
 ## Notes tools
 
@@ -78,10 +78,10 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12 | the accent mark: play it harder | drawn in lo-notes, drum.accent, drum.accentStep, drawn in v-notes, v-notes:640 |
 | `slide` | 12 | a playground slide: one note slides into the next (303 slide) | page glideMode, v-notes:639, v-sound:327 |
-| `smooth` | 12 | a clothes iron: smooth it out | page glideMode, v-sound:327 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-mix:172, page glideMode, v-sound:327 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | perform.smooth |
-| `scene` | 12 | a clapperboard: a scene | page scenes, section.select, menu.scenes, v-arrange:109, scene.launch |
+| `scene` | 12 | a clapperboard: a scene | page scenes, section.select, menu.scenes, v-arrange:124, scene.launch |
 | `mute` | 12 | a loudspeaker with a red cross: silent | track.mute |
 | `speaker` | 12 | a loudspeaker and its sound: hear it | sample.audition, drawn in v-sample, voice.say |
 | `solo` | 12 | headphones: hear this one alone | track.solo |
@@ -102,7 +102,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pSample` | 12 | a cassette: the samples | page sample, go.sample |
 | `pVoice` | 12 | a microphone: the singer | go.voice, page voice, v-voice:46, drawn in v-voice, v-voice:102 |
 | `pMangle` | 12 | eggs scrambled in a pan: the notes stirred into a new shape | drawn in main, mangle.select, v-notes MANGLES |
-| `pMix` | 12 | three faders: the mixer | page mix, v-mix:203, v-mix:254, v-table:353 |
+| `pMix` | 12 | three faders: the mixer | page mix, v-mix:263, v-mix:388, v-table:357 |
 | `pPerform` | 12 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12 | a chart of the stars: the band, Stellate | band.build, page band, band.buildPath, v-files:100 |
 | `pFiles` | 12 | a box of floppy disks: your songs | menu.song, page files |
@@ -119,7 +119,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `oFM` | 12 | a transistor radio: FM, one wave bending another (small) |  |
 | `T_FM` | 12, 16, 32 | a transistor radio: FM, one wave bending another | op.kind, operator card (v-sound) |
 | `oTABLE` | 12 | a stack of wave cards, front to back: the wavetable (small) | op.table, table.frame, table.set |
-| `T_TABLE` | 12, 16, 32 | a stack of wave cards, front to back: the wavetable | op.kind, operator card (v-sound), v-table:507 |
+| `T_TABLE` | 12, 16, 32 | a stack of wave cards, front to back: the wavetable | op.kind, operator card (v-sound), v-table:511 |
 | `oPD` | 12 | a screen with a bent sine: phase distortion (small) |  |
 | `T_PD` | 12, 16, 32 | a screen with a bent sine: phase distortion | op.kind, operator card (v-sound) |
 | `oPLUCK` | 12 | a guitar, its string plucked (small) |  |
@@ -137,17 +137,17 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pencil16` | 16 | a yellow pencil: exactly where you draw | v-table:15, v-table DRAW |
+| `pencil16` | 16 | a yellow pencil: exactly where you draw | v-table:16, v-table DRAW |
 | `eraser16` | 16 | an eraser: rub it out |  |
-| `smooth16` | 16 | a paintbrush: draws and softens | v-table:15 |
-| `step16` | 16 | a flight of steps: a stepped wave | v-table:15 |
+| `smooth16` | 16 | a paintbrush: draws and softens | v-table:16 |
+| `step16` | 16 | a flight of steps: a stepped wave | v-table:16 |
 | `bullseye16` | 16 | a red and white target: aim the automorph | table.aim |
-| `bullseye` | 12, 16 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, v-table:529 |
+| `bullseye` | 12, 16 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, v-table:533 |
 | `rotate16` | 16 | an arrow going round: turn the cube | table.turn, table.squareOn |
-| `cube16` | 16 | a cube: the frames in three dimensions | op.toTable, v-table CUBE, table.newCube, table.open |
+| `cube16` | 16 | a cube: the frames in three dimensions | v-table CUBE, table.newCube, table.open |
 | `waterfall16` | 16 | waves one behind the other, like hills: the 3D view | v-table 3D |
 | `morph16` | 16 | an arrow into a frame: morph to here |  |
-| `opentable` | 12, 16 | the wavetable cube and an arrow out of it: open the table |  |
+| `opentable` | 12, 16 | the wavetable cube and an arrow out of it: open the table | op.toTable |
 
 ## Effects: inserts and sends
 
@@ -224,6 +224,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `finger` | 18x22 | a pointing finger: click this |
 | `hand` | 20x20 | an open hand: drag to pan |
 | `grabbing` | 20x18 | a closed hand: panning |
+| `grabcopy` | 24x20 | a closed hand with a green plus: dragging a copy |
 | `ns` | 18x18 | up and down arrows: drag up and down |
 | `ew` | 18x18 | left and right arrows: drag across |
 | `beam` | 9x18 | the text beam: type here |

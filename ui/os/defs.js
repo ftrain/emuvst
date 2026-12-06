@@ -61,8 +61,10 @@ D.INSERT_TIP_0 = { OFF: 'No insert on this track', 'TRANCE GATE': 'Trance gate: 
   FILTER: 'A resonant filter swept by a synced LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan, synced' };
 D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSERT_TIP_0[t.name] || D.sentence(t.help) || t.name;
 D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
-D.SMOOTH = ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'];
-D.SMOOTH_TIP = ['Jump: changes land at once', 'Step: lands on the next 16th, in steps', 'Glides over a beat', 'Glides over one bar', 'Glides over two bars', 'Glides over four bars'];
+// a move's time, in the order they are shown (REMIX's lengths too: a quarter bar up to eight bars)
+D.SMOOTH = ['JUMP', 'STEP', '1/4', '1/2', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
+D.SMOOTH_SHORT = ['JUMP', 'STEP', '1/4', '1/2', '1 B', '2 B', '4 B', '8 B'];
+D.SMOOTH_TIP = ['Jump: changes land at once', 'Step: lands on the next 16th, in steps', 'Glides over a beat (a quarter of a bar)', 'Glides over half a bar', 'Glides over one bar', 'Glides over two bars', 'Glides over four bars', 'Glides over eight bars'];
 D.SMOOTH_ICON = ['jump', 'stairs', 'smooth', 'smooth', 'smooth', 'smooth'];
 // the 94 host parameters (spec 5): per track 11, then the master group
 D.TRACK_PARAMS = ['LEVEL', 'PAN', 'CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SENDA', 'SENDB', 'SENDC'];

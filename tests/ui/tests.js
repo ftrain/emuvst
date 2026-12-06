@@ -219,7 +219,7 @@ module.exports = (H, assert) => {
 
   // ------------------------------------------------------------------ perform
   T['perform: gestures ramp in the engine with the chosen smoothing'] = async () => {
-    U.perform.record = 0; H.page('perform'); H.clickId('pf.smooth.3'); assert.strictEqual(M.song.perform.smooth, '1 BAR');
+    U.perform.record = 0; H.page('perform'); U.perform.hold = 0; H.clickId('pf.smooth.' + D.SMOOTH.indexOf('1 BAR')); assert.strictEqual(M.song.perform.smooth, '1 BAR');
     const n0 = H.calls.filter(c => c[0] === 'ramp').length;
     const c = H.hit('pf.CUTOFF.1'); H.drag(c.x + 2, c.y + c.h / 2, c.x + c.w - 4, c.y + c.h / 2); await H.tick(2);
     const ramps = H.calls.filter(c2 => c2[0] === 'ramp').slice(n0);

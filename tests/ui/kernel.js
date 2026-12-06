@@ -186,7 +186,7 @@ module.exports = (H, assert) => {
     for (const p of V.pages) {
       H.page(p.key);
       for (const id of ['t.play', 't.loop', 't.stop', 't.rec', 't.bpm']) { const h = H.hit(id); assert(h && h.y + h.h <= 31, p.key + ': ' + id + ' on the front panel'); }
-      const tab = H.hit('page.' + p.key); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab on the second row');
+      const tab = H.hit('page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
     }
     H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
     H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG');
@@ -420,7 +420,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');
   };
   T['mix: every strip value a bar, the EQ too; a move with RECORD on is a lane in the playing pattern, seen on NOTES'] = async () => {
-    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
+    U.perform.hold = 0; const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
     for (const k of ['EQLO', 'EQMID', 'EQMIDF', 'EQHI', 'SENDA', 'SENDB', 'SENDC', 'PAN', 'LEVEL']) assert(H.hit('mx.' + k + '.' + t), 'a bar for ' + k);
     assert(H.hit('mx.eq' + t), 'the EQ switch');
     // EQ without RECORD: written into track.eq (made flat first when the track had none), undo takes it back
@@ -474,36 +474,38 @@ module.exports = (H, assert) => {
     const t = 1, P = M.paramIndex(t, 'CUTOFF'), drag = (id, f0 = 0.1, f1 = 0.95) => { H.wait(500); const b = H.hit(id); H.drag(b.x + b.w * f0, b.y + b.h / 2, b.x + b.w * f1, b.y + b.h / 2); };
     const after = n => H.calls.slice(n).filter(c => c[0] === 'ramp' || c[0] === 'motion');
     try {
-      H.page('perform'); C.exec('perform.smooth', { v: 5 }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
+      H.page('perform'); C.exec('perform.smooth', { v: D.SMOOTH.indexOf('4 BARS') }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
       let n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2);
       let got = after(n0); assert(got.length === 1 && got[0][0] === 'ramp' && got[0][1] === P && got[0][3] === '4 BARS' && got[0][2] > 100, 'ONCE: one ramp over 4 BARS to where it let go (not a motion): ' + JSON.stringify(got));
       // JUMP: at once (the song too)
       C.exec('perform.smooth', { v: 0 }); n0 = H.calls.length; drag('pf.CUTOFF.' + t, 0.9, 0.2); await H.tick(2); got = after(n0);
       assert(got.length && got[got.length - 1][3] === 'JUMP', 'JUMP: a ramp of no length'); assert(M.song.tracks[t].patch.cut < 60, 'and the song has it at once: ' + M.song.tracks[t].patch.cut);
       // LOOP: the motion, one pass stretched to the SMOOTH length (2 BARS: 32 steps)
-      C.exec('perform.smooth', { v: 4 }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
+      C.exec('perform.smooth', { v: D.SMOOTH.indexOf('2 BARS') }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
       const mo = got.find(c => c[0] === 'motion'), stepMs = 60000 / M.song.bpm / 4;
       assert(mo && mo[3] === 'LOOP' && Math.abs(mo[2][mo[2].length - 1][0] - 32 * stepMs) < 2, 'LOOP: the motion lasts 2 bars: ' + JSON.stringify(mo && mo[2].slice(-1)));
       // RECORD, ONCE, 1 BAR: the lane is the ramp as heard, from where it was to the end, over 16 steps
-      U.perform.play = 0; C.exec('perform.smooth', { v: 3 }); C.exec('perform.record');
+      U.perform.play = 0; C.exec('perform.smooth', { v: D.SMOOTH.indexOf('1 BAR') }); C.exec('perform.record');
       const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur], had = JSON.stringify(pat().lanes);
       drag('pf.DRIVE.' + t, 0.05, 0.95); const lane = pat().lanes.find(l => l.dst === 'DRIVE');
       const vals = lane.vals.slice(0, Math.min(16, pat().len));
       assert(vals.every((v, k) => k === 0 || v >= vals[k - 1]) && vals[vals.length - 1] > vals[0] + 20, 'a ramp, written as a ramp: ' + vals);
       V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), had); C.exec('perform.record');
       // MIX's bars are the same gesture
-      C.exec('perform.smooth', { v: 5 }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
+      C.exec('perform.smooth', { v: D.SMOOTH.indexOf('4 BARS') }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
       assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
   };
-  T['TABLE opens only for a sound with a wavetable operator; picking a track without one leaves TABLE for SOUND'] = async () => {
+  T['TABLE has no tab: it opens from a TABLE operator (SOUND\'s OPEN TABLE, a row\'s cube), SOUND lit as its parent, back with Esc; a track without one leaves it'] = async () => {
     const noTab = M.song.tracks.findIndex((t, i) => t.mode !== 3 && V.tableOpOf(i) < 0), withTab = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0);
-    V.selectTrack(noTab); H.page('notes');
-    const tab = H.hit('page.table'); assert(tab && !tab.click && /no wavetable operator/.test(tab.tip), 'the TABLE tab inert, and it says why: ' + (tab && tab.tip));
-    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run'); assert.strictEqual(U.page, 'notes');
-    C.exec('track.select', { t: withTab }); H.frames(1); assert(H.hit('page.table').click, 'a track with one: open'); U.op = 0;
-    H.clickId('page.table'); assert.strictEqual(U.page, 'table'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE', 'its first TABLE operator selected');
-    C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
+    V.selectTrack(noTab); H.page('notes'); assert(!H.hit('page.table'), 'no TABLE tab');
+    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run without a TABLE operator'); assert.strictEqual(U.page, 'notes');
+    C.exec('track.select', { t: withTab }); U.op = 0; H.page('sound'); const k = V.tableOpOf(withTab);
+    H.clickId('op' + k + '.edit'); assert.strictEqual(U.page, 'table', 'OPEN TABLE on the operator card'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE');
+    H.frames(1); const tab = K.hits.find(h => h.id === 'page.sound'); assert(tab, 'the tabs'); assert.strictEqual(V.tabOn, 'sound', 'SOUND lit as its parent');
+    H.key('Escape'); assert.strictEqual(U.page, 'sound', 'Esc: back to SOUND');
+    C.exec('go.table'); assert.strictEqual(U.page, 'table', 'go.table still works'); H.clickId('tb.back'); assert.strictEqual(U.page, 'sound', 'and its back button');
+    C.exec('go.table'); C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
   };
   T['the sound playing, seen: SAMPLE\'s playhead from the engine\'s playPos, its loop shaded, no hit region'] = async () => {
     H.page('sample'); const g = H.hit('sm.wave'); if (!U.sample.sel) { const it = K.hits.find(h => /^sm\.list\.\d/.test(h.id)); H.clickId(it.id); }
@@ -562,6 +564,87 @@ module.exports = (H, assert) => {
     const it = K.hits.filter(h => h.menuItem != null)[0]; H.click(...H.center(it)); assert.strictEqual(pat().lanes[n0].dst, M.destsIn('FILTER')[0].id, 'the id written to lane.dst'); V.undo();
     // an insert's parameter named by the insert
     V.selectTrack(t); const ni = V.inserts(M.song.tracks[t]).length; if (ni < 3) { C.exec('insert.add', { t, type: 'TRANCE GATE' }); const id = 'INSERT ' + (ni + 1) + ' P1'; assert(new RegExp('^INSERT ' + (ni + 1) + ' · TRANCE GATE · ').test(V.destLabel(id, t)), V.destLabel(id, t)); V.undo(); }
+  };
+  T['a master volume on the transport row (every page); SMART MIX: one click, one undo, a report (the engine\'s, or a stand-in)'] = async () => {
+    for (const p of ['notes', 'mix', 'arrange']) { H.page(p); assert(H.hit('t.master') && H.hit('t.meter'), p + ': the master volume and the output'); }
+    const v0 = M.song.master, b = H.hit('t.master'); H.wait(500); H.drag(b.x + b.w * 0.5, b.y + b.h / 2, b.x + b.w * 0.2, b.y + b.h / 2);
+    assert(M.song.master !== v0 || H.calls.some(c => c[0] === 'ramp'), 'it moves the master'); H.wait(500); H.dbl(...H.center(H.hit('t.master')));
+    // SMART MIX: the engine's answer applied as one step (here a fake engine says what to do)
+    H.page('mix'); const lv = M.song.tracks.map(t => t.level);
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 55 }, { op: 'set', path: ['tracks', 1, 'pan'], value: -20 }], report: [{ t: 0, role: 'DRUMS', before: lv[0], after: 55, lufs: -14.2, dr: 8 }] } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
+    assert.strictEqual(M.song.tracks[0].level, 55); assert.strictEqual(M.song.tracks[1].pan, -20); assert(H.hit('mx.smundo') && H.texts.some(x => x.s === '-14.2'), 'the report, with its loudness');
+    H.clickId('mx.smundo'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'one undo takes it all back'); assert.notStrictEqual(M.song.tracks[1].pan, -20);
+    // no engine command yet: the stand-in, by role, said so
+    await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
+    assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
+  };
+  T['inserts: remove (trash, Delete, right-click), drag to another strip to move (alt: copy), a full strip refuses; lanes and routes follow'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 2; V.selectTrack(a); H.page('mix');
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'FILTER' }); C.exec('insert.add', { t: a, type: 'TRANCE GATE' });
+    // a lane on insert 2 of a, a route on insert 2
+    const pa = () => M.song.tracks[a].patterns[M.song.tracks[a].cur];
+    C.exec('lane.automate', { dst: 'INSERT 2 P1', t: a }); C.exec('mod.modulate', { dst: 'INSERT 2 MIX', t: a }); V.selectTrack(a); H.page('mix');
+    // within the track: reorder; the references renumber
+    C.exec('insert.move', { t: a, slot: 1, to: 0 }); assert.strictEqual(I(a)[0].type, 'TRANCE GATE'); assert(pa().lanes.some(l => l.dst === 'INSERT 1 P1'), 'the lane follows: INSERT 1 P1');
+    assert(M.song.tracks[a].patch.mod.some(m => m.dst === 'INSERT 1 MIX'), 'the route follows'); V.undo(); assert(pa().lanes.some(l => l.dst === 'INSERT 2 P1'), 'undo: back');
+    // drag the TRANCE GATE onto b's strip: moved, its route with it, its lane gone (said)
+    H.frames(1); const sa = H.hit('mx.ins' + a + '.1'), sb = H.hit('mx.ins' + b + '.0'); H.wait(500);
+    H.drag(...H.center(sa), ...H.center(sb)); assert.strictEqual(I(a).length, 1); assert.strictEqual(I(b)[0].type, 'TRANCE GATE', 'moved to the other strip');
+    assert(!pa().lanes.some(l => /^INSERT 2/.test(l.dst)), 'its lane removed'); assert(M.song.tracks[b].patch.mod.some(m => m.dst === 'INSERT 1 MIX'), 'its route went with it'); assert(/lane/.test(K.toast.text), 'said: ' + K.toast.text);
+    V.undo(); assert.strictEqual(I(a).length, 2, 'one undo'); assert.strictEqual(I(b).length, 0);
+    // alt-drag: a copy
+    H.frames(1); H.wait(500); const s0 = H.hit('mx.ins' + a + '.0'), t0 = H.hit('mx.ins' + b + '.0'); H.drag(...H.center(s0), ...H.center(t0), 6, { altKey: true });
+    assert.strictEqual(I(a).length, 2); assert.strictEqual(I(b)[0].type, 'FILTER', 'a copy'); V.undo();
+    // a full strip refuses
+    for (const ty of ['FILTER', 'DRIVE', 'CRUSHER']) C.exec('insert.add', { t: b, type: ty }); assert.strictEqual(C.exec('insert.move', { t: a, slot: 0, toT: b }), false, 'three already: no');
+    H.frames(1); H.wait(500); H.drag(...H.center(H.hit('mx.ins' + a + '.0')), ...H.center(H.hit('mx.ins' + b + '.0'))); assert(/three inserts already/.test(K.toast.text), 'said why'); assert.strictEqual(I(a).length, 2);
+    // the right-click menu, the trash, Delete
+    const sl = H.hit('mx.ins' + a + '.0'); H.wait(500); H.down(...H.center(sl), { button: 2 }); H.up(...H.center(sl), { button: 2 }); H.frames(1); assert(K.menu && K.menu.id === 'mx.insmenu', 'its menu'); K.menu = null;
+    C.exec('mix.slot', { t: a, slot: 0 }); H.frames(1); H.clickId('mx.irm' + a + '.0'); assert.strictEqual(I(a).length, 1, 'the trash');
+    C.exec('mix.slot', { t: a, slot: 0 }); H.key('Delete'); assert.strictEqual(I(a).length, 0, 'Delete');
+  };
+  T['bounds: every menu and pop-up with its most items stays on the screen, every control inside its panel (insert TYPE, send TYPE, mangles, lanes, destinations, presets)'] = async () => {
+    const bad = [], check = what => { H.frames(1); K.bounds.clear(); K.boundsCheck().forEach(x => bad.push(what + ': ' + x)); const items = K.hits.filter(h => h.menuItem != null);
+      if (K.menu) { assert(items.length >= 1, what + ': items'); for (const it of items) if (it.x < 0 || it.y < 0 || it.x + it.w > 1024 || it.y + it.h > 640) bad.push(what + ': item ' + it.id + ' off the screen'); }
+      K.menu = null; };
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t);
+    if (!V.inserts(V.tr()).length) C.exec('insert.add', { t, type: 'TRANCE GATE' }); U.mix.slot = 0; H.page('mix'); check('MIX');
+    H.clickId('mx.itype'); check('insert TYPE'); H.clickId('fx.type0'); check('send TYPE'); H.clickId('mx.ipre'); check('insert presets');
+    H.page('notes'); H.clickId('mg.add'); check('mangles');
+    U.roll.lane = -1; H.page('notes'); H.clickId('lane.add'); H.frames(1); const g = K.hits.filter(h => h.menuItem != null); H.click(...H.center(g[0])); check('lane picker: OP A');
+    H.page('sound'); H.clickId('snd.preset'); check('sound presets'); H.clickId('op0.kind'); check('operator kinds');
+    C.exec('mod.modulate', { dst: 'OP A LEVEL', t }); H.page('mod'); const dp = K.hits.find(h => /^md\.dst\d/.test(h.id)); if (dp) { H.click(...H.center(dp)); check('route destination'); } V.undo();
+    for (const p of VIEWS()) { H.page(p.key); check(p.key); }
+    assert.deepStrictEqual(bad, [], 'off the screen or past their panel');
+  };
+  T['ARRANGE: NEW NOTES from a cell\'s menu: an empty pattern as long as the section, placed there, NOTES open on it in DRAW; one undo'] = async () => {
+    U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange');
+    const t = M.song.tracks.findIndex(x => x.mode === 0), k = 0, sec = M.song.sections[k], before = JSON.stringify(M.song);
+    const g = H.hit('song.grid'), bw = [8, 16, 32][U.arrange.zoom], row = H.hit('song.trk' + t);
+    H.wait(500); H.click(g.x + bw * 0.5, row.y + row.h / 2); assert(K.menu && K.menu.id === 'song.cellmenu', 'the cell menu');
+    assert(/NEW NOTES/.test(K.menu.opts[0].label), 'NEW NOTES first: ' + K.menu.opts[0].label);
+    const n0 = M.song.tracks[t].patterns.length; H.click(...H.center(K.hits.find(h => h.menuItem === 0)));
+    const tr = M.song.tracks[t], p = tr.patterns[n0]; assert(p && p.notes.length === 0, 'a new empty pattern');
+    assert.strictEqual(p.len, Math.min(64, sec.bars * 16), 'as long as the section'); assert.strictEqual(E.sceneOf(M.song, k).pats[t], n0, 'placed in the section');
+    assert.strictEqual(U.page, 'notes'); assert.strictEqual(U.track, t); assert.strictEqual(tr.cur, n0, 'NOTES on it'); assert.strictEqual(U.roll.tool, 0, 'in DRAW');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'one undo'); U.arrange.follow = 1;
+  };
+  T['moves timed as REMIX: SMOOTH up to 8 BARS on MIX and PERFORM (one state), HOLD goes back when you let go, LATCH stays'] = async () => {
+    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    const t = 1, P = M.paramIndex(t, 'LEVEL'), after = n => H.calls.slice(n).filter(c => c[0] === 'ramp');
+    try {
+      V.selectTrack(t); H.page('mix'); assert(H.hit('pf.smooth.7') && H.hit('pf.mhold') && H.hit('pf.rec'), 'the moves panel on MIX');
+      H.clickId('pf.smooth.7'); assert.strictEqual(M.song.perform.smooth, '8 BARS'); H.page('perform'); assert(H.hit('pf.smooth.7'), 'and on ARRANGE / PERFORM, the same');
+      H.page('mix'); const b = H.hit('mx.LEVEL.' + t), was = M.song.tracks[t].level; let n0 = H.calls.length; H.wait(500);
+      H.drag(b.x + b.w * 0.2, b.y + b.h / 2, b.x + b.w * 0.9, b.y + b.h / 2); await H.tick(1);
+      let r = after(n0); assert(r.length && r[r.length - 1][1] === P && r[r.length - 1][3] === '8 BARS' && r[r.length - 1][2] > was, 'LATCH: a ramp over 8 BARS to where it was let go');
+      H.clickId('pf.mhold'); assert.strictEqual(U.perform.hold, 1); n0 = H.calls.length; H.wait(500); const b2 = H.hit('mx.LEVEL.' + t), song0 = JSON.stringify(M.song);
+      H.down(b2.x + b2.w * 0.3, b2.y + b2.h / 2); H.move(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert(r.length && r[r.length - 1][2] > 90, 'HOLD: heard while held');
+      H.up(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert.strictEqual(r[r.length - 1][2], M.song.tracks[t].level, 'HOLD: back to where it was on release'); assert.strictEqual(JSON.stringify(M.song), song0, 'the song unchanged');
+      H.clickId('pf.mlatch');
+    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
   };
   return T;
 };
