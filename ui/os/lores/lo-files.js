@@ -24,7 +24,7 @@ function song(r, p) {
 function fresh(r, p) {
   const b = LO.header(r, p), idx = L.loadSongIndex();
   const rows = [
-    { row: [B('song.init', {}, 'INIT SONG', 'newdoc'), B('song.demo', {}, 'THE DEMO', 'star'), B('lo.card', { card: 'band' }, 'THE BAND', 'pBand', { tip: 'Build a song in a genre' })] },
+    { row: [B('song.init', {}, 'INIT SONG', 'newdoc'), B('song.demo', {}, 'THE DEMO', 'star'), B('lo.card', { card: 'band' }, 'COMPOSE', 'pBand', { tip: 'Build a song in a genre' })] },
     { head: 'FROM A TEMPLATE' },
   ];
   if (!idx.length) rows.push({ text: 'NO TEMPLATES', col: 'g5' });

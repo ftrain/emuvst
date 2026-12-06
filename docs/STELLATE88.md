@@ -363,11 +363,11 @@ CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
 - Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
-- The **BAND** page: the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
+- The **COMPOSE** page (it was BAND; section 13.9): the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
   by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
   language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
   applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
-  is a song you then edit like any other.
+  is a song you then edit like any other: the screen goes to ARRANGE to show it.
 - **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
   most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
   through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
@@ -1067,7 +1067,7 @@ have (the command-graph walk hit it now and then, depending on timing). `node te
 
 ![TABLE: the cube through the VDP-88's pixel rule](native/table.png)
 
-**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, BAND 17),
+**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, COMPOSE 17),
 so the screen runs at 60 Hz; the engine runs on its own thread.
 
 **Gaps**: DMAOS follows one pointer (no multi-touch gestures yet; pressure and tilt reach it but nothing uses them);
@@ -1144,7 +1144,7 @@ ones only, never a HI-RES page's, whose commands can lean on their page having d
 - **MORE** ![SOUND's card](lores/more-sound.png): a list of cards. Two are LO-RES's own: KEYS (sixteen pads in the
   key and scale, two octaves, lower on a pad for louder; on a drum track the eight pads) and SONG (name, BPM, swing,
   key, scale). SOUND (the sound's name and operators; PRESETS, INIT), FILES (OPEN: the demo, INIT, saved songs and
-  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, BAND (a summary each and
+  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, COMPOSE (a summary each and
   "HI-RES only for now"); every card has HI-RES, which leaves LO-RES on that page.
 - **The sheet**: long lists (tracks, patterns, presets, grooves, songs) as a full screen of 26 px rows in two columns;
   a tap chooses, a drag scrolls, the arrows page.
@@ -1220,7 +1220,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 | NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
-| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, BAND (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
+| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, COMPOSE (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
 
 **Touch.** Nothing needs a hover: every control is named on screen; the long press (or ? then a tap) shows a card
 saying what a thing does, and on a value it also offers TYPE (the number pad), RESET and, on what a route or a lane
@@ -1310,6 +1310,35 @@ rule); ctest `s88native_boot` (the devices' lines, the hand-over, a key, a faile
 The LO-RES touch walk's sweep (13.7) now has caps of 20,000 gestures and 8 tries a command (`SWEEP_LO`,
 `SWEEP_TRIES`): at 12,000 and 3 it ended a few commands short whenever a change anywhere moved the seeded walk; a walk
 that reaches everything stops there, so the caps cost nothing then.
+
+### 13.9 Pages without the track list; BAND is COMPOSE (2026-12-06, branch s88-pages)
+
+Paul: *"When in mix mode, the left version of the tracks can go and we can reclaim that space. Since we have eight
+tracks we can widen each track. There's no need for the left track listing for chords. This is also true for 'Band.'
+After a song is made, dismiss the band view and go straight for the arrange view. Rename 'Band' to 'Compose'."*
+
+- **No track list** beside ARRANGE (14.3), MIX, CHORDS and COMPOSE (`V.WIDE` in ui/os/screen.js): each runs the
+  full width, 1012 pixels where it had 844.
+- **MIX**: the strips are the tracks. A strip is an eighth of the room the strips have (92 pixels, from 48; never
+  under 48), the same width however many tracks there are. Its head is the track's colour, kind and name: a click
+  selects the track, a double-click renames it; MUTE and SOLO stay at its foot. Every bar, the EQ, the sends and the
+  insert slots gain the width; an insert slot shows its effect's whole name when it fits (COMPRESSOR, TRANCE GATE),
+  and the bars grow taller into the room under them. With fewer than eight tracks, + TRACK stands where the next
+  strip would.
+- **CHORDS**: the library, the sequence, its editor and the keyboard take the width (the FOLLOW chips with them).
+- **COMPOSE** (the page that was BAND): the same Stellate band, the composer; the page is named for what you do on
+  it. The tab, the LO-RES card, FILES' button, the start-up screen's extension line and ABOUT say COMPOSE; "the
+  band" stays where it means the composer and its members (THE BAND: on the genre panel, STELLATE BAND on the start-up
+  screen's system line). The page's key (`band`, `#band`), its commands (`band.*`), `V.band`, ui/stellate.js's `B` and
+  the files (v-band.js, lo-band.js) keep the old name, so saved hashes and the command registry stay as they were.
+- **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
+  LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
+  is a tab away to build another.
+- **ARRANGE fills its height** (Paul: *"Arrange should use 100% of the vertical space available to it"*): under the
+  section row and the chord lane, the track rows share what is left, up to 96 pixels a row (40 before), the pixels a
+  division leaves over a pixel each to the first rows, so eight tracks end on the page's foot. Fewer tracks get taller
+  cells (more room for the notes in them and the SUB and pad marks); in PERFORM the bars grow with the row, 20 pixels
+  up to 34. One track stops at 96.
 
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
@@ -1551,11 +1580,11 @@ schola 8-10 LU too quiet and the 909 drums 5-7 LU too loud, and it took no accou
 and instant (no rendering when it runs). It is calibrated offline against a corpus:
 
 - **The corpus** (`node tools/smartcal_corpus.js DIR`), 336 songs and 1271 tracks:
-  - 212 BAND builds (106 genres, the chants among them, two seeds each);
+  - 212 band builds (106 genres, the chants among them, two seeds each);
   - the 11 demo songs;
   - 32 MORE LIKE moves;
   - 4 JOURNEYs and their 48 sections, each cut to a song as B.journeyMix cuts it;
-  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and BAND builds with a swell and an
+  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and band builds with a swell and an
     accent lane).
 - **The tool** (`build/s88smartcal DIR [--write]`):
   - Renders each song (60 s; a section whole). Each track's integrated loudness at its strip and the master's are
@@ -1731,7 +1760,7 @@ screen's table in ui/model.js M.INSERT_TYPES):
 Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
 into the track."*
 
-- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on BAND (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on COMPOSE (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
   `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
   One undo step; the same seed gives the same song; RE-ROLL a new seed.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
@@ -1754,7 +1783,7 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on BAND, `via`),
+- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on COMPOSE, `via`),
   the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
   first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
   members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
@@ -2003,6 +2032,136 @@ TRANCE GATE's bass in tools/make_songs.js. BOSSA and CHANT + BEAT have no four-o
 and are left as they are.
 
 
+## 21. The singing voice (2026-12-06)
+
+(The synthesis, branch s88-sing, writes the rest of this section. 21.x is the words side, branch s88-words; the two meet
+at the phoneme stream, `src/stellate88/PhonemeStream.h`.)
+
+### 21.x Words
+
+Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
+a track's lyric string is no longer the source.
+
+**On a note** (song JSON: `note.w`, `note.ph`, `note.cl`):
+
+| `w` | sings |
+|---|---|
+| `love` | a whole word (all its syllables on this note: "fire" is F AY1 ER0 on one note) |
+| `hal-` | a syllable whose word goes on in the next sung note: `hal-` `le-` `lu-` `jah` is one word, looked up as *hallelujah* |
+| `-` | a melisma: the vowel before carried on (legato, a new pitch, no new onset) |
+| `_` | a breath: the singer rests on this note (a legato line is let go) |
+| nothing | as `-` (the first such note of a line sings *ah*) |
+
+`ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
+before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
+syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
+notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
+once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
+
+**Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
+word an onset, from `track.word`, the patterns in the order the song first plays them: the sections, then the rest).
+The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
+clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
+old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
+a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+syllables in turn, or a lyric with no notes to go on, or *ah*.
+
+**Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
+- *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
+  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
+  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
+  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
+  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
+  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
+  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
+  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
+  song says otherwise.
+- *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
+  rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
+  -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Such a word is marked *unknown* on the screen.
+- *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
+  h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
+  from a short lexicon, else the penult when it is heavy, else the antepenult.
+- *Japanese:* kana (hiragana, katakana, the small ya yu yo, the long mark, the small tsu) or romaji, a **mora a
+  syllable**: a long vowel is its own mora (a melisma), the moraic n its own (M before p b m, NG before k g), a doubled
+  consonant closes the mora before. R is tapped.
+
+**Syllables** by the **maximal onset** within English phonotactics (the onsets English allows: one consonant but NG;
+a stop or F with R or L; S with a stop, a nasal, L or W; S P R, S T R, S K R, S P L, S K W; a consonant with Y only
+before UW, UH or ER). A word's syllables spread over its notes, one a note; more syllables than notes: the last note
+sings the rest; more notes than syllables: the extra notes carry the vowel on. Typed text is split into a syllable a
+note the same way, the letters cut where the sounds are (`lis- ten`, `hal- le- lu- jah`, `lit- tle`); a hyphen typed
+inside a word forces the break.
+
+**Stress into music.** A stressed syllable's leading consonants are sung 15% longer and 25% stronger (an unstressed
+one's 15% shorter and 20% softer), and its vowel lands on the beat: the sequencer starts the note early by its
+consonants' length (at most 200 ms on a stressed syllable, 150 otherwise, a step at most), or by the note's own `cl`
+(its consonants stretched or squeezed to fit). The stream carries the stress on every event, so the synthesis can
+brighten it. A melisma takes the closing consonants of the syllable before it (they close the last note of the vowel).
+
+**The stream** (`PhonemeStream.h`, s88-sing's, adopted as it is): a note's events (`NotePhonemes`): the phoneme
+(ARPAbet, plus DX, RR, E, O, AX, Q, SIL), its stress, PE_SYLLABLE, PE_WORD, PE_WORD_END, PE_NUCLEUS (the sound the note
+holds, one a note), PE_MELISMA, PE_PHRASE (the first after a breath), its start in ms from the beat (onset consonants
+negative) and its length. The words side builds it from the notes when the song is read (`Word::stream`), and until the
+new synthesis lands also today's Klatt targets (`Word::segs`, Phonemes.cpp). WORDS keeps richer events of its own
+(`SungEvent`: onset, coda, the note) and `timeStream` places a line in time (the vowel exactly on the beat, the held
+vowel to the note's end less its closing consonants). Generated notes carry their source's syllable: a ratchet's
+repeats carry the vowel on, a mangle that rewrites a note keeps its syllable, an ARP's first note after its chord
+changes sings the chord's syllable and the rest carry the vowel on, a generator's notes carry the vowel on. A SUB's
+variants each carry their own words: a variant duplicated and retyped is a words-only variation, verse 1, 2 and 3 on
+the loops of one pattern.
+
+**The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
+opens from SOUND). VOICE keeps no lyric panel.
+- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
+  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
+  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
+  Text can be pasted.
+- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
+  syllable or its sounds (`note.word`).
+- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
+  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
+  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
+  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
+  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
+  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
+  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
+- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
+  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
+  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
+  tap on a note types it; EDIT has LYRIC for the selection.
+- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
+  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
+  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
+  `track.lyric` is gone.
+
+![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
+![LYRIC typing on nine notes](words/words-lyric.png)
+![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
+![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
+![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+
+**The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
+Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
+variants (the same notes, verses 1 to 3), the alto, tenor and bass singing the soprano's words, the organ's own SUB
+silent in the first verse.
+
+**Proof.** `s88words` (ctest): the dictionary (its size, words with several pronunciations, the song's own, its first
+and last entries), the NRL rules and the stress guess on words it lacks, the maximal onset on tricky words, the letters
+split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
+kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
+VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
+(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
+syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
+selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+WebAssembly build). Shots: tools/words_shots.s88 on the native app.
+
+**Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a
+word that runs over the end of a pattern; timing a note's phonemes beyond its consonants' lead (the stream has room).
+
 ## 22. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)
 
 Paul agreed: the ISD-88 had no limits (up to sixteen tracks, each with 8 voices of 4 operators of 9 kinds, 183
@@ -2100,7 +2259,7 @@ percentile, then in period mode, the notes taken):
 | the rest | 24 to 37 | | 0 |
 
 Every demo fits; RIVER needed choices (22.6). A big choir runs into it audibly: four tracks of four singers in chords of
-four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a BAND build of a choral genre
+four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a band build of a choral genre
 (POLYCHORAL, MBUBE, CHORALE) or a supersaw genre comes near it, and the band plans for that (22.4).
 
 ### 22.3 ROM, RAM and the disk
@@ -2154,7 +2313,7 @@ songs are untouched.
 
 ![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
-![BAND: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
+![COMPOSE: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
 
 ### 22.6 The demo songs on eight tracks
 
@@ -2215,7 +2374,7 @@ tools/test_band.js: journeys of a track a member with program changes; tools/tes
 picked genres in order; tools/check_content.js: eight tracks at most, programs and program changes valid.
 
 **For Paul to decide**: the pool (256) is generous for the demos (most use 24 to 54); 192 would make TRANCE GATE and
-dense BAND builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
+dense band builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
 by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
 not carried.
 

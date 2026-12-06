@@ -515,4 +515,5 @@ write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, wit
 { const c64 = require('./c64_song.js'); write('fifty-hertz.json', c64(), 'showcase', 'A C64 tune on the music driver: chords on one voice at 50 Hz, SID drums, a PWM lead with slides and late vibrato.', c64.post); }
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
+require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)
 })();

@@ -179,7 +179,13 @@ struct Engine::TrackRt {
     uint64_t newestAge = 0;
     int laneNow = -1;
     float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
-    int word = 0, songWord = -1;
+    int word = 0, songWord = -1;  // a live note sings the pattern's syllables in turn: where it is
+    int16_t nextU = -2, nextLead = -1; int8_t nextUt = -1; // the syllable the note starting now sings (noteOn)
+    struct SungAt { double pos = 0, end = 0; int16_t u = -1; };
+    SungAt sungAt[16];            // its last sung notes, as scheduled (a choir part singing these words takes them by time)
+    int nSung = 0;
+    double lastFollow = -1;       // (a part that sings another track's words: the note it last took a syllable from)
+    Seg lastVowel; bool haveVowel = false; // the vowel it last held (a melisma on a new voice sings it)
     float bend = 0, modWheel = 0;
     bool sustain = false;
     bool sustained[128] = {};

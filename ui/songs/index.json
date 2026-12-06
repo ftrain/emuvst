@@ -40,6 +40,16 @@
   "tracks": 5
  },
  {
+  "file": "hymn.json",
+  "name": "HYMN",
+  "kind": "showcase",
+  "about": "Words on the notes: one tune, three verses (a SUB of three variants on the soprano), the alto, tenor and bass singing the soprano's words, the organ in from the second verse.",
+  "bpm": 72,
+  "bars": 24,
+  "length": "1:20",
+  "tracks": 5
+ },
+ {
   "file": "euclid.json",
   "name": "EUCLID",
   "kind": "showcase",

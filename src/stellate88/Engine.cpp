@@ -144,7 +144,7 @@ const Patch& Engine::basePatchOf(const Voice& v) const {
 
 uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? trk[size_t(t)].glides : 0; }
 
-int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
+int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rtp = trk[size_t(t)];
@@ -155,6 +155,19 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
     if (tr.mode == MODE_DRUMS && (livePadMask(tr) >> imod(note, 8)) & 1) return -1;
     if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     Voice* vs = &voices[size_t(t * numVoices)];
+    {   // what it sings (start and retarget read it); a breath: the singer rests, the line is let go
+        TrackRt& rt = trk[size_t(t)];
+        rt.nextU = int16_t(u); rt.nextUt = int8_t(ut >= 0 && ut < numTracks ? ut : t); rt.nextLead = int16_t(lead);
+        const Track& wt = cur->song.tracks[size_t(rt.nextUt)];
+        if (tr.mode != MODE_DRUMS && u >= 0 && u < int(wt.words.size()) && wt.words[size_t(u)].kind == 2) {
+            bool sings = false;
+            for (const auto& o : tr.sound(pg).ops) sings = sings || o.type == OP_VOICE;
+            if (sings) {
+                for (int i = 0; i < numVoices; ++i) if (vs[i].on && vs[i].held) release(vs[i], false);
+                return -1;
+            }
+        }
+    }
     if (tr.mode == MODE_DRUMS) {
         const int vi = imod(note, 8);
         const auto& kit = tr.kitOf(pg);
