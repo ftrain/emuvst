@@ -37,7 +37,7 @@ constexpr int numEchoSync = 9, numRateSync = 8;
 extern const double ECHO_SYNC_BEATS[numEchoSync]; // 1/16, 1/8 T, 1/8, 1/8 DOT, 1/4 T, 1/4, 1/4 DOT, 1/2, 1 BAR
 extern const double RATE_SYNC_BEATS[numRateSync]; // 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/32
 // perform smoothing: JUMP, STEP (next 16th), 1/4, 1 BAR, 2 BARS, 4 BARS (in sixteenths; STEP is -1)
-constexpr int numSmooth = 6;
+constexpr int numSmooth = 8; // (1/2 and 8 BARS appended: the indexes before them hold)
 extern const char* const SMOOTH_NAMES[numSmooth];
 extern const double SMOOTH_STEPS[numSmooth];
 // the master stutter's lengths, in sixteenths (the last, SHRINK, starts at 1/4 and halves down to 1/32)

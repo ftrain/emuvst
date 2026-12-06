@@ -88,7 +88,7 @@ function setOps(c, v) {
 const PLAYS = ['ONCE', 'LOOP', 'PINGPONG'];
 const stepMs = () => 60000 / (M.song.bpm || 120) / 4;
 // SMOOTH as a length in steps (the engine's SMOOTH_STEPS): JUMP at once, STEP to the next step, 1/4 a beat, then bars
-const SMOOTH_STEPS = { JUMP: 0, STEP: 1, '1/4': 4, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64 };
+const SMOOTH_STEPS = { JUMP: 0, STEP: 1, '1/4': 4, '1/2': 8, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64, '8 BARS': 128 };
 V.SMOOTH_STEPS = SMOOTH_STEPS;
 // what a gesture is heard as, [ms, value] points: ONCE, a ramp from where it was to where you let go over the SMOOTH
 // length; LOOP and PING-PONG, the motion's shape with one pass stretched to the SMOOTH length (its own length for JUMP
@@ -107,6 +107,15 @@ function gesture(c, value, final, smooth, a = {}) {
   mo.pts.push([Math.round(K.now() - mo.t0), value]);
   U.perform.targets[c.key] = value;
   const record = a.record != null ? !!a.record : !!U.perform.record !== !!K.mouse.alt, play = PLAYS[a.play != null ? a.play : U.perform.play] || 'ONCE';
+  // HOLD (not recording): the move is heard while you hold the bar (each move a ramp, smoothed), and goes back to where
+  // it was when you let go (smoothed the same); the song is not changed
+  const hold = !!U.perform.hold && !(record && c.t != null);
+  if (hold) {
+    if (!final) { if (c.i >= 0) V.ramp(c.i, value, sm); else return valueOf(c) === value ? [] : setOps(c, value); return []; }
+    delete U.perform.targets[c.key]; U.perform.motion = null;
+    if (c.i >= 0) { V.ramp(c.i, mo.from, sm); return []; }
+    return valueOf(c) === mo.from ? [] : setOps(c, mo.from);
+  }
   if (!final) return (sm === 'JUMP' || c.i < 0) && !(record && c.t != null) ? (valueOf(c) === value ? [] : setOps(c, value)) : [];
   delete U.perform.targets[c.key]; U.perform.motion = null;
   const pts = heard(mo, value, sm, play);
@@ -164,8 +173,10 @@ C.defs('arrange', [
     run: (c, a) => { PERF.forEach(P => { const cc = ctl(a.t, P.k); if (cc) stopMotion(cc.key); }); K.say('Cleared the lanes of ' + c.s.tracks[a.t].name); return perfLanes(c, a.t).reverse().map(j => O.splice(lanesPath(c, a.t), j, 1)); } },
   { id: 'perform.stop', label: 'STOP THE MOTIONS', short: 'STOP', icon: 'stop', tip: 'Stop every gesture still moving (a LOOP or PING-PONG motion plays until stopped); recorded lanes stay', gen: () => ({}), run: () => { stopMotion(-1); K.say('Every motion stopped'); } },
   { id: 'menu.perfCell', label: 'THIS CONTROL', icon: 'caret', tip: 'Right-click a control: clear its lane, the track\'s lanes, or stop the motions', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'perform.hold', label: 'HOLD OR LATCH A MOVE', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!U.perform.hold === !!a.v,
+    tip: (c, a) => a.v ? 'HOLD: a move lasts while you hold the bar and goes back when you let go' : 'LATCH: a move stays where you let go', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.perform.hold = a.v ? 1 : 0; } },
   { id: 'perform.smooth', label: 'SMOOTHING', noIcon: 'its label', short: (c, a) => D.SMOOTH[a.v], icon: (c, a) => a.v === 0 ? 'jump' : a.v === 1 ? 'stairs' : null, on: (c, a) => smoothNow() === D.SMOOTH[a.v], tip: (c, a) => D.SMOOTH_TIP[a.v], gen: (c, r) => ({ v: rnd(r, 6) }),
-    run: (c, a) => smoothNow() === D.SMOOTH[a.v] ? [] : [O.set(['perform', 'smooth'], D.SMOOTH[a.v])] },
+    gen: (c, r) => ({ v: rnd(r, D.SMOOTH.length) }), run: (c, a) => smoothNow() === D.SMOOTH[a.v] ? [] : [O.set(['perform', 'smooth'], D.SMOOTH[a.v])] },
   { id: 'pattern.queue', label: 'PLAY A PATTERN', noIcon: 'a choice', when: (c, a) => okTrack(c, a) && !!c.s.tracks[a.t].patterns[a.value], tip: (c, a) => (c.s.tracks[a.t] || c.tr).name + ': the pattern playing; a new one starts at the next bar',
     gen: (c, r) => { const t = rnd(r, c.s.tracks.length); return { t, value: rnd(r, c.s.tracks[t].patterns.length) }; }, run: (c, a) => { V.transport({ type: 'LAUNCH_PATTERN', t: a.t, p: a.value }); } },
   { id: 'perform.gesture', label: 'A GESTURE', noIcon: 'a bar', when: (c, a) => okTrack(c, a) && !!ctl(a.t, a.k),
@@ -266,16 +277,26 @@ V.perfRow = (ti, x, y, w, h, base) => {
   PERF.forEach((P, j) => { if (j >= 15) return; V.perfCell(ti, P.k, Math.round(x + 40 + (j % per) * gw), gy + Math.floor(j / per) * 18, Math.round(gw) - 4, 16, { idp: 'pfx', label: P.short + ' ' }); });
 };
 
+// how moves are timed (PERFORM's bars, MIX's, the master): RECORD, ONCE / LOOP / PING-PONG, STOP, SMOOTH (a beat to eight
+// bars), LATCH or HOLD. One state for every page that shows it; returns the height used
+V.movesBlock = (ix, yy, iw) => {
+  const y0 = yy;
+  K.button('pf.rec', ix, yy, iw - 26, 18, { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', font: 'small' });
+  K.button('pf.stop', ix + iw - 22, yy, 22, 18, { cmd: 'perform.stop', label: '' }); yy += 21;
+  const plw = [Math.floor((iw - 62) / 2), Math.floor((iw - 62) / 2), 58];
+  [0, 1, 2].forEach(v => K.button('pf.play' + v, ix + (v ? plw[0] + 2 : 0) + (v === 2 ? plw[1] + 2 : 0), yy, plw[v], 16, { cmd: 'perform.play', args: { v }, col: 'select', font: 'small' })); yy += 19;
+  const sw = (iw - 6) / 4;
+  D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, Math.round(ix + (v % 4) * (sw + 2)), yy + Math.floor(v / 4) * 18, Math.round(sw), 16, { cmd: 'perform.smooth', args: { v }, label: (D.SMOOTH_SHORT || D.SMOOTH)[v], col: 'amber', ink: 'ink', font: 'small', icon: null, dbl: () => C.exec('perform.smooth', { v: 1 }) }));
+  yy += 38;
+  const hw = (iw - 2) / 2;
+  K.button('pf.mlatch', ix, yy, Math.floor(hw), 16, { cmd: 'perform.hold', args: { v: 0 }, col: 'select', font: 'small' }); K.button('pf.mhold', Math.round(ix + hw + 2), yy, Math.floor(hw), 16, { cmd: 'perform.hold', args: { v: 1 }, col: 'select', font: 'small' }); yy += 19;
+  return yy - y0;
+};
 // ======================================================================= the panel beside ARRANGE (both views)
 V.perfPanel = (x, y, w, h) => {
   G.bevel(x, y, w, h, true, 'g12'); G.frame(x - 1, y - 1, w + 2, h + 2, 'g5');
   const ix = x + 5, iw = w - 10; let yy = y + 5;
-  K.button('pf.rec', ix, yy, iw - 26, 18, { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', font: 'small' });
-  K.button('pf.stop', ix + iw - 22, yy, 22, 18, { cmd: 'perform.stop', label: '' }); yy += 21;
-  const pw = (iw - 4) / 3, plw = [Math.floor((iw - 62) / 2), Math.floor((iw - 62) / 2), 58];
-  [0, 1, 2].forEach(v => K.button('pf.play' + v, ix + (v ? plw[0] + 2 : 0) + (v === 2 ? plw[1] + 2 : 0), yy, plw[v], 16, { cmd: 'perform.play', args: { v }, col: 'select', font: 'small' })); yy += 19;
-  D.SMOOTH.forEach((sm, v) => K.button('pf.smooth.' + v, Math.round(ix + (v % 3) * (pw + 2)), yy + Math.floor(v / 3) * 18, Math.round(pw), 16, { cmd: 'perform.smooth', args: { v }, col: 'amber', ink: 'ink', font: 'small', icon: null, dbl: () => C.exec('perform.smooth', { v: 1 }) }));
-  yy += 40;
+  yy += V.movesBlock(ix, yy, iw) + 2;
   // the master's bars: the output and the three returns
   MASTER.forEach((F, k) => { const cl = ctlMaster(F.k); if (!cl) return; bar(cl, ix, yy, iw, 14, { id: 'pf.m' + k, col: F.col, label: F.name, cmd: 'perform.master', args: { k: F.k }, tip: C.tipOf('perform.master', { k: F.k }) }); yy += 16; });
   yy += 4;

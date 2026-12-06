@@ -423,7 +423,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');
   };
   T['mix: every strip value a bar, the EQ too; a move with RECORD on is a lane in the playing pattern, seen on NOTES'] = async () => {
-    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
+    U.perform.hold = 0; const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
     for (const k of ['EQLO', 'EQMID', 'EQMIDF', 'EQHI', 'SENDA', 'SENDB', 'SENDC', 'PAN', 'LEVEL']) assert(H.hit('mx.' + k + '.' + t), 'a bar for ' + k);
     assert(H.hit('mx.eq' + t), 'the EQ switch');
     // EQ without RECORD: written into track.eq (made flat first when the track had none), undo takes it back
@@ -477,25 +477,25 @@ module.exports = (H, assert) => {
     const t = 1, P = M.paramIndex(t, 'CUTOFF'), drag = (id, f0 = 0.1, f1 = 0.95) => { H.wait(500); const b = H.hit(id); H.drag(b.x + b.w * f0, b.y + b.h / 2, b.x + b.w * f1, b.y + b.h / 2); };
     const after = n => H.calls.slice(n).filter(c => c[0] === 'ramp' || c[0] === 'motion');
     try {
-      H.page('perform'); C.exec('perform.smooth', { v: 5 }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
+      H.page('perform'); C.exec('perform.smooth', { v: D.SMOOTH.indexOf('4 BARS') }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
       let n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2);
       let got = after(n0); assert(got.length === 1 && got[0][0] === 'ramp' && got[0][1] === P && got[0][3] === '4 BARS' && got[0][2] > 100, 'ONCE: one ramp over 4 BARS to where it let go (not a motion): ' + JSON.stringify(got));
       // JUMP: at once (the song too)
       C.exec('perform.smooth', { v: 0 }); n0 = H.calls.length; drag('pf.CUTOFF.' + t, 0.9, 0.2); await H.tick(2); got = after(n0);
       assert(got.length && got[got.length - 1][3] === 'JUMP', 'JUMP: a ramp of no length'); assert(M.song.tracks[t].patch.cut < 60, 'and the song has it at once: ' + M.song.tracks[t].patch.cut);
       // LOOP: the motion, one pass stretched to the SMOOTH length (2 BARS: 32 steps)
-      C.exec('perform.smooth', { v: 4 }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
+      C.exec('perform.smooth', { v: D.SMOOTH.indexOf('2 BARS') }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
       const mo = got.find(c => c[0] === 'motion'), stepMs = 60000 / M.song.bpm / 4;
       assert(mo && mo[3] === 'LOOP' && Math.abs(mo[2][mo[2].length - 1][0] - 32 * stepMs) < 2, 'LOOP: the motion lasts 2 bars: ' + JSON.stringify(mo && mo[2].slice(-1)));
       // RECORD, ONCE, 1 BAR: the lane is the ramp as heard, from where it was to the end, over 16 steps
-      U.perform.play = 0; C.exec('perform.smooth', { v: 3 }); C.exec('perform.record');
+      U.perform.play = 0; C.exec('perform.smooth', { v: D.SMOOTH.indexOf('1 BAR') }); C.exec('perform.record');
       const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur], had = JSON.stringify(pat().lanes);
       drag('pf.DRIVE.' + t, 0.05, 0.95); const lane = pat().lanes.find(l => l.dst === 'DRIVE');
       const vals = lane.vals.slice(0, Math.min(16, pat().len));
       assert(vals.every((v, k) => k === 0 || v >= vals[k - 1]) && vals[vals.length - 1] > vals[0] + 20, 'a ramp, written as a ramp: ' + vals);
       V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), had); C.exec('perform.record');
       // MIX's bars are the same gesture
-      C.exec('perform.smooth', { v: 5 }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
+      C.exec('perform.smooth', { v: D.SMOOTH.indexOf('4 BARS') }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
       assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
   };
@@ -633,6 +633,21 @@ module.exports = (H, assert) => {
     assert.strictEqual(p.len, Math.min(64, sec.bars * 16), 'as long as the section'); assert.strictEqual(E.sceneOf(M.song, k).pats[t], n0, 'placed in the section');
     assert.strictEqual(U.page, 'notes'); assert.strictEqual(U.track, t); assert.strictEqual(tr.cur, n0, 'NOTES on it'); assert.strictEqual(U.roll.tool, 0, 'in DRAW');
     V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'one undo'); U.arrange.follow = 1;
+  };
+  T['moves timed as REMIX: SMOOTH up to 8 BARS on MIX and PERFORM (one state), HOLD goes back when you let go, LATCH stays'] = async () => {
+    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    const t = 1, P = M.paramIndex(t, 'LEVEL'), after = n => H.calls.slice(n).filter(c => c[0] === 'ramp');
+    try {
+      V.selectTrack(t); H.page('mix'); assert(H.hit('pf.smooth.7') && H.hit('pf.mhold') && H.hit('pf.rec'), 'the moves panel on MIX');
+      H.clickId('pf.smooth.7'); assert.strictEqual(M.song.perform.smooth, '8 BARS'); H.page('perform'); assert(H.hit('pf.smooth.7'), 'and on ARRANGE / PERFORM, the same');
+      H.page('mix'); const b = H.hit('mx.LEVEL.' + t), was = M.song.tracks[t].level; let n0 = H.calls.length; H.wait(500);
+      H.drag(b.x + b.w * 0.2, b.y + b.h / 2, b.x + b.w * 0.9, b.y + b.h / 2); await H.tick(1);
+      let r = after(n0); assert(r.length && r[r.length - 1][1] === P && r[r.length - 1][3] === '8 BARS' && r[r.length - 1][2] > was, 'LATCH: a ramp over 8 BARS to where it was let go');
+      H.clickId('pf.mhold'); assert.strictEqual(U.perform.hold, 1); n0 = H.calls.length; H.wait(500); const b2 = H.hit('mx.LEVEL.' + t), song0 = JSON.stringify(M.song);
+      H.down(b2.x + b2.w * 0.3, b2.y + b2.h / 2); H.move(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert(r.length && r[r.length - 1][2] > 90, 'HOLD: heard while held');
+      H.up(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert.strictEqual(r[r.length - 1][2], M.song.tracks[t].level, 'HOLD: back to where it was on release'); assert.strictEqual(JSON.stringify(M.song), song0, 'the song unchanged');
+      H.clickId('pf.mlatch');
+    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
   };
   return T;
 };

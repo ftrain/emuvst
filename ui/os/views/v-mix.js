@@ -167,8 +167,11 @@ function draw(r) {
     insert(V.tr(), c.x + 6, c.y + sh + 8, areaW - mw - 6, c.h - sh - 14);
     masterPanel(c.x + 6 + areaW - mw, c.y + sh + 8, mw, c.h - sh - 14);
   }
-  const fx0 = c.x + c.w - fxW - 6, fh = (c.h - 6 - 12) / 3;
-  for (let k = 0; k < 3; ++k) fxSlot(k, fx0, c.y + k * (fh + 6), fxW, fh);
+  // how a move of a bar is timed (as on ARRANGE's panel: one state): RECORD, how it plays, SMOOTH, LATCH or HOLD
+  const fx0 = c.x + c.w - fxW - 6, mvH = 118;
+  { const pr = K.panel(fx0, c.y, fxW, mvH, 'MOVES · HOW A BAR MOVES', { col: 'amberDk', icon: 'smooth' }); V.movesBlock(pr.x, pr.y, pr.w); }
+  const fy0 = c.y + mvH + 6, fh = (c.y + c.h - fy0 - 12) / 3;
+  for (let k = 0; k < 3; ++k) fxSlot(k, fx0, fy0 + k * (fh + 6), fxW, fh);
 }
 
 function strip(t, i, x, y, w, h) {
