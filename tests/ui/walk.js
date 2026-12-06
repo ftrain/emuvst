@@ -17,7 +17,7 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 12000);
+  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 5000), SWEEP = +(process.env.SWEEP_LO || 18000); // (18000: VOICE has four views of the singing voice, spec 21)
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
   // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)

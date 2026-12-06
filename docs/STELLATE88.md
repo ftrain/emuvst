@@ -191,6 +191,10 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
 - **Proof:** a rendered word has a clear fundamental at the note's pitch and formant peaks where the
   phoneme table puts them, and the test renders "hello world" and the demo lyric to WAV. If a speech
   recogniser (whisper) can be installed, the test transcribes the render.
+- **Since section 21** (the singing voice): the source is an LF glottis read pitch-synchronously, each singer has a
+  singer's pitch (overshoot, scoop, a vibrato that comes in late), and a singer chooses KLATT (this section's cascade),
+  TUBE (a waveguide of the vocal tract) or FOF; the director's controls are JUST, SCATTER, SPREAD, BLEND, STAGE, BREATH
+  SYNC, WHISTLE and SHAPE.
 
 ## 3. The DSP-88
 
@@ -1628,3 +1632,176 @@ sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the
 **Not done yet**: moving or resizing a SUB's box (make a new one); drawing one in LO-RES; SUBs in the band composer;
 a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
 records into the pattern (the shown variant).
+
+## 21. The singing voice (2026-12-06, branch s88-sing)
+
+Paul: *"a vocal synthesizer that REALLY sings, unique but crisp and good, with full controls for the choir director, deep
+on math and synthesis."* The VOICE operator keeps everything section 2 promised (the lyric a word a note, one to four
+singers, harmony, legato word joins, the loudness of a saw) and gets a singer's body: a real glottis, a singer's pitch,
+three tracts to choose from, and a director's controls over the choir. Old songs load unchanged in their notes and sing
+better (section 21.6). The words (dictionary, letter to sound, stress, syllables, melisma) are WORDS' (section 21.x,
+branch s88-words); the two meet in the phoneme stream (21.5).
+
+Files: `Glottis.h/.cpp` (the LF tables), `Speech.h/.cpp` (the choir, the singer's pitch, KLATT and FOF), `Tube.h` (the
+waveguide, its SIMD lanes), `Tract.h` and `TractData.h` (Story's modes, from `tools/tract_fit.cpp`), `PhonemeStream.h`
+(the interface with WORDS), `Phonemes.cpp` (the tube's consonant gestures); the screen's `ui/os/views/v-voice.js` and
+`ui/os/lores/lo-voice.js`; the proof `tests/s88voice.cpp`; renders `tools/sing_render.cpp` (`build/s88sing`).
+
+### 21.1 The choir's controls
+
+Each VOICE operator is a section of the choir: one to four singers sharing its controls, each singer a little unlike the
+others (BLEND). Every number is a named destination (Dests.cpp, M.DESTS groups SINGER and CHOIR), so the mod matrix and
+the lanes reach all of them.
+
+| control | key | range | what it does |
+|---|---|---|---|
+| ENGINE | `engine`, `seng[4]` | KLATT TUBE FOF | the tract, for every singer, or each its own |
+| GLOTTIS | `glottis` | LF WAVE | the LF model, or a ROM wavetable (`table`, its frame `posZ`) |
+| TRACT LENGTH | `len` | 13..19 cm (0: the voice type's) | the formants scale as 17.5 / L |
+| RD | `rd` | 0.3..2.7 (0.8) | Fant's shape parameter: pressed .. breathy |
+| EFFORT | `effort` | 0..100 (50) | Rd, the spectral tilt, the level and the breath together; velocity moves it |
+| RING | `ring` | 0..100 (15) | the singer's formant: the epilarynx narrowed, F3..F5 drawn together near 3 kHz |
+| OPEN, TONGUE | `open`, `tongue` | -100..100 | the jaw (F1) and the tongue (F2), in the tube along the plane's gradients |
+| NASAL, BREATH | `nasal`, `breath` | 0..100 | the velum open in vowels; aspiration |
+| GROWL, FRY | `growl`, `fry` | 0..100 | period-2 alternation; long irregular pressed periods |
+| VIB DEPTH, RATE, DELAY, EVEN | `speech.vib`, `vibRate`, `vibDelay`, `vibReg` | 0..100, 3..9 Hz, 0..2 s, 0..100 | the vibrato |
+| SCOOP, OVERSHOOT, LEGATO | `scoop`, `overshoot`, `legato` | 0..100 | the pitch's onset and its dynamics |
+| DICTION | `diction` | 0..100 (50) | the transitions' speed and the consonants' bite |
+| WHISTLE, HARMONIC | `whistle`, `wharm` | 0..100, 2..16 | overtone singing |
+| SHAPE | `shape` | 0..100 (50) | one conductor's gesture: EFFORT, OPEN (through effort) and the vibrato's depth |
+| PULL, the square | `vsq`, `pos`, `posY`, `morph` | 0..100, 0..127 | the vowel square (21.3) |
+| JUST | `just` | 0..100 | each singer pulled to just intonation against the chord's root |
+| SCATTER, SPREAD, BLEND | `scatter`, `spread`, `blend` | 0..100 | onsets apart; pitch errors corrected; how alike the singers are |
+| STAGE | `stage` | 0..100 (40) | the singers across the stereo |
+| BREATH SYNC | `inhale` | 0..100 | a breath in before each phrase |
+
+### 21.2 The source and the singing physics
+
+**The LF glottis.** The glottal flow derivative of Liljencrants and Fant (1985), E(t) = E0 e^(a t) sin(pi t / tp) to
+the main excitation te, then the exponential return -(Ee / (eps ta)) (e^(-eps (t - te)) - e^(-eps (tc - te))) to closure.
+Its shape comes from one number, Fant's Rd (1995): Ra = (-1 + 4.8 Rd) / 100, Rk = (22.4 + 11.8 Rd) / 100,
+Rg = Rk / (4 (0.11 Rd / (0.5 + 1.2 Rk) - Ra)); then tp = 1 / (2 Rg), te = tp (1 + Rk), ta = Ra (in periods). Epsilon is
+solved from eps ta = 1 - e^(-eps (1 - te)) (Newton), alpha from zero net flow over the period (bisection: the open phase's
+area balances the return's), E0 from continuity at te. Thirteen rows, Rd 0.3 to 2.7, each sampled at 16384 points and
+transformed (FFT); each row is normalised to the same power from 300 Hz to 4 kHz at f0 150 Hz, so Rd changes colour and
+not loudness. From each row sixteen tables keep 2, 3, 4, 5, 8 ... 362 harmonics (half-octave steps), each at least 8
+times oversampled for its linear interpolation; at a period's start a singer takes the largest whose top harmonic is
+under 0.46 of the rate. Between two rows the reading is time-warped so their excitations fall together (blended as they
+are, two pulses a few tenths of a millisecond apart comb the spectrum: a notch near 1 kHz at 110 Hz, found and fixed).
+Everything about the source changes at the instant of closure (the period's end, where dU/dt is zero): the period, the
+row, the mip, the amplitude. Pitch-synchronous, it cannot click.
+
+**EFFORT.** effort = EFFORT + (velocity - 100) / 2 + (SHAPE - 50) 0.8 (velocity 100 is the effort as set). Rd is
+multiplied by 2^(-(effort - 50) / 50 x 1.3); below 50 a one-pole tilt takes up to 14 dB off at 3 kHz and the breath
+rises; the level moves 4 dB either way. Measured: loud has 19 dB more 2-5 kHz against 0.1-1 kHz than soft, and is 4-6 dB
+louder. High notes are sung laxer (Rd up to 1.8 times by 800 Hz: head voice, H1 strong) so a soprano's E5 is not heard an
+octave up.
+
+**Aspiration** is noise times the glottal flow U(t) (the coarse flow table, the derivative integrated): pulsed, as it is
+in a real voice, with a leak through the closed phase that grows with Rd (a breathy glottis never closes). A WHISPER holds
+the glottis open: not pulsed.
+
+**The pitch.** Each singer's pitch (semitones) follows its target through f'' + 2 zeta w f' + w^2 f = w^2 target,
+integrated a control block at a time (semi-implicit Euler, w dt < 0.03): OVERSHOOT sets zeta = 1 - 0.7 OVERSHOOT / 100
+(the default 40: zeta 0.72, a 4% overshoot), LEGATO the natural frequency 14 x 2^(-2.5 LEGATO / 100) Hz (5.9 Hz at 50).
+A fresh note starts SCOOP x 2.5 / 100 semitones below. The vibrato comes in after VIB DELAY over 350 ms (smoothstep);
+its rate and depth wander as Ornstein-Uhlenbeck walks (0.6 and 0.8 s, sized by 100 - EVEN), and a slower walk (1.5 s,
+about a cent) drifts the pitch. Measured: a legato third peaks 78 cents over at OVERSHOOT 80 and 3 at 0; SCOOP 80 starts
+169 cents under and settles within 5.
+
+**F1 tuning.** As the pitch nears F1 the singer opens the jaw: F1 = smooth max(F1, 1.1 f0) (the soft maximum
+(a + b + sqrt((a - b)^2 + (0.12 a)^2)) / 2, so nothing corners), up to about 1.2 kHz (scaled with the tract); in the tube
+the shape is moved along the plane until its F1 is that. Measured: a soprano's EE at C6 (1047 Hz) has F1 at 1154 Hz; at
+C4 it stays at the vowel's 343 Hz.
+
+**Diphthongs** are held on their first vowel; the glide is sung at the note's end (or into the next word, legato).
+
+**GROWL** makes every other period 10% longer, 55% weaker and laxer: a subharmonic an octave down. **FRY** stretches
+each period 1.2 to 3 times at random, pressed (Rd toward 0.35), uneven: creak.
+
+### 21.3 The tracts
+
+**KLATT** is section 2's cascade (F5..F1, the nasal pole and zero, the parallel noise branch), its resonators recomputed
+when the frame moves. **FOF** (Rodet 1984) starts, at each closure, a grain per formant: sin(2 pi F t) e^(-pi B t)
+under a raised-cosine attack (2.2 to 3.8 ms, softer singing slower; F1's twice as long so its skirt does not bury F2),
+its amplitude the LF row's harmonic at F times the cascade's gain there. Up to six grains a formant overlap. Glassy and
+cheap. **TUBE** is a Kelly-Lochbaum waveguide (`Tube.h`), the description at the top of that file:
+
+- Sections one tick long at twice the output rate (0.365 cm at 96 kHz: 48 for 17.5 cm, "about 44"); the junction
+  r = (A_j - A_j+1) / (A_j + A_j+1), d = r (f_j - b_j+1), f' = f + d, b' = b + d, a wall loss of 0.9988 a tick.
+- The glottis reflects 0.97 closed to 0.6 open, with the flow (its losses widen F1 in a breathy voice), through a first
+  order Thiran allpass that carries the length's fraction of a section: TRACT LENGTH is continuous.
+- The lips reflect -1 / (1 + 2 j w tau), tau = 8 a / (3 pi c) (a piston's radiation impedance as an inductance and a
+  resistance in parallel), radiate A (f + lp): the outgoing volume velocity's far field, from a dU/dt source.
+- The nose (34 sections after Dang and Honda's MRI areas) hangs from the velum at 55% of the tract by a three-port
+  junction p = 2 sum(A_k p_k) / sum(A_k), each outgoing wave p - p_k; the nostrils radiate as the lips do.
+- The air: the mouth's pressure P relaxes toward Ag^2 / (Ag^2 + Aout^2) (the flow in through the glottis equal to the
+  flow out); the jet's velocity at the narrowest section goes as sqrt(P); over a critical velocity (the Reynolds
+  number's threshold) noise is injected just downstream, growing with the excess and the jet's width. A stop's closure
+  builds the pressure, its release is the burst; voicing weakens as P rises.
+- Decimated by the same polyphase IIR half-band as FM feedback (Antialias.h), a lane each.
+- Four singers are four SIMD lanes (simd::f4, NEON / SSE2 / wasm128); a lane's tract starts at its own glottis section
+  (the ones before it dead), so each singer has its own length. The kernel is written with no multiply and add in one
+  vector expression, and a test runs it against the plain four-float reference: bit for bit the same.
+
+**The vowels in area space.** Story's modal form A(x) = pi/4 (Omega(x) + q1 phi1(x) + q2 phi2(x))^2 (Story and Titze
+1998, Story 2005). Story's tables (Story, Titze and Hoffman 1996; Story 2008) are not reproduced here: `tools/tract_fit.cpp`
+reconstructs thirteen vowels' area functions with the features those MRI data have (the narrow epilarynx; /i/'s wide
+pharynx and narrow palate; /a/'s narrow pharynx and wide mouth; /u/'s velar constriction and small lips ...), takes their
+mean diameter as Omega and their first two principal components as phi1 and phi2 (78% and 13% of the variance), and
+fits each vowel's (q1, q2) through this tube to the formants the phoneme table gives it (a pull toward its own
+projection keeps it a shape a tract has; the fit's mean error 5%, its worst 13%, AE and OW). No vowel is narrower than
+0.2 cm2: the consonants close the tract. The plane's formants on a 33 x 33 grid are written with the modes
+(`TractData.h`); any formants have a shape by Newton's method on that grid, so every vowel and glide of the table, the
+vowel arc and the square's point are shapes, and coarticulation interpolates q1 and q2 (vowel to vowel under the
+consonants, Ohman's way). A consonant is a gesture on top: A(x) <- A(x) - w g(x) (A(x) - min(A, a_c)), g a smooth bump
+at its place (lips 1.0, alveolar 0.88, postalveolar 0.84, palatal 0.76, velar 0.66 of the way up), a_c 0 for a stop, 0.05
+to 0.15 for a fricative, 0.25 to 0.6 for an approximant; R and L and W have a second; the lips round; the velum opens 0.5
+cm2 for M N NG; the voiceless sounds hold the glottis apart.
+
+**The vowel square** is the (q1, q2) plane, 0..127 each way: `pos` and `posY` (TABLE X and Y, so their lanes and routes
+play it), its path the operator's `morph` (the cube's automorph, its AIM gesture, its legs and loops), PULL how far every
+vowel goes to it (the tube's shape; for KLATT and FOF the grid's formants there).
+
+**WAVE GLOTTIS** reads a ROM wavetable's frames (`table`, `posZ` through them, the set's own mips) as the glottis.
+
+**Measured** (`s88voice`, a held vowel at C2 so the harmonics trace the envelope, F1 and F2 against the table's):
+KLATT mean 1.5%, worst 4.1%; TUBE mean 2.2%, worst 6.0%; FOF mean 1.3%, worst 5.4%.
+
+### 21.4 The choir director
+
+**JUST** pulls each singer toward the just ratio of its tone over the chord's root (the chord under the step: the
+sequencer sends its root and tones with each STEP), with a 200 ms lag: 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3,
+16/9, 15/8; a dominant seventh 7/4, a minor seventh over a minor third 9/5, a diminished fifth in a diminished chord 7/5,
+an augmented fifth 25/16. Without a chord the voice's own note is the root. Measured: a C major triad's beating (6-15 Hz
+in the envelope of the third's 4th harmonic) drops from 1.0 dB to -5.4 dB.
+
+**SCATTER** gives each singer an onset, log-normal about a median of 10 + 50 SCATTER / 100 ms (sigma 0.5), the first in on
+time (measured: a 4-singer onset rises in 48 ms at 100, 16 at 0). **SPREAD**: each singer starts off pitch by a normal
+error of SPREAD x 0.3 semitones, corrected with a 250 ms time constant. **BLEND**: tract length, Rd and vibrato rate differ
+by their deviations times 2 (1 - BLEND / 100) (at 50 as the old choir's). **STAGE** places the singers left to right with
+equal power (correlation of left and right 0.53 at 100); the operator's pan still moves the whole. **BREATH SYNC**: a note
+after a rest (the sequencer marks it) starts 180 + 2.2 BREATH SYNC ms early with an inhalation (band-passed noise, its
+swell a raised sine), and the singers wait for it, so the vowel still lands on the beat (measured: within 20 ms). The
+sequencer looks that far ahead for such a track. **WHISTLE** merges F2 and F3 on harmonic n (and a narrow peak for it):
+measured 28 dB over its neighbours at 100. The second pitch source for n is any modulation: a lane on WHISTLE N plays a
+melody of overtones, or velocity to WHISTLE N in the mod matrix. **SHAPE** is the conductor's lane: effort + 0.8 (SHAPE -
+50) and the vibrato's depth times 0.5 + SHAPE / 100.
+
+### 21.5 The phoneme stream (with WORDS)
+
+`PhonemeStream.h`: a note's phonemes, `PhonemeEvent { ph, stress 0/1/2, flags, start, dur }`, at most 24, with the word.
+The inventory is ARPAbet (39) plus DX (tap), RR (trill), E and O (pure vowels), AX (schwa), Q (glottal stop), SIL. Flags:
+SYLLABLE, WORD, WORD_END, NUCLEUS (the sound the note holds), MELISMA (no new syllable: the last nucleus carried on to a
+new pitch, legato), PHRASE (BREATH SYNC may breathe). start is ms from the beat (onsets negative: VOICE starts the note that
+early), dur 0 means VOICE's own length. `noteSegments` (Phonemes.cpp) turns a note's events into the tract's segments.
+
+### 21.6 Old songs
+
+voiceType sets TRACT LENGTH (BASS 19, TENOR 17.5, ALTO 15.6, SOPRANO 14.6 cm; ROBOT is steady, no vibrato or drift;
+WHISPER unvoiced) while `len` is 0; choir, harmony, breath, cons, vowel and speech.vib are what they were; the engine is
+KLATT. The new defaults (RD 0.8, EFFORT 50, RING 15, SCOOP 15, OVERSHOOT 40, SCATTER 40, SPREAD 20, BLEND 50, STAGE 40)
+are what makes the old choirs sing better. Golden renders that changed: the songs choir, chant-beat and river, and the
+twenty VOICE presets; no other song or preset moved. Two presets were retrimmed (SPREAD CHOIR +2.9 dB, WHISPER -3 dB,
+`tools/trim_presets.js`), SMART MIX's VOICE constant moved +0.6 dB by hand, and above C6 a singer's level falls as
+sqrt(1000 / f0) (no singer fills the whistle register as the AGC would).

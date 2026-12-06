@@ -39,7 +39,7 @@ struct ChoirFrame {
 };
 
 // FOF: a formant's grains (a few overlap, one started a period)
-struct FofGrain { float re = 0, im = 0, cr = 1, ci = 0, env = 0, decay = 0, att = 0, attK = 0; int age = 0, attN = 1, life = 0; };
+struct FofGrain { float re = 0, im = 0, cr = 1, ci = 0, env = 0, decay = 0, att = 1, atS = 0, attC = 1, attS = 0; int age = 0, attN = 1, life = 0; }; // (att, atS: the attack's phasor)
 struct FofFormant { FofGrain g[6]; int next = 0; };
 
 struct Singer {
@@ -86,6 +86,7 @@ struct Singer {
     FofFormant fof[5];
     float fofAmp[5] = {}, fofF[5] = {}, fofBw[5] = {};
     bool newPeriod = false;    // a glottal closure since the last sample (FOF starts its grains)
+    float tubeLp = 0;          // TUBE: the radiated sound, its highs eased (the tract's and the head's losses above 3 kHz)
     Bp fn[3];                  // FOF's noise: through three band-passes at F1..F3
     // WHISTLE's peak
     Bp wh;
@@ -144,6 +145,7 @@ public:
     int singers() const { return n; }
     int segIndex() const { return sg[0].idx; }
     static float lenOfType(int voiceType); // the tract length (cm) an old voice type has
+    const tube::Core<Tube::V>& tubeCore() const { return tube.core; } // (for the tests)
 
 private:
     ChoirFrame eval(const Singer& s, int idx, double t, float shift) const;
@@ -173,6 +175,7 @@ private:
     uint32_t nrng = 1;
     bool anyTube = false, anyFof = false;
     double tubeRate = 0;
+    float tubeLpK = 1;
     float tSrc[4] = {}, tFlow[4] = {}, tAsp[4] = {}, tFric[4] = {}, tNoise[4] = {}, tAv[4] = {};
     Tube tube;
     Singer sg[maxSingers];

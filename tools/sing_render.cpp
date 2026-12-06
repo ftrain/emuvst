@@ -4,11 +4,13 @@
 //                                                                         the night" (for a speech recogniser)
 //   speak <engine> <voice> <out.wav>                                      that, two steps a word at 100 bpm
 //   choir <engine> <out.wav>                                               the same phrase, four singers in a triad
+//   cpu                                                                  each engine's cost, native (tools/sing_cpu.mjs: WASM)
 //   song <name> <seconds> <out.wav>                                       a demo song from the top (ui/songs/<name>.json)
 // Stereo, 48 kHz, 16 bits. The JSON it writes is read by an older engine too (it ignores what it does not know), so the
 // same command renders the before and the after.
 #include "../src/stellate88/Studio.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -43,13 +45,37 @@ int main(int argc, char** argv) {
     int a = 1;
     std::string ui = "ui";
     if (argc > 1 && std::ifstream(std::string(argv[1]) + "/samples.json")) ui = argv[a++];
-    if (argc - a < 2) { std::fprintf(stderr, "s88sing [ui] phrase|choir|song ...\n"); return 2; }
+    if (argc - a < 1) { std::fprintf(stderr, "s88sing [ui] phrase|english|speak|choir|song|cpu ...\n"); return 2; }
     const std::string what = argv[a++];
     Studio st;
     const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav"), tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
     st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
     st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
     st.prepare(SR, BLOCK);
+    if (what == "cpu") { // each engine: a POLY track holding an 8-note chord, 1 and 4 singers a voice, 4 s, best of 3
+        static const char* const ENG[3] = { "KLATT", "TUBE", "FOF" };
+        std::printf("native CPU of the singing voice: an 8-note chord held, 4 s, %% of one core (best of 3), block %d\n", BLOCK);
+        for (int e = 0; e < 3; ++e) for (int singers : { 1, 4 }) {
+            std::string notes;
+            for (int k = 0; k < 8; ++k) notes += std::string(k ? "," : "") + "{\"s\":0,\"n\":" + std::to_string(48 + k * 3) + ",\"l\":64,\"v\":100}";
+            const std::string song = "{\"v\":2,\"name\":\"CPU\",\"bpm\":120,\"tracks\":[{\"name\":\"V\",\"mode\":0,\"level\":80,\"lyric\":\"ah\",\"patch\":{\"name\":\"V\",\"algo\":11,\"filter\":0,"
+                                     "\"ops\":[{\"type\":\"VOICE\",\"level\":100,\"choir\":" + std::to_string(singers) + ",\"engine\":" + std::to_string(e) + ",\"env\":{\"a\":20,\"d\":500,\"s\":100,\"r\":300}}]},"
+                                     "\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[" + notes + "]}]}]}";
+            double best = 1e9;
+            std::vector<float> l(BLOCK), r(BLOCK);
+            for (int rep = 0; rep < 3; ++rep) {
+                st.setSong(song);
+                st.command({ Command::Play });
+                for (int b = 0; b < int(0.3 * SR / BLOCK); ++b) st.engine().process(l.data(), r.data(), nullptr, BLOCK);
+                const auto t0 = std::chrono::steady_clock::now();
+                for (int b = 0; b < int(4 * SR / BLOCK); ++b) st.engine().process(l.data(), r.data(), nullptr, BLOCK);
+                best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 4);
+                st.command({ Command::Stop });
+            }
+            std::printf("   %-6s 8 voices x %d singer%s %6.2f%%  (%.3f%% a singer)\n", ENG[e], singers, singers > 1 ? "s" : " ", best * 100, best * 100 / (8 * singers));
+        }
+        return 0;
+    }
     std::string out;
     double secs = 8;
     if (what == "song") {

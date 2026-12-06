@@ -62,7 +62,7 @@ template <class V> struct Core {
     float dx = 0.3646f, mu = MU, muN = MU_NOSE;
     int g[4] = { 53, 53, 53, 53 }, gmin = 53, nv[4] = { 0, 0, 0, 0 }, jc[4] = { 0, 0, 0, 0 };
     bool on[4] = { false, false, false, false }, nose = false;
-    float thA[4] = {}, thX[4] = {}, thY[4] = {};
+    float thA[4] = {}, thX[4] = {}, thY[4] = {}, gLp[4] = {}, gK = 0.5f; // (gLp: the glottis's losses rise with frequency)
     float A[4][MAXN] = {};
     float vel[4] = {}, abd[4] = {}, ac[4] = { 1, 1, 1, 1 }, P[4] = {}, uPrev[4] = {}, srcPrev[4] = {}, aspPrev[4] = {};
     int cur = 0;
@@ -81,6 +81,7 @@ template <class V> struct Core {
         nn = std::min(NN, std::max(8, int(std::lround(12.4f / dx))));
         const float k = float(96000 / fs);
         mu = std::pow(MU, k);
+        gK = float(1 - std::exp(-2 * 3.14159265358979 * 3500 / fs));
         muN = std::pow(MU_NOSE, k);
         reset();
     }
@@ -105,7 +106,7 @@ template <class V> struct Core {
         }
         lipLp[i] = 0; nosLp[i] = 0;
         h0a[i] = k0a[i] = h0b[i] = k0b[i] = h1a[i] = k1a[i] = h1b[i] = k1b[i] = 0;
-        thX[i] = thY[i] = 0; P[i] = uPrev[i] = srcPrev[i] = aspPrev[i] = 0;
+        thX[i] = thY[i] = 0; gLp[i] = 0; P[i] = uPrev[i] = srcPrev[i] = aspPrev[i] = 0;
     }
 
     void shape(int i, const float* area, float lenCm, float velum, float abduction, bool sing) {
@@ -204,7 +205,8 @@ template <class V> struct Core {
             thX[i] = b;
             thY[i] = y;
             const float inj = s[i] / std::max(0.05f, A[i][gi]);
-            Fo[gi][i] = rg[i] * y + inj;
+            gLp[i] += (y - gLp[i]) * gK; // the glottal end reflects the highs less (its losses, the subglottal system's)
+            Fo[gi][i] = rg[i] * gLp[i] + inj;
             if (tn[i] != 0) {
                 const int jn = std::min(n1, jc[i] + 1);
                 Fo[jn][i] = Fo[jn][i] + tn[i] / std::max(0.05f, A[i][jn]);

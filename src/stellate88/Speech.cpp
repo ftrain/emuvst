@@ -167,7 +167,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     // TUBE: the singers that sing through it (a legato word keeps each singer's engine)
     anyTube = false;
     for (int i = 0; i < n; ++i) anyTube = anyTube || (legato ? sg[i].engine : std::clamp(su.engines[i], 0, SE_COUNT - 1)) == SE_TUBE;
-    if (anyTube && tubeRate != sr) { tube.prepare(sr); tubeRate = sr; }
+    if (anyTube && tubeRate != sr) { tube.prepare(sr); tubeRate = sr; tubeLpK = float(1 - std::exp(-2 * PI * 4000 / sr)); }
     for (int i = 0; i < maxSingers; ++i) {
         Singer& g = sg[i];
         const Singer keep = g;
@@ -447,7 +447,7 @@ void Choir::tubeShape(int i, const ChoirFrame& F) {
         for (int j = 0; j < tract::NS; ++j) {
             const float x = float(j) / float(tract::NS - 1), u = (x - cx) / wd;
             if (u <= -1 || u >= 1) continue;
-            const float g = (1 - u * u) * (1 - u * u) * w;
+            const float au = std::fabs(u), v = au < 0.45f ? 0.f : (au - 0.45f) / 0.55f, g = (1 - v * v) * (1 - v * v) * w; // (a flat top: the constriction reaches its area over a few points)
             a[j] -= g * (a[j] - std::min(a[j], ca));
         }
     };
@@ -736,10 +736,10 @@ void Choir::fofStart(Singer& s, float av) {
         g.env = s.fofAmp[k] * (m0 + (m1 - m0) * s.w) * s.amp * av * FOF_GAIN * std::sqrt(150 / std::max(40.f, s.hz)); // (grains come f0 times a second: their power goes as f0)
         g.decay = float(std::exp(-PI * std::max(20.f, s.fofBw[k]) / sr));
         g.attN = attN;
-        g.attK = float(PI / attN);
-        g.att = 0;
+        g.attC = float(std::cos(PI / attN)); g.attS = float(std::sin(PI / attN));
+        g.att = 1; g.atS = 0;
         g.age = 0;
-        g.life = int(std::min(0.04 * sr, 6.9 / (PI * std::max(20.f, s.fofBw[k])) * sr));
+        g.life = int(std::min(0.035 * sr, 5.75 / (PI * std::max(20.f, s.fofBw[k])) * sr)); // (to -50 dB)
     }
 }
 
@@ -752,7 +752,11 @@ float Choir::fofRun(Singer& s, float aspN, float av, float ah, float af, float a
             const float re = g.re * g.cr - g.im * g.ci, im = g.re * g.ci + g.im * g.cr;
             g.re = re; g.im = im;
             float e = g.env;
-            if (g.age < g.attN) e *= 0.5f * (1 - std::cos(g.attK * float(g.age)));
+            if (g.age < g.attN) { // (1 - cos) / 2, the cosine turned a step a sample
+                e *= 0.5f * (1 - g.att);
+                const float c2 = g.att * g.attC - g.atS * g.attS, s2 = g.att * g.attS + g.atS * g.attC;
+                g.att = c2; g.atS = s2;
+            }
             y += e * im;
             g.env *= g.decay;
             ++g.age;
@@ -803,7 +807,7 @@ void Choir::run(float in, float& L, float& R) {
         for (int i = 0; i < n; ++i) {
             Singer& s = sg[i];
             if (s.engine != SE_TUBE || s.wait > 0) continue;
-            const float x = y[i] * TUBE_GAIN, av = tAv[i];
+            s.tubeLp += (y[i] * TUBE_GAIN - s.tubeLp) * tubeLpK; const float x = s.tubeLp, av = tAv[i];
             if (av > 0.25f && type != VT_WHISPER) { s.pw += (x * x / (av * av) - s.pw) * agcPw; s.voiced = true; }
             float out = x * s.agc * 0.55f;
             if (s.whG > 0) out += s.wh.run(x) * s.whG * 2.5f * s.agc;
