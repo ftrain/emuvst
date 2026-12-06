@@ -229,6 +229,51 @@ E.moveVariant = (s, t, p, k, from, to) => {
 E.setRepeat = (s, t, p, k, v, rep) => { const u = (s.tracks[t].patterns[p].subs || [])[k]; if (!u || !u.vars[v]) return []; rep = Math.max(1, Math.min(E.REP_MAX, Math.round(rep))); return u.vars[v].rep === rep ? [] : [O.set(SP(t, p).concat(k, 'vars', v, 'rep'), rep)]; };
 // the SUB back into plain notes: the shown variant stays, the others go
 E.dissolveSub = (s, t, p, k) => { const q = s.tracks[t].patterns[p]; if (!q.subs || !q.subs[k]) return []; return q.subs.length === 1 ? [O.set(SP(t, p), undefined)] : [O.remove(SP(t, p), k)]; };
+// ---- a SUB's box resized or moved. The pattern's notes never move and never go: the box only decides which of them
+// are the shown variant. So a box grown takes in the notes it now covers, one shrunk lets go of the ones it no longer
+// covers (plain notes again), and one moved leaves the notes under its old place as plain notes and takes in the ones
+// under its new place. The other variants: moved, they go with the box (they are kept from its corner); resized, each
+// of their notes stays where it plays, and one the box no longer covers is dropped (where it grew, they are silent).
+const RECT = ['s', 'len', 'lo', 'hi'];
+E.subRect = u => ({ s: u.s, len: u.len, lo: u.lo, hi: u.hi });
+E.sameRect = (a, b) => RECT.every(f => a[f] === b[f]);
+// where a box can be in pattern q (SUB k left out): inside the pattern and rows 0 to top, over no other SUB
+const placeOk = (q, k, r, top) => r.len >= 1 && r.lo <= r.hi && r.lo >= 0 && r.hi <= top && E.subFits(q, r, k);
+// the other variants' notes for box r, each where it plays now: [{v, notes, dropped}]
+const rebase = (u, r) => u.vars.map((x, v) => {
+  if (v === (u.sel || 0)) return null;
+  const notes = x.notes.map(n => Object.assign({}, n, { s: n.s + u.s - r.s, n: n.n + u.lo - r.lo })).filter(n => n.s >= 0 && n.s < r.len && n.n >= 0 && n.n <= r.hi - r.lo);
+  return { v, notes, dropped: x.notes.length - notes.length };
+}).filter(Boolean);
+// how many notes of the other variants a resize to r drops
+E.subDrops = (q, k, r) => { const u = (q.subs || [])[k]; return u ? rebase(u, r).reduce((a, x) => a + x.dropped, 0) : 0; };
+E.resizeSub = (s, t, p, k, r, top = 127) => {
+  const q = s.tracks[t].patterns[p], u = (q.subs || [])[k]; if (!u || E.sameRect(u, r) || !placeOk(q, k, r, top)) return [];
+  const at = SP(t, p).concat(k), ops = RECT.filter(f => u[f] !== r[f]).map(f => O.set(at.concat(f), r[f]));
+  const corner = u.s !== r.s || u.lo !== r.lo;
+  rebase(u, r).forEach(x => { if (corner || x.dropped) ops.push(O.set(at.concat('vars', x.v, 'notes'), x.notes)); });
+  return ops;
+};
+E.moveSub = (s, t, p, k, to, top = 127) => {
+  const q = s.tracks[t].patterns[p], u = (q.subs || [])[k]; if (!u) return [];
+  const r = { s: to.s, len: u.len, lo: to.lo, hi: to.lo + u.hi - u.lo };
+  if (E.sameRect(u, r) || !placeOk(q, k, r, top)) return [];
+  return ['s', 'lo', 'hi'].filter(f => u[f] !== r[f]).map(f => O.set(SP(t, p).concat(k, f), r[f]));
+};
+// the nearest box to want that SUB k can reach from where it is, an edge (or, moving, the whole box) a step at a time:
+// it stops at the pattern's edges, at row top, and where another SUB is. move: want keeps the box's size
+E.subReach = (q, k, want, top = 127, move = false) => {
+  const u = (q.subs || [])[k]; if (!u) return null;
+  let r = E.subRect(u);
+  // (also: a field that moves with f, by sign times as much: the box's end stays where it is while its start moves)
+  const walk = (f, to, also, sign) => { while (r[f] !== to) { const d = to > r[f] ? 1 : -1, n = Object.assign({}, r, { [f]: r[f] + d }); if (also) n[also] += d * sign; if (!placeOk(q, k, n, top)) break; r = n; } };
+  if (move) { walk('s', Math.round(want.s)); walk('lo', Math.round(want.lo), 'hi', 1); return r; }
+  walk('s', Math.min(Math.round(want.s), u.s + u.len - 1), 'len', -1);
+  walk('len', Math.max(1, Math.round(want.s + want.len) - r.s));
+  walk('hi', Math.max(r.lo, Math.round(want.hi)));
+  walk('lo', Math.min(r.hi, Math.round(want.lo)));
+  return r;
+};
 
 root.S88Edits = E;
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

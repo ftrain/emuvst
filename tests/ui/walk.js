@@ -228,7 +228,7 @@ module.exports = (H, assert) => {
         if (target) {
           stuck++;
           const need = (() => { try { const c = C.get(target), n = c.needs && c.needs(C.ctx()); if (!n) return null; if (/^go\./.test(n[0])) return { page: LO.pageFor(n[0].slice(3)) }; return routes.has(n[0]) && C.when(n[0], n[1]) ? { id: n[0] } : null; } catch (e) { return null; } })(); // (what it needs first, where that lives)
-          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), rt = rs[stuck % rs.length], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
+          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), rt = rs[Math.floor(stuck / 20) % rs.length] /* (a while at each place it lives: one route a step, and a command that lives in three views is never arrived at) */, p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
           const steps2 = rt.page ? LO.navTo(rt.page, rt.view) : [];
           const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card : id === 'lo.view' ? LO.viewOf(a.page) === a.v : false;
           const next = steps2.find(([id, a]) => !at(id, a));
