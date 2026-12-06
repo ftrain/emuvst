@@ -131,19 +131,32 @@ int main() {
     }
     // ---------------------------------------------------------------- the scalar voice and the SIMD lanes: the same
     {
-        const DestDef& d = D[size_t(destIndex("OP B FINE"))];
-        const std::string s = songFor(d, "{\"src\":2,\"dst\":\"OP B FINE\",\"amt\":50}", "");
-        check(render(s, 1.6, true) == render(s, 1.6, false), "a voice with a new destination plays the same through the SIMD engine and the scalar voice");
+        // chords (three voices at once, so the lanes are used): each destination's voices as four at a time and one at a time
+        bool same = true;
+        int n = 0;
+        for (size_t i = 1; i < D.size(); ++i) {
+            const DestDef& d = D[i];
+            if (d.scope != DS_VOICE || d.legacy) continue;
+            std::string s = songFor(d, "{\"src\":2,\"dst\":" + q(d.id) + ",\"amt\":50}", "");
+            for (const char* add : { ",{\"s\":0,\"n\":64,\"l\":3,\"v\":90}", ",{\"s\":0,\"n\":67,\"l\":3,\"v\":80}", ",{\"s\":8,\"n\":72,\"l\":3,\"v\":70}" }) {
+                const size_t at = s.find("],\"lanes\"");
+                s.insert(at, add);
+            }
+            if (render(s, 1.2, true) != render(s, 1.2, false)) { same = false; std::printf("     %s: the SIMD engine and the scalar voice differ\n", d.id.c_str()); }
+            ++n;
+        }
+        check(same, "every new voice destination, in chords: the SIMD engine and the scalar voice play the same samples (" + std::to_string(n) + " destinations)");
     }
     // ---------------------------------------------------------------- no zipper: a slow LFO on new destinations
     {
         // a sine at 1500 Hz (32 samples a period), the filter open, no effects; a 0.5 Hz LFO on the destination. A
         // destination stepped every control block puts sidebands 3 kHz from every harmonic: the energy more than 300 Hz
         // from any harmonic, against the whole (dB), moving and still
+        std::string insert = "{\"type\":\"DRIVE\",\"p\":[20,90,0,60],\"mix\":60}";
         auto far = [&](const std::string& id, int amt) {
             const std::string op = "{\"type\":\"OSC\",\"wave\":0,\"fixed\":1,\"hz\":1500,\"level\":90,\"fb\":10,\"env\":{\"a\":5,\"d\":300,\"s\":90,\"r\":120}}";
             const std::string s = "{\"v\":3,\"name\":\"Z\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":0,\"level\":80,\"follow\":\"OFF\","
-                                  "\"eq\":{\"on\":1,\"high\":90},\"inserts\":[{\"type\":\"DRIVE\",\"p\":[20,90,0,60],\"mix\":60}],"
+                                  "\"eq\":{\"on\":1,\"high\":90},\"inserts\":[" + insert + "],"
                                   "\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"width\":0,\"ops\":[" + op + "],"
                                   "\"lfo\":[{\"shape\":0,\"rate\":42}],\"mod\":[{\"src\":2,\"dst\":" + q(id) + ",\"amt\":" + std::to_string(amt) + "}]},"
                                   "\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[{\"s\":0,\"n\":60,\"l\":64,\"v\":100}],\"lanes\":[]}]}],"
@@ -175,6 +188,27 @@ int main() {
             ok = ok && m < -60;
         }
         check(ok, "a slow LFO on a new destination (an operator's feedback and envelope; the patch's level; an insert; the EQ; the strip) adds no zipper: under -60 dB away from the harmonics");
+        // every insert's continuous parameters (a synced rate or a choice steps by design: not here; nor the crusher's bits,
+        // rate and drive into its quantiser, which step the sound by their nature), each against the insert standing still:
+        // the inserts glide their parameters inside the block. A gate or an autopan modulates by itself: moving its depth
+        // or shape adds sidebands of its own (within 6 dB of it standing still)
+        struct IP { const char* type; const char* p; std::vector<int> qs; };
+        const IP ins[] = { { "DRIVE", "[20,90,0,60]", { 0, 1, 2, 3 } }, { "FILTER", "[40,30,30,2]", { 0, 1, 2 } }, { "CRUSHER", "[90,0,10,80]", { 3 } },
+                           { "TRANCE GATE", "[0,60,50,0]", { 1, 2, 3 } }, { "AUTOPAN", "[2,50,30,0]", { 1, 2, 3 } } };
+        bool iok = true;
+        for (const IP& x : ins) {
+            insert = std::string("{\"type\":\"") + x.type + "\",\"p\":" + x.p + ",\"mix\":70}";
+            const double st = far("INSERT 1 P1", 0);
+            std::string line = std::string("     ") + x.type + " still " + std::to_string(int(std::lround(st))) + " dB; moved:";
+            for (int q : x.qs) {
+                const double m = far("INSERT 1 P" + std::to_string(q + 1), 30);
+                line += " P" + std::to_string(q + 1) + " " + std::to_string(int(std::lround(m)));
+                iok = iok && m < std::max(-100.0, st + 6);
+            }
+            std::printf("%s dB\n", line.c_str());
+        }
+        insert = "{\"type\":\"DRIVE\",\"p\":[20,90,0,60],\"mix\":60}";
+        check(iok, "every insert's continuous parameters under a 0.5 Hz LFO: under -100 dB away from the harmonics (a gate or an autopan, which modulate by themselves: within 6 dB of standing still)");
     }
     // ---------------------------------------------------------------- cost: a patch without new destinations
     {

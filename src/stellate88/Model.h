@@ -228,6 +228,7 @@ struct Track {
     int16_t genV[maxGen] = {};
     int nGenV = 0;
     bool genT = false;
+    bool genSimd = true; // its voices' moved copies still run four at a time (no moved field the lanes share: FB, an FM operator's X, WIDTH)
     int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
     int nLegLane = 0;
 };

@@ -21,6 +21,11 @@ private:
     double sr = 48000;
     int type = INS_OFF;
     float wet = 0, gateEnv = 1;
+    // its parameters as the last block left them: when they move (a route, a lane, a perform move), a block glides from
+    // there (per sample, a filter's coefficients every 16), and a synced rate's change keeps the phase where it is
+    float lastP[4] = {};
+    bool haveLast = false;
+    double phOff = 0, lastBeats = -1;
     // filter (TPT state variable)
     double ic1[2] = {}, ic2[2] = {}, a1 = 0, a2 = 0, a3 = 0, k = 1;
     // drive, crusher
