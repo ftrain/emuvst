@@ -137,7 +137,7 @@ module.exports = (H, assert) => {
     const was = K.clip.sys; let sys = ''; K.clip.sys = { write: s => { sys = s; }, read: () => Promise.resolve(sys) };
     try {
       C.exec('song.name', { value: 'RIVERSIDE' }); H.frames(1);
-      tapId('lo.tab.more'); tapId('lo.more.setup'); H.frames(1);
+      U.lo.card = ''; tapId('lo.tab.more'); tapId('lo.more.setup'); H.frames(1); // (from MORE's cards: a walk before may have left a card open)
       const f = H.hit('lo.s.0'); assert(f && f.kind === 'text', 'the song\'s name, a field');
       tap(...H.center(f)); assert(K.edit, 'a tap opened the keyboard'); assert.strictEqual(K.edit.caret, 9, 'the caret at the end');
       for (const id of ['lo.kb.left', 'lo.kb.right', 'lo.kb.all', 'lo.kb.cut', 'lo.kb.copy', 'lo.kb.paste', 'lo.kb.field']) { const h = H.hit(id); assert(h, id); assert(Math.min(h.w, h.h) >= V.lo.MIN, id + ' is finger-sized: ' + h.w + 'x' + h.h); }
