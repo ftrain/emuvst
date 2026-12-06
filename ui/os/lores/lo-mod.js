@@ -40,10 +40,10 @@ function routes(r, p) {
     { row: [B('lo.sheet', { kind: 'modulate' }, 'MODULATE…', 'pMod'), B('lo.sheet', { kind: 'automate' }, 'AUTOMATE…', 'pPattern')] },
     { head: used.length + ' OF ' + ML().NR() + ' ROUTES' },
   ];
-  if (!used.length) rows.push({ text: 'NO ROUTES. ADD ONE, OR MODULATE A SETTING', col: 'g5' });
+  if (!used.length) rows.push({ text: 'NO ROUTES', col: 'g5' });
   used.forEach(([m, k]) => {
     const A = { k }, gi = ML().groupOf(m), g = ML().GROUPS()[gi];
-    rows.push({ row: [{ label: String(k + 1), w: 16 }, { pick: 'mod.src', args: A, label: '', w: '1fr' }, B('lo.sheet', { kind: 'modDst', k }, dLabel(ML().dstId(m)), 'caret', { w: '1.4fr', tip: 'Route ' + (k + 1) + ': what it moves. Tap for the others' })] });
+    rows.push({ row: [{ label: String(k + 1), w: 16 }, { pick: 'mod.src', args: A, label: '', w: '1fr' }, B('lo.sheet', { kind: 'modDst', k }, dLabel(ML().dstId(m)), 'caret', { w: '1.4fr', tip: 'Route ' + (k + 1) + ' destination' })] });
     rows.push({ row: [{ w: 16, draw() {} }, B('lo.sheet', { kind: 'modGroup', k }, g ? g.id : 'GROUP', 'caret', { tip: 'Route ' + (k + 1) + ': the group it moves' }), { bar: 'mod.amt', args: A, label: 'AMOUNT', col: 't3', w: '1.6fr' }, B('mod.remove', A, '', 'trash', { w: 30 })] });
   });
   LO.form('lo.md.rt', b, rows.map(wide));
@@ -61,10 +61,10 @@ LO.SHEETS.automate = destSheet('lane.automate', 'AUTOMATE WHAT');
 // ======================================================================= ENVELOPE
 function envelope(r, p) {
   const b = LO.header(r, p), pt = V.patch();
-  LO.form('lo.md.env', b, [{ text: 'THE MOD ENVELOPE: A SOURCE FOR THE ROUTES', col: 'g5' }].concat(LO.soundEnvRows('menv', 0, pt.menv || {})));
+  LO.form('lo.md.env', b, [{ text: 'MOD ENVELOPE', col: 'g5' }].concat(LO.soundEnvRows('menv', 0, pt.menv || {})));
 }
 
-LO.add({ key: 'mod', name: 'MOD', icon: 'pMod', tab: 'more', hi: 'mod', tip: 'MOD: four LFOs, the mod envelope and the routes',
+LO.add({ key: 'mod', name: 'MOD', icon: 'pMod', tab: 'more', hi: 'mod', tip: 'LFOs, the mod envelope and routes',
   views: [{ key: 'lfo', name: 'LFO', covers: ['lo.lfo', 'lfo.*'] },
     { key: 'routes', name: 'ROUTES', covers: ['mod.*', 'lane.automate', 'lo.sheet'] },
     { key: 'env', name: 'ENVELOPE', covers: ['env.value'] }],

@@ -19,7 +19,7 @@ const newNote = (s, n, o) => Object.assign({ s, n, l: 1, v: 100, p: 100, c: 0, r
 const audition = (n, v = 100) => { try { M.noteOn(U.track, n, v); setTimeout(() => M.noteOff(U.track, n), 160); } catch (e) { /* no engine */ } };
 const rnd = (r, n) => Math.floor(r() * n);
 
-V.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tip: 'NOTES: write a pattern: the piano roll, the drum grid and the 303 steps. LOOP plays these', draw });
+V.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tip: 'Write a pattern: piano roll, drum grid or 303 steps', draw });
 
 // ======================================================================= the selection
 const selKey = c => c.t + ':' + c.p;
@@ -84,26 +84,26 @@ const ghostNotes = (t, p) => {
 
 // ======================================================================= the page's commands
 C.defs('notes', [
-  { id: 'roll.draw', label: 'DRAW', short: 'DRAW', icon: 'pencil', keys: ['d'], shadows: ['keys.note'], on: () => U.roll.tool === 0, tip: 'DRAW: drag empty space to draw a note; click a note to remove it; drag a note to move it, its end to lengthen it. Option-drag selects', gen: () => ({}), run: () => { U.roll.tool = 0; } },
-  { id: 'roll.select', label: 'SELECT', short: 'SELECT', icon: 'hand', keys: ['s'], shadows: ['keys.note'], on: () => U.roll.tool === 1, tip: 'SELECT: click a note to select it, shift-click to add it; drag a box around notes; drag the selection to move it', gen: () => ({}), run: () => { U.roll.tool = 1; } },
+  { id: 'roll.draw', label: 'DRAW', short: 'DRAW', icon: 'pencil', keys: ['d'], shadows: ['keys.note'], on: () => U.roll.tool === 0, tip: 'Draw notes. Click a note to remove it', gen: () => ({}), run: () => { U.roll.tool = 0; } },
+  { id: 'roll.select', label: 'SELECT', short: 'SELECT', icon: 'hand', keys: ['s'], shadows: ['keys.note'], on: () => U.roll.tool === 1, tip: 'Select notes to move or edit them', gen: () => ({}), run: () => { U.roll.tool = 1; } },
   // the patterns of the track
   { id: 'pattern.launch', label: 'PATTERN', noIcon: 'its label is the pattern', short: (c, a) => (c.tr.patterns[a.i] || {}).name, on: (c, a) => c.tr.cur === a.i, when: (c, a) => !!c.tr.patterns[a.i],
     tip: (c, a) => { const q = c.tr.patterns[a.i]; return q ? `Pattern ${q.name}, ${q.len} steps. ` + (V.playing() ? 'Plays from the next bar' : 'Click to edit it') : ''; }, gen: (c, r) => ({ i: rnd(r, c.tr.patterns.length) }),
     run: (c, a) => { V.transport({ type: 'LAUNCH_PATTERN', t: c.t, p: a.i }); } },
   { id: 'pattern.new', label: 'NEW PATTERN', icon: 'plus', when: c => c.tr.patterns.length < 16, tip: 'A new empty pattern', gen: () => ({}), run: c => E.addPattern(c.s, c.t, String.fromCharCode(65 + c.tr.patterns.length % 26), c.pat.len) },
   { id: 'pattern.dup', label: 'DUPLICATE PATTERN', icon: 'dup', when: c => c.tr.patterns.length < 16, tip: 'Duplicate this pattern', gen: () => ({}), run: c => E.duplicatePattern(c.s, c.t, c.p) },
-  { id: 'pattern.delete', label: 'DELETE PATTERN', icon: 'trash', when: c => c.tr.patterns.length > 1, tip: 'Delete this pattern (its clips go too; undo brings them back)', gen: () => ({}), run: c => E.deletePattern(c.s, c.t, c.p) },
-  { id: 'pattern.clear', label: 'INIT PATTERN', icon: 'init', tip: 'Init: clear every note and the lane', gen: () => ({}), run: c => { K.say('Cleared ' + c.pat.name); U.roll.sel = []; return E.clearPattern(c.s, c.t, c.p); } },
-  { id: 'menu.groove', label: 'GROOVES', short: 'PRESET', icon: 'star', tip: 'Load a groove preset into this pattern (the ones for this kind of track)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'pattern.delete', label: 'DELETE PATTERN', icon: 'trash', when: c => c.tr.patterns.length > 1, tip: 'Delete this pattern and its clips', gen: () => ({}), run: c => E.deletePattern(c.s, c.t, c.p) },
+  { id: 'pattern.clear', label: 'INIT PATTERN', icon: 'init', tip: 'Clear every note and lane', gen: () => ({}), run: c => { K.say('Cleared ' + c.pat.name); U.roll.sel = []; return E.clearPattern(c.s, c.t, c.p); } },
+  { id: 'menu.groove', label: 'GROOVES', short: 'PRESET', icon: 'star', tip: 'Load a groove preset', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'groove.save', label: 'SAVE AS GROOVE…', icon: 'save', tip: 'Keep this pattern as a groove preset', prompt: { title: 'SAVE GROOVE', text: 'A name for this groove:', value: c => c.pat.name }, gen: (c, r) => ({ value: 'G' + rnd(r, 99) }),
     run: (c, a) => L.saveUser('grooves', a.value, { name: a.value, mode: c.tr.mode, pattern: V.clone(c.pat) }).then(() => { K.say('Saved groove ' + a.value); }) },
-  { id: 'pattern.name', label: 'PATTERN NAME', noIcon: 'text', tip: "The pattern's name: click to rename it", value: { path: c => ['tracks', c.t, 'patterns', c.p, 'name'] }, gen: (c, r) => ({ value: 'P' + rnd(r, 99) }) },
-  { id: 'pattern.len', label: 'STEPS', short: 'STEPS', noIcon: 'a number', tip: 'Pattern length in steps: any length, for polyrhythms', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'len'], also: (c, a, v) => E.setPatternLength(c.s, c.t, c.p, v).slice(1) }, gen: (c, r) => ({ value: 1 + rnd(r, 64) }) },
+  { id: 'pattern.name', label: 'PATTERN NAME', noIcon: 'text', tip: 'Rename the pattern', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'name'] }, gen: (c, r) => ({ value: 'P' + rnd(r, 99) }) },
+  { id: 'pattern.len', label: 'STEPS', short: 'STEPS', noIcon: 'a number', tip: 'Pattern length in steps', value: { path: c => ['tracks', c.t, 'patterns', c.p, 'len'], also: (c, a, v) => E.setPatternLength(c.s, c.t, c.p, v).slice(1) }, gen: (c, r) => ({ value: 1 + rnd(r, 64) }) },
   { id: 'track.div', label: 'STEP', short: 'STEP', noIcon: 'a choice', tip: 'How long each step is', value: { path: c => ['tracks', c.t, 'div'], choices: () => D.DIVS }, gen: (c, r) => ({ value: rnd(r, 5) }) },
-  { id: 'notes.view', label: 'VIEW', noIcon: 'its label', short: (c, a) => ['ROLL', 'STEPS'][a.v], icon: (c, a) => ['piano', 'steps'][a.v], on: (c, a) => U.roll.view === a.v, when: c => c.mono, tip: (c, a) => ['The piano roll', 'The 303 step view: a note, a slide and an accent a step'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.view = a.v; } },
-  { id: 'roll.fold', label: 'FOLD', short: 'FOLD', noIcon: 'a choice', tip: 'Fold the rows: NONE, SCALE, CHORD (the chord track) or ACTIVE (rows with notes)', get: () => U.roll.fold, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { U.roll.fold = a.value; } },
+  { id: 'notes.view', label: 'VIEW', noIcon: 'its label', short: (c, a) => ['ROLL', 'STEPS'][a.v], icon: (c, a) => ['piano', 'steps'][a.v], on: (c, a) => U.roll.view === a.v, when: c => c.mono, tip: (c, a) => ['The piano roll', 'The 303 step view: note, slide and accent per step'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.view = a.v; } },
+  { id: 'roll.fold', label: 'FOLD', short: 'FOLD', noIcon: 'a choice', tip: 'Fold the rows to the scale, the chords or the rows in use', get: () => U.roll.fold, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { U.roll.fold = a.value; } },
   { id: 'roll.chord', label: 'DRAW CHORDS', short: 'DRAW', noIcon: 'a choice', tip: 'Draw single notes or chords built from the scale', get: () => U.roll.chord, gen: (c, r) => ({ value: rnd(r, (M.CHORDS || ['NOTE']).length) }), run: (c, a) => { U.roll.chord = a.value; } },
-  { id: 'track.snap', label: 'SNAP TO SCALE', icon: 'scale', on: c => !!c.tr.snap, tip: 'Keep new and moved notes in the scale (hold shift to draw outside it)', gen: () => ({}), run: c => [O.set(['tracks', c.t, 'snap'], c.tr.snap ? 0 : 1)] },
+  { id: 'track.snap', label: 'SNAP TO SCALE', icon: 'scale', on: c => !!c.tr.snap, tip: 'Keep drawn notes in the scale', gen: () => ({}), run: c => [O.set(['tracks', c.t, 'snap'], c.tr.snap ? 0 : 1)] },
   { id: 'notes.transpose', label: 'TRANSPOSE', icon: (c, a) => a.d < 0 ? 'down' : 'up', tip: (c, a) => 'Transpose ' + (hasSel(c) ? 'the selected notes' : 'every note') + (a.d < 0 ? ' down' : ' up') + ' a semitone', when: c => !c.drum, gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { const idx = hasSel(c) ? sel(c) : c.pat.notes.map((_, i) => i); return E.setNotes(c.s, c.t, c.p, idx, nt => ({ n: clamp(nt.n + a.d, 0, 127) })); } },
   // notes, drawn and moved
@@ -115,51 +115,51 @@ C.defs('notes', [
   { id: 'note.edit', label: 'MOVE A NOTE', icon: 'hand', tip: 'Move the note, or lengthen it', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length), s: rnd(r, c.pat.len), l: 1 + rnd(r, 4) } : null,
     run: (c, a) => { const f = {}; if (a.s != null) f.s = clamp(a.s, 0, c.pat.len - 1); if (a.n != null) f.n = clamp(a.n, 0, hiNote(c)); if (a.l != null) f.l = Math.max(1, a.l); return E.setNote(c.s, c.t, c.p, a.i, f); } },
   // the selection
-  { id: 'sel.set', label: 'SELECT NOTES', icon: 'hand', tip: 'Select these notes (shift adds to the selection)', gen: (c, r) => ({ idxs: c.pat.notes.map((_, i) => i).filter(() => r() < 0.4), add: r() < 0.3 }),
+  { id: 'sel.set', label: 'SELECT NOTES', icon: 'hand', tip: 'Select these notes', gen: (c, r) => ({ idxs: c.pat.notes.map((_, i) => i).filter(() => r() < 0.4), add: r() < 0.3 }),
     run: (c, a) => { setSel(c, (a.add ? sel(c) : []).concat(a.idxs || [])); } },
-  { id: 'sel.toggle', label: 'SELECT A NOTE', icon: 'hand', tip: 'Shift-click: add the note to the selection, or take it away', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null,
+  { id: 'sel.toggle', label: 'SELECT A NOTE', icon: 'hand', tip: 'Add the note to the selection, or take it away', when: (c, a) => !!c.pat.notes[a.i], gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length) } : null,
     run: (c, a) => { const s0 = sel(c); setSel(c, s0.includes(a.i) ? s0.filter(i => i !== a.i) : s0.concat(a.i)); } },
   { id: 'sel.all', label: 'SELECT ALL', icon: 'hand', keys: ['cmd+a'], tip: 'Select every note of the pattern', gen: () => ({}), run: c => { setSel(c, c.pat.notes.map((_, i) => i)); } },
   { id: 'sel.none', label: 'SELECT NONE', icon: 'del', keys: ['esc'], when: c => hasSel(c), tip: 'Let the selection go', gen: () => ({}), run: () => { U.roll.sel = []; } },
   { id: 'sel.nudge', label: 'NUDGE', icon: 'right', keys: ['left', 'right', 'up', 'down', 'shift+left', 'shift+right', 'shift+up', 'shift+down'], when: c => hasSel(c),
     keyArgs: (c, key) => { const big = /shift/.test(key), d = /left|down/.test(key) ? -1 : 1; return /left|right/.test(key) ? { ds: d * (big ? 16 : 1) } : { dn: d * (big ? (c.drum ? 1 : 12) : 1) }; },
-    tip: 'Arrows nudge the selection a step or a semitone; shift: a bar or an octave', gen: (c, r) => r() < 0.5 ? { ds: r() < 0.5 ? -1 : 1 } : { dn: r() < 0.5 ? -1 : 12 }, run: (c, a) => C.get('sel.move').run(c, a) },
-  { id: 'sel.move', label: 'MOVE THE SELECTION', icon: 'hand', when: c => hasSel(c), tip: 'Drag the selected notes: on the grid, in the scale when snap is on', gen: (c, r) => ({ ds: rnd(r, 5) - 2, dn: rnd(r, 5) - 2 }),
+    tip: 'Nudge the selection', gen: (c, r) => r() < 0.5 ? { ds: r() < 0.5 ? -1 : 1 } : { dn: r() < 0.5 ? -1 : 12 }, run: (c, a) => C.get('sel.move').run(c, a) },
+  { id: 'sel.move', label: 'MOVE THE SELECTION', icon: 'hand', when: c => hasSel(c), tip: 'Move the selected notes', gen: (c, r) => ({ ds: rnd(r, 5) - 2, dn: rnd(r, 5) - 2 }),
     run: (c, a) => { const idx = sel(c), ns = idx.map(i => c.pat.notes[i]), minS = Math.min(...ns.map(n => n.s)), maxS = Math.max(...ns.map(n => n.s)), ds = clamp(a.ds || 0, -minS, Math.max(-minS, c.pat.len - 1 - maxS)); // (a note past a shortened pattern's end: never before step 0)
       return E.setNotes(c.s, c.t, c.p, idx, nt => ({ s: nt.s + ds, n: a.dn ? movePitch(c, nt.n, a.dn) : nt.n })); } },
-  { id: 'sel.length', label: 'LENGTHEN THE SELECTION', icon: 'right', when: c => hasSel(c) && !c.drum, tip: 'Drag a selected note\'s end: the selected notes lengthen together', gen: (c, r) => ({ dl: rnd(r, 5) - 2 }), run: (c, a) => setSelNotes(c, nt => ({ l: Math.max(1, nt.l + (a.dl || 0)) })) },
-  { id: 'sel.velocity', label: 'VELOCITY OF THE SELECTION', noIcon: 'a lane', when: c => hasSel(c), tip: 'The selected notes, all this hard', gen: (c, r) => ({ v: 1 + rnd(r, 127) }), run: (c, a) => setSelNotes(c, () => ({ v: clamp(Math.round(a.v), 1, 127) })) },
+  { id: 'sel.length', label: 'LENGTHEN THE SELECTION', icon: 'right', when: c => hasSel(c) && !c.drum, tip: 'Lengthen the selected notes', gen: (c, r) => ({ dl: rnd(r, 5) - 2 }), run: (c, a) => setSelNotes(c, nt => ({ l: Math.max(1, nt.l + (a.dl || 0)) })) },
+  { id: 'sel.velocity', label: 'VELOCITY OF THE SELECTION', noIcon: 'a lane', when: c => hasSel(c), tip: 'Velocity of the selected notes', gen: (c, r) => ({ v: 1 + rnd(r, 127) }), run: (c, a) => setSelNotes(c, () => ({ v: clamp(Math.round(a.v), 1, 127) })) },
   { id: 'sel.delete', label: 'DELETE NOTES', icon: 'trash', keys: ['backspace', 'delete'], when: c => hasSel(c), tip: 'Remove the selected notes', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.removeNotes(c.s, c.t, c.p, idx); } },
   { id: 'sel.copy', label: 'COPY', icon: 'dup', keys: ['cmd+c'], when: c => hasSel(c), tip: 'Copy the selected notes', gen: () => ({}), run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)); U.roll.clip = { notes: ns.map(n => Object.assign({}, n, { s: n.s - s0 })), span: Math.max(...ns.map(n => n.s + n.l)) - s0, drum: c.drum }; K.say('Copied ' + ns.length + ' notes'); } },
   { id: 'sel.cut', label: 'CUT', icon: 'trash', keys: ['cmd+x'], when: c => hasSel(c), tip: 'Cut the selected notes', gen: () => ({}), run: c => { C.get('sel.copy').run(c, {}); return C.get('sel.delete').run(c, {}); } },
-  { id: 'sel.paste', label: 'PASTE', icon: 'import', keys: ['cmd+v'], when: c => !!U.roll.clip && U.roll.clip.drum === c.drum, tip: 'Paste at the playhead (stopped: after the selection, or at the start)', gen: () => ({}),
+  { id: 'sel.paste', label: 'PASTE', icon: 'import', keys: ['cmd+v'], when: c => !!U.roll.clip && U.roll.clip.drum === c.drum, tip: 'Paste at the playhead', gen: () => ({}),
     run: (c) => { const cl = U.roll.clip, ps = playStepNow(c), idx = sel(c), at = ps != null ? ps : idx.length ? Math.max(...idx.map(i => c.pat.notes[i].s + c.pat.notes[i].l)) : 0;
       const notes = cl.notes.map(n => Object.assign({}, n, { s: at + n.s })).filter(n => n.s < c.pat.len); return addAndSelect(c, notes); } },
-  { id: 'sel.dup', label: 'DUPLICATE NOTES', icon: 'dup', keys: ['cmd+d'], when: c => hasSel(c), tip: 'Duplicate the selection, right after itself', gen: () => ({}),
+  { id: 'sel.dup', label: 'DUPLICATE NOTES', icon: 'dup', keys: ['cmd+d'], when: c => hasSel(c), tip: 'Duplicate the selection after itself', gen: () => ({}),
     run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), span = Math.max(...ns.map(n => n.s + n.l)) - s0; return addAndSelect(c, ns.map(n => Object.assign({}, n, { s: n.s + span })).filter(n => n.s < c.pat.len)); } },
-  { id: 'sel.flip', label: 'FLIPPED', icon: 'flip', when: c => hasSel(c), tip: 'FLIPPED (Stellate\'s word): the selection upside down, around its middle', gen: () => ({}),
+  { id: 'sel.flip', label: 'FLIPPED', icon: 'flip', when: c => hasSel(c), tip: 'Flip the selection upside down', gen: () => ({}),
     run: c => { const ns = sel(c).map(i => c.pat.notes[i]), lo0 = Math.min(...ns.map(n => n.n)), hi0 = Math.max(...ns.map(n => n.n)); return setSelNotes(c, nt => ({ n: c.drum ? clamp(hi0 + lo0 - nt.n, 0, 7) : clamp(c.tr.snap ? M.snapToScale(hi0 + lo0 - nt.n, c.s) : hi0 + lo0 - nt.n, 0, 127) })); } },
-  { id: 'sel.reverse', label: 'BACKWARDS', icon: 'left', when: c => hasSel(c), tip: 'BACKWARDS (Stellate\'s word): the selection back to front', gen: () => ({}),
+  { id: 'sel.reverse', label: 'BACKWARDS', icon: 'left', when: c => hasSel(c), tip: 'Reverse the selection', gen: () => ({}),
     run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), e0 = Math.max(...ns.map(n => n.s + Math.max(1, Math.round(n.l)))); return setSelNotes(c, nt => ({ s: clamp(s0 + e0 - nt.s - Math.max(1, Math.round(nt.l)), 0, c.pat.len - 1) })); } },
-  { id: 'sel.quantize', label: 'QUANTISE', icon: 'steps', when: c => hasSel(c), tip: 'Quantise: the selected notes onto the steps, their offsets and fractions gone', gen: () => ({}), run: c => setSelNotes(c, nt => ({ o: 0, l: Math.max(1, Math.round(nt.l)) })) },
-  { id: 'sel.field', label: 'NOTE SETTING', noIcon: 'a field', when: (c, a) => hasSel(c) && ['v', 'p', 'c', 'r', 'g', 'a'].includes(a.k), tip: (c, a) => ({ v: 'Velocity', p: 'The chance it plays', c: 'A condition: every pass, 1 in 2 ..., or only in a fill', r: 'Repeat the note within its step', g: 'Glide into it from the one before (303)', a: 'Accent it' })[a.k] || '',
+  { id: 'sel.quantize', label: 'QUANTISE', icon: 'steps', when: c => hasSel(c), tip: 'Snap the selected notes to the steps', gen: () => ({}), run: c => setSelNotes(c, nt => ({ o: 0, l: Math.max(1, Math.round(nt.l)) })) },
+  { id: 'sel.field', label: 'NOTE SETTING', noIcon: 'a field', when: (c, a) => hasSel(c) && ['v', 'p', 'c', 'r', 'g', 'a'].includes(a.k), tip: (c, a) => ({ v: 'Velocity', p: 'The chance it plays', c: 'When it plays: every pass, 1 in 2, or only in a fill', r: 'Repeat the note within its step', g: 'Glide into it from the note before', a: 'Accent it' })[a.k] || '',
     gen: (c, r) => { const k = ['v', 'p', 'c', 'r', 'g', 'a'][rnd(r, 6)]; return { k, value: { v: 1 + rnd(r, 127), p: rnd(r, 101), c: rnd(r, 6), r: 1 + rnd(r, 8), g: rnd(r, 2), a: rnd(r, 2) }[k] }; },
     run: (c, a) => setSelNotes(c, () => ({ [a.k]: a.value })) },
   // the drum grid
-  { id: 'drum.hit', label: 'A HIT', icon: 'pencil', when: (c, a) => c.drum && a.s >= 0 && a.s < c.pat.len && a.pad >= 0 && a.pad < 8, tip: 'Click a step to add or remove a hit', gen: (c, r) => ({ s: rnd(r, c.pat.len), pad: rnd(r, 8) }),
+  { id: 'drum.hit', label: 'A HIT', icon: 'pencil', when: (c, a) => c.drum && a.s >= 0 && a.s < c.pat.len && a.pad >= 0 && a.pad < 8, tip: 'Add or remove a hit', gen: (c, r) => ({ s: rnd(r, c.pat.len), pad: rnd(r, 8) }),
     run: (c, a) => { const i = c.pat.notes.findIndex(n => n.n === a.pad && n.s === a.s); U.pad = a.pad; if (i >= 0) { U.roll.sel = []; return E.removeNotes(c.s, c.t, c.p, [i]); } return E.addNotes(c.s, c.t, c.p, [newNote(a.s, a.pad, { v: 100 })]); } },
-  { id: 'drum.accent', label: 'ACCENT A HIT', icon: 'accent', when: (c, a) => c.drum && c.pat.notes.some(n => n.n === a.pad && n.s === a.s), tip: 'Shift-click a hit to accent it', gen: (c, r) => { const h = c.pat.notes[rnd(r, c.pat.notes.length)]; return h ? { s: h.s, pad: h.n } : null; },
+  { id: 'drum.accent', label: 'ACCENT A HIT', icon: 'accent', when: (c, a) => c.drum && c.pat.notes.some(n => n.n === a.pad && n.s === a.s), tip: 'Accent a hit', gen: (c, r) => { const h = c.pat.notes[rnd(r, c.pat.notes.length)]; return h ? { s: h.s, pad: h.n } : null; },
     run: (c, a) => { const i = c.pat.notes.findIndex(n => n.n === a.pad && n.s === a.s); return E.setNote(c.s, c.t, c.p, i, { a: c.pat.notes[i].a ? 0 : 1 }); } },
-  { id: 'drum.velocity', label: 'HIT VELOCITY', noIcon: 'a drag', when: (c, a) => c.drum && !!c.pat.notes[a.i], tip: 'Drag up and down on a hit for its velocity', gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length), v: 1 + rnd(r, 127) } : null, run: (c, a) => E.setNote(c.s, c.t, c.p, a.i, { v: clamp(Math.round(a.v), 1, 127) }) },
-  { id: 'drum.accentStep', label: 'ACCENT A STEP', icon: 'accent', when: (c, a) => c.drum && c.pat.notes.some(n => n.s === a.s), tip: 'Click a step to accent every hit on it, 909 style', gen: (c, r) => { const h = c.pat.notes[rnd(r, c.pat.notes.length)]; return h ? { s: h.s } : null; },
+  { id: 'drum.velocity', label: 'HIT VELOCITY', noIcon: 'a drag', when: (c, a) => c.drum && !!c.pat.notes[a.i], tip: 'Set a hit\'s velocity (drag up or down)', gen: (c, r) => c.pat.notes.length ? { i: rnd(r, c.pat.notes.length), v: 1 + rnd(r, 127) } : null, run: (c, a) => E.setNote(c.s, c.t, c.p, a.i, { v: clamp(Math.round(a.v), 1, 127) }) },
+  { id: 'drum.accentStep', label: 'ACCENT A STEP', icon: 'accent', when: (c, a) => c.drum && c.pat.notes.some(n => n.s === a.s), tip: 'Accent every hit on the step', gen: (c, r) => { const h = c.pat.notes[rnd(r, c.pat.notes.length)]; return h ? { s: h.s } : null; },
     run: (c, a) => { const on = c.pat.notes.map((n, i) => n.s === a.s ? i : -1).filter(i => i >= 0), v = on.every(i => c.pat.notes[i].a) ? 0 : 1; return E.setNotes(c.s, c.t, c.p, on, () => ({ a: v })); } },
-  { id: 'drum.pad', label: 'A PAD', icon: 'mDRUMS', when: (c, a) => c.drum && a.pad >= 0 && a.pad < 8, tip: (c, a) => 'Play ' + ((c.tr.kit || [])[a.pad] || {}).name + ' and select it. Double-click to edit its sound', gen: (c, r) => ({ pad: rnd(r, 8), tap: true }),
+  { id: 'drum.pad', label: 'A PAD', icon: 'mDRUMS', when: (c, a) => c.drum && a.pad >= 0 && a.pad < 8, tip: (c, a) => 'Play and select ' + ((c.tr.kit || [])[a.pad] || {}).name, gen: (c, r) => ({ pad: rnd(r, 8), tap: true }),
     run: (c, a) => { U.pad = a.pad; if (a.on !== false) M.liveNoteOn(c.t, 36 + a.pad, 110); if (a.tap || a.on === false) M.liveNoteOff(c.t, 36 + a.pad); } },
   { id: 'drum.sound', label: 'EDIT THE PAD', icon: 'pSound', when: c => c.drum, tip: 'Edit the pad\'s sound on the SOUND page', gen: (c, r) => ({ pad: rnd(r, 8) }), run: (c, a) => { U.pad = a.pad; V.go('sound'); } },
   // the 303 steps
-  { id: 'step.pitch', label: 'STEP NOTE', noIcon: 'a drag', when: (c, a) => c.mono && a.s >= 0 && a.s < c.pat.len, tip: 'Drag a step up or down to set its note (in the scale unless you hold shift)', gen: (c, r) => ({ s: rnd(r, c.pat.len), n: 24 + rnd(r, 60) }),
+  { id: 'step.pitch', label: 'STEP NOTE', noIcon: 'a drag', when: (c, a) => c.mono && a.s >= 0 && a.s < c.pat.len, tip: 'Set the step\'s note (drag up or down)', gen: (c, r) => ({ s: rnd(r, c.pat.len), n: 24 + rnd(r, 60) }),
     run: (c, a) => { const i = c.pat.notes.findIndex(q => q.s === a.s), n = clamp(a.n, 24, 84); if (i < 0) return E.addNotes(c.s, c.t, c.p, [newNote(a.s, n)]); return c.pat.notes[i].n === n ? [] : E.setNote(c.s, c.t, c.p, i, { n }); } },
-  ...[['gate', 'GATE', 'steps', 'Click to play or rest the step'], ['tie', 'TIE', 'link', 'Tie the step into the next one (a longer note)'], ['slide', 'SLIDE', 'slide', 'Slide: glide into this note from the one before, 303 style'], ['accent', 'ACCENT', 'accent', 'Accent: louder, with a snappier filter']].map(([k, label, icon, tip]) => ({
+  ...[['gate', 'GATE', 'steps', 'Play or rest the step'], ['tie', 'TIE', 'link', 'Tie the step into the next one'], ['slide', 'SLIDE', 'slide', 'Glide into this note from the one before'], ['accent', 'ACCENT', 'accent', 'Accent: louder, with a snappier filter']].map(([k, label, icon, tip]) => ({
     id: 'step.' + k, label: 'STEP ' + label, icon, tip, when: (c, a) => c.mono && a.s >= 0 && a.s < c.pat.len, gen: (c, r) => ({ s: rnd(r, c.pat.len) }),
     run: (c, a) => {
       const i = c.pat.notes.findIndex(q => q.s === a.s), pv = c.pat.notes.filter(q => q.s < a.s).sort((x, y) => y.s - x.s)[0];
@@ -170,56 +170,56 @@ C.defs('notes', [
     } })),
   // under the grid: velocity and the lanes (song version 3: a pattern has as many lanes as it needs)
   { id: 'lane.tab', label: 'A LANE', noIcon: 'its label', short: (c, a) => a.j === -2 ? 'WORDS' : a.j < 0 ? 'VELOCITY' : laneName(c, a.j), on: (c, a) => U.roll.lane === a.j, when: (c, a) => a.j === -1 || (a.j === -2 && wordsTab(c.tr)) || !!c.pat.lanes[a.j],
-    tip: (c, a) => a.j === -2 ? 'The words: each note\'s syllable and its sounds in time' : a.j < 0 ? 'Velocity: of each step (of the selected notes, when there are some)' : 'The lane moving ' + laneName(c, a.j) + ', ' + c.pat.lanes[a.j].play, gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 2) - 2 }), run: (c, a) => { U.roll.lane = a.j; } },
-  { id: 'menu.laneAdd', label: 'ADD A LANE', short: 'LANE', icon: 'plus', tip: 'A lane: anything that moves (by group: an operator, the voice, the filter ... the mix, the inserts) or a mangle\'s parameter, a value a step', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'menu.laneDst', label: 'WHAT THE LANE MOVES', icon: 'caret', tip: 'What this lane moves: a group, then a parameter in it', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+    tip: (c, a) => a.j === -2 ? 'Each note\'s syllable and its sounds in time' : a.j < 0 ? 'Velocity of each note' : 'The lane moving ' + laneName(c, a.j) + ', ' + c.pat.lanes[a.j].play, gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 2) - 2 }), run: (c, a) => { U.roll.lane = a.j; } },
+  { id: 'menu.laneAdd', label: 'ADD A LANE', short: 'LANE', icon: 'plus', tip: 'Add a lane: a value per step for any parameter', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.laneDst', label: 'WHAT THE LANE MOVES', icon: 'caret', tip: 'Choose what this lane moves', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'lane.add', label: (c, a) => dstLabel(c, a.dst), icon: 'plus', when: (c, a) => laneDsts(c).includes(a.dst) && c.pat.lanes.length < 32, tip: (c, a) => 'A lane that moves ' + dstLabel(c, a.dst), gen: (c, r) => { const d = laneDsts(c); return { dst: d[rnd(r, d.length)] }; },
     run: (c, a) => { U.roll.lane = c.pat.lanes.length; return E.addLane(c.s, c.t, c.p, a.dst); } },
-  { id: 'lane.remove', label: 'REMOVE THE LANE', icon: 'trash', when: (c, a) => !!c.pat.lanes[a.j], tip: 'Remove this lane (undo brings it back)', gen: laneArgs, run: (c, a) => { U.roll.lane = -1; return [O.remove(LP(c), a.j)]; } },
+  { id: 'lane.remove', label: 'REMOVE THE LANE', icon: 'trash', when: (c, a) => !!c.pat.lanes[a.j], tip: 'Remove this lane', gen: laneArgs, run: (c, a) => { U.roll.lane = -1; return [O.remove(LP(c), a.j)]; } },
   { id: 'lane.dst', label: 'LANE MOVES', noIcon: 'a choice', when: (c, a) => !!c.pat.lanes[a.j], tip: 'What the lane moves', gen: (c, r) => { const x = laneArgs(c, r); if (!x) return null; const d = laneDsts(c); return Object.assign(x, { dst: d[rnd(r, d.length)] }); },
     run: (c, a) => c.pat.lanes[a.j].dst === a.dst ? [] : [O.set(LP(c).concat(a.j, 'dst'), a.dst)] },
   { id: 'lane.play', label: 'LANE PLAYS', noIcon: 'its label', short: (c, a) => ['LOOP', 'ONCE', 'PING-PONG'][a.v], on: (c, a) => !!c.pat.lanes[a.j] && c.pat.lanes[a.j].play === PLAY[a.v], when: (c, a) => !!c.pat.lanes[a.j],
-    tip: (c, a) => ['LOOP: every pass of the pattern', 'ONCE: the first pass after it is launched, then it holds', 'PING-PONG: forward, then backward'][a.v], gen: (c, r) => { const x = laneArgs(c, r); return x ? Object.assign(x, { v: rnd(r, 3) }) : null; },
+    tip: (c, a) => ['Play the lane every pass', 'Play the lane once, then hold', 'Play the lane forward, then back'][a.v], gen: (c, r) => { const x = laneArgs(c, r); return x ? Object.assign(x, { v: rnd(r, 3) }) : null; },
     run: (c, a) => c.pat.lanes[a.j].play === PLAY[a.v] ? [] : [O.set(LP(c).concat(a.j, 'play'), PLAY[a.v])] },
-  { id: 'lane.on', label: 'LANE ON', icon: 'power', on: (c, a) => !!c.pat.lanes[a.j] && c.pat.lanes[a.j].on !== 0, when: (c, a) => !!c.pat.lanes[a.j], tip: 'The lane on, or off (kept, not played)', gen: laneArgs, run: (c, a) => [O.set(LP(c).concat(a.j, 'on'), c.pat.lanes[a.j].on === 0 ? 1 : 0)] },
-  { id: 'lane.tool', label: 'LANE TOOL', noIcon: 'its label', short: (c, a) => ['DRAW', 'LINE'][a.v], icon: (c, a) => ['pencil', 'ruler'][a.v], on: (c, a) => U.roll.ltool === a.v, tip: (c, a) => ['DRAW: a value a step, as you drag', 'LINE: drag from one value to another, the steps between in a straight line'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.ltool = a.v; } },
-  { id: 'lane.set', label: 'DRAW A STEP', icon: 'pencil', when: (c, a) => a.s >= 0 && a.s < c.pat.len && (a.j === -1 || !!c.pat.lanes[a.j]), tip: 'Draw the lane; double-click a step to clear it', gen: (c, r) => { const j = rnd(r, c.pat.lanes.length + 1) - 1; return { j, s: rnd(r, c.pat.len), v: rnd(r, 128) }; },
+  { id: 'lane.on', label: 'LANE ON', icon: 'power', on: (c, a) => !!c.pat.lanes[a.j] && c.pat.lanes[a.j].on !== 0, when: (c, a) => !!c.pat.lanes[a.j], tip: 'Turn the lane on or off', gen: laneArgs, run: (c, a) => [O.set(LP(c).concat(a.j, 'on'), c.pat.lanes[a.j].on === 0 ? 1 : 0)] },
+  { id: 'lane.tool', label: 'LANE TOOL', noIcon: 'its label', short: (c, a) => ['DRAW', 'LINE'][a.v], icon: (c, a) => ['pencil', 'ruler'][a.v], on: (c, a) => U.roll.ltool === a.v, tip: (c, a) => ['Draw a value per step', 'Draw a straight line between two values'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.ltool = a.v; } },
+  { id: 'lane.set', label: 'DRAW A STEP', icon: 'pencil', when: (c, a) => a.s >= 0 && a.s < c.pat.len && (a.j === -1 || !!c.pat.lanes[a.j]), tip: 'Draw the lane', gen: (c, r) => { const j = rnd(r, c.pat.lanes.length + 1) - 1; return { j, s: rnd(r, c.pat.len), v: rnd(r, 128) }; },
     run: (c, a) => { if (a.j < 0) return velAt(c, a.s, a.v); const v = clamp(Math.round(a.v), -1, 127); return c.pat.lanes[a.j].vals[a.s] === v ? [] : [O.set(LP(c).concat(a.j, 'vals', a.s), v)]; } },
-  { id: 'lane.line', label: 'A LINE', icon: 'ruler', when: (c, a) => (a.j === -1 || !!c.pat.lanes[a.j]) && a.s0 >= 0 && a.s1 < c.pat.len, tip: 'From one value to another, the steps between in a line', gen: (c, r) => { const j = rnd(r, c.pat.lanes.length + 1) - 1, s0 = rnd(r, c.pat.len), s1 = rnd(r, c.pat.len); return { j, s0: Math.min(s0, s1), s1: Math.max(s0, s1), v0: rnd(r, 128), v1: rnd(r, 128) }; },
+  { id: 'lane.line', label: 'A LINE', icon: 'ruler', when: (c, a) => (a.j === -1 || !!c.pat.lanes[a.j]) && a.s0 >= 0 && a.s1 < c.pat.len, tip: 'A straight line between two values', gen: (c, r) => { const j = rnd(r, c.pat.lanes.length + 1) - 1, s0 = rnd(r, c.pat.len), s1 = rnd(r, c.pat.len); return { j, s0: Math.min(s0, s1), s1: Math.max(s0, s1), v0: rnd(r, 128), v1: rnd(r, 128) }; },
     run: (c, a) => shape(c, a.j, (v, s) => s < a.s0 || s > a.s1 ? v : Math.round(a.v0 + (a.v1 - a.v0) * (a.s1 === a.s0 ? 0 : (s - a.s0) / (a.s1 - a.s0))), true) },
-  ...[['ramp', 'RAMP', 'ruler', 'A ramp from the lowest drawn value to the highest, across the pattern', (vals, len) => vals.map((v, s) => Math.round(lohi(vals)[0] + (lohi(vals)[1] - lohi(vals)[0]) * s / Math.max(1, len - 1)))],
-    ['smooth', 'SMOOTH', 'smooth', 'Smooth the lane: each step towards its neighbours', vals => vals.map((v, s) => v < 0 ? v : Math.round((at3(vals, s - 1, v) + 2 * v + at3(vals, s + 1, v)) / 4))],
-    ['invert', 'INVERT', 'flip', 'Upside down: high becomes low', vals => vals.map(v => v < 0 ? v : 127 - v)],
-    ['clear', 'CLEAR', 'init', 'Clear the lane (velocity: back to 100)', vals => vals.map(() => -1)]].map(([k, label, icon, tip, fn]) => ({
+  ...[['ramp', 'RAMP', 'ruler', 'A ramp from the lowest value to the highest', (vals, len) => vals.map((v, s) => Math.round(lohi(vals)[0] + (lohi(vals)[1] - lohi(vals)[0]) * s / Math.max(1, len - 1)))],
+    ['smooth', 'SMOOTH', 'smooth', 'Smooth the lane', vals => vals.map((v, s) => v < 0 ? v : Math.round((at3(vals, s - 1, v) + 2 * v + at3(vals, s + 1, v)) / 4))],
+    ['invert', 'INVERT', 'flip', 'Flip the lane: high becomes low', vals => vals.map(v => v < 0 ? v : 127 - v)],
+    ['clear', 'CLEAR', 'init', 'Clear the lane', vals => vals.map(() => -1)]].map(([k, label, icon, tip, fn]) => ({
     id: 'lane.' + k, label, short: label, icon, tip, when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j], gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1 }),
     run: (c, a) => a.j < 0 ? velShape(c, (v, s, vals) => fn(vals.map(x => x), vals.length)[s], k === 'clear') : E.setLaneVals(c.s, c.t, c.p, a.j, fn(c.pat.lanes[a.j].vals.slice(), c.pat.len)) })),
-  { id: 'lane.randomize', label: 'RANDOMIZE', short: 'RANDOM', icon: 'random', when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j], tip: 'Random values, within the range drawn (or the whole range); the same seed, the same values', gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1, seed: 1 + rnd(r, 999) }),
+  { id: 'lane.randomize', label: 'RANDOMIZE', short: 'RANDOM', icon: 'random', when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j], tip: 'Random values within the range drawn', gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1, seed: 1 + rnd(r, 999) }),
     run: (c, a) => { const R = prng(a.seed || 1); if (a.j < 0) return velShape(c, () => Math.round(40 + R() * 87)); const vals = c.pat.lanes[a.j].vals, [lo, hi] = lohi(vals, [0, 127]); return E.setLaneVals(c.s, c.t, c.p, a.j, vals.map(() => Math.round(lo + R() * (hi - lo)))); } },
-  { id: 'lane.humanize', label: 'HUMANIZE', short: 'HUMAN', icon: 'hand', when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j], tip: 'A little random drift around the values drawn (velocity: around the notes\' own)', gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1, seed: 1 + rnd(r, 999), amount: 4 + rnd(r, 12) }),
+  { id: 'lane.humanize', label: 'HUMANIZE', short: 'HUMAN', icon: 'hand', when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j], tip: 'Random drift around the values drawn', gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1, seed: 1 + rnd(r, 999), amount: 4 + rnd(r, 12) }),
     run: (c, a) => { const R = prng(a.seed || 1), amt = a.amount || 8; if (a.j < 0) return velShape(c, v => clamp(Math.round(v + (R() * 2 - 1) * amt), 1, 127)); return E.setLaneVals(c.s, c.t, c.p, a.j, c.pat.lanes[a.j].vals.map(v => v < 0 ? v : clamp(Math.round(v + (R() * 2 - 1) * amt), 0, 127))); } },
   // the pattern's mangles: a strip above the notes
-  { id: 'menu.mangleAdd', label: 'ADD A MANGLE', short: 'MANGLE', icon: 'plus', tip: c => 'Add a generator or a rewriter to this pattern; the menu shows the ones for a ' + D.MODE_NAME(c.tr.mode) + ' track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.mangleAdd', label: 'ADD A MANGLE', short: 'MANGLE', icon: 'plus', tip: c => 'Add a generator or a rewriter to this pattern', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'mangle.add', label: (c, a) => a.type || 'A MANGLE', icon: (c, a) => G.mangleIcon(a.type), tip: (c, a) => (D.mangleDef(a.type) || {}).tip || '', when: (c, a) => !!D.mangleDef(a.type) && c.pat.mangles.length < 16 && D.manglesFor(c.tr.mode).some(d => d.type === a.type),
     gen: (c, r) => { const d = D.manglesFor(c.tr.mode); return d.length ? { type: d[rnd(r, d.length)].type } : null; },
     run: (c, a) => { U.roll.mangle = c.pat.mangles.length; K.say('Added ' + a.type + ' to ' + c.pat.name); return E.addMangle(c.s, c.t, c.p, D.newMangle(a.type, c.tr.mode === 3)); } },
-  { id: 'menu.manglePreset', label: 'MANGLE CHAINS', short: '', icon: 'star', tip: 'Load a chain of mangles made for this kind of track into this pattern', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'mangle.select', label: 'A MANGLE', noIcon: 'its name', short: (c, a) => (c.pat.mangles[a.i] || {}).type, on: (c, a) => U.roll.mangle === a.i, when: (c, a) => !!c.pat.mangles[a.i], tip: (c, a) => ((D.mangleDef((c.pat.mangles[a.i] || {}).type) || {}).tip || '') + '. Click to edit it (again to close)', gen: mArgs, run: (c, a) => { U.roll.mangle = U.roll.mangle === a.i ? -1 : a.i; } },
-  { id: 'mangle.bypass', label: 'BYPASS A MANGLE', icon: 'power', when: (c, a) => !!c.pat.mangles[a.i], on: (c, a) => !!(c.pat.mangles[a.i] || {}).on, tip: (c, a) => (c.pat.mangles[a.i] || {}).on ? 'On: click to bypass' : 'Bypassed: click to turn it on', gen: mArgs, run: (c, a) => [O.set(MP(c).concat(a.i, 'on'), c.pat.mangles[a.i].on ? 0 : 1)] },
+  { id: 'menu.manglePreset', label: 'MANGLE CHAINS', short: '', icon: 'star', tip: 'Load a mangle chain preset', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'mangle.select', label: 'A MANGLE', noIcon: 'its name', short: (c, a) => (c.pat.mangles[a.i] || {}).type, on: (c, a) => U.roll.mangle === a.i, when: (c, a) => !!c.pat.mangles[a.i], tip: (c, a) => ((D.mangleDef((c.pat.mangles[a.i] || {}).type) || {}).tip || 'Edit this mangle'), gen: mArgs, run: (c, a) => { U.roll.mangle = U.roll.mangle === a.i ? -1 : a.i; } },
+  { id: 'mangle.bypass', label: 'BYPASS A MANGLE', icon: 'power', when: (c, a) => !!c.pat.mangles[a.i], on: (c, a) => !!(c.pat.mangles[a.i] || {}).on, tip: (c, a) => (c.pat.mangles[a.i] || {}).on ? 'Bypass this mangle' : 'Turn this mangle on', gen: mArgs, run: (c, a) => [O.set(MP(c).concat(a.i, 'on'), c.pat.mangles[a.i].on ? 0 : 1)] },
   { id: 'mangle.left', label: 'EARLIER', icon: 'left', when: (c, a) => a.i > 0 && !!c.pat.mangles[a.i], tip: 'Earlier in the chain', gen: mArgs, run: (c, a) => { U.roll.mangle = a.i - 1; return E.moveMangle(c.s, c.t, c.p, a.i, a.i - 1); } },
   { id: 'mangle.right', label: 'LATER', icon: 'right', when: (c, a) => a.i < c.pat.mangles.length - 1, tip: 'Later in the chain', gen: mArgs, run: (c, a) => { U.roll.mangle = a.i + 1; return E.moveMangle(c.s, c.t, c.p, a.i, a.i + 1); } },
-  { id: 'mangle.remove', label: 'REMOVE A MANGLE', icon: 'trash', when: (c, a) => !!c.pat.mangles[a.i], tip: 'Remove this mangle (and its lanes)', gen: mArgs, run: (c, a) => { U.roll.mangle = -1; return E.removeMangle(c.s, c.t, c.p, a.i); } },
+  { id: 'mangle.remove', label: 'REMOVE A MANGLE', icon: 'trash', when: (c, a) => !!c.pat.mangles[a.i], tip: 'Remove this mangle and its lanes', gen: mArgs, run: (c, a) => { U.roll.mangle = -1; return E.removeMangle(c.s, c.t, c.p, a.i); } },
   { id: 'mangle.param', label: 'A MANGLE SETTING', noIcon: 'a field', when: (c, a) => !!c.pat.mangles[a.i] && !!a.k, tip: (c, a) => a.k ? String(a.k).toUpperCase() : '',
     gen: (c, r) => { const x = mArgs(c, r); if (!x) return null; const d = D.mangleDef(c.pat.mangles[x.i].type); if (!d || !d.p.length) return null; const [k, , kind, lo, hi] = d.p[rnd(r, d.p.length)]; return Object.assign(x, { k, value: kind === 'n' ? lo + rnd(r, hi - lo + 1) : kind === 'o' ? rnd(r, D.optsOf(lo).length) : 'SONG' }); },
     run: (c, a) => { const m = c.pat.mangles[a.i], d = D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); let v = a.value; if (q && q[2] === 'n') v = clamp(Math.round(v), q[3], q[4]); if (q && q[2] === 'o') v = clamp(v | 0, 0, D.optsOf(q[3]).length - 1);
       return (m.p || {})[a.k] === v ? [] : [O.set(MP(c).concat(a.i, 'p'), Object.assign({}, m.p, { [a.k]: v }))]; } },
   // zoom and the view along time
   { id: 'roll.zoom', label: 'ZOOM', noIcon: 'its label', short: (c, a) => (a.axis === 'y' ? (a.d < 0 ? '▼' : '▲') : (a.d < 0 ? '−' : '+')), when: (c, a) => a.axis === 'y' ? U.roll.zy + a.d >= 0 && U.roll.zy + a.d < ROWH.length : U.roll.zx + a.d >= 0 && U.roll.zx + a.d < ZX.length,
-    tip: (c, a) => (a.axis === 'y' ? (a.d < 0 ? 'Shorter rows: more notes up and down' : 'Taller rows') : (a.d < 0 ? 'Zoom out: more steps' : 'Zoom in: wider steps')) + ' (or Cmd and the wheel, or a pinch)', gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
+    tip: (c, a) => (a.axis === 'y' ? (a.d < 0 ? 'Shorter rows' : 'Taller rows') : (a.d < 0 ? 'Zoom out: more steps' : 'Zoom in: wider steps')) + '', gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { if (a.axis === 'y') U.roll.zy = clamp(U.roll.zy + a.d, 0, ROWH.length - 1); else { U.roll.zx = clamp(U.roll.zx + a.d, 0, ZX.length - 1); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, c.pat.len - Math.ceil(c.pat.len / ZX[U.roll.zx]))); } } },
-  { id: 'lane.zoom', label: 'TALLER LANES', noIcon: 'its label', short: (c, a) => a.d < 0 ? '▼' : '▲', when: (c, a) => (U.roll.lz | 0) + a.d >= 0 && (U.roll.lz | 0) + a.d <= 2, tip: (c, a) => a.d < 0 ? 'Shorter lanes: more room for the notes' : 'Taller lanes: finer values', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.roll.lz = clamp((U.roll.lz | 0) + a.d, 0, 2); } },
-  { id: 'roll.scrollx', label: 'SCROLL THE STEPS', icon: 'right', when: () => U.roll.zx > 0, tip: 'Left and right (or shift and the wheel) along the pattern when zoomed in', gen: (c, r) => ({ by: rnd(r, 9) - 4 }), run: (c, a) => { U.roll.xs = clamp(U.roll.xs + a.by, 0, Math.max(0, c.pat.len - Math.ceil(c.pat.len / ZX[U.roll.zx]))); } },
-  { id: 'sel.split', label: 'SPLIT', icon: 'steps', when: c => hasSel(c) && !c.drum, tip: 'Split each selected note in two (repeats)', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.splitNotes(c.s, c.t, c.p, idx, 2); } },
-  { id: 'sel.join', label: 'JOIN', icon: 'link', when: c => sel(c).length > 1 && !c.drum, tip: 'Join selected notes of the same pitch that touch into one longer note', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.joinNotes(c.s, c.t, c.p, idx); } },
+  { id: 'lane.zoom', label: 'TALLER LANES', noIcon: 'its label', short: (c, a) => a.d < 0 ? '▼' : '▲', when: (c, a) => (U.roll.lz | 0) + a.d >= 0 && (U.roll.lz | 0) + a.d <= 2, tip: (c, a) => a.d < 0 ? 'Shorter lanes' : 'Taller lanes', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.roll.lz = clamp((U.roll.lz | 0) + a.d, 0, 2); } },
+  { id: 'roll.scrollx', label: 'SCROLL THE STEPS', icon: 'right', when: () => U.roll.zx > 0, tip: 'Scroll along the pattern', gen: (c, r) => ({ by: rnd(r, 9) - 4 }), run: (c, a) => { U.roll.xs = clamp(U.roll.xs + a.by, 0, Math.max(0, c.pat.len - Math.ceil(c.pat.len / ZX[U.roll.zx]))); } },
+  { id: 'sel.split', label: 'SPLIT', icon: 'steps', when: c => hasSel(c) && !c.drum, tip: 'Split each selected note in two', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.splitNotes(c.s, c.t, c.p, idx, 2); } },
+  { id: 'sel.join', label: 'JOIN', icon: 'link', when: c => sel(c).length > 1 && !c.drum, tip: 'Join touching notes of the same pitch', gen: () => ({}), run: c => { const idx = sel(c); U.roll.sel = []; return E.joinNotes(c.s, c.t, c.p, idx); } },
 ]);
 
 // ======================================================================= SUBs (section 19): a box of notes that changes as the
@@ -228,7 +228,7 @@ const subsOf = c => c.pat.subs || [];
 const subK = c => { const n = subsOf(c).length; return n ? clamp(U.roll.sub | 0, 0, n - 1) : -1; };
 const LETTER = v => String.fromCharCode(65 + v);
 const subName = k => 'SUB ' + (k + 1);
-const SUB_TIP = 'Drag a box over notes to make a SUB. Click a SUB to show its chain';
+const SUB_TIP = 'Box notes to make a SUB';
 // a free place for a SUB (the walk's way in): one step, one row, where no SUB is
 const freeRect = c => { const rows = c.drum ? [0, 1, 2, 3, 4, 5, 6, 7] : [60, 62, 64, 67, 69, 48, 72]; for (let s = 0; s < c.pat.len; ++s) for (const n of rows) { const r = { s, len: 1, lo: n, hi: n }; if (E.subFits(c.pat, r)) return r; } return null; };
 const needSub = c => subsOf(c).length ? null : (r => r ? ['sub.add', r] : null)(freeRect(c));
@@ -239,8 +239,8 @@ const hasVar = (c, a) => !!subsOf(c)[a.k] && !!subsOf(c)[a.k].vars[a.v];
 const playingVar = (c, k) => { const u = subsOf(c)[k], ps = V.playStep(c.t); if (!u || ps == null || c.tr.cur !== c.p) return null; const st = M.trackState && M.trackState[c.t]; return E.variantAt(u, st ? st.pass | 0 : 0); };
 V.subPlaying = playingVar;
 C.defs('notes', [
-  { id: 'roll.sub', label: 'SUB', short: 'SUB', icon: 'sub', keys: ['b'], shadows: ['keys.note'], on: () => U.roll.tool === 2, tip: 'Draw a SUB, a box of notes that can change each time the pattern loops', gen: () => ({}), run: () => { U.roll.tool = 2; } },
-  { id: 'sub.add', label: 'NEW SUB', icon: 'sub', when: (c, a) => a.len >= 1 && subsOf(c).length < E.SUB_MAX && E.subFits(c.pat, a), tip: 'A SUB over these steps and rows. Its first variant is the notes already there',
+  { id: 'roll.sub', label: 'SUB', short: 'SUB', icon: 'sub', keys: ['b'], shadows: ['keys.note'], on: () => U.roll.tool === 2, tip: 'Draw SUBs: notes that change each time the pattern loops', gen: () => ({}), run: () => { U.roll.tool = 2; } },
+  { id: 'sub.add', label: 'NEW SUB', icon: 'sub', when: (c, a) => a.len >= 1 && subsOf(c).length < E.SUB_MAX && E.subFits(c.pat, a), tip: 'Make a SUB of these steps and rows',
     gen: (c, r) => { const s = rnd(r, c.pat.len), len = 1 + rnd(r, Math.min(8, c.pat.len - s)), lo = c.drum ? rnd(r, 8) : 36 + rnd(r, 48), hi = c.drum ? clamp(lo + rnd(r, 3), 0, 7) : lo + rnd(r, 12); return { s, len, lo, hi }; },
     run: (c, a) => { U.roll.sub = subsOf(c).length; U.roll.sel = []; K.say(subName(U.roll.sub) + ' made. Its variant A is the notes in it'); return E.addSub(c.s, c.t, c.p, a); } },
   { id: 'sub.pick', label: 'A SUB', noIcon: 'its name', short: (c, a) => subName(a.k), on: (c, a) => subK(c) === a.k, when: (c, a) => !!subsOf(c)[a.k], needs: needSub,
@@ -248,20 +248,20 @@ C.defs('notes', [
   { id: 'sub.show', label: 'A VARIANT', noIcon: 'its letter', short: (c, a) => LETTER(a.v), on: (c, a) => hasVar(c, a) && (subsOf(c)[a.k].sel || 0) === a.v, when: hasVar, needs: needSub,
     tip: (c, a) => hasVar(c, a) ? 'Variant ' + LETTER(a.v) + ', plays ' + subsOf(c)[a.k].vars[a.v].rep + (subsOf(c)[a.k].vars[a.v].rep > 1 ? ' times' : ' time') + '. Click to edit it, drag to move it in the chain' : '', gen: varArgs,
     run: (c, a) => { U.roll.sub = a.k; U.roll.sel = []; return E.showVariant(c.s, c.t, c.p, a.k, a.v); } },
-  { id: 'sub.addVar', label: 'NEW VARIANT', icon: 'plus', when: (c, a) => !!subsOf(c)[a.k] && subsOf(c)[a.k].vars.length < E.VAR_MAX, needs: needSub, tip: 'A new empty variant after this one', gen: subArgs,
+  { id: 'sub.addVar', label: 'NEW VARIANT', icon: 'plus', when: (c, a) => !!subsOf(c)[a.k] && subsOf(c)[a.k].vars.length < E.VAR_MAX, needs: needSub, tip: 'Add an empty variant after this one', gen: subArgs,
     run: (c, a) => { U.roll.sub = a.k; U.roll.sel = []; return E.addVariant(c.s, c.t, c.p, a.k, false); } },
-  { id: 'sub.dupVar', label: 'DUPLICATE VARIANT', icon: 'dup', when: (c, a) => !!subsOf(c)[a.k] && subsOf(c)[a.k].vars.length < E.VAR_MAX, needs: needSub, tip: 'A copy of this variant, right after it', gen: subArgs,
+  { id: 'sub.dupVar', label: 'DUPLICATE VARIANT', icon: 'dup', when: (c, a) => !!subsOf(c)[a.k] && subsOf(c)[a.k].vars.length < E.VAR_MAX, needs: needSub, tip: 'Duplicate this variant', gen: subArgs,
     run: (c, a) => { U.roll.sub = a.k; U.roll.sel = []; return E.addVariant(c.s, c.t, c.p, a.k, true); } },
   { id: 'sub.delVar', label: 'DELETE VARIANT', icon: 'trash', when: (c, a) => hasVar(c, a) && subsOf(c)[a.k].vars.length > 1, tip: 'Delete this variant', gen: varArgs,
     needs: c => { const u = subsOf(c)[0]; return !u ? needSub(c) : u.vars.length < 2 ? ['sub.addVar', { k: 0 }] : null; },
     run: (c, a) => { U.roll.sel = []; return E.removeVariant(c.s, c.t, c.p, a.k, a.v); } },
-  { id: 'sub.moveVar', label: 'MOVE VARIANT', icon: 'hand', when: (c, a) => hasVar(c, { k: a.k, v: a.v }) && a.to >= 0 && a.to < subsOf(c)[a.k].vars.length && a.to !== a.v, tip: 'Drag a variant to another place in the chain',
+  { id: 'sub.moveVar', label: 'MOVE VARIANT', icon: 'hand', when: (c, a) => hasVar(c, { k: a.k, v: a.v }) && a.to >= 0 && a.to < subsOf(c)[a.k].vars.length && a.to !== a.v, tip: 'Move the variant in the chain',
     gen: (c, r) => { const a = varArgs(c, r); return a ? Object.assign(a, { to: rnd(r, subsOf(c)[a.k].vars.length) }) : null; },
     needs: c => { const u = subsOf(c)[0]; return !u ? needSub(c) : u.vars.length < 2 ? ['sub.addVar', { k: 0 }] : null; },
     run: (c, a) => E.moveVariant(c.s, c.t, c.p, a.k, a.v, a.to) },
   { id: 'sub.rep', label: 'REPEATS', noIcon: 'a number', when: hasVar, needs: needSub, tip: 'How many times this variant plays before the next one',
     value: { path: (c, a) => ['tracks', c.t, 'patterns', c.p, 'subs', a.k, 'vars', a.v, 'rep'] }, gen: (c, r) => { const a = varArgs(c, r); return a ? Object.assign(a, { value: 1 + rnd(r, 16) }) : null; } },
-  { id: 'sub.dissolve', label: 'PLAIN NOTES', icon: 'init', when: (c, a) => !!subsOf(c)[a.k], needs: needSub, tip: 'Make this SUB plain notes again. The variant shown stays and the others go', gen: subArgs,
+  { id: 'sub.dissolve', label: 'PLAIN NOTES', icon: 'init', when: (c, a) => !!subsOf(c)[a.k], needs: needSub, tip: 'Turn the SUB back into notes, keeping the variant shown', gen: subArgs,
     run: (c, a) => { U.roll.sub = Math.max(0, a.k - 1); K.say(subName(a.k) + ' is plain notes again'); return E.dissolveSub(c.s, c.t, c.p, a.k); } },
 ]);
 // a box drawn with the SUB tool: steps s0..s1 and rows of notes n0..n1 (in any order). A click inside a SUB picks it
@@ -370,7 +370,7 @@ function draw(r) {
   // FOLLOW, where you see the notes: amber when the chords move them; OFF in red (the menu has FOLLOW, KEEPING THE SOUND)
   if (!drum) { const fo = tr.follow || 'DEGREE', on = fo !== 'OFF';
     K.menuButton('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'menu.follow', label: 'FOLLOW ' + V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], icon: 'chord', on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
-      tip: tr.name + (on ? ' follows the chords: ' + fo + '. Click to change how' : ' does not follow the chords (OFF): changing a chord leaves it as written. Click: FOLLOW, KEEPING THE SOUND, or a way to follow'), items: () => V.followItems(U.track) }); }
+      tip: tr.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords'), items: () => V.followItems(U.track) }); }
   const vis = Math.max(1, Math.ceil(p.len / ZX[U.roll.zx])); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, p.len - vis));
   const subH = subsOf(ctx).length ? 24 : 0;
   const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = [116, 156, 206][U.roll.lz] || 116, gh = c.h - (gy - c.y) - lowerH - 6 - subH, xs = U.roll.xs;
@@ -447,7 +447,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
     G.fill(x0, y, labW - 1, rh, blk ? 'g2' : 'g12'); G.fill(x0, y + rh - 1, labW - 1, 1, 'g6');
     if (home.has(n % 12)) G.fill(x0 + labW - 5, y + 1, 4, Math.max(1, rh - 2), 'amber');
     if (rh >= 9 && (folded || n % 12 === 0 || rh >= 12)) K.label('roll.lab' + r, x0 + 3, y + rh / 2, labW - 6, M.noteName(n), blk ? 'white' : 'ink', rh >= 12 ? 'ui' : 'small');
-    K.region(x0, y, labW - 1, rh, { id: 'roll.key' + r, cursor: 'finger', cmd: 'keys.play', tip: 'Play ' + M.noteName(n) + (home.has(n % 12) ? ' (in the scene\'s home chord, ' + window.S88Chords.name(pr.chords[0], s) + ')' : '') + '. Scroll to see higher or lower',
+    K.region(x0, y, labW - 1, rh, { id: 'roll.key' + r, cursor: 'finger', cmd: 'keys.play', tip: 'Play ' + M.noteName(n) + (home.has(n % 12) ? ' (in the home chord, ' + window.S88Chords.name(pr.chords[0], s) + ')' : ''),
       down: () => C.exec('keys.play', { n, vel: 100, on: true }), up: () => C.exec('keys.play', { n, on: false }), wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'y', d }); scroll(d, sh); } });
   }
   if (folded && !folded.length) K.label('roll.empty', gx0 + 20, y0 + h / 2, gw - 40, U.roll.fold === 3 ? 'No notes yet: set FOLD to NONE to draw' : 'Nothing to show', 'wellText', 'ui', 'center');
@@ -484,7 +484,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
   const inside = (ax, ay, bx2, by2) => p.notes.map((nt, i) => { const r = rowOf(nt.n); if (r < 0 || r >= rows) return -1; const x = gx + nt.s * sw, y = y0 + r * rh, x2 = x + Math.min(nt.l, p.len - nt.s) * sw, y2 = y + rh; return x < bx2 && x2 > ax && y < by2 && y2 > ay ? i : -1; }).filter(i => i >= 0);
   const selecting = () => U.roll.tool === 1 || K.mouse.alt;
   K.region(gx0, y0, gw, h, { id: 'roll.grid', cursor: U.roll.tool ? 'arrow' : 'pencil', cmds: ['note.add', 'note.remove', 'note.edit', 'sel.set', 'sel.toggle', 'sel.move', 'sel.length', 'sub.add', 'sub.pick', 'note.word'],
-    tip: U.roll.tool === 2 ? SUB_TIP : U.roll.tool === 1 ? 'Click a note to select it (shift adds); drag a box around notes; drag the selection to move it, its end to lengthen. Scroll for pitch' : 'Click a note to remove it. Drag empty space to draw; drag a note to move it, its end to lengthen it. Option-drag selects. Scroll for pitch',
+    tip: U.roll.tool === 2 ? SUB_TIP : U.roll.tool === 1 ? 'Select notes. Drag a box around them' : 'Draw notes. Click a note to remove it',
     down: (mx, my) => {
       const d = K.drag, i = noteAt(mx, my), cx = C.ctx();
       // a double click on a note of a singing track retypes its syllable (in DRAW the first click took it away: back first)
@@ -551,7 +551,7 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
   }
   const ay = y0 + 8 * rh;
   G.fill(x0, ay, labW - 1, rh, 'g10'); G.icon('accent', x0 + 6, ay + rh / 2 - 6, 'ink'); K.label('dg.acc', x0 + 22, ay + rh / 2, labW - 26, 'ACCENT', 'ink');
-  K.region(x0, ay, labW - 1, rh, { id: 'dg.accl', tip: 'The accent row: an accented step hits every pad on it harder, 909 style' });
+  K.region(x0, ay, labW - 1, rh, { id: 'dg.accl', tip: 'Accent row: an accented step hits every pad harder' });
   G.clip(gx0, y0, gw, h);
   for (let st = 0; st <= p.len; ++st) G.fill(gx + st * sw, y0, 1, h, st % 16 === 0 ? 'wellBar' : st % 4 === 0 ? 'wellLine2' : 'wellLine');
   const ps = V.playStep(U.track);
@@ -578,7 +578,7 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
     click: mx => { const st = clamp(Math.floor((mx - gx) / sw), 0, p.len - 1); if (!C.exec('drum.accentStep', { s: st })) K.say('No hits on that step to accent'); } });
   const inside = (ax, ay2, bx2, by2) => p.notes.map((nt, i) => { const x = gx + nt.s * sw, y = y0 + nt.n * rh; return x < bx2 && x + sw > ax && y < by2 && y + rh > ay2 ? i : -1; }).filter(i => i >= 0);
   K.region(gx0, y0, gw, rh * 8, { id: 'dg.grid', cursor: U.roll.tool ? 'arrow' : 'pencil', cmds: ['drum.hit', 'drum.accent', 'drum.velocity', 'sel.set', 'sel.toggle', 'sel.move', 'sub.add', 'sub.pick'],
-    tip: U.roll.tool === 2 ? SUB_TIP : U.roll.tool === 1 ? 'Click a hit to select it (shift adds); drag a box around hits; drag the selection to move it' : 'Click a step to add or remove a hit; drag to paint. Shift-click accents a hit. Drag up and down on a hit for its velocity. Option-drag selects',
+    tip: U.roll.tool === 2 ? SUB_TIP : U.roll.tool === 1 ? 'Select hits. Drag a box around them' : 'Add or remove hits. Shift-click accents a hit',
     down: (mx, my) => {
       const d = K.drag, st = clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), r = clamp(Math.floor((my - y0) / rh), 0, 7);
       const ex = p.notes.findIndex(n => n.n === r && n.s === st);
@@ -652,7 +652,7 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
   for (let m = lo0; m <= hi; m += 12) K.label('st.oct' + m, x0 + 40, y0 + ph - (m - lo0) / (hi - lo0) * ph, 28, 'C' + (m / 12 - 1), 'g5', 'small');
   const stepAt = mx => clamp(Math.floor((mx - gx) / sw), 0, n - 1);
   const pitchAt = my => { let v = Math.round(lo0 + (y0 + ph - my) / ph * (hi - lo0)); v = clamp(v, lo0, hi); if (tr.snap && !K.mouse.shift) v = M.snapToScale(v, s); return v; };
-  K.region(gx0, y0, gw, ph, { id: 'st.notes', cursor: U.roll.tool ? 'arrow' : 'ns', cmds: ['step.pitch', 'sel.set', 'sub.add', 'sub.pick'], tip: U.roll.tool === 2 ? 'Drag across steps to make a SUB of them. Click a SUB to show its chain' : U.roll.tool === 1 ? 'Drag across steps to select them' : C.tipOf('step.pitch'),
+  K.region(gx0, y0, gw, ph, { id: 'st.notes', cursor: U.roll.tool ? 'arrow' : 'ns', cmds: ['step.pitch', 'sel.set', 'sub.add', 'sub.pick'], tip: U.roll.tool === 2 ? 'Drag across steps to make a SUB' : U.roll.tool === 1 ? 'Select steps' : C.tipOf('step.pitch'),
     up: (mx, my, d) => { if (d.mode === 'sub') { U.roll.sband = null; subGesture(C.ctx(), d.s0, stepAt(mx), 0, 127, d.moved); } },
     down: (mx, my) => { const d = K.drag; if (U.roll.tool === 2) { d.mode = 'sub'; d.s0 = stepAt(mx); U.roll.sband = [mx, y0 + 1, mx, y0 + ph - 2]; return; } if (U.roll.tool === 1 || K.mouse.alt) { d.mode = 'range'; d.s0 = stepAt(mx); C.exec('sel.set', { idxs: p.notes.map((q, i) => q.s === d.s0 ? i : -1).filter(i => i >= 0), add: K.mouse.shift }); return; }
       d.step = stepAt(mx); const v = pitchAt(my); C.exec('step.pitch', { s: d.step, n: v }, { merge: 'drag:' + d.t0 }); audition(v); },
@@ -670,7 +670,6 @@ function mangleStrip(tr, p, x0, y0, w) {
   G.fill(x0, y0 - 2, w, 24, 'g11');
   K.menuButton('mg.add', f.take(74), y0, 74, 18, { cmd: 'menu.mangleAdd', face: 'plus', menuW: 300, items: () => { const defs = D.manglesFor(tr.mode), mk = d => ({ cmd: 'mangle.add', args: { type: d.type } }); return [{ sep: true, label: 'GENERATORS' }].concat(defs.filter(d => d.kind === 'gen').map(mk), [{ sep: true, label: 'REWRITERS' }], defs.filter(d => d.kind !== 'gen').map(mk)); } });
   K.menuButton('mg.preset', f.take(22), y0, 22, 18, { cmd: 'menu.manglePreset', label: '', menuW: 220, items: () => { const pk = V.presetPicker({ for: 'mangles' }); return pk.items.length ? pk.items.map(q => ({ cmd: 'preset.load', args: { for: 'mangles', name: q.name }, hint: q.src === 'USER' ? 'USER' : '' })) : [{ label: 'NONE FOR ' + D.MODE_NAME(tr.mode), disabled: true }]; } });
-  if (!p.mangles.length) K.label('mg.none', f.x + 4, y0 + 9, 300, 'No mangles: the pattern plays as written', 'g5', 'small');
   p.mangles.forEach((m, i) => {
     const d = D.mangleDef(m.type) || { kind: 'rew' }, w2 = Math.ceil(G.tw(m.type, 'small')) + 30; if (f.x + w2 > x0 + w - 4) return;
     const x = f.take(w2);
@@ -688,7 +687,7 @@ function mangleStrip(tr, p, x0, y0, w) {
   for (const [k, label, kind, a, b, def] of d.p) {
     const lw = Math.ceil(G.tw(label, 'ui')) + 6, fw = kind === 't' ? 150 : kind === 'o' ? lw + 74 : lw + 46; if (g.x + fw > x0 + w) break;
     const x = g.take(fw), args = { i, k }, get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args));
-    const o = { cmd: 'mangle.param', args, get, set, tip: label + (kind === 'n' ? ' (' + a + ' to ' + b + '). A lane can move it' : kind === 't' ? ': type it' : '. A lane can move it'), label, lw, lc: 'ink' };
+    const o = { cmd: 'mangle.param', args, get, set, tip: label + (kind === 'n' ? ' (' + a + ' to ' + b + ')' : ''), label, lw, lc: 'ink' };
     if (kind === 'n') K.field('mg.p.' + k, x, y, fw, 18, Object.assign(o, { min: a, max: b, def }));
     else if (kind === 'o') { const opts = D.optsOf(a); K.pick('mg.p.' + k, x, y, fw, 18, Object.assign(o, { opts, get: () => clamp(get() | 0, 0, opts.length - 1), def, short: v => String(opts[v]).slice(0, 4) })); }
     else K.textField('mg.p.' + k, x, y, fw, 18, Object.assign(o, { upper: false, max: 48, label: undefined, elide: true }));
@@ -699,7 +698,7 @@ function mangleStrip(tr, p, x0, y0, w) {
 // a destination picked in two steps: the group (M.DEST_GROUPS, then the pattern's mangles), then the parameter
 function destItems(c, cmd, args) {
   const groups = (M.DEST_GROUPS || []).map(g => ({ label: (M.DEST_GROUP_NAMES || {})[g] || g, icon: 'folder', hint: String(M.destsIn(g).length), tip: 'What it moves in ' + g, list: M.destsIn(g).map(x => x.id) }));
-  const mg = mangleDsts(c); if (mg.length) groups.push({ label: 'MANGLES', icon: 'pMangle', hint: String(mg.length), tip: 'A mangle\'s parameter, where its bar starts', list: mg });
+  const mg = mangleDsts(c); if (mg.length) groups.push({ label: 'MANGLES', icon: 'pMangle', hint: String(mg.length), tip: 'Mangle parameters', list: mg });
   return groups.map(g => ({ label: g.label, icon: g.icon, hint: g.hint, tip: g.tip, act: () => {
     const items = g.list.map(dst => Object.assign(C.itemOpts(cmd, Object.assign({}, args, { dst })), { cmd, args: Object.assign({}, args, { dst }), label: V.destLabel && !/^MANGLE /.test(dst) ? V.destLabel(dst, c.t, true) : dstLabel(c, dst) }));
     K.openMenu('lane.dsts', K.mouse.x + 20, Math.max(70, K.mouse.y - 40), 230, items, -1, i => { if (items[i]) C.exec(items[i].cmd, items[i].args); }, items.length > 14 ? 2 : null, cmd);
@@ -735,7 +734,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   // the tools for the tab
   const y1 = y0 + 21, g = K.flow(x0, y1, 3), A = { j };
   if (j >= 0) {
-    { const lab = dstLabel(ctx, p.lanes[j].dst); K.menuButton('lane.dst', g.take(136), y1, 136, 18, { cmd: 'menu.laneDst', icon: null, label: G.fit(lab, 124, 'small'), font: 'small', menuW: 220, tip: 'This lane moves ' + lab + '. Click to choose another: a group, then a parameter', items: () => destItems(C.ctx(), 'lane.dst', { j }) }); }
+    { const lab = dstLabel(ctx, p.lanes[j].dst); K.menuButton('lane.dst', g.take(136), y1, 136, 18, { cmd: 'menu.laneDst', icon: null, label: G.fit(lab, 124, 'small'), font: 'small', menuW: 220, tip: 'This lane moves ' + lab, items: () => destItems(C.ctx(), 'lane.dst', { j }) }); }
     [0, 1, 2].forEach(v => K.button('lane.play' + v, g.take(v === 2 ? 74 : 46), y1, v === 2 ? 74 : 46, 18, { cmd: 'lane.play', args: { j, v }, font: 'small' }));
     K.button('lane.on', g.take(20), y1, 20, 18, { cmd: 'lane.on', args: A, label: '', col: 'play', ink: 'ink' });
   }
@@ -766,7 +765,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
   if (U.roll.lline) { const [a, b, c2, d2] = U.roll.lline; G.line(a, b, c2, d2, 'white', 1); }
   G.unclip();
   const stepAt = mx => clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), valAt = my => clamp(Math.round((gy + gh - my) / gh * 127), 0, 127);
-  K.region(gx0, gy, gw, gh, { id: j < 0 ? 'low.vel' : 'low.lane', cursor: 'pencil', cmds: ['lane.set', 'lane.line'], tip: (U.roll.ltool ? 'Drag a line from one value to another' : j < 0 ? (selIdx.length ? 'Drag: the selected notes\' velocities' : 'Drag to set velocities') : 'Draw the lane') + '. Double-click a step to clear it',
+  K.region(gx0, gy, gw, gh, { id: j < 0 ? 'low.vel' : 'low.lane', cursor: 'pencil', cmds: ['lane.set', 'lane.line'], tip: (U.roll.ltool ? 'Draw a straight line' : j < 0 ? (selIdx.length ? 'Velocity of the selected notes' : 'Draw velocities') : 'Draw the lane'),
     down: (mx, my) => { const d = K.drag; d.s0 = stepAt(mx); d.v0 = valAt(my); if (U.roll.ltool) return; C.exec('lane.set', { j, s: d.s0, v: d.v0 }, { merge: 'drag:' + d.t0 }); },
     move: (mx, my) => { const d = K.drag; if (U.roll.ltool) { U.roll.lline = [gx + (d.s0 + 0.5) * sw, gy + gh - (gh - 4) * d.v0 / 127, mx, my]; return; } C.exec('lane.set', { j, s: stepAt(mx), v: valAt(my) }, { merge: 'drag:' + d.t0 }); },
     up: (mx, my, d) => { U.roll.lline = null; if (U.roll.ltool) { const s1 = stepAt(mx), v1 = valAt(my); C.exec('lane.line', s1 >= d.s0 ? { j, s0: d.s0, v0: d.v0, s1, v1 } : { j, s0: s1, v0: v1, s1: d.s0, v1: d.v0 }); } },

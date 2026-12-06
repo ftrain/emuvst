@@ -49,11 +49,11 @@ function main(r, p) {
   const rows = [
     { field: 'sound.name', max: 14 },
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'KEEP', 'save')] },
-    { head: tr.name + ': WHAT KIND OF TRACK' },
+    { head: tr.name + ' · TRACK KIND' },
     { row: [0, 1, 2].map(v => B('track.mode', { v }, null, null, { col: 'amber', ink: 'ink' })) },
   ];
   if (drum) {
-    rows.push({ head: 'THE PADS: TAP ONE TO EDIT IT' });
+    rows.push({ head: 'PADS' });
     for (let h = 0; h < 2; ++h) rows.push({ row: [0, 1, 2, 3].map(j => { const i = h * 4 + j; return B('sound.pad', { pad: i }, (i + 1) + ' ' + ((tr.kit[i] || {}).name || ''), null, { on: U.pad === i, col: G.TRACK[U.track % 8], ink: 'ink' }); }) });
     rows.push({ row: [B('lo.sheet', { kind: 'padSounds' }, 'A DRUM SOUND FOR PAD ' + (U.pad + 1), 'oDRUM')] });
   }
@@ -73,11 +73,11 @@ function operator(r, p) {
   const rows = [
     { row: [0, 1, 2, 3].map(j => B('op.select', { k: j }, OPN[j] + ' ' + ((pt.ops[j] || {}).type || 'OFF'), null, { on: k === j, col: 'op' + ((pt.ops[j] || {}).type || 'OFF'), ink: 'ink' })) },
     { row: [B('lo.sheet', { kind: 'opKind', k }, 'KIND ' + t, 'T_' + t, { w: '2fr' }), B('op.init', { k }, '', 'init', { w: 30 }), B('op.copy', { k }, '', 'dup', { w: 30 })] },
-    { text: t === 'OFF' ? 'NOTHING IS PLUGGED IN. CHOOSE A KIND' : heard ? 'YOU HEAR IT' : 'IT MODULATES THE OTHERS', col: 'g5' },
+    { text: t === 'OFF' ? 'OFF' : heard ? 'YOU HEAR IT' : 'MODULATOR', col: 'g5' },
   ];
   if (t !== 'OFF') {
     // the main control
-    if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.morph', { k }, 'MORPH', 'bullseye', { col: 'opTABLE', ink: 'ink' }), B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE: the set drawn, the cube, the automorph' })] });
+    if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.morph', { k }, 'MORPH', 'bullseye', { col: 'opTABLE', ink: 'ink' }), B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })] });
     else if (t === 'SAMPLE') rows.push(B('lo.sheet', { kind: 'opSample', k }, 'SAMPLE ' + D.sampleLabel(op), 'oSAMPLE'));
     else if (t === 'VOICE') rows.push(B('lo.card', { card: 'voice' }, 'WHAT IT SINGS: VOICE', 'pVoice'));
     else if (t === 'FM') rows.push(opRow(k, 'ratio', 'RATIO'));
@@ -130,7 +130,7 @@ function voice(r, p) {
   ]);
 }
 
-LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'SOUND: the operators, the algorithm, the filter',
+LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card'] },
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },

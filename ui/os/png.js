@@ -154,7 +154,7 @@ P.exportSong = async (song, M, samples = []) => {
 P.meta = (song, M) => {
   const clips = song.clips || [], bars = Math.max(1, ...clips.map(c => c.bar + c.len), (song.loop || [0, 1])[1]);
   const keyName = ((M && M.NOTE_NAMES) || ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])[song.key || 0];
-  return { Title: song.name || 'UNTITLED', Software: 'STELLATE 88', 'Creation Time': new Date().toUTCString(), Comment: 'A STELLATE 88 song. Open this picture in STELLATE 88 to load it: the song is inside (chunk stLa).',
+  return { Title: song.name || 'UNTITLED', Software: 'STELLATE 88', 'Creation Time': new Date().toUTCString(), Comment: 'A STELLATE 88 song. Open this picture in STELLATE 88 to load it.',
     bpm: song.bpm, key: keyName, scale: song.scale || '', tracks: (song.tracks || []).length, genre: (song.band && song.band.genre) || '', length: bars + ' bars' };
 };
 P.readMeta = png => { const o = {}; for (const c of P.chunks(png)) if (c.type === 'tEXt') { const z = c.data.indexOf(0); o[td.decode(c.data.subarray(0, z))] = td.decode(c.data.subarray(z + 1)); } return o; };

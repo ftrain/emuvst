@@ -176,7 +176,7 @@ void installMenu(std::function<void(const std::string&)> onItem) {
         item(view, @"Double Size (2x)", @"2", cmd, "view.scale2");
         item(view, @"Triple Size (3x)", @"3", cmd, "view.scale3");
         [view addItem:[NSMenuItem separatorItem]];
-        item(view, @"LO-RES 320 x 200", @"", 0, "view.lores"); // DMAOS's view.lores: toggles LO-RES and HI-RES 1024 x 640
+        item(view, @"LO-RES", @"", 0, "view.lores"); // DMAOS's view.lores: toggles LO-RES and HI-RES 1024 x 640
         [view addItem:[NSMenuItem separatorItem]];
         item(view, @"Fullscreen", @"f", cmd, "view.fullscreen");
         item(view, @"Enter Full Screen", @"f", cmd | NSEventModifierFlagControl, "view.fullscreen");
