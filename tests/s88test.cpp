@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 
@@ -91,7 +93,38 @@ static void testExportWrite() {
     std::remove(path.c_str());
 }
 
+// the JSON reader's fast path (an exact integer of up to 15 digits over an exact power of ten) reads every number as
+// strtod does (kept within +-1e12), bit for bit: 200000 numbers of every shape a song writes, and the edges
+static void testJsonNumbers() {
+    uint64_t x = 0x9E3779B97F4A7C15ull;
+    auto rnd = [&] { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return x; };
+    int bad = 0, n = 0;
+    auto one = [&](const std::string& t) {
+        bool ok = false;
+        const Json j = Json::parse("[" + t + "]", &ok);
+        const double w0 = std::strtod(t.c_str(), nullptr), want = w0 > 1e12 ? 1e12 : w0 < -1e12 ? -1e12 : w0, got = j[size_t(0)].num(12345);
+        ++n;
+        if (!ok || std::memcmp(&want, &got, sizeof want) != 0) { if (bad++ < 5) std::printf("     %s: %.17g, strtod %.17g\n", t.c_str(), got, want); }
+    };
+    for (const char* t : { "0", "-0", "0.0", "-0.0", "1", "0.1", "0.3", "1.0000000000000002", "123456789012345", "1234567890123456", "0.000001", "100.25",
+                           "0.0000000000000000000001", "0.00000000000000000000001", "999999999999.999", "-127.5", "63.5", "55.4", "89.8" }) one(t);
+    char b[64];
+    for (int k = 0; k < 200000; ++k) {
+        const uint64_t r = rnd();
+        switch (k % 4) {
+        case 0: std::snprintf(b, sizeof b, "%lld", (long long)(r % 2000000) - 1000000); break;
+        case 1: std::snprintf(b, sizeof b, "%.*f", int(r % 7), double(int64_t(r >> 20) % 100000000) / 997.0); break;
+        case 2: std::snprintf(b, sizeof b, "%.17g", double(r >> 11) / double(1ull << 53) * 200 - 100); break;
+        default: std::snprintf(b, sizeof b, "%.2f", double(int64_t(r % 254000)) / 1000.0 - 127); break;
+        }
+        one(b);
+    }
+    std::printf("%s the JSON reader reads %d numbers as strtod does, bit for bit (%d differ)\n", bad ? "FAIL" : "ok  ", n, bad);
+    if (bad) std::exit(1);
+}
+
 int main() {
+    testJsonNumbers();
     testExportWrite();
     const std::string ui = S88_UI_DIR;
     if (const char* dump = std::getenv("S88_DUMP_TABLES")) { // the tables model.js mirrors, as JSON

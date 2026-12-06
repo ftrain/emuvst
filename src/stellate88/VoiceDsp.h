@@ -19,6 +19,11 @@ struct VoiceBlock {
     int nus[4], mip[4];
     float wp[4], pwv[4], pdAmt[4], nk[4], fbScale[4];
     Corners tc[4];
+    // a TABLE operator that moved in this block: the frames (and mip levels) read from the last block's point to this
+    // one's, each its weight sample by sample (both blocks' corners: a weight comes in from 0 or goes out to 0, so a frame
+    // boundary, the trilinear corners changing and a mip level changing are all continuous). still: tc and mip as ever
+    struct TableMix { bool still = true; int n = 0; int frame[16]; int lvl[16]; float w[16][eng::CTL]; };
+    TableMix tmx[4];
     const Sample* smp[4];
     int plD[4]; // PLUCK: integer delay, allpass coefficient, loop gain and loop filter
     float plC[4], plG[4], plS[4], plBow[4];
@@ -29,6 +34,7 @@ struct VoiceBlock {
         for (int k = 0; k < 4; ++k) {
             nus[k] = 0;
             tc[k].n = 0;
+            tmx[k].still = true;
             smp[k] = nullptr;
         }
     }

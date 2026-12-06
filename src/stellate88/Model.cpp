@@ -281,11 +281,12 @@ Patch patchFromJson(const Json& j, int version) {
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
         for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);
-        for (int k = 0; k < 2; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
-        for (int k = 0; k < 6; ++k) {
+        for (int k = 0; k < 4; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
+        for (int k = 0; k < int(p.mod.size()); ++k) {
             const Json& r = j["mod"][size_t(k)];
-            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, 11), std::clamp(inum(r, "dst", 0), 0, 22), num(r, "amt", 0) };
+            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, numModSrcs - 1), std::clamp(inum(r, "dst", 0), 0, numModDsts - 1), num(r, "amt", 0) };
         }
+        for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }
@@ -346,6 +347,51 @@ int fxTypeIndex(const std::string& name) {
     return FX_OFF;
 }
 
+namespace {
+// a track's patch and kit (songFromJson, and an edit to a patch alone: patchesFromJson)
+void readTrackPatch(Track& tr, const Json& tj, int version) {
+    tr.patch = patchFromJson(tj["patch"], version);
+    if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
+    tr.kit.clear();
+    if (tj["kit"].isArray())
+        for (const auto& pj : tj["kit"].items()) tr.kit.push_back(patchFromJson(pj, version));
+    while (tr.kit.size() < 8) { // a drum track without a kit plays its patch on every pad
+        Patch p = tr.patch;
+        p.note = 36 + int(tr.kit.size());
+        tr.kit.push_back(p);
+    }
+    tr.kit.resize(8);
+}
+// what a track keeps of its patch as written (a perform move goes from there), and the DECAY macro over it
+void trackBases(Track& tr) {
+    tr.baseGlide = tr.patch.glide;
+    tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
+    for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
+    for (int k = 0; k < 9; ++k) {
+        const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
+        Track::Base& b = tr.base[k];
+        for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
+        b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv; b.cut = P.cut; b.res = P.res;
+        for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
+    }
+    applyDecay(tr);
+}
+} // namespace
+
+bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
+    if (doc["v"].integer(0) < 3) return false; // (an older song is migrated whole)
+    for (int t : tracks) {
+        if (t < 0 || t >= s.nTracks) return false;
+        Track& tr = s.tracks[size_t(t)];
+        const Json& tj = doc["tracks"][size_t(t)];
+        if (std::clamp(inum(tj, "mode", 0), 0, 3) != tr.mode) return false;
+        readTrackPatch(tr, tj, 3);
+        trackBases(tr);
+        tr.roleNow = inferRole(tr);
+    }
+    return true;
+}
+
 Song songFromJson(const Json& j0) {
     Song s;
     const Json migrated = migrateSong(j0); // versions 1 and 2 as 3
@@ -365,16 +411,7 @@ Song songFromJson(const Json& j0) {
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
         tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
-        tr.patch = patchFromJson(tj["patch"], version);
-        if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
-        if (tj["kit"].isArray())
-            for (const auto& pj : tj["kit"].items()) tr.kit.push_back(patchFromJson(pj, version));
-        while (tr.kit.size() < 8) { // a drum track without a kit plays its patch on every pad
-            Patch p = tr.patch;
-            p.note = 36 + int(tr.kit.size());
-            tr.kit.push_back(p);
-        }
-        tr.kit.resize(8);
+        readTrackPatch(tr, tj, version);
         tr.lyric = tj["lyric"].str("");
         tr.word = std::max(0, inum(tj, "word", 0));
         tr.level = num(tj, "level", 80);
@@ -423,17 +460,7 @@ Song songFromJson(const Json& j0) {
             else if (f.isNumber()) tr.follow = std::clamp(f.integer(1), 0, 3);
             if (tr.mode == MODE_DRUMS) tr.follow = FOLLOW_OFF; // drums never follow
         }
-        tr.baseGlide = tr.patch.glide;
-        tr.baseLevel = tr.level; tr.basePan = tr.pan; tr.baseDecay = tr.decay;
-        for (int k = 0; k < 3; ++k) tr.baseSends[k] = tr.sends[k];
-        for (int k = 0; k < 9; ++k) {
-            const Patch& P = k == 0 ? tr.patch : tr.kit[size_t(k - 1)];
-            Track::Base& b = tr.base[k];
-            for (int o = 0; o < numOps; ++o) { b.d[o] = P.ops[size_t(o)].env.d; b.r[o] = P.ops[size_t(o)].env.r; }
-            b.md = P.menv.d; b.mr = P.menv.r; b.drive = P.drive; b.fenv = P.fenv; b.cut = P.cut; b.res = P.res;
-            for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
-        }
-        applyDecay(tr);
+        trackBases(tr);
         prepareWords(tr);
         // ---- MXA-88 hook: the track's role and arbiter (Mix.cpp)
         tr.role = roleIndex(tj["role"].str("AUTO"));

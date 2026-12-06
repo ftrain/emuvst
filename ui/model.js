@@ -55,9 +55,20 @@ M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
 M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];
 const DIV_STEPS = [2, 1, 0.5, 4 / 3, 2 / 3]; // in sixteenths
 M.CONDS = ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL'];
-M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER'];
+M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER', 'LFO 3', 'LFO 4'];
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
-  'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z'];
+  'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z', 'LFO 3 RATE', 'LFO 4 RATE'];
+M.NUM_LFOS = 4; M.MAX_ROUTES = 12; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to twelve)
+// the mod matrix's routes, clustered by what they move (the MOD page): each operator, then the whole voice, the filter,
+// the amp, the LFOs' rates. Each destination's group:
+M.MOD_GROUPS = [
+  { id: 'A', name: 'OP A', dsts: ['OP A LEVEL'] }, { id: 'B', name: 'OP B', dsts: ['OP B LEVEL'] },
+  { id: 'C', name: 'OP C', dsts: ['OP C LEVEL'] }, { id: 'D', name: 'OP D', dsts: ['OP D LEVEL'] },
+  { id: 'VOICE', name: 'VOICE (EVERY OPERATOR)', dsts: ['PITCH', 'BEND', 'DETUNE', 'FM AMOUNT', 'TABLE X', 'TABLE Y', 'TABLE Z', 'PULSE WIDTH', 'SAMPLE START', 'VOWEL', 'AGE'] },
+  { id: 'FILTER', name: 'FILTER', dsts: ['CUTOFF', 'RESONANCE', 'DRIVE'] },
+  { id: 'AMP', name: 'AMP', dsts: ['VOLUME', 'PAN'] },
+  { id: 'LFO', name: 'LFO RATES', dsts: ['LFO 1 RATE', 'LFO 2 RATE', 'LFO 3 RATE', 'LFO 4 RATE'] }];
+M.modGroupOf = dst => { const n = M.MOD_DSTS[dst]; const g = M.MOD_GROUPS.findIndex(x => x.dsts.includes(n)); return g; }; // -1: OFF
 M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z']; // version 2's single lane
 // Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids (as the screen's
 // schema names them, S.LANE.DSTS), or a mangle's parameter: 'MANGLE <index> <param id>' ('MANGLE 0 hits'). A perform parameter's lane writes the value (0..127 over
@@ -281,8 +292,8 @@ M.patch = o => {
     menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, crush: 0, age: 0, level: 90, gain: 0, note: 60, choke: 0, slop: 15,
     speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o);
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
-  p.lfo = (o && o.lfo || []).map(lfo); while (p.lfo.length < 2) p.lfo.push(lfo(p.lfo.length ? { shape: 7, rate: 30 } : {}));
-  p.mod = (o && o.mod || []).map(route); while (p.mod.length < 6) p.mod.push(route());
+  p.lfo = (o && o.lfo || []).slice(0, M.NUM_LFOS).map(lfo); while (p.lfo.length < M.NUM_LFOS) p.lfo.push(lfo(p.lfo.length === 1 ? { shape: 7, rate: 30 } : {}));
+  p.mod = (o && o.mod || []).slice(0, M.MAX_ROUTES).map(route); while (p.mod.length < 6) p.mod.push(route());
   return p;
 };
 function lfo(o) { return Object.assign({ shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0 }, o); }

@@ -26,6 +26,11 @@ public:
     // the song
     bool setSong(const std::string& json); // from the screen or a saved state
     bool setSong(Json song);
+    // edits to values already in the song: [[path, value], ...] (a path: keys and indexes from the song's root). An edit
+    // to tracks' patches alone (a slider on SOUND, TABLE, MOD) reads only those patches again, a fraction of a whole
+    // setSong (the browser's engine runs in the audio thread: a whole song every 50 ms of a drag was heard). False if a
+    // path is not there (nothing changed then: send the song)
+    bool setValues(const Json& edits);
     const Json& song() const { return doc; }
     std::string songJson(bool withRuntime) const; // withRuntime: the patterns and mutes playing now
     int songVersion() const { return songVer; }   // bumped when the song changes here (recording, chop to kit)
@@ -72,6 +77,7 @@ private:
     void applyRecord(const RecordEvent& e);
     std::unique_ptr<Engine> eng;
     Json doc;
+    std::unique_ptr<Song> last; // what the last publish read (setValues starts from it)
     Bank bnk;
     int songVer = 0, samplesVer = 0;
     std::unique_ptr<std::vector<float>> rsBuf;

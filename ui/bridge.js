@@ -12,6 +12,7 @@
 //
 // The song and the transport
 //   setSong(json) -> bool             the whole song (JSON text); version 1 songs are migrated
+//   setValues([[path, value], ...]) -> bool  values already in the song changed (patches alone: read again cheaply)
 //   getSong() -> json text            the song with the patterns playing now
 //   status() -> json text             the status (below), on demand
 //   play()   stop()   allOff()   allOffSoft()
@@ -65,6 +66,10 @@
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
 //     eq: [n] (each strip EQ as heard, a lane applied: [low, mid, midF, high] 0..127; null when flat or off),
+//     playPos: [n] (where the sounding voices read, for a cursor over a waveform or a cube: up to four voices, the most
+//       recent first, each SAMPLE or TABLE operator: {op, voice, kind: 'SAMPLE', sample (its name), pos 0..1 through the
+//       zone or slice, loop [a, b] in the same or null, rev} or {op, voice, kind: 'TABLE', pos 0..1 along X, frame (a
+//       row's fractional frame; a cube: tablePos)}; null when nothing sounds),
 //     scenePending (-1 or the scene waiting for the bar), section (the song's section playing, -1 looping a scene), scene (the
 //     scene playing: the section's, or the one looping), loopScene (true: looping a scene, false: playing the song),
 //     stutter (the REMIX armed or running), reduction (limiter dB),
@@ -101,6 +106,7 @@
 //   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
 //   M.tablePos[t]          [x, y, z] 0..127 or null: where track t's TABLE operator reads in its set (the cube view's point)
 //   M.eqNow[t]             [low, mid, midF, high] 0..127 or null (flat): track t's strip EQ as heard, a lane applied (14.1)
+//   M.playPos[t]           null or [{op, voice, kind: 'SAMPLE' | 'TABLE', sample, pos, loop, rev, frame}]: where track t's sounding voices read
 //   song.tracks[t].playStep, .cur                            written in place from the status
 // Transport and notes
 //   M.start() (the browser's audio, on a click; the plugin's is always on)   M.started()   M.sampleRate()   M.stepSamples()
@@ -174,7 +180,45 @@ const withGrooves = (k, v) => {
 };
 // a version 3 song goes to an engine that reads only version 2 as its version 2 projection (the screen's schema has it)
 M.songForEngine = () => { const S = window.S88Schema, v3 = M.song && M.song.v >= 3 && S && S.toV2 && !M.engineV3; return JSON.stringify(v3 ? S.toV2(M.song) : M.song, withGrooves); };
-const sendSong = () => { commitTimer = null; lastCommit = performance.now(); call('setSong', M.songForEngine()); };
+// what the engine has: the song as last sent (a copy), so an edit to patches alone goes as setValues, its changed values
+// ([path, value] pairs: a slider on SOUND, TABLE or MOD), not the whole song: the browser's engine reads a song in its
+// audio thread, and a whole song every 50 ms of a drag was heard as glitches
+let sent = null;
+const patchEdits = (a, b) => {
+  if (!sent || !M.engineV3 || !a || !b || a.v < 3 || !Array.isArray(a.tracks) || !Array.isArray(b.tracks) || a.tracks.length !== b.tracks.length) return null;
+  const out = [];
+  const walk = (x, y, path, inPatch) => {
+    if (out.length > 64) return false;
+    if (x === y) return true;
+    const tx = typeof x, ty = typeof y;
+    if (x === null || y === null || tx !== 'object' || ty !== 'object') {
+      if (tx === 'number' && ty === 'number' || tx === 'string' && ty === 'string' || tx === 'boolean' && ty === 'boolean') { if (!inPatch) return false; out.push([path.slice(), y]); return true; }
+      return false;
+    }
+    if (Array.isArray(x) !== Array.isArray(y)) return false;
+    if (Array.isArray(x)) { if (x.length !== y.length) return false; for (let i = 0; i < x.length; ++i) { path.push(i); const ok = walk(x[i], y[i], path, inPatch); path.pop(); if (!ok) return false; } return true; }
+    const kx = Object.keys(x), ky = Object.keys(y);
+    if (kx.length !== ky.length) return false;
+    for (const k of ky) {
+      if (!(k in x)) return false;
+      path.push(k);
+      const ok = walk(x[k], y[k], path, inPatch || (path.length === 3 && path[0] === 'tracks' && (k === 'patch' || k === 'kit')));
+      path.pop();
+      if (!ok) return false;
+    }
+    return true;
+  };
+  return walk(a, b, [], false) && out.length <= 64 ? out : null;
+};
+const sendSong = () => {
+  commitTimer = null; lastCommit = performance.now();
+  const edits = patchEdits(sent, M.song);
+  if (edits && !edits.length) return;
+  if (edits) { Promise.resolve(call('setValues', edits)).then(ok => { if (ok === false || ok === 'false') { sent = null; M.commit(); } }); for (const [path, v] of edits) { let o = sent; for (let i = 0; i < path.length - 1; ++i) o = o[path[i]]; o[path[path.length - 1]] = v; } return; }
+  const text = M.songForEngine();
+  call('setSong', text);
+  sent = M.engineV3 && M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
+};
 M.flush = () => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } };
 M.commit = () => {
   if (commitTimer) return;
@@ -210,6 +254,7 @@ M.scenePending = -1;
 M.stutterOn = false;
 M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
+M.playPos = Array.from({ length: MAXT }, () => null);
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
@@ -262,6 +307,7 @@ function onStatus(raw) {
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
+  for (let t = 0; t < MAXT; ++t) M.playPos[t] = st.playPos && t < n ? st.playPos[t] : null;
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;

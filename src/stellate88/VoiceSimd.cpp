@@ -146,7 +146,7 @@ inline f4 clamp4(f4 v, float a, float b) { return sel(v < a, f4(a), sel(v > b, f
 } // namespace
 
 // one lane's operator sample for the types the lanes do not share: the reference's code (Synth.cpp), word for word
-static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceBlock& b, float pm, float fbk) {
+static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceBlock& b, float pm, float fbk, int j) {
     const double (&inc)[4][8] = b.inc;
     const float *wp = b.wp, *pwv = b.pwv, *pdAmt = b.pdAmt, *nk = b.nk, *fbScale = b.fbScale;
     const int* mip = b.mip;
@@ -211,7 +211,9 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
     case OP_TABLE: {
         const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
         const Corners& c = tc[k];
-        if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
+        const VoiceBlock::TableMix& tm = b.tmx[k];
+        if (!tm.still) { w = 0; for (int q = 0; q < tm.n; ++q) w += ws->at(tm.frame[q], tm.lvl[q], p) * tm.w[q][j]; }
+        else if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
         else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; }
         else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
         break;
@@ -318,7 +320,9 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                      (o.type == OP_FM && o.fb == 0);
             nus[k] = b0.nus[k];
             tab[k] = opMajor && o.type == OP_TABLE && b0.tc[k].n >= 1 && b0.tc[k].n <= 8;
-            for (int l = 0; l < 4 && tab[k]; ++l) if (B[l]->tc[k].n != b0.tc[k].n) tab[k] = false;
+            // (still: every lane blends as many frames; moving: every lane moving, the shorter mixes padded with nothing)
+            for (int l = 0; l < 4 && tab[k]; ++l)
+                if (B[l]->tmx[k].still != b0.tmx[k].still || (b0.tmx[k].still && B[l]->tc[k].n != b0.tc[k].n)) tab[k] = false;
             ld[k] = vec[k] || tab[k];
             for (int l = 0; l < 4; ++l) opLive[k][l] = live[l] && !(opLv[k][l] == 0 && V[l]->ops[k].done) ? -1 : 0;
         }
@@ -381,11 +385,23 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                 const f4 fbk = 0; // (no feedback here but FM's, which is its own)
                 const int nu = nus[k];
                 // a table op's frames per lane (when every lane blends as many frames: the reference's three cases)
-                Table4 tq[8];
+                Table4 tq[16];
                 f4 tw[8];
-                const bool table = tab[k];
-                const int tn = table ? b0.tc[k].n : 0;
-                if (table) {
+                const bool table = tab[k], moving = table && !b0.tmx[k].still;
+                int tn = table ? b0.tc[k].n : 0;
+                if (moving) { // each lane's frames and levels; a lane with fewer reads its first frame at weight 0 (adds +0)
+                    const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
+                    tn = 0;
+                    for (int l = 0; l < 4; ++l) tn = std::max(tn, B[l]->tmx[k].n);
+                    for (int q = 0; q < tn; ++q)
+                        for (int l = 0; l < 4; ++l) {
+                            const VoiceBlock::TableMix& tm = B[l]->tmx[k];
+                            const int qq = q < tm.n ? q : 0;
+                            tq[q].t[l] = ws->level(tm.frame[qq], tm.lvl[qq]);
+                            tq[q].n[l] = WaveSet::size(tm.lvl[qq]);
+                            tq[q].nd[l] = WaveSet::size(tm.lvl[qq]);
+                        }
+                } else if (table) {
                     const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
                     for (int q = 0; q < tn; ++q)
                         for (int l = 0; l < 4; ++l) {
@@ -422,7 +438,14 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                             prvu = p;
                             if (bendable) p = sel(bend, sel(p < bb, p * 0.5 / bb, 0.5 + (p - bb) * 0.5 / (1 - bb)), p);
                             f4 w;
-                            if (table) {
+                            if (moving) {
+                                w = 0;
+                                for (int q = 0; q < tn; ++q) {
+                                    f4 wq;
+                                    for (int l = 0; l < 4; ++l) wq[l] = q < B[l]->tmx[k].n ? B[l]->tmx[k].w[q][j] : 0.f;
+                                    w += tq[q].at(p) * wq;
+                                }
+                            } else if (table) {
                                 if (tn == 1) w = tq[0].at(p);
                                 else if (tn == 2) { const f4 a = tq[0].at(p); w = a + (tq[1].at(p) - a) * tw[1]; }
                                 else { w = 0; for (int q = 0; q < tn; ++q) w += tq[q].at(p) * tw[q]; }
@@ -460,7 +483,7 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                         OpState& s = V[l]->ops[k];
                         for (int j = 0; j < n; ++j)
                             for (int u = 0; u < nu; ++u) {
-                                float w = laneWave(s, o, k, u, *B[l], pmj[j][l], fbk[l]);
+                                float w = laneWave(s, o, k, u, *B[l], pmj[j][l], fbk[l], j);
                                 if (ring) w *= ringJ[j][l];
                                 mono[j][l] += w;
                                 if (nu > 1) {
@@ -545,7 +568,7 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                         }
                     } else {
                         for (int l = 0; l < 4; ++l)
-                            if (on[l]) w[l] = laneWave(V[l]->ops[k], o, k, u, *B[l], pm[l], fbk[l]);
+                            if (on[l]) w[l] = laneWave(V[l]->ops[k], o, k, u, *B[l], pm[l], fbk[l], j);
                     }
                     if (ring) w *= ringIn;
                     mono += w;

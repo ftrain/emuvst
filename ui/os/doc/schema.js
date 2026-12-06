@@ -35,14 +35,14 @@ function build(M) {
     choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 5, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
   });
   const lfo = obj({ shape: int(0, 11, 0), rate: num(0, 127, 50), sync: int(0, 12, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0) });
-  const route = obj({ src: int(0, 11, 0), dst: int(0, 22, 0), amt: num(-100, 100, 0) }); // (21 TABLE Y, 22 TABLE Z: M.MOD_DSTS)
+  const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0), dst: int(0, (M.MOD_DSTS || []).length - 1 || 24, 0), amt: num(-100, 100, 0) }); // (M.MOD_SRCS, M.MOD_DSTS: 12 LFO 3, 13 LFO 4; 23, 24 their rates)
   S.patch = obj({
     name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 6, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
     keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
     width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0), slop: num(0, 100, 15),
     gain: num(-24, 24, 0), // MXA-88: the preset's loudness trim in dB (the leveller's), applied per track
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
-    ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 2), mod: arr(route, 0, 8),
+    ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 12),
   });
   S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0) }, { req: ['s', 'n'] });
   // version 3 (section 11): a pattern carries its mangles and its lanes. A lane's dst names what it moves: a perform

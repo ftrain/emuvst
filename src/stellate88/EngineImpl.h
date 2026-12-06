@@ -72,6 +72,12 @@ struct OpState {
     float mp[3] = {};
     double mt = 0;
     float tpos[3] = {};
+    // TABLE, moving: the operator's own point (its X Y Z and a lane) glided over ~15 ms (two lags) (a slider or a lane steps; the
+    // glide takes the step out), and where the last control block left the read (lattice units, its mip level), so a
+    // block reads from there to its own point sample by sample
+    float tbase[3] = {}, tmid[3] = {}, tpt[3] = {};
+    int tmip = 0;
+    bool tOn = false;
     PluckState pl;
     DrumState dr;
     isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice
@@ -88,8 +94,8 @@ struct Engine::Voice {
     int t = 0, pad = -1;
     float menv = 0;
     int mst = 0;
-    double lfoPh[2] = {}, lfoT = 0;
-    float lfoHold[4] = {}, lfoAdd[2] = {};
+    double lfoPh[4] = {}, lfoT = 0;
+    float lfoHold[8] = {}, lfoAdd[4] = {}; // (hold: LFO 1, 2 at 0, 1 and their last at 2, 3; LFO 3, 4 at 4, 5 and 6, 7)
     float rnd = 0, panOff = 0;
     double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, 303 style
     float glideMs = 0;
@@ -120,7 +126,7 @@ struct Engine::Voice {
     isd::VoiceCard card;
     float fade = 1, fadeStep = 0;
     bool stereo = false;
-    Memo mMenv, mNote, mFc, mLfo[2]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
+    Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
 struct Engine::TrackRt {
