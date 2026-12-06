@@ -51,7 +51,8 @@ int Vdp88::newSurface(int w, int h) {
 void Vdp88::resizeSurface(int id, int w, int h) {
     Surface* s = surface(id);
     if (!s) return;
-    s->w = std::clamp(w, 0, 4096); s->h = std::clamp(h, 0, 4096);
+    if (id == 0) { s->w = std::clamp(w, 1, W); s->h = std::clamp(h, 1, H); } // the framebuffer: the mode's size, HI-RES at most
+    else { s->w = std::clamp(w, 0, 4096); s->h = std::clamp(h, 0, 4096); }
     s->px.assign(size_t(s->w * s->h), 0);
     s->mask.assign(s->opaque ? 0 : size_t(s->w * s->h), 0);
     s->resetClip();
@@ -274,10 +275,16 @@ void Vdp88::toRGBA(uint32_t* out) const {
     for (size_t i = 0; i < F.px.size(); ++i) out[i] = lut[F.px[i]];
 }
 
-bool Vdp88::savePng(const std::string& path) const {
-    std::vector<uint32_t> rgba(size_t(W * H));
+bool Vdp88::savePng(const std::string& path, int scale) const {
+    const int w = width(), h = height(), k = std::clamp(scale, 1, 16);
+    if (w <= 0 || h <= 0) return false;
+    std::vector<uint32_t> rgba(size_t(w * h));
     toRGBA(rgba.data());
-    return stbi_write_png(path.c_str(), W, H, 4, rgba.data(), W * 4) != 0;
+    if (k == 1) return stbi_write_png(path.c_str(), w, h, 4, rgba.data(), w * 4) != 0;
+    std::vector<uint32_t> big(size_t(w * k) * size_t(h * k));
+    for (int y = 0; y < h * k; ++y)
+        for (int x = 0; x < w * k; ++x) big[size_t(y) * size_t(w * k) + size_t(x)] = rgba[size_t(y / k) * size_t(w) + size_t(x / k)];
+    return stbi_write_png(path.c_str(), w * k, h * k, 4, big.data(), w * k * 4) != 0;
 }
 
 int Vdp88::distinctColours() const {

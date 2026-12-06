@@ -144,7 +144,13 @@ class Canvas {
   constructor(w, h, id) { this._w = w; this._h = h; this._id = id === undefined ? -1 : id; this._ctx = null; this.style = {}; this._on = {}; this.tagName = 'CANVAS'; }
   get width() { return this._w; } set width(v) { v = Math.max(0, v | 0); if (v !== this._w) { this._w = v; this._resize(); } }
   get height() { return this._h; } set height(v) { v = Math.max(0, v | 0); if (v !== this._h) { this._h = v; this._resize(); } }
-  _resize() { if (this._id > 0) N.resize(this._id, this._w, this._h); }
+  // a canvas resized forgets its context's state, as a browser's does; the screen (id 0) is the VDP-88's framebuffer,
+  // which takes the video mode's size (HI-RES 1024x640, LO-RES 320x200: gfx.js sets the screen to the mode's pixels)
+  _resize() {
+    if (this._id >= 0) N.resize(this._id, this._w, this._h);
+    if (this._ctx) { this._ctx._st = { tf: [1, 0, 0, 1, 0, 0], alpha: 1, fill: '#000', font: '10px sans-serif', clip: null }; this._ctx._stack = []; this._ctx._path = []; }
+    if (this._id === 0) { g.innerWidth = this._w; g.innerHeight = this._h; }
+  }
   _surf() { if (this._id < 0) { this._id = N.surface(this._w, this._h); if (reg) reg.register(this, this._id); } return this._id; }
   getContext(kind) { return kind === '2d' ? (this._ctx || (this._ctx = new Ctx2D(this))) : null; }
   getBoundingClientRect() { return { left: 0, top: 0, x: 0, y: 0, width: this._w, height: this._h, right: this._w, bottom: this._h }; }
@@ -277,7 +283,8 @@ g.__host = {
   key(type, key, code, m, repeat) { winEmit(type, Object.assign({ type, key, code, repeat: !!repeat, target: screen, preventDefault() {}, stopPropagation() {} }, mods(m))); },
   command(id) { // the menu bar: DMAOS's own commands
     const C = g.S88C; if (!C) return false;
-    if (id === 'file.save' || id === 'file.export' || id === 'edit.undo' || id === 'edit.redo' || id === 'file.new' || id === 'file.open') { guard(() => C.exec(id, {})); return true; }
+    // view.lores toggles the video mode (LO-RES 320x200 / HI-RES 1024x640): gfx.js resizes the screen, the framebuffer follows
+    if (id === 'file.save' || id === 'file.export' || id === 'edit.undo' || id === 'edit.redo' || id === 'file.new' || id === 'file.open' || id === 'view.lores') { guard(() => C.exec(id, {})); return true; }
     return false;
   },
   async openFloppy(name, bytes) { // a floppy from the Finder, the Open menu or a drop

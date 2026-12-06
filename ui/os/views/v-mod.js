@@ -125,14 +125,94 @@ function header(gi, x, y, w, n) {
 function route(m, k, x, y, w) {
   const A = { k }, on = m.src && dstId(m) !== 'OFF' && m.amt, id = dstId(m), gi = groupOf(m), ds = gi >= 0 ? groupDests(gi) : [];
   G.fill(x, y + 1, w, 36, on ? 'g13' : 'g12');
+  if (U.modFocus === k) G.frame(x - 1, y, w + 2, 38, 'amber', 2); // (the route a MODULATE just made)
   K.label('md.mn' + k, x + 3, y + 10, 14, String(k + 1), 'g5', 'small');
   const c1 = K.cols(x + 17, w - 19, ['1fr', 10, '1.3fr'], 3), c2 = K.cols(x + 17, w - 19, ['0.8fr', '1.4fr', 16], 3), y1 = y + 2, y2 = y + 20;
   K.pick('md.src' + k, c1[0][0], y1, c1[0][1], 16, Object.assign(C.bind('mod.src', A), { label: undefined, cols: 2, short: v => SRC_SHORT[v] || '' }));
   G.icon('right', c1[1][0] - 1, y1 + 2, 'g4');
-  K.pick('md.dst' + k, c1[2][0], y1, c1[2][1], 16, { cmd: 'mod.dst', args: A, tip: C.tipOf('mod.dst', Object.assign({ value: id }, A)), opts: ds.map(x => M.destShort(x)), get: () => ds.indexOf(id),
+  K.pick('md.dst' + k, c1[2][0], y1, c1[2][1], 16, { cmd: 'mod.dst', args: A, tip: C.tipOf('mod.dst', Object.assign({ value: id }, A)), opts: ds.map(x => V.destLabel(x, null, true)), get: () => ds.indexOf(id),
     set: i => C.exec('mod.dst', { k, value: ds[i] }), cols: ds.length > 12 ? 3 : 2, none: '—', menuW: 170, short: i => (M.destShort(ds[i] || '') || '').replace('SAMPLE ', '').slice(0, 6) });
   K.pick('md.grp' + k, c2[0][0], y2, c2[0][1], 16, { cmd: 'mod.group', args: A, tip: C.tipOf('mod.group', A), opts: GROUPS().map(g => GSHORT[g.id] || g.id), get: () => gi, set: i => C.exec('mod.group', { k, value: i }), cols: 2, none: '—', menuW: 120, short: i => (GSHORT[(GROUPS()[i] || {}).id] || '').slice(0, 4) });
   K.slider('md.amt' + k, c2[1][0], y2, c2[1][1], 16, C.bind('mod.amt', A, { lw: 0, vw: 28, col: 't3', label: undefined }));
   K.button('md.rm' + k, c2[2][0], y2 + 1, c2[2][1], 14, { cmd: 'mod.remove', args: A, icon: 'trash', iconSize: 12, label: '' });
 }
+
+// ======================================================================= MODULATE and AUTOMATE, from any control (section 15)
+// A control bound to a command whose value is a destination says so (C.bind asks V.destFor): {id: a M.DESTS id, t: the
+// track it belongs to}. A right-click on it: MODULATE (a route to it, from the first free LFO, a modest amount; MOD
+// opens on it) and AUTOMATE (a lane for it in the track's pattern; NOTES opens on it). A cyan M marks a control that a
+// route moves; its tooltip says which.
+const OPKEY = { level: 'LEVEL', fine: 'FINE', ratio: 'RATIO', hz: 'HZ', fb: 'FB', detune: 'DETUNE', pan: 'PAN', pw: 'PW', bend: 'BEND', pos: 'TABLE X', posY: 'TABLE Y', posZ: 'TABLE Z',
+  start: 'SAMPLE START', vel: 'VELOCITY', vowel: 'VOWEL', cons: 'CONSONANTS', breath: 'BREATH', damp: 'DAMP', snap: 'SNAP' };
+const PATCHKEY = { cut: 'CUTOFF', res: 'RESONANCE', drive: 'DRIVE', fenv: 'ENV', keytrack: 'KEYTRACK', grit: 'GRIT', glide: 'GLIDE', width: 'WIDTH', accent: 'ACCENT', slop: 'SLOP',
+  level: 'PATCH LEVEL', age: 'AGE', bits: 'BITS', rate: 'RATE', crush: 'CRUSH' };
+const PERFKEY = { LEVEL: 'LEVEL', PAN: 'PAN', CUTOFF: 'CUTOFF', RES: 'RESONANCE', DRIVE: 'DRIVE', ENV: 'ENV', AGE: 'AGE', SENDA: 'SEND A', SENDB: 'SEND B', SENDC: 'SEND C',
+  EQLO: 'EQ LOW', EQMID: 'EQ MID', EQMIDF: 'EQ MID FREQ', EQHI: 'EQ HIGH' };
+const VOICEKEY = { 'voice.vowel': 'VOWEL', 'voice.cons': 'CONSONANTS', 'voice.breath': 'BREATH' };
+const SPEECHKEY = { 'voice.rate': 'SPEECH RATE', 'voice.vib': 'SPEECH VIB' };
+const OPN = 'ABCD';
+V.destFor = (cmd, a = {}) => {
+  if (!M.destOf || !M.song) return null;
+  let id = null, t = a.t != null ? a.t : U.track;
+  if (cmd === 'op.value' && OPKEY[a.key]) id = 'OP ' + OPN[a.k | 0] + ' ' + OPKEY[a.key];
+  else if (cmd === 'env.value' && a.where === 'op') id = 'OP ' + OPN[a.k | 0] + ' ENV ' + String(a.key).toUpperCase();
+  else if (cmd === 'env.value' && a.where === 'menv') id = 'MOD ENV ' + String(a.key).toUpperCase();
+  else if (cmd === 'patch.value' && PATCHKEY[a.key]) id = PATCHKEY[a.key];
+  else if (cmd === 'perform.gesture' && PERFKEY[a.k]) id = PERFKEY[a.k];
+  else if (cmd === 'track.level' || cmd === 'track.pan') id = cmd === 'track.level' ? 'LEVEL' : 'PAN';
+  else if (cmd === 'track.send') id = 'SEND ' + 'ABC'[a.k | 0];
+  else if (cmd === 'insert.param' && a.k >= 0 && a.k < 4) id = 'INSERT ' + ((a.slot | 0) + 1) + ' P' + (a.k + 1);
+  else if (cmd === 'insert.mix') id = 'INSERT ' + ((a.slot | 0) + 1) + ' MIX';
+  else if (cmd === 'lfo.rate' || cmd === 'lfo.delay') id = 'LFO ' + ((a.k | 0) + 1) + (cmd === 'lfo.rate' ? ' RATE' : ' DELAY');
+  else if (VOICEKEY[cmd]) { const k = (V.patch().ops || []).findIndex(o => o && o.type === 'VOICE'); if (k >= 0) id = 'OP ' + OPN[k] + ' ' + VOICEKEY[cmd]; }
+  else if (SPEECHKEY[cmd]) id = SPEECHKEY[cmd];
+  return id && M.destOf(id) ? { id, t } : null;
+};
+// a destination as a person reads it: an insert's parameter by the insert it is (INSERT 1 · TRANCE GATE · RATE)
+V.destLabel = (id, t, short) => {
+  const m = /^INSERT (\d) (P(\d)|MIX)$/.exec(id || ''), tr = M.song && M.song.tracks[t != null ? t : U.track];
+  if (m && tr) { const ins = (V.inserts ? V.inserts(tr) : tr.inserts || [])[+m[1] - 1]; if (ins) { const q = m[3] ? ((D.insertDef(ins.type).params || [])[+m[3] - 1] || {}).label : 'MIX'; return (short ? 'INS ' + m[1] : 'INSERT ' + m[1]) + ' · ' + ins.type + ' · ' + (q || 'P' + m[3]); } }
+  return short && M.destShort ? M.destShort(id) : id;
+};
+const patchOfT = t => { const tr = M.song.tracks[t]; return tr ? (tr.mode === 3 && tr.kit ? tr.kit[Math.min(U.pad, tr.kit.length - 1)] : tr.patch) : null; };
+const PPt = t => { const tr = M.song.tracks[t]; return tr.mode === 3 ? ['tracks', t, 'kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['tracks', t, 'patch']; };
+const routesTo = dest => { const p = patchOfT(dest.t); return ((p && p.mod) || []).map((m, k) => [m, k]).filter(([m]) => assigned(m) && dstId(m) === dest.id && m.src > 0 && m.amt !== 0); };
+V.routesTo = routesTo;
+const LFO_SRCS = [2, 3, 12, 13]; // LFO 1 .. 4 in M.MOD_SRCS
+K.destHook = {
+  routes: dest => routesTo(dest).map(([m, k]) => M.MOD_SRCS[m.src] + ' ' + K.signed(Math.round(m.amt)) + ' (route ' + (k + 1) + ')'),
+  menu: (dest, x, y) => V.destMenu(dest, x, y, []),
+};
+// the menu a right-click opens on a destination: MODULATE, AUTOMATE (and what the control adds of its own)
+V.destMenu = (dest, x, y, extra) => {
+  const items = extra.concat([{ cmd: 'mod.modulate', args: { dst: dest.id, t: dest.t } }, { cmd: 'lane.automate', args: { dst: dest.id, t: dest.t } }]);
+  C.exec('menu.dest', { open: () => K.openMenu('dest.menu', x, y, 240, items.map(it => it.sep ? it : Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => { const it = items[i]; if (it && it.cmd) C.exec(it.cmd, it.args); }, null, 'menu.dest') });
+};
+const okDest = (c, a) => !!M.destOf(a.dst) && a.dst !== 'OFF' && !!c.s.tracks[a.t != null ? a.t : c.t];
+const anyDest = (c, r) => { const ds = M.DESTS.filter(x => x.id !== 'OFF'); return { dst: ds[rnd(r, ds.length)].id, t: rnd(r, c.s.tracks.length) }; };
+C.defs('global', [
+  { id: 'menu.dest', label: 'MODULATE OR AUTOMATE', icon: 'caret', tip: 'Right-click a control: modulate it (a route) or automate it (a lane)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'mod.modulate', label: (c, a) => 'MODULATE ' + V.destLabel(a.dst, a.t) + '…', icon: 'pMod', when: (c, a) => okDest(c, a) && (patchOfT(a.t != null ? a.t : c.t) || {}).mod != null,
+    tip: (c, a) => 'A route that moves ' + V.destLabel(a.dst, a.t) + ', from the first free LFO, a little; then MOD opens to shape it', gen: anyDest,
+    run: (c, a) => {
+      const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
+      const p = patchOfT(t), mod = p.mod || [], used = new Set(mod.filter(assigned).map(m => m.src)), src = LFO_SRCS.find(x => !used.has(x)) || 2;
+      const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { K.say('Sixteen routes is the most: free one on MOD'); return []; }
+      const r = { src, dst: a.dst, amt: 25 }, P = PPt(t).concat('mod');
+      K.say(M.MOD_SRCS[src] + ' now moves ' + V.destLabel(a.dst, t) + ' (route ' + (at + 1) + ', +25): shape it here on MOD');
+      V.go('mod'); U.modFocus = at;
+      return at < mod.length ? [O.set(P.concat(at), r)] : [O.insert(P, at, r)];
+    } },
+  { id: 'lane.automate', label: (c, a) => 'AUTOMATE ' + V.destLabel(a.dst, a.t), icon: 'pPattern', when: okDest,
+    tip: (c, a) => 'A lane in the pattern playing that moves ' + V.destLabel(a.dst, a.t) + ' step by step; NOTES opens on it', gen: anyDest,
+    run: (c, a) => {
+      const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
+      const tr = c.s.tracks[t], pi = tr.cur, pat = tr.patterns[pi], j = pat.lanes.findIndex(l => l.dst === a.dst);
+      V.go('notes');
+      if (j >= 0) { U.roll.lane = j; K.say('Its lane is here'); return []; }
+      if (pat.lanes.length >= 32) { K.say('Thirty-two lanes is the most'); return []; }
+      U.roll.lane = pat.lanes.length; K.say('A lane for ' + V.destLabel(a.dst, t) + ': draw it');
+      return window.S88Edits.addLane(c.s, t, pi, a.dst);
+    } },
+]);
 })();

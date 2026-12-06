@@ -101,12 +101,12 @@ const I = G.ICONS = {
   piano: { 12: ['............', '.##########.', '#wwKKwwKKww#', '#wwKKwwKKww#', '#wwKKwwKKww#', '#wwKKwwKKww#', '#wwKKwwKKww#', '#www#www#ww#', '#www#www#ww#', '#www#www#ww#', '#www#www#ww#', '.##########.'] },
   // a row of step keys, some lit: the step grid
   steps: { 12: ['............', '............', '############', '#oo#mm#oo#mm', '#oo#mm#oo#mm', '#oo#mm#oo#mm', '############', '#mm#oo#mm#mm', '#mm#oo#mm#mm', '#mm#oo#mm#mm', '############', '............'] },
-  // a chord box: the strings, the frets and the fingers on them
-  chord: { 12: ['.##########.', '############', '#wwGwwGwwGw#', '#wKKKKKKwGw#', '#wKKKKKKwGw#', '#wwGwwGwwGw#', '#GGGGGGGGGG#', '#wwGwwGwwGw#', '#wwGwwGwKKK#', '#wwGwwGwKKK#', '#wwGwwGwwGw#', '.##########.'] },
+  // a guitar neck, three fingers on its strings: a chord
+  chord: { 12: ['............', '............', '.##########.', '#n#W#nMnnnn#', '##WWW#SS#SS#', '#n#W#nM#W#n#', '#SS#SS#WWW##', '#n#W#nM#W#n#', '##WWW#SS#SS#', '#n#W#nMnnnn#', '.##########.', '............'] },
   // a magnet: snap to the scale
   scale: { 12: ['...######...', '..#rrrrrr#..', '.#rrrrrrrr#.', '#rrrrrrrrrr#', '#rrr####rrr#', '#rrr#..#rrr#', 'rrr#...#rrr#', 'rrr#...#rrr#', 'rrr#...#rrr#', 'm###...#m###', 'mmm#...#mmm#', '###.....###.'] },
-  // a folded paper: fold the rows away
-  fold: { 12: ['...##.......', '.##w###..##.', '#www#mm##ww#', 'wwww#mmm#ww#', 'wwww#mmm#ww#', 'wwww#mmm#ww#', 'wwww#mmm#ww#', 'wwww#mmm#ww#', 'wwww#mmm#ww#', 'www##mmm#ww#', 'w##..##m###.', '#......##...'] },
+  // an accordion, its bellows pressed shut: fold the rows away
+  fold: { 12: ['............', '.###.#.#.##.', '#rrw#w#w#rr#', '#rrwmwmwmrr#', '#rrwmwmwmrr#', '#rrwmwmwmrr#', '#rrwmwmwmrr#', '#rrwmwmwmrr#', '#rrwmwmwmrr#', '#rrw#w#w#rr#', '.###.#.#.##.', '............'] },
   // the accent mark: play it harder
   accent: { 12: ['..#.........', '.#o###......', '#ooooo##....', '.#oooooo##..', '..##oooooo#.', '....##oooo#.', '....##oooo#.', '..##oooooo#.', '.#oooooo##..', '#ooooo##....', '.#o###......', '..#.........'] },
   // a playground slide: one note slides into the next (303 slide)
@@ -141,14 +141,14 @@ const I = G.ICONS = {
   pSound: { 12: ['..#.#.#.#...', '.#M#M#M#M#..', '.#M#M#M#M##.', '#dddddddddd#', '#ddWddddddd#', '##ddddddddd#', '##dddGGGGGd#', '#dddddddddd#', '#dddddddddd#', '.#M#M#M#M##.', '.#M#M#M#M#..', '..#.#.#.#...'] },
   // a stack of wave cards: the wavetables
   pTable: { 12: ['...#kkkkkkkk', '...#kXXXXkkk', '.##########k', '.#kkkkkkkk#X', '.#kXXXXkkk#X', '#########k##', 'kkkkkkkk#X#.', 'kXXXXkkk#X#.', 'XXkkXXkk###.', 'kkkkkXXX#...', 'kkkkkkXX#...', '#########...'] },
-  // a patch cord and its jack plug: modulation
-  pMod: { 12: ['............', '.......##.#.', '......#mm#..', '.....#mmmm#.', '....#mmmmm#.', '...#mm#mm#..', '...#ymm##...', '..#yyym#....', '###yy##.....', 'yyyy#.......', 'yyy#........', '###.........'] },
+  // a jack plug on its patch cord: modulation
+  pMod: { 12: ['............', '............', '............', '...###......', '..#rrr###...', '..#rrrmmm##.', '.#yrrrmmm##.', '#yyrrr###...', '#yy###......', 'yy#.........', 'yy#.........', '#y#.........'] },
   // a cassette: the samples
   pSample: { 12: ['............', '###########.', 'ddddddddddd#', 'ddOOOOOOOOd#', 'ddwwwwwwwwd#', 'ddwKWKKWKwd#', 'ddwwwwwwwwd#', 'ddddddddddd#', 'ddd######dd#', 'dddGGGGGGdd#', '###########.', '............'] },
   // a microphone: the singer
   pVoice: { 12: ['....#mm#....', '...#mmmm#...', '..#mmmmmm#..', '..#mGGGGm#..', '..#mmmmmm#..', '..#mGGGGm#..', '...#mmmm#...', '....#dd#....', '....#dd#....', '...##dd##...', '..#dddddd#..', '...######...'] },
-  // a mangle: two rollers and a crank that wring the notes into a new shape
-  pMangle: { 12: ['.........##R', '........#ddd', '.#########d#', '#mmmmmmmm#d#', '#mmmmmmmmdd#', '#mmmmmmmmd#.', '#########d#.', '#mmmmmmmm#..', '#mmmmmmmm#..', '.########...', '..BBBBBB....', '............'] },
+  // eggs scrambled in a pan: the notes stirred into a new shape
+  pMangle: { 12: ['...####.....', '..#dddd#....', '.#dddddd#...', '#ddKJKKdd#..', 'ddKJJWJKdd#.', 'ddKJJJJJdd#.', 'ddJWJJWJdd#.', 'ddKJJWJJdd#.', '#ddKKJJddn#.', '.#ddddddnnn#', '..#dddd##nnn', '...####..#nn'] },
   // three faders: the mixer
   pMix: { 12: ['..#...#...#.', '..#.####..#.', '..##mEEE#.#.', '..##mmmm#.#.', '..#.#######.', '..#...##mEE#', '####..##mmm#', 'mEEE#.#.###.', 'mmmm#.#...#.', '####..#...#.', '..#...#...#.', '..#...#...#.'] },
   // four drum pads, one lit: play it live
@@ -157,7 +157,7 @@ const I = G.ICONS = {
   pBand: { 12: ['.##########.', '#kkkkkkkkkk#', '#kkkkkJkkkk#', '#kkkkJJJkkk#', '#kkkkUJUkkk#', '#kkkkUkkUkk#', '#kkkUkkkUJk#', '#kkJUkkkJJJ#', '#kJJJkkkkJk#', '#kkJkkkkkkk#', '#kkkkkkkkkk#', '.##########.'] },
   // a box of floppy disks: your songs
   pFiles: { 12: ['..####......', '.#bMMb####..', '.#bbbboMMo#.', '.#bbbboooo#.', '.#bbbboooo#.', '.#bbbboooo#.', '#nnnnnnnnnn#', '#nnnnnnnnnn#', '#nnWWWWWWnn#', '#nnnnnnnnnn#', '#nnnnnnnnnn#', '.##########.'] },
-  // a keyboard with its keys down: a poly track, chords
+  // a keyboard lit blue: a poly track, chords
   mPOLY: { 12: ['............', '.##########.', '#bbKKbbKKbb#', '#bbKKbbKKbb#', '#bbKKbbKKbb#', '#bbKKbbKKbb#', '#bbKKbbKKbb#', '#bbb#bbb#bb#', '#bbb#bbb#bb#', '#bbb#bbb#bb#', '#bbb#bbb#bb#', '.##########.'] },
   // one note with its flag: a mono line
   mMONO: { 12: ['......##....', '.....#oo#...', '.....#oo#...', '.....#ooo#..', '.....#oooo#.', '.....#oo#o#.', '..####oo##..', '.#oooooo#...', '#ooooooo#...', '#oooooo#....', '.#oooo#.....', '..####......'] },
@@ -221,8 +221,8 @@ const I = G.ICONS = {
   waterfall16: { 16: ['................', '........##......', '.......#gg#.....', '......#ggg#.....', '.....##gggg#....', '....#ee#ggg#....', '...#eee#gggg#.#.', '..##eeee#ggg##g#', '.#eeeeee#gggggg#', '#eeeeeeee######.', '#eeeeeeee##e#...', 'eeeeeeeeeeee#...', 'eeeeee######....', 'eeeeee##e#......', 'eeeeeeeee#......', '#########.......'] },
   // an arrow into a frame: morph to here
   morph16: { 16: ['................', '.......########.', '......#kkkkkkkk#', '......#kkkkkkkk#', '....#.#kkkkkkkk#', '...#g##kkkXXkkk#', '####gg#kkXXXkkk#', 'gggggggkkXkXXkk#', 'gggggggkXXkkXkk#', '####gg#kkkkkXXk#', '...#g##kkkkkkXX#', '....#.#kkkkkkXX#', '......#kkkkkkkk#', '......#kkkkkkkk#', '.......########.', '................'] },
-  // the gate's steps: open, shut, open
-  'fx:TRANCE GATE': { 12: ['............', '............', '.##....##...', '#gg#..#gg#..', '#gg#..#gg#..', '#gg#..#gg#..', '#gg#..#gg#..', '#gg####gg###', '#gg#dd#gg#dd', '#gg#dd#gg#dd', '#gg#dd#gg#dd', '.##.##.##.##'], 16: ['................', '................', '................', '.###.....###....', '#ggg#...#ggg#...', '#ggg#...#ggg#...', '#ggg#...#ggg#...', '#ggg#...#ggg#...', '#ggg#...#ggg#...', '#ggg#####ggg####', '#ggg#ddd#ggg#ddd', '#ggg#ddd#ggg#ddd', '#ggg#ddd#ggg#ddd', '#ggg#ddd#ggg#ddd', '.###.###.###.###', '................'] },
+  // a level-crossing barrier: the sound let through, then stopped, in time
+  'fx:TRANCE GATE': { 12: ['#rr#........', '#rr#........', '#rr#........', '#dd########.', '#ddWEEWWEEW#', '#ddWEEWWEEW#', '#dd#EE##EE#.', '#dd###..##..', '#dd#........', '#dd#........', 'dddd#.......', '####........'], 16: ['.#r#............', '#rrr#...........', '#rrr#...........', '#rrr#...........', '#ddd#...........', '#ddd###########.', '#dddWWEEWWEEWWE#', '#dddWWEEWWEEWWE#', '#dddWWEEWWEEWWE#', '#ddd###########.', '#ddd#...........', '#ddd#...........', '#ddd#...........', '#ddd#...........', 'ddddd#..........', '#####...........'] },
   // a cleaver: chops the sound
   'fx:CHOPPER': { 12: ['............', '#######.....', 'mmmmmmm#....', 'mmmmmmm####.', 'mmmmm#mnnnn#', 'mmmmmmmnnnn#', 'mmmmmmm####.', 'mmmmmmm#....', 'mWWWWWW#....', '#######.....', '............', '............'], 16: ['................', '................', '.#########......', '#mmmmmmmmm#.....', '#mmmmmm#mm######', '#mmmmm###mnnnnnn', '#mmmmmm#mmnnnnnn', '#mmmmmmmmmnnnnnn', '#mmmmmmmmm######', '#mmmmmmmmm#.....', '#mmmmmmmmm#.....', '#WWWWWWWWW#.....', '.#########......', '................', '................', '................'] },
   // a funnel: lets some through
@@ -234,27 +234,31 @@ const I = G.ICONS = {
   // two speakers and the sound moving between them
   'fx:AUTOPAN': { 12: ['............', '............', '##.......###', 'dd#.#..##ddd', 'dd##b##b#ddd', 'dd#bbbbbbddd', 'dd#bbbbbbddd', 'dd##b##b#ddd', 'dd#.#..##ddd', '##.......###', '............', '............'], 16: ['................', '................', '................', '................', '###...#..#...###', 'ddd#.#b##b#.#ddd', 'ddd##bb##bb##ddd', 'ddd#bbb##bbb#ddd', 'ddd#bbbbbbbbbddd', 'ddd#bbbbbbbbbddd', 'ddd###b##b###ddd', '###...#..#...###', '................', '................', '................', '................'] },
   // a concert hall
-  'fx:HALL': { 16: ['.......##.......', '.....##ww##.....', '...##wwwwww##...', '.##wwwwwwwwww##.', '#wwwwwwwwwwwwww#', '#wwwwwwwwwwwwww#', '.#w###w###w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '##w###w###w##w##', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', '################'] },
+  'fx:HALL': { 12: ['.....##.....', '...##ww#....', '..#wwwww##..', '.#wwwwwwww#.', '############', '.#w#w#w#w##.', '.#w#w#w#w##.', '.#w#w#w#w##.', '.#w#w#w#w##.', '############', '#wwwwwwwwww#', '.##########.'], 16: ['.......##.......', '.....##ww##.....', '...##wwwwww##...', '.##wwwwwwwwww##.', '#wwwwwwwwwwwwww#', '#wwwwwwwwwwwwww#', '.#w###w###w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '.#w#.#w#.#w##w#.', '##w###w###w##w##', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', '################'] },
   // a steel plate on springs, ringing
-  'fx:PLATE': { 16: ['...#........#...', '....#........#..', '...#........#...', '....#........#..', '...#........#...', '.##############.', '#mmmmmmmmmmmmmm#', '#mmmmmmmmmmmmmm#', '#mmGGGGGGmmmmmm#', '#mGGmmmmGGmmmmm#', '#mmmmmmmmGGGGGm#', '#mmmmmmmmmmGGmm#', '#mmmmmmmmmmmmmm#', '.##############.', '................', '................'] },
+  'fx:PLATE': { 12: ['..#.....#...', '...#.....#..', '..#.....#...', '...#.....#..', '.##########.', '#mmmmmmmmmm#', '#mmGGGGmmmm#', '#mGGmmGGmmm#', '#mmmmmmGGGm#', '#mmmmmmmmmm#', '.##########.', '............'], 16: ['...#........#...', '....#........#..', '...#........#...', '....#........#..', '...#........#...', '.##############.', '#mmmmmmmmmmmmmm#', '#mmmmmmmmmmmmmm#', '#mmGGGGGGmmmmmm#', '#mGGmmmmGGmmmmm#', '#mmmmmmmmGGGGGm#', '#mmmmmmmmmmGGmm#', '#mmmmmmmmmmmmmm#', '.##############.', '................', '................'] },
   // a room with a door
-  'fx:ROOM': { 16: ['.##############.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBJyyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '.##############.'] },
-  // a gate: the reverb cut short
-  'fx:GATED': { 16: ['................', '.##..##..##..##.', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', 'nnnnnnnnnnnnnnnn', 'nnnnnnnnnnnnnnnn', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', 'nnnnnnnnnnnnnnnn', 'nnnnnnnnnnnnnnnn', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '.##..##..##..##.', '................'] },
+  'fx:ROOM': { 12: ['.##########.', '#yyyyyyyyyy#', '#yyyyyyyyyy#', '#yyyBBByyyy#', '#yyyBBByyyy#', '#yyyBBJyyyy#', '#yyyBBByyyy#', '#nnnBBBnnnn#', '#nnnnnnnnnn#', '#nnnnnnnnnn#', '#nnnnnnnnnn#', '.##########.'], 16: ['.##############.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBJyyyyy#', '#yyyyyBBBByyyyy#', '#yyyyyBBBByyyyy#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '#nnnnnnnnnnnnnn#', '.##############.'] },
+  // a fence: the reverb cut short
+  'fx:GATED': { 12: ['.##..##..##.', '#nn##nn##nn#', '#nn##nn##nn#', '#nnnnnnnnnn#', '#nn##nn##nn#', '#nn##nn##nn#', '#nn##nn##nn#', '#nnnnnnnnnn#', '#nn##nn##nn#', '#nn##nn##nn#', '#nn##nn##nn#', '.##..##..##.'], 16: ['................', '.##..##..##..##.', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', 'nnnnnnnnnnnnnnnn', 'nnnnnnnnnnnnnnnn', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', 'nnnnnnnnnnnnnnnn', 'nnnnnnnnnnnnnnnn', '#nn##nn##nn##nn#', '#nn##nn##nn##nn#', '.##..##..##..##.', '................'] },
   // repeats, dying away
-  'fx:ECHO': { 16: ['................', '.##.............', '#cc#............', '#cc#............', '#cc#............', '#cc#.##.........', '#cc##cc#........', '#cc##cc#........', '#cc##cc#.##.....', '#cc##cc##cc#....', '#cc##cc##cc#.##.', '#cc##cc##cc##cc#', '#cc##cc##cc##cc#', '#cc##cc##cc##cc#', '.##..##..##..##.', '................'] },
+  'fx:ECHO': { 12: ['............', '.##.........', '#cc#........', '#cc#........', '#cc###......', '#cc#cc#.....', '#cc#cc###...', '#cc#cc#cc#..', '#cc#cc#cc###', '#cc#cc#cc#cc', '#cc#cc#cc#cc', '.##.##.##.##'], 16: ['................', '.##.............', '#cc#............', '#cc#............', '#cc#............', '#cc#.##.........', '#cc##cc#........', '#cc##cc#........', '#cc##cc#.##.....', '#cc##cc##cc#....', '#cc##cc##cc#.##.', '#cc##cc##cc##cc#', '#cc##cc##cc##cc#', '#cc##cc##cc##cc#', '.##..##..##..##.', '................'] },
   // a bat and its ball: left, right
-  'fx:PING-PONG': { 16: ['....####........', '..##rrrr##.####.', '.#rrrrrrrr##WW#.', '.#rrrrrrrr##WW#.', '#rrrrrrrrrr####.', '#rrrrrrrrrr#....', '#rrrrrrrrrr#....', '#rrrrrrrrrr#....', '.#rrrrrrrr#.....', '.#rrrrrrrr#.....', '..##rrrrnn#.....', '....####nn#.....', '.......#nn#.....', '.......#nn#.....', '.......#nn#.....', '........##......'] },
+  'fx:PING-PONG': { 12: ['..#####..##.', '.#rrrrr##WW#', '#rrrrrrr#WW#', '#rrrrrrr###.', '#rrrrrrr#...', '#rrrrrrr#...', '#rrrrrnn#...', '.#rrrrnn#...', '..#####nn#..', '.......#nn#.', '.......#n#..', '........#...'], 16: ['....####........', '..##rrrr##.####.', '.#rrrrrrrr##WW#.', '.#rrrrrrrr##WW#.', '#rrrrrrrrrr####.', '#rrrrrrrrrr#....', '#rrrrrrrrrr#....', '#rrrrrrrrrr#....', '.#rrrrrrrr#.....', '.#rrrrrrrr#.....', '..##rrrrnn#.....', '....####nn#.....', '.......#nn#.....', '.......#nn#.....', '.......#nn#.....', '........##......'] },
   // three singers: a chorus
-  'fx:ENSEMBLE': { 16: ['................', '................', '................', '.####.####.####.', '#ssss#ssss#ssss#', '#ssss#ssss#ssss#', 'ssssssssssssssss', '#ss#s#ss#s#ss#s#', '#ssss#ssss#ssss#', '.####.####.####.', '#rrrr#bbbb#gggg#', '#rrrr#bbbb#gggg#', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg'] },
+  'fx:ENSEMBLE': { 12: ['............', '............', '..#..##..#..', '.#s##ss##s#.', '#ssssssssss#', '#ssssssssss#', '.#s##ss##s#.', '.###.##.###.', '#rrr#bb#ggg#', 'rrrrbbbbgggg', 'rrrrbbbbgggg', '############'], 16: ['................', '................', '................', '.####.####.####.', '#ssss#ssss#ssss#', '#ssss#ssss#ssss#', 'ssssssssssssssss', '#ss#s#ss#s#ss#s#', '#ssss#ssss#ssss#', '.####.####.####.', '#rrrr#bbbb#gggg#', '#rrrr#bbbb#gggg#', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg', 'rrrrrbbbbbbggggg'] },
   // a comb
-  'fx:FLANGER': { 16: ['................', '.##############.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '.#.#.#.#.#.#.#..', '................'] },
+  'fx:FLANGER': { 12: ['............', '.##########.', '#yyyyyyyyyy#', '#yyyyyyyyyy#', '#yyyyyyyyyy#', '#y#y#y#y#y#.', '#y#y#y#y#y#.', '#y#y#y#y#y#.', '#y#y#y#y#y#.', '#y#y#y#y#y#.', '.#.#.#.#.#..', '............'], 16: ['................', '.##############.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '#y#y#y#y#y#y#y#.', '.#.#.#.#.#.#.#..', '................'] },
   // a swirl
-  'fx:PHASER': { 16: ['................', '................', '................', '.......#####....', '......#qqqqq#...', '.....#qq###qq#..', '....#qq#...#qq#.', '....#q#.#...#q#.', '....#qq#q#..#q#.', '.....#qqq#..#q#.', '......#qq#..#q#.', '.......##...#q#.', '...........#qq#.', '.........##qq#..', '......###qqq#...', '.....#qqqq##....'] },
+  'fx:PHASER': { 12: ['............', '....###.....', '..##qqq##...', '.#qqqqqqq#..', '.#qq####q#..', '#qq#q#.#q###', '.#q#q###q#qq', '#qq#qqqq##q#', '.##q#qq##q#.', '..#qq###qq#.', '...#qqqqq#..', '....#####...'], 16: ['................', '................', '................', '.......#####....', '......#qqqqq#...', '.....#qq###qq#..', '....#qq#...#qq#.', '....#q#.#...#q#.', '....#qq#q#..#q#.', '.....#qqq#..#q#.', '......#qq#..#q#.', '.......##...#q#.', '...........#qq#.', '.........##qq#..', '......###qqq#...', '.....#qqqq##....'] },
   // reel to reel, past the heads
-  'fx:TAPE ECHO': { 16: ['..####....####..', '.#mmmm#..#mmmm#.', '#mmmmmm##mmmmmm#', 'mmmmmmmmmmmmmmmm', 'mmKmmmKmmmKmmmKm', 'mmmmKmmmmmmmKmmm', 'mmmmmmmmmmmmmmmm', '#mmmKmm##mmmKmm#', '.#mmmm#..#mmmm#.', '.B####....####.B', '..B...........B.', '..B...........B.', '...B...ddd...B..', '...BBBBdddBBBB..', '.......ddd......', '................'] },
+  'fx:TAPE ECHO': { 12: ['..###..###..', '.#mmm##mmm#.', '#mmmmmmmmmm#', '#mm#mmmm#mm#', '#mmmmmmmmmm#', '#mmmmmmmmmm#', '.#mmm##mmm#.', '..########..', '.####dd####.', '#BBBBddBBBB#', '.####dd####.', '.....##.....'], 16: ['..####....####..', '.#mmmm#..#mmmm#.', '#mmmmmm##mmmmmm#', 'mmmmmmmmmmmmmmmm', 'mmKmmmKmmmKmmmKm', 'mmmmKmmmmmmmKmmm', 'mmmmmmmmmmmmmmmm', '#mmmKmm##mmmKmm#', '.#mmmm#..#mmmm#.', '.B####....####.B', '..B...........B.', '..B...........B.', '...B...ddd...B..', '...BBBBdddBBBB..', '.......ddd......', '................'] },
   // a sparkle
-  'fx:SHIMMER': { 16: ['.......##.......', '......#yy#......', '..A...#yy#......', '......#yy#...A..', '.....##yy##.....', '....#yyyyyy#....', '.####yyyyyy####.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '.####yyyyyy####.', '....#yyyyyy#....', '.....##yy##.....', '......#yy#......', '...A..#yy#...A..', '......#yy#......', '.......##.......'] },
+  'fx:SHIMMER': { 12: ['............', '.....##...A.', '....#yy#....', '....#yy#....', '..###yy###..', '.#yyyyyyyy#.', '.#yyyyyyyy#.', '..###yy###..', '....#yy#....', '....#yy#....', '.A...##.....', '............'], 16: ['.......##.......', '......#yy#......', '..A...#yy#......', '......#yy#...A..', '.....##yy##.....', '....#yyyyyy#....', '.####yyyyyy####.', '#yyyyyyyyyyyyyy#', '#yyyyyyyyyyyyyy#', '.####yyyyyy####.', '....#yyyyyy#....', '.....##yy##.....', '......#yy#......', '...A..#yy#...A..', '......#yy#......', '.......##.......'] },
+  // a spring squeezed between two plates: the compressor
+  'fx:COMPRESSOR': { 12: ['.##########.', '#dddddddddd#', '#dddddddddd#', '.##########.', '...#..#..#..', '...#..#..#..', '..#..#..#.#.', '..#..#..#.#.', '.##########.', '#dddddddddd#', '#dddddddddd#', '.##########.'], 16: ['.##############.', '#dddddddddddddd#', '#dddddddddddddd#', '.##############.', '....#..#..#..#..', '....#..#..#..#..', '...#..#..#..#...', '...#..#..#..#...', '...#..#..#..#...', '...#..#..#..#...', '..#..#..#..#....', '.##############.', '#dddddddddddddd#', '#dddddddddddddd#', '#dddddddddddddd#', '.##############.'] },
+  // a wave with a lightning-bolt front: the transient shaper
+  'fx:TRANSIENT': { 12: ['...#yy#.....', '...#y#......', '..#yy#......', '..#y##.KK...', '.#yyyy#KK.KK', '.#yyyy#KK.KK', '#yyyy#KKKKKK', '.##yy#..KK.K', '..#y#...KK..', '..#y#...KK..', '...#........', '............'], 16: ['.....#yy#.......', '....#yy#........', '....#yy#........', '...#yy#.........', '...#yy#.........', '..#yy###.KK.....', '..#yyyyy#KKKK.KK', '.#yyyyyy#KKKK.KK', '.#yyyyy#KKKKKKKK', '..###y#...KK.KKK', '...#yy#...KK.KK.', '...#y#....KK....', '...#y#....KK....', '...##...........', '..#y#...........', '...#............'] },
   // a rubber stamp and its prints: the same slice again and again
   'rx:STUTTER': { 12: ['....#nn#....', '...#nnnn#...', '....#nn#....', '....#nn#....', '.####nn###..', '#nnnnnnnnn#.', '#nnnnnnnnn#.', '#rrrrrrrrr#.', '.#########..', '............', '.EE..EE..EE.', '.EE..EE..EE.'], 16: ['......#nn#......', '.....#nnnn#.....', '.....#nnnn#.....', '.....#nnnn#.....', '......#nn#......', '..#####nn####...', '.#nnnnnnnnnnn#..', '.#nnnnnnnnnnn#..', '.#nnnnnnnnnnn#..', '.#rrrrrrrrrrr#..', '.#rrrrrrrrrrr#..', '..###########...', '................', '.EEE..EEE...EEE.', '.EEE..EEE...EEE.', '.EEE..EEE...EEE.'] },
   // a snail: it slows to a halt
@@ -298,7 +302,7 @@ const I = G.ICONS = {
   // a magnet: snaps the notes to the scale
   'mg:SCALE': { 12: ['...######...', '..#rrrrrr#..', '.#rrrrrrrr#.', '#rrrrrrrrrr#', '#rrr####rrr#', '#rrr#..#rrr#', 'rrr#...#rrr#', 'rrr#...#rrr#', 'rrr#...#rrr#', 'm###...#m###', 'mmm#...#mmm#', '###.....###.'] },
   // the chord box: each note becomes a chord
-  'mg:CHORD': { 12: ['.##########.', '############', '#wwGwwGwwGw#', '#wKKKKKKwGw#', '#wKKKKKKwGw#', '#wwGwwGwwGw#', '#GGGGGGGGGG#', '#wwGwwGwwGw#', '#wwGwwGwKKK#', '#wwGwwGwKKK#', '#wwGwwGwwGw#', '.##########.'] },
+  'mg:CHORD': { 12: ['............', '............', '.##########.', '#n#W#nMnnnn#', '##WWW#SS#SS#', '#n#W#nM#W#n#', '#SS#SS#WWW##', '#n#W#nM#W#n#', '##WWW#SS#SS#', '#n#W#nMnnnn#', '.##########.', '............'] },
   // two bells ringing together: a second voice a third away
   'mg:HARMONY': { 12: ['.......###..', '......#ooo#.', '...##.#ooo#.', '..#yy#oooo#.', '.#yyyy#ooo#.', '.#yyyy#oooo#', '.#yyyy#oooo#', '.#yyyy#oooo#', '.#yyyy#####.', '#yyyyyy#.#..', '.######.....', '....#.......'] },
   // a plectrum: the chord strummed
@@ -319,6 +323,12 @@ const I = G.ICONS = {
   'mg:ECHO': { 12: ['............', '.###........', '#rrr#.......', 'rrrrr#......', 'rrrrr###....', 'rrrrr#rr#...', '#rrr#rrrr#..', '.####rrrr##.', '.....#rr#rr#', '......###rr#', '.........##.', 'GGGGGGGGGGGG'] },
   // a seedling in its pot: the theme develops
   'mg:DEVELOP': { 12: ['.......###..', '..###.#ggg#.', '.#ggg#ggggg#', '#ggggg#ggg#.', '.#gggg####..', '..###g#.....', '...##g###...', '..########..', '..#oooooo#..', '..#oooooo#..', '..#oooooo#..', '...######...'] },
+  // a magic wand over a fader: the mix set by itself
+  smartmix: { 12: ['.....J......', '..#.JJJ.....', '..#..J...J..', '..#...##....', '..#..#WW#...', '.###.#WWK#J.', '#mmm#.#KK#..', '#mmm#..#KK#.', '.###...#KKK#', '..#.....#KK#', '..#......#KK', '..#......#K#'] },
+  // a clean page with a note on it and a plus: a new pattern
+  newnotes: { 12: ['.#####......', '#wwwww#.....', '#wwwww##....', '#wwwKw#w#...', '#wwwKK####..', '#wwwKKwwg#..', '#wwwKwwwg##.', '#wKKKwggggg#', '#wKKKwggggg#', '#wwKwwwwg##.', '#wwwwwwww#..', '.########...'] },
+  // the wavetable cube and an arrow out of it: open the table
+  opentable: { 12: ['.......####.', '......#gggg#', '.......#ggg#', '..#####gggg#', '.#ccccggg#g#', '#ccccggg#.#.', '####gggN#...', '#bbbgg#N#...', '#bbbbb#N#...', '#bbbbb##....', '#bbbbb#.....', '.#####......'], 16: ['.........######.', '........#gggggg#', '.........#ggggg#', '..........#gggg#', '...#######ggggg#', '..#ccccccggg#gg#', '.#ccccccggg#.#g#', '#ccccccgggN#..#.', '######gggNN#....', '#bbbbggg#NN#....', '#bbbbbgb#NN#....', '#bbbbbbb#NN#....', '#bbbbbbb#N#.....', '#bbbbbbb##......', '#bbbbbbb#.......', '.#######........'] },
 };
 const PT = G.POINTERS = {
   // the arrow: point
@@ -397,10 +407,10 @@ G.pointerCache = {};
 // the pointer at (x, y): its hotspot exactly there; dragging turns the open hand into a grab
 G.pointer = (name, x, y, dragging = false) => {
   if (dragging && name === 'hand') name = 'grabbing';
-  const c = PT[name] || PT.arrow, sc = 2, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
+  const c = PT[name] || PT.arrow, sc = G.mode === 'lores' ? 1 : 2, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
   const n = c.p[0].length, m = c.p.length, nm = PT[name] ? name : 'arrow';
-  G.alpha(0.3); G.pixmap('ps:' + nm, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
-  G.pixmap('p:' + nm, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
+  G.alpha(0.3); G.pixmap('ps:' + nm + sc, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
+  G.pixmap('p:' + nm + sc, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
 };
 // ======================================================================= line art: waves and algorithms
 G.WAVE_FN = {

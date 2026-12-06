@@ -24,6 +24,7 @@ K.cmdless = new Set(); // regions a person can click that name no command (the r
 K.legacyPage = null; // set while a page not yet converted to commands draws: its regions are counted, not linted
 K.legacy = new Set();
 K.legacyLint = new Map(); // overflows on those pages: reported by the walk, theirs to fix
+K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -> true when it took the press
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 K.say = s => { K.toast = { text: s, t: K.now() }; };
@@ -68,6 +69,12 @@ K.overlapCheck = () => {
   }
   return K.overlaps;
 };
+// a control whose value is a destination (M.DESTS: what a route or a lane can move) carries o.dest ({id, t}): a
+// right-click on it opens MODULATE / AUTOMATE (K.destHook.menu), a cyan M marks it when routes move it, and its tooltip
+// lists them (K.destHook.routes). The hook is the screen's (ui/os/views/v-mod.js); the toolkit only asks it.
+K.destHook = null;
+const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
+K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
 K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
 K.isHover = id => K.hover && K.hover.id === id;
 K.isDrag = id => K.drag && K.drag.h.id === id;
@@ -85,11 +92,13 @@ K.pointerDown = (x, y, e = {}) => {
   const h = K.find(x, y);
   if (K.edit && (!h || h.id !== K.edit.id)) K.commitEdit();
   if (K.menu && (!h || h.layer < 1)) { K.menu = null; return; } // a click outside a menu just closes it
+  if (K.tapHook && K.tapHook(h, x, y, e)) return; // LO-RES: the info mode takes the tap (it says what the thing does)
   if (!h) return;
   const now = K.now();
   if (h.dbl && lastDown.id === h.id && now - lastDown.t < 400) { lastDown = { id: '', t: 0 }; h.dbl(x, y); K.onEdit(); return; }
   lastDown = { id: h.id, t: now };
   K.drag = { h, x0: x, y0: y, lx: x, ly: y, acc: 0, moved: false, t0: now };
+  if (e.button === 2 && h.dest && !h.ownMenu && K.destHook) { K.drag = null; K.destHook.menu(h.dest, x, y); return; } // MODULATE / AUTOMATE
   if (h.down) h.down(x, y, e);
 };
 K.pointerMove = (x, y, e = {}) => {
@@ -106,7 +115,7 @@ K.pointerUp = (x, y) => {
   Object.assign(K.mouse, { x, y });
   if (d.h.up) d.h.up(x, y, d);
   const inside = x >= d.h.x && x < d.h.x + d.h.w && y >= d.h.y && y < d.h.y + d.h.h;
-  if (d.h.click && inside) d.h.click(x, y, d);
+  if (d.h.click && inside && !d.long) d.h.click(x, y, d); // (a long press showed what it does instead: LO-RES)
   // press on a menu button, drag to an item, release: that selects it
   if (K.menu && d.h.opensMenu && !inside) { const it = K.find(x, y); if (it && it.menuItem != null) it.choose(); }
   K.onEdit();
@@ -257,7 +266,8 @@ K.field = (id, x, y, w, h, o) => {
   }
   const step = o.step || 1, range = o.max - o.min;
   const set = nv => { nv = clamp(Math.round(nv / step) * step, o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'field', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 10, y - 3);
+  return K.region(x, y, w, h, { id, cursor: 'ns', tip: destTip(o), dest: o.dest, kind: 'field', get: o.get, cmd: o.cmd,
     down: (mx, my2) => { if (mx >= ax - 2) set(o.get() + (my2 < my ? step : -step)); },
     move: (mx, my2, dx, dy) => { const d = K.drag; d.acc -= dy * Math.max(step, range / 160) * (K.mouse.shift ? 0.15 : 1); const k = Math.trunc(d.acc / step); if (k) { d.acc -= k * step; set(o.get() + k * step); } },
     wheel: (d, sh) => set(o.get() + d * step * (sh ? 1 : Math.max(1, Math.round(range / step / 64)))),
@@ -279,7 +289,8 @@ K.pick = (id, x, y, w, h, o) => {
   K.label(id, tx, y + h / 2, bx + bw - (narrow ? 3 : 14) - tx, lab, open ? 'white' : (o.ink || 'ink'), lf);
   if (!narrow) G.icon('caret', bx + bw - 13, y + (h - 12) / 2 + 1, open ? 'white' : 'g3');
   const set = i => { if (i !== o.get()) o.set(i); };
-  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || o.label, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 10, y - 3);
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: destTip(o), dest: o.dest, kind: 'pick', opensMenu: true, get: o.get, nopts: o.opts.length, cmd: o.cmd,
     down: () => { if (open) { K.menu = null; return; } K.openMenu(id, bx, y + h + 1, Math.max(bw, o.menuW || 0), o.opts, o.get(), set, o.cols, o.cmd); },
     wheel: d => set(clamp(o.get() - d, 0, o.opts.length - 1)),
     dbl: o.def !== undefined ? () => { K.menu = null; set(o.def); } : null, set });
@@ -345,7 +356,8 @@ K.slider = (id, x, y, w, h, o) => {
   else G.fill(sx + 1, ty + 1, (sw - 2) * f, bh - 2, c);
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: o.tip || o.label, kind: 'slider', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, sx + sw - 9, y - 3);
+  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: mx => { if (!K.mouse.shift) setX(mx); },
     move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),
@@ -362,7 +374,8 @@ K.vslider = (id, x, y, w, h, o) => {
   const ky = y + h - 1 - (h - 2) * f - 5;
   G.bevel(x + 2, ky, w - 4, 10, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(x + 1, ky - 1, w - 2, 12, 'ink'); G.fill(x + 4, ky + 4, w - 8, 1, 'ink');
   const setY = my => { const nv = clamp(Math.round(o.min + (y + h - my) / h * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
-  return K.region(x, y - 6, w, h + 12, { id, cursor: 'ns', tip: o.tip, kind: 'slider', get: o.get, cmd: o.cmd,
+  K.destMark(o.dest, x + w - 9, y - 6);
+  return K.region(x, y - 6, w, h + 12, { id, cursor: 'ns', tip: destTip(Object.assign({}, o, { label: '' })), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: (mx, my) => { if (!K.mouse.shift) setY(my); }, move: (mx, my) => setY(my), up: o.up || null,
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 50)), o.min, o.max)),
     dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
@@ -493,14 +506,15 @@ K.drawDialog = () => {
   const d = K.dialog; if (!d) return;
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
-  const w = d.w || 420, lines = d.text ? G.wrap(d.text, w - 32) : [], h = 40 + lines.length * 15 + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = (G.H - h) / 2 - 40;
+  const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
+  const w = Math.min(d.w || 420, G.W - 16), lines = d.text ? G.wrap(d.text, w - 32, tf) : [], h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
-  lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * 15, r.w - 12, l, 'ink'));
-  let by = r.y + 8 + lines.length * 15 + 4;
+  lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));
+  let by = r.y + 8 + lines.length * lh + 4;
   if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
-  const bs = d.buttons.length, bw = 100;
-  d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 26, bw, 22, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
+  const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
+  d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
     click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));
   K.overlayBegin(0);
 };
