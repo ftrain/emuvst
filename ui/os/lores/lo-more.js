@@ -7,15 +7,17 @@
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
 const clamp = K.clamp;
 
-// the list: three columns of big buttons, then HI-RES and ABOUT
-LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, covers: ['view.lores', 'app.about'], draw(r) {
-  const cards = LO.cards().filter(p => p.key !== 'more'), x = r.x + 2, w = r.w - 4, cs = K.cols(x, w, ['1fr', '1fr', '1fr'], 2), n = cards.length + 2;
+// the list: three columns of big buttons, then HI-RES, ABOUT and the start-up screen's setting
+LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, covers: ['view.lores', 'app.about', 'setup.boot'], draw(r) {
+  const cards = LO.cards().filter(p => p.key !== 'more'), x = r.x + 2, w = r.w - 4, cs = K.cols(x, w, ['1fr', '1fr', '1fr'], 2), n = cards.length + 3;
   LO.scroller('lo.more', { x: r.x, y: r.y, w: r.w, h: r.h }, Math.ceil(n / 3) * 28 + 4, y0 => {
     cards.forEach((k, i) => { const c = cs[i % 3], y = y0 + 2 + Math.floor(i / 3) * 28, why = k.hi ? V.pageWhy(k.hi) : '';
       LO.btn('lo.more.' + k.key, c[0], y, c[1], 26, { cmd: 'lo.card', args: { card: k.key }, label: k.name, icon: k.icon, inkOff: why ? 'g6' : 'ink' }); });
     const i = cards.length, c1 = cs[i % 3], c2 = cs[(i + 1) % 3], y1 = y0 + 2 + Math.floor(i / 3) * 28, y2 = y0 + 2 + Math.floor((i + 1) / 3) * 28;
     LO.btn('lo.hires', c1[0], y1, c1[1], 26, { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES', icon: 'pPerform', tip: 'Switch to HI-RES' });
     LO.btn('lo.about', c2[0], y2, c2[1], 26, { cmd: 'app.about', label: 'ABOUT' });
+    const c3 = cs[(i + 2) % 3], y3 = y0 + 2 + Math.floor((i + 2) / 3) * 28;
+    LO.btn('lo.boot', c3[0], y3, c3[1], 26, { cmd: 'setup.boot' });
   });
 } });
 

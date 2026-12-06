@@ -21,8 +21,10 @@ function post(msg, transfer) {
   return new Promise(resolve => { const id = nextId++; pending.set(id, resolve); node.port.postMessage({ ...msg, id }, transfer || []); });
 }
 
+const B = window.S88Boot; // the start-up log (ui/model.js): what loads here, when, and what it found
 async function boot() {
   const AC = window.AudioContext || window.webkitAudioContext;
+  B.begin('audio', 'AUDIO OUT', { icon: 'bt:audio' });
   ctx = new AC({ latencyHint: 'interactive' });
   // A browser starts audio only after a click or a key (and some run the worklet only then): until then, a sign
   // that says so, and the first click or key anywhere starts it.
@@ -41,11 +43,15 @@ async function boot() {
     window.addEventListener('keydown', wake, true);
     ctx.addEventListener('statechange', () => { if (ctx.state === 'running') sign.remove(); });
   }
+  B.begin('engine', 'ENGINE', { icon: 'bt:engine' });
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
+  B.set('engine', { detail: 'WASM ' + M.bytesText(wasm.byteLength), bytes: wasm.byteLength });
   await ctx.audioWorklet.addModule('worklet.js');
   node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm } });
   node.connect(ctx.destination);
+  const said = () => B.done('audio', ctx.sampleRate + ' HZ' + (ctx.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ctx.sampleRate, waiting: ctx.state !== 'running' });
+  said(); if (ctx.state !== 'running') ctx.addEventListener('statechange', () => { if (ctx.state === 'running') B.set('audio', { detail: ctx.sampleRate + ' HZ', waiting: false }); });
   const ready = new Promise((resolve, reject) => {
     node.port.onmessage = e => {
       const d = e.data;
@@ -55,13 +61,18 @@ async function boot() {
       if (d.type === 'error') reject(new Error(d.message));
     };
   });
-  await ready;
-  // the library: the same bytes model.js shows the samples from
+  await ready; // (the worklet compiled and instantiated the WebAssembly)
+  B.done('engine', 'WASM ' + M.bytesText(wasm.byteLength) + ', RUNNING');
+  // the library: the same bytes model.js shows the samples from (the line is done when both have them)
+  B.begin('samples', 'SAMPLE ROM', { icon: 'bt:srom' });
   const [json, lib] = await Promise.all([fetch('samples.json').then(r => r.text()).catch(() => '[]'), M.libraryBytes().catch(() => ({ buf: new ArrayBuffer(0) }))]);
   await post({ type: 'library', json, bytes: lib.buf.slice(0) });
+  B.done('samples');
   // the wavetable ROM
+  B.begin('tables', 'WAVETABLE ROM', { icon: 'bt:trom' });
   const [tj, tw] = await Promise.all([fetch('tables.json').then(r => r.text()).catch(() => '{}'), fetch('tables.wav').then(r => r.arrayBuffer()).catch(() => new ArrayBuffer(0))]);
   await post({ type: 'tables', json: tj, bytes: tw }, [tw]);
+  B.done('tables');
   // the song: RIVER, as the plugin starts with it
   const demo = await fetch('songs/river.json').then(r => r.text()).catch(() => null);
   if (demo) await post({ type: 'call', cmd: 'setSong', args: [demo] });
@@ -169,5 +180,11 @@ window.S88Web = {
   },
 };
 booted = boot();
-booted.catch(e => console.error('STELLATE 88: the engine could not start:', e));
+booted.catch(e => {
+  console.error('STELLATE 88: the engine could not start:', e);
+  const why = String(e && e.message || e), id = B.line('engine') && B.line('engine').state === 'busy' ? 'engine' : B.line('audio') && B.line('audio').state === 'busy' ? 'audio' : 'engine';
+  if (id === 'engine' && ctx && B.line('audio') && B.line('audio').state === 'busy') B.done('audio', ctx.sampleRate + ' HZ', { rate: ctx.sampleRate }); // (the output is there; the engine is not)
+  B.fail(id, (id === 'audio' ? 'The browser gave no audio output: ' : 'The sound engine did not start: ') + why,
+    id === 'audio' ? 'Check that this browser can play sound, then try again.' : 'Reload to try again. A recent Chrome, Safari or Firefox is needed.');
+});
 })();
