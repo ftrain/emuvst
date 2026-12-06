@@ -17,7 +17,7 @@ const QW = 'awsedftgyhujkolp';
 const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
 const FOLLOW_TIP = ['OFF: the notes play as written, whatever the chord', 'DEGREE: the notes move with the chord within the scale (a third stays a third)', 'SEMITONE: the notes move by the chord root\'s distance from the key, shape kept', 'CHORD TONES: every note goes to the nearest note of the chord'];
 V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
-V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'chord' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
+V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
 // follow.adopt: the engine's adoptFollow writes a track's notes against the scene's home chord so that, following
 // (DEGREE), it plays what it played before, and the chords then move it. Its answer, as ops: follow and the notes moved.
@@ -69,12 +69,12 @@ C.defs('global', [
   { id: 'track.select', label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
   { id: 'track.mute', label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
   { id: 'track.solo', label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
-  { id: 'track.follow', label: 'FOLLOW THE CHORDS', icon: 'chord', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
+  { id: 'track.follow', label: 'FOLLOW THE CHORDS', icon: 'follow', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
     tip: (c, a) => { const t = c.s.tracks[a.t] || c.tr; return t.name + ' follows the chords: ' + (t.follow || 'DEGREE') + '. ' + FOLLOW_TIP[a.value != null ? a.value : FOLLOWS.indexOf(t.follow || 'DEGREE')]; },
     gen: (c, r) => { const ts = c.s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0); return ts.length ? { t: ts[Math.floor(r() * ts.length)], value: Math.floor(r() * 4) } : null; },
     run: (c, a) => { const v = FOLLOWS[a.value]; return (c.s.tracks[a.t].follow || 'DEGREE') === v ? [] : [O.set(['tracks', a.t, 'follow'], v)]; } },
-  { id: 'menu.follow', label: 'FOLLOW', icon: 'chord', tip: 'How this track follows the chords', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'follow.adopt', label: (c, a) => a.t == null ? 'MAKE THE TRACKS FOLLOW' : 'FOLLOW, KEEPING THE SOUND', icon: 'chord',
+  { id: 'menu.follow', label: 'FOLLOW', icon: 'follow', tip: 'How this track follows the chords', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'follow.adopt', label: (c, a) => a.t == null ? 'MAKE THE TRACKS FOLLOW' : 'FOLLOW, KEEPING THE SOUND', icon: 'follow',
     when: (c, a) => !!M.call && (a.t == null ? V.unfollowing(c.s).length > 0 : !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && (c.s.tracks[a.t].follow || 'DEGREE') === 'OFF'),
     tip: (c, a) => (a.t == null ? 'Every pitched track that does not follow the chords (' + V.unfollowing(c.s).map(i => c.s.tracks[i].name).join(', ') + ')' : (c.s.tracks[a.t] || c.tr).name) + ': follow them (DEGREE), its notes written so it plays just as it does now; then changing a chord moves it. A track through mangles stays OFF. Undo brings it back',
     gen: (c, r) => { const u = V.unfollowing(c.s); return !u.length ? null : r() < 0.5 ? {} : { t: u[Math.floor(r() * u.length)] }; },
@@ -215,7 +215,7 @@ function sidebar() {
       up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d.moved) C.exec('track.move', { from: i, to }); } });
     const act = M.activity && M.activity[i], m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.5);
     const mh = compact ? Math.min(18, ch - 4) : 18, my = compact ? y + (ch - mh) / 2 : y + 4;
-    if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'chord', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: t.name + ' follows the chords: ' + (t.follow || 'DEGREE') + '. Click to choose how', menuW: 170, items: () => V.followItems(i) });
+    if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'follow', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: t.name + ' follows the chords: ' + (t.follow || 'DEGREE') + '. Click to choose how', menuW: 170, items: () => V.followItems(i) });
     K.button('trk.m' + i, x + 122, my, 19, mh, { cmd: 'track.mute', args: { t: i }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
     K.button('trk.s' + i, x + 144, my, 19, mh, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
     if (compact) {

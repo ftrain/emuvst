@@ -17,7 +17,6 @@ const ins = (c, a) => V.inserts(T(c, a))[a.slot];
 const tg = (c, r) => rnd(r, c.s.tracks.length);
 const withSlot = (c, r) => { const t = tg(c, r), n = V.inserts(c.s.tracks[t]).length; return n ? { t, slot: rnd(r, n) } : null; };
 const editSlot = (t, slot, fn) => V.insertOps(t, list => { list[slot] = fn(Object.assign({}, list[slot])); return list; });
-const ICON = { OFF: 'del', 'TRANCE GATE': 'steps', CHOPPER: 'random', FILTER: 'fold', DRIVE: 'jump', CRUSHER: 'stairs', AUTOPAN: 'smooth' };
 const COL = { OFF: 'g8', 'TRANCE GATE': 't3', CHOPPER: 't0', FILTER: 't4', DRIVE: 't1', CRUSHER: 't5', AUTOPAN: 't6' };
 const SHORT = { 'TRANCE GATE': 'GATE', CHOPPER: 'CHOP', FILTER: 'FILT', DRIVE: 'DRIV', CRUSHER: 'CRSH', AUTOPAN: 'PAN', OFF: 'OFF' };
 const S = window.S88Schema;
@@ -135,7 +134,7 @@ function strip(t, i, x, y, w, h) {
     const it = list[k], id = 'mx.ins' + i + '.' + k, on = sel && U.mix.slot === k, sy = yy + k * 17;
     if (it) {
       G.fill(x + 2, sy, w - 4, 15, it.on === 0 ? 'g10' : COL[it.type] || 'g8'); G.frame(x + 2, sy, w - 4, 15, on ? 'white' : 'black');
-      G.icon(ICON[it.type] || 'link', x + 3, sy + 1, it.on === 0 ? 'g6' : 'ink');
+      G.icon(it.type === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(it.type)) ? G.fxIcon(it.type) : 'link', x + 3, sy + 1, it.on === 0 ? 'g6' : 'ink');
       K.elide('mx.inl' + i + '.' + k, x + 16, sy + 8, w - 19, SHORT[it.type] || it.type, it.on === 0 ? 'g6' : 'ink', 'small');
       K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cmds: ['mix.slot', 'insert.move'], tip: C.tipOf('mix.slot', { t: i, slot: k }),
         down: () => C.exec('mix.slot', { t: i, slot: k }), up: (mx, my, d) => { if (!d.moved) return; const to = clamp(Math.floor((my - yy) / 17), 0, list.length - 1); if (to !== k) C.exec('insert.move', { t: i, slot: k, to }); } });
@@ -228,7 +227,7 @@ function insert(t, x, y, w, h) {
     return;
   }
   const f = K.flow(r.x, r.y, 4);
-  K.pick('mx.itype', f.take(150), r.y, 150, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n] })), def: 0 }));
+  K.pick('mx.itype', f.take(150), r.y, 150, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n], icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), def: 0 }));
   K.menuButton('mx.ipre', f.take(76), r.y, 76, 18, { cmd: 'menu.insertPreset', menuW: 200, items: () => { const pk = V.presetPicker({ for: 'insert', t: ti, slot }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'insert', t: ti, slot, name: p.name }, hint: p.rec.insert.type })) : [{ label: 'NONE YET', disabled: true }]; } });
   K.button('mx.ion', f.take(22), r.y, 22, 18, { cmd: 'insert.bypass', args: A, label: '', col: 'play', ink: 'ink' });
   K.button('mx.iup', f.take(22), r.y, 22, 18, { cmd: 'insert.move', args: Object.assign({ to: slot - 1 }, A), label: '', icon: 'left' });
