@@ -439,6 +439,13 @@ K.commitEdit = () => {
   if (v !== e.orig && (v.trim() || e.o.allowEmpty)) { e.o.set(e.o.allowEmpty ? v : v.trim()); K.onEdit(); }
 };
 K.cancelEdit = () => { K.edit = null; };
+// text pasted while typing: in at the caret (lines and tabs as spaces), cut to the field's length; false when not typing
+K.paste = text => {
+  const ed = K.edit; if (!ed) return false;
+  let t = String(text).replace(/[\r\n\t]+/g, ' '); if (ed.o.upper !== false) t = t.toUpperCase();
+  t = t.slice(0, Math.max(0, (ed.o.max || 24) - ed.value.length));
+  ed.value = ed.value.slice(0, ed.caret) + t + ed.value.slice(ed.caret); ed.caret += t.length; return true;
+};
 // keys while typing; returns true when used
 K.key = e => {
   if (K.dialog && !K.edit && e.key === 'Escape') { K.dialog = null; return true; }
@@ -538,12 +545,13 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - (d.input ? 34 : 0)) / lh) : 99), h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
+  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - (d.input ? 34 : 0)) / lh) : 99), h = 40 + lines.length * lh + (d.input ? 34 : 0) + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
   lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));
   let by = r.y + 8 + lines.length * lh + 4;
-  if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
+  if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: d.input.tip || 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
+  if (d.extraDraw) { d.extraDraw(r.x + 6, by, r.w - 12, d.extraH || 0, K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value); by += d.extraH || 0; } // (what the typing makes, live: the LYRIC pop-up)
   const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
   d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
     click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));

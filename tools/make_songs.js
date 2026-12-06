@@ -396,4 +396,5 @@ write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN built by the band (chan
 write('star-path.json', starPath(), 'band', 'A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).');
 write('init.json', init(), 'template', 'The empty song: four tracks, an INIT kit and INIT patches.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
+require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 20.x)
 })();

@@ -198,6 +198,7 @@ V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, te
   'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince; all under the SIL Open Font License.',
   'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). See CREDITS.txt.',
   'The band: the Stellate composer (aboard-io/stellate), used with permission.',
+  'Words: the CMU Pronouncing Dictionary, Copyright 1993 to 2015 Carnegie Mellon University (BSD licence). Letter rules after Elovitz, Johnson, McHugh and Shore (NRL, 1976). See CREDITS.txt.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
 V.importSong = async () => {
@@ -407,6 +408,8 @@ window.addEventListener('keydown', e => {
   if (QW.includes(k) && U.keys.typed[k] != null && !(e.metaKey || e.ctrlKey)) return; // held already
   if (C.key(e)) e.preventDefault();
 });
+// text pasted into the field being typed in (a lyric pasted into LYRIC)
+window.addEventListener('paste', e => { const t = e.clipboardData && e.clipboardData.getData('text'); if (t && K.paste(t)) e.preventDefault(); });
 window.addEventListener('keyup', e => { const k = String(e.key || '').toLowerCase(); if (U.keys.typed[k] != null) { M.liveNoteOff(U.track, U.keys.typed[k]); delete U.keys.typed[k]; } K.onEdit(); });
 window.addEventListener('resize', () => G.resize());
 

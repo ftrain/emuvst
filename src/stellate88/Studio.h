@@ -46,6 +46,7 @@ public:
     bool launchScene(int i); // the scene's patterns (its rests silent), from the next bar (now when stopped); then it loops
     // {len, notes}: what pattern p of track t plays from its launch, mangles and lanes included (bars, or its cycle)
     Json render(int t, int p, int bars);
+    Json wordsOf(int t, int p, const Json& opts); // what each note of a pattern sings (spec 20.x)
     // an op for the screen to apply: a lane on pattern p of track t (its dst's lane replaced, or a new one)
     Json recordLane(int t, int p, const Json& dst, const Json& vals, const Json& play);
 

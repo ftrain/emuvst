@@ -187,7 +187,16 @@ int main() {
             for (int b = 0; b < 30; ++b) r.block(e);
         }
         std::printf("     sang: %s %s %s\n", words[0].c_str(), words[1].c_str(), words[2].c_str());
-        const auto lyric = lyricWords(studio.song()["tracks"][6]["lyric"].str());
+        // (its words: on the notes of the pattern it plays, in time order, a chord one: spec 20.x)
+        std::vector<std::string> lyric;
+        {
+            const Json& tj = studio.song()["tracks"][6];
+            const Json& pn = tj["patterns"][size_t(tj["cur"].integer(0))]["notes"];
+            std::vector<std::pair<int, std::string>> on;
+            for (const auto& n : pn.items()) if (n["w"].isString()) on.push_back({ n["s"].integer(0), n["w"].str() });
+            std::stable_sort(on.begin(), on.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (size_t k = 0; k < on.size(); ++k) if (!k || on[k].first != on[k - 1].first) lyric.push_back(on[k].second);
+        }
         size_t at = 0;
         while (at < lyric.size() && lyric[at] != words[0]) ++at;
         check(at < lyric.size() && words[1] == lyric[(at + 1) % lyric.size()] && words[2] == lyric[(at + 2) % lyric.size()],

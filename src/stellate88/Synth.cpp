@@ -122,6 +122,35 @@ const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
     return *v.mp;
 }
 
+// The syllable a note sings (noteOn put it in the track's runtime): its own, or a choir part's from the track whose words
+// it sings, or a live note's (the pattern's next in turn). Null: the vowel before, carried on.
+static const Word* sungWord(const Song& S, Engine::TrackRt& rt, int t) {
+    const Track& tr = S.tracks[size_t(t)];
+    if (rt.nextU == -2) {
+        const Pattern& P = tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))];
+        const std::vector<int16_t>& L = P.sings ? P.sung : tr.lyricSung;
+        if (L.empty()) return nullptr;
+        const int k = ((rt.word % int(L.size())) + int(L.size())) % int(L.size());
+        rt.word = (k + 1) % int(L.size());
+        const int16_t u = L[size_t(k)];
+        return u >= 0 && u < int(tr.words.size()) ? &tr.words[size_t(u)] : nullptr;
+    }
+    const Track& wt = S.tracks[size_t(std::clamp(int(rt.nextUt), 0, numTracks - 1))];
+    return rt.nextU >= 0 && rt.nextU < int(wt.words.size()) ? &wt.words[size_t(rt.nextU)] : nullptr;
+}
+
+// a note's own lead (ms before the beat, NoteEv::lead): its leading consonants stretched or squeezed to take that long,
+// so the vowel still lands on the beat (the sequencer starts it that early)
+static void leadInto(Engine::Voice& v, int lead, float rate) {
+    if (lead < 0) return;
+    int n = 0;
+    float ms = 0;
+    while (n < v.nsegs && v.segs[n].kind != 'V' && v.segs[n].kind != 'G') ms += v.segs[n++].dur;
+    if (n == 0 || ms <= 0) return;
+    const float k = std::clamp(float(lead) * std::max(25.f, rate) / 100.f / ms, 0.25f, 4.f);
+    for (int j = 0; j < n; ++j) v.segs[j].dur *= k;
+}
+
 void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum, bool sayAll, int flags, double glideFrom) {
     Voice& v = voices[size_t(t * numVoices + vi)];
     const Track& tr = cur->song.tracks[size_t(t)];
@@ -264,17 +293,20 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         if (sayAll) {
             for (const auto& g : tr.allSegs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
             word = tr.words.empty() ? "ah" : tr.words[0].word.c_str();
-        } else if (!tr.words.empty()) {
-            const Word& wd = tr.words[size_t(rt.word % int(tr.words.size()))];
-            for (const auto& g : wd.segs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
-            word = wd.word.c_str();
-            rt.word = (rt.word + 1) % int(tr.words.size());
+        } else {
+            const Word* wd = sungWord(cur->song, rt, t);
+            if (wd != nullptr && !wd->segs.empty()) {
+                for (const auto& g : wd->segs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
+                word = wd->word.c_str();
+                if (wd->kind == 0) leadInto(v, rt.nextLead, P.speech.rate);
+            } else if (rt.haveVowel) { v.segs[v.nsegs++] = rt.lastVowel; word = "-"; } // the vowel before, on a new voice
         }
-        if (v.nsegs == 0) { phoneme("AH", v.segs[0]); v.nsegs = 1; }
+        if (v.nsegs == 0) { phoneme("AA", v.segs[0]); v.nsegs = 1; } // (nothing to sing: ah)
         v.hold = -1;
         if (!sayAll) {
             for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'V') v.hold = j;
             if (v.hold < 0) for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'G' || v.segs[j].kind == 'S' || v.segs[j].kind == 'N') v.hold = j;
+            if (v.hold >= 0 && v.segs[v.hold].kind == 'V') { rt.lastVowel = v.segs[v.hold]; rt.haveVowel = true; }
         }
         v.released = sayAll;
         v.spDone = false;
@@ -298,6 +330,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.spOn = true;
         std::snprintf(st.speechWord, sizeof st.speechWord, "%s", word);
         st.speechT = t;
+        ++st.speechN; ++st.speechNt[t]; std::snprintf(st.speechWordT[t], sizeof st.speechWordT[t], "%s", word);
     }
 }
 
@@ -338,17 +371,28 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     if (v.mst == 3) v.mst = 2;
     v.graceAt = 0;
     if (v.spOn) { // the next word, sung straight on from this one (legato: one breath, the tract gliding)
-        const Track& tr = cur->song.tracks[size_t(v.t)];
-        if (!tr.words.empty()) {
-            const Word& wd = tr.words[size_t(rt.word % int(tr.words.size()))];
+        {
+            const Word* wd = sungWord(cur->song, rt, v.t);
+            const bool melisma = wd == nullptr || wd->kind == 1;
             // the last word's closing consonants, not sung yet, go on the front of this one ("lis-ten-to": the N
-            // carried into "to"), so the vowel sustains to the join and the consonants make the join
+            // carried into "to"), so the vowel sustains to the join and the consonants make the join; on a melisma
+            // they go after the vowel carried on (they close its last note)
             Seg carried[16];
             int nc = 0;
             if (!v.spDone && v.hold >= 0 && v.choir.segIndex() <= v.hold)
-                for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j) if (v.segs[j].kind != 'P') carried[nc++] = v.segs[j];
-            wordInto(v, carried, nc, &wd);
-            rt.word = (rt.word + 1) % int(tr.words.size());
+                for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j)
+                    if (v.segs[j].kind != 'P' && !(melisma && (v.segs[j].kind == 'V' || v.segs[j].kind == 'G'))) carried[nc++] = v.segs[j];
+            if (melisma) {
+                const Seg held = v.hold >= 0 && v.hold < v.nsegs ? v.segs[v.hold] : rt.lastVowel;
+                v.nsegs = 0;
+                v.segs[v.nsegs++] = held;
+                if (wd != nullptr) for (const auto& g : wd->segs) if (g.kind != 'V' && g.kind != 'G' && v.nsegs < eng::maxSegs) v.segs[v.nsegs++] = g;
+                for (int j = 0; j < nc && v.nsegs < eng::maxSegs; ++j) v.segs[v.nsegs++] = carried[j];
+                v.hold = 0;
+            } else {
+                wordInto(v, carried, nc, wd);
+                if (v.hold >= 0 && v.segs[v.hold].kind == 'V') { rt.lastVowel = v.segs[v.hold]; rt.haveVowel = true; }
+            }
             v.spDone = false;
             int vo = 0;
             while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
@@ -361,8 +405,9 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
                 cs.glide = P.speech.glide; cs.cons = o.cons; cs.breath = o.breath; cs.seed = rnd();
                 v.choir.start(v.segs, v.nsegs, v.hold, false, cs, sr);
             }
-            std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd.word.c_str());
+            std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd != nullptr ? wd->word.c_str() : "-");
             st.speechT = v.t;
+            ++st.speechN; ++st.speechNt[v.t]; std::snprintf(st.speechWordT[v.t], sizeof st.speechWordT[v.t], "%s", wd != nullptr ? wd->word.c_str() : "-");
         }
     }
 }

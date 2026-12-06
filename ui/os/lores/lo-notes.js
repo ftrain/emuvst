@@ -24,6 +24,8 @@ C.defs('lores', [
     tip: (c, a) => (a.d < 0 ? 'The steps before' : 'The next steps') + '. ' + c.pat.len + ' in all', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
   { id: 'lo.tool', label: 'WHAT A TAP DOES', noIcon: 'a choice', get: () => U.lo.dtool | 0, tip: () => V.drum() ? 'A tap on a step: a hit, an accent, an accent on every pad, or louder' : 'A tap on a step: its tie, its slide or its accent', gen: (c, r) => ({ value: rnd(r, 4) }),
     run: (c, a) => { U.lo.dtool = clamp(a.value | 0, 0, 4); } },
+  // WORDS (spec 20.x): a tap on a note types the syllable it sings
+  { id: 'lo.wordsTool', label: 'WORDS', short: 'WORDS', icon: 'pVoice', on: () => U.roll.tool === 3, when: c => !c.drum, tip: 'A tap on a note types the syllable it sings', gen: () => ({}), run: () => { U.roll.tool = 3; } },
 ]);
 // (each choice says what a tap then does: the walk follows it, spec 13.7)
 const TOOL_LEADS = { HIT: ['drum.hit'], ACCENT: ['drum.accent'], 'ACCENT ALL': ['drum.accentStep'], LOUDNESS: ['drum.velocity'], SUB: ['sub.add', 'sub.pick'], TIE: ['step.tie'], SLIDE: ['step.slide'] };
@@ -109,7 +111,8 @@ function glide(maxR) {
   l.vyt = now; l.sy = clamp(l.sy, 0, maxR);
 }
 function roll(r) {
-  const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], mono = V.mono(), sel = U.roll.tool === 1, subT = U.roll.tool === 2;
+  const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], mono = V.mono(), sel = U.roll.tool === 1, subT = U.roll.tool === 2, wordT = U.roll.tool === 3;
+  const ctx = C.ctx(), W = V.W, words = pat.notes.some(n => n.w || n.ph) || W.sings(V.tr());
   const y1 = r.y + 1, f = K.flow(x, y1, 2);
   LO.viewBtn('lo.n.view', f.take(72), y1, 72, 'notes');
   LO.btn('lo.n.l', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'x', d: -1 }, label: '' });
@@ -117,7 +120,7 @@ function roll(r) {
   LO.btn('lo.n.zo', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
   LO.btn('lo.n.zi', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
   LO.btn('lo.n.len', f.take(50), y1, 50, 26, { cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
-  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'What a finger does on the notes. Tap for DRAW, SELECT or SUB' });
+  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: ['DRAW', 'SELECT', 'SUB', 'WORDS'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick', 'note.word'], col: 'select', tip: 'What a finger does on the notes. Tap for DRAW, SELECT, SUB or WORDS' });
   // the grid: the keys down the left (drag them up and down), then the cells
   const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
   const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw)), maxR = Math.max(0, rows.length - vr);
@@ -143,6 +146,7 @@ function roll(r) {
     const i = rows.indexOf(nt.n); if (i < r0 - 1 || i >= r0 + vr + 2 || nt.s + nt.l <= s0 || nt.s >= s0 + vs + 1) return;
     const nx = gx + (nt.s - s0) * cw, ny = rowY(i);
     G.fill(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, U.roll.sel.includes(k) ? 'white' : col); G.frame(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, 'black');
+    const sy = words ? W.label(ctx, k) : ''; if (sy && nt.l * cw >= 12 && rh >= 9) G.text(nx + 3, ny + rh / 2, G.fit(sy, nt.l * cw - 5, 'small'), U.roll.sel.includes(k) ? 'ink' : 'white', 'small'); // (its syllable)
   });
   // the SUBs: amber frames, from the highest row they hold to the lowest
   (pat.subs || []).forEach((u, k) => { const is = rows.map((n, i) => n >= u.lo && n <= u.hi ? i : -1).filter(i => i >= 0); if (!is.length) return; const top = Math.max(gy, rowY(is[is.length - 1])), bot = Math.min(gy + gh, rowY(is[0]) + rh);
@@ -163,13 +167,14 @@ function roll(r) {
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
-    tip: subT ? 'Drag a box over the notes to make a SUB. Tap one to choose it' : sel ? 'Tap a note to choose it. Drag chosen notes to move them, or box them' : 'Tap to draw a note or take one away. Drag for a longer note, or to move one',
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['note.word'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+    tip: wordT ? 'Tap a note to type the syllable it sings' : subT ? 'Drag a box over the notes to make a SUB. Tap one to choose it' : sel ? 'Tap a note to choose it. Drag chosen notes to move them, or box them' : 'Tap to draw a note or take one away. Drag for a longer note, or to move one',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
     up: (mx, my, d) => {
       if (!d || !d.cell) return;
       const a = d.cell, b = cell(mx, my), n = rows[a.i];
+      if (wordT) { if (d.on >= 0 && !d.moved) C.exec('note.word', { i: d.on }); return; } // WORDS: a tap types its syllable
       if (subT) { // SUB: a drag boxes steps and rows into a new SUB; a tap inside one chooses it
         const sA = Math.min(a.s, b.s), sB = Math.max(a.s, b.s), nA = Math.min(rows[a.i], rows[b.i]), nB = Math.max(rows[a.i], rows[b.i]), k = (pat.subs || []).findIndex(u => a.s >= u.s && a.s < u.s + u.len && n >= u.lo && n <= u.hi);
         if (!d.moved) { if (k >= 0) C.exec('sub.pick', { k }); return; }
@@ -226,7 +231,7 @@ function steps(r) {
 }
 
 // ======================================================================= SUBS: the pattern's SUBs and their variants (spec 19)
-LO.SHEETS.rollTool = () => ({ title: 'A FINGER ON THE NOTES', items: [{ label: 'DRAW', icon: 'pencil', cmd: 'roll.draw', on: (U.roll.tool | 0) === 0, leads: ['note.add', 'note.remove', 'note.edit'] }, { label: 'SELECT', icon: 'hand', cmd: 'roll.select', on: U.roll.tool === 1, leads: ['sel.toggle', 'sel.set', 'sel.move'] }, { label: 'SUB', icon: 'sub', cmd: 'roll.sub', on: U.roll.tool === 2, leads: ['sub.add', 'sub.pick'] }] });
+LO.SHEETS.rollTool = () => ({ title: 'A FINGER ON THE NOTES', items: [{ label: 'DRAW', icon: 'pencil', cmd: 'roll.draw', on: (U.roll.tool | 0) === 0, leads: ['note.add', 'note.remove', 'note.edit'] }, { label: 'SELECT', icon: 'hand', cmd: 'roll.select', on: U.roll.tool === 1, leads: ['sel.toggle', 'sel.set', 'sel.move'] }, { label: 'SUB', icon: 'sub', cmd: 'roll.sub', on: U.roll.tool === 2, leads: ['sub.add', 'sub.pick'] }].concat(V.drum() ? [] : [{ label: 'WORDS', icon: 'pVoice', cmd: 'lo.wordsTool', on: U.roll.tool === 3, leads: ['note.word'] }]) });
 function subs(r) {
   const x = r.x + 2, w = r.w - 4, y1 = r.y + 1, pat = V.pattern(), list = pat.subs || [], drum = V.drum();
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
@@ -263,7 +268,7 @@ function edit(r) {
     { row: [B('sel.length', { dl: -1 }, 'SHORTER'), B('sel.length', { dl: 1 }, 'LONGER'), B('sel.move', { ds: 4, dn: 0 }, 'A BEAT LATER'), B('sel.quantize', {}, 'QUANTISE')] },
     { row: [B('sel.copy', {}, 'COPY'), B('sel.cut', {}, 'CUT'), B('sel.paste', {}, 'PASTE'), B('sel.dup', {}, 'DUP')] },
     { row: [B('sel.delete', {}, 'DELETE', 'trash'), B('sel.flip', {}, 'FLIP'), B('sel.reverse', {}, 'BACKWARDS'), B('sel.split', {}, 'SPLIT'), B('sel.join', {}, 'JOIN')] },
-    { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up')] },
+    { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up'), B('words.open', {}, 'LYRIC', 'pVoice')] },
     { head: 'THE NOTES CHOSEN' },
     { draw: (xx, y, ww, h) => LO.bar('lo.n.vel', xx, y, ww, h, { cmd: 'sel.velocity', get: () => selAvg('v'), set: v => C.exec('sel.velocity', { v }), min: 1, max: 127, step: 1, def: 100, tip: C.tipOf('sel.velocity') }, 'VELOCITY', 'select') },
     { draw: (xx, y, ww, h) => LO.bar('lo.n.chance', xx, y, ww, h, fieldBind('p', 'CHANCE', 0, 100), 'CHANCE', 'select') },
@@ -371,9 +376,9 @@ function track(r) {
 }
 
 LO.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tab: 'notes', hi: 'notes', covers: ['lo.sheet', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'pattern.queue', 'cell.newNotes', 'preset.load'],
-  views: [{ key: 'grid', name: 'NOTES', covers: ['lo.zoom', 'lo.scroll', 'lo.len', 'lo.page', 'lo.tool', 'sub.add', 'sub.pick', 'roll.sub', 'note.add', 'note.remove', 'note.edit', 'drum.hit', 'drum.accent', 'drum.accentStep', 'drum.velocity', 'drum.pad', 'keys.play', 'roll.draw', 'roll.select', 'sel.toggle', 'sel.set', 'sel.move'] },
+  views: [{ key: 'grid', name: 'NOTES', covers: ['lo.zoom', 'lo.scroll', 'lo.len', 'lo.page', 'lo.tool', 'sub.add', 'sub.pick', 'roll.sub', 'note.add', 'note.remove', 'note.edit', 'drum.hit', 'drum.accent', 'drum.accentStep', 'drum.velocity', 'drum.pad', 'keys.play', 'roll.draw', 'roll.select', 'sel.toggle', 'sel.set', 'sel.move', 'lo.wordsTool', 'note.word'] },
     { key: 'steps', name: 'STEPS', track: 'mono', covers: ['step.*', 'lo.page', 'lo.tool'] },
-    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose'] },
+    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose', 'words.open'] },
     { key: 'subs', name: 'SUBS', covers: ['sub.*', 'roll.sub', 'lo.tool'] },
     { key: 'lanes', name: 'LANES', covers: ['lane.*'] },
     { key: 'mangles', name: 'MANGLES', covers: ['mangle.*'] },

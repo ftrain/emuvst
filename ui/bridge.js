@@ -34,6 +34,15 @@
 //   recordLane(t, p, dst, vals, play) -> op          the op that writes a lane into pattern p ({op:'set'|'splice', path, ...})
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
+//   words(t, p, {from}?) -> [{w, kind, ph, src, unknown, word, wph, onset, stress, lead, ev, from?}]  what each note of
+//                                                    pattern p sings (spec 20.x): its syllable (kind 0 sings, 1 carries the
+//                                                    vowel on, 2 a breath), its sounds (ARPAbet), where they came from (D the
+//                                                    dictionary, R the letter rules, L Latin, J Japanese, S the song's own, N the
+//                                                    note's own), its word and the word's sounds, its consonants' ms before the
+//                                                    beat, and its phoneme events [phone, stress, flags, start ms, dur ms]; a
+//                                                    track that sings another's words: theirs by time (from: that track)
+//   lyricSplit(text, lang) -> [{w, ph, src, unknown, word, wph}]   typed text as syllables, a note each (LYRIC)
+//   pron(word, lang) -> {word, ph, src, alts, rules}  a word's sounds as sung here, the dictionary's every one, the rules'
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
 //   smartMix(opts?) -> {ops, report}                 SMART MIX: each track's loudness, activity and dynamics estimated from the
 //                                                    song's model (its patches' parameters, its notes as the sections play them:
