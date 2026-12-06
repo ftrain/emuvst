@@ -292,6 +292,9 @@ V.smartMixStub = song => {
   });
   return { ops, report, stub: true };
 };
+// the report as rows: the stand-in's list, or the engine's {tracks: [{t, role, levelBefore, levelAfter, loudness,
+// loudnessAfter, dr ...}], master} (ui/bridge.js); the panel drew only a list and threw on the engine's object
+const smartRows = rep => Array.isArray(rep) ? rep : (rep && Array.isArray(rep.tracks) ? rep.tracks : []).map(q => ({ t: q.t, role: q.role, before: Math.round(q.levelBefore), after: Math.round(q.levelAfter), lufs: q.loudnessAfter != null ? q.loudnessAfter : q.loudness, dr: q.dr }));
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
   { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
@@ -300,7 +303,7 @@ C.defs('mix', [
       return ask.then(r => {
         if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
-        U.mix.busy = 0; U.mix.smart = { report: res.report || [], stub: !!res.stub, n: goodOps(res.ops).length };
+        U.mix.busy = 0; U.mix.smart = { report: smartRows(res.report), stub: !!res.stub, n: goodOps(res.ops).length };
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ' (a stand-in: the engine\'s is coming)' : '') + '. UNDO takes them back');
         return goodOps(res.ops);
       }); } },

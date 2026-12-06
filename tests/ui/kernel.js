@@ -575,8 +575,12 @@ module.exports = (H, assert) => {
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
     assert.strictEqual(M.song.tracks[0].level, 55); assert.strictEqual(M.song.tracks[1].pan, -20); assert(H.hit('mx.smundo') && H.texts.some(x => x.s === '-14.2'), 'the report, with its loudness');
     H.clickId('mx.smundo'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'one undo takes it all back'); assert.notStrictEqual(M.song.tracks[1].pan, -20);
-    // no engine command yet: the stand-in, by role, said so
-    await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
+    // the engine's own report ({tracks, master}) is drawn as rows too
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [], report: { tracks: [{ t: 0, name: 'A', role: 'DRUMS', levelBefore: 80, levelAfter: 84, loudness: -20, loudnessAfter: -16.5, dr: 7 }], master: {} } } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert.strictEqual(U.mix.smart.report[0].after, 84); assert(H.texts.some(x => x.s === '-16.5'), 'the engine\'s report, as rows'); H.clickId('mx.smclose');
+    // no engine answer: the stand-in, by role, said so
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
     assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
   };
   T['inserts: remove (trash, Delete, right-click), drag to another strip to move (alt: copy), a full strip refuses; lanes and routes follow'] = async () => {
