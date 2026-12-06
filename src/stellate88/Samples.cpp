@@ -97,6 +97,12 @@ void Bank::index() {
             if (!loops && i + 1 >= d.size()) break;
         }
         sm.loudDb = float(10 * std::log10(std::max(best / double(w), 1e-12)));
+        { // its RMS frequency: sqrt(E[x'^2] / E[x^2]) / 2 pi (a sine's own frequency; a noise's spread)
+            double e0 = 0, e1 = 0;
+            for (size_t i = 1; i < d.size(); ++i) { const double dx = double(d[i]) - d[i - 1]; e0 += double(d[i]) * d[i]; e1 += dx * dx; }
+            const double r = e0 > 0 ? std::min(1.99, std::sqrt(e1 / e0)) : 0; // (|2 sin(w/2)|: the difference's gain at w)
+            sm.rmsHz = float(2 * std::asin(r / 2) * sr / (2 * PI));
+        }
     }
     groups.clear();
     std::map<std::pair<std::string, bool>, int> ids;

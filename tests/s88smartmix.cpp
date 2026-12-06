@@ -84,17 +84,42 @@ int main() {
         check(a["ops"].isArray() && a["report"]["tracks"].size() == most, "it answers {ops, report} with a track each");
     }
 
-    // ---- 2. the estimate against the engine (40 s of each song)
+    // ---- 2. the estimate against the engine (40 s of each song; each section of a journey whole)
     {
-        int n = 0, in2 = 0, in25 = 0, agree = 0, agree25 = 0, agreeN = 0;
-        double worst = 0, sq = 0, worstM = 0;
-        std::string worstName;
-        for (const auto& f : files) {
+        int n = 0, in2 = 0, in25 = 0, agree = 0, agree25 = 0, agreeN = 0, levelled = 0, levelledOk = 0, levelledAll = 0;
+        double worst = 0, sq = 0, worstM = 0, worstLevelled = 0;
+        std::string worstName, worstLevelledName;
+        // the demo songs, and the GREGORIAN > TECHNO journey (tests/fixtures: tools/smartcal_corpus.js's, seed 3) cut to
+        // each of its sections, as B.journeyMix hands them to SMART MIX
+        std::vector<std::pair<std::string, Json>> cases;
+        for (const auto& f : files) cases.push_back({ f, Json::parse(readFile(UI + "/songs/" + f), &ok) });
+        {
+            const Json j = Json::parse(readFile(std::string(S88_UI_DIR) + "/../tests/fixtures/journey-gregorian-techno.json"), &ok);
+            check(ok && j["sections"].size() >= 4, "the GREGORIAN > TECHNO journey (tests/fixtures)");
+            long bar = 0;
+            for (size_t si = 0; si < j["sections"].size(); ++si) {
+                Json one = j;
+                Json secs = Json::array(), sec = j["sections"][si];
+                sec.set("repeat", 1);
+                secs.push(sec);
+                one.set("sections", secs);
+                // its tempo where it starts (the journey's map), the map gone
+                double bpm = j["bpm"].num(120);
+                for (const auto& tp : j["tempo"].items()) if (tp["bar"].integer(0) <= bar) bpm = tp["bpm"].num(bpm);
+                one.set("bpm", bpm);
+                one.set("tempo", Json::array());
+                bar += long(std::max<long>(1, j["sections"][si]["bars"].integer(4)) * std::max<long>(1, j["sections"][si]["repeat"].integer(1)));
+                cases.push_back({ "journey section " + std::to_string(si + 1), one });
+            }
+        }
+        for (const auto& [f, docIn] : cases) {
             auto st = fresh();
-            st->setSong(readFile(UI + "/songs/" + f));
+            st->setSong(docIn);
             Song song = songFromJson(st->song());
             resolveSamples(song, st->bank());
-            const double secs = 40;
+            double len = 0;
+            for (const Section& x : song.sections) len += double(std::max(1, x.bars)) * std::max(1, x.repeat) * 4 * 60 / song.bpm;
+            const double secs = std::min(40.0, len > 0 ? len : 40.0);
             const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), secs);
             Engine& e = st->engine();
             const int nt = song.nTracks;
@@ -133,6 +158,30 @@ int main() {
                     const double sm = r["report"]["tracks"][size_t(t)]["moved"].num(0);
                     ++agreeN; agree += std::fabs(sm - mv) <= 1.5; agree25 += std::fabs(sm - mv) <= 2.5;
                 }
+                // the song levelled by the leveller's rule on what was measured (each track to its role's place; one the
+                // fader cannot lift brings the others down), then SMART MIX on it: it should hardly move a fader
+                // (the screen's RIVER: SMART MIX moved LEAD 70 > 12 and SINGER 100 > 14; s88level had heard its intro)
+                Json lv = st->song();
+                double shortfall = 0;
+                for (int t = 0; t < nt; ++t) {
+                    if (meas[size_t(t)] < -60) continue;
+                    const double up = (A + off(est.tracks[size_t(t)].role)) - meas[size_t(t)], room = 20 * std::log10(100 / std::max(1.0, double(song.tracks[size_t(t)].level)));
+                    shortfall = std::max(shortfall, up - room);
+                }
+                for (int t = 0; t < nt; ++t) {
+                    if (meas[size_t(t)] < -60 || !est.tracks[size_t(t)].sounds) continue;
+                    const double d = meas[size_t(t)] - (A - std::max(0.0, shortfall) + off(est.tracks[size_t(t)].role));
+                    lv.find("tracks")->at(size_t(t)).set("level", std::clamp(double(song.tracks[size_t(t)].level) * std::pow(10.0, -d / 20), 0.0, 100.0));
+                }
+                auto s2 = fresh();
+                s2->setSong(lv);
+                const Json r2 = run(*s2, o);
+                double mv = 0;
+                std::string who;
+                for (const auto& t : r2["report"]["tracks"].items()) if (std::fabs(t["moved"].num(0)) > mv) { mv = std::fabs(t["moved"].num(0)); who = t["name"].str(""); }
+                ++levelled; levelledOk += mv <= 2.0; levelledAll += mv <= 3.0;
+                if (mv > worstLevelled) { worstLevelled = mv; worstLevelledName = f + " " + who; }
+                std::printf("     %-22s levelled by the leveller's rule: SMART MIX's largest move %.1f dB (%s)\n", f.c_str(), mv, who.c_str());
             }
             worstM = std::max(worstM, std::fabs(est.masterDb - master));
             std::printf("     %-22s master: measured %6.1f, estimated %6.1f (%+.1f)\n", f.c_str(), master, est.masterDb, est.masterDb - master);
@@ -146,8 +195,10 @@ int main() {
             }
         }
         std::printf("     the tracks: %d; %.2f LU rms; %d within 2 LU, %d within 2.5; the worst %.1f (%s)\n", n, std::sqrt(sq / std::max(1, n)), in2, in25, worst, worstName.c_str());
-        check(n > 50 && in25 >= int(0.75 * n), "the tracks' loudness estimated: " + std::to_string(in25) + " of " + std::to_string(n) + " within 2.5 LU of the engine's (75% at least)");
-        check(worstM <= 2, "the masters' loudness estimated within 2 LU (the worst " + std::to_string(worstM) + ")");
+        check(n > 50 && in2 >= int(0.85 * n), "the tracks' loudness estimated: " + std::to_string(in2) + " of " + std::to_string(n) + " within 2 LU of the engine's (85% at least; the corpus, build/s88smartcal: 93%)");
+        // (the worst: euclid's LOG DRUM, a sampled log drum the model has 3.5 LU under the engine there)
+        check(levelledAll == levelled && levelledOk >= int(0.9 * levelled), "a song levelled by the leveller's rule: SMART MIX moves no fader more than 2 dB in " + std::to_string(levelledOk) + " of " + std::to_string(levelled) + " (90% at least), none more than 3 (the worst " + std::to_string(worstLevelled) + " dB, " + worstLevelledName + ")");
+        check(worstM <= 2.5, "the masters' loudness estimated within 2.5 LU (the worst " + std::to_string(worstM) + "; a chant's section: the master's glue, tape and echo on a lone voice)");
         check(agree >= int(0.7 * agreeN) && agree25 >= int(0.8 * agreeN), "SMART MIX's moves against the leveller's rule on the measured loudness: " + std::to_string(agree) + " of " + std::to_string(agreeN) + " within 1.5 dB (70% at least), " + std::to_string(agree25) + " within 2.5 (80%)");
     }
 

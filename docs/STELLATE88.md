@@ -1301,9 +1301,7 @@ milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
   white through its pos) through the filter's response (mode, cut keytracked, opened by the mod envelope where it is in
   the note: an acid sweep, a riser's high-pass) and BS.1770's K-weighting; a sample zone's own K-weighted loudest 400 ms
   (`Sample::loudDb`, worked out once when the library loads); the compensation, patch.level, patch.gain. Its
-  constants (a carrier kind's, a drum model's) are fitted against the engine by `build/s88smartfit` (tools/
-  smartmix_fit.cpp, which renders; SMART MIX does not) into SmartMixFit.h: the 336 presets and pads within 3.4 LU
-  rms, 225 within 2 LU (the drum pads and the distorted guitars are the worst).
+  constants are calibrated against the engine offline (17.2), and each factory sound has its own measured trim.
 - **The notes:** each section as its scene plays it (`renderPattern`: mangles, velocity lanes, follow), each note's
   energy (velocity through each carrier's sensitivity, its envelope integrated over its length and release, MONO cut
   at the next note, its register), drums per pad hit and accent, LEVEL and CUTOFF lanes, mute; a bin a beat.
@@ -1328,6 +1326,75 @@ milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
 - Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
   bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
   its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).
+
+### 17.2 SMART MIX calibrated (2026-12-06)
+
+The MORE LIKE engineer found SMART MIX's estimate off in dense band sections. On GREGORIAN > TECHNO journeys it had the
+schola 8-10 LU too quiet and the 909 drums 5-7 LU too loud, and it took no account of LEVEL lanes. It is still analytic
+and instant (no rendering when it runs). It is calibrated offline against a corpus:
+
+- **The corpus** (`node tools/smartcal_corpus.js DIR`), 336 songs and 1271 tracks:
+  - 212 BAND builds (106 genres, the chants among them, two seeds each);
+  - the 11 demo songs;
+  - 32 MORE LIKE moves;
+  - 4 JOURNEYs and their 48 sections, each cut to a song as B.journeyMix cuts it;
+  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and BAND builds with a swell and an
+    accent lane).
+- **The tool** (`build/s88smartcal DIR [--write]`):
+  - Renders each song (60 s; a section whole). Each track's integrated loudness at its strip and the master's are
+    measured against the estimate and reported by kind of sound, density, insert, role and lanes (the renders kept
+    in DIR/measured.txt).
+  - `--write` holds every factory sound alone (patches at C1, C2, C3 and C4; kit pads at their notes) and fits the
+    model's constants on those (SmartMixFit.h). The residue becomes each sound's trim, keyed by name and structure
+    (SmartMixPresets.h; an edited sound whose structure changes falls back to the model).
+  - It then fits the song-level constants on half the corpus and adjusts each sound's trim by how songs play it, drawn
+    toward zero when it appears in few songs. The other half is the check.
+- **What was wrong in the model, and is now modeled:**
+  - Inserts came before the arbiter's trim (patch.gain and the compensation), so a DRIVE saw the wrong level.
+  - A DRIVE's and a CRUSHER's clipper met a peaky track too late (now the crest of a kit or a patch, and a curve). Their
+    tone low-pass was missing (a hat through a 9.6 kHz tone, by `Sample::rmsHz` and the drum models' energy).
+  - A CRUSHER's drive was missing.
+  - COMPRESSOR and TRANSIENT were not modeled at all.
+  - A short sample's figure counted its silence twice.
+  - The kit's pads were measured at the wrong pads (a kit plays note mod 8; the fitter struck 36 + p).
+  - Choke groups and retriggers were ignored. A closed hat cuts the open hat, and hits on one step play the higher pad
+    first, so the lower one rings on.
+  - LEVEL lanes are now step by step and time-weighted. They hold their last value, and a pattern without one gives the
+    fader back.
+  - Each kind of sound in a song against the same sound held alone (keys' chords, a singer's words).
+
+| Corpus: tracks within 2 LU of the engine | before | after |
+|---|---|---|
+| all (1189 tracks, before the lane songs) | 71.8% (rms 2.19) | 93.6% (rms 1.18; 1271 tracks) |
+| the half not fitted on | (none) | 94.4% |
+| VOICE choirs (the schola) | 38% (mean -1.9) | 93% (mean 0.0) |
+| 909 kits | 28% (mean +4.8) | 92% (mean +0.7) |
+| SAMPLE | 71% | 94% |
+| DRIVE insert | 67% | 96% |
+| CRUSHER insert | 35% | 87% |
+| journey sections | 55% | 87% |
+| LEVEL/VELOCITY lanes | (none) | 94% |
+| the masters | (not fitted) | 93.5% (rms 1.0) |
+
+- **GREGORIAN > TECHNO, section by section:** the schola is within 1.9 LU and the 909 drums within 0.7 (section 7, hats
+  only: -30.2 against -30.8, from +7.7).
+- **The slowest estimate:** 14 ms.
+- **What is left:** a noise riser (+5); a lone voice's section's master (the master bus's glue, tape and echo, up to
+  2.1 LU); euclid's sampled LOG DRUM, 3.5 LU under the engine.
+- **LEVEL lanes in SMART MIX:** where a track's lanes hold, the strip's level is the lane's value, so SMART MIX moves
+  the track's LEVEL lanes with its fader by the same amount (ops on their values, at most 127). The report gives
+  `levelNow` and `levelWant`: what the track plays at, lanes included, before and after. B.journeyMix reads `levelWant`,
+  so a second pass starts from the first one's lanes.
+- **RIVER** (the screen engineer: SMART MIX moved LEAD 70 > 12 and SINGER 100 > 14). The estimate agrees with the
+  render (each track within 2 LU). The leveller had judged RIVER on its first 16 bars (RIVER has no loop), where the
+  singer has hardly begun (-37 LUFS; over the song, -19). `s88level songs` now hears a song as SONG mode plays it (its
+  sections, up to 240 s). On the same window it agrees with SMART MIX: SINGER +15.4 LU over its role (SMART MIX
+  -14.9 dB), LEAD +13.8 (-14.2), GATE PAD +17.3 (-16.6). RIVER's levels in ui/songs are still the ones from its intro;
+  re-levelling the demos (`s88level songs --write`, then `node tools/make_songs.js`) is Paul's call.
+- **The regression** (`s88smartmix`): every demo song and every section of the GREGORIAN > TECHNO journey
+  (tests/fixtures) is levelled by the leveller's rule on its rendered loudness, then given to SMART MIX. It moves no
+  fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
+  DRUM at 3.0.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 

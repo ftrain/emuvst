@@ -259,10 +259,14 @@ written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
 ### SMART MIX
 
 `smartMix(opts)` (src/stellate88/SmartMix.h, ui/bridge.js) balances a song from
-its model alone: no audio is rendered. Its constants are fitted against the
-engine by `build/s88smartfit [ui] [--write]` (S88_FITCACHE=file keeps the
-measurements between runs) into `src/stellate88/SmartMixFit.h`; run it after a
-change to the voice, the presets or the songs. `s88smartmix` tests it.
+its model alone: no audio is rendered. It is calibrated against the engine
+offline: `node tools/smartcal_corpus.js DIR` makes a corpus (BAND builds, the
+demo songs, MORE LIKE moves, JOURNEYs and their sections, songs with LEVEL and
+VELOCITY lanes), `build/s88smartcal DIR` measures it against the estimate (by
+kind of sound, density, insert, role; the renders are kept in DIR), and
+`--write` fits `src/stellate88/SmartMixFit.h` and each factory sound's trim in
+`SmartMixPresets.h`. Run it after a change to the voice, the presets or the
+inserts. `s88smartmix` tests it.
 
 ### Levels
 

@@ -2085,7 +2085,10 @@ B.journeyMix = async (song0, call) => {
     let r = null;
     try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined); } catch (e) { r = null; }
     const lv = levelOf(r && r.ops), sc = scene(sec);
-    want[si] = song.tracks.map((tr, t) => sc && sc.pats && sc.pats[t] >= 0 ? (lv.has(t) ? lv.get(t) : tr.level) : null);
+    // what each track should play at in the section: SMART MIX's report says it (levelWant: from what it plays at now,
+    // its LEVEL lanes included, so a second pass starts from the first's lanes); without a report, its fader's op
+    const rep = new Map(((r && r.report && r.report.tracks) || []).filter(x => x.levelWant != null).map(x => [x.t, x.levelWant]));
+    want[si] = song.tracks.map((tr, t) => sc && sc.pats && sc.pats[t] >= 0 ? (rep.has(t) ? rep.get(t) : lv.has(t) ? lv.get(t) : tr.level) : null);
     const gn = gainOf(r && r.ops);
     gains.push([gn == null ? ((song.mix && song.mix.gain) || 0) : gn, sec.bars * (sec.repeat || 1)]);
     bar += sec.bars * (sec.repeat || 1);
