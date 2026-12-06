@@ -58,7 +58,7 @@ const hex = n => (n < 16 ? '0' : '') + n.toString(16).toUpperCase();
 // the settings' ranges on the screen (the song's may be wider): [min, max, default]
 const DRV_RANGE = { rate: [0, 4, 0], sync: [1, 24, 6], speed: [25, 400, 100], digi: [0, 1, 0], 'vib.depth': [0, 400, 0], 'vib.speed': [2, 64, 8], 'vib.delay': [0, 255, 0],
   porta: [0, 400, 0], hr: [0, 3, 0], chord: [0, 8, 0] };
-const DRV_KEYS = { rate: 'How fast it ticks: 50 or 60 a second, twice or four times that, or with the tempo',
+const DRV_KEYS = { rate: 'Ticks a second: 50, 60, twice or four times 50, or with the tempo',
   sync: 'With SYNC: ticks a sixteenth note', speed: 'Every tick faster or slower, in percent', digi: 'The 4 bit digi trick: sixteen levels, about 8 kHz',
   'vib.depth': 'Vibrato depth, in cents each way', 'vib.speed': 'Vibrato speed: ticks a cycle', 'vib.delay': 'Ticks before the vibrato starts',
   porta: 'Portamento: cents a tick, in a straight line', hr: 'Hard restart: the note before lets go this many ticks early', chord: 'Notes struck together share one voice and cycle, ticks a note' };
