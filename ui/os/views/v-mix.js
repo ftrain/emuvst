@@ -337,7 +337,7 @@ function dragGhost() {
   const tg = dropAt(K.mouse.x, K.mouse.y);
   if (tg) { const k = tg.t - geo.first, n = V.inserts(M.song.tracks[tg.t]).length, same = tg.t === d.ins.t && !K.mouse.alt, ok = same || n < 3, slot = same ? clamp(tg.slot, 0, n - 1) : Math.min(tg.slot, n);
     G.frame(geo.x0 + k * STRIP + 1, geo.y0 + slot * 17 - 1, STRIP - 5, 17, ok ? 'amber' : 'rec', 2); }
-  const gx = K.mouse.x - 20, gy = K.mouse.y - 7;
+  const gx = K.mouse.x + 14, gy = K.mouse.y + 12; // (beside the hand, not under it)
   G.alpha(0.85); G.fill(gx, gy, 41, 15, COL[it.type] || 'g8'); G.alpha(1); G.frame(gx, gy, 41, 15, 'white');
   K.elide('mx.ghost', gx + 3, gy + 8, 36, (K.mouse.alt ? '+ ' : '') + (SHORT[it.type] || it.type), 'ink', 'small');
 }
