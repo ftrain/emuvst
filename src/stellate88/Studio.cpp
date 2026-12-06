@@ -32,11 +32,63 @@ void Studio::publish() {
     if (!doc.isObject()) return;
     auto s = std::make_unique<Snapshot>();
     s->song = songFromJson(doc);
+    last = std::make_unique<Song>(s->song);
     s->bank = bnk;
     resolveTables(s->song, s->bank.tables.get());
     resolveSamples(s->song, s->bank);
     eng->setSnapshot(std::move(s));
     eng->collectGarbage();
+}
+
+bool Studio::setValues(const Json& edits) {
+    if (!doc.isObject() || !edits.isArray()) return false;
+    // every path first: there, a value where a value is (no new keys, no new array items)
+    std::vector<Json*> at;
+    std::vector<int> tracks;
+    bool patchOnly = true;
+    for (const Json& e : edits.items()) {
+        const Json& path = e[size_t(0)];
+        if (!path.isArray() || path.size() == 0 || e.size() < 2) return false;
+        Json* j = &doc;
+        for (const Json& k : path.items()) {
+            if (k.isString() && j->isObject()) j = j->find(k.str());
+            else if (k.isNumber() && j->isArray() && k.num(-1) >= 0 && size_t(k.num(-1)) < j->size()) j = &j->at(size_t(k.num(0)));
+            else j = nullptr;
+            if (j == nullptr) return false;
+        }
+        if (j->isObject() || j->isArray()) return false;
+        at.push_back(j);
+        const bool inPatch = path.size() >= 4 && path[size_t(0)].str("") == "tracks" && path[size_t(1)].isNumber() &&
+                             (path[size_t(2)].str("") == "patch" || path[size_t(2)].str("") == "kit");
+        if (!inPatch) patchOnly = false;
+        else if (std::find(tracks.begin(), tracks.end(), path[size_t(1)].integer(-1)) == tracks.end()) tracks.push_back(path[size_t(1)].integer(-1));
+    }
+    if (!patchOnly || last == nullptr) { // the whole song again, as setSong
+        Json before = doc;
+        for (size_t k = 0; k < at.size(); ++k) *at[k] = edits[k][size_t(1)];
+        Json edited = std::move(doc);
+        doc = std::move(before); // (setSong compares the host parameters with the song before)
+        return setSong(std::move(edited));
+    }
+    for (size_t k = 0; k < at.size(); ++k) *at[k] = edits[k][size_t(1)];
+    Song s = *last;
+    if (!patchesFromJson(s, doc, tracks)) { publish(); return true; }
+    if (onParamFromSong) // the host parameters a patch holds (CUTOFF, RES, DRIVE, ENV, AGE)
+        for (int t : tracks)
+            for (int k = 0; k < TP_COUNT; ++k) {
+                const int i = t * TP_COUNT + k;
+                const float v = paramFromSong(s, i);
+                if (std::fabs(v - paramFromSong(*last, i)) > 1e-4f) onParamFromSong(i, v);
+            }
+    *last = s;
+    auto snap = std::make_unique<Snapshot>();
+    snap->song = std::move(s);
+    snap->bank = bnk;
+    resolveTables(snap->song, snap->bank.tables.get());
+    resolveSamples(snap->song, snap->bank);
+    eng->setSnapshot(std::move(snap));
+    eng->collectGarbage();
+    return true;
 }
 
 bool Studio::setSong(const std::string& json) {

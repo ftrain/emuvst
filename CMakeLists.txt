@@ -122,6 +122,11 @@ add_executable(s88round3 tests/s88round3.cpp)
 target_link_libraries(s88round3 PRIVATE s88_engine)
 target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# A TABLE operator moved by a slider, a lane, an LFO or the automorph: no steps (the period-difference measure)
+add_executable(s88tablesmooth tests/s88tablesmooth.cpp)
+target_link_libraries(s88tablesmooth PRIVATE s88_engine)
+add_test(NAME s88tablesmooth COMMAND s88tablesmooth WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
 # MXA-88 strip EQ: the response against the analytic curve, flat is untouched, no zipper, lanes and perform
 add_executable(s88eq tests/s88eq.cpp)
 target_link_libraries(s88eq PRIVATE s88_engine)

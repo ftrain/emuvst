@@ -72,6 +72,12 @@ struct OpState {
     float mp[3] = {};
     double mt = 0;
     float tpos[3] = {};
+    // TABLE, moving: the operator's own point (its X Y Z and a lane) glided over ~15 ms (two lags) (a slider or a lane steps; the
+    // glide takes the step out), and where the last control block left the read (lattice units, its mip level), so a
+    // block reads from there to its own point sample by sample
+    float tbase[3] = {}, tmid[3] = {}, tpt[3] = {};
+    int tmip = 0;
+    bool tOn = false;
     PluckState pl;
     DrumState dr;
     isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice

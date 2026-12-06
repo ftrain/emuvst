@@ -267,6 +267,9 @@ struct Song {
 
 // Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.
 Song songFromJson(const Json& j);
+// an edit to tracks' patches (or kits) alone: those tracks of s read again from the (version 3) document, as songFromJson
+// reads them. False when it cannot (an older song, a track's mode changed): read the whole song then
+bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks);
 // A song of version 1 or 2 as version 3 (the same JSON, moved): clips cut into sections and scenes, prog into progs (a
 // lift as a lifted sequence), the track's mangles onto each pattern, the single lane into lanes, the single insert into
 // inserts, version 1's patches and echoes. A version 3 song comes back as it is.
