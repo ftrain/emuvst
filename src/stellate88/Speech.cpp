@@ -113,12 +113,19 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     }
     static const float spread[maxSingers] = { 0, 0.6f, -0.55f, 0.95f }, tract[maxSingers] = { 1, 0.95f, 1.05f, 0.92f };
     static const float onset[maxSingers] = { 0, 14, 27, 41 }, vrate[maxSingers] = { 5.3f, 4.9f, 5.7f, 5.1f };
+    // the singers' detune is centred on the note: the spread's mean over the singers singing is taken off. It was not:
+    // two singers sat 0.30 x detune sharp (+3.6 cents at the default 12), four 0.25 x (+3.0), three +0.2; a choir
+    // against a single voice, an organ or the reverb's tail of the note before sounded a little off (Paul: "the speech
+    // synthesis pitch is slightly off ... hard to pin down"). The spread itself is as it was.
+    float mid = 0;
+    for (int i = 0; i < n; ++i) mid += spread[i];
+    mid /= float(n);
     for (int i = 0; i < maxSingers; ++i) {
         Singer& g = sg[i];
         const Singer keep = g;
         g = Singer();
         g.semis = float(iv[i]);
-        g.cents = n > 1 ? su.detune * spread[i] : 0;
+        g.cents = n > 1 ? su.detune * (spread[i] - mid) : 0;
         // a singer an octave down has a longer tract, one up a shorter
         g.scale = ti.scale * su.size / 100 * (n > 1 ? tract[i] : 1) * (iv[i] < 0 ? 0.94f : iv[i] > 7 ? 1.06f : 1);
         g.vibRate = vrate[i];

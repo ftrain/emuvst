@@ -63,7 +63,8 @@ void Master::reset() {
     dw = qw = bw = 0;
     relG = 1;
     limGr = 0;
-    tpHold = 0; tpHoldN = 0;
+    tpHold = 0; tpHoldN = 0; tpBin = 0;
+    for (float& x : tpBins) x = 0;
     kShelf.reset(); kHp.reset();
     kE = 0; kN = 0;
     for (auto& h : hops) h = 0;
@@ -254,7 +255,7 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
             const float* w = h + ohw + 1;
             tp = std::max(tp, std::fabs(in[c]));
             // the output's interpolated peaks, where they could beat the loudest so far (a meter, not the limiter)
-            if (std::max(std::fabs(w[TP_HALF - 1]), std::fabs(w[TP_HALF])) * 1.4f > std::max(tp, tpHold))
+            if (std::max(std::fabs(w[TP_HALF - 1]), std::fabs(w[TP_HALF])) * 1.4f > std::max(tp, tpBins[tpBin]))
                 tp = std::max(tp, interPeak(w));
             const double k = kHp.run(kShelf.run(in[c], c), c);
             e += k * k;
@@ -285,8 +286,10 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
             }
         }
     }
-    if (tp >= tpHold) { tpHold = tp; tpHoldN = int(sr * 3); }
-    else if ((tpHoldN -= n) <= 0) tpHold *= std::pow(0.5f, float(n) / float(sr * 0.5));
+    tpBins[tpBin] = std::max(tpBins[tpBin], tp);
+    if ((tpHoldN += n) >= int(sr * 0.1)) { tpHoldN = 0; tpBin = (tpBin + 1) % 30; tpBins[tpBin] = 0; }
+    tpHold = 0;
+    for (float x : tpBins) tpHold = std::max(tpHold, x);
     st.truePeak = tpHold > 1e-9f ? 20 * std::log10(tpHold) : -100.f;
     // nothing denormal leaves the master (the filters' tails die away into the smallest floats otherwise)
     for (int i = 0; i < n; ++i) { if (std::fabs(L[i]) < 1e-25f) L[i] = 0; if (std::fabs(R[i]) < 1e-25f) R[i] = 0; }
