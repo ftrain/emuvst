@@ -8,6 +8,7 @@ band-jazz.json	f9e927e2a0d504d4
 chant-beat.json	be570f3e045e3f7e
 choir.json	103077ebc4875122
 euclid.json	2500a7a58c3f91bb
+fifty-hertz.json	228e62cdb7145d86
 init.json	25b412286cb3b383
 river.json	3ed3e673a309259d
 trance-gate.json	4da63e9349d842fb
