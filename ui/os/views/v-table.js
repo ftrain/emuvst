@@ -11,7 +11,8 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const rnd = (r, n) => Math.floor(r() * n);
 const clamp = K.clamp;
-V.add({ key: 'table', name: 'TABLE', icon: 'pTable', tip: 'Wavetables in 3D: draw them, turn the cube, aim the automorph', draw });
+// (no tab: TABLE opens from a TABLE operator on SOUND, or a track's cube on ARRANGE; SOUND is its parent, back is Esc)
+V.add({ key: 'table', name: 'TABLE', icon: 'pTable', parent: 'sound', tip: 'Wavetables in 3D: draw them, turn the cube, aim the automorph', draw });
 const TOOLS = [{ icon: 'smooth16', tip: 'Smooth brush: draws and softens' }, { icon: 'step16', tip: 'Steps: sixteen flat steps, a stepped wave' }, { icon: 'pencil16', tip: 'Pencil: exactly where you draw' }];
 const SHAPES = { SINE: i => Math.sin(i / 256 * 2 * Math.PI), SAW: i => 1 - i / 128, SQUARE: i => i < 128 ? 1 : -1, TRIANGLE: i => i < 64 ? i / 64 : i < 192 ? 2 - i / 64 : i / 64 - 4, NOISE: () => Math.random() * 2 - 1 };
 const VIEWS = [{ label: 'DRAW', icon: 'pencil16', tip: 'Draw a frame with the mouse, or build it from harmonics' }, { label: '3D', icon: 'waterfall16', tip: 'The set as a waterfall: every frame, the waves in between, and the live one moving' }, { label: 'CUBE', icon: 'cube16', tip: 'The set as a cube of frames, X Y and Z: drag to turn it' }];
@@ -180,7 +181,7 @@ C.defs('table', [
       writeFrame(set, T.frame, out); } },
   { id: 'table.frame', label: 'A FRAME', icon: 'oTABLE', when: (c, a) => a.f >= 0 && a.f < curSet().frames.length, tip: 'Click a frame to select it; right-click for MORPH TO HERE', gen: fArgs, run: (c, a) => { T.frame = a.f; } },
   { id: 'table.page', label: 'MORE FRAMES', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const per = a.per || 16, pages = Math.ceil(curSet().frames.length / per); return T.page + a.d >= 0 && T.page + a.d < pages; }, tip: (c, a) => a.d < 0 ? 'Earlier frames' : 'Later frames', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1, per: 16 }), run: (c, a) => { T.page += a.d; T.frame = T.page * (a.per || 16); } },
-  { id: 'table.addFrame', label: 'ADD A FRAME', icon: 'plus', when: () => userSet() && curSet().frames.length < 8, tip: 'Add a frame: a copy of the last', gen: () => ({}), run: () => { const set = curSet(); T.frame = set.frames.length; return frameOps(set, a => { a.push(a[a.length - 1]); }); } },
+  { id: 'table.addFrame', label: 'ADD A FRAME', icon: 'plus', needs: c => userSet() && curSet().frames.length < 8 ? null : ['table.new', {}], when: () => userSet() && curSet().frames.length < 8, tip: 'Add a frame: a copy of the last', gen: () => ({}), run: () => { const set = curSet(); T.frame = set.frames.length; return frameOps(set, a => { a.push(a[a.length - 1]); }); } },
   { id: 'table.dupFrame', label: 'DUPLICATE THE FRAME', icon: 'dup', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length < 8, tip: 'Duplicate this frame after itself (a cube keeps its shape)', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { a.splice(k + 1, 0, a[k]); }); } },
   { id: 'table.delFrame', label: 'DELETE THE FRAME', icon: 'trash', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length > 1, tip: 'Delete this frame (a cube keeps its shape)', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = Math.max(0, k - 1); return frameOps(set, a => { a.splice(k, 1); }); } },
   { id: 'table.moveFrame', label: 'MOVE THE FRAME LATER', icon: 'right', when: () => !isCube(dimsOf(curSet())) && T.frame < curSet().frames.length - 1, tip: 'Move this frame one later', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { [a[k], a[k + 1]] = [a[k + 1], a[k]]; }); } },
@@ -200,8 +201,10 @@ C.defs('table', [
   { id: 'table.morphTo', label: 'MORPH TO HERE', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'The operator morphs from where it is to this frame', gen: fArgs, run: (c, a) => { T.fresh = !T.aim; aimAt(a.f); } },
   { id: 'table.playFrom', label: 'PLAY FROM HERE', icon: 'play', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: "Set the operator's position to this frame", gen: fArgs,
     run: (c, a) => { const d = dimsOf(curSet()), [i, j, k] = fCoord(d, a.f), P = opPath(); return [O.set(P.concat('pos'), Math.round(i / Math.max(1, d[0] - 1) * 127)), O.set(P.concat('posY'), Math.round(j / Math.max(1, d[1] - 1) * 127)), O.set(P.concat('posZ'), Math.round(k / Math.max(1, d[2] - 1) * 127))]; } },
-  { id: 'table.aim', label: 'AIM', icon: 'bullseye16', on: () => !!T.aim, keys: ['esc'], keyArgs: () => ({ off: true }), when: (c, a) => !a.off || T.aim, tip: () => T.aim ? 'Click frames in the strip, the waterfall or the cube; click here or press Escape when done' : 'Aim the automorph: the pointer becomes a bullseye; click the frames to morph through', gen: () => ({}),
+  { id: 'table.aim', label: 'AIM', icon: 'bullseye16', on: () => !!T.aim, when: (c, a) => !a.off || T.aim, tip: () => T.aim ? 'Click frames in the strip, the waterfall or the cube; click here or press Escape when done' : 'Aim the automorph: the pointer becomes a bullseye; click the frames to morph through', gen: () => ({}),
     run: (c, a) => { const m = morphOf(); T.aim = a.off ? false : !T.aim; T.fresh = T.aim && !(m && m.on && m.stages.length); if (!T.aim) K.say('Automorph: done aiming'); } },
+  { id: 'table.back', label: 'BACK TO SOUND', short: 'SOUND', icon: 'left', keys: ['esc'], tip: () => T.aim ? 'Stop aiming (Esc again: back to SOUND)' : 'Back to SOUND, where this operator is (Esc)', gen: () => ({}),
+    run: () => { if (T.aim) { T.aim = false; K.say('Automorph: done aiming'); return; } V.go('sound'); } },
   { id: 'table.aimAt', label: 'MORPH TO A FRAME', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Click a frame: morph to it (the last one again takes it back)', gen: fArgs, run: (c, a) => { aimAt(a.f); } },
   { id: 'morph.on', label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => !!(morphOf() || {}).on, tip: 'Automorph on or off: it starts again at each note', gen: () => ({}), run: () => [O.set(morphPath().concat('on'), morphOf().on ? 0 : 1)] },
   { id: 'morph.loop', label: 'AT THE END', noIcon: 'a choice', when: () => !!morphOf(), tip: 'At the end: stop there (ONCE), start again (LOOP), or go back and forth', gen: (c, r) => ({ value: rnd(r, 3) }), run: (c, a) => [O.set(morphPath().concat('loop'), clamp(a.value | 0, 0, 2))] },
@@ -236,7 +239,8 @@ function draw(r) {
   const d = dimsOf(set), op = curOp(), useOk = isTableOp(op), plays = useOk && op.table === set.name;
   const c = V.header(r, 'TABLE', 'pTable');
   const hy = r.y + 4;
-  K.pick('tb.set', r.x + 130, hy, 190, 18, { cmd: 'table.set', label: 'SET', lc: 'g11', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => T.set, set: v => C.exec('table.set', { value: v }), tip: C.tipOf('table.set') });
+  K.button('tb.back', r.x + 112, hy, 18, 18, { cmd: 'table.back', label: '', icon: 'left', tip: C.tipOf('table.back') });
+  K.pick('tb.set', r.x + 134, hy, 186, 18, { cmd: 'table.set', label: 'SET', lc: 'g11', opts: all.map(x => ({ label: x.name, icon: x.rom ? 'oTABLE' : 'pencil' })), get: () => T.set, set: v => C.exec('table.set', { value: v }), tip: C.tipOf('table.set') });
   K.button('tb.new', r.x + 326, hy, 26, 18, { cmd: 'table.new', label: '' });
   K.button('tb.copy', r.x + 356, hy, 26, 18, { cmd: 'table.copy', label: '' });
   if (!set.rom) {

@@ -52,6 +52,21 @@ C.defs('arrange', [
   { id: 'scene.color', label: 'ANOTHER COLOUR', icon: 'fill', when: (c, a) => !!c.s.scenes[a.i], tip: 'The scene in the next colour', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null,
     run: (c, a) => { const cols = G.TRACK, now = cols.indexOf(c.s.scenes[a.i].color); return [O.set(['scenes', a.i, 'color'], cols[(now + 1 + cols.length) % cols.length])]; } },
   { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Right-click a section: launch it, rename or colour its scene, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  // NEW NOTES: an empty pattern for this track, as long as the section, placed in it, and NOTES open on it to write
+  { id: 'cell.newNotes', label: 'NEW NOTES', icon: 'newnotes', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].patterns.length < 64,
+    tip: (c, a) => 'A new empty pattern for ' + (c.s.tracks[a.t] || c.tr).name + ', as long as this section, played here' + (a.alone ? ' alone' : '') + '; NOTES opens on it to draw',
+    gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { t: rnd(r, c.s.tracks.length), alone: r() < 0.3 }) : null; },
+    run: (c, a) => {
+      const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
+      // its name: the scene's (a CHORUS gets a CHORUS) if free, else the next letter
+      let name = String(sc.name || '').replace(/[^A-Z0-9 ]/gi, '').trim().toUpperCase().slice(0, 12);
+      if (!name || names.has(name) || /^PART [A-Z]$/.test(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
+      const spb = [8, 16, 32, 12, 24][tr.div | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
+      const ops = [O.insert(['tracks', a.t, 'patterns'], pi, M.newPattern(name, len))].concat(E.setCell(c.s, a.k, a.t, pi, !!a.alone), [O.set(['tracks', a.t, 'cur'], pi)]);
+      V.selectTrack(a.t); U.roll.tool = 0; U.roll.sel = []; U.roll.lane = -1; U.arrange.at = a.k; V.go('notes');
+      K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (64 at most: it loops)' : '') + '. Draw them');
+      return ops;
+    } },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'The pattern this track plays in this section (option: a new scene for it alone)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
 ]);
 
@@ -203,7 +218,7 @@ function draw(r) {
     tip: 'Click where a track meets a section to choose its pattern there (the scene changes, so its ghosts do too); option-click for this section alone. Left and right scroll the song',
     click: (mx, my) => {
       const k = secAt(mx), ti = rowAt(my); if (k < 0) return;
-      const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })));
+      const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })));
       C.exec('section.select', { k }); V.selectTrack(ti);
       C.exec('menu.cell', { open: () => K.openMenu('song.cellmenu', mx, my + 4, 140, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), 1, 'cell.set') });
     },

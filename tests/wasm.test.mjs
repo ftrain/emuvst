@@ -177,6 +177,10 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   check(Math.abs(four.vals[3] - 127) < 0.01, 'and there after 4 bars');
   check(Math.abs(jump.vals[0] - 127) < 0.01, 'JUMP: there at once');
   check(one.vals[0] < 127 && Math.abs(one.vals[1] - 127) < 0.01, '1 BAR: on its way at half a bar, there after one');
+  const eight = await at('8 BARS', [4, 7.75, 8.3]), half = await at('1/2', [0.25, 0.6]);
+  console.log(`     8 BARS: ${eight.vals.map(v => v.toFixed(1)).join(', ')} at 4, 7 3/4, 8.3 bars; 1/2: ${half.vals.map(v => v.toFixed(1)).join(', ')} at 1/4, 0.6 bars`);
+  check(eight.vals[0] < 127 && eight.vals[1] < 127 && Math.abs(eight.vals[2] - 127) < 0.01, 'an 8 BARS move is on its way after 4 and 7 3/4 bars, there after 8 (REMIX\'s lengths for a fader)');
+  check(half.vals[0] < 127 && Math.abs(half.vals[1] - 127) < 0.01, '1/2: there after half a bar');
 }
 
 console.log(failures ? 'WASM TEST FAILED' : 'WASM TEST PASSED');

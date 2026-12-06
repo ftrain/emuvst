@@ -152,6 +152,12 @@ function frontPanel() {
   f.take(2);
   K.button('t.undo', f.take(26), y, 26, h, { cmd: 'edit.undo', label: '' });
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
+  // the master volume, always in reach, and the output beside it
+  f.take(4); const mw = W - 6 - 12 - f.x;
+  if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
+    const mx = W - 6 - 8, m = Math.min(1, (M.masterMeter || 0) * 1.3), n = 8; G.fill(mx, y, 8, h, 'well');
+    for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
+    K.region(mx, y, 8, h, { id: 't.meter', tip: 'The output, now' }); }
 }
 V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }];
 
@@ -166,9 +172,11 @@ function tabRow() {
   K.menuButton('t.files', 142, y, 24, bh, { cmd: 'menu.song', label: '', menuW: 190, items: () => V.songMenu() });
   // the tabs: the selected one is the page's own colour and runs down into it
   let x = CR.x - 4;
-  const room = CR.x + CR.w + 4 - x, need = V.pages.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / V.pages.length));
-  V.pages.forEach((p, i) => {
-    const w = need[i] + pad, on = U.page === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
+  // (a page without a tab, TABLE, is reached from what opens it; its parent's tab is lit while it shows)
+  const tabs = V.pages.filter(p => !p.parent), here = V.tabOn = (V.page(U.page) || {}).parent || U.page;
+  const room = CR.x + CR.w + 4 - x, need = tabs.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / tabs.length));
+  tabs.forEach((p, i) => {
+    const w = need[i] + pad, on = here === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
     if (on) {
       const col = V.headerCol || 'g2';
       G.fill(x, ty, w - 1, ROW2 + 4 - ty, col); G.fill(x, ty, w - 1, 1, 'white'); G.fill(x, ty, 1, ROW2 + 4 - ty, 'white'); G.fill(x + w - 2, ty, 1, ROW2 + 4 - ty, 'black');
@@ -327,7 +335,7 @@ let lastFrame = 0;
 V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
-  K.hits = [];
+  K.hits = []; K.panels = [];
   if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
@@ -347,7 +355,7 @@ function draw() {
     G.clip(PR.x, PR.y, PR.w, PR.h);
     const h0 = K.hits.length;
     K.legacyPage = LEGACY[page.key] ? page.key : null;
-    try { page.draw(PR); } finally { K.legacyPage = null; }
+    try { page.draw(PR); } finally { K.legacyPage = null; K.panels.push({ stop: true, at: K.hits.length }); } // (the page's panels end here)
     for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < PR.x - 1 || h.y < PR.y - 1 || h.x + h.w > PR.x + PR.w + 1 || h.y + h.h > PR.y + PR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: PR.x + PR.w }); }
     G.unclip();
   } catch (err) { G.unclip && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + err.message, 'rec'); V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }

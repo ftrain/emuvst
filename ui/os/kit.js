@@ -75,6 +75,20 @@ K.overlapCheck = () => {
 K.destHook = null;
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
+// the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
+// control drawn in a panel (after it, before the next) stays inside it: a row of buttons that runs past its panel's
+// edge is found here. K.boundsCheck() returns them, as "id: why".
+K.bounds = new Set();
+K.boundsCheck = () => {
+  const E = 1, acts = h => h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move || h.choose;
+  for (const h of K.hits) if (acts(h) && (h.x < -E || h.y < -E || h.x + h.w > G.W + E || h.y + h.h > G.H + E)) K.bounds.add(h.id + ': off the screen (' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')');
+  K.panels.forEach((p, i) => { if (p.stop) return;
+    const end = i + 1 < K.panels.length ? K.panels[i + 1].at : K.hits.length;
+    for (let j = p.at; j < end; ++j) { const h = K.hits[j]; if (!acts(h) || h.layer !== p.layer || h.modal || h.float) continue;
+      if (h.x < p.x - E || h.y < p.y - E || h.x + h.w > p.x + p.w + E || h.y + h.h > p.y + p.h + E) K.bounds.add(h.id + ': past its panel ' + p.title + ' (' + Math.round(h.x + h.w) + ' > ' + Math.round(p.x + p.w) + ')'); }
+  });
+  return K.bounds;
+};
 K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
 K.isHover = id => K.hover && K.hover.id === id;
 K.isDrag = id => K.drag && K.drag.h.id === id;
@@ -170,7 +184,9 @@ K.grid = (x, y, w, h, cols, rows, gap = 4) => {
 K.flow = (x, y, gap = 4) => { const f = { x, y, gap, take: w => { const at = f.x; f.x += w + gap; return at; } }; return f; };
 
 // ======================================================================= chrome pieces
+K.panels = []; // this frame's panels, in order, with where their regions start (K.boundsCheck)
 K.panel = (x, y, w, h, title, o = {}) => {
+  K.panels.push({ x, y, w, h, title: String(title || ''), at: K.hits.length, layer });
   G.fill(x + 3, y + 3, w, h, 'black'); G.alpha(1);
   G.bevel(x, y, w, h, true, o.face || 'face');
   G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');
@@ -345,8 +361,9 @@ K.drawMenu = () => {
 // ======================================================================= sliders
 // o: {label, lw, vw, get, set, min, max, def, fmt, col, tip}
 K.slider = (id, x, y, w, h, o) => {
-  const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40);
-  if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
+  // o.inside: the name and the value drawn in the bar (as PERFORM's cells), the bar the whole width
+  const lw = o.inside ? 0 : o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.inside ? 0 : o.vw === 0 ? 0 : (o.vw || 40);
+  if (o.label && !o.inside) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
   const sx = x + lw, sw = w - lw - (vw ? vw + 4 : 0), v = o.get(), hv = K.isHover(id) || K.isDrag(id);
   // a bar, as PERFORM's: a well the bar fills (from the middle when the range goes below zero), no cap to grab
   const bh = Math.min(12, h - 2), ty = y + Math.round((h - bh) / 2);
@@ -355,9 +372,13 @@ K.slider = (id, x, y, w, h, o) => {
   if (o.min < 0) { const z = Math.round(sx + 1 + (sw - 2) * (-o.min / (o.max - o.min))), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), bh - 2, c); G.fill(z, ty, 1, bh, 'wellText'); }
   else G.fill(sx + 1, ty + 1, (sw - 2) * f, bh - 2, c);
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
+  if (o.inside) { const vs = o.fmt ? o.fmt(v) : String(v), vw2 = Math.ceil(G.tw(vs, 'small')) + 3;
+    if (o.label) { K.label(id + '.ls', sx + 4, ty + bh / 2 + 1, sw - vw2 - 8, o.label, 'black', 'small'); K.label(id + '.l', sx + 3, ty + bh / 2, sw - vw2 - 8, o.label, 'white', 'small'); }
+    K.label(id + '.vs', sx + sw - vw2 - 1, ty + bh / 2 + 1, vw2, vs, 'black', 'small', 'right'); K.label(id + '.v', sx + sw - vw2 - 2, ty + bh / 2, vw2, vs, 'white', 'small', 'right'); }
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
   K.destMark(o.dest, sx + sw - 9, y - 3);
-  return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
+  const pad = o.inside ? 0 : 3; // (a bar with its name inside sits edge to edge with its neighbours)
+  return K.region(sx - pad, y, sw + 2 * pad, h, { id, cursor: 'ew', tip: destTip(o), dest: o.dest, kind: 'slider', get: o.get, cmd: o.cmd,
     down: mx => { if (!K.mouse.shift) setX(mx); },
     move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),
