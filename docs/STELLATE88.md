@@ -963,8 +963,15 @@ behind a small platform layer; IO-88 events carry touch and pencil; audio only t
 an AUv3 from the existing JUCE plugin (runs inside AUM, Logic for iPad, GarageBand, Cubasis; the fastest route) and
 the SDL3 machine app. DMAOS was designed for a mouse, so the iPad needs a touch pass: finger-sized targets (the
 1024x640 screen at 2x on an 11" iPad gives ~6-8 pt controls; most need doubling), no reliance on hover tooltips,
-right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone, later: the same widgets
-and engine with its own UX (pages rebuilt for a phone), or the full screen with a zoom-and-pan strategy; to be decided.
+right-click or the wheel, long-press for menus. Pencil and trackpads work as pointers. iPhone, later, as **LO-RES**
+(Paul, 2026-12-05: "create a layout and UX strategy for lo res monitors and that could be the iPhone version"): the
+VDP-88 gets a second video mode, the TV mode a 1988 home machine would have, **320x200** (16:10), beside HI-RES
+1024x640. Each page gets a LO-RES layout built from the same toolkit and the same command registry (the 352 commands
+are the UX's vocabulary; only the arrangement changes): one thing at a time (one track, one panel), a tab bar of
+icons, bar-sliders at least 26 logical px tall, the keyboard as 8 or 16 pads, Silkscreen 8 px text, no hover-only
+information. On an iPhone in landscape 320x200 is a whole-number scale (x5 = 1600x1000 device px, 1 logical px about
+1.7 pt, so 26 px is a 44 pt finger target); on a desktop it is a playful TV mode and the layout for small windows.
+The lints run per mode (pixel rule, overflow, overlap, every region a command, minimum target size in LO-RES).
 
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
