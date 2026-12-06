@@ -349,6 +349,18 @@ module.exports = (H, assert) => {
     });
   };
 
+  // (two the touch walk reaches only by chance, its reach moving with whatever else is on the screen: by a finger here)
+  T['lo-res: by touch, a journey\'s last genre taken out, and a TABLE frame aimed at'] = async () => {
+    await lores(async () => {
+      C.exec('lo.card', { card: 'band' }); view('band', 'journey'); const g = (C.get('band.journeyAdd').gen(C.ctx(), () => 0.3) || {}).name; assert(g, 'a genre'); C.exec('band.journeyAdd', { name: g }); H.frames(1);
+      const n = U.band.journey.length; tapId('lo.bd.jdrop'); assert.strictEqual(U.band.journey.length, n - 1, 'the last genre out'); U.band.journey = [];
+      const p = trackOfMode(0); V.selectTrack(p); U.op = 0; const k0 = (V.patch().ops[0] || {}).type; C.exec('op.kind', { k: 0, type: 'TABLE' }); C.exec('lo.card', { card: 'table' }); view('table', 'frames');
+      U.table.aim = true; H.frames(1); let f = null; for (let k = 0; k < 20 && !f; ++k) { f = K.hits.find(h => h.cmd === 'table.aimAt' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!f) { U.lo.scr['lo.tb.fr'] = { y: k * 34, v: 0 }; Object.keys(U.lo.scr).forEach(q => { if (/^lo\.tb/.test(q)) U.lo.scr[q] = { y: k * 34, v: 0 }; }); H.frames(1); } }
+      assert(f, 'a frame to aim at'); const a0 = C.reached.get('table.aimAt') || 0; tap(...H.center(f)); assert(C.reached.get('table.aimAt') > a0, 'aimed'); U.table.aim = false;
+      while (window.S88Doc.canUndo() && (V.patch().ops[0] || {}).type !== k0) V.undo();
+    });
+  };
+
   T['lo-res: MIX: a strip\'s bars; its inserts as sheets (remove, MOVE TO, COPY TO, a full strip says so); an effect\'s type; the master, SMART MIX and UNDO'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 0;
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });

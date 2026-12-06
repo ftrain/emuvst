@@ -226,7 +226,7 @@ function bar(cl, x, y, w, h, o) {
   const step = Math.max(1, Math.round((cl.max - cl.min) / 64));
   if (o.dest && K.destHook && K.destHook.routes(o.dest).length) { G.fill(x + w - 8, y + 1, 7, h - 2, 't3'); G.text(x + w - 7, y + h / 2, 'M', 'black', 'small'); } // a route moves it
   const rts = o.dest && K.destHook ? K.destHook.routes(o.dest) : [];
-  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', dest: o.dest, ownMenu: !!o.menu, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: o.tip + (rts.length ? '. Moved by ' + rts.join(', ') : ''),
+  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', dest: o.dest, ownMenu: !!o.menu, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: K.movedBy(o.tip, rts),
     down: (mx, my, e) => { if (e && e.button === 2 && o.menu) { K.drag = null; o.menu(mx, my); return; } go(val(mx), false); }, move: mx => go(val(mx), false), up: mx => go(val(mx), true),
     wheel: d => go(clamp(valueOf(cl) + d * step, cl.min, cl.max), true, 'JUMP'),
     dbl: () => go(cl.def, true, smoothNow()) });
