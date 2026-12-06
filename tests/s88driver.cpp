@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -347,6 +349,46 @@ int main() {
             h[i++] = hashOf(x);
         }
         check(h[0] == h[1], "a patch whose drv is null plays as one without (the golden renders hold every other)");
+    }
+    // ---------------------------------------------------------------- the demo: FIFTY HERTZ, whole, into s88_fifty_hertz.wav
+    {
+        std::string ui = "ui";
+        for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/songs/fifty-hertz.json")) { ui = d; break; }
+        auto rd = [](const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); };
+        const std::string lj = rd(ui + "/samples.json"), lw = rd(ui + "/samples.wav"), tj = rd(ui + "/tables.json"), tw = rd(ui + "/tables.wav"), sj = rd(ui + "/songs/fifty-hertz.json");
+        Studio st;
+        st.prepare(SR, 256);
+        st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+        st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        bool ok = false;
+        const Json song = Json::parse(sj, &ok);
+        st.setSong(song);
+        std::vector<float> L(256), R(256), out;
+        std::vector<float*> outs(size_t(2 * numTracks), nullptr);
+        std::vector<std::vector<float>> tb(size_t(2 * numTracks), std::vector<float>(256));
+        for (int c = 0; c < 2 * numTracks; ++c) outs[size_t(c)] = tb[size_t(c)].data();
+        st.engine().process(L.data(), R.data(), outs.data(), 256);
+        st.setTransport(1, 0, 0, -1);
+        st.command({ Command::Play });
+        const double secs = 36 * 4 * 60 / 125.0 + 2;
+        double peak[6] = {};
+        for (int b = 0; b < int(secs * SR / 256); ++b) {
+            st.engine().process(L.data(), R.data(), outs.data(), 256);
+            st.idle();
+            for (int i = 0; i < 256; ++i) { out.push_back(L[size_t(i)]); out.push_back(R[size_t(i)]); }
+            for (int t = 0; t < 6; ++t) for (int i = 0; i < 256; ++i) peak[t] = std::max(peak[t], double(std::fabs(tb[size_t(2 * t)][size_t(i)])));
+        }
+        std::ofstream f("s88_fifty_hertz.wav", std::ios::binary);
+        auto u32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
+        auto u16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
+        const uint32_t bytes = uint32_t(out.size() * 2);
+        f.write("RIFF", 4); u32(36 + bytes); f.write("WAVEfmt ", 8); u32(16); u16(1); u16(2); u32(uint32_t(SR)); u32(uint32_t(SR) * 4); u16(4); u16(16);
+        f.write("data", 4); u32(bytes);
+        for (float x : out) u16(uint16_t(int16_t(std::lround(std::clamp(x, -1.f, 1.f) * 32767))));
+        bool all = ok;
+        std::string got;
+        for (int t = 0; t < 6; ++t) { all = all && peak[t] > 0.01; got += " " + std::to_string(int(std::lround(peak[t] * 100))); }
+        check(all, "FIFTY HERTZ plays, every track heard (peaks x100:" + got + "), written to s88_fifty_hertz.wav");
     }
     std::printf("%s\n", failures ? "STELLATE 88 DRIVER TEST FAILED" : "STELLATE 88 DRIVER TEST PASSED");
     return failures ? 1 : 0;

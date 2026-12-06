@@ -8,6 +8,7 @@
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json, star-path.json   made by the Stellate band composer (ui/stellate.js)
+//   fifty-hertz.json  FIFTY HERTZ: the music driver (section 20), a C64 tune (tools/c64_song.js)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
@@ -394,6 +395,7 @@ write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head b
 write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
 write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN built by the band (chant over a drone, no drums), then a TRIP HOP drummer and a DUB bass added with addMember.');
 write('star-path.json', starPath(), 'band', 'A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).');
+{ const c64 = require('./c64_song.js'); write('fifty-hertz.json', c64(), 'showcase', 'A C64 tune on the music driver: chords folded onto one voice at 50 Hz, a SID drum kit, a PWM lead with slides and late vibrato, sync and ring.', c64.post); }
 write('init.json', init(), 'template', 'The empty song: four tracks, an INIT kit and INIT patches.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 })();
