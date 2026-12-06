@@ -122,6 +122,29 @@ const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
     return *v.mp;
 }
 
+// what a singing voice reads as a note starts (spec section 21)
+static void choirSetup(ChoirSetup& cs, const Op& o, const Patch& P, int note, const Song& song, float vel, bool phrase) {
+    cs.singers = o.choir;
+    cs.harmony = o.harmony;
+    cs.voiceType = o.voiceType;
+    cs.note = note;
+    cs.key = song.key;
+    cs.scale = &scaleSteps(song.scale);
+    cs.detune = o.detune;
+    cs.rate = P.speech.rate;
+    cs.size = P.speech.size;
+    cs.glide = P.speech.glide;
+    cs.scatter = o.scatter;
+    cs.spread = o.spread;
+    cs.blend = o.blend;
+    cs.inhale = o.inhale;
+    cs.scoop = o.scoop;
+    cs.len = o.len;
+    cs.vel = vel;
+    cs.phrase = phrase;
+    for (int i = 0; i < 4; ++i) cs.engines[i] = o.seng[i] >= 0 ? o.seng[i] : o.engine;
+}
+
 void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum, bool sayAll, int flags, double glideFrom) {
     Voice& v = voices[size_t(t * numVoices + vi)];
     const Track& tr = cur->song.tracks[size_t(t)];
@@ -251,7 +274,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             break;
         }
         case OP_DRUM: s.dr.start(rnd()); break;
-        case OP_VOICE: if (voiceOp < 0) voiceOp = i; break;
+        case OP_VOICE: if (voiceOp < 0) voiceOp = i; s.mt = 0; break; // (mt: the vowel square's path, from the note)
         default: break;
         }
     }
@@ -280,19 +303,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.spDone = false;
         const Op& o = P.ops[size_t(voiceOp)];
         ChoirSetup cs;
-        cs.singers = o.choir;
-        cs.harmony = o.harmony;
-        cs.voiceType = o.voiceType;
-        cs.note = note;
-        cs.key = cur->song.key;
-        cs.scale = &scaleSteps(cur->song.scale);
-        cs.detune = o.detune;
-        cs.vib = P.speech.vib;
-        cs.rate = P.speech.rate;
-        cs.size = P.speech.size;
-        cs.glide = P.speech.glide;
-        cs.cons = o.cons;
-        cs.breath = o.breath;
+        choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, (flags & NOTE_PHRASE) != 0);
         cs.seed = rnd();
         v.choir.start(v.segs, v.nsegs, v.hold, v.released, cs, sr);
         v.spOn = true;
@@ -355,10 +366,8 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
             if (vo < numOps) {
                 const Op& o = P.ops[size_t(vo)];
                 ChoirSetup cs;
-                cs.singers = o.choir; cs.harmony = o.harmony; cs.voiceType = o.voiceType;
-                cs.note = note; cs.key = cur->song.key; cs.scale = &scaleSteps(cur->song.scale);
-                cs.detune = o.detune; cs.vib = P.speech.vib; cs.rate = P.speech.rate; cs.size = P.speech.size;
-                cs.glide = P.speech.glide; cs.cons = o.cons; cs.breath = o.breath; cs.seed = rnd();
+                choirSetup(cs, o, P, note, cur->song, float(vel) / 127.f, false);
+                cs.seed = rnd();
                 v.choir.start(v.segs, v.nsegs, v.hold, false, cs, sr);
             }
             std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd.word.c_str());
@@ -628,7 +637,34 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
         if (vo < numOps) {
             const Op& o = P.ops[size_t(vo)];
-            v.choir.control(n, clampf(o.vowel / 64 + (o.pos + tpos) / 127 + vowel, -1, 1), baseHz);
+            ChoirCtl cc;
+            cc.vowelShift = clampf(o.vowel / 64 + vowel, -1, 1);
+            cc.sqX = clampf(o.pos + tpos, 0, 127);
+            cc.sqY = clampf(o.posY + tLane[1] + tposY, 0, 127);
+            if (o.morph.on && o.morph.n > 0) { // the vowel square's path (the cube's automorph, on a square of 128 x 128)
+                static const WaveSet square = [] { WaveSet w; w.frames = 128 * 128; w.dims[0] = 128; w.dims[1] = 128; w.dims[2] = 1; return w; }();
+                OpState& vs = v.ops[vo];
+                vs.mt += double(n) / sr * 1000;
+                float mp[3];
+                morphAt(o.morph, square, vs.mt, bpm, mp);
+                cc.sqX = clampf(mp[0] + tpos + tLane[0], 0, 127);
+                cc.sqY = clampf(mp[1] + tLane[1] + tposY, 0, 127);
+            }
+            cc.sqPull = o.vsq / 100;
+            cc.hz = baseHz;
+            cc.len = o.len >= 13 ? o.len : Choir::lenOfType(o.voiceType);
+            cc.size = P.speech.size;
+            cc.rd = o.rd; cc.effort = o.effort; cc.ring = o.ring; cc.open = o.open; cc.tongue = o.tongue; cc.nasal = o.nasal;
+            cc.breath = o.breath / 100; cc.growl = o.growl; cc.fry = o.fry;
+            cc.vibRate = o.vibRate; cc.vibDepth = P.speech.vib / 100 * 0.5f; cc.vibDelay = o.vibDelay; cc.vibReg = o.vibReg;
+            cc.overshoot = o.overshoot; cc.diction = o.diction; cc.legato = o.legato;
+            cc.just = o.just; cc.spread = o.spread; cc.blend = o.blend; cc.stage = o.stage; cc.whistle = o.whistle; cc.wharm = o.wharm; cc.shape = o.shape;
+            cc.cons = o.cons / 100; cc.rate = P.speech.rate; cc.glide = P.speech.glide;
+            cc.vel = v.vel;
+            cc.root = rt.chordRoot;
+            cc.tones = rt.chordTones;
+            if (o.glottis == 1) { cc.wave = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0]; cc.wavePos = clampf(o.posZ + tposZ + tLane[2], 0, 127); }
+            v.choir.control(n, cc);
             if (v.choir.finished() && !v.spDone) {
                 v.spDone = true;
                 for (int k = 0; k < numOps; ++k)
@@ -803,14 +839,14 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     const float *plC = blk.plC, *plG = blk.plG, *plS = blk.plS, *plBow = blk.plBow;
     const DrumParams* dp = blk.dp;
     const float fm = blk.fm, drive = blk.drive, vlev = blk.vlev, bits = blk.bits;
-    const double baseHz = blk.baseHz, dacInc = blk.dacInc;
+    const double dacInc = blk.dacInc;
     const int crush = blk.crush, filt = blk.filt;
     if (filt) v.flt.set(filt, blk.fc, blk.rr, sr, blk.grit, blk.ramp);
     if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
     float peak = 0;
     for (int j = 0; j < n; ++j) {
         float L = 0, R = 0;
-        float choirOut = 0;
+        float choirOut = 0, choirL = 0, choirR = 0;
         bool choirDone = false;
         for (int k = 0; k < 4; ++k) {
             const Op& o = P.ops[size_t(k)];
@@ -826,8 +862,10 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             const int nu = nus[k];
             float sumL = 0, sumR = 0, mono = 0;
             if (o.type == OP_VOICE) {
-                if (!choirDone) { choirOut = v.choir.run(baseHz, pm); choirDone = true; }
+                if (!choirDone) { v.choir.run(pm, choirL, choirR); choirOut = (choirL + choirR) * 0.5f; choirDone = true; }
                 mono = choirOut;
+                sumL = choirL;
+                sumR = choirR;
             } else if (o.type == OP_PLUCK) {
                 PluckState& pl = s.pl;
                 const int D = plD[k];
@@ -962,7 +1000,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             s.o1 = mono / float(nu);
             outv[k] = outm * 2.2f;
             if (A.out[k]) {
-                if (nu > 1) { L += sumL / float(nu) * lv2; R += sumR / float(nu) * lv2; }
+                if (o.type == OP_VOICE) { const float pp = opPan[k]; if (ring) { sumL *= ringIn; sumR *= ringIn; } L += sumL * lv2 * (1 - pp); R += sumR * lv2 * (1 + pp); }
+                else if (nu > 1) { L += sumL / float(nu) * lv2; R += sumR / float(nu) * lv2; }
                 else { const float pp = opPan[k]; L += outm * (1 - pp); R += outm * (1 + pp); }
             }
         }

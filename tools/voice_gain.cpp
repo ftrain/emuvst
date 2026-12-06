@@ -121,11 +121,12 @@ int main(int argc, char** argv) {
         std::printf("%-5s %-6s %8s %8s\n", "NOTE", "VOWEL", "THD+N", "peak");
         for (int note : { 36, 48, 60, 67, 72, 79, 84 }) for (const char* vw : { "IY", "AA", "UW" }) {
             Seg g; phoneme(vw, g);
-            Choir c; ChoirSetup su; su.singers = 1; su.voiceType = VT_ROBOT; su.note = note; su.vib = 0;
+            Choir c; ChoirSetup su; su.singers = 1; su.voiceType = VT_ROBOT; su.note = note;
             c.start(&g, 1, 0, false, su, SR);
             const double hz = 440 * std::pow(2.0, (note - 69) / 12.0);
+            ChoirCtl cc; cc.hz = hz; cc.vibDepth = 0;
             std::vector<float> y;
-            for (int b = 0; b < int(4.0 * SR / 16); ++b) { c.control(16, 0, hz); for (int i = 0; i < 16; ++i) y.push_back(c.run(hz, 0)); }
+            for (int b = 0; b < int(4.0 * SR / 16); ++b) { c.control(16, cc); for (int i = 0; i < 16; ++i) { float L, R; c.run(0, L, R); y.push_back((L + R) * 0.5f); } }
             const size_t N = 1 << 17, a = y.size() - N;
             std::vector<std::complex<double>> X(N);
             for (size_t i = 0; i < N; ++i) X[i] = y[a + i] * (0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(N)));
@@ -159,9 +160,10 @@ int main(int argc, char** argv) {
         c.start(segs, 1, 0, false, su, SR);
         const double hz = 440 * std::pow(2.0, (note - 69) / 12.0);
         std::vector<float> y;
+        ChoirCtl cc; cc.hz = hz;
         for (int b = 0; b < int(2.0 * SR / 16); ++b) {
-            c.control(16, 0, hz);
-            for (int i = 0; i < 16; ++i) y.push_back(c.run(hz, 0));
+            c.control(16, cc);
+            for (int i = 0; i < 16; ++i) { float L, R; c.run(0, L, R); y.push_back((L + R) * 0.5f); }
             if (b == int(1.0 * SR / 16)) c.start(segs + 1, 1, 0, false, su, SR); // legato: the next word, sung straight on
         }
         const PC p = pc(y, size_t(0.1 * SR));

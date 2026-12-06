@@ -5,10 +5,10 @@ band-acid-house.json	4bd6b9ebb5ba6d50
 band-afrobeat.json	fe390d36b69f9961
 band-bossa.json	ca058e9c6754205c
 band-jazz.json	6b0556e5b605e833
-chant-beat.json	eda4332add08df6f
-choir.json	103077ebc4875122
+chant-beat.json	9ab6c2eca716e3ad
+choir.json	6543eef8a5f9fbf1
 euclid.json	b1279a5d7d305822
 init.json	25b412286cb3b383
-river.json	ecef60e283a20411
+river.json	defb085b3ed8fd76
 star-path.json	022c156ed2310068
 trance-gate.json	4da63e9349d842fb

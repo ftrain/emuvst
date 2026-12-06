@@ -176,6 +176,7 @@ void Engine::stop() {
         for (float& l : rt.lane) l = -1;
         rt.muteHold = -1;
         rt.barK0 = -1;
+        rt.sungEnd = -1e9; // (from here, the first sung note is a phrase's)
         rt.carry.clear();
     }
     if (sceneModeAt >= 0) { mode = 0; sceneModeAt = -1; }
@@ -240,6 +241,7 @@ void Engine::buildTrackBar(int t, long k0) {
     long sceneBar = 0;
     const int scene = sceneFor(c.bar, sceneBar);
     chordsForBar(S, scene, sceneBar, c);
+    for (int b = 0; b < 4; ++b) rt.barChord[b] = c.beat[b];
     c.mangles = &tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))].mangles; // (a bar with no pattern: the current one's, for live notes)
     // the bar before's notes still sounding: kept from when it was built (a rebuild of the same bar keeps them)
     if (rt.barK0 != k0) {
@@ -272,11 +274,19 @@ void Engine::scheduleStep(int t, long k) {
         schedule(stepPos(t, k), ev::STEP, t, local & 127, 0);
         Pending& e = pend[numPending - 1];
         e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
+        { // the chord under this step (JUST tunes a choir to its root)
+            const Chord& ch = rt.barChord[std::clamp(int(std::floor(double(j) * D / 4 + 1e-6)), 0, 3)];
+            int tones = 0;
+            for (int q = 0; q < ch.n && q < 6; ++q) tones |= 1 << (((ch.tones[q] % 12) + 12) % 12);
+            e.chord = uint16_t(((ch.root % 12 + 12) % 12) | (tones << 4));
+        }
     }
     const bool drum = tr.mode == MODE_DRUMS;
     bool singing = false; // a track that sings its lyric (a VOICE operator)
     if (!drum && !tr.words.empty()) for (const auto& o : tr.patch.ops) singing = singing || o.type == OP_VOICE;
     const float speechRate = tr.patch.speech.rate;
+    float inhale = 0; // BREATH SYNC: a phrase after a rest starts with a breath in, the note started that much earlier
+    if (singing) for (const auto& o : tr.patch.ops) if (o.type == OP_VOICE) { inhale = o.inhale; break; }
     for (int i = 0; i < rt.bar.n; ++i) {
         const MNote& x = rt.bar.e[i];
         const int s = int(std::floor(x.t + 1e-4f));
@@ -299,7 +309,12 @@ void Engine::scheduleStep(int t, long k) {
             ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
             early = std::min(ms / 1000 * bpm / 15, D * 0.95);
         }
-        schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
+        int fl = x.flags & (MNote::G | MNote::A);
+        if (singing) { // (a note after a rest is a phrase's first: BREATH SYNC breathes in before it, the note started that much early)
+            if (at - rt.sungEnd > D * 0.9) { fl |= NOTE_PHRASE; if (inhale > 0) early += (180 + inhale * 2.2) / 1000 * bpm / 15; } // (Choir::start's length)
+            rt.sungEnd = std::max(rt.sungEnd, at + double(x.len) * D);
+        }
+        schedule(at - early, ev::ON, t, x.n, vel, fl); // (a render shows the note on its step)
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
     }
 }
@@ -351,6 +366,9 @@ void Engine::sequenceTo(double p1, double limit) {
         TrackRt& rt = trk[size_t(t)];
         const Track& tr = S.tracks[size_t(t)];
         const double D = DIV_STEPS[tr.div];
+        rt.ahead = 0; // a singer that breathes before its phrases is scheduled as far ahead as the breath
+        if (tr.mode != MODE_DRUMS && !tr.words.empty())
+            for (const auto& o : tr.patch.ops) if (o.type == OP_VOICE) { if (o.inhale > 0) rt.ahead = (180 + o.inhale * 2.2 + 160) / 1000 * bpm / 15; break; }
         for (int guard = 0; guard < 4096; ++guard) {
             const double nominal = rt.origin + double(rt.k) * D;
             if (limit >= 0 && nominal >= limit - 1e-9) break;
@@ -365,7 +383,7 @@ void Engine::sequenceTo(double p1, double limit) {
                 continue;
             }
             if (mode == 1 && double(rt.k) * D >= loopLen - 1e-9) { rt.origin += loopLen; rt.k = 0; rt.barK0 = -1; continue; }
-            if (stepPos(t, rt.k) >= p1 + D) break;
+            if (stepPos(t, rt.k) >= p1 + D + rt.ahead) break;
             scheduleStep(t, rt.k);
             rt.k++;
         }

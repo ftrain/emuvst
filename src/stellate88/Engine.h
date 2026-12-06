@@ -158,7 +158,7 @@ public:
     void process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi = nullptr, int numMidi = 0);
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
-    enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2 }; // a pattern note's g and a
+    enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2, NOTE_PHRASE = 4 }; // PHRASE: a sung note after a rest (BREATH SYNC) // a pattern note's g and a
     int noteOn(int t, int note, int vel, int flags = 0);
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
@@ -283,11 +283,11 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; };
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; uint16_t chord = 0xFFFF; }; // chord: a STEP's (root | tones << 4)
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; uint16_t chord; };
     Due due[maxPending];
 
     // buffers

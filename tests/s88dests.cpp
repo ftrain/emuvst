@@ -41,6 +41,8 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     if (need == "CUBE") op = "{\"type\":\"TABLE\",\"table\":\"ANALOG CUBE\",\"pos\":40,\"posY\":40,\"posZ\":40,\"level\":70}";
     if (need == "SAMPLE") op = "{\"type\":\"SAMPLE\",\"sample\":\"GRAND PIANO\",\"level\":70,\"keytrack\":1}";
     if (need == "VOICE" || need == "SING") op = "{\"type\":\"VOICE\",\"level\":90}";
+    if (need == "CHOIR") op = "{\"type\":\"VOICE\",\"level\":90,\"choir\":4,\"harmony\":3,\"just\":40}"; // (a choir in a triad)
+    if (need == "WHISTLE") op = "{\"type\":\"VOICE\",\"level\":90,\"whistle\":80}";
     if (need == "PLUCK") op = "{\"type\":\"PLUCK\",\"level\":90,\"damp\":40}";
     if (need == "DRUM") op = "{\"type\":\"DRUM\",\"level\":90,\"snap\":40}";
     std::string routes = "[";
@@ -51,7 +53,7 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     const bool mono = need == "GLIDE";
     // the singer sings its first VOICE operator: an operator's own VOWEL, CONSONANTS, BREATH need it to be that one
     std::string ops = op + "," + op + "," + op + "," + op;
-    if (need == "VOICE" || need == "SING") { const int k = d.group.rfind("OP ", 0) == 0 ? d.op : 0; ops.clear(); for (int i = 0; i < 4; ++i) ops += std::string(i ? "," : "") + (i == k ? op : "{\"type\":\"OFF\"}"); }
+    if (need == "VOICE" || need == "SING" || need == "CHOIR" || need == "WHISTLE") { const int k = d.group.rfind("OP ", 0) == 0 ? d.op : 0; ops.clear(); for (int i = 0; i < 4; ++i) ops += std::string(i ? "," : "") + (i == k ? op : "{\"type\":\"OFF\"}"); }
     const std::string algo = need == "FM" ? "0" : "11"; // (FM AMOUNT: operators that modulate each other)
     const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":1,\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
                               ",\"menv\":{\"a\":50,\"d\":200,\"s\":30,\"r\":200},\"ops\":[" + ops + "],"

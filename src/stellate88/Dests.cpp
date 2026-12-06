@@ -3,6 +3,8 @@
 #include "Model.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 namespace s88 {
 
@@ -93,6 +95,35 @@ const Row ROWS[] = {
     { "SPEECH SIZE", "SPEECH", DS_VOICE, DC_LIN, 10, 400, F_SP_SIZE, 0, 0, 0, false, "SING" },
     { "SPEECH VIB", "SPEECH", DS_VOICE, DC_LIN, 0, 100, F_SP_VIB, 0, 0, 0, false, "SING" },
     { "SPEECH GLIDE", "SPEECH", DS_VOICE, DC_LIN, 0, 100, F_SP_GLIDE, 0, 0, 0, false, "SING" },
+    // the singing voice (section 21): its first VOICE operator's
+    { "TRACT LENGTH", "SINGER", DS_VOICE, DC_LIN, 13, 19, F_SG_LEN, 0, 0, 0, false, "SING" },
+    { "RD", "SINGER", DS_VOICE, DC_LIN, 0.3f, 2.7f, F_SG_RD, 0, 0, 0, false, "SING" },
+    { "EFFORT", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_EFFORT, 0, 0, 0, false, "SING" },
+    { "RING", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_RING, 0, 0, 0, false, "SING" },
+    { "OPEN", "SINGER", DS_VOICE, DC_LIN, -100, 100, F_SG_OPEN, 0, 0, 0, false, "SING" },
+    { "TONGUE", "SINGER", DS_VOICE, DC_LIN, -100, 100, F_SG_TONGUE, 0, 0, 0, false, "SING" },
+    { "NASAL", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_NASAL, 0, 0, 0, false, "SING" },
+    { "GROWL", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_GROWL, 0, 0, 0, false, "SING" },
+    { "FRY", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_FRY, 0, 0, 0, false, "SING" },
+    { "VIB RATE", "SINGER", DS_VOICE, DC_LIN, 3, 9, F_SG_VIBRATE, 0, 0, 0, false, "SING" },
+    { "VIB DELAY", "SINGER", DS_VOICE, DC_LIN, 0, 2000, F_SG_VIBDELAY, 0, 0, 0, false, "SING" },
+    { "VIB REGULARITY", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_VIBREG, 0, 0, 0, false, "SING" },
+    { "SCOOP", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_SCOOP, 0, 0, 0, false, "SING" },
+    { "OVERSHOOT", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_OVERSHOOT, 0, 0, 0, false, "SING" },
+    { "DICTION", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_DICTION, 0, 0, 0, false, "SING" },
+    { "LEGATO", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_LEGATO, 0, 0, 0, false, "SING" },
+    { "SHAPE", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_SHAPE, 0, 0, 0, false, "SING" },
+    { "ENGINE", "SINGER", DS_VOICE, DC_LIN, 0, 2, F_SG_ENGINE, 0, 0, 0, true, "SING" },
+    { "VOWEL PULL", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_VSQ, 0, 0, 0, false, "SING" },
+    { "BREATH SYNC", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_INHALE, 0, 0, 0, false, "SING" },
+    { "WHISTLE", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_WHISTLE, 0, 0, 0, false, "SING" },
+    { "WHISTLE N", "SINGER", DS_VOICE, DC_LIN, 2, 16, F_SG_WHARM, 0, 0, 0, false, "WHISTLE" },
+    // the choir director's (the singers together)
+    { "JUST", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_JUST, 0, 0, 0, false, "CHOIR" },
+    { "SCATTER", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_SCATTER, 0, 0, 0, false, "CHOIR" },
+    { "SPREAD", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_SPREAD, 0, 0, 0, false, "CHOIR" },
+    { "BLEND", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_BLEND, 0, 0, 0, false, "CHOIR" },
+    { "STAGE", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_STAGE, 0, 0, 0, false, "CHOIR" },
     // the track's strip
     { "LEVEL", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 100, F_T_LEVEL, 0, 0, 0, false, "" },
     { "PAN", "TRACK/MIX", DS_TRACK, DC_LIN, -100, 100, F_T_PAN, 0, 0, 0, false, "" },
@@ -156,7 +187,8 @@ std::string destsJson() {
     for (const DestDef& x : dests()) {
         Json o = Json::object();
         o.set("id", x.id); o.set("group", x.group); o.set("scope", x.scope == DS_TRACK ? "track" : "voice");
-        o.set("min", double(x.lo)); o.set("max", double(x.hi)); o.set("curve", x.curve == DC_LOG ? "log" : "lin");
+        auto r6 = [](float v) { char b[32]; std::snprintf(b, sizeof b, "%.6g", double(v)); return std::atof(b); }; // (RD's 0.3, as model.js has it)
+        o.set("min", r6(x.lo)); o.set("max", r6(x.hi)); o.set("curve", x.curve == DC_LOG ? "log" : "lin");
         o.set("legacy", x.legacy); o.set("int", x.isInt ? 1 : 0); o.set("need", x.need);
         a.push(o);
     }
@@ -217,8 +249,43 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
     case F_SP_SIZE: return &p.speech.size;
     case F_SP_VIB: return &p.speech.vib;
     case F_SP_GLIDE: return &p.speech.glide;
-    default: return nullptr;
+    default: break;
     }
+    if (d.field >= F_SG_LEN && d.field <= F_SG_WHARM) { // the singer's: the first VOICE operator
+        Op* v = nullptr;
+        for (Op& x : p.ops) if (x.type == OP_VOICE) { v = &x; break; }
+        if (v == nullptr) return nullptr;
+        switch (d.field) {
+        case F_SG_LEN: return &v->len;
+        case F_SG_RD: return &v->rd;
+        case F_SG_EFFORT: return &v->effort;
+        case F_SG_RING: return &v->ring;
+        case F_SG_OPEN: return &v->open;
+        case F_SG_TONGUE: return &v->tongue;
+        case F_SG_NASAL: return &v->nasal;
+        case F_SG_GROWL: return &v->growl;
+        case F_SG_FRY: return &v->fry;
+        case F_SG_VIBRATE: return &v->vibRate;
+        case F_SG_VIBDELAY: return &v->vibDelay;
+        case F_SG_VIBREG: return &v->vibReg;
+        case F_SG_SCOOP: return &v->scoop;
+        case F_SG_OVERSHOOT: return &v->overshoot;
+        case F_SG_DICTION: return &v->diction;
+        case F_SG_LEGATO: return &v->legato;
+        case F_SG_SHAPE: return &v->shape;
+        case F_SG_VSQ: return &v->vsq;
+        case F_SG_JUST: return &v->just;
+        case F_SG_SCATTER: return &v->scatter;
+        case F_SG_SPREAD: return &v->spread;
+        case F_SG_BLEND: return &v->blend;
+        case F_SG_STAGE: return &v->stage;
+        case F_SG_INHALE: return &v->inhale;
+        case F_SG_WHISTLE: return &v->whistle;
+        case F_SG_WHARM: return &v->wharm;
+        default: return nullptr;
+        }
+    }
+    return nullptr;
 }
 int* intFieldOf(const DestDef& d, Patch& p) {
     switch (d.field) {
@@ -226,6 +293,7 @@ int* intFieldOf(const DestDef& d, Patch& p) {
     case F_GRIT: return &p.grit;
     case F_BITS: return &p.bits;
     case F_RATE: return &p.rate;
+    case F_SG_ENGINE: for (Op& x : p.ops) if (x.type == OP_VOICE) return &x.engine; return nullptr;
     default: return nullptr;
     }
 }
@@ -236,6 +304,7 @@ float destBase(const DestDef& d, const Patch& p) {
     Patch& q = const_cast<Patch&>(p);
     if (d.field == F_OP_PITCH) return 0; // (semitones on top of the fine tuning)
     if (d.field == F_LFO_AMOUNT) return 100;
+    if (d.field == F_SG_LEN) { for (const Op& x : p.ops) if (x.type == OP_VOICE) return x.len >= 13 ? x.len : voiceTypeLen(x.voiceType); return 17.5f; }
     if (const float* f = fieldOf(d, q, d.op)) return *f;
     if (const int* i = intFieldOf(d, q)) return float(*i);
     return 0;

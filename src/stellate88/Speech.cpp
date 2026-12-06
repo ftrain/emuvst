@@ -1,20 +1,26 @@
 #include "Speech.h"
+#include "Glottis.h"
+#include "Tract.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
+#include <cstdlib>
 
 namespace s88 {
 
 namespace {
 inline float rnd(uint32_t& s) { s = s * 1664525u + 1013904223u; return float(int32_t(s)) / 2147483648.f; } // -1..1
+inline float gauss(uint32_t& s) { return (rnd(s) + rnd(s) + rnd(s) + rnd(s)) * 0.8660254f; } // ~N(0, 1), deterministic
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
-constexpr float EMPH = 2.0f; // the output stage's lift in the highs
+inline float smoothstep(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+constexpr float EMPH = 2.0f;     // KLATT's output stage: a lift in the highs
 constexpr float AGC_REF = 1.63f; // the voiced power (at full voicing) that AH has at A3: what the vowels are evened to
-inline float polyblep(double t, double dt) {
-    if (t < dt) { const double x = t / dt; return float(x + x - x * x - 1); }
-    if (t > 1 - dt) { const double x = (t - 1) / dt; return float(x * x + x + x + 1); }
-    return 0;
-}
+constexpr float SRC_GAIN = 0.42f; // the LF tables (unit power from 300 Hz to 4 kHz) to the level the tract was tuned for
+constexpr float LEN_REF = 17.5f; // cm: the tract the phoneme table's formants are for (an adult male's)
+constexpr float TUBE_GAIN = 0.55f; // TUBE's radiated sound to KLATT's level (the AGC evens the rest)
+constexpr float TUBE_ASP = 0.6f;  // the aspiration into the tube's glottis
+constexpr float FOF_GAIN = 4.5f;  // FOF's grains to KLATT's level
 
 // formant transitions (ms) between two kinds of segment, as Klatt's rules have them roughly
 float transMs(char a, char b) {
@@ -36,16 +42,39 @@ void arc(float x, float out[3]) { // -1 (IY) .. +1 (UW) along the vowel arc
     for (int k = 0; k < 3; ++k) out[k] = F[i][k] + (F[i + 1][k] - F[i][k]) * f;
 }
 
-struct TypeInfo { float scale, oq, tilt, jitter, shimmer, breath; };
+struct TypeInfo { float len, jitter, shimmer, breath; };
 const TypeInfo TYPES[VT_COUNT] = {
-    { 0.90f, 0.62f, 0.45f, 0.008f, 0.06f, 0.03f }, // BASS: a long tract, a dark, soft source
-    { 1.00f, 0.58f, 0.55f, 0.008f, 0.06f, 0.03f }, // TENOR
-    { 1.12f, 0.62f, 0.62f, 0.007f, 0.05f, 0.05f }, // ALTO
-    { 1.20f, 0.66f, 0.68f, 0.006f, 0.05f, 0.06f }, // SOPRANO
-    { 1.00f, 0.32f, 1.00f, 0.0f, 0.0f, 0.0f },     // ROBOT: a monotone buzz, steady as a machine
-    { 1.00f, 0.60f, 0.55f, 0.0f, 0.0f, 0.0f },     // WHISPER: no voicing at all
+    { 19.0f, 0.008f, 0.06f, 0.03f }, // BASS: a long tract
+    { 17.5f, 0.008f, 0.06f, 0.03f }, // TENOR
+    { 15.6f, 0.007f, 0.05f, 0.05f }, // ALTO
+    { 14.6f, 0.006f, 0.05f, 0.06f }, // SOPRANO
+    { 17.5f, 0.0f, 0.0f, 0.0f },     // ROBOT: a steady buzz, no vibrato, no drift
+    { 17.5f, 0.0f, 0.0f, 0.0f },     // WHISPER: no voicing at all
 };
+
+// JUST: cents from equal temperament to the just ratio, for a tone `rel` semitones over the chord's root; tones: the
+// chord's intervals (bit i: i semitones over the root). A dominant seventh is 7/4 (the barbershop seventh), a minor
+// seventh over a minor third 9/5, a diminished fifth over a minor third 7/5, an augmented fifth 25/16.
+float justCents(int rel, int tones) {
+    const bool min3 = tones & (1 << 3), maj3 = tones & (1 << 4), b7 = tones & (1 << 10), dim5 = tones & (1 << 6), aug5 = tones & (1 << 8), p5 = tones & (1 << 7);
+    switch (((rel % 12) + 12) % 12) {
+    case 0: return 0;
+    case 1: return 11.73f;                                  // 16/15
+    case 2: return 3.91f;                                   // 9/8
+    case 3: return 15.64f;                                  // 6/5
+    case 4: return -13.69f;                                 // 5/4
+    case 5: return -1.96f;                                  // 4/3
+    case 6: return min3 && dim5 ? -17.49f : -9.78f;         // 7/5 in a diminished chord, else 45/32
+    case 7: return 1.96f;                                   // 3/2
+    case 8: return maj3 && aug5 && !p5 ? -27.37f : 13.69f;  // 25/16 in an augmented chord, else 8/5
+    case 9: return -15.64f;                                 // 5/3
+    case 10: return maj3 && b7 ? -31.17f : min3 ? 17.60f : 3.91f; // 7/4, 9/5, 16/9
+    default: return -11.73f;                                // 15/8
+    }
+}
 } // namespace
+
+float Choir::lenOfType(int vt) { return voiceTypeLen(vt); }
 
 void Reso::set(double f, double bw, double sr, bool anti) {
     f = std::min(f, sr * 0.47);
@@ -65,6 +94,7 @@ void Bp::set(double f, double bw, double sr) {
 
 void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSetup& su, double rate) {
     const bool legato = on && !fin; // a word sung straight on from the last: no gap, the filters keep ringing
+    sing::lfTables();               // (built already: Engine::prepare)
     segs = s;
     nsegs = std::max(1, count);
     hold = holdIdx;
@@ -75,24 +105,28 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     frameLen = sr * 0.01;
     frameAt = 0;
     ageMs = legato ? ageMs : 0;
+    noteMs = 0;
     n = std::clamp(su.singers, 1, maxSingers);
     type = std::clamp(su.voiceType, 0, VT_COUNT - 1);
     const TypeInfo& ti = TYPES[type];
     stepMs = 10 * std::max(0.1f, su.rate / 100);
     transK = std::clamp(su.glide / 35, 0.2f, 4.f);
-    cons = su.cons / 100;
-    breath = su.breath / 100 + ti.breath;
-    vib = type == VT_ROBOT ? 0 : su.vib / 100;
-    oq = ti.oq;
-    tiltK = ti.tilt;
+    breath = ti.breath;
     jitter = ti.jitter;
     shimmer = ti.shimmer;
     gain = 1 / std::sqrt(float(n)); // singers apart in pitch and phase add in power, as unison does
     agcPw = float(1 - std::exp(-1 / (0.06 * sr)));
     agcK = float(1 - std::exp(-16 / (0.09 * sr))); // (a control block of 16)
+    nrng = su.seed * 747796405u + 2891336453u;
     // the syllable's envelope, 15..40 ms: slower with a slow glide, faster when the words come fast
     atkMs = std::clamp(22.f * std::sqrt(transK) / std::sqrt(std::max(0.25f, su.rate / 100)), 15.f, 40.f);
     relMs = std::clamp(atkMs * 1.3f, 15.f, 40.f);
+    // BREATH SYNC: a phrase after a rest starts with a breath in, as long as the sequencer started the note early for it
+    inhaleLen = !legato && su.phrase && su.inhale > 0 ? 180 + su.inhale * 2.2f : 0;
+    inhaleMs = 0;
+    inhaleAmt = su.inhale / 100;
+    inhaleBp.set(1600, 2200, sr);
+    scoopNow = legato ? 0.f : su.scoop / 100 * 2.5f; // semitones below
     // the harmony: semitones per singer
     int iv[maxSingers] = { 0, 0, 0, 0 };
     switch (su.harmony) {
@@ -111,43 +145,70 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     }
     default: break;
     }
-    static const float spread[maxSingers] = { 0, 0.6f, -0.55f, 0.95f }, tract[maxSingers] = { 1, 0.95f, 1.05f, 0.92f };
-    static const float onset[maxSingers] = { 0, 14, 27, 41 }, vrate[maxSingers] = { 5.3f, 4.9f, 5.7f, 5.1f };
-    // the singers' detune is centred on the note: the spread's mean over the singers singing is taken off. It was not:
-    // two singers sat 0.30 x detune sharp (+3.6 cents at the default 12), four 0.25 x (+3.0), three +0.2; a choir
-    // against a single voice, an organ or the reverb's tail of the note before sounded a little off (Paul: "the speech
-    // synthesis pitch is slightly off ... hard to pin down"). The spread itself is as it was.
+    // BLEND: how alike the singers are. At 50 they differ as the old choir's did (tract, vibrato rate); at 100 they are
+    // one voice four times, at 0 twice as different (and their Rd too)
+    const float unlike = 2 * (1 - su.blend / 100);
+    static const float spread[maxSingers] = { 0, 0.6f, -0.55f, 0.95f }, tractDev[maxSingers] = { 0, -0.05f, 0.05f, -0.08f };
+    static const float rdDev[maxSingers] = { 0, 0.12f, -0.1f, 0.18f }, vibDev[maxSingers] = { 0, -0.075f, 0.075f, -0.038f };
+    // the singers' detune is centred on the note: the spread's mean over the singers singing is taken off
     float mid = 0;
     for (int i = 0; i < n; ++i) mid += spread[i];
     mid /= float(n);
+    // SCATTER: each singer's onset, log-normal about a median of 10..60 ms; the first in comes in on time
+    float onset[maxSingers] = { 0, 0, 0, 0 };
+    {
+        uint32_t r = su.seed * 2246822519u + 3266489917u;
+        const float med = 10 + su.scatter / 100 * 50;
+        float lo = 1e9f;
+        for (int i = 0; i < n; ++i) { onset[i] = su.scatter > 0 ? med * std::exp(0.5f * gauss(r)) : 0; lo = std::min(lo, onset[i]); }
+        for (int i = 0; i < n; ++i) onset[i] -= lo;
+    }
+    const float baseLen = su.len >= 13 ? su.len : ti.len;
+    // TUBE: the singers that sing through it (a legato word keeps each singer's engine)
+    anyTube = false;
+    for (int i = 0; i < n; ++i) anyTube = anyTube || (legato ? sg[i].engine : std::clamp(su.engines[i], 0, SE_COUNT - 1)) == SE_TUBE;
+    if (anyTube && tubeRate != sr) { tube.prepare(sr); tubeRate = sr; }
     for (int i = 0; i < maxSingers; ++i) {
         Singer& g = sg[i];
         const Singer keep = g;
         g = Singer();
         g.semis = float(iv[i]);
         g.cents = n > 1 ? su.detune * (spread[i] - mid) : 0;
+        g.lenK = n > 1 ? 1 + tractDev[i] * unlike : 1;
         // a singer an octave down has a longer tract, one up a shorter
-        g.scale = ti.scale * su.size / 100 * (n > 1 ? tract[i] : 1) * (iv[i] < 0 ? 0.94f : iv[i] > 7 ? 1.06f : 1);
-        g.vibRate = vrate[i];
+        g.scale = LEN_REF / (baseLen * g.lenK) * su.size / 100 * (iv[i] < 0 ? 0.94f : iv[i] > 7 ? 1.06f : 1);
+        g.rdK = n > 1 ? 1 + rdDev[i] * unlike : 1;
+        g.vibK = n > 1 ? 1 + vibDev[i] * unlike : 1;
         g.vibPh = float(i) * 1.7f;
-        g.wait = legato ? 0 : onset[i] * (n > 1 ? 1 : 0);
+        g.engine = std::clamp(su.engines[i], 0, SE_COUNT - 1);
+        g.wait = legato ? 0 : onset[i] + inhaleLen;
         g.rng = su.seed * 2654435761u + uint32_t(i) * 40503u + 1;
+        // SPREAD: a singer comes in a little off the pitch and corrects it (0..30 cents, gone in about a quarter second)
+        uint32_t r2 = g.rng ^ 0x9E3779B9u;
+        g.spread0 = n > 1 || su.spread > 0 ? gauss(r2) * su.spread / 100 * 0.3f : 0;
         if (legato && i < n) { // carry on from where the last word was: one breath, the filters ringing on
-            g.ph = keep.ph; g.tilt = keep.tilt; g.asp = keep.asp; g.xPrev = keep.xPrev; g.jit = keep.jit; g.shim = keep.shim;
+            g.ph = keep.ph; g.dph = keep.dph; g.row = keep.row; g.w = keep.w; g.mip = keep.mip; g.len = keep.len; g.t0 = keep.t0; g.t1 = keep.t1;
+            g.amp = keep.amp; g.leak = keep.leak; g.rdNow = keep.rdNow; g.hz = keep.hz; g.parity = keep.parity; g.fryAmp = keep.fryAmp;
+            g.tiltZ = keep.tiltZ; g.tiltA = keep.tiltA; g.asp = keep.asp; g.xPrev = keep.xPrev; g.jit = keep.jit; g.shim = keep.shim;
             for (int k = 0; k < 5; ++k) g.r[k] = keep.r[k];
             g.npole = keep.npole; g.nzero = keep.nzero; g.p1 = keep.p1; g.p2 = keep.p2;
             g.fp1 = keep.fp1; g.bp1 = keep.bp1; g.fp2 = keep.fp2; g.bp2 = keep.bp2;
-            g.vibPh = keep.vibPh;
+            g.vibPh = keep.vibPh; g.vibRw = keep.vibRw; g.vibDw = keep.vibDw; g.drift = keep.drift;
+            g.px = keep.px; g.pv = keep.pv; g.pitchOn = keep.pitchOn; g.justC = keep.justC;
+            for (int k = 0; k < 5; ++k) g.fof[k] = keep.fof[k];
+            for (int k = 0; k < 3; ++k) g.fn[k] = keep.fn[k];
+            g.wh = keep.wh; g.engine = keep.engine;
             // the frame it is at now (between its last two targets): the new word's first sound glides from it
             const float k0 = float(frameAt / std::max(1.0, frameLen));
-            ChoirFrame& c = g.carry;
+            ChoirFrame& c0 = g.carry;
             const ChoirFrame &a = keep.from, &b = keep.to;
-            for (int q = 0; q < 5; ++q) { c.f[q] = lerpf(a.f[q], b.f[q], k0); c.bw[q] = lerpf(a.bw[q], b.bw[q], k0); }
-            c.av = lerpf(a.av, b.av, k0); c.ah = lerpf(a.ah, b.ah, k0); c.af = lerpf(a.af, b.af, k0); c.ab = lerpf(a.ab, b.ab, k0);
-            c.nasal = lerpf(a.nasal, b.nasal, k0);
-            c.fp1 = b.fp1; c.bp1 = b.bp1; c.ap1 = b.ap1; c.fp2 = b.fp2; c.bp2 = b.bp2; c.ap2 = b.ap2;
-            g.carryOn = c.av + c.ah + c.af > 1e-3f;
-            g.from = c;
+            for (int q = 0; q < 5; ++q) { c0.f[q] = lerpf(a.f[q], b.f[q], k0); c0.bw[q] = lerpf(a.bw[q], b.bw[q], k0); }
+            c0.av = lerpf(a.av, b.av, k0); c0.ah = lerpf(a.ah, b.ah, k0); c0.af = lerpf(a.af, b.af, k0); c0.ab = lerpf(a.ab, b.ab, k0);
+            c0.nasal = lerpf(a.nasal, b.nasal, k0);
+            c0.q1 = lerpf(a.q1, b.q1, k0); c0.q2 = lerpf(a.q2, b.q2, k0);
+            c0.fp1 = b.fp1; c0.bp1 = b.bp1; c0.ap1 = b.ap1; c0.fp2 = b.fp2; c0.bp2 = b.bp2; c0.ap2 = b.ap2;
+            g.carryOn = c0.av + c0.ah + c0.af > 1e-3f;
+            g.from = c0;
         }
         g.idx = 0;
         g.t = 0;
@@ -155,8 +216,16 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
         if (!g.carryOn) g.from = eval(g, 0, 0, 0), g.from.av = g.from.ah = g.from.af = g.from.ab = 0;
         g.to = eval(g, 0, 0, 0);
         if (legato && i < n) { g.pw = keep.pw; g.agc = keep.agc; }
-        coeffs(g, 0);
+        g.now = g.from;
+        shapeFrame(g, g.now, 0);
+        coeffs(g, g.now);
+        if (anyTube) {
+            if (i < n && g.engine == SE_TUBE) { if (!legato) tube.core.resetLane(i); tubeShape(i, g.now); }
+            else tube.shape(i, nullptr, 0, 0, 0, false);
+        }
+        if (!legato) period(g), g.ph = 0; // (its first real period starts when it does: control())
     }
+    effortNow = clampf(c.effort + (su.vel * 127 - 100) * 0.5f, 0, 100);
 }
 
 ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const {
@@ -165,7 +234,9 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
     const Seg& p = idx > 0 ? segs[idx - 1] : g;
     const Seg& q = idx + 1 < nsegs ? segs[idx + 1] : g;
     const double D = g.dur;
-    const double tin = std::min(double(transMs(p.kind, g.kind) * transK), D / 2), tout = std::min(double(transMs(g.kind, q.kind) * transK), D / 2);
+    // DICTION: crisper (faster) transitions and stronger consonants as it goes up
+    const double tk = transK * std::exp2(-(c.diction - 50) / 50 * 0.6);
+    const double tin = std::min(double(transMs(p.kind, g.kind) * tk), D / 2), tout = std::min(double(transMs(g.kind, q.kind) * tk), D / 2);
     const bool first = idx == 0, last = idx + 1 >= nsegs;
     const bool carried = first && s.carryOn; // legato: from where the last word was, not from silence
     // the amplitudes between segments move in 8 ms; a word's first sound comes in, and its last goes out, over the
@@ -189,19 +260,20 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
         mv(g, tv); mv(p, pv); mv(q, qv);
     }
     const float tb[3] = { g.b1, g.b2, g.b3 }, pb[3] = { p.b1, p.b2, p.b3 }, qb[3] = { q.b1, q.b2, q.b3 };
-    // legato: the first segment's formants glide from the last word's (coarticulation across the join)
-    const double tLeg = std::min(D * 0.8, 45.0 * transK);
+    // legato: the first segment's formants glide from the last word's (coarticulation across the join); LEGATO slows it
+    const double tLeg = std::min(D * 0.8, 45.0 * transK * std::exp2((c.legato - 50) / 50));
     auto glide = [&](float from, float v, float b, double to) { // from the carried value to the target, then on
         if (t < tLeg) return lerpf(from, v, float(t / tLeg));
         if (to > 0 && t > D - to) return lerpf(v, (v + b) / 2, float((t - (D - to)) / to));
         return v;
     };
+    // (the carried frame was the last word's as sung: its formants scaled; these are the table's, scaled in shapeFrame)
     for (int k = 0; k < 3; ++k) {
-        F.f[k] = carried ? glide(s.carry.f[k], tv[k] * s.scale, qv[k] * s.scale, tout) : shape(pv[k], tv[k], qv[k], tin, tout) * s.scale;
+        F.f[k] = carried ? glide(s.carry.f[k], tv[k], qv[k], tout) : shape(pv[k], tv[k], qv[k], tin, tout);
         F.bw[k] = carried ? glide(s.carry.bw[k], tb[k], qb[k], tout) : shape(pb[k], tb[k], qb[k], tin, tout);
     }
-    F.f[3] = 3300 * s.scale;
-    F.f[4] = 3850 * s.scale;
+    F.f[3] = 3300;
+    F.f[4] = 3850;
     // the amplitudes: from silence at the start of a word (or from the last word's, legato), to silence at its end
     auto amp = [&](float a, float v, float b, float carry) {
         const float bout = last ? 0 : (v + b) / 2;
@@ -220,6 +292,29 @@ ChoirFrame Choir::eval(const Singer& s, int idx, double t, float shiftNow) const
     // the parallel filters: this segment's, or the neighbour's whose noise is fading in or out
     const Seg& src = g.af > 0 || g.ab > 0 || g.kind == 'B' ? g : (q.af > 0 || q.ab > 0) ? q : p;
     F.fp1 = src.fp1; F.bp1 = src.bp1; F.ap1 = src.ap1; F.fp2 = src.fp2; F.bp2 = src.bp2; F.ap2 = src.ap2;
+    // the tube's (spec 21.3): the vowel's (q1, q2) and the gestures in the tract, coarticulated as the formants are (the
+    // vowels' shapes glide from one to the next under the consonants; a constriction forms and lets go over its
+    // transitions)
+    float gq[2] = { g.q1, g.q2 }, pq[2] = { p.q1, p.q2 }, qq[2] = { q.q1, q.q2 };
+    if (shiftNow != 0) { // the arc moved a vowel's formants: its shape found again for them
+        auto mvq = [&](const Seg& x, const float* f, float* qv) { if (vowelish(x.kind)) tract::qFromFormants(f[0], f[1], qv[0], qv[1]); };
+        mvq(g, tv, gq); mvq(p, pv, pq); mvq(q, qv, qq);
+    }
+    F.q1 = carried ? glide(s.carry.q1, gq[0], qq[0], tout) : shape(pq[0], gq[0], qq[0], tin, tout);
+    F.q2 = carried ? glide(s.carry.q2, gq[1], qq[1], tout) : shape(pq[1], gq[1], qq[1], tin, tout);
+    const double ct = std::min(D / 2, 25.0 * tk); // a gesture's transition
+    F.cw = shape(p.cw, g.cw, q.cw, ct, ct);
+    const Seg& cs = g.cw > 0 ? g : t < D / 2 ? (p.cw > 0 ? p : q) : (q.cw > 0 ? q : p);
+    F.cx = cs.cx;
+    F.ca = cs.ca;
+    if (g.kind == 'B') F.ca = 0.03f + 0.4f * float(t / std::max(1.0, D)); // the release opening
+    F.cw2 = shape(p.cw2, g.cw2, q.cw2, ct, ct);
+    const Seg& cs2 = g.cw2 > 0 ? g : t < D / 2 ? (p.cw2 > 0 ? p : q) : (q.cw2 > 0 ? q : p);
+    F.cx2 = cs2.cx2;
+    F.ca2 = cs2.ca2;
+    F.lips = shape(p.lips, g.lips, q.lips, ct, ct);
+    F.velum = shape(p.velum, g.velum, q.velum, std::min(30.0, D / 2), std::min(30.0, D / 2));
+    F.abd = shape(p.abd, g.abd, q.abd, ct, ct);
     return F;
 }
 
@@ -240,35 +335,239 @@ void Choir::advance(Singer& s, double ms) {
         s.carryOn = false;
         const Seg& ng = segs[s.idx];
         if (ng.kind == 'B') { // the release of a stop: a click and a burst of shaped noise
-            s.burst = ng.af * cons;
+            const float dk = 0.7f + 0.6f * c.diction / 100;
+            s.burst = ng.af * cons * dk;
             s.burstK = float(std::exp(-1000 / (std::max(4.f, ng.dur) * 0.6 * sr)));
-            s.click = 0.6f * cons;
+            s.click = 0.6f * cons * dk;
             s.fp1 = ng.fp1; s.bp1 = ng.bp1; s.fp2 = ng.fp2; s.bp2 = ng.bp2;
         }
     }
 }
 
-void Choir::coeffs(Singer& s, float k) {
-    if (s.steady && s.burst <= 0) return;
-    ChoirFrame F;
-    const ChoirFrame &a = s.from, &b = s.to;
-    for (int i = 0; i < 5; ++i) { F.f[i] = lerpf(a.f[i], b.f[i], k); F.bw[i] = lerpf(a.bw[i], b.bw[i], k); }
-    F.nasal = lerpf(a.nasal, b.nasal, k);
+// the singer's own changes to a frame: its tract's length, OPEN, TONGUE, NASAL, RING, the vowel tuned above the
+// pitch (F1 tuning), WHISTLE
+void Choir::shapeFrame(Singer& s, ChoirFrame& F, float) {
+    const float sc = s.scale;
+    // the vowel square: the vowels pulled toward its point (its shape for the tube, its formants for the others)
+    if (c.sqPull > 0) {
+        float sq1, sq2, f6[6];
+        tract::squareToQ(c.sqX, c.sqY, sq1, sq2);
+        F.q1 = lerpf(F.q1, sq1, c.sqPull);
+        F.q2 = lerpf(F.q2, sq2, c.sqPull);
+        tract::formantsAt(sq1, sq2, f6);
+        for (int i = 0; i < 3; ++i) { F.f[i] = lerpf(F.f[i], f6[i], c.sqPull); F.bw[i] = lerpf(F.bw[i], f6[3 + i], c.sqPull); }
+    }
+    if (s.engine == SE_TUBE) shapeTube(s, F);
+    for (int i = 0; i < 5; ++i) F.f[i] *= sc;
+    // OPEN: the jaw (F1 up as it opens); TONGUE: forward and back (F2)
+    F.f[0] *= std::exp2(c.open / 100 * 0.45f);
+    F.f[1] *= std::exp2(c.tongue / 100 * 0.45f + c.open / 100 * 0.06f);
+    F.nasal = std::max(F.nasal, c.nasal / 100 * 0.8f);
+    // RING: the epilarynx narrowed, F3..F5 drawn into a cluster near 3 kHz (the singer's formant), and sharper
+    const float rg = c.ring / 100;
+    if (rg > 0) {
+        F.f[2] = lerpf(F.f[2], 2650 * sc, rg * 0.4f);
+        F.f[3] = lerpf(F.f[3], 2950 * sc, rg);
+        F.f[4] = lerpf(F.f[4], 3300 * sc, rg);
+        F.bw[2] = lerpf(F.bw[2], 110, rg * 0.5f);
+        F.bw[3] = lerpf(F.bw[3], 130, rg);
+        F.bw[4] = lerpf(F.bw[4], 150, rg);
+    }
+    // F1 tuning: as the pitch nears F1 the singer opens the jaw so F1 stays above it (a soprano's high notes)
+    // (a jaw opens so far: F1 goes no higher than about 1.2 kHz, scaled with the tract; above that the pitch is over it)
+    const float need = std::min(1.1f * s.hz, 1150 * std::sqrt(sc));
+    if (need > 0.7f * F.f[0]) {
+        const float a = F.f[0], k = 0.12f * a;
+        F.f[0] = 0.5f * (a + need + std::sqrt((a - need) * (a - need) + k * k));
+        F.bw[0] = std::max(F.bw[0], 0.08f * F.f[0]);
+    }
+    // WHISTLE: F2 and F3 merged into one narrow peak on a harmonic of the pitch (overtone singing)
+    const float wv = c.whistle / 100;
+    if (wv > 0) {
+        const float hn = std::round(c.wharm);
+        float tgt = hn * s.hz;
+        while (tgt > 0.42f * float(sr) && tgt > s.hz) tgt -= s.hz;
+        F.f[1] = lerpf(F.f[1], tgt * 0.99f, wv);
+        F.f[2] = lerpf(F.f[2], tgt * 1.01f, wv);
+        F.bw[1] = lerpf(F.bw[1], 22, wv);
+        F.bw[2] = lerpf(F.bw[2], 22, wv);
+        F.f[0] = std::min(F.f[0], std::max(250.f, tgt * 0.45f));
+        s.whG = wv;
+        s.wh.set(tgt, 18, sr);
+    } else s.whG = 0;
+    // order and room: each formant above the last
+    F.f[1] = std::max(F.f[1], F.f[0] + 150);
+    F.f[2] = std::max(F.f[2], F.f[1] + 150);
+    F.f[3] = std::max(F.f[3], F.f[2] + 150);
+    F.f[4] = std::max(F.f[4], F.f[3] + 150);
+    for (int i = 0; i < 5; ++i) F.f[i] = std::min(F.f[i], float(sr) * 0.46f);
+}
+
+// the tube's shape for the singer's own changes: OPEN and TONGUE along the plane's directions for F1 and F2, the F1
+// tuning, WHISTLE's F2 on its harmonic
+void Choir::shapeTube(Singer& s, ChoirFrame& F) {
+    const float sc = s.scale;
+    if (c.open != 0 || c.tongue != 0) {
+        float a1, a2, b1, b2;
+        tract::gradientOf(0, F.q1, F.q2, a1, a2);
+        tract::gradientOf(1, F.q1, F.q2, b1, b2);
+        F.q1 += 1.6f * (c.open / 100 * a1 + c.tongue / 100 * b1);
+        F.q2 += 1.6f * (c.open / 100 * a2 + c.tongue / 100 * b2);
+    }
+    float f6[6];
+    tract::formantsAt(F.q1, F.q2, f6);
+    const float need = std::min(1.1f * s.hz, 1150 * std::sqrt(sc)) / sc; // (at 17.5 cm, as the grid is)
+    if (need > 0.7f * f6[0]) {
+        const float a = f6[0], k = 0.12f * a, t1 = 0.5f * (a + need + std::sqrt((a - need) * (a - need) + k * k));
+        float q1 = F.q1, q2 = F.q2;
+        tract::qFromFormants(t1, f6[1], q1, q2);
+        F.q1 = q1; F.q2 = q2;
+    }
+    const float wv = c.whistle / 100;
+    if (wv > 0) {
+        float tgt = std::round(c.wharm) * s.hz;
+        while (tgt > 0.42f * float(sr) && tgt > s.hz) tgt -= s.hz;
+        float q1 = F.q1, q2 = F.q2;
+        tract::qFromFormants(std::min(f6[0], std::max(250.f, tgt * 0.45f / sc)), tgt / sc, q1, q2);
+        F.q1 = lerpf(F.q1, q1, wv);
+        F.q2 = lerpf(F.q2, q2, wv);
+    }
+}
+
+// the singer's tract for TUBE this block: the area function, then the rings, the lips and the gestures in it
+void Choir::tubeShape(int i, const ChoirFrame& F) {
+    Singer& s = sg[i];
+    float a[tract::NS];
+    tract::areaFromQ(F.q1, F.q2, a);
+    const float rg = c.ring / 100; // RING: the epilarynx narrowed (to a sixth of the pharynx above it), the pharynx a little wider
+    if (rg > 0) for (int j = 0; j < 12; ++j) a[j] *= j < 5 ? 1 - 0.6f * rg : 1 + 0.25f * rg * float(j - 4) / 7;
+    if (F.lips > 0) for (int j = tract::NS - 4; j < tract::NS; ++j) a[j] *= 1 - 0.85f * F.lips * float(j - (tract::NS - 5)) / 4;
+    auto gesture = [&](float cx, float ca, float w, float wd) {
+        if (w <= 1e-4f) return;
+        for (int j = 0; j < tract::NS; ++j) {
+            const float x = float(j) / float(tract::NS - 1), u = (x - cx) / wd;
+            if (u <= -1 || u >= 1) continue;
+            const float g = (1 - u * u) * (1 - u * u) * w;
+            a[j] -= g * (a[j] - std::min(a[j], ca));
+        }
+    };
+    gesture(F.cx2, F.ca2, F.cw2, 0.08f);
+    gesture(F.cx, F.ca, F.cw, F.cx > 0.97f ? 0.06f : 0.05f);
+    const float velum = F.velum + c.nasal / 100 * 0.25f;
+    tube.shape(i, a, LEN_REF / s.scale, velum, F.abd + (type == VT_WHISPER ? 0.2f : 0.f), true);
+}
+
+void Choir::coeffs(Singer& s, const ChoirFrame& F) {
     for (int i = 0; i < 5; ++i) s.r[i].set(F.f[i], F.bw[i], sr);
     s.npole.set(270, 100, sr);
     s.nzero.set(270 + F.nasal * 180, 100, sr, true); // apart in a nasal murmur, cancelling otherwise
-    if (b.ap1 > 0 && s.burst <= 0.01f) { s.fp1 = b.fp1; s.bp1 = b.bp1; s.fp2 = b.fp2; s.bp2 = b.bp2; }
+    if (s.to.ap1 > 0 && s.burst <= 0.01f) { s.fp1 = s.to.fp1; s.bp1 = s.to.bp1; s.fp2 = s.to.fp2; s.bp2 = s.to.bp2; }
     if (s.fp1 > 0) s.p1.set(s.fp1, std::max(100.f, s.bp1), sr);
     if (s.fp2 > 0) s.p2.set(s.fp2, std::max(100.f, s.bp2), sr);
     s.f1 = F.f[0];
     s.f2 = F.f[1];
+    if (s.engine == SE_FOF) {
+        for (int k = 0; k < 5; ++k) {
+            // the cascade's gain at each formant (the tract as KLATT has it, each resonator 1 at DC)
+            double g = 1;
+            for (int j = 0; j < 5; ++j) {
+                const double r = F.f[k] / F.f[j], x = 1 - r * r, y = F.f[k] * F.bw[j] / (F.f[j] * F.f[j]);
+                g /= std::sqrt(x * x + y * y);
+            }
+            s.fofF[k] = F.f[k];
+            s.fofBw[k] = F.bw[k];
+            s.fofAmp[k] = float(g * F.bw[k] / 700); // (a grain's spectral peak goes as its amplitude over its bandwidth)
+        }
+        for (int k = 0; k < 3; ++k) s.fn[k].set(F.f[k], std::max(80.f, F.bw[k] * 1.5f), sr);
+    }
 }
 
-void Choir::control(int count, float vowelShift, double hz) {
+// a glottal closure: the next period's pitch, Rd, tables and amplitude (pitch-synchronous)
+void Choir::period(Singer& s) {
+    const sing::LfTables& T = sing::lfTables();
+    const bool robot = type == VT_ROBOT;
+    // the pitch: the second-order system's, the vibrato (in late, growing), the drift, the jitter
+    const float vEnv = smoothstep(float((ageMs - c.vibDelay) / 350));
+    const float depth = robot ? 0.f : c.vibDepth * (0.5f + c.shape / 100) * (1 + 0.25f * s.vibDw) * vEnv;
+    const double semis = s.px + depth * std::sin(s.vibPh) + (robot ? 0.f : s.drift);
+    double f0 = 440.0 * std::exp2(semis / 12);
+    if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
+    s.jit = 1 + jitter * rnd(s.rng);
+    s.shim = 1 + shimmer * rnd(s.rng);
+    f0 *= s.jit;
+    // (high notes are sung laxer, in head voice: the open phase longer, the fundamental stronger)
+    const float head = 1 + 0.8f * clampf(float(f0 - 300) / 500, 0, 1);
+    float rd = clampf(c.rd * s.rdK * head * std::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f, 2.7f);
+    if (robot) rd = 0.5f;
+    float amp = s.shim;
+    // GROWL: every other period longer, weaker and laxer (a subharmonic, an octave down)
+    const float gr = c.growl / 100;
+    s.parity ^= 1;
+    if (gr > 0) {
+        f0 /= 1 + 0.1f * gr * (s.parity ? 1 : -1);
+        if (s.parity) { amp *= 1 - 0.55f * gr; rd = std::min(2.7f, rd + 0.4f * gr); }
+    }
+    // FRY: long, irregular, pressed periods (creak)
+    const float fr = c.fry / 100;
+    if (fr > 0) {
+        const float u = (rnd(s.rng) + 1) / 2;
+        f0 /= 1 + fr * (1.2f + 1.8f * u);
+        rd = lerpf(rd, 0.35f, fr);
+        amp *= 1 - 0.35f * fr * u;
+    }
+    s.hz = float(f0);
+    // (above C6 a voice thins: no singer has the breath to fill the whistle register as the AGC would)
+    s.gainNow = f0 > 1000 ? float(std::sqrt(1000 / f0)) : 1.f;
+    s.dph = std::min(0.5, f0 / sr);
+    s.rdNow = rd;
+    sing::lfRow(rd, s.row, s.w);
+    s.mip = sing::lfMip(f0, sr);
+    s.t0 = T.table(s.row, s.mip);
+    s.t1 = T.table(s.row + 1, s.mip);
+    // the two rows are read time-warped so their main excitations (te) fall together, at the blend's own te: blended
+    // as they are, two pulses a little apart would comb the spectrum (a notch near 1 kHz at 110 Hz)
+    s.te0 = T.te[s.row];
+    s.te1 = T.te[s.row + 1];
+    s.teb = s.te0 + (s.te1 - s.te0) * s.w;
+    s.wa0 = s.te0 / s.teb; s.wb0 = (1 - s.te0) / (1 - s.teb);
+    s.wa1 = s.te1 / s.teb; s.wb1 = (1 - s.te1) / (1 - s.teb);
+    s.len = T.len[s.mip];
+    // breathy voices never quite close: a leak of flow (and of noise) through the closed phase
+    s.leak = clampf((rd - 0.6f) / 2.1f, 0, 1) * 0.35f;
+    s.amp = amp;
+    s.newPeriod = true;
+}
+
+float Choir::glottis(Singer& s, float& flow) {
+    s.ph += s.dph;
+    if (s.ph >= 1) { s.ph -= 1; period(s); }
+    float v;
+    if (c.wave != nullptr) { // WAVE GLOTTIS: a frame of a ROM table (two, blended), band-limited for this period's pitch
+        const WaveSet& ws = *c.wave;
+        const float fp = clampf(c.wavePos / 127, 0, 1) * float(std::max(0, ws.frames - 1));
+        const int f0 = int(fp), f1 = std::min(ws.frames - 1, f0 + 1);
+        const int l = WaveSet::levelFor(s.dph);
+        const float a = ws.at(f0, l, s.ph), b = ws.at(f1, l, s.ph);
+        v = (a + (b - a) * (fp - float(f0))) * 0.6f;
+    } else {
+        const double p = s.ph, tb = s.teb;
+        const double p0 = p < tb ? p * s.wa0 : s.te0 + (p - tb) * s.wb0;
+        const double p1 = p < tb ? p * s.wa1 : s.te1 + (p - tb) * s.wb1;
+        const float a = sing::lfRead(s.t0, s.len, p0), b = sing::lfRead(s.t1, s.len, p1);
+        v = (a + (b - a) * s.w) * SRC_GAIN;
+    }
+    flow = sing::flowRead(sing::lfTables(), s.row, s.w, s.ph);
+    if (s.tiltA < 1) { s.tiltZ += (v - s.tiltZ) * s.tiltA; v = s.tiltZ; }
+    return v * s.amp;
+}
+
+void Choir::control(int count, const ChoirCtl& ctl) {
     if (!on) return;
-    shift = vowelShift;
-    hzNow = hz;
-    ageMs += count * 1000 / sr;
+    c = ctl;
+    cons = c.cons;
+    const double dt = count / sr;
+    ageMs += dt * 1000;
+    noteMs += dt * 1000;
     frameAt += count;
     bool all = true;
     if (frameAt >= frameLen) { // the frame clock: every singer moves on 10 ms and takes a new target
@@ -279,8 +578,67 @@ void Choir::control(int count, float vowelShift, double hz) {
             advance(s, stepMs);
             if (s.done) { s.to.av = s.to.ah = s.to.af = s.to.ab = 0; continue; }
             if (s.wait > 0) continue;
-            s.to = eval(s, s.idx, s.t, shift);
+            s.to = eval(s, s.idx, s.t, c.vowelShift);
         }
+    }
+    if (inhaleLen > 0 && inhaleMs < inhaleLen) inhaleMs += float(dt * 1000);
+    // EFFORT (the velocity moves it: 100 is as set; SHAPE moves it too): Rd, a tilt, a level and the breath
+    effortNow = clampf(c.effort + (c.vel * 127 - 100) * 0.5f + (c.shape - 50) * 0.8f, 0, 100);
+    const float soft = clampf((50 - effortNow) / 50, 0, 1);
+    const float tl = soft * 14; // dB down at 3 kHz
+    tiltHz = tl > 0.1f ? 3000 / std::sqrt(std::pow(10.f, tl / 10) - 1) : 0;
+    const float tiltA = tiltHz > 0 ? float(1 - std::exp(-2 * PI * tiltHz / sr)) : 1.f;
+    levelK = std::pow(10.f, (effortNow - 50) / 50 * 4 / 20);
+    aspK = breath + c.breath + soft * 0.2f;
+    // the pitch's dynamics: OVERSHOOT sets the damping (1 none .. 0.3 a lot), LEGATO how slowly the pitch moves
+    const bool robot = type == VT_ROBOT;
+    const double zeta = robot ? 1.0 : 1.0 - 0.7 * c.overshoot / 100;
+    const double wn = 2 * PI * (robot ? 20.0 : 14.0 * std::exp2(-c.legato / 100 * 2.5));
+    const double base = 12 * std::log2(std::max(1.0, c.hz) / 440);
+    const float jk = float(1 - std::exp(-dt / 0.2)), sq = robot ? 0.f : 1.f;
+    const float reg = clampf(1 - c.vibReg / 100, 0, 1);
+    const float pos4[maxSingers] = { -0.27f, 0.27f, -0.8f, 0.8f }, pos3[3] = { 0, -0.8f, 0.8f }, pos2[2] = { -0.5f, 0.5f };
+    for (int i = 0; i < n; ++i) {
+        Singer& s = sg[i];
+        s.tiltA = tiltA;
+        // STAGE: the singers placed left to right (equal power; one in the middle is in both at full)
+        const float p = clampf(c.stage / 100 * (n == 4 ? pos4[i] : n == 3 ? pos3[i] : n == 2 ? pos2[i] : 0.f), -1, 1);
+        const float th = float((p + 1) * PI / 4);
+        s.panL = std::cos(th) * 1.41421356f;
+        s.panR = std::sin(th) * 1.41421356f;
+        // JUST: toward the just ratio of this singer's tone over the chord's root, with a lag of about 200 ms
+        float want = 0;
+        if (c.just > 0) {
+            const int midi = int(std::lround(69 + base + s.semis));
+            const int root = c.root >= 0 ? c.root : ((int(std::lround(69 + base)) % 12) + 12) % 12;
+            int tones = c.root >= 0 ? c.tones : 0;
+            if (c.root < 0) for (int k = 0; k < n; ++k) tones |= 1 << ((int(sg[k].semis) % 12 + 12) % 12);
+            want = justCents(midi - root, tones) / 100 * c.just / 100;
+        }
+        s.justC += (want - s.justC) * jk;
+        // SPREAD: the onset's error, corrected over about a quarter second
+        const float sp = s.spread0 * std::exp(-float(noteMs) / 250) * sq;
+        const double target = base + s.semis + s.cents / 100 + s.justC + sp;
+        if (!s.pitchOn && s.wait <= 0) { // SCOOP: a fresh note comes up from below; its first period starts now
+            s.px = target - (robot ? 0.0 : double(scoopNow));
+            s.pv = 0;
+            s.pitchOn = true;
+            period(s);
+            s.ph = 0;
+        }
+        // the second-order system: f'' + 2 zeta w f' + w^2 f = w^2 target (semi-implicit Euler, a control block a step)
+        if (s.pitchOn) {
+            s.pv += (wn * wn * (target - s.px) - 2 * zeta * wn * s.pv) * dt;
+            s.px += s.pv * dt;
+        }
+        // the vibrato's rate and depth wander (random walks pulled home over about half a second) unless REGULARITY
+        // is 100; the drift is a slower walk of a few cents
+        const float sdt = float(std::sqrt(dt));
+        s.vibRw += -s.vibRw * float(dt / 0.6) + reg * 1.1f * sdt * gauss(s.rng);
+        s.vibDw += -s.vibDw * float(dt / 0.8) + reg * 1.1f * sdt * gauss(s.rng);
+        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * sdt * gauss(s.rng); // (about a cent)
+        s.vibPh += float(2 * PI * c.vibRate * s.vibK * (1 + 0.06f * s.vibRw) * dt);
+        if (s.vibPh > float(2 * PI)) s.vibPh -= float(2 * PI);
     }
     const float k = float(frameAt / frameLen);
     for (int i = 0; i < n; ++i) {
@@ -288,83 +646,183 @@ void Choir::control(int count, float vowelShift, double hz) {
         auto flush = [](float& z) { if (std::fabs(z) < 1e-20f) z = 0; }; // no denormals in the silences
         for (auto& r : s.r) { flush(r.z1); flush(r.z2); }
         flush(s.npole.z1); flush(s.npole.z2); flush(s.nzero.z1); flush(s.nzero.z2);
-        flush(s.p1.y1); flush(s.p1.y2); flush(s.p2.y1); flush(s.p2.y2); flush(s.tilt); flush(s.asp);
-        // a held sound keeps its filters; anything moving is recomputed every block
-        const bool same = std::memcmp(&s.from, &s.to, sizeof(ChoirFrame)) == 0;
-        if (!same) s.steady = false;
-        coeffs(s, k);
-        s.steady = same;
+        flush(s.p1.y1); flush(s.p1.y2); flush(s.p2.y1); flush(s.p2.y2); flush(s.tiltZ); flush(s.asp);
+        flush(s.wh.y1); flush(s.wh.y2);
+        // this block's frame: between the frame clock's targets, then the singer's own changes
+        ChoirFrame F;
+        const ChoirFrame &a = s.from, &b = s.to;
+        for (int q = 0; q < 5; ++q) { F.f[q] = lerpf(a.f[q], b.f[q], k); F.bw[q] = lerpf(a.bw[q], b.bw[q], k); }
+        F.nasal = lerpf(a.nasal, b.nasal, k);
+        F.av = lerpf(a.av, b.av, k);
+        F.q1 = lerpf(a.q1, b.q1, k); F.q2 = lerpf(a.q2, b.q2, k);
+        F.cw = lerpf(a.cw, b.cw, k); F.cx = b.cx; F.ca = lerpf(a.cx == b.cx ? a.ca : b.ca, b.ca, k);
+        F.cw2 = lerpf(a.cw2, b.cw2, k); F.cx2 = b.cx2; F.ca2 = b.ca2;
+        F.lips = lerpf(a.lips, b.lips, k); F.velum = lerpf(a.velum, b.velum, k); F.abd = lerpf(a.abd, b.abd, k);
+        shapeFrame(s, F, k);
+        if (std::memcmp(&F, &s.now, sizeof(ChoirFrame)) != 0 || s.burst > 0) {
+            s.now = F;
+            if (s.engine == SE_TUBE) { tubeShape(i, F); s.f1 = F.f[0]; s.f2 = F.f[1]; }
+            else coeffs(s, F);
+        }
         if (s.voiced) { // the vowels evened out (run() follows the voiced power)
             s.voiced = false;
-            const float want = std::clamp(std::pow(AGC_REF / std::sqrt(std::max(1e-9f, s.pw)), 0.8f), 0.8f, 3.2f);
+            const float want = std::clamp(std::pow(AGC_REF / std::sqrt(std::max(1e-9f, s.pw)), 0.8f), 0.25f, 3.2f);
             s.agc += (want - s.agc) * agcK * float(count) / 16;
         }
         all = all && sg[i].done && sg[i].from.av + sg[i].from.ah + sg[i].from.af + sg[i].from.ab < 1e-4f;
     }
-    if (all) fin = true;
+    if (all && (inhaleLen <= 0 || inhaleMs >= inhaleLen)) fin = true;
 }
 
-float Choir::run(double hz, float in) {
-    if (!on) return 0;
-    float out = 0;
+// the parallel branch (KLATT's and FOF's): frication and the stops' bursts, noise through two band-passes
+float Choir::parallel(Singer& s, float af, float ab, float k) {
+    const ChoirFrame &a = s.from, &b = s.to;
+    float fr = 0;
+    const float fa = af + s.burst;
+    if (fa > 1e-4f || ab > 1e-4f || s.click > 0) {
+        const float ns = rnd(s.rng) + s.click;
+        s.click = 0;
+        float p1 = 0, p2 = 0;
+        const float ap1 = lerpf(a.ap1, b.ap1, k), ap2 = lerpf(a.ap2, b.ap2, k);
+        if (s.fp1 > 0) p1 = s.p1.run(ns);
+        if (s.fp2 > 0) p2 = s.p2.run(ns);
+        const float w1 = s.burst > 0.01f ? 1.f : ap1, w2 = s.burst > 0.01f ? 0.4f : ap2;
+        fr = fa * (w1 * p1 + w2 * p2) * 1.4f + ab * ns * 0.25f + s.burst * ns * 0.1f;
+        s.burst *= s.burstK;
+        if (s.burst < 1e-4f) s.burst = 0;
+    }
+    return fr;
+}
+
+float Choir::klatt(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k) {
+    float x = src * av + aspN * (ah * 0.9f + aspK * av * 0.6f) + in * 0.5f;
+    x = s.nzero.runAnti(x);
+    x = s.npole.run(x);
+    for (int r = 4; r >= 0; --r) x = s.r[r].run(x);
+    const float fr = parallel(s, af, ab, k);
+    const float bright = x + EMPH * (x - s.xPrev); // the chip's output stage: a lift in the highs, for the consonants and the buzz
+    s.xPrev = x;
+    // a singer evens the vowels out: EE, OO and a hum let less of the buzz through the tract than AH does. The voiced
+    // sound's power (over its voicing) is followed while it is voiced; control() brings it toward AH's, partly
+    if (av > 0.25f && type != VT_WHISPER) { s.pw += (bright * bright / (av * av) - s.pw) * agcPw; s.voiced = true; }
+    float out = bright * s.agc * 0.55f;
+    if (s.whG > 0) out += s.wh.run(bright) * s.whG * 2.5f * s.agc;
+    return out * levelK + fr * 0.5f;
+}
+
+// FOF: at each glottal closure a grain starts for each formant, a sinusoid at the formant's frequency under an
+// envelope that rises over the skirt's time ((1 - cos) / 2, its width the skirt's bandwidth) and decays as the
+// formant's bandwidth says (exp(-pi B t)); its amplitude is the source's at that frequency (the LF table's harmonic,
+// this period's Rd) times the tract's gain there. Rodet (1984)
+void Choir::fofStart(Singer& s, float av) {
+    const sing::LfTables& T = sing::lfTables();
+    // the skirt: sharper (a wider skirt, a brighter grain) the harder the singer sings
+    // (F1's the longest: its skirt is what would bury F2 under it)
+    const float attMs = 2.2f + 1.6f * clampf((60 - effortNow) / 60, 0, 1);
+    for (int k = 0; k < 5; ++k) {
+        const int attN = std::max(2, int(attMs * (k == 0 ? 2.f : 1.f) * 0.001f * float(sr)));
+        const float f = s.fofF[k];
+        if (f >= 0.46f * float(sr) || av <= 1e-4f) continue;
+        const float hh = std::clamp(f / std::max(20.f, s.hz), 1.f, float(sing::LfTables::MAXH - 1));
+        const int h = int(hh);
+        const float u = hh - float(h);
+        const float m0 = T.hmag[s.row][h] + (T.hmag[s.row][h + 1] - T.hmag[s.row][h]) * u;
+        const float m1 = T.hmag[s.row + 1][h] + (T.hmag[s.row + 1][h + 1] - T.hmag[s.row + 1][h]) * u;
+        FofGrain& g = s.fof[k].g[s.fof[k].next];
+        s.fof[k].next = (s.fof[k].next + 1) % 6;
+        const double w = 2 * PI * f / sr;
+        g.re = 1; g.im = 0;
+        g.cr = float(std::cos(w)); g.ci = float(std::sin(w));
+        g.env = s.fofAmp[k] * (m0 + (m1 - m0) * s.w) * s.amp * av * FOF_GAIN * std::sqrt(150 / std::max(40.f, s.hz)); // (grains come f0 times a second: their power goes as f0)
+        g.decay = float(std::exp(-PI * std::max(20.f, s.fofBw[k]) / sr));
+        g.attN = attN;
+        g.attK = float(PI / attN);
+        g.att = 0;
+        g.age = 0;
+        g.life = int(std::min(0.04 * sr, 6.9 / (PI * std::max(20.f, s.fofBw[k])) * sr));
+    }
+}
+
+float Choir::fofRun(Singer& s, float aspN, float av, float ah, float af, float ab, float k) {
+    if (s.newPeriod) { s.newPeriod = false; fofStart(s, av); }
+    float y = 0;
+    for (int f = 0; f < 5; ++f)
+        for (FofGrain& g : s.fof[f].g) {
+            if (g.age >= g.life) continue;
+            const float re = g.re * g.cr - g.im * g.ci, im = g.re * g.ci + g.im * g.cr;
+            g.re = re; g.im = im;
+            float e = g.env;
+            if (g.age < g.attN) e *= 0.5f * (1 - std::cos(g.attK * float(g.age)));
+            y += e * im;
+            g.env *= g.decay;
+            ++g.age;
+        }
+    // the breath and the H: noise through band-passes at F1..F3
+    const float n = aspN * (ah * 0.9f + aspK * av * 0.6f);
+    if (n != 0) y += (s.fn[0].run(n) + 0.7f * s.fn[1].run(n) + 0.4f * s.fn[2].run(n)) * 2.5f;
+    if (av > 0.25f && type != VT_WHISPER) { s.pw += (y * y / (av * av) - s.pw) * agcPw; s.voiced = true; }
+    float out = y * s.agc * 0.55f;
+    if (s.whG > 0) out += s.wh.run(y) * s.whG * 2.5f * s.agc;
+    return out * levelK + parallel(s, af, ab, k) * 0.5f;
+}
+
+void Choir::run(float in, float& L, float& R) {
+    L = R = 0;
+    if (!on) return;
     const float k = float(frameAt / frameLen);
-    const float vibDepth = vib * 0.5f * std::min(1.f, float(ageMs / 300)); // semitones, fading in
     for (int i = 0; i < n; ++i) {
         Singer& s = sg[i];
         if (s.wait > 0) continue;
         const ChoirFrame &a = s.from, &b = s.to;
         float av = lerpf(a.av, b.av, k), ah = lerpf(a.ah, b.ah, k) * cons, af = lerpf(a.af, b.af, k) * cons, ab = lerpf(a.ab, b.ab, k) * cons;
         if (type == VT_WHISPER) { ah = std::max(ah, av * 0.7f); av = 0; }
-        // the glottis
-        s.vibPh += float(2 * PI * s.vibRate / sr);
-        if (s.vibPh > float(2 * PI)) s.vibPh -= float(2 * PI);
-        const double f0 = hz * std::exp2((s.semis + s.cents / 100 + vibDepth * std::sin(s.vibPh)) / 12) * s.jit;
-        const double dt = std::min(0.5, f0 / sr);
-        s.ph += dt;
-        if (s.ph >= 1) {
-            s.ph -= 1;
-            s.jit = 1 + jitter * rnd(s.rng);
-            s.shim = 1 + shimmer * rnd(s.rng);
-        }
-        const double q = s.ph;
-        float g = 0;
-        if (q < oq) { const double tau = q / oq; g = float(2 * tau - 3 * tau * tau) * 1.5f; }
-        double tq = q - oq;
-        if (tq < 0) tq += 1;
-        g += 0.75f * polyblep(tq, dt / oq); // the closure is a step up of 1.5: smooth it, so high voices do not alias
-        g *= s.shim;
-        s.tilt += (g - s.tilt) * tiltK;
-        // aspiration: the H and the breath, louder while the glottis is open
+        float flow = 0;
+        const float src = glottis(s, flow);
+        // aspiration: the H and the breath, gated by the glottal flow (pulsed), with what leaks through when it closes
         const float nz = rnd(s.rng);
         s.asp += (nz - s.asp) * 0.5f;
-        const float open = q < oq ? 1.f : 0.45f;
-        float x = s.tilt * av + s.asp * (ah * 0.9f + breath * av * open * 0.6f) + in * 0.5f;
-        x = s.nzero.runAnti(x);
-        x = s.npole.run(x);
-        for (int r = 4; r >= 0; --r) x = s.r[r].run(x);
-        // the parallel branch: frication and the stops' bursts
-        float fr = 0;
-        const float fa = af + s.burst;
-        if (fa > 1e-4f || ab > 1e-4f || s.click > 0) {
-            const float ns = rnd(s.rng) + s.click;
-            s.click = 0;
-            float p1 = 0, p2 = 0;
-            const float ap1 = lerpf(a.ap1, b.ap1, k), ap2 = lerpf(a.ap2, b.ap2, k);
-            if (s.fp1 > 0) p1 = s.p1.run(ns);
-            if (s.fp2 > 0) p2 = s.p2.run(ns);
-            const float w1 = s.burst > 0.01f ? 1.f : ap1, w2 = s.burst > 0.01f ? 0.4f : ap2;
-            fr = fa * (w1 * p1 + w2 * p2) * 1.4f + ab * ns * 0.25f + s.burst * ns * 0.1f;
-            s.burst *= s.burstK;
-            if (s.burst < 1e-4f) s.burst = 0;
+        const float gr = c.growl / 100;
+        // (a whisper holds the glottis open: its noise is not pulsed)
+        const float aspN = type == VT_WHISPER ? s.asp * 1.25f : s.asp * (s.leak + (1 - s.leak) * flow) * (1 + gr * 0.8f);
+        if (s.engine == SE_TUBE) { // (the tube runs its lanes together, after)
+            tSrc[i] = src * av + in * 0.5f;
+            tFlow[i] = flow;
+            tAsp[i] = aspN * (ah * 0.9f + aspK * av * 0.6f) * TUBE_ASP;
+            tFric[i] = cons * (0.7f + 0.6f * c.diction / 100);
+            tNoise[i] = rnd(s.rng);
+            tAv[i] = av;
+            continue;
         }
-        const float bright = x + EMPH * (x - s.xPrev); // the chip's output stage: a lift in the highs, for the consonants and the buzz
-        s.xPrev = x;
-        // a singer evens the vowels out: EE, OO and a hum let less of the buzz through the tract than AH does. The
-        // voiced sound's        // power (over its voicing) is followed while it is voiced; control() brings it toward AH's, partly
-        if (av > 0.25f && type != VT_WHISPER) { s.pw += (bright * bright / (av * av) - s.pw) * agcPw; s.voiced = true; }
-        out += bright * s.agc * 0.55f + fr * 0.5f;
+        const float out = s.engine == SE_FOF ? fofRun(s, aspN, av, ah, af, ab, k) : klatt(s, src, aspN, in, av, ah, af, ab, k);
+        L += out * s.panL * s.gainNow;
+        R += out * s.panR * s.gainNow;
     }
-    return out * gain * 0.6f;
+    if (anyTube) {
+        float y[4];
+        tube.run(tSrc, tFlow, tAsp, tFric, tNoise, y);
+        for (int i = 0; i < n; ++i) {
+            Singer& s = sg[i];
+            if (s.engine != SE_TUBE || s.wait > 0) continue;
+            const float x = y[i] * TUBE_GAIN, av = tAv[i];
+            if (av > 0.25f && type != VT_WHISPER) { s.pw += (x * x / (av * av) - s.pw) * agcPw; s.voiced = true; }
+            float out = x * s.agc * 0.55f;
+            if (s.whG > 0) out += s.wh.run(x) * s.whG * 2.5f * s.agc;
+            out *= levelK * s.gainNow;
+            L += out * s.panL;
+            R += out * s.panR;
+        }
+        for (int i = 0; i < 4; ++i) tSrc[i] = tAsp[i] = tNoise[i] = 0;
+    }
+    // BREATH SYNC: the breath in before the phrase, a rush of noise through the open mouth
+    if (inhaleLen > 0 && inhaleMs < inhaleLen) {
+        const float u = inhaleMs / inhaleLen;
+        const float env = std::sin(float(PI) * std::pow(u, 0.7f)) * inhaleAmt;
+        const float nz = inhaleBp.run(rnd(nrng)) * env * 0.35f;
+        L += nz;
+        R += nz;
+    }
+    L *= gain * 0.6f;
+    R *= gain * 0.6f;
 }
 
 } // namespace s88

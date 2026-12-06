@@ -84,6 +84,15 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
+    // the singing voice (spec section 21). engine: every singer's (0 KLATT, 1 TUBE, 2 FOF) unless its own (seng, -1: as
+    // engine) says; glottis: 0 the LF model, 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
+    // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
+    // (0..127 each; its path the morph) and vsq how far the vowels go to it. The vibrato's depth is speech.vib.
+    int engine = 0, glottis = 0;
+    int seng[4] = { -1, -1, -1, -1 };
+    float len = 0, rd = 0.8f, effort = 50, ring = 15, open = 0, tongue = 0, nasal = 0, growl = 0, fry = 0;
+    float vibRate = 5.5f, vibDelay = 250, vibReg = 60, scoop = 15, overshoot = 40, diction = 50, legato = 50;
+    float just = 0, scatter = 40, spread = 20, blend = 50, stage = 40, inhale = 0, whistle = 0, wharm = 8, shape = 50, vsq = 0;
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);
@@ -138,11 +147,18 @@ struct Seg {
     float fp1 = 0, bp1 = 0, ap1 = 0;      // the fricative's parallel resonances: Hz, bandwidth, amplitude
     float fp2 = 0, bp2 = 0, ap2 = 0;
     float nasal = 0;                      // 0..1: the nasal pole and zero apart (a murmur)
+    // TUBE's (spec 21.3): the vowel in Story's modes (from F1 and F2, or the next vowel's for a consonant), the
+    // constriction (where, 0 glottis .. 1 lips; its area, cm2; its weight 0..1) and a second (R, L, W), the lips rounded
+    // (0..1), the velum's opening (cm2), the glottis held apart (cm2: the voiceless sounds)
+    float q1 = 0, q2 = 0, cx = 0.9f, ca = 1, cw = 0, cx2 = 0.4f, ca2 = 1, cw2 = 0, lips = 0, velum = 0, abd = 0;
 };
 std::vector<std::string> wordPhonemes(const std::string& word);
 std::vector<Seg> wordSegments(const std::string& word);
 std::vector<std::string> lyricWords(const std::string& s);
 bool phoneme(const std::string& k, Seg& out);
+struct NotePhonemes;
+// a note's phonemes from WORDS (PhonemeStream.h) as segments; hold: the one held for the note's length (-1 none)
+int noteSegments(const NotePhonemes& np, Seg* out, int max, int& hold);
 extern const char* const VOWEL_ARC[5];
 
 struct Word { std::string word; std::vector<Seg> segs; };
@@ -344,6 +360,9 @@ float paramFromSong(const Song& s, int i);
 void paramToSong(Song& s, int i, float v);
 void paramToJson(Json& song, int i, float v); // the same, in the song's JSON
 float paramFromJson(const Json& song, int i);
+
+// the tract length (cm) an old voice type sings with (BASS 19 .. SOPRANO 14.6; ROBOT, WHISPER a tenor's)
+float voiceTypeLen(int voiceType);
 
 // small helpers
 void applyDecay(Track& t);                  // the DECAY macro onto the envelopes

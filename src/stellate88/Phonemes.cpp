@@ -2,6 +2,9 @@
 // and phonemes to Klatt targets (Seg) with the stops split into closure, burst and aspiration.
 // The targets follow Klatt (1980) and Peterson & Barney's male averages; the choir scales the tract.
 #include "Model.h"
+#include "PhonemeStream.h"
+#include "Tract.h"
+#include <cmath>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -30,6 +33,7 @@ const Ph TABLE[] = {
     { "ER", 'V', 140, 470, 1380, 1690, 60, 90, 110, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { "AX", 'V', 60, 500, 1400, 2450, 70, 100, 160, 0.9f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { "OW", 'V', 140, 540, 960, 2400, 70, 90, 150, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { "E", 'V', 130, 440, 1980, 2600, 60, 100, 150, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },  // a pure close-mid e (Latin, Italian)
     // semivowels and liquids
     { "W", 'S', 60, 290, 610, 2150, 50, 80, 120, 0.85f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { "Y", 'S', 55, 260, 2070, 3020, 40, 150, 250, 0.85f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -64,10 +68,11 @@ Seg fromPh(const Ph& p) {
     return s;
 }
 
+void tubeTargets(std::vector<Seg>& s);
 const std::map<std::string, Seg>& PH() {
     static const std::map<std::string, Seg> m = [] {
         std::map<std::string, Seg> p;
-        for (const auto& e : TABLE) p[e.k] = fromPh(e);
+        for (const auto& e : TABLE) { std::vector<Seg> one { fromPh(e) }; tubeTargets(one); p[e.k] = one[0]; }
         return p;
     }();
     return m;
@@ -271,6 +276,61 @@ void expand(const std::string& code, std::vector<Seg>& out) {
 
 // aspiration and H take the formants of what follows; pauses take their neighbours' (they are silent,
 // and the transitions out of them should not sweep)
+// TUBE's targets for a segment: the consonants' gestures in the tract (place 0 glottis .. 1 lips, area cm2), after the
+// places phonetics gives them (bilabial at the lips, alveolar at 0.88, postalveolar 0.84, palatal 0.76, velar 0.66 of the
+// way up a 17.5 cm tract) and the areas of Story's consonant superposition (a stop closes to 0, a fricative leaves a
+// slit of 0.05..0.15 cm2, an approximant 0.25..0.6); the vowels' (q1, q2) from their formants
+void tubeTargets(std::vector<Seg>& s) {
+    struct T { const char* k; float cx, ca, cx2, ca2, cw2, lips, velum, abd; };
+    static const T TB[] = {
+        { "P", 1.0f, 0, 0, 1, 0, 0, 0, 0.22f }, { "B", 1.0f, 0, 0, 1, 0, 0, 0, 0.04f }, { "M", 1.0f, 0, 0, 1, 0, 0, 0.5f, 0.02f },
+        { "T", 0.88f, 0, 0, 1, 0, 0, 0, 0.22f }, { "D", 0.88f, 0, 0, 1, 0, 0, 0, 0.04f }, { "N", 0.88f, 0, 0, 1, 0, 0, 0.5f, 0.02f },
+        { "DX", 0.88f, 0, 0, 1, 0, 0, 0, 0.02f },
+        { "K", 0.66f, 0, 0, 1, 0, 0, 0, 0.22f }, { "G", 0.66f, 0, 0, 1, 0, 0, 0, 0.04f }, { "NG", 0.66f, 0, 0, 1, 0, 0, 0.5f, 0.02f },
+        { "F", 0.99f, 0.1f, 0, 1, 0, 0, 0, 0.25f }, { "V", 0.99f, 0.12f, 0, 1, 0, 0, 0, 0.05f },
+        { "TH", 0.95f, 0.14f, 0, 1, 0, 0, 0, 0.25f }, { "DH", 0.95f, 0.16f, 0, 1, 0, 0, 0, 0.05f },
+        { "S", 0.9f, 0.05f, 0, 1, 0, 0, 0, 0.25f }, { "Z", 0.9f, 0.06f, 0, 1, 0, 0, 0, 0.05f },
+        { "SH", 0.84f, 0.1f, 0, 1, 0, 0.5f, 0, 0.25f }, { "ZH", 0.84f, 0.12f, 0, 1, 0, 0.5f, 0, 0.05f },
+        { "CH", 0.84f, 0.1f, 0, 1, 0, 0.5f, 0, 0.25f }, { "J", 0.84f, 0.12f, 0, 1, 0, 0.5f, 0, 0.05f },
+        { "L", 0.87f, 0.3f, 0.4f, 1.2f, 0.5f, 0, 0, 0.02f }, { "R", 0.8f, 0.35f, 0.35f, 0.8f, 0.8f, 0.6f, 0, 0.02f },
+        { "W", 0.64f, 0.6f, 1.0f, 0.3f, 1.0f, 0.9f, 0, 0.02f }, { "Y", 0.76f, 0.3f, 0, 1, 0, 0, 0, 0.02f },
+        { "H", 0, 1, 0, 1, 0, 0, 0, 0.3f },
+    };
+    float q1 = NAN, q2 = NAN; // (the last solution starts the next search)
+    for (Seg& g : s) {
+        if (g.kind == 'V' || g.kind == 'G') { tract::qFromFormants(g.f1, g.f2, q1, q2); g.q1 = q1; g.q2 = q2; }
+        g.cw = 0; g.cw2 = 0; g.lips = 0; g.velum = g.nasal > 0 ? 0.5f : 0; g.abd = g.av > 0.2f ? 0.02f : 0;
+        if (g.kind == 'V' || g.kind == 'G' || g.kind == 'P') continue;
+        for (const T& t : TB) {
+            if (std::strcmp(t.k, g.k) != 0) continue;
+            if (t.cx > 0) { g.cx = t.cx; g.ca = t.ca; g.cw = 1; }
+            if (t.cw2 > 0) { g.cx2 = t.cx2; g.ca2 = t.ca2; g.cw2 = t.cw2; }
+            g.lips = t.lips; g.velum = std::max(g.velum, t.velum); g.abd = t.abd;
+            break;
+        }
+        // a stop's parts: the closure is shut; the burst opens it a little; the aspiration (an 'A' named for the
+        // stop) is open, the glottis apart
+        if (g.kind == 'B') { g.ca = 0.12f; }
+        if (g.kind == 'A') { g.cw = 0; g.abd = 0.3f; }
+        if (g.kind == 'C' && g.av > 0) g.abd = 0.04f; // (a voiced closure: the voice bar)
+    }
+    // a consonant rides on the vowels around it: its (q1, q2) the next vowel's (anticipation), else the last one's
+    for (size_t i = 0; i < s.size(); ++i) {
+        Seg& g = s[i];
+        if (g.kind == 'V' || g.kind == 'G') continue;
+        const Seg* v = nullptr;
+        for (size_t j = i + 1; j < s.size() && v == nullptr; ++j) if (s[j].kind == 'V' || s[j].kind == 'G') v = &s[j];
+        for (size_t j = i; j-- > 0 && v == nullptr;) if (s[j].kind == 'V' || s[j].kind == 'G') v = &s[j];
+        if (v != nullptr) { g.q1 = v->q1; g.q2 = v->q2; }
+        else { float a = NAN, b = NAN; tract::qFromFormants(500, 1500, a, b); g.q1 = a; g.q2 = b; }
+        if (g.kind == 'S' || g.kind == 'N') { // a semivowel or nasal's own formants pull the vowel under it halfway
+            float a = g.q1, b = g.q2;
+            tract::qFromFormants(g.f1, g.f2, a, b);
+            if (g.kind == 'S') { g.q1 = 0.5f * (g.q1 + a); g.q2 = 0.5f * (g.q2 + b); }
+        }
+    }
+}
+
 void finish(std::vector<Seg>& s) {
     // velars take their place from the vowel: the locus and the burst near its F2 (the velar pinch)
     for (size_t i = 0; i < s.size(); ++i) {
@@ -295,6 +355,7 @@ void finish(std::vector<Seg>& s) {
         g.f1 = src->f1; g.f2 = src->f2; g.f3 = src->f3;
         if (g.kind == 'P') { g.b1 = src->b1; g.b2 = src->b2; g.b3 = src->b3; }
     }
+    tubeTargets(s);
 }
 } // namespace
 
@@ -326,6 +387,45 @@ std::vector<Seg> wordSegments(const std::string& word) {
     for (const auto& p : wordPhonemes(word)) expand(p, out);
     finish(out);
     return out;
+}
+
+// a note's phonemes (the WORDS stream, PhonemeStream.h) as the tract's targets: each event's phoneme expanded as a
+// word's are (stops into closure, burst and aspiration; diphthongs into the vowel held and the glide at its end), with
+// the event's length when it has one. hold: the nucleus's segment (the first vowel segment of the PE_NUCLEUS event).
+int noteSegments(const NotePhonemes& np, Seg* out, int max, int& hold) {
+    std::vector<Seg> segs;
+    hold = -1;
+    for (int i = 0; i < np.n && i < maxNotePhonemes; ++i) {
+        const PhonemeEvent& e = np.ev[i];
+        std::string code = phonemeName(e.ph);
+        switch (e.ph) {
+        case PH_SIL: case PH_Q: code = "_"; break;
+        case PH_HH: code = "H"; break;
+        case PH_JH: code = "J"; break;
+        case PH_OW: code = "OH"; break; // ARPAbet's OW glides to UW; the table's OW is a pure o
+        case PH_O: code = "OW"; break;
+        default: break;
+        }
+        const size_t at = segs.size();
+        if (e.ph == PH_RR) { for (int k = 0; k < 3; ++k) expand("DX", segs); }
+        else expand(code, segs);
+        if (e.ph == PH_Q || e.ph == PH_SIL) for (size_t k = at; k < segs.size(); ++k) segs[k].dur = e.ph == PH_Q ? 35.f : e.dur > 0 ? e.dur : 90.f;
+        else if (e.dur > 0 && segs.size() > at) { // its own length: the segments it made scaled to it
+            float tot = 0;
+            for (size_t k = at; k < segs.size(); ++k) tot += segs[k].dur;
+            for (size_t k = at; k < segs.size(); ++k) segs[k].dur *= e.dur / std::max(1.f, tot);
+        }
+        if ((e.flags & PE_NUCLEUS) && hold < 0 && segs.size() > at) hold = int(at);
+    }
+    finish(segs);
+    if (hold < 0) { // no nucleus marked: the last vowel, else a sound that can be held
+        for (size_t j = 0; j < segs.size(); ++j) if (segs[j].kind == 'V') hold = int(j);
+        if (hold < 0) for (size_t j = 0; j < segs.size(); ++j) if (segs[j].kind == 'G' || segs[j].kind == 'S' || segs[j].kind == 'N') hold = int(j);
+    }
+    const int n = std::min(max, int(segs.size()));
+    for (int j = 0; j < n; ++j) out[j] = segs[size_t(j)];
+    if (hold >= n) hold = -1;
+    return n;
 }
 
 std::vector<std::string> lyricWords(const std::string& s) {

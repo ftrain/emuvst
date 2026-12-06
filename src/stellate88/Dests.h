@@ -25,6 +25,10 @@ enum DestField {
     F_MENV_A, F_MENV_D, F_MENV_S, F_MENV_R, F_AMP_A, F_AMP_D, F_AMP_S, F_AMP_R,
     F_LFO_AMOUNT, F_LFO_DELAY, // (op: the LFO, 0..3)
     F_BITS, F_RATE, F_CRUSH, F_SP_RATE, F_SP_SIZE, F_SP_VIB, F_SP_GLIDE,
+    // the singing voice's (the patch's first VOICE operator: spec section 21)
+    F_SG_LEN, F_SG_RD, F_SG_EFFORT, F_SG_RING, F_SG_OPEN, F_SG_TONGUE, F_SG_NASAL, F_SG_GROWL, F_SG_FRY, F_SG_VIBRATE, F_SG_VIBDELAY,
+    F_SG_VIBREG, F_SG_SCOOP, F_SG_OVERSHOOT, F_SG_DICTION, F_SG_LEGATO, F_SG_SHAPE, F_SG_ENGINE, F_SG_VSQ, F_SG_JUST, F_SG_SCATTER,
+    F_SG_SPREAD, F_SG_BLEND, F_SG_STAGE, F_SG_INHALE, F_SG_WHISTLE, F_SG_WHARM,
     // the track's
     F_T_LEVEL, F_T_PAN, F_T_SEND, F_T_EQ, F_T_INS, F_T_INSMIX // (op: the send 0..2, the EQ band 0..3, the insert 0..2; sub: its parameter)
 };

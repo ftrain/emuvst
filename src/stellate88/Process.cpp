@@ -314,7 +314,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.chord };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -354,6 +354,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;
+            if (e.chord != 0xFFFF) { rt.chordRoot = e.chord & 15; rt.chordTones = e.chord >> 4; }
             applyLanes(e.t, e.pat, e.local, e.pass);
             break;
         case ev::BEAT:

@@ -1,13 +1,15 @@
-// The ISD-88's formant choir (spec section 2): a Klatt-style synthesiser, one to four singers per voice.
+// The ISD-88's singing voice (spec sections 2 and 21): one to four singers per voice, each with its own glottis, its
+// own pitch (a singer's: an F0 that overshoots and settles, a vibrato that comes in late and wanders) and one of three
+// tracts: KLATT (a cascade of formant resonators, the 1980s speech chip), TUBE (a Kelly-Lochbaum waveguide of the vocal
+// tract's area function, with a nose; Tube.h) or FOF (Rodet's formant wave functions, a grain per formant per period).
 //
-// Each singer has a glottal source (a KLGLOTT88 pulse with jitter, shimmer, spectral tilt and aspiration
-// noise), a cascade tract (a nasal zero and pole, then F5..F1) and a parallel branch of two noise
-// resonators and a bypass for fricatives and bursts. Its parameters move on a 10 ms frame clock: at each
-// frame the singer's place in the phoneme sequence advances and a new target is computed, with
-// coarticulation (each parameter moves from the boundary between two segments to the segment's
-// target and on to the next boundary); between frames the targets are interpolated.
+// The phonemes move on a 10 ms frame clock: at each frame a singer's place in the phoneme sequence advances and a new
+// target is computed with coarticulation (each parameter moves from the boundary between two segments to the
+// segment's target and on to the next boundary); between frames the targets are interpolated. The source and the
+// pitch are pitch-synchronous: a singer chooses its period, its Rd and its amplitude at each glottal closure.
 #pragma once
 #include "Model.h"
+#include "Tube.h"
 #include <cstdint>
 
 namespace s88 {
@@ -24,11 +26,21 @@ struct Bp { // a two-pole band-pass with unity gain at its centre
     float run(float x) { const float y = g * (x - x2) + b * y1 + c * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }
 };
 
+enum SingEngine { SE_KLATT, SE_TUBE, SE_FOF, SE_COUNT };
+
 struct ChoirFrame {
     float f[5] = { 500, 1500, 2500, 3300, 3850 }, bw[5] = { 70, 100, 150, 250, 200 };
     float av = 0, ah = 0, af = 0, ab = 0, nasal = 0;
     float fp1 = 5000, bp1 = 800, ap1 = 0, fp2 = 0, bp2 = 0, ap2 = 0;
+    // the tube's: the vowel (Story's q1, q2), the consonant's constriction (where along the tract 0 glottis .. 1 lips,
+    // its area in cm2, its weight 0..1), a second constriction (R's, L's), the lips' rounding, the velum's opening (cm2)
+    // and the glottis held apart (cm2: H, the voiceless sounds)
+    float q1 = 0, q2 = 0, cx = 0.9f, ca = 1, cw = 0, cx2 = 0.4f, ca2 = 1, cw2 = 0, lips = 0, velum = 0, abd = 0;
 };
+
+// FOF: a formant's grains (a few overlap, one started a period)
+struct FofGrain { float re = 0, im = 0, cr = 1, ci = 0, env = 0, decay = 0, att = 0, attK = 0; int age = 0, attN = 1, life = 0; };
+struct FofFormant { FofGrain g[6]; int next = 0; };
 
 struct Singer {
     // where it is in the word: segment, ms into it, and ms still to wait before it starts
@@ -36,14 +48,31 @@ struct Singer {
     double t = 0, wait = 0;
     bool done = false;
     ChoirFrame from, to;
-    // the voice
-    float semis = 0, cents = 0, scale = 1, vibRate = 5.3f, vibPh = 0;
-    double ph = 0;
-    float jit = 1, shim = 1, tilt = 0, asp = 0, burst = 0, burstK = 0, click = 0;
-    float fp1 = 5000, bp1 = 800, fp2 = 0, bp2 = 0; // the parallel filters' settings now
+    int engine = SE_KLATT;
+    // the voice: its harmony, detune, tract (formant scale, from TRACT LENGTH and BLEND), Rd and vibrato rate (BLEND)
+    float semis = 0, cents = 0, scale = 1, lenK = 1, rdK = 1, vibK = 1, panL = 1, panR = 1;
+    // the pitch: a second-order system (semitones re A4) after the target, the SPREAD error it corrects, JUST's pull
+    double px = 0, pv = 0;
+    float spread0 = 0, spreadT = 0, justC = 0;
+    bool pitchOn = false;
+    // the vibrato (its phase, the random walks on its rate and depth) and the slow drift
+    float vibPh = 0, vibRw = 0, vibDw = 0, drift = 0;
+    // the glottis, chosen at each closure: phase in the period, the period, the tables, the amplitude
+    double ph = 0, dph = 0;
+    int row = 0, mip = 0, len = 64, parity = 0, fryLeft = 0;
+    float te0 = 0.6f, te1 = 0.6f, teb = 0.6f; // the rows' excitation instants and the blend's (the read is warped to it)
+    double wa0 = 1, wb0 = 1, wa1 = 1, wb1 = 1;  // the warps' slopes, before and after te
+    float w = 0, amp = 1, leak = 0, rdNow = 1, hz = 220, gainNow = 1, fryAmp = 1;
+    const float* t0 = nullptr;
+    const float* t1 = nullptr;
+    float tiltA = 0, tiltZ = 0; // EFFORT's spectral tilt: a one-pole low-pass on the source
+    float jit = 1, shim = 1;
     uint32_t rng = 1;
+    float asp = 0, burst = 0, burstK = 0, click = 0;
+    // KLATT
     Reso r[5], npole, nzero;
     Bp p1, p2;
+    float fp1 = 5000, bp1 = 800, fp2 = 0, bp2 = 0; // the parallel filters' settings now
     float f1 = 500, f2 = 1500; // for the screen
     float xPrev = 0;
     bool steady = false; // a held sound: the filters are already where they should be
@@ -52,6 +81,15 @@ struct Singer {
     float pw = 2.66f, agc = 1; // the voiced power followed, and the gain evening the vowels out
     bool voiced = false;       // voiced in the last block
     ChoirFrame carry;
+    ChoirFrame now;            // the frame this block (after the singer's own changes), for FOF and the tube
+    // FOF
+    FofFormant fof[5];
+    float fofAmp[5] = {}, fofF[5] = {}, fofBw[5] = {};
+    bool newPeriod = false;    // a glottal closure since the last sample (FOF starts its grains)
+    Bp fn[3];                  // FOF's noise: through three band-passes at F1..F3
+    // WHISTLE's peak
+    Bp wh;
+    float whG = 0;
 };
 
 struct ChoirSetup {
@@ -59,12 +97,35 @@ struct ChoirSetup {
     int note = 60, key = 0;
     const std::vector<int>* scale = nullptr;
     float detune = 12;  // cents of spread between singers
-    float vib = 30;     // patch.speech.vib
     float rate = 100;   // patch.speech.rate (percent)
-    float size = 100;   // patch.speech.size (percent: the tract)
     float glide = 35;   // patch.speech.glide: how slow the transitions are (35 = as Klatt)
-    float cons = 100, breath = 0;
     uint32_t seed = 1;
+    // the choir director's, read as the note starts
+    float scatter = 40, spread = 20, blend = 50, inhale = 0, scoop = 15;
+    float len = 0;      // cm (0: from the voice type)
+    float size = 100;   // patch.speech.size (percent)
+    float vel = 0.79f;  // the note's velocity (0..1): EFFORT moves with it
+    int engines[4] = { 0, 0, 0, 0 };
+    bool phrase = false; // a note after a rest: BREATH SYNC breathes in first
+};
+
+// what the singers do now: read every control block from the voice's patch (moved by routes and lanes)
+struct ChoirCtl {
+    float vowelShift = 0;           // the vowel arc, -1 (IY) .. 1 (UW)
+    float sqX = 64, sqY = 64, sqPull = 0; // the vowel square (0..127 each) and how far the vowels go to it (0..1)
+    double hz = 220;                // the voice's pitch now
+    float len = 17.5f, size = 100;  // TRACT LENGTH (cm), speech.size (percent)
+    float rd = 0.8f, effort = 50, ring = 0, open = 0, tongue = 0, nasal = 0, breath = 0, growl = 0, fry = 0;
+    float vibRate = 5.5f, vibDepth = 0.15f, vibDelay = 250, vibReg = 60; // Hz, semitones, ms, 0..100
+    float overshoot = 40, diction = 50, legato = 50;
+    float just = 0, spread = 20, blend = 50, stage = 40, whistle = 0, wharm = 8, shape = 50;
+    float cons = 1, rate = 100, glide = 35;
+    float vel = 0.79f;
+    int engines[4] = { 0, 0, 0, 0 };
+    int root = -1;                  // the chord's root (pitch class) and its tones (bit i: i semitones above it); -1 none
+    int tones = 0;
+    const WaveSet* wave = nullptr;  // WAVE GLOTTIS: the glottis reads this table (TABLE ROM) instead of the LF tables
+    float wavePos = 0;              // 0..127 through its frames
 };
 
 class Choir {
@@ -72,29 +133,48 @@ public:
     static constexpr int maxSingers = 4;
     void start(const Seg* segs, int n, int hold, bool released, const ChoirSetup& s, double sr);
     void release() { released = true; }
-    // every control block: the frame clock, then the filters for this block; hz the voice's pitch now
-    void control(int n, float vowelShift, double hz = 220);
-    // one sample; hz is the voice's pitch now, in the talking-box input (an operator's modulators)
-    float run(double hz, float in);
+    // every control block: the frame clock, the pitch, then the filters for this block
+    void control(int n, const ChoirCtl& c);
+    // one sample, in stereo (a singer in the middle is in both at full); in: the talking-box input (an operator's
+    // modulators)
+    void run(float in, float& L, float& R);
     bool finished() const { return fin; }
     bool active() const { return on; }
     const Singer& singer(int i) const { return sg[i]; }
+    int singers() const { return n; }
     int segIndex() const { return sg[0].idx; }
+    static float lenOfType(int voiceType); // the tract length (cm) an old voice type has
 
 private:
     ChoirFrame eval(const Singer& s, int idx, double t, float shift) const;
     void advance(Singer& s, double ms);
-    void coeffs(Singer& s, float k);
+    void shapeFrame(Singer& s, ChoirFrame& F, float k);
+    void coeffs(Singer& s, const ChoirFrame& F);
+    void period(Singer& s);
+    float glottis(Singer& s, float& flow);
+    float klatt(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k);
+    float parallel(Singer& s, float af, float ab, float k);
+    float fofRun(Singer& s, float aspN, float av, float ah, float af, float ab, float k);
+    void fofStart(Singer& s, float av);
+    void shapeTube(Singer& s, ChoirFrame& F);
+    void tubeShape(int i, const ChoirFrame& F);
     const Seg* segs = nullptr;
     int nsegs = 0, hold = -1;
     bool released = false, fin = true, on = false;
     int n = 1, type = VT_TENOR;
-    double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0;
-    float stepMs = 10, transK = 1, cons = 1, breath = 0, vib = 0.3f, oq = 0.6f, tiltK = 0.6f, jitter = 0.01f, shimmer = 0.06f, gain = 1;
-    float shift = 0;
+    double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0, noteMs = 0;
+    float stepMs = 10, transK = 1, cons = 1, breath = 0, jitter = 0.01f, shimmer = 0.06f, gain = 1;
     float atkMs = 25, relMs = 30; // the syllable's envelope: in at a word's start, out at its end
-    double hzNow = 220;
     float agcPw = 0, agcK = 0;
+    ChoirCtl c;                   // this block's
+    float effortNow = 50, scoopNow = 0, tiltHz = 0, levelK = 1, aspK = 0, leakK = 0;
+    float inhaleMs = 0, inhaleLen = 0, inhaleAmt = 0; // BREATH SYNC: the breath before the phrase
+    Bp inhaleBp;
+    uint32_t nrng = 1;
+    bool anyTube = false, anyFof = false;
+    double tubeRate = 0;
+    float tSrc[4] = {}, tFlow[4] = {}, tAsp[4] = {}, tFric[4] = {}, tNoise[4] = {}, tAv[4] = {};
+    Tube tube;
     Singer sg[maxSingers];
 };
 

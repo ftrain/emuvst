@@ -64,6 +64,15 @@ M.NUM_LFOS = 4; M.MAX_ROUTES = 16; // (a patch with two LFOs loads with LFO 3 an
 // per voice, 'track' once a block for the track), min, max, curve ('lin' | 'log'), legacy (the old number, 0 for a new
 // one), int, need (what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ...)}. A route's dst is
 // an id; an older song's number is M.MOD_DSTS[n]'s entry (M.DEST_OF_LEGACY).
+// the singing voice's destinations (section 21), in the engine's order (src/stellate88/Dests.cpp): id, group, min, max, int, need
+M.SING_DESTS = [['TRACT LENGTH', 'SINGER', 13, 19, 0, 'SING'], ['RD', 'SINGER', 0.3, 2.7, 0, 'SING'], ['EFFORT', 'SINGER', 0, 100, 0, 'SING'],
+  ['RING', 'SINGER', 0, 100, 0, 'SING'], ['OPEN', 'SINGER', -100, 100, 0, 'SING'], ['TONGUE', 'SINGER', -100, 100, 0, 'SING'], ['NASAL', 'SINGER', 0, 100, 0, 'SING'],
+  ['GROWL', 'SINGER', 0, 100, 0, 'SING'], ['FRY', 'SINGER', 0, 100, 0, 'SING'], ['VIB RATE', 'SINGER', 3, 9, 0, 'SING'], ['VIB DELAY', 'SINGER', 0, 2000, 0, 'SING'],
+  ['VIB REGULARITY', 'SINGER', 0, 100, 0, 'SING'], ['SCOOP', 'SINGER', 0, 100, 0, 'SING'], ['OVERSHOOT', 'SINGER', 0, 100, 0, 'SING'], ['DICTION', 'SINGER', 0, 100, 0, 'SING'],
+  ['LEGATO', 'SINGER', 0, 100, 0, 'SING'], ['SHAPE', 'SINGER', 0, 100, 0, 'SING'], ['ENGINE', 'SINGER', 0, 2, 1, 'SING'], ['VOWEL PULL', 'SINGER', 0, 100, 0, 'SING'],
+  ['BREATH SYNC', 'SINGER', 0, 100, 0, 'SING'], ['WHISTLE', 'SINGER', 0, 100, 0, 'SING'], ['WHISTLE N', 'SINGER', 2, 16, 0, 'WHISTLE'],
+  ['JUST', 'CHOIR', 0, 100, 0, 'CHOIR'], ['SCATTER', 'CHOIR', 0, 100, 0, 'CHOIR'], ['SPREAD', 'CHOIR', 0, 100, 0, 'CHOIR'], ['BLEND', 'CHOIR', 0, 100, 0, 'CHOIR'],
+  ['STAGE', 'CHOIR', 0, 100, 0, 'CHOIR']];
 M.DESTS = (() => {
   const d = [{ id: 'OFF', group: '', scope: 'voice', min: 0, max: 127, curve: 'lin', legacy: 0, int: 0, need: '' }];
   const row = (id, group, scope, curve, min, max, legacy, int, need) => d.push({ id, group, scope, min, max, curve, legacy, int: int ? 1 : 0, need });
@@ -91,6 +100,8 @@ M.DESTS = (() => {
   V('AGE', 'DAC', 'lin', 0, 127, 20, 0, ''); V('BITS', 'DAC', 'lin', 8, 16, 0, 1, ''); V('RATE', 'DAC', 'lin', 0, 3, 0, 1, ''); V('CRUSH', 'DAC', 'lin', 0, 100, 0, 0, '');
   V('SPEECH RATE', 'SPEECH', 'lin', 10, 400, 0, 0, 'SING'); V('SPEECH SIZE', 'SPEECH', 'lin', 10, 400, 0, 0, 'SING');
   V('SPEECH VIB', 'SPEECH', 'lin', 0, 100, 0, 0, 'SING'); V('SPEECH GLIDE', 'SPEECH', 'lin', 0, 100, 0, 0, 'SING');
+  // the singing voice (section 21): its first VOICE operator's
+  M.SING_DESTS.forEach(([id, group, min, max, int, need]) => V(id, group, 'lin', min, max, 0, int, need));
   const T = (id, min, max) => row(id, 'TRACK/MIX', 'track', 'lin', min, max, 0, 0, '');
   T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
   T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
@@ -102,7 +113,7 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
-M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS'];
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'SINGER', 'CHOIR', 'TRACK/MIX', 'INSERTS'];
 M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
 M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
@@ -317,9 +328,12 @@ M.morph = o => { const m = Object.assign({ on: 0, from: 0, stages: [{ to: 2, tim
 // what a new operator of a type starts with, over the defaults (the screen applies them when the type changes)
 M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 } };
 M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
+// the singing voice's (section 21), as src/stellate88/Model.h has them (an older song's singer reads these)
+M.SING_DEFAULTS = { engine: 0, glottis: 0, len: 0, rd: 0.8, effort: 50, ring: 15, open: 0, tongue: 0, nasal: 0, growl: 0, fry: 0, vibRate: 5.5, vibDelay: 250,
+  vibReg: 60, scoop: 15, overshoot: 40, diction: 50, legato: 50, just: 0, scatter: 40, spread: 20, blend: 50, stage: 40, inhale: 0, whistle: 0, wharm: 8, shape: 50, vsq: 0 };
 M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
   bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300),
-  table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1 }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
+  table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1, ...M.SING_DEFAULTS }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
   o && o.morph ? { morph: M.morph(o.morph) } : {});
 // version 1 operators: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
 M.migrateOp = o => {

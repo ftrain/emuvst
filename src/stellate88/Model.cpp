@@ -139,6 +139,37 @@ Op opFrom(const Json& j, int version) {
     o.choir = std::clamp(inum(j, "choir", version < 2 && type == OP_VOICE ? std::min(4, o.unison) : o.choir), 1, 4);
     o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
     o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
+    // the singing voice (section 21): missing, an older song's singer sings as it did, only better
+    o.engine = std::clamp(inum(j, "engine", o.engine), 0, 2);
+    o.glottis = std::clamp(inum(j, "glottis", o.glottis), 0, 1);
+    if (j["seng"].isArray()) for (int i = 0; i < 4; ++i) o.seng[i] = std::clamp(j["seng"][size_t(i)].isNumber() ? int(j["seng"][size_t(i)].integer(-1)) : -1, -1, 2);
+    o.len = num(j, "len", o.len);
+    if (o.len != 0) o.len = clampf(o.len, 13, 19);
+    o.rd = clampf(num(j, "rd", o.rd), 0.3f, 2.7f);
+    o.effort = clampf(num(j, "effort", o.effort), 0, 100);
+    o.ring = clampf(num(j, "ring", o.ring), 0, 100);
+    o.open = clampf(num(j, "open", o.open), -100, 100);
+    o.tongue = clampf(num(j, "tongue", o.tongue), -100, 100);
+    o.nasal = clampf(num(j, "nasal", o.nasal), 0, 100);
+    o.growl = clampf(num(j, "growl", o.growl), 0, 100);
+    o.fry = clampf(num(j, "fry", o.fry), 0, 100);
+    o.vibRate = clampf(num(j, "vibRate", o.vibRate), 3, 9);
+    o.vibDelay = clampf(num(j, "vibDelay", o.vibDelay), 0, 2000);
+    o.vibReg = clampf(num(j, "vibReg", o.vibReg), 0, 100);
+    o.scoop = clampf(num(j, "scoop", o.scoop), 0, 100);
+    o.overshoot = clampf(num(j, "overshoot", o.overshoot), 0, 100);
+    o.diction = clampf(num(j, "diction", o.diction), 0, 100);
+    o.legato = clampf(num(j, "legato", o.legato), 0, 100);
+    o.just = clampf(num(j, "just", o.just), 0, 100);
+    o.scatter = clampf(num(j, "scatter", o.scatter), 0, 100);
+    o.spread = clampf(num(j, "spread", o.spread), 0, 100);
+    o.blend = clampf(num(j, "blend", o.blend), 0, 100);
+    o.stage = clampf(num(j, "stage", o.stage), 0, 100);
+    o.inhale = clampf(num(j, "inhale", o.inhale), 0, 100);
+    o.whistle = clampf(num(j, "whistle", o.whistle), 0, 100);
+    o.wharm = clampf(num(j, "wharm", o.wharm), 2, 16);
+    o.shape = clampf(num(j, "shape", o.shape), 0, 100);
+    o.vsq = clampf(num(j, "vsq", o.vsq), 0, 100);
     if (version < 2 && type == OP_VOICE) o.unison = 1;
     return o;
 }
@@ -281,6 +312,11 @@ void prepareWords(Track& t) {
 }
 } // namespace
 
+float voiceTypeLen(int vt) {
+    static const float L[VT_COUNT] = { 19.0f, 17.5f, 15.6f, 14.6f, 17.5f, 17.5f };
+    return L[std::clamp(vt, 0, VT_COUNT - 1)];
+}
+
 void applyTypeDefaults(Op& o, int type) {
     o.type = type;
     switch (type) {
@@ -368,8 +404,8 @@ void resolveTables(Song& s, const TableRom* rom) {
         return nullptr;
     };
     for (auto& tr : s.tracks) {
-        for (auto& o : tr.patch.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
-        for (auto& p : tr.kit) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+        for (auto& o : tr.patch.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
+        for (auto& p : tr.kit) for (auto& o : p.ops) if (o.type == OP_TABLE || (o.type == OP_VOICE && o.glottis == 1)) o.tab = find(o.table);
     }
 }
 
