@@ -351,6 +351,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         switch (type) {
         case ev::ON: noteOn(e.t, e.note, e.vel, e.flags); break;
         case ev::OFF: noteOff(e.t, e.note); break;
+        case ev::HR: hardRestart(e.t); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;

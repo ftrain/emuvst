@@ -28,6 +28,12 @@ struct VoiceBlock {
     int plD[4]; // PLUCK: integer delay, allpass coefficient, loop gain and loop filter
     float plC[4], plG[4], plS[4], plBow[4];
     DrumParams dp[4];
+    // the waves the operators play this block (their own, or the driver's), and the chip tricks: hard sync and SID ring
+    // from operator syncSrc/ringSrc (-1 none), the test bit (held at zero, silent)
+    int wave[4];
+    int syncSrc[4], ringSrc[4];
+    bool test[4];
+    bool tricks = false; // any of them on (else the samples run as ever)
     // what the reference's zeroed locals give a read before a write: nothing an operator of its type reads (each
     // type writes what it reads), so only the counts and the pointers
     void clear() {
@@ -36,7 +42,11 @@ struct VoiceBlock {
             tc[k].n = 0;
             tmx[k].still = true;
             smp[k] = nullptr;
+            wave[k] = 0;
+            syncSrc[k] = ringSrc[k] = -1;
+            test[k] = false;
         }
+        tricks = false;
     }
 };
 

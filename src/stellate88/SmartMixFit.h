@@ -8,7 +8,7 @@ namespace smart {
 namespace fit {
 inline Calib make() {
     Calib c;
-    const float osc[W_COUNT] = { -11.85f, -8.20f, -12.40f, -9.60f, -10.00f, -9.00f, -11.90f, -9.00f };
+    const float osc[W_COUNT] = { -11.85f, -8.20f, -12.40f, -9.60f, -10.00f, -9.00f, -11.90f, -9.00f, -9.00f, -9.00f, -9.00f, -9.50f, -9.50f }; // (8..10 unused; PULSE&TRI, PULSE&TRI&SAW: as PULSE&SAW, near enough)
     for (int i = 0; i < W_COUNT; ++i) c.osc[i] = osc[i];
     c.fm = -8.45f; c.fmBright = -0.85f;
     c.table = -14.10f; c.pd = -10.10f; c.pluck = -24.45f; c.voice = -12.90f; c.sample = -7.25f;

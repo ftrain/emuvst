@@ -255,6 +255,10 @@ add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_D
 add_executable(s88subseq tests/s88subseq.cpp)
 target_link_libraries(s88subseq PRIVATE s88_engine)
 add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the music driver (section 20): tick tables, the SID's waves and tricks
+add_executable(s88driver tests/s88driver.cpp)
+target_link_libraries(s88driver PRIVATE s88_engine)
+add_test(NAME s88driver COMMAND s88driver WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)

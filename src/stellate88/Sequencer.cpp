@@ -299,6 +299,9 @@ void Engine::scheduleStep(int t, long k) {
             ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
             early = std::min(ms / 1000 * bpm / 15, D * 0.95);
         }
+        // a driver's hard restart (section 20): its ticks before the note (never into a slide)
+        if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G))
+            schedule(at - early - tr.patch.drv.hr / tr.patch.drv.tickHz(bpm) * bpm / 15, ev::HR, t, x.n, 0);
         schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
     }

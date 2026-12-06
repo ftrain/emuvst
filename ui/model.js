@@ -11,7 +11,8 @@ M.clamp = clamp;
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
-M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL']; // OSC
+M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW']; // OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves)
+M.OSC_WAVES = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]; // the OSC waves in the order a picker shows them
 M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
 M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
 M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
@@ -95,6 +96,9 @@ M.DESTS = (() => {
   T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
   T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
   for (let i = 1; i <= 3; ++i) { for (let q = 1; q <= 4; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); row('INSERT ' + i + ' MIX', 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); }
+  // the music driver (section 20), after the inserts
+  V('DRIVER SPEED', 'DRIVER', 'log', 10, 1000, 0, 0, 'DRIVER'); V('VIB DEPTH', 'DRIVER', 'lin', 0, 1200, 0, 0, 'DRIVER'); V('VIB SPEED', 'DRIVER', 'lin', 1, 64, 0, 0, 'DRIVER');
+  V('VIB DELAY', 'DRIVER', 'lin', 0, 255, 0, 0, 'DRIVER'); V('PORTAMENTO', 'DRIVER', 'lin', 0, 400, 0, 0, 'DRIVER');
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -102,7 +106,7 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
-M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS'];
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'DRIVER', 'TRACK/MIX', 'INSERTS'];
 M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
 M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));

@@ -22,11 +22,14 @@ using namespace eng;
 // a drum dies, a string is bowed with the dice, a choir sings), and a filter mode the lanes know
 bool groupable(const Patch& P) {
     if (P.filter == isd::FILTER_ACID) return false;
-    for (const Op& o : P.ops)
+    if (P.drv.on) return false; // (section 20: a driver's voices tick on their own, and run the reference)
+    for (const Op& o : P.ops) {
+        if (o.sync || o.ring) return false; // (the chip tricks read another operator's phase sample by sample)
         switch (o.type) {
         case OP_OFF: case OP_OSC: case OP_FM: case OP_TABLE: case OP_PD: case OP_SAMPLE: break;
         default: return false;
         }
+    }
     return true;
 }
 
@@ -232,6 +235,8 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         }
         case W_TRISAW: { const int a = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), bb = int(p * 4095); w = float(a & bb) / 2047.5f - 1; break; }
         case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, bb = int(p * 4095); w = float(a & bb) / 2047.5f - 1; break; }
+        case W_PULSETRI: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095); w = float(a & bb) / 2047.5f - 1; break; }
+        case W_PTS: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), c = int(p * 4095); w = float(a & bb & c) / 2047.5f - 1; break; }
         default: break;
         }
     }

@@ -104,6 +104,14 @@ const Row ROWS[] = {
     { "EQ MID FREQ", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 2, 0, 0, false, "" },
     { "EQ HIGH", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 3, 0, 0, false, "" },
 };
+// the music driver (section 20), after the inserts (the numbering before holds)
+const Row DRIVER_ROWS[] = {
+    { "DRIVER SPEED", "DRIVER", DS_VOICE, DC_LOG, 10, 1000, F_DRV_SPEED, 0, 0, 0, false, "DRIVER" },
+    { "VIB DEPTH", "DRIVER", DS_VOICE, DC_LIN, 0, 1200, F_DRV_VIB_DEPTH, 0, 0, 0, false, "DRIVER" },
+    { "VIB SPEED", "DRIVER", DS_VOICE, DC_LIN, 1, 64, F_DRV_VIB_SPEED, 0, 0, 0, false, "DRIVER" },
+    { "VIB DELAY", "DRIVER", DS_VOICE, DC_LIN, 0, 255, F_DRV_VIB_DELAY, 0, 0, 0, false, "DRIVER" },
+    { "PORTAMENTO", "DRIVER", DS_VOICE, DC_LIN, 0, 400, F_DRV_PORTA, 0, 0, 0, false, "DRIVER" },
+};
 
 std::vector<DestDef> build() {
     std::vector<DestDef> d;
@@ -126,6 +134,7 @@ std::vector<DestDef> build() {
         for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INS, 0, q, 0, false, "INSERT" }, g + " P" + std::to_string(q + 1), "INSERTS", i, 0);
         put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INSMIX, 0, 0, 0, false, "INSERT" }, g + " MIX", "INSERTS", i, 0);
     }
+    for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
     return d;
 }
 } // namespace
@@ -217,6 +226,11 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
     case F_SP_SIZE: return &p.speech.size;
     case F_SP_VIB: return &p.speech.vib;
     case F_SP_GLIDE: return &p.speech.glide;
+    case F_DRV_SPEED: return &p.drv.speed;
+    case F_DRV_VIB_DEPTH: return &p.drv.vibDepth;
+    case F_DRV_VIB_SPEED: return &p.drv.vibSpeed;
+    case F_DRV_VIB_DELAY: return &p.drv.vibDelay;
+    case F_DRV_PORTA: return &p.drv.porta;
     default: return nullptr;
     }
 }
