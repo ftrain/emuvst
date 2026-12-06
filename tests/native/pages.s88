@@ -1,41 +1,47 @@
 # STELLATE 88.app, headless (ctest s88native_pages): every page by the mouse, keys, undo and redo from the menu bar,
 # the qwerty piano, a floppy exported and opened again, a save into the disk box. Shots: s88native_<page>.png.
 expect-js window.STELLATE88_UI && S88.song
-click 205 45
+click 216 45
 expect-js S88V.U.page === 'arrange'
+js S88V.U.arrange.view = 0
+wait 100
 shot s88native_arrange.png
-click 288 45
+click 304 45
 expect-js S88V.U.page === 'chords'
 shot s88native_chords.png
-click 360 45
+click 386 45
 expect-js S88V.U.page === 'notes'
-click 432 45
+click 464 45
 expect-js S88V.U.page === 'sound'
 shot s88native_sound.png
-click 503 45
+click 542 45
 expect-js S88V.U.page === 'table'
 wait 300
 shot s88native_table.png
-click 570 45
+click 613 45
 expect-js S88V.U.page === 'mod'
-click 640 45
+click 687 45
 expect-js S88V.U.page === 'sample'
 shot s88native_sample.png
-click 708 45
+click 769 45
 expect-js S88V.U.page === 'voice'
-click 770 45
+click 840 45
 expect-js S88V.U.page === 'mix'
 key space
 wait 1500
 shot s88native_mix.png
-key space
-click 840 45
-expect-js S88V.U.page === 'perform'
+# PERFORM: ARRANGE's other view (its switch in ARRANGE's header), playing
+click 216 45
+js S88C.exec('arrange.view', { v: 1 })
+wait 1500
+expect-js S88V.U.page === 'arrange' && S88V.U.arrange.view === 1
 shot s88native_perform.png
-pen 912 45
+key space
+js S88V.U.arrange.view = 0
+pen 907 45
 expect-js S88V.U.page === 'band'
 shot s88native_band.png
-tap 980 45
+tap 982 45
 expect-js S88V.U.page === 'files'
 wait 300
 shot s88native_files.png

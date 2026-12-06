@@ -2,7 +2,7 @@
 // before the level, pan and the arbiter. Each band is a TPT (zero-delay-feedback) state-variable filter with Andrew
 // Simper's shelf and bell mixes, so its response is the bilinear transform of the analog prototype, warped at its own
 // frequency. Every value is 0..127 as the perform controls: gains 64 = 0 dB, 0 = -15 dB, 127 = +15 dB; lowF 20..500 Hz,
-// midF 200 Hz..8 kHz, highF 1.5..16 kHz (log); midQ 0.3..6 (log). The coefficients glide in a line across each block
+// midF 200 Hz..8 kHz, highF 1.5..16 kHz; midQ 0.3..6 (log, through the defaults: 64 100 Hz, 55 1 kHz, 90 8 kHz, 51 Q 1). The coefficients glide in a line across each block
 // (a ramp or a lane is heard a sample at a time). Flat (every gain 64, or off) is bypassed: the samples pass untouched.
 #pragma once
 #include <cmath>
@@ -11,16 +11,21 @@ namespace s88 {
 
 struct EqSettings {
     int on = 1;
-    float low = 64, lowF = 63.5f, mid = 64, midF = 55.5f, midQ = 51.0f, high = 64, highF = 89.75f; // 100 Hz, 1 kHz, Q 1, 8 kHz (as near as a binary fraction lands: 1003 Hz, 7997 Hz)
+    float low = 64, lowF = 64, mid = 64, midF = 55, midQ = 51, high = 64, highF = 90; // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
     bool flat() const { return !on || (low == 64 && mid == 64 && high == 64); }
 };
 
 namespace eq {
 inline double gainDb(double v) { return v >= 64 ? (v - 64) / 63 * 15 : (v - 64) / 64 * 15; }
-inline double lowHz(double v) { return 20 * std::pow(25.0, v / 127); }
-inline double midHz(double v) { return 200 * std::pow(40.0, v / 127); }
-inline double midQ(double v) { return 0.3 * std::pow(20.0, v / 127); }
-inline double highHz(double v) { return 1500 * std::pow(16000.0 / 1500.0, v / 127); }
+// a log scale from lo (0) to hi (127) through mid at the default d: two log segments meeting there, so each default lands
+// exactly (ui/model.js M.eqLowHz etc. are the same functions)
+inline double logThrough(double v, double lo, double mid, double hi, double d) {
+    return v <= d ? lo * std::pow(mid / lo, v / d) : mid * std::pow(hi / mid, (v - d) / (127 - d));
+}
+inline double lowHz(double v) { return logThrough(v, 20, 100, 500, 64); }
+inline double midHz(double v) { return logThrough(v, 200, 1000, 8000, 55); }
+inline double midQ(double v) { return logThrough(v, 0.3, 1, 6, 51); }
+inline double highHz(double v) { return logThrough(v, 1500, 8000, 16000, 90); }
 // one band's coefficients: g, k and the output mix m0 (input), m1 (band), m2 (low)
 struct Band { double g = 0, k = 1.4142135623730951, m0 = 1, m1 = 0, m2 = 0; };
 enum Kind { LOW_SHELF, BELL, HIGH_SHELF };

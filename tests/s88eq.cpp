@@ -34,15 +34,15 @@ int main() {
         auto mk = [](float low, float lowF, float mid, float midF, float midQ, float high, float highF) {
             EqSettings e; e.low = low; e.lowF = lowF; e.mid = mid; e.midF = midF; e.midQ = midQ; e.high = high; e.highF = highF; return e;
         };
-        cases.push_back({ "LOW +15 dB at 100 Hz", mk(127, 63.5f, 64, 55.5f, 51, 64, 89.75f) });
-        cases.push_back({ "LOW -15 dB at 20 Hz", mk(0, 0, 64, 55.5f, 51, 64, 89.75f) });
-        cases.push_back({ "LOW +7.5 dB at 500 Hz", mk(95.5f, 127, 64, 55.5f, 51, 64, 89.75f) });
-        cases.push_back({ "MID +15 dB at 1 kHz, Q 1", mk(64, 63.5f, 127, 55.5f, 51, 64, 89.75f) });
-        cases.push_back({ "MID -15 dB at 200 Hz, Q 6", mk(64, 63.5f, 0, 0, 127, 64, 89.75f) });
-        cases.push_back({ "MID +9 dB at 8 kHz, Q 0.3", mk(64, 63.5f, 101.8f, 127, 0, 64, 89.75f) });
-        cases.push_back({ "HIGH +15 dB at 8 kHz", mk(64, 63.5f, 64, 55.5f, 51, 127, 89.75f) });
-        cases.push_back({ "HIGH -15 dB at 1.5 kHz", mk(64, 63.5f, 64, 55.5f, 51, 0, 0) });
-        cases.push_back({ "all three: LOW -6, MID +4 at 2.5 kHz Q 2, HIGH +10 at 12 kHz", mk(38.4f, 63.5f, 80.8f, 86, 81, 106, 115) });
+        cases.push_back({ "LOW +15 dB at 100 Hz", mk(127, 64, 64, 55, 51, 64, 90) });
+        cases.push_back({ "LOW -15 dB at 20 Hz", mk(0, 0, 64, 55, 51, 64, 90) });
+        cases.push_back({ "LOW +7.5 dB at 500 Hz", mk(95.5f, 127, 64, 55, 51, 64, 90) });
+        cases.push_back({ "MID +15 dB at 1 kHz, Q 1", mk(64, 64, 127, 55, 51, 64, 90) });
+        cases.push_back({ "MID -15 dB at 200 Hz, Q 6", mk(64, 64, 0, 0, 127, 64, 90) });
+        cases.push_back({ "MID +9 dB at 8 kHz, Q 0.3", mk(64, 64, 101.8f, 127, 0, 64, 90) });
+        cases.push_back({ "HIGH +15 dB at 8 kHz", mk(64, 64, 64, 55, 51, 127, 90) });
+        cases.push_back({ "HIGH -15 dB at 1.5 kHz", mk(64, 64, 64, 55, 51, 0, 0) });
+        cases.push_back({ "all three: LOW -6, MID +4 at 2.5 kHz Q 2, HIGH +10 at 12 kHz", mk(38.4f, 64, 80.8f, 86, 81, 106, 115) });
         double worst = 0;
         for (const auto& c : cases) {
             StripEq q;
@@ -68,6 +68,12 @@ int main() {
             std::printf("     %-58s measured vs analytic within %.4f dB; the curve's set points within %.3f dB\n", c.what, w, spec);
             worst = std::max(worst, std::max(w, spec));
         }
+        const EqSettings d;
+        std::printf("     the defaults: lowF %.0f -> %.6g Hz, midF %.0f -> %.6g Hz, midQ %.0f -> %.6g, highF %.0f -> %.6g Hz\n", d.lowF, eq::lowHz(d.lowF), d.midF, eq::midHz(d.midF), d.midQ, eq::midQ(d.midQ), d.highF, eq::highHz(d.highF));
+        check(std::fabs(eq::lowHz(64) - 100) < 1e-9 && std::fabs(eq::midHz(55) - 1000) < 1e-9 && std::fabs(eq::midQ(51) - 1) < 1e-12 && std::fabs(eq::highHz(90) - 8000) < 1e-9 &&
+              std::fabs(eq::lowHz(0) - 20) < 1e-9 && std::fabs(eq::lowHz(127) - 500) < 1e-9 && std::fabs(eq::midHz(0) - 200) < 1e-9 && std::fabs(eq::midHz(127) - 8000) < 1e-9 &&
+              std::fabs(eq::highHz(0) - 1500) < 1e-9 && std::fabs(eq::highHz(127) - 16000) < 1e-9 && std::fabs(eq::midQ(0) - 0.3) < 1e-12 && std::fabs(eq::midQ(127) - 6) < 1e-12,
+              "the scales: lowF 64 = 100 Hz, midF 55 = 1 kHz, midQ 51 = Q 1, highF 90 = 8 kHz exactly, and every range's ends");
         check(worst < 0.1, "every setting's response is the analytic curve within 0.1 dB (41 frequencies, 23 Hz..23 kHz), and the gains land where they are set");
     }
 

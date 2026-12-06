@@ -79,18 +79,19 @@ inline double pct(std::vector<double> v, double p) {
 
 // A line, as the ear hears its tuning. Voiced frames (within 30 dB of the loudest) are cut into notes where the pitch
 // jumps more than `jump` cents from one frame to the next; within a note:
+//   bias     the median signed distance from the nearest note (cents): a line sung sharp or flat
 //   off      the share of voiced frames more than 20 cents from the nearest equal-tempered note (A = 440)
 //   devP95   the 95th percentile of the distance from the nearest note (cents)
 //   wobble   per note of 150 ms or more, after its first 50 ms: half its 5-95% pitch range (cents); median and the
 //            90th percentile over the notes (a vibrato's depth; a steady note is a cent or two)
 //   arrive   per note: from its first frame until it is within 15 cents of where it settles (its median), ms; median
 //            and 90th percentile (a glide or a scoop; a plain attack is one or two frames)
-struct LineStats { int frames = 0, notes = 0; double off = 0, devP50 = 0, devP95 = 0, wobble = 0, wobbleP90 = 0, arrive = 0, arriveP90 = 0; };
+struct LineStats { int frames = 0, notes = 0; double bias = 0, off = 0, devP50 = 0, devP95 = 0, wobble = 0, wobbleP90 = 0, arrive = 0, arriveP90 = 0; };
 inline LineStats line(const std::vector<Frame>& fr, double jump = 80) {
     LineStats r;
     double top = -200;
     for (const auto& f : fr) if (f.hz > 0) top = std::max(top, f.db);
-    std::vector<double> dev, wob, arr;
+    std::vector<double> dev, sdev, wob, arr;
     std::vector<const Frame*> note;
     auto close = [&]() {
         if (note.size() >= 15) {
@@ -109,6 +110,7 @@ inline LineStats line(const std::vector<Frame>& fr, double jump = 80) {
         if (f.hz <= 0 || f.db < top - 30) { close(); continue; }
         const double m = midiOf(f.hz), dv = std::fabs(m - std::round(m)) * 100;
         dev.push_back(dv);
+        sdev.push_back((m - std::round(m)) * 100);
         r.off += dv > 20;
         ++r.frames;
         if (!note.empty() && std::fabs(cents(f.hz, note.back()->hz)) > jump) close();
@@ -116,6 +118,7 @@ inline LineStats line(const std::vector<Frame>& fr, double jump = 80) {
     }
     close();
     if (r.frames) r.off = 100 * r.off / r.frames;
+    r.bias = pct(sdev, 50);
     r.devP50 = pct(dev, 50); r.devP95 = pct(dev, 95);
     r.wobble = pct(wob, 50); r.wobbleP90 = pct(wob, 90);
     r.arrive = pct(arr, 50); r.arriveP90 = pct(arr, 90);

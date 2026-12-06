@@ -8,8 +8,17 @@
 //   2. every factory patch: detached notes never glide, a chord's notes never glide into each other, legato notes
 //      glide only when the patch has a glide time (and SLIDE mode only into a slide), and the glide takes the time set
 //   3. every demo song: a track whose patch has no glide and whose notes have no slides never glides
+//   4. the VOICE operator (the formant choir; Paul: "the speech synthesis pitch is slightly off"): its singers' detune
+//      centred on the note (it was +3.6 cents for two singers, +3.0 for four); one singer on held and legato notes from
+//      C2 to C5 and three vowels within 3 cents of the note, settled within 40 ms, drifting at most 4; two and four
+//      singers within 2 cents on average; the CHOIR and CHANT + BEAT demos' singers within 3 cents of their notes
+//   5. the sample library: 96% of its pitched zones play within 3 cents of their note, and the named ones all do
+//   6. the HALL's tail rings on its note as near as a reverb can (an ideal one measured beside it)
 #include "../src/stellate88/Studio.h"
 #include "Pitch.h"
+#include "../src/stellate88/Speech.h"
+#include "../src/stellate88/Reverb.h"
+#include "Loudness.h"
 #include <cstdio>
 #include <dirent.h>
 #include <fstream>
@@ -192,6 +201,148 @@ int main() {
             if (!asks) check(e.glides(int(t)) == 0, f + " " + tr["name"].str("?") + ": no glide asked for, none heard (" + std::to_string(e.glides(int(t))) + ")");
         }
     }
+    // ---- 4. the VOICE operator's pitch
+    {
+        Seg ah;
+        phoneme("AH", ah);
+        for (int n = 1; n <= Choir::maxSingers; ++n) {
+            Choir c;
+            ChoirSetup su;
+            su.singers = n;
+            su.detune = 12;
+            c.start(&ah, 1, 0, false, su, SR);
+            double mean = 0, lo = 0, hi = 0;
+            for (int i = 0; i < n; ++i) { mean += c.singer(i).cents / n; lo = std::min(lo, double(c.singer(i).cents)); hi = std::max(hi, double(c.singer(i).cents)); }
+            check(std::fabs(mean) < 0.01, std::to_string(n) + " singers: the detune is centred on the note (mean " + std::to_string(mean) + " cents)");
+            check(std::max(-lo, hi) <= 12, std::to_string(n) + " singers: each within the detune of the note (" + std::to_string(lo) + " .. " + std::to_string(hi) + ")");
+        }
+        Json base;
+        for (const auto& item : list.items()) if (item["name"].str("") == "CHOIR 1") base = item["patch"];
+        double sum[5] = {}, cnt[5] = {};
+        for (int note : { 36, 48, 60, 72 }) {
+            const int vt = note < 45 ? 0 : note < 55 ? 1 : note < 65 ? 2 : 3;
+            for (int singers : { 1, 2, 4 }) for (int vowel : { -64, 0, 64 }) {
+                Json p = base;
+                Json* op = &p.find("ops")->at(0);
+                op->set("choir", Json(singers)); op->set("harmony", Json(0)); op->set("voiceType", Json(vt)); op->set("vowel", Json(vowel));
+                op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
+                p.find("speech")->set("vib", Json(0));
+                p.set("slop", Json(0));
+                const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9);
+                const auto fr = pitch::track(o.mono, SR);
+                auto cents = [&](double a, double b, int nn) {
+                    std::vector<double> c;
+                    for (const auto& f : fr) if (f.t >= a && f.t < b && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (nn - 69) / 12.0)); x -= 1200 * std::round(x / 1200); c.push_back(x); }
+                    return c.size() > 5 ? pitch::pct(c, 50) : 999.0;
+                };
+                const double m = cents(0.3, 1.5, note), d = cents(0.9, 1.5, note) - cents(0.3, 0.9, note), m2 = cents(1.95, 2.75, note + 4);
+                sum[singers] += m; cnt[singers] += 1;
+                if (singers != 1) continue; // (several singers beat against each other: their average is checked below)
+                const std::string what = "VOICE " + std::to_string(note) + " vowel " + std::to_string(vowel) + ": ";
+                check(std::fabs(m) <= 3, what + "a held note within 3 cents (" + std::to_string(m) + ")");
+                check(std::fabs(d) <= 4, what + "drifts at most 4 cents (" + std::to_string(d) + ")");
+                check(std::fabs(m2) <= 3, what + "a legato note within 3 cents (" + std::to_string(m2) + ")");
+                const double s1 = arrival(fr, 0, note, 10), s2 = arrival(fr, 1.6, note + 4, 10);
+                check(s1 >= 0 && s1 <= 40 + 22 && s2 >= 0 && s2 <= 40 + 22, what + "settled within 40 ms (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + "; the tracker's half window adds 22)");
+            }
+        }
+        for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average (" + std::to_string(sum[n] / cnt[n]) + ")");
+        // the demos: each singer's line against its notes (the median of its distance from the nearest note, signed)
+        for (const char* f : { "choir.json", "chant-beat.json" }) {
+            Json song = Json::parse(readFile(UI + "/songs/" + f), &ok);
+            auto st = fresh();
+            st->setSong(song);
+            Engine& e = st->engine();
+            const int nt = int(song["tracks"].size());
+            std::vector<float> L(BLOCK), R(BLOCK);
+            std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK)), tm(static_cast<size_t>(nt));
+            float* outs[32];
+            for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
+            e.process(L.data(), R.data(), outs, BLOCK);
+            st->setTransport(1, 0, 0, -1);
+            st->command({ Command::Play });
+            for (int b = 0; b < int(60 * SR / BLOCK); ++b) {
+                e.process(L.data(), R.data(), outs, BLOCK);
+                for (int t = 0; t < nt; ++t) for (int i = 0; i < BLOCK; ++i) tm[size_t(t)].push_back(0.5f * (to[size_t(2 * t)][size_t(i)] + to[size_t(2 * t + 1)][size_t(i)]));
+            }
+            for (int t = 0; t < nt; ++t) {
+                bool voice = false;
+                for (const auto& op : song["tracks"][t]["patch"]["ops"].items()) voice = voice || op["type"].str("") == "VOICE";
+                if (!voice) continue;
+                const auto s = pitch::line(pitch::track(tm[size_t(t)], SR));
+                check(s.frames > 200 && std::fabs(s.bias) <= 3, std::string(f) + " " + song["tracks"][t]["name"].str("?") + ": sung within 3 cents of its notes (" + std::to_string(s.bias) + ")");
+            }
+        }
+    }
+
+    // ---- 5. the sample library's tuning, as it plays: every pitched zone at its root through a SAMPLE operator, by its
+    // period. It was 213 of 359 within 3 cents: a loop came round one sample early (a single-cycle SAW LEAD zone 17 cents
+    // sharp at 81, 5 at 57), and tools/tune_library.py left zones whose harmonics disagreed untuned (CHURCH ORGAN at 54
+    // and 66: +7 and +3; CHOIR AAH at 42: -21). A piano's partials are stretched and its period reads sharp: it is tuned
+    // by its fundamental (the library tool fits the stretch) and is not in this count; nor are the bells and drums.
+    {
+        static const char* NOT[] = { "TUBULAR BELLS", "CHURCH BELL", "CHIMES", "TIMPANI", "ORCH HIT", "GONG", "WIND CHIMES", "HAND BELL", "BELL TREE",
+                                     "STEEL DRUMS", "REVERSE CYMBAL", "BOWED METAL", "DIDGE BARK", "FLEXATONE", "SIREN", "TOY WHISTLE", "BRAKE DRUM", "BALAFON" };
+        const Json meta = Json::parse(lib, &ok);
+        int n = 0, in3 = 0;
+        std::string worst;
+        for (const auto& z : meta.items()) {
+            const std::string g = z["group"].str(""), cat = z["cat"].str("");
+            if (cat == "DRUM" || cat == "PERC" || cat == "FOUND") continue;
+            bool skip = false;
+            for (const char* x : NOT) skip = skip || g == x;
+            for (const char* w : { "PIANO", "HONKY", "HARPSICHORD", "CLAVINET" }) skip = skip || (g.find(w) != std::string::npos && g.rfind("FM ", 0) != 0);
+            if (skip) continue;
+            const int root = int(z["root"].integer(60));
+            Json p = Json::parse("{\"name\":\"Z\",\"algo\":11,\"filter\":0,\"slop\":0,\"ops\":[{\"type\":\"SAMPLE\",\"rrMode\":0,\"keytrack\":1,\"level\":100,\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":50}}]}", &ok);
+            p.find("ops")->at(0).set("sample", Json(g));
+            const auto fr = pitch::track(play(p, 0, { { 0, root, true, 0 }, { 1.0, root, false, 0 } }, 1.05).mono, SR);
+            std::vector<double> c;
+            for (const auto& f : fr) if (f.t > 0.1 && f.t < 0.95 && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (root - 69) / 12.0)); x -= 1200 * std::round(x / 1200); c.push_back(x); }
+            if (c.size() < 10) continue;
+            const double m = pitch::pct(c, 50);
+            ++n;
+            in3 += std::fabs(m) <= 3;
+            const bool named = g == "CHURCH ORGAN" || g == "CHOIR AAH" || g == "VOICE OOH" || g == "SAW LEAD" || g == "SQUARE LEAD" || g == "SYNTH BASS" || g == "VIOLIN" || g == "TENOR SAX";
+            if (named) check(std::fabs(m) <= 3, g + " at " + std::to_string(root) + ": plays within 3 cents of its note (" + std::to_string(m) + ")");
+            if (std::fabs(m) > 3 && worst.size() < 300) worst += " " + g + "@" + std::to_string(root) + ":" + std::to_string(int(std::lround(m)));
+        }
+        check(n > 300 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
+    }
+
+    // ---- 6. the HALL's tail on its note: a sine at C2..C5 every three semitones, held 2 s and let go; the power-weighted
+    // pitch of the tail's spectrum within a semitone (0.05 to 1.65 s after). An ideal reverb (every mode there is) of the
+    // same RT60 measures 2.6 cents on average this way, 12 at worst (build/s88reverb ideal centroid): a tail's spectrum is
+    // about 1/RT60 wide. The DSP-88's HALL measures 4.1 and 15 (CHOIR's settings), 5.2 and 24 (CHANT + BEAT's); this
+    // holds it there.
+    {
+        const float settings[2][4] = { { 0.85f, 0.30f, 0.45f, 0.90f }, { 0.92f, 0.35f, 0.45f, 0.95f } };
+        for (const auto& pp : settings) {
+            double sum = 0, worst = 0;
+            int cnt = 0;
+            for (int note = 36; note <= 72; note += 3) {
+                const double f0 = 440 * std::pow(2.0, (note - 69) / 12.0);
+                Reverb r;
+                r.prepare(SR);
+                r.set(FX_HALL, pp);
+                const size_t len = size_t(3.8 * SR);
+                std::vector<float> in(len, 0.f), L(len), R(len);
+                for (size_t i = 0; i < size_t(2 * SR); ++i) in[i] = 0.25f * float(std::sin(2 * M_PI * f0 * double(i) / SR)) * float(std::min(1.0, double(i) / 480));
+                for (size_t i = 0; i < len; i += BLOCK) r.process(&in[i], &in[i], &L[i], &R[i], int(std::min<size_t>(BLOCK, len - i)));
+                const size_t N = 1 << 17, i0 = size_t(2.05 * SR), w = size_t(1.6 * SR);
+                std::vector<std::complex<double>> X(N);
+                for (size_t i = 0; i < w; ++i) X[i] = 0.5 * (L[i0 + i] + R[i0 + i]) * (0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(w)));
+                meas::fft(X);
+                const double bin = SR / double(N);
+                double pw = 0, c = 0;
+                for (size_t i = size_t(f0 * 0.9439 / bin); i <= size_t(f0 * 1.0595 / bin); ++i) { const double p2 = std::norm(X[i]); pw += p2; c += p2 * pitch::cents(double(i) * bin, f0); }
+                const double cc = pw > 0 ? c / pw : 999;
+                sum += std::fabs(cc); worst = std::max(worst, std::fabs(cc)); ++cnt;
+            }
+            check(sum / cnt <= 6 && worst <= 30, "the HALL's tail rings on its note: " + std::to_string(sum / cnt) + " cents on average, " + std::to_string(worst) + " at worst (an ideal reverb: 2.6, 12)");
+        }
+    }
+
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;
 }

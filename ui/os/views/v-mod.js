@@ -19,7 +19,7 @@ C.defs('mod', [
   { id: 'lfo.uni', label: 'UNIPOLAR', short: 'UNI', noIcon: 'its label', on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'uni')), tip: 'Unipolar: 0 to 1 instead of -1 to 1', gen: (c, r) => ({ k: rnd(r, 2) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'uni'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
   { id: 'mod.src', label: 'ROUTE SOURCE', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the source', value: routeV('src', { choices: () => M.MOD_SRCS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
   { id: 'mod.dst', label: 'ROUTE DESTINATION', noIcon: 'a choice', tip: (c, a) => 'Route ' + (a.k + 1) + ': the destination', value: routeV('dst', { choices: () => M.MOD_DSTS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_DSTS.length) }) },
-  { id: 'mod.amt', label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', tip: 'How much, either way', value: routeV('amt', { fmt: K.signed }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
+  { id: 'mod.amt', label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', tip: 'How much, either way', value: routeV('amt', { fmt: v => K.signed(Math.round(v)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
 ]);
 
 function draw(r) {

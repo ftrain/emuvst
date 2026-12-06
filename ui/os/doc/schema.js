@@ -58,9 +58,11 @@ function build(M) {
     level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
-    // MXA-88 strip EQ (14.1): every value 0..127 as a perform control (gains 64 = 0 dB); missing means flat (bypassed)
-    eq: obj({ on: bit(1), low: num(0, 127, 64), lowF: num(0, 127, 63.5), mid: num(0, 127, 64), midF: num(0, 127, 55.5), midQ: num(0, 127, 51),
-      high: num(0, 127, 64), highF: num(0, 127, 89.75) }),
+    // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
+    // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
+    // 90 = 8 kHz: M.eqLowHz, M.eqMidHz, M.eqQ, M.eqHighHz). Missing: flat (bypassed)
+    eq: (() => { const d = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 };
+      return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF) }); })(),
   }, { req: ['name', 'mode', 'patterns'] });
   // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
   // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
@@ -185,6 +187,7 @@ function build(M) {
   const clone = x => JSON.parse(JSON.stringify(x));
   const OLD_LANE = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
   S.LANE = { DSTS: ['VELOCITY', 'LEVEL', 'PAN', 'CUTOFF', 'RESONANCE', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SEND A', 'SEND B', 'SEND C', 'TABLE X', 'TABLE Y', 'TABLE Z', 'FM AMOUNT', 'BEND', 'VOWEL', 'EQ LOW', 'EQ MID', 'EQ MID FREQ', 'EQ HIGH'] };
+  for (const l of M.LANES || []) if (l && l.id && !S.LANE.DSTS.includes(l.id)) S.LANE.DSTS.push(l.id); // (the engine's, whatever it adds)
   const sceneId = (s, k) => { const used = new Set((s.scenes || []).map(x => x.id)); let n = k + 1; while (used.has('s' + n)) n++; return 's' + n; };
   S.newSceneId = s => sceneId(s, (s.scenes || []).length);
   // version 2 to 3 (section 11), as the engine does it (src/stellate88/Song3.cpp migrateSong; tests/fixtures/v3 holds

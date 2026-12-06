@@ -160,7 +160,7 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         double p = s.sp[u];
         const double rate = srate[k][u];
         const bool loops = sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1;
-        if (p >= end - 1) p = sm->loop + std::fmod(p - (end - 1), std::max(1.0, end - 1 - sm->loop));
+        if (p >= end) p = sm->loop + std::fmod(p - end, std::max(1.0, end - sm->loop)); // the loop is [loop, end) (Synth.cpp)
         if (p < 0) p = 0; // FM can push the read point backwards
         w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
         s.sp[u] = p + rate * (1 + pm * 0.04);

@@ -125,7 +125,7 @@ function boot(opts = {}) {
   H.clickId = (id, o) => { H.frames(1); const h = H.hit(id); if (!h) throw new Error('no control ' + id + ' on ' + H.U.page); const [x, y] = H.center(h); H.click(x, y, o); return h; };
   H.key = (key, o = {}) => { const e = Object.assign({ key, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false }, o); winH.keydown && winH.keydown(e); winH.keyup && winH.keyup(e); H.frames(1); };
   H.type = s => { for (const ch of s) H.key(ch); };
-  H.page = key => { H.V.go(key); H.frames(2); };
+  H.page = key => { if (key === 'arrange') H.V.U.arrange.view = 0; H.V.go(key); H.frames(2); }; // ('perform': ARRANGE's PERFORM view)
   H.ready = (async () => { await H.M.ready; await H.V.ready; await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
   return H;
 }
