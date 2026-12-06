@@ -83,6 +83,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     using C = Command;
     if (cmd == "setSong") return a[0].isString() ? setSong(a[0].str()) : setSong(Json(a[0]));
     if (cmd == "getSong") return songJson(true);
+    if (cmd == "setValues") return setValues(a[0]);
     if (cmd == "status") return statusJson(true);
     if (cmd == "play") { command({ C::Play }); return true; }
     if (cmd == "stop") { command({ C::Stop }); return true; }

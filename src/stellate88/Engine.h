@@ -105,6 +105,13 @@ struct Status {
     // each track's first TABLE operator on its most recent voice: where it reads in the set (0..127 per axis, as pos)
     bool tableOn[numTracks] = {};
     float tablePos[numTracks][3] = {};
+    // where the sounding voices read (the screen's cursor over a waveform or a cube): up to four voices, the most recent
+    // first, each SAMPLE or TABLE operator. SAMPLE: pos 0..1 through its zone or slice, the loop in the same, rev.
+    // TABLE: pos 0..1 along X, frame the fractional frame of a row (a cube: tablePos)
+    struct PlayPos { int8_t op = 0, kind = 0, voice = 0; bool rev = false; int smp = -1; float pos = 0, frame = 0, loopA = -1, loopB = -1; };
+    static constexpr int maxPlayPos = 8;
+    PlayPos playPos[numTracks][maxPlayPos];
+    int nPlayPos[numTracks] = {};
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the arbiter per track, the master's meters (Mix.h)

@@ -119,14 +119,14 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     v.rnd = srand();
     v.lfoT = 0;
     v.fresh = true;
-    v.lfoAdd[0] = v.lfoAdd[1] = 0;
+    v.lfoAdd[0] = v.lfoAdd[1] = v.lfoAdd[2] = v.lfoAdd[3] = 0;
     v.dacPh = 1;
     v.fade = 1; // rev B: a slot faded out by a steal starts again at full level
     v.fadeStep = 0;
     v.stereo = false;
     for (auto& o : v.outv) o = 0;
-    for (int k = 0; k < 2; ++k)
-        if (P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k] = srand(); }
+    for (int k = 0; k < 4; ++k) // (LFO 3 and 4 only when routed: a patch without them throws the dice as before)
+        if (P.lfoUsed[k] && P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k < 2 ? k : k + 2] = srand(); }
     const float w = P.width / 100;
     v.panOff = P.panMode == 1 ? (rt.altPan = -rt.altPan) * w * 0.8f : P.panMode == 2 ? srand() * w : P.panMode == 3 ? clampf(float(note - 60) / 24, -1, 1) * w : 0;
     const float macroAge = tr.mode == MODE_DRUMS ? tr.patch.age : 0;
@@ -174,6 +174,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
             break;
         }
         case OP_TABLE:
+            s.tOn = false;
             s.mt = 0;
             s.mp[0] = s.mp[1] = s.mp[2] = 0;
             if (o.morph.on && o.morph.n > 0 && o.tab != nullptr) morphAt(o.morph, *o.tab, 0, bpm, s.mp);
@@ -399,9 +400,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
     const float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
     const float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
-    const float src[12] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
-                            lane < 0 ? 0.f : float(lane - 64) / 64, singer };
-    float lfoRate[2] = { 0, 0 };
+    const float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
+    const float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
+    const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
+                                    lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
+    float lfoRate[4] = { 0, 0, 0, 0 };
     for (const Route& r : P.mod) {
         if (!r.src || !r.dst || r.amt == 0) continue;
         const float x = src[r.src] * r.amt / 100;
@@ -425,11 +428,12 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         case 20: ageMod += x * 127; break;
         case 21: tposY += x * 127; break;
         case 22: tposZ += x * 127; break;
+        case MD_LFO3RATE: lfoRate[2] += x * 64; break;
+        case MD_LFO4RATE: lfoRate[3] += x * 64; break;
         default: break;
         }
     }
-    v.lfoAdd[0] = lfoRate[0];
-    v.lfoAdd[1] = lfoRate[1];
+    for (int k = 0; k < 4; ++k) v.lfoAdd[k] = lfoRate[k];
     // the pattern's lane sets its parameter outright
     // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
     const float behind = 1 - float(i + n) / float(blockLen);
@@ -446,9 +450,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     if (lanes[LD_RES] >= 0) resBase = lanes[LD_RES] + mRes + cardRes + (drums ? 0.f : tr.patch.res - lagRes - tr.base[0].res);
     if (lanes[LD_DRIVE] >= 0) drvBase = lanes[LD_DRIVE] + (drums ? 0.f : tr.patch.drive - lagDrv - tr.base[0].drive);
     if (lanes[LD_ENV] >= 0) { fenvLane = TP_MIN[TP_ENV] + (TP_MAX[TP_ENV] - TP_MIN[TP_ENV]) * lanes[LD_ENV] / 127 + tr.patch.fenv - lagEnv - tr.base[0].fenv; fenvLaned = true; }
-    if (lanes[LD_TABLEX] >= 0) tpos += lanes[LD_TABLEX] - 64;
-    if (lanes[LD_TABLEY] >= 0) tposY += lanes[LD_TABLEY] - 64;
-    if (lanes[LD_TABLEZ] >= 0) tposZ += lanes[LD_TABLEZ] - 64;
+    // a TABLE X/Y/Z lane moves the operator's own point (glided with it); the routes move it as they are
+    const float tLane[3] = { lanes[LD_TABLEX] >= 0 ? lanes[LD_TABLEX] - 64 : 0.f, lanes[LD_TABLEY] >= 0 ? lanes[LD_TABLEY] - 64 : 0.f,
+                             lanes[LD_TABLEZ] >= 0 ? lanes[LD_TABLEZ] - 64 : 0.f };
+    const float tRoute[3] = { tpos, tposY, tposZ };
+    tpos += tLane[0]; // (the other operators' pos: as before)
     if (lanes[LD_FM] >= 0) fm *= lanes[LD_FM] / 64;
     if (lanes[LD_BEND] >= 0) bend += lanes[LD_BEND];
     if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
@@ -609,7 +615,19 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 s.mt += dt * 1000;
                 morphAt(o.morph, *ws, s.mt, bpm, s.mp);
             }
-            const float axis[3] = { o.pos + tpos, o.posY + tposY, o.posZ + tposZ };
+            // the operator's own point (X Y Z and a lane), glided through two 5 ms lags (no corner where a step starts or
+            // ends): a step (a slider's new song, a lane's next step) takes ~15 ms; still, it is exactly where it is set
+            const float own[3] = { o.pos + tLane[0], o.posY + tLane[1], o.posZ + tLane[2] };
+            if (!s.tOn) for (int a = 0; a < 3; ++a) s.tmid[a] = s.tbase[a] = own[a];
+            else if (own[0] != s.tbase[0] || own[1] != s.tbase[1] || own[2] != s.tbase[2]) {
+                const float g = float(1 - std::exp(-double(n) / (0.005 * sr)));
+                for (int a = 0; a < 3; ++a) {
+                    s.tmid[a] += (own[a] - s.tmid[a]) * g;
+                    s.tbase[a] += (s.tmid[a] - s.tbase[a]) * g;
+                    if (std::fabs(own[a] - s.tbase[a]) < 1e-3f && std::fabs(own[a] - s.tmid[a]) < 1e-3f) s.tmid[a] = s.tbase[a] = own[a];
+                }
+            }
+            const float axis[3] = { s.tbase[0] + tRoute[0], s.tbase[1] + tRoute[1], s.tbase[2] + tRoute[2] };
             float pt[3];
             for (int a = 0; a < 3; ++a) {
                 const float span = float(std::max(1, ws->dims[a]) - 1);
@@ -618,6 +636,27 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             }
             cornersOf(*ws, pt, tc[k]);
             mip[k] = WaveSet::levelFor(maxInc);
+            VoiceBlock::TableMix& tm = b.tmx[k];
+            if (!s.tOn || (pt[0] == s.tpt[0] && pt[1] == s.tpt[1] && pt[2] == s.tpt[2] && mip[k] == s.tmip)) tm.still = true;
+            else { // from the last block's point (and level) to this one's, a weight per frame per sample
+                Corners c0;
+                cornersOf(*ws, s.tpt, c0);
+                tm.still = false;
+                tm.n = 0;
+                float w0[16], w1[16];
+                auto put = [&](int fr, int lv, float a, float z) {
+                    for (int q = 0; q < tm.n; ++q) if (tm.frame[q] == fr && tm.lvl[q] == lv) { w0[q] += a; w1[q] += z; return; }
+                    if (tm.n == 16) return;
+                    tm.frame[tm.n] = fr; tm.lvl[tm.n] = lv; w0[tm.n] = a; w1[tm.n] = z; ++tm.n;
+                };
+                for (int q = 0; q < c0.n; ++q) put(c0.frame[q], s.tmip, c0.w[q], 0);
+                for (int q = 0; q < tc[k].n; ++q) put(tc[k].frame[q], mip[k], 0, tc[k].w[q]);
+                for (int q = 0; q < tm.n; ++q)
+                    for (int j = 0; j < n; ++j) tm.w[q][j] = w0[q] + (w1[q] - w0[q]) * (float(j + 1) / float(n));
+            }
+            s.tOn = true;
+            for (int a = 0; a < 3; ++a) s.tpt[a] = pt[a];
+            s.tmip = mip[k];
             break;
         }
         case OP_PLUCK: {
@@ -797,7 +836,9 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     case OP_TABLE: { // trilinear: the frames around the point, each band-limited
                         const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
                         const Corners& c = tc[k];
-                        if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
+                        const VoiceBlock::TableMix& tm = blk.tmx[k];
+                        if (!tm.still) { w = 0; for (int q = 0; q < tm.n; ++q) w += ws->at(tm.frame[q], tm.lvl[q], p) * tm.w[q][j]; } // (moving: sample by sample)
+                        else if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
                         else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; } // (a row: two frames)
                         else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
                         break;

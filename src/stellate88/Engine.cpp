@@ -379,6 +379,44 @@ void Engine::voiceStatus(int t, float decay) {
     uint64_t best = 0;
     for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; vi = i; } }
     const Patch& P = vi >= 0 ? patchOf(voices[size_t(t * numVoices + vi)]) : cur->song.tracks[size_t(t)].patch;
+    // the play positions: the four most recent sounding voices
+    {
+        int order[numVoices], n = 0;
+        for (int i = 0; i < numVoices; ++i) if (voices[size_t(t * numVoices + i)].on) order[n++] = i;
+        std::sort(order, order + n, [&](int a, int b) { return voices[size_t(t * numVoices + a)].age > voices[size_t(t * numVoices + b)].age; });
+        int m = 0;
+        const Bank& bank = cur->bank;
+        for (int q = 0; q < std::min(n, 4) && m < Status::maxPlayPos; ++q) {
+            const Voice& v = voices[size_t(t * numVoices + order[q])];
+            const Patch& VP = patchOf(v);
+            for (int k = 0; k < numOps && m < Status::maxPlayPos; ++k) {
+                const Op& o = VP.ops[size_t(k)];
+                const OpState& s = v.ops[k];
+                if (s.done && s.env <= 0) continue;
+                Status::PlayPos& pp = st.playPos[t][m];
+                if (o.type == OP_SAMPLE) {
+                    const Sample* sm = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
+                    if (sm == nullptr || sm->length() < 2) continue;
+                    const double a = s.st0, b = std::max(s.st0 + 1, std::min(s.end, double(sm->length())));
+                    const double span = b - a;
+                    pp.kind = 1; pp.smp = s.smp; pp.rev = o.rev != 0;
+                    pp.pos = float(std::clamp((s.sp[0] - a) / span, 0.0, 1.0));
+                    const bool loops = sm->loop >= 0 && o.slice < 0 && !o.rev && sm->loop < int(b) - 1;
+                    pp.loopA = loops ? float((sm->loop - a) / span) : -1.f;
+                    pp.loopB = loops ? 1.f : -1.f;
+                } else if (o.type == OP_TABLE) {
+                    const WaveSet* ws = o.tab;
+                    pp.kind = 2; pp.smp = -1; pp.rev = false; pp.loopA = pp.loopB = -1;
+                    pp.pos = clampf(s.tpos[0] / 127, 0, 1);
+                    pp.frame = ws != nullptr && ws->dims[0] > 1 ? s.tpos[0] / 127 * float(ws->dims[0] - 1) : 0.f;
+                } else continue;
+                pp.op = int8_t(k);
+                pp.voice = int8_t(q);
+                ++m;
+            }
+        }
+        st.nPlayPos[t] = m;
+    }
     for (int k = 0; k < numOps; ++k) {
         const Op& o = P.ops[size_t(k)];
         if (o.type != OP_TABLE) continue;

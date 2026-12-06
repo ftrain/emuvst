@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <clocale>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 
 namespace s88 {
@@ -39,6 +40,11 @@ struct Parser {
         std::string out;
         ++i; // opening quote
         while (i < s.size() && s[i] != '"') {
+            { // a run without escapes, at once
+                size_t e = i;
+                while (e < s.size() && s[e] != '"' && s[e] != '\\') ++e;
+                if (e > i) { out.append(s, i, e - i); i = e; continue; }
+            }
             char c = s[i++];
             if (c != '\\') { out += c; continue; }
             if (i >= s.size()) break;
@@ -74,6 +80,7 @@ struct Parser {
             Json o = Json::object();
             ++i; ws();
             if (i < s.size() && s[i] == '}') { ++i; return o; }
+            o.members().reserve(8);
             while (ok) {
                 ws();
                 if (i >= s.size() || s[i] != '"') { ok = false; break; }
@@ -118,9 +125,34 @@ struct Parser {
             if (i < s.size() && (s[i] == '+' || s[i] == '-')) ++i;
             if (!digits()) { ok = false; return {}; }
         }
+        const size_t n = i - b;
+        { // the common case, exactly as strtod reads it (Clinger's fast path): at most 15 significant digits, no exponent,
+          // at most 22 after the point: the digits are an exact integer and 10^k exact, so one division rounds correctly
+            size_t k = b;
+            const bool neg = s[k] == '-';
+            if (neg) ++k;
+            uint64_t m = 0;
+            int digits = 0, frac = 0;
+            bool fast = true, point = false;
+            for (; k < i; ++k) {
+                const char ch = s[k];
+                if (ch == '.') { point = true; continue; }
+                if (ch < '0' || ch > '9') { fast = false; break; }
+                if (point) ++frac;
+                if (m == 0 && ch == '0') continue; // (leading zeros are not significant)
+                if (++digits > 15) { fast = false; break; }
+                m = m * 10 + uint64_t(ch - '0');
+            }
+            if (fast && frac <= 22) {
+                static const double P10[23] = { 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+                                                1e17, 1e18, 1e19, 1e20, 1e21, 1e22 };
+                double d = frac ? double(m) / P10[frac] : double(m);
+                if (neg) d = -d;
+                return Json(d > 1e12 ? 1e12 : d < -1e12 ? -1e12 : d);
+            }
+        }
         char buf[64];
         std::string big;
-        const size_t n = i - b;
         char* text = buf;
         if (n >= sizeof buf) { big.assign(s, b, n); text = &big[0]; }
         else { std::memcpy(buf, s.data() + b, n); buf[n] = 0; }
