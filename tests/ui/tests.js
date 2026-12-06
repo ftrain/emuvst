@@ -313,6 +313,23 @@ module.exports = (H, assert) => {
     for (const ty of D.OPTYPES.filter(x => x !== 'OFF')) { op.type = ty; H.page('sound'); assert(H.hit('op0.level') && H.hit('op0.pan'), ty + ': level and the rest'); }
     op.type = 'OSC'; H.page('sound');
   };
+  T['sound: an operator\'s envelope is dragged by its corners (A, D and S, R), through the fields\' command, one undo a drag'] = async () => {
+    keys(trackOfMode(0)); const op = V.patch().ops[0]; op.type = 'OSC'; op.env = { a: 100, d: 400, s: 50, r: 300 }; H.page('sound'); H.frames(1);
+    const g = H.hit('op0.env.g'), env = () => V.patch().ops[0].env, tot = 100 + 400 + 300 + 300, sx = v => Math.round(g.x + 2 + v / tot * (g.w - 5));
+    const top = g.y + 3, bot = g.y + g.h - 3, sy = s => Math.round(bot - (bot - top) * s / 100), perPx = tot / (g.w - 5);
+    assert.strictEqual(g.cmd, 'env.value', 'the graph runs the A/D/S/R fields\' command');
+    const n0 = C.ran.length;
+    H.drag(sx(500), sy(50), sx(500) + 8, sy(50) - 4); // the decay's corner: right and up
+    assert.strictEqual(env().d, 400 + Math.round(8 * perPx), 'the decay follows the pointer, a whole pixel at a time: ' + env().d);
+    assert(env().s > 50 && env().a === 100 && env().r === 300, 'up raises the sustain, nothing else moves: ' + JSON.stringify(env()));
+    assert(C.ran.slice(n0).every(r => r.id === 'env.value'), 'every change through env.value');
+    V.undo(); assert.deepStrictEqual(env(), { a: 100, d: 400, s: 50, r: 300 }, 'one undo takes the whole drag back');
+    H.frames(1); H.drag(sx(100), top, sx(100) + 6, top + 6); // the peak: across only
+    assert.strictEqual(env().a, 100 + Math.round(6 * perPx), 'the attack: ' + env().a); assert.strictEqual(env().s, 50, 'the peak has no sustain');
+    H.frames(1); H.drag(sx(tot), bot, sx(tot) - 20, bot); assert(env().r < 300 && env().r >= 1, 'the release, shorter: ' + env().r);
+    H.frames(1); H.drag(sx(tot) - 2, bot, g.x - 200, bot); assert.strictEqual(env().r, 1, 'kept in its range');
+    V.undo(); V.undo(); V.undo(); assert.deepStrictEqual(env(), { a: 100, d: 400, s: 50, r: 300 }, 'three drags, three undos');
+  };
   T['sound: on a drum track PRESET is kits only, and a kit loads all eight pads'] = async () => {
     const t = trackOfMode(3); keys(t); H.page('sound'); await H.tick(3);
     H.clickId('snd.preset'); H.frames(1);
@@ -394,6 +411,18 @@ module.exports = (H, assert) => {
     assert(/^BUILT .* UNDO TO GET YOUR SONG BACK$/.test(K.toast.text), K.toast.text);
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
+  };
+  T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
+    const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
+    await V.bandBuild('ORGANUM'); H.frames(1);
+    assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
+    assert(M.song.tracks.some(t => (t.lyric || '').length > 400), 'the long lyric is kept whole');
+    // and every page that shows a lyric shows it within its box, the singer's track selected (VOICE, SOUND's card)
+    const sung = M.song.tracks.findIndex(t => (t.lyric || '').length > 400); keys(sung);
+    for (const pg of ['voice', 'sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
+    C.exec('track.lyric', { value: 'supercalifragilisticexpialidocious '.repeat(3).trim() + ' ' + 'x'.repeat(60) }); H.page('voice'); K.lint.clear(); H.frames(2);
+    assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'VOICE: long words fit too');
+    V.undo(); V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
   };
 
   // ------------------------------------------------------------------ the lint: no text overflows, every control has a tooltip

@@ -579,6 +579,9 @@ module.exports = (H, assert) => {
     H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 60 }], report: { tracks: [{ t: 0, name: 'X', role: 'DRUMS', levelBefore: lv[0], levelAfter: 60, loudness: -20, loudnessAfter: -16.4, dr: 9.2, why: 'up' }], master: { before: -18.2, after: -14, limited: true } } } : undefined;
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
     assert(H.texts.some(x => x.s === '-16.4') && H.texts.some(x => /-18\.2 > -14\.0 LUFS · LIMITED/.test(x.s)), 'the engine report: rows and the master'); H.clickId('mx.smundo'); assert(!U.mix.smart);
+    // the engine's own report ({tracks, master}) is drawn as rows too
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [], report: { tracks: [{ t: 0, name: 'A', role: 'DRUMS', levelBefore: 80, levelAfter: 84, loudness: -20, loudnessAfter: -16.5, dr: 7 }], master: {} } } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert.strictEqual(U.mix.smart.report[0].after, 84); assert(H.texts.some(x => x.s === '-16.5'), 'the engine\'s report, as rows'); H.clickId('mx.smclose');
     // an engine without the command (an old build): the stand-in, by role, said so
     H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined;
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');

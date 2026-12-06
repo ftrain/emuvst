@@ -168,7 +168,7 @@ module.exports = (H, assert) => {
     await lores(async () => {
       tapId('lo.tab.mix'); U.lo.master = 1; H.frames(1);
       assert(H.texts.some(x => x.s === '41'), 'LO-RES MASTER shows the same value');
-      H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined; tapId('lo.mx.smart'); for (let i = 0; i < 20 && !U.mix.smart; ++i) await new Promise(r => setTimeout(r, 5)); H.frames(1);
+      H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined; tapId('lo.mx.smart'); await H.until(() => !!U.mix.smart); H.frames(1);
       H.replyOverride = null; assert(U.mix.smart, 'SMART MIX ran'); const n = U.mix.smart.n;
       assert(H.texts.some(x => x.s === n + ' CHANGES · UNDO · A STAND-IN' || x.s.startsWith(n + ' CHANGE')), 'N CHANGES · UNDO');
       tapId('lo.mx.smart'); assert(!U.mix.smart, 'UNDO: the report goes'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'and every change with it');

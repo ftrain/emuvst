@@ -238,7 +238,7 @@ measures pitch through the engine:
   note, the settling time, the drift.
 - `build/s88pitch fx ui/songs/choir.json 0 [send]` a song's effects on a sine on
   track 0's sends: the held note and the tail's pitch.
-- `build/s88pitch zones [ui]` every pitched zone of the sample library at its root:
+- `build/s88pitch zones [ui] [GROUP]` every pitched zone of the sample library at its root (one group with its frames):
   cents from the note (`tools/tune_library.py` writes each zone's `tune`).
 - `build/s88reverb [type] [ideal] [centroid]` the DSP-88 reverbs: a held sine's tail
   pitch C2-C5 (and an ideal reverb's of the same RT60 beside it), RT60 per octave

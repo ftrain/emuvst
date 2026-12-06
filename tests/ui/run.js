@@ -6,13 +6,17 @@ const assert = require('assert');
 const { boot } = require('./harness');
 const only = process.argv[2];
 const results = [];
+// a test awaiting what never comes (a real timer: the screen's run on the virtual clock) empties node's loop, and node
+// would leave quietly with 0: say which, and fail
+let current = '';
+process.on('beforeExit', () => { process.stdout.write('HARNESS the test never finished (it awaited something that never came): ' + current + '\n'); process.exit(2); });
 (async () => {
   const H = boot();
   await H.ready;
   const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./walk')(H, assert));
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
-    const before = H.errors.length;
+    const before = H.errors.length; current = name;
     try { await fn(); if (H.errors.length > before) throw new Error('errors: ' + H.errors.slice(before, before + 3).join(' | ')); results.push([name, 'ok']); }
     catch (e) { results.push([name, 'FAIL', e && e.message ? e.message.slice(0, 1500) + (process.env.STACK ? '\n' + e.stack : '') : String(e)]); }
   }

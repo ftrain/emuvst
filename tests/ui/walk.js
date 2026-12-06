@@ -29,7 +29,8 @@ module.exports = (H, assert) => {
   const loHi = () => { const t = V.lo.TABS.find(x => x.key === U.lo.tab); return t && t.hi && !U.lo.sheet ? t.hi : null; };
   const inForce = c => LORES ? (c.scope === 'lores' || c.scope === loHi() || ((c.scope === 'global' || c.scope === 'ui') && !c.lores)) : !isLo(c) && (c.scope === 'global' || c.scope === 'ui' || c.scope === U.page);
   const settle = async () => { for (let k = 0; k < 4; ++k) await H.tick(1); H.frames(1); };
-  const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r('timeout'), ms))]);
+  // (on the virtual clock: a promise that waits on the screen's timers gets them; the wall clock only guards a hang)
+  const withTimeout = async (p, ms) => { let done = false, v; p.then(x => { done = true; v = x; }); return (await H.until(() => done, ms)) ? v : 'timeout'; };
 
   // the invariants after a step: a list of what broke
   async function check(step) {
@@ -112,7 +113,8 @@ module.exports = (H, assert) => {
       if (!cands.length) continue;
       const fresh = cands.filter(([id]) => !C.reached.has(id)), unseen = cands.filter(([id]) => !seenEdge.has(from + '|' + id));
       // a command never reached that says what it needs first (TABLE, a TABLE operator, a cube): that step
-      if (!fresh.length && r() < 0.5) { const nd = C.all().filter(c => !C.reached.has(c.id) && inForce(c) && c.needs).map(c => { try { return c.needs(ctx); } catch (e) { return null; } }).filter(x => x && C.get(x[0]) && C.when(x[0], x[1], ctx)); if (nd.length) fresh.push(nd[Math.floor(r() * nd.length)]); }
+      // (always, so a command with a way in is reached on every walk, not on some; a step on another page: that page first)
+      if (!fresh.length) { const nd = C.all().filter(c => !C.reached.has(c.id) && inForce(c) && c.needs).map(c => { try { return c.needs(ctx); } catch (e) { return null; } }).map(x => x && C.get(x[0]) && !inForce(C.get(x[0])) && C.get('go.' + C.get(x[0]).scope) ? ['go.' + C.get(x[0]).scope, {}] : x).filter(x => x && C.get(x[0]) && inForce(C.get(x[0])) && C.when(x[0], x[1], ctx)); if (nd.length) fresh.push(nd[Math.floor(r() * nd.length)]); }
       // a command never reached that cannot run yet: one of its family that can (lane.add before lane.dst ...)
       if (!fresh.length && r() < 0.5) { const want = new Set(C.all().filter(c => !C.reached.has(c.id) && inForce(c)).map(c => c.id.split('.')[0])); const kin = cands.filter(([id]) => want.has(id.split('.')[0]) || (want.has('roll') && id === 'roll.zoom')); if (kin.length) fresh.push(kin[Math.floor(r() * kin.length)]); }
       // nothing new here: go to a page that still has commands never reached (a person looking around)

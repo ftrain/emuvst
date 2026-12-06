@@ -18,6 +18,12 @@ UNPITCHED = {'TUBULAR BELLS', 'CHURCH BELL', 'CHIMES', 'TIMPANI', 'ORCH HIT', 'G
 # an FM piano's partials are exact)
 STRETCHED = ('PIANO', 'HONKY', 'HARPSICHORD', 'CLAVINET')
 stretched_group = lambda g: any(w in STRETCHED for w in g.split()) and not g.startswith('FM ')
+# struck bars and tines: their overtones are not harmonics, so their period is no pitch (it read a xylophone's attack
+# 9.5 cents flat and BALAFON's zones +20 to +55, which sound -4 to +18); the ear takes the bar's fundamental, the
+# strongest partial at the root or (for BALAFON, MARIMBA, KALIMBA and GLOCKENSPIEL, sounding an octave up) twice it.
+# tools/pitch_check.cpp's `zones` measures them the same way.
+MALLETS = {'BALAFON', 'MARIMBA', 'XYLOPHONE', 'VIBES', 'VIBRAPHONE', 'GLOCKENSPIEL', 'KALIMBA', 'CELESTA', 'MUSIC BOX'}
+WRITE_CENTS = 3 # a zone measured further out than this is given a tune
 
 
 def peak(mag, freqs, f, cents=70):
@@ -113,7 +119,14 @@ def period_cents(seg, rate, f_root, frame=0.046, hop=0.01):
     """The pitch of seg in cents from f_root by its period, as the ear hears a sustained tone's pitch (and as the
     engine's pitch tests measure it): per frame, the difference function d(t) = sum (x[i] - x[i + t])^2 searched within
     70 cents of the root's period, a parabola at its least; the median over the frames that are periodic (d at the
-    period under a third of its mean). None if too few are."""
+    period under a third of its mean). None if too few are.
+    A short period (under 64 samples) is measured on the segment band-limited up to four times the rate first: the
+    parabola's top is biased by a cent or two when a period is a few dozen samples (KOTO at 88, 24 samples a period, read
+    -2.8 cents; its partials, and the period at four times the rate, -4.5)."""
+    if rate / f_root < 64:
+        n = len(seg)
+        seg = np.fft.irfft(np.fft.rfft(seg), n * 4) * 4
+        rate *= 4
     W = int(frame * rate)
     P = rate / f_root
     lo, hi = int(P * 2 ** (-70 / 1200)) - 1, int(P * 2 ** (70 / 1200)) + 2
@@ -151,7 +164,21 @@ def measure(d, z):
     seg = seg[:int(rate * 1.0)]
     if stretched_group(z['group']):
         return spectrum_cents(seg, rate, f_root, True)
-    return period_cents(seg, rate, f_root)
+    if z['group'] in MALLETS:
+        return fundamental_cents(seg, rate, f_root)
+    c = period_cents(seg, rate, f_root)
+    # no periodic frames (an organ's ranks beating against each other: PERC ORGAN at 75): its partials' median
+    return c if c is not None else spectrum_cents(seg, rate, f_root, False)
+
+
+def fundamental_cents(seg, rate, f_root):
+    """A struck bar's or tine's pitch: the stronger of the partials at the root and at twice it (the bar's fundamental),
+    in cents from where the root puts it."""
+    ps = partials(seg, rate, f_root, 2)
+    if not ps:
+        return None
+    k, f, _ = max(ps, key=lambda p: p[2])
+    return 1200 * math.log2(f / k / f_root)
 
 
 def tune(ui, report=False):
@@ -161,7 +188,9 @@ def tune(ui, report=False):
     done, odd, rows, moved = 0, [], [], []
     for z in meta:
         was = z.pop('tune', 0) or 0
-        if z['cat'] in UNPITCHED_CATS or z['group'] in UNPITCHED or z['group'].split(' ')[0] in ('STD', 'ROOM', 'POWER', 'ELEC', '808', 'JAZZ', 'BRUSH', 'ORCH'):
+        # (the kits' zones are all DRUM; a test of the group's first word for the kits' names, STD, JAZZ, ORCH ..., left
+        # JAZZ GUITAR untuned: its zone at 52 played 7.7 cents sharp)
+        if z['cat'] in UNPITCHED_CATS or z['group'] in UNPITCHED:
             continue
         c = measure(x[z['offset']:z['offset'] + z['len']], z)
         if c is None:
@@ -169,7 +198,7 @@ def tune(ui, report=False):
         rows.append((abs(c), z['group'], z['root'], round(c, 1)))
         if abs(c) > 60:
             odd.append((z['group'], z['root'], round(c, 1)))
-        elif abs(c) >= 3:
+        elif abs(c) >= WRITE_CENTS:
             z['tune'] = round(c, 1)
             done += 1
         now = z.get('tune', 0) or 0
@@ -178,7 +207,7 @@ def tune(ui, report=False):
     with open(os.path.join(ui, 'samples.json'), 'w') as f:
         f.write('[\n' + ',\n'.join(json.dumps(m, separators=(',', ':')) for m in meta) + '\n]\n')
     rows.sort(reverse=True)
-    print('tuning: %d zones measured, %d given a tune (3..60 cents), %d left alone (measure over 60 cents)' % (len(rows), done, len(odd)))
+    print('tuning: %d zones measured, %d given a tune (%d..60 cents), %d left alone (measure over 60 cents)' % (len(rows), done, WRITE_CENTS, len(odd)))
     for r in rows[:12 if not report else len(rows)]:
         print('   %-16s root %3d  %+6.1f cents' % (r[1], r[2], r[3]))
     for o in odd:

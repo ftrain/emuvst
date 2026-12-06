@@ -8,6 +8,9 @@
 //                                           in dB is its `level` field and its patch.gain (every pad's, on a kit), which
 //                                           the MXA-88 applies per track, and goes into tools/levels.json (which
 //                                           tools/make_presets.js applies through tools/mix_levels.js).
+//   build/s88level presets [ui] --check     fails (exit 1) when a preset is more than 1.5 LU from the target (ctest
+//                                           s88levels: a preset too quiet for the 24 dB trim, as CLAVINET and BOWED
+//                                           STRING were, or one changed without levelling)
 //   build/s88level songs [ui] [--write]     every demo song (up to 60 s, SONG mode): each track's loudness against its
 //                                           role's place in the mix, then the whole to -14 LUFS. --write puts the trims
 //                                           in tools/levels.json, which tools/make_songs.js applies (tools/mix_levels.js);
@@ -128,8 +131,13 @@ struct Measure {
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "presets";
     std::string ui = "ui";
-    bool write = false;
-    for (int i = 2; i < argc; ++i) { if (std::strcmp(argv[i], "--write") == 0) write = true; else ui = argv[i]; }
+    bool write = false, check = false;
+    int off = 0;
+    for (int i = 2; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--write") == 0) write = true;
+        else if (std::strcmp(argv[i], "--check") == 0) check = true;
+        else ui = argv[i];
+    }
     const std::string levelsPath = ui + "/../tools/levels.json";
     Measure m { readFile(ui + "/samples.json"), readFile(ui + "/samples.wav"), readFile(ui + "/tables.json"), readFile(ui + "/tables.wav") };
     bool ok = false;
@@ -177,7 +185,11 @@ int main(int argc, char** argv) {
                     if (std::fabs(after[i] - PRESET_TARGET) > 1.5) std::printf("     outside: %s %.1f LUFS (trim %+.1f dB, the most it takes)\n", list[i]["name"].str("?").c_str(), after[i], list[i]["level"].num(0));
                 writeFile(ui + "/presets/" + file, presetsText(list));
             } else {
-                for (size_t i = 0; i < before.size(); ++i) std::printf("     %-22s %6.1f\n", list[i]["name"].str("?").c_str(), before[i]);
+                for (size_t i = 0; i < before.size(); ++i) {
+                    const bool out = std::fabs(before[i] - PRESET_TARGET) > 1.5;
+                    off += out;
+                    if (!check || out) std::printf("     %-22s %6.1f%s\n", list[i]["name"].str("?").c_str(), before[i], out ? "  OUTSIDE 1.5 LU" : "");
+                }
             }
         }
     } else if (mode == "songs") {
@@ -242,9 +254,10 @@ int main(int argc, char** argv) {
             std::printf("; worst %.1f LU; gain %+.1f dB\n", worst, gain);
         }
     } else {
-        std::printf("usage: s88level presets|songs [ui] [--write]\n");
+        std::printf("usage: s88level presets|songs [ui] [--write|--check]\n");
         return 1;
     }
     if (write) { writeFile(levelsPath, levels.dump() + "\n"); std::printf("wrote %s\n", levelsPath.c_str()); }
+    if (check) { std::printf("%s: %d preset(s) outside 1.5 LU of %.0f LUFS\n", off ? "FAIL" : "ok", off, PRESET_TARGET); return off ? 1 : 0; }
     return 0;
 }

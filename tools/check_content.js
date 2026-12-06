@@ -15,6 +15,12 @@ const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 
 const MANGLES = ['EUCLID', 'GROOVE', 'ARP', 'PROGRESSION', 'ACID', 'THEME', 'FOLLOW', 'SCALE', 'CHORD', 'HARMONY', 'STRUM', 'OCTAVE', 'SLIDE', 'VELOCITY', 'HUMANIZE', 'THIN', 'ROLL', 'ECHO', 'DEVELOP'];
 const SCALES = ['MAJOR', 'MINOR', 'DORIAN', 'PHRYGIAN', 'LYDIAN', 'MIXOLYDIAN', 'HARMONIC MIN', 'PENTA MAJOR', 'PENTA MINOR', 'BLUES', 'HIJAZ', 'PELOG', 'CHROMATIC'];
 const COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
+// the modulation sources and destinations from ui/model.js (round 8: one namespace of named destinations, M.DESTS;
+// an older song's numeric dst is its old index, M.DEST_OF_LEGACY; a lane names a destination or one of M.LANES)
+global.window = global; require(path.join(UI, 'model.js'));
+const MM = window.S88, DEST_IDS = new Set(MM.DESTS.map(d => d.id)), LANE_IDS = new Set(MM.LANES.map(l => l.id).concat(MM.DESTS.map(d => d.id)));
+const okSrc = v => typeof v === 'number' ? v >= 0 && v < MM.MOD_SRCS.length : MM.MOD_SRCS.includes(v);
+const okDst = v => typeof v === 'number' ? v >= 0 && v < MM.DEST_OF_LEGACY.length : DEST_IDS.has(v);
 const rng = (w, k, v, a, b) => { if (typeof v !== 'number' || !(v >= a && v <= b)) err(w, k + ' = ' + v + ' (want ' + a + '..' + b + ')'); };
 const used = { optypes: new Set(), algos: new Set(), samples: new Set(), tables: new Set() };
 
@@ -32,7 +38,7 @@ function checkPatch(w, p) {
     rng(ow, 'level', o.level, 0, 100); rng(ow, 'ratio', o.ratio, 0, 19);
     ['a', 'd', 's', 'r'].forEach(k => rng(ow, 'env.' + k, o.env && o.env[k], 0, k === 's' ? 100 : 20000));
     if (o.type === 'SAMPLE') { if (!SAMPLES.has(o.sample)) err(ow, 'no sample ' + o.sample); used.samples.add(o.sample); }
-    if (o.type === 'TABLE') { if (!TABLES.has(o.table)) err(ow, 'no table ' + o.table); used.tables.add(o.table); if (o.morph && o.morph.on) o.morph.stages.forEach(s => rng(ow, 'morph.to', s.to, 0, 7)); }
+    if (o.type === 'TABLE') { if (!TABLES.has(o.table)) err(ow, 'no table ' + o.table); used.tables.add(o.table); if (o.morph && o.morph.on) o.morph.stages.forEach(s => { if (s.to != null) rng(ow, 'morph.to', s.to, 0, 63); else ['x', 'y', 'z'].forEach(k => rng(ow, 'morph.' + k, s[k] || 0, 0, 127)); }); /* (a frame, or a point in a cube) */ }
     if (o.type === 'OSC') rng(ow, 'wave', o.wave, 0, 7);
     if (o.type === 'PD') rng(ow, 'wave', o.wave, 0, 7);
     if (o.type === 'PLUCK') rng(ow, 'wave', o.wave, 0, 3);
@@ -40,7 +46,7 @@ function checkPatch(w, p) {
     if (o.type === 'VOICE') { rng(ow, 'choir', o.choir, 1, 4); rng(ow, 'harmony', o.harmony, 0, 4); rng(ow, 'voiceType', o.voiceType, 0, 5); }
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
-  (p.mod || []).forEach((m, i) => { rng(w + ' mod' + i, 'src', m.src, 0, 11); rng(w + ' mod' + i, 'dst', m.dst, 0, 20); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
+  (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
 }
 function checkInsert(w, ins) { if (!INSERTS.includes(ins.type)) err(w, 'insert ' + ins.type); (ins.p || []).forEach(v => rng(w, 'insert p', v, 0, 100)); rng(w, 'insert mix', ins.mix, 0, 100); }
 function checkMangle(w, m) { if (!MANGLES.includes(m.type)) err(w, 'mangle ' + m.type); }
@@ -92,7 +98,7 @@ songs.forEach(f => {
       rng(tw + ' pattern ' + k, 'len', p.len, 1, 64);
       if (p.lane) err(tw + ' pattern ' + k, 'a single lane (version 3: lanes)');
       (p.mangles || []).forEach(m => checkMangle(tw + ' pattern ' + k, m));
-      (p.lanes || []).forEach(l => { if (!Array.isArray(l.vals) || l.vals.length !== p.len) err(tw + ' pattern ' + k, 'lane values not ' + p.len); if (!['LOOP', 'ONCE', 'PINGPONG'].includes(l.play)) err(tw + ' pattern ' + k, 'lane play ' + l.play); });
+      (p.lanes || []).forEach(l => { if (!LANE_IDS.has(l.dst)) err(tw + ' pattern ' + k, 'lane dst ' + l.dst + ' (not a lane or a destination)'); if (!Array.isArray(l.vals) || l.vals.length !== p.len) err(tw + ' pattern ' + k, 'lane values not ' + p.len); if (!['LOOP', 'ONCE', 'PINGPONG'].includes(l.play)) err(tw + ' pattern ' + k, 'lane play ' + l.play); });
       p.notes.forEach(n => {
         if (!(n.s >= 0 && n.s < p.len)) err(tw + ' pattern ' + p.name, 'note step ' + n.s);
         if (t.mode === 3 ? !(n.n >= 0 && n.n <= 7) : !(n.n >= 0 && n.n <= 127)) err(tw + ' pattern ' + p.name, 'note ' + n.n);

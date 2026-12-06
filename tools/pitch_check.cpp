@@ -94,6 +94,30 @@ std::vector<double> centsIn(const std::vector<pitch::Frame>& fr, double t0, doub
     for (const auto& f : fr) if (f.t >= t0 && f.t < t1 && f.hz > 0 && f.db > top - 35) { double x = pitch::cents(f.hz, ref); while (x > 600) x -= 1200; while (x < -600) x += 1200; c.push_back(x); }
     return c;
 }
+
+// struck bars and tines (tools/tune_library.py's MALLETS): pitched by their fundamental, the stronger of the spectrum's
+// peaks within 70 cents of the root and of twice it (a parabola's top on the log magnitude), in cents from the root
+const char* const MALLETS[] = { "BALAFON", "MARIMBA", "XYLOPHONE", "VIBES", "VIBRAPHONE", "GLOCKENSPIEL", "KALIMBA", "CELESTA", "MUSIC BOX" };
+double fundamentalCents(const std::vector<float>& x, double t0, double t1, double rootHz) {
+    const size_t a = size_t(t0 * SR), b = std::min(x.size(), size_t(t1 * SR));
+    size_t N = 1;
+    while (N < (b - a) * 8) N <<= 1;
+    std::vector<std::complex<double>> s(N);
+    for (size_t i = a; i < b; ++i) s[i - a] = double(x[i]) * (0.5 - 0.5 * std::cos(2 * M_PI * double(i - a) / double(b - a - 1)));
+    meas::fft(s);
+    double best = 0, cents = 0;
+    for (int k = 1; k <= 2; ++k) {
+        const size_t lo = size_t(k * rootHz * std::pow(2.0, -70 / 1200.0) * double(N) / SR), hi = size_t(k * rootHz * std::pow(2.0, 70 / 1200.0) * double(N) / SR);
+        size_t i = lo;
+        for (size_t j = lo; j <= hi; ++j) if (std::abs(s[j]) > std::abs(s[i])) i = j;
+        if (i <= lo || i >= hi || std::abs(s[i]) <= best) continue;
+        const double l = std::log(std::abs(s[i - 1]) + 1e-12), c = std::log(std::abs(s[i]) + 1e-12), r = std::log(std::abs(s[i + 1]) + 1e-12);
+        const double den = l - 2 * c + r, off = den != 0 ? 0.5 * (l - r) / den : 0;
+        best = std::abs(s[i]);
+        cents = pitch::cents((double(i) + off) * SR / double(N) / k, rootHz);
+    }
+    return cents;
+}
 // ms after t0 until the pitch is within tol cents of the note (and stays for three frames); -1 never
 double arrival(const std::vector<pitch::Frame>& fr, double t0, int note, double tol) {
     const double ref = 440 * std::pow(2.0, (note - 69) / 12.0);
@@ -138,20 +162,31 @@ int main(int argc, char** argv) {
     }
     if (mode == "zones") { // every pitched zone of the library at its root, through a SAMPLE operator: cents from the note
         // (YIN: the waveform's period, as the ear's periodicity pitch; a piano's stretched partials pull it sharp)
+        // build/s88pitch zones [ui] [GROUP]: one group's zones, each with its frames
+        const std::string only = argc > 3 ? argv[3] : "";
         Json meta = Json::parse(rig.lib, &ok);
         int n3 = 0, n5 = 0, n = 0;
         for (const auto& z : meta.items()) {
             const std::string g = z["group"].str(""), cat = z["cat"].str("");
             if (cat == "DRUM" || cat == "PERC" || cat == "FOUND") continue;
+            if (!only.empty() && g != only) continue;
             const int root = int(z["root"].integer(60));
             Json p = Json::parse("{\"name\":\"Z\",\"algo\":11,\"filter\":0,\"slop\":0,\"ops\":[{\"type\":\"SAMPLE\",\"rrMode\":0,\"keytrack\":1,\"level\":100,\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":50}}]}", &ok);
             p.find("ops")->at(0).set("sample", Json(g));
-            const auto fr = pitch::track(renderPatch(rig, p, 0, { { 0.0, root, true }, { 1.0, root, false } }, 1.05), SR);
+            // the search reaches below the root (it stopped at 50 Hz: TINE EP's zone at 31, 49 Hz, read +17 cents)
+            const double rootHz = 440 * std::pow(2.0, (root - 69) / 12.0);
+            const auto x = renderPatch(rig, p, 0, { { 0.0, root, true }, { 1.0, root, false } }, 1.05);
+            const auto fr = pitch::track(x, SR, 0.01, 0.043, std::min(50.0, rootHz * 0.8));
             const auto c = centsIn(fr, 0.1, 0.95, root);
-            if (c.size() < 10) continue;
-            const double m = pitch::pct(c, 50);
+            if (!only.empty())
+                for (const auto& f : fr)
+                    if (f.t >= 0.1 && f.t < 0.95) std::printf("  %.2f s %8.2f Hz %+7.1f cents  ap %.2f %6.1f dB\n", f.t, f.hz, f.hz > 0 ? pitch::cents(f.hz, rootHz) : 0.0, f.ap, f.db);
+            // a struck bar or tine by its fundamental, as tools/tune_library.py tunes it (its period is no pitch)
+            const bool mallet = std::find(std::begin(MALLETS), std::end(MALLETS), g) != std::end(MALLETS);
+            if (!mallet && c.size() < 10) continue;
+            const double m = mallet ? fundamentalCents(x, 0.04, 1.0, rootHz) : pitch::pct(c, 50);
             ++n; n3 += std::fabs(m) <= 3; n5 += std::fabs(m) <= 5;
-            std::printf("%-16s root %3d  %+6.1f cents (tune %+.1f)\n", g.c_str(), root, m, z["tune"].num(0));
+            std::printf("%-16s root %3d  %+6.1f cents (tune %+.1f)%s\n", g.c_str(), root, m, z["tune"].num(0), mallet ? " (fundamental)" : "");
         }
         std::printf("%d zones: %d within 3 cents, %d within 5\n", n, n3, n5);
         return 0;
