@@ -477,5 +477,14 @@ module.exports = (H, assert) => {
     assert(fills.some(f => f[4] === 'glide' && Math.abs(f[0] - (g.x + 0.25 * g.w)) <= 1 && Math.abs(f[2] - 0.5 * g.w) <= 1), 'the loop shaded');
     H.frames(1); assert(!H.hit('sm.playhead'), 'no hit region for it');
   };
+  T['a section\'s length: a grip on its right edge (the pointer says so), the bars live as you drag, a field to type it'] = async () => {
+    U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange'); C.exec('section.select', { k: 0 }); H.frames(1);
+    const row = H.hit('song.scenes'), bw = [8, 16, 32][U.arrange.zoom], b0 = M.song.sections[0].bars, ex = row.x + b0 * bw - 3, y = row.y + row.h / 2;
+    H.move(ex, y); H.frames(1); assert.strictEqual(K.hover && K.hover.cursor, 'ew', 'the pointer over the grip: left and right');
+    H.wait(500); H.down(ex, y); H.move(ex + bw * 2, y); H.frames(1); assert(H.texts.some(t => t.s === (b0 + 2) + ' BARS'), 'the bars, live: ' + (b0 + 2)); H.up(ex + bw * 2, y); H.frames(1);
+    assert.strictEqual(M.song.sections[0].bars, b0 + 2, 'stretched'); V.undo(); assert.strictEqual(M.song.sections[0].bars, b0, 'one undo');
+    H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
+    U.arrange.follow = 1;
+  };
   return T;
 };
