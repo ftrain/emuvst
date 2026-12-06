@@ -411,7 +411,12 @@ module.exports = (H, assert) => {
     for (const k of V.PERF.map(P => P.k)) assert(H.hit('pfx.' + k + '.1'), 'opened: ' + k);
     assert(H.hit('pf.eq1'), 'and the EQ switch'); C.exec('perform.expand', { t: 1 }); H.frames(1); assert(!H.hit('pfx.LEVEL.1'), 'closed');
     for (const v of [0, 1]) { C.exec('arrange.view', { v }); H.frames(1); for (const id of ['pf.rec', 'pf.play2', 'pf.smooth.3', 'pf.rx0', 'pf.rx12', 'pf.rxlen', 'pf.rxl', 'pf.rxtg', 'pf.rxmix', 'pf.m0']) assert(H.hit(id), ['ARRANGE', 'PERFORM'][v] + ' view has ' + id); }
-    U.arrange.view = 0;
+    // no track list beside ARRANGE (its rows are the tracks): the page takes the width; + TRACK and the rest in its header
+    for (const v of [0, 1]) { C.exec('arrange.view', { v }); H.frames(1); assert(!H.hit('trk.0') && H.hit('trk.add') && H.hit('trk.dup') && H.hit('trk.del'), 'no list; the track tools in the header');
+      assert(H.hit('song.grid').x < 600 && H.hit('song.grid').w > 300, 'the timeline has the room: ' + H.hit('song.grid').x + '+' + H.hit('song.grid').w); }
+    U.arrange.view = 0; H.frames(1); assert(H.hit('song.m0') && H.hit('song.s0') && H.hit('song.trk0'), 'an ARRANGE row: name, mute, solo');
+    H.clickId('song.trk2'); assert.strictEqual(U.track, 2, 'a row selects its track');
+    H.page('notes'); assert(H.hit('trk.0'), 'the other pages keep the list');
   };
   return T;
 };

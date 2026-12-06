@@ -10,7 +10,7 @@
 // the master's bars and the REMIX.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const clamp = K.clamp;
 V.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tip: 'ARRANGE: the song as a chain of scenes; each track\'s patterns under them. Its PERFORM view: play it live, the bars on every track. PLAY plays this', draw });
 const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections, the patterns each track plays'], ['PERFORM', 'pPerform', 'Play it live: each track\'s bars beside its patterns going by; the scenes to launch']];
@@ -56,16 +56,17 @@ function draw(r) {
     K.button('song.ghost', r.x + 240, hy, 26, 18, { cmd: 'section.ghost', args: A, label: '' });
     K.button('song.unlink', r.x + 270, hy, 74, 18, { cmd: 'section.unlink', args: A });
     K.button('song.del', r.x + 348, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
-    K.label('song.len', r.x + 466, hy + 9, r.w - 220 - 466 - 6, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
+    K.label('song.len', r.x + 640, hy + 9, r.w - 220 - 640 - 6, s.sections.length + ' SECTIONS · ' + E.songBars(s) + ' BARS', 'g11', 'small');
   } else V.PERF_SETS.forEach((st, v) => K.button('pf.set.' + v, r.x + 150 + v * 56, hy, 54, 18, { cmd: 'perform.set', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   K.button('song.zoomout', r.x + 382, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
   K.button('song.zoomin', r.x + 406, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
   K.button('song.follow', r.x + 434, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
+  V.trackTools(r.x + 472, hy, 18); // (the tracks are the rows: no list beside the page)
   VIEWS.forEach((vw, v) => K.button('song.view.' + v, r.x + r.w - 220 + v * 60, hy, 58, 18, { cmd: 'arrange.view', args: { v }, col: 'select', font: 'small', icon: null }));
   K.button('song.gochords', r.x + r.w - 96, hy, 90, 18, { cmd: 'go.chords', label: 'CHORDS', icon: 'chord' });
   V.perfPanel(c0.x + c0.w - SIDE + 2, c.y, SIDE - 8, c.h - 6);
   // ---- the timeline: its viewport is gx..gx+gw; everything along it is clipped to that
-  const labW = perf ? 6 + V.PERF_HEAD + V.PERF_W : 118, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
+  const labW = perf ? 6 + V.PERF_HEAD + V.PERF_W : 168, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
   const total = Math.max(E.songBars(s) + 8, Math.ceil(visBars));
   view.gw = gw; view.total = total;
   const T = M.transport || {}, songPlaying = V.playing(), starts0 = []; { let b = 0; s.sections.forEach(x => { starts0.push(b); b += x.bars * (x.repeat || 1); }); }
@@ -155,11 +156,15 @@ function draw(r) {
   else s.tracks.forEach((t, ti) => {
     const ty = rowYs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
-    const fw = t.mode === 3 ? 0 : 36; // FOLLOW: how the chords move it (a pitched track), at a glance and a click
-    K.elide('song.tn' + ti, c.x + 16, ty + rowH / 2, labW - 26 - fw, t.name, t.mute ? 'g6' : 'ink');
-    K.region(c.x + 6, ty, labW - 8 - fw, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: ti }) });
-    if (fw) { const fo = t.follow || 'DEGREE', on = fo !== 'OFF';
-      K.menuButton('song.f' + ti, c.x + labW - 2 - fw, ty + 1, fw, Math.min(18, rowH - 3), { cmd: 'menu.follow', icon: null, label: V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
+    const fw = 36, bh = Math.min(18, rowH - 3), by = ty + Math.round((rowH - 1 - bh) / 2), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo); // the row is the track: name, mute, solo, FOLLOW
+    G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, ty + (rowH - 13) / 2, silent ? 'g7' : 'ink');
+    K.elide('song.tn' + ti, c.x + 29, ty + rowH / 2, labW - 37 - fw - 40, t.name, silent ? 'g6' : 'ink');
+    K.region(c.x + 6, ty, labW - 8 - fw - 40, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ' (double-click to rename). ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
+    K.button('song.m' + ti, c.x + labW - 2 - fw - 40, by, 18, bh, { cmd: 'track.mute', args: { t: ti }, label: '', col: 'g4', ink: 'white', acc: 'rec', iconSize: 12 });
+    K.button('song.s' + ti, c.x + labW - 2 - fw - 20, by, 18, bh, { cmd: 'track.solo', args: { t: ti }, label: '', col: 'amber', ink: 'ink', iconSize: 12 });
+    if (t.mode === 3) return;
+    { const fo = t.follow || 'DEGREE', on = fo !== 'OFF';
+      K.menuButton('song.f' + ti, c.x + labW - 2 - fw, by, fw, bh, { cmd: 'menu.follow', icon: null, label: V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
         tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords (OFF)') + '. Click to choose; FOLLOW, KEEPING THE SOUND writes its notes so it plays as now and then follows', items: () => V.followItems(ti) }); }
   });
   // a click on a cell: the patterns of that track, to play in that section (option: for this section alone)

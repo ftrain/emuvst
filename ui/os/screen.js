@@ -11,6 +11,10 @@ V.ALIAS = { song: 'arrange', pattern: 'notes', perform: 'arrange' }; // the page
 V.page = key => V.pages.find(p => p.key === (V.ALIAS[key] || key));
 // the content area, logical pixels
 V.CR = { x: 174, y: 62, w: 844, h: 512 };
+// the page's rect: ARRANGE (both views) has no track list beside it, its rows are the tracks (14.3)
+V.WIDE = { arrange: 1 };
+const CR_WIDE = { x: 6, y: V.CR.y, w: V.CR.x + V.CR.w - 6, h: V.CR.h };
+V.pageRect = () => V.WIDE[U.page] ? CR_WIDE : V.CR;
 
 // ======================================================================= what is selected (the store)
 const U = V.U = window.S88State.U;
