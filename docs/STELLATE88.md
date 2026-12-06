@@ -1633,7 +1633,8 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
 | a sampled kit (219) | 45% | 81% |
 | VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
 | OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
-| the demo songs, 30 s each (s88smarteq) | | 59% (300 bands) |
+| the demo songs, 30 s each (s88smarteq, after the budget) | | 63% (264 bands) |
+| a fresh corpus after the budget's merge (its trimmed library; not fitted on at all: 1246 tracks) | | 72.6% (rms 5.2); centroid 77%; by band 68 / 73 / 77 / 84 / 79 / 72 / 65 / 61 / 53% |
 
   The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
   window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
@@ -1678,7 +1679,8 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
   (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
   (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
   producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
-  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%.
+  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%. A fresh corpus after the budget's
+  merge (its trimmed library, not fitted on): 92.0% of 1246 tracks (rms 1.18), the masters 96.1%.
   `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
 - **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
   its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
