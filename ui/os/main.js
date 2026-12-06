@@ -159,7 +159,7 @@ function frontPanel() {
     for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
     K.region(mx, y, 8, h, { id: 't.meter', tip: 'The output, now' }); }
 }
-V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }];
+V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }];
 
 // ======================================================================= row two: the song, and the page tabs
 function tabRow() {

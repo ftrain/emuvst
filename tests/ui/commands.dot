@@ -65,7 +65,7 @@ digraph commands {
   "notes / RECORDING" -> "mod / RECORDING" [label="mod.modulate"];
   "mod / RECORDING" -> "mod / RECORDING" [label="16 commands", tooltip="app.about chord.bass chord.dup chord.q file.import menu.choose menu.song mod.group mod.init mod.src prog.rename song.name text.type track.dup track.solo view.scroll"];
   "mod / RECORDING" -> "sound / RECORDING" [label="go.sound"];
-  "sound / RECORDING" -> "sound / RECORDING" [label="29 commands", tooltip="chord.bass chord.deg chord.dup chord.inv chord.remove chords.pick file.export file.save go.sound keys.octDown keys.octUp keys.play menu.follow menu.song menu.soundPreset op.copy op.morph op.select op.table prog.rename prog.transpose song.bpm song.key sound.algo track.dup track.eqOn track.move track.remove track.solo"];
+  "sound / RECORDING" -> "sound / RECORDING" [label="29 commands", tooltip="chord.bass chord.deg chord.dup chord.inv chord.remove chords.pick file.export file.save go.sound keys.octDown keys.octUp keys.play menu.follow menu.song menu.soundPreset op.copy op.morph op.select op.table prog.dup prog.transpose song.bpm song.key sound.algo track.dup track.eqOn track.move track.remove track.solo"];
   "sound / RECORDING" -> "sound / PLAYING" [label="transport.play"];
   "sound / PLAYING" -> "sound / PLAYING" [label="10 commands", tooltip="env.value follow.adopt keys.octDown keys.play menu.addTrack op.kind op.select song.swing track.dup track.rename"];
   "sound / PLAYING" -> "sound / STOPPED" [label="transport.toggle"];
