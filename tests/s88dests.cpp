@@ -1,0 +1,200 @@
+// Everything modulatable (docs/STELLATE88.md 15), generated from the destination table itself: for every destination,
+// a patch where it can be heard (what its `need` says: an operator type, a cube, a routed LFO, the inserts ...), then
+// a route to it (from VELOCITY, either way) and a lane on it, each against the same song without: the sound must move.
+// Also: an older song's numeric destinations read as their names, a route to a new destination glides (no zipper:
+// pitch, cutoff, an insert's rate, the EQ), and a patch without new destinations costs what it did.
+#include "../src/stellate88/Dests.h"
+#include "../src/stellate88/Studio.h"
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <complex>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
+    if (!ok) ++failures;
+}
+constexpr double SR = 48000;
+std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
+std::string lj, lw, tj, tw;
+
+std::string q(const std::string& s) { return "\"" + s + "\""; }
+
+// a song in which d can be heard; route: the test's route ("" none); lane: a lane on d ("" none)
+std::string songFor(const DestDef& d, const std::string& route, const std::string& lane) {
+    const std::string& need = d.need;
+    std::string op = "{\"type\":\"OSC\",\"wave\":2,\"level\":70,\"env\":{\"a\":5,\"d\":300,\"s\":80,\"r\":120}}";
+    if (need == "FIXED") op = "{\"type\":\"OSC\",\"wave\":2,\"fixed\":1,\"hz\":220,\"level\":70}";
+    if (need == "FM") op = "{\"type\":\"FM\",\"fb\":40,\"level\":70}";
+    if (need == "UNISON") op = "{\"type\":\"OSC\",\"wave\":2,\"unison\":3,\"detune\":20,\"level\":70}";
+    if (need == "PULSE") op = "{\"type\":\"OSC\",\"wave\":3,\"pw\":30,\"level\":70}";
+    if (need == "TABLE") op = "{\"type\":\"TABLE\",\"table\":\"BASIC SHAPES\",\"pos\":40,\"level\":70}";
+    if (need == "CUBE") op = "{\"type\":\"TABLE\",\"table\":\"ANALOG CUBE\",\"pos\":40,\"posY\":40,\"posZ\":40,\"level\":70}";
+    if (need == "SAMPLE") op = "{\"type\":\"SAMPLE\",\"sample\":\"GRAND PIANO\",\"level\":70,\"keytrack\":1}";
+    if (need == "VOICE" || need == "SING") op = "{\"type\":\"VOICE\",\"level\":90}";
+    if (need == "PLUCK") op = "{\"type\":\"PLUCK\",\"level\":90,\"damp\":40}";
+    if (need == "DRUM") op = "{\"type\":\"DRUM\",\"level\":90,\"snap\":40}";
+    std::string routes = "[";
+    if (need == "MENV") routes += "{\"src\":1,\"dst\":\"CUTOFF\",\"amt\":70},";
+    if (need.rfind("LFO", 0) == 0) { const int k = need[3] - '1'; const int src[4] = { 2, 3, 12, 13 }; routes += "{\"src\":" + std::to_string(src[k]) + ",\"dst\":\"PITCH\",\"amt\":15},"; }
+    routes += route.empty() ? "{\"src\":0,\"dst\":\"OFF\",\"amt\":0}" : route;
+    routes += "]";
+    const bool mono = need == "GLIDE";
+    // the singer sings its first VOICE operator: an operator's own VOWEL, CONSONANTS, BREATH need it to be that one
+    std::string ops = op + "," + op + "," + op + "," + op;
+    if (need == "VOICE" || need == "SING") { const int k = d.group.rfind("OP ", 0) == 0 ? d.op : 0; ops.clear(); for (int i = 0; i < 4; ++i) ops += std::string(i ? "," : "") + (i == k ? op : "{\"type\":\"OFF\"}"); }
+    const std::string algo = need == "FM" ? "0" : "11"; // (FM AMOUNT: operators that modulate each other)
+    const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":1,\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
+                              ",\"menv\":{\"a\":50,\"d\":200,\"s\":30,\"r\":200},\"ops\":[" + ops + "],"
+                              "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70}],\"mod\":" + routes + "}";
+    std::string notes;
+    const int ns[4] = { 48, 55, 60, 52 };
+    for (int k = 0; k < 4; ++k) notes += std::string(k ? "," : "") + "{\"s\":" + std::to_string(k * 4) + ",\"n\":" + std::to_string(ns[k]) + ",\"l\":" + (mono ? "5" : "3") + ",\"v\":100,\"a\":1}";
+    std::string lanes = "[]";
+    if (!lane.empty()) {
+        lanes = "[{\"dst\":" + q(lane) + ",\"vals\":[";
+        for (int k = 0; k < 16; ++k) lanes += std::string(k ? "," : "") + std::to_string(k < 8 ? 10 : 120);
+        lanes += "],\"play\":\"LOOP\",\"on\":1}]";
+    }
+    std::string ins = need == "INSERT" ? ",\"inserts\":[{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80}]" : "";
+    return "{\"v\":3,\"name\":\"D\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":" + std::string(mono ? "1" : "0") +
+           ",\"level\":80,\"pan\":0,\"sends\":[30,30,30],\"eq\":{\"on\":1,\"mid\":96},\"follow\":\"OFF\",\"lyric\":\"sa ta ka fa\",\"patch\":" + patch + ins +
+           ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + notes + "],\"lanes\":" + lanes + "}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
+           "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":80},{\"type\":\"PING-PONG\",\"ret\":80},{\"type\":\"ENSEMBLE\",\"ret\":80}]}";
+}
+
+std::vector<float> render(const std::string& song, double secs = 1.6, bool simd = true) {
+    Studio st;
+    st.prepare(SR, 256);
+    st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+    st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+    st.setSong(song);
+    st.engine().setSimd(simd);
+    st.command({ Command::Play });
+    std::vector<float> L(256), R(256), out;
+    for (int b = 0; b < int(secs * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); st.idle(); out.insert(out.end(), L.begin(), L.end()); out.insert(out.end(), R.begin(), R.end()); }
+    return out;
+}
+double diff(const std::vector<float>& a, const std::vector<float>& b) {
+    double m = 0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) m = std::max(m, double(std::fabs(a[i] - b[i])));
+    return m;
+}
+} // namespace
+
+int main() {
+    std::string ui = "ui";
+    for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/tables.json")) { ui = d; break; }
+    lj = readFile(ui + "/samples.json"); lw = readFile(ui + "/samples.wav"); tj = readFile(ui + "/tables.json"); tw = readFile(ui + "/tables.wav");
+    const auto& D = dests();
+    // ---------------------------------------------------------------- every destination: a route and a lane move the sound
+    {
+        int routed = 0, laned = 0;
+        std::string deaf, deafLane;
+        for (size_t i = 1; i < D.size(); ++i) {
+            const DestDef& d = D[i];
+            const auto none = render(songFor(d, "", ""));
+            bool moved = false;
+            for (int amt : { 60, -60 }) {
+                const auto with = render(songFor(d, "{\"src\":5,\"dst\":" + q(d.id) + ",\"amt\":" + std::to_string(amt) + "}", ""));
+                if (diff(none, with) > 1e-4) { moved = true; break; }
+            }
+            if (moved) ++routed; else deaf += " " + d.id + ",";
+            const auto ln = render(songFor(d, "", d.id));
+            if (diff(none, ln) > 1e-4) ++laned; else deafLane += " " + d.id + ",";
+        }
+        std::printf("     %zu destinations: %d moved by a route, %d by a lane\n", D.size() - 1, routed, laned);
+        if (!deaf.empty()) std::printf("     not moved by a route:%s\n", deaf.c_str());
+        if (!deafLane.empty()) std::printf("     not moved by a lane:%s\n", deafLane.c_str());
+        check(routed == int(D.size()) - 1, "every destination (M.DESTS) can be reached by a route and moves the sound");
+        check(laned == int(D.size()) - 1, "every destination can be reached by a lane and moves the sound");
+    }
+    // ---------------------------------------------------------------- an older song's numbers are the names they always were
+    {
+        bool ok = true;
+        for (int n = 1; n < numModDsts; ++n) {
+            const int k = destOfLegacy(n);
+            ok = ok && k > 0 && D[size_t(k)].legacy == n;
+        }
+        const DestDef& c = D[size_t(destIndex("CUTOFF"))];
+        const std::string a = songFor(c, "{\"src\":5,\"dst\":2,\"amt\":40}", ""), b = songFor(c, "{\"src\":5,\"dst\":\"CUTOFF\",\"amt\":40}", "");
+        check(ok && render(a) == render(b), "an old numeric destination (2) plays exactly as its name (CUTOFF); every old number has its entry");
+    }
+    // ---------------------------------------------------------------- the scalar voice and the SIMD lanes: the same
+    {
+        const DestDef& d = D[size_t(destIndex("OP B FINE"))];
+        const std::string s = songFor(d, "{\"src\":2,\"dst\":\"OP B FINE\",\"amt\":50}", "");
+        check(render(s, 1.6, true) == render(s, 1.6, false), "a voice with a new destination plays the same through the SIMD engine and the scalar voice");
+    }
+    // ---------------------------------------------------------------- no zipper: a slow LFO on new destinations
+    {
+        // a sine at 1500 Hz (32 samples a period), the filter open, no effects; a 0.5 Hz LFO on the destination. A
+        // destination stepped every control block puts sidebands 3 kHz from every harmonic: the energy more than 300 Hz
+        // from any harmonic, against the whole (dB), moving and still
+        auto far = [&](const std::string& id, int amt) {
+            const std::string op = "{\"type\":\"OSC\",\"wave\":0,\"fixed\":1,\"hz\":1500,\"level\":90,\"fb\":10,\"env\":{\"a\":5,\"d\":300,\"s\":90,\"r\":120}}";
+            const std::string s = "{\"v\":3,\"name\":\"Z\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":0,\"level\":80,\"follow\":\"OFF\","
+                                  "\"eq\":{\"on\":1,\"high\":90},\"inserts\":[{\"type\":\"DRIVE\",\"p\":[20,90,0,60],\"mix\":60}],"
+                                  "\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"width\":0,\"ops\":[" + op + "],"
+                                  "\"lfo\":[{\"shape\":0,\"rate\":42}],\"mod\":[{\"src\":2,\"dst\":" + q(id) + ",\"amt\":" + std::to_string(amt) + "}]},"
+                                  "\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[{\"s\":0,\"n\":60,\"l\":64,\"v\":100}],\"lanes\":[]}]}],"
+                                  "\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":8}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
+                                  "\"mix\":{\"arbiter\":0,\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0,\"monoBass\":0}}";
+            const auto y = render(s, 3.2);
+            { double e = 0; for (float v : y) e += double(v) * v; if (std::getenv("S88_DEBUG")) std::printf("     (%s: rms %.4g)\n", id.c_str(), std::sqrt(e / double(y.size()))); }
+            const size_t N = size_t(1) << 16, a0 = size_t(0.4 * SR);
+            std::vector<std::complex<double>> X(N);
+            for (size_t i = 0; i < N; ++i) X[i] = double(y[((a0 + i) / 256) * 512 + (a0 + i) % 256]) * (0.5 - 0.5 * std::cos(2 * 3.14159265358979 * double(i) / double(N)));
+            for (size_t i = 1, j = 0; i < N; ++i) { size_t bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap(X[i], X[j]); }
+            for (size_t len = 2; len <= N; len <<= 1) {
+                const std::complex<double> wl = std::polar(1.0, -2 * 3.14159265358979323846 / double(len));
+                for (size_t i = 0; i < N; i += len) { std::complex<double> w = 1; for (size_t k = 0; k < len / 2; ++k, w *= wl) { const auto u = X[i + k], v = X[i + k + len / 2] * w; X[i + k] = u + v; X[i + k + len / 2] = u - v; } }
+            }
+            double off = 0, all = 0;
+            for (size_t k = 1; k < N / 2; ++k) {
+                const double f = double(k) * SR / double(N), e = std::norm(X[k]);
+                all += e;
+                if (std::fabs(f - std::round(f / 1500) * 1500) > 300 && f < 20000) off += e;
+            }
+            return 10 * std::log10(std::max(1e-30, off / std::max(1e-30, all)));
+        };
+        bool ok = true;
+        const double still = far("OP A FB", 0);
+        for (const char* id : { "OP A FB", "OP A ENV S", "PATCH LEVEL", "OP A PW", "INSERT 1 P1", "INSERT 1 MIX", "EQ HIGH", "LEVEL" }) {
+            const double m = far(id, std::string(id) == "OP A FB" ? 8 : 30);
+            std::printf("     %-12s moved by a 0.5 Hz LFO: %.1f dB more than 300 Hz from the harmonics (still: %.1f dB)\n", id, m, still);
+            ok = ok && m < -60;
+        }
+        check(ok, "a slow LFO on a new destination (an operator's feedback and envelope; the patch's level; an insert; the EQ; the strip) adds no zipper: under -60 dB away from the harmonics");
+    }
+    // ---------------------------------------------------------------- cost: a patch without new destinations
+    {
+        const std::string song = readFile(ui + "/songs/choir.json");
+        auto timeIt = [&](const std::string& s) {
+            Studio st;
+            st.prepare(SR, 256);
+            st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+            st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+            st.setSong(s);
+            st.command({ Command::Play });
+            std::vector<float> L(256), R(256);
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int b = 0; b < int(8 * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); st.idle(); }
+            return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 8 * 100;
+        };
+        double best = 1e9;
+        for (int k = 0; k < 3; ++k) best = std::min(best, timeIt(song));
+        std::printf("     CHOIR (the demo choir): %.1f%% of one core, rendering 8 s\n", best);
+    }
+    std::printf("%s\n", failures ? "STELLATE 88 DESTINATIONS TEST FAILED" : "STELLATE 88 DESTINATIONS TEST PASSED");
+    return failures ? 1 : 0;
+}

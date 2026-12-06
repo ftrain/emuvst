@@ -1,0 +1,305 @@
+#include "Dests.h"
+#include "Json.h"
+#include "Model.h"
+#include <algorithm>
+#include <cmath>
+
+namespace s88 {
+
+namespace {
+// one row a parameter; the operator rows are made for A, B, C, D ('OP A ' + name, group 'OP A')
+struct Row { const char* id; const char* group; int scope, curve; float lo, hi; int field, op, sub, legacy; bool isInt; const char* need; };
+const Row OP_ROWS[] = {
+    { "PITCH", "", DS_VOICE, DC_LIN, -24, 24, F_OP_PITCH, 0, 0, 0, false, "" },
+    { "FINE", "", DS_VOICE, DC_LIN, -100, 100, F_OP_FINE, 0, 0, 0, false, "" },
+    { "RATIO", "", DS_VOICE, DC_LIN, 0, 9, F_OP_RATIO, 0, 0, 0, true, "" },
+    { "HZ", "", DS_VOICE, DC_LOG, 1, 20000, F_OP_HZ, 0, 0, 0, false, "FIXED" },
+    { "LEVEL", "", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 7, false, "" }, // (7..10: the old OP A..D LEVEL)
+    { "FB", "", DS_VOICE, DC_LIN, 0, 127, F_OP_FB, 0, 0, 0, false, "FM" },
+    { "DETUNE", "", DS_VOICE, DC_LIN, 0, 100, F_OP_DETUNE, 0, 0, 0, false, "UNISON" },
+    { "PAN", "", DS_VOICE, DC_LIN, -100, 100, F_OP_PAN, 0, 0, 0, false, "UNISON" },
+    { "PW", "", DS_VOICE, DC_LIN, 0, 100, F_OP_PW, 0, 0, 0, false, "PULSE" },
+    { "BEND", "", DS_VOICE, DC_LIN, 0, 127, F_OP_BEND, 0, 0, 0, false, "" },
+    { "TABLE X", "", DS_VOICE, DC_LIN, 0, 127, F_OP_X, 0, 0, 0, false, "TABLE" },
+    { "TABLE Y", "", DS_VOICE, DC_LIN, 0, 127, F_OP_Y, 0, 0, 0, false, "CUBE" },
+    { "TABLE Z", "", DS_VOICE, DC_LIN, 0, 127, F_OP_Z, 0, 0, 0, false, "CUBE" },
+    { "SAMPLE START", "", DS_VOICE, DC_LIN, 0, 100, F_OP_START, 0, 0, 0, false, "SAMPLE" },
+    { "VELOCITY", "", DS_VOICE, DC_LIN, 0, 100, F_OP_VEL, 0, 0, 0, false, "" },
+    { "VOWEL", "", DS_VOICE, DC_LIN, -100, 100, F_OP_VOWEL, 0, 0, 0, false, "VOICE" },
+    { "CONSONANTS", "", DS_VOICE, DC_LIN, 0, 100, F_OP_CONS, 0, 0, 0, false, "VOICE" },
+    { "BREATH", "", DS_VOICE, DC_LIN, 0, 100, F_OP_BREATH, 0, 0, 0, false, "VOICE" },
+    { "DAMP", "", DS_VOICE, DC_LIN, 0, 100, F_OP_DAMP, 0, 0, 0, false, "PLUCK" },
+    { "SNAP", "", DS_VOICE, DC_LIN, 0, 100, F_OP_SNAP, 0, 0, 0, false, "DRUM" },
+    { "ENV A", "", DS_VOICE, DC_LOG, 0, 60000, F_OP_EA, 0, 0, 0, false, "" },
+    { "ENV D", "", DS_VOICE, DC_LOG, 0, 60000, F_OP_ED, 0, 0, 0, false, "" },
+    { "ENV S", "", DS_VOICE, DC_LIN, 0, 100, F_OP_ES, 0, 0, 0, false, "" },
+    { "ENV R", "", DS_VOICE, DC_LOG, 0, 60000, F_OP_ER, 0, 0, 0, false, "" },
+};
+const Row ROWS[] = {
+    // the whole voice (every operator at once): the old destinations, then the new
+    { "PITCH", "VOICE", DS_VOICE, DC_LIN, -24, 24, F_LEGACY, 0, 0, 1, false, "" },
+    { "BEND", "VOICE", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 13, false, "" },
+    { "DETUNE", "VOICE", DS_VOICE, DC_LIN, 0, 50, F_LEGACY, 0, 0, 14, false, "UNISON" },
+    { "FM AMOUNT", "VOICE", DS_VOICE, DC_LIN, 0, 2, F_LEGACY, 0, 0, 6, false, "FM" },
+    { "TABLE X", "VOICE", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 5, false, "TABLE" },
+    { "TABLE Y", "VOICE", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 21, false, "CUBE" },
+    { "TABLE Z", "VOICE", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 22, false, "CUBE" },
+    { "PULSE WIDTH", "VOICE", DS_VOICE, DC_LIN, -50, 50, F_LEGACY, 0, 0, 18, false, "PULSE" },
+    { "SAMPLE START", "VOICE", DS_VOICE, DC_LIN, 0, 1, F_LEGACY, 0, 0, 15, false, "SAMPLE" },
+    { "VOWEL", "VOICE", DS_VOICE, DC_LIN, -1, 1, F_LEGACY, 0, 0, 19, false, "VOICE" },
+    { "VOICE PAN", "VOICE", DS_VOICE, DC_LIN, -1, 1, F_LEGACY, 0, 0, 11, false, "" },
+    { "VOICE VOLUME", "VOICE", DS_VOICE, DC_LIN, 0, 2, F_LEGACY, 0, 0, 12, false, "" },
+    { "GLIDE", "VOICE", DS_VOICE, DC_LOG, 0, 5000, F_GLIDE, 0, 0, 0, false, "GLIDE" },
+    { "WIDTH", "VOICE", DS_VOICE, DC_LIN, 0, 100, F_WIDTH, 0, 0, 0, false, "UNISON" },
+    { "ACCENT", "VOICE", DS_VOICE, DC_LIN, 0, 100, F_ACCENT, 0, 0, 0, false, "ACCENT" },
+    { "SLOP", "VOICE", DS_VOICE, DC_LIN, 0, 100, F_SLOP, 0, 0, 0, false, "" },
+    // the filter and the amp
+    { "CUTOFF", "FILTER", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 2, false, "" },
+    { "RESONANCE", "FILTER", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 3, false, "" },
+    { "DRIVE", "FILTER", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 4, false, "" },
+    { "ENV", "FILTER", DS_VOICE, DC_LIN, -127, 127, F_FENV, 0, 0, 0, false, "" },
+    { "KEYTRACK", "FILTER", DS_VOICE, DC_LIN, 0, 100, F_KEYTRACK, 0, 0, 0, false, "" },
+    { "GRIT", "FILTER", DS_VOICE, DC_LIN, 0, 127, F_GRIT, 0, 0, 0, true, "" },
+    { "PATCH LEVEL", "AMP", DS_VOICE, DC_LIN, 0, 127, F_PATCH_LEVEL, 0, 0, 0, false, "" },
+    // the envelopes: the amp's is every operator's own
+    { "AMP ENV A", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_AMP_A, 0, 0, 0, false, "" },
+    { "AMP ENV D", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_AMP_D, 0, 0, 0, false, "" },
+    { "AMP ENV S", "ENVELOPES", DS_VOICE, DC_LIN, 0, 100, F_AMP_S, 0, 0, 0, false, "" },
+    { "AMP ENV R", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_AMP_R, 0, 0, 0, false, "" },
+    { "MOD ENV A", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_MENV_A, 0, 0, 0, false, "MENV" },
+    { "MOD ENV D", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_MENV_D, 0, 0, 0, false, "MENV" },
+    { "MOD ENV S", "ENVELOPES", DS_VOICE, DC_LIN, 0, 100, F_MENV_S, 0, 0, 0, false, "MENV" },
+    { "MOD ENV R", "ENVELOPES", DS_VOICE, DC_LOG, 0, 60000, F_MENV_R, 0, 0, 0, false, "MENV" },
+    // the LFOs
+    { "LFO 1 RATE", "LFOS", DS_VOICE, DC_LIN, -64, 64, F_LEGACY, 0, 0, 16, false, "LFO1" },
+    { "LFO 2 RATE", "LFOS", DS_VOICE, DC_LIN, -64, 64, F_LEGACY, 1, 0, 17, false, "LFO2" },
+    { "LFO 3 RATE", "LFOS", DS_VOICE, DC_LIN, -64, 64, F_LEGACY, 2, 0, 23, false, "LFO3" },
+    { "LFO 4 RATE", "LFOS", DS_VOICE, DC_LIN, -64, 64, F_LEGACY, 3, 0, 24, false, "LFO4" },
+    { "LFO 1 AMOUNT", "LFOS", DS_VOICE, DC_LIN, 0, 100, F_LFO_AMOUNT, 0, 0, 0, false, "LFO1" },
+    { "LFO 2 AMOUNT", "LFOS", DS_VOICE, DC_LIN, 0, 100, F_LFO_AMOUNT, 1, 0, 0, false, "LFO2" },
+    { "LFO 3 AMOUNT", "LFOS", DS_VOICE, DC_LIN, 0, 100, F_LFO_AMOUNT, 2, 0, 0, false, "LFO3" },
+    { "LFO 4 AMOUNT", "LFOS", DS_VOICE, DC_LIN, 0, 100, F_LFO_AMOUNT, 3, 0, 0, false, "LFO4" },
+    { "LFO 1 DELAY", "LFOS", DS_VOICE, DC_LIN, 0, 5000, F_LFO_DELAY, 0, 0, 0, false, "LFO1" },
+    { "LFO 2 DELAY", "LFOS", DS_VOICE, DC_LIN, 0, 5000, F_LFO_DELAY, 1, 0, 0, false, "LFO2" },
+    { "LFO 3 DELAY", "LFOS", DS_VOICE, DC_LIN, 0, 5000, F_LFO_DELAY, 2, 0, 0, false, "LFO3" },
+    { "LFO 4 DELAY", "LFOS", DS_VOICE, DC_LIN, 0, 5000, F_LFO_DELAY, 3, 0, 0, false, "LFO4" },
+    // the DAC
+    { "AGE", "DAC", DS_VOICE, DC_LIN, 0, 127, F_LEGACY, 0, 0, 20, false, "" },
+    { "BITS", "DAC", DS_VOICE, DC_LIN, 8, 16, F_BITS, 0, 0, 0, true, "" },
+    { "RATE", "DAC", DS_VOICE, DC_LIN, 0, 3, F_RATE, 0, 0, 0, true, "" },
+    { "CRUSH", "DAC", DS_VOICE, DC_LIN, 0, 100, F_CRUSH, 0, 0, 0, false, "" },
+    // the singer
+    { "SPEECH RATE", "SPEECH", DS_VOICE, DC_LIN, 10, 400, F_SP_RATE, 0, 0, 0, false, "SING" },
+    { "SPEECH SIZE", "SPEECH", DS_VOICE, DC_LIN, 10, 400, F_SP_SIZE, 0, 0, 0, false, "SING" },
+    { "SPEECH VIB", "SPEECH", DS_VOICE, DC_LIN, 0, 100, F_SP_VIB, 0, 0, 0, false, "SING" },
+    { "SPEECH GLIDE", "SPEECH", DS_VOICE, DC_LIN, 0, 100, F_SP_GLIDE, 0, 0, 0, false, "SING" },
+    // the track's strip
+    { "LEVEL", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 100, F_T_LEVEL, 0, 0, 0, false, "" },
+    { "PAN", "TRACK/MIX", DS_TRACK, DC_LIN, -100, 100, F_T_PAN, 0, 0, 0, false, "" },
+    { "SEND A", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 100, F_T_SEND, 0, 0, 0, false, "" },
+    { "SEND B", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 100, F_T_SEND, 1, 0, 0, false, "" },
+    { "SEND C", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 100, F_T_SEND, 2, 0, 0, false, "" },
+    { "EQ LOW", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 0, 0, 0, false, "" },
+    { "EQ MID", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 1, 0, 0, false, "" },
+    { "EQ MID FREQ", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 2, 0, 0, false, "" },
+    { "EQ HIGH", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 3, 0, 0, false, "" },
+};
+
+std::vector<DestDef> build() {
+    std::vector<DestDef> d;
+    DestDef off;
+    off.id = "OFF"; off.group = ""; off.field = F_NONE;
+    d.push_back(off);
+    auto put = [&](const Row& r, const std::string& id, const std::string& group, int op, int legacy) {
+        DestDef x;
+        x.id = id; x.group = group; x.scope = r.scope; x.curve = r.curve; x.lo = r.lo; x.hi = r.hi;
+        x.field = r.field; x.op = op; x.sub = r.sub; x.legacy = legacy; x.isInt = r.isInt; x.need = r.need;
+        d.push_back(x);
+    };
+    for (int k = 0; k < numOps; ++k) {
+        const std::string g = std::string("OP ") + char('A' + k);
+        for (const Row& r : OP_ROWS) put(r, g + " " + r.id, g, k, r.legacy ? r.legacy + k : 0);
+    }
+    for (const Row& r : ROWS) put(r, r.id, r.group, r.op, r.legacy);
+    for (int i = 0; i < maxInserts; ++i) { // the inserts: their four parameters and their mix
+        const std::string g = "INSERT " + std::to_string(i + 1);
+        for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INS, 0, q, 0, false, "INSERT" }, g + " P" + std::to_string(q + 1), "INSERTS", i, 0);
+        put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INSMIX, 0, 0, 0, false, "INSERT" }, g + " MIX", "INSERTS", i, 0);
+    }
+    return d;
+}
+} // namespace
+
+const std::vector<DestDef>& dests() {
+    static const std::vector<DestDef> d = build();
+    return d;
+}
+
+int destIndex(const std::string& id) {
+    const auto& d = dests();
+    for (size_t i = 0; i < d.size(); ++i) if (d[i].id == id) return int(i);
+    return -1;
+}
+
+int destOfLegacy(int legacy) {
+    static const std::vector<int> map = [] {
+        std::vector<int> m(numModDsts, 0);
+        const auto& d = dests();
+        for (size_t i = 0; i < d.size(); ++i) if (d[i].legacy > 0 && d[i].legacy < numModDsts) m[size_t(d[i].legacy)] = int(i);
+        return m;
+    }();
+    return legacy > 0 && legacy < numModDsts ? map[size_t(legacy)] : 0;
+}
+
+std::string destsJson() {
+    Json a = Json::array();
+    for (const DestDef& x : dests()) {
+        Json o = Json::object();
+        o.set("id", x.id); o.set("group", x.group); o.set("scope", x.scope == DS_TRACK ? "track" : "voice");
+        o.set("min", double(x.lo)); o.set("max", double(x.hi)); o.set("curve", x.curve == DC_LOG ? "log" : "lin");
+        o.set("legacy", x.legacy); o.set("int", x.isInt ? 1 : 0); o.set("need", x.need);
+        a.push(o);
+    }
+    return a.dump();
+}
+
+float destMove(const DestDef& d, float base, float x) {
+    if (x == 0) return base;
+    if (d.curve == DC_LOG) return std::max(1.f, base) * std::exp2(x * 8); // (a route at 100: eight octaves either way)
+    return base + x * (d.hi - d.lo) * (d.lo < 0 ? 0.5f : 1.f);
+}
+
+float destFromLane(const DestDef& d, float lane) {
+    const float f = clampf(lane / 127, 0, 1);
+    if (d.curve == DC_LOG) { const float lo = std::max(1.f, d.lo); return lo * std::pow(d.hi / lo, f); }
+    return d.lo + (d.hi - d.lo) * f;
+}
+
+namespace {
+float* fieldOf(const DestDef& d, Patch& p, int op) {
+    Op& o = p.ops[size_t(std::clamp(op, 0, numOps - 1))];
+    switch (d.field) {
+    case F_OP_PITCH: case F_OP_FINE: return &o.fine;
+    case F_OP_HZ: return &o.hz;
+    case F_OP_FB: return &o.fb;
+    case F_OP_DETUNE: return &o.detune;
+    case F_OP_PAN: return &o.pan;
+    case F_OP_PW: return &o.pw;
+    case F_OP_BEND: return &o.bend;
+    case F_OP_X: return &o.pos;
+    case F_OP_Y: return &o.posY;
+    case F_OP_Z: return &o.posZ;
+    case F_OP_START: return &o.start;
+    case F_OP_VEL: return &o.vel;
+    case F_OP_VOWEL: return &o.vowel;
+    case F_OP_CONS: return &o.cons;
+    case F_OP_BREATH: return &o.breath;
+    case F_OP_DAMP: return &o.damp;
+    case F_OP_SNAP: return &o.snap;
+    case F_OP_EA: case F_AMP_A: return &o.env.a;
+    case F_OP_ED: case F_AMP_D: return &o.env.d;
+    case F_OP_ES: case F_AMP_S: return &o.env.s;
+    case F_OP_ER: case F_AMP_R: return &o.env.r;
+    case F_GLIDE: return &p.glide;
+    case F_WIDTH: return &p.width;
+    case F_ACCENT: return &p.accent;
+    case F_SLOP: return &p.slop;
+    case F_PATCH_LEVEL: return &p.level;
+    case F_KEYTRACK: return &p.keytrack;
+    case F_FENV: return &p.fenv;
+    case F_MENV_A: return &p.menv.a;
+    case F_MENV_D: return &p.menv.d;
+    case F_MENV_S: return &p.menv.s;
+    case F_MENV_R: return &p.menv.r;
+    case F_LFO_DELAY: return &p.lfo[size_t(std::clamp(d.op, 0, 3))].delay;
+    case F_CRUSH: return &p.crush;
+    case F_SP_RATE: return &p.speech.rate;
+    case F_SP_SIZE: return &p.speech.size;
+    case F_SP_VIB: return &p.speech.vib;
+    case F_SP_GLIDE: return &p.speech.glide;
+    default: return nullptr;
+    }
+}
+int* intFieldOf(const DestDef& d, Patch& p) {
+    switch (d.field) {
+    case F_OP_RATIO: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].ratio;
+    case F_GRIT: return &p.grit;
+    case F_BITS: return &p.bits;
+    case F_RATE: return &p.rate;
+    default: return nullptr;
+    }
+}
+} // namespace
+
+// (AMP ENV is every operator's: the base is operator A's, each operator moved from its own: destApply)
+float destBase(const DestDef& d, const Patch& p) {
+    Patch& q = const_cast<Patch&>(p);
+    if (d.field == F_OP_PITCH) return 0; // (semitones on top of the fine tuning)
+    if (d.field == F_LFO_AMOUNT) return 100;
+    if (const float* f = fieldOf(d, q, d.op)) return *f;
+    if (const int* i = intFieldOf(d, q)) return float(*i);
+    return 0;
+}
+
+void destWrite(const DestDef& d, Patch& p, float v) {
+    v = d.isInt ? std::round(clampf(v, d.lo, d.hi)) : clampf(v, d.lo, d.hi);
+    if (int* i = intFieldOf(d, p)) { *i = int(v); return; }
+    if (float* f = fieldOf(d, p, d.op)) *f = v;
+}
+
+float destApplyVoice(const DestDef& d, Patch& mp, const Patch& base, float lane, float x) {
+    if (d.field == F_OP_PITCH) { // semitones over the operator's fine tuning
+        const float semis = clampf(destMove(d, lane >= 0 ? destFromLane(d, lane) : 0.f, x), -48, 48);
+        const size_t k = size_t(std::clamp(d.op, 0, numOps - 1));
+        mp.ops[k].fine = base.ops[k].fine + semis * 100;
+        return semis;
+    }
+    if (d.field == F_LFO_AMOUNT) return clampf(destMove(d, lane >= 0 ? destFromLane(d, lane) : 100.f, x), 0, 100) / 100;
+    if (d.field == F_AMP_A || d.field == F_AMP_D || d.field == F_AMP_S || d.field == F_AMP_R) { // every operator, each from its own
+        float v = 0;
+        for (int k = 0; k < numOps; ++k) {
+            float* f = fieldOf(d, mp, k);
+            const float b = lane >= 0 ? destFromLane(d, lane) : *fieldOf(d, const_cast<Patch&>(base), k);
+            v = clampf(destMove(d, b, x), d.lo, d.hi);
+            *f = v;
+        }
+        return v;
+    }
+    const float b = lane >= 0 ? destFromLane(d, lane) : destBase(d, base);
+    const float v = destMove(d, b, x);
+    destWrite(d, mp, v);
+    return v;
+}
+
+void resolveDests(Track& tr) {
+    tr.nGenV = 0;
+    tr.genT = false;
+    tr.nLegLane = 0;
+    auto slotOf = [&](int d) -> int {
+        if (d <= 0 || size_t(d) >= dests().size()) return -1;
+        const DestDef& D = dests()[size_t(d)];
+        if (D.legacy) return -1;
+        if (D.scope == DS_TRACK) { tr.genT = true; return -1; }
+        for (int j = 0; j < tr.nGenV; ++j) if (tr.genV[j] == d) return j;
+        if (tr.nGenV >= Track::maxGen) return -1;
+        tr.genV[tr.nGenV] = int16_t(d);
+        return tr.nGenV++;
+    };
+    auto patch = [&](Patch& p) {
+        for (Route& r : p.mod) {
+            r.slot = -1;
+            if (r.dst > 0 && r.amt != 0 && r.src != 0) r.slot = slotOf(r.dst);
+        }
+    };
+    patch(tr.patch);
+    for (Patch& p : tr.kit) patch(p);
+    for (Pattern& P : tr.patterns)
+        for (LaneDef& l : P.lanes) {
+            l.slot = -1;
+            if (l.dst != LD_DEST || !l.on) continue;
+            if (dests()[size_t(l.dest)].legacy) { bool have = false; for (int j = 0; j < tr.nLegLane; ++j) have = have || tr.legLane[j] == l.dest; if (!have && tr.nLegLane < 8) tr.legLane[tr.nLegLane++] = int16_t(l.dest); }
+            else l.slot = slotOf(l.dest);
+        }
+}
+
+} // namespace s88

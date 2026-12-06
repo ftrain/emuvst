@@ -102,6 +102,10 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const mangles = e.call('mangles'), params = e.call('params');
   check(JSON.stringify(mangles) === JSON.stringify(M.MANGLES), `model.js M.MANGLES is the engine's table (${mangles.length} mangles)`);
   const same = params.length === M.PARAMS.length && params.every((p, i) => p.id === M.PARAMS[i].id && p.name === M.PARAMS[i].name && p.min === M.PARAMS[i].min && p.max === M.PARAMS[i].max && p.def === M.PARAMS[i].def && p.host === !M.PARAMS[i].perform);
+  const engDests = e.call('dests');
+  const dSame = engDests.length === M.DESTS.length && engDests.every((d, i) => JSON.stringify(d) === JSON.stringify(M.DESTS[i]));
+  if (!dSame) engDests.forEach((d, i) => { if (JSON.stringify(d) !== JSON.stringify(M.DESTS[i])) console.log('     dest ' + i + ': engine ' + JSON.stringify(d) + ', model.js ' + JSON.stringify(M.DESTS[i])); });
+  check(dSame, `model.js M.DESTS is the engine's destination table (${engDests.length}: everything modulatable)`);
   check(same && M.NUM_PARAMS === 249, `model.js M.PARAMS is the engine's (${M.NUM_PARAMS} host parameters + ${M.PARAMS.length - M.NUM_PARAMS} perform targets)`);
   // M.paramGet reads what the engine reads
   e.call('setSong', demo);

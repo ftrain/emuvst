@@ -394,26 +394,31 @@ module.exports = (H, assert) => {
       if (/[a-z]/.test(bm.join(''))) assert(bm.join('').includes('#'), n + '@' + sz + ': a colour icon has its outline');
     }
   };
-  T['mod: four LFOs as bars, the matrix by what each route moves (each operator, the voice, the filter, the amp, the rates)'] = async () => {
+  T['mod: four LFOs as bars, the matrix by what each route moves (each operator, the voice, the filter ... the track, the inserts), a destination as group and parameter'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); H.page('mod');
     for (let k = 0; k < 4; ++k) assert(H.hit('md.l' + k + '.shape') && H.hit('md.l' + k + '.delay') && H.hit('md.l' + k + '.retrig'), 'LFO ' + (k + 1) + ' drawn');
     assert.strictEqual(M.song.tracks[t].patch.lfo.length, 4, 'a patch has four LFOs');
-    assert(M.MOD_SRCS.includes('LFO 3') && M.MOD_SRCS.includes('LFO 4') && M.MOD_DSTS.includes('LFO 4 RATE'), 'LFO 3 and 4 are sources, their rates destinations');
+    assert(M.MOD_SRCS.includes('LFO 3') && M.MOD_SRCS.includes('LFO 4') && M.destOf('LFO 4 RATE') && M.destOf('OP C TABLE Y') && M.destOf('INSERT 3 MIX'), 'LFO 3 and 4 are sources; everything continuous a destination');
     for (let g = 0; g < M.MOD_GROUPS.length; ++g) assert(H.hit('md.add' + g), 'a + for ' + M.MOD_GROUPS[g].name);
     // a route to OP B: under OP B's header, from LFO 1; then LFO 3 moves it
     const before = JSON.stringify(M.song.tracks[t].patch.mod);
     H.clickId('md.add1'); H.frames(1);
-    const mod = M.song.tracks[t].patch.mod, k = mod.findIndex(m => M.MOD_DSTS[m.dst] === 'OP B LEVEL');
-    assert(k >= 0 && M.MOD_SRCS[mod[k].src] === 'LFO 1', 'the new route moves OP B, from LFO 1: ' + JSON.stringify(mod));
-    const head = H.hit('md.add1'), next = H.hit('md.add2'), row = H.hit('md.src' + k);
-    assert(head && row && next && row.y > head.y && (next.y > row.y || next.x > row.x + 20), 'it is listed under OP B, before OP C: ' + JSON.stringify([head.y, row.y, next.y]));
+    const mod = M.song.tracks[t].patch.mod, k = mod.findIndex(m => (M.destOf(M.destId(m.dst)) || {}).group === 'OP B');
+    assert(k >= 0 && M.MOD_SRCS[mod[k].src] === 'LFO 1', 'the new route moves OP B (its first: PITCH), from LFO 1: ' + JSON.stringify(mod));
+    const head = H.hit('md.hadd1'), row = H.hit('md.src' + k);
+    assert(head && row && row.y > head.y, 'it is listed under OP B: ' + JSON.stringify([head && head.y, row && row.y]));
+    // everything modulatable: OP B's FINE, picked as a group and a parameter
+    C.exec('mod.group', { k, value: M.DEST_GROUPS.indexOf('OP B') }); C.exec('mod.dst', { k, value: 'OP B FINE' });
+    assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 'OP B FINE', 'a route to OP B FINE');
+    C.exec('mod.group', { k, value: M.DEST_GROUPS.indexOf('INSERTS') }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 'INSERT 1 P1', 'the group: its first');
+    C.exec('mod.dst', { k, value: 'OP B LEVEL' });
     C.exec('mod.src', { k, value: M.MOD_SRCS.indexOf('LFO 3') }); assert.strictEqual(M.MOD_SRCS[M.song.tracks[t].patch.mod[k].src], 'LFO 3');
     C.exec('mod.amt', { k, value: 40 }); H.frames(1); assert(H.texts.some(x => /LFO 3 · 1 ROUTE/.test(x.s)), 'LFO 3 says a route reads it');
-    // twelve at most: fill them, the + says no more
+    // sixteen at most: fill them, the + says no more
     while (C.when('mod.add', { g: 5 })) C.exec('mod.add', { g: 5 });
-    assert.strictEqual(M.song.tracks[t].patch.mod.length, 12, 'up to twelve routes');
-    H.frames(1); assert(H.hit('md.src11'), 'the twelfth is listed (two columns)');
-    C.exec('mod.remove', { k }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 0, 'removed');
+    assert.strictEqual(M.song.tracks[t].patch.mod.length, 16, 'up to sixteen routes');
+    H.frames(1); assert(H.hit('md.src15'), 'the sixteenth is listed (two columns)');
+    C.exec('mod.remove', { k }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 'OFF', 'removed');
     while (JSON.stringify(M.song.tracks[t].patch.mod) !== before && V.undo()) {}
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');
   };

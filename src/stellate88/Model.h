@@ -89,7 +89,9 @@ struct Op {
 void applyTypeDefaults(Op& o, int type);
 
 struct Lfo { int shape = 0; float rate = 50; int sync = 0; float delay = 0; int retrig = 1, uni = 0; };
-struct Route { int src = 0, dst = 0; float amt = 0; };
+// dst: an index into dests() (Dests.h; 0 OFF), read from its name or an old number. legacy: the old number (the code that
+// moves it in Synth.cpp), 0 for a new destination; slot: a new voice destination's place in its track's list (Track::genV)
+struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1; };
 // a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4; its destination (M.MOD_DSTS): 0 OFF .. 22
 // TABLE Z, then LFO 3 RATE, LFO 4 RATE
 enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
@@ -115,9 +117,9 @@ struct Patch {
     float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
     std::array<Op, numOps> ops;
-    // four LFOs (a song or preset with two: LFO 3 and 4 at their defaults, unrouted) and twelve routes (six before)
+    // four LFOs (a song or preset with two: LFO 3 and 4 at their defaults, unrouted) and sixteen routes (six, then twelve)
     std::array<Lfo, 4> lfo;
-    std::array<Route, 12> mod;
+    std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // oscillators this patch uses from the chip's pool
 };
@@ -178,10 +180,10 @@ struct MangleDef {
 // dst: a perform parameter of the track, a voice modulation, the notes' velocity, or a parameter of one of the pattern's
 // mangles (mangle, mparam). By name in the song: LANE_DST_NAMES, or "m<i>.<param id>", or {mangle: i, param: id}.
 enum LaneDst { LD_NONE, LD_LEVEL, LD_PAN, LD_CUTOFF, LD_RES, LD_DRIVE, LD_ENV, LD_DECAY, LD_AGE, LD_SENDA, LD_SENDB, LD_SENDC,
-               LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_EQLO, LD_EQMID, LD_EQMIDF, LD_EQHI, LD_VELOCITY, LD_MANGLE, LD_COUNT };
+               LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_EQLO, LD_EQMID, LD_EQMIDF, LD_EQHI, LD_VELOCITY, LD_MANGLE, LD_DEST, LD_COUNT }; // LD_DEST: any other destination (Dests.h)
 extern const char* const LANE_DST_NAMES[LD_COUNT];
 enum LanePlay { LP_LOOP, LP_ONCE, LP_PINGPONG };
-struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; };
+struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; int dest = -1, slot = -1; }; // (LD_DEST: dest, its slot)
 // the lane's value at a pattern's step in a pass (-1: none); ONCE plays the first pass, then holds its last value
 int laneValue(const LaneDef& l, int local, int pass, int len);
 struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; };
@@ -220,7 +222,17 @@ struct Track {
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
     // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the arbiter on it, the role resolved
     int role = 0, arbiter = 1, roleNow = 0;
+    // everything modulatable (Dests.h): the new voice destinations its routes (patch and pads) and lanes move, each a slot
+    // a voice keeps its glide in; and whether any route or lane moves a track destination
+    static constexpr int maxGen = 24;
+    int16_t genV[maxGen] = {};
+    int nGenV = 0;
+    bool genT = false;
+    int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
+    int nLegLane = 0;
 };
+// a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
+void resolveDests(Track& tr);
 
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };

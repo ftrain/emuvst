@@ -1,0 +1,59 @@
+// Everything modulatable (docs/STELLATE88.md section 15): one namespace of destinations for mod routes and lanes. Each
+// continuous parameter has an address ('OP A FINE', 'CUTOFF', 'MOD ENV D', 'INSERT 2 P3'), a group (the MOD page's
+// clusters), a scope (voice: per voice at the control rate; track: once a block for the track), a range and a curve.
+// The table is generated from one row per parameter (the operator rows once for A..D); ui/model.js builds M.DESTS the
+// same way and tests compare them. The old numeric destinations (M.MOD_DSTS 0..24) are entries with `legacy` set: they
+// keep their own code (Synth.cpp's switch), so a song that uses only them plays exactly as before.
+#pragma once
+#include <string>
+#include <vector>
+
+namespace s88 {
+
+struct Patch;
+
+enum DestScope { DS_VOICE, DS_TRACK };
+enum DestCurve { DC_LIN, DC_LOG }; // LOG: a route moves it by octaves (times, frequencies); a lane spreads it log
+// what a destination moves (the generic ones: the voice's copy of its patch, or the track's strip)
+enum DestField {
+    F_NONE, F_LEGACY,
+    // an operator's (op = 0..3)
+    F_OP_PITCH, F_OP_FINE, F_OP_RATIO, F_OP_HZ, F_OP_FB, F_OP_DETUNE, F_OP_PAN, F_OP_PW, F_OP_BEND, F_OP_X, F_OP_Y, F_OP_Z,
+    F_OP_START, F_OP_VEL, F_OP_VOWEL, F_OP_CONS, F_OP_BREATH, F_OP_DAMP, F_OP_SNAP, F_OP_EA, F_OP_ED, F_OP_ES, F_OP_ER,
+    // the voice's
+    F_GLIDE, F_WIDTH, F_ACCENT, F_SLOP, F_PATCH_LEVEL, F_KEYTRACK, F_FENV, F_GRIT,
+    F_MENV_A, F_MENV_D, F_MENV_S, F_MENV_R, F_AMP_A, F_AMP_D, F_AMP_S, F_AMP_R,
+    F_LFO_AMOUNT, F_LFO_DELAY, // (op: the LFO, 0..3)
+    F_BITS, F_RATE, F_CRUSH, F_SP_RATE, F_SP_SIZE, F_SP_VIB, F_SP_GLIDE,
+    // the track's
+    F_T_LEVEL, F_T_PAN, F_T_SEND, F_T_EQ, F_T_INS, F_T_INSMIX // (op: the send 0..2, the EQ band 0..3, the insert 0..2; sub: its parameter)
+};
+
+struct DestDef {
+    std::string id, group;
+    int scope = DS_VOICE, curve = DC_LIN;
+    float lo = 0, hi = 127;
+    int field = F_NONE, op = 0, sub = 0;
+    int legacy = 0;   // the old numeric destination (1..24), 0 for a new one
+    bool isInt = false;
+    std::string need; // the operator type it needs to be heard ('TABLE', 'SAMPLE' ...), for tests and the screen
+};
+
+const std::vector<DestDef>& dests();       // [0] is OFF
+int destIndex(const std::string& id);      // -1 if none
+int destOfLegacy(int legacy);              // the old numeric destination's entry
+std::string destsJson();                   // [{id, group, scope, min, max, curve, legacy, int, need}] (model.js's M.DESTS)
+
+// a generic voice destination's value in the patch (the base a route moves from)
+float destBase(const DestDef& d, const Patch& p);
+// and written into the voice's copy (clamped, rounded for an integer)
+void destWrite(const DestDef& d, Patch& p, float v);
+// a value moved by x (a route's sum; 1 is the whole range, the half each way of a range through 0; LOG: x * octaves)
+float destMove(const DestDef& d, float base, float x);
+// a lane's 0..127 across the range
+float destFromLane(const DestDef& d, float lane);
+// a generic voice destination into the voice's copy of its patch: from the patch as written (base), set by a lane
+// (lane >= 0, 0..127) and moved by the routes' sum x. Returns the value (LFO n AMOUNT: the LFO's scale, 0..1)
+float destApplyVoice(const DestDef& d, Patch& mp, const Patch& base, float lane, float x);
+
+} // namespace s88

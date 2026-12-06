@@ -58,17 +58,57 @@ M.CONDS = ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL'];
 M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER', 'LFO 3', 'LFO 4'];
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
   'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z', 'LFO 3 RATE', 'LFO 4 RATE'];
-M.NUM_LFOS = 4; M.MAX_ROUTES = 12; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to twelve)
-// the mod matrix's routes, clustered by what they move (the MOD page): each operator, then the whole voice, the filter,
-// the amp, the LFOs' rates. Each destination's group:
-M.MOD_GROUPS = [
-  { id: 'A', name: 'OP A', dsts: ['OP A LEVEL'] }, { id: 'B', name: 'OP B', dsts: ['OP B LEVEL'] },
-  { id: 'C', name: 'OP C', dsts: ['OP C LEVEL'] }, { id: 'D', name: 'OP D', dsts: ['OP D LEVEL'] },
-  { id: 'VOICE', name: 'VOICE (EVERY OPERATOR)', dsts: ['PITCH', 'BEND', 'DETUNE', 'FM AMOUNT', 'TABLE X', 'TABLE Y', 'TABLE Z', 'PULSE WIDTH', 'SAMPLE START', 'VOWEL', 'AGE'] },
-  { id: 'FILTER', name: 'FILTER', dsts: ['CUTOFF', 'RESONANCE', 'DRIVE'] },
-  { id: 'AMP', name: 'AMP', dsts: ['VOLUME', 'PAN'] },
-  { id: 'LFO', name: 'LFO RATES', dsts: ['LFO 1 RATE', 'LFO 2 RATE', 'LFO 3 RATE', 'LFO 4 RATE'] }];
-M.modGroupOf = dst => { const n = M.MOD_DSTS[dst]; const g = M.MOD_GROUPS.findIndex(x => x.dsts.includes(n)); return g; }; // -1: OFF
+M.NUM_LFOS = 4; M.MAX_ROUTES = 16; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to sixteen)
+// Everything modulatable (docs/STELLATE88.md 15): one namespace of destinations for routes and lanes, made as the engine
+// makes its table (src/stellate88/Dests.cpp; tests/wasm.test.mjs checks they are the same). {id, group, scope ('voice'
+// per voice, 'track' once a block for the track), min, max, curve ('lin' | 'log'), legacy (the old number, 0 for a new
+// one), int, need (what has to be there to hear it: an operator type, 'CUBE', 'LFO1', 'INSERT' ...)}. A route's dst is
+// an id; an older song's number is M.MOD_DSTS[n]'s entry (M.DEST_OF_LEGACY).
+M.DESTS = (() => {
+  const d = [{ id: 'OFF', group: '', scope: 'voice', min: 0, max: 127, curve: 'lin', legacy: 0, int: 0, need: '' }];
+  const row = (id, group, scope, curve, min, max, legacy, int, need) => d.push({ id, group, scope, min, max, curve, legacy, int: int ? 1 : 0, need });
+  const OP = [['PITCH', 'lin', -24, 24, 0, 0, ''], ['FINE', 'lin', -100, 100, 0, 0, ''], ['RATIO', 'lin', 0, 9, 0, 1, ''], ['HZ', 'log', 1, 20000, 0, 0, 'FIXED'],
+    ['LEVEL', 'lin', 0, 127, 7, 0, ''], ['FB', 'lin', 0, 127, 0, 0, 'FM'], ['DETUNE', 'lin', 0, 100, 0, 0, 'UNISON'], ['PAN', 'lin', -100, 100, 0, 0, 'UNISON'],
+    ['PW', 'lin', 0, 100, 0, 0, 'PULSE'], ['BEND', 'lin', 0, 127, 0, 0, ''], ['TABLE X', 'lin', 0, 127, 0, 0, 'TABLE'], ['TABLE Y', 'lin', 0, 127, 0, 0, 'CUBE'],
+    ['TABLE Z', 'lin', 0, 127, 0, 0, 'CUBE'], ['SAMPLE START', 'lin', 0, 100, 0, 0, 'SAMPLE'], ['VELOCITY', 'lin', 0, 100, 0, 0, ''], ['VOWEL', 'lin', -100, 100, 0, 0, 'VOICE'],
+    ['CONSONANTS', 'lin', 0, 100, 0, 0, 'VOICE'], ['BREATH', 'lin', 0, 100, 0, 0, 'VOICE'], ['DAMP', 'lin', 0, 100, 0, 0, 'PLUCK'], ['SNAP', 'lin', 0, 100, 0, 0, 'DRUM'],
+    ['ENV A', 'log', 0, 60000, 0, 0, ''], ['ENV D', 'log', 0, 60000, 0, 0, ''], ['ENV S', 'lin', 0, 100, 0, 0, ''], ['ENV R', 'log', 0, 60000, 0, 0, '']];
+  for (let k = 0; k < 4; ++k) { const g = 'OP ' + 'ABCD'[k]; for (const [id, curve, min, max, legacy, int, need] of OP) row(g + ' ' + id, g, 'voice', curve, min, max, legacy ? legacy + k : 0, int, need); }
+  const V = (id, group, curve, min, max, legacy, int, need) => row(id, group, 'voice', curve, min, max, legacy, int, need);
+  V('PITCH', 'VOICE', 'lin', -24, 24, 1, 0, ''); V('BEND', 'VOICE', 'lin', 0, 127, 13, 0, ''); V('DETUNE', 'VOICE', 'lin', 0, 50, 14, 0, 'UNISON');
+  V('FM AMOUNT', 'VOICE', 'lin', 0, 2, 6, 0, 'FM'); V('TABLE X', 'VOICE', 'lin', 0, 127, 5, 0, 'TABLE'); V('TABLE Y', 'VOICE', 'lin', 0, 127, 21, 0, 'CUBE');
+  V('TABLE Z', 'VOICE', 'lin', 0, 127, 22, 0, 'CUBE'); V('PULSE WIDTH', 'VOICE', 'lin', -50, 50, 18, 0, 'PULSE'); V('SAMPLE START', 'VOICE', 'lin', 0, 1, 15, 0, 'SAMPLE');
+  V('VOWEL', 'VOICE', 'lin', -1, 1, 19, 0, 'VOICE'); V('VOICE PAN', 'VOICE', 'lin', -1, 1, 11, 0, ''); V('VOICE VOLUME', 'VOICE', 'lin', 0, 2, 12, 0, '');
+  V('GLIDE', 'VOICE', 'log', 0, 5000, 0, 0, 'GLIDE'); V('WIDTH', 'VOICE', 'lin', 0, 100, 0, 0, 'UNISON'); V('ACCENT', 'VOICE', 'lin', 0, 100, 0, 0, 'ACCENT'); V('SLOP', 'VOICE', 'lin', 0, 100, 0, 0, '');
+  V('CUTOFF', 'FILTER', 'lin', 0, 127, 2, 0, ''); V('RESONANCE', 'FILTER', 'lin', 0, 127, 3, 0, ''); V('DRIVE', 'FILTER', 'lin', 0, 127, 4, 0, '');
+  V('ENV', 'FILTER', 'lin', -127, 127, 0, 0, ''); V('KEYTRACK', 'FILTER', 'lin', 0, 100, 0, 0, ''); V('GRIT', 'FILTER', 'lin', 0, 127, 0, 1, '');
+  V('PATCH LEVEL', 'AMP', 'lin', 0, 127, 0, 0, '');
+  for (const x of 'ADSR') V('AMP ENV ' + x, 'ENVELOPES', x === 'S' ? 'lin' : 'log', 0, x === 'S' ? 100 : 60000, 0, 0, '');
+  for (const x of 'ADSR') V('MOD ENV ' + x, 'ENVELOPES', x === 'S' ? 'lin' : 'log', 0, x === 'S' ? 100 : 60000, 0, 0, 'MENV');
+  [16, 17, 23, 24].forEach((l, k) => V('LFO ' + (k + 1) + ' RATE', 'LFOS', 'lin', -64, 64, l, 0, 'LFO' + (k + 1)));
+  for (let k = 1; k <= 4; ++k) V('LFO ' + k + ' AMOUNT', 'LFOS', 'lin', 0, 100, 0, 0, 'LFO' + k);
+  for (let k = 1; k <= 4; ++k) V('LFO ' + k + ' DELAY', 'LFOS', 'lin', 0, 5000, 0, 0, 'LFO' + k);
+  V('AGE', 'DAC', 'lin', 0, 127, 20, 0, ''); V('BITS', 'DAC', 'lin', 8, 16, 0, 1, ''); V('RATE', 'DAC', 'lin', 0, 3, 0, 1, ''); V('CRUSH', 'DAC', 'lin', 0, 100, 0, 0, '');
+  V('SPEECH RATE', 'SPEECH', 'lin', 10, 400, 0, 0, 'SING'); V('SPEECH SIZE', 'SPEECH', 'lin', 10, 400, 0, 0, 'SING');
+  V('SPEECH VIB', 'SPEECH', 'lin', 0, 100, 0, 0, 'SING'); V('SPEECH GLIDE', 'SPEECH', 'lin', 0, 100, 0, 0, 'SING');
+  const T = (id, min, max) => row(id, 'TRACK/MIX', 'track', 'lin', min, max, 0, 0, '');
+  T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
+  T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
+  for (let i = 1; i <= 3; ++i) { for (let q = 1; q <= 4; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); row('INSERT ' + i + ' MIX', 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); }
+  return d;
+})();
+M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
+M.destOf = id => M.DESTS.find(x => x.id === id) || null;
+// a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
+M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
+// the MOD page's clusters and the pickers' first level, in order; each destination's group
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS'];
+M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX (THE MOST RECENT VOICE)' };
+M.destsIn = group => M.DESTS.filter(x => x.group === group);
+M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
+M.modGroupOf = dst => { const id = M.destId(dst); return M.MOD_GROUPS.findIndex(x => x.dsts.includes(id)); }; // -1: OFF
+// a destination's label in its group ('OP A FINE' in OP A: 'FINE')
+M.destShort = id => { const d = M.destOf(id); return d && d.group && id.startsWith(d.group + ' ') ? id.slice(d.group.length + 1) : id; };
 M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z']; // version 2's single lane
 // Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids (as the screen's
 // schema names them, S.LANE.DSTS), or a mangle's parameter: 'MANGLE <index> <param id>' ('MANGLE 0 hits'). A perform parameter's lane writes the value (0..127 over
@@ -297,7 +337,7 @@ M.patch = o => {
   return p;
 };
 function lfo(o) { return Object.assign({ shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0 }, o); }
-function route(o) { return Object.assign({ src: 0, dst: 0, amt: 0 }, o); }
+function route(o) { const r = Object.assign({ src: 0, dst: 'OFF', amt: 0 }, o); r.dst = M.destId(r.dst); return r; } // (an old number: its name)
 M.lfo = lfo; M.route = route;
 M.DEFAULTS = { patch: M.patch({}), op: M.op({}), lfo: lfo(), track: { level: 80, pan: 0, sends: [0, 0, 0], groove: 0, human: 0, div: 1 } };
 

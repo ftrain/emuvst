@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "Dests.h"
 #include "Mangles.h"
 #include <cstdlib>
 #include "Mix.h"
@@ -198,6 +199,9 @@ bool laneDstFrom(const Json& d, const std::vector<MangleDef>& mangles, LaneDef& 
     for (int k = 1; k < LD_MANGLE; ++k) if (q == squash(LANE_DST_NAMES[k])) { l.dst = k; return true; }
     if (q == "RES") { l.dst = LD_RES; return true; }
     if (q == "FM") { l.dst = LD_FM; return true; }
+    // any other destination (Dests.h): the lane writes its value across the range
+    const auto& D = dests();
+    for (size_t k = 1; k < D.size(); ++k) if (q == squash(D[k].id)) { l.dst = LD_DEST; l.dest = int(k); return true; }
     return false;
 }
 
@@ -284,7 +288,13 @@ Patch patchFromJson(const Json& j, int version) {
         for (int k = 0; k < 4; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
         for (int k = 0; k < int(p.mod.size()); ++k) {
             const Json& r = j["mod"][size_t(k)];
-            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, numModSrcs - 1), std::clamp(inum(r, "dst", 0), 0, numModDsts - 1), num(r, "amt", 0) };
+            if (!r.isObject()) continue;
+            Route& q = p.mod[size_t(k)];
+            q.src = std::clamp(inum(r, "src", 0), 0, numModSrcs - 1);
+            q.amt = num(r, "amt", 0);
+            const Json& d = r["dst"]; // a name (Dests.h), or an old number (M.MOD_DSTS)
+            q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfLegacy(std::clamp(d.integer(0), 0, numModDsts - 1));
+            q.legacy = dests()[size_t(q.dst)].legacy;
         }
         for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
     } else {
@@ -388,6 +398,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
         readTrackPatch(tr, tj, 3);
         trackBases(tr);
         tr.roleNow = inferRole(tr);
+        resolveDests(tr);
     }
     return true;
 }
@@ -466,6 +477,7 @@ Song songFromJson(const Json& j0) {
         tr.role = roleIndex(tj["role"].str("AUTO"));
         tr.arbiter = inum(tj, "arbiter", 1) ? 1 : 0;
         tr.roleNow = inferRole(tr);
+        resolveDests(tr);
     }
     for (int k = 0; k < numFx; ++k) {
         const Json& f = j["fx"][size_t(k)];

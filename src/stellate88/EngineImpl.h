@@ -126,6 +126,13 @@ struct Engine::Voice {
     isd::VoiceCard card;
     float fade = 1, fadeStep = 0;
     bool stereo = false;
+    // everything modulatable (Dests.h): a voice whose track moves a new voice destination plays its own copy of the
+    // patch (mp, copied from mpBase), each moved destination glided (x: the routes' sum, l: a lane's value; two lags)
+    bool gen = false, genStarted = false, genInit = false;
+    Patch* mp = nullptr; // (Engine::voicePatches owns them)
+    const Patch* mpBase = nullptr;
+    float gxM[Track::maxGen] = {}, gxN[Track::maxGen] = {}, glM[Track::maxGen] = {}, glN[Track::maxGen] = {};
+    float lfoAmt[4] = { 1, 1, 1, 1 };
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
@@ -138,6 +145,10 @@ struct Engine::TrackRt {
     bool silent = false;          // the scene rests this track (until a pattern is launched on it)
     // the pattern's lanes where it is now: a value 0..127 per destination (< 0: none); laneNow: the first lane's (the LANE source)
     float lane[LD_COUNT] = {};
+    // everything modulatable: a lane's value per destination (Dests.h; < 0 none), and the track destinations' routes:
+    // their sum from the most recent voice (newestAge) and glided
+    std::vector<float> glane, tx, txM, txN;
+    uint64_t newestAge = 0;
     int laneNow = -1;
     float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
     int word = 0, songWord = -1;

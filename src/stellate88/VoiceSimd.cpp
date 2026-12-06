@@ -33,6 +33,7 @@ bool groupable(const Patch& P) {
 // and this voice now: a SAMPLE operator that loops forwards never ends its note from its samples (a one-shot, or
 // one played backwards, would change the next block's control: that voice runs the reference)
 bool Engine::laneable(const Voice& v) const {
+    if (v.gen) return false; // (its own moved patch: the lanes share one)
     const Patch& P = patchOf(v);
     const Bank& bank = cur->bank;
     for (int k = 0; k < numOps; ++k) {

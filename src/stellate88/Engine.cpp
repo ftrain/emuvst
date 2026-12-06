@@ -1,4 +1,5 @@
 #include "EngineRt.h"
+#include "Dests.h"
 #include "VoiceDsp.h"
 #include <algorithm>
 #include <cmath>
@@ -23,7 +24,15 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTrack
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
-    for (auto& rt : trk) for (float& l : rt.lane) l = -1;
+    for (auto& rt : trk) {
+        for (float& l : rt.lane) l = -1;
+        rt.glane.assign(dests().size(), -1.f);
+        rt.tx.assign(dests().size(), 0.f);
+        rt.txM.assign(dests().size(), 0.f);
+        rt.txN.assign(dests().size(), 0.f);
+    }
+    voicePatches.reserve(voices.size());
+    for (auto& v : voices) { voicePatches.push_back(std::make_unique<Patch>()); v.mp = voicePatches.back().get(); } // (made here, not on the audio thread)
 }
 
 Engine::~Engine() {
@@ -113,6 +122,11 @@ uint32_t Engine::rnd() {
 
 // ====================================================================== voices
 const Patch& Engine::patchOf(const Voice& v) const {
+    if (v.gen && v.genStarted) return *v.mp; // (its own copy, moved)
+    return basePatchOf(v);
+}
+
+const Patch& Engine::basePatchOf(const Voice& v) const {
     const Track& tr = cur->song.tracks[size_t(v.t)];
     if (tr.mode == MODE_DRUMS && v.pad >= 0 && v.pad < int(tr.kit.size())) return tr.kit[size_t(v.pad)];
     return tr.patch;
@@ -223,6 +237,7 @@ void Engine::steal(Voice& v) {
     }
     gs[g] = v; // trivially copyable (no allocation); a singing ghost reads the voice's phonemes for its last 4 ms
     gs[g].on = true;
+    gs[g].gen = false; // (its 4 ms on the song's patch: the moved copy is the voice's, and the voice plays on)
     gs[g].fade = v.fadeStep > 0 ? v.fade : 1.f;
     gs[g].fadeStep = float(1 / (0.004 * sr));
     gs[g].held = false;

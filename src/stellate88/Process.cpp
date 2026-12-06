@@ -1,6 +1,7 @@
 // The block: commands, the clock (ours or the host's), the sequencer, live notes, the voices between events,
 // then each track's insert and strip, the DSP-88 sends, the master (stutter, limiter), capture and the status.
 #include "EngineRt.h"
+#include "Dests.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -107,14 +108,43 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     float* aR[numTracks];
     float aGain[numTracks], aDrive[numTracks], aRes[numTracks];
     bool aMuted[numTracks];
+    // everything modulatable: the track destinations' routes (their sum from the track's most recent voice), glided
+    // through two 5 ms lags a block, and tmove: a track destination's value from its own (or a lane's) and the routes
+    {
+        const float g = float(1 - std::exp(-double(n) / (0.005 * sr)));
+        for (int t = 0; t < S.nTracks; ++t) {
+            if (!S.tracks[size_t(t)].genT) continue;
+            TrackRt& rt = trk[size_t(t)];
+            for (size_t d = 0; d < rt.tx.size(); ++d) {
+                if (rt.tx[d] == 0 && rt.txN[d] == 0 && rt.txM[d] == 0) continue;
+                rt.txM[d] += (rt.tx[d] - rt.txM[d]) * g;
+                rt.txN[d] += (rt.txM[d] - rt.txN[d]) * g;
+                if (std::fabs(rt.txN[d] - rt.tx[d]) < 1e-6f && std::fabs(rt.txM[d] - rt.tx[d]) < 1e-6f) rt.txM[d] = rt.txN[d] = rt.tx[d];
+            }
+        }
+    }
+    auto tmove = [&](int t, int d, float own) {
+        const TrackRt& rt = trk[size_t(t)];
+        if (d <= 0 || !S.tracks[size_t(t)].genT) return own;
+        const DestDef& D = dests()[size_t(d)];
+        const float ln = rt.glane[size_t(d)];
+        return clampf(destMove(D, ln >= 0 ? destFromLane(D, ln) : own, rt.txN[size_t(d)]), D.lo, D.hi);
+    };
+    static const int dLevel = destIndex("LEVEL"), dPan = destIndex("PAN"), dSend = destIndex("SEND A"), dEq = destIndex("EQ LOW"), dIns = destIndex("INSERT 1 P1");
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
         aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
         aR[t] = aL[t] + maxBlock;
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
-            if (tr.inserts[size_t(k)].on)
-                inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k)));
+            if (tr.inserts[size_t(k)].on) {
+                const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
+                if (!tr.genT) { inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, dice); continue; }
+                InsertSlot is = tr.inserts[size_t(k)]; // moved: its four parameters (INSERT n P1..P4) and its mix
+                for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);
+                is.mix = tmove(t, dIns + k * 5 + 4, is.mix);
+                inserts[t][k].process(is, aL[t], aR[t], n, clk, dice);
+            }
         { // the strip EQ (14.1): a lane writes a value (0..127), a perform move of the track's own shifts it from there
             EqSettings e = tr.eq;
             auto laned = [&](int ld, float now, float base) { return rt.lane[ld] >= 0 ? clampf(rt.lane[ld] + now - base, 0, 127) : now; };
@@ -122,6 +152,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             e.mid = laned(LD_EQMID, tr.eq.mid, tr.baseEq.mid);
             e.midF = laned(LD_EQMIDF, tr.eq.midF, tr.baseEq.midF);
             e.high = laned(LD_EQHI, tr.eq.high, tr.baseEq.high);
+            if (tr.genT) { e.low = tmove(t, dEq, e.low); e.mid = tmove(t, dEq + 1, e.mid); e.midF = tmove(t, dEq + 2, e.midF); e.high = tmove(t, dEq + 3, e.high); }
             eqs[t].process(e, aL[t], aR[t], n);
             st.eqOn[t] = !e.flat();
             st.eqNow[t][0] = e.low; st.eqNow[t][1] = e.mid; st.eqNow[t][2] = e.midF; st.eqNow[t][3] = e.high;
@@ -165,8 +196,13 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             const float lv = rt.lane[LD_SENDA + k];
             sends[k] = clampf(lv >= 0 ? lv / 127 * 100 + tr.sends[k] - tr.baseSends[k] : tr.sends[k], 0, 100) / 100;
         }
-        const float level = rt.lane[LD_LEVEL] >= 0 ? rt.lane[LD_LEVEL] / 127 * 100 + tr.level - tr.baseLevel : tr.level;
-        const float pan = rt.lane[LD_PAN] >= 0 ? rt.lane[LD_PAN] / 127 * 200 - 100 + tr.pan - tr.basePan : tr.pan;
+        float level = rt.lane[LD_LEVEL] >= 0 ? rt.lane[LD_LEVEL] / 127 * 100 + tr.level - tr.baseLevel : tr.level;
+        float pan = rt.lane[LD_PAN] >= 0 ? rt.lane[LD_PAN] / 127 * 200 - 100 + tr.pan - tr.basePan : tr.pan;
+        if (tr.genT) { // routes to the strip (LEVEL, PAN, the sends)
+            level = tmove(t, dLevel, level);
+            pan = tmove(t, dPan, pan);
+            for (int k = 0; k < numFx; ++k) sends[k] = tmove(t, dSend + k, sends[k] * 100) / 100;
+        }
         strips[t].process(L, R, level, pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
         peaks[t] = strips[t].peak;
     }

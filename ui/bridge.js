@@ -45,7 +45,7 @@
 //                                                    track, hold 1: runs until remixStop. Missing: song.remix's.
 //   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
-//   mangles() -> M.MANGLES   params() -> M.PARAMS    the engine's tables (model.js has the same)
+//   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)
 // Capture and samples
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
 //   chop(sampleIndex, 'AUTO'|8|16) -> slices   slicesToKit(t, sampleIndex) -> bool

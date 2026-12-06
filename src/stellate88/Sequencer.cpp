@@ -313,6 +313,19 @@ void Engine::applyLanes(int t, int pat, int local, int pass) {
     float next[LD_COUNT];
     for (float& v : next) v = -1;
     int first = -1;
+    if (tr.nGenV > 0 || tr.genT || tr.nLegLane > 0) { // a lane on any other destination (Dests.h): its value, held at -1, gone when it is
+        std::vector<float>& g = rt.glane;
+        int16_t keep[64];
+        int nk = 0;
+        if (pat >= 0 && pat < int(tr.patterns.size()))
+            for (const LaneDef& l : tr.patterns[size_t(pat)].lanes) {
+                if (!l.on || l.dst != LD_DEST || l.dest <= 0 || size_t(l.dest) >= g.size()) continue;
+                const int v = laneValue(l, local, pass, tr.patterns[size_t(pat)].len);
+                if (v >= 0) g[size_t(l.dest)] = float(v);
+                if (nk < 64) keep[nk++] = int16_t(l.dest);
+            }
+        for (size_t d = 0; d < g.size(); ++d) if (g[d] >= 0 && std::find(keep, keep + nk, int16_t(d)) == keep + nk) g[d] = -1;
+    }
     if (pat >= 0 && pat < int(tr.patterns.size())) {
         const Pattern& P = tr.patterns[size_t(pat)];
         for (const LaneDef& l : P.lanes) {

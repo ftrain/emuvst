@@ -2,6 +2,7 @@
 // feedback in every mode), the DAC (bits and rate), glide and accent. Rev B's parts are in their own files:
 // Filter.h, Antialias.h (ADAA drive, 2x FM feedback, the crush's pre-filter, PD's edges), VoiceCard.h (tolerances).
 #include "VoiceDsp.h"
+#include "Dests.h"
 #include <algorithm>
 #include <cstring>
 
@@ -94,7 +95,34 @@ void morphAt(const Op::Morph& M, const WaveSet& ws, double t, double bpm, float*
 } // namespace
 
 // ====================================================================== notes
-void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll, int flags, double glideFrom) {
+// a voice with new destinations starts on its own copy of the patch, moved by what is known as the note starts (its
+// velocity and key, the mod wheel, a lane, the global LFO): what a note reads once (glide, accent, the singer's
+// rate, size, vibrato, consonants and breath, a sample's start) is moved too; its control blocks go on from there
+const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
+    const Track& tr = cur->song.tracks[size_t(t)];
+    TrackRt& rt = trk[size_t(t)];
+    *v.mp = base;
+    v.mpBase = &base;
+    v.genStarted = true;
+    float gx[Track::maxGen];
+    for (int j = 0; j < tr.nGenV; ++j) gx[j] = 0;
+    const int lane = rt.laneNow;
+    float src[numModSrcs] = {};
+    src[4] = glfo; src[5] = v.vel; src[6] = float(v.note - 60) / 24; src[7] = std::max(rt.modWheel, modWheelUi); src[10] = lane < 0 ? 0.f : float(lane - 64) / 64;
+    for (const Route& r : base.mod) if (r.slot >= 0 && r.src && r.amt != 0) gx[r.slot] += src[r.src] * r.amt / 100;
+    for (int j = 0; j < tr.nGenV; ++j) {
+        const DestDef& d = dests()[size_t(tr.genV[j])];
+        const float ln = rt.glane[size_t(tr.genV[j])];
+        v.gxM[j] = v.gxN[j] = gx[j];
+        v.glM[j] = v.glN[j] = ln;
+        const float val = destApplyVoice(d, *v.mp, base, ln, gx[j]);
+        if (d.field == F_LFO_AMOUNT) v.lfoAmt[std::clamp(d.op, 0, 3)] = val;
+    }
+    v.genInit = true;
+    return *v.mp;
+}
+
+void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum, bool sayAll, int flags, double glideFrom) {
     Voice& v = voices[size_t(t * numVoices + vi)];
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
@@ -104,6 +132,13 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     v.note = note;
     v.vel = float(vel) / 127.f;
     v.age = ++ageCount;
+    rt.newestAge = v.age;
+    v.gen = tr.nGenV > 0; // (a new voice destination: its own copy of the patch, from its first control block)
+    v.genStarted = false;
+    v.genInit = false;
+    v.mpBase = nullptr;
+    v.lfoAmt[0] = v.lfoAmt[1] = v.lfoAmt[2] = v.lfoAmt[3] = 1;
+    const Patch& P = v.gen ? primeVoice(v, P0, t) : P0;
     v.nstack = 1;
     v.stack[0] = note;
     v.pitchTarget = note;
@@ -371,6 +406,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(v.t)];
     TrackRt& rt = trk[size_t(v.t)];
+    if (v.gen) { // its own copy of the patch (again when the song's changed), moved below
+        const Patch& base = basePatchOf(v);
+        if (v.mpBase != &base) { *v.mp = base; v.mpBase = &base; }
+        v.genStarted = true;
+    }
     const Patch& P = patchOf(v);
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     const Bank& bank = cur->bank;
@@ -398,24 +438,29 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     ol[0] = ol[1] = ol[2] = ol[3] = 1;
     float amp = 0;
     for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
-    const float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
-    const float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
-    const float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
-    const float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
+    float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
+    float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
+    float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
+    float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
+    if (v.gen) { lv0 *= v.lfoAmt[0]; lv1 *= v.lfoAmt[1]; lv2 *= v.lfoAmt[2]; lv3 *= v.lfoAmt[3]; } // (LFO n AMOUNT, from the last block)
     const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
                                     lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
     float lfoRate[4] = { 0, 0, 0, 0 };
-    for (const Route& r : P.mod) {
-        if (!r.src || !r.dst || r.amt == 0) continue;
-        const float x = src[r.src] * r.amt / 100;
-        switch (r.dst) {
+    float gx[Track::maxGen];
+    if (v.gen) for (int j = 0; j < tr.nGenV; ++j) gx[j] = 0;
+    // the track's destinations are moved by its most recent voice (a global source reads the same from any)
+    const bool newest = tr.genT && v.age == rt.newestAge;
+    if (newest) for (const Route& r : P.mod) if (r.dst > 0 && !r.legacy && r.slot < 0) rt.tx[size_t(r.dst)] = 0;
+    // an old destination's own code (a route's x, or a lane's on one that had none: (value - 64) / 64)
+    auto legacyMove = [&](int code, float x) {
+        switch (code) {
         case 1: pitch += x * 24; break;
         case 2: cut += x * 127; break;
         case 3: res += x * 127; break;
         case 4: drv += x * 127; break;
         case 5: tpos += x * 127; break;
         case 6: fm *= std::max(0.f, 1 + x * 2); break;
-        case 7: case 8: case 9: case 10: ol[r.dst - 7] *= std::max(0.f, 1 + x * 2); break;
+        case 7: case 8: case 9: case 10: ol[code - 7] *= std::max(0.f, 1 + x * 2); break;
         case 11: pan += x; break;
         case 12: vol *= std::max(0.f, 1 + x); break;
         case 13: bend += x * 127; break;
@@ -432,8 +477,40 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         case MD_LFO4RATE: lfoRate[3] += x * 64; break;
         default: break;
         }
+    };
+    for (const Route& r : P.mod) {
+        if (!r.src || !r.dst || r.amt == 0) continue;
+        const float x = src[r.src] * r.amt / 100;
+        if (!r.legacy) { // a new destination: a voice's (its slot), or the track's
+            if (r.slot >= 0) { if (v.gen) gx[r.slot] += x; }
+            else if (newest) rt.tx[size_t(r.dst)] += x;
+            continue;
+        }
+        legacyMove(r.legacy, x);
     }
+    for (int j = 0; j < tr.nLegLane; ++j) { const float ln = rt.glane[size_t(tr.legLane[j])]; if (ln >= 0) legacyMove(dests()[size_t(tr.legLane[j])].legacy, (ln - 64) / 64); }
     for (int k = 0; k < 4; ++k) v.lfoAdd[k] = lfoRate[k];
+    if (v.gen) { // the new voice destinations: from the song's patch, a lane's value, the routes; glided through two 2 ms lags
+        const Patch& base = basePatchOf(v);
+        const float g = float(1 - std::exp(-double(n) / (0.002 * sr)));
+        const auto& D = dests();
+        for (int j = 0; j < tr.nGenV; ++j) {
+            const DestDef& d = D[size_t(tr.genV[j])];
+            const float ln = rt.glane[size_t(tr.genV[j])];
+            if (!v.genInit) { v.gxM[j] = v.gxN[j] = gx[j]; v.glM[j] = v.glN[j] = ln; }
+            else {
+                v.gxM[j] += (gx[j] - v.gxM[j]) * g;
+                v.gxN[j] += (v.gxM[j] - v.gxN[j]) * g;
+                if (ln < 0 || v.glN[j] < 0) v.glM[j] = v.glN[j] = ln; // (a lane comes and goes at once)
+                else { v.glM[j] += (ln - v.glM[j]) * g; v.glN[j] += (v.glM[j] - v.glN[j]) * g; }
+            }
+            const float val = destApplyVoice(d, *v.mp, base, v.glN[j], v.gxN[j]);
+            if (d.field == F_LFO_AMOUNT) v.lfoAmt[std::clamp(d.op, 0, 3)] = val;
+        }
+        v.genInit = true;
+        if (P.glide != base.glide) v.glideMs = P.glide; // (GLIDE moved: the slide in progress follows)
+        if (v.accent && P.accent != base.accent) v.accAmt = P.accent / 100 * (1 + 0.3f * (rt.accRun - 1));
+    }
     // the pattern's lane sets its parameter outright
     // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
     const float behind = 1 - float(i + n) / float(blockLen);
@@ -534,6 +611,16 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 const double off = clampd(sstart, -1, 1) * (s.end - s.st0);
                 for (double& p : s.sp) p = clampd(p + off, 0, std::max(0.0, s.end - 2));
             }
+        if (v.gen) { // an operator's SAMPLE START moved (OP n SAMPLE START): from there, as the note starts
+            const Patch& base = basePatchOf(v);
+            for (int k = 0; k < 4; ++k) {
+                OpState& s = v.ops[k];
+                const float d = P.ops[size_t(k)].start - base.ops[size_t(k)].start;
+                if (d == 0 || P.ops[size_t(k)].type != OP_SAMPLE || P.ops[size_t(k)].rev) continue;
+                const double off = clampd(d / 100, -1, 1) * (s.end - s.st0);
+                for (double& p : s.sp) p = clampd(p + off, 0, std::max(0.0, s.end - 2));
+            }
+        }
     }
     // the choir: its frame clock and filters, and when its word is over, its envelope goes
     if (v.spOn) {

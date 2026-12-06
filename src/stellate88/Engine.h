@@ -222,12 +222,14 @@ private:
     void handleMidi(const MidiEvent& e);
     // glideFrom: the pitch to glide from (semitones), or < 0 for none
     void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);
+    const Patch& primeVoice(Voice& v, const Patch& base, int t); // (Dests.h: a voice's moved copy as its note starts)
     void retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide); // a legato note or a slide on a sounding voice
     void release(Voice& v, bool fast);
     void makeRoom(int t, int need, int keep);
     float audibility(const Voice& v) const;
     void steal(Voice& v); // rev B: a sounding voice about to be reused fades out from a copy (a ghost) over 4 ms
-    const Patch& patchOf(const Voice& v) const;
+    const Patch& patchOf(const Voice& v) const;      // the voice's patch (its own moved copy when a route or lane moves a new destination)
+    const Patch& basePatchOf(const Voice& v) const;  // the song's
     float renderVoice(Voice& v, int i0, int i1);
     bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
@@ -261,6 +263,7 @@ private:
     std::vector<Voice> ghosts;
     std::vector<std::unique_ptr<VoiceBlock>> vblocks; // rev B: control blocks worked out ahead (VoiceSimd.cpp), the last for the reference          // numTracks * numGhosts
     std::vector<TrackRt> trk;
+    std::vector<std::unique_ptr<Patch>> voicePatches; // each voice's moved copy of its patch (Dests.h)
     uint64_t ageCount = 0;
     uint32_t seed = 0x1234567;
     double bpm = 120;

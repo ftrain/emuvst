@@ -1080,3 +1080,37 @@ RIVER gains (or changes one track to) a TABLE operator on a ROM cube (e.g. VOWEL
 automorph path through the cube (x, y, z legs, BACK AND FORTH) and a TABLE Y/Z lane, so the cube is heard moving and the
 live point is seen moving on TABLE's cube view and on its row in ARRANGE (a small cube glyph with the point). It must sit
 in the mix (levelled by s88level) and suit the song.
+
+## 15. Round 8: everything modulatable (2026-12-05)
+
+Paul: *"I want everything modulatable."*
+
+### 15.1 One destination namespace
+
+- Every continuous parameter has an address, a name in capitals: `OP A FINE`, `OP B TABLE Y`, `CUTOFF`, `MOD ENV D`,
+  `LFO 2 AMOUNT`, `SEND B`, `EQ MID FREQ`, `INSERT 1 P3`, `SPEECH VIB` ... One list in C++ (`src/stellate88/Dests.cpp`,
+  generated: the per-operator entries for A..D from one row each) is the source; ui/model.js mirrors it as `M.DESTS`
+  (`{id, group, scope, min, max, curve, legacy}`), and tests check that the two are the same.
+- A route's `dst` is that name (a number in an older song or preset is its old index, read as the name it always was:
+  1 `PITCH`, 2 `CUTOFF`, 5 `TABLE X`, 7..10 `OP A..D LEVEL`, 11 `VOICE PAN`, 12 `VOICE VOLUME`, 16 `LFO 1 RATE` ...), so
+  every song and preset plays sample for sample as before.
+- A lane's `dst` is a name from the same list (the old lane names are its names: `CUTOFF`, `LEVEL`, `TABLE X`). On a
+  destination a lane did not have before, the lane writes the value across the destination's range (0 the minimum, 127
+  the maximum), as CUTOFF's does; routes add to it.
+- Groups (the MOD page's clusters, the pickers' first level): OP A, OP B, OP C, OP D, VOICE (every operator at once),
+  FILTER, AMP, ENVELOPES, LFOS, DAC, SPEECH, TRACK/MIX, INSERTS.
+- Discrete choices (an operator's type and wave, the filter's mode, the algorithm, a sync division) are not destinations.
+
+### 15.2 Scope
+
+- Voice: modulated per voice at the control rate (16 samples), each value glided (two 2 ms lags) so nothing zippers.
+  A voice whose patch has a route (or lane) to a destination outside the old ones runs the scalar voice (the SIMD lanes
+  share one patch between four voices); a patch without them costs nothing new.
+- Track: LEVEL, PAN, SEND A/B/C, EQ, INSERT n P1..P4 and MIX are the track's, modulated once a block. A route from a
+  voice's source (velocity, key, the voice's LFOs and envelopes) to one of them reads the track's most recent voice;
+  a global source (GLOBAL LFO, MOD WHEEL, LANE) reads as it is.
+
+### 15.3 Routes
+
+- Sixteen routes a patch (twelve before). The MOD page's destination picker goes group, then parameter; the routes are
+  listed under the group of what they move.
