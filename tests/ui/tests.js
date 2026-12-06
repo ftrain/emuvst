@@ -294,7 +294,7 @@ module.exports = (H, assert) => {
     }
     void bw;
     assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
-    // scenes not in the song (RIVER's PART A..F) launch from the SCENES menu; + SCENE keeps what plays
+    // scenes not in the song (RIVER's old INTRO, VERSE, OUTRO) launch from the SCENES menu; + SCENE keeps what plays
     const placed = new Set(M.song.sections.map(x => x.scene)), lone = M.song.scenes.findIndex(q => !placed.has(q.id));
     H.clickId('song.scmenu'); assert(K.menu, 'the SCENES menu'); const items = K.hits.filter(h => h.menuItem != null); assert.strictEqual(items.length, M.song.scenes.length, 'every scene in it');
     if (lone >= 0) { const n = H.calls.length; H.click(...H.center(items[lone])); await H.tick(2); assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [lone], 'a scene not in the song, launched'); }

@@ -5,6 +5,7 @@
 (function (root) {
 'use strict';
 const O = root.S88Ops || require('./ops.js');
+const NM = () => root.S88Names || require('./names.js'); // (what a new scene is called)
 const E = {};
 const M = () => root.S88;
 const clone = O.clone;
@@ -181,9 +182,12 @@ E.sceneOf = (s, k) => s.scenes.find(x => x.id === (s.sections[k] || {}).scene);
 E.sceneIndex = (s, id) => s.scenes.findIndex(x => x.id === id);
 // a section that is not the first of its scene is a ghost
 E.isGhost = (s, k) => s.sections.findIndex(x => x.scene === s.sections[k].scene) < k;
+// the tracks' patterns now (a muted track resting) as a new scene, named for what it does (names.js): o.at, the section
+// it will be placed as (o.bars long), or none: by its music alone
 E.captureScene = (s, o = {}) => {
-  const n = s.scenes.length;
-  const sc = { id: newId(s), name: 'SCENE ' + (n + 1), color: o.color || 't' + (n % 8), pats: s.tracks.map(t => t.mute ? -1 : t.cur) };
+  const n = s.scenes.length, pats = s.tracks.map(t => t.mute ? -1 : t.cur);
+  const name = NM().nameFor(s, pats, o.at == null ? -1 : o.at, o.bars || 4);
+  const sc = { id: newId(s), name, color: o.color || 't' + (n % 8), pats };
   const pads = s.tracks.map(E.livePads); if (pads.some(x => x)) sc.padMute = pads; // (the pads muted live, dropped in the scene)
   return [O.insert(['scenes'], n, sc)];
 };
@@ -210,14 +214,14 @@ E.ghostSection = (s, k) => [O.insert(['sections'], k + 1, { scene: s.sections[k]
 // a ghost made its own: the scene copied, the section pointing at the copy
 E.unlinkSection = (s, k) => {
   const sc = E.sceneOf(s, k); if (!sc) return [];
-  const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' 2') });
+  const copy = Object.assign(clone(sc), { id: newId(s), name: NM().copyName(s, sc.name) }); // (VERSE: VERSE 2)
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
 // a track's pattern in a section: its scene's (the ghosts follow), or alone: a new scene for that section only
 E.setCell = (s, k, t, p, alone) => {
   const sc = E.sceneOf(s, k); if (!sc) return [];
   if (!alone) { const i = E.sceneIndex(s, sc.id); return sc.pats[t] === p ? [] : [O.set(['scenes', i, 'pats', t], p)]; }
-  const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' *') }); copy.pats[t] = p;
+  const copy = Object.assign(clone(sc), { id: newId(s), name: NM().copyName(s, sc.name) }); copy.pats[t] = p;
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
 // a pad of a drum track dropped (or played again) in a section: in its scene (the ghosts follow), or alone: a new

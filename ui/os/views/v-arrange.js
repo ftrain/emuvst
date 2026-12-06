@@ -33,7 +33,7 @@ C.defs('arrange', [
   { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Scroll along the song', gen: (c, r) => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
   { id: 'section.select', label: 'A SECTION', icon: 'scene', when: hasSec, tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost of an earlier section)' : ''); }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
   { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'Add a scene of what the tracks play now, after the chosen section', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
-    run: c => { const cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8) }), id = cap[0].items[0].id, at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1); U.arrange.at = at; return cap.concat(E.addSection(c.s, at, id, 4)); } },
+    run: c => { const at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1), cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8), at, bars: 4 }), id = cap[0].items[0].id; U.arrange.at = at; K.say('Added ' + cap[0].items[0].name); return cap.concat(E.addSection(c.s, at, id, 4)); } },
   { id: 'section.ghost', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Repeat this section as a ghost that changes with it', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
   { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k), tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
   { id: 'section.remove', label: 'REMOVE THE SECTION', icon: 'trash', when: hasSec, tip: 'Remove the section from the song. Its scene stays', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
@@ -61,7 +61,7 @@ C.defs('arrange', [
       const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
       // its name: the scene's (a CHORUS gets a CHORUS) if free, else the next letter
       let name = String(sc.name || '').replace(/[^A-Z0-9 ]/gi, '').trim().toUpperCase().slice(0, 12);
-      if (!name || names.has(name) || /^PART [A-Z]$/.test(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
+      if (!name || names.has(name) || window.S88Names.generic(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
       const spb = [8, 16, 32, 12, 24][tr.div | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
       const ops = [O.insert(['tracks', a.t, 'patterns'], pi, M.newPattern(name, len))].concat(E.setCell(c.s, a.k, a.t, pi, !!a.alone), [O.set(['tracks', a.t, 'cur'], pi)]);
       V.selectTrack(a.t); U.roll.tool = 0; U.roll.sel = []; U.roll.lane = -1; U.arrange.at = a.k; V.go('notes');
