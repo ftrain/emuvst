@@ -34,7 +34,7 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
   K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
   const m = Math.min(1, (M.meters && M.meters[o.title ? M.meters.length - 1 : t] || 0) * 1.4);
   G.fill(cx + 10, y + h - 3, (cw - 14) * m, 1, m > 0.95 ? 'rec' : 'play');
-  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '. Tap for the tracks, swipe for the next one',
+  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '',
     click: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24) { C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); return; } if (d && d.moved) return; C.exec('lo.sheet', { kind: 'tracks' }); },
     up: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24 && !(mx >= cx && mx < cx + cw && my >= y && my < y + h)) C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); } });
 };
@@ -94,8 +94,8 @@ function bars(r) {
   LO.trackHeader(x, r.y + 1, w, 30);
   const y2 = r.y + 33, sw = 54, vw = 46;
   LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), 26);
-  LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'The REMIX pads: stutter, tape stop, reverse and the rest' });
-  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'How a move of a bar is timed, the lanes recorded, the master' });
+  LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'REMIX pads' });
+  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'Move timing, recorded lanes, the master' });
   LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
   const set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
   LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'Now ' + LO.SETS[set][2].toLowerCase() + '. Tap for ' + LO.SETS[next][0] });
@@ -131,11 +131,11 @@ function moves(r, p) {
   LO.form('lo.mv', b, [
     { row: [{ btn: { cmd: 'perform.record', col: 'rec', acc: 'rec', ink: 'white', icon: 'rec' } }, { btn: { cmd: 'perform.stop', icon: 'stop' } }] },
     { row: [0, 1, 2].map(v => ({ btn: { cmd: 'perform.play', args: { v }, col: 'select' } })) },
-    { head: 'SMOOTH: HOW LONG A MOVE TAKES' },
+    { head: 'SMOOTH' },
     { row: sm.slice(0, 4) }, { row: sm.slice(4, 8) },
     { row: [{ btn: { cmd: 'perform.hold', args: { v: 0 }, col: 'select' } }, { btn: { cmd: 'perform.hold', args: { v: 1 }, col: 'select' } }] },
     { head: tr.name + ' · ' + pat.name + ': LANES RECORDED' },
-    lanes.length ? null : { text: 'NONE YET. TURN ON RECORD AND MOVE A BAR', col: 'g5' },
+    lanes.length ? null : { text: 'NONE', col: 'g5' },
     ...lanes.map(P => ({ row: [{ label: P.name }, { w: 90, btn: { cmd: 'perform.clearLane', args: { t, k: P.k }, label: 'CLEAR', icon: 'del' } }] })),
     lanes.length ? { btn: { cmd: 'perform.clearTrack', args: { t }, icon: 'trash' } } : null,
     { head: 'THE MASTER' },

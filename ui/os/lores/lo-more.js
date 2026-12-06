@@ -14,7 +14,7 @@ LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, cover
     cards.forEach((k, i) => { const c = cs[i % 3], y = y0 + 2 + Math.floor(i / 3) * 28, why = k.hi ? V.pageWhy(k.hi) : '';
       LO.btn('lo.more.' + k.key, c[0], y, c[1], 26, { cmd: 'lo.card', args: { card: k.key }, label: k.name, icon: k.icon, inkOff: why ? 'g6' : 'ink' }); });
     const i = cards.length, c1 = cs[i % 3], c2 = cs[(i + 1) % 3], y1 = y0 + 2 + Math.floor(i / 3) * 28, y2 = y0 + 2 + Math.floor((i + 1) / 3) * 28;
-    LO.btn('lo.hires', c1[0], y1, c1[1], 26, { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES', icon: 'pPerform', tip: 'Every page at once: HI-RES, 1024 x 640' });
+    LO.btn('lo.hires', c1[0], y1, c1[1], 26, { cmd: 'view.lores', args: { on: 0 }, label: 'HI-RES', icon: 'pPerform', tip: 'Switch to HI-RES' });
     LO.btn('lo.about', c2[0], y2, c2[1], 26, { cmd: 'app.about', label: 'ABOUT' });
     const c3 = cs[(i + 2) % 3], y3 = y0 + 2 + Math.floor((i + 2) / 3) * 28;
     LO.btn('lo.boot', c3[0], y3, c3[1], 26, { cmd: 'setup.boot' });
@@ -23,7 +23,7 @@ LO.add({ key: 'more', name: 'MORE', icon: 'more16', tab: 'more', hi: null, cover
 
 // KEYS: sixteen pads in the scale, two rows of eight; a press plays (lower on the pad for louder); the octave; a
 // drum track: its eight pads. The mod wheel down the right
-LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: 'KEYS: pads in the key and scale, to play the track with a finger',
+LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: 'Play the track on pads in the scale',
   covers: ['keys.play', 'keys.octDown', 'keys.octUp', 'keys.modwheel', 'lo.track'], draw(r, p) {
   const b = LO.header(r, p), t = U.track, drum = V.drum(), col = G.TRACK[t % 8], x = b.x + 2, w = b.w - 4;
   const f = K.flow(x, b.y, 2);
@@ -42,7 +42,7 @@ LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: '
     const n = drum ? 36 + k : base + Math.floor(k / sc.length) * 12 + sc[k % sc.length], c = cs[k % 8], y = gy + (drum ? 0 : (1 - Math.floor(k / 8))) * (ph + 2), hh = drum ? gh : ph, id = 'lo.k.' + k, on = held[id] != null;
     K.bevel3(c[0], y, c[1], hh, on, on ? col : 'g12');
     K.elide(id + '.n', c[0] + 3, y + 8, c[1] - 6, drum ? (((V.tr().kit || [])[k] || {}).name || 'PAD ' + (k + 1)) : M.noteName(n), on ? 'ink' : 'g4', 'small');
-    K.region(c[0], y, c[1], hh, { id, cursor: 'finger', cmd: 'keys.play', tip: (drum ? 'Pad ' + (k + 1) : M.noteName(n)) + ': press to play. Lower on the pad is louder',
+    K.region(c[0], y, c[1], hh, { id, cursor: 'finger', cmd: 'keys.play', tip: (drum ? 'Pad ' + (k + 1) : M.noteName(n)) + '. Lower on the pad is louder',
       down: (mx, my) => { held[id] = n; C.exec('keys.play', { n, on: true, vel: clamp(Math.round(50 + (my - y) / hh * 77), 1, 127) }); },
       up: () => { if (held[id] != null) { C.exec('keys.play', { n, on: false }); delete held[id]; } } });
   }
@@ -55,7 +55,7 @@ LO.add({ key: 'keys', name: 'KEYS', icon: 'piano', tab: 'more', hi: null, tip: '
 } });
 
 // SETUP: the song's name, and its values large; a new song; redo
-LO.add({ key: 'setup', name: 'SETUP', icon: 'pSong', tab: 'more', hi: null, tip: "SETUP: the song's name, tempo, swing, key and scale",
+LO.add({ key: 'setup', name: 'SETUP', icon: 'pSong', tab: 'more', hi: null, tip: "Name, tempo, swing, key and scale",
   covers: ['song.name', 'song.swing', 'song.key', 'song.scale', 'song.init', 'edit.redo', 'transport.metro', 'transport.fill'], draw(r, p) {
   const b = LO.header(r, p);
   LO.form('lo.s', b, [
