@@ -203,6 +203,7 @@ module.exports = (H, assert) => {
     let sweep = false, sweepI = 0;
     for (let i = 0; i < steps + SWEEP && !failure && unreached().length; ++i) {
       if (i === steps) { sweep = true; tried.clear(); target = null; } // (then a sweep: each command left, its page's controls one by one)
+      if (i && i % 2000 === 0 && V.resetHistory) V.resetHistory(); // (the undo history grows with every gesture: let it go now and then)
       H.frames(1);
       if (!U.lo.on) { C.exec('view.lores', { on: 1 }); H.frames(2); }
       const top = Math.max(0, ...K.hits.map(h => h.layer || 0)), hs = K.hits.filter(h => (h.layer || 0) === top && acts(h) && h.w >= 1 && h.h >= 1);

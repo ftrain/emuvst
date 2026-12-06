@@ -88,6 +88,28 @@ module.exports = (H, assert) => {
     finally { delete LO.EXCLUDE['test.newThing']; C.unregister ? C.unregister('test.newThing') : null; }
   };
 
+  T['lo-res HALF (13.8): every page and view with half-height rows; targets as large as their rows, drawn at least 13 px, no two targets overlapping'] = async () => {
+    await lores(async () => {
+      tapId('lo.tab.more'); tapId('lo.more.setup'); let hb = null; for (let k = 0; k < 8 && !hb; ++k) { H.frames(1); hb = K.hits.find(h => h.cmd === 'lo.half' && h.h >= 20); if (!hb) { U.lo.scr['lo.s'] = U.lo.scr['lo.s'] || { y: 0, v: 0 }; U.lo.scr['lo.s'].y += 28; } }
+      tap(...H.center(hb)); assert.strictEqual(U.lo.half, 1, 'SETUP: HALF-HEIGHT ROWS, by a finger');
+      K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); V.errors.length = 0; const over = []; let n = 0;
+      try {
+        for (const mode of [3, 0, 1]) { V.selectTrack(trackOfMode(mode)); for (const p of LO.pages) { if (p.tab === 'more') C.exec('lo.card', { card: p.key }); else C.exec('lo.tab', { tab: p.key });
+          for (const v of LO.viewsOk(p).length ? LO.viewsOk(p) : [{ key: null }]) { if (v.key) U.lo.view[p.key] = v.key; H.frames(1); n++; LO.hitOverlaps().forEach(o => over.push(p.key + '/' + v.key + ': ' + o)); } } }
+        assert.strictEqual(G.H - LO.TABY, LO.HALF.TABS, 'the tabs half height'); assert.strictEqual(LO.TOP, LO.HALF.BAR, 'one bar on top');
+        const drawn = K.hits.filter(h => h.drawn && !h.small); // (one cut by a list's edge is smaller: not linted) assert(drawn.length > 8, 'half-height controls'); const bad = drawn.filter(h => !(h.h >= LO.MIN_HALF && h.drawn.h >= 13 && h.drawn.h < h.h)).map(h => h.id + ' ' + h.h + '/' + h.drawn.h); assert.deepStrictEqual(bad, [], 'drawn small, its target larger');
+      } finally { U.lo.half = 0; }
+      assert(n > 50, n + ' views');
+      assert.deepStrictEqual(V.errors, [], 'a page threw');
+      assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'the lints: overflow, bounds, a full target 26 px, a half one ' + LO.MIN_HALF + ' px drawn 13');
+      assert.deepStrictEqual([...K.cmdless, ...K.tipless], [], 'every target a command with a tip');
+      assert.deepStrictEqual(over, [], 'targets that overlap');
+      // the overlap check sees two targets that cross
+      const h0 = K.hits.length; K.region(100, 100, 40, 30, { id: 'a.x', click() {}, tip: 't', cmd: 'transport.play' }); K.region(120, 110, 40, 30, { id: 'b.x', click() {}, tip: 't', cmd: 'transport.play' });
+      assert(LO.hitOverlaps().includes('a.x × b.x'), 'it sees them'); K.hits.length = h0;
+    });
+  };
+
   T['lo-res: the target lint sees a target smaller than a finger'] = async () => {
     await lores(async () => {
       K.lint.clear(); const h0 = K.hits.length;

@@ -39,6 +39,14 @@ LO.num = (id, x, y, w, h, o) => {
     click: (mx, my, d) => { if (d && d.moved) return; LO.numpad(o.label || o.tip || 'A VALUE', hk); },
     wheel: dd => hk.set(o.get() + dd * step) }));
 };
+// HALF: a number on one line (its value; the long press says its name), drawn inset in its target
+LO.numHalf = (id, x, y, w, h, o, ins) => {
+  const v = o.get(), act = K.isDrag(id) && K.drag.moved;
+  K.sunken(x, y + ins, w, h - 2 * ins, act ? 'select' : 'paper');
+  K.elide(id + '.v', x + 2, y + h / 2, w - 4, o.fmt ? o.fmt(v) : String(v), act ? 'white' : 'ink', 'small', 'center');
+  const r = LO.num(id + '.hit', -999, -999, 1, 1, o); K.hits.pop(); // (its behaviour: LO.num's)
+  return K.region(x, y, w, h, Object.assign({}, r, { id, drawn: { x, y: y + ins, w, h: h - 2 * ins } }));
+};
 // a value as a bar the width of the row (PERFORM's cell, at a finger's size): drag along it or tap where it should be;
 // up and down scroll the list it is in. o is C.bind's
 LO.bar = (id, x, y, w, h, o, label, col) => {
@@ -58,13 +66,14 @@ LO.bar = (id, x, y, w, h, o, label, col) => {
 // a choice: its name and what it is now; a tap lists the choices (a sheet). o: {cmd, args, label, opts (else the
 // command's), fmt}
 LO.pick = (id, x, y, w, h, o) => {
+  const hy = y, hh = h; if (o.inset) { y += o.inset; h -= 2 * o.inset; }
   const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : String(v);
   const pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.floor(w * 0.45), Math.ceil(G.tw(o.label, 'small')) + 8) : 0;
   K.bevel3(x, y, w, h, pr, 'g12');
   if (o.label) K.elide(id + '.l', x + 4, y + h / 2, lw - 6, o.label, 'g5', 'small');
   K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, o.fmt ? o.fmt(v) : cur, 'ink', 'small');
   G.icon('caret', x + w - 13, y + (h - 12) / 2, 'g3');
-  return K.region(x, y, w, h, { id, cursor: 'finger', cmd: o.cmd, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || [].concat(...opts.map(op => (op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
+  return K.region(x, hy, w, hh, { id, cursor: 'finger', drawn: o.inset ? { x, y, w, h } : null, cmd: o.cmd, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || [].concat(...opts.map(op => (op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
     click: (mx, my, d) => { if (d && d.moved) return; C.exec('lo.sheet', { kind: 'pick', cmd: o.cmd, args: o.args || {}, title: o.label || '' }); } });
 };
 // the choices of a command: its value's choices, or LO.opts[cmd](args) for one that takes a number from a list
@@ -112,30 +121,35 @@ LO.scrollBy = (id, by) => { const s = U.lo.scr[id]; if (s) { s.v = 0; s.y = clam
 //   {row: [cell, ...]}                   cells side by side (each one of the above; w: px or '2fr')
 //   {h, draw(x, y, w, h)}                anything else, drawn
 // They are laid out down the page, 2 px apart, and scroll when they do not fit. The ids are id + '.' + row + '.' + cell.
-const rowH = rw => rw.head ? 14 : rw.text != null ? 12 : rw.h || LO.ROW;
-function cell(id, c, x, y, w, h) {
+// HALF (spec 13.8): a row of buttons and choices only (secondary: nothing dragged) is half height, its targets as tall
+// as the row, edge to edge
+const secCell = c => !c || !!(c.btn || c.pick || (c.label && !c.draw && !c.bar && !c.num && !c.field)) || (!!c.draw && /\{\s*\}\s*$/.test(String(c.draw))); // (an empty cell, { draw() {} }, holds a place)
+const halfRow = rw => !!(LO.half && LO.half()) && !rw.h && !rw.head && rw.text == null && (rw.row ? rw.row.every(secCell) : !!(rw.btn || rw.pick));
+const rowH = rw => halfRow(rw) ? LO.HALF.ROW : rw.head ? 14 : rw.text != null ? 12 : rw.h || LO.ROW;
+const gapOf = rw => halfRow(rw) ? 0 : LO.GAP;
+function cell(id, c, x, y, w, h, inset) {
   if (c.bar) return LO.bar(id, x, y, w, h, Object.assign(C.bind(c.bar, c.args || {}), c.o || {}), c.label != null ? c.label : C.labelOf(c.bar, c.args || {}), c.col);
   if (c.num) return LO.num(id, x, y, w, h, Object.assign(C.bind(c.num, c.args || {}), { label: c.label != null ? c.label : C.labelOf(c.num, c.args || {}) }, c.o || {}));
-  if (c.pick) return LO.pick(id, x, y, w, h, { cmd: c.pick, args: c.args, label: c.label != null ? c.label : C.labelOf(c.pick, c.args || {}), opts: c.opts, fmt: c.fmt });
+  if (c.pick) return LO.pick(id, x, y, w, h, { cmd: c.pick, args: c.args, label: c.label != null ? c.label : C.labelOf(c.pick, c.args || {}), opts: c.opts, fmt: c.fmt, inset });
   if (c.field) return K.textField(id, x, y, w, h, Object.assign(C.bind(c.field, c.args || {}), { max: c.max || 20, font: 'small', elide: true, upper: c.upper }));
-  if (c.btn) { const b = Object.assign({ icon: null }, c.btn); if (typeof b.label === 'string' && b.label) b.label = G.fit(b.label, w - (b.icon ? 26 : 8), b.font || 'small'); return LO.btn(id, x, y, w, h, b); } // (a label may hold a name: cut to fit)
+  if (c.btn) { const b = Object.assign({ icon: null }, c.btn); if (typeof b.label === 'string' && b.label) b.label = G.fit(b.label, w - (b.icon ? 26 : 8), b.font || 'small'); if (inset) b.inset = inset; return LO.btn(id, x, y, w, h, b); } // (a label may hold a name: cut to fit)
   if (c.draw) return c.draw(x, y, w, h);
   if (c.label) return K.elide(id, x + 2, y + h / 2, w - 4, c.label, c.col || 'ink', 'small');
 }
-LO.formH = rows => rows.filter(Boolean).reduce((a, rw) => a + rowH(rw) + LO.GAP, 0);
+LO.formH = rows => rows.filter(Boolean).reduce((a, rw) => a + rowH(rw) + gapOf(rw), 0);
 LO.form = (id, r, rows, o = {}) => {
   rows = rows.filter(Boolean);
   return LO.scroller(id, r, LO.formH(rows), y0 => {
     let y = y0;
     rows.forEach((rw, i) => {
-      const h = rowH(rw), x = r.x, w = r.w - (LO.formH(rows) > r.h ? 5 : 0), rid = id + '.' + i;
+      const h = rowH(rw), ins = halfRow(rw) ? (h - LO.HALF.DRAWN) / 2 : 0, x = r.x, w = r.w - (LO.formH(rows) > r.h ? 5 : 0), rid = id + '.' + i;
       if (y + h >= r.y - 40 && y <= r.y + r.h + 40) { // (only what can be seen)
         if (rw.head) LO.head(rid, x, y, w, rw.head);
         else if (rw.text != null) K.elide(rid, x + 3, y + 6, w - 6, rw.text, rw.col || 'ink', 'small');
-        else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
-        else cell(rid, rw, x, y, w, h);
+        else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h, ins)); }
+        else cell(rid, rw, x, y, w, h, ins);
       }
-      y += h + LO.GAP;
+      y += h + gapOf(rw);
     });
   }, Object.assign({ snap: LO.ROW + LO.GAP }, o));
 };

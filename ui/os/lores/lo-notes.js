@@ -30,9 +30,9 @@ const TOOL_LEADS = { HIT: ['drum.hit'], ACCENT: ['drum.accent'], 'ACCENT ALL': [
 LO.opts['lo.tool'] = () => (V.drum() ? DTOOLS : FLAGS).map(label => ({ label, leads: TOOL_LEADS[label] || (label === 'ACCENT' && !V.drum() ? ['step.accent'] : null) }));
 
 // the pattern button: its name; a tap lists the patterns (and NEW)
-function patternButton(x, y, w, h) {
+function patternButton(x, y, w, h, inset) {
   const p = V.pattern();
-  LO.btn('lo.n.pat', x, y, w, h, { cmd: 'lo.sheet', args: { kind: 'patterns' }, label: G.fit(p.name, w - 32, 'small'), icon: 'pPattern', col: G.TRACK[U.track % 8], tip: 'Pattern ' + p.name + ', ' + p.len + ' steps: tap for the others, or a new one' });
+  LO.btn('lo.n.pat', x, y, w, h, { inset, cmd: 'lo.sheet', args: { kind: 'patterns' }, label: G.fit(p.name, w - 32, 'small'), icon: 'pPattern', col: G.TRACK[U.track % 8], tip: 'Pattern ' + p.name + ', ' + p.len + ' steps: tap for the others, or a new one' });
 }
 
 // ======================================================================= a drum track: pads, then the steps of the pad
@@ -42,15 +42,15 @@ function drums(r) {
   const pages = Math.max(1, Math.ceil(pat.len / 16)); U.lo.page = clamp(U.lo.page | 0, 0, pages - 1);
   const pg = U.lo.page, s0 = pg * 16, ps = V.playStep(t), now = ps != null ? ps % pat.len : -1, tool = clamp(U.lo.dtool | 0, 0, 4);
   // the top row: the views, the steps page, what a tap does
-  const y1 = r.y + 1, f = K.flow(x, y1, 2);
-  LO.viewBtn('lo.n.view', f.take(72), y1, 72, 'notes');
-  patternButton(f.take(58), y1, 58, 26);
-  LO.btn('lo.n.pgL', f.take(28), y1, 28, 26, { cmd: 'lo.page', args: { d: -1 }, label: '' });
-  const lw = 44, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + 13, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16), 'ink', 'small', 'center');
-  LO.btn('lo.n.pgR', f.take(28), y1, 28, 26, { cmd: 'lo.page', args: { d: 1 }, label: '' });
-  LO.pick('lo.n.tool', f.x, y1, x + w - f.x, 26, { cmd: 'lo.tool', label: '', leads: ['drum.accent', 'drum.accentStep', 'drum.velocity', 'sub.add', 'sub.pick'] });
+  const RH = LO.ROWH(), RS = LO.ROWS(), IN = LO.INSET(), y1 = LO.half() ? r.y : r.y + 1, f = K.flow(x, y1, 2); // (HALF: a half-height row of tools, the views in the bar)
+  LO.viewBtn('lo.n.view', LO.half() ? 0 : f.take(72), y1, 72, 'notes');
+  patternButton(f.take(58), y1, 58, RH, IN);
+  LO.btn('lo.n.pgL', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.page', args: { d: -1 }, label: '' });
+  const lw = 44, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + RH / 2, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16), 'ink', 'small', 'center');
+  LO.btn('lo.n.pgR', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.page', args: { d: 1 }, label: '' });
+  LO.pick('lo.n.tool', f.x, y1, x + w - f.x, RH, { inset: IN, cmd: 'lo.tool', label: '', leads: ['drum.accent', 'drum.accentStep', 'drum.velocity', 'sub.add', 'sub.pick'] });
   // the eight pads: a tap plays one and chooses it
-  const y2 = y1 + 28, cs = K.cols(x, w, Array(8).fill('1fr'), 2);
+  const y2 = y1 + RS, cs = K.cols(x, w, Array(8).fill('1fr'), 2);
   for (let k = 0; k < 8; ++k) {
     const nm = ((tr.kit || [])[k] || {}).name || 'PAD ' + (k + 1), on = U.pad === k, act = M.activity && M.activity[t] ? M.activity[t][k] || 0 : 0;
     LO.btn('lo.n.pad' + k, cs[k][0], y2, cs[k][1], 28, { cmd: 'drum.pad', args: { pad: k, tap: true }, label: '', icon: null, on, col, ink: 'ink' });
@@ -110,16 +110,16 @@ function glide(maxR) {
 }
 function roll(r) {
   const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], mono = V.mono(), sel = U.roll.tool === 1, subT = U.roll.tool === 2;
-  const y1 = r.y + 1, f = K.flow(x, y1, 2);
-  LO.viewBtn('lo.n.view', f.take(72), y1, 72, 'notes');
-  LO.btn('lo.n.l', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'x', d: -1 }, label: '' });
-  LO.btn('lo.n.r', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'x', d: 1 }, label: '' });
-  LO.btn('lo.n.zo', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
-  LO.btn('lo.n.zi', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
-  LO.btn('lo.n.len', f.take(50), y1, 50, 26, { cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
-  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'What a finger does on the notes. Tap for DRAW, SELECT or SUB' });
+  const RH = LO.ROWH(), RS = LO.ROWS(), IN = LO.INSET(), y1 = LO.half() ? r.y : r.y + 1, f = K.flow(x, y1, 2); // (HALF: a half-height row of tools, the views in the bar)
+  LO.viewBtn('lo.n.view', LO.half() ? 0 : f.take(72), y1, 72, 'notes');
+  LO.btn('lo.n.l', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.scroll', args: { axis: 'x', d: -1 }, label: '' });
+  LO.btn('lo.n.r', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.scroll', args: { axis: 'x', d: 1 }, label: '' });
+  LO.btn('lo.n.zo', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
+  LO.btn('lo.n.zi', f.take(28), y1, 28, RH, { inset: IN, cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
+  LO.btn('lo.n.len', f.take(50), y1, 50, RH, { inset: IN, cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
+  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, RH, { inset: IN, cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'What a finger does on the notes. Tap for DRAW, SELECT or SUB' });
   // the grid: the keys down the left (drag them up and down), then the cells
-  const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
+  const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + RS, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
   const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw)), maxR = Math.max(0, rows.length - vr);
   // where it opens: the notes in the middle, else around middle C
   if (U.lo.sy < 0) { const ns = pat.notes.map(n => rows.indexOf(n.n)).filter(i => i >= 0), mid = ns.length ? Math.round((Math.min(...ns) + Math.max(...ns)) / 2) : Math.max(0, rows.indexOf(rows.find(n => n >= 60))); U.lo.sy = mid - Math.floor(vr / 2); }

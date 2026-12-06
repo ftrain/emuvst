@@ -19,8 +19,9 @@ const head = (r, p, title) => { const b = LO.header(r, p); return b; };
 LO.opts['track.role'] = () => (M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER']).slice();
 function strip(r, p) {
   const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], eqOn = (tr.eq || {}).on !== 0, roles = LO.opts['track.role']();
-  LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
-  LO.form('lo.mx.st', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, [
+  const RH = LO.ROWH(), RS = LO.ROWS(); // (HALF: the header half height, the bars as they are)
+  LO.trackHeader(b.x + 2, b.y, b.w - 4, RH, { inset: LO.INSET() });
+  LO.form('lo.mx.st', { x: b.x + 2, y: b.y + RS, w: b.w - 4, h: b.h - RS }, [
     { row: [perf(t, 'LEVEL', 'LEVEL', col), perf(t, 'PAN', 'PAN', 'g3')] },
     { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     perf(t, 'EQMID', 'EQ MID', eqOn ? col : 'g6'), perf(t, 'EQMIDF', 'MID FREQ', eqOn ? col : 'g6'), perf(t, 'EQHI', 'EQ HIGH', eqOn ? col : 'g6'),

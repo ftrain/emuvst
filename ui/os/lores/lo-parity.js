@@ -7,7 +7,7 @@
 const V = window.S88V, C = window.S88C, LO = V.lo;
 
 // the frame's own (every LO-RES page has them): the transport, undo, the tempo, the tabs, the lists, the long press
-LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec', 'edit.undo', 'song.bpm', 'lo.tab', 'lo.card', 'lo.view', 'lo.explain', 'lo.tipClose',
+LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec', 'edit.undo', 'song.bpm', 'lo.tab', 'lo.card', 'lo.view', 'lo.explain', 'lo.tipClose', 'lo.half',
   'lo.sheet', 'lo.sheetClose', 'view.scroll', 'text.type', 'menu.choose', 'dialog.answer'];
 
 // what LO-RES leaves out, and why (an id, or 'prefix.*')

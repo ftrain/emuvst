@@ -25,23 +25,24 @@ function playingSection() {
 function song(r, p) {
   const s = M.song, b = LO.header(r, p), at = U.arrange.at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1)), A = { k: at }, x = b.x + 2, w = b.w - 4;
   const f = K.cols(x, w, ['1.3fr', '1.2fr', 30, '1.2fr', 30], 2);
-  LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], 26, { cmd: 'section.add', label: 'SECTION', icon: 'plus', face: 'plus', inkOff: 'white' });
-  LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a scene to the end of the song, as a section of four bars' });
-  LO.btn('lo.ar.ghost', f[2][0], b.y, f[2][1], 26, { cmd: 'section.ghost', args: A, label: '' });
-  LO.btn('lo.ar.unlink', f[3][0], b.y, f[3][1], 26, { cmd: 'section.unlink', args: A });
-  LO.btn('lo.ar.del', f[4][0], b.y, f[4][1], 26, { cmd: 'section.remove', args: A, label: '' });
-  const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, RH = 28, now = playingSection(), d = K.drag, moving = d && /^lo\.ar\.h\d+$/.test(d.h.id) && d.moved ? d : null;
+  const RH = LO.ROWH(), RS = LO.ROWS(), IN = LO.INSET(); // (HALF: the tools half height; the sections, dragged, as they are)
+  LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], RH, { inset: IN, cmd: 'section.add', label: 'SECTION', icon: 'plus', face: 'plus', inkOff: 'white' });
+  LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], RH, { inset: IN, cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a scene to the end of the song, as a section of four bars' });
+  LO.btn('lo.ar.ghost', f[2][0], b.y, f[2][1], RH, { inset: IN, cmd: 'section.ghost', args: A, label: '' });
+  LO.btn('lo.ar.unlink', f[3][0], b.y, f[3][1], RH, { inset: IN, cmd: 'section.unlink', args: A });
+  LO.btn('lo.ar.del', f[4][0], b.y, f[4][1], RH, { inset: IN, cmd: 'section.remove', args: A, label: '' });
+  const lr = { x: b.x, y: b.y + RS, w: b.w, h: b.h - RS }, ROW = 28, now = playingSection(), d = K.drag, moving = d && /^lo\.ar\.h\d+$/.test(d.h.id) && d.moved ? d : null;
   if (!s.sections.length) { K.label('lo.ar.none', x + 4, lr.y + 14, w - 8, 'NO SECTIONS YET: + SECTION KEEPS WHAT PLAYS', 'g5', 'small'); return; }
   const maxBars = Math.max(8, ...s.sections.map(q => q.bars * (q.repeat || 1)));
-  LO.scroller('lo.ar.list', lr, s.sections.length * RH + 2, y0 => {
+  LO.scroller('lo.ar.list', lr, s.sections.length * ROW + 2, y0 => {
     s.sections.forEach((sec, k) => {
-      const y = y0 + 1 + k * RH; if (y + RH < lr.y - 2 || y > lr.y + lr.h + 2) return;
+      const y = y0 + 1 + k * ROW; if (y + ROW < lr.y - 2 || y > lr.y + lr.h + 2) return;
       const ghost = E.isGhost(s, k), sel = k === at, col = secCol(k), cx = x + 28, cw = 128, gx = cx + cw + 2, gw = x + w - 5 - gx;
       // the handle: drag it up or down to move the section
       const hid = 'lo.ar.h' + k; K.bevel3(x, y, 26, 26, K.isDrag(hid), 'g12');
       for (let q = 0; q < 3; ++q) G.fill(x + 7, y + 8 + q * 4, 12, 2, 'g5');
       K.region(x, y, 26, 26, { id: hid, cursor: 'ns', cmd: 'section.move', args: { k }, tip: 'Drag up or down to move ' + sceneName(k),
-        move: (mx, my) => { K.drag.to = clamp(k + Math.round((my - K.drag.y0) / RH), 0, s.sections.length - 1); },
+        move: (mx, my) => { K.drag.to = clamp(k + Math.round((my - K.drag.y0) / ROW), 0, s.sections.length - 1); },
         up: (mx, my, dd) => { if (dd && dd.moved && dd.to != null && dd.to !== k) C.exec('section.move', { k, to: dd.to }); } });
       // the name: a tap chooses it; on the one chosen, a tap opens it
       const nid = 'lo.ar.s' + k, pr = K.isDrag(nid) && !K.drag.moved;
@@ -63,8 +64,8 @@ function song(r, p) {
         move: mx => { const dd = K.drag; if (!dd.lock) { if (Math.abs(mx - dd.x0) < 5) return; dd.lock = 1; } set(dd.b0 + Math.round((mx - dd.x0) / 8)); },
         click: (mx, my, dd) => { if (dd && dd.moved) return; LO.numpad('BARS: ' + sceneName(k), { get: () => (s.sections[k] || {}).bars || 1, set: v => C.exec('section.bars', { k, bars: clamp(Math.round(v), 1, 256) }), min: 1, max: 256, def: 4, step: 1 }); } });
     });
-    if (moving && moving.to != null) G.fill(x, y0 + 1 + moving.to * RH + (moving.to > +moving.h.id.slice(8) ? RH - 2 : -2), w, 3, 'amber');
-  }, { snap: RH });
+    if (moving && moving.to != null) G.fill(x, y0 + 1 + moving.to * ROW + (moving.to > +moving.h.id.slice(8) ? ROW - 2 : -2), w, 3, 'amber');
+  }, { snap: ROW });
 }
 LO.SHEETS.append = () => ({ title: 'ADD A SCENE TO THE SONG', items: M.song.scenes.map((sc, i) => ({ label: sc.name, hint: M.song.sections.some(x => x.scene === sc.id) ? '' : 'NOT IN SONG', col: sc.color && G.C[sc.color] ? sc.color : null, cmd: 'section.append', args: { i } })) });
 

@@ -240,9 +240,12 @@ K.sunken = (x, y, w, h, face) => {
 // ======================================================================= button
 // o: {cmd, args, label, icon, on, col, ink, tip, click, hold, dbl, font, disabled, acc, iconSize, flat, face}. With
 // cmd, the label, icon, tooltip, on and disabled come from the command registry (o's own win), and a click runs it.
+// o.inset: drawn that many px smaller at the top and the bottom than the target it is (LO-RES's half-height rows: a
+// small button with a finger-sized target)
 K.button = (id, x, y, w, h, o) => {
   if (o.cmd && C()) o = Object.assign(C().buttonOpts(o.cmd, o.args), o);
-  const hv = K.isHover(id) && !o.disabled, pressed = K.isDrag(id) && K.over(x, y, w, h) && !o.disabled, on = !!o.on;
+  const hx = x, hy = y, hw = w, hh = h; if (o.inset) { y += o.inset; h -= 2 * o.inset; }
+  const hv = K.isHover(id) && !o.disabled, pressed = K.isDrag(id) && K.over(hx, hy, hw, hh) && !o.disabled, on = !!o.on;
   const face = on ? (o.col || 'select') : o.face ? o.face : pressed ? 'g11' : hv ? 'g13' : 'g12';
   if (o.flat) { G.fill(x, y, w, h, hv || pressed ? 'g13' : face); if (hv) G.frame(x, y, w, h, 'ink'); }
   else K.bevel3(x, y, w, h, pressed, face, on ? (o.colHi || 'white') : 'white', on ? 'g4' : 'g6');
@@ -255,8 +258,9 @@ K.button = (id, x, y, w, h, o) => {
     K.label(id, ix + isz + 5 + off, y + h / 2 + off, w - (ix - x) - isz - 9, lab, ink, f);
   } else if (o.icon) G.icon(o.icon, x + (w - isz) / 2 + off, y + (h - isz) / 2 + off, ink, o.disabled ? null : o.acc, isz);
   else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
-  if (o.disabled) return K.region(x, y, w, h, { id, tip: o.tip || lab, cursor: 'arrow', cmd: o.cmd, args: o.args });
-  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit, leads: o.leads,
+  const drawn = o.inset ? { x, y, w, h } : null;
+  if (o.disabled) return K.region(hx, hy, hw, hh, { id, tip: o.tip || lab, cursor: 'arrow', cmd: o.cmd, args: o.args, drawn });
+  return K.region(hx, hy, hw, hh, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit, leads: o.leads, drawn,
     down: o.hold ? () => o.hold(true) : o.down || null,
     up: o.hold ? () => o.hold(false) : null,
     click: o.hold ? null : o.click ? () => o.click() : null,

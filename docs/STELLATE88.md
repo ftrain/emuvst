@@ -1199,6 +1199,48 @@ are sized for HI-RES; the app takes `--lores`, both have the menu).
 **Not done**: no pinch or two-finger gestures (one finger does everything); the native window still does not resize
 on a mode change; HI-RES's own copy of the tips is long for a phone's card (the copy pass shortens it).
 
+### 13.8 HALF: half-height rows, an exploration (2026-12-06, branch s88-lores-half)
+
+Paul: *"It feels like we should be exploring half height buttons for iPhone."*
+
+**What a pixel is on a phone.** Safari on an iPhone 15 in landscape is 844 x 390 pt at 3 device px a pt. The page's
+CSS box is min(100vw - 60px, (100vh - 40px) x 1.6) = 560 pt wide, and `G.resize` takes the largest whole number of
+device px a logical px that fits: 5. LO-RES is 1600 x 1000 device px, 533 x 333 pt, one logical px 1.67 pt, so a
+26 px target is 43 pt (Apple asks for 44), 22 px is 37 pt, a 13 px drawing 22 pt. Without the page's margins it is
+still x5 (x6 would need 400 pt of height). Upright the phone is 390 pt wide: x3, one logical px is 1 pt, a 26 px
+target only 26 pt; LO-RES is a landscape screen. (`LO.startMode` opens LO-RES on the phone either way up.)
+
+**HALF** (`U.lo.half`, SETUP's HALF-HEIGHT ROWS, `?half=1`; off by default): what is pressed once is drawn half
+height in a target as tall as its row; what is played or dragged (bars, steps, pads, keys, the notes, the sections'
+handles and grips) is as it was.
+- One bar on top, 24 px (40 pt): the transport, one line (PLAY, LOOP, STOP, RECORD, the position, BPM, UNDO, ?), then
+  the page: back on a card, and its views as one button that lists them (or its name). The page's own row of views
+  is gone.
+- A page's row of tools 22 px (37 pt), each button drawn 14 px in it, edge to edge with the next row's targets.
+- In a form, a row of buttons and choices only is a half row; a row with a bar, a number or a field is not.
+- The tabs 22 px, as words.
+- `LO.HALF = {BAR, ROW, TABS, DRAWN}`; a control drawn smaller than its target says so (`drawn`, K.button's
+  `inset`).
+
+**The lints.** A target is at least 26 px on its short side, or, drawn half height, at least `LO.MIN_HALF` (22 px)
+with the drawing at least 13 px and inside the target. `LO.hitOverlaps()`: no two targets cross (one may hold
+another whole: a button on a list that scrolls). tests/ui/lores.js draws every page and view in HALF with them.
+
+**What it buys** (RIVER, x5; the screen 200 px tall):
+
+| page | full | HALF |
+|---|---|---|
+| NOTES, a piano roll | 113 px: 8 rows at the middle zoom (11 small, 5 large) | 131 px: 9.4 rows (13, 6) |
+| NOTES, drums | the overview 18 px under two rows of steps | 38 px: room for a third row of steps |
+| ARRANGE, SONG | 3 sections | 4.7 sections |
+| MIX, STRIP | 3 rows of bars | 4.7 rows |
+| PLAY | 3 bars | room for 4 (a set still shows 3) |
+| SOUND, an operator | 114 px of a 458 px form | 153 px of 434 px |
+
+Pictures, before and after, in an iPhone at true scale (tools/lores_phone.mjs): the chrome goes from 85 px to 68 px
+on NOTES and from 113 px to 68 px on ARRANGE and MIX. Only NOTES, PLAY, ARRANGE's SONG and MIX's STRIP place their
+own first row by HALF so far; the forms of every page follow it by themselves.
+
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
 Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we

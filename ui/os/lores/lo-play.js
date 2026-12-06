@@ -11,30 +11,32 @@ const clamp = K.clamp;
 
 // the track header: [<] the track (a tap lists the tracks; a swipe goes to the next) [M] [S] [>]. o.title: in place of
 // the track (MIX's master); o.extra: buttons of the page's own after the card ([{id, w, o}]: LO.btn's)
-LO.trackHeader = (x, y, w, h, o = {}) => {
+LO.trackHeader = (x, y, w, h, o = {}) => { // (o.inset: HALF, drawn smaller than its targets)
+  const IN = o.inset || 0;
   const s = M.song, t = U.track, tr = s.tracks[t], col = o.col || G.TRACK[t % 8];
-  LO.btn('lo.prev', x, y, 28, h, { cmd: 'lo.track', args: { d: -1 }, label: '' });
-  LO.btn('lo.next', x + w - 28, y, 28, h, { cmd: 'lo.track', args: { d: 1 }, label: '' });
+  LO.btn('lo.prev', x, y, 28, h, { inset: IN, cmd: 'lo.track', args: { d: -1 }, label: '' });
+  LO.btn('lo.next', x + w - 28, y, 28, h, { inset: IN, cmd: 'lo.track', args: { d: 1 }, label: '' });
   const bw = o.title || o.noMS ? 0 : 30, cx = x + 30, ex = (o.extra || []).reduce((n, b) => n + b.w + 2, 0), cw = w - 60 - ex - (bw ? 2 * (bw + 2) : 0);
   let bx = cx + cw + 2;
-  (o.extra || []).forEach(b => { LO.btn(b.id, bx, y, b.w, h, b.o); bx += b.w + 2; });
+  (o.extra || []).forEach(b => { LO.btn(b.id, bx, y, b.w, h, Object.assign({ inset: IN }, b.o)); bx += b.w + 2; });
   if (bw) {
-    LO.btn('lo.mute', bx, y, bw, h, { cmd: 'track.mute', args: { t }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-    LO.btn('lo.solo', bx + bw + 2, y, bw, h, { cmd: 'track.solo', args: { t }, label: '', col: 'amber', ink: 'ink' });
+    LO.btn('lo.mute', bx, y, bw, h, { inset: IN, cmd: 'track.mute', args: { t }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
+    LO.btn('lo.solo', bx + bw + 2, y, bw, h, { inset: IN, cmd: 'track.solo', args: { t }, label: '', col: 'amber', ink: 'ink' });
   }
   // the card: the colour, the kind, the name (large), and a line of what it plays
   const id = 'lo.trk', pr = K.isDrag(id) && !K.drag.moved;
+  const hy = y, hh = h; y += IN; h -= 2 * IN;
   K.bevel3(cx, y, cw, h, pr, o.title ? 'g12' : 'g13');
   G.fill(cx + 2, y + 2, 5, h - 4, col);
   const silent = !o.title && (tr.mute || (s.tracks.some(q => q.solo) && !tr.solo));
-  if (!o.title) G.icon(D.MODE_ICON[tr.mode] || 'mPOLY', cx + 10, y + 3, silent ? 'g7' : 'ink');
-  K.elide('lo.trk.n', cx + (o.title ? 11 : 25), y + (h >= 30 ? 9 : 8), cw - (o.title ? 15 : 29), o.title || tr.name, silent ? 'g6' : 'ink', h >= 30 ? 'title' : 'small');
+  if (!o.title) G.icon(D.MODE_ICON[tr.mode] || 'mPOLY', cx + 10, y + (h < 20 ? 1 : 3), silent ? 'g7' : 'ink');
+  K.elide('lo.trk.n', cx + (o.title ? 11 : 25), y + (h >= 30 ? 9 : h < 20 ? h / 2 : 8), cw - (o.title ? 15 : 29), o.title || tr.name, silent ? 'g6' : 'ink', h >= 30 ? 'title' : 'small');
   const pat = tr.patterns[tr.cur], ps = V.playStep(t), sc = s.scenes[s.curScene];
   const line = o.line || ((t + 1) + '/' + s.tracks.length + ' · ' + (pat ? pat.name : '—') + (ps != null && pat ? ' ' + (ps % pat.len + 1) + '/' + pat.len : '') + (sc ? ' · ' + sc.name : ''));
-  K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
+  if (h >= 20) K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
   const m = Math.min(1, (M.meters && M.meters[o.title ? M.meters.length - 1 : t] || 0) * 1.4);
   G.fill(cx + 10, y + h - 3, (cw - 14) * m, 1, m > 0.95 ? 'rec' : 'play');
-  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '. Tap for the tracks, swipe for the next one',
+  K.region(cx, hy, cw, hh, { id, drawn: IN ? { x: cx, y, w: cw, h } : null, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '. Tap for the tracks, swipe for the next one',
     click: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24) { C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); return; } if (d && d.moved) return; C.exec('lo.sheet', { kind: 'tracks' }); },
     up: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24 && !(mx >= cx && mx < cx + cw && my >= y && my < y + h)) C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); } });
 };
@@ -73,7 +75,7 @@ const masterRange = k => { const i = M.paramIndex ? M.paramIndex(-1, k) : -1, q 
 V.perfMasterValue = k => { const r = masterRange(k); if (!r) return 0; const q = M.PARAMS[r.i], p = (q.track != null ? ['tracks', q.track] : []).concat(q.at); const v = window.S88Ops.get(M.song, p); return v == null ? q.def : v; };
 
 // the patterns as chips: a tap queues one (from the next bar; stopped, it is the one you are on); more than fit: a list
-LO.patternChips = (x, y, w, h) => {
+LO.patternChips = (x, y, w, h, inset) => {
   const t = U.track, tr = M.song.tracks[t], n = tr.patterns.length, q = M.trackState && M.trackState[t] ? M.trackState[t].queued : -1, blink = Math.floor(K.now() / 250) % 2 === 0;
   const ws = tr.patterns.map(p => clamp(Math.ceil(G.tw(p.name, 'small')) + 10, 28, 64));
   let cx = x, i = 0;
@@ -81,26 +83,28 @@ LO.patternChips = (x, y, w, h) => {
     const room = x + w - cx, last = i === n - 1;
     if (ws[i] > room - (last ? 0 : 30)) break; // (room for the … that lists the rest)
     const p = tr.patterns[i];
-    LO.btn('lo.pat.' + i, cx, y, ws[i], h, { cmd: 'pattern.queue', args: { t, value: i }, label: G.fit(p.name, ws[i] - 6, 'small'), on: tr.cur === i, col: G.TRACK[t % 8], ink: 'ink', face: q === i && blink ? 'amber' : null });
+    LO.btn('lo.pat.' + i, cx, y, ws[i], h, { inset, cmd: 'pattern.queue', args: { t, value: i }, label: G.fit(p.name, ws[i] - 6, 'small'), on: tr.cur === i, col: G.TRACK[t % 8], ink: 'ink', face: q === i && blink ? 'amber' : null });
     cx += ws[i] + 2;
   }
-  if (i < n || !n) LO.btn('lo.pat.more', cx, y, 28, h, { cmd: 'lo.sheet', args: { kind: 'patterns' }, label: '…', icon: null, font: 'title' });
+  if (i < n || !n) LO.btn('lo.pat.more', cx, y, 28, h, { inset, cmd: 'lo.sheet', args: { kind: 'patterns' }, label: '…', icon: null, font: 'title' });
 };
 LO.smoothNow = () => (M.song.perform && M.song.perform.smooth) || 'STEP';
 
 // ======================================================================= BARS
 function bars(r) {
   const t = U.track, tr = M.song.tracks[t], x = r.x + 2, w = r.w - 4;
-  LO.trackHeader(x, r.y + 1, w, 30);
-  const y2 = r.y + 33, sw = 54, vw = 46;
-  LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), 26);
-  LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'The REMIX pads: stutter, tape stop, reverse and the rest' });
-  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'How a move of a bar is timed, the lanes recorded, the master' });
-  LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
+  const half = LO.half(), RH = LO.ROWH(), IN = LO.INSET(); // (HALF: the header and the chips half height, the bars as they are)
+  if (half) LO.barPage = { p: LO.page('play'), title: 'PLAY' };
+  LO.trackHeader(x, half ? r.y : r.y + 1, w, half ? RH : 30, { inset: IN });
+  const y2 = half ? r.y + RH : r.y + 33, sw = 54, vw = 46;
+  LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), half ? RH : 26, IN);
+  LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, half ? RH : 26, { inset: IN, cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'The REMIX pads: stutter, tape stop, reverse and the rest' });
+  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, half ? RH : 26, { inset: IN, cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'How a move of a bar is timed, the lanes recorded, the master' });
+  LO.btn('lo.prec', x + w - sw - 32, y2, 30, half ? RH : 26, { inset: IN, cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
   const set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
-  LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'Now ' + LO.SETS[set][2].toLowerCase() + '. Tap for ' + LO.SETS[next][0] });
+  LO.btn('lo.set', x + w - sw, y2, sw, half ? RH : 26, { inset: IN, cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'Now ' + LO.SETS[set][2].toLowerCase() + '. Tap for ' + LO.SETS[next][0] });
   // the bars, large (a drum track has no filter of its own: the ones it has)
-  const keys = LO.SETS[set][1].filter(k => V.perfCtl(t, k)), y3 = y2 + 28, bh = 26;
+  const keys = LO.SETS[set][1].filter(k => V.perfCtl(t, k)), y3 = y2 + (half ? RH + 1 : 28), bh = 26;
   keys.forEach((k, j) => LO.perfBar('lo.' + k + '.' + t, t, k, x, y3 + j * (bh + 1), w, bh, { label: (V.PERF.find(P => P.k === k) || {}).name }));
   if (!keys.length) K.label('lo.nobars', x + 4, y3 + 13, w - 8, tr.name + ' has none of these: tap ' + LO.SETS[set][0] + ' for others', 'g5', 'small');
 }

@@ -12,9 +12,21 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = K.clamp;
 const LO = V.lo;
-const W = 320, H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
+const W = 320, H = 200;
+let TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
 LO.R = { x: 0, y: TOP, w: W, h: TABY - TOP }; // the page's rect
 LO.TOP = TOP; LO.TABY = TABY;
+// HALF (an exploration, spec 13.8): the secondary rows drawn half height, their targets kept as large as their rows
+// allow. The bar on top holds the transport and the page's views at once (BAR px); a page's own row of tools is ROW
+// px; the tabs TABS px; a button in them is drawn DRAWN px tall, centred in its target. What is played or dragged
+// (bars, steps, pads, keys, the notes) stays full height. LO.MIN_HALF: the smallest target of a half-height control
+LO.HALF = { BAR: 24, ROW: 22, TABS: 22, DRAWN: 14 };
+LO.MIN_HALF = 22;
+LO.half = () => !!U.lo.half;
+LO.ROWH = () => LO.half() ? LO.HALF.ROW : 26; // a page's row of tools: its height
+LO.ROWS = () => LO.half() ? LO.HALF.ROW : 28; // and its pitch
+LO.INSET = () => LO.half() ? (LO.HALF.ROW - LO.HALF.DRAWN) / 2 : 0; // a half-height button's inset in its row
+const layout = () => { const half = LO.half(); TOP = half ? LO.HALF.BAR : 29; TABY = half ? H - LO.HALF.TABS : 172; Object.assign(LO.R, { y: TOP, h: TABY - TOP }); LO.TOP = TOP; LO.TABY = TABY; };
 const lo = () => U.lo;
 
 // ======================================================================= the pages, and how each is reached
@@ -41,7 +53,7 @@ LO.kindOk = kind => !kind || (kind === 'drum' ? V.drum() : kind === 'mono' ? V.m
 LO.viewsOk = p => (p.views || []).filter(v => LO.kindOk(v.track));
 LO.viewOf = key => { const p = LO.page(key); if (!p || !p.views) return null; const v = lo().view[key], ok = LO.viewsOk(p); return ok.find(x => x.key === v) ? v : (ok[0] || p.views[0]).key; };
 // a button that shows the view and lists the others (a page of more views than a row holds: NOTES)
-LO.viewBtn = (id, x, y, w, key) => { const p = LO.page(key), v = (p.views || []).find(q => q.key === LO.viewOf(key)) || {};
+LO.viewBtn = (id, x, y, w, key) => { if (LO.half()) { LO.barPage = { p: LO.page(key), title: (LO.page(key) || {}).name }; return; } const p = LO.page(key), v = (p.views || []).find(q => q.key === LO.viewOf(key)) || {};
   LO.btn(id, x, y, w, 26, { cmd: 'lo.sheet', args: { kind: 'views', page: key }, label: v.name || 'VIEW', icon: 'caret', col: 'select', tip: 'This page shows ' + (v.name || '') + '. Tap for its other views' }); };
 // the LO-RES page a HI-RES page is shown on: a tab's, else MORE's card (PLAY and ARRANGE are both ARRANGE's)
 const pageFor = hi => { const l = lo(); if (hi === 'arrange') return l.tab === 'play' ? 'play' : 'arrange'; const p = LO.pages.find(q => q.hi === hi && q.tab !== 'more') || LO.pages.find(q => q.hi === hi); return p ? p.key : null; };
@@ -98,6 +110,8 @@ C.defs('lores', [
     tip: (c, a) => 'PLAY shows ' + (LO.SETS[a.v] || LO.SETS[0])[2].toLowerCase() + '. Tap for the next', gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
   { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Tap anything to learn what it does. Tap ? again to use them' : 'Tap ?, then tap anything to learn what it does. Or press and hold it',
     gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap anything to learn what it does. Tap ? again when you are done', id: 'lo.info' } : null; } },
+  { id: 'lo.half', label: 'HALF-HEIGHT ROWS', noIcon: 'its label', on: () => !!lo().half, tip: () => lo().half ? 'Half-height rows: more room for the page. Tap for full height' : 'Full-height rows. Tap for half height, more room for the page',
+    gen: () => ({}), run: () => { lo().half = lo().half ? 0 : 1; } },
   { id: 'lo.tipClose', label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
   { id: 'lo.sheet', label: (c, a) => (SHEET_NAMES[a.kind] || [])[0] || 'A LIST', icon: (c, a) => (SHEET_NAMES[a.kind] || [])[1] || 'more16',
     when: (c, a) => !!SHEETS[a.kind] && (a.kind !== 'pick' || !!C.get(a.cmd)) && (a.kind !== 'views' || !!(LO.page(a.page) || {}).views), tip: (c, a) => (SHEET_NAMES[a.kind] || [])[2] || 'A list',
@@ -117,6 +131,7 @@ LO.step = d => {
 
 // ======================================================================= the transport: always at the top
 function transport() {
+  if (LO.half()) return halfBar();
   G.fill(0, 0, W, TOP - 1, 'face'); G.fill(0, 0, W, 1, 'faceHi'); G.fill(0, TOP - 1, W, 1, 'black');
   const y = 1, h = 26, f = K.flow(2, y, 2), T = M.transport || {}, st = V.chart();
   LO.btn('lo.t.play', f.take(30), y, 30, h, { cmd: 'transport.play', label: '', col: 'play', ink: 'ink' });
@@ -134,8 +149,36 @@ function transport() {
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });
 }
 
+// HALF: one bar, the transport on the left and the page (back, its views or its name) on the right; each button drawn
+// DRAWN px tall in a target BAR px tall
+LO.barPage = null; // what the page asked the bar to show (LO.header, LO.viewBtn): {p, title, back}
+function halfBar() {
+  const B = LO.HALF, ins = (B.BAR - B.DRAWN) / 2, h = B.BAR, f = K.flow(1, 0, 1), T = M.transport || {}, st = V.chart(), o = { inset: ins, iconSize: 12 };
+  G.fill(0, 0, W, h, 'face'); G.fill(0, h - 1, W, 1, 'black');
+  LO.btn('lo.t.play', f.take(23), 0, 23, h, Object.assign({ cmd: 'transport.play', label: '', col: 'play', ink: 'ink' }, o));
+  LO.btn('lo.t.loop', f.take(23), 0, 23, h, Object.assign({ cmd: 'transport.loop', label: '', col: 'select' }, o));
+  LO.btn('lo.t.stop', f.take(23), 0, 23, h, Object.assign({ cmd: 'transport.stop', label: '' }, o));
+  LO.btn('lo.t.rec', f.take(23), 0, 23, h, Object.assign({ cmd: 'transport.rec', label: '', col: 'rec', acc: 'rec', ink: 'white', inkOff: 'recDk' }, o));
+  const lx = f.take(34); G.well(lx, ins, 34, B.DRAWN, 'lcd');
+  const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0;
+  K.elide('lo.t.pos', lx + 3, h / 2, 30, (Math.floor(pos / 16) + 1) + '.' + (Math.floor(pos % 16 / 4) + 1), st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
+  K.region(lx, 0, 34, h, { id: 'lo.t.posr', tip: 'Where the song is, bar and beat: ' + st.state, drawn: { x: lx, y: ins, w: 34, h: B.DRAWN } });
+  LO.numHalf('lo.t.bpm', f.take(30), 0, 30, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }), ins);
+  LO.btn('lo.t.undo', f.take(23), 0, 23, h, Object.assign({ cmd: 'edit.undo', label: '' }, o));
+  LO.btn('lo.info', f.take(22), 0, 22, h, Object.assign({ cmd: 'lo.explain', label: '?', col: 'amber', ink: 'ink' }, o));
+  // the page's part: back, then its views (one button that lists them) or its name
+  const bp = LO.barPage, x0 = f.x + 2; LO.barPage = null; if (!bp) return;
+  let x = x0;
+  if (bp.back) { LO.btn('lo.back', x, 0, 23, h, Object.assign({ cmd: 'lo.card', args: { card: '' }, label: '' }, o)); x += 24; }
+  const p = bp.p, vs = p && p.views && LO.viewsOk(p).length > 1;
+  if (vs) { const v = (p.views || []).find(q => q.key === LO.viewOf(p.key)) || {};
+    LO.btn('lo.v.' + p.key, x, 0, W - 1 - x, h, Object.assign({ cmd: 'lo.sheet', args: { kind: 'views', page: p.key }, label: G.fit(v.name || 'VIEW', W - 1 - x - 26, 'small'), icon: 'caret', col: 'select', tip: (p.name || '') + ' shows ' + (v.name || '') + '. Tap for its other views' }, o)); }
+  else if (bp.title) K.elide('lo.bar.t', x + 3, h / 2, W - 4 - x, bp.title, 'ink', 'small');
+}
+
 // ======================================================================= the tab bar: icons, at the bottom (where a thumb is)
 function tabBar() {
+  if (LO.half()) return halfTabs();
   G.fill(0, TABY - 1, W, H - TABY + 1, 'g3'); G.fill(0, TABY - 1, W, 1, 'black');
   const tw = W / TABS.length, l = lo();
   TABS.forEach((T, i) => {
@@ -148,10 +191,19 @@ function tabBar() {
   });
 }
 
+// HALF: the tabs as words, drawn DRAWN px tall in targets TABS px tall
+function halfTabs() {
+  const B = LO.HALF, ins = (B.TABS - B.DRAWN) / 2, tw = W / TABS.length, l = lo();
+  G.fill(0, TABY, W, H - TABY, 'g3'); G.fill(0, TABY, W, 1, 'black');
+  TABS.forEach((T, i) => { const x = Math.round(i * tw), w = Math.round((i + 1) * tw) - x, on = l.tab === T.key && !l.sheet;
+    LO.btn('lo.tab.' + T.key, x, TABY, w, H - TABY, { cmd: 'lo.tab', args: { tab: T.key }, label: T.name, icon: null, on, col: 'g13', ink: 'ink', inkOff: 'g3', face: on ? null : 'g11', inset: ins, tip: C.tipOf('lo.tab', { tab: T.key }) }); });
+}
+
 // ======================================================================= a page's header: back (a card), its views
 // A card of MORE: back to the list, its icon and name; a page of several views: one button a view (the one shown lit).
 // o.right: px kept on the right for the page's own buttons. Returns the rect under it.
 LO.header = (r, p, o = {}) => {
+  if (LO.half()) { LO.barPage = { p, back: p.tab === 'more', title: o.title || p.name }; return { x: r.x, y: r.y + 1, w: r.w, h: r.h - 1 }; } // (HALF: in the bar)
   const x = r.x + 2, w = r.w - 4 - (o.right || 0), y = r.y + 1, card = p.tab === 'more';
   let cx = x;
   if (card) { LO.btn('lo.back', cx, y, 28, 26, { cmd: 'lo.card', args: { card: '' }, label: '' }); cx += 30; }
@@ -268,8 +320,25 @@ function longPress() {
 LO.targetLint = (from = 0) => {
   for (let i = from; i < K.hits.length; ++i) {
     const h = K.hits[i]; if (h.small || !(h.down || h.click || h.move || h.dbl || h.wheel || h.hwheel)) continue;
+    if (h.drawn && LO.half()) { // a half-height control: drawn small, its target as large as its row allows
+      const s = Math.min(h.w, h.h), d = h.drawn;
+      if (s < LO.MIN_HALF - 0.01) K.lint.set('target:' + h.id, { id: h.id, text: '(a half-height target ' + Math.round(h.w) + 'x' + Math.round(h.h) + ': smaller than ' + LO.MIN_HALF + ' px)', need: LO.MIN_HALF, have: Math.floor(s) });
+      if (Math.min(d.w, d.h) < 13 - 0.01) K.lint.set('drawn:' + h.id, { id: h.id, text: '(drawn ' + Math.round(d.w) + 'x' + Math.round(d.h) + ': smaller than half a target, 13 px)', need: 13, have: Math.floor(Math.min(d.w, d.h)) });
+      if (d.x < h.x - 0.5 || d.y < h.y - 0.5 || d.x + d.w > h.x + h.w + 0.5 || d.y + d.h > h.y + h.h + 0.5) K.lint.set('drawnout:' + h.id, { id: h.id, text: '(drawn outside its target)', need: 0, have: 0 });
+      continue;
+    }
     const s = Math.min(h.w, h.h); if (s < LO.MIN - 0.01) K.lint.set('target:' + h.id, { id: h.id, text: '(a target ' + Math.round(h.w) + 'x' + Math.round(h.h) + ': smaller than ' + LO.MIN + ' px)', need: LO.MIN, have: Math.floor(s) });
   }
+};
+// targets never overlap (a half-height button's target reaches into the gaps round what it draws: never into another
+// one's). Two regions may overlap only when one holds the other whole (a button on a list that scrolls, a tile's …)
+LO.hitOverlaps = () => {
+  const top = Math.max(0, ...K.hits.map(h => h.layer || 0)), hs = K.hits.filter(h => (h.layer || 0) === top && !h.under && !h.float && h.w > 0 && h.h > 0 && (h.down || h.click || h.move || h.dbl));
+  const E = 0.5, inside = (a, b) => b.x >= a.x - E && b.y >= a.y - E && b.x + b.w <= a.x + a.w + E && b.y + b.h <= a.y + a.h + E, out = [];
+  for (let i = 0; i < hs.length; ++i) for (let j = i + 1; j < hs.length; ++j) { const a = hs[i], b = hs[j];
+    if (b.x >= a.x + a.w - E || a.x >= b.x + b.w - E || b.y >= a.y + a.h - E || a.y >= b.y + b.h - E) continue;
+    if (inside(a, b) || inside(b, a)) continue; out.push(a.id + ' × ' + b.id); }
+  return out;
 };
 const boundsLint = (from, R) => {
   for (let i = from; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer) continue; if (h.x < R.x - 0.5 || h.y < R.y - 0.5 || h.x + h.w > R.x + R.w + 0.5 || h.y + h.h > R.y + R.h + 0.5) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: R.x + R.w }); }
@@ -293,10 +362,11 @@ LO.startMode = () => {
 // ======================================================================= the frame
 let booted = false;
 LO.frame = () => {
-  if (!booted) { booted = true; if (LO.startMode()) U.lo.on = 1; }
+  if (!booted) { booted = true; if (LO.startMode()) U.lo.on = 1; if (typeof location !== 'undefined' && /[?&]half=1(&|$)/.test(location.search || '')) U.lo.half = 1; }
   const on = !!U.lo.on;
   G.setMode(on ? 'lores' : 'hires');
   if (!on) return false;
+  layout();
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
   if (!M.song) { G.text(8, 20, 'STARTING…', 'white', 'title'); return true; }
