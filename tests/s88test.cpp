@@ -381,7 +381,7 @@ int main() {
 
     // the parameters: 16 slots x 11 + MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, 16 slots x 4 EQ
     {
-        bool ok = numParams == 249;
+        bool ok = numParams == 129;
         Json j = parsed(song);
         char id[32], nm[32];
         for (int i = 0; i < numParams && ok; ++i) {
@@ -397,7 +397,7 @@ int main() {
         }
         paramInfo(5, id, nm);
         std::printf("     %d host parameters; #5 is %s \"%s\"\n", numParams, id, nm);
-        check(ok, "249 host parameters round-trip through the song and its JSON by id");
+        check(ok, "129 host parameters round-trip through the song and its JSON by id");
     }
 
     // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
@@ -680,7 +680,7 @@ int main() {
         for (int b = 0; b < 100; ++b) r.block(e);
     }
 
-    // more tracks: a song of 12, MIDI channel 12 plays track 12
+    // eight tracks at most (section 22): a song of 12 loads folded into 8, and MIDI channel 8 plays track 8
     {
         Json j = parsed(song);
         Json& tracks = *j.find("tracks");
@@ -696,17 +696,16 @@ int main() {
         r.reset();
         for (int b = 0; b < 300; ++b) r.block(e);
         const Status st = e.status();
-        MidiEvent on { 0, 0x9B, 60, 100 }, off { 0, 0x8B, 60, 0 };
+        MidiEvent on { 0, 0x97, 60, 100 }, off { 0, 0x87, 60, 0 };
         e.follow = false;
         r.block(e, &on, 1);
-        const int poolAfter = e.status().pool[11];
+        const int poolAfter = e.status().pool[7];
         r.block(e, &off, 1);
         e.follow = true;
-        bool parsedOk = songFromJson(j).nTracks == 12;
-        for (int t = 0; t < 12; ++t) std::printf(" %.3f", r.trackPeak[t]);
-        std::printf("\n     12 tracks: parsed %d, status %d, track 11 peak %.4f, pool on ch 12 %d\n", songFromJson(j).nTracks, st.nTracks, r.trackPeak[11], poolAfter);
-        check(parsedOk && st.nTracks == 12 && r.trackPeak[11] > 1e-3 && poolAfter > 0, "a song of 12 tracks plays all of them, MIDI channel 12 to track 12");
-        check(parsed(studio.statusJson(false))["meters"].size() == 13, "status: a meter per track, then the master");
+        const Song folded = songFromJson(j);
+        std::printf("     12 tracks: parsed %d, status %d, pool on ch 8 %d\n", folded.nTracks, st.nTracks, poolAfter);
+        check(folded.nTracks == 8 && st.nTracks == 8 && poolAfter > 0, "a song of 12 tracks loads as 8 (folded), MIDI channel 8 to track 8");
+        check(parsed(studio.statusJson(false))["meters"].size() == 9, "status: a meter per track, then the master");
         studio.command({ Command::Stop });
         for (int b = 0; b < 100; ++b) r.block(e);
         studio.setSong(song);
@@ -793,7 +792,7 @@ int main() {
     {
         bool ok = false;
         const Json j = Json::parse(studio.songJson(true), &ok);
-        check(ok && j["tracks"].size() == 11 && j["name"].str() == "RIVER", "song JSON round-trips");
+        check(ok && j["tracks"].size() == 8 && j["name"].str() == "RIVER", "song JSON round-trips");
     }
 
     std::printf("%s\n", failures ? "STELLATE 88 TEST FAILED" : "STELLATE 88 TEST PASSED");

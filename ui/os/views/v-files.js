@@ -25,7 +25,8 @@ const INITS = () => {
   const s = M.song, t = U.track, tr = V.tr(), T = ['tracks', t];
   return [
     ['SONG', 'newdoc', 'Everything: an empty song', () => { V.setSong(V.INIT.song()); }],
-    ['TRACK', 'mPOLY', 'This track: an INIT sound, one empty pattern, no mangles', () => { const n = V.INIT.track(t); n.name = tr.name; n.midiCh = tr.midiCh; return s.scenes.map((sc, k) => sc.pats && sc.pats[t] > 0 ? O.set(['scenes', k, 'pats', t], 0) : null).filter(Boolean).concat([O.set(T, n)]); }],
+    ['TRACK', 'mPOLY', 'This track: an INIT sound, one empty pattern, no mangles', () => { const n = V.INIT.track(t); n.name = tr.name; n.midiCh = tr.midiCh; return (s.sections || []).map((x, k) => Array.isArray(x.pc) && x.pc[t] > 0 ? O.set(['sections', k, 'pc', t], -1) : null).filter(Boolean) // (its programs go: no section changes to one)
+      .concat(s.scenes.map((sc, k) => sc.pats && sc.pats[t] > 0 ? O.set(['scenes', k, 'pats', t], 0) : null).filter(Boolean), [O.set(T, n)]); }],
     ['PATTERN', 'pPattern', 'This pattern: no notes, the lane cleared', () => window.S88Edits.clearPattern(s, t, tr.cur)],
     ['ALL PATTERNS', 'pPattern', 'Every pattern of this track: one empty pattern', () => s.scenes.map((sc, k) => sc.pats && sc.pats[t] > 0 ? O.set(['scenes', k, 'pats', t], 0) : null).filter(Boolean).concat([O.set(T.concat('cur'), 0), O.set(T.concat('patterns'), [V.INIT.pattern('A', 16)])])],
     ['SOUND', 'pSound', 'This track\'s sound (or the selected pad)', () => tr.mode === 3 ? [O.set(T.concat('kit', U.pad), Object.assign(D.initPatch(), { name: 'PAD ' + (U.pad + 1), note: 36 + U.pad }))] : [O.set(T.concat('patch'), D.initPatch())]],
@@ -35,7 +36,7 @@ const INITS = () => {
     ['INSERT', 'link', 'This track\'s inserts off', () => V.insertOps(t, () => [])],
     ['MANGLES', 'pMangle', 'No mangles on this track', () => [O.set(T.concat('mangles'), [])]],
     ['ARRANGEMENT', 'pSong', 'The song one section: the first scene, eight bars', () => [O.set(['sections'], [{ scene: s.scenes[0].id, bars: 8 }])]],
-    ['SCENES', 'scene', 'One scene (what the tracks play now), the song one section of it', () => [O.set(['sections'], [{ scene: 's1', bars: 8 }]), O.set(['curScene'], 0), O.set(['scenes'], [{ id: 's1', name: 'SCENE 1', color: 't0', pats: s.tracks.map(t => t.cur) }])]],
+    ['SCENES', 'scene', 'One scene (what the tracks play now), the song one section of it', () => [O.set(['sections'], [{ scene: 's1', bars: 8 }]), O.set(['curScene'], 0), O.set(['scenes'], [{ id: 's1', name: 'LOOP', color: 't0', pats: s.tracks.map(t => t.cur) }])]],
     ['MIX', 'pMix', 'Every level 80, centred, no sends', () => s.tracks.flatMap((q, i) => [O.set(['tracks', i, 'level'], 80), O.set(['tracks', i, 'pan'], 0), O.set(['tracks', i, 'sends'], [0, 0, 0])])],
     ['TABLES', 'pTable', 'No drawn wavetables', () => [O.set(['tables'], [])]],
   ];

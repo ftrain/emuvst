@@ -1,5 +1,6 @@
 // SMART MIX: each track's loudness and dynamics estimated from the model, no audio made (SmartMix.h).
 #include "SmartMix.h"
+#include "Dests.h"
 #include "Eq.h"
 #include "Mangles.h"
 #include "Mix.h"
@@ -279,7 +280,7 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
     if (toneFc > 0 && tw > 0) v.tone = tp / tw;
     return v;
 }
-// what the arbiter adds after the inserts (Mix.cpp): the preset's trim and the drive/resonance compensation; a kit's
+// what the trim adds after the inserts (Mix.cpp): the preset's trim and the drive/resonance compensation; a kit's
 // pads' mean
 double trackGainDb(const Track& tr, bool comp) {
     if (tr.mode != MODE_DRUMS) return tr.patch.gain + (comp ? loudnessCompDb(tr.patch.filter, tr.patch.drive, tr.patch.res) : 0);
@@ -287,7 +288,7 @@ double trackGainDb(const Track& tr, bool comp) {
     for (const Patch& P : tr.kit) d += P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0);
     return d / double(std::max<size_t>(1, tr.kit.size()));
 }
-// the voice as the track's inserts hear it: without what the arbiter adds after them
+// the voice as the track's inserts hear it: without what the trim adds after them
 double preInsertDb(const Patch& P, bool comp) { return -(P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0)); }
 // a saturating stage (DRIVE, CRUSHER) on a beat's mean square ms: its gain g2 (power) under its ceiling top (the mean
 // square of a square wave at the clip), the signal's crest (power) meeting it first
@@ -433,6 +434,17 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     }
                 }
             }
+            // a drum track's pads that do not play here (Sequencer.cpp): muted live, dropped by the scene, or by a PAD n MUTE
+            // lane at the step (a lane's -1 holds the value before it); they neither sound nor choke
+            const int padOff = drums ? livePadMask(tr) | s.scenes[size_t(x.scene)].padMute[t] : 0;
+            const LaneDef* padL[8] = {};
+            if (drums) for (const LaneDef& l : pat.lanes) if (l.on && l.dst == LD_DEST && l.dest >= padMuteDest(0) && l.dest <= padMuteDest(7)) padL[l.dest - padMuteDest(0)] = &l;
+            const int plen = std::max(1, pat.len), barK = std::max(1, int(std::lround(16 / DIV_STEPS[std::clamp(tr.div, 0, 4)])));
+            auto padLaneMuted = [&](int pad, long k) {
+                if (!padL[pad]) return false;
+                for (long j = k; j >= 0 && j > k - 2L * plen - 1; --j) { const int v = laneValue(*padL[pad], int(j % plen), int(j / plen), plen); if (v >= 0) return v >= 64; }
+                return false;
+            };
             for (int rep = 0; rep * bars < x.bars; ++rep) {
                 const double t0 = x.at + double(rep) * span;
                 // MONO: a note ends where the next begins
@@ -441,6 +453,10 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     if (n["c"].integer(0) == 4) continue; // a FILL step (no fill held)
                     const double st = t0 + (double(n["s"].integer(0)) + double(n["o"].num(0)) / 100) * stepSec;
                     if (st >= x.at + double(x.bars) * 4 * B) continue;
+                    if (drums) {
+                        const int pad = int(((n["n"].integer(0) % 8) + 8) % 8);
+                        if ((padOff >> pad) & 1 || padLaneMuted(pad, long(n["s"].integer(0)) + long(rep) * bars * barK)) continue;
+                    }
                     const int local = int(n["s"].integer(0)) % std::max(1, pat.len);
                     const int cl = cutL ? laneValue(*cutL, local, rep, pat.len) : -1, ll = lvlL ? laneValue(*lvlL, local, rep, pat.len) : -1;
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);
@@ -512,7 +528,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         }
         for (float& x : te.bins) x = float(x * fromDb10(ctxDb) / B);
         // the inserts, in order, beat by beat, on the track as the voices leave it (Process.cpp: the inserts, then the
-        // arbiter's trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
+        // trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
         // ceilings are in a channel's mean square: + 0.691 dB, half of it a channel (L = R)
         const double crestDb = drums ? c.crestK : c.crestP;
         const double toMs = fromDb10(0.691) / 2;
@@ -550,7 +566,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
             }
         }
-        // the arbiter's trim and compensation, the LEVEL lanes (time-weighted), the strip
+        // the trim and compensation, the LEVEL lanes (time-weighted), the strip
         const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb);
         double before = 0, after = 0;
         for (size_t b = 0; b < nb; ++b) {

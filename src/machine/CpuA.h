@@ -7,6 +7,7 @@
 #include "Io88.h"
 #include "Scheduler.h"
 #include <deque>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -43,6 +44,13 @@ public:
     double lastFrameMs = 0, worstFrameMs = 0; // how long DMAOS took to draw
     uint64_t framesDrawn = 0;
     bool verbose = true;
+    // the start-up screen (spec 13.8): the machine's own log of its devices (JSON) and how many lines it has; the
+    // screen's mode the host asks for ("off" in a headless run unless --boot; "" for the setting's); what boot() loaded
+    std::function<std::string()> machineLog;
+    std::function<int()> machineLogVersion;
+    std::string bootMode;
+    int bootFiles = 0;
+    size_t bootBytes = 0;
 
     // for the natives
     Vdp88& vdp;
@@ -53,7 +61,7 @@ public:
     void report(int level, const std::string& msg);
 
 private:
-    bool load(const std::string& path, const std::string& name);
+    bool load(const std::string& path, const std::string& name); // (counts bootFiles and bootBytes)
     double callHost(const char* fn, int argc, void* argv); // -> a number result (NaN otherwise)
     void checkException();
     JSRuntime* rt = nullptr;

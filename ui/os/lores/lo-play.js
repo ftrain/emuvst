@@ -1,7 +1,7 @@
 // STELLATE 88: LO-RES PLAY (spec 13.6; 14.3's PERFORM, a track at a time). Three views. BARS: the track large (its
 // colour, its name, what it plays), the one before and the next a tap or a swipe away, MUTE and SOLO; its patterns as
 // chips (a tap queues one for the next bar); three bars of a SET played as PERFORM plays them (perform.gesture:
-// smoothed, written into the pattern as a lane with RECORD GESTURES on). REMIX: the thirteen pads and how they run.
+// smoothed, written into the pattern as a lane with RECORD GESTURES on), or on a drum track its pads (PADS: mute, solo). REMIX: the thirteen pads and how they run.
 // MOVES: how a move of a bar is timed (RECORD, ONCE, LOOP, PING-PONG, SMOOTH, LATCH or HOLD), the recorded lanes to
 // clear, the master's bars. Defines V.lo's track header (MIX and NOTES have it too) and its PERFORM bar.
 (function () {
@@ -97,12 +97,28 @@ function bars(r) {
   LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'REMIX pads' });
   LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'Move timing, recorded lanes, the master' });
   LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
-  const set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
+  let set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
+  if (!LO.setOk(set)) set = 0; // (PADS on a track that is not a drum track: the first)
+  if (!LO.setOk(next)) next = 0;
   LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'Now ' + LO.SETS[set][2].toLowerCase() + '. Tap for ' + LO.SETS[next][0] });
+  if (LO.SETS[set][0] === 'PADS') { pads(x, y2 + 28, w, r.y + r.h - y2 - 29); return; }
   // the bars, large (a drum track has no filter of its own: the ones it has)
   const keys = LO.SETS[set][1].filter(k => V.perfCtl(t, k)), y3 = y2 + 28, bh = 26;
   keys.forEach((k, j) => LO.perfBar('lo.' + k + '.' + t, t, k, x, y3 + j * (bh + 1), w, bh, { label: (V.PERF.find(P => P.k === k) || {}).name }));
   if (!keys.length) K.label('lo.nobars', x + 4, y3 + 13, w - 8, tr.name + ' has none of these: tap ' + LO.SETS[set][0] + ' for others', 'g5', 'small');
+}
+
+// a drum track's pads (the SET PADS): two rows of four, a tap on one mutes it (dimmed while it is silent), S solos it
+function pads(x, y, w, h) {
+  const t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8], cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), rh = Math.floor((h - 2) / 2), sw = 28;
+  for (let k = 0; k < 8; ++k) {
+    const c = cs[k & 3], y0 = y + (k >> 2) * (rh + 2), off = V.padOff(tr, k), muted = V.padBit(tr, 'padMute', k), solo = V.padBit(tr, 'padSolo', k), bw = c[1] - sw - 2;
+    LO.btn('lo.pm.' + k, c[0], y0, bw, rh, { cmd: 'pad.mute', args: { t, pad: k }, label: '', icon: null, on: false, face: off ? 'g8' : null });
+    if (!off) G.fill(c[0] + 3, y0 + rh - 6, bw - 6, 3, col);
+    if (muted) G.icon('mute', c[0] + bw - 15, y0 + 3, 'g4');
+    K.elide('lo.pm.n' + k, c[0] + 4, y0 + rh / 2 - 2, bw - (muted ? 20 : 8), V.padShort(tr, k), off ? 'g6' : 'ink', 'small');
+    LO.btn('lo.ps.' + k, c[0] + bw + 2, y0, sw, rh, { cmd: 'pad.solo', args: { t, pad: k }, label: '', col: 'amber', ink: 'ink', on: solo });
+  }
 }
 
 // ======================================================================= REMIX
@@ -145,7 +161,7 @@ function moves(r, p) {
 
 LO.add({ key: 'play', name: 'PLAY', icon: 'pPerform', tab: 'play', hi: 'arrange',
   covers: ['lo.track', 'track.mute', 'track.solo', 'track.select', 'track.add', 'track.addPreset', 'pattern.queue', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'cell.newNotes'],
-  views: [{ key: 'bars', name: 'BARS', covers: ['lo.set', 'perform.gesture', 'perform.record'] }, { key: 'remix', name: 'REMIX', covers: ['remix.*'] },
+  views: [{ key: 'bars', name: 'BARS', covers: ['lo.set', 'perform.gesture', 'perform.record', 'pad.mute', 'pad.solo'] }, { key: 'remix', name: 'REMIX', covers: ['remix.*'] },
     { key: 'moves', name: 'MOVES', covers: ['perform.play', 'perform.stop', 'perform.smooth', 'perform.hold', 'perform.clearLane', 'perform.clearTrack', 'perform.master'] }],
   draw(r, p) { const v = LO.viewOf('play'); if (v === 'remix') remix(r, p); else if (v === 'moves') moves(r, p); else bars(r, p); } });
 })();

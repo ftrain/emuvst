@@ -23,7 +23,9 @@ const opList = (op, key) => {
   return null;
 };
 LO.opts['op.value'] = a => (opList(V.patch().ops[a.k], a.key) || []).slice();
-const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES };
+const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
+LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
+LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
 LO.opts['patch.value'] = a => (PLIST[a.key] ? PLIST[a.key]() : []).slice();
 LO.opts['op.table'] = () => D.tableSets(M.song).map(s => s.name);
 LO.gets['op.table'] = a => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (V.patch().ops[a.k] || {}).table));
@@ -49,6 +51,7 @@ function main(r, p) {
   const rows = [
     { field: 'sound.name', max: 14 },
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'KEEP', 'save')] },
+    { row: [B('lo.sheet', { kind: 'programs' }, 'PROGRAMS ' + ((tr.programs || []).length + 1), 'pSound')] },
     { head: tr.name + ' · TRACK KIND' },
     { row: [0, 1, 2].map(v => B('track.mode', { v }, null, null, { col: 'amber', ink: 'ink' })) },
   ];
@@ -100,7 +103,11 @@ function operator(r, p) {
   }
   LO.form('lo.op', b, rows.map(wide));
 }
-LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
+// the track's programs (section 22): keep this sound as one, bring one to the front to edit it, remove one
+LO.SHEETS.programs = () => { const tr = V.tr();
+  return { title: tr.name + ' PROGRAMS', items: [{ label: 'KEEP AS A PROGRAM', icon: 'plus', cmd: 'program.keep', args: {} }].concat(...(tr.programs || []).map((g, i) => [
+    { label: 'EDIT ' + (i + 1) + ' ' + g.name, icon: 'pSound', cmd: 'program.edit', args: { p: i + 1 } }, { label: 'REMOVE ' + (i + 1) + ' ' + g.name, icon: 'trash', cmd: 'program.remove', args: { p: i + 1 } }])) }; };
+LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + ' SLOTS' : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
 LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.patch().ops[sh.k] || {};
   D.sampleCats().forEach(cat => { const l = gs.filter(g => g.cat === cat); if (!l.length) return; items.push({ head: cat }); l.forEach(g => items.push({ label: g.group, hint: g.zones > 1 ? g.zones + ' ZONES' : '', cmd: 'op.sample', args: { k: sh.k, group: g.group }, on: D.sampleLabel(op) === g.group })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A SAMPLE', items }; };
@@ -126,14 +133,14 @@ function voice(r, p) {
     { head: 'GLIDE AND ACCENT' }, pRow('glide'), pRow('glideMode', 'GLIDE WHEN'), pRow('accent'),
     { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
     { head: 'THE VOICE' }, pRow('level'), pRow('width'), pRow('panMode', 'SPREAD'), drum ? pRow('choke') : pRow('age'), pRow('slop', 'VOICE CARDS'),
-    { head: 'THE DAC' }, pRow('bits'), pRow('rate'),
+    { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'machine.dac', label: 'DAC' },
   ]);
 }
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
-  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet'] },
+  views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card'] },
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value'] }],
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] }],
   draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else main(r, p); } });
 })();

@@ -17,7 +17,10 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 12000);
+  // (the sweep's budget and its tries a command are caps: a walk that reaches every command stops there, so they cost
+  // nothing then; any change to a screen moves the seeded walk, and at 12000 and 3 tries it ended a few short)
+  const SWEEP_TRIES = +(process.env.SWEEP_TRIES || 8);
+  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 20000);
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
   // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)
@@ -40,7 +43,7 @@ module.exports = (H, assert) => {
     if (Doc.errors.length) bad.push('the kernel refused an op: ' + Doc.errors.slice(0, 2).join(' | '));
     const v = S.validate(M.song); if (v.length) bad.push('the song is not valid: ' + v.slice(0, 4).join('; '));
     if (!Doc.shadowEquals()) bad.push('the song changed in place, outside ops: ' + O.diff(Doc._shadow ? Doc._shadow() : {}, M.song).slice(0, 3).map(O.describe).join('; '));
-    if (M.flush) M.flush(); await H.tick(1);
+    if (M.flush) M.flush(); await H.tick(1); if (M.flush) M.flush(); // (again: an async open, a fetch, may land during the tick)
     const sent = H.calls.filter(c => c[0] === 'setSong').pop();
     if (sent) { try { const s = JSON.parse(sent[1]); if (!s.tracks || s.tracks.length !== M.song.tracks.length) bad.push('the engine has another song'); } catch (e) { bad.push('the engine could not read the song: ' + e.message); } }
     if (Doc.canUndo()) { const j = JSON.stringify(M.song); V.undo(); V.redo(); if (JSON.stringify(M.song) !== j) bad.push('undo then redo is not the identity (' + step + ')'); }
@@ -177,7 +180,7 @@ module.exports = (H, assert) => {
     return out;
   }
   // modes: a command that turns on a tool or chooses things, and what a finger can then do (a gesture on the notes ...)
-  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.view': ['band.pan', 'band.zoom', 'band.pathStar'], 'band.tool': ['band.pathStar', 'band.buildPath', 'band.pan'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
+  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.journeyAdd': ['band.journeyDrop', 'band.journeyClear', 'band.buildJourney'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
     'lane.tool': ['lane.line', 'lane.set'], 'sel.all': ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.none'],
     'sub.add': ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.delVar', 'sub.moveVar', 'sub.rep', 'sub.dissolve'], 'lane.add': ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], 'mangle.add': ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'] };
   // a point on the control that is the control (not one drawn over it)
@@ -209,7 +212,7 @@ module.exports = (H, assert) => {
       if (!hs.length) continue;
       // the sweep: one command at a time, in order, and only it (what leads to it, what it needs) counts as new
       // (a command a page says is reached by a path of others, LO.add's paths: those first, in order, each until it runs)
-      if (sweep && (!goalT || C.reached.has(goalT) || total > 220 || !queue.length)) { const u = unreached().sort(), lo = Math.min(...u.map(id => tried.get(id) || 0)); goalT = u.find(id => (tried.get(id) || 0) === lo && lo < 3) || null; total = 0; stuck = 0; if (goalT) { tried.set(goalT, (tried.get(goalT) || 0) + 1); queue = (LO.pathOf(goalT) || []).map(x => x.slice()).concat([[goalT, {}]]); } else queue = []; } // (each command left once, then again: the least tried first)
+      if (sweep && (!goalT || C.reached.has(goalT) || total > 220 || !queue.length)) { const u = unreached().sort(), lo = Math.min(...u.map(id => tried.get(id) || 0)); goalT = u.find(id => (tried.get(id) || 0) === lo && lo < SWEEP_TRIES) || null; total = 0; stuck = 0; if (goalT) { tried.set(goalT, (tried.get(goalT) || 0) + 1); queue = (LO.pathOf(goalT) || []).map(x => x.slice()).concat([[goalT, {}]]); } else queue = []; } // (each command left once, then again: the least tried first)
       if (sweep && queue.length && (stuck > 80 && queue.length > 1)) { queue.shift(); stuck = 0; }
       if (sweep) { target = queue.length ? queue[0][0] : null; total++; }
       const qa = sweep && queue.length ? queue[0][1] : {};
@@ -228,7 +231,7 @@ module.exports = (H, assert) => {
         if (target) {
           stuck++;
           const need = (() => { try { const c = C.get(target), n = c.needs && c.needs(C.ctx()); if (!n) return null; if (/^go\./.test(n[0])) return { page: LO.pageFor(n[0].slice(3)) }; return routes.has(n[0]) && C.when(n[0], n[1]) ? { id: n[0] } : null; } catch (e) { return null; } })(); // (what it needs first, where that lives)
-          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), isHere = q => { const pq = q.page && LO.page(q.page); if (!pq) return false; const on = pq.tab === 'more' ? U.lo.tab === 'more' && U.lo.card === q.page : U.lo.tab === q.page; return on && (!q.view || LO.viewOf(q.page) === q.view); }, here = rs.find(isHere), rt = here && stuck % 40 < 30 ? here : rs[stuck % rs.length], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
+          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), rt = rs[Math.floor(stuck / 20) % rs.length] /* (a while at each place it lives: one route a step, and a command that lives in three views is never arrived at) */, p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
           const steps2 = rt.page ? LO.navTo(rt.page, rt.view) : [];
           const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card : id === 'lo.view' ? LO.viewOf(a.page) === a.v : false;
           const next = steps2.find(([id, a]) => !at(id, a));
@@ -240,8 +243,6 @@ module.exports = (H, assert) => {
           if (!pick && there && nearOk.length && r() < 0.7) pick = nearOk[Math.floor(r() * nearOk.length)];
           if (!pick && top && (!there || r() < 0.3)) pick = hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$/.test(h.id)) || null;
           if (!pick && U.lo.sheet && !there) pick = hs.find(h => h.id === 'lo.sh.x') || null;
-          // (a view for another kind of track, STEPS on a drum track: the track first, or the views sheet opens and closes forever)
-          if (!pick && next && next[0] === 'lo.view' && !U.lo.sheet && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk') || null;
           if (!pick && next) pick = (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || find(steps2[0][0], steps2[0][1]) || null;
           if (!pick && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk') || null;
           if (!pick && there) { // below the fold, or one tap away: scroll, or anything on the page

@@ -112,6 +112,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
             if (o.has("follow")) eng->follow = o["follow"].num() != 0;
             if (o.has("syncToHost")) eng->syncToHost = o["syncToHost"].num() != 0;
             if (o.has("selected")) eng->selected = std::clamp(o["selected"].integer(0), 0, numTracks - 1);
+
         }
         Json r = Json::object();
         r.set("follow", eng->follow.load());
@@ -123,9 +124,11 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         r.set("quant", quant);
         r.set("songVersion", 3); // the song versions the engine reads (3: scenes, sections, progs, pattern mangles and lanes)
         r.set("maxTracks", numTracks);
+
         r.set("sampleRate", eng->sampleRate());
         return r;
     }
+    if (cmd == "budget") return budgetJson(); // section 22: the pool, the costs, ROM and RAM
     if (cmd == "startResample") return startResample(I(0, -1), I(1, 2));
     if (cmd == "finishResample") { finishResample(); return true; }
     if (cmd == "grabTape") return grabTape(D(0, 4), D(1, 4));

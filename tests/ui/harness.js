@@ -12,7 +12,7 @@ function boot(opts = {}) {
     silk: FM.load(path.join(R, 'fonts/Silkscreen-Regular.ttf')),
     pix: FM.load(path.join(R, 'fonts/PixelifySans.ttf')),
   };
-  const handlers = {}, winH = {}, errors = [], calls = [], listeners = {};
+  const handlers = {}, winH = {}, errors = [], calls = [], listeners = {}, songsSent = [];
   const texts = []; // every fillText this frame: {s, x, y, font}
   let curFont = '';
   const mkctx = () => new Proxy({}, {
@@ -86,6 +86,9 @@ function boot(opts = {}) {
   };
   const reply = (cmd, args) => {
     calls.push([cmd, ...args]);
+    // (a long walk sends the song tens of thousands of times: only the last few songs sent are kept whole, or the heap
+    // fills; the tests read the last one)
+    if (cmd === 'setSong') { const k = calls.length - 1; songsSent.push(k); if (songsSent.length > 20) { const old = songsSent.shift(); if (calls[old] && calls[old][0] === 'setSong') calls[old] = ['setSong', '(dropped)']; } }
     if (H.replyOverride) { const v = H.replyOverride(cmd, args); if (v !== undefined) return v; }
     switch (cmd) {
       case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true };
@@ -117,6 +120,8 @@ function boot(opts = {}) {
   };
   const T = { playing: false };
   global.window = global;
+  // the start-up screen (ui/os/boot.js) is off for the tests, as a headless run has it; tests/ui/boot.js turns it on
+  global.S88BootMode = opts.bootMode || 'off';
   global.addEventListener = (n, f) => { const prev = winH[n]; winH[n] = prev ? e => { prev(e); f(e); } : f; }; // every listener, as a browser would
   global.devicePixelRatio = 1;
   global.__JUCE__ = { backend: { addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, emitEvent: (n, d) => {
@@ -132,7 +137,7 @@ function boot(opts = {}) {
   const status = () => JSON.stringify(Object.assign({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
     transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: !!T.rec, mode: T.mode || 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), playPass: Array(8).fill(T.playing ? Math.floor(step / 16) : 0), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
     tablePos: Array.from({ length: 8 }, (_, t) => [(step * 3) % 128, (step * 5 + 40) % 128, (step * 7 + 90) % 128]),
-    mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]), gr: Array.from({ length: 8 }, (_, t) => t === 1 ? 2.5 : 0), duck: Array.from({ length: 8 }, (_, t) => t === 1 ? 'SUB' : t === 2 ? 'PRESENCE' : null),
+    mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]),
       role: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'DRUMS', 'LEAD', 'VOICE', 'KEYS'], comp: Array(8).fill(0.4), lufsM: -10.2, lufsS: -11.4, lufsI: -12.1, truePeak: -1.2, limiter: 0.8, glue: [0.5, 1.2, 0.3], tape: -20, latency: 63 },
     speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 }, H.statusPatch || {}));
   // ---------------------------------------------------------------- load the screen as index.html does

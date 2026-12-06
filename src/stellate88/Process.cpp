@@ -8,14 +8,21 @@
 
 namespace s88 {
 
+int Engine::screenNote(int t, int n) const {
+    if (cur == nullptr || t < 0 || t >= cur->song.nTracks) return n;
+    return cur->song.tracks[size_t(t)].mode == MODE_DRUMS ? rtmod(n - 36, 8) : n;
+}
+
 void Engine::runCommand(const Command& c) {
     switch (c.type) {
     case Command::Play: play(); break;
     case Command::Stop: stop(); break;
     case Command::NoteOn: noteOn(c.a, c.b, c.c); break;
     case Command::NoteOff: noteOff(c.a, c.b); break;
-    case Command::LiveNoteOn: liveNoteOn(c.a, c.b, c.c); break;
-    case Command::LiveNoteOff: liveNoteOff(c.a, c.b); break;
+    // a note played on the screen (its pads, its keys) as a keyboard's MIDI note: on a drum track the pads start at C1
+    // (36), as handleMidi maps them, so a pad's note is 36 + pad (and records pad)
+    case Command::LiveNoteOn: liveNoteOn(c.a, screenNote(c.a, c.b), c.c); break;
+    case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b)); break;
     case Command::Queue: queuePattern(c.a, c.b); break;
     case Command::SetCur:
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }
@@ -103,7 +110,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     float* sl[numFx];
     float* sr2[numFx];
     for (int k = 0; k < numFx; ++k) { sl[k] = &sendBuf[size_t(k * 2 * maxBlock)]; sr2[k] = sl[k] + maxBlock; }
-    // ---- MXA-88 hook: every track's insert, then the arbiter across the tracks (Mix.cpp), then the strips
+    // ---- MXA-88 hook: every track's insert, then its trim (Mix.cpp), then the strips
     float* aL[numTracks];
     float* aR[numTracks];
     float aGain[numTracks], aDrive[numTracks], aRes[numTracks];
@@ -162,7 +169,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         aDrive[t] = rt.lane[LD_DRIVE] >= 0 ? rt.lane[LD_DRIVE] : tr.patch.drive; // a lane sets it (Synth.cpp)
         aRes[t] = rt.lane[LD_RES] >= 0 ? rt.lane[LD_RES] : tr.patch.res;
     }
-    arbiter.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix);
+    int aProg[numTracks];
+    for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
+    trim.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
     // ---- DSP-88 REMIX hook: the STUTTER parameter holds it; a track's remix comes before its strip
     {
         const bool hs = S.stutterOn >= 0.5f;
@@ -291,6 +300,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     hostWasPlaying = follow_;
 
     for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
+    if (S.machine.dac != dacMode) { dacMode = S.machine.dac; for (auto& cv : convs) cv.reset(); } // PERIOD or CLEAN: the converters start clean
     std::fill(sendBuf.begin(), sendBuf.end(), 0.f);
     for (auto& p : peaks) p = 0;
     anySolo = false;
@@ -349,7 +359,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.u, e.ut, e.lead); break;
+        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead); break;
         case ev::OFF: noteOff(e.t, e.note); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
@@ -402,9 +412,14 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     for (int i = 0; i < n; ++i) mp = std::max(mp, std::max(std::fabs(mainL[i]), std::fabs(mainR[i])));
     st.nTracks = S.nTracks;
     st.meters[numTracks] = std::max(st.meters[numTracks] * decay, mp);
+    st.slots = 0;
+    st.slotsMax = poolSize();
     for (int t = 0; t < numTracks; ++t) {
         st.meters[t] = std::max(st.meters[t] * decay, peaks[t]);
         voiceStatus(t, decay);
+        st.slots += st.pool[t];
+        st.stolen[t] = trk[size_t(t)].stolen;
+        st.prog[t] = trk[size_t(t)].prog;
         st.playStep[t] = trk[size_t(t)].playStep;
         st.playPass[t] = trk[size_t(t)].playPass;
         st.cur[t] = trk[size_t(t)].cur;

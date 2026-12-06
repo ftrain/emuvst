@@ -4,7 +4,7 @@
 // Every action is a command; every edit is ops on the selected track's sound (on a drum track, the selected pad's).
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const OPN = ['A', 'B', 'C', 'D'];
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 V.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tip: 'The track\'s sound: algorithm, operators, filter', draw });
@@ -47,7 +47,8 @@ const PF = {
   accent: ['ACCENT', 0, 100, 50, K.pct, 'Accent amount: louder, with a sharper filter envelope'], filter: ['FILTER', 0, 5, 1, null, 'Filter type'], cut: ['CUT', 0, 127, 110, null, 'Cutoff'],
   res: ['RES', 0, 100, 10, null, 'Resonance'], fenv: ['ENV', -100, 100, 0, K.signed, 'Filter envelope amount'], drive: ['DRIVE', 0, 100, 0, null, 'Drive into the filter'],
   keytrack: ['KEY', 0, 100, 30, K.pct, 'Filter key tracking'], level: ['LEVEL', 0, 100, 90, null, 'Voice level'], width: ['WIDE', 0, 100, 30, K.pct, 'Stereo width'],
-  panMode: ['PAN', 0, 3, 0, null, 'How voices spread across the stereo field'], bits: ['BITS', 8, 16, 16, null, 'DAC bit depth, 8 to 16'], rate: ['RATE', 0, 3, 0, null, 'DAC sample rate'],
+  panMode: ['PAN', 0, 3, 0, null, 'How voices spread across the stereo field'], bits: ['BITS', 8, 16, 16, null, 'The voice\'s word, 8 to 16 bits. Fewer bits, more grit'], rate: ['RATE', 0, 3, 0, null, 'The voice\'s own clock. Lower rates sound like a sample pitched down'],
+  law: ['LAW', 0, 1, 0, null, 'COMPAND keeps quiet tails clean at low BITS, as the old 8 bit samplers did'],
   choke: ['CHOKE', 0, 4, 0, null, 'Pads in the same choke group cut each other off'], age: ['AGE', 0, 100, 0, null, 'Drift, wobble and noise'],
   slop: ['CARDS', 0, 100, 15, null, 'How much each voice differs from the others. 0 is exact'],
 };
@@ -73,6 +74,16 @@ C.defs('sound', [
   { id: 'menu.padSound', label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', when: c => c.drum, tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
+  // programs (section 22): the track's other sounds, for a section to switch to
+  { id: 'menu.programs', label: 'PROGRAMS', icon: 'pSound', tip: 'The sounds this track can switch to at a section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'program.keep', label: 'KEEP AS A PROGRAM', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Keep this sound as a program, then change it: a section can switch back',
+    gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
+  { id: 'program.edit', label: (c, a) => 'EDIT ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Bring this program to the front to edit it: the song still plays the same',
+    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.editProgram(c.s, c.t, a.p) },
+  { id: 'program.remove', label: (c, a) => 'REMOVE ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Remove this program: the sections that chose it keep the sound before',
+    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
   { id: 'sound.keep', label: 'KEEP', short: 'KEEP', icon: 'save', tip: 'Keep this sound as a user preset', prompt: { title: 'KEEP SOUND', text: 'A name for the preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'KEPT ' + rnd(r, 99) }),
     run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { K.say('Kept ' + a.value); return null; }) },
   { id: 'track.mode', label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3][a.v] || (a.v === 1 && c.tr.mode === 2),
@@ -84,7 +95,7 @@ C.defs('sound', [
   { id: 'pop.close', label: 'CLOSE', icon: 'del', when: () => !!U.pop, tip: 'Close', gen: () => ({}), run: () => { U.pop = null; } },
   { id: 'sound.algo', label: 'ALGORITHM', icon: 'pSound', when: (c, a) => a.value >= 0 && a.value < 12, tip: (c, a) => (a.value + 1) + ' ' + (D.ALGOS[a.value] || {}).name + ': ' + (D.ALGO_TIP[a.value] || ''), gen: (c, r) => ({ value: rnd(r, 12) }),
     run: (c, a) => { U.pop = null; return patchOf(c).algo === a.value ? [] : [O.set(PP(c).concat('algo'), a.value)]; } },
-  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => D.OPTYPE_TIP[a.type] || a.type, gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
+  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => (D.OPTYPE_TIP[a.type] || a.type) + ((M.OP_COST || {})[a.type] ? ' (' + M.OP_COST[a.type] + (a.type === 'VOICE' ? ' slots a singer)' : M.OP_COST[a.type] === 1 ? ' slot a note)' : ' slots a note)') : ''), gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
     run: (c, a) => { U.op = a.k; U.pop = null; const op = opOf(c, a.k); return op.type === a.type ? [] : [O.set(PP(c).concat('ops', a.k), withKind(op, a.type))]; } },
   { id: 'op.select', label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => [O.set(PP(c).concat('ops', a.k), withKind(D.initOp(), opOf(c, a.k).type || 'OFF'))] },
@@ -95,6 +106,10 @@ C.defs('sound', [
   { id: 'env.value', label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || !!opOf(c, a.k)), tip: (c, a) => f(ENVF, a.key)[5],
     value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
     gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  { id: 'machine.dac', label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
+    tip: 'The converter for every track. PERIOD is the chip\'s own, CLEAN is spotless',
+    value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
+    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 2)] }) },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
@@ -118,13 +133,16 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
+  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'PROGRAMS ' + (tr.programs.length + 1) : 'PROGRAMS', font: 'small', menuW: 230,
+    items: () => [{ cmd: 'program.keep' }].concat((tr.programs || []).length ? [{ sep: true, label: 'PROGRAMS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
+
   [0, 1, 2].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 78, hy, 76, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' }));
   let y = c.y;
   if (drum) { // the pads, and the selected pad's sound (drum sounds only)
     const cs = K.cols(c.x + 6, c.w - 12, Array(8).fill('1fr').concat([116]), 4);
     cs.slice(0, 8).forEach(([x, w], i) => {
       const id = 'snd.pad' + i, on = U.pad === i;
-      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', on, col: G.TRACK[U.track % 8], ink: 'ink' });
+      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', icon: null, on, col: G.TRACK[U.track % 8], ink: 'ink' }); // (its name is the label: no icon under it)
       K.elide(id + '.n', x + 4, y + 10, w - 8, (i + 1) + ' ' + (tr.kit[i] ? tr.kit[i].name : ''), 'ink', 'small'); // a pad's name is data: shortened to fit
     });
     const [px, pw] = cs[8];
@@ -143,8 +161,10 @@ function draw(r) {
     K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
   });
   y += th + 4;
-  // the current one's name
-  K.label('snd.algn', sx0, y + 7, sw0, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  // the current one's name; and what a note of this sound takes from the pool (section 22)
+  const cost = V.patchCost ? V.patchCost(pt) : 0, hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE', hw = Math.ceil(G.tw(hd, 'small')) + 4;
+  K.label('snd.algn', sx0, y + 7, sw0 - hw - 8, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
@@ -159,6 +179,8 @@ function draw(r) {
         K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, tyy - 1, 70, 60, 'amber', 2);
         G.icon('T_' + ty, tx + 18, tyy + 5, 'ink', null, 32);
         K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, 'ink', 'small', 'center');
+        const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)
+        if (cost) K.label('op' + k + '.tyc' + i, tx + 44, tyy + 9, 20, String(cost), 'g4', 'small', 'right');
         K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: 'finger', cmd: 'op.kind', tip: C.tipOf('op.kind', { k, type: ty }), click: () => C.exec('op.kind', { k, type: ty }) });
       });
     });
@@ -345,6 +367,8 @@ function voice(tr, pt, x, y, w, h, drum) {
   Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
+  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
+  K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('machine.dac'), { lw: 50, opts: D.DAC_MODES.map(n => ({ label: n, tip: n === 'PERIOD' ? 'The chip\'s own converter, a little warm and grainy' : 'A spotless output card' })) }));
 }
 V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

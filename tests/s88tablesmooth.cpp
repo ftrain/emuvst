@@ -53,7 +53,7 @@ std::string songJson(const Case& c, float pos, const std::string& opExtra, const
            "\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"slop\":0,\"width\":0,\"ops\":[" + opJson(c, pos, opExtra) + "],\"mod\":" + mods + ",\"lfo\":" + lfo + "},"
            "\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[],\"lanes\":" + lanes + "}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":8}],"
            "\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
-           "\"mix\":{\"arbiter\":0,\"gain\":0,\"monoBass\":0,\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0}}";
+           "\"mix\":{\"gain\":0,\"monoBass\":0,\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0},\"machine\":{\"dac\":\"CLEAN\"}}"; // (CLEAN: the voice, not the converter)
 }
 
 std::string tj, tw;
@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
         bool same2 = true;
         double tSong = 0, tValues = 0;
         int n = 0;
-        for (const char* f : { "river.json", "band-acid-house.json", "star-path.json" }) {
+        for (const char* f : { "river.json", "band-acid-house.json", "trance-gate.json" }) {
             const std::string text = readFile(ui + "/songs/" + f);
             bool ok = false;
             Json doc = Json::parse(text, &ok);

@@ -5,6 +5,7 @@
 // window.S88Schema (and module.exports in node: build(M) from model.js).
 (function (root) {
 'use strict';
+const NM = () => root.S88Names || require('./names.js'); // (what a new scene is called: names.js)
 function build(M) {
   const S = {};
   // ===================================================================== the builders
@@ -41,7 +42,7 @@ function build(M) {
   S.patch = obj({
     name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 6, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
     keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
-    width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0), slop: num(0, 100, 15),
+    width: num(0, 100, 30), bits: int(8, 16, 16), rate: int(0, 3, 0), law: int(0, 1, 0), crush: num(0, 100, 0), age: num(0, 127, 0), level: num(0, 127, 90), note: int(0, 127, 60), choke: int(0, 16, 0), slop: num(0, 100, 15),
     gain: num(-24, 24, 0), // MXA-88: the preset's loudness trim in dB (the leveller's), applied per track
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 16),
@@ -69,9 +70,11 @@ function build(M) {
   // kernel refused the band's build and BUILD did nothing: the flake 'built: undefined')
   S.track = obj({
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
-    level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
+    level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), padMute: int(0, 255, 0), padSolo: int(0, 255, 0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
-    role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
+    role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
+    // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
+    programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
     lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
     // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
     // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
@@ -79,7 +82,8 @@ function build(M) {
     eq: (() => { const d = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 };
       return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF) }); })(),
   }, { req: ['name', 'mode', 'patterns'] });
-  // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
+  // a track's padMute, padSolo: a DRUMS track's pads muted and soloed live (bit n: pad n; a solo plays only its pads)
+  // a scene: which pattern each track plays (-1: it rests), and the pads it drops on each drum track (padMute); a section: a scene placed in the song for some bars
   // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
   // a bass note, a length in beats
   S.QUALS = (window.S88Chords || {}).QUALS || ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
@@ -87,8 +91,9 @@ function build(M) {
   S.chord = obj({ deg: str(6, 'I'), root: str(3, ''), q: oneOf(S.QUALS, 'MAJ'), inv: int(0, 5, 0), bass: str(3, ''), beats: num(0.25, 256, 4), tr: int(-12, 12, 0) }, { req: ['q', 'beats'] });
   // home: the chord its scenes' patterns are written against (kept when the chords are edited; none: the first chord)
   S.prog = obj({ id: str(16, 'p1'), name: str(24, 'CHORDS'), chords: arr(S.chord, 0, 512), home: nul(S.chord) }, { req: ['id', 'chords'] });
-  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32), prog: str(16, '') }, { req: ['id', 'pats'] });
-  S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1) }, { req: ['scene', 'bars'] });
+  S.scene = obj({ id: str(16, 's1'), name: str(16, 'SCENE'), pats: arr(int(-1, 63, 0), 0, 16), padMute: arr(int(0, 255, 0), 0, 16), color: str(12, ''), lanes: arr(S.lane, 0, 32), prog: str(16, '') }, { req: ['id', 'pats'] });
+  // pc: a program change per track at the section's start (-1 none; 0 the track's own sound; k its program k)
+  S.section = obj({ scene: str(16, 's1'), bars: int(1, 256, 4), repeat: int(1, 64, 1), pc: arr(int(-1, 15, -1), 0, M.MAX_TRACKS || 8) }, { req: ['scene', 'bars'] });
   const fx = obj({ type: oneOf(M.FX_TYPES, 'OFF'), p: arr(num(0, 100, 50), 4, 4), ret: num(0, 100, 70), sync: bit(0), div: int(0, 12, 0) });
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
   S.song = obj({
@@ -98,8 +103,10 @@ function build(M) {
     prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
     pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
-    // MXA-88 (src/stellate88/Mix.h, Master.h): the arbiter and the master section; every field optional
-    mix: obj({ arbiter: num(0, 100, 50), gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
+    fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
+    machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN'], 'PERIOD') }), // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
+    // MXA-88 (src/stellate88/Mix.h, Master.h): the master section; every field optional (an old arbiter is ignored)
+    mix: obj({ gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
       tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1) }),
     // DSP-88 REMIX (src/stellate88/Remix.h): names are stored; an index (host automation) loads too
     remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, 12, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
@@ -186,6 +193,10 @@ function build(M) {
       (sc.pats || []).forEach((p, t) => { if (p >= 0 && s.tracks[t] && p >= s.tracks[t].patterns.length) errs.push(`scenes.${k}.pats.${t}: pattern ${p} of ${s.tracks[t].patterns.length}`); });
     });
     (s.sections || []).forEach((x, k) => { if (x && !ids.has(x.scene)) errs.push(`sections.${k}: no scene ${x.scene}`); });
+    (s.sections || []).forEach((x, k) => (x && x.pc || []).forEach((v, t) => {
+      if (t >= nT) errs.push(`sections.${k}.pc: longer than the tracks`);
+      else if (v > ((s.tracks[t] && s.tracks[t].programs) || []).length) errs.push(`sections.${k}.pc.${t}: program ${v} of ${((s.tracks[t] && s.tracks[t].programs) || []).length}`);
+    }));
     if (s.curScene != null && s.curScene >= (s.scenes || []).length) errs.push(`curScene: ${s.curScene} of ${(s.scenes || []).length}`);
     const pids = new Set((s.progs || []).map(x => x.id));
     if (pids.size !== (s.progs || []).length) errs.push('progs: an id twice');
@@ -364,7 +375,7 @@ function build(M) {
         const p = jint(pj, -1);
         return off ? -1 : p < 0 || p >= nPats(t) ? 0 : p;
       });
-      const x = { id: 's' + (scenes.length + 1), name: jstr(sc.name, 'SCENE ' + (scenes.length + 1)).slice(0, 16), color: jstr(sc.color, 't' + (scenes.length % 8)), pats };
+      const x = { id: 's' + (scenes.length + 1), name: jstr(sc.name, '').slice(0, 16), color: jstr(sc.color, 't' + (scenes.length % 8)), pats };
       const pid = progFor(0); if (pid) x.prog = pid;
       scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
     }
@@ -373,10 +384,12 @@ function build(M) {
       .filter(x => x.t >= 0 && x.t < nt && x.bar < 100000 && x.len < 100000);
     const cuts = [...new Set([0].concat(...clips.map(c => [c.bar, c.bar + c.len])))].sort((a, b) => a - b);
     const sections = [], nOld = scenes.length;
+    // the same run is one scene: an old scene that plays exactly these patterns over the same chords, else a new one
+    // (named below, for what it does in the song: docs/STELLATE88.md section 11, "Scene names")
     const sceneFor = (pats, pid) => {
-      for (let i = nOld; i < scenePats.length; ++i) if (scenePats[i].every((p, k) => p === pats[k]) && sceneProg[i] === pid) return scenes[i].id;
+      for (let i = 0; i < scenePats.length; ++i) if (scenePats[i].every((p, k) => p === pats[k]) && sceneProg[i] === pid) return scenes[i].id;
       const id = 's' + (scenes.length + 1);
-      const x = { id, name: 'PART ' + String.fromCharCode(65 + (scenes.length - nOld) % 26), color: 't' + (scenes.length % 8), pats };
+      const x = { id, name: '', color: 't' + (scenes.length % 8), pats };
       if (pid) x.prog = pid;
       scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
       return id;
@@ -392,8 +405,10 @@ function build(M) {
       const bars = Array.isArray(s.loop) ? jint(s.loop[1], 8) - jint(s.loop[0], 0) : 8;
       sections.push({ scene: sceneFor(pats, progFor(0)), bars: clampI(bars, 1, 1024) });
     }
-    const cs = jint(s.curScene, -1);
-    s.curScene = cs >= 0 && cs < nOld ? cs : nOld < scenes.length ? nOld : 0;
+    const fresh = scenes.filter((x, i) => i >= nOld || !x.name), named = NM().sceneNames({ tracks, scenes, sections, band: s.band }, fresh.map(x => x.id));
+    fresh.forEach((x, i) => { x.name = named[i]; });
+    const cs = jint(s.curScene, -1), first = sections.length ? scenes.findIndex(x => x.id === sections[0].scene) : 0;
+    s.curScene = cs >= 0 && cs < nOld ? cs : Math.max(0, first);
     s.scenes = scenes; s.sections = sections; s.progs = progs;
     delete s.clips; delete s.loop;
     return s;
@@ -432,7 +447,7 @@ function build(M) {
       }
     }
     const nT = (s.tracks || []).length;
-    if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = [{ id: 's1', name: 'SCENE 1', color: 't0', pats: (s.tracks || []).map(t => t.cur || 0) }];
+    if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = [{ id: 's1', name: 'LOOP', color: 't0', pats: (s.tracks || []).map(t => t.cur || 0) }]; // (one scene, looped: names.js)
     s.scenes.forEach((sc, k) => {
       if (!sc.id) sc.id = sceneId(s, k);
       if (!Array.isArray(sc.pats)) sc.pats = [];
@@ -499,8 +514,11 @@ function build(M) {
     });
     return s;
   };
+  // more than eight tracks: folded into eight (section 22; ui/os/doc/fold.js, as the engine's foldTracks)
+  const Fold = (typeof window !== 'undefined' && window.S88Fold) || (typeof require === 'function' ? require('./fold.js') : null);
+  S.fold = s => Fold ? Fold.fold(s) : s;
   S.migrate = input => {
-    const s = S.flowLyrics(S.migrateRaw(input));
+    const s = S.flowLyrics(S.fold(S.migrateRaw(input)));
     s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };
