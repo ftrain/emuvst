@@ -16,6 +16,7 @@
 #include "../tests/Loudness.h"
 #include <cstdio>
 #include <cstring>
+#include <numeric>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -24,7 +25,7 @@
 using namespace s88;
 
 namespace {
-constexpr double SR = 48000;
+const double SR = std::getenv("S88_SR") ? std::atof(std::getenv("S88_SR")) : 48000; // (S88_SR=44100: another rate)
 constexpr int BLOCK = 256;
 std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 
@@ -134,6 +135,91 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (mode == "fx" && argc > 3) { // a song's effects on a pure tone: a sine on track N's sends, held 2 s, then the tail
+        Json song = Json::parse(readFile(argv[2]), &ok);
+        const int tn = std::atoi(argv[3]);
+        for (int note : { 48, 60, 72 }) {
+            auto st = rig.fresh();
+            Json s2 = song;
+            Json tr = song["tracks"][size_t(tn)];
+            tr.set("mode", Json(1));
+            tr.set("patch", Json::parse("{\"name\":\"SINE\",\"algo\":11,\"filter\":0,\"ops\":[{\"type\":\"OSC\",\"wave\":0,\"level\":100,\"env\":{\"a\":5,\"d\":100,\"s\":100,\"r\":30}}]}", &ok));
+            tr.set("inserts", Json::array());
+            if (argc > 4) { const int only = std::atoi(argv[4]); Json sd = Json::array(); for (int k = 0; k < 3; ++k) sd.push(Json(k == only ? tr["sends"][size_t(k)].num(0) : 0.0)); tr.set("sends", sd); }
+            Json tracks = Json::array();
+            tracks.push(tr);
+            s2.set("tracks", tracks);
+            s2.set("mix", Json::parse("{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}", &ok));
+            st->setSong(s2);
+            Engine& e = st->engine();
+            std::vector<float> L(BLOCK), R(BLOCK), m;
+            e.process(L.data(), R.data(), nullptr, BLOCK);
+            for (int b = 0; b < int(4.0 * SR / BLOCK); ++b) {
+                const double t = double(b) * BLOCK / SR;
+                if (b == 0) e.noteOn(0, note, 100);
+                if (t >= 2.0 && t < 2.0 + double(BLOCK) / SR) e.noteOff(0, note);
+                e.process(L.data(), R.data(), nullptr, BLOCK);
+                for (int i = 0; i < BLOCK; ++i) m.push_back(0.5f * (L[size_t(i)] + R[size_t(i)]));
+            }
+            const auto fr = pitch::track(m, SR, 0.01, 0.043, 50, 1800, 0.35, -90);
+            auto stat = [&](double a, double b) { auto c = centsIn(fr, a, b, note); return std::make_pair(c.size() > 5 ? pitch::pct(c, 50) : 999.0, c.size() > 5 ? (pitch::pct(c, 95) - pitch::pct(c, 5)) / 2 : 0.0); };
+            const auto held = stat(0.3, 1.9), tail = stat(2.15, 3.8);
+            // the tail's average frequency, from its long-term spectrum (Hann, zero-padded to 2^17, a parabola on the peak)
+            auto peak = [&](double a, double b) {
+                const size_t N = 1 << 17, i0 = size_t(a * SR), len = std::min(size_t((b - a) * SR), N);
+                std::vector<std::complex<double>> X(N);
+                for (size_t i = 0; i < len && i0 + i < m.size(); ++i) X[i] = m[i0 + i] * (0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(len)));
+                meas::fft(X);
+                const double f0 = 440 * std::pow(2.0, (note - 69) / 12.0), bin = SR / double(N);
+                size_t lo = size_t(f0 * 0.94 / bin), hi = size_t(f0 * 1.06 / bin), k = lo;
+                for (size_t i = lo; i <= hi; ++i) if (std::abs(X[i]) > std::abs(X[k])) k = i;
+                const double y0 = std::log(std::abs(X[k - 1]) + 1e-30), y1 = std::log(std::abs(X[k]) + 1e-30), y2 = std::log(std::abs(X[k + 1]) + 1e-30);
+                const double off = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2);
+                return pitch::cents((double(k) + off) * bin, f0);
+            };
+            std::printf("%s track %d, a sine at %d: held %+.1f cents (wobble %.1f), the tail %+.1f cents (wobble %.1f; its spectrum's peak %+.2f cents)\n", song["name"].str("?").c_str(), tn, note, held.first, held.second, tail.first, tail.second, peak(2.15, 3.8));
+        }
+        return 0;
+    }
+    if (mode == "voice") { // the VOICE operator (the formant choir): held and legato notes across the range
+        // Paul: "the speech synthesis pitch is slightly off". Each row: a held note (1.6 s) then a legato note a third
+        // up (overlapping 50 ms). mean = the median cents from the written note over 0.3-1.5 s; settle = ms from the
+        // note's start until it is within 10 cents of where it ends up (three frames); drift = the second half's median
+        // less the first's; legato = the second note's mean and settle. vib 0 unless the column says so.
+        Json list = Json::parse(readFile(ui + "/presets/patches.json"), &ok);
+        Json base;
+        for (const auto& item : list.items()) if (item["name"].str("") == "CHOIR 1") base = item["patch"];
+        const int slopArg = argc > 2 ? std::atoi(argv[2]) : 15;
+        std::printf("VOICE (slop %d)\n%-6s %-7s %4s %5s %4s | %7s %7s %7s | %7s %7s\n", slopArg, "NOTE", "TYPE", "SING", "VOWEL", "VIB", "mean", "settle", "drift", "legato", "settle");
+        const char* VT[] = { "BASS", "TENOR", "ALTO", "SOPRANO" };
+        std::vector<double> means1, means2, means4;
+        for (int note : { 36, 43, 48, 55, 60, 67, 72 }) {
+            const int vt = note < 45 ? 0 : note < 55 ? 1 : note < 65 ? 2 : 3;
+            for (int singers : { 1, 2, 4 }) for (int vowel : { -64, 0, 64 }) for (int vib : { 0, 30 }) {
+                if (vib && (vowel != 0 || singers == 2)) continue;
+                Json p = base;
+                Json* op = &p.find("ops")->at(0);
+                op->set("choir", Json(singers)); op->set("harmony", Json(0)); op->set("voiceType", Json(vt)); op->set("vowel", Json(vowel));
+                op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
+                p.find("speech")->set("vib", Json(vib));
+                p.set("slop", Json(slopArg));
+                const auto fr = pitch::track(renderPatch(rig, p, 1, { { 0.0, note, true }, { 1.6, note + 4, true }, { 1.65, note, false }, { 2.8, note + 4, false } }, 2.9), SR);
+                auto med = [&](double a, double b, int n) { auto c = centsIn(fr, a, b, n); return c.size() > 5 ? pitch::pct(c, 50) : 999.0; };
+                const double m = med(0.3, 1.5, note), d = med(0.9, 1.5, note) - med(0.3, 0.9, note), m2 = med(1.95, 2.75, note + 4);
+                auto settle = [&](double t0, int n, double target) { // within 10 cents of the note's own median
+                    const double ref = 440 * std::pow(2.0, (n - 69) / 12.0) * std::pow(2.0, target / 1200);
+                    int run = 0;
+                    for (const auto& f : fr) { if (f.t < t0 + 0.0215) continue; run = f.hz > 0 && std::fabs(pitch::cents(f.hz, ref)) <= 10 ? run + 1 : 0; if (run == 3) return (f.t - 0.02 - 0.0215 - t0) * 1000; }
+                    return -1.0;
+                };
+                std::printf("%-6d %-7s %4d %5d %4d | %+7.1f %7.0f %+7.1f | %+7.1f %7.0f\n", note, VT[vt], singers, vowel, vib, m, settle(0, note, m), d, m2, settle(1.6, note + 4, m2));
+                if (!vib && m < 900) (singers == 1 ? means1 : singers == 2 ? means2 : means4).push_back(m);
+            }
+        }
+        auto avg = [](const std::vector<double>& v) { return v.empty() ? 0.0 : std::accumulate(v.begin(), v.end(), 0.0) / double(v.size()); };
+        std::printf("the means' mean (no vibrato): 1 singer %+.1f cents, 2 singers %+.1f, 4 singers %+.1f\n", avg(means1), avg(means2), avg(means4));
+        return 0;
+    }
     if (mode == "notes" && argc > 2) { // one patch's tuning across the keyboard (sample zones, stretch): cents per note
         Json list = Json::parse(readFile(ui + "/presets/patches.json"), &ok);
         for (const auto& item : list.items()) {
@@ -168,17 +254,20 @@ int main(int argc, char** argv) {
             e.process(L.data(), R.data(), outs, BLOCK);
             for (int t = 0; t < nt; ++t) for (int i = 0; i < BLOCK; ++i) tm[size_t(t)].push_back(0.5f * (to[size_t(2 * t)][size_t(i)] + to[size_t(2 * t + 1)][size_t(i)]));
         }
-        std::printf("%s (%.0f s)\n%-12s %-16s %-4s %6s %6s %6s %7s %7s %7s %7s\n", song["name"].str("?").c_str(), secs, "TRACK", "PATCH", "MODE", "off%", "dev95", "notes", "wobble", "wob90", "arrive", "arr90");
+        std::printf("%s (%.0f s)\n%-12s %-16s %-4s %6s %6s %6s %6s %7s %7s %7s %7s\n", song["name"].str("?").c_str(), secs, "TRACK", "PATCH", "MODE", "bias", "off%", "dev95", "notes", "wobble", "wob90", "arrive", "arr90");
         std::printf("%*s(and the tone: the spectral centroid in Hz, the share of the energy in 2-5 kHz)\n", 0, "");
         for (int t = 0; t < nt; ++t) {
             const Json& tj = song["tracks"][t];
             if (tj["mode"].integer(0) == 3) continue;
-            const auto s = pitch::line(pitch::track(tm[size_t(t)], SR));
+            const auto frames = pitch::track(tm[size_t(t)], SR);
+            const auto s = pitch::line(frames);
+            if (const char* tr = std::getenv("S88_TRACE")) if (tj["name"].str("") == tr) // the frames: seconds, the MIDI pitch, dB
+                for (const auto& f : frames) if (f.hz > 0) std::printf("  %.2f %.2f %.0f\n", f.t, pitch::midiOf(f.hz), f.db);
             const char* md = tj["mode"].integer(0) == 1 ? "MONO" : "POLY";
             if (s.frames < 50) { std::printf("%-12s %-16s %-4s (too little pitched sound)\n", tj["name"].str("?").c_str(), tj["patch"]["name"].str("").c_str(), md); continue; }
             const Tone tn = toneOf(tm[size_t(t)]);
-            std::printf("%-12s %-16s %-4s %6.1f %6.1f %6d %7.1f %7.1f %7.0f %7.0f   %5.0f Hz %5.1f%%\n", tj["name"].str("?").c_str(), tj["patch"]["name"].str("").c_str(), md,
-                        s.off, s.devP95, s.notes, s.wobble, s.wobbleP90, s.arrive, s.arriveP90, tn.centroid, tn.presence);
+            std::printf("%-12s %-16s %-4s %+6.1f %6.1f %6.1f %6d %7.1f %7.1f %7.0f %7.0f   %5.0f Hz %5.1f%%\n", tj["name"].str("?").c_str(), tj["patch"]["name"].str("").c_str(), md,
+                        s.bias, s.off, s.devP95, s.notes, s.wobble, s.wobbleP90, s.arrive, s.arriveP90, tn.centroid, tn.presence);
         }
         return 0;
     }

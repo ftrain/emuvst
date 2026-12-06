@@ -232,6 +232,11 @@ measures pitch through the engine:
   wobble (a vibrato's depth, cents each way) and drift, and how long a legato
   and a detached second note take to arrive (glide).
 - `build/s88pitch notes "GRAND PIANO"` one patch's tuning across the keyboard.
+- `build/s88pitch voice [slop]` the VOICE operator (the formant choir): held and
+  legato notes C2-C5, 1, 2 and 4 singers, three vowels: the offset from the
+  note, the settling time, the drift.
+- `build/s88pitch fx ui/songs/choir.json 0 [send]` a song's effects on a sine on
+  track 0's sends: the held note and the tail's pitch.
 - `build/s88pitch song ui/songs/river.json 90` each pitched track: how much of
   it sits more than 20 cents off a note, the wobble of its held notes, how long
   its notes take to arrive, and its tone (spectral centroid, the share in 2-5

@@ -8,8 +8,13 @@
 //   2. every factory patch: detached notes never glide, a chord's notes never glide into each other, legato notes
 //      glide only when the patch has a glide time (and SLIDE mode only into a slide), and the glide takes the time set
 //   3. every demo song: a track whose patch has no glide and whose notes have no slides never glides
+//   4. the VOICE operator (the formant choir; Paul: "the speech synthesis pitch is slightly off"): its singers' detune
+//      centred on the note (it was +3.6 cents for two singers, +3.0 for four); one singer on held and legato notes from
+//      C2 to C5 and three vowels within 3 cents of the note, settled within 40 ms, drifting at most 4; two and four
+//      singers within 2 cents on average; the CHOIR and CHANT + BEAT demos' singers within 3 cents of their notes
 #include "../src/stellate88/Studio.h"
 #include "Pitch.h"
+#include "../src/stellate88/Speech.h"
 #include <cstdio>
 #include <dirent.h>
 #include <fstream>
@@ -192,6 +197,80 @@ int main() {
             if (!asks) check(e.glides(int(t)) == 0, f + " " + tr["name"].str("?") + ": no glide asked for, none heard (" + std::to_string(e.glides(int(t))) + ")");
         }
     }
+    // ---- 4. the VOICE operator's pitch
+    {
+        Seg ah;
+        phoneme("AH", ah);
+        for (int n = 1; n <= Choir::maxSingers; ++n) {
+            Choir c;
+            ChoirSetup su;
+            su.singers = n;
+            su.detune = 12;
+            c.start(&ah, 1, 0, false, su, SR);
+            double mean = 0, lo = 0, hi = 0;
+            for (int i = 0; i < n; ++i) { mean += c.singer(i).cents / n; lo = std::min(lo, double(c.singer(i).cents)); hi = std::max(hi, double(c.singer(i).cents)); }
+            check(std::fabs(mean) < 0.01, std::to_string(n) + " singers: the detune is centred on the note (mean " + std::to_string(mean) + " cents)");
+            check(std::max(-lo, hi) <= 12, std::to_string(n) + " singers: each within the detune of the note (" + std::to_string(lo) + " .. " + std::to_string(hi) + ")");
+        }
+        Json base;
+        for (const auto& item : list.items()) if (item["name"].str("") == "CHOIR 1") base = item["patch"];
+        double sum[5] = {}, cnt[5] = {};
+        for (int note : { 36, 48, 60, 72 }) {
+            const int vt = note < 45 ? 0 : note < 55 ? 1 : note < 65 ? 2 : 3;
+            for (int singers : { 1, 2, 4 }) for (int vowel : { -64, 0, 64 }) {
+                Json p = base;
+                Json* op = &p.find("ops")->at(0);
+                op->set("choir", Json(singers)); op->set("harmony", Json(0)); op->set("voiceType", Json(vt)); op->set("vowel", Json(vowel));
+                op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
+                p.find("speech")->set("vib", Json(0));
+                p.set("slop", Json(0));
+                const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9);
+                const auto fr = pitch::track(o.mono, SR);
+                auto cents = [&](double a, double b, int nn) {
+                    std::vector<double> c;
+                    for (const auto& f : fr) if (f.t >= a && f.t < b && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (nn - 69) / 12.0)); x -= 1200 * std::round(x / 1200); c.push_back(x); }
+                    return c.size() > 5 ? pitch::pct(c, 50) : 999.0;
+                };
+                const double m = cents(0.3, 1.5, note), d = cents(0.9, 1.5, note) - cents(0.3, 0.9, note), m2 = cents(1.95, 2.75, note + 4);
+                sum[singers] += m; cnt[singers] += 1;
+                if (singers != 1) continue; // (several singers beat against each other: their average is checked below)
+                const std::string what = "VOICE " + std::to_string(note) + " vowel " + std::to_string(vowel) + ": ";
+                check(std::fabs(m) <= 3, what + "a held note within 3 cents (" + std::to_string(m) + ")");
+                check(std::fabs(d) <= 4, what + "drifts at most 4 cents (" + std::to_string(d) + ")");
+                check(std::fabs(m2) <= 3, what + "a legato note within 3 cents (" + std::to_string(m2) + ")");
+                const double s1 = arrival(fr, 0, note, 10), s2 = arrival(fr, 1.6, note + 4, 10);
+                check(s1 >= 0 && s1 <= 40 + 22 && s2 >= 0 && s2 <= 40 + 22, what + "settled within 40 ms (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + "; the tracker's half window adds 22)");
+            }
+        }
+        for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average (" + std::to_string(sum[n] / cnt[n]) + ")");
+        // the demos: each singer's line against its notes (the median of its distance from the nearest note, signed)
+        for (const char* f : { "choir.json", "chant-beat.json" }) {
+            Json song = Json::parse(readFile(UI + "/songs/" + f), &ok);
+            auto st = fresh();
+            st->setSong(song);
+            Engine& e = st->engine();
+            const int nt = int(song["tracks"].size());
+            std::vector<float> L(BLOCK), R(BLOCK);
+            std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK)), tm(static_cast<size_t>(nt));
+            float* outs[32];
+            for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
+            e.process(L.data(), R.data(), outs, BLOCK);
+            st->setTransport(1, 0, 0, -1);
+            st->command({ Command::Play });
+            for (int b = 0; b < int(60 * SR / BLOCK); ++b) {
+                e.process(L.data(), R.data(), outs, BLOCK);
+                for (int t = 0; t < nt; ++t) for (int i = 0; i < BLOCK; ++i) tm[size_t(t)].push_back(0.5f * (to[size_t(2 * t)][size_t(i)] + to[size_t(2 * t + 1)][size_t(i)]));
+            }
+            for (int t = 0; t < nt; ++t) {
+                bool voice = false;
+                for (const auto& op : song["tracks"][t]["patch"]["ops"].items()) voice = voice || op["type"].str("") == "VOICE";
+                if (!voice) continue;
+                const auto s = pitch::line(pitch::track(tm[size_t(t)], SR));
+                check(s.frames > 200 && std::fabs(s.bias) <= 3, std::string(f) + " " + song["tracks"][t]["name"].str("?") + ": sung within 3 cents of its notes (" + std::to_string(s.bias) + ")");
+            }
+        }
+    }
+
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;
 }

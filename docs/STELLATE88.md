@@ -785,6 +785,21 @@ of glissandos."*
   2288 -> 639 Hz, its 2-5 kHz share 30% -> 3%, its held-note wobble 46 -> 8 cents.
 - Proof: `s88tune` (tests/s88tune.cpp), the pitch check in `node tools/test_band.js`, and `build/s88pitch` (README).
 
+**The choir's pitch.** Paul: *"Feels like the speech synthesis pitch is slightly off. It makes the chant sound more
+organic with reverb but throws things off. Hard to pin down."* Measured (`build/s88pitch voice`, the VOICE operator on
+held and legato notes C2-C5, three vowels, no vibrato): one singer sits within 1 cent of the note (-0.0 on average),
+settles in under 20 ms, drifts 1-3 cents (the glottal jitter, zero-mean); the pulse's period is a phase accumulator
+(no whole-sample rounding) and 44.1 and 48 kHz agree. The cause was the singers' detune: the spread {0, 0.6, -0.55,
+0.95} x detune was not centred, so two singers sat +3.6 cents sharp at the default detune of 12 (measured +3.5),
+four +3.0 (measured +2.2), three +0.2. It is centred now (the spread's mean over the singers singing is taken off):
+two singers -3.6/+3.6 cents, three -6.8/-0.2/+7.0, four -3.0/+4.2/-9.6/+8.4; measured -0.2 and -0.6 on average.
+One singer is sample-for-sample as it was. The demos: CHOIR's parts are single singers (within 1 cent before and
+after); CHANT + BEAT's SCHOLA (three) +0.2 -> +0.1, CANTOR -0.5. Two things not in the voice, measured with
+`build/s88pitch fx`: CHOIR's CHURCH ORGAN reads +6.5 cents (its zones at roots 54 and 66 have no `tune`; the
+library tuner's harmonic measure put them under 3 cents), and the HALL's tail of a low note rings on the network's
+nearest modes (a sine at C3: the tail's spectral peak +7 cents in CHANT + BEAT, -20 in CHOIR; at C4 and C5 within 2):
+the "more organic with reverb but throws things off". Both are for the library and the DSP-88, not changed here.
+
 ## 13. The machine: a native STELLATE 88, then DMAOS on virtual 68000s
 
 Paul chose (2026-12-05) a native Mac app first, "a kind of fun DAW", built the way modern emulators are built so the
