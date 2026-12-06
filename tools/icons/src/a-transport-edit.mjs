@@ -4,7 +4,8 @@ export const icons = {
   // ---------------------------------------------------------------- transport
   play: { is: 'a green triangle: go', 12: P => P.poly([[3, 1.5], [10, 6], [3, 10.5]], 'g').outline() },
   stop: { is: 'a square block: stop', 12: P => P.rect(2, 2, 8, 8, 'd').outline() },
-  rec: { is: 'a red lamp: record', 12: P => P.disc(6, 6, 4.6, 'r').outline().px(4, 4, 'W') },
+  // the glint is a pixel decision, not a shape: fix sets single pixels after the drawing
+  rec: { is: 'a red lamp: record', 12: P => P.disc(6, 6, 4.6, 'r').outline(), fix: { 12: [[4, 4, 'W']] } },
   loop: { is: 'an arrow chasing its tail: go round again', 12: P => P.ring(6, 6.5, 5, 2, 'b', 0, 4.75).poly([[5, 0], [9.5, 2.5], [5, 5]], 'b').outline() },
   metro: { is: 'a wooden metronome, its arm swinging',
     12: P => P.poly([[4, 1.5], [7, 1.5], [10, 10.5], [1, 10.5]], 'n').rect(1, 10, 10, 1, 'd').outline().line(4, 9, 9, 0, '#').rect(6, 3, 2, 2, 'm').keyline('m') },
@@ -17,7 +18,7 @@ export const icons = {
     12: P => P.rect(1, 1, 6, 7, 'w').outline().rect(4, 4, 8, 8, '#').rect(5, 5, 6, 6, 'w').rect(6, 7, 4, 1, 'S').rect(6, 9, 3, 1, 'S') },
   undo: { is: 'an arrow turning back to the left',
     12: P => P.rect(4, 2, 4, 2.2, 'b').ring(7.5, 6.6, 4.6, 2.2, 'b', 4.71, 7).ring(7.5, 6.6, 4.6, 2.2, 'b', 0, 1.58).rect(3, 9, 4.5, 2.2, 'b').poly([[0.5, 3.1], [4.5, -0.5], [4.5, 6.7]], 'b').outline() },
-  redo: { is: 'an arrow turning back to the right', 12: 'undo', fix: {} },
+  redo: { is: 'an arrow turning back to the right', 12: 'undo' },
   init: { is: 'a broom: sweep it back to plain',
     12: P => P.bar(11.5, 0.5, 6, 6, 1.8, 'n').poly([[5, 4.5], [7.5, 7], [4.5, 11.5], [0.5, 7.5]], 'y').outline().line(5, 5, 7, 7, '#').line(2, 9, 4, 7, 'Y').line(3, 10, 5, 8, 'Y') },
   rename: { is: 'a name field and the text cursor: type a new name',
