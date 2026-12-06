@@ -17,7 +17,10 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 12000);
+  // (the sweep's budget and its tries a command are caps: a walk that reaches every command stops there, so they cost
+  // nothing then; any change to a screen moves the seeded walk, and at 12000 and 3 tries it ended a few short)
+  const SWEEP_TRIES = +(process.env.SWEEP_TRIES || 8);
+  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 20000);
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
   // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)
@@ -209,7 +212,7 @@ module.exports = (H, assert) => {
       if (!hs.length) continue;
       // the sweep: one command at a time, in order, and only it (what leads to it, what it needs) counts as new
       // (a command a page says is reached by a path of others, LO.add's paths: those first, in order, each until it runs)
-      if (sweep && (!goalT || C.reached.has(goalT) || total > 220 || !queue.length)) { const u = unreached().sort(), lo = Math.min(...u.map(id => tried.get(id) || 0)); goalT = u.find(id => (tried.get(id) || 0) === lo && lo < 3) || null; total = 0; stuck = 0; if (goalT) { tried.set(goalT, (tried.get(goalT) || 0) + 1); queue = (LO.pathOf(goalT) || []).map(x => x.slice()).concat([[goalT, {}]]); } else queue = []; } // (each command left once, then again: the least tried first)
+      if (sweep && (!goalT || C.reached.has(goalT) || total > 220 || !queue.length)) { const u = unreached().sort(), lo = Math.min(...u.map(id => tried.get(id) || 0)); goalT = u.find(id => (tried.get(id) || 0) === lo && lo < SWEEP_TRIES) || null; total = 0; stuck = 0; if (goalT) { tried.set(goalT, (tried.get(goalT) || 0) + 1); queue = (LO.pathOf(goalT) || []).map(x => x.slice()).concat([[goalT, {}]]); } else queue = []; } // (each command left once, then again: the least tried first)
       if (sweep && queue.length && (stuck > 80 && queue.length > 1)) { queue.shift(); stuck = 0; }
       if (sweep) { target = queue.length ? queue[0][0] : null; total++; }
       const qa = sweep && queue.length ? queue[0][1] : {};

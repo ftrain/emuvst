@@ -1254,6 +1254,9 @@ a rule of the track colours and COMPUTER MUSIC SYSTEM set out under it. Seven-pi
 and 16 (`bt:*`), the extensions at 16 and 32 (`ex:*`). **Tests**: `tests/ui/boot.js` (the log is real and ordered,
 the pacing, skipping, OFF and SHORT, the setting, a failed part, DMAOS failing, both modes with the lints and the pixel
 rule); ctest `s88native_boot` (the devices' lines, the hand-over, a key, a failed part and ENTER, LO-RES).
+The LO-RES touch walk's sweep (13.7) now has caps of 20,000 gestures and 8 tries a command (`SWEEP_LO`,
+`SWEEP_TRIES`): at 12,000 and 3 it ended a few commands short whenever a change anywhere moved the seeded walk; a walk
+that reaches everything stops there, so the caps cost nothing then.
 
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
