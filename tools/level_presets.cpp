@@ -1,5 +1,5 @@
 // MXA-88's leveller (docs/STELLATE88.md section 12): presets levelled to a common loudness, the demo songs balanced
-// track against track. Measures through the engine itself (the master section out of the way, the arbiter's drive
+// track against track. Measures through the engine itself (the master section out of the way, the trim's drive
 // and resonance compensation in), so what it measures is what plays.
 //
 //   build/s88level presets [ui] [--write]   every patch at C3, velocity 100 (held a second); every kit's eight pads
@@ -77,7 +77,7 @@ struct Measure {
         const bool kit = item["kit"].isArray();
         bool ok = false;
         Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":76.923077,"
-                                "\"mix\":{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
+                                "\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
         Json& tr = song.find("tracks")->at(0);
         if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); }
         else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); }

@@ -467,7 +467,7 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"loopScene\":"; o += s.mode == 0 ? "true" : "false";
     o += ",\"stutter\":"; o += s.stutter ? "true" : "false";
     o += ",\"reduction\":"; num(s.reduction);
-    // ---- MXA-88 hook: the MIX page's arbiter and master meters; the REMIX
+    // ---- MXA-88 hook: the MIX page's bands and master meters; the REMIX
     {
         const MixStatus& m = s.mix;
         o += ",\"mix\":{\"bands\":[";
@@ -477,14 +477,10 @@ std::string Studio::statusJson(bool withTape) const {
             for (int b2 = 0; b2 < numBands; ++b2) { if (b2) o += ','; num(std::round(m.bands[t][b2] * 10) / 10); }
             o += ']';
         }
-        o += "],\"gr\":[";
-        for (int t = 0; t < nt; ++t) { if (t) o += ','; num(std::round(m.gr[t] * 100) / 100); }
         o += "],\"comp\":[";
         for (int t = 0; t < nt; ++t) { if (t) o += ','; num(std::round(m.comp[t] * 100) / 100); }
         o += "],\"role\":[";
         for (int t = 0; t < nt; ++t) { if (t) o += ','; o += '"'; o += ROLE_NAMES[std::clamp(m.role[t], 0, ROLE_COUNT - 1)]; o += '"'; }
-        o += "],\"duck\":[";
-        for (int t = 0; t < nt; ++t) { if (t) o += ','; o += m.duckBand[t] == BAND_SUB ? "\"SUB\"" : m.duckBand[t] == BAND_PRES ? "\"PRESENCE\"" : "null"; }
         o += "],\"lufsM\":"; num(std::round(m.lufsM * 10) / 10);
         o += ",\"lufsS\":"; num(std::round(m.lufsS * 10) / 10);
         o += ",\"lufsI\":"; num(std::round(m.lufsI * 10) / 10);

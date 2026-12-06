@@ -38,10 +38,12 @@
   "eq": {
    "lowOwner": "kick",
    "low": {
-    "drums": 2
+    "drums": 2,
+    "bass": -3
    },
    "lowHz": {
-    "drums": 60
+    "drums": 60,
+    "bass": 70
    },
    "air": {
     "drums": 3,

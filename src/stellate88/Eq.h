@@ -1,5 +1,5 @@
 // MXA-88 strip EQ (docs/STELLATE88.md 14.1): a low shelf, a bell and a high shelf per track, after the inserts and
-// before the level, pan and the arbiter. Each band is a TPT (zero-delay-feedback) state-variable filter with Andrew
+// before the level and pan. Each band is a TPT (zero-delay-feedback) state-variable filter with Andrew
 // Simper's shelf and bell mixes, so its response is the bilinear transform of the analog prototype, warped at its own
 // frequency. Every value is 0..127 as the perform controls: gains 64 = 0 dB, 0 = -15 dB, 127 = +15 dB; lowF 20..500 Hz,
 // midF 200 Hz..8 kHz, highF 1.5..16 kHz; midQ 0.3..6 (log, through the defaults: 64 100 Hz, 55 1 kHz, 90 8 kHz, 51 Q 1). The coefficients glide in a line across each block

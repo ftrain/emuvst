@@ -47,7 +47,8 @@ const PF = {
   accent: ['ACCENT', 0, 100, 50, K.pct, 'Accent amount: louder, with a sharper filter envelope'], filter: ['FILTER', 0, 5, 1, null, 'Filter type'], cut: ['CUT', 0, 127, 110, null, 'Cutoff'],
   res: ['RES', 0, 100, 10, null, 'Resonance'], fenv: ['ENV', -100, 100, 0, K.signed, 'Filter envelope amount'], drive: ['DRIVE', 0, 100, 0, null, 'Drive into the filter'],
   keytrack: ['KEY', 0, 100, 30, K.pct, 'Filter key tracking'], level: ['LEVEL', 0, 100, 90, null, 'Voice level'], width: ['WIDE', 0, 100, 30, K.pct, 'Stereo width'],
-  panMode: ['PAN', 0, 3, 0, null, 'How voices spread across the stereo field'], bits: ['BITS', 8, 16, 16, null, 'DAC bit depth, 8 to 16'], rate: ['RATE', 0, 3, 0, null, 'DAC sample rate'],
+  panMode: ['PAN', 0, 3, 0, null, 'How voices spread across the stereo field'], bits: ['BITS', 8, 16, 16, null, 'The voice\'s word, 8 to 16 bits. Fewer bits, more grit'], rate: ['RATE', 0, 3, 0, null, 'The voice\'s own clock. Lower rates sound like a sample pitched down'],
+  law: ['LAW', 0, 1, 0, null, 'COMPAND keeps quiet tails clean at low BITS, as the old 8 bit samplers did'],
   choke: ['CHOKE', 0, 4, 0, null, 'Pads in the same choke group cut each other off'], age: ['AGE', 0, 100, 0, null, 'Drift, wobble and noise'],
   slop: ['CARDS', 0, 100, 15, null, 'How much each voice differs from the others. 0 is exact'],
 };
@@ -105,6 +106,10 @@ C.defs('sound', [
   { id: 'env.value', label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || !!opOf(c, a.k)), tip: (c, a) => f(ENVF, a.key)[5],
     value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
     gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  { id: 'machine.dac', label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
+    tip: 'The converter for every track. PERIOD is the chip\'s own, CLEAN is spotless',
+    value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
+    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 2)] }) },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
@@ -137,7 +142,7 @@ function draw(r) {
     const cs = K.cols(c.x + 6, c.w - 12, Array(8).fill('1fr').concat([116]), 4);
     cs.slice(0, 8).forEach(([x, w], i) => {
       const id = 'snd.pad' + i, on = U.pad === i;
-      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', on, col: G.TRACK[U.track % 8], ink: 'ink' });
+      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', icon: null, on, col: G.TRACK[U.track % 8], ink: 'ink' }); // (its name is the label: no icon under it)
       K.elide(id + '.n', x + 4, y + 10, w - 8, (i + 1) + ' ' + (tr.kit[i] ? tr.kit[i].name : ''), 'ink', 'small'); // a pad's name is data: shortened to fit
     });
     const [px, pw] = cs[8];
@@ -362,6 +367,8 @@ function voice(tr, pt, x, y, w, h, drum) {
   Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
+  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
+  K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('machine.dac'), { lw: 50, opts: D.DAC_MODES.map(n => ({ label: n, tip: n === 'PERIOD' ? 'The chip\'s own converter, a little warm and grainy' : 'A spotless output card' })) }));
 }
 V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

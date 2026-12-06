@@ -51,7 +51,8 @@ const S3 = window.S88Schema;
 // what a lane can move: the perform parameters and sound targets, and each mangle's parameters
 // what a lane can move (section 15): every destination (M.DESTS, by group), the perform parameters, a mangle's
 const mangleDsts = c => c.pat.mangles.flatMap((m, i) => ((D.mangleDef(m.type) || {}).p || []).filter(q => q[2] !== 't').map(q => 'MANGLE ' + i + ' ' + q[0]));
-const laneDsts = c => [...new Set(S3.LANE.DSTS.filter(d => d !== 'VELOCITY').concat((M.DESTS || []).map(x => x.id).filter(x => x !== 'OFF')))].concat(mangleDsts(c));
+const padDst = d => /^PAD \d MUTE$/.test(d); // (a drum pad's mute: a drum track's lanes only)
+const laneDsts = c => [...new Set(S3.LANE.DSTS.filter(d => d !== 'VELOCITY' && (c.drum || !padDst(d))).concat((M.DESTS || []).map(x => x.id).filter(x => x !== 'OFF' && (c.drum || !padDst(x)))))].concat(mangleDsts(c));
 const dstLabel = (c, dst) => { const m = /^MANGLE (\d+) (.+)$/.exec(dst || ''); if (!m) return V.destLabel ? V.destLabel(dst, c.t) : dst || ''; const mg = c.pat.mangles[+m[1]], d = mg && D.mangleDef(mg.type), q = d && d.p.find(x => x[0] === m[2]); return (mg ? mg.type : 'MANGLE') + ' ' + (q ? q[1] : m[2]); };
 const laneName = (c, j) => c.pat.lanes[j] ? dstLabel(c, c.pat.lanes[j].dst) : '';
 V.laneDsts = c => laneDsts(c || C.ctx()); V.laneDstLabel = (dst, c) => dstLabel(c || C.ctx(), dst); // (LO-RES lists them too)
@@ -615,16 +616,21 @@ function scrollRoll(d, folded, shown) {
 
 // ======================================================================= the drum grid
 function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
-  const labW = 96, gx0 = x0 + labW, gw = w - labW, sw = gw / vis, gx = gx0 - xs * sw, rows = 9, rh = h / rows, selected = new Set(sel(C.ctx()));
+  const labW = 128, gx0 = x0 + labW, gw = w - labW, sw = gw / vis, gx = gx0 - xs * sw, rows = 9, rh = h / rows, selected = new Set(sel(C.ctx()));
   G.well(x0, y0, w, h, 'well');
   const col = G.TRACK[U.track % 8];
+  // each pad's row: its name (a press plays it), MUTE and SOLO (live: its name and hits grey while it is silent)
+  const ms = 17, mh = Math.max(10, Math.min(16, Math.floor(rh) - 4)), nameW = labW - 1 - 2 * (ms + 1) - 2;
   for (let r = 0; r < 8; ++r) {
-    const y = y0 + r * rh, pad = tr.kit && tr.kit[r], isSel = U.pad === r;
+    const y = y0 + r * rh, pad = tr.kit && tr.kit[r], isSel = U.pad === r, off = V.padOff(tr, r);
     G.fill(x0, y, labW - 1, rh, isSel ? 'g13' : r % 2 ? 'g11' : 'g12'); G.fill(x0, y + rh - 1, labW - 1, 1, 'g6');
     if (isSel) G.fill(x0, y, 3, rh, col);
-    K.elide('dg.lab' + r, x0 + 8, y + rh / 2, labW - 14, pad ? pad.name : 'PAD ' + (r + 1), 'ink');
-    K.region(x0, y, labW - 1, rh, { id: 'dg.pad' + r, cursor: 'finger', cmds: ['drum.pad', 'drum.sound'], tip: C.tipOf('drum.pad', { pad: r }),
+    K.elide('dg.lab' + r, x0 + 8, y + rh / 2, nameW - 10, pad ? pad.name : 'PAD ' + (r + 1), off ? 'g7' : 'ink');
+    K.region(x0, y, nameW, rh, { id: 'dg.pad' + r, cursor: 'finger', cmds: ['drum.pad', 'drum.sound'], tip: C.tipOf('drum.pad', { pad: r }),
       down: () => C.exec('drum.pad', { pad: r, on: true }), up: () => C.exec('drum.pad', { pad: r, on: false }), dbl: () => C.exec('drum.sound', { pad: r }) });
+    const by = Math.round(y + (rh - mh) / 2);
+    K.button('dg.m' + r, x0 + nameW, by, ms, mh, { cmd: 'pad.mute', args: { t: U.track, pad: r }, label: '', col: 'g4', ink: 'white', acc: 'rec', iconSize: 12 });
+    K.button('dg.s' + r, x0 + nameW + ms + 1, by, ms, mh, { cmd: 'pad.solo', args: { t: U.track, pad: r }, label: '', col: 'amber', ink: 'ink', iconSize: 12 });
     G.fill(gx0, y + rh - 1, gw, 1, 'wellLine');
   }
   const ay = y0 + 8 * rh;
@@ -639,7 +645,7 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
   p.notes.forEach((nt, i) => {
     const r = nt.n; if (r < 0 || r > 7 || nt.s >= p.len) return;
     const x = gx + nt.s * sw + 2, y = y0 + r * rh + 2, cw = sw - 3, ch = rh - 4, vv = nt.v / 127, on = selected.has(i);
-    G.fill(x, y, cw, ch, on ? col + 'l' : nt.a ? 'accent' : col + (vv > 0.6 ? '' : 'd'));
+    G.fill(x, y, cw, ch, on ? col + 'l' : V.padOff(tr, r) ? 'g7' : nt.a ? 'accent' : col + (vv > 0.6 ? '' : 'd')); // (a pad silent live: grey)
     G.fill(x, y, cw, 1, 'white'); G.frame(x, y, cw, ch, on ? 'white' : 'black'); if (on) G.frame(x - 1, y - 1, cw + 2, ch + 2, 'black');
     G.fill(x + 2, y + ch - 3, Math.max(1, (cw - 4) * vv), 2, 'black');
     if (nt.r > 1) for (let k = 1; k < nt.r; ++k) G.fill(x + cw * k / nt.r, y + 2, 1, ch - 4, 'black');
@@ -779,7 +785,7 @@ function mangleStrip(tr, p, x0, y0, w) {
 
 // a destination picked in two steps: the group (M.DEST_GROUPS, then the pattern's mangles), then the parameter
 function destItems(c, cmd, args) {
-  const groups = (M.DEST_GROUPS || []).map(g => ({ label: (M.DEST_GROUP_NAMES || {})[g] || g, icon: 'folder', hint: String(M.destsIn(g).length), tip: 'What it moves in ' + g, list: M.destsIn(g).map(x => x.id) }));
+  const groups = (M.DEST_GROUPS || []).filter(g => c.drum || g !== 'PADS').map(g => ({ label: (M.DEST_GROUP_NAMES || {})[g] || g, icon: 'folder', hint: String(M.destsIn(g).length), tip: 'What it moves in ' + g, list: M.destsIn(g).map(x => x.id) }));
   const mg = mangleDsts(c); if (mg.length) groups.push({ label: 'MANGLES', icon: 'pMangle', hint: String(mg.length), tip: 'Mangle parameters', list: mg });
   return groups.map(g => ({ label: g.label, icon: g.icon, hint: g.hint, tip: g.tip, act: () => {
     const items = g.list.map(dst => Object.assign(C.itemOpts(cmd, Object.assign({}, args, { dst })), { cmd, args: Object.assign({}, args, { dst }), label: V.destLabel && !/^MANGLE /.test(dst) ? V.destLabel(dst, c.t, true) : dstLabel(c, dst) }));
@@ -817,7 +823,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
       K.button(id, sf.take(22), y0, 22, 18, { cmd, label: '' });
   } else if (U.roll.clip && U.roll.clip.drum === V.drum()) K.button('sel.paste', x0 + lw - 24, y0, 22, 18, { cmd: 'sel.paste', label: '' });
   // the values
-  const gy = y1 + 22, gh = y0 + h - gy, labW = V.drum() ? 96 : V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, gw = lw - labW, sw = gw / vis, gx = gx0 - xs * sw;
+  const gy = y1 + 22, gh = y0 + h - gy, labW = V.drum() ? 128 : V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, gw = lw - labW, sw = gw / vis, gx = gx0 - xs * sw;
   G.well(x0, gy, lw, gh, 'well');
   K.label('lane.lab', x0 + 4, gy + gh / 2, labW - 8, j < 0 ? 'VEL' : 'LANE', 'wellText', 'small');
   const col = G.TRACK[U.track % 8];

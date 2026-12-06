@@ -1219,11 +1219,11 @@ function produceSong(out, g) {
   const scale = sum > cap && !B.mixProfile(g) ? Math.max(0.55, cap / sum) : 1; // (a genre with a mix profile has its space by design)
   if (scale < 1) out.tracks.forEach(t => { if (t.sends) t.sends[0] = Math.round(t.sends[0] * scale); });
   out.band = Object.assign(out.band || {}, { produced: { density: Math.round(density * 100) / 100, reverbScale: Math.round(scale * 100) / 100 } });
-  // the master: glue from the genre's (0..10), tape by family, the arbiter harder for dance, lighter for ambient
+  // the master: glue from the genre's (0..10), tape by family
   const glue = clamp(10 + (g.glue == null ? 4 : g.glue) * 9, 10, 100);
   const tape = k.worn ? 50 : k.soul ? 40 : k.jazz ? 25 : k.dance ? 20 : 15;
-  out.mix = Object.assign({ arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 }, out.mix || {},
-    { glue, tape, arbiter: k.dance ? 60 : k.amb ? 35 : 50 });
+  out.mix = Object.assign({ gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 }, out.mix || {},
+    { glue, tape });
 }
 B.produceSong = produceSong;
 // ======================================================================= the genre's mix character
@@ -1241,7 +1241,7 @@ B.MIX_PROFILES = [
     drums: { space: 'HALL', size: 92, preDelay: 18, send: 48, parallel: 55, punch: 45, tape: 10, width: 1.6, toms: 3, cymbals: 2 },
     space: { reverb: { type: 'HALL', p: [90, 30, 40, 95], ret: 80 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 60, 55, 60], ret: 55 },
       wet: { bass: 4, keys: 38, pad: 45, lead: 34, voice: 30 } },
-    master: { glue: 60, tape: 30, arbiter: 45 },
+    master: { glue: 60, tape: 30 },
     eq: { lowOwner: 'kick', low: { drums: 2.5, bass: 1 }, lowHz: { drums: 70, bass: 90 }, air: { drums: 2, keys: 0, pad: -1, lead: 1, voice: 1.5 }, presence: { lead: 1, voice: 1.5 } },
     dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 }, ring: { drums: 6 } } },
   { id: 'SHOEGAZE', match: /SHOEGAZE|DREAM POP|AMBIENT POP|NOISE POP/, src: 'ours + Stellate (the WASH amp: fuzz into a long reverb, 110)',
@@ -1250,7 +1250,7 @@ B.MIX_PROFILES = [
     drums: { space: 'ROOM', size: 80, preDelay: 10, send: 30, parallel: 40, punch: 20, tape: 15, width: 1.3, toms: 1, cymbals: -1 },
     space: { reverb: { type: 'SHIMMER', p: [85, 40, 45, 95], ret: 75 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 55, 45, 70], ret: 50 },
       wet: { bass: 0, keys: 55, pad: 55, lead: 45, voice: 55 } },
-    master: { glue: 55, tape: 40, arbiter: 40 },
+    master: { glue: 55, tape: 40 },
     eq: { lowOwner: 'kick', low: { drums: 1 }, lowHz: { drums: 80 }, air: { drums: 1, keys: 1, pad: 0, lead: 0.5, voice: -1 }, presence: { voice: 0 } },
     dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1 } } },
   { id: '80S POP', match: /SYNTHPOP|NEW WAVE|POWER BALLAD|HI-NRG|MINNEAPOLIS|ELECTROPOP|SYNTHDUO|TEEN POP|FM POP|ITALO|SYNTHWAVE|ARENA/, src: 'ours',
@@ -1259,8 +1259,8 @@ B.MIX_PROFILES = [
     drums: { space: 'GATED', size: 70, preDelay: 0, send: 45, parallel: 50, punch: 50, tape: 0, width: 1.4, toms: 2, cymbals: 0 },
     space: { reverb: { type: 'PLATE', p: [60, 35, 30, 85], ret: 70 }, delay: { type: 'PING-PONG', div: 3, p: [50, 40, 60, 80], ret: 55 },
       wet: { bass: 0, keys: 25, pad: 30, lead: 28, voice: 24 } },
-    master: { glue: 55, tape: 15, arbiter: 55 },
-    eq: { lowOwner: 'kick', low: { drums: 1.5 }, lowHz: { drums: 70 }, air: { drums: 2, keys: 1, pad: 0, lead: 2, voice: 2.5 }, presence: { lead: 2, voice: 2.5 } },
+    master: { glue: 55, tape: 15 },
+    eq: { lowOwner: 'kick', low: { drums: 1.5, bass: -3 }, lowHz: { drums: 70, bass: 70 }, air: { drums: 2, keys: 1, pad: 0, lead: 2, voice: 2.5 }, presence: { lead: 2, voice: 2.5 } },
     dyn: { comp: { bass: 1, voice: 1, lead: 1 }, add: { bass: 1, voice: 1, lead: 1, keys: 1 } } },
   { id: 'HIP-HOP', match: /BOOM BAP|TRAP|HIP-HOP|HIP HOP|JAZZ RAP|CRUNK|INSTR HIP|DRILL|GRIME|LO-FI|LOFI/, src: 'Stellate (boom bap: tape warm/worn, glue squash, no space) + ours',
     note: 'the kick and the bass rule; the drums dry, crushed and up front; the sample under the voice; little space',
@@ -1268,7 +1268,7 @@ B.MIX_PROFILES = [
     drums: { space: 'ROOM', size: 30, preDelay: 0, send: 8, parallel: 60, punch: 40, tape: 45, width: 1.0, toms: 0, cymbals: -2 },
     space: { reverb: { type: 'ROOM', p: [40, 55, 40, 60], ret: 45 }, delay: { type: 'ECHO', div: 3, p: [50, 30, 35, 40], ret: 35 },
       wet: { bass: 0, keys: 12, pad: 15, lead: 12, voice: 8 } },
-    master: { glue: 70, tape: 50, arbiter: 60 },
+    master: { glue: 70, tape: 50 },
     eq: { lowOwner: 'bass', low: { drums: 2, bass: 2 }, lowHz: { drums: 80, bass: 55 }, air: { drums: 0, keys: -2, pad: -2, lead: 0, voice: 2 }, presence: { voice: 2 } },
     dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
   { id: 'AMBIENT', match: /AMBIENT|DRONE|NEW AGE|NEOCLASSICAL|DRAMASCORE|NORDIC SCORE|TAPEMUSIC|MINIMAL/, src: 'Stellate (drift: hall/cavern, wide; the reverb budget keeps a beatless wash) + ours',
@@ -1277,7 +1277,7 @@ B.MIX_PROFILES = [
     drums: { space: 'HALL', size: 95, preDelay: 40, send: 55, parallel: 0, punch: 0, tape: 0, width: 1.5, toms: -2, cymbals: -3 },
     space: { reverb: { type: 'HALL', p: [95, 40, 50, 100], ret: 85 }, delay: { type: 'TAPE ECHO', div: 6, p: [50, 65, 40, 75], ret: 50 },
       wet: { bass: 15, keys: 55, pad: 60, lead: 50, voice: 50 } },
-    master: { glue: 25, tape: 15, arbiter: 30 },
+    master: { glue: 25, tape: 15 },
     eq: { air: { drums: -2, keys: 0, pad: 0, lead: 0, voice: 1 }, clear: { keys: 2, pad: 2 }, scale: 0.7 },
     dyn: { comp: { voice: 1 }, add: {}, squeeze: { voice: 0.6 } } },
   { id: 'JAZZ', match: /JAZZ|BEBOP|SWING|BOSSA|COOL|HARD BOP/, src: 'Stellate (jazz: glue soft, space room, tape warm) + ours',
@@ -1285,7 +1285,7 @@ B.MIX_PROFILES = [
     roleDb: { drums: 0, bass: 1, keys: 0, pad: 0, lead: 0, voice: 0 },
     drums: { space: 'ROOM', size: 55, preDelay: 8, send: 18, parallel: 0, punch: 0, tape: 10, width: 1.1, toms: 0, cymbals: 1 },
     space: { reverb: { type: 'ROOM', p: [55, 50, 45, 70], ret: 55 }, delay: null, wet: { bass: 4, keys: 20, pad: 22, lead: 22, voice: 20 } },
-    master: { glue: 25, tape: 25, arbiter: 35 },
+    master: { glue: 25, tape: 25 },
     eq: { lowOwner: 'bass', air: { drums: 0.5, keys: 0, pad: 0, lead: 0.5, voice: 1 }, presence: { lead: 0, voice: 1 }, clear: { keys: 1.5, pad: 2 }, scale: 0.5 },
     dyn: { comp: { voice: 1 }, add: { voice: 1 }, squeeze: { bass: 0.6, voice: 0.7 } } },
   // the genres with a lean of their own in EQ and dynamics only (eqOnly: B.mixProfile passes them by; B.eqProfile finds them)
@@ -1298,8 +1298,8 @@ B.MIX_PROFILES = [
     eq: { lowOwner: 'bass', low: { bass: 3 }, lowHz: { bass: 80 }, air: { drums: -1, bass: -2, keys: -2.5, pad: -3, lead: -2, voice: 0 }, presence: { voice: 1 }, clear: { keys: 4, pad: 5 } },
     dyn: { drums: { parallel: 0, punch: 20 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
   { id: 'HOUSE', eqOnly: true, match: /HOUSE|TECHNO|TRANCE|RAVE|EURODANCE|GARAGE|ELECTRO|DISCO|HI-NRG|IDM|BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE/, src: 'ours',
-    note: 'the kick owns the bottom and punches, the hats bright, the pads out of the way',
-    eq: { lowOwner: 'kick', low: { drums: 2 }, lowHz: { drums: 60 }, air: { drums: 3, keys: 0.5, pad: -1, lead: 1.5, voice: 2 }, presence: { lead: 1.5, voice: 2 }, clear: { keys: 4, pad: 5 } },
+    note: 'the kick owns the bottom and punches (the bass -3 dB under 70 Hz: what ROOM did), the hats bright, the pads out of the way',
+    eq: { lowOwner: 'kick', low: { drums: 2, bass: -3 }, lowHz: { drums: 60, bass: 70 }, air: { drums: 3, keys: 0.5, pad: -1, lead: 1.5, voice: 2 }, presence: { lead: 1.5, voice: 2 }, clear: { keys: 4, pad: 5 } },
     dyn: { drums: { parallel: 40, punch: 45 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 } } },
   { id: 'ROCK', eqOnly: true, match: /ROCK|PUNK|METAL|GRUNGE|KRAUT|SURF|ROCKABILLY/, src: 'ours',
     note: 'the kick and the snare up front, the guitars bright, the voice over them',

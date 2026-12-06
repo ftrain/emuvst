@@ -108,8 +108,7 @@
 //     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, then EQ LOW MID MIDF HIGH for 16 slots),
 //     tape: [256] (sometimes), tapeSecs,
 //     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
-//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), gr: [n] the
-//       arbiter's dip now, dB >= 0, duck: [n] 'SUB' | 'PRESENCE' | null (the band it dips), role: [n] M.ROLES name
+//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
 //       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
 //       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
 //       dB under the signal), latency (samples) },
@@ -452,11 +451,11 @@ const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
   if (s.clips) s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) })); // (version 2)
   const v3 = s.v >= 3;
   (s.scenes || []).forEach(sc => {
-    for (const k of ['pats', 'on']) {
-      if (k === 'on' && !sc.on) continue; // (version 3: a rest is pats -1)
+    for (const k of ['pats', 'on', 'padMute']) {
+      if ((k === 'on' || k === 'padMute') && !sc[k]) continue; // (version 3: a rest is pats -1; padMute: the pads a scene drops)
       const old = sc[k] || [], out = [];
       old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
-      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : 1;
+      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : k === 'padMute' ? 0 : 1;
       sc[k] = out;
     }
   });

@@ -108,7 +108,8 @@ struct Engine::Voice {
     int crushN = 0;
     float crushL = 0, crushR = 0;
     double dacPh = 0;
-    float dacL = 0, dacR = 0;
+    float dacL = 0, dacR = 0;          // the word clock's held sample (RATE)
+    float dacX[2] = {}, dacY[2] = {};  // the last input, and the last output waiting for its step's correction
     float outv[4] = {};      // operator outputs, kept between samples (FEEDBACK LOOP reads D's last)
     float lad[2][4] = {};    // the 24 dB ladder, per channel
     // speech
@@ -177,6 +178,9 @@ struct Engine::TrackRt {
     long barK0 = -1;       // the track step the bar starts at (-1: none built)
     bool barDirty = true;  // the song changed: build it again from where we are
     int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+    // a DRUMS track's pads dropped: by the scene of the bar being built, by a PAD n MUTE lane where the sequence is (held
+    // as lanes hold), and the live mask (Track's padMute and padSolo) the voices last saw
+    int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
     // live notes through the mangles (Live.cpp)
     struct Out { int16_t n = 0; uint64_t on = 0; };

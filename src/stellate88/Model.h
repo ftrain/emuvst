@@ -134,9 +134,10 @@ struct Patch {
     float accent = 50;  // what an accented note does, 0..100
     int panMode = 0;
     float width = 30;
-    int bits = 16, rate = 0; // the DAC: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K
+    int bits = 16, rate = 0; // the voice's word: 8..16 bits, rate 0 FULL | 1 32K | 2 22K | 3 11K (its own clock)
+    int law = 0;             // its companding: 0 LINEAR | 1 COMPAND (mu-law, 255), at fewer than 16 bits
     float crush = 0, age = 0, level = 90;
-    float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the arbiter
+    float gain = 0;          // ---- MXA-88: dB, -24..24, the preset's loudness trim (the leveller's), applied per track by the trim (Mix.h)
     int note = 60, choke = 0;
     float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
@@ -225,7 +226,8 @@ struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std:
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
-struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
+// padMute: per track, the drum pads the scene drops (bit n: pad n silent; 0 for every other track and for a scene without)
+struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; uint8_t padMute[numTracks] = {}; Scene() { for (int& p : pats) p = -1; } };
 // pc: a program change per track at the section's start (-1 none, 0 the track's own sound, k its program k)
 struct Section { int scene = 0, bars = 1, repeat = 1; int8_t pc[numTracks]; Section() { for (auto& p : pc) p = -1; } };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
@@ -242,6 +244,8 @@ struct Track {
     float level = 80, pan = 0;
     float sends[3] = { 0, 0, 0 };
     int mute = 0, solo = 0;
+    // a DRUMS track's pads muted and soloed live (bit n: pad n); solo means only those pads play. Not on other tracks
+    int padMute = 0, padSolo = 0;
     std::vector<Pattern> patterns;
     int cur = 0, div = 1;
     float groove = 0, human = 0;
@@ -266,8 +270,8 @@ struct Track {
     Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
     float baseGlide = 0;
     float baseLevel = 80, basePan = 0, baseSends[3] = {}, baseDecay = 50; // as written: a lane's value is shifted by a perform move away from these
-    // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the arbiter on it, the role resolved
-    int role = 0, arbiter = 1, roleNow = 0;
+    // ---- MXA-88 (Mix.h): the track's role in the mix (ROLE_NAMES; 0 AUTO), the role resolved
+    int role = 0, roleNow = 0;
     // everything modulatable (Dests.h): the new voice destinations its routes (patch and pads) and lanes move, each a slot
     // a voice keeps its glide in; and whether any route or lane moves a track destination
     static constexpr int maxGen = 24;
@@ -278,15 +282,16 @@ struct Track {
     int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
     int nLegLane = 0;
 };
+// the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
+inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
 
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
 struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };
 
-// ---- MXA-88: song.mix, the mix arbiter and the master section (Mix.h, Master.h)
+// ---- MXA-88: song.mix, the track trim and the master section (Mix.h, Master.h); an old song's "arbiter" is ignored
 struct MixSettings {
-    float arbiter = 50;      // 0..100: how hard the arbiter clears space (0 off)
     float gain = 0;          // dB, -24..24: the song's trim into the master section (the leveller sets it)
     int monoBass = 1;        // mono below monoHz on the master
     float monoHz = 120;
@@ -298,6 +303,10 @@ struct MixSettings {
     int bits = 16;           // the DAC: 16 is clean; 4..15 quantise (with TPDF dither and noise shaping when dither is on)
     int dither = 1;
 };
+
+// the machine's settings (song.machine): the converter, PERIOD (the ISD-88's own, Converter.h) or CLEAN (a hi-fi card)
+enum { DAC_PERIOD = 0, DAC_CLEAN = 1 };
+struct MachineSettings { int dac = DAC_PERIOD; };
 
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
 struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
@@ -331,6 +340,7 @@ struct Song {
     std::vector<WaveSet> tables; // song.tables: drawn wavetable sets
     MixSettings mix;             // ---- MXA-88
     int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
+    MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
 };
 
