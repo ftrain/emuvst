@@ -3,11 +3,11 @@
   "file": "river.json",
   "name": "RIVER",
   "kind": "demo",
-  "about": "The demo. D dorian: intro, two verses, a choir chorus, a gated breakdown, a peak and an outro.",
+  "about": "The demo on eight tracks. D dorian: intro, two verses, a choir chorus, a gated breakdown, a peak and an outro.",
   "bpm": 104,
   "bars": 96,
   "length": "3:42",
-  "tracks": 11
+  "tracks": 8
  },
  {
   "file": "acid-jam.json",
@@ -98,16 +98,6 @@
   "bars": 24,
   "length": "1:16",
   "tracks": 4
- },
- {
-  "file": "star-path.json",
-  "name": "STAR PATH",
-  "kind": "band",
-  "about": "A path across the band map: AMBIENT, DUB, HOUSE, TECHNO, a section each.",
-  "bpm": 70,
-  "bars": 56,
-  "length": "3:12",
-  "tracks": 14
  },
  {
   "file": "init.json",

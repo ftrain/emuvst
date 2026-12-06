@@ -10,7 +10,6 @@ export const icons = {
   metro: { is: 'a wooden metronome, its arm swinging',
     12: P => P.poly([[4, 1.5], [7, 1.5], [10, 10.5], [1, 10.5]], 'n').rect(1, 10, 10, 1, 'd').outline().line(4, 9, 9, 0, '#').rect(6, 3, 2, 2, 'm').keyline('m') },
   plus: { is: 'a green cross: add one', 12: P => P.rect(5, 1, 2, 10, 'g').rect(1, 5, 10, 2, 'g').outline() },
-  minus: { is: 'a red bar: take one away, zoom out', 12: P => P.rect(1, 4, 10, 3, 'r').outline() },
   del: { is: 'a red X: remove this one', 12: P => P.bar(2, 2, 10, 10, 2.2, 'r').bar(10, 2, 2, 10, 2.2, 'r').outline() },
   trash: { is: 'a metal dustbin with its lid: delete',
     12: P => P.rect(2, 3, 8, 1, 'm').rect(5, 1, 2, 1, 'm').rect(3, 5, 6, 6, 'm').outline().rect(5, 6, 1, 4, '#').rect(7, 6, 1, 4, '#').rect(4, 4, 4, 1, '.') },

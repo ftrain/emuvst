@@ -160,7 +160,7 @@ int main() {
         check(cut.second < flat.second * 0.85, "EQ HIGH as a perform control (host parameter t1_eqHigh) moves the sound");
         char id[32], nm[32];
         const ParamInfo pi = paramInfo(paramIndex("t3_eqMidF"), id, nm);
-        check(numParams == 249 && std::string(pi.name) == "T3 EQ MID FREQ" && pi.max == 127, "the host parameters: 185, then 16 tracks x EQ LOW, MID, MID FREQ, HIGH (249)");
+        check(numParams == 129 && std::string(pi.name) == "T3 EQ MID FREQ" && pi.max == 127, "the host parameters: 97, then 8 tracks x EQ LOW, MID, MID FREQ, HIGH (129)");
     }
 
     std::printf("%s\n", failures ? "STELLATE 88 EQ TEST FAILED" : "STELLATE 88 EQ TEST PASSED");

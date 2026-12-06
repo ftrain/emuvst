@@ -4,7 +4,7 @@
 // Every action is a command; every edit is ops on the selected track's sound (on a drum track, the selected pad's).
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const OPN = ['A', 'B', 'C', 'D'];
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 V.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tip: 'The track\'s sound: algorithm, operators, filter', draw });
@@ -73,6 +73,16 @@ C.defs('sound', [
   { id: 'menu.padSound', label: 'PAD SOUND', short: 'PAD SOUND', icon: 'oDRUM', when: c => c.drum, tip: () => 'Load a drum sound into pad ' + (U.pad + 1), gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'sound.init', label: 'INIT', short: 'INIT', icon: 'init', tip: c => c.drum ? 'Reset this pad to a plain saw' : 'Reset to a plain saw', gen: () => ({}),
     run: c => { const p = D.initPatch(); if (c.drum) p.note = (patchOf(c) || {}).note || 36 + U.pad; K.say('Init ' + (c.drum ? 'pad ' + (U.pad + 1) : c.tr.name)); return [O.set(PP(c), p)]; } },
+  // programs (section 22): the track's other sounds, for a section to switch to
+  { id: 'menu.programs', label: 'PROGRAMS', icon: 'pSound', tip: 'The sounds this track can switch to at a section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'program.keep', label: 'KEEP AS A PROGRAM', icon: 'plus', when: c => !!c.tr && ((c.tr.programs || []).length < (M.MAX_PROGRAMS || 15)), tip: 'Keep this sound as a program, then change it: a section can switch back',
+    gen: () => ({}), run: c => E.keepProgram(c.s, c.t) },
+  { id: 'program.edit', label: (c, a) => 'EDIT ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'pSound', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Bring this program to the front to edit it: the song still plays the same',
+    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.editProgram(c.s, c.t, a.p) },
+  { id: 'program.remove', label: (c, a) => 'REMOVE ' + (((c.tr.programs || [])[a.p - 1] || {}).name || 'A PROGRAM'), icon: 'trash', when: (c, a) => !!(c.tr.programs || [])[a.p - 1],
+    tip: 'Remove this program: the sections that chose it keep the sound before',
+    gen: (c, r) => (c.tr.programs || []).length ? { p: 1 + rnd(r, c.tr.programs.length) } : null, run: (c, a) => E.removeProgram(c.s, c.t, a.p) },
   { id: 'sound.keep', label: 'KEEP', short: 'KEEP', icon: 'save', tip: 'Keep this sound as a user preset', prompt: { title: 'KEEP SOUND', text: 'A name for the preset:', value: c => patchOf(c).name, max: 14 }, gen: (c, r) => ({ value: 'KEPT ' + rnd(r, 99) }),
     run: (c, a) => L.saveUser('patches', a.value, { name: a.value, cat: c.drum ? 'DRUM' : 'USER', patch: V.clone(Object.assign({}, patchOf(c), { name: a.value })) }).then(() => { K.say('Kept ' + a.value); return null; }) },
   { id: 'track.mode', label: 'TRACK KIND', noIcon: 'its label', short: (c, a) => ['POLY', 'MONO', 'DRUMS'][a.v], icon: (c, a) => ['mPOLY', 'mMONO', 'mDRUMS'][a.v], on: (c, a) => c.tr.mode === [0, 1, 3][a.v] || (a.v === 1 && c.tr.mode === 2),
@@ -84,7 +94,7 @@ C.defs('sound', [
   { id: 'pop.close', label: 'CLOSE', icon: 'del', when: () => !!U.pop, tip: 'Close', gen: () => ({}), run: () => { U.pop = null; } },
   { id: 'sound.algo', label: 'ALGORITHM', icon: 'pSound', when: (c, a) => a.value >= 0 && a.value < 12, tip: (c, a) => (a.value + 1) + ' ' + (D.ALGOS[a.value] || {}).name + ': ' + (D.ALGO_TIP[a.value] || ''), gen: (c, r) => ({ value: rnd(r, 12) }),
     run: (c, a) => { U.pop = null; return patchOf(c).algo === a.value ? [] : [O.set(PP(c).concat('algo'), a.value)]; } },
-  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => D.OPTYPE_TIP[a.type] || a.type, gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
+  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => (D.OPTYPE_TIP[a.type] || a.type) + ((M.OP_COST || {})[a.type] ? ' (' + M.OP_COST[a.type] + (a.type === 'VOICE' ? ' slots a singer)' : M.OP_COST[a.type] === 1 ? ' slot a note)' : ' slots a note)') : ''), gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
     run: (c, a) => { U.op = a.k; U.pop = null; const op = opOf(c, a.k); return op.type === a.type ? [] : [O.set(PP(c).concat('ops', a.k), withKind(op, a.type))]; } },
   { id: 'op.select', label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => [O.set(PP(c).concat('ops', a.k), withKind(D.initOp(), opOf(c, a.k).type || 'OFF'))] },
@@ -118,6 +128,9 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
+  K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'PROGRAMS ' + (tr.programs.length + 1) : 'PROGRAMS', font: 'small', menuW: 230,
+    items: () => [{ cmd: 'program.keep' }].concat((tr.programs || []).length ? [{ sep: true, label: 'PROGRAMS' }] : [], ...(tr.programs || []).map((g, i) => [{ cmd: 'program.edit', args: { p: i + 1 } }, { cmd: 'program.remove', args: { p: i + 1 } }])) });
+
   [0, 1, 2].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 78, hy, 76, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' }));
   let y = c.y;
   if (drum) { // the pads, and the selected pad's sound (drum sounds only)
@@ -143,8 +156,10 @@ function draw(r) {
     K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
   });
   y += th + 4;
-  // the current one's name
-  K.label('snd.algn', sx0, y + 7, sw0, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  // the current one's name; and what a note of this sound takes from the pool (section 22)
+  const cost = V.patchCost ? V.patchCost(pt) : 0, hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE', hw = Math.ceil(G.tw(hd, 'small')) + 4;
+  K.label('snd.algn', sx0, y + 7, sw0 - hw - 8, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
@@ -159,6 +174,8 @@ function draw(r) {
         K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, tyy - 1, 70, 60, 'amber', 2);
         G.icon('T_' + ty, tx + 18, tyy + 5, 'ink', null, 32);
         K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, 'ink', 'small', 'center');
+        const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)
+        if (cost) K.label('op' + k + '.tyc' + i, tx + 44, tyy + 9, 20, String(cost), 'g4', 'small', 'right');
         K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: 'finger', cmd: 'op.kind', tip: C.tipOf('op.kind', { k, type: ty }), click: () => C.exec('op.kind', { k, type: ty }) });
       });
     });

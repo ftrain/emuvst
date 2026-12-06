@@ -19,7 +19,8 @@
 //   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
 //   fill(bool)   modWheel(0..1)   select(t)
 //   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
-// Notes (t: track 0..15; on a drum track note is the pad 0..7)
+//   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds}   the ISD-88's budget (section 22)
+// Notes (t: track 0..7; on a drum track note is the pad 0..7)
 //   noteOn(t, note, vel)   noteOff(t, note)          a sound, as is (previews)
 //   liveNoteOn(t, note, vel)   liveNoteOff(t, note)  played: through the track's mangles, recorded when recording
 //   say(t)                                           the track's whole lyric
@@ -83,7 +84,7 @@
 //
 // Event "s88status", about 30 times a second, JSON text:
 //   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
-//     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
+//     pool: [n] (each track's slots in use), slots, slotsMax (the machine's, and the pool), stolen: [n] (notes the budget took), prog: [n], transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
 //     playStep: [n], playPass: [n] (the pass of the pattern playing, for its SUBs), cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
@@ -122,7 +123,7 @@
 //   M.onSamplesChanged()   set by the screen: the sample list changed
 // Live state (updated from the status)
 //   M.meters               Float32Array(17): [0..15] the tracks, [16] the master     M.masterMeter (the same as [16])
-//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(16)  oscillators in use
+//   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(8)  each track's slots in use (M.status.slots, slotsMax, stolen: section 22)
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
 //   M.trackState[t]        {queued, pass}                    M.scenePending   M.stutterOn   M.status (the last)

@@ -33,8 +33,6 @@ const I = G.ICONS = {
   metro: { 12: ['....###..#..', '...#nnn##...', '...#nn###...', '..#nn#mm#...', '..#nn#mm#...', '..#nnn###...', '.#nnnn#nn#..', '.#nnn#nnn#..', '.#nnn#nnn#..', '#nnn#nnnnn#.', '#dddddddddd#', '.##########.'] },
   // a green cross: add one
   plus: { 12: ['.....##.....', '....#gg#....', '....#gg#....', '....#gg#....', '.####gg####.', '#gggggggggg#', '#gggggggggg#', '.####gg####.', '....#gg#....', '....#gg#....', '....#gg#....', '.....##.....'] },
-  // a red bar: take one away, zoom out
-  minus: { 12: ['............', '............', '............', '.##########.', '#rrrrrrrrrr#', '#rrrrrrrrrr#', '#rrrrrrrrrr#', '.##########.', '............', '............', '............', '............'] },
   // a red X: remove this one
   del: { 12: ['..#.........', '.#r#....##..', '.#rr#..#rr#.', '.#rrr##rrr#.', '..#rrrrrr#..', '...#rrrr#...', '...#rrrr#...', '..#rrrrrr#..', '.#rrr##rrr#.', '.#rr#..#rr#.', '.#r#....##..', '..#.........'] },
   // a metal dustbin with its lid: delete

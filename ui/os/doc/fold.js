@@ -1,0 +1,170 @@
+// STELLATE 88 song kernel: the fold-down (docs/STELLATE88.md section 22). The machine has eight tracks; a song saved
+// with more is folded into eight as it loads, so its music is kept where it can be:
+//   PADS     a drum track whose pads fit in another drum track's free pads plays from there (its patterns merged
+//            into that track's, its level put into the pads' trims);
+//   PROGRAM  a track that rests wherever another (of the same mode) plays moves onto that track as a program: its
+//            patterns join that track's, its sound becomes a program, and each section switches with a program change;
+//   DROPPED  else the track that plays the fewest bars goes.
+// What happened is song.fold: [{ name, how, into }]. Pure and deterministic; a song of eight tracks or fewer comes back
+// as it is. src/stellate88/Fold.cpp does the same for the engine (tests/ui/kernel.js checks they agree).
+// Defines window.S88Fold (and module.exports in node).
+(function (root) {
+'use strict';
+const MAX = 8, MAX_PATS = 64, MAX_PROGS = 15;
+const clone = x => JSON.parse(JSON.stringify(x));
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const lcm = (a, b) => a / gcd(a, b) * b;
+const dB = (lb, la) => 20 * Math.log10(Math.max(0.1, lb) / Math.max(0.1, la));
+const round1 = x => Math.round(x * 10) / 10;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function fold(song) {
+  if (!song || !Array.isArray(song.tracks) || song.tracks.length <= MAX) return song;
+  const s = clone(song), report = [];
+  s.scenes = Array.isArray(s.scenes) ? s.scenes : [];
+  s.sections = Array.isArray(s.sections) ? s.sections : [];
+  const sceneIdx = id => s.scenes.findIndex(x => x.id === id);
+  // the scenes the song plays (a song without sections: every scene)
+  const used = () => { const u = new Set(s.sections.map(x => sceneIdx(x.scene)).filter(k => k >= 0)); return s.sections.length ? u : new Set(s.scenes.map((_, k) => k)); };
+  const pat = (t, k) => { const sc = s.scenes[k], p = sc && Array.isArray(sc.pats) ? sc.pats[t] : -1; return p != null && p >= 0 && s.tracks[t].patterns[p] ? p : -1; };
+  const sounds = p => !!p && ((p.notes || []).length > 0 || (p.mangles || []).length > 0 || (p.subs || []).length > 0);
+  const plays = (t, k) => { const p = pat(t, k); return p >= 0 && sounds(s.tracks[t].patterns[p]); };
+  const level = t => s.tracks[t].level != null ? s.tracks[t].level : 80;
+  const progsOf = t => Array.isArray(s.tracks[t].programs) ? s.tracks[t].programs : [];
+  const pcOf = (x, t) => Array.isArray(x.pc) && x.pc[t] != null ? x.pc[t] : -1;
+  // a track's program in each section, chased from the start (program 0 there)
+  const chase = t => { let now = 0; return s.sections.map(x => { const v = pcOf(x, t); if (v >= 0) now = v; return now; }); };
+  const trim = (p, d) => { if (p) p.gain = round1(clamp((p.gain || 0) + d, -24, 24)); return p; };
+  const padsOf = t => { const u = new Set(); for (const p of s.tracks[t].patterns) { for (const x of p.notes || []) u.add(((x.n % 8) + 8) % 8); for (const v of (p.subs || [])) for (const vr of v.vars || []) for (const x of vr.notes || []) u.add(((x.n % 8) + 8) % 8); } return [...u].sort((a, b) => a - b); };
+  const remove = b => {
+    s.tracks.splice(b, 1);
+    s.scenes.forEach(sc => { if (Array.isArray(sc.pats)) sc.pats.splice(b, 1); });
+    s.sections.forEach(x => { if (Array.isArray(x.pc)) { x.pc.splice(b, 1); while (x.pc.length && x.pc[x.pc.length - 1] < 0) x.pc.pop(); if (!x.pc.length) delete x.pc; } });
+    if (s.remix && s.remix.target != null) { if (s.remix.target === b) s.remix.target = -1; else if (s.remix.target > b) s.remix.target--; }
+    if (s.band) {
+      if (Array.isArray(s.band.members)) s.band.members = s.band.members.map(t => t === b ? -1 : t > b ? t - 1 : t);
+      if (Array.isArray(s.band.added)) s.band.added = s.band.added.filter(x => x.track !== b).map(x => Object.assign({}, x, { track: x.track > b ? x.track - 1 : x.track }));
+    }
+  };
+  const setPc = (x, t, v) => { if (!Array.isArray(x.pc)) x.pc = []; while (x.pc.length <= t) x.pc.push(-1); x.pc[t] = v; while (x.pc.length && x.pc[x.pc.length - 1] < 0) x.pc.pop(); if (!x.pc.length) delete x.pc; };
+
+  // ---- PADS: drum track b into drum track a's free pads
+  function padsPlan(a, b) {
+    const A = s.tracks[a], B = s.tracks[b];
+    if (A.mode !== 3 || B.mode !== 3 || (A.div || 1) !== (B.div || 1) || progsOf(a).length || progsOf(b).length) return null;
+    // (a mangle that is off comes along, its NOTE moved to the pad; one that plays would write onto the wrong pads)
+    if (B.patterns.some(p => (p.mangles || []).some(m => m.on !== 0) || (p.lanes || []).length || (p.subs || []).length)) return null;
+    const pa = padsOf(a), pb = padsOf(b), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !pa.includes(k));
+    if (pb.length > free.length) return null;
+    const map = {}; pb.forEach((k, i) => { map[k] = free[i]; });
+    const U = used(), combos = [];
+    let n = A.patterns.length;
+    const seen = new Map();
+    for (let k = 0; k < s.scenes.length; ++k) {
+      const qb = pat(b, k); if (qb < 0) continue;
+      const qa = pat(a, k), key = qa + ',' + qb;
+      if (seen.has(key)) continue;
+      if (qa >= 0) {
+        const P = A.patterns[qa], L = lcm(P.len, B.patterns[qb].len);
+        const ok = L <= 64 && !(P.mangles || []).length && !(P.lanes || []).length && (!(P.subs || []).length || L === P.len);
+        if (!ok) { if (U.has(k)) return null; seen.set(key, -2); continue; } // (a scene the song never plays: b rests there)
+      }
+      seen.set(key, n++); combos.push([qa, qb]);
+    }
+    if (n > MAX_PATS) return null;
+    return { map, seen, combos };
+  }
+  function padsMerge(a, b, plan) {
+    const A = s.tracks[a], B = s.tracks[b], d = dB(level(b), level(a));
+    const chokes = new Set((A.kit || []).map(p => p.choke || 0).filter(c => c > 0));
+    const nextChoke = c => { let k = c; while (chokes.has(k) && k < 16) k++; return k; };
+    const chokeMap = {};
+    for (const [from, to] of Object.entries(plan.map)) {
+      const p = trim(clone(B.kit[+from]), d);
+      if (p.choke > 0) { if (chokeMap[p.choke] == null) { chokeMap[p.choke] = nextChoke(p.choke); chokes.add(chokeMap[p.choke]); } p.choke = chokeMap[p.choke]; }
+      A.kit[to] = p;
+    }
+    const remap = x => Object.assign({}, x, { n: plan.map[((x.n % 8) + 8) % 8] });
+    const remapMangles = q => { (q.mangles || []).forEach(m => { if (m.p && typeof m.p.note === 'number') { const k = ((m.p.note % 8) + 8) % 8; if (plan.map[k] != null) m.p.note = plan.map[k]; } }); };
+    for (const [qa, qb] of plan.combos) {
+      const P = qb >= 0 ? B.patterns[qb] : null;
+      if (qa < 0) { const q = clone(P); q.notes = q.notes.map(remap); remapMangles(q); q.name = String(q.name || 'B').slice(0, 16); A.patterns.push(q); continue; }
+      const Q = clone(A.patterns[qa]), L = lcm(Q.len, P.len);
+      const tile = (notes, len) => { const out = []; for (let o = 0; o < L; o += len) for (const x of notes) out.push(Object.assign({}, x, { s: x.s + o })); return out; };
+      Q.notes = tile(Q.notes, Q.len).concat(tile(P.notes.map(remap), P.len)).sort((x, y) => x.s - y.s || x.n - y.n);
+      Q.len = L; Q.name = (String(Q.name || 'A').slice(0, 7) + '+' + String(P.name || 'B').slice(0, 8)).slice(0, 16);
+      A.patterns.push(Q);
+    }
+    s.scenes.forEach((sc, k) => {
+      const qb = pat(b, k); if (qb < 0) return;
+      const v = plan.seen.get(pat(a, k) + ',' + qb);
+      if (v >= 0) sc.pats[a] = v;
+    });
+    report.push({ name: B.name, how: 'PADS', into: A.name });
+    remove(b);
+  }
+
+  // ---- PROGRAM: track b onto track a, its sound a program, a program change per section
+  // strict: the same mode; else POLY and MONO may share (the track keeps its own)
+  function progOk(a, b, strict) {
+    const A = s.tracks[a], B = s.tracks[b];
+    const modeOk = A.mode === B.mode || (!strict && A.mode !== 3 && B.mode !== 3);
+    if (!modeOk || (A.div || 1) !== (B.div || 1) || (A.follow || 'DEGREE') !== (B.follow || 'DEGREE')) return false;
+    if (A.lyric && B.lyric && A.lyric !== B.lyric) return false;
+    if (A.patterns.length + B.patterns.length > MAX_PATS || progsOf(a).length + 1 + progsOf(b).length > MAX_PROGS) return false;
+    for (const k of used()) if (plays(a, k) && plays(b, k)) return false;
+    return true;
+  }
+  function progMerge(a, b) {
+    const A = s.tracks[a], B = s.tracks[b], d = dB(level(b), level(a));
+    const ca = chase(a), cb = chase(b), playsA = s.sections.map(x => plays(a, sceneIdx(x.scene))), playsB = s.sections.map(x => plays(b, sceneIdx(x.scene)));
+    if (!Array.isArray(A.programs)) A.programs = [];
+    const base = A.programs.length + 1;
+    const own = { name: String(B.name || 'TRACK').slice(0, 24) };
+    if (B.mode === 3) { own.kit = (B.kit || []).map(p => trim(clone(p), d)); if (B.patch) own.patch = trim(clone(B.patch), d); } else own.patch = trim(clone(B.patch), d);
+    A.programs.push(own);
+    progsOf(b).forEach(g => { const x = clone(g); if (x.patch) trim(x.patch, d); if (x.kit) x.kit.forEach(p => trim(p, d)); A.programs.push(x); });
+    const off = A.patterns.length;
+    B.patterns.forEach(p => A.patterns.push(clone(p)));
+    s.scenes.forEach((sc, k) => { const qb = pat(b, k); if (qb >= 0 && pat(a, k) < 0) sc.pats[a] = off + qb; });
+    if (B.lyric && !A.lyric) A.lyric = B.lyric;
+    let now = 0;
+    s.sections.forEach((x, si) => {
+      const want = playsB[si] && !playsA[si] ? base + cb[si] : playsA[si] ? ca[si] : null;
+      if (want != null && want !== now) { setPc(x, a, want); now = want; } else setPc(x, a, -1);
+    });
+    report.push({ name: B.name, how: 'PROGRAM', into: A.name, program: base });
+    remove(b);
+  }
+
+  // ---- DROPPED: the track that plays the fewest bars
+  function drop() {
+    const bars = s.tracks.map((_, t) => s.sections.reduce((acc, x) => acc + (plays(t, sceneIdx(x.scene)) ? (x.bars || 1) * (x.repeat || 1) : 0), 0));
+    let b = s.tracks.length - 1;
+    for (let t = s.tracks.length - 1; t >= 0; --t) if (bars[t] < bars[b]) b = t;
+    report.push({ name: s.tracks[b].name, how: 'DROPPED', into: '' });
+    remove(b);
+  }
+
+  while (s.tracks.length > MAX) {
+    const n = s.tracks.length;
+    let done = false;
+    for (let b = n - 1; b >= 0 && !done; --b) for (let a = 0; a < n && !done; ++a) {
+      if (a === b) continue;
+      const plan = padsPlan(a, b);
+      if (plan) { padsMerge(a, b, plan); done = true; }
+    }
+    for (const strict of [true, false])
+      for (let b = n - 1; b >= 0 && !done; --b) for (let a = 0; a < n && !done; ++a) {
+        if (a !== b && progOk(a, b, strict)) { progMerge(a, b); done = true; }
+      }
+    if (!done) drop();
+  }
+  s.tracks.forEach(t => { if (t.cur >= t.patterns.length) t.cur = 0; });
+  s.fold = (Array.isArray(song.fold) ? song.fold : []).concat(report);
+  return s;
+}
+const F = { fold, MAX };
+root.S88Fold = F;
+if (typeof module !== 'undefined' && module.exports) module.exports = F;
+})(typeof window !== 'undefined' ? window : globalThis);

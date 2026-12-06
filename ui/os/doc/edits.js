@@ -20,6 +20,14 @@ const remapScenes = (s, map, fill = -1) => {
     for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = fill;
     if (!O.equal(out, sc.pats)) ops.push(O.set(['scenes', k, 'pats'], out));
   });
+  // the sections' program changes follow their tracks (section 22)
+  (s.sections || []).forEach((x, k) => {
+    if (!Array.isArray(x.pc)) return;
+    const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+    for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = -1;
+    while (out.length && out[out.length - 1] < 0) out.pop();
+    if (!O.equal(out, x.pc)) ops.push(out.length ? O.set(['sections', k, 'pc'], out) : O.set(['sections', k, 'pc'], undefined));
+  });
   return ops;
 };
 E.addTrack = (s, o = {}) => {
@@ -39,13 +47,59 @@ E.removeTrack = (s, i) => {
 E.duplicateTrack = (s, i) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16) || !s.tracks[i]) return [];
   const c = clone(s.tracks[i]); c.name = (c.name.slice(0, 7) + ' 2'); c.midiCh = Math.min(16, s.tracks.length + 1);
-  // the copy plays what the original does in every scene
-  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }));
+  // the copy plays what the original does in every scene, and changes program where it does
+  const pcs = (s.sections || []).map((x, k) => {
+    if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
+    const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
+  }).filter(Boolean);
+  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs);
 };
 E.moveTrack = (s, from, to) => {
   const n = s.tracks.length; if (from === to || from < 0 || to < 0 || from >= n || to >= n) return [];
   const map = t => { if (t === from) return to; if (from < to && t > from && t <= to) return t - 1; if (from > to && t >= to && t < from) return t + 1; return t; };
   return [O.move(['tracks'], from, 1, to)].concat(remapScenes(s, map));
+};
+
+// ======================================================================= programs (docs/STELLATE88.md 22)
+// A track's programs: other sounds it switches to where a section sends a program change (program 0 is its own sound).
+const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
+  const pc = Array.isArray(x.pc) ? x.pc.slice() : [];
+  const now = pc[t] != null ? pc[t] : -1, want = f(now, k);
+  if (want === now) return null;
+  while (pc.length <= t) pc.push(-1);
+  pc[t] = want;
+  while (pc.length && pc[pc.length - 1] < 0) pc.pop();
+  return O.set(['sections', k, 'pc'], pc.length ? pc : undefined);
+}).filter(Boolean);
+// section k sends track t program v (-1: no change)
+E.setPc = (s, k, t, v) => { const x = s.sections[k]; if (!x || !s.tracks[t] || v < -1 || v > (s.tracks[t].programs || []).length) return []; return pcOps(s, t, (now, j) => j === k ? v : now); };
+// the track's sound kept as a new program (a copy: edit the sound on, and switch between them)
+E.keepProgram = (s, t) => {
+  const tr = s.tracks[t]; if (!tr || (tr.programs || []).length >= (M().MAX_PROGRAMS || 15)) return [];
+  const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'PROGRAM').slice(0, 24) };
+  if (tr.mode === 3) { g.kit = clone(tr.kit || []); if (tr.patch) g.patch = clone(tr.patch); } else g.patch = clone(tr.patch);
+  return [O.set(T(t, 'programs'), (tr.programs || []).concat([g]))];
+};
+// program p to the front, so SOUND edits it: it and the track's own sound change places, and the program changes with
+// them (what plays where stays the same: the song's start, which plays program 0, now asks for p)
+E.editProgram = (s, t, p) => {
+  const tr = s.tracks[t], progs = (tr && tr.programs) || [];
+  if (!progs[p - 1]) return [];
+  const g = progs[p - 1], own = { name: String((tr.patch && tr.patch.name) || tr.name || 'PROGRAM').slice(0, 24) };
+  if (tr.mode === 3) { own.kit = clone(tr.kit || []); if (tr.patch) own.patch = clone(tr.patch); } else own.patch = clone(tr.patch);
+  const next = progs.slice(); next[p - 1] = own;
+  const ops = [O.set(T(t, 'programs'), next)];
+  if (g.patch) ops.push(O.set(T(t, 'patch'), clone(g.patch)));
+  if (tr.mode === 3 && g.kit) ops.push(O.set(T(t, 'kit'), clone(g.kit)));
+  const first = (s.sections || []).findIndex(x => Array.isArray(x.pc) && x.pc[t] >= 0);
+  return ops.concat(pcOps(s, t, (now, k) => now === p ? 0 : now === 0 ? p : (k === 0 && first !== 0 ? p : now)));
+};
+// program p goes; the sections that asked for it ask for nothing, the later ones move down
+E.removeProgram = (s, t, p) => {
+  const tr = s.tracks[t], progs = (tr && tr.programs) || [];
+  if (!progs[p - 1]) return [];
+  const next = progs.slice(); next.splice(p - 1, 1);
+  return [O.set(T(t, 'programs'), next.length ? next : undefined)].concat(pcOps(s, t, now => now === p ? -1 : now > p ? now - 1 : now));
 };
 
 // ======================================================================= patterns
