@@ -91,12 +91,12 @@ function boot(opts = {}) {
   console.error = (...a) => errors.push(a.map(x => String(x && x.stack || x)).join(' ').slice(0, 400));
   process.on('unhandledRejection', e => errors.push('REJECTION ' + (e && e.stack || e)));
   let step = 0;
-  const status = () => JSON.stringify({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
+  const status = () => JSON.stringify(Object.assign({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
     transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: !!T.rec, mode: T.mode || 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
     tablePos: Array.from({ length: 8 }, (_, t) => [(step * 3) % 128, (step * 5 + 40) % 128, (step * 7 + 90) % 128]),
     mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]), gr: Array.from({ length: 8 }, (_, t) => t === 1 ? 2.5 : 0), duck: Array.from({ length: 8 }, (_, t) => t === 1 ? 'SUB' : t === 2 ? 'PRESENCE' : null),
       role: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'DRUMS', 'LEAD', 'VOICE', 'KEYS'], comp: Array(8).fill(0.4), lufsM: -10.2, lufsS: -11.4, lufsI: -12.1, truePeak: -1.2, limiter: 0.8, glue: [0.5, 1.2, 0.3], tape: -20, latency: 63 },
-    speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 });
+    speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 }, H.statusPatch || {}));
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');
   const OS = JSON.parse('[' + /const OS = \[([\s\S]*?)\];/.exec(html)[1].replace(/'/g, '"') + ']');
@@ -111,6 +111,9 @@ function boot(opts = {}) {
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
+  // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
+  // for the plugin's answer or a timer waits this way, never a fixed sleep
+  H.until = async (cond, ms = 4000) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 5)); } return true; };
   H.tick = async (n = 1) => { for (let i = 0; i < n; ++i) { await new Promise(r => setImmediate(r)); } };
   H.wait = ms => { now += ms; };
   H.ev = (x, y, o = {}) => Object.assign({ clientX: x, clientY: y, pointerId: 1, shiftKey: false, altKey: false, preventDefault() {}, deltaY: -1 }, o);

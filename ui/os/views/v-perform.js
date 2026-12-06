@@ -5,7 +5,7 @@
 // a bar, two bars, four bars); with RECORD on it is written into the playing pattern as a lane (ONCE, LOOP or
 // PING-PONG). The panel beside ARRANGE in both views: RECORD and how gestures play, SMOOTH, the master's bars and the
 // REMIX. A track's row in the PERFORM view: its header (name, mute, solo, pattern, FOLLOW) and its bars (the SET).
-// The scenes, as tiles to launch. The STELLATE 88 has no knobs: values are bar-sliders (and faders in the master).
+// The scenes launch from ARRANGE's SCENES row. The STELLATE 88 has no knobs: values are bar-sliders (and faders in the master).
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
@@ -81,34 +81,52 @@ function setOps(c, v) {
   return [O.set(c.path, v)];
 }
 // a gesture (song version 3): the motion is captured over the time you move it. RECORD on (option flips it for one
-// gesture): written, a value a step, into the track's current pattern as a lane of that destination, with the play
-// mode (ONCE, LOOP, PING-PONG). RECORD off: a live motion, the engine plays it back ONCE (then holds), LOOPs or
-// PING-PONGs in musical time (an engine without motions ramps to where you let go, smoothed as the page says); a
-// control without a host parameter (the EQ, before the engine has one) is written as you move it
+// gesture): what it is heard as (below) is written, a value a step, into the track's current pattern as a lane of
+// that destination, with the play mode (ONCE, LOOP, PING-PONG). RECORD off: ONCE ramps from where it was to where you
+// let go over the SMOOTH length, in musical time (the engine's ramp); LOOP and PING-PONG play the motion, one pass as
+// long as SMOOTH says. A control without a host parameter is written as you move it
 const PLAYS = ['ONCE', 'LOOP', 'PINGPONG'];
 const stepMs = () => 60000 / (M.song.bpm || 120) / 4;
+// SMOOTH as a length in steps (the engine's SMOOTH_STEPS): JUMP at once, STEP to the next step, 1/4 a beat, then bars
+const SMOOTH_STEPS = { JUMP: 0, STEP: 1, '1/4': 4, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64 };
+V.SMOOTH_STEPS = SMOOTH_STEPS;
+// what a gesture is heard as, [ms, value] points: ONCE, a ramp from where it was to where you let go over the SMOOTH
+// length; LOOP and PING-PONG, the motion's shape with one pass stretched to the SMOOTH length (its own length for JUMP
+// and STEP). RECORD writes this into the lane, so the lane plays what you heard.
+function heard(mo, to, sm, play) {
+  const n = SMOOTH_STEPS[sm] != null ? SMOOTH_STEPS[sm] : 1, ms = stepMs();
+  if (play === 'ONCE' || mo.pts.length < 2) return n <= 0 ? [[0, to]] : [[0, mo.from], [n * ms, to]];
+  const dur = mo.pts[mo.pts.length - 1][0];
+  if (n < 4 || dur <= 0) return mo.pts.slice();
+  return mo.pts.map(([t, v]) => [Math.round(t / dur * n * ms), v]);
+}
+V.perfHeard = heard;
 function gesture(c, value, final, smooth, a = {}) {
   const sm = smooth || (K.mouse.shift ? 'JUMP' : smoothNow()); value = clamp(Math.round(value), c.min, c.max);
-  const mo = U.perform.motion && U.perform.motion.param === c.key ? U.perform.motion : (U.perform.motion = { param: c.key, t0: K.now(), pts: [], step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
+  const mo = U.perform.motion && U.perform.motion.param === c.key ? U.perform.motion : (U.perform.motion = { param: c.key, t0: K.now(), pts: [], from: valueOf(c), step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
   mo.pts.push([Math.round(K.now() - mo.t0), value]);
   U.perform.targets[c.key] = value;
   const record = a.record != null ? !!a.record : !!U.perform.record !== !!K.mouse.alt, play = PLAYS[a.play != null ? a.play : U.perform.play] || 'ONCE';
   if (!final) return (sm === 'JUMP' || c.i < 0) && !(record && c.t != null) ? (valueOf(c) === value ? [] : setOps(c, value)) : [];
   delete U.perform.targets[c.key]; U.perform.motion = null;
-  if (record && c.t != null && c.P.lane) return recordLane(c.t, c.P.lane, mo, c, play);
+  const pts = heard(mo, value, sm, play);
+  if (record && c.t != null && c.P.lane) return recordLane(c.t, c.P.lane, { pts, step0: mo.step0 }, c, play);
   if (c.i < 0) return valueOf(c) === value ? [] : setOps(c, value);
-  if (M.engineV3 && M.call && mo.pts.length > 1) { M.call('motion', c.i, mo.pts, play); return []; }
+  // the engine: ONCE ramps over the SMOOTH length in musical time (Engine::ramp); LOOP and PING-PONG play the motion
+  if (play !== 'ONCE' && M.engineV3 && M.call && pts.length > 1) { M.call('motion', c.i, pts, play); return []; }
   V.ramp(c.i, value, sm);
   return M.call ? (sm === 'JUMP' && valueOf(c) !== value ? setOps(c, value) : []) : setOps(c, value);
 }
-// the motion, quantised to steps, into the track's current pattern as a lane (from the step it started on)
+// the motion as heard, quantised to steps, into the track's current pattern as a lane (from the step it started on);
+// between two points the value is the line between them (a ramp is written as a ramp)
 function recordLane(t, dst, mo, q, play) {
   const tr = M.song.tracks[t], pi = tr.cur, pat = tr.patterns[pi], len = pat.len, j = pat.lanes.findIndex(l => l.dst === dst);
-  const dur = mo.pts[mo.pts.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = V.playing() ? mo.step0 % len : 0;
+  const P0 = mo.pts, dur = P0[P0.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = V.playing() ? mo.step0 % len : 0;
+  const at = tms => { if (tms <= P0[0][0]) return P0[0][1]; for (let k = 1; k < P0.length; ++k) if (tms <= P0[k][0]) { const [a0, v0] = P0[k - 1], [a1, v1] = P0[k]; return a1 > a0 ? v0 + (v1 - v0) * (tms - a0) / (a1 - a0) : v1; } return P0[P0.length - 1][1]; };
   const vals = j >= 0 ? pat.lanes[j].vals.slice() : Array(len).fill(-1);
-  for (let k = 0; k < steps; ++k) { const tms = k * stepMs(); let v = mo.pts[0][1]; for (const [ms, x] of mo.pts) if (ms <= tms) v = x; vals[(s0 + k) % len] = clamp(Math.round((v - q.min) / (q.max - q.min) * 127), 0, 127); }
+  for (let k = 0; k < steps; ++k) vals[(s0 + k) % len] = clamp(Math.round((at(k * stepMs()) - q.min) / (q.max - q.min) * 127), 0, 127);
   const P = ['tracks', t, 'patterns', pi, 'lanes'];
-  K.say('Recorded ' + dst + ' into ' + pat.name + ' (' + play + ')');
+  K.say('Recorded ' + dst + ' into ' + pat.name + ' (' + play + ', ' + steps + ' step' + (steps === 1 ? '' : 's') + ')');
   return j >= 0 ? [O.set(P.concat(j, 'vals'), vals), O.set(P.concat(j, 'play'), play)] : [O.insert(P, pat.lanes.length, { dst, vals, play, on: 1 })];
 }
 const okTrack = (c, a) => !!c.s.tracks[a.t];
@@ -174,7 +192,6 @@ C.defs('arrange', [
   { id: 'scene.rename', label: 'RENAME A SCENE', icon: 'rename', when: (c, a) => !!c.s.scenes[a.i], tip: 'Rename this scene', prompt: { title: 'RENAME SCENE', text: "The scene's name:", value: (c, a) => c.s.scenes[a.i].name, max: 10 },
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length), value: 'S' + rnd(r, 99) } : null, run: (c, a) => [O.set(['scenes', a.i, 'name'], String(a.value).slice(0, 10))] },
   { id: 'scene.delete', label: 'DELETE A SCENE', icon: 'trash', when: (c, a) => !!c.s.scenes[a.i] && c.s.scenes.length > 1, tip: 'Delete this scene (undo brings it back)', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => E.deleteScene(c.s, a.i) },
-  { id: 'scenes.page', label: 'MORE SCENES', icon: (c, a) => a.d < 0 ? 'up' : 'down', tip: (c, a) => a.d < 0 ? 'Earlier scenes' : 'More scenes', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.perform.scenePage = Math.max(0, U.perform.scenePage + a.d); } },
 ]);
 
 // ======================================================================= a bar-slider (the PERFORM cell)
@@ -208,7 +225,7 @@ V.perfCell = (t, k, x, y, w, h, o = {}) => {
 V.PERF_COLS = 5;
 // the bars a PERFORM row shows now (its SET; ALL from where it has slid to)
 V.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + V.PERF_COLS) : s[1]; };
-V.PERF_HEAD = 172; // a row's header
+V.PERF_HEAD = 192; // a row's header
 V.PERF_W = 5 * 50; // its bars
 // the names over the bars' columns, in the ruler's row; and the SET's arrows when it slides
 V.perfColHeads = (x, y, w, h) => {
@@ -232,6 +249,7 @@ V.perfRow = (ti, x, y, w, h, base) => {
   if (t.mode !== 3) { const fo = t.follow || 'DEGREE';
     K.menuButton('pf.f' + ti, f.take(28), by, 28, bh, { cmd: 'menu.follow', icon: null, label: ['OFF', 'DEG', 'SEM', 'TON'][Math.max(0, V.FOLLOWS.indexOf(fo))], on: fo !== 'OFF', col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210, tip: t.name + (fo !== 'OFF' ? ' follows the chords: ' + fo : ' does not follow the chords (OFF)') + '. Click to choose', items: () => V.followItems(ti) }); }
   else f.take(28);
+  if (V.tableOpOf && V.tableOpOf(ti) >= 0 && base >= 17) V.cubeGlyph(ti, x + hw - 36, y + Math.round((base - 1 - 16) / 2), 'pf.cube' + ti); // its TABLE, live
   K.button('pf.open' + ti, x + hw - 16, by, 14, bh, { cmd: 'perform.expand', args: { t: ti }, label: '', flat: true, iconSize: 12 });
   // the bars of the SET
   const keys = V.perfKeys(), cw = (w - hw) / keys.length;
@@ -278,37 +296,4 @@ function remix(x, y, w, h) {
   if (yy + 16 <= y + h + 4) { K.field('pf.rxseed', x, yy, w - 24, 16, Object.assign(C.bind('remix.seed'), { label: 'SEED', min: 1, max: 999, def: 1 })); K.button('pf.rxdice', x + w - 20, yy, 20, 16, { cmd: 'remix.dice', label: '' }); }
 }
 
-// ======================================================================= the scenes, as tiles to launch (PERFORM view)
-V.perfScenes = (x, y, w, h) => {
-  const s = M.song, n = s.tracks.length, rows = h >= 90 ? 2 : 1;
-  G.fill(x, y, w, 1, 'g6');
-  K.label('pf.sc', x, y + 10, 64, 'SCENES', 'g3', 'small');
-  const plusW = 76, gap = 4, ty = y + 4, th = (h - 6 - gap * (rows - 1)) / rows, area = w - 66 - plusW - gap;
-  const cols = Math.max(1, Math.floor((area + gap) / (96 + gap))), tw = (area - (cols - 1) * gap) / cols, per = cols * rows;
-  const pages = Math.max(1, Math.ceil(s.scenes.length / per)); U.perform.scenePage = K.clamp(U.perform.scenePage || 0, 0, pages - 1);
-  const first = U.perform.scenePage * per;
-  if (pages > 1) {
-    K.button('pf.scup', x, y + 18, 28, Math.min(18, h - 20), { cmd: 'scenes.page', args: { d: -1 }, label: '', disabled: U.perform.scenePage === 0 });
-    K.button('pf.scdn', x + 31, y + 18, 28, Math.min(18, h - 20), { cmd: 'scenes.page', args: { d: 1 }, label: '', disabled: U.perform.scenePage >= pages - 1 });
-  }
-  s.scenes.slice(first, first + per).forEach((sc, j) => {
-    const k = first + j, tx = x + 66 + (j % cols) * (tw + gap), tyk = ty + Math.floor(j / cols) * (th + gap);
-    const on = s.curScene === k, hv = K.isHover('pf.scene' + k), col = sc.color && G.C[sc.color] ? sc.color : 'select';
-    K.bevel3(tx, tyk, tw, th, false, on ? col : hv ? 'g13' : 'g12');
-    K.elide('pf.scn' + k, tx + 5, tyk + 8, tw - (on || hv ? 46 : 10), sc.name, on ? 'white' : 'ink', 'small');
-    const mw = (tw - 10) / n, my = tyk + 15, mh = th - 19;
-    if (mh >= 2) for (let t = 0; t < n; ++t) G.fill(tx + 5 + t * mw, my, Math.max(1, mw - 1), mh, sc.pats[t] >= 0 ? G.TRACK[t % 8] : 'g8');
-    K.region(tx, tyk, tw, th, { id: 'pf.scene' + k, cursor: 'finger', cmd: 'scene.launch', tip: C.tipOf('scene.launch', { i: k }), click: () => C.exec('scene.launch', { i: k }), wheel: d => C.exec('scenes.page', { d: -d }) });
-    if (on || hv) {
-      K.button('pf.scren' + k, tx + tw - 20, tyk + 2, 17, 12, { cmd: 'scene.rename', args: { i: k }, label: '', flat: true });
-      K.button('pf.scdel' + k, tx + tw - 39, tyk + 2, 17, 12, { cmd: 'scene.delete', args: { i: k }, label: '', flat: true });
-    }
-  });
-  const tx = x + w - plusW, th2 = h - 6, hv = K.isHover('pf.addscene');
-  K.bevel3(tx, ty, plusW, th2, K.isDrag('pf.addscene'), hv ? 'plus' : 'plusDk');
-  G.icon('plus', tx + 6, ty + th2 / 2 - 6, 'white', 'white', 12);
-  K.label('pf.addl', tx + 20, ty + th2 / 2, plusW - 24, 'SCENE', 'white', 'small');
-  K.region(tx, ty, plusW, th2, { id: 'pf.addscene', cursor: 'finger', cmd: 'scene.capture', tip: C.tipOf('scene.capture'),
-    click: () => { C.exec('scene.capture'); U.perform.scenePage = Math.floor((M.song.scenes.length - 1) / per); } });
-};
 })();

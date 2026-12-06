@@ -6,6 +6,18 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 const clamp = K.clamp;
 V.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tip: 'The sample library: click to listen, chop, put on a pad or an operator, import, resample, keep a piece of the tape', draw });
+// where this sample is playing now (the engine's status.playPos, M.playPos[t]: [{op, kind, sample, pos, loop, rev}]): a
+// line on the waveform for each voice playing it, the loop shaded; nothing while the engine does not say
+V.samplePlayhead = (si, s, x, y, w, h) => {
+  const all = M.playPos; if (!all || !s || !s.data) return;
+  const len = s.data.length, frac = v => v <= 1 ? v : v / len;
+  for (const list of Array.isArray(all) ? all : []) for (const p of list || []) {
+    if (!p || (p.kind && p.kind !== 'SAMPLE') || !(p.sample === si || p.sample === s.name)) continue;
+    if (Array.isArray(p.loop)) { const a = frac(p.loop[0]), b = frac(p.loop[1]); G.alpha(0.18); G.fill(Math.round(x + a * w), y, Math.max(1, Math.round((b - a) * w)), h, 'glide'); G.alpha(1); }
+    const f = Math.max(0, Math.min(1, frac(p.pos || 0))), px = Math.round(x + f * w); // (pos is where it reads: REV runs it backwards)
+    G.fill(px, y, 1, h, 'white'); G.fill(px - 1, y, 3, 2, 'amber'); G.fill(px - 1, y + h - 2, 3, 2, 'amber');
+  }
+};
 const peaks = new Map(); // a cache of the waveforms' peaks (not state)
 function peakOf(i, cols) {
   const k = i + ':' + cols, s = M.samples[i]; if (!s || !s.data) return null;
@@ -101,13 +113,14 @@ function draw(r) {
     click: k => C.exec('sample.audition', { group: list[k].group }), dbl: k => C.exec('sample.use', { group: list[k].group }), tip: k => C.tipOf('sample.audition', { group: list[k].group }) });
   if (!list.length) K.label('sm.empty', lx + 10, c.y + 20, lw - 20, q ? 'Nothing called that' : U.sample.cat === 'USER' ? 'Import, or cut the tape' : 'None here', 'g5');
   const grp = groups.find(g => g.group === U.sample.sel), si = grp ? zoneFor(grp, U.sample.last || 60) : -1, s = M.samples[si], wx = lx + lw + 10, ww = c.x + c.w - 6 - wx;
-  const wh = 230; G.well(wx, c.y, ww, wh, 'well');
+  const wh = 230; G.well(wx, c.y, ww, wh, 'well'); V.sampleShown = si; // (the zone the waveform shows)
   if (s) {
     const pk = peakOf(si, Math.floor(ww)); G.fill(wx, c.y + wh / 2, ww, 1, 'wellLine2');
     if (pk) for (let x = 0; x < Math.floor(ww); ++x) { const lo = pk[x * 2], hi = pk[x * 2 + 1]; G.fill(wx + x, Math.round(c.y + wh / 2 - hi * (wh / 2 - 6)), 1, Math.max(1, Math.round((hi - lo) * (wh / 2 - 6))), 't3'); }
     G.clip(wx, c.y, ww, wh);
     if (s.slices) s.slices.forEach((p, k) => { const x = wx + p / s.data.length * ww; G.fill(x, c.y, 1, wh, 'amber'); K.elide('sm.sl' + k, x + 2, c.y + 8, 20, String(k + 1), 'amber', 'small'); });
     if (s.loop != null && s.loop >= 0) { const x = wx + s.loop / s.data.length * ww; G.fill(x, c.y, 1, wh, 'glide'); }
+    V.samplePlayhead(si, s, wx, c.y, ww, wh);
     G.unclip();
     K.elide('sm.t', wx + 8, c.y + 12, ww - 16, grp.group + ' · ' + grp.zones + (grp.zones > 1 ? ' ZONES' : ' ZONE') + ' · ' + D.keyRange(grp), 'wellText', 'ui');
     K.elide('sm.t2', wx + 8, c.y + 26, ww - 16, 'THIS ZONE: ' + s.name + ' · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.rate || 32000) + ' HZ · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellDim', 'small');

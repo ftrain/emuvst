@@ -118,7 +118,9 @@ C.defs('global', [
   { id: 'keys.modwheel', label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'The mod wheel: a source in the mod matrix. Double-click for zero', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = K.clamp(a.value, 0, 1); } },
 ]);
 // a command a page: the tabs
-const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, scope: 'global', label: p.name, icon: p.icon, tip: p.tip, gen: () => ({}), run: () => { V.go(p.key); } }); });
+const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, scope: 'global', label: p.name, icon: p.icon, tip: () => V.pageWhy(p.key) || p.tip, gen: () => ({}),
+  when: () => !V.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: U.op, type: 'TABLE' }] : undefined,
+  run: () => { if (p.key === 'table') { const ops = V.patch().ops; if (!ops[U.op] || ops[U.op].type !== 'TABLE') U.op = Math.max(0, ops.findIndex(o => o && o.type === 'TABLE')); } V.go(p.key); } }); });
 
 // ======================================================================= row one: the logo and the front panel
 function frontPanel() {
@@ -166,14 +168,16 @@ function tabRow() {
   let x = CR.x - 4;
   const room = CR.x + CR.w + 4 - x, need = V.pages.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / V.pages.length));
   V.pages.forEach((p, i) => {
-    const w = need[i] + pad, on = U.page === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3;
+    const w = need[i] + pad, on = U.page === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
     if (on) {
       const col = V.headerCol || 'g2';
       G.fill(x, ty, w - 1, ROW2 + 4 - ty, col); G.fill(x, ty, w - 1, 1, 'white'); G.fill(x, ty, 1, ROW2 + 4 - ty, 'white'); G.fill(x + w - 2, ty, 1, ROW2 + 4 - ty, 'black');
-    } else { K.bevel3(x + 1, ty + 2, w - 4, h - 6, false, hv ? 'g13' : 'g11'); }
-    G.icon(p.icon, x + 6, ty + (on ? 5 : 6), on ? 'white' : 'ink', on ? 'amber' : null);
-    K.label('page.' + p.key, x + 20, ty + (on ? 11 : 12), w - 24, p.name, on ? 'white' : 'ink');
-    K.region(x, ty, w - 1, h - 3, { id: 'page.' + p.key, cursor: 'finger', tip: C.tipOf('go.' + p.key), cmd: 'go.' + p.key, click: () => C.exec('go.' + p.key) });
+    } else { K.bevel3(x + 1, ty + 2, w - 4, h - 6, false, why ? 'g10' : hv ? 'g13' : 'g11'); }
+    G.icon(p.icon, x + 6, ty + (on ? 5 : 6), on ? 'white' : why ? 'g7' : 'ink', on ? 'amber' : null);
+    K.label('page.' + p.key, x + 20, ty + (on ? 11 : 12), w - 24, p.name, on ? 'white' : why ? 'g7' : 'ink');
+    // a tab that cannot open (TABLE without a wavetable operator): raised but inert, and it says why
+    if (why && !on) K.region(x, ty, w - 1, h - 3, { id: 'page.' + p.key, cursor: 'arrow', tip: why, cmd: 'go.' + p.key });
+    else K.region(x, ty, w - 1, h - 3, { id: 'page.' + p.key, cursor: 'finger', tip: C.tipOf('go.' + p.key), cmd: 'go.' + p.key, click: () => C.exec('go.' + p.key) });
     x += w;
   });
 }
@@ -330,6 +334,7 @@ function draw() {
   pageCmds();
   V.followEngine();
   if (U.track >= M.song.tracks.length) U.track = M.song.tracks.length - 1;
+  if (V.pageWhy(U.page)) V.go('sound'); // (on TABLE, and the track picked has no wavetable: its sound instead)
   const page = V.page(U.page) || V.pages[0];
   V.headerCol = null;
   // ARRANGE has no track list beside it (its rows are the tracks, 14.3): the page takes that width too

@@ -446,7 +446,7 @@ module.exports = (H, assert) => {
     H.page('perform'); assert.strictEqual(U.page, 'arrange'); assert.strictEqual(U.arrange.view, 1, '#perform is ARRANGE in its PERFORM view');
     const n = M.song.tracks.length;
     for (let t = 0; t < n; ++t) assert(H.hit('pf.CUTOFF.' + t) && H.hit('pf.mute' + t) && H.hit('pf.pat' + t), 'row ' + t + ': its header and bars');
-    assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('pf.scene0') && H.hit('pf.addscene'), 'the scenes, to launch');
+    assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('song.scmenu') && H.hit('song.scadd') && !H.hit('pf.scene0'), 'the scenes: from the SCENES row, no tiles');
     C.exec('perform.set', { v: 2 }); H.frames(1); assert(H.hit('pf.EQHI.0') && !H.hit('pf.CUTOFF.0'), 'the EQ set'); C.exec('perform.set', { v: 3 }); H.frames(1);
     assert(H.hit('pf.slideR'), 'ALL slides'); C.exec('perform.slide', { by: 1 }); H.frames(1); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); C.exec('perform.set', { v: 0 });
     C.exec('perform.expand', { t: 1 }); H.frames(1);
@@ -459,6 +459,73 @@ module.exports = (H, assert) => {
     U.arrange.view = 0; H.frames(1); assert(H.hit('song.m0') && H.hit('song.s0') && H.hit('song.trk0'), 'an ARRANGE row: name, mute, solo');
     H.clickId('song.trk2'); assert.strictEqual(U.track, 2, 'a row selects its track');
     H.page('notes'); assert(H.hit('trk.0'), 'the other pages keep the list');
+  };
+  T['RIVER on a cube (14.4): its little cube on the row (both views) opens TABLE; the automorph starts from a point you can edit'] = async () => {
+    const t = M.song.tracks.findIndex((x, i) => V.tableOpOf(i) >= 0 && (x.patch.ops[V.tableOpOf(i)].morph || {}).from && typeof x.patch.ops[V.tableOpOf(i)].morph.from === 'object');
+    assert(t >= 0, 'RIVER has a track on a cube, from a point');
+    H.page('arrange'); assert(H.hit('song.cube' + t), 'ARRANGE: the cube on its row'); H.page('perform'); assert(H.hit('pf.cube' + t), 'PERFORM: and there');
+    assert(!H.hit('song.cube' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum row');
+    H.clickId('pf.cube' + t); assert.strictEqual(U.page, 'table', 'a click opens TABLE'); assert.strictEqual(U.track, t); assert.strictEqual(U.table.view, 2, 'on the cube');
+    U.arrange.view = 0; H.frames(1);
+    const from = M.song.tracks[t].patch.ops[U.op].morph.from;
+    for (const [k, v] of [['x', from.x], ['y', from.y], ['z', from.z]]) { const f = H.hit('tb.mf' + k); assert(f, 'FROM ' + k); assert(H.texts.some(x => x.s === String(Math.round(v)) && x.x >= f.x && x.x < f.x + f.w), 'FROM ' + k + ' shows ' + v); }
+    assert(!H.texts.some(x => /^FROM FRAME/.test(x.s)), 'not "FROM FRAME 1"');
+    C.exec('morph.from', { axis: 1, value: 30 }); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, 30); V.undo(); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, from.y, 'undo');
+  };
+  T['SMOOTH: a drag ramps over the SMOOTH length (not the drag\'s own time); JUMP lands at once; LOOP stretches; RECORD writes what you heard; MIX the same'] = async () => {
+    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    const t = 1, P = M.paramIndex(t, 'CUTOFF'), drag = (id, f0 = 0.1, f1 = 0.95) => { H.wait(500); const b = H.hit(id); H.drag(b.x + b.w * f0, b.y + b.h / 2, b.x + b.w * f1, b.y + b.h / 2); };
+    const after = n => H.calls.slice(n).filter(c => c[0] === 'ramp' || c[0] === 'motion');
+    try {
+      H.page('perform'); C.exec('perform.smooth', { v: 5 }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
+      let n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2);
+      let got = after(n0); assert(got.length === 1 && got[0][0] === 'ramp' && got[0][1] === P && got[0][3] === '4 BARS' && got[0][2] > 100, 'ONCE: one ramp over 4 BARS to where it let go (not a motion): ' + JSON.stringify(got));
+      // JUMP: at once (the song too)
+      C.exec('perform.smooth', { v: 0 }); n0 = H.calls.length; drag('pf.CUTOFF.' + t, 0.9, 0.2); await H.tick(2); got = after(n0);
+      assert(got.length && got[got.length - 1][3] === 'JUMP', 'JUMP: a ramp of no length'); assert(M.song.tracks[t].patch.cut < 60, 'and the song has it at once: ' + M.song.tracks[t].patch.cut);
+      // LOOP: the motion, one pass stretched to the SMOOTH length (2 BARS: 32 steps)
+      C.exec('perform.smooth', { v: 4 }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
+      const mo = got.find(c => c[0] === 'motion'), stepMs = 60000 / M.song.bpm / 4;
+      assert(mo && mo[3] === 'LOOP' && Math.abs(mo[2][mo[2].length - 1][0] - 32 * stepMs) < 2, 'LOOP: the motion lasts 2 bars: ' + JSON.stringify(mo && mo[2].slice(-1)));
+      // RECORD, ONCE, 1 BAR: the lane is the ramp as heard, from where it was to the end, over 16 steps
+      U.perform.play = 0; C.exec('perform.smooth', { v: 3 }); C.exec('perform.record');
+      const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur], had = JSON.stringify(pat().lanes);
+      drag('pf.DRIVE.' + t, 0.05, 0.95); const lane = pat().lanes.find(l => l.dst === 'DRIVE');
+      const vals = lane.vals.slice(0, Math.min(16, pat().len));
+      assert(vals.every((v, k) => k === 0 || v >= vals[k - 1]) && vals[vals.length - 1] > vals[0] + 20, 'a ramp, written as a ramp: ' + vals);
+      V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), had); C.exec('perform.record');
+      // MIX's bars are the same gesture
+      C.exec('perform.smooth', { v: 5 }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
+      assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
+    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
+  };
+  T['TABLE opens only for a sound with a wavetable operator; picking a track without one leaves TABLE for SOUND'] = async () => {
+    const noTab = M.song.tracks.findIndex((t, i) => t.mode !== 3 && V.tableOpOf(i) < 0), withTab = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0);
+    V.selectTrack(noTab); H.page('notes');
+    const tab = H.hit('page.table'); assert(tab && !tab.click && /no wavetable operator/.test(tab.tip), 'the TABLE tab inert, and it says why: ' + (tab && tab.tip));
+    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run'); assert.strictEqual(U.page, 'notes');
+    C.exec('track.select', { t: withTab }); H.frames(1); assert(H.hit('page.table').click, 'a track with one: open'); U.op = 0;
+    H.clickId('page.table'); assert.strictEqual(U.page, 'table'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE', 'its first TABLE operator selected');
+    C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
+  };
+  T['the sound playing, seen: SAMPLE\'s playhead from the engine\'s playPos, its loop shaded, no hit region'] = async () => {
+    H.page('sample'); const g = H.hit('sm.wave'); if (!U.sample.sel) { const it = K.hits.find(h => /^sm\.list\.\d/.test(h.id)); H.clickId(it.id); }
+    H.frames(1); const zone = V.sampleShown; assert(zone >= 0, 'a zone shown');
+    const fills = [], G0 = H.G.fill; H.G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); return G0(x, y, w, h, c); };
+    try { H.statusPatch = { playPos: [[{ op: 0, voice: 0, kind: 'SAMPLE', sample: M.samples[zone].name, pos: 0.5, loop: [0.25, 0.75], rev: 0 }]] }; /* (as s88-engine7 says it: the sample by name, pos 0..1) */ H.frames(1); }
+    finally { H.G.fill = G0; H.statusPatch = null; }
+    const at = Math.round(g.x + 0.5 * g.w); assert(fills.some(f => f[0] === at && f[2] === 1 && f[4] === 'white'), 'a 1 px line at the play position (' + at + ')');
+    assert(fills.some(f => f[4] === 'glide' && Math.abs(f[0] - (g.x + 0.25 * g.w)) <= 1 && Math.abs(f[2] - 0.5 * g.w) <= 1), 'the loop shaded');
+    H.frames(1); assert(!H.hit('sm.playhead'), 'no hit region for it');
+  };
+  T['a section\'s length: a grip on its right edge (the pointer says so), the bars live as you drag, a field to type it'] = async () => {
+    U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange'); C.exec('section.select', { k: 0 }); H.frames(1);
+    const row = H.hit('song.scenes'), bw = [8, 16, 32][U.arrange.zoom], b0 = M.song.sections[0].bars, ex = row.x + b0 * bw - 3, y = row.y + row.h / 2;
+    H.move(ex, y); H.frames(1); assert.strictEqual(K.hover && K.hover.cursor, 'ew', 'the pointer over the grip: left and right');
+    H.wait(500); H.down(ex, y); H.move(ex + bw * 2, y); H.frames(1); assert(H.texts.some(t => t.s === (b0 + 2) + ' BARS'), 'the bars, live: ' + (b0 + 2)); H.up(ex + bw * 2, y); H.frames(1);
+    assert.strictEqual(M.song.sections[0].bars, b0 + 2, 'stretched'); V.undo(); assert.strictEqual(M.song.sections[0].bars, b0, 'one undo');
+    H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
+    U.arrange.follow = 1;
   };
   return T;
 };

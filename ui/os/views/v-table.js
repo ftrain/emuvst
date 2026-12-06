@@ -72,11 +72,14 @@ function waveAt(set, d, X, Y, Z) {
 // the operator's base position, in lattice units
 const basePos = (op, d) => [(op.pos || 0) / 127 * (d[0] - 1), (op.posY || 0) / 127 * (d[1] - 1), (op.posZ || 0) / 127 * (d[2] - 1)];
 const stagePoint = (st, d) => st.x != null ? [st.x / 127 * (d[0] - 1), (st.y || 0) / 127 * (d[1] - 1), (st.z || 0) / 127 * (d[2] - 1)] : fCoord(d, clamp(st.to | 0, 0, d[0] * d[1] * d[2] - 1));
+// where the morph starts, in lattice units: a frame (from: its index) or a point on a cube (from: {x, y, z} 0..127)
+const fromPoint = (m, d) => m.from && typeof m.from === 'object' ? stagePoint(m.from, d) : fCoord(d, clamp(m.from | 0, 0, d[0] * d[1] * d[2] - 1));
+const fromXYZ = (m, d) => { const p = fromPoint(m, d); return p.map((v, a) => d[a] > 1 ? Math.round(v / (d[a] - 1) * 127) : 0); };
 const legMs = st => st.sync ? SYNC_BEATS[st.sync] * 60000 / (M.song.bpm || 120) : st.time || 1;
 // the morph's path: points in lattice units, and the time of each leg
 function pathOf(op, d) {
   const m = op.morph; if (!m || !m.stages || !m.stages.length) return null;
-  const pts = [m.fromPt ? stagePoint(m.fromPt, d) : fCoord(d, clamp(m.from | 0, 0, d[0] * d[1] * d[2] - 1))];
+  const pts = [fromPoint(m, d)];
   for (const st of m.stages) pts.push(stagePoint(st, d));
   return { pts, ms: m.stages.map(legMs) };
 }
@@ -147,7 +150,7 @@ function drawPath(op, d, toXY, idp, clipR) {
 
 
 // ======================================================================= the commands
-const cubeNeeds = () => U.page !== 'table' ? ['go.table', {}] : !isTableOp(curOp()) ? ['op.kind', { k: U.op, type: 'TABLE' }] : !isCube(dimsOf(curSet())) ? ['table.newCube', { size: 2 }] : null;
+const cubeNeeds = () => !isTableOp(curOp()) ? ['op.kind', { k: U.op, type: 'TABLE' }] : U.page !== 'table' ? ['go.table', {}] : !isCube(dimsOf(curSet())) ? ['table.newCube', { size: 2 }] : null;
 const curSet = () => sets()[clamp(T.set, 0, sets().length - 1)];
 const playsSet = () => { const op = curOp(); return isTableOp(op) && op.table === curSet().name; };
 const morphOf = () => { const op = curOp(); return isTableOp(op) && op.morph ? op.morph : null; };
@@ -216,6 +219,9 @@ C.defs('table', [
   { id: 'morph.point', label: 'A LEG\'S POINT', noIcon: 'a field', needs: c => cubeNeeds(c) || (C.when('morph.aimPoint', { x: 64, y: 64, z: 64 }) ? ['morph.aimPoint', { x: 64, y: 64, z: 64 }] : null), when: (c, a) => !!morphOf() && !!morphOf().stages[a.k] && morphOf().stages[a.k].x != null && a.axis >= 0 && a.axis < 3,
     tip: (c, a) => 'Where leg ' + (a.k + 1) + ' goes along ' + 'XYZ'[a.axis || 0] + ', 0 to 127: drag, or the wheel', gen: (c, r) => { const x = legArgs(c, r); return x && morphOf().stages[x.k].x != null ? Object.assign(x, { axis: rnd(r, 3), value: rnd(r, 128) }) : null; },
     run: (c, a) => { const st = morphOf().stages[a.k], key = 'xyz'[a.axis], v = clamp(Math.round(a.value), 0, 127); return (st[key] || 0) === v ? [] : [O.set(morphPath().concat('stages', a.k, key), v)]; } },
+  { id: 'morph.from', label: 'WHERE IT STARTS', noIcon: 'a field', when: (c, a) => !!morphOf() && isCube(dimsOf(curSet())) && a.axis >= 0 && a.axis < 3,
+    tip: (c, a) => 'Where the automorph starts, along ' + 'XYZ'[a.axis || 0] + ', 0 to 127 (a point in the cube; drag up and down, or the wheel)', gen: (c, r) => morphOf() && isCube(dimsOf(curSet())) ? { axis: rnd(r, 3), value: rnd(r, 128) } : null, needs: c => cubeNeeds(c) || (!morphOf() && C.when('morph.aimPoint', { x: 64, y: 64, z: 64 }) ? ['morph.aimPoint', { x: 64, y: 64, z: 64 }] : null),
+    run: (c, a) => { const m = morphOf(), d = dimsOf(curSet()), p = fromXYZ(m, d), v = clamp(Math.round(a.value), 0, 127); if (typeof m.from === 'object' && p[a.axis] === v) return []; p[a.axis] = v; return [O.set(morphPath().concat('from'), { x: p[0], y: p[1], z: p[2] })]; } },
   { id: 'morph.clear', label: 'CLEAR THE PATH', icon: 'init', when: () => !!morphOf() && morphOf().stages.length > 0, tip: 'Remove every leg', gen: () => ({}), run: () => [O.set(morphPath().concat('stages'), []), O.set(morphPath().concat('on'), 0)] },
 ]);
 // after the ops land: the page's own selection follows (the new set)
@@ -261,6 +267,26 @@ function draw(r) {
   automorph(set, d, op, plays, lx + lw + 10, ty + 158, rw, c.y + c.h - 6 - (ty + 158));
 }
 
+// ======================================================================= a track's cube, small (14.4: on its row in ARRANGE)
+// the track's first TABLE operator (its patch's; a drum track has none of its own), or -1
+V.tableOpOf = t => { const tr = M.song.tracks[t], ops = tr && tr.mode !== 3 && tr.patch ? tr.patch.ops || [] : []; return ops.findIndex(o => o && o.type === 'TABLE'); };
+C.def({ id: 'table.open', label: 'ITS TABLE', icon: 'cube16', when: (c, a) => V.tableOpOf(a.t) >= 0,
+  tip: (c, a) => { const k = V.tableOpOf(a.t), tr = c.s.tracks[a.t] || c.tr, op = k >= 0 ? tr.patch.ops[k] : {}; return tr.name + "'s operator " + 'ABCD'[Math.max(0, k)] + ' plays ' + (op.table || 'a table') + ': the live point, where it reads now. Click to open it on TABLE'; },
+  gen: (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => V.tableOpOf(i) >= 0); return ts.length ? { t: ts[rnd(r, ts.length)] } : null; },
+  run: (c, a) => { V.selectTrack(a.t); U.op = V.tableOpOf(a.t); const op = c.s.tracks[a.t].patch.ops[U.op], i = sets().findIndex(x => x.name === op.table); if (i >= 0) T.set = i; T.view = i >= 0 && isCube(dimsOf(sets()[i])) ? 2 : 1; V.go('table'); } });
+// the glyph: a wire cube 16 x 16 and the point where the track's TABLE operator reads now (status tablePos, 0..127)
+V.cubeGlyph = (t, x, y, id) => {
+  x = Math.round(x); y = Math.round(y);
+  const p = (M.status && M.status.tablePos && M.status.tablePos[t]) || null, hv = K.isHover(id);
+  G.fill(x, y, 16, 16, hv ? 'well2' : 'well'); G.frame(x, y, 16, 16, hv ? 'white' : 'wellLine2');
+  const fx = x + 2, fy = y + 5, e = 8, dz = 4; // front face 9 x 9 from (fx, fy); the back 4 up and right
+  G.frame(fx + dz, fy - dz, e + 1, e + 1, 'wellDim');
+  G.line(fx, fy, fx + dz, fy - dz, 'opTABLE'); G.line(fx + e, fy, fx + e + dz, fy - dz, 'opTABLE'); G.line(fx + e, fy + e, fx + e + dz, fy + e - dz, 'opTABLE'); G.line(fx, fy + e, fx + dz, fy + e - dz, 'wellDim');
+  G.frame(fx, fy, e + 1, e + 1, 'opTABLE');
+  if (p) { const px = Math.round(fx + p[0] / 127 * e + (p[2] || 0) / 127 * dz), py = Math.round(fy + e - (p[1] || 0) / 127 * e - (p[2] || 0) / 127 * dz); G.fill(px - 1, py - 1, 3, 3, 'amber'); G.fill(px, py, 1, 1, 'white'); }
+  K.region(x, y, 16, 16, { id, cursor: 'finger', cmd: 'table.open', tip: C.tipOf('table.open', { t }) + (p ? ' (X ' + Math.round(p[0]) + ' Y ' + Math.round(p[1]) + ' Z ' + Math.round(p[2] || 0) + ')' : ''), click: () => C.exec('table.open', { t }) });
+};
+
 // ======================================================================= the strip
 function strip(set, d, op, plays, live, x, y, w, h) {
   const n = set.frames.length, bw = 26, sw = w - bw - 6, per = Math.max(8, Math.min(16, n)), pages = Math.ceil(n / per);
@@ -276,7 +302,7 @@ function strip(set, d, op, plays, live, x, y, w, h) {
     }
     const sel = T.frame === k, hv = K.isHover('tb.f' + k), w8 = corners(d, live[0], live[1], live[2]).get(k) || 0;
     G.fill(fx, y, fww, h, 'well'); G.frame(fx - 1, y - 1, fww + 2, h + 2, sel ? 'amber' : hv ? 'white' : 'g5', sel ? 2 : 1);
-    if (plays && w8 > 0.001) G.fill(fx, y + h - 3, Math.max(1, Math.round(fww * w8)), 3, 'amber');
+    if (plays && w8 > 0.001) { G.fill(fx, y + h - 3, Math.max(1, Math.round(fww * w8)), 3, 'amber'); if (w8 > 0.2 && !sel) G.frame(fx - 1, y - 1, fww + 2, h + 2, 'amber'); } // heard: by its weight
     wave(f, fx + 3, y + 4, fww - 6, h - 18, sel ? 'opTABLE' : 'wellText', 1);
     const [i, j, kk] = fCoord(d, k);
     K.label('tb.fn' + k, fx + 4, y + h - 9, fww - 8, isCube(d) && fww > 50 ? (k + 1) + ' · ' + i + j + kk : String(k + 1), sel ? 'amber' : 'wellDim', 'small');
@@ -284,6 +310,8 @@ function strip(set, d, op, plays, live, x, y, w, h) {
     if (sel) K.button('tb.fm' + k, fx + fww - 15, y + 2, 13, 12, { cmd: 'menu.frame', icon: 'caret', label: '', flat: true, face: 'well', inkOff: 'wellText', click: () => frameMenu(k, fx + fww - 15, y + 15) });
   }
   if (plays && !isCube(d)) drawPath(op, d, p => [Math.round(cx(p[0])), y + Math.round(h / 2)], 'tb.sp', { x, y, w: sw, h });
+  // where it reads now (a row of frames): a line at the fractional frame, moving as the sound plays
+  if (plays && !isCube(d) && live[0] >= f0 && live[0] <= f0 + per - 1) { const lx = Math.round(cx(live[0])); G.fill(lx, y - 2, 1, h + 4, 'white'); G.fill(lx - 1, y - 3, 3, 2, 'amber'); G.fill(lx - 1, y + h + 1, 3, 2, 'amber'); }
   const bx = x + w - bw;
   if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { cmd: 'table.page', args: { d: -1, per }, label: '', icon: 'left' }); K.button('tb.pgr', bx, y + 18, bw, 16, { cmd: 'table.page', args: { d: 1, per }, label: '', icon: 'right' }); return; }
   K.button('tb.fdup', bx, y, bw, 16, { cmd: 'table.dupFrame', label: '' });
@@ -365,6 +393,7 @@ function waterfall(set, d, op, plays, live, x, y, w, h) {
     const k = Math.round(it.f), sel = it.real && k === T.frame;
     const c = it.live ? 'amber' : sel ? 'white' : it.real ? 'opTABLE' : 'wellLine2';
     G.poly(pts, c, it.live ? 2 : 1);
+    if (it.live) { G.fill(Math.round(ox) - 7, Math.round(oy) - 1, 5, 3, 'amber'); G.fill(Math.round(ox) - 3, Math.round(oy) - 2, 1, 5, 'amber'); } // a marker on the live wave's row
     if (it.real) { G.fill(Math.round(ox) - 1, Math.round(oy), 3, 1, 'wellDim'); K.label('tb.wn' + k, Math.round(ox + ww) + 4, Math.round(oy), 20, String(k + 1), sel ? 'white' : 'wellDim', 'small'); }
   }
   G.unclip();
@@ -480,9 +509,13 @@ function position(set, d, op, plays, live, x, y, w, h) {
     lines.slice(0, 5).forEach((l, i) => K.label('tb.px' + i, r.x, r.y + 6 + i * 14, r.w, l, 'g3'));
   } else {
     const axes = [['pos', 'X', 0], ['posY', 'Y', 1], ['posZ', 'Z', 2]];
+    // the heard position (the engine's tablePos, or the morph played here) as a thin white mark on each bar: what moves
+    const heard = [0, 1, 2].map(a => d[a] > 1 ? live[a] / (d[a] - 1) * 127 : 0);
     axes.forEach(([key, lab, a], i) => {
       const flat = d[a] < 2;
-      K.slider('tb.' + key, r.x, r.y + i * 22, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? lab + ': this set has one frame along ' + lab + ' (make a cube to use it)' : 'Where operator ' + 'ABCD'[U.op] + ' sits along ' + lab + ' (TABLE ' + lab + ' in the mod matrix)' }));
+      const sy = r.y + i * 22;
+      K.slider('tb.' + key, r.x, sy, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? lab + ': this set has one frame along ' + lab + ' (make a cube to use it)' : 'Where operator ' + 'ABCD'[U.op] + ' sits along ' + lab + ' (TABLE ' + lab + ' in the mod matrix). The white mark: where it is heard now, as the automorph and the lanes move it' }));
+      if (!flat) { const sx = r.x + 16, sw = r.w - 16 - 32, mx = Math.round(sx + 1 + (sw - 2) * clamp(heard[a], 0, 127) / 127); G.fill(mx - 2, sy + 1, 1, 16, 'ink'); G.fill(mx - 1, sy + 1, 2, 16, 'white'); G.fill(mx + 1, sy + 1, 1, 16, 'ink'); } // (heard: the white mark)
     });
   }
   const yy = r.y + r.h - 18;
@@ -500,8 +533,12 @@ function automorph(set, d, op, plays, x, y, w, h) {
   K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
   // the legs, as words
   const ly = r.y + 58, rowH = 20, rows = Math.floor((r.h - 58 - 24) / rowH);
-  const d0 = fCoord(d, m.from | 0);
-  K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1) + (isCube(d) ? ' (' + d0.join(' ') + ')' : ''), 'ink', 'small');
+  if (isCube(d)) { // on a cube it starts from a point (a frame is a corner of it): X, Y and Z, set by hand like the legs
+    const p = fromXYZ(m, d), pt = m.from && typeof m.from === 'object';
+    K.label('tb.mfrom', r.x, ly + 9, 34, 'FROM', 'ink', 'small');
+    ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.mf' + key, r.x + 36 + axis * 38, ly, 37, 18, { cmd: 'morph.from', get: () => p[axis], set: v => C.exec('morph.from', { axis, value: v }), min: 0, max: 127, step: 1, def: 0, bare: true, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.from', { axis }) }));
+    K.elide('tb.mfromk', r.x + 154, ly + 9, r.w - 154, pt ? 'A POINT' : 'FRAME ' + ((m.from | 0) + 1), 'g3', 'small');
+  } else K.elide('tb.mfrom', r.x, ly + 9, r.w, 'FROM FRAME ' + ((m.from | 0) + 1), 'ink', 'small');
   m.stages.slice(0, rows - 1).forEach((st, k) => {
     const yy = ly + (k + 1) * rowH, p = stagePoint(st, d), name = st.x != null ? 'X' + p[0].toFixed(1) + ' Y' + p[1].toFixed(1) + ' Z' + p[2].toFixed(1) : 'FRAME ' + ((st.to | 0) + 1);
     if (st.x != null && isCube(d)) { // a point in the cube: X, Y and Z to set by hand
