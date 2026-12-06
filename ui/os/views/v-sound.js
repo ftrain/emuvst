@@ -98,7 +98,7 @@ C.defs('sound', [
     gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
   { id: 'machine.dac', label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
     tip: 'The converter for every track. PERIOD is the chip\'s own, CLEAN is spotless',
-    value: { path: () => ['machine', 'dac'], show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
+    value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
     gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 2)] }) },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },

@@ -136,6 +136,6 @@ LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', 
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card'] },
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value'] }],
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] }],
   draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else main(r, p); } });
 })();
