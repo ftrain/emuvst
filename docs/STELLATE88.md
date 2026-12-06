@@ -763,9 +763,11 @@ drift), flutters at 6.3 and 9.7 Hz, has a head bump and a biased (even-harmonic)
 **The master** (`Master.h/.cpp`), after the master level and the REMIX: mono bass (the side high-passed at
 `monoHz`, 4th order: 40 Hz side -38 dB, 1 kHz untouched); glue (a 4th-order low under 200 Hz, a 4th-order high
 over 2.5 kHz and the rest, each a slow compressor, ratio 1 + 1.5 x glue/100, at most 4 dB; complementary, so at
-rest it is the input); tape (a cubic soft clip whose distortion alone is antiderivative-antialiased, drive 1 +
-1.5 x tape/100, a little bias); the true-peak limiter (16-tap 4x interpolation, 1 ms lookahead, a minimum-hold and
-box-average gain that cannot overshoot, 100 ms release; at 12 dB into it the output is -0.98 dBTP); the DAC (below
+rest it is the input); the true-peak limiter (16-tap 4x interpolation, 1 ms lookahead, a minimum-hold and
+box-average gain that cannot overshoot, 100 ms release; at 12 dB into it the output is -0.98 dBTP); tape, after the
+limiter (a cubic soft clip whose distortion alone is antiderivative-antialiased, drive 1 + 1.5 x tape/100 at 6 dB
+under its knee, a little bias; it came before the limiter until the choir distorted: see "The voices through the
+master"); the DAC (below
 16 bits: TPDF dither and 2nd-order noise shaping; at 8 bits the quantiser's 3rd harmonic goes from -18 to -73 dB);
 the meters (BS.1770: momentary, short-term, integrated since play, true peak held 3 s; the integrated meter agrees
 with an offline BS.1770 within 0.1 LU). Latency: 63 samples at 48 kHz, reported to the host.
@@ -862,6 +864,23 @@ its root through a SAMPLE operator, by its period) and `build/s88reverb` (tools/
   the ideal is 6 cents on average and 32 at worst). The HALL is within 1.6 times the ideal; getting to it took
   in-loop allpasses three to seven times longer or lines twice as long (a bigger, denser hall: a change of character),
   and more modulation made it worse and warbled. Not changed; `s88tune` holds it where it is.
+  **Paul's decision (2026-12-05): keep the HALL as it is.** The numbers above are its record.
+
+**The voices through the master (fixed).** Paul: *"Choir voices now distort -- even lower volumes. They saturate."*
+Measured with `build/s88voicegain` (tools/voice_gain.cpp): every stage before the fader is clean. The choir alone
+(`Choir::run`) peaks up to +14 dBFS inside the float path with a crest of 7 to 19 dB on a held vowel, a THD+N of -45
+to -52 dB from a steady glottis; the patch's path to the track's output is linear (halving the fader halves it
+exactly); no VOICE preset's filter or drive is in the way. The distortion was the master: its tape (a cubic clip that
+tops out at full scale) came before the limiter, and the leveller set `song.mix.gain` to reach -14 LUFS measured
+after the master, so on a song with peaks it kept raising the trim while the tape flattened them: RIVER's trim was
++16 dB, its bus's peaks 13 dB into the clip, and the tape's residual -5.9 dB of the whole (CHANT + BEAT -8.1, CHOIR
+-19.3); the singers alone on RIVER -6.4 dB, and still -12.7 with their faders 6 dB down (the song's trim does not
+move with a fader). Now the tape comes after the limiter, driven 6 dB under its knee (a sine at the ceiling: -28 dB of
+residual at TAPE 20) and with no high-pass after the limiter; the limiter does the peaks. The leveller holds a
+song's trim where the limiter takes more than 3 dB off its peaks 1% of the time (RIVER: 3.1 dB at +15.7, about where
+it was). The tape on RIVER -29.2 dB, CHANT + BEAT -27.6, CHOIR -31.0; the songs still -14 LUFS. `s88tune` checks the
+fader's linearity for every VOICE preset (four singers, velocity 127), the master's tape and limiter on them at
+RIVER's trim (under -25 dB) and the demos' tape.
 
 ## 13. The machine: a native STELLATE 88, then DMAOS on virtual 68000s
 

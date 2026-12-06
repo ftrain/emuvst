@@ -230,6 +230,10 @@ target_link_libraries(s88level PRIVATE s88_engine)
 add_executable(s88reverb tools/reverb_check.cpp)
 target_link_libraries(s88reverb PRIVATE s88_engine)
 
+# The formant choir's gain staging: peak and crest per stage, and how linear (build/s88voicegain [ui])
+add_executable(s88voicegain tools/voice_gain.cpp)
+target_link_libraries(s88voicegain PRIVATE s88_engine)
+
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)
 target_link_libraries(s88pitch PRIVATE s88_engine)
