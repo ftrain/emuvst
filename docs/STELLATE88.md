@@ -841,6 +841,28 @@ library tuner's harmonic measure put them under 3 cents), and the HALL's tail of
 nearest modes (a sine at C3: the tail's spectral peak +7 cents in CHANT + BEAT, -20 in CHOIR; at C4 and C5 within 2):
 the "more organic with reverb but throws things off". Both are for the library and the DSP-88, not changed here.
 
+**The library's tuning and the reverb's tails (follow-up).** Measured with `build/s88pitch zones` (every pitched zone at
+its root through a SAMPLE operator, by its period) and `build/s88reverb` (tools/reverb_check.cpp).
+- **Loops came round a sample early.** A looping sample wrapped when its read point reached `end - 1`, by a period of
+  `end - 1 - loop`: every loop played one sample short. A 7000-sample organ loop: a quarter of a cent; the single-cycle
+  synth zones (SAW LEAD, SQUARE LEAD, SYNTH BASS, SYNTH STRINGS: loops of 36 to 291 samples): 5 to 66 cents sharp. The
+  loop is `[loop, end)` now, in Synth.cpp and VoiceSimd.cpp alike.
+- **tools/tune_library.py** measured the first three harmonics and refused a zone whose harmonics disagreed by 10
+  cents, so an organ's ranks, a choir and a bowed section were left untuned (CHURCH ORGAN at 54 and 66: +7 and +3;
+  CHOIR AAH at 42: -21). It measures a zone by its period now (the difference function within 70 cents of the root's
+  period, the median over a second of it as it plays, its loop repeated when it is short); a piano, a harpsichord or a
+  clavinet by its fundamental with the stretch of its partials fitted (f_k^2/k^2 = f0^2 + f0^2 B k^2): their period
+  reads sharp (GRAND PIANO +15 to +20 cents, the stretch, not a tuning error; the fundamentals are within 4). 166
+  zones' `tune` moved by more than 3 cents (`python3 tools/tune_library.py ui --report`). The pitched zones (pianos,
+  bells and drums aside) within 3 cents of their note: 213 of 359 before, 349 of 359 after.
+- **The HALL's tail.** A held sine's tail rings on the network's modes; measured as the power-weighted pitch of the
+  tail's spectrum within a semitone, CHOIR's HALL is 4.1 cents off on average (C2-C5), 15 at worst; CHANT + BEAT's 5.2
+  and 24. An ideal reverb of the same RT60 (exponentially decaying noise: every mode there is) measures 2.6 and 12:
+  a tail lasting about RT60 has a spectrum about 1/RT60 wide, so no reverb rings exactly on a low note (at RT60 1.3 s
+  the ideal is 6 cents on average and 32 at worst). The HALL is within 1.6 times the ideal; getting to it took
+  in-loop allpasses three to seven times longer or lines twice as long (a bigger, denser hall: a change of character),
+  and more modulation made it worse and warbled. Not changed; `s88tune` holds it where it is.
+
 ## 13. The machine: a native STELLATE 88, then DMAOS on virtual 68000s
 
 Paul chose (2026-12-05) a native Mac app first, "a kind of fun DAW", built the way modern emulators are built so the

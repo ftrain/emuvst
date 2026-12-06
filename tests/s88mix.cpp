@@ -185,7 +185,12 @@ int main() {
                     tp, stt.mix.truePeak, lu.integrated, stt.mix.lufsI, stt.mix.lufsS, stt.mix.limiterGr);
         check(tp <= -0.9, "the true-peak limiter holds -1 dBTP (within 0.1 dB) when driven 12 dB into it");
         check(std::fabs(lu.integrated - stt.mix.lufsI) < 0.5, "the integrated loudness meter agrees with BS.1770 within 0.5 LU");
-        check(std::fabs(tp - stt.mix.truePeak) < 0.5, "the true-peak meter agrees within 0.5 dB");
+        // the meter holds its peak for 3 s: against the last 3 s (the whole run's loudest may be earlier than that: it
+        // was, by chance, until the sample loops came round at their end and the song's peaks moved)
+        const size_t last = size_t(3 * SR);
+        const std::vector<float> l3(rig.ml.end() - long(std::min(last, rig.ml.size())), rig.ml.end()), r3(rig.mr.end() - long(std::min(last, rig.mr.size())), rig.mr.end());
+        const double tp3 = std::max(meas::truePeakDb(l3), meas::truePeakDb(r3));
+        check(std::fabs(tp3 - stt.mix.truePeak) < 0.5, "the true-peak meter (held 3 s) agrees within 0.5 dB (" + std::to_string(tp3) + " vs " + std::to_string(stt.mix.truePeak) + ")");
         std::printf("     the demo song with the MXA-88: %.2f%% of a core\n", used / 20 * 100);
     }
     {

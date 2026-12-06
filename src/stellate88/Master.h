@@ -54,6 +54,10 @@ private:
     int ohw = 0;
     float tpHold = 0;
     int tpHoldN = 0;
+    // the true peak held 3 s: the loudest of the last thirty 100 ms bins (a sliding window: a peak a little under the
+    // held one renews it, where the hold used to run out and fall half a dB under the peaks still coming)
+    float tpBins[30] = {};
+    int tpBin = 0;
     // DAC
     float err[2][2] = {};
     uint32_t rs = 0x2545F491u;
