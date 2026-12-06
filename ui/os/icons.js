@@ -419,6 +419,25 @@ G.waveArt = (fn, x, y, w, h, c, wd = 1, cycles = 1) => {
 G.algoArt = (A, x, y, w, h, o = {}) => {
   const ink = o.ink || 'ink', hi = o.hi || 'amber', n = 4, mods = A.mods, out = A.out;
   x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  // a loop of all four (FEEDBACK LOOP: A into B into C into D, and D back into A): drawn as a ring, so it reads as one;
+  // the boxes at the corners, the wires along the sides with an arrow each, the way back in amber
+  const cyc = [0, 1, 2, 3].every(i => (mods[i] || []).length === 1) && [0, 1, 2, 3].every(i => mods[(mods[i][0] + 1) % 4] && mods[(mods[i][0] + 1) % 4][0] === mods[i][0]);
+  if (cyc) {
+    const bw = Math.max(7, Math.min(14, Math.floor(w * 0.3))), bh = Math.max(6, Math.min(10, Math.floor((h - 6) * 0.38))), busY = y + h - 2;
+    const P = [[x + 1, y + 1], [x + w - bw - 4, y + 1], [x + w - bw - 4, busY - bh - 4], [x + 1, busY - bh - 4]]; // A B C D, round the square
+    const mid = i => [P[i][0] + (bw >> 1), P[i][1] + (bh >> 1)];
+    const wire = (a2, b2, c2) => { const [ax, ay] = mid(a2), [bx, by] = mid(b2);
+      if (ay === by) { const x0 = Math.min(ax, bx) + (bw >> 1) + 1, x1 = Math.max(ax, bx) - (bw >> 1) - 1; G.line(x0, ay, x1, ay, c2); const tx = bx > ax ? x1 : x0, d = bx > ax ? -1 : 1; G.fill(tx + d, ay - 1, 1, 3, c2); }
+      else { const y0 = Math.min(ay, by) + (bh >> 1) + 1, y1 = Math.max(ay, by) - (bh >> 1) - 1; G.line(ax, y0, ax, y1, c2); const ty = by > ay ? y1 : y0, d = by > ay ? -1 : 1; G.fill(ax - 1, ty + d, 3, 1, c2); } };
+    wire(0, 1, ink); wire(1, 2, ink); wire(2, 3, ink); wire(3, 0, hi);
+    const [dx] = mid(3); G.line(dx, P[3][1] + bh, dx, busY, ink); G.line(dx, busY, x + w - 1, busY, ink); G.fill(x + w - 3, busY - 1, 1, 3, ink);
+    for (let i = 0; i < n; ++i) {
+      const kind = o.kinds ? o.kinds[i] || 'OFF' : null, on = !kind || kind !== 'OFF';
+      G.fill(P[i][0], P[i][1], bw, bh, kind ? (on ? 'op' + kind : 'g9') : out.includes(i) ? hi : ink); G.frame(P[i][0], P[i][1], bw, bh, ink);
+      if (o.letters !== false && bw >= 9 && bh >= 8) G.text(P[i][0] + Math.round((bw - G.tw('ABCD'[i], 'small')) / 2), P[i][1] + bh / 2, 'ABCD'[i], ink, 'small');
+    }
+    return;
+  }
   const fwd = [], back = [];
   for (let i = 0; i < n; ++i) for (const m of mods[i] || []) (m < i ? fwd : back).push([m, i]);
   const depth = [0, 0, 0, 0];

@@ -80,7 +80,7 @@ C.defs('sound', [
     run: (c, a) => { const m = [0, 1, 3][a.v], T = ['tracks', c.t], ops = []; if (c.tr.mode === m) return []; if (m === 3 && !c.tr.kit) ops.push(O.set(T.concat('kit'), V.INIT.kit())); if (m !== 3 && !c.tr.patch) ops.push(O.set(T.concat('patch'), D.initPatch())); /* (a drum track has no patch of its own) */ ops.push(O.set(T.concat('mode'), m)); if (m === 3) ops.push(O.set(T.concat('follow'), 'OFF')); else if ((c.tr.follow || 'OFF') === 'OFF' && c.tr.mode === 3) ops.push(O.set(T.concat('follow'), 'DEGREE')); U.pad = 0; K.say(c.tr.name + ' is now ' + D.MODE_NAME(m)); return ops; } },
   { id: 'sound.pad', label: 'A PAD', icon: 'mDRUMS', when: (c, a) => c.drum && a.pad >= 0 && a.pad < 8, tip: (c, a) => 'Edit pad ' + (a.pad + 1) + ' (' + (((c.tr.kit || [])[a.pad]) || {}).name + '). It plays MIDI note ' + (36 + a.pad) + ' (C1 and up)', gen: (c, r) => ({ pad: rnd(r, 8) }),
     run: (c, a) => { U.pad = a.pad; M.liveNoteOn(c.t, 36 + a.pad, 110); setTimeout(() => M.liveNoteOff(c.t, 36 + a.pad), 150); } },
-  { id: 'pop.open', label: 'OPEN', icon: 'more16', tip: 'Open the choices', gen: (c, r) => ({ id: ['algos', 'kind0', 'kind1', 'kind2', 'kind3'][rnd(r, 5)] }), run: (c, a) => { V.popToggle(a.id); } },
+  { id: 'pop.open', label: 'OPEN', icon: 'more16', tip: 'Open the choices', gen: (c, r) => ({ id: ['kind0', 'kind1', 'kind2', 'kind3'][rnd(r, 4)] }), run: (c, a) => { V.popToggle(a.id); } },
   { id: 'pop.close', label: 'CLOSE', icon: 'del', when: () => !!U.pop, tip: 'Click outside to close', gen: () => ({}), run: () => { U.pop = null; } },
   { id: 'sound.algo', label: 'ALGORITHM', icon: 'pSound', when: (c, a) => a.value >= 0 && a.value < 12, tip: (c, a) => (a.value + 1) + ' ' + (D.ALGOS[a.value] || {}).name + ': ' + (D.ALGO_TIP[a.value] || ''), gen: (c, r) => ({ value: rnd(r, 12) }),
     run: (c, a) => { U.pop = null; return patchOf(c).algo === a.value ? [] : [O.set(PP(c).concat('algo'), a.value)]; } },
@@ -131,30 +131,29 @@ function draw(r) {
     K.menuButton('snd.padsnd', px, y, pw, 20, { cmd: 'menu.padSound', menuW: 240, items: () => presetItems({ for: 'pad', pad: U.pad }) });
     y += 26;
   }
-  // ---- the algorithm: one small picture; click it for all twelve
+  // ---- the algorithms: all twelve as small diagrams across the row (the current one lit); a click chooses one
   const A = D.ALGOS[pt.algo] || D.ALGOS[0], kinds = pt.ops.map(o => o.type || 'OFF');
-  const ax = c.x + 6, aw = 84, ah = 46, hv = K.isHover('snd.algo'), open = U.pop === 'algos';
-  K.bevel3(ax, y, aw, ah, open, open ? 'g13' : hv ? 'white' : 'g12');
-  G.algoArt(A, ax + 6, y + 4, aw - 12, ah - 8, { kinds });
-  K.region(ax, y, aw, ah, { id: 'snd.algo', cursor: 'finger', cmd: 'pop.open', tip: 'Algorithm ' + (pt.algo + 1) + ', ' + A.name + ': click to choose from all twelve', click: () => C.exec('pop.open', { id: 'algos' }) });
-  K.label('snd.algn', ax + aw + 10, y + 12, 300, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
-  K.label('snd.algt', ax + aw + 10, y + 28, c.w - aw - 30, D.ALGO_TIP[pt.algo] || '', 'g4', 'ui');
-  K.label('snd.algo.h', ax + aw + 10, y + 40, 300, A.out.map(i => OPN[i]).join(' ') + (A.out.length > 1 ? ' ARE HEARD' : ' IS HEARD'), 'g5', 'small');
-  y += ah + 8;
+  const sx0 = c.x + 6, sw0 = c.w - 12, gap = 3, tw = Math.floor((sw0 - gap * 11) / 12), th = 54;
+  D.ALGOS.forEach((al, i) => {
+    const tx = sx0 + i * (tw + gap), on = pt.algo === i, id = 'snd.alg' + i, hv = K.isHover(id);
+    K.bevel3(tx, y, tw, th, K.isDrag(id), on ? 'white' : hv ? 'g13' : 'g12');
+    if (on) G.frame(tx - 1, y - 1, tw + 2, th + 2, 'amber', 2);
+    G.algoArt(al, tx + 13, y + 4, tw - 17, th - 8, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
+    K.label(id + '.n', tx + 2, y + 8, 12, String(i + 1), on ? 'ink' : 'g4', 'small');
+    K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }) + (on ? ' (this one)' : ''), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
+  });
+  y += th + 4;
+  // the current one, said: its name, what it does, which operators you hear
+  const hd = A.out.map(i => OPN[i]).join(' ') + (A.out.length > 1 ? ' ARE HEARD' : ' IS HEARD'), hw = Math.ceil(G.tw(hd, 'small')) + 4, nw = Math.ceil(G.tw((pt.algo + 1) + ' · ' + A.name, 'head')) + 10;
+  K.label('snd.algn', sx0, y + 7, nw, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  K.elide('snd.algt', sx0 + nw, y + 7, sw0 - nw - hw - 8, D.ALGO_TIP[pt.algo] || '', 'g4', 'small');
+  K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
+  const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
   oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A));
   voice(tr, pt, c.x + 6, c.y + c.h - voiceH, c.w - 12, voiceH, drum);
   // ---- the pop-overs, over everything
-  V.popover('algos', ax, y - 4, 4 * 124 + 16, 3 * 72 + 34, 'ALGORITHM: WHO MODULATES WHOM', p => {
-    D.ALGOS.forEach((al, i) => {
-      const tx = p.x + (i % 4) * 124, ty = p.y + Math.floor(i / 4) * 72, on = pt.algo === i, h2 = K.isHover('snd.alg' + i);
-      K.bevel3(tx, ty, 120, 68, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, ty - 1, 122, 70, 'amber', 2);
-      G.algoArt(al, tx + 20, ty + 4, 80, 46, { kinds });
-      K.label('snd.algl' + i, tx + 4, ty + 60, 112, (i + 1) + ' ' + al.name, 'ink', 'small', 'center');
-      K.region(tx, ty, 120, 68, { id: 'snd.alg' + i, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
-    });
-  });
   for (let k = 0; k < 4; ++k) {
     const [x] = oc[k], op = pt.ops[k];
     V.popover('kind' + k, x, y + 44, 3 * 72 + 16, 3 * 62 + 34, 'OPERATOR ' + OPN[k] + ' IS…', p => {
