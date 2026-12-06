@@ -14,6 +14,8 @@ expect-js S88V.U.page === 'notes'
 click 464 45
 expect-js S88V.U.page === 'sound'
 shot s88native_sound.png
+# TABLE opens for a sound with a wavetable operator: RIVER's PAD (on the ANALOG cube)
+js S88V.selectTrack(S88.song.tracks.findIndex((t, i) => S88V.tableOpOf(i) >= 0))
 click 542 45
 expect-js S88V.U.page === 'table'
 wait 300
