@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 11, 'eleven pages (PERFORM is a view of ARRANGE), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
+    assert.strictEqual(V.pages.length, 12, 'twelve pages (PERFORM is a view of ARRANGE; DRIVER has no tab), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {
@@ -539,6 +539,51 @@ module.exports = (H, assert) => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
+  };
+  // the music driver (spec 20): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
+  // playing lit from the engine's status; LO-RES one table at a time
+  T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
+    closeAll(); const Doc = window.S88Doc, O = window.S88Ops;
+    const t = trackOfMode(1); keys(t); const path = ['tracks', t, 'patch', 'drv'];
+    if (O.get(M.song, path)) C.exec('drv.remove');
+    H.page('sound'); H.clickId('snd.driver'); assert.strictEqual(U.page, 'driver', 'SOUND opens the DRIVER page');
+    assert(H.hit('drv.add'), 'no driver yet: ADD A DRIVER'); H.clickId('drv.add'); H.frames(1);
+    assert(O.get(M.song, path), 'the patch has a driver');
+    // ARP: three rows and a LOOP, by the toolbar
+    for (let i = 0; i < 3; ++i) H.clickId('drv.t0.add');
+    H.clickId('drv.t0.loop');
+    let rows = O.get(M.song, path.concat('arp', 'rows'));
+    assert.deepStrictEqual(rows.map(r => r.c), [0, 0, 0, 1], 'three rows then a LOOP');
+    // drag the second row's value up: semitones over the note
+    H.clickId('drv.t0.r1.pick'); H.frames(1);
+    const f = H.hit('drv.t0.r1.v'); const [x, y] = H.center(f); H.drag(x, y, x, y - 40, 8);
+    rows = O.get(M.song, path.concat('arp', 'rows')); assert(rows[1].v > 0, 'dragged up: ' + rows[1].v);
+    const v1 = rows[1].v; V.undo(); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows'))[1].v, 0, 'one undo takes the drag back'); V.redo(); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows'))[1].v, v1);
+    // the mode: a note of its own (the value moves to a note near the middle)
+    H.frames(1); C.exec('drv.row.value', { tab: 0, i: 1, key: 'm', value: 1 }); rows = O.get(M.song, path.concat('arp', 'rows'));
+    assert.strictEqual(rows[1].m, 1); assert.strictEqual(rows[1].v, 60 + v1, 'relative to a note');
+    // WAVE: a row and its SYNC flag; the picker writes the wave's number (PULSE&TRI is 11)
+    H.clickId('drv.t1.add'); H.clickId('drv.t1.r0.f1');
+    assert.strictEqual(O.get(M.song, path.concat('wave', 'rows', 0, 'f')), 1, 'SYNC on');
+    C.exec('drv.row.value', { tab: 1, i: 0, key: 'v', value: 11 }); H.frames(1);
+    assert.strictEqual(H.hit('drv.t1.r0.w').get(), 9, 'PULSE&TRI is the picker\'s tenth (after KEEP)');
+    // the chip tricks and the settings are values with ranges
+    C.exec('op.trick', { k: 1, key: 'sync', value: 1 }); assert.strictEqual(M.song.tracks[t].patch.ops[1].sync, 1);
+    C.exec('drv.value', { key: 'vib.delay', value: 999 }); assert.strictEqual(O.get(M.song, path.concat('vib', 'delay')), 999, 'the song keeps its own range');
+    // the row playing: lit from the engine (status drvRow)
+    M.drvRow[t] = [2, 0, -1, -1, -1]; H.frames(1); assert(H.hit('drv.t0.r2.pick'), 'row 2 drawn'); M.drvRow[t] = null;
+    // undo all the way back: no driver
+    while (O.get(M.song, path)) V.undo();
+    assert(!O.get(M.song, path), 'undo removes the driver again');
+    V.redo(); H.frames(1);
+    // LO-RES: SOUND's card has a DRIVER button; the page shows one table, its rows a tap apart
+    U.lo.on = 1; H.frames(1); window.S88V.lo.goTab('more'); C.exec('lo.card', { card: 'sound' }); H.frames(2);
+    H.clickId('lo.drv.go'); H.frames(2); assert.strictEqual(U.lo.card, 'driver', 'LO-RES shows the driver');
+    assert(H.hit('lo.drv.tab0') && H.hit('lo.drv.tab3'), 'the four tables as tabs');
+    H.clickId('lo.drv.add'); H.frames(1); assert(H.hit('lo.drv.t'), 'a row picked: its ticks');
+    H.clickId('lo.drv.tab3'); H.frames(1); assert.strictEqual(U.drv.lo, 3, 'FILTER');
+    assert(!K.lint.size, 'LO-RES lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+    U.lo.on = 0; while (O.get(M.song, path)) V.undo(); H.page('notes'); H.frames(1);
   };
   return T;
 };

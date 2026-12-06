@@ -134,7 +134,7 @@ function draw(r) {
   const BH = 120, by = c.y + c.h - BH, th = by - c.y - 8;
   const cols = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
   cols.forEach(([x, w], k) => tablePanel(c0, drv, k, x, c.y, w, th));
-  const bc = K.cols(c.x + 6, c.w - 12, ['1fr', 300], 8);
+  const bc = K.cols(c.x + 6, c.w - 12, ['1fr', 250], 8);
   settings(c0, drv, bc[0][0], by, bc[0][1], BH);
   tricks(c0, pt, bc[1][0], by, bc[1][1], BH);
 }
@@ -158,7 +158,7 @@ function tablePanel(c0, drv, k, x, y, w, h) {
   // the toolbar
   const tb = K.cols(p.x, p.w, ['1fr', '1fr', '1fr', '1fr'], 3);
   [['add', 'drv.row.add', { tab: k, c: 0 }], ['loop', 'drv.row.add', { tab: k, c: 1 }], ['end', 'drv.row.add', { tab: k, c: 2 }], ['del', 'drv.row.del', { tab: k }]]
-    .forEach(([id, cmd, args], i) => K.button('drv.t' + k + '.' + id, tb[i][0], p.y, tb[i][1], 18, { cmd, args, font: 'small', iconSize: 12 }));
+    .forEach(([id, cmd, args], i) => K.button('drv.t' + k + '.' + id, tb[i][0], p.y, tb[i][1], 18, { cmd, args, label: '', iconSize: 12 }));
   // the column heads
   const hy = p.y + 26, ly = hy + 12;
   const heads = [['ROW', 0], ['TICKS', 20], [['NOTE', 'WAVE', 'WIDTH', 'CUTOFF'][k], 54]];
@@ -215,8 +215,8 @@ function rowFields(c0, k, i, rw, x, y, w, h) {
 function settings(c0, drv, x, y, w, h) {
   const p = K.panel(x, y, w, h, 'TICKS · VIBRATO · GLIDE · TRICKS', { col: 'g3', icon: 'smooth' });
   const g = K.grid(p.x, p.y, p.w, 20 * 4, 4, 4, 8);
-  const Fd = (id, cell, key, label, extra) => K.field('drv.s.' + id, cell.x, cell.y, cell.w, 18, Object.assign(C.bind('drv.value', { key }), { label, lw: 62 }, extra || {}));
-  K.pick('drv.s.rate', g(0, 0).x, g(0, 0).y, g(0, 0).w, 18, Object.assign(C.bind('drv.value', { key: 'rate' }), { label: 'RATE', lw: 62, opts: RATES }));
+  const Fd = (id, cell, key, label, extra) => K.field('drv.s.' + id, cell.x, cell.y, cell.w, 18, Object.assign(C.bind('drv.value', { key }), { label, lw: 74 }, extra || {}));
+  K.pick('drv.s.rate', g(0, 0).x, g(0, 0).y, g(0, 0).w, 18, Object.assign(C.bind('drv.value', { key: 'rate' }), { label: 'RATE', lw: 40, opts: RATES }));
   Fd('sync', g(1, 0), 'sync', 'A 16TH', { dim: drv.rate !== 4 });
   Fd('speed', g(2, 0), 'speed', 'SPEED', { fmt: K.pct });
   K.toggle('drv.s.digi', g(3, 0).x, g(3, 0).y, g(3, 0).w, 18, Object.assign(C.bind('drv.value', { key: 'digi' }), { label: 'DIGI 4 BIT', col: 'select' }));
