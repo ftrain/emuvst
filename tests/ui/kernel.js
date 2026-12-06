@@ -575,8 +575,13 @@ module.exports = (H, assert) => {
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
     assert.strictEqual(M.song.tracks[0].level, 55); assert.strictEqual(M.song.tracks[1].pan, -20); assert(H.hit('mx.smundo') && H.texts.some(x => x.s === '-14.2'), 'the report, with its loudness');
     H.clickId('mx.smundo'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'one undo takes it all back'); assert.notStrictEqual(M.song.tracks[1].pan, -20);
-    // no engine command yet: the stand-in, by role, said so
-    await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
+    // the engine's report as bridge.js gives it ({tracks: [...], master}): its rows, the master's loudness in the title
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 60 }], report: { tracks: [{ t: 0, name: 'X', role: 'DRUMS', levelBefore: lv[0], levelAfter: 60, loudness: -20, loudnessAfter: -16.4, dr: 9.2, why: 'up' }], master: { before: -18.2, after: -14, limited: true } } } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
+    assert(H.texts.some(x => x.s === '-16.4') && H.texts.some(x => /-18\.2 > -14\.0 LUFS · LIMITED/.test(x.s)), 'the engine report: rows and the master'); H.clickId('mx.smundo'); assert(!U.mix.smart);
+    // an engine without the command (an old build): the stand-in, by role, said so
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
     assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
     // it covers INSERTS while open: a click outside it closes it and goes on (a strip's slot: its insert editor)
     await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && !H.hit('mx.itype'), 'the report over INSERTS');

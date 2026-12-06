@@ -279,9 +279,10 @@ function masterPanel(x, y, w, h) {
 }
 
 // ======================================================================= SMART MIX
-// One click: the engine's smartMix(opts) -> {ops, report} (it renders the song and sets levels, pans, EQ and sends by
-// role) applied as one undo step, and what it did, track by track. Until the engine has it, a stand-in here sets each
-// track's level by its role (and says it is a stand-in).
+// One click: the engine's smartMix(opts) -> {ops, report} (src/stellate88/SmartMix.h: each track's loudness estimated
+// from the song's model and set against its role's place, the master gain for the target; ui/bridge.js says the shape)
+// applied as one undo step, and what it did, track by track. An engine without the command (an old build): a stand-in
+// here sets each track's level by its role (and says it is a stand-in).
 const ROLE_LEVEL = { DRUMS: 88, BASS: 80, LEAD: 78, VOICE: 82, PAD: 60, KEYS: 68, OTHER: 66 };
 V.smartMixStub = song => {
   const roles = (M.status && M.status.mix && M.status.mix.role) || [], ops = [], report = [];
@@ -292,15 +293,22 @@ V.smartMixStub = song => {
   });
   return { ops, report, stub: true };
 };
+// the report as the panel shows it: a row a track {t, role, before, after, lufs, dr, why}, and the master's line
+const smartReport = rep => {
+  if (Array.isArray(rep)) return { rows: rep, master: null };
+  const r = rep || {}, n = v => v == null || !isFinite(v) ? null : +v;
+  return { rows: (r.tracks || []).map(q => ({ t: q.t, role: q.role, before: Math.round(n(q.levelBefore) ?? 0), after: Math.round(n(q.levelAfter) ?? 0), lufs: n(q.loudnessAfter ?? q.loudness), dr: n(q.dr), why: q.why })), master: r.master || null };
+};
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
   { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
     run: c => { U.mix.busy = 1; K.say('Listening to the song…');
-      const ask = M.call ? Promise.resolve(M.call('smartMix', { song: JSON.stringify(c.s) })).catch(() => null) : Promise.resolve(null);
+      const ask = M.smartMix ? Promise.resolve(M.smartMix({})).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
         if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
-        U.mix.busy = 0; U.mix.smart = { report: res.report || [], stub: !!res.stub, n: goodOps(res.ops).length };
+        const rp = smartReport(res.report);
+        U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, stub: !!res.stub, n: goodOps(res.ops).length };
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ' (a stand-in: the engine\'s is coming)' : '') + '. UNDO takes them back');
         return goodOps(res.ops);
       }); } },
@@ -311,7 +319,8 @@ C.defs('mix', [
 function smartPanel(x, y, w, h) {
   // (it covers INSERTS while it is open: a press anywhere outside it closes it, so a slot of a strip is one click away)
   K.transient = { x, y, w, h, close: () => C.exec('mix.smartClose') };
-  const S = U.mix.smart, r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · A STAND-IN' : ''), { col: 'plusDk', icon: 'star' });
+  const S = U.mix.smart, ms = S.master, f1 = v => v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+  const r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · A STAND-IN' : ms ? ' · ' + f1(ms.before) + ' > ' + f1(ms.after) + ' LUFS' + (ms.limited ? ' · LIMITED' : '') : ''), { col: 'plusDk', icon: 'smartmix' });
   K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'mix.smartUndo', label: 'UNDO', icon: null, font: 'small' });
   K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
   const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
