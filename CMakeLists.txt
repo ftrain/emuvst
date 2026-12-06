@@ -230,6 +230,7 @@ add_test(NAME s88golden COMMAND s88golden WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # MXA-88's leveller: presets to a common loudness, the demo songs balanced (build/s88level presets|songs [ui] [--write])
 add_executable(s88level tools/level_presets.cpp)
 target_link_libraries(s88level PRIVATE s88_engine)
+add_test(NAME s88levels COMMAND s88level presets ${CMAKE_SOURCE_DIR}/ui --check)
 
 # The DSP-88 reverbs measured: a note's tail on pitch, RT60 per band, warble, CPU (build/s88reverb [HALL|PLATE|...])
 add_executable(s88reverb tools/reverb_check.cpp)

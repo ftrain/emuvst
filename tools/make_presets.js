@@ -164,7 +164,9 @@ P('KEYS', 'TINE EP', { algo: 'TWO PAIRS', filter: 'LP12', cut: 108, width: 50, o
 P('KEYS', 'FM EP', { filter: 'OFF', ops: [smp('FM EP', { env: env(0, 4000, 20, 400) })], lfo: [lfo(0, 50)], mod: [route('LFO1', 'VOL', 12)] });
 P('KEYS', 'SAMPLED EP', { filter: 'LP12', cut: 104, ops: [smp('TINE EP', { env: env(0, 4000, 20, 400) })], lfo: [lfo(0, 54)], mod: [route('LFO1', 'PAN', 35)] });
 P('KEYS', 'HARPSICHORD', { filter: 'OFF', ops: [smp('HARPSICHORD', { env: env(0, 3000, 0, 200) })] });
-P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 96, res: 20, ops: [smp('CLAVINET', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
+// the band sits on the clav's honk (about 1.3 kHz at velocity 100); at cut 96 the velocity route swept it to 9 kHz and
+// passed only the top partials, 20 dB down, past what the leveller's 24 dB may make up
+P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
 P('KEYS', 'PD PIANO', { ops: [pd('SAW-PULSE', { pos: 60, env: env(0, 2000, 0, 300) }), pd('DOUBLE SINE', { pos: 40, ratio: R(2), level: 40, env: env(0, 1200, 0, 300) })], menv: env(0, 600, 0, 300), mod: [route('ENV', 'TPOS', 40), route('VEL', 'TPOS', 30)] });
 P('KEYS', 'HARMONIUM', { filter: 'LP12', cut: 96, ops: [smp('REED ORGAN', { env: env(60, 1000, 95, 300) }), tab('ACCORDION', { pos: 30, level: 40, env: env(80, 1000, 90, 300) })] });
 P('KEYS', 'ACCORDION', { ops: [smp('ACCORDION', { env: env(20, 1000, 95, 200) })], lfo: [lfo(0, 60)], mod: [route('LFO1', 'VOL', 8)] });
@@ -234,7 +236,9 @@ P('STRINGS', 'SOLO VIOLIN', { filter: 'LP12', cut: 108, glide: 40, glideMode: 1,
 P('STRINGS', 'FIDDLE', { filter: 'OFF', ops: [smp('FIDDLE', { env: env(20, 2000, 90, 300) })], lfo: [lfo(0, HZ(6.0), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(8))] });
 P('STRINGS', 'CELLO', { filter: 'LP12', cut: 100, ops: [smp('CELLO', { env: env(80, 2500, 90, 500) })], lfo: [lfo(0, HZ(5.2), { delay: 400 })], mod: [route('LFO1', 'PITCH', CENTS(15))] });
 P('STRINGS', 'SYNTH STRINGS', { width: 90, ops: [smp('SYNTH STRINGS', { env: env(200, 2500, 90, 1000) }), tab('STRINGS', { level: 40, unison: 2, detune: 15, env: env(300, 2500, 85, 1000) })] });
-P('STRINGS', 'BOWED STRING', { algo: 'LAYER', filter: 'LP12', cut: 96, ops: [pluck('BOWED', { pos: 70, damp: 96, env: env(150, 3000, 85, 600) })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(14))] });
+// the bow is a quiet noise (0.06 x (0.3 + pos), Synth.cpp) meant to sit under a TABLE in ERHU and DRONE STRING; alone, a
+// brighter bow through a more open filter (it was pos 70 into cut 96: 4 dB short of the leveller's 24 dB)
+P('STRINGS', 'BOWED STRING', { algo: 'LAYER', filter: 'LP12', cut: 106, ops: [pluck('BOWED', { pos: 100, damp: 96, env: env(150, 3000, 85, 600) })], lfo: [lfo(0, HZ(5.5), { delay: 300 })], mod: [route('LFO1', 'PITCH', CENTS(14))] });
 
 // ======================================================================= BELL and mallets
 P('BELL', 'FM BELL', { algo: 'TWO PAIRS', filter: 'OFF', ops: [fm(3.5, { level: 55, env: env(0, 2000, 0, 1500) }), fm(1, { env: env(0, 4000, 0, 2500) }), fm(7, { level: 30, env: env(0, 800, 0, 600) }), fm(2, { level: 50, env: env(0, 3000, 0, 2000) })] });

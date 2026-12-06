@@ -794,8 +794,9 @@ level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), AUTO REMIX (
 
 **Levels and proof.** Presets levelled to -20 LUFS (loudest 400 ms at C3, velocity 100; kits over their pads) by
 `build/s88level presets --write`: patches from 39.6 LU of spread (the middle 80% within 14.2 LU) to 190 of 192
-within 1.5 LU (CLAVINET and BOWED STRING need more than the 24 dB a trim may give: their voices are quiet); kits
-from 8.3 LU to 0.1 LU. The demo songs: every track within 1.5 LU of its role's place, every song at -14.0 to -14.1
+within 1.5 LU (CLAVINET and BOWED STRING needed more than the 24 dB a trim may give; fixed in the voices: the clav's
+BAND filter sat at 9 kHz at velocity 100 and now sits on its honk, about 1.3 kHz, and the bowed string's quiet bow is
+brighter through a more open filter: all 192 within 1.5 LU, held by ctest `s88levels`); kits from 8.3 LU to 0.1 LU. The demo songs: every track within 1.5 LU of its role's place, every song at -14.0 to -14.1
 LUFS (was -17.1 to -7.3 on the old master). Golden renders of every preset and song (tests/s88golden.cpp, README);
 the numbers in tests/s88mix.cpp; before and after in tools/mix_measure.cpp (`build/s88mixmeasure ui 60`).
 
