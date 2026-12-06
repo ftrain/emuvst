@@ -316,7 +316,7 @@ P('KEYS', 'EP 86', { algo: 'TWO PAIRS', filter: 'LP12', cut: 105, res: 8, width:
 P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('SAW', { unison: 7, detune: 35, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(2), unison: 5, detune: 30, level: 45, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(0.5), level: 40, env: env(10, 2000, 90, 600) })],
   lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 15)] });
 
-// ======================================================================= SID: the music driver (section 23)
+// ======================================================================= SID: the music driver (section 24)
 // A driver: tick tables (ARP, WAVE, PULSE, FILTER; rows {t ticks, c 0 row 1 LOOP 2 END, m, v, f, r}), vibrato, portamento,
 // hard restart, chord folding, the digi trick. Only these patches carry one: every other plays as it always has.
 const drow = (t, v, o) => Object.assign({ t, c: 0, m: 0, v, f: 0, r: -1 }, o || {});
@@ -378,7 +378,7 @@ K('LINN', 'SAMPLED', [['LINN KICK', [sp('ELEC KICK')], { filter: 'LP12', cut: 90
   ['LINN RIM', [sp('STD RIM')], { bits: 12, rate: 1 }], ['LINN COWBELL', [sp('STD COWBELL')], { bits: 12, rate: 1 }]]);
 const fluid = (name, k, cat) => K(name, cat || 'FLUID', [[k + ' KICK', [sp(k + ' KICK')]], [k + ' SNARE', [sp(k + ' SNARE')]], [k + ' CLAP', [sp(k + ' CLAP')]], [k + ' HAT', [sp(k + ' HAT')]],
   [k + ' OPEN HAT', [sp(k + ' OPEN HAT')]], [k + ' TOM', [sp(k + ' TOM MID')]], [k + ' RIM', [sp(k + ' RIM')]], [k + ' RIDE', [sp(k + ' RIDE')]]]);
-// the SID drum kit (section 23): each pad a driver program, the C64 way: a noise hit, then a tone that falls; the clap a
+// the SID drum kit (section 24): each pad a driver program, the C64 way: a noise hit, then a tone that falls; the clap a
 // sample through the 4-bit digi trick
 K('SID DRUMS', 'CHIP', [
   ['SID KICK', [osc('PULSE', { pw: 50, env: env(0, 260, 0, 60) })], { drv: drv({ wave: dtab([drow(1, 3), drow(1, 1)]), arp: dtab([drow(1, 24), drow(1, 12), drow(1, 4), drow(1, -2), drow(1, -6), drow(1, -10), drow(1, -14), dend()]) }) }],

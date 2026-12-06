@@ -104,7 +104,7 @@ const Row ROWS[] = {
     { "EQ MID FREQ", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 2, 0, 0, false, "" },
     { "EQ HIGH", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 3, 0, 0, false, "" },
 };
-// the music driver (section 23), after the inserts (the numbering before holds)
+// the music driver (section 24), after the inserts (the numbering before holds)
 const Row DRIVER_ROWS[] = {
     { "DRIVER SPEED", "DRIVER", DS_VOICE, DC_LOG, 10, 1000, F_DRV_SPEED, 0, 0, 0, false, "DRIVER" },
     { "VIB DEPTH", "DRIVER", DS_VOICE, DC_LIN, 0, 1200, F_DRV_VIB_DEPTH, 0, 0, 0, false, "DRIVER" },
@@ -134,6 +134,8 @@ std::vector<DestDef> build() {
         for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INS, 0, q, 0, false, "INSERT" }, g + " P" + std::to_string(q + 1), "INSERTS", i, 0);
         put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INSMIX, 0, 0, 0, false, "INSERT" }, g + " MIX", "INSERTS", i, 0);
     }
+    // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
+    for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
     for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
     return d;
 }
@@ -148,6 +150,11 @@ int destIndex(const std::string& id) {
     const auto& d = dests();
     for (size_t i = 0; i < d.size(); ++i) if (d[i].id == id) return int(i);
     return -1;
+}
+
+int padMuteDest(int pad) {
+    static const int first = destIndex("PAD 1 MUTE");
+    return first + std::clamp(pad, 0, 7);
 }
 
 int destOfLegacy(int legacy) {
@@ -293,7 +300,7 @@ void resolveDests(Track& tr) {
     auto slotOf = [&](int d) -> int {
         if (d <= 0 || size_t(d) >= dests().size()) return -1;
         const DestDef& D = dests()[size_t(d)];
-        if (D.legacy) return -1;
+        if (D.legacy || D.field == F_T_PADMUTE) return -1; // (a pad's mute: the sequencer reads its lane, Sequencer.cpp)
         if (D.scope == DS_TRACK) { tr.genT = true; return -1; }
         for (int j = 0; j < tr.nGenV; ++j) if (tr.genV[j] == d) return j;
         if (tr.nGenV >= Track::maxGen) return -1;

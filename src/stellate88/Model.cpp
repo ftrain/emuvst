@@ -58,9 +58,9 @@ int patchCost(const Patch& p) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
         const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : std::clamp(o.unison, 1, 8);
         c += OP_COST[o.type] * n;
-        if (o.sync || o.ring) c += 1; // (section 23: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
+        if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
-    if (p.drv.on) c += 1; // (section 23: a driven voice ticks on its own, a voice at a time)
+    if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
     return c;
 }
 
@@ -158,7 +158,7 @@ Op opFrom(const Json& j, int version) {
     return o;
 }
 
-// the music driver (section 23): patch.drv = { rate, sync, speed, vib: {depth, speed, delay}, porta, hr, chord, digi,
+// the music driver (section 24): patch.drv = { rate, sync, speed, vib: {depth, speed, delay}, porta, hr, chord, digi,
 // arp|wave|pulse|filter: { ops, rows: [{t, c, m, v, f, r}] } }; missing: no driver
 Driver drvFrom(const Json& j) {
     Driver d;
@@ -381,7 +381,7 @@ Patch patchFromJson(const Json& j, int version) {
             q.legacy = dests()[size_t(q.dst)].legacy;
         }
         for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
-        p.drv = drvFrom(j["drv"]); // ---- the music driver (section 23)
+        p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }
@@ -529,6 +529,8 @@ Song songFromJson(const Json& j0) {
         for (int k = 0; k < 3; ++k) tr.sends[k] = float(tj["sends"][size_t(k)].num(0));
         tr.mute = inum(tj, "mute", 0);
         tr.solo = inum(tj, "solo", 0);
+        tr.padMute = inum(tj, "padMute", 0) & 255;
+        tr.padSolo = inum(tj, "padSolo", 0) & 255;
         for (const auto& pj : tj["patterns"].items()) { if (tr.patterns.size() >= 256) break; tr.patterns.push_back(patternFrom(pj, s.key, s.scale)); }
         if (tr.patterns.empty()) { Pattern p; p.name = "A"; tr.patterns.push_back(p); }
         tr.cur = std::clamp(inum(tj, "cur", 0), 0, int(tr.patterns.size()) - 1);
@@ -619,6 +621,7 @@ Song songFromJson(const Json& j0) {
         for (int t = 0; t < s.nTracks; ++t) {
             const int p = sc["pats"][size_t(t)].isNumber() ? sc["pats"][size_t(t)].integer(-1) : -1;
             c.pats[t] = p >= 0 && p < int(s.tracks[size_t(t)].patterns.size()) ? p : -1;
+            c.padMute[t] = uint8_t(sc["padMute"][size_t(t)].isNumber() ? sc["padMute"][size_t(t)].integer(0) & 255 : 0);
         }
         const std::string pid = sc["prog"].str("");
         for (size_t k = 0; k < s.progs.size(); ++k) if (!pid.empty() && s.progs[k].id == pid) c.prog = int(k);

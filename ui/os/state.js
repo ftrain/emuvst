@@ -27,7 +27,7 @@ const SHAPE = {
   tapeSel: null,
   pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
   chords: { p: 0, sel: -1 },
-  drv: { tab: 0, row: [0, 0, 0, 0], scroll: [0, 0, 0, 0], lo: 0 }, // DRIVER (section 23): the table in focus, each table's selected row and scroll; LO-RES's table
+  drv: { tab: 0, row: [0, 0, 0, 0], scroll: [0, 0, 0, 0], lo: 0 }, // DRIVER (section 24): the table in focus, each table's selected row and scroll; LO-RES's table
   modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
   // LO-RES (spec 13.6, 13.7, ui/os/lores/): on, the tab (play notes arrange mix more), the card MORE shows ('' its

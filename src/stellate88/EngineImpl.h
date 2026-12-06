@@ -85,7 +85,7 @@ struct OpState {
     Memo mEnv, mRatio, mFixed, mDetStep, mDetLow, mSmpRoot; // rev B: the control block's repeated maths
 };
 
-// ---- the music driver (section 23): where a voice is in its patch's tick tables. Ticks count from the note's start
+// ---- the music driver (section 24): where a voice is in its patch's tick tables. Ticks count from the note's start
 // (tick 0 is its first sample): a voice's control blocks end on a tick, so a tick is exact to the sample
 struct DrvTabState { int next = 0, cur = -1, left = 0; bool done = false; };
 struct DrvState {
@@ -157,7 +157,7 @@ struct Engine::Voice {
     const Patch* mpBase = nullptr;
     float gxM[Track::maxGen] = {}, gxN[Track::maxGen] = {}, glM[Track::maxGen] = {}, glN[Track::maxGen] = {};
     float lfoAmt[4] = { 1, 1, 1, 1 };
-    DrvState drv; // ---- the music driver (section 23)
+    DrvState drv; // ---- the music driver (section 24)
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
@@ -201,6 +201,9 @@ struct Engine::TrackRt {
     long barK0 = -1;       // the track step the bar starts at (-1: none built)
     bool barDirty = true;  // the song changed: build it again from where we are
     int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+    // a DRUMS track's pads dropped: by the scene of the bar being built, by a PAD n MUTE lane where the sequence is (held
+    // as lanes hold), and the live mask (Track's padMute and padSolo) the voices last saw
+    int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
     // live notes through the mangles (Live.cpp)
     struct Out { int16_t n = 0; uint64_t on = 0; };

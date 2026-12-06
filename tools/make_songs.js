@@ -8,7 +8,7 @@
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
-//   fifty-hertz.json  FIFTY HERTZ: the music driver (section 23), a C64 tune (tools/c64_song.js)
+//   fifty-hertz.json  FIFTY HERTZ: the music driver (section 24), a C64 tune (tools/c64_song.js)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js

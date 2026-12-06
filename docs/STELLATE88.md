@@ -1983,7 +1983,70 @@ dense BAND builds run into it. A steal takes a whole voice from any track (a par
 by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
 not carried.
 
-## 23. The music driver: the C64's tricks, a tick at a time (2026-12-06, branch s88-driver)
+## 23. Pad mute and solo: dropping one instrument of a kit (2026-12-06, branch s88-padmute)
+
+Paul: *"We need to be able to mute specific drum tracks where it is appropriate to do so."* The pads of a DRUMS track's
+kit (kick, snare, hats ...), dropped one at a time, as a TR-909's or an Octatrack's mutes drop one instrument. On DRUMS
+tracks only: a pitched track has nothing to drop but notes, and its track MUTE is there.
+
+![NOTES: the drum grid, the KICK muted and dimmed, MUTE and SOLO on each pad's row](padmute/notes.png)
+
+**Live.** Each pad mutes and solos, at once and heard at once, the way the track's MUTE is (an edit to the song, one
+undo step, sent to the engine as the song). SOLO means only the soloed pads play; a pad can be muted inside a solo too.
+```
+track.padMute, track.padSolo   // bit n: pad n (0..255); optional, 0 when missing
+```
+- NOTES: MUTE and SOLO at the end of each pad's row label (the name still plays the pad). A pad silent now is dimmed:
+  its name grey, its row shaded, its hits grey.
+- PERFORM: beside a drum track's name, its eight pads as small bars (dim: silent); a click lists them, MUTE in one
+  column and SOLO in the next, the list staying open to set several. Opened (the row's arrow), a line of every pad: a
+  click on its name mutes it, S solos it.
+- LO-RES: NOTES's tool (WHAT A TAP DOES) has MUTE and SOLO: a tap on a pad then mutes or solos it instead of playing it.
+  PLAY has a SET PADS on a drum track (after EQ): two rows of four, the pad mutes, S beside it solos.
+- A muted pad played live (the screen's pads, MIDI) is silent too. A pad muted while it rings is cut (a fast release,
+  as a choke cuts it).
+
+![PERFORM: the drum row opened, every pad to mute or solo; the pads beside its name](padmute/perform-row.png)
+![LO-RES: PLAY's PADS, the snare muted](padmute/lores-play.png)
+
+**In the arrangement**, where it is appropriate: a section or scene drops pads without a new pattern (no kick in the
+breakdown, hats only in the intro).
+```
+scene.padMute = [mask, ...]   // per track (bit n: pad n dropped there); optional, 0 for a track without
+```
+- ARRANGE: the menu of a drum track's cell lists its patterns, then its eight PADS: a click drops the pad from the
+  section's scene (its ghosts too) or plays it again, the menu staying open; option-click (ALONE) makes a new scene for
+  that section only, as a pattern choice does. A cell whose scene drops pads carries the mute's mark, and the dropped
+  pads' notes in it are grey. LO-RES's SECTION: under a drum track's row, its eight pads; a tap drops one.
+- ADD SCENE (scene.capture) records the pads muted live (and left out by a solo) into the new scene.
+- It plays in the song and looping a scene alike, and renders the same every time: the sequencer drops the scene's pads
+  when it builds each bar (from the bar's scene), so a SONG render is deterministic. Looping, the scene launched is the
+  one whose mask applies (none before one is).
+
+![ARRANGE: a drum track's cell menu, its patterns and then its pads; the BREAK drops the kick](padmute/arrange.png)
+
+**Automatable.** Eight destinations, `PAD 1 MUTE` .. `PAD 8 MUTE` (group PADS, track scope, 0..1, a lane's 64 and up
+mutes): the names are numbered because destinations are one namespace for every track (Dests.cpp) and pads' names
+change with the kit; the screen labels each by its pad (`PAD 1 MUTE · 909 KICK`). Only a drum track's lane offers them,
+and no route does (a pad is on or off at a step: M.LANE_ONLY). A lane holds its value through its -1 steps as every lane
+does, and the pad plays again when the pattern has no such lane.
+
+**What the engine does** (src/stellate88/Sequencer.cpp, Engine.cpp). The sequence, the mangles, the SUBs and FOLLOW
+compute as ever; what they make is dropped at the end, so a muted pad is simply silent. The scene's and the lanes'
+pads are dropped as each step is scheduled; the live mask in `noteOn`, which also covers live notes.
+
+**The choke: a muted pad never triggers, so it chokes nothing.** A closed hat muted does not cut the open hat it would
+have cut: the open hat rings as if the closed hat were not written (as on a 909, where a muted instrument's trigger is
+gone). The pads that play still choke each other as ever.
+
+**SMART MIX** (SmartMix.cpp) leaves the muted pads out of its estimate (live, the scene's, a lane's), and they do not
+cut another pad's tail either: a kit with its kick muted estimates the same as the kit with no kick written.
+
+Songs without pad mutes read and play exactly as before (the keys are optional; `s88golden` unchanged).
+`tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
+a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
+
+## 24. The music driver: the C64's tricks, a tick at a time (2026-12-06, branch s88-driver)
 
 Paul: *"in the software give us back some SID methods like the arp and all the other tricks SIDs did."* In the
 machine's story this is DMAOS's music driver, the part of the OS that plays an instrument the way Rob Hubbard's player,

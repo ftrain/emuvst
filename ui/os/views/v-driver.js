@@ -1,4 +1,4 @@
-// STELLATE 88 page: DRIVER (spec section 23). The OS's music driver, the way a C64 player ran its instruments: four
+// STELLATE 88 page: DRIVER (spec section 24). The OS's music driver, the way a C64 player ran its instruments: four
 // tick tables side by side, tracker style (ARP, WAVE, PULSE, FILTER), each a list of rows that last some ticks, with
 // LOOP and END; below them the driver's rate, vibrato, portamento, hard restart, chord folding and the 4-bit digi mode,
 // and the chip tricks (hard sync and SID ring) of each operator. Rows are edited with drag fields and pickers; the row

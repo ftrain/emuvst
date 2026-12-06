@@ -97,8 +97,8 @@ M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
 M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !M.OP_COST[o.type]) return a;
   const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : Math.min(8, Math.max(1, o.unison || 1));
-  return a + M.OP_COST[o.type] * n + (o.sync || o.ring ? 1 : 0); // (section 23: sync and ring read another operator, off the SIMD lanes)
-}, 0) + (p && p.drv ? 1 : 0); // (section 23: a driven voice ticks a voice at a time)
+  return a + M.OP_COST[o.type] * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
+}, 0) + (p && p.drv ? 1 : 0); // (section 24: a driven voice ticks a voice at a time)
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
 M.DIVS = ['1/8', '1/16', '1/32', '1/8 T', '1/16 T'];
@@ -144,7 +144,9 @@ M.DESTS = (() => {
   T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
   T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
   for (let i = 1; i <= 3; ++i) { for (let q = 1; q <= 4; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); row('INSERT ' + i + ' MIX', 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); }
-  // the music driver (section 23), after the inserts
+  // a DRUMS track's pads: a lane's 64 and up mutes the pad from its step (the sequencer's; no route moves them)
+  for (let k = 1; k <= 8; ++k) row('PAD ' + k + ' MUTE', 'PADS', 'track', 'lin', 0, 1, 0, 1, 'DRUMS');
+  // the music driver (section 24), after the inserts
   V('DRIVER SPEED', 'DRIVER', 'log', 10, 1000, 0, 0, 'DRIVER'); V('VIB DEPTH', 'DRIVER', 'lin', 0, 1200, 0, 0, 'DRIVER'); V('VIB SPEED', 'DRIVER', 'lin', 1, 64, 0, 0, 'DRIVER');
   V('VIB DELAY', 'DRIVER', 'lin', 0, 255, 0, 0, 'DRIVER'); V('PORTAMENTO', 'DRIVER', 'lin', 0, 400, 0, 0, 'DRIVER');
   return d;
@@ -154,10 +156,11 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
-M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'DRIVER', 'TRACK/MIX', 'INSERTS'];
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'DRIVER', 'TRACK/MIX', 'INSERTS', 'PADS'];
+M.LANE_ONLY = ['PADS']; // groups a lane moves and a route does not (a drum pad's mute: on or off at a step)
 M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
-M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
+M.MOD_GROUPS = M.DEST_GROUPS.filter(g => !M.LANE_ONLY.includes(g)).map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
 M.modGroupOf = dst => { const id = M.destId(dst); return M.MOD_GROUPS.findIndex(x => x.dsts.includes(id)); }; // -1: OFF
 // a destination's label in its group ('OP A FINE' in OP A: 'FINE')
 M.destShort = id => { const d = M.destOf(id); return d && d.group && id.startsWith(d.group + ' ') ? id.slice(d.group.length + 1) : id; };

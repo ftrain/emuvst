@@ -19,7 +19,7 @@ constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_TYPE_COUNT };
-// PULSE&TRI and PULSE&TRI&SAW (section 23): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
+// PULSE&TRI and PULSE&TRI&SAW (section 24): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
 enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12, W_COUNT };
 inline int oscWave(int w) { return w < 0 ? 0 : w > W_METAL && w < W_PULSETRI ? W_METAL : w >= W_COUNT ? W_COUNT - 1 : w; }
@@ -112,7 +112,7 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
-    // the chip tricks (section 23): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
+    // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
     // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
     int sync = 0, ring = 0;
 };
@@ -129,7 +129,7 @@ enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
 
-// ---- the music driver (section 23): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
+// ---- the music driver (section 24): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
 // WAVE, PULSE, FILTER), each up to 32 rows; a row lasts t ticks. c: 0 a value row, 1 LOOP (go to row v), 2 END (hold).
 // ARP: m 0 v semitones over the note, m 1 v an absolute note. WAVE: v the wave (OSC) or shape (PD) of the operators in
 // the table's mask, -1 keeps it; f: DRV_SYNC, DRV_RING, DRV_TEST, DRV_MUTE. PULSE: m 0 sets the width to v (0..4095, the
@@ -183,7 +183,7 @@ struct Patch {
     std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
-    Driver drv;   // ---- the music driver (section 23)
+    Driver drv;   // ---- the music driver (section 24)
 };
 
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
@@ -263,7 +263,8 @@ struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std:
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
-struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
+// padMute: per track, the drum pads the scene drops (bit n: pad n silent; 0 for every other track and for a scene without)
+struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; uint8_t padMute[numTracks] = {}; Scene() { for (int& p : pats) p = -1; } };
 // pc: a program change per track at the section's start (-1 none, 0 the track's own sound, k its program k)
 struct Section { int scene = 0, bars = 1, repeat = 1; int8_t pc[numTracks]; Section() { for (auto& p : pc) p = -1; } };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
@@ -280,6 +281,8 @@ struct Track {
     float level = 80, pan = 0;
     float sends[3] = { 0, 0, 0 };
     int mute = 0, solo = 0;
+    // a DRUMS track's pads muted and soloed live (bit n: pad n); solo means only those pads play. Not on other tracks
+    int padMute = 0, padSolo = 0;
     std::vector<Pattern> patterns;
     int cur = 0, div = 1;
     float groove = 0, human = 0;
@@ -316,6 +319,8 @@ struct Track {
     int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
     int nLegLane = 0;
 };
+// the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
+inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
 
@@ -397,7 +402,7 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
-int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 23)
+int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
 // What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)

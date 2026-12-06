@@ -49,7 +49,7 @@ function checkPatch(w, p) {
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
   (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
-  // the music driver (section 23): its tables' rows in range, a LOOP to a row that is there
+  // the music driver (section 24): its tables' rows in range, a LOOP to a row that is there
   if (p.drv) {
     const d = p.drv, dw = w + ' drv';
     rng(dw, 'rate', d.rate, 0, 4); rng(dw, 'hr', d.hr || 0, 0, 8); rng(dw, 'chord', d.chord || 0, 0, 16);

@@ -750,7 +750,7 @@ module.exports = (H, assert) => {
     C.exec('lane.automate', { dst: 'EQ LOW', t }); assert.strictEqual(U.page, 'notes'); assert.strictEqual(pat().lanes[n0].dst, 'EQ LOW', 'a lane for EQ LOW'); assert.strictEqual(U.roll.lane, n0); V.undo();
     // the lane picker: a group, then a parameter
     U.roll.lane = -1; H.page('notes'); H.clickId('lane.add'); assert(K.menu, 'groups'); const g = K.hits.filter(h => h.menuItem != null);
-    assert(g.length >= (M.DEST_GROUPS || []).length, 'every group: ' + g.length);
+    assert(g.length >= (M.DEST_GROUPS || []).filter(x => C.ctx().drum || x !== 'PADS').length, 'every group: ' + g.length); // (PADS: a drum track's)
     H.click(...H.center(g[M.DEST_GROUPS.indexOf('FILTER')])); H.frames(1); assert(K.menu && K.menu.id === 'lane.dsts', 'then its parameters');
     const it = K.hits.filter(h => h.menuItem != null)[0]; H.click(...H.center(it)); assert.strictEqual(pat().lanes[n0].dst, M.destsIn('FILTER')[0].id, 'the id written to lane.dst'); V.undo();
     // an insert's parameter named by the insert

@@ -1,6 +1,7 @@
 // The sequencer: each track's patterns a bar at a time, through the pattern's mangles, onto the pending queue. In the
 // song (mode 1) the sections play in order, each its scene's patterns; looping a scene (mode 0) each track plays its
 // current pattern (a launched scene's, from the bar), or rests where the scene rests it.
+#include "Dests.h"
 #include "EngineRt.h"
 #include <algorithm>
 #include <cmath>
@@ -177,6 +178,7 @@ void Engine::stop() {
         for (float& l : rt.lane) l = -1;
         rt.muteHold = -1;
         rt.barK0 = -1;
+        rt.lanePadMask = 0;
         rt.carry.clear();
     }
     if (sceneModeAt >= 0) { mode = 0; sceneModeAt = -1; }
@@ -246,6 +248,8 @@ void Engine::buildTrackBar(int t, long k0) {
     long sceneBar = 0;
     const int scene = sceneFor(c.bar, sceneBar);
     chordsForBar(S, scene, sceneBar, c);
+    // the pads the scene drops on a drum track (looping: the scene launched; none before one is)
+    rt.barPadMask = tr.mode == MODE_DRUMS && scene >= 0 && (mode == 1 || loopSceneIdx >= 0) ? S.scenes[size_t(scene)].padMute[t] : 0;
     c.mangles = &tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))].mangles; // (a bar with no pattern: the current one's, for live notes)
     // the bar before's notes still sounding: kept from when it was built (a rebuild of the same bar keeps them)
     if (rt.barK0 != k0) {
@@ -294,6 +298,24 @@ void Engine::scheduleStep(int t, long k) {
         e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
     }
     const bool drum = tr.mode == MODE_DRUMS;
+    // a drum track's pads dropped on this step: the scene's, and the PAD n MUTE lanes' (each holds its last value at -1,
+    // as lanes do; a pad's lane gone, it plays). What the mangles and SUBs made is dropped after them: a muted pad is
+    // simply silent, and (never triggered) it chokes nothing
+    int padDrop = 0;
+    if (drum) {
+        int has = 0;
+        if (plays) {
+            const Pattern& P = tr.patterns[size_t(pat)];
+            for (const LaneDef& l : P.lanes) {
+                if (!l.on || l.dst != LD_DEST || l.dest < padMuteDest(0) || l.dest > padMuteDest(7)) continue;
+                const int bit = 1 << (l.dest - padMuteDest(0)), v = laneValue(l, local, pass, P.len);
+                has |= bit;
+                if (v >= 0) rt.lanePadMask = v >= 64 ? rt.lanePadMask | bit : rt.lanePadMask & ~bit;
+            }
+        }
+        rt.lanePadMask &= has;
+        padDrop = rt.barPadMask | rt.lanePadMask;
+    }
     const int prog = progAt(t, k);
     const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
     bool singing = false; // a track that sings its lyric (a VOICE operator)
@@ -305,6 +327,7 @@ void Engine::scheduleStep(int t, long k) {
         if (!(s == j || (j == 0 && s < 0) || (j == K - 1 && s >= K))) continue;
         if ((x.flags & MNote::FILL) && !fill) continue;
         if ((x.flags & MNote::NOFILL) && fill) continue;
+        if (padDrop && (padDrop >> rtmod(x.n, 8)) & 1) continue;
         const long ks = k0 + std::clamp(long(std::lround(x.t)), 0L, long(K)) ;
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
@@ -321,7 +344,7 @@ void Engine::scheduleStep(int t, long k) {
             ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
             early = std::min(ms / 1000 * bpm / 15, D * 0.95);
         }
-        // a driver's hard restart (section 23): its ticks before the note (never into a slide)
+        // a driver's hard restart (section 24): its ticks before the note (never into a slide)
         if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G))
             schedule(at - early - tr.patch.drv.hr / tr.patch.drv.tickHz(bpm) * bpm / 15, ev::HR, t, x.n, 0);
         schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)

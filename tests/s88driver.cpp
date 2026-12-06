@@ -1,4 +1,4 @@
-// The music driver (docs/STELLATE88.md section 23): a patch's tick tables, the way a C64 player ran its instruments.
+// The music driver (docs/STELLATE88.md section 24): a patch's tick tables, the way a C64 player ran its instruments.
 // Checks: the ticks land on their samples at every rate (50 Hz, 60 Hz, 2X, 4X, synced to the tempo) and at another
 // speed; an ARP table plays 0 4 7 round and round at the tick rate, LOOP and END do what they say, a chord struck
 // together folds into one voice; the SID's AND-ed waves are the AND of the digital waves; hard sync and SID ring
@@ -349,6 +349,36 @@ int main() {
             h[i++] = hashOf(x);
         }
         check(h[0] == h[1], "a patch whose drv is null plays as one without (the golden renders hold every other)");
+    }
+    // ---------------------------------------------------------------- the SID DRUMS kit with a pad muted (section 23): the snare
+    // (a driver program) is gone, the kick (another) plays sample for sample as without the mute
+    {
+        std::string ui = "ui";
+        for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/presets/kits.json")) { ui = d; break; }
+        std::ifstream kf(ui + "/presets/kits.json");
+        std::stringstream ks; ks << kf.rdbuf();
+        bool ok = false;
+        const Json kits = Json::parse(ks.str(), &ok);
+        std::string kit;
+        for (const auto& k : kits.items()) if (k["name"].str("") == "SID DRUMS") kit = k["kit"].dump();
+        auto drums = [&](int mute) {
+            const std::string s = "{\"v\":3,\"name\":\"K\",\"bpm\":125,\"swing\":50,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"mix\":{\"arbiter\":0,\"limiter\":0},"
+                "\"tracks\":[{\"name\":\"D\",\"mode\":3,\"level\":100,\"padMute\":" + std::to_string(mute) + ",\"kit\":" + kit +
+                ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[{\"s\":0,\"n\":0,\"l\":1,\"v\":110},{\"s\":8,\"n\":1,\"l\":1,\"v\":110}]}]}],"
+                "\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":2}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]}";
+            Rig r(s);
+            r.studio.setTransport(1, 0, 0, -1);
+            r.studio.command({ Command::Play });
+            std::vector<float> x;
+            r.run(int(SR * 1.5), &x);
+            return x;
+        };
+        const auto all = drums(0), noSnare = drums(2);
+        const size_t snare = size_t(8 * 0.12 * SR);
+        double same = 0;
+        for (size_t i = 0; i < snare - 2000; ++i) same = std::max(same, double(std::fabs(all[i] - noSnare[i])));
+        check(ok && !kit.empty() && same < 1e-6 && rms(all, snare, snare + 6000) > 0.01 && rms(noSnare, snare + 100, snare + 6000) < 0.1 * rms(all, snare + 100, snare + 6000),
+              "the SID DRUMS kit with its snare pad muted: the snare is gone, the kick plays as ever");
     }
     // ---------------------------------------------------------------- the demo: FIFTY HERTZ, whole, into s88_fifty_hertz.wav
     {

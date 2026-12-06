@@ -447,11 +447,11 @@ const fixRefs = map => { // map(old index) -> new index, or -1 when it's gone
   if (s.clips) s.clips = s.clips.filter(c => map(c.t) >= 0).map(c => ({ ...c, t: map(c.t) })); // (version 2)
   const v3 = s.v >= 3;
   (s.scenes || []).forEach(sc => {
-    for (const k of ['pats', 'on']) {
-      if (k === 'on' && !sc.on) continue; // (version 3: a rest is pats -1)
+    for (const k of ['pats', 'on', 'padMute']) {
+      if ((k === 'on' || k === 'padMute') && !sc[k]) continue; // (version 3: a rest is pats -1; padMute: the pads a scene drops)
       const old = sc[k] || [], out = [];
       old.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
-      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : 1;
+      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = k === 'pats' ? (v3 ? -1 : 0) : k === 'padMute' ? 0 : 1;
       sc[k] = out;
     }
   });

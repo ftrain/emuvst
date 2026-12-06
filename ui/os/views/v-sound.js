@@ -363,7 +363,7 @@ function voice(tr, pt, x, y, w, h, drum) {
   Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
-  K.button('snd.driver', g(5, 1).x, g(5, 1).y, g(5, 1).w, 18, { cmd: 'sound.toDriver', on: !!pt.drv, col: 'amber', ink: 'ink' }); // (section 23: lit when the sound has one)
+  K.button('snd.driver', g(5, 1).x, g(5, 1).y, g(5, 1).w, 18, { cmd: 'sound.toDriver', on: !!pt.drv, col: 'amber', ink: 'ink' }); // (section 24: lit when the sound has one)
 }
 V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

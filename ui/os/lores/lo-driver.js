@@ -1,4 +1,4 @@
-// STELLATE 88: LO-RES DRIVER (spec 13.6, 13.7 and 23; HI-RES's DRIVER, a finger's way). TABLES: one table at a time
+// STELLATE 88: LO-RES DRIVER (spec 13.6, 13.7 and 24; HI-RES's DRIVER, a finger's way). TABLES: one table at a time
 // (four tabs), its rows a tap each (the one playing lit), the row picked edited below (its ticks and value dragged or
 // typed, its mode and the WAVE flags a tap), rows, loops and ends added. A sound without a driver gets one, or starts
 // from a program. SETUP: the rate, vibrato, portamento, hard restart, chord and digi; the operators WAVE and PULSE

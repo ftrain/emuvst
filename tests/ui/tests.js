@@ -168,6 +168,44 @@ module.exports = (H, assert) => {
     U.roll.view = 0;
   };
 
+  // ------------------------------------------------------------------ pad mute and solo (a DRUMS track's pads)
+  T['pads: mute and solo a pad live on NOTES and PERFORM, drop one in a section on ARRANGE; each one undo, sent to the engine'] = async () => {
+    const t = trackOfMode(3); keys(t); closeAll(); const tr = () => M.song.tracks[t], sent = () => { if (M.flush) M.flush(); const c = H.calls.filter(x => x[0] === 'setSong').pop(); return c ? JSON.parse(c[1]) : null; };
+    const pm0 = tr().padMute | 0, ps0 = tr().padSolo | 0;
+    // NOTES: each pad's row has MUTE and SOLO; a muted pad is silent now (V.padOff), the others play
+    H.page('notes'); assert(H.hit('dg.m0') && H.hit('dg.s7'), 'MUTE and SOLO on each pad row');
+    H.clickId('dg.m0'); assert.strictEqual(tr().padMute, pm0 ^ 1, 'MUTE on the KICK row'); assert(V.padOff(tr(), 0) && !V.padOff(tr(), 1), 'the kick is silent, the snare plays');
+    await H.tick(1); assert.strictEqual(sent().tracks[t].padMute, pm0 ^ 1, 'the engine has it');
+    V.undo(); assert.strictEqual(tr().padMute | 0, pm0, 'one undo');
+    H.clickId('dg.s1'); assert.strictEqual(tr().padSolo, ps0 ^ 2, 'SOLO on the SNARE row'); assert(!V.padOff(tr(), 1) && V.padOff(tr(), 0) && V.padOff(tr(), 7), 'only the snare plays');
+    H.frames(1); assert(H.hit('dg.m3'), 'the rows still drawn'); V.undo(); assert.strictEqual(tr().padSolo | 0, ps0, 'one undo');
+    assert(!C.when('pad.mute', { t: trackOfMode(0), pad: 0 }), 'no pads on a POLY track');
+    // a lane: PAD 1 MUTE on a drum track, not on a pitched one
+    assert(V.laneDsts(C.ctx()).includes('PAD 1 MUTE'), 'a lane can mute a pad'); assert.strictEqual(V.laneDstLabel('PAD 1 MUTE'), 'PAD 1 MUTE · ' + V.padName(tr(), 0), 'named by its pad');
+    keys(trackOfMode(0)); assert(!V.laneDsts(C.ctx()).some(d => /^PAD \d MUTE$/.test(d)), 'not on a POLY track'); keys(t);
+    assert(!M.MOD_GROUPS.some(g => g.id === 'PADS'), 'no route moves a pad\'s mute');
+    // PERFORM: the pads beside the track's name; a click lists them, the list stays open to set several
+    H.page('perform'); H.frames(1); H.clickId('pf.pads' + t); assert(K.menu && K.menu.id === 'pf.padmenu', 'the pads\' list');
+    const it = K.hits.find(h => h.layer === 1 && h.menuItem === 2); H.click(...H.center(it)); H.frames(1);
+    assert.strictEqual(tr().padMute, pm0 ^ 4, 'a pad muted from PERFORM'); assert(K.menu && K.menu.id === 'pf.padmenu', 'the list stays open');
+    const so = K.hits.find(h => h.layer === 1 && h.menuItem === 8 + 5); H.click(...H.center(so)); H.frames(1); assert.strictEqual(tr().padSolo, ps0 ^ 32, 'a pad soloed from PERFORM');
+    closeAll(); V.undo(); V.undo(); assert.strictEqual(tr().padMute | 0, pm0); assert.strictEqual(tr().padSolo | 0, ps0);
+    C.exec('perform.expand', { t }); H.frames(1); assert(H.hit('pf.pm' + t + '.3') && H.hit('pf.ps' + t + '.3'), 'the row opened: every pad, MUTE and SOLO');
+    H.clickId('pf.pm' + t + '.3'); assert.strictEqual(tr().padMute, pm0 ^ 8); V.undo(); C.exec('perform.expand', { t });
+    // ARRANGE: a click on the drum track's cell in a section lists its patterns, then its pads; a pad dropped from the scene
+    U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange'); H.frames(1);
+    const k = 0, sc = () => window.S88Edits.sceneOf(M.song, k), drop0 = window.S88Edits.scenePads(sc(), t), g = H.hit('song.grid'), rowH = H.hit('song.trk' + t);
+    H.click(g.x + 6, rowH.y + rowH.h / 2); assert(K.menu && K.menu.id === 'song.cellmenu', 'the cell\'s menu');
+    const pads = K.hits.filter(h => h.layer === 1 && h.cmd === 'cell.pad'); assert.strictEqual(pads.length, 8, 'its eight pads in the menu');
+    H.click(...H.center(pads[0])); H.frames(1);
+    assert.strictEqual(window.S88Edits.scenePads(sc(), t), drop0 ^ 1, 'the kick dropped in the section\'s scene'); assert(K.menu && K.menu.id === 'song.cellmenu', 'the menu stays open');
+    await H.tick(1); if (M.engineV3) assert.strictEqual((sent().scenes.find(q => q.id === sc().id).padMute || [])[t] | 0, drop0 ^ 1, 'the engine has the scene\'s mask'); // (a version 2 engine has no scenes of its own)
+    closeAll(); V.undo(); assert.strictEqual(window.S88Edits.scenePads(sc(), t), drop0, 'one undo');
+    // ADD SCENE keeps the pads muted live
+    C.exec('pad.mute', { t, pad: 6 }); const n = M.song.scenes.length; C.exec('scene.capture'); assert.strictEqual(M.song.scenes[n].padMute[t], window.S88Edits.livePads(tr()), 'a captured scene drops the pads muted live');
+    V.undo(); V.undo(); assert.strictEqual(tr().padMute | 0, pm0); U.arrange.follow = 1;
+  };
+
   // ------------------------------------------------------------------ the song as a PNG
   T['song PNG: export then import gives the same song, byte for byte'] = async () => {
     const before = json();
@@ -558,7 +596,7 @@ module.exports = (H, assert) => {
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
   };
-  // the music driver (spec 23): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
+  // the music driver (spec 24): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
   // playing lit from the engine's status; LO-RES one table at a time
   T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
    try { await (async () => {
