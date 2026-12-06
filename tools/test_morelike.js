@@ -1,4 +1,4 @@
-// Tests MORE LIKE (docs/STELLATE88.md 17): node tools/test_morelike.js [targets=40]
+// Tests MORE LIKE (docs/STELLATE88.md 18): node tools/test_morelike.js [targets=40]
 // Over the demo songs and a spread of target genres: AMOUNT 0 changes nothing; any amount keeps the song's identity
 // (its sections and their bars, its chord sequences' roots and functions, its lyrics, its themes' contours: each moved
 // pattern's pitches, octaves and re-strikes aside, run in the order they were); AMOUNT 100 is the target's tempo and

@@ -1,0 +1,257 @@
+// SMART MIX (src/stellate88/SmartMix.h): an estimate of every track from the song's model, never a render; then the
+// tracks against their roles and the master at -14 LUFS. Paul: "a one click smartmix function that evaluates the dynamic
+// range of each track based on its notes and adjusts the mix accordingly" ... "It should never render!"
+//   1. it is quick (the biggest demo song, under 50 ms) and deterministic (twice, the same answer, byte for byte)
+//   2. the estimate against the engine: each demo song's tracks (40 s of it rendered here, for the test only), their
+//      loudness at the strip: the error reported, most within 2.5 LU; the masters within 2
+//   3. SMART MIX's moves against the leveller's (build/s88level's rule: the anchor, the roles' places, the dead band) on
+//      the engine's measured loudness over the same 40 s: most within 1.5 dB. (Not against levels.json: s88level hears a
+//      song's first song.loop bars, a version-2 field: RIVER's 8, its intro; it never heard RIVER's singer or keys.)
+//      Most: within 1.5 dB for 70% of the tracks, 2.5 for 80% (the estimate is within about 2 LU; the dead band's edge
+//      turns some of that into a move or none)
+//   4. idempotent: its ops applied, a second run moves nothing more than 0.2 dB
+//   5. a track 20 dB too loud is brought back (the others 20 dB down: it ends within 2.5 dB of where the song had it)
+//   6. its ops are what the screen applies: levels and the song's trim, in range
+// (Undo: tests/ui applies the ops as one step and undoes them.)
+#include "../src/stellate88/SmartMix.h"
+#include "../src/stellate88/Studio.h"
+#include "Loudness.h"
+#include <chrono>
+#include <cstdio>
+#include <dirent.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) { std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); if (!ok) ++failures; }
+std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
+constexpr double SR = 48000;
+constexpr int BLOCK = 512;
+const std::string UI = S88_UI_DIR;
+std::string lib, wav, tj, tw;
+std::unique_ptr<Studio> fresh() {
+    auto st = std::make_unique<Studio>();
+    st->loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+    st->loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+    st->prepare(SR, BLOCK);
+    return st;
+}
+// the ops applied to a song's JSON (set only: what smartMix returns)
+void apply(Json& doc, const Json& ops) {
+    for (const auto& op : ops.items()) {
+        const Json& path = op["path"];
+        Json* at = &doc;
+        for (size_t i = 0; i + 1 < path.size(); ++i) at = path[i].isString() ? at->find(path[i].str()) : &at->at(size_t(path[i].integer()));
+        const Json& last = path[path.size() - 1];
+        if (last.isString()) at->set(last.str(), op["value"]); else at->at(size_t(last.integer())) = op["value"];
+    }
+}
+Json run(Studio& st, const Json& opts = Json::object()) { bool h = false; Json a = Json::array(); a.push(opts); return st.call("smartMix", a, h); }
+double maxMove(const Json& r) {
+    double m = 0;
+    for (const auto& t : r["report"]["tracks"].items()) m = std::max(m, std::fabs(t["moved"].num(0)));
+    return m;
+}
+} // namespace
+
+int main() {
+    lib = readFile(UI + "/samples.json"); wav = readFile(UI + "/samples.wav"); tj = readFile(UI + "/tables.json"); tw = readFile(UI + "/tables.wav");
+    std::vector<std::string> files;
+    DIR* dir = opendir((UI + "/songs").c_str());
+    for (dirent* en; dir && (en = readdir(dir));) { std::string f = en->d_name; if (f.size() > 5 && f.substr(f.size() - 5) == ".json" && f != "index.json" && f != "init.json") files.push_back(f); }
+    if (dir) closedir(dir);
+    std::sort(files.begin(), files.end());
+    bool ok = false;
+
+    // ---- 1. quick and deterministic
+    {
+        std::string big;
+        size_t most = 0;
+        for (const auto& f : files) { const Json s = Json::parse(readFile(UI + "/songs/" + f), &ok); if (s["tracks"].size() > most) { most = s["tracks"].size(); big = f; } }
+        auto st = fresh();
+        st->setSong(readFile(UI + "/songs/" + big));
+        const auto t0 = std::chrono::steady_clock::now();
+        const Json a = run(*st);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const Json b = run(*st);
+        check(ms < 50, "SMART MIX on " + big + " (" + std::to_string(most) + " tracks): " + std::to_string(ms) + " ms (under 50)");
+        check(a.dump() == b.dump(), "deterministic: twice, the same answer");
+        check(a["ops"].isArray() && a["report"]["tracks"].size() == most, "it answers {ops, report} with a track each");
+    }
+
+    // ---- 2. the estimate against the engine (40 s of each song)
+    {
+        int n = 0, in2 = 0, in25 = 0, agree = 0, agree25 = 0, agreeN = 0;
+        double worst = 0, sq = 0, worstM = 0;
+        std::string worstName;
+        for (const auto& f : files) {
+            auto st = fresh();
+            st->setSong(readFile(UI + "/songs/" + f));
+            Song song = songFromJson(st->song());
+            resolveSamples(song, st->bank());
+            const double secs = 40;
+            const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), secs);
+            Engine& e = st->engine();
+            const int nt = song.nTracks;
+            std::vector<float> L(BLOCK), R(BLOCK), ml, mr;
+            std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK)), tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
+            float* outs[32];
+            for (int k = 0; k < 32; ++k) outs[k] = to[size_t(k)].data();
+            e.process(L.data(), R.data(), outs, BLOCK);
+            st->setTransport(1, 0, 0, -1);
+            st->command({ Command::Play });
+            for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
+                e.process(L.data(), R.data(), outs, BLOCK);
+                ml.insert(ml.end(), L.begin(), L.end()); mr.insert(mr.end(), R.begin(), R.end());
+                for (int t = 0; t < nt; ++t) { tl[size_t(t)].insert(tl[size_t(t)].end(), to[size_t(2 * t)].begin(), to[size_t(2 * t)].end()); tr[size_t(t)].insert(tr[size_t(t)].end(), to[size_t(2 * t + 1)].begin(), to[size_t(2 * t + 1)].end()); }
+            }
+            const double master = meas::loudness(ml, mr, SR).integrated;
+            {
+                // the leveller's rule on the measured loudness, against SMART MIX's on its estimate (both over these 40 s)
+                std::vector<double> meas(static_cast<size_t>(nt));
+                for (int t = 0; t < nt; ++t) meas[size_t(t)] = meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated;
+                auto off = [](int role) { switch (role) { case ROLE_DRUMS: return 0.0; case ROLE_BASS: return -2.0; case ROLE_VOICE: return -1.0; case ROLE_LEAD: return -2.5; case ROLE_KEYS: return -4.5; case ROLE_PAD: return -5.5; default: return -7.0; } };
+                std::vector<double> anchors;
+                for (int t = 0; t < nt; ++t) if (meas[size_t(t)] > -60) anchors.push_back(meas[size_t(t)] - off(est.tracks[size_t(t)].role));
+                std::sort(anchors.begin(), anchors.end());
+                const double A = anchors.empty() ? 0 : anchors[anchors.size() / 2];
+                Json o = Json::object();
+                o.set("seconds", secs);
+                o.set("headroom", 100); // (the leveller has no headroom rule)
+                Json args = Json::array(); args.push(o);
+                bool h = false;
+                const Json r = st->call("smartMix", args, h);
+                for (int t = 0; t < nt; ++t) {
+                    if (meas[size_t(t)] < -60 || !est.tracks[size_t(t)].sounds) continue;
+                    const double d = meas[size_t(t)] - (A + off(est.tracks[size_t(t)].role));
+                    const double mv = std::fabs(d) > 1.5 ? -(d - (d > 0 ? 1.0 : -1.0)) : 0.0;
+                    const double sm = r["report"]["tracks"][size_t(t)]["moved"].num(0);
+                    ++agreeN; agree += std::fabs(sm - mv) <= 1.5; agree25 += std::fabs(sm - mv) <= 2.5;
+                }
+            }
+            worstM = std::max(worstM, std::fabs(est.masterDb - master));
+            std::printf("     %-22s master: measured %6.1f, estimated %6.1f (%+.1f)\n", f.c_str(), master, est.masterDb, est.masterDb - master);
+            for (int t = 0; t < nt; ++t) {
+                const double m = meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated;
+                if (m < -60 || !est.tracks[size_t(t)].sounds) continue;
+                const double d = est.tracks[size_t(t)].activeDb - m;
+                ++n; in2 += std::fabs(d) <= 2; in25 += std::fabs(d) <= 2.5; sq += d * d;
+                if (std::fabs(d) > worst) { worst = std::fabs(d); worstName = f + " " + song.tracks[size_t(t)].name; }
+                std::printf("          %-14s %-6s measured %6.1f, estimated %6.1f (%+.1f)\n", song.tracks[size_t(t)].name.c_str(), ROLE_NAMES[est.tracks[size_t(t)].role], m, est.tracks[size_t(t)].activeDb, d);
+            }
+        }
+        std::printf("     the tracks: %d; %.2f LU rms; %d within 2 LU, %d within 2.5; the worst %.1f (%s)\n", n, std::sqrt(sq / std::max(1, n)), in2, in25, worst, worstName.c_str());
+        check(n > 50 && in25 >= int(0.75 * n), "the tracks' loudness estimated: " + std::to_string(in25) + " of " + std::to_string(n) + " within 2.5 LU of the engine's (75% at least)");
+        check(worstM <= 2, "the masters' loudness estimated within 2 LU (the worst " + std::to_string(worstM) + ")");
+        check(agree >= int(0.7 * agreeN) && agree25 >= int(0.8 * agreeN), "SMART MIX's moves against the leveller's rule on the measured loudness: " + std::to_string(agree) + " of " + std::to_string(agreeN) + " within 1.5 dB (70% at least), " + std::to_string(agree25) + " within 2.5 (80%)");
+    }
+
+    // ---- 3-6. on the demo songs; idempotent; a track 20 dB too loud
+    {
+        int n = 0, small = 0;
+        double worstTrim = 0;
+        for (const auto& f : files) {
+            auto st = fresh();
+            Json doc = Json::parse(readFile(UI + "/songs/" + f), &ok);
+            st->setSong(doc);
+            Json o60 = Json::object();
+            o60.set("seconds", 60); // as s88level hears a song: its first minute
+            const Json r = run(*st, o60);
+            if (const char* d = std::getenv("S88_SMDUMP")) if (f == d) std::printf("%s\n", r["report"].dump().c_str());
+            for (const auto& t : r["report"]["tracks"].items()) { if (t["why"].str("") == "silent" || t["why"].str("") == "muted") continue; ++n; small += std::fabs(t["moved"].num(0)) < 1.5; }
+            worstTrim = std::max(worstTrim, std::fabs(r["report"]["master"]["gainAfter"].num(0) - r["report"]["master"]["gainBefore"].num(0)));
+            std::printf("     %-22s moves:", f.c_str());
+            for (const auto& t : r["report"]["tracks"].items()) std::printf(" %s %+.1f", t["name"].str("?").c_str(), t["moved"].num(0));
+            std::printf("; trim %+.1f -> %+.1f (the master estimated %.1f at it, %.1f after; peaks %.1f; %s)\n", r["report"]["master"]["gainBefore"].num(0), r["report"]["master"]["gainAfter"].num(0),
+                        r["report"]["master"]["before"].num(0), r["report"]["master"]["after"].num(0), r["report"]["master"]["peak"].num(0), r["report"]["master"]["limited"].num(0) != 0 ? "limited" : "not limited");
+            // idempotent
+            Json after = st->song();
+            apply(after, r["ops"]);
+            for (const auto& op : r["ops"].items()) {
+                const Json& v = op["value"];
+                if (op["path"][size_t(0)].str("") == "tracks") check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
+            }
+            auto st2 = fresh();
+            st2->setSong(after);
+            const Json r2 = run(*st2, o60);
+            const double trim2 = std::fabs(r2["report"]["master"]["gainAfter"].num(0) - r2["report"]["master"]["gainBefore"].num(0));
+            check(maxMove(r2) < 0.2 && trim2 < 0.2, f + ": a second run moves nothing (" + std::to_string(maxMove(r2)) + " dB, the trim " + std::to_string(trim2) + ")");
+        }
+        std::printf("     on the demo songs (their whole length): %d of %d tracks moved less than 1.5 dB; the trims at most %.1f dB\n", small, n, worstTrim);
+        // a track 20 dB too loud: choir.json's soprano with everything else 20 dB down
+        Json doc = Json::parse(readFile(UI + "/songs/choir.json"), &ok);
+        auto st = fresh();
+        st->setSong(doc);
+        const Json base = run(*st);
+        Json loud = doc;
+        for (size_t t = 1; t < loud["tracks"].size(); ++t) loud.find("tracks")->at(t).set("level", Json(doc["tracks"][t]["level"].num(80) / 10));
+        auto st3 = fresh();
+        st3->setSong(loud);
+        const Json r = run(*st3);
+        Json fixed = loud;
+        apply(fixed, r["ops"]);
+        // the soprano against the alto, before and after (dB), against the song's own balance
+        auto rel = [](const Json& d) { return 20 * std::log10(d["tracks"][size_t(0)]["level"].num(1) / std::max(0.01, d["tracks"][size_t(1)]["level"].num(1))); };
+        Json want = doc;
+        apply(want, base["ops"]);
+        const double err = rel(fixed) - rel(want);
+        check(std::fabs(err) <= 2.5, "a track 20 dB too loud brought back: within " + std::to_string(err) + " dB of the song's balance (2.5)");
+    }
+    // ---- 7. a genre's profile: band-jazz with the drums 6 dB up (post-rock's huge drums) and the space at -10 dB
+    {
+        auto st = fresh();
+        st->setSong(readFile(UI + "/songs/band-jazz.json"));
+        const Json plain = run(*st);
+        Json o = Json::object(), prof = Json::object(), rt = Json::object();
+        rt.set("DRUMS", 0); rt.set("BASS", -2); rt.set("KEYS", -4.5); rt.set("LEAD", -2.5);
+        prof.set("roleTargets", rt); prof.set("drums", 6); prof.set("space", -10);
+        o.set("profile", prof);
+        const Json r = run(*st, o);
+        auto rel = [](const Json& x) { const auto& t = x["report"]["tracks"]; return t[size_t(0)]["loudnessAfter"].num(0) - t[size_t(3)]["loudnessAfter"].num(0); };
+        const double d = rel(r) - rel(plain);
+        if (std::getenv("S88_SMDUMP")) std::printf("%s\n%s\n", plain["report"].dump().c_str(), r["report"].dump().c_str());
+        check(d > 2.5 && d < 8, "a profile's drums +6: the drums against the sax come up " + std::to_string(d) + " dB (the dead band takes up to 1.5 of it either side)");
+        check(r["report"]["space"].isObject(), "a profile's space is reported (" + r["report"]["space"].dump() + ")");
+        Json after = st->song();
+        apply(after, r["ops"]);
+        auto st2 = fresh();
+        st2->setSong(after);
+        const Json r2 = run(*st2, o);
+        check(maxMove(r2) < 0.2 && r2["ops"].size() <= 1, "with a profile, a second run moves nothing (" + r2["ops"].dump() + ")");
+    }
+    // ---- 8. the band's findings: (1) drums wanting more with their fader at 100: the others come down and the trim up;
+    // (2) a song 6 dB too quiet (its trim at 0, as BUILD left post-rock and ambient: about -20 LUFS) comes to -14; and the
+    // band's own profile shape (roleDb offsets, lower case) and a song given in opts.song
+    {
+        Json doc = Json::parse(readFile(UI + "/songs/band-jazz.json"), &ok);
+        doc.find("tracks")->at(0).set("level", Json(100));
+        Json m = doc["mix"].isObject() ? doc["mix"] : Json::object();
+        m.set("gain", Json(-6));
+        doc.set("mix", m);
+        auto st = fresh();
+        st->setSong(readFile(UI + "/songs/river.json")); // (another song playing: opts.song is the one worked on)
+        Json o = Json::object(), prof = Json::object(), rdb = Json::object();
+        rdb.set("drums", 6); rdb.set("bass", 1);
+        prof.set("roleDb", rdb);
+        o.set("profile", prof);
+        o.set("song", doc.dump());
+        const Json r = run(*st, o);
+        const Json& t0 = r["report"]["tracks"][size_t(0)];
+        bool over = false;
+        for (const auto& op : r["ops"].items()) if (op["path"][size_t(0)].str("") == "tracks" && op["value"].num(0) > 100) over = true;
+        check(r["report"]["tracks"].size() == doc["tracks"].size(), "opts.song: the report is that song's (" + std::to_string(r["report"]["tracks"].size()) + " tracks)");
+        check(!over && t0["levelAfter"].num(0) <= 100, "drums wanting more at a fader of 100: no fader past 100");
+        double others = 0; int n = 0;
+        for (size_t t = 1; t < r["report"]["tracks"].size(); ++t) { others += r["report"]["tracks"][t]["moved"].num(0); ++n; }
+        check(n > 0 && others / n < -2, "the others come down instead (" + std::to_string(others / std::max(1, n)) + " dB on average)");
+        check(r["report"]["master"]["after"].num(0) > -15 && r["report"]["master"]["gainAfter"].num(0) > r["report"]["master"]["gainBefore"].num(0) + 3,
+              "a song 6 dB too quiet with its trim at 0: the trim comes up (" + std::to_string(r["report"]["master"]["gainBefore"].num(0)) + " -> " + std::to_string(r["report"]["master"]["gainAfter"].num(0)) + ", the master " + std::to_string(r["report"]["master"]["after"].num(0)) + " LUFS)");
+    }
+    std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
+    return failures ? 1 : 0;
+}

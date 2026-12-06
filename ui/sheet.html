@@ -25,7 +25,7 @@ const MEANS = {
   pencil16: 'Tool: pencil', eraser16: 'Tool: eraser', smooth16: 'Tool: smooth brush', step16: 'Tool: steps', bullseye16: 'Tool: aim the automorph', rotate16: 'Turn the cube',
   cube16: 'The cube view, a new cube', waterfall16: 'The 3D (waterfall) view', more16: 'More', morph16: 'Morph to here',
 };
-for (const n of ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN']) MEANS['fx:' + n] = 'Insert: ' + n.toLowerCase();
+for (const n of ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT']) MEANS['fx:' + n] = 'Insert: ' + n.toLowerCase();
 for (const n of ['HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'TAPE ECHO', 'SHIMMER']) MEANS['fx:' + n] = 'Send effect: ' + n.toLowerCase();
 MEANS['fx:OFF'] = 'Effect: off';
 const RXM = { STUTTER: 'a slice, again and shorter', SLOWDOWN: 'a reel winding down', 'SPEED UP': 'a reel winding up', 'HALF TIME': 'two long beats', 'DOUBLE TIME': 'four short beats', REVERSE: 'a wave, an arrow back', SHUFFLE: 'arrows crossing', SCRATCH: 'a record and a hand', GATE: 'a square wave', BUILD: 'a crescendo to a drop', 'ECHO OUT': 'rings growing faint', 'FILTER DROP': 'the curve falls', 'AUTO REMIX': 'a die rolling' };

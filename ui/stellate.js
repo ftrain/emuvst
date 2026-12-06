@@ -1777,7 +1777,7 @@ B.defaultMembers = song => {
 
 // ======================================================================= the browser: the genres and presets load themselves
 
-// ======================================================================= MORE LIKE (docs/STELLATE88.md 17)
+// ======================================================================= MORE LIKE (docs/STELLATE88.md 18)
 // A song moved toward another genre by an AMOUNT, its identity kept (its chord sequences' roots and functions, its
 // themes' contours, its sections, its lyrics). What the target genre is comes from a song the band builds in it (the
 // same seed): its tempo, swing, members' velocities, note lengths, register, rhythm and density, its drum lanes, its

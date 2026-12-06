@@ -171,6 +171,14 @@ M.INSERT_TYPES = [
     { id: 'drive', label: 'DRIVE', min: 0, max: 100, def: 20 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 70 }] },
   { name: 'AUTOPAN', params: [{ id: 'rate', label: 'RATE', min: 0, max: 7, def: 4, list: RATES }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 70 },
     { id: 'shape', label: 'SHAPE', min: 0, max: 100, def: 0 }, { id: 'phase', label: 'PHASE', min: 0, max: 100, def: 0 }] },
+  // (src/stellate88/Insert.h dyn::: THRESHOLD -60..0 dB, RATIO 1:1..20:1, ATTACK 0.1..100 ms, RELEASE 10..1000 ms; MIX is parallel)
+  { name: 'COMPRESSOR', help: 'SQUEEZES THE LOUD PARTS: THRESHOLD, RATIO, ATTACK, RELEASE; MIX FOR PARALLEL', params: [
+    { id: 'threshold', label: 'THRESHOLD', min: 0, max: 100, def: 60 }, { id: 'ratio', label: 'RATIO', min: 0, max: 100, def: 46 },
+    { id: 'attack', label: 'ATTACK', min: 0, max: 100, def: 50 }, { id: 'release', label: 'RELEASE', min: 0, max: 100, def: 50 }] },
+  // (ATTACK and SUSTAIN: 50 none, 0 softer, 100 harder; SPEED x0.5..2; OUTPUT -12..+12 dB)
+  { name: 'TRANSIENT', help: 'SHAPES THE HITS: MORE OR LESS ATTACK, MORE OR LESS SUSTAIN', params: [
+    { id: 'attack', label: 'ATTACK', min: 0, max: 100, def: 70 }, { id: 'sustain', label: 'SUSTAIN', min: 0, max: 100, def: 50 },
+    { id: 'speed', label: 'SPEED', min: 0, max: 100, def: 50 }, { id: 'output', label: 'OUTPUT', min: 0, max: 100, def: 50 }] },
 ];
 M.MAX_INSERTS = 3;
 M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];

@@ -301,7 +301,7 @@ function panel(x, y, w, h) {
   yy += 24;
   K.button('bd.add', r.x, yy, r.w, 26, { cmd: 'band.addMember', args: { genre: name }, icon: 'plus', label: 'ADD A ' + name + ' ' + ROLES[U.band.addRole], face: 'plus' });
   yy += 32;
-  // MORE LIKE: this song moved toward the genre by an amount (section 17); a JOURNEY through the path's stars
+  // MORE LIKE: this song moved toward the genre by an amount (section 18); a JOURNEY through the path's stars
   const ml = ML();
   K.label('bd.mll', r.x, yy + 6, r.w, 'OR MAKE THIS SONG MORE LIKE ' + name, 'g4', 'small'); yy += 14;
   K.slider('bd.mla', r.x, yy, r.w, 18, { cmd: 'band.mlAmount', label: 'AMOUNT', lw: 52, vw: 34, min: 0, max: 100, def: 50, col: 'accent', get: () => ml.amount, set: v => C.exec('band.mlAmount', { value: v }), fmt: v => Math.round(v) + '%', tip: C.tipOf('band.mlAmount') });
@@ -320,13 +320,15 @@ function sourceOf() {
   return srcCache.g;
 }
 // MORE LIKE: the band moves the song (one undo step); what it inferred, said
-function moreLike(name, reroll) {
+// SMART MIX last, with the target's mix profile (a journey: the genre it ends in), before the screen takes it (one undo)
+async function moreLike(name, reroll) {
   const band = L.band(), ml = ML();
   if (!band.moreLike) { K.say('The composer cannot do that yet'); return; }
   if (reroll) ml.seed = 1 + Math.floor(Math.random() * 9999);
   try {
-    const out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, waypoints: ml.journey ? (U.band.path || []).slice() : [] });
+    let out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, waypoints: ml.journey ? (U.band.path || []).slice() : [] });
     const i = out.band && out.band.moreLike;
+    if (ml.amount > 0) out = await smartMixBuilt(out, name);
     V.setSong(out);
     K.say((i && i.journey ? 'A JOURNEY FROM ' + i.from + ' TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%' + (i && i.inferred ? ' — FROM ' + i.from + ', INFERRED: ' + i.why : '') + ' (UNDO BRINGS IT BACK)');
   } catch (e) { K.say("Couldn't: " + e.message); }
@@ -336,6 +338,19 @@ function themeGrid(t, x, y, w, h, k) {
   for (let i = 0; i < n; ++i) { const ch = s[i] || '.'; const on = ch !== '.' && ch !== ' '; G.fill(x + i * cw, y, cw - 1, h, on ? (ch === '-' ? G.TRACK[k * 2] + 'd' : G.TRACK[k * 2]) : 'g10'); }
 }
 function result(r) { if (!r) return null; return typeof r === 'string' ? r : JSON.stringify(r); }
+// SMART MIX on a song the band just made, before the screen takes it (so BUILD stays one undo step): the engine's
+// smartMix (src/stellate88/SmartMix.h) on that song with the genre's mix profile (B.mixProfile: its roleDb are offsets
+// on SMART MIX's places), its ops applied here. The composer's own hook (B.smartMix, called inside build) cannot wait for
+// the engine, so the screen does it as BUILD's last step. Without an engine (node, a stub): the song as it is.
+async function smartMixBuilt(song, genre) {
+  if (!M.smartMix || !M.call) return song;
+  try {
+    const band = L.band(), profile = band.mixProfile ? band.mixProfile(genre) : null;
+    const r = await M.call('smartMix', { song: JSON.stringify(song), profile: profile ? { roleDb: profile.roleDb } : undefined });
+    if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
+  } catch (e) { /* the song as the band made it */ }
+  return song;
+}
 // BUILD: a whole new song for the genre (its own tracks and sounds, effects, tempo, scenes and chords), replacing
 // this one outright: one undo step brings it back (the command band.build)
 async function build(name) {
@@ -347,8 +362,9 @@ async function build(name) {
     const themes = U.band.themes ? U.band.themes.slice(0, 4) : undefined, fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
     let out = band.stub ? null : await band.build(fresh, { genre: name, themes, members: [0, 1, 2, 3], seed: U.band.seed, whole: true });
     if (!out) out = stubBuild(name);
-    const song = typeof out === 'string' ? JSON.parse(out) : out;
+    let song = typeof out === 'string' ? JSON.parse(out) : out;
     song.band = Object.assign({}, song.band || {}, { genre: name, seed: U.band.seed });
+    song = await smartMixBuilt(song, name);
     V.setSong(song);
     K.say('BUILT ' + name + ' — UNDO TO GET YOUR SONG BACK');
   } catch (e) { K.say("Couldn't build: " + e.message); }
@@ -367,8 +383,9 @@ async function buildPath(names) {
   try {
     let out = band.buildPath ? await band.buildPath(V.forBand(), { genres: names, seed: U.band.seed, members: U.band.members.slice() }) : null;
     if (!out) { out = band.stub ? stubBuild(names[0]) : await band.build(V.forBand(), { genre: names[0], members: U.band.members.slice(), seed: U.band.seed }); K.say('The composer has no paths yet: built ' + names[0]); }
-    const song = typeof out === 'string' ? JSON.parse(out) : out;
+    let song = typeof out === 'string' ? JSON.parse(out) : out;
     if (!song.band || !song.band.path) song.band = Object.assign({}, song.band || {}, { genre: names[0], path: names.map(n => ({ genre: n, bars: 8 })) });
+    song = await smartMixBuilt(song, names[0]);
     V.setSong(song); U.band.path = []; K.say('Built a song through ' + names.length + ' genres (undo brings yours back)');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
@@ -395,7 +412,7 @@ C.defs('band', [
   { id: 'band.mlJourney', label: 'JOURNEY', short: 'JOURNEY', icon: 'pencil', on: () => !!ML().journey, tip: "A journey: the song's sections travel from its genre to this one, through the stars of a drawn path (PATH), each section the genre nearest its point", gen: () => ({}), run: () => { ML().journey = ML().journey ? 0 : 1; } },
   { id: 'band.moreLike', label: (c, a) => (a.reroll ? 'RE-ROLL: ' : '') + 'MORE LIKE ' + (a.genre || ''), icon: 'star', when: (c, a) => !!a.genre && !!genres().find(g => g.name === a.genre),
     tip: (c, a) => 'This song, more like ' + a.genre + ': its chords, themes, sections and words kept; its tempo, feel, instruments, drums and mix moved by the amount' + (a.reroll ? ' (a new seed)' : '') + '; undo brings it back',
-    gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name, reroll: r() < 0.3 } : null; }, run: (c, a) => { moreLike(a.genre, !!a.reroll); } },
+    gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name, reroll: r() < 0.3 } : null; }, run: (c, a) => moreLike(a.genre, !!a.reroll).then(() => null) },
   { id: 'band.addMember', label: 'ADD A MEMBER', icon: 'plus', when: (c, a) => !!a.genre && (U.band.addTrack >= 0 || c.s.tracks.length < 16), tip: (c, a) => 'Add a ' + ROLES[U.band.addRole].toLowerCase() + ' playing ' + a.genre + ' to the song you have (say, a drumbeat under a chant); undo takes it out', gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name } : null; }, run: (c, a) => addMember(a.genre).then(() => null) },
 ]);
 // without the composer: the genre's tempo, key and chords on an empty song
