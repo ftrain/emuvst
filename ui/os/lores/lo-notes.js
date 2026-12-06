@@ -295,7 +295,7 @@ function lanes(r) {
   const j = U.roll.lane, ln = pat.lanes[j], len = pat.len;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   // which lane: VELOCITY or one of the pattern's (a sheet of them); add one
-  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : V.laneDstLabel(ln.dst), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
+  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : G.fit(V.laneDstLabel(ln.dst), w - 74 - 60 - 32, 'small'), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
   LO.btn('lo.n.ladd', x + w - 58, y1, 58, 26, { cmd: 'lo.sheet', args: { kind: 'laneAdd' }, label: 'ADD', icon: 'plus', face: 'plus', inkOff: 'white', tip: 'Add a lane' });
   const vals = j < 0 ? Array.from({ length: len }, (_, s) => { const ns = pat.notes.filter(n => n.s === s); return ns.length ? Math.max(...ns.map(n => n.v || 100)) : -1; }) : ln.vals;
   const B = (cmd, args, label, icon) => ({ btn: { cmd, args, label, icon: icon || null } }), A = { j };

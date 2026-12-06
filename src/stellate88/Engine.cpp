@@ -23,6 +23,7 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTrack
         }
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
+    for (int t = 0; t < numTracks; ++t) ladders[t] = isd::Ladder::make(t);
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;
@@ -53,8 +54,9 @@ void Engine::prepare(double rate, int block) {
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
     for (auto& e : eqs) e.prepare(sr);
+    for (int t = 0; t < numTracks; ++t) convs[t].prepare(sr, &ladders[t], t);
     remixer.prepare(sr);
-    arbiter.prepare(sr); // ---- MXA-88
+    trim.prepare(sr); // ---- MXA-88
     master.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
     tapePos = 0;
@@ -395,7 +397,14 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     // rev B: the voices' DC blocker (a one-pole high-pass at 5 Hz: PD, ring, FM feedback and the AND-ed waves
     // carry DC), run while anything sounds and until its own tail is gone
     TrackRt& rt = trk[size_t(t)];
-    if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) return;
+    float* bL = &trackBuf[size_t(t * 2 * maxBlock)];
+    // the chip's converter (Converter.h, PERIOD): after the DC blocker, while anything comes in or it still rings
+    isd::Converter& cv = convs[t];
+    const bool period = cur->song.machine.dac == DAC_PERIOD;
+    if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) {
+        if (period) cv.process(bL, bL + maxBlock, i0, i1, false);
+        return;
+    }
     const float R = 1 - float(2 * PI * 5 / sr);
     for (int c = 0; c < 2; ++c) {
         float* b = &trackBuf[size_t((t * 2 + c) * maxBlock)];
@@ -411,6 +420,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         rt.dcX[c] = x1;
         rt.dcY[c] = y1;
     }
+    if (period) cv.process(bL, bL + maxBlock, i0, i1, true);
 }
 
 void Engine::voiceStatus(int t, float decay) {

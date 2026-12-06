@@ -45,7 +45,7 @@ std::vector<float> renderPatch(const Rig& rig, const Json& patch, int mode, cons
     auto st = rig.fresh();
     bool ok = false;
     Json song = Json::parse("{\"v\":2,\"name\":\"P\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100,\"sends\":[0,0,0]}],\"master\":76.923077,"
-                            "\"mix\":{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
+                            "\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
     Json& tr = song.find("tracks")->at(0);
     tr.set("mode", Json(mode));
     tr.set("patch", patch);
@@ -205,7 +205,7 @@ int main(int argc, char** argv) {
             Json tracks = Json::array();
             tracks.push(tr);
             s2.set("tracks", tracks);
-            s2.set("mix", Json::parse("{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}", &ok));
+            s2.set("mix", Json::parse("{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}", &ok));
             st->setSong(s2);
             Engine& e = st->engine();
             std::vector<float> L(BLOCK), R(BLOCK), m;
