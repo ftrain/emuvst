@@ -7,7 +7,7 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = win
 const V = window.S88V = {};
 V.pages = []; // {key, name, icon, tip, draw(r)}
 V.add = p => { V.pages.push(p); return p; };
-V.ALIAS = { song: 'arrange', pattern: 'notes' }; // the pages' old names (and hash routes)
+V.ALIAS = { song: 'arrange', pattern: 'notes', perform: 'arrange' }; // the pages' old names (and hash routes); PERFORM is ARRANGE's other view
 V.page = key => V.pages.find(p => p.key === (V.ALIAS[key] || key));
 // the content area, logical pixels
 V.CR = { x: 174, y: 62, w: 844, h: 512 };
@@ -21,6 +21,7 @@ V.pattern = () => { const t = V.tr(); return t.patterns[t.cur] || t.patterns[0];
 V.drum = () => V.tr().mode === 3;
 V.mono = () => { const m = V.tr().mode; return m === 1 || m === 2; };
 V.go = key => {
+  if (key === 'perform') U.arrange.view = 1;
   key = V.ALIAS[key] || key; if (!V.page(key)) return;
   U.page = key; K.menu = null;
   if (typeof location !== 'undefined' && location.hash !== '#' + key) try { history.replaceState(null, '', '#' + key); } catch (e) { /* file:// */ }
