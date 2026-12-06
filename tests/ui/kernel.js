@@ -377,7 +377,7 @@ module.exports = (H, assert) => {
   };
   T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2)'] = async () => {
     assert.strictEqual(K.knob, undefined, 'no K.knob'); assert.strictEqual(K.miniKnob, undefined, 'no K.miniKnob');
-    const dir = R + 'os/', files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => dir + f).concat(fs.readdirSync(dir + 'views').map(f => dir + 'views/' + f));
+    const dir = R + 'os/', files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => dir + f).concat(fs.readdirSync(dir + 'views').map(f => dir + 'views/' + f), fs.readdirSync(dir + 'lores').map(f => dir + 'lores/' + f));
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };

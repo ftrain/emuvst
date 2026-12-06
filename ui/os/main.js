@@ -328,6 +328,7 @@ V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = [];
+  if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
   if (!M.song) { G.text(40, 60, 'STARTING…', 'white', 'title'); return; }
@@ -366,7 +367,7 @@ function frame(t) {
 }
 
 // ======================================================================= the mouse and the keys
-const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / (r.width || W), y: (e.clientY - r.top) * H / (r.height || H) }; };
+const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
 cv.addEventListener('pointerdown', e => {
   if (M.started && !M.started() && M.start) M.start();
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }

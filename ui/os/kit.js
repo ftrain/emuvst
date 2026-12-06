@@ -24,6 +24,7 @@ K.cmdless = new Set(); // regions a person can click that name no command (the r
 K.legacyPage = null; // set while a page not yet converted to commands draws: its regions are counted, not linted
 K.legacy = new Set();
 K.legacyLint = new Map(); // overflows on those pages: reported by the walk, theirs to fix
+K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -> true when it took the press
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 K.say = s => { K.toast = { text: s, t: K.now() }; };
@@ -91,6 +92,7 @@ K.pointerDown = (x, y, e = {}) => {
   const h = K.find(x, y);
   if (K.edit && (!h || h.id !== K.edit.id)) K.commitEdit();
   if (K.menu && (!h || h.layer < 1)) { K.menu = null; return; } // a click outside a menu just closes it
+  if (K.tapHook && K.tapHook(h, x, y, e)) return; // LO-RES: the info mode takes the tap (it says what the thing does)
   if (!h) return;
   const now = K.now();
   if (h.dbl && lastDown.id === h.id && now - lastDown.t < 400) { lastDown = { id: '', t: 0 }; h.dbl(x, y); K.onEdit(); return; }
@@ -113,7 +115,7 @@ K.pointerUp = (x, y) => {
   Object.assign(K.mouse, { x, y });
   if (d.h.up) d.h.up(x, y, d);
   const inside = x >= d.h.x && x < d.h.x + d.h.w && y >= d.h.y && y < d.h.y + d.h.h;
-  if (d.h.click && inside) d.h.click(x, y, d);
+  if (d.h.click && inside && !d.long) d.h.click(x, y, d); // (a long press showed what it does instead: LO-RES)
   // press on a menu button, drag to an item, release: that selects it
   if (K.menu && d.h.opensMenu && !inside) { const it = K.find(x, y); if (it && it.menuItem != null) it.choose(); }
   K.onEdit();
@@ -504,14 +506,15 @@ K.drawDialog = () => {
   const d = K.dialog; if (!d) return;
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
-  const w = d.w || 420, lines = d.text ? G.wrap(d.text, w - 32) : [], h = 40 + lines.length * 15 + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = (G.H - h) / 2 - 40;
+  const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
+  const w = Math.min(d.w || 420, G.W - 16), lines = d.text ? G.wrap(d.text, w - 32, tf) : [], h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
-  lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * 15, r.w - 12, l, 'ink'));
-  let by = r.y + 8 + lines.length * 15 + 4;
+  lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));
+  let by = r.y + 8 + lines.length * lh + 4;
   if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
-  const bs = d.buttons.length, bw = 100;
-  d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 26, bw, 22, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
+  const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
+  d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
     click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));
   K.overlayBegin(0);
 };

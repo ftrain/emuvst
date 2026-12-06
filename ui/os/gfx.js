@@ -1,10 +1,15 @@
 // STELLATE 88 system software: graphics. A logical 1024 x 640 screen drawn as vectors at the
 // display's real resolution: every rectangle and glyph is placed on whole device pixels, nothing
 // is ever bitmap-scaled. 256 colours chosen from 4,096, named in one table. Defines window.S88G.
+// Two video modes (spec 13.6): HI-RES 1024 x 640 and LO-RES 320 x 200 (the TV mode, the phone); G.W and G.H are the
+// mode's. LO-RES is drawn at a whole number of device pixels a logical pixel.
 (function () {
 'use strict';
 const G = window.S88G = {};
-const W = G.W = 1024, H = G.H = 640;
+G.W = 1024; G.H = 640;
+G.MODES = { hires: [1024, 640], lores: [320, 200] };
+G.mode = 'hires';
+G.setMode = m => { if (!G.MODES[m] || m === G.mode) return false; G.mode = m; [G.W, G.H] = G.MODES[m]; G.resize(); return true; };
 
 // ======================================================================= palette: 256 of 4,096
 // Every colour the screen draws is a 12-bit colour from this table, by name.
@@ -52,12 +57,27 @@ G.MAT = {}; for (const k of 'RYGBCQOSNMDWPEKV') G.MAT[k.toLowerCase()] = ['m' + 
 let cv = null, g = null;
 G.S = 1; // device pixels per logical pixel
 G.setup = canvas => { cv = canvas; g = G.g = canvas.getContext('2d'); G.resize(); };
+let fitKey = '';
 G.resize = () => {
   if (!cv) return;
-  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
-  const cssW = r.width || W;
-  const devW = Math.max(W / 2, Math.round(cssW * dpr));
+  const W = G.W, H = G.H, dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  let devW;
+  // a machine with a video chip (the native STELLATE 88's VDP-88): one logical pixel is one pixel of the mode; the
+  // window scales it by whole numbers
+  if (typeof window !== 'undefined' && window.S88Blitter) devW = W;
+  else if (G.mode === 'lores') { // the largest whole number of device pixels a logical pixel that fits the page's box
+    const st = cv.style, key = [W, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
+    if (st && key !== fitKey) { fitKey = key; st.width = ''; }
+    const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
+    const k = Math.max(1, Math.floor((r.width || W) * dpr / W + 1e-6));
+    devW = W * k;
+    if (st && !st.width && r.width) st.width = (devW / dpr) + 'px';
+  } else {
+    if (fitKey && cv.style) { cv.style.width = ''; fitKey = ''; }
+    const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
+    const cssW = r.width || W;
+    devW = Math.max(W / 2, Math.round(cssW * dpr));
+  }
   G.S = devW / W;
   const devH = Math.round(H * G.S);
   if (cv.width !== devW || cv.height !== devH) { cv.width = devW; cv.height = devH; G.patCache = {}; G.iconCache = {}; G.pixCache = {}; }

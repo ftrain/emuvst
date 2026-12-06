@@ -1029,6 +1029,80 @@ information. On an iPhone in landscape 320x200 is a whole-number scale (x5 = 160
 1.7 pt, so 26 px is a 44 pt finger target); on a desktop it is a playful TV mode and the layout for small windows.
 The lints run per mode (pixel rule, overflow, overlap, every region a command, minimum target size in LO-RES).
 
+#### 13.6.1 LO-RES as built (first pass, 2026-12-06, branch s88-lores)
+
+![PLAY on an iPhone in landscape (a mock frame round the x5 picture)](lores/iphone-landscape.png)
+
+**The mode.** `view.lores` (everywhere; `{on: 1|0}` or a toggle) switches DMAOS between HI-RES 1024x640 and LO-RES
+320x200: `G.setMode` sets `G.W`/`G.H`, and `G.resize` draws LO-RES at a whole number of device pixels a logical pixel
+(in a browser the canvas is sized to the largest whole multiple that fits; on the VDP-88 one logical pixel is one
+pixel of the mode). A browser opens in it with `?lores=1`. The native app: View > LO-RES 320 x 200, or `--lores`; the
+shim's screen canvas resizing resizes the framebuffer, and the window shows the mode at the largest whole-number scale
+(a 1024x640 window shows LO-RES at x3, letterboxed). Headless gains `shot PATH K` (x K, nearest) and
+`expect-size W H`; ctest `s88native_lores` taps every tab (touch events) and a drum step. Fonts: Silkscreen 8 (and 16
+for names), already baked; icons at 12 and 16 px; the pointer at one logical pixel a dot (none after a finger).
+
+**The frame** (`ui/os/lores/lo-frame.js`; the pages `lo-play.js`, `lo-notes.js`, `lo-mix.js`, `lo-scenes.js`,
+`lo-more.js`): the transport always on top (PLAY, LOOP SCENE, STOP, RECORD, the position, BPM dragged up and down,
+UNDO, ?); the page (320x142); a tab bar of five icons at the bottom, where a thumb is: PLAY, NOTES, MIX, SCENES, MORE.
+`U.page` stays the truth: a LO-RES tab stands for a HI-RES page (PLAY is ARRANGE's PERFORM view, SCENES is ARRANGE,
+NOTES and MIX theirs, MORE shows the rest as cards), so a command that goes to a page (NEW SONG goes to FILES) shows
+it in LO-RES too, and switching modes keeps you where you are. Every widget is the toolkit's, every hit region a
+command; LO-RES adds 16 commands (scope `lores`, in force only in LO-RES; keys there go to LO-RES's and the everywhere
+ones only, never a HI-RES page's, whose commands can lean on their page having drawn).
+
+- **PLAY** ![PLAY](lores/play.png): the track large (its colour, kind, name, pattern, step, scene, a meter); the one
+  before and the next by the arrows, the arrow keys or a swipe on its name; a tap on the name lists the tracks; MUTE,
+  SOLO. Its patterns as chips as wide as their names (a tap queues one); RECORD GESTURES; then three bars of a SET (TONE,
+  DRIVE, MIX, SENDS, EQ; a tap on the SET goes round) 26 px tall and full width, the PERFORM cell itself
+  (`V.perfCell`, `perform.gesture`: smoothed, recorded into lanes).
+- **NOTES**: a drum track as a 1980 drum machine has it ![drums](lores/notes-drums.png): eight pads (a tap plays one and
+  chooses it), the chosen pad's sixteen steps as two rows of eight big keys coloured by the beat (a tap puts a hit there
+  or takes it away), pages of sixteen for longer patterns, and the whole pattern small underneath, the page framed. A
+  pitched track as a piano roll a finger can use ![roll](lores/notes-roll.png): only the scale's rows (and any row
+  holding a note), three zooms by - and + (no pinch), the arrows scroll, a tap draws a note LEN long (1, 2, 4, 8) or
+  takes one away, a drag from an empty cell draws a longer one, a drag of a note moves it.
+- **MIX** ![MIX](lores/mix.png): one strip at a time, with PLAY's header: LEVEL, PAN, the EQ (its switch down the side,
+  LOW MID HIGH) and the three sends named by their effects, all PERFORM bars; past the last track, the master: its
+  level, the three returns, LUFS and true peak.
+- **SCENES** ![SCENES](lores/scenes.png): six big tiles a screen (name, what each track plays, which one you are on);
+  a tap launches one; ADD SCENE, LOOP, pages. HI-RES dropped the scene grid; on a phone it is the screen a set is
+  played from.
+- **MORE** ![SOUND's card](lores/more-sound.png): a list of cards. Two are LO-RES's own: KEYS (sixteen pads in the
+  key and scale, two octaves, lower on a pad for louder; on a drum track the eight pads) and SONG (name, BPM, swing,
+  key, scale). SOUND (the sound's name and operators; PRESETS, INIT), FILES (OPEN: the demo, INIT, saved songs and
+  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, BAND (a summary each and
+  "HI-RES only for now"); every card has HI-RES, which leaves LO-RES on that page.
+- **The sheet**: long lists (tracks, patterns, presets, grooves, songs) as a full screen of 26 px rows in two columns;
+  a tap chooses, a drag scrolls, the arrows page.
+- **No hover-only information**: a press held half a second shows what a thing does on a card (and does not run it);
+  ? turns on the info mode, where a tap only explains; with a mouse a hover still for a while shows the same card. The
+  words are a finger's (double-tap, tap). Toasts use the same card. Dialogs fit 320 px, their buttons 28 px tall.
+
+**Touch** in the browser is the pointer events DMAOS already took (the canvas has `touch-action: none`): a tap, a drag,
+and the long press (the toolkit marks the drag `long` and does not click it); the native IO-88 already sends touch.
+
+**Tests** (`node tests/ui/run.js`, 80 of 80): `tests/ui/lores.js` draws every tab in each kind of track, the master,
+every card, every sheet, three zooms and a tip, with the lints (overflow, every target a command with a tooltip, no
+overlap, nothing off the page, every interactive region at least 26 px on its short side, every icon real); touch,
+long press and the info mode; each page's gestures; back to HI-RES unchanged. The command graph is walked twice: HI-RES
+as before (the LO-RES commands not in force; the same 1,400 steps) and LO-RES (600 steps: LO-RES's commands, the
+everywhere ones and those of the HI-RES page the tab stands for; `tests/ui/commands-covered-lores.json`). The pixel,
+knob and blocking-dialog lints read `ui/os/lores/` too. ctest `s88native`, `s88native_pages`, `s88native_lores` pass.
+
+**Why it is shaped so.** 320x200 cannot be HI-RES shrunk: at a third of the width a page of controls is a page of
+crumbs, and 26 px targets leave room for about eleven across and five down. So each tab is one thing (one track, one
+strip, one pad's steps), the rest of the song a swipe or a tab away, and the most played controls (three bars, eight
+pads, sixteen steps, six scenes) are as big as the room allows. The transport is never more than one tap away and the
+tabs sit under the thumb. Everything a page does is still a registry command, so LO-RES is a new arrangement of the
+same vocabulary, not a second program: the walk drives both, and a fix in a command fixes both.
+
+**Not done yet**: LO-RES pages for SOUND (operators as one card at a time), MOD, TABLE, SAMPLE, VOICE, CHORDS, BAND;
+the REMIX pads and SMOOTH on PLAY; lanes and mangles on NOTES; the 303 step view (mono tracks use the roll); inserts
+and the effects' settings on MIX; text entry without a hardware keyboard (renames take key events); multi-touch (two
+fingers on two bars); the native window does not resize itself on a mode change, and the View menu item has no check
+mark; the browser does not remember the mode between visits.
+
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
 Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we

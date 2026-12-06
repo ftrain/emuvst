@@ -1,0 +1,60 @@
+# STELLATE 88.app, headless (ctest s88native_lores): the VDP-88's second video mode, LO-RES 320 x 200 (spec 13.6).
+# RIVER loads; view.lores from the menu bar switches the mode and the framebuffer follows; every tab of the tab bar
+# by a finger (tap at the tab's centre); a drum step tapped on NOTES; back to HI-RES 1024 x 640.
+# Shots: s88native_lores_<tab>.png at 1x and s88native_lores_<tab>_x4.png at 4x.
+expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
+load river.json
+wait 300
+expect-js S88.song.name === 'RIVER'
+expect-size 1024 640
+menu view.lores
+wait 100
+expect-js S88G.W === 320 && S88G.H === 200 && S88G.mode === 'lores'
+expect-size 320 200
+expect-screen 8
+# the toast (LO-RES: 320 x 200) goes after 3 s: the shots without it
+wait 3100
+# the tab bar: PLAY 0-63, NOTES 64-127, MIX 128-191, SCENES 192-255, MORE 256-319, y 172-199
+tap 32 186
+wait 100
+expect-js S88V.U.lo.tab === 'play'
+shot s88native_lores_play.png
+shot s88native_lores_play_x4.png 4
+tap 96 186
+wait 100
+expect-js S88V.U.lo.tab === 'notes'
+shot s88native_lores_notes.png
+shot s88native_lores_notes_x4.png 4
+tap 160 186
+wait 100
+expect-js S88V.U.lo.tab === 'mix'
+shot s88native_lores_mix.png
+shot s88native_lores_mix_x4.png 4
+tap 224 186
+wait 100
+expect-js S88V.U.lo.tab === 'scenes'
+shot s88native_lores_scenes.png
+shot s88native_lores_scenes_x4.png 4
+tap 288 186
+wait 100
+expect-js S88V.U.lo.tab === 'more'
+shot s88native_lores_more.png
+shot s88native_lores_more_x4.png 4
+# NOTES on a drum track: the first step of the pad is the first of sixteen big keys (y 89-118, x 2-39)
+js S88V.selectTrack(S88.song.tracks.findIndex(t => t.kit))
+tap 96 186
+wait 100
+expect-js S88V.U.lo.tab === 'notes' && S88V.tr().kit
+js S88V.U.lo.page = 0; window.__steps = JSON.stringify(S88V.pattern().notes)
+wait 50
+tap 20 104
+wait 100
+expect-js JSON.stringify(S88V.pattern().notes) !== window.__steps
+shot s88native_lores_notes_step.png
+# back to HI-RES
+menu view.lores
+wait 100
+expect-js S88G.W === 1024 && S88G.mode !== 'lores'
+expect-size 1024 640
+expect-screen 24
+expect-no-errors
