@@ -90,6 +90,10 @@ void applyTypeDefaults(Op& o, int type);
 
 struct Lfo { int shape = 0; float rate = 50; int sync = 0; float delay = 0; int retrig = 1, uni = 0; };
 struct Route { int src = 0, dst = 0; float amt = 0; };
+// a route's source (M.MOD_SRCS): 0 OFF .. 11 SINGER as ever, then LFO 3, LFO 4; its destination (M.MOD_DSTS): 0 OFF .. 22
+// TABLE Z, then LFO 3 RATE, LFO 4 RATE
+enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
+enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
 
 struct Patch {
@@ -111,8 +115,10 @@ struct Patch {
     float slop = 15;    // rev B: how far the voice cards' tolerances go, 0 (exact) .. 100 (VoiceCard.h)
     Speech speech;
     std::array<Op, numOps> ops;
-    std::array<Lfo, 2> lfo;
-    std::array<Route, 6> mod;
+    // four LFOs (a song or preset with two: LFO 3 and 4 at their defaults, unrouted) and twelve routes (six before)
+    std::array<Lfo, 4> lfo;
+    std::array<Route, 12> mod;
+    bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // oscillators this patch uses from the chip's pool
 };
 

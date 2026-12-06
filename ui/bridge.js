@@ -66,6 +66,10 @@
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
 //     eq: [n] (each strip EQ as heard, a lane applied: [low, mid, midF, high] 0..127; null when flat or off),
+//     playPos: [n] (where the sounding voices read, for a cursor over a waveform or a cube: up to four voices, the most
+//       recent first, each SAMPLE or TABLE operator: {op, voice, kind: 'SAMPLE', sample (its name), pos 0..1 through the
+//       zone or slice, loop [a, b] in the same or null, rev} or {op, voice, kind: 'TABLE', pos 0..1 along X, frame (a
+//       row's fractional frame; a cube: tablePos)}; null when nothing sounds),
 //     scenePending (-1 or the scene waiting for the bar), section (the song's section playing, -1 looping a scene), scene (the
 //     scene playing: the section's, or the one looping), loopScene (true: looping a scene, false: playing the song),
 //     stutter (the REMIX armed or running), reduction (limiter dB),
@@ -102,6 +106,7 @@
 //   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
 //   M.tablePos[t]          [x, y, z] 0..127 or null: where track t's TABLE operator reads in its set (the cube view's point)
 //   M.eqNow[t]             [low, mid, midF, high] 0..127 or null (flat): track t's strip EQ as heard, a lane applied (14.1)
+//   M.playPos[t]           null or [{op, voice, kind: 'SAMPLE' | 'TABLE', sample, pos, loop, rev, frame}]: where track t's sounding voices read
 //   song.tracks[t].playStep, .cur                            written in place from the status
 // Transport and notes
 //   M.start() (the browser's audio, on a click; the plugin's is always on)   M.started()   M.sampleRate()   M.stepSamples()
@@ -249,6 +254,7 @@ M.scenePending = -1;
 M.stutterOn = false;
 M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
+M.playPos = Array.from({ length: MAXT }, () => null);
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
@@ -301,6 +307,7 @@ function onStatus(raw) {
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
+  for (let t = 0; t < MAXT; ++t) M.playPos[t] = st.playPos && t < n ? st.playPos[t] : null;
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;

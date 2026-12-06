@@ -381,6 +381,29 @@ module.exports = (H, assert) => {
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
+  T['mod: four LFOs as bars, the matrix by what each route moves (each operator, the voice, the filter, the amp, the rates)'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); H.page('mod');
+    for (let k = 0; k < 4; ++k) assert(H.hit('md.l' + k + '.shape') && H.hit('md.l' + k + '.delay') && H.hit('md.l' + k + '.retrig'), 'LFO ' + (k + 1) + ' drawn');
+    assert.strictEqual(M.song.tracks[t].patch.lfo.length, 4, 'a patch has four LFOs');
+    assert(M.MOD_SRCS.includes('LFO 3') && M.MOD_SRCS.includes('LFO 4') && M.MOD_DSTS.includes('LFO 4 RATE'), 'LFO 3 and 4 are sources, their rates destinations');
+    for (let g = 0; g < M.MOD_GROUPS.length; ++g) assert(H.hit('md.add' + g), 'a + for ' + M.MOD_GROUPS[g].name);
+    // a route to OP B: under OP B's header, from LFO 1; then LFO 3 moves it
+    const before = JSON.stringify(M.song.tracks[t].patch.mod);
+    H.clickId('md.add1'); H.frames(1);
+    const mod = M.song.tracks[t].patch.mod, k = mod.findIndex(m => M.MOD_DSTS[m.dst] === 'OP B LEVEL');
+    assert(k >= 0 && M.MOD_SRCS[mod[k].src] === 'LFO 1', 'the new route moves OP B, from LFO 1: ' + JSON.stringify(mod));
+    const head = H.hit('md.add1'), next = H.hit('md.add2'), row = H.hit('md.src' + k);
+    assert(head && row && next && row.y > head.y && (next.y > row.y || next.x > row.x + 20), 'it is listed under OP B, before OP C: ' + JSON.stringify([head.y, row.y, next.y]));
+    C.exec('mod.src', { k, value: M.MOD_SRCS.indexOf('LFO 3') }); assert.strictEqual(M.MOD_SRCS[M.song.tracks[t].patch.mod[k].src], 'LFO 3');
+    C.exec('mod.amt', { k, value: 40 }); H.frames(1); assert(H.texts.some(x => /LFO 3 · 1 ROUTE/.test(x.s)), 'LFO 3 says a route reads it');
+    // twelve at most: fill them, the + says no more
+    while (C.when('mod.add', { g: 5 })) C.exec('mod.add', { g: 5 });
+    assert.strictEqual(M.song.tracks[t].patch.mod.length, 12, 'up to twelve routes');
+    H.frames(1); assert(H.hit('md.src11'), 'the twelfth is listed (two columns)');
+    C.exec('mod.remove', { k }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 0, 'removed');
+    while (JSON.stringify(M.song.tracks[t].patch.mod) !== before && V.undo()) {}
+    assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');
+  };
   T['mix: every strip value a bar, the EQ too; a move with RECORD on is a lane in the playing pattern, seen on NOTES'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
     for (const k of ['EQLO', 'EQMID', 'EQMIDF', 'EQHI', 'SENDA', 'SENDB', 'SENDC', 'PAN', 'LEVEL']) assert(H.hit('mx.' + k + '.' + t), 'a bar for ' + k);

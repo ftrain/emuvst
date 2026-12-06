@@ -158,6 +158,32 @@ int main(int argc, char** argv) {
     check(same, "the SIMD lanes and the scalar voice give the same samples, every case");
     check(still < -100, "a still position repeats exactly (the measure's floor)");
     check(worstSmooth < -60, "a slider, a lane, a sine or triangle LFO and the automorph move a TABLE (a row and a cube) without a step: under -60 dB more than 200 Hz from every harmonic (no 3 kHz zipper, no clicks)");
+    // ---------------------------------------------------------------- four LFOs, twelve routes
+    {
+        auto render = [&](const std::string& mods, const std::string& lfos) {
+            Studio st;
+            st.prepare(SR, 256);
+            st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+            Case c; c.period = 243;
+            std::string song = songJson(c, 20, "", mods, "[]", lfos);
+            st.setSong(song);
+            std::vector<float> L(256), R(256), out;
+            st.engine().process(L.data(), R.data(), nullptr, 256);
+            st.command({ Command::LiveNoteOn, 0, 60, 100 });
+            for (int b = 0; b < int(1.5 * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); out.insert(out.end(), L.begin(), L.end()); }
+            return out;
+        };
+        const std::string four = "[{\"shape\":0,\"rate\":60},{\"shape\":7,\"rate\":30},{\"shape\":4,\"rate\":70},{\"shape\":0,\"rate\":40}]";
+        const std::string two = "[{\"shape\":0,\"rate\":60},{\"shape\":7,\"rate\":30}]";
+        auto routes = [](const std::string& last) { std::string m = "["; for (int k = 0; k < 11; ++k) m += "{\"src\":0,\"dst\":0,\"amt\":0},"; return m + last + "]"; };
+        const auto none = render("[]", four), noneTwo = render("[]", two);
+        const auto l3 = render(routes("{\"src\":12,\"dst\":5,\"amt\":60}"), four);  // LFO 3 (a square) on TABLE X, the twelfth route
+        const auto l4 = render(routes("{\"src\":13,\"dst\":1,\"amt\":10}"), four);  // LFO 4 on PITCH
+        const auto l4fast = render("[{\"src\":13,\"dst\":1,\"amt\":10},{\"src\":8,\"dst\":24,\"amt\":0},{\"src\":5,\"dst\":24,\"amt\":80}]", four); // LFO 4 RATE from VELOCITY
+        check(none == noneTwo, "a patch with two LFOs plays as before (LFO 3 and 4 unrouted: not run, the dice as ever)");
+        check(l3 != none && l4 != none && l4 != l3 && l4fast != l4, "LFO 3 and LFO 4 are sources (the twelfth route too), LFO 4 RATE a destination");
+    }
+
     // ---------------------------------------------------------------- the slider's path: setValues, not a whole song
     {
         const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav");
@@ -208,6 +234,34 @@ int main(int argc, char** argv) {
         }
         std::printf("     an edit to patches (every track's cutoff, X, level, an attack, the LFO rate): setValues %.2f ms, setSong %.2f ms (mean of %d songs)\n", tValues / n, tSong / n, n);
         check(same2, "setValues (an edit to patches) plays exactly as setSong of the edited song, and leaves the same document");
+        { // status.playPos: RIVER playing, the sample and table operators' places, moving
+            Studio st;
+            st.prepare(SR, 256);
+            st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+            st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+            st.setSong(readFile(ui + "/songs/river.json"));
+            st.command({ Command::Play });
+            std::vector<float> L(256), R(256);
+            auto runFor = [&](double secs) { for (int b = 0; b < int(secs * SR / 256); ++b) { st.engine().process(L.data(), R.data(), nullptr, 256); st.idle(); } };
+            runFor(6);
+            bool ok = false;
+            const Json a = Json::parse(st.statusJson(false), &ok);
+            runFor(0.1);
+            const Json b = Json::parse(st.statusJson(false), &ok);
+            int samples = 0, tables = 0, moved = 0, sane = 1;
+            for (size_t t = 0; t < a["playPos"].size(); ++t)
+                for (size_t m = 0; m < a["playPos"][t].size(); ++m) {
+                    const Json& e = a["playPos"][t][m];
+                    const double pos = e["pos"].num(-1);
+                    if (pos < 0 || pos > 1) sane = 0;
+                    if (e["kind"].str("") == "SAMPLE") { ++samples; if (e["sample"].str("").empty()) sane = 0; }
+                    if (e["kind"].str("") == "TABLE") ++tables;
+                    const Json& f = b["playPos"][t][m];
+                    if (f["op"].integer(-1) == e["op"].integer(-2) && f["voice"].integer(-1) == e["voice"].integer(-2) && f["pos"].num(-1) != pos) ++moved;
+                }
+            std::printf("     RIVER at 6 s: %d sample and %d table play positions, %d moved in 0.1 s\n", samples, tables, moved);
+            check(sane && samples > 0 && tables > 0 && moved > 0, "status.playPos: each sounding voice's SAMPLE (named, 0..1 through its zone, the loop) and TABLE operators, moving");
+        }
         Studio st;
         st.prepare(SR, 256);
         st.setSong(readFile(ui + "/songs/river.json"));

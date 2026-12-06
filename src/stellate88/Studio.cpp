@@ -377,6 +377,32 @@ std::string Studio::statusJson(bool withTape) const {
         if (!s.tableOn[t]) { o += "null"; continue; }
         o += '['; num(s.tablePos[t][0]); o += ','; num(s.tablePos[t][1]); o += ','; num(s.tablePos[t][2]); o += ']';
     }
+    o += "],\"playPos\":[";
+    for (int t = 0; t < nt; ++t) { // where the sounding voices read: [{op, kind, sample, pos, loop, rev, voice}] or null
+        if (t) o += ',';
+        if (s.nPlayPos[t] <= 0) { o += "null"; continue; }
+        o += '[';
+        for (int m = 0; m < s.nPlayPos[t]; ++m) {
+            const Status::PlayPos& p = s.playPos[t][m];
+            if (m) o += ',';
+            o += "{\"op\":"; num(p.op);
+            o += ",\"voice\":"; num(p.voice);
+            if (p.kind == 1) {
+                o += ",\"kind\":\"SAMPLE\",\"sample\":";
+                std::string nm = p.smp >= 0 && size_t(p.smp) < bnk.samples.size() ? bnk.samples[size_t(p.smp)].name : "";
+                o += Json(nm).dump();
+                o += ",\"pos\":"; num(p.pos);
+                o += ",\"loop\":";
+                if (p.loopA >= 0) { o += '['; num(p.loopA); o += ','; num(p.loopB); o += ']'; } else o += "null";
+                o += ",\"rev\":"; o += p.rev ? "true" : "false";
+            } else {
+                o += ",\"kind\":\"TABLE\",\"pos\":"; num(p.pos);
+                o += ",\"frame\":"; num(p.frame);
+            }
+            o += '}';
+        }
+        o += ']';
+    }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat
         if (t) o += ',';

@@ -119,14 +119,14 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P, bool drum, 
     v.rnd = srand();
     v.lfoT = 0;
     v.fresh = true;
-    v.lfoAdd[0] = v.lfoAdd[1] = 0;
+    v.lfoAdd[0] = v.lfoAdd[1] = v.lfoAdd[2] = v.lfoAdd[3] = 0;
     v.dacPh = 1;
     v.fade = 1; // rev B: a slot faded out by a steal starts again at full level
     v.fadeStep = 0;
     v.stereo = false;
     for (auto& o : v.outv) o = 0;
-    for (int k = 0; k < 2; ++k)
-        if (P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k] = srand(); }
+    for (int k = 0; k < 4; ++k) // (LFO 3 and 4 only when routed: a patch without them throws the dice as before)
+        if (P.lfoUsed[k] && P.lfo[size_t(k)].retrig) { v.lfoPh[k] = 0; v.lfoHold[k < 2 ? k : k + 2] = srand(); }
     const float w = P.width / 100;
     v.panOff = P.panMode == 1 ? (rt.altPan = -rt.altPan) * w * 0.8f : P.panMode == 2 ? srand() * w : P.panMode == 3 ? clampf(float(note - 60) / 24, -1, 1) * w : 0;
     const float macroAge = tr.mode == MODE_DRUMS ? tr.patch.age : 0;
@@ -400,9 +400,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     for (int k = 0; k < 4; ++k) if (A.out[k]) amp = std::max(amp, v.ops[k].env);
     const float lv0 = lfoValue(P.lfo[0], v.lfoAdd[0], v.lfoPh, v.lfoHold, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[0]);
     const float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
-    const float src[12] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
-                            lane < 0 ? 0.f : float(lane - 64) / 64, singer };
-    float lfoRate[2] = { 0, 0 };
+    const float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
+    const float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
+    const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
+                                    lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
+    float lfoRate[4] = { 0, 0, 0, 0 };
     for (const Route& r : P.mod) {
         if (!r.src || !r.dst || r.amt == 0) continue;
         const float x = src[r.src] * r.amt / 100;
@@ -426,11 +428,12 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         case 20: ageMod += x * 127; break;
         case 21: tposY += x * 127; break;
         case 22: tposZ += x * 127; break;
+        case MD_LFO3RATE: lfoRate[2] += x * 64; break;
+        case MD_LFO4RATE: lfoRate[3] += x * 64; break;
         default: break;
         }
     }
-    v.lfoAdd[0] = lfoRate[0];
-    v.lfoAdd[1] = lfoRate[1];
+    for (int k = 0; k < 4; ++k) v.lfoAdd[k] = lfoRate[k];
     // the pattern's lane sets its parameter outright
     // a ramp (or the host's automation) on the track's CUTOFF, RES, DRIVE, ENV and AGE glides across the block
     const float behind = 1 - float(i + n) / float(blockLen);

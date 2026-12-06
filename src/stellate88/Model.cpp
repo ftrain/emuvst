@@ -281,11 +281,12 @@ Patch patchFromJson(const Json& j, int version) {
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
         for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);
-        for (int k = 0; k < 2; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
-        for (int k = 0; k < 6; ++k) {
+        for (int k = 0; k < 4; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
+        for (int k = 0; k < int(p.mod.size()); ++k) {
             const Json& r = j["mod"][size_t(k)];
-            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, 11), std::clamp(inum(r, "dst", 0), 0, 22), num(r, "amt", 0) };
+            if (r.isObject()) p.mod[size_t(k)] = { std::clamp(inum(r, "src", 0), 0, numModSrcs - 1), std::clamp(inum(r, "dst", 0), 0, numModDsts - 1), num(r, "amt", 0) };
         }
+        for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }

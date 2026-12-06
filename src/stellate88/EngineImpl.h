@@ -94,8 +94,8 @@ struct Engine::Voice {
     int t = 0, pad = -1;
     float menv = 0;
     int mst = 0;
-    double lfoPh[2] = {}, lfoT = 0;
-    float lfoHold[4] = {}, lfoAdd[2] = {};
+    double lfoPh[4] = {}, lfoT = 0;
+    float lfoHold[8] = {}, lfoAdd[4] = {}; // (hold: LFO 1, 2 at 0, 1 and their last at 2, 3; LFO 3, 4 at 4, 5 and 6, 7)
     float rnd = 0, panOff = 0;
     double pitch = 60, pitchTarget = 60; // in semitones (MIDI note numbers); glides in pitch, 303 style
     float glideMs = 0;
@@ -126,7 +126,7 @@ struct Engine::Voice {
     isd::VoiceCard card;
     float fade = 1, fadeStep = 0;
     bool stereo = false;
-    Memo mMenv, mNote, mFc, mLfo[2]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
+    Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
 struct Engine::TrackRt {
