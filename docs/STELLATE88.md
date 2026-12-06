@@ -1796,7 +1796,10 @@ SMART MIX never renders; it models the chain. The converter moves loudness only 
 (TRANCE GATE through PERIOD is -0.01 dB against CLEAN), so
 the model needs nothing: on the calibration corpus (336 songs, 1271 tracks, `tools/smartcal_corpus.js`, rendered
 fresh) 92.5% of tracks are within 2 LU after, 92.6% before (the same corpus through stellate88's engine), the masters
-92.9%. No recalibration. The demo songs were re-levelled (`build/s88level songs --write`, `tools/make_songs.js`, until
+92.9%. On the eight-track machine (after s88-budget), a fresh corpus (335 songs, 1246 tracks) measured 91.3% before
+any refit; the presets' offsets were refitted (`build/s88smartcal DIR --write`, SmartMixPresets.h only: the model's fit
+(SmartMixFit.h) refitted too unsettled the space step, a second SMART MIX run moving the returns) for 91.7%, and the
+chant section of the GREGORIAN > TECHNO journey that SMART MIX had moved 2.3 dB comes to 1.6. The demo songs were re-levelled (`build/s88level songs --write`, `tools/make_songs.js`, until
 it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's 808 SUB came up 2.8 LU
 against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's 303 0.5 to 0.7.
 
