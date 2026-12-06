@@ -392,6 +392,7 @@ async function buildPath(names) {
     V.setSong(song); U.band.path = []; K.say('Built a song through ' + names.length + ' genres (undo brings yours back)');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's BAND shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.view', label: 'MAP OR LIST', noIcon: 'its label', short: (c, a) => ['MAP', 'LIST'][a.v], icon: (c, a) => ['star', 'folder'][a.v], on: (c, a) => (U.band.list ? 1 : 0) === a.v, tip: (c, a) => ['The genres as a star map', 'The genres as a table: sort by name, year, place, family, tempo, mode'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.band.list = a.v; } },

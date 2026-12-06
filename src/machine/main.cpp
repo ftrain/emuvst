@@ -177,6 +177,14 @@ struct Runner {
             e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
             e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
         }
+        else if (op == "swipe") { // a finger dragged on glass: down, eight moves, up (touch events, no hover)
+            a >> x >> y >> x1 >> y1;
+            InputEvent e;
+            e.pointerType = InputEvent::Touch; e.pointerId = 2; e.x = x; e.y = y; e.buttons = 1; e.pressure = 0.6f;
+            e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
+            for (int i = 1; i <= 8; ++i) { e.t = t; e.kind = InputEvent::PointerMove; e.x = x + (x1 - x) * i / 8; e.y = y + (y1 - y) * i / 8; m.io.post(e); run(17); }
+            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
+        }
         else if (op == "drag") {
             a >> x >> y >> x1 >> y1;
             post(InputEvent::PointerMove, x, y); run(17); post(InputEvent::PointerDown, x, y, 1); run(17);

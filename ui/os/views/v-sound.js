@@ -358,4 +358,5 @@ function voice(tr, pt, x, y, w, h, drum) {
   Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
   K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('machine.dac'), { lw: 50, opts: D.DAC_MODES.map(n => ({ label: n, tip: n === 'PERIOD' ? 'The chip\'s own converter, a little warm and grainy' : 'A spotless output card' })) }));
 }
+V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();
