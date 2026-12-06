@@ -378,6 +378,13 @@ module.exports = (H, assert) => {
       view('mix', 'master'); const lv = M.song.tracks.map(t => t.level);
       H.replyOverride = cmd => cmd === 'smartMix' ? null : undefined; tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
       assert(U.mix.smart, 'SMART MIX ran'); tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert(!U.mix.smart); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'UNDO: every change');
+      // its EQ and inserts (17.3): each change a line with its reason; UNDO takes them back with the levels
+      const ins0 = JSON.stringify(V.inserts(M.song.tracks[1])), eq0 = JSON.stringify(M.song.tracks[1].eq || null);
+      H.replyOverride = cmd => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'eq'], value: Object.assign({}, V.EQ_DEF, { cut: 40 }) }, { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
+        report: { tracks: [{ t: 1, role: 'BASS', levelBefore: 70, levelAfter: 70, eq: [{ what: 'LOW CUT', to: '46 HZ', why: 'under its lowest note, C2' }], inserts: [{ type: 'COMPRESSOR', what: 'added', why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
+      assert(H.texts.some(x => /CUT 46 HZ · Low cut: under its lowest note, C2/.test(x.s)) && H.texts.some(x => /\+COMP · Added COMPRESSOR/.test(x.s)), 'LO-RES lists each change with its reason');
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert.strictEqual(JSON.stringify(V.inserts(M.song.tracks[1])), ins0, 'UNDO: the inserts'); assert.strictEqual(JSON.stringify(M.song.tracks[1].eq || null), eq0, 'UNDO: the EQ');
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
@@ -401,6 +408,55 @@ module.exports = (H, assert) => {
       tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
+
+  // (the touch walk reaches these by chance, and its path moves with every page added: here they are reached for sure)
+  T['lo-res: by a finger, STEPS (a tie, a slide, an accent, a gate) and EDIT (JOIN, the velocity bar); undo'] = async () => {
+    const start = json();
+    await lores(async () => {
+      const m = trackOfMode(1); V.selectTrack(m); C.exec('lo.tab', { tab: 'notes' }); view('notes', 'steps'); U.lo.page = 0;
+      for (const [tool, id] of [[0, 'lo.n.fl0'], [1, 'lo.n.fl1'], [2, 'lo.n.fl2']]) { U.lo.dtool = tool; H.frames(1); tapId(id); }
+      tapId('lo.n.sp3');
+      assert(['step.tie', 'step.slide', 'step.accent', 'step.gate'].every(id => C.reached.get(id) > 0), 'the steps by a finger');
+      const p = trackOfMode(0); V.selectTrack(p); view('notes', 'edit'); H.frames(1);
+      const all = K.hits.find(h => h.cmd === 'sel.all'); tap(...H.center(all)); H.frames(1);
+      const join = K.hits.find(h => h.cmd === 'sel.join'); tap(...H.center(join));
+      C.exec('sel.all'); U.lo.scr['lo.n.ed'] = { y: 400, v: 0, max: 2000 }; H.frames(2); const vel = hit('lo.n.vel'); H.drag(vel.x + 4, vel.y + vel.h / 2, vel.x + vel.w / 2, vel.y + vel.h / 2, 5, touch);
+      assert(C.reached.get('sel.join') > 0, 'JOIN by a finger'); assert(C.reached.get('sel.velocity') > 0, 'the velocity by a finger: ' + JSON.stringify([vel.x, vel.y, vel.w, vel.h, U.roll.sel.length]));
+      U.lo.dtool = 0; U.roll.sel = [];
+    });
+    while (json() !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(), start, 'undo');
+  };
+
+  T['lo-res: the words by a finger (spec 21.x): NOTES LYRIC, a row tapped retypes its syllable; NOTES WORDS, a note tapped; undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(), W = V.W;
+    await lores(async () => {
+      V.selectTrack(t); C.exec('lo.tab', { tab: 'notes' }); view('notes', 'lyric'); H.frames(2);
+      const g0 = W.onsets(V.pattern())[0][0];
+      const rowId = K.hits.map(h => h.id).find(id => /^lo\.n\.ly\.\d+$/.test(id) && H.hit(id).cmd === 'words.pick' && (H.hit(id).args || {}).i === g0);
+      assert(rowId, 'a row a note: ' + K.hits.map(h => h.id).filter(id => /^lo\.n\.ly/.test(id)).slice(0, 12).join(' '));
+      tapId(rowId); assert.strictEqual(U.words.pick, g0, 'a tap picks it'); H.frames(1);
+      const re = K.hits.map(h => h.id).find(id => /^lo\.n\.ly\.\d+$/.test(id) && H.hit(id).cmd === 'note.word');
+      assert(re, 'RETYPE under it'); tapId(re); assert(K.dialog && K.edit, 'the keyboard, to type its syllable');
+      K.edit.value = 'hush'; K.edit.caret = 4; H.key('Enter');
+      assert.strictEqual(V.pattern().notes[g0].w, 'hush', 'retyped by a finger');
+      // the song's own way to say it, and back, by a finger
+      W.pron('hush', 'EN'); assert(await H.until(() => { H.frames(1); return (W.notes(t, M.song.tracks[t].cur)[g0] || {}).word === 'hush' && !!W.pron('hush', 'EN').ph; }), 'the engine knows hush');
+      const say = () => K.hits.find(h => h.cmd === 'words.pron' && (h.args || {}).word === 'hush' && (h.args || {}).value === undefined);
+      U.lo.scr['lo.n.ly'] = { y: 120, v: 0, max: 2000 }; H.frames(2);
+      assert(say(), 'SAY IT AS'); tap(...H.center(say())); assert(K.edit, 'its sounds to type'); H.key('Enter');
+      assert.strictEqual((M.song.pron || {}).hush, 'HH AH1 SH', 'the song says hush its own way (as the dictionary does, to change)'); H.frames(2);
+      U.lo.scr['lo.n.ly'] = { y: 120, v: 0, max: 2000 }; H.frames(2); const was = K.hits.find(h => h.cmd === 'words.unpron'); assert(was, 'AS IT WAS'); tap(...H.center(was)); assert(!(M.song.pron && M.song.pron.hush), 'back to the dictionary');
+      // NOTES: the WORDS view; the notes show their syllables; a tap on one types it
+      C.exec('lo.tab', { tab: 'notes' }); view('notes', 'words'); U.lo.zoom = 1; U.lo.sy = -1; U.lo.sx = 0; H.frames(2);
+      assert(H.texts.some(x => /^hush|^hu/.test(x.s)), 'the note shows its syllable');
+      assert.strictEqual(hit('lo.n.grid').cmds[0], 'note.word', 'a tap types a syllable');
+      C.exec('roll.draw');
+    });
+    while (json() !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(), start, 'undo');
+  };
+
   T['lo-res: SOUND VOICE: the DAC (PERIOD or CLEAN, the machine\'s) chosen by a finger, one undo'] = async () => {
     await lores(async () => {
       V.selectTrack(trackOfMode(0)); tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'voice');

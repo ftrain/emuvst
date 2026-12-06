@@ -41,7 +41,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
 LO.FEATURES = Object.assign(LO.FEATURES || {}, {
   arrange: { 'the timeline': 'arrange', 'the playhead': 'arrange', 'the chord lane': 'chords', 'the meters': 'play' },
   notes: { 'the piano roll': 'notes', 'the drum grid': 'notes', 'the playhead': 'notes', 'the lanes': 'notes', 'the mangles': 'notes' },
-  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix' },
+  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix', "SMART MIX's report": 'mix' },
 });
 
 // ======================================================================= the routes
@@ -89,6 +89,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'sel.toggle': [['roll.select', {}]], 'sub.add': [['roll.sub', {}]],
   'sample.use': [['sample.audition', {}]], 'sample.play': [['sample.audition', {}]], 'sample.chop': [['sample.audition', {}]], 'sample.toKit': [['sample.audition', {}]],
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
+  'words.pron': [['words.pick', {}]], 'words.unpron': [['words.pick', {}], ['words.pron', {}]], 'note.lead': [['words.pick', {}]], 'note.word': [['words.pick', {}]], // (VOICE WORDS: a note picked, then its word)
 });
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });

@@ -47,7 +47,10 @@ function build(M) {
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 16),
   });
-  S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0) }, { req: ['s', 'n'] });
+  // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
+  // ph its own phonemes (ARPAbet), cl how many ms before the beat its consonants start (-1: as long as they are)
+  S.note = obj({ s: int(0, 255, 0), n: int(0, 127, 60), l: num(0.01, 256, 1), v: int(1, 127, 100), p: int(0, 100, 100), c: int(0, 5, 0), r: int(1, 8, 1), o: num(-100, 100, 0), g: bit(0), a: bit(0),
+    w: str(24, ""), ph: str(64, ""), cl: int(-1, 400, -1) }, { req: ["s", "n"] });
   // version 3 (section 11): a pattern carries its mangles and its lanes. A lane's dst names what it moves: a perform
   // parameter or a synth target by its name in LANE.DSTS ('CUTOFF', 'SEND A' ...), 'VELOCITY', or a mangle's parameter
   // as 'MANGLE <index in pattern.mangles> <parameter id>' ('MANGLE 0 hits').
@@ -72,11 +75,12 @@ function build(M) {
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
+    lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
     // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
     // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
     // 90 = 8 kHz: M.eqLowHz, M.eqMidHz, M.eqQ, M.eqHighHz). Missing: flat (bypassed)
     eq: (() => { const d = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 };
-      return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF) }); })(),
+      return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF), cut: num(0, 127, 0) }); })(), // (cut: LOW CUT, 0 off; M.eqCutHz)
   }, { req: ['name', 'mode', 'patterns'] });
   // a track's padMute, padSolo: a DRUMS track's pads muted and soloed live (bit n: pad n; a solo plays only its pads)
   // a scene: which pattern each track plays (-1: it rests), and the pads it drops on each drum track (padMute); a section: a scene placed in the song for some bars
@@ -98,6 +102,7 @@ function build(M) {
     scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
     prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
+    pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
     fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
     machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN'], 'PERIOD') }), // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
     // MXA-88 (src/stellate88/Mix.h, Master.h): the master section; every field optional (an old arbiter is ignored)
@@ -474,11 +479,46 @@ function build(M) {
     for (const m of S.MIGRATIONS) if (!(s.v >= m.to)) { s = m.run(s); s.v = m.to; }
     return s;
   };
+  // the words (spec 21.x): an older song's lyric (track.lyric, a word a note in the order they play) put onto its notes,
+  // as the engine's flowLyric (src/stellate88/Model.cpp) does: the patterns in the order the song first plays them (the
+  // sections, then the rest; with none, the current one first), each onset (a chord is one) the next word from
+  // track.word. A track whose notes carry words already keeps them. A lyric with the Mass's words in it is Latin.
+  const LATIN = ['kyrie', 'eleison', 'christe', 'gloria', 'agnus', 'dei', 'deo', 'sanctus', 'dominus', 'domine', 'alleluia', 'ave', 'maria', 'gratia', 'requiem', 'pater', 'noster',
+    'salve', 'regina', 'benedictus', 'hosanna', 'miserere', 'nobis', 'dona', 'pacem', 'excelsis', 'laudamus', 'credo', 'spiritu'];
+  S.lyricIsLatin = lyric => String(lyric || '').split(/\s+/).some(w => LATIN.includes(w.toLowerCase().replace(/[^a-z']/g, '').replace(/^'+|'+$/g, '')));
+  S.onsets = notes => { // indexes of notes as onsets in time order, a chord's notes together, the highest first
+    const at = i => notes[i].s + (+notes[i].o || 0) / 100;
+    const idx = notes.map((_, i) => i).sort((a, b) => at(a) < at(b) - 1e-6 ? -1 : at(b) < at(a) - 1e-6 ? 1 : (notes[b].n - notes[a].n) || (a - b));
+    const g = []; for (const i of idx) { if (g.length && Math.abs(at(g[g.length - 1][0]) - at(i)) <= 1e-6) g[g.length - 1].push(i); else g.push([i]); }
+    return g;
+  };
+  S.flowLyrics = s => {
+    (s.tracks || []).forEach((tr, t) => {
+      if (!isObj(tr) || typeof tr.lyric !== 'string') return;
+      const toks = tr.lyric.split(/\s+/).filter(Boolean); if (!toks.length) return;
+      const pats = Array.isArray(tr.patterns) ? tr.patterns : [];
+      const has = pats.some(p => (p.notes || []).some(n => n.w || n.ph) || (p.subs || []).some(u => (u.vars || []).some(v => (v.notes || []).some(n => n.w))));
+      if (has) return;
+      if (tr.lang == null && S.lyricIsLatin(tr.lyric)) tr.lang = 'LA';
+      const order = [], add = p => { if (Number.isInteger(p) && p >= 0 && p < pats.length && !order.includes(p)) order.push(p); };
+      const secs = Array.isArray(s.sections) ? s.sections : [];
+      for (const x of secs) { const sc = (s.scenes || []).find(q => q.id === x.scene) || (typeof x.scene === 'number' ? (s.scenes || [])[x.scene] : null); if (sc && Array.isArray(sc.pats)) add(sc.pats[t]); }
+      if (!secs.length) add(tr.cur | 0);
+      pats.forEach((_, p) => add(p));
+      let k = Math.max(0, tr.word | 0) % toks.length;
+      for (const p of order) {
+        const q = pats[p], len = q.len == null ? 16 : Math.max(1, Math.min(1024, q.len | 0)), notes = (q.notes || []).filter(n => n.s >= 0 && n.s < len);
+        for (const g of S.onsets(notes)) { for (const i of g) notes[i].w = toks[k % toks.length].slice(0, 24); k++; }
+      }
+      tr.lyric = ''; tr.word = 0;
+    });
+    return s;
+  };
   // more than eight tracks: folded into eight (section 22; ui/os/doc/fold.js, as the engine's foldTracks)
   const Fold = (typeof window !== 'undefined' && window.S88Fold) || (typeof require === 'function' ? require('./fold.js') : null);
   S.fold = s => Fold ? Fold.fold(s) : s;
   S.migrate = input => {
-    const s = S.fold(S.migrateRaw(input));
+    const s = S.flowLyrics(S.fold(S.migrateRaw(input)));
     s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };

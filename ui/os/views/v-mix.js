@@ -41,6 +41,8 @@ const MIXB = [
   ['limiter', 'LIMITER', 'LIMIT', 'True-peak limiter on the output'],
   ['dither', 'DITHER', 'DITH', 'Dither the output'],
 ];
+const cutOf = tr => ((tr && tr.eq) || {}).cut || 0;
+V.cutText = v => v > 0 ? (M.eqCutHz(v) >= 99.5 ? Math.round(M.eqCutHz(v)) : Math.round(M.eqCutHz(v) * 10) / 10) + ' HZ' : 'OFF';
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
 const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
@@ -113,6 +115,11 @@ C.defs('mix', [
   { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Load an insert preset into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.send', label: 'SEND', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', label: 'PAN', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
+  // the strip EQ's LOW CUT (14.1): a 12 dB high-pass before the shelves, 0 off (a strip with no EQ yet gets a flat one)
+  { id: 'track.eqCut', label: 'LOW CUT', short: 'CUT', noIcon: 'a bar', when: (c, a) => !!T(c, a), tip: (c, a) => { const v = cutOf(T(c, a) || c.tr); return (T(c, a) || c.tr).name + ' low cut: ' + (v > 0 ? Math.round(M.eqCutHz(v)) + ' Hz' : 'off'); },
+    get: (c, a) => cutOf(T(c, a) || c.tr), gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 128) }),
+    run: (c, a) => { const tr = T(c, a), v = clamp(Math.round((+a.value || 0) * 10) / 10, 0, 127); if (cutOf(tr) === v) return [];
+      return tr.eq ? [O.set(['tracks', a.t, 'eq', 'cut'], v)] : [O.set(['tracks', a.t, 'eq'], Object.assign({}, V.EQ_DEF || M.EQ_DEFAULTS(), { cut: v }))]; } },
   { id: 'track.level', label: 'LEVEL', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' level, ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
   // MXA-88 (src/stellate88/Mix.h): a track's role; the master section (song.mix)
   { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (as ' + res + ')' : ''); },
@@ -206,6 +213,7 @@ function strip(t, i, x, y, w, h) {
   const bx = x + 2, bw0 = w - 4, bh = 12, row = 14, cell = (k, yy2, label, colr) => V.perfCell(i, k, bx, yy2, bw0, bh, { idp: 'mx', label, col: colr });
   K.button('mx.eq' + i, bx, yy, bw0, 12, { cmd: 'track.eqOn', args: { t: i }, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
   [['EQLO', 'LO'], ['EQMID', 'MID'], ['EQMIDF', 'MF'], ['EQHI', 'HI']].forEach(([k, l]) => { cell(k, yy, l, (t.eq || {}).on === 0 ? 'g6' : col); yy += row; });
+  K.slider('mx.cut' + i, bx, yy, bw0, bh, C.bind('track.eqCut', { t: i }, { label: 'LC', inside: true, min: 0, max: 127, def: 0, fmt: v => v > 0 ? String(Math.round(M.eqCutHz(v))) : 'OFF', col: (t.eq || {}).on === 0 ? 'g6' : col })); yy += row;
   yy += 3;
   [['SENDA', 'A'], ['SENDB', 'B'], ['SENDC', 'C']].forEach(([k, l], j) => { cell(k, yy, l, SEND_COL[j]); yy += row; });
   cell('PAN', yy, 'PAN', 'g3'); yy += row + 3;
@@ -283,22 +291,37 @@ V.smartMixStub = song => {
   });
   return { ops, report, stub: true };
 };
-// the report as the panel shows it: a row a track {t, role, before, after, lufs, dr, why}, and the master's line
+// the report as the panel shows it: a row a track {t, role, before, after, lufs, dr, why, eq, ins}, the master's line, and
+// the EQ's notes (who owns the low end, the mix's build-up). eq and ins: what changed, [{what, text, why}] (kept: not)
 const smartReport = rep => {
-  if (Array.isArray(rep)) return { rows: rep, master: null };
+  if (Array.isArray(rep)) return { rows: rep, master: null, notes: null };
   const r = rep || {}, n = v => v == null || !isFinite(v) ? null : +v;
-  return { rows: (r.tracks || []).map(q => ({ t: q.t, role: q.role, before: Math.round(n(q.levelBefore) ?? 0), after: Math.round(n(q.levelAfter) ?? 0), lufs: n(q.loudnessAfter ?? q.loudness), dr: n(q.dr), why: q.why })), master: r.master || null };
+  const eqOf = q => (q.eq || []).filter(x => !x.kept).map(x => ({ what: x.what, text: x.what === 'LOW CUT' ? 'CUT ' + x.to : x.what + ' ' + String(x.to || '').replace(' DB AT ', ' @ '), why: x.why }));
+  const insOf = q => (q.inserts || []).map(x => ({ what: x.type, text: (x.what === 'added' ? '+' : '') + (SHORT[x.type] || x.type), why: (x.what === 'added' ? 'Added ' : 'Set ') + x.type + ': ' + x.why }));
+  return { rows: (r.tracks || []).map(q => ({ t: q.t, role: q.role, before: Math.round(n(q.levelBefore) ?? 0), after: Math.round(n(q.levelAfter) ?? 0), lufs: n(q.loudnessAfter ?? q.loudness), dr: n(q.dr), why: q.why, eq: eqOf(q), ins: insOf(q) })),
+    master: r.master || null, notes: r.eq || null };
+};
+V.smartReport = smartReport;
+// a row's changes as one line, and as a tooltip (each with its reason)
+V.smartItems = q => [].concat((q.eq || []).map(x => ({ text: x.text, tip: D.sentence ? x.what.charAt(0) + x.what.slice(1).toLowerCase() + ': ' + x.why : x.why })), (q.ins || []).map(x => ({ text: x.text, tip: x.why })));
+V.smartLine = q => [].concat((q.eq || []).map(x => x.text), (q.ins || []).map(x => x.text)).join(' · ');
+V.smartWhy = q => [].concat((q.eq || []).map(x => x.what + ': ' + x.why), (q.ins || []).map(x => x.why)).join('. ');
+// the genre SMART MIX mixes the song for: its BAND genre (a MORE LIKE's destination), as the band's profile says
+V.smartProfile = song => {
+  const band = L.band(), b = (song && song.band) || {}, g = (b.moreLike && b.moreLike.to) || b.genre;
+  return g && band.smartProfile ? band.smartProfile(g) : undefined;
 };
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
   { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
     run: c => { U.mix.busy = 1; K.say('Mixing…');
-      const ask = M.smartMix ? Promise.resolve(M.smartMix({})).catch(() => null) : Promise.resolve(null);
+      const prof = V.smartProfile ? V.smartProfile(M.song) : undefined;
+      const ask = M.smartMix ? Promise.resolve(M.smartMix(prof ? { profile: prof } : {})).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
         if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
         const rp = smartReport(res.report);
-        U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, stub: !!res.stub, n: goodOps(res.ops).length };
+        U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, notes: rp.notes, stub: !!res.stub, n: goodOps(res.ops).length };
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
@@ -313,13 +336,26 @@ function smartPanel(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · LEVELS ONLY' : ms ? ' · ' + f1(ms.before) + ' > ' + f1(ms.after) + ' LUFS' + (ms.limited ? ' · LIMITED' : '') : ''), { col: 'plusDk', icon: 'smartmix' });
   K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'mix.smartUndo', label: 'UNDO', icon: null, font: 'small' });
   K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
-  const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
-  const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'DR'], cols = [0, 0.32, 0.54, 0.76, 0.9];
-  [0, 1].forEach(side => heads.forEach((hd, j) => K.label('mx.smh' + side + j, r.x + side * (cw + 10) + cols[j] * cw, r.y + 5, cw * ((cols[j + 1] || 1) - cols[j]) - 4, hd, 'g4', 'small')));
+  // (one column when the rows fit in it, so each has room for its changes; two when not)
+  const rows = S.report, two = rows.length * 11 > r.h - 12, per = two ? Math.ceil(rows.length / 2) : rows.length, cw = two ? (r.w - 10) / 2 : r.w, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
+  const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'EQ AND INSERTS'], cols = [0, 0.17, 0.27, 0.39, 0.53];
+  (two ? [0, 1] : [0]).forEach(side => heads.forEach((hd, j) => K.label('mx.smh' + side + j, r.x + side * (cw + 10) + cols[j] * cw, r.y + 5, cw * ((cols[j + 1] || 1) - cols[j]) - 4, hd, 'g4', 'small')));
   rows.forEach((q, i) => {
-    const side = i < per ? 0 : 1, yy = r.y + 12 + (i % per) * rh + rh / 2, bx = r.x + side * (cw + 10), t = M.song.tracks[q.t] || {};
-    const cells = [t.name || '?', q.role || '', q.before === q.after ? String(q.after) : q.before + ' > ' + q.after, q.lufs == null ? '—' : String(Math.round(q.lufs * 10) / 10), q.dr == null ? '—' : String(Math.round(q.dr))];
+    const side = i < per ? 0 : 1, yy = r.y + 12 + (i % per) * rh + rh / 2, bx = r.x + side * (cw + 10), t = M.song.tracks[q.t] || {}, line = V.smartLine(q);
+    const cells = [t.name || '?', q.role || '', q.before === q.after ? String(q.after) : q.before + ' > ' + q.after, q.lufs == null ? '—' : String(Math.round(q.lufs * 10) / 10)];
     cells.forEach((v, j) => K.elide('mx.sm' + i + '.' + j, bx + cols[j] * cw, yy, cw * ((cols[j + 1] || 1) - cols[j]) - 4, v, j === 2 && q.before !== q.after ? 'ink' : 'g3', 'small'));
+    // each change of its EQ and inserts, its reason in its tooltip
+    const items = V.smartItems(q), x1 = bx + cw - 2;
+    let x = bx + cols[4] * cw;
+    if (!items.length) K.label('mx.sm' + i + '.4', x, yy, 20, '—', 'g3', 'small');
+    items.forEach((it, k) => {
+      const w = Math.ceil(G.tw(it.text, 'small')) + 8, last = x + w > x1;
+      if (last && k < items.length) { K.label('mx.smm' + i, x, yy, x1 - x, '+' + (items.length - k), 'g3', 'small'); K.region(x, yy - rh / 2, x1 - x, rh, { id: 'mx.smm' + i + '.r', tip: items.slice(k).map(z => z.text).join(', ').slice(0, 78) }); x = 1e9; }
+      if (x > x1) return;
+      K.label('mx.smi' + i + '.' + k, x, yy, w - 4, it.text, 'ink', 'small');
+      K.region(x, yy - rh / 2, w - 2, rh, { id: 'mx.smi' + i + '.' + k + '.r', tip: it.tip });
+      x += w;
+    });
   });
 }
 

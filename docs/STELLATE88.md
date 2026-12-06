@@ -1339,6 +1339,9 @@ by, the remix tools are there too."*
 - `track.eq = {on, low, lowF, mid, midF, midQ, high, highF}`, every value 0..127 like the perform controls. Gains: 64 is
   0 dB, 0 is -15 dB, 127 is +15 dB. LOW is a shelf (lowF 20..500 Hz, log), MID a bell (midF 200 Hz..8 kHz, log; midQ
   0.3..6), HIGH a shelf (highF 1.5..16 kHz, log). Defaults: on, gains 64, lowF 100 Hz, midF 1 kHz, midQ 1, highF 8 kHz.
+  LOW CUT (`cut`, 17.3): a 12 dB/octave Butterworth high-pass before the shelves, 0 off, else on the LOW shelf's scale
+  (20..500 Hz); missing is off, so every song before it sounds as it did. On the strip (HI-RES's LC, LO-RES's LOW CUT) as
+  a bar; not a lane.
   Missing `eq` means flat; flat is bit-transparent (bypassed), so the golden renders don't move.
 - ZDF/TPT biquads (Simper's SVF-based shelves and bell), per sample smoothed like the other ramps, after the inserts and
   before level/pan and the trim's analysis.
@@ -1443,9 +1446,15 @@ What the band decides, per genre and member:
   CHOPPER on breakbeat drums.
 - **Filter and envelopes.** The genre's `tone` steps close the patch's filter (8 a step); a drift/ambient genre's keys
   and pads come in slowly (attack at least 300 ms) and ring (release at least 1.5 s); a choir's release at least 700 ms.
-- **EQ** (14.1, the web desk's channel strips): a bass +1.5 dB at 100 Hz and -1.5 dB high; pads and drones -5 dB below
-  120 Hz, comping keys -3; a lead -2 dB low and +3 dB of presence at 3 kHz; a solo singer +2.5 dB at 2.6 kHz; a heavily
-  driven guitar scooped -4 dB at 640 Hz; a dark genre (dub, trip hop, lo-fi) -2 dB high on keys and lead.
+- **EQ** (14.1): each strip starts from the genre's lean (16.1's `eq`, B.eqProfile): the owners of the low end
+  (the kick, the bass) their weight on the low shelf, the keys and pads their low end cleared under 150 Hz, the lead's
+  and the voice's presence on the bell, air or darkness on the high shelf by role, a heavily driven guitar scooped -4
+  dB at 640 Hz. SMART MIX then works from each track's notes and sound (17.3). (It was one EQ a role in every genre:
+  every bass +1.5 dB at 100 Hz and -1.5 dB high, every keys -3 dB under 120 Hz.)
+- **Dynamics** (16.1's `dyn`, B.dynTrack): the drums' parallel COMPRESSOR (its MIX) where the genre wants weight and
+  TRANSIENT where it wants attack (a full profile's own drums, else the eq-only profile's); a COMPRESSOR on the bass,
+  the voice, the lead where the genre says; pads and keys nothing; two inserts at most a member besides a kit's colour.
+  CRUSHER, the gates and the chopper stay the character genres' (the colour rows, trance and acid, breakbeat).
 - **Modulation** (routes by name, section 15): the colour's VIB (5.5 Hz, 8 to 16 cents, arriving after 350 ms), TREM
   (the voice's volume, synced, usually 1/8), WOB (the cutoff, synced 4 BARS .. 1/4); winds (sax, flute, trumpet,
   clarinet, oboe ...) a late vibrato of their own; a drifting genre's pads a slow free LFO on the cutoff and on the
@@ -1456,7 +1465,8 @@ What the band decides, per genre and member:
   choir 22).
 - **Master** (song.mix): glue from the genre's glue (2 ambient .. 6 rock: 28 .. 64), tape by family (soul, boom bap,
   lo-fi, dub worn 45-60, jazz warm 25, dance 20). (The arbiter's amount went in round 12; a dance bass now leaves the
-  sub under 70 Hz to the kick with its strip EQ, -3 dB, section 20.3.)
+  sub under 70 Hz to the kick with its strip EQ, -3 dB, section 20.3: now the HOUSE and 80S POP profiles' eq lean,
+  `low.bass` -3 at 70 Hz, the one rule for a bass's low end with SMART MIX's under-60 owner, 17.3.)
 
 Deterministic: the rules read only the genre and the member (no dice). tools/test_band.js checks every built song.
 
@@ -1486,6 +1496,24 @@ shoegaze wall rather than an upright and strings.
 The drums' COMPRESSOR (parallel, its mix the profile's `parallel`) and TRANSIENT (`punch`) are used by name when the
 engine has them (model.js M.INSERT_TYPES); without them a light DRIVE (a quarter of the parallel amount, at 60% of its
 mix) stands in for the glue, and there is no punch.
+
+Each profile also has its EQ lean and its dynamics (17.3), and six profiles have only those (`eqOnly`: B.mixProfile
+passes them by, B.eqProfile finds them, B.smartProfile hands both to SMART MIX):
+
+```
+eq:  { lowOwner: 'kick'|'bass' (who has the bottom under 60 Hz), low: {drums, bass} dB at lowHz: {drums, bass} Hz,
+       air: {drums, bass, keys, pad, lead, voice} dB (the high shelf, 8 kHz; the voice's and the drums' 10 kHz, airHz),
+       presence: {lead, voice} dB (the bell at 2.5 kHz, the voice's 3 kHz), clear: {keys, pad} dB at most under 150 Hz,
+       scale: how far SMART MIX's own moves go (1) }
+dyn: { comp: {bass, voice, lead}: BUILD puts a COMPRESSOR there, add: {...}: SMART MIX may add one where a part swings,
+       squeeze: {role: x} more or less of it, ring: {drums: n} TRANSIENT's sustain, drums: {parallel, punch} (eq-only) }
+```
+
+POST-ROCK: the kick owns the bottom, the drums +2.5 dB at 70 Hz and +2 dB of air (huge). DUB (eq-only): the bass owns
+it, +3 dB at 80 Hz, everything else darker (-2 to -3 dB high), the drums dry and unsquashed. HOUSE (eq-only, the dance
+genres): the kick owns it with a parallel COMPRESSOR and TRANSIENT, the hats bright (+3 dB at 10 kHz). JAZZ: natural,
+SMART MIX at half strength, nothing added but a singer's gentle compressor. CHANT (eq-only): the voices with air (+3 dB at
+10 kHz), gently compressed. ROCK, SOUL and DEFAULT (eq-only) the rest; 80S POP, HIP-HOP, SHOEGAZE, AMBIENT their own.
 
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
@@ -1600,6 +1628,99 @@ and instant (no rendering when it runs). It is calibrated offline against a corp
   (tests/fixtures) is levelled by the leveller's rule on its rendered loudness, then given to SMART MIX. It moves no
   fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
   DRUM at 3.0.
+
+### 17.3 SMART MIX's EQ and inserts (2026-12-06, branch s88-smarteq)
+
+Paul: *"The demo song -- all the EQs are the same. The smart mix function does nothing with the EQ."* Then: *"none of
+the tracks seem to have meaningful inserts"*. SMART MIX now sets the strip EQ and the dynamics inserts too, from the
+same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two change apart). Still never a render.
+
+- **The spectrum.** Each track's power in nine octave bands (32 Hz .. 16 kHz, edges a quarter tone between B and C so
+  no note's fundamental sits on one), and the same K-weighted, from its notes as the sections play them (each note's
+  energy, as the loudness has it) and its sound: each carrier's harmonics by kind (a saw's n^-2, a pulse by its width, a
+  triangle's odd n^-4, FM by its index, PD and a TABLE frame by the DFT of their own cycle, PLUCK by its damping, VOICE
+  through the formants of its voice type with its singers' intervals, a drum model's parts: a kick's body and click, a
+  snare's heads and noise, the hats' metal), a SAMPLE by its own spectrum in third octaves (`Sample::spec3`, worked out
+  once when the library loads, from its loudest 400 ms) moved with the pitch it plays at; the voice filter's own curve
+  (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
+  harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
+  kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
+- **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
+  30 dB of the render's loudest, each floored 40 dB under it):
+
+| bands within 3 dB of the renders | model alone | fitted |
+|---|---|---|
+| the corpus's 1271 tracks | 42.7% (rms 8.9 dB; 31.25 Hz edges, a Hann FFT) | 74.4% (rms 5.1) |
+| the half of the corpus not fitted on (606 tracks) | | 74.6% (rms 5.1); centroid within a third of an octave: 79% |
+| by band, that half: 32 Hz / 63 / 125 / 250 / 500 / 1K / 2K / 4K / 8K | | 70 / 77 / 77 / 82 / 85 / 75 / 66 / 62 / 56% (rms 6.7 / 4.6 / 3.9 / 3.5 / 3.0 / 3.9 / 6.0 / 7.7 / 8.9 dB) |
+| SAMPLE (446 tracks) | 47% (its RMS frequency as a slope) | 80% (its own third octaves) |
+| a sampled kit (219) | 45% | 81% |
+| VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
+| OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
+| the demo songs, 30 s each (s88smarteq, after the budget) | | 63% (264 bands) |
+| a fresh corpus after the budget's merge (its trimmed library; not fitted on at all: 1246 tracks) | | 72.6% (rms 5.2); centroid 77%; by band 68 / 73 / 77 / 84 / 79 / 72 / 65 / 61 / 53% |
+| refitted after the DAC's merge (a fresh corpus, 1246 tracks; the half not fitted on, 595) | | 72.5% (rms 5.1); not fitted on 72.7%; centroid 77%; by band 65 / 74 / 77 / 82 / 80 / 70 / 66 / 62 / 55% |
+
+  The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
+  window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
+  (every C sat 3 Hz over 62.5 Hz). Weakest: PLUCK, FM, a SINE's lone partial at a band's edge, and the 32 Hz band
+  (the notes' edges put more there than the model's floor).
+- **The low end.** One or two parts own it: the kick (the kit with the most under 125 Hz) and the bass (none of them:
+  the part that goes lowest). Which has the bottom under 60 Hz is the genre's (`lowOwner`) or the louder there; the
+  other, where it reaches as low, gets -2..-4 dB on the low shelf at 60 Hz. Every other part gets a LOW CUT half an
+  octave under its lowest note (its lowest partial that counts; not under 50 Hz, where it takes nothing), and where it
+  still has low end beside the owners' (within 14 dB, while they play) -1.5..-5 dB on the low shelf at 150 Hz.
+- **Crowding.** A lesser part (keys, a pad, another) that plays with the lead or the voice and sits within 6 dB of it
+  in one of its loud bands (500 Hz .. 8 kHz), at their roles' places, is dipped on the bell there (an octave wide,
+  1.5..3 dB, less as they play together less).
+- **Presence and air.** The lead's and the voice's bell (2.5, 3 kHz) and every role's high shelf by the genre's lean,
+  less where the track is already bright against its role's median (SmartEqFit.h) and more where it is dull; nothing
+  where it has nothing up there.
+- **The build-up.** The mix's sum (each track at its place, as much as it plays, with the moves above) against the
+  corpus's median mix at 125-500 Hz: over by 1.5 dB, the one or two parts that make most of it (not the owners, the
+  voice, the drums) dipped there.
+- **Restraint and respect.** No band past 6 dB; under 1 dB is no move. A band already doing as much the same way is
+  left; one set the other way is kept and reported (`kept`). Every wish is worked out from the song as it came (the
+  spectra before the EQ, the places), so a second run asks for what the first made: it changes nothing.
+- **Loudness.** The EQ's change on each track is its gain on the track's K-weighted spectrum (it was a quarter of the
+  three gains), and SMART MIX estimates the song again with its EQ and inserts before it sets the levels.
+- **The dynamics.** A COMPRESSOR that is there: its threshold where it takes a role's few dB (drums and bass 4, voice
+  and lead 3, keys 2.5, pad 1.5, parallel 9; more for a part that swings) off the loud beats it hears (the 90th
+  percentile, its detector's half peak, half mean square), its ratio by role (parallel 8:1), its attack by role and the
+  notes' own attack (a kit's hits through), its release from the notes' spacing. TRANSIENT: its attack from the genre's
+  punch, its sustain shorter on a busy kit and longer where the genre wants ring (post-rock), its speed with the tempo.
+  A COMPRESSOR added where a part swings (its level 9..12 dB by role, or its velocities 45 apart) and the genre allows
+  (`dyn.add`; none given: the bass, the voice, the lead). Never a DRIVE, a CRUSHER, a gate.
+- **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
+  `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
+  reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
+- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
+  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
+  estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
+  track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
+  are kept between them. STAR PATH (14 tracks, before the budget took it out) was 26 ms with three full estimates.
+- **Loudness, recalibrated:** BUILD now puts COMPRESSORs on basses and voices, and the model had them 3.6 LU too loud
+  (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
+  (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
+  producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
+  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%. A fresh corpus after the budget's
+  merge (its trimmed library, not fitted on): 92.0% of 1246 tracks (rms 1.18), the masters 96.1%. Refitted after the DAC's merge (the
+  converter, ROOM gone, pad mutes; `s88smartcal --write`, `--write-eq`, `--write` on a fresh corpus): 95.3% of 1246
+  tracks within 2 LU (rms 1.09; 95.0% on the half not fitted on), the masters 97.9% (rms 0.86).
+  `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
+- **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
+  its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
+  (choir.json: 5 dB over the median mix) is reported and not dipped.
+- **The demos** (by hand, not committed: s88-budget re-authors them; the eight-track demos after its merge): RIVER:
+  its DRUMS' COMPRESSOR and TRANSIENT, the BASS's, SINGER's and CHOIR's compressors set from their levels (4 dB off the
+  drums and the bass at 4:1, 3 off the voices at 2:1, releases from the notes' spacing); KEYS, PAD, TEXTURE, LEAD,
+  SINGER, CHOIR a LOW CUT under their lowest notes; TEXTURE dipped under the LEAD, the LEAD under the SINGER; the
+  voices' presence and air; PAD's own +1.4 dB of air kept. ACID JAM: the kick owns under 60 Hz with the 808 SUB; the
+  303 and the SCREAM cleared under 150 Hz for the SUB; the STAB dipped under the SCREAM. EUCLID: the KICK track (not the
+  WORLD kit) owns the bottom with BASS 3/8, the bass -2.5 dB under 60 Hz, the other kits cleared under 150 Hz. CHOIR:
+  the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and each mix's octave
+  balance within 1.5 dB of before.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
@@ -1897,6 +2018,136 @@ in the composer's production rules for any dance genre's bass (ACID HOUSE BAND) 
 TRANCE GATE's bass in tools/make_songs.js. BOSSA and CHANT + BEAT have no four-on-the-floor kick against a held bass,
 and are left as they are.
 
+
+## 21. The singing voice (2026-12-06)
+
+(The synthesis, branch s88-sing, writes the rest of this section. 21.x is the words side, branch s88-words; the two meet
+at the phoneme stream, `src/stellate88/PhonemeStream.h`.)
+
+### 21.x Words
+
+Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
+a track's lyric string is no longer the source.
+
+**On a note** (song JSON: `note.w`, `note.ph`, `note.cl`):
+
+| `w` | sings |
+|---|---|
+| `love` | a whole word (all its syllables on this note: "fire" is F AY1 ER0 on one note) |
+| `hal-` | a syllable whose word goes on in the next sung note: `hal-` `le-` `lu-` `jah` is one word, looked up as *hallelujah* |
+| `-` | a melisma: the vowel before carried on (legato, a new pitch, no new onset) |
+| `_` | a breath: the singer rests on this note (a legato line is let go) |
+| nothing | as `-` (the first such note of a line sings *ah*) |
+
+`ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
+before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
+syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
+notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
+once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
+
+**Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
+word an onset, from `track.word`, the patterns in the order the song first plays them: the sections, then the rest).
+The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
+clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
+old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
+a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+syllables in turn, or a lyric with no notes to go on, or *ah*.
+
+**Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
+- *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
+  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
+  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
+  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
+  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
+  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
+  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
+  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
+  song says otherwise.
+- *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
+  rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
+  -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Such a word is marked *unknown* on the screen.
+- *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
+  h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
+  from a short lexicon, else the penult when it is heavy, else the antepenult.
+- *Japanese:* kana (hiragana, katakana, the small ya yu yo, the long mark, the small tsu) or romaji, a **mora a
+  syllable**: a long vowel is its own mora (a melisma), the moraic n its own (M before p b m, NG before k g), a doubled
+  consonant closes the mora before. R is tapped.
+
+**Syllables** by the **maximal onset** within English phonotactics (the onsets English allows: one consonant but NG;
+a stop or F with R or L; S with a stop, a nasal, L or W; S P R, S T R, S K R, S P L, S K W; a consonant with Y only
+before UW, UH or ER). A word's syllables spread over its notes, one a note; more syllables than notes: the last note
+sings the rest; more notes than syllables: the extra notes carry the vowel on. Typed text is split into a syllable a
+note the same way, the letters cut where the sounds are (`lis- ten`, `hal- le- lu- jah`, `lit- tle`); a hyphen typed
+inside a word forces the break.
+
+**Stress into music.** A stressed syllable's leading consonants are sung 15% longer and 25% stronger (an unstressed
+one's 15% shorter and 20% softer), and its vowel lands on the beat: the sequencer starts the note early by its
+consonants' length (at most 200 ms on a stressed syllable, 150 otherwise, a step at most), or by the note's own `cl`
+(its consonants stretched or squeezed to fit). The stream carries the stress on every event, so the synthesis can
+brighten it. A melisma takes the closing consonants of the syllable before it (they close the last note of the vowel).
+
+**The stream** (`PhonemeStream.h`, s88-sing's, adopted as it is): a note's events (`NotePhonemes`): the phoneme
+(ARPAbet, plus DX, RR, E, O, AX, Q, SIL), its stress, PE_SYLLABLE, PE_WORD, PE_WORD_END, PE_NUCLEUS (the sound the note
+holds, one a note), PE_MELISMA, PE_PHRASE (the first after a breath), its start in ms from the beat (onset consonants
+negative) and its length. The words side builds it from the notes when the song is read (`Word::stream`), and until the
+new synthesis lands also today's Klatt targets (`Word::segs`, Phonemes.cpp). WORDS keeps richer events of its own
+(`SungEvent`: onset, coda, the note) and `timeStream` places a line in time (the vowel exactly on the beat, the held
+vowel to the note's end less its closing consonants). Generated notes carry their source's syllable: a ratchet's
+repeats carry the vowel on, a mangle that rewrites a note keeps its syllable, an ARP's first note after its chord
+changes sings the chord's syllable and the rest carry the vowel on, a generator's notes carry the vowel on. A SUB's
+variants each carry their own words: a variant duplicated and retyped is a words-only variation, verse 1, 2 and 3 on
+the loops of one pattern.
+
+**The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
+opens from SOUND). VOICE keeps no lyric panel.
+- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
+  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
+  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
+  Text can be pasted.
+- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
+  syllable or its sounds (`note.word`).
+- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
+  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
+  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
+  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
+  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
+  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
+  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
+- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
+  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
+  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
+  tap on a note types it; EDIT has LYRIC for the selection.
+- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
+  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
+  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
+  `track.lyric` is gone.
+
+![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
+![LYRIC typing on nine notes](words/words-lyric.png)
+![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
+![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
+![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+
+**The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
+Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
+variants (the same notes, verses 1 to 3), the alto, tenor and bass singing the soprano's words, the organ's own SUB
+silent in the first verse.
+
+**Proof.** `s88words` (ctest): the dictionary (its size, words with several pronunciations, the song's own, its first
+and last entries), the NRL rules and the stress guess on words it lacks, the maximal onset on tricky words, the letters
+split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
+kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
+VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
+(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
+syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
+selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+WebAssembly build). Shots: tools/words_shots.s88 on the native app.
+
+**Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a
+word that runs over the end of a pattern; timing a note's phonemes beyond its consonants' lead (the stream has room).
 
 ## 22. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)
 
