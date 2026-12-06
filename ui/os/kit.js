@@ -74,6 +74,20 @@ K.overlapCheck = () => {
 K.destHook = null;
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
+// the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
+// control drawn in a panel (after it, before the next) stays inside it: a row of buttons that runs past its panel's
+// edge is found here. K.boundsCheck() returns them, as "id: why".
+K.bounds = new Set();
+K.boundsCheck = () => {
+  const E = 1, acts = h => h.down || h.click || h.wheel || h.hwheel || h.dbl || h.move || h.choose;
+  for (const h of K.hits) if (acts(h) && (h.x < -E || h.y < -E || h.x + h.w > G.W + E || h.y + h.h > G.H + E)) K.bounds.add(h.id + ': off the screen (' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')');
+  K.panels.forEach((p, i) => { if (p.stop) return;
+    const end = i + 1 < K.panels.length ? K.panels[i + 1].at : K.hits.length;
+    for (let j = p.at; j < end; ++j) { const h = K.hits[j]; if (!acts(h) || h.layer !== p.layer || h.modal || h.float) continue;
+      if (h.x < p.x - E || h.y < p.y - E || h.x + h.w > p.x + p.w + E || h.y + h.h > p.y + p.h + E) K.bounds.add(h.id + ': past its panel ' + p.title + ' (' + Math.round(h.x + h.w) + ' > ' + Math.round(p.x + p.w) + ')'); }
+  });
+  return K.bounds;
+};
 K.over = (x, y, w, h) => K.mouse.x >= x && K.mouse.x < x + w && K.mouse.y >= y && K.mouse.y < y + h;
 K.isHover = id => K.hover && K.hover.id === id;
 K.isDrag = id => K.drag && K.drag.h.id === id;
@@ -168,7 +182,9 @@ K.grid = (x, y, w, h, cols, rows, gap = 4) => {
 K.flow = (x, y, gap = 4) => { const f = { x, y, gap, take: w => { const at = f.x; f.x += w + gap; return at; } }; return f; };
 
 // ======================================================================= chrome pieces
+K.panels = []; // this frame's panels, in order, with where their regions start (K.boundsCheck)
 K.panel = (x, y, w, h, title, o = {}) => {
+  K.panels.push({ x, y, w, h, title: String(title || ''), at: K.hits.length, layer });
   G.fill(x + 3, y + 3, w, h, 'black'); G.alpha(1);
   G.bevel(x, y, w, h, true, o.face || 'face');
   G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');

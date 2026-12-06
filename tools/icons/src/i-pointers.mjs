@@ -20,6 +20,9 @@ export const pointers = {
       return P.outline().rect(6, 4, 1, 6, '#').rect(9, 2, 1, 8, '#').rect(12, 4, 1, 6, '#'); } },
   grabbing: { is: 'a closed hand: panning', w: 20, h: 18, hot: [9, 9],
     draw: P => { P.rect(4, 5, 11, 2, 's').rect(3, 6, 13, 8, 's').rect(5, 14, 9, 2, 's').outline(); for (const x of [6, 9, 12]) P.rect(x, 5, 1, 3, '#'); return P.rect(4, 8, 11, 1, 'S'); } },
+  grabcopy: { is: 'a closed hand with a green plus: dragging a copy', w: 24, h: 20, hot: [9, 9],
+    draw: P => { P.rect(4, 5, 11, 2, 's').rect(3, 6, 13, 8, 's').rect(5, 14, 9, 2, 's').outline(); for (const x of [6, 9, 12]) P.rect(x, 5, 1, 3, '#'); P.rect(4, 8, 11, 1, 'S');
+      return P.rect(18, 10, 2, 8, 'g').rect(15, 13, 8, 2, 'g').rect(17, 9, 4, 1, '#').rect(17, 18, 4, 1, '#').rect(14, 12, 1, 4, '#').rect(23, 12, 1, 4, '#').rect(15, 12, 2, 1, '#').rect(21, 12, 2, 1, '#').rect(15, 15, 2, 1, '#').rect(21, 15, 2, 1, '#').rect(17, 10, 1, 2, '#').rect(20, 10, 1, 2, '#').rect(17, 16, 1, 2, '#').rect(20, 16, 1, 2, '#'); } },
   ns: { is: 'up and down arrows: drag up and down', w: 18, h: 18, hot: [9, 9], draw: P => twoWay(P, true) },
   ew: { is: 'left and right arrows: drag across', w: 18, h: 18, hot: [9, 9], draw: P => twoWay(P, false) },
   beam: { is: 'the text beam: type here', w: 9, h: 18, hot: [4, 8],

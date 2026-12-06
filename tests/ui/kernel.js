@@ -580,5 +580,45 @@ module.exports = (H, assert) => {
     await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
     assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
   };
+  T['inserts: remove (trash, Delete, right-click), drag to another strip to move (alt: copy), a full strip refuses; lanes and routes follow'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 2; V.selectTrack(a); H.page('mix');
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'FILTER' }); C.exec('insert.add', { t: a, type: 'TRANCE GATE' });
+    // a lane on insert 2 of a, a route on insert 2
+    const pa = () => M.song.tracks[a].patterns[M.song.tracks[a].cur];
+    C.exec('lane.automate', { dst: 'INSERT 2 P1', t: a }); C.exec('mod.modulate', { dst: 'INSERT 2 MIX', t: a }); V.selectTrack(a); H.page('mix');
+    // within the track: reorder; the references renumber
+    C.exec('insert.move', { t: a, slot: 1, to: 0 }); assert.strictEqual(I(a)[0].type, 'TRANCE GATE'); assert(pa().lanes.some(l => l.dst === 'INSERT 1 P1'), 'the lane follows: INSERT 1 P1');
+    assert(M.song.tracks[a].patch.mod.some(m => m.dst === 'INSERT 1 MIX'), 'the route follows'); V.undo(); assert(pa().lanes.some(l => l.dst === 'INSERT 2 P1'), 'undo: back');
+    // drag the TRANCE GATE onto b's strip: moved, its route with it, its lane gone (said)
+    H.frames(1); const sa = H.hit('mx.ins' + a + '.1'), sb = H.hit('mx.ins' + b + '.0'); H.wait(500);
+    H.drag(...H.center(sa), ...H.center(sb)); assert.strictEqual(I(a).length, 1); assert.strictEqual(I(b)[0].type, 'TRANCE GATE', 'moved to the other strip');
+    assert(!pa().lanes.some(l => /^INSERT 2/.test(l.dst)), 'its lane removed'); assert(M.song.tracks[b].patch.mod.some(m => m.dst === 'INSERT 1 MIX'), 'its route went with it'); assert(/lane/.test(K.toast.text), 'said: ' + K.toast.text);
+    V.undo(); assert.strictEqual(I(a).length, 2, 'one undo'); assert.strictEqual(I(b).length, 0);
+    // alt-drag: a copy
+    H.frames(1); H.wait(500); const s0 = H.hit('mx.ins' + a + '.0'), t0 = H.hit('mx.ins' + b + '.0'); H.drag(...H.center(s0), ...H.center(t0), 6, { altKey: true });
+    assert.strictEqual(I(a).length, 2); assert.strictEqual(I(b)[0].type, 'FILTER', 'a copy'); V.undo();
+    // a full strip refuses
+    for (const ty of ['FILTER', 'DRIVE', 'CRUSHER']) C.exec('insert.add', { t: b, type: ty }); assert.strictEqual(C.exec('insert.move', { t: a, slot: 0, toT: b }), false, 'three already: no');
+    H.frames(1); H.wait(500); H.drag(...H.center(H.hit('mx.ins' + a + '.0')), ...H.center(H.hit('mx.ins' + b + '.0'))); assert(/three inserts already/.test(K.toast.text), 'said why'); assert.strictEqual(I(a).length, 2);
+    // the right-click menu, the trash, Delete
+    const sl = H.hit('mx.ins' + a + '.0'); H.wait(500); H.down(...H.center(sl), { button: 2 }); H.up(...H.center(sl), { button: 2 }); H.frames(1); assert(K.menu && K.menu.id === 'mx.insmenu', 'its menu'); K.menu = null;
+    C.exec('mix.slot', { t: a, slot: 0 }); H.frames(1); H.clickId('mx.irm' + a + '.0'); assert.strictEqual(I(a).length, 1, 'the trash');
+    C.exec('mix.slot', { t: a, slot: 0 }); H.key('Delete'); assert.strictEqual(I(a).length, 0, 'Delete');
+  };
+  T['bounds: every menu and pop-up with its most items stays on the screen, every control inside its panel (insert TYPE, send TYPE, mangles, lanes, destinations, presets)'] = async () => {
+    const bad = [], check = what => { H.frames(1); K.bounds.clear(); K.boundsCheck().forEach(x => bad.push(what + ': ' + x)); const items = K.hits.filter(h => h.menuItem != null);
+      if (K.menu) { assert(items.length >= 1, what + ': items'); for (const it of items) if (it.x < 0 || it.y < 0 || it.x + it.w > 1024 || it.y + it.h > 640) bad.push(what + ': item ' + it.id + ' off the screen'); }
+      K.menu = null; };
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t);
+    if (!V.inserts(V.tr()).length) C.exec('insert.add', { t, type: 'TRANCE GATE' }); U.mix.slot = 0; H.page('mix'); check('MIX');
+    H.clickId('mx.itype'); check('insert TYPE'); H.clickId('fx.type0'); check('send TYPE'); H.clickId('mx.ipre'); check('insert presets');
+    H.page('notes'); H.clickId('mg.add'); check('mangles');
+    U.roll.lane = -1; H.page('notes'); H.clickId('lane.add'); H.frames(1); const g = K.hits.filter(h => h.menuItem != null); H.click(...H.center(g[0])); check('lane picker: OP A');
+    H.page('sound'); H.clickId('snd.preset'); check('sound presets'); H.clickId('op0.kind'); check('operator kinds');
+    C.exec('mod.modulate', { dst: 'OP A LEVEL', t }); H.page('mod'); const dp = K.hits.find(h => /^md\.dst\d/.test(h.id)); if (dp) { H.click(...H.center(dp)); check('route destination'); } V.undo();
+    for (const p of VIEWS()) { H.page(p.key); check(p.key); }
+    assert.deepStrictEqual(bad, [], 'off the screen or past their panel');
+  };
   return T;
 };

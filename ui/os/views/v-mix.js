@@ -46,14 +46,62 @@ const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, 
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
 const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
 
+// lanes and routes that address an insert by its place ('INSERT 2 P3'): when inserts move, they follow (a new
+// number), and those of an insert that leaves the track go: its routes with it to the other track, its lanes away
+const INS_RE = /^INSERT (\d) (P\d|MIX)$/;
+function remapRefs(s, t, map) {
+  const ops = [], tr = s.tracks[t], gone = { lanes: 0, routes: [] };
+  tr.patterns.forEach((p, pi) => { let ch = false; const l2 = [];
+    (p.lanes || []).forEach(l => { const m = INS_RE.exec(l.dst || ''); if (!m) { l2.push(l); return; } const nn = map(+m[1]); if (!nn) { ch = true; gone.lanes++; return; } if (nn !== +m[1]) { ch = true; l2.push(Object.assign({}, l, { dst: 'INSERT ' + nn + ' ' + m[2] })); } else l2.push(l); });
+    if (ch) ops.push(O.set(['tracks', t, 'patterns', pi, 'lanes'], l2)); });
+  const pp = tr.mode === 3 ? (tr.kit || []).map((k, i) => ['kit', i]) : [['patch']];
+  for (const path of pp) { const P = O.get(tr, path); if (!P || !Array.isArray(P.mod)) continue; let ch = false;
+    const mod2 = P.mod.map(r => { const m = INS_RE.exec(typeof r.dst === 'string' ? r.dst : ''); if (!m) return r; const nn = map(+m[1]); if (nn === +m[1]) return r; ch = true; if (!nn) { gone.routes.push(Object.assign({}, r, { part: m[2] })); return { src: 0, dst: 'OFF', amt: 0 }; } return Object.assign({}, r, { dst: 'INSERT ' + nn + ' ' + m[2] }); });
+    if (ch) ops.push(O.set(['tracks', t].concat(path, 'mod'), mod2)); }
+  return { ops, gone };
+}
+// routes that came with an insert, into the other track's sound (its free route slots), addressing it where it lands
+function carryRoutes(s, t, n, routes) {
+  if (!routes.length) return { ops: [], n: 0 };
+  const tr = s.tracks[t], path = tr.mode === 3 ? ['kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['patch'], P = O.get(tr, path); if (!P) return { ops: [], n: 0 };
+  const mod = (P.mod || []).slice(); let moved = 0;
+  for (const r of routes) { let k = mod.findIndex(m => !m || ((m.dst === 'OFF' || m.dst === 0 || !m.dst) && !m.src)); if (k < 0 && mod.length < (M.MAX_ROUTES || 16)) k = mod.length; if (k < 0) break; const x = Object.assign({}, r, { dst: 'INSERT ' + n + ' ' + r.part }); delete x.part; mod[k] = x; moved++; }
+  return { ops: moved ? [O.set(['tracks', t].concat(path, 'mod'), mod)] : [], n: moved };
+}
+const saidGone = (g, where) => (g.lanes ? g.lanes + ' lane' + (g.lanes > 1 ? 's' : '') + ' on it removed' : '') + (g.lanes && g.routes ? '; ' : '') + (g.routes ? g.routes.length + ' route' + (g.routes.length > 1 ? 's' : '') + ' ' + where : '');
+const full = (c, t) => V.inserts(c.s.tracks[t]).length >= 3;
+// an insert from one track (or slot) to another: moved (or copied); the references follow
+function moveInsert(c, a, copy) {
+  const from = a.t, to = a.toT != null ? a.toT : a.t, src = V.inserts(c.s.tracks[from]), x = Object.assign({}, src[a.slot]);
+  if (to === from && !copy) { // within the track: the order, and every reference renumbered
+    const order = src.map((_, i) => i); const [mv] = order.splice(a.slot, 1); order.splice(a.to, 0, mv);
+    U.mix.slot = a.to; return V.insertOps(from, l => order.map(i => l[i])).concat(remapRefs(c.s, from, n => order.indexOf(n - 1) + 1).ops);
+  }
+  const at = clamp(a.to != null ? a.to : V.inserts(c.s.tracks[to]).length, 0, V.inserts(c.s.tracks[to]).length);
+  let ops = [], msg = '';
+  if (!copy) { const r = remapRefs(c.s, from, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); ops = ops.concat(V.insertOps(from, l => l.filter((_, i) => i !== a.slot)), r.ops);
+    const cr = carryRoutes(c.s, to, at + 1, r.gone.routes); ops = ops.concat(cr.ops); msg = saidGone({ lanes: r.gone.lanes, routes: r.gone.routes }, cr.n === r.gone.routes.length ? 'went with it' : '(' + cr.n + ' went with it)'); }
+  const rt = remapRefs(c.s, to, n => n > at ? n + 1 : n);
+  ops = ops.concat(V.insertOps(to, l => { l.splice(at, 0, x); return l; }), rt.ops);
+  V.selectTrack(to); U.mix.slot = at;
+  K.say((copy ? 'Copied ' : 'Moved ') + x.type + ' to ' + c.s.tracks[to].name + ', slot ' + (at + 1) + (msg ? ': ' + msg : ''));
+  return ops;
+}
 C.defs('mix', [
   { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? 'Insert ' + (a.slot + 1) + ' of ' + T(c, a).name + ': ' + (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') + '. Click to edit it; drag it to another slot to reorder' : 'An empty slot: click to add an insert'; },
     when: (c, a) => !!T(c, a), gen: withSlot, run: (c, a) => { V.selectTrack(a.t); U.mix.slot = a.slot; } },
   { id: 'insert.add', label: 'ADD AN INSERT', icon: 'plus', when: (c, a) => !!T(c, a) && V.inserts(T(c, a)).length < 3, tip: 'Add an insert after the others (three at most)', gen: (c, r) => ({ t: tg(c, r), type: D.INSERTS[1 + rnd(r, D.INSERTS.length - 1)] }),
     run: (c, a) => { const n = V.inserts(T(c, a)).length; V.selectTrack(a.t); U.mix.slot = n; return V.insertOps(a.t, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
-  { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', when: (c, a) => !!ins(c, a), tip: 'Remove this insert (undo brings it back)', gen: withSlot, run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)); } },
-  { id: 'insert.move', label: 'REORDER INSERTS', icon: 'hand', when: (c, a) => !!ins(c, a) && a.to >= 0 && a.to < V.inserts(T(c, a)).length && a.to !== a.slot, tip: 'Drag an insert to another slot: the order is the signal flow',
-    gen: (c, r) => { const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length > 1); if (!ts.length) return null; const t = ts[rnd(r, ts.length)], n = V.inserts(c.s.tracks[t]).length, slot = rnd(r, n); return { t, slot, to: (slot + 1 + rnd(r, n - 1)) % n }; }, run: (c, a) => { U.mix.slot = a.to; return V.insertOps(a.t, l => { const [x] = l.splice(a.slot, 1); l.splice(a.to, 0, x); return l; }); } },
+  { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => ({ t: U.track, slot: U.mix.slot }), when: (c, a) => !!ins(c, a), tip: 'Remove this insert; its lanes go too, its routes are freed (undo brings it all back)', gen: withSlot,
+    run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed: ' + msg); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
+  { id: 'insert.copy', label: 'COPY THE INSERT', icon: 'dup', when: (c, a) => !!ins(c, a) && !!c.s.tracks[a.toT != null ? a.toT : a.t] && !full(c, a.toT != null ? a.toT : a.t),
+    tip: (c, a) => 'A copy of this insert on ' + ((c.s.tracks[a.toT != null ? a.toT : a.t] || c.tr).name) + ' (alt-drag it there; undo takes it back)',
+    gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; }, run: (c, a) => moveInsert(c, a, true) },
+  { id: 'insert.move', label: 'MOVE THE INSERT', icon: 'hand', when: (c, a) => { if (!ins(c, a)) return false; const to = a.toT != null ? a.toT : a.t; if (!c.s.tracks[to]) return false; return to === a.t ? a.to >= 0 && a.to < V.inserts(T(c, a)).length && a.to !== a.slot : !full(c, to); },
+    tip: (c, a) => (a.toT != null && a.toT !== a.t ? 'Move this insert to ' + (c.s.tracks[a.toT] || c.tr).name + ': its routes go with it, its lanes are removed' : 'Drag an insert to another slot (the order is the signal flow) or onto another strip (alt: a copy)'),
+    gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const n = V.inserts(c.s.tracks[x.t]).length; if (r() < 0.5 && n > 1) return Object.assign(x, { to: (x.slot + 1 + rnd(r, n - 1)) % n }); const ts = c.s.tracks.map((t, i) => i).filter(i => i !== x.t && V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; },
+    run: (c, a) => moveInsert(c, a, false) },
+  { id: 'menu.insertSlot', label: 'THIS INSERT', icon: 'caret', tip: 'Right-click an insert: remove it, move it or copy it to another track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'insert.bypass', label: 'BYPASS', icon: 'power', on: (c, a) => { const x = ins(c, a); return !!x && x.on !== 0; }, when: (c, a) => !!ins(c, a), tip: 'On, or bypassed (heard dry)', gen: withSlot, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { on: x.on === 0 ? 1 : 0 })) },
   { id: 'insert.type', label: 'INSERT TYPE', short: 'TYPE', noIcon: 'a choice', when: (c, a) => !!ins(c, a), tip: 'The insert: before the level and the sends', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, D.INSERTS.length) }) : null; },
     run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(newInsert(D.INSERTS[a.value]), { steps: x.steps, mix: x.mix, on: x.on })) },
@@ -98,12 +146,14 @@ function draw(r) {
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { cmd: 'mix.flat' });
   K.button('mx.smart', r.x + r.w - 334, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'star', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
   readouts(r.x + 96, r.y + 4, r.w - 334 - 96 - 8);
-  const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 120, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
+  const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
   const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
   K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll left and right for more strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
   G.clip(c.x + 6, c.y - 1, areaW, sh + 2);
+  geo.x0 = c.x + 6; geo.first = first; geo.shown = shown; geo.y0 = c.y + 36; geo.n = n;
   for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, sh);
+  dragGhost();
   G.unclip();
   if (n > fit) { // more strips than room: a scroll column at the right of them
     const bx = c.x + 6 + shown * STRIP + 4, bw = STRIP - 10;
@@ -140,8 +190,11 @@ function strip(t, i, x, y, w, h) {
       G.fill(x + 2, sy, w - 4, 15, it.on === 0 ? 'g10' : COL[it.type] || 'g8'); G.frame(x + 2, sy, w - 4, 15, on ? 'white' : 'black');
       G.icon(it.type === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(it.type)) ? G.fxIcon(it.type) : 'link', x + 3, sy + 1, it.on === 0 ? 'g6' : 'ink');
       K.elide('mx.inl' + i + '.' + k, x + 16, sy + 8, w - 19, SHORT[it.type] || it.type, it.on === 0 ? 'g6' : 'ink', 'small');
-      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cmds: ['mix.slot', 'insert.move'], tip: C.tipOf('mix.slot', { t: i, slot: k }),
-        down: () => C.exec('mix.slot', { t: i, slot: k }), up: (mx, my, d) => { if (!d.moved) return; const to = clamp(Math.floor((my - yy) / 17), 0, list.length - 1); if (to !== k) C.exec('insert.move', { t: i, slot: k, to }); } });
+      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cursorDrag: 'grabbing', ownMenu: true, cmds: ['mix.slot', 'insert.move', 'insert.copy', 'menu.insertSlot'], tip: C.tipOf('mix.slot', { t: i, slot: k }) + '. Drag it onto another strip to move it there (alt: a copy); right-click for more',
+        down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; slotMenu(i, k, mx, my); return; } C.exec('mix.slot', { t: i, slot: k }); K.drag.ins = { t: i, slot: k }; },
+        move: () => { const d = K.drag; if (d && d.moved) d.h.cursorDrag = K.mouse.alt ? 'grabcopy' : 'grabbing'; },
+        up: (mx, my, d) => { if (!d.moved) return; const tg = dropAt(mx, my); if (!tg) return; dropInsert({ t: i, slot: k }, tg, K.mouse.alt); } });
+      if (sel && U.mix.slot === k) K.button('mx.irm' + i + '.' + k, x + w - 13, sy + 2, 10, 11, { cmd: 'insert.remove', args: { t: i, slot: k }, label: '', icon: 'del', iconSize: 12, flat: true, face: 'g12' });
     } else if (k === list.length) {
       const hv = K.isHover(id);
       G.fill(x + 2, sy, w - 4, 15, hv ? 'plus' : 'g11'); for (let q = 0; q < w - 4; q += 2) { G.fill(x + 2 + q, sy, 1, 1, 'g6'); G.fill(x + 2 + q, sy + 14, 1, 1, 'g6'); }
@@ -264,6 +317,38 @@ function smartPanel(x, y, w, h) {
   });
 }
 
+// where an insert dropped lands: a strip, and the slot under the pointer (or the end of its list)
+const geo = { x0: 0, first: 0, shown: 0, y0: 0, n: 0 };
+function dropAt(mx, my) {
+  const k = Math.floor((mx - geo.x0) / STRIP); if (k < 0 || k >= geo.shown) return null;
+  const t = geo.first + k; if (my < geo.y0 - 20 || my > geo.y0 + 3 * 17 + 20) return null;
+  return { t, slot: clamp(Math.floor((my - geo.y0) / 17), 0, 2) };
+}
+function dropInsert(from, tg, copy) {
+  const tr = M.song.tracks[tg.t], n = V.inserts(tr).length;
+  if (tg.t === from.t && !copy) { const to = clamp(tg.slot, 0, n - 1); if (to !== from.slot) C.exec('insert.move', { t: from.t, slot: from.slot, to }); return; }
+  if (n >= 3) { K.say(tr.name + ' has three inserts already: remove one there first'); return; }
+  C.exec(copy ? 'insert.copy' : 'insert.move', { t: from.t, slot: from.slot, toT: tg.t, to: Math.min(tg.slot, n) });
+}
+// while an insert is dragged: it follows the pointer, and where it would land is lit (red: that strip is full)
+function dragGhost() {
+  const d = K.drag; if (!d || !d.moved || !d.ins) return;
+  const it = V.inserts(M.song.tracks[d.ins.t])[d.ins.slot]; if (!it) return;
+  const tg = dropAt(K.mouse.x, K.mouse.y);
+  if (tg) { const k = tg.t - geo.first, n = V.inserts(M.song.tracks[tg.t]).length, same = tg.t === d.ins.t && !K.mouse.alt, ok = same || n < 3, slot = same ? clamp(tg.slot, 0, n - 1) : Math.min(tg.slot, n);
+    G.frame(geo.x0 + k * STRIP + 1, geo.y0 + slot * 17 - 1, STRIP - 5, 17, ok ? 'amber' : 'rec', 2); }
+  const gx = K.mouse.x - 20, gy = K.mouse.y - 7;
+  G.alpha(0.85); G.fill(gx, gy, 41, 15, COL[it.type] || 'g8'); G.alpha(1); G.frame(gx, gy, 41, 15, 'white');
+  K.elide('mx.ghost', gx + 3, gy + 8, 36, (K.mouse.alt ? '+ ' : '') + (SHORT[it.type] || it.type), 'ink', 'small');
+}
+// an insert's right-click menu: remove, move to a track, copy to a track
+function slotMenu(t, k, x, y) {
+  const tracks = (copy) => M.song.tracks.map((tr, i) => ({ cmd: copy ? 'insert.copy' : 'insert.move', args: { t, slot: k, toT: i }, label: tr.name, disabled: (i === t && !copy) || V.inserts(tr).length >= 3, hint: V.inserts(tr).length >= 3 ? 'FULL' : '' }));
+  const sub = (copy, mx, my) => { const items = tracks(copy).filter(it => !(it.args.toT === t && !copy)); K.openMenu('mx.instracks', mx, my, 170, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => { if (items[i] && !items[i].disabled) C.exec(items[i].cmd, items[i].args); }, null, copy ? 'insert.copy' : 'insert.move'); };
+  const items = [{ cmd: 'insert.remove', args: { t, slot: k } }, { label: 'MOVE TO…', icon: 'hand', tip: 'Move it to another track', act: () => sub(false, x + 20, y) }, { label: 'COPY TO…', icon: 'dup', tip: 'A copy on another track', act: () => sub(true, x + 20, y) }];
+  C.exec('menu.insertSlot', { open: () => K.openMenu('mx.insmenu', x, y, 170, items.map(it => it.cmd ? Object.assign(C.itemOpts(it.cmd, it.args), it) : it), -1, i => { const it = items[i]; if (it.cmd) C.exec(it.cmd, it.args); else if (it.act) it.act(); }, null, 'menu.insertSlot') });
+}
+
 function insert(t, x, y, w, h) {
   const ti = U.track, list = V.inserts(t), slot = U.mix.slot = clamp(U.mix.slot, 0, Math.max(0, list.length - 1)), it = list[slot], A = { t: ti, slot };
   const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + '/' + list.length + ' · ' + it.type : 'INSERTS', /* (the track: the strip lit above) */ { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
@@ -272,24 +357,24 @@ function insert(t, x, y, w, h) {
     K.button('mx.iadd', r.x, r.y + 26, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
     return;
   }
-  const f = K.flow(r.x, r.y, 4);
-  K.pick('mx.itype', f.take(150), r.y, 150, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n], icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), def: 0 }));
-  K.menuButton('mx.ipre', f.take(76), r.y, 76, 18, { cmd: 'menu.insertPreset', menuW: 200, items: () => { const pk = V.presetPicker({ for: 'insert', t: ti, slot }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'insert', t: ti, slot, name: p.name }, hint: p.rec.insert.type })) : [{ label: 'NONE YET', disabled: true }]; } });
-  K.button('mx.ion', f.take(22), r.y, 22, 18, { cmd: 'insert.bypass', args: A, label: '', col: 'play', ink: 'ink' });
-  K.button('mx.iup', f.take(22), r.y, 22, 18, { cmd: 'insert.move', args: Object.assign({ to: slot - 1 }, A), label: '', icon: 'left' });
-  K.button('mx.idn', f.take(22), r.y, 22, 18, { cmd: 'insert.move', args: Object.assign({ to: slot + 1 }, A), label: '', icon: 'right' });
-  K.button('mx.iadd', f.take(22), r.y, 22, 18, { cmd: 'insert.add', args: { t: ti, type: 'FILTER' }, label: '' });
-  K.button('mx.idel', f.take(22), r.y, 22, 18, { cmd: 'insert.remove', args: A, label: '' });
-  const mx0 = f.x;
-  K.slider('mx.imix', mx0, r.y, r.x + r.w - mx0, 18, ib('insert.mix', A, () => it.mix == null ? 100 : it.mix, { label: 'MIX', lw: 30, vw: 36, min: 0, max: 100, def: 100, fmt: K.pct }));
+  // one row that fits the panel: the TYPE takes what the six small buttons leave; MIX joins the settings below
+  const tw = Math.max(90, r.w - 6 * 20 - 6 * 3), f = K.flow(r.x, r.y, 3);
+  K.pick('mx.itype', f.take(tw), r.y, tw, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n], icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), def: 0 }));
+  K.menuButton('mx.ipre', f.take(20), r.y, 20, 18, { cmd: 'menu.insertPreset', label: '', menuW: 200, items: () => { const pk = V.presetPicker({ for: 'insert', t: ti, slot }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'insert', t: ti, slot, name: p.name }, hint: p.rec.insert.type })) : [{ label: 'NONE YET', disabled: true }]; } });
+  K.button('mx.ion', f.take(20), r.y, 20, 18, { cmd: 'insert.bypass', args: A, label: '', col: 'play', ink: 'ink' });
+  K.button('mx.iup', f.take(20), r.y, 20, 18, { cmd: 'insert.move', args: Object.assign({ to: slot - 1 }, A), label: '', icon: 'left' });
+  K.button('mx.idn', f.take(20), r.y, 20, 18, { cmd: 'insert.move', args: Object.assign({ to: slot + 1 }, A), label: '', icon: 'right' });
+  K.button('mx.iadd', f.take(20), r.y, 20, 18, { cmd: 'insert.add', args: { t: ti, type: 'FILTER' }, label: '' });
+  K.button('mx.idel', f.take(20), r.y, 20, 18, { cmd: 'insert.remove', args: A, label: '' });
   const def = D.insertDef(it.type), ps = def.params || [];
   if (!ps.length) { K.label('mx.inone', r.x, r.y + 34, r.w, 'This slot is OFF: choose a TYPE.', 'g3'); return; }
-  const g = K.grid(r.x, r.y + 26, r.w, 40, 2, 2, 12);
+  const rows = Math.ceil((ps.length + 1) / 2), g = K.grid(r.x, r.y + 22, r.w, rows * 19 - 3, 2, rows, 3);
+  { const cell = g(ps.length % 2, Math.floor(ps.length / 2)); K.slider('mx.imix', cell.x, cell.y, cell.w, 16, ib('insert.mix', A, () => it.mix == null ? 100 : it.mix, { label: 'MIX', lw: 76, vw: 30, min: 0, max: 100, def: 100, fmt: K.pct })); }
   ps.forEach((q, k) => { const cell = g(k % 2, Math.floor(k / 2)), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50, a = Object.assign({ k }, A);
     if (q.list) K.pick('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, () => clamp(get() | 0, 0, q.list.length - 1), { label: q.label, lw: 76, opts: q.list, def: q.def }));
     else K.slider('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, get, { label: q.label, lw: 76, vw: 30, min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, col: G.TRACK[U.track % 8] })); });
   if (it.type === 'TRANCE GATE') {
-    const sy = r.y + 72, sw = (r.w - 60) / 16, psn = V.playStep(U.track);
+    const sy = r.y + 22 + rows * 19 + 1, sw = (r.w - 60) / 16, psn = V.playStep(U.track);
     K.label('mx.gl', r.x, sy + 9, 56, 'GATE', 'ink', 'small');
     for (let k = 0; k < 16; ++k) K.button('mx.g' + k, r.x + 56 + k * sw, sy, sw - 2, 18, { cmd: 'insert.gate', args: Object.assign({ k }, A), label: '', col: psn != null && psn % 16 === k ? 'play' : G.TRACK[U.track % 8], ink: 'ink' });
   }
