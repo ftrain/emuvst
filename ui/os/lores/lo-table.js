@@ -64,9 +64,9 @@ function wave(r, p) {
     for (let k = 1; k < 8; ++k) G.fill(gx + Math.round(k * dw / 8), gy, 1, dh, 'wellLine');
     G.fill(gx, gy + Math.round(dh / 2), dw, 1, 'wellLine2');
     TL().wave(set.frames[T.frame], gx, gy + 4, dw, dh - 8, 'opTABLE', 2);
-    K.elide('lo.tb.fl', gx + 5, gy + 8, dw - 10, 'FRAME ' + (T.frame + 1) + ' OF ' + set.frames.length + (set.rom ? ', IN ROM: A DRAWING MAKES A COPY' : ''), 'wellText', 'small');
+    K.elide('lo.tb.fl', gx + 5, gy + 8, dw - 10, 'FRAME ' + (T.frame + 1) + ' OF ' + set.frames.length + (set.rom ? ' · ROM' : ''), 'wellText', 'small');
     const toV = my => clamp(1 - (my - gy - 4) / (dh - 8) * 2, -1, 1), toI = mx => clamp(Math.round((mx - gx) / dw * 255), 0, 255);
-    K.region(gx, gy, dw, dh, { id: 'lo.tb.draw', cursor: 'pencil', cmd: 'table.draw', args: { f: T.frame }, tip: 'Draw the frame with a finger',
+    K.region(gx, gy, dw, dh, { id: 'lo.tb.draw', cursor: 'pencil', cmd: 'table.draw', args: { f: T.frame }, tip: 'Draw the frame',
       down: (mx, my) => { const dd = K.drag, mg = 'drag:' + dd.t0, st = TL().editable(TL().curSet(), mg); dd.buf = Float32Array.from(st.frames[T.frame]); dd.last = [toI(mx), toV(my)]; TL().paint(dd.buf, dd.last[0], dd.last[1], dd.last[0], dd.last[1]); C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: mg }); },
       move: (mx, my) => { const dd = K.drag; if (!dd.buf) return; const i = toI(mx), v = toV(my); TL().paint(dd.buf, dd.last[0], dd.last[1], i, v); dd.last = [i, v]; C.exec('table.draw', { f: T.frame, data: D.frameToB64(dd.buf) }, { merge: 'drag:' + dd.t0 }); } });
   };
@@ -77,7 +77,7 @@ function wave(r, p) {
     K.label('lo.tb.hl', gx + 4, gy + 6, dw - 8, 'HARMONICS 1 TO 16', 'wellText', 'small');
     const at = (mx, my) => [clamp(Math.floor((mx - gx) / bw), 0, 15), clamp((gy + dh - 2 - my) / (dh - 4), 0, 1)];
     const set1 = (mx, my) => { const [k, a] = at(mx, my), h = (T.harm || Array(16).fill(0)).slice(); h[k] = Math.round(a * 100) / 100; C.exec('table.harmonics', { f: T.frame, hs: h }, { merge: K.drag ? 'drag:' + K.drag.t0 : null }); };
-    K.region(gx, gy, dw, dh, { id: 'lo.tb.harm', cursor: 'ns', cmd: 'table.harmonics', args: { f: T.frame }, tip: 'Draw the harmonics with a finger: the frame is built from them', down: set1, move: set1 });
+    K.region(gx, gy, dw, dh, { id: 'lo.tb.harm', cursor: 'ns', cmd: 'table.harmonics', args: { f: T.frame }, tip: 'Draw the harmonics', down: set1, move: set1 });
   };
   LO.form('lo.tb.wv', b, [
     { h: 60, draw },
@@ -95,7 +95,7 @@ function cubeView(r, p) {
   const { set, d, op, plays } = S, live = S.ok && plays ? TL().livePos(op, d) : [T.frame % d[0], 0, 0];
   const pic = (x, y, w, h) => {
     look(() => { if (T.view === 1) TL().waterfall(set, d, op, plays, live, x, y, w, h); else TL().cube(set, d, op, plays, live, x, y, w, h); });
-    K.region(x, y, w, h, { id: 'lo.tb.turn', cursor: 'rotate', cmd: 'table.turn', tip: T.view === 1 ? 'Every frame front to back, the waves in between' : 'Drag to turn the cube',
+    K.region(x, y, w, h, { id: 'lo.tb.turn', cursor: 'rotate', cmd: 'table.turn', tip: T.view === 1 ? 'All frames as a waterfall' : 'Drag to turn the cube',
       move: (mx, my, dx, dy) => { if (T.view !== 1) C.exec('table.turn', { yaw: dx * 0.02, pitch: dy * 0.02 }); } });
   };
   const rows = [
@@ -123,7 +123,7 @@ function morph(r, p) {
     rows.push({ head: 'A LEG TO A POINT INSIDE' });
     rows.push({ row: [B('morph.aimPoint', { x: 64, y: 64, z: 64 }, 'TO THE MIDDLE', 'bullseye'), B('morph.aimPoint', { x: 127, y: 127, z: 127 }, 'TO THE FAR CORNER', 'bullseye')] });
   } else rows.push({ text: 'FROM FRAME ' + ((m.from | 0) + 1), col: 'ink' });
-  rows.push({ head: m.stages.length ? 'THE LEGS' : 'NO LEGS YET: AIM, THEN TAP THE FRAMES IN ORDER' });
+  rows.push({ head: m.stages.length ? 'THE LEGS' : 'NO LEGS' });
   m.stages.forEach((st, k) => {
     const pt = TL().stagePoint(st, d), name = st.x != null ? 'X' + Math.round(st.x) + ' Y' + Math.round(st.y || 0) + ' Z' + Math.round(st.z || 0) : 'FRAME ' + ((st.to | 0) + 1);
     rows.push({ row: [{ label: (k + 1) + ' TO ' + name, w: '2fr' }, B('morph.sync', { k }, st.sync ? 'SYNC' : 'MS', 'metro', { col: 'amber', ink: 'ink' }), B('morph.delLeg', { k }, '', 'del', { w: 30 })] });
@@ -136,7 +136,7 @@ function morph(r, p) {
   LO.form('lo.tb.mo', b, rows.map(wide));
 }
 
-LO.add({ key: 'table', name: 'TABLE', icon: 'pTable', tab: 'more', hi: 'table', tip: 'TABLE: the wavetable sets, drawn with a finger, the cube, the automorph',
+LO.add({ key: 'table', name: 'TABLE', icon: 'pTable', tab: 'more', hi: 'table', tip: 'Wavetables, the cube and the automorph',
   covers: ['table.open', 'op.kind', 'op.select', 'table.back'],
   views: [{ key: 'frames', name: 'FRAMES', covers: ['table.set', 'table.new', 'table.copy', 'table.rename', 'table.delete', 'table.use', 'table.newCube', 'table.frame', 'table.aimAt', 'table.addFrame', 'table.dupFrame', 'table.delFrame', 'table.moveFrame', 'table.drawFrame', 'table.playFrom', 'table.morphTo'] },
     { key: 'wave', name: 'WAVE', covers: ['table.draw', 'table.tool', 'table.shape', 'table.frameOp', 'table.harmonics', 'lo.sheet'] },

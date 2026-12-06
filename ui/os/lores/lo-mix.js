@@ -25,7 +25,7 @@ function strip(r, p) {
     { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     perf(t, 'EQMID', 'EQ MID', eqOn ? col : 'g6'), perf(t, 'EQMIDF', 'MID FREQ', eqOn ? col : 'g6'), perf(t, 'EQHI', 'EQ HIGH', eqOn ? col : 'g6'),
     ...[0, 1, 2].map(k => perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k])),
-    { row: [{ pick: 'track.role', args: { t }, label: 'ROLE', opts: roles, w: '2fr' }, B('track.arbiter', { t }, 'ARBITER', null, { col: 'amber', ink: 'ink' })] },
+    { row: [{ pick: 'track.role', args: { t }, label: 'ROLE', opts: roles, w: '2fr' }, B('track.arbiter', { t }, 'ROOM', null, { col: 'amber', ink: 'ink' })] },
   ]);
 }
 LO.gets['track.role'] = a => Math.max(0, LO.opts['track.role']().indexOf((M.song.tracks[a.t] || {}).role || 'AUTO'));
@@ -51,7 +51,7 @@ function inserts(r, p) {
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
       else rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
-    if (it.type === 'TRANCE GATE') { rows.push({ head: 'THE GATE: SIXTEEN STEPS' }); const ps2 = V.playStep(t);
+    if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
   LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
@@ -86,7 +86,7 @@ function master(r, p) {
   const smart = S ? [B('mix.smartUndo', {}, 'UNDO SMART MIX', 'undo'), B('mix.smartClose', {}, 'KEEP IT', 'del')] : [B('mix.smart', {}, U.mix.busy ? 'MIXING…' : 'SMART MIX', U.mix.busy ? null : 'smartmix', { face: U.mix.busy ? 'amber' : 'plus', inkOff: 'white' }), B('mix.flat', {}, 'FLAT MIX', 'init')];
   LO.form('lo.mx.ms', b, [
     { row: smart },
-    { text: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ', A STAND-IN' : '') + '. UNDO TAKES THEM ALL BACK' : 'LUFS ' + f1(m && m.lufsS) + ' · TRUE PEAK ' + f1(m && m.truePeak) + ' DB' + (m && m.limiter ? ' · LIMITING ' + f1(m.limiter) : ''), col: 'g4' },
+    { text: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ', LEVELS ONLY' : '') + '' : 'LUFS ' + f1(m && m.lufsS) + ' · TRUE PEAK ' + f1(m && m.truePeak) + ' DB' + (m && m.limiter ? ' · LIMITING ' + f1(m.limiter) : ''), col: 'g4' },
     { bar: 'song.master', label: 'MASTER', col: 'g3' },
     ...[0, 1, 2].map(k => ({ bar: 'fx.ret', args: { k }, label: 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] })),
     { head: 'THE MXA-88' },

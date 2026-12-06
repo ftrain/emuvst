@@ -20,7 +20,7 @@ const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, labe
 
 C.defs('lores', [
   { id: 'lo.drv.tab', label: (c, a) => TNAME[a.tab | 0], noIcon: 'its name', on: (c, a) => tab() === a.tab, when: (c, a) => a.tab >= 0 && a.tab < 4,
-    tip: (c, a) => ['ARP: notes over the played one, a tick each', 'WAVE: the wave each tick', 'PULSE: the pulse width each tick', 'FILTER: the cutoff each tick'][a.tab | 0],
+    tip: (c, a) => ['Notes over the played one, a tick each', 'The wave, tick by tick', 'The pulse width, tick by tick', 'The cutoff, tick by tick'][a.tab | 0],
     gen: (c, r) => ({ tab: Math.floor(r() * 4) }), run: (c, a) => { U.drv.lo = a.tab; } },
 ]);
 // what LO-RES leaves to HI-RES, and the steps a finger takes first

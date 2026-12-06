@@ -9,8 +9,8 @@ const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok 
 
 D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
-D.OPTYPE_TIP = { OFF: 'Off: this operator is silent', OSC: 'Oscillator: the classic waves', FM: 'FM: a sine with self-feedback, the DX way', TABLE: 'Wavetable: a set of drawn waves, morphing',
-  PD: 'Phase distortion, the CZ way', PLUCK: 'Pluck: a plucked string (Karplus-Strong)', SAMPLE: 'Sample: one from the library', VOICE: 'Voice: the formant singer, a choir of 1 to 4', DRUM: 'Drum: an analog drum circuit' };
+D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
+  PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
 // an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
 D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', 'PULSE&TRI', 'PULSE&TRI&SAW'];
 D.WAVE_VALS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12];
@@ -33,8 +33,8 @@ D.ALGOS = pref('ALGOS', [
   { name: 'CHAIN AND CARRIER', mods: [[], [0], [1], []], out: [2, 3] },
   { name: 'LAYER', mods: [[], [], [], []], out: [0, 1, 2, 3] },
 ], v => v.length >= 12);
-D.ALGO_TIP = ['A into B into C into D: the deepest FM', 'A and B both into C, into D', 'Two FM pairs: A>B and C>D', 'A>B>C heard, and D alone', 'A modulates B, C and D', 'A>B, with C and D alone', 'A>B and C, both into D',
-  'Ring: B rings A, D rings C', 'Feedback loop: D feeds A, A>B>C>D', 'Three to one: A, B and C into D', 'Chain and carrier: A>B>C heard, D heard', 'Layer: all four heard, no modulation'];
+D.ALGO_TIP = ['A>B>C>D', 'A and B into C, into D', 'A>B and C>D', 'A>B>C, and D alone', 'A into B, C and D', 'A>B, with C and D alone', 'A>B and C, both into D',
+  'B rings A, D rings C', 'D feeds A, A>B>C>D', 'A, B and C into D', 'A>B>C, and D', 'A, B, C and D, no modulation'];
 D.TMODES = ['POLY', 'MONO', 'MONO', 'DRUMS']; // mode 2 (LEGATO) is shown as MONO
 D.MODE_ICON = { 0: 'mPOLY', 1: 'mMONO', 2: 'mMONO', 3: 'mDRUMS' };
 D.MODE_NAME = m => m === 3 ? 'DRUMS' : m === 0 ? 'POLY' : 'MONO';
@@ -60,14 +60,15 @@ D.RATE_SYNC = M.RATE_SYNC || ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', 
 D.names = list => (list || []).map(x => x == null ? '' : typeof x === 'object' ? String(x.name || x.label || x.id || '') : String(x));
 // help sentences in sentence case (the engine's tables write them in capitals): labels are CAPS, help is a sentence
 D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|303|808|909|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
-D.INSERT_TIP_0 = { OFF: 'No insert on this track', 'TRANCE GATE': 'Trance gate: a 16-step gate synced to the tempo', CHOPPER: 'Chopper: replays, reverses or skips synced slices at random',
-  FILTER: 'A resonant filter swept by a synced LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan, synced' };
+D.INSERT_TIP_0 = { OFF: 'No insert', 'TRANCE GATE': '16-step gate in time with the song', CHOPPER: 'Repeats, reverses or skips slices at random',
+  FILTER: 'Resonant filter swept by an LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan in time with the song',
+  COMPRESSOR: 'Compressor, with a mix for parallel compression', TRANSIENT: 'More or less attack and sustain' };
 D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSERT_TIP_0[t.name] || D.sentence(t.help) || t.name;
 D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
 // a move's time, in the order they are shown (REMIX's lengths too: a quarter bar up to eight bars)
 D.SMOOTH = ['JUMP', 'STEP', '1/4', '1/2', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 D.SMOOTH_SHORT = ['JUMP', 'STEP', '1/4', '1/2', '1 B', '2 B', '4 B', '8 B'];
-D.SMOOTH_TIP = ['Jump: changes land at once', 'Step: lands on the next 16th, in steps', 'Glides over a beat (a quarter of a bar)', 'Glides over half a bar', 'Glides over one bar', 'Glides over two bars', 'Glides over four bars', 'Glides over eight bars'];
+D.SMOOTH_TIP = ['Changes land at once', 'Changes land on the next 16th', 'Glide over a beat', 'Glide over half a bar', 'Glide over one bar', 'Glide over two bars', 'Glide over four bars', 'Glide over eight bars'];
 D.SMOOTH_ICON = ['jump', 'stairs', 'smooth', 'smooth', 'smooth', 'smooth'];
 // the 94 host parameters (spec 5): per track 11, then the master group
 D.TRACK_PARAMS = ['LEVEL', 'PAN', 'CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SENDA', 'SENDB', 'SENDC'];
@@ -85,25 +86,25 @@ D.COLOR_NAMES = pref('COLORS', ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY
 const DEVELOP_WORDS = ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS'];
 const ALL = [0, 1, 3], MP = [0, 1];
 D.MANGLE_DEFS = [
-  { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Euclidean rhythm: hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },
-  { type: 'GROOVE', kind: 'gen', modes: [3], tip: "A genre's drum lanes, mapped to the kit", p: [['genre', 'GENRE', 't', 0, 0, 'HOUSE']] },
-  { type: 'ARP', kind: 'gen', modes: MP, tip: 'Arpeggiates the notes held', p: [['mode', 'MODE', 'o', ['UP', 'DOWN', 'UP-DOWN', 'RANDOM', 'ORDER', 'CHORD'], 0, 0], ['rate', 'RATE', 'o', 'DIVS', 0, 1], ['oct', 'OCTAVES', 'n', 1, 4, 1], ['gate', 'GATE %', 'n', 5, 100, 50], ['latch', 'LATCH', 'o', ['OFF', 'ON'], 0, 0]] },
-  { type: 'PROGRESSION', kind: 'gen', modes: [0, 1], tip: 'Writes a chord progression you type, or follows the song chord track', p: [['text', 'CHORDS', 't', 0, 0, 'SONG'], ['bars', 'BARS EACH', 'n', 1, 8, 1], ['style', 'STYLE', 'o', ['BLOCK', 'STAB', 'OFFBEAT', 'STRUM', 'PAD', 'ARP'], 0, 0], ['low', 'LOW NOTE', 'n', 24, 84, 48], ['spread', 'SPREAD', 'n', 0, 3, 0], ['vel', 'VELOCITY', 'n', 1, 127, 90]] },
-  { type: 'ACID', kind: 'gen', modes: [1], tip: 'A 303 line from a seed: slides and accents', p: [['seed', 'SEED', 'n', 0, 999, 1], ['steps', 'STEPS', 'n', 1, 32, 16], ['density', 'DENSITY %', 'n', 0, 100, 70], ['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 30], ['range', 'OCTAVES', 'n', 1, 3, 1], ['lock', 'LOCK', 'o', ['OFF', 'ON'], 0, 1]] },
-  { type: 'THEME', kind: 'gen', modes: ALL, tip: 'Plays a Stellate theme that follows the chord track', p: [['text', 'THEME', 't', 0, 0, '1-..5-..3-..5-..']] },
-  { type: 'FOLLOW', kind: 'rew', modes: MP, tip: 'Transposes the notes to follow the chord track', p: [['how', 'HOW', 'o', ['DEGREE', 'SEMITONE'], 0, 0]] },
-  { type: 'SCALE', kind: 'rew', modes: MP, tip: "Snaps or drops notes outside the song's scale", p: [['how', 'HOW', 'o', ['SNAP', 'DROP'], 0, 0]] },
-  { type: 'CHORD', kind: 'rew', modes: [0], tip: 'Turns each note into a chord from the scale', p: [['kind', 'CHORD', 'o', 'CHORDS', 0, 1], ['inv', 'INVERSION', 'n', 0, 3, 0], ['spread', 'SPREAD', 'n', 0, 3, 0]] },
-  { type: 'HARMONY', kind: 'rew', modes: [0], tip: 'Adds a harmony a scale interval away', p: [['interval', 'INTERVAL', 'o', ['+3RD', '+4TH', '+5TH', '+6TH', '+OCT', '-3RD', '-4TH', '-5TH', '-6TH'], 0, 0], ['chance', 'CHANCE %', 'n', 0, 100, 100]] },
-  { type: 'STRUM', kind: 'rew', modes: [0], tip: 'Strums chords: the notes a little apart', p: [['time', 'TIME MS', 'n', 0, 200, 30], ['dir', 'DIRECTION', 'o', ['DOWN', 'UP', 'ALTERNATE'], 0, 0]] },
-  { type: 'OCTAVE', kind: 'rew', modes: MP, tip: 'Moves notes up or down octaves at random', p: [['chance', 'CHANCE %', 'n', 0, 100, 25], ['range', 'RANGE', 'n', -2, 2, 1]] },
-  { type: 'SLIDE', kind: 'rew', modes: [1], tip: 'Sets slide and accent on notes at random, 303 style', p: [['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 25]] },
-  { type: 'VELOCITY', kind: 'rew', modes: ALL, tip: 'Shapes velocity: a curve, accents, randomness', p: [['curve', 'CURVE', 'n', -50, 50, 0], ['every', 'ACCENT EVERY', 'n', 0, 16, 4], ['random', 'RANDOM %', 'n', 0, 100, 10]] },
-  { type: 'HUMANIZE', kind: 'rew', modes: ALL, tip: 'Loosens timing and velocity', p: [['time', 'TIME MS', 'n', 0, 40, 8], ['vel', 'VELOCITY %', 'n', 0, 50, 10]] },
-  { type: 'THIN', kind: 'rew', modes: ALL, tip: 'Drops notes at random', p: [['chance', 'DROP %', 'n', 0, 100, 25], ['keep', 'KEEP DOWNBEATS', 'o', ['OFF', 'ON'], 0, 1]] },
-  { type: 'ROLL', kind: 'rew', modes: ALL, tip: 'Turns notes into rolls', p: [['chance', 'CHANCE %', 'n', 0, 100, 20], ['count', 'COUNT', 'n', 2, 8, 3], ['decay', 'DECAY %', 'n', 0, 100, 30]] },
-  { type: 'ECHO', kind: 'rew', modes: ALL, tip: 'Echoes notes as notes', p: [['time', 'TIME', 'o', 'DIVS', 0, 1], ['repeats', 'REPEATS', 'n', 1, 8, 2], ['decay', 'DECAY %', 'n', 0, 100, 40], ['pitch', 'PITCH', 'n', -12, 12, 0]] },
-  { type: 'DEVELOP', kind: 'rew', modes: ALL, tip: 'A Stellate development word applied every N bars', p: [['word', 'WORD', 'o', DEVELOP_WORDS, 0, 0], ['every', 'EVERY BARS', 'n', 1, 16, 4], ['pass', 'ON PASS', 'n', 1, 16, 4]] },
+  { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },
+  { type: 'GROOVE', kind: 'gen', modes: [3], tip: "A genre's drum pattern on this kit", p: [['genre', 'GENRE', 't', 0, 0, 'HOUSE']] },
+  { type: 'ARP', kind: 'gen', modes: MP, tip: 'Arpeggiate the held notes', p: [['mode', 'MODE', 'o', ['UP', 'DOWN', 'UP-DOWN', 'RANDOM', 'ORDER', 'CHORD'], 0, 0], ['rate', 'RATE', 'o', 'DIVS', 0, 1], ['oct', 'OCTAVES', 'n', 1, 4, 1], ['gate', 'GATE %', 'n', 5, 100, 50], ['latch', 'LATCH', 'o', ['OFF', 'ON'], 0, 0]] },
+  { type: 'PROGRESSION', kind: 'gen', modes: [0, 1], tip: 'Chords you type, or the song chords', p: [['text', 'CHORDS', 't', 0, 0, 'SONG'], ['bars', 'BARS EACH', 'n', 1, 8, 1], ['style', 'STYLE', 'o', ['BLOCK', 'STAB', 'OFFBEAT', 'STRUM', 'PAD', 'ARP'], 0, 0], ['low', 'LOW NOTE', 'n', 24, 84, 48], ['spread', 'SPREAD', 'n', 0, 3, 0], ['vel', 'VELOCITY', 'n', 1, 127, 90]] },
+  { type: 'ACID', kind: 'gen', modes: [1], tip: 'A 303 line with slides and accents', p: [['seed', 'SEED', 'n', 0, 999, 1], ['steps', 'STEPS', 'n', 1, 32, 16], ['density', 'DENSITY %', 'n', 0, 100, 70], ['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 30], ['range', 'OCTAVES', 'n', 1, 3, 1], ['lock', 'LOCK', 'o', ['OFF', 'ON'], 0, 1]] },
+  { type: 'THEME', kind: 'gen', modes: ALL, tip: 'A theme that follows the chords', p: [['text', 'THEME', 't', 0, 0, '1-..5-..3-..5-..']] },
+  { type: 'FOLLOW', kind: 'rew', modes: MP, tip: 'Transpose the notes with the chords', p: [['how', 'HOW', 'o', ['DEGREE', 'SEMITONE'], 0, 0]] },
+  { type: 'SCALE', kind: 'rew', modes: MP, tip: 'Snap or drop notes outside the scale', p: [['how', 'HOW', 'o', ['SNAP', 'DROP'], 0, 0]] },
+  { type: 'CHORD', kind: 'rew', modes: [0], tip: 'Turn each note into a chord', p: [['kind', 'CHORD', 'o', 'CHORDS', 0, 1], ['inv', 'INVERSION', 'n', 0, 3, 0], ['spread', 'SPREAD', 'n', 0, 3, 0]] },
+  { type: 'HARMONY', kind: 'rew', modes: [0], tip: 'Add a harmony in the scale', p: [['interval', 'INTERVAL', 'o', ['+3RD', '+4TH', '+5TH', '+6TH', '+OCT', '-3RD', '-4TH', '-5TH', '-6TH'], 0, 0], ['chance', 'CHANCE %', 'n', 0, 100, 100]] },
+  { type: 'STRUM', kind: 'rew', modes: [0], tip: 'Strum chords', p: [['time', 'TIME MS', 'n', 0, 200, 30], ['dir', 'DIRECTION', 'o', ['DOWN', 'UP', 'ALTERNATE'], 0, 0]] },
+  { type: 'OCTAVE', kind: 'rew', modes: MP, tip: 'Move notes up or down octaves at random', p: [['chance', 'CHANCE %', 'n', 0, 100, 25], ['range', 'RANGE', 'n', -2, 2, 1]] },
+  { type: 'SLIDE', kind: 'rew', modes: [1], tip: 'Random slides and accents', p: [['slide', 'SLIDE %', 'n', 0, 100, 25], ['accent', 'ACCENT %', 'n', 0, 100, 25]] },
+  { type: 'VELOCITY', kind: 'rew', modes: ALL, tip: 'Shape velocity with a curve, accents and randomness', p: [['curve', 'CURVE', 'n', -50, 50, 0], ['every', 'ACCENT EVERY', 'n', 0, 16, 4], ['random', 'RANDOM %', 'n', 0, 100, 10]] },
+  { type: 'HUMANIZE', kind: 'rew', modes: ALL, tip: 'Loosen timing and velocity', p: [['time', 'TIME MS', 'n', 0, 40, 8], ['vel', 'VELOCITY %', 'n', 0, 50, 10]] },
+  { type: 'THIN', kind: 'rew', modes: ALL, tip: 'Drop notes at random', p: [['chance', 'DROP %', 'n', 0, 100, 25], ['keep', 'KEEP DOWNBEATS', 'o', ['OFF', 'ON'], 0, 1]] },
+  { type: 'ROLL', kind: 'rew', modes: ALL, tip: 'Turn notes into rolls', p: [['chance', 'CHANCE %', 'n', 0, 100, 20], ['count', 'COUNT', 'n', 2, 8, 3], ['decay', 'DECAY %', 'n', 0, 100, 30]] },
+  { type: 'ECHO', kind: 'rew', modes: ALL, tip: 'Repeat notes as echoes', p: [['time', 'TIME', 'o', 'DIVS', 0, 1], ['repeats', 'REPEATS', 'n', 1, 8, 2], ['decay', 'DECAY %', 'n', 0, 100, 40], ['pitch', 'PITCH', 'n', -12, 12, 0]] },
+  { type: 'DEVELOP', kind: 'rew', modes: ALL, tip: 'Vary the pattern every few bars', p: [['word', 'WORD', 'o', DEVELOP_WORDS, 0, 0], ['every', 'EVERY BARS', 'n', 1, 16, 4], ['pass', 'ON PASS', 'n', 1, 16, 4]] },
 ];
 // the engine's table wins when it is there: {type|name, kind, modes, p|params}
 (function adopt() {
