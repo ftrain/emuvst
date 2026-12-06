@@ -2132,6 +2132,11 @@ sequencer's restart.
 does each operator with `sync` or `ring` (it reads another's phase sample by sample, off the SIMD lanes): `patchCost`
 and `M.patchCost`. The factory sounds cost 2 to 5 slots a note; FIFTY HERTZ fits the 256-slot pool.
 
+**SMART MIX** (section 17) estimates a driven patch as its tables leave it: the wave its WAVE table settles on, the
+cutoff its FILTER table sets first; notes folded by CHORD, or played by an ARP, one at a time. RING BELLS, PULSE TRI ORGAN
+and the chord sounds have measured trims in SmartMixPresets.h (by the calibration's own method, the fitted constants
+kept); FIFTY HERTZ's largest move by the leveller's rule is 1.9 dB.
+
 **Digi.** `digi`: the voice through the 4-bit volume register, 16 levels at 7.8 kHz (the DAC's bits and rate), the
 SID sample trick (the SID DRUMS' DIGI CLAP).
 

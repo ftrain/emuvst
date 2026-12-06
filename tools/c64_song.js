@@ -78,7 +78,7 @@ module.exports = () => {
   BE.patterns.push(pat('ARP', 64, TRIADS.flatMap((t, b) => t.map(n => N(b * 16, n + 12, 16, 84))), { mangles: [{ type: 'ARP', on: 1, p: { mode: 0, rate: 1, oct: 2, gate: 55, latch: 0 } }] }));
 
   // ---- the sync lead: long notes swept by its sync, in the break and the last A
-  const SY = track(5, 'SYNC', 'PURPLE', 1, { patch: patchOf('SID SYNC LEAD'), sends: [20, 26, 12], pan: -20 });
+  const SY = track(5, 'SYNC', 'PURPLE', 1, { patch: patchOf('SID SYNC LEAD'), sends: [20, 26, 12], pan: -20, role: 'KEYS' }); // (a counter-line under the lead, not a second lead)
   SY.patterns.push(pat('LINE', 64, [N(0, 69, 14, 100), N(16, 65, 14, 96), N(32, 67, 8, 100), N(40, 72, 6, 96, { g: 1 }), N(48, 71, 16, 104)]));
 
   const T = [DR, BA, CH, LE, BE, SY];
