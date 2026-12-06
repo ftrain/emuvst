@@ -162,7 +162,9 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         aDrive[t] = rt.lane[LD_DRIVE] >= 0 ? rt.lane[LD_DRIVE] : tr.patch.drive; // a lane sets it (Synth.cpp)
         aRes[t] = rt.lane[LD_RES] >= 0 ? rt.lane[LD_RES] : tr.patch.res;
     }
-    arbiter.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix);
+    int aProg[numTracks];
+    for (int t = 0; t < numTracks; ++t) aProg[t] = trk[size_t(t)].prog;
+    arbiter.process(S, aL, aR, aGain, aDrive, aRes, n, st.mix, aProg);
     // ---- DSP-88 REMIX hook: the STUTTER parameter holds it; a track's remix comes before its strip
     {
         const bool hs = S.stutterOn >= 0.5f;
@@ -349,7 +351,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags); break;
+        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1); break;
         case ev::OFF: noteOff(e.t, e.note); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
@@ -402,9 +404,14 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     for (int i = 0; i < n; ++i) mp = std::max(mp, std::max(std::fabs(mainL[i]), std::fabs(mainR[i])));
     st.nTracks = S.nTracks;
     st.meters[numTracks] = std::max(st.meters[numTracks] * decay, mp);
+    st.slots = 0;
+    st.slotsMax = poolSize();
     for (int t = 0; t < numTracks; ++t) {
         st.meters[t] = std::max(st.meters[t] * decay, peaks[t]);
         voiceStatus(t, decay);
+        st.slots += st.pool[t];
+        st.stolen[t] = trk[size_t(t)].stolen;
+        st.prog[t] = trk[size_t(t)].prog;
         st.playStep[t] = trk[size_t(t)].playStep;
         st.playPass[t] = trk[size_t(t)].playPass;
         st.cur[t] = trk[size_t(t)].cur;

@@ -95,6 +95,44 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.chordFromToken('V65', 8), { deg: 'V', q: '7', inv: 1, beats: 8 });
     assert.deepStrictEqual(S.chordFromToken('Bb/D', 4), { root: 'Bb', q: 'MAJ', inv: 0, bass: 'D', beats: 4 });
   };
+  T['fold: a song of more than eight tracks folds into eight as the engine folds it (tests/fixtures/fold); a song of eight is left'] = async () => {
+    const F = path.join(__dirname, '../fixtures/fold/'), sortk = x => Array.isArray(x) ? x.map(sortk) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sortk(x[k])])) : x;
+    const Fold = window.S88Fold;
+    for (const f of ['river11', 'euclid10']) {
+      const input = JSON.parse(fs.readFileSync(F + f + '.json', 'utf8')), engine = JSON.parse(fs.readFileSync(F + f + '.folded.json', 'utf8'));
+      const out = Fold.fold(input);
+      assert.strictEqual(out.tracks.length, 8, f + ': eight tracks');
+      assert.deepStrictEqual(sortk(out), sortk(engine), f + ': the screen folds it as the engine does (src/stellate88/Fold.cpp)');
+      const m = S.migrate(input); assert.strictEqual(m.tracks.length, 8, f + ': migrate folds it'); assert.deepStrictEqual(S.validate(m), [], f + ': and it is a valid song');
+      assert(Array.isArray(m.fold) && m.fold.length === input.tracks.length - 8, f + ': song.fold says what went where');
+    }
+    for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); assert(raw.tracks.length <= 8, f + ': eight tracks at most'); assert.strictEqual(Fold.fold(raw), raw, f + ': not folded'); }
+  };
+  T['programs: keep a sound as a program, a section changes to it, edit it at the front, remove it; each one undo; a removed track takes its program changes'] = async () => {
+    const before = json(M.song), t = 1, E = window.S88Edits;
+    V.selectTrack(t); H.page('sound'); const own = JSON.stringify(M.song.tracks[t].patch);
+    C.exec('program.keep'); assert.strictEqual((M.song.tracks[t].programs || []).length, 1, 'kept as program 1');
+    C.exec('sound.name', { value: 'CHANGED' }); assert.notStrictEqual(M.song.tracks[t].patch.name, JSON.parse(own).name, 'the sound edited on');
+    H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to program 1');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    H.frames(1); assert(H.texts.some(x => x.s === 'P1'), 'ARRANGE marks the change');
+    // EDIT: program 1 comes to the front; what plays where stays (the start asks for program 1 now, section 2 for 0)
+    H.page('sound'); C.exec('program.edit', { p: 1 });
+    assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'program 1 is at the front');
+    assert.strictEqual(M.song.sections[0].pc[t], 1, 'the song starts on the old front sound, now program 1'); assert.strictEqual(M.song.sections[1].pc[t], 0, 'section 2 asks for the front');
+    V.undo(); V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before, 'four undos: as it was');
+    // a removed track takes its program changes with it; the one after moves up
+    C.exec('program.keep'); C.exec('section.pc', { k: 1, t, v: 1 }); const ops = E.removeTrack(M.song, 0); Doc.dispatch(ops);
+    assert.strictEqual(M.song.sections[1].pc[t - 1], 1, 'the change moved with its track'); assert.deepStrictEqual(S.validate(M.song), []);
+    V.undo(); V.undo(); V.undo(); assert.strictEqual(json(M.song), before);
+  };
+  T['budget: the gauge on the transport row; EXPANDED is the song\'s machine (song.machine.expanded), one undo step'] = async () => {
+    const before = json(M.song); H.page('arrange');
+    assert(H.hit('t.budget'), 'the gauge'); assert(/^Slots \d+ of 256, ROM/.test(H.hit('t.budget').tip), 'it says the slots, ROM and RAM: ' + H.hit('t.budget').tip);
+    C.exec('machine.expanded'); assert.strictEqual(M.song.machine.expanded, 1, 'the card is in'); assert.deepStrictEqual(S.validate(M.song), []);
+    H.frames(1); assert(/of 512, ROM/.test(H.hit('t.budget').tip), 'the pool doubles: ' + H.hit('t.budget').tip);
+    V.undo(); assert.strictEqual(json(M.song), before, 'one undo takes it out');
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');
@@ -331,7 +369,7 @@ module.exports = (H, assert) => {
     // another beside it is fine: two SUBs, two chips
     H.page('notes'); H.drag(X0(12), Y0(62), X0(13), Y0(58)); assert.strictEqual(p().subs.length, 2, 'a second SUB beside the first'); H.page('notes'); assert(H.hit('sub.k1'), 'its chip');
     // the lints, with two SUBs and the strip: no text overflows, nothing overlaps, nothing off the screen
-    for (const mode of [0, 3]) { if (mode === 3) { V.selectTrack(M.song.tracks.findIndex(x => x.mode === 3)); C.exec('sub.add', { s: 0, len: 4, lo: 6, hi: 7 }); C.exec('sub.addVar', { k: 0 }); }
+    for (const mode of [0, 3]) { if (mode === 3) { V.selectTrack(M.song.tracks.findIndex(x => x.mode === 3)); C.exec('sub.add', { s: 4, len: 4, lo: 5, hi: 6 }); C.exec('sub.addVar', { k: (V.pattern().subs || []).length - 1 }); } // (beside RIVER's own drum SUBs)
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.page('notes'); H.frames(1); K.overlaps.clear(); K.bounds.clear();
       assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on NOTES with SUBs (mode ' + mode + ')'); }
     V.undo(); V.undo(); V.selectTrack(t); H.page('notes');
