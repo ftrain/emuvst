@@ -301,12 +301,13 @@ module.exports = (H, assert) => {
     for (let a = 0; a < 12; ++a) { H.clickId('snd.algo'); assert.strictEqual(V.pop, 'algos', 'opens'); H.clickId('snd.alg' + a); assert.strictEqual(V.patch().algo, a); assert(!V.pop, 'closes'); }
     H.clickId('snd.algo'); H.clickId('pop.away'); assert(!V.pop, 'a click outside closes it');
   };
-  T['sound: an operator card is simple; MORE turns it over to the rest'] = async () => {
-    keys(trackOfMode(0)); H.page('sound'); const op = V.patch().ops[0]; op.type = 'OSC'; U.opMore = [0, 0, 0, 0]; H.page('sound');
-    assert(H.hit('op0.wave') && H.hit('op0.level') && H.hit('op0.env.a'), 'the front: wave, level, envelope');
-    assert(!H.hit('op0.pan') && !H.hit('op0.uni'), 'the rest is under MORE');
-    H.clickId('op0.more'); assert(H.hit('op0.pan') && H.hit('op0.uni') && H.hit('op0.fine'), 'MORE shows the rest');
-    H.clickId('op0.more'); assert(!H.hit('op0.pan') && H.hit('op0.wave'), 'BACK to the simple card');
+  T['sound: an operator card shows everything at once (no MORE): the main control, the level, the rest, a short envelope'] = async () => {
+    keys(trackOfMode(0)); H.page('sound'); const op = V.patch().ops[0]; op.type = 'OSC'; H.page('sound');
+    assert(H.hit('op0.wave') && H.hit('op0.level') && H.hit('op0.env.a') && H.hit('op0.pan') && H.hit('op0.uni') && H.hit('op0.fine'), 'all of it, together');
+    assert(!H.hit('op0.more'), 'no MORE');
+    const g = H.hit('op0.env.g'); assert(g && g.h <= 30, 'the envelope short: ' + (g && g.h));
+    for (const ty of D.OPTYPES.filter(x => x !== 'OFF')) { op.type = ty; H.page('sound'); assert(H.hit('op0.level') && H.hit('op0.pan'), ty + ': level and the rest'); }
+    op.type = 'OSC'; H.page('sound');
   };
   T['sound: on a drum track PRESET is kits only, and a kit loads all eight pads'] = async () => {
     const t = trackOfMode(3); keys(t); H.page('sound'); await H.tick(3);
@@ -400,7 +401,7 @@ module.exports = (H, assert) => {
     }
     // the pop-overs and the backs of the cards too
     keys(trackOfMode(0)); H.page('sound'); for (const pop of ['algos', 'kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
-    for (const ty of D.OPTYPES) { V.patch().ops[2].type = ty; U.opMore = [0, 0, 0, 0]; H.frames(1); U.opMore = [0, 0, 1, 0]; H.frames(1); } U.opMore = [0, 0, 0, 0];
+    for (const ty of D.OPTYPES) { V.patch().ops[2].type = ty; H.frames(1); }
     const saved = json(), op0 = V.patch().ops[0]; U.op = 0; op0.type = 'TABLE'; op0.table = D.tableSets(M.song)[0].name; U.table.set = 0;
     op0.morph = { on: 1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 5, time: 800, sync: 5 }], loop: 2 };
     for (const v of [0, 1, 2]) { U.table.view = v; H.page('table'); U.table.aim = true; H.frames(1); U.table.aim = false; }

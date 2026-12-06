@@ -1,6 +1,6 @@
 // STELLATE 88 page: SOUND. One voice of the ISD-88, made calm: the algorithm as one small picture you click to choose
 // from all twelve; four operators as four simple cards (the kind as a coloured picture, its one most important
-// control, its level and its envelope, the rest under MORE); and the voice: glide and accent, the filter, the DAC.
+// control, its level, everything else and a short envelope); and the voice: glide and accent, the filter, the DAC.
 // Every action is a command; every edit is ops on the selected track's sound (on a drum track, the selected pad's).
 (function () {
 'use strict';
@@ -89,7 +89,6 @@ C.defs('sound', [
   { id: 'op.select', label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Operator ' + OPN[a.k] + ': click to select it', gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Init this operator (it keeps its kind)', gen: kArgs, run: (c, a) => [O.set(PP(c).concat('ops', a.k), withKind(D.initOp(), opOf(c, a.k).type || 'OFF'))] },
   { id: 'op.copy', label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { K.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
-  { id: 'op.more', label: 'MORE', icon: 'more16', on: (c, a) => !!U.opMore[a.k], tip: (c, a) => U.opMore[a.k] ? 'Back to the simple card' : 'Everything else about operator ' + OPN[a.k] + ': tuning, unison, pan…', gen: kArgs, run: (c, a) => { U.opMore[a.k] = U.opMore[a.k] ? 0 : 1; U.op = a.k; } },
   { id: 'op.value', label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: (c, a) => f(OPF, a.key)[1], max: (c, a) => f(OPF, a.key)[2], def: (c, a) => f(OPF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(OPF), key = keys[rnd(r, keys.length)], [, lo, hi] = OPF[key]; return { k: rnd(r, 4), key, value: lo + rnd(r, hi - lo + 1) }; } },
@@ -182,7 +181,7 @@ V.loadKit = (tr, k) => C.exec('preset.load', { for: 'kit', name: k.name });
 
 // ======================================================================= an operator, as a card
 function opCard(tr, pt, k, x, y, w, h, A) {
-  const op = pt.ops[k], t = op.type || 'OFF', heard = A.out.includes(k), sel = U.op === k, more = !!U.opMore[k] && t !== 'OFF';
+  const op = pt.ops[k], t = op.type || 'OFF', heard = A.out.includes(k), sel = U.op === k;
   const tc = 'op' + t;
   G.fill(x + 3, y + 3, w, h, 'black');
   G.bevel(x, y, w, h, true, sel ? 'g13' : 'face'); G.frame(x - 1, y - 1, w + 2, h + 2, sel ? 'ink' : 'g5');
@@ -203,9 +202,8 @@ function opCard(tr, pt, k, x, y, w, h, A) {
     K.button('op' + k + '.choose', bx, by + 20 + lines.length * 14, bw, 22, { cmd: 'pop.open', args: { id: 'kind' + k }, icon: 'plus', label: 'CHOOSE A KIND', tip: 'Choose what operator ' + OPN[k] + ' is: nine kinds' });
     return;
   }
-  if (!more) front(tr, op, k, bx, by, bw, foot - 6 - by, heard, tc);
-  else back(op, k, bx, by, bw, heard, tc);
-  K.button('op' + k + '.more', bx, foot, bw, 18, { cmd: 'op.more', args: { k }, icon: more ? 'left' : 'more16', iconSize: more ? 12 : 16, label: more ? 'BACK' : 'MORE' });
+  // everything at once (no MORE): the main control and the level, the rest, then the envelope, short
+  front(tr, op, k, bx, by, bw, y + h - 6 - by, heard, tc);
 }
 // the one control that matters most, per kind
 function mainControl(tr, op, k, x, y, w) {
@@ -234,10 +232,11 @@ function mainControl(tr, op, k, x, y, w) {
 function front(tr, op, k, x, y, w, h, heard, tc) {
   mainControl(tr, op, k, x, y, w);
   K.slider('op' + k + '.level', x, y + 24, w, 18, opBind(k, 'level', { lw: 44, vw: 28, col: tc, tip: heard ? 'How loud it is' : 'How much it modulates' }));
+  const ry = y + 48 + back(op, k, x, y + 48, w, heard, tc) * 22;
   if (op.type === 'DRUM') {
-    K.field('op' + k + '.dec', x, y + 48, w, 18, envBind('op', k, 'd', { label: 'DECAY', lw: undefined, min: 10, max: 3000, step: 10, tip: 'How long the drum rings' }));
-    drumPic(op, x, y + 72, w, h - 72, tc);
-  } else envBox(op.env, 'op' + k + '.env', x, y + 50, w, h - 50, tc, 'op', k);
+    K.field('op' + k + '.dec', x, ry, w, 18, envBind('op', k, 'd', { label: 'DECAY', lw: undefined, min: 10, max: 3000, step: 10, tip: 'How long the drum rings' }));
+    drumPic(op, x, ry + 24, w, y + h - ry - 24, tc);
+  } else envBox(op.env, 'op' + k + '.env', x, ry + 2, w, y + h - ry - 2, tc, 'op', k);
 }
 function drumPic(op, x, y, w, h, tc) {
   if (h < 24) return;
@@ -288,6 +287,7 @@ function back(op, k, x, y, w, heard, tc) {
       F('tune', g(row), 'fine', { label: 'TUNE', tip: 'Tuning' }); row++;
       panVel(); break;
   }
+  return row;
 }
 function sampleCats(k, op) {
   const groups = D.sampleGroups();
@@ -300,7 +300,7 @@ function sampleCats(k, op) {
 }
 // an envelope: its shape in pixels, and its four times (where: 'op' an operator's, k which; 'menv' the mod envelope)
 function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
-  const gh = Math.max(20, h - 46);
+  const gh = Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46)); // (an operator's: short, a strip of a picture)
   G.well(x, y, w, gh, 'well');
   const tot = e.a + e.d + e.r + 300, sx = v => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
   const pts = [[x + 2, bot], [sx(e.a), top], [sx(e.a + e.d), sy], [sx(e.a + e.d + 300), sy], [sx(tot), bot]];
