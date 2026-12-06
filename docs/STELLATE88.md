@@ -858,6 +858,23 @@ its root through a SAMPLE operator, by its period) and `build/s88reverb` (tools/
   reads sharp (GRAND PIANO +15 to +20 cents, the stretch, not a tuning error; the fundamentals are within 4). 166
   zones' `tune` moved by more than 3 cents (`python3 tools/tune_library.py ui --report`). The pitched zones (pianos,
   bells and drums aside) within 3 cents of their note: 213 of 359 before, 349 of 359 after.
+  **The last ones (s88-fixes):** `build/s88pitch zones` now counts 370 of 377 (pianos and bells aside; the count grew
+  with JAZZ GUITAR and the zones the period could not read). Fixed: TINE EP at 31 (49 Hz: the YIN search stopped at 50 Hz;
+  it reaches below the root now; +2.5); JAZZ GUITAR (skipped as if a JAZZ kit: the tuner tested a group's first word
+  for the kits' names; +7.5 at 52 now tuned); KOTO at 88 (a 24-sample period's parabola read -2.8; a short period is
+  measured at four times the rate now: -4.5, as its partials say); the struck bars and tines (BALAFON, MARIMBA, XYLOPHONE,
+  VIBES, GLOCKENSPIEL, KALIMBA, CELESTA, MUSIC BOX) by their fundamental, the stronger of the partials at the root and
+  twice it, in the tuner and in `s88pitch zones` alike: their overtones are not harmonics, so their period was no pitch
+  (XYLOPHONE at 60 was tuned -9.5 by its attack and sounds -0.9; BALAFON's zones +20 to +55, sounding -4 to +18; every
+  BALAFON zone, MARIMBA's, KALIMBA's and GLOCKENSPIEL's sound an octave above their root, left so: the instruments play
+  where they always have). A zone the period cannot read (an organ's ranks beating) falls back to its partials' median.
+  Left, each measured and explained: SHAKUHACHI at 36 (its breath swings the period +-25 cents from one cycle to the next:
+  no single pitch; its partials over the sustain -8, its median period +3, the engine's frames +15); DIST GUITAR at 41 (the
+  engine plays it within -3.4..+2.1 cents by its period; YIN's coarse search locks 50 cents sharp from 0.46 s, a tracker
+  error); PERC ORGAN at 75 (its ranks are 6 cents apart: fundamental +6..+9, second harmonic +1..+3; +1.2 by the tuner,
+  +4.3 by YIN); FANTASIA at 84 (layers 13 cents apart: -19.5 by its period, -12 by YIN, -5 by its partials); PIZZICATO at
+  83 (its pitch rises 10 cents as it rings); CONTRABASS at 38 (rises from -2.5 to +4.6 over the note: +2.8 over the
+  tuner's second, +4.0 over the engine's); SWEEP PAD at 70 (its sweep moves the partials' weights; +2.8 and +3.1).
 - **The HALL's tail.** A held sine's tail rings on the network's modes; measured as the power-weighted pitch of the
   tail's spectrum within a semitone, CHOIR's HALL is 4.1 cents off on average (C2-C5), 15 at worst; CHANT + BEAT's 5.2
   and 24. An ideal reverb of the same RT60 (exponentially decaying noise: every mode there is) measures 2.6 and 12:
