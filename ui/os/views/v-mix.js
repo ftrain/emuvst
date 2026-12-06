@@ -144,7 +144,7 @@ function draw(r) {
   const c = V.header(r, 'MIX', 'pMix');
   K.field('mx.master', r.x + r.w - 230, r.y + 4, 120, 18, C.bind('song.master', {}, { lc: 'g11' }));
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { cmd: 'mix.flat' });
-  K.button('mx.smart', r.x + r.w - 334, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'star', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
+  K.button('mx.smart', r.x + r.w - 334, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'smartmix', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
   readouts(r.x + 96, r.y + 4, r.w - 334 - 96 - 8);
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
@@ -294,7 +294,7 @@ V.smartMixStub = song => {
 };
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
-  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'star', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
+  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
     run: c => { U.mix.busy = 1; K.say('Listening to the song…');
       const ask = M.call ? Promise.resolve(M.call('smartMix', { song: JSON.stringify(c.s) })).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
@@ -386,7 +386,7 @@ function insert(t, x, y, w, h) {
 function fxSlot(k, x, y, w, h) {
   const s = M.song, fx = s.fx[k];
   const r = K.panel(x, y, w, h, 'EFFECT ' + 'ABC'[k] + ' · ' + fx.type, { col: SEND_COL[k] + 'd', icon: 'pMix' });
-  K.pick('fx.type' + k, r.x, r.y, 140, 18, { cmd: 'fx.type', opts: D.FX_TYPES, get: () => Math.max(0, D.FX_TYPES.indexOf(fx.type)), set: v => C.exec('fx.type', { k, value: v }), def: 0, tip: C.tipOf('fx.type', { k }), menuW: 150, cols: 2 });
+  K.pick('fx.type' + k, r.x, r.y, 140, 18, { cmd: 'fx.type', opts: D.FX_TYPES.map(n => ({ label: n, icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), get: () => Math.max(0, D.FX_TYPES.indexOf(fx.type)), set: v => C.exec('fx.type', { k, value: v }), def: 0, tip: C.tipOf('fx.type', { k }), menuW: 150, cols: 2 });
   K.menuButton('fx.pre' + k, r.x + 144, r.y, 26, 18, { cmd: 'menu.fxPreset', args: { k }, label: '', menuW: 180, items: () => { const pk = V.presetPicker({ for: 'fx' }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, hint: p.rec.slot.type })) : [{ label: 'NONE YET', disabled: true }]; } });
   K.button('fx.init' + k, r.x + 174, r.y, 26, 18, { cmd: 'fx.init', args: { k }, label: '' });
   // under the type, two columns: the return and the sync (when it has one), then its four settings

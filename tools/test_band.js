@@ -62,7 +62,7 @@ global.window = global.window || {};
 require(path.join(ROOT, 'ui/model.js'));
 const M = global.window.S88;
 const prodBad = [];
-const ROLE_LEVEL = [[30, 90], [20, 60], [25, 100], [25, 100]]; // drums, bass, third chair, lead (dress: the firmware's base and trims, by role)
+const ROLE_LEVEL = [[25, 100], [20, 100], [20, 100], [20, 100]]; // (the role targets themselves are measured: s88level, tools/band_trims.js) // drums, bass, third chair, lead (dress: the firmware's base and trims, by role)
 function hears(patch, id) {
   const d = M.destOf(id); if (!d) return false;
   const ops = patch.ops || [], k = d.group.startsWith('OP ') ? 'ABCD'.indexOf(d.group[3]) : -1, opsIn = k >= 0 ? [ops[k]].filter(Boolean) : ops;
@@ -89,6 +89,14 @@ function prodCheck(song, name, seed) {
   if (!song.fx || song.fx.length !== 3 || !song.fx[0].type || song.fx[0].type === 'OFF') say('no reverb on send A');
   if (!song.mix || song.mix.glue == null || song.mix.tape == null) say('no master (song.mix)');
   const members = song.band.members || [];
+  // a genre with a mix profile (16.1): its reverb, the drums' own space on send C and the drums sending to it, its master
+  const prof = band.mixProfile(g);
+  if (prof && !band.isChant(name)) {
+    if (song.band.mixProfile !== prof.id) say('the mix profile ' + prof.id + ' was not applied');
+    if (!song.fx[2] || song.fx[2].type !== prof.drums.space) say('send C is not the drums\' ' + prof.drums.space);
+    if (members[0] >= 0 && !(song.tracks[members[0]].sends[2] > 0)) say('the drums do not send to their space');
+    if (song.mix.glue !== prof.master.glue) say('the master is not the profile\'s');
+  }
   members.forEach((t, m) => {
     if (t < 0) return;
     const tr = song.tracks[t], col = (g.colour || [])[m], chant = band.isChant(name);

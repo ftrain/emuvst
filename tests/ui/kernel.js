@@ -381,14 +381,11 @@ module.exports = (H, assert) => {
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
-  T['icons: made from their vector sources; every icon a page names exists; colour icons outlined in black'] = async () => {
+  T['icons: made from their vector sources; every icon the pages named exists; colour icons outlined in black'] = async () => {
     const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../tools/make_icons.mjs'), '--check'], { encoding: 'utf8' });
     assert.strictEqual(run.status, 0, 'ui/os/icons.js is what tools/icons/src makes: ' + run.stderr + run.stdout);
-    const icon0 = G.icon, missing = new Set();
-    G.icon = (name, ...rest) => { if (!G.hasIcon(name)) missing.add(name); return icon0(name, ...rest); };
-    try { for (const p of VIEWS()) H.page(p.key); }
-    finally { G.icon = icon0; }
-    assert.deepStrictEqual([...missing], [], 'icons named on screen that do not exist');
+    // every page has been drawn many times by the tests before this one: nothing asked for an icon that is not there
+    assert.deepStrictEqual([...H.missingIcons], [], 'icons named on screen that do not exist');
     for (const [n, e] of Object.entries(G.ICONS)) for (const [sz, bm] of Object.entries(e)) {
       assert.strictEqual(bm.length, +sz, n + '@' + sz + ' is square'); assert(bm.every(r => r.length === +sz), n + '@' + sz + ' rows');
       if (/[a-z]/.test(bm.join(''))) assert(bm.join('').includes('#'), n + '@' + sz + ': a colour icon has its outline');

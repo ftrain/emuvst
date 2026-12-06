@@ -53,7 +53,7 @@ C.defs('arrange', [
     run: (c, a) => { const cols = G.TRACK, now = cols.indexOf(c.s.scenes[a.i].color); return [O.set(['scenes', a.i, 'color'], cols[(now + 1 + cols.length) % cols.length])]; } },
   { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Right-click a section: launch it, rename or colour its scene, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   // NEW NOTES: an empty pattern for this track, as long as the section, placed in it, and NOTES open on it to write
-  { id: 'cell.newNotes', label: 'NEW NOTES', icon: 'pencil', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].patterns.length < 64,
+  { id: 'cell.newNotes', label: 'NEW NOTES', icon: 'newnotes', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].patterns.length < 64,
     tip: (c, a) => 'A new empty pattern for ' + (c.s.tracks[a.t] || c.tr).name + ', as long as this section, played here' + (a.alone ? ' alone' : '') + '; NOTES opens on it to draw',
     gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { t: rnd(r, c.s.tracks.length), alone: r() < 0.3 }) : null; },
     run: (c, a) => {
