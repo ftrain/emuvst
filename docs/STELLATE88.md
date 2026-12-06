@@ -1625,6 +1625,39 @@ reordered by a drag, undone and redone, an overlap refused (by the tool, with a 
 the lints with the strip (drum and pitched), PLAIN NOTES, and undo back to the start; (lores.js) the button, the
 sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints. `s88v3`'s check that the demo songs play their version 2 notes reads ACID JAM without its SUBs (they are new music).
 
-**Not done yet**: moving or resizing a SUB's box (make a new one); drawing one in LO-RES; SUBs in the band composer;
+**Moving and resizing a SUB** (branch s88-subedit). Paul: *"how do i change the size of a sub"*.
+
+![a SUB under the SUB tool: its handles](subseq/notes-handles.png) ![its end dragged two steps back: the box it will be, dashed, and what it drops](subseq/notes-resize.png)
+
+- **The gestures.** With the SUB tool (B), the pointer over a SUB shows eight handles (its corners and the middles of
+  its edges). Drag an edge or a corner to resize it, snapping to steps and rows; drag inside it to move it; a click
+  inside still picks it. With DRAW or SELECT, the box's letter tag is the grip: drag it to move the SUB, click it to show
+  its chain. So moving never fights drawing: inside a box, DRAW draws notes as before, and only the tag (and, with the
+  SUB tool, the whole box) moves it. The 303 steps have no rows: there, only the ends and a drag inside. Nothing changes
+  until the drag ends (one undo step); meanwhile the box it will be is drawn dashed, with **DROPS 2 NOTES** in red when
+  the resize would drop notes of other variants.
+- **The notes.** The pattern's notes never move and never go: the box only decides which of them are the shown
+  variant. Grown, the box takes in the pattern notes it now covers (they are the shown variant's); the other variants
+  are silent in the new part, as an empty variant is. Shrunk, the shown variant's notes outside it are plain notes again;
+  the other variants' notes outside it are dropped, and the status line says how many ("2 notes in other variants
+  dropped. Undo brings them back"; while dragging, the box says it first). Each note of the other variants stays where it
+  plays when an edge moves (they are rebased on the new corner). Moved, the other variants go with the box (they are kept
+  from its corner); the notes under the old place stay where they are as plain notes, and the ones under the new place
+  are the shown variant's. A move never drops a note.
+- **Overlap and bounds.** An edge or a move goes a step (or a row) at a time towards the pointer and stops before it
+  would overlap another SUB or leave the pattern's steps or rows (rows 0 to 127, pads 1 to 8); the status line says
+  which ("Stopped at the next SUB. SUBs cannot overlap", "Stopped at the edge of the pattern"). The commands refuse a box
+  that overlaps or leaves the pattern, as the kernel's invariants and the engine do.
+- **Commands.** `sub.resize {k, s, len, lo, hi}` and `sub.move {k, s, lo}` (its size kept), each with `when` and
+  `needs`, so the walk reaches them. Kernel edits: `E.resizeSub`, `E.moveSub`, `E.subReach` (the nearest box a drag can
+  reach), `E.subDrops` (what a resize would drop).
+- **LO-RES.** Handles at finger size do not fit a 10 to 24 pixel cell, so the SUBS sheet's SUB has its box under ITS BOX:
+  START and END a step earlier or later, TOP and BOTTOM a row (or a pad) up or down, and MOVE left, right, up and down;
+  a button that would overlap or leave the pattern is off. On the notes, with the SUB tool, a drag that starts inside a
+  SUB moves it.
+
+![LO-RES: the SUBS sheet's box buttons](subseq/lores-box.png)
+
+**Not done yet**: SUBs in the band composer;
 a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
 records into the pattern (the shown variant).
