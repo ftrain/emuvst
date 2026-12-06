@@ -1718,8 +1718,11 @@ note sounds (the engine's status `drvRow`: the newest driven voice's rows, and i
 the rate, ticks a sixteenth, speed, digi, vibrato, portamento, hard restart, chord, the operators WAVE and PULSE drive,
 and the CHIP TRICKS (SYNC FROM and RING FROM per operator). DRIVER PROGRAMS starts from a program (MAJOR CHORD, MINOR
 CHORD, OCTAVES, SID SNARE, SID KICK, PWM SWEEP, FILTER SWEEP, DELAYED VIBRATO). Every edit is a command and one undo step.
-LO-RES (`lo-driver.js`): SOUND's card has a DRIVER button; the page is one table at a time (four tabs), the row picked
-large with the rows before and after a tap away, lit while it plays, its ticks and value dragged, its mode a tap.
+LO-RES (`lo-driver.js`, a card of MORE that stands for DRIVER under the parity of 13.7): TABLES is one table at a
+time (four tabs), its rows a tap each (the one playing lit amber), the row picked edited below (ticks and value dragged or
+typed on the number pad, the mode and the WAVE flags a tap), ROW, LOOP, END, delete and clear; a sound without a driver
+gets one or starts from a program. SETUP: the chip tricks first, then the rate, vibrato, portamento, restart, chord,
+digi and the operators WAVE and PULSE drive.
 
 ![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
 
