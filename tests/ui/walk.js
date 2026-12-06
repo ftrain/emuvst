@@ -17,10 +17,17 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988);
+  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 600);
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const node = () => U.page + ' / ' + V.chart().state;
-  const inForce = c => c.scope === 'global' || c.scope === 'ui' || c.scope === U.page;
+  // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
+  // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)
+  let LORES = false;
+  const isLo = c => c.scope === 'lores' || !!c.lores;
+  const node = () => (LORES ? 'LO ' + U.lo.tab + (U.lo.sheet ? ' sheet' : '') : U.page) + ' / ' + V.chart().state;
+  // (in LO-RES, the commands of the HI-RES page a LO-RES page stands for are in force too: PLAY and SCENES are
+  // ARRANGE's, NOTES and MIX theirs; their buttons run them)
+  const loHi = () => { const t = V.lo.TABS.find(x => x.key === U.lo.tab); return t && t.hi && !U.lo.sheet ? t.hi : null; };
+  const inForce = c => LORES ? (c.scope === 'lores' || c.scope === loHi() || ((c.scope === 'global' || c.scope === 'ui') && !c.lores)) : !isLo(c) && (c.scope === 'global' || c.scope === 'ui' || c.scope === U.page);
   const settle = async () => { for (let k = 0; k < 4; ++k) await H.tick(1); H.frames(1); };
   const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r('timeout'), ms))]);
 
@@ -52,7 +59,7 @@ module.exports = (H, assert) => {
     K.menu = null; K.dialog = null; K.edit = null; K.drag = null;
     if (V.playing()) { M.stop(); await H.tick(2); }
     St.reset(); U.transport = X.initial(); Doc.load(O.clone(start)); Doc.errors.length = 0; V.errors.length = 0; H.errors.length = 0; K.lint.clear(); K.cmdless.clear(); K.tipless.clear();
-    V.go('notes'); await settle();
+    V.go('notes'); U.lo.on = LORES ? 1 : 0; await settle();
   }
   // the commands that may start the transport: a person pressing PLAY, LOOP SCENE, the space bar or RECORD (and RESAMPLE,
   // which plays the song to record it). Nothing else (a rename, a scene launched while stopped, a page, a preset, a
@@ -91,12 +98,14 @@ module.exports = (H, assert) => {
     return cur;
   }
 
-  T['the command graph, walked: every command reached, the invariants after every step'] = async () => {
-    start = O.clone(M.song);
+  // the walk, in a mode: the commands of that mode reached, written to tests/ui/<file>.json and .dot
+  async function walk(lores, steps, file) {
+    LORES = lores;
+    start = start || O.clone(M.song);
     C.reached.clear(); const r = prng(SEED), taken = [], edges = new Map(), seenEdge = new Set();
     await reset();
     let failure = null;
-    for (let i = 0; i < STEPS && !failure; ++i) {
+    for (let i = 0; i < steps && !failure; ++i) {
       const ctx = C.ctx(), from = node();
       const cands = [];
       for (const c of C.all()) { if (!inForce(c) || !c.gen) continue; let a; try { a = c.gen(ctx, r); } catch (e) { a = null; } if (a == null || !C.when(c.id, a, ctx)) continue; cands.push([c.id, a]); }
@@ -107,7 +116,7 @@ module.exports = (H, assert) => {
       // a command never reached that cannot run yet: one of its family that can (lane.add before lane.dst ...)
       if (!fresh.length && r() < 0.5) { const want = new Set(C.all().filter(c => !C.reached.has(c.id) && inForce(c)).map(c => c.id.split('.')[0])); const kin = cands.filter(([id]) => want.has(id.split('.')[0]) || (want.has('roll') && id === 'roll.zoom')); if (kin.length) fresh.push(kin[Math.floor(r() * kin.length)]); }
       // nothing new here: go to a page that still has commands never reached (a person looking around)
-      if (!fresh.length && r() < 0.5) { const pages = new Set(C.all().filter(c => !C.reached.has(c.id) && c.scope !== 'global' && c.scope !== 'ui').map(c => c.scope)); const go = [...pages].filter(p => p !== U.page && C.get('go.' + p)).map(p => ['go.' + p, {}]); if (go.length) fresh.push(go[Math.floor(r() * go.length)]); }
+      if (!fresh.length && r() < 0.5 && !LORES) { const pages = new Set(C.all().filter(c => !C.reached.has(c.id) && c.scope !== 'global' && c.scope !== 'ui' && !isLo(c)).map(c => c.scope)); const go = [...pages].filter(p => p !== U.page && C.get('go.' + p)).map(p => ['go.' + p, {}]); if (go.length) fresh.push(go[Math.floor(r() * go.length)]); }
       const pool = fresh.length && r() < 0.85 ? fresh : unseen.length && r() < 0.6 ? unseen : cands;
       const [id, args] = pool[Math.floor(r() * pool.length)];
       const step = { id, args: Object.assign({}, args, { open: undefined }) };
@@ -119,19 +128,20 @@ module.exports = (H, assert) => {
       const bad = res === 'ok' ? await check(i) : [res];
       if (bad.length) failure = { at: i, why: bad };
     }
-    // the coverage and the graph
-    const never = C.all().filter(c => !C.reached.has(c.id)).map(c => c.id).sort();
-    const covered = { seed: SEED, steps: STEPS, commands: C.all().length, reached: C.all().length - never.length, never, counts: Object.fromEntries([...C.reached.entries()].sort()) };
-    fs.writeFileSync(path.join(__dirname, 'commands-covered.json'), JSON.stringify(covered, null, 1) + '\n');
+    // the coverage and the graph: HI-RES every command but LO-RES's; LO-RES its own (and the everywhere ones it reached)
+    const mine = C.all().filter(c => lores ? c.scope === 'lores' : !isLo(c));
+    const never = mine.filter(c => !C.reached.has(c.id)).map(c => c.id).sort();
+    const covered = { seed: SEED, steps, commands: mine.length, reached: mine.length - never.length, never, counts: Object.fromEntries([...C.reached.entries()].sort()) };
+    fs.writeFileSync(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
     const nodes = new Set(); for (const e of edges.keys()) e.split('\u0000').forEach(n => nodes.add(n));
     const q = s => '"' + s.replace(/"/g, '\\"') + '"';
     const dot = ['digraph commands {', '  rankdir=LR; node [shape=box, fontname="Helvetica"]; edge [fontsize=9, fontname="Helvetica"];']
       .concat([...nodes].sort().map(n => '  ' + q(n) + ';'))
       .concat([...edges.entries()].map(([e, ids]) => { const [a, b] = e.split('\u0000'); const list = [...ids].sort(); return '  ' + q(a) + ' -> ' + q(b) + ' [label=' + q(a === b ? list.length + ' commands' : list.join('\\n')) + (a === b ? ', tooltip=' + q(list.join(' ')) : '') + '];'; }))
       .concat(['}']);
-    fs.writeFileSync(path.join(__dirname, 'commands.dot'), dot.join('\n') + '\n');
+    fs.writeFileSync(path.join(__dirname, file.replace('commands-covered', 'commands') + '.dot'), dot.join('\n') + '\n');
     if (K.legacyLint.size) console.log('     on the pages being redrawn (SOUND, TABLE, BAND), text that overflows: ' + [...K.legacyLint.values()].slice(0, 6).map(l => l.page + ' ' + l.id + ' "' + l.text + '"').join(', '));
-    console.log(`     walked ${taken.length} steps (seed ${SEED}): ${covered.reached} of ${covered.commands} commands reached, ${nodes.size} states, ${edges.size} edges`);
+    console.log(`     walked ${taken.length} steps (seed ${SEED}${lores ? ', LO-RES' : ''}): ${covered.reached} of ${covered.commands} ${lores ? 'LO-RES ' : ''}commands reached, ${nodes.size} states, ${edges.size} edges`);
     if (failure) {
       const steps = taken.slice(0, failure.at + 1), small = await shrink(steps), again = await replay(small);
       await reset();
@@ -139,6 +149,11 @@ module.exports = (H, assert) => {
     }
     await reset();
     assert.deepStrictEqual(never, [], 'every registered command is reached');
-  };
+  }
+  const back = async f => { try { await f(); } finally { LORES = false; U.lo.on = 0; H.frames(1); } };
+  T['the command graph, walked: every command reached, the invariants after every step'] = () => back(() => walk(false, STEPS, 'commands-covered'));
+  // LO-RES (13.6): the same invariants, and LO-RES's own lints (a target at least 26 px on its short side, nothing off
+  // its page) in K.lint, after every step; view.lores, which leaves the mode, is reached by the tests (tests/ui/lores.js)
+  T['the command graph, walked in LO-RES: its commands reached, the invariants (and the finger-sized lint) after every step'] = () => back(() => walk(true, STEPS_LO, 'commands-covered-lores'));
   return T;
 };

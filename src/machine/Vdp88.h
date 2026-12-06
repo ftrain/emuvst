@@ -25,7 +25,8 @@ struct Surface {
 
 class Vdp88 : public Device {
 public:
-    static constexpr int W = 1024, H = 640;
+    static constexpr int W = 1024, H = 640;   // HI-RES, the largest mode; LO-RES is 320 x 200 (spec 13.6)
+    static constexpr int kLoW = 320, kLoH = 200;
     static constexpr Time kFrame = kSecond / 60;
     Vdp88();
 
@@ -40,6 +41,8 @@ public:
     void freeSurface(int id);
     Surface* surface(int id);
     Surface& fb() { return *surfaces[0]; }
+    int width() const { return surfaces[0]->w; }  // the framebuffer's size: the video mode's
+    int height() const { return surfaces[0]->h; }
 
     // ---- the blitter (colour: a palette index; alpha 0..255 blends on the framebuffer, through the palette)
     void setClip(int s, int x0, int y0, int x1, int y1); // x1 < 0: the whole surface
@@ -58,8 +61,8 @@ public:
     void pxRing(int s, double x, double y, double r, int width, double a0, double a1, uint8_t c, int alpha);
 
     // ---- the screen out
-    void toRGBA(uint32_t* out) const; // W*H pixels, 0xAABBGGRR (RGBA bytes)
-    bool savePng(const std::string& path) const;
+    void toRGBA(uint32_t* out) const; // width()*height() pixels, 0xAABBGGRR (RGBA bytes)
+    bool savePng(const std::string& path, int scale = 1) const; // each pixel a scale x scale block (nearest)
     int distinctColours() const;
     uint64_t frames = 0;
 
