@@ -20,14 +20,6 @@ inline float ringAt(const std::vector<int16_t>& r, double p) {
     const float f = float(q - double(i));
     return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
 }
-inline float ringAt(const std::vector<float>& r, double p) {
-    const size_t n = r.size();
-    double q = std::fmod(p, double(n));
-    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
-    const size_t i = std::min(n - 1, size_t(q)), j = (i + 1) % n;
-    const float f = float(q - double(i));
-    return r[i] + (r[j] - r[i]) * f;
-}
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
@@ -285,60 +277,6 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
     peak = pk;
     tl0 = tl; tr0 = tr;
     for (int s = 0; s < numFx; ++s) ts0[s] = sends[s];
-}
-
-void Stutter::prepare(double rate) {
-    sr = rate;
-    for (auto& r : ring) r.assign(size_t(sr * 8), 0.f);
-    w = 0;
-    active = false;
-    g = 0;
-}
-
-void Stutter::process(float* L, float* R, int n, bool on, int len, float mix, const Clock& clk) {
-    if (ring[0].empty()) return;
-    const size_t N = ring[0].size();
-    const int li = std::clamp(len, 0, numStutterLen - 1);
-    const double s16 = 1 / std::max(1e-9, clk.inc16);
-    const float gk = float(1 - std::exp(-1 / (0.004 * sr)));
-    const double XF = std::max(32.0, sr * 0.002);
-    for (int i = 0; i < n; ++i) {
-        if (on && !active) { // take the slice just played
-            active = true;
-            loopLen = std::min(STUTTER_STEPS[li] * s16, double(N) / 3);
-            loopStart = double(w) - loopLen;
-            pos = 0;
-            reps = 0;
-        }
-        if (!on && active && g < 1e-4f) active = false;
-        const float target = on ? clampf(mix, 0, 1) : 0.f;
-        g += (target - g) * gk;
-        float yl = L[i], yr = R[i];
-        if (active) {
-            const double q = std::fmod(pos, loopLen);
-            float a[2];
-            for (int c = 0; c < 2; ++c) {
-                float x = ringAt(ring[c], loopStart + q);
-                if (q < XF && pos >= loopLen) { // crossfade the loop's seam
-                    const float f = float(q / XF);
-                    x = x * f + ringAt(ring[c], loopStart + loopLen + q) * (1 - f);
-                }
-                a[c] = x;
-            }
-            pos += 1;
-            if (pos >= loopLen * (reps + 1)) {
-                ++reps;
-                if (li == numStutterLen - 1 && reps % 2 == 0 && loopLen > 0.5 * s16 + 1) { loopLen *= 0.5; pos = 0; reps = 0; }
-            }
-            yl = L[i] + (a[0] - L[i]) * g;
-            yr = R[i] + (a[1] - R[i]) * g;
-        }
-        ring[0][w] = L[i];
-        ring[1][w] = R[i];
-        if (++w == N) w = 0;
-        L[i] = yl;
-        R[i] = yr;
-    }
 }
 
 } // namespace s88

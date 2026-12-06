@@ -790,7 +790,9 @@ SPEED UP, HALF TIME, DOUBLE TIME, REVERSE (the last bar, or beat), SHUFFLE (the 
 seeded order), SCRATCH, GATE (a seeded 16-step pattern), BUILD (accelerating retriggers, a rising high-pass and
 level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), AUTO REMIX (a bar or a beat of each, chosen by
 `seed`, ending on a fill). Commands `remix(mode, opts)` and `remixStop(now)`; the STUTTER parameter holds it with
-`song.remix`; REMIX MODE, LEN and MIX are host parameters; status `remix: {state, mode, target, progress}`.
+`song.remix`; REMIX MODE, LEN and MIX are host parameters; status `remix: {state, mode, target, progress}`. The old
+`Stutter` class (Insert.h/.cpp), dead since REMIX, is gone (s88-fixes); `Command::Stutter` and the STUTTER parameters
+are REMIX's.
 
 **Levels and proof.** Presets levelled to -20 LUFS (loudest 400 ms at C3, velocity 100; kits over their pads) by
 `build/s88level presets --write`: patches from 39.6 LU of spread (the middle 80% within 14.2 LU) to 190 of 192

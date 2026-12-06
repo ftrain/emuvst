@@ -1,5 +1,5 @@
 // DSP-88: the insert on every track (before its level and sends), the track strip (level, pan, mute, sends,
-// smoothed so nothing clicks) and the master STUTTER. Memory is allocated in prepare(); process() does not allocate.
+// smoothed so nothing clicks). (The master STUTTER is REMIX's, Remix.h.) Memory is allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Fx.h"
 #include "Model.h"
@@ -50,22 +50,6 @@ public:
 private:
     float gl = -1, gr = -1, gs[numFx] = { -1, -1, -1 };
     float tl0 = 0, tr0 = 0, ts0[numFx] = {}; // the last block's targets: this block's glide from them
-};
-
-class Stutter {
-public:
-    void prepare(double sr);
-    // on: held; len: STUTTER_STEPS index; mix 0..1
-    void process(float* L, float* R, int n, bool on, int len, float mix, const Clock& clk);
-
-private:
-    double sr = 48000;
-    std::vector<float> ring[2];
-    size_t w = 0;
-    bool active = false;
-    float g = 0;
-    double loopStart = 0, loopLen = 1, pos = 0;
-    int reps = 0;
 };
 
 } // namespace s88
