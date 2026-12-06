@@ -14,6 +14,7 @@
 //      singers within 2 cents on average; the CHOIR and CHANT + BEAT demos' singers within 3 cents of their notes
 //   5. the sample library: 96% of its pitched zones play within 3 cents of their note, and the named ones all do
 //   6. the HALL's tail rings on its note as near as a reverb can (an ideal one measured beside it)
+//   7. the voices clean through the chain: linear to the fader, the master's tape at most -25 dB on them
 #include "../src/stellate88/Studio.h"
 #include "Pitch.h"
 #include "../src/stellate88/Speech.h"
@@ -340,6 +341,79 @@ int main() {
                 sum += std::fabs(cc); worst = std::max(worst, std::fabs(cc)); ++cnt;
             }
             check(sum / cnt <= 6 && worst <= 30, "the HALL's tail rings on its note: " + std::to_string(sum / cnt) + " cents on average, " + std::to_string(worst) + " at worst (an ideal reverb: 2.6, 12)");
+        }
+    }
+
+    // ---- 7. the voices clean through the chain (Paul: "Choir voices now distort -- even lower volumes. They saturate.").
+    // The master's tape came before its limiter, a clip at full scale, and the leveller's trim (RIVER +16 dB) drove the bus
+    // 13 dB into it. Each VOICE preset with four singers at velocity 127, a held vowel and a legato word, on a track at 100
+    // in a song with RIVER's trim: (a) the track's output is linear in its fader (nothing before the fader saturates); (b)
+    // the master's tape adds at most -25 dB to it (its distortion against the signal: what is left after the limiter has
+    // taken the peaks, a gain and no distortion); (c) the demo songs' tape under -25 dB.
+    {
+        bool ok2 = false;
+        const Json river = Json::parse(readFile(UI + "/songs/river.json"), &ok2);
+        const double trim = river["mix"]["gain"].num(0);
+        auto voiceSong = [&](const Json& patch, double level, const std::string& mix) {
+            Json song = Json::parse("{\"v\":2,\"name\":\"V\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"mode\":1,\"sends\":[0,0,0],\"lyric\":\"ah oh\"}],\"master\":85}", &ok2);
+            Json& tr = song.find("tracks")->at(0);
+            tr.set("patch", patch);
+            tr.set("level", Json(level));
+            Json m = Json::parse(mix, &ok2);
+            m.set("gain", Json(trim));
+            song.set("mix", m);
+            auto st = fresh();
+            st->setSong(song);
+            Engine& e = st->engine();
+            std::vector<float> L(BLOCK), R(BLOCK), tl, ml;
+            double tape = -100;
+            std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK));
+            float* outs[32];
+            for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
+            e.process(L.data(), R.data(), outs, BLOCK);
+            const std::vector<std::tuple<double, int, bool>> ev = { { 0.05, 55, true }, { 1.2, 60, true }, { 1.25, 55, false }, { 2.3, 60, false } };
+            size_t k = 0;
+            for (int b = 0; b < int(2.5 * SR / BLOCK); ++b) {
+                const double t = double(b) * BLOCK / SR;
+                while (k < ev.size() && std::get<0>(ev[k]) <= t) { if (std::get<2>(ev[k])) e.noteOn(0, std::get<1>(ev[k]), 127); else e.noteOff(0, std::get<1>(ev[k])); ++k; }
+                e.process(L.data(), R.data(), outs, BLOCK);
+                for (int i = 0; i < BLOCK; ++i) { tl.push_back(to[0][size_t(i)]); ml.push_back(L[size_t(i)]); }
+                tape = std::max(tape, double(e.status().mix.tapeDb));
+            }
+            return std::make_tuple(tl, ml, tape);
+        };
+        auto residual = [](const std::vector<float>& a, const std::vector<float>& b, double kk, size_t from) {
+            double e = 0, s = 0;
+            for (size_t i = from; i < std::min(a.size(), b.size()); ++i) { const double d = a[i] - kk * b[i]; e += d * d; s += double(a[i]) * a[i]; }
+            return 10 * std::log10(std::max(e, 1e-30) / std::max(s, 1e-30));
+        };
+        double worstFader = -999, worstMaster = -999;
+        std::string worstName;
+        for (const auto& item : list.items()) {
+            Json p = item["patch"];
+            int vo = -1;
+            for (size_t q = 0; q < p["ops"].size(); ++q) if (p["ops"][q]["type"].str("") == "VOICE") vo = int(q);
+            if (vo < 0) continue;
+            p.find("ops")->at(size_t(vo)).set("choir", Json(4));
+            const auto a = voiceSong(p, 100, "{}"), b = voiceSong(p, 50, "{}");
+            const double rf = residual(std::get<0>(a), std::get<0>(b), 2, 0), rm = std::get<2>(a);
+            worstFader = std::max(worstFader, rf);
+            if (rm > worstMaster) { worstMaster = rm; worstName = item["name"].str("?"); }
+        }
+        check(worstFader < -100, "VOICE presets, 4 singers, velocity 127: the track's output is linear in its fader (" + std::to_string(worstFader) + " dB)");
+        check(worstMaster < -25, "VOICE presets, 4 singers, velocity 127, at RIVER's trim: the master's tape adds at most -25 dB (" + std::to_string(worstMaster) + " dB, " + worstName + ")");
+        for (const char* f : { "river.json", "choir.json", "chant-beat.json" }) {
+            Json song = Json::parse(readFile(UI + "/songs/" + f), &ok2);
+            auto st = fresh();
+            st->setSong(song);
+            Engine& e = st->engine();
+            std::vector<float> L(BLOCK), R(BLOCK);
+            e.process(L.data(), R.data(), nullptr, BLOCK);
+            st->setTransport(1, 0, 0, -1);
+            st->command({ Command::Play });
+            double tape = -100;
+            for (int b = 0; b < int(40 * SR / BLOCK); ++b) { e.process(L.data(), R.data(), nullptr, BLOCK); tape = std::max(tape, double(e.status().mix.tapeDb)); }
+            check(tape < -25, std::string(f) + ": the master's tape at most -25 dB of the signal (" + std::to_string(tape) + " dB)");
         }
     }
 
