@@ -318,6 +318,9 @@ if(S88_NATIVE)
   # every page by the mouse, keys, undo/redo, the qwerty piano, a floppy out and back in, a save (in a scratch home)
   add_test(NAME s88native_pages COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/pages.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  set_tests_properties(s88native s88native_pages PROPERTIES TIMEOUT 300
+  # LO-RES, the 320x200 video mode: every tab by a finger, a drum step, back to HI-RES (shots at 1x and 4x)
+  add_test(NAME s88native_lores COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/lores.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  set_tests_properties(s88native s88native_pages s88native_lores PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()

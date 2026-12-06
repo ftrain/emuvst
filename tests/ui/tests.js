@@ -444,7 +444,7 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ the pixel rule: everything is drawn in logical pixels, through gfx
   T['pixel lint: no raw canvas strokes outside gfx.js, nothing thinner than a logical pixel'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
-    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f))).filter(f => f.endsWith('.js') && !f.endsWith('gfx.js'));
+    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js') && !f.endsWith('gfx.js'));
     const RAW = /\.(stroke|strokeRect|strokeText|lineTo|moveTo|arc|arcTo|ellipse|bezierCurveTo|quadraticCurveTo|fillRect|drawImage|getContext|createPattern)\(|lineWidth\s*=/;
     const bad = [];
     for (const f of files) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (RAW.test(l)) bad.push(path.basename(f) + ':' + (i + 1) + ' ' + l.trim().slice(0, 90)); });
@@ -518,7 +518,7 @@ module.exports = (H, assert) => {
   };
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
-    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f))).filter(f => f.endsWith('.js'));
+    const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
   };
   return T;

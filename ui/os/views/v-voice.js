@@ -44,7 +44,7 @@ function draw(r) {
   rowsN = Math.min(3, Math.max(1, words.length ? rowsN : 1));
   const lh = 18 + 6 + 26 + 6 + rowsN * 52 + 4;
   const lr = K.panel(c.x + 6, c.y, c.w - 12, lh, 'LYRIC · ' + tr.name + ' SINGS A WORD A NOTE', { col: 'g3', icon: 'pVoice' });
-  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, Object.assign(C.bind('track.lyric'), { upper: false, max: 120, allowEmpty: true, placeholder: 'Type the words it sings' }));
+  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, Object.assign(C.bind('track.lyric'), { upper: false, max: 120, allowEmpty: true, elide: true, placeholder: 'Type the words it sings' })); // (a long lyric shows cut; it is kept whole)
   let x = lr.x, y = lr.y + 32;
   if (!words.length) K.label('vc.nowords', lr.x + 4, y + 20, lr.w - 8, 'No words yet: type a lyric above.', 'g4');
   cards.forEach((cd, i) => {

@@ -1,11 +1,13 @@
 // STELLATE 88.app: the machine (Stellate88.h) in an SDL3 window, or headless.
 //
-//   "STELLATE 88" [floppy.png]                       the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
-//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir]
+//   "STELLATE 88" [--lores] [floppy.png]             the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
+//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores]
 //
-// The window shows the 1024 x 640 framebuffer at the largest whole-number scale that fits (nearest-neighbour,
-// letterboxed, retina-correct: scaled in the display's pixels, not its points). Cmd+F (or Cmd+Ctrl+F) toggles
-// fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels. The menu bar (MacHost.mm) runs DMAOS's own commands.
+// The window shows the framebuffer (HI-RES 1024 x 640, or LO-RES 320 x 200: DMAOS's view.lores switches the mode and
+// the framebuffer follows) at the largest whole-number scale that fits (nearest-neighbour, letterboxed, retina-correct:
+// scaled in the display's pixels, not its points); a change of mode keeps the window and rescales. Cmd+F (or
+// Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels of the mode. The menu bar
+// (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up).
 //
 // Headless, nothing is opened: the machine runs in machine time (as fast as it can, the same every time), the sound
 // chips render exactly the samples that time covers, and a script drives it (see runScript below). Exit status 0
@@ -121,13 +123,14 @@ void scriptKey(const std::string& spec, std::string& key, int& m) {
 //   page KEY                go to a page (arrange, notes, sound, table, mod, sample, voice, mix, perform, band, chords, files)
 //   menu ID                 a menu bar item (file.save, edit.undo, file.export ...)
 //   open PATH               a floppy PNG, as from the Finder      open-last-export   the one the last export wrote
-//   shot PATH               the framebuffer as a PNG
+//   shot PATH [K]           the framebuffer at its size (the mode's) as a PNG; K: each pixel K x K (nearest)
 //   perf LABEL              how long DMAOS takes to draw a frame (the last, the worst since the last perf)
 //   reset-sound             forget the sound so far (the next expect-sound measures from here)
 //   expect-screen N         at least N different colours on the screen
 //   expect-sound RMS        the sound since the last reset-sound at least this loud (RMS, 0..1)
 //   expect-js EXPR          EXPR is true in DMAOS
 //   expect-no-errors        DMAOS has reported no errors
+//   expect-size W H         the framebuffer is W x H (the video mode: 1024 640 HI-RES, 320 200 LO-RES)
 struct Runner {
     Stellate88& m;
     Time t = 0;
@@ -189,7 +192,17 @@ struct Runner {
         else if (op == "menu") { m.cpuA->command(rest); run(50); }
         else if (op == "open") { if (!m.openFloppy(rest)) fail("open " + rest); run(300); }
         else if (op == "open-last-export") { if (m.fdc.lastExport.empty() || !m.openFloppy(m.fdc.lastExport)) fail("no export to open"); run(300); }
-        else if (op == "shot") { if (!m.vdp.savePng(rest)) fail("shot " + rest); else std::printf("shot %s\n", rest.c_str()); }
+        else if (op == "shot") {
+            std::string path = rest;
+            int k = 1;
+            const size_t sp = rest.find_last_of(' ');
+            if (sp != std::string::npos && sp + 1 < rest.size() && rest.find_first_not_of("0123456789", sp + 1) == std::string::npos) {
+                k = std::atoi(rest.c_str() + sp + 1); path = rest.substr(0, sp);
+                while (!path.empty() && path.back() == ' ') path.pop_back();
+            }
+            if (k < 1 || !m.vdp.savePng(path, k)) fail("shot " + rest);
+            else std::printf("shot %s (%dx%d x%d)\n", path.c_str(), m.vdp.width(), m.vdp.height(), k);
+        }
         else if (op == "perf") { std::printf("perf %s: last frame %.1f ms, worst %.1f ms\n", rest.c_str(), m.cpuA->lastFrameMs, m.cpuA->worstFrameMs); m.cpuA->worstFrameMs = 0; }
         else if (op == "reset-sound") m.snd.resetStats();
         else if (op == "expect-screen") {
@@ -204,17 +217,25 @@ struct Runner {
             if (!(m.snd.rms() >= want)) fail("expect-sound: rms " + std::to_string(m.snd.rms()) + " < " + std::to_string(want));
         }
         else if (op == "expect-js") { const std::string r = m.cpuA->eval("!!(" + rest + ")"); if (r != "true") fail("expect-js " + rest); }
+        else if (op == "expect-size") {
+            int w = 0, h = 0; a >> w >> h;
+            if (m.vdp.width() != w || m.vdp.height() != h)
+                fail("expect-size: the framebuffer is " + std::to_string(m.vdp.width()) + "x" + std::to_string(m.vdp.height()) + ", not " + std::to_string(w) + "x" + std::to_string(h));
+        }
         else if (op == "expect-no-errors") { if (m.cpuA->errorCount) fail("DMAOS reported " + std::to_string(m.cpuA->errorCount) + " errors: " + m.cpuA->log.front()); }
         else { fail("unknown script command: " + op); return false; }
         return true;
     }
 };
 
-int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav) {
+const char* kLoresOn = "S88C.exec('view.lores', { on: 1 })";
+
+int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav, bool lores) {
     Runner r { m };
     if (!wav.empty()) m.snd.recordWav(wav);
     const auto t0 = std::chrono::steady_clock::now();
     r.run(1000); // DMAOS boots: the library, the song, the first frames
+    if (lores) r.line(std::string("js ") + kLoresOn);
     if (!script.empty()) {
         std::ifstream f(script);
         if (!f) { std::fprintf(stderr, "can't read %s\n", script.c_str()); return 2; }
@@ -237,9 +258,10 @@ struct App {
     SDL_Renderer* ren = nullptr;
     SDL_Texture* tex = nullptr;
     SDL_FRect dst { 0, 0, 1024, 640 };
-    std::vector<uint32_t> rgba = std::vector<uint32_t>(size_t(Vdp88::W * Vdp88::H));
+    int fw = Vdp88::W, fh = Vdp88::H; // the framebuffer's size (the video mode's) the texture has
+    std::vector<uint32_t> rgba = std::vector<uint32_t>(size_t(Vdp88::W * Vdp88::H)); // the largest mode's
     std::vector<std::string> pendingOpen;
-    bool ready = false, quit = false;
+    bool ready = false, quit = false, lores = false;
     int buttons = 0;
     SDL_FingerID primaryFinger = 0;
     bool penDown = false;
@@ -250,23 +272,32 @@ struct App {
     void layout() {
         int w = 0, h = 0;
         SDL_GetCurrentRenderOutputSize(ren, &w, &h);
-        float k = float(std::min(w / Vdp88::W, h / Vdp88::H));
-        if (k < 1) k = std::min(float(w) / Vdp88::W, float(h) / Vdp88::H); // smaller than 1x: fit, still nearest
-        dst.w = Vdp88::W * k; dst.h = Vdp88::H * k;
+        float k = float(std::min(w / fw, h / fh));
+        if (k < 1) k = std::min(float(w) / fw, float(h) / fh); // smaller than 1x: fit, still nearest
+        dst.w = fw * k; dst.h = fh * k;
         dst.x = std::floor((float(w) - dst.w) / 2); dst.y = std::floor((float(h) - dst.h) / 2);
     }
     // a window point to a logical pixel of the screen
     bool toScreen(float wx, float wy, float& x, float& y) {
         float rx = wx, ry = wy;
         SDL_RenderCoordinatesFromWindow(ren, wx, wy, &rx, &ry);
-        x = (rx - dst.x) * Vdp88::W / dst.w;
-        y = (ry - dst.y) * Vdp88::H / dst.h;
-        return x >= 0 && y >= 0 && x < Vdp88::W && y < Vdp88::H;
+        x = (rx - dst.x) * fw / dst.w;
+        y = (ry - dst.y) * fh / dst.h;
+        return x >= 0 && y >= 0 && x < fw && y < fh;
     }
     void scale(int k) {
         if (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) SDL_SetWindowFullscreen(win, false);
         const float d = SDL_GetWindowPixelDensity(win);
-        SDL_SetWindowSize(win, int(std::lround(Vdp88::W * k / (d > 0 ? d : 1))), int(std::lround(Vdp88::H * k / (d > 0 ? d : 1))));
+        SDL_SetWindowSize(win, int(std::lround(fw * k / (d > 0 ? d : 1))), int(std::lround(fh * k / (d > 0 ? d : 1))));
+    }
+    // the video mode changed (DMAOS's view.lores): a texture of the new size, the same window, the scale recomputed
+    void followMode() {
+        if (m.vdp.width() == fw && m.vdp.height() == fh && tex) return;
+        fw = m.vdp.width(); fh = m.vdp.height();
+        if (tex) SDL_DestroyTexture(tex);
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, fw, fh);
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+        layout();
     }
     void menu(const std::string& id) {
         if (id == "view.fullscreen") { SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)); return; }
@@ -383,13 +414,11 @@ struct App {
         }
         win = SDL_CreateWindow("STELLATE 88", int(std::lround(Vdp88::W * k / d)), int(std::lround(Vdp88::H * k / d)), SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!win) { std::fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
-        SDL_SetWindowMinimumSize(win, 512, 320);
+        SDL_SetWindowMinimumSize(win, 320, 200); // LO-RES at 1x (in points)
         ren = SDL_CreateRenderer(win, nullptr);
         if (!ren) { std::fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
         SDL_SetRenderVSync(ren, 1);
-        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, Vdp88::W, Vdp88::H);
-        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
-        layout();
+        followMode();
         host::installMenu([this](const std::string& id) { menu(id); });
         host::startMidi([this](uint8_t s, uint8_t a, uint8_t b) { m.io.midiIn(s, a, b); });
         m.snd.openLive();
@@ -407,11 +436,13 @@ struct App {
             m.runUntil(wall);
             if (!ready && m.now() > 500 * kMs && m.cpuA->eval("!!(window.STELLATE88_UI && window.S88 && S88.song && S88.libraryLoaded)") == "true") {
                 ready = true;
+                if (lores) m.cpuA->eval(kLoresOn);
                 for (const auto& p : pendingOpen) m.openFloppy(p);
                 pendingOpen.clear();
             }
+            followMode();
             m.vdp.toRGBA(rgba.data());
-            SDL_UpdateTexture(tex, nullptr, rgba.data(), Vdp88::W * 4);
+            SDL_UpdateTexture(tex, nullptr, rgba.data(), fw * 4);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
             SDL_RenderTexture(ren, tex, nullptr, &dst);
@@ -445,7 +476,7 @@ struct App {
 } // namespace
 
 int main(int argc, char** argv) {
-    bool isHeadless = false;
+    bool isHeadless = false, lores = false;
     std::string script, shot, wav, ui;
     std::vector<std::string> files;
     for (int i = 1; i < argc; ++i) {
@@ -456,14 +487,16 @@ int main(int argc, char** argv) {
         else if (a == "--shot") shot = next();
         else if (a == "--wav") wav = next();
         else if (a == "--ui") ui = next();
+        else if (a == "--lores") lores = true;
         else if (a.rfind("-psn_", 0) == 0) {} // old Finder launches
         else if (a.size() > 4 && a[0] != '-') files.push_back(a);
     }
     Stellate88 m(findPaths(ui), isHeadless);
     m.cpuA->verbose = std::getenv("S88_VERBOSE") != nullptr || !isHeadless;
     if (!m.powerOn()) std::fprintf(stderr, "STELLATE 88: DMAOS did not boot cleanly (see above)\n");
-    if (isHeadless) return headless(m, script, shot, wav);
+    if (isHeadless) return headless(m, script, shot, wav, lores);
     App app { m };
     app.shot = shot;
+    app.lores = lores;
     return app.run(files);
 }
