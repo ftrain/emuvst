@@ -92,6 +92,7 @@ struct Engine::Voice {
     float vel = 1;
     uint64_t age = 0;
     int t = 0, pad = -1;
+    int prog = 0; // the track's program the note started on (section 20)
     float menv = 0;
     int mst = 0;
     double lfoPh[4] = {}, lfoT = 0;
@@ -138,6 +139,8 @@ struct Engine::Voice {
 
 struct Engine::TrackRt {
     int cur = 0, songCur = -1, queued = -1;
+    int prog = 0;     // the program a note without one plays (live, MIDI): the last a scheduled note or a scene set
+    uint32_t stolen = 0; // notes taken from this track by the budget (section 20): the screen flashes the track
     double queuedAt = 0, origin = 0;
     long k = 0;
     int pass = 0;

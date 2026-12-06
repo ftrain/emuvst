@@ -47,7 +47,9 @@ public:
     // L[t], R[t]: each track's signal after its insert, before its strip (the arbiter changes it in place).
     // gain[t]: the track's fader (level x mute, 0..2), so the analysis hears what the mix hears; drive/res: the
     // voice's, after lanes and perform (for the compensation).
-    void process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st);
+    // prog: the program each track plays now (its trim is that sound's; section 20), or nullptr for each its own
+    void process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st,
+                 const int* prog = nullptr);
     void reset();
 
 private:

@@ -111,7 +111,7 @@ Json migrateSong(const Json& in) {
     const std::string scale = j["scale"].str("MAJOR");
     Json* tracks = j.find("tracks");
     if (tracks == nullptr || !tracks->isArray()) { j.set("tracks", arr()); tracks = j.find("tracks"); }
-    const int nt = std::min(int(tracks->size()), numTracks);
+    const int nt = std::min(int(tracks->size()), 16); // (the old machine's sixteen: more than eight are folded after, foldTracks)
     // ---- version 1
     if (version < 2) {
         for (auto& t : tracks->items()) {

@@ -295,8 +295,10 @@ void resolveDests(Track& tr) {
             if (r.dst > 0 && r.amt != 0 && r.src != 0) r.slot = slotOf(r.dst);
         }
     };
-    patch(tr.patch);
-    for (Patch& p : tr.kit) patch(p);
+    for (int g = 0; g <= int(tr.progs.size()); ++g) { // (every program's routes: section 20)
+        patch(tr.sound(g));
+        for (Patch& p : tr.kitOf(g)) patch(p);
+    }
     for (Pattern& P : tr.patterns)
         for (LaneDef& l : P.lanes) {
             l.slot = -1;

@@ -20,6 +20,14 @@ const remapScenes = (s, map, fill = -1) => {
     for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = fill;
     if (!O.equal(out, sc.pats)) ops.push(O.set(['scenes', k, 'pats'], out));
   });
+  // the sections' program changes follow their tracks (section 20)
+  (s.sections || []).forEach((x, k) => {
+    if (!Array.isArray(x.pc)) return;
+    const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+    for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = -1;
+    while (out.length && out[out.length - 1] < 0) out.pop();
+    if (!O.equal(out, x.pc)) ops.push(out.length ? O.set(['sections', k, 'pc'], out) : O.set(['sections', k, 'pc'], undefined));
+  });
   return ops;
 };
 E.addTrack = (s, o = {}) => {
@@ -39,8 +47,12 @@ E.removeTrack = (s, i) => {
 E.duplicateTrack = (s, i) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16) || !s.tracks[i]) return [];
   const c = clone(s.tracks[i]); c.name = (c.name.slice(0, 7) + ' 2'); c.midiCh = Math.min(16, s.tracks.length + 1);
-  // the copy plays what the original does in every scene
-  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }));
+  // the copy plays what the original does in every scene, and changes program where it does
+  const pcs = (s.sections || []).map((x, k) => {
+    if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
+    const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
+  }).filter(Boolean);
+  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs);
 };
 E.moveTrack = (s, from, to) => {
   const n = s.tracks.length; if (from === to || from < 0 || to < 0 || from >= n || to >= n) return [];
