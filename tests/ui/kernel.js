@@ -566,5 +566,19 @@ module.exports = (H, assert) => {
     // an insert's parameter named by the insert
     V.selectTrack(t); const ni = V.inserts(M.song.tracks[t]).length; if (ni < 3) { C.exec('insert.add', { t, type: 'TRANCE GATE' }); const id = 'INSERT ' + (ni + 1) + ' P1'; assert(new RegExp('^INSERT ' + (ni + 1) + ' · TRANCE GATE · ').test(V.destLabel(id, t)), V.destLabel(id, t)); V.undo(); }
   };
+  T['a master volume on the transport row (every page); SMART MIX: one click, one undo, a report (the engine\'s, or a stand-in)'] = async () => {
+    for (const p of ['notes', 'mix', 'arrange']) { H.page(p); assert(H.hit('t.master') && H.hit('t.meter'), p + ': the master volume and the output'); }
+    const v0 = M.song.master, b = H.hit('t.master'); H.wait(500); H.drag(b.x + b.w * 0.5, b.y + b.h / 2, b.x + b.w * 0.2, b.y + b.h / 2);
+    assert(M.song.master !== v0 || H.calls.some(c => c[0] === 'ramp'), 'it moves the master'); H.wait(500); H.dbl(...H.center(H.hit('t.master')));
+    // SMART MIX: the engine's answer applied as one step (here a fake engine says what to do)
+    H.page('mix'); const lv = M.song.tracks.map(t => t.level);
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 0, 'level'], value: 55 }, { op: 'set', path: ['tracks', 1, 'pan'], value: -20 }], report: [{ t: 0, role: 'DRUMS', before: lv[0], after: 55, lufs: -14.2, dr: 8 }] } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
+    assert.strictEqual(M.song.tracks[0].level, 55); assert.strictEqual(M.song.tracks[1].pan, -20); assert(H.hit('mx.smundo') && H.texts.some(x => x.s === '-14.2'), 'the report, with its loudness');
+    H.clickId('mx.smundo'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'one undo takes it all back'); assert.notStrictEqual(M.song.tracks[1].pan, -20);
+    // no engine command yet: the stand-in, by role, said so
+    await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
+    assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
+  };
   return T;
 };

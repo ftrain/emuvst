@@ -152,6 +152,12 @@ function frontPanel() {
   f.take(2);
   K.button('t.undo', f.take(26), y, 26, h, { cmd: 'edit.undo', label: '' });
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
+  // the master volume, always in reach, and the output beside it
+  f.take(4); const mw = W - 6 - 12 - f.x;
+  if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
+    const mx = W - 6 - 8, m = Math.min(1, (M.masterMeter || 0) * 1.3), n = 8; G.fill(mx, y, 8, h, 'well');
+    for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
+    K.region(mx, y, 8, h, { id: 't.meter', tip: 'The output, now' }); }
 }
 V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }];
 

@@ -218,6 +218,8 @@ function bar(cl, x, y, w, h, o) {
     wheel: d => go(clamp(valueOf(cl) + d * step, cl.min, cl.max), true, 'JUMP'),
     dbl: () => go(cl.def, true, smoothNow()) });
 }
+// the master volume, as a bar (the transport row, on every page; PERFORM's OUT and MIX's MASTER are the same level)
+V.masterBar = (x, y, w, h) => { const cl = ctlMaster('MASTER'); if (cl) bar(cl, x, y, w, h, { id: 't.master', col: 'play', label: 'VOL', cmd: 'perform.master', args: { k: 'MASTER' }, tip: 'Master volume: drag (smoothed as SMOOTH says), the wheel; double-click resets' }); };
 // a track's control as a bar: idp the id's prefix ('pf' on PERFORM, 'mx' on MIX)
 V.perfCell = (t, k, x, y, w, h, o = {}) => {
   const cl = ctl(t, k); if (!cl) return;

@@ -96,7 +96,8 @@ function draw(r) {
   const c = V.header(r, 'MIX', 'pMix');
   K.field('mx.master', r.x + r.w - 230, r.y + 4, 120, 18, C.bind('song.master', {}, { lc: 'g11' }));
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { cmd: 'mix.flat' });
-  readouts(r.x + 96, r.y + 4, r.w - 230 - 96 - 8);
+  K.button('mx.smart', r.x + r.w - 334, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'star', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
+  readouts(r.x + 96, r.y + 4, r.w - 334 - 96 - 8);
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 120, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
   const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
@@ -111,8 +112,11 @@ function draw(r) {
     K.label('mx.more', bx - 2, c.y + 84, bw + 4, (first + 1) + '-' + (first + shown), 'g3', 'small', 'center');
   }
   const mw = 268;
-  insert(V.tr(), c.x + 6, c.y + sh + 8, areaW - mw - 6, c.h - sh - 14);
-  masterPanel(c.x + 6 + areaW - mw, c.y + sh + 8, mw, c.h - sh - 14);
+  if (U.mix.smart) smartPanel(c.x + 6, c.y + sh + 8, areaW, c.h - sh - 14);
+  else {
+    insert(V.tr(), c.x + 6, c.y + sh + 8, areaW - mw - 6, c.h - sh - 14);
+    masterPanel(c.x + 6 + areaW - mw, c.y + sh + 8, mw, c.h - sh - 14);
+  }
   const fx0 = c.x + c.w - fxW - 6, fh = (c.h - 6 - 12) / 3;
   for (let k = 0; k < 3; ++k) fxSlot(k, fx0, c.y + k * (fh + 6), fxW, fh);
 }
@@ -216,6 +220,48 @@ function masterPanel(x, y, w, h) {
   K.field('mx.ceil', f2.take(62), r.y + 60, 62, 16, Object.assign(C.bind('mix.ceiling'), { label: undefined, step: 0.1 }));
   K.button('mx.dith', f2.take(46), r.y + 60, 46, 16, { cmd: 'mix.dither', font: 'small', col: 'select' });
   const bw2 = r.x + r.w - f2.x; K.field('mx.bits', f2.take(bw2), r.y + 60, bw2, 16, Object.assign(C.bind('mix.bits'), { label: 'BITS', lw: 34 }));
+}
+
+// ======================================================================= SMART MIX
+// One click: the engine's smartMix(opts) -> {ops, report} (it renders the song and sets levels, pans, EQ and sends by
+// role) applied as one undo step, and what it did, track by track. Until the engine has it, a stand-in here sets each
+// track's level by its role (and says it is a stand-in).
+const ROLE_LEVEL = { DRUMS: 88, BASS: 80, LEAD: 78, VOICE: 82, PAD: 60, KEYS: 68, OTHER: 66 };
+V.smartMixStub = song => {
+  const roles = (M.status && M.status.mix && M.status.mix.role) || [], ops = [], report = [];
+  song.tracks.forEach((t, i) => {
+    const role = (t.role && t.role !== 'AUTO' ? t.role : roles[i]) || (t.mode === 3 ? 'DRUMS' : t.mode === 1 ? 'BASS' : 'KEYS'), to = ROLE_LEVEL[role] || 70;
+    if (Math.round(t.level) !== to) ops.push(O.set(['tracks', i, 'level'], to));
+    report.push({ t: i, role, before: Math.round(t.level), after: to, lufs: null, dr: null });
+  });
+  return { ops, report, stub: true };
+};
+const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
+C.defs('mix', [
+  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'star', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
+    run: c => { U.mix.busy = 1; K.say('Listening to the song…');
+      const ask = M.call ? Promise.resolve(M.call('smartMix', { song: JSON.stringify(c.s) })).catch(() => null) : Promise.resolve(null);
+      return ask.then(r => {
+        if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
+        const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
+        U.mix.busy = 0; U.mix.smart = { report: res.report || [], stub: !!res.stub, n: goodOps(res.ops).length };
+        K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ' (a stand-in: the engine\'s is coming)' : '') + '. UNDO takes them back');
+        return goodOps(res.ops);
+      }); } },
+  { id: 'mix.smartClose', label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the SMART MIX report (the mix stays)', gen: () => ({}), run: () => { U.mix.smart = null; } },
+]);
+function smartPanel(x, y, w, h) {
+  const S = U.mix.smart, r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · A STAND-IN' : ''), { col: 'plusDk', icon: 'star' });
+  K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'edit.undo', label: 'UNDO', icon: null, font: 'small' });
+  K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
+  const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
+  const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'DR'], cols = [0, 0.32, 0.54, 0.76, 0.9];
+  [0, 1].forEach(side => heads.forEach((hd, j) => K.label('mx.smh' + side + j, r.x + side * (cw + 10) + cols[j] * cw, r.y + 5, cw * ((cols[j + 1] || 1) - cols[j]) - 4, hd, 'g4', 'small')));
+  rows.forEach((q, i) => {
+    const side = i < per ? 0 : 1, yy = r.y + 12 + (i % per) * rh + rh / 2, bx = r.x + side * (cw + 10), t = M.song.tracks[q.t] || {};
+    const cells = [t.name || '?', q.role || '', q.before === q.after ? String(q.after) : q.before + ' > ' + q.after, q.lufs == null ? '—' : String(Math.round(q.lufs * 10) / 10), q.dr == null ? '—' : String(Math.round(q.dr))];
+    cells.forEach((v, j) => K.elide('mx.sm' + i + '.' + j, bx + cols[j] * cw, yy, cw * ((cols[j + 1] || 1) - cols[j]) - 4, v, j === 2 && q.before !== q.after ? 'ink' : 'g3', 'small'));
+  });
 }
 
 function insert(t, x, y, w, h) {
