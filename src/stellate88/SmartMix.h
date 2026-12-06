@@ -9,7 +9,8 @@
 //               to the note, opened by its envelope) and BS.1770's K-weighting, so a bass's low notes and a dark filter
 //               count as the meter counts them; the drive and resonance compensation (loudnessCompDb), patch.level and
 //               patch.gain; a TRANCE GATE insert's duty. The constants are fitted once against measured presets
-//               by tools/smartmix_fit.cpp, which writes SmartMixFit.h.
+//               by tools/smartmix_cal.cpp (the factory sounds held alone, then a corpus of songs: SmartMixFit.h), and
+//               each factory sound has its own measured trim (SmartMixPresets.h, by name and structure).
 //   the notes   every section of the song as its scene places the patterns (renderPattern: the notes as played,
 //               mangles, lanes on velocity and follow included; note data, not audio), each note's energy: the
 //               velocity through each carrier's sensitivity, its envelope's power integrated over the note's length and
@@ -43,10 +44,25 @@ struct Calib {
     float drumDecay = 0;        // dB per octave of env.d against 400 ms
     float track = 0, drums = 0; // a track's loudness from its bins: the offset (pitched, drums)
     float fx = 0;               // the sends' returns: dB of a send at 100 into a return at 100, as power
-    float crush = 0;            // a CRUSHER insert at bits 100 and mix 100: dB (its quantising noise is loud to the meter)
+    float crestK = 0, crestP = 0; // the saturating inserts (DRIVE, CRUSHER): a kit's and a patch's peak over its mean
+                                  // power (dB) as a beat's signal meets the clipper
+    float knee = 1;               // how hard the clipper's ceiling is reached (the saturation curve's exponent)
+    float trA = 0, trS = 0;       // TRANSIENT: dB at ATTACK 100 (SUSTAIN 100) on a kit; a patch takes half
+    float ctx[OP_TYPE_COUNT] = {}; // a pitched track in a song against its sound held alone, by its loudest carrier's kind
+                                  // (a keyboard's chords and decays, a singer's words, as they play): dB
+    float sung = 0;               // a VOICE singing words (a lyric) against one holding a vowel: dB
     float master = 0;           // the master's integrated loudness against the sum
     float crest[ROLE_COUNT] = {}; // peak over short-term power, by role
+    bool presets = true;        // the factory sounds' own trims (SmartMixPresets.h); off, the model alone (as the tool fits it)
 };
+// a sound's structure: its algorithm, filter mode and operators' kinds, waves, samples, tables, ratios and choirs (not
+// its levels, envelopes or cut): a factory sound, levelled or panned by a song, keeps it; an edited one may not
+uint32_t soundPrint(const Patch& P);
+// a factory sound's measured loudness against the model's (dB, at a note: between C1 and C5), 0 for any other sound
+double presetTrimDb(const Patch& P, int note);
+// (a tool's: trims of its own in place of SmartMixPresets.h's, as it fits them; none: back to those)
+struct PresetTrim { std::string name; uint32_t print = 0; float db[4] = {}; };
+void usePresetTrims(const std::vector<PresetTrim>* trims);
 const Calib& fitted();
 
 struct PatchRef {
@@ -66,6 +82,9 @@ struct TrackEst {
     double velLo = 0, velHi = 0; // its velocities' 10th and 90th percentiles
     double peakDb = -100;    // an estimated peak at its strip's output
     double refDb = -100;     // its patch's reference loudness (pitched) or its loudest pad's (drums)
+    double poly = 0;         // its notes' mean overlap while it plays (pitched: voices sounding; drums: hits a beat)
+    double laneDb = 0;       // its LEVEL lanes against its fader, over what it plays (dB, time-weighted; 0 without)
+    bool laned = false;      // a LEVEL lane plays in the window
     std::vector<float> bins; // power per beat at the strip's output (linear)
 };
 struct SongEst {

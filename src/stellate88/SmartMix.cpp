@@ -3,7 +3,10 @@
 #include "Eq.h"
 #include "Mangles.h"
 #include "Mix.h"
+#include "Insert.h"
 #include "SmartMixFit.h"
+#include "SmartMixPresets.h"
+#include <unordered_map>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -12,6 +15,54 @@ namespace s88 {
 namespace smart {
 
 const Calib& fitted() { static const Calib c = fit::make(); return c; }
+
+uint32_t soundPrint(const Patch& P) {
+    uint32_t h = 2166136261u;
+    auto mix = [&](uint32_t x) { h = (h ^ x) * 16777619u; };
+    auto str = [&](const std::string& x) { for (char ch : x) mix(uint32_t(static_cast<unsigned char>(ch))); mix(0xFFu); };
+    mix(uint32_t(P.algo)); mix(uint32_t(P.filter));
+    for (const Op& o : P.ops) {
+        mix(uint32_t(o.type));
+        if (o.type == OP_OFF) continue;
+        mix(uint32_t(o.wave)); mix(uint32_t(o.ratio)); mix(uint32_t(o.fixed));
+        if (o.type == OP_SAMPLE) str(o.sampleName);
+        if (o.type == OP_TABLE) str(o.table);
+        if (o.type == OP_VOICE) { mix(uint32_t(o.choir)); mix(uint32_t(o.harmony)); mix(uint32_t(o.voiceType)); }
+    }
+    return h;
+}
+
+namespace {
+std::unordered_multimap<std::string, PresetTrim> trimTable(const std::vector<PresetTrim>& v) {
+    std::unordered_multimap<std::string, PresetTrim> m;
+    for (const PresetTrim& t : v) m.emplace(t.name, t);
+    return m;
+}
+const std::unordered_multimap<std::string, PresetTrim>* trimOverride = nullptr;
+} // namespace
+void usePresetTrims(const std::vector<PresetTrim>* trims) {
+    static std::unordered_multimap<std::string, PresetTrim> mine;
+    if (trims) { mine = trimTable(*trims); trimOverride = &mine; } else trimOverride = nullptr;
+}
+double presetTrimDb(const Patch& P, int note) {
+    static const std::unordered_multimap<std::string, PresetTrim> builtIn = [] {
+        std::vector<PresetTrim> v;
+        for (const presets::Trim& t : presets::TRIMS) { PresetTrim x; x.name = t.name; x.print = t.print; for (int i = 0; i < 4; ++i) x.db[i] = t.db[i]; v.push_back(x); }
+        return trimTable(v);
+    }();
+    const auto& byName = trimOverride ? *trimOverride : builtIn;
+    const auto range = byName.equal_range(P.name);
+    if (range.first == range.second) return 0;
+    const uint32_t pr = soundPrint(P);
+    for (auto it = range.first; it != range.second; ++it) {
+        const PresetTrim& t = it->second;
+        if (t.print != pr) continue;
+        const double x = std::clamp((note - 36) / 12.0, 0.0, 3.0); // C1 C2 C3 C4 (and up)
+        const int i = std::min(2, int(x));
+        return t.db[i] + (t.db[i + 1] - t.db[i]) * (x - i);
+    }
+    return 0;
+}
 
 namespace {
 constexpr double DT = 0.01; // s: the envelopes' step
@@ -125,6 +176,7 @@ struct Voice {
     struct Car { double w[NM] = {}; Env e; double pluckK = 0; double sampleSecs = 1e9; };
     std::vector<Car> cars;
     Env menv;
+    double tone = 1; // the share of its power an insert's tone low-pass passes (the carriers' at their peak, weighted)
     double gainDb = 0; // patch.level, the compensation, patch.gain
     // the summed carrier power t seconds into a note held for held seconds; the filter where the mod envelope has it then
     double power(double t, double held) const {
@@ -144,9 +196,18 @@ struct Voice {
     double tail(double held) const { double r = 0; for (const Car& c : cars) r = std::max(r, double(c.e.r)); return held + std::min(4.0, 3 * r / 1000); }
 };
 
-Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& c, bool comp, double cutLane = -1) {
+// a drum model's RMS frequency (Drums.cpp: where its circuit's energy sits), Hz
+double drumHz(int model) {
+    static const double HZ[DR_COUNT] = { 70, 90, 1800, 2500, 180, 400, 1600, 1400, 8000, 8000, 7500, 2000 };
+    return HZ[std::clamp(model, 0, DR_COUNT - 1)];
+}
+// a two-pole low-pass (Q 0.7) as a power gain at f
+inline double lp2(double f, double fc) { const double x = f / std::max(1.0, fc); return 1 / (1 + x * x * x * x); }
+
+Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& c, bool comp, double cutLane = -1, double toneFc = 0) {
     Voice v;
     v.menv = P.menv;
+    double tw = 0, tp = 0; // the carriers' power, all and through the tone
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     for (int k = 0; k < numOps; ++k) {
         const Op& o = P.ops[size_t(k)];
@@ -176,14 +237,63 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
             if (z >= 0 && z < int(bank.samples.size())) {
                 const Sample& sm = bank.samples[size_t(z)];
                 const double hz = 440 * std::pow(2.0, (note - 69) / 12.0), root = 440 * std::pow(2.0, (sm.root - 69) / 12.0);
-                if (sm.loop < 0 && sm.rate > 0) car.sampleSecs = double(sm.length()) / sm.rate * root / hz;
+                if (sm.loop < 0 && sm.rate > 0) {
+                    car.sampleSecs = double(sm.length()) / sm.rate * root / hz;
+                    // its figure is its loudest 400 ms: a shorter one's silence is in it; its power while it plays
+                    const double nat = double(sm.length()) / sm.rate;
+                    if (nat > 0.005 && nat < 0.4) for (double& w : car.w) w *= 0.4 / nat;
+                }
             }
         }
         if (o.type == OP_DRUM) { car.e = Env { 0, std::max(20.f, o.env.d), 0, 50 }; }
+        if (toneFc > 0) {
+            double share = 1;
+            if (o.type == OP_DRUM) share = lp2(drumHz(o.wave) * RATIOS[std::clamp(o.ratio, 0, 19)] / RATIOS[3], toneFc);
+            else if (o.type == OP_SAMPLE) {
+                int rr = 0;
+                const int z = bank.pick(o.sample, note, vel, 0, rr, 0);
+                if (z >= 0 && z < int(bank.samples.size())) {
+                    const Sample& sm = bank.samples[size_t(z)];
+                    share = lp2(double(sm.rmsHz) * std::pow(2.0, (note - sm.root) / 12.0), toneFc);
+                }
+            } else {
+                const double fc0 = cutHz(P, note, 0, cutLane);
+                const double all = fromDb10(spectrumDb(alphaOf(P, k), o.fixed ? o.hz : f0, P.filter, fc0));
+                double num = 0, den = 0; // the same harmonics through the tone as well
+                const double alpha = alphaOf(P, k), fq = o.fixed ? o.hz : f0;
+                for (int n = 1; n <= 64; ++n) {
+                    const double f = fq * n;
+                    if (f > 20000) break;
+                    const double a2 = alpha <= 0 ? 1.0 : std::pow(double(n), -alpha), g = a2 * kw2(f) * filt2(P.filter, fc0, f);
+                    num += g * lp2(f, toneFc); den += g;
+                    if (alpha > 50) break;
+                }
+                share = den > 0 && all > 0 ? num / den : 1;
+            }
+            tw += car.w[0]; tp += car.w[0] * share;
+        }
         v.cars.push_back(car);
     }
     v.gainDb = 20 * std::log10(std::max(1e-3f, P.level / 100)) + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0) + P.gain;
+    if (c.presets) v.gainDb += presetTrimDb(P, note);
+    if (toneFc > 0 && tw > 0) v.tone = tp / tw;
     return v;
+}
+// what the arbiter adds after the inserts (Mix.cpp): the preset's trim and the drive/resonance compensation; a kit's
+// pads' mean
+double trackGainDb(const Track& tr, bool comp) {
+    if (tr.mode != MODE_DRUMS) return tr.patch.gain + (comp ? loudnessCompDb(tr.patch.filter, tr.patch.drive, tr.patch.res) : 0);
+    double d = 0;
+    for (const Patch& P : tr.kit) d += P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0);
+    return d / double(std::max<size_t>(1, tr.kit.size()));
+}
+// the voice as the track's inserts hear it: without what the arbiter adds after them
+double preInsertDb(const Patch& P, bool comp) { return -(P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0)); }
+// a saturating stage (DRIVE, CRUSHER) on a beat's mean square ms: its gain g2 (power) under its ceiling top (the mean
+// square of a square wave at the clip), the signal's crest (power) meeting it first
+double saturate(double ms, double g2, double top, double crest, double knee) {
+    const double lin = g2 * ms;
+    return lin / std::pow(1 + std::pow(lin * crest / std::max(1e-12, top), knee), 1 / knee);
 }
 
 // the best 400 ms of a note held 1.2 s: the mean power
@@ -249,12 +359,41 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         const bool drums = tr.mode == MODE_DRUMS;
         const double stepSec = DIV_STEPS[std::clamp(tr.div, 0, 4)] * B / 4;
         std::vector<double> vels;
+        std::vector<double> laneW(nb, 0.0); // the LEVEL lanes' power against the fader's, less one, per beat
+        double noteSecs = 0;
         std::map<long, Voice> voices; // by note, velocity and a cut lane
-        std::map<int, double> pads;  // a pad's energy per hit at a velocity
+        std::map<int, std::pair<double, double>> pads; // a pad's energy per hit at a velocity, and its share through the tone
+        // a pad's energy by how long it rings before something cuts it (its next hit, or a pad of its choke group: Engine.cpp
+        // noteOn releases those, steal() fades a retriggered one in 4 ms): its share of its first 400 ms, at 10 ms steps
+        std::map<int, std::vector<double>> padCum;
+        auto cutShare = [&](int pad, const Patch& P, double T) {
+            if (T >= 0.4) return 1.0;
+            auto it = padCum.find(pad);
+            if (it == padCum.end()) {
+                Voice pv = voiceOf(P, P.note, 100, bank, c, comp);
+                std::vector<double> cum(41, 0.0);
+                double acc2 = 0;
+                for (int k = 0; k < 40; ++k) { acc2 += pv.power((k + 0.5) * DT, 0.4); cum[size_t(k + 1)] = acc2; }
+                for (double& x : cum) x = acc2 > 0 ? x / acc2 : 1.0;
+                it = padCum.emplace(pad, std::move(cum)).first;
+            }
+            const double x = std::clamp(T / DT, 0.0, 40.0);
+            const size_t k = std::min<size_t>(39, size_t(x));
+            return it->second[k] + (it->second[k + 1] - it->second[k]) * (x - double(k));
+        };
+        // the inserts' tone (a DRIVE's or a CRUSHER's low-pass after its clipper): what passes it, note by note, into toned
+        double toneFc = 0;
+        for (int q = 0; q < tr.nInserts; ++q) {
+            const InsertSlot& in = tr.inserts[size_t(q)];
+            if (!in.on || in.mix <= 0) continue;
+            const double fc = in.type == INS_DRIVE ? 800 + std::clamp(in.p[1], 0.f, 100.f) / 100 * 16000 : in.type == INS_CRUSHER ? 1000 + std::clamp(in.p[3], 0.f, 100.f) / 100 * 17000 : 0;
+            if (fc > 0) toneFc = toneFc > 0 ? std::min(toneFc, fc) : fc;
+        }
+        std::vector<float> toned(toneFc > 0 ? nb : 0, 0.f);
         auto voiceAt = [&](int note, int vel, int lane) -> const Voice& {
             const long key = (long(note) * 128 + vel) * 130 + (lane + 1);
             auto it = voices.find(key);
-            if (it == voices.end()) it = voices.emplace(key, voiceOf(tr.patch, note, vel, bank, c, comp, lane)).first;
+            if (it == voices.end()) { Voice v = voiceOf(tr.patch, note, vel, bank, c, comp, lane, toneFc); v.gainDb += preInsertDb(tr.patch, comp); it = voices.emplace(key, std::move(v)).first; }
             return it->second;
         };
         // the cache of the rendered notes: a pattern under a scene for some bars
@@ -273,6 +412,26 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             const LaneDef* lvlL = nullptr;
             for (const LaneDef& l : pat.lanes) { if (!l.on) continue; if (l.dst == LD_CUTOFF) cutL = &l; if (l.dst == LD_LEVEL) lvlL = &l; }
             const double span = double(bars) * 4 * B;
+            // a LEVEL lane (Process.cpp: the strip's level is the lane's value, 0..127 over 0..100, while it holds one; a
+            // step's -1 holds the last; a pattern without the lane, the fader): its power against the fader's, step by
+            // step, into the beats the steps fall in
+            if (lvlL && tr.level > 0) {
+                const long steps = long(std::ceil(double(x.bars) * 4 * B / stepSec - 1e-9));
+                double held = -1;
+                for (long k = 0; k < steps; ++k) {
+                    const int v = laneValue(*lvlL, int(k % std::max(1, pat.len)), int(k / std::max(1, pat.len)), pat.len);
+                    if (v >= 0) held = v;
+                    const double f = held >= 0 ? std::pow(held / 127 * 100 / double(tr.level), 2) : 1.0;
+                    const double a0 = x.at + double(k) * stepSec, a1 = a0 + stepSec;
+                    // the beats the step overlaps, by index (a step at most a bar: a few beats; a boundary's rounding
+                    // cannot hold it in place)
+                    const size_t b0 = size_t(std::max(0.0, a0 / B)), b1 = std::min(nb, size_t(std::max(0.0, a1 / B)) + 1);
+                    for (size_t b = b0; b < b1 && b < b0 + 64; ++b) {
+                        const double ov = std::min(a1, double(b + 1) * B) - std::max(a0, double(b) * B);
+                        if (ov > 0) laneW[b] += ov / B * (f - 1);
+                    }
+                }
+            }
             for (int rep = 0; rep * bars < x.bars; ++rep) {
                 const double t0 = x.at + double(rep) * span;
                 // MONO: a note ends where the next begins
@@ -286,9 +445,12 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);
                 }
                 std::sort(ns.begin(), ns.end());
+                // (drums: hits on one step play the higher pad first, so of a choke group the lower one sounds on)
+                if (drums) std::stable_sort(ns.begin(), ns.end(), [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b) - 1e-9 || (std::fabs(std::get<0>(a) - std::get<0>(b)) <= 1e-9 && std::get<1>(a) > std::get<1>(b)); });
                 for (size_t i = 0; i < ns.size(); ++i) {
                     auto [st, note, vel, len, acc, cl, ll] = ns[i];
-                    const double lvl = ll >= 0 && tr.level > 0 ? std::pow(double(ll) / 127 * 100 / double(tr.level), 2) : 1.0; // a LEVEL lane: the fader, there
+                    (void)ll;
+                    const double lvl = 1.0;
                     vels.push_back(vel);
                     if (drums) {
                         const int pad = ((note % 8) + 8) % 8;
@@ -296,21 +458,35 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                         const int pkey = pad * 256 + vel * 2 + (acc ? 1 : 0);
                         auto pit = pads.find(pkey);
                         if (pit == pads.end()) {
-                            double e = refPower(voiceOf(P, P.note, vel, bank, c, comp)) * 0.4;
+                            Voice pv = voiceOf(P, P.note, vel, bank, c, comp, -1, toneFc);
+                            pv.gainDb += preInsertDb(P, comp);
+                            double e = refPower(pv) * 0.4;
                             if (acc) e *= std::pow(1 + 0.6 * P.accent / 100, 2);
-                            pit = pads.emplace(pkey, e).first;
+                            pit = pads.emplace(pkey, std::make_pair(e, pv.tone)).first;
                         }
+                        // what cuts it: the next hit of this pad, or of another in its choke group
+                        double cutT = 1e9;
+                        for (size_t j = i + 1; j < ns.size() && std::get<0>(ns[j]) - st < 0.4; ++j) {
+                            const int q = ((std::get<1>(ns[j]) % 8) + 8) % 8;
+                            const int qc = tr.kit.size() > size_t(q) ? tr.kit[size_t(q)].choke : 0;
+                            if (q == pad || (P.choke && qc == P.choke)) { cutT = std::get<0>(ns[j]) - st + 0.004; break; }
+                        }
+                        const double cut = cutT < 0.4 ? cutShare(pad, P, cutT) : 1.0;
                         const size_t b = size_t(std::max(0.0, st / B));
-                        if (b < nb) te.bins[b] += float(pit->second * lvl);
+                        if (b < nb) { te.bins[b] += float(pit->second.first * lvl * cut); if (!toned.empty()) toned[b] += float(pit->second.first * pit->second.second * lvl * cut); }
+                        noteSecs += B;
                         continue;
                     }
                     if (tr.mode != MODE_POLY && i + 1 < ns.size()) len = std::min(len, std::max(stepSec * 0.25, std::get<0>(ns[i + 1]) - st));
+                    noteSecs += len;
                     const Voice& v = voiceAt(note, vel, cl);
                     const double end = v.tail(len);
                     for (double q = 0; q < end; q += DT) {
                         const size_t b = size_t((st + q) / B);
                         if (b >= nb) break;
-                        te.bins[b] += float(v.power(q, len) * DT * lvl);
+                        const double e = v.power(q, len) * DT * lvl;
+                        te.bins[b] += float(e);
+                        if (!toned.empty()) toned[b] += float(e * v.tone);
                     }
                 }
             }
@@ -319,36 +495,75 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         const double p = std::clamp(tr.pan / 100.0, -1.0, 1.0), lv = std::clamp(tr.level, 0.f, 200.f) / 100.0;
         const double panPow = (std::pow(std::min(1.0, 1 - p), 2) + std::pow(std::min(1.0, 1 + p), 2)) / 2;
         const double eqDb = tr.eq.flat() ? 0.0 : 0.25 * (eq::gainDb(tr.eq.low) + eq::gainDb(tr.eq.mid) + eq::gainDb(tr.eq.high));
-        // the inserts, in order, on the track's loudness before its strip: a TRANCE GATE (open on its steps, down by its
-        // depth between), a DRIVE (Insert.cpp: x drive into a soft clip, x 1/sqrt(drive) x 1.6 x level after: a gain to a
-        // quiet track, a ceiling to a loud one), against its mix
-        for (float& x : te.bins) x = float(x * fromDb10(drums ? c.drums : c.track) / B);
-        double ins = 1;
+        // the tone's share of each beat
+        for (size_t b = 0; b < toned.size(); ++b) toned[b] = te.bins[b] > 0 ? std::clamp(toned[b] / te.bins[b], 0.f, 1.f) : 1.f;
+        // in a song: by the kind of its loudest carrier (fitted over the corpus: what holding a note alone does not show)
+        double ctxDb = drums ? c.drums : c.track;
+        if (!drums) {
+            const Patch& P = tr.patch;
+            const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+            int best = -1;
+            for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) best = k;
+            if (best >= 0) {
+                ctxDb += c.ctx[std::clamp(P.ops[size_t(best)].type, 0, OP_TYPE_COUNT - 1)];
+                if (P.ops[size_t(best)].type == OP_VOICE && !tr.words.empty()) ctxDb += c.sung;
+            }
+        }
+        for (float& x : te.bins) x = float(x * fromDb10(ctxDb) / B);
+        // the inserts, in order, beat by beat, on the track as the voices leave it (Process.cpp: the inserts, then the
+        // arbiter's trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
+        // ceilings are in a channel's mean square: + 0.691 dB, half of it a channel (L = R)
+        const double crestDb = drums ? c.crestK : c.crestP;
+        const double toMs = fromDb10(0.691) / 2;
+        bool toneUsed = false;
         for (int q = 0; q < tr.nInserts; ++q) {
             const InsertSlot& in = tr.inserts[size_t(q)];
             if (!in.on) continue;
             const double mix = std::clamp(in.mix, 0.f, 100.f) / 100;
+            auto wetDry = [&](double r2) { const double a = (1 - mix) + mix * std::sqrt(std::max(0.0, r2)); return a * a; }; // (correlated: amplitudes add)
             if (in.type == INS_GATE) {
                 const double duty = double(__builtin_popcount(unsigned(in.steps) & 0xFFFFu)) / 16, depth = std::clamp(in.p[1], 0.f, 100.f) / 100;
                 const double closed = (1 - mix) + mix * (1 - depth);
-                ins *= duty + (1 - duty) * closed * closed;
-            } else if (in.type == INS_CRUSHER) {
-                ins *= fromDb10(c.crush * std::clamp(in.p[0], 0.f, 100.f) / 100 * mix);
+                const double g = duty + (1 - duty) * closed * closed;
+                for (float& x : te.bins) x = float(x * g);
             } else if (in.type == INS_DRIVE) {
-                const double pre = gated(te.bins, 10 * std::log10(ins));
-                if (pre < -70) continue;
+                // Insert.cpp: x drive into a soft clip, x 1/sqrt(drive) x 1.6 x level after, through its tone
                 const double drive = 1 + std::clamp(in.p[0], 0.f, 100.f) / 100 * 24, lev = std::clamp(in.p[3], 0.f, 100.f) / 100 * 1.6;
-                const double msIn = fromDb10(pre + 0.691) / 2; // LUFS to a channel's mean square (L = R)
-                const double lin = drive * 1.6 * 1.6 * lev * lev * msIn, sat = 1.6 * 1.6 * lev * lev / drive * 0.5;
-                const double msY = 1 / (1 / lin + 1 / sat), r = std::sqrt(msY / msIn);
-                ins *= std::pow((1 - mix) + mix * r, 2);
+                const double post = 1.6 * 1.6 * lev * lev / drive;
+                const bool tone = !toned.empty() && !toneUsed;
+                toneUsed |= tone;
+                for (size_t b = 0; b < nb; ++b) { float& x = te.bins[b]; if (x <= 0) continue; const double ms = x * toMs; x = float(x * wetDry(saturate(ms, drive * drive, 1, fromDb10(crestDb), c.knee) * post / ms * (tone ? toned[b] : 1.f))); }
+            } else if (in.type == INS_CRUSHER) {
+                // x drive (1..7) into the soft clip, quantised to its steps (their noise: a step squared over 12), its tone
+                const double drive = 1 + std::clamp(in.p[2], 0.f, 100.f) / 100 * 6;
+                const double steps = std::pow(2.0, 1 + (1 - std::clamp(in.p[0], 0.f, 100.f) / 100) * 14), qn = 1 / (steps * steps) / 12;
+                const bool tone = !toned.empty() && !toneUsed;
+                toneUsed |= tone;
+                for (size_t b = 0; b < nb; ++b) { float& x = te.bins[b]; if (x <= 0) continue; const double ms = x * toMs; x = float(x * wetDry((saturate(ms, drive * drive, 1, fromDb10(crestDb), c.knee) * (tone ? toned[b] : 1.f) + qn) / ms)); }
+            } else if (in.type == INS_COMPRESSOR) {
+                // its detector (half peak, half mean square) at a beat's level and crest; the curve and the makeup
+                const double thr = dyn::thresholdDb(in.p[0]), rat = dyn::ratio(in.p[1]), mk = dyn::makeupDb(float(thr), float(rat));
+                for (float& x : te.bins) { if (x <= 0) continue; const double lvl = db10(x * toMs) + 0.5 * crestDb; x = float(x * wetDry(fromDb10(dyn::compGainDb(float(lvl), float(thr), float(rat)) + mk))); }
+            } else if (in.type == INS_TRANSIENT) {
+                const double db = (dyn::transientAmount(in.p[0]) * c.trA + dyn::transientAmount(in.p[1]) * c.trS) * (drums ? 1.0 : 0.5) + dyn::outputDb(in.p[3]);
+                for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
             }
         }
-        const double k = lv * lv * panPow * ins * fromDb10(eqDb);
-        for (float& x : te.bins) x = float(x * k);
+        // the arbiter's trim and compensation, the LEVEL lanes (time-weighted), the strip
+        const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb);
+        double before = 0, after = 0;
+        for (size_t b = 0; b < nb; ++b) {
+            const double x = te.bins[b] * k;
+            before += x;
+            te.bins[b] = float(x * std::max(0.0, 1 + laneW[b]));
+            after += te.bins[b];
+            te.laned |= laneW[b] != 0;
+        }
+        te.laneDb = te.laned && before > 0 && after > 0 ? db10(after / before) : 0;
         double act = 0;
         te.activeDb = gated(te.bins, 0, &act);
         te.activity = act;
+        te.poly = noteSecs / std::max(B, act * double(nb) * B);
         te.sounds = te.activeDb > -70;
         double sum = 0;
         for (float x : te.bins) sum += x;
@@ -439,7 +654,9 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
     for (int t = 0; t < s.nTracks; ++t) {
         const TrackEst& x = e.tracks[size_t(t)];
         if (!x.sounds) continue;
-        const double up = (A + offsetOf(t)) - x.activeDb - 1.0, room = 20 * std::log10(100 / std::max(1.0, double(s.tracks[size_t(t)].level)));
+        int top = 0;
+        if (x.laned) for (const Pattern& pt : s.tracks[size_t(t)].patterns) for (const LaneDef& l : pt.lanes) if (l.on && l.dst == LD_LEVEL) for (int v : l.vals) top = std::max(top, v);
+        const double up = (A + offsetOf(t)) - x.activeDb - 1.0, room = top > 0 ? 20 * std::log10(127.0 / top) : 20 * std::log10(100 / std::max(1.0, double(s.tracks[size_t(t)].level)));
         if (up > 0.5) shortfall = std::max(shortfall, up - room);
     }
     A -= std::min(24.0, shortfall); // (the others come down and the master's trim brings the song back up: a fader never past 100)
@@ -456,7 +673,14 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
             // peaky: headroom at the strip
             if (x.peakDb + delta > headroom) { delta = headroom - x.peakDb; why = "headroom"; }
         }
-        double lv = double(tr.level) * std::pow(10.0, delta / 20);
+        // a track with LEVEL lanes plays at their values where they hold (Process.cpp): they move with the fader, by as
+        // much (at most to 127, the fader's 100); what it plays at, before and after, is reported (levelNow, levelWant:
+        // its fader's equal over the window)
+        int laneTop = 0;
+        if (x.laned) for (const Pattern& pt : tr.patterns) for (const LaneDef& l : pt.lanes) if (l.on && l.dst == LD_LEVEL) for (int v : l.vals) laneTop = std::max(laneTop, v);
+        double g = std::pow(10.0, delta / 20);
+        if (laneTop > 0 && laneTop * g > 127) { g = std::max(1.0, 127.0 / laneTop); if (why == "up") why = "at the top"; }
+        double lv = double(tr.level) * (x.laned ? g : std::pow(10.0, delta / 20));
         if (lv > 100) { lv = std::max(double(tr.level), 100.0); if (why == "up") why = "at the top"; }
         lv = std::round(std::clamp(lv, 0.0, 200.0) * 10) / 10;
         if (std::fabs(lv - double(tr.level)) >= 0.05) {
@@ -465,10 +689,30 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
             ops.push(op);
             after.tracks[size_t(t)].level = float(lv);
         }
-        const double moved = 20 * std::log10(std::max(1e-3, lv) / std::max(1e-3, double(tr.level)));
+        if (!x.laned) g = lv / std::max(1e-3, double(tr.level));
+        if (x.laned && std::fabs(20 * std::log10(g)) >= 0.05) {
+            const Json& pats = doc["tracks"][size_t(t)]["patterns"];
+            for (size_t pi = 0; pi < pats.size(); ++pi) {
+                const Json& lanes = pats[pi]["lanes"];
+                for (size_t li = 0; li < lanes.size(); ++li) {
+                    const Json& ln = lanes[li];
+                    if (!(ln["dst"].str("") == "LEVEL" || (ln["dst"].isNumber() && ln["dst"].integer(0) == LD_LEVEL)) || !ln["vals"].isArray()) continue;
+                    Json vals = Json::array();
+                    for (const auto& v : ln["vals"].items()) { const long q = v.integer(-1); vals.push(q < 0 ? Json(int(q)) : Json(int(std::clamp(std::lround(double(q) * g), 0L, 127L)))); }
+                    Json path = Json::array(); path.push("tracks"); path.push(t); path.push("patterns"); path.push(int(pi)); path.push("lanes"); path.push(int(li)); path.push("vals");
+                    Json op = Json::object(); op.set("op", "set"); op.set("path", path); op.set("value", vals);
+                    ops.push(op);
+                }
+            }
+            for (Pattern& pt : after.tracks[size_t(t)].patterns) for (LaneDef& l : pt.lanes) if (l.on && l.dst == LD_LEVEL) for (int& v : l.vals) if (v >= 0) v = int(std::clamp(std::lround(double(v) * g), 0L, 127L));
+        }
+        const double moved = 20 * std::log10(std::max(1e-3, g));
+        const double now = double(tr.level) * std::pow(10.0, x.laneDb / 20);
         Json r = Json::object();
         r.set("t", t); r.set("name", tr.name); r.set("role", ROLE_NAMES[x.role]);
         r.set("levelBefore", double(tr.level)); r.set("levelAfter", lv); r.set("moved", std::round(moved * 10) / 10);
+        r.set("levelNow", std::round(now * 10) / 10); r.set("levelWant", std::round(now * g * 10) / 10);
+        if (x.laned) r.set("lanes", true);
         r.set("loudness", std::round(x.activeDb * 10) / 10); r.set("loudnessAfter", std::round((x.activeDb + moved) * 10) / 10);
         r.set("target", std::round((A + offsetOf(t)) * 10) / 10);
         r.set("activity", std::round(x.activity * 100) / 100); r.set("dr", std::round(x.drDb * 10) / 10);

@@ -11,7 +11,7 @@
 //   build/s88level presets [ui] --check     fails (exit 1) when a preset is more than 1.5 LU from the target (ctest
 //                                           s88levels: a preset too quiet for the 24 dB trim, as CLAVINET and BOWED
 //                                           STRING were, or one changed without levelling)
-//   build/s88level songs [ui] [--write]     every demo song (up to 60 s, SONG mode): each track's loudness against its
+//   build/s88level songs [ui] [--write]     every demo song (its sections, up to 240 s): each track's loudness against its
 //                                           role's place in the mix, then the whole to -14 LUFS. --write puts the trims
 //                                           in tools/levels.json, which tools/make_songs.js applies (tools/mix_levels.js);
 //                                           then run make_songs.js. Run it again after: the trims add up.
@@ -33,7 +33,8 @@ constexpr double SR = 48000;
 constexpr int BLOCK = 512;
 constexpr double PRESET_TARGET = -20; // LUFS of one preset at C3 alone, track at 100, master at unity
 constexpr double SONG_TARGET = -14;   // LUFS integrated of a demo song through the whole master
-constexpr double LIMIT_DB = 3;        // the most the master's limiter may take off a song's peaks, 99% of the time
+constexpr double LIMIT_DB = 3;
+constexpr double SONG_SECS = 240;     // the most of a demo song it hears (from the top, SONG mode)        // the most the master's limiter may take off a song's peaks, 99% of the time
 // where each role sits against the song's drums (LU)
 double roleOffset(int role) {
     switch (role) {
@@ -104,7 +105,12 @@ struct Measure {
         st->command({ Command::Play });
         const int nt = int(song["tracks"].size());
         std::vector<std::vector<float>> tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
-        const int bars = song["loop"][1].integer(16) - song["loop"][0].integer(0);
+        // the song as SONG mode plays it from the top: its sections in order, repeats included (a song without sections:
+        // its loop). It heard only the loop (16 bars when a song has none) and judged RIVER by its intro, where the
+        // singer has hardly begun; SMART MIX hears the whole, and the two disagreed by 15 LU
+        int bars = 0;
+        for (const auto& x : song["sections"].items()) bars += std::max(1, int(x["bars"].integer(4))) * std::max(1, int(x["repeat"].integer(1)));
+        if (bars <= 0) bars = int(song["loop"][1].integer(16) - song["loop"][0].integer(0));
         const double secs = std::min(maxSecs, bars * 4 * 60.0 / song["bpm"].num(120));
         std::vector<double> lim;
         for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
@@ -201,7 +207,7 @@ int main(int argc, char** argv) {
         Json& rec = section("songs");
         for (const auto& f : files) {
             Json song = Json::parse(readFile(ui + "/songs/" + f), &ok);
-            const auto a = m.song(song, 60);
+            const auto a = m.song(song, SONG_SECS);
             // the anchor: where the drums are (or would be, from the other tracks), as the median of the tracks' implied anchors
             std::vector<double> anchors;
             for (size_t t = 0; t < a.tracks.size(); ++t) if (a.tracks[t] > -60) anchors.push_back(a.tracks[t] - roleOffset(a.roles[t]));

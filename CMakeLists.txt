@@ -251,9 +251,10 @@ target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
-# SMART MIX's constants fitted against the engine (it renders; SMART MIX does not): build/s88smartfit [ui] [--write]
-add_executable(s88smartfit tools/smartmix_fit.cpp)
-target_link_libraries(s88smartfit PRIVATE s88_engine)
+# SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
+# [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
+add_executable(s88smartcal tools/smartmix_cal.cpp)
+target_link_libraries(s88smartcal PRIVATE s88_engine)
 
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)
