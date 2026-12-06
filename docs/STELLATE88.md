@@ -1547,7 +1547,7 @@ past the pattern's end are not read; an empty list of SUBs, and a SUB of one var
 SMART MIX's share. tests/ui (kernel.js): the SUB tool draws one, a variant added, edited, its repeats dragged, shown,
 reordered by a drag, undone and redone, an overlap refused (by the tool, with a word, and by the kernel), a second SUB,
 the lints with the strip (drum and pitched), PLAIN NOTES, and undo back to the start; (lores.js) the button, the
-sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints.
+sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints. `s88v3`'s check that the demo songs play their version 2 notes reads ACID JAM without its SUBs (they are new music).
 
 **Not done yet**: moving or resizing a SUB's box (make a new one); drawing one in LO-RES; SUBs in the band composer;
 a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
