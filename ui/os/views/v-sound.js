@@ -137,7 +137,7 @@ function draw(r) {
     const cs = K.cols(c.x + 6, c.w - 12, Array(8).fill('1fr').concat([116]), 4);
     cs.slice(0, 8).forEach(([x, w], i) => {
       const id = 'snd.pad' + i, on = U.pad === i;
-      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', on, col: G.TRACK[U.track % 8], ink: 'ink' });
+      K.button(id, x, y, w, 20, { cmd: 'sound.pad', args: { pad: i }, label: '', icon: null, on, col: G.TRACK[U.track % 8], ink: 'ink' }); // (its name is the label: no icon under it)
       K.elide(id + '.n', x + 4, y + 10, w - 8, (i + 1) + ' ' + (tr.kit[i] ? tr.kit[i].name : ''), 'ink', 'small'); // a pad's name is data: shortened to fit
     });
     const [px, pw] = cs[8];
