@@ -233,7 +233,7 @@ function mxa(i, x, y, w) {
   K.region(x, y, w, 24, { id: 'mx.bands' + i, tip });
   const short = v => Math.abs(v) >= 9.95 ? (v > 0 ? '+' : '') + Math.round(v) : dbf(v);
   // the compensation for its drive and resonance
-  K.label('mx.cmp' + i, x, y + 34, w, comp == null ? '' : 'COMP ' + short(comp), 'g5', 'small', 'right');
+  K.label('mx.cmp' + i, x, y + 34, w, comp == null ? '' : short(comp), 'g5', 'small', 'right');
   K.region(x, y + 25, w, 18, { id: 'mx.dip' + i, tip: comp != null ? 'Level made up for its drive and resonance: ' + dbf(comp) + ' dB' : 'Level made up for drive and resonance (while the engine plays)' });
 }
 // the loudness, the true peak and the limiter, in the header (live)

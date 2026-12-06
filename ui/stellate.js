@@ -1148,6 +1148,7 @@ function produceTrack(song, t, m, g, gx) {
   if (!gx.chant) {
     const e = Object.assign(EQ_FLAT(), tr.eq || {});
     if (m === 1) { e.low = eqDb(1.5); e.lowF = eqLowF(100); e.high = eqDb(-1.5); }
+    if (m === 1 && k.dance) { e.low = eqDb(-3); e.lowF = eqLowF(70); } // a dance bass leaves the sub under 70 Hz to the kick (what ROOM did, cut in round 12)
     if (m === 2) { e.low = eqDb(pad ? -5 : -3); e.lowF = eqLowF(120); }
     if (lead) { e.low = eqDb(-2); e.lowF = eqLowF(120); e.mid = eqDb(vop ? 2.5 : 3); e.midF = eqMidF(vop ? 2600 : 3000); }
     if (amp && amp.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); }

@@ -173,7 +173,7 @@ struct Rig {
     }
     void song(const std::string& patch, int mode = 0, const std::string& lyric = "", const std::string& extra = "", const std::string& kit = "") {
         std::string s = "{\"v\":2,\"name\":\"T\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"tracks\":[{\"name\":\"A\",\"mode\":" + std::to_string(mode) +
-                        ",\"patch\":" + patch + (kit.empty() ? "" : ",\"kit\":" + kit) + ",\"lyric\":\"" + lyric + "\",\"level\":100" + extra + "}],\"master\":80}";
+                        ",\"patch\":" + patch + (kit.empty() ? "" : ",\"kit\":" + kit) + ",\"lyric\":\"" + lyric + "\",\"level\":100" + extra + "}],\"master\":80,\"machine\":{\"dac\":\"CLEAN\"}}"; // (the voice measured, not the converter: s88dac)
         if (!studio.setSong(s)) std::printf("bad song json: %s\n", s.c_str());
         Engine& e = studio.engine();
         e.allOff();
