@@ -232,6 +232,33 @@ for (const name of band.genres().map(g => g.name || g)) {
 }
 if (pitchBad.length) { console.log('pitch: ' + pitchBad.length + ' problems'); pitchBad.slice(0, 12).forEach(p => console.log('  ' + p)); }
 else console.log('pitch: every member has one vibrato at most, 30 cents at most; named chairs get their instrument');
+// the genre's EQ and dynamics (16.1's eq and dyn, docs/STELLATE88.md 17.3): BAND's strips differ by genre (a dub bass deep
+// and its highs dark, a house kit bright, jazz near flat, a chant's voices with air); restraint: most members one insert
+// or none, a pad none of its own, CRUSHER and the gates only where the genre's colour or kind asks
+{
+  const eqOf = (s, role) => { const t = s.tracks.find((tr, i) => band.roleOfMember(tr, (s.band.members || []).indexOf(i)) === role); return Object.assign({ low: 64, high: 64, mid: 64 }, (t && t.eq) || {}); };
+  const S = n => band.build(null, { genre: n, seed: 3 }), dub = S('DUB'), house = S('HOUSE'), jazz = S('JAZZ'), greg = S('GREGORIAN'), post = S('POST-ROCK');
+  if (!(eqOf(dub, 'bass').low > 64 + 5)) prodBad.push('EQ: DUB\'s bass not deep (' + eqOf(dub, 'bass').low + ')');
+  if (!(eqOf(dub, 'keys').high < 64 || eqOf(dub, 'pad').high < 64)) prodBad.push('EQ: DUB\'s highs not dark');
+  if (!(eqOf(house, 'drums').high > eqOf(dub, 'drums').high + 5)) prodBad.push('EQ: HOUSE\'s hats not brighter than DUB\'s');
+  if (!(eqOf(post, 'drums').low > 64 + 5)) prodBad.push('EQ: POST-ROCK\'s drums not huge');
+  const dev = s => s.tracks.reduce((a, t) => a + (t.eq ? Math.abs(t.eq.low - 64) + Math.abs(t.eq.mid - 64) + Math.abs(t.eq.high - 64) : 0), 0);
+  if (!(dev(jazz) < dev(house))) prodBad.push('EQ: JAZZ not nearer flat than HOUSE');
+  if (!greg.tracks.some(t => t.eq && t.eq.high > 64 && t.patch && (t.patch.ops || []).some(o => o.type === 'VOICE'))) prodBad.push('EQ: a chant\'s voices without air');
+  const sig = s => JSON.stringify(s.tracks.map(t => t.eq));
+  if (new Set([dub, house, jazz, post, greg].map(sig)).size < 5) prodBad.push('EQ: two genres with the same strips');
+  // the inserts: how many a member has, over the spread of genres built above
+  let members = 0, none = 0, one = 0, many = 0, padIns = 0;
+  for (const n of ['DUB', 'HOUSE', 'JAZZ', 'POST-ROCK', 'GREGORIAN', 'METAL', 'BOSSA', 'TECHNO', 'AMBIENT', 'FUNK', 'COUNTRY', 'AFROBEAT']) {
+    const s = S(n);
+    (s.band.members || []).forEach((t, m) => { if (t < 0) return; const tr = s.tracks[t], k = (tr.inserts || []).length; members++; if (!k) none++; else if (k === 1) one++; else many++; if (band.roleOfMember(tr, m) === 'pad' && (tr.inserts || []).some(x => x.type === 'COMPRESSOR' || x.type === 'TRANSIENT')) padIns++; });
+  }
+  console.log('inserts: ' + members + ' members over 12 genres: ' + none + ' none, ' + one + ' one, ' + many + ' two or three');
+  if (padIns) prodBad.push('inserts: a pad compressed');
+  if (many > members / 3) prodBad.push('inserts: too many members with two or more (' + many + ' of ' + members + ')');
+  const ins = s => JSON.stringify(s.tracks.map(t => (t.inserts || []).map(x => x.type + x.mix)));
+  if (ins(jazz) === ins(house) || ins(dub) === ins(house)) prodBad.push('inserts: two genres with the same');
+}
 console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  ' + prodBad.slice(0, 20).join('\n  ') : 'every song has its sends, effects, inserts, EQ, modulation (heard) and master; levels within the role ranges'));
 const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');

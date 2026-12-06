@@ -56,7 +56,14 @@
 //                                                    why: 'within'|'up'|'down'|'headroom'|'at the top'|'muted'|'silent'}],
 //                                                    master: {before, after (LUFS), gainBefore, gainAfter (dB), peak (dB, the
 //                                                    bus's 99th percentile before the limiter), limited (the cap held the
-//                                                    gain), target}, seconds (of song it looked at)}
+//                                                    gain), target}, seconds (of song it looked at), eq: {lowEnd: [names], under60,
+//                                                    mud: {excess, band, dipped}}}. The EQ and the inserts (SmartEq.h, 17.3):
+//                                                    ops on ['tracks', t, 'eq'] (the strip EQ whole, cut its LOW CUT) and
+//                                                    ['tracks', t, 'inserts'] (the list whole); each track's report has eq:
+//                                                    [{what: 'LOW CUT'|'LOW'|'MID'|'HIGH', from, to, why, kept?}] and inserts:
+//                                                    [{slot, type, what: 'set'|'added', from, to, why}]. opts.profile.eq and
+//                                                    .dyn: the genre's lean (B.smartProfile); opts.eq, .inserts, .levels: 0
+//                                                    leaves that part alone
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)

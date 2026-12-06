@@ -494,6 +494,7 @@ Song songFromJson(const Json& j0) {
                 tr.eq.mid = clampf(num(e, "mid", 64), 0, 127); tr.eq.midF = clampf(num(e, "midF", tr.eq.midF), 0, 127);
                 tr.eq.midQ = clampf(num(e, "midQ", tr.eq.midQ), 0, 127);
                 tr.eq.high = clampf(num(e, "high", 64), 0, 127); tr.eq.highF = clampf(num(e, "highF", tr.eq.highF), 0, 127);
+                tr.eq.cut = clampf(num(e, "cut", 0), 0, 127); // (LOW CUT; missing: off)
             }
             tr.baseEq = tr.eq;
         }

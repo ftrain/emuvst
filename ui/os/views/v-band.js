@@ -329,7 +329,7 @@ async function moreLike(name, reroll) {
     let out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, waypoints: ml.journey ? (U.band.path || []).slice() : [] });
     const i = out.band && out.band.moreLike;
     if (ml.amount > 0 && i && i.journey && band.journeyMix && M.smartMix && M.call) // (a journey: each section against its own genre's profile)
-      out = await band.journeyMix(out, (songJson, profile) => M.call('smartMix', { song: songJson, profile }));
+      out = await band.journeyMix(out, (songJson, profile, extra) => M.call('smartMix', Object.assign({ song: songJson, profile }, extra || {})));
     else if (ml.amount > 0) out = await smartMixBuilt(out, name);
     V.setSong(out);
     K.say((i && i.journey ? 'JOURNEY FROM ' + i.from + ' TO ' : (i && i.inferred ? 'FROM ' + i.from + ', ' : '') + 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%');
@@ -341,14 +341,14 @@ function themeGrid(t, x, y, w, h, k) {
 }
 function result(r) { if (!r) return null; return typeof r === 'string' ? r : JSON.stringify(r); }
 // SMART MIX on a song the band just made, before the screen takes it (so BUILD stays one undo step): the engine's
-// smartMix (src/stellate88/SmartMix.h) on that song with the genre's mix profile (B.mixProfile: its roleDb are offsets
-// on SMART MIX's places), its ops applied here. The composer's own hook (B.smartMix, called inside build) cannot wait for
+// smartMix (src/stellate88/SmartMix.h) on that song with the genre's profile (B.smartProfile: its roleDb are offsets
+// on SMART MIX's places, its eq and dyn the EQ's and the inserts' lean), its ops applied here. The composer's own hook (B.smartMix, called inside build) cannot wait for
 // the engine, so the screen does it as BUILD's last step. Without an engine (node, a stub): the song as it is.
 async function smartMixBuilt(song, genre) {
   if (!M.smartMix || !M.call) return song;
   try {
-    const band = L.band(), profile = band.mixProfile ? band.mixProfile(genre) : null;
-    const r = await M.call('smartMix', { song: JSON.stringify(song), profile: profile ? { roleDb: profile.roleDb } : undefined });
+    const band = L.band(), profile = band.smartProfile ? band.smartProfile(genre) : band.mixProfile ? band.mixProfile(genre) : null;
+    const r = await M.call('smartMix', { song: JSON.stringify(song), profile: profile ? (band.smartProfile ? profile : { roleDb: profile.roleDb }) : undefined });
     if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
   } catch (e) { /* the song as the band made it */ }
   return song;

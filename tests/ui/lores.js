@@ -298,6 +298,13 @@ module.exports = (H, assert) => {
       view('mix', 'master'); const lv = M.song.tracks.map(t => t.level);
       H.replyOverride = cmd => cmd === 'smartMix' ? null : undefined; tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
       assert(U.mix.smart, 'SMART MIX ran'); tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert(!U.mix.smart); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'UNDO: every change');
+      // its EQ and inserts (17.3): each change a line with its reason; UNDO takes them back with the levels
+      const ins0 = JSON.stringify(V.inserts(M.song.tracks[1])), eq0 = JSON.stringify(M.song.tracks[1].eq || null);
+      H.replyOverride = cmd => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'eq'], value: Object.assign({}, V.EQ_DEF, { cut: 40 }) }, { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
+        report: { tracks: [{ t: 1, role: 'BASS', levelBefore: 70, levelAfter: 70, eq: [{ what: 'LOW CUT', to: '46 HZ', why: 'under its lowest note, C2' }], inserts: [{ type: 'COMPRESSOR', what: 'added', why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smart'))); await H.until(() => !!U.mix.smart); H.frames(1); H.replyOverride = null;
+      assert(H.texts.some(x => /CUT 46 HZ · Low cut: under its lowest note, C2/.test(x.s)) && H.texts.some(x => /\+COMP · Added COMPRESSOR/.test(x.s)), 'LO-RES lists each change with its reason');
+      tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert.strictEqual(JSON.stringify(V.inserts(M.song.tracks[1])), ins0, 'UNDO: the inserts'); assert.strictEqual(JSON.stringify(M.song.tracks[1].eq || null), eq0, 'UNDO: the EQ');
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };

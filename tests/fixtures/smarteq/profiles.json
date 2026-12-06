@@ -1,0 +1,220 @@
+{
+ "DUB": {
+  "eq": {
+   "lowOwner": "bass",
+   "low": {
+    "bass": 3
+   },
+   "lowHz": {
+    "bass": 80
+   },
+   "air": {
+    "drums": -1,
+    "bass": -2,
+    "keys": -2.5,
+    "pad": -3,
+    "lead": -2,
+    "voice": 0
+   },
+   "presence": {
+    "voice": 1
+   },
+   "clear": {
+    "keys": 4,
+    "pad": 5
+   }
+  },
+  "dyn": {
+   "add": {
+    "bass": 1,
+    "voice": 1
+   },
+   "punch": {
+    "drums": 20
+   }
+  }
+ },
+ "ACID HOUSE": {
+  "eq": {
+   "lowOwner": "kick",
+   "low": {
+    "drums": 2
+   },
+   "lowHz": {
+    "drums": 60
+   },
+   "air": {
+    "drums": 3,
+    "keys": 0.5,
+    "pad": -1,
+    "lead": 1.5,
+    "voice": 2
+   },
+   "presence": {
+    "lead": 1.5,
+    "voice": 2
+   },
+   "clear": {
+    "keys": 4,
+    "pad": 5
+   }
+  },
+  "dyn": {
+   "add": {
+    "bass": 1,
+    "voice": 1,
+    "lead": 1
+   },
+   "punch": {
+    "drums": 45
+   }
+  }
+ },
+ "JAZZ": {
+  "roleDb": {
+   "drums": 0,
+   "bass": 1,
+   "keys": 0,
+   "pad": 0,
+   "lead": 0,
+   "voice": 0
+  },
+  "eq": {
+   "lowOwner": "bass",
+   "air": {
+    "drums": 0.5,
+    "keys": 0,
+    "pad": 0,
+    "lead": 0.5,
+    "voice": 1
+   },
+   "presence": {
+    "lead": 0,
+    "voice": 1
+   },
+   "clear": {
+    "keys": 1.5,
+    "pad": 2
+   },
+   "scale": 0.5
+  },
+  "dyn": {
+   "add": {
+    "voice": 1
+   },
+   "squeeze": {
+    "bass": 0.6,
+    "voice": 0.7
+   },
+   "punch": {
+    "drums": 0
+   }
+  }
+ },
+ "POST-ROCK": {
+  "roleDb": {
+   "drums": 3,
+   "bass": 1.5,
+   "keys": 2,
+   "pad": 1,
+   "lead": 1,
+   "voice": -2
+  },
+  "eq": {
+   "lowOwner": "kick",
+   "low": {
+    "drums": 2.5,
+    "bass": 1
+   },
+   "lowHz": {
+    "drums": 70,
+    "bass": 90
+   },
+   "air": {
+    "drums": 2,
+    "keys": 0,
+    "pad": -1,
+    "lead": 1,
+    "voice": 1.5
+   },
+   "presence": {
+    "lead": 1,
+    "voice": 1.5
+   }
+  },
+  "dyn": {
+   "add": {
+    "bass": 1,
+    "voice": 1,
+    "lead": 1
+   },
+   "ring": {
+    "drums": 6
+   },
+   "punch": {
+    "drums": 45
+   }
+  }
+ },
+ "GREGORIAN": {
+  "eq": {
+   "air": {
+    "voice": 3,
+    "pad": 1.5
+   },
+   "airHz": {
+    "voice": 10000
+   },
+   "presence": {
+    "voice": 1
+   },
+   "clear": {
+    "pad": 0,
+    "keys": 0
+   },
+   "scale": 0.8
+  },
+  "dyn": {
+   "add": {
+    "voice": 1
+   },
+   "squeeze": {
+    "voice": 0.6
+   },
+   "punch": {
+    "drums": 0
+   }
+  }
+ },
+ "METAL": {
+  "eq": {
+   "lowOwner": "kick",
+   "low": {
+    "drums": 1.5
+   },
+   "lowHz": {
+    "drums": 75
+   },
+   "air": {
+    "drums": 1.5,
+    "keys": 0,
+    "pad": -1,
+    "lead": 1,
+    "voice": 2
+   },
+   "presence": {
+    "lead": 2,
+    "voice": 2
+   }
+  },
+  "dyn": {
+   "add": {
+    "bass": 1,
+    "voice": 1
+   },
+   "punch": {
+    "drums": 30
+   }
+  }
+ }
+}

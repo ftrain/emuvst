@@ -1211,6 +1211,9 @@ by, the remix tools are there too."*
 - `track.eq = {on, low, lowF, mid, midF, midQ, high, highF}`, every value 0..127 like the perform controls. Gains: 64 is
   0 dB, 0 is -15 dB, 127 is +15 dB. LOW is a shelf (lowF 20..500 Hz, log), MID a bell (midF 200 Hz..8 kHz, log; midQ
   0.3..6), HIGH a shelf (highF 1.5..16 kHz, log). Defaults: on, gains 64, lowF 100 Hz, midF 1 kHz, midQ 1, highF 8 kHz.
+  LOW CUT (`cut`, 17.3): a 12 dB/octave Butterworth high-pass before the shelves, 0 off, else on the LOW shelf's scale
+  (20..500 Hz); missing is off, so every song before it sounds as it did. On the strip (HI-RES's LC, LO-RES's LOW CUT) as
+  a bar; not a lane.
   Missing `eq` means flat; flat is bit-transparent (bypassed), so the golden renders don't move.
 - ZDF/TPT biquads (Simper's SVF-based shelves and bell), per sample smoothed like the other ramps, after the inserts and
   before level/pan and the arbiter's analysis.
@@ -1315,9 +1318,15 @@ What the band decides, per genre and member:
   CHOPPER on breakbeat drums.
 - **Filter and envelopes.** The genre's `tone` steps close the patch's filter (8 a step); a drift/ambient genre's keys
   and pads come in slowly (attack at least 300 ms) and ring (release at least 1.5 s); a choir's release at least 700 ms.
-- **EQ** (14.1, the web desk's channel strips): a bass +1.5 dB at 100 Hz and -1.5 dB high; pads and drones -5 dB below
-  120 Hz, comping keys -3; a lead -2 dB low and +3 dB of presence at 3 kHz; a solo singer +2.5 dB at 2.6 kHz; a heavily
-  driven guitar scooped -4 dB at 640 Hz; a dark genre (dub, trip hop, lo-fi) -2 dB high on keys and lead.
+- **EQ** (14.1): each strip starts from the genre's lean (16.1's `eq`, B.eqProfile): the owners of the low end
+  (the kick, the bass) their weight on the low shelf, the keys and pads their low end cleared under 150 Hz, the lead's
+  and the voice's presence on the bell, air or darkness on the high shelf by role, a heavily driven guitar scooped -4
+  dB at 640 Hz. SMART MIX then works from each track's notes and sound (17.3). (It was one EQ a role in every genre:
+  every bass +1.5 dB at 100 Hz and -1.5 dB high, every keys -3 dB under 120 Hz.)
+- **Dynamics** (16.1's `dyn`, B.dynTrack): the drums' parallel COMPRESSOR (its MIX) where the genre wants weight and
+  TRANSIENT where it wants attack (a full profile's own drums, else the eq-only profile's); a COMPRESSOR on the bass,
+  the voice, the lead where the genre says; pads and keys nothing; two inserts at most a member besides a kit's colour.
+  CRUSHER, the gates and the chopper stay the character genres' (the colour rows, trance and acid, breakbeat).
 - **Modulation** (routes by name, section 15): the colour's VIB (5.5 Hz, 8 to 16 cents, arriving after 350 ms), TREM
   (the voice's volume, synced, usually 1/8), WOB (the cutoff, synced 4 BARS .. 1/4); winds (sax, flute, trumpet,
   clarinet, oboe ...) a late vibrato of their own; a drifting genre's pads a slow free LFO on the cutoff and on the
@@ -1357,6 +1366,24 @@ shoegaze wall rather than an upright and strings.
 The drums' COMPRESSOR (parallel, its mix the profile's `parallel`) and TRANSIENT (`punch`) are used by name when the
 engine has them (model.js M.INSERT_TYPES); without them a light DRIVE (a quarter of the parallel amount, at 60% of its
 mix) stands in for the glue, and there is no punch.
+
+Each profile also has its EQ lean and its dynamics (17.3), and six profiles have only those (`eqOnly`: B.mixProfile
+passes them by, B.eqProfile finds them, B.smartProfile hands both to SMART MIX):
+
+```
+eq:  { lowOwner: 'kick'|'bass' (who has the bottom under 60 Hz), low: {drums, bass} dB at lowHz: {drums, bass} Hz,
+       air: {drums, bass, keys, pad, lead, voice} dB (the high shelf, 8 kHz; the voice's and the drums' 10 kHz, airHz),
+       presence: {lead, voice} dB (the bell at 2.5 kHz, the voice's 3 kHz), clear: {keys, pad} dB at most under 150 Hz,
+       scale: how far SMART MIX's own moves go (1) }
+dyn: { comp: {bass, voice, lead}: BUILD puts a COMPRESSOR there, add: {...}: SMART MIX may add one where a part swings,
+       squeeze: {role: x} more or less of it, ring: {drums: n} TRANSIENT's sustain, drums: {parallel, punch} (eq-only) }
+```
+
+POST-ROCK: the kick owns the bottom, the drums +2.5 dB at 70 Hz and +2 dB of air (huge). DUB (eq-only): the bass owns
+it, +3 dB at 80 Hz, everything else darker (-2 to -3 dB high), the drums dry and unsquashed. HOUSE (eq-only, the dance
+genres): the kick owns it with a parallel COMPRESSOR and TRANSIENT, the hats bright (+3 dB at 10 kHz). JAZZ: natural,
+SMART MIX at half strength, nothing added but a singer's gentle compressor. CHANT (eq-only): the voices with air (+3 dB at
+10 kHz), gently compressed. ROCK, SOUL and DEFAULT (eq-only) the rest; 80S POP, HIP-HOP, SHOEGAZE, AMBIENT their own.
 
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
@@ -1471,6 +1498,90 @@ and instant (no rendering when it runs). It is calibrated offline against a corp
   (tests/fixtures) is levelled by the leveller's rule on its rendered loudness, then given to SMART MIX. It moves no
   fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
   DRUM at 3.0.
+
+### 17.3 SMART MIX's EQ and inserts (2026-12-06, branch s88-smarteq)
+
+Paul: *"The demo song -- all the EQs are the same. The smart mix function does nothing with the EQ."* Then: *"none of
+the tracks seem to have meaningful inserts"*. SMART MIX now sets the strip EQ and the dynamics inserts too, from the
+same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two change apart). Still never a render.
+
+- **The spectrum.** Each track's power in nine octave bands (32 Hz .. 16 kHz, edges a quarter tone between B and C so
+  no note's fundamental sits on one), and the same K-weighted, from its notes as the sections play them (each note's
+  energy, as the loudness has it) and its sound: each carrier's harmonics by kind (a saw's n^-2, a pulse by its width, a
+  triangle's odd n^-4, FM by its index, PD and a TABLE frame by the DFT of their own cycle, PLUCK by its damping, VOICE
+  through the formants of its voice type with its singers' intervals, a drum model's parts: a kick's body and click, a
+  snare's heads and noise, the hats' metal), a SAMPLE by its own spectrum in third octaves (`Sample::spec3`, worked out
+  once when the library loads, from its loudest 400 ms) moved with the pitch it plays at; the voice filter's own curve
+  (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
+  harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
+  kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
+- **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
+  30 dB of the render's loudest, each floored 40 dB under it):
+
+| bands within 3 dB of the renders | model alone | fitted |
+|---|---|---|
+| the corpus's 1271 tracks | 42.7% (rms 8.9 dB; 31.25 Hz edges, a Hann FFT) | 74.4% (rms 5.1) |
+| the half of the corpus not fitted on (606 tracks) | | 74.6% (rms 5.1); centroid within a third of an octave: 79% |
+| by band, that half: 32 Hz / 63 / 125 / 250 / 500 / 1K / 2K / 4K / 8K | | 70 / 77 / 77 / 82 / 85 / 75 / 66 / 62 / 56% (rms 6.7 / 4.6 / 3.9 / 3.5 / 3.0 / 3.9 / 6.0 / 7.7 / 8.9 dB) |
+| SAMPLE (446 tracks) | 47% (its RMS frequency as a slope) | 80% (its own third octaves) |
+| a sampled kit (219) | 45% | 81% |
+| VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
+| OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
+| the demo songs, 30 s each (s88smarteq) | | 59% (300 bands) |
+
+  The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
+  window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
+  (every C sat 3 Hz over 62.5 Hz). Weakest: PLUCK, FM, a SINE's lone partial at a band's edge, and the 32 Hz band
+  (the notes' edges put more there than the model's floor).
+- **The low end.** One or two parts own it: the kick (the kit with the most under 125 Hz) and the bass (none of them:
+  the part that goes lowest). Which has the bottom under 60 Hz is the genre's (`lowOwner`) or the louder there; the
+  other, where it reaches as low, gets -2..-4 dB on the low shelf at 60 Hz. Every other part gets a LOW CUT half an
+  octave under its lowest note (its lowest partial that counts; not under 50 Hz, where it takes nothing), and where it
+  still has low end beside the owners' (within 14 dB, while they play) -1.5..-5 dB on the low shelf at 150 Hz.
+- **Crowding.** A lesser part (keys, a pad, another) that plays with the lead or the voice and sits within 6 dB of it
+  in one of its loud bands (500 Hz .. 8 kHz), at their roles' places, is dipped on the bell there (an octave wide,
+  1.5..3 dB, less as they play together less).
+- **Presence and air.** The lead's and the voice's bell (2.5, 3 kHz) and every role's high shelf by the genre's lean,
+  less where the track is already bright against its role's median (SmartEqFit.h) and more where it is dull; nothing
+  where it has nothing up there.
+- **The build-up.** The mix's sum (each track at its place, as much as it plays, with the moves above) against the
+  corpus's median mix at 125-500 Hz: over by 1.5 dB, the one or two parts that make most of it (not the owners, the
+  voice, the drums) dipped there.
+- **Restraint and respect.** No band past 6 dB; under 1 dB is no move. A band already doing as much the same way is
+  left; one set the other way is kept and reported (`kept`). Every wish is worked out from the song as it came (the
+  spectra before the EQ, the places), so a second run asks for what the first made: it changes nothing.
+- **Loudness.** The EQ's change on each track is its gain on the track's K-weighted spectrum (it was a quarter of the
+  three gains), and SMART MIX estimates the song again with its EQ and inserts before it sets the levels.
+- **The dynamics.** A COMPRESSOR that is there: its threshold where it takes a role's few dB (drums and bass 4, voice
+  and lead 3, keys 2.5, pad 1.5, parallel 9; more for a part that swings) off the loud beats it hears (the 90th
+  percentile, its detector's half peak, half mean square), its ratio by role (parallel 8:1), its attack by role and the
+  notes' own attack (a kit's hits through), its release from the notes' spacing. TRANSIENT: its attack from the genre's
+  punch, its sustain shorter on a busy kit and longer where the genre wants ring (post-rock), its speed with the tempo.
+  A COMPRESSOR added where a part swings (its level 9..12 dB by role, or its velocities 45 apart) and the genre allows
+  (`dyn.add`; none given: the bass, the voice, the lead). Never a DRIVE, a CRUSHER, a gate.
+- **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
+  `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
+  reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
+- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
+  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **Quick:** STAR PATH's whole call 26 ms (it was 14; three estimates now, their spectra kept between them; the
+  spectra alone 2.7 ms an estimate).
+- **Loudness, recalibrated:** BUILD now puts COMPRESSORs on basses and voices, and the model had them 3.6 LU too loud
+  (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
+  (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
+  producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
+  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%.
+  `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
+- **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
+  its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
+  (choir.json: 5 dB over the median mix) is reported and not dipped.
+- **The demos** (by hand, not committed: s88-budget re-authors them): RIVER: KEYS, SINGER, TEXTURE, LEAD, CHOIR, GATE
+  PAD a LOW CUT under their lowest notes; PAD, TEXTURE, GATE PAD and LEAD dipped 1.2-2.6 dB where they sit under the
+  LEAD or the CHOIR; SINGER +2 dB presence, +2.2 air; the pads darker; PERC's low end cleared for the BASS. ACID JAM:
+  the kick owns under 60 Hz with the 808 SUB; the 303 and the SCREAM cleared under 150 Hz for the SUB; the STAB dipped
+  under the SCREAM. EUCLID: the KICK track (not the WORLD kit) owns the bottom with BASS 3/8, the bass -2.5 dB under
+  60 Hz. CHOIR: the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and the
+  mixes' octave balance within 1.5 dB of before (renders in the session's scratchpad).
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 

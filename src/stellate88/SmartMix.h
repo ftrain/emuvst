@@ -30,6 +30,7 @@
 #include "Model.h"
 #include "Samples.h"
 #include "Mix.h"
+#include "SmartEq.h"
 #include <vector>
 
 namespace s88 {
@@ -48,6 +49,8 @@ struct Calib {
                                   // power (dB) as a beat's signal meets the clipper
     float knee = 1;               // how hard the clipper's ceiling is reached (the saturation curve's exponent)
     float trA = 0, trS = 0;       // TRANSIENT: dB at ATTACK 100 (SUSTAIN 100) on a kit; a patch takes half
+    float compDet = 0, compDetK = 0; // COMPRESSOR (a patch's; a kit's): what its detector hears over a beat's mean power and half the crest (dB:
+                                  // the notes' level while they sound, their peaks), fitted (17.3)
     float ctx[OP_TYPE_COUNT] = {}; // a pitched track in a song against its sound held alone, by its loudest carrier's kind
                                   // (a keyboard's chords and decays, a singer's words, as they play): dB
     float sung = 0;               // a VOICE singing words (a lyric) against one holding a vowel: dB
@@ -71,6 +74,8 @@ struct PatchRef {
 };
 // the reference loudness of a patch at note (its loudest 400 ms held 1.2 s, velocity 100), dB, gain included
 double patchLoudness(const Patch& P, const Bank& bank, int note, const Calib& c = fitted());
+// (SmartEq.h) the spectrum of a patch held at a note (velocity 100, its filter where its mod envelope mostly is)
+Shape patchSpectrum(const Patch& P, const Bank& bank, int note, const Calib& c = fitted());
 
 struct TrackEst {
     int role = ROLE_OTHER;
@@ -86,6 +91,14 @@ struct TrackEst {
     double laneDb = 0;       // its LEVEL lanes against its fader, over what it plays (dB, time-weighted; 0 without)
     bool laned = false;      // a LEVEL lane plays in the window
     std::vector<float> bins; // power per beat at the strip's output (linear)
+    // ---- for the EQ and the dynamics (SmartEq.h)
+    Shape spec;              // its spectrum over the song after its inserts, before the strip EQ: energy per band
+    double lowHz = 0;        // the lowest partial of its notes that counts (Hz; 0: none)
+    int lowNote = -1;        // the lowest note played (pitched; -1: none or a kit)
+    double ioi = 0;          // the median time between its notes' onsets (s)
+    double atkMs = 0;        // its loudest carrier's attack (ms)
+    std::vector<double> insIn, insInHi, insDr; // the loudness each insert hears (gated; its loud beats', the 90th
+                                        // percentile; its swing, as drDb), dB per beat as the bins are; [nInserts]: after the last
 };
 struct SongEst {
     std::vector<TrackEst> tracks;

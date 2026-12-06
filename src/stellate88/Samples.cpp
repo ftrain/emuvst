@@ -3,6 +3,7 @@
 #include "Model.h"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <map>
 
 namespace s88 {
@@ -85,6 +86,7 @@ void Bank::index() {
         const size_t total = std::max(d.size(), loops ? w + size_t(std::min<size_t>(d.size(), w)) : d.size());
         std::vector<double> e(total);
         double acc = 0, best = 0;
+        size_t bestAt = 0;
         for (size_t i = 0; i < total; ++i) {
             const size_t j = i < lend ? i : size_t(sm.loop) + (i - lend) % (lend - size_t(sm.loop));
             const double x = j < d.size() ? d[j] : 0.0;
@@ -93,7 +95,7 @@ void Bank::index() {
             e[i] = z * z;
             acc += e[i];
             if (i >= w) acc -= e[i - w];
-            if (i + 1 >= w || i + 1 == total) best = std::max(best, acc);
+            if ((i + 1 >= w || i + 1 == total) && acc > best) { best = acc; bestAt = i + 1 >= w ? i + 1 - w : 0; }
             if (!loops && i + 1 >= d.size()) break;
         }
         sm.loudDb = float(10 * std::log10(std::max(best / double(w), 1e-12)));
@@ -102,6 +104,28 @@ void Bank::index() {
             for (size_t i = 1; i < d.size(); ++i) { const double dx = double(d[i]) - d[i - 1]; e0 += double(d[i]) * d[i]; e1 += dx * dx; }
             const double r = e0 > 0 ? std::min(1.99, std::sqrt(e1 / e0)) : 0; // (|2 sin(w/2)|: the difference's gain at w)
             sm.rmsHz = float(2 * std::asin(r / 2) * sr / (2 * PI));
+        }
+        { // its spectrum in third octaves (Samples.h spec3): 8192 points from where its loudest 400 ms begin, Hann
+            const size_t N = 8192;
+            std::vector<std::complex<double>> a(N);
+            for (size_t i = 0; i < N; ++i) {
+                const size_t k = bestAt + i, j = k < lend ? k : loops ? size_t(sm.loop) + (k - lend) % (lend - size_t(sm.loop)) : d.size();
+                a[i] = (j < d.size() ? double(d[j]) : 0.0) * (0.5 - 0.5 * std::cos(2 * PI * double(i) / double(N)));
+            }
+            for (size_t i = 1, j = 0; i < N; ++i) { size_t bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap(a[i], a[j]); }
+            for (size_t len = 2; len <= N; len <<= 1) {
+                const std::complex<double> wl(std::cos(-2 * PI / double(len)), std::sin(-2 * PI / double(len)));
+                for (size_t i = 0; i < N; i += len) { std::complex<double> wv(1); for (size_t j = 0; j < len / 2; ++j) { const auto u = a[i + j], v = a[i + j + len / 2] * wv; a[i + j] = u + v; a[i + j + len / 2] = u - v; wv *= wl; } }
+            }
+            std::vector<double> p(Sample::SPEC3, 0.0);
+            double tot = 0;
+            for (size_t k = 1; k < N / 2; ++k) {
+                const double hz = double(k) * sr / double(N);
+                const int b = int(std::floor(std::log2(hz / Sample::SPEC3_LO) * 3));
+                if (b < 0 || b >= Sample::SPEC3) continue;
+                p[size_t(b)] += std::norm(a[k]); tot += std::norm(a[k]);
+            }
+            if (tot > 0) { sm.spec3.resize(Sample::SPEC3); for (int b = 0; b < Sample::SPEC3; ++b) sm.spec3[size_t(b)] = float(p[size_t(b)] / tot); }
         }
     }
     groups.clear();

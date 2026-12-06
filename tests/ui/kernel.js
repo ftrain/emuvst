@@ -656,6 +656,28 @@ module.exports = (H, assert) => {
     const sl = H.hit('mx.ins2.0'); assert(sl, 'a slot of a strip'); H.wait(500); H.click(...H.center(sl)); H.frames(1);
     assert(!U.mix.smart, 'a click outside closes it'); assert.strictEqual(U.track, 2, 'and the click went on to the slot'); V.undo();
   };
+  // SMART MIX's EQ and inserts (17.3): their ops in the same one step, each change in the report with its reason (a
+  // tooltip on HI-RES, a line on LO-RES's MASTER), one UNDO takes back the levels, the EQ and the inserts together
+  T['SMART MIX: the EQ and the inserts in its report, one undo for all'] = async () => {
+    H.page('mix'); const before = JSON.stringify(M.song.tracks.map(t => [t.level, t.eq || null, t.inserts || null]));
+    const eq = Object.assign({}, V.EQ_DEF, { cut: 40, low: 54 });
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'level'], value: 61 }, { op: 'set', path: ['tracks', 1, 'eq'], value: eq },
+      { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
+      report: { tracks: [{ t: 1, name: 'B', role: 'BASS', levelBefore: 70, levelAfter: 61, loudness: -18, loudnessAfter: -19.1, dr: 11,
+        eq: [{ what: 'LOW CUT', from: 'OFF', to: '46 HZ', why: 'under its lowest note, C2' }, { what: 'LOW', from: '0 DB', to: '-3.0 DB AT 60 HZ', why: 'leaves the bottom under 60 Hz to DRUMS' }],
+        inserts: [{ slot: 0, type: 'COMPRESSOR', what: 'added', to: [45, 46, 50, 60], why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
+    assert.strictEqual(M.song.tracks[1].eq.cut, 40); assert.strictEqual(V.inserts(M.song.tracks[1])[0].type, 'COMPRESSOR');
+    assert(H.texts.some(x => x.s === 'CUT 46 HZ') && H.texts.some(x => x.s === '+COMP'), 'the EQ and the insert, as changes');
+    const tip = (K.hits.find(h => h.id === 'mx.smi0.0.r') || {}).tip || '';
+    assert(/under its lowest note, C2/.test(tip), 'the reason in its tooltip: ' + tip);
+    assert(V.smartLine(U.mix.smart.report[0]) === 'CUT 46 HZ · LOW -3.0 @ 60 HZ · +COMP', V.smartLine(U.mix.smart.report[0]));
+    // HI-RES's strip shows the LOW CUT
+    H.clickId('mx.smundo'); assert(!U.mix.smart); H.frames(1); assert(H.hit('mx.cut1'), 'the LOW CUT bar on the strip');
+    assert.strictEqual(JSON.stringify(M.song.tracks.map(t => [t.level, t.eq || null, t.inserts || null])), before, 'one undo: the levels, the EQ and the inserts');
+    // the LOW CUT command: on a strip, and undone
+    const c0 = (M.song.tracks[2].eq || {}).cut || 0; C.exec('track.eqCut', { t: 2, value: 64 }); assert.strictEqual(M.song.tracks[2].eq.cut, 64); V.undo(); assert.strictEqual((M.song.tracks[2].eq || {}).cut || 0, c0);
+  };
   T['inserts: remove (trash, Delete, right-click), drag to another strip to move (alt: copy), a full strip refuses; lanes and routes follow'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 2; V.selectTrack(a); H.page('mix');
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
