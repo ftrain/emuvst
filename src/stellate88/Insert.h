@@ -3,12 +3,35 @@
 #pragma once
 #include "Fx.h"
 #include "Model.h"
+#include <cmath>
 #include <vector>
 
 namespace s88 {
 
 // Musical time across a block: pos16 at its first sample, inc16 sixteenths per sample
 struct Clock { double pos16 = 0, inc16 = 0, bpm = 120, sr = 48000; bool running = false; };
+
+// the dynamics inserts' parameters (0..100 each, as the slot stores them) in their units, and the compressor's gain
+// computer (its static curve: a soft knee), for Insert.cpp and the tests
+namespace dyn {
+inline float thresholdDb(float p) { return -60 + clampf(p, 0, 100) * 0.6f; }                      // -60 .. 0 dB
+inline float ratio(float p) { return std::pow(20.f, clampf(p, 0, 100) / 100); }                    // 1:1 .. 20:1
+inline float attackMs(float p) { return 0.1f * std::pow(1000.f, clampf(p, 0, 100) / 100); }        // 0.1 .. 100 ms
+inline float releaseMs(float p) { return 10 * std::pow(100.f, clampf(p, 0, 100) / 100); }          // 10 .. 1000 ms
+constexpr float KNEE_DB = 6, MAKEUP_REF_DB = -18; // the knee's width; auto makeup gives back the reduction at -18 dBFS
+// the gain (dB, <= 0) for a level x (dB) at threshold t (dB), ratio r, knee k (dB)
+inline float compGainDb(float x, float t, float r, float k = KNEE_DB) {
+    const float o = x - t;
+    if (2 * o < -k) return 0;
+    if (2 * o > k) return (1 / r - 1) * o;
+    const float y = o + k / 2;
+    return (1 / r - 1) * y * y / (2 * k);
+}
+inline float makeupDb(float t, float r) { return -compGainDb(MAKEUP_REF_DB, t, r); }
+inline float transientAmount(float p) { return (clampf(p, 0, 100) - 50) / 50; }                    // -1 .. +1 (50: none)
+inline float transientSpeed(float p) { return std::pow(2.f, (clampf(p, 0, 100) - 50) / 50); }      // its times x 0.5 .. 2
+inline float outputDb(float p) { return (clampf(p, 0, 100) - 50) / 50 * 12; }                      // -12 .. +12 dB
+} // namespace dyn
 
 class InsertProc {
 public:
@@ -32,6 +55,10 @@ private:
     Biquad tone;
     float hold[2] = {};
     int holdN = 0;
+    // COMPRESSOR: the detector (a peak and a mean square, stereo-linked), the gain reduction (dB) and its coefficients
+    float cPk = 0, cMs = 0, cGr = 0;
+    // TRANSIENT: four followers of the level (the SPL differential: fast and slow attack, fast and slow release)
+    float tA1 = 0, tA2 = 0, tR1 = 0, tR2 = 0;
     // chopper: a ring of the track, two readers crossfading at the slice boundaries
     std::vector<int16_t> ring[2]; // 16-bit, 3 s: 3 inserts x 16 tracks of them
     size_t w = 0;

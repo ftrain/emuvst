@@ -256,6 +256,14 @@ no glide and no slides never glides. A vibrato in `tools/make_presets.js` is
 written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
 2^(rate/127 x 12) and a PITCH route moves 24 semitones at 100.
 
+### SMART MIX
+
+`smartMix(opts)` (src/stellate88/SmartMix.h, ui/bridge.js) balances a song from
+its model alone: no audio is rendered. Its constants are fitted against the
+engine by `build/s88smartfit [ui] [--write]` (S88_FITCACHE=file keeps the
+measurements between runs) into `src/stellate88/SmartMixFit.h`; run it after a
+change to the voice, the presets or the songs. `s88smartmix` tests it.
+
 ### Levels
 
 `build/s88level` (`tools/level_presets.cpp`) measures through the engine

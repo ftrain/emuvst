@@ -407,6 +407,7 @@ module.exports = (H, assert) => {
     V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); const river = json(), sounds = M.song.tracks.map(t => JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]));
     H.page('band'); H.clickId('bd.build'); assert(!K.dialog, 'no question: it builds'); await H.tick(6); H.frames(1);
     assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
+    assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'BUILD ends with SMART MIX on the built song (with its genre\'s profile)');
     assert(/^BUILT .* UNDO TO GET YOUR SONG BACK$/.test(K.toast.text), K.toast.text);
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
@@ -521,6 +522,19 @@ module.exports = (H, assert) => {
     const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
     const before = d; H.click(lanes.x + 2, lanes.y + 2); assert.notStrictEqual(U.band.themes[0], before, 'a click edits the kick lane');
   };
+  // SMART MIX (the engine's smartMix, src/stellate88/SmartMix.h): its ops are applied as one step, and one undo takes them off
+  T['SMART MIX: its ops are one undo step'] = async () => {
+    const Doc = window.S88Doc, before = JSON.stringify(M.song);
+    const r = await M.smartMix({});
+    assert(r && Array.isArray(r.ops) && r.ops.length === 3, 'smartMix answers ops');
+    Doc.dispatch(r.ops, { label: 'SMART MIX' });
+    assert.strictEqual(M.song.tracks[0].level, 42);
+    assert.strictEqual(M.song.tracks[1].level, 57);
+    assert.strictEqual(M.song.mix.gain, 3.5);
+    V.undo();
+    assert.strictEqual(JSON.stringify(M.song), before, 'one undo restores the song');
+  };
+
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));

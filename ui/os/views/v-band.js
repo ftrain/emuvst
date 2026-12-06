@@ -299,6 +299,19 @@ function themeGrid(t, x, y, w, h, k) {
   for (let i = 0; i < n; ++i) { const ch = s[i] || '.'; const on = ch !== '.' && ch !== ' '; G.fill(x + i * cw, y, cw - 1, h, on ? (ch === '-' ? G.TRACK[k * 2] + 'd' : G.TRACK[k * 2]) : 'g10'); }
 }
 function result(r) { if (!r) return null; return typeof r === 'string' ? r : JSON.stringify(r); }
+// SMART MIX on a song the band just made, before the screen takes it (so BUILD stays one undo step): the engine's
+// smartMix (src/stellate88/SmartMix.h) on that song with the genre's mix profile (B.mixProfile: its roleDb are offsets
+// on SMART MIX's places), its ops applied here. The composer's own hook (B.smartMix, called inside build) cannot wait for
+// the engine, so the screen does it as BUILD's last step. Without an engine (node, a stub): the song as it is.
+async function smartMixBuilt(song, genre) {
+  if (!M.smartMix || !M.call) return song;
+  try {
+    const band = L.band(), profile = band.mixProfile ? band.mixProfile(genre) : null;
+    const r = await M.call('smartMix', { song: JSON.stringify(song), profile: profile ? { roleDb: profile.roleDb } : undefined });
+    if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
+  } catch (e) { /* the song as the band made it */ }
+  return song;
+}
 // BUILD: a whole new song for the genre (its own tracks and sounds, effects, tempo, scenes and chords), replacing
 // this one outright: one undo step brings it back (the command band.build)
 async function build(name) {
@@ -310,8 +323,9 @@ async function build(name) {
     const themes = U.band.themes ? U.band.themes.slice(0, 4) : undefined, fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
     let out = band.stub ? null : await band.build(fresh, { genre: name, themes, members: [0, 1, 2, 3], seed: U.band.seed, whole: true });
     if (!out) out = stubBuild(name);
-    const song = typeof out === 'string' ? JSON.parse(out) : out;
+    let song = typeof out === 'string' ? JSON.parse(out) : out;
     song.band = Object.assign({}, song.band || {}, { genre: name, seed: U.band.seed });
+    song = await smartMixBuilt(song, name);
     V.setSong(song);
     K.say('BUILT ' + name + ' — UNDO TO GET YOUR SONG BACK');
   } catch (e) { K.say("Couldn't build: " + e.message); }
@@ -330,8 +344,9 @@ async function buildPath(names) {
   try {
     let out = band.buildPath ? await band.buildPath(V.forBand(), { genres: names, seed: U.band.seed, members: U.band.members.slice() }) : null;
     if (!out) { out = band.stub ? stubBuild(names[0]) : await band.build(V.forBand(), { genre: names[0], members: U.band.members.slice(), seed: U.band.seed }); K.say('The composer has no paths yet: built ' + names[0]); }
-    const song = typeof out === 'string' ? JSON.parse(out) : out;
+    let song = typeof out === 'string' ? JSON.parse(out) : out;
     if (!song.band || !song.band.path) song.band = Object.assign({}, song.band || {}, { genre: names[0], path: names.map(n => ({ genre: n, bars: 8 })) });
+    song = await smartMixBuilt(song, names[0]);
     V.setSong(song); U.band.path = []; K.say('Built a song through ' + names.length + ' genres (undo brings yours back)');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
