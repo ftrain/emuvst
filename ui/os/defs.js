@@ -11,7 +11,10 @@ D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRU
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Off: this operator is silent', OSC: 'Oscillator: the classic waves', FM: 'FM: a sine with self-feedback, the DX way', TABLE: 'Wavetable: a set of drawn waves, morphing',
   PD: 'Phase distortion, the CZ way', PLUCK: 'Pluck: a plucked string (Karplus-Strong)', SAMPLE: 'Sample: one from the library', VOICE: 'Voice: the formant singer, a choir of 1 to 4', DRUM: 'Drum: an analog drum circuit' };
-D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL'];
+// an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
+D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', 'PULSE&TRI', 'PULSE&TRI&SAW'];
+D.WAVE_VALS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12];
+D.waveIndex = v => Math.max(0, D.WAVE_VALS.indexOf(v | 0));
 D.PD_SHAPES = pref('PD_SHAPES', ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3']);
 D.PLUCK_EXC = pref('PLUCK_EXCITE', ['NOISE', 'SOFT', 'PICK', 'BOWED']);
 D.DRUMS = pref('DRUM_MODELS', ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);

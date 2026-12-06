@@ -29,7 +29,7 @@ const patchOf = c => O.get(c.s, PP(c));
 const opOf = (c, k) => (patchOf(c) || { ops: [] }).ops[k];
 // an operator's fields and the voice's: label, range, default, format, what it does
 const OPF = {
-  wave: ['WAVE', 0, 11, 0, null, 'The wave (or shape, or model)'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Its pitch, as a ratio to the note: x 1 is the note, x 2 an octave up'],
+  wave: ['WAVE', 0, 12, 0, null, 'The wave (or shape, or model)'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Its pitch, as a ratio to the note: x 1 is the note, x 2 an octave up'],
   fine: ['FINE', -50, 50, 0, K.signed, 'Fine tune, cents'], hz: ['HZ', 10, 8000, 440, null, 'A fixed pitch, in hertz'], level: ['LEVEL', 0, 100, 100, null, 'How loud it is (or how much it modulates)'],
   fb: ['FB', 0, 100, 0, null, 'Self-feedback: from sine towards saw and noise'], pos: ['POS', 0, 127, 0, null, 'Position: the X across a wavetable, the DCW, the brightness, the tone'],
   posY: ['Y', 0, 127, 0, null, 'Where it sits along Y'], posZ: ['Z', 0, 127, 0, null, 'Where it sits along Z'], unison: ['UNI', 1, 8, 1, null, 'Unison: stacked copies'],
@@ -118,6 +118,7 @@ function draw(r) {
   K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
+  K.button('snd.driver', hx + 368, hy, 92, 18, { cmd: 'sound.toDriver', on: !!pt.drv, col: 'amber', ink: 'ink' }); // (section 20: lit when the sound has one)
   [0, 1, 2].forEach(v => K.button('snd.mode.' + v, r.x + r.w - 236 + v * 78, hy, 76, 18, { cmd: 'track.mode', args: { v }, col: 'amber', ink: 'ink' }));
   let y = c.y;
   if (drum) { // the pads, and the selected pad's sound (drum sounds only)
@@ -209,7 +210,8 @@ function mainControl(tr, op, k, x, y, w) {
   const t = op.type, id = 'op' + k + '.';
   const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
-    case 'OSC': K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.WAVES, get: () => Math.min(op.wave || 0, 7), tip: 'The wave' })); thumb(G.WAVE_FN[D.WAVES[Math.min(op.wave || 0, 7)]]); break;
+    case 'OSC': { const b = opBind(k, 'wave', { label: undefined, opts: D.WAVES, tip: 'The wave' }), set = b.set; // (the picker's place, the song's number)
+      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) })); thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
     case 'FM': K.pick(id + 'ratio', x, y, w, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 })); break;
     case 'TABLE': {
       const sets = D.tableSets(M.song), names = sets.map(s => s.name), ti = Math.max(0, names.indexOf(op.table || 'SAW')), set = sets[ti];
