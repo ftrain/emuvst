@@ -2,6 +2,7 @@
 'use strict';
 module.exports = (H, assert) => {
   const { M, K, V, U, D, L, P } = H, C = window.S88C;
+  const VIEWS = () => V.pages.concat([{ key: 'perform' }]); // every page, and ARRANGE's PERFORM view
   const T = {};
   const json = () => M.songJSON ? M.songJSON() : JSON.stringify(M.song);
   const closeAll = () => { K.menu = null; K.dialog = null; K.edit = null; K.drag = null; };
@@ -17,18 +18,18 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 12, 'twelve pages, got ' + V.pages.map(p => p.key));
+    assert.strictEqual(V.pages.length, 11, 'eleven pages (PERFORM is a view of ARRANGE), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {
-    for (const st of STATES) { st(); for (const p of V.pages) { H.page(p.key); assert(K.hits.length > 20, p.key + ' has controls'); } }
+    for (const st of STATES) { st(); for (const p of VIEWS()) { H.page(p.key); assert(K.hits.length > 20, p.key + ' has controls'); } }
     assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
   };
 
   // ------------------------------------------------------------------ the sweep: every control, clicked
   T['click every control on every page'] = async () => {
     const saved = json(); let clicked = 0;
-    for (const st of STATES.slice(0, 2)) for (const p of V.pages) {
+    for (const st of STATES.slice(0, 2)) for (const p of VIEWS()) {
       st(); H.page(p.key);
       const ids = K.hits.filter(h => (h.click || h.down) && h.layer === 0 && !/^page\./.test(h.id) && !/^kb\.|^k\d/.test(h.id)).map(h => h.id);
       for (const id of ids) {
@@ -47,7 +48,7 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ menus: every pop-up selects
   T['every pop-up menu opens and selects an item'] = async () => {
     let tried = 0;
-    for (const st of STATES) for (const p of V.pages) {
+    for (const st of STATES) for (const p of VIEWS()) {
       st(); H.page(p.key);
       const picks = K.hits.filter(h => h.kind === 'pick' && h.layer === 0 && h.nopts > 1).map(h => h.id);
       for (const id of picks) {
@@ -384,7 +385,7 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ the lint: no text overflows, every control has a tooltip
   T['layout lint: no text overflows anywhere, every control has a tooltip'] = async () => {
     K.lint.clear(); K.tipless.clear();
-    for (const st of STATES) for (const p of V.pages) {
+    for (const st of STATES) for (const p of VIEWS()) {
       st(); H.page(p.key);
       if (p.key === 'files') for (let t = 0; t < 4; ++t) { U.files.tab = t; H.frames(1); }
       if (p.key === 'band') { U.band.list = 1; H.frames(1); U.band.list = 0; }
@@ -418,7 +419,7 @@ module.exports = (H, assert) => {
     G.line = (a, b, c2, d2, col, wd = 1) => { if (wd < 1) thin.push('line ' + wd); return line0(a, b, c2, d2, col, wd); };
     G.poly = (pts, col, wd = 1, ...r) => { if (col && wd < 1) thin.push('poly ' + wd); return poly0(pts, col, wd, ...r); };
     G.ring = (a, b, r2, col, wd = 1, ...r) => { if (wd < 1) thin.push('ring ' + wd); return ring0(a, b, r2, col, wd, ...r); };
-    try { for (const st of STATES) for (const p of V.pages) { st(); H.page(p.key); } U.table.view = 2; H.page('table'); U.table.view = 1; H.page('table'); }
+    try { for (const st of STATES) for (const p of VIEWS()) { st(); H.page(p.key); } U.table.view = 2; H.page('table'); U.table.view = 1; H.page('table'); }
     finally { G.g = real; G.line = line0; G.poly = poly0; G.ring = ring0; }
     assert.deepStrictEqual(used.filter(k => k !== 'restore'), [], 'drawing on the context from outside gfx: ' + used.slice(0, 10));
     assert.deepStrictEqual(thin, [], 'lines thinner than a logical pixel: ' + thin.slice(0, 10));
@@ -429,7 +430,7 @@ module.exports = (H, assert) => {
     K.panel = (x, y, w, h, title, o) => { panels.push({ x, y, w, h, title, at: K.hits.length, page: U.page }); return panel0(x, y, w, h, title, o); };
     const over = [];
     const check = () => { for (const p of panels) for (let i = 0; i < p.at; ++i) { const c = K.hits[i]; if (!c || c.layer || /^(pop\.|menu\.|page\.|trk\.|t\.|tr\.|k\d|kb\.)/.test(c.id) || (!c.click && !c.down)) continue; const ix = Math.min(c.x + c.w, p.x + p.w) - Math.max(c.x, p.x), iy = Math.min(c.y + c.h, p.y + p.h) - Math.max(c.y, p.y); if (ix > 1 && iy > 1) over.push(p.page + ': ' + c.id + ' under the panel ' + p.title); } panels.length = 0; };
-    try { for (const st of STATES) for (const p of V.pages) { st(); for (const v of p.key === 'table' ? [0, 1, 2] : [0]) { U.table.view = v; panels.length = 0; H.page(p.key); H.frames(1); check(); } } }
+    try { for (const st of STATES) for (const p of VIEWS()) { st(); for (const v of p.key === 'table' ? [0, 1, 2] : [0]) { U.table.view = v; panels.length = 0; H.page(p.key); H.frames(1); check(); } } }
     finally { K.panel = panel0; }
     assert.deepStrictEqual([...new Set(over)], [], 'controls covered by a panel:\n' + [...new Set(over)].slice(0, 20).join('\n'));
   };
@@ -469,7 +470,7 @@ module.exports = (H, assert) => {
     H.click(...H.center(K.hits.find(h => h.menuItem === K.menu.opts.findIndex(o => o.label === 'TRANCE GATE')))); H.frames(1);
     assert.strictEqual(V.inserts(V.tr())[0].type, 'TRANCE GATE');
     assert(!H.texts.some(x => /\[object/.test(x.s)), 'nothing on screen says [object');
-    for (const p of V.pages) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
+    for (const p of VIEWS()) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
   };
   T['band: drums are lanes, as text and as a grid'] = async () => {
     U.band.list = 0; H.page('band'); for (let i = 0; i < 40; ++i) { H.clickId('bd.dice'); H.frames(1); if (U.band.themes[0]) break; } // ANY is random: some genres have no drums

@@ -337,14 +337,12 @@ K.slider = (id, x, y, w, h, o) => {
   const lw = o.label ? (o.lw != null ? o.lw : Math.ceil(G.tw(o.label, 'ui')) + 6) : 0, vw = o.vw === 0 ? 0 : (o.vw || 40);
   if (o.label) K.label(id + '.l', x, y + h / 2, lw - 4, o.label, 'ink');
   const sx = x + lw, sw = w - lw - (vw ? vw + 4 : 0), v = o.get(), hv = K.isHover(id) || K.isDrag(id);
-  const ty = y + Math.round(h / 2) - 4;
-  G.fill(sx, ty, sw, 8, 'well'); G.frame(sx, ty, sw, 8, hv ? 'ink' : 'g5');
-  const f = (v - o.min) / (o.max - o.min), c = o.col || 'select';
-  if (o.min < 0) { const z = sx + 1 + (sw - 2) * (-o.min / (o.max - o.min)), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), 6, c); G.fill(z, ty - 1, 1, 10, 'ink'); }
-  else G.fill(sx + 1, ty + 1, (sw - 2) * f, 6, c);
-  // the knob: a little bevelled cap
-  const kh = Math.min(14, h - 2), kx = sx + (sw - 2) * f - 3, ky = y + Math.round((h - kh) / 2);
-  G.bevel(kx, ky, 8, kh, true, hv ? 'white' : 'g12', 'white', 'g5'); G.frame(kx - 1, ky - 1, 10, kh + 2, 'ink');
+  // a bar, as PERFORM's: a well the bar fills (from the middle when the range goes below zero), no cap to grab
+  const bh = Math.min(12, h - 2), ty = y + Math.round((h - bh) / 2);
+  G.fill(sx, ty, sw, bh, 'well'); G.frame(sx, ty, sw, bh, hv ? 'white' : 'wellLine2');
+  const f = clamp((v - o.min) / (o.max - o.min), 0, 1), c = o.col || 'select';
+  if (o.min < 0) { const z = Math.round(sx + 1 + (sw - 2) * (-o.min / (o.max - o.min))), e = sx + 1 + (sw - 2) * f; G.fill(Math.min(z, e), ty + 1, Math.max(1, Math.abs(e - z)), bh - 2, c); G.fill(z, ty, 1, bh, 'wellText'); }
+  else G.fill(sx + 1, ty + 1, (sw - 2) * f, bh - 2, c);
   if (vw) K.label(id + '.v', x + w - vw, y + h / 2, vw, o.fmt ? o.fmt(v) : String(v), 'ink', 'ui', 'right');
   const setX = mx => { const nv = clamp(Math.round(o.min + (mx - sx) / sw * (o.max - o.min)), o.min, o.max); if (nv !== o.get()) o.set(nv); };
   return K.region(sx - 3, y, sw + 6, h, { id, cursor: 'ew', tip: o.tip || o.label, kind: 'slider', get: o.get, cmd: o.cmd,
@@ -369,40 +367,7 @@ K.vslider = (id, x, y, w, h, o) => {
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 50)), o.min, o.max)),
     dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
 };
-// a knob: drag up and down; o {label, get, set, min, max, def, fmt, col, tip}
-K.knob = (id, x, y, w, h, o) => {
-  const v = o.get(), hv = K.isHover(id) || K.isDrag(id), f = clamp((v - o.min) / (o.max - o.min), 0, 1);
-  const r = Math.min(w / 2 - 2, (h - 22) / 2), cx = x + w / 2, cy = y + 2 + r;
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-  G.disc(cx, cy, r, hv ? 'g13' : 'g11'); G.ring(cx, cy, r, 'ink', 1);
-  G.ring(cx, cy, r + 2.5, 'well', 3, a0, a1);
-  G.ring(cx, cy, r + 2.5, o.col || 'select', 3, o.min < 0 ? Math.PI * 1.5 : a0, a0 + (a1 - a0) * f);
-  const a = a0 + (a1 - a0) * f; G.line(cx + Math.cos(a) * r * 0.3, cy + Math.sin(a) * r * 0.3, cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1), 'ink', 2);
-  K.label(id + '.l', x, y + h - 14, w, o.label || '', 'ink', 'small', 'center');
-  K.label(id + '.v', x, y + h - 4, w, o.fmt ? o.fmt(v) : String(v), 'g3', 'small', 'center');
-  const range = o.max - o.min;
-  return K.region(x, y, w, h, { id, cursor: 'ns', tip: o.tip || o.label, kind: 'slider', get: o.get, cmd: o.cmd,
-    move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * range / 120 * (K.mouse.shift ? 0.2 : 1); const k = Math.trunc(d.acc); if (k) { d.acc -= k; o.set(clamp(o.get() + k, o.min, o.max)); } },
-    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round(range / 64)), o.min, o.max)),
-    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
-};
-
-// a small knob with a letter under it (the value is in its tooltip): sends, pan
-K.miniKnob = (id, x, y, w, h, o) => {
-  const v = o.get(), hv = K.isHover(id) || K.isDrag(id), f = clamp((v - o.min) / (o.max - o.min), 0, 1);
-  const r = Math.max(4, Math.min(w, h - 10) / 2 - 3), cx = x + w / 2, cy = y + 2 + r + 1;
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, a = a0 + (a1 - a0) * f;
-  G.ring(cx, cy, r + 1.5, 'well', 3, a0, a1);
-  G.ring(cx, cy, r + 1.5, o.col || 'select', 3, o.min < 0 ? Math.PI * 1.5 : a0, a);
-  G.disc(cx, cy, r - 1, hv ? 'white' : 'g12'); G.ring(cx, cy, r - 1, 'ink', 1);
-  G.line(cx, cy, cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2), 'ink', 1.5);
-  K.label(id + '.l', x, y + h - 4, w, o.label, 'ink', 'small', 'center');
-  const range = o.max - o.min;
-  return K.region(x, y, w, h, { id, cursor: 'ns', tip: (o.tip || o.label) + ': ' + (o.fmt ? o.fmt(v) : v) + '. Drag up or down; double-click resets', kind: 'slider', get: o.get, cmd: o.cmd,
-    move: (mx, my, dx, dy) => { const d = K.drag; d.acc -= dy * range / 100 * (K.mouse.shift ? 0.2 : 1); const k = Math.trunc(d.acc); if (k) { d.acc -= k; o.set(clamp(o.get() + k, o.min, o.max)); } },
-    wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round(range / 50)), o.min, o.max)),
-    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
-};
+// (The STELLATE 88 has no knobs: values are bar-sliders, K.slider and PERFORM's cells, and faders in the master.)
 
 // ======================================================================= text input (rename)
 // o: {get, set, tip, max, upper, font, placeholder, ink, face}

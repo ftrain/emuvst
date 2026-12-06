@@ -1037,6 +1037,9 @@ ONCE/LOOP/PING-PONG choice as PERFORM (one shared record state), so mixes are au
 are recorded: into the playing pattern's lanes. Knobs are retired from MIX (and from the screen wherever a bar-slider
 fits; the master section may keep vertical faders).
 
+The STELLATE 88 has no knobs: values are bar-sliders (and vertical faders in the master section). The toolkit has no
+knob widget (K.knob and K.miniKnob are gone, K.slider is a bar), and a test checks that no page draws one.
+
 ### 14.3 PERFORM is a view of ARRANGE
 
 - One page, ARRANGE, with a view switch: ARRANGE | PERFORM. The PERFORM tab goes; its commands stay (the registry ids

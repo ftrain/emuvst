@@ -1,6 +1,6 @@
 // STELLATE 88 page: MIX. A strip a track, each the same width however many tracks there are (blank to the right
-// when there are few; scrolled when they do not fit): up to three inserts in series, the sends, the pan, the level and
-// the meter, and the MXA-88's view of the track (its role, the arbiter on or off, five bands, what it dips and by how
+// when there are few; scrolled when they do not fit): up to three inserts in series, the strip EQ, the sends, the pan,
+// the level and the meter, all bars played like PERFORM (a move RECORDs into the pattern as a lane), and the MXA-88's view of the track (its role, the arbiter on or off, five bands, what it dips and by how
 // much, the drive and resonance compensation), live from the engine's status. The selected insert slot's editor (with
 // the trance gate's sixteen steps), the MXA-88 master (song.mix: the arbiter, glue, tape, mono bass, the limiter, and
 // the loudness, true peak and limiter readouts above), the DSP-88's three send effects.
@@ -65,9 +65,9 @@ C.defs('mix', [
   { id: 'insert.gate', label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ': open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
     on: (c, a) => { const x = ins(c, a); return !!x && !!((x.steps >> a.k) & 1); }, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { steps: ((x.steps == null ? 0xFFFF : x.steps) ^ (1 << a.k)) & 0xFFFF })) },
   { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Insert presets: into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'track.send', label: 'SEND', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
-  { id: 'track.pan', label: 'PAN', noIcon: 'a knob', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
-  { id: 'track.level', label: 'LEVEL', noIcon: 'a fader', tip: (c, a) => (T(c, a) || c.tr).name + ' level: ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
+  { id: 'track.send', label: 'SEND', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
+  { id: 'track.pan', label: 'PAN', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
+  { id: 'track.level', label: 'LEVEL', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' level: ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
   // MXA-88 (src/stellate88/Mix.h): a track's role and whether the arbiter may dip it; the master section (song.mix)
   { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (heard as ' + res + ')' : '') + '. The arbiter keeps the BASS and the kick apart, and the VOICE or LEAD clear of the PAD and KEYS'; },
     value: { path: (c, a) => ['tracks', a.t, 'role'], show: v => Math.max(0, ROLES().indexOf(v || 'AUTO')), unshow: i => ROLES()[i] || 'AUTO', choices: () => ROLES() }, gen: (c, r) => ({ t: tg(c, r), value: ROLES()[rnd(r, ROLES().length)] }) },
@@ -148,17 +148,19 @@ function strip(t, i, x, y, w, h) {
   }
   yy += 3 * 17 + 2;
   mxa(i, x + 2, yy, w - 4); yy += 46;
-  // the sends and the pan, two knobs a row
-  const kw = (w - 6) / 2, kh = 32;
-  [0, 1, 2].forEach(k => K.miniKnob('mx.send' + i + '.' + k, x + 3 + (k % 2) * kw, yy + Math.floor(k / 2) * kh, kw, kh, C.bind('track.send', { t: i, k }, { label: 'ABC'[k], col: SEND_COL[k] })));
-  K.miniKnob('mx.pan' + i, x + 3 + kw, yy + kh, kw, kh, C.bind('track.pan', { t: i }, { label: 'PAN', col: 'g3' }));
-  yy += 2 * kh + 2;
-  const fh = y + h - yy - 46;
-  K.vslider('mx.lev' + i, x + 3, yy + 4, Math.min(26, w / 2), fh, C.bind('track.level', { t: i }, { col }));
-  const m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.4), mx = x + w - 10;
-  G.fill(mx, yy + 4, 6, fh, 'well'); const nseg = 20;
-  for (let k = 0; k < nseg; ++k) if (k / nseg < m) G.fill(mx + 1, yy + 4 + fh - (k + 1) * fh / nseg + 1, 4, fh / nseg - 1, k > 17 ? 'rec' : k > 13 ? 'amber' : 'play');
-  K.label('mx.db' + i, x + 2, y + h - 36, w - 4, String(Math.round(t.level)), 'g3', 'small', 'center');
+  // the strip played like PERFORM (14.2): every value a bar (drag, the wheel; RECORD writes it into the pattern as a
+  // lane). The EQ (its switch, low, mid, its frequency, high), the three sends, the pan, the level and its meter
+  const bx = x + 2, bw0 = w - 4, bh = 12, row = 14, cell = (k, yy2, label, colr) => V.perfCell(i, k, bx, yy2, bw0, bh, { idp: 'mx', label, col: colr });
+  K.button('mx.eq' + i, bx, yy, bw0, 12, { cmd: 'track.eqOn', args: { t: i }, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
+  [['EQLO', 'LO'], ['EQMID', 'MID'], ['EQMIDF', 'MF'], ['EQHI', 'HI']].forEach(([k, l]) => { cell(k, yy, l, (t.eq || {}).on === 0 ? 'g6' : col); yy += row; });
+  yy += 3;
+  [['SENDA', 'A'], ['SENDB', 'B'], ['SENDC', 'C']].forEach(([k, l], j) => { cell(k, yy, l, SEND_COL[j]); yy += row; });
+  cell('PAN', yy, 'PAN', 'g3'); yy += row + 3;
+  yy = Math.max(yy, y + h - 24 - 26); // the level and its meter over MUTE and SOLO, as on a desk
+  V.perfCell(i, 'LEVEL', bx, yy, bw0, 16, { idp: 'mx', label: 'LEV', col }); yy += 18;
+  const m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.4), nseg = 12, sw = (bw0 - 2) / nseg;
+  G.fill(bx, yy, bw0, 5, 'well');
+  for (let k = 0; k < nseg; ++k) if (k / nseg < m) G.fill(bx + 1 + k * sw, yy + 1, sw - 1, 3, k > 10 ? 'rec' : k > 8 ? 'amber' : 'play');
   const bw = (w - 9) / 2;
   K.button('mx.m' + i, x + 3, y + h - 24, bw, 20, { cmd: 'track.mute', args: { t: i }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
   K.button('mx.s' + i, x + 6 + bw, y + h - 24, bw, 20, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });

@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path');
 module.exports = (H, assert) => {
   const { M, K, V, U, D, L, P, G } = H;
+  const VIEWS = () => V.pages.concat([{ key: 'perform' }]); // every page, and ARRANGE's PERFORM view
   const O = window.S88Ops, S = window.S88Schema, E = window.S88Edits, Doc = window.S88Doc, C = window.S88C, X = window.S88Transport, St = window.S88State;
   const T = {};
   const R = path.join(__dirname, '../../ui/');
@@ -128,7 +129,7 @@ module.exports = (H, assert) => {
   T['registry: every clickable thing on every page is a command (the hit-region layer is instrumented)'] = async () => {
     K.cmdless.clear(); K.legacy.clear();
     const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
-    for (const st of states) for (const p of V.pages) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); U.roll.sel = []; }
+    for (const st of states) for (const p of VIEWS()) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); U.roll.sel = []; }
     U.roll.view = 0;
     assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
     // the pages still being redrawn are counted, so their conversion shows
@@ -137,7 +138,7 @@ module.exports = (H, assert) => {
   T['layout: no two controls overlap on any page (a control inside another is fine; a partial overlap hides one)'] = async () => {
     const states = [() => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 3)), () => V.selectTrack(M.song.tracks.findIndex(t => t.mode === 0)), () => { V.selectTrack(M.song.tracks.findIndex(t => t.mode === 1)); U.roll.view = 1; }];
     const found = [];
-    for (const st of states) for (const p of V.pages) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); K.overlaps.clear(); K.overlapCheck().forEach(o => found.push(p.key + ': ' + o)); U.roll.sel = []; }
+    for (const st of states) for (const p of VIEWS()) { st(); H.page(p.key); C.exec('sel.all'); H.frames(1); K.overlaps.clear(); K.overlapCheck().forEach(o => found.push(p.key + ': ' + o)); U.roll.sel = []; }
     U.roll.view = 0;
     assert.deepStrictEqual(found, [], 'controls that overlap');
     // the lint sees one: two buttons half on top of each other
@@ -147,7 +148,7 @@ module.exports = (H, assert) => {
   };
   T['lists: the stripes, the hover and the selection stay inside the well (never over its bevel); the last row is cut'] = async () => {
     K.rowLint.clear();
-    for (const p of V.pages) { H.page(p.key); H.frames(1); }
+    for (const p of VIEWS()) { H.page(p.key); H.frames(1); }
     for (const v of [1, 2, 3]) { U.files.tab = v; H.page('files'); H.frames(1); } U.files.tab = 0; // (the disk box, the presets' lists, init)
     assert.deepStrictEqual([...K.rowLint.values()], [], 'list rows that cross their well');
     // a list's stripe, drawn: every fill inside the inner rect of the sunken well
@@ -226,7 +227,7 @@ module.exports = (H, assert) => {
     // a section that starts left of the view: its names are drawn at the view's edge, not over the track names
     U.arrange.scroll = 1.5; H.frames(1);
     const names = new Set(M.song.tracks.flatMap(t => t.patterns.map(p => p.name)));
-    const inGrid = H.texts.filter(t => names.has(t.s.replace(/…$/, '')) && t.y > g.y && t.y < g.y + g.h);
+    const side = H.hit('pf.rec').x - 4, inGrid = H.texts.filter(t => names.has(t.s.replace(/…$/, '')) && t.y > g.y && t.y < g.y + g.h && t.x < side); // (not the panel beside: its HOLD is no pattern)
     assert(inGrid.length > 0, 'cells drawn');
     for (const t of inGrid) assert(t.x >= g.x && t.x < g.x + g.w, 'a cell name inside the timeline: ' + t.s + ' at ' + t.x + ' (the timeline is ' + g.x + '..' + (g.x + g.w) + ')');
     U.arrange.zoom = 1; U.arrange.scroll = 0;
@@ -373,6 +374,49 @@ module.exports = (H, assert) => {
     await C.exec('follow.adopt', { t }); H.replyOverride = null;
     assert.strictEqual(M.song.tracks[t].follow, 'DEGREE', 'it follows'); assert.strictEqual(M.song.tracks[t].patterns[p0].notes[0].n, JSON.parse(before).patterns[p0].notes[0].n + 2, 'its note, written against the home chord');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t]), before, 'one undo'); V.undo();
+  };
+  T['no knobs: the toolkit has no knob widget, no page draws a rotary control; values are bars (14.2)'] = async () => {
+    assert.strictEqual(K.knob, undefined, 'no K.knob'); assert.strictEqual(K.miniKnob, undefined, 'no K.miniKnob');
+    const dir = R + 'os/', files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => dir + f).concat(fs.readdirSync(dir + 'views').map(f => dir + 'views/' + f));
+    for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
+    for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
+  };
+  T['mix: every strip value a bar, the EQ too; a move with RECORD on is a lane in the playing pattern, seen on NOTES'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('mix');
+    for (const k of ['EQLO', 'EQMID', 'EQMIDF', 'EQHI', 'SENDA', 'SENDB', 'SENDC', 'PAN', 'LEVEL']) assert(H.hit('mx.' + k + '.' + t), 'a bar for ' + k);
+    assert(H.hit('mx.eq' + t), 'the EQ switch');
+    // EQ without RECORD: written into track.eq (made flat first when the track had none), undo takes it back
+    const eq0 = JSON.stringify(M.song.tracks[t].eq); U.perform.record = 0;
+    const b = H.hit('mx.EQLO.' + t); H.drag(b.x + b.w / 2, b.y + b.h / 2, b.x + b.w - 2, b.y + b.h / 2);
+    assert(M.song.tracks[t].eq && M.song.tracks[t].eq.low > 64, 'EQ LOW up: ' + JSON.stringify(M.song.tracks[t].eq)); assert.strictEqual(M.song.tracks[t].eq.midF, 55, 'the rest flat, as specced');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t].eq), eq0, 'one undo');
+    C.exec('track.eqOn', { t }); assert.strictEqual(M.song.tracks[t].eq.on, 0, 'EQ off'); V.undo();
+    // RECORD on (one record state with PERFORM): the move is an EQ LOW lane in the playing pattern
+    C.exec('perform.record'); C.exec('perform.play', { v: 1 }); H.page('mix');
+    const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur];
+    H.wait(500); const b2 = H.hit('mx.EQLO.' + t); H.drag(b2.x + b2.w - 6, b2.y + b2.h / 2, b2.x + b2.w - 2, b2.y + b2.h / 2); await H.tick(1);
+    const lane = pat().lanes.find(l => l.dst === 'EQ LOW'); assert(lane && lane.play === 'LOOP' && lane.vals.some(v => v > 100), 'an EQ LOW lane, LOOP: ' + JSON.stringify(pat().lanes.filter(l => l.dst === 'EQ LOW')));
+    H.page('mix'); assert(H.texts.some(x => x.s === 'L'), 'the red L on the bar');
+    U.roll.lane = pat().lanes.indexOf(lane); H.page('notes'); assert(H.texts.some(x => x.s === 'EQ LOW'), 'NOTES shows the lane by name');
+    U.roll.lane = -1; C.exec('perform.record'); C.exec('perform.play', { v: 0 }); V.undo();
+  };
+  T['perform is a view of arrange: rows of bars beside the patterns, the SET, a row opened, the panel in both views'] = async () => {
+    H.page('perform'); assert.strictEqual(U.page, 'arrange'); assert.strictEqual(U.arrange.view, 1, '#perform is ARRANGE in its PERFORM view');
+    const n = M.song.tracks.length;
+    for (let t = 0; t < n; ++t) assert(H.hit('pf.CUTOFF.' + t) && H.hit('pf.mute' + t) && H.hit('pf.pat' + t), 'row ' + t + ': its header and bars');
+    assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('pf.scene0') && H.hit('pf.addscene'), 'the scenes, to launch');
+    C.exec('perform.set', { v: 2 }); H.frames(1); assert(H.hit('pf.EQHI.0') && !H.hit('pf.CUTOFF.0'), 'the EQ set'); C.exec('perform.set', { v: 3 }); H.frames(1);
+    assert(H.hit('pf.slideR'), 'ALL slides'); C.exec('perform.slide', { by: 1 }); H.frames(1); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); C.exec('perform.set', { v: 0 });
+    C.exec('perform.expand', { t: 1 }); H.frames(1);
+    for (const k of V.PERF.map(P => P.k)) assert(H.hit('pfx.' + k + '.1'), 'opened: ' + k);
+    assert(H.hit('pf.eq1'), 'and the EQ switch'); C.exec('perform.expand', { t: 1 }); H.frames(1); assert(!H.hit('pfx.LEVEL.1'), 'closed');
+    for (const v of [0, 1]) { C.exec('arrange.view', { v }); H.frames(1); for (const id of ['pf.rec', 'pf.play2', 'pf.smooth.3', 'pf.rx0', 'pf.rx12', 'pf.rxlen', 'pf.rxl', 'pf.rxtg', 'pf.rxmix', 'pf.m0']) assert(H.hit(id), ['ARRANGE', 'PERFORM'][v] + ' view has ' + id); }
+    // no track list beside ARRANGE (its rows are the tracks): the page takes the width; + TRACK and the rest in its header
+    for (const v of [0, 1]) { C.exec('arrange.view', { v }); H.frames(1); assert(!H.hit('trk.0') && H.hit('trk.add') && H.hit('trk.dup') && H.hit('trk.del'), 'no list; the track tools in the header');
+      assert(H.hit('song.grid').x < 600 && H.hit('song.grid').w > 300, 'the timeline has the room: ' + H.hit('song.grid').x + '+' + H.hit('song.grid').w); }
+    U.arrange.view = 0; H.frames(1); assert(H.hit('song.m0') && H.hit('song.s0') && H.hit('song.trk0'), 'an ARRANGE row: name, mute, solo');
+    H.clickId('song.trk2'); assert.strictEqual(U.track, 2, 'a row selects its track');
+    H.page('notes'); assert(H.hit('trk.0'), 'the other pages keep the list');
   };
   return T;
 };

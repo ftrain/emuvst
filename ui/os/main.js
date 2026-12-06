@@ -230,12 +230,16 @@ function sidebar() {
     if (mg) { G.icon('pMangle', x + 120, y + 37, 'ink', 'amber'); K.label('trk.mg' + i, x + 134, y + 43, 28, String(mg), 'ink', 'small'); }
   });
   if (K.drag && /^trk\.\d+$/.test(K.drag.h.id) && K.drag.to != null && K.drag.moved) G.fill(2, y0 + K.drag.to * (ch + 1) - 1, w - 4, 3, 'amber');
-  const by = 574 - 24;
-  K.menuButton('trk.add', 4, by, 64, 20, { cmd: 'menu.addTrack', face: 'plus', disabled: !C.when('menu.addTrack'), items: () => V.addTrackItems() });
-  K.button('trk.dup', 72, by, 26, 20, { cmd: 'track.dup', label: '' });
-  K.button('trk.del', 102, by, 26, 20, { cmd: 'track.remove', label: '' });
-  K.label('trk.count', 132, by + 10, 34, n + '/' + maxT, 'g11', 'small', 'right');
+  V.trackTools(4, 574 - 24, 20);
 }
+// + TRACK (a menu), duplicate, delete and the count: under the track list, or in ARRANGE's header (it has no list)
+V.trackTools = (x, y, h, ink = 'g11') => {
+  const n = M.song.tracks.length, maxT = M.MAX_TRACKS || 16;
+  K.menuButton('trk.add', x, y, 64, h, { cmd: 'menu.addTrack', face: 'plus', disabled: !C.when('menu.addTrack'), items: () => V.addTrackItems() });
+  K.button('trk.dup', x + 68, y, 26, h, { cmd: 'track.dup', label: '' });
+  K.button('trk.del', x + 98, y, 26, h, { cmd: 'track.remove', label: '' });
+  K.label('trk.count', x + 128, y + h / 2, 34, n + '/' + maxT, ink, 'small', 'right');
+};
 V.addTrackItems = () => {
   const items = [{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }];
   const kits = (L.presets.kits || []).filter(k => k.kit), pats = (L.presets.patches || []).filter(p => p.patch);
@@ -328,15 +332,17 @@ function draw() {
   if (U.track >= M.song.tracks.length) U.track = M.song.tracks.length - 1;
   const page = V.page(U.page) || V.pages[0];
   V.headerCol = null;
+  // ARRANGE has no track list beside it (its rows are the tracks, 14.3): the page takes that width too
+  const PR = V.pageRect();
   try {
-    sidebar();
-    G.fill(CR.x - 4, CR.y - 4, CR.w + 8, CR.h + 8, 'g2');
-    G.fill(CR.x, CR.y, CR.w, CR.h, 'face');
-    G.clip(CR.x, CR.y, CR.w, CR.h);
+    if (PR === CR) sidebar(); else G.fill(0, 58, PR.x, H - 120, 'g3');
+    G.fill(PR.x - 4, PR.y - 4, PR.w + 8, PR.h + 8, 'g2');
+    G.fill(PR.x, PR.y, PR.w, PR.h, 'face');
+    G.clip(PR.x, PR.y, PR.w, PR.h);
     const h0 = K.hits.length;
     K.legacyPage = LEGACY[page.key] ? page.key : null;
-    try { page.draw(CR); } finally { K.legacyPage = null; }
-    for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < CR.x - 1 || h.y < CR.y - 1 || h.x + h.w > CR.x + CR.w + 1 || h.y + h.h > CR.y + CR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: CR.x + CR.w }); }
+    try { page.draw(PR); } finally { K.legacyPage = null; }
+    for (let i = h0; i < K.hits.length; ++i) { const h = K.hits[i]; if (h.layer || h.id === 'menu.bg') continue; if (h.x < PR.x - 1 || h.y < PR.y - 1 || h.x + h.w > PR.x + PR.w + 1 || h.y + h.h > PR.y + PR.h + 1) K.lint.set('bounds:' + h.id, { id: h.id, text: '(outside the page: ' + Math.round(h.x) + ',' + Math.round(h.y) + ' ' + Math.round(h.w) + 'x' + Math.round(h.h) + ')', need: Math.round(h.x + h.w), have: PR.x + PR.w }); }
     G.unclip();
   } catch (err) { G.unclip && G.g.restore && G.g.restore(); G.text(CR.x + 10, CR.y + 40, 'ERROR: ' + err.message, 'rec'); V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
   try { keyboard(); frontPanel(); tabRow(); statusBar(); } catch (err) { V.errors.push(String(err && err.stack || err)); if (typeof console !== 'undefined') console.error(err); }
