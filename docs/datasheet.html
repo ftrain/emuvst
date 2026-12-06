@@ -364,7 +364,8 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>FILTER</td><td>Low, band or high, swept by a synced LFO</td></tr>
         <tr><td>DRIVE · CRUSHER</td><td>Saturation; fewer bits, a lower rate</td></tr>
         <tr><td>AUTOPAN</td><td>A synced pan</td></tr>
-        <tr><td>COMPRESSOR · TRANSIENT <span class="soon">COMING</span></td><td>For the band's drums: parallel glue and punch (until then a light DRIVE stands in)</td></tr>
+        <tr><td>COMPRESSOR <span class="new">NEW</span></td><td>Feed-forward, stereo-linked, half peak and half RMS, a 6 dB soft knee and automatic makeup; threshold, ratio, attack, release; the slot's MIX makes it parallel (New York) compression</td></tr>
+        <tr><td>TRANSIENT <span class="new">NEW</span></td><td>A differential envelope detector: attack and sustain shaped ±100%, speed, output; a drum hit's first 15 ms +18 dB with the body unmoved</td></tr>
       </tbody>
     </table></div>
     <p>Each insert's parameters glide inside the block and are destinations (<code>INSERT n Pk</code>). Strips keep their width: fewer tracks leave blank space on the right.</p>
@@ -417,7 +418,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       </tbody>
     </table></div>
     <h3>Levels</h3>
-    <p>Presets are levelled to −20 LUFS (the loudest 400 ms at C3, velocity 100): all 192 patches and 18 kits within 1.5 LU. Demo songs sit every track within 1.5 LU of its role's place and the whole at −14 LUFS. <b>SMART MIX</b> <span class="soon">COMING</span> will refine the band's levels by measuring them through the engine, against each genre's role targets.</p>
+    <p>Presets are levelled to −20 LUFS (the loudest 400 ms at C3, velocity 100): all 192 patches and 18 kits within 1.5 LU. Demo songs sit every track within 1.5 LU of its role's place and the whole at −14 LUFS. <b>SMART MIX</b> <span class="new">NEW</span> sets every track's level in one click without rendering a sample: it works out each track's loudness from the patch's parameters and the notes (velocities, overlap, lengths against the envelope, register), then places each role against the genre's targets and the whole at −14 LUFS. BUILD runs it last.</p>
   </div>
 </section>
 
@@ -561,8 +562,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
   <div class="wrap">
     <h2><span>14</span>Open questions</h2>
     <ul class="q">
-      <li><b>SMART MIX.</b> The band's levels refined by measuring them through the engine against each genre's role targets.</li>
-      <li><b>The drums' COMPRESSOR and TRANSIENT</b> inserts, which the mix profiles already name.</li>
+      <li><b>MORE LIKE.</b> A song moved toward another genre by an amount, or on a journey across the star map, a section at a time.</li>
       <li><b>The HALL on a low note.</b> Its tail rings within 1.6 times an ideal reverb's spread; kept as it is, by decision.</li>
       <li><b>Seven library zones</b> are more than 3 cents from their note by one measure or another: a breathy shakuhachi, an organ whose ranks beat, a pad whose layers disagree. Each is measured and explained in the spec.</li>
       <li><b>The 68000s,</b> save states and rewind; the iPhone's LO-RES.</li>
