@@ -1013,7 +1013,12 @@ function dress(song, t, m, g, gx, o) {
   tr.mode = m === 0 ? 3 : gx.chant ? 1 : m === 2 ? 0 : m === 3 && gx.flags.has('HARM') ? 0 : 1;   // (chant: every voice MONO, legato)
   tr.human = gx.flags.has('HUMAN') ? 18 : 0; tr.groove = 0;
   // the mix (measured over the demo songs, tools/mix_check.cpp): the bass sat 8 to 16 dB over the others, the drums 10
-  tr.level = clamp(Math.round((78 + ((g.trim || [])[m] || 0) * 0.5) * [0.6, 0.45, 1, 1][m]), 25, 100);
+  // by role, measured over a dozen built genres (s88level, docs/STELLATE88.md 16): a sustained third chair (a pad, an
+  // organ, strings) sits 5 dB under comping keys; a bass 2 dB over where it was; a brushed or hand kit 1.4 dB up
+  // (a kit through a drive insert: the insert's own level is down, so nothing clips before the fader; the fader makes it up)
+  const padChair = m === 2 && isPad(snd) && !gx.chant, softKit = m === 0 && /JAZZ|BRUSH|PERC/.test(snd), c0 = (g.colour || [])[0];
+  const drumDrive = m === 0 && c0 && ['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(c0[0]) && !gx.chant ? 1.5 : 1;
+  tr.level = clamp(Math.round((78 + ((g.trim || [])[m] || 0) * 0.5) * [(softKit ? 0.7 : 0.6) * drumDrive, 0.55, padChair ? 0.55 : 1, 1][m]), 25, 100);
   tr.sound = snd;
   if (m === 0) {
     const kit = PRESETS.kits.find(k => k.name === snd);
@@ -1030,7 +1035,7 @@ function dress(song, t, m, g, gx, o) {
   tr.sends = [0, 0, 0];
   if (col) {
     const [ins, ia, imix, cho, dly, rev, lfo, amt, sync, pan] = col;
-    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.inserts = [{ type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, 70], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
+    if (['SOFT', 'HARD', 'FUZZ', 'FOLD'].includes(ins)) tr.inserts = [{ type: 'DRIVE', p: [clamp(ins === 'SOFT' ? ia >> 1 : ia, 0, 100), 55, ins === 'FUZZ' ? 80 : 40, m === 0 ? 40 : 70], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
     else if (ins === 'CRUSH') tr.inserts = [{ type: 'CRUSHER', p: [clamp(ia, 0, 100), 50, 30, 60], steps: 0xFFFF, mix: clamp(imix, 0, 100), on: 1 }];
     tr.sends = [clamp(Math.round(rev * 0.9), 0, 60), clamp(dly, 0, 60), clamp(cho + (['PHASR', 'FLANG', 'CHOR'].includes(ins) ? 25 : 0), 0, 70)];
     tr.pan = clamp(pan | 0, -100, 100);
@@ -1040,12 +1045,11 @@ function dress(song, t, m, g, gx, o) {
       // 16 cents each way for the colour's 1, 2, 3 (a PITCH route is 24 semitones at 100). It was rate 70 (2 Hz) and
       // amount 1-12 (24 to 288 cents), on top of the patch's own vibrato: Paul's "endless pitch wobble". A patch that
       // has a vibrato keeps its own.
-      const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => r.dst === 1 && (r.src === 2 || r.src === 3) && r.amt);
+      const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => (r.dst === 1 || r.dst === 'PITCH') && (r.src === 2 || r.src === 3) && r.amt);
       if (!(vib && hasVib)) {
         tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: vib ? 86 : 55, sync: vib ? 0 : SY[sync] || 0, delay: vib ? 350 : 0 });
-        const dst = lfo === 'TREM' ? 12 : vib ? 1 : 2, a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
-        const free = tr.patch.mod.findIndex(r => !r.src || !r.dst);
-        if (free >= 0) tr.patch.mod[free] = { src: 3, dst, amt: a };
+        const dst = lfo === 'TREM' ? 'VOICE VOLUME' : vib ? 'PITCH' : 'CUTOFF', a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
+        route(tr.patch, 3, dst, a); // (by name, section 15; not where the patch cannot hear it: a WOB on a patch without a filter)
       }
     }
   }
@@ -1057,7 +1061,155 @@ function dress(song, t, m, g, gx, o) {
   if (/BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE/.test(nm) && m === 0 && !tr.inserts.length) tr.inserts = [{ type: 'CHOPPER', p: [1, 25, 20, 10], steps: 0xFFFF, mix: 100, on: 1 }];
   tr.mangles = (tr.mangles || []).filter(x => x.type !== 'STRUM');
   if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
+  produceTrack(song, t, m, g, gx);
 }
+// ======================================================================= the producer (docs/STELLATE88.md 16)
+// What Stellate decides around the notes, per genre and member (the lilguys firmware's genre rows and the web desk's
+// role rules): the sends and their effects, the inserts, the filter and envelopes, the EQ, the modulation, glide,
+// a singer's vibrato and breath, the master. Deterministic: only the genre and the member.
+const KINDS = {
+  amb: /AMBIENT|DRONE|NEW AGE|DREAM|SHOEGAZE|CHORALE|GREGORIAN|ORGANUM|HYMN|REQUIEM|ANTIPHON|PLAINSONG/,
+  dub: /DUB|REGGAE|ROCKSTEADY|LOVERS/,
+  dance: /HOUSE|TECHNO|TRANCE|RAVE|EURODANCE|GARAGE|ELECTRO|IDM|BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE|DISCO|HI-NRG|ITALO|SYNTHWAVE/,
+  rock: /ROCK|PUNK|METAL|GRUNGE|KRAUT|SURF|ROCKABILLY/,
+  jazz: /JAZZ|SWING|BEBOP|BOSSA|BLUES|EXOTICA/,
+  soul: /SOUL|GOSPEL|MOTOWN|R&B|FUNK|NEW JACK|DOO-WOP/,
+  dark: /DUB|TRIP HOP|LO-FI|LOFI|BOOM BAP|VAPOR/,
+  worn: /LO-FI|LOFI|BOOM BAP|VAPOR|TRIP HOP|DUB/,
+};
+const kindsOf = g => { const n = g.name + ' ' + (g.family || ''), k = {}; for (const x in KINDS) k[x] = KINDS[x].test(n); k.n = n; return k; };
+B.kindsOf = kindsOf;
+// the strip EQ's 0..127 (14.1): a gain in dB, a frequency in Hz (model.js M.eqLowHz ... inverted)
+const eqDb = db => clamp(Math.round((64 + (db >= 0 ? db / 15 * 63 : db / 15 * 64)) * 10) / 10, 0, 127);
+const eqLowF = hz => clamp(Math.round((hz <= 100 ? 64 * Math.log(hz / 20) / Math.log(5) : 64 + 63 * Math.log(hz / 100) / Math.log(5)) * 10) / 10, 0, 127);
+const eqMidF = hz => clamp(Math.round((hz <= 1000 ? 55 * Math.log(hz / 200) / Math.log(5) : 55 + 72 * Math.log(hz / 1000) / Math.log(8)) * 10) / 10, 0, 127);
+const EQ_FLAT = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 });
+// what a patch can hear of a destination (model.js M.DESTS need: here the ones the producer routes to)
+B.canHear = (patch, dst) => {
+  if (!patch) return false;
+  const ops = patch.ops || [];
+  if (dst === 'CUTOFF' || dst === 'RESONANCE') return (patch.filter | 0) > 0;
+  const m = /^OP ([ABCD]) TABLE [XYZ]$/.exec(dst);
+  if (m) { const o = ops['ABCD'.indexOf(m[1])]; return !!o && o.type === 'TABLE'; }
+  if (dst === 'LFO 3 AMOUNT' || dst === 'LFO 4 AMOUNT') return true;
+  return true;
+};
+const isPad = snd => /PAD|STRINGS|STRING MACHINE|CHOIR|ORGAN|DRONE|ISON|SCHOLA|ORGANALIS|WALL/.test(snd || '');
+const isWind = snd => /SAX|FLUTE|TRUMPET|CLARINET|OBOE|RECORDER|WHISTLE|SHAKUHACHI|SHENAI|MELODICA|HARMONICA|BRASS|HORN|DUDUK|NEY|BANSURI/.test(snd || '');
+const voiceOp = patch => (patch && patch.ops || []).find(o => o.type === 'VOICE');
+// a route by name into the first free slot (sixteen at most); a route the patch cannot hear is not made
+function route(patch, src, dst, amt) {
+  if (!patch || !B.canHear(patch, dst)) return false;
+  if (!patch.mod) patch.mod = [];
+  const free = patch.mod.findIndex(r => !r || !r.src || !r.dst || r.dst === 'OFF' || r.dst === 0);
+  const r = { src, dst, amt };
+  if (free >= 0) patch.mod[free] = r; else if (patch.mod.length < 16) patch.mod.push(r); else return false;
+  return true;
+}
+const lfoAt = (patch, k, o) => {
+  if (!patch.lfo) patch.lfo = [];
+  while (patch.lfo.length < 4) patch.lfo.push({ shape: patch.lfo.length === 1 ? 7 : 0, rate: patch.lfo.length === 1 ? 30 : 50, sync: 0, delay: 0, retrig: 1, uni: 0 });
+  patch.lfo[k] = Object.assign({}, patch.lfo[k], o);
+};
+const usesSrc = (patch, src) => (patch.mod || []).some(r => r && r.src === src && r.amt && r.dst && r.dst !== 'OFF');
+// the guitarist's amp (the firmware's ST_AMP): its insert, chorus and reverb (0..100 here)
+const AMP_FX = {
+  CLEAN: { cho: 16, rev: 28 }, CRUNCH: { ins: ['DRIVE', [59, 55, 40, 70], 100], rev: 20 }, DRIVE: { ins: ['DRIVE', [55, 50, 40, 70], 100], rev: 20, scoop: 1 },
+  FUZZ: { ins: ['DRIVE', [71, 45, 80, 65], 100], rev: 16, scoop: 1 }, JAZZ: { rev: 28 }, NYLON: { cho: 10, rev: 28 },
+  WAH: { ins: ['FILTER', [45, 60, 70, 5], 90, 1], also: ['DRIVE', [35, 55, 40, 70], 55], rev: 12 }, WASH: { ins: ['DRIVE', [55, 50, 80, 65], 55], cho: 47, rev: 80 },
+};
+const ins = (type, p, mix, mode) => ({ type, p, steps: 0xFFFF, mix, on: 1, mode: mode || 0 });
+function produceTrack(song, t, m, g, gx) {
+  const tr = song.tracks[t], P = tr.patch, k = kindsOf(g), snd = tr.sound || '', col = (g.colour || [])[m];
+  const pad = m === 2 && (isPad(snd) || k.amb), lead = m === 3, vop = voiceOp(P);
+  // ---- sends: the colour's floors (reverb capped at 45 of 127, as the firmware's), drums half, pads a touch more
+  if (col && !gx.chant) {
+    const rev = col[5] | 0;
+    let a = Math.round(Math.min(rev, 45) * 0.9);
+    if (m === 0) a = Math.min(30, Math.round(a * 0.5));
+    if (pad) a += 12;
+    tr.sends[0] = clamp(a, 0, 70);
+  }
+  // ---- the guitarist's amp (the third chair)
+  const amp = m === 2 && gx.amp ? AMP_FX[gx.amp] : null;
+  if (amp) {
+    if (amp.ins && !tr.inserts.length) { tr.inserts.push(ins(amp.ins[0], amp.ins[1].slice(), amp.ins[2], amp.ins[3])); if (amp.also) tr.inserts.push(ins(amp.also[0], amp.also[1].slice(), amp.also[2])); }
+    if (amp.cho) tr.sends[2] = clamp(Math.max(tr.sends[2], amp.cho), 0, 70);
+    if (amp.rev) tr.sends[0] = clamp(gx.amp === 'WASH' ? amp.rev : Math.max(tr.sends[0], amp.rev), 0, 85);
+  }
+  // ---- the EQ (the web desk's channel strips)
+  if (!gx.chant) {
+    const e = Object.assign(EQ_FLAT(), tr.eq || {});
+    if (m === 1) { e.low = eqDb(1.5); e.lowF = eqLowF(100); e.high = eqDb(-1.5); }
+    if (m === 2) { e.low = eqDb(pad ? -5 : -3); e.lowF = eqLowF(120); }
+    if (lead) { e.low = eqDb(-2); e.lowF = eqLowF(120); e.mid = eqDb(vop ? 2.5 : 3); e.midF = eqMidF(vop ? 2600 : 3000); }
+    if (amp && amp.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); }
+    if (k.dark && (m === 2 || lead)) { e.high = eqDb(-2); e.highF = 90; }
+    if (m > 0) tr.eq = e;
+  }
+  if (!P || m === 0) return;
+  // ---- envelopes: a drifting genre's keys come in slowly and ring; a choir lets go slowly
+  if (m === 2 && k.amb) (P.ops || []).forEach(o => { if (o.env && o.type !== 'OFF') { o.env.a = Math.max(o.env.a || 0, 300); o.env.r = Math.min(60000, Math.max(o.env.r || 0, 1500)); } });
+  if (vop && /CHOIR|SCHOLA|ORGANALIS|ISON/.test(snd) && vop.env) vop.env.r = Math.max(vop.env.r || 0, 700);
+  // ---- modulation: a wind's late vibrato; a drifting genre's pad moving slowly
+  const hasVib = (P.mod || []).some(r => r && r.amt && [2, 3, 12, 13].includes(r.src) && (r.dst === 'PITCH' || r.dst === 1));
+  if (isWind(snd) && !hasVib) { // (a patch with a vibrato of its own keeps it)
+    lfoAt(P, 2, { shape: 0, rate: 85, sync: 0, delay: 400, retrig: 1, uni: 0 });
+    route(P, 12, 'PITCH', 0.5); // (12 cents each way: a PITCH route is 24 semitones at 100)
+  }
+  if (pad && !gx.chant && (k.amb || k.dub) && !usesSrc(P, 13)) {
+    lfoAt(P, 3, { shape: 0, rate: 20, sync: 0, delay: 0, retrig: 0, uni: 0 });
+    route(P, 13, 'CUTOFF', 8);
+    route(P, 13, 'VOICE PAN', 20);
+    if ((P.ops || [])[0] && P.ops[0].type === 'TABLE') route(P, 13, 'OP A TABLE X', 10);
+  }
+  // ---- glide: an acid bass slides; the gliding genres' leads; a fretless lead always
+  if (lead) {
+    const G = /TRANCE/.test(k.n) ? [50, 0] : /SYNTHWAVE/.test(k.n) ? [45, 0] : /G-FUNK/.test(k.n) ? [60, 0] : /ITALO/.test(k.n) ? [30, 0]
+      : /EURODANCE/.test(k.n) ? [70, 2] : /HI-NRG/.test(k.n) ? [80, 2] : /ELECTRO/.test(k.n) ? [100, 2] : /OUD|ERHU/.test(snd) ? [/OUD/.test(snd) ? 160 : 90, 1] : null;
+    if (G) { P.glide = G[0]; P.glideMode = G[1]; }
+  }
+  // ---- a singer's vibrato and breath (the web's MOUTHS)
+  if (vop) {
+    if (!P.speech) P.speech = { rate: 100, size: 100, vib: 30, glide: 35 };
+    P.speech.vib = gx.chant ? 0 : k.soul || k.jazz ? 60 : k.amb ? 20 : 35;
+    vop.breath = Math.max(vop.breath || 0, /CHOIR|SCHOLA/.test(snd) || (vop.choir | 0) > 1 ? 22 : 12);
+  }
+}
+B.produceTrack = produceTrack;
+// the song's: the echo's character, the reverb budget against density, the master
+function produceSong(out, g) {
+  const k = kindsOf(g), members = (out.band && out.band.members) || [];
+  // the echo takes its character from the member that sends most to it (the firmware's ECHO: time, feedback)
+  const echo = out.fx && out.fx[1];
+  if (echo && /ECHO|PING-PONG/.test(echo.type)) {
+    const e = Math.min(10, Math.round(Math.max(0, ...out.tracks.map(t => (t.sends || [])[1] || 0)) / 6));
+    echo.sync = 1;
+    echo.div = (g.swing | 0) > 20 ? 2 : e <= 3 ? 2 : e <= 6 ? 3 : e <= 8 ? 5 : 6;
+    echo.p = (echo.p || [50, 50, 50, 50]).slice();
+    echo.p[1] = Math.min(80, Math.round((60 + 5.5 * e) / 127 * 100));
+  }
+  // the reverb budget (the web desk's): the busier the drums, the less wash the sends may add up to
+  const drums = members[0];
+  const secs = out.sections || [], scenes = out.scenes || [];
+  let withDrums = 0;
+  secs.forEach(s => { const sc = scenes.find(x => x.id === s.scene); if (drums != null && drums >= 0 && sc && sc.pats && sc.pats[drums] >= 0) withDrums += s.bars * (s.repeat || 1); });
+  const total = secs.reduce((a, s) => a + s.bars * (s.repeat || 1), 0) || 1, density = withDrums / total;
+  const cap = 2.2 - 1.9 * density, ret = out.fx && out.fx[0] ? (out.fx[0].ret || 0) / 100 : 0.7;
+  const sum = out.tracks.reduce((a, t) => a + ((t.sends || [])[0] || 0) / 100, 0) * ret * 0.75;
+  const scale = sum > cap ? Math.max(0.55, cap / sum) : 1;
+  if (scale < 1) out.tracks.forEach(t => { if (t.sends) t.sends[0] = Math.round(t.sends[0] * scale); });
+  out.band = Object.assign(out.band || {}, { produced: { density: Math.round(density * 100) / 100, reverbScale: Math.round(scale * 100) / 100 } });
+  // the master: glue from the genre's (0..10), tape by family, the arbiter harder for dance, lighter for ambient
+  const glue = clamp(10 + (g.glue == null ? 4 : g.glue) * 9, 10, 100);
+  const tape = k.worn ? 50 : k.soul ? 40 : k.jazz ? 25 : k.dance ? 20 : 15;
+  out.mix = Object.assign({ arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20, limiter: 1, ceiling: -1, bits: 16, dither: 1 }, out.mix || {},
+    { glue, tape, arbiter: k.dance ? 60 : k.amb ? 35 : 50 });
+}
+B.produceSong = produceSong;
+// B.smartMix(song): set by whoever has the engine's SMART MIX (s88-smartmix); BUILD and a path call it last
+B.smartMix = B.smartMix || null;
+
 // the band's source kept with the song, so a member can be added later
 // THE LIFT: now and then a pop song's last chorus goes up a step (or a half step) and stays there to the end
 function liftOf(gx, form, seed) {
@@ -1268,6 +1420,8 @@ B.build = (song, o) => {
   keepBand(out, K, form, H, Object.assign({ genre: g.name, themes: gx.texts, members, seed, words: res.words, lift }, ch ? { text: ch.text } : {}));
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
+  produceSong(out, g);
+  if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
   return out;
 };
 
@@ -1359,6 +1513,7 @@ B.addMember = (song, o) => {
   const units = out.band.units ? { secs: out.band.units.map(u => Object.assign({}, form2.secs[u.si], { start: u.start, bars: u.bars, si: u.si })), total: form.total } : unitsOf(K, form2);
   const mine = writeMember(out, K, units, t, res.bars[m]);
   dress(out, t, m, g, gx, o);
+  { const pr = out.band && out.band.produced; if (pr && pr.reverbScale < 1 && tr.sends) tr.sends[0] = Math.round(tr.sends[0] * pr.reverbScale); } // (the song's reverb budget)
   tr.follow = 'OFF'; // (written as it sounds over the song's chords)
   tr.cur = Math.max(0, mine.find(p => p >= 0) || 0);
   // every track's pattern per section (from the scenes the sections play), the new one's in: the scenes made again
@@ -1444,6 +1599,8 @@ B.buildPath = (song, o) => {
     tempi: form.secs.map(s => s.gx.g.bpm) });
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
+  produceSong(out, g0);
+  if (typeof B.smartMix === 'function') B.smartMix(out);
   return out;
 };
 

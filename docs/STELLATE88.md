@@ -1114,3 +1114,49 @@ Paul: *"I want everything modulatable."*
 
 - Sixteen routes a patch (twelve before). The MOD page's destination picker goes group, then parameter; the routes are
   listed under the group of what they move.
+
+## 16. Round 10: the band produces as well as composes (2026-12-05)
+
+Paul: *"When we generate a song you should also adjust the mix, modulators, cutoff, effects, etc. Stellate has logic
+around this."* The rules come from Stellate's own code (the lilguys firmware's genre rows, `stellate_{music,sound,mix}.c`,
+and the web app's desk: `precompose.js`, `audio/desk.js`, `to-engine.js`, `state-engine.js`), ported as `produce` in
+ui/stellate.js. ui/genres.json already carries the firmware's per-genre data: `colour` (per member: insert, its
+amount and mix, chorus/delay/reverb send floors, LFO kind, depth and sync, pan), `glue`, `trim`, `tone`, `amp`.
+
+What the band decides, per genre and member:
+
+- **Levels and pans.** The firmware's: a base level per member, the genre's trim (half-dB) on top (measured so the
+  members land, high-passed at 150 Hz, at drums -32, bass -36, third chair -37, lead -30 dB); pans from the colour row
+  (bass and drums centre, the third chair left -8..-15, the lead right +6..+15). The MXA-88 leveller (s88level) and,
+  when it lands, SMART MIX refine them.
+- **Sends.** The colour row's floors: reverb (capped at 45 of 127, as the firmware's genre cap; a WASH amp's own),
+  delay, chorus (and the modulation inserts PHASR/FLANG/CHOR, which have no insert here, go to send C, the genre's
+  ensemble/flanger/phaser). Drums get half the reverb, at most 30; pads and drones a touch more (+12); a bass none.
+  **Density**: the reverb budget of the web desk: density = the share of sections with drums; the cap 2.2 - 1.9 x
+  density against the sum of the reverb sends; above it every reverb send scales down (to 55% at most), so a beatless
+  genre keeps its wash and a drenched one with beats does not drown.
+- **Send effects.** Reverb by kind: ambient/sacred a HALL (or SHIMMER), dub a bright short PLATE (a spring), dance a
+  PLATE, rock and jazz a ROOM, soul and gospel a PLATE, folk and world a ROOM. The echo (send B) takes its character from
+  the member that sends most (the firmware's ECHO): time 1/8 -> dotted 1/8 -> 1/4 -> dotted 1/4 as it rises, feedback
+  60 + 5.5e (of 0..10), a swung genre 1/8; TAPE ECHO for dub and ambient, PING-PONG for dance.
+- **Inserts.** The colour's SOFT/HARD/FUZZ/FOLD as DRIVE, CRUSH as CRUSHER; the guitarist's amp (CLEAN, CRUNCH, DRIVE,
+  FUZZ, JAZZ, NYLON, WAH, WASH) as the firmware's table (CRUNCH a soft drive 75/100, DRIVE a hard 70/100, FUZZ 90/100,
+  WAH an auto-filter at 1/8, WASH fuzz into a long reverb); TRANCE GATE on a dance genre's keys; DRIVE on an acid bass;
+  CHOPPER on breakbeat drums.
+- **Filter and envelopes.** The genre's `tone` steps close the patch's filter (8 a step); a drift/ambient genre's keys
+  and pads come in slowly (attack at least 300 ms) and ring (release at least 1.5 s); a choir's release at least 700 ms.
+- **EQ** (14.1, the web desk's channel strips): a bass +1.5 dB at 100 Hz and -1.5 dB high; pads and drones -5 dB below
+  120 Hz, comping keys -3; a lead -2 dB low and +3 dB of presence at 3 kHz; a solo singer +2.5 dB at 2.6 kHz; a heavily
+  driven guitar scooped -4 dB at 640 Hz; a dark genre (dub, trip hop, lo-fi) -2 dB high on keys and lead.
+- **Modulation** (routes by name, section 15): the colour's VIB (5.5 Hz, 8 to 16 cents, arriving after 350 ms), TREM
+  (the voice's volume, synced, usually 1/8), WOB (the cutoff, synced 4 BARS .. 1/4); winds (sax, flute, trumpet,
+  clarinet, oboe ...) a late vibrato of their own; a drifting genre's pads a slow free LFO on the cutoff and on the
+  voice's pan; a TABLE pad's X. No route to a destination its patch cannot hear (M.DESTS need).
+- **Glide.** An acid bass slides (legato, 60 ms); the genres that glide (trance 50 ms, synthwave 45, g-funk 60, italo
+  30; slides on eurodance, hi-NRG, electro) glide their lead; a fretless lead (oud, erhu) always glides.
+- **Singers.** Vibrato by mouth (soul, gospel, jazz: a crooner's 60; pop 35; chant 0) and breath (a solo singer 12, a
+  choir 22).
+- **Master** (song.mix): glue from the genre's glue (2 ambient .. 6 rock: 28 .. 64), tape by family (soul, boom bap,
+  lo-fi, dub worn 45-60, jazz warm 25, dance 20), the arbiter harder for dance (60) and lighter for ambient (35).
+
+Deterministic: the rules read only the genre and the member (no dice). tools/test_band.js checks every built song.

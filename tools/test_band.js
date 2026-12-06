@@ -55,6 +55,64 @@ function analyse(song) {
   return res;
 }
 
+// the producer (docs/STELLATE88.md 16): every built song has its sends, effects, inserts, EQ, modulation and master
+// where the rules say; no route to a destination its patch cannot hear (model.js M.DESTS need); levels within the
+// role's range
+global.window = global.window || {};
+require(path.join(ROOT, 'ui/model.js'));
+const M = global.window.S88;
+const prodBad = [];
+const ROLE_LEVEL = [[30, 90], [20, 60], [25, 100], [25, 100]]; // drums, bass, third chair, lead (dress: the firmware's base and trims, by role)
+function hears(patch, id) {
+  const d = M.destOf(id); if (!d) return false;
+  const ops = patch.ops || [], k = d.group.startsWith('OP ') ? 'ABCD'.indexOf(d.group[3]) : -1, opsIn = k >= 0 ? [ops[k]].filter(Boolean) : ops;
+  const routed = src => (patch.mod || []).some(r => r && r.src === src && r.amt && r.dst && r.dst !== 'OFF');
+  if ((id === 'CUTOFF' || id === 'RESONANCE' || id === 'KEYTRACK' || id === 'ENV') && !(patch.filter > 0)) return false;
+  switch (d.need) {
+    case 'TABLE': case 'CUBE': return opsIn.some(o => o.type === 'TABLE');
+    case 'FM': return opsIn.some(o => o.type === 'FM');
+    case 'UNISON': return opsIn.some(o => (o.unison | 0) > 1);
+    case 'PULSE': return opsIn.some(o => o.type === 'OSC' && o.wave === 3);
+    case 'SAMPLE': return opsIn.some(o => o.type === 'SAMPLE');
+    case 'VOICE': case 'SING': return opsIn.some(o => o.type === 'VOICE');
+    case 'PLUCK': return opsIn.some(o => o.type === 'PLUCK');
+    case 'DRUM': return opsIn.some(o => o.type === 'DRUM');
+    case 'FIXED': return opsIn.some(o => o.fixed);
+    case 'LFO1': return routed(2); case 'LFO2': return routed(3); case 'LFO3': return routed(12); case 'LFO4': return routed(13);
+    case 'MENV': return routed(1);
+    case 'GLIDE': return patch.glide > 0;
+    default: return true;
+  }
+}
+function prodCheck(song, name, seed) {
+  const g = band.genre(name), say = x => prodBad.push(name + ' seed ' + seed + ': ' + x);
+  if (!song.fx || song.fx.length !== 3 || !song.fx[0].type || song.fx[0].type === 'OFF') say('no reverb on send A');
+  if (!song.mix || song.mix.glue == null || song.mix.tape == null) say('no master (song.mix)');
+  const members = song.band.members || [];
+  members.forEach((t, m) => {
+    if (t < 0) return;
+    const tr = song.tracks[t], col = (g.colour || [])[m], chant = band.isChant(name);
+    const [lo, hi] = ROLE_LEVEL[m];
+    if (!(tr.level >= lo && tr.level <= hi)) say(tr.name + ' level ' + tr.level + ' outside ' + lo + '..' + hi);
+    if (!Array.isArray(tr.sends) || tr.sends.length !== 3) say(tr.name + ': no sends');
+    if (m > 0 && !chant && !tr.eq) say(tr.name + ': no EQ');
+    if (col && !chant && ['SOFT', 'HARD', 'FUZZ', 'FOLD', 'CRUSH'].includes(col[0]) && !(tr.inserts || []).some(i => i.type === (col[0] === 'CRUSH' ? 'CRUSHER' : 'DRIVE'))) say(tr.name + ': the colour\'s ' + col[0] + ' insert is missing');
+    if (m === 1 && (g.flags || []).includes('ACID') && !(tr.patch && tr.patch.glide > 0)) say('the acid bass does not slide');
+    if (col && !chant && m > 0 && col[6] !== 'NONE' && tr.patch && !(tr.patch.mod || []).some(r => r && r.src === 3 && r.amt)) {
+      const dst = col[6] === 'WOB' ? 'CUTOFF' : 'x';
+      if (!(dst === 'CUTOFF' && !(tr.patch.filter > 0)) && !(col[6] === 'VIB' && (tr.patch.mod || []).some(r => r && r.amt && (r.dst === 'PITCH' || r.dst === 1)))) say(tr.name + ': the colour\'s ' + col[6] + ' LFO has no route');
+    }
+    (tr.inserts || []).forEach(i => { if (!M.INSERT_TYPES.some(x => x.name === i.type)) say(tr.name + ': an unknown insert ' + i.type); });
+    const pats = [tr.patch].concat(tr.kit || []).filter(Boolean);
+    pats.forEach(pt => (pt.mod || []).forEach(r => {
+      if (!r || !r.amt || !r.src) return;
+      const id = M.destId(r.dst);
+      if (id === 'OFF') return;
+      if (!M.destOf(id)) say(tr.name + ': a route to an unknown destination ' + r.dst);
+      else if (!hears(pt, id)) say(tr.name + ' (' + pt.name + '): a route to ' + id + ', which it cannot hear');
+    }));
+  });
+}
 const t0 = Date.now();
 const fam = {};
 let total = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0, fail: 0 };
@@ -65,6 +123,7 @@ for (const { name, family } of band.genres()) {
     let song;
     try { song = band.build(null, { genre: name, seed: seed * 7919, literal: !!process.env.LITERAL }); } catch (e) { total.fail++; problems.push(name + ' seed ' + seed + ': ' + e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
     const r = analyse(song);
+    prodCheck(song, name, seed);
     const f = fam[family] = fam[family] || { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0 };
     for (const k of ['notes', 'out', 'beatNotes', 'clash', 'range']) { f[k] += r[k]; total[k] += r[k]; }
     f.songs++; total.songs++;
@@ -165,7 +224,8 @@ for (const name of band.genres().map(g => g.name || g)) {
 }
 if (pitchBad.length) { console.log('pitch: ' + pitchBad.length + ' problems'); pitchBad.slice(0, 12).forEach(p => console.log('  ' + p)); }
 else console.log('pitch: every member has one vibrato at most, 30 cents at most; named chairs get their instrument');
-const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length;
+console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  ' + prodBad.slice(0, 20).join('\n  ') : 'every song has its sends, effects, inserts, EQ, modulation (heard) and master; levels within the role ranges'));
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
 if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
