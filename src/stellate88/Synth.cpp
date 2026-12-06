@@ -751,9 +751,12 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
                             if (p <= s.st0) { w = 0; if (u == 0 && sm->loop < 0) { s.done = true; s.st = 0; } }
                             else { w = hermite(d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }
                         } else {
-                            if (p >= end - 1) {
+                            // the loop is [loop, end): it comes round when the read point reaches its end (it came round
+                            // a sample early, so every loop played one sample short: a single-cycle loop of 36 samples
+                            // 17 cents sharp, of 145 samples 5; a 7000-sample organ loop a quarter of a cent)
+                            if (loops ? p >= end : p >= end - 1) {
                                 if (!loops) { if (u == 0) { s.done = true; s.st = 0; } continue; }
-                                p = sm->loop + std::fmod(p - (end - 1), std::max(1.0, end - 1 - sm->loop));
+                                p = sm->loop + std::fmod(p - end, std::max(1.0, end - sm->loop));
                             }
                             if (p < 0) p = 0; // FM can push the read point backwards
                             w = hermite(d, p, size_t(end), loops ? sm->loop : -1);

@@ -114,6 +114,7 @@ int main(int argc, char** argv) {
     if (mode == "song" && argc > 4) ui = argv[4];
     if (mode == "patches" && argc > 2) ui = argv[2];
     if (mode == "notes" && argc > 3) ui = argv[3];
+    if (mode == "zones" && argc > 2) ui = argv[2];
     Rig rig { readFile(ui + "/samples.json"), readFile(ui + "/samples.wav"), readFile(ui + "/tables.json"), readFile(ui + "/tables.wav") };
     bool ok = false;
     if (mode == "patches") {
@@ -133,6 +134,26 @@ int main(int argc, char** argv) {
             std::printf("%-20s %-7s %+6.1f %7.1f %+6.1f | %6.0f %7.0f | %6.0f   %s\n", name.c_str(), item["cat"].str("").c_str(), off, c0.size() > 10 ? wob : -1.0, drift,
                         item["patch"]["glide"].num(0), arrival(leg, 0.5, n + 4, 20), arrival(det, 0.5, n + 4, 20), c0.size() > 10 ? "" : "(unpitched or too short)");
         }
+        return 0;
+    }
+    if (mode == "zones") { // every pitched zone of the library at its root, through a SAMPLE operator: cents from the note
+        // (YIN: the waveform's period, as the ear's periodicity pitch; a piano's stretched partials pull it sharp)
+        Json meta = Json::parse(rig.lib, &ok);
+        int n3 = 0, n5 = 0, n = 0;
+        for (const auto& z : meta.items()) {
+            const std::string g = z["group"].str(""), cat = z["cat"].str("");
+            if (cat == "DRUM" || cat == "PERC" || cat == "FOUND") continue;
+            const int root = int(z["root"].integer(60));
+            Json p = Json::parse("{\"name\":\"Z\",\"algo\":11,\"filter\":0,\"slop\":0,\"ops\":[{\"type\":\"SAMPLE\",\"rrMode\":0,\"keytrack\":1,\"level\":100,\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":50}}]}", &ok);
+            p.find("ops")->at(0).set("sample", Json(g));
+            const auto fr = pitch::track(renderPatch(rig, p, 0, { { 0.0, root, true }, { 1.0, root, false } }, 1.05), SR);
+            const auto c = centsIn(fr, 0.1, 0.95, root);
+            if (c.size() < 10) continue;
+            const double m = pitch::pct(c, 50);
+            ++n; n3 += std::fabs(m) <= 3; n5 += std::fabs(m) <= 5;
+            std::printf("%-16s root %3d  %+6.1f cents (tune %+.1f)\n", g.c_str(), root, m, z["tune"].num(0));
+        }
+        std::printf("%d zones: %d within 3 cents, %d within 5\n", n, n3, n5);
         return 0;
     }
     if (mode == "fx" && argc > 3) { // a song's effects on a pure tone: a sine on track N's sends, held 2 s, then the tail
