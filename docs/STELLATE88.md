@@ -1199,6 +1199,62 @@ are sized for HI-RES; the app takes `--lores`, both have the menu).
 **Not done**: no pinch or two-finger gestures (one finger does everything); the native window still does not resize
 on a mode change; HI-RES's own copy of the tips is long for a phone's card (the copy pass shortens it).
 
+### 13.8 The start-up screen (2026-12-06, branch s88-boot)
+
+Paul: *"Can you make a boot loading screen that shows extensions and systems coming online and assets being loaded
+with memory tests. It should have icons and show the Stellate 88 Computer Music System logo."*
+
+![Loading, in a browser](boot/hires-loading.png) ![At the end, the native machine](boot/hires-end.png)
+![LO-RES, x3](boot/lores-x3.png) ![A part that failed (the browser, no engine file)](boot/failure.png)
+![A recording, 1.4 s](boot/boot.gif)
+
+**The rule: it shows the log and nothing else.** Whatever loads or checks something while the machine starts writes
+a line to the start-up log (`ui/model.js`, `window.S88Boot`: `begin`, `done`, `fail`, `note`) when it happens, with
+what it found (bytes, counts, a rate) and how long it took in real ms. The screen (`ui/os/boot.js`) draws those lines
+in the order they began, and nothing it draws is made up but the memory test, whose sizes are still real. No delay is
+added to make it look busy.
+
+| line | written by | what it says |
+|---|---|---|
+| AUDIO OUT | web-backend.js (the context, the worklet modules); bridge.js in the plugin (the host's rate); the native machine (SDL3, or no device) | the rate; WAITING FOR A TAP while a browser holds the sound |
+| ENGINE | web-backend.js (the .wasm fetched, then compiled and instantiated in the worklet); bridge.js (the plugin's or the native engine answering) | WASM 901 KB, RUNNING; PLUGIN, VST3, ATTACHED; NATIVE, ATTACHED |
+| SAMPLE ROM, WAVETABLE ROM | model.js (the screen's copy) and web-backend.js (the engine's): a line begun twice is done when both are | the bytes and the count |
+| ISD-88 xN, DSP-88, MXA-88 | bridge.js, when the engine answers `settings` | the engine's own `maxTracks`; the effects and inserts |
+| DMAOS | index.html, file by file | N OF M FILES |
+| SONG LIBRARY, SONG | main.js (songs/index.json and the disk box; then the song opened) | DEMOS, SAVED; name, tracks, BPM |
+| SOUNDS, EFFECTS, GROOVES | main.js, the six preset files and the user's | counts |
+| STELLATE BAND | main.js, after stellate.js's genres | 516 GENRES |
+| extensions | `BS.extensions()`, at the end: each a check (a page registered, a table loaded, CompressionStream there, Web MIDI there) | the row of icons |
+| the native devices | `src/machine/Stellate88.cpp`: each device timed as the machine is built (stamps between the members), the ROMs into the chips, the sample clock, RIVER, DMAOS into CPU A (files and bytes) | through `__s88.machineLog`, merged by time |
+
+**The memory test** counts the memory map in banks of 1 MB: ROM $000000 1024K, RAM $100000 8192K, VIDEO $A00000 640K
+(spec 13.2), then the sample ROM. The sizes come from one place, `M.MEMORY` in `ui/model.js`. The chip budget (branch
+s88-budget, `M.BUDGET.rom` and `.ram`) is wired there already: `sampleRom` and `sampleRam` are getters that read it
+when it lands; until then the sample ROM is the library's size as loaded, and there is no sample RAM row.
+
+**Timing.** `BS.MIN_MS` = 1200 ms (FULL), 400 (SHORT): long enough to read the logotype and see the lines land
+(less than about a second reads as a flicker), short enough that a reload costs little. Lines that happened already
+land paced over that time, never before they happen; past it each shows the moment it happens, and the screen goes
+the moment the last part is in. A key, a click or a tap skips the rest (while loading, it goes as soon as the last
+part is in). A part still loading 20 s after the rest is said to have failed (`BS.STUCK_MS`, the engine's guard).
+
+**The setting**, `setup.boot` (the song menu; MORE in LO-RES): FULL, SHORT (no memory test) or OFF, kept in
+localStorage `s88.boot`; `?boot=full|short|off` for one visit. The plugin starts SHORT (it opens often). A headless
+native run and the UI tests have it OFF (`window.S88BootMode`); `--boot [full|short]` turns it on for a script.
+
+**Failure.** A failed line shows FAIL in red with its reason; when the rest is in, a toolkit dialog says which part,
+why, and what to do, with TRY AGAIN (reload; not on the native machine) and GO ON (the screen starts without it).
+If DMAOS itself cannot start, the start-up screen says so in words through gfx.js. The DOM error box is gone.
+
+**The logotype** is drawn, not typed: STELLATE 88 in its own six-by-eight letters with two-cell stems, set italic, the
+lower rows split by speed lines; STELLATE in chrome, the 88 a track colour a row, the badge's eight bars before it,
+a rule of the track colours and COMPUTER MUSIC SYSTEM set out under it. Seven-pixel cells at HI-RES, three at LO-RES.
+
+**Icons** (`tools/icons/src/k-boot.mjs`, one drawing each on a 16-unit grid, sampled at each size): the parts at 12
+and 16 (`bt:*`), the extensions at 16 and 32 (`ex:*`). **Tests**: `tests/ui/boot.js` (the log is real and ordered,
+the pacing, skipping, OFF and SHORT, the setting, a failed part, DMAOS failing, both modes with the lints and the pixel
+rule); ctest `s88native_boot` (the devices' lines, the hand-over, a key, a failed part and ENTER, LO-RES).
+
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
 Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we

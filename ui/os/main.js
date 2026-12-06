@@ -6,6 +6,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const U = V.U, W = G.W, H = G.H, CR = V.CR;
+const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/boot.js)
 const cv = document.getElementById('scr');
 G.setup(cv);
 const ROW1 = 31, ROW2 = 58; // the two bars' bottoms (the page starts at 62, as it always has)
@@ -65,6 +66,11 @@ C.defs('global', [
   { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song: a floppy-disk PNG with the song inside', gen: () => ({}), run: () => V.exportSong() },
   { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a song PNG from a file', gen: () => ({}), run: () => V.importSong() },
   { id: 'app.about', label: 'ABOUT', icon: 'star', tip: 'About the STELLATE 88: credits, and the keys', gen: () => ({}), run: () => { V.about(); } },
+  // the start-up screen (ui/os/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
+  { id: 'setup.boot', label: () => 'START-UP SCREEN: ' + BS.NAMES[BS.mode()], short: () => 'START-UP: ' + BS.NAMES[BS.mode()], icon: 'bt:boot',
+    tip: () => 'What shows while it starts: ' + { full: 'the memory test and every part', short: 'every part, no memory test', off: 'nothing' }[BS.mode()] + '. Click for the next',
+    gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
+    run: (c, a) => { const m = BS.MODES.includes(a.value) ? a.value : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); K.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
   // tracks
   { id: 'track.select', label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
   { id: 'track.mute', label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
@@ -159,7 +165,7 @@ function frontPanel() {
     for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
     K.region(mx, y, 8, h, { id: 't.meter', tip: 'The output, now' }); }
 }
-V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }];
+V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'setup.boot' }];
 
 // ======================================================================= row two: the song, and the page tabs
 function tabRow() {
@@ -336,6 +342,7 @@ V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = []; K.panels = []; K.transient = null;
+  if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
   if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
@@ -369,6 +376,7 @@ function draw() {
 V.draw = draw;
 function frame(t) {
   requestAnimationFrame(frame);
+  if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
   if (t - lastFrame < 15) return; lastFrame = t;
   G.resize();
   draw();
@@ -381,6 +389,7 @@ const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
   if (second(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
+  if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a press on the start-up screen skips it)
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
   cv.focus && cv.focus();
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
@@ -401,6 +410,7 @@ cv.addEventListener('drop', async e => {
   else if (M.importSample) { const i = await M.importSample(u.buffer, f.name); if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; V.go('sample'); K.say('Imported ' + f.name); } else K.say("Couldn't read that file"); }
 });
 window.addEventListener('keydown', e => {
+  if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a key on the start-up screen skips it)
   if (K.key(e)) { e.preventDefault(); return; }
   if (e.repeat) { if (C.keyOf(e) !== 'left' && C.keyOf(e) !== 'right' && !/^(shift\+)?(up|down|left|right)$/.test(C.keyOf(e))) return; }
   const k = String(e.key || '').toLowerCase();
@@ -416,24 +426,46 @@ const fromHash = () => { const m = /^#([a-z]+)(\d+)?$/i.exec((typeof location !=
 M.onEngineOps = (ops, label) => Doc.fromEngine(ops, label);
 M.onEngineSong = (song, label) => Doc.engineSong(song, label);
 M.onSongChanged = () => {};
+// Each step is written to the start-up log (ui/model.js, S88Boot) as it happens: the start-up screen shows it
+const Bt = window.S88Boot;
+const GUARD_MS = 20000; // the engine and the library: if they take longer, the screen starts without them and says so
 V.ready = (async () => {
   // the engine and the library: if they fail, or take more than 20 s, the screen still starts and says why
-  const why = e => { const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e); };
-  try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), 20000))]); } catch (e) { why(e); }
+  const why = e => {
+    const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e);
+    if (Bt.failed().length) return; // (the backend said which part, and why)
+    const l = Bt.lines.find(x => x.state === 'busy');
+    Bt.fail(l ? l.id : 'engine', /20 s/.test(m) ? 'It took more than ' + GUARD_MS / 1000 + ' s to answer' : m, 'Reload to try again. If it keeps happening, quit other programs using sound.');
+  };
+  // the song library (the demos, and the songs saved here), read while the engine starts
+  Bt.begin('songs', 'SONG LIBRARY', { icon: 'pFiles' });
+  const songs = Promise.all([L.songIndexReady(), M.files ? Promise.resolve(M.files.listSongs()).catch(() => []) : []])
+    .then(([demos, mine]) => Bt.done('songs', (demos || []).length + ' DEMOS, ' + (Array.isArray(mine) ? mine.length : 0) + ' SAVED'));
+  try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), GUARD_MS))]); } catch (e) { why(e); }
+  await songs;
   if (!M.song) M.newSong();
-  Doc.load(M.song);
   U.transport = X.initial({ last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY', armed: !!(M.transport && M.transport.rec), sync: !!(M.pluginSettings && M.pluginSettings.syncToHost && M.plugin) });
-  for (const k of Object.keys(L.KINDS)) L.loadPresets(k);
-  L.loadSongIndex();
+  // then the song, opened
+  Bt.begin('song', 'SONG', { icon: 'bt:song' });
+  Doc.load(M.song);
+  Bt.done('song', M.song.name + ', ' + M.song.tracks.length + ' TRACKS, ' + (M.song.bpm | 0) + ' BPM');
+  // the presets, counted as they come: the machine's and the ones saved here
+  const count = (id, label, icon, kinds, words) => { Bt.begin(id, label, { icon });
+    return Promise.all(kinds.map(k => L.presetsReady(k))).then(() => Bt.done(id, kinds.map((k, i) => (L.presets[k] || []).length + (L.user[k] || []).length + ' ' + words[i]).join(', '))); };
+  await Promise.all([count('sounds', 'SOUNDS', 'bt:sounds', ['patches', 'kits'], ['SOUNDS', 'KITS']), count('effects', 'EFFECTS', 'bt:effects', ['inserts', 'fx'], ['INSERTS', 'EFFECTS']),
+    count('grooves', 'GROOVES', 'bt:grooves', ['grooves', 'mangles'], ['GROOVES', 'MANGLE SETS'])]);
+  // the Stellate band's genres (stellate.js fetches them as it loads)
+  if (M.band) { Bt.begin('band', 'STELLATE BAND', { icon: 'pBand' }); try { if (M.band.ready) await M.band.ready; } catch (e) { /* counted below */ } const n = M.band.genres ? M.band.genres().length : 0; if (n) Bt.done('band', n + ' GENRES'); else Bt.done('band', 'NO GENRES', { warn: true }); }
   try { if (document.fonts && document.fonts.load) await Promise.all(['ui', 'small', 'title', 'logo'].map(f => document.fonts.load(G.FONTS[f].css))); } catch (e) { /* fallback fonts */ }
   G.resetMeasure();
   pageCmds();
+  BS.extensions(); // what this machine has: each extension a line, found by a check (ui/os/boot.js)
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();
-V.ready.catch(e => { // the screen could not start: say so on the canvas rather than stay blank
+V.ready.then(() => BS.settled(), e => { // the screen could not start: the start-up screen says so, in words
   console.error('STELLATE 88: the screen could not start:', e);
-  try { const d = document.createElement('pre'); d.textContent = 'STELLATE 88 could not start: ' + String(e && (e.message || e)) + (V.bootError ? '\nengine: ' + V.bootError : ''); d.style.cssText = 'position:fixed;left:16px;top:16px;margin:0;padding:12px;background:#000;color:#fb3;font:14px monospace;white-space:pre-wrap;z-index:9'; document.body.appendChild(d); } catch (x) { /* nowhere to say it */ }
+  BS.settled(e);
 });
 V.ready.then(() => {
   // ?tracks=N: try the screen with N tracks (for looking at the layouts)

@@ -8,6 +8,43 @@ const M = window.S88 = window.S88 || {};
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 M.clamp = clamp;
 
+// ======================================================================= the start-up log (ui/os/boot.js shows it)
+// Whatever loads or checks something while the machine starts writes a line here, when it happens, with what it found
+// (bytes, counts, a rate) and how long it took: the engine's backend, the bridge, the library, DMAOS. The start-up
+// screen shows these lines in this order and nothing else, so what it says is what happened. Times are real ms (the
+// native machine's steady clock when there is one: DMAOS's own clock is machine time there).
+//   B.begin(id, label, o)   a part starts loading (o: {icon, group}); the line shows as busy
+//   B.done(id, detail, o)   it is in: detail is what it found ('1.4 MB', '310 SAMPLES')
+//   B.fail(id, why, fix)    it failed: why, in plain words, and fix, what to do about it
+//   B.note(id, label, detail, o)   a check that takes no time worth counting: begun and done at once
+//   B.set(id, o)            more about a line (o merged in)
+const BOOT = window.S88Boot = window.S88Boot || {};
+BOOT.clock = BOOT.clock || (() => (typeof __s88 !== 'undefined' && __s88.clock ? __s88.clock() : typeof performance !== 'undefined' ? performance.now() : Date.now()));
+if (!BOOT.lines) {
+  BOOT.t0 = BOOT.clock(); BOOT.lines = []; BOOT.version = 0; // version: a change the screen can watch for
+  const line = id => BOOT.lines.find(l => l.id === id);
+  BOOT.line = line;
+  // (two loaders of one part, the engine's copy and the screen's: begun twice, it is done when both are)
+  BOOT.begin = (id, label, o = {}) => { let l = line(id); if (l && l.state === 'busy') { l.need++; return l; } if (!l) BOOT.lines.push(l = { id, t: BOOT.clock() }); Object.assign(l, { label, state: 'busy', ms: null, need: 1 }, o); BOOT.version++; return l; };
+  BOOT.done = (id, detail, o = {}) => { const l = line(id) || BOOT.begin(id, id.toUpperCase()); if (l.state === 'fail') return l; Object.assign(l, o); if (detail != null) l.detail = detail; if (--l.need > 0) return l; Object.assign(l, { state: 'ok', ms: BOOT.clock() - l.t }); BOOT.version++; return l; };
+  BOOT.fail = (id, why, fix, o = {}) => { const l = line(id) || BOOT.begin(id, id.toUpperCase()); Object.assign(l, { state: 'fail', why: String(why || 'it did not load'), fix: fix || '', ms: BOOT.clock() - l.t }, o); BOOT.version++; return l; };
+  BOOT.note = (id, label, detail, o = {}) => { BOOT.begin(id, label, o); return BOOT.done(id, detail); };
+  BOOT.set = (id, o) => { const l = line(id); if (l) { Object.assign(l, o); BOOT.version++; } return l; };
+  BOOT.failed = () => BOOT.lines.filter(l => l.state === 'fail');
+}
+// bytes as a 1988 screen says them
+M.bytesText = n => n >= 1 << 20 ? (n / (1 << 20)).toFixed(n >= 10 << 20 ? 0 : 1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n | 0) + ' BYTES';
+// The memory map (spec 13.2, stage 3's 24-bit bus): what the start-up screen's memory test counts. One place for the
+// sizes: when the chip budget lands (branch s88-budget: M.BUDGET.rom, the sample ROM, and M.BUDGET.ram, the sample
+// RAM), sampleRom and sampleRam read it here; until then they are the library's real size, measured as it loads.
+M.MEMORY = {
+  rom: { at: 0x000000, size: 1 << 20 },      // DMAOS ROM, 1 MB
+  ram: { at: 0x100000, size: 8 << 20 },      // RAM, 8 MB, eight banks of 1 MB
+  vram: { at: 0xA00000, size: 640 << 10 },   // the VDP-88's framebuffer: 1024 x 640, a byte a pixel
+  get sampleRom() { return (M.BUDGET && M.BUDGET.rom) || 0; }, // 0: the size of the sample library as loaded (samples.wav)
+  get sampleRam() { return (M.BUDGET && M.BUDGET.ram) || 0; }, // 0: none counted (no fixed size yet)
+};
+
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
@@ -354,6 +391,7 @@ M.samples = []; // { name, group, vel, rr, cat, data: Float32Array, rate, root, 
 // The library's audio, fetched once (the web backend hands the same bytes to the engine): samples.wav
 M.libraryBytes = (base = '') => M._libraryBytes || (M._libraryBytes = (async () => {
   const buf = await fetch(base + 'samples.wav').then(r => { if (!r.ok) throw new Error('samples.wav: ' + r.status); return r.arrayBuffer(); });
+  BOOT.set('samples', { bytes: buf.byteLength });
   return { buf, wav: true };
 })());
 // the WAV's data chunk as Float32 (16-bit or 8-bit PCM, mono)
@@ -372,12 +410,18 @@ function wavFloats(buf) {
 M.wavFloats = wavFloats;
 // the library: samples.json (offset and len count samples; lo/hi and zone for multi-zone instruments) + samples.wav (16-bit)
 M.loadLibrary = async (base = '') => {
+  // (on the native machine the sound chips load their own, a line of the machine's: this is the screen's copy)
+  const native = !!(window.S88Web && window.S88Web.native);
+  BOOT.begin('samples', native ? 'SAMPLES, CPU A' : 'SAMPLE ROM', { icon: 'bt:srom' });
+  let lib = null;
   try {
     const meta = await fetch(base + 'samples.json').then(r => r.json());
-    const pcm = wavFloats((await M.libraryBytes(base)).buf);
+    lib = await M.libraryBytes(base);
+    const pcm = wavFloats(lib.buf);
     M.samples = meta.filter(m => m.offset + m.len <= pcm.length).map(m => ({ ...m, data: pcm.subarray(m.offset, m.offset + m.len), slices: null }));
-  } catch (e) { M.samples = []; }
+  } catch (e) { M.samples = []; BOOT.fail('samples', 'The sample library (samples.wav) could not be read: ' + (e && e.message || e), 'Sounds made from samples will be silent. Reinstall, or reload to try again.'); }
   if (!M.samples.length) M.samples.push(synthSample('BLIP', 60, 0.3));
+  else BOOT.done('samples', M.bytesText(lib.buf.byteLength) + ', ' + M.samples.length + ' SAMPLES', { bytes: lib.buf.byteLength, count: M.samples.length });
   await M.loadTables(base);
   M.libraryLoaded = true;
 };
@@ -432,14 +476,16 @@ M.drawnTable = k => M.tables[16 + k];
 // built-in SAW, SQUARE and DRAWN sets; a song's own (song.tables, base64 int8 frames) are found by name first.
 M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', dims: [8, 1, 1], frames: M.tables.slice(k * 8, k * 8 + 8) }));
 M.loadTables = async (base = '') => {
+  BOOT.begin('tables', window.S88Web && window.S88Web.native ? 'TABLES, CPU A' : 'WAVETABLE ROM', { icon: 'bt:trom' });
   try {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
-    const pcm = wavFloats(await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }));
+    const buf = await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }), pcm = wavFloats(buf);
     const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
       return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n),
         frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
-  } catch (e) { /* no ROM file: the built-in sets */ }
+    BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });
+  } catch (e) { BOOT.done('tables', 'NOT FOUND, ' + M.TABLE_ROM.length + ' BUILT-IN SETS', { count: M.TABLE_ROM.length, warn: true }); } // (no ROM file: the built-in sets)
 };
 M.encodeFrame = f => btoa(String.fromCharCode(...Array.from(f, v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255)));
 M.decodeFrame = b => { const s = atob(b), out = new Float32Array(256); for (let i = 0; i < 256 && i < s.length; ++i) { const c = s.charCodeAt(i); out[i] = (c > 127 ? c - 256 : c) / 127; } return out; };
