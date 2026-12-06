@@ -1968,7 +1968,7 @@ function movePattern(p, S, T, a, seed, salt) {
   q.notes = q.notes.filter((x, i) => !(dens < 0.7 && mod(x.s, 4) !== 0 && h01(seed, salt, 2, i) < a * (1 - dens)));
   q.notes.forEach((x, i) => {
     x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127);
-    x.l = Math.max(0.25, Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4);
+    x.l = clamp(Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4, 0.25, 256); // (a note at most 256 steps, the schema's: MORE LIKE again and again stretched past it)
     x.n = clamp(x.n + oct, 0, 127);
     const st = mod(x.s, 16);
     if (!hist[st] && h01(seed, salt, 3, i) < a) for (const d of [1, -1]) {
@@ -1990,7 +1990,7 @@ function movePattern(p, S, T, a, seed, salt) {
   // length (their rhythm is their own: the variation)
   (q.subs || []).forEach(u => {
     u.lo = clamp(u.lo + oct, 0, 127); u.hi = clamp(u.hi + oct, u.lo, 127);
-    u.vars.forEach(v => v.notes.forEach(x => { x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127); x.l = Math.max(0.25, Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4); }));
+    u.vars.forEach(v => v.notes.forEach(x => { x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127); x.l = clamp(Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4, 0.25, 256); }));
   });
   return q;
 }
@@ -2077,7 +2077,9 @@ B.moreLike = (song0, o) => {
     info.sections[si].label = label;
   });
   scenes.forEach(sc => delete sc._moved);
-  if (o.journey) song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id)));
+  // (a journey: its scenes m1..mN, and of the old ones only those a section still plays; the rest would pile up, one
+  // set a MORE LIKE, past the 64 a song holds)
+  if (o.journey) { song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id) && secs.some(x => x.scene === sc.id))); song.curScene = Math.min(song.curScene | 0, song.scenes.length - 1); }
   if (o.journey) added.forEach(([m, t]) => secs.forEach((sec, si) => {
     const gname = secGenre[si], gg = BY.get(gname), sc = song.scenes.find(x => x.id === sec.scene);
     const none = !gg || CHANT.test(gname) || (gg.flags || []).includes('NOKIT') || h01(seed, 32, m, si) >= Math.min(1, a * 1.5 * si / Math.max(1, secs.length - 1));
