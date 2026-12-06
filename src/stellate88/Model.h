@@ -201,7 +201,8 @@ struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std:
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
-struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; Scene() { for (int& p : pats) p = -1; } };
+// padMute: per track, the drum pads the scene drops (bit n: pad n silent; 0 for every other track and for a scene without)
+struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; uint8_t padMute[numTracks] = {}; Scene() { for (int& p : pats) p = -1; } };
 struct Section { int scene = 0, bars = 1, repeat = 1; };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
 
@@ -217,6 +218,8 @@ struct Track {
     float level = 80, pan = 0;
     float sends[3] = { 0, 0, 0 };
     int mute = 0, solo = 0;
+    // a DRUMS track's pads muted and soloed live (bit n: pad n); solo means only those pads play. Not on other tracks
+    int padMute = 0, padSolo = 0;
     std::vector<Pattern> patterns;
     int cur = 0, div = 1;
     float groove = 0, human = 0;
@@ -243,6 +246,8 @@ struct Track {
     int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
     int nLegLane = 0;
 };
+// the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
+inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
 

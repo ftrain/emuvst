@@ -19,6 +19,25 @@ const FOLLOW_TIP = ['Play the notes as written', 'Move the notes with the chord,
 V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
 V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
+// a DRUMS track's pads, muted and soloed live (track.padMute, track.padSolo: bit n is pad n), as a TR-909 drops one
+// instrument: pad.mute and pad.solo here; a scene's own mask is ARRANGE's (cell.pad)
+V.padName = (tr, k) => ((tr && tr.kit) || [])[k] && tr.kit[k].name ? tr.kit[k].name : 'PAD ' + (k + 1);
+V.padShort = (tr, k) => V.padName(tr, k).replace(/^(\d{3}|PAD) (?=\S)/, '') || V.padName(tr, k); // (on a narrow pad: '808 KICK' as KICK)
+V.padBit = (tr, key, k) => !!tr && tr.mode === 3 && !!(((tr[key] | 0) >> k) & 1);
+V.padOff = (tr, k) => !!((E.livePads(tr) >> k) & 1); // silent live: muted, or left out by a solo
+const drumTracks = s => s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0);
+const padOk = (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8;
+const padGen = (c, r) => { const ds = drumTracks(c.s); return ds.length ? { t: ds[Math.floor(r() * ds.length)], pad: Math.floor(r() * 8) } : null; };
+const padNeeds = c => { const ds = drumTracks(c.s); return !ds.length ? ['track.add', { mode: 3 }] : !c.drum ? ['track.select', { t: ds[0] }] : null; };
+const padFlip = (c, a, key) => [O.set(['tracks', a.t, key], ((c.s.tracks[a.t][key] | 0) ^ (1 << a.pad)) & 255)];
+// the pads of a track as a menu: mute (a column) and solo (the next); it stays open to set several
+V.padMenu = (id, x, y, t) => {
+  const items = () => { const tr = M.song.tracks[t]; if (!tr || tr.mode !== 3) return []; const pads = [0, 1, 2, 3, 4, 5, 6, 7];
+    return pads.map(k => Object.assign(C.itemOpts('pad.mute', { t, pad: k }), { cmd: 'pad.mute', args: { t, pad: k }, label: V.padName(tr, k), icon: V.padBit(tr, 'padMute', k) ? 'mute' : 'mDRUMS', col: V.padOff(tr, k) ? 'g7' : null }))
+      .concat(pads.map(k => Object.assign(C.itemOpts('pad.solo', { t, pad: k }), { cmd: 'pad.solo', args: { t, pad: k }, label: 'SOLO', icon: 'solo', col: V.padBit(tr, 'padSolo', k) ? 'ink' : 'g7', hint: V.padBit(tr, 'padSolo', k) ? 'ON' : '' }))); };
+  const open = () => { const list = items(); K.openMenu(id, x, y, 150, list, -1, i => { const it = list[i]; if (!it) return; C.exec(it.cmd, it.args); open(); }, 2, 'menu.pads'); };
+  C.exec('menu.pads', { t, open });
+};
 // follow.adopt: the engine's adoptFollow writes a track's notes against the scene's home chord so that, following
 // (DEGREE), it plays what it played before, and the chords then move it. Its answer, as ops: follow and the notes moved.
 const adoptOps = (s, out, only) => {
@@ -69,6 +88,11 @@ C.defs('global', [
   { id: 'track.select', label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
   { id: 'track.mute', label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
   { id: 'track.solo', label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
+  { id: 'pad.mute', label: 'MUTE A PAD', icon: 'mute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
+    tip: (c, a) => (V.padBit(c.s.tracks[a.t], 'padMute', a.pad) ? 'Play ' : 'Mute ') + V.padName(c.s.tracks[a.t], a.pad) + ' of ' + (c.s.tracks[a.t] || c.tr).name + ' now' },
+  { id: 'pad.solo', label: 'SOLO A PAD', icon: 'solo', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padSolo'),
+    tip: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad) ? 'Stop soloing ' + V.padName(c.s.tracks[a.t], a.pad) : 'Play only the soloed pads, ' + V.padName(c.s.tracks[a.t], a.pad) + ' with them' },
+  { id: 'menu.pads', label: 'PADS', icon: 'mDRUMS', tip: 'Mute or solo the pads of this drum track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.follow', label: 'FOLLOW THE CHORDS', icon: 'follow', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
     tip: (c, a) => a.value != null ? FOLLOW_TIP[a.value] : 'Follow the chords: ' + ((c.s.tracks[a.t] || c.tr).follow || 'DEGREE'),
     gen: (c, r) => { const ts = c.s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0); return ts.length ? { t: ts[Math.floor(r() * ts.length)], value: Math.floor(r() * 4) } : null; },
@@ -83,7 +107,8 @@ C.defs('global', [
       const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
       const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
       const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      K.say(now.size ? [...now].map(i => M.song.tracks[i].name).join(', ') + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + left.join(', ') + ' cannot' : '') : left.length ? left.join(', ') + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
+      const names = l => l.length > 2 ? l.length + ' tracks' : l.join(', '); // (a status line is short: three or more, counted)
+      K.say(now.size ? names([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + names(left) + ' cannot' : '') : left.length ? names(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },

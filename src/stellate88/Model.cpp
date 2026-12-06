@@ -463,6 +463,8 @@ Song songFromJson(const Json& j0) {
         for (int k = 0; k < 3; ++k) tr.sends[k] = float(tj["sends"][size_t(k)].num(0));
         tr.mute = inum(tj, "mute", 0);
         tr.solo = inum(tj, "solo", 0);
+        tr.padMute = inum(tj, "padMute", 0) & 255;
+        tr.padSolo = inum(tj, "padSolo", 0) & 255;
         for (const auto& pj : tj["patterns"].items()) { if (tr.patterns.size() >= 256) break; tr.patterns.push_back(patternFrom(pj, s.key, s.scale)); }
         if (tr.patterns.empty()) { Pattern p; p.name = "A"; tr.patterns.push_back(p); }
         tr.cur = std::clamp(inum(tj, "cur", 0), 0, int(tr.patterns.size()) - 1);
@@ -553,6 +555,7 @@ Song songFromJson(const Json& j0) {
         for (int t = 0; t < s.nTracks; ++t) {
             const int p = sc["pats"][size_t(t)].isNumber() ? sc["pats"][size_t(t)].integer(-1) : -1;
             c.pats[t] = p >= 0 && p < int(s.tracks[size_t(t)].patterns.size()) ? p : -1;
+            c.padMute[t] = uint8_t(sc["padMute"][size_t(t)].isNumber() ? sc["padMute"][size_t(t)].integer(0) & 255 : 0);
         }
         const std::string pid = sc["prog"].str("");
         for (size_t k = 0; k < s.progs.size(); ++k) if (!pid.empty() && s.progs[k].id == pid) c.prog = int(k);

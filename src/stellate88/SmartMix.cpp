@@ -1,5 +1,6 @@
 // SMART MIX: each track's loudness and dynamics estimated from the model, no audio made (SmartMix.h).
 #include "SmartMix.h"
+#include "Dests.h"
 #include "Eq.h"
 #include "Mangles.h"
 #include "Mix.h"
@@ -433,6 +434,17 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     }
                 }
             }
+            // a drum track's pads that do not play here (Sequencer.cpp): muted live, dropped by the scene, or by a PAD n MUTE
+            // lane at the step (a lane's -1 holds the value before it); they neither sound nor choke
+            const int padOff = drums ? livePadMask(tr) | s.scenes[size_t(x.scene)].padMute[t] : 0;
+            const LaneDef* padL[8] = {};
+            if (drums) for (const LaneDef& l : pat.lanes) if (l.on && l.dst == LD_DEST && l.dest >= padMuteDest(0) && l.dest <= padMuteDest(7)) padL[l.dest - padMuteDest(0)] = &l;
+            const int plen = std::max(1, pat.len), barK = std::max(1, int(std::lround(16 / DIV_STEPS[std::clamp(tr.div, 0, 4)])));
+            auto padLaneMuted = [&](int pad, long k) {
+                if (!padL[pad]) return false;
+                for (long j = k; j >= 0 && j > k - 2L * plen - 1; --j) { const int v = laneValue(*padL[pad], int(j % plen), int(j / plen), plen); if (v >= 0) return v >= 64; }
+                return false;
+            };
             for (int rep = 0; rep * bars < x.bars; ++rep) {
                 const double t0 = x.at + double(rep) * span;
                 // MONO: a note ends where the next begins
@@ -441,6 +453,10 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     if (n["c"].integer(0) == 4) continue; // a FILL step (no fill held)
                     const double st = t0 + (double(n["s"].integer(0)) + double(n["o"].num(0)) / 100) * stepSec;
                     if (st >= x.at + double(x.bars) * 4 * B) continue;
+                    if (drums) {
+                        const int pad = int(((n["n"].integer(0) % 8) + 8) % 8);
+                        if ((padOff >> pad) & 1 || padLaneMuted(pad, long(n["s"].integer(0)) + long(rep) * bars * barK)) continue;
+                    }
                     const int local = int(n["s"].integer(0)) % std::max(1, pat.len);
                     const int cl = cutL ? laneValue(*cutL, local, rep, pat.len) : -1, ll = lvlL ? laneValue(*lvlL, local, rep, pat.len) : -1;
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);

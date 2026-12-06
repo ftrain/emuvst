@@ -95,6 +95,8 @@ M.DESTS = (() => {
   T('LEVEL', 0, 100); T('PAN', -100, 100); T('SEND A', 0, 100); T('SEND B', 0, 100); T('SEND C', 0, 100);
   T('EQ LOW', 0, 127); T('EQ MID', 0, 127); T('EQ MID FREQ', 0, 127); T('EQ HIGH', 0, 127);
   for (let i = 1; i <= 3; ++i) { for (let q = 1; q <= 4; ++q) row('INSERT ' + i + ' P' + q, 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); row('INSERT ' + i + ' MIX', 'INSERTS', 'track', 'lin', 0, 100, 0, 0, 'INSERT'); }
+  // a DRUMS track's pads: a lane's 64 and up mutes the pad from its step (the sequencer's; no route moves them)
+  for (let k = 1; k <= 8; ++k) row('PAD ' + k + ' MUTE', 'PADS', 'track', 'lin', 0, 1, 0, 1, 'DRUMS');
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -102,10 +104,11 @@ M.destOf = id => M.DESTS.find(x => x.id === id) || null;
 // a route's dst as an id ('CUTOFF'), whatever it was (an older song's number: what it always moved)
 M.destId = dst => typeof dst === 'number' ? (M.DEST_OF_LEGACY[dst] || 'OFF') : dst && M.destOf(dst) ? dst : 'OFF';
 // the MOD page's clusters and the pickers' first level, in order; each destination's group
-M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS'];
+M.DEST_GROUPS = ['OP A', 'OP B', 'OP C', 'OP D', 'VOICE', 'FILTER', 'AMP', 'ENVELOPES', 'LFOS', 'DAC', 'SPEECH', 'TRACK/MIX', 'INSERTS', 'PADS'];
+M.LANE_ONLY = ['PADS']; // groups a lane moves and a route does not (a drum pad's mute: on or off at a step)
 M.DEST_GROUP_NAMES = { VOICE: 'VOICE (EVERY OPERATOR)', 'TRACK/MIX': 'TRACK / MIX' };
 M.destsIn = group => M.DESTS.filter(x => x.group === group);
-M.MOD_GROUPS = M.DEST_GROUPS.map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
+M.MOD_GROUPS = M.DEST_GROUPS.filter(g => !M.LANE_ONLY.includes(g)).map(g => ({ id: g, name: M.DEST_GROUP_NAMES[g] || g, dsts: M.destsIn(g).map(x => x.id) }));
 M.modGroupOf = dst => { const id = M.destId(dst); return M.MOD_GROUPS.findIndex(x => x.dsts.includes(id)); }; // -1: OFF
 // a destination's label in its group ('OP A FINE' in OP A: 'FINE')
 M.destShort = id => { const d = M.destOf(id); return d && d.group && id.startsWith(d.group + ' ') ? id.slice(d.group.length + 1) : id; };

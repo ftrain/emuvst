@@ -174,6 +174,9 @@ struct Engine::TrackRt {
     long barK0 = -1;       // the track step the bar starts at (-1: none built)
     bool barDirty = true;  // the song changed: build it again from where we are
     int muteHold = -1;     // a scene's mute waits for the bar: until then, this (-1: the song's)
+    // a DRUMS track's pads dropped: by the scene of the bar being built, by a PAD n MUTE lane where the sequence is (held
+    // as lanes hold), and the live mask (Track's padMute and padSolo) the voices last saw
+    int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
     // live notes through the mangles (Live.cpp)
     struct Out { int16_t n = 0; uint64_t on = 0; };

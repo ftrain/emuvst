@@ -16,12 +16,20 @@ E.newSceneId = newId;
 const remapScenes = (s, map, fill = -1) => {
   const ops = [];
   s.scenes.forEach((sc, k) => {
-    const out = []; sc.pats.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
-    for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = fill;
-    if (!O.equal(out, sc.pats)) ops.push(O.set(['scenes', k, 'pats'], out));
+    // (and the pads each drops on a drum track: a scene's padMute, 0 where a track has none)
+    [['pats', fill], ['padMute', 0]].forEach(([key, f]) => {
+      if (!sc[key]) return;
+      const out = []; sc[key].forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+      for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = f;
+      if (!O.equal(out, sc[key])) ops.push(O.set(['scenes', k, key], out));
+    });
   });
   return ops;
 };
+// the pads a drum track silences live: its padMute, and every pad a solo leaves out (bit n: pad n)
+E.livePads = tr => !tr || tr.mode !== 3 ? 0 : ((tr.padMute | 0) | (tr.padSolo ? ~tr.padSolo : 0)) & 255;
+// the pads a scene drops on track t
+E.scenePads = (sc, t) => sc && sc.padMute ? (sc.padMute[t] | 0) & 255 : 0;
 E.addTrack = (s, o = {}) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16)) return [];
   const i = s.tracks.length, tr = M().newTrack(i, Object.assign({ patch: M().patch({}) }, o));
@@ -40,7 +48,8 @@ E.duplicateTrack = (s, i) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16) || !s.tracks[i]) return [];
   const c = clone(s.tracks[i]); c.name = (c.name.slice(0, 7) + ' 2'); c.midiCh = Math.min(16, s.tracks.length + 1);
   // the copy plays what the original does in every scene
-  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }));
+  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }),
+    s.scenes.map((sc, k) => { if (!sc.padMute || sc.padMute.length <= i) return null; const v = sc.padMute.slice(); v.splice(i + 1, 0, sc.padMute[i] | 0); return O.set(['scenes', k, 'padMute'], v.slice(0, s.tracks.length + 1)); }).filter(Boolean));
 };
 E.moveTrack = (s, from, to) => {
   const n = s.tracks.length; if (from === to || from < 0 || to < 0 || from >= n || to >= n) return [];
@@ -120,7 +129,9 @@ E.sceneIndex = (s, id) => s.scenes.findIndex(x => x.id === id);
 E.isGhost = (s, k) => s.sections.findIndex(x => x.scene === s.sections[k].scene) < k;
 E.captureScene = (s, o = {}) => {
   const n = s.scenes.length;
-  return [O.insert(['scenes'], n, { id: newId(s), name: 'SCENE ' + (n + 1), color: o.color || 't' + (n % 8), pats: s.tracks.map(t => t.mute ? -1 : t.cur) })];
+  const sc = { id: newId(s), name: 'SCENE ' + (n + 1), color: o.color || 't' + (n % 8), pats: s.tracks.map(t => t.mute ? -1 : t.cur) };
+  const pads = s.tracks.map(E.livePads); if (pads.some(x => x)) sc.padMute = pads; // (the pads muted live, dropped in the scene)
+  return [O.insert(['scenes'], n, sc)];
 };
 E.deleteScene = (s, k) => {
   if (s.scenes.length <= 1) return [];
@@ -153,6 +164,15 @@ E.setCell = (s, k, t, p, alone) => {
   const sc = E.sceneOf(s, k); if (!sc) return [];
   if (!alone) { const i = E.sceneIndex(s, sc.id); return sc.pats[t] === p ? [] : [O.set(['scenes', i, 'pats', t], p)]; }
   const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' *') }); copy.pats[t] = p;
+  return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
+};
+// a pad of a drum track dropped (or played again) in a section: in its scene (the ghosts follow), or alone: a new
+// scene for that section only
+E.setCellPad = (s, k, t, pad, alone) => {
+  const sc = E.sceneOf(s, k); if (!sc || pad < 0 || pad > 7) return [];
+  const pm = (sc.padMute || []).slice(0, 16); while (pm.length <= t) pm.push(0); pm[t] = (pm[t] | 0) ^ (1 << pad);
+  if (!alone) return [O.set(['scenes', E.sceneIndex(s, sc.id), 'padMute'], pm)];
+  const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' *'), padMute: pm });
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
 E.songBars = s => s.sections.reduce((a, x) => a + x.bars * (x.repeat || 1), 0);

@@ -96,6 +96,14 @@ void Engine::swapIn() {
         if (tr.word != rt.songWord) { rt.word = tr.word; rt.songWord = tr.word; }
         rt.cur = std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1);
         if (rt.queued >= int(tr.patterns.size())) rt.queued = -1;
+        // a pad muted live (or left out by a solo) is cut now, as a choke cuts it: heard at once, as the track's mute
+        const int pm = livePadMask(tr);
+        if (pm & ~rt.padSeen)
+            for (int i = 0; i < 8 && i < numVoices; ++i) {
+                Voice& v = voices[size_t(t * numVoices + i)];
+                if (((pm & ~rt.padSeen) >> i) & 1 && v.on && v.pad == i) release(v, true);
+            }
+        rt.padSeen = pm;
     }
 }
 
@@ -136,8 +144,11 @@ uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? tr
 
 int Engine::noteOn(int t, int note, int vel, int flags) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
-    if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     const Track& tr = cur->song.tracks[size_t(t)];
+    // a pad muted live never triggers: it neither sounds nor chokes its group (a 909's mute; the sequence, the mangles
+    // and the SUBs go on as ever, Sequencer.cpp drops the scene's and the lanes' muted pads before they get here)
+    if (tr.mode == MODE_DRUMS && (livePadMask(tr) >> imod(note, 8)) & 1) return -1;
+    if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     Voice* vs = &voices[size_t(t * numVoices)];
     if (tr.mode == MODE_DRUMS) {
         const int vi = imod(note, 8);

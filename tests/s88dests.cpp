@@ -98,10 +98,11 @@ int main() {
     const auto& D = dests();
     // ---------------------------------------------------------------- every destination: a route and a lane move the sound
     {
-        int routed = 0, laned = 0;
+        int routed = 0, laned = 0, pads = 0;
         std::string deaf, deafLane;
         for (size_t i = 1; i < D.size(); ++i) {
             const DestDef& d = D[i];
+            if (d.field == F_T_PADMUTE) { ++pads; continue; } // (a drum pad's mute: a lane on a DRUMS track, tests/s88padmute.cpp)
             const auto none = render(songFor(d, "", ""));
             bool moved = false;
             for (int amt : { 60, -60 }) {
@@ -115,8 +116,9 @@ int main() {
         std::printf("     %zu destinations: %d moved by a route, %d by a lane\n", D.size() - 1, routed, laned);
         if (!deaf.empty()) std::printf("     not moved by a route:%s\n", deaf.c_str());
         if (!deafLane.empty()) std::printf("     not moved by a lane:%s\n", deafLane.c_str());
-        check(routed == int(D.size()) - 1, "every destination (M.DESTS) can be reached by a route and moves the sound");
-        check(laned == int(D.size()) - 1, "every destination can be reached by a lane and moves the sound");
+        check(routed == int(D.size()) - 1 - pads, "every destination (M.DESTS) can be reached by a route and moves the sound (the pads' mutes: by a lane)");
+        check(laned == int(D.size()) - 1 - pads, "every destination can be reached by a lane and moves the sound");
+        check(pads == 8, "PAD 1 MUTE .. PAD 8 MUTE: a destination a pad");
     }
     // ---------------------------------------------------------------- an older song's numbers are the names they always were
     {

@@ -281,6 +281,33 @@ module.exports = (H, assert) => {
     });
   };
 
+  T['lo-res: pads by touch: MUTE and SOLO on NOTES\'s pads, PLAY\'s PADS, a pad dropped in a SECTION; each one undo'] = async () => {
+    await lores(async () => {
+      const d = trackOfMode(3), tr = () => M.song.tracks[d], pm0 = tr().padMute | 0, ps0 = tr().padSolo | 0; V.selectTrack(d);
+      // NOTES: the tool MUTE, then a tap on a pad mutes it (dimmed); SOLO solos; HIT again plays it
+      tapId('lo.tab.notes'); view('notes', 'grid'); U.lo.dtool = 5; H.frames(1);
+      const pad = hit('lo.n.pad1'); assert(pad.h >= 26 && pad.w >= 26, 'a pad a finger wide'); assert.strictEqual(pad.cmd, 'pad.mute', 'with MUTE a tap mutes');
+      tapId('lo.n.pad1'); assert.strictEqual(tr().padMute, pm0 ^ 2, 'the snare muted'); assert(V.padOff(tr(), 1)); V.undo(); assert.strictEqual(tr().padMute | 0, pm0, 'one undo');
+      U.lo.dtool = 6; H.frames(1); tapId('lo.n.pad0'); assert.strictEqual(tr().padSolo, ps0 ^ 1, 'SOLO: the kick soloed'); V.undo();
+      U.lo.dtool = 0; H.frames(1); assert.strictEqual(hit('lo.n.pad0').cmd, 'drum.pad', 'HIT: a tap plays it');
+      // PLAY: the SET PADS (a drum track's): two rows of four, MUTE (the pad) and SOLO beside it
+      tapId('lo.tab.play'); view('play', 'bars'); U.lo.set = LO.SETS.findIndex(x => x[0] === 'PADS'); H.frames(1);
+      const pm = hit('lo.pm.4'), ps = hit('lo.ps.4'); assert(pm.h >= 26 && ps.w >= 26, 'finger sized');
+      tapId('lo.pm.4'); assert.strictEqual(tr().padMute, pm0 ^ 16, 'muted from PLAY'); tapId('lo.ps.2'); assert.strictEqual(tr().padSolo, ps0 ^ 4, 'soloed from PLAY'); V.undo(); V.undo();
+      assert.strictEqual(tr().padMute | 0, pm0); assert.strictEqual(tr().padSolo | 0, ps0);
+      V.selectTrack(trackOfMode(0)); H.frames(1); assert(!H.hit('lo.pm.0'), 'not on a POLY track: its first SET instead'); assert(!C.when('lo.set', { v: LO.SETS.length - 1 }), 'PADS is a drum track\'s'); V.selectTrack(d); U.lo.set = 0;
+      // ARRANGE, SECTION: under a drum track, its pads; a tap drops one from the section's scene
+      tapId('lo.tab.arrange'); U.arrange.at = 0; view('arrange', 'section'); H.frames(1);
+      const sc = () => window.S88Edits.sceneOf(M.song, 0), d0 = window.S88Edits.scenePads(sc(), d);
+      let b = null; for (let k = 0; k < 40 && !b; ++k) { b = K.hits.find(h => h.id === 'lo.ar.pad' + d + '.0' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!b) { U.lo.scr['lo.ar.sec'] = { y: k * 28, v: 0 }; H.frames(1); } }
+      // (and a 303's TIE by a finger: the touch walk's reach shifts with what is on the screen)
+      V.selectTrack(trackOfMode(1)); tapId('lo.tab.notes'); view('notes', 'steps'); U.lo.dtool = 0; H.frames(1); const ty = M.song.tracks[trackOfMode(1)]; const tl = JSON.stringify(ty.patterns[ty.cur].notes);
+      tapId('lo.n.fl0'); assert.notStrictEqual(JSON.stringify(M.song.tracks[trackOfMode(1)].patterns[ty.cur].notes), tl, 'TIE on a step'); V.undo(); V.selectTrack(d); tapId('lo.tab.arrange'); view('arrange', 'section'); H.frames(1);
+      b = null; for (let k = 0; k < 40 && !b; ++k) { b = K.hits.find(h => h.id === 'lo.ar.pad' + d + '.0' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!b) { U.lo.scr['lo.ar.sec'] = { y: k * 28, v: 0 }; H.frames(1); } }
+      assert(b, 'the drum track\'s pads in the section'); tap(...H.center(b)); assert.strictEqual(window.S88Edits.scenePads(sc(), d), d0 ^ 1, 'the kick dropped there'); V.undo(); assert.strictEqual(window.S88Edits.scenePads(sc(), d), d0);
+    });
+  };
+
   T['lo-res: MIX: a strip\'s bars; its inserts as sheets (remove, MOVE TO, COPY TO, a full strip says so); an effect\'s type; the master, SMART MIX and UNDO'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 0;
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });

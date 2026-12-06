@@ -67,6 +67,13 @@ C.defs('arrange', [
       K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (it loops)' : ''));
       return ops;
     } },
+  // a drum track's pads in a section: the scene drops one (no kick in the breakdown) without a new pattern
+  { id: 'cell.pad', label: 'A PAD IN A SECTION', icon: 'mute', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].mode === 3 && Number.isInteger(a.pad) && a.pad >= 0 && a.pad < 8,
+    on: (c, a) => !!((E.scenePads(E.sceneOf(c.s, a.k), a.t) >> a.pad) & 1),
+    tip: (c, a) => ((E.scenePads(E.sceneOf(c.s, a.k), a.t) >> a.pad) & 1 ? 'Play ' : 'Drop ') + V.padName(c.s.tracks[a.t], a.pad) + (a.alone ? ' in this section only' : ' in ' + sceneName(c.s, a.k) + ' (its ghosts too)'),
+    gen: (c, r) => { const x = secArgs(c, r), ds = c.s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0); return x && ds.length ? Object.assign(x, { t: ds[rnd(r, ds.length)], pad: rnd(r, 8), alone: r() < 0.2 }) : null; },
+    needs: c => c.s.tracks.some(t => t.mode === 3) ? null : ['track.add', { mode: 3 }],
+    run: (c, a) => E.setCellPad(c.s, a.k, a.t, a.pad, !!a.alone) },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'Choose the pattern this track plays in this section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
 ]);
 
@@ -183,17 +190,18 @@ function draw(r) {
       const pi = sc.pats[ti], xx = bx(starts[k]) + 1, ww = x.bars * (x.repeat || 1) * bw - 2;
       if (xx + ww < gx || xx > gx + gw || pi == null || pi < 0) return;
       const p = t.patterns[pi]; if (!p) return;
-      const ghost = E.isGhost(s, k);
+      const ghost = E.isGhost(s, k), drop = t.mode === 3 ? E.scenePads(sc, ti) : 0, dim = drop | E.livePads(t); // (a drum track's pads the scene drops, or silent live: dimmed)
       G.fill(xx, ty + 2, ww, rowH - 5, ghost ? col + 'd' : col); G.fill(xx, ty + 2, ww, 1, col + 'l'); G.frame(xx, ty + 2, ww, rowH - 5, 'black');
       if (p.notes.length && rowH >= 22) {
         const lo = Math.min(...p.notes.map(q => q.n)), hi = Math.max(...p.notes.map(q => q.n)), span = Math.max(1, hi - lo), steps = x.bars * 16;
-        for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, Math.min(q.l, steps - s0 - q.s) / steps * ww), 2, col + (ghost ? '' : 'd')); }
+        for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, Math.min(q.l, steps - s0 - q.s) / steps * ww), 2, (dim >> (q.n & 7)) & 1 ? 'g8' : col + (ghost ? '' : 'd')); }
       }
       const vx = Math.max(xx, gx), vw = Math.min(xx + ww, gx + gw) - vx;
-      // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right
-      const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16;
+      // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right; a scene that drops pads, the mute's
+      const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16, dropped = !!drop && vw > (subs ? 46 : 30) && rowH >= 16;
       if (subs) G.icon('sub', vx + vw - 15, ty + 3, 'ink');
-      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6 - (subs ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
+      if (dropped) G.icon('mute', vx + vw - 15 - (subs ? 16 : 0), ty + 3, ghost ? 'white' : 'ink');
+      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6 - (subs ? 16 : 0) - (dropped ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
     });
   });
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
@@ -221,9 +229,15 @@ function draw(r) {
     tip: 'Choose the pattern a track plays in a section. Option-click: this section only',
     click: (mx, my) => {
       const k = secAt(mx), ti = rowAt(my); if (k < 0) return;
-      const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })));
+      const tr = s.tracks[ti], alone = K.mouse.alt;
+      // the patterns; on a drum track, then its pads: one dropped here is greyed (a click drops it or plays it again; the menu stays)
+      const items = () => [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })),
+        tr.mode !== 3 ? [] : [{ sep: true, label: 'PADS' }].concat([0, 1, 2, 3, 4, 5, 6, 7].map(pad => { const off = (E.scenePads(E.sceneOf(M.song, k), ti) >> pad) & 1;
+          return { cmd: 'cell.pad', args: { k, t: ti, pad, alone }, label: V.padName(tr, pad), icon: off ? 'mute' : 'mDRUMS', col: off ? 'g7' : null, hint: off ? 'DROPPED' : '' }; })))
+        .map(it => it.sep ? it : Object.assign(C.itemOpts(it.cmd, it.args), it));
       C.exec('section.select', { k }); V.selectTrack(ti);
-      C.exec('menu.cell', { open: () => K.openMenu('song.cellmenu', mx, my + 4, 140, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), 1, 'cell.set') });
+      const open = () => { const list = items(); K.openMenu('song.cellmenu', mx, my + 4, 140, list, -1, i => { const it = list[i]; if (!it || !it.cmd) return; C.exec(it.cmd, it.args); if (it.cmd === 'cell.pad' && !it.args.alone) open(); }, 1, 'cell.set'); };
+      C.exec('menu.cell', { open });
     },
     wheel: (d, sh) => { if (K.mouse.meta) return C.exec('arrange.zoom', { d }); vwheel(d, sh); }, hwheel });
   void zwheel;
