@@ -172,9 +172,11 @@ function tabRow() {
   K.menuButton('t.files', 142, y, 24, bh, { cmd: 'menu.song', label: '', menuW: 190, items: () => V.songMenu() });
   // the tabs: the selected one is the page's own colour and runs down into it
   let x = CR.x - 4;
-  const room = CR.x + CR.w + 4 - x, need = V.pages.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / V.pages.length));
-  V.pages.forEach((p, i) => {
-    const w = need[i] + pad, on = U.page === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
+  // (a page without a tab, TABLE, is reached from what opens it; its parent's tab is lit while it shows)
+  const tabs = V.pages.filter(p => !p.parent), here = V.tabOn = (V.page(U.page) || {}).parent || U.page;
+  const room = CR.x + CR.w + 4 - x, need = tabs.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / tabs.length));
+  tabs.forEach((p, i) => {
+    const w = need[i] + pad, on = here === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
     if (on) {
       const col = V.headerCol || 'g2';
       G.fill(x, ty, w - 1, ROW2 + 4 - ty, col); G.fill(x, ty, w - 1, 1, 'white'); G.fill(x, ty, 1, ROW2 + 4 - ty, 'white'); G.fill(x + w - 2, ty, 1, ROW2 + 4 - ty, 'black');

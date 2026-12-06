@@ -266,7 +266,7 @@ function back(op, k, x, y, w, heard, tc) {
     case 'TABLE':
       K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'X', lw: 20, vw: 28, col: tc, tip: 'Position across the set (X)' })); row++;
       K.button('op' + k + '.morph', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, { cmd: 'op.morph', args: { k }, icon: 'bullseye', label: 'MORPH', col: 'opTABLE', ink: 'ink' });
-      K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, iconSize: 16, label: 'TABLE' }); row++;
+      K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, iconSize: 12, label: 'OPEN TABLE', font: 'small' }); row++;
       ratio(); uni(); panVel(); break;
     case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'How much distortion (the DCW)' })); row++; ratio(); uni(); panVel(); break;
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); panVel(); break;

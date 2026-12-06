@@ -1,49 +1,51 @@
 # STELLATE 88.app, headless (ctest s88native_pages): every page by the mouse, keys, undo and redo from the menu bar,
 # the qwerty piano, a floppy exported and opened again, a save into the disk box. Shots: s88native_<page>.png.
 expect-js window.STELLATE88_UI && S88.song
-click 216 45
+click 219 45
 expect-js S88V.U.page === 'arrange'
 js S88V.U.arrange.view = 0
 wait 100
 shot s88native_arrange.png
-click 304 45
+click 315 45
 expect-js S88V.U.page === 'chords'
 shot s88native_chords.png
-click 386 45
+click 403 45
 expect-js S88V.U.page === 'notes'
-click 464 45
+click 488 45
 expect-js S88V.U.page === 'sound'
 shot s88native_sound.png
-# TABLE opens for a sound with a wavetable operator: RIVER's PAD (on the ANALOG cube)
+# TABLE has no tab: it opens from a TABLE operator (RIVER's PAD, on the ANALOG cube); Esc goes back to SOUND
 js S88V.selectTrack(S88.song.tracks.findIndex((t, i) => S88V.tableOpOf(i) >= 0))
-click 542 45
+js S88C.exec('op.toTable', { k: S88V.tableOpOf(S88V.U.track) })
 expect-js S88V.U.page === 'table'
 wait 300
 shot s88native_table.png
-click 613 45
+key esc
+expect-js S88V.U.page === 'sound'
+click 566 45
 expect-js S88V.U.page === 'mod'
-click 687 45
+click 648 45
 expect-js S88V.U.page === 'sample'
 shot s88native_sample.png
-click 769 45
+click 736 45
 expect-js S88V.U.page === 'voice'
-click 840 45
+click 814 45
 expect-js S88V.U.page === 'mix'
 key space
 wait 1500
 shot s88native_mix.png
 # PERFORM: ARRANGE's other view (its switch in ARRANGE's header), playing
-click 216 45
+click 219 45
 js S88C.exec('arrange.view', { v: 1 })
 wait 1500
 expect-js S88V.U.page === 'arrange' && S88V.U.arrange.view === 1
 shot s88native_perform.png
 key space
 js S88V.U.arrange.view = 0
-pen 907 45
+pen 889 45
 expect-js S88V.U.page === 'band'
 shot s88native_band.png
-tap 982 45
+tap 970 45
 expect-js S88V.U.page === 'files'
 wait 300
 shot s88native_files.png

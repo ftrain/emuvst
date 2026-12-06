@@ -186,7 +186,7 @@ module.exports = (H, assert) => {
     for (const p of V.pages) {
       H.page(p.key);
       for (const id of ['t.play', 't.loop', 't.stop', 't.rec', 't.bpm']) { const h = H.hit(id); assert(h && h.y + h.h <= 31, p.key + ': ' + id + ' on the front panel'); }
-      const tab = H.hit('page.' + p.key); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab on the second row');
+      const tab = H.hit('page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
     }
     H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
     H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG');
@@ -499,14 +499,16 @@ module.exports = (H, assert) => {
       assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
   };
-  T['TABLE opens only for a sound with a wavetable operator; picking a track without one leaves TABLE for SOUND'] = async () => {
+  T['TABLE has no tab: it opens from a TABLE operator (SOUND\'s OPEN TABLE, a row\'s cube), SOUND lit as its parent, back with Esc; a track without one leaves it'] = async () => {
     const noTab = M.song.tracks.findIndex((t, i) => t.mode !== 3 && V.tableOpOf(i) < 0), withTab = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0);
-    V.selectTrack(noTab); H.page('notes');
-    const tab = H.hit('page.table'); assert(tab && !tab.click && /no wavetable operator/.test(tab.tip), 'the TABLE tab inert, and it says why: ' + (tab && tab.tip));
-    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run'); assert.strictEqual(U.page, 'notes');
-    C.exec('track.select', { t: withTab }); H.frames(1); assert(H.hit('page.table').click, 'a track with one: open'); U.op = 0;
-    H.clickId('page.table'); assert.strictEqual(U.page, 'table'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE', 'its first TABLE operator selected');
-    C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
+    V.selectTrack(noTab); H.page('notes'); assert(!H.hit('page.table'), 'no TABLE tab');
+    assert.strictEqual(C.exec('go.table'), false, 'go.table cannot run without a TABLE operator'); assert.strictEqual(U.page, 'notes');
+    C.exec('track.select', { t: withTab }); U.op = 0; H.page('sound'); const k = V.tableOpOf(withTab);
+    H.clickId('op' + k + '.edit'); assert.strictEqual(U.page, 'table', 'OPEN TABLE on the operator card'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE');
+    H.frames(1); const tab = K.hits.find(h => h.id === 'page.sound'); assert(tab, 'the tabs'); assert.strictEqual(V.tabOn, 'sound', 'SOUND lit as its parent');
+    H.key('Escape'); assert.strictEqual(U.page, 'sound', 'Esc: back to SOUND');
+    C.exec('go.table'); assert.strictEqual(U.page, 'table', 'go.table still works'); H.clickId('tb.back'); assert.strictEqual(U.page, 'sound', 'and its back button');
+    C.exec('go.table'); C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
   };
   T['the sound playing, seen: SAMPLE\'s playhead from the engine\'s playPos, its loop shaded, no hit region'] = async () => {
     H.page('sample'); const g = H.hit('sm.wave'); if (!U.sample.sel) { const it = K.hits.find(h => /^sm\.list\.\d/.test(h.id)); H.clickId(it.id); }
@@ -619,6 +621,18 @@ module.exports = (H, assert) => {
     C.exec('mod.modulate', { dst: 'OP A LEVEL', t }); H.page('mod'); const dp = K.hits.find(h => /^md\.dst\d/.test(h.id)); if (dp) { H.click(...H.center(dp)); check('route destination'); } V.undo();
     for (const p of VIEWS()) { H.page(p.key); check(p.key); }
     assert.deepStrictEqual(bad, [], 'off the screen or past their panel');
+  };
+  T['ARRANGE: NEW NOTES from a cell\'s menu: an empty pattern as long as the section, placed there, NOTES open on it in DRAW; one undo'] = async () => {
+    U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange');
+    const t = M.song.tracks.findIndex(x => x.mode === 0), k = 0, sec = M.song.sections[k], before = JSON.stringify(M.song);
+    const g = H.hit('song.grid'), bw = [8, 16, 32][U.arrange.zoom], row = H.hit('song.trk' + t);
+    H.wait(500); H.click(g.x + bw * 0.5, row.y + row.h / 2); assert(K.menu && K.menu.id === 'song.cellmenu', 'the cell menu');
+    assert(/NEW NOTES/.test(K.menu.opts[0].label), 'NEW NOTES first: ' + K.menu.opts[0].label);
+    const n0 = M.song.tracks[t].patterns.length; H.click(...H.center(K.hits.find(h => h.menuItem === 0)));
+    const tr = M.song.tracks[t], p = tr.patterns[n0]; assert(p && p.notes.length === 0, 'a new empty pattern');
+    assert.strictEqual(p.len, Math.min(64, sec.bars * 16), 'as long as the section'); assert.strictEqual(E.sceneOf(M.song, k).pats[t], n0, 'placed in the section');
+    assert.strictEqual(U.page, 'notes'); assert.strictEqual(U.track, t); assert.strictEqual(tr.cur, n0, 'NOTES on it'); assert.strictEqual(U.roll.tool, 0, 'in DRAW');
+    V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'one undo'); U.arrange.follow = 1;
   };
   return T;
 };
