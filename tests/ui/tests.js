@@ -474,11 +474,13 @@ module.exports = (H, assert) => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
     await V.bandBuild('ORGANUM'); H.frames(1);
     assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
-    assert(M.song.tracks.some(t => (t.lyric || '').length > 400), 'the long lyric is kept whole');
-    // and every page that shows a lyric shows it within its box, the singer's track selected (VOICE, SOUND's card)
-    const sung = M.song.tracks.findIndex(t => (t.lyric || '').length > 400); keys(sung);
+    // (the lyric is put onto the notes, a word an onset: spec 21.x)
+    const wordsOn = t => t.patterns.reduce((a, q) => a + q.notes.filter(n => n.w).length, 0);
+    assert(M.song.tracks.some(t => wordsOn(t) > 60), 'the long lyric is on the notes: ' + M.song.tracks.map(wordsOn));
+    // and every page that shows the words shows them within its box, the singer's track selected (VOICE, SOUND's card)
+    const sung = M.song.tracks.findIndex(t => wordsOn(t) > 60); keys(sung);
     for (const pg of ['voice', 'sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
-    C.exec('track.lyric', { value: 'supercalifragilisticexpialidocious '.repeat(3).trim() + ' ' + 'x'.repeat(60) }); H.page('voice'); K.lint.clear(); H.frames(2);
+    { const c = C.ctx(); C.exec('words.set', { idxs: c.pat.notes.map((_, i) => i), syl: ['supercalifragilisticexpi', 'x'.repeat(24), 'supercalifragilisticexpi'].map(w => ({ w })) }); } H.page('voice'); K.lint.clear(); H.frames(2);
     assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'VOICE: long words fit too');
     V.undo(); V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
   };

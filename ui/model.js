@@ -659,44 +659,7 @@ ph('_', null, null, null, 0, 0, 0, 90, 'P');
 M.PH = PH;
 M.VOWEL_CHART = ['IY', 'IH', 'EH', 'AE', 'AA', 'AO', 'UH', 'UW', 'AH', 'ER'];
 const VOWEL_ARC = ['IY', 'EH', 'AA', 'AO', 'UW'];
-const STOPS = { P: [900, 0], B: [900, 1], T: [4500, 0], D: [4500, 1], K: [2000, 0], G: [2000, 1] };
-function expand(code) {
-  if (STOPS[code]) { const [fn, voiced] = STOPS[code]; return [{ ...PH._, k: code, dur: 45 }, { k: code, f1: null, f2: null, f3: null, av: 0, an: 0.55, fn, dur: 14, kind: 'B' }, voiced ? { k: code, f1: null, f2: null, f3: null, av: 0.5, an: 0, fn: 0, dur: 20, kind: 'B' } : { k: code, f1: null, f2: null, f3: null, av: 0, an: 0.3, fn: -1, dur: 35, kind: 'B' }]; }
-  if (code === 'CH') return [...expand('T').slice(0, 2), { ...PH.SH, k: 'CH', dur: 70 }];
-  if (code === 'J') return [...expand('D').slice(0, 2), { ...PH.ZH, k: 'J', dur: 60 }];
-  const di = { AY: ['AA', 'IY'], EY: ['EH', 'IY'], AW: ['AA', 'UW'], OY: ['AO', 'IY'], OH: ['OW', 'UW'] }[code];
-  if (di) return [{ ...PH[di[0]], k: code }, { ...PH[di[1]], k: code, kind: 'G', dur: 85 }];
-  return PH[code] ? [{ ...PH[code] }] : [];
-}
-const DICT = { the: 'DH AX', a: 'AX', i: 'AY', you: 'Y UW', to: 'T UW', do: 'D UW', of: 'AX V', is: 'IH Z', was: 'W AA Z', one: 'W AH N', two: 'T UW',
-  hello: 'H EH L OH', world: 'W ER L D', love: 'L AH V', my: 'M AY', computer: 'K AX M P Y UW T ER', sound: 'S AW N D', music: 'M Y UW Z IH K',
-  multi: 'M AH L T IY', eighty: 'EY T IY', six: 'S IH K S', we: 'W IY', are: 'AA R', what: 'W AH T', your: 'Y AO R', heart: 'H AA R T', machine: 'M AX SH IY N',
-  says: 'S EH Z', said: 'S EH D', nineteen: 'N AY N T IY N', water: 'W AO T ER', there: 'DH EH R', their: 'DH EH R', here: 'H IY R', come: 'K AH M',
-  some: 'S AH M', voice: 'V OY S', night: 'N AY T', light: 'L AY T', eye: 'AY', eyes: 'AY Z', fire: 'F AY ER', rain: 'R EY N', and: 'AE N D', be: 'B IY',
-  me: 'M IY', he: 'H IY', she: 'SH IY', no: 'N OH', go: 'G OH', so: 'S OH', oh: 'OH', ah: 'AA', ooh: 'UW', la: 'L AA', dream: 'D R IY M', home: 'H OH M',
-  shadow: 'SH AE D OH', drum: 'D R AH M', drums: 'D R AH M Z', rhythm: 'R IH DH AX M', from: 'F R AH M', river: 'R IH V ER', listen: 'L IH S AX N' };
-function letters(w) {
-  const out = []; let i = 0;
-  const at = s => w.startsWith(s, i), vowel = c => 'aeiou'.includes(c);
-  const rules = [['tion', 'SH AX N'], ['igh', 'AY'], ['ch', 'CH'], ['sh', 'SH'], ['th', 'TH'], ['ph', 'F'], ['ng', 'NG'], ['ck', 'K'], ['qu', 'K W'], ['wh', 'W'],
-    ['ee', 'IY'], ['ea', 'IY'], ['oo', 'UW'], ['ou', 'AW'], ['ow', 'OH'], ['oi', 'OY'], ['oy', 'OY'], ['ai', 'EY'], ['ay', 'EY'], ['er', 'ER'], ['ir', 'ER'], ['ur', 'ER'], ['ar', 'AA R'], ['or', 'AO R']];
-  while (i < w.length) {
-    const c = w[i], n = w[i + 1] || '', magic = vowel(c) && n && !vowel(n) && w[i + 2] === 'e' && i + 3 === w.length;
-    const r = rules.find(([s]) => at(s));
-    if (r) { out.push(...r[1].split(' ')); i += r[0].length; continue; }
-    if (magic) { out.push({ a: 'EY', e: 'IY', i: 'AY', o: 'OH', u: 'UW' }[c], ...letters(n)); i += 3; continue; }
-    if (c === 'e' && i === w.length - 1 && i > 1) { ++i; continue; }
-    if (c === 'y') { out.push(i === 0 ? 'Y' : (w.length <= 3 ? 'AY' : 'IY')); ++i; continue; }
-    if (c === 'c') { out.push('eiy'.includes(n) ? 'S' : 'K'); ++i; continue; }
-    if (c === 'x') { out.push('K', 'S'); ++i; continue; }
-    const m = { a: 'AE', e: 'EH', i: 'IH', o: 'AA', u: 'AH', b: 'B', d: 'D', f: 'F', g: 'G', h: 'H', j: 'J', k: 'K', l: 'L', m: 'M', n: 'N', p: 'P', q: 'K', r: 'R', s: 'S', t: 'T', v: 'V', w: 'W', z: 'Z' }[c];
-    if (m && !(out.length && out[out.length - 1] === m && !vowel(c))) out.push(m);
-    ++i;
-  }
-  return out;
-}
-M.wordPhonemes = word => { const w = word.toLowerCase().replace(/[^a-z']/g, ''); if (!w) return []; return DICT[w] ? DICT[w].split(' ') : letters(w); };
-M.wordSegments = word => M.wordPhonemes(word).flatMap(expand);
+// (a word's sounds come from the engine: the CMU dictionary, the rules, Latin and kana; the screen asks it: V.words)
 M.lyricWords = s => (s || '').trim().split(/\s+/).filter(Boolean);
 
 // ======================================================================= song

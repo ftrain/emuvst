@@ -8,7 +8,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(S88_ENGINE_SOURCES
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
   src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
-  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
+  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp
@@ -271,6 +271,12 @@ add_test(NAME s88budget COMMAND s88budgettest WORKING_DIRECTORY ${CMAKE_BINARY_D
 add_executable(s88subseq tests/s88subseq.cpp)
 target_link_libraries(s88subseq PRIVATE s88_engine)
 add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The words (spec 21.x): the CMU dictionary, the NRL rules, syllables, melismas, Latin and kana, the stream's timing,
+# and the engine singing the syllables on the notes (a SUB's variants, a choir part by time, an ARP)
+add_executable(s88words tests/s88words.cpp)
+target_link_libraries(s88words PRIVATE s88_engine)
+add_test(NAME s88words COMMAND s88words WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # pad mute and solo on a DRUMS track: live, a scene's mask over loops, a lane, the choke, SMART MIX; songs without them as before
 add_executable(s88padmute tests/s88padmute.cpp)

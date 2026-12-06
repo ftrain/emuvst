@@ -871,5 +871,72 @@ module.exports = (H, assert) => {
       H.clickId('pf.mlatch');
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
   };
+
+  // ------------------------------------------------------------------ the words (spec 21.x)
+  T['words: the lyric on the notes; the WORDS lane (syllables, sounds, a consonant dragged), the song\'s own pronunciation, retyping, LYRIC, a SUB variant\'s words, a choir part; undo'] = async () => {
+    const W = V.W, t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(M.song);
+    assert(t >= 0, 'RIVER has its SINGER');
+    const tr = () => M.song.tracks[t], pat = () => V.pattern();
+    // an older song's lyric is on its notes now, a word an onset, in the order the song plays them
+    assert.strictEqual(tr().lyric, '', 'the lyric went onto the notes');
+    const sing = tr().patterns[0];
+    assert.deepStrictEqual(W.onsets(sing).slice(0, 4).map(g => sing.notes[g[0]].w), ['listen', 'to', 'the', 'rhythm'], 'listen to the rhythm');
+    V.selectTrack(t); C.exec('pattern.launch', { i: 0 }); H.page('notes');
+    H.clickId('lane.t-2'); assert.strictEqual(U.roll.lane, -2, 'the WORDS tab');
+    // the engine's answer: the dictionary's sounds, a syllable a note
+    const info = () => W.notes(t, tr().cur);
+    assert(await H.until(() => { H.frames(1); return info().some(x => x.src === 'D'); }), 'the engine says what each note sings');
+    const g0 = W.onsets(pat())[0][0];
+    assert.strictEqual(info()[g0].word, 'listen'); assert.strictEqual(info()[g0].wph, 'L IH1 S AH0 N', 'listen, from the dictionary');
+    H.frames(1); assert(H.hit('wl.syl' + g0) && H.hit('wl.lead' + g0), 'its syllable and the handle of its consonants');
+    // a consonant's edge dragged: earlier, as one step; a double click: back
+    const hl = H.hit('wl.lead' + g0), [hx, hy] = H.center(hl);
+    H.drag(hx, hy, hx - 30, hy); assert(pat().notes[g0].cl > (info()[g0].onset || 0), 'the L comes earlier: ' + pat().notes[g0].cl);
+    V.undo(); assert.strictEqual(pat().notes[g0].cl, undefined, 'undo: as it comes');
+    // a syllable picked: its word, its sounds, where from; the song's own way to say a word, and back
+    H.clickId('wl.syl' + g0); assert.strictEqual(U.words.pick, g0, 'picked'); H.frames(1);
+    assert(H.texts.some(x => /FROM THE DICTIONARY/.test(x.s)), 'it says where its sounds came from');
+    C.exec('words.pron', { word: 'listen', value: 'L IY1 S AH0 N' }); assert.strictEqual(M.song.pron.listen, 'L IY1 S AH0 N', "the song's own");
+    assert(await H.until(() => info()[g0].src === 'S'), 'and the note sings it: ' + info()[g0].ph);
+    assert.strictEqual(info()[g0].ph, 'L IY1 S AH0 N', 'the whole word on its note');
+    C.exec('words.unpron', { word: 'listen' }); assert.strictEqual(M.song.pron, undefined, 'back to the dictionary');
+    // an unknown word: guessed from its letters, marked
+    C.exec('note.word', { i: g0, value: 'glorbix' });
+    assert(await H.until(() => info()[g0].unknown === true), 'a word the dictionary lacks is marked');
+    assert.strictEqual(info()[g0].src, 'R');
+    // retyped as sounds in slashes
+    C.exec('note.word', { i: g0, value: '/HH AY1/' }); assert.strictEqual(pat().notes[g0].ph, 'HH AY1'); assert.strictEqual(pat().notes[g0].w, undefined);
+    assert(await H.until(() => info()[g0].ph === 'HH AY1' && info()[g0].src === 'N'), 'its own sounds');
+    // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), Enter writes them as one step
+    const groups = W.onsets(pat()).slice(0, 5), idxs = groups.flat();
+    C.exec('sel.set', { idxs }); C.exec('words.open'); assert(K.dialog && /LYRIC/.test(K.dialog.title), 'the pop-up');
+    assert(K.edit && K.edit.value.length > 0, 'it opens on the words the notes have: ' + (K.edit && K.edit.value));
+    H.key('a', { metaKey: true }); H.type('hal-le-lu-jah glorb'); // (Cmd+A, then typing: the typing takes the place of all of it)
+    assert.strictEqual(K.edit.value, 'hal-le-lu-jah glorb', 'Cmd+A then typing replaces the text');
+    assert(await H.until(() => { H.frames(1); return /5 OF 5 NOTES/.test(K.dialog.title); }), 'five syllables on five notes: ' + K.dialog.title);
+    await H.tick(4); H.frames(1); assert(H.texts.some(x => /^glorb/.test(x.s) && /\?$/.test(x.s)) || H.texts.some(x => /GUESSED/.test(x.s)), 'glorb is marked: ' + H.texts.map(x => x.s).filter(s => /hal|glorb|GUESS|lu/i.test(s)).join(' '));
+    const steps0 = Doc.history ? Doc.history.length : 0; void steps0;
+    H.key('Enter'); assert(await H.until(() => pat().notes[groups[0][0]].w === 'hal-'), 'written');
+    assert.deepStrictEqual(groups.map(g => pat().notes[g[0]].w), ['hal-', 'le-', 'lu-', 'jah', 'glorb'], 'one a note');
+    assert(await H.until(() => info()[groups[0][0]].word === 'hallelujah'), 'one word over four notes');
+    V.undo(); assert.strictEqual(pat().notes[groups[0][0]].w, undefined, 'one undo takes the lyric away (the sounds typed before are back)');
+    // a SUB of the whole line, its variant duplicated and retyped: the words change, the notes do not
+    C.exec('sub.add', { s: 0, len: pat().len, lo: 0, hi: 127 }); C.exec('sub.dupVar', { k: 0 });
+    const notesOf = () => json(pat().notes.map(n => [n.s, n.n, n.l]));
+    const before = notesOf(), shown = () => pat().subs[0].sel;
+    assert.strictEqual(shown(), 1, 'variant B shown');
+    C.exec('note.word', { i: g0, value: 'verse' }); assert.strictEqual(notesOf(), before, 'the same notes');
+    C.exec('sub.show', { k: 0, v: 0 }); assert.notStrictEqual(W.text(pat().notes[W.onsets(pat())[0][0]]), 'verse', 'A keeps its words');
+    C.exec('sub.show', { k: 0, v: 1 }); assert.strictEqual(pat().notes[W.onsets(pat())[0][0]].w, 'verse', 'B has its own');
+    // a choir part: the CHOIR sings the SINGER's words by time
+    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('track.wordsFrom', { value: t });
+    assert.strictEqual(M.song.tracks[ch].wordsFrom, t);
+    assert(await H.until(() => { const r = W.notes(ch, M.song.tracks[ch].cur); return r.length && r.every(x => x.from === t); }), 'its notes take the SINGER\'s syllables');
+    U.roll.lane = -2; H.page('notes'); H.frames(2); assert.strictEqual(H.hit('wl.from').get(), t + 1, 'NOTES says so (SAME WORDS AS)');
+    // back to the start, step by step
+    while (json(M.song) !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(M.song), start, 'undo all the way');
+    U.roll.lane = -1; U.words.pick = -1; V.selectTrack(0); H.page('notes');
+  };
   return T;
 };

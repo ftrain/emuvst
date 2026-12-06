@@ -2003,6 +2003,136 @@ TRANCE GATE's bass in tools/make_songs.js. BOSSA and CHANT + BEAT have no four-o
 and are left as they are.
 
 
+## 21. The singing voice (2026-12-06)
+
+(The synthesis, branch s88-sing, writes the rest of this section. 21.x is the words side, branch s88-words; the two meet
+at the phoneme stream, `src/stellate88/PhonemeStream.h`.)
+
+### 21.x Words
+
+Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
+a track's lyric string is no longer the source.
+
+**On a note** (song JSON: `note.w`, `note.ph`, `note.cl`):
+
+| `w` | sings |
+|---|---|
+| `love` | a whole word (all its syllables on this note: "fire" is F AY1 ER0 on one note) |
+| `hal-` | a syllable whose word goes on in the next sung note: `hal-` `le-` `lu-` `jah` is one word, looked up as *hallelujah* |
+| `-` | a melisma: the vowel before carried on (legato, a new pitch, no new onset) |
+| `_` | a breath: the singer rests on this note (a legato line is let go) |
+| nothing | as `-` (the first such note of a line sings *ah*) |
+
+`ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
+before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
+syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
+notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
+once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
+
+**Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
+word an onset, from `track.word`, the patterns in the order the song first plays them: the sections, then the rest).
+The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
+clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
+old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
+a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+syllables in turn, or a lyric with no notes to go on, or *ah*.
+
+**Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
+- *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
+  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
+  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
+  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
+  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
+  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
+  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
+  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
+  song says otherwise.
+- *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
+  rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
+  -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Such a word is marked *unknown* on the screen.
+- *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
+  h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
+  from a short lexicon, else the penult when it is heavy, else the antepenult.
+- *Japanese:* kana (hiragana, katakana, the small ya yu yo, the long mark, the small tsu) or romaji, a **mora a
+  syllable**: a long vowel is its own mora (a melisma), the moraic n its own (M before p b m, NG before k g), a doubled
+  consonant closes the mora before. R is tapped.
+
+**Syllables** by the **maximal onset** within English phonotactics (the onsets English allows: one consonant but NG;
+a stop or F with R or L; S with a stop, a nasal, L or W; S P R, S T R, S K R, S P L, S K W; a consonant with Y only
+before UW, UH or ER). A word's syllables spread over its notes, one a note; more syllables than notes: the last note
+sings the rest; more notes than syllables: the extra notes carry the vowel on. Typed text is split into a syllable a
+note the same way, the letters cut where the sounds are (`lis- ten`, `hal- le- lu- jah`, `lit- tle`); a hyphen typed
+inside a word forces the break.
+
+**Stress into music.** A stressed syllable's leading consonants are sung 15% longer and 25% stronger (an unstressed
+one's 15% shorter and 20% softer), and its vowel lands on the beat: the sequencer starts the note early by its
+consonants' length (at most 200 ms on a stressed syllable, 150 otherwise, a step at most), or by the note's own `cl`
+(its consonants stretched or squeezed to fit). The stream carries the stress on every event, so the synthesis can
+brighten it. A melisma takes the closing consonants of the syllable before it (they close the last note of the vowel).
+
+**The stream** (`PhonemeStream.h`, s88-sing's, adopted as it is): a note's events (`NotePhonemes`): the phoneme
+(ARPAbet, plus DX, RR, E, O, AX, Q, SIL), its stress, PE_SYLLABLE, PE_WORD, PE_WORD_END, PE_NUCLEUS (the sound the note
+holds, one a note), PE_MELISMA, PE_PHRASE (the first after a breath), its start in ms from the beat (onset consonants
+negative) and its length. The words side builds it from the notes when the song is read (`Word::stream`), and until the
+new synthesis lands also today's Klatt targets (`Word::segs`, Phonemes.cpp). WORDS keeps richer events of its own
+(`SungEvent`: onset, coda, the note) and `timeStream` places a line in time (the vowel exactly on the beat, the held
+vowel to the note's end less its closing consonants). Generated notes carry their source's syllable: a ratchet's
+repeats carry the vowel on, a mangle that rewrites a note keeps its syllable, an ARP's first note after its chord
+changes sings the chord's syllable and the rest carry the vowel on, a generator's notes carry the vowel on. A SUB's
+variants each carry their own words: a variant duplicated and retyped is a words-only variation, verse 1, 2 and 3 on
+the loops of one pattern.
+
+**The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
+opens from SOUND). VOICE keeps no lyric panel.
+- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
+  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
+  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
+  Text can be pasted.
+- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
+  syllable or its sounds (`note.word`).
+- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
+  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
+  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
+  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
+  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
+  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
+  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
+- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
+  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
+  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
+  tap on a note types it; EDIT has LYRIC for the selection.
+- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
+  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
+  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
+  `track.lyric` is gone.
+
+![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
+![LYRIC typing on nine notes](words/words-lyric.png)
+![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
+![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
+![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+
+**The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
+Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
+variants (the same notes, verses 1 to 3), the alto, tenor and bass singing the soprano's words, the organ's own SUB
+silent in the first verse.
+
+**Proof.** `s88words` (ctest): the dictionary (its size, words with several pronunciations, the song's own, its first
+and last entries), the NRL rules and the stress guess on words it lacks, the maximal onset on tricky words, the letters
+split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
+kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
+VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
+(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
+syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
+selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+WebAssembly build). Shots: tools/words_shots.s88 on the native app.
+
+**Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a
+word that runs over the end of a pattern; timing a note's phonemes beyond its consonants' lead (the stream has room).
+
 ## 22. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)
 
 Paul agreed: the ISD-88 had no limits (up to sixteen tracks, each with 8 voices of 4 operators of 9 kinds, 183

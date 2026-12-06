@@ -2218,6 +2218,8 @@ B.moreLike = (song0, o) => {
   song.mix = Object.assign({}, song.mix || {}, a >= 0.5 ? clone(T.R.mix || {}) : {});
   song.band = Object.assign({}, song.band || {}, { moreLike: info });
   if (!song.band.genre) song.band.genre = src.name;
+  // (MORE LIKE again and again can stretch a note past what a song holds, 256 steps: the kernel refused the song)
+  for (const tr of song.tracks || []) for (const q of tr.patterns || []) for (const n of q.notes || []) if (n.l > 256) n.l = 256;
   B.fitBudget(song);
   if (typeof B.smartMix === 'function') B.smartMix(song);
   return song;

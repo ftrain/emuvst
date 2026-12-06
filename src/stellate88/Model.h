@@ -3,8 +3,10 @@
 #pragma once
 #include "Eq.h"
 #include "Json.h"
+#include "Words.h" // (the words side: PhonemeStream.h, the stream to VOICE)
 #include "Tables.h"
 #include <array>
+#include <map>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -149,7 +151,9 @@ struct Patch {
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
 };
 
-struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
+// g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
+// before the beat its consonants start (-1: as long as they are)
+struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; };
 
 // speech (Phonemes.cpp): a segment is one Klatt target. kind: V vowel, G the glide of a diphthong, S semivowel,
 // N nasal, F fricative, C stop closure, B burst, A aspiration, P pause
@@ -166,11 +170,18 @@ struct Seg {
 };
 std::vector<std::string> wordPhonemes(const std::string& word);
 std::vector<Seg> wordSegments(const std::string& word);
+std::vector<Seg> eventSegs(const std::vector<SungEvent>& ev); // a note's phoneme events as Klatt targets (today's synthesis)
 std::vector<std::string> lyricWords(const std::string& s);
 bool phoneme(const std::string& k, Seg& out);
 extern const char* const VOWEL_ARC[5];
 
-struct Word { std::string word; std::vector<Seg> segs; };
+// what a note sings (Words.h): its syllable's events, and the targets today's synthesis sings them with; kind 0 sings,
+// 1 a melisma (the vowel before carried on), 2 a breath (the singer rests)
+struct Word {
+    std::string word; std::vector<Seg> segs; int kind = 0; float onsetMs = 0; int stress = 0; std::vector<SungEvent> ev;
+    std::string whole, wholePh; char src = 'R'; bool unknown = false; // (for the screen: the word it is part of, where its sound came from)
+    NotePhonemes stream; // what VOICE reads (PhonemeStream.h)
+};
 
 // A chord: its root and tones as pitch classes (0..11, C = 0), the bass (the root unless a slash chord), and the key
 // it is in, as semitones over the song's (a lifted sequence, or a chord's own transpose `tr`)
@@ -215,14 +226,19 @@ int laneValue(const LaneDef& l, int local, int pass, int len);
 // notes change as the pattern loops. Its variants play in order, each for rep loops, then round again (counted from the
 // pattern's launch). The shown variant (sel) is the pattern's own notes inside the rectangle; the others keep theirs
 // (read here into the pattern's steps and rows; stored from the rectangle's corner).
-struct SubVar { int rep = 1; std::vector<NoteEv> notes; };
+struct SubVar { int rep = 1; std::vector<NoteEv> notes; std::vector<std::string> w, ph; }; // w, ph: each note's syllable, phonemes
 struct Sub {
     int s = 0, len = 1, lo = 0, hi = 127, sel = 0, total = 1; // total: the chain's loops (the reps added up)
     std::vector<SubVar> vars;
     bool inside(const NoteEv& e) const { return e.s >= s && e.s < s + len && e.n >= lo && e.n <= hi; }
     int variantAt(int pass) const; // the variant playing on a pass of the pattern
 };
-struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; std::vector<Sub> subs; };
+struct Pattern {
+    std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; std::vector<Sub> subs;
+    std::vector<std::string> w, ph; // each note's syllable and its own phonemes (note.w, note.ph: Words.h)
+    std::vector<int16_t> sung;      // its syllables (Track::words) in the order they are sung: live notes sing them in turn
+    bool sings = false;             // one of them is a word (not all melismas)
+};
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
@@ -238,7 +254,10 @@ struct Track {
     Patch patch;
     std::vector<Patch> kit; // 8 pads in DRUMS mode
     std::string lyric;
-    std::vector<Word> words;  // the lyric, prepared for the audio thread
+    std::vector<Word> words;  // what its notes sing (NoteEv::u), prepared for the audio thread
+    int lang = 0;             // the words' language (Words.h: LANG_EN, LANG_LA, LANG_JA)
+    int wordsFrom = -1;       // sings another track's words, by time (a choir's other parts); -1: its own
+    std::vector<int16_t> lyricSung; // the lyric's words (or ah), a word a note: what live notes sing when the pattern has no words
     std::vector<Seg> allSegs; // the whole lyric, for SAY
     int word = 0;
     float level = 80, pan = 0;
@@ -342,6 +361,7 @@ struct Song {
     int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
     MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
+    std::map<std::string, std::string> pron; // the song's own pronunciations: a word to ARPAbet (song.pron)
 };
 
 // Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.
