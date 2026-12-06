@@ -177,6 +177,7 @@ function roll(r) {
       if (subT) { // SUB: a drag boxes steps and rows into a new SUB; a tap inside one chooses it
         const sA = Math.min(a.s, b.s), sB = Math.max(a.s, b.s), nA = Math.min(rows[a.i], rows[b.i]), nB = Math.max(rows[a.i], rows[b.i]), k = (pat.subs || []).findIndex(u => a.s >= u.s && a.s < u.s + u.len && n >= u.lo && n <= u.hi);
         if (!d.moved) { if (k >= 0) C.exec('sub.pick', { k }); return; }
+        if (k >= 0) { const u = pat.subs[k], to = window.S88Edits.subReach(pat, k, { s: u.s + b.s - a.s, lo: u.lo + rows[b.i] - n }, 127, true); C.exec('sub.move', { k, s: to.s, lo: to.lo }); return; } // (a drag from inside one moves it)
         C.exec('sub.add', { s: sA, len: sB - sA + 1, lo: nA, hi: nB }); return;
       }
       if (sel) {
@@ -246,8 +247,17 @@ function subs(r) {
     rows.push({ head: 'SUB ' + (k + 1) + ', STEPS ' + (u.s + 1) + ' TO ' + (u.s + u.len) });
     for (let i = 0; i < u.vars.length; i += 4) rows.push({ row: u.vars.slice(i, i + 4).map((v, j) => B('sub.show', { k, v: i + j }, String.fromCharCode(65 + i + j) + ' ' + v.rep + 'X' + (pv === i + j ? ' ON' : ''), null, { on: sel === i + j, col: 'select' })).concat(Array(Math.max(0, 4 - (u.vars.length - i))).fill({ draw() {} })) });
     rows.push({ row: [B('sub.addVar', { k }, 'NEW', 'plus'), B('sub.dupVar', { k }, 'DUPLICATE', 'dup'), B('sub.delVar', A, '', 'trash'), B('sub.moveVar', { k, v: sel, to: sel - 1 }, '', 'left'), B('sub.moveVar', { k, v: sel, to: sel + 1 }, '', 'right')] });
-    rows.push({ h: 30, row: [{ draw: (xx, y, ww, h) => LO.num('lo.n.rep', xx, y, ww, h, { cmd: 'sub.rep', get: () => ((list[k] || {}).vars || [])[sel] ? list[k].vars[sel].rep : 1, set: v => C.exec('sub.rep', Object.assign({ value: v }, A)), min: 1, max: 16, step: 1, def: 1, fmt: v => v + ' TIMES', tip: 'How many times ' + String.fromCharCode(65 + sel) + ' plays before the next', label: 'REPEATS' }) },
+    rows.push({ h: 30, row: [{ draw: (xx, y, ww, h) => LO.num('lo.n.rep', xx, y, ww, h, { cmd: 'sub.rep', get: () => ((list[k] || {}).vars || [])[sel] ? list[k].vars[sel].rep : 1, set: v => C.exec('sub.rep', Object.assign({ value: v }, A)), min: 1, max: 16, step: 1, def: 1, fmt: v => v + (v > 1 ? ' TIMES' : ' TIME'), tip: 'How many times ' + String.fromCharCode(65 + sel) + ' plays before the next', label: 'REPEATS' }) },
       B('sub.dissolve', { k }, 'PLAIN NOTES', 'init')] });
+    // its box: each edge a step or a row at a time, or the whole box (a button that would overlap or leave the pattern is off)
+    const R = { k, s: u.s, len: u.len, lo: u.lo, hi: u.hi }, X = o => Object.assign({}, R, o), sc = rowsOf(pat);
+    const row = (n, d) => { if (drum) return n + d; const m = d > 0 ? sc.find(x => x > n) : sc.filter(x => x < n).pop(); return m != null ? m : n + d; }; // (the next of the scale's rows)
+    const up = drum ? -1 : 1; // (up the screen: a higher note, or the pad above)
+    rows.push({ head: drum ? 'ITS BOX: PADS ' + (u.lo + 1) + ' TO ' + (u.hi + 1) : 'ITS BOX: ' + M.noteName(u.lo) + ' TO ' + M.noteName(u.hi) });
+    rows.push({ row: [B('sub.resize', X({ s: u.s - 1, len: u.len + 1 }), 'START', 'left'), B('sub.resize', X({ s: u.s + 1, len: u.len - 1 }), 'START', 'right'), B('sub.resize', X({ len: u.len - 1 }), 'END', 'left'), B('sub.resize', X({ len: u.len + 1 }), 'END', 'right')] });
+    const tf = drum ? 'lo' : 'hi', bf = drum ? 'hi' : 'lo';
+    rows.push({ row: [B('sub.resize', X({ [tf]: row(u[tf], up) }), 'TOP', 'up'), B('sub.resize', X({ [tf]: row(u[tf], -up) }), 'TOP', 'down'), B('sub.resize', X({ [bf]: row(u[bf], up) }), 'BOTTOM', 'up'), B('sub.resize', X({ [bf]: row(u[bf], -up) }), 'BOTTOM', 'down')] });
+    rows.push({ row: [B('sub.move', { k, s: u.s - 1, lo: u.lo }, 'MOVE', 'left'), B('sub.move', { k, s: u.s + 1, lo: u.lo }, 'MOVE', 'right'), B('sub.move', { k, s: u.s, lo: row(u.lo, up) }, 'MOVE', 'up'), B('sub.move', { k, s: u.s, lo: row(u.lo, -up) }, 'MOVE', 'down')] });
   }
   LO.form('lo.n.sb', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, rows);
 }
