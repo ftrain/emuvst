@@ -2052,3 +2052,54 @@ recorded pad 5. Sequenced notes and songs are untouched (s88golden unchanged).
 Songs without pad mutes read and play exactly as before (the keys are optional; `s88golden` unchanged).
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
+
+## 24. Text fields: one editor (2026-12-06, branch s88-text)
+
+Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
+and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
+
+Every field is one editor: `ui/os/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
+typing, what a field takes) drawn by the kit's `K.textBox`, which `K.textField` (one line) and `K.textArea` (lines,
+wrapped at the width, at a space where it can, a scroll bar when they overflow) both are. The API is the old one;
+`K.textArea(id, x, y, w, h, o)` takes the same options (`o.lineH` for its pitch). The VOICE lyric is a two-line area
+(HI-RES and LO-RES); the words' LYRIC pop-up uses `K.textArea`.
+
+- **Mouse.** A click puts the caret at the character clicked (the fonts' own advances: the pixel fonts have no kerning,
+  so a width is its characters'); a drag selects, a shift-click extends, a double-click takes a word, a triple-click the
+  line (a field: all of it). A drag held past the edge of a field that overflows scrolls it, the selection following.
+- **Keys** (a Mac's): the arrows (shift extends); option a word (option-delete deletes one); cmd-left and cmd-right the
+  line's ends, cmd-up and cmd-down the text's; Home, End, Page Up and Down; cmd-A; delete and forward delete (cmd: to
+  the line's start or end); typing or a delete replaces the selection; Return a new line in an area (cmd-Return keeps
+  it), OK in a field; Escape cancels; Tab and shift-Tab go to the next field drawn, all of it selected.
+- **Clipboard.** Cmd-C, X, V through `K.clip`, the machine's own copy and the system's (`K.clip.sys`): a browser's
+  `navigator.clipboard` for a copy (within the key's gesture) and the textarea's paste event for cmd-V (no permission
+  asked); the plugin's `juce::SystemClipboard` (`clipboardSet`, `clipboardGet` over the bridge); the native machine's
+  SDL clipboard. A paste is cleaned: line breaks a space in a field, tabs spaces, accents composed, capitals in a
+  field of capitals, and every character the VDP-88's character ROM lacks dropped (the three fonts' codepoints,
+  `S88Text.drawable`).
+- **Undo in the field.** Cmd-Z and shift-cmd-Z undo the typing while the field is open, a word at a time (a paste, a
+  cut, a run of deletes each a step). What is kept at OK or a click away is one undo step of the song, as before.
+- **Shown.** The selection a block with its letters white; the caret blinks, steady for a moment after a key; a field
+  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with a Windows 3.1 bar.
+- **Focus.** An open field keeps every key: no command runs (the space bar is a space, a letter a letter, cmd-S
+  nothing). A click outside keeps it. The plugin's editor takes the keyboard's focus while a field is open
+  (`keyFocus`: the plugin's window made key, then the editor and the web view given the focus afresh, so JUCE makes
+  the WKWebView the first responder), as hosts keep keys for their own shortcuts.
+- **Input methods.** A browser types through a hidden textarea that has the keyboard while a field is open (its input
+  and composition events: option-E then E is é, a dead key, kana); the canvas draws the field. The native machine turns
+  on SDL's text input while a field is open (`SDL_EVENT_TEXT_INPUT` through the IO-88 as a Text event; host.js drops
+  the key events that typed it). The Mac menu bar's Edit has Undo, Redo, Cut, Copy, Paste and Select All: the field's
+  while one is open, else the keys they stand for.
+- **LO-RES.** The keyboard gains a row: the caret left and right, SELECT ALL, CUT, COPY, PASTE; its own field is the same
+  editor at Silkscreen 16 (a tap puts the caret at the letter, a drag selects). A tap on a page's field opens the
+  keyboard with the caret at the end; a long press puts it under the finger. Every key is still finger-sized (26 px).
+
+What a host cannot do: a browser asks before `navigator.clipboard.readText` (LO-RES's PASTE, the plugin aside), and
+says no outside a secure page: the paste is then the machine's own copy; cmd-V from the keyboard never asks. A DAW
+whose Edit menu takes cmd-C, X, V before the plugin's view sees them keeps those keys (not testable here: no host in
+the tests); the rest of the editing is the field's. SDL shows no inline composition (an input method's candidate
+window, then its text).
+
+Tests: `tests/ui/text.js` (the model; the lyric area by mouse and keys with a stubbed clipboard; a field's scrolling,
+a drag past its edge, Tab; input-method text; LO-RES by a finger), `tests/native/text.s88` (ctest `s88native_text`: the
+lyric area typed into through the IO-88, its clipboard, an accent as SDL's text input sends it, Undo from the menu bar).

@@ -153,6 +153,11 @@ const platform = {
     deletePreset: (kind, name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
     exportFile(name, b64, mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
     importFile: exts => pickFile(exts),
+    // the clipboard and the keyboard (the screen uses navigator.clipboard and its own textarea in a browser: these
+    // answer the same calls the plugin's do)
+    clipboardSet: s => navigator.clipboard ? navigator.clipboard.writeText(String(s)).then(() => true, () => false) : false,
+    clipboardGet: () => navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(() => null) : null,
+    keyFocus: () => true,
 };
 // </platform>
 

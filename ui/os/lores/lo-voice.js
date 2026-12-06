@@ -12,7 +12,7 @@ function words(r, p) {
   const notes = V.pattern().notes.slice().sort((a, q) => a.s - q.s || q.n - a.n).filter((n, i, a) => !i || n.s !== a[i - 1].s);
   const now = (M.speechNow && M.speechNow.word || '').toLowerCase();
   const rows = [
-    { row: [{ draw: (x, y, w, h) => K.textField('lo.vc.lyric', x, y, w, h, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, font: 'small', title: 'THE WORDS ' + tr.name + ' SINGS', placeholder: 'TYPE THE WORDS' })), w: '3fr' },
+    { row: [{ draw: (x, y, w, h) => K.textArea('lo.vc.lyric', x, y, w, h, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, font: 'small', title: 'THE WORDS ' + tr.name + ' SINGS', placeholder: 'TYPE THE WORDS' })), w: '3fr' },
       { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] },
     { head: tr.name + ' SINGS A WORD A NOTE' },
   ];

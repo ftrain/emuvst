@@ -42,10 +42,10 @@ function draw(r) {
     return { w, ph, sung, ww: Math.min(c.w - 24, Math.max(G.tw(w, 'ui'), G.tw(ph, 'small'), G.tw(sung, 'small')) + 18) }; }); // (a card no wider than the row: a long word cut to fit)
   const iw = c.w - 24; let rowsN = 1, xx = 0; for (const cd of cards) { if (xx + cd.ww > iw) { rowsN++; xx = 0; } xx += cd.ww + 6; }
   rowsN = Math.min(3, Math.max(1, words.length ? rowsN : 1));
-  const lh = 18 + 6 + 26 + 6 + (words.length ? rowsN * 52 : 0) + 4;
+  const lh = 18 + 6 + 33 + 6 + (words.length ? rowsN * 52 : 0) + 4;
   const lr = K.panel(c.x + 6, c.y, c.w - 12, lh, 'LYRIC · ' + tr.name, { col: 'g3', icon: 'pVoice' });
-  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, placeholder: 'Type the words it sings' })); // (a long lyric shows cut; it is kept whole, up to the schema's 2000)
-  let x = lr.x, y = lr.y + 32;
+  K.textArea('vc.lyric', lr.x, lr.y, lr.w, 31, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, placeholder: 'Type the words it sings' })); // (two lines, wrapped, a scroll bar past them: up to the schema's 2000)
+  let x = lr.x, y = lr.y + 39;
   cards.forEach((cd, i) => {
     if (x + cd.ww > lr.x + lr.w) { x = lr.x; y += 52; } if (y + 46 > lr.y + lr.h + 4) return;
     const on = now && now === cd.w.toLowerCase();

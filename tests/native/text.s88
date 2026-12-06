@@ -1,0 +1,40 @@
+# STELLATE 88.app, headless (ctest s88native_text): the VOICE page's lyric area, typed into through the IO-88: a click
+# at a character, keys, option and shift with the arrows, the clipboard (a headless run: the machine's own copy), text
+# from the input method (an accent, as SDL's text input sends it), the menu bar's Undo in the field, no command while
+# it is open, and one undo step of the song when it is kept.
+page voice
+js S88V.selectTrack(S88.song.tracks.findIndex(t => t.mode !== 3))
+js S88C.exec('track.lyric', { value: 'hello world' })
+wait 100
+expect-js (() => { const h = S88K.hits.find(h => h.id === 'vc.lyric'); return h && h.multi && h.x === 186 && h.y === 118; })()
+# the area starts 5 px in: "hel" is 21 px of Departure Mono 11
+click 213 127
+expect-js S88K.edit && S88K.edit.id === 'vc.lyric' && S88K.edit.caret === 3
+type XY
+expect-js S88K.edit.value === 'helXYlo world'
+key cmd+z
+expect-js S88K.edit.value === 'hello world'
+key alt+right
+expect-js S88K.edit.caret === 5
+key shift+alt+right
+expect-js S88Text.selected(S88K.edit) === ' world'
+key cmd+c
+expect-js __s88.clipboardGet() === ' world'
+key cmd+a
+key backspace
+text café
+expect-js S88K.edit.value === 'café'
+key cmd+v
+expect-js S88K.edit.value === 'café world'
+key enter
+type la la
+expect-js S88K.edit && S88K.edit.value === 'café world\nla la'
+expect-js !S88V.playing()
+menu edit.undo
+expect-js S88K.edit && S88K.edit.value === 'café world\nla'
+key cmd+enter
+expect-js !S88K.edit && S88V.tr().lyric === 'café world\nla'
+shot s88native_text.png
+menu edit.undo
+expect-js S88V.tr().lyric === 'hello world'
+expect-no-errors
