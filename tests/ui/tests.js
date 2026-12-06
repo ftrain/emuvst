@@ -295,11 +295,15 @@ module.exports = (H, assert) => {
     assert(H.hit('v.glide') && H.hit('v.gmode') && H.hit('v.accent'), 'glide, glide mode, accent');
     H.clickId('snd.init'); assert.strictEqual(V.patch().name, 'INIT');
   };
-  T['sound: the algorithm is one small picture; its pop-over picks from all twelve'] = async () => {
-    keys(trackOfMode(0)); H.page('sound');
-    assert(!H.hit('snd.alg3'), 'the twelve are not on the page until asked');
-    for (let a = 0; a < 12; ++a) { H.clickId('snd.algo'); assert.strictEqual(V.pop, 'algos', 'opens'); H.clickId('snd.alg' + a); assert.strictEqual(V.patch().algo, a); assert(!V.pop, 'closes'); }
-    H.clickId('snd.algo'); H.clickId('pop.away'); assert(!V.pop, 'a click outside closes it');
+  T['sound: the twelve algorithms across the row, the current one lit; a click chooses (one undo); its name and what it does beside'] = async () => {
+    for (const t of [trackOfMode(0), trackOfMode(3)]) {
+      keys(t); H.page('sound');
+      for (let a = 0; a < 12; ++a) assert(H.hit('snd.alg' + a), 'algorithm ' + (a + 1) + ' on the row');
+      const was = V.patch().algo;
+      for (let a = 0; a < 12; ++a) { H.wait(500); H.clickId('snd.alg' + a); assert.strictEqual(V.patch().algo, a); assert(H.texts.some(x => x.s === (a + 1) + ' · ' + D.ALGOS[a].name), 'its name said'); }
+      V.undo(); assert.strictEqual(V.patch().algo, 10, 'one click, one undo');
+      C.exec('sound.algo', { value: was });
+    }
   };
   T['sound: an operator card shows everything at once (no MORE): the main control, the level, the rest, a short envelope'] = async () => {
     keys(trackOfMode(0)); H.page('sound'); const op = V.patch().ops[0]; op.type = 'OSC'; H.page('sound');
@@ -400,7 +404,7 @@ module.exports = (H, assert) => {
       if (p.key === 'band') { U.band.list = 1; H.frames(1); U.band.list = 0; }
     }
     // the pop-overs and the backs of the cards too
-    keys(trackOfMode(0)); H.page('sound'); for (const pop of ['algos', 'kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
+    keys(trackOfMode(0)); H.page('sound'); for (const pop of ['kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
     for (const ty of D.OPTYPES) { V.patch().ops[2].type = ty; H.frames(1); }
     const saved = json(), op0 = V.patch().ops[0]; U.op = 0; op0.type = 'TABLE'; op0.table = D.tableSets(M.song)[0].name; U.table.set = 0;
     op0.morph = { on: 1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 5, time: 800, sync: 5 }], loop: 2 };

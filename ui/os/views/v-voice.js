@@ -15,8 +15,10 @@ const hasV = c => vop(c) >= 0;
 C.defs('voice', [
   { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the lyric once on this track', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
   { id: 'track.lyric', label: 'LYRIC', noIcon: 'text', tip: 'The words: each note of the pattern sings the next word, and the words loop', value: { path: c => ['tracks', c.t, 'lyric'], map: v => String(v).toLowerCase(), also: (c, a, v) => c.tr.word ? [O.set(['tracks', c.t, 'word'], 0)] : [] }, gen: (c, r) => ({ value: ['hello world', 'kyrie eleison', 'listen to the river', ''][rnd(r, 4)] }) },
-  { id: 'voice.make', label: 'MAKE A INTO A VOICE', short: 'MAKE A INTO A VOICE', icon: 'oVOICE', when: c => !hasV(c), tip: 'Turn operator A into the formant singer', gen: () => ({}),
-    run: c => { const o = Object.assign({}, pt(c).ops[0], { type: 'VOICE' }); Object.keys(D.opDefaults).forEach(k => { if (o[k] === undefined) o[k] = D.opDefaults[k]; }); return [O.set(PP(c).concat('ops', 0), o)]; } },
+  // a sound without a VOICE operator: one made a VOICE (the first empty one, or the one you pick); the lyric works without
+  { id: 'voice.make', label: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', short: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', icon: 'oVOICE', when: (c, a) => !hasV(c) && (a.k | 0) >= 0 && (a.k | 0) < 4,
+    tip: (c, a) => { const o = pt(c).ops[a.k | 0] || {}; return 'Turn operator ' + 'ABCD'[a.k | 0] + ' (' + ((o.type || 'OFF') === 'OFF' ? 'empty' : 'now ' + o.type) + ') into the formant singer: it sings the lyric'; }, gen: (c, r) => ({ k: rnd(r, 4) }),
+    run: (c, a) => { const k = a.k | 0, o = Object.assign({}, pt(c).ops[k], { type: 'VOICE' }); Object.keys(D.opDefaults).forEach(q => { if (o[q] === undefined) o[q] = D.opDefaults[q]; }); return [O.set(PP(c).concat('ops', k), o)]; } },
   { id: 'voice.singers', label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', when: hasV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
   { id: 'voice.harmony', label: 'SING', short: 'SING', noIcon: 'a choice', when: hasV, tip: 'Unison, octaves, fifths, a triad in the scale, or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
   { id: 'voice.type', label: 'VOICE TYPE', short: 'VOICE', noIcon: 'a choice', when: hasV, tip: 'Bass to soprano, a robot, a whisper', value: opV('voiceType', { choices: () => D.VOICE_TYPES }), gen: (c, r) => ({ value: rnd(r, 6) }) },
@@ -60,8 +62,15 @@ function draw(r) {
   const sw = 420, sy = c.y + lh + 8, sh = c.h - lh - 14;
   const sr = K.panel(c.x + 6, sy, sw, sh, 'THE CHOIR', { col: 'g3', icon: 'oVOICE' });
   if (!vops.length) {
-    K.label('vc.none', sr.x, sr.y + 10, sr.w, pt.name + ' has no VOICE operator.', 'ink');
-    K.button('vc.add', sr.x, sr.y + 28, 240, 24, { cmd: 'voice.make' });
+    // nothing sings this lyric yet: say so, and make one (the first empty operator; none empty: you pick which)
+    const free = pt.ops.findIndex(o => (o.type || 'OFF') === 'OFF');
+    K.elide('vc.none', sr.x, sr.y + 10, sr.w, pt.name + ' has no VOICE operator: nothing sings the words yet.', 'ink');
+    if (free >= 0) K.button('vc.add', sr.x, sr.y + 28, 240, 24, { cmd: 'voice.make', args: { k: free } });
+    else {
+      K.label('vc.which', sr.x, sr.y + 36, 150, 'WHICH OPERATOR SINGS?', 'g4', 'small');
+      pt.ops.forEach((o, k) => K.button('vc.add' + k, sr.x + 150 + k * 62, sr.y + 26, 58, 22, { cmd: 'voice.make', args: { k }, label: 'ABCD'[k] + ' ' + (o.type || 'OFF').slice(0, 5), font: 'small', icon: null }));
+    }
+    K.label('vc.none2', sr.x, sr.y + 66, sr.w, 'The words above are kept either way.', 'g4', 'small');
   } else {
     const [o, k] = vops[0];
     K.label('vc.op', sr.x, sr.y + 8, sr.w, 'OPERATOR ' + 'ABCD'[k] + (vops.length > 1 ? ' (AND ' + (vops.length - 1) + ' MORE)' : ''), 'g4', 'small');
@@ -77,6 +86,16 @@ function draw(r) {
     K.field('vc.breath', g(1, 2).x, g(1, 2).y, g(1, 2).w, 18, C.bind('voice.breath'));
     K.field('vc.rate', g(0, 3).x, g(0, 3).y, g(0, 3).w, 18, C.bind('voice.rate'));
     K.field('vc.vib', g(1, 3).x, g(1, 3).y, g(1, 3).w, 18, C.bind('voice.vib'));
+    // how loud it sings and how each word swells and fades: the operator's level, pan and envelope, here as on SOUND
+    let yy = sr.y + 54 + 22 * 4 + 10;
+    if (yy + 66 <= sr.y + sr.h) {
+      K.label('vc.shape', sr.x, yy + 6, sr.w, 'HOW LOUD, AND EACH WORD\'S SWELL AND FADE (OPERATOR ' + 'ABCD'[k] + ')', 'g4', 'small'); yy += 14;
+      const g2 = K.grid(sr.x, yy, sr.w, 18 * 3 + 8, 2, 3, 4);
+      K.slider('vc.level', g2(0, 0).x, g2(0, 0).y, g2(0, 0).w, 18, Object.assign(C.bind('op.value', { k, key: 'level' }), { label: 'LEVEL', lw: 46, vw: 26, col: 'opVOICE' }));
+      K.field('vc.pan', g2(1, 0).x, g2(1, 0).y, g2(1, 0).w, 18, Object.assign(C.bind('op.value', { k, key: 'pan' }), { label: 'PAN', lw: 40, fmt: K.pan }));
+      [['a', 'ATTACK', K.ms], ['d', 'DECAY', K.ms], ['s', 'SUSTAIN', K.pct], ['r', 'RELEASE', K.ms]].forEach(([key, lab, fmt], j) => { const cell = g2(j % 2, 1 + (j >> 1));
+        K.field('vc.env' + key, cell.x, cell.y, cell.w, 18, Object.assign(C.bind('env.value', { where: 'op', k, key }), { label: lab, lw: 64, fmt })); });
+    }
   }
   // the vowel chart
   const vx = c.x + 6 + sw + 10, vw = c.x + c.w - 6 - vx;

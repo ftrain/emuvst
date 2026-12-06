@@ -522,5 +522,17 @@ module.exports = (H, assert) => {
     H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
     U.arrange.follow = 1;
   };
+  T['VOICE without a VOICE operator: the lyric still edits; it says so and makes one (the first empty operator, or the one you pick)'] = async () => {
+    const noV = (i, free) => { const t = M.song.tracks[i]; return t.mode !== 3 && t.patch && !t.patch.ops.some(o => o.type === 'VOICE') && free === t.patch.ops.some(o => (o.type || 'OFF') === 'OFF'); };
+    for (const free of [true, false]) {
+      let t = M.song.tracks.findIndex((x, i) => noV(i, free));
+      if (t < 0) { t = M.song.tracks.findIndex((x, i) => noV(i, !free)); const ops = M.song.tracks[t].patch.ops; if (free) C.exec('op.kind', { k: 3, type: 'OFF' }); else ops.forEach((o, k) => { if ((o.type || 'OFF') === 'OFF') { V.selectTrack(t); C.exec('op.kind', { k, type: 'OSC' }); } }); }
+      V.selectTrack(t); H.page('voice');
+      assert(H.texts.some(x => /has no VOICE operator/.test(x.s)), 'it says so');
+      const k = free ? M.song.tracks[t].patch.ops.findIndex(o => (o.type || 'OFF') === 'OFF') : 2;
+      if (free) H.clickId('vc.add'); else { assert(H.hit('vc.add0') && H.hit('vc.add3'), 'none empty: it asks which'); H.clickId('vc.add2'); }
+      assert.strictEqual(V.patch().ops[k].type, 'VOICE', 'operator ' + 'ABCD'[k] + ' sings'); V.undo();
+    }
+  };
   return T;
 };
