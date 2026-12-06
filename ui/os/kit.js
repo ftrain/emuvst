@@ -256,7 +256,7 @@ K.button = (id, x, y, w, h, o) => {
   } else if (o.icon) G.icon(o.icon, x + (w - isz) / 2 + off, y + (h - isz) / 2 + off, ink, o.disabled ? null : o.acc, isz);
   else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
   if (o.disabled) return K.region(x, y, w, h, { id, tip: o.tip || lab, cursor: 'arrow', cmd: o.cmd, args: o.args });
-  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit,
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit, leads: o.leads,
     down: o.hold ? () => o.hold(true) : o.down || null,
     up: o.hold ? () => o.hold(false) : null,
     click: o.hold ? null : o.click ? () => o.click() : null,

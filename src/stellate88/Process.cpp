@@ -353,6 +353,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         case ev::OFF: noteOff(e.t, e.note); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
+            rt.playPass = e.pat >= 0 ? int(e.pass) : 0;
             applyLanes(e.t, e.pat, e.local, e.pass);
             break;
         case ev::BEAT:
@@ -405,6 +406,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         st.meters[t] = std::max(st.meters[t] * decay, peaks[t]);
         voiceStatus(t, decay);
         st.playStep[t] = trk[size_t(t)].playStep;
+        st.playPass[t] = trk[size_t(t)].playPass;
         st.cur[t] = trk[size_t(t)].cur;
         st.queued[t] = trk[size_t(t)].queued;
     }

@@ -955,8 +955,29 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
         const LaneDef* velLane = nullptr;
         for (const LaneDef& l : P.lanes) if (l.on && l.dst == LD_VELOCITY) velLane = &l;
         const int laneVel = velLane != nullptr ? laneValue(*velLane, local, pass, P.len) : -1;
-        for (size_t ni = 0; ni < P.notes.size(); ++ni) {
-            const NoteEv& nt = P.notes[ni];
+        // the SUBs (section 19): each plays the variant its pass is on. The shown one is the pattern's own notes; another
+        // takes the rectangle's notes away and puts its own there (an index past the pattern's for the chance's dice)
+        int playing[8];
+        bool swapped = false;
+        for (size_t u = 0; u < P.subs.size() && u < 8; ++u) { playing[u] = P.subs[u].variantAt(pass); swapped = swapped || playing[u] != P.subs[u].sel; }
+        const size_t nOwn = P.notes.size();
+        size_t nAll = nOwn;
+        if (swapped) for (size_t u = 0; u < P.subs.size() && u < 8; ++u) if (playing[u] != P.subs[u].sel) nAll += P.subs[u].vars[size_t(playing[u])].notes.size();
+        for (size_t ni = 0; ni < nAll; ++ni) {
+            const NoteEv* np = nullptr;
+            if (ni < nOwn) {
+                np = &P.notes[ni];
+                if (swapped) { bool gone = false; for (size_t u = 0; u < P.subs.size() && u < 8 && !gone; ++u) gone = playing[u] != P.subs[u].sel && P.subs[u].inside(*np); if (gone) continue; }
+            } else {
+                size_t k = ni - nOwn;
+                for (size_t u = 0; u < P.subs.size() && u < 8 && np == nullptr; ++u) {
+                    if (playing[u] == P.subs[u].sel) continue;
+                    const auto& vn = P.subs[u].vars[size_t(playing[u])].notes;
+                    if (k < vn.size()) np = &vn[k]; else k -= vn.size();
+                }
+                if (np == nullptr) continue;
+            }
+            const NoteEv& nt = *np;
             if (nt.s != local) continue;
             if (nt.p < 100 && hash01(hash32(c.song->seed, uint32_t(c.t) * 977u + uint32_t(pat), uint32_t(c.bar) * 64u + uint32_t(j), uint32_t(ni))) * 100 >= float(nt.p)) continue;
             if (nt.c >= 1 && nt.c <= 3 && pass % (nt.c + 1) != 0) continue;
@@ -1043,7 +1064,7 @@ Json adoptFollow(const Json& in) {
             const int scene = s.sections[si].scene, p = s.scenes[size_t(scene)].pats[t];
             if (p < 0) continue;
             const Pattern& P = tr.patterns[size_t(p)];
-            if (!P.mangles.empty()) { ok = false; break; } // (through mangles it cannot be undone)
+            if (!P.mangles.empty() || !P.subs.empty()) { ok = false; break; } // (through mangles it cannot be undone; a SUB's other variants are not rewritten)
             const Chord home = homeChord(s, scene);
             const long steps = long(std::lround(double(s.sections[si].bars * s.sections[si].repeat) * 16 / D));
             for (long k = 0; k < steps && ok; ++k)

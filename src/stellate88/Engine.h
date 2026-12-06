@@ -93,6 +93,7 @@ struct Status {
     double posSteps = 0, bpm = 120;
     int bar = 0;
     int playStep[numTracks] = {}, cur[numTracks] = {}, queued[numTracks] = {};
+    int playPass[numTracks] = {}; // the pass of the pattern playing (its SUBs' variants: section 19)
     char speechK[4] = {}, speechWord[32] = {};
     float speechF1 = 500, speechF2 = 1500;
     int speechT = -1;

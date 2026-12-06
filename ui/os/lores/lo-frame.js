@@ -71,8 +71,8 @@ LO.goTab = tab => { if (tab === 'more') { const l = lo(); if (l.tab === 'more' &
 const rnd = (r, n) => Math.floor(r() * n);
 const inBrowser = () => typeof location !== 'undefined' && !M.plugin && !(typeof navigator !== 'undefined' && /\(native\)/.test(navigator.userAgent || ''));
 const store = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
-LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'The sound: cutoff, resonance, decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, the filter envelope, age'],
-  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan, send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ: low, mid, high']];
+LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance and decay'], ['DRIVE', ['DRIVE', 'ENV', 'AGE'], 'Drive, filter envelope and age'],
+  ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan and send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ, low, mid and high']];
 C.def({ id: 'view.lores', scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
   tip: () => U.lo.on ? 'Back to HI-RES: 1024 x 640, every page at once' : 'LO-RES: 320 x 200, one thing at a time, finger-sized. For a phone or a small window',
   gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; if (inBrowser() && store()) try { store().setItem('s88.lores', String(U.lo.on)); } catch (e) { /* private mode */ } K.say(U.lo.on ? 'LO-RES: 320 x 200' : 'HI-RES: 1024 x 640'); } });
@@ -95,7 +95,7 @@ C.defs('lores', [
     tip: (c, a) => lo().tab === 'mix' ? (a.d < 0 ? 'The strip before' : 'The next strip. After the last, the master') : a.d < 0 ? 'The track before. Or swipe right on its name' : 'The next track. Or swipe left on its name',
     gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => LO.step(a.d) },
   { id: 'lo.set', label: 'WHICH BARS', noIcon: 'its label', short: (c, a) => (LO.SETS[a.v] || LO.SETS[0])[0], on: (c, a) => lo().set === a.v, when: (c, a) => a.v >= 0 && a.v < LO.SETS.length,
-    tip: (c, a) => 'The bars PLAY shows: ' + (LO.SETS[a.v] || LO.SETS[0])[2] + '. Tap for the next set', gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
+    tip: (c, a) => 'PLAY shows ' + (LO.SETS[a.v] || LO.SETS[0])[2].toLowerCase() + '. Tap for the next', gen: (c, r) => ({ v: rnd(r, LO.SETS.length) }), run: (c, a) => { lo().set = a.v; } },
   { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Tap anything to learn what it does. Tap ? again to use them' : 'Tap ?, then tap anything to learn what it does. Or press and hold it',
     gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap anything to learn what it does. Tap ? again when you are done', id: 'lo.info' } : null; } },
   { id: 'lo.tipClose', label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
@@ -197,7 +197,7 @@ const SHEETS = LO.SHEETS = {
   },
   // a choice (LO.pick): every option of a command's value
   pick: s => { const b = C.bind(s.cmd, s.args || {}), opts = LO.optsOf(s.cmd, s.args || {}), cur = LO.getOf(s.cmd, s.args || {});
-    return { title: s.title || C.labelOf(s.cmd, s.args || {}), items: opts.map((op, i) => { const it = typeof op === 'string' ? { label: op } : op; return { label: it.label, hint: it.hint, icon: it.icon, col: it.col, on: cur === i, cmd: s.cmd, args: Object.assign({}, s.args, { value: i }), act: () => b.set(i) }; }) }; },
+    return { title: s.title || C.labelOf(s.cmd, s.args || {}), items: opts.map((op, i) => { const it = typeof op === 'string' ? { label: op } : op; return { label: it.label, hint: it.hint, icon: it.icon, col: it.col, leads: it.leads, on: cur === i, cmd: s.cmd, args: Object.assign({}, s.args, { value: i }), act: () => b.set(i) }; }) }; },
 };
 SHEETS.views = s => { const p = LO.page(s.page) || LO.page('notes'); return { title: p.name, items: LO.viewsOk(p).map(v => ({ label: v.name, cmd: 'lo.view', args: { page: p.key, v: v.key }, on: LO.viewOf(p.key) === v.key })) }; };
 LO.sheetDef = s => { const def = SHEETS[s.kind] && SHEETS[s.kind](s); return def; };

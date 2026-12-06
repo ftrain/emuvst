@@ -1912,9 +1912,16 @@ function movePattern(p, S, T, a, seed, salt) {
     q.notes = q.notes.concat(add);
   }
   q.notes.sort((x, y) => x.s - y.s || x.n - y.n);
+  // its SUBs (section 19) come along: each moves by the register, and its variants' notes take the same velocity and
+  // length (their rhythm is their own: the variation)
+  (q.subs || []).forEach(u => {
+    u.lo = clamp(u.lo + oct, 0, 127); u.hi = clamp(u.hi + oct, u.lo, 127);
+    u.vars.forEach(v => v.notes.forEach(x => { x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127); x.l = Math.max(0.25, Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4); }));
+  });
   return q;
 }
-// the drums: each lane (kick, snare, hats ...) the target's when its hash falls under the amount
+// the drums: each lane (kick, snare, hats ...) the target's when its hash falls under the amount (a SUB comes along as it
+// is: the lane's new hits that land in it are its shown variant)
 function moveDrums(p, D, a, seed, salt) {
   if (!D || !a) return p;
   const q = clone(p), RL = D.len || 16;

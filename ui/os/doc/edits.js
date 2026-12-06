@@ -74,10 +74,19 @@ E.deletePattern = (s, t, p) => {
 const fit = (vals, len) => Array.from({ length: len }, (_, i) => vals[i] != null ? vals[i] : -1);
 E.setPatternLength = (s, t, p, len) => {
   const q = s.tracks[t].patterns[p];
-  return [O.set(T(t, 'patterns', p, 'len'), len)].concat(q.lanes.map((l, j) => O.set(T(t, 'patterns', p, 'lanes', j, 'vals'), fit(l.vals, len))));
+  // a SUB past the new end is cut there; one that starts past it goes (its shown notes stay, past the end)
+  const subs = [];
+  (q.subs || []).forEach((u, k) => { if (u.s >= len) subs.push(O.remove(T(t, 'patterns', p, 'subs'), k)); else if (u.s + u.len > len) subs.push(O.set(T(t, 'patterns', p, 'subs', k, 'len'), len - u.s)); });
+  return [O.set(T(t, 'patterns', p, 'len'), len)].concat(q.lanes.map((l, j) => O.set(T(t, 'patterns', p, 'lanes', j, 'vals'), fit(l.vals, len))), subs.reverse());
 };
-E.clearPattern = (s, t, p) => [O.set(T(t, 'patterns', p, 'notes'), []), O.set(T(t, 'patterns', p, 'lanes'), [])];
-E.replacePattern = (s, t, p, q) => { const len = q.len || s.tracks[t].patterns[p].len; return [O.set(T(t, 'patterns', p, 'notes'), q.notes.map(n => M().note(n)))].concat(E.setPatternLength(s, t, p, len)); };
+E.clearPattern = (s, t, p) => [O.set(T(t, 'patterns', p, 'notes'), []), O.set(T(t, 'patterns', p, 'lanes'), [])].concat(s.tracks[t].patterns[p].subs ? [O.set(T(t, 'patterns', p, 'subs'), undefined)] : []);
+// a groove (or any pattern) into this one: its notes, its length and its SUBs (none if it has none)
+E.replacePattern = (s, t, p, q) => {
+  const len = q.len || s.tracks[t].patterns[p].len, had = !!s.tracks[t].patterns[p].subs;
+  const ops = [O.set(T(t, 'patterns', p, 'notes'), q.notes.map(n => M().note(n)))].concat(had ? [O.set(T(t, 'patterns', p, 'subs'), undefined)] : []);
+  const d = O.applyAll(s, ops), subs = (q.subs || []).filter(u => u.s + u.len <= len);
+  return ops.concat(E.setPatternLength(d, t, p, len), subs.length ? [O.set(T(t, 'patterns', p, 'subs'), clone(subs))] : []);
+};
 
 // ======================================================================= notes (indexes into pattern.notes)
 const NP = (t, p) => T(t, 'patterns', p, 'notes');
@@ -168,6 +177,58 @@ E.moveMangle = (s, t, p, i, to) => {
 const LP = (t, p) => T(t, 'patterns', p, 'lanes');
 E.addLane = (s, t, p, dst, play = 'LOOP') => [O.insert(LP(t, p), s.tracks[t].patterns[p].lanes.length, { dst, vals: Array(s.tracks[t].patterns[p].len).fill(-1), play, on: 1 })];
 E.setLaneVals = (s, t, p, j, vals) => O.equal(s.tracks[t].patterns[p].lanes[j].vals, vals) ? [] : [O.set(LP(t, p).concat(j, 'vals'), vals)];
+
+// ======================================================================= SUBs (section 19): a rectangle of a pattern whose
+// notes change as it loops. The shown variant is the pattern's own notes inside the rectangle; the others are kept in
+// the SUB, steps from its first step and rows from its lowest row. Showing another variant swaps them.
+const SP = (t, p) => T(t, 'patterns', p, 'subs');
+E.SUB_MAX = 8; E.VAR_MAX = 16; E.REP_MAX = 16;
+E.subsOverlap = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len && a.lo <= b.hi && b.lo <= a.hi;
+E.subInside = (u, n) => n.s >= u.s && n.s < u.s + u.len && n.n >= u.lo && n.n <= u.hi;
+// where a rectangle can go in pattern q (skip: a SUB of its own to leave out): inside the pattern, over no other SUB
+E.subFits = (q, r, skip = -1) => r.len >= 1 && r.s >= 0 && r.s + r.len <= q.len && r.lo >= 0 && r.hi <= 127 && r.lo <= r.hi && !(q.subs || []).some((u, k) => k !== skip && E.subsOverlap(u, r));
+const toVar = (u, n) => Object.assign({}, n, { s: n.s - u.s, n: n.n - u.lo });
+const fromVar = (u, n) => M().note(Object.assign({}, n, { s: n.s + u.s, n: n.n + u.lo }));
+// the variant playing on a pass of the pattern (the engine's Sub::variantAt)
+E.variantAt = (u, pass) => { const tot = u.vars.reduce((a, v) => a + (v.rep || 1), 0); if (u.vars.length <= 1 || tot <= 0) return 0; let k = ((pass % tot) + tot) % tot; for (let i = 0; i < u.vars.length; ++i) { if (k < (u.vars[i].rep || 1)) return i; k -= u.vars[i].rep || 1; } return 0; };
+// a variant's notes where they play in the pattern (the shown one: the pattern's own inside the rectangle)
+E.variantNotes = (q, k, v) => { const u = q.subs[k]; return v === (u.sel || 0) ? q.notes.filter(n => E.subInside(u, n)) : u.vars[v].notes.map(n => fromVar(u, n)); };
+// a new SUB: variant A is the notes already inside the rectangle
+E.addSub = (s, t, p, r) => {
+  const q = s.tracks[t].patterns[p], u = { s: r.s, len: r.len, lo: r.lo, hi: r.hi, sel: 0, vars: [{ rep: 1, notes: [] }] };
+  if (!E.subFits(q, u) || (q.subs || []).length >= E.SUB_MAX) return [];
+  return q.subs ? [O.insert(SP(t, p), q.subs.length, u)] : [O.set(SP(t, p), [u])];
+};
+// show variant v in the grid: the shown one's notes go into the SUB, v's come out into the pattern
+E.showVariant = (s, t, p, k, v) => {
+  const q = s.tracks[t].patterns[p], u = q.subs && q.subs[k]; if (!u || !u.vars[v] || v === (u.sel || 0)) return [];
+  const shown = q.notes.filter(n => E.subInside(u, n)), rest = q.notes.filter(n => !E.subInside(u, n));
+  return [O.set(NP(t, p), rest.concat(u.vars[v].notes.map(n => fromVar(u, n)))), O.set(SP(t, p).concat(k, 'vars', u.sel || 0, 'notes'), shown.map(n => toVar(u, n))), O.set(SP(t, p).concat(k, 'vars', v, 'notes'), []), O.set(SP(t, p).concat(k, 'sel'), v)];
+};
+// a variant after the shown one, empty (or a copy of the shown one), shown
+E.addVariant = (s, t, p, k, dup) => {
+  const q = s.tracks[t].patterns[p], u = q.subs && q.subs[k]; if (!u || u.vars.length >= E.VAR_MAX) return [];
+  const at = (u.sel || 0) + 1, v = dup ? { rep: u.vars[u.sel || 0].rep || 1, notes: q.notes.filter(n => E.subInside(u, n)).map(n => toVar(u, n)) } : { rep: 1, notes: [] };
+  const ops = [O.insert(SP(t, p).concat(k, 'vars'), at, v)];
+  return ops.concat(E.showVariant(O.applyAll(s, ops), t, p, k, at));
+};
+// a variant gone (the shown one: its neighbour shown first); the last one stays
+E.removeVariant = (s, t, p, k, v) => {
+  const q = s.tracks[t].patterns[p], u = q.subs && q.subs[k]; if (!u || !u.vars[v] || u.vars.length <= 1) return [];
+  let ops = v === (u.sel || 0) ? E.showVariant(s, t, p, k, v > 0 ? v - 1 : v + 1) : [];
+  const d = O.applyAll(s, ops), sel = d.tracks[t].patterns[p].subs[k].sel || 0;
+  ops = ops.concat([O.remove(SP(t, p).concat(k, 'vars'), v)]);
+  return sel > v ? ops.concat([O.set(SP(t, p).concat(k, 'sel'), sel - 1)]) : ops;
+};
+// a variant moved to another place in the chain (the shown one stays shown)
+E.moveVariant = (s, t, p, k, from, to) => {
+  const u = (s.tracks[t].patterns[p].subs || [])[k]; if (!u || from === to || from < 0 || to < 0 || from >= u.vars.length || to >= u.vars.length) return [];
+  const sel = u.sel || 0, map = i => i === from ? to : from < to && i > from && i <= to ? i - 1 : from > to && i >= to && i < from ? i + 1 : i;
+  return [O.move(SP(t, p).concat(k, 'vars'), from, 1, to)].concat(map(sel) !== sel ? [O.set(SP(t, p).concat(k, 'sel'), map(sel))] : []);
+};
+E.setRepeat = (s, t, p, k, v, rep) => { const u = (s.tracks[t].patterns[p].subs || [])[k]; if (!u || !u.vars[v]) return []; rep = Math.max(1, Math.min(E.REP_MAX, Math.round(rep))); return u.vars[v].rep === rep ? [] : [O.set(SP(t, p).concat(k, 'vars', v, 'rep'), rep)]; };
+// the SUB back into plain notes: the shown variant stays, the others go
+E.dissolveSub = (s, t, p, k) => { const q = s.tracks[t].patterns[p]; if (!q.subs || !q.subs[k]) return []; return q.subs.length === 1 ? [O.set(SP(t, p), undefined)] : [O.remove(SP(t, p), k)]; };
 
 root.S88Edits = E;
 if (typeof module !== 'undefined' && module.exports) module.exports = E;

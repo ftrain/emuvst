@@ -61,7 +61,7 @@ LO.add({ key: 'setup', name: 'SETUP', icon: 'pSong', tab: 'more', hi: null, tip:
     { h: 40, row: [{ num: 'song.bpm', label: 'BPM' }, { num: 'song.swing', label: 'SWING' }] },
     { row: [{ pick: 'song.key', label: 'KEY' }, { pick: 'song.scale', label: 'SCALE' }] },
     { row: [{ btn: { cmd: 'transport.metro', label: 'METRONOME', icon: 'metro', col: 'select' } }, { btn: { cmd: 'transport.fill', label: 'FILL', icon: 'fill', col: 'amber', ink: 'ink', hold: on => C.exec('transport.fill', { on }) } }] },
-    { row: [{ btn: { cmd: 'song.init', label: 'NEW SONG', icon: 'newdoc' } }, { btn: { cmd: 'edit.redo', label: 'REDO', icon: 'redo' } }] },
+    { row: [{ btn: { cmd: 'song.init', label: 'NEW SONG', icon: 'newdoc' } }, { btn: { cmd: 'edit.undo', label: 'UNDO', icon: 'undo' } }, { btn: { cmd: 'edit.redo', label: 'REDO', icon: 'redo' } }] },
   ]);
 } });
 })();

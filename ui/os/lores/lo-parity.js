@@ -8,11 +8,12 @@ const V = window.S88V, C = window.S88C, LO = V.lo;
 
 // the frame's own (every LO-RES page has them): the transport, undo, the tempo, the tabs, the lists, the long press
 LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec', 'edit.undo', 'song.bpm', 'lo.tab', 'lo.card', 'lo.view', 'lo.explain', 'lo.tipClose',
-  'lo.sheet', 'lo.sheetClose', 'view.scroll', 'text.type', 'list.choose', 'menu.choose', 'dialog.answer'];
+  'lo.sheet', 'lo.sheetClose', 'view.scroll', 'text.type', 'menu.choose', 'dialog.answer'];
 
 // what LO-RES leaves out, and why (an id, or 'prefix.*')
 LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
   'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
+  'list.choose': "HI-RES's list rows: each row of LO-RES's lists names the command it runs",
   'keys.note': "the computer keyboard's piano (A to K): KEYS plays the same notes with a finger",
   'menu.*': 'a HI-RES pop-up: LO-RES lists the same items on its pages, each its own command',
   'go.*': "HI-RES's page tabs: LO-RES's tabs and MORE's cards open the same pages (lo.tab, lo.card)",
@@ -73,4 +74,24 @@ LO.navTo = (key, view) => {
   if (view && p.views && p.views.length > 1) steps.push(['lo.view', { page: key, v: view }]);
   return steps;
 };
+
+// what a finger does before a command can run (a tool chosen, a thing made first): a path of [id, args], in order. The
+// touch walk follows it for a command it has not reached by itself
+const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.use', {}]], LEG = TABLE.concat([['morph.aimPoint', {}]]);
+const ALL = [['roll.select', {}], ['sel.all', {}]], SUB = [['roll.sub', {}], ['sub.add', {}]], REC = [['perform.record', {}], ['perform.gesture', {}]];
+LO.PATHS = Object.assign(LO.PATHS || {}, {
+  'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
+  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.add', { type: 'TRANCE GATE' }]], 'band.buildPath': [['band.pathStar', {}], ['band.pathStar', {}]],
+  'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
+  'step.tie': [['lo.tool', { value: 0 }]], 'step.slide': [['lo.tool', { value: 1 }]], 'step.accent': [['lo.tool', { value: 2 }]],
+  'drum.accent': [['drum.hit', {}], ['lo.tool', { value: 1 }]], 'drum.accentStep': [['drum.hit', {}], ['lo.tool', { value: 2 }]], 'drum.velocity': [['drum.hit', {}], ['lo.tool', { value: 3 }]],
+  'sel.toggle': [['roll.select', {}]], 'sub.add': [['roll.sub', {}]],
+  'sample.use': [['sample.audition', {}]], 'sample.play': [['sample.audition', {}]], 'sample.chop': [['sample.audition', {}]], 'sample.toKit': [['sample.audition', {}]],
+  'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
+});
+['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
+['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
+['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
+['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
+LO.pathOf = id => LO.PATHS[id] || null;
 })();

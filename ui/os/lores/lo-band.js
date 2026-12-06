@@ -1,8 +1,8 @@
 // STELLATE 88: LO-RES BAND (spec 13.6, 13.7; HI-RES's BAND, the Stellate composer). GENRES: every genre, as a list (a
-// search typed with the keyboard, ANY, sorted by a column) or as the star map (drag to look around, a tap picks a
-// star; PATH: drag across the stars). BUILD: the genre picked, its drummer's lanes and the others' themes, the seed,
+// search typed with the keyboard, ANY, sorted by a column; a tap picks a
+// genre). BUILD: the genre picked, its drummer's lanes and the others' themes, the seed,
 // and BUILD A SONG. MORE LIKE: this song moved toward the genre by an amount, or one member of the genre added.
-// JOURNEY: a path of genres, a song along it, or MORE LIKE travelling through it.
+// JOURNEY: genres picked from the list in order, a song along them, or MORE LIKE travelling through them.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = V.lo;
@@ -22,38 +22,20 @@ function sorted() {
 }
 const rowsOf = (cmd, extra) => sorted().map(g => g.head ? { head: g.head } : { label: g.name, hint: String(g.bpm || ''), col: Bd().famCol(g.family), on: g.name === U.band.genre || (extra && extra(g)), cmd, args: { name: g.name } });
 
-// ======================================================================= GENRES: the list, or the map
+// ======================================================================= GENRES: the list
 function genres(r, p) {
-  const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, sel = genre();
-  const cs = K.cols(x, w, ['2fr', '1fr', '1fr', '1fr'], 2);
+  const b = LO.header(r, p), x = b.x + 2, w = b.w - 4;
+  const cs = K.cols(x, w, ['2fr', '1fr', '1fr'], 2);
   K.textField('lo.bd.q', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, upper: false, max: 24, font: 'small', elide: true, placeholder: 'SEARCH', title: 'SEARCH A GENRE', tip: C.tipOf('band.search') });
   LO.btn('lo.bd.any', cs[1][0], b.y, cs[1][1], 26, { cmd: 'band.any', label: 'ANY', icon: 'dice' });
   LO.btn('lo.bd.sort', cs[2][0], b.y, cs[2][1], 26, { cmd: 'lo.sheet', args: { kind: 'bandSort' }, label: U.band.sort || 'SORT', icon: 'caret', tip: 'Sort the genres: by name, year, place, family, tempo, mode' });
-  const mapOn = !U.band.list;
-  LO.btn('lo.bd.view', cs[3][0], b.y, cs[3][1], 26, { cmd: 'band.view', args: { v: mapOn ? 1 : 0 }, label: mapOn ? 'LIST' : 'MAP', icon: mapOn ? 'folder' : 'star', on: false, tip: mapOn ? 'The genres as a list' : 'The genres as a star map' });
-  const rr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 };
-  if (mapOn) map(rr); else LO.list('lo.bd.l', rr, rowsOf('band.pick'));
-  void sel;
+  LO.list('lo.bd.l', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, rowsOf('band.pick'));
 }
 LO.SHEETS.bandSort = () => ({ title: 'SORT THE GENRES', items: V.band.COLS.map(([col]) => ({ label: col + (U.band.sort === col ? (U.band.desc ? ' DOWN' : ' UP') : ''), cmd: 'band.sort', args: { col }, on: U.band.sort === col })) });
-
-// the star map (HI-RES's, drawn as a picture) and LO-RES's own controls on it: LOOK or PATH, zoom
-function map(r) {
-  const list = Bd().genres(), v = U.band.view, tool = U.band.tool || 0, x = r.x + 2, y = r.y, w = r.w - 4, h = r.h - 1;
-  LO.look(() => Bd().map(list, x, y, w, h));
-  const cs = K.cols(x + 2, w - 4, ['1fr', '1fr', 30, 30], 2);
-  LO.btn('lo.bd.look', cs[0][0], y + 1, cs[0][1], 26, { cmd: 'band.tool', args: { v: 0 }, col: 'select' });
-  LO.btn('lo.bd.path', cs[1][0], y + 1, cs[1][1], 26, { cmd: 'band.tool', args: { v: 1 }, col: 'select' });
-  LO.btn('lo.bd.zout', cs[2][0], y + 1, cs[2][1], 26, { cmd: 'band.zoom', args: { d: -1 }, label: '' });
-  LO.btn('lo.bd.zin', cs[3][0], y + 1, cs[3][1], 26, { cmd: 'band.zoom', args: { d: 1 }, label: '' });
-  const my = y + 29, mh = h - 29, k = () => v.z * Math.min(w, h), sx = nx => x + w / 2 + (nx - v.cx) * k(), sy = ny => y + h / 2 + (ny - v.cy) * k();
-  const near = (mx, mmy, d) => { let best = null, bd = d * d; for (const g of list) { const dx = sx(g.nx) - mx, dy = sy(g.ny) - mmy, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = g; } } return best; };
-  K.region(x, my, w, mh, { id: 'lo.bd.map', cursor: tool ? 'pencil' : 'hand', cmds: ['band.pan', 'band.pick', 'band.pathStar', 'band.buildPath'], tip: tool ? 'PATH: drag across the stars. Let go to build a song along them' : 'The genres: drag to look around, tap a star to pick it',
-    down: () => { K.drag.cx = v.cx; K.drag.cy = v.cy; if (tool) U.band.path = []; },
-    move: (mx, mmy) => { const d = K.drag; if (!tool) { C.exec('band.pan', { cx: d.cx - (mx - d.x0) / k(), cy: d.cy - (mmy - d.y0) / k() }); return; }
-      const g = near(mx, mmy, 10); if (g && U.band.path[U.band.path.length - 1] !== g.name) C.exec('band.pathStar', { name: g.name }); },
-    up: (mx, mmy, d) => { if (!d || !d.moved) { const g = near(mx, mmy, 14); if (g) C.exec('band.pick', { name: g.name }); return; } if (tool && U.band.path.length >= 2) C.exec('band.buildPath', { names: U.band.path.slice() }); } });
-}
+// (the star map is HI-RES's and is going: LO-RES lists the genres, and a JOURNEY is picked from the list in order)
+LO.EXCLUDE['band.view'] = "HI-RES's map or list: LO-RES lists the genres";
+LO.EXCLUDE['band.zoom'] = "HI-RES's star map: LO-RES lists the genres";
+LO.EXCLUDE['band.pan'] = "HI-RES's star map: LO-RES lists the genres";
 
 // ======================================================================= BUILD: the genre's band, its themes, the seed
 function build(r, p) {
@@ -70,7 +52,7 @@ function build(r, p) {
       LN.split('').forEach((ln, li) => { const row = lanes[ln] || '', ly = y + li * rh;
         K.label('lo.bd.ln' + ln, x + 2, ly + rh / 2, lw - 2, ln, row ? 'ink' : 'g7', 'small');
         for (let st = 0; st < n; ++st) { const ch = row[st] || '.'; G.fill(x + lw + st * cw, ly, cw - 1, rh - 1, ch === 'X' ? 'accent' : ch === 'x' ? G.TRACK[0] : st % 4 ? 'g10' : 'g9'); } });
-      K.region(x + lw, y, w - lw, h, { id: 'lo.bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "The drummer's lanes: kick, snare, clap, hat, open hat, tom, rim, bell. Tap a step",
+      K.region(x + lw, y, w - lw, h, { id: 'lo.bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "The drummer, a row a drum. Tap a step",
         click: (mx, my, d) => { if (d && d.moved) return; C.exec('band.drumStep', { st: clamp(Math.floor((mx - x - lw) / cw), 0, n - 1), lane: clamp(Math.floor((my - y) / rh), 0, 7), n }); } });
     } },
     { head: 'THE OTHERS: A DOT RESTS, 1 TO 9 ARE THE SCALE' },
@@ -99,21 +81,19 @@ function moreLike(r, p) {
 }
 LO.SHEETS.bandTrack = () => ({ title: 'ON WHICH TRACK', items: [{ label: 'A NEW TRACK', icon: 'plus', cmd: 'band.onTrack', args: { value: -1 }, on: U.band.addTrack < 0 }].concat(M.song.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, col: G.TRACK[i % 8], cmd: 'band.onTrack', args: { value: i }, on: U.band.addTrack === i }))) });
 
-// ======================================================================= JOURNEY: a path across the genres
+// ======================================================================= JOURNEY: genres picked in order, a song along them
 function journey(r, p) {
-  const b = LO.header(r, p), path = U.band.path || [], tool = U.band.tool || 0, x = b.x + 2, w = b.w - 4, name = genre();
+  const b = LO.header(r, p), path = U.band.path || [], x = b.x + 2, w = b.w - 4, name = genre();
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr'], 2);
-  LO.btn('lo.bd.jdraw', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.tool', args: { v: 1 }, label: tool ? 'START AGAIN' : 'DRAW A PATH', icon: 'pencil', on: false, tip: tool ? 'A new path: tap the genres in order' : 'Tap the genres in order: the path a song travels' });
+  LO.btn('lo.bd.jdraw', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.tool', args: { v: 1 }, label: 'START AGAIN', icon: 'init', on: false, tip: 'A new journey: then tap the genres in order' });
   LO.btn('lo.bd.jbuild', cs[1][0], b.y, cs[1][1], 26, { cmd: 'band.buildPath', args: { names: path.slice() }, label: 'BUILD IT', icon: 'pBand', face: path.length >= 2 ? 'plus' : null, inkOff: path.length >= 2 ? 'white' : 'ink' });
-  LO.btn('lo.bd.jml', cs[2][0], b.y, cs[2][1], 26, { cmd: 'band.mlJourney', label: 'MORE LIKE', icon: 'star', col: 'select', tip: 'MORE LIKE ' + (name || '') + ' travels through the path, a section a star' });
-  K.elide('lo.bd.jp', x + 2, b.y + 34, w - 4, path.length ? 'PATH: ' + path.join(' > ') : tool ? 'TAP THE GENRES IN ORDER' : 'NO PATH. DRAW ONE', path.length ? 'recDk' : 'g5', 'small');
-  const rr = { x: b.x, y: b.y + 40, w: b.w, h: b.h - 40 };
-  if (tool) LO.list('lo.bd.j', rr, rowsOf('band.pathStar', g => path.includes(g.name)));
-  else LO.list('lo.bd.j', rr, rowsOf('band.pick'));
+  LO.btn('lo.bd.jml', cs[2][0], b.y, cs[2][1], 26, { cmd: 'band.mlJourney', label: 'MORE LIKE', icon: 'star', col: 'select', tip: 'MORE LIKE ' + (name || '') + ' travels the journey, a section a genre' });
+  K.elide('lo.bd.jp', x + 2, b.y + 34, w - 4, path.length ? path.map((g, i) => (i + 1) + ' ' + g).join(', ') : 'TAP THE GENRES IN THE ORDER THE SONG TRAVELS', path.length ? 'recDk' : 'g5', 'small');
+  LO.list('lo.bd.j', { x: b.x, y: b.y + 40, w: b.w, h: b.h - 40 }, rowsOf('band.pathStar', g => path.includes(g.name)).map(it => it.head ? it : Object.assign(it, { act: () => { if ((U.band.tool || 0) !== 1) C.exec('band.tool', { v: 1 }); C.exec('band.pathStar', it.args); } })));
 }
 
 LO.add({ key: 'band', name: 'BAND', icon: 'pBand', tab: 'more', hi: 'band', tip: 'BAND: build a song in any genre, or move this one toward one',
-  views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.view', 'band.pick', 'band.tool', 'band.zoom', 'band.pan', 'band.pathStar', 'band.buildPath'] },
+  views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.pick'] },
     { key: 'build', name: 'BUILD', covers: ['band.build', 'band.drumStep', 'band.theme', 'band.seed'] },
     { key: 'more', name: 'MORE LIKE', covers: ['band.mlAmount', 'band.moreLike', 'band.mlJourney', 'band.role', 'band.onTrack', 'band.addMember'] },
     { key: 'journey', name: 'JOURNEY', covers: ['band.tool', 'band.pathStar', 'band.buildPath', 'band.mlJourney', 'band.pick'] }],

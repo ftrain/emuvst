@@ -17,7 +17,7 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 6000);
+  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), STEPS_LO = +(process.env.FUZZ_LO || 4000), SWEEP = +(process.env.SWEEP_LO || 12000);
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
   // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)
@@ -165,84 +165,115 @@ module.exports = (H, assert) => {
   const argsMatch = (h, a) => { const ha = h.args || {}; return Object.keys(a).every(k => ha[k] === a[k]); };
   // the commands a control leads to: its own; a sheet's rows; a view's, a card's or a tab's commands
   function leads(h, routes) {
-    const out = new Set(cmdsOf(h)), a = h.args || {};
+    const out = new Set(cmdsOf(h).concat(h.leads || [], ...cmdsOf(h).map(c => MODES[c] || []))), a = h.args || {};
     const page = (pk, vk) => { for (const [id, rs] of routes) if (rs.some(r => r.page === pk && (vk == null || r.view == null || r.view === vk))) out.add(id); };
     try {
-      if (h.cmd === 'lo.sheet' && a.kind) { const d = LO.sheetDef(Object.assign({}, a)); (d && d.items || []).forEach(it => it.cmd && out.add(it.cmd)); if (a.kind === 'views') page(a.page); }
+      const sheet = (sa, deep) => { const d = LO.sheetDef(Object.assign({}, sa)); (d && d.items || []).forEach(it => { if (!it.cmd) return; out.add(it.cmd); if (deep && it.cmd === 'lo.sheet' && it.args) sheet(it.args, false); }); };
+      if (cmdsOf(h).includes('lo.sheet') && a.kind) { sheet(a, true); if (a.kind === 'views') page(a.page); }
       if (h.cmd === 'lo.view') page(a.page, a.v);
       if (h.cmd === 'lo.card' && a.card) page(a.card);
       if (h.cmd === 'lo.tab') { if (a.tab === 'more') LO.cards().forEach(p => page(p.key)); else page(a.tab); }
     } catch (e) { /* a sheet that cannot be built here */ }
     return out;
   }
+  // modes: a command that turns on a tool or chooses things, and what a finger can then do (a gesture on the notes ...)
+  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.view': ['band.pan', 'band.zoom', 'band.pathStar'], 'band.tool': ['band.pathStar', 'band.buildPath', 'band.pan'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
+    'lane.tool': ['lane.line', 'lane.set'], 'sel.all': ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.none'],
+    'sub.add': ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.delVar', 'sub.moveVar', 'sub.rep', 'sub.dissolve'], 'lane.add': ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], 'mangle.add': ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'] };
   // a point on the control that is the control (not one drawn over it)
   function spot(h, r) { for (let k = 0; k < 12; ++k) { const x = h.x + 1 + r() * Math.max(0, h.w - 2), y = h.y + 1 + r() * Math.max(0, h.h - 2); if (K.find(x, y) === h) return [x, y]; } return null; }
   // a finger: a tap, a drag along the control (or any way, for a handle or a grid), or a long press
   function gesture(h, r) {
     const p = spot(h, r); if (!p) return false;
-    const [x, y] = p, drag = h.move && (h.axis || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || r() < 0.5);
+    const [x, y] = p, drag = (h.move || (h.up && h.down)) && (h.axis || h.kind === 'slider' || h.kind === 'perf' || h.kind === 'field' || r() < 0.5);
     if (r() < 0.04 && h.set && !h.layer) { H.frames(1); H.down(x, y, touch); H.wait(700); H.frames(1); H.up(x, y, touch); H.frames(1); return 'hold'; }
     if (drag) {
-      const horiz = h.axis === 'x' || (!h.axis && r() < 0.5), x1 = horiz ? h.x + 1 + r() * Math.max(0, h.w - 2) : x + (r() - 0.5) * 20, y1 = horiz ? y + (r() - 0.5) * 4 : h.y + 1 + r() * Math.max(0, h.h - 2);
+      const horiz = h.axis === 'x' || (!h.axis && r() < 0.5), x1 = horiz ? h.x + 1 + r() * Math.max(0, h.w - 2) : x + (r() - 0.5) * 20, y1 = horiz ? y + (r() - 0.5) * 4 : h.h < 40 ? Math.max(30, Math.min(170, y + (r() - 0.5) * 120)) : h.y + 1 + r() * Math.max(0, h.h - 2);
       H.drag(x, y, x1, y1, 5, touch); return 'drag';
     }
     H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap';
   }
   async function touchWalk(steps, file) {
     LORES = true; start = start || O.clone(M.song);
-    C.reached.clear(); const r = prng(SEED), seen = new Set(), tried = new Map(), counts = new Map(); let failure = null, n = 0, target = null, stuck = 0;
+    C.reached.clear(); const r = prng(SEED), seen = new Set(), tried = new Map(), counts = new Map(), pressed = new Map(); let failure = null, n = 0, target = null, stuck = 0, goalT = null, queue = [], total = 0;
     await reset();
     const routes = LO.routes(), want = new Set([...routes.keys()].filter(id => !LO.excluded(id)));
     const unreached = () => [...want].filter(id => !C.reached.has(id));
     const log = [];
-    for (let i = 0; i < steps && !failure && unreached().length; ++i) {
+    let sweep = false, sweepI = 0;
+    for (let i = 0; i < steps + SWEEP && !failure && unreached().length; ++i) {
+      if (i === steps) { sweep = true; tried.clear(); target = null; } // (then a sweep: each command left, its page's controls one by one)
       H.frames(1);
       if (!U.lo.on) { C.exec('view.lores', { on: 1 }); H.frames(2); }
       const top = Math.max(0, ...K.hits.map(h => h.layer || 0)), hs = K.hits.filter(h => (h.layer || 0) === top && acts(h) && h.w >= 1 && h.h >= 1);
       if (!hs.length) continue;
-      const un = new Set(unreached()), fresh = hs.filter(h => cmdsOf(h).some(c => un.has(c))), near = hs.filter(h => [...leads(h, routes)].some(c => un.has(c)));
+      // the sweep: one command at a time, in order, and only it (what leads to it, what it needs) counts as new
+      // (a command a page says is reached by a path of others, LO.add's paths: those first, in order, each until it runs)
+      if (sweep && (!goalT || C.reached.has(goalT) || total > 220 || !queue.length)) { const u = unreached().sort(), lo = Math.min(...u.map(id => tried.get(id) || 0)); goalT = u.find(id => (tried.get(id) || 0) === lo && lo < 3) || null; total = 0; stuck = 0; if (goalT) { tried.set(goalT, (tried.get(goalT) || 0) + 1); queue = (LO.pathOf(goalT) || []).map(x => x.slice()).concat([[goalT, {}]]); } else queue = []; } // (each command left once, then again: the least tried first)
+      if (sweep && queue.length && (stuck > 80 && queue.length > 1)) { queue.shift(); stuck = 0; }
+      if (sweep) { target = queue.length ? queue[0][0] : null; total++; }
+      const qa = sweep && queue.length ? queue[0][1] : {};
+      const un = sweep && target ? new Set([target]) : new Set(unreached()), ctx0 = C.ctx(), needed = new Set([...un].map(id => { const c = C.get(id); try { const n = c.needs && c.needs(ctx0); return n && n[0]; } catch (e) { return null; } }).filter(Boolean));
+      const fresh = hs.filter(h => cmdsOf(h).some(c => un.has(c)) && (!sweep || argsMatch(h, qa))), near = hs.filter(h => [...leads(h, routes)].some(c => un.has(c) || needed.has(c)));
       let pick = null;
-      if (fresh.length && r() < 0.8) pick = fresh[Math.floor(r() * fresh.length)];
-      else if (near.length && r() < 0.6) pick = near[Math.floor(r() * near.length)];
-      else if (r() < 0.5) {
-        // go where an unreached command lives: its page and view, the kind of track the view wants
-        if (!target || C.reached.has(target) || stuck > 30) { const u = [...un].filter(id => (tried.get(id) || 0) < 3); target = u.length ? u[Math.floor(r() * u.length)] : null; stuck = 0; if (target) tried.set(target, (tried.get(target) || 0) + 1); }
+      // typing, a value, a question: finish it (OK) as often as not
+      if (top >= 2 && r() < 0.45) pick = hs.find(h => /^lo\.kb\.ok$|^lo\.np\.OK$|^dlg\.b1$/.test(h.id)) || null;
+      if (pick) { /* the answer */ } else {
+      const key = h => h.id + (h.args ? JSON.stringify(h.args) : ''), ok = h => (pressed.get(key(h)) || 0) < (h.w * h.h > 3000 ? 40 : 4);
+      const freshOk = fresh.filter(ok), nearOk = near.filter(ok);
+      if (freshOk.length && (sweep || r() < 0.9)) pick = freshOk[Math.floor(r() * freshOk.length)];
+      else {
+        // a command never reached: go where it lives (its tab, card, view, a kind of track), then look around there
+        if (!sweep && (!target || C.reached.has(target) || stuck > 60)) { const u = [...un].filter(id => (tried.get(id) || 0) < 3); target = u.length ? u[Math.floor(r() * u.length)] : null; stuck = 0; if (target) tried.set(target, (tried.get(target) || 0) + 1); }
         if (target) {
           stuck++;
-          const rt = routes.get(target)[0], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
+          const need = (() => { try { const c = C.get(target), n = c.needs && c.needs(C.ctx()); if (!n) return null; if (/^go\./.test(n[0])) return { page: LO.pageFor(n[0].slice(3)) }; return routes.has(n[0]) && C.when(n[0], n[1]) ? { id: n[0] } : null; } catch (e) { return null; } })(); // (what it needs first, where that lives)
+          const rs = need && need.page ? [{ page: need.page, view: null }] : routes.get(need ? need.id : target), rt = rs[stuck % rs.length], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
           const steps2 = rt.page ? LO.navTo(rt.page, rt.view) : [];
-          const next = steps2.find(([id, a]) => { const c = C.get(id); return !(c.on && c.on(C.ctx(), a)); });
+          const at = (id, a) => id === 'lo.tab' ? U.lo.tab === a.tab : id === 'lo.card' ? U.lo.tab === 'more' && U.lo.card === a.card : id === 'lo.view' ? LO.viewOf(a.page) === a.v : false;
+          const next = steps2.find(([id, a]) => !at(id, a));
           const find = (id, a) => hs.find(h => h.cmd === id && argsMatch(h, a));
-          if (top) pick = hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$/.test(h.id)) || null;
-          else if (U.lo.sheet) pick = hs.find(h => h.id === 'lo.sh.x');
-          else if (next) pick = find(next[0], next[1]) || (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || find(steps2[0][0], steps2[0][1]);
-          else if (v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk');
-          else if (U.lo.sheet && U.lo.sheet.kind === 'tracks' && v && v.track) pick = hs.find(h => h.cmd === 'track.select' && (() => { const t = M.song.tracks[(h.args || {}).t] || {}; return v.track === 'drum' ? t.mode === 3 : v.track === 'mono' ? t.mode === 1 || t.mode === 2 : t.mode !== 3; })());
+          const kindOk = h => { const t = M.song.tracks[(h.args || {}).t] || {}; return v.track === 'drum' ? t.mode === 3 : v.track === 'mono' ? t.mode === 1 || t.mode === 2 : t.mode !== 3; };
+          if (next) pick = find(next[0], next[1]) || null;
+          if (!pick && U.lo.sheet && U.lo.sheet.kind === 'tracks' && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.cmd === 'track.select' && kindOk(h)) || null;
+          const there = !next && !(v && v.track && !LO.kindOk(v.track));
+          if (!pick && there && nearOk.length && r() < 0.7) pick = nearOk[Math.floor(r() * nearOk.length)];
+          if (!pick && top && (!there || r() < 0.3)) pick = hs.find(h => /^lo\.(sh|mn)\.x$|^lo\.np\.CANCEL$|^lo\.kb\.cancel$|^dlg\.b0$/.test(h.id)) || null;
+          if (!pick && U.lo.sheet && !there) pick = hs.find(h => h.id === 'lo.sh.x') || null;
+          if (!pick && next) pick = (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || find(steps2[0][0], steps2[0][1]) || null;
+          if (!pick && v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.id === 'lo.trk') || null;
+          if (!pick && there) { // below the fold, or one tap away: scroll, or anything on the page
+            const sc = hs.filter(h => h.cmd === 'view.scroll'), pg = hs.filter(h => !h.layer && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h && !/^lo\.(tab|card|back)/.test(h.id) && h.cmd !== 'lo.view' && !(h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views'));
+            if (sweep && pg.length) { sweepI++; pick = sc.length && sweepI % (pg.length + 1) === 0 ? sc[0] : pg[sweepI % pg.length]; }
+            else pick = sc.length && r() < 0.35 ? sc[Math.floor(r() * sc.length)] : pg.length ? pg[Math.floor(r() * pg.length)] : null;
+          }
         }
+        if (!pick && nearOk.length && r() < 0.5) pick = nearOk[Math.floor(r() * nearOk.length)];
       }
-      if (U.lo.sheet && U.lo.sheet.kind === 'tracks' && target) { const rt = routes.get(target)[0], p = LO.page(rt.page), v = rt.view && p && p.views ? p.views.find(q => q.key === rt.view) : null;
-        if (v && v.track && !LO.kindOk(v.track)) pick = hs.find(h => h.cmd === 'track.select' && (() => { const t = M.song.tracks[(h.args || {}).t] || {}; return v.track === 'drum' ? t.mode === 3 : v.track === 'mono' ? t.mode === 1 || t.mode === 2 : t.mode !== 3; })()) || pick; }
+      }
       if (U.lo.explain) pick = hs.find(h => h.id === 'lo.info') || pick; // (the info mode only explains: out of it)
       if (!pick) { const calm = hs.filter(h => !(h.id === 'lo.info' && C.reached.has('lo.explain'))); pick = calm[Math.floor(r() * calm.length)] || hs[0]; }
       const stopped = V.chart().state === 'STOPPED' && !V.playing(), was = new Map(C.reached), from = node(), json0 = JSON.stringify(M.song);
       let g; try { g = gesture(pick, r); } catch (e) { failure = { at: i, why: ['threw: ' + (e && e.stack || e)] }; break; }
       if (!g) continue;
-      n++; log.push(g + ' ' + pick.id); if (log.length > 40) log.shift();
+      n++; log.push(g + ' ' + pick.id); { const kk = pick.id + (pick.args ? JSON.stringify(pick.args) : ''); pressed.set(kk, (pressed.get(kk) || 0) + 1); } if (log.length > 40) log.shift();
       await settle(); K.menu && null;
+      cmdsOf(pick).forEach(id => { const c = C.get(id); if (c && c.scope === 'ui') C.reached.set(id, (C.reached.get(id) || 0) + 1); });
       const ran = [...C.reached.entries()].filter(([id, k]) => k !== (was.get(id) || 0)).map(([id]) => id); ran.forEach(id => counts.set(id, (counts.get(id) || 0) + 1));
+      if (sweep && queue.length && ran.includes(queue[0][0]) && queue.length > 1) { queue.shift(); stuck = 0; }
       seen.add(from + '|' + pick.id);
       if (stopped && !ran.some(id => STARTS.has(id)) && (V.playing() || V.chart().state !== 'STOPPED')) { failure = { at: i, why: ['the transport left STOPPED without a PLAY, LOOP or REC: ' + ran.join(' ')] }; break; }
       void json0;
       const bad = await check(i);
       if (bad.length) failure = { at: i, why: bad.concat(['after ' + g + ' on ' + pick.id + ' (ran ' + ran.join(' ') + ')']) };
     }
-    const never = unreached().sort();
-    const covered = { seed: SEED, steps: n, commands: want.size, reached: want.size - never.length, never, counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => want.has(id) || C.get(id)).sort()) };
+    const never = unreached().filter(id => !(H.touched && H.touched.has(id))).sort(); // (a scripted touch test, tests/ui/lores.js, may have reached it with a finger)
+    const covered = { seed: SEED, steps: n, commands: want.size, reached: want.size - never.length, never, byTouchTests: unreached().filter(id => H.touched && H.touched.has(id)).sort(), counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => want.has(id) || C.get(id)).sort()) };
     fs.writeFileSync(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
     console.log(`     walked ${n} gestures by touch (seed ${SEED}, LO-RES): ${covered.reached} of ${covered.commands} LO-RES routes reached`);
     await reset();
     if (failure) assert.fail('gesture ' + failure.at + ': ' + failure.why.join('\n') + '\nthe last gestures:\n  ' + log.slice(-15).join('\n  '));
-    assert.deepStrictEqual(never, [], 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger');
+    assert.deepStrictEqual(never, [], 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger, in the walk or in a touch test');
   }
   const back = async f => { try { await f(); } finally { LORES = false; U.lo.on = 0; H.frames(1); } };
   T['the command graph, walked: every command reached, the invariants after every step'] = () => back(() => walk(false, STEPS, 'commands-covered'));

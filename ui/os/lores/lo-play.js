@@ -34,7 +34,7 @@ LO.trackHeader = (x, y, w, h, o = {}) => {
   K.elide('lo.trk.l', cx + 10, y + h - 8, cw - 14, line, 'g5', 'small');
   const m = Math.min(1, (M.meters && M.meters[o.title ? M.meters.length - 1 : t] || 0) * 1.4);
   G.fill(cx + 10, y + h - 3, (cw - 14) * m, 1, m > 0.95 ? 'rec' : 'play');
-  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + ': tap for the list of tracks; swipe left or right for the next',
+  K.region(cx, y, cw, h, { id, cursor: 'finger', cmds: ['lo.sheet', 'lo.track'], args: { kind: 'tracks' }, tip: (o.title || tr.name) + '. Tap for the tracks, swipe for the next one',
     click: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24) { C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); return; } if (d && d.moved) return; C.exec('lo.sheet', { kind: 'tracks' }); },
     up: (mx, my, d) => { if (d && Math.abs(mx - d.x0) > 24 && !(mx >= cx && mx < cx + cw && my >= y && my < y + h)) C.exec('lo.track', { d: mx < d.x0 ? 1 : -1 }); } });
 };
@@ -60,7 +60,7 @@ LO.perfBar = (id, t, k, x, y, w, h, o = {}) => {
   const at = mx => clamp(Math.round(b.min + (mx - x) / w * (b.max - b.min)), b.min, b.max);
   const go = (value, final, sm) => C.exec(cmd, Object.assign({}, a0, { value, final, smooth: sm }), { merge: K.drag ? 'drag:' + K.drag.t0 : null });
   const dest = !master && V.destFor ? V.destFor('perform.gesture', { t, k }) : null;
-  return K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', axis: 'x', cmd, args: a0, dest, tip: C.tipOf(cmd, a0) + (lane ? '. A recorded lane moves it: press and hold to clear it' : ''),
+  return K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', axis: 'x', cmd, args: a0, dest, tip: C.tipOf(cmd, a0),
     get: val, set: nv => go(clamp(Math.round(nv), b.min, b.max), true, 'JUMP'), min: b.min, max: b.max, def: b.def,
     extra: lane ? [{ id: 'clear', label: 'CLEAR', cmd: 'perform.clearLane', args: { t, k } }] : null,
     move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } go(at(mx), false); },
@@ -95,10 +95,10 @@ function bars(r) {
   const y2 = r.y + 33, sw = 54, vw = 46;
   LO.patternChips(x, y2, w - sw - 2 - 32 - 2 * (vw + 2), 26);
   LO.btn('lo.p.remix', x + w - sw - 32 - 2 * (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'remix' }, label: 'REMIX', icon: null, tip: 'The REMIX pads: stutter, tape stop, reverse and the rest' });
-  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'How a move of a bar is timed: SMOOTH, LATCH or HOLD, ONCE or LOOP; the lanes recorded; the master' });
+  LO.btn('lo.p.moves', x + w - sw - 32 - (vw + 2), y2, vw, 26, { cmd: 'lo.view', args: { page: 'play', v: 'moves' }, label: 'MOVES', icon: null, tip: 'How a move of a bar is timed, the lanes recorded, the master' });
   LO.btn('lo.prec', x + w - sw - 32, y2, 30, 26, { cmd: 'perform.record', label: '', col: 'rec', acc: 'rec', ink: 'white' });
   const set = clamp(U.lo.set | 0, 0, LO.SETS.length - 1), next = (set + 1) % LO.SETS.length;
-  LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'The bars: ' + LO.SETS[set][2] + '. Tap for ' + LO.SETS[next][0] });
+  LO.btn('lo.set', x + w - sw, y2, sw, 26, { cmd: 'lo.set', args: { v: next }, label: LO.SETS[set][0] + ' ›', on: false, tip: 'Now ' + LO.SETS[set][2].toLowerCase() + '. Tap for ' + LO.SETS[next][0] });
   // the bars, large (a drum track has no filter of its own: the ones it has)
   const keys = LO.SETS[set][1].filter(k => V.perfCtl(t, k)), y3 = y2 + 28, bh = 26;
   keys.forEach((k, j) => LO.perfBar('lo.' + k + '.' + t, t, k, x, y3 + j * (bh + 1), w, bh, { label: (V.PERF.find(P => P.k === k) || {}).name }));

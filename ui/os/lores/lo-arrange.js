@@ -9,7 +9,7 @@
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, LO = V.lo;
 const clamp = K.clamp;
 C.defs('lores', [
-  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'ALONE: a change here makes a new scene for this section only. Tap to change the scene, ghosts too' : 'A change here changes the scene, and its ghosts with it. Tap for ALONE: this section only',
+  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'ALONE. A change makes a new scene for this section only' : 'A change here changes the scene and its ghosts. Tap for ALONE',
     gen: () => ({}), run: () => { U.lo.alone = U.lo.alone ? 0 : 1; } },
 ]);
 const sceneName = k => (E.sceneOf(M.song, k) || {}).name || '?';
@@ -57,7 +57,7 @@ function song(r, p) {
       G.fill(gx + fw - 6, y + 4, 5, 18, 'g13'); G.frame(gx + fw - 6, y + 4, 5, 18, 'black');
       K.elide(gid + '.l', gx + 4, y + 13, gw - 10, bars + (bars === 1 ? ' BAR' : ' BARS') + (sec.repeat > 1 ? ' x' + sec.repeat : ''), 'white', 'small');
       const set = v => C.exec('section.bars', { k, bars: clamp(Math.round(v), 1, 256) }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
-      K.region(gx, y, gw, 26, { id: gid, cursor: 'ew', cmd: 'section.bars', args: { k }, axis: 'x', tip: 'How long ' + sceneName(k) + ' plays: drag the grip left or right; tap to type it',
+      K.region(gx, y, gw, 26, { id: gid, cursor: 'ew', cmd: 'section.bars', args: { k }, axis: 'x', tip: 'How long ' + sceneName(k) + ' plays. Drag the grip, or tap to type it',
         get: () => (s.sections[k] || {}).bars || 1, set, min: 1, max: 256, def: 4, step: 1,
         down: () => { K.drag.b0 = bars; },
         move: mx => { const dd = K.drag; if (!dd.lock) { if (Math.abs(mx - dd.x0) < 5) return; dd.lock = 1; } set(dd.b0 + Math.round((mx - dd.x0) / 8)); },
@@ -107,7 +107,7 @@ function scenes(r, p) {
       K.bevel3(c[0], y, c[1], TH, pr, cur ? col : 'g12');
       if (!cur) G.fill(c[0] + 2, y + 2, c[1] - 4, 4, col);
       K.elide(id + '.n', c[0] + 5, y + 16, c[1] - 34, sc.name, 'ink', 'small');
-      s.tracks.slice(0, 16).forEach((t, j) => G.fill(c[0] + 5 + j * 5, y + TH - 17, 4, 4, sc.pats[j] >= 0 ? G.TRACK[j % 8] : 'g9'));
+      s.tracks.forEach((t, j) => G.fill(c[0] + 5 + j * Math.min(8, Math.floor((c[1] - 10) / Math.max(1, s.tracks.length))), y + TH - 17, 4, 4, sc.pats[j] >= 0 ? G.TRACK[j % 8] : 'g9'));
       K.label(id + '.i', c[0] + 5, y + TH - 7, c[1] - 10, (i + 1) + (cur ? (playing ? ' · PLAYING' : ' · HERE') : ''), cur ? 'ink' : 'g6', 'small');
       K.region(c[0], y, c[1], TH, { id, cursor: 'finger', cmd: 'scene.launch', args: { i }, tip: C.tipOf('scene.launch', { i }), click: (mx, my, d) => { if (d && d.moved) return; C.exec('scene.launch', { i }); } });
       LO.btn(id + '.more', c[0] + c[1] - 28, y + 2, 26, 26, { cmd: 'lo.sheet', args: { kind: 'scene', i }, label: '…', icon: null, font: 'title', tip: 'This scene: add it to the song, rename it, colour it, delete it' });

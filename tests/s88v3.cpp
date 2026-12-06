@@ -186,7 +186,10 @@ int main() {
             const std::string now = readFile(ui + "/songs/" + f), was = readFile(tests + "/fixtures/v2/" + f);
             if (now.empty() || was.empty()) continue;
             ++demoN;
-            const Json a = migrateSong(parsed(was)), b = parsed(now);
+            const Json a = migrateSong(parsed(was));
+            Json b = parsed(now);
+            // (ACID JAM's SUBs, section 19, are new music the version 2 file never had: the patterns as written)
+            if (Json* ts = b.find("tracks")) for (auto& tj : ts->items()) if (Json* ps = tj.find("patterns")) for (auto& pj : ps->items()) if (pj.find("subs")) pj.set("subs", Json::array());
             const Song sa = songFromJson(a);
             const int bars = std::min(16, std::max(1, sa.loop[1]));
             (void)bars;

@@ -33,7 +33,7 @@ LO.num = (id, x, y, w, h, o) => {
   const vs = o.fmt ? o.fmt(v) : String(v), big = h >= 34 && G.tw(vs, 'title') <= w - 6;
   K.elide(id + '.v', x + 3, y + (o.label ? h / 2 + 4 : h / 2), w - 6, vs, act ? 'white' : 'ink', big ? 'title' : 'small', 'center');
   const hk = valueHooks(o), step = hk.step, range = (o.max - o.min) || 1;
-  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, tip: (o.tip || '') + '. Drag left or right; tap to type a value',
+  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, tip: o.tip || 'Drag left or right, or tap to type it',
     down: () => { K.drag.v0 = o.get(); },
     move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } const per = Math.max(2, Math.min(12, 160 / (range / step))); hk.set(d.v0 + Math.round((mx - d.x0) / per) * step); },
     click: (mx, my, d) => { if (d && d.moved) return; LO.numpad(o.label || o.tip || 'A VALUE', hk); },
@@ -50,7 +50,7 @@ LO.bar = (id, x, y, w, h, o, label, col) => {
   K.elide(id + '.n', x + 4, y + h / 2 + 1, w - vw - 10, label || '', 'black', 'small'); K.elide(id + '.nn', x + 3, y + h / 2, w - vw - 10, label || '', 'white', 'small');
   K.elide(id + '.vs', x + w - vw - 2, y + h / 2 + 1, vw, vs, 'black', 'small', 'right'); K.elide(id + '.v', x + w - vw - 3, y + h / 2, vw, vs, 'white', 'small', 'right');
   const hk = valueHooks(o), at = mx => o.min + (mx - x) / w * (o.max - o.min);
-  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'slider', axis: 'x', cmd: o.cmd, tip: (o.tip || label || '') + '. Drag along it, or tap where it should be',
+  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'slider', axis: 'x', cmd: o.cmd, tip: o.tip || label || 'Drag along it, or tap where it goes',
     move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } hk.set(at(mx)); },
     click: (mx, my, d) => { if (d && d.moved) return; hk.set(at(mx)); },
     wheel: d => hk.set(o.get() + d * Math.max(hk.step, Math.round((o.max - o.min) / 100))) }));
@@ -64,7 +64,7 @@ LO.pick = (id, x, y, w, h, o) => {
   if (o.label) K.elide(id + '.l', x + 4, y + h / 2, lw - 6, o.label, 'g5', 'small');
   K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, o.fmt ? o.fmt(v) : cur, 'ink', 'small');
   G.icon('caret', x + w - 13, y + (h - 12) / 2, 'g3');
-  return K.region(x, y, w, h, { id, cursor: 'finger', cmd: o.cmd, cmds: [o.cmd, 'lo.sheet'], tip: b.tip + '. Tap for the choices',
+  return K.region(x, y, w, h, { id, cursor: 'finger', cmd: o.cmd, cmds: [o.cmd, 'lo.sheet'], leads: o.leads || [].concat(...opts.map(op => (op && op.leads) || [])), tip: b.tip || 'Tap for the choices',
     click: (mx, my, d) => { if (d && d.moved) return; C.exec('lo.sheet', { kind: 'pick', cmd: o.cmd, args: o.args || {}, title: o.label || '' }); } });
 };
 // the choices of a command: its value's choices, or LO.opts[cmd](args) for one that takes a number from a list
@@ -118,7 +118,7 @@ function cell(id, c, x, y, w, h) {
   if (c.num) return LO.num(id, x, y, w, h, Object.assign(C.bind(c.num, c.args || {}), { label: c.label != null ? c.label : C.labelOf(c.num, c.args || {}) }, c.o || {}));
   if (c.pick) return LO.pick(id, x, y, w, h, { cmd: c.pick, args: c.args, label: c.label != null ? c.label : C.labelOf(c.pick, c.args || {}), opts: c.opts, fmt: c.fmt });
   if (c.field) return K.textField(id, x, y, w, h, Object.assign(C.bind(c.field, c.args || {}), { max: c.max || 20, font: 'small', elide: true, upper: c.upper }));
-  if (c.btn) return LO.btn(id, x, y, w, h, Object.assign({ icon: null }, c.btn));
+  if (c.btn) { const b = Object.assign({ icon: null }, c.btn); if (typeof b.label === 'string' && b.label) b.label = G.fit(b.label, w - (b.icon ? 26 : 8), b.font || 'small'); return LO.btn(id, x, y, w, h, b); } // (a label may hold a name: cut to fit)
   if (c.draw) return c.draw(x, y, w, h);
   if (c.label) return K.elide(id, x + 2, y + h / 2, w - 4, c.label, c.col || 'ink', 'small');
 }
@@ -243,7 +243,7 @@ LO.list = (id, r, items, o = {}) => {
       const hw = it.hint ? Math.min(64, Math.ceil(G.tw(it.hint, 'small')) + 4) : 0;
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
       if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
-      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', args: it.args, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
+      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
         click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say('Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); } });
     });
   }, { snap: RH + 2, state: o.state });

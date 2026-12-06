@@ -4,7 +4,7 @@
 // in. INIT: any part of the song back to plain.
 (function () {
 'use strict';
-const M = window.S88, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = V.lo;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, L = window.S88L, LO = V.lo;
 const clamp = K.clamp;
 const F = () => V.files;
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
@@ -48,12 +48,12 @@ LO.SHEETS.diskDelete = () => ({ title: 'THROW A SAVED SONG AWAY', items: (U.file
 function presets(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, kind = U.files.kind, KINDS = F().KINDS, shown = F().shownPresets(), sel = shown[U.files.sel];
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr', 30], 2), kn = (KINDS.find(k => k[0] === kind) || KINDS[0])[1];
-  LO.btn('lo.fl.kind', cs[0][0], b.y, cs[0][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetKinds' }, label: kn, icon: 'caret', tip: 'Which presets: sounds, kits, effects, inserts, mangles, grooves' });
-  LO.btn('lo.fl.cat', cs[1][0], b.y, cs[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetCats' }, label: U.files.cat, icon: 'folder', tip: 'Which category' });
+  LO.btn('lo.fl.kind', cs[0][0], b.y, cs[0][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetKinds' }, label: G.fit(String(kn), cs[0][1] - 30, 'small'), icon: 'caret', tip: 'Which presets: sounds, kits, effects, inserts, mangles, grooves' });
+  LO.btn('lo.fl.cat', cs[1][0], b.y, cs[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'presetCats' }, label: G.fit(String(U.files.cat), cs[1][1] - 30, 'small'), icon: 'folder', tip: 'Which category' });
   LO.btn('lo.fl.load', cs[2][0], b.y, cs[2][1], 26, { cmd: 'preset.load', args: sel ? F().loadArgs(kind, sel) : { name: '' }, label: 'LOAD', icon: 'import', face: sel ? 'select' : null, inkOff: sel ? 'white' : 'ink', disabled: !sel || !C.when('preset.load', F().loadArgs(kind, sel)), tip: sel ? 'Load ' + sel.name + ' into the track' : 'Tap a preset first' });
   LO.btn('lo.fl.pdel', cs[3][0], b.y, cs[3][1], 26, { cmd: 'preset.delete', args: { kind, name: sel && sel.src === 'USER' ? sel.name : '' }, label: '', tip: 'Delete this preset of yours' });
   if (!shown.length) { K.label('lo.fl.nop', x + 4, b.y + 44, w - 8, 'NONE HERE', 'g5', 'small'); return; }
-  LO.list('lo.fl.p', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i } })));
+  LO.list('lo.fl.p', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, shown.map((q, i) => ({ label: q.name, hint: q.src === 'USER' ? 'YOURS' : F().catOf(q), on: i === U.files.sel, cmd: 'presets.pick', args: { i }, leads: q.src === 'USER' ? ['preset.delete'] : null })).sort((a, c) => (c.hint === 'YOURS') - (a.hint === 'YOURS'))); // (yours first)
 }
 LO.SHEETS.presetKinds = () => ({ title: 'PRESETS', items: V.files.KINDS.map(([k, n], v) => ({ label: n, cmd: 'presets.kind', args: { v }, on: U.files.kind === k })) });
 LO.SHEETS.presetCats = () => { const all = V.files.allOf(U.files.kind), cats = ['ALL'].concat([...new Set(all.map(V.files.catOf))]); return { title: 'CATEGORY', items: cats.map(cat => ({ label: cat, icon: 'folder', cmd: 'presets.cat', args: { cat }, on: U.files.cat === cat })) }; };

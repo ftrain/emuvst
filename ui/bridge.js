@@ -84,7 +84,7 @@
 // Event "s88status", about 30 times a second, JSON text:
 //   { tracks: n, meters: [n + 1] (the tracks, then the master; peaks, decaying), activity: [n][8] (voice levels),
 //     pool: [n] (oscillators in use of 128), transport: {playing, posSteps, bar, rec, mode, metro, bpm}, fill,
-//     playStep: [n], cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
+//     playStep: [n], playPass: [n] (the pass of the pattern playing, for its SUBs), cur: [n] (pattern playing), queued: [n] (-1 or the pattern waiting for the bar),
 //     tablePos: [n] (each track's first TABLE operator on its most recent voice: [x, y, z], 0..127 along each axis (as pos) of
 //       its set's lattice; before a note, where pos/posY/posZ put it; null on a track without a TABLE operator),
 //     eq: [n] (each strip EQ as heard, a lane applied: [low, mid, midF, high] 0..127; null when flat or off),
@@ -125,7 +125,7 @@
 //   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(16)  oscillators in use
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
-//   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
+//   M.trackState[t]        {queued, pass}                    M.scenePending   M.stutterOn   M.status (the last)
 //   M.tablePos[t]          [x, y, z] 0..127 or null: where track t's TABLE operator reads in its set (the cube view's point)
 //   M.eqNow[t]             [low, mid, midF, high] 0..127 or null (flat): track t's strip EQ as heard, a lane applied (14.1)
 //   M.playPos[t]           null or [{op, voice, kind: 'SAMPLE' | 'TABLE', sample, pos, loop, rev, frame}]: where track t's sounding voices read
@@ -328,6 +328,7 @@ function onStatus(raw) {
     if (ops.length) { if (M.onEngineOps) M.onEngineOps(ops); else ops.forEach(op => { M.song.tracks[op.path[1]].cur = op.value; }); }
   }
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
+  for (let t = 0; t < MAXT; ++t) M.trackState[t].pass = st.playPass && t < n ? st.playPass[t] || 0 : 0; // (the pass a SUB counts: section 19)
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
   for (let t = 0; t < MAXT; ++t) M.playPos[t] = st.playPos && t < n ? st.playPos[t] : null;

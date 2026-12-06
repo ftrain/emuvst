@@ -3,7 +3,7 @@
 // pitched track that can follows the chords, its notes written against the home chord, playing the same); the band's
 // are version 3 from the composer:
 //   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song
-//   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats
+//   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats; SUBs vary the hats and the 303 (tools/acid_subs.js)
 //   trance-gate.json  a gated supersaw pad, four on the floor
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
@@ -370,9 +370,10 @@ const toV3 = song => {
 fs.mkdirSync(OUT, { recursive: true });
 const idx = [];
 const ML = require('./mix_levels.js'); // ---- MXA-88: the songs' track trims and song.mix.gain (tools/levels.json, from build/s88level songs --write)
-const write = (file, song0, kind, about) => {
+const write = (file, song0, kind, about, post) => {
   const song = toV3(song0);
   ML.applySongTrims(file, song);
+  if (post) post(song); // (after the engine's migration and adoptFollow: ACID JAM's SUBs, section 19)
   fs.writeFileSync(path.join(OUT, file), JSON.stringify(song));
   const bars = song.sections.reduce((a, x) => a + (x.bars || 1) * (x.repeat || 1), 0), secs = Math.round(bars * 4 * 60 / song.bpm);
   idx.push({ file, name: song.name, kind, about, bpm: song.bpm, bars, length: Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), tracks: song.tracks.length });
@@ -383,7 +384,7 @@ const write = (file, song0, kind, about) => {
 engine = await S88Engine({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
 engine._s88_init(48000, 128);
 write('river.json', river(), 'demo', 'The demo song finished: a D dorian groove with an intro, two verses, a chorus where the choir sings, a gated breakdown, a peak and an outro.');
-write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs.');
+write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the 303 each time round.', require('./acid_subs.js'));
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
 write('choir.json', choir(), 'showcase', 'A hymn for four formant singers, soprano, alto, tenor and bass, each its own voice type, the same words together.');
 write('euclid.json', euclid(), 'showcase', 'Euclidean rhythms against each other: 5 in 16, 7 in 12, 9 in 16, 3 in 7, 5 in 12, 4 in 9, 3 in 8. Each track has its EUCLID mangle (off) and the pattern it bakes.');

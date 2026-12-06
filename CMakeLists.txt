@@ -251,6 +251,11 @@ target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
+add_executable(s88subseq tests/s88subseq.cpp)
+target_link_libraries(s88subseq PRIVATE s88_engine)
+add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)
@@ -334,7 +339,7 @@ if(S88_NATIVE)
   # every page by the mouse, keys, undo/redo, the qwerty piano, a floppy out and back in, a save (in a scratch home)
   add_test(NAME s88native_pages COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/pages.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  # LO-RES, the 320x200 video mode: every tab by a finger, a drum step, back to HI-RES (shots at 1x and 4x)
+  # LO-RES, the 320x200 video mode: every tab by a finger, a drum step, the keys dragged, a name typed by taps, back to HI-RES
   add_test(NAME s88native_lores COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/lores.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
   set_tests_properties(s88native s88native_pages s88native_lores PROPERTIES TIMEOUT 300
