@@ -39,21 +39,21 @@ function draw(r) {
   const now = (M.speechNow && M.speechNow.word || '').toLowerCase();
   const cards = words.map((w, i) => { const ph = M.wordPhonemes ? M.wordPhonemes(w).join(' ') : ''; const nt = notes.length ? notes[i % notes.length] : null, pass = notes.length ? Math.floor(i / notes.length) + 1 : 0;
     const sung = nt ? M.noteName(nt.n) + ' · STEP ' + (nt.s + 1) + (pass > 1 ? ' · PASS ' + pass : '') : 'NO NOTES';
-    return { w, ph, sung, ww: Math.max(G.tw(w, 'ui'), G.tw(ph, 'small'), G.tw(sung, 'small')) + 18 }; });
+    return { w, ph, sung, ww: Math.min(c.w - 24, Math.max(G.tw(w, 'ui'), G.tw(ph, 'small'), G.tw(sung, 'small')) + 18) }; }); // (a card no wider than the row: a long word cut to fit)
   const iw = c.w - 24; let rowsN = 1, xx = 0; for (const cd of cards) { if (xx + cd.ww > iw) { rowsN++; xx = 0; } xx += cd.ww + 6; }
   rowsN = Math.min(3, Math.max(1, words.length ? rowsN : 1));
   const lh = 18 + 6 + 26 + 6 + rowsN * 52 + 4;
   const lr = K.panel(c.x + 6, c.y, c.w - 12, lh, 'LYRIC · ' + tr.name + ' SINGS A WORD A NOTE', { col: 'g3', icon: 'pVoice' });
-  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, Object.assign(C.bind('track.lyric'), { upper: false, max: 120, allowEmpty: true, elide: true, placeholder: 'Type the words it sings' })); // (a long lyric shows cut; it is kept whole)
+  K.textField('vc.lyric', lr.x, lr.y, lr.w, 24, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, placeholder: 'Type the words it sings' })); // (a long lyric shows cut; it is kept whole, up to the schema's 2000)
   let x = lr.x, y = lr.y + 32;
   if (!words.length) K.label('vc.nowords', lr.x + 4, y + 20, lr.w - 8, 'No words yet: type a lyric above.', 'g4');
   cards.forEach((cd, i) => {
     if (x + cd.ww > lr.x + lr.w) { x = lr.x; y += 52; } if (y + 46 > lr.y + lr.h + 4) return;
     const on = now && now === cd.w.toLowerCase();
     G.bevel(x, y, cd.ww, 46, !on, on ? 'amber' : 'paper', 'white', 'g6'); if (on) G.frame(x - 1, y - 1, cd.ww + 2, 48, 'ink');
-    K.label('vc.w' + i, x + 8, y + 10, cd.ww - 12, cd.w, 'ink');
-    K.label('vc.p' + i, x + 8, y + 24, cd.ww - 12, cd.ph, 'g4', 'small');
-    K.label('vc.n' + i, x + 8, y + 37, cd.ww - 12, cd.sung, on ? 'ink' : 'amberDk', 'small');
+    K.label('vc.w' + i, x + 8, y + 10, cd.ww - 12, G.fit(cd.w, cd.ww - 12, 'ui'), 'ink');
+    K.label('vc.p' + i, x + 8, y + 24, cd.ww - 12, G.fit(cd.ph, cd.ww - 12, 'small'), 'g4', 'small');
+    K.label('vc.n' + i, x + 8, y + 37, cd.ww - 12, G.fit(cd.sung, cd.ww - 12, 'small'), on ? 'ink' : 'amberDk', 'small');
     K.region(x, y, cd.ww, 46, { id: 'vc.word' + i, tip: '"' + cd.w + '" is sung as ' + cd.ph + ', on ' + cd.sung.toLowerCase() });
     x += cd.ww + 6;
   });

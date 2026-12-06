@@ -46,6 +46,22 @@ function boot(opts = {}) {
   let rafQ = [], now = 0;
   global.requestAnimationFrame = f => rafQ.push(f);
   global.performance = { now: () => now };
+  // timers on the same virtual clock: the screen's setTimeouts (the bridge's commit of the song, an audition's note
+  // off, a toast) fire as the frames, ticks and waits move the clock, never by the wall clock, so the same code walks the
+  // same way however loaded the machine is (they fired by wall-clock time and the walk's path, and its coverage of
+  // table.page and table.addFrame, moved from run to run). The harness's own guards keep the real ones.
+  const realSetTimeout = global.setTimeout, realClearTimeout = global.clearTimeout;
+  let timers = [], timerId = 1;
+  global.setTimeout = (f, ms, ...a) => { const id = timerId++; timers.push({ id, at: now + Math.max(0, +ms || 0), f, a }); return id; };
+  global.clearTimeout = id => { if (typeof id === 'number') timers = timers.filter(t => t.id !== id); else realClearTimeout(id); };
+  const runTimers = () => {
+    for (let guard = 0; guard < 10000; ++guard) {
+      let t = null; for (const x of timers) if (x.at <= now && (!t || x.at < t.at || (x.at === t.at && x.id < t.id))) t = x;
+      if (!t) return;
+      timers = timers.filter(x => x !== t);
+      if (typeof t.f === 'function') try { t.f(...t.a); } catch (e) { errors.push('TIMER ' + (e && e.stack || e)); }
+    }
+  };
   // ---------------------------------------------------------------- the fake plugin
   const saved = { songs: new Map(), presets: {} };
   const meta = JSON.parse(fs.readFileSync(R + 'samples.json'));
@@ -112,12 +128,15 @@ function boot(opts = {}) {
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
   // every icon a page asks for that does not exist, over the whole run (the icons test reads it)
   H.missingIcons = new Set(); { const icon0 = H.G.icon; H.G.icon = (name, ...rest) => { if (!H.G.hasIcon(name)) H.missingIcons.add(name); return icon0(name, ...rest); }; }
-  H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
+  H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; runTimers(); step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep
-  H.until = async (cond, ms = 4000) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 5)); } return true; };
-  H.tick = async (n = 1) => { for (let i = 0; i < n; ++i) { await new Promise(r => setImmediate(r)); } };
-  H.wait = ms => { now += ms; };
+  // (the screen's timers run on the virtual clock: while waiting it moves 5 ms a turn, up to ms of it; the wall clock
+  // only guards against a hang)
+  H.until = async (cond, ms = 4000) => { const t0 = Date.now(); for (let v = 0; !cond(); v += 5) { if (v > ms || Date.now() - t0 > 4 * ms) return false; now += 5; runTimers(); await new Promise(r => setImmediate(r)); } return true; };
+  H.tick = async (n = 1) => { for (let i = 0; i < n; ++i) { await new Promise(r => setImmediate(r)); runTimers(); } };
+  H.wait = ms => { now += ms; runTimers(); };
+  H.realSetTimeout = realSetTimeout;
   H.ev = (x, y, o = {}) => Object.assign({ clientX: x, clientY: y, pointerId: 1, shiftKey: false, altKey: false, preventDefault() {}, deltaY: -1 }, o);
   H.move = (x, y, o) => { handlers.pointermove(H.ev(x, y, o)); };
   H.down = (x, y, o) => { handlers.pointermove(H.ev(x, y, o)); handlers.pointerdown(H.ev(x, y, o)); };

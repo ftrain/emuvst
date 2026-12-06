@@ -416,7 +416,12 @@ module.exports = (H, assert) => {
     await V.bandBuild('ORGANUM'); H.frames(1);
     assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
     assert(M.song.tracks.some(t => (t.lyric || '').length > 400), 'the long lyric is kept whole');
-    V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
+    // and every page that shows a lyric shows it within its box, the singer's track selected (VOICE, SOUND's card)
+    const sung = M.song.tracks.findIndex(t => (t.lyric || '').length > 400); keys(sung);
+    for (const pg of ['voice', 'sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
+    C.exec('track.lyric', { value: 'supercalifragilisticexpialidocious '.repeat(3).trim() + ' ' + 'x'.repeat(60) }); H.page('voice'); K.lint.clear(); H.frames(2);
+    assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'VOICE: long words fit too');
+    V.undo(); V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
   };
 
   // ------------------------------------------------------------------ the lint: no text overflows, every control has a tooltip
