@@ -28,7 +28,7 @@ function genres(r, p) {
   const cs = K.cols(x, w, ['2fr', '1fr', '1fr'], 2);
   K.textField('lo.bd.q', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, upper: false, max: 24, font: 'small', elide: true, placeholder: 'SEARCH', title: 'SEARCH A GENRE', tip: C.tipOf('band.search') });
   LO.btn('lo.bd.any', cs[1][0], b.y, cs[1][1], 26, { cmd: 'band.any', label: 'ANY', icon: 'dice' });
-  LO.btn('lo.bd.sort', cs[2][0], b.y, cs[2][1], 26, { cmd: 'lo.sheet', args: { kind: 'bandSort' }, label: U.band.sort || 'SORT', icon: 'caret', tip: 'Sort the genres: by name, year, place, family, tempo, mode' });
+  LO.btn('lo.bd.sort', cs[2][0], b.y, cs[2][1], 26, { cmd: 'lo.sheet', args: { kind: 'bandSort' }, label: U.band.sort || 'SORT', icon: 'caret', tip: 'Sort the genres' });
   LO.list('lo.bd.l', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, rowsOf('band.pick'));
 }
 LO.SHEETS.bandSort = () => ({ title: 'SORT THE GENRES', items: V.band.COLS.map(([col]) => ({ label: col + (U.band.sort === col ? (U.band.desc ? ' DOWN' : ' UP') : ''), cmd: 'band.sort', args: { col }, on: U.band.sort === col })) });
@@ -46,17 +46,17 @@ function build(r, p) {
   const rows = [
     { text: name + ' · ' + (rec.bpm || '?') + ' BPM · ' + (M.NOTE_NAMES[rec.key || 0] || '') + ' ' + (rec.mode || ''), col: 'ink' },
     { row: [B('band.build', { genre: name }, 'BUILD A ' + name + ' SONG', 'pBand', { face: 'plus', inkOff: 'white', w: '3fr' }), B('lo.view', { page: 'band', v: 'genres' }, 'ANOTHER', 'star')] },
-    { head: 'THE DRUMMER: TAP A STEP FOR A HIT, AGAIN FOR AN ACCENT' },
+    { head: 'DRUMS' },
     { h: 8 * 13, draw: (x, y, w, h) => {
       const lw = 14, cw = (w - lw) / n, rh = 13;
       LN.split('').forEach((ln, li) => { const row = lanes[ln] || '', ly = y + li * rh;
         K.label('lo.bd.ln' + ln, x + 2, ly + rh / 2, lw - 2, ln, row ? 'ink' : 'g7', 'small');
         for (let st = 0; st < n; ++st) { const ch = row[st] || '.'; G.fill(x + lw + st * cw, ly, cw - 1, rh - 1, ch === 'X' ? 'accent' : ch === 'x' ? G.TRACK[0] : st % 4 ? 'g10' : 'g9'); } });
-      K.region(x + lw, y, w - lw, h, { id: 'lo.bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "The drummer, a row a drum. Tap a step",
+      K.region(x + lw, y, w - lw, h, { id: 'lo.bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "Drum theme. Tap a step: hit, accent, off",
         click: (mx, my, d) => { if (d && d.moved) return; C.exec('band.drumStep', { st: clamp(Math.floor((mx - x - lw) / cw), 0, n - 1), lane: clamp(Math.floor((my - y) / rh), 0, 7), n }); } });
     } },
-    { head: 'THE OTHERS: A DOT RESTS, 1 TO 9 ARE THE SCALE' },
-    ...[1, 2, 3].map(k => ({ row: [{ label: Bd().ROLES[k], w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.th' + k, x, y, w, h, { cmd: 'band.theme', get: () => U.band.themes[k], set: v => C.exec('band.theme', { k, value: v }), upper: false, allowEmpty: true, max: 32, font: 'small', elide: true, title: Bd().ROLES[k] + "'S THEME", tip: Bd().ROLES[k] + "'s theme: tap to type it" }) }] })),
+    { head: 'THEMES' },
+    ...[1, 2, 3].map(k => ({ row: [{ label: Bd().ROLES[k], w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.th' + k, x, y, w, h, { cmd: 'band.theme', get: () => U.band.themes[k], set: v => C.exec('band.theme', { k, value: v }), upper: false, allowEmpty: true, max: 32, font: 'small', elide: true, title: Bd().ROLES[k] + "'S THEME", tip: Bd().ROLES[k] + " theme" }) }] })),
     { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.seed', { roll: true }, 'NEW SEED', 'dice')] },
   ];
   LO.form('lo.bd.b', b, wfix(rows));
@@ -85,14 +85,14 @@ LO.SHEETS.bandTrack = () => ({ title: 'ON WHICH TRACK', items: [{ label: 'A NEW 
 function journey(r, p) {
   const b = LO.header(r, p), path = U.band.path || [], x = b.x + 2, w = b.w - 4, name = genre();
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr'], 2);
-  LO.btn('lo.bd.jdraw', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.tool', args: { v: 1 }, label: 'START AGAIN', icon: 'init', on: false, tip: 'A new journey: then tap the genres in order' });
+  LO.btn('lo.bd.jdraw', cs[0][0], b.y, cs[0][1], 26, { cmd: 'band.tool', args: { v: 1 }, label: 'START AGAIN', icon: 'init', on: false, tip: 'Start a journey, then tap genres in order' });
   LO.btn('lo.bd.jbuild', cs[1][0], b.y, cs[1][1], 26, { cmd: 'band.buildPath', args: { names: path.slice() }, label: 'BUILD IT', icon: 'pBand', face: path.length >= 2 ? 'plus' : null, inkOff: path.length >= 2 ? 'white' : 'ink' });
-  LO.btn('lo.bd.jml', cs[2][0], b.y, cs[2][1], 26, { cmd: 'band.mlJourney', label: 'MORE LIKE', icon: 'star', col: 'select', tip: 'MORE LIKE ' + (name || '') + ' travels the journey, a section a genre' });
-  K.elide('lo.bd.jp', x + 2, b.y + 34, w - 4, path.length ? path.map((g, i) => (i + 1) + ' ' + g).join(', ') : 'TAP THE GENRES IN THE ORDER THE SONG TRAVELS', path.length ? 'recDk' : 'g5', 'small');
+  LO.btn('lo.bd.jml', cs[2][0], b.y, cs[2][1], 26, { cmd: 'band.mlJourney', label: 'MORE LIKE', icon: 'star', col: 'select', tip: 'MORE LIKE ' + (name || '') + ' along the journey, a section per genre' });
+  K.elide('lo.bd.jp', x + 2, b.y + 34, w - 4, path.length ? path.map((g, i) => (i + 1) + ' ' + g).join(', ') : 'TAP GENRES IN ORDER', path.length ? 'recDk' : 'g5', 'small');
   LO.list('lo.bd.j', { x: b.x, y: b.y + 40, w: b.w, h: b.h - 40 }, rowsOf('band.pathStar', g => path.includes(g.name)).map(it => it.head ? it : Object.assign(it, { act: () => { if ((U.band.tool || 0) !== 1) C.exec('band.tool', { v: 1 }); C.exec('band.pathStar', it.args); } })));
 }
 
-LO.add({ key: 'band', name: 'BAND', icon: 'pBand', tab: 'more', hi: 'band', tip: 'BAND: build a song in any genre, or move this one toward one',
+LO.add({ key: 'band', name: 'BAND', icon: 'pBand', tab: 'more', hi: 'band', tip: 'Build a song in a genre, or move this one toward one',
   views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.pick'] },
     { key: 'build', name: 'BUILD', covers: ['band.build', 'band.drumStep', 'band.theme', 'band.seed'] },
     { key: 'more', name: 'MORE LIKE', covers: ['band.mlAmount', 'band.moreLike', 'band.mlJourney', 'band.role', 'band.onTrack', 'band.addMember'] },
