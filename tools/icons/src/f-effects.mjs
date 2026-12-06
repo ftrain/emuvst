@@ -2,7 +2,8 @@
 // the gate's steps, a cleaver (CHOPPER), a funnel (FILTER), a flame (DRIVE), a wave in blocks (CRUSHER), two
 // speakers and the sound between them (AUTOPAN), a concert hall, a steel plate on springs, a room with a door, a
 // gate (GATED), repeats dying away (ECHO), a bat and ball (PING-PONG), three singers (ENSEMBLE), a comb (FLANGER),
-// a swirl (PHASER), two tape reels (TAPE ECHO), a sparkle (SHIMMER).
+// a swirl (PHASER), two tape reels (TAPE ECHO), a sparkle (SHIMMER), a spring squeezed between two plates (COMPRESSOR), a
+// wave whose front is a lightning bolt (TRANSIENT).
 import { sin } from '../pen.mjs';
 
 const FX = {
@@ -22,6 +23,10 @@ const FX = {
   FLANGER: a => {; a.rect(1, 2, 14, 4, 'y'); for (let x = 1; x < 15; x += 2) a.rect(x, 6, 1, 8, 'y'); a.outline(); return a.rows(); }, // a comb
   PHASER: a => {; for (let t = 0; t < 2.6 * Math.PI; t += 0.05) a.px(8 + Math.cos(t) * t * 0.85, 8 + Math.sin(t) * t * 0.85, 'q'); a.outline(); return a.rows(); }, // a swirl
   'TAPE ECHO': a => {; a.ell(4, 5, 4, 4, 'm').ell(12, 5, 4, 4, 'm'); a.outline(); for (const cx of [4, 12]) { a.px(cx, 5, 'K'); a.px(cx - 2, 4, 'K').px(cx + 2, 4, 'K').px(cx, 7, 'K'); } a.line(1, 9, 3, 13, 'B').line(15, 9, 13, 13, 'B').line(3, 13, 13, 13, 'B'); a.rect(7, 12, 3, 3, 'd'); return a.rows(); }, // reel to reel, past the heads
+  // a spring squeezed between two plates: its coils close up under the top plate pressing down
+  COMPRESSOR: a => {; a.rect(1, 1, 14, 2, 'm').rect(1, 13, 14, 2, 'm'); for (let j = 0; j < 4; ++j) a.line(3, 4 + 2 * j, 13, 5 + 2 * j, 'c', 1).line(13, 5 + 2 * j, 3, 6 + 2 * j, 'c', 1); a.rect(7, 0, 2, 1, 'r'); a.outline(); return a.rows(); },
+  // a wave whose front edge is a lightning bolt: the attack sharpened, then the body
+  TRANSIENT: a => {; a.poly([[2, 14], [5, 2], [6, 8], [8, 1], [8, 9], [10, 6], [11, 10], [13, 9], [15, 11], [15, 14]], 'y'); a.outline(); a.line(1, 14, 15, 14, 'd'); return a.rows(); },
   SHIMMER: a => {; a.rect(7, 1, 2, 14, 'y').rect(1, 7, 14, 2, 'y').rect(5, 5, 6, 6, 'y'); a.outline(); a.px(2, 2, 'A').px(13, 3, 'A').px(3, 13, 'A').px(13, 13, 'A'); return a.rows(); }, // a sparkle
 };
 // three singers side by side: the ensemble (a chorus)
@@ -31,6 +36,7 @@ const IS = {
   CRUSHER: 'a wave in blocks: fewer bits', AUTOPAN: 'two speakers and the sound moving between them', HALL: 'a concert hall', PLATE: 'a steel plate on springs, ringing',
   ROOM: 'a room with a door', GATED: 'a gate: the reverb cut short', ECHO: 'repeats, dying away', 'PING-PONG': 'a bat and its ball: left, right',
   ENSEMBLE: 'three singers: a chorus', FLANGER: 'a comb', PHASER: 'a swirl', 'TAPE ECHO': 'reel to reel, past the heads', SHIMMER: 'a sparkle',
+  COMPRESSOR: 'a spring squeezed between two plates: the loud squeezed down', TRANSIENT: 'a wave with a lightning front: the attack shaped',
 };
 // the inserts again at twelve, for the strips
 const FX12 = {
@@ -39,6 +45,8 @@ const FX12 = {
   FILTER: P => P.poly([[0.5, 1], [11.5, 1], [7, 6], [7, 9], [5, 9], [5, 6]], 'o').outline().rect(1, 1, 10, 1, 'B').px(6, 11, 'A'),
   DRIVE: P => P.ell(6, 8, 4.5, 3.6, 'r').ell(6, 5, 2.6, 5, 'r').ell(3.6, 5, 1.4, 3.4, 'r').ell(8.6, 4, 1.4, 3.4, 'r').outline().ell(6, 8.6, 2.3, 2.2, 'y').ell(6, 7, 1.2, 2.6, 'y'),
   CRUSHER: P => { [4, 7, 9, 7, 4, 2].forEach((v, i) => P.rect(i * 2, 11 - v, 2, v, 'v')); return P.outline(); },
+  COMPRESSOR: P => { P.rect(0.5, 0.5, 11, 1.5, 'm').rect(0.5, 10, 11, 1.5, 'm'); for (let j = 0; j < 3; ++j) P.line(2, 3 + 2 * j, 10, 4 + 2 * j, 'c', 1).line(10, 4 + 2 * j, 2, 5 + 2 * j, 'c', 1); return P.outline(); },
+  TRANSIENT: P => P.poly([[1, 11], [3.5, 1.5], [4.5, 6], [6, 1], [6, 7], [7.5, 5], [8.5, 8], [11.5, 8], [11.5, 11]], 'y').outline().line(0.5, 11, 11.5, 11, 'd'),
   AUTOPAN: P => P.rect(0, 3, 2.5, 6, 'd').rect(9.5, 3, 2.5, 6, 'd').rect(4, 5, 4, 2, 'b').poly([[2.5, 6], [5, 3], [5, 9]], 'b').poly([[9.5, 6], [7, 3], [7, 9]], 'b').outline(),
 };
 export const icons = {};

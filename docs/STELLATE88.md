@@ -1151,3 +1151,23 @@ milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
 - Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
   bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
   its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).
+
+## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
+
+Paul: *"the drums should sound huge on post-rock."* Two insert types (Insert.cpp; their units in Insert.h `dyn::`; the
+screen's table in ui/model.js M.INSERT_TYPES):
+- **COMPRESSOR** `[THRESHOLD, RATIO, ATTACK, RELEASE]` (0..100 each: -60..0 dB, 1:1..20:1, 0.1..100 ms, 10..1000 ms),
+  the slot's MIX for parallel ("New York") compression. Feed-forward, stereo-linked; the detector half a peak follower
+  and half a 5 ms mean square; a 6 dB soft knee; the reduction smoothed with the attack going down and the release
+  coming back; auto makeup (what it takes off a -18 dBFS level). Moving parameters glide: the curve every sample, the
+  times every 16.
+- **TRANSIENT** `[ATTACK, SUSTAIN, SPEED, OUTPUT]` (50: none; ATTACK and SUSTAIN -100..+100%, SPEED x0.5..2, OUTPUT
+  -12..+12 dB): the SPL Transient Designer's differential envelope (followers with a fast and a slow attack and the same
+  release give the attack; with the same fast attack and a fast and a slow release, the sustain), at most 18 dB either
+  way.
+- Presets (presets/inserts.json): DRUM SMASH (-30 dB, 10:1, 1 ms, 80 ms, MIX 60), GLUE, VOCAL LEVEL, BASS CONTROL,
+  PUMP; PUNCH, SUSTAIN, TIGHT, SOFT ATTACK. Icons: a spring squeezed between two plates, a wave with a lightning front.
+- Measured (`s88dynamics`): the curve its formula; a sine's steady-state gain the curve's within 0.08 dB; attack 5 and
+  30 ms reach 63% in 5.5 and 30.5 ms, release 100 and 400 ms in 169 and 380 ms; a 60 dB threshold sweep in 100 ms steps
+  at most 11 mdB a sample (no zipper); MIX 50 exactly half; on a drum hit ATTACK 100 +18 dB on its first 15 ms, ATTACK 0
+  -12, the body within 0.7 dB, SUSTAIN 100 +11 dB on the body; 16 and 14 ns a stereo sample (0.08% of a core).
