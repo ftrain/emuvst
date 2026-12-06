@@ -1160,3 +1160,34 @@ What the band decides, per genre and member:
   lo-fi, dub worn 45-60, jazz warm 25, dance 20), the arbiter harder for dance (60) and lighter for ambient (35).
 
 Deterministic: the rules read only the genre and the member (no dice). tools/test_band.js checks every built song.
+
+### 16.1 The genre's mix character (Paul: "the mix on something like post-rock — the drums should sound huge")
+
+A genre's mix is data: `B.MIX_PROFILES` in ui/stellate.js (`B.mixProfile(genre)` finds it; the first whose `match` fits
+the genre's name or family; none: the producer's rules alone). Each profile:
+
+```
+{ id, match, src ('ours' or the Stellate rule it follows), note,
+  roleDb: { drums, bass, keys, pad, lead, voice },     // dB against the role's own level; also roleTargetsDb (SMART MIX)
+  drums: { space: 'HALL'|'ROOM'|'GATED'|'PLATE', size, preDelay, send,   // their own space on send C, how much they send
+           parallel, punch, tape,                       // COMPRESSOR's parallel mix, TRANSIENT's attack, tape (crusher)
+           width, toms, cymbals },                      // the kit's spread (x), the toms' and cymbals' prominence (dB)
+  space: { reverb: { type, p, ret }, delay: { type, div, p, ret } | null, wet: { bass, keys, pad, lead, voice } },
+  master: { glue, tape, arbiter } }
+```
+
+Profiles: POST-ROCK (huge drums in a hall, guitars and drums up front, the voice in: ours), SHOEGAZE (a wall of
+guitars into a shimmer, the voice buried: ours with Stellate's WASH amp), 80S POP (a GATED drum room, punchy compressed
+drums, the voice forward: ours), HIP-HOP (kick and bass dominant, dry crushed drums, tape: Stellate's boom bap master
+words + ours), AMBIENT (pads forward, drums small and far: Stellate's drift + ours), JAZZ (natural, little processing:
+Stellate's jazz master words + ours). Send C becomes the drums' space where a profile applies; the density budget
+leaves a profiled genre's space as designed. Post-rock and shoegaze bands play a pick bass and a clean guitar or a
+shoegaze wall rather than an upright and strings.
+
+The drums' COMPRESSOR (parallel, its mix the profile's `parallel`) and TRANSIENT (`punch`) are used by name when the
+engine has them (model.js M.INSERT_TYPES); without them a light DRIVE (a quarter of the parallel amount, at 60% of its
+mix) stands in for the glue, and there is no punch.
+
+Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
+takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
+`B.SOUND_TRIMS` (KIT <name> for a kit). SMART MIX, when it lands, refines from there with `roleTargetsDb`.
