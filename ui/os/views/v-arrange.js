@@ -158,8 +158,10 @@ function draw(r) {
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
     const fw = 36, bh = Math.min(18, rowH - 3), by = ty + Math.round((rowH - 1 - bh) / 2), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo); // the row is the track: name, mute, solo, FOLLOW
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, ty + (rowH - 13) / 2, silent ? 'g7' : 'ink');
-    K.elide('song.tn' + ti, c.x + 29, ty + rowH / 2, labW - 37 - fw - 40, t.name, silent ? 'g6' : 'ink');
-    K.region(c.x + 6, ty, labW - 8 - fw - 40, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ' (double-click to rename). ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
+    const cg = V.tableOpOf(ti) >= 0 && rowH >= 17 ? 20 : 0; // a TABLE operator: its little cube, the live point in it
+    if (cg) V.cubeGlyph(ti, c.x + labW - 2 - fw - 40 - cg, ty + Math.round((rowH - 1 - 16) / 2), 'song.cube' + ti);
+    K.elide('song.tn' + ti, c.x + 29, ty + rowH / 2, labW - 37 - fw - 40 - cg, t.name, silent ? 'g6' : 'ink');
+    K.region(c.x + 6, ty, labW - 8 - fw - 40 - cg, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ' (double-click to rename). ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
     K.button('song.m' + ti, c.x + labW - 2 - fw - 40, by, 18, bh, { cmd: 'track.mute', args: { t: ti }, label: '', col: 'g4', ink: 'white', acc: 'rec', iconSize: 12 });
     K.button('song.s' + ti, c.x + labW - 2 - fw - 20, by, 18, bh, { cmd: 'track.solo', args: { t: ti }, label: '', col: 'amber', ink: 'ink', iconSize: 12 });
     if (t.mode === 3) return;

@@ -81,34 +81,52 @@ function setOps(c, v) {
   return [O.set(c.path, v)];
 }
 // a gesture (song version 3): the motion is captured over the time you move it. RECORD on (option flips it for one
-// gesture): written, a value a step, into the track's current pattern as a lane of that destination, with the play
-// mode (ONCE, LOOP, PING-PONG). RECORD off: a live motion, the engine plays it back ONCE (then holds), LOOPs or
-// PING-PONGs in musical time (an engine without motions ramps to where you let go, smoothed as the page says); a
-// control without a host parameter (the EQ, before the engine has one) is written as you move it
+// gesture): what it is heard as (below) is written, a value a step, into the track's current pattern as a lane of
+// that destination, with the play mode (ONCE, LOOP, PING-PONG). RECORD off: ONCE ramps from where it was to where you
+// let go over the SMOOTH length, in musical time (the engine's ramp); LOOP and PING-PONG play the motion, one pass as
+// long as SMOOTH says. A control without a host parameter is written as you move it
 const PLAYS = ['ONCE', 'LOOP', 'PINGPONG'];
 const stepMs = () => 60000 / (M.song.bpm || 120) / 4;
+// SMOOTH as a length in steps (the engine's SMOOTH_STEPS): JUMP at once, STEP to the next step, 1/4 a beat, then bars
+const SMOOTH_STEPS = { JUMP: 0, STEP: 1, '1/4': 4, '1 BAR': 16, '2 BARS': 32, '4 BARS': 64 };
+V.SMOOTH_STEPS = SMOOTH_STEPS;
+// what a gesture is heard as, [ms, value] points: ONCE, a ramp from where it was to where you let go over the SMOOTH
+// length; LOOP and PING-PONG, the motion's shape with one pass stretched to the SMOOTH length (its own length for JUMP
+// and STEP). RECORD writes this into the lane, so the lane plays what you heard.
+function heard(mo, to, sm, play) {
+  const n = SMOOTH_STEPS[sm] != null ? SMOOTH_STEPS[sm] : 1, ms = stepMs();
+  if (play === 'ONCE' || mo.pts.length < 2) return n <= 0 ? [[0, to]] : [[0, mo.from], [n * ms, to]];
+  const dur = mo.pts[mo.pts.length - 1][0];
+  if (n < 4 || dur <= 0) return mo.pts.slice();
+  return mo.pts.map(([t, v]) => [Math.round(t / dur * n * ms), v]);
+}
+V.perfHeard = heard;
 function gesture(c, value, final, smooth, a = {}) {
   const sm = smooth || (K.mouse.shift ? 'JUMP' : smoothNow()); value = clamp(Math.round(value), c.min, c.max);
-  const mo = U.perform.motion && U.perform.motion.param === c.key ? U.perform.motion : (U.perform.motion = { param: c.key, t0: K.now(), pts: [], step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
+  const mo = U.perform.motion && U.perform.motion.param === c.key ? U.perform.motion : (U.perform.motion = { param: c.key, t0: K.now(), pts: [], from: valueOf(c), step0: Math.floor((M.transport && M.transport.posSteps) || 0) });
   mo.pts.push([Math.round(K.now() - mo.t0), value]);
   U.perform.targets[c.key] = value;
   const record = a.record != null ? !!a.record : !!U.perform.record !== !!K.mouse.alt, play = PLAYS[a.play != null ? a.play : U.perform.play] || 'ONCE';
   if (!final) return (sm === 'JUMP' || c.i < 0) && !(record && c.t != null) ? (valueOf(c) === value ? [] : setOps(c, value)) : [];
   delete U.perform.targets[c.key]; U.perform.motion = null;
-  if (record && c.t != null && c.P.lane) return recordLane(c.t, c.P.lane, mo, c, play);
+  const pts = heard(mo, value, sm, play);
+  if (record && c.t != null && c.P.lane) return recordLane(c.t, c.P.lane, { pts, step0: mo.step0 }, c, play);
   if (c.i < 0) return valueOf(c) === value ? [] : setOps(c, value);
-  if (M.engineV3 && M.call && mo.pts.length > 1) { M.call('motion', c.i, mo.pts, play); return []; }
+  // the engine: ONCE ramps over the SMOOTH length in musical time (Engine::ramp); LOOP and PING-PONG play the motion
+  if (play !== 'ONCE' && M.engineV3 && M.call && pts.length > 1) { M.call('motion', c.i, pts, play); return []; }
   V.ramp(c.i, value, sm);
   return M.call ? (sm === 'JUMP' && valueOf(c) !== value ? setOps(c, value) : []) : setOps(c, value);
 }
-// the motion, quantised to steps, into the track's current pattern as a lane (from the step it started on)
+// the motion as heard, quantised to steps, into the track's current pattern as a lane (from the step it started on);
+// between two points the value is the line between them (a ramp is written as a ramp)
 function recordLane(t, dst, mo, q, play) {
   const tr = M.song.tracks[t], pi = tr.cur, pat = tr.patterns[pi], len = pat.len, j = pat.lanes.findIndex(l => l.dst === dst);
-  const dur = mo.pts[mo.pts.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = V.playing() ? mo.step0 % len : 0;
+  const P0 = mo.pts, dur = P0[P0.length - 1][0], steps = Math.max(1, Math.min(len, Math.round(dur / stepMs()) + 1)), s0 = V.playing() ? mo.step0 % len : 0;
+  const at = tms => { if (tms <= P0[0][0]) return P0[0][1]; for (let k = 1; k < P0.length; ++k) if (tms <= P0[k][0]) { const [a0, v0] = P0[k - 1], [a1, v1] = P0[k]; return a1 > a0 ? v0 + (v1 - v0) * (tms - a0) / (a1 - a0) : v1; } return P0[P0.length - 1][1]; };
   const vals = j >= 0 ? pat.lanes[j].vals.slice() : Array(len).fill(-1);
-  for (let k = 0; k < steps; ++k) { const tms = k * stepMs(); let v = mo.pts[0][1]; for (const [ms, x] of mo.pts) if (ms <= tms) v = x; vals[(s0 + k) % len] = clamp(Math.round((v - q.min) / (q.max - q.min) * 127), 0, 127); }
+  for (let k = 0; k < steps; ++k) vals[(s0 + k) % len] = clamp(Math.round((at(k * stepMs()) - q.min) / (q.max - q.min) * 127), 0, 127);
   const P = ['tracks', t, 'patterns', pi, 'lanes'];
-  K.say('Recorded ' + dst + ' into ' + pat.name + ' (' + play + ')');
+  K.say('Recorded ' + dst + ' into ' + pat.name + ' (' + play + ', ' + steps + ' step' + (steps === 1 ? '' : 's') + ')');
   return j >= 0 ? [O.set(P.concat(j, 'vals'), vals), O.set(P.concat(j, 'play'), play)] : [O.insert(P, pat.lanes.length, { dst, vals, play, on: 1 })];
 }
 const okTrack = (c, a) => !!c.s.tracks[a.t];
@@ -208,7 +226,7 @@ V.perfCell = (t, k, x, y, w, h, o = {}) => {
 V.PERF_COLS = 5;
 // the bars a PERFORM row shows now (its SET; ALL from where it has slid to)
 V.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + V.PERF_COLS) : s[1]; };
-V.PERF_HEAD = 172; // a row's header
+V.PERF_HEAD = 192; // a row's header
 V.PERF_W = 5 * 50; // its bars
 // the names over the bars' columns, in the ruler's row; and the SET's arrows when it slides
 V.perfColHeads = (x, y, w, h) => {
@@ -232,6 +250,7 @@ V.perfRow = (ti, x, y, w, h, base) => {
   if (t.mode !== 3) { const fo = t.follow || 'DEGREE';
     K.menuButton('pf.f' + ti, f.take(28), by, 28, bh, { cmd: 'menu.follow', icon: null, label: ['OFF', 'DEG', 'SEM', 'TON'][Math.max(0, V.FOLLOWS.indexOf(fo))], on: fo !== 'OFF', col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210, tip: t.name + (fo !== 'OFF' ? ' follows the chords: ' + fo : ' does not follow the chords (OFF)') + '. Click to choose', items: () => V.followItems(ti) }); }
   else f.take(28);
+  if (V.tableOpOf && V.tableOpOf(ti) >= 0 && base >= 17) V.cubeGlyph(ti, x + hw - 36, y + Math.round((base - 1 - 16) / 2), 'pf.cube' + ti); // its TABLE, live
   K.button('pf.open' + ti, x + hw - 16, by, 14, bh, { cmd: 'perform.expand', args: { t: ti }, label: '', flat: true, iconSize: 12 });
   // the bars of the SET
   const keys = V.perfKeys(), cw = (w - hw) / keys.length;

@@ -419,5 +419,44 @@ module.exports = (H, assert) => {
     H.clickId('song.trk2'); assert.strictEqual(U.track, 2, 'a row selects its track');
     H.page('notes'); assert(H.hit('trk.0'), 'the other pages keep the list');
   };
+  T['RIVER on a cube (14.4): its little cube on the row (both views) opens TABLE; the automorph starts from a point you can edit'] = async () => {
+    const t = M.song.tracks.findIndex((x, i) => V.tableOpOf(i) >= 0 && (x.patch.ops[V.tableOpOf(i)].morph || {}).from && typeof x.patch.ops[V.tableOpOf(i)].morph.from === 'object');
+    assert(t >= 0, 'RIVER has a track on a cube, from a point');
+    H.page('arrange'); assert(H.hit('song.cube' + t), 'ARRANGE: the cube on its row'); H.page('perform'); assert(H.hit('pf.cube' + t), 'PERFORM: and there');
+    assert(!H.hit('song.cube' + M.song.tracks.findIndex(x => x.mode === 3)), 'not on a drum row');
+    H.clickId('pf.cube' + t); assert.strictEqual(U.page, 'table', 'a click opens TABLE'); assert.strictEqual(U.track, t); assert.strictEqual(U.table.view, 2, 'on the cube');
+    U.arrange.view = 0; H.frames(1);
+    const from = M.song.tracks[t].patch.ops[U.op].morph.from;
+    for (const [k, v] of [['x', from.x], ['y', from.y], ['z', from.z]]) { const f = H.hit('tb.mf' + k); assert(f, 'FROM ' + k); assert(H.texts.some(x => x.s === String(Math.round(v)) && x.x >= f.x && x.x < f.x + f.w), 'FROM ' + k + ' shows ' + v); }
+    assert(!H.texts.some(x => /^FROM FRAME/.test(x.s)), 'not "FROM FRAME 1"');
+    C.exec('morph.from', { axis: 1, value: 30 }); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, 30); V.undo(); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, from.y, 'undo');
+  };
+  T['SMOOTH: a drag ramps over the SMOOTH length (not the drag\'s own time); JUMP lands at once; LOOP stretches; RECORD writes what you heard; MIX the same'] = async () => {
+    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    const t = 1, P = M.paramIndex(t, 'CUTOFF'), drag = (id, f0 = 0.1, f1 = 0.95) => { H.wait(500); const b = H.hit(id); H.drag(b.x + b.w * f0, b.y + b.h / 2, b.x + b.w * f1, b.y + b.h / 2); };
+    const after = n => H.calls.slice(n).filter(c => c[0] === 'ramp' || c[0] === 'motion');
+    try {
+      H.page('perform'); C.exec('perform.smooth', { v: 5 }); assert.strictEqual(M.song.perform.smooth, '4 BARS');
+      let n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2);
+      let got = after(n0); assert(got.length === 1 && got[0][0] === 'ramp' && got[0][1] === P && got[0][3] === '4 BARS' && got[0][2] > 100, 'ONCE: one ramp over 4 BARS to where it let go (not a motion): ' + JSON.stringify(got));
+      // JUMP: at once (the song too)
+      C.exec('perform.smooth', { v: 0 }); n0 = H.calls.length; drag('pf.CUTOFF.' + t, 0.9, 0.2); await H.tick(2); got = after(n0);
+      assert(got.length && got[got.length - 1][3] === 'JUMP', 'JUMP: a ramp of no length'); assert(M.song.tracks[t].patch.cut < 60, 'and the song has it at once: ' + M.song.tracks[t].patch.cut);
+      // LOOP: the motion, one pass stretched to the SMOOTH length (2 BARS: 32 steps)
+      C.exec('perform.smooth', { v: 4 }); U.perform.play = 1; n0 = H.calls.length; drag('pf.CUTOFF.' + t); await H.tick(2); got = after(n0);
+      const mo = got.find(c => c[0] === 'motion'), stepMs = 60000 / M.song.bpm / 4;
+      assert(mo && mo[3] === 'LOOP' && Math.abs(mo[2][mo[2].length - 1][0] - 32 * stepMs) < 2, 'LOOP: the motion lasts 2 bars: ' + JSON.stringify(mo && mo[2].slice(-1)));
+      // RECORD, ONCE, 1 BAR: the lane is the ramp as heard, from where it was to the end, over 16 steps
+      U.perform.play = 0; C.exec('perform.smooth', { v: 3 }); C.exec('perform.record');
+      const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur], had = JSON.stringify(pat().lanes);
+      drag('pf.DRIVE.' + t, 0.05, 0.95); const lane = pat().lanes.find(l => l.dst === 'DRIVE');
+      const vals = lane.vals.slice(0, Math.min(16, pat().len));
+      assert(vals.every((v, k) => k === 0 || v >= vals[k - 1]) && vals[vals.length - 1] > vals[0] + 20, 'a ramp, written as a ramp: ' + vals);
+      V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), had); C.exec('perform.record');
+      // MIX's bars are the same gesture
+      C.exec('perform.smooth', { v: 5 }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
+      assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
+    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
+  };
   return T;
 };

@@ -159,5 +159,21 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   check(undocumented.length === 0 && unknown.length === 0, `bridge.js documents every command (${documented.size})${undocumented.length ? ': undocumented ' + undocumented.join(' ') : ''}${unknown.length ? '; unknown ' + unknown.join(' ') : ''}`);
 }
 
+// ---------------------------------------------------------------- SMOOTH: a ramp takes its length in musical time
+{
+  const song = JSON.parse(demo), bpm = song.bpm || 120, bar = Math.round(4 * 60 / bpm * sr), param = 1 * 11 + 2; // (track 2's CUTOFF)
+  const at = (smooth, bars) => {
+    const e2 = engine(sr);
+    return e2.then(e => { e.call('setSong', demo); e.call('transport', { mode: 'SONG' }); e.call('play'); e.render(bar / 4);
+      const from = e.status().params[param]; e.call('ramp', param, 127, smooth); const vals = bars.map(b => { e.render(Math.round(b * bar) - (bars.indexOf(b) ? Math.round(bars[bars.indexOf(b) - 1] * bar) : 0)); return e.status().params[param]; }); return { from, vals }; });
+  };
+  const four = await at('4 BARS', [0.5, 2, 3.75, 4.3]), jump = await at('JUMP', [0.05]), one = await at('1 BAR', [0.5, 1.3]);
+  console.log(`     CUTOFF to 127 from ${four.from}: 4 BARS gives ${four.vals.map(v => v.toFixed(1)).join(', ')} at 1/2, 2, 3 3/4, 4.3 bars; JUMP ${jump.vals[0]}; 1 BAR ${one.vals.map(v => v.toFixed(1)).join(', ')}`);
+  check(four.vals[0] < 127 && four.vals[1] < 127 && four.vals[2] < 127 && four.vals[0] < four.vals[1] && four.vals[1] < four.vals[2], 'a 4 BARS ramp is still on its way after 2 and 3 3/4 bars (rising)');
+  check(Math.abs(four.vals[3] - 127) < 0.01, 'and there after 4 bars');
+  check(Math.abs(jump.vals[0] - 127) < 0.01, 'JUMP: there at once');
+  check(one.vals[0] < 127 && Math.abs(one.vals[1] - 127) < 0.01, '1 BAR: on its way at half a bar, there after one');
+}
+
 console.log(failures ? 'WASM TEST FAILED' : 'WASM TEST PASSED');
 process.exit(failures ? 1 : 0);
