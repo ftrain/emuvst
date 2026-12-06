@@ -35,6 +35,7 @@ struct Filter {
     float g = 0, k = 2, dg = 0, dk = 0;
     int left = 0;
     double a1 = 1, a2 = 0, a3 = 0; // SVF, from g and k
+    double tanX = -1; float tanY = 0; // set()'s last tan
     float G = 0, inv = 1;           // ladder: the one-pole's gain and the feedback solve's 1 / (1 + K G^4)
     double s[2][2] = {};  // SVF integrators, per channel
     float z[2][4] = {};   // ladder integrators, per channel

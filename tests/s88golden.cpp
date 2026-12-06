@@ -3,6 +3,7 @@
 // meant, run with S88_UPDATE_GOLDEN=1 to write the new hashes and commit them with the change (README: "Golden
 // renders"). The hashes are of this platform's floating point (they are made and checked on the same machine type).
 #include "../src/stellate88/Studio.h"
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <dirent.h>
@@ -46,12 +47,26 @@ void writeGolden(const std::string& path, const std::map<std::string, std::strin
     for (const auto& kv : m) f << kv.first << '\t' << kv.second << '\n';
 }
 
-struct Out { std::vector<float> L = std::vector<float>(BLOCK), R = std::vector<float>(BLOCK); Hash h; };
+struct Out { std::vector<float> L = std::vector<float>(BLOCK), R = std::vector<float>(BLOCK); Hash h; std::vector<float> all; };
+// S88_GOLDEN_DUMP=<dir>: also write every render as raw float32 stereo (<dir>/<name>.f32), to compare two builds
+// sample by sample (tools/golden_diff.py)
+const char* dumpDir = std::getenv("S88_GOLDEN_DUMP");
 void run(Engine& e, Out& o, int blocks) {
     for (int b = 0; b < blocks; ++b) {
         e.process(o.L.data(), o.R.data(), nullptr, BLOCK);
-        for (int i = 0; i < BLOCK; ++i) { o.h.add(o.L[size_t(i)]); o.h.add(o.R[size_t(i)]); }
+        for (int i = 0; i < BLOCK; ++i) {
+            o.h.add(o.L[size_t(i)]);
+            o.h.add(o.R[size_t(i)]);
+            if (dumpDir != nullptr) { o.all.push_back(o.L[size_t(i)]); o.all.push_back(o.R[size_t(i)]); }
+        }
     }
+}
+void dump(const std::string& name, const Out& o) {
+    if (dumpDir == nullptr) return;
+    std::string fn;
+    for (char c : name) fn += (std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-') ? c : '_';
+    std::ofstream f(std::string(dumpDir) + "/" + fn + ".f32", std::ios::binary);
+    f.write(reinterpret_cast<const char*>(o.all.data()), std::streamsize(o.all.size() * sizeof(float)));
 }
 } // namespace
 
@@ -63,35 +78,44 @@ int main() {
     std::map<std::string, std::string> presets, songs;
 
     // ---------------------------------------------------------------- presets: a phrase each (a fresh engine, so nothing carries over)
+    auto renderPreset = [&](const Json& item, bool simd, Out& o) {
+        bool ok = false;
+        Studio st;
+        st.loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+        st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+        st.prepare(SR, BLOCK);
+        const bool kit = item["kit"].isArray();
+        Json song = Json::parse("{\"v\":2,\"name\":\"G\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":80}],\"master\":85}", &ok);
+        Json& tr = song.find("tracks")->at(0);
+        if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); }
+        else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); tr.set("lyric", Json("la la la")); }
+        st.setSong(song);
+        Engine& e = st.engine();
+        e.setSimd(simd);
+        run(e, o, 1);
+        // the phrase: C3 E3 G3 C4 a quarter second each (a kit: its eight pads, 0.15 s apart), then the tail
+        const int step = kit ? int(0.15 * SR / BLOCK) : int(0.25 * SR / BLOCK);
+        const int notes = kit ? 8 : 4;
+        static const int PITCH[4] = { 48, 52, 55, 60 };
+        for (int k = 0; k < notes; ++k) {
+            const int n = kit ? k : PITCH[k];
+            e.noteOn(0, n, 100);
+            run(e, o, step);
+            if (!kit) e.noteOff(0, n);
+        }
+        run(e, o, int(0.4 * SR / BLOCK));
+    };
+    std::vector<std::pair<std::string, Json>> items;
     for (const char* file : { "patches.json", "kits.json" }) {
         bool ok = false;
         const Json list = Json::parse(readFile(ui + "/presets/" + file), &ok);
         for (const auto& item : list.items()) {
-            Studio st;
-            st.loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
-            st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
-            st.prepare(SR, BLOCK);
             const bool kit = item["kit"].isArray();
-            Json song = Json::parse("{\"v\":2,\"name\":\"G\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":80}],\"master\":85}", &ok);
-            Json& tr = song.find("tracks")->at(0);
-            if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); }
-            else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); tr.set("lyric", Json("la la la")); }
-            st.setSong(song);
-            Engine& e = st.engine();
+            items.push_back({ std::string(kit ? "kit " : "patch ") + item["name"].str("?"), item });
             Out o;
-            run(e, o, 1);
-            // the phrase: C3 E3 G3 C4 a quarter second each (a kit: its eight pads, 0.15 s apart), then the tail
-            const int step = kit ? int(0.15 * SR / BLOCK) : int(0.25 * SR / BLOCK);
-            const int notes = kit ? 8 : 4;
-            static const int PITCH[4] = { 48, 52, 55, 60 };
-            for (int k = 0; k < notes; ++k) {
-                const int n = kit ? k : PITCH[k];
-                e.noteOn(0, n, 100);
-                run(e, o, step);
-                if (!kit) e.noteOff(0, n);
-            }
-            run(e, o, int(0.4 * SR / BLOCK));
+            renderPreset(item, true, o);
             presets[std::string(kit ? "kit " : "patch ") + item["name"].str("?")] = o.h.hex();
+            dump(std::string(kit ? "kit " : "patch ") + item["name"].str("?"), o);
         }
     }
     // ---------------------------------------------------------------- the demo songs: 8 bars from the top
@@ -99,7 +123,8 @@ int main() {
     DIR* d = opendir((ui + "/songs").c_str());
     for (dirent* en; d && (en = readdir(d));) { std::string n = en->d_name; if (n.size() > 5 && n.substr(n.size() - 5) == ".json" && n != "index.json") files.push_back(n); }
     if (d) closedir(d);
-    for (const auto& f : files) {
+    // simd: the SIMD voice engine (the default) or the scalar reference (Engine::setSimd)
+    auto renderSong = [&](const std::string& f, bool simd, Out& o) {
         Studio st;
         st.loadLibrary(lib, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
         st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
@@ -108,12 +133,17 @@ int main() {
         const Json song = Json::parse(readFile(ui + "/songs/" + f), &ok);
         st.setSong(song);
         Engine& e = st.engine();
-        Out o;
+        e.setSimd(simd);
         run(e, o, 1);
         st.setTransport(1, 0, 0, -1);
         st.command({ Command::Play });
         run(e, o, int(8 * 4 * 60 / song["bpm"].num(120) * SR / BLOCK));
+    };
+    for (const auto& f : files) {
+        Out o;
+        renderSong(f, true, o);
         songs[f] = o.h.hex();
+        dump(f, o);
     }
 
     if (update) {
@@ -137,6 +167,22 @@ int main() {
         if (!ok) ++fails;
     };
     compare("golden presets", presets, dir + "/presets.txt");
+    // the SIMD voice engine against the scalar reference, every song: the same samples, bit for bit
+    {
+        int differ = 0;
+        for (const auto& f : files) {
+            Out o;
+            renderSong(f, false, o);
+            if (o.h.hex() != songs[f]) { ++differ; std::printf("     differs %s\n", f.c_str()); }
+        }
+        for (const auto& it : items) {
+            Out o;
+            renderPreset(it.second, false, o);
+            if (o.h.hex() != presets[it.first]) { ++differ; std::printf("     differs %s\n", it.first.c_str()); }
+        }
+        std::printf("%s the SIMD voice engine matches the scalar reference bit for bit: %zu songs, %zu presets, %d differ\n", differ ? "FAIL" : "ok  ", files.size(), items.size(), differ);
+        if (differ) ++fails;
+    }
     compare("golden songs", songs, dir + "/songs.txt");
     if (fails) std::printf("the sound changed: if that was meant, S88_UPDATE_GOLDEN=1 build/s88golden and commit tests/golden\n");
     std::printf("%s\n", fails ? "GOLDEN TEST FAILED" : "GOLDEN TEST PASSED");

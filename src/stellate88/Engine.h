@@ -21,6 +21,7 @@
 #include <vector>
 
 namespace s88 {
+struct VoiceBlock;
 
 struct Snapshot {
     Song song;
@@ -170,6 +171,7 @@ public:
     void remixStop(bool now) { if (now) remixer.stop(); else remixer.release(); }
     void clearLive();
     std::vector<NoteLogEntry>* noteLog = nullptr; // tests: reserve() it first; the engine stops at capacity
+    void setSimd(bool on) { simdOn = on; } // the SIMD voice engine on (default) or the scalar reference
     void setMode(int m) { mode = m; }
     void setRec(bool r) { rec = r; }
     void setFill(bool f) { fill = f; }
@@ -218,6 +220,13 @@ private:
     void steal(Voice& v); // rev B: a sounding voice about to be reused fades out from a copy (a ghost) over 4 ms
     const Patch& patchOf(const Voice& v) const;
     float renderVoice(Voice& v, int i0, int i1);
+    bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)
+    float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
+    void voiceFlush(Voice& v);
+    VoiceBlock& blockScratch() { return *vblocks.back(); }
+    float renderGroup(Voice* const* vs, int nv, int i0, int i1); // VoiceSimd.cpp: up to four voices of one patch at once
+    bool laneable(const Voice& v) const; // VoiceSimd.cpp: this voice can run in a lane now
+    bool simdOn = true; // rev B: the SIMD voice engine (off: the scalar reference, for tests)
     void sequence(double p1);
     void relocate(double pos16);
     double stepPos(int t, long k) const;
@@ -240,7 +249,8 @@ private:
     // runtime
     std::vector<Voice> voices; // numTracks * numVoices
     static constexpr int numGhosts = 2; // per track: stolen voices fading out
-    std::vector<Voice> ghosts;          // numTracks * numGhosts
+    std::vector<Voice> ghosts;
+    std::vector<std::unique_ptr<VoiceBlock>> vblocks; // rev B: control blocks worked out ahead (VoiceSimd.cpp), the last for the reference          // numTracks * numGhosts
     std::vector<TrackRt> trk;
     uint64_t ageCount = 0;
     uint32_t seed = 0x1234567;
