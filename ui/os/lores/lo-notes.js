@@ -21,6 +21,16 @@ C.defs('lores', [
     tip: (c, a) => (a.d < 0 ? 'The sixteen steps before' : 'The next sixteen steps') + ' (' + c.pat.len + ' in all)', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
 ]);
 
+// the SUB button (section 19), when the pattern has SUBs: the variant of the first one playing (else shown); a tap
+// lists them
+function subButton(x, y, w, h) {
+  const c = C.ctx(), subs = c.pat.subs || []; if (!subs.length) return false;
+  const pv = V.subPlaying ? V.subPlaying(c, 0) : null, v = pv != null ? pv : subs[0].sel || 0;
+  LO.btn('lo.n.sub', x, y, w, h, { cmd: 'lo.sheet', args: { kind: 'subs' }, label: String.fromCharCode(65 + v), icon: 'sub', col: 'amber', ink: 'ink', on: pv != null, tip: 'SUB 1 plays variant ' + String.fromCharCode(65 + v) + '. Tap for the SUBs and their variants' });
+  return true;
+}
+// the SUBs as amber frames on a grid: box(u) -> [x, y, w, h] or null
+const subFrames = (box) => { for (const u of V.pattern().subs || []) { const b = box(u); if (b) G.frame(...b.map(Math.round), 'amber'); } };
 // the pattern button: its name; a tap lists the patterns (and NEW)
 function patternButton(x, y, w, h) {
   const p = V.pattern();
@@ -39,6 +49,7 @@ function drums(r) {
   LO.btn('lo.n.pgL', f.take(30), y1, 30, 26, { cmd: 'lo.page', args: { d: -1 }, label: '' });
   const lw = 58, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + 13, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16) + '/' + pat.len, 'ink', 'small', 'center');
   LO.btn('lo.n.pgR', f.take(30), y1, 30, 26, { cmd: 'lo.page', args: { d: 1 }, label: '' });
+  if (f.x + 48 <= x + w - 68) subButton(f.take(48), y1, 48, 26);
   LO.btn('lo.n.groove', x + w - 66, y1, 66, 26, { cmd: 'lo.sheet', args: { kind: 'grooves' }, label: 'GROOVE', icon: 'star' });
   // the eight pads: a tap plays one and chooses it
   const y2 = y1 + 28, cs = K.cols(x, w, Array(8).fill('1fr'), 2);
@@ -59,12 +70,14 @@ function drums(r) {
     if (hit && hit.a) G.icon('accent', c[0] + c[1] - 15, y + 3, 'ink');
     K.label(id + '.n', c[0] + 4, y + 9, c[1] - 8, String(s + 1), hit ? 'ink' : 'g6', 'small');
     if (s === now) G.frame(c[0] + 1, y + 1, c[1] - 2, sh - 2, 'rec', 2);
+    if ((pat.subs || []).some(u => s >= u.s && s < u.s + u.len && U.pad >= u.lo && U.pad <= u.hi)) G.fill(c[0] + 2, y + 2, c[1] - 4, 2, 'amber'); // (in a SUB)
     K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: 'drum.hit', tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad') + ': tap to ' + (hit ? 'take the hit away' : 'put a hit there'), click: () => C.exec('drum.hit', { s, pad: U.pad }) });
   }
   // the whole pattern, small: eight lanes, the page shown framed
   const y4 = y3 + 2 * (sh + 2), oh = r.y + r.h - y4 - 1, sw = w / pat.len, lh = Math.max(1, Math.floor(oh / 8));
   G.fill(x, y4, w, oh, 'well');
   for (const n of pat.notes) if (n.n >= 0 && n.n < 8) G.fill(x + n.s * sw, y4 + n.n * lh, Math.max(1, sw - 1), Math.max(1, lh - (lh > 2 ? 1 : 0)), n.n === U.pad ? 'white' : col);
+  subFrames(u => u.lo > 7 ? null : [x + u.s * sw, y4 + u.lo * lh, Math.max(2, u.len * sw), Math.max(2, (Math.min(7, u.hi) - u.lo + 1) * lh)]);
   G.frame(x + s0 * sw, y4, Math.min(16, pat.len - s0) * sw, oh, 'amber');
   if (now >= 0) G.fill(x + now * sw, y4, Math.max(1, sw), oh, 'rec');
   K.region(x, y4, w, oh, { id: 'lo.n.over', tip: 'The whole pattern, every pad (the one you are on in white); the steps shown are framed' });
@@ -86,7 +99,8 @@ function roll(r) {
   LO.btn('lo.n.d', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'y', d: -1 }, label: '' });
   LO.btn('lo.n.zo', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
   LO.btn('lo.n.zi', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
-  const lw = x + w - f.x; LO.btn('lo.n.len', f.x, y1, lw, 26, { cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
+  const sub = (pat.subs || []).length ? 36 : 0, lw = x + w - f.x - (sub ? sub + 2 : 0); LO.btn('lo.n.len', f.take(lw), y1, lw, 26, { cmd: 'lo.len', label: (sub ? '' : 'LEN ') + LENS[U.lo.len | 0], tip: C.tipOf('lo.len') });
+  if (sub) subButton(f.x, y1, sub, 26);
   // the grid: the names of the rows down the left, then the cells
   const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 22, gx = x + kw + 1, gw = w - kw - 1;
   const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw));
@@ -109,6 +123,8 @@ function roll(r) {
     const nx = gx + (nt.s - s0) * cw, ny = rowY(i);
     G.fill(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, U.roll.sel.includes(k) ? 'white' : col); G.frame(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, 'black');
   });
+  // the SUBs: from the highest row they hold to the lowest
+  subFrames(u => { const is = rows.map((n, i) => n >= u.lo && n <= u.hi ? i : -1).filter(i => i >= 0); if (!is.length) return null; const top = rowY(is[is.length - 1]), bot = rowY(is[0]) + rh; return [gx + (u.s - s0) * cw, top, u.len * cw, bot - top]; });
   if (now >= s0 && now < s0 + vs) G.fill(gx + (now - s0) * cw, gy, 2, gh, 'rec');
   G.unclip();
   // one region, the grid: a tap draws or takes away; a drag from empty draws a longer note; a drag of a note moves it

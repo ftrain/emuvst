@@ -14,6 +14,13 @@ namespace s88 {
 
 const float RATIOS[20] = { 0.25f, 0.5f, 0.75f, 1, 1.5f, 2, 2.5f, 3, 3.5f, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16 };
 
+int Sub::variantAt(int pass) const {
+    if (vars.size() <= 1 || total <= 0) return 0;
+    int k = int(((long(pass) % total) + total) % total);
+    for (size_t i = 0; i < vars.size(); ++i) { if (k < vars[i].rep) return int(i); k -= vars[i].rep; }
+    return 0;
+}
+
 // mods[i]: the operators modulating operator i; out: the ones you hear; ring: multiplies instead of modulating
 // (FEEDBACK LOOP's A reads D's previous sample, since D is computed after it)
 const Algo ALGOS[numAlgos] = {
@@ -212,6 +219,32 @@ Pattern patternFrom(const Json& j, int key, const std::string& scale) {
     for (const auto& n : j["notes"].items()) {
         NoteEv e = noteFrom(n);
         if (e.s >= 0 && e.s < p.len && p.notes.size() < 4096) p.notes.push_back(e);
+    }
+    for (const auto& sj : j["subs"].items()) { // (section 19) at most 8, none over another, none outside the pattern
+        if (!sj.isObject() || p.subs.size() >= 8 || sj["vars"].size() < 1) continue;
+        Sub u;
+        u.s = inum(sj, "s", 0); u.len = std::max(1, inum(sj, "len", 1));
+        u.lo = std::clamp(inum(sj, "lo", 0), 0, 127); u.hi = std::clamp(inum(sj, "hi", 127), u.lo, 127);
+        if (u.s < 0 || u.s >= p.len) continue;
+        u.len = std::min(u.len, p.len - u.s);
+        bool clash = false;
+        for (const Sub& o : p.subs) clash = clash || (u.s < o.s + o.len && o.s < u.s + u.len && u.lo <= o.hi && o.lo <= u.hi);
+        if (clash) continue;
+        u.total = 0;
+        for (const auto& vj : sj["vars"].items()) {
+            if (u.vars.size() >= 16) break;
+            SubVar v;
+            v.rep = std::clamp(inum(vj, "rep", 1), 1, 16);
+            for (const auto& n : vj["notes"].items()) {
+                NoteEv e = noteFrom(n);
+                e.s += u.s; e.n += u.lo;
+                if (u.inside(e) && v.notes.size() < 1024) v.notes.push_back(e);
+            }
+            u.total += v.rep;
+            u.vars.push_back(std::move(v));
+        }
+        u.sel = std::clamp(inum(sj, "sel", 0), 0, int(u.vars.size()) - 1);
+        p.subs.push_back(std::move(u));
     }
     for (const auto& mj : j["mangles"].items()) {
         if (p.mangles.size() >= size_t(maxMangles)) break;

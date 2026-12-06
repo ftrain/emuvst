@@ -286,6 +286,66 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.validate(M.song), []);
     while (p().lanes.length > n0) V.undo();
   };
+  // ------------------------------------------------------------------ NOTES: SUBs (section 19)
+  T['notes: SUBs: draw one with the SUB tool, add variants, set repeats, edit one, reorder, undo, refuse overlap, dissolve'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');
+    const start = json(M.song), p = () => V.pattern(), u = () => (p().subs || [])[0];
+    C.exec('note.add', { notes: [{ s: 0, n: 60, l: 1 }] }); C.exec('note.add', { notes: [{ s: 4, n: 62, l: 1 }] }); C.exec('note.add', { notes: [{ s: 8, n: 64, l: 1 }] });
+    // where a step and a note are on the grid (as it is drawn now: the strip takes room from it)
+    const geo = () => { const g = H.hit('roll.grid'), rows = Math.floor(g.h / 9); return { g, sw: g.w / p().len, rh: g.h / rows, top: U.roll.scroll + rows - 1 }; };
+    const X0 = s => { const q = geo(); return q.g.x + (s + 0.5) * q.sw; }, Y0 = n => { const q = geo(); return q.g.y + (q.top - n + 0.5) * q.rh; };
+    const g = H.hit('roll.grid');
+    // the SUB tool: a box over steps 9..12 (1-based) and notes 63..66 holds the 64; variant A is it
+    C.exec('roll.sub'); H.page('notes'); assert.strictEqual(U.roll.tool, 2, 'the SUB tool');
+    H.drag(X0(8), Y0(66), X0(11), Y0(63));
+    assert(u(), 'a SUB drawn'); assert.deepStrictEqual([u().s, u().len, u().lo, u().hi, u().vars.length, u().sel], [8, 4, 63, 66, 1, 0], 'its steps and rows, one variant shown');
+    assert.deepStrictEqual(E.variantNotes(p(), 0, 0).map(n => [n.s, n.n]), [[8, 64]], 'variant A is the notes that were there');
+    H.page('notes'); assert(H.hit('sub.v0') && H.hit('sub.rep') && H.hit('sub.plain'), 'the strip under the grid: the chain, repeats, plain notes');
+    assert(H.hit('roll.grid').h < g.h, 'the grid gives the strip room');
+    // a new variant: empty, shown; the 64 kept in A; the notes outside stay
+    H.click(...H.center(H.hit('sub.add')));
+    assert.deepStrictEqual([u().vars.length, u().sel], [2, 1], 'variant B, shown');
+    assert(!p().notes.some(n => E.subInside(u(), n)), 'B is empty'); assert.deepStrictEqual(u().vars[0].notes.map(n => [n.s, n.n]), [[0, 1]], 'A keeps its 64, from the corner');
+    assert.deepStrictEqual(p().notes.map(n => n.n).sort(), [60, 62], 'the notes outside stay');
+    // edit B: a note in the box
+    C.exec('note.add', { notes: [{ s: 10, n: 65, l: 1 }] }); assert.deepStrictEqual(E.variantNotes(p(), 0, 1).map(n => [n.s, n.n]), [[10, 65]], 'B has its own note');
+    // repeats: the field, dragged up (one undo step)
+    H.page('notes'); const f = H.hit('sub.rep'); H.drag(f.x + 20, f.y + 9, f.x + 20, f.y + 6, 3);
+    assert(u().vars[1].rep > 1 && u().vars[1].rep <= 16, 'B plays more than once: ' + u().vars[1].rep);
+    C.exec('sub.rep', { k: 0, v: 1, value: 3 }); assert.strictEqual(u().vars[1].rep, 3);
+    assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6, 7].map(L => E.variantAt(u(), L)), [0, 1, 1, 1, 0, 1, 1, 1], 'the chain: A once, B three times, round again');
+    // show A again: B's note goes into the SUB, A's 64 comes back
+    H.page('notes'); H.click(...H.center(H.hit('sub.v0')));
+    assert.strictEqual(u().sel, 0, 'A shown'); assert(p().notes.some(n => n.s === 8 && n.n === 64) && !p().notes.some(n => n.n === 65), 'the grid holds A');
+    assert.deepStrictEqual(u().vars[1].notes.map(n => [n.s, n.n]), [[2, 2]], 'B kept');
+    // drag A after B in the chain; undo puts it back
+    H.page('notes'); const a0 = H.hit('sub.v0'), b0 = H.hit('sub.v1'); H.drag(a0.x + 4, a0.y + 9, b0.x + b0.w - 3, b0.y + 9);
+    assert.deepStrictEqual([u().vars[0].rep, u().vars[1].rep, u().sel], [3, 1, 1], 'moved: B first, A (shown) second');
+    const moved = json(M.song); V.undo(); assert.deepStrictEqual([u().vars[0].rep, u().sel], [1, 0], 'undo: A first again'); V.redo(); assert.strictEqual(json(M.song), moved, 'redo'); V.undo();
+    // overlap: refused by the tool (it says so) and by the kernel
+    const n0 = Doc.errors.length, e0 = H.errors.length, before = json(M.song);
+    C.exec('roll.sub'); H.page('notes'); H.drag(X0(10), Y0(64), X0(13), Y0(60));
+    assert.strictEqual(p().subs.length, 1, 'no second SUB over the first'); assert(/overlap/.test(K.toast && K.toast.text), 'it says why');
+    assert.strictEqual(Doc.dispatch([O.insert(['tracks', t, 'patterns', V.tr().cur, 'subs'], 1, { s: 10, len: 2, lo: 0, hi: 127, sel: 0, vars: [{ rep: 1, notes: [] }] })]), false, 'the kernel refuses an overlapping SUB');
+    assert.strictEqual(json(M.song), before); Doc.errors.length = n0; H.errors.length = e0;
+    // another beside it is fine: two SUBs, two chips
+    H.page('notes'); H.drag(X0(12), Y0(62), X0(13), Y0(58)); assert.strictEqual(p().subs.length, 2, 'a second SUB beside the first'); H.page('notes'); assert(H.hit('sub.k1'), 'its chip');
+    // the lints, with two SUBs and the strip: no text overflows, nothing overlaps, nothing off the screen
+    for (const mode of [0, 3]) { if (mode === 3) { V.selectTrack(M.song.tracks.findIndex(x => x.mode === 3)); C.exec('sub.add', { s: 0, len: 4, lo: 6, hi: 7 }); C.exec('sub.addVar', { k: 0 }); }
+      K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.page('notes'); H.frames(1); K.overlaps.clear(); K.bounds.clear();
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on NOTES with SUBs (mode ' + mode + ')'); }
+    V.undo(); V.undo(); V.selectTrack(t); H.page('notes');
+    // the ARRANGE cell of this pattern draws its mark
+    H.page('arrange'); assert.strictEqual(V.errors.length, 0); H.page('notes');
+    // plain notes again: the shown variant stays, the others go
+    C.exec('sub.pick', { k: 0 }); H.page('notes'); H.click(...H.center(H.hit('sub.plain')));
+    assert.strictEqual(p().subs.length, 1, 'one SUB left'); assert(p().notes.some(n => n.s === 8 && n.n === 64) && !p().notes.some(n => n.n === 65), 'A stays as plain notes, B is gone');
+    C.exec('sub.dissolve', { k: 0 }); assert.strictEqual(p().subs, undefined, 'no SUBs: the field goes');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    while (Doc.canUndo() && json(M.song) !== start) V.undo();
+    assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
+    C.exec('roll.draw');
+  };
   T['notes: zoom along time and pitch, and scroll the steps'] = async () => {
     H.page('notes'); U.roll.zx = 0; U.roll.zy = 0; U.roll.fold = 0; V.selectTrack(M.song.tracks.findIndex(x => x.mode === 0)); H.page('notes');
     const w0 = H.hit('roll.grid').w / V.pattern().len, k0 = K.hits.filter(h => /^roll\.key/.test(h.id)).length;

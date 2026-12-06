@@ -329,6 +329,8 @@ const I = G.ICONS = {
   newnotes: { 12: ['.#####......', '#wwwww#.....', '#wwwww##....', '#wwwKw#w#...', '#wwwKK####..', '#wwwKKwwg#..', '#wwwKwwwg##.', '#wKKKwggggg#', '#wKKKwggggg#', '#wwKwwwwg##.', '#wwwwwwww#..', '.########...'] },
   // the wavetable cube and an arrow out of it: open the table
   opentable: { 12: ['.......####.', '......#gggg#', '.......#ggg#', '..#####gggg#', '.#ccccggg#g#', '#ccccggg#.#.', '####gggN#...', '#bbbgg#N#...', '#bbbbb#N#...', '#bbbbb##....', '#bbbbb#.....', '.#####......'], 16: ['.........######.', '........#gggggg#', '.........#ggggg#', '..........#gggg#', '...#######ggggg#', '..#ccccccggg#gg#', '.#ccccccggg#.#g#', '#ccccccgggN#..#.', '######gggNN#....', '#bbbbggg#NN#....', '#bbbbbgb#NN#....', '#bbbbbbb#NN#....', '#bbbbbbb#N#.....', '#bbbbbbb##......', '#bbbbbbb#.......', '.#######........'] },
+  // three cards stacked in a box: a SUB, a part of a pattern that changes each time round
+  sub: { 12: ['.....######.', '....#wwwwww#', '...##wwwwww#', '..#bbbbbbww#', '..#bbbbbbww#', '.##bbbbbbww#', '#ggggggbb##.', '#ggggggbb#..', '#gggggg##...', '#gggggg#....', '#gggggg#....', '.######.....'] },
 };
 const PT = G.POINTERS = {
   // the arrow: point

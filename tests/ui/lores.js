@@ -127,6 +127,32 @@ module.exports = (H, assert) => {
     });
   };
 
+  T['lo-res: NOTES: a pattern\'s SUBs (section 19): framed, their button says the variant; the sheet shows a variant and sets its repeats'] = async () => {
+    const start = json(), E = window.S88Edits;
+    const d = trackOfMode(3); V.selectTrack(d); C.exec('pattern.new');
+    C.exec('sub.add', { s: 0, len: 4, lo: 0, hi: 2 }); C.exec('sub.addVar', { k: 0 }); C.exec('sub.rep', { k: 0, v: 1, value: 2 });
+    const pat = () => M.song.tracks[d].patterns[M.song.tracks[d].cur];
+    await lores(async () => {
+      tapId('lo.tab.notes'); assert(H.hit('lo.n.sub'), 'the drum page has the SUB button');
+      K.lint.clear(); K.overlaps.clear(); H.frames(1); assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()]], [[], []], 'the lints hold on NOTES with a SUB');
+      tapId('lo.n.sub'); assert.strictEqual(U.lo.sheet && U.lo.sheet.kind, 'subs', 'a tap lists the SUBs');
+      K.lint.clear(); K.overlaps.clear(); H.frames(1); assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()]], [[], []], 'and on its sheet');
+      assert.deepStrictEqual(LO.SHEETS.subs().items.map(i => i.label), ['SUB 1 · A', 'SUB 1 · B', 'SUB 1 · B MORE', 'SUB 1 · B FEWER']);
+      tapId('lo.sh.0'); assert.strictEqual(pat().subs[0].sel, 0, 'a tap shows variant A');
+      tapId('lo.n.sub'); tapId('lo.sh.1'); tapId('lo.n.sub'); tapId('lo.sh.2'); assert.strictEqual(pat().subs[0].vars[1].rep, 3, 'MORE: B plays three times');
+      // while it plays, the button and the sheet say which variant is on (the engine's pass)
+      const p0 = M.trackState[d].pass; M.trackState[d].pass = 1; H.statusPatch = { playPass: Array(8).fill(1) };
+      C.exec('transport.loop'); await H.tick(2); H.frames(1);
+      assert.strictEqual(V.subPlaying(C.ctx(), 0), 1, 'the second loop plays B'); assert(/ON/.test(LO.SHEETS.subs().items[1].hint), 'the sheet marks it');
+      C.exec('transport.stop'); await H.tick(2); H.statusPatch = null; M.trackState[d].pass = p0;
+      // the piano roll draws its frames too
+      V.selectTrack(trackOfMode(0)); C.exec('sub.add', { s: 2, len: 2, lo: 0, hi: 127 }); K.lint.clear(); K.overlaps.clear(); H.frames(1); assert(H.hit('lo.n.sub'), 'the roll has the SUB button');
+      assert.deepStrictEqual([[...K.lint.keys()], [...K.overlapCheck()]], [[], []], 'the lints hold on the roll with a SUB');
+    });
+    while (window.S88Doc.canUndo() && json() !== start) V.undo();
+    assert.strictEqual(json(), start);
+  };
+
   T['lo-res: MIX: a strip at a time, its bars; past the last track the master and its level; SCENES: a tap launches one'] = async () => {
     await lores(async () => {
       V.selectTrack(M.song.tracks.length - 1); tapId('lo.tab.mix');

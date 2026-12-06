@@ -72,7 +72,7 @@ track = {
 ### Pattern and note
 
 ```
-pattern = { name, len (1..64 steps), notes: [note], lane: { dst, vals: [len] } }
+pattern = { name, len (1..64 steps), notes: [note], lane: { dst, vals: [len] }, subs?: [...] }   // subs: section 19
 note    = { s, n, l, v, p, c, r, o, g, a }
 ```
 `s` step, `n` MIDI note (or pad 0..7 on a drum track), `l` length in steps, `v` velocity, `p` chance %,
@@ -1453,3 +1453,102 @@ into the track."*
   scene's name on ARRANGE.
 - Tests: tools/test_morelike.js (6 songs x 40 genres at 0, 50 and 100%; contours, chords, sections, lyrics; the
   target's tempo, swing, kit and instruments at 100%; determinism and re-roll; three journeys).
+
+## 19. SUBs: nested sequences inside a pattern (2026-12-06, branch s88-subseq)
+
+Paul: *"There is a new feature I want: nested sequence. I draw a rectangle over a sequence. This area is the nested
+subsequence. This is a now a pointer to series of subsequences and each one can be different. They are each editable
+and can be arranged in a row and each one can be played multiple times or just once -- perhaps this uses our song
+arranger design where we expand sequences but in one small track and I click on each one to edit. When the sequence
+plays and loops it increments through the subsequences. This allows for ton of variation per pattern easily.
+Subsequences cannot overlap but there can be many per pattern. It could be for acid tracks drum tracks or to create
+interesting polyphony."*
+
+![NOTES on ACID JAM's drums: a SUB over the hats, its chain under the grid](subseq/notes-drums.png)
+
+**What a SUB is.** A rectangle of a pattern: a run of steps by a run of rows (pads on a drum track, a range of notes on
+a piano roll). The notes inside it change each time the pattern loops; the notes outside it play as written. So a
+box over just the hats varies the hats and leaves the kick alone, and a box over the top voices of a chord part varies
+only them. A SUB owns a chain of variants in order; each variant is its own notes and a repeat count (1 to 16). As
+the pattern loops, the chain moves on: the first variant for its count of loops, then the next, round again. A
+pattern holds up to 8 SUBs, each up to 16 variants, none overlapping another (the screen refuses one; the kernel's
+invariants refuse the op; the engine does not read one).
+
+```
+pattern.subs = [{ s, len, lo, hi, sel, vars: [{ rep, notes: [note] }] }]   // optional; at most 8
+```
+- `s`, `len`: its steps (inside the pattern); `lo`, `hi`: its rows, the lowest and highest note (or pad) it holds.
+- `vars`: the chain (1 to 16), each `rep` loops (1 to 16) with its `notes`: every note field as a pattern's, with `s`
+  counted from the SUB's first step and `n` from its lowest row (so the notes are the box's own).
+- `sel`: the variant shown. **Its notes are the pattern's own notes inside the box** (its stored list is empty). This
+  is the decision the rest follows from: every tool that edits notes (draw, select, move, copy and paste, velocity,
+  lanes, the step view, LO-RES, MIDI recording, the composer) edits the shown variant without knowing SUBs exist, and a
+  song read by anything older plays its shown variants every loop. Showing another variant is one edit (one undo
+  step): the notes in the box go into the SUB, the other variant's come out into the pattern.
+- No song version bump: `subs` is an optional field, and a song without it is read exactly as before (version 3).
+
+**Playback** (`buildBar` in src/stellate88/Mangles.cpp, the one place a pattern's notes are gathered, for playback,
+renderPattern, the screen's preview and SMART MIX alike). The loop count is the pass the sequencer already keeps for
+conditions and lanes: counted from where the pattern starts playing, so the chains start again with the transport, a
+launched scene or pattern, and each new section of the song (a section's own repeats carry on through the chain). On
+each pass every SUB picks its variant (`Sub::variantAt(pass)`: the pass modulo the chain's total loops, walked through
+the counts). Where that is the shown one, nothing changes: the pattern's notes as they are. Otherwise the notes in the
+box are left out and the variant's notes put in, after the pattern's (their chance dice numbered after the pattern's
+notes). Mangles, follow, velocity lanes and humanize then run on the result as on any notes; lanes stay the pattern's.
+A pattern without SUBs takes the same path as before, note for note, so every other song renders sample for sample as
+before (`s88golden` unchanged).
+
+**The screen: NOTES.** A third tool, **SUB** (the icon of three stacked cards, key B): drag a box over steps and rows
+to make a SUB; variant A is the notes already in it. A click inside a SUB with the tool picks it. On the grid each SUB
+is an amber box with the letter of the variant shown; the one whose chain is open is framed brighter. While the pattern
+plays and another variant is sounding, that variant's notes are drawn as amber outlines inside the box. Under the grid,
+when the pattern has SUBs, a slim strip (ARRANGE's section row, small): a chip for each SUB, then the chain of the one
+picked, a cell a variant as wide as its repeats (all alike when they will not fit), its letter and its count, the
+shown one lit in the track's colour, the one playing underlined in green. A click shows a variant; a drag moves it in
+the chain. Beside it: REPEATS (the toolkit's drag field, 1 to 16; no knobs), NEW VARIANT (empty, after the shown one),
+DUPLICATE VARIANT, DELETE VARIANT, and PLAIN NOTES (the SUB goes; the variant shown stays as plain notes, the others go).
+Commands: `roll.sub`, `sub.add {s, len, lo, hi}`, `sub.pick {k}`, `sub.show {k, v}`, `sub.addVar {k}`, `sub.dupVar {k}`,
+`sub.delVar {k, v}`, `sub.moveVar {k, v, to}`, `sub.rep {k, v, value}` (a value command on the song), `sub.dissolve
+{k}`; each with `when` and `needs` so the walk reaches it. The kernel's edits (ui/os/doc/edits.js): `E.addSub`,
+`E.showVariant`, `E.addVariant`, `E.removeVariant`, `E.moveVariant`, `E.setRepeat`, `E.dissolveSub`, and the helpers
+`E.subFits`, `E.variantAt` (the engine's, for the lit cell), `E.variantNotes`. A pattern's length cut short cuts its
+SUBs (one that starts past the end goes); INIT PATTERN removes them; a groove loads with its own (or none).
+
+![NOTES on ACID JAM's 303: the ANSWER's second bar a SUB of four variants](subseq/notes-303.png)
+
+**Elsewhere.** ARRANGE (and PERFORM, its other view) marks a cell whose pattern has SUBs with the three cards at its
+right. The engine's status carries `playPass` per track (bridge: `M.trackState[t].pass`), which lights the variant
+playing. LO-RES NOTES draws the SUBs as amber frames (on a drum pad's steps, an amber bar on a step in one; on the
+overview and the roll, the boxes) and, when the pattern has any, a SUB button with the letter of the variant playing
+(else shown); a tap opens the SUBS sheet: each variant (a tap shows it; the one playing says ON) and MORE and FEWER
+repeats for the shown one. Drawing a SUB is HI-RES only for now.
+![LO-RES NOTES with a SUB](subseq/lores-notes.png) ![the SUBS sheet](subseq/lores-subs.png) ![ARRANGE: FULL and ANSWER marked](subseq/arrange.png)
+
+**SMART MIX** renders each section as it plays (renderPattern, playback's code), so a variant counts as many loops as
+it plays: its share. For a pattern with SUBs a section is rendered whole up to 128 bars (others: 32, as before); a
+section's repeats are each rendered from the chain's start (the engine carries the chain on through them: a small
+difference only where the chain is longer than the section). Measured (`s88subseq`): a box of 16 notes shown once in
+a chain of four loops is 6.02 dB down, a quarter of the power.
+
+**The composer.** MORE LIKE and copy, duplicate and paste of patterns carry SUBs (they copy the pattern). MORE LIKE moves a
+pitched pattern's SUBs with its register and gives their variants' notes the same velocity and length as the pattern's
+(their rhythm is theirs: it is the variation); on drums a lane's new hits that fall in a SUB are its shown variant.
+`adoptFollow` leaves a track with SUBs OFF (it does not rewrite the variants). The band does not make SUBs yet.
+
+**The demo.** ACID JAM (tools/acid_subs.js, applied by tools/make_songs.js after the engine's migration): the drums'
+FULL has a SUB over the closed and open hats of its second half bar (A as written twice, a run of sixteenths, the open
+hat on the offbeats, a gap); the 303's ANSWER has one over its second bar, C2 to G3 (A as written, a climb, the bottom,
+a scream), so each 8-bar section hears all four. Neither pattern plays in the song's first 8 bars, which the golden
+render hears, so `tests/golden` is unchanged.
+
+**Tests.** `s88subseq` (ctest): two SUBs with chains of 3 and 4 loops play the right variants on loops 1 to 13 looping
+the scene, in the song (where a new section starts the chains again), and in renderPattern; an overlapping SUB and one
+past the pattern's end are not read; an empty list of SUBs, and a SUB of one variant, play sample for sample as none;
+SMART MIX's share. tests/ui (kernel.js): the SUB tool draws one, a variant added, edited, its repeats dragged, shown,
+reordered by a drag, undone and redone, an overlap refused (by the tool, with a word, and by the kernel), a second SUB,
+the lints with the strip (drum and pitched), PLAIN NOTES, and undo back to the start; (lores.js) the button, the
+sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the lints.
+
+**Not done yet**: moving or resizing a SUB's box (make a new one); drawing one in LO-RES; SUBs in the band composer;
+a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
+records into the pattern (the shown variant).

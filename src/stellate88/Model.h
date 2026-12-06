@@ -186,7 +186,18 @@ enum LanePlay { LP_LOOP, LP_ONCE, LP_PINGPONG };
 struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; int dest = -1, slot = -1; }; // (LD_DEST: dest, its slot)
 // the lane's value at a pattern's step in a pass (-1: none); ONCE plays the first pass, then holds its last value
 int laneValue(const LaneDef& l, int local, int pass, int len);
-struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; };
+// A SUB (section 19): a rectangle of a pattern (steps s..s+len-1, rows lo..hi: pitches, or pads on a drum track) whose
+// notes change as the pattern loops. Its variants play in order, each for rep loops, then round again (counted from the
+// pattern's launch). The shown variant (sel) is the pattern's own notes inside the rectangle; the others keep theirs
+// (read here into the pattern's steps and rows; stored from the rectangle's corner).
+struct SubVar { int rep = 1; std::vector<NoteEv> notes; };
+struct Sub {
+    int s = 0, len = 1, lo = 0, hi = 127, sel = 0, total = 1; // total: the chain's loops (the reps added up)
+    std::vector<SubVar> vars;
+    bool inside(const NoteEv& e) const { return e.s >= s && e.s < s + len && e.n >= lo && e.n <= hi; }
+    int variantAt(int pass) const; // the variant playing on a pass of the pattern
+};
+struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; std::vector<Sub> subs; };
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences

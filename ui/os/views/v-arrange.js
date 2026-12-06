@@ -190,7 +190,10 @@ function draw(r) {
         for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, Math.min(q.l, steps - s0 - q.s) / steps * ww), 2, col + (ghost ? '' : 'd')); }
       }
       const vx = Math.max(xx, gx), vw = Math.min(xx + ww, gx + gw) - vx;
-      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6, p.name, ghost ? 'white' : 'ink', 'small');
+      // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right
+      const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16;
+      if (subs) G.icon('sub', vx + vw - 15, ty + 3, 'ink');
+      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6 - (subs ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
     });
   });
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
