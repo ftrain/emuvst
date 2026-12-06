@@ -315,7 +315,8 @@ setting, off by default.
   directly and carry their own ruler (the bar numbers; the keys' note names); a HI-RES menu never scrolls (a long one
   goes to columns); LO-RES's steps turn by pages (the range is written between the arrows). `tests/ui/scroll.js`
   turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
-  reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it.
+  reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
+  `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
 - **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
