@@ -1,5 +1,5 @@
-// MXA-88 and DSP-88 rev B, checked by the numbers: the arbiter's dips (the kick under the bass's sub, a lead over
-// a pad's presence) and nothing when it is off; drive and resonance compensation; the true-peak limiter's ceiling;
+// MXA-88 and DSP-88 rev B, checked by the numbers: nothing dips one track under another (ROOM, the arbiter, is gone:
+// an old song's "arbiter" loads and does nothing); drive and resonance compensation; the true-peak limiter's ceiling;
 // the loudness meter against BS.1770; mono bass; the dithered DAC; the reverbs against the old ones; the REMIX
 // (every mode at every length, the hand-back on the grid without a click, SLOWDOWN's pitch curve, SHUFFLE per seed).
 #include "../src/stellate88/Studio.h"
@@ -38,7 +38,8 @@ struct Rig {
         st.prepare(SR, BLOCK);
         for (int c = 0; c < 32; ++c) outs[c] = to[size_t(c)].data();
     }
-    void song(const std::string& s) {
+    void song(std::string s) {
+        s.insert(s.size() - 1, ",\"machine\":{\"dac\":\"CLEAN\"}"); // the mixer measured, not the converter (s88dac)
         if (!st.setSong(s)) std::printf("bad song %s\n", s.c_str());
         st.engine().allOff();
         block(false);
@@ -76,7 +77,7 @@ int main() {
     const std::string lib = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav");
     Rig rig(lib, wav);
 
-    // ---------------------------------------------------------------- the kick dips the bass's sub, only
+    // ---------------------------------------------------------------- nothing dips the bass under the kick (ROOM is gone)
     {
         double dips[2] = {}, upper[2] = {};
         for (int k = 0; k < 2; ++k) {
@@ -106,33 +107,9 @@ int main() {
             dips[k] = db(in / out);
             upper[k] = db(hiIn / hiOut);
         }
-        std::printf("     arbiter: the bass's sub under the kick %+.1f dB (off %+.1f), its upper bands %+.1f dB (off %+.1f)\n", dips[1], dips[0], upper[1], upper[0]);
-        check(dips[1] < -2.5 && dips[1] > -8 && std::fabs(dips[0]) < 0.5, "the kick dips the bass's sub band 2.5-8 dB at the default amount, nothing when off");
+        std::printf("     the bass's sub under the kick %+.1f dB (an old song's arbiter 50) and %+.1f (0), its upper bands %+.1f and %+.1f\n", dips[1], dips[0], upper[1], upper[0]);
+        check(std::fabs(dips[1] - dips[0]) < 0.5 && std::fabs(dips[0]) < 0.5, "nothing dips the bass's sub under the kick, whatever an old song's arbiter says");
         check(std::fabs(upper[1] - upper[0]) < 1.0, "the bass's upper bands are left alone");
-    }
-
-    // ---------------------------------------------------------------- a lead dips the pad's presence
-    {
-        double dips[2] = {};
-        for (int k = 0; k < 2; ++k) {
-            rig.song("{\"v\":2,\"bpm\":120,\"tracks\":[{\"name\":\"PAD\",\"mode\":0,\"level\":80,\"patch\":" + patch(osc(2)) + "},"
-                     "{\"name\":\"LEAD\",\"mode\":1,\"level\":80,\"patch\":" + patch(osc(3)) + "}],\"master\":50,\"mix\":{\"arbiter\":" + std::string(k ? "50" : "0") + "," + DRY + "}}");
-            rig.clear();
-            Engine& e = rig.st.engine();
-            for (int n : { 60, 64, 67 }) e.noteOn(0, n, 100);
-            const int blocks = int(4.0 * SR / BLOCK);
-            for (int b = 0; b < blocks; ++b) {
-                const double t = double(b) * BLOCK / SR;
-                if (b == int(1.0 * SR / BLOCK) || b == int(3.0 * SR / BLOCK)) e.noteOn(1, 79, 100);
-                if (b == int(2.0 * SR / BLOCK)) e.noteOff(1, 79);
-                (void)t;
-                rig.block();
-            }
-            const double on = bandRms(rig.tm[0], rig.at(1.4), rig.at(1.9), 2000, 5000), off = bandRms(rig.tm[0], rig.at(2.5), rig.at(2.95), 2000, 5000);
-            dips[k] = db(on / off);
-        }
-        std::printf("     arbiter: the pad's presence under the lead %+.1f dB (off %+.1f)\n", dips[1], dips[0]);
-        check(dips[1] < -1.2 && dips[1] > -4 && std::fabs(dips[0]) < 0.3, "a lead dips the pad's presence band a couple of dB, nothing when off");
     }
 
     // ---------------------------------------------------------------- drive and resonance compensation

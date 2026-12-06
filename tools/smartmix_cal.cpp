@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
         one.set("tracks", tracks);
         one.set("scenes", Json::parse("[{\"id\":\"a\",\"pats\":[0]}]", &ok));
         one.set("sections", Json::parse("[{\"scene\":\"a\",\"bars\":4,\"repeat\":1}]", &ok));
-        one.set("mix", Json::parse("{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}", &ok));
+        one.set("mix", Json::parse("{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}", &ok));
         auto st = fresh();
         st->setSong(one);
         Song song = songFromJson(st->song());
@@ -265,7 +265,7 @@ int main(int argc, char** argv) {
     if (fit) {
         auto patchSong = [&](const Json& item, bool kit) {
             Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":76.923077}", &ok);
-            song.set("mix", Json::parse("{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}", &ok));
+            song.set("mix", Json::parse("{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}", &ok));
             Json& tr = song.find("tracks")->at(0);
             if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); } else { tr.set("mode", Json(0)); tr.set("patch", item["patch"]); }
             return song;

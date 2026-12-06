@@ -101,8 +101,7 @@
 //     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, then EQ LOW MID MIDF HIGH for 16 slots),
 //     tape: [256] (sometimes), tapeSecs,
 //     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
-//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), gr: [n] the
-//       arbiter's dip now, dB >= 0, duck: [n] 'SUB' | 'PRESENCE' | null (the band it dips), role: [n] M.ROLES name
+//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
 //       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
 //       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
 //       dB under the signal), latency (samples) },

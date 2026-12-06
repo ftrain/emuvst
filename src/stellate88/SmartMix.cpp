@@ -280,7 +280,7 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
     if (toneFc > 0 && tw > 0) v.tone = tp / tw;
     return v;
 }
-// what the arbiter adds after the inserts (Mix.cpp): the preset's trim and the drive/resonance compensation; a kit's
+// what the trim adds after the inserts (Mix.cpp): the preset's trim and the drive/resonance compensation; a kit's
 // pads' mean
 double trackGainDb(const Track& tr, bool comp) {
     if (tr.mode != MODE_DRUMS) return tr.patch.gain + (comp ? loudnessCompDb(tr.patch.filter, tr.patch.drive, tr.patch.res) : 0);
@@ -288,7 +288,7 @@ double trackGainDb(const Track& tr, bool comp) {
     for (const Patch& P : tr.kit) d += P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0);
     return d / double(std::max<size_t>(1, tr.kit.size()));
 }
-// the voice as the track's inserts hear it: without what the arbiter adds after them
+// the voice as the track's inserts hear it: without what the trim adds after them
 double preInsertDb(const Patch& P, bool comp) { return -(P.gain + (comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0)); }
 // a saturating stage (DRIVE, CRUSHER) on a beat's mean square ms: its gain g2 (power) under its ceiling top (the mean
 // square of a square wave at the clip), the signal's crest (power) meeting it first
@@ -528,7 +528,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         }
         for (float& x : te.bins) x = float(x * fromDb10(ctxDb) / B);
         // the inserts, in order, beat by beat, on the track as the voices leave it (Process.cpp: the inserts, then the
-        // arbiter's trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
+        // trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
         // ceilings are in a channel's mean square: + 0.691 dB, half of it a channel (L = R)
         const double crestDb = drums ? c.crestK : c.crestP;
         const double toMs = fromDb10(0.691) / 2;
@@ -566,7 +566,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
             }
         }
-        // the arbiter's trim and compensation, the LEVEL lanes (time-weighted), the strip
+        // the trim and compensation, the LEVEL lanes (time-weighted), the strip
         const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb);
         double before = 0, after = 0;
         for (size_t b = 0; b < nb; ++b) {
