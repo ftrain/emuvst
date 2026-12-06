@@ -400,12 +400,13 @@ module.exports = (H, assert) => {
       C.exec('file.new'); H.frames(2); assert.strictEqual(U.lo.tab, 'more'); assert.strictEqual(U.lo.card, 'files', 'NEW SONG from anywhere shows FILES');
       K.openMenu('x', 10, 10, 100, [{ label: 'ONE' }, { label: 'TWO' }], -1, i => { U.__menu = i; }, null, 'menu.song'); H.frames(1);
       const it = K.hits.find(h => h.layer === 1 && /^lo\.mn\.\d+$/.test(h.id) && h.h >= 26); assert(it, 'a row a finger can hit'); tap(...H.center(it)); assert.strictEqual(U.__menu, 0); delete U.__menu; assert(!K.menu);
-      // BAND: a journey picked from the list in order, then built
+      // COMPOSE: a journey picked from the list in order, then built; the song made, ARRANGE shows it
       tapId('lo.tab.more'); tapId('lo.more.band'); view('band', 'journey'); tapId('lo.bd.jdraw');
       const jr = () => K.hits.filter(h => h.cmd === 'band.journeyAdd' && h.h >= 20); tap(...H.center(jr()[0])); U.lo.scr['lo.bd.j'] = { y: 60, v: 0 }; H.frames(1); tap(...H.center(jr()[0])); assert.strictEqual(U.band.journey.length, 2, 'two genres, in order');
       tapId('lo.bd.jbuild'); await H.tick(4); assert(C.reached.get('band.buildJourney') > 0, 'BUILD IT'); assert(M.song.tracks.length <= 8 && M.song.sections.some(x => x.pc), 'a journey: its sounds change by program');
+      assert.strictEqual(U.lo.tab, 'arrange', 'the journey built: ARRANGE'); assert.strictEqual(U.page, 'arrange', 'and HI-RES on ARRANGE');
       while (window.S88Doc.canUndo()) V.undo();
-      tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
+      tapId('lo.tab.more'); assert.strictEqual(U.lo.card, 'band', 'MORE: COMPOSE again, to build another'); tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
 

@@ -186,8 +186,11 @@ function draw(r) {
   // ---- the tracks: names (or, in PERFORM, a header and the bars) on the left, never under a cell; the cells derived
   // from the sections' scenes. A PERFORM row opened to all its controls is taller
   const n = s.tracks.length, scH = perf && V.perfSlides() ? K.SB() + 2 : 0, avail = c.y + c.h - y - 4 - scH, extra = perf && U.perform.open >= 0 && U.perform.open < n ? V.perfRowH(U.perform.open, 0) : 0;
-  const rowH = perf ? Math.max(18, Math.min(40, Math.floor((avail - extra) / n))) : Math.max(16, Math.min(40, Math.floor(avail / n)));
-  const rowHs = s.tracks.map((t, ti) => perf ? V.perfRowH(ti, rowH) : rowH), rowYs = []; { let yy = y; rowHs.forEach(h => { rowYs.push(yy); yy += h; }); }
+  // the rows share the height left (no gap under eight), up to ROW_MAX a row; the pixels a division leaves over go a
+  // pixel each to the first rows, so the last row ends on the page's foot
+  const ROW_MAX = 96, room = perf ? avail - extra : avail, rowH = Math.max(perf ? 18 : 16, Math.min(ROW_MAX, Math.floor(room / n)));
+  const spare = rowH < ROW_MAX ? Math.max(0, room - rowH * n) : 0, bases = s.tracks.map((t, ti) => rowH + (ti < spare ? 1 : 0));
+  const rowHs = s.tracks.map((t, ti) => perf ? V.perfRowH(ti, bases[ti]) : bases[ti]), rowYs = []; { let yy = y; rowHs.forEach(h => { rowYs.push(yy); yy += h; }); }
   const gridH = rowHs.reduce((a, b) => a + b, 0), rowAt = my => { for (let ti = 0; ti < n; ++ti) if (my < rowYs[ti] + rowHs[ti]) return ti; return n - 1; };
   G.well(gx, y, gw, gridH, 'well');
   G.clip(gx, y, gw, gridH);
@@ -220,9 +223,9 @@ function draw(r) {
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
   G.unclip();
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) { G.fill(px, sy, 2, sh, 'play'); G.fill(px - 3, sy, 8, 4, 'play'); } }
-  if (perf) { s.tracks.forEach((t, ti) => V.perfRow(ti, c.x + 6, rowYs[ti], labW - 8, rowHs[ti], rowH)); if (scH) V.perfSlideBar(c.x + 6 + V.PERF_HEAD, y + gridH + 2, V.PERF_W, { x: c.x + 6 + V.PERF_HEAD, y: c.y, w: V.PERF_W, h: y + gridH - c.y }); } // (the area: from the names in the ruler down)
+  if (perf) { s.tracks.forEach((t, ti) => V.perfRow(ti, c.x + 6, rowYs[ti], labW - 8, rowHs[ti], bases[ti])); if (scH) V.perfSlideBar(c.x + 6 + V.PERF_HEAD, y + gridH + 2, V.PERF_W, { x: c.x + 6 + V.PERF_HEAD, y: c.y, w: V.PERF_W, h: y + gridH - c.y }); } // (the area: from the names in the ruler down)
   else s.tracks.forEach((t, ti) => {
-    const ty = rowYs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
+    const ty = rowYs[ti], rowH = rowHs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
     const fw = 36, bh = Math.min(18, rowH - 3), by = ty + Math.round((rowH - 1 - bh) / 2), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo); // the row is the track: name, mute, solo, FOLLOW
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, ty + (rowH - 13) / 2, silent ? 'g7' : 'ink');

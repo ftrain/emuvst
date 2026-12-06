@@ -231,7 +231,7 @@ V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, te
   '',
   'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince (SIL Open Font License).',
   'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0), Versilian Community Sample Library (CC0). See CREDITS.txt.',
-  'Band: the Stellate composer (aboard-io/stellate), used with permission.',
+  'COMPOSE: the Stellate composer (aboard-io/stellate), used with permission.',
   'Words: the CMU Pronouncing Dictionary, (C) 1993 to 2015 Carnegie Mellon University (BSD). See CREDITS.txt.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
@@ -382,7 +382,7 @@ function draw() {
   if (V.pageWhy(U.page)) V.go('sound'); // (on TABLE, and the track picked has no wavetable: its sound instead)
   const page = V.page(U.page) || V.pages[0];
   V.headerCol = null;
-  // ARRANGE has no track list beside it (its rows are the tracks, 14.3): the page takes that width too
+  // ARRANGE, MIX, CHORDS and COMPOSE have no track list beside it (V.WIDE): the page takes that width too
   const PR = V.pageRect();
   try {
     if (PR === CR) sidebar(); else G.fill(0, 58, PR.x, H - 120, 'g3');

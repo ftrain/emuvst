@@ -1,7 +1,8 @@
-// STELLATE 88 page: BAND. The Stellate composer (ui/stellate.js): every genre in a list, grouped by family (or sorted
-// by name, year, place, tempo or mode); a genre's tempo, mode, band and four themes; BUILD a song in it, MORE LIKE it
-// (this song moved toward it), or a JOURNEY: genres picked in order, a section each, the tune carried through, each
-// member's sound changing by program change (docs/STELLATE88.md 8, 18, 20).
+// STELLATE 88 page: COMPOSE (it was BAND: its key, its commands and this file keep the old name). The Stellate band,
+// the composer (ui/stellate.js): every genre in a list, grouped by family (or sorted by name, year, place, tempo or
+// mode); a genre's tempo, mode, band and four themes; BUILD a song in it, MORE LIKE it (this song moved toward it), or a
+// JOURNEY: genres picked in order, a section each, the tune carried through, each member's sound changing by program
+// change (docs/STELLATE88.md 8, 18, 20). A song made, the screen goes to ARRANGE to show it.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C;
@@ -11,7 +12,7 @@ const JMAX = 8; // the genres a journey holds (a section each)
 window.S88C.def({ id: 'band.build', scope: 'band', label: (c, a) => 'BUILD A ' + (a.genre || '') + ' SONG', icon: 'pBand', when: (c, a) => !!a.genre,
   tip: 'Replace this song with a new one in this genre',
   gen: (c, r) => { const gl = L.band().genres(); return gl.length ? { genre: gl[Math.floor(r() * gl.length)].name } : null; }, run: (c, a) => build(a.genre).then(() => null) });
-V.add({ key: 'band', name: 'BAND', icon: 'pBand', tip: 'Build songs from genres', draw });
+V.add({ key: 'band', name: 'COMPOSE', icon: 'pBand', tip: 'Build songs from genres', draw });
 const ROLES = ['DRUMS', 'BASS', 'KEYS', 'LEAD'];
 const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 'glide', 'ok', 'warn', 'wellHi', 'lcdText', 'accent'];
 
@@ -66,12 +67,15 @@ function bandOf(rec) {
 }
 function select(name) { U.band.genre = name; const rec = genreRec(name); U.band.themes = themesOf(rec); U.band.reveal = name; }
 const journey = () => U.band.journey || (U.band.journey = []);
+// a song made (BUILD, JOURNEY, MORE LIKE): COMPOSE steps aside for ARRANGE, where the song is (LO-RES: its ARRANGE tab).
+// The status line says what was made; one UNDO brings the old song back
+const toArrange = () => { V.go('arrange'); if (V.lo && U.lo && U.lo.on && V.lo.goTab) V.lo.goTab('arrange'); };
 
 // ======================================================================= the page
 function draw(r) {
   const list = genres(), band = L.band();
   if (!U.band.genre && list.length) select((M.song.band && M.song.band.genre) || list[0].name);
-  const c = V.header(r, 'BAND', 'pBand');
+  const c = V.header(r, 'COMPOSE', 'pBand');
   K.label('bd.n', r.x + 104, r.y + 13, 230, list.length + ' GENRES · ' + famList.length + ' FAMILIES', 'g11', 'small');
   if (band.stub) K.label('bd.stub', r.x + 104, r.y + 4 + 9, 230, 'BUILD SETS TEMPO AND KEY ONLY', 'warn', 'small');
   K.textField('bd.search', r.x + 498, r.y + 4, 180, 18, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, placeholder: 'search a genre…', max: 24, tip: C.tipOf('band.search') });
@@ -207,7 +211,7 @@ async function moreLike(name, reroll) {
     if (ml.amount > 0 && i && i.journey && band.journeyMix && M.smartMix && M.call) // (a journey: each section against its own genre's profile)
       out = await band.journeyMix(out, (songJson, profile, extra) => M.call('smartMix', Object.assign({ song: songJson, profile }, extra || {})));
     else if (ml.amount > 0) out = await smartMixBuilt(out, name);
-    V.setSong(out);
+    V.setSong(out); toArrange();
     K.say((i && i.journey ? 'JOURNEY FROM ' + i.from + ' TO ' : (i && i.inferred ? 'FROM ' + i.from + ', ' : '') + 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%');
   } catch (e) { K.say("Couldn't: " + e.message); }
 }
@@ -242,7 +246,7 @@ async function build(name) {
     let song = typeof out === 'string' ? JSON.parse(out) : out;
     song.band = Object.assign({}, song.band || {}, { genre: name, seed: U.band.seed });
     song = await smartMixBuilt(song, name);
-    V.setSong(song);
+    V.setSong(song); toArrange();
     K.say('Built ' + name);
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
@@ -254,11 +258,11 @@ async function buildJourney(names) {
   try {
     let song = band.buildJourney(null, { genres: names, seed: U.band.seed });
     song = await smartMixBuilt(song, names[names.length - 1]);
-    V.setSong(song); K.say('Built a journey through ' + names.length + ' genres');
+    V.setSong(song); toArrange(); K.say('Built a journey through ' + names.length + ' genres');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
 V.bandJourney = buildJourney;
-V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's BAND shows them too)
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's COMPOSE shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type a genre and press return: the list goes to it', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),

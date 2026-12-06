@@ -32,7 +32,7 @@ async function boot() {
     const sign = document.createElement('button');
     sign.textContent = '\u25B6 CLICK TO START THE STELLATE 88';
     sign.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;padding:14px 22px;font:700 16px/1 system-ui,sans-serif;letter-spacing:.05em;color:#111;background:#ffd23c;border:0;border-radius:6px;box-shadow:0 4px 18px #0008;cursor:pointer';
-    document.body.appendChild(sign);
+    sign.id = 's88-start'; document.body.appendChild(sign); // (hidden while the boot screen is up: its START press wakes the sound)
     const wake = () => {
       start();
       sign.remove();
