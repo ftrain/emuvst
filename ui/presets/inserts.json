@@ -19,4 +19,13 @@
 {"name":"12 BIT","insert":{"type":"CRUSHER","p":[60,70,10,60],"steps":65535,"mix":100}},
 {"name":"8 BIT","insert":{"type":"CRUSHER","p":[30,40,30,50],"steps":65535,"mix":100}},
 {"name":"AUTOPAN 1/8","insert":{"type":"AUTOPAN","p":[5,70,0,0],"steps":65535,"mix":100}},
-{"name":"AUTOPAN 1 BAR","insert":{"type":"AUTOPAN","p":[2,90,0,0],"steps":65535,"mix":100}}]
+{"name":"AUTOPAN 1 BAR","insert":{"type":"AUTOPAN","p":[2,90,0,0],"steps":65535,"mix":100}},
+{"name":"DRUM SMASH","insert":{"type":"COMPRESSOR","p":[50,77,33,45],"steps":65535,"mix":60}},
+{"name":"GLUE","insert":{"type":"COMPRESSOR","p":[70,23,67,74],"steps":65535,"mix":100}},
+{"name":"VOCAL LEVEL","insert":{"type":"COMPRESSOR","p":[60,46,57,59],"steps":65535,"mix":100}},
+{"name":"BASS CONTROL","insert":{"type":"COMPRESSOR","p":[67,60,77,65],"steps":65535,"mix":100}},
+{"name":"PUMP","insert":{"type":"COMPRESSOR","p":[40,83,49,70],"steps":65535,"mix":100}},
+{"name":"PUNCH","insert":{"type":"TRANSIENT","p":[80,50,50,50],"steps":65535,"mix":100}},
+{"name":"SUSTAIN","insert":{"type":"TRANSIENT","p":[50,80,50,50],"steps":65535,"mix":100}},
+{"name":"TIGHT","insert":{"type":"TRANSIENT","p":[65,20,50,50],"steps":65535,"mix":100}},
+{"name":"SOFT ATTACK","insert":{"type":"TRANSIENT","p":[25,55,50,50],"steps":65535,"mix":100}}]

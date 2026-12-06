@@ -363,8 +363,12 @@ const FX = [
 ].map(([name, fx]) => ({ name, fx }));
 // insert p, as ui/model.js M.INSERT_TYPES: TRANCE GATE [rate (0 1/16, 1 1/8, 2 1/32), depth, smooth, swing]; CHOPPER [slice (0 1/32, 1 1/16,
 // 2 1/8, 3 1/4), chance, reverse, pitch down]; FILTER [cutoff, resonance, sweep, rate (RATE_SYNC: 0 4 BARS .. 7 1/32)] and mode (0 low, 1 band,
-// 2 high); DRIVE [drive, tone, bite, level]; CRUSHER [bits, rate, drive, tone]; AUTOPAN [rate (RATE_SYNC), depth, shape, phase]
+// 2 high); DRIVE [drive, tone, bite, level]; CRUSHER [bits, rate, drive, tone]; AUTOPAN [rate (RATE_SYNC), depth, shape, phase];
+// COMPRESSOR [threshold, ratio, attack, release]; TRANSIENT [attack, sustain, speed, output]
 const bits = s => s.split('').reduce((a, c, i) => a | (c === 'x' ? 1 << i : 0), 0);
+// a COMPRESSOR's slot values (0..100) from dB, ratio and ms (the inverse of Insert.h's dyn:: mappings)
+const comp = (thrDb, ratio, attackMs, releaseMs) => [Math.round((thrDb + 60) / 0.6), Math.round(100 * Math.log(ratio) / Math.log(20)),
+  Math.round(100 * Math.log(attackMs / 0.1) / Math.log(1000)), Math.round(100 * Math.log(releaseMs / 10) / Math.log(100))];
 const INSERTS = [
   ['OFF', { type: 'OFF', p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }],
   ['GATE 16THS', { type: 'TRANCE GATE', p: [0, 100, 15, 0], steps: bits('xxxxxxxxxxxxxxxx'), mix: 100 }],
@@ -385,6 +389,17 @@ const INSERTS = [
   ['TAPE DRIVE', { type: 'DRIVE', p: [35, 45, 20, 70], steps: 0xFFFF, mix: 100 }], ['FUZZ', { type: 'DRIVE', p: [90, 60, 80, 60], steps: 0xFFFF, mix: 100 }],
   ['12 BIT', { type: 'CRUSHER', p: [60, 70, 10, 60], steps: 0xFFFF, mix: 100 }], ['8 BIT', { type: 'CRUSHER', p: [30, 40, 30, 50], steps: 0xFFFF, mix: 100 }],
   ['AUTOPAN 1/8', { type: 'AUTOPAN', p: [5, 70, 0, 0], steps: 0xFFFF, mix: 100 }], ['AUTOPAN 1 BAR', { type: 'AUTOPAN', p: [2, 90, 0, 0], steps: 0xFFFF, mix: 100 }],
+  // COMPRESSOR [threshold, ratio, attack, release] in their units (src/stellate88/Insert.h dyn::); MIX under 100 is parallel
+  ['DRUM SMASH', { type: 'COMPRESSOR', p: comp(-30, 10, 1, 80), steps: 0xFFFF, mix: 60 }],      // New York: crushed, under the dry
+  ['GLUE', { type: 'COMPRESSOR', p: comp(-18, 2, 10, 300), steps: 0xFFFF, mix: 100 }],          // a bus's gentle hold
+  ['VOCAL LEVEL', { type: 'COMPRESSOR', p: comp(-24, 4, 5, 150), steps: 0xFFFF, mix: 100 }],
+  ['BASS CONTROL', { type: 'COMPRESSOR', p: comp(-20, 6, 20, 200), steps: 0xFFFF, mix: 100 }],
+  ['PUMP', { type: 'COMPRESSOR', p: comp(-36, 12, 3, 250), steps: 0xFFFF, mix: 100 }],            // breathes with the kick
+  // TRANSIENT [attack, sustain, speed, output] (50 none)
+  ['PUNCH', { type: 'TRANSIENT', p: [80, 50, 50, 50], steps: 0xFFFF, mix: 100 }],
+  ['SUSTAIN', { type: 'TRANSIENT', p: [50, 80, 50, 50], steps: 0xFFFF, mix: 100 }],
+  ['TIGHT', { type: 'TRANSIENT', p: [65, 20, 50, 50], steps: 0xFFFF, mix: 100 }],
+  ['SOFT ATTACK', { type: 'TRANSIENT', p: [25, 55, 50, 50], steps: 0xFFFF, mix: 100 }],
 ].map(([name, insert]) => ({ name, insert }));
 // mangle p as ui/model.js M.MANGLES defines them: a param with a list stores the index into it
 const mg = (type, p) => ({ type, on: 1, p });

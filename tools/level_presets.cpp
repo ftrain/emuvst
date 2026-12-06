@@ -218,6 +218,7 @@ int main(int argc, char** argv) {
                 const std::string name = nth > 1 ? base + " #" + std::to_string(nth) : base; // as tools/mix_levels.js keys them
                 const double off = a.tracks[t] > -60 ? a.tracks[t] - (A + roleOffset(a.roles[t])) : 0;
                 std::printf(" %s %s %+.1f", name.c_str(), ROLE_NAMES[a.roles[t]], off);
+            if (std::getenv("S88_LEVELS")) std::printf(" (%.1f LUFS, the anchor %.1f)", a.tracks[t], A);
                 // inside 1.5 LU: left as the composer had it; outside: brought to the edge (6 dB at most at a time; level <= 100)
                 if (std::fabs(off) <= 1.5) continue;
                 worst = std::max(worst, std::fabs(off));

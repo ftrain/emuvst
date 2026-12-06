@@ -23,6 +23,7 @@ struct Sample {
     std::shared_ptr<const std::vector<float>> data;
     std::vector<int> slices; // empty until chopped
     int groupIndex = -1;
+    float loudDb = -200;     // SMART MIX: its loudest 400 ms, K-weighted mean square, dB (Bank::index, once, at load)
     size_t length() const { return data ? data->size() : 0; }
 };
 
