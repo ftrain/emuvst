@@ -15,7 +15,7 @@ module.exports = (H, assert) => {
     for (const mode of [3, 0, 1]) { V.selectTrack(trackOfMode(mode)); for (const tab of ['play', 'notes', 'mix', 'scenes', 'more']) { C.exec('lo.tab', { tab }); H.frames(1); yield tab + ' (' + mode + ')'; } }
     C.exec('lo.tab', { tab: 'mix' }); U.lo.master = 1; H.frames(1); yield 'mix (master)'; U.lo.master = 0;
     for (const k of LO.cards()) { C.exec('lo.card', { card: k.key }); H.frames(1); yield 'more ' + k.key; }
-    for (const kind of Object.keys(LO.SHEETS)) { C.exec('lo.sheet', { kind }); H.frames(1); yield 'sheet ' + kind; C.exec('lo.sheetClose'); }
+    for (const kind of Object.keys(LO.SHEETS)) for (const mode of /^slot/.test(kind) ? ['move', 'copy'] : [null]) { C.exec('lo.sheet', { kind, slot: 0, mode }); H.frames(1); yield 'sheet ' + kind + (mode ? ' ' + mode : ''); C.exec('lo.sheetClose'); }
     for (const z of [0, 1, 2]) { V.selectTrack(trackOfMode(0)); C.exec('lo.tab', { tab: 'notes' }); U.lo.zoom = z; H.frames(1); yield 'notes zoom ' + z; } U.lo.zoom = 1;
     U.lo.tip = { text: 'A card', id: 'x' }; H.frames(1); yield 'a tip'; U.lo.tip = null;
   };
@@ -160,6 +160,46 @@ module.exports = (H, assert) => {
       K.dialog = null; K.edit = null;
       tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
+  };
+  T['lo-res: one master (HI-RES VOL is LO-RES MASTER); SMART MIX on the master, its changes and UNDO'] = async () => {
+    const q = M.PARAMS[M.paramIndex(-1, 'MASTER')]; assert.deepStrictEqual(q.at, ['master'], 'the master fader is the song\'s master');
+    H.page('mix'); await C.exec('perform.master', { k: 'MASTER', value: 41, final: true, smooth: 'JUMP' }); assert.strictEqual(M.song.master, 41, 'HI-RES VOL sets song.master');
+    const lv = M.song.tracks.map(t => t.level);
+    await lores(async () => {
+      tapId('lo.tab.mix'); U.lo.master = 1; H.frames(1);
+      assert(H.texts.some(x => x.s === '41'), 'LO-RES MASTER shows the same value');
+      tapId('lo.mx.smart'); for (let i = 0; i < 20 && !U.mix.smart; ++i) await new Promise(r => setTimeout(r, 5)); H.frames(1);
+      assert(U.mix.smart, 'SMART MIX ran'); const n = U.mix.smart.n;
+      assert(H.texts.some(x => x.s === n + ' CHANGES · UNDO · A STAND-IN' || x.s.startsWith(n + ' CHANGE')), 'N CHANGES · UNDO');
+      tapId('lo.mx.smart'); assert(!U.mix.smart, 'UNDO: the report goes'); assert.deepStrictEqual(M.song.tracks.map(t => t.level), lv, 'and every change with it');
+      U.lo.master = 0;
+    });
+    C.exec('song.master', { value: 85 });
+  };
+
+  T['lo-res: a strip\'s inserts as sheets: remove, MOVE TO…, COPY TO… (a full strip says so); NEW NOTES in PATTERNS; SMOOTH and LATCH/HOLD on PLAY'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 0;
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'FILTER' }); C.exec('insert.add', { t: a, type: 'TRANCE GATE' });
+    const row = (label) => { const it = LO.SHEETS[U.lo.sheet.kind]().items, i = it.findIndex(x => x.label === label || x.label.startsWith(label)); assert(i >= 0 && i < 10, 'a row ' + label + ' in ' + it.map(x => x.label)); tapId('lo.sh.' + i); };
+    await lores(async () => {
+      V.selectTrack(a); tapId('lo.tab.mix'); U.lo.master = 0; H.frames(1);
+      tapId('lo.mx.fx'); assert.strictEqual(U.lo.sheet.kind, 'inserts');
+      row('2 TRANCE GATE'); assert.strictEqual(U.lo.sheet.kind, 'slot'); row('MOVE TO'); assert.strictEqual(U.lo.sheet.kind, 'slotTo');
+      row('SLOT 1 HERE'); assert.deepStrictEqual(I(a).map(x => x.type), ['TRANCE GATE', 'FILTER'], 'moved within the strip'); V.undo();
+      V.selectTrack(a); tapId('lo.mx.fx'); row('1 FILTER'); row('COPY TO'); row((b + 1) + ' '); assert.strictEqual(I(b)[0].type, 'FILTER', 'a copy on the other strip'); assert.strictEqual(I(a).length, 2);
+      V.selectTrack(a); tapId('lo.mx.fx'); row('1 FILTER'); row('MOVE TO'); row((b + 1) + ' '); assert.strictEqual(I(a).length, 1, 'moved off'); assert.strictEqual(I(b).length, 2);
+      C.exec('insert.add', { t: b, type: 'FILTER' }); V.selectTrack(a); tapId('lo.mx.fx'); row('1 TRANCE GATE'); row('COPY TO');
+      assert(LO.SHEETS.slotTo().items.some(x => x.hint === 'FULL' && x.label.startsWith((b + 1) + ' ')), 'a full strip says so'); C.exec('lo.sheetClose');
+      V.selectTrack(a); tapId('lo.mx.fx'); row('1 TRANCE GATE'); row('REMOVE'); assert.strictEqual(I(a).length, 0, 'removed');
+      // NEW NOTES: in the track's PATTERNS, for the scene you are on
+      tapId('lo.tab.play'); const np = M.song.tracks[a].patterns.length; C.exec('lo.sheet', { kind: 'patterns' }); H.frames(1);
+      row('+ NEW NOTES'); assert.strictEqual(M.song.tracks[a].patterns.length, np + 1, 'a new pattern'); assert.strictEqual(U.lo.tab, 'notes', 'NOTES opens on it'); V.undo();
+      // SMOOTH and LATCH/HOLD
+      tapId('lo.tab.play'); tapId('lo.smooth'); assert.strictEqual(U.lo.sheet.kind, 'smooth'); row('8 BARS'); assert.strictEqual(M.song.perform.smooth, '8 BARS'); V.undo();
+      H.frames(1); const h0 = U.perform.hold; tapId('lo.hold'); assert.strictEqual(!!U.perform.hold, !h0, 'HOLD flips'); tapId('lo.hold'); assert.strictEqual(!!U.perform.hold, !!h0);
+    });
+    while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
   return T;
 };

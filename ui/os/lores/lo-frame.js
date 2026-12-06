@@ -9,7 +9,7 @@
 // ui/os/lores/lo-*.js. Defines V.lo.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = K.clamp;
 const LO = V.lo = {};
 const W = 320, H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
@@ -75,9 +75,9 @@ C.defs('lores', [
   { id: 'lo.explain', label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Info is on: tap anything to learn what it does; tap ? again to use them' : 'Info: then tap anything to learn what it does (or press and hold it)',
     gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap anything to learn what it does. Tap ? again when you are done', id: 'lo.info' } : null; } },
   { id: 'lo.tipClose', label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
-  { id: 'lo.sheet', label: (c, a) => ({ tracks: 'TRACKS', patterns: 'PATTERNS', presets: 'PRESETS', songs: 'OPEN A SONG', grooves: 'GROOVES' })[a.kind] || 'A LIST', icon: (c, a) => ({ tracks: 'hand', patterns: 'pPattern', presets: 'star', songs: 'open', grooves: 'star' })[a.kind] || 'more16',
-    when: (c, a) => !!SHEETS[a.kind], tip: (c, a) => ({ tracks: 'Choose a track (or add one)', patterns: "The track's patterns: choose one, or a new one", presets: 'Load a preset into the track', songs: 'Open a song: the demo, or one you saved', grooves: 'Load a groove into the pattern' })[a.kind] || 'A list',
-    gen: (c, r) => ({ kind: Object.keys(SHEETS)[rnd(r, Object.keys(SHEETS).length)] }), run: (c, a) => { lo().sheet = { kind: a.kind, scroll: 0 }; } },
+  { id: 'lo.sheet', label: (c, a) => ({ tracks: 'TRACKS', patterns: 'PATTERNS', presets: 'PRESETS', songs: 'OPEN A SONG', grooves: 'GROOVES', inserts: 'INSERTS', slot: 'THIS INSERT', slotTo: (a.mode === 'copy' ? 'COPY' : 'MOVE') + ' TO…', smooth: 'SMOOTH' })[a.kind] || 'A LIST', icon: (c, a) => ({ tracks: 'hand', patterns: 'pPattern', presets: 'star', songs: 'open', grooves: 'star', inserts: 'link', slot: 'link', slotTo: a.mode === 'copy' ? 'dup' : 'hand', smooth: 'stairs' })[a.kind] || 'more16',
+    when: (c, a) => !!SHEETS[a.kind], tip: (c, a) => ({ tracks: 'Choose a track (or add one)', patterns: "The track's patterns: choose one, or a new one", presets: 'Load a preset into the track', songs: 'Open a song: the demo, or one you saved', grooves: 'Load a groove into the pattern', inserts: "The strip's inserts: tap one to remove it, move it or copy it", slot: 'This insert: remove it, move it or copy it', slotTo: (a.mode === 'copy' ? 'Copy' : 'Move') + ' the insert: to which slot or strip', smooth: 'SMOOTH: how long a move of a bar takes to arrive' })[a.kind] || 'A list',
+    gen: (c, r) => { const kind = Object.keys(SHEETS)[rnd(r, Object.keys(SHEETS).length)]; return Object.assign({ kind }, /^slot/.test(kind) ? { slot: rnd(r, 3), mode: r() < 0.5 ? 'move' : 'copy' } : {}); }, run: (c, a) => { lo().sheet = Object.assign({}, a, { scroll: 0 }); } },
   { id: 'lo.sheetClose', label: 'CLOSE THE LIST', icon: 'del', when: () => !!lo().sheet, tip: 'Close the list', gen: () => ({}), run: () => { lo().sheet = null; } },
   { id: 'lo.sheetScroll', label: 'SCROLL THE LIST', icon: (c, a) => a.d < 0 ? 'up' : 'down', when: () => !!lo().sheet, tip: (c, a) => a.d < 0 ? 'Up the list' : 'Down the list', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { const s = lo().sheet; s.scroll = Math.max(0, s.scroll + a.d * 8); } },
@@ -150,7 +150,19 @@ const SHEETS = LO.SHEETS = {
   tracks: () => ({ title: 'TRACKS', items: M.song.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, cmd: 'track.select', args: { t: i }, on: i === U.track, col: G.TRACK[i % 8] }))
     .concat(C.when('track.add', { mode: 0 }) ? [{ label: '+ POLY', cmd: 'track.add', args: { mode: 0 } }, { label: '+ MONO', cmd: 'track.add', args: { mode: 1 } }, { label: '+ DRUMS', cmd: 'track.add', args: { mode: 3 } }] : []) }),
   patterns: () => { const tr = V.tr(); return { title: tr.name + ': PATTERNS', items: tr.patterns.map((p, i) => ({ label: p.name + ' · ' + p.len + ' STEPS', cmd: 'pattern.queue', args: { t: U.track, value: i }, on: i === tr.cur, col: G.TRACK[U.track % 8] }))
-    .concat([{ label: '+ NEW PATTERN', cmd: 'pattern.new' }, { label: 'DUPLICATE ' + V.pattern().name, cmd: 'pattern.dup' }, { label: 'INIT ' + V.pattern().name, cmd: 'pattern.clear' }]) }; },
+    .concat(LO.newNotes(), [{ label: '+ NEW PATTERN', cmd: 'pattern.new' }, { label: 'DUPLICATE ' + V.pattern().name, cmd: 'pattern.dup' }, { label: 'INIT ' + V.pattern().name, cmd: 'pattern.clear' }]) }; },
+  // the track's inserts (MIX): a slot opens its sheet
+  inserts: () => { const tr = V.tr(), l = V.inserts(tr); return { title: tr.name + ': INSERTS', items: l.map((x, i) => ({ label: (i + 1) + ' ' + x.type, hint: x.on === 0 ? 'BYPASSED' : '', cmd: 'lo.sheet', args: { kind: 'slot', slot: i } })) }; },
+  // a slot: remove it, or move it or copy it (the next sheet says where)
+  slot: () => { const s = lo().sheet, tr = V.tr(), x = V.inserts(tr)[s.slot]; if (!x) return { title: tr.name + ': NO INSERT ' + (s.slot + 1), items: [] };
+    const a = { t: U.track, slot: s.slot };
+    return { title: tr.name + ' · ' + (s.slot + 1) + ' ' + x.type, items: [{ label: 'REMOVE', cmd: 'insert.remove', args: a }, { label: 'MOVE TO…', cmd: 'lo.sheet', args: { kind: 'slotTo', slot: s.slot, mode: 'move' } }, { label: 'COPY TO…', cmd: 'lo.sheet', args: { kind: 'slotTo', slot: s.slot, mode: 'copy' } }] }; },
+  // where it goes: another slot of this strip (move), or the end of another strip's (a full one says so)
+  slotTo: () => { const s = lo().sheet, t = U.track, tr = V.tr(), x = V.inserts(tr)[s.slot], copy = s.mode === 'copy'; if (!x) return { title: tr.name + ': NO INSERT ' + (s.slot + 1), items: [] };
+    const cmd = copy ? 'insert.copy' : 'insert.move', here = copy ? [] : V.inserts(tr).map((q, j) => j === s.slot ? null : { label: 'SLOT ' + (j + 1) + ' HERE', hint: q.type, cmd, args: { t, slot: s.slot, to: j } }).filter(Boolean);
+    return { title: (copy ? 'COPY ' : 'MOVE ') + x.type + ' TO', items: here.concat(M.song.tracks.map((q, i) => (i === t && !copy) ? null : { label: (i + 1) + ' ' + q.name, hint: V.inserts(q).length >= 3 ? 'FULL' : V.inserts(q).length + '/3', col: G.TRACK[i % 8], cmd, args: { t, slot: s.slot, toT: i } }).filter(Boolean)) }; },
+  // SMOOTH (PLAY): how long a move takes to arrive
+  smooth: () => ({ title: 'SMOOTH: A MOVE ARRIVES', items: D.SMOOTH.map((n, v) => ({ label: n, hint: v === 0 ? 'AT ONCE' : '', cmd: 'perform.smooth', args: { v }, on: LO.smoothNow() === n })) }),
   presets: () => { const pk = V.presetPicker({}); return { title: pk.title, items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { name: it.name } })) }; },
   grooves: () => { const pk = V.presetPicker({ for: 'grooves' }); return { title: 'GROOVES', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'grooves', name: it.name } })) }; },
   songs: () => {
@@ -159,6 +171,12 @@ const SHEETS = LO.SHEETS = {
       .concat((F.songs || []).map(s => ({ label: s.name, hint: 'SAVED', cmd: 'disk.open', args: { name: s.name, kind: 'saved' } })))
       .concat(window.S88L.loadSongIndex().map(t => ({ label: t.name, hint: 'DEMO', cmd: 'disk.open', args: { name: t.name, kind: 'demo', file: t.file } }))) };
   },
+};
+// NEW NOTES (ARRANGE's cell menu, here in a track's PATTERNS): a new empty pattern for the scene you are on (its first
+// section; else the section chosen), as long as it, played there; NOTES opens on it
+LO.newNotes = () => {
+  const s = M.song, sc = s.scenes[s.curScene], k0 = sc ? s.sections.findIndex(q => q.scene === sc.id) : -1, k = k0 >= 0 ? k0 : (U.arrange.at | 0), a = { k, t: U.track };
+  return C.when('cell.newNotes', a) ? [{ label: '+ NEW NOTES · ' + ((E.sceneOf(s, k) || {}).name || 'HERE'), cmd: 'cell.newNotes', args: a }] : [];
 };
 const ROWH = 26, GAP = 2;
 function sheet() {

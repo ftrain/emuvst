@@ -24,6 +24,7 @@ K.cmdless = new Set(); // regions a person can click that name no command (the r
 K.legacyPage = null; // set while a page not yet converted to commands draws: its regions are counted, not linted
 K.legacy = new Set();
 K.legacyLint = new Map(); // overflows on those pages: reported by the walk, theirs to fix
+K.transient = null; // a transient panel (this frame's): {x, y, w, h, close}; a press outside it closes it, and goes on to what is under it
 K.tapHook = null; // LO-RES's (ui/os/lores/lo-frame.js): (region, x, y, event) -> true when it took the press
 K.onEdit = () => {}; // main sets this: called after any gesture (the kernel looks for edits made in place)
 K.now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -106,6 +107,7 @@ K.pointerDown = (x, y, e = {}) => {
   const h = K.find(x, y);
   if (K.edit && (!h || h.id !== K.edit.id)) K.commitEdit();
   if (K.menu && (!h || h.layer < 1)) { K.menu = null; return; } // a click outside a menu just closes it
+  if (K.transient && !(x >= K.transient.x && x < K.transient.x + K.transient.w && y >= K.transient.y && y < K.transient.y + K.transient.h)) { const t = K.transient; K.transient = null; t.close(); }
   if (K.tapHook && K.tapHook(h, x, y, e)) return; // LO-RES: the info mode takes the tap (it says what the thing does)
   if (!h) return;
   const now = K.now();

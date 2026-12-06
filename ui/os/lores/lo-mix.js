@@ -22,7 +22,9 @@ LO.bar = (id, x, y, w, h, o, label, col) => {
 
 function strip(r) {
   const t = U.track, tr = M.song.tracks[t], x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8];
-  LO.trackHeader(x, r.y + 1, w, 30);
+  // (its inserts: a tap lists them; a slot's sheet removes it, or moves or copies it to another strip)
+  const ni = V.inserts(tr).length;
+  LO.trackHeader(x, r.y + 1, w, 30, { extra: [{ id: 'lo.mx.fx', w: 30, o: { cmd: 'lo.sheet', args: { kind: 'inserts' }, label: 'FX' + (ni ? ni : ''), icon: null, on: ni > 0, col: 'select', tip: tr.name + "'s inserts (" + ni + '): tap for the list; a slot to remove it, move it or copy it' } }] });
   const y = r.y + 33, bh = 26, row = bh + 1, cw = Math.floor((w - 2) / 2), xb = x + cw + 2, eqOn = (tr.eq || {}).on !== 0;
   V.perfCell(t, 'LEVEL', x, y, cw, bh, { idp: 'lo.mx', label: 'LEVEL', col });
   V.perfCell(t, 'PAN', xb, y, cw, bh, { idp: 'lo.mx', label: 'PAN', col: 'g3' });
@@ -36,7 +38,10 @@ function strip(r) {
 // the master: its level, the returns, the meters the MXA-88 reads
 function master(r) {
   const x = r.x + 2, w = r.w - 4, m = M.status && M.status.mix, f1 = v => v == null ? '—' : v.toFixed(1);
-  LO.trackHeader(x, r.y + 1, w, 30, { title: 'MASTER', col: 'g3', line: 'LUFS ' + f1(m && m.lufsS) + ' · PEAK ' + f1(m && m.truePeak) + ' DB' });
+  // SMART MIX (as on HI-RES's MIX): a tap, the engine sets the mix; then how many changes, and UNDO takes them all back
+  const S = U.mix.smart, sm = S ? { cmd: 'mix.smartUndo', label: 'UNDO', icon: 'undo', col: 'plus' } : { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? null : 'smartmix', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy };
+  LO.trackHeader(x, r.y + 1, w, 30, { title: 'MASTER', col: 'g3', extra: [{ id: 'lo.mx.smart', w: 80, o: sm }],
+    line: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + ' · UNDO' + (S.stub ? ' · A STAND-IN' : '') : 'LUFS ' + f1(m && m.lufsS) + ' · PEAK ' + f1(m && m.truePeak) + ' DB' });
   const y = r.y + 33, bh = 26, row = bh + 1;
   LO.bar('lo.mx.master', x, y, w, bh, C.bind('song.master'), 'MASTER', 'g3');
   for (let k = 0; k < 3; ++k) LO.bar('lo.mx.ret' + k, x, y + (k + 1) * row, w, bh, C.bind('fx.ret', { k }), 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k]);

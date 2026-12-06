@@ -335,7 +335,7 @@ let lastFrame = 0;
 V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
-  K.hits = []; K.panels = [];
+  K.hits = []; K.panels = []; K.transient = null;
   if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');

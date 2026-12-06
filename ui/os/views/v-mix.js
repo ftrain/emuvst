@@ -6,7 +6,7 @@
 // the loudness, true peak and limiter readouts above), the DSP-88's three send effects.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
+const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const clamp = K.clamp;
 V.add({ key: 'mix', name: 'MIX', icon: 'pMix', tip: 'Levels, pans and sends; up to three inserts a track; the three effects and the master', draw });
 const SEND_COL = ['t3', 't5', 't6'];
@@ -304,11 +304,15 @@ C.defs('mix', [
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ' (a stand-in: the engine\'s is coming)' : '') + '. UNDO takes them back');
         return goodOps(res.ops);
       }); } },
+  { id: 'mix.smartUndo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo SMART MIX: every change it made, in one step (and close its report)', gen: () => ({}),
+    run: () => { const h = Doc.history[Doc.history.length - 1]; if (h && /SMART MIX/.test(h.label || '')) V.undo(); U.mix.smart = null; } },
   { id: 'mix.smartClose', label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the SMART MIX report (the mix stays)', gen: () => ({}), run: () => { U.mix.smart = null; } },
 ]);
 function smartPanel(x, y, w, h) {
+  // (it covers INSERTS while it is open: a press anywhere outside it closes it, so a slot of a strip is one click away)
+  K.transient = { x, y, w, h, close: () => C.exec('mix.smartClose') };
   const S = U.mix.smart, r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · A STAND-IN' : ''), { col: 'plusDk', icon: 'star' });
-  K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'edit.undo', label: 'UNDO', icon: null, font: 'small' });
+  K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'mix.smartUndo', label: 'UNDO', icon: null, font: 'small' });
   K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
   const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
   const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'DR'], cols = [0, 0.32, 0.54, 0.76, 0.9];

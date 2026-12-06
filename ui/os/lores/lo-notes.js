@@ -37,7 +37,7 @@ function drums(r) {
   const y1 = r.y + 1, f = K.flow(x, y1, 2);
   patternButton(f.take(70), y1, 70, 26);
   LO.btn('lo.n.pgL', f.take(30), y1, 30, 26, { cmd: 'lo.page', args: { d: -1 }, label: '' });
-  const lw = 58, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + 13, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16) + ' OF ' + pat.len, 'ink', 'small', 'center');
+  const lw = 58, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + 13, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16) + '/' + pat.len, 'ink', 'small', 'center');
   LO.btn('lo.n.pgR', f.take(30), y1, 30, 26, { cmd: 'lo.page', args: { d: 1 }, label: '' });
   LO.btn('lo.n.groove', x + w - 66, y1, 66, 26, { cmd: 'lo.sheet', args: { kind: 'grooves' }, label: 'GROOVE', icon: 'star' });
   // the eight pads: a tap plays one and chooses it
