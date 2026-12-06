@@ -2,12 +2,12 @@
 // ones are written here as version 2 and moved by the engine itself (ui/s88engine.*: migrateSong, then adoptFollow: every
 // pitched track that can follows the chords, its notes written against the home chord, playing the same); the band's
 // are version 3 from the composer:
-//   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song
+//   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song on eight tracks
 //   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats; SUBs vary the hats and the 303 (tools/acid_subs.js)
 //   trance-gate.json  a gated supersaw pad, four on the floor
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
-//   band-*.json, chant-beat.json, star-path.json   made by the Stellate band composer (ui/stellate.js)
+//   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
@@ -37,7 +37,7 @@ const OPV2 = { table: '', morph: { on: 0, from: 0, stages: [], loop: 0 }, damp: 
 function opV2(o) {
   o = Object.assign(clone(OPV2), o);
   if (o.type === 'OSC' && o.wave >= 8) { o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.type = 'TABLE'; o.wave = 0; }
-  if (o.type === 'SAMPLE' && typeof o.sample === 'number') o.sample = (LIB[o.sample] || {}).group || 'PIANO';
+  if (o.type === 'SAMPLE' && typeof o.sample === 'number') o.sample = (LIB[o.sample] || {}).group || 'GRAND PIANO';
   if (o.type === 'VOICE' && o.unison > 1) { o.choir = Math.min(4, o.unison); o.unison = 1; }
   if (o.type !== 'SAMPLE') o.sample = '';
   return o;
@@ -74,14 +74,21 @@ function finish(song) {                                // the song's own bookkee
 const clipper = clips => (t, bar, n, p) => clips.push({ t, bar, p, len: n });
 
 // ======================================================================= RIVER, finished
+// Eight tracks (docs/STELLATE88.md 20): it was eleven. The PERC kit's congas, bongos and shaker sit on the DRUMS kit's
+// pads in place of its clap and metal (the frame drum's hits go to the conga); the RISER is a program on TEXTURE (it
+// plays where the drips rest), the gated SUPERSAW a program on SINGER (from the breakdown to the peak, where the singer
+// rests). The drum fills are SUBs; the perc's sevens are EUCLID mangles against the bar; riverPost (after the engine's
+// migration) adds the programs and their program changes, the SUBs, the inserts, the EQs and the lanes.
 function river() {
   const s = M.newSong();
-  const song = { name: 'RIVER', bpm: s.bpm, swing: s.swing, swingDiv: s.swingDiv, key: s.key, scale: s.scale, master: 85, tracks: s.tracks.map(trackV2),
+  const D0 = s.tracks[0], PE = s.tracks[4];
+  const keep = ['DRUMS', 'BASS', 'KEYS', 'PAD', 'TEXTURE', 'LEAD', 'SINGER'].map(n => s.tracks.find(t => t.name === n));
+  const song = { name: 'RIVER', bpm: s.bpm, swing: s.swing, swingDiv: s.swingDiv, key: s.key, scale: s.scale, master: 85, tracks: keep.map(trackV2),
     fx: [{ type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [45, 45, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
     prog: { text: 'i7 VI7 VII7 v7', bars: 1 } };
-  const T = song.tracks, [DR, BA, KE, PA, PE, LE, SI, TX] = [0, 1, 2, 3, 4, 5, 6, 7];
-  // the keys sit under the lead and the choir (their level: tools/levels.json, the MXA-88 leveller's); the carriers come in over 9 ms; the tine (the modulators) a
-  // gentle bell, not a click: less of it and less with velocity; the top a little darker
+  const T = song.tracks, [DR, BA, KE, PA, TX, LE, SI] = [0, 1, 2, 3, 4, 5, 6];
+  // the keys sit under the lead and the choir; the carriers come in over 9 ms; the tine (the modulators) a gentle bell,
+  // not a click: less of it and less with velocity; the top a little darker
   {
     const P = T[KE].patch;
     P.ops.forEach((o, k) => {
@@ -90,114 +97,189 @@ function river() {
     });
     P.cut = 92;
   }
-  // the pad plays a cube (docs/STELLATE88.md 14.4): its TABLE operator reads the ANALOG CUBE (X saw > square >
-  // triangle, Y the resonant filter open > half > closed, Z the pulse width), and each two-bar chord walks a path
-  // through it and back: from a bright, mostly open saw, half a bar to a narrow square a little darker, half a bar on to
-  // a warm, rounder triangle-ish corner with the filter half closed, then BACK AND FORTH, so the chord breathes saw >
-  // hollow > soft > hollow > saw over its two bars. A TABLE Y lane on SWELL closes the filter over the four bars
-  // (darker as the phrase goes on, open again at its top); the slow LFO still drifts X a little. The live point is
-  // TABLE's cube view (status tablePos).
+  // the pad plays a cube (docs/STELLATE88.md 14.4): its TABLE operator reads the ANALOG CUBE (X saw > square > triangle,
+  // Y the resonant filter open > half > closed, Z the pulse width), and each two-bar chord walks a path through it and
+  // back (BACK AND FORTH): saw > hollow > soft > hollow > saw. A TABLE Y lane on SWELL closes the filter over the four
+  // bars. One voice on the cube, not a unison of four: the budget's choice (two chords of three, one ringing into the
+  // next, take 48 slots, not 102)
   {
     const P = T[PA].patch, A = P.ops[0];
-    Object.assign(A, { table: 'ANALOG CUBE', pos: 0, posY: 0, posZ: 0,
+    Object.assign(A, { table: 'ANALOG CUBE', pos: 0, posY: 0, posZ: 0, unison: 1,
       morph: { on: 1, from: { x: 0, y: 18, z: 64 }, loop: 2,
         stages: [{ x: 58, y: 40, z: 22, time: 0, sync: 4 }, { x: 112, y: 70, z: 96, time: 0, sync: 4 }] } });
-    A.level = 80; P.ops[2].level = 22; P.cut = 88;               // the cube to the front (the glass and the saw under it), the filter a little more open
+    A.level = 80; P.ops[2].level = 22; P.cut = 88;
     P.mod[0] = { src: 0, dst: 0, amt: 0 };                       // no MOD ENV jump along X on the attack (the path does it)
     P.mod[1] = { src: 2, dst: 5, amt: 10 };                       // LFO 1 drifts X a little
-    T[PA].patterns[0].lanes = [{ dst: 'TABLE Y', vals: Array.from({ length: 64 }, (_, i) => Math.round(52 + 30 * i / 63)), play: 'LOOP', on: 1 }];
   }
-  // the lead (Paul: "the lead on river sounds like an angry baby"). It was the demo's BEND LEAD: a sine at four times
-  // the pitch FM'ing a saw (a nasal, metallic buzz), a pulse an octave up, a resonant (35) driven (30) 24 dB filter,
-  // a vibrato of 192 cents each way at 1.2 Hz, and a 60 ms glide from any note still sounding. Now: a saw pair a
-  // little apart, a triangle an octave under for body, a touch of FM for the warmth of a second harmonic, a darker
-  // and gentler filter that blooms a little on each note, a soft attack, a 5 Hz vibrato of 12 cents that comes in
-  // after half a second, a short glide only between notes played legato, and a little chorus and width.
+  // the lead (Paul: "the lead on river sounds like an angry baby"): a saw pair a little apart, a triangle an octave
+  // under, a touch of FM for warmth, a darker filter that blooms a little on each note, a 5 Hz vibrato of 12 cents that
+  // comes in after half a second, a short glide only between notes played legato
   {
-    const R = r => [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4].indexOf(r), env = (a, d, s, r) => ({ a, d, s, r });
+    const R = r => [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4].indexOf(r), env = (a, d, s2, r) => ({ a, d, s: s2, r });
     const O = (o) => opV2(Object.assign({ type: 'OSC', wave: 0, pos: 0, ratio: R(1), fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0,
       sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 40 }, o));
     const P = T[LE].patch;
     Object.assign(P, { name: 'RIVER LEAD', algo: 5, filter: 2, cut: 86, res: 10, drive: 6, keytrack: 45, fenv: 0, glide: 35, glideMode: 1, width: 55,
       menv: env(15, 600, 25, 400), panMode: 0 });
-    P.ops = [O({ wave: 0, ratio: R(1), level: 16, env: env(10, 700, 30, 350), vel: 30 }),              // A: a little FM into B (the warmth)
-      O({ wave: 2, unison: 2, detune: 7, level: 78, env: env(22, 1200, 80, 380) }),                   // B: the saw pair
-      O({ wave: 1, ratio: R(0.5), level: 34, env: env(22, 1200, 85, 380) }),                         // C: a triangle an octave down
+    P.ops = [O({ wave: 0, ratio: R(1), level: 16, env: env(10, 700, 30, 350), vel: 30 }),
+      O({ wave: 2, unison: 2, detune: 7, level: 78, env: env(22, 1200, 80, 380) }),
+      O({ wave: 1, ratio: R(0.5), level: 34, env: env(22, 1200, 85, 380) }),
       O({ type: 'OFF', level: 100, env: env(2, 400, 80, 300) })];
     P.lfo = [{ shape: 0, rate: Math.round(127 / 12 * Math.log2(5.2 / 0.02)), sync: 0, delay: 500, retrig: 1, uni: 0 }, P.lfo[1]];
-    P.mod = [{ src: 2, dst: 1, amt: 0.5 }, { src: 1, dst: 2, amt: 12 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }]; // 12 cents of vibrato; the bloom
+    P.mod = [{ src: 2, dst: 1, amt: 0.5 }, { src: 1, dst: 2, amt: 12 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }, { src: 0, dst: 0, amt: 0 }];
     T[LE].sends = [30, 35, 18];
   }
   const D = 50;
-  // the drums: a build, the chorus beat with open hats, the last hit
-  T[DR].patterns.push(pat('BUILD', 16, [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2)), N(15, 7, 1, 70)]));
-  T[DR].patterns.push(pat('CHORUS', 16, [N(0, 0), N(8, 0), N(10, 0, 1, 80), N(4, 1), N(12, 1), N(12, 4, 1, 70), ...[0, 4, 8, 12].map(k => N(k, 2, 1, 90)), ...[2, 6, 10, 14].map(k => N(k, 3, 2, 80)), N(15, 2, 1, 60, { r: 2 })]));
-  T[DR].patterns.push(pat('END', 16, [N(0, 0, 1, 110, { a: 1 }), N(0, 7, 16, 90), N(0, 3, 1, 100)]));
-  // the bass: eighths into the chorus
+  // ---- DRUMS: the kit's kick, snare and hats, the PERC kit's conga, bongo and shaker, the gong. The two kits' notes onto
+  // the eight pads (the clap and the metal hit go; the agogo, claves and log drum play on the bongo and the conga)
+  const DRUM_PAD = [0, 1, 2, 3, -1, 4, -1, 7], PERC_PAD = [4, 5, 6, 5, 4, 5, 6, 6];
+  const percTrim = Math.round(20 * Math.log10((PE.level || 80) / (D0.level || 100)) * 10) / 10;
+  const pk = n => Object.assign(patchV2(PE.kit.find(p => p.name === n)), { gain: percTrim });
+  T[DR].kit = [0, 1, 2, 3].map(k => patchV2(D0.kit[k])).concat([pk('CONGA'), pk('BONGO'), pk('SHAKER'), patchV2(D0.kit[7])]);
+  const remap = (notes, map) => notes.map(x => Object.assign(clone(x), { n: map[x.n] })).filter(x => x.n >= 0);
+  const tile = (notes, len, n) => { const out = []; for (let k = 0; k < n; ++k) for (const x of notes) out.push(Object.assign(clone(x), { s: x.s + k * len })); return out; };
+  const dp = name => D0.patterns.find(p => p.name === name).notes, groove = remap(PE.patterns.find(p => p.name === 'GROOVE').notes, PERC_PAD);
+  const BUILD = [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2)), N(15, 7, 1, 70)];
+  const CHORUS = [N(0, 0), N(8, 0), N(10, 0, 1, 80), N(4, 1), N(12, 1), ...[0, 4, 8, 12].map(k => N(k, 2, 1, 90)), ...[2, 6, 10, 14].map(k => N(k, 3, 2, 80)), N(15, 2, 1, 60, { r: 2 })];
+  const END = [N(0, 0, 1, 110, { a: 1 }), N(0, 7, 16, 90), N(0, 3, 1, 100)];
+  const two = notes => tile(remap(notes, DRUM_PAD), 16, 2);
+  T[DR].patterns = [
+    pat('INTRO', 32, two(dp('SPARSE')).concat(groove)),
+    pat('VERSE', 32, two(dp('BEAT')).concat(groove)),
+    pat('BUILD', 64, tile(BUILD, 16, 4)),
+    pat('CHORUS', 32, tile(CHORUS, 16, 2).concat(groove)),
+    pat('VERSE 2', 32, two(dp('BEAT'))),
+    pat('SEVENS', 16, []),
+    pat('PEAK', 32, tile(CHORUS, 16, 2)),
+    pat('TAIL', 64, groove.concat(groove.map(x => Object.assign(clone(x), { s: x.s + 32 }))).concat(END.map(x => Object.assign(x, { s: x.s + 48 })))),
+  ];
+  // ---- BASS, KEYS, LEAD: the riff, the pulse into the chorus, the held root; the keys pushed for the peak; the lead's
+  // answer and its hook up an octave
   T[BA].patterns.push(pat('PULSE', 64, [38, 34, 36, 33].flatMap((r, b) => [0, 2, 4, 6, 8, 10, 12, 14].map((k, i) => N(b * 16 + k, i === 7 ? r + 12 : r, 1, 84 + i * 4)))));
   T[BA].patterns.push(pat('HOLD', 16, [N(0, D - 12, 16, 85)]));
-  // the keys: the chords, and a pushed version for the peak
   const ch = (s0, notes, l, v) => notes.map(n => N(s0, n, l, v || 85));
   const CH = [[62, 65, 69, 72], [58, 62, 65, 69], [60, 64, 67, 71], [57, 60, 64, 67]];
   T[KE].patterns.push(pat('PUSH', 64, CH.flatMap((c, i) => [...ch(i * 16, c, 3, 95), ...ch(i * 16 + 6, c, 2, 75), ...ch(i * 16 + 10, c, 4, 85)])));
-  // the lead: an answer for the second verse; the hook up an octave for the peak
   T[LE].patterns.push(pat('ANSWER', 32, [N(4, 69, 2), N(6, 72, 2), N(8, 74, 6), N(16, 72, 2), N(18, 69, 2), N(20, 67, 4), N(26, 65, 2), N(28, 62, 4)]));
   T[LE].patterns.push(pat('HOOK HIGH', 32, T[LE].patterns[0].notes.map(n => Object.assign(clone(n), { n: n.n + 12 }))));
-  // the singer: its last line, for the outro
+  // ---- SINGER: its verse and its last line; and (program 1, from the breakdown to the peak) the gated SUPERSAW's chords
   T[SI].patterns.push(pat('LAST LINE', 64, [N(0, 62, 3), N(4, 62, 2), N(6, 65, 2), N(8, 69, 10), N(32, 67, 3), N(36, 65, 3), N(40, 62, 20)]));
-  // the texture: drips, an echo mangle on them
+  T[SI].patterns.push(pat('GATED', 64, CH.flatMap((c, i) => c.map(n => N(i * 16, n, 16, 80)))));
+  // ---- TEXTURE: the drips (an echo mangle on them); and (program 1, in the builds) the riser
   T[TX].mangles = manglesOf('DUB ECHO');
-  // new tracks: the choir for the chorus, a trance-gated pad for the breakdown and the peak, a riser
+  T[TX].patterns.push(pat('RISE', 64, [N(0, 62, 64, 90)]));
+  // ---- CHOIR: the chorus lines and the breakdown's ooh
   const CHOIR = T.length;
   T.push(track(CHOIR, { name: 'CHOIR', color: 'PINK', mode: 0, patch: patchOf('CHOIR 4'), lyric: 'river carry me home oh', level: 78, sends: [50, 10, 25], pan: 0 }));
   T[CHOIR].patterns.push(pat('CHORUS A', 64, [N(0, 69, 12, 90), N(16, 70, 6, 85), N(24, 74, 6, 92), N(32, 72, 14, 95), N(48, 69, 12, 80)]));
   T[CHOIR].patterns.push(pat('CHORUS B', 64, [N(0, 65, 12, 90), N(16, 74, 6, 88), N(24, 70, 6, 85), N(32, 76, 14, 98), N(48, 72, 14, 85)]));
   T[CHOIR].patterns.push(pat('OOH', 64, [N(0, 62, 30, 70), N(32, 64, 30, 70)]));
-  const GATE = T.length;
-  T.push(track(GATE, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), inserts: insertsOf('GATE CLASSIC'), level: 64, sends: [30, 25, 20] }));
-  T[GATE].patterns.push(pat('GATED', 64, CH.flatMap((c, i) => c.map(n => N(i * 16, n, 16, 80)))));
-  const RISE = T.length;
-  T.push(track(RISE, { name: 'RISER', color: 'SKY', mode: 0, patch: patchOf('RISER'), level: 60, sends: [40, 30, 0] }));
-  T[RISE].patterns.push(pat('RISE', 64, [N(0, 62, 64, 90)]));
-  T[PE].patterns[0].name = 'GROOVE';
   // the form: 96 bars at 104 BPM, three and a half minutes
   const clips = [], put = clipper(clips);
-  const F = { INTRO: 0, VERSE1: 8, BUILD1: 24, CHORUS1: 28, VERSE2: 44, BREAK: 60, BUILD2: 68, PEAK: 72, OUTRO: 88, END: 96 };
-  // intro: the pad and the drips, the perc from bar 4, the drums sparse
-  put(PA, 0, 8, 0); put(TX, 0, 8, 0); put(PE, 4, 4, 0); put(DR, 4, 4, 2); put(CHOIR, 4, 4, 2);
-  // verse 1: the groove; the keys come in halfway, the singer at bar 16
-  put(DR, 8, 15, 0); put(DR, 23, 1, 1); put(BA, 8, 16, 0); put(PE, 8, 16, 0); put(PA, 8, 16, 0); put(KE, 16, 8, 0); put(SI, 16, 8, 0); put(TX, 8, 8, 0);
-  // build 1: the snare rolls, the bass pulses, the riser
-  put(DR, 24, 4, 3); put(BA, 24, 4, 1); put(KE, 24, 4, 0); put(PA, 24, 4, 0); put(RISE, 24, 4, 0);
+  const P_ = { INTRO: 0, VERSE: 1, BUILD: 2, CHORUS: 3, VERSE2: 4, SEVENS: 5, PEAK: 6, TAIL: 7 };
+  // intro: the pad and the drips, the drums and perc from bar 4 with the choir's ooh
+  put(PA, 0, 8, 0); put(TX, 0, 8, 0); put(DR, 4, 4, P_.INTRO); put(CHOIR, 4, 4, 2);
+  // verse 1: the groove (its fill a SUB, bar 23); the keys come in halfway, the singer at bar 16
+  put(DR, 8, 16, P_.VERSE); put(BA, 8, 16, 0); put(PA, 8, 16, 0); put(KE, 16, 8, 0); put(SI, 16, 8, 0); put(TX, 8, 8, 0);
+  // build 1: the snare rolls, the bass pulses, the riser (TEXTURE's program 1)
+  put(DR, 24, 4, P_.BUILD); put(BA, 24, 4, 1); put(KE, 24, 4, 0); put(PA, 24, 4, 0); put(TX, 24, 4, 1);
   // chorus 1: the choir sings, the hook answers
-  put(DR, 28, 15, 4); put(DR, 43, 1, 1); put(BA, 28, 16, 0); put(PE, 28, 16, 0); put(KE, 28, 16, 0); put(PA, 28, 16, 0);
+  put(DR, 28, 16, P_.CHORUS); put(BA, 28, 16, 0); put(KE, 28, 16, 0); put(PA, 28, 16, 0);
   for (let b = 28; b < 44; b += 8) { put(CHOIR, b, 4, 0); put(CHOIR, b + 4, 4, 1); }
   put(LE, 36, 8, 0);
-  // verse 2: the singer and the lead's answer
-  put(DR, 44, 15, 0); put(DR, 59, 1, 1); put(BA, 44, 16, 0); put(PE, 44, 16, 1); put(KE, 44, 16, 0); put(PA, 44, 16, 0); put(SI, 44, 16, 0); put(LE, 52, 8, 1); put(TX, 44, 16, 0);
-  // the breakdown: no drums, no bass; the gated pad, the choir's ooh, the drips
-  put(GATE, 60, 8, 0); put(CHOIR, 60, 8, 2); put(TX, 60, 8, 0); put(PE, 64, 4, 1); put(BA, 64, 4, 2);
+  // verse 2: the singer and the lead's answer, the perc in sevens against the bar
+  put(DR, 44, 16, P_.VERSE2); put(BA, 44, 16, 0); put(KE, 44, 16, 0); put(PA, 44, 16, 0); put(SI, 44, 16, 0); put(LE, 52, 8, 1); put(TX, 44, 16, 0);
+  // the breakdown: no drums, no bass; the gated pad (SINGER's program 1), the choir's ooh, the drips, the sevens
+  put(SI, 60, 8, 2); put(CHOIR, 60, 8, 2); put(TX, 60, 8, 0); put(DR, 64, 4, P_.SEVENS); put(BA, 64, 4, 2);
   // build 2
-  put(DR, 68, 4, 3); put(BA, 68, 4, 1); put(GATE, 68, 4, 0); put(RISE, 68, 4, 0); put(KE, 68, 4, 0);
-  // the peak: everyone; the keys pushed, the hook up high, the perc in sevens against the bar
-  put(DR, 72, 15, 4); put(DR, 87, 1, 1); put(BA, 72, 16, 0); put(PE, 72, 16, 1); put(KE, 72, 16, 1); put(PA, 72, 16, 0); put(GATE, 72, 16, 0); put(LE, 72, 16, 2); put(TX, 72, 16, 0);
+  put(DR, 68, 4, P_.BUILD); put(BA, 68, 4, 1); put(SI, 68, 4, 2); put(TX, 68, 4, 1); put(KE, 68, 4, 0);
+  // the peak: everyone; the keys pushed, the hook up high, the sevens
+  put(DR, 72, 16, P_.PEAK); put(BA, 72, 16, 0); put(KE, 72, 16, 1); put(PA, 72, 16, 0); put(SI, 72, 16, 2); put(LE, 72, 16, 2); put(TX, 72, 16, 0);
   for (let b = 72; b < 88; b += 8) { put(CHOIR, b, 4, 0); put(CHOIR, b + 4, 4, 1); }
   // the outro: the groove thins and stops; the singer's last line
-  put(DR, 88, 4, 2); put(DR, 95, 1, 5); put(BA, 88, 4, 2); put(PE, 88, 8, 0); put(PA, 88, 8, 0); put(SI, 88, 4, 1); put(TX, 88, 8, 0); put(CHOIR, 92, 4, 2);
-  song.clips = clips; song.loop = [0, F.END];
+  put(DR, 88, 4, P_.INTRO); put(DR, 92, 4, P_.TAIL); put(BA, 88, 4, 2); put(PA, 88, 8, 0); put(SI, 88, 4, 1); put(TX, 88, 8, 0); put(CHOIR, 92, 4, 2);
+  song.clips = clips; song.loop = [0, 96];
   const on = (...ts) => T.map((_, t) => ts.includes(t) ? 1 : 0);
   const pats = o => T.map((_, t) => o[t] || 0);
   song.scenes = [
-    { name: 'INTRO', pats: pats({ [DR]: 2, [CHOIR]: 2 }), on: on(DR, PA, PE, TX), color: 'SKY' },
-    { name: 'VERSE', pats: pats({}), on: on(DR, BA, KE, PA, PE, SI, TX), color: 'GREEN' },
-    { name: 'BUILD', pats: pats({ [DR]: 3, [BA]: 1 }), on: on(DR, BA, KE, PA, RISE), color: 'YELLOW' },
-    { name: 'CHORUS', pats: pats({ [DR]: 4 }), on: on(DR, BA, KE, PA, PE, LE, CHOIR), color: 'ORANGE' },
-    { name: 'VERSE 2', pats: pats({ [PE]: 1, [LE]: 1 }), on: on(DR, BA, KE, PA, PE, SI, LE, TX), color: 'GREEN' },
-    { name: 'BREAKDOWN', pats: pats({ [CHOIR]: 2, [PE]: 1, [BA]: 2 }), on: on(GATE, CHOIR, TX), color: 'TEAL' },
-    { name: 'PEAK', pats: pats({ [DR]: 4, [PE]: 1, [KE]: 1, [LE]: 2 }), on: on(DR, BA, KE, PA, PE, LE, TX, CHOIR, GATE), color: 'RED' },
-    { name: 'OUTRO', pats: pats({ [DR]: 2, [BA]: 2, [SI]: 1, [CHOIR]: 2 }), on: on(DR, BA, PA, PE, SI, TX, CHOIR), color: 'PURPLE' },
+    { name: 'INTRO', pats: pats({ [DR]: P_.INTRO, [CHOIR]: 2 }), on: on(DR, PA, TX, CHOIR), color: 'SKY' },
+    { name: 'VERSE', pats: pats({ [DR]: P_.VERSE }), on: on(DR, BA, KE, PA, SI, TX), color: 'GREEN' },
+    { name: 'BUILD', pats: pats({ [DR]: P_.BUILD, [BA]: 1, [TX]: 1 }), on: on(DR, BA, KE, PA, TX), color: 'YELLOW' },
+    { name: 'CHORUS', pats: pats({ [DR]: P_.CHORUS }), on: on(DR, BA, KE, PA, LE, CHOIR), color: 'ORANGE' },
+    { name: 'VERSE 2', pats: pats({ [DR]: P_.VERSE2, [LE]: 1 }), on: on(DR, BA, KE, PA, SI, LE, TX), color: 'GREEN' },
+    { name: 'BREAKDOWN', pats: pats({ [DR]: P_.SEVENS, [CHOIR]: 2, [BA]: 2, [SI]: 2 }), on: on(SI, CHOIR, TX), color: 'TEAL' },
+    { name: 'PEAK', pats: pats({ [DR]: P_.PEAK, [KE]: 1, [LE]: 2, [SI]: 2 }), on: on(DR, BA, KE, PA, LE, SI, TX, CHOIR), color: 'RED' },
+    { name: 'OUTRO', pats: pats({ [DR]: P_.INTRO, [BA]: 2, [SI]: 1, [CHOIR]: 2 }), on: on(DR, BA, PA, SI, TX, CHOIR), color: 'PURPLE' },
   ];
   return finish(song);
+}
+// RIVER after the engine's migration (version 3): what version 2 cannot say. The programs and where they change; the drum
+// fills and a bass turnaround as SUBs; the perc's sevens as EUCLID mangles; inserts, EQs and lanes, so the sections build
+function riverPost(song) {
+  const T = song.tracks, tr = n => T.find(t => t.name === n), at = (t, name) => t.patterns.find(p => p.name === name);
+  const ti = n => T.findIndex(t => t.name === n);
+  const NN = (s, n, l, v, o) => Object.assign({ s, n, l: l || 1, v: v || 100, p: 100, c: 0, r: 1, o: 0 }, o || {});
+  const lane = (dst, vals, play) => ({ dst, vals, play: play || 'LOOP', on: 1 });
+  const ramp = (len, a, b) => Array.from({ length: len }, (_, i) => Math.round(a + (b - a) * i / Math.max(1, len - 1)));
+  const dB = (a, b) => Math.round(20 * Math.log10(a / b) * 10) / 10;
+  // ---- the programs: the riser on TEXTURE, the gated SUPERSAW on SINGER, each at its own level against the track's
+  const DR = tr('DRUMS'), BA = tr('BASS'), KE = tr('KEYS'), PA = tr('PAD'), TX = tr('TEXTURE'), LE = tr('LEAD'), SI = tr('SINGER'), CH = tr('CHOIR');
+  // the budget's choices (section 20: the peak asks the most of the pool): the gated SUPERSAW with three and three saws, not
+  // seven and five, its release under the gate's own (a chord no longer rings under the next); the choir three singers
+  const riser = patchOf('RISER'), saw = patchOf('SUPERSAW');
+  saw.ops[0].unison = 3; saw.ops[1].unison = 3; saw.ops.forEach(o => { if (o.env) o.env.r = Math.min(o.env.r, 250); });
+  saw.name = 'GATE SAW';
+  riser.gain = Math.round(((riser.gain || 0) + dB(60, 70)) * 10) / 10;
+  saw.gain = Math.round(((saw.gain || 0) + dB(64, 82)) * 10) / 10;
+  TX.programs = [{ name: 'RISER', patch: riser }];
+  SI.programs = [{ name: 'GATE PAD', patch: saw }];
+  // where they change: the sections that play the riser or the gated chords, and back where the track's own plays
+  const scene = x => song.scenes.find(q => q.id === x.scene);
+  const progFor = (t, want) => { let now = 0; song.sections.forEach(x => { const p = scene(x).pats[t], v = p >= 0 ? want(T[t].patterns[p].name) : -1; if (v >= 0 && v !== now) { x.pc = (x.pc || []).concat(Array(Math.max(0, t + 1 - (x.pc || []).length)).fill(-1)); x.pc[t] = v; now = v; } }); };
+  progFor(ti('TEXTURE'), n => n === 'RISE' ? 1 : 0);
+  progFor(ti('SINGER'), n => n === 'GATED' ? 1 : 0);
+  // the gate is the singer track's first insert, open only where the gated chords play (INSERT 1 MIX); its sends there
+  // are the gated pad's (SEND A, SEND B)
+  SI.inserts = insertsOf('GATE CLASSIC').map(x => Object.assign(x, { mix: 0 })).concat(insertsOf('VOCAL LEVEL'));
+  const gated = at(SI, 'GATED');
+  gated.lanes = [lane('INSERT 1 MIX', Array(64).fill(127)), lane('SEND A', Array(64).fill(38)), lane('SEND B', Array(64).fill(32))];
+  // ---- DRUMS: the fill (the old FILL's kick and snare, and the gong) on the eighth time round, as SUBs over the second
+  // bar; the sevens as EUCLID mangles against the bar (conga on 0 and 3, bongo on 2 and 5, the shaker on 6 of each 7)
+  const fill = [NN(0, 0), NN(4, 1), NN(8, 0), NN(12, 1, 1, 90, { r: 3 }), NN(13, 1, 1, 70), NN(14, 1, 1, 85, { r: 2 }), NN(15, 1)];
+  const fillSubs = () => [{ s: 16, len: 16, lo: 0, hi: 3, sel: 0, vars: [{ rep: 7, notes: [] }, { rep: 1, notes: fill }] },
+    { s: 16, len: 1, lo: 7, hi: 7, sel: 0, vars: [{ rep: 7, notes: [] }, { rep: 1, notes: [NN(0, 0, 4, 90)] }] }];
+  ['VERSE', 'CHORUS', 'VERSE 2', 'PEAK'].forEach(n => { at(DR, n).subs = fillSubs(); });
+  const euclid = (note, hits, rot, vel) => ({ type: 'EUCLID', on: 1, p: { steps: 7, hits, rot, note, vel, accent: 0, len: 1 } });
+  const sevens = () => [euclid(4, 2, 0, 100), euclid(5, 2, 5, 90), euclid(6, 1, 1, 70)];
+  ['VERSE 2', 'SEVENS', 'PEAK'].forEach(n => { at(DR, n).mangles = sevens(); });
+  // the builds: the drums' low end comes back as the bars go (EQ LOW), the snare roll brightening (EQ HIGH)
+  at(DR, 'BUILD').lanes = [lane('EQ LOW', ramp(64, 22, 64)), lane('EQ HIGH', ramp(64, 56, 84))];
+  DR.inserts = insertsOf('GLUE').concat(insertsOf('PUNCH'));
+  // ---- BASS: a turnaround up to the root at the end of the riff, every fourth time round
+  const D = 50, riff = at(BA, 'RIFF');
+  riff.subs = [{ s: 24, len: 8, lo: D - 14, hi: D + 5, sel: 0, vars: [{ rep: 3, notes: [] }, { rep: 1, notes: [NN(0, 7, 1, 100), NN(2, 9, 1, 90), NN(3, 11, 1, 90), NN(4, 12, 2, 105), NN(6, 14, 2, 110, { a: 1 })] }] }];
+  BA.inserts = insertsOf('BASS CONTROL');
+  BA.eq = Object.assign(M.EQ_DEFAULTS(), { low: 72, mid: 58, midF: 40 });
+  // ---- KEYS: the pushed chords open up over the peak's four bars (CUTOFF); a little low cut under the pad
+  at(KE, 'PUSH').lanes = [lane('CUTOFF', ramp(64, 78, 112))];
+  KE.eq = Object.assign(M.EQ_DEFAULTS(), { low: 50 });
+  // ---- PAD: the cube's filter closes over the swell (TABLE Y); its lows out of the bass's way
+  at(PA, 'SWELL').lanes = [lane('TABLE Y', ramp(64, 52, 82))];
+  PA.eq = Object.assign(M.EQ_DEFAULTS(), { low: 44, high: 70 });
+  // ---- TEXTURE: the riser's filter opens over its four bars
+  at(TX, 'RISE').lanes = [lane('CUTOFF', ramp(64, 40, 124))];
+  // ---- LEAD: echo throws at the hook's phrase ends (SEND B)
+  const throws = Array.from({ length: 32 }, (_, i) => i >= 14 && i < 16 || i >= 28 ? 96 : 44);
+  at(LE, 'HOOK').lanes = [lane('SEND B', throws)];
+  at(LE, 'HOOK HIGH').lanes = [lane('SEND B', throws), lane('CUTOFF', ramp(32, 96, 112))];
+  // ---- CHOIR: the breakdown's ooh swells in and back (LEVEL, from the track's own level), a level the choir holds
+  // (VOCAL LEVEL); its air a little brighter
+  const lv = Math.round(CH.level * 127 / 100);
+  at(CH, 'OOH').lanes = [lane('LEVEL', Array.from({ length: 64 }, (_, i) => Math.round(lv * (0.55 + 0.45 * Math.sin(Math.PI * i / 63)))))];
+  CH.inserts = insertsOf('VOCAL LEVEL');
+  CH.patch.ops[0].choir = 3; CH.patch.name = 'CHOIR 3';
+  CH.eq = Object.assign(M.EQ_DEFAULTS(), { low: 52, high: 72 });
+  return song;
 }
 
 // ======================================================================= ACID JAM
@@ -346,7 +428,7 @@ function chantBeat() {
   s = band.addMember(s, { role: 'bass', genre: 'DUB', track: 'new', seed: 5 });
   return finish(s);
 }
-function starPath() { return finish(band.buildPath(null, { genres: ['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], seed: 9, name: 'STAR PATH' })); }
+
 function init() {
   const T = [track(0, { name: 'DRUMS', mode: 3, kit: kitOf('INIT KIT') }), track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('INIT') }),
     track(2, { name: 'KEYS', color: 'YELLOW', mode: 0, patch: patchOf('INIT') }), track(3, { name: 'LEAD', color: 'GREEN', mode: 1, patch: patchOf('INIT') })];
@@ -383,7 +465,7 @@ const write = (file, song0, kind, about, post) => {
 (async () => {
 engine = await S88Engine({ wasmBinary: fs.readFileSync(path.join(UI, 's88engine.wasm')), print() {}, printErr() {} });
 engine._s88_init(48000, 128);
-write('river.json', river(), 'demo', 'The demo song finished: a D dorian groove with an intro, two verses, a chorus where the choir sings, a gated breakdown, a peak and an outro.');
+write('river.json', river(), 'demo', 'The demo song finished on eight tracks: a D dorian groove, two verses, a chorus where the choir sings, a gated breakdown by program change, a peak and an outro.', riverPost);
 write('acid-jam.json', acidJam(), 'showcase', 'An 808 kit with 909 hats, a 303 bass sliding and accented (glideMode SLIDE), a second 303 from the ACID mangle, a sub and rave stabs. SUBs vary the hats and the 303 each time round.', require('./acid_subs.js'));
 write('trance-gate.json', tranceGate(), 'showcase', 'A supersaw pad through the TRANCE GATE insert, four on the floor, an offbeat bass and a riser.');
 write('choir.json', choir(), 'showcase', 'A hymn for four formant singers, soprano, alto, tenor and bass, each its own voice type, the same words together.');
@@ -393,7 +475,7 @@ write('band-afrobeat.json', bandSong('AFROBEAT', 4, 'AFROBEAT BAND'), 'band', 'B
 write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head built by the band: head, two solos (traded), the head again, the tag.');
 write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
 write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN built by the band (chant over a drone, no drums), then a TRIP HOP drummer and a DUB bass added with addMember.');
-write('star-path.json', starPath(), 'band', 'A path across the star map: AMBIENT, DUB, HOUSE, TECHNO, a section each, the tune carried through (buildPath).');
+
 write('init.json', init(), 'template', 'The empty song: four tracks, an INIT kit and INIT patches.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 })();

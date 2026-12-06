@@ -62,6 +62,22 @@ extern const int OP_COST[OP_TYPE_COUNT];
 constexpr int poolPeriod = 256, poolExpanded = 512;                          // operator slots
 constexpr long romBytes = 16L << 20;                                          // the sample and wavetable ROM: 16 MB
 constexpr long ramPeriod = 2L << 20, ramExpanded = 8L << 20;                  // user samples and drawn tables
+constexpr long diskExpanded = 40L << 20;                                      // EXPANDED's hard-disk recorder (period: none)
+// The machine's memory, tallied in one place (Studio::memory): what each thing takes and which store holds it. ROM is the
+// factory library; RAM holds what is made on the machine; the disk (EXPANDED only) is where audio goes when there is one.
+enum MemStore { MEM_ROM, MEM_RAM, MEM_DISK, MEM_STORES };
+enum MemKind { MK_LIBRARY, MK_TABLES_ROM, MK_USER_SAMPLES, MK_TABLES_DRAWN, MK_AUDIO, MK_KINDS }; // MK_AUDIO: audio clips (next round)
+// where a kind lives: audio on the disk when the card has one, else in RAM; the rest where they always are
+inline MemStore memStoreOf(MemKind k, bool expanded) {
+    return k == MK_LIBRARY || k == MK_TABLES_ROM ? MEM_ROM : k == MK_AUDIO && expanded ? MEM_DISK : MEM_RAM;
+}
+struct MemoryTally {
+    long kind[MK_KINDS] = {};      // bytes, by kind
+    long used[MEM_STORES] = {};    // bytes, by store
+    long size[MEM_STORES] = {};    // each store's size (the disk 0 without the card)
+    long room(MemStore s) const { return size[s] > used[s] ? size[s] - used[s] : 0; }
+    void add(MemKind k, long bytes, bool expanded) { kind[k] += bytes; used[memStoreOf(k, expanded)] += bytes; }
+};
 
 struct Env { float a = 2, d = 400, s = 80, r = 300; };
 

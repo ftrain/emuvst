@@ -256,6 +256,12 @@ target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/u
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
+# The budget (section 20): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
+add_executable(s88budgettest tests/s88budget.cpp)
+target_link_libraries(s88budgettest PRIVATE s88_engine)
+target_compile_definitions(s88budgettest PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
+add_test(NAME s88budget COMMAND s88budgettest WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 add_executable(s88subseq tests/s88subseq.cpp)
 target_link_libraries(s88subseq PRIVATE s88_engine)
 add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})

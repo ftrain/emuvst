@@ -21,9 +21,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `plus` | 12 | a green cross: add one | menu.addTrack, section.add, menu.toSong, section.append, band.onTrack, band.addMember, ... |
-| `minus` | 12 | a red bar: take one away, zoom out | band.zoom |
-| `del` | 12 | a red X: remove this one | lo.tipClose, lo.sheetClose, track.follow, cell.set, chord.close, drawn in v-mix, ... |
+| `plus` | 12 | a green cross: add one | menu.addTrack, section.add, menu.toSong, section.append, band.journeyAdd, chord.add, ... |
+| `del` | 12 | a red X: remove this one | lo.tipClose, lo.sheetClose, track.follow, cell.set, band.journeyClear, band.journeyDrop, ... |
 | `trash` | 12 | a metal dustbin with its lid: delete | track.remove, section.remove, chord.remove, prog.remove, disk.delete, preset.delete, ... |
 | `dup` | 12 | two sheets of paper, one copied from the other | lo.sheet, track.dup, section.ghost, chord.dup, prog.dup, insert.copy, ... |
 | `undo` | 12 | an arrow turning back to the left | mix.smartUndo, edit.undo |
@@ -60,28 +59,28 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `export` | 12 | a green arrow out of a tray: send it out | file.export |
 | `import` | 12 | a blue arrow into a tray: bring it in | file.import, preset.load, sel.paste, sample.import |
 | `newdoc` | 12 | a clean page, its corner turned: a new one | song.init, file.new, prog.new, v-files NEW SONG, v-files:89 |
-| `folder` | 12 | a yellow folder: a category | band.view, presets.cat, drawn in v-files, v-notes:690, sample.cat, drawn in v-sample, ... |
-| `star` | 12 | a gold star: a preset, a favourite | lo.sheet, app.about, preset.load, main:193, v-band:264, band.moreLike, ... |
+| `folder` | 12 | a yellow folder: a category | presets.cat, drawn in v-files, v-notes:692, sample.cat, drawn in v-sample, v-sound:309 |
+| `star` | 12 | a gold star: a preset, a favourite | lo.sheet, app.about, preset.load, main:194, v-band:140, band.moreLike, ... |
 | `newnotes` | 12 | a clean page with a note on it and a plus: a new pattern | cell.newNotes |
 
 ## Notes tools
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pencil` | 12 | a yellow pencil: draw | band.tool, band.pathStar, band.mlJourney, roll.draw, note.add, drum.hit, ... |
+| `pencil` | 12 | a yellow pencil: draw | roll.draw, note.add, drum.hit, lane.tool, lane.set, op.table, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
-| `hand` | 12 | an open hand: pick it up, move it | lo.sheet, track.select, track.move, section.move, band.tool, band.pan, ... |
+| `hand` | 12 | an open hand: pick it up, move it | lo.sheet, track.select, track.move, section.move, chord.move, insert.move, ... |
 | `piano` | 12 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes DRAW |
 | `steps` | 12 | a row of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12 | a guitar neck, three fingers on its strings: a chord | go.chords, page chords, chord.select, scene.prog, menu.sceneProg, drawn in v-chords, ... |
 | `scale` | 12 | a magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
-| `accent` | 12 | the accent mark: play it harder | drawn in lo-notes, drum.accent, drum.accentStep, drawn in v-notes, v-notes:758 |
-| `slide` | 12 | a playground slide: one note slides into the next (303 slide) | page glideMode, v-notes:757, v-sound:342 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-mix:172, page glideMode, v-sound:342 |
+| `accent` | 12 | the accent mark: play it harder | drawn in lo-notes, drum.accent, drum.accentStep, drawn in v-notes, v-notes:760 |
+| `slide` | 12 | a playground slide: one note slides into the next (303 slide) | page glideMode, v-notes:759, v-sound:358 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-mix:172, page glideMode, v-sound:358 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | lo.sheet, perform.smooth |
-| `scene` | 12 | a clapperboard: a scene | page scenes, section.select, menu.scenes, v-arrange:124, scene.launch |
+| `scene` | 12 | a clapperboard: a scene | page scenes, section.select, menu.scenes, v-arrange:131, scene.launch |
 | `mute` | 12 | a loudspeaker with a red cross: silent | track.mute |
 | `speaker` | 12 | a loudspeaker and its sound: hear it | sample.audition, drawn in v-sample, voice.say |
 | `solo` | 12 | headphones: hear this one alone | track.solo |
@@ -96,7 +95,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 |---|---|---|---|
 | `pSong` | 12 | clips laid out on their lanes: the arrangement | page song, page arrange, song.template, v-files:94, drawn in v-files |
 | `pPattern` | 12 | two quavers, beamed: the notes | page notes, lo.sheet, cell.set, menu.cell, lane.automate |
-| `pSound` | 12 | the ISD-88 sound chip, on its legs | drum.sound, page sound, sound.algo, op.select, v-sound:336 |
+| `pSound` | 12 | the ISD-88 sound chip, on its legs | section.pc, drum.sound, page sound, menu.programs, program.edit, sound.algo, ... |
 | `pTable` | 12 | a stack of wave cards: the wavetables | page table |
 | `pMod` | 12 | a jack plug on its patch cord: modulation | page mod, v-mod:63, v-mod:71, mod.modulate |
 | `pSample` | 12 | a cassette: the samples | page sample, go.sample |
@@ -104,10 +103,10 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMangle` | 12 | eggs scrambled in a pan: the notes stirred into a new shape | drawn in main, mangle.select, v-notes MANGLES |
 | `pMix` | 12 | three faders: the mixer | page mix, v-mix:263, v-mix:401, v-table:361 |
 | `pPerform` | 12 | four drum pads, one lit: play it live | page play, view.lores |
-| `pBand` | 12 | a chart of the stars: the band, Stellate | band.build, page band, band.buildPath, v-files:100 |
+| `pBand` | 12 | a chart of the stars: the band, Stellate | band.build, page band, band.buildJourney, v-files:100 |
 | `pFiles` | 12 | a box of floppy disks: your songs | menu.song, page files |
 | `mPOLY` | 12 | a keyboard lit blue: a poly track, chords | defs table, drawn in lo-play, track header (lo-play), track.add, track.addPreset, drawn in main, ... |
-| `mMONO` | 12 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), band.role, ... |
+| `mMONO` | 12 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), track.mode |
 | `mDRUMS` | 12 | a snare drum: a drum track | defs table, track header (lo-play), track.add, track.addPreset, track header (main), track header (v-arrange), ... |
 
 ## Operators

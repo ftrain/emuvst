@@ -52,7 +52,8 @@ function fold(song) {
   function padsPlan(a, b) {
     const A = s.tracks[a], B = s.tracks[b];
     if (A.mode !== 3 || B.mode !== 3 || (A.div || 1) !== (B.div || 1) || progsOf(a).length || progsOf(b).length) return null;
-    if (B.patterns.some(p => (p.mangles || []).length || (p.lanes || []).length || (p.subs || []).length)) return null;
+    // (a mangle that is off comes along, its NOTE moved to the pad; one that plays would write onto the wrong pads)
+    if (B.patterns.some(p => (p.mangles || []).some(m => m.on !== 0) || (p.lanes || []).length || (p.subs || []).length)) return null;
     const pa = padsOf(a), pb = padsOf(b), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !pa.includes(k));
     if (pb.length > free.length) return null;
     const map = {}; pb.forEach((k, i) => { map[k] = free[i]; });
@@ -84,9 +85,10 @@ function fold(song) {
       A.kit[to] = p;
     }
     const remap = x => Object.assign({}, x, { n: plan.map[((x.n % 8) + 8) % 8] });
+    const remapMangles = q => { (q.mangles || []).forEach(m => { if (m.p && typeof m.p.note === 'number') { const k = ((m.p.note % 8) + 8) % 8; if (plan.map[k] != null) m.p.note = plan.map[k]; } }); };
     for (const [qa, qb] of plan.combos) {
       const P = qb >= 0 ? B.patterns[qb] : null;
-      if (qa < 0) { const q = clone(P); q.notes = q.notes.map(remap); q.name = String(q.name || 'B').slice(0, 16); A.patterns.push(q); continue; }
+      if (qa < 0) { const q = clone(P); q.notes = q.notes.map(remap); remapMangles(q); q.name = String(q.name || 'B').slice(0, 16); A.patterns.push(q); continue; }
       const Q = clone(A.patterns[qa]), L = lcm(Q.len, P.len);
       const tile = (notes, len) => { const out = []; for (let o = 0; o < L; o += len) for (const x of notes) out.push(Object.assign({}, x, { s: x.s + o })); return out; };
       Q.notes = tile(Q.notes, Q.len).concat(tile(P.notes.map(remap), P.len)).sort((x, y) => x.s - y.s || x.n - y.n);

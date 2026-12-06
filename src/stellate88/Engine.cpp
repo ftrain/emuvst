@@ -407,7 +407,7 @@ void Engine::voiceStatus(int t, float decay) {
     for (int vi = 0; vi < numVoices; ++vi) {
         const Voice& v = voices[size_t(t * numVoices + vi)];
         float a = 0;
-        if (v.on) { used += patchOf(v).cost; a = 0.15f; for (const auto& s : v.ops) a = std::max(a, s.env); }
+        if (v.on) { if (v.fadeStep <= 0) used += patchOf(v).cost; a = 0.15f; /* (a voice fading out has given its slots back) */ for (const auto& s : v.ops) a = std::max(a, s.env); }
         else a = st.activity[t][vi] * decay;
         st.activity[t][vi] = a;
     }

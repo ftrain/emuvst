@@ -100,7 +100,7 @@ export function usage(G) {
 // ---------------------------------------------------------------- families
 export const FAMILIES = [
   ['transport', 'Transport', n => ['play', 'stop', 'rec', 'loop', 'metro'].includes(n)],
-  ['edit', 'Edit', n => ['plus', 'minus', 'del', 'trash', 'dup', 'undo', 'redo', 'init', 'rename', 'check', 'power', 'gear', 'link', 'random', 'dice', 'bake', 'fill', 'more16', 'smartmix'].includes(n)],
+  ['edit', 'Edit', n => ['plus', 'del', 'trash', 'dup', 'undo', 'redo', 'init', 'rename', 'check', 'power', 'gear', 'link', 'random', 'dice', 'bake', 'fill', 'more16', 'smartmix'].includes(n)],
   ['arrows', 'Arrows', n => ['up', 'down', 'left', 'right', 'caret'].includes(n)],
   ['files', 'Files', n => ['save', 'open', 'export', 'import', 'newdoc', 'folder', 'star', 'newnotes'].includes(n)],
   ['notes', 'Notes tools', n => ['pencil', 'eraser', 'hand', 'piano', 'steps', 'chord', 'scale', 'fold', 'accent', 'slide', 'stutter', 'smooth', 'jump', 'stairs', 'scene', 'mute', 'speaker', 'solo', 'ruler', 'flip', 'follow'].includes(n)],

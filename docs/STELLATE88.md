@@ -13,9 +13,9 @@ upgrades every part:
 |---|---|---|
 | sound chip | ISD-86: 8 voices x 4 operators, 4 operator types | **ISD-88**: 8 voices x 4 operators, 9 operator types, 12 algorithms, wavetable morphing, a formant choir, analog drum models, glide, slide and accent |
 | effects chip | DSP-86: 3 send slots | **DSP-88**: 3 send slots synced to the tempo, an insert per track (trance gate, chopper ...), a master stutter |
-| samples | 8-bit 32 kHz, 2 MB | 16-bit, up to 44.1 kHz, as much as the library holds |
+| samples | 8-bit 32 kHz, 2 MB | 16-bit, up to 44.1 kHz: a 16 MB ROM, 2 MB of RAM (8 MB EXPANDED) (section 20) |
 | screen | 680x400, 16 of 4,096 colours | **1024x640, 256 of 4,096 colours**, drawn crisp at any size (section 6) |
-| tracks | 8 (one ISD-86 each) | **1 to 16**, added and removed freely (one ISD-88 each) |
+| tracks | 8 (one ISD-86 each) | **1 to 8**, added and removed freely, sharing the ISD-88's pool of 256 operator slots (section 20) |
 | sequencer | patterns, scenes, a song arranger | the same, plus **mangles** (MIDI generators and rewriters per track), a song chord track, and the **Stellate band composer** |
 
 The engine is C++ (`src/stellate88/`). The browser runs the same engine compiled to WebAssembly
@@ -36,7 +36,7 @@ song = {
   v: 2, name: 'RIVER', id: '<random id>',
   bpm, swing (50..75), swingDiv (8|16), key (0..11), scale (name from SCALES),
   master (0..100),
-  tracks: [1 to 16 tracks],                  // Paul: "I need to be able to add and remove tracks"
+  tracks: [1 to 8 tracks],                   // Paul: "I need to be able to add and remove tracks"; more fold into 8 (section 20)
   tempo: [{bar, bpm}],                       // optional tempo map: the arrangement follows it unless the host sets the tempo
   clips: [{t, bar, p, len}], loop: [startBar, endBar],
   scenes: [{name, pats: [per track], on: [per track], color}],  // shorter than the tracks: the rest unchanged
@@ -65,9 +65,12 @@ track = {
                                                                                // an older song's single `insert` loads as [insert] (none if OFF)
   decay: 50,                                                                   // the DECAY macro (perform)
   role: 'AUTO', arbiter: 1,                     // MXA-88: AUTO DRUMS BASS LEAD VOICE PAD KEYS OTHER; 0 leaves the track alone
-  mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ]                      // section 4
+  mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ],                     // section 4
+  programs: [ { name, patch } ]                 // other sounds a section's program change switches to (section 20); a drum track's { name, kit, patch }
 }
 ```
+A section (version 3) is `{ scene, bars, repeat, pc }`: `pc` a program change per track at its start (-1 none, 0 the
+track's own sound, k its program k).
 
 ### Pattern and note
 
@@ -357,11 +360,17 @@ CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 
 In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
-- Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin), and `S88.band.addMember(song, {role, genre, track})` adds one member from any genre to a song already built.
-- The **BAND** page: pick a genre, see and type the four themes in the language (and on a grid), pick
-  which tracks are the band, and BUILD: it writes the chord track, a pattern per section per member
-  (the words applied), the clips in the arranger, the scenes, the tempo and the sounds (each genre
-  sound mapped to a STELLATE 88 preset). It is a song you then edit like any other.
+- Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
+- The **BAND** page: the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
+  by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
+  language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
+  applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
+  is a song you then edit like any other.
+- **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
+  most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
+  through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
+  section sending the program changes (section 20). The star map and DRAW A PATH are gone (Paul, 2026-12-06): the
+  genres' x and y in ui/genres.json remain the composer's data (MORE LIKE's neighbourhood of a target).
 - The words are also the DEVELOP mangle, and a theme is also the THEME mangle, so the language works live.
 
 ## 9. Content
@@ -419,7 +428,7 @@ Paul: *"Sudden vector things are confusing such as waveforms. Everything should 
 rendering. Antialiasing is fine there. Same with envelopes. We are on a 2D canvas at a certain resolution. Stick to it."*
 
 One logical pixel is the smallest unit anything is drawn in. Lines are at least one logical pixel wide and their
-points sit on the logical grid; waveforms, envelopes, LFO shapes, the star map and the 3D views are drawn as logical
+points sit on the logical grid; waveforms, envelopes, LFO shapes and the 3D views are drawn as logical
 pixel lines (antialiased edges are fine), never as device-pixel hairlines. A lint checks drawing calls.
 
 Also: buttons rest raised (light top-left edge, dark bottom-right) and invert only while pressed or when on; icons use
@@ -1006,13 +1015,10 @@ Strokes, arcs and getImageData are absent (DMAOS draws none; a use is logged onc
 
 **Changes to shared files**: `ui/os/gfx.js`: when `window.S88Blitter` exists and one logical pixel is one device
 pixel, `G.line`/`poly`/`dots`/`fillPoly`/`disc`/`ring` hand the shape to it (browsers and the plugin never have it).
-In QuickJS the JavaScript rasteriser took a second a frame on TABLE. `ui/os/views/v-band.js`: the star map's layout
-(an n-squared repulsion over 516 genres) is kept while the genre list is the same, instead of being redone every frame
-because the composer hands out a fresh copy of its list; 170 ms a frame in QuickJS, a few ms in V8.
-`ui/os/views/v-files.js`: INIT TRACK and INIT ALL PATTERNS no longer read `song.clips`, which a version 3 song does not
+In QuickJS the JavaScript rasteriser took a second a frame on TABLE. `ui/os/views/v-files.js`: INIT TRACK and INIT ALL PATTERNS no longer read `song.clips`, which a version 3 song does not
 have (the command-graph walk hit it now and then, depending on timing). `node tests/ui/run.js` passes, 55 of 55.
 
-![TABLE: the cube through the VDP-88's pixel rule](native/table.png) ![BAND: the star map](native/band.png)
+![TABLE: the cube through the VDP-88's pixel rule](native/table.png)
 
 **Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, BAND 17),
 so the screen runs at 60 Hz; the engine runs on its own thread.
@@ -1422,7 +1428,7 @@ Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to 
 into the track."*
 
 - **MORE LIKE <genre> by an AMOUNT (0..100%)**, on BAND (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
-  `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, waypoints})` in ui/stellate.js.
+  `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
   One undo step; the same seed gives the same song; RE-ROLL a new seed.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
   velocities, note lengths, register, onsets (a 16-step histogram) and density, its drums' main pattern lane by lane,
@@ -1444,13 +1450,11 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections travel a path through genre space (Stellate's x, y): from the song's genre, through
-  the stars of the drawn PATH (each one played by the section nearest it), to the target. Each section's point is a
-  step along the path by length; its genre the one nearest that point; the first section the song as it is. Tempo a
-  section (song.tempo), each section its own scene and moved patterns; members the song lacks come in as the path goes
-  on, resting where a section's genre plays without them. The plan is drawn on the star map (the song's genre to the
-  target through the path), the journey a song took in another colour, and each section's genre and amount is its
-  scene's name on ARRANGE.
+- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on BAND, `via`),
+  the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
+  first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
+  members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
+  genre and amount is its scene's name on ARRANGE. (It was a path across the star map; the map is gone: section 20.)
 - Tests: tools/test_morelike.js (6 songs x 40 genres at 0, 50 and 100%; contours, chords, sections, lyrics; the
   target's tempo, swing, kit and instruments at 100%; determinism and re-roll; three journeys).
 
@@ -1552,3 +1556,201 @@ sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the
 **Not done yet**: moving or resizing a SUB's box (make a new one); drawing one in LO-RES; SUBs in the band composer;
 a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
 records into the pattern (the shown variant).
+
+
+## 20. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)
+
+Paul agreed: the ISD-88 had no limits (up to sixteen tracks, each with 8 voices of 4 operators of 9 kinds, 183
+instruments, 58 table sets), so it was a software synth in a chip costume with no signature sound, because nothing
+forced a choice. Now it has a budget the music runs into, the way a 1988 machine did.
+
+### 20.1 Eight tracks
+
+The machine has **eight tracks** (`numTracks` in Model.h, `M.MAX_TRACKS` in model.js): the engine's slots, the
+plugin's eight stereo track outputs, the host parameters (8 x 11 per track, then the master's, then 8 x 4 EQ: 129),
+the schema, ADD TRACK and DUPLICATE (they say no at eight: "Eight tracks is the most"), the composer
+(`MAX_TRACKS = 8` in stellate.js), MORE LIKE (a member it would add past eight is not added) and JOURNEY (a track a
+member, below). The ids of the host parameters that remain are the ids they had; `t9_*` to `t16_*` are gone. Eight
+tracks still play eight MIDI channels.
+
+**The fold-down.** A song saved with more than eight tracks is folded as it loads (`ui/os/doc/fold.js` in the
+screen's migration, `foldTracks` in `src/stellate88/Fold.cpp` in the engine's `songFromJson`, the same steps;
+tests/fixtures/fold holds what both make), until eight remain, each step the first that fits:
+
+1. **PADS**: a drum track whose pads fit in another drum track's free pads plays from there. Its pads are copied
+   onto the free ones (their trims carry the level difference; choke groups that clash move up); its patterns merge
+   into the other's, one per pair of patterns the scenes play together, tiled to their common length (64 steps at
+   most); its scenes point at the merged ones. Not when its patterns have a mangle that plays, a lane or a SUB (they
+   would write onto the wrong pads), or the two tracks run at different divisions.
+2. **PROGRAM**: a track that rests in every scene the song plays where another track plays moves onto that one as a
+   program (below): its sound becomes a program (its level difference in the program's trim), its patterns join the
+   other's, the scenes where it played point at them, and each section that needs the other sound sends a program
+   change. First between tracks of the same mode, then between POLY and MONO (the track keeps its own mode). Not when
+   they follow the chords differently, run at different divisions or sing different lyrics.
+3. **DROPPED**: else the track that plays the fewest bars goes.
+
+What happened is `song.fold: [{name, how, into, program}]`. Sends, inserts and a pan of a folded track are not
+carried (its programs carry the sound and its level). The old RIVER (11 tracks) folds as: RISER onto SINGER (a
+program), GATE PAD and LEAD dropped; the demo is re-authored instead (20.6).
+
+**Program change.** `track.programs: [{name, patch}]` (on a drum track `{name, kit, patch}`), up to 15: other sounds
+the track switches to; program 0 is the track's own `patch`/`kit`. `section.pc: [per track: -1 none, 0 its own, k
+program k]`, sent where the section starts, as a 1988 sequencer sends program changes. The song starts every track on
+program 0; a section without a change plays on what the last one chose (chased from the song's start: PLAY from
+anywhere hears what the song would have chosen there). A scene looped (PERFORM, LAUNCH) plays the programs of the
+first section that plays it. A note keeps the program it started on (a tail rings in its own sound across the change);
+live notes and MIDI play the track's current program. The engine (`Song::secProg`, `sceneProg`; `Engine::progAt`,
+`Voice::prog`, `Track::sound(p)`, `kitOf(p)`): an ON event carries its program from where it is scheduled, so a
+singer's early consonants and a note's negative offset still sound the section's program. DECAY, the drum macros, the
+routes, the tables and the samples apply to every program. The status says each track's program.
+
+On the screen: SOUND's PROGRAMS menu: KEEP AS A PROGRAM (the sound as it is, kept as a program: edit on, and a section
+can switch back), EDIT <program> (brings it to the front, where SOUND edits it: it and the front sound change places,
+and the program changes with them, so the song plays the same), REMOVE. ARRANGE: a cell's menu has the PROGRAM CHANGE
+for that track at that section (NO CHANGE, or a program by number and name); a change shows as an amber `P2` at the
+cell's start. Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
+
+### 20.2 The pool: operator slots
+
+The ISD-88 keeps one pool of **operator slots** for the whole machine. A sounding operator takes slots of its kind for
+each of its unison voices (a VOICE: each singer); a note takes the sum over its patch (`patchCost`, `Patch::cost`,
+`M.patchCost`). The costs are what the ISD-88's microcoded engine needs per output sample, counted in the simplest
+operator's time (one OSC: a phase accumulator, a band-limited table read, the envelope multiply, about 16 microcycles
+on a 1988 DSP of the DSP56001's kind at 20 MHz):
+
+| kind | slots | why |
+|---|---|---|
+| OSC | 1 | one phase accumulator, one table read (the BLEP's few extra taps fit the slot) |
+| FM | 1 | a sine read and a feedback multiply-add: the DX7's own operator, the cheapest thing 1983 did |
+| PD | 1 | a phase warp before the cosine read: the CZ's trick, a few more instructions, the same memory |
+| PLUCK | 2 | a delay line read and written every sample in external RAM, and the loop filter: two memory cycles |
+| SAMPLE | 2 | an address generator and a four-point interpolation over sample ROM: four fetches a sample |
+| DRUM | 2 | an analog model: two or three oscillators, a noise source and a filter in one operator |
+| TABLE | 3 | morphing: the frames around the point (up to eight reads, trilinear) and the mip level: three times an OSC |
+| VOICE | 6 a singer | the formant singer: a glottal source, five cascade formants, a nasal pole and zero and a parallel fricative branch, about ten resonators: six times an OSC |
+| OFF | 0 | |
+
+**The pool is 256 slots** (`poolPeriod`). 256 is eight tracks of eight voices of four simple operators: the old
+promise, but only for the cheapest sounds; anything richer is a choice. **EXPANDED** (a machine setting, the memory
+card: a second slot bus) doubles it to **512** (`poolExpanded`). EXPANDED does not add tracks.
+
+When a note would take the pool past its size, the chip **steals** by its audibility rule (the one a POLY track uses
+to pick its own voice): of every sounding voice of every track, a released one before a held one, the quietest first
+(a voice in its attack counts at the level it is heading for), the oldest on a tie. The voice fades over 4 ms where it
+is (rev B's steal) and its slots are free at once. A note bigger than the whole pool still plays, alone. The track the
+voice came from is counted (`Status::stolen`): the screen flashes it. Slots in use are the voices sounding and not
+fading (`Status::slots`, `slotsMax`). Rendering stays deterministic: steals happen in the order notes start.
+
+**Measured** (`build/s88budget`: each demo song played start to end with a pool too big to run out, its peak and 99th
+percentile, then in period mode, the notes taken):
+
+| song | peak | p99 | notes taken at 256 |
+|---|---|---|---|
+| RIVER (8 tracks, re-authored) | 251 | 229 | 0 |
+| TRANCE GATE | 199 | 193 | 0 |
+| CHANT + BEAT | 44 | 42 | 0 |
+| ACID JAM | 54 | 39 | 0 |
+| AFROBEAT BAND | 54 | 44 | 0 |
+| CHOIR | 36 | 36 | 0 |
+| the rest | 24 to 37 | | 0 |
+
+Every demo fits; RIVER needed choices (20.6). A big choir runs into it audibly: four tracks of four singers in chords of
+four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a BAND build of a choral genre
+(POLYCHORAL, MBUBE, CHORALE) or a supersaw genre comes near it, and the band plans for that (20.4).
+
+### 20.3 ROM, RAM and the disk
+
+- **ROM: 16 MB** (`romBytes`): the factory library and the table sets. The library was about 26.6 MB of sample data; it
+  is trimmed to fit (`tools/trim_library.py`, its lists with a reason a line): 644 entries in 299 groups became 434 in
+  240; samples 15.14 MB, tables 0.33 MB, 15.46 MB in all. Near duplicates went (BRIGHT PIANO, PIANO, FM PIANO, PERC
+  ORGAN, BANDONEON, VIBES, CHIMES, HAND CHIMES, TWELVE STRING, UKULELE, FUNK GUITAR, CRUNCH GUITAR, CONTRABASS, CLASH
+  CYMBAL), and weak or unused ones (SYNTH BASS 2 and 3, POLYSYNTH, SYNTH VOX, SOLO VOX, SOPRANO SAX, PICCOLO, BASSOON,
+  OCARINA, BAGPIPE), and the kit parts no kit plays (second kicks and snares, ride bells, some toms, pedal hats). Big
+  multisamples lost zones (GRAND PIANO 6 to 5, most 5-zone instruments to 4, some to 3), CONGA and FRAME DRUM their
+  round robins, decays and one-zone sustains were shortened to what plays. The presets that played a dropped
+  instrument play the nearest kept one (CONTRABASS on CELLO, BRIGHT PIANO on GRAND PIANO, BANDONEON on ACCORDION, PERC
+  ORGAN on DRAWBAR ORGAN, CRUNCH and WAH GUITAR on CLEAN GUITAR, TWELVE STRING on STEEL GUITAR, UKULELE on NYLON GUITAR)
+  and were levelled again. The 58 table sets all stay (0.33 MB).
+- **RAM: 2 MB** (`ramPeriod`; EXPANDED **8 MB**): what is made on the machine. A sample (resampled, a tape grab, an
+  import) is 2 bytes a frame at 32 kHz: 2 MB holds 32 seconds. A drawn table set is 256 bytes a frame. A sample that
+  does not fit is cut to what does; with RAM full none is made (the screen says so through the call's -1).
+- **Disk** (EXPANDED only, **40 MB**, `diskExpanded`): the card's hard-disk recorder. Audio tracks (next round:
+  recorded vocals, loops, samples as clips) live in RAM in period mode and on the disk with EXPANDED.
+
+**One tally** (`Studio::memory()` → `MemoryTally`, Model.h): each thing on the machine adds its bytes by kind
+(`MK_LIBRARY`, `MK_TABLES_ROM`, `MK_USER_SAMPLES`, `MK_TABLES_DRAWN`, `MK_AUDIO`) and `memStoreOf(kind, expanded)` says
+which store holds it (ROM, RAM, or DISK: audio goes to the disk when the card is in, else to RAM). Room is
+`tally.room(store)`; the command `budget` reports the pool, the costs, each store's size and use, and each kind's
+bytes. Audio clips plug in by adding their bytes as `MK_AUDIO` here, nothing else.
+
+### 20.4 The band plans within it
+
+`B.budget(song)` reckons each section's slots at its busiest: for each track, its pattern's notes sounding together
+(their release tails included, at the song's tempo; a MONO track two at most), times what a note of its sound (the
+program the section plays) costs; a drum track the pads it plays. `B.fitBudget(song)` thins the dearest operator first
+(a unison halved, a choir of four to two) until the busiest section fits the pool, and says what it thinned in
+`song.band.budget`. BUILD, JOURNEY and MORE LIKE run it before SMART MIX; SMART MIX is unchanged. Across a third of the
+genres the reckoning's peak is 254 at most (NEW JACK 2) and one build in 172 is thinned (SPIRITUALS); the demo band
+songs are untouched.
+
+### 20.5 Shown
+
+- **The gauge**: three thin bars in a dark well, always on screen: the slots in use against the pool (green, amber over
+  80%, red when it runs out or a note was just taken), the ROM, the RAM (a fourth, the disk, with EXPANDED). HI-RES: on
+  the transport row before the master volume (18 x 22 px); a click puts the EXPANDED card in or takes it out. LO-RES: in
+  the transport's LCD beside the position (15 x 22 px; it tells, it is not a target). Its tooltip says the numbers.
+- **A steal**: the track's colour bar flashes red for 300 ms (HI-RES's track list); nothing in the normal state.
+- **Costs**: the operator socket picker shows each kind's slots in the corner of its tile and in its tip ("... (3 slots a
+  note)"); SOUND says what a note of the sound takes beside the algorithm ("17 SLOTS A NOTE · D IS HEARD").
+- **EXPANDED** is in the song menu (and the gauge), a machine setting: the plugin keeps it in its state, the browser in
+  its storage; `settings({expanded})`.
+
+### 20.6 The demo songs on eight tracks
+
+STAR PATH is gone (the star map is gone: JOURNEY is a list, section 8). RIVER is re-authored, its music kept and made
+to use the machine (tools/make_songs.js `river`, then `riverPost` after the engine's migration):
+
+- **DRUMS + PERC**: one kit: KICK, SNARE, HAT, OPEN HAT, then the PERC kit's CONGA, BONGO, SHAKER, then the GONG. The
+  kit's clap and metal hit go (two and one hits); the frame drum plays the conga; the agogo, claves and log drum the
+  bongo and conga; the PERC kit's level is the pads' trim. Its patterns pair the drums and the perc a section at a
+  time (INTRO, VERSE, CHORUS: the beat and the 32-step groove). The fills are **SUBs** over the second bar (kick and
+  snare rows, and the gong): as written seven times, the old FILL the eighth, so a 16-bar section ends on its fill. The
+  perc's sevens (VERSE 2, the breakdown, the peak) are three **EUCLID** mangles of 7 steps against the bar. GLUE and
+  PUNCH inserts. The builds' EQ LOW rises back over the four bars and EQ HIGH brightens the roll.
+- **BASS**: its RIFF's last half bar is a **SUB**: as written three times, a turnaround up to the root the fourth; BASS
+  CONTROL; an EQ with a little more low and less low-mid.
+- **KEYS**: the pushed chords' CUTOFF opens over the peak's four bars; a low cut under the pad.
+- **PAD**: the cube on one voice, not a unison of four (the budget's choice); its TABLE Y lane closes the filter over the
+  swell; EQ out of the bass's way.
+- **TEXTURE + RISER**: the drips, and in the builds (where the drips rest) program 1, the RISER, its CUTOFF opening.
+- **LEAD**: echo throws at the hook's phrase ends (SEND B), the high hook a little brighter as it goes.
+- **SINGER + GATE PAD**: the singer, and from the breakdown to the peak (where the singer rests) program 1, the gated
+  SUPERSAW (three and three saws, not seven and five; its release under the gate's: the budget's choice). The TRANCE GATE
+  is the track's first insert, its mix 0 except where the gated chords play (an INSERT 1 MIX lane), with the gated
+  pad's sends there (SEND A, SEND B lanes); VOCAL LEVEL after it.
+- **CHOIR**: three singers, not four (the budget's choice); the breakdown's ooh swells and falls (a LEVEL lane from the
+  track's own level); VOCAL LEVEL; a little air.
+
+RIVER's busiest bar (the peak) takes 251 of 256 slots; it loses no note. The songs were levelled again
+(`build/s88level songs --write` until it settled: 3 passes). The library trim and the presets' new trims change
+AFROBEAT BAND and CHANT + BEAT's sounds a little; `tests/golden` is updated for RIVER (re-authored) and for the songs and
+presets the trim changed.
+
+### 20.7 Tests
+
+`s88budget` (ctest): eight tracks in the engine and the host parameters; the fold of tests/fixtures/fold (river11,
+euclid10) is its fixture, PADS and PROGRAM both happen, the engine reads a folded song as eight, a song of eight is not
+folded; a program change silences a track where the section asks and brings it back, chased on a locate and in a looped
+scene; a third note in a pool of eight slots takes the other track's voice and counts it; EXPANDED doubles the pool; a
+big choir runs into the period pool and never past it, and loses fewer notes with EXPANDED; the library fits the ROM;
+RAM full cuts a sample short and refuses the next; audio's store; every demo song plays within the period pool;
+RIVER's peak renders the same twice. tests/ui: the fold agrees with the engine's fixture and `migrate` folds; a program
+kept, a section changing to it, EDIT, a removed track carrying its changes, each undoable; ADD and DUPLICATE refuse a
+ninth track; a JOURNEY built from the list (programs, program changes, at most eight tracks, ARRANGE's `P1`).
+tools/test_band.js: journeys of a track a member with program changes; tools/test_morelike.js: journeys through the
+picked genres in order; tools/check_content.js: eight tracks at most, programs and program changes valid.
+
+**For Paul to decide**: the pool (256) is generous for the demos (most use 24 to 54); 192 would make TRANCE GATE and
+dense BAND builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
+by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
+not carried.

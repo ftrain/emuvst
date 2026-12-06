@@ -13,7 +13,7 @@
 using namespace s88;
 static std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 
-struct Run { int peak = 0, p99 = 0; double over = 0; uint32_t stolen = 0; double secs = 0; };
+struct Run { int peak = 0, p99 = 0; double over = 0; uint32_t stolen = 0; double secs = 0; int at[numTracks] = {}; int bar = 0; };
 
 static Run play(Studio& studio, const Json& j, int pool) {
     Run r;
@@ -36,7 +36,7 @@ static Run play(Studio& studio, const Json& j, int pool) {
         e.process(L.data(), R.data(), nullptr, B, nullptr, 0);
         const Status s = e.status();
         used.push_back(s.slots);
-        r.peak = std::max(r.peak, s.slots);
+        if (s.slots > r.peak) { r.peak = s.slots; r.bar = s.bar; for (int t = 0; t < numTracks; ++t) r.at[t] = s.pool[t]; }
         if (s.slots > poolPeriod) r.over += double(B) / 48000;
     }
     const Status s = e.status();
@@ -71,7 +71,9 @@ int main(int argc, char** argv) {
         if (!ok) { std::printf("%s: does not parse\n", f.c_str()); continue; }
         const Run big = play(studio, j, 100000), per = play(studio, j, poolPeriod);
         const std::string name = f.substr(f.find_last_of('/') + 1);
-        std::printf("%-40s %6d %6d %8.1f %8u\n", name.c_str(), big.peak, big.p99, big.over, per.stolen);
+        std::printf("%-40s %6d %6d %8.1f %8u   at bar %d:", name.c_str(), big.peak, big.p99, big.over, per.stolen, big.bar + 1);
+        for (int t = 0; t < numTracks; ++t) std::printf(" %d", big.at[t]);
+        std::printf("\n");
     }
     return 0;
 }

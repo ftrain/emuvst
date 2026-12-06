@@ -337,18 +337,17 @@ int Studio::importSample(const float* mono, size_t n, double rate, const std::st
     return i;
 }
 
-long Studio::romUsed() const {
-    long b = 0;
-    for (const auto& s : bnk.samples) if (!s.user) b += long(s.length()) * 2;
-    if (bnk.tables) for (const auto& w : bnk.tables->sets) b += long(w.frames) * 256 * 2;
-    return b;
-}
-
-long Studio::ramUsed() const {
-    long b = 0;
-    for (const auto& s : bnk.samples) if (s.user) b += long(s.length()) * 2;
-    for (const auto& t : doc["tables"].items()) b += long(t["frames"].size()) * 256;
-    return b;
+MemoryTally Studio::memory() const {
+    const bool ex = eng->expanded.load();
+    MemoryTally m;
+    m.size[MEM_ROM] = romBytes;
+    m.size[MEM_RAM] = ex ? ramExpanded : ramPeriod;
+    m.size[MEM_DISK] = ex ? diskExpanded : 0;
+    for (const auto& s : bnk.samples) if (s.user) m.add(MK_USER_SAMPLES, long(s.length()) * 2, ex);
+    m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
+    if (bnk.tables) for (const auto& w : bnk.tables->sets) m.add(MK_TABLES_ROM, long(w.frames) * 256 * 2, ex);
+    for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
+    return m;
 }
 
 Json Studio::budgetJson() const {
@@ -362,10 +361,17 @@ Json Studio::budgetJson() const {
     Json c = Json::object();
     for (int k = 0; k < OP_TYPE_COUNT; ++k) c.set(OP_TYPE_NAMES[k], OP_COST[k]);
     r.set("costs", c);
-    r.set("rom", double(romBytes));
-    r.set("romUsed", double(romUsed()));
-    r.set("ram", double(ramSize()));
-    r.set("ramUsed", double(ramUsed()));
+    const MemoryTally m = memory();
+    r.set("rom", double(m.size[MEM_ROM]));
+    r.set("romUsed", double(m.used[MEM_ROM]));
+    r.set("ram", double(m.size[MEM_RAM]));
+    r.set("ramUsed", double(m.used[MEM_RAM]));
+    r.set("disk", double(m.size[MEM_DISK]));
+    r.set("diskUsed", double(m.used[MEM_DISK]));
+    Json k = Json::object();
+    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio" };
+    for (int i = 0; i < MK_KINDS; ++i) k.set(KIND[i], double(m.kind[i]));
+    r.set("kinds", k);
     return r;
 }
 

@@ -130,7 +130,11 @@ struct Folder {
         Json& A = tr(a);
         Json& B = tr(b);
         if (A["mode"].integer(0) != 3 || B["mode"].integer(0) != 3 || A["div"].integer(1) != B["div"].integer(1) || nProgs(a) || nProgs(b)) return false;
-        for (const auto& p : pats(b).items()) if (p["mangles"].size() || p["lanes"].size() || p["subs"].size()) return false;
+        // (a mangle that is off comes along, its NOTE moved to the pad; one that plays would write onto the wrong pads)
+        for (const auto& p : pats(b).items()) {
+            for (const auto& m : p["mangles"].items()) if (m["on"].integer(1) != 0) return false;
+            if (p["lanes"].size() || p["subs"].size()) return false;
+        }
         const std::vector<int> pa = padsOf(a), pb = padsOf(b);
         std::vector<int> free;
         for (int k = 0; k < 8; ++k) if (std::find(pa.begin(), pa.end(), k) == pa.end()) free.push_back(k);
@@ -181,6 +185,12 @@ struct Folder {
                 Json notes = Json::array();
                 for (const auto& x : P["notes"].items()) notes.push(remap(x));
                 q.set("notes", notes);
+                if (Json* ms = mut(q, "mangles"))
+                    for (auto& m : ms->items())
+                        if (Json* mp = mut(m, "p"); mp != nullptr && (*mp)["note"].isNumber()) {
+                            const auto it = plan.map.find(pmod8((*mp)["note"].integer(0)));
+                            if (it != plan.map.end()) mp->set("note", it->second);
+                        }
                 q.set("name", upto(P["name"].str("B"), 16));
                 pats(a).push(q);
                 continue;

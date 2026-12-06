@@ -114,7 +114,10 @@ never happened. `docs/STELLATE88.md` is its spec.
 - **Mangles:** MIDI generators and rewriters per track (EUCLID, ARP,
   PROGRESSION, ACID, THEME, DEVELOP and more). They run on the patterns and on
   incoming MIDI.
-- **The Stellate band:** a composer for 516 genres, browsed on a star map.
+- **The Stellate band:** a composer for 516 genres, browsed as a list by family;
+  a song in one, or a journey through several.
+- **The budget:** eight tracks share the ISD-88's 256 operator slots, a 16 MB
+  sample ROM and 2 MB of RAM; the EXPANDED card doubles them.
 - **Perform:** moves that land in musical time.
 - **Files:** songs save as 3.5" floppy-disk PNGs with the song inside.
 
@@ -317,12 +320,12 @@ the spec and the library.
 
 The Stellate band (`ui/stellate.js`, section 8 of `docs/STELLATE88.md`) is a
 port of the composer in Stellate's lilguys firmware: pick one of the 516 genres
-in `ui/genres.json` (made by `tools/make_genres.py` from Stellate's genre data,
-with each genre's place on Stellate's star map) and it writes the whole song:
-the form, the chord track, a pattern per section per member, the clips, the
-scenes and the sounds. `addMember` adds a member from any genre to a song the
-band made (a chant, then a drummer from trip hop); `buildPath` makes a song
-that travels across the star map, a genre a section. `node tools/test_band.js`
+in `ui/genres.json` (made by `tools/make_genres.py` from Stellate's genre data)
+and it writes the whole song: the form, the chord track, a pattern per section
+per member, the scenes and the sounds. `buildJourney` makes a song through
+genres picked in order, a section each, a track a member, its sound changing by
+program change; `addMember` writes one member from any genre into a song (MORE
+LIKE uses it for a member a song lacks). `node tools/test_band.js`
 builds every genre at three seeds and checks each note is in key and off
 clashes; `tools/band-spread.txt` shows what it wrote for a spread of genres.
 
