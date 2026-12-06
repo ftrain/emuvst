@@ -1298,7 +1298,13 @@ milliseconds (STAR PATH, 14 tracks: 14 ms for the whole call, two estimates):
   track kept 3 dB under full scale), then song.mix.gain for -14 LUFS within the limiter's cap; idempotent. `opts.profile`
   = `{roleTargets: {DRUMS, BASS, LEAD, PAD, KEYS, VOX, PERC, FX: dB}, drums: dB, space: dB}`: a genre's places (BUILD
   passes its genre's), the drums and percussion up by `drums`, the reverbs' returns set so their wet sits `space` dB
-  under the dry mix. Absent: the leveller's targets.
+  under the dry mix. Absent: the leveller's targets. The band's genre profiles (16.1, B.MIX_PROFILES) come as
+  `{roleDb: {drums, bass, keys, pad, lead, voice}}`, offsets on these places; BUILD (and a path) runs SMART MIX on the
+  song it made before the screen takes it (`opts.song`), so BUILD stays one undo step (v-band.js: the composer's own
+  hook, B.smartMix, is called inside build and cannot wait for the engine).
+- A role that wants more with its fader at 100 (post-rock's drums) brings the others down instead (up to 24 dB) and the
+  master's trim brings the song back up: no fader past 100. A song left quiet with its trim at 0 (BUILD's post-rock and
+  ambient, about -20 LUFS) gets its trim: -14.
 - Found on the way: `build/s88level songs` hears a song's first `song.loop` bars (a version-2 field), so on RIVER (8
   bars) it balanced the intro and never heard the singer or the keys. Over the whole song RIVER's singer is 14 dB over
   its drums; SMART MIX by the roles would bring it down 17 dB (or a profile says otherwise).

@@ -400,13 +400,27 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
     double perc = 0;
     const Json& prof = opts["profile"];
     if (prof.isObject()) {
+        // roleTargets: the places themselves; roleTargetsDb (or roleDb, the band's genre profiles: ui/stellate.js
+        // B.MIX_PROFILES): offsets on the leveller's places. Names either case: DRUMS BASS LEAD PAD KEYS VOX|VOICE PERC FX|OTHER
         const Json& rt = prof["roleTargets"];
-        auto take = [&](const char* k, double& to) { if (rt[k].isNumber()) to = rt[k].num(); };
-        take("DRUMS", tgt[ROLE_DRUMS]); take("BASS", tgt[ROLE_BASS]); take("LEAD", tgt[ROLE_LEAD]); take("PAD", tgt[ROLE_PAD]);
-        take("KEYS", tgt[ROLE_KEYS]); take("VOX", tgt[ROLE_VOICE]); take("VOICE", tgt[ROLE_VOICE]); take("FX", tgt[ROLE_OTHER]); take("OTHER", tgt[ROLE_OTHER]);
+        const Json& ro = prof["roleTargetsDb"].isObject() ? prof["roleTargetsDb"] : prof["roleDb"];
+        double percOff = 0;
+        bool percSet = false;
+        auto take = [&](std::initializer_list<const char*> names, double& to, bool* set = nullptr) {
+            for (const char* k : names) {
+                std::string lo = k;
+                for (char& ch : lo) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+                if (rt[k].isNumber()) { to = rt[k].num(); if (set) *set = true; }
+                else if (rt[lo].isNumber()) { to = rt[lo].num(); if (set) *set = true; }
+                if (ro[k].isNumber()) to += ro[k].num(); else if (ro[lo].isNumber()) to += ro[lo].num();
+            }
+        };
+        take({ "DRUMS" }, tgt[ROLE_DRUMS]); take({ "BASS" }, tgt[ROLE_BASS]); take({ "LEAD" }, tgt[ROLE_LEAD]); take({ "PAD" }, tgt[ROLE_PAD]);
+        take({ "KEYS" }, tgt[ROLE_KEYS]); take({ "VOX", "VOICE" }, tgt[ROLE_VOICE]); take({ "FX", "OTHER" }, tgt[ROLE_OTHER]);
         perc = tgt[ROLE_DRUMS];
-        take("PERC", perc);
-        const double dr = prof["drums"].num(0);
+        take({ "PERC" }, percOff, &percSet);
+        if (percSet) perc = percOff;
+        const double dr = prof["drums"].isNumber() ? prof["drums"].num() : 0; // (a number: the drums up; the band's object: its drums' production)
         tgt[ROLE_DRUMS] += dr; perc += dr;
     } else perc = tgt[ROLE_DRUMS];
     // a drum track named PERC (or a second drum track) takes the PERC target
@@ -428,7 +442,7 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
         const double up = (A + offsetOf(t)) - x.activeDb - 1.0, room = 20 * std::log10(100 / std::max(1.0, double(s.tracks[size_t(t)].level)));
         if (up > 0.5) shortfall = std::max(shortfall, up - room);
     }
-    A -= std::min(6.0, shortfall);
+    A -= std::min(24.0, shortfall); // (the others come down and the master's trim brings the song back up: a fader never past 100)
     Json ops = Json::array(), tracks = Json::array();
     Song after = s;
     for (int t = 0; t < s.nTracks; ++t) {
@@ -484,7 +498,7 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
     }
     // space: the reverbs' returns (HALL, PLATE, ROOM, GATED, SHIMMER) against the dry mix, to the profile's (dB)
     Json space = Json::object();
-    if (prof.isObject() && prof["space"].isNumber()) {
+    if (prof.isObject() && prof["space"].isNumber()) { // (a number: the band's profiles' space is an object of their own, BUILD's)
         auto reverb = [](int type) { return type == FX_HALL || type == FX_PLATE || type == FX_ROOM || type == FX_GATED || type == FX_SHIMMER; };
         std::vector<float> dry(e2.bus.size(), 0.f), wet(e2.bus.size(), 0.f);
         for (int t = 0; t < s.nTracks; ++t) {

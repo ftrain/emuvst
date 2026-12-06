@@ -201,12 +201,17 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     }
     if (cmd == "motionStop") { command({ C::MotionStop, a[0].isString() ? paramIndex(a[0].str()) : I(0, -1) }); return true; }
     if (cmd == "recordLane") return recordLane(I(0), I(1), a[2], a[3], a[4]);
-    if (cmd == "smartMix") { // (opts?) -> {ops, report}: SMART MIX, estimated from the song's model (SmartMix.h); nothing rendered
-        if (!doc.isObject()) return Json();
-        Song s = songFromJson(doc);
+    if (cmd == "smartMix") { // (opts?) -> {ops, report}: SMART MIX, estimated from the song's model (SmartMix.h); nothing rendered.
+        // opts.song: a song other than the one playing (BUILD's, before the screen takes it): its ops are on that song
+        const Json opts = a[0].isObject() ? a[0] : Json::object();
+        Json other;
+        if (opts["song"].isObject() || opts["song"].isString()) other = migrateSong(opts["song"].isString() ? Json::parse(opts["song"].str()) : opts["song"]);
+        const Json& d = other.isObject() ? other : doc;
+        if (!d.isObject()) return Json();
+        Song s = songFromJson(d);
         resolveTables(s, bnk.tables.get());
         resolveSamples(s, bnk);
-        return smart::smartMix(s, doc, bnk, a[0].isObject() ? a[0] : Json::object());
+        return smart::smartMix(s, d, bnk, opts);
     }
     if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
     if (cmd == "adoptFollow") return adoptFollow(migrateSong(a[0].isString() ? Json::parse(a[0].str()) : a[0])); // (a song in, as v3, following where it can)

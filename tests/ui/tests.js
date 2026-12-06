@@ -390,6 +390,7 @@ module.exports = (H, assert) => {
     V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); const river = json(), sounds = M.song.tracks.map(t => JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]));
     H.page('band'); H.clickId('bd.build'); assert(!K.dialog, 'no question: it builds'); await H.tick(6); H.frames(1);
     assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
+    assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'BUILD ends with SMART MIX on the built song (with its genre\'s profile)');
     assert(/^BUILT .* UNDO TO GET YOUR SONG BACK$/.test(K.toast.text), K.toast.text);
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
