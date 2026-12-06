@@ -28,10 +28,13 @@ const SHAPE = {
   chords: { p: 0, sel: -1 },
   modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
-  // LO-RES (spec 13.6, ui/os/lores/): on, the tab (play notes mix scenes more), the card MORE shows ('' its list),
-  // PLAY's set of bars, MIX on the master, NOTES' zoom and scroll and the steps page, the info mode, the tip shown
-  // (a long press), the sheet open (a full-screen list: patterns, presets)
-  lo: { on: 0, tab: 'notes', card: '', set: 0, master: 0, zoom: 1, sx: 0, sy: -1, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '' },
+  // LO-RES (spec 13.6, 13.7, ui/os/lores/): on, the tab (play notes arrange mix more), the card MORE shows ('' its
+  // list), the view each page shows (page key -> view key), PLAY's set of bars, NOTES' zoom, scroll (sy in rows,
+  // fractions while it glides; vy its speed) and steps page, the info mode, the tip shown (a long press), the sheet
+  // open (a full-screen list), the lists' scroll (scr: id -> {y, v}), the number pad open, the keyboard's capitals,
+  // NOTES' select mode, ARRANGE's 'this section alone'
+  lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
+    scr: {}, numpad: null, shift: 0, sel: 0, alone: 0, lane: 0, fx: 0 },
 };
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 St.SHAPE = SHAPE;

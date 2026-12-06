@@ -35,9 +35,11 @@ let layer = 0; // 0 the screen, 1 a menu, 2 a dialog
 K.overlayBegin = l => { layer = l; };
 
 // ======================================================================= regions
+K.scrollHost = null; // a region that scrolls what is drawn in it (LO-RES's lists): a drag that starts on a control in it, along its axis, scrolls it
 K.region = (x, y, w, h, o) => {
   o.x = x; o.y = y; o.w = w; o.h = h; o.layer = layer;
   const acts = o.down || o.click || o.wheel || o.hwheel || o.dbl || o.move;
+  if (K.scrollHost && o !== K.scrollHost && !o.pass && layer === K.scrollHost.layer) { if (acts) o.pass = K.scrollHost; if (K.scrollHost.clipTo) K.scrollHost.clipTo(o); }
   if (!o.tip && acts) K.tipless.add(o.id);
   if (acts && layer === 0) {
     if (K.legacyPage && !o.cmd && !o.cmds) { o.cmd = 'legacy.' + K.legacyPage; K.legacy.add(o.id); }
@@ -105,7 +107,7 @@ K.pointerDown = (x, y, e = {}) => {
   Object.assign(K.mouse, { x, y, shift: !!e.shiftKey, alt: !!e.altKey, meta: !!(e.metaKey || e.ctrlKey), inside: true });
   K.tipHide = true;
   const h = K.find(x, y);
-  if (K.edit && (!h || h.id !== K.edit.id)) K.commitEdit();
+  if (K.edit && (!h || (h.id !== K.edit.id && !h.keepEdit))) K.commitEdit(); // (LO-RES's keyboard types into the field: it keeps it)
   if (K.menu && (!h || h.layer < 1)) { K.menu = null; return; } // a click outside a menu just closes it
   if (K.transient && !(x >= K.transient.x && x < K.transient.x + K.transient.w && y >= K.transient.y && y < K.transient.y + K.transient.h)) { const t = K.transient; K.transient = null; t.close(); }
   if (K.tapHook && K.tapHook(h, x, y, e)) return; // LO-RES: the info mode takes the tap (it says what the thing does)
@@ -122,6 +124,12 @@ K.pointerMove = (x, y, e = {}) => {
   Object.assign(K.mouse, { x, y, shift: !!e.shiftKey, alt: !!e.altKey, inside: true });
   const d = K.drag; if (!d) return;
   if (Math.abs(x - d.x0) + Math.abs(y - d.y0) > 3) d.moved = true;
+  // a drag along a scrolling list's axis that began on a control in it (a button, a bar that moves sideways): the
+  // list takes it (the control lets go, and is not clicked)
+  if (!d.passed && d.h.pass && Math.max(Math.abs(x - d.x0), Math.abs(y - d.y0)) > 6) {
+    const along = d.h.pass.axis === 'x' ? Math.abs(x - d.x0) > Math.abs(y - d.y0) : Math.abs(y - d.y0) >= Math.abs(x - d.x0);
+    if (along && (!d.h.move || (d.h.axis && d.h.axis !== d.h.pass.axis))) { const o = d.h; d.passed = true; if (o.up) o.up(x, y, d); d.h = o.pass; if (d.h.down) d.h.down(d.x0, d.y0, e); }
+  }
   if (d.h.move) d.h.move(x, y, x - d.lx, y - d.ly, e);
   d.lx = x; d.ly = y;
 };
@@ -247,8 +255,8 @@ K.button = (id, x, y, w, h, o) => {
     K.label(id, ix + isz + 5 + off, y + h / 2 + off, w - (ix - x) - isz - 9, lab, ink, f);
   } else if (o.icon) G.icon(o.icon, x + (w - isz) / 2 + off, y + (h - isz) / 2 + off, ink, o.disabled ? null : o.acc, isz);
   else K.label(id, x + 3 + off, y + h / 2 + off, w - 6, lab, ink, f, 'center');
-  if (o.disabled) return K.region(x, y, w, h, { id, tip: o.tip || lab, cursor: 'arrow', cmd: o.cmd });
-  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds,
+  if (o.disabled) return K.region(x, y, w, h, { id, tip: o.tip || lab, cursor: 'arrow', cmd: o.cmd, args: o.args });
+  return K.region(x, y, w, h, { id, cursor: 'finger', tip: o.tip || lab, cmd: o.cmd, cmds: o.cmds, args: o.args, keepEdit: o.keepEdit,
     down: o.hold ? () => o.hold(true) : o.down || null,
     up: o.hold ? () => o.hold(false) : null,
     click: o.hold ? null : o.click ? () => o.click() : null,
@@ -289,7 +297,7 @@ K.field = (id, x, y, w, h, o) => {
     down: (mx, my2) => { if (mx >= ax - 2) set(o.get() + (my2 < my ? step : -step)); },
     move: (mx, my2, dx, dy) => { const d = K.drag; d.acc -= dy * Math.max(step, range / 160) * (K.mouse.shift ? 0.15 : 1); const k = Math.trunc(d.acc / step); if (k) { d.acc -= k * step; set(o.get() + k * step); } },
     wheel: (d, sh) => set(o.get() + d * step * (sh ? 1 : Math.max(1, Math.round(range / step / 64)))),
-    dbl: o.def !== undefined ? () => set(o.def) : null, def: o.def, set });
+    dbl: o.def !== undefined ? () => set(o.def) : null, def: o.def, set, min: o.min, max: o.max, step });
 };
 
 // ======================================================================= pop-up menu
@@ -384,7 +392,7 @@ K.slider = (id, x, y, w, h, o) => {
     down: mx => { if (!K.mouse.shift) setX(mx); },
     move: (mx, my, dx) => { if (K.mouse.shift) { const nv = clamp(Math.round(o.get() + dx * 0.25 * (o.max - o.min) / sw), o.min, o.max); if (nv !== o.get()) o.set(nv); } else setX(mx); },
     wheel: d => o.set(clamp(o.get() + d * Math.max(1, Math.round((o.max - o.min) / 100)), o.min, o.max)),
-    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def });
+    dbl: o.def !== undefined ? () => o.set(o.def) : null, def: o.def, set: v => { v = clamp(v, o.min, o.max); if (v !== o.get()) o.set(v); }, min: o.min, max: o.max });
 };
 // a vertical fader: o {get, set, min, max, def, col, tip, target (a ghost marker), cap}
 K.vslider = (id, x, y, w, h, o) => {
@@ -530,7 +538,7 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const w = Math.min(d.w || 420, G.W - 16), lines = d.text ? G.wrap(d.text, w - 32, tf) : [], h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
+  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - (d.input ? 34 : 0)) / lh) : 99), h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
   lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));

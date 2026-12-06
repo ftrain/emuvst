@@ -1,0 +1,76 @@
+// STELLATE 88: keeping two screens (spec 13.7). Every command has a way in on LO-RES (a LO-RES page that covers it,
+// LO.add's covers) or a reason here why it has none; every HI-RES page has a LO-RES page that stands for it.
+// tests/ui/lores.js fails when a command is in neither, when a reason names a command that no longer exists, and when
+// the touch walk (tests/ui/walk.js) cannot reach a covered command by tapping and dragging. Loaded after the pages.
+(function () {
+'use strict';
+const V = window.S88V, C = window.S88C, LO = V.lo;
+
+// the frame's own (every LO-RES page has them): the transport, undo, the tempo, the tabs, the lists, the long press
+LO.FRAME = ['transport.play', 'transport.loop', 'transport.stop', 'transport.rec', 'edit.undo', 'song.bpm', 'lo.tab', 'lo.card', 'lo.view', 'lo.explain', 'lo.tipClose',
+  'lo.sheet', 'lo.sheetClose', 'view.scroll', 'text.type', 'list.choose', 'menu.choose', 'dialog.answer'];
+
+// what LO-RES leaves out, and why (an id, or 'prefix.*')
+LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own: LO.EXCLUDE[id] = 'why')
+  'transport.toggle': 'the space bar: PLAY and STOP are on the transport',
+  'keys.note': "the computer keyboard's piano (A to K): KEYS plays the same notes with a finger",
+  'menu.*': 'a HI-RES pop-up: LO-RES lists the same items on its pages, each its own command',
+  'go.*': "HI-RES's page tabs: LO-RES's tabs and MORE's cards open the same pages (lo.tab, lo.card)",
+  'pop.open': "SOUND's HI-RES pop-overs: LO-RES shows the choices as lists",
+  'pop.close': "SOUND's HI-RES pop-overs: LO-RES shows the choices as lists",
+  'arrange.view': 'PLAY and ARRANGE are the two views, as two tabs',
+  'arrange.zoom': "the HI-RES timeline's zoom: LO-RES lists the sections a row each",
+  'arrange.scroll': "the HI-RES timeline's scroll: LO-RES's list scrolls under a finger",
+  'arrange.follow': "the HI-RES timeline turning its page: LO-RES lights the section playing",
+  'perform.set': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
+  'perform.slide': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
+  'perform.expand': "a HI-RES PERFORM row opened to every control: PLAY's sets and MIX show them",
+  'mix.scroll': "the HI-RES strips' scroll: LO-RES shows one strip at a time",
+  'roll.zoom': "the HI-RES piano roll's zoom: NOTES has its own (lo.zoom)",
+  'roll.scrollx': "the HI-RES piano roll's scroll: NOTES scrolls by a finger and by its arrows (lo.scroll)",
+  'lane.zoom': "the HI-RES lanes' height: LO-RES shows one lane at a time, as tall as it can",
+  'notes.view': "HI-RES NOTES's two views: LO-RES's NOTES has its own (lo.view)",
+  'track.level': "no control on either screen: the strips play LEVEL as PERFORM does (perform.gesture)",
+  'track.pan': "no control on either screen: the strips play PAN as PERFORM does (perform.gesture)",
+  'track.send': "no control on either screen: the strips play the sends as PERFORM does (perform.gesture)",
+});
+
+// what a HI-RES page shows that is not a command (a picture, a reading), and where LO-RES shows it: a page key, or a
+// reason it does not
+LO.FEATURES = Object.assign(LO.FEATURES || {}, {
+  arrange: { 'the timeline': 'arrange', 'the playhead': 'arrange', 'the chord lane': 'chords', 'the meters': 'play' },
+  notes: { 'the piano roll': 'notes', 'the drum grid': 'notes', 'the playhead': 'notes', 'the lanes': 'notes', 'the mangles': 'notes' },
+  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix' },
+});
+
+// ======================================================================= the routes
+const match = (pat, id) => pat.endsWith('.*') ? id.startsWith(pat.slice(0, -1)) : pat === id;
+// where each command is reached: id -> [{page, view}] (page '' is the frame)
+LO.routes = () => {
+  const out = new Map(), add = (id, r) => { if (!out.has(id)) out.set(id, []); out.get(id).push(r); };
+  const all = C.all().map(c => c.id);
+  const take = (pats, r) => (pats || []).forEach(p => all.filter(id => match(p, id)).forEach(id => add(id, r)));
+  take(LO.FRAME, { page: '', view: null });
+  LO.pages.forEach(p => { take(p.covers, { page: p.key, view: null }); (p.views || []).forEach(v => take(v.covers, { page: p.key, view: v.key })); });
+  return out;
+};
+LO.excluded = id => Object.keys(LO.EXCLUDE).some(p => match(p, id));
+// the parity report: commands with no way in and no reason; reasons and covers that name nothing; HI-RES pages with no
+// LO-RES page; features whose page does not exist
+LO.parity = () => {
+  const ids = C.all().map(c => c.id), routes = LO.routes();
+  const missing = ids.filter(id => !routes.has(id) && !LO.excluded(id));
+  const stale = Object.keys(LO.EXCLUDE).filter(p => !ids.some(id => match(p, id)));
+  const nothing = []; LO.pages.forEach(p => [{ key: '', covers: p.covers }].concat(p.views || []).forEach(v => (v.covers || []).forEach(pat => { if (!ids.some(id => match(pat, id))) nothing.push(p.key + (v.key ? '/' + v.key : '') + ': ' + pat); })));
+  const pages = V.pages.filter(p => !LO.pages.some(q => q.hi === p.key)).map(p => p.key);
+  const features = []; Object.entries(LO.FEATURES).forEach(([hi, f]) => Object.entries(f).forEach(([name, where]) => { if (!LO.page(where) && !/ /.test(where)) features.push(hi + ': ' + name + ' -> ' + where); }));
+  return { missing, stale, nothing, pages, features, routes };
+};
+// how to get to a page by touch: the commands a finger runs, in order (the touch walk follows them)
+LO.navTo = (key, view) => {
+  const p = LO.page(key); if (!p) return [];
+  const steps = p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]];
+  if (view && p.views && p.views.length > 1) steps.push(['lo.view', { page: key, v: view }]);
+  return steps;
+};
+})();

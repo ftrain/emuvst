@@ -376,14 +376,17 @@ function frame(t) {
 
 // ======================================================================= the mouse and the keys
 const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
+// one finger at a time: a second one on the glass (a thumb resting, a two-finger touch) is not a second pointer here
+const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
+  if (second(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
   cv.focus && cv.focus();
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
 });
-cv.addEventListener('pointermove', e => { const p = pos(e); K.pointerMove(p.x, p.y, e); });
-const up = e => { const p = pos(e); K.pointerUp(p.x, p.y); };
+cv.addEventListener('pointermove', e => { if (second(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
+const up = e => { if (second(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });

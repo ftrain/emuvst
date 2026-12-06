@@ -174,6 +174,7 @@ function presets(c) {
   else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', face: 'select', inkOff: 'white', tip: 'Load it into ' + where });
   if (p.src === 'USER') K.button('fl.pdel', r.x + r.w - 100, r.y + 40, 100, 28, { cmd: 'preset.delete', args: { kind, name: p.name }, label: 'DELETE' });
 }
+V.files = { KINDS, allOf, catOf, shownPresets, diskItems, INITS, refresh, loadArgs: (k, p) => loadArgs(k, p) }; // (LO-RES's FILES lists them too)
 const loadArgs = (kind, p) => Object.assign({ for: FOR[kind] || (V.drum() ? 'pad' : 'patch'), name: p.name }, kind === 'patches' && V.drum() ? { pad: U.pad } : {});
 function load(kind, p) { C.exec('preset.load', loadArgs(kind, p)); }
 
