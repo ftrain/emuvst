@@ -151,11 +151,65 @@ int main() {
         std::vector<NoteLogEntry> log;
         log.reserve(16);
         rig.e().noteLog = &log;
-        Command on; on.type = Command::LiveNoteOn; on.a = 0; on.b = 0; on.c = 100;
+        Command on; on.type = Command::LiveNoteOn; on.a = 0; on.b = 36; on.c = 100; // (the screen's pad k: 36 + k)
         rig.studio.command(on); rig.run(2);
-        on.b = 1; rig.studio.command(on); rig.run(2);
+        on.b = 37; rig.studio.command(on); rig.run(2);
         rig.e().noteLog = nullptr;
         check(log.size() == 1 && log[0].n == 1, "a pad played live: the muted kick is silent, the snare plays");
+    }
+    // ---------------------------------------------------------------- the screen's pads, a keyboard's notes, recording: one mapping
+    {
+        // each pad tapped live as the screen sends it (36 + pad, a keyboard's C1 up, as MIDI maps it), recording: the
+        // pad's own voice sounds, and the hit is written as that pad
+        rig.studio.setSong(song(pattern("")));
+        rig.studio.setTransport(0, 1, 0, 100);
+        rig.studio.command({ Command::Stop });
+        rig.studio.command({ Command::AllOff });
+        rig.run(4);
+        rig.studio.command({ Command::Play });
+        for (int b = 0; b < 2; ++b) rig.e().process(rig.L.data(), rig.R.data(), nullptr, BLOCK);
+        bool sound = true, rec = true;
+        std::string got;
+        for (int k = 0; k < 8; ++k) {
+            std::vector<NoteLogEntry> log;
+            log.reserve(16);
+            rig.e().noteLog = &log;
+            const Status was = rig.e().status();
+            Command on; on.type = Command::LiveNoteOn; on.a = 0; on.b = 36 + k; on.c = 110;
+            rig.studio.command(on);
+            for (int b = 0; b < 3; ++b) rig.e().process(rig.L.data(), rig.R.data(), nullptr, BLOCK);
+            rig.e().noteLog = nullptr;
+            const Status st = rig.e().status();
+            int loud = 0;
+            for (int v = 1; v < numVoices; ++v) if (st.activity[0][v] - was.activity[0][v] > st.activity[0][loud] - was.activity[0][loud]) loud = v; // (the voice that rose)
+            Command off; off.type = Command::LiveNoteOff; off.a = 0; off.b = 36 + k;
+            rig.studio.command(off);
+            for (int b = 0; b < 40; ++b) rig.e().process(rig.L.data(), rig.R.data(), nullptr, BLOCK); // (a few steps: its length recorded)
+            RecordEvent e;
+            int recOn = -1, recOff = -1;
+            while (rig.e().popRecord(e)) (e.on ? recOn : recOff) = e.n;
+            sound = sound && log.size() == 1 && log[0].n == k && loud == k;
+            rec = rec && recOn == k && recOff == k;
+            got += " " + std::to_string(k) + "->" + (log.empty() ? std::string("-") : std::to_string(log[0].n)) + "/v" + std::to_string(loud) + "/r" + std::to_string(recOn);
+        }
+        rig.studio.command({ Command::Stop });
+        rig.studio.setTransport(0, 0, 0, 100);
+        rig.run(4);
+        std::printf("     pads tapped (pad -> played/voice/recorded):%s\n", got.c_str());
+        check(sound, "each pad tapped live (36 + pad) sounds its own pad's voice");
+        check(rec, "and is recorded as that pad");
+        // a keyboard's MIDI note plays the same pad (C1 = 36 the first, the next octave round again)
+        std::vector<NoteLogEntry> log;
+        log.reserve(16);
+        rig.e().noteLog = &log;
+        for (int n : { 36, 38, 43, 44, 48 }) {
+            MidiEvent m; m.status = 0x90; m.d1 = uint8_t(n); m.d2 = 100; m.offset = 0; // (channel 1: the track on it)
+            rig.e().process(rig.L.data(), rig.R.data(), nullptr, BLOCK, &m, 1);
+        }
+        rig.e().noteLog = nullptr;
+        std::vector<int> pads;
+        for (const auto& x : log) pads.push_back(x.n);
+        check(pads == std::vector<int>({ 0, 2, 7, 0, 4 }), "a MIDI keyboard's 36, 38, 43, 44, 48: pads 1, 3, 8, 1, 5 (the same mapping)");
     }
     // ---------------------------------------------------------------- live: heard at once (a ringing pad is cut)
     {

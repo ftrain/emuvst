@@ -8,14 +8,21 @@
 
 namespace s88 {
 
+int Engine::screenNote(int t, int n) const {
+    if (cur == nullptr || t < 0 || t >= cur->song.nTracks) return n;
+    return cur->song.tracks[size_t(t)].mode == MODE_DRUMS ? rtmod(n - 36, 8) : n;
+}
+
 void Engine::runCommand(const Command& c) {
     switch (c.type) {
     case Command::Play: play(); break;
     case Command::Stop: stop(); break;
     case Command::NoteOn: noteOn(c.a, c.b, c.c); break;
     case Command::NoteOff: noteOff(c.a, c.b); break;
-    case Command::LiveNoteOn: liveNoteOn(c.a, c.b, c.c); break;
-    case Command::LiveNoteOff: liveNoteOff(c.a, c.b); break;
+    // a note played on the screen (its pads, its keys) as a keyboard's MIDI note: on a drum track the pads start at C1
+    // (36), as handleMidi maps them, so a pad's note is 36 + pad (and records pad)
+    case Command::LiveNoteOn: liveNoteOn(c.a, screenNote(c.a, c.b), c.c); break;
+    case Command::LiveNoteOff: liveNoteOff(c.a, screenNote(c.a, c.b)); break;
     case Command::Queue: queuePattern(c.a, c.b); break;
     case Command::SetCur:
         if (c.a >= 0 && c.a < numTracks) { trk[size_t(c.a)].cur = c.b; trk[size_t(c.a)].queued = -1; trk[size_t(c.a)].barDirty = true; }

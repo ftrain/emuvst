@@ -230,6 +230,7 @@ private:
     double clock16() const { return playing ? pos16 : free16; }
     void swapIn();
     void runCommand(const Command& c);
+    int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
     // glideFrom: the pitch to glide from (semitones), or < 0 for none
     void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);

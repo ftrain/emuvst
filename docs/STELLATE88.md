@@ -2042,6 +2042,13 @@ gone). The pads that play still choke each other as ever.
 **SMART MIX** (SmartMix.cpp) leaves the muted pads out of its estimate (live, the scene's, a lane's), and they do not
 cut another pad's tail either: a kit with its kick muted estimates the same as the kit with no kick written.
 
+**One mapping for a pad's note** (fixed on branch s88-padfix). A pattern stores a drum hit as its pad, 0..7, and the
+sequencer plays it as that. Played live, a pad's note is a keyboard's: C1 (36) is pad 1, up to G1 (43) pad 8, then round
+again, as a MIDI keyboard or a hardware pad (GM's 36 kick) plays them (`handleMidi`). The screen's notes (NOTES's and
+SOUND's pads, LO-RES's, the on-screen keys) go to the engine the same way (`Engine::screenNote` on LiveNoteOn/Off), so a
+tap on pad 1 sounds pad 1 and records pad 1; before, the screen's 36 + pad was taken mod 8 and pad 1 sounded and
+recorded pad 5. Sequenced notes and songs are untouched (s88golden unchanged).
+
 Songs without pad mutes read and play exactly as before (the keys are optional; `s88golden` unchanged).
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
