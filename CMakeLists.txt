@@ -276,6 +276,17 @@ add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 add_executable(s88smartcal tools/smartmix_cal.cpp)
 target_link_libraries(s88smartcal PRIVATE s88_engine)
 
+# The genre evaluation (section 24): BAND's songs for every genre rendered and measured against tools/genre_targets.json:
+# node tools/genre_eval_corpus.js DIR; build/s88genreeval DIR; node tools/genre_eval.js DIR (or: cmake --build build --target genreeval)
+add_executable(s88genreeval tools/genre_eval.cpp)
+target_link_libraries(s88genreeval PRIVATE s88_engine)
+set(S88_GENREEVAL_DIR "${CMAKE_BINARY_DIR}/genreeval" CACHE PATH "Where the genre evaluation renders")
+add_custom_target(genreeval
+  COMMAND node ${CMAKE_SOURCE_DIR}/tools/genre_eval_corpus.js ${S88_GENREEVAL_DIR}
+  COMMAND $<TARGET_FILE:s88genreeval> ${S88_GENREEVAL_DIR} ${CMAKE_SOURCE_DIR}/ui
+  COMMAND node ${CMAKE_SOURCE_DIR}/tools/genre_eval.js ${S88_GENREEVAL_DIR}
+  DEPENDS s88genreeval WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM)
+
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)
 target_link_libraries(s88pitch PRIVATE s88_engine)

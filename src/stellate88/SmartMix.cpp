@@ -622,6 +622,22 @@ double masterAt(const SongEst& e, double gainDb, const Calib& c) {
     return gated(lim, 0) + mg + c.master;
 }
 
+// a reverb's energy against a mid-size hall's, dB: its impulse response's energy by type and its first parameter (SIZE,
+// DECAY or GATE TIME), measured offline through the DSP (build/s88genreeval --fxgrid, docs/STELLATE88.md 24). A ROOM gives
+// back 5 dB less than a HALL; a GATED room 6 dB more: SMART MIX's space had them alike and missed by as much
+double reverbEnergyDb(const FxSlot& x) {
+    static const float HALL[11] = { -19.4f, -17.1f, -16.1f, -15.2f, -14.6f, -14.2f, -14.0f, -13.4f, -13.4f, -13.0f, -12.7f };
+    static const float PLATE[11] = { -20.8f, -17.5f, -15.6f, -14.3f, -13.4f, -12.6f, -12.0f, -11.5f, -11.0f, -10.6f, -10.2f };
+    static const float ROOM[11] = { -18.7f, -18.1f, -17.6f, -18.3f, -17.9f, -17.8f, -17.4f, -18.1f, -17.7f, -17.7f, -17.0f };
+    static const float GATED[11] = { -8.2f, -7.2f, -6.7f, -6.4f, -6.3f, -6.2f, -6.2f, -6.1f, -6.1f, -6.1f, -6.1f };
+    static const float SHIMMER[11] = { -18.7f, -16.6f, -15.4f, -14.6f, -13.9f, -13.7f, -13.3f, -12.8f, -12.7f, -12.4f, -12.1f };
+    const float* t = x.type == FX_HALL ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
+    if (!t) return 0;
+    const double p = std::clamp(double(x.p[0]), 0.0, 100.0) / 10;
+    const int i = std::min(9, int(p));
+    return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
+}
+
 Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts) {
     const double target = opts["target"].num(-14), limit = opts["limit"].num(3), headroom = opts["headroom"].num(-3), secs = opts["seconds"].num(0);
     const SongEst e = estimate(s, bank, fitted(), secs);
@@ -764,7 +780,7 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
         std::vector<float> dry(e2.bus.size(), 0.f), wet(e2.bus.size(), 0.f);
         for (int t = 0; t < s.nTracks; ++t) {
             double f = 0;
-            for (int k = 0; k < numFx; ++k) if (reverb(s.fx[size_t(k)].type)) f += std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2);
+            for (int k = 0; k < numFx; ++k) if (reverb(s.fx[size_t(k)].type)) f += std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(reverbEnergyDb(s.fx[size_t(k)]));
             for (size_t b = 0; b < dry.size(); ++b) { dry[b] += e2.tracks[size_t(t)].bins[b]; wet[b] += float(e2.tracks[size_t(t)].bins[b] * f * fromDb10(fitted().fx)); }
         }
         const double now = gated(wet, 0) - gated(dry, 0), want = prof["space"].num(), d = want - now;
