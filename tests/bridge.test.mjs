@@ -37,12 +37,14 @@ const ctx = vm.createContext({ window, fetch: fakeFetch, performance: { now: () 
 for (const f of ['model.js', 'bridge.js']) vm.runInContext(readFileSync(ui(f), 'utf8'), ctx, { filename: f });
 const M = window.S88;
 await M.ready;
-check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v >= 2 && M.song.tracks.length === 11 && M.samples.length > 1, 'bridge on the web backend: ready with the song and the samples');
+check(M.backend === 'web' && M.song.name === 'RIVER' && M.song.v >= 2 && M.song.tracks.length === 8 && M.samples.length > 1, 'bridge on the web backend: ready with the song and the samples');
 M.play();
 pump(400);
-console.log('     ', M.transport.playing, M.meters[16], M.masterMeter, JSON.stringify(M.status.meters));
-check(M.transport.playing && M.meters[16] > 0.01 && Math.abs(M.masterMeter - M.meters[16]) < 1e-6, 'status: playing, the master meter at [16]');
-// tracks
+console.log('     ', M.transport.playing, M.meters[8], M.masterMeter, JSON.stringify(M.status.meters));
+check(M.transport.playing && M.meters[8] > 0.01 && Math.abs(M.masterMeter - M.meters[8]) < 1e-6, 'status: playing, the master meter at [8] (eight tracks)');
+check(typeof M.status.slots === 'number' && M.status.slotsMax === M.BUDGET.pool && M.status.slots <= M.status.slotsMax && Array.isArray(M.status.stolen), 'status: the slots in use, the pool, the notes taken (section 22)');
+// tracks (eight at most: two out first, to add two)
+M.removeTrack(M.song.tracks.length - 1); M.removeTrack(M.song.tracks.length - 1);
 const n0 = M.song.tracks.length;
 const added = M.addTrack({ name: 'NEW' });
 const dup = M.duplicateTrack(2);

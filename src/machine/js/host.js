@@ -263,7 +263,11 @@ g.S88Web = {
   midi: (status, d1, d2) => N.midi(status, d1, d2),
   enableMidi: () => Promise.resolve(true), // CoreMIDI: every source is always in (IO-88)
   native: true,
+  // the machine's start-up log: its devices as they came up (src/machine/Stellate88.cpp), for the start-up screen
+  machineLog: Object.assign(() => JSON.parse(N.machineLog()), { version: () => N.machineLogVersion() }),
 };
+// the start-up screen's mode, when the machine says (a headless run: off, unless --boot)
+if (N.bootMode()) g.S88BootMode = N.bootMode();
 
 // ======================================================================= the machine calls in here
 const mods = m => ({ shiftKey: !!(m & 1), altKey: !!(m & 2), ctrlKey: !!(m & 4), metaKey: !!(m & 8) });

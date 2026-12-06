@@ -10,11 +10,13 @@
 //   4. the genres differ: one song under DUB's, HOUSE's, JAZZ's and POST-ROCK's leans, and BAND's builds of them
 //   5. restraint: no EQ move past 6 dB; a natural genre's moves smaller than a dance genre's; never a DRIVE, a CRUSHER or
 //      a gate added; a part that swings gets a COMPRESSOR where the genre allows, set from its level (and not twice)
-//   6. quick: STAR PATH (14 tracks), the whole call, under 50 ms
+//   6. quick: the demo song with the most tracks, the whole call, under 50 ms
 #include "../src/stellate88/SmartMix.h"
 #include "../src/stellate88/Studio.h"
 #include "Loudness.h"
+#include <algorithm>
 #include <chrono>
+#include <dirent.h>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -52,7 +54,7 @@ Json run(Studio& st, const Json& opts = Json::object()) { bool h = false; Json a
 Json withProfile(const Json& prof) { Json o = Json::object(); o.set("profile", prof); return o; }
 // an op's kind: the track's eq, inserts, level (or a lane), the master
 std::string kindOf(const Json& op) { return op["path"][size_t(0)].str("") == "tracks" ? op["path"][size_t(2)].str("") : op["path"][size_t(0)].str(""); }
-const char* const DEMOS[] = { "acid-jam.json", "band-acid-house.json", "band-afrobeat.json", "band-bossa.json", "band-jazz.json", "chant-beat.json", "choir.json", "euclid.json", "river.json", "star-path.json", "trance-gate.json" };
+std::vector<std::string> DEMOS; // (ui/songs, less index and init)
 const char* const FIXTURES[] = { "dub.json", "acid-house.json", "jazz.json", "post-rock.json", "gregorian.json", "metal.json" };
 // a report's EQ move on a track: the gain (dB) of `what` ("LOW", "MID", "HIGH"), 0 when none
 double moveDb(const Json& tr, const char* what) {
@@ -63,6 +65,7 @@ double moveDb(const Json& tr, const char* what) {
 
 int main() {
     lib = readFile(UI + "/samples.json"); wav = readFile(UI + "/samples.wav"); tj = readFile(UI + "/tables.json"); tw = readFile(UI + "/tables.wav");
+    { DIR* dir = opendir((UI + "/songs").c_str()); for (dirent* en; dir && (en = readdir(dir));) { std::string f = en->d_name; if (f.size() > 5 && f.substr(f.size() - 5) == ".json" && f != "index.json" && f != "init.json") DEMOS.push_back(f); } if (dir) closedir(dir); std::sort(DEMOS.begin(), DEMOS.end()); }
     bool ok = false;
     const Json profiles = Json::parse(readFile(FIX + "/profiles.json"), &ok);
     check(ok && profiles.isObject(), "the genres' profiles (tests/fixtures/smarteq/profiles.json)");
@@ -71,7 +74,7 @@ int main() {
     {
         int bands = 0, in3 = 0, cent = 0, spectra = 0;
         double perBand[smart::NB] = {}, perBandN[smart::NB] = {};
-        for (const char* f : DEMOS) {
+        for (const std::string& f : DEMOS) {
             auto st = fresh();
             st->setSong(readFile(UI + "/songs/" + f));
             Song song = songFromJson(st->song());
@@ -120,7 +123,7 @@ int main() {
         int songs = 0, eqMoves = 0, insMoves = 0, owners12 = 0, ownersN = 0;
         double worstGain = 0;
         std::vector<std::pair<std::string, Json>> cases;
-        for (const char* f : DEMOS) cases.push_back({ std::string(f), Json::object() });
+        for (const std::string& f : DEMOS) cases.push_back({ f, Json::object() });
         for (const char* f : FIXTURES) {
             std::string g = f;
             g = g.substr(0, g.size() - 5);
@@ -250,15 +253,18 @@ int main() {
         check(again == 0, "and not twice");
     }
 
-    // ---- 6. quick
+    // ---- 6. quick: the demo song with the most tracks
     {
+        std::string big;
+        size_t most = 0;
+        for (const auto& f : DEMOS) { const Json sj = Json::parse(readFile(UI + "/songs/" + f), &ok); if (sj["tracks"].size() > most) { most = sj["tracks"].size(); big = f; } }
         auto st = fresh();
-        st->setSong(readFile(UI + "/songs/star-path.json"));
+        st->setSong(readFile(UI + "/songs/" + big));
         run(*st);
         const auto t0 = std::chrono::steady_clock::now();
         const Json r = run(*st);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-        check(ms < 50, "SMART MIX with its EQ and dynamics on STAR PATH (14 tracks): " + std::to_string(ms) + " ms (under 50)");
+        check(ms < 50, "SMART MIX with its EQ and dynamics on " + big + " (" + std::to_string(most) + " tracks): " + std::to_string(ms) + " ms (under 50)");
         const Json r2 = run(*st);
         check(r.dump() == r2.dump(), "deterministic: twice, the same answer");
     }

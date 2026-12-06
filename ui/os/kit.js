@@ -76,7 +76,7 @@ K.overlapCheck = () => {
 // right-click on it opens MODULATE / AUTOMATE (K.destHook.menu), a cyan M marks it when routes move it, and its tooltip
 // lists them (K.destHook.routes). The hook is the screen's (ui/os/views/v-mod.js); the toolkit only asks it.
 K.destHook = null;
-const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
+const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); if (!r.length) return t; const all = t + '. Moved by ' + r.join(', '), few = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return all.length <= 80 && r.length === 1 ? all : few.length <= 80 ? few : t; }; // (a tip stays short and plain: two routes or more, counted)
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
 // the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
 // control drawn in a panel (after it, before the next) stays inside it: a row of buttons that runs past its panel's

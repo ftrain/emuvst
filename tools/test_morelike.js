@@ -71,21 +71,18 @@ for (const [f, song] of songs) {
   if (JSON.stringify(a) !== JSON.stringify(b)) say('not deterministic: ' + f + ' > TECHNO 60% seed 9');
   if (JSON.stringify(a) === JSON.stringify(c)) say('a re-roll (another seed) changed nothing: ' + f + ' > TECHNO 60%');
 }
-// journeys: the sections along the path, monotonically, ending at the target
+// journeys: the sections through the genres in order (the song's, those picked, the target), every one heard
 const journeys = [['GREGORIAN', 'TECHNO', []], ['JAZZ', 'DRUM+BASS', ['DUB']], ['AMBIENT', 'PUNK', ['HOUSE', 'BLUES']]];
 const jout = [];
 for (const [from, to, way] of journeys) {
   const s = band.build(null, { genre: from, seed: 3 });
-  const j = band.moreLike(s, { genre: to, amount: 100, seed: 3, journey: true, waypoints: way });
-  // each section's point is a step further along the path (by length); its genre the one nearest that point
-  const secs = j.band.moreLike.sections, pts = band.journeyPoints(from, way, to, secs.length), G = band.genres();
-  const nearest = q => G.reduce((b, g) => Math.hypot(g.x - q[0], g.y - q[1]) < Math.hypot(b.x - q[0], b.y - q[1]) ? g : b, G[0]).name;
-  const off = secs.filter((x, i) => i > 0 && i < secs.length - 1 && x.genre !== nearest(pts[i]) && !way.includes(x.genre)).length;
-  way.forEach(w => { if (!secs.some(x => x.genre === w)) say('journey ' + from + ' > ' + to + ': the waypoint ' + w + ' is not played'); });
+  const j = band.moreLike(s, { genre: to, amount: 100, seed: 3, journey: true, via: way });
+  const secs = j.band.moreLike.sections, order = [from].concat(way, [to]);
+  way.forEach(w => { if (!secs.some(x => x.genre === w)) say('journey ' + from + ' > ' + to + ': ' + w + ' is not played'); });
   if (secs[0].genre !== from || secs[secs.length - 1].genre !== to) say('journey ' + from + ' > ' + to + ': does not start at the song and end at the target');
-  if (off) say('journey ' + from + ' > ' + to + ': ' + off + ' sections not at the genre nearest their point along the path');
-  { const L = band.journeyPoints(from, way, to, 2001); const at = q => L.reduce((b, p, k) => Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.hypot(L[b][0] - q[0], L[b][1] - q[1]) ? k : b, 0);
-    const idx = pts.map(at); for (let i = 1; i < idx.length; ++i) if (idx[i] < idx[i - 1] && Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 1e-6) say('journey ' + from + ' > ' + to + ': section ' + (i + 1) + ' is before section ' + i + ' along the path'); }
+  const idx = secs.map(x => order.indexOf(x.genre));
+  for (let i = 1; i < idx.length; ++i) if (idx[i] < idx[i - 1] || idx[i] < 0) say('journey ' + from + ' > ' + to + ': section ' + (i + 1) + ' is out of order');
+  if (j.tracks.length > 8) say('journey ' + from + ' > ' + to + ': ' + j.tracks.length + ' tracks');
   if (j.sections.length !== s.sections.length) say('journey ' + from + ' > ' + to + ': the sections changed');
   jout.push(from + ' > ' + (way.length ? way.join(' > ') + ' > ' : '') + to + ': ' + secs.map(x => x.genre).join(' -> '));
 }

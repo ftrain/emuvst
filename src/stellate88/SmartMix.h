@@ -113,6 +113,9 @@ struct SongEst {
 double masterAt(const SongEst& e, double gainDb, const Calib& c = fitted());
 // maxSecs > 0: only the song's first maxSecs (as a measurement of that much would hear it)
 SongEst estimate(const Song& s, const Bank& bank, const Calib& c = fitted(), double maxSecs = 0);
+// the same, a track at a time only where it changed: reuse's track t kept where scale[t] >= 0 (its power times that: a
+// new fader), worked out again where it is < 0 (its EQ, inserts or lanes changed); the master from them all
+SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs, const SongEst* reuse, const std::vector<double>* scale);
 
 // {ops: [...], report: {...}}: the levels and song.mix.gain for the screen to apply as one step (opts: {target LUFS,
 // limit dB of limiting at the 99th percentile, apply: true}). doc: the song's JSON (the ops' paths), s: as parsed

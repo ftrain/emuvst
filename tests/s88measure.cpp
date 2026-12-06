@@ -538,7 +538,7 @@ int main(int argc, char** argv) {
         st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
         st.prepare(SR, 128);
         std::vector<float> L(128), R(128);
-        const char* songs[] = { "river", "acid-jam", "band-acid-house", "band-afrobeat", "band-bossa", "band-jazz", "chant-beat", "choir", "euclid", "star-path", "trance-gate" };
+        const char* songs[] = { "river", "acid-jam", "band-acid-house", "band-afrobeat", "band-bossa", "band-jazz", "chant-beat", "choir", "euclid", "trance-gate" };
         double total = 0;
         for (const char* s : songs) {
             const std::string js = readFile(ui + "/songs/" + s + ".json");

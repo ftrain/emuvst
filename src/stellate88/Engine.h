@@ -87,7 +87,10 @@ struct Status {
     int nTracks = 8;
     float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks]
     float activity[numTracks][numVoices] = {};
-    int pool[numTracks] = {};
+    int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
+    int slots = 0, slotsMax = poolPeriod; // the whole machine's, and the pool
+    uint32_t stolen[numTracks] = {}; // each track's notes taken by the budget, counted (a change: the screen flashes it)
+    int prog[numTracks] = {};  // the program each track plays now
     bool playing = false, rec = false, fill = false, metro = false;
     int mode = 0; // 0 PATTERN, 1 SONG
     double posSteps = 0, bpm = 120;
@@ -146,6 +149,12 @@ public:
 
     // settings (any thread)
     std::atomic<bool> follow { true }, syncToHost { true };
+    std::atomic<int> poolOverride { 0 }; // tests and tools: a pool of this many slots (0: the machine's)
+    // the pool: the song's machine has the EXPANDED card in (song.machine.expanded, section 22) or not
+    int poolSize() const {
+        const int o = poolOverride.load(std::memory_order_relaxed);
+        return o > 0 ? o : cur != nullptr && cur->song.expanded ? poolExpanded : poolPeriod;
+    }
     std::atomic<int> selected { 0 };
 
     // audio thread
@@ -159,7 +168,7 @@ public:
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
     enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2 }; // a pattern note's g and a
-    int noteOn(int t, int note, int vel, int flags = 0);
+    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1); // prog: the track's program (-1: the one it is on)
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
@@ -199,6 +208,7 @@ private:
     void sequenceTo(double p1, double limitNominal);
     void buildTrackBar(int t, long k0);
     void scheduleStep(int t, long k);
+    int progAt(int t, long k) const; // the program track t's step k plays (section 22; -1: the one it is on)
     void sceneArrives();
     void applyLanes(int t, int pat, int local, int pass);
     // Live.cpp
@@ -227,6 +237,7 @@ private:
     void retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide); // a legato note or a slide on a sounding voice
     void release(Voice& v, bool fast);
     void makeRoom(int t, int need, int keep);
+    int slotsInUse(int t, int keep) const; // the pool's slots the sounding voices take (but voice keep of track t)
     float audibility(const Voice& v) const;
     void steal(Voice& v); // rev B: a sounding voice about to be reused fades out from a copy (a ghost) over 4 ms
     const Patch& patchOf(const Voice& v) const;      // the voice's patch (its own moved copy when a route or lane moves a new destination)
@@ -283,6 +294,7 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
+    // pat: a STEP's pattern; an ON's program + 1 (0: the track's)
     struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];

@@ -410,7 +410,8 @@ double patchLoudness(const Patch& P, const Bank& bank, int note, const Calib& c)
     return db10(refPower(voiceOf(P, note, 100, bank, c, true)));
 }
 
-SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs) {
+SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs) { return estimate(s, bank, c, maxSecs, nullptr, nullptr); }
+SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs, const SongEst* reuse, const std::vector<double>* scale) {
     SongEst out;
     const double B = 60 / std::max(20.0, s.bpm); // a beat
     // the song: its sections in order, repeats included, at most 512 bars
@@ -432,6 +433,18 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
     for (int t = 0; t < s.nTracks; ++t) {
         const Track& tr = s.tracks[size_t(t)];
         TrackEst& te = out.tracks[size_t(t)];
+        if (reuse && scale && size_t(t) < scale->size() && (*scale)[size_t(t)] >= 0 && size_t(t) < reuse->tracks.size() && reuse->tracks[size_t(t)].bins.size() == nb) {
+            te = reuse->tracks[size_t(t)]; // (as it was, its power times the new fader's)
+            const double g = (*scale)[size_t(t)];
+            if (g != 1) {
+                for (float& x : te.bins) x = float(x * g);
+                const double d = db10(std::max(1e-30, g));
+                te.activeDb += d; te.meanDb += d; if (te.peakDb > -100) te.peakDb += d;
+                double act = 0;
+                te.activeDb = gated(te.bins, 0, &act); te.activity = act; te.sounds = te.activeDb > -70;
+            }
+            continue;
+        }
         te.role = inferRole(tr);
         te.bins.assign(nb, 0.f);
         if (tr.mute) continue;
@@ -779,7 +792,11 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
         if (on("inserts")) dynPlan(in, pre, ops, perTrack);
         if (on("eq")) eqPlan(in, pre, ops, perTrack, eqNotes);
     }
-    const SongEst e1 = ops.size() ? estimate(pre, bank, fitted(), secs) : SongEst();
+    // (again only the tracks whose inserts changed; a new EQ alone is its gain on the track's spectrum, as estimate has it)
+    std::vector<double> keep(size_t(s.nTracks), 1.0);
+    for (int t = 0; t < s.nTracks; ++t) keep[size_t(t)] = fromDb10(eqLoudDb(pre.tracks[size_t(t)].eq, e0.tracks[size_t(t)].spec.k) - eqLoudDb(s.tracks[size_t(t)].eq, e0.tracks[size_t(t)].spec.k));
+    for (const auto& op : ops.items()) if (op["path"][size_t(0)].str("") == "tracks" && op["path"][size_t(2)].str("") == "inserts") keep[size_t(op["path"][size_t(1)].integer())] = -1;
+    const SongEst e1 = ops.size() ? estimate(pre, bank, fitted(), secs, &e0, &keep) : SongEst();
     return mixLevels(s, doc, bank, opts, ops.size() ? e1 : e0, e0, pre, std::move(ops), perTrack, eqNotes, on("levels"), tgt, perc, prof);
 }
 
@@ -871,7 +888,13 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
         tracks.push(r);
     }
     // the song's trim: the master at the target, within the limiter's cap
-    const SongEst e2 = estimate(after, bank, fitted(), secs);
+    // (the tracks as e has them, each by its new fader; one whose LEVEL lanes moved worked out again)
+    std::vector<double> lvScale(size_t(s.nTracks), 1.0);
+    for (int t = 0; t < s.nTracks; ++t) {
+        const double a = std::max(1e-3, double(pre.tracks[size_t(t)].level)), b = double(after.tracks[size_t(t)].level);
+        lvScale[size_t(t)] = e.tracks[size_t(t)].laned ? -1 : (b / a) * (b / a);
+    }
+    const SongEst e2 = estimate(after, bank, fitted(), secs, &e, &lvScale);
     const double g0 = s.mix.gain;
     double g = g0;
     if (std::fabs(target - e2.masterDb) >= 0.3) // the trim for the target (the limiter's squeeze in it: a few steps)

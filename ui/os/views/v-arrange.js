@@ -23,6 +23,7 @@ const rnd = (r, n) => Math.floor(r() * n);
 const secArgs = (c, r) => c.s.sections.length ? { k: rnd(r, c.s.sections.length) } : null;
 const hasSec = (c, a) => !!c.s.sections[a.k];
 const sceneName = (s, k) => (E.sceneOf(s, k) || {}).name || '?';
+const progName = (s, t, v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((tr.programs || [])[v - 1] || {}).name || 'PROGRAM ' + v : (tr.patch && tr.patch.name) || tr.name || 'ITS OWN SOUND'; };
 
 C.defs('arrange', [
   { id: 'arrange.view', label: 'VIEW', noIcon: 'its label', short: (c, a) => (VIEWS[a.v] || VIEWS[0])[0], icon: (c, a) => (VIEWS[a.v] || VIEWS[0])[1], on: (c, a) => (U.arrange.view | 0) === a.v, tip: (c, a) => (VIEWS[a.v] || VIEWS[0])[2], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.arrange.view = a.v ? 1 : 0; } },
@@ -32,7 +33,7 @@ C.defs('arrange', [
   { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Scroll along the song', gen: (c, r) => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
   { id: 'section.select', label: 'A SECTION', icon: 'scene', when: hasSec, tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost of an earlier section)' : ''); }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
   { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'Add a scene of what the tracks play now, after the chosen section', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
-    run: c => { const cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8) }), id = cap[0].items[0].id, at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1); U.arrange.at = at; return cap.concat(E.addSection(c.s, at, id, 4)); } },
+    run: c => { const at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1), cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8), at, bars: 4 }), id = cap[0].items[0].id; U.arrange.at = at; K.say('Added ' + cap[0].items[0].name); return cap.concat(E.addSection(c.s, at, id, 4)); } },
   { id: 'section.ghost', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Repeat this section as a ghost that changes with it', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
   { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k), tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
   { id: 'section.remove', label: 'REMOVE THE SECTION', icon: 'trash', when: hasSec, tip: 'Remove the section from the song. Its scene stays', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
@@ -60,13 +61,19 @@ C.defs('arrange', [
       const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
       // its name: the scene's (a CHORUS gets a CHORUS) if free, else the next letter
       let name = String(sc.name || '').replace(/[^A-Z0-9 ]/gi, '').trim().toUpperCase().slice(0, 12);
-      if (!name || names.has(name) || /^PART [A-Z]$/.test(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
+      if (!name || names.has(name) || window.S88Names.generic(name)) { name = ''; for (let i = 0; i < 26 * 3 && !name; ++i) { const n = i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(65 + Math.floor(i / 26) - 1) + String.fromCharCode(65 + i % 26); if (!names.has(n)) name = n; } }
       const spb = [8, 16, 32, 12, 24][tr.div | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
       const ops = [O.insert(['tracks', a.t, 'patterns'], pi, M.newPattern(name, len))].concat(E.setCell(c.s, a.k, a.t, pi, !!a.alone), [O.set(['tracks', a.t, 'cur'], pi)]);
       V.selectTrack(a.t); U.roll.tool = 0; U.roll.sel = []; U.roll.lane = -1; U.arrange.at = a.k; V.go('notes');
       K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (it loops)' : ''));
       return ops;
     } },
+  // a program change (section 22): at the section's start the track switches to another of its sounds, and stays
+  { id: 'section.pc', label: (c, a) => a.v < 0 ? 'NO CHANGE' : 'PROGRAM ' + a.v, icon: 'pSound', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && a.v >= -1 && a.v <= (c.s.tracks[a.t].programs || []).length,
+    on: (c, a) => hasSec(c, a) && ((c.s.sections[a.k].pc || [])[a.t] != null ? c.s.sections[a.k].pc[a.t] : -1) === a.v,
+    tip: (c, a) => a.v < 0 ? 'No program change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',
+    gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, v: rnd(r, (c.s.tracks[t].programs || []).length + 2) - 1 }); },
+    run: (c, a) => E.setPc(c.s, a.k, a.t, a.v) },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'Choose the pattern this track plays in this section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
 ]);
 
@@ -193,7 +200,10 @@ function draw(r) {
       // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right
       const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16;
       if (subs) G.icon('sub', vx + vw - 15, ty + 3, 'ink');
-      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6 - (subs ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
+      // a program change here: its number on an amber tab at the cell's start
+      const pc = (x.pc || [])[ti] != null ? x.pc[ti] : -1, pcw = pc >= 0 && vw > 30 ? 16 : 0;
+      if (pcw) { G.fill(vx + 1, ty + 3, pcw - 2, 10, 'amber'); K.label('song.pc' + ti + '.' + k, vx + 1, ty + 8, pcw - 2, 'P' + pc, 'ink', 'small', 'center'); }
+      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3 + pcw, ty + 8, vw - 6 - pcw - (subs ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
     });
   });
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
@@ -217,13 +227,14 @@ function draw(r) {
         tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords'), items: () => V.followItems(ti) }); }
   });
   // a click on a cell: the patterns of that track, to play in that section (option: for this section alone)
-  K.region(gx, y, gw, gridH, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'arrange.scroll'],
+  K.region(gx, y, gw, gridH, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'section.pc', 'arrange.scroll'],
     tip: 'Choose the pattern a track plays in a section. Option-click: this section only',
     click: (mx, my) => {
       const k = secAt(mx), ti = rowAt(my); if (k < 0) return;
-      const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })));
+      const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })))
+        .concat((tr.programs || []).length ? [{ sep: true, label: 'PROGRAM CHANGE' }].concat([-1].concat(Array.from({ length: tr.programs.length + 1 }, (_, v) => v)).map(v => ({ cmd: 'section.pc', args: { k, t: ti, v }, label: v < 0 ? 'NO CHANGE' : v + ' ' + progName(s, ti, v) }))) : []);
       C.exec('section.select', { k }); V.selectTrack(ti);
-      C.exec('menu.cell', { open: () => K.openMenu('song.cellmenu', mx, my + 4, 140, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => C.exec(items[i].cmd, items[i].args), 1, 'cell.set') });
+      C.exec('menu.cell', { open: () => K.openMenu('song.cellmenu', mx, my + 4, 140, items.map(it => it.sep ? it : Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => items[i].cmd && C.exec(items[i].cmd, items[i].args), 1, 'cell.set') });
     },
     wheel: (d, sh) => { if (K.mouse.meta) return C.exec('arrange.zoom', { d }); vwheel(d, sh); }, hwheel });
   void zwheel;
