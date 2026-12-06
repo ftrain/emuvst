@@ -46,11 +46,6 @@ struct SongResult { std::string name; double lufs, stMax, peakDb, tpDb, kickBass
 SongResult measureSong(Studio& st, const std::string& path, double maxSecs) {
     bool ok = false;
     Json song = Json::parse(readFile(path), &ok);
-    if (const char* a = std::getenv("S88_ARBITER")) { // the arbiter at another amount (0: off), for its share of the change
-        Json* mx = song.find("mix");
-        if (mx == nullptr || !mx->isObject()) mx = &song.set("mix", Json::object());
-        mx->set("arbiter", Json(std::atof(a)));
-    }
     SongResult r {};
     r.name = song["name"].str("?");
     st.setSong(song);
@@ -81,9 +76,9 @@ SongResult measureSong(Studio& st, const std::string& path, double maxSecs) {
 #ifdef S88_MIX_STATUS // the engine's own view (MXA-88 engines only)
     {
         const MixStatus& m = e.status().mix;
-        std::printf("    [%s] engine: LUFS-I %.1f S %.1f M %.1f, dBTP %.1f, limiter %.1f dB, glue %.1f/%.1f/%.1f dB, tape %.1f dB; dips:",
+        std::printf("    [%s] engine: LUFS-I %.1f S %.1f M %.1f, dBTP %.1f, limiter %.1f dB, glue %.1f/%.1f/%.1f dB, tape %.1f dB; trims:",
                     r.name.c_str(), m.lufsI, m.lufsS, m.lufsM, m.truePeak, m.limiterGr, m.glueGr[0], m.glueGr[1], m.glueGr[2], m.tapeDb);
-        for (int t = 0; t < nt; ++t) std::printf(" %s %.1f/%+.1f", ROLE_NAMES[m.role[t]], m.gr[t], m.comp[t]);
+        for (int t = 0; t < nt; ++t) std::printf(" %s %+.1f", ROLE_NAMES[m.role[t]], m.comp[t]);
         std::printf("\n");
     }
 #endif

@@ -41,7 +41,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
 LO.FEATURES = Object.assign(LO.FEATURES || {}, {
   arrange: { 'the timeline': 'arrange', 'the playhead': 'arrange', 'the chord lane': 'chords', 'the meters': 'play' },
   notes: { 'the piano roll': 'notes', 'the drum grid': 'notes', 'the playhead': 'notes', 'the lanes': 'notes', 'the mangles': 'notes' },
-  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix' },
+  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix', "SMART MIX's report": 'mix' },
 });
 
 // ======================================================================= the routes

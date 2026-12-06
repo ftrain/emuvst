@@ -46,8 +46,9 @@ song = {
   seed: 1,                                   // the mangles' dice (a bake is what playback plays)
   tables: [{ name: 'USER 1', dims: [nx, ny, nz], frames: ['<base64 of 256 int8>', ...] }],  // drawn wavetable sets (up to 64 frames; dims optional, section 10)
   band: { ... },                             // optional: the Stellate composer's source (section 8)
-  mix: { arbiter: 50, gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20,
-         limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional
+  mix: { gain: 0, monoBass: 1, monoHz: 120, comp: 1, glue: 30, tape: 20,
+         limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
+  machine: { expanded: 0, dac: 'PERIOD' },   // the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) | CLEAN (section 20)
   remix: { mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1,
            slice: 'SHRINK', curve: 'EXP' }                           // the REMIX button (section 12)
 }
@@ -64,7 +65,7 @@ track = {
   inserts: [ { type, p: [4 numbers 0..100], steps: 0xFFFF, mix: 100, mode: 0, on: 1 } ],  // 0 to 3, in series (section 3); a list param stores its index; FILTER's mode LOW BAND HIGH
                                                                                // an older song's single `insert` loads as [insert] (none if OFF)
   decay: 50,                                                                   // the DECAY macro (perform)
-  role: 'AUTO', arbiter: 1,                     // MXA-88: AUTO DRUMS BASS LEAD VOICE PAD KEYS OTHER; 0 leaves the track alone
+  role: 'AUTO',                                 // MXA-88: AUTO DRUMS BASS LEAD VOICE PAD KEYS OTHER (an old `arbiter` is ignored)
   mangles: [ { type: 'EUCLID', on: 1, p: {...} }, ... ],                     // section 4
   programs: [ { name, patch } ]                 // other sounds a section's program change switches to (section 22); a drum track's { name, kit, patch }
 }
@@ -91,7 +92,8 @@ New or changed fields over version 1, defaults in brackets:
   9 `THREE TO ONE` (A, B, C into D), 10 `CHAIN AND CARRIER` (A>B>C heard, D heard).
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
-- `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K (the DAC's sample rate, a choice of grit) [0].
+- `bits` 8..16 [16], `rate` 0 FULL | 1 32K | 2 22K | 3 11K [0], `law` 0 LINEAR | 1 COMPAND [0]: the voice's word, its
+  width, its own clock (a hold at that rate, a choice of grit) and its companding (mu-law, 255); section 20.
 - `filter` 0 OFF | 1 LOW 12 | 2 LOW 24 | 3 BAND | 4 HIGH | 5 NOTCH | 6 ACID 24 [1] (section 12: ACID 24 is the nonlinear ladder).
 - `slop` 0..100 [15]: how far the voice cards' tolerances go (section 12); 0 is an exact digital chip.
 - `gain` dB -24..24 [0]: the preset's loudness trim, set by the leveller (section 12), applied per track by the
@@ -688,6 +690,7 @@ presence band a little), mono below about 120 Hz, gain compensation for drive an
 levelled to a common loudness; a master section with gentle multiband glue, tape-style bus saturation, an
 oversampled true-peak limiter and a loudness meter; dithered, noise-shaped DAC output at low bit depths. Every
 arbiter move is on by default at a gentle setting, can be turned off per track, and is shown on the MIX page.
+(Round 12 cut the arbiter's ducking, ROOM: section 20.)
 
 **Proof:** a measurement suite (aliasing, THD, CPU per voice, LUFS, voice-to-voice spread, before and after) and
 golden renders: every preset and demo song rendered and hashed, so no change to the sound is ever silent.
@@ -777,7 +780,10 @@ MONO and drum voices, and the mix (MXA-88, the reverbs).
 
 ### What was built: MXA-88, DSP-88 rev B, the master, REMIX (branch s88-mxa88)
 
-**MXA-88, the arbiter** (`src/stellate88/Mix.h/.cpp`). Every track, after its insert and before its strip, is
+**MXA-88, the arbiter** (`src/stellate88/Mix.h/.cpp`). *Round 12 cut the ducking below (ROOM: the kick under the
+bass, the voice over the pads) and the per-track switch; what is left is the trim (`TrackTrim`: the preset's gain and
+the compensation) and the five-band analysis the MIX page draws. Section 20.3 says why and what the demo songs do
+instead.* Every track, after its insert and before its strip, is
 analysed in five bands (SUB < 120 Hz, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR > 6k) at half rate, eight SIMD
 lanes, and dipped in 32-sample pieces (zero latency: a piece's analysis sets its own gain).
 - Roles: `track.role` AUTO (default) is inferred at load: DRUMS mode is DRUMS; a VOICE operator is VOICE; a name
@@ -828,7 +834,7 @@ the kick or breathes with the singer), and its compensation (`comp`, dB). On the
 short-term and integrated (big numbers; the integrated resets on PLAY), true peak (red above -1), the limiter's
 reduction, the glue's three bands, the tape's saturation. Controls: `song.mix` (ARBITER amount, MONO BASS and its
 frequency, GLUE, TAPE, LIMITER and CEILING, the DAC's BITS and DITHER, the song's GAIN) and per track ROLE and
-ARBITER on/off.
+ARBITER on/off. (Round 12: ARBITER, the gain-reduction readout and the per-track switch are gone; section 20.3.)
 
 **REMIX** (`Remix.h/.cpp`), the master STUTTER grown up. Paul: *"Stutter should have tons more options. It should
 run for a certain settable length like 1/4 a measure up to 8 measures, and it should either do a classic stutter,
@@ -1346,9 +1352,12 @@ by, the remix tools are there too."*
 - `track.eq = {on, low, lowF, mid, midF, midQ, high, highF}`, every value 0..127 like the perform controls. Gains: 64 is
   0 dB, 0 is -15 dB, 127 is +15 dB. LOW is a shelf (lowF 20..500 Hz, log), MID a bell (midF 200 Hz..8 kHz, log; midQ
   0.3..6), HIGH a shelf (highF 1.5..16 kHz, log). Defaults: on, gains 64, lowF 100 Hz, midF 1 kHz, midQ 1, highF 8 kHz.
+  LOW CUT (`cut`, 17.3): a 12 dB/octave Butterworth high-pass before the shelves, 0 off, else on the LOW shelf's scale
+  (20..500 Hz); missing is off, so every song before it sounds as it did. On the strip (HI-RES's LC, LO-RES's LOW CUT) as
+  a bar; not a lane.
   Missing `eq` means flat; flat is bit-transparent (bypassed), so the golden renders don't move.
 - ZDF/TPT biquads (Simper's SVF-based shelves and bell), per sample smoothed like the other ramps, after the inserts and
-  before level/pan and the arbiter's analysis.
+  before level/pan and the trim's analysis.
 - Lanes: `EQ LOW`, `EQ MID`, `EQ MID FREQ`, `EQ HIGH` join M.LANES (perform: 'EQLO','EQMID','EQMIDF','EQHI'), so EQ is
   performable, recordable (ONCE/LOOP/PING-PONG) and automatable like CUTOFF. LEVEL, PAN, SEND A/B/C already are.
 
@@ -1356,7 +1365,7 @@ by, the remix tools are there too."*
 
 Every strip control is a perform bar-slider (the PERFORM cell: a horizontal bar 0..127 in the track's colour, drag,
 wheel, double-click resets, right-click CLEAR THIS LANE, red L when a lane exists). The strip: LEVEL, PAN, SEND A/B/C,
-EQ LOW/MID/MID FREQ/HIGH (and EQ on/off, ROLE, ARBITER, inserts as today). Moving one obeys the same RECORD and
+EQ LOW/MID/MID FREQ/HIGH (and EQ on/off, ROLE, inserts as today; ARBITER went in round 12). Moving one obeys the same RECORD and
 ONCE/LOOP/PING-PONG choice as PERFORM (one shared record state), so mixes are automated exactly the way performances
 are recorded: into the playing pattern's lanes. Knobs are retired from MIX (and from the screen wherever a bar-slider
 fits; the master section may keep vertical faders).
@@ -1450,9 +1459,15 @@ What the band decides, per genre and member:
   CHOPPER on breakbeat drums.
 - **Filter and envelopes.** The genre's `tone` steps close the patch's filter (8 a step); a drift/ambient genre's keys
   and pads come in slowly (attack at least 300 ms) and ring (release at least 1.5 s); a choir's release at least 700 ms.
-- **EQ** (14.1, the web desk's channel strips): a bass +1.5 dB at 100 Hz and -1.5 dB high; pads and drones -5 dB below
-  120 Hz, comping keys -3; a lead -2 dB low and +3 dB of presence at 3 kHz; a solo singer +2.5 dB at 2.6 kHz; a heavily
-  driven guitar scooped -4 dB at 640 Hz; a dark genre (dub, trip hop, lo-fi) -2 dB high on keys and lead.
+- **EQ** (14.1): each strip starts from the genre's lean (16.1's `eq`, B.eqProfile): the owners of the low end
+  (the kick, the bass) their weight on the low shelf, the keys and pads their low end cleared under 150 Hz, the lead's
+  and the voice's presence on the bell, air or darkness on the high shelf by role, a heavily driven guitar scooped -4
+  dB at 640 Hz. SMART MIX then works from each track's notes and sound (17.3). (It was one EQ a role in every genre:
+  every bass +1.5 dB at 100 Hz and -1.5 dB high, every keys -3 dB under 120 Hz.)
+- **Dynamics** (16.1's `dyn`, B.dynTrack): the drums' parallel COMPRESSOR (its MIX) where the genre wants weight and
+  TRANSIENT where it wants attack (a full profile's own drums, else the eq-only profile's); a COMPRESSOR on the bass,
+  the voice, the lead where the genre says; pads and keys nothing; two inserts at most a member besides a kit's colour.
+  CRUSHER, the gates and the chopper stay the character genres' (the colour rows, trance and acid, breakbeat).
 - **Modulation** (routes by name, section 15): the colour's VIB (5.5 Hz, 8 to 16 cents, arriving after 350 ms), TREM
   (the voice's volume, synced, usually 1/8), WOB (the cutoff, synced 4 BARS .. 1/4); winds (sax, flute, trumpet,
   clarinet, oboe ...) a late vibrato of their own; a drifting genre's pads a slow free LFO on the cutoff and on the
@@ -1462,7 +1477,9 @@ What the band decides, per genre and member:
 - **Singers.** Vibrato by mouth (soul, gospel, jazz: a crooner's 60; pop 35; chant 0) and breath (a solo singer 12, a
   choir 22).
 - **Master** (song.mix): glue from the genre's glue (2 ambient .. 6 rock: 28 .. 64), tape by family (soul, boom bap,
-  lo-fi, dub worn 45-60, jazz warm 25, dance 20), the arbiter harder for dance (60) and lighter for ambient (35).
+  lo-fi, dub worn 45-60, jazz warm 25, dance 20). (The arbiter's amount went in round 12; a dance bass now leaves the
+  sub under 70 Hz to the kick with its strip EQ, -3 dB, section 20.3: now the HOUSE and 80S POP profiles' eq lean,
+  `low.bass` -3 at 70 Hz, the one rule for a bass's low end with SMART MIX's under-60 owner, 17.3.)
 
 Deterministic: the rules read only the genre and the member (no dice). tools/test_band.js checks every built song.
 
@@ -1478,7 +1495,7 @@ the genre's name or family; none: the producer's rules alone). Each profile:
            parallel, punch, tape,                       // COMPRESSOR's parallel mix, TRANSIENT's attack, tape (crusher)
            width, toms, cymbals },                      // the kit's spread (x), the toms' and cymbals' prominence (dB)
   space: { reverb: { type, p, ret }, delay: { type, div, p, ret } | null, wet: { bass, keys, pad, lead, voice } },
-  master: { glue, tape, arbiter } }
+  master: { glue, tape } }
 ```
 
 Profiles: POST-ROCK (huge drums in a hall, guitars and drums up front, the voice in: ours), SHOEGAZE (a wall of
@@ -1492,6 +1509,24 @@ shoegaze wall rather than an upright and strings.
 The drums' COMPRESSOR (parallel, its mix the profile's `parallel`) and TRANSIENT (`punch`) are used by name when the
 engine has them (model.js M.INSERT_TYPES); without them a light DRIVE (a quarter of the parallel amount, at 60% of its
 mix) stands in for the glue, and there is no punch.
+
+Each profile also has its EQ lean and its dynamics (17.3), and six profiles have only those (`eqOnly`: B.mixProfile
+passes them by, B.eqProfile finds them, B.smartProfile hands both to SMART MIX):
+
+```
+eq:  { lowOwner: 'kick'|'bass' (who has the bottom under 60 Hz), low: {drums, bass} dB at lowHz: {drums, bass} Hz,
+       air: {drums, bass, keys, pad, lead, voice} dB (the high shelf, 8 kHz; the voice's and the drums' 10 kHz, airHz),
+       presence: {lead, voice} dB (the bell at 2.5 kHz, the voice's 3 kHz), clear: {keys, pad} dB at most under 150 Hz,
+       scale: how far SMART MIX's own moves go (1) }
+dyn: { comp: {bass, voice, lead}: BUILD puts a COMPRESSOR there, add: {...}: SMART MIX may add one where a part swings,
+       squeeze: {role: x} more or less of it, ring: {drums: n} TRANSIENT's sustain, drums: {parallel, punch} (eq-only) }
+```
+
+POST-ROCK: the kick owns the bottom, the drums +2.5 dB at 70 Hz and +2 dB of air (huge). DUB (eq-only): the bass owns
+it, +3 dB at 80 Hz, everything else darker (-2 to -3 dB high), the drums dry and unsquashed. HOUSE (eq-only, the dance
+genres): the kick owns it with a parallel COMPRESSOR and TRANSIENT, the hats bright (+3 dB at 10 kHz). JAZZ: natural,
+SMART MIX at half strength, nothing added but a singer's gentle compressor. CHANT (eq-only): the voices with air (+3 dB at
+10 kHz), gently compressed. ROCK, SOUL and DEFAULT (eq-only) the rest; 80S POP, HIP-HOP, SHOEGAZE, AMBIENT their own.
 
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
@@ -1606,6 +1641,99 @@ and instant (no rendering when it runs). It is calibrated offline against a corp
   (tests/fixtures) is levelled by the leveller's rule on its rendered loudness, then given to SMART MIX. It moves no
   fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
   DRUM at 3.0.
+
+### 17.3 SMART MIX's EQ and inserts (2026-12-06, branch s88-smarteq)
+
+Paul: *"The demo song -- all the EQs are the same. The smart mix function does nothing with the EQ."* Then: *"none of
+the tracks seem to have meaningful inserts"*. SMART MIX now sets the strip EQ and the dynamics inserts too, from the
+same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two change apart). Still never a render.
+
+- **The spectrum.** Each track's power in nine octave bands (32 Hz .. 16 kHz, edges a quarter tone between B and C so
+  no note's fundamental sits on one), and the same K-weighted, from its notes as the sections play them (each note's
+  energy, as the loudness has it) and its sound: each carrier's harmonics by kind (a saw's n^-2, a pulse by its width, a
+  triangle's odd n^-4, FM by its index, PD and a TABLE frame by the DFT of their own cycle, PLUCK by its damping, VOICE
+  through the formants of its voice type with its singers' intervals, a drum model's parts: a kick's body and click, a
+  snare's heads and noise, the hats' metal), a SAMPLE by its own spectrum in third octaves (`Sample::spec3`, worked out
+  once when the library loads, from its loudest 400 ms) moved with the pitch it plays at; the voice filter's own curve
+  (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
+  harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
+  kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
+- **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
+  30 dB of the render's loudest, each floored 40 dB under it):
+
+| bands within 3 dB of the renders | model alone | fitted |
+|---|---|---|
+| the corpus's 1271 tracks | 42.7% (rms 8.9 dB; 31.25 Hz edges, a Hann FFT) | 74.4% (rms 5.1) |
+| the half of the corpus not fitted on (606 tracks) | | 74.6% (rms 5.1); centroid within a third of an octave: 79% |
+| by band, that half: 32 Hz / 63 / 125 / 250 / 500 / 1K / 2K / 4K / 8K | | 70 / 77 / 77 / 82 / 85 / 75 / 66 / 62 / 56% (rms 6.7 / 4.6 / 3.9 / 3.5 / 3.0 / 3.9 / 6.0 / 7.7 / 8.9 dB) |
+| SAMPLE (446 tracks) | 47% (its RMS frequency as a slope) | 80% (its own third octaves) |
+| a sampled kit (219) | 45% | 81% |
+| VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
+| OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
+| the demo songs, 30 s each (s88smarteq, after the budget) | | 63% (264 bands) |
+| a fresh corpus after the budget's merge (its trimmed library; not fitted on at all: 1246 tracks) | | 72.6% (rms 5.2); centroid 77%; by band 68 / 73 / 77 / 84 / 79 / 72 / 65 / 61 / 53% |
+| refitted after the DAC's merge (a fresh corpus, 1246 tracks; the half not fitted on, 595) | | 72.5% (rms 5.1); not fitted on 72.7%; centroid 77%; by band 65 / 74 / 77 / 82 / 80 / 70 / 66 / 62 / 55% |
+
+  The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
+  window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
+  (every C sat 3 Hz over 62.5 Hz). Weakest: PLUCK, FM, a SINE's lone partial at a band's edge, and the 32 Hz band
+  (the notes' edges put more there than the model's floor).
+- **The low end.** One or two parts own it: the kick (the kit with the most under 125 Hz) and the bass (none of them:
+  the part that goes lowest). Which has the bottom under 60 Hz is the genre's (`lowOwner`) or the louder there; the
+  other, where it reaches as low, gets -2..-4 dB on the low shelf at 60 Hz. Every other part gets a LOW CUT half an
+  octave under its lowest note (its lowest partial that counts; not under 50 Hz, where it takes nothing), and where it
+  still has low end beside the owners' (within 14 dB, while they play) -1.5..-5 dB on the low shelf at 150 Hz.
+- **Crowding.** A lesser part (keys, a pad, another) that plays with the lead or the voice and sits within 6 dB of it
+  in one of its loud bands (500 Hz .. 8 kHz), at their roles' places, is dipped on the bell there (an octave wide,
+  1.5..3 dB, less as they play together less).
+- **Presence and air.** The lead's and the voice's bell (2.5, 3 kHz) and every role's high shelf by the genre's lean,
+  less where the track is already bright against its role's median (SmartEqFit.h) and more where it is dull; nothing
+  where it has nothing up there.
+- **The build-up.** The mix's sum (each track at its place, as much as it plays, with the moves above) against the
+  corpus's median mix at 125-500 Hz: over by 1.5 dB, the one or two parts that make most of it (not the owners, the
+  voice, the drums) dipped there.
+- **Restraint and respect.** No band past 6 dB; under 1 dB is no move. A band already doing as much the same way is
+  left; one set the other way is kept and reported (`kept`). Every wish is worked out from the song as it came (the
+  spectra before the EQ, the places), so a second run asks for what the first made: it changes nothing.
+- **Loudness.** The EQ's change on each track is its gain on the track's K-weighted spectrum (it was a quarter of the
+  three gains), and SMART MIX estimates the song again with its EQ and inserts before it sets the levels.
+- **The dynamics.** A COMPRESSOR that is there: its threshold where it takes a role's few dB (drums and bass 4, voice
+  and lead 3, keys 2.5, pad 1.5, parallel 9; more for a part that swings) off the loud beats it hears (the 90th
+  percentile, its detector's half peak, half mean square), its ratio by role (parallel 8:1), its attack by role and the
+  notes' own attack (a kit's hits through), its release from the notes' spacing. TRANSIENT: its attack from the genre's
+  punch, its sustain shorter on a busy kit and longer where the genre wants ring (post-rock), its speed with the tempo.
+  A COMPRESSOR added where a part swings (its level 9..12 dB by role, or its velocities 45 apart) and the genre allows
+  (`dyn.add`; none given: the bass, the voice, the lead). Never a DRIVE, a CRUSHER, a gate.
+- **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
+  `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
+  reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
+- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
+  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
+  estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
+  track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
+  are kept between them. STAR PATH (14 tracks, before the budget took it out) was 26 ms with three full estimates.
+- **Loudness, recalibrated:** BUILD now puts COMPRESSORs on basses and voices, and the model had them 3.6 LU too loud
+  (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
+  (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
+  producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
+  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%. A fresh corpus after the budget's
+  merge (its trimmed library, not fitted on): 92.0% of 1246 tracks (rms 1.18), the masters 96.1%. Refitted after the DAC's merge (the
+  converter, ROOM gone, pad mutes; `s88smartcal --write`, `--write-eq`, `--write` on a fresh corpus): 95.3% of 1246
+  tracks within 2 LU (rms 1.09; 95.0% on the half not fitted on), the masters 97.9% (rms 0.86).
+  `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
+- **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
+  its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
+  (choir.json: 5 dB over the median mix) is reported and not dipped.
+- **The demos** (by hand, not committed: s88-budget re-authors them; the eight-track demos after its merge): RIVER:
+  its DRUMS' COMPRESSOR and TRANSIENT, the BASS's, SINGER's and CHOIR's compressors set from their levels (4 dB off the
+  drums and the bass at 4:1, 3 off the voices at 2:1, releases from the notes' spacing); KEYS, PAD, TEXTURE, LEAD,
+  SINGER, CHOIR a LOW CUT under their lowest notes; TEXTURE dipped under the LEAD, the LEAD under the SINGER; the
+  voices' presence and air; PAD's own +1.4 dB of air kept. ACID JAM: the kick owns under 60 Hz with the 808 SUB; the
+  303 and the SCREAM cleared under 150 Hz for the SUB; the STAB dipped under the SCREAM. EUCLID: the KICK track (not the
+  WORLD kit) owns the bottom with BASS 3/8, the bass -2.5 dB under 60 Hz, the other kits cleared under 150 Hz. CHOIR:
+  the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and each mix's octave
+  balance within 1.5 dB of before.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
@@ -1794,6 +1922,114 @@ sheet, a variant shown, MORE, the variant playing marked, the roll's frames, the
 **Not done yet**: SUBs in the band composer;
 a lane per variant (lanes are the pattern's, by design for now); MIDI recording while another variant is sounding
 records into the pattern (the shown variant).
+
+## 20. Round 12: the converter (ISD-88's DAC) and ROOM cut (2026-12-06, branch s88-dac)
+
+Paul: "give the DAC real character". Until now BITS and RATE were a clean quantise and a sample-and-hold on the
+engine's own sample grid, and the chip's output was the mix as floats. Now every ISD-88 converts its mix the way a
+late-80s converter did, and that is the machine's sound by default.
+
+### 20.1 The circuit
+
+```
+ voices (SIMD or scalar, bit-exact)          the chip's converter (Converter.h, one per track, PERIOD only)
+ ┌────────────────────────────┐   ┌─────────┐   ┌────────────┐   ┌────────┐   ┌───────────┐   ┌────────┐
+ │ each voice: BITS LAW RATE  │──▶│ DC      │──▶│ clock      │──▶│ 16-bit │──▶│ zero-order│──▶│ recon  │──▶ op-amp ──▶ inserts,
+ │ (its word), drive, filter  │ Σ │ blocker │   │ 39.0625 kHz│   │ R-2R   │   │ hold      │   │ filter │   (tanh      EQ, sends,
+ └────────────────────────────┘   │ 5 Hz    │   │ no AA      │   │ ladder │   │ + glitch  │   │ 17 kHz │    knee)     master
+                                  └─────────┘   └────────────┘   └────────┘   └───────────┘   └────────┘
+                                                                     ▲ noise -96 dBFS, clock feedthrough 9.77 kHz -110 dBFS (while it plays)
+```
+
+Each of the ISD-88's parts (a track; eight since section 22, which share one pool of operator slots) mixes its
+voices digitally and converts the mix once, through its own output converter, like a sampler's separate outs and a CD
+player's DAC rather than the SP-1200's multiplexed one ("a chip" below is a part: its ladder is seeded by the part): one converter per track costs a fraction of one per voice, and it sits after the voices, so
+the SIMD voice engine (VoiceSimd.cpp) is untouched and stays bit-exact with the scalar reference.
+
+- **Clock.** 39.0625 kHz, the 10 MHz master clock over 256. The mix is read at the clock's ticks (Catmull-Rom between
+  the engine's samples, a sample late) with no anti-alias filter: what lies above 19.53 kHz folds down. A 21 kHz tone
+  comes out at 18.06 kHz, -17 dB at 48 kHz. The phase is a 32-bit fixed-point integer, so a span of silence skips
+  exactly and the render does not depend on the block size.
+- **Ladder.** The sample as a 16-bit offset-binary word (full scale +-2.0, a bit of headroom over the voices' nominal
+  level: a few poly tracks peak at 1.6) into an R-2R ladder whose resistors are each off by 0.008% (one sigma), a hash
+  of the chip, never a random number: chip 1's MSB is 2.95 LSB light, bit 14 1.78, bit 13 0.28. The steps are uneven,
+  worst at the major carries, the biggest of which is the zero crossing (0x7FFF to 0x8000), so a quiet signal picks up
+  crossover distortion: a 1 kHz sine at -60 dBFS has a THD of -16 to -28 dB over the first eight chips (CLEAN: none);
+  at -6 dBFS it is -79 dB. Each bit also switches a little early or late (skew 0.03% of a sample, one sigma): a code
+  change leaves a glitch, the toggled bits' weights times their skews, as an impulse split across the two samples
+  around the tick. Both are two byte tables per chip (the bits are independent), so the ladder costs two lookups.
+- **Hold.** The ladder's level held to the next tick, its steps drawn band-limited (two-sample polyBLEP, a sample
+  late): sin(x)/x droop and images at 39.0625 kHz +- f, the ones below the engine's Nyquist as the chip's would land.
+- **Reconstruction filter.** A gentle sin(x)/x lift (a symmetric three-tap, +1 dB at 10 kHz), a 2-pole Sallen-Key at
+  17.5 kHz (Q 1.0) and a pole at 22 kHz, as the period's were tuned to make up the hold's droop. Measured, hold and
+  filter together at 48 kHz: 1 kHz -0.01 dB, 5 kHz -0.19, 10 kHz -1.06, 15 kHz -3.5, 18 kHz -9.3, 20 kHz -20.
+- **Output amplifier.** Linear to 1.0, then a tanh knee to its rail at 2.0, the ladder's full scale. Only the loudest
+  poly tracks touch it (RIVER's KEYS peak at 1.64: 0.4 dB of rounding off).
+- **Floor.** The ladder's noise (-96 dBFS RMS, white, a 23-bit LFSR per chip) and the clock's feedthrough (a square at
+  the clock over 4, 9.77 kHz, -110 dBFS) while the chip plays and half a second after. Then the chip sleeps: once its
+  states are under 1e-7 it outputs exact zeros until a voice plays, so silence is silence and a silent track is free.
+- **Latency.** Three samples (the tick's interpolation, the polyBLEP and the lift), the same on every track.
+- **Not modelled:** a DC offset and a thump at note on (the voices' DC blocker and the coupling would make it a tick;
+  it was not worth a setting), deglitching, the clock's jitter.
+
+**RATE: the filter does not track.** A voice's RATE is its own clock (32K, 22K, 11K), as a sampler plays a sample
+pitched down: the voice's samples are taken at its ticks with no anti-alias filter (the aliasing is the sound) and held
+to the next, the steps band-limited too (polyBLEP, a sample late), so the images are a real hold's rather than the
+engine's sample grid's (the old hold rounded every tick to a 48 kHz sample, a jitter that sounded like noise). The
+chip's reconstruction filter is fixed, as on the SP-1200, so the images above a lowered rate's Nyquist stay: that is
+the grit people reach for RATE for, and LO-FI, LINN and DUSTY kits were built on it. An S950-style tracking filter
+would make 11K dull and clean, the opposite of why one picks it. **BITS** stays the voice's word, rounded before its
+filter (each SP-1200 voice was converted at its own 12 bits): **LAW COMPAND** stores that word as mu-law (mu 255, as
+the Emulator II's 8-bit words), fine steps near silence and coarse ones when loud, so an 8-bit tail keeps its detail.
+LAW only does something under 16 bits (the picker dims).
+
+**CLEAN.** `song.machine.dac` PERIOD (default) | CLEAN: CLEAN is a hi-fi output card, the mix as it is (no clock, no
+ladder, no filter, no floor, no latency). The voice's BITS, LAW and RATE are its word and stay in either. `machine` is
+the song's machine settings object, where EXPANDED (the voice and ROM budget) goes too. The screen: the VOICE panel's
+DAC group, BITS, RATE, LAW and DAC (PERIOD | CLEAN, the machine's: every track) on the sixth row; the command
+`machine.dac` (a value: undo is one step).
+
+**Cost.** 0.07% of a core per playing track at 48 kHz (native, M-series): RIVER 8.0% -> 8.9%, TRANCE GATE 5.6% ->
+6.1%, ACID JAM 2.7% -> 3.1%, STAR PATH 3.7% -> 4.3% (s88mixcheck). A sleeping chip costs nothing.
+
+**Tests.** `s88dac` (ctest): the ladder's THD at -60 dBFS between -40 and -12 dB on every chip, and under -60 dB at
+-6 dBFS; CLEAN under -100 dB; a 21 kHz tone's alias at 18.06 kHz between -40 and -3 dB (CLEAN under -100 dB); the
+response (flat to 0.1 dB at 1 kHz, 10 kHz within 1.5 dB, 15 kHz down 0.5 to 4.5, 20 kHz down more than 6);
+determinism: TRANCE GATE rendered twice, and through the SIMD voices and the scalar reference, the same bit for bit;
+PERIOD within 0.5 dB of CLEAN's level; a silent chip outputs exact zeros. Every golden render changed (the sound
+changed on purpose): `tests/golden` rewritten.
+
+### 20.2 SMART MIX and the levels
+
+SMART MIX never renders; it models the chain. The converter moves loudness only by the hold and filter's top-end loss
+(TRANCE GATE through PERIOD is -0.01 dB against CLEAN), so
+the model needs nothing: on the calibration corpus (336 songs, 1271 tracks, `tools/smartcal_corpus.js`, rendered
+fresh) 92.5% of tracks are within 2 LU after, 92.6% before (the same corpus through stellate88's engine), the masters
+92.9%. On the eight-track machine (after s88-budget), a fresh corpus (335 songs, 1246 tracks) measured 91.3% before
+any refit; the presets' offsets were refitted (`build/s88smartcal DIR --write`, SmartMixPresets.h only: the model's fit
+(SmartMixFit.h) refitted too unsettled the space step, a second SMART MIX run moving the returns) for 91.7%, and the
+chant section of the GREGORIAN > TECHNO journey that SMART MIX had moved 2.3 dB comes to 1.6. The demo songs were re-levelled (`build/s88level songs --write`, `tools/make_songs.js`, until
+it settled: two passes), not for the converter but for ROOM: without its ducking ACID JAM's 808 SUB came up 2.8 LU
+against its role, EUCLID's BASS 3/8 2.4, JAZZ HEAD's UPRIGHT 1.6, BOSSA's GUITAR and ACID HOUSE's 303 0.5 to 0.7.
+
+### 20.3 ROOM cut
+
+Paul: cut ROOM, the old arbiter (it dipped a BASS track's sub under the kick, and the PAD and KEYS tracks' presence
+under a VOICE or LEAD). Gone from the engine (Mix.cpp keeps the trim and the five-band analysis as `TrackTrim`), the
+song (`mix.arbiter` and `track.arbiter` load and are ignored), the MIX page (the master's ROOM slider, the strip's R
+button and its dip readout: the compensation, in dB, is where the readout was), the commands
+(`track.arbiter`, `mix.arbiter`), the status (`gr`, `duck`), the composer (`B.MIX_PROFILES` master and produceSong),
+the tests (s88mix now checks that nothing dips, whatever an old song's arbiter says) and the datasheet. SMART MIX never
+modelled it (its calibration renders with the arbiter at 0), so it needs nothing.
+
+Which demo songs relied on it (s88mixmeasure, kick/bass sub overlap and dip, before and after; the overlap is
+level-independent, so it is the ducking alone): ACID HOUSE BAND 12% -5.5 dB -> 25% -1.1 dB, TRANCE GATE 16% -3.7 dB ->
+24% -0.8 dB, BOSSA BAND 16% -> 20%, CHANT + BEAT 7% -> 11%; the others within 2 points. The voice/pad presence moved
+2 points at most. A static EQ or an unkeyed COMPRESSOR cannot duck, so the two dance songs get what an engineer would
+reach for without a sidechain: the bass leaves the sub under 70 Hz to the kick (strip EQ low shelf -3 dB at 70 Hz),
+in the composer's production rules for any dance genre's bass (ACID HOUSE BAND) and on
+TRANCE GATE's bass in tools/make_songs.js. BOSSA and CHANT + BEAT have no four-on-the-floor kick against a held bass,
+and are left as they are.
 
 
 ## 22. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)

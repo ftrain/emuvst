@@ -1,9 +1,11 @@
 // MXA-88 strip EQ (docs/STELLATE88.md 14.1): a low shelf, a bell and a high shelf per track, after the inserts and
-// before the level, pan and the arbiter. Each band is a TPT (zero-delay-feedback) state-variable filter with Andrew
+// before the level and pan. Each band is a TPT (zero-delay-feedback) state-variable filter with Andrew
 // Simper's shelf and bell mixes, so its response is the bilinear transform of the analog prototype, warped at its own
 // frequency. Every value is 0..127 as the perform controls: gains 64 = 0 dB, 0 = -15 dB, 127 = +15 dB; lowF 20..500 Hz,
 // midF 200 Hz..8 kHz, highF 1.5..16 kHz; midQ 0.3..6 (log, through the defaults: 64 100 Hz, 55 1 kHz, 90 8 kHz, 51 Q 1). The coefficients glide in a line across each block
-// (a ramp or a lane is heard a sample at a time). Flat (every gain 64, or off) is bypassed: the samples pass untouched.
+// (a ramp or a lane is heard a sample at a time). Flat (every gain 64, no LOW CUT, or off) is bypassed: the samples pass
+// untouched. LOW CUT (cut, 0 off; 1..127 the LOW shelf's scale, 20..500 Hz through 100 at 64) is a 12 dB/octave
+// Butterworth high-pass before the shelves (spec 14.1; SMART MIX's low end, 17.3).
 #pragma once
 #include <cmath>
 
@@ -12,7 +14,8 @@ namespace s88 {
 struct EqSettings {
     int on = 1;
     float low = 64, lowF = 64, mid = 64, midF = 55, midQ = 51, high = 64, highF = 90; // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
-    bool flat() const { return !on || (low == 64 && mid == 64 && high == 64); }
+    float cut = 0; // LOW CUT: 0 off
+    bool flat() const { return !on || (low == 64 && mid == 64 && high == 64 && cut <= 0); }
 };
 
 namespace eq {
@@ -26,9 +29,12 @@ inline double lowHz(double v) { return logThrough(v, 20, 100, 500, 64); }
 inline double midHz(double v) { return logThrough(v, 200, 1000, 8000, 55); }
 inline double midQ(double v) { return logThrough(v, 0.3, 1, 6, 51); }
 inline double highHz(double v) { return logThrough(v, 1500, 8000, 16000, 90); }
+inline double cutHz(double v) { return v <= 0 ? 0 : lowHz(v); } // LOW CUT: 0 off
 // one band's coefficients: g, k and the output mix m0 (input), m1 (band), m2 (low)
 struct Band { double g = 0, k = 1.4142135623730951, m0 = 1, m1 = 0, m2 = 0; };
-enum Kind { LOW_SHELF, BELL, HIGH_SHELF };
+enum Kind { LOW_SHELF, BELL, HIGH_SHELF, HIGH_PASS };
+// the power gain of a whole strip at f (every band, the LOW CUT's too; 1 when off or flat)
+double stripPower(const EqSettings& s, double f, double sr = 48000);
 Band design(int kind, double hz, double q, double db, double sr);
 // the analog prototype's response at f (what the band does, bilinear: exact for the TPT filter), as a magnitude
 double response(const Band& b, double f, double sr);
@@ -44,8 +50,8 @@ public:
 private:
     void designAll(const EqSettings& s, eq::Band* out) const;
     double sr = 48000;
-    eq::Band prev[3], next[3];
-    double ic1[3][2] = {}, ic2[3][2] = {};
+    eq::Band prev[4], next[4]; // the LOW CUT, then LOW, MID, HIGH
+    double ic1[4][2] = {}, ic2[4][2] = {};
     bool live = false; // processing (not bypassed) since the last flat block
 };
 

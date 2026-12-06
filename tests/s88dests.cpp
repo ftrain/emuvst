@@ -163,7 +163,7 @@ int main() {
                                   "\"lfo\":[{\"shape\":0,\"rate\":42}],\"mod\":[{\"src\":2,\"dst\":" + q(id) + ",\"amt\":" + std::to_string(amt) + "}]},"
                                   "\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[{\"s\":0,\"n\":60,\"l\":64,\"v\":100}],\"lanes\":[]}]}],"
                                   "\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],\"sections\":[{\"scene\":\"s1\",\"bars\":8}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],"
-                                  "\"mix\":{\"arbiter\":0,\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0,\"monoBass\":0}}";
+                                  "\"mix\":{\"comp\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"bits\":24,\"dither\":0,\"monoBass\":0}}";
             const auto y = render(s, 3.2);
             { double e = 0; for (float v : y) e += double(v) * v; if (std::getenv("S88_DEBUG")) std::printf("     (%s: rms %.4g)\n", id.c_str(), std::sqrt(e / double(y.size()))); }
             const size_t N = size_t(1) << 16, a0 = size_t(0.4 * SR);

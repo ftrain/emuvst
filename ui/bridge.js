@@ -57,7 +57,14 @@
 //                                                    why: 'within'|'up'|'down'|'headroom'|'at the top'|'muted'|'silent'}],
 //                                                    master: {before, after (LUFS), gainBefore, gainAfter (dB), peak (dB, the
 //                                                    bus's 99th percentile before the limiter), limited (the cap held the
-//                                                    gain), target}, seconds (of song it looked at)}
+//                                                    gain), target}, seconds (of song it looked at), eq: {lowEnd: [names], under60,
+//                                                    mud: {excess, band, dipped}}}. The EQ and the inserts (SmartEq.h, 17.3):
+//                                                    ops on ['tracks', t, 'eq'] (the strip EQ whole, cut its LOW CUT) and
+//                                                    ['tracks', t, 'inserts'] (the list whole); each track's report has eq:
+//                                                    [{what: 'LOW CUT'|'LOW'|'MID'|'HIGH', from, to, why, kept?}] and inserts:
+//                                                    [{slot, type, what: 'set'|'added', from, to, why}]. opts.profile.eq and
+//                                                    .dyn: the genre's lean (B.smartProfile); opts.eq, .inserts, .levels: 0
+//                                                    leaves that part alone
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
@@ -101,8 +108,7 @@
 //     SEND A B C for 16 slots, then MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, then EQ LOW MID MIDF HIGH for 16 slots),
 //     tape: [256] (sometimes), tapeSecs,
 //     mix: { MXA-88, for the MIX page (src/stellate88/Mix.h MixStatus)
-//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), gr: [n] the
-//       arbiter's dip now, dB >= 0, duck: [n] 'SUB' | 'PRESENCE' | null (the band it dips), role: [n] M.ROLES name
+//       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
 //       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
 //       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
 //       dB under the signal), latency (samples) },

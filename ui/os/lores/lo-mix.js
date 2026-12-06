@@ -1,6 +1,6 @@
 // STELLATE 88: LO-RES MIX (spec 13.6, 13.7; 14.2's MIX without knobs). STRIP: one track's strip, its bars played as
 // PERFORM plays them (with RECORD GESTURES on, written into the pattern as lanes): LEVEL and PAN, the strip EQ, the
-// three sends; its role and the arbiter. INSERTS: the track's three slots (a type each, on or bypassed, moved or
+// three sends; its role. INSERTS: the track's three slots (a type each, on or bypassed, moved or
 // copied to another strip), the one chosen opened: its mix, its settings, a trance gate's steps, presets. EFFECTS: the
 // three effects A, B and C. MASTER: SMART MIX, the master level, the MXA-88's settings and what it measures.
 (function () {
@@ -24,8 +24,9 @@ function strip(r, p) {
     { row: [perf(t, 'LEVEL', 'LEVEL', col), perf(t, 'PAN', 'PAN', 'g3')] },
     { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     perf(t, 'EQMID', 'EQ MID', eqOn ? col : 'g6'), perf(t, 'EQMIDF', 'MID FREQ', eqOn ? col : 'g6'), perf(t, 'EQHI', 'EQ HIGH', eqOn ? col : 'g6'),
+    { bar: 'track.eqCut', args: { t }, label: 'LOW CUT', col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } },
     ...[0, 1, 2].map(k => perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k])),
-    { row: [{ pick: 'track.role', args: { t }, label: 'ROLE', opts: roles, w: '2fr' }, B('track.arbiter', { t }, 'ROOM', null, { col: 'amber', ink: 'ink' })] },
+    { pick: 'track.role', args: { t }, label: 'ROLE', opts: roles },
   ]);
 }
 LO.gets['track.role'] = a => Math.max(0, LO.opts['track.role']().indexOf((M.song.tracks[a.t] || {}).role || 'AUTO'));
@@ -81,22 +82,36 @@ function effects(r, p) {
 LO.SHEETS.fxPresets = sh => { const pk = V.presetPicker({ for: 'fx', slot: sh.k }); return { title: 'EFFECT ' + 'ABC'[sh.k] + ' PRESETS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'fx', slot: sh.k, name: it.name } })) }; };
 
 // ======================================================================= MASTER
+// SMART MIX's report: a track a line (its level), then each change of its EQ and inserts with its reason
+function smartRows(S) {
+  if (!S || !S.report) return [];
+  const out = [{ head: 'WHAT SMART MIX DID' }];
+  S.report.forEach(q => {
+    const t = M.song.tracks[q.t] || {}, items = V.smartItems ? V.smartItems(q) : [];
+    if (q.before === q.after && !items.length) return;
+    out.push({ text: (t.name || '?') + ' · ' + (q.role || '') + ' · ' + (q.before === q.after ? 'LEVEL ' + q.after : 'LEVEL ' + q.before + ' > ' + q.after), col: 'ink' });
+    items.forEach(it => out.push({ text: '  ' + it.text + ' · ' + it.tip, col: 'g3' }));
+  });
+  if (out.length === 1) out.push({ text: 'NOTHING TO CHANGE', col: 'g4' });
+  return out;
+}
 function master(r, p) {
   const b = head(r, p), m = M.status && M.status.mix, f1 = v => v == null ? '—' : v.toFixed(1), S = U.mix.smart;
   const smart = S ? [B('mix.smartUndo', {}, 'UNDO SMART MIX', 'undo'), B('mix.smartClose', {}, 'KEEP IT', 'del')] : [B('mix.smart', {}, U.mix.busy ? 'MIXING…' : 'SMART MIX', U.mix.busy ? null : 'smartmix', { face: U.mix.busy ? 'amber' : 'plus', inkOff: 'white' }), B('mix.flat', {}, 'FLAT MIX', 'init')];
   LO.form('lo.mx.ms', b, [
     { row: smart },
     { text: S ? S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ', LEVELS ONLY' : '') + '' : 'LUFS ' + f1(m && m.lufsS) + ' · TRUE PEAK ' + f1(m && m.truePeak) + ' DB' + (m && m.limiter ? ' · LIMITING ' + f1(m.limiter) : ''), col: 'g4' },
+    ...smartRows(S),
     { bar: 'song.master', label: 'MASTER', col: 'g3' },
     ...[0, 1, 2].map(k => ({ bar: 'fx.ret', args: { k }, label: 'RETURN ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] })),
     { head: 'THE MXA-88' },
-    ...['arbiter', 'glue', 'tape', 'gain', 'monoHz', 'ceiling', 'bits'].map(k => ({ bar: 'mix.' + k, col: 'g3' })),
+    ...['glue', 'tape', 'gain', 'monoHz', 'ceiling', 'bits'].map(k => ({ bar: 'mix.' + k, col: 'g3' })),
     { row: ['monoBass', 'comp', 'limiter', 'dither'].map(k => B('mix.' + k, {}, null, null, { col: 'select' })) },
   ]);
 }
 
 LO.add({ key: 'mix', name: 'MIX', icon: 'pMix', tab: 'mix', hi: 'mix', covers: ['lo.track', 'track.mute', 'track.solo', 'track.select', 'lo.sheet'],
-  views: [{ key: 'strip', name: 'STRIP', covers: ['perform.gesture', 'track.eqOn', 'track.role', 'track.arbiter'] },
+  views: [{ key: 'strip', name: 'STRIP', covers: ['perform.gesture', 'track.eqOn', 'track.eqCut', 'track.role'] },
     { key: 'inserts', name: 'INSERTS', covers: ['mix.slot', 'insert.*', 'preset.load'] },
     { key: 'fx', name: 'EFFECTS', covers: ['lo.fx', 'fx.*', 'preset.load'] },
     { key: 'master', name: 'MASTER', covers: ['mix.*', 'song.master', 'fx.ret'] }],
