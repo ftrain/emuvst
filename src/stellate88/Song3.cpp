@@ -102,6 +102,98 @@ void migratePatchV1(Json& p) {
 }
 } // namespace
 
+// ---- what a new scene is called (docs/STELLATE88.md section 11, "Scene names"): ui/os/doc/names.js, the same algorithm
+namespace {
+struct SceneMusic { int n = 0, fill = 0; bool drums = false; }; // tracks playing notes; their notes per step x64; drums among them
+SceneMusic sceneMusic(const Json& song, const Json& sc) {
+    SceneMusic m;
+    const Json& tracks = song["tracks"];
+    const Json& pats = sc["pats"];
+    for (size_t t = 0; t < pats.size(); ++t) {
+        const int p = pats[t].integer(-1);
+        const Json& tr = tracks[t];
+        if (p < 0 || !tr.isObject() || !tr["patterns"].isArray() || !tr["patterns"][size_t(p)].isObject()) continue;
+        const Json& q = tr["patterns"][size_t(p)];
+        const int notes = q["notes"].isArray() ? int(q["notes"].size()) : 0;
+        if (!notes) continue;
+        ++m.n;
+        m.fill += int(std::floor(double(notes) * 64.0 / double(std::max(1, q["len"].integer(16)))));
+        if (tr["mode"].integer(0) == 3) m.drums = true;
+    }
+    return m;
+}
+std::string peakWord(const Json& song) {
+    const Json& form = song["band"]["form"];
+    bool drop = false, chorus = false;
+    for (const auto& f : form.items()) { const std::string r = f["role"].str(""); drop = drop || r == "DROP"; chorus = chorus || r == "CHORUS"; }
+    return drop ? "DROP" : chorus ? "CHORUS" : form.size() ? "PEAK" : "CHORUS";
+}
+} // namespace
+
+std::vector<std::string> sceneNames(const Json& song, const std::vector<std::string>& ids) {
+    const Json& scenes = song["scenes"];
+    auto sceneById = [&](const std::string& id) -> const Json* { for (const auto& sc : scenes.items()) if (sc.isObject() && sc["id"].str("") == id) return &sc; return nullptr; };
+    auto want = [&](const std::string& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+    std::vector<const Json*> secs; // the sections whose scene is there
+    for (const auto& x : song["sections"].items()) if (x.isObject() && x["scene"].isString() && sceneById(x["scene"].str())) secs.push_back(&x);
+    std::vector<std::string> extra; // the ids in no section
+    for (const auto& id : ids) { bool in = false; for (const auto& x : song["sections"].items()) in = in || (x.isObject() && x["scene"].str("") == id); if (!in) extra.push_back(id); }
+    std::vector<SceneMusic> m, em;
+    for (const Json* x : secs) m.push_back(sceneMusic(song, *sceneById((*x)["scene"].str())));
+    for (const auto& id : extra) { const Json* sc = sceneById(id); em.push_back(sc ? sceneMusic(song, *sc) : SceneMusic {}); }
+    int maxN = 0, maxF = 0;
+    bool anyDrums = false;
+    for (const auto* v : { &m, &em }) for (const auto& x : *v) { maxN = std::max(maxN, x.n); maxF = std::max(maxF, x.fill); anyDrums = anyDrums || x.drums; }
+    const std::string peak = peakWord(song);
+    std::vector<std::string> distinctIds;
+    for (const Json* x : secs) if (std::find(distinctIds.begin(), distinctIds.end(), (*x)["scene"].str()) == distinctIds.end()) distinctIds.push_back((*x)["scene"].str());
+    auto len = [&](size_t k) { return std::max(1, (*secs[k])["bars"].integer(1)) * std::max(1, (*secs[k])["repeat"].integer(1)); };
+    bool anyLong = false;
+    for (size_t k = 0; k < secs.size(); ++k) anyLong = anyLong || len(k) > 1;
+    auto less = [](const SceneMusic& a, const SceneMusic& b) { return a.n < b.n || (a.n == b.n && a.fill < b.fill); };
+    std::vector<SceneMusic> order = m;
+    std::sort(order.begin(), order.end(), less);
+    const SceneMusic mid = order.empty() ? SceneMusic {} : order[(order.size() - 1) / 2];
+    auto dense = [&](const SceneMusic& x) { return x.n > 0 && x.n * 4 >= maxN * 3 && x.fill * 8 >= maxF * 7 && less(mid, x); };
+    auto sparse = [&](const SceneMusic& x) { return x.n * 2 <= maxN; };
+    auto near = [&](int k, int d) { int first = -1; for (int j = k + d; j >= 0 && j < int(secs.size()); j += d) { if (first < 0) first = j; if (len(size_t(j)) > 1) return j; } return first; };
+    std::vector<std::string> role(secs.size());
+    for (int k = 0; k < int(secs.size()); ++k) {
+        const SceneMusic& me = m[size_t(k)];
+        const int last = int(secs.size()) - 1, p = near(k, -1), nx = near(k, 1);
+        std::string& r = role[size_t(k)];
+        if (distinctIds.size() <= 1 && extra.empty()) r = "LOOP";
+        else if (maxN == 0) r = "VERSE";
+        else if (k == 0 && nx >= 0 && less(me, m[size_t(nx)])) r = "INTRO";
+        else if (k == last && p >= 0 && (sparse(me) || less(me, m[size_t(p)]) || (len(size_t(k)) == 1 && anyLong))) r = "OUTRO";
+        else if (k > 0 && len(size_t(k)) == 1 && anyLong) r = "FILL";
+        else if (dense(me)) r = peak;
+        else if (p >= 0 && nx >= 0 && less(m[size_t(p)], me) && less(me, m[size_t(nx)]) && (sparse(m[size_t(p)]) || dense(m[size_t(nx)]))) r = "BUILD";
+        else if (anyDrums && !me.drums) r = "BREAKDOWN";
+        else if (sparse(me)) r = "BREAK";
+        else r = "VERSE";
+    }
+    auto byMusic = [&](const SceneMusic& x) -> std::string { return maxN == 0 ? "VERSE" : dense(x) ? peak : anyDrums && !x.drums ? "BREAKDOWN" : sparse(x) ? "BREAK" : "VERSE"; };
+    std::vector<std::string> base(ids.size());
+    for (size_t i = 0; i < ids.size(); ++i) {
+        for (size_t k = 0; k < secs.size() && base[i].empty(); ++k) if ((*secs[k])["scene"].str() == ids[i]) base[i] = role[k];
+        if (base[i].empty()) {
+            const size_t e = size_t(std::find(extra.begin(), extra.end(), ids[i]) - extra.begin());
+            base[i] = e < extra.size() ? (secs.empty() && scenes.size() <= 1 ? "LOOP" : byMusic(em[e])) : "VERSE";
+        }
+    }
+    std::vector<std::string> used, out;
+    for (const auto& sc : scenes.items()) if (sc.isObject() && !want(sc["id"].str(""))) used.push_back(sc["name"].isString() ? sc["name"].str() : "");
+    auto taken = [&](const std::string& n) { return std::find(used.begin(), used.end(), n) != used.end(); };
+    for (size_t i = 0; i < ids.size(); ++i) {
+        std::string name = base[i];
+        for (int k = 2; taken(name); ++k) name = (base[i] + " " + std::to_string(k)).substr(0, 16);
+        used.push_back(name);
+        out.push_back(name);
+    }
+    return out;
+}
+
 Json migrateSong(const Json& in) {
     if (!in.isObject()) return in;
     const int version = in["v"].integer(1);
@@ -243,7 +335,7 @@ Json migrateSong(const Json& in) {
         char id[16];
         std::snprintf(id, sizeof id, "s%d", int(scenes.size()) + 1);
         x.set("id", id);
-        x.set("name", sc["name"].str(std::string("SCENE ") + std::to_string(scenes.size() + 1)).substr(0, 16));
+        x.set("name", sc["name"].str("").substr(0, 16)); // (none: named with the new ones, below)
         x.set("color", sc["color"].str("t" + std::to_string(scenes.size() % 8)));
         Json pj = arr();
         for (int p : pats) pj.push(p);
@@ -267,13 +359,15 @@ Json migrateSong(const Json& in) {
     cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
     Json sections = arr();
     const size_t nOld = scenes.size();
-    auto sceneFor = [&](const std::vector<int>& pats, const std::string& pid) { // the same run (among the new scenes) is one scene
-        for (size_t i = nOld; i < scenePats.size(); ++i) if (scenePats[i] == pats && sceneProg[i] == pid) return scenes[i]["id"].str();
+    // the same run is one scene: an old scene that plays exactly these patterns over the same chords, else a new one
+    // (named below, for what it does in the song: sceneNames)
+    auto sceneFor = [&](const std::vector<int>& pats, const std::string& pid) {
+        for (size_t i = 0; i < scenePats.size(); ++i) if (scenePats[i] == pats && sceneProg[i] == pid) return scenes[i]["id"].str();
         Json x = obj();
         char id[16];
         std::snprintf(id, sizeof id, "s%d", int(scenes.size()) + 1);
         x.set("id", id);
-        x.set("name", std::string("PART ") + char('A' + (scenes.size() - nOld) % 26));
+        x.set("name", "");
         x.set("color", "t" + std::to_string(scenes.size() % 8));
         Json pj = arr();
         for (int p : pats) pj.push(p);
@@ -305,9 +399,23 @@ Json migrateSong(const Json& in) {
         s.set("bars", std::clamp(bars, 1, 1024));
         sections.push(s);
     }
-    { // the scene the screen shows: the old current one, else the first new one
+    { // the new scenes' names, from the song as it now is
+        Json named = obj();
+        named.set("tracks", *tracks);
+        named.set("scenes", scenes);
+        named.set("sections", sections);
+        if (j["band"].isObject()) named.set("band", j["band"]);
+        std::vector<std::string> ids;
+        std::vector<size_t> at;
+        for (size_t i = 0; i < scenes.size(); ++i) if (i >= nOld || scenes[i]["name"].str("").empty()) { ids.push_back(scenes[i]["id"].str()); at.push_back(i); }
+        const auto names = sceneNames(named, ids);
+        for (size_t i = 0; i < ids.size(); ++i) scenes.at(at[i]).set("name", names[i]);
+    }
+    { // the scene the screen shows: the old current one, else the first section's
         const int cs = j["curScene"].integer(-1);
-        j.set("curScene", cs >= 0 && cs < int(nOld) ? cs : nOld < scenes.size() ? int(nOld) : 0);
+        int first = 0;
+        if (sections.size()) for (size_t i = 0; i < scenes.size(); ++i) if (scenes[i]["id"].str() == sections[0]["scene"].str()) { first = int(i); break; }
+        j.set("curScene", cs >= 0 && cs < int(nOld) ? cs : first);
     }
     j.set("scenes", scenes);
     j.set("sections", sections);

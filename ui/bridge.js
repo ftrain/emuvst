@@ -412,7 +412,8 @@ M.smartMix = async (opts = {}) => { M.flush(); return call('smartMix', opts); };
 M.spell = (chord, prev, low) => call('spell', chord, prev || [], low == null ? 48 : low);
 M.captureScene = () => {
   const s = M.song;
-  s.scenes.push({ name: 'SCENE ' + (s.scenes.length + 1), pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
+  const name = window.S88Names ? window.S88Names.nameFor(s, s.tracks.map(t => t.mute ? -1 : t.cur)) : 'SCENE ' + (s.scenes.length + 1); // (named for what it does: os/doc/names.js)
+  s.scenes.push({ name, pats: s.tracks.map(t => t.cur), on: s.tracks.map(t => t.mute ? 0 : 1) });
   M.commit();
 };
 M.ramp = (param, value, smooth) => call('ramp', param, value, smooth == null ? (M.song.perform && M.song.perform.smooth) || 'STEP' : smooth);

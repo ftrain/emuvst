@@ -95,6 +95,28 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.chordFromToken('V65', 8), { deg: 'V', q: '7', inv: 1, beats: 8 });
     assert.deepStrictEqual(S.chordFromToken('Bb/D', 4), { root: 'Bb', q: 'MAJ', inv: 0, bass: 'D', beats: 4 });
   };
+  T['scene names: a new scene is named for what it does (tests/fixtures/names.json, the cases the engine passes too)'] = async () => {
+    const N = window.S88Names, F = path.join(__dirname, '../fixtures/');
+    const cases = JSON.parse(fs.readFileSync(F + 'names.json', 'utf8'));
+    assert(cases.length >= 8, 'the cases');
+    for (const c of cases) { const before = json(c.song); assert.deepStrictEqual(N.sceneNames(c.song, c.ids), c.want, c.about); assert.strictEqual(json(c.song), before, 'pure'); }
+    // the migrated demo songs: no PART or SCENE n, names unique, a section's scene an old one wherever one plays the same
+    for (const f of fs.readdirSync(F + 'v2').filter(x => x.endsWith('.json'))) {
+      const v2 = JSON.parse(fs.readFileSync(F + 'v2/' + f, 'utf8')), s = S.migrateRaw(v2), names = s.scenes.map(x => x.name);
+      assert(!names.some(N.generic) || f === 'init.json', f + ': no generic names (' + names.join(', ') + ')');
+      assert.strictEqual(new Set(names).size, names.length, f + ': unique');
+      assert(names.every(n => n.length && n.length <= 16), f + ': 1 to 16 letters');
+      const nOld = (v2.scenes || []).length;
+      for (let i = nOld; i < s.scenes.length; ++i) for (let k = 0; k < nOld; ++k)
+        assert(!(json(s.scenes[k].pats) === json(s.scenes[i].pats) && s.scenes[k].prog === s.scenes[i].prog), f + ': ' + s.scenes[i].name + ' plays as old ' + s.scenes[k].name + ' does');
+    }
+    // + SCENE and + SECTION name theirs; a new song's one scene is a LOOP
+    const s = JSON.parse(json(M.song)), cap = E.captureScene(s, {}), sec = E.captureScene(s, { at: 1, bars: 4 });
+    assert(!N.generic(cap[0].items[0].name) && !s.scenes.some(x => x.name === cap[0].items[0].name), '+ SCENE: ' + cap[0].items[0].name);
+    assert(!N.generic(sec[0].items[0].name), '+ SECTION: ' + sec[0].items[0].name);
+    assert.strictEqual(V.INIT.song().scenes[0].name, 'LOOP', 'a new song: LOOP');
+    assert.strictEqual(N.nameFor(V.INIT.song(), V.INIT.song().scenes[0].pats), 'VERSE', 'a second scene of a new song (no notes yet): a VERSE');
+  };
   T['schema: the store refuses an op the schema does not allow, and the song stays as it was'] = async () => {
     const before = json(M.song), n0 = Doc.errors.length, e0 = H.errors.length;
     assert.strictEqual(Doc.dispatch([O.set(['bpm'], 'fast')]), false, 'a word for a tempo');

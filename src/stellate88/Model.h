@@ -304,6 +304,10 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks);
 // lift as a lifted sequence), the track's mangles onto each pattern, the single lane into lanes, the single insert into
 // inserts, version 1's patches and echoes. A version 3 song comes back as it is.
 Json migrateSong(const Json& j);
+// Names for the new scenes ids of a version 3 song (docs/STELLATE88.md section 11, "Scene names"; ui/os/doc/names.js is
+// the same): each its first section's role in the song (INTRO, VERSE, BUILD, CHORUS / DROP / PEAK, BREAK, BREAKDOWN, FILL,
+// OUTRO, LOOP), a scene in no section its music's, numbered where taken (VERSE 2), unique, at most 16 characters.
+std::vector<std::string> sceneNames(const Json& song, const std::vector<std::string>& ids);
 // The chord under a scene, beats into it (the scene's sequence looped; the key's tonic chord when there is none)
 Chord chordAt(const Song& s, int scene, double beat);
 // The home chord the scene's patterns are written against: its sequence's `home` (kept when its chords are edited), else its first

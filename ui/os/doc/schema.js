@@ -5,6 +5,7 @@
 // window.S88Schema (and module.exports in node: build(M) from model.js).
 (function (root) {
 'use strict';
+const NM = () => root.S88Names || require('./names.js'); // (what a new scene is called: names.js)
 function build(M) {
   const S = {};
   // ===================================================================== the builders
@@ -359,7 +360,7 @@ function build(M) {
         const p = jint(pj, -1);
         return off ? -1 : p < 0 || p >= nPats(t) ? 0 : p;
       });
-      const x = { id: 's' + (scenes.length + 1), name: jstr(sc.name, 'SCENE ' + (scenes.length + 1)).slice(0, 16), color: jstr(sc.color, 't' + (scenes.length % 8)), pats };
+      const x = { id: 's' + (scenes.length + 1), name: jstr(sc.name, '').slice(0, 16), color: jstr(sc.color, 't' + (scenes.length % 8)), pats };
       const pid = progFor(0); if (pid) x.prog = pid;
       scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
     }
@@ -368,10 +369,12 @@ function build(M) {
       .filter(x => x.t >= 0 && x.t < nt && x.bar < 100000 && x.len < 100000);
     const cuts = [...new Set([0].concat(...clips.map(c => [c.bar, c.bar + c.len])))].sort((a, b) => a - b);
     const sections = [], nOld = scenes.length;
+    // the same run is one scene: an old scene that plays exactly these patterns over the same chords, else a new one
+    // (named below, for what it does in the song: docs/STELLATE88.md section 11, "Scene names")
     const sceneFor = (pats, pid) => {
-      for (let i = nOld; i < scenePats.length; ++i) if (scenePats[i].every((p, k) => p === pats[k]) && sceneProg[i] === pid) return scenes[i].id;
+      for (let i = 0; i < scenePats.length; ++i) if (scenePats[i].every((p, k) => p === pats[k]) && sceneProg[i] === pid) return scenes[i].id;
       const id = 's' + (scenes.length + 1);
-      const x = { id, name: 'PART ' + String.fromCharCode(65 + (scenes.length - nOld) % 26), color: 't' + (scenes.length % 8), pats };
+      const x = { id, name: '', color: 't' + (scenes.length % 8), pats };
       if (pid) x.prog = pid;
       scenes.push(x); scenePats.push(pats); sceneProg.push(pid);
       return id;
@@ -387,8 +390,10 @@ function build(M) {
       const bars = Array.isArray(s.loop) ? jint(s.loop[1], 8) - jint(s.loop[0], 0) : 8;
       sections.push({ scene: sceneFor(pats, progFor(0)), bars: clampI(bars, 1, 1024) });
     }
-    const cs = jint(s.curScene, -1);
-    s.curScene = cs >= 0 && cs < nOld ? cs : nOld < scenes.length ? nOld : 0;
+    const fresh = scenes.filter((x, i) => i >= nOld || !x.name), named = NM().sceneNames({ tracks, scenes, sections, band: s.band }, fresh.map(x => x.id));
+    fresh.forEach((x, i) => { x.name = named[i]; });
+    const cs = jint(s.curScene, -1), first = sections.length ? scenes.findIndex(x => x.id === sections[0].scene) : 0;
+    s.curScene = cs >= 0 && cs < nOld ? cs : Math.max(0, first);
     s.scenes = scenes; s.sections = sections; s.progs = progs;
     delete s.clips; delete s.loop;
     return s;
@@ -427,7 +432,7 @@ function build(M) {
       }
     }
     const nT = (s.tracks || []).length;
-    if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = [{ id: 's1', name: 'SCENE 1', color: 't0', pats: (s.tracks || []).map(t => t.cur || 0) }];
+    if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = [{ id: 's1', name: 'LOOP', color: 't0', pats: (s.tracks || []).map(t => t.cur || 0) }]; // (one scene, looped: names.js)
     s.scenes.forEach((sc, k) => {
       if (!sc.id) sc.id = sceneId(s, k);
       if (!Array.isArray(sc.pats)) sc.pats = [];

@@ -513,8 +513,49 @@ song.sections = [{ scene: id, bars, repeat?: n }]      // the song, in order: th
   queues it at the bar. Launching is the same thing as moving the play position to a section. The statechart is
   STOPPED / PLAYING / LOOPING SCENE / RECORDING.
 - Migration from v2: the clip grid is cut at every bar where any clip starts or ends; each run of bars becomes a
-  section; identical runs share one scene (the later ones are ghosts); old scenes are kept. The JS schema and the C++
-  reader both migrate, and a differential test checks they agree on every song in ui/songs/.
+  section; identical runs share one scene (the later ones are ghosts); old scenes are kept, and a run that plays
+  exactly an old scene's patterns over the same chords *is* that scene (RIVER's INTRO, BUILD, CHORUS...), so only a
+  combination no old scene plays makes a new one; an old scene no section uses stays, unused. The JS schema and the
+  C++ reader both migrate, and a differential test checks they agree on every song in ui/songs/.
+
+### Scene names
+
+Paul: *"Give the parts functional names when you make them, not just 'Part A' and 'Part B'."*
+
+A scene the machine makes is named for what it does in the song: the v2 migration's new scenes (and an old one that
+had no name), **+ SCENE** (capture: the tracks' patterns now, a muted one resting) and **+ SECTION** (the same, placed
+after the chosen section). One function, the same in `ui/os/doc/names.js` (`S88Names.sceneNames`, `nameFor`) and
+`src/stellate88/Song3.cpp` (`sceneNames`), integer arithmetic only, so the screen and the engine name a migrated song
+alike; `tests/fixtures/names.json` is the cases both pass. Renaming is as before.
+
+- **The music of a scene:** *n*, the tracks playing a pattern with notes; *fill*, for each of them its notes x 64 / its
+  length in steps (floored), summed; *drums*, whether a kit track (mode 3) is among them. Scenes compare by *n*, then
+  *fill*. Over the song's sections: *maxN* and *maxF* the largest; the **body** is the middle section in that order
+  (the lower of two). **Dense**: *n* x 4 >= *maxN* x 3, *fill* x 8 >= *maxF* x 7 and above the body (a song as dense all
+  through is all body). **Sparse**: *n* x 2 <= *maxN*. **Drums out**: the song has drums somewhere and not here.
+- **A section's role**, the first rule that holds; its neighbours are the nearest sections before and after, a
+  one-bar section passed over when a longer one is there:
+  1. **LOOP**: the song is one scene.
+  2. **VERSE**: no notes anywhere (nothing to tell apart).
+  3. **INTRO**: the first section, sparser than the next.
+  4. **OUTRO**: the last section, sparse, or thinner than the one before, or one bar long (the closing hit).
+  5. **FILL**: a one-bar section (in a song with longer ones).
+  6. **CHORUS**, **DROP** or **PEAK**: dense. The word is the genre's: a song the band made carries its form
+     (`band.form`): a form with DROPs (a DANCE plan) says DROP, one with CHORUSes (SONG, BLUES) CHORUS, any other (an
+     ARC, a HEAD, a chant) PEAK; a song without one says CHORUS.
+  7. **BUILD**: between two sections, rising (each denser than the last) out of a sparse one or into a dense one.
+  8. **BREAKDOWN**: the drums are out.
+  9. **BREAK**: sparse (the drums keep playing: a break).
+  10. **VERSE**: the rest, the body.
+- **A scene's name** is its first section's role; a scene in no section (+ SCENE) has its music's alone: dense, the
+  genre's word; drums out, BREAKDOWN; sparse, BREAK; else VERSE (the first scene of an empty song: LOOP). A name another
+  scene has is numbered, VERSE 2, VERSE 3 (old names are kept, so RIVER's new opening is INTRO 2); at most 16 letters.
+- **A new song** is one scene, **LOOP**: a song of one scene loops it, and it is not yet an intro or a verse of
+  anything (the rule gives the same; INIT's scene too). A copy of a scene (UNLINK, a cell changed for one section only)
+  is its name numbered: VERSE, VERSE 2.
+- **The band** names its scenes from the genre's form (INTRO, VERSE 2, DROP, HEAD, ANTIPHON...); MORE LIKE and JOURNEY
+  keep a scene's name and add the genre, and a scene whose name says nothing (SCENE 3, PART C, a single letter) is
+  first named by the rule above.
 
 ### Patterns carry their mangles; everything is a lane
 
@@ -595,7 +636,7 @@ scene.prog = id            // the chords under that scene, looped over its bars;
 ### The engine's side of version 3 (built)
 
 - `migrateSong` (src/stellate88/Song3.cpp) reads versions 1 and 2 as 3, JSON to JSON, the same algorithm as the screen's
-  schema (ids `s1`, `PART A` ..., colours `t0` ...; old scenes first, a muted track resting; the clip grid cut at every
+  schema (ids `s1` ..., new scenes named by their role ("Scene names" above), colours `t0` ...; old scenes first, reused where they play the same, a muted track resting; the clip grid cut at every
   clip boundary; the track's mangles onto every pattern; the lane into lanes), plus what the schema does not do: the old
   one-line chord track becomes sequences rotated to where each section starts (and a lift a sequence with `tr` on its
   chords), so every section hears the chords it had; and every migrated track is `follow: 'OFF'` (its notes were written

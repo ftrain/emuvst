@@ -1267,6 +1267,8 @@ B.MIX_PROFILES = [
 ];
 B.MIX_PROFILES.forEach(p => { p.roleTargetsDb = p.roleDb; }); // (SMART MIX reads roleTargetsDb)
 B.mixProfile = g => { const n = typeof g === 'string' ? g : g.name + ' ' + (g.family || ''); return B.MIX_PROFILES.find(p => p.match.test(n)) || null; };
+// what a scene is called (ui/os/doc/names.js: loaded after this file on the screen, beside it in node)
+const names88 = () => (typeof window !== 'undefined' && window.S88Names) || require('./os/doc/names.js');
 // the engine's inserts (model.js M.INSERT_TYPES): COMPRESSOR and TRANSIENT when the mix engineer's land
 const insertNames = () => { const M = (typeof window !== 'undefined' && window.S88) || (typeof global !== 'undefined' && global.window && global.window.S88) || null; return M && M.INSERT_TYPES ? M.INSERT_TYPES.map(x => x.name) : []; };
 B.hasInsert = name => insertNames().includes(name);
@@ -1978,6 +1980,9 @@ B.moreLike = (song0, o) => {
   // ---- the notes, a section at a time: each (track, pattern, genre) moved once, the scenes pointing at the moved ones
   secs = song.sections || [];
   const moved = new Map(), scenes = song.scenes || [], newScenes = [];
+  // a scene whose name says nothing (SCENE 3, PART C, A) is named for what it does first (names.js), then the genre goes on
+  const vague = scenes.filter(sc => names88().generic(sc.name)), fn = new Map();
+  if (vague.length) names88().sceneNames(Object.assign({}, song, { scenes: scenes.map(sc => vague.includes(sc) ? Object.assign({}, sc, { name: '' }) : sc) }), vague.map(sc => sc.id)).forEach((n, i) => fn.set(vague[i].id, n));
   secs.forEach((sec, si) => {
     const g = secGenre[si], T = refOf(g, seed, cache), sc = scenes.find(x => x.id === sec.scene);
     if (!sc) return;
@@ -2001,8 +2006,9 @@ B.moreLike = (song0, o) => {
     // the section's genre on its scene's name (ARRANGE shows it): the scene's own name, then the genre and the amount
     const label = (si === 0 && o.journey ? src.name : g).slice(0, 8).trim() + (ga && g !== src.name ? ' ' + Math.round(ga * 100) : '');
     const named = nm => { const room = 16 - label.length - 1; return (room > 0 ? (nm || '').slice(0, room).trim() + ' ' : '') + label; };
-    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: named(sc.name).trim().slice(0, 16), pats })); sec.scene = id; }
-    else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = named(sc.name).trim().slice(0, 16); }
+    const scName = fn.get(sc.id) || sc.name;
+    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: named(scName).trim().slice(0, 16), pats })); sec.scene = id; }
+    else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = named(scName).trim().slice(0, 16); }
     info.sections[si].label = label;
   });
   scenes.forEach(sc => delete sc._moved);
