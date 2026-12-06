@@ -9,8 +9,9 @@ const St = window.S88State = {};
 // the shape: a default value for every field; [kind, default] where the kind is not the default's own
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
-  // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT; sel: indexes into the pattern's notes
-  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0 },
+  // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
+  // sub: the SUB whose strip shows (section 19); sband: a SUB being drawn
+  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null },
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0, view: 0 }, // view 0 ARRANGE, 1 PERFORM (14.3)
   table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
@@ -28,10 +29,13 @@ const SHAPE = {
   chords: { p: 0, sel: -1 },
   modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
-  // LO-RES (spec 13.6, ui/os/lores/): on, the tab (play notes mix scenes more), the card MORE shows ('' its list),
-  // PLAY's set of bars, MIX on the master, NOTES' zoom and scroll and the steps page, the info mode, the tip shown
-  // (a long press), the sheet open (a full-screen list: patterns, presets)
-  lo: { on: 0, tab: 'notes', card: '', set: 0, master: 0, zoom: 1, sx: 0, sy: -1, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '' },
+  // LO-RES (spec 13.6, 13.7, ui/os/lores/): on, the tab (play notes arrange mix more), the card MORE shows ('' its
+  // list), the view each page shows (page key -> view key), PLAY's set of bars, NOTES' zoom, scroll (sy in rows,
+  // fractions while it glides; vy its speed) and steps page, the info mode, the tip shown (a long press), the sheet
+  // open (a full-screen list), the lists' scroll (scr: id -> {y, v}), the number pad open, the keyboard's capitals,
+  // NOTES' select mode, ARRANGE's 'this section alone'
+  lo: { on: 0, tab: 'notes', card: '', view: {}, set: 0, master: 0, zoom: 1, sx: 0, sy: -1, vy: 0, page: 0, scene: 0, len: 0, explain: 0, tip: null, sheet: null, pad: 0, oct: 0, last: '',
+    scr: {}, numpad: null, shift: 0, sel: 0, alone: 0, lane: 0, fx: 0 },
 };
 const kindOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 St.SHAPE = SHAPE;

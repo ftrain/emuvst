@@ -367,6 +367,8 @@ std::string Studio::statusJson(bool withTape) const {
     o += "},\"fill\":"; o += s.fill ? "true" : "false";
     o += ",\"playStep\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.playStep[t]); }
+    o += "],\"playPass\":[";
+    for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.playPass[t]); }
     o += "],\"cur\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.cur[t]); }
     o += "],\"queued\":[";

@@ -105,7 +105,7 @@ C.defs('sound', [
   { id: 'op.table', label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
   { id: 'menu.opSample', label: 'THE SAMPLE', icon: 'oSAMPLE', tip: 'Choose a sample', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'op.sample', label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? g.group + ': ' + D.keyRange(g) : ''; },
+  { id: 'op.sample', label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? 'Use ' + g.group + ', ' + D.keyRange(g).toLowerCase() : ''; },
     gen: (c, r) => { const gs = D.sampleGroups(); return gs.length ? { k: rnd(r, 4), group: gs[rnd(r, gs.length)].group } : null; },
     run: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group), v = D.sampleValue(g); return opOf(c, a.k).sample === v ? [] : [O.set(PP(c).concat('ops', a.k, 'sample'), v)]; } },
 ]);
@@ -346,4 +346,5 @@ function voice(tr, pt, x, y, w, h, drum) {
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
 }
+V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

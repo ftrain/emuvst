@@ -40,7 +40,7 @@ const TIP_MAX = 80;
 // three lines of the tooltip box, with room for the shortcut the registry appends.)
 const TIP_LONG = [
 ];
-function tipFaults(s) {
+function tipFaults(s, o = {}) {
   const out = faults(s);
   const body = s.replace(/ \((?:[⌘⇧⌥A-Z0-9 ,+\-\/←→↑↓]|SPACE|ESC|TAB|ENTER|DELETE|BACKSPACE)+\)$/u, ''); // (the shortcut the registry adds)
   if (body.length > TIP_MAX && !TIP_LONG.some(p => body.startsWith(p))) out.push('over ' + TIP_MAX + ' characters (' + body.length + ')');
@@ -49,6 +49,8 @@ function tipFaults(s) {
   if (/—|–| -- /.test(body)) out.push('a dash aside');
   if ((body.match(/:/g) || []).length > 1) out.push('stacked colons');
   if ((body.match(/\(/g) || []).length > 1) out.push('stacked parentheses');
+  if (/\((shift|option|alt|cmd)\b|\b(shift|option|alt):/i.test(body)) out.push('a modifier aside (say it plainly, or leave it out)');
+  if (!o.status && /^[A-Z][A-Z0-9 \-]{2,}: .*[a-z]{3}/.test(body)) out.push('opens by restating a label');
   return out;
 }
 

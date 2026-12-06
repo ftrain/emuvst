@@ -67,7 +67,7 @@ C.defs('sample', [
   { id: 'sample.clearSearch', label: 'CLEAR THE SEARCH', icon: 'del', when: () => !!U.sample.q, tip: 'Clear the search', gen: () => ({}), run: () => { U.sample.q = ''; } },
   { id: 'sample.import', label: 'IMPORT', short: 'IMPORT', icon: 'import', tip: 'Import a WAV (or drop one on the screen)', gen: () => ({}), run: () => importWav() },
   { id: 'sample.resample', label: 'RESAMPLE', short: 'RESAMPLE', icon: 'rec', tip: 'Record two bars of the master into a new sample, from the next bar', gen: () => ({}), run: () => { if (M.startResample) { M.startResample(-1, 2); K.say('Resampling two bars from the next bar'); } else K.say('Resampling is not available here'); } },
-  { id: 'sample.cat', label: 'A CATEGORY', icon: 'folder', tip: (c, a) => a.cat + ': ' + D.sampleGroups().filter(g => g.cat === a.cat).length + ' instruments', gen: (c, r) => { const cs = D.sampleCats(); return { cat: cs[rnd(r, cs.length)] }; }, run: (c, a) => { U.sample.cat = a.cat; U.sample.q = ''; } },
+  { id: 'sample.cat', label: 'A CATEGORY', icon: 'folder', tip: (c, a) => D.sampleGroups().filter(g => g.cat === a.cat).length + ' instruments', gen: (c, r) => { const cs = D.sampleCats(); return { cat: cs[rnd(r, cs.length)] }; }, run: (c, a) => { U.sample.cat = a.cat; U.sample.q = ''; } },
   { id: 'sample.audition', label: 'LISTEN', icon: 'speaker', when: (c, a) => !!groupNamed(a.group), tip: (c, a) => { const g = groupNamed(a.group); return g ? 'Listen to ' + g.group : ''; },
     gen: pickGroup, run: (c, a) => { U.sample.sel = a.group; audition(groupNamed(a.group)); } },
   { id: 'sample.next', label: 'NEXT INSTRUMENT', icon: 'down', keys: ['down'], tip: 'Play the next instrument', gen: () => ({}), run: () => step(1) },

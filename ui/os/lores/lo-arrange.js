@@ -1,0 +1,126 @@
+// STELLATE 88: LO-RES ARRANGE (spec 13.6, 13.7; HI-RES's ARRANGE, song version 3: the song is a chain of scenes).
+// SONG: the sections in order, a row each: the handle on the left drags it up or down, a tap on its name chooses it
+// (again: opens it), the length on the right is a grip (drag it left or right; a tap types it). SECTION: the chosen
+// one: play it, rename or colour its scene, ghost it, unlink it, take it out; its chords; what each track plays there
+// (a tap: the track's patterns, REST, NEW NOTES; ALONE makes the change for this section only). SCENES: every scene
+// as a tile, a tap launches it (the screen a set is played from), its own list of what else it can do.
+(function () {
+'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, LO = V.lo;
+const clamp = K.clamp;
+C.defs('lores', [
+  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'Changes make a new scene for this section only' : 'Changes apply to the scene and its ghosts',
+    gen: () => ({}), run: () => { U.lo.alone = U.lo.alone ? 0 : 1; } },
+]);
+const sceneName = k => (E.sceneOf(M.song, k) || {}).name || '?';
+const secCol = k => { const sc = E.sceneOf(M.song, k) || {}; return sc.color && G.C[sc.color] ? sc.color : 'select'; };
+// which section plays now (the song's position; looping a scene, its first section)
+function playingSection() {
+  const s = M.song, T = M.transport || {}; if (!V.playing()) return -1;
+  if (T.mode !== 'SONG') { const sc = s.scenes[M.status && M.status.scene >= 0 ? M.status.scene : s.curScene] || {}; return s.sections.findIndex(x => x.scene === sc.id); }
+  let b = (T.posSteps || 0) / 16; for (let k = 0; k < s.sections.length; ++k) { const n = s.sections[k].bars * (s.sections[k].repeat || 1); if (b < n) return k; b -= n; } return -1;
+}
+
+// ======================================================================= SONG: the sections, a row each
+function song(r, p) {
+  const s = M.song, b = LO.header(r, p), at = U.arrange.at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1)), A = { k: at }, x = b.x + 2, w = b.w - 4;
+  const f = K.cols(x, w, ['1.3fr', '1.2fr', 30, '1.2fr', 30], 2);
+  LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], 26, { cmd: 'section.add', label: 'SECTION', icon: 'plus', face: 'plus', inkOff: 'white' });
+  LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a four-bar section at the end' });
+  LO.btn('lo.ar.ghost', f[2][0], b.y, f[2][1], 26, { cmd: 'section.ghost', args: A, label: '' });
+  LO.btn('lo.ar.unlink', f[3][0], b.y, f[3][1], 26, { cmd: 'section.unlink', args: A });
+  LO.btn('lo.ar.del', f[4][0], b.y, f[4][1], 26, { cmd: 'section.remove', args: A, label: '' });
+  const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, RH = 28, now = playingSection(), d = K.drag, moving = d && /^lo\.ar\.h\d+$/.test(d.h.id) && d.moved ? d : null;
+  if (!s.sections.length) { K.label('lo.ar.none', x + 4, lr.y + 14, w - 8, 'NO SECTIONS', 'g5', 'small'); return; }
+  const maxBars = Math.max(8, ...s.sections.map(q => q.bars * (q.repeat || 1)));
+  LO.scroller('lo.ar.list', lr, s.sections.length * RH + 2, y0 => {
+    s.sections.forEach((sec, k) => {
+      const y = y0 + 1 + k * RH; if (y + RH < lr.y - 2 || y > lr.y + lr.h + 2) return;
+      const ghost = E.isGhost(s, k), sel = k === at, col = secCol(k), cx = x + 28, cw = 128, gx = cx + cw + 2, gw = x + w - 5 - gx;
+      // the handle: drag it up or down to move the section
+      const hid = 'lo.ar.h' + k; K.bevel3(x, y, 26, 26, K.isDrag(hid), 'g12');
+      for (let q = 0; q < 3; ++q) G.fill(x + 7, y + 8 + q * 4, 12, 2, 'g5');
+      K.region(x, y, 26, 26, { id: hid, cursor: 'ns', cmd: 'section.move', args: { k }, tip: 'Move ' + sceneName(k),
+        move: (mx, my) => { K.drag.to = clamp(k + Math.round((my - K.drag.y0) / RH), 0, s.sections.length - 1); },
+        up: (mx, my, dd) => { if (dd && dd.moved && dd.to != null && dd.to !== k) C.exec('section.move', { k, to: dd.to }); } });
+      // the name: a tap chooses it; on the one chosen, a tap opens it
+      const nid = 'lo.ar.s' + k, pr = K.isDrag(nid) && !K.drag.moved;
+      if (ghost) { K.bevel3(cx, y, cw, 26, pr, 'g3'); G.frame(cx + 1, y + 1, cw - 2, 24, col); } else K.bevel3(cx, y, cw, 26, pr, col);
+      if (sel) G.frame(cx - 1, y - 1, cw + 2, 28, 'white', 2);
+      if (k === now) G.icon('play', cx + 3, y + 7, ghost ? 'white' : 'ink');
+      K.elide(nid + '.n', cx + (k === now ? 17 : 5), y + 13, cw - (k === now ? 21 : 9), (ghost ? '◦ ' : '') + (k + 1) + ' ' + sceneName(k), ghost ? 'white' : 'ink', 'small');
+      K.region(cx, y, cw, 26, { id: nid, cursor: 'finger', cmd: sel ? 'lo.view' : 'section.select', args: sel ? { page: 'arrange', v: 'section' } : { k }, cmds: ['section.select', 'lo.view'], tip: sceneName(k) + (ghost ? ', a ghost: the same scene again' : '') + (sel ? '. Tap to open it' : '. Tap to choose it'),
+        click: (mx, my, dd) => { if (dd && dd.moved) return; if (sel) C.exec('lo.view', { page: 'arrange', v: 'section' }); else C.exec('section.select', { k }); } });
+      // the length: a bar to the length, a grip at its end; drag left or right; a tap types it
+      const gid = 'lo.ar.g' + k, bars = sec.bars, fw = Math.max(18, Math.round((gw - 2) * Math.min(1, bars * (sec.repeat || 1) / maxBars)));
+      G.fill(gx, y, gw, 26, 'well'); G.fill(gx + 1, y + 1, fw, 24, ghost ? 'g4' : col);
+      G.fill(gx + fw - 6, y + 4, 5, 18, 'g13'); G.frame(gx + fw - 6, y + 4, 5, 18, 'black');
+      K.elide(gid + '.l', gx + 4, y + 13, gw - 10, bars + (bars === 1 ? ' BAR' : ' BARS') + (sec.repeat > 1 ? ' x' + sec.repeat : ''), 'white', 'small');
+      const set = v => C.exec('section.bars', { k, bars: clamp(Math.round(v), 1, 256) }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
+      K.region(gx, y, gw, 26, { id: gid, cursor: 'ew', cmd: 'section.bars', args: { k }, axis: 'x', tip: 'How long ' + sceneName(k) + ' plays',
+        get: () => (s.sections[k] || {}).bars || 1, set, min: 1, max: 256, def: 4, step: 1,
+        down: () => { K.drag.b0 = bars; },
+        move: mx => { const dd = K.drag; if (!dd.lock) { if (Math.abs(mx - dd.x0) < 5) return; dd.lock = 1; } set(dd.b0 + Math.round((mx - dd.x0) / 8)); },
+        click: (mx, my, dd) => { if (dd && dd.moved) return; LO.numpad('BARS: ' + sceneName(k), { get: () => (s.sections[k] || {}).bars || 1, set: v => C.exec('section.bars', { k, bars: clamp(Math.round(v), 1, 256) }), min: 1, max: 256, def: 4, step: 1 }); } });
+    });
+    if (moving && moving.to != null) G.fill(x, y0 + 1 + moving.to * RH + (moving.to > +moving.h.id.slice(8) ? RH - 2 : -2), w, 3, 'amber');
+  }, { snap: RH });
+}
+LO.SHEETS.append = () => ({ title: 'ADD A SCENE TO THE SONG', items: M.song.scenes.map((sc, i) => ({ label: sc.name, hint: M.song.sections.some(x => x.scene === sc.id) ? '' : 'NOT IN SONG', col: sc.color && G.C[sc.color] ? sc.color : null, cmd: 'section.append', args: { i } })) });
+
+// ======================================================================= SECTION: the chosen one
+LO.opts['scene.prog'] = () => M.song.progs.map(p => p.name);
+LO.gets['scene.prog'] = a => { const sc = M.song.scenes[a.k]; const p = V.progOfScene ? V.progOfScene(M.song, sc) : -1; return typeof p === 'number' ? p : M.song.progs.indexOf(p); };
+function section(r, p) {
+  const s = M.song, b = LO.header(r, p), x = b.x + 2, w = b.w - 4;
+  if (!s.sections.length) { K.label('lo.ar.none', x + 4, b.y + 14, w - 8, 'NO SECTIONS YET', 'g5', 'small'); return; }
+  const k = U.arrange.at = clamp(U.arrange.at | 0, 0, s.sections.length - 1), A = { k }, i = E.sceneIndex(s, s.sections[k].scene), alone = !!U.lo.alone, sc = s.scenes[i] || { pats: [] };
+  const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+  const rows = [
+    { row: [B('section.select', { k: k - 1 }, '', 'left', { w: 30 }), { draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, secCol(k)); G.frame(xx, y, ww, h, 'black'); K.elide('lo.ar.sn', xx + 5, y + h / 2, ww - 10, (k + 1) + '/' + s.sections.length + ' ' + sceneName(k) + (E.isGhost(s, k) ? ', A GHOST' : ''), 'ink', 'small'); } }, B('section.select', { k: k + 1 }, '', 'right', { w: 30 })] },
+    { row: [B('section.launch', A, 'PLAY FROM HERE', 'play'), B('scene.rename', { i }, 'RENAME', 'rename'), B('scene.color', { i }, 'COLOUR', 'fill')] },
+    { row: [B('section.ghost', A, 'GHOST', 'dup'), B('section.unlink', A, 'UNLINK', 'link'), B('section.remove', A, 'TAKE OUT', 'del'), B('scene.delete', { i }, '', 'trash', { w: 30 })] },
+    { row: [{ draw: (xx, y, ww, h) => LO.num('lo.ar.bars', xx, y, ww, h, { cmd: 'section.bars', get: () => (s.sections[k] || {}).bars || 1, set: v => C.exec('section.bars', { k, bars: v }), min: 1, max: 256, step: 1, def: 4, fmt: v => v + (v === 1 ? ' BAR' : ' BARS'), tip: 'How long it plays, in bars', label: 'LENGTH' }) },
+      s.progs.length ? B('lo.sheet', { kind: 'sceneProg', k: i }, 'CHORDS: ' + ((s.progs[LO.gets['scene.prog']({ k: i })] || {}).name || 'NONE'), 'chord') : { label: 'NO CHORDS' }], h: 30 },
+    { row: [{ label: 'WHAT EACH TRACK PLAYS', col: 'g4', w: '2fr' }, B('lo.alone', {}, 'ALONE', null, { on: alone, col: 'amber', ink: 'ink' })] },
+    ...s.tracks.map((t, ti) => { const pi = sc.pats[ti], pat = pi >= 0 ? t.patterns[pi] : null;
+      return { row: [{ draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, 'g12'); G.fill(xx, y, 5, h, G.TRACK[ti % 8]); K.elide('lo.ar.tn' + ti, xx + 9, y + h / 2, ww - 12, t.name, 'ink', 'small'); } },
+        B('lo.sheet', { kind: 'cell', k, t: ti }, pat ? pat.name : 'REST', pat ? 'pPattern' : 'del', { w: '1.3fr', tip: t.name + ' in ' + sceneName(k) + ': choose its pattern' })] }; }),
+  ];
+  LO.form('lo.ar.sec', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+}
+LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] || {}).name || ''), items: M.song.progs.map((q, pi) => ({ label: q.name, hint: (q.chords || []).length + ' CHORDS', cmd: 'scene.prog', args: { k: sh.k, p: pi }, on: LO.gets['scene.prog']({ k: sh.k }) === pi })) });
+LO.SHEETS.cell = sh => { const s = M.song, t = s.tracks[sh.t]; if (!t || !s.sections[sh.k]) return { title: 'NOTHING HERE', items: [] }; const alone = !!U.lo.alone, sc = E.sceneOf(s, sh.k) || { pats: [] };
+  return { title: t.name + ' IN ' + sceneName(sh.k) + (alone ? ', ALONE' : ''), items: [{ label: '+ NEW NOTES', cmd: 'cell.newNotes', args: { k: sh.k, t: sh.t, alone } }, { label: 'REST', icon: 'del', cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: -1, alone }, on: !(sc.pats[sh.t] >= 0) }]
+    .concat(t.patterns.map((q, pi) => ({ label: q.name, hint: q.len + ' STEPS', col: G.TRACK[sh.t % 8], cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: pi, alone }, on: sc.pats[sh.t] === pi }))) }; };
+
+// ======================================================================= SCENES: tiles, a tap launches one
+function scenes(r, p) {
+  const s = M.song, b = LO.header(r, p), x = b.x + 2, w = b.w - 4, playing = V.playing();
+  LO.btn('lo.sc.add', x, b.y, (w - 2) / 2, 26, { cmd: 'scene.capture', label: 'ADD SCENE', face: 'plus', inkOff: 'white' });
+  LO.btn('lo.sc.loop', x + (w + 2) / 2, b.y, (w - 2) / 2, 26, { cmd: 'transport.loop', label: 'LOOP', col: 'select' });
+  const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, TH = 54, cs = K.cols(x, w - 5, ['1fr', '1fr', '1fr'], 2);
+  LO.scroller('lo.sc.list', lr, Math.ceil(s.scenes.length / 3) * (TH + 2) + 2, y0 => {
+    s.scenes.forEach((sc, i) => {
+      const c = cs[i % 3], y = y0 + 1 + Math.floor(i / 3) * (TH + 2), id = 'lo.sc.' + i; if (y + TH < lr.y - 2 || y > lr.y + lr.h + 2) return;
+      const cur = s.curScene === i, pr = K.isDrag(id) && !K.drag.moved, col = sc.color && G.C[sc.color] ? sc.color : G.TRACK[i % 8];
+      K.bevel3(c[0], y, c[1], TH, pr, cur ? col : 'g12');
+      if (!cur) G.fill(c[0] + 2, y + 2, c[1] - 4, 4, col);
+      K.elide(id + '.n', c[0] + 5, y + 16, c[1] - 34, sc.name, 'ink', 'small');
+      s.tracks.forEach((t, j) => G.fill(c[0] + 5 + j * Math.min(8, Math.floor((c[1] - 10) / Math.max(1, s.tracks.length))), y + TH - 17, 4, 4, sc.pats[j] >= 0 ? G.TRACK[j % 8] : 'g9'));
+      K.label(id + '.i', c[0] + 5, y + TH - 7, c[1] - 10, (i + 1) + (cur ? (playing ? ' · PLAYING' : ' · HERE') : ''), cur ? 'ink' : 'g6', 'small');
+      K.region(c[0], y, c[1], TH, { id, cursor: 'finger', cmd: 'scene.launch', args: { i }, tip: C.tipOf('scene.launch', { i }), click: (mx, my, d) => { if (d && d.moved) return; C.exec('scene.launch', { i }); } });
+      LO.btn(id + '.more', c[0] + c[1] - 28, y + 2, 26, 26, { cmd: 'lo.sheet', args: { kind: 'scene', i }, label: '…', icon: null, font: 'title', tip: 'Add, rename, colour or delete this scene' });
+    });
+  });
+}
+LO.SHEETS.scene = sh => { const sc = M.song.scenes[sh.i]; if (!sc) return { title: 'NO SCENE', items: [] }; const i = sh.i;
+  return { title: 'SCENE ' + sc.name, items: [{ label: 'PLAY IT', icon: 'play', cmd: 'scene.launch', args: { i } }, { label: 'ADD TO THE SONG', icon: 'plus', cmd: 'section.append', args: { i } }, { label: 'RENAME', icon: 'rename', cmd: 'scene.rename', args: { i } },
+    { label: 'ANOTHER COLOUR', icon: 'fill', cmd: 'scene.color', args: { i } }, { label: 'DELETE', icon: 'trash', cmd: 'scene.delete', args: { i } }] }; };
+
+LO.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tab: 'arrange', hi: 'arrange',
+  views: [{ key: 'song', name: 'SONG', covers: ['section.add', 'section.append', 'section.ghost', 'section.unlink', 'section.remove', 'section.move', 'section.bars', 'section.select'] },
+    { key: 'section', name: 'SECTION', covers: ['section.*', 'cell.set', 'cell.newNotes', 'scene.rename', 'scene.color', 'scene.delete', 'scene.prog', 'lo.alone'] },
+    { key: 'scenes', name: 'SCENES', covers: ['scene.launch', 'scene.capture', 'scene.rename', 'scene.color', 'scene.delete', 'section.append'] }],
+  draw(r, p) { const v = LO.viewOf('arrange'); if (v === 'section') section(r, p); else if (v === 'scenes') scenes(r, p); else song(r, p); } });
+})();

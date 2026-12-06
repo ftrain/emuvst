@@ -215,4 +215,5 @@ C.defs('global', [
       return window.S88Edits.addLane(c.s, t, pi, a.dst);
     } },
 ]);
+V.modLo = { GROUPS, groupOf, groupDests, assigned, dstId, SRC_SHORT, NL, NR }; // (LO-RES's MOD lists the same routes)
 })();

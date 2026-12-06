@@ -32,7 +32,7 @@ C.ctx = () => {
   return { s, t, tr, p, pat: tr.patterns[p], U, M, V: window.S88V, K, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
 };
 const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
-C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
+C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
 C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
 C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();

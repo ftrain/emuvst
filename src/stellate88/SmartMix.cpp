@@ -402,7 +402,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             if (x.scene < 0 || x.scene >= int(s.scenes.size())) continue;
             const int p = s.scenes[size_t(x.scene)].pats[t];
             if (p < 0 || p >= int(tr.patterns.size())) continue;
-            const int bars = std::min(x.bars, 32);
+            // (a pattern with SUBs: the section as it plays, up to 128 bars, so each variant counts its share of the loops)
+            const int bars = std::min(x.bars, tr.patterns[size_t(p)].subs.empty() ? 32 : 128);
             auto key = std::make_tuple(x.scene, p, bars);
             auto it = rendered.find(key);
             if (it == rendered.end()) { int len = 16; Json notes = renderPattern(s, t, p, bars, x.scene, len); it = rendered.emplace(key, std::make_pair(std::move(notes), len)).first; }

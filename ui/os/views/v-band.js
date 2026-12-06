@@ -181,7 +181,7 @@ function map(list, x, y, w, h) {
   [0, 1].forEach(t2 => K.button('bd.tool.' + t2, x + 6 + t2 * 96, y + 6, 94, 18, { cmd: 'band.tool', args: { v: t2 } }));
   K.button('bd.zin', x + w - 54, y + 6, 22, 18, { cmd: 'band.zoom', args: { d: 1 }, label: '' });
   K.button('bd.zout', x + w - 28, y + 6, 22, 18, { cmd: 'band.zoom', args: { d: -1 }, label: '' });
-  const tipOf = g => g.name + (yearOf(g) != null ? ' · ' + yearText(g) : '') + (g.place ? ' · ' + g.place : '') + ' · ' + (g.family || '') + ' · ' + (g.bpm || '?') + ' BPM' + (g.mode ? ' · ' + g.mode : '') + (bandOf(genreRec(g.name)).length ? ' · ' + bandOf(genreRec(g.name)).map(b => b[1]).join(', ') : '');
+  const tipOf = g => g.name + (yearOf(g) != null ? ' · ' + yearText(g) : '') + (g.place ? ' · ' + g.place : '') + ' · ' + (g.family || '') + ' · ' + (g.bpm || '?') + ' BPM' + (g.mode ? ' · ' + g.mode : '');
   K.region(x, y + 28, w, h - 28, { id: 'bd.map', cursor: tool ? 'pencil' : 'hand', cmds: ['band.pan', 'band.pick', 'band.pathStar', 'band.buildPath', 'band.zoom'], tip: hover ? tipOf(hover) : tool ? 'Draw a path across the stars' : 'Click a star to pick a genre',
     down: () => { K.drag.cx = v.cx; K.drag.cy = v.cy; if (tool) U.band.path = []; },
     move: (mx2, my2) => {
@@ -391,6 +391,7 @@ async function buildPath(names) {
     V.setSong(song); U.band.path = []; K.say('Built a song through ' + names.length + ' genres');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's BAND shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.view', label: 'MAP OR LIST', noIcon: 'its label', short: (c, a) => ['MAP', 'LIST'][a.v], icon: (c, a) => ['star', 'folder'][a.v], on: (c, a) => (U.band.list ? 1 : 0) === a.v, tip: (c, a) => ['Genres as a map', 'Genres as a sortable list'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.band.list = a.v; } },

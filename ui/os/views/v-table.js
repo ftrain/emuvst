@@ -561,4 +561,5 @@ function automorph(set, d, op, plays, x, y, w, h) {
   });
   K.button('tb.mclr', r.x, r.y + r.h - 18, r.w, 18, { cmd: 'morph.clear', label: 'CLEAR THE PATH' });
 }
+V.tableLo = { sets, curSet, curOp, dimsOf, isCube, livePos, cube, waterfall, wave, morphOf, fCoord, build, paint, stagePoint, fromXYZ, editable, LOOPS, SHAPES, TOOLS }; // (LO-RES's TABLE draws the same pictures)
 })();

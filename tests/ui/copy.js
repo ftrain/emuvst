@@ -20,7 +20,17 @@ module.exports = (H, assert) => {
   T['copy: tooltips and status lines are short plain phrases'] = async () => {
     // every page drawn, in both modes, so its controls' tooltips are seen even when run alone
     for (const p of V.pages) { V.go(p.key); H.frames(2); }
-    if (V.lo && V.lo.TABS) { U.lo.on = 1; for (const t of V.lo.TABS) { U.lo.tab = t.key; H.frames(2); } U.lo.on = 0; V.go('notes'); H.frames(1); }
+    // LO-RES: every page and view, on a drum, a poly and a mono track, and every sheet (a long press shows the tips)
+    const LO = V.lo;
+    if (LO && LO.pages) {
+      U.lo.on = 1; H.frames(1);
+      const of = m => Math.max(0, H.M.song.tracks.findIndex(t => (t.mode === 2 ? 1 : t.mode) === m));
+      for (const m of [3, 0, 1]) { V.selectTrack(of(m)); for (const p of LO.pages) {
+        if (p.tab === 'more') C.exec('lo.card', { card: p.key }); else C.exec('lo.tab', { tab: p.key });
+        for (const v of (LO.viewsOk ? LO.viewsOk(p) : []).concat([{ key: null }])) { if (v.key) U.lo.view[p.key] = v.key; H.frames(1); } } }
+      for (const kind of Object.keys(LO.SHEETS || {})) { try { C.exec('lo.sheet', { kind, slot: 0, mode: 'move', page: 'notes', k: 0, t: 0, i: 0, cmd: 'song.scale', args: {} }); H.frames(1); } catch (e) { /* a sheet that needs more */ } C.exec('lo.sheetClose'); }
+      U.lo.on = 0; V.go('notes'); H.frames(1);
+    }
     // every command's tooltip, with the arguments its gen draws
     const r = prng(88), ctx = C.ctx();
     for (const c of C.all()) for (let k = 0; k < 6; ++k) {
@@ -30,7 +40,7 @@ module.exports = (H, assert) => {
     for (const p of V.pages) if (p.tip && !tips.has(p.tip)) tips.set(p.tip, 'page ' + p.key);
     const bad = [];
     for (const [s, where] of tips) for (const why of Copy.tipFaults(s)) bad.push(where + ': ' + why + ': "' + s + '"');
-    for (const [s, where] of says) for (const why of Copy.tipFaults(s)) bad.push('status on ' + where + ': ' + why + ': "' + s + '"');
+    for (const [s, where] of says) for (const why of Copy.tipFaults(s, { status: true })) bad.push('status on ' + where + ': ' + why + ': "' + s + '"');
     for (const [s, where] of drawn) for (const why of Copy.faults(s)) bad.push('drawn on ' + where + ': ' + why + ': "' + s + '"');
     if (process.env.COPY_DUMP) require('fs').writeFileSync(process.env.COPY_DUMP, JSON.stringify({ tips: [...tips], says: [...says], drawn: [...drawn] }, null, 1));
     assert.deepStrictEqual(bad, [], bad.length + ' copy faults:\n' + bad.join('\n'));

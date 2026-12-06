@@ -141,7 +141,7 @@ struct Engine::TrackRt {
     double queuedAt = 0, origin = 0;
     long k = 0;
     int pass = 0;
-    int playStep = -1;
+    int playStep = -1, playPass = 0; // (playPass: the pass the step is on, for a SUB's variant)
     bool silent = false;          // the scene rests this track (until a pattern is launched on it)
     // the pattern's lanes where it is now: a value 0..127 per destination (< 0: none); laneNow: the first lane's (the LANE source)
     float lane[LD_COUNT] = {};

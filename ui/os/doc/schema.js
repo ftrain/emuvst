@@ -53,7 +53,14 @@ function build(M) {
   S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
   S.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
   S.lane = obj({ dst: str(64, 'CUTOFF'), vals: arr(int(-1, 127, -1), 0, 64), play: oneOf(S.LANE_PLAY, 'LOOP'), on: bit(1) }, { req: ['dst', 'vals'] });
-  S.pattern = obj({ name: str(16, 'A'), len: int(1, 64, 16), notes: arr(S.note, 0, 4096), mangles: arr(S.mangle, 0, 16), lanes: arr(S.lane, 0, 32) }, { req: ['name', 'len', 'notes'] });
+  // a SUB (section 19): a rectangle of the pattern (steps s..s+len-1, rows lo..hi: notes, or pads on a drum track) with
+  // a chain of variants, each played rep loops in turn. The shown variant (sel) is the pattern's own notes inside the
+  // rectangle (its stored notes are empty); the others keep theirs, steps from s and rows from lo
+  S.subVar = obj({ rep: int(1, 16, 1), notes: arr(S.note, 0, 1024) }, { req: ['rep', 'notes'] });
+  S.sub = obj({ s: int(0, 63, 0), len: int(1, 64, 1), lo: int(0, 127, 0), hi: int(0, 127, 127), sel: int(0, 15, 0), vars: arr(S.subVar, 1, 16) }, { req: ['s', 'len', 'lo', 'hi', 'vars'] });
+  S.pattern = obj({ name: str(16, 'A'), len: int(1, 64, 16), notes: arr(S.note, 0, 4096), mangles: arr(S.mangle, 0, 16), lanes: arr(S.lane, 0, 32), subs: arr(S.sub, 0, 8) }, { req: ['name', 'len', 'notes'] });
+  // two SUBs overlap when their steps and their rows both meet
+  S.subsOverlap = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len && a.lo <= b.hi && b.lo <= a.hi;
   const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1) });
   // (lyric: a chant's, a word a note across the whole form, runs to 430 characters (ORGANUM, seed 8735); at 400 the
   // kernel refused the band's build and BUILD did nothing: the flake 'built: undefined')
@@ -157,6 +164,15 @@ function build(M) {
       if (t.cur != null && t.cur >= t.patterns.length) errs.push(`tracks.${i}.cur: ${t.cur} of ${t.patterns.length} patterns`);
       if (t.mode === 3 && !Array.isArray(t.kit)) errs.push(`tracks.${i}.kit: a drum track without a kit`);
       t.patterns.forEach((p, k) => (p && p.lanes || []).forEach((l, j) => { if (l && Array.isArray(l.vals) && l.vals.length !== p.len) errs.push(`tracks.${i}.patterns.${k}.lanes.${j}: ${l.vals.length} values for ${p.len} steps`); }));
+      // SUBs: inside the pattern, rows in order, the shown variant there, none over another
+      t.patterns.forEach((p, k) => (p && Array.isArray(p.subs) ? p.subs : []).forEach((u, j) => {
+        if (!u || !Array.isArray(u.vars)) return;
+        const at = `tracks.${i}.patterns.${k}.subs.${j}`;
+        if (u.s + u.len > p.len) errs.push(`${at}: steps ${u.s} to ${u.s + u.len - 1} past the pattern's ${p.len}`);
+        if (u.lo > u.hi) errs.push(`${at}: rows ${u.lo} to ${u.hi}`);
+        if ((u.sel || 0) >= u.vars.length) errs.push(`${at}.sel: ${u.sel} of ${u.vars.length} variants`);
+        p.subs.forEach((o, m) => { if (m > j && o && S.subsOverlap(u, o)) errs.push(`${at}: over SUB ${m}`); });
+      }));
     });
     (s.scenes || []).forEach((sc, k) => {
       if (!sc) return;

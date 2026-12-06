@@ -54,7 +54,7 @@ C.defs('arrange', [
   { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Section menu: launch, rename, colour, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   // NEW NOTES: an empty pattern for this track, as long as the section, placed in it, and NOTES open on it to write
   { id: 'cell.newNotes', label: 'NEW NOTES', icon: 'newnotes', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].patterns.length < 64,
-    tip: (c, a) => 'A new empty pattern for ' + (c.s.tracks[a.t] || c.tr).name + ', as long as this section' + (a.alone ? ', in this section only' : ''),
+    tip: (c, a) => 'New empty notes for ' + (c.s.tracks[a.t] || c.tr).name + (a.alone ? ', this section only' : ''),
     gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { t: rnd(r, c.s.tracks.length), alone: r() < 0.3 }) : null; },
     run: (c, a) => {
       const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
@@ -190,7 +190,10 @@ function draw(r) {
         for (let s0 = 0; s0 < steps; s0 += p.len) for (const q of p.notes) { if (s0 + q.s >= steps) continue; G.fill(xx + (s0 + q.s) / steps * ww, ty + rowH - 6 - (q.n - lo) / span * (rowH - 16), Math.max(1, Math.min(q.l, steps - s0 - q.s) / steps * ww), 2, col + (ghost ? '' : 'd')); }
       }
       const vx = Math.max(xx, gx), vw = Math.min(xx + ww, gx + gw) - vx;
-      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6, p.name, ghost ? 'white' : 'ink', 'small');
+      // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right
+      const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16;
+      if (subs) G.icon('sub', vx + vw - 15, ty + 3, 'ink');
+      if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3, ty + 8, vw - 6 - (subs ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
     });
   });
   if (songPlaying) { const px = bx(pb); if (px >= gx && px <= gx + gw) G.fill(px, y, 2, gridH, 'play'); }
