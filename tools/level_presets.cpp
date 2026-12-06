@@ -30,6 +30,7 @@ constexpr double SR = 48000;
 constexpr int BLOCK = 512;
 constexpr double PRESET_TARGET = -20; // LUFS of one preset at C3 alone, track at 100, master at unity
 constexpr double SONG_TARGET = -14;   // LUFS integrated of a demo song through the whole master
+constexpr double LIMIT_DB = 3;        // the most the master's limiter may take off a song's peaks, 99% of the time
 // where each role sits against the song's drums (LU)
 double roleOffset(int role) {
     switch (role) {
@@ -86,7 +87,7 @@ struct Measure {
         return meas::loudness(ml, mr, SR).momentaryMax; // the loudest 400 ms: fair to a pluck and a pad alike
     }
     // a song: the whole (through the master) and each track (its output, as the mix hears it)
-    struct SongLoud { double whole; std::vector<double> tracks; std::vector<int> roles; };
+    struct SongLoud { double whole; std::vector<double> tracks; std::vector<int> roles; double limP99 = 0; };
     SongLoud song(const Json& song, double maxSecs) const {
         auto st = fresh();
         st->setSong(song);
@@ -102,8 +103,10 @@ struct Measure {
         std::vector<std::vector<float>> tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
         const int bars = song["loop"][1].integer(16) - song["loop"][0].integer(0);
         const double secs = std::min(maxSecs, bars * 4 * 60.0 / song["bpm"].num(120));
+        std::vector<double> lim;
         for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
             e.process(L.data(), R.data(), outs, BLOCK);
+            lim.push_back(e.status().mix.limiterGr);
             ml.insert(ml.end(), L.begin(), L.end());
             mr.insert(mr.end(), R.begin(), R.end());
             for (int t = 0; t < nt; ++t) {
@@ -113,6 +116,8 @@ struct Measure {
         }
         SongLoud r;
         r.whole = meas::loudness(ml, mr, SR).integrated;
+        std::sort(lim.begin(), lim.end());
+        r.limP99 = lim.empty() ? 0 : lim[lim.size() * 99 / 100];
         const Status s = e.status();
         for (int t = 0; t < nt; ++t) { r.tracks.push_back(meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated); r.roles.push_back(s.mix.role[t]); }
         return r;
@@ -224,7 +229,14 @@ int main(int argc, char** argv) {
                 trims->set(name, Json(total));
             }
             // the whole to the target, by song.mix.gain (after the tracks moved: approximately; run it again to settle)
-            const double gain = std::round((r->operator[]("gain").num(0) + (SONG_TARGET - a.whole)) * 100) / 100;
+            // ... but no louder than the true-peak limiter can make it without working hard: its reduction at most
+            // LIMIT_DB for 99% of the song. (Without that the trim went on up into the master's limiter and, before it
+            // came after the limiter, the tape: RIVER +16 dB, its peaks 13 dB into a clip; Paul: "Choir voices now
+            // distort -- even lower volumes".) Such a song plays under -14 LUFS; it says so.
+            const double want = r->operator[]("gain").num(0) + (SONG_TARGET - a.whole);
+            const double cap = r->operator[]("gain").num(0) - std::max(0.0, a.limP99 - LIMIT_DB);
+            const double gain = std::round(std::min(want, cap) * 100) / 100;
+            if (cap < want) std::printf(" [the limiter: %.1f dB at the 99th percentile, the trim held to %+.1f]", a.limP99, cap);
             r->set("gain", Json(std::clamp(gain, -24.0, 24.0)));
             std::printf("; worst %.1f LU; gain %+.1f dB\n", worst, gain);
         }
