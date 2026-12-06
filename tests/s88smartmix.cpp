@@ -225,7 +225,12 @@ int main() {
             apply(after, r["ops"]);
             for (const auto& op : r["ops"].items()) {
                 const Json& v = op["value"];
-                if (op["path"][size_t(0)].str("") == "tracks") check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
+                if (op["path"][size_t(0)].str("") != "tracks") continue;
+                if (op["path"].size() > 4 && op["path"][size_t(4)].str("") == "lanes") { // a LEVEL lane moved with its fader (FIFTY HERTZ's fades)
+                    bool ok = v.isArray();
+                    for (const auto& x : v.items()) ok = ok && x.isNumber() && x.num() >= -1 && x.num() <= 127;
+                    check(ok, f + ": a LEVEL lane in range");
+                } else check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
             }
             auto st2 = fresh();
             st2->setSong(after);

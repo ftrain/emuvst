@@ -53,6 +53,7 @@ const mangleDsts = c => c.pat.mangles.flatMap((m, i) => ((D.mangleDef(m.type) ||
 const laneDsts = c => [...new Set(S3.LANE.DSTS.filter(d => d !== 'VELOCITY').concat((M.DESTS || []).map(x => x.id).filter(x => x !== 'OFF')))].concat(mangleDsts(c));
 const dstLabel = (c, dst) => { const m = /^MANGLE (\d+) (.+)$/.exec(dst || ''); if (!m) return V.destLabel ? V.destLabel(dst, c.t) : dst || ''; const mg = c.pat.mangles[+m[1]], d = mg && D.mangleDef(mg.type), q = d && d.p.find(x => x[0] === m[2]); return (mg ? mg.type : 'MANGLE') + ' ' + (q ? q[1] : m[2]); };
 const laneName = (c, j) => c.pat.lanes[j] ? dstLabel(c, c.pat.lanes[j].dst) : '';
+V.laneDsts = c => laneDsts(c || C.ctx()); V.laneDstLabel = (dst, c) => dstLabel(c || C.ctx(), dst); // (LO-RES lists them too)
 const laneArgs = (c, r) => c.pat.lanes.length ? { j: rnd(r, c.pat.lanes.length) } : null;
 const mArgs = (c, r) => c.pat.mangles.length ? { i: rnd(r, c.pat.mangles.length) } : null;
 const lohi = (vals, d = [0, 127]) => { const v = vals.filter(x => x >= 0); return v.length > 1 && Math.min(...v) < Math.max(...v) ? [Math.min(...v), Math.max(...v)] : d; };

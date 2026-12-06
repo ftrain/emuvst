@@ -1123,6 +1123,82 @@ and the effects' settings on MIX; text entry without a hardware keyboard (rename
 fingers on two bars); the native window does not resize itself on a mode change, and the View menu item has no check
 mark; the browser does not remember the mode between visits.
 
+**Since then**: 13.7 finishes it (every page, by touch) and says how the two screens stay in step.
+
+### 13.7 Keeping two screens (2026-12-06, branch s88-lores2)
+
+Paul: *"Lo res is great but I need a way to drag the keys up and down to get to different parts of the keyboard. Go
+ahead and finish lores. Make everything work including arranger. Make it easy for you to preserve both versions in the
+future. Be mindful that it's a touch interface in reality."*
+
+**The rule, for whoever adds the next feature.** A feature is a command (C.def). HI-RES draws a control for it on a
+page (`ui/os/views/v-*.js`); LO-RES reaches the same command from one of its pages (`ui/os/lores/lo-*.js`). Nothing else
+is shared or forked: the kit (`ui/os/kit.js`) and LO-RES's widgets (`lo-kit.js`) draw both; the layout is the only
+thing LO-RES owns. When you add a command:
+
+1. Add it to a LO-RES page: a row of `LO.form` (a bar, a number, a choice, a button), a sheet (`LO.SHEETS.kind`), or a
+   control of your own, and name it in that page's `covers` (or the view's: `views[i].covers`; `'prefix.*'` works).
+2. Or, only if it is a gesture of HI-RES's own view (a zoom, a scroll, a pop-up), give the reason in `LO.EXCLUDE`
+   (`ui/os/lores/lo-parity.js`, or from the page's own file).
+3. A new HI-RES page needs a LO-RES page standing for it (`LO.add({hi: key})`), a card of MORE at least.
+4. If a finger has to do something first (choose a tool, make a cube, add a lane), write it in `LO.PATHS`
+   (`lo-parity.js`): the commands, in order. A control that only switches a mode can say what it leads to (`leads`).
+
+**Which test catches you.** `node tests/ui/run.js`:
+- *lo-res parity (13.7)* fails when a command has neither a LO-RES page nor a reason, when a reason or a cover names
+  nothing, when a HI-RES page has no LO-RES page (`LO.parity()`).
+- *the LO-RES walk, by touch* (`tests/ui/walk.js`) is a finger: each step taps, drags or holds a control on the
+  320 x 200 screen with touch pointer events, never a command. It prefers what runs a command not yet reached, then
+  what leads to one (a sheet, a view, a card), then goes where one lives (`LO.navTo`: the tab, the card, the view, a
+  kind of track). After 4,000 gestures it sweeps what is left, one command at a time, following its `LO.PATHS` and
+  every control of its page in turn. Every covered command must be reached; after every gesture the invariants of the
+  HI-RES walk hold (schema, undo then redo, no op in place, the lints). Its coverage is
+  `tests/ui/commands-covered-lores.json`.
+- *every page, view, card and sheet draws* runs the lints in each kind of track: no overflow, every target a command
+  with a tip, nothing overlapping, nothing off the page, every target 26 px on its short side.
+- the HI-RES walk is as before (`commands-covered.json`, `commands.dot`).
+
+**The pages.** The tab bar, bottom: PLAY, NOTES, ARRANGE, MIX, MORE. A page with views shows them as buttons in its
+first row (NOTES, with more, as a VIEW button that lists them).
+
+| page | views | what a finger does there |
+|---|---|---|
+| PLAY (ARRANGE's PERFORM) | BARS, REMIX, MOVES | a track at a time, its patterns queued, three bars of a set played as gestures; the thirteen remix pads, length, target, mix, seed; SMOOTH, LATCH/HOLD, ONCE/LOOP/PING-PONG, the recorded lanes cleared, the master's bars |
+| NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
+| ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
+| MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
+| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, BAND (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
+
+**Touch.** Nothing needs a hover: every control is named on screen; the long press (or ? then a tap) shows a card
+saying what a thing does, and on a value it also offers TYPE (the number pad), RESET and, on what a route or a lane
+can move, MODULATE and AUTOMATE, which are HI-RES's right-click. No modifier keys: what shift or option did is a
+tool or a button (SELECT, ALONE, the drum TOOL). Lists and forms scroll under a finger (a drag that starts on a
+button scrolls and does not press it; a flick carries on, slows and settles on a whole row); bars take sideways
+drags, so up and down still scroll. One finger: a second one on the glass is ignored, never a second pointer.
+
+**The keys** (NOTES, a pitched track): the column of keys on the left, 28 px wide, drags up and down through the
+rows; a flick glides and settles on a whole row (`U.lo.sy`, `U.lo.vy`); every C is named with its octave, the root
+is lit, black keys are dark; a tap on a key plays it. The same treatment for every list that does not fit (sheets,
+menus, forms, the sections, the scenes, the frames).
+
+**Typing.** A value: a number field scrubs left and right, and a tap opens a pixel number pad (digits, minus, point,
+DEL, RESET, CANCEL, OK). A name: LO-RES draws its own keyboard over the screen (four rows of keys, SPACE, DEL,
+CANCEL, OK; small letters for lyrics and searches). Each key is the key event it stands for (`K.key`), so a rename
+is the same code with a hardware keyboard, which still works. Chosen over the platform's keyboard because it works
+the same in a browser, the plugin and the native app, and the walk can type with it.
+
+**Which mode a screen opens in** (`LO.startMode`): `?lores=1` or `?lores=0` first; then, in a browser, the mode
+chosen last (localStorage `s88.lores`, written when the mode is switched); then a phone-sized touch screen opens in
+LO-RES (a coarse pointer, and a viewport narrower than 1024 or shorter than 640 CSS px: a phone either way up, an
+iPad upright). The plugin's window and the native app never switch by themselves and do not remember (their windows
+are sized for HI-RES; the app takes `--lores`, both have the menu).
+
+**Native**: ctest `s88native_lores` taps every tab with touch events, a drum step, drags the keys with a finger
+(`swipe x y x1 y1`, new in the headless script) and types a name on LO-RES's keyboard.
+
+**Not done**: no pinch or two-finger gestures (one finger does everything); the native window still does not resize
+on a mode change; HI-RES's own copy of the tips is long for a phone's card (the copy pass shortens it).
+
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
 Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we
@@ -1647,7 +1723,7 @@ large with the rows before and after a tap away, lit while it plays, its ticks a
 
 ![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
 
-**Factory sounds** (category SID; kit CHIP): SID CHORD MAJOR, SID CHORD MINOR, SID CHORD SEVENTH (chord arps over a PWM
+**Factory sounds** (category SID; kit CHIP): SID CHORD MAJOR, SID CHORD MINOR, SID CHORD 7TH (chord arps over a PWM
 pulse), HUBBARD LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
 SID SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
 pulse at 3.5x), SWEEP BASS (a FILTER program: set low and resonant, open over 10 ticks, close over 80), PULSE TRI ORGAN

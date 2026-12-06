@@ -1,0 +1,72 @@
+// STELLATE 88: LO-RES CHORDS (spec 13.6, 13.7; HI-RES's CHORDS). SEQUENCE: which sequence (a tap lists them), its
+// chords as big tiles (a tap opens one), a new one from nothing or the library, duplicate, rename, delete, the whole
+// sequence a step up or down, and which scenes play it. CHORD: the one opened: its degree or root, quality,
+// inversion, bass, length in beats; what usually comes next; add, duplicate, delete, move it earlier or later.
+(function () {
+'use strict';
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, H = window.S88Chords, LO = V.lo;
+const clamp = K.clamp;
+const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+const fill = (row, n) => row.concat(Array(Math.max(0, n - row.length)).fill(null).map(() => ({ draw() {} })));
+LO.opts['chords.pick'] = () => M.song.progs.map(p => p.name);
+
+function sequence(r, p) {
+  const b = LO.header(r, p), s = M.song; U.chords.p = clamp(U.chords.p | 0, 0, Math.max(0, s.progs.length - 1));
+  const pi = U.chords.p, pr = s.progs[pi], rows = [];
+  rows.push({ row: [{ pick: 'chords.pick', label: 'SEQUENCE', w: '3fr' }, B('prog.rename', { p: pi }, '', 'rename', { w: 30 })] });
+  if (pr) {
+    const tiles = pr.chords.map((ch, i) => B('chord.select', { p: pi, i }, H.name(ch, s) + ' · ' + ch.beats, null, { on: U.chords.sel === i, col: 'amber', ink: 'ink', tip: H.name(ch, s) + ', ' + ch.beats + ' beats: tap to open it', click: () => { C.exec('chord.select', { p: pi, i }); C.exec('lo.view', { page: 'chords', v: 'chord' }); } }));
+    if (!tiles.length) rows.push({ text: 'NO CHORDS YET', col: 'g5' });
+    for (let i = 0; i < tiles.length; i += 4) rows.push({ row: fill(tiles.slice(i, i + 4), 4) });
+    rows.push({ row: [B('chord.add', { p: pi, i: pr.chords.length - 1 }, 'ADD A CHORD', 'plus', { face: 'plus', inkOff: 'white' }), B('prog.transpose', { p: pi, d: -1 }, 'DOWN', 'down'), B('prog.transpose', { p: pi, d: 1 }, 'UP', 'up')] });
+    const users = s.scenes.filter(sc => V.progOfScene(s, sc) === pr).map(sc => sc.name);
+    rows.push({ row: [B('lo.sheet', { kind: 'progScenes', p: pi }, users.length ? 'PLAYED IN ' + users.length + ' SCENE' + (users.length === 1 ? '' : 'S') : 'NO SCENE PLAYS IT', 'scene', { tip: 'Which scenes play this sequence' })] });
+  }
+  rows.push({ head: 'SEQUENCES' });
+  rows.push({ row: [B('prog.new', {}, 'NEW', 'newdoc'), B('lo.sheet', { kind: 'progLibrary' }, 'LIBRARY', 'star'), B('prog.dup', { p: pi }, 'COPY', 'dup'), B('prog.remove', { p: pi }, '', 'trash', { w: 30 })] });
+  LO.form('lo.ch.s', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+}
+LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: H.LIBRARY.map((l, lib) => ({ label: l.name, hint: '', icon: 'star', cmd: 'prog.library', args: { lib } })) });
+LO.SHEETS.progScenes = sh => { const s = M.song, pr = s.progs[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
+
+// the picks of the chord opened: each command takes {p, i, value}
+const cur = () => { const s = M.song, pr = s.progs[U.chords.p]; return pr && pr.chords[U.chords.sel]; };
+LO.opts['chord.deg'] = () => H.DEGREES.concat(['ROOT']);
+LO.gets['chord.deg'] = () => { const ch = cur(); return !ch ? 0 : ch.root ? 7 : Math.max(0, H.DEGREES.indexOf(String(ch.deg || 'I').replace(/^[b#]/, ''))); };
+LO.opts['chord.root'] = () => H.ROOTS.slice();
+LO.gets['chord.root'] = () => { const ch = cur(); return ch ? Math.max(0, H.ROOTS.indexOf(String(ch.root || H.ROOTS[H.rootPc ? H.rootPc(ch, M.song) : 0]).toUpperCase())) : 0; };
+LO.opts['chord.q'] = () => H.QUALS.slice();
+LO.gets['chord.q'] = () => { const ch = cur(); return ch ? Math.max(0, H.QUALS.indexOf(ch.q)) : 0; };
+LO.opts['chord.inv'] = () => ['ROOT POSITION', 'FIRST', 'SECOND', 'THIRD'];
+LO.gets['chord.inv'] = () => { const ch = cur(); return ch ? ch.inv | 0 : 0; };
+LO.opts['chord.bass'] = () => H.ROOTS.slice();
+LO.gets['chord.bass'] = () => { const ch = cur(); return ch && ch.bass ? H.ROOTS.indexOf(String(ch.bass).toUpperCase()) : -1; };
+
+function chord(r, p) {
+  const b = LO.header(r, p), s = M.song, pi = U.chords.p, pr = s.progs[pi], i = U.chords.sel, ch = pr && pr.chords[i];
+  if (!ch) {
+    const tiles = pr ? pr.chords.map((c2, k) => B('chord.select', { p: pi, i: k }, H.name(c2, s), null, { col: 'amber', ink: 'ink' })) : [], rows = [{ text: 'TAP A CHORD TO OPEN IT', col: 'g5' }];
+    for (let k = 0; k < tiles.length; k += 4) rows.push({ row: fill(tiles.slice(k, k + 4), 4) });
+    LO.form('lo.ch.c', b, rows); return;
+  }
+  const A = { p: pi, i }, n = pr.chords.length;
+  const rows = [
+    { row: [B('chord.select', { p: pi, i: i - 1 }, '', 'left', { w: 30 }), { draw: (x, y, w, h) => { G.fill(x, y, w, h, 'amber'); G.frame(x, y, w, h, 'black'); K.elide('lo.ch.nm', x + 6, y + h / 2, w - 12, (i + 1) + '/' + n + ' ' + H.name(ch, s), 'ink', 'small'); } },
+      B('chord.select', { p: pi, i: i + 1 }, '', 'right', { w: 30 }), B('chord.close', {}, '', 'del', { w: 30 })] },
+    { row: [{ pick: 'chord.deg', args: A, label: 'DEGREE' }, { pick: 'chord.root', args: A, label: 'ROOT' }] },
+    { row: [{ pick: 'chord.q', args: A, label: 'QUALITY' }, { pick: 'chord.inv', args: A, label: 'LOWEST' }] },
+    { row: [{ pick: 'chord.bass', args: A, label: 'BASS' }, B('chord.bass', Object.assign({ value: -1 }, A), 'NO BASS', null)] },
+    { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.ch.beats', x, y, w, h, { cmd: 'chord.beats', get: () => ch.beats, set: v => C.exec('chord.beats', Object.assign({ beats: v }, A)), min: 1, max: 64, step: 1, def: 4, tip: C.tipOf('chord.beats', A), label: 'BEATS' }) },
+      B('chord.move', Object.assign({ to: i - 1 }, A), 'EARLIER', 'left'), B('chord.move', Object.assign({ to: i + 1 }, A), 'LATER', 'right')] },
+    { row: [B('chord.add', A, 'ADD AFTER', 'plus'), B('chord.dup', A, 'DUPLICATE', 'dup'), B('chord.remove', A, 'DELETE', 'trash')] },
+    { head: 'WHAT OFTEN COMES NEXT' },
+    { row: fill(H.suggest(ch, s).slice(0, 4).map(sg => B('chord.suggest', Object.assign({ chord: sg }, A), H.name(sg, s), null, { tip: 'Add ' + H.name(sg, s) + ' after this one' })), 4) },
+  ];
+  LO.form('lo.ch.c', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
+}
+
+LO.add({ key: 'chords', name: 'CHORDS', icon: 'chord', tab: 'more', hi: 'chords', tip: "CHORDS: the song's chord sequences, a chord at a time",
+  views: [{ key: 'seq', name: 'SEQUENCE', covers: ['chords.pick', 'chord.select', 'chord.add', 'prog.*', 'scene.prog'] },
+    { key: 'chord', name: 'CHORD', covers: ['chord.*'] }],
+  draw(r, p) { if (LO.viewOf('chords') === 'chord') chord(r, p); else sequence(r, p); } });
+})();

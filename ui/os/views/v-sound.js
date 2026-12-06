@@ -173,7 +173,7 @@ function presetItems(cx) {
   const pk = V.presetPicker(cx), items = [];
   if (pk.for === 'patch') items.push({ cmd: 'sound.init', label: 'INIT' });
   let cat = null;
-  for (const it of pk.items) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : {})); }
+  for (const it of pk.items) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
   return items;
 }
@@ -353,4 +353,5 @@ function voice(tr, pt, x, y, w, h, drum) {
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
 }
+V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

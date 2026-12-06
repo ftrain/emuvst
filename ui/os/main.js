@@ -138,7 +138,7 @@ function frontPanel() {
   // the position and the state, on a little LCD
   const lx = f.take(84); G.well(lx, y, 84, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1, six = pos % 4 + 1;
-  K.label('t.pos', lx + 3, y + h / 2, 54, `${String(bar).padStart(3, ' ')}.${beat}.${six}`, T.playing ? 'lcdText' : 'lcdDim', 'ui');
+  K.elide('t.pos', lx + 3, y + h / 2, 54, `${String(bar).padStart(3, ' ')}.${beat}.${six}`, T.playing ? 'lcdText' : 'lcdDim', 'ui');
   const st = chart(); K.label('t.state', lx + 56, y + h / 2, 26, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small', 'right');
   K.region(lx, y, 84, h, { id: 't.posr', tip: 'Where the song is (bar, beat, sixteenth) and what plays: ' + st.state + (M.pluginSettings && M.pluginSettings.syncToHost && M.plugin ? ', following the host' : '') });
   f.take(2);
@@ -376,14 +376,17 @@ function frame(t) {
 
 // ======================================================================= the mouse and the keys
 const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
+// one finger at a time: a second one on the glass (a thumb resting, a two-finger touch) is not a second pointer here
+const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
+  if (second(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
   cv.focus && cv.focus();
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
 });
-cv.addEventListener('pointermove', e => { const p = pos(e); K.pointerMove(p.x, p.y, e); });
-const up = e => { const p = pos(e); K.pointerUp(p.x, p.y); };
+cv.addEventListener('pointermove', e => { if (second(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
+const up = e => { if (second(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });

@@ -543,6 +543,7 @@ module.exports = (H, assert) => {
   // the music driver (spec 20): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
   // playing lit from the engine's status; LO-RES one table at a time
   T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
+   try { await (async () => {
     closeAll(); const Doc = window.S88Doc, O = window.S88Ops;
     const t = trackOfMode(1); keys(t); const path = ['tracks', t, 'patch', 'drv'];
     if (O.get(M.song, path)) C.exec('drv.remove');
@@ -576,14 +577,19 @@ module.exports = (H, assert) => {
     while (O.get(M.song, path)) V.undo();
     assert(!O.get(M.song, path), 'undo removes the driver again');
     V.redo(); H.frames(1);
-    // LO-RES: SOUND's card has a DRIVER button; the page shows one table, its rows a tap apart
-    U.lo.on = 1; H.frames(1); window.S88V.lo.goTab('more'); C.exec('lo.card', { card: 'sound' }); H.frames(2);
-    H.clickId('lo.drv.go'); H.frames(2); assert.strictEqual(U.lo.card, 'driver', 'LO-RES shows the driver');
-    assert(H.hit('lo.drv.tab0') && H.hit('lo.drv.tab3'), 'the four tables as tabs');
-    H.clickId('lo.drv.add'); H.frames(1); assert(H.hit('lo.drv.t'), 'a row picked: its ticks');
-    H.clickId('lo.drv.tab3'); H.frames(1); assert.strictEqual(U.drv.lo, 3, 'FILTER');
+    // LO-RES: DRIVER is a card of MORE; one table at a time, its rows a tap each, the row picked edited below
+    U.lo.on = 1; H.frames(1); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'driver' }); H.frames(2);
+    assert.strictEqual(U.lo.card, 'driver', 'LO-RES shows the driver');
+    const hitBy = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h)));
+    assert(hitBy('lo.drv.tab'), 'the tables as tabs'); C.exec('lo.drv.tab', { tab: 0 }); H.frames(1);
+    const n0 = O.get(M.song, path.concat('arp', 'rows')).length, add = hitBy('drv.row.add');
+    H.click(...H.center(add)); H.frames(1); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows')).length, n0 + 1, 'ROW adds a row by a tap');
+    C.exec('lo.drv.tab', { tab: 3 }); H.frames(1); assert.strictEqual(U.drv.lo, 3, 'FILTER');
+    C.exec('lo.view', { page: 'driver', v: 'setup' }); H.frames(2); assert(hitBy('drv.value'), 'SETUP: the settings');
     assert(!K.lint.size, 'LO-RES lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+    C.exec('lo.view', { page: 'driver', v: 'tables' });
     U.lo.on = 0; while (O.get(M.song, path)) V.undo(); H.page('notes'); H.frames(1);
+   })(); } finally { U.lo.on = 0; K.menu = null; U.lo.sheet = null; H.page('notes'); H.frames(1); }
   };
   return T;
 };

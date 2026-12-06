@@ -327,7 +327,7 @@ const sidArp = (name, notes) => P('SID', name, { filter: 'OFF', slop: 0, ops: [o
   drv: drv({ hr: 1, arp: dtab(notes.map(n => drow(1, n)).concat([dloop(0)])), pulse: pwm(1200, 30, 40) }) });
 sidArp('SID CHORD MAJOR', [0, 4, 7]);
 sidArp('SID CHORD MINOR', [0, 3, 7]);
-sidArp('SID CHORD SEVENTH', [0, 4, 7, 10]);
+sidArp('SID CHORD 7TH', [0, 4, 7, 10]);
 // the Hubbard lead: a pulse whose width sweeps, vibrato after a moment, slides where a note says so, notes that always attack
 P('SID', 'HUBBARD LEAD', { filter: 'LP12', cut: 104, res: 15, slop: 0, glideMode: 2, ops: [osc('PULSE', { pw: 40, env: env(3, 700, 80, 260) })],
   drv: drv({ hr: 2, porta: 80, vib: { depth: 40, speed: 8, delay: 18 }, wave: dtab([drow(1, 2), drow(1, 3)]), pulse: pwm(700, 24, 60) }) });
