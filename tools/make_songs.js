@@ -135,18 +135,26 @@ function river() {
   const DRUM_PAD = [0, 1, 2, 3, -1, 4, -1, 7], PERC_PAD = [4, 5, 6, 5, 4, 5, 6, 6];
   const percTrim = Math.round(20 * Math.log10((PE.level || 80) / (D0.level || 100)) * 10) / 10;
   const pk = n => Object.assign(patchV2(PE.kit.find(p => p.name === n)), { gain: percTrim });
-  T[DR].kit = [0, 1, 2, 3].map(k => patchV2(D0.kit[k])).concat([pk('CONGA'), pk('BONGO'), pk('SHAKER'), patchV2(D0.kit[7])]);
+  // the gong is percussion and colour, not a part (Paul: "mixed so that it sounds musical and atonal, not percussive, and
+  // throws off the mix"): its recording is cut off 17 dB down at 2 s, so it decays to silence inside that (a strike, then
+  // its ring), 6 dB lower, its lows cleared under the bass (HIGH 12 at about 120 Hz), and tuned: its pitch centre is
+  // 142.1 Hz (C#3 and 43 cents: measured), 57 cents up to D, the song's root
+  const gong = patchV2(D0.kit[7]);
+  Object.assign(gong, { filter: 4, cut: 34, res: 0, keytrack: 0 });
+  Object.assign(gong.ops[0], { level: 50, fine: 57, env: { a: 0, d: 1500, s: 0, r: 750 } });
+  T[DR].kit = [0, 1, 2, 3].map(k => patchV2(D0.kit[k])).concat([pk('CONGA'), pk('BONGO'), pk('SHAKER'), gong]);
   const remap = (notes, map) => notes.map(x => Object.assign(clone(x), { n: map[x.n] })).filter(x => x.n >= 0);
   const tile = (notes, len, n) => { const out = []; for (let k = 0; k < n; ++k) for (const x of notes) out.push(Object.assign(clone(x), { s: x.s + k * len })); return out; };
   const dp = name => D0.patterns.find(p => p.name === name).notes, groove = remap(PE.patterns.find(p => p.name === 'GROOVE').notes, PERC_PAD);
-  const BUILD = [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2)), N(15, 7, 1, 70)];
+  const BUILD = [N(0, 0), N(4, 0), N(8, 0), N(12, 0), ...[0, 2, 4, 6, 8, 10, 12, 14].map(k => N(k, 1, 1, 60 + k * 2)), ...[8, 9, 10, 11, 12, 13, 14, 15].map(k => N(k, 1, 1, 80 + k * 2))];
   const CHORUS = [N(0, 0), N(8, 0), N(10, 0, 1, 80), N(4, 1), N(12, 1), ...[0, 4, 8, 12].map(k => N(k, 2, 1, 90)), ...[2, 6, 10, 14].map(k => N(k, 3, 2, 80)), N(15, 2, 1, 60, { r: 2 })];
-  const END = [N(0, 0, 1, 110, { a: 1 }), N(0, 7, 16, 90), N(0, 3, 1, 100)];
+  const END = [N(0, 0, 1, 110, { a: 1 }), N(0, 7, 1, 90), N(0, 3, 1, 100)];
+  const noGong = notes => notes.filter(x => x.n !== 7); // (the gong only where a phrase starts: below)
   const two = notes => tile(remap(notes, DRUM_PAD), 16, 2);
   T[DR].patterns = [
-    pat('INTRO', 32, two(dp('SPARSE')).concat(groove)),
+    pat('INTRO', 32, noGong(two(dp('SPARSE'))).concat(groove, [N(0, 7, 1, 80)])),
     pat('VERSE', 32, two(dp('BEAT')).concat(groove)),
-    pat('BUILD', 64, tile(BUILD, 16, 4)),
+    pat('BUILD', 64, tile(BUILD, 16, 4).concat([N(63, 7, 1, 70)])),
     pat('CHORUS', 32, tile(CHORUS, 16, 2).concat(groove)),
     pat('VERSE 2', 32, two(dp('BEAT'))),
     pat('SEVENS', 16, []),
@@ -213,9 +221,29 @@ function river() {
   ];
   return finish(song);
 }
+// RIVER's scenes by what they do (Paul: "functional names, not PART A"): the migration cuts the clip grid into scenes
+// named PART A, B ...; each is named for the part of the form it starts in (a second scene in the same part: B, C ...),
+// and the version 2 file's own scenes, which no section plays, go
+function riverNames(song) {
+  const FORM = [[0, 'INTRO'], [8, 'VERSE'], [24, 'BUILD'], [28, 'CHORUS'], [44, 'VERSE 2'], [60, 'BREAKDOWN'], [68, 'BUILD 2'], [72, 'PEAK'], [88, 'OUTRO']];
+  const used = new Set(song.sections.map(x => x.scene)), named = new Map(), count = {};
+  let bar = 0;
+  song.sections.forEach(x => {
+    if (!named.has(x.scene)) {
+      const part = FORM.filter(f => f[0] <= bar).pop()[1];
+      count[part] = (count[part] || 0) + 1;
+      named.set(x.scene, count[part] > 1 ? (part + ' ' + ' ABCDEFGH'[count[part]]).slice(0, 16) : part);
+    }
+    bar += x.bars * (x.repeat || 1);
+  });
+  song.scenes = song.scenes.filter(sc => used.has(sc.id));
+  song.scenes.forEach(sc => { sc.name = named.get(sc.id); });
+  song.curScene = 0;
+}
 // RIVER after the engine's migration (version 3): what version 2 cannot say. The programs and where they change; the drum
 // fills and a bass turnaround as SUBs; the perc's sevens as EUCLID mangles; inserts, EQs and lanes, so the sections build
 function riverPost(song) {
+  riverNames(song);
   const T = song.tracks, tr = n => T.find(t => t.name === n), at = (t, name) => t.patterns.find(p => p.name === name);
   const ti = n => T.findIndex(t => t.name === n);
   const NN = (s, n, l, v, o) => Object.assign({ s, n, l: l || 1, v: v || 100, p: 100, c: 0, r: 1, o: 0 }, o || {});
@@ -247,13 +275,20 @@ function riverPost(song) {
   // bar; the sevens as EUCLID mangles against the bar (conga on 0 and 3, bongo on 2 and 5, the shaker on 6 of each 7)
   const fill = [NN(0, 0), NN(4, 1), NN(8, 0), NN(12, 1, 1, 90, { r: 3 }), NN(13, 1, 1, 70), NN(14, 1, 1, 85, { r: 2 }), NN(15, 1)];
   const fillSubs = () => [{ s: 16, len: 16, lo: 0, hi: 3, sel: 0, vars: [{ rep: 7, notes: [] }, { rep: 1, notes: fill }] },
-    { s: 16, len: 1, lo: 7, hi: 7, sel: 0, vars: [{ rep: 7, notes: [] }, { rep: 1, notes: [NN(0, 0, 4, 90)] }] }];
+    { s: 16, len: 1, lo: 7, hi: 7, sel: 0, vars: [{ rep: 7, notes: [] }, { rep: 1, notes: [NN(0, 0, 1, 80)] }] }];
   ['VERSE', 'CHORUS', 'VERSE 2', 'PEAK'].forEach(n => { at(DR, n).subs = fillSubs(); });
   const euclid = (note, hits, rot, vel) => ({ type: 'EUCLID', on: 1, p: { steps: 7, hits, rot, note, vel, accent: 0, len: 1 } });
   const sevens = () => [euclid(4, 2, 0, 100), euclid(5, 2, 5, 90), euclid(6, 1, 1, 70)];
   ['VERSE 2', 'SEVENS', 'PEAK'].forEach(n => { at(DR, n).mangles = sevens(); });
   // the builds: the drums' low end comes back as the bars go (EQ LOW), the snare roll brightening (EQ HIGH)
   at(DR, 'BUILD').lanes = [lane('EQ LOW', ramp(64, 22, 64)), lane('EQ HIGH', ramp(64, 56, 84))];
+  // the gong: on the first bar of every other loop of the intro (a SUB: it, then nothing), and thrown into the hall where
+  // it strikes (SEND A up for a beat, then back to the kit's own), so it blooms behind the band
+  const intro = at(DR, 'INTRO'), tail = at(DR, 'TAIL'), hall = Math.round(DR.sends[0] * 127 / 100);
+  intro.subs = [{ s: 0, len: 1, lo: 7, hi: 7, sel: 0, vars: [{ rep: 1, notes: [] }, { rep: 1, notes: [] }] }]; // (the shown variant: the strike; the second a rest)
+  const throwAt = (len, at) => Array.from({ length: len }, (_, i) => at.some(s => i >= s && i < s + 4) ? 90 : hall);
+  intro.lanes = [lane('SEND A', throwAt(32, [0]))];
+  tail.lanes = [lane('SEND A', throwAt(64, [48]))];
   DR.inserts = insertsOf('GLUE').concat(insertsOf('PUNCH'));
   // ---- BASS: a turnaround up to the root at the end of the riff, every fourth time round
   const D = 50, riff = at(BA, 'RIFF');

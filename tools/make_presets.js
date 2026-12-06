@@ -321,7 +321,11 @@ P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];
 const GM = [36, 38, 39, 42, 46, 45, 37, 56];
 const padP = (i, name, ops, o) => patch(name, Object.assign({ note: GM[i], filter: 'OFF', choke: i === 3 || i === 4 ? 1 : 0, ops }, o || {}));
-const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: env(0, 3000, 100, 150) }, o));
+// a sampled pad plays its one-shot to the end (a drum track ignores a note's length). A recording cut off before it has
+// died away (the gong, a cymbal, an orchestral hat: 17 to 20 dB down at their last sample) stops dead there and rings
+// like a held note at an unrelated pitch: those decay to silence inside their length instead (tools: tails measured)
+const SHOT_DECAY = { GONG: 1500, CYMBAL: 1100, 'ORCH HAT': 260 };
+const sp = (name, o) => smp(name, Object.assign({ keytrack: 0, env: SHOT_DECAY[name] ? env(0, SHOT_DECAY[name], 0, SHOT_DECAY[name] / 2) : env(0, 3000, 100, 150) }, o));
 const KITS = [];
 const K = (name, cat, pads) => KITS.push({ name, cat, pads: PADS, kit: pads.map((p, i) => p ? padP(i, p[0], p[1], p[2]) : padP(i, PADS[i], [])) });
 K('INIT KIT', 'INIT', [['KICK', [drum('808 KICK')]], ['SNARE', [drum('808 SNARE')]], ['CLAP', [drum('CLAP')]], ['HAT', [drum('CLOSED HAT')]], ['OPEN HAT', [drum('OPEN HAT')]], ['TOM', [drum('TOM')]], ['RIM', [drum('RIM')]], ['COWBELL', [drum('COWBELL')]]]);

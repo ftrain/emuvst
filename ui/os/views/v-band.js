@@ -258,6 +258,7 @@ async function buildJourney(names) {
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
 V.bandJourney = buildJourney;
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's BAND shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type a genre and press return: the list goes to it', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),

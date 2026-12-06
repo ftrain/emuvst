@@ -367,4 +367,5 @@ function voice(tr, pt, x, y, w, h, drum) {
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
 }
+V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

@@ -563,4 +563,5 @@ function automorph(set, d, op, plays, x, y, w, h) {
   if (!m.stages.length) G.wrap('No legs yet. Press AIM, then click the frames to morph through, in order.', r.w, 'ui').slice(0, 3).forEach((l, i) => K.label('tb.mh' + i, r.x, ly + rowH + 9 + i * 14, r.w, l, 'g4'));
   K.button('tb.mclr', r.x, r.y + r.h - 18, r.w, 18, { cmd: 'morph.clear', label: 'CLEAR THE PATH' });
 }
+V.tableLo = { sets, curSet, curOp, dimsOf, isCube, livePos, cube, waterfall, wave, morphOf, fCoord, build, paint, stagePoint, fromXYZ, editable, LOOPS, SHAPES, TOOLS }; // (LO-RES's TABLE draws the same pictures)
 })();

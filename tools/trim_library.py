@@ -93,7 +93,8 @@ CAP = {
     'VIBRAPHONE': 0.9, 'XYLOPHONE': 0.5, 'TUBULAR BELLS': 1.2, 'MUSIC BOX': 0.7, 'DULCIMER': 0.7, 'STEEL DRUMS': 0.6,
     'CHURCH BELL': 1.0, 'BALAFON': 0.7, 'CRYSTAL': 0.6,
     'NYLON GUITAR': 0.8, 'STEEL GUITAR': 0.8, 'CLEAN GUITAR': 0.8, 'JAZZ GUITAR': 0.8, 'DIST GUITAR': 0.7,
-    'SITAR': 0.8, 'BANJO': 0.6, 'SHAMISEN': 0.6, 'KOTO': 0.8, 'MANDOLIN': 0.6,
+    'SITAR': 0.8, 'BANJO': 0.6, 'SHAMISEN': 0.6, 'KOTO': 1.0, 'MANDOLIN': 0.6,
+    # (KOTO keeps its first second: its tail loop any sooner and the 54 zone's pitch drifts 4 cents, which s88tune hears)
     'UPRIGHT BASS': 0.6, 'FINGER BASS': 0.6, 'PICK BASS': 0.6, 'FRETLESS BASS': 0.6, 'SLAP BASS': 0.6,
     'TIMPANI': 0.8,
     # the long one-zone VCSL sounds: a sustain keeps its half-second loop, a shot fades sooner
