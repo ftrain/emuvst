@@ -159,28 +159,6 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         }
         for (int b = 0; b < 3; ++b) st.glueGr[b] = float(glueGr[b]);
     } else for (auto& g : st.glueGr) g = 0;
-    // ---------------------------------------------------------------- tape
-    const float tape = clampf(m.tape, 0, 100) / 100;
-    if (tape > 0) {
-        const float d = 1 + 1.5f * tape, bias = 0.05f * tape, r0 = resid(bias);
-        double eIn = 0, eRes = 0;
-        for (int c = 0; c < 2; ++c) {
-            float* x = c ? R : L;
-            for (int i = 0; i < n; ++i) {
-                const float u = x[i] * d + bias, u1 = tapeU1[c];
-                const float du = u - u1;
-                const float r = std::fabs(du) > 1e-5f ? (residF(u) - residF(u1)) / du : resid(0.5f * (u + u1));
-                tapeU1[c] = u;
-                float y = x[i] + (r - r0) / d;
-                // the bias's DC, out
-                dcY[c] += (y - dcY[c]) * dcK;
-                eIn += double(x[i]) * x[i];
-                eRes += double(r - r0) * (r - r0) / (d * d);
-                x[i] = y - dcY[c];
-            }
-        }
-        st.tapeDb = eIn > 1e-12 ? float(10 * std::log10(eRes / eIn + 1e-12)) : -100.f;
-    } else st.tapeDb = -100;
     // ---------------------------------------------------------------- the true-peak limiter
     const float ceil = m.limiter ? std::pow(10.f, clampf(m.ceiling, -12, 0) / 20) : 1e9f;
     const int DL = MAX_LA + 2 * TP_HALF, delay = latency(), H = 2 * TP_HALF;
@@ -225,6 +203,34 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
     const float grMax = -20 * std::log10(std::max(gMin, 1e-6f));
     limGr = std::max(grMax, limGr * std::pow(0.5f, float(n) / float(sr * 0.1)));
     st.limiterGr = limGr;
+    // ---------------------------------------------------------------- tape, after the limiter, 6 dB under its knee
+    // It came before the limiter, a cubic clip that tops out at full scale, and the leveller's trim (RIVER's +16 dB)
+    // drove the bus 13 dB into it: every peak clipped (its residual -6 dB of the signal on RIVER), the voices' worst
+    // (Paul: "Choir voices now distort -- even lower volumes": a fader did not take the song's trim off). Now the
+    // limiter keeps the peaks, and the tape colours what it lets through: driven 6 dB under its knee (a sine at the
+    // ceiling: -28 dB of residual at TAPE 20; a sine 12 dB under it: -50), its output never above its input.
+    const float tape = clampf(m.tape, 0, 100) / 100;
+    if (tape > 0) {
+        constexpr float HR = 0.5f; // the headroom: the bus at -6 dB into the tape, back up after
+        const float d = (1 + 1.5f * tape) * HR, bias = 0.05f * tape, r0 = resid(bias);
+        double eIn = 0, eRes = 0;
+        for (int c = 0; c < 2; ++c) {
+            float* x = c ? R : L;
+            for (int i = 0; i < n; ++i) {
+                const float u = x[i] * d + bias, u1 = tapeU1[c];
+                const float du = u - u1;
+                const float r = std::fabs(du) > 1e-5f ? (residF(u) - residF(u1)) / du : resid(0.5f * (u + u1));
+                tapeU1[c] = u;
+                // (r0 takes the bias's own offset off; what DC the bias leaves with the signal is some 50 dB down: no
+                // high-pass after the limiter, which would lift its peaks)
+                eIn += double(x[i]) * x[i];
+                eRes += double(r - r0) * (r - r0) / (d * d);
+                x[i] += (r - r0) / d;
+                if (std::fabs(x[i]) < 1e-20f) x[i] = 0; // (no denormals out of a dying tail)
+            }
+        }
+        st.tapeDb = eIn > 1e-12 ? float(10 * std::log10(eRes / eIn + 1e-12)) : -100.f;
+    } else st.tapeDb = -100;
     // ---------------------------------------------------------------- the DAC
     if (m.bits < 16) {
         const float lsb = std::ldexp(1.f, -(std::clamp(m.bits, 4, 15) - 1));

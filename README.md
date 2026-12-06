@@ -268,7 +268,10 @@ itself:
 - **Songs:** `build/s88level songs ui --write` balances each demo song's tracks
   against their roles (drums 0, voice -1, bass -2, lead -2.5, keys -4.5, pad
   -5.5, other -7 LU). Tracks within 1.5 LU are left alone. It then sets
-  `song.mix.gain` so the song plays at -14 LUFS. The trims go into
+  `song.mix.gain` so the song plays at -14 LUFS, unless the master's limiter would
+  then take more than 3 dB off its peaks 1% of the time (it holds the trim there
+  and says so). `build/s88voicegain [ui] [song file.json] [thd]` measures the
+  voices' gain staging and the master's tape and limiter. The trims go into
   `tools/levels.json`, which `tools/make_songs.js` applies.
 - **The order:** after regenerating songs, run `s88level songs --write`, then
   `node tools/make_songs.js`, two or three times until it reports nothing
