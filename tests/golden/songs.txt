@@ -9,6 +9,6 @@ chant-beat.json	6a23441f20e0da7e
 choir.json	3d17da5b612889a0
 euclid.json	9f69f6f2bfe5422a
 init.json	25b412286cb3b383
-river.json	4851bfbacdc731bd
+river.json	ea21d2a765ffc6f7
 star-path.json	4c6b88f7dadd505f
 trance-gate.json	948b15b0bda6839a

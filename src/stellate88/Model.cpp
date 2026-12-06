@@ -406,6 +406,17 @@ Song songFromJson(const Json& j0) {
         else if (tj["insert"].isObject() && insertTypeIndex(tj["insert"]["type"].str("OFF")) != INS_OFF) insertFrom(tj["insert"]);
         tr.decay = num(tj, "decay", 50);
         {
+            const Json& e = tj["eq"]; // missing: flat (bypassed)
+            if (e.isObject()) {
+                tr.eq.on = inum(e, "on", 1) ? 1 : 0;
+                tr.eq.low = clampf(num(e, "low", 64), 0, 127); tr.eq.lowF = clampf(num(e, "lowF", tr.eq.lowF), 0, 127);
+                tr.eq.mid = clampf(num(e, "mid", 64), 0, 127); tr.eq.midF = clampf(num(e, "midF", tr.eq.midF), 0, 127);
+                tr.eq.midQ = clampf(num(e, "midQ", tr.eq.midQ), 0, 127);
+                tr.eq.high = clampf(num(e, "high", 64), 0, 127); tr.eq.highF = clampf(num(e, "highF", tr.eq.highF), 0, 127);
+            }
+            tr.baseEq = tr.eq;
+        }
+        {
             const Json& f = tj["follow"];
             tr.follow = FOLLOW_DEGREE;
             if (f.isString()) { for (int k = 0; k < 4; ++k) if (f.str() == FOLLOW_NAMES[k]) tr.follow = k; }
@@ -607,6 +618,14 @@ ParamInfo paramInfo(int i, char* id, char* name) {
     if (i == P_REMIX_MODE) { std::snprintf(id, 32, "remixMode"); std::snprintf(name, 32, "REMIX MODE"); return { id, name, 0, float(RM_COUNT - 1), 0 }; }
     if (i == P_REMIX_LEN) { std::snprintf(id, 32, "remixLen"); std::snprintf(name, 32, "REMIX LEN"); return { id, name, 0, float(numRemixLen - 1), 2 }; }
     if (i == P_REMIX_MIX) { std::snprintf(id, 32, "remixMix"); std::snprintf(name, 32, "REMIX MIX"); return { id, name, 0, 100, 100 }; }
+    if (i >= P_EQ && i < numParams) {
+        static const char* const IDS[EP_COUNT] = { "eqLow", "eqMid", "eqMidF", "eqHigh" };
+        static const char* const NAMES[EP_COUNT] = { "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH" };
+        const int t = (i - P_EQ) / EP_COUNT, k = (i - P_EQ) % EP_COUNT;
+        std::snprintf(id, 32, "t%d_%s", t + 1, IDS[k]);
+        std::snprintf(name, 32, "T%d %s", t + 1, NAMES[k]);
+        return { id, name, 0, 127, k == EP_MIDF ? EqSettings {}.midF : 64.f };
+    }
     const int t = std::clamp(i - P_MUTE, 0, numTracks - 1);
     std::snprintf(id, 32, "t%d_mute", t + 1);
     std::snprintf(name, 32, "T%d MUTE", t + 1);
@@ -641,6 +660,10 @@ float paramFromSong(const Song& s, int i) {
     if (i == P_REMIX_MODE) return float(s.remix.mode);
     if (i == P_REMIX_LEN) return float(s.remix.length);
     if (i == P_REMIX_MIX) return s.remix.mix;
+    if (i >= P_EQ && i < numParams) {
+        const EqSettings& e = s.tracks[size_t((i - P_EQ) / EP_COUNT)].eq;
+        switch ((i - P_EQ) % EP_COUNT) { case EP_LOW: return e.low; case EP_MID: return e.mid; case EP_MIDF: return e.midF; default: return e.high; }
+    }
     return float(s.tracks[size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))].mute);
 }
 
@@ -668,6 +691,11 @@ void paramToSong(Song& s, int i, float v) {
     else if (i == P_REMIX_MODE) s.remix.mode = std::clamp(int(std::lround(v)), 0, RM_COUNT - 1);
     else if (i == P_REMIX_LEN) s.remix.length = std::clamp(int(std::lround(v)), 0, numRemixLen - 1);
     else if (i == P_REMIX_MIX) s.remix.mix = clampf(v, 0, 100);
+    else if (i >= P_EQ && i < numParams) {
+        EqSettings& e = s.tracks[size_t((i - P_EQ) / EP_COUNT)].eq;
+        v = clampf(v, 0, 127);
+        switch ((i - P_EQ) % EP_COUNT) { case EP_LOW: e.low = v; break; case EP_MID: e.mid = v; break; case EP_MIDF: e.midF = v; break; default: e.high = v; }
+    }
     else if (i < numPerformTargets) s.tracks[size_t(i - P_MUTE)].mute = v >= 0.5f ? 1 : 0;
 }
 
@@ -696,6 +724,10 @@ float paramFromJson(const Json& song, int i) {
     if (i == P_REMIX_MODE) { const Json& m = song["remix"]["mode"]; return float(m.isNumber() ? m.integer(0) : remixIndex(REMIX_MODES, RM_COUNT, m.str(""), 0)); }
     if (i == P_REMIX_LEN) { const Json& m = song["remix"]["length"]; return float(m.isNumber() ? m.integer(2) : remixIndex(REMIX_LENGTHS, numRemixLen, m.str(""), 2)); }
     if (i == P_REMIX_MIX) return float(song["remix"]["mix"].num(100));
+    if (i >= P_EQ && i < numParams) {
+        static const char* const KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
+        return float(song["tracks"][size_t((i - P_EQ) / EP_COUNT)]["eq"][KEYS[(i - P_EQ) % EP_COUNT]].num(info.def));
+    }
     return float(song["tracks"][size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))]["mute"].num(0));
 }
 
@@ -745,6 +777,23 @@ void paramToJson(Json& song, int i, float v) {
         if (i == P_REMIX_MODE) r->set("mode", Json(REMIX_MODES[std::clamp(int(std::lround(v)), 0, RM_COUNT - 1)]));
         else if (i == P_REMIX_LEN) r->set("length", Json(REMIX_LENGTHS[std::clamp(int(std::lround(v)), 0, numRemixLen - 1)]));
         else r->set("mix", num);
+        return;
+    }
+    if (i >= P_EQ && i < numParams) { // the track's eq, made (flat, as the defaults) if it has none
+        static const char* const KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
+        Json* tracks = song.find("tracks");
+        const size_t t = size_t((i - P_EQ) / EP_COUNT);
+        if (tracks == nullptr || !tracks->isArray() || t >= tracks->size()) return;
+        Json& tj = tracks->at(t);
+        Json* e = tj.find("eq");
+        if (e == nullptr || !e->isObject()) {
+            const EqSettings d;
+            Json o = Json::object();
+            o.set("on", 1); o.set("low", 64); o.set("lowF", double(d.lowF)); o.set("mid", 64); o.set("midF", double(d.midF));
+            o.set("midQ", double(d.midQ)); o.set("high", 64); o.set("highF", double(d.highF));
+            e = &tj.set("eq", o);
+        }
+        e->set(KEYS[(i - P_EQ) % EP_COUNT], num);
         return;
     }
     if (i < numPerformTargets) {

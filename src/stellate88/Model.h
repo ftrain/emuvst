@@ -1,6 +1,7 @@
 // STELLATE 88 song model and constant tables, as in the prototype's engine.js.
 // Plain C++17, no JUCE: the same code runs headless, in the plugin and (later) in WebAssembly.
 #pragma once
+#include "Eq.h"
 #include "Json.h"
 #include "Tables.h"
 #include <array>
@@ -171,7 +172,7 @@ struct MangleDef {
 // dst: a perform parameter of the track, a voice modulation, the notes' velocity, or a parameter of one of the pattern's
 // mangles (mangle, mparam). By name in the song: LANE_DST_NAMES, or "m<i>.<param id>", or {mangle: i, param: id}.
 enum LaneDst { LD_NONE, LD_LEVEL, LD_PAN, LD_CUTOFF, LD_RES, LD_DRIVE, LD_ENV, LD_DECAY, LD_AGE, LD_SENDA, LD_SENDB, LD_SENDC,
-               LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_VELOCITY, LD_MANGLE, LD_COUNT };
+               LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_EQLO, LD_EQMID, LD_EQMIDF, LD_EQHI, LD_VELOCITY, LD_MANGLE, LD_COUNT };
 extern const char* const LANE_DST_NAMES[LD_COUNT];
 enum LanePlay { LP_LOOP, LP_ONCE, LP_PINGPONG };
 struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; };
@@ -204,6 +205,7 @@ struct Track {
     std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
     int nInserts = 0;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
+    EqSettings eq, baseEq; // the strip EQ (14.1; missing: flat), and as written (a lane is shifted by a perform move from it)
     int follow = 1;   // how the notes follow the chords (FOLLOW_NAMES): written against the scene's home chord, moved as it changes
     // as parsed, for the macros (DECAY scales the envelopes; DRIVE and ENV on a drum track move every pad)
     struct Base { float d[4] = {}, r[4] = {}, s[4] = {}, md = 300, mr = 300, drive = 0, fenv = 0, cut = 110, res = 10; };
@@ -296,7 +298,10 @@ bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef&
 enum TrackParam { TP_LEVEL, TP_PAN, TP_CUTOFF, TP_RES, TP_DRIVE, TP_ENV, TP_DECAY, TP_AGE, TP_SENDA, TP_SENDB, TP_SENDC, TP_COUNT };
 constexpr int P_MASTER = numTracks * TP_COUNT, P_RETURN = P_MASTER + 1, P_STUTTER = P_RETURN + numFx, P_STUTTER_LEN = P_STUTTER + 1;
 constexpr int P_REMIX_MODE = P_STUTTER_LEN + 1, P_REMIX_LEN = P_REMIX_MODE + 1, P_REMIX_MIX = P_REMIX_LEN + 1;
-constexpr int numParams = P_REMIX_MIX + 1;
+// appended (the numbering above holds): each track's strip EQ, 4 a track: EQ LOW, EQ MID, EQ MID FREQ, EQ HIGH (0..127)
+enum EqParam { EP_LOW, EP_MID, EP_MIDF, EP_HIGH, EP_COUNT };
+constexpr int P_EQ = P_REMIX_MIX + 1;
+constexpr int numParams = P_EQ + numTracks * EP_COUNT;
 // Perform-only targets after the host parameters: a track's MUTE (ramp only; not automatable)
 constexpr int P_MUTE = numParams, numPerformTargets = numParams + numTracks;
 int paramIndex(const std::string& id); // "t1_level" .. "stutterLen", "t3_mute"; -1 if unknown

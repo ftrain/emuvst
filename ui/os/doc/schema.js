@@ -25,7 +25,8 @@ function build(M) {
   const env = obj({ a: num(0, 60000, 2), d: num(0, 60000, 400), s: num(0, 100, 80), r: num(0, 60000, 300) });
   // a stage goes to a frame (to), or on a cube to a point (x, y, z 0..127, no `to`): the engine's Op::Stage
   const stage = obj({ to: int(0, 63, 2), x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0), time: num(0, 600000, 400), sync: int(0, 64, 0) });
-  const morph = obj({ on: bit(0), from: int(0, 63, 0), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
+  // morph.from: a frame, or a point on a cube ({x, y, z} 0..127)
+  const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
   S.op = obj({
     type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 15, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
@@ -57,6 +58,9 @@ function build(M) {
     level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
+    // MXA-88 strip EQ (14.1): every value 0..127 as a perform control (gains 64 = 0 dB); missing means flat (bypassed)
+    eq: obj({ on: bit(1), low: num(0, 127, 64), lowF: num(0, 127, 63.5), mid: num(0, 127, 64), midF: num(0, 127, 55.5), midQ: num(0, 127, 51),
+      high: num(0, 127, 64), highF: num(0, 127, 89.75) }),
   }, { req: ['name', 'mode', 'patterns'] });
   // a scene: which pattern each track plays (-1: it rests); a section: a scene placed in the song for some bars
   // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
@@ -180,7 +184,7 @@ function build(M) {
   // ===================================================================== migrations: pure, in order, idempotent
   const clone = x => JSON.parse(JSON.stringify(x));
   const OLD_LANE = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
-  S.LANE = { DSTS: ['VELOCITY', 'LEVEL', 'PAN', 'CUTOFF', 'RESONANCE', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SEND A', 'SEND B', 'SEND C', 'TABLE X', 'TABLE Y', 'TABLE Z', 'FM AMOUNT', 'BEND', 'VOWEL'] };
+  S.LANE = { DSTS: ['VELOCITY', 'LEVEL', 'PAN', 'CUTOFF', 'RESONANCE', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SEND A', 'SEND B', 'SEND C', 'TABLE X', 'TABLE Y', 'TABLE Z', 'FM AMOUNT', 'BEND', 'VOWEL', 'EQ LOW', 'EQ MID', 'EQ MID FREQ', 'EQ HIGH'] };
   const sceneId = (s, k) => { const used = new Set((s.scenes || []).map(x => x.id)); let n = k + 1; while (used.has('s' + n)) n++; return 's' + n; };
   S.newSceneId = s => sceneId(s, (s.scenes || []).length);
   // version 2 to 3 (section 11), as the engine does it (src/stellate88/Song3.cpp migrateSong; tests/fixtures/v3 holds

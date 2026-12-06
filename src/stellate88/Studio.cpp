@@ -325,6 +325,12 @@ std::string Studio::statusJson(bool withTape) const {
         if (!s.tableOn[t]) { o += "null"; continue; }
         o += '['; num(s.tablePos[t][0]); o += ','; num(s.tablePos[t][1]); o += ','; num(s.tablePos[t][2]); o += ']';
     }
+    o += "],\"eq\":[";
+    for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat
+        if (t) o += ',';
+        if (!s.eqOn[t]) { o += "null"; continue; }
+        o += '['; num(s.eqNow[t][0]); o += ','; num(s.eqNow[t][1]); o += ','; num(s.eqNow[t][2]); o += ','; num(s.eqNow[t][3]); o += ']';
+    }
     o += "],\"scenePending\":"; num(s.scenePending);
     o += ",\"section\":"; num(s.section);
     o += ",\"scene\":"; num(s.scene);

@@ -90,6 +90,23 @@ function river() {
     });
     P.cut = 92;
   }
+  // the pad plays a cube (docs/STELLATE88.md 14.4): its TABLE operator reads the ANALOG CUBE (X saw > square >
+  // triangle, Y the resonant filter open > half > closed, Z the pulse width), and each two-bar chord walks a path
+  // through it and back: from a bright, mostly open saw, half a bar to a narrow square a little darker, half a bar on to
+  // a warm, rounder triangle-ish corner with the filter half closed, then BACK AND FORTH, so the chord breathes saw >
+  // hollow > soft > hollow > saw over its two bars. A TABLE Y lane on SWELL closes the filter over the four bars
+  // (darker as the phrase goes on, open again at its top); the slow LFO still drifts X a little. The live point is
+  // TABLE's cube view (status tablePos).
+  {
+    const P = T[PA].patch, A = P.ops[0];
+    Object.assign(A, { table: 'ANALOG CUBE', pos: 0, posY: 0, posZ: 0,
+      morph: { on: 1, from: { x: 0, y: 18, z: 64 }, loop: 2,
+        stages: [{ x: 58, y: 40, z: 22, time: 0, sync: 4 }, { x: 112, y: 70, z: 96, time: 0, sync: 4 }] } });
+    A.level = 80; P.ops[2].level = 22; P.cut = 88;               // the cube to the front (the glass and the saw under it), the filter a little more open
+    P.mod[0] = { src: 0, dst: 0, amt: 0 };                       // no MOD ENV jump along X on the attack (the path does it)
+    P.mod[1] = { src: 2, dst: 5, amt: 10 };                       // LFO 1 drifts X a little
+    T[PA].patterns[0].lanes = [{ dst: 'TABLE Y', vals: Array.from({ length: 64 }, (_, i) => Math.round(52 + 30 * i / 63)), play: 'LOOP', on: 1 }];
+  }
   // the lead (Paul: "the lead on river sounds like an angry baby"). It was the demo's BEND LEAD: a sine at four times
   // the pitch FM'ing a saw (a nasal, metallic buzz), a pulse an octave up, a resonant (35) driven (30) 24 dB filter,
   // a vibrato of 192 cents each way at 1.2 Hz, and a 60 ms glide from any note still sounding. Now: a saw pair a

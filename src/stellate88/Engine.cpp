@@ -43,6 +43,7 @@ void Engine::prepare(double rate, int block) {
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
+    for (auto& e : eqs) e.prepare(sr);
     remixer.prepare(sr);
     arbiter.prepare(sr); // ---- MXA-88
     master.prepare(sr);
