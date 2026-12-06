@@ -156,6 +156,7 @@ function strip(t, i, x, y, w, h) {
   yy += 3;
   [['SENDA', 'A'], ['SENDB', 'B'], ['SENDC', 'C']].forEach(([k, l], j) => { cell(k, yy, l, SEND_COL[j]); yy += row; });
   cell('PAN', yy, 'PAN', 'g3'); yy += row + 3;
+  yy = Math.max(yy, y + h - 24 - 26); // the level and its meter over MUTE and SOLO, as on a desk
   V.perfCell(i, 'LEVEL', bx, yy, bw0, 16, { idp: 'mx', label: 'LEV', col }); yy += 18;
   const m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.4), nseg = 12, sw = (bw0 - 2) / nseg;
   G.fill(bx, yy, bw0, 5, 'well');

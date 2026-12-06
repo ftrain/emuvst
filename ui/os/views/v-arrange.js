@@ -68,7 +68,11 @@ function draw(r) {
   const labW = perf ? 6 + V.PERF_HEAD + V.PERF_W : 118, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
   const total = Math.max(E.songBars(s) + 8, Math.ceil(visBars));
   view.gw = gw; view.total = total;
-  const T = M.transport || {}, songPlaying = V.playing() && T.mode === 'SONG', pb = (T.posSteps || 0) / 16;
+  const T = M.transport || {}, songPlaying = V.playing(), starts0 = []; { let b = 0; s.sections.forEach(x => { starts0.push(b); b += x.bars * (x.repeat || 1); }); }
+  // where the playhead is: the song's bar; looping a scene, inside the first section of that scene (the patterns go by)
+  let pb = (T.posSteps || 0) / 16;
+  if (songPlaying && T.mode !== 'SONG') { const sc = s.scenes[M.status && M.status.scene >= 0 ? M.status.scene : s.curScene] || {}, k = s.sections.findIndex(x => x.scene === sc.id);
+    pb = k < 0 ? -1 : starts0[k] + pb % Math.max(1, s.sections[k].bars * (s.sections[k].repeat || 1)); }
   if (songPlaying && U.arrange.follow && K.now() - (U.arrange.manualAt || -1e9) > 2000 && (pb < U.arrange.scroll || pb > U.arrange.scroll + visBars - 1)) scrollTo(Math.floor(pb) - 1);
   U.arrange.scroll = clamp(U.arrange.scroll, 0, Math.max(0, total - visBars));
   const b0 = U.arrange.scroll, bx = b => gx + (b - b0) * bw, first = Math.floor(b0), last = Math.ceil(b0 + visBars);
