@@ -33,15 +33,15 @@ function boot(opts = {}) {
     const f = fam === 'Departure Mono' ? fonts.dep : fam === 'Silkscreen' ? fonts.silk : fonts.pix;
     return f.width(s, px);
   }
-  const ctx = mkctx();
-  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1024, height: 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
+  const ctx = mkctx(); // (the canvas: one CSS pixel a logical pixel, in either mode)
+  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: window.S88G ? window.S88G.W : 1024, height: window.S88G ? window.S88G.H : 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
   const elements = [];
   global.document = {
     getElementById: () => canvas,
     createElement: tag => { const el = { tag, getContext: () => mkctx(), style: {}, addEventListener() {}, click() { el.clicked = true; }, remove() {}, width: 0, height: 0 }; elements.push(el); return el; },
     body: { appendChild() {} }, fonts: { load: () => Promise.resolve() },
   };
-  global.location = { hash: opts.hash || '' };
+  global.location = { hash: opts.hash || '', search: opts.search || '' };
   global.history = { replaceState() {} };
   let rafQ = [], now = 0;
   global.requestAnimationFrame = f => rafQ.push(f);

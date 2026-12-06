@@ -102,10 +102,11 @@ const keyOf = e => {
   return (e.metaKey || e.ctrlKey ? 'cmd+' : '') + (e.altKey ? 'alt+' : '') + (e.shiftKey && k.length > 1 && k !== 'space' ? 'shift+' : e.shiftKey && (e.metaKey || e.ctrlKey) ? 'shift+' : '') + k;
 };
 C.keyOf = keyOf;
-// the command a key runs here: the page's first, then the everywhere ones
+// the command a key runs here: the page's first, then the everywhere ones (in LO-RES: LO-RES's, then the everywhere
+// ones; a HI-RES page's keys wait for its page)
 C.forKey = (key, page = U.page) => {
   const ctx = C.ctx();
-  for (const scope of [page, 'global']) for (const c of reg.values()) if (c.scope === scope && c.keys && c.keys.includes(key) && (!c.when || C.when(c.id, c.keyArgs ? c.keyArgs(ctx, key) : {}, ctx))) return c;
+  for (const scope of U.lo && U.lo.on ? ['lores', 'global'] : [page, 'global']) for (const c of reg.values()) if (c.scope === scope && c.keys && c.keys.includes(key) && (!c.when || C.when(c.id, c.keyArgs ? c.keyArgs(ctx, key) : {}, ctx))) return c;
   return null;
 };
 C.key = e => {

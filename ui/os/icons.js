@@ -397,10 +397,10 @@ G.pointerCache = {};
 // the pointer at (x, y): its hotspot exactly there; dragging turns the open hand into a grab
 G.pointer = (name, x, y, dragging = false) => {
   if (dragging && name === 'hand') name = 'grabbing';
-  const c = PT[name] || PT.arrow, sc = 2, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
+  const c = PT[name] || PT.arrow, sc = G.mode === 'lores' ? 1 : 2, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
   const n = c.p[0].length, m = c.p.length, nm = PT[name] ? name : 'arrow';
-  G.alpha(0.3); G.pixmap('ps:' + nm, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
-  G.pixmap('p:' + nm, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
+  G.alpha(0.3); G.pixmap('ps:' + nm + sc, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
+  G.pixmap('p:' + nm + sc, n, m, sc, (i, j) => { const ch = c.p[j][i]; return ch === '.' ? null : cellCol(c.p, i, j, ch, 'ink', null, true, false); }, x0, y0);
 };
 // ======================================================================= line art: waves and algorithms
 G.WAVE_FN = {
