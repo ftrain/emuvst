@@ -10,7 +10,8 @@ import { ROOT, loadG, cells, pointerCells, usage, FAMILIES, familyOf, sizesOf, r
 const outDir = path.resolve(ROOT, process.argv[2] || 'docs/icons/after');
 const G = loadG(process.argv[3] ? path.resolve(process.argv[3]) : undefined);
 const uses = usage(G);
-const MEANS = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/icons/means.json'), 'utf8')); } catch { return {}; } })();
+// what each is a picture of, from the sources (shown only for the bitmaps the sources make now)
+const MEANS = await (async () => { try { const { build } = await import('./make_icons.mjs'), b = await build(); return Object.fromEntries(Object.entries(b.is).filter(([k]) => k.startsWith('pointer:') ? JSON.stringify(b.pointers[k.slice(8)].p) === JSON.stringify((G.POINTERS[k.slice(8)] || {}).p) : b.icons[k] && JSON.stringify(b.icons[k]) === JSON.stringify(G.ICONS[k]))); } catch { return {}; } })();
 
 const items = [];
 for (const name of Object.keys(G.ICONS)) for (const n of sizesOf(G, name)) {

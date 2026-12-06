@@ -102,7 +102,7 @@ export const FAMILIES = [
   ['edit', 'Edit', n => ['plus', 'minus', 'del', 'trash', 'dup', 'undo', 'redo', 'init', 'rename', 'check', 'power', 'gear', 'link', 'random', 'dice', 'bake', 'fill', 'more16'].includes(n)],
   ['arrows', 'Arrows', n => ['up', 'down', 'left', 'right', 'caret'].includes(n)],
   ['files', 'Files', n => ['save', 'open', 'export', 'import', 'newdoc', 'folder', 'star'].includes(n)],
-  ['notes', 'Notes tools', n => ['pencil', 'eraser', 'hand', 'piano', 'steps', 'chord', 'scale', 'fold', 'accent', 'slide', 'stutter', 'smooth', 'jump', 'stairs', 'scene', 'mute', 'speaker', 'solo'].includes(n)],
+  ['notes', 'Notes tools', n => ['pencil', 'eraser', 'hand', 'piano', 'steps', 'chord', 'scale', 'fold', 'accent', 'slide', 'stutter', 'smooth', 'jump', 'stairs', 'scene', 'mute', 'speaker', 'solo', 'ruler', 'flip', 'follow'].includes(n)],
   ['pages', 'Pages and track kinds', n => /^p[A-Z]/.test(n) || /^m[A-Z]+$/.test(n)],
   ['operators', 'Operators', n => /^o[A-Z]/.test(n) || n.startsWith('T_')],
   ['table', 'Wavetable tools', n => /16$/.test(n) || n === 'bullseye'],
