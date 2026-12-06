@@ -275,6 +275,7 @@ void resolveDests(Track& tr) {
     tr.nGenV = 0;
     tr.genT = false;
     tr.nLegLane = 0;
+    tr.genSimd = true;
     auto slotOf = [&](int d) -> int {
         if (d <= 0 || size_t(d) >= dests().size()) return -1;
         const DestDef& D = dests()[size_t(d)];
@@ -282,6 +283,9 @@ void resolveDests(Track& tr) {
         if (D.scope == DS_TRACK) { tr.genT = true; return -1; }
         for (int j = 0; j < tr.nGenV; ++j) if (tr.genV[j] == d) return j;
         if (tr.nGenV >= Track::maxGen) return -1;
+        // the SIMD lanes read an operator's FB and X (an FM operator's shape) and the patch's WIDTH from one voice's patch
+        // for all four: a voice that moves one of them runs alone
+        if (D.field == F_OP_FB || D.field == F_OP_X || D.field == F_WIDTH) tr.genSimd = false;
         tr.genV[tr.nGenV] = int16_t(d);
         return tr.nGenV++;
     };

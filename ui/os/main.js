@@ -405,7 +405,9 @@ M.onEngineOps = (ops, label) => Doc.fromEngine(ops, label);
 M.onEngineSong = (song, label) => Doc.engineSong(song, label);
 M.onSongChanged = () => {};
 V.ready = (async () => {
-  try { await (M.ready || (M.loadLibrary && M.loadLibrary())); } catch (e) { /* the screen still starts */ }
+  // the engine and the library: if they fail, or take more than 20 s, the screen still starts and says why
+  const why = e => { const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e); };
+  try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), 20000))]); } catch (e) { why(e); }
   if (!M.song) M.newSong();
   Doc.load(M.song);
   U.transport = X.initial({ last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY', armed: !!(M.transport && M.transport.rec), sync: !!(M.pluginSettings && M.pluginSettings.syncToHost && M.plugin) });
@@ -417,6 +419,10 @@ V.ready = (async () => {
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();
+V.ready.catch(e => { // the screen could not start: say so on the canvas rather than stay blank
+  console.error('STELLATE 88: the screen could not start:', e);
+  try { const d = document.createElement('pre'); d.textContent = 'STELLATE 88 could not start: ' + String(e && (e.message || e)) + (V.bootError ? '\nengine: ' + V.bootError : ''); d.style.cssText = 'position:fixed;left:16px;top:16px;margin:0;padding:12px;background:#000;color:#fb3;font:14px monospace;white-space:pre-wrap;z-index:9'; document.body.appendChild(d); } catch (x) { /* nowhere to say it */ }
+});
 V.ready.then(() => {
   // ?tracks=N: try the screen with N tracks (for looking at the layouts)
   const want = typeof location !== 'undefined' && /[?&]tracks=(\d+)/.exec(location.search || '');
