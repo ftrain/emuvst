@@ -311,6 +311,7 @@ Patch patchFromJson(const Json& j, int version) {
         const int bits = inum(j, "bits", 16);
         p.bits = std::clamp(version < 2 ? (bits >= 12 ? 16 : bits) : bits, 8, 16); // version 1: 12 bits was clean
         p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
+        { const Json& lw = j["law"]; p.law = lw.isString() ? (lw.str("") == "COMPAND" ? 1 : 0) : std::clamp(inum(j, "law", 0), 0, 1); }
         p.crush = num(j, "crush", 0); p.age = num(j, "age", 0); p.level = num(j, "level", 90);
         p.gain = clampf(num(j, "gain", 0), -24, 24); // ---- MXA-88 hook
         p.note = inum(j, "note", 60); p.choke = inum(j, "choke", 0);
@@ -506,9 +507,8 @@ Song songFromJson(const Json& j0) {
         }
         trackBases(tr);
         prepareWords(tr);
-        // ---- MXA-88 hook: the track's role and arbiter (Mix.cpp)
+        // ---- MXA-88 hook: the track's role (Mix.cpp; an old song's "arbiter" is ignored)
         tr.role = roleIndex(tj["role"].str("AUTO"));
-        tr.arbiter = inum(tj, "arbiter", 1) ? 1 : 0;
         tr.roleNow = inferRole(tr);
         resolveDests(tr);
     }
@@ -599,7 +599,6 @@ Song songFromJson(const Json& j0) {
     const Json& mx = j["mix"];
     if (mx.isObject()) {
         MixSettings& m = s.mix;
-        m.arbiter = clampf(num(mx, "arbiter", m.arbiter), 0, 100);
         m.gain = clampf(num(mx, "gain", m.gain), -24, 24);
         m.monoBass = inum(mx, "monoBass", m.monoBass) ? 1 : 0;
         m.monoHz = clampf(num(mx, "monoHz", m.monoHz), 40, 300);
@@ -610,6 +609,10 @@ Song songFromJson(const Json& j0) {
         m.ceiling = clampf(num(mx, "ceiling", m.ceiling), -12, 0);
         m.bits = std::clamp(inum(mx, "bits", m.bits), 4, 16);
         m.dither = inum(mx, "dither", m.dither) ? 1 : 0;
+    }
+    { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
+        const Json& dj = j["machine"]["dac"];
+        s.machine.dac = dj.isString() ? (dj.str("") == "CLEAN" ? DAC_CLEAN : DAC_PERIOD) : std::clamp(int(dj.integer(DAC_PERIOD)), 0, 1);
     }
     for (const auto& tm : j["tempo"].items())
         if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));

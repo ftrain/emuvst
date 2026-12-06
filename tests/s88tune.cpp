@@ -55,7 +55,7 @@ Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
     auto st = fresh();
     bool ok = false;
     Json song = Json::parse("{\"v\":2,\"name\":\"P\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100,\"sends\":[0,0,0]}],"
-                            "\"mix\":{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
+                            "\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
     Json& tr = song.find("tracks")->at(0);
     tr.set("mode", Json(mode));
     tr.set("patch", patch);

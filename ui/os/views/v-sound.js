@@ -47,7 +47,8 @@ const PF = {
   accent: ['ACCENT', 0, 100, 50, K.pct, 'Accent: louder, the filter envelope deeper and shorter'], filter: ['FILTER', 0, 5, 1, null, 'Filter type'], cut: ['CUT', 0, 127, 110, null, 'Cutoff'],
   res: ['RES', 0, 100, 10, null, 'Resonance'], fenv: ['ENV', -100, 100, 0, K.signed, 'Filter envelope amount (the mod envelope)'], drive: ['DRIVE', 0, 100, 0, null, 'Drive into the filter'],
   keytrack: ['KEY', 0, 100, 30, K.pct, 'Filter key tracking'], level: ['LEVEL', 0, 100, 90, null, 'Voice level'], width: ['WIDE', 0, 100, 30, K.pct, 'Stereo width'],
-  panMode: ['PAN', 0, 3, 0, null, 'How voices spread'], bits: ['BITS', 8, 16, 16, null, 'The DAC: 8 to 16 bits'], rate: ['RATE', 0, 3, 0, null, "The DAC's sample rate: a choice of grit"],
+  panMode: ['PAN', 0, 3, 0, null, 'How voices spread'], bits: ['BITS', 8, 16, 16, null, 'The voice\'s word, 8 to 16 bits. Fewer bits, more grit'], rate: ['RATE', 0, 3, 0, null, 'The voice\'s own clock. Lower rates sound like a sample pitched down'],
+  law: ['LAW', 0, 1, 0, null, 'COMPAND keeps quiet tails clean at low BITS, as the old 8 bit samplers did'],
   choke: ['CHOKE', 0, 4, 0, null, 'Choke group: pads in the same group cut each other off (hats)'], age: ['AGE', 0, 100, 0, null, 'Age: drift, wobble and noise, as if the chip were old'],
   slop: ['CARDS', 0, 100, 15, null, 'Voice cards: how much each voice differs, like an analog poly. 0 is the exact digital chip'],
 };
@@ -95,6 +96,10 @@ C.defs('sound', [
   { id: 'env.value', label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || !!opOf(c, a.k)), tip: (c, a) => f(ENVF, a.key)[5],
     value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
     gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  { id: 'machine.dac', label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
+    tip: 'The converter for every track. PERIOD is the chip\'s own, CLEAN is spotless',
+    value: { path: () => ['machine', 'dac'], show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
+    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 2)] }) },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
@@ -350,5 +355,7 @@ function voice(tr, pt, x, y, w, h, drum) {
   Fd('bits', g(4, 0), 'bits'); Pk('rate', g(4, 1), 'rate', { opts: D.DAC_RATES });
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
+  Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
+  K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('machine.dac'), { lw: 50, opts: D.DAC_MODES.map(n => ({ label: n, tip: n === 'PERIOD' ? 'The chip\'s own converter, a little warm and grainy' : 'A spotless output card' })) }));
 }
 })();
