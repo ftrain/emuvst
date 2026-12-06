@@ -297,17 +297,32 @@ function sampleCats(k, op) {
     K.openMenu('op.smpl', K.mouse.x - 60, K.mouse.y, 190, opts, list.findIndex(g => g.group === D.sampleLabel(op)), i => { if (items[i] && items[i].cmd) C.exec(items[i].cmd, items[i].args); }, null, 'op.sample');
   } })).concat([{ sep: true }, { cmd: 'go.sample', label: 'THE LIBRARY…', icon: 'pSample', tip: 'Open the SAMPLE page: search and listen' }]);
 }
-// an envelope: its shape in pixels, and its four times (where: 'op' an operator's, k which; 'menv' the mod envelope)
+// an envelope: its shape in pixels, and its four times (where: 'op' an operator's, k which; 'menv' the mod envelope).
+// Its corners are handles: drag the peak for the attack, the decay's corner for the decay (across) and the sustain (up and
+// down), the sustain's end for the sustain, the last point for the release. A drag moves by whole logical pixels against
+// the scale it began on (so the handle stays under the pointer), through the A/D/S/R fields' own command (env.value),
+// and is one undo step.
+const ENV_HANDLES = [['a'], ['d', 's'], ['s'], ['r']]; // what each handle (pts 1..4) moves: across, then up and down
 function envBox(e, id, x, y, w, h, col, where = 'op', k = 0) {
   const gh = Math.max(14, Math.min(where === 'op' ? 30 : 60, h - 46)); // (an operator's: short, a strip of a picture)
   G.well(x, y, w, gh, 'well');
-  const tot = e.a + e.d + e.r + 300, sx = v => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
-  const pts = [[x + 2, bot], [sx(e.a), top], [sx(e.a + e.d), sy], [sx(e.a + e.d + 300), sy], [sx(tot), bot]];
+  const gid = id + '.g', dragging = K.isDrag(gid) && K.drag.env;
+  const tot = dragging ? K.drag.env.tot : e.a + e.d + e.r + 300, sx = v => Math.round(x + 2 + v / tot * (w - 5)), top = y + 3, bot = y + gh - 3, sy = Math.round(bot - (bot - top) * e.s / 100);
+  const pts = [[x + 2, bot], [sx(e.a), top], [sx(e.a + e.d), sy], [sx(e.a + e.d + 300), sy], [sx(e.a + e.d + 300 + e.r), bot]];
   for (let q = 1; q < 4; ++q) G.fill(x + Math.round(q * w / 4), y + 1, 1, gh - 2, 'wellLine');
   G.alpha(0.45); G.fillPoly(pts, col); G.alpha(1);
   G.poly(pts, 'wellHi', 1);
-  for (const p of pts.slice(1, 4)) G.fill(p[0] - 1, p[1] - 1, 3, 3, 'wellHi');
-  K.region(x, y, w, gh, { id: id + '.g', tip: 'The envelope: attack, decay, sustain and release. Set them below' });
+  const near = (mx, my) => { let b = 0, bd = 1e9; for (let i = 1; i < 5; ++i) { const dd = Math.abs(pts[i][0] - mx) + Math.abs(pts[i][1] - my) * 0.5; if (dd < bd) { bd = dd; b = i; } } return b; };
+  const live = dragging ? K.drag.env.i : K.over(x, y, w, gh) ? near(K.mouse.x, K.mouse.y) : 0;
+  for (let i = 1; i < 5; ++i) { const p = pts[i], s = i === live ? 5 : 3; if (i < 4 || i === live) G.fill(p[0] - (s >> 1), p[1] - (s >> 1), s, s, i === live ? 'ink' : 'wellHi'); }
+  const set = (key, v) => { const [, lo, hi] = ENVF[key]; C.exec('env.value', { where, k, key, value: clamp(Math.round(v), lo, hi) }); }; // (no change, no op)
+  K.region(x, y, w, gh, { id: gid, cmd: 'env.value', cursor: 'hand', tip: 'The envelope: drag its corners. The peak is the attack, the next corner the decay (across) and the sustain (up and down), the last point the release',
+    down: (mx, my) => { const d = K.drag; d.env = { i: near(mx, my), tot, a: e.a, d: e.d, s: e.s, r: e.r }; },
+    move: (mx, my) => {
+      const d = K.drag, v = d.env; if (!v) return;
+      const dx = Math.round(mx - d.x0), dy = Math.round(my - d.y0), ms = dx * v.tot / (w - 5), pct = -dy / Math.max(1, bot - top) * 100;
+      for (const key of ENV_HANDLES[v.i - 1]) set(key, key === 's' ? v.s + pct : v[key] + ms);
+    } });
   const cs = K.cols(x, w, ['1fr', '1fr'], 6);
   K.field(id + '.a', cs[0][0], y + gh + 4, cs[0][1], 18, envBind(where, k, 'a'));
   K.field(id + '.d', cs[1][0], y + gh + 4, cs[1][1], 18, envBind(where, k, 'd'));
