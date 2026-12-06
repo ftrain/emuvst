@@ -100,6 +100,7 @@
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
 //   M.trackState[t]        {queued}                          M.scenePending   M.stutterOn   M.status (the last)
 //   M.tablePos[t]          [x, y, z] 0..127 or null: where track t's TABLE operator reads in its set (the cube view's point)
+//   M.playPos              [t][{op, kind, sample, pos, loop, rev}] or null: where the operators read (SAMPLE's playhead)
 //   M.eqNow[t]             [low, mid, midF, high] 0..127 or null (flat): track t's strip EQ as heard, a lane applied (14.1)
 //   song.tracks[t].playStep, .cur                            written in place from the status
 // Transport and notes
@@ -261,6 +262,7 @@ function onStatus(raw) {
   }
   st.queued.forEach((q, t) => { M.trackState[t].queued = q; });
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
+  M.playPos = st.playPos || null; // (s88-engine7: [t][{op, kind 'SAMPLE'|'TABLE', sample, pos, loop [a, b] | null, rev}])
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;

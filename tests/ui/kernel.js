@@ -467,5 +467,15 @@ module.exports = (H, assert) => {
     H.clickId('page.table'); assert.strictEqual(U.page, 'table'); assert.strictEqual(V.patch().ops[U.op].type, 'TABLE', 'its first TABLE operator selected');
     C.exec('track.select', { t: noTab }); H.frames(1); assert.strictEqual(U.page, 'sound', 'a track without one: to SOUND');
   };
+  T['the sound playing, seen: SAMPLE\'s playhead from the engine\'s playPos, its loop shaded, no hit region'] = async () => {
+    H.page('sample'); const g = H.hit('sm.wave'); if (!U.sample.sel) { const it = K.hits.find(h => /^sm\.list\.\d/.test(h.id)); H.clickId(it.id); }
+    H.frames(1); const zone = V.sampleShown; assert(zone >= 0, 'a zone shown');
+    const fills = [], G0 = H.G.fill; H.G.fill = (x, y, w, h, c) => { fills.push([x, y, w, h, c]); return G0(x, y, w, h, c); };
+    try { H.statusPatch = { playPos: [[{ op: 0, kind: 'SAMPLE', sample: zone, pos: 0.5, loop: [0.25, 0.75], rev: 0 }]] }; H.frames(1); }
+    finally { H.G.fill = G0; H.statusPatch = null; }
+    const at = Math.round(g.x + 0.5 * g.w); assert(fills.some(f => f[0] === at && f[2] === 1 && f[4] === 'white'), 'a 1 px line at the play position (' + at + ')');
+    assert(fills.some(f => f[4] === 'glide' && Math.abs(f[0] - (g.x + 0.25 * g.w)) <= 1 && Math.abs(f[2] - 0.5 * g.w) <= 1), 'the loop shaded');
+    H.frames(1); assert(!H.hit('sm.playhead'), 'no hit region for it');
+  };
   return T;
 };

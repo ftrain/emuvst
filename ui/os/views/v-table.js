@@ -302,7 +302,7 @@ function strip(set, d, op, plays, live, x, y, w, h) {
     }
     const sel = T.frame === k, hv = K.isHover('tb.f' + k), w8 = corners(d, live[0], live[1], live[2]).get(k) || 0;
     G.fill(fx, y, fww, h, 'well'); G.frame(fx - 1, y - 1, fww + 2, h + 2, sel ? 'amber' : hv ? 'white' : 'g5', sel ? 2 : 1);
-    if (plays && w8 > 0.001) G.fill(fx, y + h - 3, Math.max(1, Math.round(fww * w8)), 3, 'amber');
+    if (plays && w8 > 0.001) { G.fill(fx, y + h - 3, Math.max(1, Math.round(fww * w8)), 3, 'amber'); if (w8 > 0.2 && !sel) G.frame(fx - 1, y - 1, fww + 2, h + 2, 'amber'); } // heard: by its weight
     wave(f, fx + 3, y + 4, fww - 6, h - 18, sel ? 'opTABLE' : 'wellText', 1);
     const [i, j, kk] = fCoord(d, k);
     K.label('tb.fn' + k, fx + 4, y + h - 9, fww - 8, isCube(d) && fww > 50 ? (k + 1) + ' · ' + i + j + kk : String(k + 1), sel ? 'amber' : 'wellDim', 'small');
@@ -310,6 +310,8 @@ function strip(set, d, op, plays, live, x, y, w, h) {
     if (sel) K.button('tb.fm' + k, fx + fww - 15, y + 2, 13, 12, { cmd: 'menu.frame', icon: 'caret', label: '', flat: true, face: 'well', inkOff: 'wellText', click: () => frameMenu(k, fx + fww - 15, y + 15) });
   }
   if (plays && !isCube(d)) drawPath(op, d, p => [Math.round(cx(p[0])), y + Math.round(h / 2)], 'tb.sp', { x, y, w: sw, h });
+  // where it reads now (a row of frames): a line at the fractional frame, moving as the sound plays
+  if (plays && !isCube(d) && live[0] >= f0 && live[0] <= f0 + per - 1) { const lx = Math.round(cx(live[0])); G.fill(lx, y - 2, 1, h + 4, 'white'); G.fill(lx - 1, y - 3, 3, 2, 'amber'); G.fill(lx - 1, y + h + 1, 3, 2, 'amber'); }
   const bx = x + w - bw;
   if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { cmd: 'table.page', args: { d: -1, per }, label: '', icon: 'left' }); K.button('tb.pgr', bx, y + 18, bw, 16, { cmd: 'table.page', args: { d: 1, per }, label: '', icon: 'right' }); return; }
   K.button('tb.fdup', bx, y, bw, 16, { cmd: 'table.dupFrame', label: '' });
@@ -391,6 +393,7 @@ function waterfall(set, d, op, plays, live, x, y, w, h) {
     const k = Math.round(it.f), sel = it.real && k === T.frame;
     const c = it.live ? 'amber' : sel ? 'white' : it.real ? 'opTABLE' : 'wellLine2';
     G.poly(pts, c, it.live ? 2 : 1);
+    if (it.live) { G.fill(Math.round(ox) - 7, Math.round(oy) - 1, 5, 3, 'amber'); G.fill(Math.round(ox) - 3, Math.round(oy) - 2, 1, 5, 'amber'); } // a marker on the live wave's row
     if (it.real) { G.fill(Math.round(ox) - 1, Math.round(oy), 3, 1, 'wellDim'); K.label('tb.wn' + k, Math.round(ox + ww) + 4, Math.round(oy), 20, String(k + 1), sel ? 'white' : 'wellDim', 'small'); }
   }
   G.unclip();
