@@ -8,7 +8,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const clamp = K.clamp;
-V.add({ key: 'mix', name: 'MIX', icon: 'pMix', tip: 'Levels, pans and sends; up to three inserts a track; the three effects and the master', draw });
+V.add({ key: 'mix', name: 'MIX', icon: 'pMix', tip: 'Levels, sends, inserts, effects and the master', draw });
 const SEND_COL = ['t3', 't5', 't6'];
 const STRIP = 48; // a strip's width, fixed
 const rnd = (r, n) => Math.floor(r() * n);
@@ -28,18 +28,18 @@ const mixStat = (k, t) => { const m = M.status && M.status.mix; if (!m || m[k] =
 const dbf = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1);
 // song.mix's values: [key, label, short, tip, fmt]; and its switches
 const MIXV = [
-  ['glue', 'GLUE', 'GLUE', 'The three-band glue compressor on the master', K.pct],
+  ['glue', 'GLUE', 'GLUE', 'Glue compressor on the master', K.pct],
   ['tape', 'TAPE', 'TAPE', 'Tape saturation on the master', K.pct],
-  ['gain', 'MIX GAIN', 'GAIN', 'The mix into the master section, in dB', dbf],
+  ['gain', 'MIX GAIN', 'GAIN', 'Gain into the master, in dB', dbf],
   ['monoHz', 'MONO BELOW', 'HZ', 'Below this the bass is mono', v => Math.round(v) + ' Hz'],
-  ['ceiling', 'CEILING', 'CEIL', 'The limiter\'s ceiling, in dB true peak', v => dbf(v)],
-  ['bits', 'OUTPUT BITS', 'BITS', 'The output\'s bits: 16 is clean, fewer is the old samplers\' grit', v => String(v)],
+  ['ceiling', 'CEILING', 'CEIL', 'Limiter ceiling, dB true peak', v => dbf(v)],
+  ['bits', 'OUTPUT BITS', 'BITS', 'Output bit depth', v => String(v)],
 ];
 const MIXB = [
-  ['monoBass', 'MONO BASS', 'MONO', 'The low end in mono (below MONO BELOW)'],
-  ['comp', 'COMPENSATION', 'COMP', 'Loudness compensation: drive and resonance change the sound, not the level'],
-  ['limiter', 'LIMITER', 'LIMIT', 'The true-peak limiter on the output'],
-  ['dither', 'DITHER', 'DITH', 'Dither when the output has fewer bits'],
+  ['monoBass', 'MONO BASS', 'MONO', 'Bass in mono below the set frequency'],
+  ['comp', 'COMPENSATION', 'COMP', 'Keeps the level steady as drive and resonance change'],
+  ['limiter', 'LIMITER', 'LIMIT', 'True-peak limiter on the output'],
+  ['dither', 'DITHER', 'DITH', 'Dither the output'],
 ];
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
@@ -67,7 +67,7 @@ function carryRoutes(s, t, n, routes) {
   for (const r of routes) { let k = mod.findIndex(m => !m || ((m.dst === 'OFF' || m.dst === 0 || !m.dst) && !m.src)); if (k < 0 && mod.length < (M.MAX_ROUTES || 16)) k = mod.length; if (k < 0) break; const x = Object.assign({}, r, { dst: 'INSERT ' + n + ' ' + r.part }); delete x.part; mod[k] = x; moved++; }
   return { ops: moved ? [O.set(['tracks', t].concat(path, 'mod'), mod)] : [], n: moved };
 }
-const saidGone = (g, where) => (g.lanes ? g.lanes + ' lane' + (g.lanes > 1 ? 's' : '') + ' on it removed' : '') + (g.lanes && g.routes ? '; ' : '') + (g.routes ? g.routes.length + ' route' + (g.routes.length > 1 ? 's' : '') + ' ' + where : '');
+const saidGone = (g, where) => (g.lanes ? g.lanes + ' lane' + (g.lanes > 1 ? 's' : '') + ' removed' : '') + (g.lanes && g.routes.length ? ', ' : '') + (g.routes.length ? g.routes.length + ' route' + (g.routes.length > 1 ? 's' : '') + ' ' + where : '');
 const full = (c, t) => V.inserts(c.s.tracks[t]).length >= 3;
 // an insert from one track (or slot) to another: moved (or copied); the references follow
 function moveInsert(c, a, copy) {
@@ -79,7 +79,7 @@ function moveInsert(c, a, copy) {
   const at = clamp(a.to != null ? a.to : V.inserts(c.s.tracks[to]).length, 0, V.inserts(c.s.tracks[to]).length);
   let ops = [], msg = '';
   if (!copy) { const r = remapRefs(c.s, from, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); ops = ops.concat(V.insertOps(from, l => l.filter((_, i) => i !== a.slot)), r.ops);
-    const cr = carryRoutes(c.s, to, at + 1, r.gone.routes); ops = ops.concat(cr.ops); msg = saidGone({ lanes: r.gone.lanes, routes: r.gone.routes }, cr.n === r.gone.routes.length ? 'went with it' : '(' + cr.n + ' went with it)'); }
+    const cr = carryRoutes(c.s, to, at + 1, r.gone.routes); ops = ops.concat(cr.ops); msg = saidGone({ lanes: r.gone.lanes, routes: r.gone.routes }, cr.n === r.gone.routes.length ? 'moved' : 'freed, ' + cr.n + ' moved'); }
   const rt = remapRefs(c.s, to, n => n > at ? n + 1 : n);
   ops = ops.concat(V.insertOps(to, l => { l.splice(at, 0, x); return l; }), rt.ops);
   V.selectTrack(to); U.mix.slot = at;
@@ -87,51 +87,51 @@ function moveInsert(c, a, copy) {
   return ops;
 }
 C.defs('mix', [
-  { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? 'Insert ' + (a.slot + 1) + ' of ' + T(c, a).name + ': ' + (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') + '. Click to edit it; drag it to another slot to reorder' : 'An empty slot: click to add an insert'; },
+  { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') : 'Add an insert'; },
     when: (c, a) => !!T(c, a), gen: withSlot, run: (c, a) => { V.selectTrack(a.t); U.mix.slot = a.slot; } },
-  { id: 'insert.add', label: 'ADD AN INSERT', icon: 'plus', when: (c, a) => !!T(c, a) && V.inserts(T(c, a)).length < 3, tip: 'Add an insert after the others (three at most)', gen: (c, r) => ({ t: tg(c, r), type: D.INSERTS[1 + rnd(r, D.INSERTS.length - 1)] }),
+  { id: 'insert.add', label: 'ADD AN INSERT', icon: 'plus', when: (c, a) => !!T(c, a) && V.inserts(T(c, a)).length < 3, tip: 'Add an insert (three at most)', gen: (c, r) => ({ t: tg(c, r), type: D.INSERTS[1 + rnd(r, D.INSERTS.length - 1)] }),
     run: (c, a) => { const n = V.inserts(T(c, a)).length; V.selectTrack(a.t); U.mix.slot = n; return V.insertOps(a.t, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
-  { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => ({ t: U.track, slot: U.mix.slot }), when: (c, a) => !!ins(c, a), tip: 'Remove this insert; its lanes go too, its routes are freed (undo brings it all back)', gen: withSlot,
-    run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed: ' + msg); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
+  { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => ({ t: U.track, slot: U.mix.slot }), when: (c, a) => !!ins(c, a), tip: 'Remove this insert and its lanes', gen: withSlot,
+    run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed ' + ins(c, a).type + ' (' + msg + ')'); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
   { id: 'insert.copy', label: 'COPY THE INSERT', icon: 'dup', when: (c, a) => !!ins(c, a) && !!c.s.tracks[a.toT != null ? a.toT : a.t] && !full(c, a.toT != null ? a.toT : a.t),
-    tip: (c, a) => 'A copy of this insert on ' + ((c.s.tracks[a.toT != null ? a.toT : a.t] || c.tr).name) + ' (alt-drag it there; undo takes it back)',
+    tip: (c, a) => 'Copy this insert to ' + ((c.s.tracks[a.toT != null ? a.toT : a.t] || c.tr).name),
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; }, run: (c, a) => moveInsert(c, a, true) },
   { id: 'insert.move', label: 'MOVE THE INSERT', icon: 'hand', when: (c, a) => { if (!ins(c, a)) return false; const to = a.toT != null ? a.toT : a.t; if (!c.s.tracks[to]) return false; return to === a.t ? a.to >= 0 && a.to < V.inserts(T(c, a)).length && a.to !== a.slot : !full(c, to); },
-    tip: (c, a) => (a.toT != null && a.toT !== a.t ? 'Move this insert to ' + (c.s.tracks[a.toT] || c.tr).name + ': its routes go with it, its lanes are removed' : 'Drag an insert to another slot (the order is the signal flow) or onto another strip (alt: a copy)'),
+    tip: (c, a) => (a.toT != null && a.toT !== a.t ? 'Move this insert to ' + (c.s.tracks[a.toT] || c.tr).name : 'Move this insert along the chain'),
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const n = V.inserts(c.s.tracks[x.t]).length; if (r() < 0.5 && n > 1) return Object.assign(x, { to: (x.slot + 1 + rnd(r, n - 1)) % n }); const ts = c.s.tracks.map((t, i) => i).filter(i => i !== x.t && V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; },
     run: (c, a) => moveInsert(c, a, false) },
-  { id: 'menu.insertSlot', label: 'THIS INSERT', icon: 'caret', tip: 'Right-click an insert: remove it, move it or copy it to another track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'insert.bypass', label: 'BYPASS', icon: 'power', on: (c, a) => { const x = ins(c, a); return !!x && x.on !== 0; }, when: (c, a) => !!ins(c, a), tip: 'On, or bypassed (heard dry)', gen: withSlot, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { on: x.on === 0 ? 1 : 0 })) },
-  { id: 'insert.type', label: 'INSERT TYPE', short: 'TYPE', noIcon: 'a choice', when: (c, a) => !!ins(c, a), tip: 'The insert: before the level and the sends', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, D.INSERTS.length) }) : null; },
+  { id: 'menu.insertSlot', label: 'THIS INSERT', icon: 'caret', tip: 'Remove, move or copy this insert', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'insert.bypass', label: 'BYPASS', icon: 'power', on: (c, a) => { const x = ins(c, a); return !!x && x.on !== 0; }, when: (c, a) => !!ins(c, a), tip: 'Bypass the insert', gen: withSlot, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { on: x.on === 0 ? 1 : 0 })) },
+  { id: 'insert.type', label: 'INSERT TYPE', short: 'TYPE', noIcon: 'a choice', when: (c, a) => !!ins(c, a), tip: 'Insert type', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, D.INSERTS.length) }) : null; },
     run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(newInsert(D.INSERTS[a.value]), { steps: x.steps, mix: x.mix, on: x.on })) },
   { id: 'insert.mix', label: 'INSERT MIX', short: 'MIX', noIcon: 'a slider', when: (c, a) => !!ins(c, a), tip: 'Dry and wet', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, 101) }) : null; }, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { mix: clamp(a.value, 0, 100) })) },
-  { id: 'insert.param', label: 'INSERT SETTING', noIcon: 'a slider', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 4, tip: (c, a) => { const x = ins(c, a); const q = x && (D.insertDef(x.type).params || [])[a.k]; return x && q ? x.type + ' ' + q.label + (q.help ? ': ' + D.sentence(q.help) : '') : 'A setting of the insert'; },
+  { id: 'insert.param', label: 'INSERT SETTING', noIcon: 'a slider', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 4, tip: (c, a) => { const x = ins(c, a); const q = x && (D.insertDef(x.type).params || [])[a.k]; return x && q ? (q.help ? D.sentence(q.help) : x.type + ' ' + q.label) : 'Insert setting'; },
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const q = (D.insertDef(V.inserts(c.s.tracks[x.t])[x.slot].type).params || []); return q.length ? Object.assign(x, { k: rnd(r, q.length), value: rnd(r, 101) }) : null; },
     run: (c, a) => editSlot(a.t, a.slot, x => { const q = (D.insertDef(x.type).params || [])[a.k] || {}, p = (x.p || []).slice(); p[a.k] = clamp(a.value, q.min != null ? q.min : 0, q.max != null ? q.max : 100); return Object.assign(x, { p }); }) },
-  { id: 'insert.gate', label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ': open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
+  { id: 'insert.gate', label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ', open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
     on: (c, a) => { const x = ins(c, a); return !!x && !!((x.steps >> a.k) & 1); }, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { steps: ((x.steps == null ? 0xFFFF : x.steps) ^ (1 << a.k)) & 0xFFFF })) },
-  { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Insert presets: into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Load an insert preset into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.send', label: 'SEND', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', label: 'PAN', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
-  { id: 'track.level', label: 'LEVEL', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' level: ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
+  { id: 'track.level', label: 'LEVEL', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' level, ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
   // MXA-88 (src/stellate88/Mix.h): a track's role; the master section (song.mix)
-  { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (heard as ' + res + ')' : '') + '. SMART MIX sets the mix by it'; },
+  { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (as ' + res + ')' : ''); },
     value: { path: (c, a) => ['tracks', a.t, 'role'], show: v => Math.max(0, ROLES().indexOf(v || 'AUTO')), unshow: i => ROLES()[i] || 'AUTO', choices: () => ROLES() }, gen: (c, r) => ({ t: tg(c, r), value: ROLES()[rnd(r, ROLES().length)] }) },
   ...MIXV.map(([k, label, short, tip, fmt]) => ({ id: 'mix.' + k, label, short, noIcon: 'a slider', tip, value: { path: () => ['mix', k], fmt }, gen: (c, r) => { const n = S.at(['mix', k]); return { value: n.min + rnd(r, n.max - n.min + 1) }; } })),
   ...MIXB.map(([k, label, short, tip]) => ({ id: 'mix.' + k, label, short, noIcon: 'its label', tip, on: c => mixOf(c.s)[k] !== 0, gen: () => ({}), run: c => [O.set(['mix', k], mixOf(c.s)[k] !== 0 ? 0 : 1)] })),
   { id: 'song.master', label: 'MASTER', short: 'MASTER', noIcon: 'a number', tip: 'Master level', value: { path: () => ['master'] }, gen: (c, r) => ({ value: rnd(r, 101) }) },
-  { id: 'mix.flat', label: 'FLAT MIX', short: 'FLAT MIX', icon: 'init', tip: 'Init the mix: every level 80, centred, no sends', confirm: { title: 'FLAT MIX', text: 'Set every track to level 80, centred, with no sends?', ok: 'FLAT' }, gen: () => ({}),
+  { id: 'mix.flat', label: 'FLAT MIX', short: 'FLAT MIX', icon: 'init', tip: 'Every level 80, centred, no sends', confirm: { title: 'FLAT MIX', text: 'Set every track to level 80, centred, with no sends?', ok: 'FLAT' }, gen: () => ({}),
     run: c => c.s.tracks.flatMap((q, i) => [O.set(['tracks', i, 'level'], 80), O.set(['tracks', i, 'pan'], 0), O.set(['tracks', i, 'sends'], [0, 0, 0])]) },
-  { id: 'mix.scroll', label: 'SCROLL THE STRIPS', icon: 'right', tip: 'More strips: scroll left and right', gen: (c, r) => ({ by: rnd(r, 5) - 2 }), run: (c, a) => { U.mix.scroll = clamp(U.mix.scroll + a.by, 0, Math.max(0, c.s.tracks.length - 1)); } },
+  { id: 'mix.scroll', label: 'SCROLL THE STRIPS', icon: 'right', tip: 'Scroll the strips', gen: (c, r) => ({ by: rnd(r, 5) - 2 }), run: (c, a) => { U.mix.scroll = clamp(U.mix.scroll + a.by, 0, Math.max(0, c.s.tracks.length - 1)); } },
   // the effects
   { id: 'fx.type', label: 'EFFECT TYPE', noIcon: 'a choice', tip: (c, a) => 'The effect in slot ' + 'ABC'[a.k], gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, D.FX_TYPES.length) }),
     run: (c, a) => { const fx = Object.assign({}, c.s.fx[a.k], { type: D.FX_TYPES[a.value] }); if (D.SYNCED_FX.includes(fx.type) && fx.sync == null) { fx.sync = 1; fx.div = 5; } return O.equal(fx, c.s.fx[a.k]) ? [] : [O.set(['fx', a.k], fx)]; } },
-  { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Effect presets: into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Init this slot: off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => [O.set(['fx', a.k], V.INIT.fx())] },
-  { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'How much of the effect you hear', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
+  { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Load an effect preset into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Turn this effect off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => [O.set(['fx', a.k], V.INIT.fx())] },
+  { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'Effect return level', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'fx.sync', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(c.s.fx[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(c.s.fx[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: (c, r) => ({ k: rnd(r, 3) }),
     run: (c, a) => { const fx = c.s.fx[a.k], ops = [O.set(['fx', a.k, 'sync'], fx.sync ? 0 : 1)]; if (fx.div == null) ops.push(O.set(['fx', a.k, 'div'], 5)); return ops; } },
-  { id: 'fx.div', label: 'SYNCED TIME', noIcon: 'a choice', tip: 'The time, in notes', when: (c, a) => !!(c.s.fx[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], max: (c, a) => ((D.FX_SYNC[c.s.fx[a.k].type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).length - 1) }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
+  { id: 'fx.div', label: 'SYNCED TIME', noIcon: 'a choice', tip: 'Synced time', when: (c, a) => !!(c.s.fx[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], max: (c, a) => ((D.FX_SYNC[c.s.fx[a.k].type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).length - 1) }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
   { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: (c, r) => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
 ]);
 
@@ -145,7 +145,7 @@ function draw(r) {
   const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
   const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
-  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll left and right for more strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
+  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll the strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
   G.clip(c.x + 6, c.y - 1, areaW, sh + 2);
   geo.x0 = c.x + 6; geo.first = first; geo.shown = shown; geo.y0 = c.y + 36; geo.n = n;
   for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, sh);
@@ -165,7 +165,7 @@ function draw(r) {
   }
   // how a move of a bar is timed (as on ARRANGE's panel: one state): RECORD, how it plays, SMOOTH, LATCH or HOLD
   const fx0 = c.x + c.w - fxW - 6, mvH = 98;
-  { const pr = K.panel(fx0, c.y, fxW, mvH, 'MOVES · HOW A BAR MOVES', { col: 'amberDk', icon: 'smooth' }); V.movesBlock(pr.x, pr.y, pr.w, true); }
+  { const pr = K.panel(fx0, c.y, fxW, mvH, 'MOVES', { col: 'amberDk', icon: 'smooth' }); V.movesBlock(pr.x, pr.y, pr.w, true); }
   const fy0 = c.y + mvH + 6, fh = (c.y + c.h - fy0 - 12) / 3;
   for (let k = 0; k < 3; ++k) fxSlot(k, fx0, fy0 + k * (fh + 6), fxW, fh);
 }
@@ -175,7 +175,7 @@ function strip(t, i, x, y, w, h) {
   G.bevel(x, y, w, h, true, sel ? 'g13' : 'face'); G.frame(x - 1, y - 1, w + 2, h + 2, sel ? 'ink' : 'g5');
   G.fill(x + 1, y + 1, w - 2, 16, col);
   K.elide('mx.n' + i, x + 2, y + 9, w - 4, t.name, 'ink', 'small', 'center');
-  K.region(x, y, w, 18, { id: 'mx.sel' + i, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name + ' (its inserts are below)', click: () => C.exec('track.select', { t: i }) });
+  K.region(x, y, w, 18, { id: 'mx.sel' + i, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: i }) });
   // the MXA-88 role (AUTO shows, in grey, what the engine hears it as)
   const role = t.role || 'AUTO', res = mixStat('role', i) || '';
   K.pick('mx.role' + i, x + 2, y + 19, w - 4, 14, Object.assign(C.bind('track.role', { t: i }), { label: undefined, opts: ROLES().map(n => ({ label: n === 'AUTO' && res ? 'AUTO: ' + res : n })), menuW: 110,
@@ -189,7 +189,7 @@ function strip(t, i, x, y, w, h) {
       G.fill(x + 2, sy, w - 4, 15, it.on === 0 ? 'g10' : COL[it.type] || 'g8'); G.frame(x + 2, sy, w - 4, 15, on ? 'white' : 'black');
       G.icon(it.type === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(it.type)) ? G.fxIcon(it.type) : 'link', x + 3, sy + 1, it.on === 0 ? 'g6' : 'ink');
       K.elide('mx.inl' + i + '.' + k, x + 16, sy + 8, w - 19, SHORT[it.type] || it.type, it.on === 0 ? 'g6' : 'ink', 'small');
-      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cursorDrag: 'grabbing', ownMenu: true, cmds: ['mix.slot', 'insert.move', 'insert.copy', 'menu.insertSlot'], tip: C.tipOf('mix.slot', { t: i, slot: k }) + '. Drag it onto another strip to move it there (alt: a copy); right-click for more',
+      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cursorDrag: 'grabbing', ownMenu: true, cmds: ['mix.slot', 'insert.move', 'insert.copy', 'menu.insertSlot'], tip: C.tipOf('mix.slot', { t: i, slot: k }),
         down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; slotMenu(i, k, mx, my); return; } C.exec('mix.slot', { t: i, slot: k }); K.drag.ins = { t: i, slot: k }; },
         move: () => { const d = K.drag; if (d && d.moved) d.h.cursorDrag = K.mouse.alt ? 'grabcopy' : 'grabbing'; },
         up: (mx, my, d) => { if (!d.moved) return; const tg = dropAt(mx, my); if (!tg) return; dropInsert({ t: i, slot: k }, tg, K.mouse.alt); } });
@@ -198,7 +198,7 @@ function strip(t, i, x, y, w, h) {
       const hv = K.isHover(id);
       G.fill(x + 2, sy, w - 4, 15, hv ? 'plus' : 'g11'); for (let q = 0; q < w - 4; q += 2) { G.fill(x + 2 + q, sy, 1, 1, 'g6'); G.fill(x + 2 + q, sy + 14, 1, 1, 'g6'); }
       G.icon('plus', x + w / 2 - 6, sy + 1, hv ? 'white' : 'g6');
-      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'finger', cmd: 'insert.add', tip: 'An empty slot: click to add a TRANCE GATE (then pick its type below)', click: () => C.exec('insert.add', { t: i, type: 'TRANCE GATE' }) });
+      K.region(x + 2, sy, w - 4, 15, { id, cursor: 'finger', cmd: 'insert.add', tip: 'Add an insert', click: () => C.exec('insert.add', { t: i, type: 'TRANCE GATE' }) });
     } else G.fill(x + 2, sy, w - 4, 15, 'g12');
   }
   yy += 3 * 17 + 2;
@@ -229,18 +229,18 @@ function mxa(i, x, y, w) {
   const bw = (w - 2) / 5;
   BANDS.forEach((nm, k) => { const v = b ? b[k] : -100, f = clamp((v + 66) / 54, 0, 1), hh = Math.round(f * 20);
     G.fill(Math.round(x + 1 + k * bw), y + 22 - hh, Math.max(1, Math.round(bw) - 1), hh, k === 0 ? 't6' : k === 4 ? 't4' : 'play'); });
-  const tip = M.song.tracks[i].name + ' in five bands (SUB, LOW, MID, PRESENCE, AIR)' + (b ? ': ' + b.map((v, k) => BANDS[k] + ' ' + Math.round(v)).join(', ') + ' dB' : ' (while the engine plays)');
+  const tip = M.song.tracks[i].name + ' by band, SUB to AIR';
   K.region(x, y, w, 24, { id: 'mx.bands' + i, tip });
   const short = v => Math.abs(v) >= 9.95 ? (v > 0 ? '+' : '') + Math.round(v) : dbf(v);
   // the compensation for its drive and resonance
   K.label('mx.cmp' + i, x, y + 34, w, comp == null ? '' : short(comp), 'g5', 'small', 'right');
-  K.region(x, y + 25, w, 18, { id: 'mx.dip' + i, tip: comp != null ? 'Level made up for its drive and resonance: ' + dbf(comp) + ' dB' : 'Level made up for drive and resonance (while the engine plays)' });
+  K.region(x, y + 25, w, 18, { id: 'mx.dip' + i, tip: 'Level made up for drive and resonance, dB' });
 }
 // the loudness, the true peak and the limiter, in the header (live)
 function readouts(x, y, w) {
   const v = k => mixStat(k), items = [
-    ['S', v('lufsS'), 'LUFS short-term (3 s)', 'LUFS'], ['I', v('lufsI'), 'LUFS integrated, since play', 'LUFS'],
-    ['TP', v('truePeak'), 'True peak, held three seconds', 'dB'], ['LIM', v('limiter') == null ? null : -v('limiter'), 'The limiter\'s gain reduction now', 'dB']];
+    ['S', v('lufsS'), 'Short-term loudness', 'LUFS'], ['I', v('lufsI'), 'Integrated loudness since play', 'LUFS'],
+    ['TP', v('truePeak'), 'True peak', 'dB'], ['LIM', v('limiter') == null ? null : -v('limiter'), 'Limiter gain reduction', 'dB']];
   const iw = Math.min(92, Math.floor((w - 3 * 4) / 4));
   if (iw < 60) return;
   items.forEach(([k, val, tip, unit], n) => {
@@ -248,7 +248,7 @@ function readouts(x, y, w) {
     G.well(ix, y, iw, 18, 'lcd');
     K.label('mx.ro' + k, ix + 4, y + 9, 22, k, 'lcdDim', 'small');
     K.label('mx.rv' + k, ix + 24, y + 9, iw - 28, val == null || val < -99 ? '--' : dbf(val) + ' ' + unit, hot ? 'amber' : 'lcdText', 'small', 'right');
-    K.region(ix, y, iw, 18, { id: 'mx.ro.' + k, tip: tip + (val == null ? ' (while the engine plays)' : ': ' + dbf(val) + ' ' + unit) });
+    K.region(ix, y, iw, 18, { id: 'mx.ro.' + k, tip });
   });
 }
 // MXA-88's master section: song.mix
@@ -256,7 +256,7 @@ function masterPanel(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'MXA-88 · MASTER', { col: 'g3', icon: 'pMix' }), m = mixOf(M.song);
   const glue = mixStat('glue');
   const half = (r.w - 6) / 2;
-  K.slider('mx.glue', r.x, r.y, half, 16, C.bind('mix.glue', {}, { lw: 34, vw: 30, col: 't3', tip: C.tipOf('mix.glue') + (glue ? ' (now ' + glue.map(g => g.toFixed(1)).join(' / ') + ' dB)' : '') }));
+  K.slider('mx.glue', r.x, r.y, half, 16, C.bind('mix.glue', {}, { lw: 34, vw: 30, col: 't3', tip: C.tipOf('mix.glue') + (glue ? ', now ' + glue.map(g => g.toFixed(1)).join(' / ') + ' dB' : '') }));
   K.slider('mx.tape', r.x + half + 6, r.y, half, 16, C.bind('mix.tape', {}, { lw: 34, vw: 30, col: 't1' }));
   const f1 = K.flow(r.x, r.y + 20, 4);
   K.button('mx.mono', f1.take(46), r.y + 20, 46, 16, { cmd: 'mix.monoBass', font: 'small', col: 'select' });
@@ -293,26 +293,26 @@ const smartReport = rep => {
 };
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
-  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'One click: the engine listens to the song and sets each track\'s level (and pan, EQ and sends) by its role. One undo takes it all back', gen: () => ({}),
-    run: c => { U.mix.busy = 1; K.say('Listening to the song…');
+  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
+    run: c => { U.mix.busy = 1; K.say('Mixing…');
       const ask = M.smartMix ? Promise.resolve(M.smartMix({})).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
         if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
         const rp = smartReport(res.report);
         U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, stub: !!res.stub, n: goodOps(res.ops).length };
-        K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ' (a stand-in: the engine\'s is coming)' : '') + '. UNDO takes them back');
+        K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
-  { id: 'mix.smartUndo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo SMART MIX: every change it made, in one step (and close its report)', gen: () => ({}),
+  { id: 'mix.smartUndo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
     run: () => { const h = Doc.history[Doc.history.length - 1]; if (h && /SMART MIX/.test(h.label || '')) V.undo(); U.mix.smart = null; } },
-  { id: 'mix.smartClose', label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the SMART MIX report (the mix stays)', gen: () => ({}), run: () => { U.mix.smart = null; } },
+  { id: 'mix.smartClose', label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the report', gen: () => ({}), run: () => { U.mix.smart = null; } },
 ]);
 function smartPanel(x, y, w, h) {
   // (it covers INSERTS while it is open: a press anywhere outside it closes it, so a slot of a strip is one click away)
   K.transient = { x, y, w, h, close: () => C.exec('mix.smartClose') };
   const S = U.mix.smart, ms = S.master, f1 = v => v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
-  const r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · A STAND-IN' : ms ? ' · ' + f1(ms.before) + ' > ' + f1(ms.after) + ' LUFS' + (ms.limited ? ' · LIMITED' : '') : ''), { col: 'plusDk', icon: 'smartmix' });
+  const r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · LEVELS ONLY' : ms ? ' · ' + f1(ms.before) + ' > ' + f1(ms.after) + ' LUFS' + (ms.limited ? ' · LIMITED' : '') : ''), { col: 'plusDk', icon: 'smartmix' });
   K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'mix.smartUndo', label: 'UNDO', icon: null, font: 'small' });
   K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
   const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
@@ -335,7 +335,7 @@ function dropAt(mx, my) {
 function dropInsert(from, tg, copy) {
   const tr = M.song.tracks[tg.t], n = V.inserts(tr).length;
   if (tg.t === from.t && !copy) { const to = clamp(tg.slot, 0, n - 1); if (to !== from.slot) C.exec('insert.move', { t: from.t, slot: from.slot, to }); return; }
-  if (n >= 3) { K.say(tr.name + ' has three inserts already: remove one there first'); return; }
+  if (n >= 3) { K.say(tr.name + ' has three inserts already'); return; }
   C.exec(copy ? 'insert.copy' : 'insert.move', { t: from.t, slot: from.slot, toT: tg.t, to: Math.min(tg.slot, n) });
 }
 // while an insert is dragged: it follows the pointer, and where it would land is lit (red: that strip is full)
@@ -353,7 +353,7 @@ function dragGhost() {
 function slotMenu(t, k, x, y) {
   const tracks = (copy) => M.song.tracks.map((tr, i) => ({ cmd: copy ? 'insert.copy' : 'insert.move', args: { t, slot: k, toT: i }, label: tr.name, disabled: (i === t && !copy) || V.inserts(tr).length >= 3, hint: V.inserts(tr).length >= 3 ? 'FULL' : '' }));
   const sub = (copy, mx, my) => { const items = tracks(copy).filter(it => !(it.args.toT === t && !copy)); K.openMenu('mx.instracks', mx, my, 170, items.map(it => Object.assign(C.itemOpts(it.cmd, it.args), it)), -1, i => { if (items[i] && !items[i].disabled) C.exec(items[i].cmd, items[i].args); }, null, copy ? 'insert.copy' : 'insert.move'); };
-  const items = [{ cmd: 'insert.remove', args: { t, slot: k } }, { label: 'MOVE TO…', icon: 'hand', tip: 'Move it to another track', act: () => sub(false, x + 20, y) }, { label: 'COPY TO…', icon: 'dup', tip: 'A copy on another track', act: () => sub(true, x + 20, y) }];
+  const items = [{ cmd: 'insert.remove', args: { t, slot: k } }, { label: 'MOVE TO…', icon: 'hand', tip: 'Move to another track', act: () => sub(false, x + 20, y) }, { label: 'COPY TO…', icon: 'dup', tip: 'Copy to another track', act: () => sub(true, x + 20, y) }];
   C.exec('menu.insertSlot', { open: () => K.openMenu('mx.insmenu', x, y, 170, items.map(it => it.cmd ? Object.assign(C.itemOpts(it.cmd, it.args), it) : it), -1, i => { const it = items[i]; if (it.cmd) C.exec(it.cmd, it.args); else if (it.act) it.act(); }, null, 'menu.insertSlot') });
 }
 
@@ -361,8 +361,7 @@ function insert(t, x, y, w, h) {
   const ti = U.track, list = V.inserts(t), slot = U.mix.slot = clamp(U.mix.slot, 0, Math.max(0, list.length - 1)), it = list[slot], A = { t: ti, slot };
   const r = K.panel(x, y, w, h, it ? 'INSERT ' + (slot + 1) + '/' + list.length + ' · ' + it.type : 'INSERTS', /* (the track: the strip lit above) */ { col: G.TRACK[U.track % 8] + 'd', icon: 'link' });
   if (!it) {
-    K.label('mx.ioff', r.x, r.y + 10, r.w, 'No inserts: up to three, in series.', 'g3');
-    K.button('mx.iadd', r.x, r.y + 26, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
+    K.button('mx.iadd', r.x, r.y, 150, 20, { cmd: 'insert.add', args: { t: ti, type: 'TRANCE GATE' }, label: 'ADD AN INSERT', face: 'plus' });
     return;
   }
   // one row that fits the panel: the TYPE takes what the six small buttons leave; MIX joins the settings below
@@ -375,7 +374,7 @@ function insert(t, x, y, w, h) {
   K.button('mx.iadd', f.take(20), r.y, 20, 18, { cmd: 'insert.add', args: { t: ti, type: 'FILTER' }, label: '' });
   K.button('mx.idel', f.take(20), r.y, 20, 18, { cmd: 'insert.remove', args: A, label: '' });
   const def = D.insertDef(it.type), ps = def.params || [];
-  if (!ps.length) { K.label('mx.inone', r.x, r.y + 34, r.w, 'This slot is OFF: choose a TYPE.', 'g3'); return; }
+  if (!ps.length) return;
   const rows = Math.ceil((ps.length + 1) / 2), g = K.grid(r.x, r.y + 22, r.w, rows * 19 - 3, 2, rows, 3);
   { const cell = g(ps.length % 2, Math.floor(ps.length / 2)); K.slider('mx.imix', cell.x, cell.y, cell.w, 16, ib('insert.mix', A, () => it.mix == null ? 100 : it.mix, { label: 'MIX', lw: 76, vw: 30, min: 0, max: 100, def: 100, fmt: K.pct })); }
   ps.forEach((q, k) => { const cell = g(k % 2, Math.floor(k / 2)), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50, a = Object.assign({ k }, A);
@@ -397,7 +396,7 @@ function fxSlot(k, x, y, w, h) {
   // under the type, two columns: the return and the sync (when it has one), then its four settings
   const g = K.grid(r.x, r.y + 22, r.w, Math.min(3 * 19 - 3, r.h - 22), 2, 3, 3), cell = (c2, row) => g(c2, row);
   { const c0 = cell(0, 0); K.slider('fx.ret' + k, c0.x, c0.y, c0.w, 16, C.bind('fx.ret', { k }, { label: 'RETURN', inside: true, col: SEND_COL[k] })); }
-  if (fx.type === 'OFF') { K.label('fx.off' + k, r.x, r.y + 52, r.w, 'Slot ' + 'ABC'[k] + ' is empty', 'g4'); return; }
+  if (fx.type === 'OFF') return;
   const sk = D.FX_SYNC[fx.type], syncList = sk === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC, c1 = cell(1, 0);
   if (sk) {
     K.button('fx.sync' + k, c1.x, c1.y, 40, 16, { cmd: 'fx.sync', args: { k }, font: 'small', icon: null });

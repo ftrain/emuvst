@@ -33,7 +33,7 @@ LO.num = (id, x, y, w, h, o) => {
   const vs = o.fmt ? o.fmt(v) : String(v), big = h >= 34 && G.tw(vs, 'title') <= w - 6;
   K.elide(id + '.v', x + 3, y + (o.label ? h / 2 + 4 : h / 2), w - 6, vs, act ? 'white' : 'ink', big ? 'title' : 'small', 'center');
   const hk = valueHooks(o), step = hk.step, range = (o.max - o.min) || 1;
-  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, tip: o.tip || 'Drag left or right, or tap to type it',
+  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'field', axis: 'x', cmd: o.cmd, tip: o.tip || 'A value',
     down: () => { K.drag.v0 = o.get(); },
     move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } const per = Math.max(2, Math.min(12, 160 / (range / step))); hk.set(d.v0 + Math.round((mx - d.x0) / per) * step); },
     click: (mx, my, d) => { if (d && d.moved) return; LO.numpad(o.label || o.tip || 'A VALUE', hk); },
@@ -50,7 +50,7 @@ LO.bar = (id, x, y, w, h, o, label, col) => {
   K.elide(id + '.n', x + 4, y + h / 2 + 1, w - vw - 10, label || '', 'black', 'small'); K.elide(id + '.nn', x + 3, y + h / 2, w - vw - 10, label || '', 'white', 'small');
   K.elide(id + '.vs', x + w - vw - 2, y + h / 2 + 1, vw, vs, 'black', 'small', 'right'); K.elide(id + '.v', x + w - vw - 3, y + h / 2, vw, vs, 'white', 'small', 'right');
   const hk = valueHooks(o), at = mx => o.min + (mx - x) / w * (o.max - o.min);
-  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'slider', axis: 'x', cmd: o.cmd, tip: o.tip || label || 'Drag along it, or tap where it goes',
+  return K.region(x, y, w, h, Object.assign(hk, { id, cursor: 'ew', kind: 'slider', axis: 'x', cmd: o.cmd, tip: o.tip || label || 'A value',
     move: mx => { const d = K.drag; if (!d.lock) { if (Math.abs(mx - d.x0) < 5) return; d.lock = 1; } hk.set(at(mx)); },
     click: (mx, my, d) => { if (d && d.moved) return; hk.set(at(mx)); },
     wheel: d => hk.set(o.get() + d * Math.max(hk.step, Math.round((o.max - o.min) / 100))) }));
@@ -87,7 +87,7 @@ LO.scroller = (id, r, contentH, draw, o = {}) => {
   }
   s.t = now; s.y = clamp(s.y, 0, max); s.max = max;
   if (max <= 0) { s.y = 0; draw(r.y); return s; }
-  const host = K.region(r.x, r.y, r.w, r.h, { id, cursor: 'ns', cmd: 'view.scroll', axis: 'y', tip: o.tip || 'Drag up or down for more',
+  const host = K.region(r.x, r.y, r.w, r.h, { id, cursor: 'ns', cmd: 'view.scroll', axis: 'y', tip: o.tip || 'Scroll',
     down: () => { s.v = 0; if (K.drag) K.drag.lt = K.now(); },
     move: (mx, my, dx, dy) => { const d = K.drag, t = K.now(), dt = Math.max(16, t - (d.lt || t)); s.y = clamp(s.y - dy, 0, max); s.v = 0.5 * s.v + 0.5 * (-dy / dt); d.lt = t; },
     up: () => { if (Math.abs(s.v) < 0.05) { s.v = 0; if (snap) s.y = clamp(Math.round(s.y / snap) * snap, 0, max); } },
@@ -149,7 +149,7 @@ LO.drawNumpad = () => {
   K.overlayBegin(2);
   const W = G.W, H = G.H, h = P.h, now = h.get(), shown = P.s !== '' ? P.s : (h.fmt ? h.fmt(now) : String(now));
   G.fill(0, 0, W, H, 'g2');
-  K.region(0, 0, W, H, { id: 'lo.np.bg', keepEdit: true, cmd: 'dialog.answer', tip: 'The number pad' });
+  K.region(0, 0, W, H, { id: 'lo.np.bg', keepEdit: true, cmd: 'dialog.answer', tip: 'Numbers' });
   K.elide('lo.np.t', 6, 9, W - 12, P.title, 'white', 'small');
   const lim = 'FROM ' + (h.fmt ? h.fmt(h.min) : h.min) + ' TO ' + (h.fmt ? h.fmt(h.max) : h.max);
   K.elide('lo.np.r', 6, 20, W - 12, lim, 'g9', 'small');
@@ -165,7 +165,7 @@ LO.drawNumpad = () => {
       else if (P.s.length < 8 && !(k === '.' && P.s.includes('.'))) P.s += k;
     };
     LO.btn('lo.np.' + k, cs[i][0], y, cs[i][1], 32, { label: k, font: /^\d$/.test(k) ? 'title' : 'small', keepEdit: true, cmd: 'dialog.answer', face: k === 'OK' ? 'select' : null, inkOff: k === 'OK' ? 'white' : 'ink', disabled: k === 'RESET' && h.def == null,
-      tip: { DEL: 'Take the last digit away', CANCEL: 'Leave it as it was', RESET: 'Back to where it starts', OK: 'Use this value', '-': 'Below zero', '.': 'A point' }[k] || 'The digit ' + k, click: act });
+      tip: { DEL: 'Delete', CANCEL: 'Cancel', RESET: 'Reset', OK: 'Use this value', '-': 'Minus', '.': 'Decimal point' }[k] || 'The digit ' + k, click: act });
   }));
   K.overlayBegin(0);
 };
@@ -180,7 +180,7 @@ LO.drawKeyboard = () => {
   K.overlayBegin(2);
   const W = G.W, H = G.H, d = K.dialog, lower = ed.o && ed.o.upper === false && !U.lo.shift;
   G.fill(0, 0, W, H, 'g2');
-  K.region(0, 0, W, H, { id: 'lo.kb.bg', keepEdit: true, cmd: 'text.type', tip: 'The keyboard' });
+  K.region(0, 0, W, H, { id: 'lo.kb.bg', keepEdit: true, cmd: 'text.type', tip: 'Letters' });
   const title = d ? d.title : (ed.o && ed.o.title) || 'TYPE';
   K.elide('lo.kb.t', 6, 7, W - 12, title, 'white', 'small');
   K.sunken(4, 13, W - 8, 24, 'white');
@@ -196,10 +196,10 @@ LO.drawKeyboard = () => {
   const y = 40 + 4 * 32, bs = K.cols(2, W - 4, ed.o && ed.o.upper === false ? [40, '3fr', 40, '2fr', '2fr'] : ['3fr', 40, '2fr', '2fr'], 2);
   let i = 0;
   if (ed.o && ed.o.upper === false) { const b = bs[i++]; LO.btn('lo.kb.shift', b[0], y, b[1], 30, { label: lower ? 'ABC' : 'abc', keepEdit: true, cmd: 'text.type', on: !lower, tip: lower ? 'Capitals' : 'Small letters', click: () => { U.lo.shift = U.lo.shift ? 0 : 1; } }); }
-  { const b = bs[i++]; LO.btn('lo.kb.space', b[0], y, b[1], 30, { label: 'SPACE', keepEdit: true, cmd: 'text.type', tip: 'A space', click: () => type(' ') }); }
-  { const b = bs[i++]; LO.btn('lo.kb.del', b[0], y, b[1], 30, { label: 'DEL', keepEdit: true, cmd: 'text.type', tip: 'Take the last letter away', click: () => type('Backspace') }); }
-  { const b = bs[i++]; LO.btn('lo.kb.cancel', b[0], y, b[1], 30, { label: 'CANCEL', keepEdit: true, cmd: 'text.type', tip: 'Leave it as it was', click: () => { type('Escape'); if (K.dialog) K.dialog = null; } }); }
-  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], 30, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Keep it', click: () => { type('Enter'); K.dialog = null; } }); }
+  { const b = bs[i++]; LO.btn('lo.kb.space', b[0], y, b[1], 30, { label: 'SPACE', keepEdit: true, cmd: 'text.type', tip: 'Space', click: () => type(' ') }); }
+  { const b = bs[i++]; LO.btn('lo.kb.del', b[0], y, b[1], 30, { label: 'DEL', keepEdit: true, cmd: 'text.type', tip: 'Delete', click: () => type('Backspace') }); }
+  { const b = bs[i++]; LO.btn('lo.kb.cancel', b[0], y, b[1], 30, { label: 'CANCEL', keepEdit: true, cmd: 'text.type', tip: 'Cancel', click: () => { type('Escape'); if (K.dialog) K.dialog = null; } }); }
+  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], 30, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Done', click: () => { type('Enter'); K.dialog = null; } }); }
   K.overlayBegin(0);
 };
 

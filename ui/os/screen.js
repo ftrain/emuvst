@@ -23,7 +23,7 @@ V.tr = () => M.song.tracks[Math.min(U.track, M.song.tracks.length - 1)];
 V.patch = () => { const t = V.tr(); return t.mode === 3 && t.kit ? t.kit[U.pad] || t.kit[0] : t.patch; };
 // a page that needs something of the selected sound: TABLE needs a wavetable operator. why(key): the reason it is
 // closed, or '' when it is open
-V.PAGE_NEEDS = { table: () => ((V.patch() || {}).ops || []).some(o => o && o.type === 'TABLE') ? '' : 'TABLE: this sound has no wavetable operator; set an operator to TABLE on SOUND' };
+V.PAGE_NEEDS = { table: () => ((V.patch() || {}).ops || []).some(o => o && o.type === 'TABLE') ? '' : 'Set an operator to TABLE on SOUND to open TABLE' };
 V.pageWhy = key => V.PAGE_NEEDS[key] ? V.PAGE_NEEDS[key]() : '';
 V.pattern = () => { const t = V.tr(); return t.patterns[t.cur] || t.patterns[0]; };
 V.drum = () => V.tr().mode === 3;
@@ -158,7 +158,7 @@ V.addTrack = (o) => {
 };
 V.renameTrack = i => window.S88C.exec('track.rename', { t: i });
 V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Sixteen tracks is the most'); };
-V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name + ' (undo brings it back)'); } else K.say('A song keeps at least one track'); };
+V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name); } else K.say('A song keeps at least one track'); };
 V.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) V.selectTrack(to); };
 
 // ======================================================================= presets, by where you are (one rule)

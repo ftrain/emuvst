@@ -1554,7 +1554,7 @@ B.build = (song, o) => {
 // rebuild the song's form and chords from song.band, each section's genre its own (or the one named)
 function fromBand(song) {
   const b = song.band;
-  if (!b || !b.form || !b.harm) throw new Error('not a band song (no song.band): build it first');
+  if (!b || !b.form || !b.harm) throw new Error('Not a band song. Build one first');
   const K = songCtx(b.meter || '44', b.key == null ? song.key : b.key);
   const ctx = new Map();
   const gxOf = name => { if (!ctx.has(name)) { const g = B.genre(name) || B.genre(b.genre); ctx.set(name, genreCtx(g, name === b.genre ? b.themes : null, K.BN)); } return ctx.get(name); };
@@ -1599,7 +1599,7 @@ B.flatten = (song, t) => barsOfTrack(song, songCtx((song.band && song.band.meter
 B.addMember = (song, o) => {
   o = o || {};
   const m = typeof o.role === 'number' ? o.role : ['drums', 'bass', 'keys', 'lead'].indexOf(String(o.role || 'drums').toLowerCase());
-  if (m < 0) throw new Error('role is drums, bass, keys or lead');
+  if (m < 0) throw new Error('Choose drums, bass, keys or lead');
   const out = clone(song);
   const { K, form, H } = fromBand(out);
   const g = B.genre(o.genre || out.band.genre);
@@ -1633,7 +1633,7 @@ B.addMember = (song, o) => {
   }
   if (lift && m) applyLift(res.bars, lift, [m], () => B.rangeFor(B.soundFor(g, m), m));
   const t = trackFor(out, o.track == null ? 'new' : o.track, m);
-  if (t < 0) throw new Error('no room for another track (16 at most)');
+  if (t < 0) throw new Error('Sixteen tracks is the most');
   const tr = out.tracks[t];
   tr.patterns = []; tr.cur = 0; tr.div = K.meter === '128' ? 3 : 1;
   const units = out.band.units ? { secs: out.band.units.map(u => Object.assign({}, form2.secs[u.si], { start: u.start, bars: u.bars, si: u.si })), total: form.total } : unitsOf(K, form2);
@@ -1660,7 +1660,7 @@ B.addMember = (song, o) => {
 B.buildPath = (song, o) => {
   o = o || {};
   const names = (o.genres || []).filter(n => BY.has(n));
-  if (!names.length) throw new Error('no genres on the path');
+  if (!names.length) throw new Error('No genres on the path');
   const seed = (o.seed == null ? 1 : o.seed) >>> 0;
   const g0 = B.genre(names[0]), K = songCtx(g0.meter, g0.key);
   const gx0 = genreCtx(g0, o.themes, K.BN);
