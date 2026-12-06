@@ -86,7 +86,7 @@ function draw(r) {
     K.field('vc.vib', g(1, 3).x, g(1, 3).y, g(1, 3).w, 18, C.bind('voice.vib'));
     // how loud it sings and how each word swells and fades: the operator's level, pan and envelope, here as on SOUND
     let yy = sr.y + 54 + 22 * 4 + 10;
-    if (yy + 66 <= sr.y + sr.h) {
+    if (yy + 14 + 18 * 3 + 8 <= sr.y + sr.h) { // (the label and the three rows: all of it fits, or none)
       K.label('vc.shape', sr.x, yy + 6, sr.w, 'LEVEL AND ENVELOPE · OPERATOR ' + 'ABCD'[k], 'g4', 'small'); yy += 14;
       const g2 = K.grid(sr.x, yy, sr.w, 18 * 3 + 8, 2, 3, 4);
       K.slider('vc.level', g2(0, 0).x, g2(0, 0).y, g2(0, 0).w, 18, Object.assign(C.bind('op.value', { k, key: 'level' }), { label: 'LEVEL', lw: 46, vw: 26, col: 'opVOICE' }));

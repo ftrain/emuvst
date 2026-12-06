@@ -106,7 +106,8 @@ void TrackTrim::reset() {
     }
 }
 
-void TrackTrim::process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st) {
+void TrackTrim::process(const Song& S, float* const* L, float* const* R, const float* gain, const float* drive, const float* res, int n, MixStatus& st,
+                        const int* prog) {
     const int nt = std::clamp(S.nTracks, 0, numTracks);
     // the tracks' roles, their compensation and whether they sound at all this block
     for (int t = 0; t < nt; ++t) {
@@ -115,10 +116,12 @@ void TrackTrim::process(const Song& S, float* const* L, float* const* R, const f
         st.role[t] = tr.roleNow;
         // the preset's trim (patch.gain, the leveller's) and the drive/resonance compensation
         float cdb = 0;
+        const int pg = prog != nullptr ? prog[t] : 0;
         if (tr.mode == MODE_DRUMS) {
-            for (const Patch& P : tr.kit) cdb += P.gain + (S.mix.comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0.f);
-            cdb /= float(std::max<size_t>(1, tr.kit.size()));
-        } else cdb = tr.patch.gain + (S.mix.comp ? loudnessCompDb(tr.patch.filter, drive[t], res[t]) : 0.f);
+            const auto& kit = tr.kitOf(pg);
+            for (const Patch& P : kit) cdb += P.gain + (S.mix.comp ? loudnessCompDb(P.filter, P.drive, P.res) : 0.f);
+            cdb /= float(std::max<size_t>(1, kit.size()));
+        } else cdb = tr.sound(pg).gain + (S.mix.comp ? loudnessCompDb(tr.sound(pg).filter, drive[t], res[t]) : 0.f);
         st.comp[t] = cdb;
         s.compTarget = dbToLin(cdb);
         float pk = 0;

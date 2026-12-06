@@ -16,6 +16,7 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size)
     int bits = 0, ch = 0, rate = 0;
     if (ok && meta.isArray() && wavData(wav, size, data, bytes, bits, ch, rate) && ch == 1) {
         const size_t width = size_t(bits / 8), total = bytes / width;
+        romSampleBytes = total * 2; // (the ROM holds the data once, however many entries read it: 16 bits a frame)
         for (const auto& m : meta.items()) {
             const size_t off = size_t(std::max(0, m["offset"].integer(0))), len = size_t(std::max(0, m["len"].integer(0)));
             if (off + len > total || len == 0) continue;
@@ -192,10 +193,11 @@ void resolveSamples(Song& s, const Bank& b) {
         const int i = b.findGroup(o.sampleName);
         o.sample = i >= 0 ? i : 0;
     };
-    for (auto& tr : s.tracks) {
-        for (auto& o : tr.patch.ops) fix(o);
-        for (auto& p : tr.kit) for (auto& o : p.ops) fix(o);
-    }
+    for (auto& tr : s.tracks)
+        for (int g = 0; g <= int(tr.progs.size()); ++g) {
+            for (auto& o : tr.sound(g).ops) fix(o);
+            for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) fix(o);
+        }
 }
 
 int Bank::numUser() const {

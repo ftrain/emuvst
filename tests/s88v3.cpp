@@ -121,15 +121,33 @@ int main() {
         std::printf("     %d demo songs (v1/v2) migrated, %d as their fixtures\n", n, same);
         check(n > 0 && same == n, "the v3 migration of every demo song is its fixture (tests/fixtures/v3: the JS kernel must agree)");
         check(idem && plays, "the migration is idempotent, and every migrated song has sections and scenes");
-        // the clip grid: cut at every clip boundary; identical runs share a scene
-        const Json g = migrateSong(parsed("{\"v\":2,\"tracks\":[{\"patterns\":[{\"len\":16},{\"len\":16}]},{\"patterns\":[{\"len\":16}]}],"
+        // the clip grid: cut at every clip boundary; identical runs share a scene, an old scene playing the same is that
+        // scene; the new ones named for what they do (the drums alone, then with the synth: INTRO, then the densest)
+        const Json g = migrateSong(parsed("{\"v\":2,\"tracks\":[{\"mode\":3,\"patterns\":[{\"len\":16,\"notes\":[{\"s\":0,\"n\":36}]},{\"len\":16}]},{\"patterns\":[{\"len\":16,\"notes\":[{\"s\":0,\"n\":60}]}]}],"
                                           "\"clips\":[{\"t\":0,\"bar\":0,\"p\":0,\"len\":4},{\"t\":1,\"bar\":2,\"p\":0,\"len\":2},{\"t\":0,\"bar\":4,\"p\":0,\"len\":2},{\"t\":0,\"bar\":6,\"p\":1,\"len\":2}],"
                                           "\"scenes\":[{\"name\":\"OLD\",\"pats\":[1,0],\"on\":[1,0]}]}"));
         std::string secs;
         for (const auto& s : g["sections"].items()) secs += s["scene"].str() + ":" + std::to_string(s["bars"].integer()) + " ";
         std::printf("     clips 0:[0,4) 1:[2,4) 0:[4,6) 0p1:[6,8) -> sections %s; scenes %zu\n", secs.c_str(), g["scenes"].size());
-        check(secs == "s2:2 s3:2 s2:2 s4:2 " && g["scenes"].size() == 4 && g["scenes"][3]["name"].str() == "PART C" && g["scenes"][0]["name"].str() == "OLD" && g["scenes"][0]["pats"][1].integer() == -1 && g["v"].integer() == 3,
-              "the clip grid becomes sections (one per run of bars), the same run one scene; old scenes kept first (off: a rest)");
+        std::printf("     scenes %s, %s, %s\n", g["scenes"][0]["name"].str().c_str(), g["scenes"][1]["name"].str().c_str(), g["scenes"][2]["name"].str().c_str());
+        check(secs == "s2:2 s3:2 s2:2 s1:2 " && g["scenes"].size() == 3 && g["scenes"][0]["name"].str() == "OLD" && g["scenes"][1]["name"].str() == "INTRO" && g["scenes"][2]["name"].str() == "CHORUS" && g["scenes"][0]["pats"][1].integer() == -1 && g["curScene"].integer() == 1 && g["v"].integer() == 3,
+              "the clip grid becomes sections (one per run of bars), the same run one scene, an old scene (kept first; off: a rest) when it plays the same; the new ones named");
+    }
+    // ---------------------------------------------------------------- scene names: the cases ui/os/doc/names.js passes too
+    {
+        const Json cases = parsed(readFile(tests + "/fixtures/names.json"));
+        int n = 0, same = 0;
+        for (const auto& c : cases.items()) {
+            std::vector<std::string> ids, want;
+            for (const auto& x : c["ids"].items()) ids.push_back(x.str());
+            for (const auto& x : c["want"].items()) want.push_back(x.str());
+            const auto got = sceneNames(c["song"], ids);
+            ++n;
+            if (got == want) ++same;
+            else { std::string g2; for (const auto& x : got) g2 += x + ", "; std::printf("     %s: %s\n", c["about"].str().c_str(), g2.c_str()); }
+        }
+        std::printf("     %d of %d naming cases (tests/fixtures/names.json)\n", same, n);
+        check(n >= 8 && same == n, "a new scene is named for what it does: INTRO, VERSE, BUILD, CHORUS / DROP / PEAK, BREAK, BREAKDOWN, FILL, OUTRO, LOOP; numbered, unique");
     }
 
     Rig rig;
@@ -182,7 +200,8 @@ int main() {
         // and the demo songs as ui/songs has them now (version 3, made by tools/make_songs.js through the engine's
         // migration and adoptFollow) against the version 2 files they were: the same notes
         int demoSame = 0, demoN = 0;
-        for (const char* f : { "river.json", "acid-jam.json", "trance-gate.json", "choir.json", "euclid.json" }) {
+        // (RIVER is re-authored on eight tracks, section 22: new music, its version 2 file another song)
+        for (const char* f : { "acid-jam.json", "trance-gate.json", "choir.json", "euclid.json" }) {
             const std::string now = readFile(ui + "/songs/" + f), was = readFile(tests + "/fixtures/v2/" + f);
             if (now.empty() || was.empty()) continue;
             ++demoN;

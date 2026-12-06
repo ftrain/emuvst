@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
         bool same2 = true;
         double tSong = 0, tValues = 0;
         int n = 0;
-        for (const char* f : { "river.json", "band-acid-house.json", "star-path.json" }) {
+        for (const char* f : { "river.json", "band-acid-house.json", "trance-gate.json" }) {
             const std::string text = readFile(ui + "/songs/" + f);
             bool ok = false;
             Json doc = Json::parse(text, &ok);

@@ -13,6 +13,10 @@
 # their SoundFont loops when they fit the budget, otherwise get a crossfaded loop a whole number of
 # periods long; pianos and plucked strings keep their decay and loop a short stretch of the tail; one-shots
 # are trimmed and faded. Levels are normalised per group (zones keep their relative level) to -1 dBFS.
+#
+# This builds the full library (about 28 MB). The machine's ROM is 16 MB: after this (and tools/make_tables.py, which
+# reads single cycles out of the full library), run tools/trim_library.py, which drops the near duplicates and spare
+# drum parts and cuts zones and lengths from its lists, so a rebuild keeps the cuts.
 import glob, hashlib, json, math, os, sys, urllib.parse, urllib.request
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

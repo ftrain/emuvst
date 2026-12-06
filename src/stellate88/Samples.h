@@ -44,6 +44,7 @@ struct Bank {
     std::vector<Sample> samples;
     std::vector<SampleGroup> groups;
     std::shared_ptr<const TableRom> tables = builtinTableRom();
+    size_t romSampleBytes = 0; // the library's sample data as the ROM holds it (entries may share it)
 
     // Reads samples.json + samples.wav (16-bit mono PCM; offset and len count samples). Returns false
     // (and adds a synthetic BLIP) if they don't parse.

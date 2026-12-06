@@ -62,6 +62,12 @@ public:
     std::vector<int> chop(int si, int how); // how: 0 AUTO (onsets), 8 or 16
     bool slicesToKit(int t, int si);
     int importSample(const float* mono, size_t n, double rate, const std::string& name);
+    // ---- the budget's memory (section 22), tallied in one place: ROM holds the library and the table sets; RAM the
+    // samples made on the machine (2 bytes a frame at 32 kHz) and the song's drawn tables (256 bytes a frame); EXPANDED
+    // a larger RAM and a disk (for audio, when there is any: memStoreOf)
+    MemoryTally memory() const;
+    size_t ramRoom() const { return size_t(memory().room(MEM_RAM) / 2); } // sample frames that still fit
+    Json budgetJson() const;
     const Bank& bank() const { return bnk; }
     Bank& bankForRestore() { return bnk; }
     void samplesChanged() { ++samplesVer; publish(); }
