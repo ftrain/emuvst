@@ -413,7 +413,7 @@ module.exports = (H, assert) => {
     H.page('band'); H.clickId('bd.build'); assert(!K.dialog, 'no question: it builds'); await H.tick(6); H.frames(1);
     assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
     assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'BUILD ends with SMART MIX on the built song (with its genre\'s profile)');
-    assert(/^BUILT .*\. UNDO BRINGS YOUR SONG BACK$/.test(K.toast.text), K.toast.text);
+    assert(/^Built /.test(K.toast.text), K.toast.text);
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
   };
@@ -517,7 +517,7 @@ module.exports = (H, assert) => {
     U.sample.cat = 'PIANO'; U.sample.q = ''; H.frames(2);
     const rows = K.hits.filter(h => /^sm\.list\.\d+$/.test(h.id)).length;
     assert.strictEqual(rows, Math.min(groups.filter(g => g.cat === 'PIANO').length, rows), 'a row an instrument');
-    assert(K.hits.find(h => h.id === 'sm.list.0').tip.includes('zone'), 'rows show zones');
+    assert(H.texts.some(t => /ZONE/.test(t.s)), 'rows show zones');
     H.clickId('sm.q'); H.type('flute'); H.key('Enter'); H.frames(1);
     const hits = K.hits.filter(h => /^sm\.list\.\d+$/.test(h.id));
     assert(hits.length >= 1 && hits.every(h => /FLUTE/.test(h.tip)), 'search finds flutes: ' + hits.map(h => h.tip.split(':')[0]));

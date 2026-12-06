@@ -12,8 +12,8 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits;
 const clamp = K.clamp;
-V.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tip: 'ARRANGE: the song as a chain of scenes; each track\'s patterns under them. Its PERFORM view: play it live, the bars on every track. PLAY plays this', draw });
-const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections, the patterns each track plays'], ['PERFORM', 'pPerform', 'Play it live: each track\'s bars beside its patterns going by; the scenes to launch']];
+V.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tip: 'Arrange the song as a chain of scenes, or perform it live', draw });
+const VIEWS = [['ARRANGE', 'pSong', 'The song: scenes, sections and the patterns each track plays'], ['PERFORM', 'pPerform', 'Play the song live: launch scenes, move each track\'s bars']];
 const SIDE = 152; // the panel on the right (RECORD, SMOOTH, the master, the REMIX)
 const BW = [8, 16, 32];
 const view = { gw: 600, total: 64 }; // the timeline's width and length, from the last frame (the scroll commands keep to them)
@@ -27,35 +27,35 @@ const progName = (s, t, v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((t
 
 C.defs('arrange', [
   { id: 'arrange.view', label: 'VIEW', noIcon: 'its label', short: (c, a) => (VIEWS[a.v] || VIEWS[0])[0], icon: (c, a) => (VIEWS[a.v] || VIEWS[0])[1], on: (c, a) => (U.arrange.view | 0) === a.v, tip: (c, a) => (VIEWS[a.v] || VIEWS[0])[2], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.arrange.view = a.v ? 1 : 0; } },
-  { id: 'arrange.zoom', label: 'ZOOM', noIcon: 'its label is the zoom', short: (c, a) => a.d < 0 ? '−' : '+', tip: (c, a) => a.d < 0 ? 'Zoom out: more of the song' : 'Zoom in: the bars wider (or Cmd and the wheel, or a pinch)', when: (c, a) => U.arrange.zoom + a.d >= 0 && U.arrange.zoom + a.d < BW.length,
+  { id: 'arrange.zoom', label: 'ZOOM', noIcon: 'its label is the zoom', short: (c, a) => a.d < 0 ? '−' : '+', tip: (c, a) => a.d < 0 ? 'Zoom out: more of the song' : 'Zoom in: wider bars', when: (c, a) => U.arrange.zoom + a.d >= 0 && U.arrange.zoom + a.d < BW.length,
     gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.arrange.zoom = clamp(U.arrange.zoom + a.d, 0, BW.length - 1); scrollTo(U.arrange.scroll); } },
-  { id: 'arrange.follow', label: 'FOLLOW', icon: 'right', on: () => !!U.arrange.follow, tip: 'Follow the playhead: the view turns the page when the song plays past it (scrolling by hand still works)', gen: () => ({}), run: () => { U.arrange.follow = U.arrange.follow ? 0 : 1; } },
-  { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Left and right on a wheel or a trackpad (or shift and the wheel) move along the song', gen: (c, r) => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
-  { id: 'section.select', label: 'A SECTION', icon: 'scene', when: hasSec, tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost: the same scene again)' : '') + ': click to choose it, drag to move it, drag its right edge to stretch it, double-click to rename the scene'; }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
-  { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'A new scene from what the tracks play now, as a section after the chosen one', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
+  { id: 'arrange.follow', label: 'FOLLOW', icon: 'right', on: () => !!U.arrange.follow, tip: 'Follow the playhead', gen: () => ({}), run: () => { U.arrange.follow = U.arrange.follow ? 0 : 1; } },
+  { id: 'arrange.scroll', label: 'SCROLL THE SONG', icon: 'right', tip: 'Scroll along the song', gen: (c, r) => ({ by: (r() - 0.5) * 16 }), run: (c, a) => { scrollTo(a.to != null ? a.to : U.arrange.scroll + a.by); U.arrange.manualAt = K.now(); } },
+  { id: 'section.select', label: 'A SECTION', icon: 'scene', when: hasSec, tip: (c, a) => { const g = E.isGhost(c.s, a.k); return sceneName(c.s, a.k) + (g ? ' (a ghost of an earlier section)' : ''); }, gen: secArgs, run: (c, a) => { U.arrange.at = a.k; } },
+  { id: 'section.add', label: 'ADD A SECTION', short: 'SECTION', icon: 'plus', tip: 'Add a scene of what the tracks play now, after the chosen section', when: c => c.s.scenes.length < 64 && c.s.sections.length < 512, gen: () => ({}),
     run: c => { const cap = E.captureScene(c.s, { color: 't' + (c.s.scenes.length % 8) }), id = cap[0].items[0].id, at = Math.min(c.s.sections.length, (U.arrange.at | 0) + 1); U.arrange.at = at; return cap.concat(E.addSection(c.s, at, id, 4)); } },
-  { id: 'section.ghost', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Play the chosen section\'s scene again, right after it: a ghost (edit the scene and both change)', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
-  { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k), tip: 'Make this ghost its own scene (a copy, no longer linked)', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
-  { id: 'section.remove', label: 'REMOVE THE SECTION', icon: 'trash', when: hasSec, tip: 'Take the section out of the song (its scene stays; undo brings it back)', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
-  { id: 'section.move', label: 'MOVE A SECTION', icon: 'hand', when: (c, a) => hasSec(c, a) && a.to >= 0 && a.to < c.s.sections.length && a.to !== a.k, tip: 'Drag a section along the song', gen: (c, r) => c.s.sections.length > 1 ? { k: rnd(r, c.s.sections.length), to: rnd(r, c.s.sections.length) } : null, run: (c, a) => { U.arrange.at = a.to; return E.moveSection(c.s, a.k, a.to); } },
-  { id: 'section.bars', label: 'STRETCH A SECTION', icon: 'right', when: (c, a) => hasSec(c, a) && a.bars >= 1, tip: 'Drag a section\'s right edge: how many bars it plays', gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { bars: 1 + rnd(r, 16) }) : null; }, run: (c, a) => E.sectionBars(c.s, a.k, clamp(Math.round(a.bars), 1, 256)) },
-  { id: 'section.launch', label: 'PLAY FROM HERE', icon: 'play', when: hasSec, tip: 'Launch the section\'s scene: stopped, it is the scene you are on; playing, it plays from the next bar', gen: secArgs, run: (c, a) => { V.transport({ type: 'LAUNCH_SCENE', i: E.sceneIndex(c.s, c.s.sections[a.k].scene) }); } },
+  { id: 'section.ghost', label: 'DUPLICATE AS A GHOST', short: '', icon: 'dup', when: (c, a) => hasSec(c, a) && c.s.sections.length < 512, tip: 'Repeat this section as a ghost that changes with it', gen: secArgs, run: (c, a) => { U.arrange.at = a.k + 1; return E.ghostSection(c.s, a.k); } },
+  { id: 'section.unlink', label: 'UNLINK', short: 'UNLINK', icon: 'link', when: (c, a) => hasSec(c, a) && E.isGhost(c.s, a.k), tip: 'Make this ghost its own scene', gen: secArgs, run: (c, a) => E.unlinkSection(c.s, a.k) },
+  { id: 'section.remove', label: 'REMOVE THE SECTION', icon: 'trash', when: hasSec, tip: 'Remove the section from the song. Its scene stays', gen: secArgs, run: (c, a) => E.removeSection(c.s, a.k) },
+  { id: 'section.move', label: 'MOVE A SECTION', icon: 'hand', when: (c, a) => hasSec(c, a) && a.to >= 0 && a.to < c.s.sections.length && a.to !== a.k, tip: 'Move a section along the song', gen: (c, r) => c.s.sections.length > 1 ? { k: rnd(r, c.s.sections.length), to: rnd(r, c.s.sections.length) } : null, run: (c, a) => { U.arrange.at = a.to; return E.moveSection(c.s, a.k, a.to); } },
+  { id: 'section.bars', label: 'STRETCH A SECTION', icon: 'right', when: (c, a) => hasSec(c, a) && a.bars >= 1, tip: 'Set how many bars a section plays', gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { bars: 1 + rnd(r, 16) }) : null; }, run: (c, a) => E.sectionBars(c.s, a.k, clamp(Math.round(a.bars), 1, 256)) },
+  { id: 'section.launch', label: 'PLAY FROM HERE', icon: 'play', when: hasSec, tip: 'Launch this section\'s scene at the next bar', gen: secArgs, run: (c, a) => { V.transport({ type: 'LAUNCH_SCENE', i: E.sceneIndex(c.s, c.s.sections[a.k].scene) }); } },
   { id: 'cell.set', label: 'A TRACK IN A SECTION', icon: 'pPattern', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && (a.p === -1 || !!c.s.tracks[a.t].patterns[a.p]),
-    tip: (c, a) => (a.p === -1 ? 'Rest' : 'Play ' + ((c.s.tracks[a.t] || {}).patterns || [])[a.p].name) + (a.alone ? ' here alone (a new scene for this section)' : ' in ' + sceneName(c.s, a.k) + ' (its ghosts too)'),
+    tip: (c, a) => (a.p === -1 ? 'Rest' : 'Play ' + ((c.s.tracks[a.t] || {}).patterns || [])[a.p].name) + (a.alone ? ' in this section only' : ' in ' + sceneName(c.s, a.k) + ' (its ghosts too)'),
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, p: rnd(r, c.s.tracks[t].patterns.length + 1) - 1, alone: r() < 0.3 }); },
     run: (c, a) => E.setCell(c.s, a.k, a.t, a.p, !!a.alone) },
   // the scenes, from the SCENES row: every scene (placed in the song or not) to launch or to add as a section; a
   // section's menu (right-click): launch, rename, colour, ghost, unlink, remove, delete its scene
-  { id: 'menu.scenes', label: 'SCENES', icon: 'scene', tip: 'Every scene, placed in the song or not: launch one (playing: from the next bar)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'menu.toSong', label: 'TO THE SONG', short: 'ADD', icon: 'plus', tip: 'Add a scene to the end of the song, as a section of four bars', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.scenes', label: 'SCENES', icon: 'scene', tip: 'Every scene in the song: launch one', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.toSong', label: 'TO THE SONG', short: 'ADD', icon: 'plus', tip: 'Add a scene to the end of the song', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'section.append', label: 'ADD TO THE SONG', icon: 'plus', when: (c, a) => !!c.s.scenes[a.i] && c.s.sections.length < 512, tip: (c, a) => 'Scene ' + ((c.s.scenes[a.i] || {}).name || '') + ' at the end of the song, for four bars',
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { U.arrange.at = c.s.sections.length; return E.addSection(c.s, c.s.sections.length, c.s.scenes[a.i].id, 4); } },
-  { id: 'scene.color', label: 'ANOTHER COLOUR', icon: 'fill', when: (c, a) => !!c.s.scenes[a.i], tip: 'The scene in the next colour', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null,
+  { id: 'scene.color', label: 'ANOTHER COLOUR', icon: 'fill', when: (c, a) => !!c.s.scenes[a.i], tip: 'Give the scene the next colour', gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null,
     run: (c, a) => { const cols = G.TRACK, now = cols.indexOf(c.s.scenes[a.i].color); return [O.set(['scenes', a.i, 'color'], cols[(now + 1 + cols.length) % cols.length])]; } },
-  { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Right-click a section: launch it, rename or colour its scene, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.section', label: 'THIS SECTION', icon: 'caret', tip: 'Section menu: launch, rename, colour, ghost, unlink, remove', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   // NEW NOTES: an empty pattern for this track, as long as the section, placed in it, and NOTES open on it to write
   { id: 'cell.newNotes', label: 'NEW NOTES', icon: 'newnotes', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && c.s.tracks[a.t].patterns.length < 64,
-    tip: (c, a) => 'A new empty pattern for ' + (c.s.tracks[a.t] || c.tr).name + ', as long as this section, played here' + (a.alone ? ' alone' : '') + '; NOTES opens on it to draw',
+    tip: (c, a) => 'New empty notes for ' + (c.s.tracks[a.t] || c.tr).name + (a.alone ? ', this section only' : ''),
     gen: (c, r) => { const x = secArgs(c, r); return x ? Object.assign(x, { t: rnd(r, c.s.tracks.length), alone: r() < 0.3 }) : null; },
     run: (c, a) => {
       const tr = c.s.tracks[a.t], sec = c.s.sections[a.k], sc = E.sceneOf(c.s, a.k) || {}, names = new Set(tr.patterns.map(p => p.name));
@@ -65,7 +65,7 @@ C.defs('arrange', [
       const spb = [8, 16, 32, 12, 24][tr.div | 0] || 16, len = Math.max(1, Math.min(64, sec.bars * spb)), pi = tr.patterns.length;
       const ops = [O.insert(['tracks', a.t, 'patterns'], pi, M.newPattern(name, len))].concat(E.setCell(c.s, a.k, a.t, pi, !!a.alone), [O.set(['tracks', a.t, 'cur'], pi)]);
       V.selectTrack(a.t); U.roll.tool = 0; U.roll.sel = []; U.roll.lane = -1; U.arrange.at = a.k; V.go('notes');
-      K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (64 at most: it loops)' : '') + '. Draw them');
+      K.say('New notes for ' + tr.name + ': ' + name + ', ' + len + ' steps' + (len < sec.bars * spb ? ' (it loops)' : ''));
       return ops;
     } },
   // a program change (section 20): at the section's start the track switches to another of its sounds, and stays
@@ -74,7 +74,7 @@ C.defs('arrange', [
     tip: (c, a) => a.v < 0 ? 'No program change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, v: rnd(r, (c.s.tracks[t].programs || []).length + 2) - 1 }); },
     run: (c, a) => E.setPc(c.s, a.k, a.t, a.v) },
-  { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'The pattern this track plays in this section (option: a new scene for it alone)', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'Choose the pattern this track plays in this section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
 ]);
 
 function draw(r) {
@@ -88,7 +88,7 @@ function draw(r) {
     K.button('song.unlink', r.x + 270, hy, 74, 18, { cmd: 'section.unlink', args: A });
     K.button('song.del', r.x + 348, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
     // the chosen section's length, to type (or drag its grip in the SCENES row)
-    if (s.sections[at]) K.field('song.bars', r.x + 378, hy, 70, 18, { cmd: 'section.bars', get: () => (s.sections[at] || {}).bars || 1, set: v => C.exec('section.bars', { k: at, bars: v }), min: 1, max: 256, step: 1, def: 4, fmt: v => v + (v === 1 ? ' BAR' : ' BARS'), tip: 'How long the chosen section plays, in bars: drag up and down, the wheel, or its grip in the SCENES row' });
+    if (s.sections[at]) K.field('song.bars', r.x + 378, hy, 70, 18, { cmd: 'section.bars', get: () => (s.sections[at] || {}).bars || 1, set: v => C.exec('section.bars', { k: at, bars: v }), min: 1, max: 256, step: 1, def: 4, fmt: v => v + (v === 1 ? ' BAR' : ' BARS'), tip: 'Length of the chosen section, in bars' });
     K.label('song.len', r.x + 714, hy + 9, r.w - 220 - 714 - 6, E.songBars(s) + ' BARS', 'g11', 'small');
   } else V.PERF_SETS.forEach((st, v) => K.button('pf.set.' + v, r.x + 150 + v * 56, hy, 54, 18, { cmd: 'perform.set', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   const zx = perf ? 382 : 456;
@@ -122,7 +122,7 @@ function draw(r) {
   G.clip(gx, y, gw, 16);
   for (let b = first; b <= last; ++b) { const xx = bx(b); if (b % 4 === 0) { G.fill(xx, y + 1, 1, 14, 'g5'); if (bw * 4 >= 24) K.elide('song.bar' + b, xx + 3, y + 7, bw * 4 - 4, String(b + 1), 'ink', 'small'); } else G.fill(xx, y + 11, 1, 4, 'g8'); }
   G.unclip();
-  K.region(gx, y, gw, 16, { id: 'song.ruler', cmd: 'arrange.scroll', tip: 'The bars. Left and right scroll the song', wheel: vwheel, hwheel });
+  K.region(gx, y, gw, 16, { id: 'song.ruler', cmd: 'arrange.scroll', tip: 'Bars', wheel: vwheel, hwheel });
   y += 18;
   // ---- the scene lane: the sections
   const sy = y, sh = 30, starts = []; { let b = 0; s.sections.forEach((x, k) => { starts.push(b); b += x.bars * (x.repeat || 1); }); }
@@ -157,8 +157,8 @@ function draw(r) {
   const nearEdge = mx => { const b = (mx - gx) / bw + b0; return s.sections.some((x, k) => Math.abs(b - (starts[k] + x.bars * (x.repeat || 1))) * bw < 6); };
   const overEdge = K.mouse.y >= sy && K.mouse.y < sy + sh && K.mouse.x >= gx && K.mouse.x < gx + gw && nearEdge(K.mouse.x);
   K.region(gx, sy, gw, sh, { id: 'song.scenes', cursor: overEdge ? 'ew' : 'hand', cmds: ['section.select', 'section.move', 'section.bars', 'section.launch', 'scene.rename', 'menu.section', 'arrange.scroll'],
-    tip: perf ? 'The scenes: click a section to launch its scene (playing: from the next bar), double-click to rename it, right-click for more. Left and right scroll the song'
-      : 'The scene lane: click a section to choose it, drag it to move it, drag its right edge to stretch it, double-click to rename its scene, right-click for more. Left and right scroll the song',
+    tip: perf ? 'Scenes. Click a section to launch it'
+      : 'Sections. Drag to move, drag the right edge to resize',
     up: (mx, my, d) => { if (perf && d && !d.moved && d.sec != null && d.mode === 'move') C.exec('section.launch', { k: d.sec }); },
     down: (mx, my, e) => { const k = secAt(mx), d = K.drag; if (k < 0) return; if (e && e.button === 2) { K.drag = null; secMenu(k, mx, my); return; } C.exec('section.select', { k }); d.sec = k; const end = bx(starts[k] + s.sections[k].bars); d.mode = mx > end - 6 ? 'stretch' : 'move'; d.bars0 = s.sections[k].bars; d.h.cursorDrag = d.mode === 'stretch' ? 'ew' : 'hand'; },
     move: mx => { const d = K.drag; if (d.sec == null || !d.moved) return; const merge = { merge: 'drag:' + d.t0 };
@@ -218,17 +218,17 @@ function draw(r) {
     const cg = V.tableOpOf(ti) >= 0 && rowH >= 17 ? 20 : 0; // a TABLE operator: its little cube, the live point in it
     if (cg) V.cubeGlyph(ti, c.x + labW - 2 - fw - 40 - cg, ty + Math.round((rowH - 1 - 16) / 2), 'song.cube' + ti);
     K.elide('song.tn' + ti, c.x + 29, ty + rowH / 2, labW - 37 - fw - 40 - cg, t.name, silent ? 'g6' : 'ink');
-    K.region(c.x + 6, ty, labW - 8 - fw - 40 - cg, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ' (double-click to rename). ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
+    K.region(c.x + 6, ty, labW - 8 - fw - 40 - cg, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ', ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
     K.button('song.m' + ti, c.x + labW - 2 - fw - 40, by, 18, bh, { cmd: 'track.mute', args: { t: ti }, label: '', col: 'g4', ink: 'white', acc: 'rec', iconSize: 12 });
     K.button('song.s' + ti, c.x + labW - 2 - fw - 20, by, 18, bh, { cmd: 'track.solo', args: { t: ti }, label: '', col: 'amber', ink: 'ink', iconSize: 12 });
     if (t.mode === 3) return;
     { const fo = t.follow || 'DEGREE', on = fo !== 'OFF';
       K.menuButton('song.f' + ti, c.x + labW - 2 - fw, by, fw, bh, { cmd: 'menu.follow', icon: null, label: V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
-        tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords (OFF)') + '. Click to choose; FOLLOW, KEEPING THE SOUND writes its notes so it plays as now and then follows', items: () => V.followItems(ti) }); }
+        tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords'), items: () => V.followItems(ti) }); }
   });
   // a click on a cell: the patterns of that track, to play in that section (option: for this section alone)
   K.region(gx, y, gw, gridH, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'section.pc', 'arrange.scroll'],
-    tip: 'Click where a track meets a section to choose its pattern there (the scene changes, so its ghosts do too); option-click for this section alone. Left and right scroll the song',
+    tip: 'Choose the pattern a track plays in a section. Option-click: this section only',
     click: (mx, my) => {
       const k = secAt(mx), ti = rowAt(my); if (k < 0) return;
       const tr = s.tracks[ti], alone = K.mouse.alt, items = [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })))

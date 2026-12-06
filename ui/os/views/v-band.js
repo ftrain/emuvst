@@ -9,9 +9,9 @@ const rnd = (r, n) => Math.floor(r() * n);
 const clamp = K.clamp;
 const JMAX = 8; // the genres a journey holds (a section each)
 window.S88C.def({ id: 'band.build', scope: 'band', label: (c, a) => 'BUILD A ' + (a.genre || '') + ' SONG', icon: 'pBand', when: (c, a) => !!a.genre,
-  tip: 'A new song in this genre, its sounds and chords: undo brings yours back',
+  tip: 'Replace this song with a new one in this genre',
   gen: (c, r) => { const gl = L.band().genres(); return gl.length ? { genre: gl[Math.floor(r() * gl.length)].name } : null; }, run: (c, a) => build(a.genre).then(() => null) });
-V.add({ key: 'band', name: 'BAND', icon: 'pBand', tip: 'The Stellate band: build a song in a genre, or a journey through several', draw });
+V.add({ key: 'band', name: 'BAND', icon: 'pBand', tip: 'Build songs from genres', draw });
 const ROLES = ['DRUMS', 'BASS', 'KEYS', 'LEAD'];
 const FAM_COL = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'sel', 'link', 'glide', 'ok', 'warn', 'wellHi', 'lcdText', 'accent'];
 
@@ -73,7 +73,7 @@ function draw(r) {
   if (!U.band.genre && list.length) select((M.song.band && M.song.band.genre) || list[0].name);
   const c = V.header(r, 'BAND', 'pBand');
   K.label('bd.n', r.x + 104, r.y + 13, 230, list.length + ' GENRES · ' + famList.length + ' FAMILIES', 'g11', 'small');
-  if (band.stub) K.region(r.x + 104, r.y + 4, 230, 18, { id: 'bd.stub', tip: 'The composer is not here yet: BUILD sets the tempo and key only' });
+  if (band.stub) K.label('bd.stub', r.x + 104, r.y + 4 + 9, 230, 'BUILD SETS TEMPO AND KEY ONLY', 'warn', 'small');
   K.textField('bd.search', r.x + 498, r.y + 4, 180, 18, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, placeholder: 'search a genre…', max: 24, tip: C.tipOf('band.search') });
   K.button('bd.dice', r.x + 684, r.y + 4, 64, 18, { cmd: 'band.any', label: 'ANY' });
   const pw = 318, mx = c.x + 6, mw = c.w - 12 - pw - 8, my = c.y, mh = c.h - 6;
@@ -89,7 +89,7 @@ const yearOf = g => { const y = Array.isArray(g.year) ? g.year[0] : g.year; retu
 const yr = y => y < 0 ? (-y) + ' BC' : String(y);
 const yearText = g => Array.isArray(g.year) ? yr(g.year[0]) + ' to ' + yr(g.year[1]) : yearOf(g) != null ? yr(yearOf(g)) : '·';
 const era = y => y == null ? 'NO YEAR' : y < 0 ? (Math.ceil(-y / 100) * 100) + 's BC' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
-window.S88C.def({ id: 'band.sort', scope: 'band', label: (c, a) => 'SORT BY ' + a.col, noIcon: 'its column', tip: (c, a) => 'Sort the genres by ' + String(a.col).toLowerCase() + ' (again: the other way)', when: (c, a) => COLS.some(k => k[0] === a.col),
+window.S88C.def({ id: 'band.sort', scope: 'band', label: (c, a) => 'SORT BY ' + a.col, noIcon: 'its column', tip: (c, a) => 'Sort the genres by ' + String(a.col).toLowerCase(), when: (c, a) => COLS.some(k => k[0] === a.col),
   gen: (c, r) => ({ col: COLS[Math.floor(r() * COLS.length)][0] }), run: (c, a) => { const B = U.band; if (B.sort === a.col) B.desc = B.desc ? 0 : 1; else { B.sort = a.col; B.desc = 0; } } });
 function genreList(list, x, y, w, h) {
   const B = U.band, col = COLS.find(k => k[0] === B.sort) || COLS[3], key = col[1], dir = B.desc ? -1 : 1, rows = [];
@@ -153,7 +153,7 @@ function panel(x, y, w, h) {
       K.label('bd.ln' + ln, r.x + 34, ly + rh / 2, 10, ln, row ? 'ink' : 'g8', 'small');
       for (let st = 0; st < n; ++st) { const ch = row[st] || '.'; G.fill(lx + st * cw, ly, cw - 1, rh, ch === 'X' ? 'accent' : ch === 'x' ? G.TRACK[0] : st % 4 ? 'g10' : 'g9'); }
     });
-    K.region(lx, yy, lw, 8 * (rh + 1), { id: 'bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "The drummer's theme, a lane a row: click a step for a hit, again for an accent",
+    K.region(lx, yy, lw, 8 * (rh + 1), { id: 'bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: 'Drum theme. Click a step: hit, accent, off',
       click: (mx, my) => C.exec('band.drumStep', { st: clamp(Math.floor((mx - lx) / cw), 0, n - 1), lane: clamp(Math.floor((my - yy) / (rh + 1)), 0, 7), n }) });
     yy += 8 * (rh + 1) + 6; }
   ROLES.forEach((role, k) => {
@@ -164,7 +164,7 @@ function panel(x, y, w, h) {
     yy += 30;
   });
   K.field('bd.seed', r.x, yy, 120, 18, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
-  K.button('bd.reseed', r.x + 126, yy, 26, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'A new seed' });
+  K.button('bd.reseed', r.x + 126, yy, 26, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'Random seed' });
   yy += 26;
   K.button('bd.build', r.x, yy, r.w, 28, { cmd: 'band.build', args: { genre: name }, label: 'BUILD A ' + name + ' SONG', face: 'plusDk', inkOff: 'white', font: 'head' });
   yy += 32;
@@ -185,7 +185,7 @@ function panel(x, y, w, h) {
   yy += 26;
   // MORE LIKE: this song moved toward the genre by an amount (section 18); with JOURNEY, through the journey's genres
   const ml = ML();
-  K.label('bd.mll', r.x, yy + 6, r.w, 'OR MAKE THIS SONG MORE LIKE ' + name, 'g4', 'small'); yy += 14;
+  K.label('bd.mll', r.x, yy + 6, r.w, 'MORE LIKE ' + name, 'g4', 'small'); yy += 14;
   K.slider('bd.mla', r.x, yy, r.w, 18, { cmd: 'band.mlAmount', label: 'AMOUNT', lw: 52, vw: 34, min: 0, max: 100, def: 50, col: 'accent', get: () => ml.amount, set: v => C.exec('band.mlAmount', { value: v }), fmt: v => Math.round(v) + '%', tip: C.tipOf('band.mlAmount') });
   yy += 22;
   K.button('bd.mlj', r.x, yy, (r.w - 4) / 2, 18, { cmd: 'band.mlJourney' });
@@ -199,7 +199,7 @@ const ML = () => U.band.ml || (U.band.ml = { amount: 50, journey: 0, seed: 1 });
 // against its own genre's (B.journeyMix: the opening's levels, LEVEL lanes where a section differs, the master once)
 async function moreLike(name, reroll) {
   const band = L.band(), ml = ML();
-  if (!band.moreLike) { K.say('The composer cannot do that yet'); return; }
+  if (!band.moreLike) { K.say('MORE LIKE is not available'); return; }
   if (reroll) ml.seed = 1 + Math.floor(Math.random() * 9999);
   try {
     let out = band.moreLike(JSON.parse(JSON.stringify(M.song)), { genre: name, amount: ml.amount, seed: ml.seed, journey: !!ml.journey, via: ml.journey ? journey().slice() : [] });
@@ -208,7 +208,7 @@ async function moreLike(name, reroll) {
       out = await band.journeyMix(out, (songJson, profile) => M.call('smartMix', { song: songJson, profile }));
     else if (ml.amount > 0) out = await smartMixBuilt(out, name);
     V.setSong(out);
-    K.say((i && i.journey ? 'A JOURNEY FROM ' + i.from + ' TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%' + (i && i.inferred ? ', FROM ' + i.from + ' (INFERRED: ' + i.why + ')' : '') + '. UNDO BRINGS IT BACK');
+    K.say((i && i.journey ? 'JOURNEY FROM ' + i.from + ' TO ' : (i && i.inferred ? 'FROM ' + i.from + ', ' : '') + 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%');
   } catch (e) { K.say("Couldn't: " + e.message); }
 }
 function themeGrid(t, x, y, w, h, k) {
@@ -243,7 +243,7 @@ async function build(name) {
     song.band = Object.assign({}, song.band || {}, { genre: name, seed: U.band.seed });
     song = await smartMixBuilt(song, name);
     V.setSong(song);
-    K.say('BUILT ' + name + '. UNDO BRINGS YOUR SONG BACK');
+    K.say('Built ' + name);
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
 V.bandBuild = build;
@@ -254,7 +254,7 @@ async function buildJourney(names) {
   try {
     let song = band.buildJourney(null, { genres: names, seed: U.band.seed });
     song = await smartMixBuilt(song, names[names.length - 1]);
-    V.setSong(song); K.say('A JOURNEY THROUGH ' + names.length + ' GENRES. UNDO BRINGS YOUR SONG BACK');
+    V.setSong(song); K.say('Built a journey through ' + names.length + ' genres');
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
 V.bandJourney = buildJourney;
@@ -272,7 +272,7 @@ C.defs('band', [
     gen: (c, r) => journey().length ? { i: rnd(r, journey().length) } : null, run: (c, a) => { journey().splice(a.i, 1); } },
   { id: 'band.journeyClear', label: 'CLEAR THE JOURNEY', icon: 'del', when: () => journey().length > 0, tip: 'Start the journey again', gen: () => ({}), run: () => { U.band.journey = []; } },
   { id: 'band.buildJourney', label: 'BUILD THE JOURNEY', icon: 'pBand', when: (c, a) => Array.isArray(a.names) && a.names.length >= 2 && a.names.every(n => !!genres().find(g => g.name === n)),
-    tip: 'A new song through these genres, a section each: undo brings yours back', gen: (c, r) => { const gl = genres(); return gl.length > 1 ? { names: [gl[rnd(r, gl.length)].name, gl[rnd(r, gl.length)].name] } : null; },
+    tip: 'Replace this song with one through these genres, a section each', gen: (c, r) => { const gl = genres(); return gl.length > 1 ? { names: [gl[rnd(r, gl.length)].name, gl[rnd(r, gl.length)].name] } : null; },
     run: (c, a) => buildJourney(a.names).then(() => null) },
   { id: 'band.drumStep', label: 'A DRUM STEP', noIcon: 'a grid', when: (c, a) => !!U.band.themes && a.lane >= 0 && a.lane < 8 && a.st >= 0, tip: 'A step of the drummer\'s theme: a hit, then an accent, then nothing', gen: (c, r) => ({ st: rnd(r, 16), lane: rnd(r, 8), n: 16 }),
     run: (c, a) => { const lanes = parseLanes(U.band.themes[0] || ''), n = a.n || 16, ln = LANES[a.lane], row = (lanes[ln] || '.'.repeat(n)).padEnd(n, '.').split(''); row[a.st] = row[a.st] === '.' ? 'x' : row[a.st] === 'x' ? 'X' : '.'; lanes[ln] = row.join(''); U.band.themes[0] = lanesToText(lanes); } },

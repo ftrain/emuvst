@@ -521,6 +521,11 @@ module.exports = (H, assert) => {
     assert(M.song.tracks[t].eq && M.song.tracks[t].eq.low > 64, 'EQ LOW up: ' + JSON.stringify(M.song.tracks[t].eq)); assert.strictEqual(M.song.tracks[t].eq.midF, 55, 'the rest flat, as specced');
     V.undo(); assert.strictEqual(JSON.stringify(M.song.tracks[t].eq), eq0, 'one undo');
     C.exec('track.eqOn', { t }); assert.strictEqual(M.song.tracks[t].eq.on, 0, 'EQ off'); V.undo();
+    // a strip with no EQ, dragged at the default SMOOTH (not JUMP): the move sticks (it used to ramp an EQ the engine did not have, and snap back)
+    { const tr = M.song.tracks[t]; const had = tr.eq, pf = M.song.perform; delete tr.eq; M.song.perform = Object.assign({}, pf, { smooth: '1 BAR' });
+      const b3 = H.hit('mx.EQHI.' + t); H.drag(b3.x + b3.w / 2, b3.y + b3.h / 2, b3.x + b3.w - 2, b3.y + b3.h / 2, 6); await H.tick(1);
+      assert(M.song.tracks[t].eq && M.song.tracks[t].eq.on === 1, 'the first move gives a strip with no EQ one, so the engine has an EQ to ramp: ' + JSON.stringify(M.song.tracks[t].eq));
+      V.undo(); M.song.tracks[t].eq = had; M.song.perform = pf; }
     // RECORD on (one record state with PERFORM): the move is an EQ LOW lane in the playing pattern
     C.exec('perform.record'); C.exec('perform.play', { v: 1 }); H.page('mix');
     const pat = () => M.song.tracks[t].patterns[M.song.tracks[t].cur];
@@ -676,7 +681,7 @@ module.exports = (H, assert) => {
     // an engine without the command (an old build): the stand-in, by role, said so
     H.replyOverride = (cmd) => cmd === 'smartMix' ? null : undefined;
     await C.exec('mix.smart'); H.replyOverride = null; H.frames(1); assert(U.mix.smart && U.mix.smart.stub && U.mix.smart.report.length === M.song.tracks.length, 'a stand-in report');
-    assert(H.texts.some(x => /A STAND-IN/.test(x.s)), 'it says it is a stand-in'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
+    assert(H.texts.some(x => /LEVELS ONLY/.test(x.s)), 'it says it set levels only'); V.undo(); H.clickId('mx.smclose'); assert(!U.mix.smart, 'closed');
     // it covers INSERTS while open: a click outside it closes it and goes on (a strip's slot: its insert editor)
     await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && !H.hit('mx.itype'), 'the report over INSERTS');
     const sl = H.hit('mx.ins2.0'); assert(sl, 'a slot of a strip'); H.wait(500); H.click(...H.center(sl)); H.frames(1);

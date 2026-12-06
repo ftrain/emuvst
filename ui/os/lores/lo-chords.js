@@ -65,7 +65,7 @@ function chord(r, p) {
   LO.form('lo.ch.c', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 
-LO.add({ key: 'chords', name: 'CHORDS', icon: 'chord', tab: 'more', hi: 'chords', tip: "CHORDS: the song's chord sequences, a chord at a time",
+LO.add({ key: 'chords', name: 'CHORDS', icon: 'chord', tab: 'more', hi: 'chords', tip: "The song's chord sequences",
   views: [{ key: 'seq', name: 'SEQUENCE', covers: ['chords.pick', 'chord.select', 'chord.add', 'prog.*', 'scene.prog'] },
     { key: 'chord', name: 'CHORD', covers: ['chord.*'] }],
   draw(r, p) { if (LO.viewOf('chords') === 'chord') chord(r, p); else sequence(r, p); } });

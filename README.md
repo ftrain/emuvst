@@ -167,7 +167,7 @@ ctest --test-dir build -R s88native                 # headless: RIVER plays 2 s;
 - Songs and presets live in `~/Music/STELLATE 88/` (as the plugin's); localStorage in
   `~/Library/Application Support/STELLATE 88/`.
 - Cmd+F (or Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels.
-- LO-RES (320 x 200, the TV mode and the phone layout, spec 13.6.1): View > LO-RES 320 x 200, or `--lores`; in a browser `index.html?lores=1`.
+- LO-RES (320 x 200, the TV mode and the phone layout, spec 13.6.1): View > LO-RES, or `--lores`; in a browser `index.html?lores=1`.
 - Headless: `"build/STELLATE 88.app/Contents/MacOS/STELLATE 88" --headless --script x.s88 --shot out.png [--wav out.wav]`
   runs DMAOS in machine time and dumps the framebuffer; the script language is at the top of `src/machine/main.cpp`
   (`tests/native/*.s88` are examples).
