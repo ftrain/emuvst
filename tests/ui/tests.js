@@ -411,6 +411,13 @@ module.exports = (H, assert) => {
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
   };
+  T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
+    const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
+    await V.bandBuild('ORGANUM'); H.frames(1);
+    assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
+    assert(M.song.tracks.some(t => (t.lyric || '').length > 400), 'the long lyric is kept whole');
+    V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
+  };
 
   // ------------------------------------------------------------------ the lint: no text overflows, every control has a tooltip
   T['layout lint: no text overflows anywhere, every control has a tooltip'] = async () => {

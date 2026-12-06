@@ -55,8 +55,10 @@ function build(M) {
   S.lane = obj({ dst: str(64, 'CUTOFF'), vals: arr(int(-1, 127, -1), 0, 64), play: oneOf(S.LANE_PLAY, 'LOOP'), on: bit(1) }, { req: ['dst', 'vals'] });
   S.pattern = obj({ name: str(16, 'A'), len: int(1, 64, 16), notes: arr(S.note, 0, 4096), mangles: arr(S.mangle, 0, 16), lanes: arr(S.lane, 0, 32) }, { req: ['name', 'len', 'notes'] });
   const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1) });
+  // (lyric: a chant's, a word a note across the whole form, runs to 430 characters (ORGANUM, seed 8735); at 400 the
+  // kernel refused the band's build and BUILD did nothing: the flake 'built: undefined')
   S.track = obj({
-    name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(400, ''), word: int(0, 99999, 0),
+    name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), arbiter: bit(1), // MXA-88
