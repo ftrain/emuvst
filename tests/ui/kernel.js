@@ -907,7 +907,7 @@ module.exports = (H, assert) => {
     // retyped as sounds in slashes
     C.exec('note.word', { i: g0, value: '/HH AY1/' }); assert.strictEqual(pat().notes[g0].ph, 'HH AY1'); assert.strictEqual(pat().notes[g0].w, undefined);
     assert(await H.until(() => info()[g0].ph === 'HH AY1' && info()[g0].src === 'N'), 'its own sounds');
-    // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), Enter writes them as one step
+    // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), cmd-Return writes them as one step
     const groups = W.onsets(pat()).slice(0, 5), idxs = groups.flat();
     C.exec('sel.set', { idxs }); C.exec('words.open'); assert(K.dialog && /LYRIC/.test(K.dialog.title), 'the pop-up');
     assert(K.edit && K.edit.value.length > 0, 'it opens on the words the notes have: ' + (K.edit && K.edit.value));
@@ -916,7 +916,8 @@ module.exports = (H, assert) => {
     assert(await H.until(() => { H.frames(1); return /5 OF 5 NOTES/.test(K.dialog.title); }), 'five syllables on five notes: ' + K.dialog.title);
     await H.tick(4); H.frames(1); assert(H.texts.some(x => /^glorb/.test(x.s) && /\?$/.test(x.s)) || H.texts.some(x => /GUESSED/.test(x.s)), 'glorb is marked: ' + H.texts.map(x => x.s).filter(s => /hal|glorb|GUESS|lu/i.test(s)).join(' '));
     const steps0 = Doc.history ? Doc.history.length : 0; void steps0;
-    H.key('Enter'); assert(await H.until(() => pat().notes[groups[0][0]].w === 'hal-'), 'written');
+    H.key('Enter'); assert(K.edit && /\n$/.test(K.edit.value), 'Return in the text area: a new line'); H.key('Backspace');
+    H.key('Enter', { metaKey: true }); assert(await H.until(() => pat().notes[groups[0][0]].w === 'hal-'), 'written (cmd-Return: WRITE)');
     assert.deepStrictEqual(groups.map(g => pat().notes[g[0]].w), ['hal-', 'le-', 'lu-', 'jah', 'glorb'], 'one a note');
     assert(await H.until(() => info()[groups[0][0]].word === 'hallelujah'), 'one word over four notes');
     V.undo(); assert.strictEqual(pat().notes[groups[0][0]].w, undefined, 'one undo takes the lyric away (the sounds typed before are back)');
