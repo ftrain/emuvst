@@ -526,7 +526,7 @@ function position(set, d, op, plays, live, x, y, w, h) {
     axes.forEach(([key, lab, a], i) => {
       const flat = d[a] < 2;
       const sy = r.y + i * 22;
-      K.slider('tb.' + key, r.x, sy, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? 'This set has one frame along ' + lab + '. Make a cube to use it' : 'Operator ' + 'ABCD'[U.op] + ' position along ' + lab + '. The white mark is the live position' }));
+      K.slider('tb.' + key, r.x, sy, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? 'This set has one frame along ' + lab + '. Make a cube to use it' : 'Operator ' + 'ABCD'[U.op] + ' position along ' + lab + '. The white mark: where it plays' }));
       if (!flat) { const sx = r.x + 16, sw = r.w - 16 - 32, mx = Math.round(sx + 1 + (sw - 2) * clamp(heard[a], 0, 127) / 127); G.fill(mx - 2, sy + 1, 1, 16, 'ink'); G.fill(mx - 1, sy + 1, 2, 16, 'white'); G.fill(mx + 1, sy + 1, 1, 16, 'ink'); } // (heard: the white mark)
     });
   }

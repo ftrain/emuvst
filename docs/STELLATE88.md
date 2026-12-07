@@ -540,6 +540,18 @@ song.sections = [{ scene: id, bars, repeat?: n }]      // the song, in order: th
 - The transport plays the song (the sections in order) or **loops the current scene**; launching a scene on PERFORM
   queues it at the bar. Launching is the same thing as moving the play position to a section. The statechart is
   STOPPED / PLAYING / LOOPING SCENE / RECORDING.
+- Paul: *"'Scene' doesn't do anything, it cuts out audio. I'd expect it to play the current scene in a loop."* SCENE
+  (the front panel's `transport.loop`) never stops anything: stopped, it loops the current scene from its start;
+  while the song plays, it loops the scene playing from the next bar; while a scene loops, it does nothing (STOP
+  stops). Looping, the button names the scene, and a scene launched anywhere (ARRANGE's SCENES, a section, PERFORM,
+  LO-RES's SCENES) loops from the next bar. PLAY while a scene loops goes back to the song at the next bar, from that
+  scene's section. The space bar plays the song at start. (It was a toggle: pressed while a scene looped it was STOP,
+  and the space bar started the scene loop at start, so the button was lit before anyone pressed it.)
+- *"Clicking a bar above the patterns should move to the beginning of that section and start playing."* A click on a
+  section (ARRANGE and PERFORM; a tap on LO-RES's SONG list) chooses it and plays the song from its start: stopped,
+  now; playing, from the next bar; while a scene loops, its scene loops instead. A drag still moves it, the grip
+  stretches it, a double-click renames its scene. A click on the ruler plays the song from that bar. The engine's
+  `locate` while playing waits for the next bar, as a launched scene does: what plays finishes its bar.
 - Migration from v2: the clip grid is cut at every bar where any clip starts or ends; each run of bars becomes a
   section; identical runs share one scene (the later ones are ghosts); old scenes are kept, and a run that plays
   exactly an old scene's patterns over the same chords *is* that scene (RIVER's INTRO, BUILD, CHORUS...), so only a

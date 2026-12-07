@@ -70,12 +70,27 @@ void Engine::launchScene(int i) {
     launchScene(i, pats, 0, 0);
 }
 
+// Playing, the song moves there at the next bar (as a launched scene does): up to the bar what plays plays on, a scene
+// looping included, then the song from the bar asked for. Stopped: where PLAY starts.
 void Engine::locate(int bar) {
     if (cur == nullptr) return;
     bar = std::max(0, bar);
     startBar = bar;
-    if (mode != 1) { mode = 1; sceneModeAt = -1; }
-    if (playing) { pos16 = double(bar) * 16; relocate(pos16); }
+    if (!playing) { if (mode != 1) { mode = 1; sceneModeAt = -1; } return; }
+    songBar = bar;
+    songAt = (std::floor(pos16 / 16 + 1e-9) + 1) * 16;
+    sceneModeAt = -1; // (a scene launched over the song waiting for the bar: the locate is the later word)
+}
+
+void Engine::songHandover() {
+    const double over = std::max(0.0, pos16 - songAt);
+    songAt = -1;
+    mode = 1;
+    scenePending = -1;
+    for (auto& rt : trk) { rt.queued = -1; rt.silent = false; rt.muteHold = -1; }
+    pos16 = double(songBar) * 16;
+    relocate(pos16); // (from the bar's first step: those already due play at the block's start)
+    pos16 += over;
 }
 
 void Engine::loopScene(bool on) {
@@ -92,6 +107,7 @@ void Engine::loopScene(bool on) {
     if (mode == 1) return;
     mode = 1;
     sceneModeAt = -1;
+    songAt = -1;
     scenePending = -1;
     for (auto& rt : trk) { rt.queued = -1; rt.silent = false; }
     if (playing) relocate(pos16);
@@ -139,6 +155,7 @@ void Engine::launchScene(int i, const int8_t* pats, int setMask, int mutesBefore
         return;
     }
     const double at = (std::floor(pos16 / 16 + 1e-9) + 1) * 16;
+    songAt = -1; // (a locate waiting for the bar: the scene is the later word)
     for (int t = 0; t < S.nTracks; ++t) {
         TrackRt& rt = trk[size_t(t)];
         if (pats[t] >= 0) { rt.queued = std::clamp(int(pats[t]), 0, int(S.tracks[size_t(t)].patterns.size()) - 1); rt.queuedAt = at; }
@@ -182,6 +199,7 @@ void Engine::stop() {
         rt.carry.clear();
     }
     if (sceneModeAt >= 0) { mode = 0; sceneModeAt = -1; }
+    songAt = -1;
     scenePending = -1;
     if (rs.state == 1) rs.state = 0; // an armed resample that never started
 }
@@ -446,6 +464,7 @@ void Engine::sequenceTo(double p1, double limit) {
 }
 
 void Engine::sequence(double p1) {
+    if (songAt >= 0) { sequenceTo(p1, songAt); return; } // a locate waiting: up to the bar (the next block hands over)
     if (sceneModeAt >= 0) { // the arrangement hands over to PATTERN at the bar: up to it, then the switch
         sequenceTo(p1, sceneModeAt);
         if (sceneModeAt >= p1) return;
