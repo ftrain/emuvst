@@ -708,10 +708,24 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             } else if (in.type == INS_TRANSIENT) {
                 const double db = (dyn::transientAmount(in.p[0]) * c.trA + dyn::transientAmount(in.p[1]) * c.trS) * (drums ? 1.0 : 0.5) + dyn::outputDb(in.p[3]);
                 for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
+            } else if (in.type == INS_FUZZ) {
+                // (17.4) two clipped stages of 2..60 times: what comes out is LEVEL's, not the input's (x 0.5 after the tone
+                // stack); a beat under its expander's -70 dBFS stays quiet
+                const double lev = std::clamp(in.p[3], 0.f, 100.f) / 100 * 0.5, top = fromDb10(c.fuzzDb) * lev * lev;
+                for (float& x : te.bins) { if (x <= 0) continue; const double ms = x * toMs; if (db10(ms) < -70) { x = float(x * (1 - mix) * (1 - mix)); continue; } x = float(x * wetDry(top / ms)); }
+            } else if (in.type == INS_DOUBLER) {
+                // (17.4) the part a second time, uncorrelated with itself (late, its speed wandering): on a mono part about
+                // +1.9 dB at MIX 100 (the 0.72 of each side against the two of them)
+                const double g = 1 + mix * (fromDb10(c.doublerDb) - 1);
+                for (float& x : te.bins) x = float(x * g);
             }
         }
         insertInput(te); // (after the last)
         insertShape(tr, te.spec);
+        if (tr.width != 100) { // (17.4) WIDTH: the side's power times (width/100)^2, the mono sum as it was
+            const double sd = sideShare(tr, c), w = std::clamp(double(tr.width), 0.0, 200.0) / 100, g = (1 - sd) + sd * w * w;
+            for (float& x : te.bins) x = float(x * g);
+        }
         // the trim and compensation, the LEVEL lanes (time-weighted), the strip
         const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb);
         double before = 0, after = 0;
@@ -743,7 +757,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
     std::vector<float> bus(nb, 0.f), pk(nb, 0.f);
     for (int t = 0; t < s.nTracks; ++t) {
         const Track& tr = s.tracks[size_t(t)];
-        const double fx = fxReturnPower(s, tr.sends, false); // ---- the DSP-88 chain hook (3.1): the feeds' reach (Model.h)
+        const double fx = chainReturnPower(s, tr.sends, false); // (17.4: the chain, each slot's own gain)
         const double f = 1 + fx * fromDb10(c.fx), cr = fromDb10(c.crest[out.tracks[size_t(t)].role]);
         for (size_t b = 0; b < nb; ++b) { bus[b] += float(out.tracks[size_t(t)].bins[b] * f); pk[b] += float(out.tracks[size_t(t)].bins[b] * cr); }
     }
@@ -781,6 +795,51 @@ double reverbEnergyDb(const FxSlot& x) {
     const double p = std::clamp(double(x.p[0]), 0.0, 100.0) / 10;
     const int i = std::min(9, int(p));
     return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
+}
+
+// ---- the DSP-88's chain and the strip's width (17.4)
+double slotGainDb(const Song& s, int k) {
+    const FxSlot& x = s.fx[size_t(k)];
+    switch (x.type) {
+    case FX_ECHO: case FX_PINGPONG: case FX_TAPE: { // (Reverb.cpp: FEEDBACK x 0.85, a TAPE ECHO's x 0.95; its repeats' power)
+        const double fb = std::clamp(double(x.p[1]), 0.0, 100.0) / 100 * (x.type == FX_TAPE ? 0.95 : 0.85);
+        return db10(1 / std::max(0.05, 1 - fb * fb));
+    }
+    case FX_ENSEMBLE: return s.machine.dsp == DSP_REV_C ? -0.8 : 0;
+    default: return isReverbFx(x.type) ? reverbEnergyDb(x) : 0;
+    }
+}
+void chainOut(const Song& s, const float* sends, double* out) {
+    double in[numFx];
+    for (int k = 0; k < numFx; ++k) { in[k] = std::pow(double(sends[k]) / 100, 2); out[k] = 0; }
+    int from = -1;
+    for (int i = 0; i < numFx; ++i) {
+        const int k = std::clamp(s.fxOrder[i], 0, numFx - 1);
+        if (s.fx[size_t(k)].type == FX_OFF) continue;
+        if (from >= 0) in[k] += out[from] * std::pow(double(s.fx[size_t(from)].feed) / 100, 2); // (the slot before it that is on, by its FEED)
+        out[k] = in[k] * fromDb10(slotGainDb(s, k));
+        from = k;
+    }
+}
+double chainReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
+    double out[numFx], fx = 0;
+    chainOut(s, sends, out);
+    for (int k = 0; k < numFx; ++k) if (s.fx[size_t(k)].type != FX_OFF && (!onlyReverbs || isReverbFx(s.fx[size_t(k)].type))) fx += out[k] * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2);
+    return fx;
+}
+double sideShare(const Track& tr, const Calib& c) {
+    double sd = 0;
+    if (tr.mode == MODE_DRUMS) { // a kit: its pads' pans (each pad's carriers', squared: how far from the middle)
+        double a = 0; int n = 0;
+        for (const Patch& P : tr.kit) for (const Op& o : P.ops) if (o.type != OP_OFF) { a += std::pow(std::clamp(double(o.pan), -100.0, 100.0) / 100, 2); ++n; }
+        sd = n ? c.side * a / n : 0;
+    } else { // a patch: its unison spread (patch.width) where a carrier has voices to spread, its carriers' own pans
+        bool uni = false; double pan = 0; int n = 0;
+        for (const Op& o : tr.patch.ops) if (o.type != OP_OFF) { uni |= o.unison > 1; pan += std::pow(std::clamp(double(o.pan), -100.0, 100.0) / 100, 2); ++n; }
+        sd = c.side * ((uni ? std::clamp(double(tr.patch.width), 0.0, 100.0) / 100 : 0) + (n ? pan / n : 0));
+    }
+    for (int q = 0; q < tr.nInserts; ++q) { const InsertSlot& in = tr.inserts[size_t(q)]; if (in.on && in.type == INS_DOUBLER) sd += 0.5 * std::clamp(double(in.p[2]), 0.0, 100.0) / 100 * std::clamp(double(in.mix), 0.0, 100.0) / 100; }
+    return std::clamp(sd, 0.0, 0.8);
 }
 
 namespace {
@@ -975,14 +1034,12 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
         std::vector<float> dry(e2.bus.size(), 0.f), wet(e2.bus.size(), 0.f);
         std::vector<std::vector<float>> wetK(size_t(numFx), std::vector<float>(e2.bus.size(), 0.f));
         for (int t = 0; t < s.nTracks; ++t) {
-            double reach[numFx][numFx];
-            fxReach(s, reach); // ---- the DSP-88 chain hook (3.1): what each send brings to each reverb through the feeds
+            double out[numFx];
+            chainOut(s, after.tracks[size_t(t)].sends, out); // (17.4: what reaches each reverb through the chain, echoes' feeds and all)
             for (size_t b = 0; b < dry.size(); ++b) dry[b] += e2.tracks[size_t(t)].bins[b];
             for (int k = 0; k < numFx; ++k) {
                 if (!reverb(s.fx[size_t(k)].type)) continue;
-                double sp = 0; // (no feeds: the send into k alone, exactly)
-                for (int j = 0; j < numFx; ++j) if (reach[j][k] > 0) sp += std::pow(after.tracks[size_t(t)].sends[j] / 100, 2) * reach[j][k];
-                const double f = sp * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(k)])); // (its type and size: reverbEnergyDb)
+                const double f = out[k] * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx);
                 for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(k)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
             }
         }

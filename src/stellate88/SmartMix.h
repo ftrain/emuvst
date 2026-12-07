@@ -49,6 +49,10 @@ struct Calib {
                                   // power (dB) as a beat's signal meets the clipper
     float knee = 1;               // how hard the clipper's ceiling is reached (the saturation curve's exponent)
     float trA = 0, trS = 0;       // TRANSIENT: dB at ATTACK 100 (SUSTAIN 100) on a kit; a patch takes half
+    // ---- the DSP-88's chain and its new inserts (17.4): FUZZ's output at LEVEL 100 (dB of a channel's mean square: its
+    // own, whatever goes in); DOUBLER's gain on a mono part (dB at MIX 100); the side's share of a part's power, a
+    // unison spread or a kit's pans at full (what WIDTH scales: the mono sum it never touches)
+    float fuzzDb = -6, doublerDb = 1.9f, side = 0.3f;
     float compDet = 0, compDetK = 0; // COMPRESSOR (a patch's; a kit's): what its detector hears over a beat's mean power and half the crest (dB:
                                   // the notes' level while they sound, their peaks), fitted (17.3)
     float ctx[OP_TYPE_COUNT] = {}; // a pitched track in a song against its sound held alone, by its loudest carrier's kind
@@ -109,6 +113,18 @@ struct SongEst {
     double levelDb = 0;         // the master level (dB), and the ceiling of the limiter (dBTP; 100 when it is off)
     double ceiling = 100;
 };
+// ---- the DSP-88's chain (17.4): each slot's output power for a track's sends (out[k], before its return): its send,
+// and what the slots before it in the song's order feed it (their outputs by their FEED), times the slot's own gain (an
+// echo's feedback 1/(1 - fb^2); a reverb's energy by its type and size, reverbEnergyDb; rev C's ENSEMBLE -0.8 dB)
+void chainOut(const Song& s, const float* sends, double* out);
+double slotGainDb(const Song& s, int k);
+// what a track's sends bring back to the mix: each slot's output by its return; onlyReverbs: the reverbs' alone (an
+// echo that feeds a reverb counts there, as the reverb's; its own repeats do not: "space" is the reverbs')
+double chainReturnPower(const Song& s, const float* sends, bool onlyReverbs);
+// a reverb's energy against a mid-size hall's (dB), by its type and size (SmartMix.cpp)
+double reverbEnergyDb(const FxSlot& x);
+// the side's share of a track's power before its WIDTH (0 a mono part): a unison's spread, a kit's pans, a DOUBLER's
+double sideShare(const Track& tr, const Calib& c = fitted());
 // the master's integrated loudness at a trim (dB): the beats over the limiter's ceiling brought down by as much
 double masterAt(const SongEst& e, double gainDb, const Calib& c = fitted());
 // maxSecs > 0: only the song's first maxSecs (as a measurement of that much would hear it)

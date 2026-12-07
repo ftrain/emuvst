@@ -3,6 +3,7 @@
 //   band      BAND builds over a spread of genres (the chants included), two seeds each
 //   demo      the demo songs (ui/songs)
 //   morelike  MORE LIKE moves of the demo songs to a spread of genres (50% and 100%)
+//   fx        BAND builds with the DSP-88 chain's things: DOUBLER, FUZZ, WIDTH, an echo feeding the reverb, rev B or C
 //   journey   JOURNEYs (GREGORIAN > TECHNO and others) whole, and each of their sections cut to a song of its own (its
 //             tempo), as B.journeyMix hands them to SMART MIX
 //   node tools/smartcal_corpus.js DIR [genres=100]
@@ -89,6 +90,21 @@ const cut = (j, base, kind) => {
     }));
     ++k;
     put('laned-band-' + slug(name) + '.json', s, 'lanes', name);
+  }
+  // the DSP-88's chain and its inserts (17.4): BAND builds with a DOUBLER on the lead, a FUZZ on the third chair, the
+  // pads and keys wide (WIDTH 150..200) or narrow, the echo feeding the reverb hard (FEEDBACK up, FEED up), rev B or C
+  let f = 0;
+  for (const name of picked.filter((_, i) => i % 7 === 3).slice(0, 24)) {
+    const s = band.build(null, { genre: name, seed: 17 }), m = s.band.members || [];
+    const add = (t, x) => { if (t == null || t < 0 || !s.tracks[t]) return; const tr = s.tracks[t]; tr.inserts = (tr.inserts || []).slice(0, 2).concat([x]); };
+    const v = f % 4;
+    if (v === 0 || v === 3) add(m[3], { type: 'DOUBLER', p: [40, 50, 30 + 20 * (f % 3), 60], steps: 0xFFFF, mix: 50 + 25 * (f % 3), on: 1, mode: 0 });
+    if (v === 1 || v === 3) add(m[2], { type: 'FUZZ', p: [30 + 20 * (f % 3), 50, 40, 40 + 15 * (f % 4)], steps: 0xFFFF, mix: 100, on: 1, mode: 0 });
+    s.tracks.forEach((tr, t) => { if (t !== m[0] && t !== m[1]) tr.width = [100, 170, 200, 40][(f + t) % 4]; });
+    (s.fx || []).forEach(x => { if (/ECHO|PING-PONG/.test(x.type || '')) { x.p = (x.p || [50, 50, 50, 50]).slice(); x.p[1] = 40 + 15 * (f % 4); x.feed = 20 + 20 * (f % 3); } });
+    s.machine = Object.assign({}, s.machine || {}, { dsp: f % 2 ? 'C' : 'B' });
+    ++f;
+    put('fx-band-' + slug(name) + '.json', s, 'fx', name);
   }
   finish();
 })();
