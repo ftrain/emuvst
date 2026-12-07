@@ -593,6 +593,42 @@ module.exports = (H, assert) => {
     assert.strictEqual(JSON.stringify(M.song), before, 'one undo restores the song');
   };
 
+  // the DSP-88's chain (docs/STELLATE88.md 3.1): the order, the reverbs last unless pinned, the feeds, the revision, WIDTH
+  T['MIX: the effects chain: reverbs last unless pinned, a drag reorders (one undo), FEED, REV C, WIDTH'] = async () => {
+    const saved = json(), set = (fx, o) => { V.setSong(Object.assign(JSON.parse(saved), { fx, fxOrder: o.order, fxPin: o.pin || 0 })); H.frames(1); };
+    const slot = (type, feed) => ({ type, p: [50, 50, 50, 50], ret: 60, sync: 0, div: 0, feed: feed || 0 });
+    // a type set on an unpinned song: the reverb goes last
+    set([slot('OFF'), slot('ECHO'), slot('OFF')], { order: [0, 1, 2] });
+    C.exec('fx.type', { k: 0, value: D.FX_TYPES.indexOf('HALL') });
+    assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'HALL after ECHO (and after the OFF slot: the reverbs last)');
+    V.undo(); assert.strictEqual(M.song.fx[0].type, 'OFF', 'one undo'); assert.deepStrictEqual(M.fxOrderOf(M.song), [0, 1, 2], 'and the order with it');
+    // pinned: the order stays
+    set([slot('OFF'), slot('ECHO'), slot('OFF')], { order: [0, 1, 2], pin: 1 });
+    C.exec('fx.type', { k: 0, value: D.FX_TYPES.indexOf('PLATE') }); assert.deepStrictEqual(M.song.fxOrder, [0, 1, 2], 'pinned: kept');
+    C.exec('fx.reverbLast'); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0]); assert.strictEqual(M.song.fxPin, 0, 'REVERB LAST unpins');
+    // reorder by dragging a panel's title (and by its arrows): pinned, one undo
+    set([slot('HALL'), slot('ECHO', 40), slot('SHIMMER')], { order: [1, 0, 2] });
+    H.page('mix');
+    assert(H.hit('fx.drag1') && H.hit('fx.drag0'), 'the panels have handles');
+    const a = H.center(H.hit('fx.drag1')), b = H.center(H.hit('fx.drag2'));
+    H.drag(a[0], a[1], b[0], b[1] + 4); assert.deepStrictEqual(M.song.fxOrder, [0, 2, 1], 'ECHO dragged to the end'); assert.strictEqual(M.song.fxPin, 1, 'pinned');
+    V.undo(); assert.deepStrictEqual(M.song.fxOrder, [1, 0, 2], 'one undo'); assert(!M.song.fxPin, 'unpinned again'); H.frames(1);
+    H.clickId('fx.dn0'); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'down a place'); V.undo(); H.frames(1);
+    // the panels in the chain's order, top to bottom
+    assert(H.hit('fx.drag1').y < H.hit('fx.drag0').y && H.hit('fx.drag0').y < H.hit('fx.drag2').y, 'drawn in the chain\'s order');
+    // FEED: into the next on; none for the last
+    assert(H.hit('fx.feed1') && H.hit('fx.feed0'), 'a feed on the first two'); assert(!H.hit('fx.feed2'), 'none on the last');
+    assert.strictEqual(C.exec('fx.feed', { k: 2, value: 50 }), false, 'the last feeds nothing: refused');
+    C.exec('fx.feed', { k: 0, value: 30 }); assert.strictEqual(M.song.fx[0].feed, 30);
+    M.song.fx[2].type = 'OFF'; assert.strictEqual(M.fxNext(M.song, 0), -1, 'the next on: none when it is OFF'); V.undo();
+    // the DSP-88's revision and the strip's width
+    const rev = (M.song.machine || {}).dsp || 'B'; C.exec('machine.dsp'); assert.strictEqual(M.song.machine.dsp, rev === 'C' ? 'B' : 'C'); V.undo(); assert.strictEqual((M.song.machine || {}).dsp || 'B', rev, 'one undo');
+    H.frames(1); assert(H.hit('mx.w0'), 'a WIDTH bar on the strip');
+    C.exec('track.width', { t: 0, value: 160 }); assert.strictEqual(M.song.tracks[0].width, 160); C.exec('track.width', { t: 0, value: 400 }); assert.strictEqual(M.song.tracks[0].width, 200, 'kept in range');
+    assert(V.destFor('fx.feed', { k: 1 }).id === 'FEED B' && V.destFor('track.width', { t: 0 }).id === 'TRACK WIDTH', 'both modulatable');
+    V.setSong(saved); H.frames(1);
+  };
+
   T['no window.prompt, alert or confirm anywhere'] = async () => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));

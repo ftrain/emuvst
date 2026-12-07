@@ -200,17 +200,158 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
 ## 3. The DSP-88
 
 - **Send slots (3):** HALL PLATE ROOM GATED ECHO PING-PONG ENSEMBLE FLANGER PHASER CRUSHER DRIVE, plus
-  **TAPE ECHO** and **SHIMMER**. ECHO, PING-PONG and TAPE ECHO are synced to the tempo by default
+  **TAPE ECHO**, **SHIMMER** and **REVERSE** (3.1). The three are a chain (3.1). ECHO, PING-PONG and TAPE ECHO are synced to the tempo by default
   (`sync: 1`, `div` an index into ECHO_SYNC = 1/16, 1/8 T, 1/8, 1/8 DOT, 1/4 T, 1/4, 1/4 DOT, 1/2, 1 BAR).
   Paul: *"Let the delay work with the tempo."* Every modulated effect's rate can also sync.
 - **Inserts, up to three per track** (in series, before the track's level and sends; Paul: *"Let me have up to three inserts."*): OFF, **TRANCE GATE** (a 16-step gate
   pattern `steps`, synced; p: rate (1/16, 1/8, 1/32), depth, attack/release smoothness, swing),
   **CHOPPER** (slices the track into synced pieces and replays, reverses or skips them at random;
   p: slice length, chance, reverse chance, pitch-down chance), **FILTER** (a resonant band/low/high
-  swept by a synced LFO), DRIVE, CRUSHER, **AUTOPAN** (synced). `mix` is dry/wet.
+  swept by a synced LFO), DRIVE, CRUSHER, **AUTOPAN** (synced), COMPRESSOR and TRANSIENT (section 17), **FUZZ** and
+  **DOUBLER** (3.1). `mix` is dry/wet.
   Paul: *"Give me some novel dance effects like a trance gate and choppers."*
 - **Master stutter:** while held, the master repeats its last slice (1/4, 1/8, 1/16, 1/32, getting shorter
   if asked), with a mix. A perform control (section 5).
+
+### 3.1 The chain and the big sounds (2026-12-06, branch s88-fxchain)
+
+Paul: *"Reverb should always be the last effect by default. The effects should feed into each other."* And: *"Shoegaze
+sounds melodically nice but the sound should be big and distorted like the genre … We need you to figure out how to get
+big, soaring sounds."*
+
+**The chain.** The three send slots run in an order the song keeps, `song.fxOrder` (a permutation of 0, 1, 2; missing or
+anything else: A B C), and each slot's output goes on into the next slot of the chain that is on by its **FEED**
+(`fx[k].feed`, 0..100, an amplitude: FEED 50 is a quarter of the power), as well as back to the mix by its RETURN. An OFF
+slot is passed over; the last slot feeds nothing. A track's send still enters at its own slot: a track sending to the
+echo goes through the echo and on into the reverb after it. The engine (Process.cpp) runs the slots in the chain's order,
+adds each one's output into the next one's input with the feed ramped across the block, and then adds every slot's return
+into the mix in slot order (A, B, C), as it always did: with no feed, any order is the same sum, bit for bit.
+
+- **Reverbs last.** HALL, PLATE, ROOM, GATED, SHIMMER and REVERSE are reverbs (`isReverbFx`, `M.REVERB_FX`); the order
+  with them last is the others in their order, then the reverbs in theirs (`reverbLastOrder`, `M.fxReverbLast`). It is
+  applied unless the order was set by hand (`song.fxPin`): a new song (`M.initSong`: PING-PONG feeding the HALL 35, the
+  hall last), the band's builds, JOURNEYs and MORE LIKE (`B.chainFx`: a delay with a reverb after it feeds it 30; the
+  DSP-88 rev C), and on the screen a slot's type, a preset or INIT. Dragging a slot (or its arrows) sets the order and
+  pins it; REVERB LAST unpins and sorts.
+- **Old songs.** A song from before the chain has no `feed` (0) and no `fxOrder` (A B C) and loads as it was. Would
+  re-ordering an old song's slots change its sound? Not while its feeds are 0: the slots' inputs are the tracks' sends
+  alone, and the returns are added in slot order whatever the chain's order, so `s88fxchain` renders every demo song with
+  its slots re-ordered and gets the same samples, bit for bit. A screen edit of an old song's slot type sorts its reverbs
+  last for that reason without changing what it plays; a feed is only ever set by hand or by a new song. Every golden render
+  is unchanged.
+- **FEED A, FEED B, FEED C** are destinations (TRACK/MIX, appended after the pads so every index before holds): a route or
+  a lane on any track moves the song's feed (the moves of several tracks add). The status says the feeds as heard
+  (`feedNow`).
+- **The screen** (MIX, both screens): the three EFFECT panels in the chain's order, each still named for its slot and
+  colour, a feed arrow and a FEED bar between each and the next (none after the last), drag a panel's title (or its up
+  and down arrows) to reorder, and a CHAIN row: REVERB LAST, the DSP-88 revision, the DSP-88's load. LO-RES: the chain in
+  one row with up and down, the feed under it, the same CHAIN controls. No knobs anywhere.
+- **SMART MIX** reckons the sends with the feeds' reach (`fxReach`, `fxReturnPower` in Model.h: a send into slot k reaches
+  slot j by the product of the feeds' squares between them), its only change (two lines in SmartMix.cpp); with no feeds it
+  is its old sum, exactly. REVERSE counts as a reverb for its space step.
+
+**WIDTH on every strip.** `track.width` (0..200, default 100) before the level and pan: the side (L−R)/2 times
+width/100 up to 100; past it the side above 150 Hz is raised (to twice at 200), so the lows stay where they were and the
+mono sum (L+R) never changes. 100 is the strip untouched, bit for bit (`s88fxchain`). A destination, `TRACK WIDTH`.
+A mono part has no side to widen: the DOUBLER makes one.
+
+**The big-sound tools** (Insert.cpp, Reverb.cpp, Fx.cpp):
+- **FUZZ** (insert; `[SUSTAIN, TONE, MIDS, LEVEL]`): the Big Muff's circuit, distinct from DRIVE's one soft clipper. A
+  coupling high-pass at 70 Hz; two gain stages (each ×2..60 by SUSTAIN) each clipped by a diode pair, x/√(1+x²),
+  antialiased to the first order (the difference of its antiderivative √(1+x²) across the step), and rounded off by its
+  capacitor (low-passes at 5.6 and 4.2 kHz), a coupling high-pass at 110 Hz between; the tone stack, a first-order
+  low-pass at 720 Hz and high-pass at 1.8 kHz blended by TONE (the mid scoop between them in the middle), MIDS filling the
+  scoop back; LEVEL. An expander at the input (1:3 under −70 dBFS) keeps the fuzz from raising the converter's −96 dBFS
+  floor into a hiss between notes. Measured: a 220 Hz sine at −12 dBFS comes out with a THD of 38%; TONE moves the
+  centroid 272 → 711 Hz; a 3.1 kHz sine folds 0.01% of its power off its harmonics; the floor comes out at −108 dBFS;
+  MUFF WALL puts out −16 dBFS RMS whether the sine goes in at −12 or −32 dBFS (it sustains).
+- **DOUBLER** (insert; `[TIME, DEPTH, SPREAD, TONE]`): ADT, the studio's way to make a guitar or a voice wide. The part
+  (its two sides as one) a second time, 10..45 ms late, its speed wandering as a second tape machine's would (two slow
+  wows and a seeded drift: up to about 15 cents), a little duller; the original towards one side and the double towards
+  the other, by SPREAD. MIX brings the double in: at 0 the track is as it was, sample for sample. A mono chord comes out
+  with an L/R correlation of 0.37, 1.9 dB louder, its mono sum within 0.3 dB.
+- **REVERSE** (send; `[TIME, DENSITY, DAMPING, WIDTH]`): the 1980s gated reverse (the AMS RMX16's and the Lexicon
+  224's program). The sound through a short diffuser (a smear, not an echo), then 48 taps a side, scattered, each louder
+  than the one before (to the power 2.2), up to the gate (150 ms .. 1 s), and nothing after. An impulse: the gate's last
+  quarter 33 dB over its first, 44 dB down 60 ms after it; no 10 ms piece of the swell more than 1.3 dB under the one
+  before. A reverb for the chain's order.
+- **SHIMMER and ENSEMBLE, rev C.** Were they lush enough? SHIMMER rev B put one octave-up shifter (mono, 80 ms grains) in
+  the tank: on a chord held half a second, 7.2% of its tail's power is over 1 kHz. ENSEMBLE rev B is three lines, one LFO
+  each, panned left, centre and right: on a chord its sides correlate at 0.45. Neither is wrong, and every song made so far
+  uses them, so they stay as they are and the DSP-88's **revision C** has its own: SHIMMER a shifter a side (the right
+  8 cents sharper, so the shimmer itself is wide), grains of 100 ms, a 7 kHz low-pass and a soft limit in the loop, its
+  lines swaying three times as far (a chorused tail): 15.0% of the tail over 1 kHz, as wide, never running away (its tail
+  22 dB under the body, rev B's 23). ENSEMBLE a string machine's: four lines a side, each moved by a slow chorus
+  (0.25..3 Hz) and a fast vibrato (5..8.5 Hz) with their phases spread round the cycle, the right side's an eighth of a
+  cycle on: the sides' correlation 0.45 → 0.04, at rev B's level (−0.8 dB), cheaper (one filter a side, not one a line).
+  The revision is the song's, `song.machine.dsp` (`B` missing: as an older song sounded; `C` for new songs and the
+  band's); the MIX page's CHAIN row switches it (one undo step).
+
+**The big sounds.** Factory presets: patches GAZE GUITAR (a clean guitar and a picked string, the slow bend of a
+tremolo arm), SWELL GUITAR (a steel-strung guitar under a volume pedal's swell, a late vibrato), SOARING LEAD (a sync sweep
+and detuned saws, gliding, a late vibrato), HUGE PAD (the analog cube, five voices wide, drifting through it, a sub
+an octave down) and the kit BIG ROOM KIT; inserts MUFF WALL, FUZZ SCOOP, FUZZ BLEND (FUZZ), ADT DOUBLE, WIDE LEAD, SLAP
+DOUBLE (DOUBLER), LEAD DRIVE; slots LONG HALL, SHIMMER SKY, REVERSE, REVERSE LONG, BIG DRUM ROOM, LUSH ENSEMBLE, ECHO INTO
+SPACE (an echo with a feed of 45). The new patches and kit are levelled by `build/s88level presets` (the old presets'
+trims kept as they were: their golden renders do not move). How they go together is `ui/presets/chains.json` (a sound,
+its inserts, its sends, its width, the three slots, their order and feeds, a phrase), for the composer's casting to use:
+
+| chain | sound | inserts | the slots (in order, feeds) |
+|---|---|---|---|
+| SHOEGAZE WALL | GAZE GUITAR | MUFF WALL, ADT DOUBLE; width 140 | ECHO INTO SPACE (feed 45) > SHIMMER SKY |
+| SOARING LEAD | SOARING LEAD | LEAD DRIVE, WIDE LEAD; width 120 | ECHO 1/8 DOT (40) > LONG HALL |
+| POST-ROCK SWELL | SWELL GUITAR | SUSTAIN, WIDE LEAD; width 120 | WOBBLY TAPE (55) > LONG HALL |
+| HUGE PAD | HUGE PAD | none; width 130 | LUSH ENSEMBLE (60) > SHIMMER SKY |
+| DRUM ROOM | BIG ROOM KIT | DRUM SMASH, PUNCH | GATED 80S, BIG DRUM ROOM |
+
+`build/s88big [ui] [outdir]` plays each chain through the whole machine (its phrase twice, then six seconds of tail) and
+the same sound dry, writes WAVs, and measures (the master as a song has it):
+
+| | LUFS | L/R corr | side dB | mono dB | crest dB | flatness | T30 s | slots a note | DSP-88 |
+|---|---|---|---|---|---|---|---|---|---|
+| SHOEGAZE WALL, chain | −14.3 | 0.07 | −0.6 | −2.7 | 11.3 | 0.022 | 3.19 | 4 | 580 |
+| dry | −21.6 | 1.00 | mono | 0.0 | 16.2 | 0.001 | 1.16 | | |
+| SOARING LEAD, chain | −11.9 | 0.45 | −4.0 | −1.5 | 10.7 | 0.008 | 1.62 | 10 | 348 |
+| dry | −18.8 | 0.56 | −5.5 | −1.1 | 11.7 | 0.000 | 0.40 | | |
+| POST-ROCK SWELL, chain | −18.5 | 0.35 | −3.1 | −1.7 | 11.6 | 0.000 | 2.63 | 4 | 436 |
+| dry | −21.6 | 1.00 | mono | 0.0 | 9.8 | 0.000 | 1.57 | | |
+| HUGE PAD, chain | −13.0 | 0.37 | −3.4 | −1.6 | 13.4 | 0.001 | 2.74 | 17 | 540 |
+| dry | −17.3 | 0.49 | −4.7 | −1.3 | 14.5 | 0.001 | 2.85 | | |
+| DRUM ROOM, chain | −18.5 | 0.93 | −14.4 | −0.2 | 19.8 | 0.082 | 0.21 | 6 (busiest) | 540 |
+| dry | −24.0 | 1.00 | mono | 0.0 | 17.9 | 0.091 | 0.07 | | |
+
+(Width: the L/R correlation, 1 mono; the side against the mid; mono, what the mid alone keeps of the stereo's power: −3 dB
+is unrelated sides, and nothing here cancels. Density: the crest factor, lower is denser. Distortion: the spectral
+flatness 100 Hz .. 8 kHz, which a fuzz wall raises twentyfold. Sustain: T30, how long the tail takes to fall 30 dB after
+the stop. DSP-88: cycles of its 1536, section 22.8.) What the numbers say: the wall is as wide as a stereo pair gets
+without cancelling, 7 dB louder and 5 dB denser than the guitar alone, with a three-second tail; the lead gains its
+width from the double and a tail four times as long; the swell and the pad stay clean (their flatness does not move) and
+open out; the drum room is about the tail, not the width (a kit in the middle of the room). Found on the way: the
+library's CLEAN GUITAR is about 4 dB quieter from E3 up than below it (a different recording), and 10 dB once a slow
+swell lets its decay go by: the swell is built on STEEL GUITAR, which is even.
+
+**Cost** (WebAssembly, as the browser runs it, `node tests/s88fxcost.mjs`, % of one core over a held chord): SHIMMER
+rev B 0.53, rev C 0.75; REVERSE 0.50; ENSEMBLE rev B 0.47, rev C 0.33; FUZZ 0.27; DOUBLER 0.18; a whole chain with its
+voices 0.7 to 3.3 over the base song. Native (`s88fxchain` prints them): SHIMMER C 114 ns a stereo sample, REVERSE 101,
+FUZZ 36, DOUBLER 24.
+
+**Tests.** `s88fxchain` (ctest): reverbs last (stable) and a bad order read as A B C; the feeds' math through a linear
+master (FEED 35 is 0.35 of FEED 100's part, to 2e-5); the last slot feeds nothing; an OFF slot is passed over; a send into
+the middle goes on to the last; the reach SMART MIX uses (FEED 50 a quarter of the power, the old sum exactly with no
+feeds); every demo song re-ordered renders the same bit for bit; a lane moves FEED; WIDTH 0 mono, 200 the mono sum
+unchanged, 100 untouched; FUZZ, DOUBLER, REVERSE, SHIMMER and ENSEMBLE rev C as measured above; the DSP-88's budget;
+a song with every new effect renders the same twice and through the scalar voices; the cost. `tools/test_band.js`: every
+build's chain has its reverbs last, its echo feeding a reverb after it, rev C. tests/ui: the chain on both screens
+(reorder, pin, REVERB LAST, FEED only where there is a next slot, the revision, WIDTH, their undo). Every golden render is
+unchanged; five are new (the new patches and kit).
+
+**For SMART MIX (s88-smarteq).** It needs, to model what this adds, beyond the reach it now uses: each slot's own gain
+(an echo's feedback multiplies its energy by about 1/(1−fb²) before it feeds on; a reverb's wet level); FUZZ, whose
+output is fixed by LEVEL whatever goes in (MUFF WALL: −16 dBFS RMS from a sine at −12 dBFS and at −32), so nothing
+before it (a patch's level, its velocity) moves what comes out; DOUBLER, +1.9 dB on a mono part at MIX 100 (+0.2 dB in mono); WIDTH, which adds
+the side's power (a wide part at 200 is up to 6 dB louder in its side, nothing in its mid); rev C's ENSEMBLE (−0.8 dB
+against rev B) and SHIMMER (twice rev B's share of its tail over 1 kHz); and the space step's question of whether an echo that feeds the
+reverb counts as space (it reaches the reverb now, so its feed moves the space as the return does).
 
 ## 4. Mangles
 
@@ -2097,6 +2238,35 @@ picked genres in order; tools/check_content.js: eight tracks at most, programs a
 dense BAND builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
 by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
 not carried.
+
+### 22.8 The DSP-88's budget (2026-12-06, branch s88-fxchain)
+
+The ISD-88 had a budget; the DSP-88 did not: any song could run three shimmers and twenty-four inserts. Now it has a
+capacity the effects run into. The DSP-88 is three processors of the DSP56001's kind at 24.576 MHz, 512 instruction cycles
+each a sample at 48 kHz: **1536 cycles** a sample (`dspCapacity`). Each program's price (`FX_COST`, `INS_COST` in Model.cpp;
+`M.FX_COST`, `M.INS_COST`) is three times what the engine measures it takes, in ns a stereo sample on one M-series core,
+rounded to 4: the work in proportion (a 1988 DSP would read its sines from a table where the engine calls `sin`, so the
+modulated ones are a little dear), the dearer of a type's revisions.
+
+| send | cycles | | insert | cycles |
+|---|---|---|---|---|
+| SHIMMER | 348 | | FUZZ | 104 |
+| REVERSE | 312 | | DOUBLER | 72 |
+| ROOM | 248 | | COMPRESSOR | 44 |
+| GATED | 208 | | TRANSIENT, CHOPPER, AUTOPAN | 40 |
+| HALL, PLATE | 196 | | CRUSHER | 32 |
+| ENSEMBLE | 192 | | FILTER, DRIVE | 24 |
+| PHASER | 164 | | TRANCE GATE | 20 |
+| TAPE ECHO | 128 | | | |
+| PING-PONG, ECHO, FLANGER, DRIVE, CRUSHER | 68, 56, 36, 24, 20 | | | |
+
+The sends load first (their programs are always resident); then each track's inserts, in track order, while they fit.
+An insert that does not fit is **bypassed** (it passes the track dry), counted in the status (`dspLoad`, `dspBypassed`)
+and shown in the MIX page's CHAIN row ("DSP n%", amber over 85%, red with the count when one is off). `dspLoad(song)` in
+Model.h and `M.dspLoad(song)` reckon the same. Every demo song fits (the most 728); of 1032 songs the band builds (every
+genre, two seeds) none runs out, the median 456 and the dearest 880 (DREAM POP); three shimmers' worth of sends and 24
+FUZZes run out after the eighth fuzz. The band does not need to plan for it yet; a casting that piles FUZZes and DOUBLERs
+onto every member would, and `M.dspLoad` is there for it.
 
 ## 23. Pad mute and solo: dropping one instrument of a kit (2026-12-06, branch s88-padmute)
 

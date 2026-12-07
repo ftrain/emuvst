@@ -128,6 +128,9 @@ std::vector<DestDef> build() {
     }
     // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
     for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
+    // the DSP-88 chain's feeds (section 3.1) and the strip's width (appended: the indexes above hold)
+    for (int k = 0; k < 3; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_FEED, 0, 0, 0, false, "" }, std::string("FEED ") + char('A' + k), "TRACK/MIX", k, 0);
+    put({ "", "", DS_TRACK, DC_LIN, 0, 200, F_T_WIDTH, 0, 0, 0, false, "" }, "TRACK WIDTH", "TRACK/MIX", 0, 0);
     return d;
 }
 } // namespace
