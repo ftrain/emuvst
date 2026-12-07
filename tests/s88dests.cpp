@@ -56,7 +56,8 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     const std::string algo = need == "FM" ? "0" : "11"; // (FM AMOUNT: operators that modulate each other)
     const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":1,\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
                               ",\"menv\":{\"a\":50,\"d\":200,\"s\":30,\"r\":200},\"ops\":[" + ops + "],"
-                              "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70}],\"mod\":" + routes + "}";
+                              "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70}],\"mod\":" + routes +
+                              (need == "DRIVER" ? ",\"drv\":{\"rate\":0,\"vib\":{\"depth\":40,\"speed\":8,\"delay\":5},\"porta\":30,\"arp\":{\"rows\":[{\"t\":2,\"v\":0},{\"t\":2,\"v\":7},{\"c\":1,\"v\":0}]}}" : "") + "}";
     std::string notes;
     const int ns[4] = { 48, 55, 60, 52 };
     for (int k = 0; k < 4; ++k) notes += std::string(k ? "," : "") + "{\"s\":" + std::to_string(k * 4) + ",\"n\":" + std::to_string(ns[k]) + ",\"l\":" + (mono ? "5" : "3") + ",\"v\":100,\"a\":1}";

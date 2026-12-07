@@ -101,6 +101,8 @@ struct Status {
     char speechK[4] = {}, speechWord[32] = {};
     float speechF1 = 500, speechF2 = 1500;
     int speechT = -1;
+    uint32_t speechN = 0; // syllables started (a new word, or one sung on legato): tests read each one
+    uint32_t speechNt[numTracks] = {}; char speechWordT[numTracks][16] = {}; // (and each track's: a choir's parts start together)
     int resample = 0; // 0 idle, 1 armed (waiting for the bar), 2 recording
     float reduction = 0;
     bool stutter = false;  // the REMIX is armed or running
@@ -117,6 +119,9 @@ struct Status {
     static constexpr int maxPlayPos = 8;
     PlayPos playPos[numTracks][maxPlayPos];
     int nPlayPos[numTracks] = {};
+    // ---- the music driver (section 24): the row each table of the newest driven voice plays (-1 none yet, -2 ended), its pad
+    bool drvOn[numTracks] = {};
+    int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
@@ -173,7 +178,9 @@ public:
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
     enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2 }; // a pattern note's g and a
-    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1); // prog: the track's program (-1: the one it is on)
+    // prog: the track's program (-1: the one it is on); u: the syllable it sings (in track ut's words; -1 the vowel before
+    // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
+    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
@@ -250,6 +257,7 @@ private:
     const Patch& basePatchOf(const Voice& v) const;  // the song's
     float renderVoice(Voice& v, int i0, int i1);
     bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)
+    void hardRestart(int t);                                // a driver's hard restart: the track's held notes let go fast (section 24)
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
     void voiceFlush(Voice& v);
     VoiceBlock& blockScratch() { return *vblocks.back(); }
@@ -300,12 +308,13 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    // pat: a STEP's pattern; an ON's program + 1 (0: the track's)
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; };
+    // pat: a STEP's pattern; an ON's program + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
+    // words it is in, its consonants' lead (NoteEv)
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut; };
     Due due[maxPending];
 
     // buffers

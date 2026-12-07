@@ -1,25 +1,9 @@
-// STELLATE 88: LO-RES VOICE (spec 13.6, 13.7; HI-RES's VOICE, the formant choir). WORDS: the lyric, typed with the
-// keyboard, SAY IT, and each word with the note that sings it. CHOIR: a sound without a singer gets one (MAKE A A
-// VOICE ...); then the singers, how they sing together, their voice, and the vowels, consonants, breath, speed and
-// vibrato as bars.
+// STELLATE 88: LO-RES VOICE (spec 13.6, 13.7; HI-RES's VOICE, the formant choir). CHOIR: a sound without a singer gets
+// one (MAKE A A VOICE ...); then the singers, how they sing together, their voice, and the vowels, consonants, breath,
+// speed and vibrato as bars. (The words are on NOTES: its LYRIC and WORDS views, spec 21.x.)
 (function () {
 'use strict';
-const M = window.S88, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, LO = V.lo;
-
-function words(r, p) {
-  const b = LO.header(r, p), tr = V.tr();
-  const ws = M.lyricWords ? M.lyricWords(tr.lyric) : String(tr.lyric || '').split(/\s+/).filter(Boolean);
-  const notes = V.pattern().notes.slice().sort((a, q) => a.s - q.s || q.n - a.n).filter((n, i, a) => !i || n.s !== a[i - 1].s);
-  const now = (M.speechNow && M.speechNow.word || '').toLowerCase();
-  const rows = [
-    { row: [{ draw: (x, y, w, h) => K.textField('lo.vc.lyric', x, y, w, h, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, font: 'small', title: 'THE WORDS ' + tr.name + ' SINGS', placeholder: 'TYPE THE WORDS' })), w: '3fr' },
-      { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] },
-    { head: tr.name + ' SINGS A WORD A NOTE' },
-  ];
-  ws.forEach((w, i) => { const nt = notes.length ? notes[i % notes.length] : null, ph = M.wordPhonemes ? M.wordPhonemes(w).join(' ') : '';
-    rows.push({ text: (now && now === w.toLowerCase() ? '> ' : '') + w.toUpperCase() + '  ' + (nt ? M.noteName(nt.n) + ' STEP ' + (nt.s + 1) : 'NO NOTES') + (ph ? '  ' + ph : ''), col: now && now === w.toLowerCase() ? 'recDk' : 'ink' }); });
-  LO.form('lo.vc.w', b, rows);
-}
+const K = window.S88K, V = window.S88V, LO = V.lo;
 
 function choir(r, p) {
   const b = LO.header(r, p), pt = V.patch(), has = (pt.ops || []).some(o => o && o.type === 'VOICE');
@@ -36,8 +20,7 @@ function choir(r, p) {
   LO.form('lo.vc.c', b, rows);
 }
 
-LO.add({ key: 'voice', name: 'VOICE', icon: 'pVoice', tab: 'more', hi: 'voice', tip: 'The words and the choir',
-  views: [{ key: 'words', name: 'WORDS', covers: ['track.lyric', 'voice.say'] },
-    { key: 'choir', name: 'CHOIR', covers: ['voice.make', 'voice.singers', 'voice.harmony', 'voice.type', 'voice.vowel', 'voice.cons', 'voice.breath', 'voice.rate', 'voice.vib'] }],
-  draw(r, p) { if (LO.viewOf('voice') === 'choir') choir(r, p); else words(r, p); } });
+LO.add({ key: 'voice', name: 'VOICE', icon: 'pVoice', tab: 'more', hi: 'voice', tip: 'The choir',
+  views: [{ key: 'choir', name: 'CHOIR', covers: ['voice.make', 'voice.singers', 'voice.harmony', 'voice.type', 'voice.vowel', 'voice.cons', 'voice.breath', 'voice.rate', 'voice.vib'] }],
+  draw(r, p) { choir(r, p); } });
 })();

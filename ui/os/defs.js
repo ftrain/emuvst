@@ -11,7 +11,10 @@ D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRU
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
   PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
-D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL'];
+// an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
+D.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', 'PULSE&TRI', 'PULSE&TRI&SAW'];
+D.WAVE_VALS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12];
+D.waveIndex = v => Math.max(0, D.WAVE_VALS.indexOf(v | 0));
 D.PD_SHAPES = pref('PD_SHAPES', ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3']);
 D.PLUCK_EXC = pref('PLUCK_EXCITE', ['NOISE', 'SOFT', 'PICK', 'BOWED']);
 D.DRUMS = pref('DRUM_MODELS', ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL']);

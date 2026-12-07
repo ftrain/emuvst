@@ -487,15 +487,17 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
     tmp.clear();
     const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)];
     const float stepLen = float(rate16 / c.D);
-    int held[64], hv[64], nh = 0, lastHeld[64], lastV[64], nlast = 0;
+    int held[64], hv[64], nh = 0, lastHeld[64], lastV[64], nlast = 0, lastU = -1;
     const long ticksPerBar = long(std::floor(float(c.steps) / stepLen + 1e-6f));
     for (long k = 0; k < ticksPerBar; ++k) {
         const float at = float(k) * stepLen;
         nh = 0;
+        int heldU = -1; // the syllable the held notes sing (a chord sings one): the first arp note after it changes sings it
         auto take = [&](const MNote& x) {
             if (x.t <= at + 1e-4f && x.t + x.len > at + 1e-4f && nh < 64) {
                 for (int q = 0; q < nh; ++q) if (held[q] == x.n) return;
                 held[nh] = x.n; hv[nh++] = x.v;
+                if (x.u >= 0 && heldU < 0) heldU = x.u;
             }
         };
         for (int i = 0; i < io.n; ++i) take(io.e[i]);
@@ -514,6 +516,7 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
         for (int q = 0; q < no; ++q) {
             MNote x;
             x.t = at; x.len = stepLen * m.p[3] / 100; x.n = int16_t(clampNote(out[q])); x.v = uint8_t(ov[q]);
+            if (q == 0 && heldU >= 0 && heldU != lastU) { x.u = int16_t(heldU); lastU = heldU; }
             tmp.add(x);
         }
     }
@@ -987,6 +990,7 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
                 x.t = float(j) + nt.o / 100 + float(q) / float(reps);
                 x.len = reps > 1 && q + 1 < reps ? 0.9f / float(reps) : float(nt.l) - float(q) / float(reps);
                 x.n = int16_t(nt.n);
+                x.u = q == 0 ? nt.u : int16_t(-1); x.lead = nt.lead; // (a ratchet's repeats carry the vowel on)
                 x.v = clampVel(float(laneVel > 0 ? laneVel : nt.v) * (1 - float(q) * 0.12f));
                 if (nt.g && q == 0) x.flags |= MNote::G;
                 if (nt.a) x.flags |= MNote::A;

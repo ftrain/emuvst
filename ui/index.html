@@ -31,12 +31,12 @@ body.plugin .note{display:none}
   if (inPlugin) document.body.classList.add('plugin');
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.body.appendChild(s); });
   const optional = src => load(src).then(() => true, () => false);
-  const OS = ['os/gfx.js', 'os/icons.js', 'os/state.js', 'os/kit.js', 'os/boot.js', 'os/defs.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js', 'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'os/transport.js', 'os/chords.js', 'os/commands.js', 'os/png.js', 'os/lib.js', 'os/screen.js', 'os/budget.js',
-    'os/views/v-arrange.js', 'os/views/v-chords.js', 'os/views/v-notes.js', 'os/views/v-sound.js', 'os/views/v-table.js', 'os/views/v-mod.js', 'os/views/v-sample.js',
+  const OS = ['os/gfx.js', 'os/icons.js', 'os/state.js', 'os/text.js', 'os/kit.js', 'os/boot.js', 'os/defs.js', 'os/doc/ops.js', 'os/doc/names.js', 'os/doc/fold.js', 'os/doc/schema.js', 'os/doc/edits.js', 'os/doc/store.js', 'os/transport.js', 'os/chords.js', 'os/commands.js', 'os/png.js', 'os/lib.js', 'os/screen.js', 'os/words.js', 'os/budget.js',
+    'os/views/v-arrange.js', 'os/views/v-chords.js', 'os/views/v-notes.js', 'os/views/v-sound.js', 'os/views/v-table.js', 'os/views/v-driver.js', 'os/views/v-mod.js', 'os/views/v-sample.js',
     'os/views/v-voice.js', 'os/views/v-mix.js', 'os/views/v-perform.js', 'os/views/v-band.js', 'os/views/v-files.js',
     'os/lores/lo-kit.js', 'os/lores/lo-frame.js', 'os/lores/lo-play.js', 'os/lores/lo-notes.js', 'os/lores/lo-arrange.js', 'os/lores/lo-mix.js',
     'os/lores/lo-sound.js', 'os/lores/lo-table.js', 'os/lores/lo-mod.js', 'os/lores/lo-voice.js', 'os/lores/lo-sample.js', 'os/lores/lo-chords.js', 'os/lores/lo-band.js', 'os/lores/lo-files.js',
-    'os/lores/lo-more.js', 'os/lores/lo-parity.js', 'os/main.js'];
+    'os/lores/lo-more.js', 'os/lores/lo-driver.js', 'os/lores/lo-parity.js', 'os/main.js'];
   (async () => {
     await load('model.js');
     // the engine: the plugin's (JUCE), or in a browser the same engine as WebAssembly (web-backend.js); bridge.js on either

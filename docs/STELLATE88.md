@@ -441,7 +441,24 @@ setting, off by default.
   (a layout lint in the tests fails if any text runs past its box: "PLAYING" never becomes "PLAYIN").
   Every control has a tooltip on hover (after half a second). Menus select on click and on release.
   Double-click resets to the default. Everything works with the mouse alone.
-- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
+- **One scroll bar** (Paul: *"We seem to have multiple kinds of scroll bar"*; branch s88-scroll): `K.scrollbar` in
+  the kit is the only one. The bevel of every other control: a dithered well, a raised arrow button at each end with
+  a black triangle (grey at the end it cannot pass), and a raised thumb with three ridges to grip, its length the part
+  shown of the whole. Upright or across, 14 px thick in HI-RES; in LO-RES the same bar at a finger's size, 26 px
+  (the arrows square, the thumb never shorter than an arrow; a bar too short for a thumb is its two arrows). An arrow
+  moves a step and repeats while held; a press in the well pages towards it (held, until the thumb is there); the
+  thumb drags; the wheel and a trackpad move it, and what it scrolls takes them too. Arrows on every bar: a 1988 mouse
+  has no wheel, and an arrow is the one way to move a single row by hand. Where it is: the lists (K.list: SAMPLE,
+  FILES, BAND, CHORDS), the piano roll's rows (down its right; the lanes keep that width so their steps stay under the
+  roll's) and the steps of NOTES when zoomed (under the grid, the lanes going along), the disk box, TABLE's strip of
+  frames (a page a step), PERFORM's ALL bars (under the rows), MIX's strips (more than fit), and every LO-RES list,
+  form, sheet and menu (`LO.scroller`). No bar, on purpose: ARRANGE's timeline and LO-RES's piano roll are panned
+  directly and carry their own ruler (the bar numbers; the keys' note names); a HI-RES menu never scrolls (a long one
+  goes to columns); LO-RES's steps turn by pages (the range is written between the arrows). `tests/ui/scroll.js`
+  turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
+  reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
+  `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
+- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`). Each size is drawn for itself (12, 16, 24, 32: never one drawing scaled), snapped to the pixel grid, and `node tools/make_icons.mjs --check` runs a lint (`tools/icons/lint.mjs`: nothing clipped at the edge, a clear margin at 16 and up, no geometry off the grid, one-pixel outlines, no one-pixel colour or lone specks, even strokes, the weight, centring and size of the family) that the UI tests hold every icon to; `node tools/icon_review.mjs` draws review sheets at 1x, 2x and 4x.
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
   end to lengthen it. Fold rows to NONE, SCALE, CHORD (the chord track's notes) or ACTIVE (rows with notes).
@@ -504,11 +521,11 @@ CARRIES UP SLOW HEAD FLIPPED PADS PEDAL WALKS EIGHTHS FILL ANSWER STOPS ...).
 In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
 - Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
-- The **BAND** page: the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
+- The **COMPOSE** page (it was BAND; section 13.9): the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
   by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
   language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
   applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
-  is a song you then edit like any other.
+  is a song you then edit like any other: the screen goes to ARRANGE to show it.
 - **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
   most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
   through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
@@ -781,7 +798,19 @@ scene.prog = id            // the chords under that scene, looped over its bars;
   its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
   a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
   notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
-  ii V I, the 12-bar blues, Andalusian, ...).
+  ii V I, the 12-bar blues, Andalusian, ...). A song the band made leads the library with its genres (built
+  (`band.genre`), a JOURNEY's a section each with the section on ARRANGE first, MORE LIKE's target then its source):
+  under a caption per genre, the changes the composer plays it (verse, chorus, bridge, by their cycle names) and its
+  style's idioms (blues 12-bar and quick change, jazz ii-V-I and rhythm changes, metal i bVI bVII, the Andalusian
+  cadence, one drops, gospel turnarounds, ...: `band.chordLibrary`), each written in the song's key and scale (bVI
+  where the scale has no flat sixth); then GENERAL and the common ones. It reads the song, so a saved song reopens
+  with it. LO-RES's LIBRARY sheet lists the same rows.
+- The scale a song is built in is its genre's mode on the machine (`band.scaleOfGenre`: ION MAJOR, DOR DORIAN, PHR
+  PHRYGIAN, LYD LYDIAN, MIX MIXOLYDIAN, AEO MINOR, HAR HARMONIC MIN, PMAJ PENTA MAJOR); a JOURNEY's is its opening
+  section's (a song has one scale: `band.sectionScales` gives each section's genre's); MORE LIKE takes the target's
+  from half way (below, a mode of the same colour by the dice), the notes moved degree for degree (`band.modeShift`).
+  A chord's numeral counts the scale's degrees when it has seven notes, the major scale's otherwise, on the screen as
+  in the engine.
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
 
@@ -1208,7 +1237,7 @@ have (the command-graph walk hit it now and then, depending on timing). `node te
 
 ![TABLE: the cube through the VDP-88's pixel rule](native/table.png)
 
-**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, BAND 17),
+**Speed**: DMAOS draws a frame in 4 to 17 ms in QuickJS on an M1-class core (ARRANGE and PERFORM about 12, COMPOSE 17),
 so the screen runs at 60 Hz; the engine runs on its own thread.
 
 **Gaps**: DMAOS follows one pointer (no multi-touch gestures yet; pressure and tilt reach it but nothing uses them);
@@ -1285,7 +1314,7 @@ ones only, never a HI-RES page's, whose commands can lean on their page having d
 - **MORE** ![SOUND's card](lores/more-sound.png): a list of cards. Two are LO-RES's own: KEYS (sixteen pads in the
   key and scale, two octaves, lower on a pad for louder; on a drum track the eight pads) and SONG (name, BPM, swing,
   key, scale). SOUND (the sound's name and operators; PRESETS, INIT), FILES (OPEN: the demo, INIT, saved songs and
-  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, BAND (a summary each and
+  templates; SAVE, SAVE AS, EXPORT, IMPORT, RENAME) and CHORDS, TABLE, MOD, SAMPLE, VOICE, COMPOSE (a summary each and
   "HI-RES only for now"); every card has HI-RES, which leaves LO-RES on that page.
 - **The sheet**: long lists (tracks, patterns, presets, grooves, songs) as a full screen of 26 px rows in two columns;
   a tap chooses, a drag scrolls, the arrows page.
@@ -1336,18 +1365,22 @@ thing LO-RES owns. When you add a command:
    (`ui/os/lores/lo-parity.js`, or from the page's own file).
 3. A new HI-RES page needs a LO-RES page standing for it (`LO.add({hi: key})`), a card of MORE at least.
 4. If a finger has to do something first (choose a tool, make a cube, add a lane), write it in `LO.PATHS`
-   (`lo-parity.js`): the commands, in order. A control that only switches a mode can say what it leads to (`leads`).
+   (`lo-parity.js`): the commands, in order, as `[id, args, {track: 'drum' | 'mono' | 'pitched'}]` (the kind of track
+   it is done on, when it matters). A control that only switches a mode can say what it leads to (`leads`).
 
 **Which test catches you.** `node tests/ui/run.js`:
 - *lo-res parity (13.7)* fails when a command has neither a LO-RES page nor a reason, when a reason or a cover names
   nothing, when a HI-RES page has no LO-RES page (`LO.parity()`).
 - *the LO-RES walk, by touch* (`tests/ui/walk.js`) is a finger: each step taps, drags or holds a control on the
-  320 x 200 screen with touch pointer events, never a command. It prefers what runs a command not yet reached, then
-  what leads to one (a sheet, a view, a card), then goes where one lives (`LO.navTo`: the tab, the card, the view, a
-  kind of track). After 4,000 gestures it sweeps what is left, one command at a time, following its `LO.PATHS` and
-  every control of its page in turn. Every covered command must be reached; after every gesture the invariants of the
-  HI-RES walk hold (schema, undo then redo, no op in place, the lints). Its coverage is
-  `tests/ui/commands-covered-lores.json`.
+  320 x 200 screen with touch pointer events, never a command. First it looks around, drawn to what runs a command not
+  yet reached or leads to one (a sheet, a view, a card), until 300 gestures bring nothing new (at most 2,500). Then it
+  takes each command left, in order: its `LO.PATHS` first, each step until it runs with its arguments, then the
+  command, going where each lives (`LO.navTo`: the tab, the card, the view, the kind of track), scrolling its lists to
+  the top and down half a page at a time, typing what it must type. Every covered command must be reached; after every
+  gesture the invariants of the HI-RES walk hold (schema, undo then redo when the gesture made an undo step, no op in
+  place, the lints). A seed is the same walk every time: it starts from the song as the screen booted, with no songs or
+  presets of the user's, `Math.random` seeded (BAND's ANY, the seeds' dice). About 45 s; `SEED=n` for another walk;
+  `tests/ui/commands-covered-lores.json` has its coverage, and for a command never reached, what it tried last.
 - *every page, view, card and sheet draws* runs the lints in each kind of track: no overflow, every target a command
   with a tip, nothing overlapping, nothing off the page, every target 26 px on its short side.
 - the HI-RES walk is as before (`commands-covered.json`, `commands.dot`).
@@ -1361,7 +1394,7 @@ first row (NOTES, with more, as a VIEW button that lists them).
 | NOTES | NOTES, STEPS, SUBS, EDIT, LANES, MANGLES, PATTERN, TRACK | drums: pads, sixteen steps, a TOOL (hit, accent, accent all, loudness, SUB); pitched: the roll with DRAW, SELECT or SUB; mono: the 303 steps; SUBs drawn as a box, their variants added, shown, moved, repeated, deleted, made plain notes; what to do with notes chosen; velocity and lanes drawn with a finger; the mangle chain and its settings; the pattern's and the track's settings |
 | ARRANGE | SONG, SECTION, SCENES | the sections a row each: a handle drags it, a grip stretches it, a tap chooses then opens; the chosen section: play, rename, colour, ghost, unlink, take out, its chords, what each track plays there (NEW NOTES, REST, ALONE); the scenes as tiles |
 | MIX | STRIP, INSERTS, EFFECTS, MASTER | the strip's bars, EQ, sends, role, arbiter; three insert slots (type, on, move, copy, presets, settings, the gate's steps); effects A, B, C; SMART MIX, the master, the MXA-88 |
-| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, BAND (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
+| MORE | cards | SOUND (operators one at a time, envelopes, algorithms, the voice settings), TABLE (frames, a wave drawn with a finger, harmonics, the cube, the morph path), MOD (LFOs one at a time, routes, the mod envelope), VOICE, SAMPLE, CHORDS, COMPOSE (the genres as a list, BUILD, MORE LIKE, a JOURNEY picked from the list in order; no star map), FILES, KEYS, SETUP, HI-RES, ABOUT |
 
 **Touch.** Nothing needs a hover: every control is named on screen; the long press (or ? then a tap) shows a card
 saying what a thing does, and on a value it also offers TYPE (the number pad), RESET and, on what a route or a lane
@@ -1423,7 +1456,7 @@ added to make it look busy.
 
 **The memory test** counts the memory map in banks of 1 MB: ROM $000000 1024K, RAM $100000 8192K, VIDEO $A00000 640K
 (spec 13.2), then the sample ROM and the sample RAM. The sizes come from one place, `M.MEMORY` in `ui/model.js`; the
-sample ROM and RAM there read the chip budget (section 20, `M.BUDGET`: 16 MB of ROM, 2 MB of RAM, 8 MB with the
+sample ROM and RAM there read the chip budget (section 22, `M.BUDGET`: 16 MB of ROM, 2 MB of RAM, 8 MB with the
 EXPANDED card the song asks for). Without a budget the sample ROM would be the library's size as loaded.
 
 **Timing.** `BS.MIN_MS` = 1200 ms (FULL), 400 (SHORT): long enough to read the logotype and see the lines land
@@ -1452,6 +1485,35 @@ The LO-RES touch walk's sweep (13.7) now has caps of 20,000 gestures and 8 tries
 `SWEEP_TRIES`): at 12,000 and 3 it ended a few commands short whenever a change anywhere moved the seeded walk; a walk
 that reaches everything stops there, so the caps cost nothing then.
 
+### 13.9 Pages without the track list; BAND is COMPOSE (2026-12-06, branch s88-pages)
+
+Paul: *"When in mix mode, the left version of the tracks can go and we can reclaim that space. Since we have eight
+tracks we can widen each track. There's no need for the left track listing for chords. This is also true for 'Band.'
+After a song is made, dismiss the band view and go straight for the arrange view. Rename 'Band' to 'Compose'."*
+
+- **No track list** beside ARRANGE (14.3), MIX, CHORDS and COMPOSE (`V.WIDE` in ui/os/screen.js): each runs the
+  full width, 1012 pixels where it had 844.
+- **MIX**: the strips are the tracks. A strip is an eighth of the room the strips have (92 pixels, from 48; never
+  under 48), the same width however many tracks there are. Its head is the track's colour, kind and name: a click
+  selects the track, a double-click renames it; MUTE and SOLO stay at its foot. Every bar, the EQ, the sends and the
+  insert slots gain the width; an insert slot shows its effect's whole name when it fits (COMPRESSOR, TRANCE GATE),
+  and the bars grow taller into the room under them. With fewer than eight tracks, + TRACK stands where the next
+  strip would.
+- **CHORDS**: the library, the sequence, its editor and the keyboard take the width (the FOLLOW chips with them).
+- **COMPOSE** (the page that was BAND): the same Stellate band, the composer; the page is named for what you do on
+  it. The tab, the LO-RES card, FILES' button, the start-up screen's extension line and ABOUT say COMPOSE; "the
+  band" stays where it means the composer and its members (THE BAND: on the genre panel, STELLATE BAND on the start-up
+  screen's system line). The page's key (`band`, `#band`), its commands (`band.*`), `V.band`, ui/stellate.js's `B` and
+  the files (v-band.js, lo-band.js) keep the old name, so saved hashes and the command registry stay as they were.
+- **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
+  LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
+  is a tab away to build another.
+- **ARRANGE fills its height** (Paul: *"Arrange should use 100% of the vertical space available to it"*): under the
+  section row and the chord lane, the track rows share what is left, up to 96 pixels a row (40 before), the pixels a
+  division leaves over a pixel each to the first rows, so eight tracks end on the page's foot. Fewer tracks get taller
+  cells (more room for the notes in them and the SUB and pad marks); in PERFORM the bars grow with the row, 20 pixels
+  up to 34. One track stops at 96.
+
 ## 14. Round 6: the mix is played like PERFORM; PERFORM is a view of ARRANGE; RIVER on a cube (2026-12-05)
 
 Paul: *"We should be able to adjust eq in the mixes and automate mixes. Don't use knobs -- use the same mechanism we
@@ -1464,6 +1526,9 @@ by, the remix tools are there too."*
 - `track.eq = {on, low, lowF, mid, midF, midQ, high, highF}`, every value 0..127 like the perform controls. Gains: 64 is
   0 dB, 0 is -15 dB, 127 is +15 dB. LOW is a shelf (lowF 20..500 Hz, log), MID a bell (midF 200 Hz..8 kHz, log; midQ
   0.3..6), HIGH a shelf (highF 1.5..16 kHz, log). Defaults: on, gains 64, lowF 100 Hz, midF 1 kHz, midQ 1, highF 8 kHz.
+  LOW CUT (`cut`, 17.3): a 12 dB/octave Butterworth high-pass before the shelves, 0 off, else on the LOW shelf's scale
+  (20..500 Hz); missing is off, so every song before it sounds as it did. On the strip (HI-RES's LC, LO-RES's LOW CUT) as
+  a bar; not a lane.
   Missing `eq` means flat; flat is bit-transparent (bypassed), so the golden renders don't move.
 - ZDF/TPT biquads (Simper's SVF-based shelves and bell), per sample smoothed like the other ramps, after the inserts and
   before level/pan and the trim's analysis.
@@ -1568,9 +1633,15 @@ What the band decides, per genre and member:
   CHOPPER on breakbeat drums.
 - **Filter and envelopes.** The genre's `tone` steps close the patch's filter (8 a step); a drift/ambient genre's keys
   and pads come in slowly (attack at least 300 ms) and ring (release at least 1.5 s); a choir's release at least 700 ms.
-- **EQ** (14.1, the web desk's channel strips): a bass +1.5 dB at 100 Hz and -1.5 dB high; pads and drones -5 dB below
-  120 Hz, comping keys -3; a lead -2 dB low and +3 dB of presence at 3 kHz; a solo singer +2.5 dB at 2.6 kHz; a heavily
-  driven guitar scooped -4 dB at 640 Hz; a dark genre (dub, trip hop, lo-fi) -2 dB high on keys and lead.
+- **EQ** (14.1): each strip starts from the genre's lean (16.1's `eq`, B.eqProfile): the owners of the low end
+  (the kick, the bass) their weight on the low shelf, the keys and pads their low end cleared under 150 Hz, the lead's
+  and the voice's presence on the bell, air or darkness on the high shelf by role, a heavily driven guitar scooped -4
+  dB at 640 Hz. SMART MIX then works from each track's notes and sound (17.3). (It was one EQ a role in every genre:
+  every bass +1.5 dB at 100 Hz and -1.5 dB high, every keys -3 dB under 120 Hz.)
+- **Dynamics** (16.1's `dyn`, B.dynTrack): the drums' parallel COMPRESSOR (its MIX) where the genre wants weight and
+  TRANSIENT where it wants attack (a full profile's own drums, else the eq-only profile's); a COMPRESSOR on the bass,
+  the voice, the lead where the genre says; pads and keys nothing; two inserts at most a member besides a kit's colour.
+  CRUSHER, the gates and the chopper stay the character genres' (the colour rows, trance and acid, breakbeat).
 - **Modulation** (routes by name, section 15): the colour's VIB (5.5 Hz, 8 to 16 cents, arriving after 350 ms), TREM
   (the voice's volume, synced, usually 1/8), WOB (the cutoff, synced 4 BARS .. 1/4); winds (sax, flute, trumpet,
   clarinet, oboe ...) a late vibrato of their own; a drifting genre's pads a slow free LFO on the cutoff and on the
@@ -1581,7 +1652,8 @@ What the band decides, per genre and member:
   choir 22).
 - **Master** (song.mix): glue from the genre's glue (2 ambient .. 6 rock: 28 .. 64), tape by family (soul, boom bap,
   lo-fi, dub worn 45-60, jazz warm 25, dance 20). (The arbiter's amount went in round 12; a dance bass now leaves the
-  sub under 70 Hz to the kick with its strip EQ, -3 dB, section 20.3.)
+  sub under 70 Hz to the kick with its strip EQ, -3 dB, section 20.3: now the HOUSE and 80S POP profiles' eq lean,
+  `low.bass` -3 at 70 Hz, the one rule for a bass's low end with SMART MIX's under-60 owner, 17.3.)
 
 Deterministic: the rules read only the genre and the member (no dice). tools/test_band.js checks every built song.
 
@@ -1611,6 +1683,24 @@ shoegaze wall rather than an upright and strings.
 The drums' COMPRESSOR (parallel, its mix the profile's `parallel`) and TRANSIENT (`punch`) are used by name when the
 engine has them (model.js M.INSERT_TYPES); without them a light DRIVE (a quarter of the parallel amount, at 60% of its
 mix) stands in for the glue, and there is no punch.
+
+Each profile also has its EQ lean and its dynamics (17.3), and six profiles have only those (`eqOnly`: B.mixProfile
+passes them by, B.eqProfile finds them, B.smartProfile hands both to SMART MIX):
+
+```
+eq:  { lowOwner: 'kick'|'bass' (who has the bottom under 60 Hz), low: {drums, bass} dB at lowHz: {drums, bass} Hz,
+       air: {drums, bass, keys, pad, lead, voice} dB (the high shelf, 8 kHz; the voice's and the drums' 10 kHz, airHz),
+       presence: {lead, voice} dB (the bell at 2.5 kHz, the voice's 3 kHz), clear: {keys, pad} dB at most under 150 Hz,
+       scale: how far SMART MIX's own moves go (1) }
+dyn: { comp: {bass, voice, lead}: BUILD puts a COMPRESSOR there, add: {...}: SMART MIX may add one where a part swings,
+       squeeze: {role: x} more or less of it, ring: {drums: n} TRANSIENT's sustain, drums: {parallel, punch} (eq-only) }
+```
+
+POST-ROCK: the kick owns the bottom, the drums +2.5 dB at 70 Hz and +2 dB of air (huge). DUB (eq-only): the bass owns
+it, +3 dB at 80 Hz, everything else darker (-2 to -3 dB high), the drums dry and unsquashed. HOUSE (eq-only, the dance
+genres): the kick owns it with a parallel COMPRESSOR and TRANSIENT, the hats bright (+3 dB at 10 kHz). JAZZ: natural,
+SMART MIX at half strength, nothing added but a singer's gentle compressor. CHANT (eq-only): the voices with air (+3 dB at
+10 kHz), gently compressed. ROCK, SOUL and DEFAULT (eq-only) the rest; 80S POP, HIP-HOP, SHOEGAZE, AMBIENT their own.
 
 Each sound's own level in its role is measured: `tools/band_trims.js` builds 200 genres, levels them with s88level,
 takes away the profiles' roleDb, and writes each sound's trim (85% of its mean deviation, at most 8 dB) into
@@ -1664,11 +1754,11 @@ schola 8-10 LU too quiet and the 909 drums 5-7 LU too loud, and it took no accou
 and instant (no rendering when it runs). It is calibrated offline against a corpus:
 
 - **The corpus** (`node tools/smartcal_corpus.js DIR`), 336 songs and 1271 tracks:
-  - 212 BAND builds (106 genres, the chants among them, two seeds each);
+  - 212 band builds (106 genres, the chants among them, two seeds each);
   - the 11 demo songs;
   - 32 MORE LIKE moves;
   - 4 JOURNEYs and their 48 sections, each cut to a song as B.journeyMix cuts it;
-  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and BAND builds with a swell and an
+  - 29 songs with LEVEL and VELOCITY lanes (a journey mixed section by section, and band builds with a swell and an
     accent lane).
 - **The tool** (`build/s88smartcal DIR [--write]`):
   - Renders each song (60 s; a section whole). Each track's integrated loudness at its strip and the master's are
@@ -1726,6 +1816,99 @@ and instant (no rendering when it runs). It is calibrated offline against a corp
   fader more than 2 dB in 18 of 19 and none more than 3. RIVER's largest move is 1.6 dB; the worst is euclid's LOG
   DRUM at 3.0.
 
+### 17.3 SMART MIX's EQ and inserts (2026-12-06, branch s88-smarteq)
+
+Paul: *"The demo song -- all the EQs are the same. The smart mix function does nothing with the EQ."* Then: *"none of
+the tracks seem to have meaningful inserts"*. SMART MIX now sets the strip EQ and the dynamics inserts too, from the
+same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two change apart). Still never a render.
+
+- **The spectrum.** Each track's power in nine octave bands (32 Hz .. 16 kHz, edges a quarter tone between B and C so
+  no note's fundamental sits on one), and the same K-weighted, from its notes as the sections play them (each note's
+  energy, as the loudness has it) and its sound: each carrier's harmonics by kind (a saw's n^-2, a pulse by its width, a
+  triangle's odd n^-4, FM by its index, PD and a TABLE frame by the DFT of their own cycle, PLUCK by its damping, VOICE
+  through the formants of its voice type with its singers' intervals, a drum model's parts: a kick's body and click, a
+  snare's heads and noise, the hats' metal), a SAMPLE by its own spectrum in third octaves (`Sample::spec3`, worked out
+  once when the library loads, from its loudest 400 ms) moved with the pitch it plays at; the voice filter's own curve
+  (the SVF's and the ladder's, resonance and all) where its envelope sweeps it; the inserts' tone (DRIVE, CRUSHER: their
+  harmonics up and their low-pass; FILTER's sweep). A sound kind's and a drum model's corrections per band and a sampled
+  kit's are fitted (SmartEqFit.h: on the factory sounds held alone, then on half the corpus's songs).
+- **Its accuracy** (`build/s88smartcal DIR --eq`; each spectrum as dB against its total, a band counted when it is within
+  30 dB of the render's loudest, each floored 40 dB under it):
+
+| bands within 3 dB of the renders | model alone | fitted |
+|---|---|---|
+| the corpus's 1271 tracks | 42.7% (rms 8.9 dB; 31.25 Hz edges, a Hann FFT) | 74.4% (rms 5.1) |
+| the half of the corpus not fitted on (606 tracks) | | 74.6% (rms 5.1); centroid within a third of an octave: 79% |
+| by band, that half: 32 Hz / 63 / 125 / 250 / 500 / 1K / 2K / 4K / 8K | | 70 / 77 / 77 / 82 / 85 / 75 / 66 / 62 / 56% (rms 6.7 / 4.6 / 3.9 / 3.5 / 3.0 / 3.9 / 6.0 / 7.7 / 8.9 dB) |
+| SAMPLE (446 tracks) | 47% (its RMS frequency as a slope) | 80% (its own third octaves) |
+| a sampled kit (219) | 45% | 81% |
+| VOICE solo / choir (223 / 86) | 15% / 17% | 71% / 64% |
+| OSC (143), TABLE (23), FM (31) | 52% / 88% / 35% | 67% / 84% / 43% |
+| the demo songs, 30 s each (s88smarteq, after the budget) | | 63% (264 bands) |
+| a fresh corpus after the budget's merge (its trimmed library; not fitted on at all: 1246 tracks) | | 72.6% (rms 5.2); centroid 77%; by band 68 / 73 / 77 / 84 / 79 / 72 / 65 / 61 / 53% |
+| refitted after the DAC's merge (a fresh corpus, 1246 tracks; the half not fitted on, 595) | | 72.5% (rms 5.1); not fitted on 72.7%; centroid 77%; by band 65 / 74 / 77 / 82 / 80 / 70 / 66 / 62 / 55% |
+
+  The measurement: an FFT of 131072 points through a Blackman-Harris window (tests/Loudness.h octaveBands); a Hann
+  window of 8192 put a C2's fundamental a third into the band under it. The model's band edges moved a quarter tone
+  (every C sat 3 Hz over 62.5 Hz). Weakest: PLUCK, FM, a SINE's lone partial at a band's edge, and the 32 Hz band
+  (the notes' edges put more there than the model's floor).
+- **The low end.** One or two parts own it: the kick (the kit with the most under 125 Hz) and the bass (none of them:
+  the part that goes lowest). Which has the bottom under 60 Hz is the genre's (`lowOwner`) or the louder there; the
+  other, where it reaches as low, gets -2..-4 dB on the low shelf at 60 Hz. Every other part gets a LOW CUT half an
+  octave under its lowest note (its lowest partial that counts; not under 50 Hz, where it takes nothing), and where it
+  still has low end beside the owners' (within 14 dB, while they play) -1.5..-5 dB on the low shelf at 150 Hz.
+- **Crowding.** A lesser part (keys, a pad, another) that plays with the lead or the voice and sits within 6 dB of it
+  in one of its loud bands (500 Hz .. 8 kHz), at their roles' places, is dipped on the bell there (an octave wide,
+  1.5..3 dB, less as they play together less).
+- **Presence and air.** The lead's and the voice's bell (2.5, 3 kHz) and every role's high shelf by the genre's lean,
+  less where the track is already bright against its role's median (SmartEqFit.h) and more where it is dull; nothing
+  where it has nothing up there.
+- **The build-up.** The mix's sum (each track at its place, as much as it plays, with the moves above) against the
+  corpus's median mix at 125-500 Hz: over by 1.5 dB, the one or two parts that make most of it (not the owners, the
+  voice, the drums) dipped there.
+- **Restraint and respect.** No band past 6 dB; under 1 dB is no move. A band already doing as much the same way is
+  left; one set the other way is kept and reported (`kept`). Every wish is worked out from the song as it came (the
+  spectra before the EQ, the places), so a second run asks for what the first made: it changes nothing.
+- **Loudness.** The EQ's change on each track is its gain on the track's K-weighted spectrum (it was a quarter of the
+  three gains), and SMART MIX estimates the song again with its EQ and inserts before it sets the levels.
+- **The dynamics.** A COMPRESSOR that is there: its threshold where it takes a role's few dB (drums and bass 4, voice
+  and lead 3, keys 2.5, pad 1.5, parallel 9; more for a part that swings) off the loud beats it hears (the 90th
+  percentile, its detector's half peak, half mean square), its ratio by role (parallel 8:1), its attack by role and the
+  notes' own attack (a kit's hits through), its release from the notes' spacing. TRANSIENT: its attack from the genre's
+  punch, its sustain shorter on a busy kit and longer where the genre wants ring (post-rock), its speed with the tempo.
+  A COMPRESSOR added where a part swings (its level 9..12 dB by role, or its velocities 45 apart) and the genre allows
+  (`dyn.add`; none given: the bass, the voice, the lead). Never a DRIVE, a CRUSHER, a gate.
+- **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
+  `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
+  reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
+- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
+  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
+  estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
+  track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
+  are kept between them. STAR PATH (14 tracks, before the budget took it out) was 26 ms with three full estimates.
+- **Loudness, recalibrated:** BUILD now puts COMPRESSORs on basses and voices, and the model had them 3.6 LU too loud
+  (its detector heard a beat's mean, the compressor the notes' level while they sound). A detector offset is fitted
+  (`compDet` 6.35 dB, a kit's `compDetK` 7.15; SmartMixFit.h). On a new corpus (the same 336 songs, built by the new
+  producer, 760 tracks with a COMPRESSOR): 91.7% of 1271 tracks within 2 LU (rms 1.19; 92.4% on the half not fitted on;
+  the COMPRESSOR tracks 88-94%), the masters 97.6% (rms 0.91). 17.2's corpus without the compressors was 93.6%. A fresh corpus after the budget's
+  merge (its trimmed library, not fitted on): 92.0% of 1246 tracks (rms 1.18), the masters 96.1%. Refitted after the DAC's merge (the
+  converter, ROOM gone, pad mutes; `s88smartcal --write`, `--write-eq`, `--write` on a fresh corpus): 95.3% of 1246
+  tracks within 2 LU (rms 1.09; 95.0% on the half not fitted on), the masters 97.9% (rms 0.86).
+  `s88smartmix`'s levelled songs: no fader past 3.5 dB (euclid's LOG DRUM, 3.4).
+- **What is left:** the bass with a COMPRESSOR is still estimated 0.5 LU loud (87% within 2 LU); a SINE's spectrum when
+  its one partial sits on a band's edge; the build-up rule leaves a choir's voices alone, so a choir's 250 Hz excess
+  (choir.json: 5 dB over the median mix) is reported and not dipped.
+- **The demos** (by hand, not committed: s88-budget re-authors them; the eight-track demos after its merge): RIVER:
+  its DRUMS' COMPRESSOR and TRANSIENT, the BASS's, SINGER's and CHOIR's compressors set from their levels (4 dB off the
+  drums and the bass at 4:1, 3 off the voices at 2:1, releases from the notes' spacing); KEYS, PAD, TEXTURE, LEAD,
+  SINGER, CHOIR a LOW CUT under their lowest notes; TEXTURE dipped under the LEAD, the LEAD under the SINGER; the
+  voices' presence and air; PAD's own +1.4 dB of air kept. ACID JAM: the kick owns under 60 Hz with the 808 SUB; the
+  303 and the SCREAM cleared under 150 Hz for the SUB; the STAB dipped under the SCREAM. EUCLID: the KICK track (not the
+  WORLD kit) owns the bottom with BASS 3/8, the bass -2.5 dB under 60 Hz, the other kits cleared under 150 Hz. CHOIR:
+  the upper voices cut under their lowest notes, presence on each, the organ darker. True peaks and each mix's octave
+  balance within 1.5 dB of before.
+
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
 Paul: *"the drums should sound huge on post-rock."* Two insert types (Insert.cpp; their units in Insert.h `dyn::`; the
@@ -1751,7 +1934,7 @@ screen's table in ui/model.js M.INSERT_TYPES):
 Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
 into the track."*
 
-- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on BAND (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on COMPOSE (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
   `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
   One undo step; the same seed gives the same song; RE-ROLL a new seed.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
@@ -1774,7 +1957,7 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on BAND, `via`),
+- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on COMPOSE, `via`),
   the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
   first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
   members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
@@ -2023,6 +2206,136 @@ TRANCE GATE's bass in tools/make_songs.js. BOSSA and CHANT + BEAT have no four-o
 and are left as they are.
 
 
+## 21. The singing voice (2026-12-06)
+
+(The synthesis, branch s88-sing, writes the rest of this section. 21.x is the words side, branch s88-words; the two meet
+at the phoneme stream, `src/stellate88/PhonemeStream.h`.)
+
+### 21.x Words
+
+Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
+a track's lyric string is no longer the source.
+
+**On a note** (song JSON: `note.w`, `note.ph`, `note.cl`):
+
+| `w` | sings |
+|---|---|
+| `love` | a whole word (all its syllables on this note: "fire" is F AY1 ER0 on one note) |
+| `hal-` | a syllable whose word goes on in the next sung note: `hal-` `le-` `lu-` `jah` is one word, looked up as *hallelujah* |
+| `-` | a melisma: the vowel before carried on (legato, a new pitch, no new onset) |
+| `_` | a breath: the singer rests on this note (a legato line is let go) |
+| nothing | as `-` (the first such note of a line sings *ah*) |
+
+`ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
+before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
+syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
+notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
+once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
+
+**Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
+word an onset, from `track.word`, the patterns in the order the song first plays them: the sections, then the rest).
+The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
+clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
+old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
+a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+syllables in turn, or a lyric with no notes to go on, or *ah*.
+
+**Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
+- *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
+  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
+  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
+  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
+  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
+  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
+  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
+  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
+  song says otherwise.
+- *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
+  rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
+  -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Such a word is marked *unknown* on the screen.
+- *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
+  h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
+  from a short lexicon, else the penult when it is heavy, else the antepenult.
+- *Japanese:* kana (hiragana, katakana, the small ya yu yo, the long mark, the small tsu) or romaji, a **mora a
+  syllable**: a long vowel is its own mora (a melisma), the moraic n its own (M before p b m, NG before k g), a doubled
+  consonant closes the mora before. R is tapped.
+
+**Syllables** by the **maximal onset** within English phonotactics (the onsets English allows: one consonant but NG;
+a stop or F with R or L; S with a stop, a nasal, L or W; S P R, S T R, S K R, S P L, S K W; a consonant with Y only
+before UW, UH or ER). A word's syllables spread over its notes, one a note; more syllables than notes: the last note
+sings the rest; more notes than syllables: the extra notes carry the vowel on. Typed text is split into a syllable a
+note the same way, the letters cut where the sounds are (`lis- ten`, `hal- le- lu- jah`, `lit- tle`); a hyphen typed
+inside a word forces the break.
+
+**Stress into music.** A stressed syllable's leading consonants are sung 15% longer and 25% stronger (an unstressed
+one's 15% shorter and 20% softer), and its vowel lands on the beat: the sequencer starts the note early by its
+consonants' length (at most 200 ms on a stressed syllable, 150 otherwise, a step at most), or by the note's own `cl`
+(its consonants stretched or squeezed to fit). The stream carries the stress on every event, so the synthesis can
+brighten it. A melisma takes the closing consonants of the syllable before it (they close the last note of the vowel).
+
+**The stream** (`PhonemeStream.h`, s88-sing's, adopted as it is): a note's events (`NotePhonemes`): the phoneme
+(ARPAbet, plus DX, RR, E, O, AX, Q, SIL), its stress, PE_SYLLABLE, PE_WORD, PE_WORD_END, PE_NUCLEUS (the sound the note
+holds, one a note), PE_MELISMA, PE_PHRASE (the first after a breath), its start in ms from the beat (onset consonants
+negative) and its length. The words side builds it from the notes when the song is read (`Word::stream`), and until the
+new synthesis lands also today's Klatt targets (`Word::segs`, Phonemes.cpp). WORDS keeps richer events of its own
+(`SungEvent`: onset, coda, the note) and `timeStream` places a line in time (the vowel exactly on the beat, the held
+vowel to the note's end less its closing consonants). Generated notes carry their source's syllable: a ratchet's
+repeats carry the vowel on, a mangle that rewrites a note keeps its syllable, an ARP's first note after its chord
+changes sings the chord's syllable and the rest carry the vowel on, a generator's notes carry the vowel on. A SUB's
+variants each carry their own words: a variant duplicated and retyped is a words-only variation, verse 1, 2 and 3 on
+the loops of one pattern.
+
+**The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
+opens from SOUND). VOICE keeps no lyric panel.
+- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
+  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
+  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
+  Text can be pasted.
+- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
+  syllable or its sounds (`note.word`).
+- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
+  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
+  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
+  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
+  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
+  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
+  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
+- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
+  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
+  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
+  tap on a note types it; EDIT has LYRIC for the selection.
+- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
+  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
+  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
+  `track.lyric` is gone.
+
+![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
+![LYRIC typing on nine notes](words/words-lyric.png)
+![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
+![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
+![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+
+**The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
+Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
+variants (the same notes, verses 1 to 3), the alto, tenor and bass singing the soprano's words, the organ's own SUB
+silent in the first verse.
+
+**Proof.** `s88words` (ctest): the dictionary (its size, words with several pronunciations, the song's own, its first
+and last entries), the NRL rules and the stress guess on words it lacks, the maximal onset on tricky words, the letters
+split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
+kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
+VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
+(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
+syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
+selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+WebAssembly build). Shots: tools/words_shots.s88 on the native app.
+
+**Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a
+word that runs over the end of a pattern; timing a note's phonemes beyond its consonants' lead (the stream has room).
+
 ## 22. The budget: eight tracks, a shared pool, a ROM and a RAM (2026-12-06, branch s88-budget)
 
 Paul agreed: the ISD-88 had no limits (up to sixteen tracks, each with 8 voices of 4 operators of 9 kinds, 183
@@ -2120,7 +2433,7 @@ percentile, then in period mode, the notes taken):
 | the rest | 24 to 37 | | 0 |
 
 Every demo fits; RIVER needed choices (22.6). A big choir runs into it audibly: four tracks of four singers in chords of
-four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a BAND build of a choral genre
+four ask 384 slots and lose about 22 notes a bar (`s88budget`); a JOURNEY or a band build of a choral genre
 (POLYCHORAL, MBUBE, CHORALE) or a supersaw genre comes near it, and the band plans for that (22.4).
 
 ### 22.3 ROM, RAM and the disk
@@ -2174,7 +2487,7 @@ songs are untouched.
 
 ![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
-![BAND: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
+![COMPOSE: the list and a journey](budget/band.png) ![LO-RES: the gauge in the LCD](budget/lores_x4.png)
 
 ### 22.6 The demo songs on eight tracks
 
@@ -2235,7 +2548,7 @@ tools/test_band.js: journeys of a track a member with program changes; tools/tes
 picked genres in order; tools/check_content.js: eight tracks at most, programs and program changes valid.
 
 **For Paul to decide**: the pool (256) is generous for the demos (most use 24 to 54); 192 would make TRANCE GATE and
-dense BAND builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
+dense band builds run into it. A steal takes a whole voice from any track (a part can be silenced at a section's start
 by a later part's attack); a 1988 machine might instead reserve voices per part. Sends and inserts of a folded track are
 not carried.
 
@@ -2337,3 +2650,245 @@ recorded pad 5. Sequenced notes and songs are untouched (s88golden unchanged).
 Songs without pad mutes read and play exactly as before (the keys are optional; `s88golden` unchanged).
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
+
+## 24. The music driver: the C64's tricks, a tick at a time (2026-12-06, branch s88-driver)
+
+Paul: *"in the software give us back some SID methods like the arp and all the other tricks SIDs did."* In the
+machine's story this is DMAOS's music driver, the part of the OS that plays an instrument the way Rob Hubbard's player,
+GoatTracker's or JCH's did on a C64: on a timer interrupt, a tick at a time, a short program per instrument that sets the
+SID's registers. Here a tick sets an ISD-88 voice's pitch, its operators' waves and pulse widths and its filter.
+
+**Where it lives.** `patch.drv` (optional; a patch without one plays exactly as before: the golden renders of every
+other preset and song are unchanged). Presets carry it, so does a kit's pad.
+
+```
+drv = { rate: 0,              // 0 50 HZ (PAL) | 1 60 HZ (NTSC) | 2 2X (100 Hz) | 3 4X (200 Hz) | 4 SYNC (ticks a sixteenth)
+        sync: 6,              // SYNC: ticks a sixteenth note (6 at 125 BPM is 50 Hz, a tracker's speed 6)
+        speed: 100,           // %: every rate scaled (DRIVER SPEED)
+        vib: { depth: 0, speed: 8, delay: 0 },   // cents each way; ticks a cycle (a triangle, a step a tick); ticks before it starts
+        porta: 0,             // cents a tick: glides move in straight lines, a tick at a time
+        hr: 0,                // hard restart: ticks before a sequenced note that the notes before let go
+        chord: 0,             // notes struck together (within 30 ms) fold into one voice, a tone every `chord` ticks
+        digi: 0,              // the 4-bit volume register: the voice through 16 levels at 7.8 kHz
+        arp | wave | pulse | filter: { ops: 1, rows: [ { t, c, m, v, f, r } ] } }   // ops: the operators WAVE and PULSE drive (bits A..D)
+```
+
+A table is up to 32 rows; a row lasts `t` ticks (1..255). `c` 0 a value row, 1 LOOP (go to row `v`), 2 END (the last
+value holds; running off the end is an END). Each table has its own place, so a 3-row arp loops under a 120-tick pulse
+sweep, the way GoatTracker's separate wave, pulse and filter tables did.
+
+| table | `m` | `v` | other |
+|---|---|---|---|
+| ARP | 0 semitones over the note, 1 a note of its own | -48..48, or 0..127 | |
+| WAVE | | the wave of the driven operators (an OSC's, a PD's shape), -1 keeps it | `f`: 1 SYNC, 2 RING, 4 TEST, 8 MUTE |
+| PULSE | 0 SET, 1 ADD a tick | 0..4095 (the SID's 12 bits), or -512..512 | |
+| FILTER | 0 SET, 1 ADD a tick | cutoff 0..127, or -32..32 | `r` resonance, -1 keeps it |
+
+**Ticks.** Tick 0 is a note's first sample; tick k is at `round(k x sr / rate)` samples after it (SYNC: the tempo's,
+added tick by tick, so a tempo change moves the next ticks). A driven voice's control blocks end on its ticks
+(renderVoice shortens a block to land on one), so a tick is sample-exact relative to the note, and the note is
+sample-exact relative to the song: the same samples at any host block size (tested). Choice: ticks count from the note,
+not from a free-running clock, so a drum's first row (the noise hit) is on the beat, never up to 20 ms late.
+
+**What a tick does**: each table moves on (a row's set part when it is entered, its ADD every tick it lasts); the
+pitch is the ARP table's (plus a folded chord's tone, plus the vibrato); a portamento steps; the FILTER table moves the
+cutoff from the patch's (a perform or lane move of CUTOFF still shifts the whole program) and sets the resonance; a
+patch with no filter and a FILTER table gets the 12 dB low-pass.
+
+**The arpeggios, and voices.** Two kinds. The fast chord arp is the ARP table: 0 4 7 LOOP at 50 Hz fakes a chord on
+one voice. It runs per voice: on a MONO track the one voice arpeggiates each note; on a POLY track every note has its
+own voice and its own table (a chord of three notes each running 0 4 7 is nine pitches). The driver's CHORD setting is
+the other way round: notes struck together fold into the first one's voice, which cycles through them (ascending)
+a tone every `chord` ticks, so a chord written in the pattern plays as a C64 chord on one voice (on POLY and MONO;
+letting a tone go takes it out of the cycle; letting the first note go ends it). The conventional, tempo-synced
+arpeggiator is the ARP mangle (section 4: UP, DOWN, UP-DOWN, RANDOM, ORDER as played, CHORD; rate, octaves, gate,
+latch), on held chords in the pattern or live: it makes notes, and each note then runs the patch's driver tables (the
+demo's bells: a sixteenth arp of held chords, each note ringing on its own tick tables).
+
+**Waves.** OSC has the SID's waves: TRIANGLE, SAW, PULSE, NOISE and the AND-ed ones, TRI&SAW (4), PULSE&SAW (5), and
+new PULSE&TRI (11) and PULSE&TRI&SAW (12), each the bitwise AND of the 12-bit digital waves (numbers 8..10 stay
+version 1's tables). They alias on purpose and run in the SIMD lanes as the reference does. The SID drum: a WAVE table
+of NOISE for two ticks, then PULSE, then TRIANGLE, with an ARP table from a high absolute note falling.
+
+**The chip tricks.** The algorithms already had ring modulation (RING: a sum multiplied, the analog way); the SID's
+are added as operator options, `op.sync` and `op.ring` (1..4: from operator A..D, 0 none). Hard sync: the operator's
+phase restarts when the source's comes round (that sample, or the last for a later operator). SID ring: its output's
+sign follows the source's square (the SID XORs the triangle's top bit; for a triangle the same). A WAVE row's SYNC and
+RING flags turn them on for its ticks from the operator's own source, or the SID's neighbour (the operator before:
+A from D). TEST holds the operator at zero, silent, and its noise reset (the SID's test bit); MUTE silences it with its
+phase running. A patch with sync or ring, or a driver, runs its voices on the reference path (bit for bit what the
+SIMD engine would give: `s88driver` checks a driven POLY song both ways).
+
+**Vibrato, portamento, hard restart.** Vibrato is a triangle stepped a tick at a time after its delay (the lead's late
+vibrato). Portamento glides wherever the patch would glide (its glide mode: ALWAYS, LEGATO, SLIDE), in a straight line at
+`porta` cents a tick, whatever the glide time. Hard restart: when a sequenced note is scheduled, an event `hr` ticks
+before it lets the track's held notes go fast (12 ms), so the next note starts from silence and always attacks, never
+running into a held note legato; a note marked slide (`g`) is left alone; live notes cannot be seen coming, so only the
+sequencer's restart.
+
+**The budget** (section 22). A driven note costs a slot more than its operators (it runs a voice at a time), and so
+does each operator with `sync` or `ring` (it reads another's phase sample by sample, off the SIMD lanes): `patchCost`
+and `M.patchCost`. The factory sounds cost 2 to 5 slots a note; FIFTY HERTZ fits the 256-slot pool.
+
+**SMART MIX** (section 17) estimates a driven patch as its tables leave it: the wave its WAVE table settles on, the
+cutoff its FILTER table sets first; notes folded by CHORD, or played by an ARP, one at a time. RING BELLS, PULSE TRI ORGAN
+and the chord sounds have measured trims in SmartMixPresets.h (by the calibration's own method, the fitted constants
+kept); FIFTY HERTZ's largest move by the leveller's rule is 1.9 dB.
+
+**Digi.** `digi`: the voice through the 4-bit volume register, 16 levels at 7.8 kHz (the DAC's bits and rate), the
+SID sample trick (the SID DRUMS' DIGI CLAP).
+
+**Modulation.** Five destinations in a DRIVER group (appended after the inserts, 176 in all): DRIVER SPEED (log, 10
+to 1000 %), VIB DEPTH, VIB SPEED, VIB DELAY, PORTAMENTO. The tables' values are not destinations; PULSE WIDTH,
+OP n PW, CUTOFF and RESONANCE routes still move the driven sound about the tables' values.
+
+**The screen.** DRIVER (no tab; SOUND's DRIVER button, lit when the sound has one): the four tables side by side,
+tracker style, each with ROW, LOOP, END and DELETE, its rows numbered in hex, a row's ticks and values as drag fields
+and its modes and waves as pickers, the WAVE row's S R T M flags as buttons; the row each table plays lit amber while a
+note sounds (the engine's status `drvRow`: the newest driven voice's rows, and its pad on a drum track); under them
+the rate, ticks a sixteenth, speed, digi, vibrato, portamento, hard restart, chord, the operators WAVE and PULSE drive,
+and the CHIP TRICKS (SYNC FROM and RING FROM per operator). DRIVER PROGRAMS starts from a program (MAJOR CHORD, MINOR
+CHORD, OCTAVES, SID SNARE, SID KICK, PWM SWEEP, FILTER SWEEP, DELAYED VIBRATO). Every edit is a command and one undo step.
+LO-RES (`lo-driver.js`, a card of MORE that stands for DRIVER under the parity of 13.7): TABLES is one table at a
+time (four tabs), its rows a tap each (the one playing lit amber), the row picked edited below (ticks and value dragged or
+typed on the number pad, the mode and the WAVE flags a tap), ROW, LOOP, END, delete and clear; a sound without a driver
+gets one or starts from a program. SETUP: the chip tricks first, then the rate, vibrato, portamento, restart, chord,
+digi and the operators WAVE and PULSE drive.
+
+![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
+
+**Factory sounds** (category SID; kit CHIP): SID CHORD MAJOR, SID CHORD MINOR, SID CHORD 7TH (chord arps over a PWM
+pulse), HUBBARD LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
+SID SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
+pulse at 3.5x), SWEEP BASS (a FILTER program: set low and resonant, open over 10 ticks, close over 80), PULSE TRI ORGAN
+(the AND-ed waves), and the SID DRUMS kit (kick, snare, a digi clap, hats, tom, blip, a ringed bell). Levelled.
+
+**The demo.** FIFTY HERTZ (`tools/c64_song.js`, written by make_songs.js), A minor at 125 BPM, six tracks: the SID
+DRUMS (GLUE), the SWEEP BASS (BASS CONTROL) in octaves, chords written as triads and folded onto one voice
+(AUTOPAN), the HUBBARD LEAD, the RING BELLS through the ARP mangle, the SID SYNC LEAD in the break. SUBs vary the hats
+and the lead's last bar; lanes: LEVEL fades in the intro and out at the end, EQ HIGH opens the chords, EQ LOW thins the
+bass in the break, CUTOFF opens the bass, DRIVER SPEED quickens the chords into the fill, VIB DEPTH deepens the lead in
+the last A. Sends: a drum room, an echo, an ensemble. Levelled with `build/s88level songs` (its trims only).
+
+**Tests.** `s88driver` (ctest): the ticks at 50 Hz, 60 Hz, 2X, 4X, SYNC (two tempos) and SPEED 150 each on its sample,
+sample by sample; the same at another host block size; an ARP LOOP's rows and pitches, an absolute row and END, a
+chord folded onto one voice; the four AND-ed waves against the AND of the digital waves; hard sync (the period of its
+source), SID ring, the WAVE row's SYNC flag, the test bit; the SID drum; PULSE and FILTER programs; vibrato's delay;
+portamento a semitone a tick; hard restart; a driven POLY song and the new waves on the SIMD engine and the reference,
+sample for sample; `drv: null` as none; FIFTY HERTZ whole into `s88_fifty_hertz.wav`. `s88dests`: the five new
+destinations each moved by a route and a lane. `s88golden`: every other preset and song unchanged. tests/ui: the
+DRIVER editor (rows, a LOOP, a value dragged, undo, the mode, a WAVE flag and wave, the chip tricks, the playing row,
+LO-RES), and the walks reach every new command.
+
+**Not done yet**: typing a value into a row; copying a table between patches; a driver on the band's instruments;
+the SID's filter as its own model (the driver drives the ISD-88's).
+
+## 25. The genre evaluation: the notes right, the sound wrong (2026-12-06, branch s88-genreeval)
+
+Paul: *"Shoegaze sounds melodically nice but the sound should be big and distorted like the genre. What else is like
+that?"* Earlier: the death-metal singer was a soprano, over an upright bass and clean guitars. None of us can listen, so
+the band's songs are measured against what each style's records sound like.
+
+- **The style.** g.family is the row's template lineage (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY METAL), so
+  targets and rules key on a style: `B.styleOf(g)` in ui/stellate.js, 39 of them (`B.STYLES`). A curated tag wins
+  (`B.setStyles({NAME: style})`, or `g.style` in the row: s88-casting's overlay), else a guess from the name
+  (`B.STYLE_NAMES`, `B.STYLE_RULES`), else from the family (`B.FAMILY_STYLES`).
+- **The targets** (tools/genre_targets.json): per style, and for 101 well-known genres on their own, a range for each of
+  15 dimensions: DRIVE (the most driven pitched track's spectral flatness and crest), LOUD (LUFS), PLR, LRA, WIDTH (side
+  over mid), LOW MONO (L/R correlation under 120 Hz), DENSITY (spectral flatness), ONSETS a beat, BRIGHT (centroid),
+  DRY/WET (direct to reverberant), TAIL (the send effects' T60), LOW END (energy under 100 Hz), and the singer's F0,
+  roughness and level. Written from how the records are made, widened for an eight-track machine; a miss is the distance
+  outside the range in the dimension's scale. Each dimension's misses map to a root cause and who fixes it.
+- **The harness:** `node tools/genre_eval_corpus.js DIR` builds every genre with BAND, seeds 7 and 11 (1032 songs);
+  `build/s88genreeval DIR [ui] [--wav NAMES --wavdir D]` SMART MIXes each with the options BUILD hands the engine, plays
+  40 s from the first section after the intro, and measures the master and every strip. The wet is exact: a second pass
+  with the master's dynamics off, the master less the sum of the strips (the limiter's lookahead, 63 samples, allowed
+  for; with the sends off the residue is under -40 dB). The tail is each slot's impulse through its own DSP (Schroeder),
+  weighted by the wet energy it carries. `node tools/genre_eval.js DIR [--before DIR0] [--html docs/genre-eval.html]`
+  scores, ranks and groups the misses; `cmake --build build --target genreeval` runs all three. Seven minutes on ten
+  cores. `--fxgrid` prints every send effect's impulse energy and T60 against its first parameter.
+- **What it found** (all 516 genres; misses of one scale unit or more): the band stood near mono (WIDTH 28 dB of side
+  under mid; 383 genres), everything was dry (DRY/WET 20 to 37 dB where a hall record sits near 6 and shoegaze near 3;
+  256), the space short (the DSP-88's ROOM is an ambience, T60 0.2 to 0.6 s, and rock, jazz and folk all sat in it; 111),
+  every style at -14 LUFS with 3 dB of limiting (278), too dark (231: EQ and casting), sparse (74), drive where none
+  belongs (65) or none where it is needed (31: shoegaze's WALL, glam and goth guitars), and the wrong singer (19: death,
+  black and doom metal sung clean by a soprano).
+- **SMART MIX's space was blind to the reverb.** It reckoned every reverb's wet alike; the DSP-88's ROOM gives back 5 dB
+  less than a HALL and a GATED room 6 dB more. `reverbEnergyDb` (SmartMix.cpp) is each type's impulse energy against
+  its size (measured with `--fxgrid`), referred so the estimate meets the measured DRR over 16 styles (it had the wet
+  4 dB high). It weighs each return's wet in the space solve (s88-smarteq's: one gain for the returns that a second run
+  leaves alone); nothing else moves (the SMART MIX corpus measured the same, so no refit).
+- **The fixes** (ui/stellate.js, functions of their own after the mix profiles): `spaceSong` (the reverb by style, its
+  size for the style's tail; a ROOM where a second of room is wanted becomes a small HALL; each role's send; send C a
+  chorus where a drive sat; the keys and lead apart), `layerSong` (the chordal chair doubled on a track of its own for
+  the double-tracked styles: metal, punk, grunge, goth, rock, shoegaze, post-rock, trance; the same part, panned apart,
+  7 cents sharp and a little late; not where it would take the busiest section over the pool), `relayer` (MORE LIKE
+  moves the source and the double follows; membersOf leaves a double out), `B.smartMixOpts` (BUILD's options for
+  SMART MIX: `B.smartProfile`'s places, EQ and dynamics with the style's loudness, how hard the limiter may work, the
+  wet against the dry and a buried shoegaze singer on top). v-band.js hands SMART MIX `B.smartMixOpts`. The master's
+  glue has one owner: the genre row (16) and the mix profile (16.1); the style sets no glue of its own.
+- **Before and after** (the same targets; before is stellate88 with s88-smarteq's EQ and dynamics, fab26d9): mean
+  distance 1.39 to 0.69. Over 516 genres: no width 367 to 97 misses, too dry 241 to 12, space too short 110 to 1, wrong
+  dynamics 297 to 99. SHOEGAZE 49 to 63, DEATH METAL 27 to 47, AMBIENT 73 to 89, TECHNO 49 to 65, GOSPEL 57 to 77,
+  POST-ROCK 55 to 58 (its guitar is clean), JAZZ 43 to 83. The scorecard:
+  docs/genre-eval.html (a table per style or per family, sortable, before or after).
+- **Left for the other branches:** no distortion where needed (shoegaze's WALL, post-rock, glam and goth guitars:
+  s88-fxchain's FUZZ and big sounds, s88-casting), the wrong singer (s88-casting's vocal styles), too dark and the low
+  end (230 genres: s88-smarteq's EQ, s88-casting's instruments), the composer's density (ONSETS and DENSITY low in
+  breakbeat, hip-hop, chill and acoustic styles: the parts themselves), and the echo's tail where a PING-PONG feeds back
+  long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
+  move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
+  no minimal techno row (TECHNO stands in for it).
+
+## 26. Text fields: one editor (2026-12-06, branch s88-text)
+
+Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
+and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
+
+Every field is one editor: `ui/os/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
+typing, what a field takes) drawn by the kit's `K.textBox`, which `K.textField` (one line) and `K.textArea` (lines,
+wrapped at the width, at a space where it can, a scroll bar when they overflow) both are. The API is the old one;
+`K.textArea(id, x, y, w, h, o)` takes the same options (`o.lineH` for its pitch). A dialog's input of more than one
+line (`input.lines`) is a text area: the LYRIC pop-up (spec 21.x), where Return is a new line and cmd-Return (or WRITE)
+writes the words.
+
+- **Mouse.** A click puts the caret at the character clicked (the fonts' own advances: the pixel fonts have no kerning,
+  so a width is its characters'); a drag selects, a shift-click extends, a double-click takes a word, a triple-click the
+  line (a field: all of it). A drag held past the edge of a field that overflows scrolls it, the selection following.
+- **Keys** (a Mac's): the arrows (shift extends); option a word (option-delete deletes one); cmd-left and cmd-right the
+  line's ends, cmd-up and cmd-down the text's; Home, End, Page Up and Down; cmd-A; delete and forward delete (cmd: to
+  the line's start or end); typing or a delete replaces the selection; Return a new line in an area (cmd-Return keeps
+  it), OK in a field; Escape cancels; Tab and shift-Tab go to the next field drawn, all of it selected.
+- **Clipboard.** Cmd-C, X, V through `K.clip`, the machine's own copy and the system's (`K.clip.sys`): a browser's
+  `navigator.clipboard` for a copy (within the key's gesture) and the textarea's paste event for cmd-V (no permission
+  asked); the plugin's `juce::SystemClipboard` (`clipboardSet`, `clipboardGet` over the bridge); the native machine's
+  SDL clipboard. A paste is cleaned: line breaks a space in a field, tabs spaces, accents composed, capitals in a
+  field of capitals, and every character the VDP-88's character ROM lacks dropped (the three fonts' codepoints,
+  `S88Text.drawable`).
+- **Undo in the field.** Cmd-Z and shift-cmd-Z undo the typing while the field is open, a word at a time (a paste, a
+  cut, a run of deletes each a step). What is kept at OK or a click away is one undo step of the song, as before.
+- **Shown.** The selection a block with its letters white; the caret blinks, steady for a moment after a key; a field
+  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with the machine's scroll bar (`K.scrollbar`).
+- **Focus.** An open field keeps every key: no command runs (the space bar is a space, a letter a letter, cmd-S
+  nothing). A click outside keeps it. The plugin's editor takes the keyboard's focus while a field is open
+  (`keyFocus`: the plugin's window made key, then the editor and the web view given the focus afresh, so JUCE makes
+  the WKWebView the first responder), as hosts keep keys for their own shortcuts.
+- **Input methods.** A browser types through a hidden textarea that has the keyboard while a field is open (its input
+  and composition events: option-E then E is é, a dead key, kana); the canvas draws the field. The native machine turns
+  on SDL's text input while a field is open (`SDL_EVENT_TEXT_INPUT` through the IO-88 as a Text event; host.js drops
+  the key events that typed it). The Mac menu bar's Edit has Undo, Redo, Cut, Copy, Paste and Select All: the field's
+  while one is open, else the keys they stand for.
+- **LO-RES.** The keyboard gains a row: the caret left and right, SELECT ALL, CUT, COPY, PASTE; its own field is the same
+  editor at Silkscreen 16 (a tap puts the caret at the letter, a drag selects). A tap on a page's field opens the
+  keyboard with the caret at the end; a long press puts it under the finger. Every key is still finger-sized (26 px).
+
+What a host cannot do: a browser asks before `navigator.clipboard.readText` (LO-RES's PASTE, the plugin aside), and
+says no outside a secure page: the paste is then the machine's own copy; cmd-V from the keyboard never asks. A DAW
+whose Edit menu takes cmd-C, X, V before the plugin's view sees them keeps those keys (not testable here: no host in
+the tests); the rest of the editing is the field's. SDL shows no inline composition (an input method's candidate
+window, then its text).
+
+Tests: `tests/ui/text.js` (the model; the LYRIC pop-up's area by mouse and keys with a stubbed clipboard; a field's
+scrolling, a drag past its edge, Tab; input-method text; LO-RES by a finger, the pop-up on LO-RES), `tests/native/text.s88`
+(ctest `s88native_text`: the LYRIC pop-up typed into through the IO-88, its clipboard, an accent as SDL's text input sends
+it, Undo from the menu bar, the words written as one undo step).

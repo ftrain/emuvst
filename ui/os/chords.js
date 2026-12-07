@@ -15,7 +15,9 @@ const IV = { MAJ: [0, 4, 7], MIN: [0, 3, 7], 7: [0, 4, 7, 10], MAJ7: [0, 4, 7, 1
 H.intervals = q => IV[q] || IV.MAJ;
 H.DEGREES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 H.ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const SCALE = s => (M.SCALES && M.SCALES[s.scale] && M.SCALES[s.scale].length >= 7 ? M.SCALES[s.scale] : [0, 2, 3, 5, 7, 8, 10]);
+// the degrees a numeral counts: the song's scale when it has seven notes, else the major scale's (as the engine reads
+// them, src/stellate88/Chords.cpp; a pentatonic or blues song's chords were read here in MINOR, there in MAJOR)
+const SCALE = s => (M.SCALES && M.SCALES[s.scale] && M.SCALES[s.scale].length === 7 ? M.SCALES[s.scale] : [0, 2, 4, 5, 7, 9, 11]);
 // the chord's root pitch class in a song
 H.rootPc = (ch, s) => {
   if (ch.root) { const i = H.ROOTS.indexOf(String(ch.root).replace('b', '').toUpperCase()); const flat = /b$/.test(ch.root) ? -1 : 0; return ((i < 0 ? 0 : i) + flat + 12) % 12; }

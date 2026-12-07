@@ -103,6 +103,70 @@ void morphAt(const Op::Morph& M, const WaveSet& ws, double t, double bpm, float*
 }
 } // namespace
 
+// ====================================================================== the music driver (section 24)
+// One tick of a voice's driver: each table moves on (a row lasts its t ticks; LOOP goes to a row, END and the table's end
+// hold), the per-tick rows add, the vibrato and the portamento step, a folded chord moves to its next tone
+static void driverTick(Engine::Voice& v, const Patch& P) {
+    DrvState& d = v.drv;
+    const Driver& D = P.drv;
+    for (int k = 0; k < numDrvTables; ++k) {
+        const DrvTable& T = D.tab[size_t(k)];
+        DrvTabState& s = d.ts[k];
+        if (T.n == 0 || s.done) continue;
+        if (s.left <= 0) { // the next row: through LOOPs, to a row or the END
+            int r = s.next;
+            bool found = false;
+            for (int g = 0; g <= drvRows && r >= 0 && r < T.n; ++g) {
+                const DrvRow& w = T.rows[size_t(r)];
+                if (w.c == DC_LOOP) { r = w.v; continue; }
+                found = w.c == DC_ROW;
+                break;
+            }
+            if (!found) { s.done = true; continue; }
+            s.cur = r;
+            s.next = r + 1;
+            s.left = T.rows[size_t(r)].t;
+            const DrvRow& w = T.rows[size_t(r)];
+            switch (k) {
+            case DT_ARP: d.arpRow = float(w.v); d.arpAbs = w.m == 1; break;
+            case DT_WAVE: d.wave = w.v; d.flags = w.f; break;
+            case DT_PULSE: if (w.m == 0) d.pw = float(std::clamp(int(w.v), 0, 4095)); break;
+            default:
+                if (w.m == 0) { d.cut = float(w.v) - d.cut0; d.cutOn = true; }
+                if (w.r >= 0) d.res = w.r;
+                break;
+            }
+        }
+        const DrvRow& w = T.rows[size_t(s.cur)];
+        if (w.m == 1 && k == DT_PULSE) { // a sweep: from the operators' own width if nothing set one
+            if (d.pw < 0) { int q = 0; while (q < 3 && !((T.ops >> q) & 1)) ++q; d.pw = P.ops[size_t(q)].pw * 40.95f; }
+            d.pw = clampf(d.pw + float(w.v), 0, 4095);
+        }
+        if (w.m == 1 && k == DT_FILTER) { d.cut = clampf(d.cut + float(w.v), -d.cut0 - 64, 191 - d.cut0); d.cutOn = true; }
+        --s.left;
+    }
+    // ARP rows and a folded chord: semitones over the note
+    if (d.arpAbs) d.arp = d.arpRow; // (an absolute note: voiceControl takes the note's pitch off)
+    else {
+        d.arp = d.ts[DT_ARP].cur >= 0 ? d.arpRow : 0.f;
+        if (D.chord > 0 && d.nchord > 1) d.arp += float(d.chord[(d.tick / D.chord) % d.nchord] - v.note);
+    }
+    // the vibrato: a triangle, a step a tick, after its delay
+    d.vib = 0;
+    if (D.vibDepth > 0 && float(d.tick) >= D.vibDelay) {
+        const int sp = std::max(2, int(std::lround(D.vibSpeed)));
+        const int ph = (d.tick - int(D.vibDelay)) % sp;
+        const float x = float(ph) / float(sp);
+        d.vib = D.vibDepth / 100 * (x < 0.25f ? 4 * x : x < 0.75f ? 2 - 4 * x : 4 * x - 4);
+    }
+    // the portamento: a straight line to the note, porta cents a tick
+    if (D.porta > 0 && v.pitch != v.pitchTarget) {
+        const double step = D.porta / 100.0, gap = v.pitchTarget - v.pitch;
+        v.pitch = std::fabs(gap) <= step ? v.pitchTarget : v.pitch + (gap > 0 ? step : -step);
+    }
+    ++d.tick;
+}
+
 // ====================================================================== notes
 // a voice with new destinations starts on its own copy of the patch, moved by what is known as the note starts (its
 // velocity and key, the mod wheel, a lane, the global LFO): what a note reads once (glide, accent, the singer's
@@ -131,6 +195,35 @@ const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
     return *v.mp;
 }
 
+// The syllable a note sings (noteOn put it in the track's runtime): its own, or a choir part's from the track whose words
+// it sings, or a live note's (the pattern's next in turn). Null: the vowel before, carried on.
+static const Word* sungWord(const Song& S, Engine::TrackRt& rt, int t) {
+    const Track& tr = S.tracks[size_t(t)];
+    if (rt.nextU == -2) {
+        const Pattern& P = tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))];
+        const std::vector<int16_t>& L = P.sings ? P.sung : tr.lyricSung;
+        if (L.empty()) return nullptr;
+        const int k = ((rt.word % int(L.size())) + int(L.size())) % int(L.size());
+        rt.word = (k + 1) % int(L.size());
+        const int16_t u = L[size_t(k)];
+        return u >= 0 && u < int(tr.words.size()) ? &tr.words[size_t(u)] : nullptr;
+    }
+    const Track& wt = S.tracks[size_t(std::clamp(int(rt.nextUt), 0, numTracks - 1))];
+    return rt.nextU >= 0 && rt.nextU < int(wt.words.size()) ? &wt.words[size_t(rt.nextU)] : nullptr;
+}
+
+// a note's own lead (ms before the beat, NoteEv::lead): its leading consonants stretched or squeezed to take that long,
+// so the vowel still lands on the beat (the sequencer starts it that early)
+static void leadInto(Engine::Voice& v, int lead, float rate) {
+    if (lead < 0) return;
+    int n = 0;
+    float ms = 0;
+    while (n < v.nsegs && v.segs[n].kind != 'V' && v.segs[n].kind != 'G') ms += v.segs[n++].dur;
+    if (n == 0 || ms <= 0) return;
+    const float k = std::clamp(float(lead) * std::max(25.f, rate) / 100.f / ms, 0.25f, 4.f);
+    for (int j = 0; j < n; ++j) v.segs[j].dur *= k;
+}
+
 void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum, bool sayAll, int flags, double glideFrom) {
     Voice& v = voices[size_t(t * numVoices + vi)];
     const Track& tr = cur->song.tracks[size_t(t)];
@@ -151,8 +244,15 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.nstack = 1;
     v.stack[0] = note;
     v.pitchTarget = note;
-    v.glideMs = P.glide > 0 ? P.glide : (flags & NOTE_SLIDE) ? 60.f : 0.f; // a slide without a glide time slides as a 303 does
+    v.glideMs = glideTime(P, flags); // a slide without a glide time slides as a 303 does
     v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : double(note);
+    v.drv = DrvState(); // ---- the music driver (section 24): its tables from the top, tick 0 on this sample
+    if (P.drv.on) {
+        v.drv.on = true;
+        v.drv.chord[0] = note;
+        v.drv.nchord = 1;
+        v.drv.cut0 = P.cut;
+    }
     if (v.pitch != double(note)) ++rt.glides;
     if (!drum) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
     v.accent = (flags & NOTE_ACCENT) != 0;
@@ -275,17 +375,20 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         if (sayAll) {
             for (const auto& g : tr.allSegs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
             word = tr.words.empty() ? "ah" : tr.words[0].word.c_str();
-        } else if (!tr.words.empty()) {
-            const Word& wd = tr.words[size_t(rt.word % int(tr.words.size()))];
-            for (const auto& g : wd.segs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
-            word = wd.word.c_str();
-            rt.word = (rt.word + 1) % int(tr.words.size());
+        } else {
+            const Word* wd = sungWord(cur->song, rt, t);
+            if (wd != nullptr && !wd->segs.empty()) {
+                for (const auto& g : wd->segs) if (v.nsegs < maxSegs) v.segs[v.nsegs++] = g;
+                word = wd->word.c_str();
+                if (wd->kind == 0) leadInto(v, rt.nextLead, P.speech.rate);
+            } else if (rt.haveVowel) { v.segs[v.nsegs++] = rt.lastVowel; word = "-"; } // the vowel before, on a new voice
         }
-        if (v.nsegs == 0) { phoneme("AH", v.segs[0]); v.nsegs = 1; }
+        if (v.nsegs == 0) { phoneme("AA", v.segs[0]); v.nsegs = 1; } // (nothing to sing: ah)
         v.hold = -1;
         if (!sayAll) {
             for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'V') v.hold = j;
             if (v.hold < 0) for (int j = 0; j < v.nsegs; ++j) if (v.segs[j].kind == 'G' || v.segs[j].kind == 'S' || v.segs[j].kind == 'N') v.hold = j;
+            if (v.hold >= 0 && v.segs[v.hold].kind == 'V') { rt.lastVowel = v.segs[v.hold]; rt.haveVowel = true; }
         }
         v.released = sayAll;
         v.spDone = false;
@@ -309,6 +412,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.spOn = true;
         std::snprintf(st.speechWord, sizeof st.speechWord, "%s", word);
         st.speechT = t;
+        ++st.speechN; ++st.speechNt[t]; std::snprintf(st.speechWordT[t], sizeof st.speechWordT[t], "%s", word);
     }
 }
 
@@ -328,7 +432,7 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     TrackRt& rt = trk[size_t(v.t)];
     v.note = note;
     v.pitchTarget = note;
-    v.glideMs = P.glide > 0 ? P.glide : (flags & NOTE_SLIDE) ? 60.f : 0.f;
+    v.glideMs = glideTime(P, flags);
     if (!glide || v.glideMs <= 0) v.pitch = note;
     else if (v.pitch != double(note)) ++rt.glides;
     v.vel = float(vel) / 127.f;
@@ -349,17 +453,28 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
     if (v.mst == 3) v.mst = 2;
     v.graceAt = 0;
     if (v.spOn) { // the next word, sung straight on from this one (legato: one breath, the tract gliding)
-        const Track& tr = cur->song.tracks[size_t(v.t)];
-        if (!tr.words.empty()) {
-            const Word& wd = tr.words[size_t(rt.word % int(tr.words.size()))];
+        {
+            const Word* wd = sungWord(cur->song, rt, v.t);
+            const bool melisma = wd == nullptr || wd->kind == 1;
             // the last word's closing consonants, not sung yet, go on the front of this one ("lis-ten-to": the N
-            // carried into "to"), so the vowel sustains to the join and the consonants make the join
+            // carried into "to"), so the vowel sustains to the join and the consonants make the join; on a melisma
+            // they go after the vowel carried on (they close its last note)
             Seg carried[16];
             int nc = 0;
             if (!v.spDone && v.hold >= 0 && v.choir.segIndex() <= v.hold)
-                for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j) if (v.segs[j].kind != 'P') carried[nc++] = v.segs[j];
-            wordInto(v, carried, nc, &wd);
-            rt.word = (rt.word + 1) % int(tr.words.size());
+                for (int j = v.hold + 1; j < v.nsegs && nc < 16; ++j)
+                    if (v.segs[j].kind != 'P' && !(melisma && (v.segs[j].kind == 'V' || v.segs[j].kind == 'G'))) carried[nc++] = v.segs[j];
+            if (melisma) {
+                const Seg held = v.hold >= 0 && v.hold < v.nsegs ? v.segs[v.hold] : rt.lastVowel;
+                v.nsegs = 0;
+                v.segs[v.nsegs++] = held;
+                if (wd != nullptr) for (const auto& g : wd->segs) if (g.kind != 'V' && g.kind != 'G' && v.nsegs < eng::maxSegs) v.segs[v.nsegs++] = g;
+                for (int j = 0; j < nc && v.nsegs < eng::maxSegs; ++j) v.segs[v.nsegs++] = carried[j];
+                v.hold = 0;
+            } else {
+                wordInto(v, carried, nc, wd);
+                if (v.hold >= 0 && v.segs[v.hold].kind == 'V') { rt.lastVowel = v.segs[v.hold]; rt.haveVowel = true; }
+            }
             v.spDone = false;
             int vo = 0;
             while (vo < numOps && P.ops[size_t(vo)].type != OP_VOICE) ++vo;
@@ -372,8 +487,9 @@ void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bo
                 cs.glide = P.speech.glide; cs.cons = o.cons; cs.breath = o.breath; cs.seed = rnd();
                 v.choir.start(v.segs, v.nsegs, v.hold, false, cs, sr);
             }
-            std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd.word.c_str());
+            std::snprintf(st.speechWord, sizeof st.speechWord, "%s", wd != nullptr ? wd->word.c_str() : "-");
             st.speechT = v.t;
+            ++st.speechN; ++st.speechNt[v.t]; std::snprintf(st.speechWordT[v.t], sizeof st.speechWordT[v.t], "%s", wd != nullptr ? wd->word.c_str() : "-");
         }
     }
 }
@@ -400,8 +516,9 @@ float Engine::renderVoice(Voice& v, int i0, int i1) {
     if (v.graceAt > 0 && sampleClock + uint64_t(i0) >= v.graceAt) release(v, false);
     float peak = 0;
     VoiceBlock& b = blockScratch();
-    for (int i = i0; i < i1; i += CTL) {
+    for (int i = i0; i < i1; i += b.n) {
         b.n = std::min(CTL, i1 - i);
+        if (v.drv.on) { const int64_t u = v.drv.nextS - v.drv.pos; if (u > 0 && u < b.n) b.n = int(u); } // (a driver's tick starts a block)
         if (!voiceControl(v, i, b)) break;
         peak = std::max(peak, voiceSamples(v, b, i));
     }
@@ -425,6 +542,17 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const Patch& P = patchOf(v);
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
     const Bank& bank = cur->bank;
+    // ---- the music driver (section 24): the ticks due at this block's first sample (renderVoice ends blocks on them)
+    DrvState& dv = v.drv;
+    const bool dOn = dv.on && P.drv.on;
+    if (dOn) {
+        for (int guard = 0; guard < 64 && dv.pos >= dv.nextS; ++guard) {
+            driverTick(v, P);
+            dv.next += sr / P.drv.tickHz(bpm);
+            dv.nextS = std::max(dv.pos + 1, int64_t(std::llround(dv.next)));
+        }
+        dv.pos += n;
+    }
     const int lane = rt.laneNow;
     const float* lanes = rt.lane;
     const bool drums = tr.mode == MODE_DRUMS;
@@ -548,13 +676,14 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     if (lanes[LD_VOWEL] >= 0) vowel += (lanes[LD_VOWEL] - 64) / 64;
     const float age = clampf((lanes[LD_AGE] >= 0 ? lanes[LD_AGE] : P.age - lagAge) + mAge + ageMod, 0, 127) / 127;
     // glide: an exponential approach in pitch with a fixed time, whatever the interval (the 303's slide)
-    if (v.pitch != v.pitchTarget) {
+    if (v.pitch != v.pitchTarget && !(dOn && P.drv.porta > 0)) { // (a driver's portamento moves it a tick at a time)
         if (v.glideMs > 0) {
             const double g = 1 - std::exp(-n / (v.glideMs / 1000.0 / 3 * sr));
             v.pitch += (v.pitchTarget - v.pitch) * g;
             if (std::fabs(v.pitch - v.pitchTarget) < 1e-3) v.pitch = v.pitchTarget;
         } else v.pitch = v.pitchTarget;
     }
+    if (dOn) pitch += (dv.arpAbs ? double(dv.arp) - v.pitch : double(dv.arp)) + double(dv.vib); // the ARP table, the chord, the vibrato
     const double pmul = std::pow(2.0, pitch / 12);
     const double noteHzNow = 440.0 * v.mNote.pow2((v.pitch - 69) / 12); // noteHz
     const double baseHz = noteHzNow * pmul;
@@ -577,6 +706,11 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             resBase = std::max(0.f, mr) + cardRes;
             fenvBase = me + lagEnv;      // (fenv takes the lag off below)
         }
+    }
+    if (dOn) { // the FILTER table: the cutoff moved from the patch's, the resonance set; a patch without a filter gets the 12 dB one
+        if (dv.cutOn) cutBase += dv.cut;
+        if (dv.res >= 0) resBase += dv.res - P.res;
+        if (filt == 0 && P.drv.tab[DT_FILTER].n > 0) filt = 1;
     }
     if (filt) {
         const float fenv = fenvBase - lagEnv + (v.accent ? v.accAmt * 45 : 0.f);
@@ -663,6 +797,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     b.law = bits > 0 ? P.law : 0;
     const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
     b.dacInc = dacInc;
+    if (dOn && P.drv.digi) { b.bits = 8; b.dacInc = 7812.5 / sr; } // the 4-bit volume register: 16 levels at 7.8 kHz
     const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
     b.crush = crush;
     // per-block operator constants
@@ -685,6 +820,22 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         nus[k] = nu;
         wp[k] = clampf(o.bend + bend, 0, 127);
         pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
+        // the wave it plays, and the chip tricks: its own, or the driver's WAVE and PULSE tables on the operators they drive
+        int wv = o.wave;
+        b.syncSrc[k] = o.sync - 1;
+        b.ringSrc[k] = o.ring - 1;
+        if (dOn) {
+            if ((P.drv.tab[DT_WAVE].ops >> k) & 1) {
+                if (dv.wave >= 0) wv = o.type == OP_OSC ? oscWave(dv.wave) : o.type == OP_PD ? std::min(int(dv.wave), PD_COUNT - 1) : wv;
+                if ((dv.flags & DRV_SYNC) && b.syncSrc[k] < 0) b.syncSrc[k] = (k + 3) % 4; // (the SID's: from the operator before)
+                if ((dv.flags & DRV_RING) && b.ringSrc[k] < 0) b.ringSrc[k] = (k + 3) % 4;
+                b.test[k] = (dv.flags & DRV_TEST) != 0;
+                if (dv.flags & DRV_MUTE) opLv[k] = 0;
+            }
+            if (dv.pw >= 0 && ((P.drv.tab[DT_PULSE].ops >> k) & 1)) pwv[k] = clampf(dv.pw / 40.95f + pw, 2, 98) / 100;
+        }
+        b.wave[k] = wv;
+        if (b.syncSrc[k] >= 0 || b.ringSrc[k] >= 0 || b.test[k]) b.tricks = true;
         fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
         if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
         double maxInc = 0;
@@ -699,12 +850,12 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         }
         switch (o.type) {
         case OP_OSC: // NOISE: pos darkens it
-            nk[k] = o.wave == W_NOISE ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
+            nk[k] = wv == W_NOISE ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
             break;
         case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
             float a = clampf((o.pos + tpos) / 127, 0, 1);
             if (opHz[k] > 1200) a *= float(1200 / opHz[k]);
-            pdAmt[k] = isd::pdLimit(o.wave, a, opHz[k] / sr); // rev B: no edge steeper than two samples
+            pdAmt[k] = isd::pdLimit(wv, a, opHz[k] / sr); // rev B: no edge steeper than two samples
             break;
         }
         case OP_TABLE: {
@@ -820,6 +971,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     if (filt) v.flt.set(filt, blk.fc, blk.rr, sr, blk.grit, blk.ramp);
     if (crush) v.crushLp.set(sr / (2.0 * (crush + 1)), sr); // the crush's anti-alias filter, at its Nyquist
     float peak = 0;
+    const bool tricks = blk.tricks;
+    bool wrapped[4] = {}; // the chip tricks: which operators' phase came round (this sample, or the last for a later one)
     for (int j = 0; j < n; ++j) {
         float L = 0, R = 0;
         float choirOut = 0;
@@ -827,7 +980,23 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
         for (int k = 0; k < 4; ++k) {
             const Op& o = P.ops[size_t(k)];
             OpState& s = v.ops[k];
+            wrapped[k] = false;
             if (o.type == OP_OFF || (opLv[k] == 0 && s.done)) { outv[k] = 0; continue; }
+            const int wv = blk.wave[k];
+            float rsign = 1;
+            if (tricks) { // (section 24) the test bit holds it at zero; hard sync restarts it; SID ring flips its sign
+                if (blk.test[k]) {
+                    for (int u = 0; u < 8; ++u) s.ph[u] = s.prev[u] = 0;
+                    s.lfsr = 0x7FFFF;
+                    s.nph = 0;
+                    s.o2 = s.o1;
+                    s.o1 = 0;
+                    outv[k] = 0;
+                    continue;
+                }
+                if (blk.syncSrc[k] >= 0 && wrapped[blk.syncSrc[k]]) for (int u = 0; u < 8; ++u) s.ph[u] = 0;
+                if (blk.ringSrc[k] >= 0) rsign = v.ops[blk.ringSrc[k]].ph[0] < 0.5 ? 1.f : -1.f;
+            }
             float pm = 0;
             for (int m = 0; m < A.numMods[k]; ++m) pm += outv[A.mods[k][m]];
             pm *= fm;
@@ -886,8 +1055,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
                         s.sp[u] = p + rate * (1 + pm * 0.04);
                     }
-                } else if (o.type == OP_OSC && (o.wave == W_NOISE || o.wave == W_METAL)) {
-                    const bool white = o.wave == W_NOISE;
+                } else if (o.type == OP_OSC && (wv == W_NOISE || wv == W_METAL)) {
+                    const bool white = wv == W_NOISE;
                     s.nph += inc[k][u] * 8;
                     while (s.nph >= 1) {
                         s.nph -= 1;
@@ -899,7 +1068,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     if (white && nk[k] < 0.999f) { s.nlp += (w - s.nlp) * nk[k]; w = s.nlp * (1 + (1 - nk[k]) * 2); }
                 } else {
                     double ph = s.ph[u] += inc[k][u];
-                    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; }
+                    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; if (u == 0) wrapped[k] = true; }
                     const double fbv = fbk;
                     if (o.type == OP_FM && o.fb != 0) {
                         // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a
@@ -931,7 +1100,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     if (wp[k] > 0 && o.type != OP_FM) { const double b = (128 - wp[k]) / 256; p = p < b ? p * 0.5 / b : 0.5 + (p - b) * 0.5 / (1 - b); }
                     switch (o.type) {
                     case OP_FM: w = fsin(p); s.fy2[u] = s.fy1[u]; s.fy1[u] = w; break;
-                    case OP_PD: w = pdWave(o.wave, p, pdAmt[k]); break;
+                    case OP_PD: w = pdWave(wv, p, pdAmt[k]); break;
                     case OP_TABLE: { // trilinear: the frames around the point, each band-limited
                         const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
                         const Corners& c = tc[k];
@@ -943,7 +1112,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         break;
                     }
                     default:
-                        switch (o.wave) {
+                        switch (wv) {
                         case W_SINE: w = fsin(p); break;
                         case W_TRIANGLE: w = float(p < 0.5 ? 4 * p - 1 : 3 - 4 * p); break;
                         case W_SAW: w = float(2 * p - 1) - 2 * blep4(p, dtp); break;
@@ -955,12 +1124,15 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         }
                         case W_TRISAW: { const int a = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
                         case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
+                        case W_PULSETRI: { const int a = p < pwv[k] ? 4095 : 0, b = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095); w = float(a & b) / 2047.5f - 1; break; }
+                        case W_PTS: { const int a = p < pwv[k] ? 4095 : 0, b = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), c = int(p * 4095); w = float(a & b & c) / 2047.5f - 1; break; }
                         default: break;
                         }
                     }
                     } // the waveforms (not an FM operator with feedback)
                 }
                 if (ring) w *= ringIn;
+                if (tricks) w *= rsign;
                 mono += w;
                 if (nu > 1) {
                     const float pp = clampf(opPan[k] + (2.f * float(u) / float(nu - 1) - 1) * P.width / 100, -1, 1);
@@ -969,6 +1141,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                 }
             }
             if (ring && (o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM)) mono *= ringIn;
+            if (tricks && (o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM)) mono *= rsign;
             const float lv2 = opLv[k], outm = mono / float(nu) * lv2;
             s.o2 = s.o1;
             s.o1 = mono / float(nu);

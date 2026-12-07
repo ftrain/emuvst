@@ -32,7 +32,7 @@ async function boot() {
     const sign = document.createElement('button');
     sign.textContent = '\u25B6 CLICK TO START THE STELLATE 88';
     sign.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;padding:14px 22px;font:700 16px/1 system-ui,sans-serif;letter-spacing:.05em;color:#111;background:#ffd23c;border:0;border-radius:6px;box-shadow:0 4px 18px #0008;cursor:pointer';
-    document.body.appendChild(sign);
+    sign.id = 's88-start'; document.body.appendChild(sign); // (hidden while the boot screen is up: its START press wakes the sound)
     const wake = () => {
       start();
       sign.remove();
@@ -153,6 +153,11 @@ const platform = {
     deletePreset: (kind, name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
     exportFile(name, b64, mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
     importFile: exts => pickFile(exts),
+    // the clipboard and the keyboard (the screen uses navigator.clipboard and its own textarea in a browser: these
+    // answer the same calls the plugin's do)
+    clipboardSet: s => navigator.clipboard ? navigator.clipboard.writeText(String(s)).then(() => true, () => false) : false,
+    clipboardGet: () => navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(() => null) : null,
+    keyFocus: () => true,
 };
 // </platform>
 

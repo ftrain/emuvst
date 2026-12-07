@@ -469,7 +469,9 @@ int main() {
                         e += double(Lb[i]) * Lb[i] + double(Rb[i]) * Rb[i] + double(La[i]) * La[i] + double(Ra[i]) * Ra[i];
                         bal += (std::fabs(La[i]) - std::fabs(Ra[i])) - (std::fabs(Lb[i]) - std::fabs(Rb[i]));
                     }
-                    const bool moved = std::string(p.k) == "pan" ? std::fabs(bal) > 1e-3 * double(La.size()) * std::sqrt(e0 / double(L0.size())) : std::sqrt(d / std::max(1e-20, e)) > 0.03;
+                    // (pan: the balance against the track's own level, not the mix's: a quiet sub bass in a wet mix (an echo feeding a
+                    // hall, 3.1) moves its balance as much as ever, under a threshold set by the reverbs)
+                    const bool moved = std::string(p.k) == "pan" ? std::fabs(bal) > 1e-3 * double(La.size()) * std::sqrt(std::min(e0 / double(L0.size()), 2 * trackEnergy / double(L0.size()))) : std::sqrt(d / std::max(1e-20, e)) > 0.03;
                     auto& tl = tally[p.k];
                     tl.second++;
                     if (moved) tl.first++;

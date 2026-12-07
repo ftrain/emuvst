@@ -40,6 +40,16 @@
   "tracks": 5
  },
  {
+  "file": "hymn.json",
+  "name": "HYMN",
+  "kind": "showcase",
+  "about": "Words on the notes: one tune, three verses (a SUB of three variants on the soprano), the alto, tenor and bass singing the soprano's words, the organ in from the second verse.",
+  "bpm": 72,
+  "bars": 24,
+  "length": "1:20",
+  "tracks": 5
+ },
+ {
   "file": "euclid.json",
   "name": "EUCLID",
   "kind": "showcase",
@@ -98,6 +108,16 @@
   "bars": 24,
   "length": "1:16",
   "tracks": 4
+ },
+ {
+  "file": "fifty-hertz.json",
+  "name": "FIFTY HERTZ",
+  "kind": "showcase",
+  "about": "A C64 tune on the music driver: chords on one voice at 50 Hz, SID drums, a PWM lead with slides and late vibrato.",
+  "bpm": 125,
+  "bars": 36,
+  "length": "1:09",
+  "tracks": 6
  },
  {
   "file": "init.json",
