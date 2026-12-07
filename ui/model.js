@@ -198,6 +198,9 @@ M.DESTS = (() => {
   for (let k = 1; k <= 4; ++k) V('LFO ' + k + ' GLIDE', 'LFOS', 'lin', 0, 100, 0, 0, 'LFO' + k + 'G');
   // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones (appended: the indexes before hold)
   for (let k = 0; k < 4; ++k) row('OP ' + 'ABCD'[k] + ' COARSE', 'OP ' + 'ABCD'[k], 'voice', 'lin', -48, 48, 0, 1, 'SAMPLE');
+  // the DSP-88 chain's feeds (section 3.1) and the strip's width (appended, as the engine's: the indexes above hold)
+  for (const k of 'ABC') T('FEED ' + k, 0, 100);
+  T('TRACK WIDTH', 0, 200);
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -241,13 +244,38 @@ M.laneValue = (lane, local, pass, len) => {
   if (lane.play === 'PINGPONG' && (pass & 1)) local = n - 1 - local;
   const v = lane.vals[local]; return v == null ? -1 : v;
 };
-M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'];
+M.FX_TYPES = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE'];
 M.FX_PARAMS = {
   OFF: ['', '', '', ''], HALL: ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], PLATE: ['DECAY', 'DAMPING', 'PRE-DELAY', 'WIDTH'], ROOM: ['SIZE', 'DAMPING', 'EARLY', 'WIDTH'],
   GATED: ['GATE TIME', 'DENSITY', 'DAMPING', 'WIDTH'], ECHO: ['TIME', 'FEEDBACK', 'TONE', 'WOW'], 'PING-PONG': ['TIME', 'FEEDBACK', 'TONE', 'SPREAD'],
   ENSEMBLE: ['RATE', 'DEPTH', 'WIDTH', 'TONE'], FLANGER: ['RATE', 'DEPTH', 'FEEDBACK', 'MANUAL'], PHASER: ['RATE', 'DEPTH', 'FEEDBACK', 'STAGES'],
   CRUSHER: ['BITS', 'RATE', 'DRIVE', 'TONE'], DRIVE: ['GAIN', 'TONE', 'BITE', 'LEVEL'],
-  'TAPE ECHO': ['TIME', 'FEEDBACK', 'TONE', 'WOW'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'],
+  'TAPE ECHO': ['TIME', 'FEEDBACK', 'TONE', 'WOW'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'], REVERSE: ['TIME', 'DENSITY', 'DAMPING', 'WIDTH'],
+};
+// The DSP-88's chain (docs/STELLATE88.md 3.1): song.fxOrder, the three slots in order (a permutation of 0, 1, 2; missing:
+// A B C), each slot's output into the next slot that is on by its `feed` (0..100; missing: 0, as an older song sounds).
+// The reverbs go last unless the order was set by hand (song.fxPin): a new song, the composer's builds, a slot's type
+// or preset changed on the screen. A track's send still enters at its own slot.
+M.REVERB_FX = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE'];
+M.isReverbFx = type => M.REVERB_FX.includes(type);
+M.fxOrderOf = song => { const o = song && song.fxOrder; return Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k)) ? o.slice() : [0, 1, 2]; };
+M.fxReverbLast = fx => [0, 1, 2].filter(k => !M.isReverbFx((fx[k] || {}).type)).concat([0, 1, 2].filter(k => M.isReverbFx((fx[k] || {}).type)));
+// in place: the reverbs last, unless pinned; returns the song
+M.fxChain = song => { if (song && Array.isArray(song.fx) && !song.fxPin) song.fxOrder = M.fxReverbLast(song.fx); return song; };
+// the slot a slot feeds (the next on in the chain), or -1
+M.fxNext = (song, k) => { const o = M.fxOrderOf(song), i = o.indexOf(k); for (let j = i + 1; j < 3; ++j) if (((song.fx || [])[o[j]] || {}).type && song.fx[o[j]].type !== 'OFF') return o[j]; return -1; };
+// The DSP-88's budget (22.8): cycles a sample of its capacity, as the engine prices them (Model.cpp FX_COST, INS_COST)
+M.DSP_CAPACITY = 1536;
+M.FX_COST = { OFF: 0, HALL: 196, PLATE: 196, ROOM: 248, GATED: 208, ECHO: 56, 'PING-PONG': 68, ENSEMBLE: 192, FLANGER: 36, PHASER: 164, CRUSHER: 20, DRIVE: 24, 'TAPE ECHO': 128, SHIMMER: 348, REVERSE: 312 };
+M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CRUSHER: 32, AUTOPAN: 40, COMPRESSOR: 44, TRANSIENT: 40, FUZZ: 104, DOUBLER: 72 };
+// {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
+M.dspLoad = song => {
+  let load = 0, bypassed = 0;
+  (song.fx || []).slice(0, 3).forEach(f => { load += M.FX_COST[(f || {}).type] || 0; });
+  const fits = (song.tracks || []).slice(0, M.MAX_TRACKS || 8).map(t => (t.inserts || []).slice(0, 3).map(x => {
+    const on = x && x.on !== 0 && x.type && x.type !== 'OFF', c = on ? M.INS_COST[x.type] || 0 : 0, ok = load + c <= M.DSP_CAPACITY;
+    if (on && !ok) ++bypassed; if (ok) load += c; return ok; }));
+  return { load, bypassed, fits };
 };
 // What sync means for a slot: 'ECHO' (div indexes ECHO_SYNC; synced by default), 'RATE' (div indexes RATE_SYNC), or none
 M.FX_SYNC = { ECHO: 'ECHO', 'PING-PONG': 'ECHO', 'TAPE ECHO': 'ECHO', ENSEMBLE: 'RATE', FLANGER: 'RATE', PHASER: 'RATE' };
@@ -283,6 +311,15 @@ M.INSERT_TYPES = [
   { name: 'TRANSIENT', help: 'SHAPES THE HITS: MORE OR LESS ATTACK, MORE OR LESS SUSTAIN', params: [
     { id: 'attack', label: 'ATTACK', min: 0, max: 100, def: 70 }, { id: 'sustain', label: 'SUSTAIN', min: 0, max: 100, def: 50 },
     { id: 'speed', label: 'SPEED', min: 0, max: 100, def: 50 }, { id: 'output', label: 'OUTPUT', min: 0, max: 100, def: 50 }] },
+  // (src/stellate88/Insert.cpp: a Big Muff's two clipping stages and its tone stack; SUSTAIN each stage x2..60, TONE from
+  // its low path to its high, the scoop between, MIDS fills the scoop)
+  { name: 'FUZZ', help: 'A WALL OF FUZZ: TWO CLIPPING STAGES AND A TONE STACK', params: [
+    { id: 'sustain', label: 'SUSTAIN', min: 0, max: 100, def: 70 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 50 },
+    { id: 'mids', label: 'MIDS', min: 0, max: 100, def: 30 }, { id: 'level', label: 'LEVEL', min: 0, max: 100, def: 60 }] },
+  // (TIME 10..45 ms; DEPTH the second take's wander, up to about 15 cents; SPREAD the original one way, the double the other)
+  { name: 'DOUBLER', help: 'DOUBLE-TRACKS THE PART: A SECOND TAKE, A LITTLE LATE AND OUT OF TUNE, ON THE OTHER SIDE', params: [
+    { id: 'time', label: 'TIME', min: 0, max: 100, def: 40 }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 50 },
+    { id: 'spread', label: 'SPREAD', min: 0, max: 100, def: 80 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 60 }] },
 ];
 M.MAX_INSERTS = 3;
 M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];
@@ -782,7 +819,9 @@ M.initSong = (n = 8) => Object.assign(M.SONG_DEFAULTS(), { name: 'NEW SONG', id:
   tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)),
   scenes: [{ id: 's1', name: 'A', color: 'GREEN', pats: Array(n).fill(0), prog: 'p1' }], sections: [{ scene: 's1', bars: 4 }],
   progs: [{ id: 'p1', name: 'CHORDS', chords: [{ deg: 'i', q: 'MIN', beats: 16 }], home: { deg: 'i', q: 'MIN', beats: 16 } }],
-  fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0 }] });
+  // the chain: the echo feeds the hall, the hall last (3.1); the DSP-88 rev C's SHIMMER and ENSEMBLE
+  fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0, feed: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3, feed: 35 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0, feed: 0 }],
+  fxOrder: [1, 2, 0], fxPin: 0, machine: { dsp: 'C' } }); // (M.fxReverbLast of these slots)
 // Version 1 songs (no v) to version 2, in place: LEGATO tracks, echo divisions, a free echo synced, and the new fields
 M.migrateSong = song => {
   if (!song || !song.tracks) return song;

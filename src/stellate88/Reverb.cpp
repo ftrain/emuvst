@@ -38,6 +38,8 @@ void Reverb::prepare(double rate) {
     for (auto& d : lap) d.init(size_t(sr * 0.03));
     for (auto& d : er) d.init(size_t(sr * 0.08));
     shim.init(size_t(sr * 0.2));
+    shimR.init(size_t(sr * 0.2));
+    shimLp.lowpass(7000, 0.7, sr);
     for (int k = 0; k < N; ++k) {
         rotC[k] = float(std::cos(2 * PI * LFO_HZ[k] / sr));
         rotS[k] = float(std::sin(2 * PI * LFO_HZ[k] / sr));
@@ -55,6 +57,10 @@ void Reverb::reset() {
     for (auto& d : er) d.clear();
     shim.clear();
     shimHp.reset();
+    shimR.clear();
+    shimLp.reset();
+    shimPhR = 0.25; // (the right's grains between the left's)
+    shimFbR = 0;
     for (int k = 0; k < N; ++k) { lpz[k] = 0; lfoC[k] = float(std::cos(k * 0.77)); lfoS[k] = float(std::sin(k * 0.77)); }
     inHp[0] = inHp[1] = 0;
     shimFb = 0;
@@ -62,9 +68,10 @@ void Reverb::reset() {
     gate = gateEnv = gateTimer = 0;
 }
 
-void Reverb::set(int t, const float* p) {
-    if (t != type) reset();
+void Reverb::set(int t, const float* p, int r) {
+    if (t != type || r != rev) reset();
     type = t;
+    rev = r;
     // the old network's lengths in seconds (engine.js convolved with noise bursts this long), kept for the ranges
     double secs, size, rt60, hf, difScale = 1, mod = 0.00028;
     difG = 0.62;
@@ -91,6 +98,7 @@ void Reverb::set(int t, const float* p) {
         secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
         preLen = 0.02 * sr; shimAmt = p[1] * 0.5; difG = 0.7; difScale = 1.5;
         wet = 0.77;
+        if (rev == DSP_REV_C) { shimAmt = p[1] * 0.62; mod = 0.00085; wet = 0.74; } // (the lines sway three times as far: a chorused tail)
         break;
     default: // HALL
         secs = 1 + p[0] * 5; size = 0.8 + p[0] * 0.7; rt60 = secs * 0.535; hf = 1 - p[2] * 0.8;
@@ -134,7 +142,22 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
                 if (k & 1) erR += a; else erL += a;
             }
         }
-        if (shimAmt > 0) { // an octave up of the tail, back into the tank
+        if (shimAmt > 0 && rev == DSP_REV_C) { // rev C: each side's tail an octave up (the right 8 cents sharper), grains of 100 ms
+            shim.push(shimLp.run(shimHp.run(shimFb, 0), 0));
+            shimR.push(shimLp.run(shimHp.run(shimFbR, 1), 1));
+            const double W = sr * 0.1, WR = W * 1.0046; // (a grain read at twice speed rises an octave; the right's a little longer: sharper)
+            shimPh += 1.0 / W; if (shimPh >= 1) shimPh -= 1;
+            shimPhR += 1.0 / WR; if (shimPhR >= 1) shimPhR -= 1;
+            double o = 0, orr = 0;
+            for (int h = 0; h < 2; ++h) {
+                double ph = shimPh + h * 0.5, pr = shimPhR + h * 0.5;
+                ph -= std::floor(ph); pr -= std::floor(pr);
+                o += shim.tap((1 - ph) * W + 2) * std::sin(PI * ph);
+                orr += shimR.tap((1 - pr) * WR + 2) * std::sin(PI * pr);
+            }
+            x[0] += padeTanh(float(o * shimAmt) * 1.5f) * (1 / 1.5f); // a soft limit: the loop cannot run away
+            x[1] += padeTanh(float(orr * shimAmt) * 1.5f) * (1 / 1.5f);
+        } else if (shimAmt > 0) { // an octave up of the tail, back into the tank
             shim.push(shimHp.run(shimFb, 0));
             const double W = sr * 0.08;
             shimPh += 1.0 / W;
@@ -195,7 +218,8 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
         const float mid = (L + R) * 0.5f, side = (L - R) * 0.5f * wd;
         float ol = (mid + side) * wv, orr = (mid - side) * wv;
         if (gated) { ol *= float(gate); orr *= float(gate); }
-        shimFb = (ol + orr) * 0.5f;
+        if (rev == DSP_REV_C) { shimFb = ol; shimFbR = orr; }
+        else shimFb = (ol + orr) * 0.5f;
         outL[i] = ol;
         outR[i] = orr;
     }
@@ -207,6 +231,80 @@ void Reverb::process(const float* inL, const float* inR, float* outL, float* out
     }
     if (std::fabs(inHp[0]) < 1e-20f) inHp[0] = 0;
     if (std::fabs(inHp[1]) < 1e-20f) inHp[1] = 0;
+}
+
+// ====================================================================== REVERSE
+void Reverse::prepare(double rate) {
+    sr = rate;
+    for (auto& d : line) d.init(size_t(sr * 1.1));
+    for (auto& c : dif) for (auto& d : c) d.init(size_t(sr * 0.03));
+    for (auto& c : post) for (auto& d : c) d.init(size_t(sr * 0.01));
+    hpK = float(1 - std::exp(-2 * PI * 120 / sr));
+    for (int c = 0; c < 2; ++c) {
+        for (int k = 0; k < 4; ++k) difLen[c][k] = DIF_MS[c][k] * 0.45 * 0.001 * sr; // (a short smear: the burst stops at the gate)
+        postLen[c][0] = (c ? 2.13 : 1.71) * 0.001 * sr;
+        postLen[c][1] = (c ? 3.37 : 2.89) * 0.001 * sr;
+    }
+    reset();
+}
+
+void Reverse::reset() {
+    for (auto& d : line) d.clear();
+    for (auto& c : dif) for (auto& d : c) d.clear();
+    for (auto& c : post) for (auto& d : c) d.clear();
+    lpz[0] = lpz[1] = hpz[0] = hpz[1] = 0;
+}
+
+void Reverse::set(const float* p) {
+    const double T = (0.15 + p[0] * 0.85) * sr; // the gate
+    difG = 0.4f + p[1] * 0.3f;
+    lpK = float(1 - std::exp(-2 * PI * (16000 - p[2] * 13500) / sr));
+    width = 0.4f + p[3] * 0.6f;
+    // the taps: spread over the gate (each side its own, fixed, scatter), each louder than the one before; the sum's
+    // energy held, so a long gate is no louder than a short one
+    double energy = 0;
+    for (int c = 0; c < 2; ++c)
+        for (int k = 0; k < TAPS; ++k) {
+            const double jit = double((uint32_t(k * 2654435761u + c * 40503u) >> 8) % 1000) / 1000 - 0.5; // -0.5..0.5, fixed
+            tap[c][k] = size_t(std::clamp(std::lround(T * (k + 0.5 + 0.7 * jit) / TAPS), 2L, long(line[c].buf.size()) - 4));
+            const double g = std::pow((k + 1.0) / TAPS, 2.2) * (k & 1 ? -1 : 1);
+            gain[c][k] = float(g);
+            energy += g * g;
+        }
+    const float norm = float(1.25 / std::sqrt(energy / 2));
+    for (int c = 0; c < 2; ++c) for (int k = 0; k < TAPS; ++k) gain[c][k] *= norm;
+}
+
+void Reverse::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    const float g = difG;
+    for (int i = 0; i < n; ++i) {
+        float x[2] = { inL[i], inR[i] }, y[2];
+        for (int c = 0; c < 2; ++c) {
+            hpz[c] += (x[c] - hpz[c]) * hpK; // (no rumble, no DC)
+            lpz[c] += (x[c] - hpz[c] - lpz[c]) * lpK;
+            float v = lpz[c];
+            for (int k = 0; k < 4; ++k) { // the diffuser: a smear, not an echo
+                const float dd = dif[c][k].tap(difLen[c][k]);
+                const float u = v + g * dd;
+                dif[c][k].push(u);
+                v = dd - g * u;
+            }
+            line[c].push(v);
+            float acc = 0;
+            for (int k = 0; k < TAPS; ++k) acc += line[c].at(tap[c][k]) * gain[c][k];
+            for (int k = 0; k < 2; ++k) { // and after the taps, so each is a cloud
+                const float dd = post[c][k].tap(postLen[c][k]);
+                const float u = acc + 0.6f * dd;
+                post[c][k].push(u);
+                acc = dd - 0.6f * u;
+            }
+            y[c] = acc;
+        }
+        const float m = (y[0] + y[1]) * 0.5f, sd = (y[0] - y[1]) * 0.5f * width;
+        outL[i] = m + sd;
+        outR[i] = m - sd;
+    }
+    for (int c = 0; c < 2; ++c) { if (std::fabs(lpz[c]) < 1e-20f) lpz[c] = 0; if (std::fabs(hpz[c]) < 1e-20f) hpz[c] = 0; }
 }
 
 // ====================================================================== the echoes
