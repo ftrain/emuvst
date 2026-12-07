@@ -151,7 +151,7 @@ M.CONDS = ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FILL'];
 M.MOD_SRCS = ['OFF', 'MOD ENV', 'LFO 1', 'LFO 2', 'GLOBAL LFO', 'VELOCITY', 'KEY', 'MOD WHEEL', 'RANDOM', 'AMP ENV', 'LANE', 'SINGER', 'LFO 3', 'LFO 4'];
 M.MOD_DSTS = ['OFF', 'PITCH', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'OP A LEVEL', 'OP B LEVEL', 'OP C LEVEL', 'OP D LEVEL',
   'PAN', 'VOLUME', 'BEND', 'DETUNE', 'SAMPLE START', 'LFO 1 RATE', 'LFO 2 RATE', 'PULSE WIDTH', 'VOWEL', 'AGE', 'TABLE Y', 'TABLE Z', 'LFO 3 RATE', 'LFO 4 RATE'];
-M.NUM_LFOS = 4; M.MAX_ROUTES = 16; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to sixteen)
+M.NUM_LFOS = 4; M.MAX_ROUTES = 32; // (a patch with two LFOs loads with LFO 3 and 4 at their defaults, unrouted; six routes padded, up to thirty-two)
 // Everything modulatable (docs/STELLATE88.md 15): one namespace of destinations for routes and lanes, made as the engine
 // makes its table (src/stellate88/Dests.cpp; tests/wasm.test.mjs checks they are the same). {id, group, scope ('voice'
 // per voice, 'track' once a block for the track), min, max, curve ('lin' | 'log'), legacy (the old number, 0 for a new

@@ -1652,7 +1652,7 @@ Paul: *"I want everything modulatable."*
 
 ### 15.3 Routes
 
-- Sixteen routes a patch (twelve before). The MOD page's destination picker goes group, then parameter; the routes are
+- Thirty-two routes a patch (sixteen before, twelve before that; the matrix scrolls when they do not fit). The MOD page's destination picker goes group, then parameter; the routes are
   listed under the group of what they move.
 
 ## 16. Round 10: the band produces as well as composes (2026-12-05)

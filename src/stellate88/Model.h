@@ -270,7 +270,7 @@ struct Patch {
     std::array<Op, numOps> ops;
     // four LFOs (a song or preset with two: LFO 3 and 4 at their defaults, unrouted) and sixteen routes (six, then twelve)
     std::array<Lfo, 4> lfo;
-    std::array<Route, 16> mod;
+    std::array<Route, 32> mod; // (thirty-two routes: M.MAX_ROUTES)
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
     Driver drv;   // ---- the music driver (section 24)

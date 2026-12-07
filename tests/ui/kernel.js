@@ -688,8 +688,10 @@ module.exports = (H, assert) => {
     C.exec('mod.amt', { k, value: 40 }); H.frames(1); assert(H.texts.some(x => /LFO 3 · 1 ROUTE/.test(x.s)), 'LFO 3 says a route reads it');
     // sixteen at most: fill them, the + says no more
     while (C.when('mod.add', { g: 5 })) C.exec('mod.add', { g: 5 });
-    assert.strictEqual(M.song.tracks[t].patch.mod.length, 16, 'up to sixteen routes');
-    H.frames(1); assert(H.hit('md.src15'), 'the sixteenth is listed (the groups in columns over the whole width)');
+    assert.strictEqual(M.song.tracks[t].patch.mod.length, 32, 'up to thirty-two routes');
+    H.frames(1); assert(!H.hit('md.src31') && H.hit('md.sb.thumb'), 'more than fit: the matrix scrolls');
+    U.modScroll = 1e6; H.frames(1); assert(H.hit('md.src31'), 'scrolled to the end, the thirty-second is listed');
+    U.modScroll = 0;
     C.exec('mod.remove', { k }); assert.strictEqual(M.song.tracks[t].patch.mod[k].dst, 'OFF', 'removed');
     while (JSON.stringify(M.song.tracks[t].patch.mod) !== before && V.undo()) {}
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch.mod), before, 'undo takes them all back');

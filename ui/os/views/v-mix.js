@@ -80,7 +80,7 @@ function carryRoutes(s, t, n, routes) {
   if (!routes.length) return { ops: [], n: 0 };
   const tr = s.tracks[t], path = tr.mode === 3 ? ['kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['patch'], P = O.get(tr, path); if (!P) return { ops: [], n: 0 };
   const mod = (P.mod || []).slice(); let moved = 0;
-  for (const r of routes) { let k = mod.findIndex(m => !m || ((m.dst === 'OFF' || m.dst === 0 || !m.dst) && !m.src)); if (k < 0 && mod.length < (M.MAX_ROUTES || 16)) k = mod.length; if (k < 0) break; const x = Object.assign({}, r, { dst: 'INSERT ' + n + ' ' + r.part }); delete x.part; mod[k] = x; moved++; }
+  for (const r of routes) { let k = mod.findIndex(m => !m || ((m.dst === 'OFF' || m.dst === 0 || !m.dst) && !m.src)); if (k < 0 && mod.length < (M.MAX_ROUTES || 32)) k = mod.length; if (k < 0) break; const x = Object.assign({}, r, { dst: 'INSERT ' + n + ' ' + r.part }); delete x.part; mod[k] = x; moved++; }
   return { ops: moved ? [O.set(['tracks', t].concat(path, 'mod'), mod)] : [], n: moved };
 }
 const saidGone = (g, where) => (g.lanes ? g.lanes + ' lane' + (g.lanes > 1 ? 's' : '') + ' removed' : '') + (g.lanes && g.routes.length ? ', ' : '') + (g.routes.length ? g.routes.length + ' route' + (g.routes.length > 1 ? 's' : '') + ' ' + where : '');

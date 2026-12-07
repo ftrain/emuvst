@@ -1,5 +1,5 @@
 // STELLATE 88 page: MOD. Four LFOs (their shapes drawn; bars, no knobs), the mod envelope, and the mod matrix: up to
-// sixteen routes from a source to a destination, listed by what they move (Paul: "clustered by voice": each operator,
+// thirty-two routes from a source to a destination, listed by what they move (Paul: "clustered by voice": each operator,
 // A B C D, then the whole voice, the filter, the amp, the envelopes, the LFOs, the DAC, the singer, the track's strip,
 // the inserts: M.DEST_GROUPS), a + for each group to add a route there. Everything continuous is a destination
 // (section 15, M.DESTS): a route's destination is picked as a group, then a parameter in it. The selected track's
@@ -9,7 +9,7 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 V.add({ key: 'mod', name: 'MOD', icon: 'pMod', tip: 'LFOs, mod envelope and mod matrix', draw });
 const rnd = (r, n) => Math.floor(r() * n);
-const NL = () => M.NUM_LFOS || 4, NR = () => M.MAX_ROUTES || 16;
+const NL = () => M.NUM_LFOS || 4, NR = () => M.MAX_ROUTES || 32;
 const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
 const patchOf = c => O.get(c.s, PP(c)) || {};
 const lfoV = (key, extra) => Object.assign({ path: (c, a) => PP(c).concat('lfo', a.k, key) }, extra);
@@ -146,23 +146,24 @@ function matrix(pt, x, y, w, h) {
   const gs = GROUPS(), mod = pt.mod || [];
   const byGroup = gs.map(() => []), loose = [];
   mod.forEach((m, k) => { if (!assigned(m)) return; const g = groupOf(m); (g >= 0 ? byGroup[g] : loose).push(k); });
-  const ncol = 4, gap = 8, cw = (r.w - gap * (ncol - 1)) / ncol, hh = 16, rh = 38, cg = 4, bottom = r.y + r.h - 1;
-  const colY = Array(ncol).fill(r.y), X = c => r.x + c * (cw + gap);
-  const shortest = (not = -1) => { let c = -1; for (let i = 0; i < ncol; ++i) if (i !== not && (c < 0 || colY[i] < colY[c])) c = i; return c; };
-  const group = (gi, force) => { // its header, then its routes (a long group goes on in the next column)
+  // laid out first (each group a header and its routes, down a column; OP A..D one a column, the rest each into the
+  // shortest), then drawn from the scroll down: what does not fit scrolls (a bar at the right, the wheel over it)
+  const ncol = 4, gap = 8, hh = 16, rh = RH(), cg = 4, items = [], colY = Array(ncol).fill(0);
+  const shortest = () => { let c = 0; for (let i = 1; i < ncol; ++i) if (colY[i] < colY[c]) c = i; return c; };
+  const group = (gi, c) => {
     const ks = gi < 0 ? loose : byGroup[gi];
-    let c = force != null ? force : shortest();
-    if (colY[c] + hh > bottom) return;
-    header(gi, X(c), colY[c], cw, ks.length); colY[c] += hh;
-    ks.forEach(k => {
-      if (colY[c] + rh > bottom) { const n = shortest(c); if (colY[n] + hh + rh > bottom) return; c = n; cont(gi, X(c), colY[c], cw); colY[c] += hh; }
-      route(mod[k], k, X(c), colY[c], cw); colY[c] += rh;
-    });
+    items.push({ c, y: colY[c], h: hh, draw: (X, Y, W) => header(gi, X, Y, W, ks.length) }); colY[c] += hh;
+    ks.forEach(k => { items.push({ c, y: colY[c], h: rh, draw: (X, Y, W) => route(mod[k], k, X, Y, W) }); colY[c] += rh; });
     colY[c] += cg;
   };
-  gs.forEach((g, gi) => { if (gi < 4) group(gi, gi); }); // OP A..D, one a column
-  gs.forEach((g, gi) => { if (gi >= 4) group(gi); });
-  if (loose.length) group(-1);
+  gs.forEach((g, gi) => { if (gi < 4) group(gi, gi); });
+  gs.forEach((g, gi) => { if (gi >= 4) group(gi, shortest()); });
+  if (loose.length) group(-1, shortest());
+  const total = Math.max(...colY), more = total > r.h, SB = K.SB(), iw = r.w - (more ? SB + 4 : 0);
+  const cw = (iw - gap * (ncol - 1)) / ncol, X = c => r.x + c * (cw + gap);
+  const off = U.modScroll = more ? K.clamp(U.modScroll | 0, 0, total - r.h) : 0;
+  for (const it of items) { const Y = r.y + it.y - off; if (Y >= r.y && Y + it.h <= r.y + r.h) it.draw(X(it.c), Y, cw); }
+  if (more) K.scrollbar('md.sb', r.x + r.w - SB, r.y, SB, r.h, { pos: off, view: r.h, total, step: rh, notch: rh, tip: 'Scroll the routes', set: v => { U.modScroll = v; }, area: { x: r.x, y: r.y, w: iw, h: r.h } });
 }
 function cont(gi, x, y, w) { // a group going on in another column
   const g = GROUPS()[gi];
@@ -176,20 +177,24 @@ function header(gi, x, y, w, n) {
   if (gi >= 0) K.button('md.add' + gi, x + w - 28, y + 1, 28, 14, { cmd: 'mod.add', args: { g: gi }, icon: 'plus', iconSize: 12, label: '' });
 }
 // a route, two lines: its source to its parameter; its group, its amount, its remove
+// (three lines: the amount its own, the route's whole width; LO-RES two, as it was)
+const RH = () => G.mode === 'lores' ? 38 : 56;
 function route(m, k, x, y, w) {
-  const A = { k }, on = m.src && dstId(m) !== 'OFF' && m.amt, id = dstId(m), gi = groupOf(m), ds = gi >= 0 ? groupDests(gi) : [];
-  G.fill(x, y + 1, w, 36, on ? 'g13' : 'g12');
-  if (U.modFocus === k) K.selFrame(x, y + 1, w, 36); // (the route a MODULATE just made)
+  const A = { k }, on = m.src && dstId(m) !== 'OFF' && m.amt, id = dstId(m), gi = groupOf(m), ds = gi >= 0 ? groupDests(gi) : [], lo = G.mode === 'lores', hh = RH() - 2;
+  G.fill(x, y + 1, w, hh, on ? 'g13' : 'g12');
+  if (U.modFocus === k) K.selFrame(x, y + 1, w, hh); // (the route a MODULATE just made)
   K.label('md.mn' + k, x + 3, y + 10, 14, String(k + 1), 'g5', 'small');
-  const c1 = K.cols(x + 17, w - 19, ['1fr', 10, '1.3fr'], 3), c2 = K.cols(x + 17, w - 19, ['0.6fr', '0.8fr', '1.3fr', 16], 3), y1 = y + 2, y2 = y + 20;
+  const c1 = K.cols(x + 17, w - 19, ['1fr', 10, '1.3fr'], 3), c2 = K.cols(x + 17, w - 19, lo ? ['0.6fr', '0.8fr', '1.3fr', 16] : ['1fr', '1fr', 16], 3), y1 = y + 2, y2 = y + 20;
   K.pick('md.src' + k, c1[0][0], y1, c1[0][1], 16, Object.assign(C.bind('mod.src', A), { label: undefined, cols: 2, short: v => SRC_SHORT[v] || '' }));
   G.icon('right', c1[1][0] - 1, y1 + 2, 'g4');
   K.pick('md.dst' + k, c1[2][0], y1, c1[2][1], 16, { cmd: 'mod.dst', args: A, tip: C.tipOf('mod.dst', Object.assign({ value: id }, A)), opts: ds.map(x => V.destLabel(x, null, true)), get: () => ds.indexOf(id),
     set: i => C.exec('mod.dst', { k, value: ds[i] }), cols: ds.length > 12 ? 3 : 2, none: '—', menuW: 170, short: i => (M.destShort(ds[i] || '') || '').replace('SAMPLE ', '').slice(0, 6) });
   K.pick('md.grp' + k, c2[0][0], y2, c2[0][1], 16, { cmd: 'mod.group', args: A, tip: C.tipOf('mod.group', A), opts: GROUPS().map(g => GSHORT[g.id] || g.id), get: () => gi, set: i => C.exec('mod.group', { k, value: i }), cols: 2, none: '—', menuW: 120, short: i => (GSHORT[(GROUPS()[i] || {}).id] || '').slice(0, 4) });
   K.pick('md.via' + k, c2[1][0], y2, c2[1][1], 16, Object.assign(C.bind('mod.via', A), { label: undefined, cols: 2, none: '—', short: v => v ? 'x' + (SRC_SHORT[v] || '') : 'x1' }));
-  K.slider('md.amt' + k, c2[2][0], y2, c2[2][1], 16, Object.assign(C.bind('mod.amt', A, { lw: 0, vw: 50, col: 't3', label: undefined }), V.amtBind(m, k)));
-  K.button('md.rm' + k, c2[3][0], y2 + 1, c2[3][1], 14, { cmd: 'mod.remove', args: A, icon: 'trash', iconSize: 12, label: '' });
+  const amt = lo ? [c2[2][0], y2, c2[2][1]] : [x + 17, y + 38, w - 20];
+  K.slider('md.amt' + k, amt[0], amt[1], amt[2], 16, Object.assign(C.bind('mod.amt', A, { lw: 0, vw: 50, col: 't3', label: undefined }), V.amtBind(m, k)));
+  const rm = c2[lo ? 3 : 2];
+  K.button('md.rm' + k, rm[0], y2 + 1, rm[1], 14, { cmd: 'mod.remove', args: A, icon: 'trash', iconSize: 12, label: '' });
 }
 
 // ======================================================================= MODULATE and AUTOMATE, from any control (section 15)
@@ -267,7 +272,7 @@ C.defs('global', [
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
       const p = patchOfT(t), mod = p.mod || [], used = new Set(mod.filter(assigned).map(m => m.src)), src = LFO_SRCS.find(x => !used.has(x)) || 2;
-      const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { K.say('All 16 routes are in use'); return []; }
+      const k = mod.findIndex(m => !assigned(m)), at = k >= 0 ? k : mod.length; if (at >= NR()) { K.say('All ' + NR() + ' routes are in use'); return []; }
       const u = unitOf({ dst: a.dst }), amt = u.unit === 'ct' ? u.unshow(10) : 25; // (a pitch: 10 cents, a modest vibrato)
       const r = { src, dst: a.dst, amt }, P = PPt(t).concat('mod');
       K.say(M.MOD_SRCS[src] + ' now moves ' + V.destLabel(a.dst, t) + ', route ' + (at + 1));
