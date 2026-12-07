@@ -53,8 +53,17 @@ From an imagined session with a head engineer: the box has to fit a real studio.
      from real recordings: X the register (low to high), Y the velocity (soft to hard), Z time (the attack's spectrum
      through the decay's), each frame one cycle. The machine already has all of it (TABLE operators read cubes
      trilinearly; KEY, VELOCITY and the MOD ENV route to TABLE X, Y and Z); a card is the cubes and the presets that
-     wire them. Tiny (a 8x4x8 cube of 256-point frames is 128 KB), so a card holds many: a PIANO card (grand, upright,
-     electric, CP-70), a STRINGS card, a BRASS card, a VOICES card.
+     wire them. Tiny (a 8x4x8 cube of 256-point frames is 128 KB), so a card holds many:
+     - **PIANO**: grand, upright, electric (tine and reed), CP-70, harpsichord, clavinet.
+     - **WINDS** (Paul): tenor, alto and baritone sax, flute, clarinet, oboe. A held note, so Z is not time but
+       BREATH (soft and dark to the growl and the edge), on the mod wheel or aftertouch; the attack layer is the
+       tongue and the breath before it.
+     - **BRASS** (Paul): trombone, trumpet, French horn, tuba, a section. Z is BREATH (mellow to brassy), which brass
+       is mostly made of; the attack is the lip's blat; trombone's slide is the operator's glide.
+     - **GUITARS** (Paul): nylon, steel, clean electric, muted, overdriven; a bass card beside it (finger, pick, slap,
+       fretless). Plucked, so Z is time as the piano's; the attack layer is the pick or the finger, and a fret
+       noise on a slide.
+     - **STRINGS** and **VOICES**: violin, cello, a section, pizzicato; choir vowels (beside the singer, not instead).
    - **An attack layer, as 1987's LA synthesis did**: one cycle can't hold a hammer or a pick, nor a piano's stretched
      partials and its strings' beating. So each cube instrument has a short sampled attack (about 50 ms a register
      and velocity) on a SAMPLE operator under the cube, and its preset detunes a pair of cube voices for the beating.
