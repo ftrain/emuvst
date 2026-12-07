@@ -78,7 +78,9 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     return "{\"v\":3,\"name\":\"D\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":" + std::string(mono ? "1" : "0") +
            ",\"level\":80,\"pan\":0,\"sends\":[30,30,30],\"eq\":{\"on\":1,\"mid\":96},\"follow\":\"OFF\",\"lyric\":\"sa ta ka fa\",\"patch\":" + patch + ins +
            ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + notes + "],\"lanes\":" + lanes + "}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
-           "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":80},{\"type\":\"PING-PONG\",\"ret\":80},{\"type\":\"ENSEMBLE\",\"ret\":80}]" +
+           "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":80},{\"type\":\"PING-PONG\",\"ret\":80" +
+           // (FX B P1, the echo's TIME, is heard free, not synced)
+           std::string(d.id == "FX B P1" ? ",\"sync\":0" : "") + "},{\"type\":\"ENSEMBLE\",\"ret\":80}]" +
            // (a slot's FEED goes into the next slot of the chain: FEED C is heard with C first)
            std::string(d.id == "FEED C" ? ",\"fxOrder\":[2,0,1]" : "") + "}";
 }

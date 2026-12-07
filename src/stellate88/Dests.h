@@ -32,7 +32,8 @@ enum DestField {
     F_T_PADMUTE, // a DRUMS track's pad (op: 0..7) silent from a step on: a lane's value 64 and up mutes it (Sequencer.cpp); no route moves it
     F_OP_COARSE, // (s88-voicebatch-sample) a SAMPLE operator's COARSE, semitones (op: 0..3)
     F_T_FEED,    // the DSP-88 chain's FEED of a slot (op: 0..2), song-wide: every track's move adds (Process.cpp)
-    F_T_WIDTH    // the strip's WIDTH (0..200)
+    F_T_WIDTH,   // the strip's WIDTH (0..200)
+    F_T_FXP      // a send slot's parameter (op: the slot 0..2, sub: 0..3; section 37), song-wide as FEED: every track's move adds
 };
 int padMuteDest(int pad); // PAD n MUTE's index (pad 0..7)
 

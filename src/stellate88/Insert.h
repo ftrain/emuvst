@@ -2,6 +2,9 @@
 // smoothed so nothing clicks). (The master STUTTER is REMIX's, Remix.h.) Memory is allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Fx.h"
+#include "FxPack.h"
+#include <atomic>
+#include <memory>
 #include "Model.h"
 #include <cmath>
 #include <vector>
@@ -35,11 +38,38 @@ inline float outputDb(float p) { return (clampf(p, 0, 100) - 50) / 50 * 12; }   
 
 class InsertProc {
 public:
+    InsertProc() = default;
+    InsertProc(const InsertProc&) = delete;
+    InsertProc& operator=(const InsertProc&) = delete;
+    ~InsertProc() { delete spare.exchange(nullptr); }
     void prepare(double sr);
-    void process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
+    // ctx: the song as it plays, for the effects pack (its key and chord, the track's note, the VOCODER's key), or nullptr
+    void process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx = nullptr);
     void reset();
+    // A send slot's program as an insert (HALL .. PHASER) runs on a FxSlotProc of its own, with the send's delay memory:
+    // made when a song first asks for one, off the audio thread (Engine::setSnapshot calls this), and taken up by
+    // process() (until then the insert passes the track dry). Once made it stays.
+    void provision(int insType);
+    bool hosting() const { return hosted.load(std::memory_order_acquire); }
+    const PackInsert& packInsert() const { return pk; }
+    const Harmonizer& harmonizer() const { return harm; }
+    const Vocoder& vocoder() const { return voc; }
+    const Rotary& rotaryProc() const { return rot; }
 
 private:
+    void pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk);
+    // the effects pack (section 37)
+    PackInsert pk;
+    Harmonizer harm;
+    Vocoder voc;
+    Spring spring;
+    Rotary rot;
+    Dimension dim;
+    Resonator reso;
+    std::unique_ptr<FxSlotProc> host;
+    std::atomic<FxSlotProc*> spare { nullptr };
+    std::atomic<bool> hosted { false };
+    float tw[2][256] = {};
     void chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
     double sr = 48000;
     int type = INS_OFF;

@@ -29,7 +29,7 @@ const stepsOf = L => Array.isArray(L.steps) && L.steps.length ? L.steps.slice() 
 const unitOf = m => M.routeUnit ? M.routeUnit(m ? m.dst : 'OFF') : { show: a => a, unshow: v => v, min: -100, max: 100, step: 1, fmt: v => K.signed(Math.round(v)), unit: '%' };
 V.routeAmountText = m => { const u = unitOf(m); return u.fmt(u.show(m.amt)); };
 const groupDests = g => (GROUPS()[g] || { dsts: [] }).dsts;
-const GSHORT = { 'OP A': 'OP A', 'OP B': 'OP B', 'OP C': 'OP C', 'OP D': 'OP D', VOICE: 'VOICE', FILTER: 'FILTER', AMP: 'AMP', ENVELOPES: 'ENVS', LFOS: 'LFOS', DAC: 'DAC', SPEECH: 'SING', 'TRACK/MIX': 'MIX', INSERTS: 'INS' };
+const GSHORT = { 'OP A': 'OP A', 'OP B': 'OP B', 'OP C': 'OP C', 'OP D': 'OP D', VOICE: 'VOICE', FILTER: 'FILTER', AMP: 'AMP', ENVELOPES: 'ENVS', LFOS: 'LFOS', DAC: 'DAC', SPEECH: 'SING', 'TRACK/MIX': 'MIX', INSERTS: 'INS', EFFECTS: 'FX' };
 // where a new route goes: the first free slot, else a new one (twelve at most)
 const freeSlot = c => { const mod = patchOf(c).mod || []; const k = mod.findIndex(m => !assigned(m)); return k >= 0 ? k : mod.length < NR() ? mod.length : -1; };
 C.defs('mod', [
@@ -220,6 +220,7 @@ V.destFor = (cmd, a = {}) => {
   else if (cmd === 'track.send') id = 'SEND ' + 'ABC'[a.k | 0];
   else if (cmd === 'fx.feed') id = 'FEED ' + 'ABC'[a.k | 0]; // (song-wide: a track's route or lane moves it; the selected track's)
   else if (cmd === 'track.width') id = 'TRACK WIDTH';
+  else if (cmd === 'fx.param' && a.j >= 0 && a.j < 4) id = 'FX ' + 'ABC'[a.k | 0] + ' P' + ((a.j | 0) + 1); // (song-wide, as FEED)
   else if (cmd === 'insert.param' && a.k >= 0 && a.k < 4) id = 'INSERT ' + ((a.slot | 0) + 1) + ' P' + (a.k + 1);
   else if (cmd === 'insert.mix') id = 'INSERT ' + ((a.slot | 0) + 1) + ' MIX';
   else if (cmd === 'lfo.rate' || cmd === 'lfo.delay' || cmd === 'lfo.glide' || cmd === 'lfo.depth') id = 'LFO ' + ((a.k | 0) + 1) + ({ 'lfo.rate': ' RATE', 'lfo.delay': ' DELAY', 'lfo.glide': ' GLIDE', 'lfo.depth': ' AMOUNT' }[cmd]);
@@ -231,6 +232,8 @@ V.destFor = (cmd, a = {}) => {
 V.destLabel = (id, t, short) => {
   const m = /^INSERT (\d) (P(\d)|MIX)$/.exec(id || ''), tr = M.song && M.song.tracks[t != null ? t : U.track];
   if (m && tr) { const ins = (V.inserts ? V.inserts(tr) : tr.inserts || [])[+m[1] - 1]; if (ins) { const q = m[3] ? ((D.insertDef(ins.type).params || [])[+m[3] - 1] || {}).label : 'MIX'; return (short ? 'INS ' + m[1] : 'INSERT ' + m[1]) + ' · ' + ins.type + ' · ' + (q || 'P' + m[3]); } }
+  const fm = /^FX ([ABC]) P(\d)$/.exec(id || ''); // (a send slot's parameter: by its effect and the parameter's name)
+  if (fm && M.song && M.song.fx) { const k = 'ABC'.indexOf(fm[1]), fx = M.song.fx[k] || {}, nm = (D.FX_PARAMS[fx.type] || [])[+fm[2] - 1]; if (fx.type && fx.type !== 'OFF' && nm) return (short ? 'FX ' : 'EFFECT ') + fm[1] + ' · ' + fx.type + ' · ' + nm; }
   const pm = /^PAD (\d) MUTE$/.exec(id || ''); // (a drum pad's mute: by the pad's name)
   if (pm && tr && tr.mode === 3) { const nm = V.padName(tr, +pm[1] - 1); return short ? nm + ' MUTE' : id + ' · ' + nm; }
   return short && M.destShort ? M.destShort(id) : id;

@@ -19,6 +19,8 @@ const rnd = (r, n) => Math.floor(r() * n);
 const T = (c, a) => c.s.tracks[a.t];
 const ins = (c, a) => V.inserts(T(c, a))[a.slot];
 const tg = (c, r) => rnd(r, c.s.tracks.length);
+// every insert that has a KEY (a VOCODER), as {t, slot}
+const keyedSlots = c => { const out = []; c.s.tracks.forEach((q, t) => V.inserts(q).forEach((x, slot) => { if (x && D.insertDef(x.type).key) out.push({ t, slot }); })); return out; };
 const withSlot = (c, r) => { const t = tg(c, r), n = V.inserts(c.s.tracks[t]).length; return n ? { t, slot: rnd(r, n) } : null; };
 const editSlot = (t, slot, fn) => V.insertOps(t, list => { list[slot] = fn(Object.assign({}, list[slot])); return list; });
 const COL = { OFF: 'g8', 'TRANCE GATE': 't3', CHOPPER: 't0', FILTER: 't4', DRIVE: 't1', CRUSHER: 't5', AUTOPAN: 't6', COMPRESSOR: 't2', TRANSIENT: 't7' };
@@ -47,6 +49,8 @@ const MIXB = [
 ];
 const cutOf = tr => ((tr && tr.eq) || {}).cut || 0;
 V.cutText = v => v > 0 ? (M.eqCutHz(v) >= 99.5 ? Math.round(M.eqCutHz(v)) : Math.round(M.eqCutHz(v) * 10) / 10) + ' HZ' : 'OFF';
+// a VOCODER's KEY choices: NONE, then every track (its own refused: it cannot hear itself)
+V.keyOpts = () => ['NONE'].concat(M.song.tracks.map((q, i) => (i + 1) + ' ' + q.name));
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
 const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
@@ -114,6 +118,12 @@ C.defs('mix', [
   { id: 'insert.param', label: 'INSERT SETTING', noIcon: 'a slider', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 4, tip: (c, a) => { const x = ins(c, a); const q = x && (D.insertDef(x.type).params || [])[a.k]; return x && q ? (q.help ? D.sentence(q.help) : x.type + ' ' + q.label) : 'Insert setting'; },
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const q = (D.insertDef(V.inserts(c.s.tracks[x.t])[x.slot].type).params || []); return q.length ? Object.assign(x, { k: rnd(r, q.length), value: rnd(r, 101) }) : null; },
     run: (c, a) => editSlot(a.t, a.slot, x => { const q = (D.insertDef(x.type).params || [])[a.k] || {}, p = (x.p || []).slice(); p[a.k] = clamp(a.value, q.min != null ? q.min : 0, q.max != null ? q.max : 100); return Object.assign(x, { p }); }) },
+  // a VOCODER's modulator (value: 0 none, the track itself; 1 + n, track n's voices before its inserts)
+  { id: 'insert.key', label: 'INSERT KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => { const x = ins(c, a); return !!x && !!D.insertDef(x.type).key && a.value >= 0 && a.value <= c.s.tracks.length && a.value !== a.t + 1; },
+    tip: 'The track that speaks through it',
+    needs: c => keyedSlots(c).length ? null : (() => { const t = c.s.tracks.findIndex(q => V.inserts(q).length < 3); return t >= 0 ? ['insert.add', { t, type: 'VOCODER' }] : null; })(),
+    gen: (c, r) => { const all = keyedSlots(c); if (!all.length) return null; const x = all[rnd(r, all.length)], v = rnd(r, c.s.tracks.length); return Object.assign({}, x, { value: v >= x.t + 1 ? v + 1 : v }); },
+    run: (c, a) => editSlot(a.t, a.slot, x => { const y = Object.assign({}, x); if (a.value <= 0) delete y.key; else y.key = a.value - 1; return y; }) },
   { id: 'insert.gate', label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ', open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
     on: (c, a) => { const x = ins(c, a); return !!x && !!((x.steps >> a.k) & 1); }, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { steps: ((x.steps == null ? 0xFFFF : x.steps) ^ (1 << a.k)) & 0xFFFF })) },
   { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Load an insert preset into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
@@ -136,7 +146,9 @@ C.defs('mix', [
   { id: 'mix.scroll', label: 'SCROLL THE STRIPS', icon: 'right', tip: 'Scroll the strips', gen: (c, r) => ({ by: rnd(r, 5) - 2 }), run: (c, a) => { U.mix.scroll = clamp(U.mix.scroll + a.by, 0, Math.max(0, c.s.tracks.length - 1)); } },
   // the effects
   { id: 'fx.type', label: 'EFFECT TYPE', noIcon: 'a choice', tip: (c, a) => 'The effect in slot ' + 'ABC'[a.k], gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, D.FX_TYPES.length) }),
-    run: (c, a) => { const fx = Object.assign({}, c.s.fx[a.k], { type: D.FX_TYPES[a.value] }); if (D.SYNCED_FX.includes(fx.type) && fx.sync == null) { fx.sync = 1; fx.div = 5; } return V.fxSlotOps(c.s, a.k, fx); } },
+    run: (c, a) => { const fx = Object.assign({}, c.s.fx[a.k], { type: D.FX_TYPES[a.value] }); if (D.SYNCED_FX.includes(fx.type) && fx.sync == null) { fx.sync = 1; fx.div = 5; }
+      const qd = (M.FX_PARAM_DEFS || {})[fx.type]; if (qd) fx.p = [0, 1, 2, 3].map(j => qd[j] ? qd[j].def : 50); // (the effects pack's own: its settings start where they should; four always)
+      return V.fxSlotOps(c.s, a.k, fx); } },
   { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Load an effect preset into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Turn this effect off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => V.fxSlotOps(c.s, a.k, V.INIT.fx()) },
   { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'Effect return level', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
@@ -516,7 +528,7 @@ function insert(t, x, y, w, h) {
   if (!it) return;
   // one row that fits the panel: the TYPE takes what the five small buttons leave; MIX joins the settings below
   const tw = Math.max(90, r.w - 5 * 20 - 5 * 3), f = K.flow(r.x, r.y, 3);
-  K.pick('mx.itype', f.take(tw), r.y, tw, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n], icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), def: 0 }));
+  K.pick('mx.itype', f.take(tw), r.y, tw, 18, ib('insert.type', A, () => Math.max(0, D.INSERTS.indexOf(it.type)), { label: 'TYPE', opts: D.INSERTS.map(n => ({ label: n, tip: D.INSERT_TIP[n], icon: n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null })), def: 0, cols: 2, menuW: 260 }));
   K.menuButton('mx.ipre', f.take(20), r.y, 20, 18, { cmd: 'menu.insertPreset', label: '', menuW: 200, items: () => { const pk = V.presetPicker({ for: 'insert', t: ti, slot }); return pk.items.length ? pk.items.map(p => ({ cmd: 'preset.load', args: { for: 'insert', t: ti, slot, name: p.name }, hint: p.rec.insert.type })) : [{ label: 'NONE YET', disabled: true }]; } });
   K.button('mx.ion', f.take(20), r.y, 20, 18, { cmd: 'insert.bypass', args: A, label: '', col: 'play', ink: 'ink' });
   K.button('mx.iup', f.take(20), r.y, 20, 18, { cmd: 'insert.move', args: Object.assign({ to: slot - 1 }, A), label: '', icon: 'left' });
@@ -524,8 +536,12 @@ function insert(t, x, y, w, h) {
   K.button('mx.idel', f.take(20), r.y, 20, 18, { cmd: 'insert.remove', args: A, label: '' });
   const def = D.insertDef(it.type), ps = def.params || [];
   if (!ps.length) return;
-  const rows = Math.ceil((ps.length + 1) / 2), g = K.grid(r.x, r.y + 22, r.w, rows * 19 - 3, 2, rows, 3);
+  const keyed = !!def.key, rows = Math.ceil((ps.length + 1 + (keyed ? 1 : 0)) / 2), g = K.grid(r.x, r.y + 22, r.w, rows * 19 - 3, 2, rows, 3);
   { const cell = g(ps.length % 2, Math.floor(ps.length / 2)); K.slider('mx.imix', cell.x, cell.y, cell.w, 16, ib('insert.mix', A, () => it.mix == null ? 100 : it.mix, { label: 'MIX', lw: 76, vw: 30, min: 0, max: 100, def: 100, fmt: K.pct })); }
+  if (keyed) { // (the VOCODER's key: the track it hears; NONE, the track itself)
+    const cell = g((ps.length + 1) % 2, Math.floor((ps.length + 1) / 2));
+    K.pick('mx.ikey', cell.x, cell.y, cell.w, 16, ib('insert.key', A, () => it.key == null || it.key < 0 ? 0 : it.key + 1, { label: 'KEY', lw: 76, opts: V.keyOpts(ti), def: 0 }));
+  }
   ps.forEach((q, k) => { const cell = g(k % 2, Math.floor(k / 2)), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50, a = Object.assign({ k }, A);
     if (q.list) K.pick('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, () => clamp(get() | 0, 0, q.list.length - 1), { label: q.label, lw: 76, opts: q.list, def: q.def }));
     else K.slider('mx.ip' + k, cell.x, cell.y, cell.w, 16, ib('insert.param', a, get, { label: q.label, lw: 76, vw: 30, min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, col: G.TRACK[U.track % 8] })); });
@@ -556,6 +572,9 @@ function fxSlot(k, i, x, y, w, h) {
     K.button('fx.sync' + k, c1.x, c1.y, 40, Math.min(16, c1.h), { cmd: 'fx.sync', args: { k }, font: 'small', icon: null });
     if (fx.sync) K.pick('fx.div' + k, c1.x + 43, c1.y, c1.w - 43, Math.min(16, c1.h), Object.assign(C.bind('fx.div', { k }), { label: undefined, opts: syncList, get: () => clamp(fx.div == null ? 5 : fx.div, 0, syncList.length - 1), def: 5 }));
   }
-  (D.FX_PARAMS[fx.type] || []).slice(0, 4).forEach((nm, j) => { const c2 = cell(j % 2, 1 + (j >> 1)); K.slider('fx.p' + k + '.' + j, c2.x, c2.y, c2.w, Math.min(16, c2.h), C.bind('fx.param', { k, j }, { label: nm, inside: true, col: SEND_COL[k] })); });
+  const qd = (M.FX_PARAM_DEFS || {})[fx.type] || []; // (the effects pack's: a list is a pick)
+  (D.FX_PARAMS[fx.type] || []).slice(0, 4).forEach((nm, j) => { const c2 = cell(j % 2, 1 + (j >> 1)), q = qd[j];
+    if (q && q.list) K.pick('fx.p' + k + '.' + j, c2.x, c2.y, c2.w, Math.min(16, c2.h), Object.assign(C.bind('fx.param', { k, j }), { label: nm, opts: q.list, short: v => String(q.list[v]).split(' ')[0], get: () => clamp(((fx.p || [])[j] == null ? q.def : fx.p[j]) | 0, 0, q.list.length - 1), def: q.def }));
+    else K.slider('fx.p' + k + '.' + j, c2.x, c2.y, c2.w, Math.min(16, c2.h), C.bind('fx.param', { k, j }, { label: nm, inside: true, col: SEND_COL[k] })); });
 }
 })();

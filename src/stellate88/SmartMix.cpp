@@ -715,6 +715,9 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             } else if (in.type == INS_TRANSIENT) {
                 const double db = (dyn::transientAmount(in.p[0]) * c.trA + dyn::transientAmount(in.p[1]) * c.trS) * (drums ? 1.0 : 0.5) + dyn::outputDb(in.p[3]);
                 for (float& x : te.bins) x = float(x * wetDry(fromDb10(db)));
+            } else if (in.type >= INS_HARMONIZER) { // ---- the effects pack (section 37): its level at its MIX (packLevel)
+                const double g = fromDb10(insertLevelDb(in));
+                for (float& x : te.bins) x = float(x * g);
             }
         }
         insertInput(te); // (after the last)
@@ -777,15 +780,84 @@ double masterAt(const SongEst& e, double gainDb, const Calib& c) {
 // a reverb's energy against a mid-size hall's, dB: its impulse response's energy by type and its first parameter (SIZE,
 // DECAY or GATE TIME), measured offline through the DSP (build/s88genreeval --fxgrid, docs/STELLATE88.md 25). A ROOM gives
 // back 5 dB less than a HALL; a GATED room 6 dB more: SMART MIX's space had them alike and missed by as much
+double reverbEnergyDb(const FxSlot& x);
+
+// ---- the effects pack (section 37): what each does to a level. The constants are measured (tests/s88fxpack.cpp prints
+// each against what the DSP does to a chord at -18 dBFS); the parameters' parts are the programs' own arithmetic.
+PackLevel packLevel(int type, const float* p) {
+    auto u = [&](int q) { return std::clamp(double(p[q]), 0.0, 100.0) / 100; };
+    auto pk = [&](int q, int n) { return std::clamp(int(std::lround(p[q])), 0, n - 1); };
+    auto db = [](double d) { return std::pow(10.0, d / 10); };
+    PackLevel r;
+    r.known = true;
+    switch (type) {
+    case INS_HARMONIZER: {
+        const double sp = u(3);
+        if (pk(1, 3) == 2) r.wet = 0.62 * 0.62 * (1 + (1 - sp) * (1 - sp)); // (two voices, nearly alike)
+        else r.wet = 0.8 * (1 + (1 - sp) * (1 - sp)) / 2; // (the windows' crossfades lose a little)
+        r.correlated = false;
+        break;
+    }
+    case INS_VOCODER: r.wet = db(0); r.correlated = false; break;
+    case INS_SPRING: r.wet = db(-3 + 6 * (u(1) - 0.5)); r.correlated = false; break;
+    case INS_ROTARY: r.wet = db(0.5); r.correlated = false; break;
+    case INS_WAH: r.wet = db(-4); break;
+    case INS_TREMOLO: {
+        const double d = u(2);
+        r.wet = pk(0, 3) == 2 ? 1 : (1 - d / 2) * (1 - d / 2) + d * d / 8 * 1.25; // (the mean of the gain's square: an optical cell's squared sine)
+        break;
+    }
+    case INS_EXCITER: r.wet = db(0.4 * u(2) * (1 + u(1))); break;
+    case INS_FORMANT: r.wet = db(-7.5); break;
+    case INS_DEESSER: r.wet = pk(3, 2) ? db(-30) : 1; r.correlated = !pk(3, 2); break;
+    case INS_RINGMOD: r.wet = 0.5 + 0.45 * u(3); r.correlated = false; break;
+    case INS_DIMENSION: r.wet = db(0.7 * u(1)); break;
+    case INS_TAPE: r.wet = 1; break;
+    case INS_RESONATOR: r.wet = db(8); r.correlated = false; break; // (a part in tune with it rings: more than noise would)
+    case INS_LOFI: { static const double M[3] = { 2, 0.5, -2 }; r.wet = db(M[pk(0, 3)]); r.correlated = false; break; }
+    default: {
+        const int fx = insertSendFx(type);
+        if (fx == FX_OFF) { r.known = false; r.wet = 1; break; }
+        FxSlot x; x.type = fx;
+        for (int q = 0; q < 4; ++q) x.p[q] = p[q];
+        r.correlated = false;
+        if (isReverbFx(fx)) r.wet = 1.4 * 1.4 * db(fitted().fx) * db(reverbEnergyDb(x) - 9);
+        else if (fx == FX_ECHO || fx == FX_PINGPONG || fx == FX_TAPE) { const double fb = u(1) * (fx == FX_TAPE ? 0.95 : 0.85); r.wet = 1.4 * 1.4 * 2.0 / (1 - fb * fb); } // (a held part's repeats add to it)
+        else if (fx == FX_ENSEMBLE) r.wet = db(0);
+        else { r.wet = db(0); r.correlated = true; } // FLANGER, PHASER: the dry and the swept copy, at half
+        break;
+    }
+    }
+    return r;
+}
+double insertLevelDb(const InsertSlot& in) {
+    const PackLevel r = packLevel(in.type, in.p);
+    if (!r.known) return 0;
+    const double m = std::clamp(double(in.mix), 0.0, 100.0) / 100;
+    const double pw = r.correlated ? std::pow((1 - m) + m * std::sqrt(r.wet), 2) : (1 - m) * (1 - m) + m * m * r.wet;
+    return 10 * std::log10(std::max(1e-12, pw));
+}
+double packSendDb(const FxSlot& x) {
+    float p[4] = { x.p[0], x.p[1], x.p[2], x.p[3] };
+    switch (x.type) {
+    case FX_SPRING: return 10 * std::log10(packLevel(INS_SPRING, p).wet);
+    case FX_HARMONIZER: return 10 * std::log10(packLevel(INS_HARMONIZER, p).wet);
+    case FX_ROTARY: return 10 * std::log10(packLevel(INS_ROTARY, p).wet);
+    case FX_DIMENSION: return 3; // (it carries the dry)
+    case FX_RESONATOR: return 0;
+    default: return 0;
+    }
+}
+
 double reverbEnergyDb(const FxSlot& x) {
     static const float HALL[11] = { -19.4f, -17.1f, -16.1f, -15.2f, -14.6f, -14.2f, -14.0f, -13.4f, -13.4f, -13.0f, -12.7f };
     static const float PLATE[11] = { -20.8f, -17.5f, -15.6f, -14.3f, -13.4f, -12.6f, -12.0f, -11.5f, -11.0f, -10.6f, -10.2f };
     static const float ROOM[11] = { -18.7f, -18.1f, -17.6f, -18.3f, -17.9f, -17.8f, -17.4f, -18.1f, -17.7f, -17.7f, -17.0f };
     static const float GATED[11] = { -8.2f, -7.2f, -6.7f, -6.4f, -6.3f, -6.2f, -6.2f, -6.1f, -6.1f, -6.1f, -6.1f };
     static const float SHIMMER[11] = { -18.7f, -16.6f, -15.4f, -14.6f, -13.9f, -13.7f, -13.3f, -12.8f, -12.7f, -12.4f, -12.1f };
-    const float* t = x.type == FX_HALL ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
+    const float* t = x.type == FX_HALL || x.type == FX_SPRING ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
     if (!t) return 0;
-    const double p = std::clamp(double(x.p[0]), 0.0, 100.0) / 10;
+    const double p = std::clamp(double(x.p[x.type == FX_SPRING ? 1 : 0]), 0.0, 100.0) / 10; // (a SPRING as a hall of its LENGTH: about as much tail)
     const int i = std::min(9, int(p));
     return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
 }
@@ -981,16 +1053,17 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
         // that gets there, and a second run finds nothing to do)
         std::vector<float> dry(e2.bus.size(), 0.f), wet(e2.bus.size(), 0.f);
         std::vector<std::vector<float>> wetK(size_t(numFx), std::vector<float>(e2.bus.size(), 0.f));
+        double reach[numFx][numFx];
+        fxReach(s, reach);
         for (int t = 0; t < s.nTracks; ++t) {
-            double reach[numFx][numFx];
-            fxReach(s, reach); // ---- the DSP-88 chain hook (3.1): what each send brings to each reverb through the feeds
             for (size_t b = 0; b < dry.size(); ++b) dry[b] += e2.tracks[size_t(t)].bins[b];
-            for (int k = 0; k < numFx; ++k) {
-                if (!reverb(s.fx[size_t(k)].type)) continue;
-                double sp = 0; // (no feeds: the send into k alone, exactly)
-                for (int j = 0; j < numFx; ++j) if (reach[j][k] > 0) sp += std::pow(after.tracks[size_t(t)].sends[j] / 100, 2) * reach[j][k];
-                const double f = sp * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(k)])); // (its type and size: reverbEnergyDb)
-                for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(k)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
+            for (int j = 0; j < numFx; ++j) { // (slot j's wet: what reaches it from each send through the chain's feeds, section 3.1)
+                if (!reverb(s.fx[size_t(j)].type)) continue;
+                double in = 0;
+                for (int k = 0; k < numFx; ++k) in += std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * reach[k][j];
+                if (in <= 0) continue;
+                const double f = in * std::pow(s.fx[size_t(j)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(j)])); // (its type and size: reverbEnergyDb)
+                for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(j)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
             }
         }
         auto wetAt = [&](double gDb) {

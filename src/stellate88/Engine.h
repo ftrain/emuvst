@@ -345,6 +345,7 @@ private:
     std::vector<float> sendBuf;   // numFx * 2 * maxBlock
     std::vector<float> fxOut;     // numFx * 2 * maxBlock: each slot's output (it returns to the mix and feeds the next)
     std::vector<float> recMono;   // maxBlock
+    std::vector<float> keyBuf;    // numTracks * maxBlock: a track as an insert's key hears it (section 37: the VOCODER's modulator)
     FxSlotProc fx[numFx];
     TrackTrim trim;  // ---- MXA-88 (Mix.h, Master.h)
     Master master;

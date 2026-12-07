@@ -953,6 +953,56 @@ module.exports = (H, assert) => {
         assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], n + ' rows: nothing overflows'); }
     } finally { while (JSON.stringify(M.song) !== saved && window.S88Doc.canUndo()) V.undo(); H.page('notes'); H.frames(1); }
   };
+  // the effects pack (spec 37): the new inserts and sends listed, the VOCODER's KEY, a list setting picked, a send's program
+  // as an insert, a send slot's parameter as a destination
+  T['MIX: the effects pack (37): inserts and sends listed, VOCODER KEY, ROTARY SPEED, HALL as an insert, FX B P3'] = async () => {
+    const saved = json();
+    try {
+      closeAll(); keys(0); H.page('mix');
+      const PACK = ['HARMONIZER', 'VOCODER', 'SPRING', 'ROTARY', 'WAH', 'TREMOLO', 'EXCITER', 'FORMANT', 'DE-ESSER', 'RING MOD', 'DIMENSION', 'TAPE', 'RESONATOR', 'LO-FI'];
+      const SENDS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
+      // the lists: the insert picker has the pack and the sends' programs, the send slot's the pack's five
+      while (V.inserts(V.tr()).length) C.exec('insert.remove', { t: 0, slot: 0 });
+      C.exec('insert.add', { t: 0, type: 'FILTER' }); U.mix.slot = 0; H.frames(1);
+      H.clickId('mx.itype'); H.frames(1);
+      const labels = K.menu.opts.map(o => o.label || o);
+      for (const n of PACK.concat(SENDS)) assert(labels.includes(n), 'the insert list has ' + n);
+      closeAll();
+      for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
+      // VOCODER: a KEY pick; another track is its key, its own track refused, NONE clears it
+      C.exec('insert.type', { t: 0, slot: 0, value: D.INSERTS.indexOf('VOCODER') }); H.frames(1);
+      assert.strictEqual(V.inserts(V.tr())[0].type, 'VOCODER');
+      const kp = H.hit('mx.ikey'); assert(kp && kp.kind === 'pick', 'a KEY pick');
+      assert.strictEqual(kp.get(), 0, 'NONE at first');
+      C.exec('insert.key', { t: 0, slot: 0, value: 2 }); assert.strictEqual(V.inserts(V.tr())[0].key, 1, 'track 2 is the key');
+      assert.strictEqual(C.exec('insert.key', { t: 0, slot: 0, value: 1 }), false, 'its own track refused');
+      C.exec('insert.key', { t: 0, slot: 0, value: 0 }); assert(!('key' in V.inserts(V.tr())[0]), 'NONE: no key');
+      V.undo(); assert.strictEqual(V.inserts(V.tr())[0].key, 1, 'one undo');
+      // HALL as an insert: the send's settings, a MIX of 30
+      C.exec('insert.add', { t: 0, type: 'HALL' }); H.frames(1);
+      const hall = V.inserts(V.tr())[1];
+      assert.strictEqual(hall.type, 'HALL'); assert.strictEqual(hall.mix, 30, 'HALL starts at MIX 30');
+      assert.deepStrictEqual(D.insertDef('HALL').params.map(q => q.label), ['SIZE', 'PRE-DELAY', 'DAMPING', 'WIDTH'], 'the send\'s settings');
+      U.mix.slot = 1; H.frames(1); assert(H.hit('mx.ip0') && H.hit('mx.imix'), 'its settings and MIX drawn');
+      // ROTARY on send B: SPEED is a pick (BRAKE, SLOW, FAST); picking FAST by its menu
+      C.exec('fx.type', { k: 1, value: D.FX_TYPES.indexOf('ROTARY') }); H.frames(1);
+      assert.deepStrictEqual(M.song.fx[1].p, [1, 20, 60, 50], 'ROTARY\'s settings start at its own');
+      const sp = H.hit('fx.p1.0'); assert(sp && sp.kind === 'pick', 'SPEED is a pick');
+      H.click(...H.center(sp)); H.frames(1);
+      assert(K.menu && K.menu.id === 'fx.p1.0', 'the menu opens');
+      assert.deepStrictEqual(K.menu.opts.map(o => o.label || o), ['BRAKE', 'SLOW', 'FAST']);
+      H.click(...H.center(K.hits.find(h => h.menuItem === 2))); H.frames(1);
+      assert.strictEqual(M.song.fx[1].p[0], 2, 'FAST');
+      // FX B P3: a destination, named by the effect in the slot
+      const d = V.destFor('fx.param', { k: 1, j: 2 });
+      assert(d && d.id === 'FX B P3', 'FX B P3 is modulatable');
+      assert.strictEqual(M.destOf('FX B P3').group, 'EFFECTS');
+      assert.strictEqual(V.destLabel('FX B P3'), 'EFFECT B · ROTARY · SPREAD');
+      assert.strictEqual(V.destLabel('FX B P3', null, true), 'FX B · ROTARY · SPREAD');
+      assert(!H.texts.some(x => /\[object/.test(x.s)), 'nothing says [object');
+      assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
+    } finally { closeAll(); V.setSong(saved); H.page('notes'); H.frames(1); }
+  };
   // DRIVER tied to the operators (spec 38): each table says what it drives (WAVE and PULSE a set of operators, ghosted
   // where they cannot drive one, ALL); each is drawn as what it does, with the row playing and the tick on both; STARTS
   // sets the tables on the operators they can drive; AUDITION holds a note; SOUND marks the operators DRIVEN
