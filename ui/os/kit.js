@@ -262,7 +262,8 @@ K.ghostRegion = (id, x, y, w, h, o, kind) => K.region(x, y, w, h, { id, tip: gho
 // a control bound to a command (o.cmd and its o.args) that has not been told: can it run (the command graph). Without
 // args it cannot be asked (a control with its own get and set that names its command for the registry): it is not
 // a ghost (C.bind's controls are told: their disabled)
-const ghosted = o => { if (o.disabled != null) return !!o.disabled; return !!(o.cmd && o.args && C() && C().get(o.cmd) && !C().can(o.cmd, o.args)); };
+// (a command whose when looks at the value it is given, a choice from a list: not judged by the one shown, C.readsValue)
+const ghosted = o => { if (o.disabled != null) return !!o.disabled; if (!(o.cmd && o.args && C() && C().get(o.cmd)) || C().readsValue(o.cmd)) return false; return !C().can(o.cmd, o.args); };
 K.ghosted = ghosted;
 
 // ======================================================================= button
@@ -362,7 +363,7 @@ K.field = (id, x, y, w, h, o) => {
   const ed = K.edit && K.edit.id === id ? K.edit : null;
   if (ed) {
     const r = K.textField(id, bx, y, bw, h, ed.o);
-    r.kind = 'field'; r.get = o.get; r.editing = true; r.cmd = o.cmd; r.args = o.args;
+    r.get = o.get; r.editing = true; r.cmd = o.cmd; r.args = o.args;
     if (o.def !== undefined && K.now() - (ed.opened || 0) < 400) r.dbl = () => { K.cancelEdit(); set(o.def); }; // (the second click of a double-click: the reset)
     return r;
   }
@@ -498,7 +499,8 @@ const routed = dest => !!(dest && K.destHook && K.destHook.routes(dest).length);
 // alike. A press puts the value under the pointer (shift: a fine drag, a quarter as fast, from where it was), a drag
 // moves it, the release ends it; the wheel steps it (a 64th of its range); a double-click resets it; a right-click
 // opens o.menu (else MODULATE / AUTOMATE when it is a destination). o.touch (LO-RES, a finger): a drag must go 5 px
-// along it before it takes (up and down scroll the list it is in), a tap puts the value there.
+// along it before it takes (up and down scroll the list it is in), a tap puts the value there, a long press offers
+// RESET (and TYPE: the number pad).
 // o.set(v, final, smooth): every move (final false), the release (final true), the wheel and a reset (final, smooth
 // 'JUMP' from the wheel). A command that cannot run now: a ghost.
 // o: {get, set, min, max, def, step, mid, col, label, fmt, text, target, lane, dest, tip, cmd, cmds, args, menu, touch,
@@ -528,9 +530,9 @@ K.bar = (id, x, y, w, h, o) => {
   const tip = K.movedBy(o.tip || o.label || '', o.dest && K.destHook ? K.destHook.routes(o.dest) : []);
   return K.region(hx, hy, hw, hh, { id, cursor: 'ew', kind: o.kind || 'slider', axis: o.touch ? 'x' : undefined, dest: o.dest, ownMenu: !!o.menu, cmd: o.cmd, cmds: o.cmds, args: o.args, tip, extra: o.extra,
     get: o.get, set: nv => put(q(nv), true, 'JUMP'), min: o.min, max: o.max, def: o.def, step, fmt: o.fmt,
-    down: (mx, my, e) => {
+    down: o.touch ? null : (mx, my, e) => {
       if (e && e.button === 2 && o.menu) { K.drag = null; o.menu(mx, my); return; }
-      const d = K.drag; if (!d || o.touch) return;
+      const d = K.drag; if (!d) return;
       if (K.mouse.shift) { d.fx = mx; d.fv = o.get(); } else put(at(mx), false);
     },
     move: mx => {
@@ -541,7 +543,7 @@ K.bar = (id, x, y, w, h, o) => {
     up: (mx, my, d) => { if (!d) return; if (o.touch) { if (d.lock && !d.passed) put(at(mx), true); return; } put(d.last != null ? d.last : at(mx), true); },
     click: o.touch ? (mx, my, d) => { if (d && d.moved) return; put(at(mx), true); } : null,
     wheel: dd => put(q((o.target != null ? o.target : o.get()) + dd * Math.max(step, Math.round(span / 64))), true, 'JUMP'),
-    dbl: o.def !== undefined ? () => put(o.def, true) : null });
+    dbl: o.def !== undefined && !o.touch ? () => put(o.def, true) : null }); // (a finger: the long press offers RESET, lo-frame.js; two quick taps are two taps)
 };
 // a value control's set from C.bind (set(v)): only when it changes (the release sets what the last move set: nothing)
 const onChange = o => nv => { if (nv !== o.get()) o.set(nv); };
@@ -917,7 +919,7 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const area = d.input && d.input.lines > 1 && typeof K.textArea === 'function', ih = area ? d.input.lines * 15 + 10 : 22, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
+  const area = d.input && d.input.lines > 1 && typeof K.textArea === 'function', ih = area ? d.input.lines * 15 + 10 : K.ROW, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
   const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - ib) / lh) : 99), h = 40 + lines.length * lh + ib + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
@@ -925,7 +927,7 @@ K.drawDialog = () => {
   let by = r.y + 8 + lines.length * lh + 4;
   if (d.input) { (area ? K.textArea : K.textField)('dlg.input', r.x + 6, by, r.w - 12, ih, { get: () => d.value, set: v => { d.value = v; }, tip: d.input.tip || 'Type a name', max: d.input.max, upper: d.input.upper }); by += ib; }
   if (d.extraDraw) { d.extraDraw(r.x + 6, by, r.w - 12, d.extraH || 0, K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value); by += d.extraH || 0; } // (what the typing makes, live: the LYRIC pop-up)
-  const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
+  const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : K.ROW; // (finger-sized in LO-RES)
   d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, primary: b.col === 'select' || !!b.primary, face: b.col && b.col !== 'select' ? b.col : null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
     click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));
   K.overlayBegin(0);

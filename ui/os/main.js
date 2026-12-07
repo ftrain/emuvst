@@ -238,8 +238,8 @@ function sidebar() {
   s.tracks.forEach((t, i) => {
     const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = V.stealFlash && V.stealFlash(i) ? 'rec' : G.TRACK[i % 8]; // (red a moment: the budget took a note)
     G.bevel(x + 2, y, w - 4, ch, !sel, sel ? 'g13' : hv ? 'g11' : 'face');
-    G.fill(x + 2, y, 6, ch, c); G.fill(x + 8, y, 1, ch, 'ink');
-    if (sel) G.frame(x + 1, y - 1, w - 2, ch + 2, 'ink', 2);
+    G.fill(x + 2, y, K.STRIPE, ch, c); G.fill(x + 2 + K.STRIPE, y, 1, ch, 'ink');
+    if (sel) K.selFrame(x + 2, y, w - 4, ch);
     const silent = t.mute || (anySolo && !t.solo);
     K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', cmds: ['track.select', 'track.move', 'track.rename'], tip: `${t.name}, ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
       down: () => { C.exec('track.select', { t: i }); }, dbl: () => C.exec('track.rename', { t: i }), move: (mx, my) => { const to = K.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },

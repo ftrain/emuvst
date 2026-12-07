@@ -155,7 +155,7 @@ function draw(r) {
   D.ALGOS.forEach((al, i) => {
     const tx = sx0 + i * (tw + gap), on = pt.algo === i, id = 'snd.alg' + i, hv = K.isHover(id);
     K.bevel3(tx, y, tw, th, K.isDrag(id), on ? 'white' : hv ? 'g13' : 'g12');
-    if (on) G.frame(tx - 1, y - 1, tw + 2, th + 2, 'amber', 2);
+    if (on) K.selFrame(tx, y, tw, th);
     G.algoArt(al, tx + 13, y + 4, tw - 17, th - 8, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
     K.label(id + '.n', tx + 2, y + 8, 12, String(i + 1), on ? 'ink' : 'g4', 'small');
     K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
@@ -177,7 +177,7 @@ function draw(r) {
     V.popover('kind' + k, x, y + 44, 3 * 72 + 16, 3 * 62 + 34, 'OPERATOR ' + OPN[k] + ' IS…', p => {
       D.OPTYPES.forEach((ty, i) => {
         const tx = p.x + (i % 3) * 72, tyy = p.y + Math.floor(i / 3) * 62, on = (op.type || 'OFF') === ty, h2 = K.isHover('op' + k + '.type' + i);
-        K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, tyy - 1, 70, 60, 'amber', 2);
+        K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) K.selFrame(tx, tyy, 68, 58);
         G.icon('T_' + ty, tx + 18, tyy + 5, 'ink', null, 32);
         K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, 'ink', 'small', 'center');
         const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)

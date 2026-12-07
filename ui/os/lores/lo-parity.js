@@ -86,7 +86,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'pad.mute': [['lo.tool', { value: 5 }, DRUM]], 'pad.solo': [['lo.tool', { value: 6 }, DRUM]],
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
   'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'program.edit': [['program.keep', {}]], 'program.remove': [['program.keep', {}]], 'section.pc': [['program.keep', {}]],
-  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]],
+  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]], // (a drum track's: the TRACK view on one)
   'step.tie': [['lo.tool', { value: 0 }, MONO]], 'step.slide': [['lo.tool', { value: 1 }, MONO]], 'step.accent': [['lo.tool', { value: 2 }, MONO]], 'step.pitch': [['lo.view', { page: 'notes', v: 'steps' }, MONO]], 'step.gate': [['lo.view', { page: 'notes', v: 'steps' }, MONO]],
   'drum.accent': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 1 }, DRUM]], 'drum.accentStep': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 2 }, DRUM]], 'drum.velocity': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 3 }, DRUM]],
   'sel.toggle': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['roll.select', {}, PITCHED]], 'sub.add': [['roll.sub', {}, PITCHED]],

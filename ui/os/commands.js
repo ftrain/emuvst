@@ -46,6 +46,12 @@ C.can = (id, args) => {
   if (v === undefined) { v = C.when(id, args); canCache.set(key, v); }
   return v;
 };
+// does a command's when look at the value it is given (a choice from a list: pattern.queue, mod.dst)? A control that
+// offers a choice cannot be judged by the one it shows: any of the others may be one it can make (a route's
+// destination shows none). Such a control is not a ghost by the graph; a value command (value: a place in the song)
+// is asked with its value, C.bind
+const readsV = new Map();
+C.readsValue = id => { if (!readsV.has(id)) { const c = reg.get(id); readsV.set(id, !!(c && c.when && /\.value\b|\bvalue\b/.test(String(c.when)))); } return readsV.get(id); };
 // what a disabled control says: why it cannot run now (its whyNot), else its tooltip
 C.ghostTip = (id, args, tip) => C.whyNot(id, args) || tip || C.tipOf(id, args);
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
@@ -97,8 +103,9 @@ C.bind = (id, args = {}, extra = {}) => {
   const r = c.value ? C.range(id, args) : {};
   const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
   const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
-  // (a value control: can it run with the value it has now; an action: with its args)
-  let disabled = false; if (c.when) { let cur; try { cur = c.value ? C.getValue(id, args) : c.get ? c.get(C.ctx(), args) : undefined; } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
+  // (a value control: can it run with the value it has now; one that takes a number from a list and has no get of its
+  // own: the control asks, with the number it shows, K.pick)
+  let disabled; if (c.when && (c.value || c.get)) { let cur; try { cur = c.value ? C.getValue(id, args) : c.get(C.ctx(), args); } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
   return Object.assign({ cmd: id, args, dest, disabled, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
     set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
     min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);

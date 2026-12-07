@@ -227,7 +227,7 @@ function draw(r) {
   if (perf) { s.tracks.forEach((t, ti) => V.perfRow(ti, c.x + 6, rowYs[ti], labW - 8, rowHs[ti], bases[ti])); if (scH) V.perfSlideBar(c.x + 6 + V.PERF_HEAD, y + gridH + 2, V.PERF_W, { x: c.x + 6 + V.PERF_HEAD, y: c.y, w: V.PERF_W, h: y + gridH - c.y }); } // (the area: from the names in the ruler down)
   else s.tracks.forEach((t, ti) => {
     const ty = rowYs[ti], rowH = rowHs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
-    G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
+    G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, K.STRIPE, rowH - 1, col);
     const fw = 36, bh = Math.min(18, rowH - 3), by = ty + Math.round((rowH - 1 - bh) / 2), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo); // the row is the track: name, mute, solo, FOLLOW
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, ty + (rowH - 13) / 2, silent ? 'g7' : 'ink');
     const cg = V.tableOpOf(ti) >= 0 && rowH >= 17 ? 20 : 0; // a TABLE operator: its little cube, the live point in it

@@ -79,6 +79,7 @@ module.exports = (H, assert) => {
     for (const h of K.hits) {
       if (h.layer || !h.cmd || !KINDS.has(h.kind) || h.args === undefined || h.editing) continue;
       const c = C.get(h.cmd); if (!c || c.scope === 'ui' || !c.when) continue;
+      if (!(c.value || c.get) && C.readsValue(h.cmd) && h.kind !== 'button' && h.kind !== 'tab') continue; // (a choice from a list: not judged by the one it shows)
       const can = c.value || c.get ? !C.bind(h.cmd, h.args).disabled : C.when(h.cmd, h.args);
       if (h.disabled && can) bad.push(where + ' ' + h.id + ' (' + h.cmd + '): a ghost, but it can run');
       if (!h.disabled && !can) bad.push(where + ' ' + h.id + ' (' + h.cmd + '): drawn usable, but it cannot run');

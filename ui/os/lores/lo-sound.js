@@ -119,7 +119,7 @@ function algorithm(r, p) {
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), th = 31, y0 = b.y + 12;
   D.ALGOS.forEach((al, i) => {
     const c = cs[i % 4], y = y0 + Math.floor(i / 4) * (th + 2), on = pt.algo === i, id = 'lo.alg.' + i;
-    K.bevel3(c[0], y, c[1], th, K.isDrag(id), on ? 'white' : 'g12'); if (on) G.frame(c[0] - 1, y - 1, c[1] + 2, th + 2, 'amber', 2);
+    K.bevel3(c[0], y, c[1], th, K.isDrag(id), on ? 'white' : 'g12'); if (on) K.selFrame(c[0], y, c[1], th);
     G.algoArt(al, c[0] + 14, y + 3, c[1] - 18, th - 6, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
     K.label(id + '.n', c[0] + 3, y + 8, 12, String(i + 1), on ? 'ink' : 'g4', 'small');
     K.region(c[0], y, c[1], th, { id, cursor: 'finger', cmd: 'sound.algo', args: { value: i }, tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }) });

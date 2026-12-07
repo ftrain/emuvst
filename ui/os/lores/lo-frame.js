@@ -174,8 +174,8 @@ const SHEET_NAMES = { word: ['THE WORD', 'pVoice', 'The word picked: its sounds,
   pick: ['CHOOSE', 'caret', 'The choices'], views: ['VIEWS', 'more16', "Choose a view"] };
 const SHEETS = LO.SHEETS = {
   tracks: () => ({ title: 'TRACKS', items: M.song.tracks.map((t, i) => ({ label: (i + 1) + ' ' + t.name, hint: D.MODE_NAME(t.mode), cmd: 'track.select', args: { t: i }, on: i === U.track, col: G.TRACK[i % 8] }))
-    .concat(C.when('track.add', { mode: 0 }) ? [{ head: 'ADD A TRACK' }, { label: '+ POLY', cmd: 'track.add', args: { mode: 0 } }, { label: '+ MONO', cmd: 'track.add', args: { mode: 1 } }, { label: '+ DRUMS', cmd: 'track.add', args: { mode: 3 } }]
-      .concat(V.addTrackItems().filter(it => it.cmd === 'track.addPreset').map(it => ({ label: '+ ' + it.args.name, hint: it.hint, cmd: it.cmd, args: it.args }))) : []) }),
+    .concat([{ head: 'ADD A TRACK' }, { label: '+ POLY', cmd: 'track.add', args: { mode: 0 } }, { label: '+ MONO', cmd: 'track.add', args: { mode: 1 } }, { label: '+ DRUMS', cmd: 'track.add', args: { mode: 3 } }]) // (greyed when the song is full: a tap says why)
+    .concat(C.when('track.add', { mode: 0 }) ? V.addTrackItems().filter(it => it.cmd === 'track.addPreset').map(it => ({ label: '+ ' + it.args.name, hint: it.hint, cmd: it.cmd, args: it.args })) : []) }), // (the presets: only when one can be added)
   patterns: () => { const tr = V.tr(); return { title: tr.name + ': PATTERNS', items: tr.patterns.map((p, i) => ({ label: p.name + ' · ' + p.len + ' STEPS', cmd: 'pattern.queue', args: { t: U.track, value: i }, on: i === tr.cur, col: G.TRACK[U.track % 8] }))
     .concat(LO.newNotes(), [{ label: '+ NEW PATTERN', cmd: 'pattern.new' }, { label: 'DUPLICATE ' + V.pattern().name, cmd: 'pattern.dup' }, { label: 'INIT ' + V.pattern().name, cmd: 'pattern.clear' }, { label: 'DELETE ' + V.pattern().name, cmd: 'pattern.delete' }]) }; },
   // the track's inserts (MIX): a slot opens its sheet

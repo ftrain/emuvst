@@ -47,7 +47,7 @@ function song(r, p) {
       // the name: a tap chooses it; on the one chosen, a tap opens it
       const nid = 'lo.ar.s' + k, pr = K.isDrag(nid) && !K.drag.moved;
       if (ghost) { K.bevel3(cx, y, cw, 26, pr, 'g3'); G.frame(cx + 1, y + 1, cw - 2, 24, col); } else K.bevel3(cx, y, cw, 26, pr, col);
-      if (sel) G.frame(cx - 1, y - 1, cw + 2, 28, 'white', 2);
+      if (sel) K.selFrame(cx, y, cw, 26);
       if (k === now) G.icon('play', cx + 3, y + 7, ghost ? 'white' : 'ink');
       K.elide(nid + '.n', cx + (k === now ? 17 : 5), y + 13, cw - (k === now ? 21 : 9), (ghost ? '◦ ' : '') + (k + 1) + ' ' + sceneName(k), ghost ? 'white' : 'ink', 'small');
       K.region(cx, y, cw, 26, { id: nid, cursor: 'finger', cmd: sel ? 'lo.view' : 'section.select', args: sel ? { page: 'arrange', v: 'section' } : { k }, cmds: ['section.select', 'lo.view'], tip: sceneName(k) + (ghost ? ', a ghost: the same scene again' : '') + (sel ? '. Tap to open it' : '. Tap to choose it'),
@@ -85,7 +85,7 @@ function section(r, p) {
       s.progs.length ? B('lo.sheet', { kind: 'sceneProg', k: i }, 'CHORDS: ' + ((s.progs[LO.gets['scene.prog']({ k: i })] || {}).name || 'NONE'), 'chord') : { label: 'NO CHORDS' }], h: 30 },
     { row: [{ label: 'WHAT EACH TRACK PLAYS', col: 'g4', w: '2fr' }, B('lo.alone', {}, 'ALONE', null, { on: alone, col: 'amber', ink: 'ink' })] },
     ...s.tracks.flatMap((t, ti) => { const pi = sc.pats[ti], pat = pi >= 0 ? t.patterns[pi] : null;
-      const row = { row: [{ draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, 'g12'); G.fill(xx, y, 5, h, G.TRACK[ti % 8]); K.elide('lo.ar.tn' + ti, xx + 9, y + h / 2, ww - 12, t.name, 'ink', 'small'); } },
+      const row = { row: [{ draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, 'g12'); G.fill(xx, y, K.STRIPE, h, G.TRACK[ti % 8]); K.elide('lo.ar.tn' + ti, xx + 9, y + h / 2, ww - 12, t.name, 'ink', 'small'); } },
         B('lo.sheet', { kind: 'cell', k, t: ti }, pat ? pat.name : 'REST', pat ? 'pPattern' : 'del', { w: '1.3fr', tip: t.name + ' in ' + sceneName(k) + ': choose its pattern', leads: ['cell.set', 'cell.newNotes', 'section.pc'] })] };
       if (t.mode !== 3) return [row];
       // a drum track: its pads here, a tap drops one from the scene (or plays it again); one dropped is dimmed

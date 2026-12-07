@@ -47,7 +47,10 @@ LO.bar = (id, x, y, w, h, o, label, col) => K.bar(id, x, y, w, h, Object.assign(
 // command's), fmt}
 LO.pick = (id, x, y, w, h, o) => {
   const b = C.bind(o.cmd, o.args || {}), v = LO.getOf(o.cmd, o.args || {}), opts = o.opts || LO.optsOf(o.cmd, o.args || {}), cur = opts[v] != null ? (typeof opts[v] === 'string' ? opts[v] : opts[v].label) : String(v);
-  const pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.floor(w * 0.45), Math.ceil(G.tw(o.label, 'small')) + 8) : 0, off = b.disabled;
+  const pr = K.isDrag(id) && !K.drag.moved, lw = o.label ? Math.min(Math.floor(w * 0.45), Math.ceil(G.tw(o.label, 'small')) + 8) : 0;
+  // can it be chosen now: a value command, with its value (C.bind's); one whose when looks at the choice: not judged by
+  // the one shown (C.readsValue); else with its args
+  const c = C.get(o.cmd), off = c && (c.value || c.get) ? !!b.disabled : !C.readsValue(o.cmd) && !C.can(o.cmd, o.args || {});
   if (off) K.ghostBox(x, y, w, h); else K.bevel3(x, y, w, h, pr, 'g12'); // (a choice that cannot be made now: a ghost, K.GHOST)
   if (o.label) K.elide(id + '.l', x + 4, y + h / 2, lw - 6, o.label, off ? K.GHOST.ink : 'g5', 'small');
   K.elide(id + '.v', x + lw + 2, y + h / 2, w - lw - 16, o.fmt ? o.fmt(v) : cur, off ? K.GHOST.ink : 'ink', 'small');
@@ -243,7 +246,7 @@ LO.list = (id, r, items, o = {}) => {
       const ok = !it.disabled && (!it.cmd || it.act || C.when(it.cmd, it.args || {})), pr = K.isDrag(rid) && !K.drag.moved, on = !!it.on;
       K.bevel3(x, yy, a.w - 1, RH, pr, on ? 'select' : pr ? 'g11' : 'g12');
       let tx = x + 5;
-      if (it.col) { G.fill(x + 3, yy + 3, 4, RH - 6, it.col); tx += 6; }
+      if (it.col) { G.fill(x + 3, yy + 3, K.STRIPE, RH - 6, it.col); tx += 6; }
       if (it.icon && G.hasIcon(it.icon)) { G.icon(it.icon, tx, yy + 7, !ok ? 'g7' : on ? 'white' : 'ink', null, 12); tx += 15; }
       const hw = it.hint ? Math.min(64, Math.ceil(G.tw(it.hint, 'small')) + 4) : 0;
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');

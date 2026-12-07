@@ -2982,13 +2982,17 @@ four ways. All of it is in the toolkit (ui/os/kit.js); the views only swap their
   why), menu items (greyed in place, not hidden, not lit by the pointer), and LO-RES's numbers, choices and lists. A
   control with its own get and set names its command and its args to be asked; those that did not are bound now
   (a section's BARS, a PERFORM row's pattern, the automorph's legs, LO-RES's insert bars and VEL).
+  A control that offers a choice from a list (a pattern to queue, a route's destination) is not judged by the one
+  it shows (`C.readsValue`): any other may be one it can make. LO-RES's ADD A TRACK rows stay in the sheet, greyed
+  when the song is full.
   tests/ui/widgets.js lints every page in both modes: a control is a ghost exactly when its command cannot run.
 - **One value bar** (`K.bar`): PERFORM's cells, MIX's strips, `K.slider` (its bar; `inside`: its name and value in
   it), LO-RES's bars and its PERFORM bars are this one widget. One zero rule (the bottom of the range; zero when
   the range crosses it; the default when the value rests in the middle, an EQ gain), one badge (`K.badge`: L red at
   the left for a lane, M cyan at the right for a route; the same badge, framed, over a field's corner), one
   behaviour (a press puts the value there, shift a fine drag, the wheel a 64th of the range, a double-click resets;
-  `o.touch` for a finger: 5 px along before it takes, a tap sets). Everything it draws stays in its rect, its line a
+  `o.touch` for a finger: 5 px along before it takes, a tap sets, a long press offers RESET and TYPE; two quick taps
+  are two taps). Everything it draws stays in its rect, its line a
   pixel in, the target mark too (it stuck out a pixel above and below), so bars stacked at any pitch look alike;
   MIX's LOW CUT bar, two pixels short of its neighbours, is now their height.
 - **One meter** (`K.meter`): one scale (`K.meterLevel`: the level x 1.4; it was 1.1 to 1.5 by place) and one ramp
