@@ -1,7 +1,8 @@
 // STELLATE 88: LO-RES TABLE (spec 13.6, 13.7; HI-RES's TABLE, a finger's way). FRAMES: the set (choose, new, copy,
 // rename, delete, play it on the operator) and its frames as tiles (a tap chooses one, or aims at it); what to do with
 // the frame chosen. WAVE: the frame drawn with a finger, its brushes, plain waves, NORM INV REV, sixteen harmonics.
-// CUBE: the set in 3D (the waterfall or the cube; a drag turns it), the operator's X Y Z. MORPH: the automorph, its
+// GRID: the frames flat, X by Y and a layer of Z, a tap to move there or aim (spec 38). CUBE: the set in 3D (the
+// waterfall or the cube; a drag turns it), the operator's place along each axis, named. MORPH: the automorph, its
 // legs, AIM. On a track whose operator is not a TABLE operator, it says so and offers to make it one.
 (function () {
 'use strict';
@@ -89,6 +90,24 @@ function wave(r, p) {
 }
 LO.SHEETS.tableShapes = () => ({ title: 'A PLAIN WAVE FOR THE FRAME', items: Object.keys(TL().SHAPES).map(name => ({ label: name, cmd: 'table.shape', args: { name } })) });
 
+// ======================================================================= GRID: the frames flat, a finger's way (spec 38)
+// The set as HI-RES's GRID draws it (X by Y, a layer of Z; a row wraps): a tap puts the operator there, or with AIM adds
+// a point to the path; Z a bar of its own (or the layer looked at); the axes by what grows along them.
+function gridView(r, p) {
+  const b = LO.header(r, p), S = state(); if (!S) return;
+  const { set, d, op, plays } = S, cube = TL().isCube(d), live = plays ? TL().livePos(op, d) : [T.frame % d[0], 0, 0], nm = a => TL().axisName(set, a), rows = [];
+  rows.push({ text: plays ? (T.aim ? 'AIMING: TAP TO ADD A POINT' : 'TAP TO MOVE ' + 'ABCD'[U.op] + ' THERE') : S.ok ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS ' + op.table + '. TAP A FRAME' : 'NO TABLE OPERATOR ON THIS TRACK', col: plays ? 'ink' : 'g5' });
+  rows.push({ h: 104, draw: (x, y, w, h) => TL().grid(set, d, op, plays, live, x, y, w, h, { id: 'lo.tb.g', left: 14, zH: 0, noTimes: true }) });
+  if (cube && d[2] > 1) {
+    if (plays) rows.push({ bar: 'op.value', args: { k: U.op, key: 'posZ' }, label: nm(2) + ' (Z): THE LAYER', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } });
+    else rows.push({ row: [{ label: nm(2), w: '2fr' }].concat(Array.from({ length: d[2] }, (_, k) => B('table.layer', { value: k }, String(k + 1), null, { on: (T.layer | 0) === k, col: 'select' }))) });
+  }
+  rows.push({ row: [S.ok && plays ? B('table.aim', {}, T.aim ? 'AIMING' : 'AIM', 'bullseye', { col: 'amber', ink: 'ink', w: '2fr' }) : S.ok ? B('table.use', {}, 'PLAY ON ' + 'ABCD'[U.op], 'link', { col: 'opTABLE', ink: 'ink', w: '2fr' }) : B('op.kind', { k: U.op | 0, type: 'TABLE' }, 'MAKE ' + 'ABCD'[U.op | 0] + ' A TABLE', 'oTABLE', { w: '2fr' }),
+    B('sound.audition', {}, 'AUDITION', 'speaker', { hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink', w: '2fr' })] });
+  rows.push({ text: set.frames.length + ' FRAMES, ' + d.join(' X ') + (cube ? ': ' + [0, 1, 2].filter(a => d[a] > 1).map(nm).join(', ') : ''), col: 'g5' });
+  LO.form('lo.tb.gr', b, rows.map(wide));
+}
+
 // ======================================================================= CUBE: the set in 3D, the operator's place in it
 function cubeView(r, p) {
   const b = LO.header(r, p), S = state(); if (!S) return;
@@ -102,7 +121,7 @@ function cubeView(r, p) {
     { h: 70, draw: pic },
     { row: [B('table.view', { v: 1 }, '3D', null, { col: 'select' }), B('table.view', { v: 2 }, 'CUBE', null, { col: 'select' }), B('table.squareOn', {}, 'SQUARE ON', null)] },
   ];
-  if (S.ok && plays) [['pos', 'X'], ['posY', 'Y'], ['posZ', 'Z']].forEach(([key, lab]) => rows.push({ bar: 'op.value', args: { k: U.op, key }, label: lab + ': WHERE ' + 'ABCD'[U.op] + ' READS', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } }));
+  if (S.ok && plays) [['pos', 0], ['posY', 1], ['posZ', 2]].forEach(([key, a]) => rows.push({ bar: 'op.value', args: { k: U.op, key }, label: TL().axisName(set, a) + ' (' + 'XYZ'[a] + ')', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } }));
   else rows.push({ text: S.ok ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS ' + op.table + ': FRAMES CAN SWITCH IT' : 'NO TABLE OPERATOR ON THIS TRACK', col: 'g5' });
   rows.push({ text: set.frames.length + ' FRAMES, ' + d.join(' X '), col: 'g5' });
   LO.form('lo.tb.cb', b, rows.map(wide));
@@ -139,10 +158,11 @@ function morph(r, p) {
 LO.add({ key: 'table', name: 'TABLE', icon: 'pTable', tab: 'more', hi: 'table', tip: 'Wavetables, the cube and the automorph',
   covers: ['table.open', 'op.kind', 'op.select', 'table.back'],
   views: [{ key: 'frames', name: 'FRAMES', covers: ['table.set', 'table.new', 'table.copy', 'table.rename', 'table.delete', 'table.use', 'table.newCube', 'table.frame', 'table.aimAt', 'table.addFrame', 'table.dupFrame', 'table.delFrame', 'table.moveFrame', 'table.drawFrame', 'table.playFrom', 'table.morphTo'] },
+    { key: 'grid', name: 'GRID', covers: ['table.place', 'table.layer', 'table.aim', 'morph.aimPoint', 'table.aimAt', 'sound.audition', 'op.value'] },
     { key: 'wave', name: 'WAVE', covers: ['table.draw', 'table.tool', 'table.shape', 'table.frameOp', 'table.harmonics', 'lo.sheet'] },
     { key: 'cube', name: 'CUBE', covers: ['table.turn', 'table.view', 'table.squareOn', 'op.value'] },
     { key: 'morph', name: 'MORPH', covers: ['table.aim', 'morph.*'] }],
   draw(r, p) { const b0 = { x: r.x, y: r.y, w: r.w, h: r.h };
     if (!state() || !state().ok && LO.viewOf('table') !== 'frames') { const b = LO.header(b0, p); return noTable(b); }
-    const v = LO.viewOf('table'); if (v === 'wave') wave(r, p); else if (v === 'cube') cubeView(r, p); else if (v === 'morph') morph(r, p); else frames(r, p); } });
+    const v = LO.viewOf('table'); if (v === 'wave') wave(r, p); else if (v === 'cube') cubeView(r, p); else if (v === 'morph') morph(r, p); else if (v === 'grid') gridView(r, p); else frames(r, p); } });
 })();

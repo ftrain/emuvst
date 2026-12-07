@@ -364,6 +364,27 @@ P('SID', 'SWEEP BASS', { filter: 'LP12', cut: 40, res: 70, drive: 15, slop: 0, k
 P('SID', 'PULSE TRI ORGAN', { filter: 'LP12', cut: 100, slop: 0, ops: [osc('PULSE&TRI', { pw: 40, env: env(5, 400, 90, 200) }), osc('PULSE&TRI&SAW', { ratio: R(2), pw: 60, level: 50, env: env(5, 400, 90, 200) })],
   drv: drv({ vib: { depth: 15, speed: 10, delay: 30 } }) });
 
+// ======================================================================= MANGLE operators (docs/STELLATE88.md 1)
+// A MANGLE operator rewrites the notes of the operator to its left, which plays them as a layer of its own (lifted out of
+// the algorithm, a carrier): a pad that holds while its glass arpeggiates, a pluck whose second string echoes, a choir
+// whose top singer strums, a bass whose click ratchets. Its chain: mangle p as M.MANGLES defines them
+const mgl = (...chain) => op({ type: 'MANGLE', mangles: chain.map(([type, p]) => ({ type, on: 1, p })) });
+P('PAD', 'GLASS ARP PAD', { filter: 'LP12', cut: 92, width: 90, ops: [
+  fm(4, { level: 55, fb: 10, env: env(0, 420, 0, 260) }), mgl(['ARP', { mode: 2, rate: 1, oct: 2, gate: 45, latch: 0 }]),
+  osc('SAW', { unison: 2, detune: 16, env: env(600, 2000, 85, 1500) }), osc('TRIANGLE', { ratio: R(2), level: 35, env: env(800, 2000, 80, 1500) })] },
+  { note: 'A holds the chord; the glass (A, its own layer) arpeggiates it up and down, two octaves, in sixteenths' });
+P('PLUCK', 'ECHO PLUCK', { filter: 'LP12', cut: 104, width: 70, ops: [
+  pluck('PICK', { pos: 80, damp: 45, env: env(0, 2000, 0, 400) }), pluck('SOFT', { ratio: R(2), pos: 60, damp: 55, level: 55, pan: 30, env: env(0, 1500, 0, 300) }),
+  mgl(['ECHO', { time: 3, repeats: 3, decay: 45, pitch: 0 }])] },
+  { note: 'the second string (B) echoes on its own in dotted eighths; the first plays the notes as written' });
+vox('STRUM CHOIR', { width: 90, ops: [voice({ choir: 2, voiceType: VT.ALTO, harmony: HM.UNISON, env: env(80, 900, 90, 600) }),
+  voice({ choir: 1, voiceType: VT.SOPRANO, harmony: HM.UNISON, level: 80, pan: 20, env: env(30, 700, 90, 400) }),
+  mgl(['STRUM', { time: 70, dir: 2 }], ['ROLL', { chance: 30, count: 2, decay: 25 }])] }, 'ah men ah men',
+  { note: 'the altos hold the chord; the top singer (B) strums it, now and then twice' });
+P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: env(0, 250, 0, 150), ops: [
+  osc('SAW', { env: env(2, 600, 70, 120) }), fm(8, { level: 45, fb: 40, env: env(0, 40, 0, 30) }), mgl(['ROLL', { chance: 60, count: 3, decay: 35 }])] },
+  { note: 'the saw plays the line; its click (B, a layer) ratchets on six notes in ten' });
+
 // ======================================================================= KITS
 // a pad: a patch; the band kit's pads in lane order K S C H O T R B (kick, snare, clap, hat, open hat, tom, rim, bell)
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];

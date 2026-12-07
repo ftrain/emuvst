@@ -122,6 +122,8 @@ if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
   # the demo songs are what tools/make_songs.js writes, twice the same (tools/check_songs.js)
   add_test(NAME s88songs COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_songs.js)
+  # every genre BAND builds keeps its style's idiom (tools/idiom_check.js, docs/STELLATE88.md 28.10)
+  add_test(NAME s88idiom COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/idiom_check.js)
 endif()
 
 # Round 3: the wavetable cube, smoothed ramps, one ARP, the key lift, three inserts, the fuzzers' regressions
@@ -315,6 +317,17 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# MANGLE operators: a layer's own notes (an ARP over a held pad, two layers, the FM rule, live keys, words), SIMD equals
+# scalar, the pool, SMART MIX
+add_executable(s88opmangle tests/s88opmangle.cpp)
+target_link_libraries(s88opmangle PRIVATE s88_engine)
+add_test(NAME s88opmangle COMMAND s88opmangle WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# a song replaced while it plays (COMPOSE's MIX IN and UNDO): at the next bar, the arrangement's place kept
+add_executable(s88replace tests/s88replace.cpp)
+target_link_libraries(s88replace PRIVATE s88_engine)
+add_test(NAME s88replace COMMAND s88replace WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)
@@ -420,6 +433,9 @@ if(S88_NATIVE)
   # LO-RES, the 320x200 video mode: every tab by a finger, a drum step, the keys dragged, a name typed by taps, back to HI-RES
   add_test(NAME s88native_lores COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/lores.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  # LO-RES started wide and dense (--lores 433 2): the grid 433 x 200, the framebuffer 866 x 400, every tab by a finger
+  add_test(NAME s88native_lores_wide COMMAND STELLATE88_Native --headless --lores 433 2 --script ${CMAKE_SOURCE_DIR}/tests/native/lores_wide.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
   # the start-up screen (13.8): the devices on the bus and DMAOS's steps as lines, a key skips it, a part that fails
   # said in words and gone past, LO-RES (--boot: the script starts at the machine's first frame)
   add_test(NAME s88native_boot COMMAND STELLATE88_Native --headless --boot --script ${CMAKE_SOURCE_DIR}/tests/native/boot.s88
@@ -432,7 +448,7 @@ if(S88_NATIVE)
   # source folder: the fixtures are its files)
   add_test(NAME s88native_drop COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/drop.s88
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_lores_wide s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 

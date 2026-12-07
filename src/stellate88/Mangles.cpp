@@ -12,7 +12,7 @@ namespace {
 constexpr int PO = 1, MO = 2, DR = 8, ALL = PO | MO | DR, PITCHED = PO | MO;
 const char* const DIV_LIST = "1/8|1/16|1/32|1/8 T|1/16 T";
 const char* const ECHO_LIST = "1/16|1/8 T|1/8|1/8 DOT|1/4 T|1/4|1/4 DOT|1/2|1 BAR";
-const char* const WORDS = "AGAIN|UP|SLOW|HEAD|FLIPPED|BACKWARDS|OCTAVES|BUSIER|SPARSER|HALF|PEDAL|WALKS|EIGHTHS";
+const char* const WORDS = "AGAIN|UP|SLOW|HEAD|FLIPPED|BACKWARDS|OCTAVES|BUSIER|SPARSER|HALF|PEDAL|WALKS|EIGHTHS|GROWS|LANDS|CARRIES|ANSWER|SHORTER|LATER|LONGER|DOUBLED|PICKUP|NO PICK|PADS|RINGS|CHUGS|PICKS|HATS|RIDE|FILL|STOPS|OUT";
 } // namespace
 
 const MangleInfo MANGLES[MG_COUNT] = {
@@ -114,7 +114,7 @@ const MangleInfo MANGLES[MG_COUNT] = {
         { "pitch", "PITCH", -12, 12, 0, nullptr, "SEMITONES PER REPEAT" } },
       "REPEATS NOTES, AS MIDI" },
     { "DEVELOP", "rew", ALL, nullptr, nullptr, nullptr, nullptr, 3, {
-        { "word", "WORD", 0, 12, 0, WORDS, "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)" },
+        { "word", "WORD", 0, 31, 0, WORDS, "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)" },
         { "every", "EVERY", 1, 16, 4, nullptr, "A CYCLE OF THIS MANY BARS" },
         { "on", "ON BAR", 1, 16, 4, nullptr, "THE BAR OF THE CYCLE IT HAPPENS ON" } },
       "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES" },
@@ -886,11 +886,163 @@ void develop(int word, const MangleCtx& c, NoteList& io, NoteList& tmp) {
         replace();
         return;
     }
+    // ---- the band's other words (docs/STELLATE88.md 28): the sentence's, the developing devices, the third chair's
+    // jobs and the drummer's. On a drum track the pitched ones leave the bar as it is, and the drummer's on a pitched one
+    case DW_GROWS: { // the sentence's DEVELOP: a note more after the first onset and after the middle one
+        if (io.n < 1) return;
+        for (int i = 0; i < io.n; ++i) tmp.add(io.e[i]);
+        const float first = io.e[0].t, mid = io.e[io.n / 2].t;
+        auto taken = [&](float t) { for (int i = 0; i < tmp.n; ++i) if (std::fabs(tmp.e[i].t - t) < 0.01f) return true; return false; };
+        for (float at : { first, mid }) {
+            if (at + 1 >= float(K) || taken(at + 1)) continue;
+            for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - at) < 0.01f) { MNote y = io.e[i]; y.t = at + 1; y.len = std::min(y.len, 1.f); y.v = clampVel(y.v * 0.8f); y.flags &= uint8_t(~(MNote::G | MNote::A)); y.u = -1; tmp.add(y); }
+        }
+        replace(); io.sort();
+        return;
+    }
+    case DW_LANDS: { // the first onset alone, held to the bar's end
+        if (io.n < 1) return;
+        const float first = io.e[0].t;
+        for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - first) < 0.01f) { MNote y = io.e[i]; if (!dr) y.len = float(K) - y.t; tmp.add(y); }
+        replace();
+        return;
+    }
+    case DW_CARRIES: { // AGAIN, then without its first onset: the line carried on
+        if (io.n < 2) return;
+        develop(DW_AGAIN, c, io, tmp);
+        tmp.clear();
+        const float first = io.e[0].t;
+        for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - first) >= 0.01f) tmp.add(io.e[i]);
+        if (tmp.n) replace();
+        return;
+    }
+    case DW_ANSWER: { // the first half asked, the second answers it upside down about its last note (drums: asked again)
+        int last = -1;
+        for (int i = 0; i < io.n; ++i) if (io.e[i].t < half) { MNote y = io.e[i]; y.len = std::min(y.len, half - y.t); tmp.add(y); last = i; }
+        if (last < 0) return;
+        int rp = 0; const int p = dr ? 0 : sc.degOf(io.e[last].n, rp);
+        for (int i = 0, n0 = tmp.n; i < n0; ++i) {
+            MNote y = tmp.e[i]; y.t += half; y.u = -1;
+            if (!dr) { int r; const int d = sc.degOf(y.n, r); y.n = int16_t(clampNote(sc.note(2 * p - d) + r)); }
+            tmp.add(y);
+        }
+        replace();
+        return;
+    }
+    case DW_SHORTER: { // the last onset gone; the one before rings to the end
+        if (io.n < 2) return;
+        const float last = io.e[io.n - 1].t;
+        float prev = -1;
+        for (int i = 0; i < io.n; ++i) if (io.e[i].t < last - 0.01f) prev = std::max(prev, io.e[i].t);
+        if (prev < 0) return;
+        for (int i = 0; i < io.n; ++i) if (io.e[i].t < last - 0.01f) { MNote y = io.e[i]; if (!dr && std::fabs(y.t - prev) < 0.01f) y.len = float(K) - y.t; tmp.add(y); }
+        replace();
+        return;
+    }
+    case DW_LATER: { // the whole bar later by its smallest gap (round the bar's end to its start)
+        if (io.n < 1) return;
+        float gap = float(K);
+        for (int i = 1; i < io.n; ++i) { const float d = io.e[i].t - io.e[i - 1].t; if (d > 0.01f) gap = std::min(gap, d); }
+        gap = std::max(1.f, std::floor(gap));
+        if (gap >= float(K)) gap = 1;
+        for (int i = 0; i < io.n; ++i) { MNote& y = io.e[i]; y.t = std::fmod(y.t + gap, float(K)); y.len = std::min(y.len, float(K) - y.t); }
+        io.sort();
+        return;
+    }
+    case DW_LONGER: { // the last onset again, a step or more later
+        if (io.n < 1) return;
+        const float last = io.e[io.n - 1].t, at = std::floor(last) + std::max(1.f, std::floor(std::min(float(K) - last, 2.f)));
+        if (at >= float(K)) return;
+        for (int i = 0, n0 = io.n; i < n0; ++i) if (std::fabs(io.e[i].t - last) < 0.01f) { io.e[i].len = std::min(io.e[i].len, at - last); MNote y = io.e[i]; y.t = at; y.len = dr ? 1 : float(K) - at; y.u = -1; io.add(y); }
+        io.sort();
+        return;
+    }
+    case DW_DOUBLED: // twice as fast, twice
+        for (int i = 0; i < io.n; ++i) for (int k = 0; k < 2; ++k) { MNote y = io.e[i]; y.t = y.t / 2 + half * float(k); y.len = std::max(0.5f, y.len / 2); if (k) y.u = -1; tmp.add(y); }
+        replace(); io.sort();
+        return;
+    case DW_PICKUP: { // a note a step under the first, just before it
+        if (io.n < 1 || io.e[0].t < 1) return;
+        MNote y = io.e[0];
+        y.t = io.e[0].t - 1; y.len = 1; y.u = -1; y.flags &= uint8_t(~(MNote::G | MNote::A));
+        if (!dr) y.n = int16_t(clampNote(sc.shift(y.n, -1)));
+        y.v = clampVel(y.v * 0.85f);
+        io.add(y); io.sort();
+        return;
+    }
+    case DW_NOPICK: { // without its first onset (a line of three or more)
+        int onsets = 0; for (int i = 0; i < io.n; ++i) if (i == 0 || io.e[i].t - io.e[i - 1].t > 0.01f) ++onsets;
+        if (onsets < 3) return;
+        const float first = io.e[0].t;
+        for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - first) >= 0.01f) tmp.add(io.e[i]);
+        replace();
+        return;
+    }
+    case DW_PADS: case DW_RINGS: { // the first chord held (PADS: the bar; RINGS: struck again at the half)
+        if (dr || io.n < 1) return;
+        const float first = io.e[0].t;
+        for (int k = 0; k < (word == DW_RINGS ? 2 : 1); ++k)
+            for (int i = 0; i < io.n; ++i) if (std::fabs(io.e[i].t - first) < 0.01f) { MNote y = io.e[i]; y.t = word == DW_RINGS ? half * float(k) : 0; y.len = word == DW_RINGS ? half : float(K); if (k) y.u = -1; tmp.add(y); }
+        replace();
+        return;
+    }
+    case DW_CHUGS: { // eighths on the lowest note, short and hard on the beat
+        if (dr || io.n == 0) return;
+        const int lo = lowest(); const float e = float(K) / 8;
+        for (int k = 0; k < 8; ++k) { MNote x; x.t = float(k) * e; x.len = e * 0.45f; x.n = int16_t(lo); x.v = clampVel(k % 2 ? firstVel() * 0.8f : firstVel()); tmp.add(x); }
+        replace();
+        return;
+    }
+    case DW_PICKS: { // the first chord picked in eighths, up and down
+        if (dr || io.n == 0) return;
+        int ns[8], m = 0; const float first = io.e[0].t;
+        for (int i = 0; i < io.n && m < 8; ++i) if (std::fabs(io.e[i].t - first) < 0.01f) ns[m++] = io.e[i].n;
+        std::sort(ns, ns + m);
+        static const int ARP[8] = { 0, 1, 2, 1, 2, 3, 2, 1 };
+        const float e = float(K) / 8;
+        for (int k = 0; k < 8; ++k) { MNote x; x.t = float(k) * e; x.len = e; static const int OFF[8] = { 0, 7, 12, 7, 12, 19, 12, 7 }; x.n = int16_t(m > 1 ? ns[ARP[k] % m] : clampNote(ns[0] + OFF[k])); x.v = clampVel(firstVel() * (k % 2 ? 0.8f : 1)); tmp.add(x); }
+        replace();
+        return;
+    }
+    case DW_HATS: // the drummer's hats alone (closed, open, the rim)
+        if (!dr) return;
+        for (int i = 0; i < io.n; ++i) { const int p = pmod(io.e[i].n, 8); if (p == 3 || p == 4 || p == 6) tmp.add(io.e[i]); }
+        replace();
+        return;
+    case DW_RIDE: { // the hats on the beats only, the rest as it is
+        if (!dr) return;
+        const int beat = beatSteps(c);
+        for (int i = 0; i < io.n; ++i) { const int p = pmod(io.e[i].n, 8); const float b = io.e[i].t / float(beat); if ((p != 3 && p != 4) || std::fabs(b - std::round(b)) < 0.02f) tmp.add(io.e[i]); }
+        replace();
+        return;
+    }
+    case DW_FILL: { // the second half a fill: kick and hats kept, the snare's run, two toms
+        if (!dr) return;
+        for (int i = 0; i < io.n; ++i) { const int p = pmod(io.e[i].n, 8); if (io.e[i].t < half || p == 0 || p == 3) tmp.add(io.e[i]); }
+        const int H = K / 2;
+        for (int r = 0; r < H; ++r) {
+            const bool sn = K == 16 ? (0xDD >> r) & 1 : (0x2D >> r) & 1, tom = r == 1 || r == H - 3;
+            if (sn) { MNote x; x.t = float(H + r); x.n = 1; x.v = clampVel(firstVel() * (0.75f + 0.25f * float(r) / float(H))); tmp.add(x); }
+            if (tom) { MNote x; x.t = float(H + r); x.n = 5; x.v = firstVel(); tmp.add(x); }
+        }
+        replace(); io.sort();
+        return;
+    }
+    case DW_STOPS: { // cut at the last beat: the band stops there
+        const int beat = beatSteps(c);
+        for (int i = 0; i < io.n; ++i) { MNote y = io.e[i]; if (y.t >= float(K - beat) - 0.01f) continue; y.len = std::min(y.len, float(K - beat) - y.t); tmp.add(y); }
+        replace();
+        return;
+    }
+    case DW_OUT: io.n = 0; return; // the bar rests
     default: return;
     }
 }
 
-uint32_t stageSalt(const MangleCtx& c, int si) { return hash32(c.song->seed, uint32_t(c.t), uint32_t(c.bar), uint32_t(si) + 101u); }
+uint32_t stageSalt(const MangleCtx& c, int si) {
+    const uint32_t h = hash32(c.song->seed, uint32_t(c.t), uint32_t(c.bar), uint32_t(si) + 101u);
+    return c.layer < 0 ? h : hash32(h, uint32_t(c.layer) + 7u, 0x4C41u); // (a layer's chain throws its own dice)
+}
 } // namespace
 
 // ====================================================================== bars, live, bake
@@ -948,7 +1100,7 @@ void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch) {
     io.sort();
 }
 
-void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch) {
+void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch, NoteList* preFollow) {
     out.clear();
     carryOut.clear();
     MangleCtx c = c0;
@@ -1005,8 +1157,9 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
     }
     for (int i = 0; i < out.n; ++i)
         if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryOut.add(x); }
-    if (c.pattern == nullptr && c.nLive == 0) return; // a rest: no pattern, so none of its mangles (but an ARP's live notes)
+    if (c.pattern == nullptr && c.nLive == 0) { if (preFollow != nullptr) preFollow->clear(); return; } // a rest: no pattern, so none of its mangles (but an ARP's live notes)
     runMangles(c, out, scratch);
+    if (preFollow != nullptr) { preFollow->n = out.n; std::copy(out.e, out.e + out.n, preFollow->e); }
     // the track follows the chords: after the mangles, each note from the home chord to the chord under it (at its beat);
     // not on drums, and not when the pattern's own mangles already read the chord track (FOLLOW, PROGRESSION, THEME)
     if (c.track->follow != FOLLOW_OFF && c.mode != MODE_DRUMS && c.song != nullptr) {
@@ -1016,6 +1169,22 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
         if (!own)
             for (int i = 0; i < out.n; ++i) out.e[i].n = int16_t(clampNote(followTrack(*c.song, out.e[i].n, chordAtStep(c, out.e[i].t), c.home, c.track->follow)));
     }
+}
+
+void layerBar(const MangleCtx& c, const OpLayer& L, const NoteList& in, bool plays, const NoteList& carry, NoteList& out, NoteList& carryNext, NoteList& scratch) {
+    out.n = in.n;
+    std::copy(in.e, in.e + in.n, out.e);
+    carryNext.clear();
+    for (int i = 0; i < out.n; ++i)
+        if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryNext.add(x); }
+    if (!plays && c.nLive == 0) { out.clear(); return; }
+    MangleCtx lc = c;
+    lc.mode = MODE_POLY;  // (a layer is polyphonic: its chain is a POLY track's)
+    lc.mangles = &L.mangles;
+    lc.pattern = nullptr; // (the pattern's lanes name the pattern's mangles, not these)
+    lc.carry = &carry;
+    lc.layer = L.op;
+    runMangles(lc, out, scratch);
 }
 
 bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io, NoteList& scratch, uint32_t dice) {
@@ -1114,7 +1283,7 @@ void humanizeNote(const Song& s, int t, long k0, int i, double D, float human, d
     vel = std::clamp(int(std::lround(vel + (hash01(hash32(h, 5)) * 2 - 1) * hum * 22)), 1, 127);
 }
 
-Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len) {
+Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len, int layer) {
     Json notes = Json::array();
     len = 16;
     if (t < 0 || t >= numTracks) return notes;
@@ -1151,15 +1320,24 @@ Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len) {
     MangleCtx c;
     c.song = &s; c.track = &tr; c.t = t; c.mode = tr.mode; c.steps = K; c.D = D; c.bpm = s.bpm;
     const int nb = (len + K - 1) / K;
+    const OpLayer* L = layer >= 0 && layer < int(tr.layers.size()) && tr.mode != MODE_DRUMS ? &tr.layers[size_t(layer)] : nullptr;
+    if (layer >= 0 && L == nullptr) return notes;
+    auto pre = std::make_unique<NoteList>(), lay = std::make_unique<NoteList>(), lcarry = std::make_unique<NoteList>(), lcarry2 = std::make_unique<NoteList>();
     for (int b = 0; b < nb; ++b) {
         c.bar = b;
         chordsForBar(s, scene, b, c);
         c.carry = carry.get();
-        buildBar(c, src, long(b) * K, *list, *carry2, *scratch);
+        buildBar(c, src, long(b) * K, *list, *carry2, *scratch, L != nullptr && L->follows ? pre.get() : nullptr);
         std::swap(carry, carry2);
+        if (L != nullptr) { // as the engine's buildTrackBar
+            layerBar(c, *L, L->follows ? *pre : *list, true, *lcarry, *lay, *lcarry2, *scratch);
+            std::swap(lcarry, lcarry2);
+        }
+        const NoteList& out = L != nullptr ? *lay : *list;
         const long k0 = long(b) * K;
-        for (int i = 0; i < list->n; ++i) {
-            const MNote& x = list->e[i];
+        for (int i0 = 0; i0 < out.n; ++i0) {
+            const MNote& x = out.e[i0];
+            const int i = L != nullptr ? i0 + 4096 * (layer + 1) : i0; // (the engine's dice for the layer's humanize)
             // as scheduleStep: the note's step, its offset, the track's humanize (timing in steps here)
             double at = double(k0) + x.t;
             int vel = x.v;

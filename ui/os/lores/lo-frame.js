@@ -1,7 +1,8 @@
 // STELLATE 88 system software: LO-RES (spec 13.6, 13.7). The VDP-88's second video mode, the TV mode a 1988 home
-// machine would have: 320 x 200, 16:10, Silkscreen 8 px. On an iPhone in landscape it is a whole-number scale (x5 is
-// 1600 x 1000 device pixels, a logical pixel about 1.7 pt, so 26 px is a 44 pt finger); on a desktop, a playful TV
-// mode and the layout for a small window. The same command registry and the same toolkit as HI-RES; only the
+// machine would have: 200 logical pixels high and 320 wide (16:10), or wider for a wider screen (LO.W: 360, 400, 433 for
+// a phone's 19.5:9), drawn at two dots a logical pixel (G.D) so its type, icons and lines are finer than its grid. On
+// an iPhone in landscape a logical pixel is 5 device pixels (433 x 200 is 2165 x 1000, a logical pixel about 1.7 pt,
+// so 26 px is a 44 pt finger); on a desktop, a playful TV mode and the layout for a small window. The same command registry and the same toolkit as HI-RES; only the
 // arrangement changes: one thing at a time (one track, one strip, one operator), a tab bar of icons at the bottom, the
 // transport always at the top, every target at least 26 logical px on its short side, nothing that only a hover tells.
 // This file: the frame, its commands, the pages' registry and how they are reached (LO.add: each LO-RES page names the
@@ -12,8 +13,28 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = K.clamp;
 const LO = V.lo;
-const W = 320, H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
+const H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
+let W = 320; // the grid's width, LO.W: every page lays out against it (LO.R.w), never against 320
 LO.R = { x: 0, y: TOP, w: W, h: TABY - TOP }; // the page's rect
+Object.defineProperty(LO, 'W', { get: () => W, configurable: true });
+// The width: the widest of these that the screen's shape holds, so a phone in landscape gets 433 and a 16:10 window
+// 320. A few widths, not any: each one is drawn and linted by the tests (every page, view and sheet), and a
+// screenshot or a layout bug names one; a width between two is the narrower one, with a little more margin.
+LO.WIDTHS = [320, 360, 400, 433];
+LO.fitWidth = aspect => LO.WIDTHS.filter(w => w <= aspect * H + 0.5).pop() || LO.WIDTHS[0];
+// LO.grid: {w, d} chosen by the host (the native app's --lores W D) or the page (?lw=433&dots=1); else the width the
+// window's shape holds, at two dots a logical pixel
+LO.grid = null;
+LO.gridQuery = search => { const w = /[?&]lw=(\d+)/.exec(search || ''), d = /[?&]dots=([12])/.exec(search || ''); return w || d ? { w: w ? +w[1] : 0, d: d ? +d[1] : 0 } : null; };
+const gridNow = () => {
+  const q = LO.grid || (typeof location !== 'undefined' ? LO.gridQuery(location.search) : null) || {};
+  let w = q.w | 0;
+  if (!w) { // (the page's box: the window less its margins, as index.html's CSS has it; the plugin's and the native app's are the window)
+    const iw = typeof innerWidth === 'number' ? innerWidth : 1024, ih = typeof innerHeight === 'number' ? innerHeight : 640, bare = M.plugin || (typeof window !== 'undefined' && window.S88Blitter);
+    w = window.S88Blitter ? LO.WIDTHS[0] : LO.fitWidth(bare ? iw / ih : (iw - 60) / Math.max(1, ih - 40));
+  }
+  return { w: Math.max(LO.WIDTHS[0], Math.min(LO.WIDTHS[LO.WIDTHS.length - 1], w)), d: q.d === 1 ? 1 : 2 };
+};
 LO.TOP = TOP; LO.TABY = TABY;
 const lo = () => U.lo;
 
@@ -126,12 +147,17 @@ function transport() {
   LO.btn('lo.t.stop', f.take(30), y, 30, h, { cmd: 'transport.stop', label: '' });
   LO.btn('lo.t.rec', f.take(30), y, 30, h, { cmd: 'transport.rec', label: '', col: 'rec', acc: 'rec', ink: 'white', inkOff: 'recDk' });
   // where it is, and what plays, on the little LCD
-  const lx = f.take(62); G.well(lx, y, 62, h, 'lcd');
+  // (a wider screen: the LCD takes the room, and says the song's name and where it is)
+  const lw = 62 + (W - 320), lx = f.take(lw); G.well(lx, y, lw, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
   K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.label('lo.t.state', lx + 3, y + 19, 40, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
+  // the state; looping, the scene that loops (as HI-RES's SCENE button names it)
+  const lp = X.looping(st), sn = lp ? G.fit((M.song.scenes[V.playingScene()] || {}).name || X.LABEL[st.state], 40, 'small') : X.LABEL[st.state];
+  K.label('lo.t.state', lx + 3, y + 19, 40, sn, st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
-  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + 45, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
+  if (lw > 100) { const sec = M.song.sections[U.arrange.at | 0], sc = sec && M.song.scenes.find(q => q.id === sec.scene);
+    K.elide('lo.t.song', lx + 44, y + 8, lw - 64, M.song.name || '', 'lcdText', 'small'); K.elide('lo.t.where', lx + 44, y + 19, lw - 64, sc ? sc.name : '', 'lcdDim', 'small'); }
+  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + lw - 17, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });
@@ -194,7 +220,7 @@ const SHEETS = LO.SHEETS = {
   grooves: () => { const pk = V.presetPicker({ for: 'grooves' }); return { title: 'GROOVES', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'grooves', name: it.name } })) }; },
   songs: () => {
     const F = U.files; if (!F.songs && !F.loading) { F.loading = true; window.S88L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; }, () => { F.songs = []; F.loading = false; }); }
-    return { title: 'OPEN A SONG', items: [{ label: 'THE DEMO: RIVER', cmd: 'song.demo' }, { label: 'INIT SONG', cmd: 'song.init' }]
+    return { title: 'OPEN A SONG', items: [{ label: 'EMPTY SONG', cmd: 'song.init' }]
       .concat((F.songs || []).map(s => ({ label: s.name, hint: 'SAVED', cmd: 'disk.open', args: { name: s.name, kind: 'saved' } })))
       .concat(window.S88L.loadSongIndex().map(t => ({ label: t.name, hint: 'DEMO', cmd: 'disk.open', args: { name: t.name, kind: 'demo', file: t.file } }))) };
   },
@@ -305,6 +331,7 @@ let booted = false;
 LO.frame = () => {
   if (!booted) { booted = true; if (LO.startMode()) U.lo.on = 1; }
   const on = !!U.lo.on;
+  if (on) { const gr = gridNow(), md = G.MODES.lores; if (md[0] !== gr.w || md[2] !== gr.d) G.setLores(gr.w, gr.d); W = G.MODES.lores[0]; LO.R.w = W; }
   G.setMode(on ? 'lores' : 'hires');
   if (!on) return false;
   G.begin();
