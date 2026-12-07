@@ -248,6 +248,11 @@ target_link_libraries(s88mix PRIVATE s88_engine)
 target_compile_definitions(s88mix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88mix COMMAND s88mix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# host sync and MIDI timing (roadmap 2b.3): a note on its sample at every block size; ten minutes on the host's grid
+add_executable(s88sync tests/s88sync.cpp)
+target_link_libraries(s88sync PRIVATE s88_engine)
+add_test(NAME s88sync COMMAND s88sync WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # Golden renders: every preset and demo song, hashed (S88_UPDATE_GOLDEN=1 build/s88golden rewrites tests/golden)
 add_executable(s88golden tests/s88golden.cpp)
 target_link_libraries(s88golden PRIVATE s88_engine)

@@ -48,6 +48,8 @@ From an imagined session with a head engineer: the box has to fit a real studio.
 3. **Host sync and MIDI timing**: the plugin already follows the host's tempo and position (loops and jumps) and
    places each MIDI event at its sample (JUCE gives both). Left: proving it. A test that a MIDI note lands on its
    sample at every block size, and that the sequencer stays on the host's grid over ten minutes with tempo changes.
+   *Done (2026-12-07): `s88sync`: every block size from 1 to 4096 puts a note on the same sample (the reported
+   latency after it); ten minutes, ten tempos, 23 loops, uneven blocks: every quarter within a sample; spec 7.*
 4. **Alternate tunings**: a tuning for the song (and a track's own): Scala files (.scl and .kbm) imported, built-in
    tunings (just intonation, Pythagorean, meantone, 19 and 24 equal, maqam Rast and Bayati, gamelan slendro and
    pelog), and MTS-ESP so the DAW's tuning reaches it (its client library's licence checked against GPLv3).

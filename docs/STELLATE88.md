@@ -527,6 +527,20 @@ multichannel interface.
 output carries its own tone, with every other track's more than 80 dB under it (105 dB as measured, a Hann-window
 DFT); the outputs of tracks the song does not have are silent; a muted track's output is under -180 dB.
 
+### Host sync and MIDI timing, proved (2026-12-07, branch s88-sync)
+
+The plugin hands each MIDI event to the engine at its sample (`MidiEvent.offset`), and the host's tempo and place
+each block (`setHostClock`: playing, bpm, position in sixteenths); a block longer than the engine's runs in pieces,
+the events and the place carried across. `s88sync` (ctest) proves it:
+
+- **A note on its sample.** A note sent at samples 10000 to 10003 (each offset in the block in turn), in blocks of 1,
+  7, 32, 64, 100, 128, 256, 333, 441, 512, 513, 1024 and 4096 samples: all 52 sound exactly 63 samples after the
+  event, the latency the plugin reports to the host (the true-peak limiter's lookahead), which the host makes up.
+- **On the host's grid for ten minutes.** A click on every quarter, the host's clock in uneven blocks (64 to 512
+  samples), its tempo changing every 30 s through ten tempos (72 to 175 bpm, some not round), and its loop jumping
+  back 23 times to between two sixteenths: all 1218 quarters heard, none extra, each the reported latency after the
+  host's grid within one sample (a quarter between two samples sounds on the earlier), no drift.
+
 ## 8. Stellate
 
 Paul: *"go get stellate.app and look at the recent branches. We have an incredibly simple composition
