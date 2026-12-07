@@ -217,7 +217,11 @@ function draw(r) {
         const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)
         if (cost) K.label('op' + k + '.tyc' + i, tx + 44, tyy + 9, 20, String(cost), 'g4', 'small', 'right');
         const tip = can ? C.tipOf('op.kind', { k, type: ty }) : drum ? 'A MANGLE plays a pitched track\'s notes: a pad is one note already' : 'A MANGLE acts on the operator to its left. A has none';
-        K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: can ? 'finger' : null, cmd: 'op.kind', tip, click: () => { if (can) C.exec('op.kind', { k, type: ty }); } });
+        K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: 'finger', cmd: 'op.kind', tip, click: () => { if (can) { C.exec('op.kind', { k, type: ty }); return; }
+          // a MANGLE asked for where it cannot go: in A, the first free socket after it takes it; else the reason, said
+          const free = drum ? -1 : pt.ops.findIndex((o, j) => j > 0 && (!o || (o.type || 'OFF') === 'OFF'));
+          if (free > 0) { C.exec('op.kind', { k: free, type: ty }); U.pop = null; K.say('A MANGLE acts on the operator to its left, so it went in ' + OPN[free]); }
+          else K.say(drum ? 'A MANGLE plays a pitched track\'s notes: a pad is one note already' : 'A MANGLE goes in B, C or D (it acts on the operator to its left): free one of them first'); } });
       });
     });
   }
