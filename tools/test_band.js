@@ -309,6 +309,31 @@ console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  '
 console.log('scale: ' + (scaleBad.length ? scaleBad.length + ' problems:\n  ' + scaleBad.slice(0, 20).join('\n  ') : 'every genre built in its own mode\'s scale; a journey opens in its first; MORE LIKE takes the target\'s'));
 console.log('chord library: ' + (libBad.length ? libBad.length + ' problems:\n  ' + libBad.slice(0, 20).join('\n  ') : 'every built song\'s library leads with its genre'));
 if (scaleBad.length || libBad.length) prodBad.push('the scale or the chord library');
+// the style's production (docs/STELLATE88.md 25): every genre has a style; a doubled chair plays its source's part (after
+// MORE LIKE too), on its own track, within eight tracks and the pool; SMART MIX gets the style's loudness and space
+{
+  const styleBad = [];
+  let layered = 0;
+  for (const { name } of band.genres()) {
+    const st = band.styleOf(name);
+    if (!band.STYLES.includes(st)) styleBad.push(name + ': no style');
+    const o = band.smartMixOpts(name);
+    if (!(o.target < -6 && o.target > -24 && o.limit >= 0 && o.profile && typeof o.profile.space === 'number')) styleBad.push(name + ': SMART MIX options ' + JSON.stringify(o));
+    const s = band.build(null, { genre: name, seed: 7 });
+    if (s.tracks.length > 8) styleBad.push(name + ': ' + s.tracks.length + ' tracks');
+    if (band.budget(s).peak > band.POOL) styleBad.push(name + ': over the pool, ' + band.budget(s).peak);
+    for (const L of (s.band.layers || [])) {
+      ++layered;
+      if (JSON.stringify(s.tracks[L.track].patterns) !== JSON.stringify(s.tracks[L.of].patterns)) styleBad.push(name + ': the double plays another part');
+      if (s.scenes.some(sc => sc.pats[L.track] !== sc.pats[L.of])) styleBad.push(name + ': the double sits out where its source plays');
+      if (Math.sign(s.tracks[L.track].pan) === Math.sign(s.tracks[L.of].pan)) styleBad.push(name + ': the double is not apart from its source');
+    }
+  }
+  const m = band.moreLike(band.build(null, { genre: 'DEATH METAL', seed: 7 }), { genre: 'JAZZ', amount: 100, seed: 3 });
+  for (const L of (m.band.layers || [])) if (JSON.stringify(m.tracks[L.track].patterns) !== JSON.stringify(m.tracks[L.of].patterns)) styleBad.push('MORE LIKE: the double kept the old part');
+  console.log('style: ' + (styleBad.length ? styleBad.length + ' problems:\n  ' + styleBad.slice(0, 20).join('\n  ') : 'every genre styled; ' + layered + ' doubled chairs in step with their sources, within eight tracks and the pool'));
+  if (styleBad.length) prodBad.push(...styleBad);
+}
 const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 

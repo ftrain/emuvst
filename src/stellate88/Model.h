@@ -5,6 +5,7 @@
 #include "Json.h"
 #include "Words.h" // (the words side: PhonemeStream.h, the stream to VOICE)
 #include "Tables.h"
+#include <algorithm>
 #include <array>
 #include <map>
 #include <cmath>
@@ -20,7 +21,10 @@ constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_TYPE_COUNT };
-enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_COUNT };
+// PULSE&TRI and PULSE&TRI&SAW (section 24): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
+// an OSC with one of those loads as a TABLE)
+enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12, W_COUNT };
+inline int oscWave(int w) { return w < 0 ? 0 : w > W_METAL && w < W_PULSETRI ? W_METAL : w >= W_COUNT ? W_COUNT - 1 : w; }
 enum PdShape { PD_SAW, PD_SQUARE, PD_PULSE, PD_DOUBLESINE, PD_SAWPULSE, PD_RESO1, PD_RESO2, PD_RESO3, PD_COUNT };
 enum PluckExcite { PL_NOISE, PL_SOFT, PL_PICK, PL_BOWED, PL_COUNT };
 enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CONGA, DR_RIM, DR_CLAP, DR_CLOSEDHAT, DR_OPENHAT, DR_CYMBAL, DR_COWBELL, DR_COUNT };
@@ -110,6 +114,9 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
+    // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
+    // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
+    int sync = 0, ring = 0;
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);
@@ -123,6 +130,36 @@ struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1; }
 enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
+
+// ---- the music driver (section 24): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
+// WAVE, PULSE, FILTER), each up to 32 rows; a row lasts t ticks. c: 0 a value row, 1 LOOP (go to row v), 2 END (hold).
+// ARP: m 0 v semitones over the note, m 1 v an absolute note. WAVE: v the wave (OSC) or shape (PD) of the operators in
+// the table's mask, -1 keeps it; f: DRV_SYNC, DRV_RING, DRV_TEST, DRV_MUTE. PULSE: m 0 sets the width to v (0..4095, the
+// SID's 12 bits), m 1 adds v every tick. FILTER: m 0 sets the cutoff to v (0..127), m 1 adds v every tick; r the
+// resonance (-1 keeps it).
+enum DrvTableKind { DT_ARP, DT_WAVE, DT_PULSE, DT_FILTER, numDrvTables };
+enum DrvCmd { DC_ROW, DC_LOOP, DC_END };
+enum DrvFlag { DRV_SYNC = 1, DRV_RING = 2, DRV_TEST = 4, DRV_MUTE = 8 };
+enum DrvRate { DR_50, DR_60, DR_2X, DR_4X, DR_SYNC, numDrvRates }; // 50 Hz, 60 Hz, 100 Hz, 200 Hz, ticks a sixteenth
+constexpr int drvRows = 32;
+struct DrvRow { int16_t v = 0; uint8_t t = 1, c = DC_ROW, m = 0, f = 0; int8_t r = -1; };
+struct DrvTable { int n = 0, ops = 1; std::array<DrvRow, drvRows> rows {}; }; // ops: the operators WAVE and PULSE drive (bits A..D)
+struct Driver {
+    bool on = false;   // a driver at all (a patch without one plays exactly as before)
+    int rate = DR_50, sync = 6; // sync: ticks a sixteenth (DR_SYNC); 6 at 125 BPM is 50 Hz
+    float speed = 100; // %: the tick rate scaled (DRIVER SPEED)
+    float vibDepth = 0, vibSpeed = 8, vibDelay = 0; // cents each way; ticks a cycle; ticks before it starts
+    float porta = 0;   // cents a tick: glides move in straight lines, a tick at a time (0: the patch's own glide)
+    int hr = 0;        // hard restart: the note before is let go this many ticks early (sequenced notes)
+    int chord = 0;     // notes struck together fold into one voice, cycling a tone every `chord` ticks (0 off)
+    int digi = 0;      // the 4-bit volume register: the voice through 16 levels at 7.8 kHz
+    std::array<DrvTable, numDrvTables> tab;
+    double tickHz(double bpm) const { // ticks a second
+        static const double HZ[4] = { 50, 60, 100, 200 };
+        const double base = rate == DR_SYNC ? bpm / 15 * std::clamp(sync, 1, 48) : HZ[std::clamp(rate, 0, 3)];
+        return base * std::clamp(double(speed), 10.0, 1000.0) / 100;
+    }
+};
 
 struct Patch {
     std::string name = "INIT";
@@ -149,6 +186,7 @@ struct Patch {
     std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
+    Driver drv;   // ---- the music driver (section 24)
 };
 
 // g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
@@ -389,7 +427,7 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
-int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST)
+int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
 // What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)

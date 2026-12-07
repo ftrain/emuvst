@@ -420,6 +420,46 @@ module.exports = (H, assert) => {
       tapId('lo.tab.more'); assert.strictEqual(U.lo.card, 'band', 'MORE: COMPOSE again, to build another'); tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };
+  // the music driver (spec 24) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks
+  // dragged, SETUP's chip tricks and settings from their lists, the driver removed; every step undone after
+  T['lo-res: DRIVER by finger: a driver, rows, a loop, a flag, ticks dragged, the chip tricks, SETUP, removed'] = () => lores(async () => {
+    const O = window.S88Ops, t = trackOfMode(1); V.selectTrack(t); const path = ['tracks', t, 'patch', 'drv'], had = O.clone(O.get(M.song, path));
+    if (had) C.exec('drv.remove');
+    const by = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h.args || {})));
+    const tapCmd = (cmd, f) => { H.frames(1); const h = by(cmd, f); assert(h, 'a control for ' + cmd); tap(...H.center(h)); };
+    C.exec('lo.card', { card: 'driver' }); view('driver', 'tables');
+    tapCmd('drv.add'); assert(O.get(M.song, path), 'ADD A DRIVER');
+    tapCmd('lo.drv.tab', a => a.tab === 1); assert.strictEqual(U.drv.lo, 1, 'the WAVE table');
+    tapCmd('drv.row.add', a => a.c === 0); tapCmd('drv.row.add', a => a.c === 1);
+    assert.deepStrictEqual(O.get(M.song, path.concat('wave', 'rows')).map(r => r.c), [0, 1], 'a row and a LOOP');
+    tapCmd('drv.row.sel', a => a.i === 0);
+    LO.scrollBy('lo.drv.t', 60); H.frames(1); const tk = by('drv.row.value'); assert(tk, 'the row\'s ticks'); drag(tk, ...H.center(tk), H.center(tk)[0] + 40, H.center(tk)[1]);
+    assert(O.get(M.song, path.concat('wave', 'rows', 0, 't')) > 1, 'its ticks dragged up');
+    LO.scrollBy('lo.drv.t', 200); H.frames(1); tapCmd('drv.row.flag', a => a.bit === 1);
+    assert.strictEqual(O.get(M.song, path.concat('wave', 'rows', 0, 'f')), 1, 'SYNC on row 0');
+    LO.scrollBy('lo.drv.t', -400); H.frames(1); tapCmd('drv.row.del'); tapCmd('drv.clear');
+    view('driver', 'setup');
+    tapId('lo.drv.s.2.1'); row('A');
+    assert.strictEqual(M.song.tracks[t].patch.ops[1].sync, 1, 'B synced to A');
+    LO.scrollBy('lo.drv.s', 90); H.frames(1); tapId('lo.drv.s.6.0'); row('60 HZ');
+    assert.strictEqual(O.get(M.song, path.concat('rate')), 1, '60 HZ');
+    LO.scrollBy('lo.drv.s', 400); H.frames(1); tapCmd('drv.ops');
+    tapCmd('drv.remove'); assert(!O.get(M.song, path), 'REMOVE THE DRIVER');
+    while (O.get(M.song, ['tracks', t, 'patch', 'ops', 1, 'sync'])) V.undo();
+    if (had) window.S88Doc.dispatch([O.set(path, had)], { label: 'BACK' });
+  });
+  // a TRANCE GATE's step by finger (MIX's INSERTS, under the insert's parameters: the walk's luck alone does not always
+  // scroll that far)
+  T['lo-res: a TRANCE GATE step tapped open and shut on MIX'] = () => lores(async () => {
+    const O = window.S88Ops, t = trackOfMode(0); V.selectTrack(t); const before = O.clone(M.song.tracks[t].inserts || []);
+    C.exec('lo.tab', { tab: 'mix' }); view('mix', 'inserts');
+    if ((V.inserts(M.song.tracks[t]) || []).length >= 3) C.exec('insert.remove', { t, slot: 2 });
+    C.exec('insert.add', { t, type: 'TRANCE GATE' }); const slot = V.inserts(M.song.tracks[t]).findIndex(x => x.type === 'TRANCE GATE'); U.mix.slot = slot; H.frames(1);
+    LO.scrollBy('lo.mx.in', 2000); H.frames(1);
+    const g = K.hits.find(h => h.cmd === 'insert.gate'); assert(g, 'a gate step on the page');
+    const s0 = V.inserts(M.song.tracks[t])[slot].steps; tap(...H.center(g)); assert.notStrictEqual(V.inserts(M.song.tracks[t])[slot].steps, s0, 'the step flipped');
+    window.S88Doc.dispatch([O.set(['tracks', t, 'inserts'], before)], { label: 'BACK' });
+  });
 
   // (the touch walk reaches these by chance, and its path moves with every page added: here they are reached for sure)
   T['lo-res: by a finger, STEPS (a tie, a slide, an accent, a gate) and EDIT (JOIN, the velocity bar); undo'] = async () => {

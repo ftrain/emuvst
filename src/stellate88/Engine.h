@@ -119,6 +119,9 @@ struct Status {
     static constexpr int maxPlayPos = 8;
     PlayPos playPos[numTracks][maxPlayPos];
     int nPlayPos[numTracks] = {};
+    // ---- the music driver (section 24): the row each table of the newest driven voice plays (-1 none yet, -2 ended), its pad
+    bool drvOn[numTracks] = {};
+    int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
@@ -250,6 +253,7 @@ private:
     const Patch& basePatchOf(const Voice& v) const;  // the song's
     float renderVoice(Voice& v, int i0, int i1);
     bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)
+    void hardRestart(int t);                                // a driver's hard restart: the track's held notes let go fast (section 24)
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
     void voiceFlush(Voice& v);
     VoiceBlock& blockScratch() { return *vblocks.back(); }

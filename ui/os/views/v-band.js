@@ -226,8 +226,11 @@ function themeGrid(t, x, y, w, h, k) {
 async function smartMixBuilt(song, genre) {
   if (!M.smartMix || !M.call) return song;
   try {
+    // (B.smartMixOpts, docs/STELLATE88.md 25: the genre's profile, B.smartProfile's places, EQ and dynamics, with the
+    // style's loudness, limiting and space)
     const band = L.band(), profile = band.smartProfile ? band.smartProfile(genre) : band.mixProfile ? band.mixProfile(genre) : null;
-    const r = await M.call('smartMix', { song: JSON.stringify(song), profile: profile ? (band.smartProfile ? profile : { roleDb: profile.roleDb }) : undefined });
+    const opts = band.smartMixOpts ? band.smartMixOpts(genre) : { profile: profile ? (band.smartProfile ? profile : { roleDb: profile.roleDb }) : undefined };
+    const r = await M.call('smartMix', Object.assign({ song: JSON.stringify(song) }, opts));
     if (r && Array.isArray(r.ops) && r.ops.length) return window.S88Ops.applyAll(song, r.ops);
   } catch (e) { /* the song as the band made it */ }
   return song;
