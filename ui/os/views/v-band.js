@@ -6,6 +6,7 @@
 //   MIX IN     this song pushed toward the genre (MORE LIKE, docs/STELLATE88.md 18) by 25, 50, 75 or 100%, heard at
 //              once: playing, the engine takes the new song at the next bar, where it was (replaceSong); stopped, it
 //              plays. MIX INs stack, a step each.
+// NEW SONG's song: who plays (DRUMS BASS KEYS LEAD), how long (LOOP, SHORT, FULL) and the lyric (docs/STELLATE88.md 28.8).
 // UNDO, right there, takes back the last of these (the same way: at the next bar, playing). A line says what changed.
 (function () {
 'use strict';
@@ -67,6 +68,12 @@ function select(name) { U.band.genre = name; U.band.reveal = name; }
 // a song made: COMPOSE steps aside for ARRANGE (LO-RES: its ARRANGE tab)
 const toArrange = () => { V.go('arrange'); if (V.lo && U.lo && U.lo.on && V.lo.goTab) V.lo.goTab('arrange'); };
 const amount = () => AMOUNTS.includes(U.band.amount) ? U.band.amount : 50;
+// NEW SONG's members (drums, bass, keys, lead: on or off), length (LOOP: the peak alone; SHORT: 32 bars at most; FULL)
+// and lyric (empty: the style's words), as B.build's options (section 28.8)
+const LENGTHS = ['LOOP', 'SHORT', 'FULL'];
+const bandMembers = () => (Array.isArray(U.band.members) && U.band.members.length === 4 ? U.band.members : (U.band.members = [1, 1, 1, 1]));
+const bandLength = () => LENGTHS.includes(U.band.length) ? U.band.length : 'FULL';
+const buildOpts = () => { const L = bandLength(); return { members: bandMembers().map((on, m) => on ? m : -1), whole: L !== 'LOOP', bars: L === 'SHORT' ? 32 : undefined, lyric: String(U.band.lyric || '').trim() || undefined }; };
 // the steps COMPOSE makes (its UNDO takes back only these)
 const NEW_RX = /^NEW .+ SONG$/, MIX_RX = /^MIX IN .+%$/;
 const lastStep = () => { const h = Doc.history[Doc.history.length - 1]; return h && (NEW_RX.test(h.label) || MIX_RX.test(h.label)) ? h.label : null; };
@@ -154,6 +161,13 @@ function panel(x, y, w, h) {
   K.field('bd.seed', r.x, yy, 116, 22, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
   K.button('bd.another', r.x + 122, yy, r.w - 122, 22, { cmd: 'band.another', icon: 'dice', label: 'ANOTHER' });
   yy += 28;
+  // who plays, how long, what the singer sings
+  { const mw = Math.floor((r.w - 4) * 0.56 / 4), lx = r.x + mw * 4 + 4, lw = (r.x + r.w - lx) / 3;
+    ROLES.forEach((role, m) => K.button('bd.mem' + m, r.x + m * mw, yy, mw - 2, 18, { cmd: 'band.member', args: { m }, label: role, font: 'small', col: 'select', on: !!bandMembers()[m] }));
+    LENGTHS.forEach((L, i) => K.button('bd.len' + i, lx + i * lw, yy, lw - (i < 2 ? 2 : 0), 18, { cmd: 'band.length', args: { value: L }, label: L, font: 'small', col: 'select', on: bandLength() === L })); }
+  yy += 22;
+  K.textField('bd.lyric', r.x, yy, r.w, 18, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, elide: true, placeholder: 'lyric (empty: the style\'s words)', tip: C.tipOf('band.lyric'), font: 'ui' });
+  yy += 24;
   K.button('bd.new', r.x, yy, r.w, 30, { cmd: 'band.newSong', args: { genre: name }, icon: 'play', label: name ? 'NEW ' + name + ' SONG' : 'NEW SONG', face: 'plusDk', inkOff: 'white', font: 'head', iconSize: 12 });
   yy += 40;
   // MIX IN: how far, then this song pushed toward the genre
@@ -221,7 +235,7 @@ async function makeSong(name, seed) {
   const blank = V.INIT.song(); blank.tracks = [blank.tracks[0], blank.tracks[1], blank.tracks[2], blank.tracks[5]].map((t, i) => Object.assign(t, { name: ROLES[i], midiCh: i + 1 }));
   blank.scenes[0].pats = [0, 0, 0, 0];
   const fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
-  let out = band.stub ? null : await band.build(fresh, { genre: name, members: [0, 1, 2, 3], seed, whole: true });
+  let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, seed }, buildOpts()));
   if (!out) out = stubBuild(name, seed);
   let song = typeof out === 'string' ? JSON.parse(out) : out;
   song.band = Object.assign({}, song.band || {}, { genre: name, seed });
@@ -269,7 +283,7 @@ function undo() {
   if (M.flush) M.flush();
   tell('Undone: ' + st + '.');
 }
-V.band = { genres, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, yearText: g => yearText(g) }; // (LO-RES's COMPOSE shows them too)
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, LENGTHS, bandMembers, bandLength, yearText: g => yearText(g) }; // (LO-RES's COMPOSE shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 const known = n => !!n && !!genres().find(g => g.name === n);
 C.defs('band', [
@@ -284,6 +298,13 @@ C.defs('band', [
     tip: (c, a) => 'A new ' + (a.name || 'genre') + ' song, from the top, on ARRANGE', gen: pickArgs,
     run: (c, a) => { select(a.name); U.band.reveal = null; return newSong(a.name, { arrange: true }).then(() => null); } },
   { id: 'band.seed', label: 'THE SEED', noIcon: 'a number', tip: 'The same seed makes the same song', gen: (c, r) => ({ value: 1 + rnd(r, 9999) }), run: (c, a) => { U.band.seed = clamp(a.value | 0, 1, 9999); } },
+  { id: 'band.member', label: (c, a) => (bandMembers()[a.m] ? 'LEAVE OUT THE ' : 'BRING IN THE ') + (ROLES[a.m] || ''), short: (c, a) => ROLES[a.m] || '', noIcon: 'a toggle', on: (c, a) => !!bandMembers()[a.m], when: (c, a) => a.m >= 0 && a.m < 4,
+    tip: 'Who plays in the song NEW SONG makes (one at least)', gen: (c, r) => ({ m: rnd(r, 4) }),
+    run: (c, a) => { const ms = bandMembers().slice(); ms[a.m] = ms[a.m] ? 0 : 1; if (ms.some(Boolean)) U.band.members = ms; else K.say('One member at least'); } },
+  { id: 'band.length', label: (c, a) => 'LENGTH: ' + a.value, noIcon: 'a choice', on: (c, a) => bandLength() === a.value, when: (c, a) => LENGTHS.includes(a.value),
+    tip: 'How long the new song runs: the peak alone, 32 bars at most, or the whole form', gen: (c, r) => ({ value: LENGTHS[rnd(r, 3)] }), run: (c, a) => { U.band.length = a.value; } },
+  { id: 'band.lyric', label: 'THE LYRIC', noIcon: 'text', tip: 'What the singer sings, a syllable a note (empty: the style\'s words)', gen: (c, r) => ({ value: ['', 'here we go again', 'sing a song of night'][rnd(r, 3)] }),
+    run: (c, a) => { U.band.lyric = String(a.value || '').slice(0, 240); } },
   { id: 'band.newSong', label: (c, a) => 'NEW ' + (a.genre || '') + ' SONG', icon: 'play', when: (c, a) => known(a.genre),
     tip: (c, a) => 'A new ' + (a.genre || '') + ' song at the seed, played from the top',
     gen: (c, r) => { const x = pickArgs(c, r); return x ? { genre: x.name } : null; }, run: (c, a) => newSong(a.genre).then(() => null) },

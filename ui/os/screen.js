@@ -254,7 +254,16 @@ V.presetOps = (cx, rec) => {
   else if (want === 'mangles') { // onto the pattern, or a MANGLE operator's chain (cx.op: as many as it holds)
     if (cx.op != null && V.soundPath) ops.push(O.set(V.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), V.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
     else ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || []))); }
-  else if (want === 'grooves') { const p = tr.cur; ops.push(...E.replacePattern(s, t, p, V.clone(rec.pattern))); }
+  else if (want === 'grooves') {
+    const p = tr.cur; ops.push(...E.replacePattern(s, t, p, V.clone(rec.pattern)));
+    // a groove that has its tempo and feel (the factory's): the song takes them with it, its swing and what it swings
+    // (BLUES's 8ths, HIP HOP's 16ths: the composer's feel, docs/STELLATE88.md 28)
+    const feel = rec.feel && L.band && L.band().feelOf ? L.band().feelOf(rec.feel) : null;
+    if (rec.bpm >= 20 && rec.bpm <= 300 && rec.bpm !== s.bpm) ops.push(O.set(['bpm'], rec.bpm));
+    if (rec.swing >= 50 && rec.swing <= 75 && rec.swing !== s.swing) ops.push(O.set(['swing'], rec.swing));
+    const div = feel ? feel.div : rec.swing > 50 ? 16 : null;
+    if (div && div !== s.swingDiv) ops.push(O.set(['swingDiv'], div));
+  }
   return ops;
 };
 

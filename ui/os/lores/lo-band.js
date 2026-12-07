@@ -4,7 +4,7 @@
 //              a double tap makes its song and plays it on ARRANGE (two flicks to scroll are not a double tap: the
 //              first touch must be a tap).
 //   NEW SONG   the genre picked, its tempo, key and players; the SEED and ANOTHER (the next seed's); NEW SONG (it plays
-//              from the top); UNDO; ARRANGE; what was made.
+//              from the top); UNDO; ARRANGE; who plays, how long, the lyric (spec 28.8); what was made.
 //   MIX IN     how far (25, 50, 75, 100%); MIX IN (heard from the next bar); UNDO; what changed.
 (function () {
 'use strict';
@@ -52,6 +52,10 @@ function newSong(r, p) {
     { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.another', {}, 'ANOTHER', 'dice')] },
     { h: 30, row: [B('band.newSong', { genre: name }, 'NEW ' + name + ' SONG', 'play', { face: 'plus', inkOff: 'white' })] },
     undoRow(),
+    { head: 'WHO PLAYS, HOW LONG, THE LYRIC' },
+    { row: Bd().ROLES.map((role, m) => B('band.member', { m }, role, null, { col: 'select', on: !!Bd().bandMembers()[m] })) },
+    { row: Bd().LENGTHS.map(L => B('band.length', { value: L }, L, null, { col: 'select', on: Bd().bandLength() === L })) },
+    { row: [{ label: 'LYRIC', w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.lyric', x, y, w, h, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, font: 'small', elide: true, placeholder: 'THE STYLE\'S WORDS', title: 'THE LYRIC', tip: C.tipOf('band.lyric') }) }] },
     ...said(),
   ]));
 }
@@ -71,7 +75,7 @@ function mixIn(r, p) {
 
 LO.add({ key: 'band', name: 'COMPOSE', icon: 'pBand', tab: 'more', hi: 'band', tip: 'Make a song from a genre, or mix a genre into this one',
   views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.pick', 'band.play'] },
-    { key: 'new', name: 'NEW SONG', covers: ['band.newSong', 'band.another', 'band.seed', 'band.undo', 'band.toArrange'] },
+    { key: 'new', name: 'NEW SONG', covers: ['band.newSong', 'band.another', 'band.seed', 'band.member', 'band.length', 'band.lyric', 'band.undo', 'band.toArrange'] },
     { key: 'mix', name: 'MIX IN', covers: ['band.mixAmount', 'band.mixIn', 'band.undo', 'band.toArrange'] }],
   draw(r, p) { const v = LO.viewOf('band'); if (v === 'new') newSong(r, p); else if (v === 'mix') mixIn(r, p); else genres(r, p); } });
 })();
