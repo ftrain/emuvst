@@ -17,7 +17,7 @@ const GLYPH = { C: ['###', '#..', '#..', '#..', '###'], D: ['##.', '#.#', '#.#',
   '4': ['#.#', '#.#', '###', '..#', '..#'], '7': ['###', '..#', '.#.', '.#.', '.#.'], F: ['###', '#..', '##.', '#..', '#..'], A: ['###', '#.#', '###', '#.#', '#.#'] };
 const type = (P, x, y, text, ch) => { [...text].forEach((c, i) => { const g = GLYPH[c]; if (g) g.forEach((r, j) => [...r].forEach((b, k) => { if (b === '#') P.px(x + i * 4 + k, y + j, ch); })); }); return P; };
 export const icons = {
-  driver: { is: 'a tracker\'s table on a screen, rows of numbers, the row playing lit: the SID music driver',
+  driver: { lint: { weight: 'a screen fills its box, like the other screens' }, is: 'a tracker\'s table on a screen, rows of numbers, the row playing lit: the SID music driver',
     12: P => { P.rect(1, 1, 10, 10, 'K').outline(); for (const y of [2, 4, 9]) P.rect(2, y, 2, 1, 'T').rect(5, y, 4, 1, 'T'); return P.rect(1, 6, 10, 2, 'O').rect(2, 6, 2, 1, 'K').rect(5, 6, 4, 1, 'K'); },
     16: P => { P.rect(2, 2, 12, 12, 'K').outline(); for (const y of [4, 6, 11, 13]) P.rect(4, y, 2, 1, 'T').rect(7, y, 5, 1, 'T'); return P.rect(2, 8, 12, 2, 'O').rect(4, 8, 2, 1, 'K').rect(7, 8, 5, 1, 'K'); },
     24: P => { P.rect(2, 2, 20, 20, 'K').outline(); for (const y of [4, 7, 10, 17, 20]) P.rect(4, y, 3, 1, 'T').rect(9, y, 4, 1, 'T').rect(15, y, 5, 1, 'T');
@@ -30,7 +30,7 @@ export const icons = {
   padmute: { is: 'a drum pad struck through in red: this pad muted',
     12: P => P.rect(1, 1, 10, 10, 'm').outline().line(2, 9, 9, 2, 'E', 2),
     16: P => P.rect(2, 2, 12, 12, 'm').outline().line(3, 12, 12, 3, 'E', 2) },
-  lowcut: { is: 'the high-pass curve on a screen, the lows rolled off: LOW CUT',
+  lowcut: { lint: { weight: 'a screen fills its box, like the other screens' }, is: 'the high-pass curve on a screen, the lows rolled off: LOW CUT',
     12: P => trace(screen(P, 12), 2, [9, 8, 6, 4, 3, 3, 3, 3], 'A'),
     16: P => trace(screen(P, 16), 3, [13, 12, 10, 8, 6, 5, 4, 4, 4, 4], 'A').rect(5, 4, 1, 1, 'G').rect(5, 6, 1, 1, 'G').rect(5, 8, 1, 1, 'G'),
     24: P => trace(screen(P, 24), 3, [21, 20, 19, 17, 15, 12, 10, 8, 7, 6, 6, 5, 5, 5, 5, 5, 5, 5], 'A') },

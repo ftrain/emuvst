@@ -70,7 +70,7 @@ export const icons = {
     12: P => P.rect(1, 1, 4, 4, 'm').rect(6, 1, 4, 4, 'o').rect(1, 6, 4, 4, 'm').rect(6, 6, 4, 4, 'm').outline(),
     16: P => P.rect(2, 2, 5, 5, 'm').rect(8, 2, 5, 5, 'o').rect(2, 8, 5, 5, 'm').rect(8, 8, 5, 5, 'm').outline(),
     24: P => P.rect(2, 2, 9, 9, 'm').rect(12, 2, 9, 9, 'o').rect(2, 12, 9, 9, 'm').rect(12, 12, 9, 9, 'm').outline() },
-  pBand: { is: 'a chart of the stars: the band, Stellate',
+  pBand: { lint: { weight: 'a screen fills its box, like the other screens' }, is: 'a chart of the stars: the band, Stellate',
     12: P => P.rect(1, 1, 10, 10, 'k').outline().line(3, 8, 6, 3, 'U').line(6, 3, 9, 7, 'U').bits(2, 7, [' J ', 'JJJ', ' J ']).bits(5, 2, [' J ', 'JJJ', ' J ']).bits(8, 6, [' J ', 'JJJ', ' J ']),
     16: P => { P.rect(2, 2, 12, 12, 'k').outline().line(4, 11, 7, 5, 'U').line(7, 5, 11, 9, 'U');
       for (const [x, y] of [[4, 11], [7, 5], [11, 9]]) P.bits(x - 1, y - 1, [' J ', 'JWJ', ' J ']); return P.px(11, 4, 'S').px(4, 6, 'S'); },

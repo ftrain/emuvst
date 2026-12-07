@@ -767,7 +767,7 @@ K.drawTip = () => {
   lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, 'ink', 'ui'));
 };
 
-// ======================================================================= cursors: pixel art at two logical pixels a dot
+// ======================================================================= cursors: pixel art, one logical pixel a dot
 K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mouse.y, !!K.drag); }; // the pointers are drawn in icons.js
 
 // ======================================================================= formats

@@ -105,3 +105,52 @@ export const icons = {
 };
 // redo is undo seen in a mirror
 icons.redo[12] = P => { const u = icons.undo[12](P); return u.flipX(); };
+
+// ---------------------------------------------------------------- the 24s: the same things drawn for 24 pixels
+// (LO-RES at two dots a pixel shows its 12s with these, one dot a pixel: finer lines, more in them, never a 12 doubled)
+const rowsOf = n => Array.from({ length: n }, () => ' '.repeat(n));
+const runs = (rows, list, ch) => { for (const [x, y, w] of list) rows[y] = rows[y].slice(0, x) + ch.repeat(w) + rows[y].slice(x + w); return rows; };
+// the arrow up at 24: a head eighteen wide, a shaft six wide
+const UP24 = runs(rowsOf(24), Array.from({ length: 10 }, (_, i) => [11 - i, 2 + i, 2 + 2 * i]).concat(Array.from({ length: 10 }, (_, i) => [9, 12 + i, 6])), 'b');
+// a stroke at 45 degrees, rows of w pixels: from (x, y), one pixel along each row, n rows (dx -1 or +1)
+const diag45 = (P, x, y, n, dx, w, ch) => { for (let i = 0; i < n; ++i) P.rect(x + dx * i, y + i, w, 1, ch); return P; };
+const BIG = {
+  play: P => { for (let i = 0; i < 20; ++i) P.rect(6, 2 + i, i < 10 ? i + 2 : 21 - i, 1, 'g'); return P.outline().rect(8, 7, 1, 3, 'W'); },
+  stop: P => P.rect(4, 4, 16, 16, 'd').outline().rect(6, 6, 4, 1, 'W').rect(6, 7, 1, 3, 'W'),
+  rec: P => P.disc(12, 12, 8, 'r').outline().rect(8, 7, 2, 2, 'W').px(10, 7, 'W').px(8, 9, 'W'),
+  loop: P => P.ring(12, 13, 8, 3, 'b', 0, 4.85).poly([[13, 3], [19, 6.5], [13, 10]], 'b').outline(),
+  metro: P => P.poly([[9, 3], [15, 3], [20, 19], [4, 19]], 'n').rect(3, 19, 18, 2, 'n').outline()
+    .poly([[10, 6], [14, 6], [16, 16], [8, 16]], 'K').line(12, 16, 14, 8, 'W').rect(13, 10, 2, 2, 'J').px(12, 16, 'S').rect(5, 20, 14, 1, 'Y'),
+  del: P => { for (let i = 0; i < 15; ++i) P.rect(3 + i, 4 + i, 5, 1, 'r').rect(16 - i, 4 + i, 5, 1, 'r'); return P.outline(); },
+  trash: P => P.rect(3, 5, 18, 3, 'm').poly([[5, 9], [19, 9], [18, 21], [6, 21]], 'm').outline().rect(9, 2, 6, 1, '#').rect(9, 3, 1, 2, '#').rect(14, 3, 1, 2, '#')
+    .rect(9, 11, 1, 8, '#').rect(12, 11, 1, 8, '#').rect(15, 11, 1, 8, '#').rect(4, 6, 6, 1, 'W'),
+  dup: P => P.rect(3, 2, 11, 14, 'w').outline().rect(5, 5, 7, 1, 'S').rect(5, 8, 3, 1, 'S').rect(8, 7, 14, 16, '#').rect(9, 8, 12, 14, 'w')
+    .rect(11, 11, 8, 1, 'S').rect(11, 14, 8, 1, 'S').rect(11, 17, 5, 1, 'S'),
+  undo: P => P.ring(14, 14, 7, 3, 'b', 4.71, 7).ring(14, 14, 7, 3, 'b', 0, 1.58).rect(8, 7, 7, 3, 'b').rect(6, 18, 9, 3, 'b').poly([[3, 8.5], [9, 4], [9, 13]], 'b').outline(),
+  init: P => P.rect(11, 2, 2, 9, 'n').rect(9, 11, 6, 2, 'm').rect(8, 13, 8, 2, 'y').rect(6, 15, 12, 2, 'y').rect(5, 17, 14, 4, 'y').outline()
+    .rect(7, 17, 1, 4, 'Y').rect(10, 17, 1, 4, 'Y').rect(13, 17, 1, 4, 'Y').rect(16, 17, 1, 4, 'Y'),
+  rename: P => P.rect(3, 7, 17, 10, 'w').outline().rect(5, 10, 3, 4, 'K').rect(9, 10, 3, 4, 'K').rect(16, 3, 1, 18, '#').rect(14, 2, 5, 1, '#').rect(14, 21, 5, 1, '#'),
+  power: P => P.ring(12, 13, 8, 3, 'g', 0, 4.05).ring(12, 13, 8, 3, 'g', 5.37, 7).rect(11, 2, 2, 10, 'g').outline(),
+  gear: P => P.disc(12, 12, 6, 'm').rect(10, 3, 4, 4, 'm').rect(10, 17, 4, 4, 'm').rect(3, 10, 4, 4, 'm').rect(17, 10, 4, 4, 'm')
+    .rect(6, 6, 3, 3, 'm').rect(15, 6, 3, 3, 'm').rect(6, 15, 3, 3, 'm').rect(15, 15, 3, 3, 'm').outline().rect(10, 10, 4, 4, '#').rect(11, 11, 2, 2, '.'),
+  random: P => { diag45(P, 2, 5, 13, 1, 4, 'v').poly([[16, 13], [21, 17.5], [16, 22]], 'v').outline();
+    diag45(P, 14, 5, 13, -1, 4, 'q').poly([[16, 2], [21, 6.5], [16, 11]], 'q'); return P.keyline('q').swap('q', 'v').outline(); },
+  dice: P => { P.rect(3, 3, 18, 18, 'w').outline(); for (const [x, y] of [[5, 5], [15, 5], [5, 15], [15, 15]]) P.bits(x, y, [' KK ', 'KKKK', 'KKKK', ' KK ']); return P.bits(10, 10, [' RR ', 'RRRR', 'RRRR', ' RR ']); },
+  fill: P => P.rect(3, 10, 18, 9, 'r').ell(12, 18, 9, 3, 'r').ell(12, 10, 9, 3, 'w').outline().ell(12, 10, 9, 3, 'w').keyline('w')
+    .rect(6, 13, 1, 6, 'S').rect(12, 14, 1, 6, 'S').rect(17, 13, 1, 6, 'S').line(4, 2, 10, 8, 'n', 2).line(20, 2, 14, 8, 'n', 2).outline(),
+  caret: P => P.poly([[4, 8], [20, 8], [12, 16]], '#'),
+  save: P => P.poly([[3, 3], [19, 3], [21, 5], [21, 21], [3, 21]], 'b').outline().rect(7, 3, 10, 6, 'M').rect(13, 4, 2, 4, '#').rect(6, 12, 12, 9, 'W')
+    .rect(8, 14, 8, 1, 'S').rect(8, 17, 8, 1, 'S').rect(4, 19, 1, 2, '#'),
+  open: P => P.rect(3, 4, 7, 3, 'o').rect(3, 6, 15, 14, 'o').outline().poly([[6, 11], [21, 11], [18, 20], [3, 20]], 'y').keyline('y').outline().px(3, 15, 'o').px(3, 16, 'o'),
+  export: P => { P.rect(2, 16, 20, 5, 'd').rect(2, 13, 3, 3, 'd').rect(19, 13, 3, 3, 'd').outline();
+    for (let i = 0; i < 7; ++i) P.rect(11 - i, 3 + i, 2 + 2 * i, 1, 'g'); return P.rect(9, 10, 6, 5, 'g').keyline('g').outline(); },
+  import: P => { P.rect(2, 16, 20, 5, 'd').rect(2, 13, 3, 3, 'd').rect(19, 13, 3, 3, 'd').outline();
+    for (let i = 0; i < 7; ++i) P.rect(5 + i, 9 + i, 14 - 2 * i, 1, 'b'); return P.rect(9, 2, 6, 7, 'b').keyline('b').outline(); },
+  folder: P => P.rect(3, 4, 7, 3, 'y').rect(3, 6, 18, 14, 'y').outline().rect(3, 9, 18, 1, '#'),
+  up: P => art(UP24)(P).outline(),
+  down: P => art(UP24.slice().reverse())(P).outline(),
+  left: P => art(turn(UP24))(P).outline(),
+  right: P => art(turn(UP24).map(r => [...r].reverse().join('')))(P).outline(),
+};
+for (const [k, f] of Object.entries(BIG)) icons[k][24] = f;
+icons.redo[24] = P => icons.undo[24](P).flipX();

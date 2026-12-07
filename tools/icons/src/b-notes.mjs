@@ -163,3 +163,27 @@ export const icons = {
     16: P => P.rect(2, 12, 6, 2, 'e').rect(7, 7, 2, 7, 'e').rect(8, 7, 6, 2, 'e').outline().rect(1, 9, 3, 2, 'K').rect(4, 4, 1, 7, '#').rect(9, 4, 3, 2, 'K').rect(12, 1, 1, 5, '#') },
   stutter: { is: 'a rubber stamp: the same slice again and again (small)', 12: 'rx:STUTTER@12' },
 };
+
+// the 24s: LO-RES at two dots a pixel draws its 12-px icons with these, one dot a pixel (the same size on the glass,
+// twice the detail), each drawn for 24 with more in it than the 12
+const N24 = {
+  hand: P => { for (const [x, y] of [[4, 7], [8, 3], [12, 4], [16, 7]]) P.rect(x, y, 3, 12 - y, 's');
+    return P.rect(4, 11, 15, 8, 's').rect(2, 9, 3, 4, 's').rect(3, 12, 3, 4, 's').rect(6, 19, 11, 3, 's').outline()
+      .rect(5, 8, 1, 1, 'W').rect(9, 4, 1, 1, 'W').rect(13, 5, 1, 1, 'W').rect(17, 8, 1, 1, 'W').rect(8, 15, 6, 1, 'S').shift(1, 0); },
+  speaker: P => P.rect(2, 9, 5, 6, 'm').poly([[7, 9], [13, 3], [13, 21], [7, 15]], 'm').outline().rect(3, 10, 3, 1, 'W')
+    .ring(13, 12, 5, 1, '#', 5.6, 7).ring(13, 12, 5, 1, '#', 0, 0.7).ring(13, 12, 8, 1, '#', 5.4, 7).ring(13, 12, 8, 1, '#', 0, 0.9).shift(1, 0),
+  mute: P => P.rect(2, 9, 5, 6, 'm').poly([[7, 9], [13, 3], [13, 21], [7, 15]], 'm').outline().rect(3, 10, 3, 1, 'W')
+    .line(15, 8, 20, 13, 'E', 2).line(15, 13, 20, 8, 'E', 2),
+  solo: P => P.ring(12, 13, 9, 2, 'd', Math.PI, 2 * Math.PI).rect(2, 12, 5, 9, 'r').rect(17, 12, 5, 9, 'r').outline()
+    .rect(6, 13, 1, 7, 'K').rect(17, 13, 1, 7, 'K').rect(3, 13, 1, 2, 'W').rect(18, 13, 1, 2, 'W'),
+  ruler: P => { P.rect(2, 8, 20, 8, 'y').outline(); for (let x = 4; x <= 20; x += 2) P.rect(x, 8, 1, x % 4 ? 2 : 4, '#'); return P.rect(3, 13, 18, 1, 'Y'); },
+  scale: P => P.ring(12, 11, 9, 4, 'r', Math.PI, 2 * Math.PI).rect(3, 11, 4, 6, 'r').rect(17, 11, 4, 6, 'r').rect(3, 17, 4, 4, 'm').rect(17, 17, 4, 4, 'm')
+    .outline().rect(3, 17, 4, 1, '#').rect(17, 17, 4, 1, '#').rect(5, 8, 1, 2, 'W'),
+  piano: P => P.rect(2, 4, 19, 16, 'W').outline().rect(5, 4, 1, 16, '#').rect(9, 4, 1, 16, '#').rect(13, 4, 1, 16, '#').rect(17, 4, 1, 16, '#')
+    .rect(4, 4, 3, 9, 'K').rect(8, 4, 3, 9, 'K').rect(16, 4, 3, 9, 'K').rect(2, 18, 3, 2, 'S').rect(6, 18, 3, 2, 'S').rect(10, 18, 3, 2, 'S').rect(14, 18, 3, 2, 'S').rect(18, 18, 3, 2, 'S'),
+  pencil: P => { for (let i = 0; i < 18; ++i) { const cx = 3 + i, cy = 20 - i, m = i < 3 ? 'K' : i < 5 ? 'n' : i < 13 ? 'y' : i < 15 ? 'm' : 'p', t = i < 1 ? 1 : i < 3 ? 2 : 3;
+      P.rect(cx - (t >> 1), cy - (t >> 1), t, t, m); } return P.outline(); },
+  follow: P => P.rect(2, 17, 10, 3, 'e').rect(10, 9, 3, 11, 'e').rect(10, 9, 12, 3, 'e').outline()
+    .bits(3, 12, [' KKK', 'KKKK', 'KKK ']).rect(7, 5, 1, 9, '#').bits(13, 4, [' KKK', 'KKKK', 'KKK ']).rect(17, 1, 1, 6, '#').rect(18, 2, 1, 1, '#').shift(0, 1),
+};
+for (const [k, f] of Object.entries(N24)) icons[k][24] = f;
