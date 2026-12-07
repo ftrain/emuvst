@@ -1,15 +1,19 @@
-# STELLATE 88.app, headless (ctest s88native_text): the VOICE page's lyric area, typed into through the IO-88: a click
-# at a character, keys, option and shift with the arrows, the clipboard (a headless run: the machine's own copy), text
-# from the input method (an accent, as SDL's text input sends it), the menu bar's Undo in the field, no command while
-# it is open, and one undo step of the song when it is kept.
-page voice
-js S88V.selectTrack(S88.song.tracks.findIndex(t => t.mode !== 3))
-js S88C.exec('track.lyric', { value: 'hello world' })
+# STELLATE 88.app, headless (ctest s88native_text): the LYRIC pop-up's text area, typed into through the IO-88: a
+# click at a character, keys, option and shift with the arrows, the clipboard (a headless run: the machine's own copy),
+# text from the input method (an accent, as SDL's text input sends it), the menu bar's Undo in the field, no command
+# while it is open, and one undo step of the song when the words are written.
+page notes
+js S88V.selectTrack(S88.song.tracks.findIndex(x => x.mode !== 3 && x.patterns[x.cur] && x.patterns[x.cur].notes.length > 2))
+js window.notes0 = JSON.stringify(S88V.pattern().notes)
+js S88C.exec('words.open')
 wait 100
-expect-js (() => { const h = S88K.hits.find(h => h.id === 'vc.lyric'); return h && h.multi && h.x === 186 && h.y === 118; })()
+expect-js (() => { const h = S88K.hits.find(h => h.id === 'dlg.input'); return h && h.multi && h.x === 214 && h.y === 205 && S88K.edit && S88K.edit.multi; })()
+key cmd+a
+type hello world
+expect-js S88K.edit.value === 'hello world'
 # the area starts 5 px in: "hel" is 21 px of Departure Mono 11
-click 213 127
-expect-js S88K.edit && S88K.edit.id === 'vc.lyric' && S88K.edit.caret === 3
+click 241 214
+expect-js S88K.edit && S88K.edit.id === 'dlg.input' && S88K.edit.caret === 3
 type XY
 expect-js S88K.edit.value === 'helXYlo world'
 key cmd+z
@@ -29,12 +33,13 @@ expect-js S88K.edit.value === 'café world'
 key enter
 type la la
 expect-js S88K.edit && S88K.edit.value === 'café world\nla la'
-expect-js !S88V.playing()
+expect-js !S88V.playing() && S88K.dialog
 menu edit.undo
 expect-js S88K.edit && S88K.edit.value === 'café world\nla'
-key cmd+enter
-expect-js !S88K.edit && S88V.tr().lyric === 'café world\nla'
 shot s88native_text.png
+key cmd+enter
+wait 200
+expect-js !S88K.edit && !S88K.dialog && JSON.stringify(S88V.pattern().notes) !== window.notes0
 menu edit.undo
-expect-js S88V.tr().lyric === 'hello world'
+expect-js JSON.stringify(S88V.pattern().notes) === window.notes0
 expect-no-errors

@@ -35,6 +35,15 @@
 //   recordLane(t, p, dst, vals, play) -> op          the op that writes a lane into pattern p ({op:'set'|'splice', path, ...})
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
+//   words(t, p, {from}?) -> [{w, kind, ph, src, unknown, word, wph, onset, stress, lead, ev, from?}]  what each note of
+//                                                    pattern p sings (spec 21.x): its syllable (kind 0 sings, 1 carries the
+//                                                    vowel on, 2 a breath), its sounds (ARPAbet), where they came from (D the
+//                                                    dictionary, R the letter rules, L Latin, J Japanese, S the song's own, N the
+//                                                    note's own), its word and the word's sounds, its consonants' ms before the
+//                                                    beat, and its phoneme events [phone, stress, flags, start ms, dur ms]; a
+//                                                    track that sings another's words: theirs by time (from: that track)
+//   lyricSplit(text, lang) -> [{w, ph, src, unknown, word, wph}]   typed text as syllables, a note each (LYRIC)
+//   pron(word, lang) -> {word, ph, src, alts, rules}  a word's sounds as sung here, the dictionary's every one, the rules'
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
 //   smartMix(opts?) -> {ops, report}                 SMART MIX: each track's loudness, activity and dynamics estimated from the
 //                                                    song's model (its patches' parameters, its notes as the sections play them:
@@ -57,7 +66,14 @@
 //                                                    why: 'within'|'up'|'down'|'headroom'|'at the top'|'muted'|'silent'}],
 //                                                    master: {before, after (LUFS), gainBefore, gainAfter (dB), peak (dB, the
 //                                                    bus's 99th percentile before the limiter), limited (the cap held the
-//                                                    gain), target}, seconds (of song it looked at)}
+//                                                    gain), target}, seconds (of song it looked at), eq: {lowEnd: [names], under60,
+//                                                    mud: {excess, band, dipped}}}. The EQ and the inserts (SmartEq.h, 17.3):
+//                                                    ops on ['tracks', t, 'eq'] (the strip EQ whole, cut its LOW CUT) and
+//                                                    ['tracks', t, 'inserts'] (the list whole); each track's report has eq:
+//                                                    [{what: 'LOW CUT'|'LOW'|'MID'|'HIGH', from, to, why, kept?}] and inserts:
+//                                                    [{slot, type, what: 'set'|'added', from, to, why}]. opts.profile.eq and
+//                                                    .dyn: the genre's lean (B.smartProfile); opts.eq, .inserts, .levels: 0
+//                                                    leaves that part alone
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)

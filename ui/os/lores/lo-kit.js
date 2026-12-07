@@ -208,7 +208,7 @@ LO.drawKeyboard = () => {
   { const b = bs[i++]; LO.btn('lo.kb.space', b[0], y, b[1], KH, { label: 'SPACE', keepEdit: true, cmd: 'text.type', tip: 'Space', click: () => type(' ') }); }
   { const b = bs[i++]; LO.btn('lo.kb.del', b[0], y, b[1], KH, { label: 'DEL', keepEdit: true, cmd: 'text.type', tip: 'Delete', click: () => type('Backspace') }); }
   { const b = bs[i++]; LO.btn('lo.kb.cancel', b[0], y, b[1], KH, { label: 'CANCEL', keepEdit: true, cmd: 'text.type', tip: 'Cancel', click: () => { type('Escape'); if (K.dialog) K.dialog = null; } }); }
-  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], KH, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Done', click: () => { if (ed.multi) K.commitEdit(); else type('Enter'); K.dialog = null; } }); }
+  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], KH, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Done', click: () => { K.key({ key: 'Enter', metaKey: !!ed.multi, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} }); K.dialog = null; } }); }
   K.overlayBegin(0);
 };
 

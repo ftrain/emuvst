@@ -454,8 +454,29 @@ module.exports = (H, assert) => {
     assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
     assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'BUILD ends with SMART MIX on the built song (with its genre\'s profile)');
     assert(/^Built /.test(K.toast.text), K.toast.text);
+    assert.strictEqual(U.page, 'arrange', 'the song made, COMPOSE steps aside for ARRANGE'); assert(H.texts.some(t => t.s === 'COMPOSE'), 'the tab says COMPOSE');
     assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
     V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
+  };
+  T['pages without the track list: MIX, CHORDS and COMPOSE run full width; the strips are the tracks; ARRANGE\'s rows fill its height at 1, 4 and 8 tracks'] = async () => {
+    const before = json(), lintNow = () => [...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have);
+    for (const pg of ['mix', 'chords', 'band', 'arrange']) { K.lint.clear(); H.page(pg); assert(!K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': no track list'); assert.deepStrictEqual(V.pageRect().x, 6, pg + ': the full width'); assert.deepStrictEqual(lintNow(), [], pg + ': the lints'); }
+    for (const pg of ['notes', 'sound']) { H.page(pg); assert(K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': the track list stays'); }
+    H.page('mix'); const s0 = H.hit('mx.sel0'), s1 = H.hit('mx.sel1'); assert(s1.x - s0.x >= 80, 'a strip an eighth of the width: ' + (s1.x - s0.x));
+    H.clickId('mx.sel1'); assert.strictEqual(U.track, 1, 'a strip\'s name selects its track'); for (const id of ['mx.m1', 'mx.s1']) assert(H.hit(id), id);
+    const r = V.pageRect(), foot = r.y + r.h;
+    for (const n of [8, 4, 1]) {
+      while (M.song.tracks.length > n) V.removeTrack(M.song.tracks.length - 1);
+      while (M.song.tracks.length < n) V.addTrack({ name: 'T' + M.song.tracks.length, mode: 0 });
+      for (const view of [0, 1]) {
+        U.arrange.view = view; V.go('arrange'); K.lint.clear(); H.frames(2); assert.deepStrictEqual(lintNow(), [], n + ' tracks, view ' + view + ': the lints');
+        const rows = K.hits.filter(h => (view ? /^pf\.tn\d+$/ : /^song\.trk\d+$/).test(h.id)), last = rows[rows.length - 1], hh = rows.map(h => h.h);
+        assert.strictEqual(rows.length, n, n + ' rows');
+        if (Math.max(...hh) + 1 < 96) assert(foot - (last.y + last.h) <= 6, n + ' tracks, view ' + view + ': no gap under the rows (' + (foot - last.y - last.h) + ')');
+        assert(Math.max(...hh) <= 96, 'a row at most 96: ' + hh); if (n === 8) assert(Math.min(...hh) > 40, 'eight rows taller than the 40 they were: ' + hh); assert(Math.max(...hh) - Math.min(...hh) <= 1, 'the rows alike: ' + hh);
+      }
+    }
+    U.arrange.view = 0; V.setSong(before); V.resetHistory();
   };
   T['band: a journey, genres picked in order: a track a member, its sounds by program change, eight tracks at most'] = async () => {
     const before = json(); U.band.journey = []; H.page('band');
@@ -467,18 +488,20 @@ module.exports = (H, assert) => {
     assert(M.song.tracks.length <= 8, M.song.tracks.length + ' tracks');
     assert(M.song.tracks.some(t => (t.programs || []).length), 'a member changes its sound by program');
     assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
-    H.page('arrange'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
+    assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
   };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
     await V.bandBuild('ORGANUM'); H.frames(1);
     assert(M.song.band && M.song.band.genre === 'ORGANUM', 'built: ' + JSON.stringify(M.song.band) + ' ' + K.toast.text);
-    assert(M.song.tracks.some(t => (t.lyric || '').length > 400), 'the long lyric is kept whole');
-    // and every page that shows a lyric shows it within its box, the singer's track selected (VOICE, SOUND's card)
-    const sung = M.song.tracks.findIndex(t => (t.lyric || '').length > 400); keys(sung);
+    // (the lyric is put onto the notes, a word an onset: spec 21.x)
+    const wordsOn = t => t.patterns.reduce((a, q) => a + q.notes.filter(n => n.w).length, 0);
+    assert(M.song.tracks.some(t => wordsOn(t) > 60), 'the long lyric is on the notes: ' + M.song.tracks.map(wordsOn));
+    // and every page that shows the words shows them within its box, the singer's track selected (VOICE, SOUND's card)
+    const sung = M.song.tracks.findIndex(t => wordsOn(t) > 60); keys(sung);
     for (const pg of ['voice', 'sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
-    C.exec('track.lyric', { value: 'supercalifragilisticexpialidocious '.repeat(3).trim() + ' ' + 'x'.repeat(60) }); H.page('voice'); K.lint.clear(); H.frames(2);
+    { const c = C.ctx(); C.exec('words.set', { idxs: c.pat.notes.map((_, i) => i), syl: ['supercalifragilisticexpi', 'x'.repeat(24), 'supercalifragilisticexpi'].map(w => ({ w })) }); } H.page('voice'); K.lint.clear(); H.frames(2);
     assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'VOICE: long words fit too');
     V.undo(); V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
   };

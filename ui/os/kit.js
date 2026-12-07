@@ -549,6 +549,7 @@ K.clip = { text: '', sys: null,
     if (p && typeof p.then === 'function') p.then(v => cb(typeof v === 'string' ? v : own), () => cb(own)); else cb(typeof p === 'string' ? p : own); } };
 K.selectedText = () => K.edit ? TX.selected(K.edit) : '';
 K.typeText = s => { const ed = K.edit; if (!ed) return false; ed.t = K.now(); return TX.insert(ed, s, 'type'); }; // text from an input method (an accent, a dead key, a kana)
+K.paste = s => K.pasteText(s); // (the old name: the words' paste)
 K.pasteText = s => { const ed = K.edit; if (!ed) return false; ed.t = K.now(); return TX.insert(ed, s, 'paste'); };
 // the editing commands (LO-RES's keys, the menu bar's Edit): selectAll, cut, copy, paste, undo, redo, left, right
 K.editCmd = (name, ed = K.edit) => {
@@ -671,7 +672,7 @@ K.list = (id, x, y, w, h, o) => {
 
 // ======================================================================= dialogs (modal; never window.prompt, alert or confirm)
 // K.ask({title, text, buttons: [{label, icon, act, col}], input: {get, set, placeholder}})
-const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper });
+const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper, multi: o.input.lines > 1 }); // (an input of many lines: a text area, Return a new line, cmd-Return OK)
 K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; dialogEdit(o); } };
 K.confirm = (title, text, label, act) => K.ask({ title, text, buttons: [{ label: 'CANCEL', act: () => {} }, { label, act, col: 'rec' }], enter: () => { K.dialog = null; act(); K.onEdit(); } });
 K.prompt = (title, text, value, act, o = {}) => {
@@ -684,12 +685,14 @@ K.drawDialog = () => {
   K.overlayBegin(2);
   G.dither(0, 0, G.W, G.H, 'black', null);
   const lo = G.mode === 'lores', tf = lo ? 'small' : 'ui', lh = lo ? 10 : 15; // (LO-RES: Silkscreen 8, as the rest of it)
-  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - (d.input ? 34 : 0)) / lh) : 99), h = 40 + lines.length * lh + (d.input ? 34 : 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
+  const area = d.input && d.input.lines > 1 && typeof K.textArea === 'function', ih = area ? d.input.lines * 15 + 10 : 22, ib = d.input ? ih + 12 : 0; // (a text of many lines: the toolkit's K.textArea, when it has one)
+  const w = Math.min(d.w || 420, G.W - 16), lines = (d.text ? G.wrap(d.text, w - 32, tf) : []).slice(0, lo ? Math.floor((G.H - 92 - ib) / lh) : 99), h = 40 + lines.length * lh + ib + (d.extraH || 0) + 44, x = (G.W - w) / 2, y = Math.max(2, (G.H - h) / 2 - (lo ? 0 : 40));
   K.region(0, 0, G.W, G.H, { id: 'dlg.bg' });
   const r = K.panel(x, y, w, h, d.title, { col: 'select', icon: d.icon || 'gear' });
   lines.forEach((l, i) => K.label('dlg.t' + i, r.x + 6, r.y + 8 + i * lh, r.w - 12, l, 'ink', tf));
   let by = r.y + 8 + lines.length * lh + 4;
-  if (d.input) { K.textField('dlg.input', r.x + 6, by, r.w - 12, 22, { get: () => d.value, set: v => { d.value = v; }, tip: 'Type a name', max: d.input.max, upper: d.input.upper }); by += 34; }
+  if (d.input) { (area ? K.textArea : K.textField)('dlg.input', r.x + 6, by, r.w - 12, ih, { get: () => d.value, set: v => { d.value = v; }, tip: d.input.tip || 'Type a name', max: d.input.max, upper: d.input.upper }); by += ib; }
+  if (d.extraDraw) { d.extraDraw(r.x + 6, by, r.w - 12, d.extraH || 0, K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value); by += d.extraH || 0; } // (what the typing makes, live: the LYRIC pop-up)
   const bs = d.buttons.length, bw = Math.min(100, Math.floor((r.w - 8 * bs) / bs)), bh = G.mode === 'lores' ? 28 : 22; // (finger-sized in LO-RES)
   d.buttons.forEach((b, i) => K.button('dlg.b' + i, r.x + r.w - (bs - i) * (bw + 8) + 2, r.y + r.h - 4 - bh, bw, bh, { label: b.label, icon: b.icon, face: b.col || null, inkOff: b.col ? 'white' : 'ink', tip: b.tip || b.label, cmd: 'dialog.answer',
     click: () => { if (d.input) K.commitEdit(); K.dialog = null; b.act(); } }));

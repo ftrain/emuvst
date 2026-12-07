@@ -11,7 +11,6 @@ module.exports = (H, assert) => {
   const gap = () => H.wait(600); // (gestures apart: not a double click)
   // where a character of the lyric area sits (its first line): the text starts 5 px in, 3 px down, 13 px a line
   const at = (h, i, line = 0, v = K.edit ? K.edit.value : '') => [h.x + 5 + G.tw(v.slice(0, i), 'ui') + 1, h.y + 3 + line * 13 + 6];
-  const lyricArea = () => { H.page('voice'); const h = H.hit('vc.lyric'); assert(h, 'the VOICE page has its lyric area'); assert(h.multi, 'a text area'); return h; };
 
   T['text: the model: words, lines, what a field takes'] = () => {
     const v = 'don\'t stop, the river';
@@ -25,14 +24,15 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(L.map(l => [l.s, l.e]), [[0, 4], [4, 8], [8, 11], [12, 14]], 'wrapped at the spaces, broken at the line break: ' + JSON.stringify(L));
   };
 
-  T['text: a text area by the mouse and the keys (the lyric): click, drag, shift, option, cmd, clipboard, undo, lines'] = async () => {
+  T['text: a text area by the mouse and the keys (the LYRIC pop-up): click, drag, shift, option, cmd, clipboard, undo, lines'] = async () => {
     closeAll(); if (V.playing()) { M.stop(); await H.tick(2); } U.transport = window.S88Transport.initial();
-    const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t);
-    C.exec('track.lyric', { value: 'hello world river' }); H.frames(1);
-    const orig = M.song.tracks[t].lyric;
-    let h = lyricArea();
+    const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patterns[x.cur] && x.patterns[x.cur].notes.length > 2); assert(t >= 0, 'a track with notes'); V.selectTrack(t); H.page('notes');
+    const notes = () => JSON.stringify(V.pattern().notes), before = notes();
+    C.exec('words.open'); H.frames(1); assert(K.dialog && K.edit && K.edit.id === 'dlg.input', 'the LYRIC pop-up, typing');
+    let h = H.hit('dlg.input'); assert(h && h.multi && K.edit.multi, 'its words: a text area');
+    H.key('a', cmd); H.type('hello world river'); const orig = 'hello world river'; H.frames(1); h = H.hit('dlg.input');
     // a click at a character: the caret there (the font's own advances)
-    H.click(...at(h, 3, 0, orig)); assert(K.edit && K.edit.id === 'vc.lyric', 'the click opened the area');
+    gap(); H.click(...at(h, 3, 0, orig)); assert(K.edit && K.edit.id === 'dlg.input', 'still typing');
     assert.strictEqual(K.edit.caret, 3, 'the caret at the third character');
     assert(H.calls.some(c => c[0] === 'keyFocus' && c[1] === true), 'the plugin is told to take the keyboard');
     H.type('X'); assert.strictEqual(K.edit.value, 'helXlo world river', 'typed at the caret');
@@ -77,30 +77,32 @@ module.exports = (H, assert) => {
     H.key('z', cmd); assert.strictEqual(K.edit.value, '', 'and the one before');
     H.key('z', Object.assign({ shiftKey: true }, cmd)); H.key('z', Object.assign({ shiftKey: true }, cmd)); assert.strictEqual(K.edit.value, 'one two', 'shift-cmd-Z redid both');
     // lines: Return is a new line; cmd-up and cmd-down the text's ends; up and down keep the column
-    H.key('a', cmd); H.type('line one'); H.key('Enter'); H.type('line two'); H.key('Enter'); H.type('line three');
-    assert(K.edit, 'Return in an area: still typing'); assert.strictEqual(K.edit.value, 'line one\nline two\nline three');
+    const L7 = ['line one', 'line two', 'line three', 'line four', 'line five', 'line six', 'line seven'], upTo = k => L7.slice(0, k).join('\n').length + (k ? 1 : 0);
+    H.key('a', cmd); L7.forEach((s, i) => { if (i) H.key('Enter'); H.type(s); });
+    assert(K.edit, 'Return in an area: still typing'); assert.strictEqual(K.edit.value, L7.join('\n'));
     H.key('ArrowUp', cmd); assert.strictEqual(K.edit.caret, 0, 'cmd-up: the start');
     H.key('ArrowDown', cmd); assert.strictEqual(K.edit.caret, K.edit.value.length, 'cmd-down: the end');
-    H.key('ArrowLeft', cmd); H.key('ArrowRight'); H.key('ArrowRight'); H.key('ArrowUp'); assert.strictEqual(K.edit.caret, 'line one\n'.length + 2, 'up: the line above, the same column');
-    H.key('ArrowRight', cmd); assert.strictEqual(K.edit.caret, 'line one\nline two'.length, 'cmd-right: that line\'s end');
-    // the area shows two lines: the caret's line is in view, and the scroll bar is there
-    H.key('ArrowDown', cmd); H.frames(1); h = H.hit('vc.lyric'); assert(H.hit('vc.lyric.bar'), 'three lines in two: a scroll bar');
-    assert(H.texts.some(x => x.s === 'line three'), 'the caret\'s line is drawn'); assert(!H.texts.some(x => x.s === 'line one'), 'the first line scrolled away');
-    H.frames(1); const [lx, ly] = [h.x + 5 + G.tw('line', 'ui') + 1, h.y + 3 + 13 + 6]; gap(); H.click(lx, ly); assert.strictEqual(K.edit.caret, 'line one\nline two\nline'.length, 'a click on the second line shown (line three)');
+    H.key('ArrowLeft', cmd); H.key('ArrowRight'); H.key('ArrowRight'); H.key('ArrowUp'); assert.strictEqual(K.edit.caret, upTo(5) + 2, 'up: the line above, the same column');
+    H.key('ArrowRight', cmd); assert.strictEqual(K.edit.caret, upTo(6) - 1, 'cmd-right: that line\'s end');
+    // the area shows five lines: the caret's line is in view, and the scroll bar is there
+    H.key('ArrowDown', cmd); H.frames(1); h = H.hit('dlg.input'); assert(H.hit('dlg.input.bar'), 'seven lines in five: a scroll bar');
+    assert(H.texts.some(x => x.s === 'line seven'), 'the caret\'s line is drawn'); assert(!H.texts.some(x => x.s === 'line one'), 'the first line scrolled away');
+    H.frames(1); const [lx, ly] = [h.x + 5 + G.tw('line', 'ui') + 1, h.y + 3 + 13 + 6]; gap(); H.click(lx, ly); assert.strictEqual(K.edit.caret, upTo(3) + 'line'.length, 'a click on the second line shown (line four)');
     // no command runs while the area is open: the space bar is a space, the letters letters
     const ran = C.ran.length, sent = H.calls.length;
     H.key(' '); H.type('q'); H.key('Delete'); H.key('s', cmd); H.key('d', cmd); H.key('Escape', {}); // (Escape cancels: reopen below)
     assert.strictEqual(C.ran.length, ran, 'no command ran: ' + C.ran.slice(ran).map(x => x.id).join(' '));
     assert(!H.calls.slice(sent).some(c => c[0] === 'play' || /note/i.test(c[0])), 'the keys played nothing: ' + H.calls.slice(sent).map(c => c[0]).join(' '));
-    assert(!V.playing(), 'space did not start the song'); assert(!K.edit, 'Escape cancelled'); assert.strictEqual(M.song.tracks[t].lyric, orig, 'and kept nothing');
-    // what is kept: one undo step of the song (cmd-Return keeps it in an area; so does a click away)
-    H.frames(1); h = H.hit('vc.lyric'); gap(); H.click(...at(h, 0, 0, orig)); H.key('a', cmd); H.type('kyrie'); H.key('Enter'); H.type('eleison'); H.key('Enter', cmd);
-    assert(!K.edit, 'cmd-Return kept it'); assert.strictEqual(M.song.tracks[t].lyric, 'kyrie\neleison', 'the lyric, two lines');
+    assert(!V.playing(), 'space did not start the song'); assert(!K.edit && K.dialog, 'Escape cancelled the typing'); assert.strictEqual(notes(), before, 'and kept nothing');
+    // a click away keeps the typing (the pop-up stays)
+    H.frames(1); h = H.hit('dlg.input'); gap(); H.click(h.x + 6, h.y + 8); assert(K.edit, 'a click opened it again'); H.key('ArrowDown', cmd); H.type(' sea'); H.frames(1); gap(); H.click(h.x + h.w / 2, h.y - 12);
+    assert(!K.edit && K.dialog, 'a click away'); assert(/sea$/.test(K.dialog.value), 'kept: ' + K.dialog.value);
+    // what is written: one undo step of the song (cmd-Return in an area is OK)
+    H.frames(1); h = H.hit('dlg.input'); gap(); H.click(h.x + 6, h.y + 8); H.key('a', cmd); H.type('kyrie'); H.key('Enter'); H.type('eleison'); H.key('Enter', cmd);
+    await H.until(() => C.ran.some(x => x.id === 'words.set')); H.frames(1);
+    assert(!K.edit && !K.dialog, 'cmd-Return wrote it'); assert.notStrictEqual(notes(), before, 'the words are on the notes');
     assert(H.calls.some(c => c[0] === 'keyFocus' && c[1] === false), 'the plugin is told the keys are its again');
-    V.undo(); assert.strictEqual(M.song.tracks[t].lyric, orig, 'one undo: the whole edit');
-    // a click away keeps it too
-    H.frames(1); h = H.hit('vc.lyric'); gap(); H.click(...at(h, 0, 0, orig)); H.key('End'); H.type(' sea'); H.frames(1); gap(); H.click(h.x + h.w / 2, h.y - 30);
-    assert(!K.edit, 'a click away'); assert.strictEqual(M.song.tracks[t].lyric, orig + ' sea', 'kept'); V.undo(); assert.strictEqual(M.song.tracks[t].lyric, orig);
+    V.undo(); assert.strictEqual(notes(), before, 'one undo: the whole edit');
     closeAll();
   };
 
@@ -156,10 +158,12 @@ module.exports = (H, assert) => {
       H.down(px, py, touch); for (let i = 0; i < 18; ++i) H.frames(1); H.up(px, py, touch); H.frames(1);
       assert(K.edit, 'the press opened it'); assert.strictEqual(K.edit.caret, 2, 'the long press put the caret after RI'); assert(!U.lo.tip, 'no card');
       tapId('lo.kb.cancel'); assert(!K.edit, 'CANCEL');
-      // the words: a text area on LO-RES too, its keyboard's field the same editor
-      const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); C.exec('track.lyric', { value: 'hello world' });
-      C.exec('lo.card', { card: 'voice' }); H.frames(2);
-      U.lo.view.voice = 'words'; H.frames(1); const ly = H.hit('lo.vc.lyric'); assert(ly, 'the words on LO-RES'); { assert(ly.multi, 'the lyric: a text area'); tap(...H.center(ly)); assert(K.edit && K.edit.multi, 'its keyboard'); tapId('lo.kb.space'); H.type('sea'); tapId('lo.kb.ok'); assert.strictEqual(M.song.tracks[t].lyric, 'hello world sea'); V.undo(); }
+      // the words: the LYRIC pop-up on LO-RES, a text area: its keyboard's field the same editor, OK writes them
+      const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patterns[x.cur] && x.patterns[x.cur].notes.length > 2); V.selectTrack(t);
+      const notes = () => JSON.stringify(V.pattern().notes), before = notes();
+      C.exec('words.open'); H.frames(2); assert(K.dialog && K.edit && K.edit.multi, 'the LYRIC pop-up: its keyboard, many lines');
+      tapId('lo.kb.all'); tapId('lo.kb.1.0'); tapId('lo.kb.space'); H.type('sea'); assert.strictEqual(K.edit.value, 'q sea', 'typed: ' + K.edit.value);
+      tapId('lo.kb.ok'); await H.until(() => notes() !== before); H.frames(1); assert(!K.dialog && !K.edit, 'OK wrote them'); V.undo(); assert.strictEqual(notes(), before);
     } finally { K.clip.sys = was; closeAll(); C.exec('view.lores', { on: 0 }); H.frames(2); }
   };
   return T;

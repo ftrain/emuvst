@@ -231,7 +231,8 @@ V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, te
   '',
   'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince (SIL Open Font License).',
   'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0), Versilian Community Sample Library (CC0). See CREDITS.txt.',
-  'Band: the Stellate composer (aboard-io/stellate), used with permission.',
+  'COMPOSE: the Stellate composer (aboard-io/stellate), used with permission.',
+  'Words: the CMU Pronouncing Dictionary, (C) 1993 to 2015 Carnegie Mellon University (BSD). See CREDITS.txt.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
 V.importSong = async () => {
@@ -381,7 +382,7 @@ function draw() {
   if (V.pageWhy(U.page)) V.go('sound'); // (on TABLE, and the track picked has no wavetable: its sound instead)
   const page = V.page(U.page) || V.pages[0];
   V.headerCol = null;
-  // ARRANGE has no track list beside it (its rows are the tracks, 14.3): the page takes that width too
+  // ARRANGE, MIX, CHORDS and COMPOSE have no track list beside it (V.WIDE): the page takes that width too
   const PR = V.pageRect();
   try {
     if (PR === CR) sidebar(); else G.fill(0, 58, PR.x, H - 120, 'g3');
@@ -500,6 +501,8 @@ window.addEventListener('keydown', e => {
   if (QW.includes(k) && U.keys.typed[k] != null && !(e.metaKey || e.ctrlKey)) return; // held already
   if (C.key(e)) e.preventDefault();
 });
+// text pasted into the field being typed in (a lyric pasted into LYRIC; the typing textarea's own paste comes first)
+window.addEventListener('paste', e => { if (e.defaultPrevented) return; const t = e.clipboardData && e.clipboardData.getData('text'); if (t && K.paste(t)) e.preventDefault(); });
 window.addEventListener('keyup', e => { const k = String(e.key || '').toLowerCase(); if (U.keys.typed[k] != null) { M.liveNoteOff(U.track, U.keys.typed[k]); delete U.keys.typed[k]; } K.onEdit(); });
 window.addEventListener('resize', () => G.resize());
 

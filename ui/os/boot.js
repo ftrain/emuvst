@@ -57,7 +57,7 @@ BS.EXT = [
   { id: 'chords', label: 'CHORDS', icon: 'ex:chords', test: () => V().page('chords') && M.song && (M.song.progs || []).length + ' SEQUENCES' },
   { id: 'remix', label: 'REMIX', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
   { id: 'smart', label: 'SMART MIX', icon: 'ex:smart', test: () => typeof M.smartMix === 'function' && C().get('mix.smart') && 'ON THE MXA-88' },
-  { id: 'band', label: 'BAND', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
+  { id: 'band', label: 'COMPOSE', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
   { id: 'lores', label: 'LO-RES', icon: 'ex:lores', test: () => V().lo && V().lo.pages.length && '320 X 200' },
   { id: 'midi', label: 'MIDI', icon: 'ex:midi', test: () => M.plugin ? 'FROM THE HOST' : window.S88Web && window.S88Web.native ? 'IO-88' : typeof navigator !== 'undefined' && navigator.requestMIDIAccess ? 'WEB MIDI' : null },
   { id: 'floppy', label: 'FLOPPY', icon: 'ex:floppy', test: () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && 'SONGS AS PNG' },
