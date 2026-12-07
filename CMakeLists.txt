@@ -115,6 +115,8 @@ find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/wasm.test.mjs)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
+  # the demo songs are what tools/make_songs.js writes, twice the same (tools/check_songs.js)
+  add_test(NAME s88songs COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_songs.js)
 endif()
 
 # Round 3: the wavetable cube, smoothed ramps, one ARP, the key lift, three inserts, the fuzzers' regressions
