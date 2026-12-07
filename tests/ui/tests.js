@@ -465,7 +465,7 @@ module.exports = (H, assert) => {
   };
 
   // ------------------------------------------------------------------ the sound page
-  T['sound: nine operator kinds, twelve algorithms, glide up front'] = async () => {
+  T['sound: ten operator kinds, twelve algorithms, glide up front'] = async () => {
     keys(trackOfMode(0)); H.page('sound');
     for (let i = 0; i < D.OPTYPES.length; ++i) { H.clickId('op1.kind'); assert(H.hit('op1.type' + i), 'the kinds pop over'); H.clickId('op1.type' + i); assert.strictEqual(V.patch().ops[1].type, D.OPTYPES[i]); assert(!V.pop, 'closed after a choice'); }
     assert(H.hit('v.glide') && H.hit('v.gmode') && H.hit('v.accent'), 'glide, glide mode, accent');
@@ -486,7 +486,7 @@ module.exports = (H, assert) => {
     assert(H.hit('op0.wave') && H.hit('op0.level') && H.hit('op0.env.a') && H.hit('op0.pan') && H.hit('op0.uni') && H.hit('op0.fine'), 'all of it, together');
     assert(!H.hit('op0.more'), 'no MORE');
     const g = H.hit('op0.env.g'); assert(g && g.h <= 30, 'the envelope short: ' + (g && g.h));
-    for (const ty of D.OPTYPES.filter(x => x !== 'OFF')) { op.type = ty; H.page('sound'); assert(H.hit('op0.level') && H.hit('op0.pan'), ty + ': level and the rest'); }
+    for (const ty of D.OPTYPES.filter(x => x !== 'OFF' && x !== 'MANGLE')) { op.type = ty; H.page('sound'); assert(H.hit('op0.level') && H.hit('op0.pan'), ty + ': level and the rest'); }
     op.type = 'OSC'; H.page('sound');
   };
   T['sound: an operator\'s envelope is dragged by its corners (A, D and S, R), through the fields\' command, one undo a drag'] = async () => {

@@ -1775,7 +1775,7 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
 // sound costs) and, where the busiest section asks for more than the pool, thins the dearest sounds first (a unison
 // halved, a choir of four down to two) until it fits.
-B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
 B.POOL = 256;
 B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !B.OP_COST[o.type]) return a;
@@ -1783,7 +1783,39 @@ B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   return a + B.OP_COST[o.type] * n;
 }, 0);
 const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
-const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF').map(o => (o.env && o.env.r) || 0));
+const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF' && o.type !== 'MANGLE').map(o => (o.env && o.env.r) || 0));
+// MANGLE operators (docs/STELLATE88.md 30): the operator to a MANGLE's left (not in A, not on drums, not OFF or a MANGLE)
+// is lifted out and plays the chain's notes on its own voices: [{ op, by }] (ui/model.js M.opLayers, Model.cpp readLayers)
+B.opLayers = (p, mode) => {
+  const ops = (p && p.ops) || [], out = [];
+  if (mode === 3) return out;
+  for (let k = 1; k < ops.length && k < 4; ++k) { const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type; if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k }); }
+  return out;
+};
+// how many of a layer's notes sound at once when `most` of the track's do, from its chain, its release tails included
+// (tail in sixteenths). ARP: a note a step (its rate), each its gate and its tail long, whatever is held (CHORD mode: every
+// held note in every octave at once); ECHO: each note and its repeats; ROLL: each note and its ratchets, as often as its
+// chance; CHORD, HARMONY: the notes they add; a generator: one more. At most the layer's eight voices. Never fewer than
+// the plain count, so a plan does not come in under what plays
+B.ARP_STEPS = [2, 1, 0.5, 4 / 3, 2 / 3]; // an ARP's rate in sixteenths (Model.cpp DIV_STEPS)
+B.layerNotes = (chain, most, tail) => {
+  let n = most;
+  for (const m of chain || []) {
+    if (!m || m.on === 0) continue;
+    const p = m.p || {}, v = (k, d) => (typeof p[k] === 'number' ? p[k] : d);
+    switch (m.type) {
+      case 'ARP': { const step = B.ARP_STEPS[clamp(v('rate', 1) | 0, 0, 4)], oct = clamp(v('oct', 1) | 0, 1, 4);
+        n = (v('mode', 0) | 0) === 5 ? n * oct : Math.ceil(clamp(v('gate', 60), 5, 100) / 100 + tail / step); break; }
+      case 'ECHO': n *= 1 + clamp(v('repeats', 2) | 0, 1, 8); break;
+      case 'ROLL': n *= 1 + (clamp(v('count', 3) | 0, 2, 8) - 1) * clamp(v('chance', 25), 0, 100) / 100; break;
+      case 'CHORD': n *= 3; break;
+      case 'HARMONY': n *= 1 + clamp(v('chance', 100), 0, 100) / 100; break;
+      case 'EUCLID': case 'ACID': case 'THEME': case 'PROGRESSION': case 'GROOVE': n += 1; break;
+      default: break;
+    }
+  }
+  return Math.min(8, Math.max(1, Math.ceil(n - 1e-9)));
+};
 // the slots a song's sections ask for at once, at their busiest: [{ si, slots }], and the peak
 B.budget = song => {
   const secs = song.sections || [], scenes = song.scenes || [], bpm = song.bpm || 120, msStep = 60000 / bpm / 4;
@@ -1802,7 +1834,11 @@ B.budget = song => {
         for (const q of pat.notes) { const a = q.s, b = q.s + (q.l || 1) + tail; if ((st >= a && st < b) || (st + len >= a && st + len < b)) ++n; }
         most = Math.max(most, n);
       }
-      slots += B.patchCost(snd.patch) * Math.min(tr.mode === 1 ? 2 : 8, most); // (a MONO track: its note, and the one fading as the next starts)
+      const layers = B.opLayers(snd.patch, tr.mode), lifted = new Set(layers.map(l => l.op)), own = Math.min(tr.mode === 1 ? 2 : 8, most);
+      if (!layers.length) { slots += B.patchCost(snd.patch) * own; return; } // (a MONO track: its note, and the one fading as the next starts)
+      // MANGLE operators: the track's own operators for its notes, each layer's operator for the layer's notes
+      slots += B.patchCost({ ops: snd.patch.ops.filter((o, k) => !lifted.has(k)) }) * own;
+      layers.forEach(l => { const o = snd.patch.ops[l.op]; slots += B.patchCost({ ops: [o] }) * B.layerNotes(snd.patch.ops[l.by].mangles, Math.min(8, most), ((o.env && o.env.r) || 0) / msStep); });
     });
     out.push({ si, slots });
   });

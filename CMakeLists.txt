@@ -298,6 +298,12 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# MANGLE operators: a layer's own notes (an ARP over a held pad, two layers, the FM rule, live keys, words), SIMD equals
+# scalar, the pool, SMART MIX
+add_executable(s88opmangle tests/s88opmangle.cpp)
+target_link_libraries(s88opmangle PRIVATE s88_engine)
+add_test(NAME s88opmangle COMMAND s88opmangle WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # a song replaced while it plays (COMPOSE's MIX IN and UNDO): at the next bar, the arrangement's place kept
 add_executable(s88replace tests/s88replace.cpp)
 target_link_libraries(s88replace PRIVATE s88_engine)

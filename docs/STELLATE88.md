@@ -120,6 +120,7 @@ op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, d
 | SAMPLE | a sample from the library (as v1) | | |
 | VOICE | the formant singer: a choir of 1 to 4 (section 2) | | the vowel offset |
 | DRUM | an analog drum circuit: 808 KICK, 909 KICK, 808 SNARE, 909 SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
+| MANGLE | no sound: a chain of mangles over the notes of the operator to its left (section 30) | | |
 
 v1 `OSC` with `wave` 8, 9 or 10 (the tables) loads as `TABLE` with `table` 'SAW', 'SQUARE' or 'DRAWN'.
 
@@ -2996,6 +2997,125 @@ https://stellate.app"*
   machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
   `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
   THA…"); it stops before the maker's stripes.
+
+## 30. MANGLE operators: a layer with its own notes (2026-12-06, branch s88-opmangle)
+
+Paul: *"I'd like to be able to mangle individual voices. You add a mangle operator to them and they operate on the note
+events from the voice to their left."*
+
+**What it is.** An operator socket (B, C or D) can hold a **MANGLE**: it makes no sound and holds a chain of one or two
+mangles (any of section 4's, with their settings). It rewrites the notes the operator to its left plays. That operator
+then plays the mangled notes, on its own, as a **layer**; the other operators play the track's notes as written. A pad
+holds its chord while its glass operator arpeggiates it; a pluck's second string echoes; a choir's top singer strums;
+a bass's click ratchets.
+
+```
+op = { type: 'MANGLE', mangles: [mangle, mangle?] }   // a mangle as in a pattern's chain: { type, on, p }
+```
+
+- **The rules** (`readLayers`, Model.cpp; `M.opLayers`, ui/model.js, the same):
+  - A MANGLE acts on its left neighbour when that one sounds (not OFF, not another MANGLE). Two MANGLEs make two layers
+    (B on A, D on C), each on its own neighbour.
+  - **A MANGLE in A does nothing**: there is nothing to its left. The socket picker greys the tile in A ("A MANGLE acts on
+    the operator to its left. A has none") and the command refuses it; a song that has one anyway plays as if it were OFF.
+  - A MANGLE with OFF or a MANGLE to its left does nothing either (the card says NO SOUND TO ITS LEFT).
+  - **Not on a drum track.** A pad is one note already, and a kit's mangles act on its pads. The picker greys the tile there,
+    and a kit's MANGLE plays as OFF.
+- **The FM rule: a mangled operator is lifted out of the algorithm and plays as a carrier.** It neither modulates nor is
+  modulated, and it neither syncs to nor rings from another operator, nor another to it (section 24's tricks). In THREE
+  AND ONE (A > B > C heard, D heard) with a MANGLE in C, B leaves the chain: it sounds on its own, A no
+  longer has anything to modulate, and the track's own sound is D. Why this rule:
+  - A layer plays other notes at other times than the rest of the patch. A modulator on another note's phase has no
+    meaning, and one operator cannot be in two voices at once.
+  - The alternatives were to take the modulators along into the layer, or to refuse a MANGLE beside a modulator. Taking
+    them along makes the cost of a layer depend on the algorithm, and leaves a shared modulator (ONE TO THREE) with no
+    good answer. Refusing would forbid most FM patches.
+  - What is lifted is shown. The current algorithm's tile draws the operator apart, as a carrier with no wires, and its
+    name says `· B LIFTED OUT`. The operator's card says `MANGLED BY C` instead of MODULATOR.
+- **The notes.** Each layer's chain runs where the track's mangles run, in the bar (Sequencer.cpp `buildTrackBar`,
+  Mangles.cpp `layerBar`). It runs after the track's mangles, its SUBs and its follow; before the follow when the layer's
+  own chain reads the chord track (FOLLOW, PROGRESSION, THEME), so a note is never followed twice.
+  - The chain runs as a POLY track's (a layer is polyphonic), so STRUM and CHORD work on a MONO bass's layer.
+  - It throws its own dice (`MangleCtx::layer` salts `stageSalt`; humanize by its own index).
+  - It keeps its bar before's notes still sounding (an ARP holds them across the bar line).
+  - A pattern's lanes on mangle parameters name the pattern's chain, not a layer's.
+  - The layer's notes go onto the pending queue with their layer (`Pending::layer`), sample-accurate like any note, and
+    a render is the same every time.
+- **Live.** A key (the screen's, MIDI) goes through the track's live mangles and then each layer's chain, as section 4's
+  live notes do (`liveInTo`, Live.cpp). An ARP in a layer collects the held keys on its own and plays them on the step
+  clock (the transport's, merged with the pattern's held notes as a track's ARP is, or a free clock when stopped). Hold
+  a chord on GLASS ARP PAD: the pad holds it, the glass arpeggiates it.
+- **The voices.** A layer plays on its own voices: a bank of eight per track, shared by its layers (`Engine::voiceAt`,
+  slots 8 to 15). They are always polyphonic, whatever the track's mode, so echoes ring over each other.
+  - A layer's patch is the track's patch with only that operator, as LAYER (`OpLayer::patch`). It is refreshed from the
+    track's every block (`refreshLayers`), so the filter, the routes, DECAY, the macros and the host parameters move it
+    as they move the rest.
+  - The SIMD engine runs a layer's voices four at a time when it can (one layer of one program a group); `s88opmangle`
+    checks it against the scalar reference bit for bit.
+  - The track's own sound has the lifted operators and the MANGLEs OFF. With every operator lifted, it plays nothing.
+- **Words.** A VOICE to the left of a MANGLE sings by the words rules: a layer note sings the syllable its source note
+  had, and a mangle's notes inherit or carry it on exactly as on the track (`s88opmangle`: the layer's ROLL sings what
+  the pattern's own ROLL sings). Its consonants start early on the beat as a singer's do, and a choir part that sings
+  this track's words by time finds the layer's syllables.
+- **The budget.** A MANGLE costs 0 slots. Each note of a layer takes its operator's slots from the pool like any note: the
+  gauge counts the layers' voices (`Status::slots`, `pool`), and they steal and are stolen by the audibility rule
+  (section 22). SOUND says both costs: `2 SLOTS A NOTE · A 1 A NOTE`
+  (`M.patchCost` stays what one note of every operator takes). The band's planner (`B.budget`, ui/stellate.js) counts a
+  layer's notes from its chain (`B.layerNotes`): the track's own operators for its notes sounding together, and each
+  layer's operator for the layer's: an ARP's notes a step apart, each its gate and its release long (CHORD mode: every held
+  note in every octave); ECHO each note and its repeats; ROLL each note and its ratchets as often as its chance; CHORD
+  and HARMONY the notes they add; a generator one more; at most the layer's eight voices, and never fewer than the
+  track's notes. So a plan does not come in under what plays (`tests/ui/opmangle.js` checks ECHO, ROLL and ARP).
+- **The driver's hard restart** (section 24) on a layer's note lets go of that layer's voices, not the track's: an
+  arpeggio on a driven patch never cuts the chord it is played over (`s88opmangle`).
+- **SMART MIX** (analytic, never renders) estimates each layer from its own notes (`renderPattern(..., layer)`, the same
+  `layerBar` the engine plays) on the layer's own patch. An arpeggiated layer is heard as sixteenths, not as the held
+  chord. A layer's operator can be the track's loudest carrier (the context correction).
+- **Old songs** have no MANGLE operators and play sample for sample as before (`s88golden` unchanged: its existing renders
+  and the SIMD check; the four new presets are new entries).
+
+![SOUND: GLASS ARP PAD, B's chain acting on A, the algorithm with A lifted out](opmangle/sound-glass-arp-pad.png)
+![STRUM CHOIR: C's STRUM and ROLL on the soprano (B)](opmangle/sound-strum-choir.png)
+![the socket picker: MANGLE, the tenth kind](opmangle/sound-picker.png) ![LO-RES: OPERATOR C, a MANGLE](opmangle/lores-op_x4.png)
+
+**On the screen.**
+- SOUND: MANGLE is the tenth kind in the socket picker, with its own icon (a laundry mangle: notes fed through its
+  rollers; tools/icons/src/d-operators.mjs).
+- Its card shows an amber arrow out of its left edge into the operator it acts on, `ACTS ON A · FM`, and the chain. The
+  chain is drawn by **the same strip NOTES draws a pattern's chain with** (`V.mangleStrip`, its settings a row each in the
+  narrow card) and edited by **the same commands** (`mangle.add`, `mangle.select`, `mangle.bypass`, `mangle.left`,
+  `mangle.right`, `mangle.remove`, `mangle.param`), which take `{ op: k }` for an operator's chain. Each edit is one undo
+  step; two at most (the ADD goes away at two).
+- LO-RES: SOUND's OPERATOR view shows a MANGLE's chain with NOTES's rows (`LO.mangleRows`) and an ADD A MANGLE sheet (a
+  POLY part's mangles). The kind sheet offers MANGLE in B to D on a pitched track. The OPERATOR view covers `mangle.*`:
+  the parity routes reach every mangle command from SOUND as well as from NOTES.
+
+**Factory patches** (tools/make_presets.js, levelled):
+
+| patch | operators | the layer |
+|---|---|---|
+| PAD · GLASS ARP PAD | A FM x4 glass, B MANGLE [ARP UP-DOWN 1/16, 2 octaves], C SAW x2, D TRIANGLE | the glass arpeggiates the held chord; the saws hold it |
+| PLUCK · ECHO PLUCK | A PLUCK pick, B PLUCK soft x2, C MANGLE [ECHO 1/8 DOT, 3 repeats] | the second string echoes |
+| VOX · STRUM CHOIR | A VOICE altos x2, B VOICE soprano, C MANGLE [STRUM 70 ms alternate, ROLL 30%] | the top singer strums the chord, now and then twice |
+| BASS · RATCHET BASS | A SAW, B FM x8 click, C MANGLE [ROLL 60%, 3] | the click ratchets |
+
+Each is at most 18 slots a note with its layer (STRUM CHOIR: 12 for the altos, 6 for the soprano).
+
+**Proof.** `tests/s88opmangle.cpp` (ctest):
+- one layer arpeggiates (16 notes a bar, up the chord) while the pad holds its 3;
+- two MANGLEs (ECHO on A: 12 notes; ROLL on C: 6);
+- the FM rule (a modulator lifted out sounds; the track keeps its algorithm);
+- a MANGLE in A, beside OFF, or on a drum track: sample for sample as OFF;
+- live keys through a layer's ARP, stopped and playing;
+- SIMD equals scalar on layers;
+- the gauge counts a layer and a small pool steals it, never past it;
+- words: the layer sings as the pattern's own mangle sings;
+- SMART MIX hears an arpeggiated layer differently from a held one.
+
+`tests/ui/opmangle.js`: choosing MANGLE (not in A, not on drums), the arrow, the chain edited with the shared strip and
+commands, every edit one undo, leaving MANGLE drops the chain; LO-RES's OPERATOR view, its ADD by touch, the kind sheet,
+and the parity routes. `tools/check_content.js` checks a MANGLE's chain (two at most, known mangles, something to its
+left).
 
 ## 32. Pages, round 2: the signal's way on MIX, the disk box, rows of one size (2026-12-06, branch s88-pages2)
 
