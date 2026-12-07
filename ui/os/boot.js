@@ -99,6 +99,11 @@ const GLYPHS = {
   8: ['.####.', '##..##', '##..##', '.####.', '##..##', '##..##', '##..##', '.####.'],
 };
 const CHROME = ['white', 'white', 'g13', 'g12', 'g11', 'g10', 'g9', 'g8'];
+// the colour cycle, as a 1988 title screen: the 88's rows and the badge's bars run through the eight track colours
+// (a step every CYCLE_MS), and a glint runs along STELLATE's chrome now and then; still under reduced motion
+const CYCLE_MS = 110, GLINT_MS = 2600;
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+BS.cyclePhase = t => calm() ? 0 : Math.floor(t / CYCLE_MS) % 8;
 const geom = c => ({ adv: 7 * c, space: 4 * c, slant: c >= 5 ? 2 : 1, bars: 8 * Math.max(2, c - 2) + 3 * c, drop: Math.max(1, c >> 1) });
 // the logotype's width at cell c
 BS.logoWidth = c => { const g = geom(c); return g.bars + 8 * g.adv + g.space + 2 * g.adv - c + 7 * g.slant; };
@@ -115,11 +120,14 @@ BS.logo = (x, y, c) => {
   for (const ch of 'STELLATE') { parts.push({ ch, x: cx }); cx += g.adv; }
   cx += g.space;
   for (const ch of '88') { parts.push({ ch, x: cx, eights: true }); cx += g.adv; }
-  // the shadow first, then the letters
+  // the shadow first, then the letters; the colours cycling (the phase), the glint a letter of STELLATE lit white
+  const t = now(), ph = BS.cyclePhase(t), gl = calm() ? -1 : Math.floor((t % GLINT_MS) / 70) - 4; // (the glint's letter: 0..7, else none)
+  let li = 0;
   for (const pass of [0, 1]) for (const p of parts) {
     const d = pass ? 0 : g.drop;
-    if (p.bar != null) { for (let r = 0; r < 8; ++r) G.fill(p.x + sx(r) + d, y + r * c + d, bw, rowH(c, r), pass ? G.TRACK[p.bar] : 'g2'); continue; }
-    cells(p.x, GLYPHS[p.ch], pass ? (p.eights ? r => G.TRACK[r] : r => CHROME[r]) : () => 'g2', d, d);
+    if (p.bar != null) { for (let r = 0; r < 8; ++r) G.fill(p.x + sx(r) + d, y + r * c + d, bw, rowH(c, r), pass ? G.TRACK[(p.bar + ph) % 8] : 'g2'); continue; }
+    const lit = pass && !p.eights && li++ === gl;
+    cells(p.x, GLYPHS[p.ch], pass ? (p.eights ? r => G.TRACK[(r + ph) % 8] : lit ? () => 'white' : r => CHROME[r]) : () => 'g2', d, d);
   }
   return { w: cx - x - c + 7 * g.slant, h: 8 * c, word: x + g.bars };
 };

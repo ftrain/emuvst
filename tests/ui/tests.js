@@ -621,6 +621,11 @@ module.exports = (H, assert) => {
     H.clickId('bd.mix'); await H.until(() => window.S88Doc.history.length === 1); await H.tick(4);
     assert(H.calls.some(c => c[0] === 'play') && V.chart().state === 'PLAYING', 'stopped: MIX IN plays it'); C.exec('transport.stop'); V.undo();
   };
+  T['the start-up logotype colour-cycles: the 88 and the badge step through the track colours'] = () => {
+    const BS = window.S88BootScreen, seen = new Set();
+    for (let t = 0; t < 8 * 110; t += 110) seen.add(BS.cyclePhase(t));
+    assert.strictEqual(seen.size, 8, 'eight phases in a cycle');
+  };
   T['COMPOSE: the search shows only the genres that match (name, place, family or mode), and says when none does'] = () => {
     H.page('band'); U.band.sort = 'NAME'; C.exec('band.search', { value: '' }); H.frames(1);
     const all = K.hits.filter(h => /^bd\.list\.\d+$/.test(h.id)).length;
