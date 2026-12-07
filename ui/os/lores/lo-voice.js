@@ -1,5 +1,5 @@
 // STELLATE 88: LO-RES's VOICE operator (spec 13.6, 13.7, 21), no page of its own: SOUND has three more views for a
-// VOICE operator's choir director (its OPERATOR view links to them): CHOIR (the lyric's line until NOTES has the words,
+// VOICE operator's choir director (its OPERATOR view links to them): CHOIR (what it sings, the words being NOTES's;
 // the singers and their engines, how they sing together), SINGER (the throat and the pitch as bars) and VOWEL (the
 // vowel square by touch, its pull and its path).
 (function () {
@@ -22,7 +22,7 @@ LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
 
 // SOUND's three views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
-const LYRIC = ['track.lyric', 'voice.say'];
+const LYRIC = ['voice.say'];
 LO.VOICE_VIEWS = [
   { key: 'choir', name: 'CHOIR', linked: true, parent: 'op', covers: LYRIC.concat(['voice.singers', 'voice.harmony', 'voice.engine', 'voice.singerEngine', 'voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato']) },
   { key: 'singer', name: 'SINGER', linked: true, parent: 'op', covers: ['voice.type', 'voice.glottis', 'voice.wave', 'voice.wavePos', 'voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry',
@@ -37,8 +37,8 @@ LO.voiceView = (r, p, v) => {
     rows.push({ text: 'NO SINGER IN THIS SOUND', col: 'g4' });
     rows.push({ btn: { cmd: 'op.kind', args: { k: kk, type: 'VOICE' }, label: 'MAKE ' + 'ABCD'[kk] + ' A VOICE', icon: 'oVOICE' } });
   } else if (v === 'choir') {
-    rows.push({ row: [{ draw: (x, y, w, h) => K.textField('lo.vc.lyric', x, y, w, h, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, font: 'small', title: 'THE WORDS ' + tr.name + ' SINGS', placeholder: 'TYPE THE WORDS' })), w: '3fr' },
-      { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] });
+    const words = V.W ? V.W.summary(tr) : ''; // (the words are NOTES's: what it sings, and SAY IT)
+    rows.push({ row: [{ label: words ? '“' + words + '”' : 'NO WORDS YET', col: words ? 'ink' : 'g5', w: '3fr' }, { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] });
     rows.push({ row: [{ num: 'voice.singers', label: 'SINGERS' }, { pick: 'voice.harmony', label: 'SING' }], h: 34 });
     rows.push({ pick: 'voice.engine', label: 'ENGINE' });
     rows.push({ row: [0, 1, 2, 3].map(s => s < (o.choir || 1) ? { pick: 'voice.singerEngine', args: { s }, label: String(s + 1), fmt: q => ENG_SHORT[q] } : { label: '' }) });

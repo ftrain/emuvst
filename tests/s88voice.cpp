@@ -353,7 +353,7 @@ int main() {
             for (const V& v : vowels) {
                 Seg g;
                 phoneme(v.ph, g);
-                rig.song(patchVib(voiceOpX(1, "\"engine\":" + std::to_string(e) + ",\"len\":17.5,\"vibReg\":100,\"scoop\":0,\"spread\":0,\"ring\":0"), 0), 0, v.word);
+                rig.song(patchVib(voiceOpX(1, "\"engine\":" + std::to_string(e) + ",\"len\":17.5,\"vibReg\":100,\"scoop\":0,\"spread\":0,\"singRing\":0"), 0), 0, v.word);
                 const auto x = rig.hold(36, 1.6);
                 const double f0 = 440 * std::pow(2.0, (36 - 69) / 12.0);
                 const auto fm = fmeas::formants(x, size_t(0.5 * SR), 32768, f0, SR, 4000, 9);

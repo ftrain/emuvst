@@ -1,6 +1,7 @@
 // The sequencer: each track's patterns a bar at a time, through the pattern's mangles, onto the pending queue. In the
 // song (mode 1) the sections play in order, each its scene's patterns; looping a scene (mode 0) each track plays its
 // current pattern (a launched scene's, from the bar), or rests where the scene rests it.
+#include "Dests.h"
 #include "EngineRt.h"
 #include <algorithm>
 #include <cmath>
@@ -178,6 +179,7 @@ void Engine::stop() {
         rt.muteHold = -1;
         rt.barK0 = -1;
         rt.sungEnd = -1e9; // (from here, the first sung note is a phrase's)
+        rt.lanePadMask = 0;
         rt.carry.clear();
     }
     if (sceneModeAt >= 0) { mode = 0; sceneModeAt = -1; }
@@ -248,6 +250,8 @@ void Engine::buildTrackBar(int t, long k0) {
     const int scene = sceneFor(c.bar, sceneBar);
     chordsForBar(S, scene, sceneBar, c);
     for (int b = 0; b < 4; ++b) rt.barChord[b] = c.beat[b];
+    // the pads the scene drops on a drum track (looping: the scene launched; none before one is)
+    rt.barPadMask = tr.mode == MODE_DRUMS && scene >= 0 && (mode == 1 || loopSceneIdx >= 0) ? S.scenes[size_t(scene)].padMute[t] : 0;
     c.mangles = &tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))].mangles; // (a bar with no pattern: the current one's, for live notes)
     // the bar before's notes still sounding: kept from when it was built (a rebuild of the same bar keeps them)
     if (rt.barK0 != k0) {
@@ -302,41 +306,84 @@ void Engine::scheduleStep(int t, long k) {
         }
     }
     const bool drum = tr.mode == MODE_DRUMS;
+    // a drum track's pads dropped on this step: the scene's, and the PAD n MUTE lanes' (each holds its last value at -1,
+    // as lanes do; a pad's lane gone, it plays). What the mangles and SUBs made is dropped after them: a muted pad is
+    // simply silent, and (never triggered) it chokes nothing
+    int padDrop = 0;
+    if (drum) {
+        int has = 0;
+        if (plays) {
+            const Pattern& P = tr.patterns[size_t(pat)];
+            for (const LaneDef& l : P.lanes) {
+                if (!l.on || l.dst != LD_DEST || l.dest < padMuteDest(0) || l.dest > padMuteDest(7)) continue;
+                const int bit = 1 << (l.dest - padMuteDest(0)), v = laneValue(l, local, pass, P.len);
+                has |= bit;
+                if (v >= 0) rt.lanePadMask = v >= 64 ? rt.lanePadMask | bit : rt.lanePadMask & ~bit;
+            }
+        }
+        rt.lanePadMask &= has;
+        padDrop = rt.barPadMask | rt.lanePadMask;
+    }
     const int prog = progAt(t, k);
     const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
-    bool singing = false; // a track that sings its lyric (a VOICE operator)
-    if (!drum && !tr.words.empty()) for (const auto& o : sp.ops) singing = singing || o.type == OP_VOICE;
+    bool singing = false; // a track that sings (a VOICE operator)
+    if (!drum) for (const auto& o : sp.ops) singing = singing || o.type == OP_VOICE;
     const float speechRate = sp.speech.rate;
     float inhale = 0; // BREATH SYNC: a phrase after a rest starts with a breath in, the note started that much earlier
     if (singing) for (const auto& o : sp.ops) if (o.type == OP_VOICE) { inhale = o.inhale; break; }
+    const int from = tr.wordsFrom >= 0 && tr.wordsFrom < S.nTracks && tr.wordsFrom != t ? tr.wordsFrom : -1;
     for (int i = 0; i < rt.bar.n; ++i) {
         const MNote& x = rt.bar.e[i];
         const int s = int(std::floor(x.t + 1e-4f));
         if (!(s == j || (j == 0 && s < 0) || (j == K - 1 && s >= K))) continue;
         if ((x.flags & MNote::FILL) && !fill) continue;
         if ((x.flags & MNote::NOFILL) && fill) continue;
+        if (padDrop && (padDrop >> rtmod(x.n, 8)) & 1) continue;
         const long ks = k0 + std::clamp(long(std::lround(x.t)), 0L, long(K)) ;
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
         humanizeNote(S, t, k0, i, D, tr.human, at, vel);
-        // a singer starts a word's leading consonants early, so its vowel lands on the beat: by their length,
-        // at most 150 ms and a step (the step is scheduled a step ahead)
+        // the syllable it sings: its own, or (a choir part singing another track's words) the one sounding there when it
+        // starts (the same one again: the vowel carried on)
+        int u = x.u, ut = t;
+        if (from >= 0) {
+            ut = from;
+            u = -1;
+            const TrackRt& src = trk[size_t(from)];
+            const TrackRt::SungAt* best = nullptr;
+            for (int q = 0; q < std::min(src.nSung, 16); ++q) {
+                const auto& h = src.sungAt[q];
+                if (h.pos <= at + 1e-6 && h.end > at + 1e-6 && (best == nullptr || h.pos > best->pos)) best = &h;
+            }
+            if (best != nullptr && best->pos != rt.lastFollow) { u = best->u; rt.lastFollow = best->pos; }
+        }
+        // a singer starts a syllable's leading consonants early, so its vowel lands on the beat: by their length (at most
+        // 150 ms, 200 on a stressed syllable), or by the note's own lead; at most a step (the step is scheduled a step ahead)
         double early = 0;
         if (singing) {
-            int queued = 0;
-            for (int q = 0; q < numPending; ++q) queued += pend[q].type == ev::ON && pend[q].t == t ? 1 : 0;
-            const Word& wd = tr.words[size_t((rt.word + queued) % int(tr.words.size()))];
-            double ms = 0;
-            for (const Seg& g : wd.segs) { if (g.kind == 'V' || g.kind == 'G') break; ms += g.dur; }
-            ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
-            early = std::min(ms / 1000 * bpm / 15, D * 0.95);
+            const Track& wt = S.tracks[size_t(ut)];
+            const Word* wd = u >= 0 && u < int(wt.words.size()) ? &wt.words[size_t(u)] : nullptr;
+            if (wd != nullptr && wd->kind == 0) {
+                const double ms = x.lead >= 0 ? double(x.lead) : std::min(wd->stress == 1 ? 200.0 : 150.0, double(wd->onsetMs) * 100 / std::max(25.f, speechRate));
+                early = std::min(ms / 1000 * bpm / 15, D * 0.95);
+            }
+            if (from < 0) { // kept for the parts that sing these words
+                auto& h = rt.sungAt[rt.nSung++ & 15];
+                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u);
+                if (rt.nSung > (1 << 20)) rt.nSung = 16 + (rt.nSung & 15);
+            }
         }
         int fl = x.flags & (MNote::G | MNote::A);
         if (singing) { // (a note after a rest is a phrase's first: BREATH SYNC breathes in before it, the note started that much early)
             if (at - rt.sungEnd > D * 0.9) { fl |= NOTE_PHRASE; if (inhale > 0) early += (180 + inhale * 2.2) / 1000 * bpm / 15; } // (Choir::start's length)
             rt.sungEnd = std::max(rt.sungEnd, at + double(x.len) * D);
         }
+        // a driver's hard restart (section 24): its ticks before the note (never into a slide)
+        if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G))
+            schedule(at - early - tr.patch.drv.hr / tr.patch.drv.tickHz(bpm) * bpm / 15, ev::HR, t, x.n, 0);
+        const int before = numPending;
         schedule(at - early, ev::ON, t, x.n, vel, fl); // (a render shows the note on its step)
+        if (numPending > before) { Pending& e = pend[numPending - 1]; e.u = int16_t(u); e.ut = int8_t(ut); e.lead = x.lead; }
         if (prog >= 0 && numPending > 0 && pend[numPending - 1].type == ev::ON) pend[numPending - 1].pat = int16_t(prog + 1);
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
     }
@@ -385,7 +432,10 @@ void Engine::applyLanes(int t, int pat, int local, int pass) {
 void Engine::sequenceTo(double p1, double limit) {
     const Song& S = cur->song;
     const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
-    for (int t = 0; t < S.nTracks; ++t) {
+    // the tracks that sing another's words after the rest, so the words they take by time are there (spec 21.x)
+    for (int t0 = 0; t0 < 2 * S.nTracks; ++t0) {
+        const int t = t0 % S.nTracks;
+        if ((S.tracks[size_t(t)].wordsFrom >= 0) != (t0 >= S.nTracks)) continue;
         TrackRt& rt = trk[size_t(t)];
         const Track& tr = S.tracks[size_t(t)];
         const double D = DIV_STEPS[tr.div];

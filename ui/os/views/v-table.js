@@ -131,8 +131,9 @@ function frameMenu(f, x, y) {
 function frameHit(id, f, x, y, w, h, tip) {
   K.region(x, y, w, h, { id, cursor: T.aim ? 'bullseye' : 'finger', cmds: ['table.frame', 'table.aimAt', 'menu.frame'], tip: T.aim ? 'Morph to frame ' + (f + 1) : tip,
     down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; frameMenu(f, mx, my); } },
-    click: () => C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }) });
+    click: () => C.exec(T.aim ? 'table.aimAt' : 'table.frame', { f }), hwheel: px => { if (framesBar) framesBar.hwheel(px); } });
 }
+let framesBar = null; // the strip's scroll bar, when its frames take more than a page (a trackpad on a frame moves it)
 // the path drawn over any view: dotted, a time on each leg you drag to change it
 function drawPath(op, d, toXY, idp, clipR) {
   const p = pathOf(op, d); if (!p) return;
@@ -255,9 +256,9 @@ function draw(r) {
   K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { cmd: 'table.use', icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink' });
   const live = useOk && plays ? livePos(op, d) : [T.frame % d[0], 0, 0];
   // ---- the strip of frames
-  strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
+  const sh = strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
-  const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + 60, vy = ty + 26, vh = c.y + c.h - 6 - vy;
+  const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + sh + 8, vy = ty + 26, vh = c.y + c.h - 6 - vy;
   VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 64, ty, 62, 20, { cmd: 'table.view', args: { v } }));
   if (T.view === 0) {
     const tb = K.flow(lx + 200, ty, 4);
@@ -323,10 +324,13 @@ function strip(set, d, op, plays, live, x, y, w, h) {
   const pp = ((M.playPos && M.playPos[U.track]) || []).find(q => q && q.kind === 'TABLE' && q.op === U.op), fr = pp && typeof pp.frame === 'number' ? pp.frame : live[0]; // (the engine's frame, the voice heard last)
   if (plays && !isCube(d) && fr >= f0 && fr <= f0 + per - 1) { const lx = Math.round(cx(fr)); G.fill(lx, y - 2, 1, h + 4, 'white'); G.fill(lx - 1, y - 3, 3, 2, 'amber'); G.fill(lx - 1, y + h + 1, 3, 2, 'amber'); }
   const bx = x + w - bw;
-  if (pages > 1) { K.button('tb.pgl', bx, y, bw, 16, { cmd: 'table.page', args: { d: -1, per }, label: '', icon: 'left' }); K.button('tb.pgr', bx, y + 18, bw, 16, { cmd: 'table.page', args: { d: 1, per }, label: '', icon: 'right' }); return; }
+  // more frames than a page: the machine's scroll bar under them, a page a step (the strip is that much taller)
+  framesBar = null;
+  if (pages > 1) { const SB = K.SB(); framesBar = K.scrollbar('tb.sb', x, y + h + 2, sw, SB, { pos: T.page, view: 1, total: pages, cmd: 'table.page', args: { per }, area: { x, y, w: sw, h }, tip: 'More frames', set: v => C.exec('table.page', { d: v - T.page, per }) }); return h + SB + 2; }
   K.button('tb.fdup', bx, y, bw, 16, { cmd: 'table.dupFrame', label: '' });
   K.button('tb.fdel', bx, y + 18, bw, 16, { cmd: 'table.delFrame', label: '' });
   K.button('tb.fmov', bx, y + 36, bw, 16, { cmd: 'table.moveFrame', label: '' });
+  return h;
 }
 
 // ======================================================================= DRAW: a frame with the mouse

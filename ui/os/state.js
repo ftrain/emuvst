@@ -11,7 +11,8 @@ const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
   // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
   // sub: the SUB whose strip shows (section 19); sband: a SUB being drawn; sedit: a SUB's box being moved or resized
-  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null, sedit: null },
+  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null, sedit: null, tap: null },
+  words: { pick: -1 }, // the note whose word is shown (NOTES' WORDS lane and LYRIC: spec 21.x)
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0, view: 0 }, // view 0 ARRANGE, 1 PERFORM (14.3)
   table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
@@ -27,6 +28,7 @@ const SHAPE = {
   tapeSel: null,
   pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
   chords: { p: 0, sel: -1 },
+  drv: { tab: 0, row: [0, 0, 0, 0], scroll: [0, 0, 0, 0], lo: 0 }, // DRIVER (section 24): the table in focus, each table's selected row and scroll; LO-RES's table
   modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
   // LO-RES (spec 13.6, 13.7, ui/os/lores/): on, the tab (play notes arrange mix more), the card MORE shows ('' its
@@ -44,6 +46,15 @@ const U = window.S88State.U = fresh();
 // back to the shape's values, in place (a page may hold one of the store's objects: it stays the store's)
 const into = (dst, src) => { for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k]; for (const [k, v] of Object.entries(src)) { if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) into(dst[k], v); else dst[k] = v; } };
 St.reset = () => into(U, fresh());
+// where everything that scrolls is scrolled to, and nothing else (the scroll lint, tests/ui/scroll.js, sees what a
+// wheel moved): the lists', NOTES' rows and steps, ARRANGE's bars, MIX's strips, TABLE's frames, PERFORM's bars,
+// LO-RES's lists, its roll, its steps' page, a sheet's and an open menu's
+St.scrollState = () => {
+  const ys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v && typeof v === 'object' ? (v.y != null ? Math.round(v.y) : v.v) : v]));
+  const m = U.ui.menu, sh = U.lo.sheet;
+  return { lists: ys(U.scrolls), roll: [U.roll.scroll, U.roll.fscroll, U.roll.xs], arrange: U.arrange.scroll, mix: U.mix.scroll, table: U.table.page, perform: U.perform.slide,
+    lo: [ys(U.lo.scr), U.lo.sy, U.lo.sx, U.lo.page, sh && sh.sc ? Math.round(sh.sc.y) : null], menu: m && m.sc ? Math.round(m.sc.y) : null };
+};
 // what has drifted from the shape: a field of another kind (null stands for 'not chosen' anywhere)
 St.check = () => {
   const out = [];

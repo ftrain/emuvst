@@ -24,6 +24,7 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTrack
         }
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
+    for (int t = 0; t < numTracks; ++t) ladders[t] = isd::Ladder::make(t);
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;
@@ -55,8 +56,9 @@ void Engine::prepare(double rate, int block) {
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
     for (auto& e : eqs) e.prepare(sr);
+    for (int t = 0; t < numTracks; ++t) convs[t].prepare(sr, &ladders[t], t);
     remixer.prepare(sr);
-    arbiter.prepare(sr); // ---- MXA-88
+    trim.prepare(sr); // ---- MXA-88
     master.prepare(sr);
     tape.assign(size_t(sr * TAPE_SECS), 0.f);
     tapePos = 0;
@@ -98,6 +100,14 @@ void Engine::swapIn() {
         if (tr.word != rt.songWord) { rt.word = tr.word; rt.songWord = tr.word; }
         rt.cur = std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1);
         if (rt.queued >= int(tr.patterns.size())) rt.queued = -1;
+        // a pad muted live (or left out by a solo) is cut now, as a choke cuts it: heard at once, as the track's mute
+        const int pm = livePadMask(tr);
+        if (pm & ~rt.padSeen)
+            for (int i = 0; i < 8 && i < numVoices; ++i) {
+                Voice& v = voices[size_t(t * numVoices + i)];
+                if (((pm & ~rt.padSeen) >> i) & 1 && v.on && v.pad == i) release(v, true);
+            }
+        rt.padSeen = pm;
     }
 }
 
@@ -136,14 +146,30 @@ const Patch& Engine::basePatchOf(const Voice& v) const {
 
 uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? trk[size_t(t)].glides : 0; }
 
-int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
+int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
-    if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rtp = trk[size_t(t)];
     if (prog >= 0) rtp.prog = tr.progOk(prog); // (a scheduled note's program: what live notes play from now on)
     const int pg = tr.progOk(rtp.prog);
+    // a pad muted live never triggers: it neither sounds nor chokes its group (a 909's mute; the sequence, the mangles
+    // and the SUBs go on as ever, Sequencer.cpp drops the scene's and the lanes' muted pads before they get here)
+    if (tr.mode == MODE_DRUMS && (livePadMask(tr) >> imod(note, 8)) & 1) return -1;
+    if (noteLog != nullptr && noteLog->size() < noteLog->capacity()) noteLog->push_back({ playing ? pos16 : -1.0, t, note, vel, flags });
     Voice* vs = &voices[size_t(t * numVoices)];
+    {   // what it sings (start and retarget read it); a breath: the singer rests, the line is let go
+        TrackRt& rt = trk[size_t(t)];
+        rt.nextU = int16_t(u); rt.nextUt = int8_t(ut >= 0 && ut < numTracks ? ut : t); rt.nextLead = int16_t(lead);
+        const Track& wt = cur->song.tracks[size_t(rt.nextUt)];
+        if (tr.mode != MODE_DRUMS && u >= 0 && u < int(wt.words.size()) && wt.words[size_t(u)].kind == 2) {
+            bool sings = false;
+            for (const auto& o : tr.sound(pg).ops) sings = sings || o.type == OP_VOICE;
+            if (sings) {
+                for (int i = 0; i < numVoices; ++i) if (vs[i].on && vs[i].held) release(vs[i], false);
+                return -1;
+            }
+        }
+    }
     if (tr.mode == MODE_DRUMS) {
         const int vi = imod(note, 8);
         const auto& kit = tr.kitOf(pg);
@@ -160,6 +186,21 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
     }
     const Patch& P = tr.sound(pg);
     const bool slide = (flags & NOTE_SLIDE) != 0;
+    // ---- the music driver (section 24): a note struck with the last (within 30 ms) folds into its voice, which cycles
+    // through the chord a tone every `chord` ticks
+    if (P.drv.on && P.drv.chord > 0) {
+        const TrackRt& rt0 = trk[size_t(t)];
+        const uint64_t now = sampleClock + uint64_t(std::max(0, blockPos));
+        Voice* f = rt0.lastVoice >= 0 ? &vs[rt0.lastVoice] : nullptr;
+        if (f != nullptr && f->on && f->held && f->drv.on && now - rt0.lastStartAt <= uint64_t(0.03 * sr) && f->drv.nchord < 8) {
+            DrvState& d = f->drv;
+            int at = d.nchord;
+            while (at > 0 && d.chord[at - 1] > note) { d.chord[at] = d.chord[at - 1]; --at; }
+            d.chord[at] = note;
+            ++d.nchord;
+            return rt0.lastVoice;
+        }
+    }
     if (tr.mode != MODE_POLY) {
         // one voice: a note while one is held (legato) or a slide carries on without starting the
         // envelopes again; ALWAYS glides from any sounding note, LEGATO only between held ones, SLIDE
@@ -211,7 +252,8 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog) {
     int othersHeld = 0;
     for (int i = 0; i < numVoices; ++i) othersHeld += i != vi && i != rt.lastVoice && vs[i].on && vs[i].held;
     const bool lineHeld = lv != nullptr && lv->on && lv->held && lv->note == int(rt.lastPitch) && othersHeld == 0; // one line, played legato
-    const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? P.glide > 0 : P.glideMode == GM_SLIDE ? slide : lineHeld && P.glide > 0);
+    const bool glides = P.glide > 0 || P.drv.porta > 0; // (a driver's portamento glides as a glide time does)
+    const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? glides : P.glideMode == GM_SLIDE ? slide : lineHeld && glides);
     start(t, vi, note, vel, P, false, false, flags, glide ? rt.lastPitch : -1);
     return vi;
 }
@@ -312,6 +354,12 @@ void Engine::noteOff(int t, int note) {
             }
             v.nstack = 1;
         }
+        if (v.drv.nchord > 1 && v.note != note) { // a folded chord's other tones: out of the cycle (section 24)
+            int w = 0;
+            for (int j = 0; j < v.drv.nchord; ++j) if (v.drv.chord[j] != note) v.drv.chord[w++] = v.drv.chord[j];
+            if (w > 0) v.drv.nchord = w;
+            continue;
+        }
         // engine.js releases a MONO voice on any note-off; that cuts a held note when an earlier one ends
         if (v.note != note) continue;
         // a sung word on a MONO track waits up to 60 ms for the next note: one that comes is sung legato
@@ -321,6 +369,16 @@ void Engine::noteOff(int t, int note) {
             continue;
         }
         release(v, false);
+    }
+}
+
+// ---- the music driver (section 24): a tick or two before a sequenced note, the track's held notes are let go fast, so
+// the note starts from silence and always attacks (the SID's hard restart); it never runs into a held note legato
+void Engine::hardRestart(int t) {
+    if (cur == nullptr || t < 0 || t >= numTracks || cur->song.tracks[size_t(t)].mode == MODE_DRUMS) return;
+    for (int i = 0; i < numVoices; ++i) {
+        Voice& v = voices[size_t(t * numVoices + i)];
+        if (v.on && v.held) release(v, true);
     }
 }
 
@@ -386,7 +444,14 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     // rev B: the voices' DC blocker (a one-pole high-pass at 5 Hz: PD, ring, FM feedback and the AND-ed waves
     // carry DC), run while anything sounds and until its own tail is gone
     TrackRt& rt = trk[size_t(t)];
-    if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) return;
+    float* bL = &trackBuf[size_t(t * 2 * maxBlock)];
+    // the chip's converter (Converter.h, PERIOD): after the DC blocker, while anything comes in or it still rings
+    isd::Converter& cv = convs[t];
+    const bool period = cur->song.machine.dac == DAC_PERIOD;
+    if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) {
+        if (period) cv.process(bL, bL + maxBlock, i0, i1, false);
+        return;
+    }
     const float R = 1 - float(2 * PI * 5 / sr);
     for (int c = 0; c < 2; ++c) {
         float* b = &trackBuf[size_t((t * 2 + c) * maxBlock)];
@@ -402,6 +467,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
         rt.dcX[c] = x1;
         rt.dcY[c] = y1;
     }
+    if (period) cv.process(bL, bL + maxBlock, i0, i1, true);
 }
 
 void Engine::voiceStatus(int t, float decay) {
@@ -414,6 +480,19 @@ void Engine::voiceStatus(int t, float decay) {
         st.activity[t][vi] = a;
     }
     st.pool[t] = used;
+    // ---- the music driver (section 24): the rows its newest sounding voice plays (the screen's cursor), and its pad
+    st.drvOn[t] = false;
+    {
+        uint64_t newest = 0;
+        for (int i = 0; i < numVoices; ++i) {
+            const Voice& v = voices[size_t(t * numVoices + i)];
+            if (!v.on || !v.drv.on || v.age <= newest) continue;
+            newest = v.age;
+            st.drvOn[t] = true;
+            st.drvPad[t] = v.pad;
+            for (int k = 0; k < numDrvTables; ++k) st.drvRow[t][k] = v.drv.ts[k].done ? -2 : v.drv.ts[k].cur;
+        }
+    }
     // the TABLE operator's place: on the most recent voice, else where the patch puts it
     st.tableOn[t] = false;
     if (cur == nullptr || t >= cur->song.nTracks) return;

@@ -2,7 +2,7 @@
 // expanded, with V.voicePanel. The commands of the choir (its singers, each with its tract, and how they sing together:
 // PURE, SCATTER, SPREAD, BLEND, STAGE, BREATH SYNC, SHAPE), of the singer (the glottis, the tract, the pitch, the
 // vibrato) and of the vowel square (Story's two shapes of the tract as a plane: a point to sing toward, and a path to
-// move along, aimed as the cube's automorph is); the lyric's line until NOTES has the words (branch s88-words).
+// move along, aimed as the cube's automorph is). The words are NOTES's (spec 21.x).
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
@@ -28,7 +28,7 @@ const NUMS = [
   ['voice.len', 'len', 'TRACT LENGTH', 'LENGTH', 'How long the throat is, in cm. Shorter sounds higher and younger', cm, 0.1],
   ['voice.rd', 'rd', 'RD', 'RD', 'The glottis, pressed at 0.3 to breathy at 2.7', dec2, 0.05],
   ['voice.effort', 'effort', 'EFFORT', 'EFFORT', 'How hard they sing. Loud rings and soft is dark (velocity moves it)'],
-  ['voice.ring', 'ring', 'RING', 'RING', 'The bright ring of a trained voice'],
+  ['voice.ring', 'singRing', 'RING', 'RING', 'The bright ring of a trained voice'],
   ['voice.open', 'open', 'OPEN', 'OPEN', 'How wide the jaw opens', K.signed],
   ['voice.tongue', 'tongue', 'TONGUE', 'TONGUE', 'The tongue forward or back', K.signed],
   ['voice.nasal', 'nasal', 'NASAL', 'NASAL', 'How much of the voice goes through the nose'],
@@ -65,11 +65,10 @@ const morphOf = c => { const o = vo(c); return o && isPath(o.morph) && o.morph.s
 const SQ = { aim: false };
 const legArgs = (c, r) => { const m = morphOf(c); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
 C.defs('sound', [ // (SOUND's: a VOICE operator's card)
+  { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the words of this pattern once', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
   { id: 'voice.wide', label: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'NARROW' : 'EXPAND', icon: 'oVOICE', when: (c, a) => !!pt(c) && !!pt(c).ops[a.k | 0] && pt(c).ops[a.k | 0].type === 'VOICE', on: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track,
     tip: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'Back to four operators side by side' : 'The choir across the whole width: singers, throats and vowels', gen: (c, r) => ({ k: rnd(r, 4) }),
     run: (c, a) => { SQ.aim = false; U.voiceWide = U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? -1 : a.k | 0; U.voiceWideT = U.track; U.op = a.k | 0; if (U.page !== 'sound') V.go('sound'); } },
-  { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the lyric once on this track', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
-  { id: 'track.lyric', label: 'LYRIC', noIcon: 'text', tip: 'The words. Each note sings the next word', value: { path: c => ['tracks', c.t, 'lyric'], map: v => String(v).toLowerCase(), also: (c, a, v) => c.tr.word ? [O.set(['tracks', c.t, 'word'], 0)] : [] }, gen: (c, r) => ({ value: ['hello world', 'kyrie eleison', 'listen to the river', ''][rnd(r, 4)] }) },
   { id: 'voice.singers', label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', when: hasV, needs: needsV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
   { id: 'voice.harmony', label: 'SING', short: 'SING', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'What the choir sings: unison, octaves, fifths, a triad or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
   { id: 'voice.type', label: 'VOICE', short: 'VOICE', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'Bass to soprano sets the tract length, or a robot, or a whisper', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: c => (vo(c) || {}).len ? [O.set(opPath(c).concat('len'), 0)] : [] }), gen: (c, r) => ({ value: rnd(r, 6) }) },
@@ -141,10 +140,12 @@ V.vowelSquare = (id, x, y, s, o = {}) => {
 
 // ======================================================================= the VOICE operator, expanded in SOUND
 // (SOUND draws a VOICE operator's card the width of all four while it is expanded: V.voiceWideOp; the card's head is
-// SOUND's, its body this: the lyric's line, the choir, the singer, the vowel square)
+// SOUND's, its body this: the words it sings, the choir, the singer, the vowel square)
 V.voiceWideOp = pt => { const k = U.voiceWide; return k != null && k >= 0 && U.voiceWideT === U.track && pt === V.patch() && pt.ops[k] && pt.ops[k].type === 'VOICE' ? k : -1; }; // (the track it was expanded on)
 V.voicePanel = (op, k, x, y, w, h) => {
-  K.textField('vc.lyric', x, y, w - 96, 20, Object.assign(C.bind('track.lyric'), { upper: false, max: 2000, allowEmpty: true, elide: true, placeholder: 'Type the words it sings' }));
+  // (the words are NOTES's: what this track sings, and SAY IT)
+  const words = V.W ? V.W.summary(V.tr()) : '';
+  K.elide('vc.words', x + 4, y + 10, w - 104, words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', words ? 'ink' : 'g5', 'ui');
   K.button('vc.say', x + w - 90, y + 1, 90, 18, { cmd: 'voice.say' });
   const sy = y + 26, sh = h - 26;
   const w1 = Math.floor(w * 0.27), w3 = Math.min(Math.floor(w * 0.24), sh + 10), w2 = w - w1 - w3 - 16;

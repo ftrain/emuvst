@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
         const int singers = what == "choir" ? 4 : 1, harmony = what == "choir" ? 3 : 0;
         char op[512];
         std::snprintf(op, sizeof op, "{\"type\":\"VOICE\",\"level\":100,\"choir\":%d,\"harmony\":%d,\"voiceType\":%d,\"engine\":%d,\"env\":{\"a\":30,\"d\":500,\"s\":100,\"r\":400}%s}", singers, harmony, vt, eng,
-                      growl ? ",\"len\":19,\"rd\":0.45,\"effort\":95,\"growl\":85,\"fry\":35,\"ring\":40,\"breath\":20,\"scoop\":5,\"overshoot\":10,\"vibReg\":100" : "");
+                      growl ? ",\"len\":19,\"rd\":0.45,\"effort\":95,\"growl\":85,\"fry\":35,\"singRing\":40,\"breath\":20,\"scoop\":5,\"overshoot\":10,\"vibReg\":100" : "");
         // "a-ve ma-ri-a, gra-ti-a ple-na": a phrase over an octave, legato on a MONO track, at 72 bpm
         const int mel[] = { 0, 2, 4, 7, 5, 4, 2, 4, 2, 0 };
         int len[] = { 4, 4, 4, 4, 8, 4, 4, 4, 4, 12 };

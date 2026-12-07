@@ -37,13 +37,17 @@ for (const [f, song] of songs) {
       if (m.sections.length !== song.sections.length || m.sections.some((s, i) => s.bars !== song.sections[i].bars)) say(who + ': the sections changed');
       if ((m.progs || []).length !== (song.progs || []).length || (m.progs || []).some((p, i) => p.chords.length !== song.progs[i].chords.length || p.chords.some((c, k) => (c.deg || c.root) !== (song.progs[i].chords[k].deg || song.progs[i].chords[k].root)))) say(who + ': a chord root or function changed');
       if (m.tracks.some((t, i) => (t.lyric || '') !== (song.tracks[i].lyric || ''))) say(who + ': a lyric changed');
+      // contours: each pattern's pitches (octave and re-strikes aside) a run of the original's (in the new scale, when
+      // the move took the target's: each note degree for degree, B.modeShift)
+      const modeOf = band.modeNote(song.key | 0, song.scale || 'MINOR', m.scale || 'MINOR');
+      if (amount === 100 && m.scale !== band.scaleOfGenre(genre)) say(who + ': scale ' + m.scale + ', the genre ' + band.scaleOfGenre(genre));
       // contours: each pattern's pitches (octave and re-strikes aside) a run of the original's
       m.tracks.forEach((t, ti) => {
         if (t.mode === 3) return;
         (t.patterns || []).forEach((p, pi) => {
           const o = song.tracks[ti].patterns[pi]; if (!o || !o.notes.length || !p.notes.length) return;
           if (new Set(o.notes.map(x => x.s)).size !== o.notes.length) return; // (a theme is a line: chords have no contour)
-          const a = runs(o.notes.slice().sort((x, y) => x.s - y.s).map(x => x.n)), b0 = runs(p.notes.slice().sort((x, y) => x.s - y.s || x.n - y.n).map(x => x.n));
+          const a = runs(o.notes.slice().sort((x, y) => x.s - y.s).map(x => modeOf(x.n))), b0 = runs(p.notes.slice().sort((x, y) => x.s - y.s || x.n - y.n).map(x => x.n));
           ++contourAll; if ([-24, -12, 0, 12, 24].some(sh => isSub(b0.map(x => x - sh), a))) ++contourOk;
         });
       });
@@ -93,7 +97,8 @@ for (const [from, to, way] of journeys) {
   const s = band.build(null, { genre: 'GREGORIAN', seed: 3 });
   const j = band.moreLike(s, { genre: 'TECHNO', amount: 100, seed: 3, journey: true });
   const calls = [];
-  const fake = async (songJson, profile) => {
+  const fake = async (songJson, profile, extra) => {
+    if (extra && extra.levels === 0) return { ops: [] }; // (the EQ and inserts' pass over the whole journey: none here)
     const one = JSON.parse(songJson), sec = one.sections[0], sc = one.scenes.find(x => x.id === sec.scene), si = j.sections.findIndex(x => x.scene === sec.scene);
     calls.push(si);
     const ops = sc.pats.map((p, t) => p < 0 ? null : { op: 'set', path: ['tracks', t, 'level'], value: 20 + 10 * ((si + t) % 6) }).filter(Boolean);
@@ -118,6 +123,20 @@ for (const [from, to, way] of journeys) {
   finish();
 })();
 function finish() {
+// casting (docs/STELLATE88.md 27): MORE LIKE casts through the same table: a folk song's singer moved all the way to
+// DEATH METAL growls (low, dark, driven), to GRAND OPERA sings as a trained soprano; a singer moved to a genre with no
+// singer of its own takes that genre's vocal style
+{
+  const vop = t => t && t.patch && (t.patch.ops || []).find(o => o && o.type === 'VOICE');
+  const src = band.build(null, { genre: 'APPALACHIAN', seed: 3 }), lead = s => s.tracks[s.band.members[3]];
+  const dm = band.moreLike(src, { genre: 'DEATH METAL', amount: 100, seed: 5 }), v1 = vop(lead(dm));
+  if (!v1 || v1.voiceType !== 0 || (lead(dm).patch.drive || 0) < 50) say('APPALACHIAN > DEATH METAL 100: the singer does not growl');
+  const op = band.moreLike(src, { genre: 'GRAND OPERA', amount: 100, seed: 5 }), v2 = vop(lead(op));
+  if (!v2 || v2.voiceType !== 3 || (lead(op).patch.speech || {}).vib < 55) say('APPALACHIAN > GRAND OPERA 100: the singer is not a trained soprano');
+  const tk = band.moreLike(src, { genre: 'TECHNO', amount: 100, seed: 5 }), v3 = vop(lead(tk));
+  if (v3 && v3.voiceType !== band.vocalStyleFor(band.genre('TECHNO')).op.voiceType) say('APPALACHIAN > TECHNO 100: the singer kept its folk voice');
+  console.log('casting: MORE LIKE moves the singer through the vocal styles (DEATH METAL growls, GRAND OPERA trained, TECHNO deadpan)');
+}
 const okContour = contourOk / Math.max(1, contourAll) >= 0.95;
 console.log(checked + ' moves over ' + songs.length + ' songs and ' + targets.length + ' genres; the slowest ' + ms + ' ms');
 console.log('contours kept: ' + contourOk + ' of ' + contourAll + ' moved patterns (' + (100 * contourOk / Math.max(1, contourAll)).toFixed(1) + '%)');

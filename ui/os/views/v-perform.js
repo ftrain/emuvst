@@ -201,7 +201,7 @@ C.defs('arrange', [
   { id: 'remix.dice', label: 'NEW SEED', icon: 'dice', tip: 'New seed', gen: () => ({}), run: () => { RX().seed = 1 + Math.floor(Math.random() * 999); } },
   { id: 'scene.launch', label: 'LAUNCH A SCENE', icon: 'scene', when: (c, a) => !!c.s.scenes[a.i], tip: (c, a) => { const sc = c.s.scenes[a.i]; return sc ? 'Launch scene ' + sc.name : ''; },
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { V.transport({ type: 'LAUNCH_SCENE', i: a.i }); K.say('Scene ' + c.s.scenes[a.i].name); } },
-  { id: 'scene.capture', label: 'ADD SCENE', short: 'ADD SCENE', icon: 'plus', when: c => c.s.scenes.length < 64, tip: 'Save the playing patterns and mutes as a new scene', gen: () => ({}),
+  { id: 'scene.capture', label: 'ADD SCENE', short: 'ADD SCENE', icon: 'plus', when: c => E.sceneRoom(c.s), whyNot: c => E.sceneRoom(c.s) ? '' : E.SCENES_FULL, tip: 'Save the playing patterns and mutes as a new scene', gen: () => ({}),
     run: c => { const cap = E.captureScene(c.s, { color: G.TRACK[c.s.scenes.length % 8] }); K.say('Added ' + cap[0].items[0].name); return cap; } },
   { id: 'scene.rename', label: 'RENAME A SCENE', icon: 'rename', when: (c, a) => !!c.s.scenes[a.i], tip: 'Rename this scene', prompt: { title: 'RENAME SCENE', text: "The scene's name:", value: (c, a) => c.s.scenes[a.i].name, max: 10 },
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length), value: 'S' + rnd(r, 99) } : null, run: (c, a) => [O.set(['scenes', a.i, 'name'], String(a.value).slice(0, 10))] },
@@ -226,7 +226,7 @@ function bar(cl, x, y, w, h, o) {
   const step = Math.max(1, Math.round((cl.max - cl.min) / 64));
   if (o.dest && K.destHook && K.destHook.routes(o.dest).length) { G.fill(x + w - 8, y + 1, 7, h - 2, 't3'); G.text(x + w - 7, y + h / 2, 'M', 'black', 'small'); } // a route moves it
   const rts = o.dest && K.destHook ? K.destHook.routes(o.dest) : [];
-  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', dest: o.dest, ownMenu: !!o.menu, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: !rts.length ? o.tip : (o.tip + '. Moved by ' + rts.join(', ')).length <= 80 ? o.tip + '. Moved by ' + rts.join(', ') : o.tip + '. Moved by ' + rts.length + (rts.length === 1 ? ' route' : ' routes'),
+  K.region(x, y, w, h, { id, cursor: 'ew', kind: 'perf', dest: o.dest, ownMenu: !!o.menu, cmds: o.menu ? [o.cmd, 'menu.perfCell'] : [o.cmd], tip: K.movedBy(o.tip, rts),
     down: (mx, my, e) => { if (e && e.button === 2 && o.menu) { K.drag = null; o.menu(mx, my); return; } go(val(mx), false); }, move: mx => go(val(mx), false), up: mx => go(val(mx), true),
     wheel: d => go(clamp(valueOf(cl) + d * step, cl.min, cl.max), true, 'JUMP'),
     dbl: () => go(cl.def, true, smoothNow()) });
@@ -245,16 +245,22 @@ V.PERF_COLS = 5;
 V.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + V.PERF_COLS) : s[1]; };
 V.PERF_HEAD = 192; // a row's header
 V.PERF_W = 5 * 50; // its bars
-// the names over the bars' columns, in the ruler's row; and the SET's arrows when it slides
+// the names over the bars' columns, in the ruler's row (ALL: left and right on a trackpad slide them)
 V.perfColHeads = (x, y, w, h) => {
-  const keys = V.perfKeys(), cw = w / keys.length, all = setOf()[0] === 'ALL';
-  keys.forEach((k, j) => K.elide('pf.ch' + j, x + j * cw + 3, y + h / 2, cw - 6 - (all && (j === 0 || j === keys.length - 1) ? 12 : 0) , (PERF.find(P => P.k === k) || {}).name || k, 'g3', 'small', all && j === 0 ? 'right' : 'left'));
-  if (all) { K.button('pf.slideL', x, y + 1, 12, h - 2, { cmd: 'perform.slide', args: { by: -1 }, label: '', flat: true }); K.button('pf.slideR', x + w - 12, y + 1, 12, h - 2, { cmd: 'perform.slide', args: { by: 1 }, label: '', flat: true }); }
+  const keys = V.perfKeys(), cw = w / keys.length, all = V.perfSlides();
+  keys.forEach((k, j) => K.elide('pf.ch' + j, x + j * cw + 3, y + h / 2, cw - 6, (PERF.find(P => P.k === k) || {}).name || k, 'g3', 'small'));
+  if (all) K.region(x, y, w, h, { id: 'pf.heads', cmd: 'perform.slide', tip: 'Scroll the controls', hwheel: px => { if (slideBar) slideBar.hwheel(px); } });
 };
+// ALL has more bars than a row shows: they slide, by the machine's scroll bar under the rows (ARRANGE leaves it room)
+V.perfSlides = () => setOf()[0] === 'ALL';
+let slideBar = null;
+V.perfSlideBar = (x, y, w, area) => { slideBar = K.scrollbar('pf.sb', x, y, w, K.SB(), { pos: U.perform.slide | 0, view: V.PERF_COLS, total: PERF.length, cmd: 'perform.slide', tip: 'Scroll the controls', area,
+  set: v => C.exec('perform.slide', { by: v - (U.perform.slide | 0) }) }); };
 // a track's row in the PERFORM view: header, then its bars; opened, every control under them
-V.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 : base;
+V.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
 V.perfRow = (ti, x, y, w, h, base) => {
-  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20), by = y + Math.round((base - bh) / 2) - 1;
+  // (a taller row, fewer tracks sharing ARRANGE's height: taller bars, 20 up to 34 in a row of 96)
+  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20 + Math.max(0, Math.floor((base - 40) / 4))), by = y + Math.round((base - bh) / 2) - 1;
   const silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
   G.fill(x, y, w, h - 1, sel ? 'g13' : 'g11'); G.fill(x, y, 4, h - 1, col);
   const f = K.flow(x + 7, by, 2);
@@ -266,7 +272,11 @@ V.perfRow = (ti, x, y, w, h, base) => {
   K.pick('pf.pat' + ti, f.take(30), by, 30, bh, { cmd: 'pattern.queue', opts: t.patterns.map(p => p.name), short: v => String(v + 1), get: () => t.cur, set: v => C.exec('pattern.queue', { t: ti, value: v }), tip: C.tipOf('pattern.queue', { t: ti }) + (q >= 0 ? ' (queued)' : ''), ink: q >= 0 ? 'recDk' : 'ink', menuW: 120 });
   if (t.mode !== 3) { const fo = t.follow || 'DEGREE';
     K.menuButton('pf.f' + ti, f.take(28), by, 28, bh, { cmd: 'menu.follow', icon: null, label: ['OFF', 'DEG', 'SEM', 'TON'][Math.max(0, V.FOLLOWS.indexOf(fo))], on: fo !== 'OFF', col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210, tip: t.name + (fo !== 'OFF' ? ' follows the chords: ' + fo : ' does not follow the chords'), items: () => V.followItems(ti) }); }
-  else f.take(28);
+  else { // a drum track: its pads, small (dim: silent now); a click lists them to mute or solo
+    const px = f.take(28);
+    K.button('pf.pads' + ti, px, by, 28, bh, { cmd: 'menu.pads', args: { t: ti }, label: '', icon: null, tip: 'Mute or solo the pads of ' + t.name, click: () => V.padMenu('pf.padmenu', px, by + bh + 1, ti) });
+    for (let k = 0; k < 8; ++k) G.fill(px + 3 + k * 3, by + 3, 2, bh - 6, V.padOff(t, k) ? 'g8' : col);
+  }
   if (V.tableOpOf && V.tableOpOf(ti) >= 0 && base >= 17) V.cubeGlyph(ti, x + hw - 36, y + Math.round((base - 1 - 16) / 2), 'pf.cube' + ti); // its TABLE, live
   K.button('pf.open' + ti, x + hw - 16, by, 14, bh, { cmd: 'perform.expand', args: { t: ti }, label: '', flat: true, iconSize: 12 });
   // the bars of the SET
@@ -277,6 +287,15 @@ V.perfRow = (ti, x, y, w, h, base) => {
   const gy = y + base + 2, per = 5, gw = (w - 8 - 34) / per;
   K.button('pf.eq' + ti, x + 6, gy, 30, 16, { cmd: 'track.eqOn', args: { t: ti }, font: 'small', col: 'select', icon: null });
   PERF.forEach((P, j) => { if (j >= 15) return; V.perfCell(ti, P.k, Math.round(x + 40 + (j % per) * gw), gy + Math.floor(j / per) * 18, Math.round(gw) - 4, 16, { idp: 'pfx', label: P.short + ' ' }); });
+  if (t.mode !== 3) return;
+  // a drum track: every pad, to mute (its name) or solo (S); a pad silent now is dimmed
+  const py = gy + 3 * 18, pw = (w - 8 - 40) / 4;
+  K.label('pf.padsl' + ti, x + 6, py + 8, 32, 'PADS', 'g4', 'small');
+  for (let k = 0; k < 8; ++k) {
+    const px = Math.round(x + 40 + (k % 4) * pw), ww = Math.round(pw) - 4, off = V.padOff(t, k), yy = py + (k >> 2) * 18;
+    K.button('pf.pm' + ti + '.' + k, px, yy, ww - 15, 16, { cmd: 'pad.mute', args: { t: ti, pad: k }, label: G.fit(V.padName(t, k), ww - 21, 'small'), icon: null, font: 'small', inkOff: off ? 'g7' : 'ink', on: false, face: off ? 'g9' : null });
+    K.button('pf.ps' + ti + '.' + k, px + ww - 14, yy, 14, 16, { cmd: 'pad.solo', args: { t: ti, pad: k }, label: 'S', icon: null, font: 'small', col: 'amber', ink: 'ink' });
+  }
 };
 
 // how moves are timed (PERFORM's bars, MIX's, the master): RECORD, ONCE / LOOP / PING-PONG, STOP, SMOOTH (a beat to eight

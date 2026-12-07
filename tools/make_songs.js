@@ -8,12 +8,13 @@
 //   choir.json        a hymn for a four-voice formant choir
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
+//   fifty-hertz.json  FIFTY HERTZ: the music driver (section 24), a C64 tune (tools/c64_song.js)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'songs');
+const UI = path.join(__dirname, '..', 'ui'), OUT = process.env.S88_SONGS_OUT || path.join(UI, 'songs'); // (S88_SONGS_OUT: elsewhere, for tools/check_songs.js)
 global.window = {};
 require(path.join(UI, 'model.js'));
 const M = window.S88;
@@ -360,7 +361,8 @@ function acidJam() {
 function tranceGate() {
   const T = [
     track(0, { name: 'DRUMS', mode: 3, kit: kitOf('909'), level: 94, sends: [10, 0, 0] }),
-    track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0] }),
+    track(1, { name: 'BASS', color: 'ORANGE', mode: 1, patch: patchOf('FAT BASS'), level: 84, sends: [0, 0, 0],
+      eq: { on: 1, low: 51.2, lowF: 49.8, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 } }), // the sub under 70 Hz left to the kick, -3 dB (ROOM's work, cut in round 12)
     track(2, { name: 'GATE PAD', color: 'TEAL', mode: 0, patch: patchOf('SUPERSAW'), level: 76, sends: [35, 30, 20], inserts: insertsOf('GATE CLASSIC') }),
     track(3, { name: 'LEAD', color: 'GREEN', mode: 1, patch: patchOf('SAW LEAD'), level: 70, sends: [35, 40, 0] }),
     track(4, { name: 'RISER', color: 'SKY', mode: 0, patch: patchOf('RISER'), level: 58, sends: [40, 20, 0] }),
@@ -510,7 +512,8 @@ write('band-afrobeat.json', bandSong('AFROBEAT', 4, 'AFROBEAT BAND'), 'band', 'B
 write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head built by the band: head, traded solos, head, tag.');
 write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
 write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, with a TRIP HOP drummer and a DUB bass added.');
-
+{ const c64 = require('./c64_song.js'); write('fifty-hertz.json', c64(), 'showcase', 'A C64 tune on the music driver: chords on one voice at 50 Hz, SID drums, a PWM lead with slides and late vibrato.', c64.post); }
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
+require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)
 })();

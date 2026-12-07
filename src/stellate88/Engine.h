@@ -6,6 +6,7 @@
 // back for deletion (collectGarbage()). Commands go the same way through a lock-free FIFO.
 // process() never allocates, locks or frees.
 #pragma once
+#include "Converter.h"
 #include "Fx.h"
 #include "Insert.h"
 #include "Master.h"
@@ -100,6 +101,8 @@ struct Status {
     char speechK[4] = {}, speechWord[32] = {};
     float speechF1 = 500, speechF2 = 1500;
     int speechT = -1;
+    uint32_t speechN = 0; // syllables started (a new word, or one sung on legato): tests read each one
+    uint32_t speechNt[numTracks] = {}; char speechWordT[numTracks][16] = {}; // (and each track's: a choir's parts start together)
     int resample = 0; // 0 idle, 1 armed (waiting for the bar), 2 recording
     float reduction = 0;
     bool stutter = false;  // the REMIX is armed or running
@@ -116,9 +119,12 @@ struct Status {
     static constexpr int maxPlayPos = 8;
     PlayPos playPos[numTracks][maxPlayPos];
     int nPlayPos[numTracks] = {};
+    // ---- the music driver (section 24): the row each table of the newest driven voice plays (-1 none yet, -2 ended), its pad
+    bool drvOn[numTracks] = {};
+    int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
-    MixStatus mix;         // ---- MXA-88: the arbiter per track, the master's meters (Mix.h)
+    MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -168,7 +174,9 @@ public:
 
     // direct calls for the audio thread or a headless test (not thread safe against process())
     enum NoteFlags { NOTE_SLIDE = 1, NOTE_ACCENT = 2, NOTE_PHRASE = 4 }; // a pattern note's g and a; PHRASE: a sung note after a rest (BREATH SYNC)
-    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1); // prog: the track's program (-1: the one it is on)
+    // prog: the track's program (-1: the one it is on); u: the syllable it sings (in track ut's words; -1 the vowel before
+    // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
+    int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
@@ -230,6 +238,7 @@ private:
     double clock16() const { return playing ? pos16 : free16; }
     void swapIn();
     void runCommand(const Command& c);
+    int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
     // glideFrom: the pitch to glide from (semitones), or < 0 for none
     void start(int t, int vi, int note, int vel, const Patch& P, bool drum, bool sayAll = false, int flags = 0, double glideFrom = -1);
@@ -244,6 +253,7 @@ private:
     const Patch& basePatchOf(const Voice& v) const;  // the song's
     float renderVoice(Voice& v, int i0, int i1);
     bool voiceControl(Voice& v, int i, VoiceBlock& b);       // Synth.cpp: a control block (false: the voice ended)
+    void hardRestart(int t);                                // a driver's hard restart: the track's held notes let go fast (section 24)
     float voiceSamples(Voice& v, const VoiceBlock& b, int i); // its samples, one voice
     void voiceFlush(Voice& v);
     VoiceBlock& blockScratch() { return *vblocks.back(); }
@@ -294,12 +304,13 @@ private:
     float params[numParams] = {};
     bool paramSet[numParams] = {};
 
-    // pat: a STEP's pattern; an ON's program + 1 (0: the track's). chord: a STEP's (root | tones << 4)
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; uint16_t chord = 0xFFFF; };
+    // pat: a STEP's pattern; an ON's program + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
+    // words it is in, its consonants' lead (NoteEv). chord: a STEP's (root | tones << 4)
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1; uint16_t chord = 0xFFFF; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; uint16_t chord; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut; uint16_t chord; };
     Due due[maxPending];
 
     // buffers
@@ -308,11 +319,14 @@ private:
     std::vector<float> fxOut;     // 2 * maxBlock
     std::vector<float> recMono;   // maxBlock
     FxSlotProc fx[numFx];
-    Arbiter arbiter; // ---- MXA-88 (Mix.h, Master.h)
+    TrackTrim trim;  // ---- MXA-88 (Mix.h, Master.h)
     Master master;
     float peaks[numTracks] = {};
     InsertProc inserts[numTracks][maxInserts];
     StripEq eqs[numTracks]; // MXA-88 strip EQ (14.1), after the inserts
+    isd::Ladder ladders[numTracks];    // each chip's converter (Converter.h): its ladder's own errors
+    isd::Converter convs[numTracks];   // after the voices (and their DC blocker), before the inserts
+    int dacMode = -1;                  // the song's machine.dac last block (a change wakes the converters clean)
     TrackStrip strips[numTracks];
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)

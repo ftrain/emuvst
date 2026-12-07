@@ -11,7 +11,10 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = win
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 const ZOOM = [[10, 10], [16, 14], [24, 22]]; // a cell: [step width, row height]
 const LENS = [1, 2, 4, 8];
-const DTOOLS = ['HIT', 'ACCENT', 'ACCENT ALL', 'LOUDNESS', 'SUB'], FLAGS = ['TIE', 'SLIDE', 'ACCENT'];
+// the piano roll has no scroll bar (the scroll lint, tests/ui/scroll.js, is told why): it is panned directly, the keys
+// dragged (a flick glides) and named as a ruler is; a bar a finger wide would take two of its eight rows
+K.SCROLL_EXEMPT['^lo\\.n\\.(keys|grid)$'] = "LO-RES's piano roll: panned directly by its keys, which name the rows; a finger-wide bar would take two of eight rows";
+const DTOOLS = ['HIT', 'ACCENT', 'ACCENT ALL', 'LOUDNESS', 'SUB', 'MUTE', 'SOLO'], FLAGS = ['TIE', 'SLIDE', 'ACCENT'];
 const perPage = () => LO.viewOf('notes') === 'steps' ? 8 : 16;
 C.defs('lores', [
   { id: 'lo.zoom', label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Zoom out' : 'Zoom in', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
@@ -22,11 +25,11 @@ C.defs('lores', [
     run: (c, a) => { U.lo.len = a.v != null ? clamp(a.v, 0, LENS.length - 1) : ((U.lo.len | 0) + 1) % LENS.length; } },
   { id: 'lo.page', label: (c, a) => a.d < 0 ? 'STEPS BEFORE' : 'STEPS AFTER', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const n = Math.ceil(c.pat.len / perPage()); return U.lo.page + a.d >= 0 && U.lo.page + a.d < n; },
     tip: (c, a) => (a.d < 0 ? 'The steps before' : 'The next steps') + '. ' + c.pat.len + ' in all', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
-  { id: 'lo.tool', label: 'WHAT A TAP DOES', noIcon: 'a choice', get: () => U.lo.dtool | 0, tip: () => V.drum() ? 'What a tap on a step sets' : 'What a tap on a step sets', gen: (c, r) => ({ value: rnd(r, 4) }),
-    run: (c, a) => { U.lo.dtool = clamp(a.value | 0, 0, 4); } },
+  { id: 'lo.tool', label: 'WHAT A TAP DOES', noIcon: 'a choice', get: () => U.lo.dtool | 0, tip: () => V.drum() ? 'What a tap on a step or a pad does' : 'What a tap on a step sets', gen: (c, r) => ({ value: rnd(r, 4) }),
+    run: (c, a) => { U.lo.dtool = clamp(a.value | 0, 0, DTOOLS.length - 1); } },
 ]);
 // (each choice says what a tap then does: the walk follows it, spec 13.7)
-const TOOL_LEADS = { HIT: ['drum.hit'], ACCENT: ['drum.accent'], 'ACCENT ALL': ['drum.accentStep'], LOUDNESS: ['drum.velocity'], SUB: ['sub.add', 'sub.pick'], TIE: ['step.tie'], SLIDE: ['step.slide'] };
+const TOOL_LEADS = { HIT: ['drum.hit'], ACCENT: ['drum.accent'], 'ACCENT ALL': ['drum.accentStep'], LOUDNESS: ['drum.velocity'], SUB: ['sub.add', 'sub.pick'], MUTE: ['pad.mute'], SOLO: ['pad.solo'], TIE: ['step.tie'], SLIDE: ['step.slide'] };
 LO.opts['lo.tool'] = () => (V.drum() ? DTOOLS : FLAGS).map(label => ({ label, leads: TOOL_LEADS[label] || (label === 'ACCENT' && !V.drum() ? ['step.accent'] : null) }));
 
 // the pattern button: its name; a tap lists the patterns (and NEW)
@@ -40,7 +43,7 @@ const BEAT = ['t0', 't1', 'accent', 'paper']; // the four beats, as a TR-808 col
 function drums(r) {
   const t = U.track, tr = V.tr(), pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8];
   const pages = Math.max(1, Math.ceil(pat.len / 16)); U.lo.page = clamp(U.lo.page | 0, 0, pages - 1);
-  const pg = U.lo.page, s0 = pg * 16, ps = V.playStep(t), now = ps != null ? ps % pat.len : -1, tool = clamp(U.lo.dtool | 0, 0, 4);
+  const pg = U.lo.page, s0 = pg * 16, ps = V.playStep(t), now = ps != null ? ps % pat.len : -1, tool = clamp(U.lo.dtool | 0, 0, DTOOLS.length - 1), padTool = tool >= 5 ? DTOOLS[tool] : '';
   // the top row: the views, the steps page, what a tap does
   const y1 = r.y + 1, f = K.flow(x, y1, 2);
   LO.viewBtn('lo.n.view', f.take(72), y1, 72, 'notes');
@@ -49,13 +52,17 @@ function drums(r) {
   const lw = 44, lx = f.take(lw); K.label('lo.n.pgl', lx, y1 + 13, lw, (s0 + 1) + '-' + Math.min(pat.len, s0 + 16), 'ink', 'small', 'center');
   LO.btn('lo.n.pgR', f.take(28), y1, 28, 26, { cmd: 'lo.page', args: { d: 1 }, label: '' });
   LO.pick('lo.n.tool', f.x, y1, x + w - f.x, 26, { cmd: 'lo.tool', label: '', leads: ['drum.accent', 'drum.accentStep', 'drum.velocity', 'sub.add', 'sub.pick'] });
-  // the eight pads: a tap plays one and chooses it
+  // the eight pads: a tap plays one and chooses it (MUTE or SOLO chosen above: a tap mutes or solos it). A pad silent
+  // now is dimmed, a muted one marked, a soloed one lit amber at its foot
   const y2 = y1 + 28, cs = K.cols(x, w, Array(8).fill('1fr'), 2);
   for (let k = 0; k < 8; ++k) {
-    const nm = ((tr.kit || [])[k] || {}).name || 'PAD ' + (k + 1), on = U.pad === k, act = M.activity && M.activity[t] ? M.activity[t][k] || 0 : 0;
-    LO.btn('lo.n.pad' + k, cs[k][0], y2, cs[k][1], 28, { cmd: 'drum.pad', args: { pad: k, tap: true }, label: '', icon: null, on, col, ink: 'ink' });
+    const on = U.pad === k, act = M.activity && M.activity[t] ? M.activity[t][k] || 0 : 0, off = V.padOff(tr, k);
+    const pa = padTool === 'MUTE' ? ['pad.mute', { t, pad: k }] : padTool === 'SOLO' ? ['pad.solo', { t, pad: k }] : ['drum.pad', { pad: k, tap: true }];
+    LO.btn('lo.n.pad' + k, cs[k][0], y2, cs[k][1], 28, { cmd: pa[0], args: pa[1], label: '', icon: null, on, col, ink: 'ink', face: off && !on ? 'g9' : null });
     if (act > 0.3) G.fill(cs[k][0] + 3, y2 + 3, 4, 4, 'rec');
-    K.elide('lo.n.padl' + k, cs[k][0] + 3, y2 + 14, cs[k][1] - 6, nm.replace(/^PAD /, ''), on ? 'ink' : 'g3', 'small', 'center');
+    if (V.padBit(tr, 'padMute', k)) G.icon('mute', cs[k][0] + cs[k][1] - 14, y2 + 2, 'g5');
+    if (V.padBit(tr, 'padSolo', k)) G.fill(cs[k][0] + 3, y2 + 23, cs[k][1] - 6, 2, 'amber');
+    K.elide('lo.n.padl' + k, cs[k][0] + 3, y2 + 14, cs[k][1] - 6, V.padShort(tr, k), off ? 'g7' : on ? 'ink' : 'g3', 'small', 'center');
   }
   // the sixteen steps of the pad: two rows of eight
   const y3 = y2 + 31, sh = 30;
@@ -77,9 +84,9 @@ function drums(r) {
           if (d && !d.moved && k >= 0) { C.exec('sub.pick', { k }); return; } C.exec('sub.add', { s: a, len: b - a + 1, lo: 0, hi: 7 }); } });
       continue;
     }
-    const run = [['drum.hit', { s, pad: U.pad }], ['drum.accent', { s, pad: U.pad }], ['drum.accentStep', { s }], ['drum.velocity', { i: hi, v: hit ? ((hit.v || 100) > 100 ? 40 : (hit.v || 100) > 64 ? 127 : 96) : 100 }]][tool];
-    K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: run[0], args: run[1], tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad') + ': ' + ['add or remove a hit', 'tap to accent the hit', 'accent every hit on the step', 'louder or softer'][tool],
-      click: () => { if (tool === 4) return; if (tool === 1 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else if (tool === 3 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else C.exec(run[0], run[1]); } });
+    const run = [['drum.hit', { s, pad: U.pad }], ['drum.accent', { s, pad: U.pad }], ['drum.accentStep', { s }], ['drum.velocity', { i: hi, v: hit ? ((hit.v || 100) > 100 ? 40 : (hit.v || 100) > 64 ? 127 : 96) : 100 }]][padTool ? 0 : tool]; // (MUTE, SOLO: a step's tap is a hit)
+    K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: run[0], args: run[1], tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad') + ': ' + ['add or remove a hit', 'tap to accent the hit', 'accent every hit on the step', 'louder or softer'][padTool ? 0 : tool],
+      click: () => { if (tool === 4) return; if (padTool) { C.exec(run[0], run[1]); return; } if (tool === 1 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else if (tool === 3 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else C.exec(run[0], run[1]); } });
   }
   // the whole pattern, small: eight lanes, the page shown framed
   const y4 = y3 + 2 * (sh + 2), oh = r.y + r.h - y4 - 1, sw = w / pat.len, lh = Math.max(1, Math.floor(oh / 8));
@@ -108,8 +115,9 @@ function glide(maxR) {
   } else if (!K.isDrag('lo.n.keys') && l.sy !== Math.round(l.sy)) l.sy = Math.round(l.sy);
   l.vyt = now; l.sy = clamp(l.sy, 0, maxR);
 }
-function roll(r) {
-  const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], mono = V.mono(), sel = U.roll.tool === 1, subT = U.roll.tool === 2;
+function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the notes with their syllables, a tap types one)
+  const t = U.track, pat = V.pattern(), x = r.x + 2, w = r.w - 4, col = G.TRACK[t % 8], mono = V.mono(), sel = !wordT && U.roll.tool === 1, subT = !wordT && U.roll.tool === 2;
+  const ctx = C.ctx(), W = V.W, words = pat.notes.some(n => n.w || n.ph) || W.sings(V.tr());
   const y1 = r.y + 1, f = K.flow(x, y1, 2);
   LO.viewBtn('lo.n.view', f.take(72), y1, 72, 'notes');
   LO.btn('lo.n.l', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'x', d: -1 }, label: '' });
@@ -117,7 +125,7 @@ function roll(r) {
   LO.btn('lo.n.zo', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
   LO.btn('lo.n.zi', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
   LO.btn('lo.n.len', f.take(50), y1, 50, 26, { cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
-  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'Tool: DRAW, SELECT or SUB' });
+  LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: wordT ? 'WORDS' : ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'Tool: DRAW, SELECT or SUB' });
   // the grid: the keys down the left (drag them up and down), then the cells
   const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
   const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw)), maxR = Math.max(0, rows.length - vr);
@@ -143,6 +151,7 @@ function roll(r) {
     const i = rows.indexOf(nt.n); if (i < r0 - 1 || i >= r0 + vr + 2 || nt.s + nt.l <= s0 || nt.s >= s0 + vs + 1) return;
     const nx = gx + (nt.s - s0) * cw, ny = rowY(i);
     G.fill(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, U.roll.sel.includes(k) ? 'white' : col); G.frame(nx + 1, ny + 1, Math.max(2, nt.l * cw - 2), rh - 2, 'black');
+    const sy = words ? W.label(ctx, k) : ''; if (sy && nt.l * cw >= 12 && rh >= 9) G.text(nx + 3, ny + rh / 2, G.fit(sy, nt.l * cw - 5, 'small'), U.roll.sel.includes(k) ? 'ink' : 'white', 'small'); // (its syllable)
   });
   // the SUBs: amber frames, from the highest row they hold to the lowest
   (pat.subs || []).forEach((u, k) => { const is = rows.map((n, i) => n >= u.lo && n <= u.hi ? i : -1).filter(i => i >= 0); if (!is.length) return; const top = Math.max(gy, rowY(is[is.length - 1])), bot = Math.min(gy + gh, rowY(is[0]) + rh);
@@ -163,13 +172,14 @@ function roll(r) {
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
-    tip: subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['note.word'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+    tip: wordT ? 'Tap a note to type its syllable' : subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
     up: (mx, my, d) => {
       if (!d || !d.cell) return;
       const a = d.cell, b = cell(mx, my), n = rows[a.i];
+      if (wordT) { if (d.on >= 0 && !d.moved) C.exec('note.word', { i: d.on }); return; } // WORDS: a tap types its syllable
       if (subT) { // SUB: a drag boxes steps and rows into a new SUB; a tap inside one chooses it
         const sA = Math.min(a.s, b.s), sB = Math.max(a.s, b.s), nA = Math.min(rows[a.i], rows[b.i]), nB = Math.max(rows[a.i], rows[b.i]), k = (pat.subs || []).findIndex(u => a.s >= u.s && a.s < u.s + u.len && n >= u.lo && n <= u.hi);
         if (!d.moved) { if (k >= 0) C.exec('sub.pick', { k }); return; }
@@ -262,6 +272,43 @@ function subs(r) {
 const selN = () => U.roll.sel.map(i => V.pattern().notes[i]).filter(Boolean);
 const selAvg = k => { const ns = selN(); return ns.length ? Math.round(ns.reduce((a, n) => a + (n[k] == null ? ({ v: 100, p: 100, c: 0, r: 1, g: 0, a: 0 })[k] : n[k]), 0) / ns.length) : 0; };
 const fieldBind = (k, label, min, max) => ({ cmd: 'sel.field', get: () => selAvg(k), set: v => C.exec('sel.field', { k, value: v }), min, max, step: 1, def: ({ v: 100, p: 100, c: 0, r: 1 })[k], tip: C.tipOf('sel.field', { k }), label });
+// ======================================================================= LYRIC: the words on the notes, a note at a time (spec 21.x):
+// LYRIC for the whole line, the language, another track's words, SAY IT; a row a note (a tap picks it: its word's
+// sounds, where they came from, RETYPE, how early its consonants come, the dictionary's other ways to say it)
+function lyric(r) {
+  LO.viewBtn('lo.n.view', r.x + 2, r.y + 1, 72, 'notes');
+  const W = V.W, b = { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, tr = V.tr(), pat = V.pattern(), info = W.notes(U.track, tr.cur), groups = W.onsets(pat);
+  const now = (M.speechNow && M.speechNow.t === U.track && M.speechNow.word || '').toLowerCase();
+  const from = tr.wordsFrom >= 0 && M.song.tracks[tr.wordsFrom] ? M.song.tracks[tr.wordsFrom].name : null;
+  const rows = [
+    { row: [{ btn: { cmd: 'words.open', label: 'LYRIC', icon: 'pVoice' }, w: '2fr' }, { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] },
+    { row: [{ pick: 'track.lang', label: 'LANGUAGE' }, { pick: 'track.wordsFrom', label: 'WORDS OF' }], h: 34 },
+    { head: from ? tr.name + ' SINGS THE WORDS OF ' + from : tr.name + ' SINGS A SYLLABLE A NOTE' },
+  ];
+  if (!groups.length) rows.push({ text: 'NO NOTES YET. DRAW SOME ON NOTES', col: 'g5' });
+  const i0 = U.words.pick, picked = pat.notes[i0] ? i0 : -1;
+  groups.forEach(g => {
+    const i = g[0], n = pat.notes[i], x = info[i] || {}, kind = x.kind != null ? x.kind : W.kindOf(n), w = kind === 1 ? '-' : kind === 2 ? '_' : (x.w || W.text(n));
+    const lab = (now && now === w.toLowerCase() ? '> ' : '') + M.noteName(n.n) + ' ' + (n.s + 1) + '  ' + (w || '-').toUpperCase() + (x.unknown ? '?' : '');
+    // a row a note: a tap picks it (its word, its sounds, RETYPE ... open under it)
+    rows.push({ btn: { cmd: 'words.pick', args: { i }, label: lab + (x.ph ? '  ' + x.ph : ''), tip: 'Tap for its sounds and to retype it', on: g.includes(picked), col: x.unknown ? 'amber' : 'select' } });
+    if (g.includes(picked)) {
+      const word = x.word;
+      rows.push({ btn: { cmd: 'note.word', args: { i }, label: 'RETYPE ' + (w || '-').toUpperCase(), icon: 'rename', tip: 'Type what this note sings' } });
+      rows.push({ text: (word ? word.toUpperCase() + '  ' : '') + (x.ph || ''), col: 'ink' });
+      rows.push({ text: W.SRC[x.src] || '', col: x.unknown ? 'recDk' : 'g5' });
+      const lead = x.lead >= 0 ? x.lead : Math.round(x.onset || 0);
+      rows.push({ row: [{ btn: { cmd: 'note.lead', args: { i, value: lead + 20 }, label: 'EARLIER', tip: 'Its consonants start earlier' } }, { btn: { cmd: 'note.lead', args: { i, value: Math.max(0, lead - 20) }, label: 'LATER', tip: 'Its consonants start later' } },
+        { btn: { cmd: 'note.lead', args: { i, value: -1 }, label: 'AS THEY COME', tip: 'Its consonants as long as they are' } }] });
+      if (word) {
+        rows.push({ row: [{ btn: { cmd: 'words.pron', args: { word }, label: 'SAY IT AS', icon: 'rename' } }, { btn: { cmd: 'words.unpron', args: { word }, label: 'AS IT WAS', disabled: !(M.song.pron && M.song.pron[word] != null) } }] });
+        (W.pron(word, W.lang(tr)).alts || []).filter(a => a !== x.wph).slice(0, 3).forEach(a => rows.push({ btn: { cmd: 'words.pron', args: { word, value: a }, label: a, tip: 'Sing it this way, as the dictionary also has it' } }));
+      }
+    }
+  });
+  LO.form('lo.n.ly', b, rows);
+}
+
 function edit(r) {
   const x = r.x + 2, w = r.w - 4, n = U.roll.sel.length, y1 = r.y + 1;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
@@ -273,7 +320,7 @@ function edit(r) {
     { row: [B('sel.length', { dl: -1 }, 'SHORTER'), B('sel.length', { dl: 1 }, 'LONGER'), B('sel.move', { ds: 4, dn: 0 }, 'A BEAT LATER'), B('sel.quantize', {}, 'QUANTISE')] },
     { row: [B('sel.copy', {}, 'COPY'), B('sel.cut', {}, 'CUT'), B('sel.paste', {}, 'PASTE'), B('sel.dup', {}, 'DUP')] },
     { row: [B('sel.delete', {}, 'DELETE', 'trash'), B('sel.flip', {}, 'FLIP'), B('sel.reverse', {}, 'BACKWARDS'), B('sel.split', {}, 'SPLIT'), B('sel.join', {}, 'JOIN')] },
-    { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up')] },
+    { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up'), B('words.open', {}, 'LYRIC', 'pVoice')] },
     { head: 'THE NOTES CHOSEN' },
     { draw: (xx, y, ww, h) => LO.bar('lo.n.vel', xx, y, ww, h, { cmd: 'sel.velocity', get: () => selAvg('v'), set: v => C.exec('sel.velocity', { v }), min: 1, max: 127, step: 1, def: 100, tip: C.tipOf('sel.velocity') }, 'VELOCITY', 'select') },
     { draw: (xx, y, ww, h) => LO.bar('lo.n.chance', xx, y, ww, h, fieldBind('p', 'CHANCE', 0, 100), 'CHANCE', 'select') },
@@ -291,7 +338,7 @@ function lanes(r) {
   const j = U.roll.lane, ln = pat.lanes[j], len = pat.len;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   // which lane: VELOCITY or one of the pattern's (a sheet of them); add one
-  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : V.laneDstLabel(ln.dst), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
+  LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : G.fit(V.laneDstLabel(ln.dst), w - 74 - 60 - 32, 'small'), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
   LO.btn('lo.n.ladd', x + w - 58, y1, 58, 26, { cmd: 'lo.sheet', args: { kind: 'laneAdd' }, label: 'ADD', icon: 'plus', face: 'plus', inkOff: 'white', tip: 'Add a lane' });
   const vals = j < 0 ? Array.from({ length: len }, (_, s) => { const ns = pat.notes.filter(n => n.s === s); return ns.length ? Math.max(...ns.map(n => n.v || 100)) : -1; }) : ln.vals;
   const B = (cmd, args, label, icon) => ({ btn: { cmd, args, label, icon: icon || null } }), A = { j };
@@ -307,7 +354,7 @@ function lanes(r) {
         up: (mx, my, d) => { if (!U.roll.ltool || !d || !d.p0) return; const p = at(mx, my), a = d.p0.s <= p.s ? [d.p0, p] : [p, d.p0]; C.exec('lane.line', { j, s0: a[0].s, s1: a[1].s, v0: a[0].v, v1: a[1].v }); } });
     } },
     { row: [B('lane.tool', { v: 0 }, 'DRAW', 'pencil'), B('lane.tool', { v: 1 }, 'LINE', 'ruler'), B('lane.ramp', A, 'RAMP'), B('lane.smooth', A, 'SMOOTH')] },
-    { row: [B('lane.invert', A, 'INVERT'), B('lane.clear', A, 'CLEAR'), B('lane.randomize', Object.assign({ seed: 1 + Math.floor(K.now()) % 999 }, A), 'RANDOM'), B('lane.humanize', Object.assign({ seed: 1 + Math.floor(K.now()) % 999, amount: 8 }, A), 'HUMAN')] },
+    { row: [B('lane.invert', A, 'INVERT'), B('lane.clear', A, 'CLEAR'), B('lane.randomize', Object.assign({ seed: 1 + (pat.lanes.length * 31 + (j + 2) * 17) % 999 }, A), 'RANDOM'), B('lane.humanize', Object.assign({ seed: 2 + (pat.lanes.length * 37 + (j + 2) * 13) % 997, amount: 8 }, A), 'HUMAN')] },
     ln ? { head: 'THIS LANE' } : null,
     ln ? { row: [{ btn: { cmd: 'lo.sheet', args: { kind: 'laneDst' }, label: 'MOVES ' + V.laneDstLabel(ln.dst), icon: 'caret' } }] } : null,
     ln ? { row: [0, 1, 2].map(v => B('lane.play', { j, v }, null)).concat([B('lane.on', A, 'ON', 'power'), B('lane.remove', A, '', 'trash')]) } : null,
@@ -381,13 +428,15 @@ function track(r) {
 }
 
 LO.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tab: 'notes', hi: 'notes', covers: ['lo.sheet', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'pattern.queue', 'cell.newNotes', 'preset.load'],
-  views: [{ key: 'grid', name: 'NOTES', covers: ['lo.zoom', 'lo.scroll', 'lo.len', 'lo.page', 'lo.tool', 'sub.add', 'sub.pick', 'roll.sub', 'note.add', 'note.remove', 'note.edit', 'drum.hit', 'drum.accent', 'drum.accentStep', 'drum.velocity', 'drum.pad', 'keys.play', 'roll.draw', 'roll.select', 'sel.toggle', 'sel.set', 'sel.move'] },
+  views: [{ key: 'grid', name: 'NOTES', covers: ['lo.zoom', 'lo.scroll', 'lo.len', 'lo.page', 'lo.tool', 'sub.add', 'sub.pick', 'roll.sub', 'note.add', 'note.remove', 'note.edit', 'drum.hit', 'drum.accent', 'drum.accentStep', 'drum.velocity', 'drum.pad', 'pad.mute', 'pad.solo', 'keys.play', 'roll.draw', 'roll.select', 'sel.toggle', 'sel.set', 'sel.move'] },
     { key: 'steps', name: 'STEPS', track: 'mono', covers: ['step.*', 'lo.page', 'lo.tool'] },
-    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose'] },
+    { key: 'words', name: 'WORDS', track: 'pitched', covers: ['note.word', 'lo.zoom', 'lo.scroll'] },
+    { key: 'lyric', name: 'LYRIC', track: 'pitched', covers: ['words.open', 'words.set', 'voice.say', 'track.lang', 'track.wordsFrom', 'note.word', 'words.pick', 'note.lead', 'words.pron', 'words.unpron'] },
+    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose', 'words.open'] },
     { key: 'subs', name: 'SUBS', covers: ['sub.*', 'roll.sub', 'lo.tool'] },
     { key: 'lanes', name: 'LANES', covers: ['lane.*'] },
     { key: 'mangles', name: 'MANGLES', covers: ['mangle.*'] },
     { key: 'pattern', name: 'PATTERN', covers: ['pattern.*', 'track.div', 'groove.save', 'notes.transpose', 'track.snap', 'roll.fold', 'roll.chord'] },
     { key: 'track', name: 'TRACK', covers: ['track.rename', 'track.dup', 'track.remove', 'track.move', 'track.select', 'track.add', 'track.addPreset', 'track.follow', 'follow.adopt', 'drum.sound', 'lo.track'] }],
-  draw(r) { const v = LO.viewOf('notes'); if (v === 'steps') steps(r); else if (v === 'subs') subs(r); else if (v === 'edit') edit(r); else if (v === 'lanes') lanes(r); else if (v === 'mangles') mangles(r); else if (v === 'pattern') pattern(r); else if (v === 'track') track(r); else if (V.drum()) drums(r); else roll(r); } });
+  draw(r) { const v = LO.viewOf('notes'); if (v === 'steps') steps(r); else if (v === 'subs') subs(r); else if (v === 'edit') edit(r); else if (v === 'words') roll(r, true); else if (v === 'lyric') lyric(r); else if (v === 'lanes') lanes(r); else if (v === 'mangles') mangles(r); else if (v === 'pattern') pattern(r); else if (v === 'track') track(r); else if (V.drum()) drums(r); else roll(r); } });
 })();

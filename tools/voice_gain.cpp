@@ -2,7 +2,7 @@
 // now distort -- even lower volumes. They saturate." Each stage of a VOICE note's path, its peak and crest:
 //   choir    Choir::run's output (the glottis, the tract, the output stage's lift, the vowel evening), 1..4 singers,
 //            vowels IY AH UW, held and a legato word into another, C2..C5
-//   engine   the patch on a track (the operator, the voice's drive and filter, the track's inserts, EQ, arbiter and
+//   engine   the patch on a track (the operator, the voice's drive and filter, the track's inserts, EQ, trim and
 //            strip, the master): the track's output and the master's, and how linear each is: the same note at the
 //            operator's level 100 and at 50, and at the track's level 100 and 50 (a linear path halves exactly;
 //            what does not is the distortion, dB under the signal)
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
     std::printf("the loudest: %+.1f dBFS\n\n", db(worst));
     // ---- the engine: every VOICE preset, 4 singers, velocity 127
     Json list = Json::parse(readFile(ui + "/presets/patches.json"), &ok);
-    const std::string mixOff = "{\"arbiter\":0,\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}", mixOn = "{}";
+    const std::string mixOff = "{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0}", mixOn = "{}";
     std::printf("THE ENGINE: each VOICE preset, its own singers and with 4, velocity 127, a held vowel then a legato word\n");
     std::printf("%-15s %4s | %8s %7s | %8s %7s | %9s %9s %9s\n", "PRESET", "SING", "track pk", "crest", "master", "crest", "op 50%", "track 50%", "mix on");
     for (const auto& item : list.items()) {

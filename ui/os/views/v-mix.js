@@ -1,8 +1,8 @@
 // STELLATE 88 page: MIX. A strip a track, each the same width however many tracks there are (blank to the right
 // when there are few; scrolled when they do not fit): up to three inserts in series, the strip EQ, the sends, the pan,
-// the level and the meter, all bars played like PERFORM (a move RECORDs into the pattern as a lane), and the MXA-88's view of the track (its role, the arbiter on or off, five bands, what it dips and by how
-// much, the drive and resonance compensation), live from the engine's status. The selected insert slot's editor (with
-// the trance gate's sixteen steps), the MXA-88 master (song.mix: the arbiter, glue, tape, mono bass, the limiter, and
+// the level and the meter, all bars played like PERFORM (a move RECORDs into the pattern as a lane), and the MXA-88's view of the track (its role, five bands, the drive and resonance
+// compensation), live from the engine's status. The selected insert slot's editor (with
+// the trance gate's sixteen steps), the MXA-88 master (song.mix: glue, tape, mono bass, the limiter, and
 // the loudness, true peak and limiter readouts above), the DSP-88's three send effects.
 (function () {
 'use strict';
@@ -10,7 +10,10 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = win
 const clamp = K.clamp;
 V.add({ key: 'mix', name: 'MIX', icon: 'pMix', tip: 'Levels, sends, inserts, effects and the master', draw });
 const SEND_COL = ['t3', 't5', 't6'];
-const STRIP = 48; // a strip's width, fixed
+// a strip's width: the room for the machine's eight, the same however many there are (MIX has no track list beside
+// it: the strips are the tracks, V.WIDE). Never under 48, the narrowest a strip reads at
+let STRIP = 48;
+const STRIP_MIN = 48, STRIP_MAX = 120;
 const rnd = (r, n) => Math.floor(r() * n);
 const T = (c, a) => c.s.tracks[a.t];
 const ins = (c, a) => V.inserts(T(c, a))[a.slot];
@@ -28,7 +31,6 @@ const mixStat = (k, t) => { const m = M.status && M.status.mix; if (!m || m[k] =
 const dbf = v => (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1);
 // song.mix's values: [key, label, short, tip, fmt]; and its switches
 const MIXV = [
-  ['arbiter', 'ROOM', 'ROOM', 'Dips a track in one band while a more important part plays', K.pct],
   ['glue', 'GLUE', 'GLUE', 'Glue compressor on the master', K.pct],
   ['tape', 'TAPE', 'TAPE', 'Tape saturation on the master', K.pct],
   ['gain', 'MIX GAIN', 'GAIN', 'Gain into the master, in dB', dbf],
@@ -42,6 +44,8 @@ const MIXB = [
   ['limiter', 'LIMITER', 'LIMIT', 'True-peak limiter on the output'],
   ['dither', 'DITHER', 'DITH', 'Dither the output'],
 ];
+const cutOf = tr => ((tr && tr.eq) || {}).cut || 0;
+V.cutText = v => v > 0 ? (M.eqCutHz(v) >= 99.5 ? Math.round(M.eqCutHz(v)) : Math.round(M.eqCutHz(v) * 10) / 10) + ' HZ' : 'OFF';
 const newInsert = type => Object.assign(M.insert ? M.insert({ type }) : { type, p: [50, 50, 50, 50], steps: 0xFFFF, mix: 100 }, { on: 1 });
 // a control bound to an insert's value (the inserts are written whole: the list, and the first as insert)
 const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v => C.exec(id, Object.assign({}, args, { value: v })), tip: C.tipOf(id, args), dest: V.destFor ? V.destFor(id, args) : null }, extra);
@@ -114,13 +118,15 @@ C.defs('mix', [
   { id: 'menu.insertPreset', label: 'INSERT PRESETS', short: 'PRESET', icon: 'star', tip: 'Load an insert preset into this slot', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.send', label: 'SEND', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' send to effect ' + 'ABC'[a.k] + ' (' + (c.s.fx[a.k] || {}).type + ')', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'sends', a.k] }, gen: (c, r) => ({ t: tg(c, r), k: rnd(r, 3), value: rnd(r, 101) }) },
   { id: 'track.pan', label: 'PAN', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' pan', when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'pan'], fmt: K.pan }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 201) - 100 }) },
+  // the strip EQ's LOW CUT (14.1): a 12 dB high-pass before the shelves, 0 off (a strip with no EQ yet gets a flat one)
+  { id: 'track.eqCut', label: 'LOW CUT', short: 'CUT', noIcon: 'a bar', when: (c, a) => !!T(c, a), tip: (c, a) => { const v = cutOf(T(c, a) || c.tr); return (T(c, a) || c.tr).name + ' low cut: ' + (v > 0 ? Math.round(M.eqCutHz(v)) + ' Hz' : 'off'); },
+    get: (c, a) => cutOf(T(c, a) || c.tr), gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 128) }),
+    run: (c, a) => { const tr = T(c, a), v = clamp(Math.round((+a.value || 0) * 10) / 10, 0, 127); if (cutOf(tr) === v) return [];
+      return tr.eq ? [O.set(['tracks', a.t, 'eq', 'cut'], v)] : [O.set(['tracks', a.t, 'eq'], Object.assign({}, V.EQ_DEF || M.EQ_DEFAULTS(), { cut: v }))]; } },
   { id: 'track.level', label: 'LEVEL', noIcon: 'a bar', tip: (c, a) => (T(c, a) || c.tr).name + ' level, ' + K.db((T(c, a) || c.tr).level), when: (c, a) => !!T(c, a), value: { path: (c, a) => ['tracks', a.t, 'level'] }, gen: (c, r) => ({ t: tg(c, r), value: rnd(r, 101) }) },
-  // MXA-88 (src/stellate88/Mix.h): a track's role and whether the arbiter may dip it; the master section (song.mix)
+  // MXA-88 (src/stellate88/Mix.h): a track's role; the master section (song.mix)
   { id: 'track.role', label: 'ROLE', noIcon: 'a choice', when: (c, a) => !!T(c, a), tip: (c, a) => { const t = T(c, a) || c.tr, res = mixStat('role', a.t); return t.name + "'s role in the mix: " + (t.role || 'AUTO') + ((t.role || 'AUTO') === 'AUTO' && res ? ' (as ' + res + ')' : ''); },
     value: { path: (c, a) => ['tracks', a.t, 'role'], show: v => Math.max(0, ROLES().indexOf(v || 'AUTO')), unshow: i => ROLES()[i] || 'AUTO', choices: () => ROLES() }, gen: (c, r) => ({ t: tg(c, r), value: ROLES()[rnd(r, ROLES().length)] }) },
-  { id: 'track.arbiter', label: 'ROOM ON THE TRACK', short: 'R', noIcon: 'its letter', when: (c, a) => !!T(c, a), on: (c, a) => !!T(c, a) && T(c, a).arbiter !== 0,
-    tip: (c, a) => { const t = T(c, a) || c.tr; return 'Let ROOM dip ' + t.name + ' for more important parts'; }, gen: (c, r) => ({ t: tg(c, r) }),
-    run: (c, a) => [O.set(['tracks', a.t, 'arbiter'], T(c, a).arbiter === 0 ? 1 : 0)] },
   ...MIXV.map(([k, label, short, tip, fmt]) => ({ id: 'mix.' + k, label, short, noIcon: 'a slider', tip, value: { path: () => ['mix', k], fmt }, gen: (c, r) => { const n = S.at(['mix', k]); return { value: n.min + rnd(r, n.max - n.min + 1) }; } })),
   ...MIXB.map(([k, label, short, tip]) => ({ id: 'mix.' + k, label, short, noIcon: 'its label', tip, on: c => mixOf(c.s)[k] !== 0, gen: () => ({}), run: c => [O.set(['mix', k], mixOf(c.s)[k] !== 0 ? 0 : 1)] })),
   { id: 'song.master', label: 'MASTER', short: 'MASTER', noIcon: 'a number', tip: 'Master level', value: { path: () => ['master'] }, gen: (c, r) => ({ value: rnd(r, 101) }) },
@@ -139,6 +145,7 @@ C.defs('mix', [
   { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: (c, r) => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
 ]);
 
+let mixBar = null; // the strips' scroll bar, this frame's (a trackpad over the strips moves it)
 function draw(r) {
   const s = M.song, n = s.tracks.length;
   const c = V.header(r, 'MIX', 'pMix');
@@ -146,20 +153,25 @@ function draw(r) {
   K.button('mx.reset', r.x + r.w - 104, r.y + 4, 98, 18, { cmd: 'mix.flat' });
   K.button('mx.smart', r.x + r.w - 334, r.y + 4, 100, 18, { cmd: 'mix.smart', label: U.mix.busy ? 'MIXING…' : 'SMART MIX', icon: U.mix.busy ? 'loop' : 'smartmix', face: U.mix.busy ? 'amber' : 'plus', disabled: !!U.mix.busy });
   readouts(r.x + 96, r.y + 4, r.w - 334 - 96 - 8);
-  const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8, fit = Math.floor(areaW / STRIP);
+  const fxW = 250, areaW = c.w - 12 - fxW - 8, bottomH = 128, sh = c.h - bottomH - 8;
+  STRIP = clamp(Math.floor(areaW / V.maxTracks()), STRIP_MIN, STRIP_MAX);
+  const fit = Math.floor(areaW / STRIP);
   U.mix.scroll = clamp(U.mix.scroll, 0, Math.max(0, n - fit));
-  const first = n > fit ? U.mix.scroll : 0, shown = Math.min(n - first, fit - (n > fit ? 1 : 0));
-  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll the strips', hwheel: px => C.exec('mix.scroll', { by: px > 0 ? 1 : -1 }) });
-  G.clip(c.x + 6, c.y - 1, areaW, sh + 2);
+  // more strips than room: the machine's scroll bar under them (a strip a step), the strips that much shorter
+  const more = n > fit, ssh = more ? sh - K.SB() - 2 : sh, first = more ? U.mix.scroll : 0, shown = Math.min(n - first, fit);
+  K.region(c.x + 6, c.y, areaW, sh, { id: 'mx.scrollbg', cmd: 'mix.scroll', tip: 'Scroll the strips', hwheel: px => { if (mixBar) mixBar.hwheel(px); } });
+  G.clip(c.x + 6, c.y - 1, areaW, ssh + 2);
   geo.x0 = c.x + 6; geo.first = first; geo.shown = shown; geo.y0 = c.y + 36; geo.n = n;
-  for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, sh);
+  for (let k = 0; k < shown; ++k) strip(s.tracks[first + k], first + k, c.x + 6 + k * STRIP, c.y, STRIP - 3, ssh);
   dragGhost();
   G.unclip();
-  if (n > fit) { // more strips than room: a scroll column at the right of them
-    const bx = c.x + 6 + shown * STRIP + 4, bw = STRIP - 10;
-    K.button('mx.left', bx, c.y + 4, bw, 30, { cmd: 'mix.scroll', args: { by: -1 }, label: '', icon: 'left', disabled: first === 0 });
-    K.button('mx.right', bx, c.y + 40, bw, 30, { cmd: 'mix.scroll', args: { by: 1 }, label: '', icon: 'right', disabled: first + shown >= n });
-    K.label('mx.more', bx - 2, c.y + 84, bw + 4, (first + 1) + '-' + (first + shown), 'g3', 'small', 'center');
+  mixBar = more ? K.scrollbar('mx.sb', c.x + 6, c.y + ssh + 2, areaW, K.SB(), { pos: first, view: fit, total: n, cmd: 'mix.scroll', tip: 'Scroll the strips', area: { x: c.x + 6, y: c.y, w: areaW, h: ssh },
+    set: v => C.exec('mix.scroll', { by: v - U.mix.scroll }) }) : null;
+  if (!more && n < V.maxTracks()) { // room for another: a strip's worth of + TRACK, where the next strip would stand
+    const ax = c.x + 6 + n * STRIP, aw = STRIP - 3;
+    for (let q = 0; q < aw; q += 2) { G.fill(ax + q, c.y, 1, 1, 'g6'); G.fill(ax + q, c.y + sh - 1, 1, 1, 'g6'); }
+    for (let q = 0; q < sh; q += 2) { G.fill(ax, c.y + q, 1, 1, 'g6'); G.fill(ax + aw - 1, c.y + q, 1, 1, 'g6'); }
+    K.menuButton('mx.add', ax + 3, c.y + 3, aw - 6, 22, { cmd: 'menu.addTrack', face: 'plus', label: aw >= 70 ? undefined : '', menuW: 190, items: () => V.addTrackItems() });
   }
   const mw = 268;
   if (U.mix.smart) smartPanel(c.x + 6, c.y + sh + 8, areaW, c.h - sh - 14);
@@ -177,10 +189,14 @@ function draw(r) {
 function strip(t, i, x, y, w, h) {
   const col = G.TRACK[i % 8], sel = U.track === i;
   G.bevel(x, y, w, h, true, sel ? 'g13' : 'face'); G.frame(x - 1, y - 1, w + 2, h + 2, sel ? 'ink' : 'g5');
+  // the track: its colour, its kind and its name (a click selects it, a double-click renames it), as the track list was
   G.fill(x + 1, y + 1, w - 2, 16, col);
-  K.elide('mx.n' + i, x + 2, y + 9, w - 4, t.name, 'ink', 'small', 'center');
-  K.region(x, y, w, 18, { id: 'mx.sel' + i, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: i }) });
-  // the MXA-88 role (AUTO shows, in grey, what the engine hears it as) and the arbiter switch
+  const wide = w >= 70, silent = t.mute || (M.song.tracks.some(q => q.solo) && !t.solo);
+  if (wide) G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 4, y + 3, silent ? 'g6' : 'ink');
+  K.elide('mx.n' + i, x + (wide ? 18 : 2), y + 9, w - (wide ? 21 : 4), t.name, silent ? 'g4' : 'ink', wide ? 'ui' : 'small', wide ? 'left' : 'center');
+  K.region(x, y, w, 18, { id: 'mx.sel' + i, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: `${t.name}, ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
+    click: () => C.exec('track.select', { t: i }), dbl: () => C.exec('track.rename', { t: i }) });
+  // the MXA-88 role (AUTO shows, in grey, what the engine hears it as)
   const role = t.role || 'AUTO', res = mixStat('role', i) || '';
   K.pick('mx.role' + i, x + 2, y + 19, w - 4, 14, Object.assign(C.bind('track.role', { t: i }), { label: undefined, opts: ROLES().map(n => ({ label: n === 'AUTO' && res ? 'AUTO: ' + res : n })), menuW: 110,
     short: v => v === 0 ? (ROLE_SHORT[res] || 'AUTO') : ROLE_SHORT[ROLES()[v]] || '?', ink: role === 'AUTO' ? 'g6' : 'ink' }));
@@ -192,7 +208,8 @@ function strip(t, i, x, y, w, h) {
     if (it) {
       G.fill(x + 2, sy, w - 4, 15, it.on === 0 ? 'g10' : COL[it.type] || 'g8'); G.frame(x + 2, sy, w - 4, 15, on ? 'white' : 'black');
       G.icon(it.type === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(it.type)) ? G.fxIcon(it.type) : 'link', x + 3, sy + 1, it.on === 0 ? 'g6' : 'ink');
-      K.elide('mx.inl' + i + '.' + k, x + 16, sy + 8, w - 19, SHORT[it.type] || it.type, it.on === 0 ? 'g6' : 'ink', 'small');
+      const lw = w - 19 - (on ? 12 : 0), full = G.tw(it.type, 'small') <= lw; // (the whole name when the strip has room)
+      K.elide('mx.inl' + i + '.' + k, x + 16, sy + 8, lw, full ? it.type : SHORT[it.type] || it.type, it.on === 0 ? 'g6' : 'ink', 'small');
       K.region(x + 2, sy, w - 4, 15, { id, cursor: 'hand', cursorDrag: 'grabbing', ownMenu: true, cmds: ['mix.slot', 'insert.move', 'insert.copy', 'menu.insertSlot'], tip: C.tipOf('mix.slot', { t: i, slot: k }),
         down: (mx, my, e) => { if (e && e.button === 2) { K.drag = null; slotMenu(i, k, mx, my); return; } C.exec('mix.slot', { t: i, slot: k }); K.drag.ins = { t: i, slot: k }; },
         move: () => { const d = K.drag; if (d && d.moved) d.h.cursorDrag = K.mouse.alt ? 'grabcopy' : 'grabbing'; },
@@ -209,9 +226,12 @@ function strip(t, i, x, y, w, h) {
   mxa(i, x + 2, yy, w - 4); yy += 46;
   // the strip played like PERFORM (14.2): every value a bar (drag, the wheel; RECORD writes it into the pattern as a
   // lane). The EQ (its switch, low, mid, its frequency, high), the three sends, the pan, the level and its meter
-  const bx = x + 2, bw0 = w - 4, bh = 12, row = 14, cell = (k, yy2, label, colr) => V.perfCell(i, k, bx, yy2, bw0, bh, { idp: 'mx', label, col: colr });
-  K.button('mx.eq' + i, bx, yy, bw0, 12, { cmd: 'track.eqOn', args: { t: i }, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
+  // (ten rows of bars, as tall as the strip has room for between the MXA-88 and the level: 12 to 16 pixels)
+  const row = clamp(Math.floor((y + h - 50 - yy - 6) / 10), 14, 18), bh = row - 2;
+  const bx = x + 2, bw0 = w - 4, cell = (k, yy2, label, colr) => V.perfCell(i, k, bx, yy2, bw0, bh, { idp: 'mx', label, col: colr });
+  K.button('mx.eq' + i, bx, yy, bw0, bh, { cmd: 'track.eqOn', args: { t: i }, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
   [['EQLO', 'LO'], ['EQMID', 'MID'], ['EQMIDF', 'MF'], ['EQHI', 'HI']].forEach(([k, l]) => { cell(k, yy, l, (t.eq || {}).on === 0 ? 'g6' : col); yy += row; });
+  K.slider('mx.cut' + i, bx, yy, bw0, bh, C.bind('track.eqCut', { t: i }, { label: 'LC', inside: true, min: 0, max: 127, def: 0, fmt: v => v > 0 ? String(Math.round(M.eqCutHz(v))) : 'OFF', col: (t.eq || {}).on === 0 ? 'g6' : col })); yy += row;
   yy += 3;
   [['SENDA', 'A'], ['SENDB', 'B'], ['SENDC', 'C']].forEach(([k, l], j) => { cell(k, yy, l, SEND_COL[j]); yy += row; });
   cell('PAN', yy, 'PAN', 'g3'); yy += row + 3;
@@ -225,23 +245,20 @@ function strip(t, i, x, y, w, h) {
   K.button('mx.s' + i, x + 6 + bw, y + h - 24, bw, 20, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
 }
 
-// the MXA-88 on a strip: five bands (SUB LOW MID PRESENCE AIR, dB), the band the arbiter dips in red, how much it
-// dips now, and the drive/resonance compensation
+// the MXA-88 on a strip: five bands (SUB LOW MID PRESENCE AIR, dB) and the drive/resonance compensation
 const BANDS = ['SUB', 'LOW', 'MID', 'PRESENCE', 'AIR'];
 function mxa(i, x, y, w) {
-  const b = mixStat('bands', i), gr = mixStat('gr', i) || 0, duck = mixStat('duck', i), comp = mixStat('comp', i), on = M.song.tracks[i].arbiter !== 0;
+  const b = mixStat('bands', i), comp = mixStat('comp', i);
   G.well(x, y, w, 24, 'well');
   const bw = (w - 2) / 5;
-  BANDS.forEach((nm, k) => { const v = b ? b[k] : -100, f = clamp((v + 66) / 54, 0, 1), hh = Math.round(f * 20), dk = duck === nm;
-    G.fill(Math.round(x + 1 + k * bw), y + 22 - hh, Math.max(1, Math.round(bw) - 1), hh, dk && gr > 0.05 ? 'rec' : k === 0 ? 't6' : k === 4 ? 't4' : 'play'); });
-  const tip = M.song.tracks[i].name + ' by band, SUB to AIR. Red: dipped by ROOM';
+  BANDS.forEach((nm, k) => { const v = b ? b[k] : -100, f = clamp((v + 66) / 54, 0, 1), hh = Math.round(f * 20);
+    G.fill(Math.round(x + 1 + k * bw), y + 22 - hh, Math.max(1, Math.round(bw) - 1), hh, k === 0 ? 't6' : k === 4 ? 't4' : 'play'); });
+  const tip = M.song.tracks[i].name + ' by band, SUB to AIR';
   K.region(x, y, w, 24, { id: 'mx.bands' + i, tip });
-  const dipped = on && gr > 0.05, short = v => Math.abs(v) >= 9.95 ? (v > 0 ? '+' : '') + Math.round(v) : dbf(v);
-  // the arbiter's switch, what it dips now (red) and the compensation
-  K.button('mx.arb' + i, x, y + 26, 13, 17, { cmd: 'track.arbiter', args: { t: i }, font: 'small', col: 'amber', ink: 'ink' });
-  K.label('mx.gr' + i, x + 14, y + 30, w - 14, !on ? '--' : dipped ? '-' + gr.toFixed(1) : '0.0', dipped ? 'rec' : 'g6', 'small', 'right');
-  K.label('mx.cmp' + i, x + 14, y + 39, w - 14, comp == null ? '' : short(comp), 'g5', 'small', 'right');
-  K.region(x + 14, y + 25, w - 14, 18, { id: 'mx.dip' + i, tip: (dipped ? 'ROOM dips ' + M.song.tracks[i].name + ' ' + gr.toFixed(1) + ' dB in ' + (duck || 'a band') : 'ROOM dip and level compensation, dB') });
+  const short = v => Math.abs(v) >= 9.95 ? (v > 0 ? '+' : '') + Math.round(v) : dbf(v);
+  // the compensation for its drive and resonance
+  K.label('mx.cmp' + i, x, y + 34, w, comp == null ? '' : short(comp), 'g5', 'small', 'right');
+  K.region(x, y + 25, w, 18, { id: 'mx.dip' + i, tip: 'Level made up for drive and resonance, dB' });
 }
 // the loudness, the true peak and the limiter, in the header (live)
 function readouts(x, y, w) {
@@ -262,20 +279,19 @@ function readouts(x, y, w) {
 function masterPanel(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'MXA-88 · MASTER', { col: 'g3', icon: 'pMix' }), m = mixOf(M.song);
   const glue = mixStat('glue');
-  K.slider('mx.arbiter', r.x, r.y, r.w, 16, C.bind('mix.arbiter', {}, { lw: 58, vw: 34, col: 'rec' }));
   const half = (r.w - 6) / 2;
-  K.slider('mx.glue', r.x, r.y + 20, half, 16, C.bind('mix.glue', {}, { lw: 34, vw: 30, col: 't3', tip: C.tipOf('mix.glue') + (glue ? ', now ' + glue.map(g => g.toFixed(1)).join(' / ') + ' dB' : '') }));
-  K.slider('mx.tape', r.x + half + 6, r.y + 20, half, 16, C.bind('mix.tape', {}, { lw: 34, vw: 30, col: 't1' }));
-  const f1 = K.flow(r.x, r.y + 40, 4);
-  K.button('mx.mono', f1.take(46), r.y + 40, 46, 16, { cmd: 'mix.monoBass', font: 'small', col: 'select' });
-  K.field('mx.monoHz', f1.take(62), r.y + 40, 62, 16, Object.assign(C.bind('mix.monoHz'), { label: undefined, dim: !m.monoBass }));
-  K.button('mx.comp', f1.take(46), r.y + 40, 46, 16, { cmd: 'mix.comp', font: 'small', col: 'select' });
-  const gw = r.x + r.w - f1.x; K.field('mx.gain', f1.take(gw), r.y + 40, gw, 16, Object.assign(C.bind('mix.gain'), { label: 'GAIN', lw: 34, step: 0.5 }));
-  const f2 = K.flow(r.x, r.y + 60, 4);
-  K.button('mx.lim', f2.take(46), r.y + 60, 46, 16, { cmd: 'mix.limiter', font: 'small', col: 'select' });
-  K.field('mx.ceil', f2.take(62), r.y + 60, 62, 16, Object.assign(C.bind('mix.ceiling'), { label: undefined, step: 0.1 }));
-  K.button('mx.dith', f2.take(46), r.y + 60, 46, 16, { cmd: 'mix.dither', font: 'small', col: 'select' });
-  const bw2 = r.x + r.w - f2.x; K.field('mx.bits', f2.take(bw2), r.y + 60, bw2, 16, Object.assign(C.bind('mix.bits'), { label: 'BITS', lw: 34 }));
+  K.slider('mx.glue', r.x, r.y, half, 16, C.bind('mix.glue', {}, { lw: 34, vw: 30, col: 't3', tip: C.tipOf('mix.glue') + (glue ? ', now ' + glue.map(g => g.toFixed(1)).join(' / ') + ' dB' : '') }));
+  K.slider('mx.tape', r.x + half + 6, r.y, half, 16, C.bind('mix.tape', {}, { lw: 34, vw: 30, col: 't1' }));
+  const f1 = K.flow(r.x, r.y + 20, 4);
+  K.button('mx.mono', f1.take(46), r.y + 20, 46, 16, { cmd: 'mix.monoBass', font: 'small', col: 'select' });
+  K.field('mx.monoHz', f1.take(62), r.y + 20, 62, 16, Object.assign(C.bind('mix.monoHz'), { label: undefined, dim: !m.monoBass }));
+  K.button('mx.comp', f1.take(46), r.y + 20, 46, 16, { cmd: 'mix.comp', font: 'small', col: 'select' });
+  const gw = r.x + r.w - f1.x; K.field('mx.gain', f1.take(gw), r.y + 20, gw, 16, Object.assign(C.bind('mix.gain'), { label: 'GAIN', lw: 34, step: 0.5 }));
+  const f2 = K.flow(r.x, r.y + 40, 4);
+  K.button('mx.lim', f2.take(46), r.y + 40, 46, 16, { cmd: 'mix.limiter', font: 'small', col: 'select' });
+  K.field('mx.ceil', f2.take(62), r.y + 40, 62, 16, Object.assign(C.bind('mix.ceiling'), { label: undefined, step: 0.1 }));
+  K.button('mx.dith', f2.take(46), r.y + 40, 46, 16, { cmd: 'mix.dither', font: 'small', col: 'select' });
+  const bw2 = r.x + r.w - f2.x; K.field('mx.bits', f2.take(bw2), r.y + 40, bw2, 16, Object.assign(C.bind('mix.bits'), { label: 'BITS', lw: 34 }));
 }
 
 // ======================================================================= SMART MIX
@@ -293,22 +309,37 @@ V.smartMixStub = song => {
   });
   return { ops, report, stub: true };
 };
-// the report as the panel shows it: a row a track {t, role, before, after, lufs, dr, why}, and the master's line
+// the report as the panel shows it: a row a track {t, role, before, after, lufs, dr, why, eq, ins}, the master's line, and
+// the EQ's notes (who owns the low end, the mix's build-up). eq and ins: what changed, [{what, text, why}] (kept: not)
 const smartReport = rep => {
-  if (Array.isArray(rep)) return { rows: rep, master: null };
+  if (Array.isArray(rep)) return { rows: rep, master: null, notes: null };
   const r = rep || {}, n = v => v == null || !isFinite(v) ? null : +v;
-  return { rows: (r.tracks || []).map(q => ({ t: q.t, role: q.role, before: Math.round(n(q.levelBefore) ?? 0), after: Math.round(n(q.levelAfter) ?? 0), lufs: n(q.loudnessAfter ?? q.loudness), dr: n(q.dr), why: q.why })), master: r.master || null };
+  const eqOf = q => (q.eq || []).filter(x => !x.kept).map(x => ({ what: x.what, text: x.what === 'LOW CUT' ? 'CUT ' + x.to : x.what + ' ' + String(x.to || '').replace(' DB AT ', ' @ '), why: x.why }));
+  const insOf = q => (q.inserts || []).map(x => ({ what: x.type, text: (x.what === 'added' ? '+' : '') + (SHORT[x.type] || x.type), why: (x.what === 'added' ? 'Added ' : 'Set ') + x.type + ': ' + x.why }));
+  return { rows: (r.tracks || []).map(q => ({ t: q.t, role: q.role, before: Math.round(n(q.levelBefore) ?? 0), after: Math.round(n(q.levelAfter) ?? 0), lufs: n(q.loudnessAfter ?? q.loudness), dr: n(q.dr), why: q.why, eq: eqOf(q), ins: insOf(q) })),
+    master: r.master || null, notes: r.eq || null };
+};
+V.smartReport = smartReport;
+// a row's changes as one line, and as a tooltip (each with its reason)
+V.smartItems = q => [].concat((q.eq || []).map(x => ({ text: x.text, tip: D.sentence ? x.what.charAt(0) + x.what.slice(1).toLowerCase() + ': ' + x.why : x.why })), (q.ins || []).map(x => ({ text: x.text, tip: x.why })));
+V.smartLine = q => [].concat((q.eq || []).map(x => x.text), (q.ins || []).map(x => x.text)).join(' · ');
+V.smartWhy = q => [].concat((q.eq || []).map(x => x.what + ': ' + x.why), (q.ins || []).map(x => x.why)).join('. ');
+// the genre SMART MIX mixes the song for: its BAND genre (a MORE LIKE's destination), as the band's profile says
+V.smartProfile = song => {
+  const band = L.band(), b = (song && song.band) || {}, g = (b.moreLike && b.moreLike.to) || b.genre;
+  return g && band.smartProfile ? band.smartProfile(g) : undefined;
 };
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
   { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
     run: c => { U.mix.busy = 1; K.say('Mixing…');
-      const ask = M.smartMix ? Promise.resolve(M.smartMix({})).catch(() => null) : Promise.resolve(null);
+      const prof = V.smartProfile ? V.smartProfile(M.song) : undefined;
+      const ask = M.smartMix ? Promise.resolve(M.smartMix(prof ? { profile: prof } : {})).catch(() => null) : Promise.resolve(null);
       return ask.then(r => {
         if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
         const res = r && Array.isArray(r.ops) ? r : V.smartMixStub(M.song);
         const rp = smartReport(res.report);
-        U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, stub: !!res.stub, n: goodOps(res.ops).length };
+        U.mix.busy = 0; U.mix.smart = { report: rp.rows, master: rp.master, notes: rp.notes, stub: !!res.stub, n: goodOps(res.ops).length };
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
@@ -323,13 +354,26 @@ function smartPanel(x, y, w, h) {
   const r = K.panel(x, y, w, h, 'SMART MIX · ' + S.n + ' CHANGE' + (S.n === 1 ? '' : 'S') + (S.stub ? ' · LEVELS ONLY' : ms ? ' · ' + f1(ms.before) + ' > ' + f1(ms.after) + ' LUFS' + (ms.limited ? ' · LIMITED' : '') : ''), { col: 'plusDk', icon: 'smartmix' });
   K.button('mx.smundo', r.x + r.w - 150, r.y - 18, 70, 14, { cmd: 'mix.smartUndo', label: 'UNDO', icon: null, font: 'small' });
   K.button('mx.smclose', r.x + r.w - 76, r.y - 18, 74, 14, { cmd: 'mix.smartClose', label: 'CLOSE', icon: null, font: 'small' });
-  const rows = S.report, per = Math.ceil(rows.length / 2), cw = (r.w - 10) / 2, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
-  const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'DR'], cols = [0, 0.32, 0.54, 0.76, 0.9];
-  [0, 1].forEach(side => heads.forEach((hd, j) => K.label('mx.smh' + side + j, r.x + side * (cw + 10) + cols[j] * cw, r.y + 5, cw * ((cols[j + 1] || 1) - cols[j]) - 4, hd, 'g4', 'small')));
+  // (one column when the rows fit in it, so each has room for its changes; two when not)
+  const rows = S.report, two = rows.length * 11 > r.h - 12, per = two ? Math.ceil(rows.length / 2) : rows.length, cw = two ? (r.w - 10) / 2 : r.w, rh = Math.min(13, Math.floor((r.h - 12) / Math.max(1, per)));
+  const heads = ['TRACK', 'ROLE', 'LEVEL', 'LUFS', 'EQ AND INSERTS'], cols = [0, 0.17, 0.27, 0.39, 0.53];
+  (two ? [0, 1] : [0]).forEach(side => heads.forEach((hd, j) => K.label('mx.smh' + side + j, r.x + side * (cw + 10) + cols[j] * cw, r.y + 5, cw * ((cols[j + 1] || 1) - cols[j]) - 4, hd, 'g4', 'small')));
   rows.forEach((q, i) => {
-    const side = i < per ? 0 : 1, yy = r.y + 12 + (i % per) * rh + rh / 2, bx = r.x + side * (cw + 10), t = M.song.tracks[q.t] || {};
-    const cells = [t.name || '?', q.role || '', q.before === q.after ? String(q.after) : q.before + ' > ' + q.after, q.lufs == null ? '—' : String(Math.round(q.lufs * 10) / 10), q.dr == null ? '—' : String(Math.round(q.dr))];
+    const side = i < per ? 0 : 1, yy = r.y + 12 + (i % per) * rh + rh / 2, bx = r.x + side * (cw + 10), t = M.song.tracks[q.t] || {}, line = V.smartLine(q);
+    const cells = [t.name || '?', q.role || '', q.before === q.after ? String(q.after) : q.before + ' > ' + q.after, q.lufs == null ? '—' : String(Math.round(q.lufs * 10) / 10)];
     cells.forEach((v, j) => K.elide('mx.sm' + i + '.' + j, bx + cols[j] * cw, yy, cw * ((cols[j + 1] || 1) - cols[j]) - 4, v, j === 2 && q.before !== q.after ? 'ink' : 'g3', 'small'));
+    // each change of its EQ and inserts, its reason in its tooltip
+    const items = V.smartItems(q), x1 = bx + cw - 2;
+    let x = bx + cols[4] * cw;
+    if (!items.length) K.label('mx.sm' + i + '.4', x, yy, 20, '—', 'g3', 'small');
+    items.forEach((it, k) => {
+      const w = Math.ceil(G.tw(it.text, 'small')) + 8, last = x + w > x1;
+      if (last && k < items.length) { K.label('mx.smm' + i, x, yy, x1 - x, '+' + (items.length - k), 'g3', 'small'); K.region(x, yy - rh / 2, x1 - x, rh, { id: 'mx.smm' + i + '.r', tip: items.slice(k).map(z => z.text).join(', ').slice(0, 78) }); x = 1e9; }
+      if (x > x1) return;
+      K.label('mx.smi' + i + '.' + k, x, yy, w - 4, it.text, 'ink', 'small');
+      K.region(x, yy - rh / 2, w - 2, rh, { id: 'mx.smi' + i + '.' + k + '.r', tip: it.tip });
+      x += w;
+    });
   });
 }
 

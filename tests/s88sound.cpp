@@ -174,7 +174,7 @@ struct Rig {
     }
     void song(const std::string& patch, int mode = 0, const std::string& lyric = "", const std::string& extra = "", const std::string& kit = "") {
         std::string s = "{\"v\":2,\"name\":\"T\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"tracks\":[{\"name\":\"A\",\"mode\":" + std::to_string(mode) +
-                        ",\"patch\":" + patch + (kit.empty() ? "" : ",\"kit\":" + kit) + ",\"lyric\":\"" + lyric + "\",\"level\":100" + extra + "}],\"master\":80}";
+                        ",\"patch\":" + patch + (kit.empty() ? "" : ",\"kit\":" + kit) + ",\"lyric\":\"" + lyric + "\",\"level\":100" + extra + "}],\"master\":80,\"machine\":{\"dac\":\"CLEAN\"}}"; // (the voice measured, not the converter: s88dac)
         if (!studio.setSong(s)) std::printf("bad song json: %s\n", s.c_str());
         Engine& e = studio.engine();
         e.allOff();
@@ -550,7 +550,7 @@ int main() {
         st.setSong(s2);
         const double four = run(10);
         std::printf("     CPU: the demo %.2f%% of a core; with a 4-singer choir %.2f%%\n", demo * 100, four * 100);
-        // (16%: the budget includes the MXA-88 since round 5, its arbiter and master section about half a percent)
+        // (16%: the budget includes the MXA-88 since round 5, its trim and master section about half a percent)
         // (16.5% with song v3 and rev B together: measured 16.05-16.3%; the voices (renderVoice) are two thirds of it)
         // (13.5% since the SIMD voice engine, ISD-88 rev B phase 2: measured 11.3-11.4%, bit for bit the same sound)
         check(four < 0.135 * S88_CPU_SCALE, "the demo with a 4-singer choir runs under 13.5% of a core");

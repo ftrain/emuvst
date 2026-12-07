@@ -135,6 +135,14 @@ const Row ROWS[] = {
     { "EQ MID FREQ", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 2, 0, 0, false, "" },
     { "EQ HIGH", "TRACK/MIX", DS_TRACK, DC_LIN, 0, 127, F_T_EQ, 3, 0, 0, false, "" },
 };
+// the music driver (section 24), after the inserts (the numbering before holds)
+const Row DRIVER_ROWS[] = {
+    { "DRIVER SPEED", "DRIVER", DS_VOICE, DC_LOG, 10, 1000, F_DRV_SPEED, 0, 0, 0, false, "DRIVER" },
+    { "VIB DEPTH", "DRIVER", DS_VOICE, DC_LIN, 0, 1200, F_DRV_VIB_DEPTH, 0, 0, 0, false, "DRIVER" },
+    { "VIB SPEED", "DRIVER", DS_VOICE, DC_LIN, 1, 64, F_DRV_VIB_SPEED, 0, 0, 0, false, "DRIVER" },
+    { "VIB DELAY", "DRIVER", DS_VOICE, DC_LIN, 0, 255, F_DRV_VIB_DELAY, 0, 0, 0, false, "DRIVER" },
+    { "PORTAMENTO", "DRIVER", DS_VOICE, DC_LIN, 0, 400, F_DRV_PORTA, 0, 0, 0, false, "DRIVER" },
+};
 
 std::vector<DestDef> build() {
     std::vector<DestDef> d;
@@ -157,6 +165,9 @@ std::vector<DestDef> build() {
         for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INS, 0, q, 0, false, "INSERT" }, g + " P" + std::to_string(q + 1), "INSERTS", i, 0);
         put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_INSMIX, 0, 0, 0, false, "INSERT" }, g + " MIX", "INSERTS", i, 0);
     }
+    // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
+    for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
+    for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
     return d;
 }
 } // namespace
@@ -170,6 +181,11 @@ int destIndex(const std::string& id) {
     const auto& d = dests();
     for (size_t i = 0; i < d.size(); ++i) if (d[i].id == id) return int(i);
     return -1;
+}
+
+int padMuteDest(int pad) {
+    static const int first = destIndex("PAD 1 MUTE");
+    return first + std::clamp(pad, 0, 7);
 }
 
 int destOfLegacy(int legacy) {
@@ -249,6 +265,11 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
     case F_SP_SIZE: return &p.speech.size;
     case F_SP_VIB: return &p.speech.vib;
     case F_SP_GLIDE: return &p.speech.glide;
+    case F_DRV_SPEED: return &p.drv.speed;
+    case F_DRV_VIB_DEPTH: return &p.drv.vibDepth;
+    case F_DRV_VIB_SPEED: return &p.drv.vibSpeed;
+    case F_DRV_VIB_DELAY: return &p.drv.vibDelay;
+    case F_DRV_PORTA: return &p.drv.porta;
     default: break;
     }
     if (d.field >= F_SG_LEN && d.field <= F_SG_WHARM) { // the singer's: the first VOICE operator
@@ -259,7 +280,7 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
         case F_SG_LEN: return &v->len;
         case F_SG_RD: return &v->rd;
         case F_SG_EFFORT: return &v->effort;
-        case F_SG_RING: return &v->ring;
+        case F_SG_RING: return &v->singRing;
         case F_SG_OPEN: return &v->open;
         case F_SG_TONGUE: return &v->tongue;
         case F_SG_NASAL: return &v->nasal;
@@ -348,7 +369,7 @@ void resolveDests(Track& tr) {
     auto slotOf = [&](int d) -> int {
         if (d <= 0 || size_t(d) >= dests().size()) return -1;
         const DestDef& D = dests()[size_t(d)];
-        if (D.legacy) return -1;
+        if (D.legacy || D.field == F_T_PADMUTE) return -1; // (a pad's mute: the sequencer reads its lane, Sequencer.cpp)
         if (D.scope == DS_TRACK) { tr.genT = true; return -1; }
         for (int j = 0; j < tr.nGenV; ++j) if (tr.genV[j] == d) return j;
         if (tr.nGenV >= Track::maxGen) return -1;

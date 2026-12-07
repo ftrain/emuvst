@@ -163,6 +163,23 @@ int main() {
         check(numParams == 129 && std::string(pi.name) == "T3 EQ MID FREQ" && pi.max == 127, "the host parameters: 97, then 8 tracks x EQ LOW, MID, MID FREQ, HIGH (129)");
     }
 
+    // ---------------------------------------------------------------- the LOW CUT (17.3): a 12 dB/octave high-pass
+    {
+        EqSettings e;
+        e.cut = 64; // 100 Hz
+        StripEq q;
+        q.prepare(SR);
+        std::vector<float> L(8192, 0.f), R(8192, 0.f);
+        L[0] = R[0] = 1;
+        q.process(e, L.data(), R.data(), 8192);
+        const double at100 = 20 * std::log10(magAt(L, 100)), at25 = 20 * std::log10(magAt(L, 25)), at1k = 20 * std::log10(magAt(L, 1000));
+        std::printf("     LOW CUT at 100 Hz: %.2f dB at 100 Hz, %.1f at 25 Hz, %.2f at 1 kHz\n", at100, at25, at1k);
+        check(std::fabs(at100 + 3.01) < 0.1 && at25 < -23 && std::fabs(at1k) < 0.05, "LOW CUT: -3 dB at its frequency, 12 dB an octave under it, flat above");
+        check(std::fabs(10 * std::log10(eq::stripPower(e, 100)) - at100) < 0.05 && std::fabs(10 * std::log10(eq::stripPower(e, 25)) - at25) < 0.1, "the strip's analytic power (SMART MIX's) is what it does");
+        EqSettings off;
+        check(off.flat() && eq::cutHz(0) == 0, "LOW CUT 0 is off: a strip without it is still bypassed");
+    }
+
     std::printf("%s\n", failures ? "STELLATE 88 EQ TEST FAILED" : "STELLATE 88 EQ TEST PASSED");
     return failures ? 1 : 0;
 }

@@ -636,7 +636,7 @@ module.exports = (H, assert) => {
     for (let t = 0; t < n; ++t) assert(H.hit('pf.CUTOFF.' + t) && H.hit('pf.mute' + t) && H.hit('pf.pat' + t), 'row ' + t + ': its header and bars');
     assert(H.hit('song.grid') && H.hit('song.scenes'), 'the patterns go by beside them'); assert(H.hit('song.scmenu') && H.hit('song.scadd') && !H.hit('pf.scene0'), 'the scenes: from the SCENES row, no tiles');
     C.exec('perform.set', { v: 2 }); H.frames(1); assert(H.hit('pf.EQHI.0') && !H.hit('pf.CUTOFF.0'), 'the EQ set'); C.exec('perform.set', { v: 3 }); H.frames(1);
-    assert(H.hit('pf.slideR'), 'ALL slides'); C.exec('perform.slide', { by: 1 }); H.frames(1); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); C.exec('perform.set', { v: 0 });
+    assert(H.hit('pf.sb.thumb') && H.hit('pf.sb.rt'), 'ALL slides, by the scroll bar under the rows'); H.clickId('pf.sb.rt'); assert(!H.hit('pf.LEVEL.0') && H.hit('pf.PAN.0'), 'slid one along'); assert(!H.hit('pf.sb'), 'one bar'); C.exec('perform.slide', { by: -1 }); C.exec('perform.set', { v: 0 });
     C.exec('perform.expand', { t: 1 }); H.frames(1);
     for (const k of V.PERF.map(P => P.k)) assert(H.hit('pfx.' + k + '.1'), 'opened: ' + k);
     assert(H.hit('pf.eq1'), 'and the EQ switch'); C.exec('perform.expand', { t: 1 }); H.frames(1); assert(!H.hit('pfx.LEVEL.1'), 'closed');
@@ -750,7 +750,7 @@ module.exports = (H, assert) => {
     C.exec('lane.automate', { dst: 'EQ LOW', t }); assert.strictEqual(U.page, 'notes'); assert.strictEqual(pat().lanes[n0].dst, 'EQ LOW', 'a lane for EQ LOW'); assert.strictEqual(U.roll.lane, n0); V.undo();
     // the lane picker: a group, then a parameter
     U.roll.lane = -1; H.page('notes'); H.clickId('lane.add'); assert(K.menu, 'groups'); const g = K.hits.filter(h => h.menuItem != null);
-    assert(g.length >= (M.DEST_GROUPS || []).length, 'every group: ' + g.length);
+    assert(g.length >= (M.DEST_GROUPS || []).filter(x => C.ctx().drum || x !== 'PADS').length, 'every group: ' + g.length); // (PADS: a drum track's)
     H.click(...H.center(g[M.DEST_GROUPS.indexOf('FILTER')])); H.frames(1); assert(K.menu && K.menu.id === 'lane.dsts', 'then its parameters');
     const it = K.hits.filter(h => h.menuItem != null)[0]; H.click(...H.center(it)); assert.strictEqual(pat().lanes[n0].dst, M.destsIn('FILTER')[0].id, 'the id written to lane.dst'); V.undo();
     // an insert's parameter named by the insert
@@ -781,6 +781,28 @@ module.exports = (H, assert) => {
     await C.exec('mix.smart'); H.frames(1); assert(U.mix.smart && !H.hit('mx.itype'), 'the report over INSERTS');
     const sl = H.hit('mx.ins2.0'); assert(sl, 'a slot of a strip'); H.wait(500); H.click(...H.center(sl)); H.frames(1);
     assert(!U.mix.smart, 'a click outside closes it'); assert.strictEqual(U.track, 2, 'and the click went on to the slot'); V.undo();
+  };
+  // SMART MIX's EQ and inserts (17.3): their ops in the same one step, each change in the report with its reason (a
+  // tooltip on HI-RES, a line on LO-RES's MASTER), one UNDO takes back the levels, the EQ and the inserts together
+  T['SMART MIX: the EQ and the inserts in its report, one undo for all'] = async () => {
+    H.page('mix'); const before = JSON.stringify(M.song.tracks.map(t => [t.level, t.eq || null, t.inserts || null]));
+    const eq = Object.assign({}, V.EQ_DEF, { cut: 40, low: 54 });
+    H.replyOverride = (cmd) => cmd === 'smartMix' ? { ops: [{ op: 'set', path: ['tracks', 1, 'level'], value: 61 }, { op: 'set', path: ['tracks', 1, 'eq'], value: eq },
+      { op: 'set', path: ['tracks', 1, 'inserts'], value: [{ type: 'COMPRESSOR', p: [45, 46, 50, 60], steps: 0xFFFF, mix: 100, on: 1, mode: 0 }] }],
+      report: { tracks: [{ t: 1, name: 'B', role: 'BASS', levelBefore: 70, levelAfter: 61, loudness: -18, loudnessAfter: -19.1, dr: 11,
+        eq: [{ what: 'LOW CUT', from: 'OFF', to: '46 HZ', why: 'under its lowest note, C2' }, { what: 'LOW', from: '0 DB', to: '-3.0 DB AT 60 HZ', why: 'leaves the bottom under 60 Hz to DRUMS' }],
+        inserts: [{ slot: 0, type: 'COMPRESSOR', what: 'added', to: [45, 46, 50, 60], why: 'uneven, its level swings 11 dB' }] }], master: {} } } : undefined;
+    await C.exec('mix.smart'); H.replyOverride = null; H.frames(1);
+    assert.strictEqual(M.song.tracks[1].eq.cut, 40); assert.strictEqual(V.inserts(M.song.tracks[1])[0].type, 'COMPRESSOR');
+    assert(H.texts.some(x => x.s === 'CUT 46 HZ') && H.texts.some(x => x.s === '+COMP'), 'the EQ and the insert, as changes');
+    const tip = (K.hits.find(h => h.id === 'mx.smi0.0.r') || {}).tip || '';
+    assert(/under its lowest note, C2/.test(tip), 'the reason in its tooltip: ' + tip);
+    assert(V.smartLine(U.mix.smart.report[0]) === 'CUT 46 HZ · LOW -3.0 @ 60 HZ · +COMP', V.smartLine(U.mix.smart.report[0]));
+    // HI-RES's strip shows the LOW CUT
+    H.clickId('mx.smundo'); assert(!U.mix.smart); H.frames(1); assert(H.hit('mx.cut1'), 'the LOW CUT bar on the strip');
+    assert.strictEqual(JSON.stringify(M.song.tracks.map(t => [t.level, t.eq || null, t.inserts || null])), before, 'one undo: the levels, the EQ and the inserts');
+    // the LOW CUT command: on a strip, and undone
+    const c0 = (M.song.tracks[2].eq || {}).cut || 0; C.exec('track.eqCut', { t: 2, value: 64 }); assert.strictEqual(M.song.tracks[2].eq.cut, 64); V.undo(); assert.strictEqual((M.song.tracks[2].eq || {}).cut || 0, c0);
   };
   T['inserts: remove (trash, Delete, right-click), drag to another strip to move (alt: copy), a full strip refuses; lanes and routes follow'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 2; V.selectTrack(a); H.page('mix');
@@ -848,6 +870,74 @@ module.exports = (H, assert) => {
       H.up(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert.strictEqual(r[r.length - 1][2], M.song.tracks[t].level, 'HOLD: back to where it was on release'); assert.strictEqual(JSON.stringify(M.song), song0, 'the song unchanged');
       H.clickId('pf.mlatch');
     } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
+  };
+
+  // ------------------------------------------------------------------ the words (spec 21.x)
+  T['words: the lyric on the notes; the WORDS lane (syllables, sounds, a consonant dragged), the song\'s own pronunciation, retyping, LYRIC, a SUB variant\'s words, a choir part; undo'] = async () => {
+    const W = V.W, t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(M.song);
+    assert(t >= 0, 'RIVER has its SINGER');
+    const tr = () => M.song.tracks[t], pat = () => V.pattern();
+    // an older song's lyric is on its notes now, a word an onset, in the order the song plays them
+    assert.strictEqual(tr().lyric, '', 'the lyric went onto the notes');
+    const sing = tr().patterns[0];
+    assert.deepStrictEqual(W.onsets(sing).slice(0, 4).map(g => sing.notes[g[0]].w), ['listen', 'to', 'the', 'rhythm'], 'listen to the rhythm');
+    V.selectTrack(t); C.exec('pattern.launch', { i: 0 }); H.page('notes');
+    H.clickId('lane.t-2'); assert.strictEqual(U.roll.lane, -2, 'the WORDS tab');
+    // the engine's answer: the dictionary's sounds, a syllable a note
+    const info = () => W.notes(t, tr().cur);
+    assert(await H.until(() => { H.frames(1); return info().some(x => x.src === 'D'); }), 'the engine says what each note sings');
+    const g0 = W.onsets(pat())[0][0];
+    assert.strictEqual(info()[g0].word, 'listen'); assert.strictEqual(info()[g0].wph, 'L IH1 S AH0 N', 'listen, from the dictionary');
+    H.frames(1); assert(H.hit('wl.syl' + g0) && H.hit('wl.lead' + g0), 'its syllable and the handle of its consonants');
+    // a consonant's edge dragged: earlier, as one step; a double click: back
+    const hl = H.hit('wl.lead' + g0), [hx, hy] = H.center(hl);
+    H.drag(hx, hy, hx - 30, hy); assert(pat().notes[g0].cl > (info()[g0].onset || 0), 'the L comes earlier: ' + pat().notes[g0].cl);
+    V.undo(); assert.strictEqual(pat().notes[g0].cl, undefined, 'undo: as it comes');
+    // a syllable picked: its word, its sounds, where from; the song's own way to say a word, and back
+    H.clickId('wl.syl' + g0); assert.strictEqual(U.words.pick, g0, 'picked'); H.frames(1);
+    assert(H.texts.some(x => /FROM THE DICTIONARY/.test(x.s)), 'it says where its sounds came from');
+    C.exec('words.pron', { word: 'listen', value: 'L IY1 S AH0 N' }); assert.strictEqual(M.song.pron.listen, 'L IY1 S AH0 N', "the song's own");
+    assert(await H.until(() => info()[g0].src === 'S'), 'and the note sings it: ' + info()[g0].ph);
+    assert.strictEqual(info()[g0].ph, 'L IY1 S AH0 N', 'the whole word on its note');
+    C.exec('words.unpron', { word: 'listen' }); assert.strictEqual(M.song.pron, undefined, 'back to the dictionary');
+    // an unknown word: guessed from its letters, marked
+    C.exec('note.word', { i: g0, value: 'glorbix' });
+    assert(await H.until(() => info()[g0].unknown === true), 'a word the dictionary lacks is marked');
+    assert.strictEqual(info()[g0].src, 'R');
+    // retyped as sounds in slashes
+    C.exec('note.word', { i: g0, value: '/HH AY1/' }); assert.strictEqual(pat().notes[g0].ph, 'HH AY1'); assert.strictEqual(pat().notes[g0].w, undefined);
+    assert(await H.until(() => info()[g0].ph === 'HH AY1' && info()[g0].src === 'N'), 'its own sounds');
+    // LYRIC on the notes picked: typed, it shows how they fall (an unknown word marked), cmd-Return writes them as one step
+    const groups = W.onsets(pat()).slice(0, 5), idxs = groups.flat();
+    C.exec('sel.set', { idxs }); C.exec('words.open'); assert(K.dialog && /LYRIC/.test(K.dialog.title), 'the pop-up');
+    assert(K.edit && K.edit.value.length > 0, 'it opens on the words the notes have: ' + (K.edit && K.edit.value));
+    H.key('a', { metaKey: true }); H.type('hal-le-lu-jah glorb'); // (Cmd+A, then typing: the typing takes the place of all of it)
+    assert.strictEqual(K.edit.value, 'hal-le-lu-jah glorb', 'Cmd+A then typing replaces the text');
+    assert(await H.until(() => { H.frames(1); return /5 OF 5 NOTES/.test(K.dialog.title); }), 'five syllables on five notes: ' + K.dialog.title);
+    await H.tick(4); H.frames(1); assert(H.texts.some(x => /^glorb/.test(x.s) && /\?$/.test(x.s)) || H.texts.some(x => /GUESSED/.test(x.s)), 'glorb is marked: ' + H.texts.map(x => x.s).filter(s => /hal|glorb|GUESS|lu/i.test(s)).join(' '));
+    const steps0 = Doc.history ? Doc.history.length : 0; void steps0;
+    H.key('Enter'); assert(K.edit && /\n$/.test(K.edit.value), 'Return in the text area: a new line'); H.key('Backspace');
+    H.key('Enter', { metaKey: true }); assert(await H.until(() => pat().notes[groups[0][0]].w === 'hal-'), 'written (cmd-Return: WRITE)');
+    assert.deepStrictEqual(groups.map(g => pat().notes[g[0]].w), ['hal-', 'le-', 'lu-', 'jah', 'glorb'], 'one a note');
+    assert(await H.until(() => info()[groups[0][0]].word === 'hallelujah'), 'one word over four notes');
+    V.undo(); assert.strictEqual(pat().notes[groups[0][0]].w, undefined, 'one undo takes the lyric away (the sounds typed before are back)');
+    // a SUB of the whole line, its variant duplicated and retyped: the words change, the notes do not
+    C.exec('sub.add', { s: 0, len: pat().len, lo: 0, hi: 127 }); C.exec('sub.dupVar', { k: 0 });
+    const notesOf = () => json(pat().notes.map(n => [n.s, n.n, n.l]));
+    const before = notesOf(), shown = () => pat().subs[0].sel;
+    assert.strictEqual(shown(), 1, 'variant B shown');
+    C.exec('note.word', { i: g0, value: 'verse' }); assert.strictEqual(notesOf(), before, 'the same notes');
+    C.exec('sub.show', { k: 0, v: 0 }); assert.notStrictEqual(W.text(pat().notes[W.onsets(pat())[0][0]]), 'verse', 'A keeps its words');
+    C.exec('sub.show', { k: 0, v: 1 }); assert.strictEqual(pat().notes[W.onsets(pat())[0][0]].w, 'verse', 'B has its own');
+    // a choir part: the CHOIR sings the SINGER's words by time
+    const ch = M.song.tracks.findIndex(x => x.name === 'CHOIR'); V.selectTrack(ch); C.exec('track.wordsFrom', { value: t });
+    assert.strictEqual(M.song.tracks[ch].wordsFrom, t);
+    assert(await H.until(() => { const r = W.notes(ch, M.song.tracks[ch].cur); return r.length && r.every(x => x.from === t); }), 'its notes take the SINGER\'s syllables');
+    U.roll.lane = -2; H.page('notes'); H.frames(2); assert.strictEqual(H.hit('wl.from').get(), t + 1, 'NOTES says so (SAME WORDS AS)');
+    // back to the start, step by step
+    while (json(M.song) !== start && V.canUndo()) V.undo();
+    assert.strictEqual(json(M.song), start, 'undo all the way');
+    U.roll.lane = -1; U.words.pick = -1; V.selectTrack(0); H.page('notes');
   };
   return T;
 };

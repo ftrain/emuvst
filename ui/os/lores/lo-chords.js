@@ -26,7 +26,9 @@ function sequence(r, p) {
   rows.push({ row: [B('prog.new', {}, 'NEW', 'newdoc'), B('lo.sheet', { kind: 'progLibrary' }, 'LIBRARY', 'star'), B('prog.dup', { p: pi }, 'COPY', 'dup'), B('prog.remove', { p: pi }, '', 'trash', { w: 30 })] });
   LO.form('lo.ch.s', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
-LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: H.LIBRARY.map((l, lib) => ({ label: l.name, hint: '', icon: 'star', cmd: 'prog.library', args: { lib } })) });
+// (the library as HI-RES's: the song's genres first, a caption each, then the general one)
+LO.SHEETS.progLibrary = () => ({ title: 'A NEW SEQUENCE FROM', items: V.chordLib(M.song).map((l, lib) => l.head ? { head: l.head } : { label: l.name, hint: l.text, icon: 'star', cmd: 'prog.library', args: { lib } }) });
+LO.FEATURES.chords = Object.assign(LO.FEATURES.chords || {}, { "the library, the song's genres first": 'chords' }); // (LIBRARY's sheet: V.chordLib, as HI-RES's)
 LO.SHEETS.progScenes = sh => { const s = M.song, pr = s.progs[sh.p]; return { title: 'SCENES THAT PLAY ' + ((pr || {}).name || ''), items: s.scenes.map((sc, k) => ({ label: sc.name, hint: (V.progOfScene(s, sc) || {}).name || '', on: V.progOfScene(s, sc) === pr, cmd: 'scene.prog', args: { k, p: sh.p } })) }; };
 
 // the picks of the chord opened: each command takes {p, i, value}

@@ -65,6 +65,25 @@ function boot(opts = {}) {
   // ---------------------------------------------------------------- the fake plugin
   const saved = { songs: new Map(), presets: {} };
   const meta = JSON.parse(fs.readFileSync(R + 'samples.json'));
+  // the words (spec 21.x) come from the real engine, as WebAssembly: the dictionary, the rules, the syllables, on the
+  // song the screen has (sent when it has changed). Until it has started, the screen's own sketch stands in
+  let eng = null, engSent = null;
+  const engReady = (async () => {
+    try {
+      const S88Engine = require(R + 's88engine.js');
+      const m = await S88Engine({ wasmBinary: fs.readFileSync(R + 's88engine.wasm'), print() {}, printErr() {} });
+      m._s88_init(48000, 128); eng = m;
+    } catch (e) { errors.push('the engine for the words: ' + (e && e.message || e)); }
+  })();
+  const engCall = (cmd, args) => {
+    const m = eng, str = x => { const n = m.lengthBytesUTF8(x) + 1, q = m._malloc(n); m.stringToUTF8(x, q, n); return q; };
+    const a = str(cmd), b = str(JSON.stringify(args)); try { return JSON.parse(m.UTF8ToString(m._s88_call(a, b))); } finally { m._free(a); m._free(b); }
+  };
+  const engWords = (cmd, args) => {
+    if (!eng || !H.M || !H.M.song) return null;
+    const text = JSON.stringify(H.M.song); if (text !== engSent) { engCall('setSong', [text]); engSent = text; }
+    return engCall(cmd, args);
+  };
   const reply = (cmd, args) => {
     calls.push([cmd, ...args]);
     // (a long walk sends the song tens of thousands of times: only the last few songs sent are kept whole, or the heap
@@ -95,6 +114,7 @@ function boot(opts = {}) {
       case 'bake': return [{ s: 0, n: 0, l: 1, v: 120 }, { s: 3, n: 0, l: 1, v: 120 }, { s: 6, n: 0, l: 1, v: 120 }];
       case 'chop': return [0, 1000, 2000];
       case 'grabTape': return -1;
+      case 'words': case 'lyricSplit': case 'pron': return engWords(cmd, args);
       default: return true;
     }
   };
@@ -117,7 +137,7 @@ function boot(opts = {}) {
   const status = () => JSON.stringify(Object.assign({ meters: Array(9).fill(0.3), activity: Array.from({ length: 8 }, () => Array(8).fill(step % 2 ? 0.5 : 0)), pool: Array(8).fill(12),
     transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: !!T.rec, mode: T.mode || 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), playPass: Array(8).fill(T.playing ? Math.floor(step / 16) : 0), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
     tablePos: Array.from({ length: 8 }, (_, t) => [(step * 3) % 128, (step * 5 + 40) % 128, (step * 7 + 90) % 128]),
-    mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]), gr: Array.from({ length: 8 }, (_, t) => t === 1 ? 2.5 : 0), duck: Array.from({ length: 8 }, (_, t) => t === 1 ? 'SUB' : t === 2 ? 'PRESENCE' : null),
+    mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]),
       role: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'DRUMS', 'LEAD', 'VOICE', 'KEYS'], comp: Array(8).fill(0.4), lufsM: -10.2, lufsS: -11.4, lufsI: -12.1, truePeak: -1.2, limiter: 0.8, glue: [0.5, 1.2, 0.3], tape: -20, latency: 63 },
     speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 }, H.statusPatch || {}));
   // ---------------------------------------------------------------- load the screen as index.html does
@@ -157,7 +177,7 @@ function boot(opts = {}) {
   H.key = (key, o = {}) => { const e = Object.assign({ key, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false }, o); winH.keydown && winH.keydown(e); winH.keyup && winH.keyup(e); H.frames(1); };
   H.type = s => { for (const ch of s) H.key(ch); };
   H.page = key => { if (key === 'arrange') H.V.U.arrange.view = 0; H.V.go(key); H.frames(2); }; // ('perform': ARRANGE's PERFORM view)
-  H.ready = (async () => { await H.M.ready; await H.V.ready; await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
+  H.ready = (async () => { await engReady; await H.M.ready; await H.V.ready; await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
   return H;
 }
 module.exports = { boot };
