@@ -31,7 +31,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, lo-notes TYPE IT, file.rename, track.rename, prog.rename, group.rename, ... |
 | `check` | 12 | a green tick: done | track.lang, track.wordsFrom |
 | `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
-| `gear` | 12, 24 | a steel cog: settings | kit:929, dialog title (kit) |
+| `gear` | 12, 24 | a steel cog: settings | kit:936, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:432, mix.slot, drawn in v-mix, v-mod:145, ... |
 | `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize |
 | `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.another |
@@ -76,8 +76,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:932 |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:931, v-sound:482 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:482 |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:931, v-sound:486 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:486 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | v-driver:346, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:150, scene.launch |
@@ -175,6 +175,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fx:SHIMMER` | 12, 16 | a sparkle | lo-mix:134, fx.type |
 | `fx:COMPRESSOR` | 12, 16 | a spring squeezed between two plates: the compressor | lo-mix:76, lo-mix:83, v-mix TYPE |
 | `fx:TRANSIENT` | 12, 16 | the envelope of a hit on a screen, a sharp peak then falling away: the transient shaper | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:NOISE GATE` | 12, 16 | a garden gate shut between its posts, its latch: the noise gate, shut to the hiss, opened by the sound | lo-mix:134, fx.type |
 | `fx:FUZZ` | 12, 16 | a round fuzz pedal, its two knobs and its footswitch: fuzz | lo-mix:134, fx.type |
 | `fx:DOUBLER` | 12, 16 | a wave and its copy a little behind it, on a screen: doubled | lo-mix:134, fx.type |
 | `fx:REVERSE` | 12, 16 | the envelope of a hit backwards on a screen, swelling then cut off: reversed | lo-mix:134, fx.type |

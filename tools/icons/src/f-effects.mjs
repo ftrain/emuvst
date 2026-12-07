@@ -4,7 +4,7 @@
 // between them (AUTOPAN), a concert hall, a steel plate on springs, a room with a door, a fence (GATED), repeats
 // dying away (ECHO), a bat and ball (PING-PONG), three singers (ENSEMBLE), a comb (FLANGER), a swirl (PHASER), two
 // tape reels (TAPE ECHO), a sparkle (SHIMMER), a spring between two plates (COMPRESSOR), the sharp attack of a hit
-// (TRANSIENT).
+// (TRANSIENT), a garden gate shut, its latch (NOISE GATE).
 
 // a four-pointed star centred on (c, c): the pixels where (|dx| + 1/2)(|dy| + 1/2) <= k
 const star = (P, c, k, ch) => { for (let y = 0; y < P.h; ++y) for (let x = 0; x < P.w; ++x) if ((Math.abs(x + 0.5 - c) + 0.5) * (Math.abs(y + 0.5 - c) + 0.5) <= k) P.px(x, y, ch); return P; };
@@ -106,6 +106,8 @@ const FX = {
   // on a screen, the envelope of a hit: up at once, a sharp peak, falling away
   TRANSIENT: P => P.rect(2, 2, 12, 12, 'k').outline().rect(4, 5, 2, 8, 'T').rect(6, 8, 2, 5, 'T').rect(8, 10, 5, 3, 'T')
     .pxs([[4, 11], [4, 10], [4, 9], [4, 8], [4, 7], [4, 6], [4, 5], [4, 4], [5, 4], [5, 5], [5, 6], [6, 7], [6, 8], [7, 8], [7, 9], [8, 9], [9, 9], [9, 10], [10, 10], [11, 10], [12, 10]], 'A'),
+  // a garden gate between its two posts, shut, its latch: kept shut to the hiss, opened by a strong sound
+  'NOISE GATE': P => P.rect(2, 2, 2, 12, 'd').rect(12, 2, 2, 12, 'd').rect(4, 4, 8, 2, 'm').rect(4, 10, 8, 2, 'm').rect(7, 4, 2, 8, 'm').outline().rect(10, 7, 2, 2, 'y'),
 };
 const IS = {
   'TRANCE GATE': 'a level-crossing barrier: the sound let through, then stopped, in time', CHOPPER: 'a cleaver: chops the sound', FILTER: 'a funnel: lets some through', DRIVE: 'a flame: hot, driven',
@@ -113,6 +115,7 @@ const IS = {
   ROOM: 'a room with a door', GATED: 'a fence: the reverb cut short', ECHO: 'repeats, dying away', 'PING-PONG': 'a bat and its ball: left, right',
   ENSEMBLE: 'three singers: a chorus', FLANGER: 'a comb', PHASER: 'a swirl', 'TAPE ECHO': 'a reel of tape, the tape wound on it', SHIMMER: 'a sparkle',
   COMPRESSOR: 'a spring squeezed between two plates: the compressor', TRANSIENT: 'the envelope of a hit on a screen, a sharp peak then falling away: the transient shaper',
+  'NOISE GATE': 'a garden gate shut between its posts, its latch: the noise gate, shut to the hiss, opened by the sound',
 };
 // every effect again at twelve, drawn for twelve: the strips, the menus, the pickers
 const FX12 = {
@@ -180,6 +183,7 @@ const FX12 = {
   COMPRESSOR: P => P.rect(1, 1, 10, 2, 'd').rect(1, 9, 10, 2, 'd').outline().line(2, 7, 3, 4, '#').line(3, 4, 5, 7, '#').line(5, 7, 7, 4, '#').line(7, 4, 9, 7, '#'),
   TRANSIENT: P => P.rect(1, 1, 10, 10, 'k').outline().rect(3, 4, 2, 6, 'T').rect(5, 7, 5, 3, 'T')
     .pxs([[3, 9], [3, 8], [3, 7], [3, 6], [3, 5], [3, 4], [3, 3], [4, 3], [4, 4], [4, 5], [5, 6], [5, 7], [6, 7], [7, 8], [8, 8], [9, 8]], 'A'),
+  'NOISE GATE': P => P.rect(1, 1, 2, 10, 'd').rect(9, 1, 2, 10, 'd').rect(3, 3, 6, 2, 'm').rect(3, 7, 6, 2, 'm').rect(5, 3, 2, 6, 'm').outline().rect(7, 5, 2, 2, 'y'),
 };
 // at twenty-four, drawn for it: LO-RES's two dots a pixel (SAMPLE's CHOP, section 31)
 const FX24 = {
