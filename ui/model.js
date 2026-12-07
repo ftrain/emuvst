@@ -47,7 +47,8 @@ M.MEMORY = {
 
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+// MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW']; // OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves)
 M.OSC_WAVES = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]; // the OSC waves in the order a picker shows them
 M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
@@ -92,7 +93,19 @@ M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
+M.MAX_OP_MANGLES = 2; // a MANGLE operator's chain (Model.h maxOpMangles)
+// the MANGLE operators' layers of a patch (Model.cpp readLayers): a MANGLE acts on the operator to its left when that one
+// sounds (not OFF, not a MANGLE); never in A, never on a drum track. [{ op: the lifted operator, by: the MANGLE }]
+M.opLayers = (p, mode) => {
+  const ops = p && Array.isArray(p.ops) ? p.ops : [], out = [];
+  if (mode === 3) return out;
+  for (let k = 1; k < ops.length && k < 4; ++k) {
+    const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type;
+    if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k });
+  }
+  return out;
+};
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
 M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
 // the slots one note of a patch takes
@@ -271,7 +284,7 @@ M.MANGLES = [
   {"name": "THIN", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 30, "help": "% OF NOTES DROPPED"}, {"id": "keep", "label": "KEEP BEATS", "min": 0, "max": 1, "def": 1, "list": ["OFF", "ON"], "help": "NEVER DROP A NOTE ON THE BEAT"}], "help": "DROPS NOTES AT RANDOM"},
   {"name": "ROLL", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "chance", "label": "CHANCE", "min": 0, "max": 100, "def": 25, "help": "% OF NOTES ROLLED"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 3, "help": "HITS IN A STEP"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 30, "help": "EACH HIT SOFTER BY"}], "help": "TURNS NOTES INTO ROLLS"},
   {"name": "ECHO", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "time", "label": "TIME", "min": 0, "max": 8, "def": 3, "list": ["1/16", "1/8 T", "1/8", "1/8 DOT", "1/4 T", "1/4", "1/4 DOT", "1/2", "1 BAR"], "help": "BETWEEN REPEATS"}, {"id": "repeats", "label": "REPEATS", "min": 1, "max": 8, "def": 2, "help": "HOW MANY"}, {"id": "decay", "label": "DECAY", "min": 0, "max": 100, "def": 40, "help": "EACH REPEAT SOFTER BY"}, {"id": "pitch", "label": "PITCH", "min": -12, "max": 12, "def": 0, "help": "SEMITONES PER REPEAT"}], "help": "REPEATS NOTES, AS MIDI"},
-  {"name": "DEVELOP", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "word", "label": "WORD", "min": 0, "max": 12, "def": 0, "list": ["AGAIN", "UP", "SLOW", "HEAD", "FLIPPED", "BACKWARDS", "OCTAVES", "BUSIER", "SPARSER", "HALF", "PEDAL", "WALKS", "EIGHTHS"], "help": "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)"}, {"id": "every", "label": "EVERY", "min": 1, "max": 16, "def": 4, "help": "A CYCLE OF THIS MANY BARS"}, {"id": "on", "label": "ON BAR", "min": 1, "max": 16, "def": 4, "help": "THE BAR OF THE CYCLE IT HAPPENS ON"}], "help": "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES"},
+  {"name": "DEVELOP", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "word", "label": "WORD", "min": 0, "max": 31, "def": 0, "list": ["AGAIN", "UP", "SLOW", "HEAD", "FLIPPED", "BACKWARDS", "OCTAVES", "BUSIER", "SPARSER", "HALF", "PEDAL", "WALKS", "EIGHTHS", "GROWS", "LANDS", "CARRIES", "ANSWER", "SHORTER", "LATER", "LONGER", "DOUBLED", "PICKUP", "NO PICK", "PADS", "RINGS", "CHUGS", "PICKS", "HATS", "RIDE", "FILL", "STOPS", "OUT"], "help": "WHAT HAPPENS TO THE BAR (THE STELLATE BAND'S WORDS)"}, {"id": "every", "label": "EVERY", "min": 1, "max": 16, "def": 4, "help": "A CYCLE OF THIS MANY BARS"}, {"id": "on", "label": "ON BAR", "min": 1, "max": 16, "def": 4, "help": "THE BAR OF THE CYCLE IT HAPPENS ON"}], "help": "DEVELOPS THE BAR THE WAY THE STELLATE BAND DOES"},
   {"name": "JOIN", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "gap", "label": "GAP", "min": 0, "max": 8, "def": 1, "help": "JOIN NOTES AT MOST THIS MANY STEPS APART (0: TOUCHING)"}, {"id": "pitch", "label": "PITCH", "min": 0, "max": 2, "def": 0, "list": ["SAME", "NEAR", "ANY"], "help": "WHICH NOTES JOIN: THE SAME PITCH, WITHIN A TONE, OR ANY"}, {"id": "vel", "label": "VELOCITY", "min": 0, "max": 1, "def": 0, "list": ["FIRST", "LOUDEST"], "help": "THE JOINED NOTE'S VELOCITY"}], "help": "TIES REPEATED OR NEIGHBOURING NOTES INTO LONGER ONES"},
   {"name": "SPLIT", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "how", "label": "HOW", "min": 0, "max": 1, "def": 0, "list": ["COUNT", "GRID"], "help": "INTO A COUNT OF PIECES, OR AT EVERY STEP"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 2, "help": "PIECES PER NOTE"}, {"id": "shape", "label": "VELOCITY", "min": 0, "max": 3, "def": 0, "list": ["FLAT", "FALLING", "RISING", "ACCENT FIRST"], "help": "THE PIECES' VELOCITIES"}, {"id": "gate", "label": "GATE", "min": 10, "max": 100, "def": 80, "help": "EACH PIECE'S LENGTH, %"}], "help": "DIVIDES EACH NOTE INTO REPEATS"}
 ];
@@ -502,7 +515,7 @@ M.loadTables = async (base = '') => {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
     const buf = await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }), pcm = wavFloats(buf);
     const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
-      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n),
+      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n), axes: Array.isArray(m.axes) ? m.axes.slice(0, 3).map(String) : null, // (axes: what grows along X, Y and Z, by hand)
         frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
     BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });

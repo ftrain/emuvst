@@ -1,7 +1,7 @@
 // SMART MIX's calibration against the engine (a tool: it renders; SMART MIX never does). docs/STELLATE88.md 17.2.
-//   node tools/smartcal_corpus.js DIR        the corpus: BAND builds, the demo songs, MORE LIKE moves, JOURNEYs and
-//                                            their sections (DIR/songs, DIR/corpus.json)
-//   build/s88smartcal DIR [ui] [--jobs N]    every song played (its first 60 s; a journey's section whole), each track's
+//   node tools/smartcal_corpus.js DIR        the corpus: BAND builds, the demo songs, MORE LIKE moves, laned builds
+//                                            (DIR/songs, DIR/corpus.json)
+//   build/s88smartcal DIR [ui] [--jobs N]    every song played (its first 60 s), each track's
 //                                            integrated loudness at its strip's output (what it plays, gated as
 //                                            BS.1770 gates) against smart::estimate's; the error by kind of sound
 //                                            (VOICE by its choir, the kits by their drum models, SAMPLE, FM, TABLE,

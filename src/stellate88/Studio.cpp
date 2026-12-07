@@ -29,9 +29,10 @@ void Studio::prepare(double sampleRate, int maxBlock) {
     publish();
 }
 
-void Studio::publish() {
+void Studio::publish(bool atBar) {
     if (!doc.isObject()) return;
     auto s = std::make_unique<Snapshot>();
+    s->atBar = atBar;
     s->song = songFromJson(doc);
     last = std::make_unique<Song>(s->song);
     s->bank = bnk;
@@ -110,6 +111,19 @@ bool Studio::setSong(Json j) {
             if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
         }
     publish();
+    return true;
+}
+
+bool Studio::replaceSong(Json j) {
+    if (!j.isObject() || !j["tracks"].isArray() || j["tracks"].size() < 1) return false;
+    const Json old = std::move(doc);
+    doc = std::move(j);
+    if (onParamFromSong)
+        for (int i = 0; i < numParams; ++i) {
+            const float v = paramFromJson(doc, i);
+            if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
+        }
+    publish(true);
     return true;
 }
 
@@ -538,10 +552,11 @@ std::string Studio::statusJson(bool withTape) const {
         o += ']';
     }
     o += "],\"drvRow\":[";
-    for (int t = 0; t < nt; ++t) { // the music driver (section 24): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
+    for (int t = 0; t < nt; ++t) { // the music driver (sections 24, 38): [arp, wave, pulse, filter rows, pad, ticks, wave, width] of the newest driven voice, or null
         if (t) o += ',';
         if (!s.drvOn[t]) { o += "null"; continue; }
-        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]); o += ']';
+        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]);
+        o += ','; num(s.drvTick[t]); o += ','; num(s.drvWave[t]); o += ','; num(s.drvPw[t]); o += ']';
     }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat

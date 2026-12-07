@@ -1,0 +1,60 @@
+# STELLATE 88.app, headless: DRIVER tied to the operators and the cube made legible (spec 38), for the record.
+# FIFTY HERTZ loads; the lead's SOUND (DRIVEN, its wave as the tables set it) and DRIVER while AUDITION holds a note;
+# the SID snare, the sweep bass; a CHORD ARP start; LO-RES's DRIVER; TABLE's GRID and CUBE on DIGITAL CUBE with a
+# path; LO-RES's GRID. Shots into the working directory (docs/drivecube/*.png when run from there).
+expect-js window.STELLATE88_UI && S88.song && S88.libraryLoaded
+load fifty-hertz.json
+wait 300
+expect-js S88.song.name === 'FIFTY HERTZ'
+js S88V.selectTrack(3); S88V.go('sound')
+js S88C.exec('sound.audition', { on: true })
+wait 700
+shot sound.png
+js S88V.go('driver')
+wait 500
+shot driver.png
+js S88C.exec('sound.audition', { on: false })
+js S88V.selectTrack(0); S88V.U.pad = 1; S88V.go('driver')
+wait 200
+shot driver-snare.png
+js S88V.selectTrack(1); S88C.exec('sound.audition', { on: true })
+wait 900
+shot driver-bass.png
+js S88C.exec('sound.audition', { on: false })
+js S88V.selectTrack(2); S88C.exec('drv.preset', { name: 'CHORD ARP' }); S88C.exec('sound.audition', { on: true })
+wait 300
+shot driver-arp.png
+js S88C.exec('sound.audition', { on: false }); S88V.undo()
+menu view.lores
+wait 100
+js S88V.selectTrack(3); S88V.U.drv.lo = 2; S88V.go('driver'); S88K.toast.t = -1e9
+js S88C.exec('sound.audition', { on: true })
+wait 1200
+shot lores-driver.png
+shot lores-driver_x4.png 4
+js S88V.U.drv.lo = 1; S88K.toast.t = -1e9
+wait 200
+shot lores-driver-wave_x4.png 4
+js S88C.exec('sound.audition', { on: false })
+menu view.lores
+wait 100
+expect-js S88G.W === 1024
+js S88V.selectTrack(3); S88V.U.op = 0; S88C.exec('op.kind', { k: 0, type: 'TABLE' })
+js S88V.go('table'); S88V.U.table.set = S88D.tableSets(S88.song).findIndex(s => s.name === 'DIGITAL CUBE'); S88C.exec('table.use')
+js S88C.exec('table.place', { x: 40, y: 80 }); S88C.exec('op.value', { k: 0, key: 'posZ', value: 50 })
+js S88C.exec('table.aim'); S88C.exec('morph.aimPoint', { x: 127, y: 127, z: 50 }); S88C.exec('morph.aimPoint', { x: 127, y: 0, z: 50 }); S88C.exec('morph.aimPoint', { x: 0, y: 40, z: 50 }); S88C.exec('table.aim')
+js S88V.U.table.view = 3; S88K.toast.t = -1e9
+wait 400
+expect-js S88V.U.page === 'table'
+shot table-grid.png
+js S88V.U.table.view = 2
+wait 300
+shot table-cube.png
+js S88V.U.table.view = 3
+menu view.lores
+wait 100
+js S88V.go('table'); S88C.exec('lo.view', { page: 'table', v: 'grid' }); S88K.toast.t = -1e9
+wait 2600
+expect-js S88G.W === 320
+shot lores-grid.png
+shot lores-grid_x4.png 4

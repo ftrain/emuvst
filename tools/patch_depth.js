@@ -139,6 +139,7 @@ D('REESE BASS', ov(40), vc(10), fe(18, 0, 500, 40, 200), acc(60), kt(25), wh('CU
 D('PD BASS', ov(40), vt(25), acc(70), wh('TABLE X', 30));
 D('PLUCK BASS', ov(45), vc(15), fe(14, 0, 300, 0, 150, 4), kt(30), acc(60), wh('CUTOFF', 25));
 D('SYNTH BASS', ov(45), vc(18), fe(22, 0, 350, 0, 150, 6), kt(25), acc(70), wh('CUTOFF', 25));
+D('RATCHET BASS', ov(40, [0, 1]), vc(15), acc(70), kt(25), wh('CUTOFF', 30)); // its MANGLE operator (C) left alone
 
 // ---- LEAD: a filter (or brightness) envelope; velocity to brightness; the wheel's vibrato (synths keep a wheel to the filter too)
 D('SAW LEAD', ov(40), vc(12), fe(28, 0, 500, 40, 300), kt(40), vib(30));
@@ -182,6 +183,7 @@ D('HALO PAD', ov(30), vc(8), lfo(1, 7, 0.1), route('LFO2', 'CUTOFF', 8), kt(35),
 D('WARM PAD', ov(30), vc(8), lfo(0, 7, 0.12), route('LFO1', 'CUTOFF', 8), kt(35), wh('CUTOFF', 25));
 D('SWEEP PAD', ov(30), vc(6), kt(35), wh('RESONANCE', 30));
 D('SPACE CHOIR PAD', ov(30), vc(8), lfo(0, 1, 0.1), route('LFO1', 'OP B TABLE X', 20), kt(35), wh('CUTOFF', 20));
+D('GLASS ARP PAD', ov(30, [0, 2, 3]), vc(8), kt(35), wh('CUTOFF', 25));
 D('FANTASIA', ov(35), vc(10), lfo(0, 0, 0.15), route('LFO1', 'VOICE PAN', 20), kt(35), wh('CUTOFF', 20));
 D('SUPERSAW', ov(30), vc(8), kt(35), wh('DETUNE', 30));
 
@@ -217,6 +219,7 @@ D('COMBO ORGAN', ov(0, 'all'), wh('PULSE WIDTH', -30), flat('vel', 'an organ spe
 // ---- PLUCK: velocity to the pick's brightness, a filter envelope as the string mellows, a finger's vibrato on the wheel
 D('KS PLUCK', ov(40), vc(15), fe(20, 0, 400, 0, 300, 5), kt(35), pan(1, 30), wh('CUTOFF', 25));
 D('SYNTH PLUCK', ov(45), vc(18), kt(35), pan(1, 35), wh('CUTOFF', 25));
+D('ECHO PLUCK', ov(40, [0, 1]), vc(15), fe(20, 0, 400, 0, 300, 5), kt(35), pan(1, 30), wh('CUTOFF', 25));
 D('FM PLUCK', ov(45), mv(80, [0, 2]), kt(35), pan(1, 30), wh('FM AMOUNT', 35));
 D('8-BIT ARP', ov(40), route('MENV', 'PULSE WIDTH', -40), p => { p.menv = { a: 0, d: 150, s: 0, r: 60 }; p.ops[0].pw = 60; }, route('VEL', 'PULSE WIDTH', -20), pan(1, 40), wh('PULSE WIDTH', -40));
 D('HARP', ov(60), vc(22), fe(12, 0, 1200, 0, 600, 3), kt(40), pan(3, 45), rel(1000), wh('CUTOFF', -30));
@@ -291,6 +294,7 @@ const singer = (n, more, top) => [ov(40), vc(n || 28, top || 114), wh('SPEECH VI
 // breath instead (a soft note breathier, a pushed one full: the breath 16 more at velocity 0 than at 100)
 D('VOX LEAD', ov(40), p => { p.ops[0].breath = Math.round(p.ops[0].breath + 20 * NOMINAL); }, route('VEL', 'OP A BREATH', -20), wh('SPEECH VIB', 50));
 D('CHOIR 1', ...singer());
+D('STRUM CHOIR', ov(40, [0, 1]), vc(28, 114), wh('SPEECH VIB', 45));
 D('CHOIR 2', ...singer());
 D('CHOIR 3', ...singer());
 D('CHOIR 4', ...singer());
