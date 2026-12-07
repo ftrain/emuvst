@@ -502,7 +502,8 @@ void Choir::period(Singer& s) {
     f0 *= s.jit;
     // (high notes are sung laxer, in head voice: the open phase longer, the fundamental stronger)
     const float head = 1 + 0.8f * clampf(float(f0 - 300) / 500, 0, 1);
-    float rd = clampf(c.rd * s.rdK * head * std::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f, 2.7f);
+    // (a growl keeps its fundamental: pressed past Rd 0.3 + 0.4 x GROWL, its H1 sinks under H2 and the note reads an octave up)
+    float rd = clampf(c.rd * s.rdK * head * std::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f + 0.4f * c.growl / 100, 2.7f);
     if (robot) rd = 0.5f;
     float amp = s.shim;
     // GROWL: every other period longer, weaker and laxer (a subharmonic, an octave down)

@@ -56,7 +56,7 @@ struct Rig {
     void song(const std::string& patch, int mode, const std::string& lyric, const std::string& notes = "[]", int len = 16, double bpm = 120) {
         const std::string s = "{\"v\":2,\"name\":\"V\",\"bpm\":" + std::to_string(bpm) + ",\"key\":0,\"scale\":\"MAJOR\",\"master\":80,\"tracks\":[{\"name\":\"V\",\"mode\":" +
                               std::to_string(mode) + ",\"level\":100,\"pan\":0,\"lyric\":\"" + lyric + "\",\"patch\":" + patch +
-                              ",\"patterns\":[{\"name\":\"A\",\"len\":" + std::to_string(len) + ",\"notes\":" + notes + "}]}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]}";
+                              ",\"patterns\":[{\"name\":\"A\",\"len\":" + std::to_string(len) + ",\"notes\":" + notes + "}]}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],\"machine\":{\"dac\":\"CLEAN\"}}"; // (the voice measured, not the converter: s88dac)
         if (!studio.setSong(s)) std::printf("bad song: %s\n", s.c_str());
         studio.command({ Command::Stop });
         studio.command({ Command::AllOff });
@@ -89,8 +89,10 @@ std::string patchOf(const std::string& op, const std::string& more = "") {
 }
 const char* ENV = "\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":120}";
 // a VOICE operator with more of the singing voice's settings (spec section 21), e.g. "\"overshoot\":80"
+// (a key in more wins: the defaults leave it out, as the JSON reader takes a key's first value)
 std::string voiceOpX(int choir, const std::string& more, int type = 1) {
-    return "{\"type\":\"VOICE\",\"level\":100,\"choir\":" + std::to_string(choir) + ",\"harmony\":0,\"voiceType\":" + std::to_string(type) + "," + ENV + (more.empty() ? "" : "," + more) + "}";
+    const auto has = [&](const char* k) { return more.find(std::string("\"") + k + "\":") != std::string::npos; };
+    return "{\"type\":\"VOICE\",\"level\":100,\"choir\":" + std::to_string(choir) + (has("harmony") ? "" : ",\"harmony\":0") + ",\"voiceType\":" + std::to_string(type) + "," + ENV + (more.empty() ? "" : "," + more) + "}";
 }
 std::string patchVib(const std::string& op, int vib, int glide = 0) {
     return "{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"glide\":" + std::to_string(glide) + ",\"speech\":{\"rate\":100,\"size\":100,\"vib\":" + std::to_string(vib) + ",\"glide\":35},\"ops\":[" + op + "]}";
@@ -420,7 +422,10 @@ int main() {
             rig.song(patchVib(voiceOpX(1, std::string("\"engine\":1,\"len\":17.5,\"vibReg\":100,\"scoop\":0,\"vsq\":") + (k ? "100" : "0") + ",\"pos\":" + std::to_string(x) + ",\"posY\":" + std::to_string(y)), 0), 0, "ah");
             const auto v = rig.hold(36, 1.4);
             const auto fm = fmeas::formants(v, size_t(0.5 * SR), 32768, 440 * std::pow(2.0, (36 - 69) / 12.0), SR, 4000);
-            f2[k] = fm.size() > 1 ? fm[1] : 0;
+            // (F2: the strongest peak over F1; a ripple in the deep valley between an EE's F1 and F2 is a peak too)
+            const auto hh = fmeas::harmonics(v, size_t(0.5 * SR), 32768, 440 * std::pow(2.0, (36 - 69) / 12.0), SR, 4000);
+            double best = -1e9;
+            for (size_t q = 1; q < fm.size(); ++q) { const size_t hi = size_t(std::lround(fm[q] / (440 * std::pow(2.0, (36 - 69) / 12.0)))) - 1; if (hi < hh.size() && hh[hi] > best) { best = hh[hi]; f2[k] = fm[q]; } }
         }
         char b[200];
         std::snprintf(b, sizeof b, "the vowel square: AH pulled to EE's corner moves F2 from %.0f to %.0f Hz", f2[0], f2[1]);
