@@ -125,7 +125,7 @@ function header(gi, x, y, w, n) {
 function route(m, k, x, y, w) {
   const A = { k }, on = m.src && dstId(m) !== 'OFF' && m.amt, id = dstId(m), gi = groupOf(m), ds = gi >= 0 ? groupDests(gi) : [];
   G.fill(x, y + 1, w, 36, on ? 'g13' : 'g12');
-  if (U.modFocus === k) G.frame(x - 1, y, w + 2, 38, 'amber', 2); // (the route a MODULATE just made)
+  if (U.modFocus === k) K.selFrame(x, y + 1, w, 36); // (the route a MODULATE just made)
   K.label('md.mn' + k, x + 3, y + 10, 14, String(k + 1), 'g5', 'small');
   const c1 = K.cols(x + 17, w - 19, ['1fr', 10, '1.3fr'], 3), c2 = K.cols(x + 17, w - 19, ['0.8fr', '1.4fr', 16], 3), y1 = y + 2, y2 = y + 20;
   K.pick('md.src' + k, c1[0][0], y1, c1[0][1], 16, Object.assign(C.bind('mod.src', A), { label: undefined, cols: 2, short: v => SRC_SHORT[v] || '' }));

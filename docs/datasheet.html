@@ -231,6 +231,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>SAMPLE</td><td>The ROM library (240 instruments, 434 samples) or your own in RAM. Loops are [loop, end)</td><td>The sample</td></tr>
         <tr><td>VOICE</td><td>A Klatt formant choir of 1 to 4 singers, singing the track's lyric a word a note</td><td>The lyric</td></tr>
         <tr><td>DRUM</td><td>Twelve analog drum circuits: 808 and 909 kicks and snares, tom, conga, rim, clap, hats, cymbal, cowbell</td><td>The circuit</td></tr>
+        <tr><td>MANGLE <span class="new">NEW</span></td><td>No sound. A chain of up to two mangles (ARP, STRUM, ECHO, ROLL, EUCLID ...) that rewrites the notes of the operator to its left. That operator leaves the algorithm and plays the mangled notes as a carrier on its own voices: a layer. Not in A; not on a drum track</td><td>Its chain</td></tr>
       </tbody>
     </table></div>
     <h3>What revision B changed</h3>
@@ -314,6 +315,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>DRUM</td><td class="m">2</td><td>An analog model: two or three oscillators, a noise source and a filter in one operator</td></tr>
         <tr><td>TABLE</td><td class="m">3</td><td>Up to eight frame reads around the point, trilinear, and the mip level</td></tr>
         <tr><td>VOICE</td><td class="m">6 a singer</td><td>A glottal source, five cascade formants, a nasal pole and zero and a fricative branch: about ten resonators</td></tr>
+        <tr><td>MANGLE</td><td class="m">0</td><td>No sound: it rewrites notes. The notes of its layer take their operator's slots, as any note does</td></tr>
         <tr><td>OFF</td><td class="m">0</td><td>Nothing</td></tr>
       </tbody>
     </table></div>
@@ -580,7 +582,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       </tbody>
     </table></div>
     <p>Deterministic: the rules read only the genre and the member. Plainchant genres (GREGORIAN, ORGANUM, CHORALE, HYMN) write real chant for the formant choir.</p>
-    <p><b>JOURNEY</b> <span class="new">NEW</span>: genres picked from the list in order, up to 8, built as one song. Each genre gets a section, each member a track, and each genre's sound for a member is a program on that member's track, so every section sends its program changes. <b>MORE LIKE</b> moves a song toward another genre by an amount from 0 to 100%, keeping its sections, chords, tunes and lyrics. BUILD, JOURNEY and MORE LIKE plan within the pool: the band reckons each section's busiest moment and thins the dearest operator first (a unison halved, a choir of four to two) until it fits.</p>
+    <p><b>NEW SONG</b> <span class="new">NEW</span>: a song in the genre at a seed, playing from the top; ANOTHER makes the next seed's. <b>MIX IN</b> pushes the song playing toward another genre by 25, 50, 75 or 100%, keeping its sections, chords, tunes and lyrics; the engine takes it at the next bar without stopping, and UNDO takes it back the same way. NEW SONG and MIX IN plan within the pool: the band reckons each section's busiest moment and thins the dearest operator first (a unison halved, a choir of four to two) until it fits.</p>
   </div>
 </section>
 

@@ -75,7 +75,7 @@ function drums(r) {
     if (hit && hit.a) G.icon('accent', c[0] + c[1] - 15, y + 3, 'ink');
     if (hit) G.fill(c[0] + 3, y + sh - 10, Math.round((c[1] - 6) * (hit.v || 100) / 127), 2, 'ink'); // (its loudness)
     K.label(id + '.n', c[0] + 4, y + 9, c[1] - 8, String(s + 1), hit ? 'ink' : 'g6', 'small');
-    if (s === now) G.frame(c[0] + 1, y + 1, c[1] - 2, sh - 2, 'rec', 2);
+    if (s === now) G.frame(c[0] + 1, y + 1, c[1] - 2, sh - 2, K.PLAYHEAD, 2);
     if ((pat.subs || []).some(u => s >= u.s && s < u.s + u.len)) G.fill(c[0] + 2, y + 2, c[1] - 4, 2, 'amber'); // (in a SUB)
     if (tool === 4) { // SUB: drag across the steps to make a SUB of them, every pad; a tap on one in a SUB chooses it
       const stepAt = (mx, my) => { for (let jj = 0; jj < 16; ++jj) { const cc = cs[jj & 7], yy = y3 + (jj >> 3) * (sh + 2); if (mx >= cc[0] - 1 && mx < cc[0] + cc[1] + 1 && my >= yy - 1 && my < yy + sh + 1) return s0 + jj; } return s; };
@@ -95,7 +95,7 @@ function drums(r) {
   for (const n of pat.notes) if (n.n >= 0 && n.n < 8) G.fill(x + n.s * sw, y4 + n.n * lh, Math.max(1, sw - 1), Math.max(1, lh - (lh > 2 ? 1 : 0)), n.n === U.pad ? 'white' : col);
   for (const u of pat.subs || []) G.frame(Math.round(x + u.s * sw), y4, Math.max(2, Math.round(u.len * sw)), oh, 'accent');
   G.frame(x + s0 * sw, y4, Math.min(16, pat.len - s0) * sw, oh, 'amber');
-  if (now >= 0) G.fill(x + now * sw, y4, Math.max(1, sw), oh, 'rec');
+  if (now >= 0) G.fill(x + now * sw, y4, Math.max(1, sw), oh, K.PLAYHEAD);
 }
 
 // ======================================================================= a pitched track: a piano roll for a finger
@@ -162,10 +162,13 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // the SUBs: amber frames, from the highest row they hold to the lowest
   (pat.subs || []).forEach((u, k) => { const is = rows.map((n, i) => n >= u.lo && n <= u.hi ? i : -1).filter(i => i >= 0); if (!is.length) return; const top = Math.max(gy, rowY(is[is.length - 1])), bot = Math.min(gy + gh, rowY(is[0]) + rh);
     if (bot > top) G.frame(Math.round(gx + (u.s - s0) * cw), Math.round(top), Math.round(u.len * cw), Math.round(bot - top), k === (U.roll.sub | 0) ? 'white' : 'amber'); });
-  if (now >= s0 && now < s0 + vs) G.fill(gx + (now - s0) * cw, gy, 2, gh, 'rec');
+  if (now >= s0 && now < s0 + vs) G.fill(gx + (now - s0) * cw, gy, 2, gh, K.PLAYHEAD);
   // the box being dragged out (SELECT, SUB)
   const dg = K.drag; if (dg && dg.h.id === 'lo.n.grid' && dg.box && dg.moved) { const bx0 = Math.min(dg.x0, dg.lx), by0 = Math.min(dg.y0, dg.ly); G.frame(bx0, by0, Math.abs(dg.lx - dg.x0), Math.abs(dg.ly - dg.y0), 'amber'); }
   G.unclip();
+  // where the steps shown are in the pattern: a thin bar along the bottom (a picture; the arrows and a drag move it)
+  if (pat.len > vs) { const tx = gx + Math.round(s0 / pat.len * gw), tw = Math.max(6, Math.round(Math.min(vs, pat.len - s0) / pat.len * gw));
+    G.fill(gx, gy + gh - 3, gw, 3, 'g3'); G.fill(Math.min(tx, gx + gw - tw), gy + gh - 3, tw, 3, 'amber'); }
   // the keys: a drag up or down moves through the rows (a flick glides); a tap plays the row's note
   const rowAt = my => clamp(Math.floor(sy + (gy + gh - my) / rh), 0, rows.length - 1);
   K.region(kx, gy, kw, gh, { id: 'lo.n.keys', cursor: 'ns', cmd: 'lo.scroll', cmds: ['lo.scroll', 'keys.play'], args: { axis: 'y' }, tip: 'Tap a key to hear it',
@@ -178,7 +181,8 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['words.edit'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', spots: () => pat.notes.map(nt => [gx + (nt.s - s0 + 0.5) * cw, rowY(rows.indexOf(nt.n)) + rh / 2]), // (where the notes are: for a finger that is told, as the touch walk)
+    cmds: wordT ? ['words.edit'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
     tip: wordT ? 'Tap a note to type its syllable' : subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
@@ -231,7 +235,7 @@ function steps(r) {
     K.label(id + '.s', c[0] + 3, y2 + 7, c[1] - 6, String(s + 1), 'g5', 'small');
     if (nt) K.elide(id + '.n', c[0] + 3, y2 + nh / 2 + 4, c[1] - 6, M.noteName(nt.n), 'ink', 'small', 'center');
     if (nt) { if (nt.l > 1) G.fill(c[0] + c[1] - 6, y2 + nh - 8, 6, 3, 'ink'); if (nt.g) G.icon('slide', c[0] + 2, y2 + nh - 14, 'ink'); if (nt.a) G.icon('accent', c[0] + c[1] - 14, y2 + nh - 14, 'ink'); }
-    if (s === now) G.frame(c[0] + 1, y2 + 1, c[1] - 2, nh - 2, 'rec', 2);
+    if (s === now) G.frame(c[0] + 1, y2 + 1, c[1] - 2, nh - 2, K.PLAYHEAD, 2);
     // the note: drag up or down through the scale; a tap plays or rests the step
     K.region(c[0], y2, c[1], nh, { id, cursor: 'ns', cmds: ['step.pitch', 'step.gate'], args: { s }, tip: 'Step ' + (s + 1),
       down: () => { K.drag.n0 = nt ? nt.n : 36 + M.song.key; },
@@ -249,7 +253,7 @@ function subs(r) {
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   if (U.roll.sub >= list.length) U.roll.sub = Math.max(0, list.length - 1);
   const k = U.roll.sub | 0, u = list[k], B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-  LO.btn('lo.n.subdraw', x + 74, y1, w - 74, 26, { cmd: drum ? 'lo.tool' : 'roll.sub', args: drum ? { value: 4 } : {}, label: 'DRAW A SUB', icon: 'sub', face: 'plus', inkOff: 'white', leads: ['sub.add'], tip: drum ? 'Drag across steps to make a SUB' : 'Box notes to make a SUB',
+  LO.btn('lo.n.subdraw', x + 74, y1, w - 74, 26, { cmd: drum ? 'lo.tool' : 'roll.sub', args: drum ? { value: 4 } : {}, label: 'DRAW A SUB', icon: 'sub', primary: true, leads: ['sub.add'], tip: drum ? 'Drag across steps to make a SUB' : 'Box notes to make a SUB',
     click: () => { if (drum) C.exec('lo.tool', { value: 4 }); else C.exec('roll.sub'); C.exec('lo.view', { page: 'notes', v: 'grid' }); } });
   const rows = [];
   if (!list.length) rows.push({ text: 'NO SUBS', col: 'g5' });
@@ -311,7 +315,7 @@ function edit(r) {
     { row: [B('sel.delete', {}, 'DELETE', 'trash'), B('sel.flip', {}, 'FLIP'), B('sel.reverse', {}, 'BACKWARDS'), B('sel.split', {}, 'SPLIT'), B('sel.join', {}, 'JOIN')] },
     { row: [B('notes.transpose', { d: -1 }, 'TRANSPOSE', 'down'), B('notes.transpose', { d: 1 }, 'TRANSPOSE', 'up'), B('words.open', {}, 'LYRIC', 'pVoice')] },
     { head: 'THE NOTES CHOSEN' },
-    { draw: (xx, y, ww, h) => LO.bar('lo.n.vel', xx, y, ww, h, { cmd: 'sel.velocity', get: () => selAvg('v'), set: v => C.exec('sel.velocity', { v }), min: 1, max: 127, step: 1, def: 100, tip: C.tipOf('sel.velocity') }, 'VELOCITY', 'select') },
+    { draw: (xx, y, ww, h) => LO.bar('lo.n.vel', xx, y, ww, h, { cmd: 'sel.velocity', args: {}, get: () => selAvg('v'), set: v => C.exec('sel.velocity', { v }), min: 1, max: 127, step: 1, def: 100, tip: C.tipOf('sel.velocity') }, 'VELOCITY', 'select') },
     { draw: (xx, y, ww, h) => LO.bar('lo.n.chance', xx, y, ww, h, fieldBind('p', 'CHANCE', 0, 100), 'CHANCE', 'select') },
     { row: [{ draw: (xx, y, ww, h) => LO.num('lo.n.cond', xx, y, ww, h, fieldBind('c', 'CONDITION', 0, 5)) }, { draw: (xx, y, ww, h) => LO.num('lo.n.rep', xx, y, ww, h, fieldBind('r', 'REPEAT', 1, 8)) },
       B('sel.field', { k: 'g', value: selAvg('g') ? 0 : 1 }, 'GLIDE', 'slide'), B('sel.field', { k: 'a', value: selAvg('a') ? 0 : 1 }, 'ACCENT', 'accent')], h: 30 },
@@ -328,7 +332,7 @@ function lanes(r) {
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   // which lane: VELOCITY or one of the pattern's (a sheet of them); add one
   LO.btn('lo.n.lane', x + 74, y1, w - 74 - 60, 26, { cmd: 'lo.sheet', args: { kind: 'lanes' }, label: j < 0 ? 'VELOCITY' : G.fit(V.laneDstLabel(ln.dst), w - 74 - 60 - 32, 'small'), icon: 'caret', leads: ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], tip: 'Which lane' });
-  LO.btn('lo.n.ladd', x + w - 58, y1, 58, 26, { cmd: 'lo.sheet', args: { kind: 'laneAdd' }, label: 'ADD', icon: 'plus', face: 'plus', inkOff: 'white', tip: 'Add a lane' });
+  LO.btn('lo.n.ladd', x + w - 58, y1, 58, 26, { cmd: 'lo.sheet', args: { kind: 'laneAdd' }, label: 'ADD', icon: 'plus', primary: true, tip: 'Add a lane' });
   const vals = j < 0 ? Array.from({ length: len }, (_, s) => { const ns = pat.notes.filter(n => n.s === s); return ns.length ? Math.max(...ns.map(n => n.v || 100)) : -1; }) : ln.vals;
   const B = (cmd, args, label, icon) => ({ btn: { cmd, args, label, icon: icon || null } }), A = { j };
   LO.form('lo.n.ln', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, [
@@ -358,27 +362,35 @@ function mangles(r) {
   const pat = V.pattern(), x = r.x + 2, w = r.w - 4, y1 = r.y + 1, mg = pat.mangles || [];
   if (U.roll.mangle >= mg.length) U.roll.mangle = -1;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
-  LO.btn('lo.n.madd', x + 74, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleAdd' }, label: 'ADD', icon: 'plus', face: 'plus', inkOff: 'white', tip: 'Add a generator or a rewriter to the pattern' });
-  LO.btn('lo.n.mchain', x + 74 + (w - 74) / 2 + 1, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleChains' }, label: 'CHAINS', icon: 'star', tip: 'Load a whole chain of mangles' });
-  const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+  LO.btn('lo.n.madd', x + 74, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleAdd' }, label: 'ADD', icon: 'plus', primary: true, tip: 'Add a generator or a rewriter to the pattern' });
+  LO.btn('lo.n.mchain', x + 74 + (w - 74) / 2 + 1, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleChains' }, label: 'SETS', icon: 'star', tip: 'Load a set of mangles, or save this one' });
+  LO.form('lo.n.mg', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, LO.mangleRows(mg, {}, 'lo.n.mp.'));
+}
+// a mangle chain's rows: the pattern's (at {}), or a MANGLE operator's (at { op: k }, SOUND's OPERATOR view): the same
+// rows, the same mangle commands (v-notes.js), each with the chain's place in its args
+LO.mangleRows = (mg, at, idp) => {
+  const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args: Object.assign({}, at, args), label, icon: icon || null }, o || {}) });
+  const op = at && at.op != null, sel = op ? ((U.opMangle || {})[at.op] === undefined ? 0 : U.opMangle[at.op]) : U.roll.mangle;
   const rows = mg.length ? [] : [{ text: 'NO MANGLES', col: 'g5' }];
   mg.forEach((m, i) => {
-    rows.push({ row: [B('mangle.select', { i }, (i + 1) + ' ' + m.type, G.mangleIcon ? G.mangleIcon(m.type) : null, { on: U.roll.mangle === i, col: 'select', w: '3fr' }), B('mangle.bypass', { i }, '', 'power', { col: 'amber', ink: 'ink' }), B('mangle.left', { i }, '', 'left'), B('mangle.right', { i }, '', 'right'), B('mangle.remove', { i }, '', 'trash')] });
-    if (U.roll.mangle !== i) return;
+    rows.push({ row: [B('mangle.select', { i }, (i + 1) + ' ' + m.type, G.mangleIcon ? G.mangleIcon(m.type) : null, { on: sel === i, col: 'select', w: '3fr' }), B('mangle.bypass', { i }, '', 'power', { col: 'amber', ink: 'ink' }), B('mangle.left', { i }, '', 'left'), B('mangle.right', { i }, '', 'right'), B('mangle.remove', { i }, '', 'trash')] });
+    if (sel !== i) return;
     const d = D.mangleDef(m.type), pp = m.p || {};
     (d ? d.p : []).forEach(([k, label, kind, a, b, def]) => {
-      const args = { i, k }, get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args)), tip = label + (kind === 'n' ? ', ' + a + ' to ' + b : '');
-      if (kind === 'n') rows.push({ draw: (xx, y, ww, h) => LO.bar('lo.n.mp.' + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, min: a, max: b, step: 1, def, tip }, label, 'select') });
+      const args = Object.assign({}, at, { i, k }), get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args)), tip = label + (kind === 'n' ? ', ' + a + ' to ' + b : '');
+      if (kind === 'n') rows.push({ draw: (xx, y, ww, h) => LO.bar(idp + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, min: a, max: b, step: 1, def, tip }, label, 'select') });
       else if (kind === 'o') rows.push({ pick: 'mangle.param', args, label });
-      else rows.push({ row: [{ label, w: 70 }, { draw: (xx, y, ww, h) => K.textField('lo.n.mp.' + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, tip: label, upper: false, max: 48, font: 'small', elide: true, title: label }) }] });
+      else rows.push({ row: [{ label, w: 70 }, { draw: (xx, y, ww, h) => K.textField(idp + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, tip: label, upper: false, max: 48, font: 'small', elide: true, title: label }) }] });
     });
   });
-  LO.form('lo.n.mg', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
-}
-LO.opts['mangle.param'] = a => { const m = (V.pattern().mangles || [])[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return q && q[2] === 'o' ? D.optsOf(q[3]).slice() : []; };
-LO.gets['mangle.param'] = a => { const m = (V.pattern().mangles || [])[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return m && q ? ((m.p || {})[a.k] === undefined ? q[5] : m.p[a.k]) : 0; };
-LO.SHEETS.mangleAdd = () => ({ title: 'ADD A MANGLE', items: D.manglesFor(V.tr().mode).map(d => ({ label: d.type, hint: d.kind === 'gen' ? 'MAKES' : 'CHANGES', icon: G.mangleIcon ? G.mangleIcon(d.type) : null, cmd: 'mangle.add', args: { type: d.type } })) });
-LO.SHEETS.mangleChains = () => { const pk = V.presetPicker({ for: 'mangles' }); return { title: 'MANGLE CHAINS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'mangles', name: it.name } })) }; };
+  return rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw);
+};
+const mlistOf = a => a && a.op != null ? (((V.patch().ops || [])[a.op] || {}).mangles || []) : (V.pattern().mangles || []);
+LO.opts['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return q && q[2] === 'o' ? D.optsOf(q[3]).slice() : []; };
+LO.gets['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return m && q ? ((m.p || {})[a.k] === undefined ? q[5] : m.p[a.k]) : 0; };
+// (sh.op: a MANGLE operator's chain, whose layer is polyphonic: a POLY track's mangles)
+LO.SHEETS.mangleAdd = sh => ({ title: 'ADD A MANGLE', items: D.manglesFor(sh && sh.op != null ? 0 : V.tr().mode).map(d => ({ label: d.type, hint: d.kind === 'gen' ? 'MAKES' : 'CHANGES', icon: G.mangleIcon ? G.mangleIcon(d.type) : null, cmd: 'mangle.add', args: Object.assign({ type: d.type }, sh && sh.op != null ? { op: sh.op } : {}) })) });
+LO.SHEETS.mangleChains = sh => { const at = sh && sh.op != null ? { op: sh.op } : {}, pk = V.presetPicker(Object.assign({ for: 'mangles' }, at)); return { title: 'MANGLE SETS', items: pk.items.map(it => ({ label: it.name, hint: it.src === 'USER' ? 'YOURS' : it.kind === 'ALL' ? 'ANY' : it.kind, cmd: 'preset.load', args: Object.assign({ for: 'mangles', name: it.name }, at) })).concat(V.mangleChain(null, at).length ? [{ label: 'SAVE THIS SET', icon: 'save', cmd: 'mangle.saveSet', args: at }] : []) }; };
 
 // ======================================================================= PATTERN and TRACK: their settings
 LO.opts['roll.fold'] = () => ['NONE', 'SCALE', 'CHORD', 'ACTIVE'];

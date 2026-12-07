@@ -15,7 +15,7 @@ int roleIndex(const std::string& name) {
 int inferRole(const Track& t) {
     if (t.role > ROLE_AUTO && t.role < ROLE_COUNT) return t.role;
     if (t.mode == MODE_DRUMS) return ROLE_DRUMS;
-    for (const Op& o : t.patch.ops) if (o.type == OP_VOICE) return ROLE_VOICE;
+    if (trackSings(t)) return ROLE_VOICE; // (a VOICE lifted into a MANGLE's layer sings too)
     auto has = [&](const char* w) { return t.name.find(w) != std::string::npos; };
     if (has("BASS") || has("SUB")) return ROLE_BASS;
     if (has("RISER") || has("FX") || has("NOISE") || has("SWEEP")) return ROLE_OTHER;
@@ -35,6 +35,7 @@ int inferRole(const Track& t) {
     const double meanLen = count > 0 ? steps / double(count) : 1;
     float attack = 0;
     for (const Op& o : t.patch.ops) if (o.type != OP_OFF) attack = std::max(attack, o.env.a);
+    for (const OpLayer& L : t.layers) attack = std::max(attack, t.patch.ops[size_t(L.op)].env.a);
     return meanLen >= 4 || attack > 120 ? ROLE_PAD : ROLE_KEYS;
 }
 

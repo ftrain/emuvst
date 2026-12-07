@@ -26,7 +26,7 @@ const progArgs = (c, r) => ({ p: rnd(r, c.s.progs.length) });
 const newProgId = s => { const used = new Set(s.progs.map(x => x.id)); let n = s.progs.length + 1; while (used.has('p' + n)) n++; return 'p' + n; };
 // the chord, heard: on the selected track (or the first that is not drums), half a second
 // the library: the song's own genres first (each its changes as the composer plays them and its style's idioms, in
-// the song's key and scale: S88.band.chordLibrary; a journey's section on ARRANGE first), then the general one. A row
+// the song's key and scale: S88.band.chordLibrary), then the general one. A row
 // is a caption ({head}) or a sequence ({name, text, bars, chords?})
 let libMemo = { s: null, at: -1, rows: [] };
 V.chordLib = s => {
@@ -173,7 +173,7 @@ function draw(r) {
   const ex = lx + lw + 10, ew = c.x + c.w - 6 - ex, total = Math.max(16, pr.chords.reduce((a, q) => a + q.beats, 0)), bw = ew / total * 4;
   let y = c.y;
   K.label('ch.seq', ex, y + 6, 300, pr.name + ' · ' + pr.chords.length + ' CHORDS · ' + Math.round(pr.chords.reduce((a, q) => a + q.beats, 0) / 4 * 10) / 10 + ' BARS', 'g3', 'small');
-  K.button('ch.addend', ex + ew - 80, y, 80, 16, { cmd: 'chord.add', args: { p, i: pr.chords.length - 1 }, label: 'CHORD', face: 'plus', font: 'small' });
+  K.button('ch.addend', ex + ew - 80, y, 80, 16, { cmd: 'chord.add', args: { p, i: pr.chords.length - 1 }, label: 'CHORD', primary: true, font: 'small' });
   y += 20;
   const by = y, bh = 40;
   G.well(ex, by, ew, bh, 'well2');

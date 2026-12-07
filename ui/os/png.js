@@ -52,6 +52,31 @@ const FONT = { // 5 x 7, rows as 5-bit numbers
 const LOWER = { a: [0, 0, 14, 1, 15, 17, 15], e: [0, 0, 14, 17, 31, 16, 14], h: [16, 16, 22, 25, 17, 17, 17], l: [12, 4, 4, 4, 4, 4, 14],
   p: [0, 0, 30, 17, 30, 16, 16], s: [0, 0, 15, 16, 14, 1, 30], t: [8, 8, 28, 8, 8, 9, 6] };
 P.URL = 'https://stellate.app';
+// the disk's look, from facts about the song (the disk box draws the same, ui/os/views/v-files.js): the plastic by the
+// genre's family, a few kinds of music each a colour of their own (a song with no genre, black); the label's band by the
+// tempo (under 90 BPM blue, under 120 green, under 140 amber, faster red). shell: the body and its lit edge, 12-bit;
+// band: the palette index (8..15, the track colours). The disk box's named colours are these (gfx.js dk*)
+P.SHELLS = [ // [name, body, edge, the words (comma-separated) in a family's or a genre's name that make it this]
+  ['BLACK', '223', '445', ''],
+  ['ELECTRONIC', '235', '358', 'HOUSE,TECHNO,TRANCE,ACID,GARAGE,DRUM+BASS,SYNTHPOP,SYNTHWAVE,IDM,BREAKBEAT,BIG BEAT,HYPERPOP,EURODANCE,AMAPIANO,GRIME,DRILL,TRAP,CHIP,ELECTRO,RAVE'],
+  ['ROCK', '422', '644', 'ROCK,PUNK,METAL,GRUNGE,SURF,PSYCH,KRAUT,NEW WAVE,ROCKABILLY'],
+  ['ROOTS', '432', '654', 'BLUES,SLOW BLUES,COUNTRY,BLUEGRASS,FOLK,RAGTIME,POLKA,JIG,MARCH,KLEZMER,DOO-WOP,WALTZ'],
+  ['SOUL', '324', '547', 'JAZZ,JAZZ WALTZ,SWING,SOUL,NEO-SOUL,FUNK,G-FUNK,MOTOWN,GOSPEL,NEW JACK,DISCO,BOOM BAP,CITY POP,BALLAD,R&B,HIP HOP'],
+  ['WORLD', '243', '465', 'BOSSA,SAMBA,SALSA,CUMBIA,TANGO,REGGAE,DUB,SKA,DANCEHALL,REGGAETON,AFROBEAT,HIGHLIFE,SOCA,MERENGUE,BACHATA,FLAMENCO,FADO,MARIACHI,GAMELAN,RAGA,EXOTICA,K-POP,SPY'],
+  ['CHOIR', '445', '778', 'CHORALE,GREGORIAN,ORCHESTRAL,MINUET,BARBERSHOP,HYMN,CHANT'],
+  ['AMBIENT', '244', '477', 'AMBIENT,DREAM POP,LO-FI,TRIP HOP,DOWNTEMPO'],
+];
+// the family of a genre (the composer's, when it is loaded)
+P.familyOf = (genre, M) => { try { const B = M && M.band; const g = B && B.genre ? B.genre(genre) : null; return g && g.family ? String(g.family) : ''; } catch (e) { return ''; } };
+// facts: {genre, family, bpm}; returns {shell: index into P.SHELLS, band: palette index}. The family is asked first,
+// then the genre's own name (a whole word or name of it: ACID HOUSE is HOUSE)
+P.diskLook = f => {
+  const has = (s, w) => (' ' + String(s || '').toUpperCase() + ' ').includes(' ' + w + ' ');
+  let shell = 0;
+  for (const s of [f.family, f.genre]) for (let k = 1; k < P.SHELLS.length && s && !shell; ++k) if (P.SHELLS[k][3].split(',').some(w => has(s, w))) shell = k;
+  const bpm = +f.bpm || 120, band = bpm < 90 ? 12 : bpm < 120 ? 10 : bpm < 140 ? 9 : 8;
+  return { shell, band };
+};
 function raster(w, h) {
   const px = new Uint8Array(w * h);
   const r = {
@@ -67,6 +92,10 @@ function raster(w, h) {
 // palette: 0 black, 1 the disk, 2 its edge, 3 the shutter, 4 the shutter's shade, 5 the label, 6 the label's rules, 7 the ink, 8..15 the track colours
 P.picture = (song, M, opts = {}) => {
   const W = 360, H = 376, r = raster(W, H), rr = r.rect;
+  // the plastic and the label's band, by the song (P.diskLook); opts.colour (a track colour) still sets the band
+  const genre = song.band && ((song.band.moreLike && song.band.moreLike.to) || song.band.genre) || '';
+  const look = P.diskLook({ genre, family: genre ? P.familyOf(genre, M) : '', bpm: song.bpm });
+  r.pal = PAL.slice(); r.pal[1] = P.SHELLS[look.shell][1]; r.pal[2] = P.SHELLS[look.shell][2];
   const dith = (x, y, w, h, a, b) => { for (let j = y; j < y + h; ++j) for (let i = x; i < x + w; ++i) if (i >= 0 && j >= 0 && i < W && j < H) r.px[j * W + i] = (i + j) & 1 ? a : b; };
   // the body: dark plastic, the cut corner top right, an edge catching the light
   rr(0, 0, W, H, 0); rr(2, 2, W - 4, H - 4, 1);
@@ -88,7 +117,7 @@ P.picture = (song, M, opts = {}) => {
   rr(W - 34, H - 40, 20, 24, 0);
   r.text(W - 37, H - 13, 'HD', 2, 1);
   // the label: ruled, a coloured band, the maker's mark
-  const lx = 44, ly = 148, lw = W - 88, lh = H - ly - 6, col = TC[(opts.colour || 0) % 8];
+  const lx = 44, ly = 148, lw = W - 88, lh = H - ly - 6, col = opts.colour != null ? TC[opts.colour % 8] : look.band;
   rr(lx, ly, lw, lh, 5); rr(lx, ly, lw, 8, col); rr(lx, ly + 8, lw, 1, 6);
   const ph = 64, py = ly + lh - ph - 20; // the picture of the song, and below it the address
   for (let y = ly + 44; y < py - 6; y += 14) rr(lx + 8, y, lw - 16, 1, 6);
@@ -132,7 +161,7 @@ P.encode = async (r, extra, meta) => {
   const rowB = Math.ceil(r.w / 2), raw = new Uint8Array((rowB + 1) * r.h);
   for (let y = 0; y < r.h; ++y) { raw[y * (rowB + 1)] = 0; for (let x = 0; x < r.w; x += 2) raw[y * (rowB + 1) + 1 + x / 2] = (r.px[y * r.w + x] << 4) | (x + 1 < r.w ? r.px[y * r.w + x + 1] : 0); }
   const ihdr = new Uint8Array([...u32(r.w), ...u32(r.h), 4, 3, 0, 0, 0]);
-  const plte = new Uint8Array(PAL.length * 3); PAL.forEach((h, i) => { for (let k = 0; k < 3; ++k) plte[i * 3 + k] = parseInt(h[k], 16) * 17; });
+  const pal = r.pal || PAL, plte = new Uint8Array(pal.length * 3); pal.forEach((h, i) => { for (let k = 0; k < 3; ++k) plte[i * 3 + k] = parseInt(h[k], 16) * 17; });
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('PLTE', plte)];
   for (const [k, v] of Object.entries(meta || {})) { const t = String(v).replace(/[^\x20-\x7e]/g, '?'); parts.push(chunk('tEXt', cat([te.encode(k), new Uint8Array([0]), te.encode(t)]))); }
   if (meta && meta.Title && /[^\x20-\x7e]/.test(meta.Title)) parts.push(chunk('iTXt', cat([te.encode('Title'), new Uint8Array([0, 0, 0, 0, 0]), te.encode(String(meta.Title))])));

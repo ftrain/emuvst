@@ -41,7 +41,7 @@ function chosen(r, p) {
       K.elide('lo.sm.cn', x + 4, y + 7, w - 8, g.group + ' · ' + g.zones + (g.zones > 1 ? ' ZONES · ' : ' ZONE · ') + D.keyRange(g), 'wellText', 'small');
       K.region(x, y, w, h, { id: 'lo.sm.wave', cmd: 'sample.audition', args: { group: g.group }, tip: 'Tap to hear it', click: () => C.exec('sample.audition', { group: g.group }) });
     } },
-    { row: [B('sample.use', {}, 'USE ON ' + target(), 'link', { face: 'select', inkOff: 'white' }), B('sample.play', {}, 'PLAY', 'play')] },
+    { row: [B('sample.use', {}, 'USE ON ' + target(), 'link', { primary: true }), B('sample.play', {}, 'PLAY', 'play')] },
     { row: [{ label: 'CHOP', col: 'g4', w: 44 }, B('sample.chop', { how: 'AUTO' }, 'AUTO', 'random'), B('sample.chop', { how: 8 }, '8'), B('sample.chop', { how: 16 }, '16'), B('sample.toKit', {}, 'TO KIT', 'mDRUMS')] },
   ]);
 }

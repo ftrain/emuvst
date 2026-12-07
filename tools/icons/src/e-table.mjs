@@ -1,8 +1,8 @@
 // The TABLE page's tools and views, sixteen pixels (one pixel clear all round): the pencil, the eraser, a paintbrush
 // (the smooth brush), the stairs (the step brush), the target (aim the automorph), a turning arrow, the cube, hills
-// one behind the other (the 3D view), an arrow into a frame (morph). Each is placed on the grid for its size: the
-// diagonal things are bands of whole pixels along x + y (three pixels across, so they can be shaded), the rest
-// whole-pixel rects and rows of pixels.
+// one behind the other (the 3D view), waves in a grid (GRID), an arrow into a frame (morph). Each is placed on the
+// grid for its size: the diagonal things are bands of whole pixels along x + y (three pixels across, so they can be
+// shaded), the rest whole-pixel rects and rows of pixels.
 import { sin } from '../pen.mjs';
 
 // a thing lying on the diagonal from bottom left to top right, row by row: each row is w pixels from x = c - y, so
@@ -68,6 +68,20 @@ export const icons = {
     // on a dark screen, three waves, each a little behind and above the last
     16: P => { P.rect(2, 2, 12, 12, 'k').outline(); const wave = (x, y, ch) => P.bits(x, y, [' ' + ch + ch + '    ', ch + '  ' + ch + '  ' + ch, '    ' + ch + ch + ' ']);
       wave(6, 3, 'T'); wave(5, 6, 'X'); wave(4, 9, 'A'); return P; } },
+  grid16: { is: 'four small waves on a screen in a grid: the frames laid flat, the GRID view',
+    // a dark screen cut in four by the outline, a wave in each, the one the operator plays in amber
+    16: P => P.bits(2, 2, [
+      'KKKKK#KKKKK',
+      'KTKKK#KXKKK',
+      'TKTKT#XKXKX',
+      'KKKTK#KKKXK',
+      'KKKKK#KKKKK',
+      '###########',
+      'KKKKK#KKKKK',
+      'KAKKK#KYKKK',
+      'AKAKA#YKYKY',
+      'KKKAK#KKKYK',
+      'KKKKK#KKKKK']).outline() },
   morph16: { is: 'an arrow into a frame: morph to here',
     16: P => P.rect(8, 3, 6, 10, 'k').bits(2, 5, [
       '..g..',
