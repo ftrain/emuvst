@@ -203,6 +203,10 @@ M.DESTS = (() => {
   T('TRACK WIDTH', 0, 200);
   // the send slots' four parameters (section 37), song-wide as the feeds (appended, as the engine's)
   for (const k of 'ABC') for (let q = 1; q <= 4; ++q) row('FX ' + k + ' P' + q, 'EFFECTS', 'track', 'lin', 0, 100, 0, 0, '');
+  // the MXA-88 desk (section 35; appended): each insert's key high-pass; a DRUMS track's pad strips
+  for (let i = 1; i <= 3; ++i) row('INSERT ' + i + ' KEY HP', 'INSERTS', 'track', 'lin', 0, 127, 0, 0, 'KEY');
+  for (let k = 1; k <= 8; ++k) { row('PAD ' + k + ' LEVEL', 'PADS', 'track', 'lin', 0, 127, 0, 0, 'DRUMS'); row('PAD ' + k + ' PAN', 'PADS', 'track', 'lin', -100, 100, 0, 0, 'DRUMS');
+    for (const s of 'ABC') row('PAD ' + k + ' SEND ' + s, 'PADS', 'track', 'lin', 0, 100, 0, 0, 'DRUMS'); }
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -366,6 +370,11 @@ M.INSERT_TYPES = [
   { name: 'DOUBLER', help: 'DOUBLE-TRACKS THE PART: A SECOND TAKE, A LITTLE LATE AND OUT OF TUNE, ON THE OTHER SIDE', params: [
     { id: 'time', label: 'TIME', min: 0, max: 100, def: 40 }, { id: 'depth', label: 'DEPTH', min: 0, max: 100, def: 50 },
     { id: 'spread', label: 'SPREAD', min: 0, max: 100, def: 80 }, { id: 'tone', label: 'TONE', min: 0, max: 100, def: 60 }] },
+  // (section 35; src/stellate88/Insert.h dyn::gate*: THRESHOLD -80..0 dB, RANGE 0..80 dB (all the way: a gate; a little:
+  // an expander), ATTACK 0.05..50 ms, RELEASE 5..2000 ms). Keyable, as the COMPRESSOR: the gated snare, the kick's gate
+  { name: 'NOISE GATE', keyed: true, help: 'CLOSES BELOW THE THRESHOLD, AS FAR AS ITS RANGE (A LITTLE IS AN EXPANDER). A KEY CAN OPEN IT', params: [
+    { id: 'threshold', label: 'THRESHOLD', min: 0, max: 100, def: 50 }, { id: 'range', label: 'RANGE', min: 0, max: 100, def: 100 },
+    { id: 'attack', label: 'ATTACK', min: 0, max: 100, def: 30 }, { id: 'release', label: 'RELEASE', min: 0, max: 100, def: 45 }] },
 ];
 // the effects pack (section 37), then the sends' programs as inserts (their own parameters, a MIX; an echo's TIME synced)
 for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assign({ name }, d));
@@ -381,7 +390,16 @@ for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assig
     params: M.FX_PARAMS[name].map((label, k) => k === 0 && ECHOES.includes(name) ? q_('time', 'TIME', SEND_DEF[name][0], { list: ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'] })
       : q_(label.toLowerCase().replace(/[^a-z]/g, ''), label, SEND_DEF[name][k])) });
 }
+M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR').keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;
+// ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)
+M.MAX_GROUPS = 2;
+M.PAD_INSERTS = () => M.INSERT_TYPES.filter(x => x.name !== 'CHOPPER').map(x => x.name);
+M.PAD_STRIP_DEFAULTS = () => ({ level: 100, pan: 0, sends: [0, 0, 0], sendPre: [0, 0, 0], insert: null, eq: null });
+// a pad's strip as it came (none, or every value at its default): the pad plays into its track as it always did
+M.padStripPass = s => !s || ((s.level == null || s.level === 100) && !s.pan && !(s.sends || []).some(x => x) && (!s.insert || s.insert.type === 'OFF') && M.eqFlat(s.eq));
+M.eqFlat = e => !e || e.on === 0 || ((e.low == null || e.low === 64) && (e.mid == null || e.mid === 64) && (e.high == null || e.high === 64) && !(e.cut > 0));
+M.GROUP_DEFAULTS = k => ({ name: 'GROUP ' + (k + 1), level: 80, pan: 0, sends: [0, 0, 0], sendPre: [0, 0, 0], mute: 0, solo: 0, inserts: [] });
 M.insert = o => { const t = M.INSERT_TYPES.find(x => x.name === ((o && o.type) || 'OFF')) || M.INSERT_TYPES[0];
   return Object.assign({ type: t.name, p: t.params.length ? t.params.map(q => q.def) : [50, 50, 50, 50], steps: 0xFFFF, mix: t.mix != null ? t.mix : 100, mode: 0, on: 1 }, o); };
 // a track's single `insert` (songs before inserts were a list) as `inserts`: [it], or [] when it is OFF; in place
@@ -468,7 +486,12 @@ M.eqDb = v => v >= 64 ? (v - 64) / 63 * 15 : (v - 64) / 64 * 15;
 const eqLog = (v, lo, mid, hi, d) => v <= d ? lo * Math.pow(mid / lo, v / d) : mid * Math.pow(hi / mid, (v - d) / (127 - d));
 M.eqCutHz = v => v > 0 ? eqLog(v, 20, 100, 500, 64) : 0; // LOW CUT: 0 off, else the LOW shelf's scale (src/stellate88/Eq.h)
 M.eqLowHz = v => eqLog(v, 20, 100, 500, 64); M.eqMidHz = v => eqLog(v, 200, 1000, 8000, 55); M.eqQ = v => eqLog(v, 0.3, 1, 6, 51); M.eqHighHz = v => eqLog(v, 1500, 8000, 16000, 90);
-M.NUM_PARAMS = M.PARAMS.length; // 129: 97, then 8 x 4 EQ
+// appended (section 35): each GROUP's LEVEL, PAN, SEND A..C, then the master EQ's LOW, MID, MID FREQ, HIGH
+M.GROUP_PARAMS = [{ id: 'level', name: 'LEVEL', min: 0, max: 100, def: 80, at: ['level'] }, { id: 'pan', name: 'PAN', min: -100, max: 100, def: 0, at: ['pan'] },
+  { id: 'sendA', name: 'SEND A', min: 0, max: 100, def: 0, at: ['sends', 0] }, { id: 'sendB', name: 'SEND B', min: 0, max: 100, def: 0, at: ['sends', 1] }, { id: 'sendC', name: 'SEND C', min: 0, max: 100, def: 0, at: ['sends', 2] }];
+for (let g = 0; g < 2; ++g) M.GROUP_PARAMS.forEach(q => M.PARAMS.push({ id: 'g' + (g + 1) + '_' + q.id, name: 'GROUP ' + (g + 1) + ' ' + q.name, min: q.min, max: q.max, def: q.def, group: g, at: ['groups', g].concat(q.at) }));
+M.EQ_PARAMS.forEach(q => M.PARAMS.push({ id: 'masterEq' + q.id.slice(2), name: 'MASTER ' + q.name, min: 0, max: 127, def: q.def, at: ['mix', 'eq', q.key] }));
+M.NUM_PARAMS = M.PARAMS.length; // 143: 97, then 8 x 4 EQ, 2 x 5 GROUP, 4 MASTER EQ
 for (let t = 0; t < M.MAX_TRACKS; ++t) M.PARAMS.push({ id: 't' + (t + 1) + '_mute', name: 'T' + (t + 1) + ' MUTE', min: 0, max: 1, def: 0, track: t, at: ['mute'], perform: true });
 // by id ('t3_cutoff', 'master'), or by track and key as the perform page names them (t -1: the master's)
 const PERFORM_KEYS = { LEVEL: 'level', PAN: 'pan', CUTOFF: 'cutoff', RES: 'res', DRIVE: 'drive', ENV: 'env', DECAY: 'decay', AGE: 'age', SENDA: 'sendA', SENDB: 'sendB', SENDC: 'sendC', MUTE: 'mute',

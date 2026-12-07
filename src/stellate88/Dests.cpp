@@ -161,6 +161,17 @@ std::vector<DestDef> build() {
     // the send slots' four parameters (section 37: the effects pack's among them; appended: the indexes above hold)
     for (int k = 0; k < 3; ++k)
         for (int q = 0; q < 4; ++q) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_FXP, 0, q, 0, false, "" }, std::string("FX ") + char('A' + k) + " P" + std::to_string(q + 1), "EFFECTS", k, 0);
+    // the MXA-88 desk (section 35; appended, the indexes above hold): each insert's key high-pass, and a DRUMS track's
+    // pad strips: each pad's LEVEL, PAN and SEND A..C
+    for (int i = 0; i < maxInserts; ++i)
+        put({ "", "", DS_TRACK, DC_LIN, 0, 127, F_T_KEYHP, 0, 0, 0, false, "KEY" }, "INSERT " + std::to_string(i + 1) + " KEY HP", "INSERTS", i, 0);
+    for (int k = 0; k < 8; ++k) {
+        const std::string g = "PAD " + std::to_string(k + 1);
+        put({ "", "", DS_TRACK, DC_LIN, 0, 127, F_T_PADLEVEL, 0, 0, 0, false, "DRUMS" }, g + " LEVEL", "PADS", k, 0);
+        put({ "", "", DS_TRACK, DC_LIN, -100, 100, F_T_PADPAN, 0, 0, 0, false, "DRUMS" }, g + " PAN", "PADS", k, 0);
+        for (int s = 0; s < 3; ++s)
+            put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_PADSEND, 0, s, 0, false, "DRUMS" }, g + " SEND " + char('A' + s), "PADS", k, 0);
+    }
     return d;
 }
 } // namespace

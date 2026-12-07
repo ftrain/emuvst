@@ -139,7 +139,8 @@ function boot(opts = {}) {
     transport: { playing: T.playing, posSteps: step * 0.5, bar: Math.floor(step / 32), rec: !!T.rec, mode: T.mode || 'PATTERN', metro: false, bpm: 104 }, fill: false, playStep: Array(8).fill(T.playing ? step % 16 : -1), playPass: Array(8).fill(T.playing ? Math.floor(step / 16) : 0), cur: H.M && H.M.song ? H.M.song.tracks.slice(0, 8).map(t => t.cur) : Array(8).fill(0), queued: Array(8).fill(-1),
     tablePos: Array.from({ length: 8 }, (_, t) => [(step * 3) % 128, (step * 5 + 40) % 128, (step * 7 + 90) % 128]),
     mix: { bands: Array.from({ length: 8 }, (_, t) => [-20 - t, -25, -30 + (step % 7), -40, -55]),
-      role: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'DRUMS', 'LEAD', 'VOICE', 'KEYS'], comp: Array(8).fill(0.4), lufsM: -10.2, lufsS: -11.4, lufsI: -12.1, truePeak: -1.2, limiter: 0.8, glue: [0.5, 1.2, 0.3], tape: -20, latency: 63 },
+      role: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'DRUMS', 'LEAD', 'VOICE', 'KEYS'], comp: Array(8).fill(0.4), lufsM: -10.2, lufsS: -11.4, lufsI: -12.1, truePeak: -1.2, limiter: 0.8, glue: [0.5, 1.2, 0.3], tape: -20, latency: 63,
+      corr: 0.62, mid: -14.2, side: -24.8, masterEq: false, dyn: [0, 6.5, 0, 2.1, 0, 0, 0, 0], groups: [{ peak: 0.4, dyn: 2.4 }, { peak: 0.2, dyn: 0 }], pads: Array.from({ length: 8 }, () => Array(8).fill(0.25)) },
     speechNow: { k: 'AA', word: 'river', f1: 700, f2: 1100, t: 6 }, resample: 0, samplesVersion: 0, songVersion: 0, params: null, tape: Array(256).fill(0.2), tapeSecs: 30 }, H.statusPatch || {}));
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');

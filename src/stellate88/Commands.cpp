@@ -109,6 +109,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return true;
     }
     if (cmd == "fill") { command({ C::SetFill, int(B(0)) }); return true; }
+    if (cmd == "monitor") { const Json& o = a[0]; monitorMono = o.isObject() && o.has("mono") ? o["mono"].num() != 0 : B(0); command({ C::SetMonitor, monitorMono ? 1 : 0 }); Json r = Json::object(); r.set("mono", monitorMono); return r; } // (section 35: a listen, not the song's)
     if (cmd == "modWheel") { C c { C::SetModWheel }; c.x = float(D(0)); command(c); return true; }
     if (cmd == "select") { eng->selected = std::clamp(I(0), 0, numTracks - 1); return true; }
     if (cmd == "settings") {

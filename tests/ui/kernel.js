@@ -919,6 +919,24 @@ module.exports = (H, assert) => {
     C.exec('mix.slot', { t: a, slot: 0 }); H.frames(1); H.clickId('mx.irm' + a + '.0'); assert.strictEqual(I(a).length, 1, 'the trash');
     C.exec('mix.slot', { t: a, slot: 0 }); H.key('Delete'); assert.strictEqual(I(a).length, 0, 'Delete');
   };
+  T['inserts: a copy or move never addresses a slot past the third (stale references beyond it go, not to INSERT 4)'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 2; V.selectTrack(a); H.page('mix');
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+    C.exec('insert.add', { t: b, type: 'FILTER' }); C.exec('insert.add', { t: b, type: 'DRIVE' }); C.exec('insert.add', { t: a, type: 'CRUSHER' });
+    // a stale lane and route on b's third slot (empty): inserting before it would push them to INSERT 4
+    const pb = M.song.tracks[b].patterns[M.song.tracks[b].cur]; pb.lanes = (pb.lanes || []).concat({ dst: 'INSERT 3 P1', vals: [10, 20], play: 'LOOP', on: 1 });
+    M.song.tracks[b].patch.mod = (M.song.tracks[b].patch.mod || []).concat({ src: 1, dst: 'INSERT 3 MIX', amt: 20 });
+    C.exec('insert.copy', { t: a, slot: 0, toT: b, to: 0 }); assert.strictEqual(I(b).length, 3); assert.strictEqual(I(b)[0].type, 'CRUSHER');
+    const ids = new Set(M.DESTS.map(d => d.id)), refs = M.song.tracks[b].patterns.flatMap(p => (p.lanes || []).map(l => l.dst)).concat((M.song.tracks[b].patch.mod || []).map(r => r.dst));
+    assert(!refs.some(d => /^INSERT [4-9]/.test(d)), 'no INSERT 4: ' + refs.join(','));
+    for (const d of refs) if (typeof d === 'string' && /^INSERT/.test(d)) assert(ids.has(d), d + ' is a destination');
+    // a full strip, or a slot past the third, is refused (ghosted)
+    assert.strictEqual(C.exec('insert.copy', { t: a, slot: 0, toT: b }), false, 'full: refused');
+    assert.strictEqual(C.exec('insert.copy', { t: a, slot: 0, to: 3 }), false, 'past the third slot: refused');
+    V.undo(); assert.strictEqual(I(b).length, 2, 'undone');
+    pb.lanes = pb.lanes.filter(l => l.dst !== 'INSERT 3 P1'); M.song.tracks[b].patch.mod = M.song.tracks[b].patch.mod.filter(r => r.dst !== 'INSERT 3 MIX');
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+  };
   T['bounds: every menu and pop-up with its most items stays on the screen, every control inside its panel (insert TYPE, send TYPE, mangles, lanes, destinations, presets)'] = async () => {
     const bad = [], check = what => { H.frames(1); K.bounds.clear(); K.boundsCheck().forEach(x => bad.push(what + ': ' + x)); const items = K.hits.filter(h => h.menuItem != null);
       if (K.menu) { assert(items.length >= 1, what + ': items'); for (const it of items) if (it.x < 0 || it.y < 0 || it.x + it.w > 1024 || it.y + it.h > 640) bad.push(what + ': item ' + it.id + ' off the screen'); }

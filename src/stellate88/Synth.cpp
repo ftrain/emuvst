@@ -1000,7 +1000,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     const int n = blk.n;
     const Patch& P = patchOf(v);
     const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
-    float* outL = &trackBuf[size_t(v.t * 2 * maxBlock)];
+    float* outL = voiceOut != nullptr ? voiceOut : &trackBuf[size_t(v.t * 2 * maxBlock)]; // (a split pad: its own strip, section 35)
     float* outR = outL + maxBlock;
     float* outv = v.outv;
     const float* opLv = blk.opLv;

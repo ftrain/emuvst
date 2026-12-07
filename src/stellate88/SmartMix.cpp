@@ -424,6 +424,120 @@ double patchLoudness(const Patch& P, const Bank& bank, int note, const Calib& c)
     return db10(refPower(voiceOf(P, note, 100, bank, c, true)));
 }
 
+// ---- the MXA-88 desk (section 35), never rendered: a pad's strip, a GROUP's, a KEY's ducking
+// a strip's balance as power (its pan's two gains, squared, halved)
+inline double panPow2(double pan) { const double p = std::clamp(pan / 100.0, -1.0, 1.0); return (std::pow(std::min(1.0, 1 - p), 2) + std::pow(std::min(1.0, 1 + p), 2)) / 2; }
+// a pad's strip on a hit's power: its level, pan, EQ (on the pad's spectrum) and a TRANSIENT's (as a kit's, 17.3)
+double padStripPow(const PadStrip& st, const double* k) {
+    if (st.pass()) return 1;
+    double g = std::pow(std::clamp(st.level, 0.f, 127.f) / 100.0, 2) * panPow2(st.pan) * fromDb10(eqLoudDb(st.eq, k));
+    const InsertSlot& in = st.insert;
+    if (in.on && in.type == INS_TRANSIENT) {
+        const double mix = std::clamp(in.mix, 0.f, 100.f) / 100, db = dyn::transientAmount(in.p[0]) * fitted().trA + dyn::transientAmount(in.p[1]) * fitted().trS + dyn::outputDb(in.p[3]);
+        const double a = (1 - mix) + mix * std::pow(10.0, db / 20);
+        g *= a * a;
+    }
+    return g;
+}
+// a track's GROUP on its power: the group's level, pan and EQ (on the track's spectrum); muted, nothing
+double groupPow(const Song& s, const Track& tr, const double* k) {
+    const int o = s.outOf(tr);
+    if (o <= 0) return 1;
+    const GroupBus& g = s.groups[size_t(o - 1)];
+    if (g.mute) return 0;
+    return std::pow(std::clamp(g.level, 0.f, 200.f) / 100.0, 2) * panPow2(g.pan) * fromDb10(eqLoudDb(g.eq, k));
+}
+// the stats of a track's beats again, after the desk moved them (the loudness while it plays, its mean, its peak)
+void restat(TrackEst& te, double nb) {
+    const double was = te.activeDb;
+    double act = 0;
+    te.activeDb = gated(te.bins, 0, &act);
+    te.activity = act;
+    te.sounds = te.activeDb > -70;
+    double sum = 0;
+    for (float x : te.bins) sum += x;
+    te.meanDb = db10(sum / std::max(1.0, nb));
+    if (te.peakDb > -100 && was > -100) te.peakDb += te.activeDb - was;
+}
+// After every track: a keyed COMPRESSOR ducks its track beat by beat as its key plays (the key's level that beat
+// through the curve, held for its release and the hit, the rest of the beat untouched; no makeup), a keyed NOISE GATE
+// opens for as long and shuts by its RANGE the rest; then each GROUP's COMPRESSORs on what its tracks sum to, the gain
+// shared by them. (Tracks carried over from an earlier estimate have theirs already.)
+void deskPass(const Song& s, const Calib& c, SongEst& out, size_t nb, double B) {
+    const double toMs = fromDb10(0.691) / 2;
+    for (int t = 0; t < s.nTracks; ++t) {
+        const Track& tr = s.tracks[size_t(t)];
+        TrackEst& te = out.tracks[size_t(t)];
+        if (te.desked || tr.mute || te.bins.size() != nb) continue;
+        bool moved = false;
+        for (int q = 0; q < tr.nInserts; ++q) {
+            const InsertSlot& in = tr.inserts[size_t(q)];
+            if (!in.on || !insertKeyed(in.type) || in.key < 0 || in.key >= s.nTracks) continue;
+            const Track& kt = s.tracks[size_t(in.key)];
+            const TrackEst& ke = out.tracks[size_t(in.key)];
+            const bool padKey = in.keyPad >= 0 && kt.mode == MODE_DRUMS;
+            const std::vector<float>* kb = padKey ? (ke.padRaw.size() == 8 ? &ke.padRaw[size_t(std::min(in.keyPad, 7))] : nullptr) : &ke.raw;
+            if (!kb || kb->size() != nb) continue;
+            const double mix = std::clamp(in.mix, 0.f, 100.f) / 100;
+            // the key's hit dies away over its decay (a pad's envelope; a track's, a quarter second): 60 dB in that time
+            double decay = 0.25;
+            if (padKey && size_t(in.keyPad) < kt.kit.size()) { double d = 0; for (const Op& o : kt.kit[size_t(in.keyPad)].ops) if (o.type != OP_OFF) d = std::max(d, double(o.env.d) * (o.type == OP_DRUM ? 1.9 : 1.0)); if (d > 0) decay = std::max(0.05, d / 1000); } // (a DRUM's decay: its body 60 dB down in about twice its D, Drums.cpp)
+            // a beat in 5 ms steps: the key's level falling from the hit, the gain the curve wants, glided by the attack
+            // and the release (a gate: open over the threshold, held, then closing over its release, to its RANGE)
+            const int steps = std::max(1, int(B / 0.005));
+            const double rel = std::exp(-0.005 / (double(in.type == INS_COMPRESSOR ? dyn::releaseMs(in.p[3]) : dyn::gateReleaseMs(in.p[3])) * 0.001));
+            for (size_t b = 0; b < nb; ++b) {
+                if ((*kb)[b] <= 0 && in.type == INS_COMPRESSOR) continue;
+                // (the hit's peak over the beat's mean: a beat's energy in a decay of tau, its power 10 log(B / tau) over the mean)
+                const double tau = std::min(B, decay / 13.8), lvl0 = (*kb)[b] > 0 ? db10((*kb)[b] * toMs) + db10(B / tau) : -200;
+                double gr = 0, sum = 0; // (dB; the gain's power summed)
+                for (int k = 0; k < steps; ++k) {
+                    const double lv = lvl0 - 60 * (k * 0.005) / decay;
+                    double want;
+                    if (in.type == INS_COMPRESSOR) want = dyn::compGainDb(float(lv), dyn::thresholdDb(in.p[0]), dyn::ratio(in.p[1]));
+                    else want = lv > dyn::gateThresholdDb(in.p[0]) - dyn::GATE_HYST_DB || k * 0.005 < dyn::GATE_HOLD_MS * 0.001 && lvl0 > dyn::gateThresholdDb(in.p[0]) ? 0 : -dyn::gateRangeDb(in.p[1]);
+                    gr = want < gr ? want : want + (gr - want) * rel;
+                    sum += fromDb10(gr);
+                }
+                const double gb = sum / steps;
+                const double a = (1 - mix) + mix * std::sqrt(std::max(0.0, gb));
+                te.bins[b] = float(te.bins[b] * a * a);
+            }
+            moved = true;
+        }
+        if (moved) restat(te, double(nb));
+        te.desked = true;
+    }
+    for (int g = 0; g < s.nGroups; ++g) {
+        const GroupBus& G = s.groups[size_t(g)];
+        std::vector<int> in;
+        bool kit = false;
+        for (int t = 0; t < s.nTracks; ++t) if (s.outOf(s.tracks[size_t(t)]) == g + 1 && out.tracks[size_t(t)].bins.size() == nb && !out.tracks[size_t(t)].grouped) { in.push_back(t); kit |= s.tracks[size_t(t)].mode == MODE_DRUMS; }
+        if (in.empty()) continue;
+        std::vector<double> sum(nb, 0.0), gain(nb, 1.0);
+        for (int t : in) for (size_t b = 0; b < nb; ++b) sum[b] += out.tracks[size_t(t)].bins[b];
+        bool any = false;
+        for (int q = 0; q < G.nInserts; ++q) {
+            const InsertSlot& x = G.inserts[size_t(q)];
+            if (!x.on || x.type != INS_COMPRESSOR || x.key >= 0) continue;
+            const double thr = dyn::thresholdDb(x.p[0]), rat = dyn::ratio(x.p[1]), mk = dyn::makeupDb(float(thr), float(rat)), mix = std::clamp(x.mix, 0.f, 100.f) / 100;
+            for (size_t b = 0; b < nb; ++b) {
+                const double p = sum[b] * gain[b];
+                if (p <= 0) continue;
+                const double lvl = db10(p * toMs) + 0.5 * (kit ? c.crestK : c.crestP) + (kit ? c.compDetK : c.compDet);
+                const double a = (1 - mix) + mix * std::sqrt(fromDb10(dyn::compGainDb(float(lvl), float(thr), float(rat)) + mk));
+                gain[b] *= a * a;
+            }
+            any = true;
+        }
+        for (int t : in) {
+            TrackEst& te = out.tracks[size_t(t)];
+            if (any) { for (size_t b = 0; b < nb; ++b) te.bins[b] = float(te.bins[b] * gain[b]); restat(te, double(nb)); }
+            te.grouped = true;
+        }
+    }
+}
+
 SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs) { return estimate(s, bank, c, maxSecs, nullptr, nullptr); }
 SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs, const SongEst* reuse, const std::vector<double>* scale) {
     SongEst out;
@@ -471,6 +585,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         std::map<long, Shape> spectra; // (SmartEq.h) by note and cut lane
         std::map<int, std::pair<double, double>> pads; // a pad's energy per hit at a velocity, and its share through the tone
         std::map<int, std::pair<Shape, double>> padSpec; // (SmartEq.h) a pad's spectrum, and the energy it has played
+        double padPre[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };    // (section 35) a pad's hit before its strip, against after it
         std::vector<double> onsets;
         // a pad's energy by how long it rings before something cuts it (its next hit, or a pad of its choke group: Engine.cpp
         // noteOn releases those, steal() fades a retriggered one in 4 ms): its share of its first 400 ms, at 10 ms steps
@@ -620,8 +735,11 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                             pv.gainDb += preInsertDb(P, comp);
                             double e = refPower(pv) * 0.4;
                             if (acc) e *= std::pow(1 + 0.6 * P.accent / 100, 2);
-                            pit = pads.emplace(pkey, std::make_pair(e, pv.tone)).first;
                             if (!padSpec.count(pad)) padSpec.emplace(pad, std::make_pair(pv.shape, 0.0));
+                            // (the desk, section 35: the energy before its pad's strip, for a key; then through the strip)
+                            const double ps = padStripPow(P.strip, padSpec[pad].first.k);
+                            pit = pads.emplace(pkey, std::make_pair(e * ps, pv.tone)).first;
+                            padPre[pad] = ps > 0 ? 1 / ps : 0;
                         }
                         // what cuts it: the next hit of this pad, or of another in its choke group
                         double cutT = 1e9;
@@ -633,6 +751,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                         const double cut = cutT < 0.4 ? cutShare(pad, P, cutT) : 1.0;
                         const size_t b = size_t(std::max(0.0, st / B));
                         if (b < nb) { te.bins[b] += float(pit->second.first * lvl * cut); if (!toned.empty()) toned[b] += float(pit->second.first * pit->second.second * lvl * cut); }
+                        if (b < nb) { if (te.padRaw.empty()) te.padRaw.assign(8, std::vector<float>(nb, 0.f)); te.padRaw[size_t(pad)][b] += float(pit->second.first * padPre[pad] * lvl * cut); }
                         if (b < nb) { padSpec[pad].second += pit->second.first * lvl * cut; onsets.push_back(st); }
                         noteSecs += B;
                         continue;
@@ -677,6 +796,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             }
         }
         for (float& x : te.bins) x = float(x * fromDb10(ctxDb) / B);
+        for (auto& pr : te.padRaw) for (float& x : pr) x = float(x * fromDb10(ctxDb) / B);
+        te.raw = te.bins; // (section 35: what a KEY on this track hears, before its inserts and its fader)
         // the inserts, in order, beat by beat, on the track as the voices leave it (Process.cpp: the inserts, then the
         // trim and compensation, then the strip). A beat's power here is loudness (K-weighted), the clippers'
         // ceilings are in a channel's mean square: + 0.691 dB, half of it a channel (L = R)
@@ -708,6 +829,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 const bool tone = !toned.empty() && !toneUsed;
                 toneUsed |= tone;
                 for (size_t b = 0; b < nb; ++b) { float& x = te.bins[b]; if (x <= 0) continue; const double ms = x * toMs; x = float(x * wetDry((saturate(ms, drive * drive, 1, fromDb10(crestDb), c.knee) * (tone ? toned[b] : 1.f) + qn) / ms)); }
+            } else if (in.type == INS_COMPRESSOR && in.key >= 0) {
+                // (keyed by another part, section 35: it ducks with the key, worked out once every track is: deskPass)
             } else if (in.type == INS_COMPRESSOR) {
                 // its detector (half peak, half mean square) at a beat's level and crest; the curve and the makeup
                 const double thr = dyn::thresholdDb(in.p[0]), rat = dyn::ratio(in.p[1]), mk = dyn::makeupDb(float(thr), float(rat));
@@ -737,7 +860,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             for (float& x : te.bins) x = float(x * g);
         }
         // the trim and compensation, the LEVEL lanes (time-weighted), the strip
-        const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb);
+        const double k = fromDb10(trackGainDb(tr, comp)) * lv * lv * panPow * fromDb10(eqDb) * groupPow(s, tr, te.spec.k); // (section 35: and its GROUP's strip)
         double before = 0, after = 0;
         for (size_t b = 0; b < nb; ++b) {
             const double x = te.bins[b] * k;
@@ -763,6 +886,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         te.peakDb = te.sounds ? (active.empty() ? te.activeDb : pct(active, 99)) + 0.691 - 3.01 + c.crest[te.role] : -100;
         te.refDb = drums ? -100 : patchLoudness(tr.patch, bank, 48, c);
     }
+    deskPass(s, c, out, nb, B); // (section 35: the keyed dynamics and the GROUPs' compressors)
     // the master: the tracks and their sends' returns, the master level and the song's trim
     std::vector<float> bus(nb, 0.f), pk(nb, 0.f);
     for (int t = 0; t < s.nTracks; ++t) {

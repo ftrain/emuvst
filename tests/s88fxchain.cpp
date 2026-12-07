@@ -290,7 +290,7 @@ int main() {
         const Status st = rig.e().status();
         check(std::fabs(st.feedNow[1] - 100) < 0.5 && std::fabs(st.feedNow[0]) < 1e-6, "a lane on FEED B moves the chain's feed (to " + f2(st.feedNow[1]) + ")");
         check(destIndex("FEED A") > 0 && destIndex("FEED C") == destIndex("FEED A") + 2 && destIndex("TRACK WIDTH") == destIndex("FEED A") + 3 &&
-              destIndex("FEED A") > destIndex("PAD 8 MUTE") && destIndex("TRACK WIDTH") == destIndex("FEED C") + 1 && destIndex("FX A P1") == destIndex("TRACK WIDTH") + 1, "FEED A..C and TRACK WIDTH are destinations, appended (the indexes before them hold; the send slots' parameters after, section 37)");
+              destIndex("FEED A") > destIndex("PAD 8 MUTE") && destIndex("TRACK WIDTH") == destIndex("FEED C") + 1 && destIndex("FX A P1") == destIndex("TRACK WIDTH") + 1 && destIndex("INSERT 1 KEY HP") == destIndex("FX C P4") + 1, "FEED A..C and TRACK WIDTH are destinations, appended (the indexes before them hold; the send slots' parameters after, section 37)");
         // WIDTH on the strip
         Stereo in = chord(1, 0.3);
         for (size_t i = 0; i < in.R.size(); ++i) in.R[i] = float(in.L[i] * 0.6 + 0.2 * std::sin(2 * M_PI * 3000 * double(i) / SR)); // a stereo part

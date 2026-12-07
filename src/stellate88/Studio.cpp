@@ -596,6 +596,23 @@ std::string Studio::statusJson(bool withTape) const {
         o += ",\"glue\":["; num(std::round(m.glueGr[0] * 100) / 100); o += ','; num(std::round(m.glueGr[1] * 100) / 100); o += ','; num(std::round(m.glueGr[2] * 100) / 100);
         o += "],\"tape\":"; num(std::round(m.tapeDb * 10) / 10);
         o += ",\"latency\":"; num(eng->latencySamples());
+        // ---- the MXA-88 desk (section 35): the phase meter, each strip's dynamics, the groups', the pad strips' meters
+        o += ",\"corr\":"; num(std::round(m.corr * 100) / 100);
+        o += ",\"mid\":"; num(std::round(m.midDb * 10) / 10);
+        o += ",\"side\":"; num(std::round(m.sideDb * 10) / 10);
+        o += ",\"masterEq\":"; o += m.masterEq ? "true" : "false";
+        o += ",\"dyn\":[";
+        for (int t = 0; t < nt; ++t) { if (t) o += ','; num(std::round(m.dynGr[t] * 10) / 10); }
+        o += "],\"groups\":[";
+        for (int g = 0; g < numGroups; ++g) { if (g) o += ','; o += "{\"peak\":"; num(std::round(m.groupPeak[g] * 1000) / 1000); o += ",\"dyn\":"; num(std::round(m.groupGr[g] * 10) / 10); o += '}'; }
+        o += "],\"pads\":[";
+        for (int t = 0; t < nt; ++t) {
+            if (t) o += ',';
+            o += '[';
+            for (int p = 0; p < 8; ++p) { if (p) o += ','; num(std::round(m.padPeak[t][p] * 1000) / 1000); }
+            o += ']';
+        }
+        o += "]";
         o += "},\"remix\":{\"state\":\"";
         static const char* const RS[4] = { "IDLE", "ARMED", "RUNNING", "ENDING" };
         o += RS[std::clamp(s.remix.state, 0, 3)];

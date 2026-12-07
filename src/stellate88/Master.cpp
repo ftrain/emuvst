@@ -41,11 +41,14 @@ void Master::prepare(double rate) {
     }
     hop = std::max(1, int(sr * 0.1));
     monoHzNow = -1;
+    eq.prepare(sr);
     reset();
 }
 
 void Master::reset() {
     for (auto& b : sideHp) b.reset();
+    eq.reset();
+    cLR = cLL = cRR = 0;
     for (int k = 0; k < 2; ++k) { lo1[k].reset(); mhi1[k].reset(); }
     hw = 0;
     sinceLow = 1 << 20;
@@ -96,6 +99,10 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         for (int i = 0; i < n; ++i) { trimNow += (tg - trimNow) * k; L[i] *= trimNow; R[i] *= trimNow; }
         trim = tg;
     } else if (tg != 1) for (int i = 0; i < n; ++i) { L[i] *= tg; R[i] *= tg; }
+    // ---------------------------------------------------------------- the master EQ (section 35): the strip EQ's three
+    // bands and LOW CUT, as a rack EQ before the bus compressor; flat is bypassed (bit-transparent)
+    eq.process(m.eq, L, R, n);
+    st.masterEq = !m.eq.flat();
     // ---------------------------------------------------------------- mono bass
     if (m.monoHz != monoHzNow) { monoHzNow = m.monoHz; for (auto& b : sideHp) b.highpass(m.monoHz, 0.70710678, sr); }
     {
@@ -297,6 +304,23 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
     tpHold = 0;
     for (float x : tpBins) tpHold = std::max(tpHold, x);
     st.truePeak = tpHold > 1e-9f ? 20 * std::log10(tpHold) : -100.f;
+    // ---------------------------------------------------------------- the phase meter (section 35): the correlation of
+    // the left and the right (+1 mono, 0 unrelated, -1 out of phase: what a mono radio cancels), and the mid's and the
+    // side's level, each over 300 ms
+    {
+        double lr = 0, ll = 0, rr = 0;
+        for (int i = 0; i < n; ++i) { lr += double(L[i]) * R[i]; ll += double(L[i]) * L[i]; rr += double(R[i]) * R[i]; }
+        const double a = 1 - std::exp(-double(n) / (0.3 * sr));
+        cLR += (lr / n - cLR) * a; cLL += (ll / n - cLL) * a; cRR += (rr / n - cRR) * a;
+        const double den = std::sqrt(cLL * cRR);
+        st.corr = den > 1e-12 ? float(std::clamp(cLR / den, -1.0, 1.0)) : 1.f;
+        const double mid = (cLL + cRR + 2 * cLR) / 4, side = std::max(0.0, (cLL + cRR - 2 * cLR) / 4);
+        st.midDb = mid > 1e-12 ? float(10 * std::log10(mid)) : -100.f;
+        st.sideDb = side > 1e-12 ? float(10 * std::log10(side)) : -100.f;
+        if (cLL < 1e-30) cLL = 0;
+        if (cRR < 1e-30) cRR = 0;
+        if (std::fabs(cLR) < 1e-30) cLR = 0;
+    }
     // nothing denormal leaves the master (the filters' tails die away into the smallest floats otherwise)
     for (int i = 0; i < n; ++i) { if (std::fabs(L[i]) < 1e-25f) L[i] = 0; if (std::fabs(R[i]) < 1e-25f) R[i] = 0; }
 }

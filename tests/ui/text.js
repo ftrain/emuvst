@@ -98,8 +98,8 @@ module.exports = (H, assert) => {
     H.frames(1); h = H.hit('dlg.input'); gap(); H.click(h.x + 6, h.y + 8); assert(K.edit, 'a click opened it again'); H.key('ArrowDown', cmd); H.type(' sea'); H.frames(1); gap(); H.click(h.x + h.w / 2, h.y - 12);
     assert(!K.edit && K.dialog, 'a click away'); assert(/sea$/.test(K.dialog.value), 'kept: ' + K.dialog.value);
     // what is written: one undo step of the song (cmd-Return in an area is OK)
-    H.frames(1); h = H.hit('dlg.input'); gap(); H.click(h.x + 6, h.y + 8); H.key('a', cmd); H.type('kyrie'); H.key('Enter'); H.type('eleison'); H.key('Enter', cmd);
-    await H.until(() => C.ran.some(x => x.id === 'words.set')); H.frames(1);
+    H.frames(1); h = H.hit('dlg.input'); gap(); H.click(h.x + 6, h.y + 8); H.key('a', cmd); H.type('kyrie'); H.key('Enter'); H.type('eleison'); const ran0 = C.ran.length; H.key('Enter', cmd);
+    await H.until(() => C.ran.slice(ran0).some(x => x.id === 'words.set')); H.frames(1); // (this test's write: an earlier test's words.set is in C.ran too)
     assert(!K.edit && !K.dialog, 'cmd-Return wrote it'); assert.notStrictEqual(notes(), before, 'the words are on the notes');
     assert(H.calls.some(c => c[0] === 'keyFocus' && c[1] === false), 'the plugin is told the keys are its again');
     V.undo(); assert.strictEqual(notes(), before, 'one undo: the whole edit');

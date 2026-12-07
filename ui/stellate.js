@@ -1627,7 +1627,16 @@ function profileTrack(song, t, m, g, gx) {
       if (B.hasInsert('COMPRESSOR')) ins.push({ type: 'COMPRESSOR', p: [60, 70, 40, 60], steps: 0xFFFF, mix: D.parallel, on: 1 });
       else if (!tr.inserts.some(x => x.type === 'DRIVE')) ins.push({ type: 'DRIVE', p: [Math.round(D.parallel / 4), 70, 20, 40], steps: 0xFFFF, mix: Math.round(D.parallel * 0.6), on: 1 });
     }
-    if (D.punch > 0 && B.hasInsert('TRANSIENT')) ins.push({ type: 'TRANSIENT', p: [D.punch, 50, 50, 50], steps: 0xFFFF, mix: 100, on: 1 });
+    // (the MXA-88 desk, section 35: the drum track is the kit's bus, its COMPRESSOR the glue; the punch goes on the
+    // kick's and the snare's own strips, a TRANSIENT each, and where the room is GATED the snare's tail is gated tight
+    // before it reaches the room. Without the desk, the TRANSIENT on the whole kit as before)
+    const kick = B.padOf(tr, /KICK|BD|BASS ?DRUM/, 0), snare = B.padOf(tr, /SNARE|SD/, 1);
+    if (D.punch > 0 && B.hasInsert('TRANSIENT') && B.hasInsert('NOISE GATE') && Array.isArray(tr.kit) && tr.kit[kick] && tr.kit[snare]) {
+      const strip = (k, insert) => { tr.kit[k] = Object.assign({}, tr.kit[k], { strip: Object.assign({ level: 100, pan: 0, sends: [0, 0, 0], sendPre: [0, 0, 0], eq: null }, tr.kit[k].strip || {}, { insert }) }); };
+      strip(kick, { type: 'TRANSIENT', p: [Math.round(50 + D.punch * 0.8), 45, 50, 50], steps: 0xFFFF, mix: 100, mode: 0, on: 1 });
+      strip(snare, D.space === 'GATED' ? { type: 'NOISE GATE', p: [45, 70, 20, 30], steps: 0xFFFF, mix: 100, mode: 0, on: 1 }
+        : { type: 'TRANSIENT', p: [Math.round(50 + D.punch * 0.6), 55, 50, 50], steps: 0xFFFF, mix: 100, mode: 0, on: 1 });
+    } else if (D.punch > 0 && B.hasInsert('TRANSIENT')) ins.push({ type: 'TRANSIENT', p: [D.punch, 50, 50, 50], steps: 0xFFFF, mix: 100, on: 1 });
     if (D.tape > 0 && !tr.inserts.some(x => x.type === 'CRUSHER') && ins.length + tr.inserts.length < 3 && D.tape >= 40) ins.push({ type: 'CRUSHER', p: [10, 0, Math.round(D.tape / 3), 70], steps: 0xFFFF, mix: Math.round(D.tape * 0.6), on: 1 });
     tr.inserts = tr.inserts.concat(ins).slice(0, 3);
     // the kit's width (hats, toms, ride spread) and its toms' and cymbals' prominence
@@ -1645,6 +1654,8 @@ function profileTrack(song, t, m, g, gx) {
   }
 }
 B.profileTrack = profileTrack;
+// a kit's pad by its name (the kick, the snare), else the GROOVE mangle's own place for it
+B.padOf = (tr, re, def) => { const k = (tr.kit || []).findIndex(p => p && re.test(String(p.name || ''))); return k >= 0 ? k : def; };
 // the dynamics by role and genre (B.eqProfile's dyn): the drums' parallel COMPRESSOR and TRANSIENT where the genre wants
 // weight and attack (a full mix profile's own drums: profileTrack's); a COMPRESSOR on the bass, the voice, the lead
 // where the genre says. Pads and keys nothing. Two inserts at most on a member (a kit with its colour's: as it was).

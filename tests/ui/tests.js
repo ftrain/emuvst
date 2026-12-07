@@ -634,6 +634,7 @@ module.exports = (H, assert) => {
     const before = json(), lintNow = () => [...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have);
     for (const pg of ['mix', 'chords', 'band', 'arrange']) { K.lint.clear(); H.page(pg); assert(!K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': no track list'); assert.deepStrictEqual(V.pageRect().x, 6, pg + ': the full width'); assert.deepStrictEqual(lintNow(), [], pg + ': the lints'); }
     for (const pg of ['notes', 'sound']) { H.page(pg); assert(K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': the track list stays'); }
+    U.mix.scroll = 0; U.mix.pads = {}; // (the strips from the first: an earlier test may have scrolled them or opened a kit's pads)
     H.page('mix'); const s0 = H.hit('mx.sel0'), s1 = H.hit('mx.sel1'); assert(s1.x - s0.x >= 72, 'a strip an eighth of the width the master strip leaves: ' + (s1.x - s0.x)); assert(H.hit('mx.mhead').x > H.hit('mx.sel7').x, 'the master at the right end of the strips');
     H.clickId('mx.sel1'); assert.strictEqual(U.track, 1, 'a strip\'s name selects its track'); for (const id of ['mx.m1', 'mx.s1']) assert(H.hit(id), id);
     const r = V.pageRect(), foot = r.y + r.h;
@@ -969,14 +970,16 @@ module.exports = (H, assert) => {
       for (const n of PACK.concat(SENDS)) assert(labels.includes(n), 'the insert list has ' + n);
       closeAll();
       for (const n of ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']) assert(D.FX_TYPES.includes(n), 'the send list has ' + n);
-      // VOCODER: a KEY pick; another track is its key, its own track refused, NONE clears it
+      // VOCODER: a KEY pick (the desk's, section 35); another track is its key, its own track and the pads not offered, NONE
+      // clears it, no KEY HP (the engine high-passes only a COMPRESSOR's or NOISE GATE's key)
       C.exec('insert.type', { t: 0, slot: 0, value: D.INSERTS.indexOf('VOCODER') }); H.frames(1);
       assert.strictEqual(V.inserts(V.tr())[0].type, 'VOCODER');
-      const kp = H.hit('mx.ikey'); assert(kp && kp.kind === 'pick', 'a KEY pick');
+      const kp = H.hit('mx.ikey'); assert(kp && kp.kind === 'pick', 'a KEY pick'); assert(!H.hit('mx.ikhp'), 'no KEY HP');
       assert.strictEqual(kp.get(), 0, 'NONE at first');
-      C.exec('insert.key', { t: 0, slot: 0, value: 2 }); assert.strictEqual(V.inserts(V.tr())[0].key, 1, 'track 2 is the key');
-      assert.strictEqual(C.exec('insert.key', { t: 0, slot: 0, value: 1 }), false, 'its own track refused');
-      C.exec('insert.key', { t: 0, slot: 0, value: 0 }); assert(!('key' in V.inserts(V.tr())[0]), 'NONE: no key');
+      const ch = V.keyChoices(M.song, { t: 0, slot: 0 });
+      assert.strictEqual(ch[0].label, 'NONE'); assert(!ch.some(q => q.key === 0), 'its own track not offered'); assert(!ch.some(q => q.keyPad >= 0), 'no pads');
+      C.exec('insert.key', { t: 0, slot: 0, value: ch.findIndex(q => q.key === 1) }); assert.strictEqual(V.inserts(V.tr())[0].key, 1, 'track 2 is the key');
+      C.exec('insert.key', { t: 0, slot: 0, value: 0 }); assert(!(V.inserts(V.tr())[0].key >= 0), 'NONE: no key');
       V.undo(); assert.strictEqual(V.inserts(V.tr())[0].key, 1, 'one undo');
       // HALL as an insert: the send's settings, a MIX of 30
       C.exec('insert.add', { t: 0, type: 'HALL' }); H.frames(1);

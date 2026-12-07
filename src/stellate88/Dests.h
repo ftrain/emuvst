@@ -33,7 +33,8 @@ enum DestField {
     F_OP_COARSE, // (s88-voicebatch-sample) a SAMPLE operator's COARSE, semitones (op: 0..3)
     F_T_FEED,    // the DSP-88 chain's FEED of a slot (op: 0..2), song-wide: every track's move adds (Process.cpp)
     F_T_WIDTH,   // the strip's WIDTH (0..200)
-    F_T_FXP      // a send slot's parameter (op: the slot 0..2, sub: 0..3; section 37), song-wide as FEED: every track's move adds
+    F_T_FXP,     // a send slot's parameter (op: the slot 0..2, sub: 0..3; section 37), song-wide as FEED: every track's move adds
+    F_T_KEYHP, F_T_PADLEVEL, F_T_PADPAN, F_T_PADSEND // the MXA-88 desk (section 35): an insert's key high-pass (op: the insert); a pad strip's (op: the pad; sub: the send)
 };
 int padMuteDest(int pad); // PAD n MUTE's index (pad 0..7)
 

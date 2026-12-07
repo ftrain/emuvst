@@ -330,6 +330,12 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# the MXA-88 desk (section 35): the sidechain key, the NOISE GATE, pre-fader sends, polarity, the GROUPs, the pad strips,
+# the master EQ, the phase meter, MONO, the host parameters; songs without them sample for sample as before
+add_executable(s88mixdesk tests/s88mixdesk.cpp)
+target_link_libraries(s88mixdesk PRIVATE s88_engine)
+add_test(NAME s88mixdesk COMMAND s88mixdesk WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # MANGLE operators: a layer's own notes (an ARP over a held pad, two layers, the FM rule, live keys, words), SIMD equals
 # scalar, the pool, SMART MIX
 add_executable(s88opmangle tests/s88opmangle.cpp)

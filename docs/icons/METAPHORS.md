@@ -27,10 +27,10 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
 | `undo` | 12, 24 | an arrow turning back to the left | edit.undo, band.undo, mix.smartUndo |
 | `redo` | 12, 24 | an arrow turning back to the right | edit.redo |
-| `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, drv.clear, v-files INIT, init.part, mix.flat, fx.init, ... |
-| `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, lo-notes TYPE IT, file.rename, track.rename, prog.rename, scene.rename, ... |
+| `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, pad.reset, drv.clear, v-files INIT, init.part, mix.flat, ... |
+| `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, lo-notes TYPE IT, file.rename, track.rename, prog.rename, group.rename, ... |
 | `check` | 12 | a green tick: done | track.lang, track.wordsFrom |
-| `power` | 12, 24 | the power switch sign: on and off | insert.bypass, lane.on, mangle.bypass, track.eqOn, morph.on |
+| `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
 | `gear` | 12, 24 | a steel cog: settings | kit:927, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:432, mix.slot, drawn in v-mix, v-mod:145, ... |
 | `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize |
@@ -38,7 +38,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bake` | 12 | a loaf of bread: bake into notes |  |
 | `fill` | 12, 24 | two drumsticks over a drum: a fill | lo-arrange ANOTHER COLOUR, transport.fill, scene.color |
 | `more16` | 12, 16, 32 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
-| `smartmix` | 12, 24 | a fader and a magic sparkle over it: the mix set by itself | mix.smart, v-mix:455 |
+| `smartmix` | 12, 24 | a fader and a magic sparkle over it: the mix set by itself | mix.smart, v-mix:501 |
 
 ## Arrows
 
@@ -69,7 +69,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 |---|---|---|---|
 | `pencil` | 12, 24 | a yellow pencil: draw | lo-notes DRAW, roll.draw, note.add, drum.hit, lane.tool, lane.set, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
-| `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, insert.move, ... |
+| `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, group.select, ... |
 | `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes:463, sample.toKeys |
 | `steps` | 12 | two rows of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12, 16, 24, 32 | three note heads on one stem, on the staff: a chord | page chords, chord.select, scene.prog, menu.sceneProg, drawn in v-chords, follow.adopt, ... |
@@ -77,13 +77,13 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:932 |
 | `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:931, v-sound:476 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:210, page glideMode, v-sound:476 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:476 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | v-driver:346, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:150, scene.launch |
-| `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange |
+| `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange, group.mute |
 | `speaker` | 12, 24 | a loudspeaker and its sound: hear it | lo-notes SAY IT, lo-sample:27, sound.audition, sample.audition, drawn in v-sample, voice.say |
-| `solo` | 12, 24 | headphones: hear this one alone | pad.solo, track.solo |
+| `solo` | 12, 24 | headphones: hear this one alone | pad.solo, track.solo, group.solo |
 | `ruler` | 12, 24 | a wooden ruler: a straight line | lane.tool, lane.line, sub.resize |
 | `flip` | 12 | a shape and its reflection: flip it over | sel.flip |
 | `follow` | 12, 16, 24 | two notes riding a chord line as it steps up: the notes follow the chords | track.follow, menu.follow, follow.adopt |
@@ -101,7 +101,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pSample` | 12, 16, 24, 32 | a cassette: the samples | page sample, go.sample |
 | `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | page voice, go.notes, v-voice:76, words.open, menu.words, words:158 |
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | drawn in main, mangle.select, v-notes MANGLES |
-| `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, fx.reverbLast, drawn in v-mix, v-mix:557, v-table:422 |
+| `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, fx.reverbLast, drawn in v-mix, v-mix:441, v-mix:602, v-table:422 |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:546 |
 | `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:529 |
@@ -155,44 +155,44 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `fx:OFF` | 12, 16, 32 | an empty socket: no effect | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:TRANCE GATE` | 12, 16 | a level-crossing barrier: the sound let through, then stopped, in time | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:CHOPPER` | 12, 16, 24 | a cleaver: chops the sound | lo-mix:66, lo-mix:72, v-mix TYPE, sample.chop |
-| `fx:FILTER` | 12, 16 | a funnel: lets some through | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:DRIVE` | 12, 16 | a flame: hot, driven | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:CRUSHER` | 12, 16 | a wave cut into stairs on a screen: fewer bits, a lower rate | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:AUTOPAN` | 12, 16 | two speakers and a two-way arrow over them: the sound moving between them | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:HALL` | 12, 16 | a concert hall | lo-mix:77, fx.type |
-| `fx:PLATE` | 12, 16 | a steel plate on springs, ringing | lo-mix:77, fx.type |
-| `fx:ROOM` | 12, 16 | a room with a door | lo-mix:77, fx.type |
-| `fx:GATED` | 12, 16 | a fence: the reverb cut short | lo-mix:77, fx.type |
-| `fx:ECHO` | 12, 16 | repeats, dying away | lo-mix:77, fx.type |
-| `fx:PING-PONG` | 12, 16 | a bat and its ball: left, right | lo-mix:77, fx.type |
-| `fx:ENSEMBLE` | 12, 16 | three singers: a chorus | lo-mix:77, fx.type |
-| `fx:FLANGER` | 12, 16 | a comb | lo-mix:77, fx.type |
-| `fx:PHASER` | 12, 16 | a swirl | lo-mix:77, fx.type |
-| `fx:TAPE ECHO` | 12, 16 | a reel of tape, the tape wound on it | lo-mix:77, fx.type |
-| `fx:SHIMMER` | 12, 16 | a sparkle | lo-mix:77, fx.type |
-| `fx:COMPRESSOR` | 12, 16 | a spring squeezed between two plates: the compressor | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:TRANSIENT` | 12, 16 | the envelope of a hit on a screen, a sharp peak then falling away: the transient shaper | lo-mix:66, lo-mix:72, v-mix TYPE |
-| `fx:FUZZ` | 12, 16 | a round fuzz pedal, its two knobs and its footswitch: fuzz | lo-mix:77, fx.type |
-| `fx:DOUBLER` | 12, 16 | a wave and its copy a little behind it, on a screen: doubled | lo-mix:77, fx.type |
-| `fx:REVERSE` | 12, 16 | the envelope of a hit backwards on a screen, swelling then cut off: reversed | lo-mix:77, fx.type |
-| `fx:WIDTH` | 12, 16 | two arrows pushing out from a line in the middle to both sides: the stereo width | lo-mix:77, fx.type |
-| `fx:HARMONIZER` | 12, 16 | a note and its copy a third higher, in a lighter colour: the harmonizer | lo-mix:77, fx.type |
-| `fx:VOCODER` | 12, 16 | a string synth's keyboard with its gooseneck microphone: the vocoder | lo-mix:77, fx.type |
-| `fx:SPRING` | 12, 16 | a coiled spring, turn on turn, as in a reverb tank: spring reverb | lo-mix:77, fx.type |
-| `fx:ROTARY` | 12, 16 | a rotary speaker: its horn spinning on top of its wooden cabinet | lo-mix:77, fx.type |
-| `fx:WAH` | 12, 16 | a wah pedal from the side, its treadle rocked up on its base | lo-mix:77, fx.type |
-| `fx:TREMOLO` | 12, 16 | a wave on a screen, swelling and shrinking twice: its loudness rising and falling | lo-mix:77, fx.type |
-| `fx:EXCITER` | 12, 16 | a light bulb, lit: the sound brightened (the exciter) | lo-mix:77, fx.type |
-| `fx:FORMANT` | 12, 16 | an open mouth, its lips round a vowel: the formants | lo-mix:77, fx.type |
-| `fx:DE-ESSER` | 12, 16 | an S, a hiss, struck through in red: the esses taken down | lo-mix:77, fx.type |
-| `fx:RING MOD` | 12, 16 | a ring with a cross in it: the ring modulator's sign, two signals multiplied | lo-mix:77, fx.type |
-| `fx:DIMENSION` | 12, 16 | a rack unit with four push buttons in a row: the Dimension's four modes | lo-mix:77, fx.type |
-| `fx:TAPE` | 12, 16 | a cassette, its tape wound on the left hub: tape (its warmth, its hiss) | lo-mix:77, fx.type |
-| `fx:RESONATOR` | 12, 16 | a tuning fork, ringing: the resonator | lo-mix:77, fx.type |
-| `fx:LO-FI` | 12, 16 | a telephone handset: the sound down a phone line | lo-mix:77, fx.type |
+| `fx:OFF` | 12, 16, 32 | an empty socket: no effect | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:TRANCE GATE` | 12, 16 | a level-crossing barrier: the sound let through, then stopped, in time | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:CHOPPER` | 12, 16, 24 | a cleaver: chops the sound | lo-mix:76, lo-mix:83, v-mix TYPE, sample.chop |
+| `fx:FILTER` | 12, 16 | a funnel: lets some through | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:DRIVE` | 12, 16 | a flame: hot, driven | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:CRUSHER` | 12, 16 | a wave cut into stairs on a screen: fewer bits, a lower rate | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:AUTOPAN` | 12, 16 | two speakers and a two-way arrow over them: the sound moving between them | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:HALL` | 12, 16 | a concert hall | lo-mix:134, fx.type |
+| `fx:PLATE` | 12, 16 | a steel plate on springs, ringing | lo-mix:134, fx.type |
+| `fx:ROOM` | 12, 16 | a room with a door | lo-mix:134, fx.type |
+| `fx:GATED` | 12, 16 | a fence: the reverb cut short | lo-mix:134, fx.type |
+| `fx:ECHO` | 12, 16 | repeats, dying away | lo-mix:134, fx.type |
+| `fx:PING-PONG` | 12, 16 | a bat and its ball: left, right | lo-mix:134, fx.type |
+| `fx:ENSEMBLE` | 12, 16 | three singers: a chorus | lo-mix:134, fx.type |
+| `fx:FLANGER` | 12, 16 | a comb | lo-mix:134, fx.type |
+| `fx:PHASER` | 12, 16 | a swirl | lo-mix:134, fx.type |
+| `fx:TAPE ECHO` | 12, 16 | a reel of tape, the tape wound on it | lo-mix:134, fx.type |
+| `fx:SHIMMER` | 12, 16 | a sparkle | lo-mix:134, fx.type |
+| `fx:COMPRESSOR` | 12, 16 | a spring squeezed between two plates: the compressor | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:TRANSIENT` | 12, 16 | the envelope of a hit on a screen, a sharp peak then falling away: the transient shaper | lo-mix:76, lo-mix:83, v-mix TYPE |
+| `fx:FUZZ` | 12, 16 | a round fuzz pedal, its two knobs and its footswitch: fuzz | lo-mix:134, fx.type |
+| `fx:DOUBLER` | 12, 16 | a wave and its copy a little behind it, on a screen: doubled | lo-mix:134, fx.type |
+| `fx:REVERSE` | 12, 16 | the envelope of a hit backwards on a screen, swelling then cut off: reversed | lo-mix:134, fx.type |
+| `fx:WIDTH` | 12, 16 | two arrows pushing out from a line in the middle to both sides: the stereo width | lo-mix:134, fx.type |
+| `fx:HARMONIZER` | 12, 16 | a note and its copy a third higher, in a lighter colour: the harmonizer | lo-mix:134, fx.type |
+| `fx:VOCODER` | 12, 16 | a string synth's keyboard with its gooseneck microphone: the vocoder | lo-mix:134, fx.type |
+| `fx:SPRING` | 12, 16 | a coiled spring, turn on turn, as in a reverb tank: spring reverb | lo-mix:134, fx.type |
+| `fx:ROTARY` | 12, 16 | a rotary speaker: its horn spinning on top of its wooden cabinet | lo-mix:134, fx.type |
+| `fx:WAH` | 12, 16 | a wah pedal from the side, its treadle rocked up on its base | lo-mix:134, fx.type |
+| `fx:TREMOLO` | 12, 16 | a wave on a screen, swelling and shrinking twice: its loudness rising and falling | lo-mix:134, fx.type |
+| `fx:EXCITER` | 12, 16 | a light bulb, lit: the sound brightened (the exciter) | lo-mix:134, fx.type |
+| `fx:FORMANT` | 12, 16 | an open mouth, its lips round a vowel: the formants | lo-mix:134, fx.type |
+| `fx:DE-ESSER` | 12, 16 | an S, a hiss, struck through in red: the esses taken down | lo-mix:134, fx.type |
+| `fx:RING MOD` | 12, 16 | a ring with a cross in it: the ring modulator's sign, two signals multiplied | lo-mix:134, fx.type |
+| `fx:DIMENSION` | 12, 16 | a rack unit with four push buttons in a row: the Dimension's four modes | lo-mix:134, fx.type |
+| `fx:TAPE` | 12, 16 | a cassette, its tape wound on the left hub: tape (its warmth, its hiss) | lo-mix:134, fx.type |
+| `fx:RESONATOR` | 12, 16 | a tuning fork, ringing: the resonator | lo-mix:134, fx.type |
+| `fx:LO-FI` | 12, 16 | a telephone handset: the sound down a phone line | lo-mix:134, fx.type |
 
 ## Remix
 

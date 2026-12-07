@@ -101,6 +101,11 @@ struct TrackEst {
     int lowNote = -1;        // the lowest note played (pitched; -1: none or a kit)
     double ioi = 0;          // the median time between its notes' onsets (s)
     double atkMs = 0;        // its loudest carrier's attack (ms)
+    // ---- the MXA-88 desk (section 35): what a KEY on it hears (its beats before its inserts and fader; a kit's each pad's),
+    // and whether the desk's pass (keyed dynamics, the GROUPs' compressors) has moved its beats already
+    std::vector<float> raw;
+    std::vector<std::vector<float>> padRaw;
+    bool desked = false, grouped = false;
     std::vector<double> insIn, insInHi, insDr; // the loudness each insert hears (gated; its loud beats', the 90th
                                         // percentile; its swing, as drDb), dB per beat as the bins are; [nInserts]: after the last
 };

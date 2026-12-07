@@ -3902,6 +3902,62 @@ start playing it."*
 ![COMPOSE: a new DUB song](compose/compose_new.png) ![COMPOSE: TECHNO mixed in at 75%, still playing](compose/compose_mix.png)
 ![LO-RES: GENRES](compose/lores_genres.png) ![LO-RES: NEW SONG](compose/lores_new.png) ![LO-RES: MIX IN](compose/lores_mix.png)
 
+## 35. The MXA-88 desk: the key, pad strips, groups, pre and post (2026-12-06, branch s88-mixdesk)
+
+What a 1988 console and the rack beside it had that MIX lacked. The ISD-88's desk is the **MXA-88**; everything here is
+a song edit (one undo step) except MONO, which is a listen. A song that uses none of it, or spells out every default,
+plays sample for sample as before (tests/s88mixdesk.cpp says so; the goldens hold).
+
+- **The KEY** (src/stellate88/Model.h `InsertSlot` key, keyPad, keyHp): a COMPRESSOR or the new **NOISE GATE** listens
+  to itself (ITSELF, as ever), another track's voices (before its inserts, EQ and fader; a muted key track still keys:
+  the silent kick is a trick of the trade), or one pad of a DRUMS track (the kick). **KEY HP** high-passes the key
+  (0 off, then the LOW CUT's 20..500 Hz scale) so the bass does not pump the detector. The insert panel's last row:
+  KEY (a choice: ITSELF, each track, each pad of each kit) and KEY HP. A keyed slot shows a white tick on its strip. A
+  key follows its track when tracks are removed, moved or copied (a key on a removed track goes back to ITSELF).
+- **NOISE GATE** (an insert appended to the list, after FUZZ and DOUBLER; Insert.h `dyn::gate*`; 32 on the DSP-88's budget): THRESHOLD -80..0 dB, RANGE 0..80 dB (all the
+  way a gate, a little an expander), ATTACK 0.05..50 ms, RELEASE 5..2000 ms; 3 dB hysteresis, a 15 ms hold.
+- **Pre-fader sends**: each send of a track, a GROUP and a pad strip has a **P** beside its bar; lit, the send is
+  taken before the fader and the pan (the mute still cuts it). `sendPre`, a bit per send.
+- **Polarity**: Ø beside the ROLE on each strip inverts the track at its input (`phase`).
+- **Two GROUP buses** (`song.groups`, at most two; "for the voices, the guitars": a drum track is its own kit's bus).
+  A strip's foot names where it goes, TO MASTER or TO a GROUP, a choice; a track sent there sums into it after its
+  fader and pan. A GROUP has three
+  inserts (keyable), the strip EQ, LEVEL, PAN, sends A..C with P, MUTE and SOLO (its tracks and nothing else), and a
+  meter with its dynamics. **+ GROUP** in MIX's header adds one; its strip, after the tracks', shows how many tracks
+  are in it and its dynamics where a track's trim is; removing it sends them to the master. Host parameters appended: each GROUP's LEVEL, PAN, SEND A..C.
+- **Pad strips**: the arrow at a DRUMS track's name opens a strip for each pad beside the track's, row for row with it: one insert, the strip EQ, a
+  LEVEL (100 unity, 0..127), PAN and sends A..C with P, the pad's MUTE and SOLO (section 23), a meter. Kept in the kit
+  (`kit[k].strip`), so a kit preset carries it. The pads sum into the drum track's own strip, which is the kit's bus.
+  A pad whose strip is as it came is not split out and plays into the kit as it always did. RESET THE PAD STRIP puts
+  one back. Destinations appended: INSERT n KEY HP, and PAD n LEVEL, PAN, SEND A..C (lanes and the mod matrix reach them).
+- **MASTER EQ · LISTEN**, a panel beside the insert editor (the master strip holds the rest), has the **master EQ** (first in the chain; LOW, MID, MID FREQ, HIGH are host parameters),
+  **MONO** (the output folded to mono where it leaves the machine: a check, never saved), a **phase meter** (the
+  output's correlation over 300 ms, -1..+1, with mid and side) and **A / B**: the first press keeps the mix as both A and
+  B; then each press swaps in the other (one undo step). A mix is every strip (level, pan, sends and P, output,
+  polarity, mute and solo, EQ, inserts, each pad's strip), the GROUPs, the effects, the master section and level, never
+  the notes, sounds or arrangement. FORGET A AND B keeps what is heard.
+- **LO-RES**: MIX's STRIP card has OUTPUT and Ø; INSERTS has KEY and KEY HP; **PADS** shows one pad strip at a time,
+  **GROUPS** the two buses, MASTER the master EQ, MONO, A/B and the phase meter.
+- **SMART MIX** hears the desk without rendering (SmartMix.cpp `deskPass`): a keyed COMPRESSOR ducks its track beat by
+  beat as its key plays, a keyed NOISE GATE opens with it, a GROUP's level, pan, EQ and mute and its COMPRESSOR on what
+  its tracks sum to, a pad strip's level, pan, EQ and TRANSIENT; each within a few dB of what is heard (s88mixdesk).
+  The band's drum profile puts the punch on the kick's and the snare's own strips (a TRANSIENT each; in a GATED room a
+  NOISE GATE on the snare) and leaves the kit's COMPRESSOR as the glue; without those inserts, the TRANSIENT on the
+  whole kit as before. New and remixed songs sound different there; existing songs do not.
+- When the strips need the scroll bar (pads open, GROUPs, more than eight), the DAC caption goes and the trim's bands
+  are lower, so every strip keeps its rows.
+- Screens: docs/mixdesk/ (tools/mixdesk_shots.s88).
+
+**Left for later**: the DSP-88's budget counts a track's inserts, not a GROUP's or a pad strip's; a key from an effect return or a GROUP; more than two GROUPs; a GROUP keyed into another; SMART MIX
+moving GROUPs or pad strips itself (it hears them; it does not yet set them).
+
+- **One KEY with the effects pack** (2026-12-07, merging into stellate88): a VOCODER's KEY (section 37) is the same field
+  (`key`), the same command (`insert.key`) and the same buffer in the engine (`keyBuf`, filled once a block for every track
+  some insert listens to: a COMPRESSOR's or NOISE GATE's key, a VOCODER's modulator). A VOCODER's list says NONE where the
+  dynamics say ITSELF, offers no pads (it hears the whole track) and has no KEY HP (the high-pass is the detector's). The
+  NOISE GATE's type sits after DOUBLER and before the pack, whose code takes every type from HARMONIZER on; a song saves
+  an insert by its name, so the order is the program's own.
+
 ## 36. The factory programming: velocity, the filter envelopes, the wheel (2026-12-06, branch s88-patches)
 
 An audit found the 192 factory patches built but hardly programmed: 180 without a filter envelope (every LEAD, KEYS,

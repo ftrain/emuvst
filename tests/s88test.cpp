@@ -381,7 +381,7 @@ int main() {
 
     // the parameters: 16 slots x 11 + MASTER, RETURN A-C, STUTTER, STUTTER LEN, REMIX MODE, REMIX LEN, REMIX MIX, 16 slots x 4 EQ
     {
-        bool ok = numParams == 129;
+        bool ok = numParams == 143; // (and the desk's, section 35: 2 GROUPs x 5, the master EQ's 4)
         Json j = parsed(song);
         char id[32], nm[32];
         for (int i = 0; i < numParams && ok; ++i) {
@@ -397,7 +397,7 @@ int main() {
         }
         paramInfo(5, id, nm);
         std::printf("     %d host parameters; #5 is %s \"%s\"\n", numParams, id, nm);
-        check(ok, "129 host parameters round-trip through the song and its JSON by id");
+        check(ok, "143 host parameters round-trip through the song and its JSON by id");
     }
 
     // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
