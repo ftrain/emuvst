@@ -293,6 +293,60 @@ int main() {
         check(r["report"]["master"]["after"].num(0) > -15 && r["report"]["master"]["gainAfter"].num(0) > r["report"]["master"]["gainBefore"].num(0) + 3,
               "a song 6 dB too quiet with its trim at 0: the trim comes up (" + std::to_string(r["report"]["master"]["gainBefore"].num(0)) + " -> " + std::to_string(r["report"]["master"]["gainAfter"].num(0)) + ", the master " + std::to_string(r["report"]["master"]["after"].num(0)) + " LUFS)");
     }
+    // ---- 8. the DSP-88's chain and its new inserts, reckoned (17.4): band-jazz's tracks, one thing changed at a time
+    {
+        const Json doc = Json::parse(readFile(UI + "/songs/band-jazz.json"), &ok);
+        auto est = [&](const Json& d) { auto st = fresh(); st->setSong(d); Song sg = songFromJson(st->song()); resolveTables(sg, st->bank().tables.get()); resolveSamples(sg, st->bank()); return std::make_pair(sg, smart::estimate(sg, st->bank(), smart::fitted(), 30)); };
+        auto set = [](Json& d, size_t t, const char* k, Json v) { d.find("tracks")->at(t).set(k, std::move(v)); };
+        const auto base = est(doc);
+        size_t lead = 0;
+        for (size_t t = 0; t < doc["tracks"].size(); ++t) if (base.second.tracks[t].role == ROLE_LEAD || base.second.tracks[t].role == ROLE_VOICE) lead = t;
+        // an echo's feedback: 1/(1 - fb^2) of what goes in comes out; what it feeds the reverb is the reverb's ("space"),
+        // its own repeats are not
+        {
+            Song sg = base.first;
+            sg.fx[0].type = FX_ECHO; sg.fx[0].p[1] = 60; sg.fx[0].feed = 50; sg.fx[1].type = FX_HALL; sg.fx[1].p[0] = 60; sg.fx[2].type = FX_OFF;
+            sg.fxOrder[0] = 0; sg.fxOrder[1] = 1; sg.fxOrder[2] = 2;
+            const float sends[3] = { 100, 0, 0 };
+            double out[numFx];
+            smart::chainOut(sg, sends, out);
+            const double fb = 0.6 * 0.85, want = 1 / (1 - fb * fb);
+            check(std::fabs(out[0] - want) < 1e-9, "an ECHO at FEEDBACK 60: its output " + std::to_string(out[0]) + " of what goes in (1/(1-fb^2) = " + std::to_string(want) + ")");
+            check(std::fabs(out[1] - want * 0.25 * std::pow(10.0, smart::reverbEnergyDb(sg.fx[1]) / 10)) < 1e-9, "its FEED 50 into the HALL after it: a quarter of its output, through the hall's energy");
+            check(smart::chainReturnPower(sg, sends, true) > 0 && smart::chainReturnPower(sg, sends, true) < smart::chainReturnPower(sg, sends, false), "space: what the echo feeds the reverb counts, its own repeats do not");
+            sg.fx[2].type = FX_ENSEMBLE; sg.fx[2].ret = 100; sg.machine.dsp = DSP_REV_C;
+            const double c = smart::slotGainDb(sg, 2); sg.machine.dsp = DSP_REV_B;
+            check(std::fabs(c + 0.8) < 1e-9 && smart::slotGainDb(sg, 2) == 0, "rev C's ENSEMBLE: -0.8 dB against rev B's");
+        }
+        // WIDTH: a mono part (a lone carrier, no unison, in the middle) is as loud at any width; a spread one is louder wide
+        {
+            size_t wide = 0; // (the part with the most side: a kit's pans, a unison's spread)
+            for (size_t t = 0; t < doc["tracks"].size(); ++t) if (smart::sideShare(base.first.tracks[t]) > smart::sideShare(base.first.tracks[wide])) wide = t;
+            Json d = doc;
+            set(d, wide, "width", 200);
+            const auto w = est(d);
+            const double sd = smart::sideShare(base.first.tracks[wide]);
+            const double moved = w.second.tracks[wide].activeDb - base.second.tracks[wide].activeDb, want = 10 * std::log10((1 - sd) + sd * 4);
+            check(sd > 0 && std::fabs(moved - want) < 0.05, "WIDTH 200 on " + base.first.tracks[wide].name + " (its side " + std::to_string(sd) + "): +" + std::to_string(moved) + " dB, the side's power four times, the mono sum the same");
+            Song mono = base.first; Track& mt = mono.tracks[lead]; mt.patch.width = 0; for (Op& o : mt.patch.ops) { o.unison = 1; o.pan = 0; } mt.nInserts = 0;
+            check(smart::sideShare(mt) == 0, "a mono part has no side: WIDTH never changes it");
+        }
+        // DOUBLER on a mono part: its fitted gain at MIX 100 (about 1.9 dB); FUZZ: its output LEVEL's, whatever goes in
+        {
+            Json d = doc, ins = Json::array(), x = Json::object();
+            x.set("type", "DOUBLER"); x.set("p", Json::parse("[40,30,0,60]", &ok)); x.set("steps", 65535); x.set("mix", 100); x.set("on", 1); x.set("mode", 0);
+            ins.push(x); set(d, lead, "inserts", ins);
+            const double up = est(d).second.tracks[lead].activeDb - base.second.tracks[lead].activeDb;
+            check(std::fabs(up - smart::fitted().doublerDb) < 0.05 && up > 1 && up < 3, "a DOUBLER at MIX 100 (no spread): +" + std::to_string(up) + " dB");
+            Json f1 = doc, f2 = doc, fz = Json::object(), i1 = Json::array();
+            fz.set("type", "FUZZ"); fz.set("p", Json::parse("[70,50,40,60]", &ok)); fz.set("steps", 65535); fz.set("mix", 100); fz.set("on", 1); fz.set("mode", 0);
+            i1.push(fz); set(f1, lead, "inserts", i1); set(f2, lead, "inserts", i1);
+            Json* P = f2.find("tracks")->at(lead).find("patch");
+            if (P) P->set("level", P->find("level") ? (*P)["level"].num(90) / 4 : 22);
+            const double a = est(f1).second.tracks[lead].activeDb, b = est(f2).second.tracks[lead].activeDb;
+            check(std::fabs(a - b) < 1, "a FUZZ: the same out with its input 12 dB quieter (" + std::to_string(a) + ", " + std::to_string(b) + " LUFS): LEVEL sets it");
+        }
+    }
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
     return failures ? 1 : 0;
 }

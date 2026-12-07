@@ -19,6 +19,11 @@
 //                                            by band; the factory sounds held alone the same. --write-eq fits each sound
 //                                            kind's and drum model's band corrections on the factory sounds, the median
 //                                            mix and the roles' brightness on the corpus (SmartEqFit.h)
+//   --fit-fx [--write-fx]                    the DSP-88 chain's three (17.4: FUZZ's output, DOUBLER's gain, the side's
+//                                            share WIDTH scales) fitted alone, one at a time over its range, for the
+//                                            share of the tracks within 2 LU on the half fitted on (the rest held as
+//                                            SmartMixFit.h has them); --write-fx rewrites SmartMixFit.h with them
+//                                            (SmartMixPresets.h untouched)
 #include "../src/stellate88/SmartMix.h"
 #include "../src/stellate88/SmartMixPresets.h"
 #include "../src/stellate88/Studio.h"
@@ -489,13 +494,15 @@ int main(int argc, char** argv) {
     }
     const Bank& bank = st->bank();
     smart::Calib cal = smart::fitted();
-    bool fit = false, write = false, trimsOnly = false, eqMode = false, writeEq = false;
+    bool fit = false, write = false, trimsOnly = false, eqMode = false, writeEq = false, fitFx = false, writeFx = false;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--fit") == 0) fit = true;
         if (std::strcmp(argv[i], "--write") == 0) write = fit = true;
         if (std::strcmp(argv[i], "--trims") == 0) write = fit = trimsOnly = true;
         if (std::strcmp(argv[i], "--eq") == 0) eqMode = true;
         if (std::strcmp(argv[i], "--write-eq") == 0) writeEq = eqMode = true;
+        if (std::strcmp(argv[i], "--fit-fx") == 0) fitFx = true;
+        if (std::strcmp(argv[i], "--write-fx") == 0) writeFx = fitFx = true;
     }
     // ---------------------------------------------------------------- the factory sounds
     // every patch held at C1, C2, C3 and C4 (velocity 100, 1.2 s, the loudest 400 ms, as the leveller measures a preset);
@@ -572,8 +579,13 @@ int main(int argc, char** argv) {
             for (const auto& x : pcs) { if (x.measured < -60) continue; const double d = smart::patchLoudness(x.patch, bank, x.note, k) - x.measured; e += d * d; ++n; }
             return std::sqrt(e / std::max(1, n));
         };
+        // a wave fitted on a sound or two runs off (nothing else pulls it back, and that sound's trim takes the rest): a wave
+        // fewer than three factory sounds play stays out of the fit, its value held within 3 dB of the median of those fitted
+        std::vector<std::set<std::string>> waveUsers{ size_t(W_COUNT) };
+        for (const auto& x : pcs) for (const Op& o : x.patch.ops) if (o.type == OP_OSC) waveUsers[size_t(std::clamp(o.wave, 0, W_COUNT - 1))].insert(x.patch.name);
+        auto sparse = [&](int i) { return waveUsers[size_t(i)].size() < 3; };
         std::vector<float*> kp;
-        for (float& x : raw.osc) kp.push_back(&x);
+        for (int i = 0; i < W_COUNT; ++i) if (!sparse(i)) kp.push_back(&raw.osc[size_t(i)]);
         kp.push_back(&raw.fm); kp.push_back(&raw.fmBright); kp.push_back(&raw.table); kp.push_back(&raw.pd); kp.push_back(&raw.pluck); kp.push_back(&raw.voice); kp.push_back(&raw.sample);
         for (float& x : raw.drum) kp.push_back(&x);
         kp.push_back(&raw.drumDecay);
@@ -586,6 +598,16 @@ int main(int argc, char** argv) {
                 for (float* q : kp) for (float d : { step, -step }) { const float o = *q; *q = o + d; const double e = patchErr(raw); if (e < best - 1e-6) { best = e; moved = true; } else *q = o; }
                 if (!moved) break;
             }
+        if (!trimsOnly) {
+            std::vector<float> fitted;
+            for (int i = 0; i < W_COUNT; ++i) if (!sparse(i)) fitted.push_back(raw.osc[size_t(i)]);
+            std::sort(fitted.begin(), fitted.end());
+            const float mid = fitted.empty() ? -10.f : std::round(fitted[fitted.size() / 2] * 20) / 20;
+            int n = 0;
+            for (int i = 0; i < W_COUNT; ++i) if (sparse(i)) { const float o = raw.osc[size_t(i)]; raw.osc[size_t(i)] = std::clamp(o, mid - 3, mid + 3); n += o != raw.osc[size_t(i)]; }
+            best = patchErr(raw);
+            std::printf("the waves fewer than three factory sounds play: within 3 dB of the median (%.2f dB), %d moved\n", double(mid), n);
+        }
         std::printf("the factory sounds: %zu (patches at four notes, pads); the model alone within %.2f LU rms (was %.2f)\n", pcs.size(), best, pb);
         // the trims: what is left, by name and structure (a name twice with the same structure: their mean)
         std::map<std::pair<std::string, uint32_t>, std::pair<std::vector<double>, std::vector<int>>> acc;
@@ -729,6 +751,39 @@ int main(int argc, char** argv) {
         smart::usePresetTrims(&trims);
         std::fprintf(stderr, "  %d sounds' trims moved by the songs: %.3f\n", moved, errors(cal, 1));
     }
+    if (fitFx) {
+        // the chain's three (17.4), alone: the share of the tracks within 2 LU on the half fitted on (the tracks with a
+        // FUZZ, a DOUBLER or a WIDTH off 100 are few; a Huber loss over all of them hardly sees them), each over its range
+        // in turn, twice; a tie keeps the one nearer the arithmetic's (what SmartMixFit.h has)
+        auto share = [&](const smart::Calib& k, int which) {
+            std::vector<std::vector<double>> e;
+            errors(k, which, &e);
+            int n = 0, i2 = 0;
+            for (size_t i = 0; i < cases.size(); ++i) for (size_t t = 0; t < e[i].size(); ++t) {
+                if (e[i][t] <= -99) continue;
+                ++n; i2 += std::fabs(e[i][t] - cases[i].measured[t]) <= 2;
+            }
+            return std::make_pair(i2, n);
+        };
+        const auto b0 = share(cal, 1), t0 = share(cal, 2);
+        smart::Calib best = cal;
+        int bestIn = b0.first;
+        struct Axis { float smart::Calib::*p; float lo, hi, step, scale; };
+        const Axis axes[] = { { &smart::Calib::fuzzDb, -12, 0, 1, 6 }, { &smart::Calib::doublerDb, 0.5f, 3, 0.2f, 1.9f }, { &smart::Calib::side, 0, 0.8f, 0.1f, 0.3f } };
+        for (int round = 0; round < 2; ++round)
+            for (const Axis& a : axes)
+                for (float v = a.lo; v <= a.hi + a.step / 2; v += a.step) {
+                    smart::Calib k = best;
+                    k.*a.p = v;
+                    const int in = share(k, 1).first;
+                    if (in > bestIn || (in == bestIn && std::fabs(v - cal.*a.p) < std::fabs(best.*a.p - cal.*a.p))) { bestIn = in; best = k; }
+                }
+        const auto t1 = share(best, 2);
+        std::printf("the chain's three: FUZZ %.2f -> %.2f dB, DOUBLER %.2f -> %.2f dB, the side %.2f -> %.2f\n", double(cal.fuzzDb), double(best.fuzzDb),
+                    double(cal.doublerDb), double(best.doublerDb), double(cal.side), double(best.side));
+        std::printf("  the half fitted on: %d -> %d of %d within 2 LU; the other half: %d -> %d of %d\n", b0.first, bestIn, b0.second, t0.first, t1.first, t0.second);
+        cal.fuzzDb = best.fuzzDb; cal.doublerDb = best.doublerDb; cal.side = best.side;
+    }
     std::vector<std::vector<double>> estAll;
     errors(cal, 0, &estAll);
     std::vector<Row> rows;
@@ -757,8 +812,7 @@ int main(int argc, char** argv) {
         std::sort(d.begin(), d.end());
         for (size_t r = first; r < rows.size(); ++r) rows[r].rel = rows[r].est - rows[r].measured - (d.empty() ? 0 : d[d.size() / 2]);
     }
-    if (write) {
-        if (!trimsOnly) {
+    if ((write && !trimsOnly) || writeFx) { // (--trims: SmartMixFit.h untouched)
         std::ofstream f("src/stellate88/SmartMixFit.h");
         auto num = [](float x) { char b[32]; std::snprintf(b, sizeof b, "%.2ff", double(x)); return std::string(b); };
         auto arr = [&](const float* a, int nn) { std::string s = "{ "; for (int i = 0; i < nn; ++i) { char b[32]; std::snprintf(b, sizeof b, "%.2ff%s", double(a[i]), i + 1 < nn ? ", " : " "); s += b; } return s + "}"; };
@@ -777,9 +831,11 @@ int main(int argc, char** argv) {
           << "    c.sung = " << num(cal.sung) << ";\n"
           << "    c.crestK = " << num(cal.crestK) << "; c.crestP = " << num(cal.crestP) << "; c.knee = " << num(cal.knee) << "; c.trA = " << num(cal.trA) << "; c.trS = " << num(cal.trS) << "; c.compDet = " << num(cal.compDet) << "; c.compDetK = " << num(cal.compDetK) << ";\n"
           << "    const float crest[ROLE_COUNT] = " << arr(cal.crest, ROLE_COUNT) << ";\n    for (int i = 0; i < ROLE_COUNT; ++i) c.crest[i] = crest[i];\n"
+          << "    c.fuzzDb = " << num(cal.fuzzDb) << "; c.doublerDb = " << num(cal.doublerDb) << "; c.side = " << num(cal.side) << ";\n"
           << "    return c;\n}\n} // namespace fit\n} // namespace smart\n} // namespace s88\n";
         std::printf("wrote src/stellate88/SmartMixFit.h\n");
-        }
+    }
+    if (write) {
         std::ofstream g("src/stellate88/SmartMixPresets.h");
         g << "// SMART MIX's trims for the factory sounds (SmartMix.h presetTrimDb): each one's measured loudness against the model's, at\n"
           << "// C1, C2, C3 and C4 (a kit's pad: at its note). Written by tools/smartmix_cal.cpp (build/s88smartcal DIR --write): do not\n"

@@ -283,10 +283,11 @@ void insertShape(const Track& tr, Shape& s) {
         const double mix = std::clamp(double(in.mix), 0.0, 100.0) / 100;
         double g[NB];
         for (int b = 0; b < NB; ++b) g[b] = 1;
-        if (in.type == INS_DRIVE || in.type == INS_CRUSHER) {
-            // the clipper's harmonics: some of each band's power an octave and a half up; then the tone's low-pass
-            const double drive = std::clamp(double(in.type == INS_DRIVE ? in.p[0] : in.p[2]), 0.0, 100.0) / 100, h = 0.3 * drive;
-            const double fc = in.type == INS_DRIVE ? 800 + std::clamp(double(in.p[1]), 0.0, 100.0) / 100 * 16000 : 1000 + std::clamp(double(in.p[3]), 0.0, 100.0) / 100 * 17000;
+        if (in.type == INS_DRIVE || in.type == INS_CRUSHER || in.type == INS_FUZZ) {
+            // the clipper's harmonics: some of each band's power an octave and a half up; then the tone's low-pass (a FUZZ:
+            // its SUSTAIN the drive, its stages' 4.2 kHz)
+            const double drive = std::clamp(double(in.type == INS_DRIVE || in.type == INS_FUZZ ? in.p[0] : in.p[2]), 0.0, 100.0) / 100, h = 0.3 * drive;
+            const double fc = in.type == INS_FUZZ ? 4200 : in.type == INS_DRIVE ? 800 + std::clamp(double(in.p[1]), 0.0, 100.0) / 100 * 16000 : 1000 + std::clamp(double(in.p[3]), 0.0, 100.0) / 100 * 17000;
             double u[NB], k[NB];
             for (int b = 0; b < NB; ++b) { u[b] = s.u[b] * (1 - h); k[b] = s.k[b] * (1 - h); }
             for (int b = 0; b < NB; ++b) for (int up : { 1, 2 }) if (b + up < NB) {

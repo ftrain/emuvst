@@ -153,7 +153,7 @@ int main() {
                     std::map<std::string, int> was, now;
                     for (const auto& x : before.items()) ++was[x["type"].str("")];
                     for (const auto& x : op["value"].items()) ++now[x["type"].str("")];
-                    for (const char* ch : { "DRIVE", "CRUSHER", "TRANCE GATE", "CHOPPER", "FILTER", "AUTOPAN" }) if (now[ch] > was[ch]) check(false, name + ": SMART MIX added a " + ch);
+                    for (const char* ch : { "DRIVE", "CRUSHER", "TRANCE GATE", "CHOPPER", "FILTER", "AUTOPAN", "FUZZ", "DOUBLER" }) if (now[ch] > was[ch]) check(false, name + ": SMART MIX added a " + ch);
                     check(op["value"].size() <= 3, name + ": three inserts at most");
                 }
             }
