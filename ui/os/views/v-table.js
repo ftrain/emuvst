@@ -444,35 +444,38 @@ function build(hs) { const f = new Float32Array(256); let m = 0; for (let i = 0;
 // frames are drawn faint, so you can see how one frame turns into the next; the live wave moves.
 function waterfall(set, d, op, plays, live, x, y, w, h) {
   G.well(x, y, w, h, 'well');
-  const n = set.frames.length, sub = n <= 8 ? 3 : n <= 16 ? 1 : 0, L = (n - 1) * (sub + 1) + 1;
+  // a card's cube has 256 frames or more: drawn as at most 48 rows, every step-th frame (each row stands for its step)
+  const n = set.frames.length, step = Math.max(1, Math.ceil(n / 48)), rows = Math.ceil(n / step), rowOf = k => Math.floor(k / step), frameOfRow = r => Math.min(n - 1, r * step);
+  const sub = rows <= 8 ? 3 : rows <= 16 ? 1 : 0, L = (rows - 1) * (sub + 1) + 1;
   const dx = L > 1 ? Math.min(16, w * 0.34 / (L - 1)) : 0, dy = L > 1 ? Math.min(12, h * 0.52 / (L - 1)) : 0;
   const ww = w - 24 - dx * (L - 1), amp = Math.max(8, Math.min(h * 0.16, (h - dy * (L - 1)) / 2 - 12));
   const org = j => [x + 12 + dx * j, y + h - amp - 14 - dy * j];
   const items = [];
-  for (let j = 0; j < L; ++j) items.push({ j, f: j / (sub + 1), real: j % (sub + 1) === 0 });
-  // where the live wave sits: its lattice point as a fractional frame index
+  for (let j = 0; j < L; ++j) items.push({ j, f: step > 1 ? frameOfRow(j) : j / (sub + 1), real: j % (sub + 1) === 0 }); // (in-between rows only when every frame is drawn)
+  // where the live wave sits: its lattice point as a fractional frame index (its row, drawn)
   const fl = isCube(d) ? fIndex(d, Math.round(live[0]), Math.round(live[1]), Math.round(live[2])) : live[0];
-  if (plays) items.push({ j: fl * (sub + 1), f: fl, live: true });
+  if (plays) items.push({ j: (step > 1 ? fl / step : fl) * (sub + 1), f: fl, live: true });
   items.sort((a, b) => b.j - a.j || (a.live ? 1 : -1));
   const frameAt = fi => { const a = Math.floor(fi), b = Math.min(n - 1, a + 1), u = fi - a, fa = set.frames[a], fb = set.frames[b], out = new Float32Array(256); for (let i = 0; i < 256; ++i) out[i] = fa[i] * (1 - u) + fb[i] * u; return out; };
+  const selRow = rowOf(T.frame);
   G.clip(x, y, w, h);
   for (const it of items) {
     const [ox, oy] = org(it.j), wv = it.live ? waveAt(set, d, live[0], live[1], live[2]) : it.real ? set.frames[Math.round(it.f)] : frameAt(it.f);
     const pts = [], np = Math.max(2, Math.round(ww / 2));
     for (let i = 0; i <= np; ++i) pts.push([ox + i * ww / np, oy - wv[Math.min(255, Math.floor(i / np * 255.999))] * amp]);
     G.fillPoly(pts.concat([[ox + ww, oy + amp + 3], [ox, oy + amp + 3]]), 'well');
-    const k = Math.round(it.f), sel = it.real && k === T.frame;
+    const k = Math.round(it.f), sel = it.real && (step > 1 ? rowOf(k) === selRow : k === T.frame);
     const c = it.live ? 'amber' : sel ? 'white' : it.real ? 'opTABLE' : 'wellLine2';
     G.poly(pts, c, it.live ? 2 : 1);
     if (it.live) { G.fill(Math.round(ox) - 7, Math.round(oy) - 1, 5, 3, 'amber'); G.fill(Math.round(ox) - 3, Math.round(oy) - 2, 1, 5, 'amber'); } // a marker on the live wave's row
-    if (it.real) { G.fill(Math.round(ox) - 1, Math.round(oy), 3, 1, 'wellDim'); K.label('tb.wn' + k, Math.round(ox + ww) + 4, Math.round(oy), 20, String(k + 1), sel ? 'white' : 'wellDim', 'small'); }
+    if (it.real) { G.fill(Math.round(ox) - 1, Math.round(oy), 3, 1, 'wellDim'); if (step === 1 || sel || rowOf(k) % 4 === 0) K.label('tb.wn' + k, Math.round(ox + ww) + 4, Math.round(oy), 20, String(k + 1), sel ? 'white' : 'wellDim', 'small'); }
   }
   G.unclip();
-  // the frames to click (front ones on top), and the path
-  // (each frame's band from halfway to the one behind to halfway to the one in front: they touch, never overlap)
-  const sp = dy * (sub + 1), half = n > 1 ? sp / 2 : 6;
-  for (let k = n - 1; k >= 0; --k) { const [ox, oy] = org(k * (sub + 1)), y0 = Math.round(oy - half), y1 = Math.round(oy + half); frameHit('tb.wf' + k, k, Math.round(ox), y0, Math.round(ww), Math.max(1, y1 - y0), 'Frame ' + (k + 1) + '. Right-click for more'); }
-  if (plays && !isCube(d)) drawPath(op, d, p => { const [ox, oy] = org(p[0] * (sub + 1)); return [Math.round(ox), Math.round(oy)]; }, 'tb.wp', { x, y, w, h });
+  // the rows to click (front ones on top), and the path
+  // (each row's band from halfway to the one behind to halfway to the one in front: they touch, never overlap)
+  const sp = dy * (sub + 1), half = rows > 1 ? sp / 2 : 6;
+  for (let r = rows - 1; r >= 0; --r) { const k = frameOfRow(r), [ox, oy] = org(r * (sub + 1)), y0 = Math.round(oy - half), y1 = Math.round(oy + half); frameHit('tb.wf' + k, k, Math.round(ox), y0, Math.round(ww), Math.max(1, y1 - y0), 'Frame ' + (k + 1) + (step > 1 ? ' (a row a ' + step + ' frames)' : '') + '. Right-click for more'); }
+  if (plays && !isCube(d)) drawPath(op, d, p => { const [ox, oy] = org(p[0] / step * (sub + 1)); return [Math.round(ox), Math.round(oy)]; }, 'tb.wp', { x, y, w, h });
 }
 
 // ======================================================================= GRID: the frames flat (spec 38)
