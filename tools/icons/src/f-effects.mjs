@@ -32,7 +32,7 @@ const FX = {
     '.rrryyyyyrr.',
     '..rrrrrrrr..']).outline(),
   // a wave sampled as a few blocks either side of its line: fewer bits
-  CRUSHER: P => { [5, 6, -6, -5].forEach((v, i) => P.rect(2 + i * 3, v > 0 ? 8 - v : 8, 2, Math.abs(v), 'v')); return P.outline(); },
+  CRUSHER: P => steps(P.rect(2, 2, 12, 12, 'K').outline(), 3, 2, [8, 6, 5, 5, 7, 10, 11, 11, 9, 8], 'V'),
   // two speakers and a two-way arrow over them: the sound moving between them
   AUTOPAN: P => P.bits(2, 2, [
     '..b......b..',
@@ -109,7 +109,7 @@ const FX = {
 };
 const IS = {
   'TRANCE GATE': 'a level-crossing barrier: the sound let through, then stopped, in time', CHOPPER: 'a cleaver: chops the sound', FILTER: 'a funnel: lets some through', DRIVE: 'a flame: hot, driven',
-  CRUSHER: 'a wave as a few blocks either side of the line: fewer bits', AUTOPAN: 'two speakers and a two-way arrow over them: the sound moving between them', HALL: 'a concert hall', PLATE: 'a steel plate on springs, ringing',
+  CRUSHER: 'a wave cut into stairs on a screen: fewer bits, a lower rate', AUTOPAN: 'two speakers and a two-way arrow over them: the sound moving between them', HALL: 'a concert hall', PLATE: 'a steel plate on springs, ringing',
   ROOM: 'a room with a door', GATED: 'a fence: the reverb cut short', ECHO: 'repeats, dying away', 'PING-PONG': 'a bat and its ball: left, right',
   ENSEMBLE: 'three singers: a chorus', FLANGER: 'a comb', PHASER: 'a swirl', 'TAPE ECHO': 'a reel of tape, the tape wound on it', SHIMMER: 'a sparkle',
   COMPRESSOR: 'a spring squeezed between two plates: the compressor', TRANSIENT: 'the envelope of a hit on a screen, a sharp peak then falling away: the transient shaper',
@@ -130,7 +130,7 @@ const FX12 = {
     'rrryyyyyrr',
     '.rryyyyyr.',
     '..rrrrrr..']).outline(),
-  CRUSHER: P => { [4, 5, -5].forEach((v, i) => P.rect(2 + i * 3, v > 0 ? 6 - v : 6, 2, Math.abs(v), 'v')); return P.outline(); },
+  CRUSHER: P => steps(P.rect(1, 1, 10, 10, 'K').outline(), 2, 2, [5, 3, 3, 6, 8, 8, 6, 5], 'V'),
   AUTOPAN: P => P.bits(1, 1, [
     '.b......b.',
     'bbbbbbbbbb',
@@ -183,5 +183,7 @@ const FX12 = {
 };
 // rules the lint is told to let pass, and why
 const LINT = {};
+// a wave held in steps: one level per pair of columns, the risers joining them
+const steps = (P, x0, w, ys, ch) => { let py = null; ys.forEach((y, i) => { if (i % w === 0) { if (py != null) P.rect(x0 + i, Math.min(py, y), 1, Math.abs(py - y) + 1, ch); py = y; } P.rect(x0 + i, py, 1, 1, ch); }); return P; };
 export const icons = {};
 for (const [k, f] of Object.entries(FX)) icons['fx:' + k] = Object.assign({ is: IS[k] || k, 16: f }, FX12[k] ? { 12: FX12[k] } : {}, LINT[k] ? { lint: LINT[k] } : {});

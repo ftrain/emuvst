@@ -171,8 +171,8 @@ C.defs('notes', [
       return E.setNote(c.s, c.t, c.p, i, k === 'tie' ? { l: nt.l > 1 ? 1 : 2 } : k === 'slide' ? { g: nt.g ? 0 : 1 } : { a: nt.a ? 0 : 1 });
     } })),
   // under the grid: velocity and the lanes (song version 3: a pattern has as many lanes as it needs)
-  { id: 'lane.tab', label: 'A LANE', noIcon: 'its label', short: (c, a) => a.j === -2 ? 'WORDS' : a.j < 0 ? 'VELOCITY' : laneName(c, a.j), on: (c, a) => U.roll.lane === a.j, when: (c, a) => a.j === -1 || (a.j === -2 && wordsTab(c.tr)) || !!c.pat.lanes[a.j],
-    tip: (c, a) => a.j === -2 ? 'Each note\'s syllable and its sounds in time' : a.j < 0 ? 'Velocity of each note' : 'The lane moving ' + laneName(c, a.j) + ', ' + c.pat.lanes[a.j].play, gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 2) - 2 }), run: (c, a) => { U.roll.lane = a.j; } },
+  { id: 'lane.tab', label: 'A LANE', noIcon: 'its label', short: (c, a) => a.j < 0 ? 'VELOCITY' : laneName(c, a.j), on: (c, a) => U.roll.lane === a.j, when: (c, a) => a.j === -1 || !!c.pat.lanes[a.j],
+    tip: (c, a) => a.j < 0 ? 'Velocity of each note' : 'The lane moving ' + laneName(c, a.j) + ', ' + c.pat.lanes[a.j].play, gen: (c, r) => ({ j: rnd(r, c.pat.lanes.length + 1) - 1 }), run: (c, a) => { U.roll.lane = a.j; } },
   { id: 'menu.laneAdd', label: 'ADD A LANE', short: 'LANE', icon: 'plus', tip: 'Add a lane: a value per step for any parameter', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'menu.laneDst', label: 'WHAT THE LANE MOVES', icon: 'caret', tip: 'Choose what this lane moves', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'lane.add', label: (c, a) => dstLabel(c, a.dst), icon: 'plus', when: (c, a) => laneDsts(c).includes(a.dst) && c.pat.lanes.length < 32, tip: (c, a) => 'A lane that moves ' + dstLabel(c, a.dst), gen: (c, r) => { const d = laneDsts(c); return { dst: d[rnd(r, d.length)] }; },
@@ -451,7 +451,10 @@ function draw(r) {
   K.button('roll.zyo', zf.take(20), zy, 20, 18, { cmd: 'roll.zoom', args: { axis: 'y', d: -1 } });
   K.button('roll.zyi', zf.take(20), zy, 20, 18, { cmd: 'roll.zoom', args: { axis: 'y', d: 1 } });
   // the pattern's mangles, then the notes, then velocity and the lanes
-  const strip = mangleStrip(tr, p, c.x, ty + 26, c.w - 214);
+  // a singing track: WORDS (a menu), and the word picked (its sounds, where they came from, how early, SAY IT AS) in place
+  // of the mangles' chain while it is picked
+  const wbw = W.shows(tr) ? W.bar(c.x, ty + 26, c.w - 214) : 0, picked = wbw >= c.w - 214;
+  const strip = picked ? 0 : mangleStrip(tr, p, c.x + wbw, ty + 26, c.w - 214 - wbw);
   // FOLLOW, where you see the notes: amber when the chords move them; OFF in red (the menu has FOLLOW, KEEPING THE SOUND)
   if (!drum) { const fo = tr.follow || 'DEGREE', on = fo !== 'OFF';
     K.menuButton('pat.follow', c.x + c.w - 210, ty + 26, 120, 18, { cmd: 'menu.follow', label: 'FOLLOW ' + V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], icon: 'chord', on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
@@ -508,7 +511,7 @@ function rowsOf(p) {
 
 // ======================================================================= the piano roll
 function roll(tr, p, x0, y0, w, h, xs, vis) {
-  const s = M.song, labW = 38, gx0 = x0 + labW, gw = w - labW, sw = gw / vis, gx = gx0 - xs * sw, ctx = C.ctx(), selected = new Set(sel(ctx)), words = wordsTab(tr) || p.notes.some(n => n.w || n.ph);
+  const s = M.song, labW = 38, gx0 = x0 + labW, gw = w - labW, sw = gw / vis, gx = gx0 - xs * sw, ctx = C.ctx(), selected = new Set(sel(ctx)), words = W.shows(tr);
   const folded = rowsOf(p);
   let rows, noteOfRow, rowOf;
   const vrows = folded ? Math.max(1, folded.length) : 127;
@@ -563,7 +566,6 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
     if (nt.a) G.fill(x + nw - 4, y + 1, 3, 3, 'accent');
     if (nt.r > 1) for (let k = 1; k < nt.r; ++k) G.fill(x + nw * k / nt.r, y + 1, 1, nh - 2, 'black');
     if (nt.p < 100) for (let k = 2; k < nw - 2; k += 4) G.fill(x + k, y + nh - 2, 2, 1, 'black');
-    if (words && nw >= 10 && nh >= 8) { const sy = W.label(ctx, i); if (sy) G.text(x + 2, y + nh / 2 + 1, G.fit(sy, nw - 4, 'small'), on ? 'ink' : 'white', 'small'); } // (its syllable, cut short to fit)
   });
   // the SUBs: rows from the highest note to the lowest it holds
   const subBox = u => { let r0, r1; if (folded) { const rs = []; for (let r = 0; r < rows; ++r) { const n = noteOfRow(r); if (n != null && n >= u.lo && n <= u.hi) rs.push(r); } if (!rs.length) return null; r0 = rs[0]; r1 = rs[rs.length - 1]; } else { r0 = Math.max(0, rowOf(u.hi)); r1 = Math.min(rows - 1, rowOf(u.lo)); if (r1 < 0 || r0 >= rows) return null; }
@@ -576,7 +578,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
   const noteAt = (mx, my) => { const { r } = at(mx, my), n = noteOfRow(r), fs = (mx - gx) / sw; return p.notes.findIndex(nt => nt.n === n && fs >= nt.s && fs < nt.s + nt.l); };
   const inside = (ax, ay, bx2, by2) => p.notes.map((nt, i) => { const r = rowOf(nt.n); if (r < 0 || r >= rows) return -1; const x = gx + nt.s * sw, y = y0 + r * rh, x2 = x + Math.min(nt.l, p.len - nt.s) * sw, y2 = y + rh; return x < bx2 && x2 > ax && y < by2 && y2 > ay ? i : -1; }).filter(i => i >= 0);
   const selecting = () => U.roll.tool === 1 || K.mouse.alt;
-  K.region(gx0, y0, gw, h, { id: 'roll.grid', cursor: U.roll.tool ? 'arrow' : 'pencil', cmds: ['note.add', 'note.remove', 'note.edit', 'sel.set', 'sel.toggle', 'sel.move', 'sel.length', 'sub.add', 'sub.pick', 'note.word'],
+  K.region(gx0, y0, gw, h, { id: 'roll.grid', cursor: U.roll.tool ? 'arrow' : 'pencil', cmds: ['note.add', 'note.remove', 'note.edit', 'sel.set', 'sel.toggle', 'sel.move', 'sel.length', 'sub.add', 'sub.pick', 'words.edit'],
     tip: U.roll.tool === 2 ? SUB_TIP : U.roll.tool === 1 ? 'Select notes. Drag a box around them' : 'Draw notes. Click a note to remove it',
     down: (mx, my) => {
       const d = K.drag, i = noteAt(mx, my), cx = C.ctx();
@@ -584,7 +586,7 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
       const tp = U.roll.tap; U.roll.tap = null;
       if (tp && words && K.now() - tp.t < 400 && Math.abs(mx - tp.x) < 4 && Math.abs(my - tp.y) < 4) {
         if (tp.gone) C.exec('edit.undo');
-        d.mode = 'none'; if (tp.i >= 0 && C.when('note.word', { i: tp.i })) C.exec('note.word', { i: tp.i }); return;
+        d.mode = 'none'; if (tp.i >= 0 && C.when('words.edit', { i: tp.i })) C.exec('words.edit', { i: tp.i }); return;
       }
       if (U.roll.tool === 2) { const a0 = at(mx, my); d.mode = 'sub'; d.s0 = a0.s; d.r0 = a0.r; U.roll.sband = [mx, my, mx, my]; return; }
       if (selecting()) {
@@ -623,6 +625,9 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
     },
     wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'x', d }); scroll(d, sh); }, hwheel: stepsWheel });
   subGrips(ctx, { box: subBox, clip: [gx0, y0, gw, h], gx, sw, rows: { y0, rh, n: rows, note: noteOfRow, down: false } });
+  // the words above the notes (spec 21.x): after the grid's region, so a click on a word types it
+  V.rollVis = vis;
+  if (words) { G.clip(gx0, y0, gw, h); W.rollWords(ctx, { gx, sw, y0, rh, rows, rowOf, len: p.len, x0: gx0, x1: gx0 + gw }); G.unclip(); }
   // the rows' bar, at the right (the top of it the highest notes)
   const all = folded ? folded.length : 127, maxS = Math.max(0, all - shown);
   K.scrollbar('roll.sby', x0 + w + 2, y0, K.SB(), h, { pos: folded ? U.roll.fscroll : maxS - U.roll.scroll, view: shown, total: all, notch: 2, area: { x: x0, y: y0, w, h }, tip: 'Scroll the notes',
@@ -814,34 +819,18 @@ function destItems(c, cmd, args) {
     K.openMenu('lane.dsts', K.mouse.x + 20, Math.max(70, K.mouse.y - 40), 230, items, -1, i => { if (items[i]) C.exec(items[i].cmd, items[i].args); }, items.length > 14 ? 2 : null, cmd);
   } }));
 }
-// ======================================================================= the WORDS tab (spec 21.x): LYRIC, the language, the words of another
-// track; then each note's syllable and its sounds in time, and beside it the word picked
-const wordsTab = tr => !!tr && tr.mode !== 3 && (W.sings(tr) || tr.patterns.some(q => q.notes.some(n => n.w || n.ph)));
-function wordsLane(tr, p, x0, y0, w, h, xs, vis) {
-  const g = K.flow(x0, y0, 3);
-  K.button('wl.lyric', g.take(70), y0, 70, 18, { cmd: 'words.open', font: 'small' });
-  K.pick('wl.lang', g.take(170), y0, 170, 18, Object.assign(C.bind('track.lang'), { label: 'LANGUAGE', font: 'small', short: v => W.LANGS[v] }));
-  K.pick('wl.from', g.take(200), y0, 200, 18, Object.assign(C.bind('track.wordsFrom'), { label: 'SAME WORDS AS', short: v => v ? String(v) : 'OWN' }));
-  K.button('wl.say', g.take(70), y0, 70, 18, { cmd: 'voice.say', font: 'small' });
-  const sideW = 250, gy = y0 + 22, gh = h - 22, lw = w - sideW - 8, labW = V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, sw = (lw - labW) / vis, gx = gx0 - xs * sw;
-  G.well(x0, gy, labW, gh, 'well'); K.elide('wl.lab', x0 + 4, gy + gh / 2, labW - 8, 'WORDS', 'wellText', 'small');
-  W.lane(gx0, gy, lw - labW, gh, gx, sw, xs, vis);
-  W.side(x0 + lw + 8, gy, sideW, gh);
-}
 const W = V.W;
 // ======================================================================= under the grid: velocity and the lanes
 function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   const ctx = C.ctx(), selIdx = sel(ctx), first = selIdx.length ? p.notes[selIdx[0]] : null;
-  U.roll.lane = U.roll.lane >= p.lanes.length || (U.roll.lane === -2 && !wordsTab(tr)) ? -1 : U.roll.lane;
+  U.roll.lane = U.roll.lane >= p.lanes.length || U.roll.lane < -1 ? -1 : U.roll.lane;
   const j = U.roll.lane, sideW = first && !V.drum() && j === -1 ? 300 : 0, lw = w - (sideW ? sideW + 8 : 0);
   // the tabs: velocity, then each lane, then + LANE
   const f = K.flow(x0, y0, 3);
   K.button('lane.t-1', f.take(70), y0, 70, 18, { cmd: 'lane.tab', args: { j: -1 }, font: 'small' });
-  if (wordsTab(tr)) K.button('lane.t-2', f.take(56), y0, 56, 18, { cmd: 'lane.tab', args: { j: -2 }, font: 'small' });
   p.lanes.forEach((l, k) => { const nm = laneName(ctx, k), lw2 = Math.min(120, Math.ceil(G.tw(nm, 'small')) + 14); if (f.x + lw2 > x0 + lw - 60) return; K.button('lane.t' + k, f.take(lw2), y0, lw2, 18, { cmd: 'lane.tab', args: { j: k }, label: G.fit(nm, lw2 - 8, 'small'), font: 'small', face: l.on === 0 ? 'g9' : null }); }); // (a long name, INSERT 1 · FILTER · RESONANCE, cut to its 120 px)
   K.menuButton('lane.add', f.take(56), y0, 56, 18, { cmd: 'menu.laneAdd', menuW: 220, items: () => destItems(C.ctx(), 'lane.add', {}) });
   K.button('lane.zo', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: -1 } }); K.button('lane.zi', f.take(20), y0, 20, 18, { cmd: 'lane.zoom', args: { d: 1 } });
-  if (j === -2) { wordsLane(tr, p, x0, y0 + 21, w, h - 21, xs, vis); return; }
   // the tools for the tab
   const y1 = y0 + 21, g = K.flow(x0, y1, 3), A = { j };
   if (j >= 0) {

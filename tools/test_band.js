@@ -23,6 +23,13 @@ const pcsOf = name => null; // (chords are checked from song.band.chords via ban
 const stats = {}, problems = [], unmapped = new Map(), rangeErr = [];
 const patchNames = new Set(band.presets().patches.map(p => p.name)), kitNames = new Set(band.presets().kits.map(k => k.name));
 
+// a member's range: its sound's, or where a genre of the song casts that sound for that member, the cast's (a singer's
+// register comes from the genre's vocal style); a journey's genres together
+function rangeIn(song, snd, m) {
+  const names = (song.band.journey || [song.band.genre]).concat((song.band.added || []).map(a => a.genre));
+  const rs = names.map(n => band.genre(n)).filter(gg => gg && band.soundFor(gg, m) === snd).map(gg => band.castRange(gg, m));
+  return rs.length ? [Math.min(...rs.map(r => r[0])), Math.max(...rs.map(r => r[1]))] : band.rangeFor(snd, m);
+}
 function analyse(song) {
   // flatten each member's notes to absolute 16th positions
   const g = band.genre(song.band.genre), N = g.meter === '44' ? 16 : 12, BEAT = g.meter === '128' ? 3 : 4;
@@ -39,7 +46,7 @@ function analyse(song) {
   const lift = song.band.lift || { bar: 1e9, by: 0 };
   for (let m = 1; m < 4; ++m) per[m].forEach(n => {
     res.notes++;
-    const snd = song.tracks[n.t].sound, r = band.rangeFor(snd, m);
+    const snd = song.tracks[n.t].sound, r = rangeIn(song, snd, m); // (a singer's register is the genre's vocal style's: section 27)
     if (n.n < r[0] || n.n > r[1] || n.n < 0 || n.n > 127) { res.range++; rangeErr.push(song.band.genre + ' ' + snd + ' ' + n.n); }
     if (m === 3 && n.n > 84 && !band.HIGH.has(snd)) { res.range++; rangeErr.push(song.band.genre + ' lead ' + snd + ' above C6: ' + n.n); }
     const bar = Math.floor(n.s / N), ch = chordPcs(bar, n.s % N), pc = mod(n.n - song.key - (bar >= lift.bar ? lift.by : 0), 12);
@@ -171,7 +178,7 @@ const kitFlags = [], kitKept = [];
 // cold wave's boxes were drum machines; rock, prog and metal named so keep a drummer whatever synths the band holds;
 // drum and bass is breaks; motorik and new jack bands play live
 const KIT_KEPT = new Set(['GQOM', 'ALT HIP-HOP', 'STHN HIP-HOP', 'HIP-HOP SOUL', 'INDUS ROCK', 'ARENA FUNK', 'PROG METAL', 'BOOGIE ROCK', 'ROCK OPERA',
-  'COLD WAVE', 'LEEDS GOTH', 'DRUM+BASS', 'MOTORIK', 'STUDIO PROG', 'BLEAK PROG', 'SUITE PROG', 'NEWJACKBAND']);
+  'COLD WAVE', 'LEEDS GOTH', 'DRUM+BASS', 'MOTORIK', 'STUDIO PROG', 'BLEAK PROG', 'SUITE PROG', 'NEWJACKBAND', 'CONSCIOUS']);
 for (const { name } of band.genres()) {
   const g = band.genre(name), kit = band.kitFor(g), eng = i => (g.sounds[i] || '').split(':')[0];
   if (g.flags.includes('NOKIT')) continue;
@@ -429,7 +436,75 @@ const depthBad = [];
     const short = S('ROCK', { bars: 32 }); if (short.band.bars > 40) bad('length: SHORT is ' + short.band.bars + ' bars'); }
 }
 console.log('depth (section 28): ' + (depthBad.length ? depthBad.length + ' problems:\n  ' + depthBad.join('\n  ') : 'a tune and colour a genre, real changes, a drummer and an arrangement a style, builds on the machine, swing, words, DEVELOP, COMPOSE\'s choices'));
-const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length && !depthBad.length;
+// casting (docs/STELLATE88.md 27): the singer, the bass, the guitar and the kit of a dozen genres, as built
+const castBad = [];
+{
+  const built = name => band.build(null, { genre: name, seed: 1 });
+  const memberTrack = (s, m) => s.band.members[m] >= 0 ? s.tracks[s.band.members[m]] : null;
+  const vopOf = t => t && t.patch && (t.patch.ops || []).find(o => o && o.type === 'VOICE');
+  const leadNotes = s => [].concat(...band.flatten(s, s.band.members[3]).map(b => (b || []).map(n => n.n))).filter(Number.isFinite).sort((a, b) => a - b);
+  const med = a => a[a.length >> 1];
+  const want = (ok, what) => { if (!ok) castBad.push(what); };
+  const singer = (name, f) => { const s = built(name), t = memberTrack(s, 3), v = vopOf(t); want(!!v, name + ': no singer'); if (v) f(s, t, v, leadNotes(s)); };
+  singer('DEATH METAL', (s, t, v, ns) => {
+    want(v.voiceType === 0 && med(ns) < 55, 'DEATH METAL: the singer is not low (type ' + v.voiceType + ', median ' + med(ns) + ')');
+    want((t.patch.drive || 0) >= 50 && (v.choir || 1) >= 2 && (t.patch.speech || {}).vib === 0, 'DEATH METAL: the growl is not rough (drive ' + t.patch.drive + ', choir ' + v.choir + ')');
+    want(s.band.cast && s.band.cast.voice === 'GROWL' && s.band.cast.sing.growl >= 60 && s.band.cast.sing.effort >= 80, 'DEATH METAL: no GROWL targets (growl, effort) for the singing voice');
+  });
+  singer('BLACK METAL', (s, t, v, ns) => want(v.breath >= 60 && (t.patch.drive || 0) >= 60 && med(ns) >= 57, 'BLACK METAL: not a high rasp'));
+  for (const name of ['GRAND OPERA', 'BEL CANTO']) singer(name, (s, t, v, ns) => {
+    want(v.voiceType === 3 && (t.patch.speech || {}).vib >= 55 && v.breath <= 10 && med(ns) >= 62, name + ': not a trained soprano (type ' + v.voiceType + ', vib ' + (t.patch.speech || {}).vib + ', median ' + med(ns) + ')');
+    want(s.band.cast && s.band.cast.sing.ring >= 80, name + ': no RING target');
+  });
+  singer('VERISMO', (s, t, v) => want(v.voiceType === 1 && s.band.cast.sing.ring >= 80, 'VERISMO: not a trained tenor'));
+  singer('GOSPEL', (s, t, v) => want((v.voiceType === 2 || v.voiceType === 1) && (t.patch.speech || {}).vib >= 50 && s.band.cast.sing.effort >= 80, 'GOSPEL: not a big chest voice'));
+  singer('APPALACHIAN', (s, t, v) => want(v.breath >= 25 && (t.patch.speech || {}).vib <= 15, 'APPALACHIAN: the folk singer is not plain and breathy'));
+  singer('K-POP', (s, t, v) => want(v.voiceType >= 2 && v.vowel > 0, 'K-POP: the pop lead is not bright'));
+  singer('CRUNK', (s, t, v, ns) => {
+    want((t.patch.speech || {}).vib === 0 && ns[ns.length - 1] - ns[0] <= 15, 'CRUNK: the rap is sung (range ' + ns[0] + '..' + ns[ns.length - 1] + ')');
+    want(/check it out/.test(t.lyric || ''), 'CRUNK: the rapper sings the river text');
+  });
+  // every singer in a man's voice sings in a man's register (Paul: "the singer for death metal appears to be a soprano")
+  for (const { name } of band.genres()) {
+    const c = band.castOf(name);
+    if (c && c.voice && [0, 1].includes(c.voice.op.voiceType) && c.sounds[3] === 'VOX LEAD') want(c.voice.range[1] <= 74 && c.voice.range[0] <= 57, name + ': a man\'s voice cast in a soprano\'s range ' + c.voice.range);
+  }
+  // the band: metal's bass is electric and its guitar distorted, played with its amp; techno and house on machines;
+  // jazz on an upright; Arabic music on the darbuka; a rock kit has its crash
+  for (const name of ['DEATH METAL', 'THRASH METAL', 'HEAVY METAL', 'DOOM METAL', 'PROG METAL', 'PUNK']) {
+    const s = built(name), b = memberTrack(s, 1), k = memberTrack(s, 2);
+    want(b && /^(PICK|FINGER) BASS$/.test(b.sound), name + ': the bass is ' + (b && b.sound));
+    want(k && /DIST|FUZZ|CRUNCH/.test(k.sound) && (k.inserts || []).some(i => i.type === 'DRIVE'), name + ': the guitar is ' + (k && k.sound) + ' without its amp');
+    want(band.genre(name) && band.castAmp(band.genre(name)), name + ': no amp for the guitar');
+    const d = memberTrack(s, 0);
+    want(d && d.kit[2].name === 'CRASH' && s.tracks[s.band.members[0]].patterns.some(p => p.notes.some(n => n.n === 2 && n.s === 0)), name + ': no crash on the downbeats');
+  }
+  for (const name of ['TECHNO', 'HOUSE', 'ACID HOUSE', 'TRANCE']) { const k = band.kitFor(band.genre(name)); want(band.MACHINE_KITS.includes(k), name + ': on a ' + k + ' kit'); }
+  for (const name of ['JAZZ', 'BEBOP', 'SWING'].filter(n => band.genre(n))) { const b = band.soundFor(band.genre(name), 1); want(/UPRIGHT|CONTRABASS/.test(b), name + ': the bass is ' + b); }
+  for (const name of ['TARAB', 'MUWASHSHAH', 'ANDALUSI']) want(band.kitFor(band.genre(name)) === 'WORLD PERC', name + ': not on the darbuka and frame drum');
+  // the style tag, never the family: HEAVY METAL (family BLUES) is metal, QAWWALI (family COUNTRY) is Indian
+  want(band.tagOf(band.genre('HEAVY METAL')) === 'METAL' && band.tagOf(band.genre('QAWWALI')) === 'INDIAN' && band.tagOf(band.genre('IRISH TRAD')) === 'CELTIC', 'style tags: the family leaks through');
+  want(band.genres().every(g => band.cast().styles[g.name]), 'style tags: a genre without one');
+  // the production style the genre evaluation keys on (B.styleOf): the overlay's (cast.json productionStyle and
+  // productionStyleNames) for every genre, the evaluation's own guess only without the overlay
+  want(band.genres().every(g => band.STYLES.includes(band.productionStyleOf(band.genre(g.name))) && band.styleOf(g.name) === band.productionStyleOf(band.genre(g.name))), 'production styles: a genre whose B.styleOf is not the overlay\'s');
+  want(band.styleOf('DEATH METAL') === 'extreme-metal' && band.styleOf('HEAVY METAL') === 'metal' && band.styleOf('QAWWALI') === 'world' && band.styleOf('SHOEGAZE') === 'shoegaze' && band.styleOf('CARMEN') === 'early', 'production styles: DEATH METAL, HEAVY METAL, QAWWALI, SHOEGAZE, CARMEN');
+  { const keep = band.cast(); band.setCast(null);
+    want(band.genres().every(g => band.STYLES.includes(band.styleOf(g.name))) && band.tagOf(band.genre('HEAVY METAL')) === band.genre('HEAVY METAL').family, 'without the overlay: the guessed styles and the family');
+    band.setCast(keep); }
+  // the genre evaluation's doubled chair (layerSong) is the cast's chair again: its sound, its amp's chain, its role
+  { const s = built('DEATH METAL'), L = (s.band.layers || [])[0];
+    want(!!L, 'DEATH METAL: no doubled guitar');
+    if (L) { const a = s.tracks[L.of], b = s.tracks[L.track]; want(b.sound === a.sound && b.role === a.role && b.role && JSON.stringify(b.inserts) === JSON.stringify(a.inserts), 'DEATH METAL: the double is not its guitar (' + b.sound + ', ' + b.role + ')'); } }
+  // the role is written; MORE LIKE and JOURNEY cast through the same table
+  { const s = built('GOSPEL'); want(s.tracks.every(t => t.role && t.role !== 'AUTO'), 'GOSPEL: a track without its role'); }
+  { const j = band.buildJourney(null, { genres: ['FOLK ROCK', 'DEATH METAL'], seed: 1 }), t = j.tracks[j.band.members[3]];
+    const progs = [t].concat(t.programs || []).map(vopOf).filter(Boolean);
+    want(progs.some(v => v.voiceType === 0 && v.breath >= 40), 'JOURNEY to DEATH METAL: its program is not the growl'); }
+}
+if (castBad.length) { console.log('casting: ' + castBad.length + ' problems'); castBad.slice(0, 20).forEach(p => console.log('  ' + p)); }
+else console.log('casting: the singers (growl, rasp, trained, gospel, folk, pop, rap), metal\'s bass and amp and crash, the machines\' kits, jazz\'s upright, the darbuka, the style tags, the roles, a journey\'s growl');
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length && !depthBad.length && !castBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
 if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read

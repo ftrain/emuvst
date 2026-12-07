@@ -462,6 +462,23 @@ void CpuA::openFloppy(const std::string& name, const std::vector<uint8_t>& bytes
     nextTimer = 0;
 }
 
+void CpuA::openFiles(const std::vector<std::string>& names, const std::vector<std::vector<uint8_t>>& bytes) {
+    JSValue a[2] = { JS_NewArray(ctx), JS_NewArray(ctx) };
+    for (size_t i = 0; i < names.size() && i < bytes.size(); ++i) {
+        JS_SetPropertyUint32(ctx, a[0], uint32_t(i), JS_NewStringLen(ctx, names[i].data(), names[i].size()));
+        JS_SetPropertyUint32(ctx, a[1], uint32_t(i), JS_NewArrayBufferCopy(ctx, bytes[i].data(), bytes[i].size()));
+    }
+    callHost("openFiles", 2, a);
+    nextTimer = 0;
+}
+
+void CpuA::dragOver(int n) {
+    JSValue a[1] = { JS_NewInt32(ctx, n) };
+    callHost("dragOver", 1, a);
+}
+
+void CpuA::dragEnd() { callHost("dragEnd", 0, nullptr); }
+
 std::string CpuA::eval(const std::string& js, bool* okOut) {
     JSValue r = JS_Eval(ctx, js.c_str(), js.size(), "<script>", JS_EVAL_TYPE_GLOBAL);
     bool ok = !JS_IsException(r);

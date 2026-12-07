@@ -309,15 +309,17 @@ g.__host = {
     if (id === 'file.save' || id === 'file.export' || id === 'edit.undo' || id === 'edit.redo' || id === 'file.new' || id === 'file.open' || id === 'view.lores') { guard(() => C.exec(id, {})); return true; }
     return false;
   },
-  async openFloppy(name, bytes) { // a floppy from the Finder, the Open menu or a drop
-    const U = ui(); if (!U) return false;
-    const u = new Uint8Array(bytes);
-    try {
-      if (/\.png$/i.test(name)) { const ok = await U.L.loadPNG(u); g.S88K.say(ok ? 'Opened ' + g.S88.song.name : 'That PNG has no song in it'); return ok; }
-      if (g.S88.importSample) { const i = await g.S88.importSample(u.buffer, name); if (i >= 0) { g.S88K.say('Imported ' + name); return true; } }
-    } catch (e) { console.error(e); }
-    return false;
+  // files from the Finder (a double-click, a drop on the Dock icon), the Open menu or a drop on the window: the first
+  // song among them opens, as a drop on a browser's page does (ui/os/drop.js, V.openFiles). names[i] goes with bufs[i]
+  async openFiles(names, bufs) {
+    const U = ui(); if (!U || !U.V.openFiles) return false;
+    try { const r = await U.V.openFiles(names.map((name, i) => ({ name, bytes: new Uint8Array(bufs[i]) }))); g.__host.lastOpen = r; return r.ok; }
+    catch (e) { console.error(e); return false; }
   },
+  openFloppy(name, bytes) { return g.__host.openFiles([name], [bytes]); },
+  // files held over the window (SDL's drop position): DROP TO LOAD, until they are dropped or stop moving
+  dragOver(n) { const U = ui(); if (U && U.V.dragOver) U.V.dragOver(n | 0); },
+  dragEnd() { const U = ui(); if (U && U.V.dragEnd) U.V.dragEnd(); },
   errors: () => (ui() && ui().V.errors.length) | 0,
 };
 })();

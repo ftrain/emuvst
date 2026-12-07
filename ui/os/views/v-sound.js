@@ -242,7 +242,7 @@ function mainControl(tr, op, k, x, y, w) {
     case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) }); break;
     case 'VOICE': {
       const words = window.S88V.W ? window.S88V.W.summary(tr) : '';
-      K.button(id + 'lyric', x, y, w, 18, { cmd: 'go.voice', icon: 'pVoice', label: words ? '“' + G.fit(words.toUpperCase(), w - 50, 'ui').replace(/…$/, '') + '”' : 'NO WORDS YET', tip: 'The words it sings. Edit them on the VOICE page' });
+      K.button(id + 'lyric', x, y, w, 18, { cmd: 'go.notes', icon: 'pVoice', label: words ? '“' + G.fit(words.toUpperCase(), w - 50, 'ui').replace(/…$/, '') + '”' : 'NO WORDS YET', tip: 'The words it sings. Edit them on NOTES, above the notes' });
       break; }
     case 'DRUM': K.pick(id + 'model', x, y, w, 18, opBind(k, 'wave', { label: 'DRUM', opts: D.DRUMS, get: () => Math.min(op.wave || 0, D.DRUMS.length - 1), tip: 'Drum model', cols: 2 })); break;
   }
