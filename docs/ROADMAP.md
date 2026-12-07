@@ -297,3 +297,16 @@ New requests go here, at the end, in the order they came; the roadmap above come
    - the screen: the card in its slot (on, off, what it holds), the memory pages showing ROM, RAM and DISK as they
      fill, and what a song with the card does on a machine without it (what doesn't fit, said plainly);
    - the ROM cards of 2b.5 (PIANO, WINDS, BRASS, GUITARS, STRINGS/VOICES) shown as cards in their slots too.
+7. **Two new REMIX modes** (Paul, 2026-12-07), beside STUTTER, SHUFFLE and the rest on the master's REMIX button
+   (section 12):
+   - **CHOPPER**: chops the whole mix into pieces on the tempo's grid (its LENGTH: 1/32 to 1/4) and plays them back
+     chopped: gaps, repeats, reversed pieces, pitched ones, the gate's rhythm changing every bar; its amount from a
+     few cuts to a shredded mix. (The track insert of the same name chops one track; this chops everything at once,
+     as a performance move.)
+   - **SPLICER**: records the next measure as it plays, cuts it into slices at the tempo (eighths or sixteenths, on
+     the beats and transients), then plays that measure back with the slices **rearranged**: a pattern chosen from a
+     set (the classic break edits: swap the 2 and the 4, the kick pushed, the last beat repeated, half-reversed) or
+     at random by its seed, so the bar keeps its groove but says something new. Held, it keeps splicing bar after
+     bar; let go, the song plays on in time.
+   - Both on the REMIX MODE parameter (automatable), in HI-RES and LO-RES, deterministic for a seed; tests that the
+     slices land on the grid and the spliced bar holds the original bar's samples.
