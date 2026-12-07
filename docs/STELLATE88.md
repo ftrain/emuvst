@@ -3648,8 +3648,7 @@ to LFO k AMOUNT at -(100 - rest), and the wheel at +(100 - rest). After 25 s of 
 vibrato went to full depth with the wheel at rest. Now (`migrateHeldDepth`, Model.cpp; `M.migrateHeldDepth`, model.js:
 the same steps, as a patch loads): LFO k's DEPTH is `rest`, the holder's route goes and the holder is reset; the wheel's
 route stays. The same at rest and at full wheel; no flip. (The holder's dice are not drawn any more: a patch with a
-RANDOM or S&H source moves on from there.) When s88-patches lands, `gate()` should write the clean form itself:
-`p.lfo[k].depth = rest; add(p, 'WHEEL', 'LFO ' + (k + 1) + ' AMOUNT', 100 - rest)`.
+RANDOM or S&H source moves on from there.) s88-patches' `gate()` now writes this clean form itself (`p.lfo[k].depth = rest`, the wheel's route at +(100 - rest)), so the factory library loads with nothing to migrate.
 
 ### 31.7 The LFOs: names, DRAWN, S&H, divisions
 
@@ -3852,6 +3851,70 @@ start playing it."*
 
 ![COMPOSE: a new DUB song](compose/compose_new.png) ![COMPOSE: TECHNO mixed in at 75%, still playing](compose/compose_mix.png)
 ![LO-RES: GENRES](compose/lores_genres.png) ![LO-RES: NEW SONG](compose/lores_new.png) ![LO-RES: MIX IN](compose/lores_mix.png)
+
+## 36. The factory programming: velocity, the filter envelopes, the wheel (2026-12-06, branch s88-patches)
+
+An audit found the 192 factory patches built but hardly programmed: 180 without a filter envelope (every LEAD, KEYS,
+VOX, BELL, STRINGS and ORGAN), 299 of 312 operators at the default velocity (50), 118 patches without a single route,
+14 VELOCITY routes and 4 MOD WHEEL routes in the whole library, accent and keytrack at their defaults on 187, panMode on
+none; 28 sample patches shared one skeleton (LOW 12 at 110, resonance 10, no envelope, no route) and differed only by sample and amp envelope. The band's dynamics
+only changed the loudness: a hard note was no brighter, brass did not swell, the wheel did nothing on 188 patches.
+
+**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels). One line a patch, by name,
+category by category, as a 1988 factory programmer finished a ROM card; the voices themselves (operators, algorithm,
+filter mode) are as they were, so no slot cost changes (section 22):
+
+- **Velocity to brightness and level.** `vc(n)` routes VELOCITY to the cutoff at n and takes n off the cutoff, so a
+  note at velocity 100 (the leveller's and most of the band's) sounds where it did, a hard one opens past it and a soft
+  one closes (n 30: about 1.4 octaves between velocity 40 and 100). A patch that had no filter gets the LOW 12, open
+  (122 to 127 at velocity 100). FM patches follow velocity the DX7's way, in their modulators' `vel` (`mv`, levels
+  matched at velocity 100) or the FM amount. VOX LEAD, the band's lead singer (a growl in DEATH METAL, a soprano in GRAND OPERA), keeps no filter: velocity moves its breath, soft notes breathier (s88cast hears the growl's roughness). Each operator's `vel` is set per category: pianos 70, guitars 55 to 60,
+  brass and winds 50 to 60, synth basses and leads 40, pads 30, organs 0.
+- **Filter (or brightness) envelopes** on brass (a swell: the attack 30 to 80 ms, the sustain darker), leads, plucks (a
+  bright attack that mellows), basses and keys; the sync and wavetable leads sweep their table from the mod envelope,
+  8-BIT ARP its pulse width (the C64's sweep).
+- **The mod wheel on every pitched patch.** Vibrato for leads, strings, brass, guitars and voices (the singers: SPEECH
+  VIB); the cutoff, the FM amount, the table or the detune for synths and pads; a rotary speaker on the organs (LFO at
+  0.8 Hz, the pan and a little level, the wheel taking it to 6.5 Hz), a tremulant on CHURCH ORGAN, a motor on VIBES,
+  tremolo on the EPs and reeds; the cutoff down (a buff stop, una corda, a mute) on the pianos, the harpsichord and the
+  mallets. A wheel route at rest is 0: nothing a song plays changes for it.
+- **The wheel's vibrato.** `vib` routes an LFO to PITCH at the depth the wheel reaches (30 cents each way at most,
+  section 12's rule), sets that LFO's DEPTH (section 31.5) to its resting depth, and routes the wheel to LFO n AMOUNT at
+  +(100 - rest). At rest the vibrato is the patch's own late vibrato, or none; a wind without one gets the band's (LFO 3,
+  12 cents, 400 ms late: ui/stellate.js produceTrack), so the band's songs play as they did. (First written as a held
+  LFO, before DEPTH existed: section 31.6. Written as DEPTH, 69 patches render differently from that form, because the
+  held LFO no longer throws its dice and every random draw after it moves on; at rest and at full wheel they are the same.)
+- **Keytracking** where an instrument darkens or brightens across its range (pianos and mallets 40 to 50, tuba 50,
+  basses 20 to 35); **accent** on the mono basses (55 to 85, the 303s highest); **stereo** by key on pianos, harp,
+  mallets and string sections (panMode 3), alternating on plucks and arps (1), at random on bell tree, birds, crystal
+  and gamelan (2); **releases** as long as the instrument rings (a marimba, a dulcimer, a kalimba, steel pans and a
+  music box have no dampers).
+- **The sample patches** each have their own: HARPSICHORD bright and flat to velocity (its jack plucks the same), the
+  wheel a buff stop; MARIMBA a soft mallet (velocity 36 into a lower top, keytrack 50, its bars' long release); BANJO a
+  bright twang (velocity 24, a 300 ms envelope); KOTO and SHAMISEN a left-hand vibrato and the bachi's snap (28);
+  TUBA a slow swell, darker low (keytrack 50); ORCH HIT a crack that closes; MUSIC BOX flat (a pin plucks the comb).
+- **The MANGLE-operator patches** (section 30: GLASS ARP PAD, ECHO PLUCK, STRUM CHOIR, RATCHET BASS) get the same as
+  their category on their sounding operators; the MANGLE operator itself plays nothing and is left alone.
+- **Flat on purpose** says so: `{ name, cat, patch, flat: { vel | wheel | env: 'why' } }` (INIT; HARPSICHORD; MUSIC
+  BOX; the organs, which speak at one level whatever the touch; the music driver's eight SID patches, section 24, whose
+  timbre is the driver's tables', left as the driver made them).
+
+**Aftertouch.** The machine has none (no pressure source in M.MOD_SRCS, none in a note); nothing is routed to it.
+
+**The check.** `tools/check_content.js` fails a pitched patch with no velocity response in its timbre (a VELOCITY
+route, or a modulator that follows velocity), a LEAD, PAD, STRINGS, BRASS or VOX with no MOD WHEEL route, and a BRASS,
+LEAD or PLUCK with no filter or brightness envelope (the filter envelope, the mod envelope routed to a timbre, or a
+modulator's envelope), unless the patch's `flat` names it and why.
+
+**Levels.** Re-levelled with `build/s88level presets --write` (it settled in two passes: every patch within 0.2 LU of
+-20 LUFS); the kits untouched. The demo songs regenerated (`tools/make_songs.js`). On its own branch no track moved 1 LU
+against the song's others (the most: CHOIR's ORGAN, 0.9, the organs being flat to velocity now); merged with the casting,
+the band's songs moved more (CHANT + BEAT's SCHOLA 3.8, AFROBEAT's BASS 2.0), so the songs were re-levelled
+(`build/s88level songs --write`, `tools/make_songs.js`, three passes: every track within its role's place).
+SMART MIX's trims refitted for the new sounds (`build/s88smartcal DIR --trims`: the trims only, the model's constants
+as they were; a sound whose structure changed keeps its old trim too, for the songs saved with it; a sound three or more
+factory songs play that is no preset, RIVER's CHOIR BOT, gets one of its own): 93.1% of 1246 corpus tracks within 2 LU on its branch; on the merged library (with the music
+driver's patches) 91.4% of 1303, the masters 97.0%.
 
 ## 37. The effects pack: 14 new effects, sends as inserts (2026-12-07, branch s88-fxpack)
 

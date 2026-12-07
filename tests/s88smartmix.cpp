@@ -211,7 +211,11 @@ int main() {
                 if (what == "level") check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
                 else if (what == "eq") { bool in = v.isObject(); for (const auto& kv : v.members()) in &= kv.second.isNumber() && kv.second.num() >= 0 && kv.second.num() <= 127; check(in, f + ": an EQ in range"); }
                 else if (what == "inserts") { bool in = v.isArray() && v.size() <= 3; for (const auto& x : v.items()) for (const auto& p : x["p"].items()) in &= p.num(-1) >= 0 && p.num(-1) <= 100; check(in, f + ": inserts in range"); }
-                else check(what == "patterns", f + ": an op SMART MIX may make (" + what + ")");
+                else if (what == "patterns" && v.isArray()) { // a track with LEVEL lanes: its lane's values, scaled (0..127; -1 holds the last)
+                    bool in = v.size() > 0;
+                    for (const auto& x : v.items()) in = in && x.isNumber() && x.num() >= -1 && x.num() <= 127;
+                    check(in, f + ": a LEVEL lane's values in range");
+                } else check(what == "patterns", f + ": an op SMART MIX may make (" + what + ")");
             }
             auto st2 = fresh();
             st2->setSong(after);

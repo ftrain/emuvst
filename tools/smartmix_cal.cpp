@@ -9,12 +9,18 @@
 //                                            as SMART MIX balances, each track's place against the song's others
 //                                            (the error less the song's median). The renders are kept in DIR/measured.txt.
 //   --rows FILE                              every track's row as JSON lines (for a look of one's own)
+//   --write                                  fits the model's constants (SmartMixFit.h) and each factory sound's trim
+//                                            (SmartMixPresets.h)
+//   --trims                                  the factory sounds' trims only, against the model's constants as they are
+//                                            (after a change to the presets): SmartMixPresets.h; a sound whose structure
+//                                            changed keeps its old trim too, for the songs saved with it
 //   --eq [--write-eq]                        the spectra (SmartEq.h, docs/STELLATE88.md 17.3): each track's power in nine
 //                                            octave bands, measured from the renders (an FFT), against the estimate's,
 //                                            by band; the factory sounds held alone the same. --write-eq fits each sound
 //                                            kind's and drum model's band corrections on the factory sounds, the median
 //                                            mix and the roles' brightness on the corpus (SmartEqFit.h)
 #include "../src/stellate88/SmartMix.h"
+#include "../src/stellate88/SmartMixPresets.h"
 #include "../src/stellate88/Studio.h"
 #include "../tests/Loudness.h"
 #include <algorithm>
@@ -23,6 +29,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <set>
 #include <iomanip>
 #include <map>
 #include <mutex>
@@ -482,10 +489,11 @@ int main(int argc, char** argv) {
     }
     const Bank& bank = st->bank();
     smart::Calib cal = smart::fitted();
-    bool fit = false, write = false, eqMode = false, writeEq = false;
+    bool fit = false, write = false, trimsOnly = false, eqMode = false, writeEq = false;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--fit") == 0) fit = true;
         if (std::strcmp(argv[i], "--write") == 0) write = fit = true;
+        if (std::strcmp(argv[i], "--trims") == 0) write = fit = trimsOnly = true;
         if (std::strcmp(argv[i], "--eq") == 0) eqMode = true;
         if (std::strcmp(argv[i], "--write-eq") == 0) writeEq = eqMode = true;
     }
@@ -571,6 +579,7 @@ int main(int argc, char** argv) {
         kp.push_back(&raw.drumDecay);
         const double pb = patchErr(raw);
         double best = pb;
+        if (!trimsOnly) // (--trims: the model's constants as they are, SmartMixFit.h untouched; only the sounds' trims)
         for (float step : { 2.f, 1.f, 0.5f, 0.25f, 0.1f })
             for (int r = 0; r < 20; ++r) {
                 bool moved = false;
@@ -595,6 +604,21 @@ int main(int argc, char** argv) {
             if (!any) continue;
             for (int i = 0; i < 4; ++i) { if (a.second[size_t(i)]) last = a.first[size_t(i)] / a.second[size_t(i)]; t.db[i] = float(std::clamp(last, -24.0, 24.0)); }
             trims.push_back(t);
+        }
+        // --trims: a factory sound edited since keeps its old trim under its old structure, for the songs saved with it
+        // (a song carries its patches): the constants are the same, so the old trim still fits the old sound
+        if (trimsOnly) {
+            std::set<std::pair<std::string, uint32_t>> have;
+            for (const auto& t : trims) have.insert({ t.name, t.print });
+            for (const auto& o : smart::presets::TRIMS) {
+                if (have.count({ o.name, o.print })) continue;
+                smart::PresetTrim t;
+                t.name = o.name; t.print = o.print;
+                for (int i = 0; i < 4; ++i) t.db[i] = o.db[i];
+                trims.push_back(t);
+                have.insert({ t.name, t.print });
+            }
+            std::stable_sort(trims.begin(), trims.end(), [](const smart::PresetTrim& a, const smart::PresetTrim& b) { return a.name < b.name; });
         }
         smart::usePresetTrims(&trims);
         for (int i = 0; i < W_COUNT; ++i) cal.osc[i] = raw.osc[i];
@@ -638,7 +662,7 @@ int main(int argc, char** argv) {
         lastMasters = masters;
         return n ? q / n : 0;
     };
-    if (fit) {
+    if (fit && !trimsOnly) {
         // the corpus: what the songs add to the sounds (the track's offsets, the clippers' crests, the transient designer)
         std::vector<float*> ps;
         ps.push_back(&cal.track); ps.push_back(&cal.drums); ps.push_back(&cal.fx); ps.push_back(&cal.master);
@@ -683,6 +707,25 @@ int main(int argc, char** argv) {
             for (float& d : t.db) d = float(std::clamp(double(d) - m * k, -24.0, 24.0));
             ++moved;
         }
+        // a sound the factory songs play that is no preset (RIVER's CHOIR BOT, a demo's own patch): a trim of its own from
+        // the songs alone, when three or more play it, drawn toward none as the presets' are
+        std::set<std::pair<std::string, uint32_t>> known;
+        for (const auto& t : trims) known.insert({ t.name, t.print });
+        int added = 0;
+        for (const auto& [key, ds] : by) {
+            if (known.count(key) || ds.size() < 3) continue;
+            double m = 0;
+            for (double d : ds) m += d;
+            m /= double(ds.size());
+            const double k = double(ds.size()) / double(ds.size() + 2);
+            smart::PresetTrim t;
+            t.name = key.first; t.print = key.second;
+            for (float& d : t.db) d = float(std::clamp(-m * k, -24.0, 24.0));
+            trims.push_back(t);
+            ++added;
+        }
+        if (added) std::stable_sort(trims.begin(), trims.end(), [](const smart::PresetTrim& a, const smart::PresetTrim& b) { return a.name < b.name; });
+        std::fprintf(stderr, "  %d sounds of the songs' own given trims\n", added);
         smart::usePresetTrims(&trims);
         std::fprintf(stderr, "  %d sounds' trims moved by the songs: %.3f\n", moved, errors(cal, 1));
     }
@@ -715,6 +758,7 @@ int main(int argc, char** argv) {
         for (size_t r = first; r < rows.size(); ++r) rows[r].rel = rows[r].est - rows[r].measured - (d.empty() ? 0 : d[d.size() / 2]);
     }
     if (write) {
+        if (!trimsOnly) {
         std::ofstream f("src/stellate88/SmartMixFit.h");
         auto num = [](float x) { char b[32]; std::snprintf(b, sizeof b, "%.2ff", double(x)); return std::string(b); };
         auto arr = [&](const float* a, int nn) { std::string s = "{ "; for (int i = 0; i < nn; ++i) { char b[32]; std::snprintf(b, sizeof b, "%.2ff%s", double(a[i]), i + 1 < nn ? ", " : " "); s += b; } return s + "}"; };
@@ -735,6 +779,7 @@ int main(int argc, char** argv) {
           << "    const float crest[ROLE_COUNT] = " << arr(cal.crest, ROLE_COUNT) << ";\n    for (int i = 0; i < ROLE_COUNT; ++i) c.crest[i] = crest[i];\n"
           << "    return c;\n}\n} // namespace fit\n} // namespace smart\n} // namespace s88\n";
         std::printf("wrote src/stellate88/SmartMixFit.h\n");
+        }
         std::ofstream g("src/stellate88/SmartMixPresets.h");
         g << "// SMART MIX's trims for the factory sounds (SmartMix.h presetTrimDb): each one's measured loudness against the model's, at\n"
           << "// C1, C2, C3 and C4 (a kit's pad: at its note). Written by tools/smartmix_cal.cpp (build/s88smartcal DIR --write): do not\n"

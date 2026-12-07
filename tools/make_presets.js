@@ -385,6 +385,10 @@ P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: en
   osc('SAW', { env: env(2, 600, 70, 120) }), fm(8, { level: 45, fb: 40, env: env(0, 40, 0, 30) }), mgl(['ROLL', { chance: 60, count: 3, decay: 35 }])] },
   { note: 'the saw plays the line; its click (B, a layer) ratchets on six notes in ten' });
 
+// ======================================================================= the programming pass
+// velocity, the filter envelopes, the mod wheel, keytracking, accent, stereo and release, patch by patch (tools/patch_depth.js)
+require('./patch_depth.js')(PATCHES);
+
 // ======================================================================= KITS
 // a pad: a patch; the band kit's pads in lane order K S C H O T R B (kick, snare, clap, hat, open hat, tom, rim, bell)
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];
