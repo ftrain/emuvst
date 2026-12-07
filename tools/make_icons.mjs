@@ -10,8 +10,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Pen } from './icons/pen.mjs';
 import { ROOT, loadG, usage, FAMILIES, familyOf } from './icons/lib.mjs';
+import { lint, report } from './icons/lint.mjs';
 
-const SRC = path.join(ROOT, 'tools/icons/src'), OUT = path.join(ROOT, 'ui/os/icons.js');
+// ICONS_SRC=dir: draw from a copy of the sources; ICONS_OUT=file: write the icons there (from ui/os/icons.js), not into it
+const SRC = process.env.ICONS_SRC ? path.resolve(process.env.ICONS_SRC) : path.join(ROOT, 'tools/icons/src');
+const OUT = path.join(ROOT, 'ui/os/icons.js'), DEST = process.env.ICONS_OUT ? path.resolve(process.env.ICONS_OUT) : OUT;
 const BEGIN = '// ======================================================================= BEGIN GENERATED (tools/make_icons.mjs)';
 const END = '// ======================================================================= END GENERATED';
 // '.', '#', '+', a material (G.MAT, lower case) or a flat colour (icons.js FLAT, upper case)
@@ -24,13 +27,14 @@ export async function build() {
     for (const [k, v] of Object.entries(m.icons || {})) { if (icons[k]) throw new Error(`${k} twice (${f})`); icons[k] = v; }
     for (const [k, v] of Object.entries(m.pointers || {})) { if (pointers[k]) throw new Error(`pointer ${k} twice (${f})`); pointers[k] = v; }
   }
-  const out = {}, errs = [];
+  const out = {}, errs = [], src = {}, waive = {};
+  let issues = null;
   const render = (name, n, seen = new Set()) => {
     const d = icons[name]; if (!d) throw new Error('no icon ' + name);
     const f = d[n];
     if (typeof f === 'string') { const [nm, sz] = f.split('@'); if (seen.has(f)) throw new Error('alias loop ' + f); seen.add(f); return render(nm, sz ? +sz : n, seen); }
     if (Array.isArray(f)) return f.slice();
-    const P = Pen(n); const r = f(P, n);
+    const P = Pen(n); issues = P.issues; const r = f(P, n);
     const rows = Array.isArray(r) ? r : (r || P).rows();
     const fx = d.fix && d.fix[n];
     if (fx) { const c = rows.map(s => [...s]); for (const [x, y, ch] of fx) c[y][x] = ch; return c.map(s => s.join('')); }
@@ -39,9 +43,11 @@ export async function build() {
   for (const [name, d] of Object.entries(icons)) {
     const sizes = Object.keys(d).filter(k => /^\d+$/.test(k)).map(Number);
     if (!sizes.length) errs.push(name + ': no sizes');
-    out[name] = {};
+    out[name] = {}; src[name] = {}; if (d.lint) waive[name] = d.lint;
     for (const n of sizes) {
+      issues = null;
       const rows = render(name, n);
+      src[name][n] = { alias: typeof d[n] === 'string', issues: issues || [] };
       if (rows.length !== n || rows.some(r => r.length !== n || !VALID.test(r))) errs.push(`${name}@${n}: not ${n}x${n} of valid characters`);
       out[name][n] = rows;
     }
@@ -64,7 +70,7 @@ export async function build() {
   for (const k of req.icons) if (!out[k]) errs.push('missing icon ' + k);
   for (const k of req.pointers) if (!pout[k]) errs.push('missing pointer ' + k);
   if (errs.length) throw new Error(errs.join('\n'));
-  return { icons: out, pointers: pout, is };
+  return { icons: out, pointers: pout, is, src, waive };
 }
 
 const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
@@ -104,13 +110,19 @@ function metaphors(b) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = await build();
+  const L = lint(b.icons, { src: b.src, waive: process.env.LINT_NOWAIVE ? {} : b.waive }), lines = report(L.findings);
   const text = emit(b), cur = fs.readFileSync(OUT, 'utf8');
   const a = cur.indexOf(BEGIN), z = cur.indexOf(END);
   if (a < 0 || z < 0) throw new Error('ui/os/icons.js has no generated block');
   const next = cur.slice(0, a) + text + cur.slice(z + END.length);
-  if (process.argv.includes('--check')) { if (next !== cur) { console.error('ui/os/icons.js is stale: run node tools/make_icons.mjs'); process.exit(1); } console.log('icons.js matches its sources'); }
-  else {
-    fs.writeFileSync(OUT, next);
+  if (lines.length) console.error(`icon lint (tools/icons/lint.mjs): ${lines.length} icon sizes fail\n  ` + lines.join('\n  '));
+  if (process.argv.includes('--check')) {
+    if (next !== cur) { console.error('ui/os/icons.js is stale: run node tools/make_icons.mjs'); process.exit(1); }
+    if (lines.length) process.exit(1);
+    console.log('icons.js matches its sources; the icon lint passes');
+  } else {
+    fs.writeFileSync(DEST, next);
+    if (DEST !== OUT) { console.log('-> ' + DEST); process.exit(0); }
     fs.writeFileSync(path.join(ROOT, 'docs/icons/METAPHORS.md'), metaphors(b));
     console.log(`${Object.keys(b.icons).length} icons, ${Object.keys(b.pointers).length} pointers -> ui/os/icons.js, docs/icons/METAPHORS.md`);
   }

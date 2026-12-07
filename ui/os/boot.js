@@ -49,22 +49,29 @@ BS.lines = () => machineLog().concat(B.lines).slice().sort((a, b) => a.t - b.t);
 // the extensions: what a check finds there (a page registered, a table loaded, a capability the host has)
 const V = () => window.S88V, C = () => window.S88C;
 BS.EXT = [
-  { id: 'voice', label: 'VOICE', icon: 'ex:voice', test: () => V().page('voice') && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
-  { id: 'table', label: 'TABLE', icon: 'ex:table', test: () => V().page('table') && M.TABLE_ROM.length && M.TABLE_ROM.length + ' SETS' },
-  { id: 'cube', label: 'CUBE', icon: 'ex:cube', test: () => { const n = M.TABLE_ROM.filter(t => t.dims && t.dims[1] > 1 && t.dims[2] > 1).length; return n && n + ' CUBES'; } },
-  { id: 'subs', label: 'SUBS', icon: 'ex:subs', test: () => C().get('sub.add') && 'IN NOTES' },
-  { id: 'mangles', label: 'MANGLES', icon: 'ex:mangles', test: () => M.MANGLES && M.MANGLES.length && M.MANGLES.length + ' KINDS' },
-  { id: 'chords', label: 'CHORDS', icon: 'ex:chords', test: () => V().page('chords') && M.song && (M.song.progs || []).length + ' SEQUENCES' },
-  { id: 'remix', label: 'REMIX', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
-  { id: 'smart', label: 'SMART MIX', icon: 'ex:smart', test: () => typeof M.smartMix === 'function' && C().get('mix.smart') && 'ON THE MXA-88' },
-  { id: 'band', label: 'COMPOSE', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
-  { id: 'lores', label: 'LO-RES', icon: 'ex:lores', test: () => V().lo && V().lo.pages.length && '320 X 200' },
-  { id: 'midi', label: 'MIDI', icon: 'ex:midi', test: () => M.plugin ? 'FROM THE HOST' : window.S88Web && window.S88Web.native ? 'IO-88' : typeof navigator !== 'undefined' && navigator.requestMIDIAccess ? 'WEB MIDI' : null },
-  { id: 'floppy', label: 'FLOPPY', icon: 'ex:floppy', test: () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && 'SONGS AS PNG' },
+  { id: 'voice', after: 'samples', label: 'VOICE', icon: 'ex:voice', test: () => V().page('voice') && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
+  { id: 'table', after: 'tables', label: 'TABLE', icon: 'ex:table', test: () => V().page('table') && M.TABLE_ROM.length && M.TABLE_ROM.length + ' SETS' },
+  { id: 'cube', after: 'tables', label: 'CUBE', icon: 'ex:cube', test: () => { const n = M.TABLE_ROM.filter(t => t.dims && t.dims[1] > 1 && t.dims[2] > 1).length; return n && n + ' CUBES'; } },
+  { id: 'subs', after: 'engine', label: 'SUBS', icon: 'ex:subs', test: () => C().get('sub.add') && 'IN NOTES' },
+  { id: 'mangles', after: 'grooves', label: 'MANGLES', icon: 'ex:mangles', test: () => M.MANGLES && M.MANGLES.length && M.MANGLES.length + ' KINDS' },
+  { id: 'chords', after: 'sounds', label: 'CHORDS', icon: 'ex:chords', test: () => V().page('chords') && M.song && (M.song.progs || []).length + ' SEQUENCES' },
+  { id: 'remix', after: 'effects', label: 'REMIX', icon: 'ex:remix', test: () => M.REMIX_MODES && M.REMIX_MODES.length && M.REMIX_MODES.length + ' MOVES' },
+  { id: 'smart', after: 'effects', label: 'SMART MIX', icon: 'ex:smart', test: () => typeof M.smartMix === 'function' && C().get('mix.smart') && 'ON THE MXA-88' },
+  { id: 'band', after: 'band', label: 'COMPOSE', icon: 'ex:band', test: () => M.band && M.band.genres && M.band.genres().length && M.band.genres().length + ' GENRES' },
+  { id: 'lores', after: 'sounds', label: 'LO-RES', icon: 'ex:lores', test: () => V().lo && V().lo.pages.length && '320 X 200' },
+  { id: 'midi', after: 'audio', label: 'MIDI', icon: 'ex:midi', test: () => M.plugin ? 'FROM THE HOST' : window.S88Web && window.S88Web.native ? 'IO-88' : typeof navigator !== 'undefined' && navigator.requestMIDIAccess ? 'WEB MIDI' : null },
+  { id: 'floppy', after: 'grooves', label: 'FLOPPY', icon: 'ex:floppy', test: () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && 'SONGS AS PNG' },
 ];
 // run the checks, in order, each a line of the log as it runs (main.js, when the rest is in)
-BS.extensions = () => {
-  for (const x of BS.EXT) { let r = null; try { r = x.test(); } catch (e) { r = null; } if (r) B.note('ext:' + x.id, x.label, String(r), { icon: x.icon, group: 'ext' }); }
+// each extension is checked as soon as the part it stands on is in (its `after` line done), so the row fills one by
+// one with the loading, not all at once at the end; main.js runs the rest when everything is in (final)
+BS.extensions = (final) => {
+  for (const x of BS.EXT) {
+    if (B.line && B.line('ext:' + x.id)) continue; // (noted already)
+    const dep = x.after && B.line ? B.line(x.after) : null;
+    if (!final && (!dep || dep.state !== 'ok')) continue;
+    let r = null; try { r = x.test(); } catch (e) { r = null; } if (r) B.note('ext:' + x.id, x.label, String(r), { icon: x.icon, group: 'ext' });
+  }
 };
 // main.js: the screen's start is over (err: it could not start at all)
 BS.settled = err => { S.ready = true; S.readyAt = B.clock(); if (err) S.crash = String(err && err.message || err); if (!S.loop) startLoop(); };
@@ -271,6 +278,7 @@ BS.draw = () => {
   if (!S.open) return false;
   const t = now();
   if (S.s0 == null) S.s0 = t;
+  BS.extensions(); // (each one as the part it stands on comes in)
   const el = t - S.s0, all = BS.lines();
   // the screen it will hand over to: LO-RES if the screen will open there (lo-frame.js decides, once it has loaded)
   const LO = V() && V().lo, lores = LO ? (V().U.lo.on || (LO.startMode && LO.startMode())) : (typeof location !== 'undefined' && /[?&]lores=1/.test(location.search || ''));

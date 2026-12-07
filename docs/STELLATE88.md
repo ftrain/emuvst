@@ -317,7 +317,7 @@ setting, off by default.
   turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
   reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
   `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
-- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
+- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`). Each size is drawn for itself (12, 16, 24, 32: never one drawing scaled), snapped to the pixel grid, and `node tools/make_icons.mjs --check` runs a lint (`tools/icons/lint.mjs`: nothing clipped at the edge, a clear margin at 16 and up, no geometry off the grid, one-pixel outlines, no one-pixel colour or lone specks, even strokes, the weight, centring and size of the family) that the UI tests hold every icon to; `node tools/icon_review.mjs` draws review sheets at 1x, 2x and 4x.
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
   end to lengthen it. Fold rows to NONE, SCALE, CHORD (the chord track's notes) or ACTIVE (rows with notes).
@@ -669,7 +669,19 @@ scene.prog = id            // the chords under that scene, looped over its bars;
   its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
   a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
   notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
-  ii V I, the 12-bar blues, Andalusian, ...).
+  ii V I, the 12-bar blues, Andalusian, ...). A song the band made leads the library with its genres (built
+  (`band.genre`), a JOURNEY's a section each with the section on ARRANGE first, MORE LIKE's target then its source):
+  under a caption per genre, the changes the composer plays it (verse, chorus, bridge, by their cycle names) and its
+  style's idioms (blues 12-bar and quick change, jazz ii-V-I and rhythm changes, metal i bVI bVII, the Andalusian
+  cadence, one drops, gospel turnarounds, ...: `band.chordLibrary`), each written in the song's key and scale (bVI
+  where the scale has no flat sixth); then GENERAL and the common ones. It reads the song, so a saved song reopens
+  with it. LO-RES's LIBRARY sheet lists the same rows.
+- The scale a song is built in is its genre's mode on the machine (`band.scaleOfGenre`: ION MAJOR, DOR DORIAN, PHR
+  PHRYGIAN, LYD LYDIAN, MIX MIXOLYDIAN, AEO MINOR, HAR HARMONIC MIN, PMAJ PENTA MAJOR); a JOURNEY's is its opening
+  section's (a song has one scale: `band.sectionScales` gives each section's genre's); MORE LIKE takes the target's
+  from half way (below, a mode of the same colour by the dice), the notes moved degree for degree (`band.modeShift`).
+  A chord's numeral counts the scale's degrees when it has seven notes, the major scale's otherwise, on the screen as
+  in the engine.
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
 
@@ -2086,10 +2098,15 @@ a track's lyric string is no longer the source.
 | nothing | as `-` (the first such note of a line sings *ah*) |
 
 `ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
-before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
-syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
-notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
-once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+before the beat its consonants start (none: as long as they are). **Chords:** each note sings its own syllable if it
+has one, and a note with none takes its chord-mates' (the highest note's that has one); a chord's shared word is kept on
+its top note. The notes of a chord with words of their own each make a line of their own (the alto's *amen* under the
+soprano's *gloria*). Generated notes (an ARP over a chord, a strum) keep their source note's own syllable. A track can
+sing **another track's words** (`track.wordsFrom`): each of its notes takes the syllable sounding on that track as it
+starts, matched by place in the chord (its second note from the top takes the source's second line where it has one,
+else the top line), the same one again being a melisma; so a choir types its words once and the parts follow, the
+source's playing SUB variant included. The engine (`singNotes`, `scheduleStep`) and the screen (`W.labels`,
+`wordsOf`) agree. `track.lang` is EN, LA or JA. `song.pron` holds
 the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
 
 **Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
@@ -2097,22 +2114,37 @@ word an onset, from `track.word`, the patterns in the order the song first plays
 The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
 clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
 old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
-a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+a note (written on its top note; a chord whose notes all carry the same word, as an earlier screen wrote them, keeps it
+on the top note alone: `S.chordWords`). A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
 syllables in turn, or a lyric with no notes to go on, or *ah*.
 
 **Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
 - *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
-  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
-  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
-  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
-  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
-  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
-  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
-  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
-  song says otherwise.
+  ABOUT), embedded, keeping of each pronunciation only where the letter-to-sound rules below get it wrong (Paul: *"Can
+  you compress the CMU dictionary further for only words that don't align with the basic rules"*). `tools/make_cmudict.js`
+  packs tools/cmudict/cmudict.dict (the source, kept) into `src/stellate88/CmuDictData.inc`, with what the rules say
+  for every word (`build/s88cmurules`): the words sorted and front-coded in blocks of 64 (each entry's shared-prefix
+  length and its letters, coded in the context of the letter before), then the pronunciation as **edits to the rules'**
+  (KEEP the rules' next phoneme, DROP it, CHANGE it, ADD one, END: the rest as the rules have it), coded in the context
+  of the rules' phoneme they stand at and the edit before; all in canonical Huffman codes. A word the rules get right
+  costs one END; every word keeps its place, so it is still the dictionary's word (not *unknown*), and its other
+  pronunciations stay. The rules get 37,177 of the 135,166 pronunciations exactly right (27.5%; 34,875 of the 126,052
+  words, with no others), 27,267 before the rules learned three things from it (below). **419,726 bytes**, 11.6% of
+  the 3.6 MB text (770,708 when every pronunciation was kept whole): letters 182 KB, prefixes 49 KB, edits 162 KB,
+  their tables 8 KB, the block index 8 KB. The WebAssembly engine is 1.71 MB, 894 KB gzipped (2.06 MB and 1.23 MB with
+  the whole dictionary; 432 KB gzipped without one). A lookup is a binary search on the blocks' first words and a walk
+  through one block, the rules run on each word walked (the edits' contexts are their phonemes; the rules index by
+  first letter, so a word takes a few microseconds): integer work, the same answer in every host. A word with several
+  pronunciations sings the first ("read" is R EH1 D) unless the song says otherwise. `s88words` reads every word of
+  tools/cmudict/cmudict.dict back and compares it with the file, so a change to the rules without packing again fails.
+  (That test found the old lookup losing the first pronunciations of the 139 words that run across a block's start,
+  "getting", "credit", "seventy" among them: now they sing the dictionary's first. No song sings one.)
 - *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
   rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
   -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Then what the dictionary does that the 1976 rules did not, each worth thousands of its words: an unstressed AE, AA
+  or EH is a schwa ("about"), a doubled consonant is one ("batty"), and a last S after a vowel is Z ("ideas"; not
+  after s or u: "gas", "bus").
   Such a word is marked *unknown* on the screen.
 - *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
   h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
@@ -2147,34 +2179,44 @@ variants each carry their own words: a variant duplicated and retyped is a words
 the loops of one pattern.
 
 **The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
-opens from SOUND). VOICE keeps no lyric panel.
-- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
-  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
-  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
-  Text can be pasted.
-- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
-  syllable or its sounds (`note.word`).
-- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
-  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
-  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
-  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
-  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
-  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
-  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
-- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
-  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
-  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
-  tap on a note types it; EDIT has LYRIC for the selection.
-- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
-  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
-  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
-  `track.lyric` is gone.
+opens from SOUND). VOICE keeps nothing of the words. Paul: *"The words have to be directly editable, not a popup ...
+Maybe you could put the words right above the notes and get rid of the whole 'lane' approach."*
+- **The words sit above their notes** in the roll, on a singing track (or one whose notes carry words): each onset's
+  word on its top note's top edge, cut short when the next word comes soon; a chord's shared word once, above its top
+  note; a lower note's own word above that note, moved along when another word is in the way. A melisma is a line from
+  the syllable before to the note's end, as in sheet music. On the top row a word sits inside its note.
+- **Typed in place**, as in notation software: a click on a word, or a double click on a note, puts a field there
+  (`words.edit`; the kit's text field, so Cmd+A, paste and the caret work as everywhere). SPACE keeps it and goes to the
+  next note; a hyphen keeps it as going on (*hal-*) and goes on (typed with nothing in the field: a melisma, so
+  `love - - me` carries *love* over two notes); TAB and shift-TAB go on or back with no change; ENTER or ESCAPE finishes;
+  the arrows at the field's ends go along. In a chord, the next note is the one in the same place, else the top. A
+  click on a chord-mate with no word of its own types the shared word. One typing session is one undo step. The words
+  live on the notes, so LYRIC and a part singing these words show the change at once.
+- **The consonants' edge**: a small handle at a word's left edge (shown on hover, or white once set) drags how early
+  its consonants come (`note.lead`, one undo step; a double click: as they come).
+- **WORDS** (a menu at the start of NOTES's second tool row): LYRIC..., SAY IT, the language, SAME WORDS AS. With a word
+  picked (`words.pick`), the row shows it in place of the mangles: the word (a click types it), its sounds in ARPAbet,
+  where they came from (DICTIONARY, LETTERS, LATIN, KANA, THIS SONG ...), EARLY (ms), SAY IT AS (a menu: the song's own
+  pronunciation `words.pron`, AS THE DICTIONARY HAS IT `words.unpron`, the dictionary's others) and x to put it away.
+- **LYRIC** (`words.open`, from WORDS, LO-RES's WORDS view and EDIT): the whole line as text, on the notes picked or the
+  whole pattern, in time order. As you type it shows how the syllables fall, a card a note (an unknown word amber and
+  marked ?, syllables past the last note left over), and ENTER writes them, one undo step, onto each onset's top note.
+- **LO-RES**, on NOTES's WORDS view: the roll with each note's word above it; a tap on a note puts its word on LO-RES's
+  keyboard, where SPACE and the hyphen go on to the next note as above, and OK finishes. Above the roll, LYRIC and the
+  word picked, which opens THE WORD (TYPE IT, EARLIER, LATER, AS THEY COME, SAY IT AS, AS THE DICTIONARY HAS IT, the
+  dictionary's others, the language, SAME WORDS AS, SAY IT). The separate LYRIC list view is gone: the roll replaces it.
+- Commands: `words.edit {i}`, `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`,
+  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`, `voice.say`,
+  `menu.words`, `menu.pron`. The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
+  (ui/bridge.js). The old `track.lyric` and the WORDS lane are gone.
 
-![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
-![LYRIC typing on nine notes](words/words-lyric.png)
+![NOTES: HYMN's soprano, her words above her notes](words/words-notes.png)
+![a word typed in place](words/words-typing.png)
+![a word picked: its sounds, where from, EARLY, SAY IT AS](words/words-picked.png)
+![a melisma: the vowel carried on, a line](words/words-melisma.png)
+![LYRIC: the whole line as text](words/words-lyric.png)
 ![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
-![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
-![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+![LO-RES NOTES, WORDS](words/words-lores-notes.png) ![LO-RES: a word on the keyboard](words/words-lores-typing.png)
 
 **The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
 Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
@@ -2186,10 +2228,12 @@ and last entries), the NRL rules and the stress guess on words it lacks, the max
 split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
 kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
 VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
-variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
-(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
-syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
-selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord; chords: a shared
+word, an alto with a word of its own, a part singing the alto's line by place, a strum. tests/ui (kernel.js, "words:
+typed above the notes"): a line typed across notes with spaces and hyphens, one undo for the session, a melisma, LYRIC
+showing the same text (Cmd+A then typing), a part singing these words following at once, the consonants' edge dragged,
+the word picked and SAY IT AS, a chord's shared word and an alto's own; lores.js ("the words by a finger"): a tap on a
+note, LO-RES's keyboard with a hyphen and SPACE, THE WORD, EARLIER. The UI harness answers the words from the real engine (the
 WebAssembly build). Shots: tools/words_shots.s88 on the native app.
 
 **Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a
@@ -2621,7 +2665,7 @@ the band's songs are measured against what each style's records sound like.
 
 - **The style.** g.family is the row's template lineage (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY METAL), so
   targets and rules key on a style: `B.styleOf(g)` in ui/stellate.js, 39 of them (`B.STYLES`). A curated tag wins
-  (`B.setStyles({NAME: style})`, or `g.style` in the row: s88-casting's overlay), else a guess from the name
+  (`B.setStyles({NAME: style})`, `g.style` in the row, or the casting overlay's `B.productionStyleOf`, 27.6), else a guess from the name
   (`B.STYLE_NAMES`, `B.STYLE_RULES`), else from the family (`B.FAMILY_STYLES`).
 - **The targets** (tools/genre_targets.json): per style, and for 101 well-known genres on their own, a range for each of
   15 dimensions: DRIVE (the most driven pitched track's spectral flatness and crest), LOUD (LUFS), PLR, LRA, WIDTH (side
@@ -2669,3 +2713,257 @@ the band's songs are measured against what each style's records sound like.
   long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
   move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
   no minimal techno row (TECHNO stands in for it).
+
+## 26. Text fields: one editor (2026-12-06, branch s88-text)
+
+Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
+and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
+
+Every field is one editor: `ui/os/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
+typing, what a field takes) drawn by the kit's `K.textBox`, which `K.textField` (one line) and `K.textArea` (lines,
+wrapped at the width, at a space where it can, a scroll bar when they overflow) both are. The API is the old one;
+`K.textArea(id, x, y, w, h, o)` takes the same options (`o.lineH` for its pitch). A dialog's input of more than one
+line (`input.lines`) is a text area: the LYRIC pop-up (spec 21.x), where Return is a new line and cmd-Return (or WRITE)
+writes the words.
+
+- **Mouse.** A click puts the caret at the character clicked (the fonts' own advances: the pixel fonts have no kerning,
+  so a width is its characters'); a drag selects, a shift-click extends, a double-click takes a word, a triple-click the
+  line (a field: all of it). A drag held past the edge of a field that overflows scrolls it, the selection following.
+- **Keys** (a Mac's): the arrows (shift extends); option a word (option-delete deletes one); cmd-left and cmd-right the
+  line's ends, cmd-up and cmd-down the text's; Home, End, Page Up and Down; cmd-A; delete and forward delete (cmd: to
+  the line's start or end); typing or a delete replaces the selection; Return a new line in an area (cmd-Return keeps
+  it), OK in a field; Escape cancels; Tab and shift-Tab go to the next field drawn, all of it selected.
+- **Clipboard.** Cmd-C, X, V through `K.clip`, the machine's own copy and the system's (`K.clip.sys`): a browser's
+  `navigator.clipboard` for a copy (within the key's gesture) and the textarea's paste event for cmd-V (no permission
+  asked); the plugin's `juce::SystemClipboard` (`clipboardSet`, `clipboardGet` over the bridge); the native machine's
+  SDL clipboard. A paste is cleaned: line breaks a space in a field, tabs spaces, accents composed, capitals in a
+  field of capitals, and every character the VDP-88's character ROM lacks dropped (the three fonts' codepoints,
+  `S88Text.drawable`).
+- **Undo in the field.** Cmd-Z and shift-cmd-Z undo the typing while the field is open, a word at a time (a paste, a
+  cut, a run of deletes each a step). What is kept at OK or a click away is one undo step of the song, as before.
+- **Shown.** The selection a block with its letters white; the caret blinks, steady for a moment after a key; a field
+  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with the machine's scroll bar (`K.scrollbar`).
+- **Focus.** An open field keeps every key: no command runs (the space bar is a space, a letter a letter, cmd-S
+  nothing). A click outside keeps it. The plugin's editor takes the keyboard's focus while a field is open
+  (`keyFocus`: the plugin's window made key, then the editor and the web view given the focus afresh, so JUCE makes
+  the WKWebView the first responder), as hosts keep keys for their own shortcuts.
+- **Input methods.** A browser types through a hidden textarea that has the keyboard while a field is open (its input
+  and composition events: option-E then E is é, a dead key, kana); the canvas draws the field. The native machine turns
+  on SDL's text input while a field is open (`SDL_EVENT_TEXT_INPUT` through the IO-88 as a Text event; host.js drops
+  the key events that typed it). The Mac menu bar's Edit has Undo, Redo, Cut, Copy, Paste and Select All: the field's
+  while one is open, else the keys they stand for.
+- **LO-RES.** The keyboard gains a row: the caret left and right, SELECT ALL, CUT, COPY, PASTE; its own field is the same
+  editor at Silkscreen 16 (a tap puts the caret at the letter, a drag selects). A tap on a page's field opens the
+  keyboard with the caret at the end; a long press puts it under the finger. Every key is still finger-sized (26 px).
+
+What a host cannot do: a browser asks before `navigator.clipboard.readText` (LO-RES's PASTE, the plugin aside), and
+says no outside a secure page: the paste is then the machine's own copy; cmd-V from the keyboard never asks. A DAW
+whose Edit menu takes cmd-C, X, V before the plugin's view sees them keeps those keys (not testable here: no host in
+the tests); the rest of the editing is the field's. SDL shows no inline composition (an input method's candidate
+window, then its text).
+
+Tests: `tests/ui/text.js` (the model; the LYRIC pop-up's area by mouse and keys with a stubbed clipboard; a field's
+scrolling, a drag past its edge, Tab; input-method text; LO-RES by a finger, the pop-up on LO-RES), `tests/native/text.s88`
+(ctest `s88native_text`: the LYRIC pop-up typed into through the IO-88, its clipboard, an accent as SDL's text input sends
+it, Undo from the menu bar, the words written as one undo step).
+
+## 27. Casting: who plays and sings each genre (2026-12-06, branch s88-casting)
+
+Paul: *"The singer for death metal appears to be a soprano."* Every genre with a singer sang the one preset VOX LEAD (a
+tenor's formants) on the lead's line, which sat from D4 up: DEATH METAL's singer measured 414 Hz (G#4), a man's tract in
+a soprano's register. The rest of the casting leaned on Stellate's `family`, which is its template's lineage and not the
+genre's kind (COUNTRY holds QAWWALI and CARNATIC, GAMELAN holds IRISH TRAD, BLUES holds HEAVY METAL, GOSPEL holds POWER
+BALLAD): IRISH TRAD's bass was a GONG under a GAMELAN lead, HEAVY METAL was produced as jazz with blues lyrics, gothic
+rock and college rock had an upright bass. Casting is now an overlay, **`ui/cast.json`**, read by `ui/stellate.js`
+(`B.setCast`; in node it loads itself from beside stellate.js; in a browser and on the machine `B.ready` fetches it).
+Stellate's genres (`ui/genres.json`) are untouched underneath. The casting code is in stellate.js's casting block
+(`vocalStyleFor`, `castRange`, `castVoice`, `castTrack`, `castAmp`, `castKit`, `castPlaying`, `castKey`, `castOf`), with
+a line each in `dress`, `genreCtx`, `build`, `buildJourney` and `moreLike`; the producer and the mix profiles are not
+touched beyond reading the style tag where they read the family.
+
+### 27.1 The overlay
+
+| key | what |
+|---|---|
+| `styles` | every one of the 516 genres' **style tag**, curated: what kind of music it is (METAL, GOTH, CELTIC, ARABIC, OPERA, HIP HOP ...; 90 tags). `B.tagOf(g)`. Everything that read the family reads the tag now: FAMILY_SOUNDS, the producer's kinds (`kindsOf`), the lyrics, `B.mixProfile`, the effects, kitFor's fallback, MORE LIKE's neighbourhood |
+| `voices` | the vocal styles (56), below |
+| `singers` | `[pattern on the genre's name, style]`: the first match casts the singer; else `singerStyles[tag]`; else LEAD |
+| `sounds` | `[pattern on the name, member, the sounds it replaces or null, the sound, why]`, before the composer's FAMILY_SOUNDS |
+| `styleSounds` | the same on the style tag, after the name rules (metal and punk's bass picked, rock's electric, hip hop's an 808, jazz's an upright, the orchestra's bowed, gospel's fingered ...) |
+| `kits`, `styleKitsFirst`, `styleKits` | kit rules: by name; by tag before the composer's KIT_RULES (ARABIC, PERSIAN, ANCIENT, EARLY MUSIC: WORLD PERC; METAL: POWER); by tag where no rule names the genre |
+| `crash` | the tags whose kit's clap pad becomes a crash, and its sample per kit (POWER CRASH, STD CRASH, ROOM CRASH, CYMBAL ...) |
+
+A **vocal style** (each key optional):
+
+```
+"GROWL": { "about": "death metal: a low male growl, from the gut, pressed and rough, no vibrato",
+  "range": [36, 55],                                          the lead's line, folded into these MIDI notes
+  "op": { "voiceType": 0, "breath": 45, "cons": 100, "vowel": -45, "detune": 30 },   the VOICE operator, today's controls
+  "solo": { "choir": 2, "harmony": 0 },                       a solo singer's (VOX LEAD) choir and harmony
+  "backing": { "choir": 4, "harmony": 3, "range": [53, 74] }, a choir singing as or behind the lead (CHOIR 4 ...)
+  "legacy": { "harmony": 1 },                                 only without section 21's controls: the old engine's stand-in
+  "speech": { "vib": 0, "glide": 20 },  "patch": { "drive": 70 },
+  "delivery": "RAP",                                          (the rap styles) spoken on the rhythm, 27.2
+  "sing": { "len": 18.8, "rd": 0.4, "effort": 92, "ring": 10, "growl": 75, "fry": 55, "open": 25,
+            "vibRate": 5, "vibReg": 20, "scoop": 30, "overshoot": 15, "diction": 75, "legato": 20 } }
+```
+
+**The singing voice (section 21, branch s88-sing) picks the targets up by name.** `sing` holds each style's targets in
+the VOICE operator's own keys of section 21: `len` (TRACT LENGTH, cm), `rd`, `effort`, `ring`, `open`, `tongue`,
+`nasal`, `growl`, `fry`, `vibRate`, `vibDelay`, `vibReg`, `scoop`, `overshoot`, `diction`, `legato`, `just`, `scatter`,
+`spread`, `blend`, `stage`, `inhale` (the vibrato's depth stays `speech.vib`). `castVoice` writes every key the engine
+knows (`S88.SING_DEFAULTS` in model.js, once section 21 is merged) and then leaves `legacy` out; until then it writes
+`op`, `solo`, `speech`, `patch` and the legacy stand-ins (GROWL's second singer an octave down is the old engine's
+subharmonic), and keeps the targets in `song.band.cast` (`{ voice, sing }`; a journey's `{ voices }`). A style's
+`op.voiceType` is the old type that section 21 maps to a TRACT LENGTH; `sing.len` is the length meant. A control added
+to section 21 needs only its key in the styles.
+
+The styles: LEAD (the default: a plain tenor in a man's register), GROWL (death metal), RASP (black metal: high, breath,
+drive), SCREAM (hardcore, metalcore), THRASH (barked), METAL TENOR (heavy, power: belted, ring), DOOM, GOTH (a dark, flat
+baritone), PUNK, ROCK, GRUNGE, ARENA, SOFT ROCK, OPERA SOPRANO and OPERA TENOR (trained: ring 90, an even vibrato,
+legato), ART SONG (lieder: a lyric baritone), CHORAL, SACRED HARP, BARBERSHOP (a tenor lead and a just trio), BASS LEAD
+(mbube, jubilee), GOSPEL (a big chest alto, scoops, the choir behind), SOUL, SMOOTH, DIVA, POP (bright, doubled), IDOL
+(K-pop, J-pop), TUNED (hyperpop: no scoop, no overshoot), DEADPAN, ROBOT, AIRY (dream pop, shoegaze), SMOKY (trip hop),
+CROONER, BELT, JAZZ, BLUES, FOLK (plain and breathy), SHANTY (the crew in unison), COUNTRY (twang: nasal 45), OUTLAW,
+FADO, CANTE, MAQAM, RAGA, DHRUPAD, QAWWALI, THROAT (Balkan and Georgian), ENKA, LATIN, AFRO, REGGAE, RAP, SCREWED,
+WHISPERED, CHILD, ANCIENT, and CHANT (the schola as built: nothing changes). Vibrato depths stay at 30 cents (speech.vib
+60) at most, the band's limit. A WHISPER, a ROBOT VOX, a vocoder or a formant bass is the genre's own choice of
+instrument and is not cast.
+
+### 27.2 What the cast changes
+
+- **The singer** (`castTrack`, in `dress` after the producer, so the style's vibrato and breath are the singer's own):
+  the lead's VOICE operators take the style; a choir in the keys chair takes its `backing`. **The register**:
+  `B.castRange(g, m)` is the lead's range where it sings (the composer's fold, the lift and addMember use it; elsewhere
+  the instrument's own range, as before). **Rap** (`delivery: RAP`, `castPlaying`): each note goes to the chord tone
+  nearest a quarter of its distance from the bar's reciting note (little pitch movement, never off the chord), and notes
+  of a quarter or longer are cut into eighth-note syllables on the rhythm; the lyric is a rap's, the speech fast, the
+  consonants full.
+- **The guitarist's amp follows the guitar** (`B.castAmp`): where the cast hands chair 2 a DIST, FUZZ, CRUNCH, CLEAN,
+  JAZZ, NYLON or WAH guitar or the SHOEGAZE WALL, `gx.amp` is that amp, so the playing (power chords, CHUGS and PICKS, a
+  strum), the amp's chain (AMP_FX) and its sends come with the sound; a guitar cast away (DEEP FUNK's clavinet) takes its
+  amp with it. 22 genres changed amp: THRASH, DOOM, SLUDGE, NWOBHM, PROG, GOTHIC and SYMPH METAL, SCREAMO, GREBO, SKA
+  PUNK, VERSAILLES, POST-GRUNGE now DRIVE; GOTHIC ROCK, POST-ROCK, SPACE ROCK CLEAN; SHOEGAZE WASH.
+- **Kits**: CR-78 (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
+  hyperpop), TR-808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
+  African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
+  cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
+  a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
+  `castPlaying`; a journey's kits keep their clap).
+- **`tr.role`** is written by `dress` (DRUMS, BASS, KEYS or PAD, LEAD or VOICE), so MXA-88 and SMART MIX no longer
+  guess it from the track's name.
+- **MORE LIKE** casts through the same table: the target's song is built (and so cast) as before, and a singer moved to
+  a genre with no singer of its own takes that genre's vocal style (`castVoice`). **JOURNEY** keys a member's programs by
+  `B.castKey` (the sound and its style; a kit and its crash), so FOLK ROCK's tenor and DEATH METAL's growl are two
+  programs of the same VOX LEAD.
+- **The budget** (22): a cast choir costs its singers (GROWL two, BARBERSHOP a lead and a trio); `fitBudget` runs as
+  before. Over the 516 genres at seeds 1 to 3, one build is thinned (HYMN, seed 2) against eight before; the busiest
+  section asks 252 slots.
+
+### 27.3 The rule check
+
+`node tools/cast_check.js [ui dir] [--worst 30] [--all]` builds every genre (seed 1; chant aside) and scores its cast
+against what the genre is by its own name, not by the overlay under test: metal or punk with an upright or a synth bass,
+rock with an upright, dance music, hip hop or synth music on an acoustic kit, jazz or folk on a synth bass or a drum
+machine, an orchestra on a POWER kit, heavy music with an undriven guitar or none, a driven guitar without its amp, a
+man's voice whose line's median is over G4 (a woman's under E3), death metal's singer not low (median under G3) or not
+rough, an extreme singer without grit, an untrained opera singer, gospel without a big chest voice, a folk singer
+neither plain nor breathy, a rapper singing, Arabic music on congas. The rules were written to say what was wrong, so
+the score after is a regression check, not proof of taste. Given another tree's ui/ it scores that casting the same way.
+
+| before (stellate88): 105 of 508 genres break a rule, total 227 | after: 0 |
+|---|---|
+| DEATH METAL 6: not low (median 67), not rough | GROWL, median 46 |
+| BLACK METAL 5, METALCORE 5: a man's voice in a soprano's register, no grit | RASP, SCREAM |
+| COLLEGE ROCK, DEADPAN GLAM, GOTHIC ROCK, SLOWCORE 4: an upright bass, a soprano's register | PICK BASS; GRUNGE, ROCK, GOTH |
+| GOTHIC METAL, SYMPH METAL 4: a DIST GUITAR without its amp, a soprano's register | amp DRIVE, METAL TENOR |
+| PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
+| GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
+| BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | MOOG BASS |
+| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
+
+### 27.4 Heard
+
+`build/s88cast render <song.json> <out.wav> [s]` writes the mix (and the singer alone); `build/s88cast voice <song.json>
+[s]` measures the singer: the median F0 of its loud voiced frames, its mean aperiodicity (YIN's d' at the period) and
+its spectral flatness from 300 Hz to 5 kHz. The ctest **s88cast** (`tools/cast_render_check.js`) builds DEATH METAL and
+GRAND OPERA: the growl under 200 Hz and rougher and flatter than the soprano, the soprano over 250 Hz. Measured (40 s,
+seed 1):
+
+| singer | F0 | aperiodicity | flatness |
+|---|---|---|---|
+| DEATH METAL before | 414 Hz | 0.047 | 0.0012 |
+| DEATH METAL after | 58 Hz (the octave-down singer; the line's median is 117 Hz) | 0.215 | 0.0216 |
+| GRAND OPERA before | 371 Hz | 0.053 | 0.0145 |
+| GRAND OPERA after | 434 Hz | 0.030 | 0.0026 |
+| APPALACHIAN (folk) before, after | 314, 238 Hz | 0.029, 0.058 (the breath) | 0.0015, 0.0015 |
+
+### 27.5 Tests
+
+`tools/test_band.js`: DEATH METAL's singer low (BASS type, median under G3) and rough (drive, two singers, no vibrato)
+with GROWL's targets; BLACK METAL a high rasp; GRAND OPERA and BEL CANTO trained sopranos with RING, VERISMO a tenor;
+GOSPEL a big chest voice; APPALACHIAN plain and breathy; K-POP bright; CRUNK spoken (no vibrato, a narrow range, the rap
+text); no man's voice cast in a soprano's range; metal's bass electric, its guitar driven with its amp, its kit's crash
+on the downbeats; TECHNO, HOUSE, ACID HOUSE and TRANCE on machines; jazz on an upright; TARAB, MUWASHSHAH and ANDALUSI on
+WORLD PERC; the style tags (HEAVY METAL is METAL, QAWWALI INDIAN, IRISH TRAD CELTIC; every genre has one); the roles; a
+journey to DEATH METAL growls; every genre's B.styleOf the overlay's production style, the evaluation's guess without the overlay; DEATH METAL's doubled guitar its own sound, chain and role. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
+check's kept list (hip hop is the 808). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
+OPERA sings trained, to TECHNO takes its deadpan voice. `tools/check_content.js`: every genre a tag, every tag a vocal
+style, every voice named exists, the crash samples exist.
+
+### 27.6 The tag and the production style (with the genre evaluation, section 25)
+
+Two names for two questions. **`B.tagOf(g)`** is the cast's curated tag (90 of them, `cast.json styles`): what kind of
+music it is, what the casting, the producer's kinds, the lyrics and the mix profiles key on. **`B.styleOf(g)`** is the
+genre evaluation's coarse production style (its 39 `B.STYLES`: how the records sound, driven, wet, wide, dense, loud),
+what `B.STYLE_SOUND`, `spaceSong`, `layerSong`, `relayer`, `smartMixOpts` and tools/genre_targets.json key on. The
+overlay is the source of both: `cast.json productionStyle` maps each tag to a production style, and
+`productionStyleNames` names the 97 genres whose records sound unlike their tag's default (DEATH METAL is METAL by kind
+and `extreme-metal` by production; BLUES ROCK is ROCK and `hard-rock`; TRAP is HIP HOP and `trap`; SYMPHONY is
+CLASSICAL and `orchestral`). `B.productionStyleOf(g)` reads them; `B.styleOf` takes `B.setStyles`, then `g.style`, then
+the overlay's, and only without the overlay the evaluation's own guess from the name and the family. CARMEN is Horace's
+Carmen Saeculare (Rome, 17 BC), ANCIENT and `early`, not Bizet. The genre evaluation's doubled chair (`layerSong`) is a
+copy of the cast chair: its sound, its amp's chain and its `role` come with it.
+
+**Measured** (`cmake --build build --target genreeval`, 516 genres at two seeds; before: stellate88 at 282530a, after:
+this branch, both scored against the same targets with these styles): the mean distance **0.691 before, 0.673 after**;
+159 genres nearer their targets, 129 further. Nearer: HIP-HOP SOUL 3.05 to 0.92, VERSAILLES 1.90 to 0.19, MAHRAGANAT
+2.67 to 1.13, ELECTRO 1.74 to 0.32, MIAMI BASS, ELECTRO BODY, TROUBADOUR, FUNK CARIOCA, DEATH METAL 1.51 to 0.44 (its
+singer's F0 414 Hz to 65, its roughness 0.01 to 0.40), JUBILEE QT. Over all genres the misses for a wrong vocal fall
+from 19 genres to 11, no distortion where needed from 31 to 23, too dark from 195 to 179. Further: LAUTARI 2, BEIRUT
+TARAB and BULGARIAN (the darbuka and the frame drum are darker than congas and shakers, and the singer replaces
+Stellate's gamelan lead), CONSCIOUS, JAZZ RAP, CHOPPED, WHISPER RAP, WITCH HOUSE and FOOTWORK (a spoken rapper in a
+man's chest register and the 808 or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
+Wrong dynamics rises from 96 genres to 116 and too wet from 7 to 18: the production tables meet styles they had not
+seen for those genres (the overlay's), a calibration for s88-genreeval's tables, not the casting.
+
+**For Paul to decide**: the tags are one curator's ear over 516 genres (cast.json `styles`: change a line and the cast
+follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART
+MIX's genre profiles (16.1) now match the style tag after the name, where they matched the family.
+
+## 29. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
+
+Paul: *"If I drag a floppy PNG onto Stellate then it should load that song."* *"The floppy should say
+https://stellate.app"*
+
+- **One way in** (ui/os/drop.js): `V.openFiles([{name, bytes}])`. The first song among the files opens (a floppy PNG,
+  or a song's `.json`) as FILES's OPEN does: the transport stopped, one undo step (OPEN), the status line "Opened
+  RIVER". With others: "Opened RIVER. 2 other files ignored". No song: audio files (WAV, AIFF, FLAC, MP3, OGG) go to the
+  sample importer and SAMPLE opens ("Imported kick.wav"); a picture with no song says "This picture holds no song", a
+  JSON that is not a song "That file holds no song", anything else "Can't open notes.txt: not a song or a sample".
+  IMPORT… opens a `.json` too, the same way.
+- **The browser** (and the plugin's web view, the same page): dragenter/dragover/drop on the window, so the bezel takes
+  a drop as the screen does; only a drag that carries files. While they are held the kit draws **DROP TO LOAD** over the
+  frame (HI-RES and LO-RES; "THE FIRST SONG OF 3 FILES" when several are held); it goes when they leave or drop. A phone
+  has no drop: nothing there changes. In the plugin the web view (WKWebView, WebView2) hands the page the files as a
+  browser does; a sample goes to the engine through the bridge's `importSample`.
+- **The native app** (src/machine/main.cpp): SDL's DROP_FILEs of one drop (and the Finder's: a double-click on a floppy,
+  a floppy dragged onto the Dock icon, through the PNG document type and SDL's `application:openFile:`) are gathered and
+  opened together (`Stellate88::openFiles`, `__host.openFiles`); before DMAOS is up they wait. DROP_POSITION draws DROP
+  TO LOAD; SDL says nothing when a drag leaves, so the highlight goes out by itself 0.6 s after the last word of it.
+  Open Floppy… takes `.json` too. Headless scripts: `drop PATH...` (`@last-export`: the floppy the export wrote) and
+  `drag-files N`; tests/native/drop.s88.
+- **The label** (ui/os/png.js): the picture of the song is 64 pixels high (was 74), and under it, centred, the
+  machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
+  `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
+  THA…"); it stops before the maker's stripes.

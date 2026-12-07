@@ -6,7 +6,7 @@
 //   node tools/words_demo.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'songs');
+const UI = path.join(__dirname, '..', 'ui'), OUT = process.env.S88_SONGS_OUT || path.join(UI, 'songs'); // (as make_songs.js: S88_SONGS_OUT for tools/check_songs.js)
 if (!global.window) global.window = {};
 if (!window.S88) require(path.join(UI, 'model.js'));
 const SM = require(path.join(UI, 'os', 'doc', 'schema.js')), S = SM.build ? SM.build(window.S88) : SM;
@@ -59,7 +59,7 @@ function apply() {
     if (e.file === 'hymn.json') continue;
     const s = read(e.file);
     if (e.file === 'chant-beat.json') s.tracks.forEach(t => { if (t.lyric && t.patch && (t.patch.ops || []).some(o => o.type === 'VOICE')) t.lang = 'LA'; });
-    S.flowLyrics(s);
+    S.chordWords(S.flowLyrics(s)); // (a chord: its word on the top note, the chord sharing it)
     write(e.file, s);
   }
   const h = hymn(read('choir.json'));

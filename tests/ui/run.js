@@ -13,7 +13,7 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
 (async () => {
   const H = boot();
   await H.ready;
-  const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./boot')(H, assert), require('./walk')(H, assert), require('./copy')(H, assert), require('./scroll')(H, assert));
+  const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./boot')(H, assert), require('./walk')(H, assert), require('./copy')(H, assert), require('./scroll')(H, assert), require('./text')(H, assert));
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
     const before = H.errors.length; current = name;

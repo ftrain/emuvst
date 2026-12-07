@@ -101,7 +101,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'table.morphTo': [['op.kind', { type: 'TABLE' }]], 'table.playFrom': [['op.kind', { type: 'TABLE' }]], 'table.drawFrame': [['op.kind', { type: 'TABLE' }]], 'table.aimAt': [['op.kind', { type: 'TABLE' }], ['table.aim', {}]],
   'lane.set': [['lane.tool', { v: 0 }]], 'lane.line': [['lane.tool', { v: 1 }]],
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
-  'words.pron': [['words.pick', {}]], 'words.unpron': [['words.pick', {}], ['words.pron', {}]], 'note.lead': [['words.pick', {}]], 'note.word': [['words.pick', {}]], // (VOICE WORDS: a note picked, then its word)
+  'words.pron': [['words.edit', {}]], 'words.unpron': [['words.edit', {}], ['words.pron', {}]], 'note.lead': [['words.edit', {}]], 'note.word': [['words.edit', {}]], 'words.pick': [['words.edit', {}]], // (VOICE WORDS: a note picked, then its word)
 });
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });

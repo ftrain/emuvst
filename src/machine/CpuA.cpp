@@ -239,6 +239,10 @@ JSValue n_clock(JSContext* c, JSValueConst, int, JSValueConst*) { // real time, 
 JSValue n_machineLog(JSContext* c, JSValueConst, int, JSValueConst*) { auto& a = cpu(c); const std::string j = a.machineLog ? a.machineLog() : "[]"; return JS_NewStringLen(c, j.data(), j.size()); }
 JSValue n_machineLogVersion(JSContext* c, JSValueConst, int, JSValueConst*) { auto& a = cpu(c); return JS_NewInt32(c, a.machineLogVersion ? a.machineLogVersion() : 0); }
 JSValue n_bootMode(JSContext* c, JSValueConst, int, JSValueConst*) { return JS_NewString(c, cpu(c).bootMode.c_str()); }
+// the keyboard and the clipboard: the host's (the window: SDL's clipboard and text input), else the machine's own copy
+JSValue n_clipboardSet(JSContext* c, JSValueConst, int argc, JSValueConst* argv) { auto& a = cpu(c); a.clip = S(c, ARG(0)); if (a.clipboardSet) a.clipboardSet(a.clip); return JS_TRUE; }
+JSValue n_clipboardGet(JSContext* c, JSValueConst, int, JSValueConst*) { auto& a = cpu(c); const std::string s = a.clipboardGet ? a.clipboardGet() : a.clip; return JS_NewStringLen(c, s.data(), s.size()); }
+JSValue n_textInput(JSContext* c, JSValueConst, int argc, JSValueConst* argv) { auto& a = cpu(c); return JS_NewBool(c, a.textInput ? a.textInput(JS_ToBool(c, ARG(0)) != 0) : false); }
 JSValue n_log(JSContext* c, JSValueConst, int argc, JSValueConst* argv) { cpu(c).report(I(c, ARG(0)), S(c, ARG(1))); return JS_UNDEFINED; }
 JSValue n_unsupported(JSContext* c, JSValueConst, int argc, JSValueConst* argv) {
     static std::map<std::string, bool> said;
@@ -285,6 +289,7 @@ CpuA::CpuA(Vdp88& v, Seq88& s, Io88& io, std::string ui, std::string js, std::st
         { "readFile", n_readFile }, { "storeGet", n_storeGet }, { "storeSet", n_storeSet }, { "storeRemove", n_storeRemove }, { "storeKeys", n_storeKeys },
         { "zlib", n_zlib }, { "utf8Encode", n_utf8Encode }, { "utf8Decode", n_utf8Decode }, { "btoa", n_btoa }, { "atob", n_atob },
         { "fromBase64", n_fromBase64 }, { "clock", n_clock }, { "log", n_log }, { "machineLog", n_machineLog }, { "machineLogVersion", n_machineLogVersion }, { "bootMode", n_bootMode }, { "unsupported", n_unsupported },
+        { "clipboardSet", n_clipboardSet }, { "clipboardGet", n_clipboardGet }, { "textInput", n_textInput },
     };
     for (const auto& f : fns) JS_SetPropertyStr(ctx, n, f.first, JS_NewCFunction(ctx, f.second, f.first, 0));
     JS_SetPropertyStr(ctx, glob, "__s88", n);
@@ -435,6 +440,11 @@ void CpuA::input(const InputEvent& e) {
         callHost("key", 5, a);
         break;
     }
+    case InputEvent::Text: { // typed text (an input method's: an accent, a dead key, kana)
+        JSValue a[1] = { JS_NewStringLen(ctx, e.key.data(), e.key.size()) };
+        callHost("text", 1, a);
+        break;
+    }
     case InputEvent::Midi: break; // the IO-88 sends MIDI to the sound chips directly
     }
     nextTimer = 0; // an event may have set a timer
@@ -451,6 +461,23 @@ void CpuA::openFloppy(const std::string& name, const std::vector<uint8_t>& bytes
     callHost("openFloppy", 2, a);
     nextTimer = 0;
 }
+
+void CpuA::openFiles(const std::vector<std::string>& names, const std::vector<std::vector<uint8_t>>& bytes) {
+    JSValue a[2] = { JS_NewArray(ctx), JS_NewArray(ctx) };
+    for (size_t i = 0; i < names.size() && i < bytes.size(); ++i) {
+        JS_SetPropertyUint32(ctx, a[0], uint32_t(i), JS_NewStringLen(ctx, names[i].data(), names[i].size()));
+        JS_SetPropertyUint32(ctx, a[1], uint32_t(i), JS_NewArrayBufferCopy(ctx, bytes[i].data(), bytes[i].size()));
+    }
+    callHost("openFiles", 2, a);
+    nextTimer = 0;
+}
+
+void CpuA::dragOver(int n) {
+    JSValue a[1] = { JS_NewInt32(ctx, n) };
+    callHost("dragOver", 1, a);
+}
+
+void CpuA::dragEnd() { callHost("dragEnd", 0, nullptr); }
 
 std::string CpuA::eval(const std::string& js, bool* okOut) {
     JSValue r = JS_Eval(ctx, js.c_str(), js.size(), "<script>", JS_EVAL_TYPE_GLOBAL);

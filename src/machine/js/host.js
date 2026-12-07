@@ -266,6 +266,11 @@ g.S88Web = {
   // the machine's start-up log: its devices as they came up (src/machine/Stellate88.cpp), for the start-up screen
   machineLog: Object.assign(() => JSON.parse(N.machineLog()), { version: () => N.machineLogVersion() }),
 };
+// the keyboard and the clipboard (ui/bridge.js's M.clipboard and M.keyFocus): SDL's clipboard (a headless run: the
+// machine's own copy), and SDL's text input on while a text field is open (textOn: its text events will come)
+let textOn = false;
+g.S88Web.clipboard = { write: s => N.clipboardSet(String(s)), read: () => N.clipboardGet() };
+g.S88Web.keyFocus = on => { textOn = !!N.textInput(!!on); return textOn; };
 // the start-up screen's mode, when the machine says (a headless run: off, unless --boot)
 if (N.bootMode()) g.S88BootMode = N.bootMode();
 
@@ -284,22 +289,37 @@ g.__host = {
     screen._emit('pointer' + type, e);
   },
   wheel(x, y, dx, dy, m) { screen._emit('wheel', Object.assign({ type: 'wheel', clientX: x, clientY: y, deltaX: dx, deltaY: dy, deltaMode: 0, target: screen, preventDefault() {}, stopPropagation() {} }, mods(m))); },
-  key(type, key, code, m, repeat) { winEmit(type, Object.assign({ type, key, code, repeat: !!repeat, target: screen, preventDefault() {}, stopPropagation() {} }, mods(m))); },
+  key(type, key, code, m, repeat) {
+    // a text field open and the window's text input on: a key that types a character comes again as text (below), as
+    // the input method makes it (an accent from option-E then E, kana): its key is not typed twice
+    const K = g.S88K;
+    if (textOn && type === 'keydown' && K && K.edit && !(m & (4 | 8)) && K.printable && K.printable(key)) return;
+    winEmit(type, Object.assign({ type, key, code, repeat: !!repeat, target: screen, preventDefault() {}, stopPropagation() {} }, mods(m)));
+  },
+  text(s) { const K = g.S88K; if (K && K.edit) guard(() => K.typeText(s)); }, // the window's text input (SDL_EVENT_TEXT_INPUT)
   command(id) { // the menu bar: DMAOS's own commands
     const C = g.S88C; if (!C) return false;
+    // Edit's Undo, Redo, Cut, Copy, Paste and Select All: the open text field's, else the keys they stand for (cmd-Z
+    // undoes the song; cmd-C, X, V, A are the notes' on NOTES)
+    const K = g.S88K, fieldCmd = { 'edit.undo': 'undo', 'edit.redo': 'redo', 'edit.cut': 'cut', 'edit.copy': 'copy', 'edit.paste': 'paste', 'edit.selectAll': 'selectAll' }[id];
+    if (fieldCmd && K && K.edit) { guard(() => K.editCmd(fieldCmd)); return true; }
+    const asKey = { 'edit.cut': 'x', 'edit.copy': 'c', 'edit.paste': 'v', 'edit.selectAll': 'a' }[id];
+    if (asKey) { for (const type of ['keydown', 'keyup']) winEmit(type, Object.assign({ type, key: asKey, code: 'Key' + asKey.toUpperCase(), repeat: false, target: screen, preventDefault() {}, stopPropagation() {} }, mods(8))); return true; }
     // view.lores toggles the video mode (LO-RES 320x200 / HI-RES 1024x640): gfx.js resizes the screen, the framebuffer follows
     if (id === 'file.save' || id === 'file.export' || id === 'edit.undo' || id === 'edit.redo' || id === 'file.new' || id === 'file.open' || id === 'view.lores') { guard(() => C.exec(id, {})); return true; }
     return false;
   },
-  async openFloppy(name, bytes) { // a floppy from the Finder, the Open menu or a drop
-    const U = ui(); if (!U) return false;
-    const u = new Uint8Array(bytes);
-    try {
-      if (/\.png$/i.test(name)) { const ok = await U.L.loadPNG(u); g.S88K.say(ok ? 'Opened ' + g.S88.song.name : 'That PNG has no song in it'); return ok; }
-      if (g.S88.importSample) { const i = await g.S88.importSample(u.buffer, name); if (i >= 0) { g.S88K.say('Imported ' + name); return true; } }
-    } catch (e) { console.error(e); }
-    return false;
+  // files from the Finder (a double-click, a drop on the Dock icon), the Open menu or a drop on the window: the first
+  // song among them opens, as a drop on a browser's page does (ui/os/drop.js, V.openFiles). names[i] goes with bufs[i]
+  async openFiles(names, bufs) {
+    const U = ui(); if (!U || !U.V.openFiles) return false;
+    try { const r = await U.V.openFiles(names.map((name, i) => ({ name, bytes: new Uint8Array(bufs[i]) }))); g.__host.lastOpen = r; return r.ok; }
+    catch (e) { console.error(e); return false; }
   },
+  openFloppy(name, bytes) { return g.__host.openFiles([name], [bytes]); },
+  // files held over the window (SDL's drop position): DROP TO LOAD, until they are dropped or stop moving
+  dragOver(n) { const U = ui(); if (U && U.V.dragOver) U.V.dragOver(n | 0); },
+  dragEnd() { const U = ui(); if (U && U.V.dragEnd) U.V.dragEnd(); },
   errors: () => (ui() && ui().V.errors.length) | 0,
 };
 })();

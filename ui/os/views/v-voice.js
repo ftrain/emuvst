@@ -13,7 +13,6 @@ const opV = (key, extra) => Object.assign({ path: c => PP(c).concat('ops', Math.
 const sp = (key, extra) => Object.assign({ path: c => PP(c).concat('speech', key) }, extra);
 const hasV = c => vop(c) >= 0;
 C.defs('voice', [
-  { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the words of this pattern once', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
   // a sound without a VOICE operator: one made a VOICE (the first empty one, or the one you pick); the lyric works without
   { id: 'voice.make', label: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', short: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', icon: 'oVOICE', when: (c, a) => !hasV(c) && (a.k | 0) >= 0 && (a.k | 0) < 4,
     tip: (c, a) => { const o = pt(c).ops[a.k | 0] || {}; return 'Make operator ' + 'ABCD'[a.k | 0] + ' (' + ((o.type || 'OFF') === 'OFF' ? 'empty' : 'now ' + o.type) + ') a singer'; }, gen: (c, r) => ({ k: rnd(r, 4) }),
@@ -31,8 +30,7 @@ C.defs('voice', [
 function draw(r) {
   const tr = V.tr(), pt = V.patch();
   const c = V.header(r, 'VOICE', 'pVoice', G.tc(U.track, 'd'));
-  K.button('vc.say', r.x + r.w - 96, r.y + 4, 90, 18, { cmd: 'voice.say' });
-  // (the words are on NOTES: the WORDS tab under the grid, LYRIC, the syllables on the notes: spec 21.x)
+  // (the words, and SAY IT, are on NOTES: above the notes, WORDS, LYRIC: spec 21.x)
   const lh = -8;
   // the singers
   const vops = pt.ops.map((o, k) => [o, k]).filter(([o]) => o.type === 'VOICE');
@@ -52,7 +50,7 @@ function draw(r) {
     K.label('vc.op', sr.x, sr.y + 8, sr.w, 'OPERATOR ' + 'ABCD'[k] + (vops.length > 1 ? ' (AND ' + (vops.length - 1) + ' MORE)' : ''), 'g4', 'small');
     // the singers, drawn as heads
     const n = o.choir || 1;
-    for (let s = 0; s < 4; ++s) { const hx = sr.x + 10 + s * 52, hy = sr.y + 20, lit = s < n; G.icon('pVoice', hx, hy, lit ? G.TRACK[U.track % 8] + 'd' : 'g9', null, 24); K.region(hx, hy, 40, 24, { id: 'vc.head' + s, cursor: 'finger', cmd: 'voice.singers', tip: (s + 1) + ' singer' + (s ? 's' : ''), click: () => C.exec('voice.singers', { value: s + 1 }) }); }
+    for (let s = 0; s < 4; ++s) { const hx = sr.x + 10 + s * 52, hy = sr.y + 20, lit = s < n; G.icon('singer', hx, hy, lit ? G.TRACK[U.track % 8] + 'd' : 'g9', null, 24); K.region(hx, hy, 40, 24, { id: 'vc.head' + s, cursor: 'finger', cmd: 'voice.singers', tip: (s + 1) + ' singer' + (s ? 's' : ''), click: () => C.exec('voice.singers', { value: s + 1 }) }); }
     const g = K.grid(sr.x, sr.y + 54, sr.w, 22 * 4, 2, 4, 6);
     K.field('vc.choir', g(0, 0).x, g(0, 0).y, g(0, 0).w, 18, C.bind('voice.singers'));
     K.pick('vc.harm', g(1, 0).x, g(1, 0).y, g(1, 0).w, 18, C.bind('voice.harmony'));

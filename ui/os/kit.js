@@ -79,7 +79,7 @@ K.destHook = null;
 // what moves a control, said after its tip; kept a short phrase: the routes' numbers dropped when there are several or
 // it runs long, then only how many
 K.movedBy = (t, r) => { if (!r || !r.length) return t; const full = t + '. Moved by ' + r.join(', '); if (r.length === 1 && full.length <= 80) return full;
-  const bare = t + '. Moved by ' + r.map(x => String(x).replace(/ \(route \d+\)$/, '')).join(', '); return bare.length <= 80 ? bare : t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); };
+  const bare = t + '. Moved by ' + r.map(x => String(x).replace(/ \(route \d+\)$/, '')).join(', '); if (bare.length <= 80) return bare; const n = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return n.length <= 80 ? n : t; }; // (a long tip: as it is, the M mark says it is moved)
 const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; return K.movedBy(t, K.destHook.routes(o.dest)); };
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
 // the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
@@ -418,40 +418,188 @@ K.vslider = (id, x, y, w, h, o) => {
 };
 // (The STELLATE 88 has no knobs: values are bar-sliders, K.slider and PERFORM's cells, and faders in the master.)
 
-// ======================================================================= text input (rename)
-// o: {get, set, tip, max, upper, font, placeholder, ink, face}
-K.textField = (id, x, y, w, h, o) => {
-  const editing = K.edit && K.edit.id === id, hv = K.isHover(id), f = o.font || 'ui';
-  K.sunken(x, y, w, h, editing ? 'white' : o.face || (hv ? 'white' : 'paper'));
-  if (editing) G.frame(x + 2, y + 2, w - 3, h - 3, 'selectHi');
-  if (editing && K.edit.all && K.edit.value) G.fill(x + 4, y + 3, Math.min(w - 8, G.tw(K.edit.value, o.font || 'ui') + 2), h - 6, 'selectHi'); // (Cmd+A: all of it chosen)
-  const val = editing ? K.edit.value : String(o.get() == null ? '' : o.get());
-  if (editing) {
-    // keep the caret in view: show the tail when it is long
-    let shown = val, start = 0; while (G.tw(shown, f) > w - 12 && shown.length) { shown = shown.slice(1); start++; }
-    G.text(x + 5, y + h / 2, shown, 'ink', f);
-    const cxp = x + 5 + G.tw(val.slice(start, K.edit.caret), f);
-    if (Math.floor(K.now() / 450) % 2 === 0) G.fill(cxp, y + 3, 2, h - 6, 'select');
-  } else if (!val && o.placeholder) K.label(id, x + 5, y + h / 2, w - 10, o.placeholder, 'g7', f);
-  else if (o.elide) K.elide(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f); // a name a person chose: shortened to show, kept whole
-  else K.label(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f);
-  return K.region(x, y, w, h, { id, cursor: 'beam', tip: o.tip || 'Type here', kind: 'text', cmd: o.cmd || 'text.type',
-    down: () => { if (!editing) K.startEdit(id, o); } });
+// ======================================================================= text: fields and areas (one editor for all)
+// K.textField (one line) and K.textArea (lines, wrapped, a scroll bar when they overflow) are one editor, the model in
+// ui/os/text.js (S88Text): a click puts the caret at the character clicked (the fonts' own advances), a drag selects
+// (and scrolls a field that overflows), a shift-click extends, a double-click takes a word, a triple-click the line (in
+// a field, all of it). The keys are a Mac's: the arrows (shift extends), option a word, cmd the line (up and down: the
+// text), Home and End, cmd-A, delete and forward delete (option: a word, cmd: to the line's start), cmd-C, X and V
+// (the system's clipboard: K.clip, which the platform fills), cmd-Z and shift-cmd-Z (the typing, a word at a time),
+// Return (a new line in an area, OK in a field), Escape (cancel), Tab (the next field). While a field is open it keeps
+// every key: no command runs. What it keeps is set once, at OK (or a click away): one undo step of the song.
+// o: {get, set, tip, max, upper, font, placeholder, ink, face, filter, allowEmpty, elide, cmd, lineH (an area's)}
+const TX = window.S88Text;
+const cwOf = f => ch => G.tw(ch, f); // a character's advance (no kerning: a string's width is its characters')
+const lineHOf = f => f === 'small' || f === 'label' ? 10 : f === 'title' ? 18 : f === 'big' ? 26 : 13;
+const layoutOf = ed => TX.layout(ed.value, ed.layW || 1e9, ed.cw || cwOf(ed.o.font || 'ui'), ed.multi);
+K.textField = (id, x, y, w, h, o) => K.textBox(id, x, y, w, h, o, false);
+K.textArea = (id, x, y, w, h, o) => K.textBox(id, x, y, w, h, Object.assign({}, o, { multi: true }), true);
+// the box both draw: o.editOf names the field this box shows (LO-RES's keyboard shows the field being typed in, large)
+K.textBox = (id, x, y, w, h, o, multi) => {
+  const eid = o.editOf || id, ed = K.edit && K.edit.id === eid ? K.edit : null, f = o.font || 'ui', cw = cwOf(f), lo = G.mode === 'lores';
+  K.sunken(x, y, w, h, ed ? 'white' : o.face || (K.isHover(id) ? 'white' : 'paper'));
+  if (ed) G.frame(x + 2, y + 2, w - 3, h - 3, 'selectHi');
+  const val = ed ? ed.value : String(o.get() == null ? '' : o.get());
+  const lh = multi ? o.lineH || lineHOf(f) : h, padX = 5, top = multi ? y + 3 : y, vis = multi ? Math.max(1, Math.floor((h - 5) / lh)) : 1;
+  // the lines, at the width (narrower by a scroll bar when they overflow)
+  let bw = 0, iw = w - padX - 4, lines = TX.layout(val, iw, cw, multi);
+  if (multi && lines.length > vis) { bw = K.SB(); iw -= bw; lines = TX.layout(val, iw, cw, multi); }
+  const sc = K.scrolls[id + ':text'] = K.scrolls[id + ':text'] || { x: 0, y: 0 };
+  const maxY = Math.max(0, lines.length - vis), wide = multi ? 0 : TX.xOf(val, lines[0], val.length, cw);
+  const clampS = () => { sc.y = clamp(sc.y, 0, maxY); sc.x = ed && !multi ? clamp(sc.x, 0, Math.max(0, wide - iw + 3)) : 0; };
+  const x0 = () => x + padX - sc.x;
+  const hitAt = (mx, my) => { const k = multi ? clamp(sc.y + Math.floor((my - top) / lh), 0, lines.length - 1) : 0; return TX.hitLine(val, lines[k], mx - x0(), cw); };
+  if (ed) {
+    ed.layW = iw; ed.cw = cw; ed.vis = vis;
+    // a drag past the edge scrolls (and the selection follows), a step every 50 ms while the pointer stays out there
+    if (K.drag && K.drag.h.id === id && ed.from && K.now() - (sc.t || 0) > 50) {
+      const mx = K.mouse.x, my = K.mouse.y;
+      const d = multi ? (my < top ? -1 : my > top + vis * lh ? 1 : 0) : (mx < x + padX ? -1 : mx > x + padX + iw ? 1 : 0);
+      if (d) { sc.t = K.now(); if (multi) sc.y += d; else sc.x += d * 10; clampS(); K.textDrag(eid, hitAt, clamp(mx, x + padX, x + padX + iw), clamp(my, top, top + vis * lh - 1)); sc.c = ed.caret; sc.a = ed.anchor; sc.v = ed.value; }
+    }
+    // the caret moved, or the text changed: the caret in view
+    if (sc.c !== ed.caret || sc.a !== ed.anchor || sc.v !== ed.value) {
+      sc.c = ed.caret; sc.a = ed.anchor; sc.v = ed.value;
+      if (multi) { const k = TX.lineOf(lines, ed.caret); if (k < sc.y) sc.y = k; if (k >= sc.y + vis) sc.y = k - vis + 1; }
+      else { const cx = TX.xOf(val, lines[0], ed.caret, cw); if (cx - sc.x > iw - 3) sc.x = cx - iw + 3; if (cx < sc.x) sc.x = cx; }
+    }
+  }
+  clampS();
+  G.clip(x + 2, y + 2, w - 4 - bw, h - 4);
+  if (!val && o.placeholder && !ed) K.label(id, x + padX, multi ? top + lh / 2 : y + h / 2, w - 10 - bw, o.placeholder, 'g7', f);
+  else if (!ed && !multi) { if (o.elide) K.elide(id, x + padX, y + h / 2, w - 10, val, o.ink || 'ink', f); else K.label(id, x + padX, y + h / 2, w - 10, val, o.ink || 'ink', f); } // (a name a person chose: shortened to show, kept whole)
+  else {
+    const [a, b] = ed ? TX.range(ed) : [0, 0], ink = o.ink || 'ink';
+    for (let r = 0; r < vis; ++r) {
+      const k = sc.y + r; if (k >= lines.length) break;
+      const L = lines[k], cy = multi ? top + r * lh + lh / 2 : y + h / 2, hy = multi ? top + r * lh : y + 3, hh = multi ? lh : h - 6;
+      // what can be seen of the line (a long field: from the character at the left edge to the one past the right)
+      let i0 = L.s, px = 0; if (!multi) while (i0 < L.e) { const n = TX.next(val, i0), wi = cw(val.slice(i0, n)); if (px + wi > sc.x) break; px += wi; i0 = n; }
+      let i1 = L.e; if (!multi) { let qx = px; i1 = i0; while (i1 < L.e && qx < sc.x + iw + 4) { const n = TX.next(val, i1); qx += cw(val.slice(i1, n)); i1 = n; } }
+      G.text(x0() + px, cy, val.slice(i0, i1), ink, f);
+      // the selection: a block, the letters in it white (a line break selected: a little block past the line's end)
+      if (a < b && b > L.s && a <= L.e) {
+        const sa = Math.max(a, L.s), sb = Math.min(b, L.e), xa = x0() + TX.xOf(val, L, sa, cw), xb = x0() + TX.xOf(val, L, sb, cw) + (b > L.e && L.e < val.length ? 4 : 0);
+        if (xb > xa) { G.fill(xa, hy, xb - xa, hh, 'select'); if (sb > sa) G.text(xa, cy, val.slice(sa, sb), 'white', f); }
+      }
+    }
+    // the caret, blinking (steady for a moment after each key)
+    if (ed && a === b && (K.now() - (ed.t || 0)) % 1000 < 550) {
+      const k = TX.lineOf(lines, ed.caret), r = k - sc.y;
+      if (r >= 0 && r < vis) { const cx = x0() + TX.xOf(val, lines[k], ed.caret, cw); G.fill(Math.round(cx) - (lo ? 0 : 1), multi ? top + r * lh + 1 : y + 3, lo ? 1 : 2, multi ? lh - 2 : h - 6, 'select'); }
+    }
+  }
+  G.unclip();
+  // the scroll bar (an area whose lines overflow): the machine's (K.scrollbar), a line a step; pressing it keeps typing
+  let sb = null;
+  if (bw) {
+    const n0 = K.hits.length;
+    sb = K.scrollbar(id + '.bar', x + w - 1 - bw, y + 1, bw, h - 2, { pos: sc.y, view: vis, total: lines.length, set: v => { sc.y = v; }, area: { x, y, w: w - bw - 1, h }, tip: 'Scroll the text' });
+    for (let i = n0; i < K.hits.length; ++i) K.hits[i].keepEdit = true;
+  }
+  return K.region(x, y, w - (bw ? bw + 1 : 0), h, { id, cursor: 'beam', tip: o.tip || 'Type here', kind: 'text', cmd: o.cmd || 'text.type', keepEdit: !!o.editOf, textOpts: o.editOf ? null : o, multi, hitAt,
+    wheel: multi ? (sb ? sb.wheel : () => {}) : null,
+    // (LO-RES: a tap on the page's field opens the keyboard, the caret at the end; a long press puts it under the finger,
+    // lo-frame.js; in the keyboard's own field a tap puts it there)
+    down: (mx, my, e) => { if (lo && !o.editOf) { if (!K.edit || K.edit.id !== eid) K.startEdit(eid, o); return; } K.textDown(eid, o.editOf && K.edit ? K.edit.o : o, multi, hitAt, mx, my, e); },
+    move: lo && !o.editOf ? null : (mx, my) => K.textDrag(eid, hitAt, mx, my) }); // (LO-RES: a drag on the page's field is the page's scroll; the keyboard's field selects)
 };
-K.startEdit = (id, o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = { id, value: v, caret: v.length, o, orig: v }; };
+// a press in a field: it opens (if it was not), the caret at the character pressed; the second press of a double
+// click takes the word, the third the line (a field: all of it); shift extends the selection
+K.textDown = (eid, o, multi, hitAt, mx, my, e = {}) => {
+  if (!K.edit || K.edit.id !== eid) K.startEdit(eid, o);
+  const ed = K.edit, i = hitAt(mx, my), now = K.now(), cl = ed.clicks;
+  const n = cl && now - cl.t < 450 && Math.abs(mx - cl.x) < 5 && Math.abs(my - cl.y) < 5 ? cl.n % 3 + 1 : 1;
+  ed.clicks = { n, t: now, x: mx, y: my }; ed.t = now; ed.gran = n;
+  if (n === 1) { TX.goTo(ed, i, !!e.shiftKey); ed.from = [ed.anchor, ed.anchor]; }
+  else { const [a, b] = n === 2 ? TX.wordAt(ed.value, i) : ed.multi ? TX.paraAt(ed.value, i) : [0, ed.value.length]; TX.select(ed, a, b); ed.from = [a, b]; }
+};
+// a drag from that press: the selection from where it began to here (a word or a line at a time after a double or a
+// triple click)
+K.textDrag = (eid, hitAt, mx, my) => {
+  const ed = K.edit; if (!ed || ed.id !== eid || !ed.from) return;
+  const i = hitAt(mx, my), [f0, f1] = ed.from;
+  if (ed.gran === 1) { ed.anchor = f0; ed.caret = i; }
+  else { const [a, b] = ed.gran === 2 ? TX.wordAt(ed.value, i) : ed.multi ? TX.paraAt(ed.value, i) : [0, ed.value.length]; if (a < f0) { ed.anchor = f1; ed.caret = a; } else { ed.anchor = f0; ed.caret = Math.max(b, f1); } }
+  ed.kind = 'move'; ed.goal = null; ed.t = K.now();
+};
+K.startEdit = (id, o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = Object.assign(TX.make(v, o), { id, orig: v, t: K.now() }); };
 K.commitEdit = () => {
   const e = K.edit; if (!e) return; K.edit = null;
   let v = e.value; if (e.o.upper !== false) v = v.toUpperCase();
   if (v !== e.orig && (v.trim() || e.o.allowEmpty)) { e.o.set(e.o.allowEmpty ? v : v.trim()); K.onEdit(); }
 };
 K.cancelEdit = () => { K.edit = null; };
-// text pasted while typing: in at the caret (lines and tabs as spaces), cut to the field's length; false when not typing
-K.paste = text => {
+// Tab and shift-Tab: the next (the previous) field drawn, all of it selected; the one left is kept
+K.tabField = back => {
   const ed = K.edit; if (!ed) return false;
-  if (ed.all) { ed.value = ''; ed.caret = 0; ed.all = false; }
-  let t = String(text).replace(/[\r\n\t]+/g, ' '); if (ed.o.upper !== false) t = t.toUpperCase();
-  t = t.slice(0, Math.max(0, (ed.o.max || 24) - ed.value.length));
-  ed.value = ed.value.slice(0, ed.caret) + t + ed.value.slice(ed.caret); ed.caret += t.length; return true;
+  const cur = K.hits.find(h => h.id === ed.id && h.textOpts); if (!cur) return false;
+  const seen = new Set(), fields = K.hits.filter(h => h.kind === 'text' && h.textOpts && h.layer === cur.layer && !seen.has(h.id) && seen.add(h.id)); // (a dialog's fields, not the page's under it)
+  const i = fields.findIndex(h => h.id === ed.id); if (i < 0 || fields.length < 2) return false;
+  const nx = fields[(i + (back ? -1 : 1) + fields.length) % fields.length];
+  K.commitEdit(); K.startEdit(nx.id, nx.textOpts); TX.selectAll(K.edit);
+  return true;
+};
+// the clipboard: the system's when the platform gives one (K.clip.sys: {write(text), read() -> text or a Promise}: the
+// browser's, the plugin's through JUCE, the native machine's through SDL), and always the machine's own copy (what a
+// system that says no to a read pastes)
+K.clip = { text: '', sys: null,
+  write: s => { K.clip.text = s; const y = K.clip.sys; if (y && y.write) try { const p = y.write(s); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the machine's copy, then */ } },
+  read: cb => { const y = K.clip.sys, own = K.clip.text; if (!y || !y.read) { cb(own); return; } let p; try { p = y.read(); } catch (e) { cb(own); return; }
+    if (p && typeof p.then === 'function') p.then(v => cb(typeof v === 'string' ? v : own), () => cb(own)); else cb(typeof p === 'string' ? p : own); } };
+K.selectedText = () => K.edit ? TX.selected(K.edit) : '';
+K.typeText = s => { const ed = K.edit; if (!ed) return false; ed.t = K.now(); return TX.insert(ed, s, 'type'); }; // text from an input method (an accent, a dead key, a kana)
+K.paste = s => K.pasteText(s); // (the old name: the words' paste)
+K.pasteText = s => { const ed = K.edit; if (!ed) return false; ed.t = K.now(); return TX.insert(ed, s, 'paste'); };
+// the editing commands (LO-RES's keys, the menu bar's Edit): selectAll, cut, copy, paste, undo, redo, left, right
+K.editCmd = (name, ed = K.edit) => {
+  if (!ed) return false;
+  ed.t = K.now();
+  const [a, b] = TX.range(ed);
+  if (name === 'selectAll') TX.selectAll(ed);
+  else if (name === 'copy') { if (a < b) K.clip.write(TX.selected(ed)); }
+  else if (name === 'cut') { if (a < b) { K.clip.write(TX.selected(ed)); TX.erase(ed, a, b, 'cut'); } }
+  else if (name === 'paste') K.clip.read(s => { if (K.edit === ed && s) { TX.insert(ed, s, 'paste'); ed.t = K.now(); } });
+  else if (name === 'undo') TX.undo(ed);
+  else if (name === 'redo') TX.redo(ed);
+  else if (name === 'left') TX.goTo(ed, a < b ? a : TX.prev(ed.value, ed.caret), false);
+  else if (name === 'right') TX.goTo(ed, a < b ? b : TX.next(ed.value, ed.caret), false);
+  else return false;
+  return true;
+};
+// a key that types a character (not a name: Enter, ArrowLeft, Dead)
+const printable = k => typeof k === 'string' && k.length > 0 && [...k].length === 1 && k.charCodeAt(0) >= 32 && k !== '\u007f';
+K.printable = printable;
+// a key in the open field (every key: true)
+K.editKey = (ed, e) => {
+  const k = e.key, cmd = !!(e.metaKey || e.ctrlKey), alt = !!e.altKey, sh = !!e.shiftKey, v = ed.value, [a, b] = TX.range(ed), sel = a < b;
+  ed.t = K.now();
+  const lines = () => layoutOf(ed), line = () => { const ls = lines(); return ls[TX.lineOf(ls, ed.caret)]; }, cw = ed.cw || cwOf(ed.o.font || 'ui');
+  switch (k) {
+    case 'Enter': if (ed.multi && !cmd) { TX.insert(ed, '\n', 'type'); return true; }
+      K.commitEdit(); if (K.dialog && K.dialog.enter) K.dialog.enter(); return true;
+    case 'Escape': K.cancelEdit(); return true;
+    case 'Tab': K.tabField(sh); return true;
+    case 'Backspace': TX.del(ed, true, cmd ? 'line' : alt ? 'word' : 'char', lines()); return true;
+    case 'Delete': TX.del(ed, false, cmd ? 'line' : alt ? 'word' : 'char', lines()); return true;
+    case 'ArrowLeft': TX.goTo(ed, cmd ? line().s : alt ? TX.wordLeft(v, ed.caret) : sel && !sh ? a : TX.prev(v, ed.caret), sh); return true;
+    case 'ArrowRight': TX.goTo(ed, cmd ? line().end : alt ? TX.wordRight(v, ed.caret) : sel && !sh ? b : TX.next(v, ed.caret), sh); return true;
+    case 'ArrowUp': if (cmd || !ed.multi) TX.goTo(ed, 0, sh); else TX.vertical(ed, -1, lines(), cw, sh); return true;
+    case 'ArrowDown': if (cmd || !ed.multi) TX.goTo(ed, v.length, sh); else TX.vertical(ed, 1, lines(), cw, sh); return true;
+    case 'PageUp': if (ed.multi) TX.vertical(ed, -(ed.vis || 4), lines(), cw, sh); else TX.goTo(ed, 0, sh); return true;
+    case 'PageDown': if (ed.multi) TX.vertical(ed, ed.vis || 4, lines(), cw, sh); else TX.goTo(ed, v.length, sh); return true;
+    case 'Home': TX.goTo(ed, cmd || !ed.multi ? 0 : line().s, sh); return true;
+    case 'End': TX.goTo(ed, cmd || !ed.multi ? v.length : line().end, sh); return true;
+    default: break;
+  }
+  if (cmd) {
+    const c = String(k || '').toLowerCase();
+    if (c === 'a') K.editCmd('selectAll', ed); else if (c === 'c') K.editCmd('copy', ed); else if (c === 'x') K.editCmd('cut', ed); else if (c === 'v') K.editCmd('paste', ed);
+    else if (c === 'z') K.editCmd(sh ? 'redo' : 'undo', ed); else if (c === 'y') K.editCmd('redo', ed);
+    return true; // (every other cmd key: kept, no command runs while a field is open)
+  }
+  if (printable(k)) TX.insert(ed, k, 'type');
+  return true; // the field keeps every other key while it is open
 };
 // keys while typing; returns true when used
 K.key = e => {
@@ -464,30 +612,12 @@ K.key = e => {
   // with the field idle goes back into the field.
   if (K.dialog && !K.edit) {
     const d = K.dialog;
-    if (!d.input || !(e.key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || /^Arrow|^Home$|^End$/.test(e.key))) || e.metaKey || e.ctrlKey) return true;
+    if (!d.input || !(e.key && (printable(e.key) || e.key === 'Backspace' || e.key === 'Delete' || /^Arrow|^Home$|^End$/.test(e.key))) || e.metaKey || e.ctrlKey) return true;
     dialogEdit(d);
   }
   const ed = K.edit; if (!ed) return false;
-  // Cmd+A chooses all of it: what is typed next (or Backspace, Delete) takes its place (until the toolkit's own editor)
-  if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'a') { ed.all = true; ed.caret = ed.value.length; return true; }
-  if (ed.all && (e.key === 'Backspace' || e.key === 'Delete' || (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey))) { ed.value = ''; ed.caret = 0; ed.all = false; if (e.key === 'Backspace' || e.key === 'Delete') return true; }
-  if (e.key && /^Arrow|^Home$|^End$/.test(e.key)) ed.all = false;
-  const max = ed.o.max || 24;
-  if (e.key === 'Enter') { K.commitEdit(); if (K.dialog && K.dialog.enter) K.dialog.enter(); return true; }
-  if (e.key === 'Escape') { K.cancelEdit(); return true; }
-  if (e.key === 'Backspace') { if (ed.caret > 0) { ed.value = ed.value.slice(0, ed.caret - 1) + ed.value.slice(ed.caret); ed.caret--; } return true; }
-  if (e.key === 'Delete') { ed.value = ed.value.slice(0, ed.caret) + ed.value.slice(ed.caret + 1); return true; }
-  if (e.key === 'ArrowLeft') { ed.caret = Math.max(0, ed.caret - 1); return true; }
-  if (e.key === 'ArrowRight') { ed.caret = Math.min(ed.value.length, ed.caret + 1); return true; }
-  if (e.key === 'Home') { ed.caret = 0; return true; }
-  if (e.key === 'End') { ed.caret = ed.value.length; return true; }
-  if (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-    let ch = e.key; if (ed.o.upper !== false) ch = ch.toUpperCase();
-    if (ed.o.filter && !ed.o.filter.test(ch)) return true;
-    if (ed.value.length < max) { ed.value = ed.value.slice(0, ed.caret) + ch + ed.value.slice(ed.caret); ed.caret++; }
-    return true;
-  }
-  return true; // the field keeps every other key while it is open
+  if (ed.o && ed.o.onKey && ed.o.onKey(e, ed)) return true; // (a field that takes some keys first: the words typed above the notes)
+  return K.editKey(ed, e);
 };
 
 // ======================================================================= list with a scroll bar
@@ -600,7 +730,7 @@ K.scrollbar = (id, x, y, w, h, o) => {
 
 // ======================================================================= dialogs (modal; never window.prompt, alert or confirm)
 // K.ask({title, text, buttons: [{label, icon, act, col}], input: {get, set, placeholder}})
-const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper });
+const dialogEdit = o => K.startEdit('dlg.input', { get: () => o.value, set: v => { o.value = v; }, max: o.input.max || 24, upper: o.input.upper, multi: o.input.lines > 1 }); // (an input of many lines: a text area, Return a new line, cmd-Return OK)
 K.ask = o => { K.menu = null; K.dialog = o; if (o.input) { o.value = o.input.value || ''; dialogEdit(o); } };
 K.confirm = (title, text, label, act) => K.ask({ title, text, buttons: [{ label: 'CANCEL', act: () => {} }, { label, act, col: 'rec' }], enter: () => { K.dialog = null; act(); K.onEdit(); } });
 K.prompt = (title, text, value, act, o = {}) => {

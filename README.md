@@ -148,6 +148,13 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
   - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
   - in WebAssembly: about 20%.
 
+### iPhone and iPad
+
+Two ways, both in [docs/IPHONE.md](docs/IPHONE.md): the browser version as an installable web app (a manifest, a
+service worker for offline use, icons from `tools/make_app_icons.mjs`; `node tools/build_pwa.mjs` makes the folder
+to host, `.github/workflows/pages.yml` publishes it to GitHub Pages when started by hand), or the plugin as an iOS
+app with an AUv3 inside (`cmake -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS`; `cmake/ios.cmake`).
+
 ### STELLATE 88.app (native, macOS)
 
 The third host, beside the plugin and the browser: the machine of spec 13 as a Mac app. An SDL3 window shows the

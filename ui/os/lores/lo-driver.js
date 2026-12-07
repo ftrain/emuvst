@@ -98,7 +98,7 @@ function setup(r, p) {
   LO.form('lo.drv.s', b, rows);
 }
 
-LO.add({ key: 'driver', name: 'DRIVER', icon: 'mg:ARP', tab: 'more', hi: 'driver', tip: 'Arps, waves, pulse and filter, a tick at a time',
+LO.add({ key: 'driver', name: 'DRIVER', icon: 'driver', tab: 'more', hi: 'driver', tip: 'Arps, waves, pulse and filter, a tick at a time',
   views: [{ key: 'tables', name: 'TABLES', covers: ['drv.add', 'drv.preset', 'drv.row.*', 'drv.clear', 'lo.drv.tab'] },
     { key: 'setup', name: 'SETUP', covers: ['drv.value', 'drv.ops', 'op.trick', 'drv.remove'] }],
   draw(r, p) { if (LO.viewOf('driver') === 'setup') setup(r, p); else tables(r, p); } });
