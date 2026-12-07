@@ -390,7 +390,11 @@ if(S88_NATIVE)
   # said in words and gone past, LO-RES (--boot: the script starts at the machine's first frame)
   add_test(NAME s88native_boot COMMAND STELLATE88_Native --headless --boot --script ${CMAKE_SOURCE_DIR}/tests/native/boot.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot PROPERTIES TIMEOUT 300
+  # a text field through the IO-88: the lyric area clicked at a character, keys, the clipboard, an input method's
+  # text, Undo in the field from the menu bar, one undo step when kept
+  add_test(NAME s88native_text COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/text.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 

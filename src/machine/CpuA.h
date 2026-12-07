@@ -49,6 +49,12 @@ public:
     std::function<std::string()> machineLog;
     std::function<int()> machineLogVersion;
     std::string bootMode;
+    // the keyboard and the clipboard: the host's (the window sets them: SDL's clipboard, and its text input turned on
+    // while a text field is open, true when text events will come); a headless run has none (the machine's own copy)
+    std::function<void(const std::string&)> clipboardSet;
+    std::function<std::string()> clipboardGet;
+    std::function<bool(bool)> textInput;
+    std::string clip;
     int bootFiles = 0;
     size_t bootBytes = 0;
 

@@ -84,10 +84,10 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ renames
   T['rename a pattern, the song, a track, a scene, a sound'] = async () => {
     H.page('notes');
-    H.clickId('pat.name'); assert(K.edit, 'editing');
+    H.clickId('pat.name'); assert(K.edit, 'editing'); H.key('End'); // (the click put the caret where it clicked)
     H.key('Backspace'); H.key('Backspace'); H.type('zq'); H.key('Enter');
     assert(/ZQ$/.test(V.pattern().name), 'pattern renamed: ' + V.pattern().name);
-    H.clickId('t.name'); for (let i = 0; i < 30; ++i) H.key('Backspace'); H.type('Night Bus'); H.key('Enter');
+    H.clickId('t.name'); H.key('End'); for (let i = 0; i < 30; ++i) H.key('Backspace'); H.type('Night Bus'); H.key('Enter');
     assert.strictEqual(M.song.name, 'NIGHT BUS');
     const h = H.hit('trk.1'); H.dbl(...H.center(h)); assert(K.dialog, 'rename dialog');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('WOBBLE'); H.key('Enter');
@@ -95,7 +95,7 @@ module.exports = (H, assert) => {
     U.arrange.scroll = 0; H.page('perform'); const sc = H.hit('song.scenes'), sx = sc.x + 4; H.dbl(sx, sc.y + sc.h / 2); assert(K.dialog, 'scene rename dialog (a double-click on its section)');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('DROP'); H.key('Enter');
     const k0 = M.song.scenes.findIndex(x => x.name === 'DROP'); assert(k0 >= 0, 'renamed: ' + M.song.scenes.map(x => x.name)); assert.strictEqual(M.song.sections.length && M.song.scenes[k0].id, M.song.sections[0].scene, 'the first section\'s scene');
-    H.page('sound'); H.clickId('snd.name'); for (let i = 0; i < 20; ++i) H.key('Backspace'); H.type('GLASS'); H.key('Enter');
+    H.page('sound'); H.clickId('snd.name'); H.key('End'); for (let i = 0; i < 20; ++i) H.key('Backspace'); H.type('GLASS'); H.key('Enter');
     assert.strictEqual(V.patch().name, 'GLASS');
     assert(!JSON.stringify(H.calls).includes('prompt'), 'no window.prompt');
   };
