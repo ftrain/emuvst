@@ -2,6 +2,7 @@
 // A card's set loads as stored and is worked out only when a song plays it; it is not counted in the 16 MB ROM. Its
 // long frames carry a low note's partials past the 128th harmonic, which 256 points cannot; played high it does not
 // fold over; harder (Y) is brighter and later (Z) darker, as the recordings were; and the card's presets play.
+#include <map>
 #include "../src/stellate88/Studio.h"
 #include "../src/stellate88/Json.h"
 #include <cmath>
@@ -62,9 +63,13 @@ int main() {
         auto rom = loadTableRom(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
         int cards = 0, waiting = 0;
         int piano = 0;
-        for (const auto& s : rom->sets) if (!s.card.empty()) { ++cards; piano += s.card == "PIANO"; if (!s.ready() && s.pts == 1024 && s.dims[0] == 8 && s.dims[1] == 4 && s.dims[2] == 8) ++waiting; }
-        std::printf("     the cards: %d cubes (PIANO %d, GUITARS %d), %d of them 8 x 4 x 8 of 1024 points and not yet worked out\n", cards, piano, cards - piano, waiting);
-        check(cards == 16 && piano == 7 && waiting == cards, "the PIANO and GUITARS cards: 7 and 9 cubes (8 x 4 x 8, 1024-point frames), kept as stored until played");
+        std::map<std::string, int> per;
+        for (const auto& s : rom->sets) if (!s.card.empty()) { ++cards; ++per[s.card]; if (!s.ready() && s.pts == 1024 && s.dims[0] == 8 && s.dims[1] == 4 && s.dims[2] == 8) ++waiting; }
+        piano = per["PIANO"];
+        std::printf("     the cards: %d cubes (PIANO %d, GUITARS %d, WINDS %d, BRASS %d, STRINGS %d, VOICES %d), %d of them 8 x 4 x 8 of 1024 points and not yet worked out\n",
+                    cards, per["PIANO"], per["GUITARS"], per["WINDS"], per["BRASS"], per["STRINGS"], per["VOICES"], waiting);
+        check(cards == 34 && piano == 7 && per["GUITARS"] == 9 && per["WINDS"] == 6 && per["BRASS"] == 6 && per["STRINGS"] == 4 && per["VOICES"] == 2 && waiting == cards,
+              "the six cards: 34 cubes (8 x 4 x 8, 1024-point frames), kept as stored until played");
         const WaveSet* g = rom->find("GRAND CUBE");
         g->ensure();
         check(g->ready() && g->nlev == 10 && g->size(0) == 4096 && g->raw && g->raw->size() == size_t(g->frames) * 256, "worked out: ten mip levels from 512 harmonics (4096 points), and a 256-point picture of each frame");
@@ -157,7 +162,7 @@ int main() {
             if (finite && rms > 1e-3 && pk < 1.0) ++played; else quiet += " " + pr["name"].str("");
         }
         std::printf("     the cards' presets: %d of %d sound (finite, heard, under full scale)%s\n", played, n, quiet.c_str());
-        check(n == 16 && played == n, "the PIANO and GUITARS cards' sixteen presets play");
+        check(n == 34 && played == n, "the six cards' 34 presets play");
     }
 
     // ---------------------------------------------------------------- the SIMD lanes and the scalar voice: the same samples
