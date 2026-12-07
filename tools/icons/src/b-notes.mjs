@@ -146,7 +146,8 @@ export const icons = {
     12: P => { P.rect(1, 4, 10, 5, 'y').outline(); for (let x = 2; x <= 8; x += 2) P.rect(x, 4, 1, x % 4 ? 1 : 2, '#'); return P; } },
   flip: { is: 'a shape and its reflection: flip it over',
     12: P => P.bits(2, 2, ['..bbbb..', '.bbbbbb.', 'bbbbbbbb']).bits(2, 8, ['wwwwwwww', '.wwwwww.', '..wwww..']).outline().pxs([[0, 6], [1, 6], [10, 6], [11, 6]], '#') },
-  follow: { is: 'footprints: follow the chords',
-    12: P => P.bits(1, 4, ['dddd', 'dddd', 'dddd', 'dddd', '....', '.dd.', '.dd.']).bits(7, 0, ['....', 'dddd', 'dddd', 'dddd', 'dddd', '....', '.dd.', '.dd.']).outline() },
+  follow: { is: 'two notes riding a chord line as it steps up: the notes follow the chords',
+    12: P => P.rect(1, 9, 6, 2, 'e').rect(6, 5, 2, 6, 'e').rect(7, 5, 4, 2, 'e').outline().rect(1, 6, 2, 2, 'K').rect(3, 2, 1, 6, '#').rect(8, 2, 2, 2, 'K').rect(10, 0, 1, 4, '#'),
+    16: P => P.rect(2, 12, 6, 2, 'e').rect(7, 7, 2, 7, 'e').rect(8, 7, 6, 2, 'e').outline().rect(1, 9, 3, 2, 'K').rect(4, 4, 1, 7, '#').rect(9, 4, 3, 2, 'K').rect(12, 1, 1, 5, '#') },
   stutter: { is: 'a rubber stamp: the same slice again and again (small)', 12: 'rx:STUTTER@12' },
 };

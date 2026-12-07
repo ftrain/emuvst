@@ -103,6 +103,15 @@ try {
   const kn = new Set(kits.map(k => k.name)), miss = new Set();
   band.genres().forEach(({ name }) => { const g = band.genre(name); for (let m = 0; m < 4; ++m) { const s = band.soundFor(g, m); if (!(m ? names : kn).has(s)) miss.add(s); } });
   if (miss.size) err('band sounds', 'no preset for ' + [...miss].join(', '));
+  // the casting overlay (docs/STELLATE88.md 27): every genre a style tag, every style a vocal style, the crash samples
+  const cast = band.cast && band.cast();
+  if (!cast) err('cast.json', 'not loaded');
+  else {
+    band.genres().forEach(({ name }) => { if (!cast.styles[name]) err('cast.json', 'no style tag for ' + name); });
+    new Set(Object.values(cast.styles)).forEach(t => { if (!cast.singerStyles[t]) err('cast.json', 'no vocal style for the tag ' + t); });
+    Object.values(cast.singerStyles).concat(cast.singers.map(x => x[1])).forEach(v => { if (!cast.voices[v]) err('cast.json', 'no voice ' + v); });
+    Object.values(cast.crash.kits).forEach(s => { if (!SAMPLES.has(s)) err('cast.json', 'no crash sample ' + s); });
+  }
 } catch (e) { err('band', e.message); }
 
 // songs

@@ -517,7 +517,7 @@ function build(M) {
       let k = Math.max(0, tr.word | 0) % toks.length;
       for (const p of order) {
         const q = pats[p], len = q.len == null ? 16 : Math.max(1, Math.min(1024, q.len | 0)), notes = (q.notes || []).filter(n => n.s >= 0 && n.s < len);
-        for (const g of S.onsets(notes)) { for (const i of g) notes[i].w = toks[k % toks.length].slice(0, 24); k++; }
+        for (const g of S.onsets(notes)) { notes[g[0]].w = toks[k % toks.length].slice(0, 24); k++; } // (on the top note: its chord shares it)
       }
       tr.lyric = ''; tr.word = 0;
     });
@@ -526,8 +526,15 @@ function build(M) {
   // more than eight tracks: folded into eight (section 22; ui/os/doc/fold.js, as the engine's foldTracks)
   const Fold = (typeof window !== 'undefined' && window.S88Fold) || (typeof require === 'function' ? require('./fold.js') : null);
   S.fold = s => Fold ? Fold.fold(s) : s;
+  // a chord whose notes all carry the same word (as an earlier screen wrote them): on its top note alone, the chord
+  // sharing it (a note sings its own word, else its chord's: the same sound)
+  S.chordWords = s => {
+    const fix = notes => { if (!Array.isArray(notes)) return; for (const g of S.onsets(notes.filter(isObj))) { if (g.length < 2) continue; const ns = notes.filter(isObj), w0 = ns[g[0]].w; if (!w0 || ns[g[0]].ph) continue; if (g.every(i => ns[i].w === w0 && !ns[i].ph)) g.slice(1).forEach(i => { delete ns[i].w; }); } };
+    (s.tracks || []).forEach(t => isObj(t) && (t.patterns || []).forEach(q => { if (!isObj(q)) return; fix(q.notes); (q.subs || []).forEach(u => (u.vars || []).forEach(v => fix(v.notes))); }));
+    return s;
+  };
   S.migrate = input => {
-    const s = S.flowLyrics(S.fold(S.migrateRaw(input)));
+    const s = S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input))));
     s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };

@@ -20,6 +20,11 @@ if(S88_FUZZ)
   return()
 endif()
 include(FetchContent)
+# iPhone and iPad (cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS): the plugin as an app and an AUv3, nothing else (docs/IPHONE.md)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  include(cmake/ios.cmake)
+  return()
+endif()
 
 # --- Code: JUCE (plugin), chips (C64 emulator), reSID (SID chip) -------------
 FetchContent_Declare(juce  GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 9.0.6 GIT_SHALLOW TRUE)
@@ -293,7 +298,11 @@ add_test(NAME s88driver COMMAND s88driver WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # and the engine singing the syllables on the notes (a SUB's variants, a choir part by time, an ARP)
 add_executable(s88words tests/s88words.cpp)
 target_link_libraries(s88words PRIVATE s88_engine)
+target_compile_definitions(s88words PRIVATE S88_CMUDICT_SOURCE="${CMAKE_SOURCE_DIR}/tools/cmudict/cmudict.dict")
 add_test(NAME s88words COMMAND s88words WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# what the letter-to-sound rules say for every dictionary word (tools/make_cmudict.js keeps only what they get wrong)
+add_executable(s88cmurules tools/cmudict_rules.cpp)
+target_link_libraries(s88cmurules PRIVATE s88_engine)
 
 # pad mute and solo on a DRUMS track: live, a scene's mask over loops, a lane, the choke, SMART MIX; songs without them as before
 add_executable(s88padmute tests/s88padmute.cpp)
@@ -304,6 +313,14 @@ add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)
 target_link_libraries(s88smartcal PRIVATE s88_engine)
+
+# Casting, heard (docs/STELLATE88.md 27): a band song's mix to WAV, its singer's pitch and roughness (build/s88cast);
+# the test builds DEATH METAL and GRAND OPERA and holds the growl low and rough, the soprano high and clean
+add_executable(s88cast tools/cast_render.cpp)
+target_link_libraries(s88cast PRIVATE s88_engine)
+if(NODE_EXECUTABLE)
+  add_test(NAME s88cast COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/cast_render_check.js $<TARGET_FILE:s88cast> ${CMAKE_BINARY_DIR}/cast)
+endif()
 
 # The genre evaluation (section 25): BAND's songs for every genre rendered and measured against tools/genre_targets.json:
 # node tools/genre_eval_corpus.js DIR; build/s88genreeval DIR; node tools/genre_eval.js DIR (or: cmake --build build --target genreeval)
@@ -405,7 +422,11 @@ if(S88_NATIVE)
   # text, Undo in the field from the menu bar, one undo step when kept
   add_test(NAME s88native_text COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/text.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text PROPERTIES TIMEOUT 300
+  # files dropped on the window: a floppy, a picture with no song, a song's .json, a sample, several at once (run from the
+  # source folder: the fixtures are its files)
+  add_test(NAME s88native_drop COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/drop.s88
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 

@@ -123,4 +123,17 @@ bool Stellate88::openFloppy(const std::string& path) {
     return true;
 }
 
+int Stellate88::openFiles(const std::vector<std::string>& paths) {
+    std::vector<std::string> names;
+    std::vector<std::vector<uint8_t>> bytes;
+    for (const auto& p : paths) {
+        std::vector<uint8_t> b;
+        if (!Fdc88::readFile(p, b)) continue;
+        names.push_back(std::filesystem::path(p).filename().string());
+        bytes.push_back(std::move(b));
+    }
+    if (!names.empty()) cpuA->openFiles(names, bytes);
+    return int(names.size());
+}
+
 } // namespace s88m

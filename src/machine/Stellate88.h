@@ -36,6 +36,7 @@ public:
     void runUntil(Time t) { io.hostNow = t; sched.runUntil(t); }
     Time now() const { return sched.now(); }
     bool openFloppy(const std::string& path); // a PNG (or an audio file) from the Finder or the Open menu
+    int openFiles(const std::vector<std::string>& paths); // several at once (a drop): how many could be read
 
     // the start-up log: add a line (t: when it began; ms: how long), and the log as JSON for CPU A
     std::vector<BootLine> bootLog;

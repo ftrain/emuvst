@@ -127,6 +127,9 @@ void scriptKey(const std::string& spec, std::string& key, int& m) {
 //   page KEY                go to a page (arrange, notes, sound, table, mod, sample, voice, mix, perform, band, chords, files)
 //   menu ID                 a menu bar item (file.save, edit.undo, file.export ...)
 //   open PATH               a floppy PNG, as from the Finder      open-last-export   the one the last export wrote
+//   drop PATH...            files dropped on the window together (paths without spaces; @last-export: the floppy the
+//                           last export wrote): the first song opens
+//   drag-files N            N files held over the window (DROP TO LOAD), not yet dropped
 //   shot PATH [K]           the framebuffer at its size (the mode's) as a PNG; K: each pixel K x K (nearest)
 //   perf LABEL              how long DMAOS takes to draw a frame (the last, the worst since the last perf)
 //   reset-sound             forget the sound so far (the next expect-sound measures from here)
@@ -204,6 +207,13 @@ struct Runner {
         else if (op == "page") { m.cpuA->eval("S88V.go('" + rest + "')"); run(50); }
         else if (op == "menu") { m.cpuA->command(rest); run(50); }
         else if (op == "open") { if (!m.openFloppy(rest)) fail("open " + rest); run(300); }
+        else if (op == "drop") {
+            std::vector<std::string> paths;
+            for (std::string p; a >> p;) paths.push_back(p == "@last-export" ? m.fdc.lastExport : p);
+            if (m.openFiles(paths) != int(paths.size())) fail("drop " + rest);
+            run(300);
+        }
+        else if (op == "drag-files") { int n = 1; a >> n; m.cpuA->dragOver(n); run(17); }
         else if (op == "open-last-export") { if (m.fdc.lastExport.empty() || !m.openFloppy(m.fdc.lastExport)) fail("no export to open"); run(300); }
         else if (op == "shot") {
             std::string path = rest;
@@ -273,7 +283,7 @@ struct App {
     SDL_FRect dst { 0, 0, 1024, 640 };
     int fw = Vdp88::W, fh = Vdp88::H; // the framebuffer's size (the video mode's) the texture has
     std::vector<uint32_t> rgba = std::vector<uint32_t>(size_t(Vdp88::W * Vdp88::H)); // the largest mode's
-    std::vector<std::string> pendingOpen;
+    std::vector<std::string> dropped; // files dropped (or opened from the Finder) since the last frame: opened together
     bool ready = false, quit = false, lores = false;
     int buttons = 0;
     SDL_FingerID primaryFinger = 0;
@@ -317,19 +327,32 @@ struct App {
         if (id.rfind("view.scale", 0) == 0) { scale(std::atoi(id.c_str() + 10)); return; }
         if (id == "file.openFloppy") {
             std::string path;
-            if (host::openDialog("Open Floppy", host::userFolder("Songs"), { "png" }, path)) open(path);
+            if (host::openDialog("Open Floppy", host::userFolder("Songs"), { "png", "json" }, path)) open(path);
             return;
         }
         m.cpuA->command(id);
     }
-    void open(const std::string& path) { if (ready) m.openFloppy(path); else pendingOpen.push_back(path); }
+    // a file from the Finder, the Open menu or a drop: gathered, and opened together once DMAOS is up (a drop of several
+    // files is a DROP_FILE each, in one burst of events; the Finder opening several, one openFile each)
+    void open(const std::string& path) { dropped.push_back(path); }
+    void openDropped() {
+        if (!ready || dropped.empty()) return;
+        m.openFiles(dropped);
+        dropped.clear();
+    }
     void post(InputEvent e) { e.t = m.now(); m.io.post(e); }
 
     void event(const SDL_Event& ev) {
         InputEvent e;
         switch (ev.type) {
         case SDL_EVENT_QUIT: quit = true; break;
+        // files dragged over the window (SDL says where they are as they move; macOS keeps saying so while they are
+        // held): DROP TO LOAD; dropped, each file a DROP_FILE, then DROP_COMPLETE. The Finder's double-click and a
+        // floppy dragged onto the Dock icon come as DROP_FILEs too (SDL's application:openFile:, the document type
+        // in Info.plist), before the window has a song if the app was not running
+        case SDL_EVENT_DROP_BEGIN: case SDL_EVENT_DROP_POSITION: if (ready) m.cpuA->dragOver(0); break;
         case SDL_EVENT_DROP_FILE: if (ev.drop.data) open(ev.drop.data); break;
+        case SDL_EVENT_DROP_COMPLETE: if (ready) m.cpuA->dragEnd(); openDropped(); break;
         // a finger on glass or a pen (an iPad's, a tablet's): pointer events of their own kind; the mouse events SDL
         // makes up from them are dropped below. A trackpad's fingers are not touches (it moves the mouse).
         case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_UP: case SDL_EVENT_FINGER_MOTION: {
@@ -459,14 +482,14 @@ struct App {
         while (!quit) {
             SDL_Event ev;
             while (SDL_PollEvent(&ev)) event(ev);
+            openDropped();
             Time wall = base + Time(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * kSecond);
             if (wall - m.now() > 100 * kMs) { base -= wall - m.now() - 20 * kMs; wall = m.now() + 20 * kMs; }
             m.runUntil(wall);
             if (!ready && m.now() > 500 * kMs && m.cpuA->eval("!!(window.STELLATE88_UI && window.S88 && S88.song && S88.libraryLoaded)") == "true") {
                 ready = true;
                 if (lores) m.cpuA->eval(kLoresOn);
-                for (const auto& p : pendingOpen) m.openFloppy(p);
-                pendingOpen.clear();
+                openDropped(); // (files the Finder opened the app with)
             }
             followMode();
             m.vdp.toRGBA(rgba.data());

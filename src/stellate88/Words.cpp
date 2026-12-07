@@ -330,26 +330,65 @@ void guessStress(const std::string& w, std::vector<Ph>& ph) {
 }
 } // namespace
 
+// the rules a letter can start, in their order (a rule's match starts with its letter): the same first match as a walk
+// through them all, faster
+namespace {
+struct RuleSet { std::vector<std::pair<const Rule*, std::vector<Ph>>> by[27]; };
+int ruleSlot(char c) { return c == '\'' ? 26 : c - 'A'; }
+const RuleSet& ruleSet() {
+    static const RuleSet rs = [] {
+        RuleSet r;
+        for (const Rule& x : RULES) r.by[ruleSlot(x.match[0])].emplace_back(&x, parseArpabet(x.out));
+        return r;
+    }();
+    return rs;
+}
+} // namespace
+
 std::vector<Ph> nrlRules(const std::string& word) {
     std::string s;
     for (char c : word) { const char u = char(std::toupper((unsigned char)c)); if ((u >= 'A' && u <= 'Z') || u == '\'') s += u; }
+    const RuleSet& rs = ruleSet();
     std::vector<Ph> out;
     int i = 0;
     while (i < int(s.size())) {
-        const Rule* hit = nullptr;
-        for (const Rule& r : RULES) {
-            const int ml = int(std::strlen(r.match));
-            if (s.compare(size_t(i), size_t(ml), r.match) != 0) continue;
-            if (!leftOk(r.left, s, i) || !rightOk(r.right, s, i + ml)) continue;
+        const std::pair<const Rule*, std::vector<Ph>>* hit = nullptr;
+        for (const auto& r : rs.by[ruleSlot(s[size_t(i)])]) {
+            const int ml = int(std::strlen(r.first->match));
+            if (s.compare(size_t(i), size_t(ml), r.first->match) != 0) continue;
+            if (!leftOk(r.first->left, s, i) || !rightOk(r.first->right, s, i + ml)) continue;
             hit = &r;
             break;
         }
         if (hit == nullptr) { ++i; continue; }
-        for (const Ph& p : parseArpabet(hit->out)) out.push_back(p);
-        i += int(std::strlen(hit->match));
+        for (const Ph& p : hit->second) out.push_back(p);
+        i += int(std::strlen(hit->first->match));
     }
     for (Ph& p : out) p.stress = 0;
-    if (!out.empty()) guessStress(cleanWord(word), out);
+    if (out.empty()) return out;
+    const std::string w = cleanWord(word);
+    guessStress(w, out);
+    // what the dictionary does that the rules did not (each of these alone makes thousands of its words come out right):
+    // an unstressed AE, AA or EH is a schwa ("about", "moment"); a doubled consonant is one ("batty"); a last S after a
+    // vowel is Z ("ideas"), but not after s or u ("gas" and "bus" are dictionary words)
+    for (Ph& p : out) if (p.stress == 0 && (p.ph == PH_AE || p.ph == PH_AA || p.ph == PH_EH)) p.ph = PH_AX;
+    std::vector<Ph> one;
+    for (const Ph& p : out) if (one.empty() || isV(p.ph) || p.ph != one.back().ph) one.push_back(p);
+    out.swap(one);
+    const size_t n = out.size();
+    if (n >= 2 && w.size() > 3 && out[n - 1].ph == PH_S && isV(out[n - 2].ph) && w.back() == 's' && w[w.size() - 2] != 's' && w[w.size() - 2] != 'u')
+        out[n - 1].ph = PH_Z;
+    return out;
+}
+
+std::vector<std::string> nrlCmu(const std::string& word) {
+    std::vector<std::string> out;
+    for (const Ph& p : nrlRules(word)) {
+        if (p.ph == PH_AX) { out.emplace_back("AH0"); continue; }
+        std::string x = phoneName(p.ph);
+        if (isV(p.ph)) x += char('0' + p.stress);
+        out.push_back(x);
+    }
     return out;
 }
 
