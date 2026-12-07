@@ -29,7 +29,7 @@ struct VoiceBlock {
     int plD[4]; // PLUCK: integer delay, allpass coefficient, loop gain and loop filter
     float plC[4], plG[4], plS[4], plBow[4];
     DrumParams dp[4];
-    // the waves the operators play this block (their own, or the driver's), and the chip tricks: hard sync and SID ring
+    // the waves the operators play this block (their own, or the driver's), and the chip tricks: hard sync and STELLATE 84 ring
     // from operator syncSrc/ringSrc (-1 none), the test bit (held at zero, silent)
     int wave[4];
     int syncSrc[4], ringSrc[4];

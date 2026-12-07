@@ -22,7 +22,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `plus` | 12, 24 | a green cross: add one | section.add, lo.sheet, scene.launch, lo-sound ADD A TRACK SOUND, menu.addTrack, menu.toSong, ... |
-| `del` | 12, 24 | a red X: remove this one | boot:265, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:233, lo-notes PUT IT AWAY, ... |
+| `del` | 12, 24 | a red X: remove this one | boot:273, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:233, lo-notes PUT IT AWAY, ... |
 | `trash` | 12, 24 | a metal dustbin with its lid: delete | scene.color, lo.sheet, lo-files:34, perform.clearTrack, program.edit, track.remove, ... |
 | `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
 | `undo` | 12, 24 | an arrow turning back to the left | edit.undo, band.undo, mix.smartUndo |
@@ -275,7 +275,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `ex:lores` | 16, 32 | LO-RES: a portable television, its aerial up | lores |
 | `ex:midi` | 16, 32 | MIDI: a five-pin plug on its cable | midi |
 | `ex:floppy` | 16, 32 | FLOPPY: a disk with a picture on its label, a song as a PNG | floppy |
-| `driver` | 12, 16, 24, 32 | a tracker's table on a screen, rows of numbers, the row playing lit: the SID music driver | page driver, sound.toDriver, v-driver:332 |
+| `driver` | 12, 16, 24, 32 | a tracker's table on a screen, rows of numbers, the row playing lit: the STELLATE 84 music driver | page driver, sound.toDriver, v-driver:332 |
 | `padmute` | 12, 16 | a drum pad struck through in red: this pad muted | pad.mute |
 | `lowcut` | 12, 16, 24 | the high-pass curve on a screen, the lows rolled off: LOW CUT |  |
 | `budget` | 12, 16 | a strip of slots, most of them taken: the chip budget |  |

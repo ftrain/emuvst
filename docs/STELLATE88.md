@@ -134,7 +134,7 @@ PD 64, PLUCK 90, DRUM 64; 64 is a drum circuit's own tone). A DRUM's `env.d` sca
 decays (400 = as the circuit has it); the drum ignores the rest of the envelope and a note-off. A DRUM
 keytracks from the pad's `note` on a drum track (so pads are in tune) and from C4 elsewhere. PLUCK's
 `damp` 0..100 is a ring time of 10 s down to 50 ms; the operator's envelope still shapes it.
-OSC SAW and PULSE are band-limited (a four-sample BLEP); TRI&SAW and PULSE&SAW are the SID's
+OSC SAW and PULSE are band-limited (a four-sample BLEP); TRI&SAW and PULSE&SAW are the STELLATE 84's
 AND-ed waves and alias on purpose. Samples play at their own rate with cubic interpolation; in
 `ui/samples.json` an entry may carry `lo`/`hi` (its keys) and `zone` (entries with the same zone, or
 the same lo..hi, are one zone's velocity layers and round robins); a SAMPLE operator on any sample of
@@ -2360,7 +2360,7 @@ SINGER and CHOIR: TRACT LENGTH, RD, EFFORT, RING, OPEN, TONGUE, NASAL, GROWL, FR
 SCOOP, OVERSHOOT, DICTION, LEGATO, SHAPE, ENGINE, VOWEL PULL, BREATH SYNC, WHISTLE, WHISTLE N, PURE (key `just`), SCATTER, SPREAD,
 BLEND, STAGE; and SPEECH VIB, OP x BREATH) are stable: the composer's vocal styles (branch s88-casting) set them by name,
 and section 21.6 is how an older song's voiceType, choir, harmony, breath, cons and vowel read in them. One key moved
-in the merge with the music driver: RING is `singRing`, since `ring` on any operator is the SID's ring modulation
+in the merge with the music driver: RING is `singRing`, since `ring` on any operator is the STELLATE 84's ring modulation
 (section 24); the casting table (ui/cast.json) was renamed with it. A style, for
 example: a death metal growl is `len 19, rd 0.45, effort 95, growl 85, fry 35, singRing 40, breath 20, vibReg 100, scoop 5,
 overshoot 10` with `speech.vib 0`, sung low (E2; `build/s88sing growl`: the odd harmonics of half the pitch as loud as
@@ -2990,12 +2990,12 @@ Songs without pad mutes read and play exactly as before (the keys are optional; 
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
 
-## 24. The music driver: the C64's tricks, a tick at a time (2026-12-06, branch s88-driver)
+## 24. The music driver: the STELLATE 84's tricks, a tick at a time (2026-12-06, branch s88-driver)
 
 Paul: *"in the software give us back some SID methods like the arp and all the other tricks SIDs did."* In the
-machine's story this is DMAOS's music driver, the part of the OS that plays an instrument the way Rob Hubbard's player,
-GoatTracker's or JCH's did on a C64: on a timer interrupt, a tick at a time, a short program per instrument that sets the
-SID's registers. Here a tick sets an ISD-88 voice's pitch, its operators' waves and pulse widths and its filter.
+machine's story this is DMAOS's music driver, the part of the OS that plays an instrument the way the STELLATE 84's
+music players did: on a timer interrupt, a tick at a time, a short program per instrument that sets the
+STELLATE 84's registers. Here a tick sets an ISD-88 voice's pitch, its operators' waves and pulse widths and its filter.
 
 **Where it lives.** `patch.drv` (optional; a patch without one plays exactly as before: the golden renders of every
 other preset and song are unchanged). Presets carry it, so does a kit's pad.
@@ -3014,13 +3014,13 @@ drv = { rate: 0,              // 0 50 HZ (PAL) | 1 60 HZ (NTSC) | 2 2X (100 Hz) 
 
 A table is up to 32 rows; a row lasts `t` ticks (1..255). `c` 0 a value row, 1 LOOP (go to row `v`), 2 END (the last
 value holds; running off the end is an END). Each table has its own place, so a 3-row arp loops under a 120-tick pulse
-sweep, the way GoatTracker's separate wave, pulse and filter tables did.
+sweep, the way the STELLATE 84 players' separate wave, pulse and filter tables did.
 
 | table | `m` | `v` | other |
 |---|---|---|---|
 | ARP | 0 semitones over the note, 1 a note of its own | -48..48, or 0..127 | |
 | WAVE | | the wave of the driven operators (an OSC's, a PD's shape), -1 keeps it | `f`: 1 SYNC, 2 RING, 4 TEST, 8 MUTE |
-| PULSE | 0 SET, 1 ADD a tick | 0..4095 (the SID's 12 bits), or -512..512 | |
+| PULSE | 0 SET, 1 ADD a tick | 0..4095 (the STELLATE 84's 12 bits), or -512..512 | |
 | FILTER | 0 SET, 1 ADD a tick | cutoff 0..127, or -32..32 | `r` resonance, -1 keeps it |
 
 **Ticks.** Tick 0 is a note's first sample; tick k is at `round(k x sr / rate)` samples after it (SYNC: the tempo's,
@@ -3038,23 +3038,23 @@ patch with no filter and a FILTER table gets the 12 dB low-pass.
 one voice. It runs per voice: on a MONO track the one voice arpeggiates each note; on a POLY track every note has its
 own voice and its own table (a chord of three notes each running 0 4 7 is nine pitches). The driver's CHORD setting is
 the other way round: notes struck together fold into the first one's voice, which cycles through them (ascending)
-a tone every `chord` ticks, so a chord written in the pattern plays as a C64 chord on one voice (on POLY and MONO;
+a tone every `chord` ticks, so a chord written in the pattern plays as a STELLATE 84 chord on one voice (on POLY and MONO;
 letting a tone go takes it out of the cycle; letting the first note go ends it). The conventional, tempo-synced
 arpeggiator is the ARP mangle (section 4: UP, DOWN, UP-DOWN, RANDOM, ORDER as played, CHORD; rate, octaves, gate,
 latch), on held chords in the pattern or live: it makes notes, and each note then runs the patch's driver tables (the
 demo's bells: a sixteenth arp of held chords, each note ringing on its own tick tables).
 
-**Waves.** OSC has the SID's waves: TRIANGLE, SAW, PULSE, NOISE and the AND-ed ones, TRI&SAW (4), PULSE&SAW (5), and
+**Waves.** OSC has the STELLATE 84's waves: TRIANGLE, SAW, PULSE, NOISE and the AND-ed ones, TRI&SAW (4), PULSE&SAW (5), and
 new PULSE&TRI (11) and PULSE&TRI&SAW (12), each the bitwise AND of the 12-bit digital waves (numbers 8..10 stay
-version 1's tables). They alias on purpose and run in the SIMD lanes as the reference does. The SID drum: a WAVE table
+version 1's tables). They alias on purpose and run in the SIMD lanes as the reference does. The STELLATE 84 drum: a WAVE table
 of NOISE for two ticks, then PULSE, then TRIANGLE, with an ARP table from a high absolute note falling.
 
-**The chip tricks.** The algorithms already had ring modulation (RING: a sum multiplied, the analog way); the SID's
+**The chip tricks.** The algorithms already had ring modulation (RING: a sum multiplied, the analog way); the STELLATE 84's
 are added as operator options, `op.sync` and `op.ring` (1..4: from operator A..D, 0 none). Hard sync: the operator's
-phase restarts when the source's comes round (that sample, or the last for a later operator). SID ring: its output's
-sign follows the source's square (the SID XORs the triangle's top bit; for a triangle the same). A WAVE row's SYNC and
-RING flags turn them on for its ticks from the operator's own source, or the SID's neighbour (the operator before:
-A from D). TEST holds the operator at zero, silent, and its noise reset (the SID's test bit); MUTE silences it with its
+phase restarts when the source's comes round (that sample, or the last for a later operator). STELLATE 84 ring: its output's
+sign follows the source's square (the STELLATE 84 XORs the triangle's top bit; for a triangle the same). A WAVE row's SYNC and
+RING flags turn them on for its ticks from the operator's own source, or the STELLATE 84's neighbour (the operator before:
+A from D). TEST holds the operator at zero, silent, and its noise reset (the STELLATE 84's test bit); MUTE silences it with its
 phase running. A patch with sync or ring, or a driver, runs its voices on the reference path (bit for bit what the
 SIMD engine would give: `s88driver` checks a driven POLY song both ways).
 
@@ -3075,7 +3075,7 @@ and the chord sounds have measured trims in SmartMixPresets.h (by the calibratio
 kept); FIFTY HERTZ's largest move by the leveller's rule is 1.9 dB.
 
 **Digi.** `digi`: the voice through the 4-bit volume register, 16 levels at 7.8 kHz (the DAC's bits and rate), the
-SID sample trick (the SID DRUMS' DIGI CLAP).
+STELLATE 84 sample trick (the S84 DRUMS' DIGI CLAP).
 
 **Modulation.** Five destinations in a DRIVER group (appended after the inserts, 176 in all): DRIVER SPEED (log, 10
 to 1000 %), VIB DEPTH, VIB SPEED, VIB DELAY, PORTAMENTO. The tables' values are not destinations; PULSE WIDTH,
@@ -3087,7 +3087,7 @@ and its modes and waves as pickers, the WAVE row's S R T M flags as buttons; the
 note sounds (the engine's status `drvRow`: the newest driven voice's rows, and its pad on a drum track); under them
 the rate, ticks a sixteenth, speed, digi, vibrato, portamento, hard restart, chord, the operators WAVE and PULSE drive,
 and the CHIP TRICKS (SYNC FROM and RING FROM per operator). DRIVER PROGRAMS starts from a program (MAJOR CHORD, MINOR
-CHORD, OCTAVES, SID SNARE, SID KICK, PWM SWEEP, FILTER SWEEP, DELAYED VIBRATO). Every edit is a command and one undo step.
+CHORD, OCTAVES, S84 SNARE, S84 KICK, PWM SWEEP, FILTER SWEEP, DELAYED VIBRATO). Every edit is a command and one undo step.
 LO-RES (`lo-driver.js`, a card of MORE that stands for DRIVER under the parity of 13.7): TABLES is one table at a
 time (four tabs), its rows a tap each (the one playing lit amber), the row picked edited below (ticks and value dragged or
 typed on the number pad, the mode and the WAVE flags a tap), ROW, LOOP, END, delete and clear; a sound without a driver
@@ -3096,15 +3096,15 @@ digi and the operators WAVE and PULSE drive.
 
 ![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
 
-**Factory sounds** (category SID; kit CHIP): SID CHORD MAJOR, SID CHORD MINOR, SID CHORD 7TH (chord arps over a PWM
+**Factory sounds** (category S84; kit CHIP): S84 CHORD MAJOR, S84 CHORD MINOR, S84 CHORD 7TH (chord arps over a PWM
 pulse), HUBBARD LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
-SID SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
+S84 SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
 pulse at 3.5x), SWEEP BASS (a FILTER program: set low and resonant, open over 10 ticks, close over 80), PULSE TRI ORGAN
-(the AND-ed waves), and the SID DRUMS kit (kick, snare, a digi clap, hats, tom, blip, a ringed bell). Levelled.
+(the AND-ed waves), and the S84 DRUMS kit (kick, snare, a digi clap, hats, tom, blip, a ringed bell). Levelled.
 
-**The demo.** FIFTY HERTZ (`tools/c64_song.js`, written by make_songs.js), A minor at 125 BPM, six tracks: the SID
+**The demo.** FIFTY HERTZ (`tools/c64_song.js`, written by make_songs.js), A minor at 125 BPM, six tracks: the STELLATE 84
 DRUMS (GLUE), the SWEEP BASS (BASS CONTROL) in octaves, chords written as triads and folded onto one voice
-(AUTOPAN), the HUBBARD LEAD, the RING BELLS through the ARP mangle, the SID SYNC LEAD in the break. SUBs vary the hats
+(AUTOPAN), the HUBBARD LEAD, the RING BELLS through the ARP mangle, the S84 SYNC LEAD in the break. SUBs vary the hats
 and the lead's last bar; lanes: LEVEL fades in the intro and out at the end, EQ HIGH opens the chords, EQ LOW thins the
 bass in the break, CUTOFF opens the bass, DRIVER SPEED quickens the chords into the fill, VIB DEPTH deepens the lead in
 the last A. Sends: a drum room, an echo, an ensemble. Levelled with `build/s88level songs` (its trims only).
@@ -3112,7 +3112,7 @@ the last A. Sends: a drum room, an echo, an ensemble. Levelled with `build/s88le
 **Tests.** `s88driver` (ctest): the ticks at 50 Hz, 60 Hz, 2X, 4X, SYNC (two tempos) and SPEED 150 each on its sample,
 sample by sample; the same at another host block size; an ARP LOOP's rows and pitches, an absolute row and END, a
 chord folded onto one voice; the four AND-ed waves against the AND of the digital waves; hard sync (the period of its
-source), SID ring, the WAVE row's SYNC flag, the test bit; the SID drum; PULSE and FILTER programs; vibrato's delay;
+source), STELLATE 84 ring, the WAVE row's SYNC flag, the test bit; the STELLATE 84 drum; PULSE and FILTER programs; vibrato's delay;
 portamento a semitone a tick; hard restart; a driven POLY song and the new waves on the SIMD engine and the reference,
 sample for sample; `drv: null` as none; FIFTY HERTZ whole into `s88_fifty_hertz.wav`. `s88dests`: the five new
 destinations each moved by a route and a lane. `s88golden`: every other preset and song unchanged. tests/ui: the
@@ -3120,7 +3120,7 @@ DRIVER editor (rows, a LOOP, a value dragged, undo, the mode, a WAVE flag and wa
 LO-RES), and the walks reach every new command.
 
 **Not done yet**: typing a value into a row; copying a table between patches; a driver on the band's instruments;
-the SID's filter as its own model (the driver drives the ISD-88's).
+the STELLATE 84's filter as its own model (the driver drives the ISD-88's).
 
 ## 25. The genre evaluation: the notes right, the sound wrong (2026-12-06, branch s88-genreeval)
 
@@ -3812,7 +3812,7 @@ The waves are numbers in the song; the old ones keep theirs (0..7, 11, 12), the 
 | CLASSIC | SINE, TRIANGLE, SAW, PULSE (its width PW), SUPERSAW |
 | SHAPES | HALF SINE (half-wave rectified), ABS SINE (full-wave rectified), TRI TO SAW, PARABOLIC, EXPO, LOG, FOLDED SINE |
 | ORGAN AND VOICE | ORGAN (drawbars), FORMANT, ADDITIVE |
-| CHIP | TRI&SAW, PULSE&SAW, PULSE&TRI, PULSE&TRI&SAW (the SID's ANDed waves, aliasing on purpose as ever), STEPS 4, STEPS 8, STEPS 16, BITWISE, ALU |
+| CHIP | TRI&SAW, PULSE&SAW, PULSE&TRI, PULSE&TRI&SAW (the STELLATE 84's ANDed waves, aliasing on purpose as ever), STEPS 4, STEPS 8, STEPS 16, BITWISE, ALU |
 | NOISE | WHITE NOISE (the old NOISE), PINK, BROWN, BLUE, VIOLET, GREY, VELVET NOISE, CRACKLE, DIGITAL NOISE, METAL (as ever), LOOP NOISE, S&H NOISE (31.3) |
 
 - **SHAPE**: an OSC's `pos` (as a NOISE's colour always was) moves a wave across its frames where that makes sense:
@@ -4187,7 +4187,7 @@ filter mode) are as they were, so no slot cost changes (section 22):
   brass and winds 50 to 60, synth basses and leads 40, pads 30, organs 0.
 - **Filter (or brightness) envelopes** on brass (a swell: the attack 30 to 80 ms, the sustain darker), leads, plucks (a
   bright attack that mellows), basses and keys; the sync and wavetable leads sweep their table from the mod envelope,
-  8-BIT ARP its pulse width (the C64's sweep).
+  8-BIT ARP its pulse width (the STELLATE 84's sweep).
 - **The mod wheel on every pitched patch.** Vibrato for leads, strings, brass, guitars and voices (the singers: SPEECH
   VIB); the cutoff, the FM amount, the table or the detune for synths and pads; a rotary speaker on the organs (LFO at
   0.8 Hz, the pan and a little level, the wheel taking it to 6.5 Hz), a tremulant on CHURCH ORGAN, a motor on VIBES,
@@ -4211,7 +4211,7 @@ filter mode) are as they were, so no slot cost changes (section 22):
 - **The MANGLE-operator patches** (section 30: GLASS ARP PAD, ECHO PLUCK, STRUM CHOIR, RATCHET BASS) get the same as
   their category on their sounding operators; the MANGLE operator itself plays nothing and is left alone.
 - **Flat on purpose** says so: `{ name, cat, patch, flat: { vel | wheel | env: 'why' } }` (INIT; HARPSICHORD; MUSIC
-  BOX; the organs, which speak at one level whatever the touch; the music driver's eight SID patches, section 24, whose
+  BOX; the organs, which speak at one level whatever the touch; the music driver's eight STELLATE 84 patches, section 24, whose
   timbre is the driver's tables', left as the driver made them).
 
 **Aftertouch.** The machine has none (no pressure source in M.MOD_SRCS, none in a note); nothing is routed to it.
@@ -4348,7 +4348,7 @@ cube's axes are named by what changes along them and the cube is laid flat as a 
   round its loop) and a bar under the playing row (how far through its ticks).
 - **AUDITION** (`sound.audition`, held: `{on}`; a tap for the walks): a note held with the tables running (C on the
   keyboard's octave, or the pad's note), the release when let go; not an edit. On DRIVER, TABLE and LO-RES.
-- **STARTS** (was DRIVER PROGRAMS): CHORD ARP, MINOR ARP, OCTAVE BOUNCE, SID DRUM, SID KICK, PWM SWEEP (a pulse wave
+- **STARTS** (was DRIVER PROGRAMS): CHORD ARP, MINOR ARP, OCTAVE BOUNCE, S84 DRUM, S84 KICK, PWM SWEEP (a pulse wave
   and its sweep), FILTER PLUCK, FILTER SWEEP, VIBRATO. A start replaces the driver (one undo); its WAVE and PULSE
   tables go on every operator they can drive.
 - The WAVE and PULSE target buttons left the settings panel (they are on the tables now).

@@ -19,9 +19,9 @@ D.WAVES = D.WAVE_VALS.map(w => (M.WAVES || [])[w] || ['SINE', 'TRIANGLE', 'SAW',
 D.waveIndex = v => Math.max(0, D.WAVE_VALS.indexOf(v | 0));
 D.waveName = w => (M.WAVES || [])[w] || D.WAVES[D.waveIndex(w)];
 // what each wave is, in plain words (by the song's number)
-D.WAVE_TIP = { 0: 'A pure tone', 1: 'Soft and hollow, odd harmonics', 2: 'Bright, every harmonic', 3: 'Hollow, its width set by PW', 4: "The SID's triangle and saw ANDed",
-  5: "The SID's pulse and saw ANDed", 6: 'White noise. TONE darkens it', 7: 'A short noise loop, metallic', 11: "The SID's pulse and triangle ANDed",
-  12: "The SID's three waves ANDed", 13: 'A sine with its lower half cut off', 14: 'A sine folded up, full-wave rectified', 15: 'A triangle leaning into a saw. SHAPE leans it',
+D.WAVE_TIP = { 0: 'A pure tone', 1: 'Soft and hollow, odd harmonics', 2: 'Bright, every harmonic', 3: 'Hollow, its width set by PW', 4: "The STELLATE 84's triangle and saw ANDed",
+  5: "The STELLATE 84's pulse and saw ANDed", 6: 'White noise. TONE darkens it', 7: 'A short noise loop, metallic', 11: "The STELLATE 84's pulse and triangle ANDed",
+  12: "The STELLATE 84's three waves ANDed", 13: 'A sine with its lower half cut off', 14: 'A sine folded up, full-wave rectified', 15: 'A triangle leaning into a saw. SHAPE leans it',
   16: 'Round like a sine, a little brighter', 17: 'A ramp that curves up. SHAPE bends it', 18: 'A ramp that curves over. SHAPE bends it', 19: 'A sine in four steps',
   20: 'A sine in eight steps', 21: 'A sine in sixteen steps', 22: 'Drawbar organ registrations. SHAPE moves through them', 23: 'Vowel-like. SHAPE goes A E I O U',
   24: '8-bit logic on a ramp and a sine. SHAPE picks the trick', 25: '8-bit sums that wrap round. SHAPE picks the sum', 26: 'A sine folded back on itself. SHAPE folds more',

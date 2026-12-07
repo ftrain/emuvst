@@ -49,7 +49,7 @@ M.MEMORY = {
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 // MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
-// OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves; 13..28 the library, 29..38 the noises:
+// OSC by number (8..10: version 1's tables; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
   'HALF SINE', 'ABS SINE', 'TRI TO SAW', 'PARABOLIC', 'EXPO', 'LOG', 'STEPS 4', 'STEPS 8', 'STEPS 16', 'ORGAN', 'FORMANT', 'BITWISE', 'ALU', 'FOLDED SINE',

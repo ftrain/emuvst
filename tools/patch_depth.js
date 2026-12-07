@@ -335,9 +335,9 @@ D('STACKED FM', ov(35), vfm(20), lfo(1, 1, 0.1), route('LFO2', 'FM AMOUNT', 12),
 D('TWO INTO TWO', ov(35), vfm(18), lfo(1, 1, 0.12), route('LFO2', 'FM AMOUNT', 12), wh('FM AMOUNT', 30));
 D('THREE AND ONE', ov(35), vfm(18), wh('OP D TABLE X', 30));
 
-// ---- SID: the music driver's patches (section 24) left as the driver made them: their timbre is the tables'
-const sid = "a SID voice's timbre comes from the driver's tables, not from the key's velocity (only its level follows it)";
-['SID CHORD MAJOR', 'SID CHORD MINOR', 'SID CHORD 7TH', 'HUBBARD LEAD', 'SID SYNC LEAD', 'RING BELLS', 'SWEEP BASS', 'PULSE TRI ORGAN'].forEach(n => D(n, flat('vel', sid)));
+// ---- S84: the music driver's patches (section 24) left as the driver made them: their timbre is the tables'
+const sid = "a STELLATE 84 voice's timbre comes from the driver's tables, not from the key's velocity (only its level follows it)";
+['S84 CHORD MAJOR', 'S84 CHORD MINOR', 'S84 CHORD 7TH', 'HUBBARD LEAD', 'S84 SYNC LEAD', 'RING BELLS', 'SWEEP BASS', 'PULSE TRI ORGAN'].forEach(n => D(n, flat('vel', sid)));
 
 module.exports = function depth(list) {
   const seen = new Set();

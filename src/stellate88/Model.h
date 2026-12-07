@@ -22,7 +22,7 @@ constexpr int numFx = 3;
 // the ISD-88's operator types (spec section 1), by their names in the song
 // OP_MANGLE (docs/STELLATE88.md 1, "MANGLE"): no sound; its mangles rewrite the notes the operator to its left plays
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE, OP_TYPE_COUNT };
-// PULSE&TRI and PULSE&TRI&SAW (section 24): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
+// PULSE&TRI and PULSE&TRI&SAW (section 24): the STELLATE 84's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
 // Section 31: the library (13..28: band-limited tables made at load, OscLib.h, a SUPERSAW and ADDITIVE drawn partials)
 // and the noises (29..38), appended: the numbers before hold
@@ -156,13 +156,13 @@ struct Op {
     // engine) says; glottis: 0 the LF model, 1 WAVE (this operator's table, its frames by posZ). len: the tract in cm
     // (13..19; 0: as the voice type has it). rd: Fant's Rd (0.3 pressed .. 2.7 breathy). The vowel square is pos, posY
     // (0..127 each; its path the morph) and vsq how far the vowels go to it. The vibrato's depth is speech.vib. singRing
-    // is the RING control (JSON "singRing"; "ring" is the SID's ring modulation below)
+    // is the RING control (JSON "singRing"; "ring" is the STELLATE 84's ring modulation below)
     int engine = 0, glottis = 0;
     int seng[4] = { -1, -1, -1, -1 };
     float len = 0, rd = 0.8f, effort = 50, singRing = 15, open = 0, tongue = 0, nasal = 0, growl = 0, fry = 0;
     float vibRate = 5.5f, vibDelay = 250, vibReg = 60, scoop = 15, overshoot = 40, diction = 50, legato = 50;
     float just = 0, scatter = 40, spread = 20, blend = 50, stage = 40, inhale = 0, whistle = 0, wharm = 8, shape = 50, vsq = 0;
-    // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
+    // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and STELLATE 84 ring modulation (its
     // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
     int sync = 0, ring = 0;
     // section 31: SUB, a square an octave under an OSC (0..100); DENSITY, a VELVET or CRACKLE noise's impulses (0..100);
@@ -197,11 +197,11 @@ enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
 
-// ---- the music driver (section 24): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
+// ---- the music driver (section 24): a patch's tick tables, the way a STELLATE 84 player ran its instruments. Four tables (ARP,
 // WAVE, PULSE, FILTER), each up to 32 rows; a row lasts t ticks. c: 0 a value row, 1 LOOP (go to row v), 2 END (hold).
 // ARP: m 0 v semitones over the note, m 1 v an absolute note. WAVE: v the wave (OSC) or shape (PD) of the operators in
 // the table's mask, -1 keeps it; f: DRV_SYNC, DRV_RING, DRV_TEST, DRV_MUTE. PULSE: m 0 sets the width to v (0..4095, the
-// SID's 12 bits), m 1 adds v every tick. FILTER: m 0 sets the cutoff to v (0..127), m 1 adds v every tick; r the
+// STELLATE 84's 12 bits), m 1 adds v every tick. FILTER: m 0 sets the cutoff to v (0..127), m 1 adds v every tick; r the
 // resonance (-1 keeps it).
 enum DrvTableKind { DT_ARP, DT_WAVE, DT_PULSE, DT_FILTER, numDrvTables };
 enum DrvCmd { DC_ROW, DC_LOOP, DC_END };

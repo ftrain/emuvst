@@ -43,7 +43,7 @@ function build(M) {
     scatter: num(0, 100, 40), spread: num(0, 100, 20), blend: num(0, 100, 50), stage: num(0, 100, 40), inhale: num(0, 100, 0), whistle: num(0, 100, 0),
     wharm: num(2, 16, 8), shape: num(0, 100, 50), vsq: num(0, 100, 0),
     mangles: arr(S.mangle, 0, 2), // (a MANGLE operator's chain)
-    sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, SID ring from operator 1..4 (A..D), 0 none
+    sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, STELLATE 84 ring from operator 1..4 (A..D), 0 none
     // section 31: SUB (an octave under), a noise's DENSITY, PITCH MOD (how far the voice's pitch routes move it), ADDITIVE's partials
     sub: num(0, 100, 0), dens: num(0, 100, 50), pmod: num(0, 200, 100), partials: arr(num(0, 100, 0), 0, 16),
     // SAMPLE (section 31): COARSE semitones; ROOT the key it plays at its own pitch (-1 the sample's own); a chop it carries (frames; slice -2: BY KEY)

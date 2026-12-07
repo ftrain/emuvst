@@ -27,6 +27,10 @@ a certificate, a public name); the work around them goes ahead.
    becomes the **STELLATE 84**, the fictional machine before this one. The waves keep their sound; the story is ours.
    The C64 plugin (EmuVST: src/Machine.cpp, chips.c, reSID) is untouched here; step 6 moves it out.
 
+Done (2026-12-07): the search filters (name, place, family or mode; N OF M); the logotype cycles (and glints); the
+SID is the STELLATE 84 everywhere but Paul's own quotes (presets S84 DRUMS, S84 KICK ..., category S84; the sound the same,
+the goldens unchanged). HUBBARD LEAD keeps its name for now: a real composer's, Paul's call.
+
 ## 2b. What a 1988 studio would ask for (Paul, 2026-12-07)
 
 From an imagined session with a head engineer: the box has to fit a real studio. In this order, smallest first:

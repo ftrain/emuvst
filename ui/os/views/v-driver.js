@@ -1,4 +1,4 @@
-// STELLATE 88 page: DRIVER (spec sections 24 and 38). The OS's music driver, the way a C64 player ran its instruments:
+// STELLATE 88 page: DRIVER (spec sections 24 and 38). The OS's music driver, the way a STELLATE 84 player ran its instruments:
 // four tick tables side by side (ARP, WAVE, PULSE, FILTER), each drawn as what it does over the ticks (the ARP a
 // staircase of notes, the WAVE a strip of the waves it sets, the PULSE the pulse narrowing and widening, the FILTER
 // the cutoff's curve; a LOOP an arrow back, an END a bar) over its rows, tracker style, which stay the precise editor.
@@ -15,7 +15,7 @@ V.add({ key: 'driver', name: 'DRIVER', icon: 'driver', parent: 'sound', tip: 'Th
 
 // ======================================================================= the driver's shape (the song's patch.drv)
 const TABS = ['arp', 'wave', 'pulse', 'filter'], TNAME = ['ARP', 'WAVE', 'PULSE', 'FILTER'];
-const TTIP = ['Notes over the played one, a row a tick: fast arps fake chords', 'The wave each tick: a noise hit, then a tone, the SID drum',
+const TTIP = ['Notes over the played one, a row a tick: fast arps fake chords', 'The wave each tick: a noise hit, then a tone, the STELLATE 84 drum',
   'The pulse width each tick: set it, or sweep it up and down', 'The cutoff each tick: set it or sweep it, and the resonance'];
 const TCOL = ['plus', 'opOSC', 'link', 'warn']; // each table's colour in its picture
 const RATES = ['50 HZ', '60 HZ', '2X', '4X', 'SYNC'];
@@ -37,8 +37,8 @@ D.DRV_PRESETS = [
   { name: 'CHORD ARP', tip: 'A major chord on one voice: 0 4 7 round at 50 Hz', drv: { arp: arpOf(0, 4, 7) } },
   { name: 'MINOR ARP', tip: 'A minor chord on one voice: 0 3 7 round at 50 Hz', drv: { arp: arpOf(0, 3, 7) } },
   { name: 'OCTAVE BOUNCE', tip: 'Up an octave and down again, two ticks each', drv: { arp: { ops: 1, rows: [row(2, 0), row(2, 12), row(2, 24), row(2, 12), loop(0)] } } },
-  { name: 'SID DRUM', tip: 'A noise hit high up, then a tone that falls', drv: { wave: { ops: 1, rows: [row(2, 6), row(1, 3), row(1, 1)] }, arp: { ops: 1, rows: [row(2, 100, { m: 1 }), row(1, 0), row(1, -3), row(1, -6), row(1, -9), row(1, -12)] } } },
-  { name: 'SID KICK', tip: 'A pulse that drops two octaves in a few ticks', drv: { wave: { ops: 1, rows: [row(1, 3), row(1, 1)] }, arp: { ops: 1, rows: [row(1, 12), row(1, 0), row(1, -8), row(1, -16), row(1, -24)] } } },
+  { name: 'S84 DRUM', tip: 'A noise hit high up, then a tone that falls', drv: { wave: { ops: 1, rows: [row(2, 6), row(1, 3), row(1, 1)] }, arp: { ops: 1, rows: [row(2, 100, { m: 1 }), row(1, 0), row(1, -3), row(1, -6), row(1, -9), row(1, -12)] } } },
+  { name: 'S84 KICK', tip: 'A pulse that drops two octaves in a few ticks', drv: { wave: { ops: 1, rows: [row(1, 3), row(1, 1)] }, arp: { ops: 1, rows: [row(1, 12), row(1, 0), row(1, -8), row(1, -16), row(1, -24)] } } },
   { name: 'PWM SWEEP', tip: 'A pulse whose width goes up and down, round and round', drv: { wave: { ops: 1, rows: [row(1, 3), end()] }, pulse: { ops: 1, rows: [row(1, 512), row(48, 32, { m: 1 }), row(48, -32, { m: 1 }), loop(1)] } } },
   { name: 'FILTER PLUCK', tip: 'The cutoff opens wide, then shuts in a few ticks', drv: { filter: { ops: 1, rows: [row(1, 112, { r: 50 }), row(14, -6, { m: 1 }), end()] } } },
   { name: 'FILTER SWEEP', tip: 'The cutoff opens from low, then closes slowly', drv: { filter: { ops: 1, rows: [row(1, 24, { r: 70 }), row(30, 3, { m: 1 }), row(60, -1, { m: 1 }), end()] } } },
@@ -137,7 +137,7 @@ C.defs('driver', [
     tip: (c, a) => a.d < 0 ? 'Up the table' : 'Down the table', gen: (c, r) => ({ tab: rnd(r, 4), d: r() < 0.5 ? -1 : 1 }), needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(),
     run: (c, a) => { U.drv.scroll[a.tab] = Math.max(0, (U.drv.scroll[a.tab] | 0) + a.d * 4); } },
   { id: 'op.trick', label: 'A CHIP TRICK', noIcon: 'a choice', when: (c, a) => !!(patchOf(c).ops || [])[a.k] && (a.key === 'sync' || a.key === 'ring'),
-    tip: (c, a) => a.key === 'sync' ? 'Hard sync: it restarts when that operator comes round' : 'Ring: its sign flips with that operator, the SID way',
+    tip: (c, a) => a.key === 'sync' ? 'Hard sync: it restarts when that operator comes round' : 'Ring: its sign flips with that operator, the STELLATE 84 way',
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: 0, max: 4, def: 0 }, gen: (c, r) => ({ k: rnd(r, 4), key: r() < 0.5 ? 'sync' : 'ring', value: rnd(r, 5) }) },
   // AUDITION: a note held with the tables running (down plays it, up lets it go into its release); not an edit
   { id: 'sound.audition', label: 'AUDITION', short: 'AUDITION', icon: 'speaker', tip: 'Hold to hear a note as it plays now. Let go to hear its release',
@@ -330,7 +330,7 @@ function draw(r) {
 function empty(c, pt) {
   const w = 460, x = c.x + (c.w - w) / 2, y = c.y + 60;
   const p = K.panel(x, y, w, 170, 'NO DRIVER YET', { col: 'g3', icon: 'driver' });
-  const lines = ['The driver plays this sound a tick at a time, as a C64 player did.', 'Fast arps fake chords on one voice. A wave table makes drums.',
+  const lines = ['The driver plays this sound a tick at a time, as a STELLATE 84 player did.', 'Fast arps fake chords on one voice. A wave table makes drums.',
     'Pulse and filter tables sweep. Vibrato waits, notes slide and always attack.'];
   lines.forEach((s, i) => K.elide('drv.none' + i, p.x, p.y + 10 + i * 16, p.w, s, 'ink'));
   K.button('drv.add', p.x, p.y + 70, 200, 24, { cmd: 'drv.add' });
@@ -427,7 +427,7 @@ function settings(c0, drv, x, y, w, h) {
   K.label('drv.s.note', g(0, 3).x, g(0, 3).y + 9, p.w, 'A TICK IS ' + tickMs(drv) + ' MS NOW. RESTART AND CHORD COUNT IN TICKS.', 'g4', 'small');
 }
 const tickMs = d => { const hz = d.rate === 4 ? (M.song.bpm || 120) / 15 * (d.sync || 6) : [50, 60, 100, 200][d.rate | 0]; return (1000 / (hz * (d.speed || 100) / 100)).toFixed(1); };
-// hard sync and SID ring, from another operator
+// hard sync and STELLATE 84 ring, from another operator
 function tricks(c0, pt, x, y, w, h) {
   const p = K.panel(x, y, w, h, 'CHIP TRICKS', { col: 'g3', icon: 'link' });
   const opts = ['OFF'].concat(OPN);

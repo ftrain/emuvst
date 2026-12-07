@@ -1,8 +1,8 @@
-// FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md section 24), a C64 tune in A minor at 125 BPM (where
-// six ticks a sixteenth is the PAL 50 Hz). Six tracks: the SID DRUMS kit (each pad a driver program: noise into a
+// FIFTY HERTZ: the music driver's demo song (docs/STELLATE88.md section 24), a STELLATE 84 tune in A minor at 125 BPM (where
+// six ticks a sixteenth is the PAL 50 Hz). Six tracks: the S84 DRUMS kit (each pad a driver program: noise into a
 // falling tone, a digi clap), the SWEEP BASS (a FILTER table program, hard restart), chords struck as triads and folded
 // onto one voice that arpeggiates them at the tick rate, the HUBBARD LEAD (PWM, delayed vibrato, slides), RING BELLS
-// through the ARP mangle (the tempo arpeggiator on held chords, each note running its own tick tables), and the SID SYNC
+// through the ARP mangle (the tempo arpeggiator on held chords, each note running its own tick tables), and the STELLATE 84 SYNC
 // LEAD in the break. The rest of the machine as a song uses it: SUBs vary the hats and the lead's last bar, inserts
 // (GLUE on the drums, BASS CONTROL, an AUTOPAN on the chords), the three sends, LEVEL and EQ lanes (the intro's and
 // the outro's fades, the chords' highs opening, the bass's lows thinning in the break) and parameter lanes (the bass's
@@ -29,7 +29,7 @@ module.exports = () => {
 
   // ---- the drums (pads: KICK SNARE DIGI-CLAP HAT OPEN-HAT TOM BLIP BELL)
   const hats = (from, to, step, v) => { const o = []; for (let s = from; s < to; s += step) o.push(N(s, 3, 1, v + (s % 4 ? 0 : 16))); return o; };
-  const DR = track(0, 'DRUMS', 'RED', 3, { kit: kitOf('SID DRUMS'), sends: [14, 0, 0], inserts: [ins('GLUE')] });
+  const DR = track(0, 'DRUMS', 'RED', 3, { kit: kitOf('S84 DRUMS'), sends: [14, 0, 0], inserts: [ins('GLUE')] });
   DR.patterns.push(pat('INTRO', 16, [N(0, 0, 1, 110), N(8, 0, 1, 100), ...hats(0, 16, 2, 70)], { lanes: [lane('LEVEL', ramp(16, 60, 100), 'ONCE')] }));
   const beat = () => [N(0, 0, 1, 118), N(8, 0, 1, 108), N(10, 0, 1, 92), N(4, 1, 1, 110), N(12, 1, 1, 112), ...hats(0, 16, 2, 72), N(14, 4, 1, 80)];
   // the hats of the second half bar vary: as written three times, then sixteenths, then the open hat on the offbeats
@@ -50,8 +50,8 @@ module.exports = () => {
   BA.patterns.push(pat('ROOTS THIN', 64, roots(), { lanes: [lane('EQ LOW', ramp(64, 64, 30)), lane('CUTOFF', ramp(64, 40, 60))] }));
 
   // ---- the chords: triads struck twice a bar, folded onto one voice (the driver's CHORD: a tone a tick)
-  const chordP = patchOf('SID CHORD MAJOR');
-  chordP.name = 'SID CHORD FOLD'; chordP.drv.arp.rows = []; chordP.drv.chord = 1; // (the chord's own tones, not a fixed shape)
+  const chordP = patchOf('S84 CHORD MAJOR');
+  chordP.name = 'S84 CHORD FOLD'; chordP.drv.arp.rows = []; chordP.drv.chord = 1; // (the chord's own tones, not a fixed shape)
   const CH = track(2, 'CHORDS', 'YELLOW', 0, { patch: chordP, sends: [20, 18, 30], inserts: [ins('AUTOPAN 1/8')] });
   const TRIADS = [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]];
   const chords = () => TRIADS.flatMap((t, b) => [0, 8].flatMap(k => t.map(n => N(b * 16 + k, n, 6, k ? 84 : 100))));
@@ -78,7 +78,7 @@ module.exports = () => {
   BE.patterns.push(pat('ARP', 64, TRIADS.flatMap((t, b) => t.map(n => N(b * 16, n + 12, 16, 84))), { mangles: [{ type: 'ARP', on: 1, p: { mode: 0, rate: 1, oct: 2, gate: 55, latch: 0 } }] }));
 
   // ---- the sync lead: long notes swept by its sync, in the break and the last A
-  const SY = track(5, 'SYNC', 'PURPLE', 1, { patch: patchOf('SID SYNC LEAD'), sends: [20, 26, 12], pan: -20, role: 'KEYS' }); // (a counter-line under the lead, not a second lead)
+  const SY = track(5, 'SYNC', 'PURPLE', 1, { patch: patchOf('S84 SYNC LEAD'), sends: [20, 26, 12], pan: -20, role: 'KEYS' }); // (a counter-line under the lead, not a second lead)
   SY.patterns.push(pat('LINE', 64, [N(0, 69, 14, 100), N(16, 65, 14, 96), N(32, 67, 8, 100), N(40, 72, 6, 96, { g: 1 }), N(48, 71, 16, 104)]));
 
   const T = [DR, BA, CH, LE, BE, SY];

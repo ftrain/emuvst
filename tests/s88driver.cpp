@@ -1,7 +1,7 @@
-// The music driver (docs/STELLATE88.md section 24): a patch's tick tables, the way a C64 player ran its instruments.
+// The music driver (docs/STELLATE88.md section 24): a patch's tick tables, the way a STELLATE 84 player ran its instruments.
 // Checks: the ticks land on their samples at every rate (50 Hz, 60 Hz, 2X, 4X, synced to the tempo) and at another
 // speed; an ARP table plays 0 4 7 round and round at the tick rate, LOOP and END do what they say, a chord struck
-// together folds into one voice; the SID's AND-ed waves are the AND of the digital waves; hard sync and SID ring
+// together folds into one voice; the STELLATE 84's AND-ed waves are the AND of the digital waves; hard sync and STELLATE 84 ring
 // between operators; the test bit; a PULSE sweep and a FILTER program move the sound; hard restart lets the note before
 // go so the next attacks; vibrato waits for its delay; portamento is a straight line; a song of driven patches plays
 // the same samples on the SIMD engine and the scalar reference; and a patch without a driver is untouched.
@@ -187,7 +187,7 @@ int main() {
         for (int k = 0; k < 6; ++k) { const double fq = freqOf(z, size_t(k * 1920 + 300), size_t(k * 1920 + 1700)); cyc = cyc && std::fabs(fq / want[k % 3] - 1) < 0.01; }
         check(cyc && voices == 1, "a chord struck together folds into one voice that cycles through it (" + std::to_string(voices) + " voice)");
     }
-    // ---------------------------------------------------------------- the SID's AND-ed waves
+    // ---------------------------------------------------------------- the STELLATE 84's AND-ed waves
     {
         // a fixed 375 Hz (128 samples a cycle): one cycle of the track's output against the AND of the digital waves
         auto cycle = [&](int wave) {
@@ -237,18 +237,18 @@ int main() {
         // the same from the WAVE table's SYNC flag (from the operator before: A)
         const auto rowSync = two(osc(2, ",\"fixed\":1,\"hz\":1210"), "{\"wave\":{\"ops\":2,\"rows\":[{\"t\":1,\"v\":-1,\"f\":1}]}}");
         check(periodic(rowSync, 100) < 0.02, "a WAVE row's SYNC flag syncs the operator to the one before it");
-        // SID ring: B's triangle with its sign flipped by A's square: |ring| = |plain| sample for sample, the signs differ half the time
+        // STELLATE 84 ring: B's triangle with its sign flipped by A's square: |ring| = |plain| sample for sample, the signs differ half the time
         const auto rung = two(osc(1, ",\"fixed\":1,\"hz\":1500,\"ring\":1")), plain = two(osc(1, ",\"fixed\":1,\"hz\":1500"));
         double absd = 0, m = 0;
         int flips = 0, n = 0;
         // (the voices' DC blocker leaves a slow offset: compare the shapes about it, over a short stretch)
         for (size_t i = 12000; i < 12400; ++i) { absd = std::max(absd, std::fabs(std::fabs(double(rung[i])) - std::fabs(double(plain[i])))); m = std::max(m, std::fabs(double(plain[i]))); if (std::fabs(plain[i]) > 0.05 * m) { ++n; flips += (rung[i] > 0) != (plain[i] > 0); } }
-        check(absd < 0.05 * m && flips > n / 3 && flips < 2 * n / 3, "SID ring: the triangle's sign follows A's square (" + std::to_string(flips) + " of " + std::to_string(n) + " flipped)");
+        check(absd < 0.05 * m && flips > n / 3 && flips < 2 * n / 3, "STELLATE 84 ring: the triangle's sign follows A's square (" + std::to_string(flips) + " of " + std::to_string(n) + " flipped)");
         // the test bit: the operator is held at zero for the rows that set it
         const auto tested = two(osc(2, ",\"fixed\":1,\"hz\":1210"), "{\"rate\":0,\"wave\":{\"ops\":2,\"rows\":[{\"t\":10,\"v\":-1,\"f\":4},{\"t\":1,\"v\":-1}]}}");
         check(rms(tested, 2000, 9000) < 1e-3 && rms(tested, 12000, 20000) > 0.05, "the test bit holds the operator silent until the row lets it go");
     }
-    // ---------------------------------------------------------------- the WAVE table: the SID drum (noise, then pulse, then a falling triangle)
+    // ---------------------------------------------------------------- the WAVE table: the STELLATE 84 drum (noise, then pulse, then a falling triangle)
     {
         const std::string drv = "{\"rate\":0,\"wave\":{\"rows\":[{\"t\":2,\"v\":6},{\"t\":2,\"v\":3},{\"t\":1,\"v\":1}]},\"arp\":{\"rows\":[{\"t\":2,\"m\":1,\"v\":96},{\"t\":1,\"v\":0},{\"t\":1,\"v\":-3},{\"t\":1,\"v\":-6},{\"t\":1,\"v\":-9}]}}";
         Rig r(song(patch(osc(1), drv)));
@@ -259,7 +259,7 @@ int main() {
         double zc0 = 0;
         for (size_t i = 100; i < 1800; ++i) zc0 += (x[i - 1] < 0) != (x[i] < 0);
         const double fEnd = freqOf(x, size_t(SR * 0.12), size_t(SR * 0.19));
-        check(zc0 > 100 && std::fabs(fEnd / (220 * std::pow(2.0, -9 / 12.0)) - 1) < 0.02, "the WAVE and ARP tables make the SID drum: noise, then the tone falling (" + std::to_string(int(zc0)) + " crossings, then " + std::to_string(fEnd) + " Hz)");
+        check(zc0 > 100 && std::fabs(fEnd / (220 * std::pow(2.0, -9 / 12.0)) - 1) < 0.02, "the WAVE and ARP tables make the STELLATE 84 drum: noise, then the tone falling (" + std::to_string(int(zc0)) + " crossings, then " + std::to_string(fEnd) + " Hz)");
     }
     // ---------------------------------------------------------------- PULSE and FILTER programs move the sound; vibrato's delay; portamento
     {
@@ -359,7 +359,7 @@ int main() {
         }
         check(h[0] == h[1], "a patch whose drv is null plays as one without (the golden renders hold every other)");
     }
-    // ---------------------------------------------------------------- the SID DRUMS kit with a pad muted (section 23): the snare
+    // ---------------------------------------------------------------- the S84 DRUMS kit with a pad muted (section 23): the snare
     // (a driver program) is gone, the kick (another) plays sample for sample as without the mute
     {
         std::string ui = "ui";
@@ -369,7 +369,7 @@ int main() {
         bool ok = false;
         const Json kits = Json::parse(ks.str(), &ok);
         std::string kit;
-        for (const auto& k : kits.items()) if (k["name"].str("") == "SID DRUMS") kit = k["kit"].dump();
+        for (const auto& k : kits.items()) if (k["name"].str("") == "S84 DRUMS") kit = k["kit"].dump();
         auto drums = [&](int mute) {
             const std::string s = "{\"v\":3,\"name\":\"K\",\"bpm\":125,\"swing\":50,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"mix\":{\"arbiter\":0,\"limiter\":0},"
                 "\"tracks\":[{\"name\":\"D\",\"mode\":3,\"level\":100,\"padMute\":" + std::to_string(mute) + ",\"kit\":" + kit +
@@ -387,7 +387,7 @@ int main() {
         double same = 0;
         for (size_t i = 0; i < snare - 2000; ++i) same = std::max(same, double(std::fabs(all[i] - noSnare[i])));
         check(ok && !kit.empty() && same < 1e-6 && rms(all, snare, snare + 6000) > 0.01 && rms(noSnare, snare + 100, snare + 6000) < 0.1 * rms(all, snare + 100, snare + 6000),
-              "the SID DRUMS kit with its snare pad muted: the snare is gone, the kick plays as ever");
+              "the S84 DRUMS kit with its snare pad muted: the snare is gone, the kick plays as ever");
     }
     // ---------------------------------------------------------------- the demo: FIFTY HERTZ, whole, into s88_fifty_hertz.wav
     {

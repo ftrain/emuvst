@@ -890,7 +890,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (dOn) {
             if ((P.drv.tab[DT_WAVE].ops >> k) & 1) {
                 if (dv.wave >= 0) wv = o.type == OP_OSC ? oscWave(dv.wave) : o.type == OP_PD ? std::min(int(dv.wave), PD_COUNT - 1) : wv;
-                if ((dv.flags & DRV_SYNC) && b.syncSrc[k] < 0) b.syncSrc[k] = (k + 3) % 4; // (the SID's: from the operator before)
+                if ((dv.flags & DRV_SYNC) && b.syncSrc[k] < 0) b.syncSrc[k] = (k + 3) % 4; // (the STELLATE 84's: from the operator before)
                 if ((dv.flags & DRV_RING) && b.ringSrc[k] < 0) b.ringSrc[k] = (k + 3) % 4;
                 b.test[k] = (dv.flags & DRV_TEST) != 0;
                 if (dv.flags & DRV_MUTE) opLv[k] = 0;
@@ -1070,7 +1070,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
             if (o.type == OP_OFF || (opLv[k] == 0 && s.done)) { outv[k] = 0; continue; }
             const int wv = blk.wave[k];
             float rsign = 1;
-            if (tricks) { // (section 24) the test bit holds it at zero; hard sync restarts it; SID ring flips its sign
+            if (tricks) { // (section 24) the test bit holds it at zero; hard sync restarts it; STELLATE 84 ring flips its sign
                 if (blk.test[k]) {
                     for (int u = 0; u < 8; ++u) s.ph[u] = s.prev[u] = 0;
                     s.lfsr = 0x7FFFF;

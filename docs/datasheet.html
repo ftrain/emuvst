@@ -223,7 +223,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
     <div class="scroll"><table>
       <thead><tr><th>Operator</th><th>What it is</th><th>Its one main control</th></tr></thead>
       <tbody>
-        <tr><td>OSC</td><td>Sine, triangle, saw, pulse (band-limited), the SID's AND-ed waves, noise, metal</td><td>Wave</td></tr>
+        <tr><td>OSC</td><td>Sine, triangle, saw, pulse (band-limited), the STELLATE 84's AND-ed waves, noise, metal</td><td>Wave</td></tr>
         <tr><td>FM</td><td>A sine with self-feedback, as in the DX7; feedback run at twice the rate</td><td>Ratio</td></tr>
         <tr><td>TABLE</td><td>A wavetable set, a line of frames or a cube (section 4), with automorph</td><td>The set</td></tr>
         <tr><td>PD</td><td>Phase distortion, as in the CZ series; DCW held to two-sample edges</td><td>Shape</td></tr>
@@ -698,7 +698,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 <section class="band" id="driver">
   <div class="wrap">
     <h2><span>13</span>The music driver <span class="new">NEW</span></h2>
-    <p class="lead">DMAOS plays a patch the way a C64 player did: on a timer, a tick at a time, from short tables. Fast arps fake chords on one voice; a wave table turns a noise hit into a falling tone, the SID drum; pulse and filter tables sweep; vibrato waits; notes slide and always attack.</p>
+    <p class="lead">DMAOS plays a patch the way a STELLATE 84 player did: on a timer, a tick at a time, from short tables. Fast arps fake chords on one voice; a wave table turns a noise hit into a falling tone, the STELLATE 84 drum; pulse and filter tables sweep; vibrato waits; notes slide and always attack.</p>
     <div class="cols">
       <div>
         <div class="scroll"><table>
@@ -727,11 +727,11 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       </div>
     </div>
     <h3>The chip tricks</h3>
-    <p>Any operator can be hard synced to another, or ring modulated the SID way, its sign following the other's square. OSC has the SID's AND-ed waves: TRI&amp;SAW, PULSE&amp;SAW, PULSE&amp;TRI and PULSE&amp;TRI&amp;SAW. Driver speed, vibrato and portamento are modulation destinations, 176 in all.</p>
+    <p>Any operator can be hard synced to another, or ring modulated the STELLATE 84 way, its sign following the other's square. OSC has the STELLATE 84's AND-ed waves: TRI&amp;SAW, PULSE&amp;SAW, PULSE&amp;TRI and PULSE&amp;TRI&amp;SAW. Driver speed, vibrato and portamento are modulation destinations, 176 in all.</p>
 <pre>drv = { rate: 0, vib: { depth: 40, speed: 8, delay: 18 }, hr: 2,
   arp:   { rows: [{ t: 1, v: 0 }, { t: 1, v: 4 }, { t: 1, v: 7 }, { c: 1, v: 0 }] },
   pulse: { rows: [{ t: 1, v: 700 }, { t: 60, m: 1, v: 24 }, { t: 60, m: 1, v: -24 }, { c: 1, v: 1 }] } }</pre>
-    <p class="note">Factory: SID CHORD MAJOR, MINOR and SEVENTH, HUBBARD LEAD, SID SYNC LEAD, RING BELLS, SWEEP BASS, PULSE TRI ORGAN and the SID DRUMS kit. The demo FIFTY HERTZ plays them all.</p>
+    <p class="note">Factory: S84 CHORD MAJOR, MINOR and SEVENTH, HUBBARD LEAD, S84 SYNC LEAD, RING BELLS, SWEEP BASS, PULSE TRI ORGAN and the S84 DRUMS kit. The demo FIFTY HERTZ plays them all.</p>
   </div>
 </section>
 
