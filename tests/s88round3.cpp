@@ -403,7 +403,10 @@ int main() {
     // Paul: "In perform a lot of the sliders don't work like cutoff etc." Every demo song, every track that plays
     // in its first bar, soloed; each perform control set low then high by a JUMP ramp (as the PERFORM page does);
     // the two renders must differ: by more than 3% of the signal (LEVEL, CUTOFF, RES, DRIVE, ENV, DECAY, AGE, the
-    // sends), or in the balance (PAN)
+    // sends), or in the balance (PAN). PAN is judged against the track's own sound, not the mix's: at the track's out
+    // (the strip, where PAN acts) the balance must swing by half the track's level, and on the master it must swing
+    // above the mono bass (MIX MONO BASS folds a hard-panned kick to the middle under monoHz, as it is meant to; a
+    // kick-heavy kit then barely moves the master's balance by its whole energy, though its hats go left and right)
     if (!std::getenv("S88_SKIP_SWEEP")) {
         namespace fs = std::filesystem;
         const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav");
@@ -423,7 +426,7 @@ int main() {
             const Json song = parsed(readFile(f.string()));
             const int nt = std::min(int(song["tracks"].size()), numTracks);
             for (int t = 0; t < nt; ++t) {
-                double trackEnergy = 0;
+                double trackEnergy = 0, trackBal = 0, trackAbs = 0;
                 auto render = [&](const char* k, float v, std::vector<float>& L, std::vector<float>& R) {
                     Json j = song;
                     for (int u = 0; u < nt; ++u) { j.find("tracks")->at(size_t(u)).set("solo", u == t ? 1 : 0); j.find("tracks")->at(size_t(u)).set("mute", 0); }
@@ -443,17 +446,21 @@ int main() {
                     const double bpm = song["bpm"].num(120);
                     const int blocks = int(4 * 60 / bpm * SR / 512) + 1;
                     L.clear(); R.clear();
-                    trackEnergy = 0;
+                    trackEnergy = trackBal = trackAbs = 0;
                     for (int b = 0; b < blocks; ++b) {
                         rig.run(1);
                         L.insert(L.end(), rig.L.begin(), rig.L.end()); R.insert(R.end(), rig.R.begin(), rig.R.end());
-                        for (int i = 0; i < 512; ++i) trackEnergy += double(rig.tr[size_t(2 * t)][size_t(i)]) * rig.tr[size_t(2 * t)][size_t(i)];
+                        const float* tl = rig.tr[size_t(2 * t)].data();
+                        const float* trr = rig.tr[size_t(2 * t + 1)].data();
+                        for (int i = 0; i < 512; ++i) {
+                            trackEnergy += double(tl[i]) * tl[i];
+                            trackBal += std::fabs(tl[i]) - std::fabs(trr[i]);
+                            trackAbs += std::fabs(tl[i]) + std::fabs(trr[i]);
+                        }
                     }
                 };
                 std::vector<float> L0, R0;
                 render(nullptr, 0, L0, R0);
-                double e0 = 0;
-                for (size_t i = 0; i < L0.size(); ++i) e0 += double(L0[i]) * L0[i] + double(R0[i]) * R0[i];
                 if (trackEnergy / double(L0.size()) < 1e-6) continue; // the track plays nothing in its first bar
                 for (const auto& p : params) {
                     if (std::string(p.k).rfind("send", 0) == 0) { // a send needs an effect that returns
@@ -462,14 +469,39 @@ int main() {
                     }
                     std::vector<float> La, Ra, Lb, Rb;
                     render(p.k, p.lo, La, Ra);
+                    const double tBalA = trackBal, tAbsA = trackAbs;
                     render(p.k, p.hi, Lb, Rb);
-                    double d = 0, e = 0, bal = 0;
-                    for (size_t i = 0; i < La.size() && i < Lb.size(); ++i) {
-                        d += (double(La[i]) - Lb[i]) * (double(La[i]) - Lb[i]) + (double(Ra[i]) - Rb[i]) * (double(Ra[i]) - Rb[i]);
-                        e += double(Lb[i]) * Lb[i] + double(Rb[i]) * Rb[i] + double(La[i]) * La[i] + double(Ra[i]) * Ra[i];
-                        bal += (std::fabs(La[i]) - std::fabs(Ra[i])) - (std::fabs(Lb[i]) - std::fabs(Rb[i]));
+                    bool moved;
+                    if (std::string(p.k) == "pan") {
+                        // the track's out: hard left to hard right swings the balance by twice its level
+                        const double tSwing = std::fabs(tBalA - trackBal) / std::max(1e-20, 0.5 * (tAbsA + trackAbs));
+                        // the master, over 4x the mono bass's corner (a 4th-order high-pass): the balance against the level there
+                        Biquad hp[2];
+                        const double hz = 4 * std::clamp(song["mix"]["monoHz"].num(120), 40.0, 300.0);
+                        hp[0].highpass(hz, 0.5411961, SR); hp[1].highpass(hz, 1.3065630, SR);
+                        auto hpBal = [&](const std::vector<float>& L, const std::vector<float>& R, double& abs) {
+                            for (auto& b : hp) b.reset();
+                            double bal = 0;
+                            abs = 0;
+                            for (size_t i = 0; i < L.size(); ++i) {
+                                const float l = hp[1].run(hp[0].run(L[i], 0), 0), r = hp[1].run(hp[0].run(R[i], 1), 1);
+                                bal += std::fabs(l) - std::fabs(r);
+                                abs += std::fabs(l) + std::fabs(r);
+                            }
+                            return bal;
+                        };
+                        double mAbsA, mAbsB;
+                        const double mBalA = hpBal(La, Ra, mAbsA), mBalB = hpBal(Lb, Rb, mAbsB);
+                        const double mSwing = std::fabs(mBalA - mBalB) / std::max(1e-20, 0.5 * (mAbsA + mAbsB));
+                        moved = tSwing > 0.5 && mSwing > 0.1;
+                    } else {
+                        double d = 0, e = 0;
+                        for (size_t i = 0; i < La.size() && i < Lb.size(); ++i) {
+                            d += (double(La[i]) - Lb[i]) * (double(La[i]) - Lb[i]) + (double(Ra[i]) - Rb[i]) * (double(Ra[i]) - Rb[i]);
+                            e += double(Lb[i]) * Lb[i] + double(Rb[i]) * Rb[i] + double(La[i]) * La[i] + double(Ra[i]) * Ra[i];
+                        }
+                        moved = std::sqrt(d / std::max(1e-20, e)) > 0.03;
                     }
-                    const bool moved = std::string(p.k) == "pan" ? std::fabs(bal) > 1e-3 * double(La.size()) * std::sqrt(e0 / double(L0.size())) : std::sqrt(d / std::max(1e-20, e)) > 0.03;
                     auto& tl = tally[p.k];
                     tl.second++;
                     if (moved) tl.first++;
