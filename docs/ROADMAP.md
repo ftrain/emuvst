@@ -329,7 +329,9 @@ New requests go here, at the end, in the order they came; the roadmap above come
    - Also from the AUDIO track (14.5): a selected region becomes a cube, Z through it.
    - The cube lands in the EXPANDED card's memory with a preset that wires it (KEY, VEL, the envelope), and saves with
      the song.
-10. **The singer as a cube** (Paul, 2026-12-07). A sung tone under the singer's consonants:
+10. **The singer as a cube** (Paul, 2026-12-07). A sung tone under the singer's consonants. (The ROM's VOWEL CUBE,
+    4x2x2, is synthesised and no preset wires it to the singer; the singer's own source is a one-dimensional table of
+    glottal pulses. This is a recorded cube the singer drives.)
     - A VOICES cube for singing: X the register, Y the vowel (A, E, I, O, U), Z the effort (breathy to belted),
       analysed from free recordings of sung vowels (licences checked against GPLv3).
     - The singer drives it: its vowel to Y (the VOWEL route it already has), its pitch to X, its dynamics to Z,
