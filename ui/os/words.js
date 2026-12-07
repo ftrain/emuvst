@@ -155,7 +155,7 @@ W.openLyric = c0 => {
   if (!idxs.length) { K.say('No notes to put words on'); return; }
   const groups = W.onsets(c.pat, idxs), lang = W.lang(c.tr), t = c.t, p = c.p, key = c.t + ':' + c.p;
   const lo = G.mode === 'lores';
-  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: 4, tip: 'Type the words' },
+  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: lo ? 1 : 4, tip: 'Type the words' }, // (LO-RES: a line, its keyboard's box one key high)
     text: (selIdx.length ? groups.length + ' NOTES PICKED' : 'THE WHOLE PATTERN, ' + groups.length + ' NOTES') + '. A hyphen holds the vowel on, an underline breathes. Hyphens inside a word split it',
     extraH: lo ? 0 : 86, buttons: [{ label: 'CANCEL', act: () => {} }, { label: 'WRITE', col: 'select', act: () => go() }] };
   Object.defineProperty(d, 'title', { get: () => { const typed = K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value, syl = W.split(typed || '', lang); return 'LYRIC · ' + Math.min(syl.length, groups.length) + ' OF ' + groups.length + ' NOTES' + (syl.length > groups.length ? ' · ' + (syl.length - groups.length) + ' LEFT OVER' : ''); } });
@@ -253,7 +253,7 @@ W.rollWords = (c, g) => {
     if (L.top) prev = { x: lx - 1 + tw, y: ly };
     K.region(lx - 1, ly, tw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Click to type the word. Space or a hyphen goes on to the next note', down: () => C.exec('words.edit', { i: L.e }) });
     // its consonants' edge: drag it to start them earlier or later (a double click: as they come)
-    if (W.sings(c.tr)) {
+    if (W.sings(c.tr) && lx - 5 >= g.x0) { // (not at the grid's left edge: the keys are there)
       const n2 = q.notes[L.e], hv = K.isHover('wd.lead' + L.e) || K.isDrag('wd.lead' + L.e);
       if (hv || (n2 && n2.cl != null)) G.fill(lx - 4, ly + 1, 2, LH - 2, n2 && n2.cl != null ? 'white' : 'g9');
       K.region(lx - 5, ly, 4, LH, { id: 'wd.lead' + L.e, cursor: 'ew', cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
@@ -275,8 +275,8 @@ W.rollWords = (c, g) => {
 W.EDIT = 'wd.edit';
 let session = 0;
 W.editing = () => !!(K.edit && K.edit.id === W.EDIT && U.words.edit);
-const allChosen = ed => !!ed.value && (!!ed.all || (ed.anchor != null && Math.min(ed.anchor, ed.caret) === 0 && Math.max(ed.anchor, ed.caret) === ed.value.length));
-const chooseAll = ed => { if (window.S88Text && window.S88Text.selectAll) window.S88Text.selectAll(ed); else ed.all = true; };
+const allChosen = ed => !!ed.value && Math.min(ed.anchor, ed.caret) === 0 && Math.max(ed.anchor, ed.caret) === ed.value.length;
+const chooseAll = ed => window.S88Text.selectAll(ed);
 // the field on note i's word (i: the note to write to)
 W.startEdit = (i, sess) => {
   const c = C.ctx(), n = c.pat.notes[i]; if (!n || c.drum) return false;

@@ -2096,17 +2096,31 @@ syllables in turn, or a lyric with no notes to go on, or *ah*.
 
 **Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
 - *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
-  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
-  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
-  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
-  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
-  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
-  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
-  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
-  song says otherwise.
+  ABOUT), embedded, keeping of each pronunciation only where the letter-to-sound rules below get it wrong (Paul: *"Can
+  you compress the CMU dictionary further for only words that don't align with the basic rules"*). `tools/make_cmudict.js`
+  packs tools/cmudict/cmudict.dict (the source, kept) into `src/stellate88/CmuDictData.inc`, with what the rules say
+  for every word (`build/s88cmurules`): the words sorted and front-coded in blocks of 64 (each entry's shared-prefix
+  length and its letters, coded in the context of the letter before), then the pronunciation as **edits to the rules'**
+  (KEEP the rules' next phoneme, DROP it, CHANGE it, ADD one, END: the rest as the rules have it), coded in the context
+  of the rules' phoneme they stand at and the edit before; all in canonical Huffman codes. A word the rules get right
+  costs one END; every word keeps its place, so it is still the dictionary's word (not *unknown*), and its other
+  pronunciations stay. The rules get 37,177 of the 135,166 pronunciations exactly right (27.5%; 34,875 of the 126,052
+  words, with no others), 27,267 before the rules learned three things from it (below). **419,726 bytes**, 11.6% of
+  the 3.6 MB text (770,708 when every pronunciation was kept whole): letters 182 KB, prefixes 49 KB, edits 162 KB,
+  their tables 8 KB, the block index 8 KB. The WebAssembly engine is 1.71 MB, 894 KB gzipped (2.06 MB and 1.23 MB with
+  the whole dictionary; 432 KB gzipped without one). A lookup is a binary search on the blocks' first words and a walk
+  through one block, the rules run on each word walked (the edits' contexts are their phonemes; the rules index by
+  first letter, so a word takes a few microseconds): integer work, the same answer in every host. A word with several
+  pronunciations sings the first ("read" is R EH1 D) unless the song says otherwise. `s88words` reads every word of
+  tools/cmudict/cmudict.dict back and compares it with the file, so a change to the rules without packing again fails.
+  (That test found the old lookup losing the first pronunciations of the 139 words that run across a block's start,
+  "getting", "credit", "seventy" among them: now they sing the dictionary's first. No song sings one.)
 - *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
   rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
   -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Then what the dictionary does that the 1976 rules did not, each worth thousands of its words: an unstressed AE, AA
+  or EH is a schwa ("about"), a doubled consonant is one ("batty"), and a last S after a vowel is Z ("ideas"; not
+  after s or u: "gas", "bus").
   Such a word is marked *unknown* on the screen.
 - *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
   h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words

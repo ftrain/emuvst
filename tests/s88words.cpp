@@ -8,6 +8,7 @@
 #include "../src/stellate88/Words.h"
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstring>
 #include <cstdio>
 #include <string>
@@ -97,7 +98,44 @@ int main() {
     // ================================================================== the dictionary
     std::printf("the CMU dictionary: %d pronunciations in %zu bytes\n", cmuEntries(), cmuBytes());
     check(cmuEntries() > 130000, "the whole dictionary is embedded (over 130,000 pronunciations)");
-    check(cmuBytes() < 900000, "it packs into under 900 KB");
+    check(cmuBytes() < 450000, "it packs into under 450 KB (only where the rules get a word wrong)");
+    // every word of the dictionary (tools/cmudict/cmudict.dict, the file packed) reads back exactly: every pronunciation,
+    // in its order. The pronunciations are kept as edits to what the letter-to-sound rules say, so a change to the rules
+    // without packing again fails here (tools/make_cmudict.js says how to pack)
+    {
+        std::FILE* f = std::fopen(S88_CMUDICT_SOURCE, "r");
+        check(f != nullptr, std::string("the dictionary's source is there: ") + S88_CMUDICT_SOURCE);
+        if (f != nullptr) {
+            std::vector<std::pair<std::string, std::vector<std::string>>> src; // a word, its pronunciations in order
+            char buf[512];
+            while (std::fgets(buf, sizeof buf, f) != nullptr) {
+                std::string line(buf);
+                const size_t hash = line.find('#');
+                if (hash != std::string::npos) line.resize(hash);
+                while (!line.empty() && std::isspace((unsigned char)line.back())) line.pop_back();
+                const size_t sp = line.find(' ');
+                if (sp == std::string::npos) continue;
+                std::string w = line.substr(0, sp), ph = line.substr(sp + 1);
+                const size_t par = w.find('(');
+                if (par != std::string::npos) w.resize(par);
+                if (src.empty() || src.back().first != w) src.push_back({ w, {} });
+                src.back().second.push_back(ph);
+            }
+            std::fclose(f);
+            size_t words = 0, prons = 0, wrong = 0, rulesRight = 0;
+            std::string firstWrong;
+            for (const auto& [w, want] : src) {
+                const auto got = cmuLookup(w);
+                std::vector<std::string> g;
+                for (const auto& v : got) g.push_back(join(v));
+                ++words; prons += want.size();
+                if (g != want) { if (++wrong <= 5) std::printf("  ? %s: %s / %s\n", w.c_str(), join(g, ", ").c_str(), join(want, ", ").c_str()); if (wrong == 1) firstWrong = w + " (" + (g.empty() ? "none" : g[0]) + " for " + want[0] + ")"; }
+                if (join(nrlCmu(w)) == want[0] && want.size() == 1) ++rulesRight;
+            }
+            std::printf("  %zu words, %zu pronunciations read back; the rules alone get %zu words right (%.1f%%)\n", words, prons, rulesRight, 100.0 * double(rulesRight) / double(words));
+            check(wrong == 0 && int(prons) == cmuEntries(), "every word of the dictionary reads back exactly as the file has it" + (wrong ? ": not " + firstWrong : std::string()));
+        }
+    }
     expect(phones("hello"), "HH AH0 L OW1", "hello, the dictionary's first");
     expect(phones("singing"), "S IH1 NG IH0 NG", "singing");
     expect(phones("don't"), "D OW1 N T", "don't (an apostrophe)");

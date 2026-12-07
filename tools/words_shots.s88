@@ -14,11 +14,11 @@ shot words-notes.png
 js S88C.exec('words.pick', { i: S88V.W.onsets(S88V.pattern())[14][0] })
 wait 400
 shot words-picked.png
-js S88C.exec('words.pick', { i: -1 }); S88C.exec('words.edit', { i: S88V.W.onsets(S88V.pattern())[4][0] }); S88K.edit.all = false; S88K.edit.value = 'th'; S88K.edit.caret = 2
+js S88C.exec('words.pick', { i: -1 }); S88C.exec('words.edit', { i: S88V.W.onsets(S88V.pattern())[4][0] }); S88K.edit.value = 'th'; S88K.edit.caret = S88K.edit.anchor = 2
 wait 300
 shot words-typing.png
 key esc
-js S88C.exec('sel.set', { idxs: S88V.W.onsets(S88V.pattern()).slice(0, 9).flat() }); S88C.exec('words.open'); S88K.edit.value = 'glo-ry be to the light of the frumious day'; S88K.edit.caret = S88K.edit.value.length
+js S88C.exec('sel.set', { idxs: S88V.W.onsets(S88V.pattern()).slice(0, 9).flat() }); S88C.exec('words.open'); S88K.edit.value = 'glo-ry be to the light of the frumious day'; S88K.edit.caret = S88K.edit.anchor = S88K.edit.value.length
 wait 400
 shot words-lyric.png
 key esc

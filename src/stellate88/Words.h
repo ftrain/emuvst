@@ -64,6 +64,7 @@ std::vector<std::vector<std::string>> cmuLookup(const std::string& word); // eve
 int cmuEntries();
 size_t cmuBytes();
 std::vector<Ph> nrlRules(const std::string& word); // the NRL letter-to-sound rules, with the stress guessed
+std::vector<std::string> nrlCmu(const std::string& word); // the same, spelled as the dictionary spells it (AX: AH0)
 std::vector<Ph> parseArpabet(const std::string& s, bool* ok = nullptr); // "HH AH0 L OW1" (or with /slashes/)
 std::string arpabet(const std::vector<Ph>& ph); // "HH AH0 L OW1"
 // the syllables of a pronunciation: [begin, end) ranges into ph, by the maximal onset
