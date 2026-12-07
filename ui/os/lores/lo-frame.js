@@ -1,7 +1,8 @@
 // STELLATE 88 system software: LO-RES (spec 13.6, 13.7). The VDP-88's second video mode, the TV mode a 1988 home
-// machine would have: 320 x 200, 16:10, Silkscreen 8 px. On an iPhone in landscape it is a whole-number scale (x5 is
-// 1600 x 1000 device pixels, a logical pixel about 1.7 pt, so 26 px is a 44 pt finger); on a desktop, a playful TV
-// mode and the layout for a small window. The same command registry and the same toolkit as HI-RES; only the
+// machine would have: 200 logical pixels high and 320 wide (16:10), or wider for a wider screen (LO.W: 360, 400, 433 for
+// a phone's 19.5:9), drawn at two dots a logical pixel (G.D) so its type, icons and lines are finer than its grid. On
+// an iPhone in landscape a logical pixel is 5 device pixels (433 x 200 is 2165 x 1000, a logical pixel about 1.7 pt,
+// so 26 px is a 44 pt finger); on a desktop, a playful TV mode and the layout for a small window. The same command registry and the same toolkit as HI-RES; only the
 // arrangement changes: one thing at a time (one track, one strip, one operator), a tab bar of icons at the bottom, the
 // transport always at the top, every target at least 26 logical px on its short side, nothing that only a hover tells.
 // This file: the frame, its commands, the pages' registry and how they are reached (LO.add: each LO-RES page names the
@@ -12,8 +13,28 @@
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, X = window.S88Transport, E = window.S88Edits;
 const clamp = K.clamp;
 const LO = V.lo;
-const W = 320, H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
+const H = 200, TOP = 29, TABY = 172; // the transport 0..28, the page 29..171, the tabs 172..199
+let W = 320; // the grid's width, LO.W: every page lays out against it (LO.R.w), never against 320
 LO.R = { x: 0, y: TOP, w: W, h: TABY - TOP }; // the page's rect
+Object.defineProperty(LO, 'W', { get: () => W, configurable: true });
+// The width: the widest of these that the screen's shape holds, so a phone in landscape gets 433 and a 16:10 window
+// 320. A few widths, not any: each one is drawn and linted by the tests (every page, view and sheet), and a
+// screenshot or a layout bug names one; a width between two is the narrower one, with a little more margin.
+LO.WIDTHS = [320, 360, 400, 433];
+LO.fitWidth = aspect => LO.WIDTHS.filter(w => w <= aspect * H + 0.5).pop() || LO.WIDTHS[0];
+// LO.grid: {w, d} chosen by the host (the native app's --lores W D) or the page (?lw=433&dots=1); else the width the
+// window's shape holds, at two dots a logical pixel
+LO.grid = null;
+LO.gridQuery = search => { const w = /[?&]lw=(\d+)/.exec(search || ''), d = /[?&]dots=([12])/.exec(search || ''); return w || d ? { w: w ? +w[1] : 0, d: d ? +d[1] : 0 } : null; };
+const gridNow = () => {
+  const q = LO.grid || (typeof location !== 'undefined' ? LO.gridQuery(location.search) : null) || {};
+  let w = q.w | 0;
+  if (!w) { // (the page's box: the window less its margins, as index.html's CSS has it; the plugin's and the native app's are the window)
+    const iw = typeof innerWidth === 'number' ? innerWidth : 1024, ih = typeof innerHeight === 'number' ? innerHeight : 640, bare = M.plugin || (typeof window !== 'undefined' && window.S88Blitter);
+    w = window.S88Blitter ? LO.WIDTHS[0] : LO.fitWidth(bare ? iw / ih : (iw - 60) / Math.max(1, ih - 40));
+  }
+  return { w: Math.max(LO.WIDTHS[0], Math.min(LO.WIDTHS[LO.WIDTHS.length - 1], w)), d: q.d === 1 ? 1 : 2 };
+};
 LO.TOP = TOP; LO.TABY = TABY;
 const lo = () => U.lo;
 
@@ -298,6 +319,7 @@ let booted = false;
 LO.frame = () => {
   if (!booted) { booted = true; if (LO.startMode()) U.lo.on = 1; }
   const on = !!U.lo.on;
+  if (on) { const gr = gridNow(), md = G.MODES.lores; if (md[0] !== gr.w || md[2] !== gr.d) G.setLores(gr.w, gr.d); W = G.MODES.lores[0]; LO.R.w = W; }
   G.setMode(on ? 'lores' : 'hires');
   if (!on) return false;
   G.begin();

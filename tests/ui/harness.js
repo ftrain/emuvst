@@ -28,7 +28,7 @@ function boot(opts = {}) {
     set(t, k, v) { if (k === 'font') curFont = v; t[k] = v; return true; },
   });
   function measureCss(s, css) {
-    const m = /(\d+)px\s+"([^"]+)"/.exec(css || ''); if (!m) return s.length * 7;
+    const m = /(\d+(?:\.\d+)?)px\s+"([^"]+)"/.exec(css || ''); if (!m) return s.length * 7;
     const px = +m[1], fam = m[2];
     const f = fam === 'Departure Mono' ? fonts.dep : fam === 'Silkscreen' ? fonts.silk : fonts.pix;
     return f.width(s, px);

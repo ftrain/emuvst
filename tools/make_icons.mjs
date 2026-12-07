@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Pen } from './icons/pen.mjs';
+import { Pen, ScaledPen } from './icons/pen.mjs';
 import { ROOT, loadG, usage, FAMILIES, familyOf } from './icons/lib.mjs';
 
 const SRC = path.join(ROOT, 'tools/icons/src'), OUT = path.join(ROOT, 'ui/os/icons.js');
@@ -36,6 +36,19 @@ export async function build() {
     if (fx) { const c = rows.map(s => [...s]); for (const [x, y, ch] of fx) c[y][x] = ch; return c.map(s => s.join('')); }
     return rows;
   };
+  // the same drawing at twice the pixels, for a screen of two dots a pixel (LO-RES, spec 13.6): every drawn size that
+  // has no size of twice it; a bitmap given as rows stays as it is (the screen doubles it)
+  const render2 = (name, n, seen = new Set()) => {
+    const d = icons[name], f = d[n];
+    if (typeof f === 'string') { const [nm, sz] = f.split('@'); if (seen.has(f)) throw new Error('alias loop ' + f); seen.add(f); return render2(nm, sz ? +sz : n, seen); }
+    if (typeof f !== 'function') return null;
+    const S = ScaledPen(n, 2), r = f(S, n);
+    if (Array.isArray(r)) return null;
+    const c = S.rows().map(s => [...s]), fx = d.fix && d.fix[n];
+    if (fx) for (const [x, y, ch] of fx) for (let j = 0; j < 2; ++j) for (let i = 0; i < 2; ++i) c[y * 2 + j][x * 2 + i] = ch;
+    return c.map(s => s.join(''));
+  };
+  const out2 = {};
   for (const [name, d] of Object.entries(icons)) {
     const sizes = Object.keys(d).filter(k => /^\d+$/.test(k)).map(Number);
     if (!sizes.length) errs.push(name + ': no sizes');
@@ -46,6 +59,9 @@ export async function build() {
       out[name][n] = rows;
     }
     is[name] = d.is || '';
+    for (const n of sizes) { if (sizes.includes(n * 2)) continue; const rows = render2(name, n); if (!rows) continue;
+      if (rows.length !== 2 * n || rows.some(r => r.length !== 2 * n || !VALID.test(r))) errs.push(`${name}@${n}x2: not ${2 * n}x${2 * n} of valid characters`);
+      (out2[name] = out2[name] || {})[2 * n] = rows; }
   }
   const pout = {};
   for (const [name, d] of Object.entries(pointers)) {
@@ -64,17 +80,19 @@ export async function build() {
   for (const k of req.icons) if (!out[k]) errs.push('missing icon ' + k);
   for (const k of req.pointers) if (!pout[k]) errs.push('missing pointer ' + k);
   if (errs.length) throw new Error(errs.join('\n'));
-  return { icons: out, pointers: pout, is };
+  return { icons: out, icons2: out2, pointers: pout, is };
 }
 
 const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
-export function emit({ icons, pointers, is }) {
+export function emit({ icons, icons2, pointers, is }) {
   const L = [BEGIN, '// The bitmaps, made from tools/icons/src/*.mjs (vector shapes, rasterised at pixel centres, then pixel fixes).',
     '// Edit those and run node tools/make_icons.mjs; never edit these rows by hand.', 'const I = G.ICONS = {'];
   for (const [k, v] of Object.entries(icons)) {
     L.push(`  // ${is[k] || k}`);
     L.push(`  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : q(k)}: { ${Object.entries(v).map(([n, rows]) => `${n}: [${rows.map(q).join(', ')}]`).join(', ')} },`);
   }
+  L.push('};', '// the same drawings at twice the pixels (a screen of two dots a logical pixel: LO-RES, spec 13.6)', 'const I2 = G.ICONS2 = {');
+  for (const [k, v] of Object.entries(icons2 || {})) L.push(`  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : q(k)}: { ${Object.entries(v).map(([n, rows]) => `${n}: [${rows.map(q).join(', ')}]`).join(', ')} },`);
   L.push('};', 'const PT = G.POINTERS = {');
   for (const [k, v] of Object.entries(pointers)) { L.push(`  // ${is['pointer:' + k] || k}`); L.push(`  ${k}: { h: [${v.h.join(', ')}], p: [${v.p.map(q).join(', ')}] },`); }
   L.push('};', END);

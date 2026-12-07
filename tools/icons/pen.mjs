@@ -101,3 +101,36 @@ export const sin = p => Math.sin(p * 2 * Math.PI);
 export const tri = p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4);
 export const saw = p => 1 - 2 * p;
 export const pd = p => Math.sin(2 * Math.PI * (p < 0.18 ? p / 0.18 * 0.5 : 0.5 + (p - 0.18) / 0.82 * 0.5));
+
+// The same drawing at k times the pixels (a LO-RES screen of two dots a pixel, spec 13.6): a pen on an (n k) grid that
+// takes the source's coordinates on the n grid. Shapes are sampled at the finer pixel centres, so curves come out
+// smoother; lines and single pixels keep their weight (k x k); outline(), seam() and keyline() work per pixel at the
+// finer size, so the outline is one fine pixel: finer, not fatter (as the start-up screen's 32 px parts).
+export function ScaledPen(n, k) {
+  const P = Pen(n * k), r = v => v * k, blk = (x, y, ch) => { for (let j = 0; j < k; ++j) for (let i = 0; i < k; ++i) P.px(x * k + i, y * k + j, ch); };
+  const S = {
+    w: n, h: n, k, base: P,
+    get(x, y) { return P.get(Math.round(x) * k, Math.round(y) * k); },
+    px(x, y, ch) { blk(Math.round(x), Math.round(y), ch); return S; },
+    pxs(list, ch) { for (const p of list) blk(p[0], p[1], p[2] || ch); return S; },
+    region(test, ch) { P.region((u, v) => test(u / k, v / k), ch); return S; },
+    rect(x, y, rw, rh, ch) { P.rect(r(x), r(y), r(rw), r(rh), ch); return S; },
+    poly(pts, ch) { P.poly(pts.map(([x, y]) => [r(x), r(y)]), ch); return S; },
+    ell(cx, cy, rx, ry, ch) { P.ell(r(cx), r(cy), r(rx), r(ry), ch); return S; },
+    disc(cx, cy, rad, ch) { P.disc(r(cx), r(cy), r(rad), ch); return S; },
+    ring(cx, cy, rad, t, ch, a0, a1) { P.ring(r(cx), r(cy), r(rad), r(t), ch, a0, a1); return S; },
+    line(x0, y0, x1, y1, ch, t = 1) { P.line(Math.round(x0) * k, Math.round(y0) * k, Math.round(x1) * k, Math.round(y1) * k, ch, t * k); return S; },
+    bar(x0, y0, x1, y1, wd, ch) { P.bar(r(x0), r(y0), r(x1), r(y1), r(wd), ch); return S; },
+    bars(pts, wd, ch) { P.bars(pts.map(([x, y]) => [r(x), r(y)]), r(wd), ch); return S; },
+    curve(fn, x0, x1, yc, amp, ch, t = 1) { P.curve(fn, x0 * k, (x1 + 1) * k - 1, r(yc), r(amp), ch, t * k); return S; },
+    outline(ch, diag) { P.outline(ch, diag); return S; },
+    seam(ch, other) { P.seam(ch, other); return S; },
+    keyline(ch, diag) { P.keyline(ch, diag); return S; },
+    bits(x, y, rows) { rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== ' ') blk(x + i, y + j, ch); })); return S; },
+    mirror() { P.mirror(); return S; }, flipX() { P.flipX(); return S; }, flipY() { P.flipY(); return S; },
+    shift(dx, dy) { P.shift(dx * k, dy * k); return S; },
+    swap(a, b) { P.swap(a, b); return S; },
+    rows() { return P.rows(); },
+  };
+  return S;
+}

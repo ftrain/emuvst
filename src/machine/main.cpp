@@ -1,13 +1,15 @@
 // STELLATE 88.app: the machine (Stellate88.h) in an SDL3 window, or headless.
 //
-//   "STELLATE 88" [--lores] [floppy.png]             the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
-//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores] [--boot [full|short]]
+//   "STELLATE 88" [--lores [W [D]]] [floppy.png]     the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
+//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores [W [D]]] [--boot [full|short]]
 //
 // The window shows the framebuffer (HI-RES 1024 x 640, or LO-RES 320 x 200: DMAOS's view.lores switches the mode and
 // the framebuffer follows) at the largest whole-number scale that fits (nearest-neighbour, letterboxed, retina-correct:
 // scaled in the display's pixels, not its points); a change of mode keeps the window and rescales. Cmd+F (or
 // Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels of the mode. The menu bar
-// (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up).
+// (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up); W, its grid's
+// width in logical pixels (320, 360, 400 or 433; 320 if left out), D its dots a logical pixel (2, or 1 for the old
+// look): the framebuffer is W D x 200 D.
 //
 // The start-up screen (spec 13.8, ui/os/boot.js) shows in the window as the setting says; a headless run skips it
 // unless --boot (then the script starts at the machine's first frame, the start-up screen up, in machine time).
@@ -22,6 +24,7 @@
 #include "stb_image_write.h"
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -239,7 +242,9 @@ struct Runner {
     }
 };
 
-const char* kLoresOn = "S88C.exec('view.lores', { on: 1 })";
+std::string kLoresOn = "S88C.exec('view.lores', { on: 1 })";
+// --lores W D: LO-RES's grid (lo-frame.js LO.grid), then on
+std::string loresOn(int w, int d) { return "S88V.lo.grid = { w: " + std::to_string(w) + ", d: " + std::to_string(d) + " }; " + kLoresOn; }
 
 int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav, bool lores, bool boot) {
     Runner r { m };
@@ -488,6 +493,7 @@ struct App {
 
 int main(int argc, char** argv) {
     bool isHeadless = false, lores = false, boot = false;
+    int loW = 320, loD = 2;
     std::string bootMode;
     std::string script, shot, wav, ui;
     std::vector<std::string> files;
@@ -499,7 +505,9 @@ int main(int argc, char** argv) {
         else if (a == "--shot") shot = next();
         else if (a == "--wav") wav = next();
         else if (a == "--ui") ui = next();
-        else if (a == "--lores") lores = true;
+        else if (a == "--lores") { lores = true; // (then maybe its width and its density)
+            auto num = [&] { return i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0])) ? std::atoi(argv[++i]) : 0; };
+            if (const int w = num()) { loW = w; if (const int d = num()) loD = d; } }
         else if (a == "--boot") { boot = true; bootMode = (i + 1 < argc && (std::string(argv[i + 1]) == "full" || std::string(argv[i + 1]) == "short")) ? next() : "full"; }
         else if (a.rfind("-psn_", 0) == 0) {} // old Finder launches
         else if (a.size() > 4 && a[0] != '-') files.push_back(a);
@@ -508,6 +516,7 @@ int main(int argc, char** argv) {
     m.cpuA->verbose = std::getenv("S88_VERBOSE") != nullptr || !isHeadless;
     m.cpuA->bootMode = isHeadless ? (boot ? bootMode : "off") : bootMode; // (the window: the setting, unless --boot names one)
     if (!m.powerOn()) std::fprintf(stderr, "STELLATE 88: DMAOS did not boot cleanly (see above)\n");
+    kLoresOn = loresOn(loW, loD);
     if (isHeadless) return headless(m, script, shot, wav, lores, boot);
     App app { m };
     app.shot = shot;
