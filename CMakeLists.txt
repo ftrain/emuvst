@@ -276,6 +276,14 @@ add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 add_executable(s88smartcal tools/smartmix_cal.cpp)
 target_link_libraries(s88smartcal PRIVATE s88_engine)
 
+# Casting, heard (docs/STELLATE88.md 24): a band song's mix to WAV, its singer's pitch and roughness (build/s88cast);
+# the test builds DEATH METAL and GRAND OPERA and holds the growl low and rough, the soprano high and clean
+add_executable(s88cast tools/cast_render.cpp)
+target_link_libraries(s88cast PRIVATE s88_engine)
+if(NODE_EXECUTABLE)
+  add_test(NAME s88cast COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/cast_render_check.js $<TARGET_FILE:s88cast> ${CMAKE_BINARY_DIR}/cast)
+endif()
+
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)
 target_link_libraries(s88pitch PRIVATE s88_engine)

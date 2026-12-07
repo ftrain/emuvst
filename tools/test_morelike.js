@@ -118,6 +118,20 @@ for (const [from, to, way] of journeys) {
   finish();
 })();
 function finish() {
+// casting (docs/STELLATE88.md 24): MORE LIKE casts through the same table: a folk song's singer moved all the way to
+// DEATH METAL growls (low, dark, driven), to GRAND OPERA sings as a trained soprano; a singer moved to a genre with no
+// singer of its own takes that genre's vocal style
+{
+  const vop = t => t && t.patch && (t.patch.ops || []).find(o => o && o.type === 'VOICE');
+  const src = band.build(null, { genre: 'APPALACHIAN', seed: 3 }), lead = s => s.tracks[s.band.members[3]];
+  const dm = band.moreLike(src, { genre: 'DEATH METAL', amount: 100, seed: 5 }), v1 = vop(lead(dm));
+  if (!v1 || v1.voiceType !== 0 || (lead(dm).patch.drive || 0) < 50) say('APPALACHIAN > DEATH METAL 100: the singer does not growl');
+  const op = band.moreLike(src, { genre: 'GRAND OPERA', amount: 100, seed: 5 }), v2 = vop(lead(op));
+  if (!v2 || v2.voiceType !== 3 || (lead(op).patch.speech || {}).vib < 55) say('APPALACHIAN > GRAND OPERA 100: the singer is not a trained soprano');
+  const tk = band.moreLike(src, { genre: 'TECHNO', amount: 100, seed: 5 }), v3 = vop(lead(tk));
+  if (v3 && v3.voiceType !== band.vocalStyleFor(band.genre('TECHNO')).op.voiceType) say('APPALACHIAN > TECHNO 100: the singer kept its folk voice');
+  console.log('casting: MORE LIKE moves the singer through the vocal styles (DEATH METAL growls, GRAND OPERA trained, TECHNO deadpan)');
+}
 const okContour = contourOk / Math.max(1, contourAll) >= 0.95;
 console.log(checked + ' moves over ' + songs.length + ' songs and ' + targets.length + ' genres; the slowest ' + ms + ' ms');
 console.log('contours kept: ' + contourOk + ' of ' + contourAll + ' moved patterns (' + (100 * contourOk / Math.max(1, contourAll)).toFixed(1) + '%)');
