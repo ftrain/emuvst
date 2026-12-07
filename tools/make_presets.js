@@ -316,6 +316,10 @@ P('KEYS', 'EP 86', { algo: 'TWO PAIRS', filter: 'LP12', cut: 105, res: 8, width:
 P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('SAW', { unison: 7, detune: 35, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(2), unison: 5, detune: 30, level: 45, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(0.5), level: 40, env: env(10, 2000, 90, 600) })],
   lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 15)] });
 
+// ======================================================================= the programming pass
+// velocity, the filter envelopes, the mod wheel, keytracking, accent, stereo and release, patch by patch (tools/patch_depth.js)
+require('./patch_depth.js')(PATCHES);
+
 // ======================================================================= KITS
 // a pad: a patch; the band kit's pads in lane order K S C H O T R B (kick, snare, clap, hat, open hat, tom, rim, bell)
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];

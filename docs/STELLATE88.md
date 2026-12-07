@@ -2167,3 +2167,61 @@ recorded pad 5. Sequenced notes and songs are untouched (s88golden unchanged).
 Songs without pad mutes read and play exactly as before (the keys are optional; `s88golden` unchanged).
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
+
+## 24. The factory programming: velocity, the filter envelopes, the wheel (2026-12-06, branch s88-patches)
+
+An audit found the 192 factory patches built but hardly programmed: 180 without a filter envelope (every LEAD, KEYS,
+VOX, BELL, STRINGS and ORGAN), 299 of 312 operators at the default velocity (50), 118 patches without a single route,
+14 VELOCITY routes and 4 MOD WHEEL routes in the whole library, accent and keytrack at their defaults on 187, panMode on
+none; 28 sample patches shared one skeleton (LOW 12 at 110, resonance 10, no envelope, no route) and differed only by sample and amp envelope. The band's dynamics
+only changed the loudness: a hard note was no brighter, brass did not swell, the wheel did nothing on 188 patches.
+
+**The pass** (`tools/patch_depth.js`, called by `tools/make_presets.js` before the levels). One line a patch, by name,
+category by category, as a 1988 factory programmer finished a ROM card; the voices themselves (operators, algorithm,
+filter mode) are as they were, so no slot cost changes (section 22):
+
+- **Velocity to brightness and level.** `vc(n)` routes VELOCITY to the cutoff at n and takes n off the cutoff, so a
+  note at velocity 100 (the leveller's and most of the band's) sounds where it did, a hard one opens past it and a soft
+  one closes (n 30: about 1.4 octaves between velocity 40 and 100). A patch that had no filter gets the LOW 12, open
+  (122 to 127 at velocity 100). FM patches follow velocity the DX7's way, in their modulators' `vel` (`mv`, levels
+  matched at velocity 100) or the FM amount. Each operator's `vel` is set per category: pianos 70, guitars 55 to 60,
+  brass and winds 50 to 60, synth basses and leads 40, pads 30, organs 0.
+- **Filter (or brightness) envelopes** on brass (a swell: the attack 30 to 80 ms, the sustain darker), leads, plucks (a
+  bright attack that mellows), basses and keys; the sync and wavetable leads sweep their table from the mod envelope,
+  8-BIT ARP its pulse width (the C64's sweep).
+- **The mod wheel on every pitched patch.** Vibrato for leads, strings, brass, guitars and voices (the singers: SPEECH
+  VIB); the cutoff, the FM amount, the table or the detune for synths and pads; a rotary speaker on the organs (LFO at
+  0.8 Hz, the pan and a little level, the wheel taking it to 6.5 Hz), a tremulant on CHURCH ORGAN, a motor on VIBES,
+  tremolo on the EPs and reeds; the cutoff down (a buff stop, una corda, a mute) on the pianos, the harpsichord and the
+  mallets. A wheel route at rest is 0: nothing a song plays changes for it.
+- **The wheel's vibrato.** A route's amount is fixed and an LFO's depth (LFO n AMOUNT) is 100 unless a route moves it.
+  `vib` routes an LFO to PITCH at the depth the wheel reaches (30 cents each way at most, section 12's rule) and holds
+  it to its resting depth with a held LFO: LFO 3 or 4, a unipolar SQUARE at the slowest free rate (1 for the first 25 s
+  of each note), routed to LFO n AMOUNT at -(100 - rest), the wheel to it at +(100 - rest). At rest the vibrato is the
+  patch's own late vibrato, or none; a wind without one gets the band's (LFO 3, 12 cents, 400 ms late: ui/stellate.js
+  produceTrack), so the band's songs play as they did.
+- **Keytracking** where an instrument darkens or brightens across its range (pianos and mallets 40 to 50, tuba 50,
+  basses 20 to 35); **accent** on the mono basses (55 to 85, the 303s highest); **stereo** by key on pianos, harp,
+  mallets and string sections (panMode 3), alternating on plucks and arps (1), at random on bell tree, birds, crystal
+  and gamelan (2); **releases** as long as the instrument rings (a marimba, a dulcimer, a kalimba, steel pans and a
+  music box have no dampers).
+- **The sample patches** each have their own: HARPSICHORD bright and flat to velocity (its jack plucks the same), the
+  wheel a buff stop; MARIMBA a soft mallet (velocity 36 into a lower top, keytrack 50, its bars' long release); BANJO a
+  bright twang (velocity 24, a 300 ms envelope); KOTO and SHAMISEN a left-hand vibrato and the bachi's snap (28);
+  TUBA a slow swell, darker low (keytrack 50); ORCH HIT a crack that closes; MUSIC BOX flat (a pin plucks the comb).
+- **Flat on purpose** says so: `{ name, cat, patch, flat: { vel | wheel | env: 'why' } }` (INIT; HARPSICHORD; MUSIC
+  BOX; the organs, which speak at one level whatever the touch).
+
+**Aftertouch.** The machine has none (no pressure source in M.MOD_SRCS, none in a note); nothing is routed to it.
+
+**The check.** `tools/check_content.js` fails a pitched patch with no velocity response in its timbre (a VELOCITY
+route, or a modulator that follows velocity), a LEAD, PAD, STRINGS, BRASS or VOX with no MOD WHEEL route, and a BRASS,
+LEAD or PLUCK with no filter or brightness envelope (the filter envelope, the mod envelope routed to a timbre, or a
+modulator's envelope), unless the patch's `flat` names it and why.
+
+**Levels.** Re-levelled with `build/s88level presets --write` (it settled in two passes: every patch within 0.2 LU of
+-20 LUFS); the kits untouched. The demo songs regenerated (`tools/make_songs.js`); no track moved 1 LU against the
+song's others (the most: CHOIR's ORGAN, 0.9, the organs being flat to velocity now), so the songs were not re-levelled.
+SMART MIX's trims refitted for the new sounds (`build/s88smartcal DIR --trims`: the trims only, the model's constants
+as they were; a sound whose structure changed keeps its old trim too, for the songs saved with it; a sound three or more
+factory songs play that is no preset, RIVER's CHOIR BOT, gets one of its own): 93.1% of 1246 corpus tracks within 2 LU.

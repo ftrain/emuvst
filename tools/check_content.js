@@ -56,6 +56,29 @@ function checkFx(w, f) { if (!FX.includes(f.type)) err(w, 'fx ' + f.type); (f.p 
 const patches = J('presets/patches.json');
 if (patches[0].name !== 'INIT') err('patches', 'INIT is not first');
 const names = new Set(); patches.forEach(p => { if (names.has(p.name)) err('patches', 'two called ' + p.name); names.add(p.name); checkPatch('patch ' + p.name, p.patch); });
+// the factory programming (tools/patch_depth.js, docs/STELLATE88.md section 24): a pitched patch answers velocity in its
+// timbre, not only its level (a VELOCITY route, or a modulator that follows velocity); a lead, pad, strings, brass or
+// voice has the mod wheel; a brass, lead or pluck has a filter or brightness envelope. A patch flat on purpose says so:
+// { name, cat, patch, flat: { vel | wheel | env: 'why' } }
+const live = r => r && r.src && r.dst && r.dst !== 'OFF' && r.amt;
+const srcIs = (r, name) => r.src === name || MM.MOD_SRCS[r.src] === name;
+const dstName = d => typeof d === 'number' ? MM.DEST_OF_LEGACY[d] : d;
+function programming(e) {
+  const p = e.patch, w = 'patch ' + e.name, flat = e.flat || {};
+  Object.keys(flat).forEach(k => { if (!['vel', 'wheel', 'env'].includes(k) || typeof flat[k] !== 'string' || !flat[k].trim()) err(w, 'flat.' + k + ': want vel, wheel or env, and why'); });
+  const ops = p.ops.map((o, i) => ({ o, i })).filter(x => x.o.type !== 'OFF');
+  if (!ops.some(x => x.o.type !== 'DRUM' && x.o.keytrack)) return; // (unpitched: drums)
+  const A = MM.ALGOS[p.algo], mods = ops.filter(x => !A.out.includes(x.i) && A.mods.some(m => m.includes(x.i)));
+  const routes = (p.mod || []).filter(live);
+  const vel = routes.some(r => srcIs(r, 'VELOCITY')) || mods.some(x => x.o.vel > 0);
+  const wheel = routes.some(r => srcIs(r, 'MOD WHEEL'));
+  const timbre = d => !['PITCH', 'BEND', 'VOICE PAN', 'VOICE VOLUME', 'PATCH LEVEL'].includes(dstName(d));
+  const env = (p.filter > 0 && p.fenv) || routes.some(r => srcIs(r, 'MOD ENV') && timbre(r.dst)) || mods.some(x => x.o.env.s < 100 || x.o.env.a >= 10);
+  if (!vel && !flat.vel) err(w, 'no velocity response (a VELOCITY route or a modulator with vel; or flat.vel and why)');
+  if (['LEAD', 'PAD', 'STRINGS', 'BRASS', 'VOX'].includes(e.cat) && !wheel && !flat.wheel) err(w, 'a ' + e.cat + ' with no MOD WHEEL route (or flat.wheel and why)');
+  if (['LEAD', 'BRASS', 'PLUCK'].includes(e.cat) && !env && !flat.env) err(w, 'a ' + e.cat + ' with no filter or brightness envelope (or flat.env and why)');
+}
+patches.forEach(programming);
 const kits = J('presets/kits.json');
 kits.forEach(k => { if (!Array.isArray(k.kit) || k.kit.length !== 8) err('kit ' + k.name, 'want 8 pads'); k.kit.forEach((p, i) => checkPatch('kit ' + k.name + ' pad ' + i, p)); });
 J('presets/fx.json').forEach(f => checkFx('fx ' + f.name, f.fx));
