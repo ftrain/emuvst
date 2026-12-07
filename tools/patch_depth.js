@@ -286,8 +286,10 @@ D('KALIMBA', ov(60), vc(24), fe(10, 0, 200, 0, 1500, 2), kt(40), pan(3, 30), rel
 D('TABLE BELLS', ov(55), vc(16), kt(35), pan(3, 30), wh('TABLE X', 30));
 
 // ---- VOX: velocity to the voice's brightness (a singer pushed is brighter); the wheel to the singer's vibrato
-const singer = (n, more) => [ov(40), vc(n || 28, 114), wh('SPEECH VIB', more || 45)];
-D('VOX LEAD', ...singer(30, 50));
+const singer = (n, more, top) => [ov(40), vc(n || 28, top || 114), wh('SPEECH VIB', more || 45)];
+// VOX LEAD is the band's lead singer (a growl in METAL, a soprano in OPERA): no filter in its way; velocity moves its
+// breath instead (a soft note breathier, a pushed one full: the breath 16 more at velocity 0 than at 100)
+D('VOX LEAD', ov(40), p => { p.ops[0].breath = Math.round(p.ops[0].breath + 20 * NOMINAL); }, route('VEL', 'OP A BREATH', -20), wh('SPEECH VIB', 50));
 D('CHOIR 1', ...singer());
 D('CHOIR 2', ...singer());
 D('CHOIR 3', ...singer());

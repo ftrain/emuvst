@@ -2972,7 +2972,7 @@ filter mode) are as they were, so no slot cost changes (section 22):
   note at velocity 100 (the leveller's and most of the band's) sounds where it did, a hard one opens past it and a soft
   one closes (n 30: about 1.4 octaves between velocity 40 and 100). A patch that had no filter gets the LOW 12, open
   (122 to 127 at velocity 100). FM patches follow velocity the DX7's way, in their modulators' `vel` (`mv`, levels
-  matched at velocity 100) or the FM amount. Each operator's `vel` is set per category: pianos 70, guitars 55 to 60,
+  matched at velocity 100) or the FM amount. VOX LEAD, the band's lead singer (a growl in DEATH METAL, a soprano in GRAND OPERA), keeps no filter: velocity moves its breath, soft notes breathier (s88cast hears the growl's roughness). Each operator's `vel` is set per category: pianos 70, guitars 55 to 60,
   brass and winds 50 to 60, synth basses and leads 40, pads 30, organs 0.
 - **Filter (or brightness) envelopes** on brass (a swell: the attack 30 to 80 ms, the sustain darker), leads, plucks (a
   bright attack that mellows), basses and keys; the sync and wavetable leads sweep their table from the mod envelope,
