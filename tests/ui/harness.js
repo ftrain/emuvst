@@ -14,9 +14,10 @@ function boot(opts = {}) {
   };
   const handlers = {}, winH = {}, errors = [], calls = [], listeners = {}, songsSent = [];
   const texts = []; // every fillText this frame: {s, x, y, font}
-  let curFont = '';
+  let curFont = '', spy = null; // spy(name, args): sees the screen's fills, rects, images and text (a test's pixel lint)
   const mkctx = () => new Proxy({}, {
     get(t, k) {
+      if (spy && (k === 'fillRect' || k === 'rect' || k === 'drawImage' || k === 'fillText')) return (...a) => { spy(k, a, curFont); if (k === 'fillText') texts.push({ s: String(a[0]), x: a[1], y: a[2], font: curFont }); };
       if (k === 'measureText') return s => ({ width: measureCss(String(s), curFont), actualBoundingBoxAscent: 8 });
       if (k === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
       if (k === 'createPattern') return () => ({ setTransform() {} });
@@ -143,7 +144,7 @@ function boot(opts = {}) {
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');
   const OS = JSON.parse('[' + /const OS = \[([\s\S]*?)\];/.exec(html)[1].replace(/'/g, '"') + ']');
-  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr };
+  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
   require(R + 'model.js');
   require(R + 'bridge.js');
   if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }

@@ -55,8 +55,8 @@ LO.perfBar = (id, t, k, x, y, w, h, o = {}) => {
   let lx = x + 4;
   if (lane) { G.fill(x + 1, y + 1, 10, h - 2, 'rec'); K.label(id + '.lane', x + 1, y + h / 2, 10, 'L', 'white', 'small', 'center'); lx = x + 14; }
   const label = o.label || (V.PERF.find(P => P.k === k) || {}).name || k, vs = String(Math.round(tgt != null ? tgt : v)), vw = Math.ceil(G.tw(vs, 'small')) + 3;
-  K.elide(id + '.n', lx + 1, y + h / 2 + 1, w - (lx - x) - vw - 8, label, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, w - (lx - x) - vw - 8, label, 'white', 'small');
-  K.label(id + '.vs', x + w - vw - 3, y + h / 2 + 1, vw, vs, 'black', 'small', 'right'); K.label(id + '.v', x + w - vw - 4, y + h / 2, vw, vs, 'white', 'small', 'right');
+  K.elide(id + '.n', lx + G.dot(), y + h / 2 + G.dot(), w - (lx - x) - vw - 8, label, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, w - (lx - x) - vw - 8, label, 'white', 'small');
+  K.label(id + '.vs', x + w - vw - 4 + G.dot(), y + h / 2 + G.dot(), vw, vs, 'black', 'small', 'right'); K.label(id + '.v', x + w - vw - 4, y + h / 2, vw, vs, 'white', 'small', 'right');
   const at = mx => clamp(Math.round(b.min + (mx - x) / w * (b.max - b.min)), b.min, b.max);
   const go = (value, final, sm) => C.exec(cmd, Object.assign({}, a0, { value, final, smooth: sm }), { merge: K.drag ? 'drag:' + K.drag.t0 : null });
   const dest = !master && V.destFor ? V.destFor('perform.gesture', { t, k }) : null;

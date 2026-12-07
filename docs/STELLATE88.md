@@ -1195,6 +1195,43 @@ mark; the browser does not remember the mode between visits.
 
 **Since then**: 13.7 finishes it (every page, by touch) and says how the two screens stay in step.
 
+#### 13.6.2 Two dots a pixel, and a wider grid (2026-12-06, branch s88-lores-dense)
+
+Paul: "The lo-res view is too chunky in the pixel department. Assume that the screen is 2x the resolution but keep your
+layout grid the same. However, assume that we might want to adjust that grid for wider phone screens."
+
+- **The grid stays; the dots double.** Every rectangle, target and lint is still in logical pixels on a grid 200 high.
+  `G.D` is the mode's dots a logical pixel: HI-RES 1, LO-RES 2. The smallest thing drawn is a dot: coordinates snap
+  to the dot grid (then to whole device pixels), a fill is never thinner than a dot, and lines, curves, rings and
+  fills are rasterised in dots (gfx.js; the VDP-88's blitter gets dot coordinates). A line with no width given is one
+  dot; a width given is logical pixels. The checkerboard is a dot a cell.
+- **Type.** At two dots the small words are Departure Mono at its 11 px design in dots (5.5 logical px, cap 4): a font
+  pixel is half a logical pixel, and the words are narrower than Silkscreen 8's. Titles and the number pad's digits are
+  Departure Mono 22 in dots (11 logical px, cap 8). `G.FONTS` is the density's table; the native host draws the
+  character ROM face of the size in dots and measures in logical pixels.
+- **Icons.** `tools/make_icons.mjs` draws every icon again at twice the pixels (`G.ICONS2`, 169 of 184): the same
+  vector drawing sampled at the finer pixel centres, lines and single pixels keeping their weight, the outline one fine
+  pixel (finer, not fatter, as the start-up screen's 32 px parts). An icon at two dots uses that drawing, a dot a cell.
+- **The scale.** A browser draws whole device pixels a dot when that is at least 85 % of the size whole pixels a
+  logical pixel would give, else whole pixels a logical pixel and a dot of 2 or 3 device px. An iPhone 15 in landscape
+  fits 5 device px a logical px but only 2 a dot (800 of its 1170 px high), so it takes 5: a dot is 2.5 px, at 460 ppi
+  too small to see unevenly. The native app's framebuffer is the mode's dots: 640 x 400, or 866 x 400 at 433 wide.
+- **The width** is `LO.W`, one of 320, 360, 400 and 433 (a phone's 19.5:9 is 433 x 200): the widest the page's box
+  holds (the window less its margins). A few widths, not any: each is drawn and linted by the tests, and a screenshot or
+  a layout bug names one; a screen between two gets the narrower with a little margin. `?lw=433&dots=1` in a browser,
+  `--lores W D` for the app (`--lores 433 2`; `--lores 320 1` is the old look). Every page lays out against `LO.R.w`.
+  Wider: lists take three columns (400 and up), a form puts two values side by side (360 and up: MIX's strip shows
+  twice as much), the piano roll shows more steps (a thin bar along its bottom says where they are in the pattern),
+  and the transport's LCD says the song's name and the scene.
+- **Tests.** Every page, view, card and sheet in every kind of track is drawn and linted at 320, 360, 400 and 433
+  (overflow, bounds, the 26 px target, overlaps, nothing off the right edge). The pixel rule at two dots: on a screen of
+  4 device px a logical pixel, every fill, rect, image and word lands on the dot grid, no line is thinner than a dot,
+  the finer faces and icons are used. The touch walk takes `LO_W=433` (and passes at each width). ctest
+  `s88native_lores_wide` starts the app with `--lores 433 2`. HALF's drawn-versus-hit lint (the exploration on branch s88-lores-half) has
+  nothing to check here: without half-height rows a control is drawn the size of its target.
+- **iPhone shots** (tools/lores_phone.mjs: a native shot scaled as the phone scales it, in an iPhone 15 at true
+  scale): docs/lores-dense/.
+
 ### 13.7 Keeping two screens (2026-12-06, branch s88-lores2)
 
 Paul: *"Lo res is great but I need a way to drag the keys up and down to get to different parts of the keyboard. Go

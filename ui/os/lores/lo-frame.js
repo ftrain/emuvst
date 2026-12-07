@@ -147,12 +147,15 @@ function transport() {
   LO.btn('lo.t.stop', f.take(30), y, 30, h, { cmd: 'transport.stop', label: '' });
   LO.btn('lo.t.rec', f.take(30), y, 30, h, { cmd: 'transport.rec', label: '', col: 'rec', acc: 'rec', ink: 'white', inkOff: 'recDk' });
   // where it is, and what plays, on the little LCD
-  const lx = f.take(62); G.well(lx, y, 62, h, 'lcd');
+  // (a wider screen: the LCD takes the room, and says the song's name and where it is)
+  const lw = 62 + (W - 320), lx = f.take(lw); G.well(lx, y, lw, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
   K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.label('lo.t.state', lx + 3, y + 19, 40, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
-  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + 45, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
+  if (lw > 100) { const sec = M.song.sections[U.arrange.at | 0], sc = sec && M.song.scenes.find(q => q.id === sec.scene);
+    K.elide('lo.t.song', lx + 44, y + 8, lw - 64, M.song.name || '', 'lcdText', 'small'); K.elide('lo.t.where', lx + 44, y + 19, lw - 64, sc ? sc.name : '', 'lcdDim', 'small'); }
+  if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + lw - 17, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));
   LO.btn('lo.t.undo', f.take(30), y, 30, h, { cmd: 'edit.undo', label: '' });
   LO.btn('lo.info', W - 32, y, 30, h, { cmd: 'lo.explain', label: '?', font: 'title', col: 'amber', ink: 'ink' });

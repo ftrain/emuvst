@@ -24,7 +24,9 @@
 #include "stb_image_write.h"
 #include <chrono>
 #include <cmath>
+#include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -145,18 +147,20 @@ struct Runner {
         const Time end = t + ms * kMs;
         while (t < end) { t = std::min(end, t + Vdp88::kFrame); m.runUntil(t); }
     }
+    // a script's pointer is in logical pixels; the framebuffer has the mode's dots a logical pixel (LO-RES: 2)
+    void send(InputEvent e) { const float d = std::max(1.0f, float(std::atof(m.cpuA->eval("String(window.S88G ? S88G.D : 1)").c_str()))); e.x *= d; e.y *= d; m.io.post(e); }
     void post(InputEvent::Kind k, float x, float y, int buttons = 0, float dy = 0, int md = 0) {
         InputEvent e;
         e.kind = k; e.t = t; e.x = x; e.y = y; e.buttons = buttons; e.dy = dy; e.mods = md;
-        m.io.post(e);
+        send(e);
     }
     void key(const std::string& spec) {
         InputEvent e;
         scriptKey(spec, e.key, e.mods);
         e.code = e.key.size() == 1 && std::isalpha(static_cast<unsigned char>(e.key[0])) ? std::string("Key") + char(std::toupper(e.key[0])) : e.key;
-        e.t = t; e.kind = InputEvent::KeyDown; m.io.post(e);
+        e.t = t; e.kind = InputEvent::KeyDown; send(e);
         run(20);
-        e.t = t; e.kind = InputEvent::KeyUp; m.io.post(e);
+        e.t = t; e.kind = InputEvent::KeyUp; send(e);
         run(20);
     }
     void fail(const std::string& why) { ++fails; std::fprintf(stderr, "FAIL %s\n", why.c_str()); }
@@ -180,16 +184,16 @@ struct Runner {
             a >> x >> y;
             InputEvent e;
             e.pointerType = op == "tap" ? InputEvent::Touch : InputEvent::Pen; e.pointerId = op == "tap" ? 2 : 1000; e.x = x; e.y = y; e.buttons = 1; e.pressure = 0.6f;
-            e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
-            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
+            e.t = t; e.kind = InputEvent::PointerDown; send(e); run(17);
+            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; send(e); run(50);
         }
         else if (op == "swipe") { // a finger dragged on glass: down, eight moves, up (touch events, no hover)
             a >> x >> y >> x1 >> y1;
             InputEvent e;
             e.pointerType = InputEvent::Touch; e.pointerId = 2; e.x = x; e.y = y; e.buttons = 1; e.pressure = 0.6f;
-            e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
-            for (int i = 1; i <= 8; ++i) { e.t = t; e.kind = InputEvent::PointerMove; e.x = x + (x1 - x) * i / 8; e.y = y + (y1 - y) * i / 8; m.io.post(e); run(17); }
-            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
+            e.t = t; e.kind = InputEvent::PointerDown; send(e); run(17);
+            for (int i = 1; i <= 8; ++i) { e.t = t; e.kind = InputEvent::PointerMove; e.x = x + (x1 - x) * i / 8; e.y = y + (y1 - y) * i / 8; send(e); run(17); }
+            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; send(e); run(50);
         }
         else if (op == "drag") {
             a >> x >> y >> x1 >> y1;

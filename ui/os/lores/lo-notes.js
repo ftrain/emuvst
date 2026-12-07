@@ -160,6 +160,9 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // the box being dragged out (SELECT, SUB)
   const dg = K.drag; if (dg && dg.h.id === 'lo.n.grid' && dg.box && dg.moved) { const bx0 = Math.min(dg.x0, dg.lx), by0 = Math.min(dg.y0, dg.ly); G.frame(bx0, by0, Math.abs(dg.lx - dg.x0), Math.abs(dg.ly - dg.y0), 'amber'); }
   G.unclip();
+  // where the steps shown are in the pattern: a thin bar along the bottom (a picture; the arrows and a drag move it)
+  if (pat.len > vs) { const tx = gx + Math.round(s0 / pat.len * gw), tw = Math.max(6, Math.round(Math.min(vs, pat.len - s0) / pat.len * gw));
+    G.fill(gx, gy + gh - 3, gw, 3, 'g3'); G.fill(Math.min(tx, gx + gw - tw), gy + gh - 3, tw, 3, 'amber'); }
   // the keys: a drag up or down moves through the rows (a flick glides); a tap plays the row's note
   const rowAt = my => clamp(Math.floor(sy + (gy + gh - my) / rh), 0, rows.length - 1);
   K.region(kx, gy, kw, gh, { id: 'lo.n.keys', cursor: 'ns', cmd: 'lo.scroll', cmds: ['lo.scroll', 'keys.play'], args: { axis: 'y' }, tip: 'Tap a key to hear it',
@@ -432,7 +435,7 @@ LO.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tab: 'notes', hi: 'notes
     { key: 'steps', name: 'STEPS', track: 'mono', covers: ['step.*', 'lo.page', 'lo.tool'] },
     { key: 'words', name: 'WORDS', track: 'pitched', covers: ['note.word', 'lo.zoom', 'lo.scroll'] },
     { key: 'lyric', name: 'LYRIC', track: 'pitched', covers: ['words.open', 'words.set', 'voice.say', 'track.lang', 'track.wordsFrom', 'note.word', 'words.pick', 'note.lead', 'words.pron', 'words.unpron'] },
-    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose', 'words.open'] },
+    { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.all', 'sel.copy', 'sel.cut', 'sel.delete', 'sel.dup', 'sel.field', 'sel.flip', 'sel.join', 'sel.length', 'sel.move', 'sel.none', 'sel.nudge', 'sel.paste', 'sel.quantize', 'sel.reverse', 'sel.set', 'sel.split', 'sel.velocity', 'roll.draw', 'roll.select', 'notes.transpose', 'words.open'] },
     { key: 'subs', name: 'SUBS', covers: ['sub.*', 'roll.sub', 'lo.tool'] },
     { key: 'lanes', name: 'LANES', covers: ['lane.*'] },
     { key: 'mangles', name: 'MANGLES', covers: ['mangle.*'] },
