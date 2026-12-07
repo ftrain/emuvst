@@ -76,6 +76,17 @@ private:
     float keyHz = -1;
     // TRANSIENT: four followers of the level (the SPL differential: fast and slow attack, fast and slow release)
     float tA1 = 0, tA2 = 0, tR1 = 0, tR2 = 0;
+    // FUZZ: the coupling high-passes, each stage's low-pass, the tone stack's two paths and its mids, each clipper's last
+    // input (the antiderivative's), the input's level (an expander under the floor: the fuzz does not hiss when it rests)
+    Biquad fzHp1, fzLp1, fzHp2, fzLp2, fzMid;
+    float fzX1[2] = {}, fzX2[2] = {}, fzEnv = 0, fzTl[2] = {}, fzTh[2] = {};
+    float fzLast[4] = { -1, -1, -1, -1 };
+    // DOUBLER: the second take, a line of the track (mono) read 10..45 ms late and wandering; its tone; its wander's state
+    DelayLine dbl;
+    Biquad dblLp;
+    double dblPh[2] = { 0, 0.37 }, dblDrift = 0, dblDriftT = 0, dblNow = -1;
+    uint32_t dblRs = 0x2545F491u;
+    float dblLast = -1;
     // chopper: a ring of the track, two readers crossfading at the slice boundaries
     std::vector<int16_t> ring[2]; // 16-bit, 3 s: 3 inserts x 16 tracks of them
     size_t w = 0;
@@ -92,8 +103,13 @@ public:
                  float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr, int pre = 0);
     float peak = 0;
     void reset() { gl = gr = gm = -1; for (auto& g : gs) g = -1; }
+    // WIDTH (section 3.1), before the level and pan: the side (L-R)/2 times width/100 up to 100; past it, the side above
+    // 150 Hz is raised (to twice at 200), so the lows stay where they were and the mono sum (L+R) never changes
+    void width(float* L, float* R, float width, int n, double sr);
+    bool widening() const { return wNow != 1; } // gliding back to 100 still
 
 private:
+    float wNow = 1, wHp = 0;
     float gl = -1, gr = -1, gm = -1, gs[numFx] = { -1, -1, -1 };
     float tl0 = 0, tr0 = 0, ts0[numFx] = {}; // the last block's targets: this block's glide from them
 };

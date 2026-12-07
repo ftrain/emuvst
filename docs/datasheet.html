@@ -428,18 +428,32 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 
 <section class="band" id="dsp">
   <div class="wrap">
-    <h2><span>6</span>DSP-88 revision B</h2>
-    <p class="lead">Three send slots, up to three inserts a track, and REMIX on the master.</p>
-    <h3>Send slots: 13 effects</h3>
+    <h2><span>6</span>DSP-88 revisions B and C</h2>
+    <p class="lead">Three send slots in a chain, up to three inserts a track, a width on every strip, and REMIX on the master.</p>
+    <h3>The chain <span class="new">NEW</span></h3>
+    <p>The three slots run in an order the song keeps (<code>fxOrder</code>), and each slot's output goes on into the next slot that is on by its <b>FEED</b> (0–100; the power is FEED&sup2;), as well as back to the mix by its <b>RETURN</b>. A track's send still enters at its own slot: a send to the echo goes through the echo and on into the reverb after it. The reverbs (HALL, PLATE, ROOM, GATED, SHIMMER, REVERSE) go last unless the order was set by hand; a new song and every song the band builds start with the echo feeding the hall. A song from before the chain has no feeds, and with no feeds the order changes nothing, bit for bit. FEED A–C are destinations, and SMART MIX reckons with the feeds (<code>fxReach</code>).</p>
+    <div class="scroll"><table>
+      <thead><tr><th>New song</th><th>Slot</th><th>Effect</th><th>Feed</th></tr></thead>
+      <tbody>
+        <tr><td>1st in the chain</td><td>B</td><td>PING-PONG 1/8 DOT</td><td>35 into the hall</td></tr>
+        <tr><td>2nd</td><td>C</td><td>OFF (passed over)</td><td>—</td></tr>
+        <tr><td>last</td><td>A</td><td>HALL</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Send slots: 14 effects</h3>
     <div class="scroll"><table>
       <thead><tr><th>Effect</th><th>Revision B</th></tr></thead>
       <tbody>
         <tr><td>HALL · PLATE · ROOM · GATED · SHIMMER</td><td>One feedback-delay network: pre-delay, a stereo diffuser of four allpasses a side, eight lines of 31–74 ms × size each with its own allpass and a slow quadrature LFO, a Hadamard matrix, Jot absorption per line (the highs die first). ROOM adds eight early reflections, GATED its gate, SHIMMER the octave in the loop. RT60s held to revision A's: HALL 1.89 s, PLATE 1.12, ROOM 0.35, SHIMMER 2.19. Tails smoother: spectral flatness HALL 0.40 → 0.58, PLATE 0.24 → 0.50, ROOM 0.14 → 0.34</td></tr>
         <tr><td>ECHO · PING-PONG</td><td>A little wow and flutter, a soft saturation in the loop; synced from 1/16 to a bar</td></tr>
         <tr><td>TAPE ECHO</td><td>Two wows and a drift, flutter at 6.3 and 9.7 Hz, a head bump, biased (even-harmonic) saturation</td></tr>
-        <tr><td>ENSEMBLE · FLANGER · PHASER · CRUSHER · DRIVE</td><td>As revision A</td></tr>
+        <tr><td>REVERSE <span class="new">NEW</span></td><td>The 1980s gated reverse: a short diffuser, then 48 taps a side that swell (to the power 2.2) to the gate, 150 ms to 1 s, and stop. Measured: the last quarter 33 dB over the first, 44 dB down 60 ms after the gate, no 10 ms piece of the swell more than 1.3 dB under the one before (a cloud, not echoes)</td></tr>
+        <tr><td>SHIMMER, rev C <span class="new">NEW</span></td><td>A shifter a side, the right 8 cents sharper, grains of 100 ms, a 7 kHz low-pass and a soft limit in the loop, the lines swaying three times as far. The tail's share over 1 kHz 7.2% → 15.0% (a chord held half a second); it cannot run away</td></tr>
+        <tr><td>ENSEMBLE, rev C <span class="new">NEW</span></td><td>A string machine's: four lines a side, each moved by a slow chorus and a fast vibrato with their phases spread round the cycle, the right side's an eighth of a cycle on. L/R correlation 0.45 → 0.04 on a chord, at revision B's level (−0.8 dB), and cheaper</td></tr>
+        <tr><td>ENSEMBLE · FLANGER · PHASER · CRUSHER · DRIVE</td><td>As revision A (ENSEMBLE: revision B)</td></tr>
       </tbody>
     </table></div>
+    <p>The revision is the song's (<code>machine.dsp</code>): a song made before revision C stays on B and sounds as it did; new songs and the band's are C.</p>
     <h3>Inserts: up to three a track, in series</h3>
     <div class="scroll"><table>
       <thead><tr><th>Insert</th><th>What it does</th></tr></thead>
@@ -450,10 +464,36 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>DRIVE · CRUSHER</td><td>Saturation; fewer bits, a lower rate</td></tr>
         <tr><td>AUTOPAN</td><td>A synced pan</td></tr>
         <tr><td>COMPRESSOR <span class="new">NEW</span></td><td>Feed-forward, stereo-linked, half peak and half RMS, a 6 dB soft knee and automatic makeup; threshold, ratio, attack, release; the slot's MIX makes it parallel (New York) compression</td></tr>
-        <tr><td>TRANSIENT <span class="new">NEW</span></td><td>A differential envelope detector: attack and sustain shaped ±100%, speed, output; a drum hit's first 15 ms +18 dB with the body unmoved</td></tr>
+        <tr><td>TRANSIENT</td><td>A differential envelope detector: attack and sustain shaped ±100%, speed, output; a drum hit's first 15 ms +18 dB with the body unmoved</td></tr>
+        <tr><td>FUZZ <span class="new">NEW</span></td><td>A Big Muff's circuit: a coupling high-pass, two gain stages (×2–60 each, SUSTAIN) each clipped by a diode pair (antialiased: the first-order antiderivative) and rounded by its capacitor, the tone stack (first-order 720 Hz low-pass and 1.8 kHz high-pass blended by TONE, the scoop between; MIDS fills it), LEVEL. An expander under −70 dBFS keeps the converter's floor from hissing. A 220 Hz sine: THD 38%; a 3.1 kHz sine: 0.01% of the power folded; the same output from −12 or −32 dBFS in (it sustains)</td></tr>
+        <tr><td>DOUBLER <span class="new">NEW</span></td><td>ADT: the part a second time, 10–45 ms late, its speed wandering as a second tape machine's (up to about 15 cents), a little duller; the original to one side and the double to the other (SPREAD). A mono chord: L/R correlation 0.37, its mono sum within 0.3 dB</td></tr>
       </tbody>
     </table></div>
     <p>Each insert's parameters glide inside the block and are destinations (<code>INSERT n Pk</code>). Strips keep their width: fewer tracks leave blank space on the right.</p>
+    <h3>WIDTH on every strip <span class="new">NEW</span></h3>
+    <p>Before the level and pan: the side (L−R)/2 times WIDTH/100 up to 100; past it, the side above 150 Hz is raised (twice at 200), so the lows stay put and the mono sum never changes. 100 leaves the strip untouched, bit for bit. A destination (<code>TRACK WIDTH</code>).</p>
+    <h3>The DSP-88's budget <span class="new">NEW</span></h3>
+    <p>Three processors of the DSP56001's kind at 24.576 MHz: 512 instruction cycles each a sample at 48 kHz, <b>1536</b> in all. Each program's price is three times what the engine measures it takes (ns a stereo sample, one M-series core). The sends load first; the inserts then load in track order while they fit, and an insert that does not fit is bypassed (the screen says how many). Every demo song fits (the most 728); of 1032 songs the band built, the dearest takes 880.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Send effect</th><th>Cycles</th><th>WASM, % of a core</th></tr></thead>
+      <tbody>
+        <tr><td>SHIMMER</td><td>348</td><td>0.53 (rev C 0.75)</td></tr>
+        <tr><td>REVERSE</td><td>312</td><td>0.50</td></tr>
+        <tr><td>ROOM · GATED</td><td>248 · 208</td><td>0.57 · 0.50</td></tr>
+        <tr><td>HALL · PLATE</td><td>196</td><td>0.46 · 0.48</td></tr>
+        <tr><td>ENSEMBLE</td><td>192</td><td>0.47 (rev C 0.33)</td></tr>
+        <tr><td>PHASER · TAPE ECHO</td><td>164 · 128</td><td>0.23 · 0.24</td></tr>
+        <tr><td>PING-PONG · ECHO · FLANGER · DRIVE · CRUSHER</td><td>68 · 56 · 36 · 24 · 20</td><td>0.17 · 0.11 · 0.05 · 0.02 · 0.02</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Insert</th><th>Cycles</th><th>WASM, % of a core</th></tr></thead>
+      <tbody>
+        <tr><td>FUZZ · DOUBLER</td><td>104 · 72</td><td>0.27 · 0.18</td></tr>
+        <tr><td>COMPRESSOR · TRANSIENT · CHOPPER · AUTOPAN</td><td>44 · 40 · 40 · 40</td><td>0.11 · 0.12 · 0.09 · 0.07</td></tr>
+        <tr><td>CRUSHER · FILTER · DRIVE · TRANCE GATE</td><td>32 · 24 · 24 · 20</td><td>under 0.02</td></tr>
+      </tbody>
+    </table></div>
     <h3>REMIX, the master STUTTER grown up</h3>
     <p>A rolling 20 s of the master or of one track. It starts on the next grid point (NOW, 1/16, BEAT, BAR), runs for 1/4 bar to 8 bars or while held, and hands back exactly on the grid with a 3 ms crossfade. Modes: STUTTER, SLOWDOWN, SPEED UP, HALF TIME, DOUBLE TIME, REVERSE, SHUFFLE, SCRATCH, GATE, BUILD, ECHO OUT, FILTER DROP, AUTO REMIX. The old STUTTER and STUTTER LEN parameters hold a REMIX STUTTER; the old stutter circuit is gone from the die.</p>
   </div>

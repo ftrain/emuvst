@@ -5,7 +5,7 @@ band-acid-house.json	d9aa1cb2b7b872d5
 band-afrobeat.json	0a0539bbef994b7b
 band-bossa.json	193636d5218cfe6c
 band-jazz.json	6e2d7770a19ef2e4
-chant-beat.json	d727528537aa6678
+chant-beat.json	4f11c1273a092da2
 choir.json	209c3ab4ac392d36
 euclid.json	c24b2070c77e8be5
 fifty-hertz.json	00be1df260d6246f

@@ -51,8 +51,44 @@ int lfoDivOfSync(int sync) { // SYNC_BEATS' order (FREE, 4 BARS, 2 BARS, 1 BAR, 
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
-                                         "TAPE ECHO", "SHIMMER" };
-const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT", "NOISE GATE" };
+                                         "TAPE ECHO", "SHIMMER", "REVERSE" };
+const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT",
+                                              "FUZZ", "DOUBLER", "NOISE GATE" };
+// ---- the DSP-88's budget (docs/STELLATE88.md 22.8): cycles a sample of its capacity (dspCapacity: three processors of
+// the DSP56001's kind at 24.576 MHz, 512 instruction cycles each a sample at 48 kHz). Each program's price is three
+// times what the engine measures it takes, in ns a stereo sample on one core of an M-series Mac (tests/s88fxchain.cpp
+// prints both), to the nearest 4: the work in proportion, the dearest of a type's revisions.
+const int FX_COST[FX_COUNT] = {
+    0,   // OFF
+    196, // HALL: pre-delay, eight diffusers, eight modulated lines and their allpasses, the matrix, the absorption
+    196, // PLATE
+    248, // ROOM: the hall's network and eight early reflections
+    208, // GATED: and its gate
+    56,  // ECHO: two lines, the tape's filter and saturation, the wow
+    68,  // PING-PONG
+    192, // ENSEMBLE: rev B three modulated lines and their filters (rev C, four a side and a filter a side, is cheaper)
+    36,  // FLANGER
+    164, // PHASER: up to ten allpasses a side, swept
+    20,  // CRUSHER
+    24,  // DRIVE
+    128, // TAPE ECHO: the echo's lines and the tape's band, bump, bias and drift
+    348, // SHIMMER: the hall's network and a pitch shifter in its loop (rev C: one a side)
+    312, // REVERSE: a diffuser, 48 taps a side on a swelling envelope
+};
+const int INS_COST[INS_COUNT] = {
+    0,   // OFF
+    20,  // TRANCE GATE
+    40,  // CHOPPER: its ring and two readers
+    24,  // FILTER
+    24,  // DRIVE
+    32,  // CRUSHER
+    40,  // AUTOPAN
+    44,  // COMPRESSOR
+    40,  // TRANSIENT
+    104, // FUZZ: two clipping stages (each antialiased), their filters, the tone stack
+    72,  // DOUBLER: a modulated line, its tone and the two pans
+    32,  // NOISE GATE (section 35): a peak follower, its gain, the key's high-pass
+};
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
 const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS", "1/2", "8 BARS" };
@@ -758,6 +794,63 @@ const std::vector<int>& scaleSteps(const std::string& name) {
     return it != scales.end() ? it->second : scales.at("MAJOR");
 }
 
+void reverbLastOrder(const FxSlot* fx, int* order) {
+    int n = 0;
+    for (int pass = 0; pass < 2; ++pass)
+        for (int k = 0; k < numFx; ++k) if (isReverbFx(fx[k].type) == (pass == 1)) order[n++] = k;
+}
+
+void fxReach(const Song& s, double reach[numFx][numFx]) {
+    for (int k = 0; k < numFx; ++k) for (int j = 0; j < numFx; ++j) reach[k][j] = 0;
+    for (int i = 0; i < numFx; ++i) {
+        const int k = std::clamp(s.fxOrder[i], 0, numFx - 1);
+        if (s.fx[size_t(k)].type == FX_OFF) continue;
+        reach[k][k] = 1;
+        // what reaches k goes on into the next slot that is on, by k's feed (power: its square)
+        double gain = 1;
+        int from = k;
+        for (int j = i + 1; j < numFx; ++j) {
+            const int q = std::clamp(s.fxOrder[j], 0, numFx - 1);
+            if (s.fx[size_t(q)].type == FX_OFF) continue;
+            gain *= std::pow(double(s.fx[size_t(from)].feed) / 100, 2);
+            if (gain <= 0) break;
+            reach[k][q] = gain;
+            from = q;
+        }
+    }
+}
+
+double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
+    double reach[numFx][numFx];
+    fxReach(s, reach);
+    double fx = 0;
+    for (int k = 0; k < numFx; ++k) {
+        if (s.fx[size_t(k)].type == FX_OFF) continue;
+        double r = 0;
+        for (int j = 0; j < numFx; ++j)
+            if (reach[k][j] > 0 && (!onlyReverbs || isReverbFx(s.fx[size_t(j)].type))) r += reach[k][j] * std::pow(s.fx[size_t(j)].ret / 100 * 1.4, 2);
+        fx += std::pow(sends[k] / 100, 2) * r;
+    }
+    return fx;
+}
+
+int dspLoad(const Song& s, bool (*fits)[maxInserts], int* bypassed) {
+    int load = 0, off = 0;
+    for (int k = 0; k < numFx; ++k) load += FX_COST[std::clamp(s.fx[size_t(k)].type, 0, FX_COUNT - 1)];
+    for (int t = 0; t < numTracks; ++t)
+        for (int k = 0; k < maxInserts; ++k) {
+            const Track& tr = s.tracks[size_t(t)];
+            const bool on = t < s.nTracks && k < tr.nInserts && tr.inserts[size_t(k)].on && tr.inserts[size_t(k)].type != INS_OFF;
+            const int c = on ? INS_COST[std::clamp(tr.inserts[size_t(k)].type, 0, INS_COUNT - 1)] : 0;
+            const bool ok = load + c <= dspCapacity;
+            if (on && !ok) ++off;
+            if (ok) load += c;
+            if (fits) fits[t][k] = ok;
+        }
+    if (bypassed) *bypassed = off;
+    return load;
+}
+
 int fxTypeIndex(const std::string& name) {
     for (int i = 0; i < FX_COUNT; ++i) if (name == FX_NAMES[i]) return i;
     return FX_OFF;
@@ -853,6 +946,7 @@ Song songFromJson(const Json& j0) {
         if (tr.wordsFrom == t) tr.wordsFrom = -1;
         tr.level = num(tj, "level", 80);
         tr.pan = num(tj, "pan", 0);
+        tr.width = clampf(num(tj, "width", 100), 0, 200);
         for (int k = 0; k < 3; ++k) tr.sends[k] = float(tj["sends"][size_t(k)].num(0));
         tr.mute = inum(tj, "mute", 0);
         tr.solo = inum(tj, "solo", 0);
@@ -906,6 +1000,18 @@ Song songFromJson(const Json& j0) {
         fx.sync = inum(f, "sync", delay ? 1 : 0);
         fx.div = inum(f, "div", delay ? 2 : 4);
         fx.div = std::clamp(fx.div, 0, delay ? numEchoSync - 1 : numRateSync - 1);
+        fx.feed = clampf(num(f, "feed", 0), 0, 100); // (an older song: none, so it sounds as it did)
+    }
+    { // the chain (section 3.1): the slots' order, a permutation (anything else: A B C)
+        int o[numFx], seen = 0;
+        bool ok = j["fxOrder"].isArray() && j["fxOrder"].size() == size_t(numFx);
+        for (int k = 0; ok && k < numFx; ++k) {
+            o[k] = int(j["fxOrder"][size_t(k)].integer(-1));
+            if (o[k] < 0 || o[k] >= numFx || (seen >> o[k]) & 1) ok = false;
+            else seen |= 1 << o[k];
+        }
+        for (int k = 0; k < numFx; ++k) s.fxOrder[k] = ok ? o[k] : k;
+        s.fxPin = j["fxPin"].integer(0) ? 1 : 0;
     }
     s.master = float(j["master"].num(85));
     // chord sequences
@@ -1036,6 +1142,8 @@ Song songFromJson(const Json& j0) {
     { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
         const Json& dj = j["machine"]["dac"];
         s.machine.dac = dj.isString() ? (dj.str("") == "CLEAN" ? DAC_CLEAN : DAC_PERIOD) : std::clamp(int(dj.integer(DAC_PERIOD)), 0, 1);
+        const Json& rj = j["machine"]["dsp"]; // "B" (missing: an older song) | "C"
+        s.machine.dsp = rj.isString() ? (rj.str("") == "C" ? DSP_REV_C : DSP_REV_B) : std::clamp(int(rj.integer(DSP_REV_B)), 0, 1);
     }
     for (const auto& tm : j["tempo"].items())
         if (tm.isObject()) s.tempo.emplace_back(std::max(0, tm["bar"].integer(0)), std::clamp(tm["bpm"].num(s.bpm), 20.0, 300.0));

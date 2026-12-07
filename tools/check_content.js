@@ -10,8 +10,8 @@ const errors = [], err = (where, what) => errors.push(where + ': ' + what);
 const SAMPLES = new Set(J('samples.json').map(s => s.group));
 const TABLES = new Set(J('tables.json').map(t => t.name));
 const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
-const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'];
-const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT'];
+const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE'];
+const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT', 'FUZZ', 'DOUBLER'];
 const MANGLES = ['EUCLID', 'GROOVE', 'ARP', 'PROGRESSION', 'ACID', 'THEME', 'FOLLOW', 'SCALE', 'CHORD', 'HARMONY', 'STRUM', 'OCTAVE', 'SLIDE', 'VELOCITY', 'HUMANIZE', 'THIN', 'ROLL', 'ECHO', 'DEVELOP'];
 const SCALES = ['MAJOR', 'MINOR', 'DORIAN', 'PHRYGIAN', 'LYDIAN', 'MIXOLYDIAN', 'HARMONIC MIN', 'PENTA MAJOR', 'PENTA MINOR', 'BLUES', 'HIJAZ', 'PELOG', 'CHROMATIC'];
 const COLORS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'];
@@ -76,7 +76,9 @@ function checkPatch(w, p) {
 }
 function checkInsert(w, ins) { if (!INSERTS.includes(ins.type)) err(w, 'insert ' + ins.type); (ins.p || []).forEach(v => rng(w, 'insert p', v, 0, 100)); rng(w, 'insert mix', ins.mix, 0, 100); }
 function checkMangle(w, m) { if (!MANGLES.includes(m.type)) err(w, 'mangle ' + m.type); }
-function checkFx(w, f) { if (!FX.includes(f.type)) err(w, 'fx ' + f.type); (f.p || []).forEach(v => rng(w, 'fx p', v, 0, 100)); }
+function checkFx(w, f) { if (!FX.includes(f.type)) err(w, 'fx ' + f.type); (f.p || []).forEach(v => rng(w, 'fx p', v, 0, 100)); if (f.feed != null) rng(w, 'fx feed', f.feed, 0, 100); }
+// the DSP-88's chain (docs/STELLATE88.md 3.1): a permutation of the slots, when there is one
+function checkOrder(w, o) { if (o != null && !(Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k)))) err(w, 'fxOrder ' + JSON.stringify(o)); }
 
 // presets
 const patches = J('presets/patches.json');
@@ -87,6 +89,20 @@ kits.forEach(k => { if (!Array.isArray(k.kit) || k.kit.length !== 8) err('kit ' 
 J('presets/fx.json').forEach(f => checkFx('fx ' + f.name, f.fx));
 J('presets/inserts.json').forEach(i => checkInsert('insert ' + i.name, i.insert));
 J('presets/mangles.json').forEach(m => m.mangles.forEach(x => checkMangle('mangle ' + m.name, x)));
+// the big sounds' chains (3.1): each names a sound, inserts and slots that are presets, a permutation, a phrase in range
+{
+  const fxNames = new Set(J('presets/fx.json').map(f => f.name)), insNames = new Set(J('presets/inserts.json').map(i => i.name)), kitNames = new Set(kits.map(k => k.name));
+  J('presets/chains.json').forEach(c => {
+    const w = 'chain ' + c.name;
+    if (c.sound.patch ? !names.has(c.sound.patch) : !kitNames.has(c.sound.kit)) err(w, 'no sound ' + (c.sound.patch || c.sound.kit));
+    (c.inserts || []).forEach(n => { if (!insNames.has(n)) err(w, 'no insert ' + n); });
+    if ((c.inserts || []).length > 3) err(w, 'more than three inserts');
+    (c.fx || []).forEach(n => { if (n != null && !fxNames.has(n)) err(w, 'no slot ' + n); });
+    checkOrder(w, c.fxOrder);
+    (c.feeds || []).forEach(v => rng(w, 'feed', v, 0, 100)); (c.sends || []).forEach(v => rng(w, 'send', v, 0, 100)); rng(w, 'width', c.width == null ? 100 : c.width, 0, 200);
+    (c.notes || []).forEach(([st, n, l, v]) => { rng(w, 's', st, 0, c.len - 1); rng(w, 'n', n, 0, c.sound.kit ? 7 : 127); rng(w, 'l', l, 1, c.len); rng(w, 'v', v, 1, 127); });
+  });
+}
 J('presets/grooves.json').forEach(g => [g.drums, g.bass].forEach(p => p.notes.forEach(n => { rng('groove ' + g.name, 's', n.s, 0, p.len - 1); rng('groove ' + g.name, 'n', n.n, 0, 127); })));
 // the band's sounds all have presets
 try {
@@ -153,6 +169,7 @@ songs.forEach(f => {
     (x.pc || []).forEach((v, t) => { if (t >= s.tracks.length || v < -1 || v > ((s.tracks[t] || {}).programs || []).length) err(w, 'section ' + i + ': program change ' + v + ' on track ' + t); }); });
   (s.progs || []).forEach(q => q.chords.forEach((c, i) => { if (!c.deg && !c.root) err(w, 'sequence ' + q.name + ' chord ' + i + ': no degree or root'); if (!(c.beats > 0)) err(w, 'sequence ' + q.name + ' chord ' + i + ': beats'); }));
   (s.fx || []).forEach((x, i) => checkFx(w + ' fx ' + i, x));
+  checkOrder(w, s.fxOrder);
   if (!Array.isArray(s.progs)) err(w, 'progs');
   (s.tempo || []).forEach((x, i) => { rng(w, 'tempo bpm', x.bpm, 20, 300); if (!(x.bar >= 0) || (i && x.bar <= s.tempo[i - 1].bar)) err(w, 'tempo map bars'); });
 });
