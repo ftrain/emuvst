@@ -25,29 +25,39 @@ function strip(r, p) {
     { row: [B('track.eqOn', { t }, 'EQ', null, { col: 'select', w: 40 }), perf(t, 'EQLO', 'EQ LOW', eqOn ? col : 'g6')].map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) },
     perf(t, 'EQMID', 'EQ MID', eqOn ? col : 'g6'), perf(t, 'EQMIDF', 'MID FREQ', eqOn ? col : 'g6'), perf(t, 'EQHI', 'EQ HIGH', eqOn ? col : 'g6'),
     { bar: 'track.eqCut', args: { t }, label: 'LOW CUT', col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } },
-    ...[0, 1, 2].map(k => perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k])),
+    ...[0, 1, 2].map(k => ({ row: [perf(t, 'SEND' + 'ABC'[k], 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), SEND_COL[k]), B('track.sendPre', { t, k }, 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
     { pick: 'track.role', args: { t }, label: 'ROLE', opts: roles },
+    // the MXA-88 desk (section 35): where it goes, its polarity
+    { row: [{ pick: 'track.out', args: { t }, label: 'OUT', w: '2fr' }, B('track.phase', { t }, 'Ø INVERT', null, { col: 'amber', ink: 'ink' })] },
   ]);
 }
+const wd = c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c;
+LO.opts['track.out'] = () => ['MASTER'].concat((M.song.groups || []).map(g => g.name));
 LO.gets['track.role'] = a => Math.max(0, LO.opts['track.role']().indexOf((M.song.tracks[a.t] || {}).role || 'AUTO'));
 
 // ======================================================================= INSERTS
-const insArgs = slot => ({ t: U.track, slot });
+const insArgs = slot => Object.assign({ slot }, V.deskSel());
 function inserts(r, p) {
-  const b = head(r, p), t = U.track, tr = M.song.tracks[t], list = V.inserts(tr), col = G.TRACK[t % 8];
+  const b = head(r, p), t = U.track, sel = V.deskSel(), list = V.insList(M.song, sel), col = sel.g != null ? V.GROUP_COL[sel.g % 2] : G.TRACK[t % 8];
   LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
+  if (sel.g != null || sel.pad != null) { const nm = V.insName(M.song, sel); G.fill(b.x + 2, b.y + 18, b.w - 4, 8, col); K.elide('lo.mx.inwho', b.x + 5, b.y + 22, b.w - 10, (sel.g != null ? 'GROUP ' : 'PAD ') + nm, 'ink', 'small'); }
   if (U.mix.slot >= list.length) U.mix.slot = Math.max(0, list.length - 1);
   const rows = [];
   list.forEach((x, s) => {
     const A = insArgs(s), on = x.on !== 0;
     rows.push({ row: [B('mix.slot', A, (s + 1) + ' ' + x.type, null, { on: U.mix.slot === s, col: 'select', w: '2fr', tip: 'Insert ' + (s + 1) + ', ' + x.type + ': tap to open it' }), B('insert.bypass', A, on ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' }), B('lo.sheet', { kind: 'slot', slot: s }, '…', null, { font: 'title', w: 30 })] });
   });
-  if (list.length < 3) rows.push({ row: [B('lo.sheet', { kind: 'insertAdd' }, 'ADD AN INSERT', 'plus', { face: 'plus', inkOff: 'white' })] });
+  if (list.length < V.insMax(sel)) rows.push({ row: [B('lo.sheet', { kind: 'insertAdd' }, 'ADD AN INSERT', 'plus', { face: 'plus', inkOff: 'white' })] });
   const it = list[U.mix.slot];
   if (it) {
     const s = U.mix.slot, A = insArgs(s), def = D.insertDef(it.type), ps = def.params || [];
     rows.push({ head: (s + 1) + ' ' + it.type });
-    rows.push({ row: [{ pick: 'insert.type', args: A, label: 'TYPE' }, B('lo.sheet', { kind: 'insertPresets', slot: s }, 'PRESETS', 'star'), B('insert.move', Object.assign({ to: s - 1 }, A), '', 'up', { w: 30 }), B('insert.move', Object.assign({ to: s + 1 }, A), '', 'down', { w: 30 })] });
+    rows.push(sel.g != null || sel.pad != null ? { row: [{ pick: 'insert.type', args: A, label: 'TYPE' }, B('insert.remove', A, '', 'trash', { w: 30 })] }
+      : { row: [{ pick: 'insert.type', args: A, label: 'TYPE' }, B('lo.sheet', { kind: 'insertPresets', slot: s }, 'PRESETS', 'star'), B('insert.move', Object.assign({ to: s - 1 }, A), '', 'up', { w: 30 }), B('insert.move', Object.assign({ to: s + 1 }, A), '', 'down', { w: 30 })] });
+    if (V.keyed(it)) { // (section 35: what it listens to, and the key's high-pass)
+      rows.push({ pick: 'insert.key', args: A, label: 'KEY' });
+      rows.push({ bar: 'insert.keyHp', args: A, label: 'KEY HIGH-PASS', col: 'g3', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } });
+    }
     rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
@@ -58,11 +68,60 @@ function inserts(r, p) {
   LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 LO.opts['insert.type'] = () => D.INSERTS.slice();
-LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((V.inserts(M.song.tracks[a.t] || {})[a.slot] || {}).type));
-LO.opts['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : []; };
-LO.gets['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return x && x.p && x.p[a.k] != null ? x.p[a.k] | 0 : q && q.def != null ? q.def : 0; };
-LO.SHEETS.insertAdd = () => ({ title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF').map(type => ({ label: type, hint: '', cmd: 'insert.add', args: { t: U.track, type }, leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
-  act: () => { const n = V.inserts(M.song.tracks[U.track]).length; C.exec('insert.add', { t: U.track, type }); if (V.inserts(M.song.tracks[U.track]).length > n) U.mix.slot = n; } })) }); // (the one added is the one opened)
+const insOf = a => V.insList(M.song, a)[a.slot];
+LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((insOf(a) || {}).type));
+LO.opts['insert.param'] = a => { const x = insOf(a), q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : []; };
+LO.gets['insert.param'] = a => { const x = insOf(a), q = x && (D.insertDef(x.type).params || [])[a.k]; return x && x.p && x.p[a.k] != null ? x.p[a.k] | 0 : q && q.def != null ? q.def : 0; };
+LO.opts['insert.key'] = a => V.keyChoices(M.song, a).map(q => q.label);
+LO.gets['insert.key'] = a => V.keyIndex(M.song, a, insOf(a));
+LO.SHEETS.insertAdd = () => { const sel = V.deskSel(); return { title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF' && !(sel.pad != null && n === 'CHOPPER')).map(type => ({ label: type, hint: '', cmd: 'insert.add', args: Object.assign({ type }, sel), leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
+  act: () => { const n = V.insList(M.song, sel).length; C.exec('insert.add', Object.assign({ type }, sel)); if (V.insList(M.song, sel).length > n) U.mix.slot = n; } })) }; }; // (the one added is the one opened)
+
+// ======================================================================= PADS: a DRUMS track's pad strips (section 35), one at a time
+const EQB = () => V.EQ_BANDS || [];
+function pads(r, p) {
+  const b = head(r, p), t = U.track, tr = M.song.tracks[t], col = G.TRACK[t % 8];
+  LO.trackHeader(b.x + 2, b.y, b.w - 4, 26);
+  const box = { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 };
+  if (!tr || tr.mode !== 3 || !Array.isArray(tr.kit)) { LO.form('lo.mx.pd', box, [{ text: 'A DRUMS TRACK HAS A STRIP FOR EACH PAD', col: 'g4' }]); return; }
+  const pd = U.mix.sel && U.mix.sel.t === t && U.mix.sel.pad != null ? U.mix.sel.pad : 0, A = { t, pad: pd }, st = V.padStrip(tr, pd), eqOn = (st.eq || {}).on !== 0, it = st.insert && st.insert.type !== 'OFF' ? st.insert : null;
+  const padBtn = k => B('pad.select', { t, pad: k }, V.padShort(tr, k), null, { on: k === pd, col: 'select', tip: V.padName(tr, k) + (V.padSplit(tr, k) ? ', on its own strip' : '') });
+  const rows = [
+    { row: [0, 1, 2, 3].map(padBtn) }, { row: [4, 5, 6, 7].map(padBtn) },
+    { head: V.padName(tr, pd) + (V.padSplit(tr, pd) ? ' · ITS OWN STRIP' : ' · AS IT CAME') },
+    { bar: 'pad.level', args: A, label: 'LEVEL', col, o: { min: 0, max: 127, def: 100, step: 1 } },
+    { bar: 'pad.pan', args: A, label: 'PAN', col: 'g3', o: { min: -100, max: 100, def: 0, step: 1, fmt: K.pan } },
+    ...[0, 1, 2].map(k => ({ row: [{ bar: 'pad.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k], o: { min: 0, max: 100, def: 0, step: 1 } }, B('pad.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
+    { row: [B('pad.eqOn', A, 'EQ', null, { col: 'select' }), B('pad.mute', A, 'MUTE', null, { col: 'g4', ink: 'white' }), B('pad.solo', A, 'SOLO', null, { col: 'amber', ink: 'ink' }), B('pad.reset', A, '', 'init', { w: 30 })].map(wd) },
+    ...EQB().map(([k, l, nm]) => ({ bar: 'pad.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
+    it ? { row: [B('mix.slot', Object.assign({ slot: 0 }, A), 'INSERT: ' + it.type, null, { col: 'select', w: '2fr', tip: 'Open its insert' }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) }
+      : { row: [B('insert.add', Object.assign({ type: 'TRANSIENT' }, A), 'ADD A TRANSIENT', 'plus', { face: 'plus', inkOff: 'white' }), B('insert.add', Object.assign({ type: 'NOISE GATE' }, A), 'A NOISE GATE', 'plus', { face: 'plus', inkOff: 'white' })] },
+  ];
+  LO.form('lo.mx.pd', box, rows);
+}
+
+// ======================================================================= GROUPS: the two group buses (section 35)
+function groupsView(r, p) {
+  const b = head(r, p), gs = M.song.groups || [];
+  if (!gs.length) { LO.form('lo.mx.gr', b, [{ text: 'A GROUP SUMS TRACKS: THE VOICES, THE GUITARS', col: 'g4' }, { row: [B('group.add', {}, 'ADD A GROUP', 'plus', { face: 'plus', inkOff: 'white' })] }]); return; }
+  const g = U.mix.sel && U.mix.sel.g != null && gs[U.mix.sel.g] ? U.mix.sel.g : 0, gr = gs[g], A = { g }, col = V.GROUP_COL[g % 2], eqOn = (gr.eq || {}).on !== 0, n = M.song.tracks.filter(t => (t.out | 0) === g + 1).length;
+  const tabs = gs.map((x, i) => B('group.select', { g: i }, x.name, null, { on: i === g, col: 'select' }));
+  if (gs.length < (M.MAX_GROUPS || 2)) tabs.push(B('group.add', {}, '', 'plus', { w: 34, face: 'plus', inkOff: 'white' }));
+  const rows = [
+    { row: tabs.map(wd) },
+    { text: n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN: ' + M.song.tracks.filter(t => (t.out | 0) === g + 1).map(t => t.name).join(', ') : 'NO TRACKS YET: SEND ONE WITH OUT ON ITS STRIP', col: 'g4' },
+    { row: [B('group.rename', A, 'RENAME', 'rename'), B('group.mute', A, 'MUTE', null, { col: 'g4', ink: 'white' }), B('group.solo', A, 'SOLO', null, { col: 'amber', ink: 'ink' }), B('group.remove', A, '', 'trash', { w: 30 })].map(wd) },
+    { bar: 'group.level', args: A, label: 'LEVEL', col },
+    { bar: 'group.pan', args: A, label: 'PAN', col: 'g3' },
+    ...[0, 1, 2].map(k => ({ row: [{ bar: 'group.send', args: Object.assign({ k }, A), label: 'SEND ' + 'ABC'[k] + ' ' + ((M.song.fx[k] || {}).type || 'OFF'), col: SEND_COL[k] }, B('group.sendPre', Object.assign({ k }, A), 'PRE', null, { col: 'amber', ink: 'ink', w: 40 })].map(wd) })),
+    { row: [B('group.eqOn', A, 'EQ', null, { col: 'select' })] },
+    ...EQB().map(([k, l, nm]) => ({ bar: 'group.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
+    { head: 'ITS INSERTS' },
+    ...(gr.inserts || []).map((x, s) => ({ row: [B('mix.slot', { g, slot: s }, (s + 1) + ' ' + x.type, null, { col: 'select', w: '2fr', tip: 'Open it in INSERTS' }), B('insert.bypass', { g, slot: s }, x.on !== 0 ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' })].map(wd) })),
+    (gr.inserts || []).length < 3 ? { row: [B('insert.add', { g, type: 'COMPRESSOR' }, 'ADD A COMPRESSOR', 'plus', { face: 'plus', inkOff: 'white' }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) } : { row: [B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT THE INSERTS', null)] },
+  ];
+  LO.form('lo.mx.gr', b, rows);
+}
 LO.SHEETS.insertPresets = sh => { const pk = V.presetPicker({ for: 'insert', slot: sh.slot }); return { title: 'INSERT PRESETS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'insert', slot: sh.slot, name: it.name } })) }; };
 
 // ======================================================================= EFFECTS: A, B and C
@@ -108,13 +167,22 @@ function master(r, p) {
     { head: 'THE MXA-88' },
     ...['glue', 'tape', 'gain', 'monoHz', 'ceiling', 'bits'].map(k => ({ bar: 'mix.' + k, col: 'g3' })),
     { row: ['monoBass', 'comp', 'limiter', 'dither'].map(k => B('mix.' + k, {}, null, null, { col: 'select' })) },
+    // the desk (section 35): the master EQ, MONO, A/B, the phase meter
+    { head: 'THE MASTER EQ' },
+    { row: [B('mix.eqOn', {}, 'EQ', null, { col: 'select' })] },
+    ...EQB().map(([k, l, nm]) => ({ bar: 'mix.eq', args: { band: k }, label: nm, col: 'g3', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
+    { head: 'LISTEN' },
+    { row: [B('mix.mono', {}, 'MONO', null, { col: 'amber', ink: 'ink' }), B('mix.ab', { v: 0 }, 'MIX A', null, { col: 'select' }), B('mix.ab', { v: 1 }, 'MIX B', null, { col: 'select' }), B('mix.abForget', {}, '', 'del', { w: 30 })].map(wd) },
+    { text: 'CORRELATION ' + (m && m.corr != null ? (m.corr >= 0 ? '+' : '') + m.corr.toFixed(2) : '--') + ' · SIDE ' + (m && m.mid > -99 && m.side != null ? Math.round(m.side - m.mid) + ' DB UNDER THE MID' : '--'), col: m && m.corr < 0 ? 'rec' : 'g4' },
   ]);
 }
 
 LO.add({ key: 'mix', name: 'MIX', icon: 'pMix', tab: 'mix', hi: 'mix', covers: ['lo.track', 'track.mute', 'track.solo', 'track.select', 'lo.sheet'],
-  views: [{ key: 'strip', name: 'STRIP', covers: ['perform.gesture', 'track.eqOn', 'track.eqCut', 'track.role'] },
+  views: [{ key: 'strip', name: 'STRIP', covers: ['perform.gesture', 'track.eqOn', 'track.eqCut', 'track.role', 'track.out', 'track.phase', 'track.sendPre'] },
     { key: 'inserts', name: 'INSERTS', covers: ['mix.slot', 'insert.*', 'preset.load'] },
+    { key: 'pads', name: 'PADS', covers: ['pad.level', 'pad.pan', 'pad.send', 'pad.sendPre', 'pad.eq', 'pad.eqOn', 'pad.select', 'pad.reset', 'pad.mute', 'pad.solo'] },
+    { key: 'groups', name: 'GROUPS', covers: ['group.*'] },
     { key: 'fx', name: 'EFFECTS', covers: ['lo.fx', 'fx.*', 'preset.load'] },
     { key: 'master', name: 'MASTER', covers: ['mix.*', 'song.master', 'fx.ret'] }],
-  draw(r, p) { const v = LO.viewOf('mix'); if (v === 'inserts') inserts(r, p); else if (v === 'fx') effects(r, p); else if (v === 'master') master(r, p); else strip(r, p); } });
+  draw(r, p) { const v = LO.viewOf('mix'); if (v === 'inserts') inserts(r, p); else if (v === 'pads') pads(r, p); else if (v === 'groups') groupsView(r, p); else if (v === 'fx') effects(r, p); else if (v === 'master') master(r, p); else strip(r, p); } });
 })();

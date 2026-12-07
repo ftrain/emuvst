@@ -53,9 +53,13 @@ E.addTrack = (s, o = {}) => {
   // it plays its first pattern in every scene
   return [O.insert(['tracks'], i, tr)].concat(s.scenes.map((sc, k) => O.set(['scenes', k, 'pats'], sc.pats.concat(Array(Math.max(0, i - sc.pats.length)).fill(-1), [0]))));
 };
+// the KEYs of COMPRESSORs and NOISE GATEs name a track by its place (section 35): they follow it (a key on a track
+// removed listens to itself again); ui/os/views/v-desk.js V.remapKeys (none before the screen has it: node tools)
+const remapKeys = (s, map) => { const V = typeof window !== 'undefined' && window.S88V; return V && V.remapKeys ? V.remapKeys(s, map) : []; };
 E.removeTrack = (s, i) => {
   if (s.tracks.length <= 1 || !s.tracks[i]) return [];
-  return remapScenes(s, t => t === i ? -1 : t > i ? t - 1 : t).concat([O.remove(['tracks'], i)]);
+  const map = t => t === i ? -1 : t > i ? t - 1 : t;
+  return remapKeys(s, map).concat(remapScenes(s, map), [O.remove(['tracks'], i)]);
 };
 E.duplicateTrack = (s, i) => {
   if (s.tracks.length >= (M().MAX_TRACKS || 16) || !s.tracks[i]) return [];
@@ -65,13 +69,13 @@ E.duplicateTrack = (s, i) => {
     if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
     const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
   }).filter(Boolean);
-  return [O.insert(['tracks'], i + 1, c)].concat(s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs,
+  return remapKeys(s, t => t > i ? t + 1 : t).concat([O.insert(['tracks'], i + 1, c)], s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs,
     s.scenes.map((sc, k) => { if (!sc.padMute || sc.padMute.length <= i) return null; const v = sc.padMute.slice(); v.splice(i + 1, 0, sc.padMute[i] | 0); return O.set(['scenes', k, 'padMute'], v.slice(0, s.tracks.length + 1)); }).filter(Boolean));
 };
 E.moveTrack = (s, from, to) => {
   const n = s.tracks.length; if (from === to || from < 0 || to < 0 || from >= n || to >= n) return [];
   const map = t => { if (t === from) return to; if (from < to && t > from && t <= to) return t - 1; if (from > to && t >= to && t < from) return t + 1; return t; };
-  return [O.move(['tracks'], from, 1, to)].concat(remapScenes(s, map));
+  return remapKeys(s, map).concat([O.move(['tracks'], from, 1, to)], remapScenes(s, map));
 };
 
 // ======================================================================= programs (docs/STELLATE88.md 22)

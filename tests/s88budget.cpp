@@ -83,7 +83,7 @@ int main() {
     const std::string meta = readFile(ui + "/samples.json"), wav = readFile(ui + "/samples.wav");
 
     // ---- eight tracks: the engine's slots, the host's parameters
-    check(numTracks == 8 && numParams == 97 + 8 * EP_COUNT, "eight tracks: the engine's slots and the host parameters (97, then 8 x 4 EQ)");
+    check(numTracks == 8 && numParams == 97 + 8 * EP_COUNT + numGroups * GP_COUNT + EP_COUNT, "eight tracks: the engine's slots and the host parameters (97, then 8 x 4 EQ, 2 x 5 GROUP, 4 MASTER EQ)");
 
     // ---- the fold-down, against the fixtures (the JS kernel's ui/os/doc/fold.js is checked against the same)
     {

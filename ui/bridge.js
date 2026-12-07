@@ -18,6 +18,7 @@
 //   play()   stop()   allOff()   allOffSoft()
 //   transport({mode: 'PATTERN'|'SONG', rec, metro, quant}) -> true
 //   fill(bool)   modWheel(0..1)   select(t)
+//   monitor({mono}) -> {mono}         MONO (section 35): the master folded to mono where it leaves, a listen (not the song's)
 //   settings({follow, syncToHost, selected}?) -> {follow, syncToHost, selected, mode, rec, metro, quant, maxTracks, plugin, wrapper}
 //   budget() -> {expanded, pool, slots, costs: {OSC: 1 ...}, rom, romUsed, ram, ramUsed, disk, diskUsed, kinds}   the ISD-88's budget (section 22)
 // Notes (t: track 0..7; on a drum track note is the pad 0..7)
@@ -123,7 +124,10 @@
 //       bands: [n][5] dB (SUB <120, LOW 120-500, MID 500-2k, PRESENCE 2k-6k, AIR >6k; -100 silent), role: [n] M.ROLES name
 //       (resolved, never AUTO), comp: [n] drive/resonance compensation dB, lufsM, lufsS, lufsI (momentary, short-term,
 //       integrated since play), truePeak (dBTP, held 3 s), limiter (dB), glue: [3] (dB per band), tape (saturation,
-//       dB under the signal), latency (samples) },
+//       dB under the signal), latency (samples),
+//       the MXA-88 desk (section 35): corr (the output's phase correlation, -1..+1), mid, side (dB), masterEq (the
+//       master EQ working), dyn: [n] (each strip's dynamics now, dB of reduction), groups: [{peak, dyn}] (the two
+//       GROUPs' meters), pads: [n][8] (each split pad strip's meter, 0 when it is not split) },
 //     remix: { state 'IDLE'|'ARMED'|'RUNNING'|'ENDING', mode (the one sounding; AUTO REMIX's pick) | null, target, progress 0..1 } }
 //
 // ============================================================================ M, for the screen
@@ -312,6 +316,9 @@ for (const k of ['mode', 'rec', 'metro', 'quant'])
 let fill = false, modWheel = 0;
 Object.defineProperty(M, 'fill', { get: () => fill, set: v => { fill = !!v; call('fill', fill); } });
 Object.defineProperty(M, 'modWheel', { get: () => modWheel, set: v => { modWheel = v; call('modWheel', v); } });
+// MONO (section 35): a listen on the master, the engine's (never in the song: a mono check is not a mix)
+let monoMon = false;
+Object.defineProperty(M, 'monoMonitor', { get: () => monoMon, set: v => { monoMon = !!v; call('monitor', { mono: monoMon ? 1 : 0 }); } });
 
 // where a host parameter lives in the song, as a path (a drum track's patch-level ones are its patch's, as paramSet has it)
 const paramPath = (s, i) => { const q = M.PARAMS[i]; return (q.track != null ? ['tracks', q.track] : []).concat(q.at); };

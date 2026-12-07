@@ -42,7 +42,8 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     if (need == "SAMPLE") op = "{\"type\":\"SAMPLE\",\"sample\":\"GRAND PIANO\",\"level\":70,\"keytrack\":1}";
     if (need == "VOICE" || need == "SING") op = "{\"type\":\"VOICE\",\"level\":90}";
     if (need == "PLUCK") op = "{\"type\":\"PLUCK\",\"level\":90,\"damp\":40}";
-    if (need == "DRUM") op = "{\"type\":\"DRUM\",\"level\":90,\"snap\":40}";
+    if (need == "DRUM" || need == "DRUMS") op = "{\"type\":\"DRUM\",\"level\":90,\"snap\":40}";
+    std::string ins0;
     std::string routes = "[";
     if (need == "MENV") routes += "{\"src\":1,\"dst\":\"CUTOFF\",\"amt\":70},";
     if (need.rfind("LFO", 0) == 0) { const int k = need[3] - '1'; const int src[4] = { 2, 3, 12, 13 }; routes += "{\"src\":" + std::to_string(src[k]) + ",\"dst\":\"PITCH\",\"amt\":15},"; }
@@ -59,15 +60,20 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
                               (need == "DRIVER" ? ",\"drv\":{\"rate\":0,\"vib\":{\"depth\":40,\"speed\":8,\"delay\":5},\"porta\":30,\"arp\":{\"rows\":[{\"t\":2,\"v\":0},{\"t\":2,\"v\":7},{\"c\":1,\"v\":0}]}}" : "") + "}";
     std::string notes;
     const int ns[4] = { 48, 55, 60, 52 };
-    for (int k = 0; k < 4; ++k) notes += std::string(k ? "," : "") + "{\"s\":" + std::to_string(k * 4) + ",\"n\":" + std::to_string(ns[k]) + ",\"l\":" + (mono ? "5" : "3") + ",\"v\":100,\"a\":1}";
+    const bool drums = need == "DRUMS"; // (a pad strip's: a DRUMS track, each pad struck in turn, section 35)
+    if (drums) for (int k = 0; k < 8; ++k) notes += std::string(k ? "," : "") + "{\"s\":" + std::to_string(k) + ",\"n\":" + std::to_string(k) + ",\"l\":1,\"v\":100}";
+    else for (int k = 0; k < 4; ++k) notes += std::string(k ? "," : "") + "{\"s\":" + std::to_string(k * 4) + ",\"n\":" + std::to_string(ns[k]) + ",\"l\":" + (mono ? "5" : "3") + ",\"v\":100,\"a\":1}";
     std::string lanes = "[]";
     if (!lane.empty()) {
         lanes = "[{\"dst\":" + q(lane) + ",\"vals\":[";
         for (int k = 0; k < 16; ++k) lanes += std::string(k ? "," : "") + std::to_string(k < 8 ? 10 : 120);
         lanes += "],\"play\":\"LOOP\",\"on\":1}]";
     }
-    std::string ins = need == "INSERT" ? ",\"inserts\":[{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80}]" : "";
-    return "{\"v\":3,\"name\":\"D\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":" + std::string(mono ? "1" : "0") +
+    if (need == "KEY") ins0 = ",\"inserts\":[{\"type\":\"COMPRESSOR\",\"p\":[20,90,5,30],\"mix\":100,\"keyHp\":40},{\"type\":\"COMPRESSOR\",\"p\":[20,90,5,30],\"mix\":100,\"keyHp\":40},{\"type\":\"COMPRESSOR\",\"p\":[20,90,5,30],\"mix\":100,\"keyHp\":40}]";
+    std::string kit;
+    if (drums) { kit = ",\"kit\":["; for (int k = 0; k < 8; ++k) kit += std::string(k ? "," : "") + patch; kit += "]"; }
+    std::string ins = !ins0.empty() ? ins0 : !kit.empty() ? kit : need == "INSERT" ? ",\"inserts\":[{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80},{\"type\":\"DRIVE\",\"p\":[30,50,20,60],\"mix\":80}]" : "";
+    return "{\"v\":3,\"name\":\"D\",\"bpm\":120,\"key\":0,\"scale\":\"MINOR\",\"master\":80,\"tracks\":[{\"name\":\"A\",\"mode\":" + std::string(drums ? "3" : mono ? "1" : "0") +
            ",\"level\":80,\"pan\":0,\"sends\":[30,30,30],\"eq\":{\"on\":1,\"mid\":96},\"follow\":\"OFF\",\"lyric\":\"sa ta ka fa\",\"patch\":" + patch + ins +
            ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":[" + notes + "],\"lanes\":" + lanes + "}]}],\"scenes\":[{\"id\":\"s1\",\"pats\":[0]}],"
            "\"sections\":[{\"scene\":\"s1\",\"bars\":4}],\"fx\":[{\"type\":\"HALL\",\"ret\":80},{\"type\":\"PING-PONG\",\"ret\":80},{\"type\":\"ENSEMBLE\",\"ret\":80}]}";

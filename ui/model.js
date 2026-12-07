@@ -242,7 +242,7 @@ M.INSERT_TYPES = [
     { id: 'speed', label: 'SPEED', min: 0, max: 100, def: 50 }, { id: 'output', label: 'OUTPUT', min: 0, max: 100, def: 50 }] },
   // (section 35; src/stellate88/Insert.h dyn::gate*: THRESHOLD -80..0 dB, RANGE 0..80 dB (all the way: a gate; a little:
   // an expander), ATTACK 0.05..50 ms, RELEASE 5..2000 ms). Keyable, as the COMPRESSOR: the gated snare, the kick's gate
-  { name: 'NOISE GATE', keyed: true, help: 'CLOSES BELOW THE THRESHOLD: RANGE HOW FAR (A LITTLE IS AN EXPANDER); KEYED, IT OPENS ON ANOTHER PART', params: [
+  { name: 'NOISE GATE', keyed: true, help: 'CLOSES BELOW THE THRESHOLD, AS FAR AS ITS RANGE (A LITTLE IS AN EXPANDER). A KEY CAN OPEN IT', params: [
     { id: 'threshold', label: 'THRESHOLD', min: 0, max: 100, def: 50 }, { id: 'range', label: 'RANGE', min: 0, max: 100, def: 100 },
     { id: 'attack', label: 'ATTACK', min: 0, max: 100, def: 30 }, { id: 'release', label: 'RELEASE', min: 0, max: 100, def: 45 }] },
 ];

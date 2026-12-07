@@ -27,6 +27,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
   'perform.slide': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.expand': "a HI-RES PERFORM row opened to every control: PLAY's sets and MIX show them",
   'mix.scroll': "the HI-RES strips' scroll: LO-RES shows one strip at a time",
+  'mix.pads': "the HI-RES strips opened to a kit's pads: LO-RES's PADS shows one pad's strip at a time",
   'roll.zoom': "the HI-RES piano roll's zoom: NOTES has its own (lo.zoom)",
   'roll.scrollx': "the HI-RES piano roll's scroll: NOTES scrolls by a finger and by its arrows (lo.scroll)",
   'lane.zoom': "the HI-RES lanes' height: LO-RES shows one lane at a time, as tall as it can",
@@ -41,7 +42,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
 LO.FEATURES = Object.assign(LO.FEATURES || {}, {
   arrange: { 'the timeline': 'arrange', 'the playhead': 'arrange', 'the chord lane': 'chords', 'the meters': 'play' },
   notes: { 'the piano roll': 'notes', 'the drum grid': 'notes', 'the playhead': 'notes', 'the lanes': 'notes', 'the mangles': 'notes' },
-  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix', "SMART MIX's report": 'mix' },
+  mix: { 'the meters': 'mix', 'LUFS and true peak': 'mix', 'the strip EQ': 'mix', "SMART MIX's report": 'mix', 'the phase meter': 'mix', 'the pad strips': 'mix', 'the GROUP strips': 'mix' },
 });
 
 // ======================================================================= the routes
@@ -96,7 +97,14 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
-  'insert.mix': [['insert.add', {}]], 'insert.param': [['insert.add', {}]], 'op.sample': [['op.kind', { type: 'SAMPLE' }]], 'op.table': [['op.kind', { type: 'TABLE' }]], 'op.morph': [['op.kind', { type: 'TABLE' }]], 'op.toTable': [['op.kind', { type: 'TABLE' }]],
+  'insert.mix': [['insert.add', {}]],
+  // the MXA-88 desk (section 35): a GROUP made first; a keyed insert; a pad's strip on a drum track; a mix kept as A
+  'group.remove': [['group.add', {}]], 'group.rename': [['group.add', {}]], 'group.select': [['group.add', {}]], 'group.level': [['group.add', {}]], 'group.pan': [['group.add', {}]],
+  'group.send': [['group.add', {}]], 'group.sendPre': [['group.add', {}]], 'group.mute': [['group.add', {}]], 'group.solo': [['group.add', {}]], 'group.eqOn': [['group.add', {}]], 'group.eq': [['group.add', {}]],
+  'insert.key': [['insert.add', { type: 'COMPRESSOR' }]], 'insert.keyHp': [['insert.add', { type: 'COMPRESSOR' }]],
+  'pad.level': [['track.select', {}, DRUM]], 'pad.pan': [['track.select', {}, DRUM]], 'pad.send': [['track.select', {}, DRUM]], 'pad.sendPre': [['track.select', {}, DRUM]], 'pad.eq': [['track.select', {}, DRUM]],
+  'pad.eqOn': [['track.select', {}, DRUM]], 'pad.select': [['track.select', {}, DRUM]], 'pad.reset': [['track.select', {}, DRUM], ['pad.level', {}, DRUM]],
+  'mix.abForget': [['mix.ab', { v: 1 }]], 'insert.param': [['insert.add', {}]], 'op.sample': [['op.kind', { type: 'SAMPLE' }]], 'op.table': [['op.kind', { type: 'TABLE' }]], 'op.morph': [['op.kind', { type: 'TABLE' }]], 'op.toTable': [['op.kind', { type: 'TABLE' }]],
   'table.morphTo': [['op.kind', { type: 'TABLE' }]], 'table.playFrom': [['op.kind', { type: 'TABLE' }]], 'table.drawFrame': [['op.kind', { type: 'TABLE' }]], 'table.aimAt': [['op.kind', { type: 'TABLE' }], ['table.aim', {}]],
   'lane.set': [['lane.tool', { v: 0 }]], 'lane.line': [['lane.tool', { v: 1 }]],
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
