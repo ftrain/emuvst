@@ -402,7 +402,11 @@ if(S88_NATIVE)
   # text, Undo in the field from the menu bar, one undo step when kept
   add_test(NAME s88native_text COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/text.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text PROPERTIES TIMEOUT 300
+  # files dropped on the window: a floppy, a picture with no song, a song's .json, a sample, several at once (run from the
+  # source folder: the fixtures are its files)
+  add_test(NAME s88native_drop COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/drop.s88
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 
