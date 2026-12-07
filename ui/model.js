@@ -461,7 +461,7 @@ M.STUTTER_LENS = ['1/4', '1/8', '1/16', '1/32', 'SHRINK'];
 // DSP-88 REMIX (src/stellate88/Remix.h): the old STUTTER grown up. song.remix is what the REMIX button (and the STUTTER
 // parameter, held) does; the bridge's remix(mode, opts) can override any of it. The JSON stores names (an index loads too).
 M.REMIX_MODES = ['STUTTER', 'SLOWDOWN', 'SPEED UP', 'HALF TIME', 'DOUBLE TIME', 'REVERSE', 'SHUFFLE', 'SCRATCH', 'GATE', 'BUILD',
-  'ECHO OUT', 'FILTER DROP', 'AUTO REMIX'];
+  'ECHO OUT', 'FILTER DROP', 'PICKUP', 'AUTO REMIX'];
 M.REMIX_LENGTHS = ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 M.REMIX_QUANTS = ['NOW', '1/16', 'BEAT', 'BAR'];          // when it starts (and, held, when it ends)
 M.REMIX_SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32']; // STUTTER's slice (SHRINK: 1/4 -> 1/32 over the length); SHUFFLE: 1/8 or 1/16
@@ -485,7 +485,7 @@ M.PARAMS.push({ id: 'master', name: 'MASTER', min: 0, max: 100, def: 85, at: ['m
 for (let k = 0; k < 3; ++k) M.PARAMS.push({ id: 'return' + 'ABC'[k], name: 'RETURN ' + 'ABC'[k], min: 0, max: 100, def: 0, at: ['fx', k, 'ret'] });
 M.PARAMS.push({ id: 'stutter', name: 'STUTTER', min: 0, max: 1, def: 0, at: ['perform', 'stutter'] }, { id: 'stutterLen', name: 'STUTTER LEN', min: 0, max: 4, def: 2, at: ['perform', 'stutterLen'] });
 // appended (the numbering above holds): the REMIX's mode and length (indexes into the lists; song.remix keeps the names), its mix
-M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: 12, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
+M.PARAMS.push({ id: 'remixMode', name: 'REMIX MODE', min: 0, max: 13, def: 0, at: ['remix', 'mode'], list: M.REMIX_MODES },
   { id: 'remixLen', name: 'REMIX LEN', min: 0, max: 5, def: 2, at: ['remix', 'length'], list: M.REMIX_LENGTHS },
   { id: 'remixMix', name: 'REMIX MIX', min: 0, max: 100, def: 100, at: ['remix', 'mix'] });
 // appended: each track's strip EQ (docs/STELLATE88.md 14.1), 0..127: EQ LOW, EQ MID, EQ MID FREQ, EQ HIGH (64 is 0 dB / 1 kHz)

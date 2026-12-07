@@ -102,7 +102,7 @@ function pads(x, y, w, h) {
 }
 
 // ======================================================================= REMIX
-const REMIX_N = 13;
+const REMIX_N = 14;
 LO.opts['remix.len'] = () => ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 LO.opts['remix.target'] = () => ['MASTER'].concat(M.song.tracks.map(t => t.name));
 function remix(r, p) {
@@ -117,7 +117,7 @@ function remix(r, p) {
   ]));
 }
 // the REMIX modes, as the command knows them
-const remixModes = () => { const out = []; const c = C.get('remix.pad'), ctx = C.ctx(); ['STUTTER', 'SLOWDOWN', 'SPEED UP', 'HALF TIME', 'DOUBLE TIME', 'REVERSE', 'SHUFFLE', 'SCRATCH', 'GATE', 'BUILD', 'ECHO OUT', 'FILTER DROP', 'AUTO REMIX'].forEach(m => { if (!c.when || c.when(ctx, { mode: m })) out.push(m); }); return out.slice(0, REMIX_N); };
+const remixModes = () => { const out = []; const c = C.get('remix.pad'), ctx = C.ctx(); M.REMIX_MODES.forEach(m => { if (!c.when || c.when(ctx, { mode: m })) out.push(m); }); return out.slice(0, REMIX_N); };
 
 // ======================================================================= MOVES
 function moves(r, p) {

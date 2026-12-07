@@ -1030,7 +1030,7 @@ starts on the next grid point (`quant`: NOW, 1/16, BEAT, BAR), runs for `length`
 1/4 -> 1/8 -> 1/16 -> 1/32 over the length, or a fixed `slice`), SLOWDOWN (a tape stop; `curve` LIN or EXP),
 SPEED UP, HALF TIME, DOUBLE TIME, REVERSE (the last bar, or beat), SHUFFLE (the last bar's 1/16s or 1/8s in a
 seeded order), SCRATCH, GATE (a seeded 16-step pattern), BUILD (accelerating retriggers, a rising high-pass and
-level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), AUTO REMIX (a bar or a beat of each, chosen by
+level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), PICKUP (the last 1/16 of the bar before the start, echoed every 1/16 for the length, each echo quieter and darker, then live play again), AUTO REMIX (a bar or a beat of each, chosen by
 `seed`, ending on a fill). Commands `remix(mode, opts)` and `remixStop(now)`; the STUTTER parameter holds it with
 `song.remix`; REMIX MODE, LEN and MIX are host parameters; status `remix: {state, mode, target, progress}`. The old
 `Stutter` class (Insert.h/.cpp), dead since REMIX, is gone (s88-fixes); `Command::Stutter` and the STUTTER parameters

@@ -6,7 +6,7 @@
 namespace s88 {
 
 const char* const REMIX_MODES[RM_COUNT] = { "STUTTER", "SLOWDOWN", "SPEED UP", "HALF TIME", "DOUBLE TIME", "REVERSE", "SHUFFLE",
-                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "AUTO REMIX" };
+                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "PICKUP", "AUTO REMIX" };
 const char* const REMIX_LENGTHS[numRemixLen] = { "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 const double REMIX_LEN16[numRemixLen] = { 4, 8, 16, 32, 64, 128 };
 const char* const REMIX_QUANTS[numRemixQuant] = { "NOW", "1/16", "BEAT", "BAR" };
@@ -109,7 +109,11 @@ void Remix::startChunk(double start16, int k, double s16) {
     }
     if (ch.mode == RM_SLOWDOWN || ch.mode == RM_SPEEDUP) ch.read = ch.anchor - 1;
     if (ch.mode == RM_BUILD || ch.mode == RM_FILTERDROP) { for (auto& c : svf) c[0] = c[1] = 0; coefN = 0; }
-    (void)s16;
+    if (ch.mode == RM_PICKUP) { // the 1/16 before the last bar line at or before the start (at a bar line: the one just played)
+        const double bar = std::floor(start16 / 16 + 1e-9) * 16;
+        ch.read = ch.anchor - (start16 - bar + 1) * s16;
+        pickLp[0] = pickLp[1] = 0;
+    }
 }
 
 double Remix::where(double e16, double s16, float& seam) const {
@@ -164,6 +168,11 @@ double Remix::where(double e16, double s16, float& seam) const {
         const double ph = std::fmod(e16, 2.0) / 2, drift = std::fmod(e16, 8.0);
         seamOf(drift * s16, 8 * s16);
         return ch.anchor + (-4 + drift * 0.25 + 1.5 * (0.5 - 0.5 * std::cos(2 * PI * ph))) * s16;
+    }
+    case RM_PICKUP: { // the caught 1/16, from its start, again every 1/16
+        const double idx = std::fmod(std::max(0.0, e16), 1.0) * s16;
+        seamOf(idx, s16);
+        return ch.read + idx;
     }
     default: return ch.anchor;
     }
@@ -233,6 +242,14 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
             break;
         }
         case RM_ECHOOUT: wet[0] = ey[0]; wet[1] = ey[1]; break;
+        case RM_PICKUP: { // each echo 18 dB down by the end of the length, and darker, as a tape echo's feedback is
+            float seam;
+            const double p = where(e16, s16, seam), k = std::floor(std::max(0.0, e16));
+            const float gk = std::pow(10.f, float(-18 * k / std::max(1.0, ch.curve16)) / 20);
+            const float a = std::max(0.06f, float(std::pow(0.88, k)));
+            for (int c = 0; c < 2; ++c) { pickLp[c] += (ring(c, p) - pickLp[c]) * a; wet[c] = pickLp[c] * gk * seam; }
+            break;
+        }
         case RM_FILTERDROP: case RM_BUILD: {
             if (ch.mode == RM_BUILD) {
                 float seam;
@@ -283,6 +300,7 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
     for (auto& c : svf) for (auto& z : c) if (std::fabs(z) < 1e-20f) z = 0;
     if (std::fabs(echoLp[0]) < 1e-20f) echoLp[0] = 0;
     if (std::fabs(echoLp[1]) < 1e-20f) echoLp[1] = 0;
+    for (float& z : pickLp) if (std::fabs(z) < 1e-20f) z = 0;
     st.state = pendingStart ? std::max(st.state, 1) : state;
     st.target = opts.target;
     if (state == 0) st.mode = -1;

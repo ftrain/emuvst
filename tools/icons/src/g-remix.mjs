@@ -1,7 +1,7 @@
 // The REMIX pads, sixteen pixels (one clear all round), each a thing you can tell from the others across the room: a
 // rubber stamp (STUTTER), a snail (SLOWDOWN), a rocket on its fins (SPEED UP), a minim (HALF TIME), two semiquavers (DOUBLE
 // TIME), a U-turn sign (REVERSE), two playing cards (SHUFFLE), a record (SCRATCH), a garden gate (GATE), a wall of
-// bricks rising (BUILD), a megaphone calling out (ECHO OUT), a funnel letting a drop through (FILTER DROP), a robot
+// bricks rising (BUILD), a megaphone calling out (ECHO OUT), a funnel letting a drop through (FILTER DROP), a sixteenth note and its echoes (PICKUP), a robot
 // (AUTO REMIX). Whole-pixel rects and rows of pixels.
 export const icons = {
   'rx:STUTTER': { is: 'a rubber stamp and its prints: the same slice again and again',
@@ -123,6 +123,11 @@ export const icons = {
       .rect(3, 3, 26, 1, 'B').px(14, 24, 'W'),
     16: P => { for (let j = 0; j < 5; ++j) P.rect(2 + j, 2 + j, 12 - 2 * j, 1, 'o');
       return P.rect(7, 7, 2, 2, 'o').bits(6, 10, ['.bb.', 'bbbb', 'bbbb', '.bb.']).outline().rect(2, 2, 12, 1, 'B'); } },
+  'rx:PICKUP': { is: 'a sixteenth note and its echoes, each fainter: the bar\'s last 1/16 echoed',
+    32: P => P.disc(8, 22, 6, 'y').rect(11, 4, 4, 18, 'y').rect(15, 4, 8, 4, 'y').rect(15, 11, 8, 4, 'y').outline()
+      .disc(20, 25, 4, 'G').outline().disc(26, 25, 2, 'S').px(7, 20, 'W').shift(1, 0),
+    16: P => P.disc(4, 12, 2, 'y').rect(5, 2, 2, 10, 'y').rect(7, 2, 3, 2, 'y').rect(7, 5, 3, 2, 'y').outline()
+      .rect(10, 11, 2, 2, 'G').rect(13, 11, 2, 2, 'S') },
   'rx:AUTO REMIX': { is: 'a robot: the machine remixes by itself',
     32: P => P.rect(6, 10, 20, 17, 'm').rect(15, 8, 2, 2, 'd').rect(14, 5, 4, 3, 'r').rect(3, 14, 3, 7, 'd').rect(26, 14, 3, 7, 'd').outline()
       .rect(9, 14, 5, 4, 'K').rect(10, 15, 3, 2, 'A').rect(18, 14, 5, 4, 'K').rect(19, 15, 3, 2, 'A').rect(10, 21, 12, 3, 'K')

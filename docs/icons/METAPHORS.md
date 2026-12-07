@@ -31,7 +31,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, lo-notes TYPE IT, file.rename, track.rename, prog.rename, group.rename, ... |
 | `check` | 12 | a green tick: done | track.lang, track.wordsFrom |
 | `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
-| `gear` | 12, 24 | a steel cog: settings | kit:927, dialog title (kit) |
+| `gear` | 12, 24 | a steel cog: settings | kit:929, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:432, mix.slot, drawn in v-mix, v-mod:145, ... |
 | `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize |
 | `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.another |
@@ -103,8 +103,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | drawn in main, mangle.select, v-notes MANGLES |
 | `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, fx.reverbLast, drawn in v-mix, v-mix:441, v-mix:602, v-table:423 |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
-| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:546 |
-| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:529 |
+| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:598 |
+| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:581 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | defs table, drawn in lo-play, track header (lo-play), track.add, track.addPreset, drawn in main, ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), track header (v-mix), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | defs table, track header (lo-play), pad.mute, menu.pads, track.add, track.addPreset, ... |
@@ -211,6 +211,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `rx:BUILD` | 16, 32 | a wall of bricks rising: the build to the drop | remix.pad |
 | `rx:ECHO OUT` | 16, 32 | a megaphone calling out, the echoes fading | remix.pad |
 | `rx:FILTER DROP` | 16, 32 | a funnel letting a drop through: the filter closes, then the drop | remix.pad |
+| `rx:PICKUP` | 16, 32 | a sixteenth note and its echoes, each fainter: the bar's last 1/16 echoed | remix.pad |
 | `rx:AUTO REMIX` | 16, 32 | a robot: the machine remixes by itself | remix.pad |
 
 ## Mangles
@@ -256,7 +257,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label |  |
 | `bt:trom` | 12, 16, 24 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
 | `bt:os` | 12, 16 | DMAOS: the system disk, a blue floppy labelled with the badge |  |
-| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:537 |
+| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:589 |
 | `bt:sounds` | 12, 16 | the sounds and kits: a row of piano keys |  |
 | `bt:effects` | 12, 16 | the effects: a stomp box, its footswitch and its lamp |  |
 | `bt:grooves` | 12, 16 | the grooves: a grid of steps, some lit |  |

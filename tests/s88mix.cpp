@@ -330,6 +330,25 @@ int main() {
         o.seed = 8;
         const auto c = run(o, 1.5, nz);
         check(a == b && a != c, "SHUFFLE is the same for a seed and different for another");
+
+        // PICKUP: a tone only in each bar's last 1/16, silence otherwise. The remix echoes that 1/16 into every 1/16 of
+        // its bar, each quieter, then hands back: the bar after is the source's silence again.
+        o = RemixOpts();
+        o.mode = RM_PICKUP; o.length = 2; o.quant = 3; // 1 BAR, on the bar
+        const double s16 = SR * 60.0 / 120 / 4;
+        const auto pk = run(o, 6.0, [&](long i) { return long(std::floor(i / s16)) % 16 == 15 ? 0.5f * std::sin(6.2831853f * 500 * float(i) / SR) : 0.f; });
+        auto rms16 = [&](long j) { double e = 0; const size_t a0 = size_t(j * s16 + SR * 0.01), a1 = size_t((j + 1) * s16);
+            for (size_t i = a0; i < a1 && i < pk.size(); ++i) e += double(pk[i]) * pk[i]; return std::sqrt(e / double(a1 - a0)); };
+        long first = -1; // the first 1/16 of the remix: the first loud 1/16 that is not a bar's last
+        for (long j = 0; j < 40 && first < 0; ++j) if (j % 16 != 15 && rms16(j) > 0.01) first = j;
+        int echoed = 0;
+        for (long j = first; first >= 0 && j < first + 16; ++j) echoed += rms16(j) > 0.003;
+        double after = 0;
+        for (long j = first + 16; first >= 0 && j < first + 31; ++j) after = std::max(after, rms16(j));
+        std::printf("     PICKUP: starts at 1/16 %ld; %d of 16 echo (first %.3f, last %.3f); the bar after, louder than the source's silence by %.5f\n",
+                    first, echoed, first >= 0 ? rms16(first) : 0, first >= 0 ? rms16(first + 15) : 0, after);
+        check(first >= 0 && first % 16 == 0 && echoed == 16 && rms16(first + 14) < rms16(first) * 0.5 && after < 1e-3,
+              "PICKUP echoes the bar's last 1/16 through its length, fading, then plays on");
     }
 
     // ---------------------------------------------------------------- REMIX: back on the grid, without a click

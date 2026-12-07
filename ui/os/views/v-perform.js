@@ -47,7 +47,7 @@ const MASTER = [{ k: 'MASTER', name: 'OUT', col: 'g3' }, { k: 'RETURNA', name: '
 const REMIX = [['STUTTER', 'stutter', 't0', 'Repeats a slice, faster and faster'], ['SLOWDOWN', 'smooth', 't4', 'Tape stop'], ['SPEED UP', 'jump', 't1', 'Tape start'],
   ['HALF TIME', 'down', 't5', 'Half speed, in time'], ['DOUBLE TIME', 'up', 't2', 'Double speed, in time'], ['REVERSE', 'left', 't6', 'Plays backwards'], ['SHUFFLE', 'random', 't3', 'Reorders the slices of the bar'],
   ['SCRATCH', 'slide', 't7', 'Scratches back and forth'], ['GATE', 'steps', 't3', 'A rhythmic gate'], ['BUILD', 'stairs', 't1', 'Rolls that tighten towards the drop'], ['ECHO OUT', 'loop', 't4', 'Echoes out'],
-  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed']];
+  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed']];
 const LENS = ['1/4', '1/2', '1', '2', '4', '8'], LEN_BARS = [0.25, 0.5, 1, 2, 4, 8];
 const RX = () => U.perform.remix;
 // the engine's remix when it has one; else the stutter, for STUTTER (the others need the new engine)

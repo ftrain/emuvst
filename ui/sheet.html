@@ -28,7 +28,7 @@ const MEANS = {
 for (const n of ['TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT']) MEANS['fx:' + n] = 'Insert: ' + n.toLowerCase();
 for (const n of ['HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'TAPE ECHO', 'SHIMMER']) MEANS['fx:' + n] = 'Send effect: ' + n.toLowerCase();
 MEANS['fx:OFF'] = 'Effect: off';
-const RXM = { STUTTER: 'a slice, again and shorter', SLOWDOWN: 'a reel winding down', 'SPEED UP': 'a reel winding up', 'HALF TIME': 'two long beats', 'DOUBLE TIME': 'four short beats', REVERSE: 'a wave, an arrow back', SHUFFLE: 'arrows crossing', SCRATCH: 'a record and a hand', GATE: 'a square wave', BUILD: 'a crescendo to a drop', 'ECHO OUT': 'rings growing faint', 'FILTER DROP': 'the curve falls', 'AUTO REMIX': 'a die rolling' };
+const RXM = { STUTTER: 'a slice, again and shorter', SLOWDOWN: 'a reel winding down', 'SPEED UP': 'a reel winding up', 'HALF TIME': 'two long beats', 'DOUBLE TIME': 'four short beats', REVERSE: 'a wave, an arrow back', SHUFFLE: 'arrows crossing', SCRATCH: 'a record and a hand', GATE: 'a square wave', BUILD: 'a crescendo to a drop', 'ECHO OUT': 'rings growing faint', 'FILTER DROP': 'the curve falls', PICKUP: 'a note and its echoes', 'AUTO REMIX': 'a die rolling' };
 for (const [n, m] of Object.entries(RXM)) MEANS['rx:' + n] = 'Remix: ' + n.toLowerCase() + ', ' + m;
 const PMEANS = { arrow: 'Point', finger: 'Click this', hand: 'Drag to pan', grabbing: 'Panning', ns: 'Drag up and down', ew: 'Drag across', beam: 'Type here', pencil: 'Draw', eraser: 'Erase', bullseye: 'Aim: click a frame', rotate: 'Drag to turn', wait: 'Wait', no: 'Not here', cross: 'Pick a point' };
 const G = window.S88G, cv = document.getElementById('c');

@@ -13,6 +13,8 @@
 //   BUILD        retriggers accelerating toward the end with a rising high-pass and level: a snare-roll riser
 //   ECHO OUT     a throw: the dry cut, the echoes (a dotted 1/8) carry on and fade
 //   FILTER DROP  a resonant low-pass swept down and back up over the length
+//   PICKUP       the bar's last 1/16 caught and echoed a 1/16 apart, each echo softer and darker, over the length;
+//                then play comes back on the grid (Paul's)
 //   AUTO REMIX   a chain of the above by seed, a bar (or a beat) each, ending on a fill
 // Memory is allocated in prepare(); process() does not allocate.
 #pragma once
@@ -23,7 +25,7 @@
 namespace s88 {
 
 enum RemixMode { RM_STUTTER, RM_SLOWDOWN, RM_SPEEDUP, RM_HALF, RM_DOUBLE, RM_REVERSE, RM_SHUFFLE, RM_SCRATCH, RM_GATE, RM_BUILD,
-                 RM_ECHOOUT, RM_FILTERDROP, RM_AUTO, RM_COUNT };
+                 RM_ECHOOUT, RM_FILTERDROP, RM_PICKUP, RM_AUTO, RM_COUNT };
 extern const char* const REMIX_MODES[RM_COUNT];
 constexpr int numRemixLen = 6, numRemixQuant = 4, numRemixSlice = 5, numRemixCurve = 2;
 extern const char* const REMIX_LENGTHS[numRemixLen]; // 1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS, 8 BARS
@@ -87,6 +89,7 @@ private:
     std::vector<float> echo[2];
     size_t ew = 0;
     float echoLp[2] = {};
+    float pickLp[2] = {}; // PICKUP's darkening
 };
 
 } // namespace s88
