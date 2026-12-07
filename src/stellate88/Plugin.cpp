@@ -6,6 +6,7 @@
 #include "Files.h"
 #include "BinaryData.h"
 #include "Studio.h"
+#include "libMTSClient.h" // MTS-ESP (third_party/mts-esp, 0BSD): the DAW's tuning, 2b.4
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -132,7 +133,7 @@ public:
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
         startTimerHz(30);
     }
-    ~Processor() override { stopTimer(); }
+    ~Processor() override { stopTimer(); if (mts != nullptr) MTS_DeregisterClient(mts); }
 
     // The one place the sample library and the wavetable ROM are loaded: samples.json + samples.wav, tables.json +
     // tables.wav (the WAVs from the bundle's Resources folder, BinaryData if they are not there)
@@ -189,12 +190,22 @@ public:
                 if (bpm && *bpm > 0) { e.setHostClock(pos->getIsPlaying(), *bpm, ppq ? *ppq * 4 : 0); clock = true; }
             }
         if (!clock) e.clearHostClock();
+        // MTS-ESP (2b.4): a master's tuning, or one sent as MIDI Tuning Standard SysEx, where the song has none
+        const bool songTuned = e.current() != nullptr && e.current()->song.retuned;
+        for (const auto meta : midi) if (meta.numBytes > 4 && meta.data[0] == 0xF0) MTS_ParseMIDIDataU(mts, meta.data, meta.numBytes);
+        const bool dawTuned = mts != nullptr && (MTS_HasMaster(mts) || MTS_HasReceivedMTSSysEx(mts));
+        if (dawTuned) {
+            double hz[128];
+            for (int k = 0; k < 128; ++k) hz[k] = MTS_NoteToFrequency(mts, char(k), -1);
+            e.setHostTuning(hz, MTS_GetScaleName(mts));
+        } else e.setHostTuning(nullptr);
 
         int nm = 0;
         for (const auto meta : midi) {
             if (nm >= int(midiEvents.size()) || meta.numBytes < 2) continue;
             const uint8_t s = meta.data[0];
             if (s < 0x80 || s >= 0xF0) continue;
+            if (dawTuned && !songTuned && (s & 0xF0) == 0x90 && meta.numBytes > 2 && meta.data[2] > 0 && MTS_ShouldFilterNote(mts, char(meta.data[1]), -1)) continue; // (a key the DAW's map leaves out)
             midiEvents[size_t(nm++)] = { meta.samplePosition, s, meta.data[1], meta.numBytes > 2 ? meta.data[2] : uint8_t(0) };
         }
 
@@ -309,6 +320,7 @@ public:
     void changeProgramName(int, const juce::String&) override {}
 
     s88::Studio studio;
+    MTSClient* mts = MTS_RegisterClient(); // (MTS-ESP: answers equal temperament unless the user has it installed)
     std::mutex studioLock; // between the message thread and hosts that save or load state on other threads; never on the audio thread
     juce::Point<int> editorSize { screenW, screenH };
 

@@ -93,6 +93,8 @@ struct Status {
     int nTracks = 8;
     float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks] (the louder side)
     float masterLR[2] = {};          // the master's left and right, each its own peak (the same decay)
+    bool hostTuned = false;          // MTS-ESP: the DAW's tuning is playing (2b.4)
+    char hostTuning[32] = {};        // ... its scale's name
     float activity[numTracks][numVoices] = {};
     int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
     int slots = 0, slotsMax = poolPeriod; // the whole machine's, and the pool
@@ -180,6 +182,11 @@ public:
     bool takeParam(int i, float& v);
     void setHostClock(bool playing, double bpm, double pos16); // call before process() each block
     void clearHostClock() { host.valid = false; }
+    // ---- MTS-ESP (2b.4): the DAW's tuning, each key's frequency (nullptr: none), and its scale's name; the audio
+    // thread, before process(), each block. It plays where neither the song nor the track has a tuning of its own
+    // (the local tuning wins, as MTS-ESP asks), and never on a DRUMS track.
+    void setHostTuning(const double* hz, const char* name = nullptr);
+    double keyPitch(int t, double n) const; // a key's pitch on track t, as a fractional note: its tuning, the DAW's, or n
     // outs: main L/R; trackOuts: 16 channels (L/R per track) or nullptr
     void process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi = nullptr, int numMidi = 0);
 
@@ -332,6 +339,7 @@ private:
     bool anySolo = false;
     int click = 0, clickAt = 0, recStartAt = -1;
     struct Host { bool valid = false, playing = false; double bpm = 120, pos16 = 0; } host;
+    bool hostTuned = false; std::array<float, 128> hostTune {}; char hostTuneName[32] = {}; // (MTS-ESP: setHostTuning)
     bool hostWasPlaying = false;
     double expectedPos = -1;
     float params[numParams] = {};

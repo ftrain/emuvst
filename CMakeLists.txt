@@ -221,11 +221,12 @@ foreach(f ${STELLATE88_UI})
   list(APPEND STELLATE88_FLAT ${CMAKE_BINARY_DIR}/ui_flat/${flat})
 endforeach()
 juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_FLAT})
-target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp)
+target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp third_party/mts-esp/libMTSClient.cpp) # (MTS-ESP's client, 0BSD)
 target_compile_definitions(STELLATE88 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
-target_include_directories(STELLATE88 PRIVATE src/stellate88)
+target_include_directories(STELLATE88 PRIVATE src/stellate88 third_party/mts-esp)
+set_source_files_properties(third_party/mts-esp/libMTSClient.cpp PROPERTIES COMPILE_OPTIONS "-w") # (ODDSound's code as it comes: its warnings are not ours)
 
 # the standalone app opens the mix and every track's output on the device (18 channels: 1-2 the mix, 3-4 track 1, ...)
 if(TARGET STELLATE88_Standalone)
@@ -254,8 +255,9 @@ target_link_libraries(s88sync PRIVATE s88_engine)
 add_test(NAME s88sync COMMAND s88sync WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # alternate tunings (roadmap 2b.4): just, 19 equal, a map's reference, a track's own, drums untouched
-add_executable(s88tunings tests/s88tunings.cpp)
+add_executable(s88tunings tests/s88tunings.cpp third_party/mts-esp/libMTSClient.cpp)
 target_link_libraries(s88tunings PRIVATE s88_engine)
+target_include_directories(s88tunings PRIVATE third_party/mts-esp)
 add_test(NAME s88tunings COMMAND s88tunings WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # Golden renders: every preset and demo song, hashed (S88_UPDATE_GOLDEN=1 build/s88golden rewrites tests/golden)

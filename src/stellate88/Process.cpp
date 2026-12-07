@@ -93,6 +93,21 @@ void Engine::setHostClock(bool isPlaying, double hostBpm, double hostPos16) {
     host.pos16 = hostPos16;
 }
 
+void Engine::setHostTuning(const double* hz, const char* name) {
+    hostTuned = hz != nullptr;
+    if (!hostTuned) return;
+    for (int k = 0; k < 128; ++k) hostTune[size_t(k)] = hz[k] > 0 ? float(69 + 12 * std::log2(hz[k] / 440)) : float(k);
+    std::snprintf(hostTuneName, sizeof hostTuneName, "%s", name != nullptr && name[0] ? name : "MTS-ESP");
+}
+
+double Engine::keyPitch(int t, double n) const {
+    const Track& tr = cur->song.tracks[size_t(t)];
+    if (tr.retuned || !hostTuned || tr.mode == 3) return tr.tuned(n);
+    const double c = std::clamp(n, 0.0, 127.0);
+    const int a = std::min(126, int(c));
+    return hostTune[size_t(a)] + (c - a) * (hostTune[size_t(a + 1)] - hostTune[size_t(a)]);
+}
+
 void Engine::renderSpan(int i0, int i1) {
     if (i1 <= i0) return;
     for (int t = 0; t < cur->song.nTracks; ++t) renderTrackVoices(t, i0, i1);
@@ -178,7 +193,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     songCtx.keyPc = ((S.key % 12) + 12) % 12;
     songCtx.scale = pack::scaleMask(S.scale);
     songCtx.dspRev = S.machine.dsp;
-    songCtx.tune = S.retuned ? S.tune.data() : nullptr;
+    songCtx.tune = S.retuned ? S.tune.data() : hostTuned ? hostTune.data() : nullptr; // (the song's, or the DAW's: MTS-ESP)
     {
         long sceneBar = 0;
         const double p16 = std::max(0.0, clk.pos16);
@@ -619,6 +634,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.masterLR[0] = std::max(st.masterLR[0] * decay, pl);
     st.masterLR[1] = std::max(st.masterLR[1] * decay, pr);
     st.meters[numTracks] = std::max(st.masterLR[0], st.masterLR[1]);
+    st.hostTuned = hostTuned && !S.retuned;
+    std::snprintf(st.hostTuning, sizeof st.hostTuning, "%s", st.hostTuned ? hostTuneName : "");
     st.slots = 0;
     st.slotsMax = poolSize();
     for (int t = 0; t < numTracks; ++t) { // (section 35: the pad strips' and the groups' meters)

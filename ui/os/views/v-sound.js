@@ -487,7 +487,7 @@ V.envBox = envBox;
 function voice(tr, pt, x, y, w, h, drum) {
   const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound', right: 190 });
   if (!drum) { // the track's tuning (2b.4), in the panel's title bar: SONG, a built-in, or a Scala file
-    const tt = tr.tuning, song = (M.song.tuning || {}).name || 'EQUAL';
+    const tt = tr.tuning, song = (M.song.tuning || {}).name || (M.mts ? 'MTS-ESP' : 'EQUAL');
     K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: V.tuningOpts(tt, { label: 'SONG: ' + song, tip: 'The song\'s tuning (on CHORDS)' }), menuW: 160, short: v => v === 0 ? 'SONG' : undefined }));
     K.button('v.scl', x + w - 36, y + 2, 30, 15, { cmd: 'tuning.import', args: { where: 'track' }, label: 'SCL', icon: null, font: 'small' });
   }

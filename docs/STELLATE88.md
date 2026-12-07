@@ -4505,12 +4505,24 @@ built-ins.
 track's: SONG first, which names the song's) and SCL; not on a DRUMS track. LO-RES: SETUP's TUNING and SCALA FILE;
 SOUND VOICE's TUNING. Commands `song.tuning`, `track.tuning`, `tuning.import`, `tuning.set` (the import's).
 
-**Not yet.** MTS-ESP (the DAW's tuning): its client library is to be fetched and its licence checked. The keys on
-screen still draw twelve equal keys.
+**MTS-ESP** (branch s88-mts). The DAW's tuning reaches the plugin through ODDSound's MTS-ESP client
+(`third_party/mts-esp`, commit f214739, unchanged; 0BSD, compatible with GPLv3). It loads ODDSound's `libMTS` from
+its install path only if the user has MTS-ESP; otherwise it answers equal temperament and costs nothing. Each
+block the plugin reads every key's frequency from a master, or from MIDI Tuning Standard SysEx it has received,
+and hands them to the engine (`Engine::setHostTuning`). The local tuning wins, as MTS-ESP asks: the DAW's plays
+on a track only where neither the song nor the track has its own, and never on a DRUMS track
+(`Engine::keyPitch`). With the DAW's tuning on and no local one, a key the DAW's map leaves out is not played. The
+sends' RESONATOR and HARMONIZER follow it too. The tuning is taken at each note's start, not along a held note.
+The song's TUNING picker reads MTS-ESP and the scale's name in place of EQUAL while it plays (`M.mts`, from the
+status).
+
+**Not yet.** The keys on screen still draw twelve equal keys.
 
 **Tests.** `s88tunings`: a held sine's frequency counted: no tuning is equal (A 440); JUST's third is 5/4 and its
 fifth 3/2 within half a cent, the root at its equal pitch, and it moves with the key; 19 EQUAL's key is 1200/19
 cents and 19 keys an octave; a map's reference puts A at 432 Hz; a track's own tuning wins over the song's; a
-DRUMS pad does not move. UI (`kernel.js`): the Scala reader (cents, ratios, a description's name, a broken file
+DRUMS pad does not move; the DAW's tuning (every key a quarter tone up) plays where the song has none, with its name
+in the status, a song's own tuning wins over it, a DRUMS pad ignores it; the client turns a scale/octave SysEx
+message into frequencies (E 14 cents flat, G 2 sharp). UI (`kernel.js`): the Scala reader (cents, ratios, a description's name, a broken file
 refused, a keyboard map with `x`, a map refused without a scale); TUNING on CHORDS and on SOUND, valid in the schema,
 one undo each; a DRUMS track has none.

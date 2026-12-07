@@ -1,8 +1,10 @@
 // Alternate tunings (roadmap 2b.4), by ear's proxy: a held sine's frequency, counted. Equal temperament untouched;
 // just intonation on the song's key (its third 5/4, its fifth 3/2); 19 equal, a step a key from middle C; a keyboard
 // map's reference (A at 432 Hz); a track's own tuning over the song's; a DRUMS track never retuned; a glide ends on
-// the tuned pitch; the RESONATOR rings at the tuned pitch.
+// the tuned pitch. MTS-ESP: the DAW's tuning plays where the song has none, a song's own wins, drums never move, and
+// the client turns a MIDI Tuning Standard SysEx message into frequencies.
 #include "../src/stellate88/Studio.h"
+#include "libMTSClient.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -91,6 +93,45 @@ int main() {
         std::printf("     a track's own (19 equal) under a just song: %.3f; a DRUMS pad under 19 equal: %.3f (without: %.3f)\n", own, drum, drumEq);
         check(std::fabs(cents(own, et(60) * std::pow(2.0, 1.0 / 19))) < 0.5, "a track's own tuning over the song's");
         check(drumEq > 20 && std::fabs(cents(drum, drumEq)) < 0.5, "a DRUMS track is never retuned");
+    }
+
+    // MTS-ESP: the DAW's tuning (here, every key a quarter tone sharp), set each block as the plugin does
+    {
+        double hz[128];
+        for (int k = 0; k < 128; ++k) hz[k] = et(k + 0.5);
+        auto withHost = [&](const std::string& songTuning, int note, int mode) {
+            std::string tr = std::string("{\"name\":\"T\",\"mode\":") + std::to_string(mode) + ",\"level\":100," + (mode == 3 ? "\"kit\":[" + SINE + "]" : "\"patch\":" + SINE) + "}";
+            const std::string song = "{\"v\":2,\"bpm\":120,\"tracks\":[" + tr + "]," + DRY + (songTuning.empty() ? "" : ",\"tuning\":" + songTuning) + "}";
+            st.setSong(song);
+            e.allOff();
+            e.setHostTuning(hz, "QUARTER UP");
+            for (int b = 0; b < int(0.3 * SR / BLOCK); ++b) e.process(L.data(), R.data(), nullptr, BLOCK);
+            std::vector<float> out;
+            e.noteOn(0, note, 100);
+            for (int b = 0; b < int(0.6 * SR / BLOCK); ++b) { e.setHostTuning(hz, "QUARTER UP"); e.process(L.data(), R.data(), nullptr, BLOCK); out.insert(out.end(), L.begin(), L.end()); }
+            e.noteOff(0, note);
+            const Status s = e.status();
+            const double f = hzOf(out, size_t(0.2 * SR), out.size());
+            e.setHostTuning(nullptr);
+            return std::make_pair(f, std::string(s.hostTuned ? s.hostTuning : ""));
+        };
+        const auto host = withHost("", 69, 1), local = withHost(JUST, 60, 1), drum = withHost("", 0, 3);
+        std::printf("     MTS-ESP a quarter tone up: A %.3f (%s); a just song's C %.3f; a DRUMS pad %.3f\n", host.first, host.second.c_str(), local.first, drum.first);
+        check(std::fabs(cents(host.first, et(69.5))) < 0.5 && host.second == "QUARTER UP", "MTS-ESP: the DAW's tuning plays where the song has none, its name in the status");
+        check(std::fabs(cents(local.first, et(60))) < 0.5, "MTS-ESP: a song's own tuning wins over the DAW's");
+        check(std::fabs(cents(drum.first, play("", "", 0, 0, 3, 0))) < 0.5, "MTS-ESP: a DRUMS track never moves");
+    }
+    // the client library (third_party/mts-esp): a scale/octave tuning (one byte a note, cents + 64) sent as SysEx
+    {
+        MTSClient* c = MTS_RegisterClient();
+        const unsigned char syx[] = { 0xF0, 0x7E, 0x7F, 0x08, 0x08, 0x03, 0x7F, 0x7F, // non-real-time, all devices, MTS 8: scale/octave 1 byte, all channels
+                                      64, 64, 64, 64, 50, 64, 64, 66, 64, 50, 64, 50, 0xF7 }; // E 14 cents flat, G 2 sharp, A and B 14 flat: just-ish
+        MTS_ParseMIDIDataU(c, syx, int(sizeof syx));
+        const double e4 = MTS_NoteToFrequency(c, 64, -1), g4 = MTS_NoteToFrequency(c, 67, -1), c4 = MTS_NoteToFrequency(c, 60, -1);
+        std::printf("     MTS SysEx: C %.3f, E %.3f (%.1f cents), G %.3f (%.1f cents); received %d, master %d\n", c4, e4, cents(e4, et(64)), g4, cents(g4, et(67)), int(MTS_HasReceivedMTSSysEx(c)), int(MTS_HasMaster(c)));
+        check(MTS_HasMaster(c) || (MTS_HasReceivedMTSSysEx(c) && std::fabs(cents(e4, et(64)) + 14) < 0.5 && std::fabs(cents(g4, et(67)) - 2) < 0.5 && std::fabs(cents(c4, et(60))) < 0.5),
+              "MTS SysEx: a scale/octave message retunes each note by its cents (skipped if a master is running here)");
+        MTS_DeregisterClient(c);
     }
 
     std::printf("%s\n", failures ? "TUNINGS TEST FAILED" : "TUNINGS TEST PASSED");

@@ -48,7 +48,7 @@ V.followers = s => { const n = s.tracks.filter(t => t.mode !== 3 && (t.follow ||
 const setChord = (c, a, fields) => { const ch = Object.assign({}, c.s.progs[a.p].chords[a.i], fields); Object.keys(ch).forEach(k => { if (ch[k] === '' || ch[k] == null) delete ch[k]; }); hear(ch, c.s); K.say(V.followers(c.s)); return sync(c.s, [O.set(CP(a.p, a.i), ch)]); };
 
 // ---- tunings (2b.4): the choices a picker shows (the built-ins, then an imported one), and which one is on
-V.tuningOpts = (t, first) => (first ? [first] : []).concat(D.TUNINGS.slice(first ? 1 : 0).map(b => ({ label: b.name, tip: b.tip })), t && D.tuningIndex(t) < 0 ? [{ label: t.name, tip: 'Imported from a Scala file' }] : []);
+V.tuningOpts = (t, first) => (first ? [first] : []).concat(D.TUNINGS.slice(first ? 1 : 0).map((b, i) => !first && i === 0 && M.mts ? { label: 'MTS-ESP: ' + M.mts, tip: 'The DAW\'s tuning, from MTS-ESP' } : { label: b.name, tip: b.tip }), t && D.tuningIndex(t) < 0 ? [{ label: t.name, tip: 'Imported from a Scala file' }] : []);
 V.tuningAt = t => !t ? 0 : D.tuningIndex(t) > 0 ? D.tuningIndex(t) : D.TUNINGS.length; // (an imported one: after the built-ins)
 const tuningOf = i => i > 0 && i < D.TUNINGS.length ? JSON.parse(JSON.stringify(D.TUNINGS[i].t)) : null;
 // a .scl (a new tuning) or a .kbm (laid over the one there): the song's, or the selected track's own

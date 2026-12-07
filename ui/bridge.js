@@ -147,6 +147,7 @@
 // Live state (updated from the status)
 //   M.meters               Float32Array(17): [0..15] the tracks, [16] the master     M.masterMeter (the same as [16])
 //   M.masterLR             [left, right]: the master's two sides, each its own peak
+//   M.mts                  the DAW's tuning's name while MTS-ESP plays it (the plugin, where the song has none), or ''
 //   M.activity[t]          Float32Array(8) voice levels      M.pool  Int32Array(8)  each track's slots in use (M.status.slots, slotsMax, stolen: section 22)
 //   M.transport            {playing, posSteps, bar, bpm} read only; mode, rec, metro, quant settable (sent)
 //   M.fill, M.modWheel     settable (sent)                   M.speechNow, M.singer, M.rec (resample), M.tape
@@ -299,6 +300,7 @@ const MAXT = M.MAX_TRACKS || 16;
 M.meters = new Float32Array(MAXT + 1);
 M.masterMeter = 0;
 M.masterLR = [0, 0]; // the master's left and right peaks (the master meter is the louder)
+M.mts = '';
 M.activity = Array.from({ length: MAXT }, () => new Float32Array(8));
 M.pool = new Int32Array(MAXT);
 M.playSteps = new Int32Array(MAXT).fill(-1);
@@ -352,6 +354,7 @@ function onStatus(raw) {
   M.meters.fill(0);
   for (let t = 0; t < n; ++t) M.meters[t] = st.meters[t];
   M.meters[MAXT] = M.masterMeter = st.meters[n];
+  M.mts = st.mts || '';
   M.masterLR[0] = st.masterLR ? st.masterLR[0] : M.masterMeter; M.masterLR[1] = st.masterLR ? st.masterLR[1] : M.masterMeter;
   st.activity.forEach((a, t) => M.activity[t].set(a));
   M.pool.fill(0);

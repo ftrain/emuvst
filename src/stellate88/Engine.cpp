@@ -344,7 +344,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     const bool lineHeld = lv != nullptr && lv->on && lv->held && lv->note == int(rt.lastPitch) && othersHeld == 0; // one line, played legato
     const bool glides = P.glide > 0 || P.drv.porta > 0; // (a driver's portamento glides as a glide time does)
     const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? glides : P.glideMode == GM_SLIDE ? slide : lineHeld && glides);
-    start(t, vi, note, vel, P, false, false, flags, glide ? double(cur->song.tracks[size_t(t)].tuned(rt.lastPitch)) : -1); // (the last key, at its tuned pitch)
+    start(t, vi, note, vel, P, false, false, flags, glide ? keyPitch(t, rt.lastPitch) : -1); // (the last key, at its tuned pitch)
     return vi;
 }
 
@@ -439,7 +439,7 @@ void Engine::noteOff(int t, int note) {
                 v.nstack = w;
                 if (note == v.note) {
                     v.note = v.stack[v.nstack - 1];
-                    v.pitchTarget = cur->song.tracks[size_t(v.t)].tuned(v.note);
+                    v.pitchTarget = keyPitch(v.t, v.note);
                     if (patchOf(v).glideMode == GM_SLIDE) v.pitch = v.pitchTarget;
                 }
                 continue;
