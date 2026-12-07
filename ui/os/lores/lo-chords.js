@@ -18,7 +18,7 @@ function sequence(r, p) {
     const tiles = pr.chords.map((ch, i) => B('chord.select', { p: pi, i }, H.name(ch, s) + ' · ' + ch.beats, null, { on: U.chords.sel === i, col: 'amber', ink: 'ink', tip: H.name(ch, s) + ', ' + ch.beats + ' beats: tap to open it', click: () => { C.exec('chord.select', { p: pi, i }); C.exec('lo.view', { page: 'chords', v: 'chord' }); } }));
     if (!tiles.length) rows.push({ text: 'NO CHORDS YET', col: 'g5' });
     for (let i = 0; i < tiles.length; i += 4) rows.push({ row: fill(tiles.slice(i, i + 4), 4) });
-    rows.push({ row: [B('chord.add', { p: pi, i: pr.chords.length - 1 }, 'ADD A CHORD', 'plus', { face: 'plus', inkOff: 'white' }), B('prog.transpose', { p: pi, d: -1 }, 'DOWN', 'down'), B('prog.transpose', { p: pi, d: 1 }, 'UP', 'up')] });
+    rows.push({ row: [B('chord.add', { p: pi, i: pr.chords.length - 1 }, 'ADD A CHORD', 'plus', { primary: true }), B('prog.transpose', { p: pi, d: -1 }, 'DOWN', 'down'), B('prog.transpose', { p: pi, d: 1 }, 'UP', 'up')] });
     const users = s.scenes.filter(sc => V.progOfScene(s, sc) === pr).map(sc => sc.name);
     rows.push({ row: [B('lo.sheet', { kind: 'progScenes', p: pi }, users.length ? 'PLAYED IN ' + users.length + ' SCENE' + (users.length === 1 ? '' : 'S') : 'NO SCENE PLAYS IT', 'scene', { tip: 'Which scenes play this sequence' })] });
   }

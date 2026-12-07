@@ -29,9 +29,10 @@ void Studio::prepare(double sampleRate, int maxBlock) {
     publish();
 }
 
-void Studio::publish() {
+void Studio::publish(bool atBar) {
     if (!doc.isObject()) return;
     auto s = std::make_unique<Snapshot>();
+    s->atBar = atBar;
     s->song = songFromJson(doc);
     last = std::make_unique<Song>(s->song);
     s->bank = bnk;
@@ -113,6 +114,19 @@ bool Studio::setSong(Json j) {
     return true;
 }
 
+bool Studio::replaceSong(Json j) {
+    if (!j.isObject() || !j["tracks"].isArray() || j["tracks"].size() < 1) return false;
+    const Json old = std::move(doc);
+    doc = std::move(j);
+    if (onParamFromSong)
+        for (int i = 0; i < numParams; ++i) {
+            const float v = paramFromJson(doc, i);
+            if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
+        }
+    publish(true);
+    return true;
+}
+
 bool Studio::paramFromHost(int i, float v) {
     if (!doc.isObject() || std::fabs(paramFromJson(doc, i) - v) < 1e-4f) return false;
     paramToJson(doc, i, v); // the engine already has it; this keeps the document (and the screen) in step
@@ -178,25 +192,38 @@ Json Studio::wordsOf(int t, int p, const Json& opts) {
     std::vector<int> us(P.notes.size(), -1);
     if (from < 0) for (size_t i = 0; i < P.notes.size(); ++i) us[i] = P.notes[i].u;
     else {
-        const int sp = std::clamp(opts["from"].isNumber() ? opts["from"].integer(0) : eng->status().cur[from], 0, int(wt.patterns.size()) - 1);
+        const Status es = eng->status(); // (the pattern the source plays now; stopped: the one it shows)
+        const int sp = std::clamp(opts["from"].isNumber() ? opts["from"].integer(0) : es.playing ? es.cur[from] : wt.cur, 0, int(wt.patterns.size()) - 1);
         const Pattern& Q = wt.patterns[size_t(sp)];
         const double k = DIV_STEPS[tr.div] / DIV_STEPS[wt.div]; // a step of this track in the source's steps
-        double lastPos = -1;
+        auto at = [](const NoteEv& e) { return double(e.s) + double(e.o) / 100; };
+        // each note's place in its chord, from the top (the engine's Sequencer: the same place's syllable, else the top's)
+        auto ranks = [&](const std::vector<NoteEv>& ns) {
+            std::vector<int> r(ns.size(), 0);
+            for (size_t a2 = 0; a2 < ns.size(); ++a2)
+                for (size_t b2 = 0; b2 < ns.size(); ++b2)
+                    if (a2 != b2 && std::fabs(at(ns[a2]) - at(ns[b2])) < 1e-6 && (ns[b2].n > ns[a2].n || (ns[b2].n == ns[a2].n && b2 < a2))) ++r[a2];
+            return r;
+        };
+        const std::vector<int> rp = ranks(P.notes), rq = ranks(Q.notes);
         std::vector<int> order(P.notes.size());
         for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
-        auto at = [](const NoteEv& e) { return double(e.s) + double(e.o) / 100; };
-        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return at(P.notes[size_t(a)]) < at(P.notes[size_t(b)]); });
-        double prevAt = -1;
-        int prevU = -1;
+        std::stable_sort(order.begin(), order.end(), [&](int a2, int b2) { return at(P.notes[size_t(a2)]) < at(P.notes[size_t(b2)]); });
+        double took[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (each place's source note last taken)
         for (int i : order) {
             const double x = std::fmod(at(P.notes[size_t(i)]) * k, double(Q.len));
-            if (std::fabs(x - prevAt) < 1e-6) { us[size_t(i)] = prevU; continue; } // (a chord: one syllable)
+            const int myRank = rp[size_t(i)];
             const NoteEv* best = nullptr;
-            for (const auto& e : Q.notes) if (at(e) <= x + 1e-6 && at(e) + e.l > x + 1e-6 && (best == nullptr || at(e) > at(*best))) best = &e;
+            for (int round = 0; round < 2 && best == nullptr; ++round)
+                for (size_t q = 0; q < Q.notes.size(); ++q) {
+                    const NoteEv& e = Q.notes[q];
+                    if (rq[q] != (round == 0 ? myRank : 0) || !(at(e) <= x + 1e-6 && at(e) + e.l > x + 1e-6)) continue;
+                    if (best == nullptr || at(e) > at(*best)) best = &e;
+                }
             int u = -1;
-            if (best != nullptr && at(*best) != lastPos) { u = best->u; lastPos = at(*best); }
+            double& l = took[std::min(myRank, 7)];
+            if (best != nullptr && at(*best) != l) { u = best->u; l = at(*best); }
             us[size_t(i)] = u;
-            prevAt = x; prevU = u;
         }
     }
     for (size_t i = 0; i < P.notes.size(); ++i) {
@@ -335,8 +362,9 @@ int Studio::grabTape(double secsBack, double secsLen) {
     return i;
 }
 
-std::vector<int> Studio::chop(int si, int how) {
-    std::vector<int> s = bnk.chop(si, how);
+std::vector<int> Studio::chop(int si, int how, double bpm, double sixteenths) {
+    const double rate = si >= 0 && size_t(si) < bnk.samples.size() ? bnk.samples[size_t(si)].rate : 32000;
+    std::vector<int> s = bnk.chop(si, how, bpm > 0 && sixteenths > 0 ? sixteenths * 15 / bpm * rate : 0);
     samplesChanged();
     return s;
 }
@@ -353,6 +381,9 @@ bool Studio::slicesToKit(int t, int si) { // a chopped sample becomes a drum tra
     for (int k = 0; k < 8; ++k) {
         Json op = Json::object();
         op.set("type", "SAMPLE"); op.set("sample", si); op.set("slice", k % nsl); op.set("keytrack", 0); op.set("rrMode", 0);
+        Json sl = Json::array(); // (the chop goes with the song: section 31)
+        for (int x : s.slices) sl.push(x);
+        op.set("slices", sl);
         Json env = Json::object();
         env.set("a", 0); env.set("d", 4000); env.set("s", 100); env.set("r", 60);
         op.set("env", env);
@@ -525,10 +556,11 @@ std::string Studio::statusJson(bool withTape) const {
         o += ']';
     }
     o += "],\"drvRow\":[";
-    for (int t = 0; t < nt; ++t) { // the music driver (section 24): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
+    for (int t = 0; t < nt; ++t) { // the music driver (sections 24, 38): [arp, wave, pulse, filter rows, pad, ticks, wave, width] of the newest driven voice, or null
         if (t) o += ',';
         if (!s.drvOn[t]) { o += "null"; continue; }
-        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]); o += ']';
+        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]);
+        o += ','; num(s.drvTick[t]); o += ','; num(s.drvWave[t]); o += ','; num(s.drvPw[t]); o += ']';
     }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat

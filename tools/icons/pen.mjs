@@ -18,7 +18,9 @@
 //
 // The house style (what the lint holds every icon to):
 //   1. Each size is drawn for itself: a 12 is drawn on 12 pixels, not shrunk from a 16 or a 32, and a size that is
-//      not drawn falls back to the largest drawn one that fits, at 1x (G.icon never scales by a fraction).
+//      not drawn falls back to the largest drawn one that fits, at 1x (G.icon never scales: a big icon is a bigger
+//      drawing with more in it, as on the old machines, never a doubled small one; the UI tests fail on any call
+//      that asks for a size the icon is not drawn at, so a box that grows needs its drawing).
 //      12: a button glyph; the outline may touch the box but no colour may (the button pads it). 16 and 24: one
 //      pixel clear all round. 32: two.
 //   2. On the grid: rect and row/column edges on whole pixels; strokes whole pixels wide (1, 2 or 3); round things

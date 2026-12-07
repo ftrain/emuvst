@@ -19,7 +19,9 @@ enum MangleType {
     MG_FOLLOW, MG_SCALE, MG_CHORD, MG_HARMONY, MG_STRUM, MG_OCTAVE, MG_SLIDE, MG_VELOCITY, MG_HUMANIZE, MG_THIN,
     MG_ROLL, MG_ECHO, MG_DEVELOP, MG_JOIN, MG_SPLIT, MG_COUNT
 };
-enum DevelopWord { DW_AGAIN, DW_UP, DW_SLOW, DW_HEAD, DW_FLIPPED, DW_BACKWARDS, DW_OCTAVES, DW_BUSIER, DW_SPARSER, DW_HALF, DW_PEDAL, DW_WALKS, DW_EIGHTHS, DW_COUNT };
+enum DevelopWord { DW_AGAIN, DW_UP, DW_SLOW, DW_HEAD, DW_FLIPPED, DW_BACKWARDS, DW_OCTAVES, DW_BUSIER, DW_SPARSER, DW_HALF, DW_PEDAL, DW_WALKS, DW_EIGHTHS,
+    DW_GROWS, DW_LANDS, DW_CARRIES, DW_ANSWER, DW_SHORTER, DW_LATER, DW_LONGER, DW_DOUBLED, DW_PICKUP, DW_NOPICK, // (section 28: the band's other words)
+    DW_PADS, DW_RINGS, DW_CHUGS, DW_PICKS, DW_HATS, DW_RIDE, DW_FILL, DW_STOPS, DW_OUT, DW_COUNT };
 
 struct MangleParam { const char* id; const char* label; float min, max, def; const char* list; const char* help; }; // list: '|'-separated labels, the value an index
 struct MangleInfo {
@@ -78,6 +80,7 @@ struct MangleCtx {
     const int* liveHeld = nullptr;
     const int* liveVel = nullptr;
     int nLive = 0, liveStage = -1;
+    int layer = -1;     // a MANGLE operator's chain (its lifted operator, 0..3): its own dice; -1 the pattern's
 };
 
 // The chord track for a bar of a scene: c.chord, c.next and c.beat from the scene's sequence (sceneBar bars into it)
@@ -91,7 +94,14 @@ struct BarSource {
     virtual ~BarSource() = default;
     virtual bool step(long k, int& pat, int& local, int& pass) const = 0;
 };
-void buildBar(const MangleCtx& c, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch);
+// preFollow (optional): the bar's notes after the mangles and before the track follows the chords (a MANGLE operator's
+// chain that follows them itself takes those)
+void buildBar(const MangleCtx& c, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch, NoteList* preFollow = nullptr);
+// A MANGLE operator's layer for a bar (docs/STELLATE88.md 1): the track's bar (in: as it plays, or before the follow when
+// the layer's chain follows the chords itself) through the layer's chain, as a POLY track's, with its own dice. carry: the
+// layer's notes of the bar before still sounding (its ARP holds them); carryNext gets this bar's. plays: a pattern plays
+// (a rest: the layer rests too, but for an ARP's live notes, c.nLive). c's live fields are the layer's (or none)
+void layerBar(const MangleCtx& c, const OpLayer& L, const NoteList& in, bool plays, const NoteList& carry, NoteList& out, NoteList& carryNext, NoteList& scratch);
 // The mangles only (on a list already gathered)
 void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch);
 
@@ -104,7 +114,8 @@ void arpTick(const MangleDef& m, const int* held, const int* heldVel, int nheld,
 // Render: what pattern p of track t plays from its launch, mangles, lanes and humanize included, the same code and the
 // same dice as playback (the screen's ghost notes): bars bars (0: the pattern's length, or the mangles' cycle up to 64
 // steps), over scene `scene`'s chords (-1: the first scene that plays p on t). Notes: {s, n, l, v, p, c, r, o, g, a}.
-Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len);
+// layer: a MANGLE operator's layer's notes (Track::layers, the track's own patch's) instead of the track's (-1)
+Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len, int layer = -1);
 // where scheduleStep puts a note's humanize (both use it, so a render is what plays)
 void humanizeNote(const Song& s, int t, long k0, int i, double D, float human, double& at, int& vel);
 

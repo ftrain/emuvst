@@ -28,13 +28,20 @@ function build(M) {
   const stage = obj({ to: int(0, 63, 2), x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0), time: num(0, 600000, 400), sync: int(0, 64, 0) });
   // morph.from: a frame, or a point on a cube ({x, y, z} 0..127)
   const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
+  // a mangle (section 4): in a pattern's chain, or a MANGLE operator's (section 1, at most two)
+  S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
   S.op = obj({
-    type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 15, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
+    type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 38, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
-    sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-1, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
+    sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-2, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
     choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 5, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
+    mangles: arr(S.mangle, 0, 2), // (a MANGLE operator's chain)
     sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, SID ring from operator 1..4 (A..D), 0 none
+    // section 31: SUB (an octave under), a noise's DENSITY, PITCH MOD (how far the voice's pitch routes move it), ADDITIVE's partials
+    sub: num(0, 100, 0), dens: num(0, 100, 50), pmod: num(0, 200, 100), partials: arr(num(0, 100, 0), 0, 16),
+    // SAMPLE (section 31): COARSE semitones; ROOT the key it plays at its own pitch (-1 the sample's own); a chop it carries (frames; slice -2: BY KEY)
+    coarse: int(-48, 48, 0), root: int(-1, 127, -1), slices: nul(arr(int(0, 1e8, 0), 0, 33)),
   });
   // the music driver (section 24): a row lasts t ticks; c 0 a value, 1 LOOP to row v, 2 END; m, v, f, r by the table
   // (ARP: m 0 semitones, 1 a note; WAVE: v the wave or -1, f SYNC 1 RING 2 TEST 4 MUTE 8; PULSE and FILTER: m 0 SET, 1 ADD a tick; r resonance)
@@ -42,10 +49,14 @@ function build(M) {
   const drvTable = obj({ ops: int(0, 15, 1), rows: arr(drvRow, 0, 32) });
   S.drv = obj({ rate: int(0, 4, 0), sync: int(1, 48, 6), speed: num(10, 1000, 100), vib: obj({ depth: num(0, 1200, 0), speed: num(1, 255, 8), delay: num(0, 1000, 0) }),
     porta: num(0, 2400, 0), hr: int(0, 8, 0), chord: int(0, 16, 0), digi: bit(0), arp: drvTable, wave: drvTable, pulse: drvTable, filter: drvTable });
-  const lfo = obj({ shape: int(0, 11, 0), rate: num(0, 127, 50), sync: int(0, 12, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0) });
+  // an LFO (section 31): div M.LFO_DIVS (an older song's sync is read as its division), depth LFO n AMOUNT's base, glide (GLIDE S&H,
+  // DRAWN), steps DRAWN's drawn table (16 or 32, -100..100; none: the old curve)
+  const lfo = obj({ shape: int(0, 12, 0), rate: num(0, 127, 50), div: int(0, 20, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0),
+    depth: num(0, 100, 100), glide: num(0, 100, 0), steps: arr(num(-100, 100, 0), 0, 32) });
   // a route: a source (M.MOD_SRCS: 12 LFO 3, 13 LFO 4), a destination by name (M.DESTS; an older song's number reads as
   // the name it always was: M.destId), an amount
-  const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0), dst: either(oneOf(M.DESTS ? M.DESTS.map(x => x.id) : ['OFF'], 'OFF'), int(0, 24, 0)), amt: num(-100, 100, 0) });
+  const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0), dst: either(oneOf(M.DESTS ? M.DESTS.map(x => x.id) : ['OFF'], 'OFF'), int(0, 24, 0)), amt: num(-100, 100, 0),
+    via: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0) }); // (via: a second source the amount is scaled by, section 31)
   S.patch = obj({
     name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 6, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
     keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
@@ -62,7 +73,6 @@ function build(M) {
   // version 3 (section 11): a pattern carries its mangles and its lanes. A lane's dst names what it moves: a perform
   // parameter or a synth target by its name in LANE.DSTS ('CUTOFF', 'SEND A' ...), 'VELOCITY', or a mangle's parameter
   // as 'MANGLE <index in pattern.mangles> <parameter id>' ('MANGLE 0 hits').
-  S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
   S.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
   S.lane = obj({ dst: str(64, 'CUTOFF'), vals: arr(int(-1, 127, -1), 0, 64), play: oneOf(S.LANE_PLAY, 'LOOP'), on: bit(1) }, { req: ['dst', 'vals'] });
   // a SUB (section 19): a rectangle of the pattern (steps s..s+len-1, rows lo..hi: notes, or pads on a drum track) with
@@ -82,7 +92,7 @@ function build(M) {
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
-    programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
+    programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
     lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
     // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
     // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
@@ -517,7 +527,7 @@ function build(M) {
       let k = Math.max(0, tr.word | 0) % toks.length;
       for (const p of order) {
         const q = pats[p], len = q.len == null ? 16 : Math.max(1, Math.min(1024, q.len | 0)), notes = (q.notes || []).filter(n => n.s >= 0 && n.s < len);
-        for (const g of S.onsets(notes)) { for (const i of g) notes[i].w = toks[k % toks.length].slice(0, 24); k++; }
+        for (const g of S.onsets(notes)) { notes[g[0]].w = toks[k % toks.length].slice(0, 24); k++; } // (on the top note: its chord shares it)
       }
       tr.lyric = ''; tr.word = 0;
     });
@@ -526,8 +536,15 @@ function build(M) {
   // more than eight tracks: folded into eight (section 22; ui/os/doc/fold.js, as the engine's foldTracks)
   const Fold = (typeof window !== 'undefined' && window.S88Fold) || (typeof require === 'function' ? require('./fold.js') : null);
   S.fold = s => Fold ? Fold.fold(s) : s;
+  // a chord whose notes all carry the same word (as an earlier screen wrote them): on its top note alone, the chord
+  // sharing it (a note sings its own word, else its chord's: the same sound)
+  S.chordWords = s => {
+    const fix = notes => { if (!Array.isArray(notes)) return; for (const g of S.onsets(notes.filter(isObj))) { if (g.length < 2) continue; const ns = notes.filter(isObj), w0 = ns[g[0]].w; if (!w0 || ns[g[0]].ph) continue; if (g.every(i => ns[i].w === w0 && !ns[i].ph)) g.slice(1).forEach(i => { delete ns[i].w; }); } };
+    (s.tracks || []).forEach(t => isObj(t) && (t.patterns || []).forEach(q => { if (!isObj(q)) return; fix(q.notes); (q.subs || []).forEach(u => (u.vars || []).forEach(v => fix(v.notes))); }));
+    return s;
+  };
   S.migrate = input => {
-    const s = S.flowLyrics(S.fold(S.migrateRaw(input)));
+    const s = S.chordWords(S.flowLyrics(S.fold(S.migrateRaw(input))));
     s.tracks = (s.tracks || []).map(t => Object.assign({}, t, t.patch ? { patch: M.patch(t.patch) } : {}, Array.isArray(t.kit) ? { kit: t.kit.map(M.patch) } : {}));
     return fill(s);
   };

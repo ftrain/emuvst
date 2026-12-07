@@ -1,13 +1,15 @@
 // STELLATE 88.app: the machine (Stellate88.h) in an SDL3 window, or headless.
 //
-//   "STELLATE 88" [--lores] [floppy.png]             the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
-//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores] [--boot [full|short]]
+//   "STELLATE 88" [--lores [W [D]]] [floppy.png]     the app: the VDP-88 scaled by whole numbers, the engine on SDL3 audio
+//   "STELLATE 88" --headless --script x.s88 [--shot out.png] [--wav out.wav] [--ui dir] [--lores [W [D]]] [--boot [full|short]]
 //
 // The window shows the framebuffer (HI-RES 1024 x 640, or LO-RES 320 x 200: DMAOS's view.lores switches the mode and
 // the framebuffer follows) at the largest whole-number scale that fits (nearest-neighbour, letterboxed, retina-correct:
 // scaled in the display's pixels, not its points); a change of mode keeps the window and rescales. Cmd+F (or
 // Cmd+Ctrl+F) toggles fullscreen; Cmd+1/2/3 sizes the window to 1x, 2x, 3x pixels of the mode. The menu bar
-// (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up).
+// (MacHost.mm) runs DMAOS's own commands. --lores starts in LO-RES (view.lores {on: 1} once DMAOS is up); W, its grid's
+// width in logical pixels (320, 360, 400 or 433; 320 if left out), D its dots a logical pixel (2, or 1 for the old
+// look): the framebuffer is W D x 200 D.
 //
 // The start-up screen (spec 13.8, ui/os/boot.js) shows in the window as the setting says; a headless run skips it
 // unless --boot (then the script starts at the machine's first frame, the start-up screen up, in machine time).
@@ -22,6 +24,9 @@
 #include "stb_image_write.h"
 #include <chrono>
 #include <cmath>
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -127,6 +132,9 @@ void scriptKey(const std::string& spec, std::string& key, int& m) {
 //   page KEY                go to a page (arrange, notes, sound, table, mod, sample, voice, mix, perform, band, chords, files)
 //   menu ID                 a menu bar item (file.save, edit.undo, file.export ...)
 //   open PATH               a floppy PNG, as from the Finder      open-last-export   the one the last export wrote
+//   drop PATH...            files dropped on the window together (paths without spaces; @last-export: the floppy the
+//                           last export wrote): the first song opens
+//   drag-files N            N files held over the window (DROP TO LOAD), not yet dropped
 //   shot PATH [K]           the framebuffer at its size (the mode's) as a PNG; K: each pixel K x K (nearest)
 //   perf LABEL              how long DMAOS takes to draw a frame (the last, the worst since the last perf)
 //   reset-sound             forget the sound so far (the next expect-sound measures from here)
@@ -143,18 +151,20 @@ struct Runner {
         const Time end = t + ms * kMs;
         while (t < end) { t = std::min(end, t + Vdp88::kFrame); m.runUntil(t); }
     }
+    // a script's pointer is in logical pixels; the framebuffer has the mode's dots a logical pixel (LO-RES: 2)
+    void send(InputEvent e) { const float d = std::max(1.0f, float(std::atof(m.cpuA->eval("String(window.S88G ? S88G.D : 1)").c_str()))); e.x *= d; e.y *= d; m.io.post(e); }
     void post(InputEvent::Kind k, float x, float y, int buttons = 0, float dy = 0, int md = 0) {
         InputEvent e;
         e.kind = k; e.t = t; e.x = x; e.y = y; e.buttons = buttons; e.dy = dy; e.mods = md;
-        m.io.post(e);
+        send(e);
     }
     void key(const std::string& spec) {
         InputEvent e;
         scriptKey(spec, e.key, e.mods);
         e.code = e.key.size() == 1 && std::isalpha(static_cast<unsigned char>(e.key[0])) ? std::string("Key") + char(std::toupper(e.key[0])) : e.key;
-        e.t = t; e.kind = InputEvent::KeyDown; m.io.post(e);
+        e.t = t; e.kind = InputEvent::KeyDown; send(e);
         run(20);
-        e.t = t; e.kind = InputEvent::KeyUp; m.io.post(e);
+        e.t = t; e.kind = InputEvent::KeyUp; send(e);
         run(20);
     }
     void fail(const std::string& why) { ++fails; std::fprintf(stderr, "FAIL %s\n", why.c_str()); }
@@ -178,16 +188,16 @@ struct Runner {
             a >> x >> y;
             InputEvent e;
             e.pointerType = op == "tap" ? InputEvent::Touch : InputEvent::Pen; e.pointerId = op == "tap" ? 2 : 1000; e.x = x; e.y = y; e.buttons = 1; e.pressure = 0.6f;
-            e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
-            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
+            e.t = t; e.kind = InputEvent::PointerDown; send(e); run(17);
+            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; send(e); run(50);
         }
         else if (op == "swipe") { // a finger dragged on glass: down, eight moves, up (touch events, no hover)
             a >> x >> y >> x1 >> y1;
             InputEvent e;
             e.pointerType = InputEvent::Touch; e.pointerId = 2; e.x = x; e.y = y; e.buttons = 1; e.pressure = 0.6f;
-            e.t = t; e.kind = InputEvent::PointerDown; m.io.post(e); run(17);
-            for (int i = 1; i <= 8; ++i) { e.t = t; e.kind = InputEvent::PointerMove; e.x = x + (x1 - x) * i / 8; e.y = y + (y1 - y) * i / 8; m.io.post(e); run(17); }
-            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; m.io.post(e); run(50);
+            e.t = t; e.kind = InputEvent::PointerDown; send(e); run(17);
+            for (int i = 1; i <= 8; ++i) { e.t = t; e.kind = InputEvent::PointerMove; e.x = x + (x1 - x) * i / 8; e.y = y + (y1 - y) * i / 8; send(e); run(17); }
+            e.t = t; e.kind = InputEvent::PointerUp; e.buttons = 0; e.pressure = 0; send(e); run(50);
         }
         else if (op == "drag") {
             a >> x >> y >> x1 >> y1;
@@ -204,6 +214,13 @@ struct Runner {
         else if (op == "page") { m.cpuA->eval("S88V.go('" + rest + "')"); run(50); }
         else if (op == "menu") { m.cpuA->command(rest); run(50); }
         else if (op == "open") { if (!m.openFloppy(rest)) fail("open " + rest); run(300); }
+        else if (op == "drop") {
+            std::vector<std::string> paths;
+            for (std::string p; a >> p;) paths.push_back(p == "@last-export" ? m.fdc.lastExport : p);
+            if (m.openFiles(paths) != int(paths.size())) fail("drop " + rest);
+            run(300);
+        }
+        else if (op == "drag-files") { int n = 1; a >> n; m.cpuA->dragOver(n); run(17); }
         else if (op == "open-last-export") { if (m.fdc.lastExport.empty() || !m.openFloppy(m.fdc.lastExport)) fail("no export to open"); run(300); }
         else if (op == "shot") {
             std::string path = rest;
@@ -241,7 +258,9 @@ struct Runner {
     }
 };
 
-const char* kLoresOn = "S88C.exec('view.lores', { on: 1 })";
+std::string kLoresOn = "S88C.exec('view.lores', { on: 1 })";
+// --lores W D: LO-RES's grid (lo-frame.js LO.grid), then on
+std::string loresOn(int w, int d) { return "S88V.lo.grid = { w: " + std::to_string(w) + ", d: " + std::to_string(d) + " }; " + kLoresOn; }
 
 int headless(Stellate88& m, const std::string& script, const std::string& shot, const std::string& wav, bool lores, bool boot) {
     Runner r { m };
@@ -273,7 +292,7 @@ struct App {
     SDL_FRect dst { 0, 0, 1024, 640 };
     int fw = Vdp88::W, fh = Vdp88::H; // the framebuffer's size (the video mode's) the texture has
     std::vector<uint32_t> rgba = std::vector<uint32_t>(size_t(Vdp88::W * Vdp88::H)); // the largest mode's
-    std::vector<std::string> pendingOpen;
+    std::vector<std::string> dropped; // files dropped (or opened from the Finder) since the last frame: opened together
     bool ready = false, quit = false, lores = false;
     int buttons = 0;
     SDL_FingerID primaryFinger = 0;
@@ -317,19 +336,32 @@ struct App {
         if (id.rfind("view.scale", 0) == 0) { scale(std::atoi(id.c_str() + 10)); return; }
         if (id == "file.openFloppy") {
             std::string path;
-            if (host::openDialog("Open Floppy", host::userFolder("Songs"), { "png" }, path)) open(path);
+            if (host::openDialog("Open Floppy", host::userFolder("Songs"), { "png", "json" }, path)) open(path);
             return;
         }
         m.cpuA->command(id);
     }
-    void open(const std::string& path) { if (ready) m.openFloppy(path); else pendingOpen.push_back(path); }
+    // a file from the Finder, the Open menu or a drop: gathered, and opened together once DMAOS is up (a drop of several
+    // files is a DROP_FILE each, in one burst of events; the Finder opening several, one openFile each)
+    void open(const std::string& path) { dropped.push_back(path); }
+    void openDropped() {
+        if (!ready || dropped.empty()) return;
+        m.openFiles(dropped);
+        dropped.clear();
+    }
     void post(InputEvent e) { e.t = m.now(); m.io.post(e); }
 
     void event(const SDL_Event& ev) {
         InputEvent e;
         switch (ev.type) {
         case SDL_EVENT_QUIT: quit = true; break;
+        // files dragged over the window (SDL says where they are as they move; macOS keeps saying so while they are
+        // held): DROP TO LOAD; dropped, each file a DROP_FILE, then DROP_COMPLETE. The Finder's double-click and a
+        // floppy dragged onto the Dock icon come as DROP_FILEs too (SDL's application:openFile:, the document type
+        // in Info.plist), before the window has a song if the app was not running
+        case SDL_EVENT_DROP_BEGIN: case SDL_EVENT_DROP_POSITION: if (ready) m.cpuA->dragOver(0); break;
         case SDL_EVENT_DROP_FILE: if (ev.drop.data) open(ev.drop.data); break;
+        case SDL_EVENT_DROP_COMPLETE: if (ready) m.cpuA->dragEnd(); openDropped(); break;
         // a finger on glass or a pen (an iPad's, a tablet's): pointer events of their own kind; the mouse events SDL
         // makes up from them are dropped below. A trackpad's fingers are not touches (it moves the mouse).
         case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_UP: case SDL_EVENT_FINGER_MOTION: {
@@ -459,14 +491,14 @@ struct App {
         while (!quit) {
             SDL_Event ev;
             while (SDL_PollEvent(&ev)) event(ev);
+            openDropped();
             Time wall = base + Time(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * kSecond);
             if (wall - m.now() > 100 * kMs) { base -= wall - m.now() - 20 * kMs; wall = m.now() + 20 * kMs; }
             m.runUntil(wall);
             if (!ready && m.now() > 500 * kMs && m.cpuA->eval("!!(window.STELLATE88_UI && window.S88 && S88.song && S88.libraryLoaded)") == "true") {
                 ready = true;
                 if (lores) m.cpuA->eval(kLoresOn);
-                for (const auto& p : pendingOpen) m.openFloppy(p);
-                pendingOpen.clear();
+                openDropped(); // (files the Finder opened the app with)
             }
             followMode();
             m.vdp.toRGBA(rgba.data());
@@ -505,6 +537,7 @@ struct App {
 
 int main(int argc, char** argv) {
     bool isHeadless = false, lores = false, boot = false;
+    int loW = 320, loD = 2;
     std::string bootMode;
     std::string script, shot, wav, ui;
     std::vector<std::string> files;
@@ -516,7 +549,9 @@ int main(int argc, char** argv) {
         else if (a == "--shot") shot = next();
         else if (a == "--wav") wav = next();
         else if (a == "--ui") ui = next();
-        else if (a == "--lores") lores = true;
+        else if (a == "--lores") { lores = true; // (then maybe its width and its density)
+            auto num = [&] { return i + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[i + 1][0])) ? std::atoi(argv[++i]) : 0; };
+            if (const int w = num()) { loW = w; if (const int d = num()) loD = d; } }
         else if (a == "--boot") { boot = true; bootMode = (i + 1 < argc && (std::string(argv[i + 1]) == "full" || std::string(argv[i + 1]) == "short")) ? next() : "full"; }
         else if (a.rfind("-psn_", 0) == 0) {} // old Finder launches
         else if (a.size() > 4 && a[0] != '-') files.push_back(a);
@@ -525,6 +560,7 @@ int main(int argc, char** argv) {
     m.cpuA->verbose = std::getenv("S88_VERBOSE") != nullptr || !isHeadless;
     m.cpuA->bootMode = isHeadless ? (boot ? bootMode : "off") : bootMode; // (the window: the setting, unless --boot names one)
     if (!m.powerOn()) std::fprintf(stderr, "STELLATE 88: DMAOS did not boot cleanly (see above)\n");
+    kLoresOn = loresOn(loW, loD);
     if (isHeadless) return headless(m, script, shot, wav, lores, boot);
     App app { m };
     app.shot = shot;

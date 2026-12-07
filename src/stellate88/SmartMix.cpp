@@ -499,20 +499,23 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             if (fc > 0) toneFc = toneFc > 0 ? std::min(toneFc, fc) : fc;
         }
         std::vector<float> toned(toneFc > 0 ? nb : 0, 0.f);
+        // the sound a note plays: the track's patch (src -1) or a MANGLE operator's layer's (its own notes, below)
+        int src = -1;
         auto voiceAt = [&](int note, int vel, int lane) -> const Voice& {
-            const long key = (long(note) * 128 + vel) * 130 + (lane + 1);
+            const Patch& SP = src < 0 ? tr.patch : tr.layers[size_t(src)].patch;
+            const long key = (long(note) * 128 + vel) * 130 + (lane + 1) + long(src + 1) * 4000000L;
             auto it = voices.find(key);
             if (it == voices.end()) {
-                Voice v = voiceOf(tr.patch, note, vel, bank, c, comp, lane, toneFc);
-                v.gainDb += preInsertDb(tr.patch, comp);
+                Voice v = voiceOf(SP, note, vel, bank, c, comp, lane, toneFc);
+                v.gainDb += preInsertDb(SP, comp);
                 // its spectrum: by note and cut lane (the velocity's part in it left out: a velocity 100's), once
-                const long sk = long(note) * 130 + (lane + 1);
+                const long sk = long(note) * 130 + (lane + 1) + long(src + 1) * 20000L;
                 auto si = spectra.find(sk);
                 if (si == spectra.end()) {
                     const auto ck = std::make_tuple(t, sk, long(std::lround(toneFc)));
                     if (spectrumCache && spectrumCache->count(ck)) si = spectra.emplace(sk, spectrumCache->at(ck)).first;
                     else {
-                        si = spectra.emplace(sk, voiceOf(tr.patch, note, 100, bank, c, comp, lane, toneFc, true).shape).first;
+                        si = spectra.emplace(sk, voiceOf(SP, note, 100, bank, c, comp, lane, toneFc, true).shape).first;
                         if (spectrumCache) spectrumCache->emplace(ck, si->second);
                     }
                 }
@@ -522,16 +525,18 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             return it->second;
         };
         // the cache of the rendered notes: a pattern under a scene for some bars
-        std::map<std::tuple<int, int, int>, std::pair<Json, int>> rendered;
+        std::map<std::tuple<int, int, int, int>, std::pair<Json, int>> rendered;
+        const int nsrc = drums ? 0 : int(tr.layers.size());
+        for (src = -1; src < nsrc; ++src) // the track's notes, then each layer's (its chain's notes, on its own sound)
         for (const Sec& x : secs) {
             if (x.scene < 0 || x.scene >= int(s.scenes.size())) continue;
             const int p = s.scenes[size_t(x.scene)].pats[t];
             if (p < 0 || p >= int(tr.patterns.size())) continue;
             // (a pattern with SUBs: the section as it plays, up to 128 bars, so each variant counts its share of the loops)
             const int bars = std::min(x.bars, tr.patterns[size_t(p)].subs.empty() ? 32 : 128);
-            auto key = std::make_tuple(x.scene, p, bars);
+            auto key = std::make_tuple(x.scene, p, bars, src);
             auto it = rendered.find(key);
-            if (it == rendered.end()) { int len = 16; Json notes = renderPattern(s, t, p, bars, x.scene, len); it = rendered.emplace(key, std::make_pair(std::move(notes), len)).first; }
+            if (it == rendered.end()) { int len = 16; Json notes = renderPattern(s, t, p, bars, x.scene, len, src); it = rendered.emplace(key, std::make_pair(std::move(notes), len)).first; }
             const Json& notes = it->second.first;
             const Pattern& pat = tr.patterns[size_t(p)];
             const LaneDef* cutL = nullptr;
@@ -541,7 +546,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             // a LEVEL lane (Process.cpp: the strip's level is the lane's value, 0..127 over 0..100, while it holds one; a
             // step's -1 holds the last; a pattern without the lane, the fader): its power against the fader's, step by
             // step, into the beats the steps fall in
-            if (lvlL && tr.level > 0) {
+            if (lvlL && tr.level > 0 && src < 0) {
                 const long steps = long(std::ceil(double(x.bars) * 4 * B / stepSec - 1e-9));
                 double held = -1;
                 for (long k = 0; k < steps; ++k) {
@@ -632,7 +637,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                         noteSecs += B;
                         continue;
                     }
-                    if (tr.mode != MODE_POLY && i + 1 < ns.size()) len = std::min(len, std::max(stepSec * 0.25, std::get<0>(ns[i + 1]) - st));
+                    if (tr.mode != MODE_POLY && src < 0 && i + 1 < ns.size()) len = std::min(len, std::max(stepSec * 0.25, std::get<0>(ns[i + 1]) - st)); // (a layer is polyphonic)
                     noteSecs += len;
                     const Voice& v = voiceAt(note, vel, cl);
                     const double end = v.tail(len);
@@ -662,11 +667,13 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         if (!drums) {
             const Patch& P = tr.patch;
             const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
-            int best = -1;
-            for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) best = k;
+            int best = -1, bestType = OP_OFF;
+            for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) { best = k; bestType = P.ops[size_t(k)].type; }
+            for (const OpLayer& L : tr.layers) // (a layer's operator is a carrier too)
+                if (best < 0 || P.ops[size_t(L.op)].level > P.ops[size_t(best)].level) { best = L.op; bestType = L.type; }
             if (best >= 0) {
-                ctxDb += c.ctx[std::clamp(P.ops[size_t(best)].type, 0, OP_TYPE_COUNT - 1)];
-                if (P.ops[size_t(best)].type == OP_VOICE && !tr.words.empty()) ctxDb += c.sung;
+                ctxDb += c.ctx[std::clamp(bestType, 0, OP_TYPE_COUNT - 1)];
+                if (bestType == OP_VOICE && !tr.words.empty()) ctxDb += c.sung;
             }
         }
         for (float& x : te.bins) x = float(x * fromDb10(ctxDb) / B);

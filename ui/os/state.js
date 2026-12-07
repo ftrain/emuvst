@@ -15,11 +15,11 @@ const SHAPE = {
   words: { pick: -1 }, // the note whose word is shown (NOTES' WORDS lane and LYRIC: spec 21.x)
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0, view: 0 }, // view 0 ARRANGE, 1 PERFORM (14.3)
-  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
-  sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
+  table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false, layer: 0, zNow: 0 }, // (layer: GRID's layer of Z looked at when the operator does not play the set)
+  sample: { cat: null, sel: null, q: '', audition: null, last: 60, chopBy: 0 },
   mix: { insertTrack: -1, slot: 0, scroll: 0, busy: 0, smart: null }, // smart: SMART MIX's report, open; busy: it is rendering
   perform: { held: {}, targets: {}, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, hold: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
-  band: { genre: null, seed: 1, themes: null, sort: 'FAMILY', desc: 0, q: '', journey: [], reveal: null },
+  band: { genre: null, seed: 1, amount: 50, said: '', sort: 'FAMILY', desc: 0, q: '', reveal: null, members: [1, 1, 1, 1], length: 'FULL', lyric: '' }, // amount: MIX IN's; said: what the last change did; members, length, lyric: NEW SONG's (28)
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },
@@ -28,7 +28,7 @@ const SHAPE = {
   tapeSel: null,
   pop: null, // the pop-over open (SOUND's algorithms and kinds, TABLE's)
   chords: { p: 0, sel: -1 },
-  drv: { tab: 0, row: [0, 0, 0, 0], scroll: [0, 0, 0, 0], lo: 0 }, // DRIVER (section 24): the table in focus, each table's selected row and scroll; LO-RES's table
+  drv: { tab: 0, row: [0, 0, 0, 0], scroll: [0, 0, 0, 0], lo: 0, held: null }, // DRIVER (sections 24, 38): the table in focus, each table's selected row and scroll; LO-RES's table; the note AUDITION holds
   modFocus: -1, // MOD: the route a MODULATE made (lit) // CHORDS and the chord lane: the sequence, the chord being edited
   transport: null, // the transport's statechart state (ui/os/transport.js), set at start
   // LO-RES (spec 13.6, 13.7, ui/os/lores/): on, the tab (play notes arrange mix more), the card MORE shows ('' its

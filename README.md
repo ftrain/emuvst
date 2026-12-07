@@ -115,7 +115,8 @@ never happened. `docs/STELLATE88.md` is its spec.
   PROGRESSION, ACID, THEME, DEVELOP and more). They run on the patterns and on
   incoming MIDI.
 - **The Stellate band:** a composer for 516 genres, on the COMPOSE page, browsed
-  as a list by family; a song in one, or a journey through several.
+  as a list by family: a new song in one (a seed at a time), or one mixed into
+  the song playing, heard from the next bar, with an UNDO right there.
 - **The budget:** eight tracks share the ISD-88's 256 operator slots, a 16 MB
   sample ROM and 2 MB of RAM; the EXPANDED card doubles them.
 - **Perform:** moves that land in musical time.
@@ -147,6 +148,13 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 - CPU, on an M1 Ultra, one core:
   - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
   - in WebAssembly: about 20%.
+
+### iPhone and iPad
+
+Two ways, both in [docs/IPHONE.md](docs/IPHONE.md): the browser version as an installable web app (a manifest, a
+service worker for offline use, icons from `tools/make_app_icons.mjs`; `node tools/build_pwa.mjs` makes the folder
+to host, `.github/workflows/pages.yml` publishes it to GitHub Pages when started by hand), or the plugin as an iOS
+app with an AUv3 inside (`cmake -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS`; `cmake/ios.cmake`).
 
 ### STELLATE 88.app (native, macOS)
 
@@ -264,8 +272,7 @@ written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
 `smartMix(opts)` (src/stellate88/SmartMix.h, ui/bridge.js) balances a song from
 its model alone: no audio is rendered. It is calibrated against the engine
 offline: `node tools/smartcal_corpus.js DIR` makes a corpus (band builds, the
-demo songs, MORE LIKE moves, JOURNEYs and their sections, songs with LEVEL and
-VELOCITY lanes), `build/s88smartcal DIR` measures it against the estimate (by
+demo songs, MORE LIKE moves, songs with LEVEL and VELOCITY lanes), `build/s88smartcal DIR` measures it against the estimate (by
 kind of sound, density, insert, role; the renders are kept in DIR), and
 `--write` fits `src/stellate88/SmartMixFit.h` and each factory sound's trim in
 `SmartMixPresets.h`. Run it after a change to the voice, the presets or the
@@ -322,9 +329,8 @@ The Stellate band (`ui/stellate.js`, section 8 of `docs/STELLATE88.md`) is a
 port of the composer in Stellate's lilguys firmware: pick one of the 516 genres
 in `ui/genres.json` (made by `tools/make_genres.py` from Stellate's genre data)
 and it writes the whole song: the form, the chord track, a pattern per section
-per member, the scenes and the sounds. `buildJourney` makes a song through
-genres picked in order, a section each, a track a member, its sound changing by
-program change; `addMember` writes one member from any genre into a song (MORE
+per member, the scenes and the sounds. `moreLike` pushes a song toward a genre
+(COMPOSE's MIX IN); `addMember` writes one member from any genre into a song (MORE
 LIKE uses it for a member a song lacks). `node tools/test_band.js`
 builds every genre at three seeds and checks each note is in key and off
 clashes; `tools/band-spread.txt` shows what it wrote for a spread of genres.

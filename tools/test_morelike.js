@@ -2,8 +2,7 @@
 // Over the demo songs and a spread of target genres: AMOUNT 0 changes nothing; any amount keeps the song's identity
 // (its sections and their bars, its chord sequences' roots and functions, its lyrics, its themes' contours: each moved
 // pattern's pitches, octaves and re-strikes aside, run in the order they were); AMOUNT 100 is the target's tempo and
-// swing, its kit and its members' instruments; the same seed gives the same song, another seed another; a JOURNEY's
-// sections go monotonically along the path and end at the target.
+// swing, its kit and its members' instruments; the same seed gives the same song, another seed another.
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -75,58 +74,25 @@ for (const [f, song] of songs) {
   if (JSON.stringify(a) !== JSON.stringify(b)) say('not deterministic: ' + f + ' > TECHNO 60% seed 9');
   if (JSON.stringify(a) === JSON.stringify(c)) say('a re-roll (another seed) changed nothing: ' + f + ' > TECHNO 60%');
 }
-// journeys: the sections through the genres in order (the song's, those picked, the target), every one heard
-const journeys = [['GREGORIAN', 'TECHNO', []], ['JAZZ', 'DRUM+BASS', ['DUB']], ['AMBIENT', 'PUNK', ['HOUSE', 'BLUES']]];
-const jout = [];
-for (const [from, to, way] of journeys) {
-  const s = band.build(null, { genre: from, seed: 3 });
-  const j = band.moreLike(s, { genre: to, amount: 100, seed: 3, journey: true, via: way });
-  const secs = j.band.moreLike.sections, order = [from].concat(way, [to]);
-  way.forEach(w => { if (!secs.some(x => x.genre === w)) say('journey ' + from + ' > ' + to + ': ' + w + ' is not played'); });
-  if (secs[0].genre !== from || secs[secs.length - 1].genre !== to) say('journey ' + from + ' > ' + to + ': does not start at the song and end at the target');
-  const idx = secs.map(x => order.indexOf(x.genre));
-  for (let i = 1; i < idx.length; ++i) if (idx[i] < idx[i - 1] || idx[i] < 0) say('journey ' + from + ' > ' + to + ': section ' + (i + 1) + ' is out of order');
-  if (j.tracks.length > 8) say('journey ' + from + ' > ' + to + ': ' + j.tracks.length + ' tracks');
-  if (j.sections.length !== s.sections.length) say('journey ' + from + ' > ' + to + ': the sections changed');
-  jout.push(from + ' > ' + (way.length ? way.join(' > ') + ' > ' : '') + to + ': ' + secs.map(x => x.genre).join(' -> '));
-}
-// a journey's mix, section by section (B.journeyMix), with a stand-in SMART MIX: each section's tracks wanted at a level
-// of its own genre's (by the profile's name length: deterministic, different across sections); the opening's levels
-// are the first section's; a later section's differing levels are LEVEL lanes on its patterns; the master's gain once
-(async () => {
-  const s = band.build(null, { genre: 'GREGORIAN', seed: 3 });
-  const j = band.moreLike(s, { genre: 'TECHNO', amount: 100, seed: 3, journey: true });
-  const calls = [];
-  const fake = async (songJson, profile, extra) => {
-    if (extra && extra.levels === 0) return { ops: [] }; // (the EQ and inserts' pass over the whole journey: none here)
-    const one = JSON.parse(songJson), sec = one.sections[0], sc = one.scenes.find(x => x.id === sec.scene), si = j.sections.findIndex(x => x.scene === sec.scene);
-    calls.push(si);
-    const ops = sc.pats.map((p, t) => p < 0 ? null : { op: 'set', path: ['tracks', t, 'level'], value: 20 + 10 * ((si + t) % 6) }).filter(Boolean);
-    ops.push({ op: 'set', path: ['mix', 'gain'], value: si });
-    return { ops };
-  };
-  const m = await band.journeyMix(j, fake);
-  if (calls.length !== j.sections.length) say('journey mix: SMART MIX ran ' + calls.length + ' times for ' + j.sections.length + ' sections');
-  let wrong = 0;
-  m.sections.forEach((sec, si) => {
-    const sc = m.scenes.find(x => x.id === sec.scene);
-    sc.pats.forEach((p, t) => {
-      if (p < 0) return;
-      const want = 20 + 10 * ((si + t) % 6), lane = (m.tracks[t].patterns[p].lanes || []).find(l => l.dst === 'LEVEL');
-      const got = lane ? lane.vals[0] / 127 * 100 : m.tracks[t].level;
-      if (Math.abs(20 * Math.log10(got / want)) > 1.1) ++wrong;
-    });
-  });
-  if (wrong) say('journey mix: ' + wrong + ' section-tracks not at the level their section wanted');
-  if (!(m.mix && typeof m.mix.gain === 'number')) say('journey mix: no master gain');
-  console.log('journey mix (a stand-in SMART MIX): ' + m.band.moreLike.mix.lanes + ' LEVEL lanes, master gain ' + m.mix.gain + ', ' + wrong + ' section-tracks off');
-  finish();
-})();
+finish();
 function finish() {
+// casting (docs/STELLATE88.md 27): MORE LIKE casts through the same table: a folk song's singer moved all the way to
+// DEATH METAL growls (low, dark, driven), to GRAND OPERA sings as a trained soprano; a singer moved to a genre with no
+// singer of its own takes that genre's vocal style
+{
+  const vop = t => t && t.patch && (t.patch.ops || []).find(o => o && o.type === 'VOICE');
+  const src = band.build(null, { genre: 'APPALACHIAN', seed: 3 }), lead = s => s.tracks[s.band.members[3]];
+  const dm = band.moreLike(src, { genre: 'DEATH METAL', amount: 100, seed: 5 }), v1 = vop(lead(dm));
+  if (!v1 || v1.voiceType !== 0 || (lead(dm).patch.drive || 0) < 50) say('APPALACHIAN > DEATH METAL 100: the singer does not growl');
+  const op = band.moreLike(src, { genre: 'GRAND OPERA', amount: 100, seed: 5 }), v2 = vop(lead(op));
+  if (!v2 || v2.voiceType !== 3 || (lead(op).patch.speech || {}).vib < 55) say('APPALACHIAN > GRAND OPERA 100: the singer is not a trained soprano');
+  const tk = band.moreLike(src, { genre: 'TECHNO', amount: 100, seed: 5 }), v3 = vop(lead(tk));
+  if (v3 && v3.voiceType !== band.vocalStyleFor(band.genre('TECHNO')).op.voiceType) say('APPALACHIAN > TECHNO 100: the singer kept its folk voice');
+  console.log('casting: MORE LIKE moves the singer through the vocal styles (DEATH METAL growls, GRAND OPERA trained, TECHNO deadpan)');
+}
 const okContour = contourOk / Math.max(1, contourAll) >= 0.95;
 console.log(checked + ' moves over ' + songs.length + ' songs and ' + targets.length + ' genres; the slowest ' + ms + ' ms');
 console.log('contours kept: ' + contourOk + ' of ' + contourAll + ' moved patterns (' + (100 * contourOk / Math.max(1, contourAll)).toFixed(1) + '%)');
-jout.forEach(x => console.log('  ' + x));
 if (bad.length) console.log(bad.length + ' problems:\n  ' + bad.slice(0, 30).join('\n  '));
 console.log(!bad.length && okContour ? 'PASS' : 'FAIL');
 process.exit(!bad.length && okContour ? 0 : 1);

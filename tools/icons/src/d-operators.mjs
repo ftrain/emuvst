@@ -2,8 +2,9 @@
 // Each is the thing that makes the sound. Three of them are a screen showing a wave, the same screen at every size
 // (black glass, the wave in its colour, the case's strip of controls under it): OSC a sine on a grey scope, PD the
 // sine bent on a magenta one, TABLE a stack of such screens, front to back. FM a transistor radio, PLUCK a guitar,
-// SAMPLE a cassette, VOICE a head in profile singing (its mouth open, the sound going out), DRUM a snare and its
-// sticks, OFF an empty wall socket.
+// SAMPLE a cassette, VOICE a singer in profile (hair swept back, mouth open, a note going out), MANGLE the laundry
+// mangle of the MANGLE page (its 12 and 16 are the page's; 32 drawn for the card), DRUM a snare and its sticks, OFF
+// an empty wall socket.
 import { sin, pd } from '../pen.mjs';
 
 // a hand-placed bitmap: rows of the size, every pixel decided
@@ -17,6 +18,7 @@ const samp = (fn, w, yc, amp) => Array.from({ length: w }, (_, i) => Math.round(
 
 // ---------------------------------------------------------------- 12
 const OPS12 = {
+  MANGLE: 'pMangle@12',
   // a scope: a sine on the black glass, the grey strip of controls under it, its lamp
   OSC: bm([
     '............',
@@ -90,19 +92,8 @@ const OPS12 = {
     '#dddKKKKddd#',
     '############']),
   // a head in profile, facing right, singing: the mouth open, the sound going out
-  VOICE: bm([
-    '..####......',
-    '.#ssss#.....',
-    '#ssssss#....',
-    '#ssss#ss#...',
-    '#sssssss#.#.',
-    '#ssssss##..#',
-    '#ssss###.#.#',
-    '#sssss#..#.#',
-    '.#sssss#.#.#',
-    '..#sss#...#.',
-    '..#sss#.....',
-    '..#####.....']),
+  VOICE: P => P.bits(1, 1, [' nnnn   ', 'nnnnss  ', 'nnnssss ', 'nnnsssss', 'nnnssss ', 'nnnsss  ', ' nnssss ', '  ssss  ', '  sss   ', '  sss   ']).outline()
+    .px(6, 3, 'K').px(7, 6, 'R').rect(9, 6, 2, 2, 'K').rect(11, 1, 1, 7, '#'),
   // a snare drum, its head on top, two sticks over it
   DRUM: bm([
     '............',
@@ -141,6 +132,7 @@ const scope16 = (ys, wch, mat) => P => {
 };
 const card16 = (P, x, y, ys) => { P.rect(x, y, 10, 7, '#').rect(x + 1, y + 1, 8, 5, 'K'); return wave(P, x + 1, ys, 'X'); };
 const OPS16 = {
+  MANGLE: 'pMangle@16',
   OSC: scope16(samp(sin, 12, 5.5, 2.5), 'A', 'm'),
   PD: scope16([6, 4, 3, 3, 4, 4, 5, 6, 7, 8, 8, 7], 'F', 'q'),
   TABLE: P => { card16(P, 5, 1, [4, 3, 3, 4, 5, 5, 4, 3]); card16(P, 3, 4, [7, 6, 6, 7, 8, 8, 7, 6]); return card16(P, 1, 7, [10, 9, 9, 10, 11, 11, 10, 9]); },
@@ -179,23 +171,8 @@ const OPS16 = {
     '.##############.',
     '................',
     '................']),
-  VOICE: bm([
-    '................',
-    '...#####........',
-    '..#sssss#.......',
-    '.#sssssss#......',
-    '.#sssssss#......',
-    '.#ssssss#s#..#..',
-    '.#sssssssss#..#.',
-    '.#sssssss###..#.',
-    '.#sssss###..#.#.',
-    '.#ssssss#...#.#.',
-    '..#sssss#...#.#.',
-    '...#ssss#..#..#.',
-    '...#sss#.....#..',
-    '...#sss#........',
-    '...#sss#........',
-    '................']),
+  VOICE: P => P.bits(2, 2, ['  nnnn   ', ' nnnnnn  ', 'nnnnssss ', 'nnnsssss ', 'nnnssssss', 'nnnsssss ', 'nnnsss   ', 'nnnsssss ', ' nnssss  ', '  sssss  ', '  sss    ', '  sss    ']).outline()
+    .px(8, 5, 'K').px(8, 8, 'R').rect(11, 9, 2, 2, 'K').rect(13, 3, 1, 8, '#').px(14, 4, '#'),
   DRUM: bm([
     '................',
     '..B..........B..',
@@ -243,6 +220,9 @@ const scope32 = (fn, wch, mat, glass = 'K') => P => {
 };
 const card32 = (P, x, y, fn) => { P.rect(x, y, 18, 12, '#').rect(x + 1, y + 1, 16, 10, 'K'); return wave2(P, x + 1, samp(fn, 16, y + 5, 3), 'X'); };
 const OPS32 = {
+  // the laundry mangle of the MANGLE page, for the card: two rollers on the frame, the crank, the sheet of notes out
+  MANGLE: P => P.rect(3, 3, 2, 22, 'n').rect(23, 3, 2, 22, 'n').rect(5, 4, 18, 5, 'w').rect(5, 10, 18, 5, 'w').rect(25, 5, 3, 2, 'm').rect(26, 7, 2, 6, 'm').rect(26, 13, 2, 3, 'r')
+    .rect(8, 16, 12, 12, 'W').outline().rect(9, 23, 3, 2, 'K').rect(11, 20, 1, 3, 'K').rect(15, 22, 3, 2, 'K').rect(17, 19, 1, 3, 'K').rect(11, 19, 7, 1, 'K'),
   OSC: scope32(sin, 'A', 'm'),
   PD: scope32(pd, 'F', 'q'),
   TABLE: P => { card32(P, 12, 2, p => 1 - 2 * p); card32(P, 7, 9, p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4)); return card32(P, 2, 17, sin); },
@@ -272,14 +252,11 @@ const OPS32 = {
   },
   // a head in profile, facing right, singing: the eye, the ear, the open mouth, the sound going out
   VOICE: P => {
-    P.ell(12, 13, 9, 10, 's').rect(7, 20, 8, 9, 's');
-    P.poly([[19, 9], [24, 15], [19, 17]], 's').rect(17, 18, 4, 2, 's').rect(15, 22, 4, 3, 's');
-    P.rect(18, 20, 6, 2, '.').rect(17, 20, 1, 2, '.');
-    P.outline();
-    P.rect(17, 20, 4, 2, 'R').rect(16, 20, 1, 2, '#');
-    P.rect(15, 11, 2, 2, '#').ring(8, 15, 3, 1, '#', 1.6, 4.7);
-    P.ring(19, 21, 7, 1, '#', 5.6, 6.3).ring(19, 21, 7, 1, '#', 0, 0.7);
-    return P.ring(19, 21, 10, 1, '#', 5.5, 6.3).ring(19, 21, 10, 1, '#', 0, 0.8);
+    P.ell(12, 13, 9, 9, 'n').ell(15, 15, 7, 9, 's').poly([[20, 11], [24, 16], [20, 17]], 's').rect(10, 22, 7, 6, 's').rect(4, 13, 5, 10, 'n');
+    P.rect(19, 19, 4, 2, '.');
+    P.outline().keyline('n');
+    P.rect(18, 11, 2, 2, 'K').rect(19, 19, 3, 2, 'R').px(17, 6, '#');
+    return P.rect(26, 15, 3, 3, 'K').rect(29, 4, 1, 13, '#').rect(28, 5, 1, 1, '#');
   },
   // a snare drum and its sticks
   DRUM: P => {
@@ -305,11 +282,61 @@ const OSC24 = P => {
   return P.rect(4, 17, 2, 2, '#').rect(8, 17, 2, 2, '#').rect(18, 18, 2, 1, 'E');
 };
 
+// the operator kinds at 24 (LO-RES at two dots a pixel draws the 12s from these, one dot a pixel)
+const scope24 = (fn, wch, mat) => P => {
+  P.rect(2, 3, 20, 13, 'K').rect(2, 17, 20, 3, mat).outline().rect(2, 16, 20, 1, '#').rect(1, 20, 22, 1, '#');
+  for (let y = 5; y < 16; y += 4) for (let x = 4; x < 22; x += 4) P.px(x, y, 'T');
+  wave(P, 3, samp(fn, 18, 9, 3.5), wch);
+  return P.rect(4, 17, 2, 2, '#').rect(8, 17, 2, 2, '#').rect(18, 18, 2, 1, 'E');
+};
+const card24 = (P, x, y, fn) => { P.rect(x, y, 14, 9, '#').rect(x + 1, y + 1, 12, 7, 'K'); return wave(P, x + 1, samp(fn, 12, y + 4, 2), 'X'); };
+const OPS24 = {
+  MANGLE: 'pMangle@24',
+  PD: scope24(pd, 'F', 'q'),
+  TABLE: P => { card24(P, 8, 1, p => 1 - 2 * p); card24(P, 5, 7, p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4)); return card24(P, 2, 13, sin); },
+  FM: P => {
+    P.rect(2, 7, 20, 14, 'o').outline().line(16, 6, 20, 2, '#').rect(20, 1, 2, 1, '#');
+    P.rect(4, 9, 8, 10, 'K'); for (let y = 10; y < 19; y += 2) P.rect(4, y, 8, 1, 'G');
+    P.rect(14, 9, 6, 5, '#').rect(15, 10, 4, 3, 'W').rect(17, 10, 1, 3, 'E');
+    return P.rect(14, 16, 2, 2, 'm').rect(18, 16, 2, 2, 'm').keyline('m');
+  },
+  PLUCK: P => {
+    P.disc(8, 15, 6, 'n').disc(13, 10, 4, 'n').line(15, 8, 18, 5, 'B', 2).rect(18, 2, 4, 3, 'B').outline();
+    P.line(6, 17, 19, 4, 'S').disc(11, 12, 1.5, 'K');
+    return P.rect(5, 16, 2, 2, 'K').pxs([[18, 2], [21, 4]], 'W');
+  },
+  SAMPLE: P => {
+    P.rect(2, 4, 20, 16, 'd').outline();
+    P.rect(4, 6, 16, 8, 'W').rect(4, 7, 16, 1, 'O').rect(7, 9, 10, 4, '#').rect(8, 10, 8, 2, 'K').rect(9, 10, 2, 2, 'W').rect(13, 10, 2, 2, 'W');
+    P.rect(7, 16, 10, 4, '#').rect(8, 17, 8, 3, 'S').rect(9, 18, 1, 1, 'K').rect(14, 18, 1, 1, 'K');
+    return P;
+  },
+  VOICE: P => {
+    P.ell(9, 10, 7, 7, 'n').ell(12, 11, 5, 7, 's').poly([[15, 8], [18, 12], [15, 13]], 's').rect(8, 16, 5, 5, 's').rect(3, 10, 4, 8, 'n');
+    P.rect(14, 14, 3, 2, '.');
+    P.outline().keyline('n');
+    P.rect(13, 8, 2, 1, 'K').rect(14, 14, 2, 2, 'R');
+    return P.rect(19, 13, 3, 2, 'K').rect(22, 4, 1, 11, '#');
+  },
+  DRUM: P => {
+    P.rect(2, 10, 20, 9, 'r').ell(12, 9, 10, 2.5, 'w').ell(12, 19, 10, 1.5, 'r');
+    P.line(3, 2, 10, 9, 'B', 2).line(20, 2, 13, 9, 'B', 2);
+    P.outline().ell(12, 9, 10, 2.5, 'w').keyline('w');
+    for (const x of [6, 10, 14, 18]) P.rect(x, 13, 1, 6, 'S');
+    return P.rect(3, 13, 18, 1, 'S').shift(0, 1);
+  },
+  OFF: P => {
+    P.rect(3, 2, 18, 20, 'w').outline();
+    P.disc(12, 12, 6, 'm').ring(12, 12, 7, 1, '#');
+    return P.rect(9, 10, 2, 4, '#').rect(13, 10, 2, 4, '#').rect(11, 15, 2, 2, '#').px(12, 3, 'G').px(12, 20, 'G');
+  },
+};
+
 const IS = {
   OSC: 'a scope showing a sine: the oscillator', FM: 'a transistor radio: FM, one wave bending another',
   TABLE: 'a stack of screens, each with its wave, front to back: the wavetable', PD: 'a scope with its sine bent: phase distortion',
-  PLUCK: 'an acoustic guitar: a plucked string', SAMPLE: 'a cassette: a recording', VOICE: 'a head in profile, singing, the sound going out',
-  DRUM: 'a snare drum and its sticks', OFF: 'an empty socket: nothing plugged in',
+  PLUCK: 'an acoustic guitar: a plucked string', SAMPLE: 'a cassette: a recording', VOICE: 'a singer in profile, hair swept back, mouth open on a note',
+  MANGLE: 'a laundry mangle: the notes fed through its rollers come out changed', DRUM: 'a snare drum and its sticks', OFF: 'an empty socket: nothing plugged in',
 };
 export const icons = {};
 for (const k of Object.keys(OPS32)) {
@@ -317,4 +344,5 @@ for (const k of Object.keys(OPS32)) {
   icons['T_' + k] = { is: IS[k], 32: OPS32[k], 16: OPS16[k], 12: 'o' + k };
 }
 icons.oOSC[16] = 'T_OSC@16'; icons.oOSC[24] = OSC24;
+for (const k of Object.keys(OPS32)) { if (OPS24[k]) icons['o' + k][24] = OPS24[k]; if (icons['o' + k][24]) icons['T_' + k][24] = 'o' + k + '@24'; }
 icons['fx:OFF'] = { is: 'an empty socket: no effect', 32: 'T_OFF', 16: 'T_OFF', 12: 'oOFF' };

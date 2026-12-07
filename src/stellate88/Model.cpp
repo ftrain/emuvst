@@ -40,6 +40,14 @@ const Algo ALGOS[numAlgos] = {
 };
 
 const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 0.75 };
+// an LFO's divisions (section 31), short to long, then whole bars: FREE, 1/32, 1/16 T, 1/16, 1/16 DOT, 1/8 T, 1/8, 1/8 DOT,
+// 1/4 T, 1/4, 1/4 DOT, 1/2 T, 1/2, 1/2 DOT, 1 BAR, 2 BARS, 3 BARS, 4 BARS, 8 BARS, 16 BARS, 32 BARS (in beats)
+const double LFO_DIV_BEATS[numLfoDivs] = { 0, 0.125, 1.0 / 6, 0.25, 0.375, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 4.0 / 3, 2, 3,
+                                           4, 8, 12, 16, 32, 64, 128 };
+int lfoDivOfSync(int sync) { // SYNC_BEATS' order (FREE, 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/32, 1/4 T, 1/8 T, 1/16 T, 1/8 DOT)
+    static const int map[13] = { 0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7 };
+    return map[std::clamp(sync, 0, 12)];
+}
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
@@ -85,21 +93,90 @@ const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 }
 const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS", "1/2", "8 BARS" };
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
-const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
+const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
-const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2 };
+// (a MANGLE sounds nothing: it costs nothing; the notes of its layer take their operator's slots as any note does)
+const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2, 0 };
+// section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
+// the unison (its own generator, one slot); the rest of the library a table read, as an OSC
+int opCost(const Op& o) {
+    if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) return 0;
+    if (o.type == OP_OSC) return o.wave == W_SUPERSAW ? 3 : o.wave == W_ADDITIVE ? 2 : 1;
+    return OP_COST[o.type];
+}
 int patchCost(const Patch& p) {
     int c = 0;
     for (const auto& o : p.ops) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
-        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : std::clamp(o.unison, 1, 8);
-        c += OP_COST[o.type] * n;
+        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : std::clamp(o.unison, 1, 8);
+        c += opCost(o) * n;
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
     if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
     return c;
 }
 
+
+// ------------------------------------------------------------------ MANGLE operators' layers
+void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
+    auto one = [&](Patch& P, const Json& pj, std::vector<OpLayer>& out) {
+        out.clear();
+        bool any = false;
+        for (const auto& o : P.ops) any = any || o.type == OP_MANGLE;
+        if (!any) return;
+        // a MANGLE acts on the operator to its left when that one sounds (not OFF, not another MANGLE); not on drums
+        for (int k = 1; k < numOps && tr.mode != MODE_DRUMS; ++k) {
+            const int lt = P.ops[size_t(k - 1)].type;
+            if (P.ops[size_t(k)].type != OP_MANGLE || lt == OP_OFF || lt == OP_MANGLE || int(out.size()) >= maxLayers) continue;
+            OpLayer L;
+            L.op = k - 1; L.by = k; L.type = lt;
+            for (const auto& mj : pj["ops"][size_t(k)]["mangles"].items()) {
+                if (int(L.mangles.size()) >= maxOpMangles) break;
+                MangleDef m;
+                if (mangleFromJson(mj, key, scale, m)) L.mangles.push_back(std::move(m));
+            }
+            for (const auto& m : L.mangles) L.follows = L.follows || (m.on && (m.type == MG_FOLLOW || m.type == MG_PROGRESSION || m.type == MG_THEME));
+            out.push_back(std::move(L));
+        }
+        // (out of the algorithm: no operator syncs to or rings from a lifted one, section 24's tricks included)
+        for (const auto& L : out) for (auto& o : P.ops) { if (o.sync == L.op + 1) o.sync = 0; if (o.ring == L.op + 1) o.ring = 0; }
+        for (const auto& L : out) P.ops[size_t(L.op)].type = OP_OFF; // (the rest of it stays: the layer's patch takes it from here)
+        for (auto& o : P.ops) if (o.type == OP_MANGLE) o.type = OP_OFF;
+        P.cost = patchCost(P);
+    };
+    auto off = [](Patch& P) { bool m = false; for (auto& o : P.ops) if (o.type == OP_MANGLE) { o.type = OP_OFF; m = true; } if (m) P.cost = patchCost(P); };
+    one(tr.patch, tj["patch"], tr.layers);
+    size_t g = 0;
+    for (const auto& pj : tj["programs"].items()) {
+        if (!pj.isObject() || g >= tr.progs.size()) continue;
+        Track::Program& pr = tr.progs[g++];
+        if (pj["patch"].isObject()) one(pr.patch, pj["patch"], pr.layers);
+        else { pr.patch = tr.patch; pr.layers = tr.layers; } // (a program without its own patch: the track's, as read)
+    }
+    for (int q = 0; q <= int(tr.progs.size()); ++q) for (auto& p : tr.kitOf(q)) off(p);
+    refreshLayers(tr);
+}
+
+void refreshLayers(Track& tr) {
+    for (int g = 0; g <= int(tr.progs.size()); ++g) {
+        std::vector<OpLayer>& Ls = tr.layersOf(g);
+        if (Ls.empty()) continue;
+        const Patch& P = tr.sound(g);
+        for (OpLayer& L : Ls) {
+            L.patch = P; // (the same strings each time: no allocation once built)
+            for (int k = 0; k < numOps; ++k) L.patch.ops[size_t(k)].type = k == L.op ? L.type : OP_OFF;
+            L.patch.ops[size_t(L.op)].sync = L.patch.ops[size_t(L.op)].ring = 0; // (alone: nothing to sync to or ring from)
+            L.patch.algo = ALGO_LAYER; // lifted out of the algorithm: a carrier, alone
+            L.patch.cost = patchCost(L.patch);
+        }
+    }
+}
+
+bool trackSings(const Track& tr, int prog) {
+    for (const auto& o : tr.sound(prog).ops) if (o.type == OP_VOICE) return true;
+    for (const auto& L : tr.layersOf(prog)) if (L.type == OP_VOICE) return true;
+    return false;
+}
 
 // ------------------------------------------------------------------ song from JSON
 namespace {
@@ -172,9 +249,12 @@ Op opFrom(const Json& j, int version) {
     if (j["sample"].isString()) o.sampleName = j["sample"].str(); // a library group, by name
     else o.sample = std::max(0, inum(j, "sample", 0));           // version 1: an index
     o.rrMode = std::clamp(inum(j, "rrMode", 1), 0, 3);
-    o.slice = inum(j, "slice", -1);
+    o.slice = std::max(-2, inum(j, "slice", -1));
     o.start = num(j, "start", 0);
     o.rev = inum(j, "rev", 0);
+    o.coarse = std::clamp(inum(j, "coarse", 0), -48, 48);
+    o.root = std::clamp(inum(j, "root", -1), -1, 127);
+    for (const auto& x : j["slices"].items()) { if (o.nsl >= int(o.sl.size())) break; if (x.isNumber()) o.sl[size_t(o.nsl++)] = std::max(0, x.integer(0)); }
     o.keytrack = inum(j, "keytrack", o.keytrack);
     o.vel = num(j, "vel", 50);
     o.vowel = num(j, "vowel", 0);
@@ -191,6 +271,10 @@ Op opFrom(const Json& j, int version) {
     if (version < 2 && type == OP_VOICE) o.unison = 1;
     o.sync = std::clamp(inum(j, "sync", 0), 0, numOps);
     o.ring = std::clamp(inum(j, "ring", 0), 0, numOps);
+    o.sub = clampf(num(j, "sub", 0), 0, 100);
+    o.dens = clampf(num(j, "dens", 50), 0, 100);
+    o.pmod = clampf(num(j, "pmod", 100), 0, 200);
+    if (j["partials"].isArray()) for (size_t h = 0; h < size_t(numPartials); ++h) o.partials[h] = clampf(float(j["partials"][h].num(0)), 0, 100);
     return o;
 }
 
@@ -234,9 +318,16 @@ Lfo lfoFrom(const Json& j, int k) {
     Lfo l;
     if (k == 1) { l.shape = 7; l.rate = 30; }
     if (!j.isObject()) return l;
-    l.shape = std::clamp(inum(j, "shape", l.shape), 0, 11);
+    l.shape = std::clamp(inum(j, "shape", l.shape), 0, numLfoShapes - 1);
     l.rate = num(j, "rate", l.rate);
-    l.sync = std::clamp(inum(j, "sync", 0), 0, 12);
+    // `div` (section 31); an older song's `sync` counted in SYNC_BEATS' order: the same division
+    l.sync = j["div"].isNumber() ? std::clamp(inum(j, "div", 0), 0, numLfoDivs - 1) : lfoDivOfSync(inum(j, "sync", 0));
+    l.depth = clampf(num(j, "depth", 100), 0, 100);
+    l.glide = clampf(num(j, "glide", 0), 0, 100);
+    if (j["steps"].isArray()) {
+        l.nSteps = int(std::min<size_t>(32, j["steps"].size()));
+        for (int i = 0; i < l.nSteps; ++i) l.steps[size_t(i)] = clampf(float(j["steps"][size_t(i)].num(0)), -100, 100);
+    }
     l.delay = num(j, "delay", 0);
     l.retrig = inum(j, "retrig", 1);
     l.uni = inum(j, "uni", 0);
@@ -380,30 +471,59 @@ Word wordFrom(const SungOut& o, const std::string& text) {
     return w;
 }
 
-// one line of notes (a pattern's, or a SUB variant's with the pattern's notes around it): what each onset sings.
-// texts: each note's syllable and phonemes; mine: whether a note takes its syllable from this line (u is set)
+// one line of notes (a pattern's, or a SUB variant's with the pattern's notes around it): what each note sings.
+// texts: each note's syllable and phonemes; mine: whether a note takes its syllable from this line (u is set).
+// The chord rule (spec 21.x): a note sings its own syllable when it has one; a note without one sings its chord-mates'
+// (the onset's highest note that has one: the shared line). The notes with their own beside the shared one are lines
+// of their own, by their place in the chord (the second from the top, the third ...: SATB on one track), so a word
+// can go on over notes ("hal-" "le-") in each.
 void singNotes(Track& t, const Song& s, std::vector<NoteEv*> ns, const std::vector<const std::string*>& w, const std::vector<const std::string*>& ph,
                const std::vector<bool>& mine, std::vector<int16_t>* order) {
     std::vector<const NoteEv*> cn(ns.begin(), ns.end());
     const auto g = onsetsOf(cn);
-    std::vector<SungIn> in;
-    std::vector<std::string> text;
-    for (const auto& on : g) {
-        SungIn x;
-        for (int i : on) if (!w[size_t(i)]->empty() || !ph[size_t(i)]->empty()) { x.w = *w[size_t(i)]; x.ph = *ph[size_t(i)]; break; } // (the highest with a syllable)
-        text.push_back(x.ph.empty() ? x.w : "/" + x.ph + "/");
-        in.push_back(x);
-    }
-    const auto out = singLine(in, t.lang, &s.pron);
+    auto has = [&](int i) { return !w[size_t(i)]->empty() || !ph[size_t(i)]->empty(); };
+    auto textOf = [&](int i) { return ph[size_t(i)]->empty() ? *w[size_t(i)] : "/" + *ph[size_t(i)] + "/"; };
+    std::vector<int> chosen(g.size(), -1);
+    size_t ranks = 1;
     for (size_t k = 0; k < g.size(); ++k) {
-        bool any = false;
-        for (int i : g[k]) any = any || mine[size_t(i)];
-        if (!any || t.words.size() >= 32000) continue;
-        const int16_t u = int16_t(t.words.size());
-        t.words.push_back(wordFrom(out[k], text[k]));
-        for (int i : g[k]) if (mine[size_t(i)]) ns[size_t(i)]->u = u;
-        if (order != nullptr) order->push_back(u);
+        for (int i : g[k]) if (has(i)) { chosen[k] = i; break; } // (the highest with a syllable)
+        ranks = std::max(ranks, g[k].size());
     }
+    std::vector<int16_t> shared(g.size(), -1);
+    for (size_t r = 0; r < ranks && r < 16; ++r) {
+        std::vector<SungIn> in;
+        std::vector<size_t> at;
+        std::vector<std::string> text;
+        for (size_t k = 0; k < g.size(); ++k) {
+            int i = -1;
+            if (r == 0) i = chosen[k];
+            else if (r < g[k].size() && has(g[k][r]) && g[k][r] != chosen[k]) i = g[k][r];
+            else continue;
+            SungIn x;
+            if (i >= 0) { x.w = *w[size_t(i)]; x.ph = *ph[size_t(i)]; }
+            in.push_back(x);
+            at.push_back(k);
+            text.push_back(i >= 0 ? textOf(i) : std::string());
+        }
+        if (in.empty()) continue;
+        const auto out = singLine(in, t.lang, &s.pron);
+        for (size_t j = 0; j < at.size(); ++j) {
+            const size_t k = at[j];
+            bool any = false;
+            if (r == 0) for (int i : g[k]) any = any || mine[size_t(i)];
+            else any = mine[size_t(g[k][r])];
+            if (!any || t.words.size() >= 32000) continue;
+            const int16_t u = int16_t(t.words.size());
+            t.words.push_back(wordFrom(out[j], text[j]));
+            if (r == 0) { shared[k] = u; if (order != nullptr) order->push_back(u); }
+            else ns[size_t(g[k][r])]->u = u;
+        }
+    }
+    for (size_t k = 0; k < g.size(); ++k)
+        for (size_t q = 0; q < g[k].size(); ++q) {
+            const int i = g[k][q];
+            if (mine[size_t(i)] && (i == chosen[k] || !has(i))) ns[size_t(i)]->u = shared[k];
+        }
 }
 
 // the words a track's notes sing: each pattern's notes, each SUB variant's (among the pattern's notes outside its box)
@@ -477,7 +597,7 @@ bool flowLyric(Track& tr, const Song& s, int t) {
         std::vector<const NoteEv*> ns;
         for (const auto& e : P.notes) ns.push_back(&e);
         for (const auto& on : onsetsOf(ns)) {
-            for (int i : on) P.w[size_t(i)] = toks[k % n].substr(0, 24); // (a note's syllable: 24 characters at most)
+            P.w[size_t(on[0])] = toks[k % n].substr(0, 24); // (the onset's top note: its chord-mates share it; 24 characters at most)
             ++k;
         }
     }
@@ -500,6 +620,39 @@ void applyTypeDefaults(Op& o, int type) {
     case OP_PLUCK: o.pos = 90; break; // brightness
     case OP_DRUM: o.pos = 64; break;  // the circuit's own tone
     default: break;
+    }
+}
+
+// The factory library's first wheel vibrato (s88-patches, tools/patch_depth.js gate()): LFO h (3 or 4) a unipolar SQUARE at the
+// slowest free rate held LFO k's depth down, routed to LFO k AMOUNT at -(100 - rest), and the wheel raised it at
+// +(100 - rest). Its square flipped after 25 s of a held note and the vibrato went to full depth with the wheel at rest.
+// Now LFO k's depth is `rest` and the wheel route raises it (section 31): the same at rest and at full wheel, no flip.
+// ui/model.js M.migrateHeldDepth does the same. (The holder's dice are no longer drawn: a RANDOM source moves on.)
+void migrateHeldDepth(Patch& p) {
+    for (int h = 2; h < 4; ++h) {
+        const Lfo& H = p.lfo[size_t(h)];
+        if (H.shape != 4 || H.rate != 0 || H.sync != 0 || !H.uni || H.delay != 0) continue;
+        const int hs = h == 2 ? MS_LFO3 : MS_LFO4;
+        int hold = -1, reads = 0;
+        for (int i = 0; i < int(p.mod.size()); ++i) {
+            const Route& r = p.mod[size_t(i)];
+            if (!(r.amt != 0 && r.dst != 0)) continue;
+            if (r.src == hs || r.via == hs) { ++reads; hold = i; }
+        }
+        if (reads != 1) continue;
+        const Route& hr = p.mod[size_t(hold)];
+        const DestDef& d = dests()[size_t(hr.dst)];
+        if (d.field != F_LFO_AMOUNT || hr.via != 0 || !(hr.amt < 0)) continue;
+        const int k = std::clamp(d.op, 0, 3);
+        int wheel = -1;
+        for (int i = 0; i < int(p.mod.size()); ++i) {
+            const Route& r = p.mod[size_t(i)];
+            if (r.src == 7 && r.via == 0 && r.dst == hr.dst && r.amt == -hr.amt) wheel = i;
+        }
+        if (wheel < 0) continue;
+        p.lfo[size_t(k)].depth = clampf(p.lfo[size_t(k)].depth + hr.amt, 0, 100);
+        p.mod[size_t(hold)] = Route();
+        p.lfo[size_t(h)] = Lfo();
     }
 }
 
@@ -537,12 +690,16 @@ Patch patchFromJson(const Json& j, int version) {
             if (!r.isObject()) continue;
             Route& q = p.mod[size_t(k)];
             q.src = std::clamp(inum(r, "src", 0), 0, numModSrcs - 1);
+            q.via = std::clamp(inum(r, "via", 0), 0, numModSrcs - 1);
             q.amt = num(r, "amt", 0);
             const Json& d = r["dst"]; // a name (Dests.h), or an old number (M.MOD_DSTS)
             q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfLegacy(std::clamp(d.integer(0), 0, numModDsts - 1));
             q.legacy = dests()[size_t(q.dst)].legacy;
         }
-        for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
+        migrateHeldDepth(p);
+        for (const Route& r : p.mod)
+            if (r.amt != 0 && r.dst != 0)
+                for (int s : { r.src, r.via }) if (s == MS_LFO3 || s == MS_LFO4) p.lfoUsed[s - MS_LFO3 + 2] = true;
         p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
@@ -583,7 +740,9 @@ void resolveTables(Song& s, const TableRom* rom) {
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE) o.tab = find(o.table);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+            for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); } // (OFF in the track's patch)
         }
+    for (auto& tr : s.tracks) refreshLayers(tr);
 }
 
 const std::vector<int>& scaleSteps(const std::string& name) {
@@ -673,7 +832,7 @@ void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj, int ve
     }
     kit.resize(8);
 }
-void readTrackPatch(Track& tr, const Json& tj, int version) {
+void readTrackPatch(Track& tr, const Json& tj, int version, int key, const std::string& scale) {
     tr.patch = patchFromJson(tj["patch"], version);
     if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
     readKit(tr.kit, tr.patch, tj["kit"], version);
@@ -688,6 +847,7 @@ void readTrackPatch(Track& tr, const Json& tj, int version) {
         else g.kit = tr.kit;
         tr.progs.push_back(std::move(g));
     }
+    readLayers(tr, tj, key, scale);
 }
 // what a track keeps of its patch as written (a perform move goes from there), and the DECAY macro over it
 void trackBases(Track& tr) {
@@ -703,6 +863,7 @@ void trackBases(Track& tr) {
             for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
         }
     applyDecay(tr);
+    refreshLayers(tr);
 }
 } // namespace
 
@@ -713,7 +874,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
         Track& tr = s.tracks[size_t(t)];
         const Json& tj = doc["tracks"][size_t(t)];
         if (std::clamp(inum(tj, "mode", 0), 0, 3) != tr.mode) return false;
-        readTrackPatch(tr, tj, 3);
+        readTrackPatch(tr, tj, 3, s.key, s.scale);
         trackBases(tr);
         tr.roleNow = inferRole(tr);
         resolveDests(tr);
@@ -740,7 +901,7 @@ Song songFromJson(const Json& j0) {
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
         tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
-        readTrackPatch(tr, tj, version);
+        readTrackPatch(tr, tj, version, s.key, s.scale);
         tr.lyric = tj["lyric"].str("");
         tr.word = std::max(0, inum(tj, "word", 0));
         tr.lang = tj["lang"].isString() ? langFromName(tj["lang"].str()) : lyricIsLatin(tr.lyric) ? LANG_LA : LANG_EN;
