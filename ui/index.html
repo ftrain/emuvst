@@ -53,6 +53,38 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 <body>
 <div class="bezel"><canvas id="scr" width="1024" height="640" tabindex="0" aria-label="The STELLATE 88 screen"></canvas></div>
 <script>
+// Start-up trouble said on the screen, not only in a console nobody can open (a phone, an artifact's frame): any
+// script error, refused promise or rule the page broke while it starts, and, if it has not started in 15 s, the
+// start-up steps still waiting or failed (ui/model.js's log). Tap the panel to hide it.
+{
+  const seen = [];
+  let box = null;
+  const show = line => {
+    seen.push(line);
+    if (!document.body) return;
+    if (!box) {
+      box = document.createElement('pre');
+      box.id = 's88-trouble';
+      box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-height:45vh;overflow:auto;z-index:20;margin:0;padding:10px 12px;font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff;background:#8a1c1c;border-radius:6px;box-shadow:0 4px 18px #000a';
+      box.addEventListener('click', () => { box.style.display = 'none'; });
+      document.body.appendChild(box);
+    }
+    box.style.display = '';
+    box.textContent = 'STELLATE 88 HAD TROUBLE STARTING (tap to hide)\n' + seen.join('\n');
+  };
+  window.S88Trouble = show;
+  addEventListener('error', e => show('error: ' + (e.message || e.type) + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : e.target && e.target.src ? ' (' + e.target.src + ')' : '')), true);
+  addEventListener('unhandledrejection', e => show('refused: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  document.addEventListener('securitypolicyviolation', e => show('blocked by the page\'s rules: ' + e.violatedDirective + ' ' + (e.blockedURI || '(inline)')));
+  setTimeout(() => {
+    const B = window.S88Boot, lines = B && B.lines || [];
+    const stuck = lines.filter(l => l.state !== 'ok');
+    if (!lines.length) show('after 15 s nothing has started (model.js did not run)');
+    else if (stuck.length) show('after 15 s, start-up steps not done:\n' + stuck.map(l => '  ' + l.label + ': ' + l.state + (l.why ? ': ' + l.why : '') + (l.detail ? ' (' + l.detail + ')' : '')).join('\n'));
+  }, 15000);
+}
+</script>
+<script>
 {
   const inPlugin = !!window.__JUCE__;
   if (inPlugin) document.body.classList.add('plugin');
@@ -87,6 +119,7 @@ canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
     // a file of the screen did not load: the start-up screen says so if it is up, and this note says so either way
     if (window.S88Boot) window.S88Boot.fail('os', 'A file did not load: ' + String(e && e.message || e), 'Reload to try again.');
     if (window.S88BootScreen) window.S88BootScreen.settled(new Error(String(e && e.message || e) + ' did not load'));
+    if (window.S88Trouble) window.S88Trouble('a file of the screen did not load: ' + String(e && e.message || e));
     document.body.insertAdjacentHTML('beforeend', '<p class="note">The screen could not load: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</p>');
   });
 }
