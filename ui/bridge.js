@@ -301,7 +301,7 @@ M.stutterOn = false;
 M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
 M.playPos = Array.from({ length: MAXT }, () => null);
-M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (section 20): [arp, wave, pulse, filter row, pad] its newest voice plays, or null
+M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (sections 24, 38): [arp, wave, pulse, filter row, pad, ticks, wave, width] its newest voice plays, or null
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };

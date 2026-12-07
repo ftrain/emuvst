@@ -797,7 +797,8 @@ module.exports = (H, assert) => {
     assert.strictEqual(U.lo.card, 'driver', 'LO-RES shows the driver');
     const hitBy = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h)));
     assert(hitBy('lo.drv.tab'), 'the tables as tabs'); C.exec('lo.drv.tab', { tab: 0 }); H.frames(1);
-    const n0 = O.get(M.song, path.concat('arp', 'rows')).length, add = hitBy('drv.row.add');
+    V.lo.scrollBy('lo.drv.t', 40); H.frames(1);
+    const n0 = O.get(M.song, path.concat('arp', 'rows')).length, add = K.hits.find(h => h.cmd === 'drv.row.add' && h.w > 0 && !h.small);
     H.click(...H.center(add)); H.frames(1); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows')).length, n0 + 1, 'ROW adds a row by a tap');
     C.exec('lo.drv.tab', { tab: 3 }); H.frames(1); assert.strictEqual(U.drv.lo, 3, 'FILTER');
     C.exec('lo.view', { page: 'driver', v: 'setup' }); H.frames(2); assert(hitBy('drv.value'), 'SETUP: the settings');
@@ -805,6 +806,82 @@ module.exports = (H, assert) => {
     C.exec('lo.view', { page: 'driver', v: 'tables' });
     U.lo.on = 0; while (O.get(M.song, path)) V.undo(); H.page('notes'); H.frames(1);
    })(); } finally { U.lo.on = 0; K.menu = null; U.lo.sheet = null; H.page('notes'); H.frames(1); }
+  };
+  // DRIVER tied to the operators (spec 38): each table says what it drives (WAVE and PULSE a set of operators, ghosted
+  // where they cannot drive one, ALL); each is drawn as what it does, with the row playing and the tick on both; STARTS
+  // sets the tables on the operators they can drive; AUDITION holds a note; SOUND marks the operators DRIVEN
+  T['DRIVER (38): targets and their ghosts, the pictures, the tick, STARTS, AUDITION, DRIVEN on SOUND; undo'] = async () => {
+   try { await (async () => {
+    closeAll(); const O = window.S88Ops, t = trackOfMode(1); keys(t); const P = ['tracks', t, 'patch'], path = P.concat('drv'), before = JSON.stringify(M.song.tracks[t].patch);
+    // operator A an OSC, B a SAMPLE, C a PD, D off: WAVE drives OSC and PD, PULSE only OSC
+    const ops = M.song.tracks[t].patch.ops; ops[0].type = 'OSC'; ops[0].wave = 3; ops[1].type = 'SAMPLE'; ops[2].type = 'PD'; ops[3].type = 'OFF';
+    H.page('driver'); if (O.get(M.song, path)) C.exec('drv.remove');
+    // STARTS: PWM SWEEP sets the WAVE and PULSE tables, on the operators each can drive
+    C.exec('drv.preset', { name: 'PWM SWEEP' }); H.frames(1);
+    assert.strictEqual(O.get(M.song, path.concat('pulse', 'ops')), 1, 'PULSE on A alone (the OSC)'); assert.strictEqual(O.get(M.song, path.concat('wave', 'ops')), 5, 'WAVE on A and C (the OSC and the PD)');
+    assert(H.hit('drv.presets') && /STARTS/.test(H.texts.map(x => x.s).join(' ')), 'the STARTS menu');
+    // the targets: a button an operator, B (a SAMPLE) a ghost with its reason; ALL; ARP and FILTER say what they drive
+    const b = H.hit('drv.t1.op1'), a = H.hit('drv.t1.op0'); assert(a && b, 'WAVE\'s operators');
+    assert(!C.when('drv.ops', { tab: 1, k: 1 }) && /SAMPLE/.test(C.whyNot('drv.ops', { tab: 1, k: 1 })), 'B, a SAMPLE, cannot be driven: ' + C.whyNot('drv.ops', { tab: 1, k: 1 }));
+    assert(!C.when('drv.ops', { tab: 2, k: 2 }), 'PULSE cannot drive the PD'); assert(C.when('drv.ops', { tab: 1, k: 2 }), 'WAVE can drive the PD');
+    H.clickId('drv.t1.op2'); assert.strictEqual(O.get(M.song, path.concat('wave', 'ops')), 1, 'C off by a click'); V.undo(); assert.strictEqual(O.get(M.song, path.concat('wave', 'ops')), 5, 'one undo');
+    H.clickId('drv.t1.op0'); H.clickId('drv.t1.all'); assert.strictEqual(O.get(M.song, path.concat('wave', 'ops')), 5, 'ALL: every operator it can drive');
+    assert(H.texts.some(x => /TO THE NOTE/.test(x.s)) && H.texts.some(x => /TO THE FILTER/.test(x.s)), 'ARP and FILTER say what they drive');
+    // the pictures: PULSE over its ticks, a click on a stretch picks its row; WAVE a cell a row
+    const pic = H.hit('drv.t2.p.pic'); assert(pic, 'PULSE drawn'); H.click(pic.x + pic.w * 0.2, pic.y + pic.h / 2); assert.strictEqual(U.drv.row[2], 1, 'the way up is row 1'); H.click(pic.x + pic.w * 0.6, pic.y + pic.h / 2); assert.strictEqual(U.drv.row[2], 2, 'the way down row 2');
+    assert(H.hit('drv.t1.p.c0') && H.hit('drv.t1.p.c1'), 'WAVE drawn as its rows\' waves');
+    // the simulation agrees with the engine's rules: PULSE sets 512, then adds 32 a tick for 48 ticks, loops to row 1
+    const S = V.drv.sim(O.get(M.song, path), M.song.tracks[t].patch, 200);
+    assert.strictEqual(S.ticks[0].pw, 512); assert.strictEqual(S.ticks[1].pw, 544); assert.strictEqual(S.ticks[48].pw, 512 + 48 * 32);
+    assert.deepStrictEqual(S.loops[2][0], { tick: 97, from: 3, to: 1 }, 'the LOOP at tick 97, back to row 1'); assert.strictEqual(S.end[1], 1, 'WAVE ends after its row');
+    // the row playing and the tick, from the status: [arp, wave, pulse, filter, pad, ticks, wave, width]
+    const live = [-1, -2, 1, -1, 0, 30, 3, 1472]; H.statusPatch = { drvRow: M.song.tracks.map((_, i) => i === t ? live : null) }; H.frames(2);
+    const cur = H.hit('drv.t2.p.pic'); assert(cur, 'still drawn');
+    // SOUND: A and C are DRIVEN (A by WAVE and PULSE), B is not; a click opens DRIVER
+    H.page('sound'); H.frames(1); assert(H.hit('op.drv0') && H.hit('op.drv2') && !H.hit('op.drv1'), 'DRIVEN on A and C, not on B');
+    assert(/WAVE and PULSE/.test(H.hit('op.drv0').tip), 'its tip names the tables: ' + H.hit('op.drv0').tip);
+    assert(H.hit('op0.drvwave'), 'A\'s wave as the driver sets it now'); H.statusPatch = null; H.frames(2);
+    H.clickId('op.drv0'); assert.strictEqual(U.page, 'driver', 'DRIVEN opens DRIVER');
+    // AUDITION: down holds a note, up lets it go
+    const n0 = H.calls.length, au = H.hit('drv.hear'); H.down(...H.center(au)); assert(U.drv.held, 'held'); H.up(...H.center(au)); assert(!U.drv.held, 'let go');
+    const sent = H.calls.slice(n0).map(c => c[0]); assert(sent.includes('noteOn') && sent.indexOf('noteOff') > sent.indexOf('noteOn'), 'a note on, then off: ' + sent.join(' '));
+    assert(!K.lint.size, 'lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+   })(); } finally { H.statusPatch = null; closeAll(); window.S88Doc.dispatch([window.S88Ops.set(['tracks', trackOfMode(1), 'patch', 'drv'], undefined)], { label: 'BACK' }); H.page('notes'); H.frames(1); }
+  };
+  // the cube made legible (spec 38): the axes named by what grows along them (by hand, or from the spectra), GRID: the
+  // frames flat, a click puts the operator there, aiming adds a point at the layer's Z; the layer; LO-RES's GRID by touch
+  T['TABLE (38): axes named, GRID places the operator and aims, a layer at a time; undo; LO-RES GRID'] = async () => {
+   try { await (async () => {
+    closeAll(); keys(trackOfMode(0)); U.op = 0; const op0 = V.patch().ops[0]; op0.type = 'TABLE'; op0.table = 'SAW'; op0.pos = 0; op0.posY = 0; op0.posZ = 0; op0.morph = D.newMorph(); op0.morph.on = 0;
+    const opNow = () => V.patch().ops[0], all = D.tableSets(M.song), at = n => all.findIndex(x => x.name === n);
+    assert.deepStrictEqual(V.tableAxes(all[at('VOWEL CUBE')]), ['VOWEL', 'DARKER', 'HEAD VOICE'], 'a factory cube carries its names');
+    assert.deepStrictEqual(V.tableAxes(all[at('SAW')]), ['HARMONICS', null, null], 'a row named from its spectra: sine to saw gains harmonics');
+    U.table.set = at('DIGITAL CUBE'); U.table.view = 3; H.page('table'); H.clickId('tb.use'); H.frames(1);
+    assert.strictEqual(opNow().table, 'DIGITAL CUBE');
+    assert(H.texts.some(x => /HARMONICS/.test(x.s)) && H.texts.some(x => /GRIT/.test(x.s)) && H.texts.some(x => /SPREAD/.test(x.s)), 'the axes by name');
+    // a click in the grid puts the operator there, one undo step
+    const g = H.hit('tb.g.hit'); assert(g, 'the grid'); H.click(g.x + g.w - 4, g.y + 4);
+    assert.strictEqual(opNow().pos, 127, 'X: the far column'); assert.strictEqual(opNow().posY, 127, 'Y: the top row');
+    V.undo(); assert.strictEqual(opNow().pos, 0); assert.strictEqual(opNow().posY, 0, 'one undo puts it back');
+    // Z: the layer it plays, a bar named by its axis
+    assert(H.hit('tb.g.z'), 'Z, a bar'); C.exec('op.value', { k: 0, key: 'posZ', value: 127 }); H.frames(1);
+    // AIM: clicks add points at the layer's Z
+    H.clickId('tb.aim'); H.frames(1); assert.strictEqual(H.hit('tb.g.hit').cursor, 'bullseye');
+    H.click(g.x + 4, g.y + g.h - 4); H.click(g.x + g.w - 4, g.y + g.h - 4);
+    const st = opNow().morph.stages; assert.strictEqual(st.length, 2, 'two points'); assert.deepStrictEqual([st[0].x, st[0].y, st[0].z], [0, 0, 127], 'the near corner, on the top layer'); assert.strictEqual(st[1].x, 127);
+    assert(opNow().morph.on, 'the automorph on'); H.key('Escape'); assert(!U.table.aim);
+    // not playing the set: GRID shows a layer, picked
+    U.table.set = at('VOWEL CUBE'); H.page('table'); H.frames(1); assert(H.hit('tb.g.zs.1'), 'the layers'); H.clickId('tb.g.zs.1'); assert.strictEqual(U.table.layer, 1);
+    assert(!C.when('table.place', { x: 1, y: 1 }), 'it does not play this set: no place'); H.clickId('tb.g.hit'); assert(U.table.frame >= 0, 'a click picks a frame');
+    // the cube view names its axes too
+    U.table.view = 2; H.page('table'); assert(H.texts.some(x => x.s === 'VOWEL') && H.texts.some(x => x.s === 'HEAD VOICE'), 'the cube\'s axes by name');
+    assert(!K.lint.size, 'lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+    // LO-RES: GRID by touch
+    U.table.set = at('DIGITAL CUBE'); U.lo.on = 1; H.frames(1); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'table' }); C.exec('lo.view', { page: 'table', v: 'grid' }); H.frames(2);
+    const lg = H.hit('lo.tb.g.hit'); assert(lg, 'LO-RES GRID'); const tch = { pointerType: 'touch', pointerId: 2, isPrimary: true };
+    H.down(lg.x + lg.w - 3, lg.y + 3, tch); H.up(lg.x + lg.w - 3, lg.y + 3, tch); H.frames(1); assert.strictEqual(opNow().pos, 127, 'a tap moves the operator');
+    assert(!K.lint.size, 'LO-RES lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+   })(); } finally { U.lo.on = 0; U.table.aim = false; U.table.view = 1; closeAll(); H.page('notes'); H.frames(1); }
   };
   return T;
 };

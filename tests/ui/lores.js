@@ -436,24 +436,29 @@ module.exports = (H, assert) => {
     const O = window.S88Ops, t = trackOfMode(1); V.selectTrack(t); const path = ['tracks', t, 'patch', 'drv'], had = O.clone(O.get(M.song, path));
     if (had) C.exec('drv.remove');
     const by = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h.args || {})));
-    const tapCmd = (cmd, f) => { H.frames(1); const h = by(cmd, f); assert(h, 'a control for ' + cmd); tap(...H.center(h)); };
+    // (TABLES is taller than the phone: scroll the form from the top until the control is whole in view)
+    const tapCmd = (cmd, f, id = U.lo.card === 'driver' && LO.viewOf('driver') === 'setup' ? 'lo.drv.s' : 'lo.drv.t') => { H.frames(1); let h = by(cmd, f);
+      if (!(h && h.w > 0 && !h.small) && U.lo.scr[id]) { U.lo.scr[id].y = 0; for (let i = 0; i < 80; ++i) { H.frames(1); h = K.hits.find(q => q.cmd === cmd && (!f || f(q.args || {})) && q.w > 0 && !q.small); if (h) break; LO.scrollBy(id, 10); } }
+      assert(h, 'a control for ' + cmd); tap(...H.center(h)); };
     C.exec('lo.card', { card: 'driver' }); view('driver', 'tables');
     tapCmd('drv.add'); assert(O.get(M.song, path), 'ADD A DRIVER');
     tapCmd('lo.drv.tab', a => a.tab === 1); assert.strictEqual(U.drv.lo, 1, 'the WAVE table');
     tapCmd('drv.row.add', a => a.c === 0); tapCmd('drv.row.add', a => a.c === 1);
     assert.deepStrictEqual(O.get(M.song, path.concat('wave', 'rows')).map(r => r.c), [0, 1], 'a row and a LOOP');
     tapCmd('drv.row.sel', a => a.i === 0);
-    LO.scrollBy('lo.drv.t', 60); H.frames(1); const tk = by('drv.row.value'); assert(tk, 'the row\'s ticks'); drag(tk, ...H.center(tk), H.center(tk)[0] + 40, H.center(tk)[1]);
+    LO.scrollBy('lo.drv.t', 400); H.frames(1); const tk = K.hits.find(q => q.cmd === 'drv.row.value' && q.w > 0 && !q.small); assert(tk, 'the row\'s ticks'); drag(tk, ...H.center(tk), H.center(tk)[0] + 40, H.center(tk)[1]);
     assert(O.get(M.song, path.concat('wave', 'rows', 0, 't')) > 1, 'its ticks dragged up');
-    LO.scrollBy('lo.drv.t', 200); H.frames(1); tapCmd('drv.row.flag', a => a.bit === 1);
+    tapCmd('drv.row.flag', a => a.bit === 1);
     assert.strictEqual(O.get(M.song, path.concat('wave', 'rows', 0, 'f')), 1, 'SYNC on row 0');
-    LO.scrollBy('lo.drv.t', -400); H.frames(1); tapCmd('drv.row.del'); tapCmd('drv.clear');
+    // what WAVE drives: operator A, then every one it can (section 38); the picture of the table is on the page
+    tapCmd('drv.ops', a => a.k === 4); assert(O.get(M.song, path.concat('wave', 'ops')) >= 1, 'WAVE drives the operators it can');
+    assert(K.hits.find(q => q.cmd === 'drv.row.sel' && /^lo\.drv\.p\.c/.test(q.id)), 'the WAVE table drawn as its waves, a cell a row');
+    tapCmd('drv.row.del'); tapCmd('drv.clear');
     view('driver', 'setup');
     tapId('lo.drv.s.2.1'); row('A');
     assert.strictEqual(M.song.tracks[t].patch.ops[1].sync, 1, 'B synced to A');
     LO.scrollBy('lo.drv.s', 90); H.frames(1); tapId('lo.drv.s.6.0'); row('60 HZ');
     assert.strictEqual(O.get(M.song, path.concat('rate')), 1, '60 HZ');
-    LO.scrollBy('lo.drv.s', 400); H.frames(1); tapCmd('drv.ops');
     tapCmd('drv.remove'); assert(!O.get(M.song, path), 'REMOVE THE DRIVER');
     while (O.get(M.song, ['tracks', t, 'patch', 'ops', 1, 'sync'])) V.undo();
     if (had) window.S88Doc.dispatch([O.set(path, had)], { label: 'BACK' });

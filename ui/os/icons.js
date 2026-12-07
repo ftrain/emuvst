@@ -223,6 +223,8 @@ const I = G.ICONS = {
   cube16: { 16: ['................', '.....########...', '....#cccccccc#..', '...#cccccccc#N#.', '..#cccccccc#NN#.', '..##########NN#.', '.#bbbbbbbb#NNN#.', '.#bbbbbbbb#NNN#.', '.#bbbbbbbb#NNN#.', '.#bbbbbbbb#NNN#.', '.#bbbbbbbb#NNN#.', '.#bbbbbbbb#NN#..', '.#bbbbbbbb#N#...', '.#bbbbbbbb##....', '..########......', '................'] },
   // three waves one behind the other on a screen: the 3D view
   waterfall16: { 16: ['................', '..############..', '.#kkkkkkkkkkkk#.', '.#kkkkkTTkkkkk#.', '.#kkkkTkkTkkTk#.', '.#kkkkkkkkTTkk#.', '.#kkkkXXkkkkkk#.', '.#kkkXkkXkkXkk#.', '.#kkkkkkkXXkkk#.', '.#kkkAAkkkkkkk#.', '.#kkAkkAkkAkkk#.', '.#kkkkkkAAkkkk#.', '.#kkkkkkkkkkkk#.', '.#kkkkkkkkkkkk#.', '..############..', '................'] },
+  // four small waves on a screen in a grid: the frames laid flat, the GRID view
+  grid16: { 16: ['................', '..#####.#####...', '.#KKKKK#KKKKK#..', '.#KTKKK#KXKKK#..', '.#TKTKT#XKXKX#..', '.#KKKTK#KKKXK#..', '.#KKKKK#KKKKK#..', '..###########...', '.#KKKKK#KKKKK#..', '.#KAKKK#KYKKK#..', '.#AKAKA#YKYKY#..', '.#KKKAK#KKKYK#..', '.#KKKKK#KKKKK#..', '..#####.#####...', '................', '................'] },
   // an arrow into a frame: morph to here
   morph16: { 16: ['................', '................', '........######..', '.......#kkkkkk#.', '....#..#kkkkkk#.', '...#g#.#kkkkkk#.', '..##gg##kkXXkk#.', '.#ggggg#kkXXkk#.', '.#ggggg#kXXXXk#.', '..##gg##kkkkXk#.', '...#g#.#kkkkXk#.', '....#..#kkkkkk#.', '.......#kkkkkk#.', '........######..', '................', '................'] },
   // a level-crossing barrier: the sound let through, then stopped, in time

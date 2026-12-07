@@ -48,17 +48,28 @@ def additive(amps, phases=None):
     return np.fft.irfft(s, N)
 
 
-def add(name, cat, frames, dims=None):
+def add(name, cat, frames, dims=None, axes=None):
     assert 1 <= len(frames) <= (64 if dims else 8), name
     if dims:
         assert dims[0] * dims[1] * dims[2] == len(frames), name
-    sets.append((name, cat, [norm(f) for f in frames], dims))
+    sets.append((name, cat, [norm(f) for f in frames], dims, axes))
+
+
+# AXES: what grows along each of a cube's axes (spec 38), named by hand; the screen names the rest from their spectra
+AXES = {"VOWEL CUBE": ["VOWEL", "DARKER", "HEAD VOICE"],
+        "ANALOG CUBE": ["SHAPE", "DARKER", "WIDTH"],
+        "DIGITAL CUBE": ["HARMONICS", "GRIT", "SPREAD"],
+        "FM CUBE": ["RATIO", "BRIGHTER", "GRIT"],
+        "ORGAN CUBE": ["LOW BARS", "MID BARS", "HIGH BARS"],
+        "FORMANT CUBE": ["OPEN", "FRONT", "RING"],
+        "SYNC CUBE": ["RATIO", "SHAPE", "SOFT"],
+        "SAMPLED CUBE": ["INSTRUMENT", "SUSTAIN", "HIGHER"]}
 
 
 def cube(name, cat, dims, fn):
     """A cube: fn(x, y, z) for each lattice point, x fastest."""
     nx, ny, nz = dims
-    add(name, cat, [fn(x, y, z) for z in range(nz) for y in range(ny) for x in range(nx)], list(dims))
+    add(name, cat, [fn(x, y, z) for z in range(nz) for y in range(ny) for x in range(nx)], list(dims), AXES.get(name))
 
 
 # ------------------------------------------------------------------ BASIC
@@ -324,10 +335,10 @@ cube('SAMPLED CUBE', 'CUBE', (4, 2, 2), lambda x, y, z: cycle(SCI[x][0], (48, 72
 
 # ------------------------------------------------------------------ write
 offset, chunks, index = 0, [], []
-for name, cat, frames, dims in sets:
+for name, cat, frames, dims, axes in sets:
     data = np.concatenate(frames)
     chunks.append(np.clip(np.round(data * 32767), -32767, 32767).astype('<i2'))
-    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset // N, **({'dims': dims} if dims else {})))
+    index.append(dict(name=name, cat=cat, frames=len(frames), offset=offset // N, **({'dims': dims} if dims else {}), **({'axes': axes} if axes else {})))
     offset += len(data)
 write_wav(os.path.join(UI, 'tables.wav'), np.concatenate(chunks), 44100)
 with open(os.path.join(UI, 'tables.json'), 'w') as f:

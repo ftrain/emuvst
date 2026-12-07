@@ -122,6 +122,7 @@ struct Status {
     // ---- the music driver (section 24): the row each table of the newest driven voice plays (-1 none yet, -2 ended), its pad
     bool drvOn[numTracks] = {};
     int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
+    int drvTick[numTracks] = {}, drvWave[numTracks] = {}, drvPw[numTracks] = {}; // its ticks so far; the WAVE table's wave and the PULSE width now (-1: the operators' own)
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)

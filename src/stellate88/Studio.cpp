@@ -538,10 +538,11 @@ std::string Studio::statusJson(bool withTape) const {
         o += ']';
     }
     o += "],\"drvRow\":[";
-    for (int t = 0; t < nt; ++t) { // the music driver (section 24): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
+    for (int t = 0; t < nt; ++t) { // the music driver (sections 24, 38): [arp, wave, pulse, filter rows, pad, ticks, wave, width] of the newest driven voice, or null
         if (t) o += ',';
         if (!s.drvOn[t]) { o += "null"; continue; }
-        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]); o += ']';
+        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]);
+        o += ','; num(s.drvTick[t]); o += ','; num(s.drvWave[t]); o += ','; num(s.drvPw[t]); o += ']';
     }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat

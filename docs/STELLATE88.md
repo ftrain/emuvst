@@ -2955,3 +2955,79 @@ https://stellate.app"*
   machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
   `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
   THA…"); it stops before the maker's stripes.
+
+## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)
+
+Paul found DRIVER and the cube confusing: *"Driver in particular doesn't seem to have much to do with the
+oscillators."* DRIVER is now drawn as what it does and says what it drives; SOUND shows the operators it drives; the
+cube's axes are named by what changes along them and the cube is laid flat as a GRID you click in.
+
+### DRIVER
+
+- **Targets.** Each table says what it drives, under its toolbar. ARP: TO THE NOTE, EVERY OPERATOR (the pitch of the
+  whole note). FILTER: TO THE FILTER and its type (LOW 12, ADDED when the sound has none). WAVE and PULSE: TO and a
+  button per operator in its kind's colour (`drv.ops`, the table's `ops` bits, which the engine already read), and ALL
+  (`k: 4`: every operator it can drive). What a table can drive is the engine's rule, and the rest are ghosts with
+  the reason: WAVE sets the wave of an OSC or a PD (its shapes), PULSE the width of an OSC's pulse waves ("Operator B
+  is SAMPLE. PULSE drives OSC operators"). A target already set on another kind can still be turned off.
+- **SOUND shows it.** An operator a table reaches wears **DRIVEN** on its card (ARP reaches every operator; WAVE and
+  PULSE their targets); its tip names the tables, a click opens DRIVER. While a note sounds, the card's wave picture
+  is the wave and width the tables set this tick (amber), from the engine's status: `drvRow[t]` is now `[arp, wave,
+  pulse, filter rows, pad, ticks, wave, width]` (the ticks the newest driven voice has run, the WAVE table's wave
+  and the PULSE width now, -1 the operators' own; `Status::drvTick`, `drvWave`, `drvPw`).
+- **Each table drawn as what it does**, above its rows (which stay the precise editor), in one well each: ARP a
+  staircase of semitones over the note (an absolute row from C4; the note itself dotted); WAVE a cell a row, the wave
+  it sets drawn in it (at the PULSE table's first width, an operator's own wave for KEEP, dimmed for TEST and MUTE),
+  its name and flags under it; PULSE the pulse itself, a cycle every few ticks, its high part as wide as the width
+  then; FILTER the cutoff's curve over the ticks, filled, the resonance marked where a row sets it. The ticks drawn:
+  the first time through and one more round of the loop (a LOOP an arrow back along the top, the rounds after it
+  fainter), or to the END (a bar) and a little after, 8 to 128 ticks. A click on a stretch picks its row. The pictures
+  come from the driver run on the screen (`V.drv.sim`: the engine's `driverTick`, tick by tick).
+- **The row playing and the tick, on both.** The row each table plays is lit amber in the rows and in the picture
+  (past an END, the last row, holding); the tick a note is on is an amber line in the picture (a looping table's goes
+  round its loop) and a bar under the playing row (how far through its ticks).
+- **AUDITION** (`sound.audition`, held: `{on}`; a tap for the walks): a note held with the tables running (C on the
+  keyboard's octave, or the pad's note), the release when let go; not an edit. On DRIVER, TABLE and LO-RES.
+- **STARTS** (was DRIVER PROGRAMS): CHORD ARP, MINOR ARP, OCTAVE BOUNCE, SID DRUM, SID KICK, PWM SWEEP (a pulse wave
+  and its sweep), FILTER PLUCK, FILTER SWEEP, VIBRATO. A start replaces the driver (one undo); its WAVE and PULSE
+  tables go on every operator they can drive.
+- The WAVE and PULSE target buttons left the settings panel (they are on the tables now).
+- **LO-RES**: TABLES has the same picture for the table shown (48 high, its cells finger-wide), the targets as a row
+  of buttons, the toolbar above the rows, AUDITION beside the four tabs, STARTS (a sheet) at the end.
+
+![DRIVER](drivecube/driver.png) ![SOUND: DRIVEN](drivecube/sound.png) ![LO-RES DRIVER](drivecube/lores-driver.png)
+
+### The cube
+
+- **Named axes.** A set's axes are named by what grows along them. The factory cubes carry names in tables.json
+  (`axes`, written by tools/make_tables.py): VOWEL CUBE VOWEL, DARKER, HEAD VOICE; ANALOG CUBE SHAPE, DARKER, WIDTH;
+  DIGITAL CUBE HARMONICS, GRIT, SPREAD; FM CUBE RATIO, BRIGHTER, GRIT; ORGAN CUBE LOW BARS, MID BARS, HIGH BARS;
+  FORMANT CUBE OPEN, FRONT, RING; SYNC CUBE RATIO, SHAPE, SOFT; SAMPLED CUBE INSTRUMENT, SUSTAIN, HIGHER. Every other
+  set (the rows, a user's cube) is named from its frames' spectra (`V.tableAxes`): along each axis, from its first
+  layer to its last, the brightness (the centroid of harmonics 1 to 32), the odd harmonics' share, the share above the
+  eighth and how many harmonics there are; the largest change names it (BRIGHTER or DARKER, HOLLOW or FULLER, GRIT or
+  SMOOTHER, HARMONICS or PURER), else PHASE when the shape changes and the spectrum does not, else MORPH; no two axes
+  share a name. (SAW: HARMONICS, sine to saw; PWM: HARMONICS.) The names are on the cube's axes, the operator's
+  position bars, GRID's edges and Z bar, and the tips of the automorph's points; LO-RES's bars too.
+- **GRID** (a fourth view, `grid16`; what a track's cube opens to, and a NEW CUBE): the frames flat, X across and Y
+  up, a layer of Z at a time; each cell the wave there (between two layers, the wave in between), the cells heard
+  lit by their weights, the operator's place a dot, the automorph's path drawn across it with its legs' times. A
+  click puts the operator there (`table.place`: X and Y, one undo step); with AIM a click adds a point at the
+  layer its Z bar sets (`morph.aimPoint`). Z is the operator's own bar under the grid, named; a set the operator does
+  not play shows the layer picked (`table.layer`) and a click picks a frame. A row of frames wraps, eight a line (a
+  click there is a frame). The 3D cube stays as CUBE.
+- **AUDITION** on TABLE's header.
+- **LO-RES**: GRID is TABLE's second view: the grid (a tap moves the operator, or aims), Z as a bar (or the layers as
+  buttons), AIM and AUDITION.
+
+![GRID](drivecube/table-grid.png) ![CUBE](drivecube/table-cube.png) ![LO-RES GRID](drivecube/lores-grid.png)
+
+**Tests.** `s88driver`: the status's ticks, wave and width after ten ticks. tests/ui: DRIVER (38) (STARTS on the
+operators each table can drive; a SAMPLE and a PD as ghosts with their reasons; a target off, undo, ALL; the pictures
+and a click on a stretch; the simulation's widths and its LOOP tick; DRIVEN on A and C, not B, its tip, the driven
+wave picture, the click to DRIVER; AUDITION's note on and off; no lints); TABLE (38) (a factory cube's names, a row's
+derived name, a click in GRID places the operator and one undo, Z, AIM adds points at the layer's Z, a layer picked
+when it does not play, the cube's axes by name, LO-RES's GRID by a tap); the walks reach the new commands.
+tests/native/drivecube.s88 makes the pictures here.
+
+**Not done yet**: dragging a row's stretch in a picture to change its ticks; the names of a user's axes typed by hand.
