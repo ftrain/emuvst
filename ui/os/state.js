@@ -10,15 +10,15 @@ const St = window.S88State = {};
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,
   // NOTES: the piano roll, the drum grid, the 303 steps. tool 0 DRAW, 1 SELECT, 2 SUB; sel: indexes into the pattern's notes;
-  // sub: the SUB whose strip shows (section 19); sband: a SUB being drawn
-  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null },
+  // sub: the SUB whose strip shows (section 19); sband: a SUB being drawn; sedit: a SUB's box being moved or resized
+  roll: { scroll: 48, fscroll: 0, fold: 0, chord: 0, view: 0, tool: 0, sel: [], selKey: '', clip: null, band: null, lane: -1, ltool: 0, lline: null, mangle: -1, zx: 0, zy: 0, xs: 0, lz: 0, sub: 0, sband: null, sedit: null },
   // ARRANGE: tool 0 DRAW, 1 SELECT; zoom 0..2; scroll in bars (fractions while a trackpad glides); follow the playhead
   arrange: { zoom: 1, scroll: 0, follow: 1, manualAt: -1e9, at: 0, view: 0 }, // view 0 ARRANGE, 1 PERFORM (14.3)
   table: { set: 0, frame: 0, tool: 0, harm: Array(16).fill(0), view: 1, rot: { yaw: -0.65, pitch: 0.42 }, aim: false, page: 0, fresh: false },
   sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
   mix: { insertTrack: -1, slot: 0, scroll: 0, busy: 0, smart: null }, // smart: SMART MIX's report, open; busy: it is rendering
   perform: { held: {}, targets: {}, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, hold: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
-  band: { genre: null, family: 0, seed: 1, members: [0, 1, 2, 5], themes: null, list: 0, sort: 'FAMILY', desc: 0, view: { cx: 0.5, cy: 0.5, z: 1 }, tool: 0, q: '', path: [], addRole: 0, addTrack: -1 },
+  band: { genre: null, seed: 1, themes: null, sort: 'FAMILY', desc: 0, q: '', journey: [], reveal: null },
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },

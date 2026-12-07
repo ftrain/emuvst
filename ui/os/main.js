@@ -6,6 +6,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, V = window.S88V, P = window.S88PNG, C = window.S88C, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
 const U = V.U, W = G.W, H = G.H, CR = V.CR;
+const BS = V.boot = window.S88BootScreen; // the start-up screen (ui/os/boot.js)
 const cv = document.getElementById('scr');
 G.setup(cv);
 const ROW1 = 31, ROW2 = 58; // the two bars' bottoms (the page starts at 62, as it always has)
@@ -15,7 +16,7 @@ const playingNow = () => chart().state !== 'STOPPED';
 // ======================================================================= the frame's commands
 const QW = 'awsedftgyhujkolp';
 const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
-const FOLLOW_TIP = ['OFF: the notes play as written, whatever the chord', 'DEGREE: the notes move with the chord within the scale (a third stays a third)', 'SEMITONE: the notes move by the chord root\'s distance from the key, shape kept', 'CHORD TONES: every note goes to the nearest note of the chord'];
+const FOLLOW_TIP = ['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone'];
 V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
 V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
@@ -35,62 +36,68 @@ const adoptOps = (s, out, only) => {
 V.unfollowing = s => s.tracks.map((t, i) => t.mode !== 3 && (t.follow || 'DEGREE') === 'OFF' ? i : -1).filter(i => i >= 0);
 C.defs('global', [
   // the transport (ui/os/transport.js is the statechart)
-  { id: 'transport.toggle', label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play (or loop the scene, if that is what you did last), or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
+  { id: 'transport.toggle', label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
   { id: 'transport.play', label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
-    tip: () => chart().state === 'PLAYING' ? 'Playing the song: click to stop' : 'Play the song: its sections in order, from where you are (the ARRANGE page)', run: () => { V.transport(chart().state === 'PLAYING' ? 'STOP' : 'PLAY'); } },
+    tip: () => chart().state === 'PLAYING' ? 'Stop the song' : 'Play the song from here', run: () => { V.transport(chart().state === 'PLAYING' ? 'STOP' : 'PLAY'); } },
   { id: 'transport.loop', label: 'LOOP SCENE', icon: 'loop', on: () => chart().state === 'LOOPING SCENE' || chart().state === 'RECORDING', gen: () => ({}),
-    tip: () => 'Loop the scene you are on (' + ((M.song.scenes[M.song.curScene] || {}).name || '') + '): its patterns go round; launch another on PERFORM and it loops from the next bar', run: () => { V.transport(chart().state === 'LOOPING SCENE' ? 'STOP' : 'LOOP'); } },
+    tip: () => 'Loop the scene ' + ((M.song.scenes[M.song.curScene] || {}).name || ''), run: () => { V.transport(chart().state === 'LOOPING SCENE' ? 'STOP' : 'LOOP'); } },
   { id: 'transport.stop', label: 'STOP', icon: 'stop', tip: 'Stop, and release every note', gen: () => ({}), run: () => { V.transport('STOP'); } },
   { id: 'transport.rec', label: 'RECORD', icon: 'rec', on: () => chart().armed || chart().state === 'RECORDING', gen: () => ({}),
-    tip: () => chart().state === 'RECORDING' ? 'Recording: click to stop recording (the scene loops on)' : 'Record: the scene loops and what you play goes into its patterns (perform gestures into lanes)', run: () => { V.transport('REC'); } },
-  { id: 'transport.metro', label: 'METRONOME', icon: 'metro', on: () => !!(M.transport && M.transport.metro), tip: 'The metronome, on or off', gen: () => ({}), run: () => { M.transport.metro = !M.transport.metro; } },
-  { id: 'transport.fill', label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold for the fill: FILL steps play, NOT FILL steps rest', gen: (c, r) => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
+    tip: () => chart().state === 'RECORDING' ? 'Stop recording' : 'Record into the looping scene', run: () => { V.transport('REC'); } },
+  { id: 'transport.metro', label: 'METRONOME', icon: 'metro', on: () => !!(M.transport && M.transport.metro), tip: 'Metronome on or off', gen: () => ({}), run: () => { M.transport.metro = !M.transport.metro; } },
+  { id: 'transport.fill', label: 'FILL', icon: 'fill', on: () => !!M.fill, tip: 'Hold to play the fill steps', gen: (c, r) => ({ on: r() < 0.5 }), run: (c, a) => { M.fill = !!a.on; } },
   // the song's own values, up top
-  { id: 'song.bpm', label: 'TEMPO', short: 'BPM', noIcon: 'a number', tip: 'Tempo, beats a minute. Drag up and down; double-click for 120', value: { path: () => ['bpm'], min: 40, max: 240, def: 120 }, gen: (c, r) => ({ value: 40 + Math.floor(r() * 200) }) },
-  { id: 'song.swing', label: 'SWING', short: 'SWING', noIcon: 'a number', tip: 'Swing: 50% is straight, 66% a triplet shuffle', value: { path: () => ['swing'], fmt: K.pct }, gen: (c, r) => ({ value: 50 + Math.floor(r() * 26) }) },
-  { id: 'song.key', label: 'KEY', short: 'KEY', noIcon: 'a choice', tip: 'The key: shades the piano roll and builds the chords', value: { path: () => ['key'], choices: () => M.NOTE_NAMES }, gen: (c, r) => ({ value: Math.floor(r() * 12) }) },
-  { id: 'song.scale', label: 'SCALE', noIcon: 'a choice', tip: 'The scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: (c, r) => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
-  { id: 'song.name', label: 'SONG NAME', noIcon: 'text', tip: 'The song: click to rename it', value: { path: () => ['name'] }, gen: (c, r) => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
+  { id: 'song.bpm', label: 'TEMPO', short: 'BPM', noIcon: 'a number', tip: 'Tempo in beats per minute', value: { path: () => ['bpm'], min: 40, max: 240, def: 120 }, gen: (c, r) => ({ value: 40 + Math.floor(r() * 200) }) },
+  { id: 'song.swing', label: 'SWING', short: 'SWING', noIcon: 'a number', tip: 'Swing. 50% is straight, 66% a triplet shuffle', value: { path: () => ['swing'], fmt: K.pct }, gen: (c, r) => ({ value: 50 + Math.floor(r() * 26) }) },
+  { id: 'song.key', label: 'KEY', short: 'KEY', noIcon: 'a choice', tip: 'The song key', value: { path: () => ['key'], choices: () => M.NOTE_NAMES }, gen: (c, r) => ({ value: Math.floor(r() * 12) }) },
+  { id: 'song.scale', label: 'SCALE', noIcon: 'a choice', tip: 'The song scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: (c, r) => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
+  { id: 'song.name', label: 'SONG NAME', noIcon: 'text', tip: 'Song name', value: { path: () => ['name'] }, gen: (c, r) => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
   // undo
   { id: 'edit.undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], when: () => Doc.canUndo(), tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
   { id: 'edit.redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], when: () => Doc.canRedo(), tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
   // files
-  { id: 'menu.song', label: 'SONGS', icon: 'pFiles', tip: 'Songs: new, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'file.save', label: 'SAVE', icon: 'save', tip: 'Save the song into the disk box (a PNG with the song inside)', gen: () => ({}), run: () => V.saveSong() },
+  { id: 'menu.song', label: 'SONGS', icon: 'pFiles', tip: 'New, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'file.save', label: 'SAVE', icon: 'save', tip: 'Save the song to the disk box', gen: () => ({}), run: () => V.saveSong() },
   { id: 'file.saveAs', label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
   { id: 'file.rename', label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
-  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a Stellate genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
+  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
   { id: 'file.open', label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
-  { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song: a floppy-disk PNG with the song inside', gen: () => ({}), run: () => V.exportSong() },
-  { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a song PNG from a file', gen: () => ({}), run: () => V.importSong() },
-  { id: 'app.about', label: 'ABOUT', icon: 'star', tip: 'About the STELLATE 88: credits, and the keys', gen: () => ({}), run: () => { V.about(); } },
+  { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
+  { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG from a file', gen: () => ({}), run: () => V.importSong() },
+  { id: 'app.about', label: 'ABOUT', icon: 'star', tip: 'Keys and credits', gen: () => ({}), run: () => { V.about(); } },
+  // the start-up screen (ui/os/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
+  { id: 'setup.boot', label: () => 'START-UP SCREEN: ' + BS.NAMES[BS.mode()], short: () => 'START-UP: ' + BS.NAMES[BS.mode()], icon: 'bt:boot',
+    tip: () => 'Start-up screen: ' + { full: 'memory test and every part', short: 'every part, no memory test', off: 'off' }[BS.mode()] + '. Click for the next',
+    gen: (c, r) => (r() < 0.5 ? {} : { value: BS.MODES[Math.floor(r() * 3)] }),
+    run: (c, a) => { const m = BS.MODES.includes(a.value) ? a.value : BS.MODES[(BS.MODES.indexOf(BS.mode()) + 1) % 3]; BS.setMode(m); K.say('Start-up screen: ' + BS.NAMES[m] + ', from the next start'); } },
   // tracks
   { id: 'track.select', label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
   { id: 'track.mute', label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
   { id: 'track.solo', label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
   { id: 'track.follow', label: 'FOLLOW THE CHORDS', icon: 'follow', when: (c, a) => !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && a.value >= 0 && a.value < 4, on: (c, a) => !!c.s.tracks[a.t] && (c.s.tracks[a.t].follow || 'DEGREE') !== 'OFF',
-    tip: (c, a) => { const t = c.s.tracks[a.t] || c.tr; return t.name + ' follows the chords: ' + (t.follow || 'DEGREE') + '. ' + FOLLOW_TIP[a.value != null ? a.value : FOLLOWS.indexOf(t.follow || 'DEGREE')]; },
+    tip: (c, a) => a.value != null ? FOLLOW_TIP[a.value] : 'Follow the chords: ' + ((c.s.tracks[a.t] || c.tr).follow || 'DEGREE'),
     gen: (c, r) => { const ts = c.s.tracks.map((t, i) => t.mode !== 3 ? i : -1).filter(i => i >= 0); return ts.length ? { t: ts[Math.floor(r() * ts.length)], value: Math.floor(r() * 4) } : null; },
     run: (c, a) => { const v = FOLLOWS[a.value]; return (c.s.tracks[a.t].follow || 'DEGREE') === v ? [] : [O.set(['tracks', a.t, 'follow'], v)]; } },
   { id: 'menu.follow', label: 'FOLLOW', icon: 'follow', tip: 'How this track follows the chords', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'follow.adopt', label: (c, a) => a.t == null ? 'MAKE THE TRACKS FOLLOW' : 'FOLLOW, KEEPING THE SOUND', icon: 'follow',
     when: (c, a) => !!M.call && (a.t == null ? V.unfollowing(c.s).length > 0 : !!c.s.tracks[a.t] && c.s.tracks[a.t].mode !== 3 && (c.s.tracks[a.t].follow || 'DEGREE') === 'OFF'),
-    tip: (c, a) => (a.t == null ? 'Every pitched track that does not follow the chords (' + V.unfollowing(c.s).map(i => c.s.tracks[i].name).join(', ') + ')' : (c.s.tracks[a.t] || c.tr).name) + ': follow them (DEGREE), its notes written so it plays just as it does now; then changing a chord moves it. A track through mangles stays OFF. Undo brings it back',
+    tip: (c, a) => a.t == null ? 'Make every pitched track follow the chords, sounding as now' : 'Make ' + (c.s.tracks[a.t] || c.tr).name + ' follow the chords, sounding as now',
     gen: (c, r) => { const u = V.unfollowing(c.s); return !u.length ? null : r() < 0.5 ? {} : { t: u[Math.floor(r() * u.length)] }; },
     run: (c, a) => Promise.resolve(M.call('adoptFollow', JSON.stringify(c.s))).then(out => {
       if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { out = null; } }
       const ops = out && out.tracks ? adoptOps(M.song, out, a.t) : [];
       const now = new Set(ops.filter(o => o.path.length === 3 && o.path[2] === 'follow').map(o => o.path[1])), want = a.t == null ? V.unfollowing(M.song) : [a.t];
       const left = want.filter(i => !now.has(i)).map(i => M.song.tracks[i].name);
-      K.say(now.size ? [...now].map(i => M.song.tracks[i].name).join(', ') + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords, sounding as before' + (left.length ? '; ' + left.join(', ') + ' cannot (mangles, or notes that would move)' : '') : left.length ? left.join(', ') + ' cannot follow and sound the same (mangles, or notes that would move): set FOLLOW by hand' : 'Nothing to change');
+      const who = names => names.length > 2 ? names.length + ' tracks' : names.join(', '); // (a status line stays short)
+      K.say(now.size ? who([...now].map(i => M.song.tracks[i].name)) + ' now follow' + (now.size === 1 ? 's' : '') + ' the chords' + (left.length ? '. ' + who(left) + ' cannot' : '') : left.length ? who(left) + ' cannot follow without changing. Set FOLLOW by hand' : 'Nothing to change');
       return ops;
     }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
     gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
-  { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a track: POLY, MONO or DRUMS, or from a preset' : 'Sixteen tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'track.add', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], when: c => c.s.tracks.length < V.maxTracks(),
-    tip: (c, a) => ['A polyphonic track: chords and pads', 'A monophonic track with glide: basses and leads, 303 style', '', 'A drum track: eight pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
+    tip: (c, a) => ['Chords and pads, up to eight voices', 'One note at a time, with glide', '', 'Eight drum pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
     run: (c, a) => { const n = c.s.tracks.length + 1; V.addTrack({ name: ['POLY ', 'MONO ', '', 'DRUMS '][a.mode || 0] + n, mode: a.mode || 0 }); } },
   { id: 'track.addPreset', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', when: c => c.s.tracks.length < V.maxTracks(), tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
     gen: (c, r) => { const k = (L.presets.kits || []).filter(p => p.kit); return k.length ? { kind: 'kit', name: k[Math.floor(r() * k.length)].name } : null; },
@@ -100,22 +107,22 @@ C.defs('global', [
       else { const mono = /BASS|LEAD/.test(p.cat); V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
     } },
   { id: 'track.dup', label: 'DUPLICATE TRACK', icon: 'dup', when: c => c.s.tracks.length < V.maxTracks(), tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
-  { id: 'track.remove', label: 'REMOVE TRACK', icon: 'trash', when: c => c.s.tracks.length > 1, tip: 'Remove the selected track (undo brings it back)', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
-  { id: 'track.move', label: 'MOVE TRACK', icon: 'hand', tip: 'Drag a track up or down to reorder', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
+  { id: 'track.remove', label: 'REMOVE TRACK', icon: 'trash', when: c => c.s.tracks.length > 1, tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
+  { id: 'track.move', label: 'MOVE TRACK', icon: 'hand', tip: 'Reorder the tracks', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
     gen: (c, r) => c.s.tracks.length > 1 ? { from: Math.floor(r() * c.s.tracks.length), to: Math.floor(r() * c.s.tracks.length) } : null, run: (c, a) => { V.moveTrack(a.from, a.to); } },
   // the keys
-  { id: 'keys.octDown', label: 'OCTAVE DOWN', icon: 'left', keys: ['z'], tip: 'The keyboard an octave down', gen: () => ({}), run: () => { U.oct = Math.max(-3, U.oct - 1); } },
-  { id: 'keys.octUp', label: 'OCTAVE UP', icon: 'right', keys: ['x'], tip: 'The keyboard an octave up', gen: () => ({}), run: () => { U.oct = Math.min(3, U.oct + 1); } },
-  { id: 'keys.note', label: 'PLAY A NOTE', icon: 'piano', keys: QW.split(''), keyArgs: (c, key) => ({ n: 60 + U.oct * 12 + QW.indexOf(key), on: true, key }), tip: 'A to K play notes on the selected track', gen: (c, r) => ({ n: 48 + Math.floor(r() * 24), tap: true }),
+  { id: 'keys.octDown', label: 'OCTAVE DOWN', icon: 'left', keys: ['z'], tip: 'Keyboard down an octave', gen: () => ({}), run: () => { U.oct = Math.max(-3, U.oct - 1); } },
+  { id: 'keys.octUp', label: 'OCTAVE UP', icon: 'right', keys: ['x'], tip: 'Keyboard up an octave', gen: () => ({}), run: () => { U.oct = Math.min(3, U.oct + 1); } },
+  { id: 'keys.note', label: 'PLAY A NOTE', icon: 'piano', keys: QW.split(''), keyArgs: (c, key) => ({ n: 60 + U.oct * 12 + QW.indexOf(key), on: true, key }), tip: 'Play notes on the selected track', gen: (c, r) => ({ n: 48 + Math.floor(r() * 24), tap: true }),
     run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); if (a.key && a.on) U.keys.typed[a.key] = a.n; } },
-  { id: 'keys.play', label: 'PLAY A KEY', icon: 'piano', tip: 'Plays the note: press lower on the key for louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
+  { id: 'keys.play', label: 'PLAY A KEY', icon: 'piano', tip: 'Play the note. Lower on the key is louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
     run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); } },
   // presets, by where you are (V.presetPicker): only what fits
   { id: 'preset.load', label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!V.presetPicker(a).items.find(i => i.name === a.name),
     tip: (c, a) => { const pk = V.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; },
     gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = V.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = V.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; K.say('Loaded ' + it.name); return V.presetOps(a, it.rec); } },
-  { id: 'keys.modwheel', label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'The mod wheel: a source in the mod matrix. Double-click for zero', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = K.clamp(a.value, 0, 1); } },
+  { id: 'keys.modwheel', label: 'MOD WHEEL', noIcon: 'a wheel', tip: 'Mod wheel, a source in the mod matrix', gen: (c, r) => ({ value: r() }), run: (c, a) => { M.modWheel = K.clamp(a.value, 0, 1); } },
 ]);
 // a command a page: the tabs
 const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, scope: 'global', label: p.name, icon: p.icon, tip: () => V.pageWhy(p.key) || p.tip, gen: () => ({}),
@@ -140,10 +147,10 @@ function frontPanel() {
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1, six = pos % 4 + 1;
   K.elide('t.pos', lx + 3, y + h / 2, 54, `${String(bar).padStart(3, ' ')}.${beat}.${six}`, T.playing ? 'lcdText' : 'lcdDim', 'ui');
   const st = chart(); K.label('t.state', lx + 56, y + h / 2, 26, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small', 'right');
-  K.region(lx, y, 84, h, { id: 't.posr', tip: 'Where the song is (bar, beat, sixteenth) and what plays: ' + st.state + (M.pluginSettings && M.pluginSettings.syncToHost && M.plugin ? ', following the host' : '') });
+  K.region(lx, y, 84, h, { id: 't.posr', tip: 'Bar, beat, sixteenth. ' + st.state + (M.pluginSettings && M.pluginSettings.syncToHost && M.plugin ? ', synced to the host' : '') });
   f.take(2);
   K.field('t.bpm', f.take(76), y, 76, h, C.bind('song.bpm', {}, { label: 'BPM' }));
-  K.field('t.swing', f.take(88), y, 88, h, C.bind('song.swing', {}, { label: 'SWING' }));
+  K.field('t.swing', f.take(78), y, 78, h, C.bind('song.swing', {}, { label: 'SWING' }));
   K.pick('t.key', f.take(66), y, 66, h, Object.assign(C.bind('song.key', {}, { label: 'KEY' }), { cols: 2 }));
   K.pick('t.scale', f.take(110), y, 110, h, Object.assign(C.bind('song.scale'), { menuW: 140 }));
   f.take(2);
@@ -152,14 +159,15 @@ function frontPanel() {
   f.take(2);
   K.button('t.undo', f.take(26), y, 26, h, { cmd: 'edit.undo', label: '' });
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
-  // the master volume, always in reach, and the output beside it
+  // the budget: the slots in use, the ROM and the RAM (section 22); then the master volume, always in reach, and the output
+  if (V.budgetGauge) V.budgetGauge('t.budget', f.take(18), y, 18, h);
   f.take(4); const mw = W - 6 - 12 - f.x;
   if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
     const mx = W - 6 - 8, m = Math.min(1, (M.masterMeter || 0) * 1.3), n = 8; G.fill(mx, y, 8, h, 'well');
     for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
-    K.region(mx, y, 8, h, { id: 't.meter', tip: 'The output, now' }); }
+    K.region(mx, y, 8, h, { id: 't.meter', tip: 'Output level' }); }
 }
-V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }];
+V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 
 // ======================================================================= row two: the song, and the page tabs
 function tabRow() {
@@ -191,13 +199,15 @@ function tabRow() {
 }
 
 V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, text: [
-  'A groovebox from a 1988 that never happened: one to sixteen ISD-88 voices, the DSP-88, and the Stellate band.',
+  'Groovebox. Eight tracks on the ISD-88, the DSP-88 and the Stellate band.',
   '',
-  'Keys: space plays and stops. A to K play notes; Z and X change the octave. Cmd-Z undoes, shift-cmd-Z redoes. On NOTES: D draws, S selects; arrows nudge, Delete removes, Cmd-A, C, X, V and D select, copy, cut, paste and duplicate. Point at anything to learn what it does; double-click a value to reset it.',
+  'Space: play or stop. A to K: notes. Z, X: octave. Cmd-Z, Shift-Cmd-Z: undo, redo.',
+  'NOTES: D draw, S select, arrows nudge, Delete removes. Cmd-A, C, X, V, D: select all, copy, cut, paste, duplicate.',
+  'Hover a control for its tooltip. Double-click a value to reset it. Right-click a value to modulate or automate it.',
   '',
-  'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince; all under the SIL Open Font License.',
-  'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). See CREDITS.txt.',
-  'The band: the Stellate composer (aboard-io/stellate), used with permission.',
+  'Fonts: Departure Mono by Helena Zhang, Silkscreen by Jason Kottke, Pixelify Sans by Stefie Justprince (SIL Open Font License).',
+  'Samples: FluidR3 GM by Frank Wen (MIT), FreePats (CC0), Versilian Community Sample Library (CC0). See CREDITS.txt.',
+  'Band: the Stellate composer (aboard-io/stellate), used with permission.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
 V.importSong = async () => {
@@ -213,17 +223,17 @@ function sidebar() {
   const room = 574 - y0 - 26, ch = Math.min(63, Math.floor(room / n) - 1), compact = ch < 50;
   const anySolo = s.tracks.some(t => t.solo);
   s.tracks.forEach((t, i) => {
-    const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = G.TRACK[i % 8];
+    const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = V.stealFlash && V.stealFlash(i) ? 'rec' : G.TRACK[i % 8]; // (red a moment: the budget took a note)
     G.bevel(x + 2, y, w - 4, ch, !sel, sel ? 'g13' : hv ? 'g11' : 'face');
     G.fill(x + 2, y, 6, ch, c); G.fill(x + 8, y, 1, ch, 'ink');
     if (sel) G.frame(x + 1, y - 1, w - 2, ch + 2, 'ink', 2);
     const silent = t.mute || (anySolo && !t.solo);
-    K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', cmds: ['track.select', 'track.move', 'track.rename'], tip: `${t.name}: click to edit, drag up or down to reorder, double-click to rename. ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
+    K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', cmds: ['track.select', 'track.move', 'track.rename'], tip: `${t.name}, ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
       down: () => { C.exec('track.select', { t: i }); }, dbl: () => C.exec('track.rename', { t: i }), move: (mx, my) => { const to = K.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },
       up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d.moved) C.exec('track.move', { from: i, to }); } });
     const act = M.activity && M.activity[i], m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.5);
     const mh = compact ? Math.min(18, ch - 4) : 18, my = compact ? y + (ch - mh) / 2 : y + 4;
-    if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'follow', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: t.name + ' follows the chords: ' + (t.follow || 'DEGREE') + '. Click to choose how', menuW: 170, items: () => V.followItems(i) });
+    if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'follow', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: 'Follow the chords: ' + (t.follow || 'DEGREE'), menuW: 170, items: () => V.followItems(i) });
     K.button('trk.m' + i, x + 122, my, 19, mh, { cmd: 'track.mute', args: { t: i }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
     K.button('trk.s' + i, x + 144, my, 19, mh, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
     if (compact) {
@@ -291,7 +301,7 @@ function keyboard() {
   for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
-  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : M.noteName(n) + ': press lower on the key for louder',
+  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : M.noteName(n),
     down: (mx, my) => { const vel = K.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
     up: () => { if (U.keys.held[key] != null) { C.exec('keys.play', { n, on: false }); delete U.keys.held[key]; } } });
 }
@@ -300,7 +310,7 @@ function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
 function statusBar() {
   G.fill(0, 622, W, 18, 'g13'); G.fill(0, 622, W, 1, 'black');
   const fresh = K.now() - K.toast.t < 3500;
-  const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88 · point at anything to learn what it does · double-click a value to reset it');
+  const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88');
   K.elide('status', 8, 631, W - 200, s, fresh ? 'recDk' : 'ink', 'ui');
   const m = M.meters ? M.meters[M.meters.length - 1] : 0;
   K.label('status.out', W - 168, 631, 30, 'OUT', 'g4', 'small');
@@ -323,7 +333,7 @@ V.exportSong = () => {
     try {
       const png = await L.songPNG(), name = (M.song.name || 'SONG').replace(/[^\w -]/g, '').trim() + '.png';
       const r = await L.exportFile(name, png, 'image/png', cap);
-      if (r.ok) K.say('Exported ' + (r.where || name) + ' (' + Math.ceil(png.length / 1024) + ' KB, the song inside the picture)');
+      if (r.ok) K.say('Exported ' + (r.where || name));
       else K.say(r.cancelled ? 'Export cancelled' : "Couldn't export: " + (r.error || 'the file was not written'));
       return png;
     } catch (e) { K.say("Couldn't export: " + e.message); return null; }
@@ -336,6 +346,7 @@ V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
   K.hits = []; K.panels = []; K.transient = null;
+  if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
   if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
@@ -369,6 +380,7 @@ function draw() {
 V.draw = draw;
 function frame(t) {
   requestAnimationFrame(frame);
+  if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
   if (t - lastFrame < 15) return; lastFrame = t;
   G.resize();
   draw();
@@ -381,6 +393,7 @@ const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
   if (second(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
+  if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a press on the start-up screen skips it)
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
   cv.focus && cv.focus();
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
@@ -401,6 +414,7 @@ cv.addEventListener('drop', async e => {
   else if (M.importSample) { const i = await M.importSample(u.buffer, f.name); if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; V.go('sample'); K.say('Imported ' + f.name); } else K.say("Couldn't read that file"); }
 });
 window.addEventListener('keydown', e => {
+  if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a key on the start-up screen skips it)
   if (K.key(e)) { e.preventDefault(); return; }
   if (e.repeat) { if (C.keyOf(e) !== 'left' && C.keyOf(e) !== 'right' && !/^(shift\+)?(up|down|left|right)$/.test(C.keyOf(e))) return; }
   const k = String(e.key || '').toLowerCase();
@@ -416,24 +430,46 @@ const fromHash = () => { const m = /^#([a-z]+)(\d+)?$/i.exec((typeof location !=
 M.onEngineOps = (ops, label) => Doc.fromEngine(ops, label);
 M.onEngineSong = (song, label) => Doc.engineSong(song, label);
 M.onSongChanged = () => {};
+// Each step is written to the start-up log (ui/model.js, S88Boot) as it happens: the start-up screen shows it
+const Bt = window.S88Boot;
+const GUARD_MS = 20000; // the engine and the library: if they take longer, the screen starts without them and says so
 V.ready = (async () => {
   // the engine and the library: if they fail, or take more than 20 s, the screen still starts and says why
-  const why = e => { const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e); };
-  try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), 20000))]); } catch (e) { why(e); }
+  const why = e => {
+    const m = String((e && (e.message || e)) || 'unknown'); V.bootError = m; console.error('STELLATE 88: the engine did not start:', e);
+    if (Bt.failed().length) return; // (the backend said which part, and why)
+    const l = Bt.lines.find(x => x.state === 'busy');
+    Bt.fail(l ? l.id : 'engine', /20 s/.test(m) ? 'It took more than ' + GUARD_MS / 1000 + ' s to answer' : m, 'Reload to try again. If it keeps happening, quit other programs using sound.');
+  };
+  // the song library (the demos, and the songs saved here), read while the engine starts
+  Bt.begin('songs', 'SONG LIBRARY', { icon: 'pFiles' });
+  const songs = Promise.all([L.songIndexReady(), M.files ? Promise.resolve(M.files.listSongs()).catch(() => []) : []])
+    .then(([demos, mine]) => Bt.done('songs', (demos || []).length + ' DEMOS, ' + (Array.isArray(mine) ? mine.length : 0) + ' SAVED'));
+  try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), GUARD_MS))]); } catch (e) { why(e); }
+  await songs;
   if (!M.song) M.newSong();
-  Doc.load(M.song);
   U.transport = X.initial({ last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY', armed: !!(M.transport && M.transport.rec), sync: !!(M.pluginSettings && M.pluginSettings.syncToHost && M.plugin) });
-  for (const k of Object.keys(L.KINDS)) L.loadPresets(k);
-  L.loadSongIndex();
+  // then the song, opened
+  Bt.begin('song', 'SONG', { icon: 'bt:song' });
+  Doc.load(M.song);
+  Bt.done('song', M.song.name + ', ' + M.song.tracks.length + ' TRACKS, ' + (M.song.bpm | 0) + ' BPM');
+  // the presets, counted as they come: the machine's and the ones saved here
+  const count = (id, label, icon, kinds, words) => { Bt.begin(id, label, { icon });
+    return Promise.all(kinds.map(k => L.presetsReady(k))).then(() => Bt.done(id, kinds.map((k, i) => (L.presets[k] || []).length + (L.user[k] || []).length + ' ' + words[i]).join(', '))); };
+  await Promise.all([count('sounds', 'SOUNDS', 'bt:sounds', ['patches', 'kits'], ['SOUNDS', 'KITS']), count('effects', 'EFFECTS', 'bt:effects', ['inserts', 'fx'], ['INSERTS', 'EFFECTS']),
+    count('grooves', 'GROOVES', 'bt:grooves', ['grooves', 'mangles'], ['GROOVES', 'MANGLE SETS'])]);
+  // the Stellate band's genres (stellate.js fetches them as it loads)
+  if (M.band) { Bt.begin('band', 'STELLATE BAND', { icon: 'pBand' }); try { if (M.band.ready) await M.band.ready; } catch (e) { /* counted below */ } const n = M.band.genres ? M.band.genres().length : 0; if (n) Bt.done('band', n + ' GENRES'); else Bt.done('band', 'NO GENRES', { warn: true }); }
   try { if (document.fonts && document.fonts.load) await Promise.all(['ui', 'small', 'title', 'logo'].map(f => document.fonts.load(G.FONTS[f].css))); } catch (e) { /* fallback fonts */ }
   G.resetMeasure();
   pageCmds();
+  BS.extensions(); // what this machine has: each extension a line, found by a check (ui/os/boot.js)
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();
-V.ready.catch(e => { // the screen could not start: say so on the canvas rather than stay blank
+V.ready.then(() => BS.settled(), e => { // the screen could not start: the start-up screen says so, in words
   console.error('STELLATE 88: the screen could not start:', e);
-  try { const d = document.createElement('pre'); d.textContent = 'STELLATE 88 could not start: ' + String(e && (e.message || e)) + (V.bootError ? '\nengine: ' + V.bootError : ''); d.style.cssText = 'position:fixed;left:16px;top:16px;margin:0;padding:12px;background:#000;color:#fb3;font:14px monospace;white-space:pre-wrap;z-index:9'; document.body.appendChild(d); } catch (x) { /* nowhere to say it */ }
+  BS.settled(e);
 });
 V.ready.then(() => {
   // ?tracks=N: try the screen with N tracks (for looking at the layouts)

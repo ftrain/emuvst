@@ -310,7 +310,8 @@ int main() {
             if (named) check(std::fabs(m) <= 3, g + " at " + std::to_string(root) + ": plays within 3 cents of its note (" + std::to_string(m) + ")");
             if (std::fabs(m) > 3 && worst.size() < 300) worst += " " + g + "@" + std::to_string(root) + ":" + std::to_string(int(std::lround(m)));
         }
-        check(n > 300 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
+        // (n: the 16 MB library, trimmed, has 222 pitched zones: section 22; it had 366)
+        check(n > 200 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
     }
 
     // ---- 6. the HALL's tail on its note: a sine at C2..C5 every three semitones, held 2 s and let go; the power-weighted

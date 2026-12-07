@@ -3,6 +3,7 @@
 //   english <engine> <voice> <out.wav>                                    the same tune to "listen to the rhythm of the river in
 //                                                                         the night" (for a speech recogniser)
 //   speak <engine> <voice> <out.wav>                                      that, two steps a word at 100 bpm
+//   growl <engine> <out.wav>                                              a death metal growl: E2, GROWL, FRY, EFFORT 95
 //   choir <engine> <out.wav>                                               the same phrase, four singers in a triad
 //   cpu                                                                  each engine's cost, native (tools/sing_cpu.mjs: WASM)
 //   song <name> <seconds> <out.wav>                                       a demo song from the top (ui/songs/<name>.json)
@@ -91,19 +92,22 @@ int main(int argc, char** argv) {
             vt = v == "SOPRANO" ? 3 : v == "BASS" ? 0 : 1;
             base = v == "SOPRANO" ? 72 : v == "BASS" ? 45 : 57;
         }
+        const bool growl = what == "growl"; // (a death metal growl: a long tract, pressed and loud, GROWL and FRY, no vibrato)
+        if (growl) { vt = 0; base = 40; }
         out = argv[a++];
         const int singers = what == "choir" ? 4 : 1, harmony = what == "choir" ? 3 : 0;
         char op[512];
-        std::snprintf(op, sizeof op, "{\"type\":\"VOICE\",\"level\":100,\"choir\":%d,\"harmony\":%d,\"voiceType\":%d,\"engine\":%d,\"env\":{\"a\":30,\"d\":500,\"s\":100,\"r\":400}}", singers, harmony, vt, eng);
+        std::snprintf(op, sizeof op, "{\"type\":\"VOICE\",\"level\":100,\"choir\":%d,\"harmony\":%d,\"voiceType\":%d,\"engine\":%d,\"env\":{\"a\":30,\"d\":500,\"s\":100,\"r\":400}%s}", singers, harmony, vt, eng,
+                      growl ? ",\"len\":19,\"rd\":0.45,\"effort\":95,\"growl\":85,\"fry\":35,\"ring\":40,\"breath\":20,\"scoop\":5,\"overshoot\":10,\"vibReg\":100" : "");
         // "a-ve ma-ri-a, gra-ti-a ple-na": a phrase over an octave, legato on a MONO track, at 72 bpm
         const int mel[] = { 0, 2, 4, 7, 5, 4, 2, 4, 2, 0 };
         int len[] = { 4, 4, 4, 4, 8, 4, 4, 4, 4, 12 };
         std::string notes;
         int s = 2;
-        const bool fast = what == "speak"; // (two steps a word at 100 bpm: near speech, for a recogniser)
+        const bool fast = what == "speak" || growl; // (two steps a word at 100 bpm: near speech, for a recogniser)
         for (int i = 0; i < 10; ++i) { if (fast) len[i] = 2; notes += std::string(i ? "," : "") + "{\"s\":" + std::to_string(s) + ",\"n\":" + std::to_string(base + mel[i]) + ",\"l\":" + std::to_string(len[i]) + ",\"v\":100}"; s += len[i]; }
         const std::string song = "{\"v\":2,\"name\":\"SING\",\"bpm\":" + std::string(fast ? "100" : "72") + ",\"key\":0,\"scale\":\"MAJOR\",\"master\":85,\"tracks\":[{\"name\":\"V\",\"mode\":1,\"level\":90,\"pan\":0,\"sends\":[25,0,0],"
-                                 "\"lyric\":\"" + std::string(what != "phrase" ? "listen to the rhythm of the river in the night" : "ave maria gratia plena") + "\",\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"glide\":0,\"speech\":{\"rate\":100,\"size\":100,\"vib\":40,\"glide\":35},\"ops\":[" +
+                                 "\"lyric\":\"" + std::string(what != "phrase" ? "listen to the rhythm of the river in the night" : "ave maria gratia plena") + "\",\"patch\":{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"glide\":0,\"speech\":{\"rate\":100,\"size\":100,\"vib\":" + std::string(growl ? "0" : "40") + ",\"glide\":35},\"ops\":[" +
                                  std::string(op) + "]},\"patterns\":[{\"name\":\"A\",\"len\":64,\"notes\":[" + notes + "]}]}],\"fx\":[{\"type\":\"HALL\",\"ret\":60},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]}";
         if (!st.setSong(song)) { std::fprintf(stderr, "bad song\n"); return 1; }
         secs = 60.0 / (fast ? 100 : 72) / 4 * (s + 4) + 1.5;

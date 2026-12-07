@@ -9,7 +9,7 @@
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, LO = V.lo;
 const clamp = K.clamp;
 C.defs('lores', [
-  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'ALONE. A change makes a new scene for this section only' : 'A change here changes the scene and its ghosts. Tap for ALONE',
+  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'Changes make a new scene for this section only' : 'Changes apply to the scene and its ghosts',
     gen: () => ({}), run: () => { U.lo.alone = U.lo.alone ? 0 : 1; } },
 ]);
 const sceneName = k => (E.sceneOf(M.song, k) || {}).name || '?';
@@ -26,12 +26,12 @@ function song(r, p) {
   const s = M.song, b = LO.header(r, p), at = U.arrange.at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1)), A = { k: at }, x = b.x + 2, w = b.w - 4;
   const f = K.cols(x, w, ['1.3fr', '1.2fr', 30, '1.2fr', 30], 2);
   LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], 26, { cmd: 'section.add', label: 'SECTION', icon: 'plus', face: 'plus', inkOff: 'white' });
-  LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a scene to the end of the song, as a section of four bars' });
+  LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a four-bar section at the end' });
   LO.btn('lo.ar.ghost', f[2][0], b.y, f[2][1], 26, { cmd: 'section.ghost', args: A, label: '' });
   LO.btn('lo.ar.unlink', f[3][0], b.y, f[3][1], 26, { cmd: 'section.unlink', args: A });
   LO.btn('lo.ar.del', f[4][0], b.y, f[4][1], 26, { cmd: 'section.remove', args: A, label: '' });
   const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, RH = 28, now = playingSection(), d = K.drag, moving = d && /^lo\.ar\.h\d+$/.test(d.h.id) && d.moved ? d : null;
-  if (!s.sections.length) { K.label('lo.ar.none', x + 4, lr.y + 14, w - 8, 'NO SECTIONS YET: + SECTION KEEPS WHAT PLAYS', 'g5', 'small'); return; }
+  if (!s.sections.length) { K.label('lo.ar.none', x + 4, lr.y + 14, w - 8, 'NO SECTIONS', 'g5', 'small'); return; }
   const maxBars = Math.max(8, ...s.sections.map(q => q.bars * (q.repeat || 1)));
   LO.scroller('lo.ar.list', lr, s.sections.length * RH + 2, y0 => {
     s.sections.forEach((sec, k) => {
@@ -40,7 +40,7 @@ function song(r, p) {
       // the handle: drag it up or down to move the section
       const hid = 'lo.ar.h' + k; K.bevel3(x, y, 26, 26, K.isDrag(hid), 'g12');
       for (let q = 0; q < 3; ++q) G.fill(x + 7, y + 8 + q * 4, 12, 2, 'g5');
-      K.region(x, y, 26, 26, { id: hid, cursor: 'ns', cmd: 'section.move', args: { k }, tip: 'Drag up or down to move ' + sceneName(k),
+      K.region(x, y, 26, 26, { id: hid, cursor: 'ns', cmd: 'section.move', args: { k }, tip: 'Move ' + sceneName(k),
         move: (mx, my) => { K.drag.to = clamp(k + Math.round((my - K.drag.y0) / RH), 0, s.sections.length - 1); },
         up: (mx, my, dd) => { if (dd && dd.moved && dd.to != null && dd.to !== k) C.exec('section.move', { k, to: dd.to }); } });
       // the name: a tap chooses it; on the one chosen, a tap opens it
@@ -57,7 +57,7 @@ function song(r, p) {
       G.fill(gx + fw - 6, y + 4, 5, 18, 'g13'); G.frame(gx + fw - 6, y + 4, 5, 18, 'black');
       K.elide(gid + '.l', gx + 4, y + 13, gw - 10, bars + (bars === 1 ? ' BAR' : ' BARS') + (sec.repeat > 1 ? ' x' + sec.repeat : ''), 'white', 'small');
       const set = v => C.exec('section.bars', { k, bars: clamp(Math.round(v), 1, 256) }, { merge: K.drag ? 'drag:' + K.drag.t0 : null });
-      K.region(gx, y, gw, 26, { id: gid, cursor: 'ew', cmd: 'section.bars', args: { k }, axis: 'x', tip: 'How long ' + sceneName(k) + ' plays. Drag the grip, or tap to type it',
+      K.region(gx, y, gw, 26, { id: gid, cursor: 'ew', cmd: 'section.bars', args: { k }, axis: 'x', tip: 'How long ' + sceneName(k) + ' plays',
         get: () => (s.sections[k] || {}).bars || 1, set, min: 1, max: 256, def: 4, step: 1,
         down: () => { K.drag.b0 = bars; },
         move: mx => { const dd = K.drag; if (!dd.lock) { if (Math.abs(mx - dd.x0) < 5) return; dd.lock = 1; } set(dd.b0 + Math.round((mx - dd.x0) / 8)); },
@@ -85,14 +85,17 @@ function section(r, p) {
     { row: [{ label: 'WHAT EACH TRACK PLAYS', col: 'g4', w: '2fr' }, B('lo.alone', {}, 'ALONE', null, { on: alone, col: 'amber', ink: 'ink' })] },
     ...s.tracks.map((t, ti) => { const pi = sc.pats[ti], pat = pi >= 0 ? t.patterns[pi] : null;
       return { row: [{ draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, 'g12'); G.fill(xx, y, 5, h, G.TRACK[ti % 8]); K.elide('lo.ar.tn' + ti, xx + 9, y + h / 2, ww - 12, t.name, 'ink', 'small'); } },
-        B('lo.sheet', { kind: 'cell', k, t: ti }, pat ? pat.name : 'REST', pat ? 'pPattern' : 'del', { w: '1.3fr', tip: t.name + ' in ' + sceneName(k) + ': tap for its patterns, REST or NEW NOTES' })] }; }),
+        B('lo.sheet', { kind: 'cell', k, t: ti }, pat ? pat.name : 'REST', pat ? 'pPattern' : 'del', { w: '1.3fr', tip: t.name + ' in ' + sceneName(k) + ': choose its pattern' })] }; }),
   ];
   LO.form('lo.ar.sec', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] || {}).name || ''), items: M.song.progs.map((q, pi) => ({ label: q.name, hint: (q.chords || []).length + ' CHORDS', cmd: 'scene.prog', args: { k: sh.k, p: pi }, on: LO.gets['scene.prog']({ k: sh.k }) === pi })) });
 LO.SHEETS.cell = sh => { const s = M.song, t = s.tracks[sh.t]; if (!t || !s.sections[sh.k]) return { title: 'NOTHING HERE', items: [] }; const alone = !!U.lo.alone, sc = E.sceneOf(s, sh.k) || { pats: [] };
   return { title: t.name + ' IN ' + sceneName(sh.k) + (alone ? ', ALONE' : ''), items: [{ label: '+ NEW NOTES', cmd: 'cell.newNotes', args: { k: sh.k, t: sh.t, alone } }, { label: 'REST', icon: 'del', cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: -1, alone }, on: !(sc.pats[sh.t] >= 0) }]
-    .concat(t.patterns.map((q, pi) => ({ label: q.name, hint: q.len + ' STEPS', col: G.TRACK[sh.t % 8], cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: pi, alone }, on: sc.pats[sh.t] === pi }))) }; };
+    .concat(t.patterns.map((q, pi) => ({ label: q.name, hint: q.len + ' STEPS', col: G.TRACK[sh.t % 8], cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: pi, alone }, on: sc.pats[sh.t] === pi })))
+    // a program change here (section 22): the track's sounds, by number
+    .concat((t.programs || []).length ? [-1].concat(Array.from({ length: t.programs.length + 1 }, (_, v) => v)).map(v => ({ label: v < 0 ? 'NO PROGRAM CHANGE' : 'PROGRAM ' + v + ' ' + (v ? t.programs[v - 1].name : (t.patch && t.patch.name) || t.name), icon: 'pSound', cmd: 'section.pc', args: { k: sh.k, t: sh.t, v },
+      on: ((s.sections[sh.k].pc || [])[sh.t] != null ? s.sections[sh.k].pc[sh.t] : -1) === v })) : []) }; };
 
 // ======================================================================= SCENES: tiles, a tap launches one
 function scenes(r, p) {
@@ -110,7 +113,7 @@ function scenes(r, p) {
       s.tracks.forEach((t, j) => G.fill(c[0] + 5 + j * Math.min(8, Math.floor((c[1] - 10) / Math.max(1, s.tracks.length))), y + TH - 17, 4, 4, sc.pats[j] >= 0 ? G.TRACK[j % 8] : 'g9'));
       K.label(id + '.i', c[0] + 5, y + TH - 7, c[1] - 10, (i + 1) + (cur ? (playing ? ' · PLAYING' : ' · HERE') : ''), cur ? 'ink' : 'g6', 'small');
       K.region(c[0], y, c[1], TH, { id, cursor: 'finger', cmd: 'scene.launch', args: { i }, tip: C.tipOf('scene.launch', { i }), click: (mx, my, d) => { if (d && d.moved) return; C.exec('scene.launch', { i }); } });
-      LO.btn(id + '.more', c[0] + c[1] - 28, y + 2, 26, 26, { cmd: 'lo.sheet', args: { kind: 'scene', i }, label: '…', icon: null, font: 'title', tip: 'This scene: add it to the song, rename it, colour it, delete it' });
+      LO.btn(id + '.more', c[0] + c[1] - 28, y + 2, 26, 26, { cmd: 'lo.sheet', args: { kind: 'scene', i }, label: '…', icon: null, font: 'title', tip: 'Add, rename, colour or delete this scene' });
     });
   });
 }

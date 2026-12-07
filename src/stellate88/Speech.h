@@ -85,6 +85,7 @@ struct Singer {
     // FOF
     FofFormant fof[5];
     float fofAmp[5] = {}, fofF[5] = {}, fofBw[5] = {};
+    float fofLo1 = 0, fofLo2 = 0, fofLoK = 0; // (FOF: the source below F1, where the grains do not reach: the fundamental)
     bool newPeriod = false;    // a glottal closure since the last sample (FOF starts its grains)
     float tubeLp = 0;          // TUBE: the radiated sound, its highs eased (the tract's and the head's losses above 3 kHz)
     Bp fn[3];                  // FOF's noise: through three band-passes at F1..F3
@@ -156,7 +157,7 @@ private:
     float glottis(Singer& s, float& flow);
     float klatt(Singer& s, float src, float aspN, float in, float av, float ah, float af, float ab, float k);
     float parallel(Singer& s, float af, float ab, float k);
-    float fofRun(Singer& s, float aspN, float av, float ah, float af, float ab, float k);
+    float fofRun(Singer& s, float src, float aspN, float av, float ah, float af, float ab, float k);
     void fofStart(Singer& s, float av);
     void shapeTube(Singer& s, ChoirFrame& F);
     void tubeShape(int i, const ChoirFrame& F);

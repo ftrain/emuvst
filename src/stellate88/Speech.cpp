@@ -21,6 +21,7 @@ constexpr float LEN_REF = 17.5f; // cm: the tract the phoneme table's formants a
 constexpr float TUBE_GAIN = 0.55f; // TUBE's radiated sound to KLATT's level (the AGC evens the rest)
 constexpr float TUBE_ASP = 0.6f;  // the aspiration into the tube's glottis
 constexpr float FOF_GAIN = 4.5f;  // FOF's grains to KLATT's level
+constexpr float FOF_LO = 1.0f;    // FOF's source below F1 (the fundamental) to KLATT's
 
 // formant transitions (ms) between two kinds of segment, as Klatt's rules have them roughly
 float transMs(char a, char b) {
@@ -479,6 +480,8 @@ void Choir::coeffs(Singer& s, const ChoirFrame& F) {
             s.fofAmp[k] = float(g * F.bw[k] / 700); // (a grain's spectral peak goes as its amplitude over its bandwidth)
         }
         for (int k = 0; k < 3; ++k) s.fn[k].set(F.f[k], std::max(80.f, F.bw[k] * 1.5f), sr);
+        // (two poles at half F1, or over the pitch when F1 is near it: a high note's fundamental is the source's too)
+        s.fofLoK = float(1 - std::exp(-2 * PI * std::max(0.5 * F.f[0], 1.25 * double(s.hz)) / sr));
     }
 }
 
@@ -492,7 +495,9 @@ void Choir::period(Singer& s) {
     const double semis = s.px + depth * std::sin(s.vibPh) + (robot ? 0.f : s.drift);
     double f0 = 440.0 * std::exp2(semis / 12);
     if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
-    s.jit = 1 + jitter * rnd(s.rng);
+    // (jitter steadies up high: a head voice's periods are as even in time as a chest voice's, so less in proportion; and
+    // a period's error rings in an F1 tuned near the pitch, heard as a rough second pitch an octave down)
+    s.jit = 1 + jitter * clampf(1 - float(f0 - 500) / 300, 0.1f, 1) * rnd(s.rng);
     s.shim = 1 + shimmer * rnd(s.rng);
     f0 *= s.jit;
     // (high notes are sung laxer, in head voice: the open phase longer, the fundamental stronger)
@@ -516,8 +521,8 @@ void Choir::period(Singer& s) {
         amp *= 1 - 0.35f * fr * u;
     }
     s.hz = float(f0);
-    // (above C6 a voice thins: no singer has the breath to fill the whistle register as the AGC would)
-    s.gainNow = f0 > 1000 ? float(std::sqrt(1000 / f0)) : 1.f;
+    // (above C6 a voice thins, 12 dB an octave: no singer has the breath to fill the whistle register as the AGC would)
+    s.gainNow = f0 > 1000 ? float(std::pow(1000 / f0, 2.0)) : 1.f;
     s.dph = std::min(0.5, f0 / sr);
     s.rdNow = rd;
     sing::lfRow(rd, s.row, s.w);
@@ -743,9 +748,13 @@ void Choir::fofStart(Singer& s, float av) {
     }
 }
 
-float Choir::fofRun(Singer& s, float aspN, float av, float ah, float af, float ab, float k) {
+float Choir::fofRun(Singer& s, float src, float aspN, float av, float ah, float af, float ab, float k) {
     if (s.newPeriod) { s.newPeriod = false; fofStart(s, av); }
-    float y = 0;
+    // below F1 the tract passes the source as it is (the cascade's gain is 1 there): the grains, each a formant, leave
+    // the fundamental out, and a bass without it is heard an octave up (Paul: "the tenor and bass play the same octave")
+    s.fofLo1 += (src * av - s.fofLo1) * s.fofLoK;
+    s.fofLo2 += (s.fofLo1 - s.fofLo2) * s.fofLoK;
+    float y = s.fofLo2 * FOF_LO;
     for (int f = 0; f < 5; ++f)
         for (FofGrain& g : s.fof[f].g) {
             if (g.age >= g.life) continue;
@@ -797,7 +806,7 @@ void Choir::run(float in, float& L, float& R) {
             tAv[i] = av;
             continue;
         }
-        const float out = s.engine == SE_FOF ? fofRun(s, aspN, av, ah, af, ab, k) : klatt(s, src, aspN, in, av, ah, af, ab, k);
+        const float out = s.engine == SE_FOF ? fofRun(s, src, aspN, av, ah, af, ab, k) : klatt(s, src, aspN, in, av, ah, af, ab, k);
         L += out * s.panL * s.gainNow;
         R += out * s.panR * s.gainNow;
     }

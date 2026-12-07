@@ -76,7 +76,7 @@ K.overlapCheck = () => {
 // right-click on it opens MODULATE / AUTOMATE (K.destHook.menu), a cyan M marks it when routes move it, and its tooltip
 // lists them (K.destHook.routes). The hook is the screen's (ui/os/views/v-mod.js); the toolkit only asks it.
 K.destHook = null;
-const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); return r.length ? t + '. Moved by ' + r.join(', ') : t; };
+const destTip = o => { const t = o.tip || o.label || ''; if (!o.dest || !K.destHook) return t; const r = K.destHook.routes(o.dest); if (!r.length) return t; const all = t + '. Moved by ' + r.join(', '), few = t + '. Moved by ' + r.length + (r.length === 1 ? ' route' : ' routes'); return all.length <= 80 ? all : few.length <= 80 ? few : t; }; // (a tip stays short: the routes counted when they will not fit)
 K.destMark = (dest, x, y) => { if (!dest || !K.destHook || !K.destHook.routes(dest).length) return; G.fill(x, y, 9, 9, 't3'); G.frame(x, y, 9, 9, 'black'); G.text(x + 2, y + 5, 'M', 'black', 'small'); };
 // the bounds lint: nothing a person can use lies off the 1024 x 640 screen (a menu, a pop-up, a page's control), and a
 // control drawn in a panel (after it, before the next) stays inside it: a row of buttons that runs past its panel's
@@ -429,7 +429,7 @@ K.textField = (id, x, y, w, h, o) => {
   } else if (!val && o.placeholder) K.label(id, x + 5, y + h / 2, w - 10, o.placeholder, 'g7', f);
   else if (o.elide) K.elide(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f); // a name a person chose: shortened to show, kept whole
   else K.label(id, x + 5, y + h / 2, w - 10, val, o.ink || 'ink', f);
-  return K.region(x, y, w, h, { id, cursor: 'beam', tip: o.tip || 'Click to type', kind: 'text', cmd: o.cmd || 'text.type',
+  return K.region(x, y, w, h, { id, cursor: 'beam', tip: o.tip || 'Type here', kind: 'text', cmd: o.cmd || 'text.type',
     down: () => { if (!editing) K.startEdit(id, o); } });
 };
 K.startEdit = (id, o) => { const v = String(o.get() == null ? '' : o.get()); K.edit = { id, value: v, caret: v.length, o, orig: v }; };
@@ -485,7 +485,7 @@ K.list = (id, x, y, w, h, o) => {
   const maxS = Math.max(0, n - vis); sc.v = clamp(sc.v, 0, maxS);
   K.sunken(x - 1, y - 1, w + 2, h + 2, o.face || 'paper');
   const bw = n > vis ? 14 : 0, lw = iw - bw, scroll = d => { sc.v = clamp(sc.v - d * 3, 0, maxS); };
-  K.region(ix, iy, lw, ih, { id: id + '.bgw', tip: o.bgTip || 'Scroll for more', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
+  K.region(ix, iy, lw, ih, { id: id + '.bgw', tip: o.bgTip || 'Scroll', wheel: scroll, click: o.bgClick || null, cmd: o.bgClick ? o.cmd : 'view.scroll' });
   G.clip(ix, iy, lw, ih);
   const fill0 = G.fill, inner = (fx, fy, fw, fh) => fx >= ix - 0.01 && fy >= iy - 0.01 && fx + fw <= ix + lw + 0.01 && fy + fh <= iy + ih + 0.01;
   const rowFill = (fx, fy, fw, fh, c) => { // a stripe or a highlight: the row cut to the well
@@ -517,7 +517,7 @@ K.list = (id, x, y, w, h, o) => {
     const th = Math.max(12, th0 * vis / n), ty = ty0 + (th0 - th) * (sc.v / maxS);
     K.bevel3(bx + 1, ty + 1, bw - 2, th - 2, false, 'g12');
     const at = my => clamp(Math.round((my - ty0 - th / 2) / Math.max(1, th0 - th) * maxS), 0, maxS);
-    K.region(bx, ty0, bw, th0, { id: id + '.bar', cursor: 'ns', tip: 'Scroll: drag the thumb', cmd: 'view.scroll', down: (mx, my) => { sc.v = at(my); }, move: (mx, my) => { sc.v = at(my); }, wheel: scroll });
+    K.region(bx, ty0, bw, th0, { id: id + '.bar', cursor: 'ns', tip: 'Scroll', cmd: 'view.scroll', down: (mx, my) => { sc.v = at(my); }, move: (mx, my) => { sc.v = at(my); }, wheel: scroll });
   }
   return sc;
 };

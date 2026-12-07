@@ -32,7 +32,7 @@ C.ctx = () => {
   return { s, t, tr, p, pat: tr.patterns[p], U, M, V: window.S88V, K, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
 };
 const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
-C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
+C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
 C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
 C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
@@ -54,7 +54,7 @@ C.exec = (id, args = {}, o = {}) => {
   C.reached.set(id, (C.reached.get(id) || 0) + 1);
   C.ran.push({ id, args: Object.assign({}, args, { open: undefined }) }); if (C.ran.length > 400) C.ran.shift();
   let r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
-  const label = typeof c.label === 'string' ? c.label : id;
+  let label = id; try { label = (typeof c.label === 'string' ? c.label : call(c.label, ctx, args, '') || id).replace(/…$/, ''); } catch (e) { /* the id, then */ }
   const merge = o.merge || (c.value && K.drag ? 'drag:' + K.drag.t0 + ':' + id : null);
   if (Array.isArray(r)) { if (r.length) Doc.dispatch(r, { label, merge }); return true; }
   if (r && typeof r.then === 'function') return r.then(x => { if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
@@ -144,8 +144,8 @@ C.lint = () => {
 // ======================================================================= the toolkit's own gestures (scope 'ui')
 // Regions that only scroll, type into a field, or choose in an open menu: the command is the toolkit's.
 C.defs('ui', [
-  { id: 'view.scroll', label: 'SCROLL', noIcon: 'a gesture', tip: 'Scroll the list or the view', gen: () => ({}), run: () => null },
-  { id: 'text.type', label: 'TYPE', noIcon: 'a gesture', tip: 'Click to type; Enter keeps it, Escape leaves it', gen: () => ({}), run: () => null },
+  { id: 'view.scroll', label: 'SCROLL', noIcon: 'a gesture', tip: 'Scroll', gen: () => ({}), run: () => null },
+  { id: 'text.type', label: 'TYPE', noIcon: 'a gesture', tip: 'Type. Enter keeps it, Escape cancels', gen: () => ({}), run: () => null },
   { id: 'menu.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose an item', gen: () => ({}), run: () => null },
   { id: 'list.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose a row', gen: () => ({}), run: () => null },
   { id: 'dialog.answer', label: 'ANSWER', noIcon: 'a gesture', tip: 'Answer the question', gen: () => ({}), run: () => null },

@@ -571,6 +571,46 @@ int main() {
     }
 #endif
 
+    {
+        // THE OCTAVE: every voice type sings the note it is given, through its range (Paul: "the tenor and bass play the
+        // same octave"). The F0 (YIN's median over the held vowel) within 1% of the note, BASS down to E2 and SOPRANO up
+        // to C6, in each engine; and no energy at half the note (a period doubled reads an octave low), none missing at
+        // the note (a bass whose fundamental the tract filtered away reads an octave up: H1 within 30 dB of the loudest)
+        struct Range { int type, lo, hi; const char* name; };
+        const Range ranges[] = { { VT_BASS, 40, 64, "BASS" }, { VT_TENOR, 48, 72, "TENOR" }, { VT_ALTO, 53, 77, "ALTO" }, { VT_SOPRANO, 60, 84, "SOPRANO" } };
+        const char* engs[3] = { "KLATT", "TUBE", "FOF" };
+        for (int e = 0; e < 3; ++e)
+            for (const auto& rg : ranges) {
+                double worst = 0, worstSub = -999, worstH1 = 0;
+                int worstNote = 0, bad = 0;
+                const int step = std::getenv("S88_OCTSTEP") ? std::atoi(std::getenv("S88_OCTSTEP")) : 4;
+                for (int note = rg.lo; note <= rg.hi; note += step) {
+                    rig.song(patchVib(voiceOpX(1, "\"engine\":" + std::to_string(e) + ",\"vibReg\":100,\"scoop\":0,\"spread\":0", rg.type), 0), 1, "ah");
+                    const auto x = rig.hold(note, 1.4);
+                    if (const char* ow = std::getenv("S88_OCTAVE"); ow && *ow == 'w') writeWav(std::string("oct_") + engs[e] + "_" + rg.name + "_" + std::to_string(note) + ".wav", x);
+                    const double hz = 440 * std::pow(2.0, (note - 69) / 12.0);
+                    std::vector<double> fs;
+                    for (const auto& f : pitch::track(x, SR, 0.01, 0.043, 40, 1800, 0.25, -60, 0.1)) if (f.hz > 0 && f.t > 0.5 && f.t < 1.3) fs.push_back(f.hz);
+                    const double med = fs.empty() ? 0 : pitch::pct(fs, 50), err = med > 0 ? std::abs(med / hz - 1) : 1;
+                    // the half-note's odd harmonics against its even ones (the note's): a doubled period fills the odd
+                    const auto h = fmeas::harmonics(x, size_t(0.5 * SR), 32768, hz / 2, SR, std::min(4000.0, hz * 12));
+                    double odd = -999, even = -999;
+                    for (size_t k = 0; k < h.size(); ++k) (k % 2 == 0 ? odd : even) = std::max(k % 2 == 0 ? odd : even, h[k]);
+                    const auto hn = fmeas::harmonics(x, size_t(0.5 * SR), 32768, hz, SR, 4000);
+                    const double h1 = hn.empty() ? -999 : hn[0] - *std::max_element(hn.begin(), hn.end());
+                    if (std::getenv("S88_OCTAVE")) { std::printf("     %s %s %d: %.1f Hz for %.1f, half %.0f dB, H1 %.0f dB  (f0/2 x1..8:", engs[e], rg.name, note, med, hz, odd - even, h1); const double mx = *std::max_element(h.begin(), h.end()); for (size_t k = 0; k < 8 && k < h.size(); ++k) std::printf(" %.0f", h[k] - mx); std::printf(") yin p10 %.0f p90 %.0f n %zu H1-H2 %+.0f dB\n", pitch::pct(fs, 10), pitch::pct(fs, 90), fs.size(), hn.size() > 1 ? hn[0] - hn[1] : 0.0); }
+                    if (err > worst) { worst = err; worstNote = note; }
+                    worstSub = std::max(worstSub, odd - even);
+                    worstH1 = std::min(worstH1, h1);
+                    if (err > 0.01 || odd - even > -20 || h1 < -30) ++bad;
+                }
+                char b[220];
+                std::snprintf(b, sizeof b, "THE OCTAVE %s %s MIDI %d..%d: F0 within %.2f%% of the note (worst at %d), half the note %.0f dB under it, H1 %.0f dB under the loudest",
+                              engs[e], rg.name, rg.lo, rg.hi, worst * 100, worstNote, -worstSub, -worstH1);
+                check(bad == 0, b);
+            }
+    }
+
     if (const char* w = std::getenv("S88_WHISPER"); w != nullptr && *w) {
         std::string cmd = w;
         for (const auto& f : wavs) cmd += " " + f;

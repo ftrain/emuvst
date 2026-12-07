@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>STELLATE 88 — ISD-88 / DSP-88 / MXA-88 datasheet</title>
-<!-- The STELLATE 88 datasheet, draft 6 (2026-12-06). Self-contained: no fonts, scripts or pictures from elsewhere.
-     Its facts come from docs/STELLATE88.md (sections 10-16) and the code; draft 5 was the published page before it. -->
+<!-- The STELLATE 88 datasheet, draft 7 (2026-12-06). Self-contained: no fonts, scripts or pictures from elsewhere.
+     Its facts come from docs/STELLATE88.md (sections 10-20) and the code; draft 6 was the page before it. -->
 <style>
 /* a 1988 semiconductor data book: part number in a black bar, ruled tables, register maps, bit grids, block diagrams.
    White paper, black ink, one red second ink; at night graphite paper and warm ink. Type: the system's wide grotesque
@@ -85,9 +85,9 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
   <div class="wrap">
     <div>
       <h1>STELLATE 88</h1>
-      <p class="sub">Sixteen ISD-88 voice chips, a DSP-88, an MXA-88 mix arbiter, a sequencer of scenes and sections, and a band that writes and produces the song</p>
+      <p class="sub">Eight tracks sharing the ISD-88's pool of operator slots, a DSP-88, an MXA-88 mix arbiter, a sequencer of scenes and sections, and a band that writes and produces the song</p>
     </div>
-    <div class="prelim"><b>PRELIMINARY</b><br>Draft 6 · ISD-88 rev B · DSP-88 rev B · MXA-88<br>VST3, AU, standalone, the browser and STELLATE 88.app</div>
+    <div class="prelim"><b>PRELIMINARY</b><br>Draft 7 · ISD-88 rev B · DSP-88 rev B · MXA-88<br>VST3, AU, standalone, the browser and STELLATE 88.app</div>
   </div>
 </header>
 
@@ -98,10 +98,10 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 <main>
 <section class="band" style="padding-bottom:0">
   <div class="wrap">
-    <p class="note">An imaginary instrument from a 1988 that never happened. None of its chips were made by anyone. Draft 6 follows the silicon round: the ISD-88 is at revision B, the DSP-88 has new reverbs, and a third chip, the MXA-88, mixes like an engineer. Section 13 is about the real software and is marked as such.</p>
+    <p class="note">An imaginary instrument from a 1988 that never happened. None of its chips were made by anyone. Draft 7 adds the budget: eight tracks sharing one pool of 256 operator slots, a 16 MB sample ROM and 2 MB of RAM. Draft 6 followed the silicon round: the ISD-88 is at revision B, the DSP-88 has new reverbs, and a third chip, the MXA-88, mixes like an engineer. Section 13 is about the real software and is marked as such.</p>
     <div class="scroll">
     <figure class="diag">
-      <svg viewBox="0 0 980 420" role="img" aria-label="The STELLATE 88. SEQ-88 (CPU B) and MIDI feed each track's mangles and up to sixteen ISD-88 voice chips; each chip goes through up to three inserts and a strip EQ into the MXA-88, which analyses five bands per track and ducks and compensates; the DSP-88 send slots and the master section (mono bass, glue, REMIX, true-peak limiter, tape, DAC) follow. CPU A runs DMAOS and draws through the VDP-88.">
+      <svg viewBox="0 0 980 420" role="img" aria-label="The STELLATE 88. SEQ-88 (CPU B) and MIDI feed the mangles of eight tracks, each a part of the ISD-88, the eight parts drawing on one pool of 256 operator slots. Each part goes through up to three inserts and a strip EQ into the MXA-88, which analyses five bands per track and ducks and compensates; the DSP-88 send slots and the master section (mono bass, glue, REMIX, true-peak limiter, tape, DAC) follow. CPU A runs DMAOS and draws through the VDP-88.">
         <defs>
           <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
           <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c8281e"/></marker>
@@ -121,30 +121,30 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
           <line x1="198" y1="40" x2="198" y2="360" stroke="currentColor" stroke-width="3"/>
           <g>
             <rect x="208" y="30" width="70" height="26" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="243" y="48" text-anchor="middle" font-size="10.5" font-weight="700">MANGLES</text>
-            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 #1</text>
+            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 PART 1</text>
             <rect x="418" y="30" width="80" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="458" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">INSERTS ×3</text>
             <rect x="506" y="30" width="44" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="528" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">EQ</text>
           </g>
           <g transform="translate(0,46)">
             <rect x="208" y="30" width="70" height="26" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="243" y="48" text-anchor="middle" font-size="10.5" font-weight="700">MANGLES</text>
-            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 #2</text>
+            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 PART 2</text>
             <rect x="418" y="30" width="80" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="458" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">INSERTS ×3</text>
             <rect x="506" y="30" width="44" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="528" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">EQ</text>
           </g>
           <g transform="translate(0,92)">
             <rect x="208" y="30" width="70" height="26" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="243" y="48" text-anchor="middle" font-size="10.5" font-weight="700">MANGLES</text>
-            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 #3</text>
+            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 PART 3</text>
             <rect x="418" y="30" width="80" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="458" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">INSERTS ×3</text>
             <rect x="506" y="30" width="44" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="528" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">EQ</text>
           </g>
           <text x="348" y="210" text-anchor="middle" font-size="18" font-weight="700">⋮</text>
           <g transform="translate(0,300)">
             <rect x="208" y="30" width="70" height="26" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="243" y="48" text-anchor="middle" font-size="10.5" font-weight="700">MANGLES</text>
-            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 #16</text>
+            <rect x="288" y="30" width="120" height="26" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="348" y="48" text-anchor="middle" font-weight="700">ISD-88 PART 8</text>
             <rect x="418" y="30" width="80" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="458" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">INSERTS ×3</text>
             <rect x="506" y="30" width="44" height="26" fill="none" stroke="#c8281e" stroke-width="2"/><text x="528" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c8281e">EQ</text>
           </g>
-          <text x="348" y="250" text-anchor="middle">4 operators × 8 voices</text><text x="348" y="266" text-anchor="middle">SIMD: 4 voices a lane-set</text>
+          <text x="348" y="240" text-anchor="middle">8 voices × 4 operators a part</text><text x="348" y="258" text-anchor="middle" font-weight="700" fill="#c8281e">ONE POOL · 256 SLOTS</text><text x="348" y="276" text-anchor="middle">SIMD: 4 voices a lane-set</text>
           <!-- MXA-88 -->
           <rect x="566" y="20" width="120" height="352" fill="none" stroke="#c8281e" stroke-width="2.4"/>
           <text x="626" y="150" text-anchor="middle" font-weight="700" font-size="14" fill="#c8281e">MXA-88</text>
@@ -168,12 +168,12 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
           <text x="726" y="334" fill="#c8281e">DAC · dither · noise shaping</text>
           <text x="726" y="354" fill="#c8281e">BS.1770 METERS</text>
           <polyline points="686,300 710,300" fill="none" stroke="#c8281e" stroke-width="1.6" marker-end="url(#arr)"/><text x="690" y="292" font-size="10.5" fill="#c8281e">dry</text>
-          <polyline points="841,372 841,404" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/><text x="851" y="400">out, and 16 dry track outputs</text>
+          <polyline points="841,372 841,404" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/><text x="851" y="400">out, and 8 dry track outputs</text>
         </g>
       </svg>
     </figure>
     </div>
-    <figcaption>Figure 1. The STELLATE 88. SEQ-88 and MIDI play each track's mangles into up to sixteen ISD-88 chips; each goes through up to three inserts and its strip EQ into the <i>MXA-88</i>, which hears every track in five bands and makes room the way an engineer would, then the DSP-88's three send slots and the <i>master section</i>. CPU A runs DMAOS and draws through the VDP-88.</figcaption>
+    <figcaption>Figure 1. The STELLATE 88. SEQ-88 and MIDI play the mangles of eight tracks into the ISD-88's eight parts, which share one pool of 256 operator slots. Each part goes through up to three inserts and its strip EQ into the <i>MXA-88</i>, which hears every track in five bands and makes room the way an engineer would, then the DSP-88's three send slots and the <i>master section</i>. CPU A runs DMAOS and draws through the VDP-88.</figcaption>
   </div>
 </section>
 
@@ -182,19 +182,20 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
     <h2><span>1</span>Description</h2>
     <div class="cols">
       <div>
-        <p class="lead">The STELLATE 88 is a groovebox that never existed. Up to sixteen tracks, each its own ISD-88 chip: an 808 kit built from analog drum models, a 303 line that slides into an ACID 24 ladder, a sampled grand, a wavetable pad moving through a cube, a four-singer choir singing your lyric in English or church Latin.</p>
+        <p class="lead">The STELLATE 88 is a groovebox that never existed. Eight tracks, each a part of the ISD-88 drawing on one pool of operator slots: an 808 kit built from analog drum models, a 303 line that slides into an ACID 24 ladder, a sampled grand, a wavetable pad moving through a cube, a four-singer choir singing your lyric in English or church Latin.</p>
         <p>The song is scenes, sections and chord sequences; every pitched part follows the chords. Mangles write and rewrite the notes as they play. The Stellate band composes a song in any of 516 genres and now produces it too: sends and their effects, inserts, EQ, modulation, glide, singers and the master, by Stellate's own rules. The MXA-88 mixes it so it holds together.</p>
-        <p>Everything is the kind of circuit 1988 could have dreamed of, with more memory than it could have afforded: Casio's phase distortion, a sampler's 16 bits, a Klatt formant synthesizer as in DECtalk, the drum voices of the TR-808 and TR-909, the slide and accent of the TB-303, and the voice-card tolerances of a Prophet-5.</p>
+        <p>Everything is the kind of circuit 1988 could have dreamed of, on a budget it could have afforded (256 operator slots, a 16 MB sample ROM, 2 MB of RAM): Casio's phase distortion, a sampler's 16 bits, a Klatt formant synthesizer as in DECtalk, the drum voices of the TR-808 and TR-909, the slide and accent of the TB-303, and the voice-card tolerances of a Prophet-5.</p>
       </div>
       <div>
         <h3 style="margin-top:0">ISD-88, revision B <span class="new">NEW</span></h3>
         <ul class="feat">
-          <li>8 voices × 4 operators of 9 kinds, in 12 algorithms</li>
+          <li>8 parts, each 8 voices × 4 operators of 9 kinds, in 12 algorithms</li>
+          <li>One pool of 256 operator slots for all eight parts, 512 with EXPANDED <span class="new">NEW</span></li>
           <li>Zero-delay-feedback filters in every mode, with <b>ACID 24</b>, a saturating four-pole ladder</li>
           <li>Antiderivative anti-aliasing on drive; FM feedback at 2×; a crush filtered at its own Nyquist</li>
           <li>A SIMD voice engine: four voices to an instruction, bit-identical to the reference</li>
           <li>Voice cards: each voice slot its own tuning, cutoff and envelope tolerances</li>
-          <li>Stealing by audibility, with 4 ms crossfaded ghosts</li>
+          <li>Stealing by audibility across every part, with 4 ms crossfaded ghosts</li>
           <li>4 LFOs, 16 routes, 171 modulation destinations</li>
           <li>Wavetables in a cube: up to 4 × 4 × 4 frames, trilinear</li>
         </ul>
@@ -205,7 +206,8 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
           <li>MXA-88: band-selective ducking, strip EQ, a master section, BS.1770 meters</li>
           <li>Song version 3: scenes, sections, chord sequences, FOLLOW</li>
           <li>The band: 516 genres, composed and produced</li>
-          <li>185 parameters the DAW can automate</li>
+          <li>129 parameters the DAW can automate, 8 stereo track outputs</li>
+          <li>A 16 MB sample ROM, 2 MB of RAM <span class="new">NEW</span></li>
           <li>DMAOS on CPU A, SEQ-88 on CPU B, a VDP-88 screen</li>
           <li>Songs saved as 3.5" floppy-disk pictures</li>
         </ul>
@@ -226,7 +228,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>TABLE</td><td>A wavetable set, a line of frames or a cube (section 4), with automorph</td><td>The set</td></tr>
         <tr><td>PD</td><td>Phase distortion, as in the CZ series; DCW held to two-sample edges</td><td>Shape</td></tr>
         <tr><td>PLUCK</td><td>A Karplus-Strong string excited by noise, a soft or a pick pluck, or a bow</td><td>Excitation</td></tr>
-        <tr><td>SAMPLE</td><td>The library (299 instruments, 644 zones) or your own; loops are [loop, end)</td><td>The sample</td></tr>
+        <tr><td>SAMPLE</td><td>The ROM library (240 instruments, 434 samples) or your own in RAM. Loops are [loop, end)</td><td>The sample</td></tr>
         <tr><td>VOICE</td><td>A Klatt formant choir of 1 to 4 singers, singing the track's lyric a word a note</td><td>The lyric</td></tr>
         <tr><td>DRUM</td><td>Twelve analog drum circuits: 808 and 909 kicks and snares, tom, conga, rim, clap, hats, cymbal, cowbell</td><td>The circuit</td></tr>
       </tbody>
@@ -238,7 +240,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>Filters</td><td>SVF and ladder; the coefficients stepped each control block</td><td>Every mode zero-delay-feedback (TPT), the coefficients gliding sample by sample; mode 6 <b>ACID 24</b>: every ladder stage saturating, solved twice a sample, stable at any setting</td></tr>
         <tr><td>Nonlinearities</td><td>Naive</td><td>DRIVE by first-order ADAA with an emphasis after; FM feedback at 2× through a polyphase half-band; CRUSH has a two-pole filter at the crushed Nyquist; GRIT and RATE stay grit on purpose</td></tr>
         <tr><td>Voices</td><td>Identical</td><td>Voice cards: <code>slop</code> 0–100 (15: voices 0.5–0.7 cents apart, 1.4% in brightness, 3% in envelope times)</td></tr>
-        <tr><td>Stealing</td><td>The oldest voice</td><td>A free voice, else the least audible; a reused voice fades as a ghost over 4 ms while the new note starts clean</td></tr>
+        <tr><td>Stealing</td><td>The oldest voice</td><td>A free voice, else the least audible; a reused voice fades as a ghost over 4 ms while the new note starts clean. Past the pool, the least audible voice of any part (draft 7)</td></tr>
         <tr><td>Engine</td><td>A voice at a time</td><td>SIMD: four voices of a POLY track run in lanes (NEON, SSE2, WebAssembly SIMD); the golden renders hash the same with and without</td></tr>
         <tr><td>Safety</td><td>—</td><td>Flush-to-zero on the audio thread; a 5 Hz DC blocker on each track's bus</td></tr>
       </tbody>
@@ -254,19 +256,60 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <thead><tr><th>What</th><th>Measured</th></tr></thead>
       <tbody>
         <tr><td>OSC, FM, PD, PLUCK pitch</td><td>Within 0.2, 0.2, 0.4 and 0.7 cents</td></tr>
-        <tr><td>The library's pitched zones at their root</td><td>370 of 377 within 3 cents (pianos and bells aside); struck bars by their fundamental</td></tr>
+        <tr><td>The library's pitched zones at their root</td><td>213 of 222 within 3 cents (the 16 MB library, pianos and bells aside); struck bars by their fundamental</td></tr>
         <tr><td>One singer</td><td>Within 1 cent; four singers centred on the note, −3.0 to +8.4 cents apart</td></tr>
         <tr><td>Factory vibratos</td><td>4.5–6.8 Hz, 6–25 cents (held notes wobble 10–16 cents)</td></tr>
         <tr><td>Presets</td><td>All 192 patches and 18 kits within 1.5 LU of −20 LUFS</td></tr>
       </tbody>
     </table></div>
+    <h3 id="budget">The budget <span class="new">NEW</span></h3>
+    <p>The ISD-88 has eight parts, one a track, each of 8 voices × 4 operators. All eight draw on one pool of <b>256 operator slots</b>. A sounding operator takes the slots of its kind for each of its unison voices (on a VOICE operator, for each singer), and a note takes the sum over its patch. A slot is the time of the simplest operator: a phase accumulator, a table read and the envelope multiply, about 16 microcycles of a 20 MHz DSP. 256 slots is eight parts of eight voices of four simple operators. Anything richer is a choice.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Kind</th><th>Slots</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>OSC</td><td class="m">1</td><td>One phase accumulator, one band-limited table read</td></tr>
+        <tr><td>FM</td><td class="m">1</td><td>A sine read and a feedback multiply-add: the DX7's own operator</td></tr>
+        <tr><td>PD</td><td class="m">1</td><td>A phase warp before the cosine read: a few more instructions, the same memory</td></tr>
+        <tr><td>PLUCK</td><td class="m">2</td><td>A delay line read and written every sample in external RAM, and the loop filter</td></tr>
+        <tr><td>SAMPLE</td><td class="m">2</td><td>An address generator and a four-point interpolation over the ROM: four fetches a sample</td></tr>
+        <tr><td>DRUM</td><td class="m">2</td><td>An analog model: two or three oscillators, a noise source and a filter in one operator</td></tr>
+        <tr><td>TABLE</td><td class="m">3</td><td>Up to eight frame reads around the point, trilinear, and the mip level</td></tr>
+        <tr><td>VOICE</td><td class="m">6 a singer</td><td>A glottal source, five cascade formants, a nasal pole and zero and a fricative branch: about ten resonators</td></tr>
+        <tr><td>OFF</td><td class="m">0</td><td>Nothing</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Stealing.</b> When a note would take the pool past its size, the chip takes the least audible voice of any part: a released voice before a held one, then the quietest (a voice in its attack counts at the level it is heading for), then the oldest. The voice fades over 4 ms and its slots are free at once. A note bigger than the whole pool still plays, alone. Steals happen in the order notes start, so a render is the same every time.</p>
+    <p><b>EXPANDED</b> is the memory card, a setting of the machine the song asks for (it travels with the song). It doubles the pool to 512 slots and the RAM to 8 MB, and adds a 40 MB hard-disk recorder. It does not add tracks.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Store</th><th>Size</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td>ROM</td><td class="m">16 MB</td><td>The factory library, 434 samples in 240 instruments, and the 58 table sets: 15.50 MB in all</td></tr>
+        <tr><td>RAM</td><td class="m">2 MB, 8 MB with EXPANDED</td><td>What is made on the machine. A sample (resampled, a tape grab, an import) is 2 bytes a frame at 32 kHz, so 2 MB holds 32 seconds. A drawn table is 256 bytes a frame. A sample that does not fit is cut to what does</td></tr>
+        <tr><td>DISK</td><td class="m">40 MB, EXPANDED only</td><td>The hard-disk recorder, where audio tracks will live <span class="soon">NEXT ROUND</span></td></tr>
+      </tbody>
+    </table></div>
+    <p><b>The gauge.</b> Three thin bars, always on screen: the slots in use against the pool (green, amber over 80%, red when it runs out), the ROM and the RAM. With EXPANDED a fourth bar shows the disk. In HI-RES the gauge sits on the transport row before the master volume, and a click puts the card in or takes it out. In LO-RES it sits in the transport's LCD beside the position. When a note is taken, the track it came from flashes red for 300 ms. The operator picker shows each kind's slots, and SOUND says what a note of the sound takes.</p>
+    <p><b>Program change.</b> A track has its own sound and up to 15 others, its programs. A section sends each track a program change at its start, as a 1988 sequencer would, and PLAY from anywhere chases the changes from the song's start. A note keeps the program it started on.</p>
+    <h3>Peak slots, the demo songs</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Song</th><th>Peak slots of 256</th><th>Notes taken</th></tr></thead>
+      <tbody>
+        <tr><td>RIVER (eight tracks, re-authored)</td><td class="m">251</td><td class="m">0</td></tr>
+        <tr><td>TRANCE GATE</td><td class="m">199</td><td class="m">0</td></tr>
+        <tr><td>ACID JAM · AFROBEAT BAND</td><td class="m">54</td><td class="m">0</td></tr>
+        <tr><td>CHANT + BEAT</td><td class="m">44</td><td class="m">0</td></tr>
+        <tr><td>CHOIR</td><td class="m">36</td><td class="m">0</td></tr>
+        <tr><td>The rest</td><td class="m">24 to 37</td><td class="m">0</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each song played start to end. A big choir does run into the pool: four tracks of four singers in chords of four ask 384 slots and lose about 22 notes a bar.</p>
   </div>
 </section>
 
 <section class="band" id="regs">
   <div class="wrap">
     <h2><span>3</span>Registers</h2>
-    <p>A patch slot is 256 bytes; eight slots a chip, one a voice (on a drum track, one a pad). Revision B moves the routes to a page of their own: sixteen routes of four bytes.</p>
+    <p>A patch slot is 256 bytes; eight slots a part, one a voice (on a drum track, one a pad). Revision B moves the routes to a page of their own: sixteen routes of four bytes.</p>
     <div class="map">
       <div class="r"><span class="m">$000–$07F</span><span>Operators A–D, 32 bytes each</span><div class="b" style="width:50%"></div></div>
       <div class="r"><span class="m">$080–$08F</span><span>Voice: algorithm, filter, glide, accent, DAC, age, level, slop</span><div class="b" style="width:12%"></div></div>
@@ -341,7 +384,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <div class="scroll"><table>
           <thead><tr><th>The director's</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td>JUST</td><td>Each singer pulled to just intonation over the chord's root (5/4, 3/2, 7/4 in a dominant seventh), 200 ms lag</td></tr>
+            <tr><td>PURE</td><td>Each singer pulled to just intonation over the chord's root (5/4, 3/2, 7/4 in a dominant seventh), 200 ms lag</td></tr>
             <tr><td>SCATTER</td><td>Onsets apart, log-normal, 10 to 60 ms</td></tr>
             <tr><td>SPREAD</td><td>Each singer starts off pitch and corrects it</td></tr>
             <tr><td>BLEND</td><td>How alike the singers' throats, glottises and vibratos are</td></tr>
@@ -471,12 +514,14 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <tbody>
         <tr><td>Scene</td><td>A pattern for each track and the chord sequence they play over. Launched at the next bar, or looped</td></tr>
         <tr><td>Section</td><td>A run of bars on the timeline that plays a scene: the arrangement. A section can be a ghost of another, following its edits</td></tr>
+        <tr><td>Program change <span class="new">NEW</span></td><td>Per track and section: NO CHANGE, the track's own sound or one of its 15 programs, sent where the section starts. ARRANGE shows it as an amber <code>P2</code></td></tr>
         <tr><td>Chord sequence</td><td>A sequence of chords in Roman numerals, a length each; one per scene, up to 64 in a song; a key lift from any bar</td></tr>
         <tr><td>FOLLOW</td><td>Per track: OFF, DEGREE (move by scale degree, the default), SEMITONE (keep a riff's shape), CHORD TONES (snap to the chord). Notes are written against the scene's home chord and moved as the chords change, from the next beat</td></tr>
         <tr><td>Pattern</td><td>1 to 64 steps, its own step size, its notes (velocity, chance, condition, ratchet, offset, slide, accent), its mangles and its lanes</td></tr>
         <tr><td>Lane</td><td>Any of the 171 destinations, step by step, recorded live: ONCE, LOOP or PING-PONG, smoothed</td></tr>
       </tbody>
     </table></div>
+    <p><b>Eight tracks.</b> A song saved with more than eight is folded as it loads, a step at a time until eight remain. <b>PADS</b>: a drum track whose pads fit in another kit's free pads plays from there. <b>PROGRAM</b>: a track that rests wherever another plays moves onto it as a program, and the sections send the changes. <b>DROPPED</b>: else the track that plays the fewest bars goes. The song keeps a note of what was folded.</p>
     <p>Versions 1 and 2 migrate on load, each migration a pure function and idempotent; what was a v2 clip becomes a section. PERFORM is a view of ARRANGE: each track one row of bar-sliders beside its patterns going by, the REMIX panel on the page.</p>
   </div>
 </section>
@@ -484,7 +529,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 <section class="band" id="band">
   <div class="wrap">
     <h2><span>9</span>The Stellate band</h2>
-    <p class="lead">A composer and now a producer. Pick one of 516 genres on a star map and BUILD: the form, the chord sequences, a pattern per section per member, the scenes, the tempo and the sounds, then the production by Stellate's own rules.</p>
+    <p class="lead">A composer and now a producer. Pick one of 516 genres from a list grouped by family (or sorted by name, decade, place, tempo or mode) and BUILD: the form, the chord sequences, a pattern per section per member, the scenes, the tempo and the sounds, then the production by Stellate's own rules.</p>
     <div class="scroll"><table>
       <thead><tr><th>The band decides</th><th>By</th></tr></thead>
       <tbody>
@@ -497,7 +542,8 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>Master</td><td>Glue from the genre, tape by family, the arbiter harder for dance and lighter for ambient</td></tr>
       </tbody>
     </table></div>
-    <p>Deterministic: the rules read only the genre and the member. Plainchant genres (GREGORIAN, ORGANUM, CHORALE, HYMN) write real chant for the formant choir; ADD A MEMBER brings one player from any genre into the song you have; a PATH across the star map makes a song that travels, a genre a section.</p>
+    <p>Deterministic: the rules read only the genre and the member. Plainchant genres (GREGORIAN, ORGANUM, CHORALE, HYMN) write real chant for the formant choir.</p>
+    <p><b>JOURNEY</b> <span class="new">NEW</span>: genres picked from the list in order, up to 8, built as one song. Each genre gets a section, each member a track, and each genre's sound for a member is a program on that member's track, so every section sends its program changes. <b>MORE LIKE</b> moves a song toward another genre by an amount from 0 to 100%, keeping its sections, chords, tunes and lyrics. BUILD, JOURNEY and MORE LIKE plan within the pool: the band reckons each section's busiest moment and thins the dearest operator first (a unison halved, a choir of four to two) until it fits.</p>
   </div>
 </section>
 
@@ -511,7 +557,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td><b>CPU A</b> · the DMAOS processor</td><td>Screen, commands, files, the song document</td><td>DMAOS in QuickJS; a 68000 later</td></tr>
         <tr><td><b>CPU B</b> · SEQ-88</td><td>Clock, scenes and sections, patterns, mangles, lanes; timed events to the chips</td><td>The engine's sequencer behind the command port; a second 68000 later</td></tr>
         <tr><td><b>VDP-88</b></td><td>1024 × 640, 8 bits a pixel into a palette of 256 from 4,096; a blitter: fills, clips, copies, glyph runs, Bresenham lines, the pixel rule in hardware</td><td>C++; DMAOS loads its palette at boot</td></tr>
-        <tr><td>ISD-88 ×16 · DSP-88 · MXA-88</td><td>Sound</td><td>The engine, as high-level emulation</td></tr>
+        <tr><td>ISD-88 (8 parts, one pool) · DSP-88 · MXA-88</td><td>Sound</td><td>The engine, as high-level emulation</td></tr>
         <tr><td><b>FDC-88</b></td><td>The 3.5" drive: floppy PNGs</td><td>The host's files, ~/Music/STELLATE 88</td></tr>
         <tr><td><b>IO-88</b></td><td>Keyboard, mouse, touch, pen, MIDI, clock</td><td>SDL3 and CoreMIDI, timestamped</td></tr>
       </tbody>
@@ -555,7 +601,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
           <tr><td>NOTES</td><td>Piano roll, drum grid, 303 steps, lanes</td></tr>
           <tr><td>CHORDS</td><td>The chord sequences and who follows</td></tr>
           <tr><td>SOUND · MOD · TABLE · VOICE</td><td>Operators (drag an envelope's corners), routes, the cube, the lyric</td></tr>
-          <tr><td>SAMPLE · MIX · BAND · FILES</td><td>The library, the strips and master, the star map, floppies</td></tr>
+          <tr><td>SAMPLE · MIX · BAND · FILES</td><td>The library, the strips and master, the genre list, floppies</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -583,7 +629,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
       <div class="r"><span>Native: a four-singer choir demo</span><div class="t"><div class="b" style="width:45%"></div></div><span class="v">11.4%</span></div>
       <div class="r"><span>DMAOS frame in QuickJS</span><div class="t"><div class="b" style="width:40%"></div></div><span class="v">4–17 ms</span></div>
     </div>
-    <p class="note">Bars run to 25% of one core.</p>
+    <p class="note">Bars run to 25% of one core. Measured on draft 6's RIVER of 11 tracks. The eight-track RIVER is not measured yet.</p>
     <h3>Proof</h3>
     <div class="scroll"><table>
       <thead><tr><th>Check</th><th>What it holds</th></tr></thead>
@@ -602,7 +648,8 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
   <div class="wrap">
     <h2><span>14</span>Open questions</h2>
     <ul class="q">
-      <li><b>MORE LIKE.</b> A song moved toward another genre by an amount, or on a journey across the star map, a section at a time.</li>
+      <li><b>The pool's size.</b> 256 slots is generous for the demos, most of which use 24 to 54. At 192, TRANCE GATE and dense BAND builds would run into it.</li>
+      <li><b>Stealing across parts.</b> A steal can take a voice from any track, so a later part's attack can silence another part. A 1988 machine might reserve voices for each part instead.</li>
       <li><b>The HALL on a low note.</b> Its tail rings within 1.6 times an ideal reverb's spread; kept as it is, by decision.</li>
       <li><b>Seven library zones</b> are more than 3 cents from their note by one measure or another: a breathy shakuhachi, an organ whose ranks beat, a pad whose layers disagree. Each is measured and explained in the spec.</li>
       <li><b>The 68000s,</b> save states and rewind; the iPhone's LO-RES.</li>
@@ -611,6 +658,6 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 </section>
 </main>
 
-<footer class="band"><div class="wrap">STELLATE 88 preliminary specification, draft 6. The STELLATE 88, the ISD-88, DSP-88, MXA-88, VDP-88, SEQ-88, FDC-88 and IO-88 are imaginary hardware: no such chips or instrument were made in 1988 or since, and the part numbers, register maps and memory map describe a fiction. The software is real; section 13 says what it measures. Samples from FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). Fonts Departure Mono, Silkscreen and Pixelify Sans, SIL Open Font License. Stellate's genres, composition language and production rules are from Stellate. TR-808, TR-909, TB-303, CZ, DX7, Prophet-5, MPC60, Fairlight and DECtalk are named for the history only; no affiliation is implied.</div></footer>
+<footer class="band"><div class="wrap">STELLATE 88 preliminary specification, draft 7. The STELLATE 88, the ISD-88, DSP-88, MXA-88, VDP-88, SEQ-88, FDC-88 and IO-88 are imaginary hardware: no such chips or instrument were made in 1988 or since, and the part numbers, register maps and memory map describe a fiction. The software is real; section 13 says what it measures. Samples from FluidR3 GM by Frank Wen (MIT), FreePats (CC0) and the Versilian Community Sample Library (CC0). Fonts Departure Mono, Silkscreen and Pixelify Sans, SIL Open Font License. Stellate's genres, composition language and production rules are from Stellate. TR-808, TR-909, TB-303, CZ, DX7, Prophet-5, MPC60, Fairlight and DECtalk are named for the history only; no affiliation is implied.</div></footer>
 </body>
 </html>

@@ -119,7 +119,7 @@ const Row ROWS[] = {
     { "WHISTLE", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_WHISTLE, 0, 0, 0, false, "SING" },
     { "WHISTLE N", "SINGER", DS_VOICE, DC_LIN, 2, 16, F_SG_WHARM, 0, 0, 0, false, "WHISTLE" },
     // the choir director's (the singers together)
-    { "JUST", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_JUST, 0, 0, 0, false, "CHOIR" },
+    { "PURE", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_JUST, 0, 0, 0, false, "CHOIR" },
     { "SCATTER", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_SCATTER, 0, 0, 0, false, "CHOIR" },
     { "SPREAD", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_SPREAD, 0, 0, 0, false, "CHOIR" },
     { "BLEND", "CHOIR", DS_VOICE, DC_LIN, 0, 100, F_SG_BLEND, 0, 0, 0, false, "CHOIR" },
@@ -364,8 +364,10 @@ void resolveDests(Track& tr) {
             if (r.dst > 0 && r.amt != 0 && r.src != 0) r.slot = slotOf(r.dst);
         }
     };
-    patch(tr.patch);
-    for (Patch& p : tr.kit) patch(p);
+    for (int g = 0; g <= int(tr.progs.size()); ++g) { // (every program's routes: section 22)
+        patch(tr.sound(g));
+        for (Patch& p : tr.kitOf(g)) patch(p);
+    }
     for (Pattern& P : tr.patterns)
         for (LaneDef& l : P.lanes) {
             l.slot = -1;
