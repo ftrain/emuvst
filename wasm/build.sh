@@ -2,15 +2,44 @@
 # Builds the STELLATE 88 engine for the browser: ui/s88engine.js + ui/s88engine.wasm (run from anywhere).
 # The same C++ as the plugin (src/stellate88, without Plugin.cpp), behind the C API in WasmApi.cpp.
 # Needs Emscripten (em++). The module runs in an AudioWorklet (ui/worklet.js) and in node (tests/wasm.test.mjs).
+# Incremental: each file compiles to build-wasm/<name>.o, again only when it or a header it includes changed (the
+# compiler's .d files say which), all at once on every core; then the link. CLEAN=1 compiles everything.
 set -e
 cd "$(dirname "$0")/.."
 SRC=src/stellate88
 EMCC=${EMCC:-em++}
-$EMCC -std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG \
-  $SRC/Json.cpp $SRC/Model.cpp $SRC/Samples.cpp $SRC/Fx.cpp $SRC/Engine.cpp $SRC/Studio.cpp \
-  $SRC/Tables.cpp $SRC/Phonemes.cpp $SRC/Words.cpp $SRC/CmuDict.cpp $SRC/Speech.cpp $SRC/Drums.cpp $SRC/Synth.cpp $SRC/Filter.cpp $SRC/Antialias.cpp $SRC/Converter.cpp $SRC/VoiceSimd.cpp $SRC/OscLib.cpp \
-  $SRC/Harmony.cpp $SRC/Mangles.cpp $SRC/Insert.cpp $SRC/Sequencer.cpp $SRC/Live.cpp $SRC/Perform.cpp \
-  $SRC/Process.cpp $SRC/Commands.cpp $SRC/Song3.cpp $SRC/Fold.cpp $SRC/Chords.cpp $SRC/Mix.cpp $SRC/Master.cpp $SRC/Reverb.cpp $SRC/Remix.cpp $SRC/Eq.cpp $SRC/Dests.cpp $SRC/SmartMix.cpp $SRC/SmartEq.cpp $SRC/WasmApi.cpp \
+OBJ=build-wasm
+# every engine source but the plugin's own (Plugin.cpp, and Files.cpp: the desktop's disk): a new file needs no line here
+SRCS=$(for f in $SRC/*.cpp; do n=$(basename $f .cpp); case $n in (Plugin|Files) ;; (*) echo $n ;; esac; done)
+CFLAGS="-std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG"
+
+# (other flags, another compiler: start over)
+mkdir -p $OBJ
+STAMP="$CFLAGS $($EMCC --version | head -1)"
+if [ -n "$CLEAN" ] || [ "$(cat $OBJ/flags 2>/dev/null)" != "$STAMP" ]; then rm -f $OBJ/*.o $OBJ/*.d; echo "$STAMP" > $OBJ/flags; fi
+
+# what is out of date: no object, or the source or a header it includes newer than it
+STALE=""
+for n in $SRCS; do
+  o=$OBJ/$n.o; d=$OBJ/$n.d
+  if [ ! -f $o ] || [ ! -f $d ]; then STALE="$STALE $n"; continue; fi
+  for f in $(sed -e 's/^[^:]*://' -e 's/\\$//' $d); do
+    if [ ! -f "$f" ] || [ "$f" -nt $o ]; then STALE="$STALE $n"; break; fi
+  done
+done
+
+if [ -n "$STALE" ]; then
+  echo "compiling:$STALE"
+  JOBS=${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 8)}
+  printf '%s\n' $STALE | xargs -P "$JOBS" -I{} sh -c "$EMCC $CFLAGS -MMD -MF $OBJ/{}.d -c $SRC/{}.cpp -o $OBJ/{}.o || { rm -f $OBJ/{}.o; exit 255; }"
+fi
+
+OBJS=""; for n in $SRCS; do OBJS="$OBJS $OBJ/$n.o"; done
+# (nothing compiled and the module newer than every object, post.js and this script: nothing to link)
+if [ -z "$STALE" ] && [ -f ui/s88engine.wasm ] && [ -z "$(find $OBJ/*.o wasm/post.js wasm/build.sh -newer ui/s88engine.wasm 2>/dev/null)" ]; then
+  echo "up to date"; ls -l ui/s88engine.js ui/s88engine.wasm; exit 0
+fi
+$EMCC $CFLAGS $OBJS \
   --extern-post-js wasm/post.js -o ui/s88engine.js \
   -sMODULARIZE=1 -sEXPORT_NAME=S88Engine -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB \
