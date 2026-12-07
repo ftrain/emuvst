@@ -27,6 +27,17 @@ inline float ringAt(const std::vector<int16_t>& r, double p) {
     const float f = float(q - double(i));
     return (float(r[i]) + float(r[j] - r[i]) * f) * (1.f / 16384);
 }
+// the same, by four points (a Hermite cubic): flat to 12 kHz between samples, where the line loses 3 dB (VINYL's)
+inline float ringAt4(const std::vector<int16_t>& r, double p) {
+    const size_t n = r.size();
+    double q = std::fmod(p, double(n));
+    if (!(q >= 0)) q = q < 0 ? q + double(n) : 0;
+    const size_t i = std::min(n - 1, size_t(q));
+    const float f = float(q - double(i));
+    const float y0 = r[(i + n - 1) % n], y1 = r[i], y2 = r[(i + 1) % n], y3 = r[(i + 2) % n];
+    const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2 * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+    return (((c3 * f + c2) * f + c1) * f + y1) * (1.f / 16384);
+}
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); }
 // a float biquad (transposed direct form II), mono, for the vocoder's bank
 struct Bqf {
@@ -495,6 +506,10 @@ void PackInsert::reset() {
     for (auto& b : lfHp) b.reset();
     for (auto& b : lfLp) b.reset();
     lfPk.reset(); lfMode = -1; lfTone = -1; lfRs = 0x2545F491u; lfCrackle = 0;
+    vW = 0; vRead = 0; vRot = 0; vDrift = 0; vDriftTo = 0; vDriftT = 0; vSpeed = 1; vClickK = 0; vRumble = 0; vScratch = 0;
+    for (int ch = 0; ch < 2; ++ch) vClick[ch] = vPop[ch] = vHiss[ch] = 0;
+    vSpd = -1; vWear = -1; vLp.reset(); vLp2.reset(); vHp.reset(); vMono.reset(); vMono2.reset(); vHi.reset(); vPopLp.reset();
+    vRs = 0x6A09E667u; vStopping = false;
 }
 
 void PackInsert::process(int type, const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
@@ -508,6 +523,7 @@ void PackInsert::process(int type, const float* p, float* L, float* R, int n, co
     case INS_RINGMOD: ringmod(p, L, R, n, c, wt, wet); break;
     case INS_TAPE: tape(p, L, R, n, c, wt, wet); break;
     case INS_LOFI: lofi(p, L, R, n, wt, wet); break;
+    case INS_VINYL: vinyl(p, L, R, n, c, wt, wet); break;
     default: break;
     }
     gl.end();
@@ -800,6 +816,116 @@ void PackInsert::lofi(const float* p, float* L, float* R, int n, float wt, float
         wet += (wt - wet) * wk;
         L[i] += (y - L[i]) * wet;
         R[i] += (y - R[i]) * wet;
+    }
+}
+
+// VINYL: a record on a turntable. SPEED 33, 45 or 78 (a 78 is shellac: mono, 90 Hz .. 6 kHz, its surface 10 dB
+// louder). Always the cut's own: the bass under 150 Hz in mono (the lathe's), the cartridge's crosstalk (-20 dB on the
+// side). WEAR: the top lost (a 33's 18 kHz down to 7 kHz; a 78's 6 kHz to 3.5), loud highs flattened (the inner groove
+// mistracking), the surface: hiss, ticks (more and louder as it wears), pops (fewer, duller, louder), rumble (vertical:
+// mostly out of phase), and over half worn a scratch that thumps once a turn. WARP: an off-centre or warped record's
+// wow at the turning speed (0.56 Hz at 33, 0.75 at 45, 1.3 at 78; up to 0.8% of pitch, its second harmonic, a slow
+// drift). STOP: the power off: the platter slows to nothing over two beats (half a second to three), pitch, level and
+// surface falling with it; on again it spins up in 0.4 s, then fades back to where the track is now. Uses the ring.
+void PackInsert::vinyl(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
+    if (!ring || ring[0].empty()) return;
+    const size_t N = ring[0].size();
+    const int spd = pick(p[0], 3);
+    const float wear = u01(p[1]);
+    const bool shellac = spd == 2;
+    if (spd != vSpd || wear != vWear) {
+        vSpd = spd; vWear = wear;
+        const double top = std::min(0.42 * sr, shellac ? 6000 - 2500 * double(wear) : 20000 * std::pow(7000.0 / 20000.0, double(wear)));
+        vLp.lowpass(top, 0.707, sr); vLp2.lowpass(std::min(0.45 * sr, top * 1.3), 0.54, sr);
+        vHp.highpass(shellac ? 90 : 18, 0.707, sr);
+        vMono.highpass(150, 0.54, sr); vMono2.highpass(150, 1.31, sr); // (the side's bass out: fourth order)
+        vHi.highpass(4000, 0.707, sr);
+        vPopLp.lowpass(shellac ? 900 : 1600, 0.707, sr);
+    }
+    static const double RPS[3] = { 100.0 / 180, 45.0 / 60, 78.0 / 60 };
+    const double rps = RPS[spd];
+    const bool stop = p[3] >= 0.5f;
+    const double beat = 60 / std::max(20.0, c.bpm);
+    const float dn = float(1 / (std::clamp(2 * beat, 0.5, 3.0) * sr)), up = float(1 / (0.4 * sr));
+    const float surf = shellac ? 3.2f : 1.f;
+    const float hissLv = std::pow(10.f, (-74 + 22 * wear) / 20) * surf;
+    const float rumbleLv = std::pow(10.f, (-60 + 18 * wear) / 20) * 20; // (the one-pole's noise is about -26 dB)
+    const float clickRate = float(((shellac ? 8 : 0.5) + 90 * double(wear) * wear) / sr), popRate = float((0.05 + 1.5 * double(wear) * wear) / sr);
+    const float clickDecay = float(std::exp(-1 / (0.00012 * sr))), popDecay = float(std::exp(-1 / (0.0015 * sr)));
+    const float rumbleK = float(2 * PI * 20 / sr);
+    const float scratch = wear > 0.5f ? (wear - 0.5f) * 2 : 0;
+    const float igd = 0.6f * wear, xt = 0.05f;
+    auto uni = [&] { return lcg(vRs) * 0.5f + 0.5f; };
+    for (int i = 0; i < n; ++i) {
+        const float warp = u01(gl.at(2, i));
+        // the cut: into the groove
+        float x[2] = { L[i], R[i] };
+        if (shellac) x[0] = x[1] = (x[0] + x[1]) * 0.5f;
+        else {
+            const float m = (x[0] + x[1]) * 0.5f, s = vMono2.run(vMono.run((x[0] - x[1]) * 0.5f, 0), 0) * (1 - 2 * xt);
+            x[0] = m + s; x[1] = m - s;
+        }
+        for (int ch = 0; ch < 2; ++ch) {
+            float y = vLp2.run(vLp.run(vHp.run(x[ch], ch), ch), ch);
+            const float h = vHi.run(y, ch);
+            y += igd * (softSat(h * 3) / 3 - h);
+            ring[ch][vW] = toRing(y);
+        }
+        // the platter
+        if (stop) { vStopping = true; vSpeed = std::max(0.f, vSpeed - dn); }
+        else if (vSpeed < 1) { if (vSpeed <= 0) vRead = double(vW) - 0.003 * sr; vSpeed = std::min(1.f, vSpeed + up); }
+        const double rot0 = vRot;
+        vRot += rps * vSpeed / sr;
+        if (vRot >= 1) vRot -= 1;
+        if (--vDriftT <= 0) { vDriftT = sr * 0.5; vDriftTo = lcg(vRs); }
+        vDrift += (vDriftTo - vDrift) * 1e-5;
+        const double th = 2 * PI * vRot, A = warp * 0.008 / (2 * PI * rps);
+        const double base = 0.003 * sr + sr * (A * (1.25 + std::sin(th) + 0.25 * std::sin(2 * th + 0.7)) + 0.0002 * (1 + vDrift));
+        const double live = double(vW) - base;
+        float y[2];
+        if (vStopping || vSpeed < 1) {
+            vRead += vSpeed;
+            const double lag = double(vW) - vRead;
+            if (!stop && vSpeed >= 1 && lag <= base + 1) vStopping = false; // (caught up)
+            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt4(ring[ch], vRead) * vSpeed;
+            if (!stop && vSpeed >= 1) { // up to speed: fade from where it is to the track now (40 ms), then follow it
+                const double f = std::min(1.0, (lag - base) / (0.04 * sr));
+                vRead = vRead + (live - vRead) * std::min(1.0, 1 / (0.04 * sr) / std::max(1e-6, f));
+                if (f <= 0.001) { vStopping = false; vRead = live; }
+            }
+        } else {
+            vRead = live;
+            for (int ch = 0; ch < 2; ++ch) y[ch] = ringAt4(ring[ch], live);
+        }
+        // the surface, turning with the platter
+        const float sp = vSpeed;
+        if (sp > 0) {
+            if (uni() < clickRate * sp) {
+                const float lv = std::pow(10.f, (-44 + 24 * wear + 10 * lcg(vRs)) / 20) * surf, pan = uni(), s = lcg(vRs) < 0 ? -1.f : 1.f;
+                vClick[0] = s * lv * (shellac ? 0.7f : std::sqrt(1 - pan)); vClick[1] = s * lv * (shellac ? 0.7f : std::sqrt(pan));
+            }
+            if (uni() < popRate * sp) {
+                const float lv = std::pow(10.f, (-36 + 18 * wear + 6 * lcg(vRs)) / 20) * surf, s = lcg(vRs) < 0 ? -1.f : 1.f;
+                vPop[0] = vPop[1] = s * lv;
+            }
+            if (scratch > 0 && rot0 < 0.37 && vRot >= 0.37) { const float lv = std::pow(10.f, (-40 + 14 * scratch) / 20) * surf; vPop[0] += lv; vPop[1] += lv; }
+            vRumble += (lcg(vRs) - vRumble) * rumbleK;
+            const float rb = vRumble * rumbleLv * sp;
+            const int chans = shellac ? 1 : 2; // (shellac: one groove, the same surface on both sides)
+            for (int ch = 0; ch < chans; ++ch) {
+                const float nz = lcg(vRs);
+                vHiss[ch] += (nz - vHiss[ch]) * 0.35f;
+                const float srf = (nz - vHiss[ch]) * hissLv * sp + vClick[ch] + vPopLp.run(vPop[ch], ch) * 3;
+                y[ch] += srf;
+                if (shellac) y[1] += srf;
+                vClick[ch] *= clickDecay; vPop[ch] *= popDecay;
+            }
+            if (shellac) { y[0] += rb; y[1] += rb; } else { y[0] += rb; y[1] -= 0.6f * rb; }
+        }
+        if (++vW == N) vW = 0;
+        wet += (wt - wet) * wk;
+        L[i] += (y[0] - L[i]) * wet;
+        R[i] += (y[1] - R[i]) * wet;
     }
 }
 

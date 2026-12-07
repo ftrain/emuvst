@@ -59,7 +59,7 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_FUZZ, INS_DOUBLER, INS_NGATE, // (NOISE GATE, section 35: before the pack, whose code takes every type from HARMONIZER on)
                   // the effects pack (section 37: FxPack.h), then the send slots' programs as inserts (their code, Fx.cpp)
                   INS_HARMONIZER, INS_VOCODER, INS_SPRING, INS_ROTARY, INS_WAH, INS_TREMOLO, INS_EXCITER, INS_FORMANT, INS_DEESSER,
-                  INS_RINGMOD, INS_DIMENSION, INS_TAPE, INS_RESONATOR, INS_LOFI,
+                  INS_RINGMOD, INS_DIMENSION, INS_TAPE, INS_RESONATOR, INS_LOFI, INS_VINYL,
                   INS_HALL, INS_PLATE, INS_ROOM, INS_GATED, INS_SHIMMER, INS_REVERSE, INS_ECHO, INS_PINGPONG, INS_TAPEECHO,
                   INS_ENSEMBLE, INS_FLANGER, INS_PHASER,
                   INS_COUNT };

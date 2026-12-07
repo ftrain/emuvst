@@ -192,6 +192,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `fx:DIMENSION` | 12, 16 | a rack unit with four push buttons in a row: the Dimension's four modes | lo-mix:134, fx.type |
 | `fx:TAPE` | 12, 16 | a cassette, its tape wound on the left hub: tape (its warmth, its hiss) | lo-mix:134, fx.type |
 | `fx:RESONATOR` | 12, 16 | a tuning fork, ringing: the resonator | lo-mix:134, fx.type |
+| `fx:VINYL` | 12, 16 | a record seen from above, its label in the middle, a tone arm on it: a record on a turntable | lo-mix:134, fx.type |
 | `fx:LO-FI` | 12, 16 | a telephone handset: the sound down a phone line | lo-mix:134, fx.type |
 
 ## Remix

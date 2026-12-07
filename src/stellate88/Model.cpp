@@ -55,7 +55,7 @@ const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED"
 const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT",
                                               "FUZZ", "DOUBLER", "NOISE GATE",
                                               "HARMONIZER", "VOCODER", "SPRING", "ROTARY", "WAH", "TREMOLO", "EXCITER", "FORMANT", "DE-ESSER",
-                                              "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI",
+                                              "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI", "VINYL",
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
                                               "ENSEMBLE", "FLANGER", "PHASER" };
 int insertSendFx(int t) {
@@ -128,6 +128,7 @@ const int INS_COST[INS_COUNT] = {
     60,  // TAPE
     100, // RESONATOR
     60,  // LO-FI
+    60,  // VINYL: the ring, five filters, the surface
     // the send slots' programs as inserts: what the send costs
     196, 196, 248, 208, 348, 312, 56, 68, 128, 192, 36, 164,
 };

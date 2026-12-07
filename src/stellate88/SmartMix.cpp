@@ -952,6 +952,7 @@ PackLevel packLevel(int type, const float* p) {
     case INS_DIMENSION: r.wet = db(0.7 * u(1)); break;
     case INS_TAPE: r.wet = 1; break;
     case INS_RESONATOR: r.wet = db(8); r.correlated = false; break; // (a part in tune with it rings: more than noise would)
+    case INS_VINYL: r.wet = 1; break;
     case INS_LOFI: { static const double M[3] = { 2, 0.5, -2 }; r.wet = db(M[pk(0, 3)]); r.correlated = false; break; }
     default: {
         const int fx = insertSendFx(type);

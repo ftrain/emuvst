@@ -303,6 +303,8 @@ M.PACK = {
     q_('note', 'NOTE', 0, { list: NOTE_NAMES }), q_('feedback', 'FEEDBACK', 70), q_('damping', 'DAMPING', 40)] },
   'LO-FI': { help: 'A TELEPHONE, A RADIO OR A MEGAPHONE', params: [q_('mode', 'MODE', 0, { list: ['PHONE', 'RADIO', 'MEGAPHONE'] }), q_('drive', 'DRIVE', 30),
     q_('noise', 'NOISE', 10), q_('tone', 'TONE', 50)] },
+  VINYL: { help: 'A RECORD ON A TURNTABLE: CRACKLE, WARP, AND THE POWER OFF', params: [q_('speed', 'SPEED', 0, { list: ['33', '45', '78'] }), q_('wear', 'WEAR', 30),
+    q_('warp', 'WARP', 20), q_('stop', 'STOP', 0, { list: ['PLAY', 'STOP'] })] },
 };
 // the pack's send programs: their parameters as the inserts' (a send slot's sliders, a list's pick)
 M.PACK_FX = ['SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR'];
@@ -325,7 +327,7 @@ M.DSP_CAPACITY = 1536;
 M.FX_COST = { OFF: 0, HALL: 196, PLATE: 196, ROOM: 248, GATED: 208, ECHO: 56, 'PING-PONG': 68, ENSEMBLE: 192, FLANGER: 36, PHASER: 164, CRUSHER: 20, DRIVE: 24, 'TAPE ECHO': 128, SHIMMER: 348, REVERSE: 312,
   SPRING: 200, HARMONIZER: 100, ROTARY: 100, DIMENSION: 40, RESONATOR: 100 };
 M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CRUSHER: 32, AUTOPAN: 40, COMPRESSOR: 44, TRANSIENT: 40, FUZZ: 104, DOUBLER: 72,
-  HARMONIZER: 100, VOCODER: 300, SPRING: 200, ROTARY: 100, WAH: 40, TREMOLO: 40, EXCITER: 40, FORMANT: 60, 'DE-ESSER': 40, 'RING MOD': 40, DIMENSION: 40, TAPE: 60, RESONATOR: 100, 'LO-FI': 60 };
+  HARMONIZER: 100, VOCODER: 300, SPRING: 200, ROTARY: 100, WAH: 40, TREMOLO: 40, EXCITER: 40, FORMANT: 60, 'DE-ESSER': 40, 'RING MOD': 40, DIMENSION: 40, TAPE: 60, RESONATOR: 100, 'LO-FI': 60, VINYL: 60 };
 // (a send's program as an insert costs what the send does)
 M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
 for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];

@@ -1,4 +1,4 @@
-// DSP-88: the effects pack (docs/STELLATE88.md section 37). Fourteen programs, each one class that an insert runs on
+// DSP-88: the effects pack (docs/STELLATE88.md section 37). Fifteen programs, each one class that an insert runs on
 // its track and, where it makes sense, a send slot runs on its bus: the same code either way (Insert.cpp, Fx.cpp).
 //   HARMONIZER  a delay-line pitch shifter (two taps crossfaded), a fixed interval, a harmony in the song's key and
 //               scale on the chord track, or a detuned pair for thickness            insert and send
@@ -15,6 +15,7 @@
 //   TAPE        a tape machine: saturation, head bump, wow and flutter, hiss, TAPE STOP                    insert
 //   RESONATOR   tuned combs: the song's key, a note or the chord playing                                  both
 //   LO-FI       a telephone, a radio or a megaphone                                                        insert
+//   VINYL       a record on a turntable: 33, 45 or 78; wear (crackle, pops, hiss, rumble), warp, a power-off stop insert
 // Parameters are the slot's own numbers (0..100, or an index into a list: the tables in ui/model.js). Memory is
 // allocated in prepare(); process() does not allocate. Nothing here draws a random number but from the seed.
 #pragma once
@@ -189,6 +190,7 @@ public:
     void reset();
     void process(int type, const float* p, float* L, float* R, int n, const FxCtx& c, float wetTarget, float& wet);
     float tapeSpeed() const { return tSpeed; } // (TAPE: the transport's speed, 0..1, for the tests)
+    float vinylSpeed() const { return vSpeed; } // (VINYL: the platter's speed, 0..1, for the tests)
     float deessReductionDb() const { return dsGr; }
 
 private:
@@ -200,6 +202,7 @@ private:
     void ringmod(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet);
     void tape(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet);
     void lofi(const float* p, float* L, float* R, int n, float wt, float& wet);
+    void vinyl(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet);
     double sr = 48000;
     float wk = 0;
     PGlide gl;
@@ -235,6 +238,15 @@ private:
     float lfTone = -1;
     uint32_t lfRs = 0x2545F491u;
     float lfCrackle = 0;
+    // VINYL (the insert's ring, as TAPE's: one or the other runs on a slot)
+    size_t vW = 0;
+    double vRead = 0, vRot = 0, vDrift = 0, vDriftTo = 0, vDriftT = 0;
+    float vSpeed = 1, vClick[2] = {}, vClickK = 0, vPop[2] = {}, vHiss[2] = {}, vRumble = 0, vScratch = 0;
+    int vSpd = -1;
+    float vWear = -1;
+    Biquad vLp, vLp2, vHp, vMono, vMono2, vHi, vPopLp;
+    uint32_t vRs = 0x6A09E667u;
+    bool vStopping = false;
 };
 
 } // namespace s88

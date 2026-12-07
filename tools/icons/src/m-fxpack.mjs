@@ -3,7 +3,7 @@
 // the coil of a reverb tank's spring (SPRING), a rotary speaker's horn spinning over its cabinet (ROTARY), a wah pedal
 // from the side (WAH), a wave swelling and shrinking on a screen (TREMOLO), a light bulb lit (EXCITER), an open mouth
 // (FORMANT), an S struck through (DE-ESSER), the ring modulator's sign (RING MOD), a rack unit's four push buttons
-// (DIMENSION), a cassette (TAPE), a tuning fork (RESONATOR) and a telephone handset (LO-FI).
+// (DIMENSION), a cassette (TAPE), a tuning fork (RESONATOR) a telephone handset (LO-FI) and a record (VINYL).
 const PI = Math.PI;
 // a wave's height column by column, a bar of flat colour centred on the screen's middle row (between rows c - 1 and c)
 const swell = (P, x0, hs, c) => { hs.forEach((h, i) => P.rect(x0 + i, c - h / 2, 1, h, 'A')); return P; };
@@ -52,6 +52,10 @@ export const icons = {
     12: P => P.bits(2, 1, ['mm....mm', 'mm....mm', 'mm....mm', 'mm....mm', 'mm....mm', 'mmm..mmm', '.mmmmmm.', '...mm...', '...mm...', '...mm...']).outline(),
     16: P => P.bits(4, 2, ['mm....mm', 'mm....mm', 'mm....mm', 'mm....mm', 'mm....mm', 'mm....mm', 'mmm..mmm', '.mmmmmm.', '...mm...', '...mm...', '...mm...', '...mm...']).outline()
       .rect(1, 3, 1, 2, '#').rect(14, 3, 1, 2, '#').rect(1, 6, 1, 2, '#').rect(14, 6, 1, 2, '#') },
+  'fx:VINYL': { is: 'a record seen from above, its label in the middle, a tone arm on it: a record on a turntable',
+    12: P => P.ell(5, 6, 4, 4, 'K').rect(4, 5, 2, 2, 'r').rect(9, 1, 2, 2, 'W').rect(9, 3, 2, 2, 'W').rect(8, 5, 2, 2, 'W').outline(),
+    16: P => P.ell(7, 8, 5, 5, 'K').ring(7, 8, 4, 2, 'd', 3.6, 5.2).rect(6, 7, 3, 3, 'r').rect(12, 1, 2, 2, 'W').rect(12, 3, 2, 3, 'W').rect(11, 6, 2, 2, 'W')
+      .rect(10, 8, 2, 2, 'W').outline().shift(0, 1) },
   'fx:LO-FI': { is: 'a telephone handset: the sound down a phone line',
     12: P => P.ring(3, 9, 6, 2, 'r', 1.5 * PI, 2 * PI).rect(1, 1, 4, 3, 'r').rect(8, 7, 3, 4, 'r').outline(),
     16: P => P.ring(4, 12, 8, 3, 'r', 1.5 * PI, 2 * PI).rect(2, 2, 5, 3, 'r').rect(11, 9, 3, 5, 'r').outline() },

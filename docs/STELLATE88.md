@@ -4268,6 +4268,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
     octave), CHORD (the chord track's tones; the key's triad when there is none); NOTE, FEEDBACK, DAMPING. Retuned
     in 20 ms.
   - **LO-FI**: PHONE, RADIO, MEGAPHONE (a band, a small clipper); DRIVE, NOISE (hiss and crackle), TONE.
+  - **VINYL** (added later, section 39): a record on a turntable.
 - **What a program knows** (`FxCtx`, Process.cpp): the clock, the song's key and scale, the chord track's root and
   tones now, the track's newest note (an insert's), the seed, the DSP-88 revision. A send has no note.
 - **The VOCODER's KEY** (`insert.key`, the song's `key` on an insert: -1 or missing, the track itself; 0..7 another
@@ -4390,3 +4391,32 @@ when it does not play, the cube's axes by name, LO-RES's GRID by a tap); the wal
 tests/native/drivecube.s88 makes the pictures here.
 
 **Not done yet**: dragging a row's stretch in a picture to change its ticks; the names of a user's axes typed by hand.
+
+## 39. VINYL: a record on a turntable (2026-12-07, branch s88-vinyl)
+
+A fifteenth program in the effects pack (Paul: "if we don't have a vinyl simulator add one"). The machine had TAPE, a
+CRACKLE noise and a VINYL sound made of it, but nothing that put a track on a record. VINYL is an insert
+(`INS_VINYL`, after LO-FI; saved by name), in `PackInsert::vinyl` (FxPack.cpp), and uses the insert's ring as TAPE
+does.
+
+- **SPEED** 33, 45, 78. A 78 is shellac: one channel, 90 Hz to 6 kHz, its surface 10 dB louder, turning at 1.3 Hz.
+- **Always, as a record is cut**: the side's bass under 150 Hz taken out (fourth order: the lathe's elliptical
+  filter, so the bass is in the middle), the cartridge's crosstalk (the side 1 dB narrower), a 18 Hz subsonic filter.
+- **WEAR**: the top falls from 20 kHz (new: flat to 12 kHz) to 7 kHz (a 78's from 6 to 3.5 kHz); loud highs flattened
+  (the stylus mistracking in the inner groove); the surface: hiss (-74 dB new to -52), ticks (half a second's worth
+  new, about 60 a second worn, scattered across the two walls), pops (duller and louder, a few a second worn),
+  rumble (20 Hz, vertical, so mostly out of phase), and past half worn a scratch that thumps once a turn.
+- **WARP**: an off-centre or warped record's wow at the turning speed (0.56 Hz at 33, 0.75 at 45, 1.3 at 78), up to
+  0.8% of pitch, with its second harmonic and a slow seeded drift.
+- **STOP**: PLAY or STOP (meant to be automated): the power off. The platter slows to nothing over two beats (half a
+  second to three seconds), the pitch, the level and the surface falling with it (a magnetic cartridge's output is its
+  speed); on again it spins up in 0.4 s and fades back to where the track is now.
+- The ring is read by four points (a Hermite cubic, `ringAt4`), not two: two lose 3 dB at 12 kHz between samples,
+  which a new record must not.
+- **Budget** 60 (as TAPE). **SMART MIX**: its level is the track's (0 dB; measured -0.0 dB at 33 and at 78).
+- **Presets**: DUSTY LP, WARPED 45, OLD 78, THRIFT STORE, POWER OFF. **Icon**: a record from above, its label, the
+  tone arm on it.
+- **Tests** (`s88fxpack`): a 78 is mono and in its band; a 33's bass is mono (a left-only 60 Hz tone within 0.2 dB on
+  both sides); a new record is flat to 12 kHz and a worn one 15 dB down there; the surface on silence (ticks a second
+  and level, new and worn); WARP's wander (about 35 cents at 100); STOP slows over two beats, is silent stopped,
+  spins up in 0.4 s and returns the track at its level; SMART MIX's estimate.

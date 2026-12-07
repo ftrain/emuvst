@@ -553,6 +553,9 @@ const INSERTS = [
     ['KEY RESONANCE', 'RESONATOR', [0, 0, 70, 40], 35], ['CHORD STRINGS', 'RESONATOR', [2, 0, 85, 30], 40], ['METAL COMB', 'RESONATOR', [1, 0, 92, 10], 50],
     // LO-FI [mode (0 phone, 1 radio, 2 megaphone), drive, noise, tone]
     ['TELEPHONE', 'LO-FI', [0, 30, 10, 50], 100], ['AM RADIO', 'LO-FI', [1, 20, 30, 50], 100], ['MEGAPHONE', 'LO-FI', [2, 60, 5, 50], 100],
+    // VINYL [speed (0 33, 1 45, 2 78), wear, warp, stop (0 play, 1 stop: automate it)]
+    ['DUSTY LP', 'VINYL', [0, 45, 15, 0], 100], ['WARPED 45', 'VINYL', [1, 30, 80, 0], 100], ['OLD 78', 'VINYL', [2, 60, 25, 0], 100],
+    ['THRIFT STORE', 'VINYL', [0, 85, 40, 0], 100], ['POWER OFF', 'VINYL', [0, 10, 0, 0], 100],
     // the sends' programs as inserts: the send's parameters (an echo's TIME its synced division: 0 1/16 .. 5 1/4 .. 8 1 BAR), a MIX
     ['HALL INSERT', 'HALL', [60, 20, 50, 80], 30], ['PLATE ON THE VOICE', 'PLATE', [45, 30, 20, 70], 25], ['ROOM INSERT', 'ROOM', [35, 50, 70, 60], 30],
     ['GATED SNARE', 'GATED', [40, 60, 40, 80], 35], ['SHIMMER INSERT', 'SHIMMER', [80, 50, 40, 90], 30], ['REVERSE SWELL', 'REVERSE', [50, 70, 40, 80], 40],

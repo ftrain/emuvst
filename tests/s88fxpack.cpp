@@ -408,6 +408,64 @@ int main() {
         const double lowCut = db(bandPower(dry, N, 20, 150)) - db(bandPower(lf, N, 20, 150)), hiCut = db(bandPower(dry, N, 6000, 20000)) - db(bandPower(lf, N, 6000, 20000));
         check(lowCut > 20 && hiCut > 20, "LO-FI PHONE: under 150 Hz down " + f2(lowCut) + " dB, over 6 kHz " + f2(hiCut) + " dB");
     }
+    // ================================================================ VINYL
+    {
+        const size_t M = 8192;
+        // a 78: one channel, its band
+        const Stereo nz = noise(1.5, 0.1);
+        const Stereo s78 = through(INS_VINYL, { 2, 0, 0, 0 }, nz);
+        double lr = 0; for (size_t i = 0; i < s78.L.size(); ++i) lr = std::max(lr, double(std::fabs(s78.L[i] - s78.R[i])));
+        const auto v = spectrum(s78.L, size_t(0.5 * SR), M), dry = spectrum(nz.L, size_t(0.5 * SR), M);
+        const double lo = db(bandPower(dry, M, 20, 45)) - db(bandPower(v, M, 20, 45)), hi = db(bandPower(dry, M, 9000, 20000)) - db(bandPower(v, M, 9000, 20000));
+        check(lr < 1e-6 && lo > 10 && hi > 15, "VINYL 78: mono (" + f2(lr) + "), under 45 Hz down " + f2(lo) + " dB, over 9 kHz " + f2(hi) + " dB");
+        // a 33: the bass in mono (a 60 Hz tone on the left alone reaches the right), the top kept while new
+        Stereo left = tone(1.5, 60, 0.3); std::fill(left.R.begin(), left.R.end(), 0.f);
+        const Stereo s33 = through(INS_VINYL, { 0, 0, 0, 0 }, left);
+        const double bal = rmsDb(Stereo { s33.L, s33.L }, size_t(0.5 * SR), s33.L.size()) - rmsDb(Stereo { s33.R, s33.R }, size_t(0.5 * SR), s33.R.size());
+        check(std::fabs(bal) < 1, "VINYL 33: the bass cut in mono (left against right " + f2(bal) + " dB)");
+        const auto n33 = spectrum(through(INS_VINYL, { 0, 0, 0, 0 }, nz).L, size_t(0.5 * SR), M);
+        const double top0 = db(bandPower(dry, M, 9000, 12000)) - db(bandPower(n33, M, 9000, 12000));
+        const auto w33 = spectrum(through(INS_VINYL, { 0, 100, 0, 0 }, nz).L, size_t(0.5 * SR), M);
+        const double top1 = db(bandPower(dry, M, 9000, 12000)) - db(bandPower(w33, M, 9000, 12000));
+        check(top0 < 1.5 && top1 > 6, "VINYL WEAR: 9 .. 12 kHz down " + f2(top0) + " dB new, " + f2(top1) + " dB worn");
+        // the surface on silence: ticks and hiss, more as it wears
+        const Stereo quiet { std::vector<float>(size_t(4 * SR)), std::vector<float>(size_t(4 * SR)) };
+        auto ticks = [&](float wear, double& lvl) {
+            const Stereo o = through(INS_VINYL, { 0, wear, 0, 0 }, quiet);
+            int k = 0; bool in = false;
+            for (size_t i = 1; i < o.L.size(); ++i) { const bool t = std::fabs(o.L[i] - o.L[i - 1]) > 0.01f; if (t && !in) ++k; in = t; }
+            lvl = rmsDb(o, 0, o.L.size());
+            return k / 4.0;
+        };
+        double l0 = 0, l1 = 0;
+        const double t0 = ticks(0, l0), t1 = ticks(80, l1);
+        check(t0 < 3 && t1 > 15 && l1 > l0 + 10 && l0 < -60, "VINYL surface: " + f2(t0) + " ticks a second new, " + f2(t1) + " worn; " + f2(l0) + " dB, then " + f2(l1) + " dB");
+        // WARP: the pitch wanders once a turn
+        const Stereo a = tone(4, 1000, 0.25);
+        const Stereo w = through(INS_VINYL, { 0, 0, 100, 0 }, a);
+        double fmin = 1e9, fmax = 0;
+        for (size_t s = size_t(0.3 * SR); s + 4096 < size_t(3.9 * SR); s += 2400) { const double f = pitchNear(spectrum(w.L, s, 4096), 4096, 1000); fmin = std::min(fmin, f); fmax = std::max(fmax, f); }
+        const double wander = 1200 * std::log2(fmax / fmin);
+        check(wander > 15 && wander < 40, "VINYL WARP: the pitch wanders " + f2(wander) + " cents");
+        // STOP: the platter slows over two beats (a second at 120), stops, silent while new; spins up again
+        Run r(120);
+        const Stereo in = tone(3.5, 440, 0.25);
+        Stereo o = in;
+        std::vector<float> speed;
+        r.ip.provision(INS_VINYL);
+        for (size_t i = 0; i < in.L.size(); i += BLOCK) {
+            const double t = double(i) / SR;
+            const InsertSlot s = slot(INS_VINYL, { 0, 0, 0, t >= 0.5 && t < 2.0 ? 1.f : 0.f });
+            FxCtx c; c.bpm = 120; c.inc16 = r.clk.inc16;
+            r.ip.process(s, &o.L[i], &o.R[i], BLOCK, r.clk, 7, &c);
+            speed.push_back(r.ip.packInsert().vinylSpeed());
+        }
+        auto sAt = [&](double t) { return speed[std::min(speed.size() - 1, size_t(t * SR / BLOCK))]; };
+        check(sAt(1.0) < 0.6 && sAt(1.0) > 0.4 && sAt(1.52) == 0, "VINYL STOP: the platter slows over two beats (" + f2(sAt(1.0)) + " half way) and stops");
+        check(rmsDb(o, size_t(1.6 * SR), size_t(1.95 * SR)) < -90, "VINYL STOP: stopped, silent");
+        check(sAt(2.3) < 1 && sAt(2.3) > 0.5 && sAt(2.45) == 1 && std::fabs(rmsDb(o, size_t(2.8 * SR), size_t(3.4 * SR)) - rmsDb(in, size_t(2.8 * SR), size_t(3.4 * SR))) < 1,
+              "VINYL: on again, up to speed in 0.4 s, the track as it was");
+    }
     // ================================================================ the sends' programs as inserts
     {
         Stereo imp { std::vector<float>(size_t(2 * SR)), {} };
@@ -467,7 +525,7 @@ int main() {
             { INS_WAH, { 0, 50, 0, 50 }, 100 }, { INS_TREMOLO, { 0, 50, 60, 0 }, 100 }, { INS_TREMOLO, { 1, 50, 60, 0 }, 100 }, { INS_TREMOLO, { 2, 50, 60, 0 }, 100 },
             { INS_EXCITER, { 40, 50, 50, 30 }, 100 }, { INS_FORMANT, { 50, 50, 50, 0 }, 100 }, { INS_DEESSER, { 40, 50, 50, 0 }, 100 }, { INS_RINGMOD, { 0, 40, 0, 0 }, 100 },
             { INS_DIMENSION, { 1, 100, 60 }, 100 }, { INS_TAPE, { 40, 30, 10, 0 }, 100 }, { INS_RESONATOR, { 1, 0, 70, 30 }, 50 }, { INS_LOFI, { 0, 30, 10, 50 }, 100 },
-            { INS_LOFI, { 2, 60, 10, 50 }, 100 }, { INS_HALL, { 60, 20, 50, 80 }, 30 }, { INS_PLATE, { 50, 40, 20, 80 }, 30 }, { INS_ECHO, { 5, 40, 60, 0 }, 30 },
+            { INS_LOFI, { 2, 60, 10, 50 }, 100 }, { INS_VINYL, { 0, 30, 30, 0 }, 100 }, { INS_VINYL, { 2, 60, 0, 0 }, 100 }, { INS_HALL, { 60, 20, 50, 80 }, 30 }, { INS_PLATE, { 50, 40, 20, 80 }, 30 }, { INS_ECHO, { 5, 40, 60, 0 }, 30 },
             { INS_ENSEMBLE, { 30, 50, 80, 60 }, 50 }, { INS_FLANGER, { 30, 50, 40, 50 }, 100 }, { INS_PHASER, { 30, 50, 40, 50 }, 100 }, { INS_VOCODER, { 30, 30, 30, 50 }, 100 },
         };
         for (const P& c : cases) {
