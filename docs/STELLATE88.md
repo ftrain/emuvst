@@ -2995,3 +2995,7 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
   set fits by its mangles' types, not its label). **SAVE MANGLE SET…** (`mangle.saveSet`) keeps the chain as a user
   preset (as KEEP keeps a sound); `preset.load` with `op` loads a set onto a MANGLE operator's chain. LO-RES: SETS.
 - **NOTES tools**: SUB has its word; the chord pick lost its DRAW caption so the row fits a MONO track.
+
+![MIX: each strip in the engine's order, the master strip at the right end](pages2/mix.png) ![PERFORM: four tracks, the controls at each row's foot](pages2/perform-4.png)
+![FILES: the disk box, EMPTY SONG first](pages2/files-disk.png) ![an exported floppy: BOSSA BAND, WORLD's green, 132 BPM's amber](pages2/floppy-bossa.png)
+![FILES: INIT](pages2/files-init.png) ![NOTES: the mangle sets](pages2/notes-mangles.png)
