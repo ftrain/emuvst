@@ -790,6 +790,7 @@ K.key = e => {
     dialogEdit(d);
   }
   const ed = K.edit; if (!ed) return false;
+  if (ed.o && ed.o.onKey && ed.o.onKey(e, ed)) return true; // (a field that takes some keys first: the words typed above the notes)
   return K.editKey(ed, e);
 };
 

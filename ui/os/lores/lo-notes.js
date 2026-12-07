@@ -124,8 +124,14 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   LO.btn('lo.n.r', f.take(28), y1, 28, 26, { cmd: 'lo.scroll', args: { axis: 'x', d: 1 }, label: '' });
   LO.btn('lo.n.zo', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: -1 }, label: '-', font: 'title' });
   LO.btn('lo.n.zi', f.take(28), y1, 28, 26, { cmd: 'lo.zoom', args: { d: 1 }, label: '+', font: 'title' });
+  if (wordT) { // WORDS: LYRIC for the whole line, and the word picked (its sounds, how early, SAY IT AS ...)
+    LO.btn('lo.n.lyric', f.take(56), y1, 56, 26, { cmd: 'words.open', label: 'LYRIC', icon: null });
+    const pk = pat.notes[U.words.pick], lab = pk ? (V.W.label(C.ctx(), U.words.pick) || '-').toUpperCase() : 'A WORD';
+    LO.btn('lo.n.word', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'word' }, label: lab, icon: 'caret', col: 'select', leads: ['words.pron', 'words.unpron', 'note.lead', 'track.lang', 'track.wordsFrom', 'voice.say', 'words.pick'], tip: 'The word picked: its sounds, how early, how it is said' });
+  } else {
   LO.btn('lo.n.len', f.take(50), y1, 50, 26, { cmd: 'lo.len', label: 'LEN ' + LENS[U.lo.len | 0] });
   LO.btn('lo.n.sel', f.x, y1, x + w - f.x, 26, { cmd: 'lo.sheet', args: { kind: 'rollTool' }, label: wordT ? 'WORDS' : ['DRAW', 'SELECT', 'SUB'][U.roll.tool | 0] || 'DRAW', icon: 'caret', leads: ['sel.toggle', 'sel.set', 'sel.move', 'sub.add', 'sub.pick'], col: 'select', tip: 'Tool: DRAW, SELECT or SUB' });
+  }
   // the grid: the keys down the left (drag them up and down), then the cells
   const [cw, rh] = ZOOM[clamp(U.lo.zoom | 0, 0, ZOOM.length - 1)], gy = y1 + 28, gh = r.y + r.h - gy - 1, kx = x, kw = 28, gx = x + kw + 1, gw = w - kw - 1;
   const rows = rowsOf(pat), vr = Math.max(1, Math.floor(gh / rh)), vs = Math.max(1, Math.floor(gw / cw)), maxR = Math.max(0, rows.length - vr);
@@ -172,14 +178,14 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['note.word'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['words.edit'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
     tip: wordT ? 'Tap a note to type its syllable' : subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
     up: (mx, my, d) => {
       if (!d || !d.cell) return;
       const a = d.cell, b = cell(mx, my), n = rows[a.i];
-      if (wordT) { if (d.on >= 0 && !d.moved) C.exec('note.word', { i: d.on }); return; } // WORDS: a tap types its syllable
+      if (wordT) { if (d.on >= 0 && !d.moved) C.exec('words.edit', { i: d.on }); return; } // WORDS: a tap types its word there (space and a hyphen go on)
       if (subT) { // SUB: a drag boxes steps and rows into a new SUB; a tap inside one chooses it
         const sA = Math.min(a.s, b.s), sB = Math.max(a.s, b.s), nA = Math.min(rows[a.i], rows[b.i]), nB = Math.max(rows[a.i], rows[b.i]), k = (pat.subs || []).findIndex(u => a.s >= u.s && a.s < u.s + u.len && n >= u.lo && n <= u.hi);
         if (!d.moved) { if (k >= 0) C.exec('sub.pick', { k }); return; }
@@ -272,43 +278,26 @@ function subs(r) {
 const selN = () => U.roll.sel.map(i => V.pattern().notes[i]).filter(Boolean);
 const selAvg = k => { const ns = selN(); return ns.length ? Math.round(ns.reduce((a, n) => a + (n[k] == null ? ({ v: 100, p: 100, c: 0, r: 1, g: 0, a: 0 })[k] : n[k]), 0) / ns.length) : 0; };
 const fieldBind = (k, label, min, max) => ({ cmd: 'sel.field', get: () => selAvg(k), set: v => C.exec('sel.field', { k, value: v }), min, max, step: 1, def: ({ v: 100, p: 100, c: 0, r: 1 })[k], tip: C.tipOf('sel.field', { k }), label });
-// ======================================================================= LYRIC: the words on the notes, a note at a time (spec 21.x):
-// LYRIC for the whole line, the language, another track's words, SAY IT; a row a note (a tap picks it: its word's
-// sounds, where they came from, RETYPE, how early its consonants come, the dictionary's other ways to say it)
-function lyric(r) {
-  LO.viewBtn('lo.n.view', r.x + 2, r.y + 1, 72, 'notes');
-  const W = V.W, b = { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, tr = V.tr(), pat = V.pattern(), info = W.notes(U.track, tr.cur), groups = W.onsets(pat);
-  const now = (M.speechNow && M.speechNow.t === U.track && M.speechNow.word || '').toLowerCase();
-  const from = tr.wordsFrom >= 0 && M.song.tracks[tr.wordsFrom] ? M.song.tracks[tr.wordsFrom].name : null;
-  const rows = [
-    { row: [{ btn: { cmd: 'words.open', label: 'LYRIC', icon: 'pVoice' }, w: '2fr' }, { btn: { cmd: 'voice.say', label: 'SAY IT', icon: 'speaker' } }] },
-    { row: [{ pick: 'track.lang', label: 'LANGUAGE' }, { pick: 'track.wordsFrom', label: 'WORDS OF' }], h: 34 },
-    { head: from ? tr.name + ' SINGS THE WORDS OF ' + from : tr.name + ' SINGS A SYLLABLE A NOTE' },
-  ];
-  if (!groups.length) rows.push({ text: 'NO NOTES YET. DRAW SOME ON NOTES', col: 'g5' });
-  const i0 = U.words.pick, picked = pat.notes[i0] ? i0 : -1;
-  groups.forEach(g => {
-    const i = g[0], n = pat.notes[i], x = info[i] || {}, kind = x.kind != null ? x.kind : W.kindOf(n), w = kind === 1 ? '-' : kind === 2 ? '_' : (x.w || W.text(n));
-    const lab = (now && now === w.toLowerCase() ? '> ' : '') + M.noteName(n.n) + ' ' + (n.s + 1) + '  ' + (w || '-').toUpperCase() + (x.unknown ? '?' : '');
-    // a row a note: a tap picks it (its word, its sounds, RETYPE ... open under it)
-    rows.push({ btn: { cmd: 'words.pick', args: { i }, label: lab + (x.ph ? '  ' + x.ph : ''), tip: 'Tap for its sounds and to retype it', on: g.includes(picked), col: x.unknown ? 'amber' : 'select' } });
-    if (g.includes(picked)) {
-      const word = x.word;
-      rows.push({ btn: { cmd: 'note.word', args: { i }, label: 'RETYPE ' + (w || '-').toUpperCase(), icon: 'rename', tip: 'Type what this note sings' } });
-      rows.push({ text: (word ? word.toUpperCase() + '  ' : '') + (x.ph || ''), col: 'ink' });
-      rows.push({ text: W.SRC[x.src] || '', col: x.unknown ? 'recDk' : 'g5' });
-      const lead = x.lead >= 0 ? x.lead : Math.round(x.onset || 0);
-      rows.push({ row: [{ btn: { cmd: 'note.lead', args: { i, value: lead + 20 }, label: 'EARLIER', tip: 'Its consonants start earlier' } }, { btn: { cmd: 'note.lead', args: { i, value: Math.max(0, lead - 20) }, label: 'LATER', tip: 'Its consonants start later' } },
-        { btn: { cmd: 'note.lead', args: { i, value: -1 }, label: 'AS THEY COME', tip: 'Its consonants as long as they are' } }] });
-      if (word) {
-        rows.push({ row: [{ btn: { cmd: 'words.pron', args: { word }, label: 'SAY IT AS', icon: 'rename' } }, { btn: { cmd: 'words.unpron', args: { word }, label: 'AS IT WAS', disabled: !(M.song.pron && M.song.pron[word] != null) } }] });
-        (W.pron(word, W.lang(tr)).alts || []).filter(a => a !== x.wph).slice(0, 3).forEach(a => rows.push({ btn: { cmd: 'words.pron', args: { word, value: a }, label: a, tip: 'Sing it this way, as the dictionary also has it' } }));
-      }
+// the word picked (WORDS): its sounds and where they came from, how early its consonants come, how it is said, the
+// language, the words of another track, SAY IT
+LO.SHEETS.word = () => {
+  const c = C.ctx(), W = V.W, i = U.words.pick, n = c.pat.notes[i], x = n ? (W.notes(c.t, c.p)[i] || {}) : {}, word = x.word || '', items = [];
+  if (n) {
+    const lead = n.cl != null ? n.cl : Math.round(Math.min(x.stress === 1 ? 200 : 150, x.onset || 0));
+    items.push({ label: 'TYPE IT', icon: 'rename', cmd: 'words.edit', args: { i } }, { label: 'EARLIER', hint: lead + 'MS', cmd: 'note.lead', args: { i, value: lead + 20 } },
+      { label: 'LATER', cmd: 'note.lead', args: { i, value: Math.max(0, lead - 20) } }, { label: 'AS THEY COME', cmd: 'note.lead', args: { i, value: -1 } });
+    if (word) {
+      items.push({ label: 'SAY IT AS', hint: x.ph || '', cmd: 'words.pron', args: { word } }, { label: 'AS THE DICTIONARY HAS IT', cmd: 'words.unpron', args: { word } });
+      (W.pron(word, W.lang(c.tr)).alts || []).filter(a => a !== x.wph).slice(0, 4).forEach(a => items.push({ label: a, cmd: 'words.pron', args: { word, value: a } }));
     }
-  });
-  LO.form('lo.n.ly', b, rows);
-}
-
+  }
+  W.LANGS.forEach((l, k) => items.push({ label: W.LANG_NAMES[k], hint: 'LANGUAGE', cmd: 'track.lang', args: { value: l }, on: W.lang(c.tr) === l }));
+  items.push({ label: 'ITS OWN WORDS', hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: -1 }, on: !(c.tr.wordsFrom >= 0) });
+  M.song.tracks.forEach((t, k) => { if (k !== c.t && t.mode !== 3) items.push({ label: t.name, hint: 'SAME WORDS AS', cmd: 'track.wordsFrom', args: { value: k }, on: c.tr.wordsFrom === k }); });
+  items.push({ label: 'SAY IT', icon: 'speaker', cmd: 'voice.say' });
+  if (n) items.push({ label: 'PUT IT AWAY', icon: 'del', cmd: 'words.pick', args: { i: -1 } });
+  return { title: n ? (word || x.w || 'A WORD').toUpperCase() + (x.ph ? '  ' + x.ph : '') : 'TAP A NOTE FOR ITS WORD', items };
+};
 function edit(r) {
   const x = r.x + 2, w = r.w - 4, n = U.roll.sel.length, y1 = r.y + 1;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
@@ -430,13 +419,12 @@ function track(r) {
 LO.add({ key: 'notes', name: 'NOTES', icon: 'pPattern', tab: 'notes', hi: 'notes', covers: ['lo.sheet', 'pattern.new', 'pattern.dup', 'pattern.clear', 'pattern.delete', 'pattern.queue', 'cell.newNotes', 'preset.load'],
   views: [{ key: 'grid', name: 'NOTES', covers: ['lo.zoom', 'lo.scroll', 'lo.len', 'lo.page', 'lo.tool', 'sub.add', 'sub.pick', 'roll.sub', 'note.add', 'note.remove', 'note.edit', 'drum.hit', 'drum.accent', 'drum.accentStep', 'drum.velocity', 'drum.pad', 'pad.mute', 'pad.solo', 'keys.play', 'roll.draw', 'roll.select', 'sel.toggle', 'sel.set', 'sel.move'] },
     { key: 'steps', name: 'STEPS', track: 'mono', covers: ['step.*', 'lo.page', 'lo.tool'] },
-    { key: 'words', name: 'WORDS', track: 'pitched', covers: ['note.word', 'lo.zoom', 'lo.scroll'] },
-    { key: 'lyric', name: 'LYRIC', track: 'pitched', covers: ['words.open', 'words.set', 'voice.say', 'track.lang', 'track.wordsFrom', 'note.word', 'words.pick', 'note.lead', 'words.pron', 'words.unpron'] },
+    { key: 'words', name: 'WORDS', track: 'pitched', covers: ['words.edit', 'note.word', 'words.open', 'words.set', 'voice.say', 'track.lang', 'track.wordsFrom', 'words.pick', 'note.lead', 'words.pron', 'words.unpron', 'lo.zoom', 'lo.scroll'] },
     { key: 'edit', name: 'EDIT', track: 'pitched', covers: ['sel.*', 'roll.draw', 'roll.select', 'notes.transpose', 'words.open'] },
     { key: 'subs', name: 'SUBS', covers: ['sub.*', 'roll.sub', 'lo.tool'] },
     { key: 'lanes', name: 'LANES', covers: ['lane.*'] },
     { key: 'mangles', name: 'MANGLES', covers: ['mangle.*'] },
     { key: 'pattern', name: 'PATTERN', covers: ['pattern.*', 'track.div', 'groove.save', 'notes.transpose', 'track.snap', 'roll.fold', 'roll.chord'] },
     { key: 'track', name: 'TRACK', covers: ['track.rename', 'track.dup', 'track.remove', 'track.move', 'track.select', 'track.add', 'track.addPreset', 'track.follow', 'follow.adopt', 'drum.sound', 'lo.track'] }],
-  draw(r) { const v = LO.viewOf('notes'); if (v === 'steps') steps(r); else if (v === 'subs') subs(r); else if (v === 'edit') edit(r); else if (v === 'words') roll(r, true); else if (v === 'lyric') lyric(r); else if (v === 'lanes') lanes(r); else if (v === 'mangles') mangles(r); else if (v === 'pattern') pattern(r); else if (v === 'track') track(r); else if (V.drum()) drums(r); else roll(r); } });
+  draw(r) { const v = LO.viewOf('notes'); if (v === 'steps') steps(r); else if (v === 'subs') subs(r); else if (v === 'edit') edit(r); else if (v === 'words') roll(r, true); else if (v === 'lanes') lanes(r); else if (v === 'mangles') mangles(r); else if (v === 'pattern') pattern(r); else if (v === 'track') track(r); else if (V.drum()) drums(r); else roll(r); } });
 })();
