@@ -4548,6 +4548,12 @@ scaled by h^-0.9) to pushed (h^+0.54, and an edge raised around 2.8 kHz: the sax
 presets put BREATH on the MOD WHEEL (TABLE Z from a soft breath up), the velocity on Y, a held envelope, a delayed
 vibrato, and the instrument's own sample for 70 ms over the start (the tongue, the bow's bite); TROMBONE glides.
 
+**The GRAND CUBE's own hammer.** CUBE GRAND's attack layer is **GRAND STRIKE**, cut from the same Kawai recordings
+as its cube (`make_cube.py --kawai DIR STRIKES`): the first 110 ms of each of the cube's eight notes at its four
+recorded dynamics, faded out, one gain for the group so the layers keep their dynamics, each tuned to its note's
+measured pitch. Four velocity layers, so the operator's own velocity scaling is light (40). It is appended to the
+sample library's end (the library's entries share data, so the file is kept as it is).
+
 **Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
 partials go far past the 128 that the ROM's 256-point frames hold (C1's 128th harmonic is 4.2 kHz). Its mip levels
 start from 512 harmonics (4096 points, 8x oversampled) down to one; a frame stores only the levels from the one that

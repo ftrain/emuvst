@@ -90,7 +90,8 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    *Started (2026-12-07): the engine reads 1024-point frames (cards' sets worked out when played, not in the ROM
    tally), tools/make_cube.py, and the PIANO card (seven cubes from FluidR3, an attack layer, seven presets); spec
    41, test s88cards. GUITARS too, and the GRAND CUBE from VCSL's Kawai at four recorded dynamics. WINDS, BRASS,
-   STRINGS and VOICES too (18 held cubes, Z as BREATH on the mod wheel; the ROM file is now 17 MB). Left: real
+   STRINGS and VOICES too (18 held cubes, Z as BREATH on the mod wheel; the ROM file is now 17 MB). CUBE GRAND's
+   attack is the Kawai's own strikes (GRAND STRIKE, four velocity layers). Left: real
    dynamics for the other cubes; velocity layers in the library; bring your own.*
 - Done: each with its tests, the spec updated, pushed.
 

@@ -176,11 +176,11 @@ P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', 
 // of the library's recording: the hammer, the tine's tick, the quill, the pick, as LA synthesis did.
 const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF', menv: env(0, o.z, 0, 300),
   ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: 127, unison: o.beat ? 2 : 1, detune: o.beat || 12, env: env(0, o.d, o.s || 0, o.r), vel: 75 }),
-        smp(attack, { level: o.hammer, env: env(0, 60, 0, 40), vel: 85 })],
+        smp(attack, { level: o.hammer, env: env(0, 60, 0, 40), vel: o.hvel != null ? o.hvel : 85 })],
   mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100), route('ENV', 'TPOSZ', -100)] }, o.patch || {}), { card });
 // (make_cube.py's eight notes: lo + 3 .. hi - 3 of each instrument's range)
 const piano = (name, table, attack, lo, hi, o) => cubeVoice('KEYS', 'PIANO', name, table, attack, lo + 3, hi - 3, o);
-piano('CUBE GRAND', 'GRAND CUBE', 'GRAND PIANO', 21, 108, { z: 4000, d: 7000, r: 450, beat: 4, hammer: 45 });
+piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the Kawai's own strikes: four layers, so the velocity scales less)
 piano('CUBE BRIGHT', 'BRIGHT CUBE', 'GRAND PIANO', 21, 108, { z: 3500, d: 6000, r: 400, beat: 5, hammer: 50 });
 piano('CUBE CP-70', 'CP-70 CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, r: 350, beat: 8, hammer: 40 });
 piano('CUBE TINE', 'TINE CUBE', 'TINE EP', 28, 103, { z: 2500, d: 5000, s: 10, r: 450, beat: 3, hammer: 35 });
