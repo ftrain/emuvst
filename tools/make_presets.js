@@ -203,7 +203,7 @@ const heldVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Ob
   glide: o.glide || 0, glideMode: o.glide ? 1 : 0, lfo: [lfo(0, HZ(o.vib || 5.2), { delay: 350 })],
   ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: o.z || 40, unison: o.beat ? 2 : 1, detune: o.beat || 8, env: env(o.a, 400, 92, o.r), vel: 60 }),
         smp(attack, { level: o.tongue, env: env(0, 70, 0, 40), vel: 80 })],
-  mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100), route('WHEEL', 'TPOSZ', 127 - (o.z || 40)),
+  mod: [route('KEY', 'TPOS', Math.min(100, Math.round(2400 / (hi - lo)))), route('VEL', 'TPOSY', 100), route('WHEEL', 'TPOSZ', 127 - (o.z || 40)),
         route('LFO1', 'PITCH', CENTS(o.cents || 12))] }, o.patch || {}), { card });
 const held = (cat, card, name, table, attack, lo, hi, o) => heldVoice(cat, card, name, table, attack, lo + 3, hi - 3, o);
 held('LEAD', 'WINDS', 'CUBE TENOR SAX', 'TENOR SAX CUBE', 'TENOR SAX', 44, 75, { a: 25, r: 120, tongue: 40, cents: 14 });
@@ -679,6 +679,8 @@ const GROOVES = [
 
 // ======================================================================= write
 fs.mkdirSync(OUT, { recursive: true });
+// a route's amount is -100..100 (the screen refuses a preset past it: CUBE TRUMPET's KEY route was 109)
+for (const p of PATCHES) for (const m of p.patch.mod || []) if (Math.abs(m.amt) > 100) throw new Error(p.name + ': a route amount of ' + m.amt);
 const w = (f, d) => { fs.writeFileSync(path.join(OUT, f), JSON.stringify(d, null, 0).replace(/\},\{"name"/g, '},\n{"name"')); console.log(f.padEnd(14), d.length); };
 // ---- MXA-88: each preset's loudness trim (tools/levels.json, from build/s88level presets --write)
 const ML = require('./mix_levels.js'); ML.applyPresetLevels('patches', PATCHES); ML.applyPresetLevels('kits', KITS);

@@ -164,7 +164,7 @@ function draw(r) {
   const c = V.header(r, 'SOUND', 'pSound', G.tc(U.track, 'd'));
   const hx = r.x + 140, hy = r.y + 4;
   K.textField('snd.name', hx, hy, 140, 18, Object.assign(C.bind('sound.name'), { max: 14, elide: true }));
-  K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }) });
+  K.menuButton('snd.preset', hx + 146, hy, 84, 18, { cmd: 'menu.soundPreset', icon: drum ? 'mDRUMS' : 'star', label: drum ? 'KITS' : 'PRESET', menuW: 220, items: () => presetItems(drum ? { for: 'kit' } : { for: 'patch' }, null, { id: 'snd.preset', x: hx + 146, y: hy + 19, w: 220 }) });
   K.button('snd.init', hx + 236, hy, 60, 18, { cmd: 'sound.init' });
   K.button('snd.save', hx + 302, hy, 60, 18, { cmd: 'sound.keep' });
   K.menuButton('snd.progs', hx + 368, hy, 96, 18, { cmd: 'menu.programs', label: (tr.programs || []).length ? 'SOUNDS ' + (tr.programs.length + 1) : 'TRACK SOUNDS', font: 'small', menuW: 230,
@@ -235,11 +235,17 @@ function draw(r) {
   }
 }
 // presets that fit where you are (V.presetPicker): a kit on a drum track, drum sounds for a pad, patches elsewhere
-function presetItems(cx) {
-  const pk = V.presetPicker(cx), items = [];
-  if (pk.for === 'patch') items.push({ cmd: 'sound.init', label: 'INIT' });
+// a ROM card's presets are not in the list itself (it would need an eighth column): one line a card, which opens
+// that card's own list in its place (card: that card's)
+function presetItems(cx, card, at) {
+  const pk = V.presetPicker(cx), items = [], cardOf = it => it.rec && it.rec.card;
+  if (pk.for === 'patch' && !card) items.push({ cmd: 'sound.init', label: 'INIT' });
+  const own = pk.items.filter(it => card ? cardOf(it) === card : !cardOf(it)), cards = card ? [] : [...new Set(pk.items.map(cardOf).filter(Boolean))];
+  if (card) items.push({ sep: true, label: card + ' CARD' });
   let cat = null;
-  for (const it of pk.items) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
+  for (const it of own) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
+  if (cards.length) items.push({ sep: true, label: 'ROM CARDS' });
+  for (const c of cards) items.push({ label: c + ' CARD', hint: String(pk.items.filter(it => cardOf(it) === c).length), act: () => { if (!at) return; const sub = presetItems(cx, c, at).map(x => x && x.cmd ? Object.assign(C.itemOpts(x.cmd, x.args), x) : x); K.openMenu(at.id, at.x, at.y, at.w, sub, -1, i => { const s = sub[i]; if (s && s.cmd) C.exec(s.cmd, s.args); else if (s && s.act) s.act(); }); } });
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
   return items;
 }
