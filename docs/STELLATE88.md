@@ -1986,6 +1986,16 @@ WIDTH and rev C, in SMART MIX's arithmetic (SmartMix.h chainOut, chainReturnPowe
   and the side to 1.3 on two DOUBLER tracks), so the earlier constants stay and the chain's three are fitted alone for
   the share within 2 LU (`s88smartcal DIR --fit-fx`): none moved from the arithmetic's (FUZZ -6 dB, DOUBLER 1.9 dB,
   the side 0.3). The corpus has too few FUZZ and DOUBLER tracks to fit them closer.
+- **Refitted after the merge with stellate88** (2026-12-07, branch s88-smartfx3: section 31's library and noises, the
+  MANGLE layers in the estimate, the JOURNEYs gone from the corpus and the `lanes` set in). A fresh corpus of 282 songs
+  and 1159 tracks (212 band, 12 demo, 32 morelike, 11 lanes, 15 fx); `s88smartcal DIR --write`. Before the refit (the
+  constants as merged) 94.0% of the tracks within 2 LU (rms 1.14; 93.9% held out), the masters 97.2%; after it 94.6%
+  (rms 1.11; 94.3% held out), the masters 98.6% (rms 0.80); the `fx` set's tracks 92% (97% against the song's others).
+  The chain's three stayed where the arithmetic put them (FUZZ -6 dB, DOUBLER 1.9 dB, the side 0.3). What moved: the
+  crest terms (crestK 0.95 to -0.05, crestP to 0), TRIANGLE (-8.2 to -4.6 dB) and PULSE&TRI&SAW (-9.5 to -33.5 dB: the
+  AND-ed waves are quiet, but the corpus has very few of them; the fit is free to send a rare wave a long way), PLUCK
+  (-24.55 to -22.7), the ctx terms. Section 31's library and noises (13..38) are not in the corpus's BAND builds, so
+  they keep the values they were given (near their nearest classic wave) and stay unfitted.
 - **Tests** (s88smartmix 8): the echo's 1/(1 - fb^2), its feed into the hall, space counting the reverb's output and not
   the echo's, rev C's ENSEMBLE, WIDTH on a part with a side and none on a mono part, the DOUBLER's gain, a FUZZ as loud
   with its input 12 dB down. s88smarteq: SMART MIX never adds a FUZZ or a DOUBLER; a second run changes nothing.
