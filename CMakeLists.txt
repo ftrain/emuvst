@@ -287,7 +287,11 @@ add_test(NAME s88driver COMMAND s88driver WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # and the engine singing the syllables on the notes (a SUB's variants, a choir part by time, an ARP)
 add_executable(s88words tests/s88words.cpp)
 target_link_libraries(s88words PRIVATE s88_engine)
+target_compile_definitions(s88words PRIVATE S88_CMUDICT_SOURCE="${CMAKE_SOURCE_DIR}/tools/cmudict/cmudict.dict")
 add_test(NAME s88words COMMAND s88words WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# what the letter-to-sound rules say for every dictionary word (tools/make_cmudict.js keeps only what they get wrong)
+add_executable(s88cmurules tools/cmudict_rules.cpp)
+target_link_libraries(s88cmurules PRIVATE s88_engine)
 
 # pad mute and solo on a DRUMS track: live, a scene's mask over loops, a lane, the choke, SMART MIX; songs without them as before
 add_executable(s88padmute tests/s88padmute.cpp)
