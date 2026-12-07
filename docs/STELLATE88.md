@@ -2897,7 +2897,7 @@ seen for those genres (the overlay's), a calibration for s88-genreeval's tables,
 follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART
 MIX's genre profiles (16.1) now match the style tag after the name, where they matched the family.
 
-## 26. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
+## 29. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
 
 Paul: *"If I drag a floppy PNG onto Stellate then it should load that song."* *"The floppy should say
 https://stellate.app"*
