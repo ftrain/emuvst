@@ -241,7 +241,9 @@ W.rollWords = (c, g) => {
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
       if (xe > from) G.fill(from, ly2 + LH - 3, xe - from, 1, 'white');
-      K.region(x, ly, Math.max(8, xe - x), LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) });
+      // (its region: inside the grid, and short of the next word's consonant edge)
+      const rx = Math.max(x, g.x0), re = Math.min(xe, g.x1, nxt ? xOf(q.notes[nxt.i]) - 6 : xe);
+      if (re - rx >= 4) K.region(rx, ly, re - rx, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) });
       return;
     }
     const s = G.fit(L.txt, L.top ? room : Math.max(12, Math.min(room, 60)), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;
