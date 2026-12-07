@@ -1069,6 +1069,7 @@ function dress(song, t, m, g, gx, o) {
   if (m === 2 && gx.amp && !DRIVEN(gx.amp)) tr.mangles.push({ type: 'STRUM', on: 1, p: { time: gx.amp === 'NYLON' ? 14 : 9, dir: 2 } });   // (dir: an index, 2 ALTERNATE)
   produceTrack(song, t, m, g, gx);
   profileTrack(song, t, m, g, gx);
+  dynTrack(song, t, m, g, gx);
 }
 // ======================================================================= the producer (docs/STELLATE88.md 16)
 // What Stellate decides around the notes, per genre and member (the lilguys firmware's genre rows and the web desk's
@@ -1091,6 +1092,24 @@ const eqDb = db => clamp(Math.round((64 + (db >= 0 ? db / 15 * 63 : db / 15 * 64
 const eqLowF = hz => clamp(Math.round((hz <= 100 ? 64 * Math.log(hz / 20) / Math.log(5) : 64 + 63 * Math.log(hz / 100) / Math.log(5)) * 10) / 10, 0, 127);
 const eqMidF = hz => clamp(Math.round((hz <= 1000 ? 55 * Math.log(hz / 200) / Math.log(5) : 55 + 72 * Math.log(hz / 1000) / Math.log(8)) * 10) / 10, 0, 127);
 const EQ_FLAT = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 });
+const eqHighF = hz => clamp(Math.round((hz <= 8000 ? 90 * Math.log(hz / 1500) / Math.log(8000 / 1500) : 90 + 37 * Math.log(hz / 8000) / Math.log(2)) * 10) / 10, 0, 127);
+const eqQ = q => clamp(Math.round((q <= 1 ? 51 * Math.log(q / 0.3) / Math.log(1 / 0.3) : 51 + 76 * Math.log(q) / Math.log(6)) * 10) / 10, 0, 127);
+// a strip's EQ from the genre's lean (B.MIX_PROFILES' eq) for a role: the owners' weight (a low shelf), the others'
+// low end cleared under 150 Hz, the lead's and the voice's presence (a bell), air or darkness (the high shelf). Small:
+// SMART MIX (src/stellate88/SmartEq.h) works from the notes and the sound, and leaves what is already right
+function eqIntentFor(P, role, cur, o) {
+  const q = (P && P.eq) || {}, e = Object.assign(EQ_FLAT(), cur || {}), at = (k, d) => { const v = q[k]; return v == null ? d : typeof v === 'number' ? v : v[role] != null ? v[role] : d; };
+  const low = at('low', 0), clear = at('clear', role === 'pad' ? 4 : role === 'keys' ? 3 : 0);
+  if ((role === 'drums' || role === 'bass') && Math.abs(low) >= 0.5) { e.low = eqDb(low); e.lowF = eqLowF(at('lowHz', 80)); }
+  if ((role === 'keys' || role === 'pad') && clear >= 0.5) { e.low = eqDb(-clear); e.lowF = eqLowF(150); }
+  const pres = at('presence', 0);
+  if ((role === 'lead' || role === 'voice') && pres >= 0.5) { e.mid = eqDb(pres); e.midF = eqMidF(role === 'voice' ? 3000 : 2500); e.midQ = 51; }
+  if (o && o.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); e.midQ = 51; }
+  let air = at('air', 0);
+  if (o && o.dark && !(P && P.eq && P.eq.air)) air = Math.min(air, -2); // (a dark genre without a lean of its own: its keys and lead darker)
+  if (Math.abs(air) >= 0.5) { e.high = eqDb(air); e.highF = eqHighF(at('airHz', role === 'voice' || role === 'drums' ? 10000 : 8000)); }
+  return e;
+}
 // what a patch can hear of a destination (model.js M.DESTS need: here the ones the producer routes to)
 B.canHear = (patch, dst) => {
   if (!patch) return false;
@@ -1144,17 +1163,9 @@ function produceTrack(song, t, m, g, gx) {
     if (amp.cho) tr.sends[2] = clamp(Math.max(tr.sends[2], amp.cho), 0, 70);
     if (amp.rev) tr.sends[0] = clamp(gx.amp === 'WASH' ? amp.rev : Math.max(tr.sends[0], amp.rev), 0, 85);
   }
-  // ---- the EQ (the web desk's channel strips)
-  if (!gx.chant) {
-    const e = Object.assign(EQ_FLAT(), tr.eq || {});
-    if (m === 1) { e.low = eqDb(1.5); e.lowF = eqLowF(100); e.high = eqDb(-1.5); }
-    if (m === 1 && k.dance) { e.low = eqDb(-3); e.lowF = eqLowF(70); } // a dance bass leaves the sub under 70 Hz to the kick (what ROOM did, cut in round 12)
-    if (m === 2) { e.low = eqDb(pad ? -5 : -3); e.lowF = eqLowF(120); }
-    if (lead) { e.low = eqDb(-2); e.lowF = eqLowF(120); e.mid = eqDb(vop ? 2.5 : 3); e.midF = eqMidF(vop ? 2600 : 3000); }
-    if (amp && amp.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); }
-    if (k.dark && (m === 2 || lead)) { e.high = eqDb(-2); e.highF = 90; }
-    if (m > 0) tr.eq = e;
-  }
+  // ---- the EQ: the genre's lean (B.eqProfile: weight for the owners of the low end, presence and air by role, the
+  // others' low end cleared), a driven guitar scooped. SMART MIX then works from each track's notes and sound (17.3)
+  tr.eq = eqIntentFor(B.eqProfile(g), roleOf(tr, m), tr.eq, { scoop: !!(amp && amp.scoop), dark: k.dark && (m === 2 || lead), chant: gx.chant });
   if (!P || m === 0) return;
   // ---- envelopes: a drifting genre's keys come in slowly and ring; a choir lets go slowly
   if (m === 2 && k.amb) (P.ops || []).forEach(o => { if (o.env && o.type !== 'OFF') { o.env.a = Math.max(o.env.a || 0, 300); o.env.r = Math.min(60000, Math.max(o.env.r || 0, 1500)); } });
@@ -1230,44 +1241,95 @@ B.MIX_PROFILES = [
     drums: { space: 'HALL', size: 92, preDelay: 18, send: 48, parallel: 55, punch: 45, tape: 10, width: 1.6, toms: 3, cymbals: 2 },
     space: { reverb: { type: 'HALL', p: [90, 30, 40, 95], ret: 80 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 60, 55, 60], ret: 55 },
       wet: { bass: 4, keys: 38, pad: 45, lead: 34, voice: 30 } },
-    master: { glue: 60, tape: 30 } },
+    master: { glue: 60, tape: 30 },
+    eq: { lowOwner: 'kick', low: { drums: 2.5, bass: 1 }, lowHz: { drums: 70, bass: 90 }, air: { drums: 2, keys: 0, pad: -1, lead: 1, voice: 1.5 }, presence: { lead: 1, voice: 1.5 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 }, ring: { drums: 6 } } },
   { id: 'SHOEGAZE', match: /SHOEGAZE|DREAM POP|AMBIENT POP|NOISE POP/, src: 'ours + Stellate (the WASH amp: fuzz into a long reverb, 110)',
     note: 'the guitars a wall, the voice buried in it, the drums steady and roomy under the wash',
     roleDb: { drums: 1, bass: 0, keys: 3, pad: 2, lead: 0, voice: -1 }, // (the wash buries the voice by itself: -1 here measured about -5)
     drums: { space: 'ROOM', size: 80, preDelay: 10, send: 30, parallel: 40, punch: 20, tape: 15, width: 1.3, toms: 1, cymbals: -1 },
     space: { reverb: { type: 'SHIMMER', p: [85, 40, 45, 95], ret: 75 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 55, 45, 70], ret: 50 },
       wet: { bass: 0, keys: 55, pad: 55, lead: 45, voice: 55 } },
-    master: { glue: 55, tape: 40 } },
+    master: { glue: 55, tape: 40 },
+    eq: { lowOwner: 'kick', low: { drums: 1 }, lowHz: { drums: 80 }, air: { drums: 1, keys: 1, pad: 0, lead: 0.5, voice: -1 }, presence: { voice: 0 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1 } } },
   { id: '80S POP', match: /SYNTHPOP|NEW WAVE|POWER BALLAD|HI-NRG|MINNEAPOLIS|ELECTROPOP|SYNTHDUO|TEEN POP|FM POP|ITALO|SYNTHWAVE|ARENA/, src: 'ours',
     note: 'the gated reverb snare (a big room cut off short), punchy compressed drums, the voice and the hook in front, bright and wide',
     roleDb: { drums: 2, bass: 0, keys: 0, pad: -1, lead: 1, voice: 1.5 },
     drums: { space: 'GATED', size: 70, preDelay: 0, send: 45, parallel: 50, punch: 50, tape: 0, width: 1.4, toms: 2, cymbals: 0 },
     space: { reverb: { type: 'PLATE', p: [60, 35, 30, 85], ret: 70 }, delay: { type: 'PING-PONG', div: 3, p: [50, 40, 60, 80], ret: 55 },
       wet: { bass: 0, keys: 25, pad: 30, lead: 28, voice: 24 } },
-    master: { glue: 55, tape: 15 } },
+    master: { glue: 55, tape: 15 },
+    eq: { lowOwner: 'kick', low: { drums: 1.5, bass: -3 }, lowHz: { drums: 70, bass: 70 }, air: { drums: 2, keys: 1, pad: 0, lead: 2, voice: 2.5 }, presence: { lead: 2, voice: 2.5 } },
+    dyn: { comp: { bass: 1, voice: 1, lead: 1 }, add: { bass: 1, voice: 1, lead: 1, keys: 1 } } },
   { id: 'HIP-HOP', match: /BOOM BAP|TRAP|HIP-HOP|HIP HOP|JAZZ RAP|CRUNK|INSTR HIP|DRILL|GRIME|LO-FI|LOFI/, src: 'Stellate (boom bap: tape warm/worn, glue squash, no space) + ours',
     note: 'the kick and the bass rule; the drums dry, crushed and up front; the sample under the voice; little space',
     roleDb: { drums: 3, bass: 3, keys: -3, pad: -4, lead: 0, voice: 1 },
     drums: { space: 'ROOM', size: 30, preDelay: 0, send: 8, parallel: 60, punch: 40, tape: 45, width: 1.0, toms: 0, cymbals: -2 },
     space: { reverb: { type: 'ROOM', p: [40, 55, 40, 60], ret: 45 }, delay: { type: 'ECHO', div: 3, p: [50, 30, 35, 40], ret: 35 },
       wet: { bass: 0, keys: 12, pad: 15, lead: 12, voice: 8 } },
-    master: { glue: 70, tape: 50 } },
+    master: { glue: 70, tape: 50 },
+    eq: { lowOwner: 'bass', low: { drums: 2, bass: 2 }, lowHz: { drums: 80, bass: 55 }, air: { drums: 0, keys: -2, pad: -2, lead: 0, voice: 2 }, presence: { voice: 2 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
   { id: 'AMBIENT', match: /AMBIENT|DRONE|NEW AGE|NEOCLASSICAL|DRAMASCORE|NORDIC SCORE|TAPEMUSIC|MINIMAL/, src: 'Stellate (drift: hall/cavern, wide; the reverb budget keeps a beatless wash) + ours',
     note: 'pads and drones forward, the drums small and far away, everything wet and wide, a gentle master',
     roleDb: { drums: -6, bass: -1, keys: 1, pad: 0, lead: 0, voice: -1 }, // (pads forward already: their sustain and the wash; 0 here measured +7 against the role)
     drums: { space: 'HALL', size: 95, preDelay: 40, send: 55, parallel: 0, punch: 0, tape: 0, width: 1.5, toms: -2, cymbals: -3 },
     space: { reverb: { type: 'HALL', p: [95, 40, 50, 100], ret: 85 }, delay: { type: 'TAPE ECHO', div: 6, p: [50, 65, 40, 75], ret: 50 },
       wet: { bass: 15, keys: 55, pad: 60, lead: 50, voice: 50 } },
-    master: { glue: 25, tape: 15 } },
+    master: { glue: 25, tape: 15 },
+    eq: { air: { drums: -2, keys: 0, pad: 0, lead: 0, voice: 1 }, clear: { keys: 2, pad: 2 }, scale: 0.7 },
+    dyn: { comp: { voice: 1 }, add: {}, squeeze: { voice: 0.6 } } },
   { id: 'JAZZ', match: /JAZZ|BEBOP|SWING|BOSSA|COOL|HARD BOP/, src: 'Stellate (jazz: glue soft, space room, tape warm) + ours',
     note: 'natural: the band as it stands in a room, little processing, the bass clear, the drums not compressed',
     roleDb: { drums: 0, bass: 1, keys: 0, pad: 0, lead: 0, voice: 0 },
     drums: { space: 'ROOM', size: 55, preDelay: 8, send: 18, parallel: 0, punch: 0, tape: 10, width: 1.1, toms: 0, cymbals: 1 },
     space: { reverb: { type: 'ROOM', p: [55, 50, 45, 70], ret: 55 }, delay: null, wet: { bass: 4, keys: 20, pad: 22, lead: 22, voice: 20 } },
-    master: { glue: 25, tape: 25 } },
+    master: { glue: 25, tape: 25 },
+    eq: { lowOwner: 'bass', air: { drums: 0.5, keys: 0, pad: 0, lead: 0.5, voice: 1 }, presence: { lead: 0, voice: 1 }, clear: { keys: 1.5, pad: 2 }, scale: 0.5 },
+    dyn: { comp: { voice: 1 }, add: { voice: 1 }, squeeze: { bass: 0.6, voice: 0.7 } } },
+  // the genres with a lean of their own in EQ and dynamics only (eqOnly: B.mixProfile passes them by; B.eqProfile finds them)
+  { id: 'CHANT', eqOnly: true, match: /GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG/, src: 'ours',
+    note: 'the voices with air over a drone, compressed gently, nothing else touched',
+    eq: { air: { voice: 3, pad: 1.5 }, airHz: { voice: 10000 }, presence: { voice: 1 }, clear: { pad: 0, keys: 0 }, scale: 0.8 },
+    dyn: { drums: { parallel: 0, punch: 0 }, comp: { voice: 1 }, add: { voice: 1 }, squeeze: { voice: 0.6 } } },
+  { id: 'DUB', eqOnly: true, match: /DUB|REGGAE|ROCKSTEADY|LOVERS|SKA/, src: 'ours',
+    note: 'the bass deep and owning the bottom, the highs dark, the drums dry and unsquashed',
+    eq: { lowOwner: 'bass', low: { bass: 3 }, lowHz: { bass: 80 }, air: { drums: -1, bass: -2, keys: -2.5, pad: -3, lead: -2, voice: 0 }, presence: { voice: 1 }, clear: { keys: 4, pad: 5 } },
+    dyn: { drums: { parallel: 0, punch: 20 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'HOUSE', eqOnly: true, match: /HOUSE|TECHNO|TRANCE|RAVE|EURODANCE|GARAGE|ELECTRO|DISCO|HI-NRG|IDM|BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE/, src: 'ours',
+    note: 'the kick owns the bottom and punches (the bass -3 dB under 70 Hz: what ROOM did), the hats bright, the pads out of the way',
+    eq: { lowOwner: 'kick', low: { drums: 2, bass: -3 }, lowHz: { drums: 60, bass: 70 }, air: { drums: 3, keys: 0.5, pad: -1, lead: 1.5, voice: 2 }, presence: { lead: 1.5, voice: 2 }, clear: { keys: 4, pad: 5 } },
+    dyn: { drums: { parallel: 40, punch: 45 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 } } },
+  { id: 'ROCK', eqOnly: true, match: /ROCK|PUNK|METAL|GRUNGE|KRAUT|SURF|ROCKABILLY/, src: 'ours',
+    note: 'the kick and the snare up front, the guitars bright, the voice over them',
+    eq: { lowOwner: 'kick', low: { drums: 1.5 }, lowHz: { drums: 75 }, air: { drums: 1.5, keys: 0, pad: -1, lead: 1, voice: 2 }, presence: { lead: 2, voice: 2 } },
+    dyn: { drums: { parallel: 40, punch: 30 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'SOUL', eqOnly: true, match: /SOUL|GOSPEL|MOTOWN|R&B|FUNK|NEW JACK|DOO-WOP/, src: 'ours',
+    note: 'the bass round and the voice forward, the drums tight',
+    eq: { lowOwner: 'bass', air: { drums: 1, voice: 2, lead: 1 }, presence: { voice: 2 } },
+    dyn: { drums: { parallel: 30, punch: 25 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'DEFAULT', eqOnly: true, match: /./, src: 'ours', note: 'the defaults: SMART MIX\'s own leans',
+    eq: {}, dyn: { drums: { parallel: 0, punch: 0 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 } } },
 ];
 B.MIX_PROFILES.forEach(p => { p.roleTargetsDb = p.roleDb; }); // (SMART MIX reads roleTargetsDb)
-B.mixProfile = g => { const n = typeof g === 'string' ? g : g.name + ' ' + (g.family || ''); return B.MIX_PROFILES.find(p => p.match.test(n)) || null; };
+B.mixProfile = g => { const n = typeof g === 'string' ? g : g.name + ' ' + (g.family || ''); return B.MIX_PROFILES.find(p => !p.eqOnly && p.match.test(n)) || null; };
+// the genre's EQ and dynamics lean: its mix profile's, or the first eq-only profile that fits (DEFAULT at the end)
+B.eqProfile = g => { const n = typeof g === 'string' ? g : g.name + ' ' + (g.family || ''); return B.MIX_PROFILES.find(p => p.eq && p.match.test(n)) || null; };
+// what SMART MIX takes for a genre (src/stellate88/SmartMix.h opts.profile): the places (roleDb), the EQ lean and the
+// dynamics (SmartEq.h: punch and ring by role for TRANSIENT, add and squeeze for the COMPRESSOR)
+B.smartProfile = g => {
+  const P = B.mixProfile(g), E = B.eqProfile(g);
+  if (!P && !E) return undefined;
+  const out = {};
+  if (P && P.roleDb) out.roleDb = P.roleDb;
+  if (E && E.eq) out.eq = E.eq;
+  if (E && E.dyn) {
+    const D = (P && P.drums) || E.dyn.drums || {};
+    out.dyn = Object.assign({}, E.dyn.add ? { add: E.dyn.add } : {}, E.dyn.squeeze ? { squeeze: E.dyn.squeeze } : {}, E.dyn.ring ? { ring: E.dyn.ring } : {}, { punch: { drums: D.punch || 0 } });
+  }
+  return out;
+};
 // what a scene is called (ui/os/doc/names.js: loaded after this file on the screen, beside it in node)
 const names88 = () => (typeof window !== 'undefined' && window.S88Names) || require('./os/doc/names.js');
 // the engine's inserts (model.js M.INSERT_TYPES): COMPRESSOR and TRANSIENT when the mix engineer's land
@@ -1309,6 +1371,27 @@ function profileTrack(song, t, m, g, gx) {
   }
 }
 B.profileTrack = profileTrack;
+// the dynamics by role and genre (B.eqProfile's dyn): the drums' parallel COMPRESSOR and TRANSIENT where the genre wants
+// weight and attack (a full mix profile's own drums: profileTrack's); a COMPRESSOR on the bass, the voice, the lead
+// where the genre says. Pads and keys nothing. Two inserts at most on a member (a kit with its colour's: as it was).
+// SMART MIX sets their thresholds and times from each track's notes (src/stellate88/SmartEq.h)
+const COMP_P = { bass: [55, 46, 45, 45], voice: [58, 30, 40, 50], lead: [58, 37, 45, 45], keys: [60, 23, 50, 50] };
+function dynTrack(song, t, m, g, gx) {
+  const E = B.eqProfile(g), P = B.mixProfile(g), tr = song.tracks[t], D = (E && E.dyn) || {};
+  if (!B.hasInsert('COMPRESSOR')) return;
+  if (!tr.inserts) tr.inserts = [];
+  const has = type => tr.inserts.some(x => x.type === type);
+  if (m === 0) {
+    if (P && P.drums && !gx.chant) return; // (profileTrack has given the drums theirs)
+    const dd = D.drums || {};
+    if (dd.parallel > 0 && !has('COMPRESSOR') && tr.inserts.length < 2) tr.inserts.push({ type: 'COMPRESSOR', p: [40, 70, 30, 35], steps: 0xFFFF, mix: dd.parallel, on: 1 });
+    if (dd.punch > 0 && !has('TRANSIENT') && tr.inserts.length < 2 && B.hasInsert('TRANSIENT')) tr.inserts.push({ type: 'TRANSIENT', p: [Math.round(50 + dd.punch * 0.6), 50, 50, 50], steps: 0xFFFF, mix: 100, on: 1 });
+    return;
+  }
+  const role = roleOf(tr, m);
+  if ((D.comp || {})[role] && !has('COMPRESSOR') && tr.inserts.length < 2) tr.inserts.push({ type: 'COMPRESSOR', p: (COMP_P[role] || COMP_P.lead).slice(), steps: 0xFFFF, mix: 100, on: 1 });
+}
+B.dynTrack = dynTrack;
 function profileSong(out, g) {
   const P = B.mixProfile(g);
   if (!P || !out.fx) return;
@@ -1326,7 +1409,7 @@ function profileSong(out, g) {
   out.band = Object.assign(out.band || {}, { mixProfile: P.id });
 }
 B.profileSong = profileSong;
-// ======================================================================= the genre's sound style (docs/STELLATE88.md 24)
+// ======================================================================= the genre's sound style (docs/STELLATE88.md 25)
 // g.family is the genre row's template lineage, not how it sounds (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY
 // METAL). A style says how a genre's records sound: how driven, wet, wide, dense and loud. A curated tag wins (an overlay,
 // B.setStyles({NAME: style}), or g.style in the row); without one, a guess from the name, then from the family. The
@@ -1396,7 +1479,7 @@ B.styleOf = g => {
   const tag = STYLE_OVERLAY[g.name] || g.style;
   return tag && B.STYLES.includes(tag) ? tag : B.guessStyle(g);
 };
-// ======================================================================= the style's production (docs/STELLATE88.md 24)
+// ======================================================================= the style's production (docs/STELLATE88.md 25)
 // What the genre evaluation found missing, by style (B.styleOf): the sends were set from the colour rows' floors and
 // came out dry (direct to reverberant 20 to 30 dB where a shoegaze record sits near 3 and a hall near 6), the band
 // stood near mono (side 28 dB under mid) and SMART MIX put every style at -14 LUFS with 3 dB of limiting. Three rules,
@@ -1409,48 +1492,48 @@ B.styleOf = g => {
 //   smartMixOpts: what BUILD hands SMART MIX: the style's loudness, how hard the limiter may work, the wet against the
 //                 dry (its `space`), the singer's place
 // tail: the reverb's T60 (s) its records have; rev: [type, p] (its size set for the tail); wet: send A by role; spread: the keys' pan (the lead's, not a singer, 0.7 of it); ens: send C where it
-// is a chorus; dbl: the double's pan (0 none); lufs, limit (dB the limiter may take), drr (dB dry over wet), glue, voice (dB)
+// is a chorus; dbl: the double's pan (0 none); lufs, limit (dB the limiter may take), drr (dB dry over wet), voice (dB). The master's glue stays the genre row's and the mix profile's (16, 16.1)
 const R_ = (type, p) => [type, p];
 B.STYLE_SOUND = {
-  'extreme-metal': { tail: 0.8, rev: R_('ROOM', [40, 50, 60, 85]), wet: [10, 0, 12, 15, 14, 14], spread: 30, ens: 0, dbl: 90, lufs: -10, limit: 6, drr: 16, glue: 70, voice: -2 },
-  metal: { tail: 1.1, rev: R_('ROOM', [55, 50, 55, 85]), wet: [12, 0, 16, 18, 18, 18], spread: 35, ens: 0, dbl: 85, lufs: -10, limit: 5, drr: 14, glue: 65 },
-  'hard-rock': { tail: 1.1, rev: R_('ROOM', [60, 50, 50, 85]), wet: [14, 0, 18, 20, 20, 20], spread: 40, ens: 0, dbl: 75, lufs: -11, limit: 4, drr: 13, glue: 60 },
-  punk: { tail: 0.8, rev: R_('ROOM', [35, 55, 60, 80]), wet: [8, 0, 10, 12, 12, 12], spread: 35, ens: 0, dbl: 80, lufs: -10, limit: 5, drr: 16, glue: 65 },
-  grunge: { tail: 1.0, rev: R_('ROOM', [50, 55, 55, 85]), wet: [12, 0, 14, 16, 16, 16], spread: 35, ens: 0, dbl: 80, lufs: -11, limit: 4, drr: 14, glue: 60 },
-  goth: { tail: 2.2, rev: R_('PLATE', [75, 40, 20, 90]), wet: [22, 0, 35, 40, 35, 35], spread: 50, ens: 35, dbl: 60, lufs: -12, limit: 3, drr: 8, glue: 50 },
-  rock: { tail: 1.2, rev: R_('ROOM', [60, 45, 50, 85]), wet: [16, 0, 22, 26, 22, 22], spread: 45, ens: 15, dbl: 60, lufs: -12, limit: 3.5, drr: 13, glue: 55 },
-  shoegaze: { tail: 3.5, rev: R_('SHIMMER', [85, 40, 45, 95]), wet: [30, 8, 75, 80, 65, 75], spread: 55, ens: 40, dbl: 95, lufs: -12, limit: 3, drr: 3, glue: 55, voice: -6 },
-  'post-rock': { tail: 3.5, rev: R_('HALL', [90, 30, 40, 95]), wet: [30, 6, 55, 60, 50, 45], spread: 55, ens: 25, dbl: 85, lufs: -13.5, limit: 2.5, drr: 6, glue: 55 },
-  pop: { tail: 1.4, rev: R_('PLATE', [55, 40, 20, 80]), wet: [14, 0, 22, 28, 22, 20], spread: 40, ens: 20, dbl: 0, lufs: -11, limit: 4, drr: 11.5, glue: 55 },
-  'dance-pop': { tail: 1.3, rev: R_('PLATE', [50, 40, 20, 80]), wet: [10, 0, 18, 24, 20, 18], spread: 45, ens: 25, dbl: 0, lufs: -10, limit: 5, drr: 12.5, glue: 60 },
-  synthpop: { tail: 1.6, rev: R_('PLATE', [65, 40, 20, 85]), wet: [18, 0, 26, 30, 24, 22], spread: 50, ens: 35, dbl: 0, lufs: -11, limit: 4, drr: 10.5, glue: 55 },
-  house: { tail: 1.1, rev: R_('PLATE', [45, 45, 25, 80]), wet: [6, 0, 18, 24, 16, 16], spread: 45, ens: 25, dbl: 0, lufs: -10, limit: 5, drr: 15, glue: 60 },
-  techno: { tail: 0.9, rev: R_('PLATE', [40, 50, 25, 80]), wet: [5, 0, 14, 18, 12, 12], spread: 40, ens: 15, dbl: 0, lufs: -10, limit: 5, drr: 17, glue: 60 },
-  trance: { tail: 2.4, rev: R_('PLATE', [80, 40, 25, 95]), wet: [10, 0, 35, 40, 35, 30], spread: 60, ens: 40, dbl: 85, lufs: -9, limit: 6, drr: 8, glue: 60 },
-  breakbeat: { tail: 1.0, rev: R_('PLATE', [45, 45, 25, 80]), wet: [6, 0, 18, 22, 16, 16], spread: 45, ens: 20, dbl: 0, lufs: -9, limit: 6, drr: 15, glue: 65 },
-  'hip-hop': { tail: 0.7, rev: R_('ROOM', [30, 55, 40, 60]), wet: [4, 0, 10, 14, 10, 8], spread: 40, ens: 15, dbl: 0, lufs: -10, limit: 5, drr: 18, glue: 70 },
-  trap: { tail: 1.0, rev: R_('PLATE', [50, 45, 25, 80]), wet: [4, 0, 16, 20, 16, 14], spread: 45, ens: 20, dbl: 0, lufs: -9, limit: 6, drr: 15, glue: 65 },
-  chill: { tail: 1.8, rev: R_('PLATE', [60, 55, 25, 80]), wet: [16, 0, 30, 34, 28, 26], spread: 45, ens: 25, dbl: 0, lufs: -12.5, limit: 3, drr: 9.5, glue: 50 },
-  reggae: { tail: 1.3, rev: R_('PLATE', [35, 75, 10, 80]), wet: [12, 0, 24, 28, 22, 22], spread: 45, ens: 15, dbl: 0, lufs: -12, limit: 3.5, drr: 11.5, glue: 50 },
-  dub: { tail: 2.5, rev: R_('PLATE', [35, 75, 10, 80]), wet: [22, 4, 40, 45, 40, 38], spread: 55, ens: 20, dbl: 0, lufs: -12, limit: 3, drr: 5, glue: 50 },
-  soul: { tail: 1.5, rev: R_('PLATE', [60, 45, 20, 85]), wet: [14, 0, 22, 26, 22, 22], spread: 45, ens: 20, dbl: 0, lufs: -13, limit: 3, drr: 11, glue: 50 },
-  gospel: { tail: 2.2, rev: R_('HALL', [70, 20, 45, 90]), wet: [18, 0, 30, 35, 30, 32], spread: 55, ens: 30, dbl: 0, lufs: -12, limit: 3, drr: 8, glue: 50 },
-  funk: { tail: 0.9, rev: R_('ROOM', [40, 55, 50, 75]), wet: [6, 0, 10, 14, 12, 12], spread: 45, ens: 15, dbl: 0, lufs: -12, limit: 3.5, drr: 16, glue: 55 },
-  blues: { tail: 1.3, rev: R_('ROOM', [55, 50, 50, 80]), wet: [14, 0, 20, 24, 20, 20], spread: 40, ens: 10, dbl: 0, lufs: -13.5, limit: 2.5, drr: 12.5, glue: 45 },
-  jazz: { tail: 1.2, rev: R_('ROOM', [55, 50, 45, 80]), wet: [16, 4, 22, 24, 22, 22], spread: 45, ens: 10, dbl: 0, lufs: -15.5, limit: 1.5, drr: 14.5, glue: 25 },
-  vintage: { tail: 1.3, rev: R_('ROOM', [50, 55, 50, 40]), wet: [16, 4, 20, 22, 20, 20], spread: 12, ens: 0, dbl: 0, lufs: -14.5, limit: 2, drr: 11.5, glue: 40 },
-  folk: { tail: 1.3, rev: R_('ROOM', [45, 50, 50, 80]), wet: [12, 0, 18, 22, 18, 18], spread: 40, ens: 10, dbl: 0, lufs: -14.5, limit: 2, drr: 12.5, glue: 35 },
-  latin: { tail: 1.2, rev: R_('ROOM', [50, 50, 50, 85]), wet: [12, 0, 18, 22, 18, 18], spread: 45, ens: 10, dbl: 0, lufs: -12.5, limit: 3, drr: 12.5, glue: 45 },
-  world: { tail: 1.6, rev: R_('ROOM', [60, 45, 50, 85]), wet: [14, 0, 22, 26, 22, 22], spread: 45, ens: 10, dbl: 0, lufs: -14.5, limit: 2, drr: 11, glue: 35 },
-  classical: { tail: 2.2, rev: R_('HALL', [75, 20, 50, 90]), wet: [20, 10, 30, 32, 30, 30], spread: 45, ens: 0, dbl: 0, lufs: -19, limit: 1, drr: 7, glue: 20 },
-  orchestral: { tail: 2.4, rev: R_('HALL', [85, 25, 45, 95]), wet: [24, 12, 34, 36, 34, 34], spread: 50, ens: 0, dbl: 0, lufs: -17, limit: 1.5, drr: 6, glue: 25 },
-  opera: { tail: 2.2, rev: R_('HALL', [75, 20, 50, 90]), wet: [20, 10, 30, 32, 30, 30], spread: 45, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 7, glue: 20 },
-  choral: { tail: 3.2, rev: R_('HALL', [88, 30, 45, 95]), wet: [24, 12, 42, 45, 42, 42], spread: 50, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 3.5, glue: 20 },
-  chant: { tail: 4.5, rev: R_('HALL', [95, 35, 45, 100]), wet: [30, 20, 55, 55, 55, 55], spread: 35, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 0, glue: 20 },
-  ambient: { tail: 5, rev: R_('HALL', [95, 40, 50, 100]), wet: [35, 18, 60, 65, 55, 55], spread: 60, ens: 30, dbl: 0, lufs: -17, limit: 1.5, drr: 0, glue: 25 },
-  minimalism: { tail: 2.2, rev: R_('HALL', [65, 20, 50, 90]), wet: [14, 6, 24, 26, 24, 24], spread: 50, ens: 0, dbl: 0, lufs: -16, limit: 1.5, drr: 8, glue: 25 },
-  chip: { tail: 0.3, rev: R_('ROOM', [10, 60, 30, 20]), wet: [0, 0, 0, 0, 0, 0], spread: 0, ens: 0, dbl: 0, lufs: -11, limit: 4, drr: 30, glue: 40 },
-  early: { tail: 2.6, rev: R_('HALL', [80, 30, 45, 90]), wet: [20, 14, 34, 36, 34, 34], spread: 40, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 5.5, glue: 20 },
+  'extreme-metal': { tail: 0.8, rev: R_('ROOM', [40, 50, 60, 85]), wet: [10, 0, 12, 15, 14, 14], spread: 30, ens: 0, dbl: 90, lufs: -10, limit: 6, drr: 16, voice: -2 },
+  metal: { tail: 1.1, rev: R_('ROOM', [55, 50, 55, 85]), wet: [12, 0, 16, 18, 18, 18], spread: 35, ens: 0, dbl: 85, lufs: -10, limit: 5, drr: 14 },
+  'hard-rock': { tail: 1.1, rev: R_('ROOM', [60, 50, 50, 85]), wet: [14, 0, 18, 20, 20, 20], spread: 40, ens: 0, dbl: 75, lufs: -11, limit: 4, drr: 13 },
+  punk: { tail: 0.8, rev: R_('ROOM', [35, 55, 60, 80]), wet: [8, 0, 10, 12, 12, 12], spread: 35, ens: 0, dbl: 80, lufs: -10, limit: 5, drr: 16 },
+  grunge: { tail: 1.0, rev: R_('ROOM', [50, 55, 55, 85]), wet: [12, 0, 14, 16, 16, 16], spread: 35, ens: 0, dbl: 80, lufs: -11, limit: 4, drr: 14 },
+  goth: { tail: 2.2, rev: R_('PLATE', [75, 40, 20, 90]), wet: [22, 0, 35, 40, 35, 35], spread: 50, ens: 35, dbl: 60, lufs: -12, limit: 3, drr: 8 },
+  rock: { tail: 1.2, rev: R_('ROOM', [60, 45, 50, 85]), wet: [16, 0, 22, 26, 22, 22], spread: 45, ens: 15, dbl: 60, lufs: -12, limit: 3.5, drr: 13 },
+  shoegaze: { tail: 3.5, rev: R_('SHIMMER', [85, 40, 45, 95]), wet: [30, 8, 75, 80, 65, 75], spread: 55, ens: 40, dbl: 95, lufs: -12, limit: 3, drr: 3, voice: -6 },
+  'post-rock': { tail: 3.5, rev: R_('HALL', [90, 30, 40, 95]), wet: [30, 6, 55, 60, 50, 45], spread: 55, ens: 25, dbl: 85, lufs: -13.5, limit: 2.5, drr: 6 },
+  pop: { tail: 1.4, rev: R_('PLATE', [55, 40, 20, 80]), wet: [14, 0, 22, 28, 22, 20], spread: 40, ens: 20, dbl: 0, lufs: -11, limit: 4, drr: 11.5 },
+  'dance-pop': { tail: 1.3, rev: R_('PLATE', [50, 40, 20, 80]), wet: [10, 0, 18, 24, 20, 18], spread: 45, ens: 25, dbl: 0, lufs: -10, limit: 5, drr: 12.5 },
+  synthpop: { tail: 1.6, rev: R_('PLATE', [65, 40, 20, 85]), wet: [18, 0, 26, 30, 24, 22], spread: 50, ens: 35, dbl: 0, lufs: -11, limit: 4, drr: 10.5 },
+  house: { tail: 1.1, rev: R_('PLATE', [45, 45, 25, 80]), wet: [6, 0, 18, 24, 16, 16], spread: 45, ens: 25, dbl: 0, lufs: -10, limit: 5, drr: 15 },
+  techno: { tail: 0.9, rev: R_('PLATE', [40, 50, 25, 80]), wet: [5, 0, 14, 18, 12, 12], spread: 40, ens: 15, dbl: 0, lufs: -10, limit: 5, drr: 17 },
+  trance: { tail: 2.4, rev: R_('PLATE', [80, 40, 25, 95]), wet: [10, 0, 35, 40, 35, 30], spread: 60, ens: 40, dbl: 85, lufs: -9, limit: 6, drr: 8 },
+  breakbeat: { tail: 1.0, rev: R_('PLATE', [45, 45, 25, 80]), wet: [6, 0, 18, 22, 16, 16], spread: 45, ens: 20, dbl: 0, lufs: -9, limit: 6, drr: 15 },
+  'hip-hop': { tail: 0.7, rev: R_('ROOM', [30, 55, 40, 60]), wet: [4, 0, 10, 14, 10, 8], spread: 40, ens: 15, dbl: 0, lufs: -10, limit: 5, drr: 18 },
+  trap: { tail: 1.0, rev: R_('PLATE', [50, 45, 25, 80]), wet: [4, 0, 16, 20, 16, 14], spread: 45, ens: 20, dbl: 0, lufs: -9, limit: 6, drr: 15 },
+  chill: { tail: 1.8, rev: R_('PLATE', [60, 55, 25, 80]), wet: [16, 0, 30, 34, 28, 26], spread: 45, ens: 25, dbl: 0, lufs: -12.5, limit: 3, drr: 9.5 },
+  reggae: { tail: 1.3, rev: R_('PLATE', [35, 75, 10, 80]), wet: [12, 0, 24, 28, 22, 22], spread: 45, ens: 15, dbl: 0, lufs: -12, limit: 3.5, drr: 11.5 },
+  dub: { tail: 2.5, rev: R_('PLATE', [35, 75, 10, 80]), wet: [22, 4, 40, 45, 40, 38], spread: 55, ens: 20, dbl: 0, lufs: -12, limit: 3, drr: 5 },
+  soul: { tail: 1.5, rev: R_('PLATE', [60, 45, 20, 85]), wet: [14, 0, 22, 26, 22, 22], spread: 45, ens: 20, dbl: 0, lufs: -13, limit: 3, drr: 11 },
+  gospel: { tail: 2.2, rev: R_('HALL', [70, 20, 45, 90]), wet: [18, 0, 30, 35, 30, 32], spread: 55, ens: 30, dbl: 0, lufs: -12, limit: 3, drr: 8 },
+  funk: { tail: 0.9, rev: R_('ROOM', [40, 55, 50, 75]), wet: [6, 0, 10, 14, 12, 12], spread: 45, ens: 15, dbl: 0, lufs: -12, limit: 3.5, drr: 16 },
+  blues: { tail: 1.3, rev: R_('ROOM', [55, 50, 50, 80]), wet: [14, 0, 20, 24, 20, 20], spread: 40, ens: 10, dbl: 0, lufs: -13.5, limit: 2.5, drr: 12.5 },
+  jazz: { tail: 1.2, rev: R_('ROOM', [55, 50, 45, 80]), wet: [16, 4, 22, 24, 22, 22], spread: 45, ens: 10, dbl: 0, lufs: -15.5, limit: 1.5, drr: 14.5 },
+  vintage: { tail: 1.3, rev: R_('ROOM', [50, 55, 50, 40]), wet: [16, 4, 20, 22, 20, 20], spread: 12, ens: 0, dbl: 0, lufs: -14.5, limit: 2, drr: 11.5 },
+  folk: { tail: 1.3, rev: R_('ROOM', [45, 50, 50, 80]), wet: [12, 0, 18, 22, 18, 18], spread: 40, ens: 10, dbl: 0, lufs: -14.5, limit: 2, drr: 12.5 },
+  latin: { tail: 1.2, rev: R_('ROOM', [50, 50, 50, 85]), wet: [12, 0, 18, 22, 18, 18], spread: 45, ens: 10, dbl: 0, lufs: -12.5, limit: 3, drr: 12.5 },
+  world: { tail: 1.6, rev: R_('ROOM', [60, 45, 50, 85]), wet: [14, 0, 22, 26, 22, 22], spread: 45, ens: 10, dbl: 0, lufs: -14.5, limit: 2, drr: 11 },
+  classical: { tail: 2.2, rev: R_('HALL', [75, 20, 50, 90]), wet: [20, 10, 30, 32, 30, 30], spread: 45, ens: 0, dbl: 0, lufs: -19, limit: 1, drr: 7 },
+  orchestral: { tail: 2.4, rev: R_('HALL', [85, 25, 45, 95]), wet: [24, 12, 34, 36, 34, 34], spread: 50, ens: 0, dbl: 0, lufs: -17, limit: 1.5, drr: 6 },
+  opera: { tail: 2.2, rev: R_('HALL', [75, 20, 50, 90]), wet: [20, 10, 30, 32, 30, 30], spread: 45, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 7 },
+  choral: { tail: 3.2, rev: R_('HALL', [88, 30, 45, 95]), wet: [24, 12, 42, 45, 42, 42], spread: 50, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 3.5 },
+  chant: { tail: 4.5, rev: R_('HALL', [95, 35, 45, 100]), wet: [30, 20, 55, 55, 55, 55], spread: 35, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 0 },
+  ambient: { tail: 5, rev: R_('HALL', [95, 40, 50, 100]), wet: [35, 18, 60, 65, 55, 55], spread: 60, ens: 30, dbl: 0, lufs: -17, limit: 1.5, drr: 0 },
+  minimalism: { tail: 2.2, rev: R_('HALL', [65, 20, 50, 90]), wet: [14, 6, 24, 26, 24, 24], spread: 50, ens: 0, dbl: 0, lufs: -16, limit: 1.5, drr: 8 },
+  chip: { tail: 0.3, rev: R_('ROOM', [10, 60, 30, 20]), wet: [0, 0, 0, 0, 0, 0], spread: 0, ens: 0, dbl: 0, lufs: -11, limit: 4, drr: 30 },
+  early: { tail: 2.6, rev: R_('HALL', [80, 30, 45, 90]), wet: [20, 14, 34, 36, 34, 34], spread: 40, ens: 0, dbl: 0, lufs: -18, limit: 1, drr: 5.5 },
 };
 B.styleSound = g => B.STYLE_SOUND[B.styleOf(g)] || B.STYLE_SOUND.pop;
 const ROLE_I = { drums: 0, bass: 1, keys: 2, pad: 3, lead: 4, voice: 5 };
@@ -1518,20 +1601,11 @@ B.relayer = relayer;
 // what BUILD hands SMART MIX (src/stellate88/SmartMix.h): the style's loudness and limiting, the wet against the dry, the
 // roles' places (the genre's mix profile, the style's singer on top)
 B.smartMixOpts = name => {
-  const g = typeof name === 'string' ? (BY.get(name) || { name }) : name, S = B.styleSound(g), P = B.mixProfile(g);
-  const roleDb = Object.assign({}, P ? P.roleDb : {});
-  if (S.voice) roleDb.voice = (roleDb.voice || 0) + S.voice;
-  const o = { target: S.lufs, limit: S.limit, profile: { space: -S.drr } };
-  if (Object.keys(roleDb).length) o.profile.roleDb = roleDb;
-  return o;
+  const g = typeof name === 'string' ? (BY.get(name) || { name }) : name, S = B.styleSound(g);
+  const profile = Object.assign({}, (B.smartProfile && B.smartProfile(g)) || {}, { space: -S.drr }); // (the genre's places, EQ and dynamics: s88-smarteq's)
+  if (S.voice) profile.roleDb = Object.assign({}, profile.roleDb || {}, { voice: ((profile.roleDb || {}).voice || 0) + S.voice });
+  return { target: S.lufs, limit: S.limit, profile };
 };
-// the master's glue by style where no mix profile set it
-function dynamicsSong(out, g) {
-  if (B.mixProfile(g)) return;
-  const S = B.styleSound(g);
-  out.mix = Object.assign({}, out.mix || {}, { glue: S.glue, limiter: 1 });
-}
-B.dynamicsSong = dynamicsSong;
 // a sound's own trim in its role (tools/band_trims.js measures them; B.useTrims replaces them, {} for none)
 // BEGIN TRIMS (tools/band_trims.js: dB per sound, KIT <name> a kit; measured over 200 genres)
 B.SOUND_TRIMS = {"303 ACID":-1.3, "8-BIT ARP":-5.6, "808 SUB":1.1, "ACCORDION":-4.7, "BOWED METAL":-8, "BRASS SECTION":-6.2, "CHOIR 4":2.1, "CLARINET":-6.5, "CLAVINET":-6.3, "CLEAN GUITAR":-2.8, "CONTRABASS":-3.9, "CRUNCH GUITAR":-7.5, "DIST GUITAR":-6.6, "FAT BASS":2.3, "FM BASS":0.9, "FM EP":-4.8, "FULL ORGAN":-1.5, "FUZZ GUITAR":-5.6, "GOSPEL ORGAN":-5.7, "HARMONIUM":-6, "JUNO PAD":2, "KIT 808":2, "KIT 909":1.3, "KIT BRUSH":2.9, "KIT ELECTRO":1, "KIT JAZZ":2.7, "KIT LINN":1.3, "KIT LO-FI":2.9, "KIT ORCHESTRA":2.9, "KIT PERC":3.2, "KIT POWER":1.1, "KIT ROOM":1.8, "KIT STANDARD":1.2, "LEAD GUITAR":-3, "MOOG BASS":-1.3, "NYLON GUITAR":-4.8, "PICK BASS":2.5, "POLY BRASS":-3.1, "PROPHET POLY":-4.9, "ROCK ORGAN":-1.8, "SAW LEAD":-3.4, "SLAP BASS":-3.3, "SOFT PAD":-1, "SQUARE BASS":1.9, "STEEL GUITAR":-6.9, "STRING MACHINE":-1.7, "STRING SECTION":-5.7, "SYNC LEAD":1.9, "SYNTH BASS":-0.9, "TENOR SAX":-5.1, "TINE EP":-2.6, "TRUMPET":-5.3, "TUBA":2.8, "TUBULAR BELLS":-2.3, "UPRIGHT BASS":1.9, "VIBES":-3.5, "VOX LEAD":-1};
@@ -1814,9 +1888,8 @@ B.build = (song, o) => {
   finishV3(out);
   produceSong(out, g);
   profileSong(out, g);
-  spaceSong(out, g);   // (the style's production, docs/STELLATE88.md 24: its space, its doubled chair, its master)
+  spaceSong(out, g);   // (the style's production, docs/STELLATE88.md 25: its space and its doubled chair; its loudness goes to SMART MIX)
   layerSong(out, g);
-  dynamicsSong(out, g);
   B.fitBudget(out);
   if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
   return out;
@@ -2345,6 +2418,8 @@ B.moreLike = (song0, o) => {
   song.mix = Object.assign({}, song.mix || {}, a >= 0.5 ? clone(T.R.mix || {}) : {});
   song.band = Object.assign({}, song.band || {}, { moreLike: info });
   if (!song.band.genre) song.band.genre = src.name;
+  // (MORE LIKE again and again can stretch a note past what a song holds, 256 steps: the kernel refused the song)
+  for (const tr of song.tracks || []) for (const q of tr.patterns || []) for (const n of q.notes || []) if (n.l > 256) n.l = 256;
   relayer(song); // (a doubled chair plays its source's moved part)
   B.fitBudget(song);
   if (typeof B.smartMix === 'function') B.smartMix(song);
@@ -2362,6 +2437,12 @@ B.moreLike = (song0, o) => {
 B.journeyMix = async (song0, call) => {
   const song = clone(song0), info = song.band && song.band.moreLike, secs = song.sections || [];
   if (!info || !info.journey || !secs.length) return song;
+  // the EQ and the inserts first, once, over the whole journey, as its destination's lean (the levels then section by
+  // section on the song as they leave it: SMART MIX's loudness hears its own EQ)
+  try {
+    const r0 = await call(JSON.stringify(song), B.smartProfile(info.to), { levels: 0 });
+    if (r0 && Array.isArray(r0.ops)) r0.ops.forEach(o => { if (o.op !== 'set' || !Array.isArray(o.path) || !o.path.length) return; let at = song; for (let i = 0; i + 1 < o.path.length; ++i) { at = at[o.path[i]]; if (at == null) return; } at[o.path[o.path.length - 1]] = o.value; });
+  } catch (e) { /* the song as it is */ }
   const levelOf = ops => { const m = new Map(); (ops || []).forEach(o => { if (o.op === 'set' && o.path[0] === 'tracks' && o.path[2] === 'level') m.set(o.path[1], o.value); }); return m; };
   const gainOf = ops => { const o = (ops || []).find(x => x.op === 'set' && x.path[0] === 'mix' && x.path[1] === 'gain'); return o ? o.value : null; };
   const scene = sec => (song.scenes || []).find(x => x.id === sec.scene);
@@ -2373,7 +2454,7 @@ B.journeyMix = async (song0, call) => {
     one.sections = [Object.assign({}, sec, { repeat: 1 })];
     if (Array.isArray(song.tempo) && song.tempo.length) { const tp = song.tempo.filter(x => x.bar <= bar).pop() || song.tempo[0]; one.bpm = tp.bpm; delete one.tempo; }
     let r = null;
-    try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined); } catch (e) { r = null; }
+    try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined, { eq: 0, inserts: 0 }); } catch (e) { r = null; }
     const lv = levelOf(r && r.ops), sc = scene(sec);
     // what each track should play at in the section: SMART MIX's report says it (levelWant: from what it plays at now,
     // its LEVEL lanes included, so a second pass starts from the first's lanes); without a report, its fader's op

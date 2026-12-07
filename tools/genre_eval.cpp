@@ -1,4 +1,4 @@
-// The genre evaluation's ears (docs/STELLATE88.md 24): every song of a corpus (node tools/genre_eval_corpus.js DIR)
+// The genre evaluation's ears (docs/STELLATE88.md 25): every song of a corpus (node tools/genre_eval_corpus.js DIR)
 // SMART MIXed as BUILD does (its corpus entry's options), played from its first section after the intro for SECONDS,
 // and measured: the master (loudness, crest, PLR, width, the low end's mono, density, brightness, onsets a beat, the
 // share under 100 Hz) and each track at its strip (loudness, crest, brightness, flatness, a distortion index; a singer's

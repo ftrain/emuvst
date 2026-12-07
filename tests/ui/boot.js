@@ -43,14 +43,16 @@ module.exports = (H, assert) => {
     for (let i = 0; i < minFrames('full') - 4; ++i) H.frames(1);
     const t = shown();
     assert(BS.showing(), 'still up inside MIN_MS');
-    for (const w of ['MEMORY TEST', 'SYSTEMS', 'EXTENSIONS', 'TOTAL', 'PRESS A KEY OR CLICK TO SKIP']) assert(t.includes(w), w);
+    for (const w of ['MEMORY TEST', 'SYSTEMS', 'EXTENSIONS', 'TOTAL', 'CLICK OR PRESS A KEY TO START']) assert(t.includes(w), w);
     assert(/READY IN \d+\.\d\d S/.test(t), 'how long it took');
     assert(texts().filter(s => s === 'OK').length >= Math.min(20, BS.lines().filter(l => l.group !== 'ext').length), 'the lines are in, OK'); void all;
     const sum = BS.regions().reduce((a, r) => a + r.size, 0);
     assert(t.includes(Math.floor(sum / 1024) + 'K'), 'the memory counted to its real total');
     assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'nothing overflows');
     for (let i = 0; i < 6; ++i) H.frames(1);
-    assert(!BS.showing(), 'gone once MIN_MS has passed and everything is in');
+    assert(BS.showing(), 'FULL stays up once everything is in: a press opens the machine (Paul)');
+    BS.input({}); H.frames(1);
+    assert(!BS.showing(), 'gone on the press');
     H.frames(1); assert(K.hits.some(h => h.id === 't.play'), 'the screen is back');
   };
 
@@ -68,7 +70,7 @@ module.exports = (H, assert) => {
       K.lint.clear();
       for (let i = 0; i < 10; ++i) H.frames(1);
       assert.strictEqual(G.W, 320); assert(BS.showing());
-      const t = texts().join('\n'); for (const w of ['MEMORY', 'TAP TO SKIP']) assert(t.includes(w), w);
+      const t = texts().join('\n'); for (const w of ['MEMORY', 'TAP TO START']) assert(t.includes(w), w);
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'nothing overflows in LO-RES');
       BS.replay('full'); U.lo.on = 0; for (let i = 0; i < 10; ++i) H.frames(1); assert.strictEqual(G.W, 1024);
     } finally { G.g = G0; }

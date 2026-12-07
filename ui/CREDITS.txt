@@ -1,5 +1,5 @@
-STELLATE 88: credits for the sample library (ui/samples.json, ui/samples.wav) and the wavetable ROM
-(ui/tables.json, ui/tables.wav)
+STELLATE 88: credits for the sample library (ui/samples.json, ui/samples.wav), the wavetable ROM
+(ui/tables.json, ui/tables.wav) and the pronouncing dictionary the singer reads (section 5)
 ===================================================================================================
 
 Every sound here comes from one of three permissively licensed sources: FluidR3 GM (MIT), FreePats
@@ -104,3 +104,50 @@ SLEIGH BELLS, SLAPSTICK, ANVIL, GONG, TOY WHISTLE.
   ORGAN, PIANO, EP, STRINGS, BRASS, REED, FLUTE, GUITAR, BASS, BELLS, HARPSICHORD, ACCORDION, SYNTH,
   PLUCKED) are single cycles read from this library's own samples above (FluidR3 GM: MIT, credited
   as in section 1; FreePats and VCSL: CC0), averaged over four periods and kept to 64 harmonics.
+
+
+5. The words: the CMU Pronouncing Dictionary
+--------------------------------------------
+The VOICE operator's English words are looked up in the CMU Pronouncing Dictionary (cmudict), from
+the CMU Sphinx project (https://github.com/cmusphinx/cmudict, file cmudict.dict: 135,166
+pronunciations in ARPAbet with stress). It is embedded in the engine, packed by tools/make_cmudict.js
+into src/stellate88/CmuDictData.inc (front-coded, Huffman-coded words and phonemes; the comments on
+some entries are left out). Words it does not know are read by letter-to-sound rules after H. S.
+Elovitz, R. Johnson, A. McHugh and J. E. Shore, "Letter-to-Sound Rules for Automatic Translation of
+English Text to Phonetics" (Naval Research Laboratory, 1976), written for this engine.
+
+The licence (cmudict's LICENSE, in full):
+
+    Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+       The contents of this file are deemed to be source code.
+
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in
+       the documentation and/or other materials provided with the
+       distribution.
+
+    This work was supported in part by funding from the Defense Advanced
+    Research Projects Agency, the Office of Naval Research and the National
+    Science Foundation of the United States of America, and by member
+    companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+    the contributions of many volunteers to the expansion and improvement of
+    this dictionary.
+
+    THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+    ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+    THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+    NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

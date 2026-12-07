@@ -1,4 +1,4 @@
-// The genre evaluation's corpus (docs/STELLATE88.md 24): BAND's song for each genre, two fixed seeds, as BUILD makes
+// The genre evaluation's corpus (docs/STELLATE88.md 25): BAND's song for each genre, two fixed seeds, as BUILD makes
 // it (the composer, the producer, the genre's mix profile, the budget), with the SMART MIX options BUILD hands the
 // engine (B.smartMixOpts, or the profile's roleDb as v-band.js did before it). build/s88genreeval renders and measures them;
 // tools/genre_eval.js scores them against tools/genre_targets.json.
@@ -27,6 +27,7 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
 // what BUILD hands SMART MIX (ui/os/views/v-band.js smartMixBuilt)
 const smartOf = name => {
   if (band.smartMixOpts) return band.smartMixOpts(name);
+  if (band.smartProfile) { const p = band.smartProfile(band.genre(name)); return p ? { profile: p } : {}; }
   const p = band.mixProfile ? band.mixProfile(band.genre(name)) : null;
   return p ? { profile: { roleDb: p.roleDb } } : {};
 };

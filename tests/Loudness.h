@@ -113,6 +113,32 @@ inline void fft(std::vector<std::complex<double>>& a) {
     }
 }
 
+// the power of a stereo signal in octave bands from lo0 Hz (nb of them; the first takes what is under it from 20 Hz,
+// the last what is over): an FFT of 131072 points (0.37 Hz apart at 48 kHz) through a 4-term Blackman-Harris window
+// (sidelobes 92 dB down, so a bass note's partial stays in its band), the frames end to end, silent ones left out
+inline void octaveBands(const std::vector<float>& L, const std::vector<float>& R, double sr, double lo0, int nb, double* out) {
+    const size_t N = 131072;
+    for (int b = 0; b < nb; ++b) out[b] = 0;
+    std::vector<std::complex<double>> a(N);
+    // (a frame shorter than N, the signal's last or only one: windowed over its own length, the rest zeros)
+    auto bh = [](size_t i, size_t n) { const double x = 2 * M_PI * double(i) / double(n); return 0.35875 - 0.48829 * std::cos(x) + 0.14128 * std::cos(2 * x) - 0.01168 * std::cos(3 * x); };
+    for (const std::vector<float>* ch : { &L, &R })
+        for (size_t f = 0; f < ch->size(); f += N) {
+            const size_t len = std::min(N, ch->size() - f);
+            if (len < N / 4 && f > 0) break;
+            double e = 0;
+            for (size_t i = 0; i < N; ++i) { const double v = i < len ? (*ch)[f + i] * bh(i, len) : 0.0; a[i] = v; if (i < len) e += double((*ch)[f + i]) * (*ch)[f + i]; }
+            if (e < 1e-12) continue;
+            fft(a);
+            for (size_t k = 1; k < N / 2; ++k) {
+                const double hz = double(k) * sr / double(N);
+                if (hz < 20) continue;
+                const int b = std::clamp(int(std::floor(std::log2(hz / lo0))), 0, nb - 1);
+                out[b] += std::norm(a[k]);
+            }
+        }
+}
+
 // energy per frame of x in a band (a 4th-order filter: lo 0 for a low-pass, hi 0 for a high-pass)
 inline std::vector<double> bandFrames(const std::vector<float>& x, double sr, double lo, double hi, size_t frame) {
     Bq a = lo > 0 ? Bq::hp(lo, 0.7071, sr) : Bq(), b = lo > 0 ? Bq::hp(lo, 0.7071, sr) : Bq();

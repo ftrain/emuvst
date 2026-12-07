@@ -254,7 +254,8 @@ V.perfColHeads = (x, y, w, h) => {
 // a track's row in the PERFORM view: header, then its bars; opened, every control under them
 V.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
 V.perfRow = (ti, x, y, w, h, base) => {
-  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20), by = y + Math.round((base - bh) / 2) - 1;
+  // (a taller row, fewer tracks sharing ARRANGE's height: taller bars, 20 up to 34 in a row of 96)
+  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20 + Math.max(0, Math.floor((base - 40) / 4))), by = y + Math.round((base - bh) / 2) - 1;
   const silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
   G.fill(x, y, w, h - 1, sel ? 'g13' : 'g11'); G.fill(x, y, 4, h - 1, col);
   const f = K.flow(x + 7, by, 2);
