@@ -34,12 +34,26 @@ enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 // MODE_LEGATO is version 1's; it loads as MONO with patch.glideMode LEGATO
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_LEGATO, MODE_DRUMS };
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
-              FX_TAPE, FX_SHIMMER, FX_REVERSE, FX_COUNT };
-// the reverbs (a chain puts them last, section 3.1): HALL PLATE ROOM GATED SHIMMER REVERSE
-inline bool isReverbFx(int t) { return t == FX_HALL || t == FX_PLATE || t == FX_ROOM || t == FX_GATED || t == FX_SHIMMER || t == FX_REVERSE; }
+              FX_TAPE, FX_SHIMMER, FX_REVERSE,
+              FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_DIMENSION, FX_RESONATOR, // (the effects pack, section 37: appended)
+              FX_COUNT };
+// the reverbs (a chain puts them last, section 3.1): HALL PLATE ROOM GATED SHIMMER REVERSE SPRING
+inline bool isReverbFx(int t) { return t == FX_HALL || t == FX_PLATE || t == FX_ROOM || t == FX_GATED || t == FX_SHIMMER || t == FX_REVERSE || t == FX_SPRING; }
+// the effects pack's own send programs (FxPack.h): their parameters are the slot's numbers as they are (a list's index)
+inline bool isPackFx(int t) { return t >= FX_SPRING && t <= FX_RESONATOR; }
 // the per-track insert (section 3 of docs/STELLATE88.md)
 enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRUSHER, INS_AUTOPAN, INS_COMPRESSOR, INS_TRANSIENT,
-                  INS_FUZZ, INS_DOUBLER, INS_COUNT };
+                  INS_FUZZ, INS_DOUBLER,
+                  // the effects pack (section 37: FxPack.h), then the send slots' programs as inserts (their code, Fx.cpp)
+                  INS_HARMONIZER, INS_VOCODER, INS_SPRING, INS_ROTARY, INS_WAH, INS_TREMOLO, INS_EXCITER, INS_FORMANT, INS_DEESSER,
+                  INS_RINGMOD, INS_DIMENSION, INS_TAPE, INS_RESONATOR, INS_LOFI,
+                  INS_HALL, INS_PLATE, INS_ROOM, INS_GATED, INS_SHIMMER, INS_REVERSE, INS_ECHO, INS_PINGPONG, INS_TAPEECHO,
+                  INS_ENSEMBLE, INS_FLANGER, INS_PHASER,
+                  INS_COUNT };
+// an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
+int insertSendFx(int insType);
+// an insert that runs one of the pack's send-capable programs (SPRING, HARMONIZER, ROTARY, DIMENSION, RESONATOR): its FxType
+int insertPackFx(int insType);
 extern const char* const INSERT_NAMES[INS_COUNT];
 // synced times: ECHO_SYNC for the delays (beats), RATE_SYNC for modulation, inserts and the stutter (beats)
 constexpr int numEchoSync = 9, numRateSync = 8;
@@ -242,7 +256,10 @@ int spellChord(const Chord& c, const int* prev, int nprev, int low, int* out); /
 // a track's follow: OFF, DEGREE (in the scale; the default), SEMITONE (the riff's shape), CHORD TONES (each note to the nearest)
 enum FollowMode { FOLLOW_OFF, FOLLOW_DEGREE, FOLLOW_SEMITONE, FOLLOW_TONES };
 extern const char* const FOLLOW_NAMES[4];
-struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1; };
+// key (section 37, the VOCODER's modulator; the MXA-88 desk's sidechain, section 35, is the same field): -1 the track
+// itself, 0..7 another track's voices before its inserts (heard muted too). Missing: -1.
+struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
+                    int key = -1; };
 constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.

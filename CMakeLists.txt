@@ -7,7 +7,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # The STELLATE 88 engine's sources (plain C++17: the plugin, the tests, WebAssembly and the fuzzers build them)
 set(S88_ENGINE_SOURCES
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
-  src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
+  src/stellate88/Fx.cpp src/stellate88/FxPack.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
@@ -278,6 +278,12 @@ add_executable(s88fxchain tests/s88fxchain.cpp)
 target_link_libraries(s88fxchain PRIVATE s88_engine)
 target_compile_definitions(s88fxchain PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88fxchain COMMAND s88fxchain WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The effects pack (section 37): each program's core behaviour, the sends' programs as inserts, determinism and the SIMD
+# voices, SMART MIX's estimates against the DSP, the cost
+add_executable(s88fxpack tests/s88fxpack.cpp)
+target_link_libraries(s88fxpack PRIVATE s88_engine)
+add_test(NAME s88fxpack COMMAND s88fxpack WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
 # The budget (section 22): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM

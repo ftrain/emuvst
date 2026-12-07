@@ -43,9 +43,28 @@ const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
-                                         "TAPE ECHO", "SHIMMER", "REVERSE" };
+                                         "TAPE ECHO", "SHIMMER", "REVERSE", "SPRING", "HARMONIZER", "ROTARY", "DIMENSION", "RESONATOR" };
 const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT",
-                                              "FUZZ", "DOUBLER" };
+                                              "FUZZ", "DOUBLER",
+                                              "HARMONIZER", "VOCODER", "SPRING", "ROTARY", "WAH", "TREMOLO", "EXCITER", "FORMANT", "DE-ESSER",
+                                              "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI",
+                                              "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
+                                              "ENSEMBLE", "FLANGER", "PHASER" };
+int insertSendFx(int t) {
+    switch (t) {
+    case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;
+    case INS_SHIMMER: return FX_SHIMMER; case INS_REVERSE: return FX_REVERSE; case INS_ECHO: return FX_ECHO; case INS_PINGPONG: return FX_PINGPONG;
+    case INS_TAPEECHO: return FX_TAPE; case INS_ENSEMBLE: return FX_ENSEMBLE; case INS_FLANGER: return FX_FLANGER; case INS_PHASER: return FX_PHASER;
+    default: return FX_OFF;
+    }
+}
+int insertPackFx(int t) {
+    switch (t) {
+    case INS_SPRING: return FX_SPRING; case INS_HARMONIZER: return FX_HARMONIZER; case INS_ROTARY: return FX_ROTARY;
+    case INS_DIMENSION: return FX_DIMENSION; case INS_RESONATOR: return FX_RESONATOR;
+    default: return FX_OFF;
+    }
+}
 // ---- the DSP-88's budget (docs/STELLATE88.md 22.8): cycles a sample of its capacity (dspCapacity: three processors of
 // the DSP56001's kind at 24.576 MHz, 512 instruction cycles each a sample at 48 kHz). Each program's price is three
 // times what the engine measures it takes, in ns a stereo sample on one core of an M-series Mac (tests/s88fxchain.cpp
@@ -66,6 +85,12 @@ const int FX_COST[FX_COUNT] = {
     128, // TAPE ECHO: the echo's lines and the tape's band, bump, bias and drift
     348, // SHIMMER: the hall's network and a pitch shifter in its loop (rev C: one a side)
     312, // REVERSE: a diffuser, 48 taps a side on a swelling envelope
+    // the effects pack (section 37)
+    200, // SPRING
+    100, // HARMONIZER
+    100, // ROTARY
+    40,  // DIMENSION
+    100, // RESONATOR
 };
 const int INS_COST[INS_COUNT] = {
     0,   // OFF
@@ -79,6 +104,23 @@ const int INS_COST[INS_COUNT] = {
     40,  // TRANSIENT
     104, // FUZZ: two clipping stages (each antialiased), their filters, the tone stack
     72,  // DOUBLER: a modulated line, its tone and the two pans
+    // the effects pack (section 37)
+    100, // HARMONIZER
+    300, // VOCODER
+    200, // SPRING
+    100, // ROTARY
+    40,  // WAH
+    40,  // TREMOLO
+    40,  // EXCITER
+    60,  // FORMANT
+    40,  // DE-ESSER
+    40,  // RING MOD
+    40,  // DIMENSION
+    60,  // TAPE
+    100, // RESONATOR
+    60,  // LO-FI
+    // the send slots' programs as inserts: what the send costs
+    196, 196, 248, 208, 348, 312, 56, 68, 128, 192, 36, 164,
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -801,6 +843,7 @@ Song songFromJson(const Json& j0) {
             is.mix = clampf(num(ins, "mix", 100), 0, 100);
             is.mode = std::clamp(inum(ins, "mode", 0), 0, 2);
             is.on = inum(ins, "on", 1) ? 1 : 0;
+            is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
             ++tr.nInserts;
         };
         if (tj["inserts"].isArray()) for (const auto& ins : tj["inserts"].items()) insertFrom(ins);

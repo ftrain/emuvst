@@ -120,6 +120,15 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
 // {ops: [...], report: {...}}: the levels and song.mix.gain for the screen to apply as one step (opts: {target LUFS,
 // limit dB of limiting at the 99th percentile, apply: true}). doc: the song's JSON (the ops' paths), s: as parsed
 Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts);
+// The effects pack's inserts and the sends' programs as inserts (section 37): what one does to a track's level at its
+// MIX, dB of power, over a sound held through it (a chord at -18 dBFS: what goes in decides a little, a resonance more).
+// Its wet, as a power against the track's, and whether the wet goes with the dry (a gain, a filter: amplitudes add) or
+// not (a shifted voice, a tail: powers add). 0 for any other type.
+struct PackLevel { double wet = 1; bool correlated = true; bool known = false; };
+PackLevel packLevel(int type, const float* p);
+double insertLevelDb(const InsertSlot& in);
+// a send slot of the pack (SPRING .. RESONATOR): its output's power against its input's, dB (its RETURN apart)
+double packSendDb(const FxSlot& x);
 
 } // namespace smart
 } // namespace s88

@@ -47,6 +47,7 @@ struct DelayLine {
 };
 
 class Reverb; // DSP-88 rev B (Reverb.h)
+class Spring; class Harmonizer; class Rotary; class Dimension; class Resonator; struct FxCtx; // the effects pack (FxPack.h)
 class Echo;
 class Reverse;
 
@@ -59,6 +60,7 @@ public:
     // SHIMMER and ENSEMBLE)
     void set(const FxSlot& slot, double bpm, int rev = DSP_REV_B);
     void setClock(double pos16, double inc16) { clkPos = pos16; clkInc = inc16; } // musical time, for synced rates
+    void setCtx(const FxCtx* c) { ctx = c; } // the song as it plays (the pack's programs: its key, its chord), or nullptr
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
 
@@ -70,6 +72,14 @@ private:
     std::unique_ptr<Reverb> verb;
     std::unique_ptr<Echo> echo;
     std::unique_ptr<Reverse> rvs; // REVERSE (Reverb.cpp)
+    // the effects pack's send programs (FxPack.h): their parameters as the slot has them (raw: a list's index)
+    std::unique_ptr<Spring> spring;
+    std::unique_ptr<Harmonizer> harm;
+    std::unique_ptr<Rotary> rotary;
+    std::unique_ptr<Dimension> dim;
+    std::unique_ptr<Resonator> reso;
+    float raw[4] = { 50, 50, 50, 50 };
+    const FxCtx* ctx = nullptr;
     int rev = DSP_REV_B;
 
     double sr = 48000;

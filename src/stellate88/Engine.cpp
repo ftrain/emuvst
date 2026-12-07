@@ -51,6 +51,7 @@ void Engine::prepare(double rate, int block) {
     sendBuf.assign(size_t(numFx * 2 * maxBlock), 0.f);
     fxOut.assign(size_t(numFx * 2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
+    keyBuf.assign(size_t(numTracks * maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
     for (auto& e : eqs) e.prepare(sr);
@@ -65,6 +66,9 @@ void Engine::prepare(double rate, int block) {
 }
 
 void Engine::setSnapshot(std::unique_ptr<Snapshot> s) {
+    // a send's program as an insert (section 37) gets its memory here, off the audio thread, the first time it is asked for
+    if (s) for (int t = 0; t < std::min(numTracks, s->song.nTracks); ++t)
+        for (int k = 0; k < std::min(maxInserts, s->song.tracks[size_t(t)].nInserts); ++k) inserts[t][k].provision(s->song.tracks[size_t(t)].inserts[size_t(k)].type);
     delete pending.exchange(s.release());
 }
 

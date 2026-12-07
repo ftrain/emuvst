@@ -1,5 +1,6 @@
 #include "Fx.h"
 #include "Reverb.h"
+#include "FxPack.h"
 #include <algorithm>
 #include <cmath>
 
@@ -48,6 +49,12 @@ void FxSlotProc::prepare(double rate) {
     if (!verb) verb = std::make_unique<Reverb>();
     if (!echo) echo = std::make_unique<Echo>();
     if (!rvs) rvs = std::make_unique<Reverse>();
+    if (!spring) spring = std::make_unique<Spring>();
+    if (!harm) harm = std::make_unique<Harmonizer>();
+    if (!rotary) rotary = std::make_unique<Rotary>();
+    if (!dim) dim = std::make_unique<Dimension>();
+    if (!reso) reso = std::make_unique<Resonator>();
+    spring->prepare(sr); harm->prepare(sr); rotary->prepare(sr); dim->prepare(sr); reso->prepare(sr);
     verb->prepare(sr);
     echo->prepare(sr);
     rvs->prepare(sr);
@@ -61,6 +68,11 @@ void FxSlotProc::reset() {
     if (verb) verb->reset(); // ---- DSP-88 rev B hook
     if (echo) echo->reset();
     if (rvs) rvs->reset();
+    if (spring) spring->reset();
+    if (harm) harm->reset();
+    if (rotary) rotary->reset();
+    if (dim) dim->reset();
+    if (reso) reso->reset();
     ensSlow = ensFast = 0;
     for (auto& d : dl) d.clear();
     for (auto& d : ens) d.clear();
@@ -75,6 +87,7 @@ void FxSlotProc::reset() {
 void FxSlotProc::set(const FxSlot& slot, double newBpm, int newRev) {
     float np[4];
     for (int i = 0; i < 4; ++i) np[i] = clampf(slot.p[i], 0, 100) / 100;
+    for (int i = 0; i < 4; ++i) raw[i] = clampf(slot.p[i], 0, 100);
     const bool changed = slot.type != type || np[0] != p[0] || np[1] != p[1] || np[2] != p[2] || np[3] != p[3]
         || slot.sync != sync || slot.div != div || (slot.sync && newBpm != bpm) || newRev != rev;
     if (!changed && !dirty) return;
@@ -162,6 +175,17 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
     case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED: case FX_SHIMMER:
         verb->process(inL, inR, outL, outR, n);
         return;
+    // the effects pack (FxPack.h, section 37): the same programs the inserts run
+    case FX_SPRING: case FX_HARMONIZER: case FX_ROTARY: case FX_DIMENSION: case FX_RESONATOR: {
+        static const FxCtx none;
+        const FxCtx& c = ctx ? *ctx : none;
+        if (type == FX_SPRING) spring->process(raw, inL, inR, outL, outR, n, c);
+        else if (type == FX_HARMONIZER) harm->process(raw, inL, inR, outL, outR, n, c);
+        else if (type == FX_ROTARY) rotary->process(raw, inL, inR, outL, outR, n, c);
+        else if (type == FX_DIMENSION) dim->process(raw, inL, inR, outL, outR, n, c);
+        else reso->process(raw, inL, inR, outL, outR, n, c);
+        return;
+    }
     case FX_ECHO: case FX_PINGPONG: case FX_TAPE:
         echo->process(inL, inR, outL, outR, n);
         return;

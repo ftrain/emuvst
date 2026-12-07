@@ -38,7 +38,19 @@ void InsertProc::prepare(double rate) {
     sr = rate;
     for (auto& r : ring) r.assign(size_t(sr * 3), 0);
     dbl.init(size_t(sr * 0.08));
+    pk.prepare(sr, ring);
+    harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr);
+    if (host) host->prepare(sr);
+    if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
     reset();
+}
+
+void InsertProc::provision(int t) {
+    if (insertSendFx(t) == FX_OFF || hosted.load(std::memory_order_acquire) || spare.load(std::memory_order_acquire)) return;
+    auto* f = new FxSlotProc();
+    f->prepare(sr);
+    FxSlotProc* none = nullptr;
+    if (!spare.compare_exchange_strong(none, f)) delete f;
 }
 
 void InsertProc::reset() {
@@ -62,9 +74,11 @@ void InsertProc::reset() {
     haveLast = false;
     phOff = 0;
     lastBeats = -1;
+    pk.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset();
+    if (host) host->reset();
 }
 
-void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {
+void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx) {
     if (s.type != type) { // a new effect fades in from dry
         if (s.type != INS_OFF) { reset(); wet = 0; }
         type = s.type == INS_OFF && wet > 1e-4f ? type : s.type;
@@ -73,6 +87,15 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     const float target = s.type == INS_OFF ? 0.f : clampf(s.mix, 0, 100) / 100;
     if (type == INS_OFF || (target == 0 && wet < 1e-4f)) { wet = 0; type = s.type; return; }
     const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
+    if (type >= INS_HARMONIZER) { // the effects pack and the sends' programs (section 37)
+        FxCtx c;
+        if (ctx) c = *ctx;
+        else { c.pos16 = clk.pos16; c.inc16 = clk.inc16; c.bpm = clk.bpm; c.running = clk.running; }
+        c.seed = seed;
+        pack(s, L, R, n, clk, c, target, wk);
+        if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
+        return;
+    }
     // the chopper keeps its ring running and works on the whole block
     if (type == INS_CHOPPER) {
         // process wet into the buffers, mixing with dry inside
@@ -348,6 +371,59 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     for (int q = 0; q < 4; ++q) lastP[q] = p[q];
     haveLast = true;
     if (s.type == INS_OFF && wet < 1e-4f) type = INS_OFF;
+}
+
+// The pack's programs and the sends' (section 37): in pieces of 256, the program's output against the track by MIX. A
+// send's program as an insert: an ECHO's TIME is its synced division (as the send's SYNC, always on); its wet at the
+// send's RETURN 100 (x 1.4); a FLANGER's and a PHASER's (which carry the dry already) and an ENSEMBLE's (its lines add
+// up) brought to about the track's level.
+void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, const FxCtx& c, float target, float wk) {
+    const float* p = s.p;
+    switch (type) {
+    case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI:
+        pk.process(type, p, L, R, n, c, target, wet);
+        return;
+    default: break;
+    }
+    const int fxT = insertSendFx(type);
+    if (fxT != FX_OFF && !host) {
+        if (FxSlotProc* sp = spare.exchange(nullptr, std::memory_order_acq_rel)) { host.reset(sp); host->reset(); hosted.store(true, std::memory_order_release); }
+        else return; // (not made yet: dry)
+    }
+    float g = 1;
+    if (fxT != FX_OFF) {
+        FxSlot fs;
+        fs.type = fxT;
+        for (int q = 0; q < 4; ++q) fs.p[q] = clampf(p[q], 0, 100);
+        if (fxT == FX_ECHO || fxT == FX_PINGPONG || fxT == FX_TAPE) { fs.sync = 1; fs.div = std::clamp(int(std::lround(p[0])), 0, numEchoSync - 1); fs.p[0] = 50; }
+        host->set(fs, clk.bpm, c.dspRev);
+        g = fxT == FX_FLANGER || fxT == FX_PHASER ? 0.7f : fxT == FX_ENSEMBLE ? 0.45f : 1.4f;
+    }
+    for (int i0 = 0; i0 < n; i0 += 256) {
+        const int m = std::min(256, n - i0);
+        float* xl = L + i0;
+        float* xr = R + i0;
+        FxCtx cc = c;
+        cc.pos16 = c.pos16 + c.inc16 * i0;
+        if (c.side) cc.side = c.side + i0;
+        float* yl = tw[0];
+        float* yr = tw[1];
+        if (fxT != FX_OFF) { host->setClock(cc.pos16, cc.inc16); host->setCtx(&cc); host->process(xl, xr, yl, yr, m); host->setCtx(nullptr); }
+        else switch (type) {
+            case INS_HARMONIZER: harm.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_VOCODER: voc.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_SPRING: spring.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_ROTARY: rot.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_DIMENSION: dim.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_RESONATOR: reso.process(p, xl, xr, yl, yr, m, cc); break;
+            default: return;
+        }
+        for (int j = 0; j < m; ++j) {
+            wet += (target - wet) * wk;
+            xl[j] += (yl[j] * g - xl[j]) * wet;
+            xr[j] += (yr[j] * g - xr[j]) * wet;
+        }
+    }
 }
 
 void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {

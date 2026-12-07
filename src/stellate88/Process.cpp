@@ -142,19 +142,59 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     // ---- the DSP-88's budget (22.8): the sends' programs, then each insert in track order while it fits
     bool dspFits[numTracks][maxInserts];
     st.dspLoad = dspLoad(S, dspFits, &st.dspBypassed);
+    // ---- the effects pack (section 37): what its programs know of the song now (the key, the scale, the chord track at
+    // this beat), and the keys an insert listens to (a track as one, before anything moves it)
+    FxCtx songCtx;
+    songCtx.pos16 = clk.pos16; songCtx.inc16 = clk.inc16; songCtx.bpm = bpm; songCtx.running = playing;
+    songCtx.keyPc = ((S.key % 12) + 12) % 12;
+    songCtx.scale = pack::scaleMask(S.scale);
+    songCtx.dspRev = S.machine.dsp;
+    {
+        long sceneBar = 0;
+        const double p16 = std::max(0.0, clk.pos16);
+        const long bar = long(std::floor(p16 / 16));
+        const int scene = S.scenes.empty() ? -1 : sceneFor(bar, sceneBar);
+        if (scene >= 0) {
+            const Chord ch = chordAt(S, scene, double(sceneBar) * 4 + std::floor(std::fmod(p16, 16.0) / 4));
+            if (ch.n > 0) {
+                songCtx.chordRoot = ((ch.root % 12) + 12) % 12;
+                for (int q = 0; q < ch.n && q < 6; ++q) songCtx.chord = uint16_t(songCtx.chord | (1u << (((ch.root + ch.tones[q]) % 12 + 12) % 12)));
+            }
+        }
+    }
+    uint32_t keyMask = 0;
+    for (int t = 0; t < S.nTracks; ++t)
+        for (int k = 0; k < S.tracks[size_t(t)].nInserts; ++k) {
+            const InsertSlot& is = S.tracks[size_t(t)].inserts[size_t(k)];
+            if (is.on && is.type == INS_VOCODER && is.key >= 0 && is.key < S.nTracks && is.key != t) keyMask |= 1u << is.key;
+        }
+    for (int t = 0; t < S.nTracks; ++t) {
+        if (!((keyMask >> t) & 1)) continue;
+        const float* l = &trackBuf[size_t(t * 2 * maxBlock)];
+        const float* r = l + maxBlock;
+        float* kb = &keyBuf[size_t(t * maxBlock)];
+        for (int i = 0; i < n; ++i) kb[i] = (l[i] + r[i]) * 0.5f;
+    }
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
         aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
         aR[t] = aL[t] + maxBlock;
+        FxCtx tctx = songCtx; // (the track's: its newest note)
+        if (tr.nInserts > 0) {
+            uint64_t best = 0;
+            for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; tctx.note = v.note; } }
+        }
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
             if (tr.inserts[size_t(k)].on && dspFits[t][k]) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
-                if (!tr.genT) { inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, dice); continue; }
-                InsertSlot is = tr.inserts[size_t(k)]; // moved: its four parameters (INSERT n P1..P4) and its mix
+                const InsertSlot& own = tr.inserts[size_t(k)];
+                tctx.side = own.type == INS_VOCODER && own.key >= 0 && own.key < S.nTracks && own.key != t ? &keyBuf[size_t(own.key * maxBlock)] : nullptr;
+                if (!tr.genT) { inserts[t][k].process(own, aL[t], aR[t], n, clk, dice, &tctx); continue; }
+                InsertSlot is = own; // moved: its four parameters (INSERT n P1..P4) and its mix
                 for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);
                 is.mix = tmove(t, dIns + k * 5 + 4, is.mix);
-                inserts[t][k].process(is, aL[t], aR[t], n, clk, dice);
+                inserts[t][k].process(is, aL[t], aR[t], n, clk, dice, &tctx);
             }
         { // the strip EQ (14.1): a lane writes a value (0..127), a perform move of the track's own shifts it from there
             EqSettings e = tr.eq;
@@ -237,6 +277,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         const FxSlot& slot = S.fx[size_t(k)];
         fx[k].set(slot, bpm, S.machine.dsp);
         fx[k].setClock(clk.pos16, clk.inc16);
+        fx[k].setCtx(&songCtx);
         if (slot.type == FX_OFF || ran[k]) continue;
         float* fl = &fxOut[size_t(k * 2 * maxBlock)];
         float* fr = fl + maxBlock;
