@@ -115,7 +115,7 @@ export const icons = {
     16: P => P.rect(2, 2, 12, 12, 'o').outline().rect(4, 4, 8, 8, '#').rect(5, 5, 6, 6, 'Z').rect(6, 6, 4, 4, '#').rect(7, 7, 2, 2, 'r'),
     32: P => P.rect(3, 3, 26, 26, 'o').outline().rect(7, 7, 18, 18, '#').rect(8, 8, 16, 16, 'y').rect(12, 12, 8, 8, '#').rect(13, 13, 6, 6, 'r') },
   'ex:mangles': { is: 'MANGLES: a laundry mangle, two rollers in a frame and the crank to turn them',
-    16: P => P.rect(2, 2, 2, 11, 'n').rect(10, 2, 2, 11, 'n').rect(2, 12, 10, 2, 'n').rect(5, 3, 4, 3, 'w').rect(5, 7, 4, 3, 'w').rect(12, 2, 2, 3, 'm').outline(),
+    16: 'pMangle@16',
     32: P => { P.rect(3, 3, 4, 23, 'n').rect(22, 3, 4, 23, 'n').rect(3, 24, 23, 4, 'n').rect(8, 5, 13, 7, 'w').rect(8, 13, 13, 7, 'w').rect(26, 9, 2, 2, 'm').rect(27, 3, 2, 6, 'm').outline();
       return P.rect(9, 8, 11, 1, 'S').rect(9, 16, 11, 1, 'S'); } },
   'ex:chords': { is: 'CHORDS: three note heads on one stem, on the staff (the CHORDS page\'s own icon)', 16: 'chord@16', 32: 'chord@32' },
