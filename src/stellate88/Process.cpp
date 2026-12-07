@@ -31,7 +31,7 @@ void Engine::runCommand(const Command& c) {
     case Command::AllOff: allOff(); clearLive(); break;
     case Command::AllOffSoft: allOffSoft(); clearLive(); break;
     case Command::SetMode:
-        if (c.a != mode) { mode = c.a; sceneModeAt = -1; if (playing) relocate(pos16); }
+        if (c.a != mode) { mode = c.a; sceneModeAt = -1; songAt = -1; if (playing) relocate(pos16); }
         break;
     case Command::SetRec: rec = c.a != 0; break;
     case Command::SetMetro: metro = c.a != 0; break;
@@ -298,6 +298,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         else pos16 = host.pos16;
     } else if (hostWasPlaying && sync) stop(); // the host stopped
     hostWasPlaying = follow_;
+    if (songAt >= 0 && (!playing || follow_)) songAt = -1; // (the host's clock leads: no locate of ours)
+    if (songAt >= 0 && pos16 >= songAt - 1e-9) songHandover();
 
     for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
     if (S.machine.dac != dacMode) { dacMode = S.machine.dac; for (auto& cv : convs) cv.reset(); } // PERIOD or CLEAN: the converters start clean
