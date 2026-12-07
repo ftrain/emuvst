@@ -36,7 +36,7 @@ const dLabel = id => (V.destLabel ? V.destLabel(id, U.track) : id) || id;
 function routes(r, p) {
   const b = LO.header(r, p), pt = V.patch(), mod = pt.mod || [], used = mod.map((m, k) => [m, k]).filter(([m]) => ML().assigned(m));
   const rows = [
-    { row: [B('lo.sheet', { kind: 'modAdd' }, 'ADD A ROUTE', 'plus', { face: 'plus', inkOff: 'white', w: '2fr' }), B('mod.init', {}, 'INIT', 'init')] },
+    { row: [B('lo.sheet', { kind: 'modAdd' }, 'ADD A ROUTE', 'plus', { primary: true, w: '2fr' }), B('mod.init', {}, 'INIT', 'init')] },
     { row: [B('lo.sheet', { kind: 'modulate' }, 'MODULATE…', 'pMod'), B('lo.sheet', { kind: 'automate' }, 'AUTOMATE…', 'pPattern')] },
     { head: used.length + ' OF ' + ML().NR() + ' ROUTES' },
   ];

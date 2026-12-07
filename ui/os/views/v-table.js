@@ -656,7 +656,7 @@ function automorph(set, d, op, plays, x, y, w, h) {
   const m = op.morph || D.newMorph();
   K.button('tb.aim', r.x, r.y, r.w, 26, { cmd: 'table.aim', iconSize: 16, label: T.aim ? (T.view === 3 ? 'AIMING: CLICK THE GRID' : isCube(d) && T.view === 2 ? 'AIMING: CLICK IN THE CUBE' : 'AIMING: CLICK FRAMES') : 'AIM', col: 'amber', ink: 'ink' });
   K.button('tb.mon', r.x, r.y + 32, 70, 18, { cmd: 'morph.on', label: m.on ? 'ON' : 'OFF', col: 'play', ink: 'ink' });
-  K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
+  K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', args: {}, opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
   // the legs, as words
   const ly = r.y + 58, rowH = 20, rows = Math.floor((r.h - 58 - 24) / rowH);
   if (isCube(d)) { // on a cube it starts from a point (a frame is a corner of it): X, Y and Z, set by hand like the legs
@@ -672,8 +672,8 @@ function automorph(set, d, op, plays, x, y, w, h) {
       ['x', 'y', 'z'].forEach((key, axis) => K.field('tb.sp' + k + key, r.x + 10 + axis * 38, yy, 37, 18, { cmd: 'morph.point', get: () => st[key] || 0, set: v => C.exec('morph.point', { k, axis, value: v }), min: 0, max: 127, step: 1, def: 0, bare: true, col: ['mR', 'mG', 'mB'][axis], tip: C.tipOf('morph.point', { k, axis }) }));
     } else K.elide('tb.sn' + k, r.x, yy + 9, 96, (k + 1) + ' TO ' + name, 'ink', 'small');
     const tx0 = st.x != null && isCube(d) ? 125 : 100; // (a point's X Y Z take a little more room than a frame's name)
-    if (st.sync) K.pick('tb.sst' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'Leg time, in beats' });
-    else K.field('tb.stm' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', get: () => st.time, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'Leg time' });
+    if (st.sync) K.pick('tb.sst' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', args: { k }, opts: D.SYNCS, get: () => st.sync, set: v => C.exec('morph.time', { k, sync: Math.max(1, v) }), tip: 'Leg time, in beats' });
+    else K.field('tb.stm' + k, r.x + tx0, yy, r.w - tx0 - 46, 18, { cmd: 'morph.time', args: { k }, get: () => st.time, set: v => C.exec('morph.time', { k, time: v }), min: 10, max: 20000, step: 10, def: 400, fmt: K.ms, tip: 'Leg time' });
     K.button('tb.ssy' + k, r.x + r.w - 42, yy, 20, 18, { cmd: 'morph.sync', args: { k }, label: '', col: 'amber', ink: 'ink' });
     K.button('tb.sdel' + k, r.x + r.w - 20, yy, 20, 18, { cmd: 'morph.delLeg', args: { k }, label: '' });
   });

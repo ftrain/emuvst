@@ -168,14 +168,14 @@ function panel(x, y, w, h) {
   yy += 22;
   K.textField('bd.lyric', r.x, yy, r.w, 18, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, elide: true, placeholder: 'lyric (empty: the style\'s words)', tip: C.tipOf('band.lyric'), font: 'ui' });
   yy += 24;
-  K.button('bd.new', r.x, yy, r.w, 30, { cmd: 'band.newSong', args: { genre: name }, icon: 'play', label: name ? 'NEW ' + name + ' SONG' : 'NEW SONG', face: 'plusDk', inkOff: 'white', font: 'head', iconSize: 12 });
+  K.button('bd.new', r.x, yy, r.w, 30, { cmd: 'band.newSong', args: { genre: name }, icon: 'play', label: name ? 'NEW ' + name + ' SONG' : 'NEW SONG', primary: true, font: 'head', iconSize: 12 });
   yy += 40;
   // MIX IN: how far, then this song pushed toward the genre
   K.section(r.x, yy, r.w, 'MIX IT INTO THIS SONG'); yy += 12;
   const cs = K.cols(r.x, r.w, AMOUNTS.map(() => '1fr'), 4);
   AMOUNTS.forEach((v, i) => K.button('bd.amt' + i, cs[i][0], yy, cs[i][1], 22, { cmd: 'band.mixAmount', args: { value: v }, label: v + '%', col: 'select', on: amount() === v }));
   yy += 28;
-  K.button('bd.mix', r.x, yy, r.w, 30, { cmd: 'band.mixIn', args: { genre: name }, icon: 'star', label: name ? 'MIX IN ' + name + ' ' + amount() + '%' : 'MIX IN', face: 'plusDk', inkOff: 'white', font: 'head', iconSize: 12 });
+  K.button('bd.mix', r.x, yy, r.w, 30, { cmd: 'band.mixIn', args: { genre: name }, icon: 'star', label: name ? 'MIX IN ' + name + ' ' + amount() + '%' : 'MIX IN', primary: true, font: 'head', iconSize: 12 });
   yy += 40;
   // UNDO, big; ARRANGE
   const st = lastStep();

@@ -173,7 +173,7 @@ function draw(r) {
   const ex = lx + lw + 10, ew = c.x + c.w - 6 - ex, total = Math.max(16, pr.chords.reduce((a, q) => a + q.beats, 0)), bw = ew / total * 4;
   let y = c.y;
   K.label('ch.seq', ex, y + 6, 300, pr.name + ' · ' + pr.chords.length + ' CHORDS · ' + Math.round(pr.chords.reduce((a, q) => a + q.beats, 0) / 4 * 10) / 10 + ' BARS', 'g3', 'small');
-  K.button('ch.addend', ex + ew - 80, y, 80, 16, { cmd: 'chord.add', args: { p, i: pr.chords.length - 1 }, label: 'CHORD', face: 'plus', font: 'small' });
+  K.button('ch.addend', ex + ew - 80, y, 80, 16, { cmd: 'chord.add', args: { p, i: pr.chords.length - 1 }, label: 'CHORD', primary: true, font: 'small' });
   y += 20;
   const by = y, bh = 40;
   G.well(ex, by, ew, bh, 'well2');

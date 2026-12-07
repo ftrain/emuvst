@@ -126,7 +126,7 @@ function draw(r) {
   }
   K.region(wx, c.y, ww, wh, { id: 'sm.wave', cmd: 'sample.audition', tip: 'Click to listen. Amber lines mark slices', click: () => grp && C.exec('sample.audition', { group: grp.group }) });
   const ay = c.y + wh + 10, ac = K.cols(wx, ww, ['3fr', '2fr', 30, '1.4fr', '1fr', '1fr', '1.8fr'], 4);
-  K.button('sm.use', ac[0][0], ay, ac[0][1], 24, { cmd: 'sample.use', args: {}, face: 'select', inkOff: 'white' });
+  K.button('sm.use', ac[0][0], ay, ac[0][1], 24, { cmd: 'sample.use', args: {}, primary: true });
   K.button('sm.play', ac[1][0], ay, ac[1][1], 24, { cmd: 'sample.play' });
   K.label('sm.chop', ac[2][0], ay + 12, ac[2][1], 'CHOP', 'g4', 'small');
   ['AUTO', 8, 16].forEach((how, j) => K.button('sm.chop' + how, ac[3 + j][0], ay, ac[3 + j][1], 24, { cmd: 'sample.chop', args: { how } }));
