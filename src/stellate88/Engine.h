@@ -91,7 +91,8 @@ struct MidiEvent { int offset = 0; uint8_t status = 0, d1 = 0, d2 = 0; };
 
 struct Status {
     int nTracks = 8;
-    float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks]
+    float meters[numTracks + 1] = {}; // tracks, then the master at [numTracks] (the louder side)
+    float masterLR[2] = {};          // the master's left and right, each its own peak (the same decay)
     float activity[numTracks][numVoices] = {};
     int pool[numTracks] = {};  // the slots each track's voices take now (section 22)
     int slots = 0, slotsMax = poolPeriod; // the whole machine's, and the pool

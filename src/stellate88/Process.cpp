@@ -595,10 +595,12 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     // status
     Status& o = sbuf[sBack];
     const float decay = std::pow(0.85f, float(n) / 2048);
-    float mp = 0;
-    for (int i = 0; i < n; ++i) mp = std::max(mp, std::max(std::fabs(mainL[i]), std::fabs(mainR[i])));
+    float pl = 0, pr = 0;
+    for (int i = 0; i < n; ++i) { pl = std::max(pl, std::fabs(mainL[i])); pr = std::max(pr, std::fabs(mainR[i])); }
     st.nTracks = S.nTracks;
-    st.meters[numTracks] = std::max(st.meters[numTracks] * decay, mp);
+    st.masterLR[0] = std::max(st.masterLR[0] * decay, pl);
+    st.masterLR[1] = std::max(st.masterLR[1] * decay, pr);
+    st.meters[numTracks] = std::max(st.masterLR[0], st.masterLR[1]);
     st.slots = 0;
     st.slotsMax = poolSize();
     for (int t = 0; t < numTracks; ++t) { // (section 35: the pad strips' and the groups' meters)

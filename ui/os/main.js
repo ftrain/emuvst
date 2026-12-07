@@ -194,10 +194,10 @@ function frontPanel() {
   K.button('t.redo', f.take(26), y, 26, h, { cmd: 'edit.redo', label: '' });
   // the budget: the slots in use, the ROM and the RAM (section 22); then the master volume, always in reach, and the output
   if (V.budgetGauge) V.budgetGauge('t.budget', f.take(18), y, 18, h);
-  f.take(4); const mw = W - 6 - 12 - f.x;
+  f.take(4); const mw = W - 6 - 14 - f.x;
   if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
-    const mx = W - 6 - 8; K.meter(mx, y, 8, h, M.masterMeter, { up: true, segs: 8 });
-    K.region(mx, y, 8, h, { id: 't.meter', tip: 'Output level' }); }
+    const mx = W - 6 - 10; K.meterLR(mx, y, 10, h, M.masterLR, { up: true, segs: 8 });
+    K.region(mx, y, 10, h, { id: 't.meter', tip: 'Output level, left and right' }); }
 }
 V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
 
@@ -346,7 +346,7 @@ function statusBar() {
   const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88');
   K.elide('status', 8, 631, W - 200, s, fresh ? 'recDk' : 'ink', 'ui');
   K.label('status.out', W - 168, 631, 30, 'OUT', 'g4', 'small');
-  K.meter(W - 137, 625, 134, 12, M.meters ? M.meters[M.meters.length - 1] : 0, { segs: 24, bg: 'g13', unlit: 'g11' });
+  K.meterLR(W - 137, 625, 134, 12, M.masterLR, { segs: 24, bg: 'g13', unlit: 'g11' });
 }
 
 // ======================================================================= files the transport reaches

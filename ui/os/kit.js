@@ -598,6 +598,13 @@ K.meter = (x, y, w, h, raw, o = {}) => {
   return f;
 };
 
+// a stereo meter: the left and the right, side by side (standing, o.up) or the left above the right (lying), a pixel apart
+K.meterLR = (x, y, w, h, lr, o = {}) => {
+  const l = lr ? lr[0] : 0, r = lr ? lr[1] : 0;
+  if (o.up) { const a = (w - 1) >> 1; K.meter(x, y, a, h, l, o); K.meter(x + w - a, y, a, h, r, o); }
+  else { const a = (h - 1) >> 1; K.meter(x, y, w, a, l, o); K.meter(x, y + h - a, w, a, r, o); }
+};
+
 // ======================================================================= text: fields and areas (one editor for all)
 // K.textField (one line) and K.textArea (lines, wrapped, a scroll bar when they overflow) are one editor, the model in
 // ui/os/text.js (S88Text): a click puts the caret at the character clicked (the fonts' own advances), a drag selects

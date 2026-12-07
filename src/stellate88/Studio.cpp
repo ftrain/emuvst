@@ -491,6 +491,7 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"meters\":[";
     for (int i = 0; i < nt; ++i) { num(s.meters[i]); o += ','; }
     num(s.meters[numTracks]);
+    o += "],\"masterLR\":["; num(s.masterLR[0]); o += ','; num(s.masterLR[1]);
     o += "],\"activity\":[";
     for (int t = 0; t < nt; ++t) {
         if (t) o += ',';

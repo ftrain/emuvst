@@ -401,7 +401,7 @@ function readouts(x, y, w) {
 // the master's strip, at the right end of the row: what the strips and the three returns sum into, top to bottom in the
 // order the engine runs it (Process.cpp, then Master.cpp): the master level, the song's trim (GAIN; COMP is the
 // tracks' drive and resonance compensation), mono bass, the glue compressor, the true-peak limiter, the tape, the DAC
-// (its bits and dither); then the output's meter beside the limiter's gain reduction
+// (its bits and dither); then the output's meters (left, right) beside the limiter's gain reduction
 function masterStrip(x, y, w, h) {
   const m = mixOf(M.song), glue = mixStat('glue'), RH = 16, RS = RH + V.BAR_GAP;
   G.bevel(x, y, w, h, true, 'g12'); G.frame(x - 1, y - 1, w + 2, h + 2, 'ink');
@@ -430,10 +430,10 @@ function masterStrip(x, y, w, h) {
   // the output's meter and the limiter's gain reduction (0 to 12 dB, down from the top), as tall as the strip has room
   const mh = y + h - 4 - yy, segs = Math.max(4, Math.floor((mh - 2) / 4)), mw = iw - 22;
   const gr = clamp((mixStat('limiter') || 0) / 12, 0, 1);
-  K.meter(ix, yy, mw, segs * 4 + 1, M.masterMeter != null ? M.masterMeter : M.meters && M.meters[M.meters.length - 1], { up: true, segs }); // (the toolkit's meter, standing)
+  K.meterLR(ix, yy, mw, segs * 4 + 1, M.masterLR, { up: true, segs }); // (the toolkit's meters, standing: left, right)
   G.fill(ix + iw - 18, yy, 18, segs * 4 + 1, 'well');
   for (let k = 0; k < segs; ++k) if (k / segs < gr) G.fill(ix + iw - 16, yy + 1 + k * 4, 14, 3, 'amber'); // (k from the top here)
-  K.region(ix, yy, mw, segs * 4 + 1, { id: 'mx.mout', tip: 'The output level' });
+  K.region(ix, yy, mw, segs * 4 + 1, { id: 'mx.mout', tip: 'The output level, left and right' });
   K.region(ix + iw - 18, yy, 18, segs * 4 + 1, { id: 'mx.mgr', tip: 'The limiter\'s gain reduction, 0 to 12 dB' });
 }
 // the desk's master rows (section 35): the master EQ, MONO, A/B and the phase meter, a panel beside the insert editor
