@@ -227,6 +227,11 @@ target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_au
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 target_include_directories(STELLATE88 PRIVATE src/stellate88)
 
+# the standalone app opens the mix and every track's output on the device (18 channels: 1-2 the mix, 3-4 track 1, ...)
+if(TARGET STELLATE88_Standalone)
+  target_compile_definitions(STELLATE88_Standalone PRIVATE "JucePlugin_PreferredChannelConfigurations={0,18}")
+endif()
+
 # the big audio into Resources, for every bundle (the plugin reads it from there; BinaryData is the fallback)
 foreach(fmt VST3 AU Standalone)
   if(TARGET STELLATE88_${fmt})

@@ -509,6 +509,24 @@ Unchanged from the MULTI86 (channels per track, FOLLOW, host sync, separate outp
 notes go through the track's mangles (an ARP on a part arpeggiates what Ableton plays), CC 1 to the
 mod wheel, CC 5 glide time, CC 65 glide on/off, and the 94 automatable parameters.
 
+### Separate outputs (2026-12-07, branch s88-outputs)
+
+Nine stereo buses: **Main** (the mix, always on) and **Track 1** to **Track 8**, off until the host turns them on.
+A track's output is its strip after the inserts, the EQ and the fader and pan, before the sends, the groups and
+the master; the track is in the mix as well, so a DAW can take the mix and the tracks at once. A muted track's
+output fades with its fader. The buses keep the names Track 1..8: JUCE fixes a bus's name when the plugin is made,
+so they cannot follow the tracks' names; the track numbers are on every strip.
+
+**The standalone app** opens 18 channels on the audio device: 1-2 the mix, 3-4 track 1, ... 17-18 track 8
+(`JucePlugin_PreferredChannelConfigurations` on the standalone target only). JUCE's standalone player turns a
+plugin's extra outputs off; in the standalone app `isBusesLayoutSupported` accepts only all nine on, so they stay
+on, and a device with fewer channels plays the first ones (the mix on a stereo device). Not yet heard on a
+multichannel interface.
+
+**Tests.** `s88mix`: four tracks each holding a tone (110, 156, 233, 349 Hz, none a harmonic of another); each
+output carries its own tone, with every other track's more than 80 dB under it (105 dB as measured, a Hann-window
+DFT); the outputs of tracks the song does not have are silent; a muted track's output is under -180 dB.
+
 ## 8. Stellate
 
 Paul: *"go get stellate.app and look at the recent branches. We have an incredibly simple composition

@@ -122,6 +122,11 @@ public:
         studio.onParamFromSong = [this](int i, float v) {
             if (auto* p = params[size_t(i)]; p != nullptr && std::abs(p->get() - v) > 1e-4f) p->setValueNotifyingHost(p->convertTo0to1(v));
         };
+        if (wrapperType == wrapperType_Standalone) { // the standalone app: every output on, to the device's channels (1-2 the mix, 3-4 track 1, ...)
+            auto l = getBusesLayout();
+            for (auto& b : l.outputBuses) b = juce::AudioChannelSet::stereo();
+            setBusesLayout(l);
+        }
         loadLibrary();
         studio.setSong(resourceString("songs/river.json"));
         lastParam.fill(std::numeric_limits<float>::quiet_NaN());
@@ -146,6 +151,14 @@ public:
     }
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         if (l.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
+        // The standalone app keeps all nine outputs on: JUCE's player would turn the track outputs off (it opens one
+        // bus as wide as the device), so it is refused that, and the app opens 18 channels (CMakeLists.txt); a device
+        // with fewer plays the first ones (the mix on 1-2).
+        if (wrapperType == wrapperType_Standalone) {
+            if (l.outputBuses.size() != s88::numTracks + 1) return false;
+            for (const auto& b : l.outputBuses) if (b != juce::AudioChannelSet::stereo()) return false;
+            return l.inputBuses.isEmpty();
+        }
         for (int i = 1; i < l.outputBuses.size(); ++i)
             if (!l.outputBuses[i].isDisabled() && l.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
         return l.inputBuses.isEmpty();

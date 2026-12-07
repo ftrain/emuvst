@@ -43,6 +43,8 @@ From an imagined session with a head engineer: the box has to fit a real studio.
 2. **Separate outputs**: the plugin already has them (Main and Track 1..8, stereo, off until the host enables them).
    Left: each bus named for its track, the standalone app's outputs to the audio device's channels, and a test that
    each track's output carries that track and nothing else.
+   *Done (2026-12-07): the standalone app opens 18 channels (the mix, then each track); the test in s88mix. The
+   bus names stay Track 1..8 (JUCE can't rename a bus); spec 7, Separate outputs.*
 3. **Host sync and MIDI timing**: the plugin already follows the host's tempo and position (loops and jumps) and
    places each MIDI event at its sample (JUCE gives both). Left: proving it. A test that a MIDI note lands on its
    sample at every block size, and that the sequencer stays on the host's grid over ten minutes with tempo changes.

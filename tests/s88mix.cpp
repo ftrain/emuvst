@@ -460,6 +460,47 @@ int main() {
         check(bad == 0 && silent == 0, "REMIX: every mode at every length sounds, finite, and ends");
     }
 
+    // the separate outputs (2b.2): a track's output carries that track and nothing else. Four tracks, each holding a
+    // note (110, 156, 233, 349 Hz: none a harmonic of another), the mixer's helpers off; each output's own tone against the others'
+    // (a DFT bin each); the outputs of tracks the song does not have are silent, and a muted track's output too.
+    {
+        auto goertzel = [](const std::vector<float>& x, size_t a, double hz) {
+            const double w = 2 * M_PI * hz / SR, N = double(x.size() - a); double re = 0, im = 0; size_t k = 0;
+            for (size_t i = a; i < x.size(); ++i, ++k) { const double v = x[i] * (0.5 - 0.5 * std::cos(2 * M_PI * double(k) / N)); re += v * std::cos(w * double(k)); im -= v * std::sin(w * double(k)); } // (a Hann window: no leakage)
+            return std::sqrt(re * re + im * im) / double(std::max<size_t>(1, k));
+        };
+        const int notes[4] = { 45, 51, 58, 65 };
+        const double hz[4] = { 110, 155.563, 233.082, 349.228 }; // (no tone a harmonic of another)
+        for (int pass = 0; pass < 2; ++pass) { // pass 1: track 3 muted
+            std::string tr;
+            for (int t = 0; t < 4; ++t) tr += std::string(t ? "," : "") + "{\"name\":\"T" + std::to_string(t) + "\",\"mode\":1,\"level\":90" + (pass && t == 2 ? ",\"mute\":1" : "") + ",\"patch\":" + patch(osc(0)) + "}";
+            rig.song("{\"v\":2,\"bpm\":120,\"tracks\":[" + tr + "],\"master\":60,\"mix\":{\"arbiter\":0," + DRY + "}}");
+            rig.clear();
+            Engine& e = rig.st.engine();
+            for (int t = 0; t < 4; ++t) e.noteOn(t, notes[t], 100);
+            for (int b = 0; b < int(1.0 * SR / BLOCK); ++b) rig.block();
+            for (int t = 0; t < 4; ++t) e.noteOff(t, notes[t]);
+            const size_t a = rig.at(0.2);
+            double worst = -300; bool own = true, rest = true;
+            for (int t = 0; t < 4; ++t) {
+                const double mine = goertzel(rig.tm[size_t(t)], a, hz[t]);
+                if (pass && t == 2) { for (size_t i = a; i < rig.tm[size_t(t)].size(); ++i) if (std::fabs(rig.tm[size_t(t)][i]) > 1e-9f) own = false; continue; } // (the fader glides to nothing: under -180 dB after it)
+                if (mine < 1e-3) own = false;
+                for (int u = 0; u < 4; ++u) if (u != t) worst = std::max(worst, db(goertzel(rig.tm[size_t(t)], a, hz[u]) / std::max(mine, 1e-12)));
+            }
+            for (int t = 4; t < 16; ++t) for (float x : rig.tm[size_t(t)]) if (x != 0) rest = false;
+            std::printf("     separate outputs%s: the worst other track's tone on an output %.1f dB under its own\n", pass ? " (track 3 muted)" : "", -worst);
+            if (!pass) {
+                check(own, "separate outputs: each track's output carries its own tone");
+                check(worst < -80, "separate outputs: and no other track's (under -80 dB)");
+                check(rest, "separate outputs: the tracks the song does not have are silent");
+            } else {
+                check(own, "separate outputs: a muted track's output is silent (under -180 dB)");
+                check(worst < -80, "separate outputs: and the other tracks' outputs are unchanged in kind");
+            }
+        }
+    }
+
     std::printf("%s\n", failures ? "MXA-88 TEST FAILED" : "MXA-88 TEST PASSED");
     return failures ? 1 : 0;
 }
