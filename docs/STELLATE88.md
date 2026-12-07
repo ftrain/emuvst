@@ -4538,7 +4538,15 @@ strike's spectrum through the decay's), each frame one cycle. The machine alread
 trilinear between the eight frames around its point; KEY, VELOCITY and the MOD ENV route to TABLE X, Y and Z), so a
 card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, CP-70, TINE, REED EP,
 HARPSI and CLAV) and **GUITARS** (NYLON, STEEL, CLEAN, MUTED and DRIVE, and the FINGER, PICK, FRETLESS and SLAP
-basses), each a cube of 8 x 4 x 8 frames.
+basses), each a cube of 8 x 4 x 8 frames. Then the held cards: **WINDS** (TENOR, ALTO and BARI SAX, FLUTE, CLARINET,
+OBOE), **BRASS** (TRUMPET, TROMBONE, HORN, TUBA, MUTED TPT, BRASS SEC), **STRINGS** (VIOLIN, CELLO, STRING SEC, and
+PIZZ, plucked) and **VOICES** (CHOIR AAH, VOICE OOH).
+
+**BREATH.** A held note has no decay to walk through, so a held card's Z is **BREATH**, not time: the steady state's
+spectrum (the mean of five moments in its loop) blown from softly (the upper partials falling away, harmonic h
+scaled by h^-0.9) to pushed (h^+0.54, and an edge raised around 2.8 kHz: the sax's growl, the trumpet's brass). Its
+presets put BREATH on the MOD WHEEL (TABLE Z from a soft breath up), the velocity on Y, a held envelope, a delayed
+vibrato, and the instrument's own sample for 70 ms over the start (the tongue, the bow's bite); TROMBONE glides.
 
 **Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
 partials go far past the 128 that the ROM's 256-point frames hold (C1's 128th harmonic is 4.2 kHz). Its mip levels

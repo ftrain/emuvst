@@ -197,6 +197,33 @@ guitar('BASS', 'CUBE FINGER BASS', 'FINGER BASS CUBE', 'FINGER BASS', 28, 67, { 
 guitar('BASS', 'CUBE PICK BASS', 'PICK BASS CUBE', 'PICK BASS', 28, 67, { z: 1800, d: 3000, s: 20, r: 120, beat: 0, hammer: 55 });
 guitar('BASS', 'CUBE FRETLESS', 'FRETLESS CUBE', 'FRETLESS BASS', 28, 67, { z: 2500, d: 4000, s: 30, r: 150, beat: 0, hammer: 30 });
 guitar('BASS', 'CUBE SLAP BASS', 'SLAP BASS CUBE', 'SLAP BASS', 28, 67, { z: 1200, d: 2500, s: 15, r: 100, beat: 0, hammer: 65 });
+// held cubes (WINDS, BRASS, STRINGS, VOICES): Z is BREATH on the mod wheel, from blown softly (posZ) up; the
+// envelope holds; the attack is the instrument's own sample, a tongue or a bow's bite, held briefly; a delayed vibrato
+const heldVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF',
+  glide: o.glide || 0, glideMode: o.glide ? 1 : 0, lfo: [lfo(0, HZ(o.vib || 5.2), { delay: 350 })],
+  ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: o.z || 40, unison: o.beat ? 2 : 1, detune: o.beat || 8, env: env(o.a, 400, 92, o.r), vel: 60 }),
+        smp(attack, { level: o.tongue, env: env(0, 70, 0, 40), vel: 80 })],
+  mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100), route('WHEEL', 'TPOSZ', 127 - (o.z || 40)),
+        route('LFO1', 'PITCH', CENTS(o.cents || 12))] }, o.patch || {}), { card });
+const held = (cat, card, name, table, attack, lo, hi, o) => heldVoice(cat, card, name, table, attack, lo + 3, hi - 3, o);
+held('LEAD', 'WINDS', 'CUBE TENOR SAX', 'TENOR SAX CUBE', 'TENOR SAX', 44, 75, { a: 25, r: 120, tongue: 40, cents: 14 });
+held('LEAD', 'WINDS', 'CUBE ALTO SAX', 'ALTO SAX CUBE', 'ALTO SAX', 49, 81, { a: 20, r: 110, tongue: 40, cents: 14 });
+held('BASS', 'WINDS', 'CUBE BARI SAX', 'BARI SAX CUBE', 'BARITONE SAX', 36, 69, { a: 30, r: 130, tongue: 45, cents: 10 });
+held('LEAD', 'WINDS', 'CUBE FLUTE', 'FLUTE CUBE', 'FLUTE', 60, 96, { a: 45, r: 150, tongue: 30, cents: 10, z: 30 });
+held('LEAD', 'WINDS', 'CUBE CLARINET', 'CLARINET CUBE', 'CLARINET', 50, 91, { a: 35, r: 120, tongue: 30, cents: 4, vib: 4.5 });
+held('LEAD', 'WINDS', 'CUBE OBOE', 'OBOE CUBE', 'OBOE', 58, 91, { a: 30, r: 110, tongue: 30, cents: 10 });
+held('BRASS', 'BRASS', 'CUBE TRUMPET', 'TRUMPET CUBE', 'TRUMPET', 54, 82, { a: 25, r: 120, tongue: 50, cents: 8 });
+held('BRASS', 'BRASS', 'CUBE TROMBONE', 'TROMBONE CUBE', 'TROMBONE', 40, 72, { a: 35, r: 150, tongue: 45, cents: 6, glide: 35 });
+held('BRASS', 'BRASS', 'CUBE HORN', 'HORN CUBE', 'FRENCH HORN', 34, 77, { a: 60, r: 220, tongue: 30, cents: 5, z: 30 });
+held('BASS', 'BRASS', 'CUBE TUBA', 'TUBA CUBE', 'TUBA', 28, 58, { a: 50, r: 160, tongue: 40, cents: 4 });
+held('BRASS', 'BRASS', 'CUBE MUTED TPT', 'MUTED TPT CUBE', 'MUTED TRUMPET', 54, 82, { a: 20, r: 100, tongue: 45, cents: 8 });
+held('BRASS', 'BRASS', 'CUBE BRASS SECTION', 'BRASS SEC CUBE', 'BRASS SECTION', 36, 84, { a: 40, r: 200, tongue: 45, cents: 5, beat: 6 });
+held('STRINGS', 'STRINGS', 'CUBE VIOLIN', 'VIOLIN CUBE', 'VIOLIN', 55, 100, { a: 80, r: 250, tongue: 25, cents: 16, vib: 5.8 });
+held('STRINGS', 'STRINGS', 'CUBE CELLO', 'CELLO CUBE', 'CELLO', 36, 76, { a: 100, r: 300, tongue: 25, cents: 14, vib: 5.2 });
+held('STRINGS', 'STRINGS', 'CUBE STRING SECTION', 'STRING SEC CUBE', 'STRINGS', 28, 96, { a: 200, r: 500, tongue: 0, cents: 4, beat: 8 });
+cubeVoice('STRINGS', 'STRINGS', 'CUBE PIZZICATO', 'PIZZ CUBE', 'PIZZICATO', 31, 93, { z: 600, d: 900, r: 120, beat: 3, hammer: 50 });
+held('PAD', 'VOICES', 'CUBE CHOIR', 'CHOIR AAH CUBE', 'CHOIR AAH', 40, 79, { a: 250, r: 600, tongue: 0, cents: 6, beat: 7 });
+held('PAD', 'VOICES', 'CUBE OOH', 'VOICE OOH CUBE', 'VOICE OOH', 40, 79, { a: 200, r: 500, tongue: 0, cents: 6, beat: 6 });
 P('KEYS', 'PD PIANO', { ops: [pd('SAW-PULSE', { pos: 60, env: env(0, 2000, 0, 300) }), pd('DOUBLE SINE', { pos: 40, ratio: R(2), level: 40, env: env(0, 1200, 0, 300) })], menv: env(0, 600, 0, 300), mod: [route('ENV', 'TPOS', 40), route('VEL', 'TPOS', 30)] });
 P('KEYS', 'HARMONIUM', { filter: 'LP12', cut: 96, ops: [smp('REED ORGAN', { env: env(60, 1000, 95, 300) }), tab('ACCORDION', { pos: 30, level: 40, env: env(80, 1000, 90, 300) })] });
 P('KEYS', 'ACCORDION', { ops: [smp('ACCORDION', { env: env(20, 1000, 95, 200) })], lfo: [lfo(0, 60)], mod: [route('LFO1', 'VOL', 8)] });

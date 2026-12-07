@@ -13,6 +13,9 @@
 # harmonics under 20 kHz at the note's own pitch, then given one set of phases for the whole cube (Schroeder's, so
 # the waveform's peak is low): only the magnitudes differ between frames, so crossfading two never cancels.
 #
+# A held instrument (WINDS, BRASS, STRINGS, VOICES) has Z as BREATH, not time: its steady state's spectrum, from
+# blown softly (dark) to pushed (the upper partials up and an edge around 3 kHz), meant for the wheel or aftertouch.
+#
 # FluidR3 (MIT) has one strike per key, with velocity a filter over the same recording: Y is that filter (the
 # SoundFont's own initialFilterFc per velocity zone) where FluidR3 has one, and a hammer's tilt (a softer strike rolls
 # the upper partials off) where it has none. With --kawai the GRAND CUBE's Y is four real strikes, soft to hard.
@@ -39,8 +42,9 @@ G_FC = 8    # initialFilterFc (absolute cents)
 
 XS = 8                                              # registers
 VELS = [35, 70, 100, 127]                           # Y: soft .. hard
-TIMES = [0.004, 0.025, 0.07, 0.16, 0.35, 0.7, 1.4, 2.8]  # Z: seconds after the strike (a held note's: its swell and steady state)
-HELD = [0.01, 0.04, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9]       # Z for sustained sources, within their loop
+TIMES = [0.004, 0.025, 0.07, 0.16, 0.35, 0.7, 1.4, 2.8]  # Z: seconds after the strike
+HELD = [0.3, 0.45, 0.6, 0.75, 0.9]                       # a held note's steady state: its moments, averaged
+BREATH = np.linspace(-1.0, 0.6, 8)                       # Z for held sources: dark and soft .. the growl and the edge
 
 # card -> [(set name, GM program, lowest note, highest note, plucked or struck (Z is time) or held)]
 CARDS = {
@@ -51,6 +55,13 @@ CARDS = {
                 ('MUTED GTR CUBE', 28, 40, 86, True), ('DRIVE GTR CUBE', 29, 40, 86, True),
                 ('FINGER BASS CUBE', 33, 28, 67, True), ('PICK BASS CUBE', 34, 28, 67, True), ('FRETLESS CUBE', 35, 28, 67, True),
                 ('SLAP BASS CUBE', 36, 28, 67, True)],
+    'WINDS': [('TENOR SAX CUBE', 66, 44, 75, False), ('ALTO SAX CUBE', 65, 49, 81, False), ('BARI SAX CUBE', 67, 36, 69, False),
+              ('FLUTE CUBE', 73, 60, 96, False), ('CLARINET CUBE', 71, 50, 91, False), ('OBOE CUBE', 68, 58, 91, False)],
+    'BRASS': [('TRUMPET CUBE', 56, 54, 82, False), ('TROMBONE CUBE', 57, 40, 72, False), ('HORN CUBE', 60, 34, 77, False),
+              ('TUBA CUBE', 58, 28, 58, False), ('MUTED TPT CUBE', 59, 54, 82, False), ('BRASS SEC CUBE', 61, 36, 84, False)],
+    'STRINGS': [('VIOLIN CUBE', 40, 55, 100, False), ('CELLO CUBE', 42, 36, 76, False), ('STRING SEC CUBE', 48, 28, 96, False),
+                ('PIZZ CUBE', 45, 28, 96, True)],
+    'VOICES': [('CHOIR AAH CUBE', 52, 40, 79, False), ('VOICE OOH CUBE', 53, 40, 79, False)],
 }
 
 sf = SF2(SF)
@@ -119,6 +130,15 @@ def tilt(mags, vel):
 PHASE = -np.pi * np.arange(1, HMAX + 1) ** 2 / HMAX  # Schroeder's phases, one set for every frame of every cube
 
 
+def breath(mags, f0, b):
+    """A held note's BREATH (b -1 .. 0.6): blown softly the upper partials fall away; pushed, they come up, and an edge
+    rises around 2 to 4 kHz (the growl of a sax, a trumpet's brass)."""
+    h = np.arange(1, len(mags) + 1)
+    f = f0 * h
+    edge = 1 + max(0.0, b) * 2.0 * np.exp(-((np.log2(np.maximum(f, 1) / 2800.0)) ** 2) / 0.5)
+    return mags * h ** (0.9 * b) * edge
+
+
 def frame_of(mags):
     out = np.zeros(PTS // 2 + 1, dtype=complex)
     out[1:HMAX + 1] = mags * np.exp(1j * PHASE)
@@ -155,9 +175,13 @@ def cube(name, prog, lo, hi, struck):
             d, rate = audio_of(r)
             f0 = f0_of(r)
             dur = len(d) / rate
-            ts = TIMES if struck else [h * min(dur, 2.0) for h in HELD]
-            for zi, t in enumerate(ts):
-                m = harmonics(d, rate, f0, min(t, max(0.0, dur - 5 * 4 / f0)))
+            last = max(0.0, dur - 5 * 4 / f0)
+            if struck:
+                ms = [harmonics(d, rate, f0, min(t, last)) for t in TIMES]
+            else:  # held: the steady state's spectrum, blown through BREATH
+                steady = np.mean([harmonics(d, rate, f0, min(h * min(dur, 2.0), last)) for h in HELD], axis=0)
+                ms = [breath(steady, f0, b) for b in BREATH]
+            for zi, m in enumerate(ms):
                 m = lowpass(m, f0, r.get(G_FC, None)) if filtered else tilt(m, vel)  # (none: the hammer's tilt instead)
                 frames[xi + XS * (yi + len(VELS) * zi)] = frame_of(m)
     print(f'  {name}: notes {list(notes)}, {len(frames)} frames', file=sys.stderr)

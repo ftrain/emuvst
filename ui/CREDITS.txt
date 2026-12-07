@@ -30,7 +30,9 @@ ORCH followed by the drum (from FluidR3's Standard, Room, Power, Electronic, TR-
 Orchestra kits; the names describe the kits and imply no affiliation). Also the PIANO ROM card's
 wave cubes (GRAND, BRIGHT, CP-70, TINE, REED EP, HARPSI and CLAV CUBE), analysed from its Acoustic
 Bright Grand (the GRAND CUBE is VCSL's Kawai: section 3), Electric Grand, two Electric Pianos,
-Harpsichord and Clavinet by tools/make_cube.py.
+Harpsichord and Clavinet, the GUITARS card's from its guitars and basses, and the WINDS, BRASS,
+STRINGS and VOICES cards' from its saxes, flute, clarinet, oboe, brass, violin, cello, strings,
+pizzicato and choir, all by tools/make_cube.py.
 
 FluidR3's README credits, besides Frank Wen: Suren M. Seron, Scott Hanan, Steve Aupperle, Chris
 Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan
