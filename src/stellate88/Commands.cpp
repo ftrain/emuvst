@@ -2,6 +2,7 @@
 // WasmApi.cpp both come here; they add only what is theirs (files, dialogs, decoding audio files).
 #include "Mangles.h"
 #include "Studio.h"
+#include "Words.h"
 #include "Dests.h"
 #include "SmartMix.h"
 #include <algorithm>
@@ -217,6 +218,35 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         return smart::smartMix(s, d, bnk, opts);
     }
     if (cmd == "render") return render(I(0), I(1), I(2, 0))["notes"]; // the notes: the screen's ghost notes (bars 0: its cycle)
+    // ---- the words (spec 21.x): what each note of a pattern sings, typed text split into syllables, a word's sounds
+    if (cmd == "words") return wordsOf(I(0), I(1), a[2].isObject() ? a[2] : Json());
+    if (cmd == "lyricSplit") { // (text, lang) -> [{w, ph, src, unknown, word, wph}]
+        const int lang = langFromName(a[1].str("EN"));
+        std::map<std::string, std::string> ex;
+        if (doc["pron"].isObject()) for (const auto& kv : doc["pron"].members()) if (kv.second.isString()) ex[cleanWord(kv.first)] = kv.second.str();
+        Json r = Json::array();
+        for (const auto& s : splitLyric(a[0].str(""), lang, &ex)) {
+            Json o = Json::object();
+            o.set("w", s.w); o.set("ph", s.ph); o.set("src", std::string(1, s.src)); o.set("unknown", s.unknown); o.set("word", s.word);
+            o.set("wph", s.word.empty() ? std::string() : arpabet(pronounce(s.word, lang, &ex).ph));
+            r.push(o);
+        }
+        return r;
+    }
+    if (cmd == "pron") { // (word, lang) -> {word, ph, src, alts: [the dictionary's]}: its sounds as sung, and where from
+        const int lang = langFromName(a[1].str("EN"));
+        std::map<std::string, std::string> ex;
+        if (doc["pron"].isObject()) for (const auto& kv : doc["pron"].members()) if (kv.second.isString()) ex[cleanWord(kv.first)] = kv.second.str();
+        const std::string w = cleanWord(a[0].str(""));
+        const Pron p = pronounce(w, lang, &ex);
+        Json o = Json::object(), alts = Json::array();
+        o.set("word", w); o.set("ph", arpabet(p.ph)); o.set("src", std::string(1, p.src));
+        if (lang == LANG_EN)
+            for (const auto& v : cmuLookup(w)) { std::string s; for (const auto& x : v) s += (s.empty() ? "" : " ") + x; alts.push(s); }
+        o.set("alts", alts);
+        o.set("rules", lang == LANG_EN ? arpabet(nrlRules(w)) : std::string());
+        return o;
+    }
     if (cmd == "adoptFollow") return adoptFollow(migrateSong(a[0].isString() ? Json::parse(a[0].str()) : a[0])); // (a song in, as v3, following where it can)
     if (cmd == "spell") { // (chord, prev notes?, low?) -> notes, the bass first
         Chord c;

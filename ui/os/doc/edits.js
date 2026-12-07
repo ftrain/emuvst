@@ -217,6 +217,7 @@ E.moveSection = (s, k, to) => to === k || to < 0 || to >= s.sections.length ? []
 E.sectionBars = (s, k, bars) => s.sections[k].bars === bars ? [] : [O.set(['sections', k, 'bars'], bars)];
 E.ghostSection = (s, k) => [O.insert(['sections'], k + 1, { scene: s.sections[k].scene, bars: s.sections[k].bars })];
 // a ghost made its own: the scene copied, the section pointing at the copy
+E.SCENES_MAX = 64; // (the schema's: a scene made for one section waits for room)
 E.unlinkSection = (s, k) => {
   const sc = E.sceneOf(s, k); if (!sc || !E.sceneRoom(s)) return [];
   const copy = Object.assign(clone(sc), { id: newId(s), name: NM().copyName(s, sc.name) }); // (VERSE: VERSE 2)

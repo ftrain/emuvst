@@ -245,16 +245,22 @@ V.PERF_COLS = 5;
 V.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + V.PERF_COLS) : s[1]; };
 V.PERF_HEAD = 192; // a row's header
 V.PERF_W = 5 * 50; // its bars
-// the names over the bars' columns, in the ruler's row; and the SET's arrows when it slides
+// the names over the bars' columns, in the ruler's row (ALL: left and right on a trackpad slide them)
 V.perfColHeads = (x, y, w, h) => {
-  const keys = V.perfKeys(), cw = w / keys.length, all = setOf()[0] === 'ALL';
-  keys.forEach((k, j) => K.elide('pf.ch' + j, x + j * cw + 3, y + h / 2, cw - 6 - (all && (j === 0 || j === keys.length - 1) ? 12 : 0) , (PERF.find(P => P.k === k) || {}).name || k, 'g3', 'small', all && j === 0 ? 'right' : 'left'));
-  if (all) { K.button('pf.slideL', x, y + 1, 12, h - 2, { cmd: 'perform.slide', args: { by: -1 }, label: '', flat: true }); K.button('pf.slideR', x + w - 12, y + 1, 12, h - 2, { cmd: 'perform.slide', args: { by: 1 }, label: '', flat: true }); }
+  const keys = V.perfKeys(), cw = w / keys.length, all = V.perfSlides();
+  keys.forEach((k, j) => K.elide('pf.ch' + j, x + j * cw + 3, y + h / 2, cw - 6, (PERF.find(P => P.k === k) || {}).name || k, 'g3', 'small'));
+  if (all) K.region(x, y, w, h, { id: 'pf.heads', cmd: 'perform.slide', tip: 'Scroll the controls', hwheel: px => { if (slideBar) slideBar.hwheel(px); } });
 };
+// ALL has more bars than a row shows: they slide, by the machine's scroll bar under the rows (ARRANGE leaves it room)
+V.perfSlides = () => setOf()[0] === 'ALL';
+let slideBar = null;
+V.perfSlideBar = (x, y, w, area) => { slideBar = K.scrollbar('pf.sb', x, y, w, K.SB(), { pos: U.perform.slide | 0, view: V.PERF_COLS, total: PERF.length, cmd: 'perform.slide', tip: 'Scroll the controls', area,
+  set: v => C.exec('perform.slide', { by: v - (U.perform.slide | 0) }) }); };
 // a track's row in the PERFORM view: header, then its bars; opened, every control under them
 V.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
 V.perfRow = (ti, x, y, w, h, base) => {
-  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20), by = y + Math.round((base - bh) / 2) - 1;
+  // (a taller row, fewer tracks sharing ARRANGE's height: taller bars, 20 up to 34 in a row of 96)
+  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20 + Math.max(0, Math.floor((base - 40) / 4))), by = y + Math.round((base - bh) / 2) - 1;
   const silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
   G.fill(x, y, w, h - 1, sel ? 'g13' : 'g11'); G.fill(x, y, 4, h - 1, col);
   const f = K.flow(x + 7, by, 2);
