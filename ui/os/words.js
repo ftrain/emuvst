@@ -235,8 +235,9 @@ W.rollWords = (c, g) => {
     if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
     if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
     for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
+    if (lx > g.x1 - 8) { if (L.top) prev = null; return; } // (moved along past the grid's right edge: out of view)
     const editing = ed && ed.i === L.e;
-    if (editing) { const fw = Math.max(70, room); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
+    if (editing) { const fw = Math.min(Math.max(70, room), g.x1 - lx); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
     const mel = L.top && (!L.txt || L.txt === '-');
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
@@ -249,7 +250,7 @@ W.rollWords = (c, g) => {
       if (rw >= 4) { K.region(rx, ly, rw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: rx, y: ly, w: rw }); }
       return;
     }
-    const s = G.fit(L.txt, L.top ? room : Math.max(12, Math.min(room, 60)), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;
+    const s = G.fit(L.txt, Math.min(L.top ? room : Math.max(12, Math.min(room, 60)), g.x1 - lx - 3), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;
     const x0 = info && info[L.e] && info[L.e].unknown || (!info && false);
     void x0;
     G.fill(lx - 1, ly, tw, LH, picked ? 'amber' : L.top ? 'paper' : 'g12'); G.frame(lx - 1, ly, tw, LH, 'black');
