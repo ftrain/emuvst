@@ -181,9 +181,13 @@ const FX12 = {
   TRANSIENT: P => P.rect(1, 1, 10, 10, 'k').outline().rect(3, 4, 2, 6, 'T').rect(5, 7, 5, 3, 'T')
     .pxs([[3, 9], [3, 8], [3, 7], [3, 6], [3, 5], [3, 4], [3, 3], [4, 3], [4, 4], [4, 5], [5, 6], [5, 7], [6, 7], [7, 8], [8, 8], [9, 8]], 'A'),
 };
+// at twenty-four, drawn for it: LO-RES's two dots a pixel (SAMPLE's CHOP, section 31)
+const FX24 = {
+  CHOPPER: P => P.rect(3, 5, 13, 14, 'm').rect(16, 9, 5, 5, 'n').outline().rect(11, 8, 2, 2, '#').rect(4, 17, 11, 2, 'W'),
+};
 // rules the lint is told to let pass, and why
 const LINT = {};
 // a wave held in steps: one level per pair of columns, the risers joining them
 const steps = (P, x0, w, ys, ch) => { let py = null; ys.forEach((y, i) => { if (i % w === 0) { if (py != null) P.rect(x0 + i, Math.min(py, y), 1, Math.abs(py - y) + 1, ch); py = y; } P.rect(x0 + i, py, 1, 1, ch); }); return P; };
 export const icons = {};
-for (const [k, f] of Object.entries(FX)) icons['fx:' + k] = Object.assign({ is: IS[k] || k, 16: f }, FX12[k] ? { 12: FX12[k] } : {}, LINT[k] ? { lint: LINT[k] } : {});
+for (const [k, f] of Object.entries(FX)) icons['fx:' + k] = Object.assign({ is: IS[k] || k, 16: f }, FX12[k] ? { 12: FX12[k] } : {}, FX24[k] ? { 24: FX24[k] } : {}, LINT[k] ? { lint: LINT[k] } : {});
