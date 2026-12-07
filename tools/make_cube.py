@@ -1,7 +1,11 @@
 # Builds the STELLATE 88's ROM cards (docs/STELLATE88.md section 41): instruments as wave cubes analysed from
 # recordings, appended to the wavetable ROM (ui/tables.json + ui/tables.wav) as sets with a `card` and `pts`.
 #
-#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [CARD ...]
+#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--kawai DIR] [CARD ...]
+#
+# --kawai DIR: the GRAND CUBE from VCSL's Kawai grand (CC0) instead, its four recorded dynamics as Y: DIR holds
+# NOTE_vL.wav (NOTE the MIDI note, L 1..4 soft to hard; VCSL's GPiano_sus_<name>_vL_rr1_Player.wav, whose names put
+# middle C at C3), for the notes in KAWAI_NOTES.
 #
 # A cube is X the register (eight notes, low to high), Y the velocity (soft to hard), Z time (the attack's spectrum
 # through the decay's): each frame one cycle of 1024 points (511 harmonics: a low note's partials go far past what
@@ -9,20 +13,25 @@
 # harmonics under 20 kHz at the note's own pitch, then given one set of phases for the whole cube (Schroeder's, so
 # the waveform's peak is low): only the magnitudes differ between frames, so crossfading two never cancels.
 #
-# The source here is FluidR3 (MIT): one strike per key, with velocity a filter over the same recording. Y is that
-# filter (the SoundFont's own initialFilterFc per velocity zone) where FluidR3 has one, and a hammer's tilt (a softer
-# strike rolls the upper partials off) where it has none. Recordings with real dynamics (VCSL, Salamander) replace it
-# when they are fetched.
+# FluidR3 (MIT) has one strike per key, with velocity a filter over the same recording: Y is that filter (the
+# SoundFont's own initialFilterFc per velocity zone) where FluidR3 has one, and a hammer's tilt (a softer strike rolls
+# the upper partials off) where it has none. With --kawai the GRAND CUBE's Y is four real strikes, soft to hard.
 #
 # Re-running replaces the cards it builds and keeps the rest of the ROM as it is (tools/make_tables.py writes that).
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from audio import read_wav, write_wav, resample
+from audio import read_wav, write_wav, resample, lead_silence
 from sf2 import SF2, G_KEYRANGE, G_VELRANGE, G_ROOT, G_COARSE, G_FINE, G_SLOOP, G_ELOOP, G_SLOOP_C, G_ELOOP_C, G_START, G_START_C, G_END, G_END_C, G_MODES
 
 UI, SF = sys.argv[1], sys.argv[2]
-ONLY = set(sys.argv[3:])
+rest = sys.argv[3:]
+KAWAI = None
+if '--kawai' in rest:
+    KAWAI = rest[rest.index('--kawai') + 1]
+    del rest[rest.index('--kawai'):rest.index('--kawai') + 2]
+ONLY = set(rest)
+KAWAI_NOTES = [24, 36, 48, 58, 70, 84, 93, 105]  # (VCSL's notes with all four dynamics nearest the cube's eight)
 PTS = 1024
 HMAX = PTS // 2 - 1
 UNIT = 256  # tables.json offsets count 256-point units, whatever a set's frame length
@@ -118,7 +127,25 @@ def frame_of(mags):
     return f * (0.95 / m) if m > 0 else f
 
 
+def kawai_cube():
+    from audio import f0_autocorr
+    frames = [None] * (XS * len(VELS) * len(TIMES))
+    for xi, key in enumerate(KAWAI_NOTES):
+        for yi in range(len(VELS)):
+            d, rate = read_wav(os.path.join(KAWAI, f'{key}_v{yi + 1}.wav'))
+            d = np.asarray(d, dtype=np.float64)
+            d = d[lead_silence(d):]  # (the strike at 0)
+            et = 440 * 2 ** ((key - 69) / 12)
+            f0 = f0_autocorr(d[int(0.3 * rate):int(1.3 * rate)], rate, et)  # (its own tuning: a piano's is stretched)
+            for zi, t in enumerate(TIMES):
+                frames[xi + XS * (yi + len(VELS) * zi)] = frame_of(harmonics(d, rate, f0, t))
+    print(f'  GRAND CUBE from the Kawai: notes {KAWAI_NOTES}, {len(frames)} frames', file=sys.stderr)
+    return frames
+
+
 def cube(name, prog, lo, hi, struck):
+    if name == 'GRAND CUBE' and KAWAI:
+        return kawai_cube()
     notes = np.round(np.linspace(lo + 3, hi - 3, XS)).astype(int)
     frames = [None] * (XS * len(VELS) * len(TIMES))
     for xi, key in enumerate(notes):

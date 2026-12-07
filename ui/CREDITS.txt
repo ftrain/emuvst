@@ -29,8 +29,8 @@ REVERSE CYMBAL) and the eight drum kits, one-shots named STD, ROOM, POWER, ELEC,
 ORCH followed by the drum (from FluidR3's Standard, Room, Power, Electronic, TR-808, Jazz, Brush and
 Orchestra kits; the names describe the kits and imply no affiliation). Also the PIANO ROM card's
 wave cubes (GRAND, BRIGHT, CP-70, TINE, REED EP, HARPSI and CLAV CUBE), analysed from its Acoustic
-Grand, Bright Grand, Electric Grand, two Electric Pianos, Harpsichord and Clavinet by
-tools/make_cube.py.
+Bright Grand (the GRAND CUBE is VCSL's Kawai: section 3), Electric Grand, two Electric Pianos,
+Harpsichord and Clavinet by tools/make_cube.py.
 
 FluidR3's README credits, besides Frank Wen: Suren M. Seron, Scott Hanan, Steve Aupperle, Chris
 Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan
@@ -95,6 +95,9 @@ FINGER CYMBALS, MARIMBA, KALIMBA, GLOCKENSPIEL, VIBES, CHIMES, BALAFON, HAND CHI
 B), FM PIANO (a Yamaha TX81Z recording), HARP, HARMONICA, ORGAN (pipe organ), DIDGERIDOO, DIDGE BARK,
 WINE GLASS, OCEAN DRUM, RATCHET, FLEXATONE, WIND CHIMES, SIREN, BOWED METAL, BRAKE DRUM, HAND BELL,
 SLEIGH BELLS, SLAPSTICK, ANVIL, GONG, TOY WHISTLE.
+Also the PIANO ROM card's GRAND CUBE: VCSL's Kawai grand ("Grand Piano, Kawai/Sustains",
+GPiano_sus_*_v1..v4_rr1_Player.wav: eight notes, C1 to C8, at all four of its recorded dynamics), analysed
+by tools/make_cube.py --kawai.
 
 
 4. Derived sounds

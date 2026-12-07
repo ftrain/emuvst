@@ -4565,8 +4565,12 @@ replaces the cards it builds and leaves the rest of the ROM byte for byte.
 
 **Velocity, honestly.** FluidR3 (MIT) records one strike a key; its velocity zones are the same recording through a
 filter. Y is that filter where FluidR3 has one, and a hammer's tilt (a softer strike rolls the upper partials off:
-harmonic h by h^(-1.1 x softness)) where it has none, as on its piano. Recordings with real dynamics (VCSL's Kawai and
-Steinway grands, CC0; the Salamander Grand, CC-BY) replace it once they are fetched.
+harmonic h by h^(-1.1 x softness)) where it has none. The **GRAND CUBE** is real dynamics instead: VCSL's Kawai grand
+(CC0, Paul's go-ahead 2026-12-07: 32 files, 93 MB, fetched to build, not shipped), eight notes (C1, C3, C4, A#4,
+A#5, C7, A7, C8: the nearest it has at all four dynamics to the cube's eight) each struck four ways, soft to hard,
+each frame at its recording's own measured pitch (a piano's is stretched) from the strike (`make_cube.py --kawai`).
+It is darker than FluidR3's grand (the spectrum's centre at middle C 1.5 harmonics hard, 1.1 soft, against the
+modelled 4.4 and 2.1), and the difference between soft and hard is the instrument's own.
 
 **The presets** (`ui/presets/patches.json`, each with its `card`). PIANO, in KEYS: CUBE GRAND, CUBE BRIGHT, CUBE
 CP-70, CUBE TINE, CUBE REED EP, CUBE HARPSI, CUBE CLAV. GUITARS, in PLUCK and BASS: CUBE NYLON, CUBE STEEL, CUBE
@@ -4579,8 +4583,8 @@ to hi, so KEY (its +-24 semitones) routes at 2400 / (hi - lo) percent from X at 
 
 **Tests** (`s88cards`): the card loads as seven 8 x 4 x 8 cubes, not yet worked out; worked out, ten levels from 4096
 points; not in the ROM tally; C1 struck hard has 33 dB-down energy past its 128th harmonic; the C1 frame played at
-2.6 kHz is cleaner than a 256-point set; a hard strike is brighter than a soft one (the spectrum's centre 4.4
-harmonics against 2.1) and 2.8 s on darker than the strike (2.1 against 4.4); the seven presets play; and six-note
+2.6 kHz is cleaner than a 256-point set; a hard strike is brighter than a soft one (the Kawai's spectrum's centre
+1.5 harmonics against 1.1) and 2.8 s on darker than the strike (1.15 against 1.5); the seven presets play; and six-note
 chords on each preset are the same sample for sample in the SIMD lanes and the scalar voice.
 
 **A finding on the way.** Reading a 256-point set's levels through the new offset table changed how the compiler

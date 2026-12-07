@@ -89,8 +89,8 @@ From an imagined session with a head engineer: the box has to fit a real studio.
      note, mapped to zones and layers automatically, within the EXPANDED card's memory.
    *Started (2026-12-07): the engine reads 1024-point frames (cards' sets worked out when played, not in the ROM
    tally), tools/make_cube.py, and the PIANO card (seven cubes from FluidR3, an attack layer, seven presets); spec
-   41, test s88cards. Left: WINDS, BRASS, GUITARS, STRINGS/VOICES; velocity from recordings with real dynamics (VCSL,
-   Salamander: a download to ask Paul about); velocity layers in the library; bring your own.*
+   41, test s88cards. GUITARS too, and the GRAND CUBE from VCSL's Kawai at four recorded dynamics. Left: WINDS, BRASS,
+   STRINGS/VOICES; real dynamics for the other cubes; velocity layers in the library; bring your own.*
 - Done: each with its tests, the spec updated, pushed.
 
 ## 3. LO-RES fills any iPhone, and turns on its side
