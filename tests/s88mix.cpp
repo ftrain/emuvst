@@ -401,6 +401,28 @@ int main() {
         check(jump < std::max(0.05, refJump * 1.5), "REMIX hands back without a click");
     }
 
+    // ---------------------------------------------------------------- the tempo changed while playing glides, calmly
+    {
+        bool ok = false;
+        Json s = Json::parse(readFile(ui + "/songs/acid-jam.json"), &ok);
+        s.set("tempo", Json::array());
+        s.set("bpm", Json(120));
+        Rig r(lib, wav);
+        r.st.setSong(s);
+        r.st.setTransport(0, 0, 0, -1);
+        r.st.command({ Command::Play });
+        for (int b = 0; b < int(0.5 * SR / BLOCK); ++b) r.block(false);
+        s.set("bpm", Json(160));
+        r.st.setSong(s);
+        std::vector<double> seen;
+        for (int b = 0; b < int(3.0 * SR / BLOCK); ++b) { r.block(false); seen.push_back(r.st.engine().status().bpm); }
+        const double atHalf = seen[size_t(1.0 * SR / BLOCK)], at2 = seen[size_t(2.1 * SR / BLOCK)];
+        double worst = 0; // the largest step a block
+        for (size_t i = 1; i < seen.size(); ++i) worst = std::max(worst, std::fabs(seen[i] - seen[i - 1]));
+        std::printf("     TEMPO 120 -> 160 while playing: %.1f after 1 s, %.1f after 2.1 s; the largest step a block %.3f BPM\n", atHalf, at2, worst);
+        check(atHalf > 135 && atHalf < 145 && at2 == 160 && worst < 0.5, "a tempo change while playing glides there in a straight line over 2 s");
+    }
+
     // ---------------------------------------------------------------- REMIX: every mode at every length
     {
         bool ok = false;

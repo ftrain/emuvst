@@ -321,6 +321,7 @@ private:
     uint64_t ageCount = 0;
     uint32_t seed = 0x1234567;
     double bpm = 120;
+    double bpmGoal = 120, bpmRate = 0; // a tempo change while playing: the goal, and the glide toward it (BPM a sample)
     bool playing = false, rec = false, fill = false, metro = false;
     int mode = 0;
     int quant = 100;

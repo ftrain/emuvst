@@ -459,8 +459,16 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     const bool follow_ = sync && host.playing;
     // the song's tempo map leads the arrangement (SONG mode) unless the host sets the tempo
     const double loopLen16 = double(S.loop[1] - S.loop[0]) * 16;
-    bpm = sync ? std::clamp(host.bpm, 20.0, 400.0)
-        : mode == 1 && playing && !S.tempo.empty() ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm;
+    // the song's own tempo, changed while it plays, glides there in a straight line over BPM_GLIDE_S (a jump crackles:
+    // every echo and synced LFO jumps with it); the host's tempo and the tempo map's bars land exactly
+    constexpr double BPM_GLIDE_S = 2.0;
+    const bool mapped = mode == 1 && playing && !S.tempo.empty();
+    if (sync || mapped || !playing) { bpm = sync ? std::clamp(host.bpm, 20.0, 400.0) : mapped ? S.bpmAt(S.loop[0] + int(std::floor(std::fmod(pos16, loopLen16) / 16 + 1e-9))) : S.bpm; bpmGoal = bpm; bpmRate = 0; }
+    else {
+        if (S.bpm != bpmGoal) { bpmGoal = S.bpm; bpmRate = std::fabs(bpmGoal - bpm) / (BPM_GLIDE_S * sr); }
+        const double step = bpmRate * double(n);
+        bpm = std::fabs(bpmGoal - bpm) <= step ? bpmGoal : bpm + (bpmGoal > bpm ? step : -step);
+    }
     if (follow_) {
         if (!playing) { playing = true; pos16 = host.pos16; relocate(pos16); }
         else if (!hostWasPlaying || std::fabs(host.pos16 - expectedPos) > 0.05) { pos16 = host.pos16; relocate(pos16); } // a loop or a jump
