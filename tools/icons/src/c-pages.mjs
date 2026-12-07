@@ -104,4 +104,57 @@ export const icons = {
       .bits(2, 16, ['   ++++++++++++   ', ' ++++++++++++++++ ', '++++++++++++++++++', '++++++++++++++++++', '++++++++++++++++++', '++++++++++++++++++']).outline()
       .rect(9, 8, 1, 2, 'K').rect(14, 8, 1, 2, 'K').bits(10, 10, [' KK ', 'KKKK', ' KK ']).rect(21, 2, 1, 7, 'K').px(22, 3, 'K').px(22, 4, 'K').rect(19, 8, 3, 2, 'K') },
 };
+// ---------------------------------------------------------------- 32: each page drawn again, larger and finer, for a
+// screen of two dots a pixel (LO-RES's tabs and cards) and anything shown big: the same thing, more of its detail
+const staff32 = (P, ys) => { for (const y of ys) for (let x = 2; x <= 29; ++x) if (P.get(x, y) === '.') P.px(x, y, 'G'); return P; };
+// a note's mark in a clip: short dashes along its middle row
+const marks = (P, x0, x1, y, xs) => { for (const x of xs) if (x >= x0 && x <= x1) P.px(x, y, 'K'); return P; };
+Object.assign(icons.pSong, { 32: P => {
+  const lanes = [[3, 'o', [[3, 12], [14, 28]]], [9, 'b', [[7, 22], [24, 28]]], [15, 'g', [[3, 8], [10, 28]]], [21, 'v', [[3, 18], [20, 24]]]];
+  for (const [y, m, cs] of lanes) for (const [a, b] of cs) P.rect(a, y, b - a + 1, 5, m);
+  P.outline();
+  for (const [y, , cs] of lanes) for (const [a, b] of cs) { marks(P, a + 1, b - 1, y + 2, [a + 1, a + 2, a + 5, a + 8, a + 9, a + 12, a + 15, a + 16]); }
+  return P.rect(16, 2, 1, 28, 'E'); } });
+Object.assign(icons.pPattern, { 32: P => {
+  const head = ['   vvvvv ', ' vvvvvvvv', 'vvvvvvvvv', 'vvvvvvvvv', 'vvvvvvvv ', ' vvvvv   '];
+  P.rect(10, 5, 17, 4, 'v').rect(10, 9, 3, 14, 'v').rect(24, 9, 3, 11, 'v').bits(3, 21, head).bits(17, 18, head).outline();
+  staff32(P, [11, 15, 19, 23, 27]);
+  return P.rect(5, 22, 2, 1, 'W').rect(19, 19, 2, 1, 'W').rect(11, 6, 4, 1, 'W'); } });
+Object.assign(icons.pSound, { 32: P => {
+  for (let x = 4; x <= 25; x += 3) P.rect(x, 3, 2, 5, 'm').rect(x, 24, 2, 5, 'm');
+  P.rect(3, 8, 26, 16, 'd').outline();
+  P.rect(6, 10, 20, 9, 'K'); for (let i = 0; i < 8; ++i) P.rect(8 + 2 * i, 11, 2, 7, TRACKS[i]);
+  return P.rect(7, 21, 5, 1, 'G').rect(13, 21, 3, 1, 'G').rect(17, 21, 6, 1, 'G').rect(4, 9, 2, 1, 'W').rect(4, 22, 1, 1, 'K'); } });
+Object.assign(icons.pVoice, { 32: P => {
+  P.bits(9, 3, ['   mmmmmmmm   ', '  mmmmmmmmmm  ', ' mmmmmmmmmmmm ', 'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm',
+    'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm', 'mmmmmmmmmmmmmm', ' mmmmmmmmmmmm ', '  mmmmmmmmmm  ', '   mmmmmmmm   ']);
+  P.rect(4, 9, 2, 13, 'd').rect(26, 9, 2, 13, 'd').rect(4, 20, 24, 2, 'd').rect(15, 22, 2, 4, 'd').rect(9, 26, 14, 2, 'd').outline();
+  grille(P, 9, 3, ['   xxxxxxxx   ', '  xxxxxxxxxx  ', ' xxxxxxxxxxxx ', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx',
+    'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx', 'xxxxxxxxxxxxxx', ' xxxxxxxxxxxx ', '  xxxxxxxxxx  ', '   xxxxxxxx   ']);
+  return P.rect(9, 9, 14, 1, '#').rect(9, 10, 14, 1, 'W').rect(12, 4, 3, 1, 'W').rect(11, 5, 1, 2, 'W').px(5, 11, 'S').px(26, 11, 'S'); } });
+Object.assign(icons.pMix, { 32: P => {
+  P.rect(3, 17, 8, 10, 'm').rect(12, 4, 8, 10, 'm').rect(21, 11, 8, 10, 'm').outline();
+  for (const x of [6, 7, 15, 16, 24, 25]) for (let y = 2; y <= 29; ++y) if (P.get(x, y) === '.') P.px(x, y, 'K');
+  for (const [x, y] of [[3, 17], [12, 4], [21, 11]]) P.rect(x, y + 4, 8, 2, 'E');
+  return P; } });
+Object.assign(icons.pPerform, { 32: P => {
+  P.rect(3, 3, 12, 12, 'm').rect(16, 3, 12, 12, 'o').rect(3, 16, 12, 12, 'm').rect(16, 16, 12, 12, 'm').outline();
+  for (const [x, y, c] of [[3, 3, 'S'], [16, 3, 'J'], [3, 16, 'S'], [16, 16, 'S']]) P.rect(x + 3, y + 3, 6, 6, c).rect(x + 2, y + 1, 3, 1, 'W');
+  return P; } });
+Object.assign(icons.pFiles, { 32: P => {
+  for (const [x, y, m] of [[4, 4, 'b'], [10, 3, 'o'], [16, 5, 'g'], [22, 4, 'r']]) P.rect(x, y, 5, 15, m);
+  P.rect(3, 17, 26, 11, 'n').outline().keyline('n');
+  for (const [x, y] of [[4, 4], [10, 3], [16, 5], [22, 4]]) P.rect(x, y, 5, 3, 'M').px(x + 3, y + 1, 'K').rect(x, y + 6, 5, 3, 'W');
+  return P.rect(10, 20, 12, 3, 'W').rect(12, 21, 8, 1, 'G').rect(14, 25, 4, 1, 'K'); } });
+Object.assign(icons.pBand, { 32: P => {
+  P.rect(3, 3, 26, 26, 'k').outline().line(7, 22, 12, 11, 'U').line(12, 11, 19, 17, 'U').line(19, 17, 25, 7, 'U');
+  for (const [x, y] of [[7, 22], [12, 11], [19, 17], [25, 7]]) P.bits(x - 2, y - 2, ['  J  ', ' JJJ ', 'JJWJJ', ' JJJ ', '  J  ']);
+  return P.pxs([[6, 6], [17, 5], [27, 14], [9, 16], [15, 25], [24, 25], [21, 11], [5, 27]], 'S').pxs([[26, 21], [13, 21], [7, 11]], 'G'); } });
+Object.assign(icons.pMod, { 32: P => {
+  P.rect(4, 14, 4, 14, 'y').rect(8, 11, 2, 9, 'd').rect(10, 4, 9, 15, 'r').rect(19, 6, 3, 11, 'm').rect(22, 8, 4, 7, 'm').rect(26, 9, 3, 5, 'm').outline();
+  P.rect(19, 6, 1, 11, '#').rect(22, 8, 1, 7, '#').rect(26, 9, 1, 5, '#');
+  for (const x of [12, 14, 16]) P.rect(x, 6, 1, 11, '#');
+  return P.rect(11, 5, 2, 1, 'W').rect(5, 15, 1, 6, 'W'); } });
+icons.pTable[32] = 'T_TABLE@32';
+icons.pSample[32] = 'T_SAMPLE@32';
 void sin; void saw; void tri;

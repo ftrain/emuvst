@@ -35,7 +35,8 @@ export const icons = {
   metro: { is: 'a wooden metronome, its arm swinging',
     12: P => art(['............', '.....nn.....', '....nnnn....', '....nnnn....', '...nnnnnn...', '...nnnnnn...', '..nnnnnnnn..', '..nnnnnnnn..', '.nnnnnnnnnn.', '.nnnnnnnnnn.', '............', '............'])(P).outline()
       .rect(5, 3, 2, 5, 'K').rect(4, 5, 4, 3, 'K').line(5, 8, 7, 3, 'W').rect(6, 4, 2, 1, 'J') },
-  plus: { is: 'a green cross: add one', 12: P => P.rect(5, 1, 2, 10, 'g').rect(1, 5, 10, 2, 'g').outline() },
+  plus: { is: 'a green cross: add one', 12: P => P.rect(5, 1, 2, 10, 'g').rect(1, 5, 10, 2, 'g').outline(),
+    24: P => P.rect(9, 3, 6, 18, 'g').rect(3, 9, 18, 6, 'g').outline() },
   del: { is: 'a red X: remove this one',
     12: P => art(['............', '.rrr....rrr.', '.rrrr..rrrr.', '..rrrrrrrr..', '...rrrrrr...', '....rrrr....', '....rrrr....', '...rrrrrr...', '..rrrrrrrr..', '.rrrr..rrrr.', '.rrr....rrr.', '............'])(P).outline() },
   trash: { is: 'a metal dustbin with its lid: delete',
@@ -70,7 +71,8 @@ export const icons = {
     12: P => P.rect(1, 4, 10, 2, 'w').rect(1, 6, 10, 4, 'r').outline().line(1, 0, 4, 3, '#').line(10, 0, 7, 3, '#').rect(3, 7, 1, 2, '#').rect(8, 7, 1, 2, '#') },
   more16: { is: 'three dots: there is more', lint: { weight: 'an ellipsis: three dots in a row, light by nature' },
     16: P => P.rect(2, 7, 3, 3, 'm').rect(6, 7, 3, 3, 'm').rect(10, 7, 3, 3, 'm').outline(),
-    12: P => P.rect(2, 5, 2, 2, 'm').rect(5, 5, 2, 2, 'm').rect(8, 5, 2, 2, 'm').outline() },
+    12: P => P.rect(2, 5, 2, 2, 'm').rect(5, 5, 2, 2, 'm').rect(8, 5, 2, 2, 'm').outline(),
+    32: P => P.disc(7, 16, 3, 'm').disc(16, 16, 3, 'm').disc(25, 16, 3, 'm').outline().px(5, 14, 'W').px(14, 14, 'W').px(23, 14, 'W') },
 
   // ---------------------------------------------------------------- arrows: one blue arrow, four ways
   up: { is: 'a blue arrow up', 12: P => art(UP)(P).outline() },
@@ -98,7 +100,8 @@ export const icons = {
       for (const [y, w] of [[9, 9], [12, 7], [15, 5]]) P.rect(6, y, w, 1, 'S');
       return P.rect(15, 13, 3, 9, 'g').rect(12, 16, 9, 3, 'g').keyline('g').outline(); } },
   folder: { is: 'a yellow folder: a category', 12: P => P.rect(1, 1, 4, 2, 'y').rect(1, 3, 10, 8, 'y').outline().rect(1, 5, 10, 1, '#') },
-  star: { is: 'a gold star: a preset, a favourite', 12: P => { const pts = []; for (let k = 0; k < 10; ++k) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.4 : 5.8; pts.push([6 + Math.cos(a) * r, 6.6 + Math.sin(a) * r]); } return P.poly(pts, 'y').outline(); } },
+  star: { is: 'a gold star: a preset, a favourite', 12: P => { const pts = []; for (let k = 0; k < 10; ++k) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.4 : 5.8; pts.push([6 + Math.cos(a) * r, 6.6 + Math.sin(a) * r]); } return P.poly(pts, 'y').outline(); } ,
+    24: P => { const pts = []; for (let k = 0; k < 10; ++k) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 4.4 : 10.6; pts.push([12 + Math.cos(a) * r, 12.8 + Math.sin(a) * r]); } return P.poly(pts, 'y').outline().px(11, 7, 'W').px(11, 8, 'W'); } },
 };
 // redo is undo seen in a mirror
 icons.redo[12] = P => { const u = icons.undo[12](P); return u.flipX(); };

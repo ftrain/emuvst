@@ -14,6 +14,9 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
   const H = boot();
   await H.ready;
   const tests = Object.assign(require('./tests')(H, assert), require('./kernel')(H, assert), require('./lores')(H, assert), require('./boot')(H, assert), require('./walk')(H, assert), require('./copy')(H, assert), require('./scroll')(H, assert), require('./text')(H, assert));
+  // last, over everything the run drew in both modes: no icon asked for at a size it is not drawn at (G.icon never scales)
+  tests['icons: every size any page asked for, over the whole run, is a size the icon is drawn at'] = async () =>
+    assert.deepStrictEqual([...H.iconAsks].map(([k, w]) => k + ' (' + w + ')'), [], 'draw the size, or ask for one the icon has');
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
     const before = H.errors.length; current = name;

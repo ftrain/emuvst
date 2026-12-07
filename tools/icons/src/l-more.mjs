@@ -11,12 +11,22 @@ const screen = (P, n) => n === 12 ? P.rect(1, 1, 10, 10, 'k').outline() : P.rect
 const env = (P, x0, tops, floor) => { tops.forEach((y, i) => P.rect(x0 + i, y, 1, floor - y + 1, 'T')); return trace(P, x0, tops, 'A'); };
 const trace = (P, x0, ys, ch) => { ys.forEach((y, i) => { const p = i ? ys[i - 1] : y; P.rect(x0 + i, Math.min(p, y), 1, Math.abs(p - y) + 1, ch); }); return P; };
 
+// a 3x5 type for the tracker's numbers at 32
+const GLYPH = { C: ['###', '#..', '#..', '#..', '###'], D: ['##.', '#.#', '#.#', '#.#', '##.'], E: ['###', '#..', '##.', '#..', '###'], G: ['###', '#..', '#.#', '#.#', '###'],
+  '-': ['...', '...', '###', '...', '...'], '0': ['###', '#.#', '#.#', '#.#', '###'], '1': ['.#.', '##.', '.#.', '.#.', '###'], '3': ['###', '..#', '.##', '..#', '###'],
+  '4': ['#.#', '#.#', '###', '..#', '..#'], '7': ['###', '..#', '.#.', '.#.', '.#.'], F: ['###', '#..', '##.', '#..', '#..'], A: ['###', '#.#', '###', '#.#', '#.#'] };
+const type = (P, x, y, text, ch) => { [...text].forEach((c, i) => { const g = GLYPH[c]; if (g) g.forEach((r, j) => [...r].forEach((b, k) => { if (b === '#') P.px(x + i * 4 + k, y + j, ch); })); }); return P; };
 export const icons = {
   driver: { is: 'a tracker\'s table on a screen, rows of numbers, the row playing lit: the SID music driver',
     12: P => { P.rect(1, 1, 10, 10, 'K').outline(); for (const y of [2, 4, 9]) P.rect(2, y, 2, 1, 'T').rect(5, y, 4, 1, 'T'); return P.rect(1, 6, 10, 2, 'O').rect(2, 6, 2, 1, 'K').rect(5, 6, 4, 1, 'K'); },
     16: P => { P.rect(2, 2, 12, 12, 'K').outline(); for (const y of [4, 6, 11, 13]) P.rect(4, y, 2, 1, 'T').rect(7, y, 5, 1, 'T'); return P.rect(2, 8, 12, 2, 'O').rect(4, 8, 2, 1, 'K').rect(7, 8, 5, 1, 'K'); },
     24: P => { P.rect(2, 2, 20, 20, 'K').outline(); for (const y of [4, 7, 10, 17, 20]) P.rect(4, y, 3, 1, 'T').rect(9, y, 4, 1, 'T').rect(15, y, 5, 1, 'T');
-      return P.rect(2, 13, 20, 2, 'O').rect(4, 13, 3, 1, 'K').rect(9, 13, 4, 1, 'K').rect(15, 13, 5, 1, 'K'); } },
+      return P.rect(2, 13, 20, 2, 'O').rect(4, 13, 3, 1, 'K').rect(9, 13, 4, 1, 'K').rect(15, 13, 5, 1, 'K'); },
+    // at 32: real rows of a tracker, a note and its instrument, a dim column of row numbers, the row playing in orange
+    32: P => { P.rect(3, 3, 26, 26, 'K').outline().rect(9, 4, 1, 24, 'N');
+      type(P, 4, 5, '0', 'G'); type(P, 11, 5, 'C-4', 'T'); type(P, 4, 11, '1', 'G'); type(P, 11, 11, '---', 'T');
+      P.rect(3, 16, 26, 7, 'O').rect(9, 16, 1, 7, 'K'); type(P, 4, 17, '3', 'K'); type(P, 11, 17, 'E-4', 'K');
+      return type(P, 4, 24, '4', 'G').rect(11, 24, 15, 4, 'K').rect(11, 26, 11, 1, 'T'); } },
   padmute: { is: 'a drum pad struck through in red: this pad muted',
     12: P => P.rect(1, 1, 10, 10, 'm').outline().line(2, 9, 9, 2, 'E', 2),
     16: P => P.rect(2, 2, 12, 12, 'm').outline().line(3, 12, 12, 3, 'E', 2) },

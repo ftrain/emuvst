@@ -83,7 +83,14 @@ export const icons = {
       '..ssssssss',
       '..ssssssss']).outline() },
   piano: { is: 'piano keys: play it on the keys',
-    12: P => P.rect(1, 2, 10, 8, 'W').outline().rect(4, 7, 1, 3, '#').rect(7, 7, 1, 3, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K') },
+    12: P => P.rect(1, 2, 10, 8, 'W').outline().rect(4, 7, 1, 3, '#').rect(7, 7, 1, 3, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K'),
+    16: P => P.rect(2, 3, 11, 10, 'W').outline().rect(5, 9, 1, 4, '#').rect(9, 9, 1, 4, '#').rect(4, 3, 3, 6, 'K').rect(8, 3, 3, 6, 'K').rect(2, 12, 11, 1, 'S'),
+    // at 32: six keys and their four black ones (C# D#, F# G#), each black key lit down its left, the white keys' fronts in shade
+    32: P => { P.rect(4, 6, 23, 20, 'W').outline();
+      for (const x of [7, 11, 15, 19, 23]) P.rect(x, 6, 1, 20, '#');
+      P.rect(4, 24, 23, 2, 'S'); for (const x of [7, 11, 15, 19, 23]) P.rect(x, 24, 1, 2, '#');
+      for (const x of [6, 10, 18, 22]) P.rect(x, 6, 3, 12, 'K').rect(x, 6, 1, 11, 'G').rect(x, 17, 3, 1, 'G');
+      return P; } },
   steps: { is: 'two rows of step keys, some lit: the step grid',
     12: P => { P.rect(1, 2, 10, 9, '#'); [[2, 3, 'o'], [5, 3, 'm'], [8, 3, 'o'], [2, 7, 'm'], [5, 7, 'o'], [8, 7, 'm']].forEach(([x, y, m]) => P.rect(x, y, 2, 3, m)); return P; } },
   chord: { is: 'three note heads on one stem, on the staff: a chord', ...chordAt },
@@ -100,7 +107,7 @@ export const icons = {
       'mm......mm']).outline() },
   fold: { is: 'an accordion, its bellows pressed shut: fold the rows away',
     12: P => { P.rect(1, 1, 2, 10, 'r').rect(9, 1, 2, 10, 'r'); for (let x = 3; x < 9; ++x) P.rect(x, 2, 1, 8, x % 2 ? 'W' : 'S'); return P.outline(); } },
-  accent: { is: 'the accent mark: play it harder',
+  accent: { is: 'the accent mark: play it harder', lint: { weight: 'a chevron is two strokes and the air between them' },
     12: P => P.bits(1, 2, [
       'oooo......',
       '..oooo....',
@@ -110,7 +117,8 @@ export const icons = {
       '......oooo',
       '....oooo..',
       '..oooo....',
-      'oooo......']).outline() },
+      'oooo......']).outline(),
+    24: P => P.bits(2, 4, ['oooooo', '  oooooo', '    oooooo', '      oooooo', '        oooooo', '          oooooo', '            oooooo', '              oooooo', '            oooooo', '          oooooo', '        oooooo', '      oooooo', '    oooooo', '  oooooo', 'oooooo']).outline() },
   slide: { is: 'a playground slide: one note slides into the next (303 slide)',
     12: P => P.bits(2, 1, [
       'qqq......',
@@ -120,7 +128,11 @@ export const icons = {
       '...qqqq..',
       '....qqqq.',
       '.....qqqq',
-      '......qqq']).outline().rect(1, 3, 1, 8, '#').rect(3, 6, 1, 5, '#').rect(2, 6, 1, 1, '#').rect(2, 8, 1, 1, '#').rect(2, 10, 1, 1, '#') },
+      '......qqq']).outline().rect(1, 3, 1, 8, '#').rect(3, 6, 1, 5, '#').rect(2, 6, 1, 1, '#').rect(2, 8, 1, 1, '#').rect(2, 10, 1, 1, '#'),
+    // at 24: the ladder up (two rails, five rungs), the chute down at 45 degrees, a run-out at the foot
+    24: P => { for (let y = 4; y <= 15; ++y) P.rect(4 + y - 4, y, 7, 1, 'q'); P.rect(15, 16, 7, 3, 'q').outline();
+      P.rect(1, 6, 1, 16, '#').rect(4, 6, 1, 16, '#'); for (const y of [8, 11, 14, 17, 20]) P.rect(2, y, 2, 1, '#');
+      return P.rect(1, 5, 4, 1, '#'); } },
   smooth: { is: 'a clothes iron: smooth it out',
     12: P => P.poly([[1, 10], [3, 6], [11, 6], [11, 10]], 'm').rect(4, 2, 7, 2, 'd').rect(9, 4, 2, 2, 'd').rect(4, 4, 2, 2, 'd').outline() },
   jump: { is: 'a lightning bolt: at once',
