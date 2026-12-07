@@ -511,7 +511,6 @@ module.exports = (H, assert) => {
     assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
   };
-<<<<<<< HEAD
   T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 3; U.band.themes = null; const before = json();
     for (const [genre, scale, want] of [['BLUES', 'MIXOLYDIAN', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
@@ -530,7 +529,7 @@ module.exports = (H, assert) => {
       C.exec('prog.library', { lib: 0 }); assert.strictEqual(M.song.progs.length, n, 'a caption is not a sequence');
     }
     while (window.S88Doc.canUndo() && json() !== before) V.undo(); U.band.seed = seed0;
-=======
+  };
   T['band: MORE LIKE on a journey again and again keeps only the scenes the sections play (it made 74, past the 64 a song holds)'] = async () => {
     const B = M.band; let song = JSON.parse(JSON.stringify(M.song));
     assert(song.sections.length >= 2, 'a song of sections');
@@ -543,7 +542,6 @@ module.exports = (H, assert) => {
       assert(song.curScene >= 0 && song.curScene < song.scenes.length, 'curScene in range');
       assert.deepStrictEqual(window.S88Schema.validate(song), [], 'valid');
     }
->>>>>>> origin/stellate88
   };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();

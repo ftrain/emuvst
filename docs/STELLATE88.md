@@ -657,7 +657,19 @@ scene.prog = id            // the chords under that scene, looped over its bars;
   its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
   a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
   notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
-  ii V I, the 12-bar blues, Andalusian, ...).
+  ii V I, the 12-bar blues, Andalusian, ...). A song the band made leads the library with its genres (built
+  (`band.genre`), a JOURNEY's a section each with the section on ARRANGE first, MORE LIKE's target then its source):
+  under a caption per genre, the changes the composer plays it (verse, chorus, bridge, by their cycle names) and its
+  style's idioms (blues 12-bar and quick change, jazz ii-V-I and rhythm changes, metal i bVI bVII, the Andalusian
+  cadence, one drops, gospel turnarounds, ...: `band.chordLibrary`), each written in the song's key and scale (bVI
+  where the scale has no flat sixth); then GENERAL and the common ones. It reads the song, so a saved song reopens
+  with it. LO-RES's LIBRARY sheet lists the same rows.
+- The scale a song is built in is its genre's mode on the machine (`band.scaleOfGenre`: ION MAJOR, DOR DORIAN, PHR
+  PHRYGIAN, LYD LYDIAN, MIX MIXOLYDIAN, AEO MINOR, HAR HARMONIC MIN, PMAJ PENTA MAJOR); a JOURNEY's is its opening
+  section's (a song has one scale: `band.sectionScales` gives each section's genre's); MORE LIKE takes the target's
+  from half way (below, a mode of the same colour by the dice), the notes moved degree for degree (`band.modeShift`).
+  A chord's numeral counts the scale's degrees when it has seven notes, the major scale's otherwise, on the screen as
+  in the engine.
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
 
