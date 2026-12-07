@@ -1195,18 +1195,22 @@ thing LO-RES owns. When you add a command:
    (`ui/os/lores/lo-parity.js`, or from the page's own file).
 3. A new HI-RES page needs a LO-RES page standing for it (`LO.add({hi: key})`), a card of MORE at least.
 4. If a finger has to do something first (choose a tool, make a cube, add a lane), write it in `LO.PATHS`
-   (`lo-parity.js`): the commands, in order. A control that only switches a mode can say what it leads to (`leads`).
+   (`lo-parity.js`): the commands, in order, as `[id, args, {track: 'drum' | 'mono' | 'pitched'}]` (the kind of track
+   it is done on, when it matters). A control that only switches a mode can say what it leads to (`leads`).
 
 **Which test catches you.** `node tests/ui/run.js`:
 - *lo-res parity (13.7)* fails when a command has neither a LO-RES page nor a reason, when a reason or a cover names
   nothing, when a HI-RES page has no LO-RES page (`LO.parity()`).
 - *the LO-RES walk, by touch* (`tests/ui/walk.js`) is a finger: each step taps, drags or holds a control on the
-  320 x 200 screen with touch pointer events, never a command. It prefers what runs a command not yet reached, then
-  what leads to one (a sheet, a view, a card), then goes where one lives (`LO.navTo`: the tab, the card, the view, a
-  kind of track). After 4,000 gestures it sweeps what is left, one command at a time, following its `LO.PATHS` and
-  every control of its page in turn. Every covered command must be reached; after every gesture the invariants of the
-  HI-RES walk hold (schema, undo then redo, no op in place, the lints). Its coverage is
-  `tests/ui/commands-covered-lores.json`.
+  320 x 200 screen with touch pointer events, never a command. First it looks around, drawn to what runs a command not
+  yet reached or leads to one (a sheet, a view, a card), until 300 gestures bring nothing new (at most 2,500). Then it
+  takes each command left, in order: its `LO.PATHS` first, each step until it runs with its arguments, then the
+  command, going where each lives (`LO.navTo`: the tab, the card, the view, the kind of track), scrolling its lists to
+  the top and down half a page at a time, typing what it must type. Every covered command must be reached; after every
+  gesture the invariants of the HI-RES walk hold (schema, undo then redo when the gesture made an undo step, no op in
+  place, the lints). A seed is the same walk every time: it starts from the song as the screen booted, with no songs or
+  presets of the user's, `Math.random` seeded (BAND's ANY, the seeds' dice). About 45 s; `SEED=n` for another walk;
+  `tests/ui/commands-covered-lores.json` has its coverage, and for a command never reached, what it tried last.
 - *every page, view, card and sheet draws* runs the lints in each kind of track: no overflow, every target a command
   with a tip, nothing overlapping, nothing off the page, every target 26 px on its short side.
 - the HI-RES walk is as before (`commands-covered.json`, `commands.dot`).

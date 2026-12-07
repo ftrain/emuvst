@@ -283,6 +283,25 @@ module.exports = (H, assert) => {
     V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), lanes0, 'one undo puts the lanes back');
     C.exec('perform.record'); C.exec('perform.play', { v: 0 });
   };
+  T['scenes: 64 at most; at the limit nothing makes one (UNLINK, a section of its own, + SCENE, ADD A SECTION, a pad alone), each says why'] = async () => {
+    const E = window.S88Edits, Doc = window.S88Doc, before = JSON.stringify(M.song);
+    try {
+      // a song of a section and its ghost, then scenes up to the limit
+      while (!M.song.sections.length || !E.isGhost(M.song, M.song.sections.length - 1)) { if (!M.song.sections.length) C.exec('section.add'); C.exec('section.ghost', { k: M.song.sections.length - 1 }); }
+      while (M.song.scenes.length < 64) assert(C.exec('scene.capture') !== false, 'a scene, ' + M.song.scenes.length);
+      const k = M.song.sections.length - 1, d = M.song.tracks.findIndex(t => t.mode === 3), n0 = Doc.history.length;
+      const tries = [['section.unlink', { k }], ['cell.set', { k, t: 0, p: -1, alone: true }], ['cell.newNotes', { k, t: 0, alone: true }], ['scene.capture', {}], ['section.add', {}]].concat(d >= 0 ? [['cell.pad', { k, t: d, pad: 0, alone: true }]] : []);
+      for (const [id, a] of tries) {
+        assert(!C.when(id, a), id + ' is not offered at 64');
+        K.toast.text = ''; assert.strictEqual(C.exec(id, a), false, id + ' does not run'); assert(/64 scenes/.test(K.toast.text), id + ' says why: ' + K.toast.text);
+      }
+      assert.strictEqual(M.song.scenes.length, 64); assert.strictEqual(Doc.history.length, n0, 'nothing done');
+      assert.deepStrictEqual(Doc.errors, [], 'the kernel refused nothing'); assert.deepStrictEqual(window.S88Schema.validate(M.song), []);
+      // the same in the section's own scene: a cell set for the scene and its ghosts still works
+      assert(C.when('cell.set', { k, t: 0, p: -1 }), 'not alone: no new scene, still offered');
+      assert.strictEqual(E.unlinkSection(M.song, k).length, 0, 'the edit itself makes none past it');
+    } finally { V.setSong(before); H.frames(1); }
+  };
   T['scenes: on PERFORM a click on a section launches its scene once (the music keeps playing); every scene from the SCENES menu'] = async () => {
     H.wait(500); U.arrange.follow = 0; U.arrange.scroll = 0; const c0 = H.calls.length; H.page('perform'); C.exec('transport.loop'); await H.tick(3); H.frames(2); // (follow off: the view stays where the test clicks)
     assert(M.transport.playing, 'playing');
@@ -490,6 +509,19 @@ module.exports = (H, assert) => {
     assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
     assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
+  };
+  T['band: MORE LIKE on a journey again and again keeps only the scenes the sections play (it made 74, past the 64 a song holds)'] = async () => {
+    const B = M.band; let song = JSON.parse(JSON.stringify(M.song));
+    assert(song.sections.length >= 2, 'a song of sections');
+    for (let i = 0; i < 12; ++i) {
+      song = B.moreLike(song, { genre: ['DUB', 'HOUSE', 'TECHNO'][i % 3], amount: 60, seed: i + 1, journey: true, via: ['AMBIENT'] });
+      const used = new Set(song.sections.map(x => x.scene));
+      assert(song.scenes.length <= 64, 'run ' + i + ': ' + song.scenes.length + ' scenes');
+      assert(song.scenes.every(sc => used.has(sc.id)), 'run ' + i + ': a scene no section plays');
+      assert(song.sections.every(x => song.scenes.some(sc => sc.id === x.scene)), 'run ' + i + ': every section has its scene');
+      assert(song.curScene >= 0 && song.curScene < song.scenes.length, 'curScene in range');
+      assert.deepStrictEqual(window.S88Schema.validate(song), [], 'valid');
+    }
   };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();

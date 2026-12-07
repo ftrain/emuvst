@@ -39,7 +39,7 @@ K.scrollHost = null; // a region that scrolls what is drawn in it (LO-RES's list
 K.region = (x, y, w, h, o) => {
   o.x = x; o.y = y; o.w = w; o.h = h; o.layer = layer;
   const acts = o.down || o.click || o.wheel || o.hwheel || o.dbl || o.move;
-  if (K.scrollHost && o !== K.scrollHost && !o.pass && layer === K.scrollHost.layer) { if (acts) o.pass = K.scrollHost; if (K.scrollHost.clipTo) K.scrollHost.clipTo(o); }
+  if (K.scrollHost && o !== K.scrollHost && !o.pass && layer === K.scrollHost.layer) { o.pass = K.scrollHost; if (K.scrollHost.clipTo) K.scrollHost.clipTo(o); } // (a drag that starts on anything in the list scrolls it, a button that cannot be pressed now too)
   if (!o.tip && acts) K.tipless.add(o.id);
   if (acts && layer === 0) {
     if (K.legacyPage && !o.cmd && !o.cmds) { o.cmd = 'legacy.' + K.legacyPage; K.legacy.add(o.id); }
