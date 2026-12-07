@@ -116,17 +116,20 @@ function diskBox(c) {
   const bx = c.x + 6, by = c.y, bw = c.w - 12, bh = c.h - 6;
   G.fill(bx, by, bw, bh, 'g2'); G.frame(bx, by, bw, bh, 'black'); G.fill(bx + 1, by + 1, bw - 2, 1, 'g4');
   if (U.files.loading && !U.files.songs) K.label('fl.box', bx + 10, by + 12, 400, 'READING THE DISKS…', 'g11', 'small');
-  const fw = 104, fh = 108, gap = 10, lip = 30, cols = Math.floor((bw - 24 + gap) / (fw + gap)), rowH = fh - 22 + lip + 10;
+  const fw = 104, fh = 108, gap = 10, lip = 30, rowH = fh - 22 + lip + 10, vis = Math.max(1, Math.floor((bh - 30) / rowH)), SB = K.SB();
+  // more rows than show: the machine's scroll bar down the right of the box, and the floppies in the room it leaves
+  const colsIn = ww => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = Math.ceil(items.length / colsIn(bw)) > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
   const sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
-  const rows = Math.ceil(items.length / cols), vis = Math.max(1, Math.floor((bh - 30) / rowH));
+  const rows = Math.ceil(items.length / cols);
   sc.v = clamp(sc.v, 0, Math.max(0, rows - vis));
   const scroll = d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); };
-  K.region(bx, by, bw, bh, { id: 'fl.boxbg', tip: 'Saved songs and demos', cmd: 'view.scroll', wheel: scroll });
-  const x0 = bx + (bw - (cols * (fw + gap) - gap)) / 2;
+  K.region(bx, by, iw, bh, { id: 'fl.boxbg', tip: 'Saved songs and demos', cmd: 'view.scroll', wheel: scroll });
+  if (more) K.scrollbar('fl.disk.sb', bx + bw - SB - 4, by + 4, SB, bh - 8, { pos: sc.v, view: vis, total: rows, notch: 1, set: v => { sc.v = v; }, area: { x: bx, y: by, w: iw, h: bh } });
+  const x0 = bx + (iw - (cols * (fw + gap) - gap)) / 2;
   for (let rI = 0; rI < vis; ++rI) {
     const ry = by + 26 + rI * rowH, row = items.slice((sc.v + rI) * cols, (sc.v + rI + 1) * cols);
     if (!row.length) break;
-    G.fill(bx + 8, ry - 4, bw - 16, fh - 18, 'g1');
+    G.fill(bx + 8, ry - 4, iw - 16, fh - 18, 'g1');
     row.forEach((it, k) => {
       const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap), hv = K.isHover('fl.disk' + i), y = ry + (hv ? -8 : 0);
       floppy(x, y, fw, fh, it.name, it.sub, it.kind === 'demo' ? 't3' : 't0', it.png ? imageOf(it.png) : null);
@@ -134,7 +137,7 @@ function diskBox(c) {
       K.region(x, ry - 8, fw, fh - 22 + 8, { id: 'fl.disk' + i, cursor: 'finger', cmd: 'disk.open', tip: C.tipOf('disk.open', args), click: () => C.exec('disk.open', args), wheel: scroll });
     });
     const ly = ry + fh - 22;
-    G.fill(bx + 4, ly, bw - 8, lip, 'g3'); G.fill(bx + 4, ly, bw - 8, 1, 'g6'); G.fill(bx + 4, ly + lip - 1, bw - 8, 1, 'black');
+    G.fill(bx + 4, ly, iw - 8, lip, 'g3'); G.fill(bx + 4, ly, iw - 8, 1, 'g6'); G.fill(bx + 4, ly + lip - 1, iw - 8, 1, 'black');
     row.forEach((it, k) => {
       const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap);
       G.fill(x + 6, ly + 6, fw - 12, 18, 'paper'); G.fill(x + 6, ly + 6, 3, 18, it.kind === 'demo' ? 't3' : 't0');

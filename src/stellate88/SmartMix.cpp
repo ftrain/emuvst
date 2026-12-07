@@ -212,6 +212,19 @@ double drumHz(int model) {
 inline double lp2(double f, double fc) { const double x = f / std::max(1.0, fc); return 1 / (1 + x * x * x * x); }
 
 Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& c, bool comp, double cutLane = -1, double toneFc = 0, bool spectrum = false) {
+    if (P.drv.on) { // a driven patch as its tables leave it (section 24): the wave its WAVE table settles on, the cutoff its FILTER table sets
+        Patch q = P;
+        q.drv.on = false;
+        const DrvTable& W = P.drv.tab[DT_WAVE];
+        for (int i = W.n - 1; i >= 0; --i) if (W.rows[size_t(i)].c == DC_ROW && W.rows[size_t(i)].v >= 0) {
+            for (int k = 0; k < numOps; ++k) if ((W.ops >> k) & 1) { Op& o = q.ops[size_t(k)]; if (o.type == OP_OSC) o.wave = oscWave(W.rows[size_t(i)].v); }
+            break;
+        }
+        // the cutoff its FILTER table sets first, and the resonance (the 12 dB low-pass for a patch without a filter)
+        const DrvTable& F = P.drv.tab[DT_FILTER];
+        for (int i = 0; i < F.n; ++i) if (F.rows[size_t(i)].c == DC_ROW && F.rows[size_t(i)].m == 0) { q.cut = float(F.rows[size_t(i)].v); if (F.rows[size_t(i)].r >= 0) q.res = F.rows[size_t(i)].r; if (q.filter == 0) q.filter = 1; break; }
+        return voiceOf(q, note, vel, bank, c, comp, cutLane, toneFc, spectrum);
+    }
     Voice v;
     v.menv = P.menv;
     double tw = 0, tp = 0; // the carriers' power, all and through the tone
@@ -573,6 +586,14 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);
                 }
                 std::sort(ns.begin(), ns.end());
+                // a driver that folds a chord onto one voice (section 24), or an ARP: notes struck within 30 ms of the one before sound as one
+                bool arp = false; // (an ARP plays the notes held one at a time)
+                for (const MangleDef& m : pat.mangles) arp = arp || (m.on && m.type == MG_ARP);
+                if (!drums && ((tr.patch.drv.on && tr.patch.drv.chord > 0) || arp) && ns.size() > 1) {
+                    size_t w = 1;
+                    for (size_t i = 1; i < ns.size(); ++i) if (std::get<0>(ns[i]) - std::get<0>(ns[w - 1]) > 0.03) ns[w++] = ns[i];
+                    ns.resize(w);
+                }
                 // (drums: hits on one step play the higher pad first, so of a choke group the lower one sounds on)
                 if (drums) std::stable_sort(ns.begin(), ns.end(), [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b) - 1e-9 || (std::fabs(std::get<0>(a) - std::get<0>(b)) <= 1e-9 && std::get<1>(a) > std::get<1>(b)); });
                 for (size_t i = 0; i < ns.size(); ++i) {
@@ -745,6 +766,22 @@ double masterAt(const SongEst& e, double gainDb, const Calib& c) {
     std::vector<float> lim(e.bus.size(), 0.f);
     for (size_t b = 0; b < e.bus.size(); ++b) { const double over = e.bus[b] > 0 ? std::max(0.0, db10(e.pk[b]) + mg - e.ceiling) : 0.0; lim[b] = float(e.bus[b] * fromDb10(-over)); }
     return gated(lim, 0) + mg + c.master;
+}
+
+// a reverb's energy against a mid-size hall's, dB: its impulse response's energy by type and its first parameter (SIZE,
+// DECAY or GATE TIME), measured offline through the DSP (build/s88genreeval --fxgrid, docs/STELLATE88.md 25). A ROOM gives
+// back 5 dB less than a HALL; a GATED room 6 dB more: SMART MIX's space had them alike and missed by as much
+double reverbEnergyDb(const FxSlot& x) {
+    static const float HALL[11] = { -19.4f, -17.1f, -16.1f, -15.2f, -14.6f, -14.2f, -14.0f, -13.4f, -13.4f, -13.0f, -12.7f };
+    static const float PLATE[11] = { -20.8f, -17.5f, -15.6f, -14.3f, -13.4f, -12.6f, -12.0f, -11.5f, -11.0f, -10.6f, -10.2f };
+    static const float ROOM[11] = { -18.7f, -18.1f, -17.6f, -18.3f, -17.9f, -17.8f, -17.4f, -18.1f, -17.7f, -17.7f, -17.0f };
+    static const float GATED[11] = { -8.2f, -7.2f, -6.7f, -6.4f, -6.3f, -6.2f, -6.2f, -6.1f, -6.1f, -6.1f, -6.1f };
+    static const float SHIMMER[11] = { -18.7f, -16.6f, -15.4f, -14.6f, -13.9f, -13.7f, -13.3f, -12.8f, -12.7f, -12.4f, -12.1f };
+    const float* t = x.type == FX_HALL ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
+    if (!t) return 0;
+    const double p = std::clamp(double(x.p[0]), 0.0, 100.0) / 10;
+    const int i = std::min(9, int(p));
+    return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
 }
 
 namespace {
@@ -942,7 +979,7 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
             for (size_t b = 0; b < dry.size(); ++b) dry[b] += e2.tracks[size_t(t)].bins[b];
             for (int k = 0; k < numFx; ++k) {
                 if (!reverb(s.fx[size_t(k)].type)) continue;
-                const double f = std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx);
+                const double f = std::pow(after.tracks[size_t(t)].sends[k] / 100, 2) * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx) * fromDb10(reverbEnergyDb(s.fx[size_t(k)])); // (its type and size: reverbEnergyDb)
                 for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(k)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
             }
         }

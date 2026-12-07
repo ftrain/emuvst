@@ -9,8 +9,11 @@ expect-js /^\d+ FILES, [\d.]+ MB INTO CPU A$/.test(S88BootScreen.lines().find(l 
 expect-js S88Boot.line('song').detail.startsWith('RIVER, ')
 expect-screen 24
 shot s88native_boot.png
-# the lines land over MIN_MS; at its end the screen hands over by itself
+# the lines land over MIN_MS; when all is in, FULL waits for a press (Paul: leave it up), and a press hands over
 wait 1100
+expect-js S88BootScreen.showing()
+key space
+wait 50
 expect-js !S88BootScreen.showing()
 expect-js !!S88K.byId('t.play')
 # again, and a key skips it
@@ -40,5 +43,8 @@ expect-size 320 200
 expect-js S88BootScreen.showing()
 shot s88native_boot_lores.png 3
 wait 1200
+expect-js S88BootScreen.showing()
+key space
+wait 50
 expect-js !S88BootScreen.showing()
 expect-no-errors

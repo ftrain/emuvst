@@ -1,6 +1,6 @@
 // SMART MIX's trims for the factory sounds (SmartMix.h presetTrimDb): each one's measured loudness against the model's, at
 // C1, C2, C3 and C4 (a kit's pad: at its note). Written by tools/smartmix_cal.cpp (build/s88smartcal DIR --write): do not
-// edit by hand.
+// edit by hand. (The SID sounds of section 24 were measured by the same method against the fitted constants as they are.)
 #pragma once
 #include <cstdint>
 
@@ -244,6 +244,7 @@ inline const Trim TRIMS[] = {
     { "POWER TOM", 3020942237u, { -0.8f, -0.8f, -0.8f, -0.8f } },
     { "PROPHET POLY", 2608950843u, { -2.3f, -2.2f, -1.4f, -1.7f } },
     { "PULSE LEAD", 1495891038u, { 1.4f, 1.3f, 1.2f, 0.9f } },
+    { "PULSE TRI ORGAN", 4239576762u, { -5.5f, -5.5f, -5.6f, -5.9f } },
     { "PWM STRINGS", 240941385u, { 2.6f, 2.5f, 1.9f, 1.6f } },
     { "RAVE STAB", 2961480966u, { -1.0f, -1.1f, -1.5f, -1.8f } },
     { "RECORDER", 3471676141u, { 0.9f, 2.5f, 2.8f, 2.2f } },
@@ -251,6 +252,7 @@ inline const Trim TRIMS[] = {
     { "RIM", 939224180u, { -2.2f, -2.2f, -2.2f, -2.2f } },
     { "RIM", 3460229852u, { -1.2f, -1.2f, -1.2f, -1.2f } },
     { "RING BELL", 1966982781u, { -4.7f, -5.7f, -5.2f, -3.9f } },
+    { "RING BELLS", 2514359760u, { -2.2f, -3.2f, -3.0f, -2.1f } },
     { "RISER", 1147045126u, { 0.3f, 2.7f, 4.6f, 6.3f } },
     { "ROBOT CHOIR", 1699489764u, { 0.6f, 0.2f, 2.8f, -0.8f } },
     { "ROBOT VOX", 1494985576u, { 0.6f, 0.1f, -0.1f, -0.1f } },
@@ -273,6 +275,9 @@ inline const Trim TRIMS[] = {
     { "SHAMISEN", 69132458u, { 1.4f, 0.7f, 0.1f, 0.0f } },
     { "SHENAI", 3530447553u, { -1.0f, -0.4f, 1.0f, 2.3f } },
     { "SHOEGAZE WALL", 3499564671u, { 5.7f, 6.0f, 8.3f, 5.3f } },
+    { "SID CHORD 7TH", 3732428731u, { 1.5f, 1.1f, 0.9f, 0.8f } },
+    { "SID CHORD MAJOR", 3732428731u, { 1.3f, 1.1f, 0.9f, 0.7f } },
+    { "SID CHORD MINOR", 3732428731u, { 1.2f, 1.0f, 0.9f, 0.7f } },
     { "SIREN", 3893409350u, { -7.8f, 0.8f, 1.8f, 1.7f } },
     { "SITAR", 1305597645u, { 1.7f, 0.4f, 0.4f, 0.4f } },
     { "SLAP BASS", 3464428839u, { 0.1f, -0.6f, -0.8f, -1.1f } },
