@@ -56,7 +56,10 @@ export const icons = {
   gear: { is: 'a steel cog: settings',
     12: P => P.disc(6, 6, 4, 'm').rect(5, 1, 2, 10, 'm').rect(1, 5, 10, 2, 'm').rect(2, 2, 2, 2, 'm').rect(8, 2, 2, 2, 'm').rect(2, 8, 2, 2, 'm').rect(8, 8, 2, 2, 'm').outline().rect(5, 5, 2, 2, '#') },
   link: { is: 'two links of a chain: joined',
-    12: P => { const ring = (x, y, w, h) => P.rect(x, y, w, h, 'm').rect(x + 2, y + 2, w - 4, h - 4, '.'); ring(5, 4, 6, 7); P.outline(); P.rect(0, 0, 8, 9, '.'); ring(1, 1, 6, 7); return P.outline(); }, 16: P => links(P, 2, 2, 3, 5), 24: P => links(P, 3, 3, 4, 8) },
+    12: P => { const ring = (x, y, w, h) => P.rect(x, y, w, h, 'm').rect(x + 2, y + 2, w - 4, h - 4, '.'); ring(5, 4, 6, 7); P.outline(); P.rect(0, 0, 8, 9, '.'); ring(1, 1, 6, 7); return P.outline(); }, 16: P => links(P, 2, 2, 3, 5), 24: P => { // two oval links, the second through the first: over it at the top, under it at the bottom
+      const pill = (x, y, ch) => P.bits(x, y, ['  mmmmmmmmm  ', ' mmmmmmmmmmm ', 'mm         mm', 'mm         mm', 'mm         mm', 'mm         mm', 'mm         mm', ' mmmmmmmmmmm ', '  mmmmmmmmm  '].map(r => r.replace(/m/g, ch)));
+      pill(2, 4, 'm'); P.outline(); pill(9, 10, 'c'); P.keyline('c').outline();
+      return P.bits(13, 10, ['aa', 'aa']).keyline('a').swap('a', 'm').swap('c', 'm').px(12, 13, '.'); } },
   random: { is: 'two arrows crossing: shuffled',
     12: P => art(['............', '.......v....', '.vv....vv...', '..vv.vvvvv..', '...vvvvvv...', '....vvvv....', '....vvvv....', '...vvvvvv...', '..vv.vvvvv..', '.vv....vv...', '.......v....', '............'])(P).outline() },
   dice: { is: 'a die showing five: at random',

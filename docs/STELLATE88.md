@@ -2086,10 +2086,15 @@ a track's lyric string is no longer the source.
 | nothing | as `-` (the first such note of a line sings *ah*) |
 
 `ph` is the note's own sounds in ARPAbet ("HH AY1"), typed as `/HH AY1/`; it wins over the word. `cl` is how many ms
-before the beat its consonants start (none: as long as they are). Notes that start together (a chord) sing one
-syllable, the highest note's that has one. A track can sing **another track's words** (`track.wordsFrom`): each of its
-notes takes the syllable sounding on that track as it starts (the same one again: a melisma), so a choir types its words
-once and the parts follow, the source's playing SUB variant included. `track.lang` is EN, LA or JA. `song.pron` holds
+before the beat its consonants start (none: as long as they are). **Chords:** each note sings its own syllable if it
+has one, and a note with none takes its chord-mates' (the highest note's that has one); a chord's shared word is kept on
+its top note. The notes of a chord with words of their own each make a line of their own (the alto's *amen* under the
+soprano's *gloria*). Generated notes (an ARP over a chord, a strum) keep their source note's own syllable. A track can
+sing **another track's words** (`track.wordsFrom`): each of its notes takes the syllable sounding on that track as it
+starts, matched by place in the chord (its second note from the top takes the source's second line where it has one,
+else the top line), the same one again being a melisma; so a choir types its words once and the parts follow, the
+source's playing SUB variant included. The engine (`singNotes`, `scheduleStep`) and the screen (`W.labels`,
+`wordsOf`) agree. `track.lang` is EN, LA or JA. `song.pron` holds
 the song's own pronunciations (`{ "read": "R IY1 D" }`), used wherever the word is sung.
 
 **Older songs** sing the same words: a track's lyric is put onto its notes when the song is read, by the old rule (a
@@ -2097,22 +2102,37 @@ word an onset, from `track.word`, the patterns in the order the song first plays
 The screen (`S.flowLyrics`, ui/os/doc/schema.js) and the engine (`flowLyric`, Model.cpp) do the same, and the screen
 clears the lyric once it is on the notes. What changes: a pattern played again sings the words its first pass had (the
 old lyric drifted across passes when its length was not a multiple of the notes), and a chord sings one word, not one
-a note. A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
+a note (written on its top note; a chord whose notes all carry the same word, as an earlier screen wrote them, keeps it
+on the top note alone: `S.chordWords`). A lyric with the Mass's words in it is read as Latin. Live notes (a keyboard) sing the playing pattern's
 syllables in turn, or a lyric with no notes to go on, or *ah*.
 
 **Where a word's sounds come from** (`pronounce`, Words.cpp), in order: the song's own; then by the language.
 - *English:* the **CMU Pronouncing Dictionary** (cmudict, 135,166 pronunciations, BSD licence: ui/CREDITS.txt and
-  ABOUT), embedded. `tools/make_cmudict.js` packs cmudict.dict into `src/stellate88/CmuDictData.inc`: the words sorted
-  and front-coded in blocks of 64, each entry's shared-prefix length, its letters and its phonemes (a vowel with its
-  stress) in canonical Huffman codes, letters coded in the context of the letter before and phonemes of the phoneme
-  before (a table of code lengths per context). **770,708 bytes**, 21.3% of the 3.6 MB text (the plugin and the native
-  app grow by that; the WebAssembly engine goes from 923 KB to 1.80 MB, 348 KB to 1.14 MB gzipped: Huffman codes do not
-  compress further). A lookup is a binary search on the blocks' first words and a walk through one block: integer work,
-  the same answer in every host. A word with several pronunciations sings the first ("read" is R EH1 D) unless the
-  song says otherwise.
+  ABOUT), embedded, keeping of each pronunciation only where the letter-to-sound rules below get it wrong (Paul: *"Can
+  you compress the CMU dictionary further for only words that don't align with the basic rules"*). `tools/make_cmudict.js`
+  packs tools/cmudict/cmudict.dict (the source, kept) into `src/stellate88/CmuDictData.inc`, with what the rules say
+  for every word (`build/s88cmurules`): the words sorted and front-coded in blocks of 64 (each entry's shared-prefix
+  length and its letters, coded in the context of the letter before), then the pronunciation as **edits to the rules'**
+  (KEEP the rules' next phoneme, DROP it, CHANGE it, ADD one, END: the rest as the rules have it), coded in the context
+  of the rules' phoneme they stand at and the edit before; all in canonical Huffman codes. A word the rules get right
+  costs one END; every word keeps its place, so it is still the dictionary's word (not *unknown*), and its other
+  pronunciations stay. The rules get 37,177 of the 135,166 pronunciations exactly right (27.5%; 34,875 of the 126,052
+  words, with no others), 27,267 before the rules learned three things from it (below). **419,726 bytes**, 11.6% of
+  the 3.6 MB text (770,708 when every pronunciation was kept whole): letters 182 KB, prefixes 49 KB, edits 162 KB,
+  their tables 8 KB, the block index 8 KB. The WebAssembly engine is 1.71 MB, 894 KB gzipped (2.06 MB and 1.23 MB with
+  the whole dictionary; 432 KB gzipped without one). A lookup is a binary search on the blocks' first words and a walk
+  through one block, the rules run on each word walked (the edits' contexts are their phonemes; the rules index by
+  first letter, so a word takes a few microseconds): integer work, the same answer in every host. A word with several
+  pronunciations sings the first ("read" is R EH1 D) unless the song says otherwise. `s88words` reads every word of
+  tools/cmudict/cmudict.dict back and compares it with the file, so a change to the rules without packing again fails.
+  (That test found the old lookup losing the first pronunciations of the 139 words that run across a block's start,
+  "getting", "credit", "seventy" among them: now they sing the dictionary's first. No song sings one.)
 - *Words it does not know:* the **NRL letter-to-sound rules** (Elovitz, Johnson, McHugh and Shore, 1976: about 330
   rules of left context, letters, right context), then a **stress guess** (a prefix gives it to the syllable after;
   -tion, -ic and kin to the one before them; -ity to the one before that; -ee and -ese to the last; else the first).
+  Then what the dictionary does that the 1976 rules did not, each worth thousands of its words: an unstressed AE, AA
+  or EH is a schwa ("about"), a doubled consonant is one ("batty"), and a last S after a vowel is Z ("ideas"; not
+  after s or u: "gas", "bus").
   Such a word is marked *unknown* on the screen.
 - *Church Latin:* rules (c and g soft before e and i, gn as NY, ti before a vowel as TS, qu, x, ae and oe as a pure E,
   h silent, a tapped R, a double consonant held), pure vowels (the stream's E and O), and the stress of the Mass's words
@@ -2147,34 +2167,44 @@ variants each carry their own words: a variant duplicated and retyped is a words
 the loops of one pattern.
 
 **The screen.** Every words control is on NOTES (Paul: the VOICE tab goes; the choir moves to a page a VOICE operator
-opens from SOUND). VOICE keeps no lyric panel.
-- **LYRIC** (NOTES: the WORDS tab, LO-RES's LYRIC view and EDIT; `words.open`): on the notes picked, or the whole pattern, in time order. As you type it
-  shows how the syllables fall, a card a note (an unknown word amber and marked ?, syllables past the last note left
-  over), and ENTER writes them into the notes as one undo step. Opened on notes with words, it shows them to retype.
-  Text can be pasted.
-- **The roll** shows each note's syllable (cut short when it does not fit). A double click on a note retypes its
-  syllable or its sounds (`note.word`).
-- **The WORDS lane** under the grid (a tab beside VELOCITY on a singing track): each note's syllable, then its sounds as
-  blocks in time (consonants amber, darker when unstressed, at least 16 px wide so a pointer finds them; the vowel held
-  to the note's end). The first consonant's left edge drags to set how early it comes (`note.lead`; a double click: as
-  it comes). A click on a syllable picks it: beside the lane, its word, its sounds, where they came from (the
-  dictionary, guessed from its letters, the song's own ...), RETYPE, SAY IT AS (the song's own pronunciation of the
-  word, `words.pron`), AS IT WAS (`words.unpron`) and the dictionary's other pronunciations, a button each. Beside the
-  tab: LYRIC, LANGUAGE, SAME WORDS AS, SAY IT.
-- **LO-RES**, all on NOTES: the **LYRIC** view lists the notes, one a row (a tap picks one: its word, its sounds, where
-  they came from, RETYPE on LO-RES's keyboard, EARLIER, LATER, AS THEY COME, SAY IT AS, AS IT WAS and the dictionary's
-  others), with LYRIC, LANGUAGE, WORDS OF and SAY IT above; the **WORDS** view is the roll with each note's syllable, a
-  tap on a note types it; EDIT has LYRIC for the selection.
-- Commands: `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`, `words.pick {i}`,
-  `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`; `lane.tab {j: -2}`.
-  The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)` (ui/bridge.js). The old
-  `track.lyric` is gone.
+opens from SOUND). VOICE keeps nothing of the words. Paul: *"The words have to be directly editable, not a popup ...
+Maybe you could put the words right above the notes and get rid of the whole 'lane' approach."*
+- **The words sit above their notes** in the roll, on a singing track (or one whose notes carry words): each onset's
+  word on its top note's top edge, cut short when the next word comes soon; a chord's shared word once, above its top
+  note; a lower note's own word above that note, moved along when another word is in the way. A melisma is a line from
+  the syllable before to the note's end, as in sheet music. On the top row a word sits inside its note.
+- **Typed in place**, as in notation software: a click on a word, or a double click on a note, puts a field there
+  (`words.edit`; the kit's text field, so Cmd+A, paste and the caret work as everywhere). SPACE keeps it and goes to the
+  next note; a hyphen keeps it as going on (*hal-*) and goes on (typed with nothing in the field: a melisma, so
+  `love - - me` carries *love* over two notes); TAB and shift-TAB go on or back with no change; ENTER or ESCAPE finishes;
+  the arrows at the field's ends go along. In a chord, the next note is the one in the same place, else the top. A
+  click on a chord-mate with no word of its own types the shared word. One typing session is one undo step. The words
+  live on the notes, so LYRIC and a part singing these words show the change at once.
+- **The consonants' edge**: a small handle at a word's left edge (shown on hover, or white once set) drags how early
+  its consonants come (`note.lead`, one undo step; a double click: as they come).
+- **WORDS** (a menu at the start of NOTES's second tool row): LYRIC..., SAY IT, the language, SAME WORDS AS. With a word
+  picked (`words.pick`), the row shows it in place of the mangles: the word (a click types it), its sounds in ARPAbet,
+  where they came from (DICTIONARY, LETTERS, LATIN, KANA, THIS SONG ...), EARLY (ms), SAY IT AS (a menu: the song's own
+  pronunciation `words.pron`, AS THE DICTIONARY HAS IT `words.unpron`, the dictionary's others) and x to put it away.
+- **LYRIC** (`words.open`, from WORDS, LO-RES's WORDS view and EDIT): the whole line as text, on the notes picked or the
+  whole pattern, in time order. As you type it shows how the syllables fall, a card a note (an unknown word amber and
+  marked ?, syllables past the last note left over), and ENTER writes them, one undo step, onto each onset's top note.
+- **LO-RES**, on NOTES's WORDS view: the roll with each note's word above it; a tap on a note puts its word on LO-RES's
+  keyboard, where SPACE and the hyphen go on to the next note as above, and OK finishes. Above the roll, LYRIC and the
+  word picked, which opens THE WORD (TYPE IT, EARLIER, LATER, AS THEY COME, SAY IT AS, AS THE DICTIONARY HAS IT, the
+  dictionary's others, the language, SAME WORDS AS, SAY IT). The separate LYRIC list view is gone: the roll replaces it.
+- Commands: `words.edit {i}`, `words.open`, `words.set {idxs, syl}`, `note.word {i, value}`, `note.lead {i, value}`,
+  `words.pick {i}`, `words.pron {word, value}`, `words.unpron {word}`, `track.lang`, `track.wordsFrom`, `voice.say`,
+  `menu.words`, `menu.pron`. The engine answers `words(t, p)`, `lyricSplit(text, lang)` and `pron(word, lang)`
+  (ui/bridge.js). The old `track.lyric` and the WORDS lane are gone.
 
-![NOTES: HYMN's soprano, the WORDS lane](words/words-notes.png)
-![LYRIC typing on nine notes](words/words-lyric.png)
+![NOTES: HYMN's soprano, her words above her notes](words/words-notes.png)
+![a word typed in place](words/words-typing.png)
+![a word picked: its sounds, where from, EARLY, SAY IT AS](words/words-picked.png)
+![a melisma: the vowel carried on, a line](words/words-melisma.png)
+![LYRIC: the whole line as text](words/words-lyric.png)
 ![the alto singing the soprano's words (SAME WORDS AS)](words/words-notes-alto.png)
-![verse 2: the SUB's second variant, the same notes](words/words-notes-verse2.png)
-![LO-RES NOTES, LYRIC](words/words-lores-lyric.png) ![LO-RES NOTES, WORDS](words/words-lores-notes.png)
+![LO-RES NOTES, WORDS](words/words-lores-notes.png) ![LO-RES: a word on the keyboard](words/words-lores-typing.png)
 
 **The demos** (tools/words_demo.js, run by tools/make_songs.js): every lyric is on its notes; CHANT BEAT's singers are
 Latin; **HYMN** is new: CHOIR's chorale at an eighth a step, one 8-bar pattern, the soprano's line a SUB of three
@@ -2186,10 +2216,12 @@ and last entries), the NRL rules and the stress guess on words it lacks, the max
 split for the screen, melismas, breaths, phonemes typed in slashes, stress on the stream and in the targets, Latin and
 kana, the timing (the vowel on the beat, a lead, the held vowel to the note's end, the same stream twice), the stream
 VOICE reads, and the engine singing a pattern's syllables, an older lyric, a melisma and a breath, a SUB's three
-variants on three loops, a choir part by time (following the variant playing), an ARP over a chord. tests/ui
-(kernel.js, "words"): the lyric on the notes, the WORDS lane from the engine, a consonant dragged and undone, a
-syllable picked, the song's own pronunciation and back, an unknown word marked, sounds typed in slashes, LYRIC on a
-selection, a SUB variant retyped, a choir part, all undone. The UI harness answers the words from the real engine (the
+variants on three loops, a choir part by time (following the variant playing), an ARP over a chord; chords: a shared
+word, an alto with a word of its own, a part singing the alto's line by place, a strum. tests/ui (kernel.js, "words:
+typed above the notes"): a line typed across notes with spaces and hyphens, one undo for the session, a melisma, LYRIC
+showing the same text (Cmd+A then typing), a part singing these words following at once, the consonants' edge dragged,
+the word picked and SAY IT AS, a chord's shared word and an alto's own; lores.js ("the words by a finger"): a tap on a
+note, LO-RES's keyboard with a hyphen and SPACE, THE WORD, EARLIER. The UI harness answers the words from the real engine (the
 WebAssembly build). Shots: tools/words_shots.s88 on the native app.
 
 **Not done yet:** inline language switching inside a line (the language is the track's); Japanese pitch accent; a

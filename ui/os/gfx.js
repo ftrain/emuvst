@@ -72,7 +72,8 @@ G.resize = () => {
     const st = cv.style, key = [W, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
     if (st && key !== fitKey) { fitKey = key; st.width = ''; }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
-    const k = Math.max(1, Math.floor((r.width || W) * dpr / W + 1e-6));
+    // (+0.01: the width set below reads back a hair under it at a fractional scale, 1600 / 3 px: still the same k)
+    const k = Math.max(1, Math.floor((r.width || W) * dpr / W + 0.01));
     devW = W * k;
     if (st && !st.width && r.width) st.width = (devW / dpr) + 'px';
   } else {

@@ -34,7 +34,7 @@ const padFlip = (c, a, key) => [O.set(['tracks', a.t, key], ((c.s.tracks[a.t][ke
 // the pads of a track as a menu: mute (a column) and solo (the next); it stays open to set several
 V.padMenu = (id, x, y, t) => {
   const items = () => { const tr = M.song.tracks[t]; if (!tr || tr.mode !== 3) return []; const pads = [0, 1, 2, 3, 4, 5, 6, 7];
-    return pads.map(k => Object.assign(C.itemOpts('pad.mute', { t, pad: k }), { cmd: 'pad.mute', args: { t, pad: k }, label: V.padName(tr, k), icon: V.padBit(tr, 'padMute', k) ? 'mute' : 'mDRUMS', col: V.padOff(tr, k) ? 'g7' : null }))
+    return pads.map(k => Object.assign(C.itemOpts('pad.mute', { t, pad: k }), { cmd: 'pad.mute', args: { t, pad: k }, label: V.padName(tr, k), icon: V.padBit(tr, 'padMute', k) ? 'padmute' : 'mDRUMS', col: V.padOff(tr, k) ? 'g7' : null }))
       .concat(pads.map(k => Object.assign(C.itemOpts('pad.solo', { t, pad: k }), { cmd: 'pad.solo', args: { t, pad: k }, label: 'SOLO', icon: 'solo', col: V.padBit(tr, 'padSolo', k) ? 'ink' : 'g7', hint: V.padBit(tr, 'padSolo', k) ? 'ON' : '' }))); };
   const open = () => { const list = items(); K.openMenu(id, x, y, 150, list, -1, i => { const it = list[i]; if (!it) return; C.exec(it.cmd, it.args); open(); }, 2, 'menu.pads'); };
   C.exec('menu.pads', { t, open });
@@ -94,7 +94,7 @@ C.defs('global', [
   { id: 'track.select', label: 'SELECT TRACK', icon: 'hand', tip: (c, a) => 'Edit ' + (c.s.tracks[a.t] || c.tr).name, gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), when: (c, a) => !!c.s.tracks[a.t], run: (c, a) => { V.selectTrack(a.t); } },
   { id: 'track.mute', label: 'MUTE', icon: 'mute', on: (c, a) => !!(c.s.tracks[a.t] || {}).mute, tip: (c, a) => 'Mute ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'mute'], c.s.tracks[a.t].mute ? 0 : 1)] },
   { id: 'track.solo', label: 'SOLO', icon: 'solo', on: (c, a) => !!(c.s.tracks[a.t] || {}).solo, tip: (c, a) => 'Solo ' + (c.s.tracks[a.t] || c.tr).name, when: (c, a) => !!c.s.tracks[a.t], gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length) }), run: (c, a) => [O.set(['tracks', a.t, 'solo'], c.s.tracks[a.t].solo ? 0 : 1)] },
-  { id: 'pad.mute', label: 'MUTE A PAD', icon: 'mute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
+  { id: 'pad.mute', label: 'MUTE A PAD', icon: 'padmute', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padMute', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padMute'),
     tip: (c, a) => (V.padBit(c.s.tracks[a.t], 'padMute', a.pad) ? 'Play ' : 'Mute ') + V.padName(c.s.tracks[a.t], a.pad) + ' of ' + (c.s.tracks[a.t] || c.tr).name + ' now' },
   { id: 'pad.solo', label: 'SOLO A PAD', icon: 'solo', on: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad), when: padOk, needs: padNeeds, gen: padGen, run: (c, a) => padFlip(c, a, 'padSolo'),
     tip: (c, a) => V.padBit(c.s.tracks[a.t], 'padSolo', a.pad) ? 'Stop soloing ' + V.padName(c.s.tracks[a.t], a.pad) : 'Play only the soloed pads, ' + V.padName(c.s.tracks[a.t], a.pad) + ' with them' },
