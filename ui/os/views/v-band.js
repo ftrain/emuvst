@@ -167,9 +167,15 @@ function panel(x, y, w, h) {
     themeGrid(U.band.themes[k], r.x + 46, yy + 20, r.w - 46, 8, k);
     yy += 30;
   });
-  K.field('bd.seed', r.x, yy, 120, 18, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
-  K.button('bd.reseed', r.x + 126, yy, 26, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'Random seed' });
-  yy += 26;
+  K.field('bd.seed', r.x, yy, 110, 18, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
+  K.button('bd.reseed', r.x + 114, yy, 24, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'Random seed' });
+  // who plays, how long, what the singer sings (section 28)
+  LENGTHS.forEach((L, i) => { const lw = (r.w - 144) / 3; K.button('bd.len' + i, r.x + 144 + i * lw, yy, lw - 2, 18, { cmd: 'band.length', args: { value: L }, label: L, font: 'small', col: 'select', on: bandLength() === L }); });
+  yy += 22;
+  ROLES.forEach((role, m) => { const mw = r.w / 4; K.button('bd.mem' + m, r.x + m * mw, yy, mw - 2, 18, { cmd: 'band.member', args: { m }, label: role, font: 'small', col: 'select', on: !!bandMembers()[m] }); });
+  yy += 22;
+  K.textField('bd.lyric', r.x, yy, r.w, 18, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, elide: true, placeholder: 'lyric (empty: the style\'s words)', tip: C.tipOf('band.lyric'), font: 'ui' });
+  yy += 24;
   K.button('bd.build', r.x, yy, r.w, 28, { cmd: 'band.build', args: { genre: name }, label: 'BUILD A ' + name + ' SONG', face: 'plusDk', inkOff: 'white', font: 'head' });
   yy += 32;
   // the journey: the genres picked, in order (a section each)
@@ -198,6 +204,11 @@ function panel(x, y, w, h) {
   K.button('bd.ml', r.x, yy, r.w, 22, { cmd: 'band.moreLike', args: { genre: name }, icon: 'star', label: (ml.journey ? 'A JOURNEY TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%', face: 'plus' });
 }
 const ML = () => U.band.ml || (U.band.ml = { amount: 50, journey: 0, seed: 1 });
+// COMPOSE's members (drums, bass, keys, lead: on or off), length (LOOP: the peak alone; SHORT: 32 bars at most; FULL) and lyric
+const LENGTHS = ['LOOP', 'SHORT', 'FULL'];
+const bandMembers = () => (Array.isArray(U.band.members) && U.band.members.length === 4 ? U.band.members : (U.band.members = [1, 1, 1, 1]));
+const bandLength = () => LENGTHS.includes(U.band.length) ? U.band.length : 'FULL';
+const buildOpts = () => { const L = bandLength(); return { members: bandMembers().map((on, m) => on ? m : -1), whole: L !== 'LOOP', bars: L === 'SHORT' ? 32 : undefined, lyric: String(U.band.lyric || '').trim() || undefined }; };
 // MORE LIKE: the band moves the song (one undo step); what it inferred, said
 // SMART MIX last, before the screen takes it (one undo): the target's mix profile; a journey section by section, each
 // against its own genre's (B.journeyMix: the opening's levels, LEVEL lanes where a section differs, the master once)
@@ -244,7 +255,7 @@ async function build(name) {
     const blank = V.INIT.song(); blank.tracks = [blank.tracks[0], blank.tracks[1], blank.tracks[2], blank.tracks[5]].map((t, i) => Object.assign(t, { name: ['DRUMS', 'BASS', 'KEYS', 'LEAD'][i], midiCh: i + 1 }));
     blank.scenes[0].pats = [0, 0, 0, 0];
     const themes = U.band.themes ? U.band.themes.slice(0, 4) : undefined, fresh = window.S88Schema.toV2(window.S88Schema.migrate(blank));
-    let out = band.stub ? null : await band.build(fresh, { genre: name, themes, members: [0, 1, 2, 3], seed: U.band.seed, whole: true });
+    let out = band.stub ? null : await band.build(fresh, Object.assign({ genre: name, themes, seed: U.band.seed }, buildOpts()));
     if (!out) out = stubBuild(name);
     let song = typeof out === 'string' ? JSON.parse(out) : out;
     song.band = Object.assign({}, song.band || {}, { genre: name, seed: U.band.seed });
@@ -265,7 +276,7 @@ async function buildJourney(names) {
   } catch (e) { K.say("Couldn't build: " + e.message); }
 }
 V.bandJourney = buildJourney;
-V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's COMPOSE shows them too)
+V.band = { genres, COLS, famCol, genreRec, select, ROLES, ML, LENGTHS, bandMembers, bandLength, yearText: g => yearText(g), parseLanes, LANES }; // (LO-RES's COMPOSE shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 C.defs('band', [
   { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type a genre and press return: the list goes to it', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),
@@ -284,6 +295,13 @@ C.defs('band', [
   { id: 'band.drumStep', label: 'A DRUM STEP', noIcon: 'a grid', when: (c, a) => !!U.band.themes && a.lane >= 0 && a.lane < 8 && a.st >= 0, tip: 'A step of the drummer\'s theme: a hit, then an accent, then nothing', gen: (c, r) => ({ st: rnd(r, 16), lane: rnd(r, 8), n: 16 }),
     run: (c, a) => { const lanes = parseLanes(U.band.themes[0] || ''), n = a.n || 16, ln = LANES[a.lane], row = (lanes[ln] || '.'.repeat(n)).padEnd(n, '.').split(''); row[a.st] = row[a.st] === '.' ? 'x' : row[a.st] === 'x' ? 'X' : '.'; lanes[ln] = row.join(''); U.band.themes[0] = lanesToText(lanes); } },
   { id: 'band.theme', label: 'A MEMBER\'S THEME', noIcon: 'text', when: (c, a) => !!U.band.themes && a.k >= 1 && a.k < 4, tip: 'A theme, a character a step: a dot rests, a digit is a degree', gen: (c, r) => ({ k: 1 + rnd(r, 3), value: ['1-..5-..', '..3-..3-', '5-3-1---'][rnd(r, 3)] }), run: (c, a) => { U.band.themes[a.k] = String(a.value).slice(0, 32); } },
+  { id: 'band.member', label: (c, a) => (bandMembers()[a.m] ? 'LEAVE OUT THE ' : 'BRING IN THE ') + (ROLES[a.m] || ''), short: (c, a) => ROLES[a.m] || '', noIcon: 'a toggle', on: (c, a) => !!bandMembers()[a.m], when: (c, a) => a.m >= 0 && a.m < 4,
+    tip: 'Who plays in the song BUILD makes: drums, bass, keys, lead (one at least)', gen: (c, r) => ({ m: rnd(r, 4) }),
+    run: (c, a) => { const ms = bandMembers().slice(); ms[a.m] = ms[a.m] ? 0 : 1; if (ms.some(Boolean)) U.band.members = ms; else K.say('One member at least'); } },
+  { id: 'band.length', label: (c, a) => 'LENGTH: ' + a.value, noIcon: 'a choice', on: (c, a) => bandLength() === a.value, when: (c, a) => LENGTHS.includes(a.value),
+    tip: 'How long a song BUILD makes: LOOP the peak alone, SHORT 32 bars at most, FULL the whole form', gen: (c, r) => ({ value: LENGTHS[rnd(r, 3)] }), run: (c, a) => { U.band.length = a.value; } },
+  { id: 'band.lyric', label: 'THE LYRIC', noIcon: 'text', tip: 'What the singer sings in the song BUILD makes, a syllable a note (empty: the words of the genre\'s style)', gen: (c, r) => ({ value: ['', 'here we go again', 'sing a song of night'][rnd(r, 3)] }),
+    run: (c, a) => { U.band.lyric = String(a.value || '').slice(0, 240); } },
   { id: 'band.seed', label: 'THE SEED', noIcon: 'a number', tip: 'The same seed builds the same song', gen: (c, r) => r() < 0.5 ? { roll: true } : { value: 1 + rnd(r, 9999) }, run: (c, a) => { U.band.seed = a.roll ? 1 + Math.floor(Math.random() * 9999) : clamp(a.value | 0, 1, 9999); } },
   { id: 'band.mlAmount', label: 'MORE LIKE: HOW MUCH', noIcon: 'a slider', tip: 'How far toward the genre, 0 the song as it is, 100 the genre playing it', gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { ML().amount = clamp(+a.value || 0, 0, 100); } },
   { id: 'band.mlJourney', label: 'JOURNEY', short: 'JOURNEY', icon: 'right', on: () => !!ML().journey, tip: "The song's sections go through the journey's genres to this one", gen: () => ({}), run: () => { ML().journey = ML().journey ? 0 : 1; } },

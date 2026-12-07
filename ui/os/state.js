@@ -19,7 +19,7 @@ const SHAPE = {
   sample: { cat: null, sel: null, q: '', audition: null, last: 60 },
   mix: { insertTrack: -1, slot: 0, scroll: 0, busy: 0, smart: null }, // smart: SMART MIX's report, open; busy: it is rendering
   perform: { held: {}, targets: {}, remix: { mode: null, len: 2, hold: 0, target: -1, mix: 100, seed: 1, t0: 0, bars: 1 }, record: 0, play: 0, hold: 0, motion: null, set: 0, slide: 0, open: -1 }, // set: which bars a PERFORM row shows; open: the row opened to all
-  band: { genre: null, seed: 1, themes: null, sort: 'FAMILY', desc: 0, q: '', journey: [], reveal: null },
+  band: { genre: null, seed: 1, themes: null, sort: 'FAMILY', desc: 0, q: '', journey: [], reveal: null, members: [1, 1, 1, 1], length: 'FULL', lyric: '' },
   files: { tab: 0, kind: 'patches', cat: 'ALL', sel: -1, songs: null, loading: false },
   // the toolkit's: the open menu, the dialog, the field being typed in, the drag, what the pointer is over
   ui: { menu: null, dialog: null, edit: null, drag: null, hover: null, tipHide: false },

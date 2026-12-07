@@ -51,6 +51,10 @@ function build(r, p) {
       K.region(x + lw, y, w - lw, h, { id: 'lo.bd.lanes', cursor: 'finger', cmd: 'band.drumStep', tip: "Drum theme. Tap a step: hit, accent, off",
         click: (mx, my, d) => { if (d && d.moved) return; C.exec('band.drumStep', { st: clamp(Math.floor((mx - x - lw) / cw), 0, n - 1), lane: clamp(Math.floor((my - y) / rh), 0, 7), n }); } });
     } },
+    { head: 'WHO PLAYS, HOW LONG' },
+    { row: Bd().ROLES.map((role, m) => B('band.member', { m }, role, null, { col: 'select', on: !!Bd().bandMembers()[m] })) },
+    { row: Bd().LENGTHS.map(L => B('band.length', { value: L }, L, null, { col: 'select', on: Bd().bandLength() === L })) },
+    { row: [{ label: 'LYRIC', w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.lyric', x, y, w, h, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, font: 'small', elide: true, placeholder: 'THE STYLE\'S WORDS', title: 'THE LYRIC', tip: C.tipOf('band.lyric') }) }] },
     { head: 'THEMES' },
     ...[1, 2, 3].map(k => ({ row: [{ label: Bd().ROLES[k], w: 44 }, { draw: (x, y, w, h) => K.textField('lo.bd.th' + k, x, y, w, h, { cmd: 'band.theme', get: () => U.band.themes[k], set: v => C.exec('band.theme', { k, value: v }), upper: false, allowEmpty: true, max: 32, font: 'small', elide: true, title: Bd().ROLES[k] + "'S THEME", tip: Bd().ROLES[k] + " theme" }) }] })),
     { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.seed', { roll: true }, 'NEW SEED', 'dice')] },
@@ -83,7 +87,7 @@ function journey(r, p) {
 
 LO.add({ key: 'band', name: 'COMPOSE', icon: 'pBand', tab: 'more', hi: 'band', tip: 'Build a song in a genre, or move this one toward one',
   views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.pick'] },
-    { key: 'build', name: 'BUILD', covers: ['band.build', 'band.drumStep', 'band.theme', 'band.seed'] },
+    { key: 'build', name: 'BUILD', covers: ['band.build', 'band.drumStep', 'band.theme', 'band.seed', 'band.member', 'band.length', 'band.lyric'] },
     { key: 'more', name: 'MORE LIKE', covers: ['band.mlAmount', 'band.moreLike', 'band.mlJourney'] },
     { key: 'journey', name: 'JOURNEY', covers: ['band.journeyAdd', 'band.journeyDrop', 'band.journeyClear', 'band.buildJourney', 'band.mlJourney', 'band.pick'] }],
   draw(r, p) { const v = LO.viewOf('band'); if (v === 'build') build(r, p); else if (v === 'more') moreLike(r, p); else if (v === 'journey') journey(r, p); else genres(r, p); } });

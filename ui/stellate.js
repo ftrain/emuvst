@@ -538,7 +538,7 @@ function develop(l, dev, BN) {
     case 'LONGER': for (let i = 1; i <= p; ++i) { const last = o[o.length - 1], at = last.at + i; if (at < BN && !mask[at]) { last.len = i; o.push({ ...last, at, len: BN - at }); return ['LONGER', o]; } } return ['THEME', l];
     case 'PICKUP': for (const at of [o.length ? o[0].at - p : -1, o.length ? o[0].at - 1 : -1]) if (at >= 0 && !mask[at]) return ['PICKUP', [{ at, deg: o[0].deg - 1, len: o[0].at - at }].concat(o)]; return ['THEME', l];
     case 'LATER': { let q = p; const even = o.slice(2).every((e, i) => e.at - o[i + 1].at === o[1].at - o[0].at); if (even && q > 1) q = idiv(q, 2); const n = o.map(e => ({ ...e, at: (e.at + q) % BN })).sort((a, b) => a.at - b.at); n.forEach((e, i) => { const room = (i + 1 < n.length ? n[i + 1].at : BN) - e.at; if (e.len > room) e.len = room; }); return ['LATER', n]; }
-    case 'DOUBLED': { const n = []; o.forEach(e => { for (let k = 0; k < 2; ++k) n.push({ ...e, at: idiv(e.at, 2) + BN / 2 * k, len: Math.max(1, idiv(e.len, 2)) }); }); n.sort((a, b) => a.at - b.at); return ['DOUBLE', n]; }
+    case 'DOUBLED': { const n = []; o.forEach(e => { for (let k = 0; k < 2; ++k) n.push({ ...e, at: idiv(e.at, 2) + BN / 2 * k, len: Math.max(1, idiv(e.len, 2)) }); }); n.sort((a, b) => a.at - b.at); return ['DOUBLED', n]; }
   }
   return ['THEME', l];
 }
@@ -951,7 +951,7 @@ function writeMember(song, K, form, t, bars, which, namePre, opt) {
       per = q; break;
     }
     per = Math.max(1, Math.min(per, Math.floor(64 / BN)));
-    if (opt.sub && !whole && per > 1) { const q = subOf(chunk, BN, tr.mode === 3); if (q) { sub = q.sub; per = 1; } }
+    if (opt.sub && !whole && per > 1) { const q = subOf(chunk, BN, !!opt.drum); if (q) { sub = q.sub; per = 1; } }
     const len = per * BN, notes = [];
     for (let k = 0; k < per; ++k) chunk[k].forEach(x => {
       const n = { s: k * BN + x.s, n: x.n, l: Math.max(1, Math.min(x.l, len - k * BN - x.s)), v: x.v | 0 || 90, p: x.p == null ? 100 : x.p, c: x.c | 0, r: x.r || 1, o: x.o | 0 };
@@ -1972,7 +1972,7 @@ B.build = (song, o) => {
     const tr = out.tracks[t]; tr.patterns = []; tr.cur = 0; tr.div = g.meter === '128' ? 3 : 1;
     const written = m > 0 && sameScale && !o.literal ? againstHome(K, units, H, progs, ofSec, res.bars[m], K.key, scale) : null;
     tr.follow = written ? 'DEGREE' : 'OFF';
-    perTrack.set(t, writeMember(out, K, units, t, written || res.bars[m], null, null, { sub: !ch && m < 3, whole: lanesAt }));
+    perTrack.set(t, writeMember(out, K, units, t, written || res.bars[m], null, null, { sub: !ch && m < 3, whole: lanesAt, drum: m === 0 }));
     dress(out, t, m, g, gx, o);
     if (ch) tr.lyric = ch.lyrics[m];
     tr.cur = Math.max(0, perTrack.get(t).find(p => p >= 0) || 0);
@@ -2992,8 +2992,9 @@ function arrangeSong(out, g, gx, units, lanesAt) {
   const addMg = (t, mg, roles) => { if (t < 0) return; const tr = out.tracks[t]; out.sections.forEach((x, i) => { const u = unitAt(i), sc = out.scenes.find(q => q.id === x.scene), p = sc ? sc.pats[t] : -1; if (p < 0 || (roles && !roles.includes(u.role))) return; const pat = tr.patterns[p]; if (!pat.mangles.some(q => q.type === mg.type)) { pat.mangles.push(clone(mg)); done.mangles++; } }); };
   if (st === 'dub') addMg(members[2], { type: 'ECHO', on: 1, p: { time: 3, repeats: 2, decay: 55, pitch: 0 } }, ['VERSE', 'BREAK', 'CHORUS']);
   if (st === 'trap') addMg(members[0], { type: 'ROLL', on: 1, p: { chance: 14, count: 3, decay: 25 } }, ['VERSE', 'CHORUS', 'DROP']);
-  if (['jazz', 'vintage', 'blues', 'folk', 'world', 'latin', 'soul', 'gospel', 'funk', 'classical'].includes(st) && members[0] >= 0 && !out.tracks[members[0]].human)
-    addMg(members[0], { type: 'HUMANIZE', on: 1, p: { time: st === 'jazz' || st === 'vintage' ? 9 : 6, vel: 8 } });
+  // (a played band whose genre has no HUMAN of its own: its drums and bass a little like people)
+  if (['jazz', 'vintage', 'blues', 'folk', 'world', 'latin', 'soul', 'gospel', 'funk', 'classical', 'rock', 'hard-rock', 'metal', 'punk', 'grunge', 'goth', 'shoegaze', 'post-rock', 'pop'].includes(st))
+    [0, 1].forEach(m => { if (members[m] >= 0 && !out.tracks[members[m]].human) addMg(members[m], { type: 'HUMANIZE', on: 1, p: { time: st === 'jazz' || st === 'vintage' ? 9 : m ? 4 : 6, vel: m ? 5 : 8 } }); });
   out.band.arranged = done;
 }
 B.arrangeSong = arrangeSong;
@@ -3146,6 +3147,22 @@ B.notesAtPass = (pat, pass) => {
   });
   return notes.sort((a, b) => a.s - b.s || a.n - b.n);
 };
+
+// a feel's swing by name (a groove's 'BLUES', 'HIP HOP'): the genre's where one is called so, else the name's, else the style's
+B.feelOf = name => {
+  const n = String(name || '').toUpperCase(), g = BY.has(n) ? B.genre(n) : null;
+  if (g && g.feel) return clone(g.feel);
+  if (g && g.swing) return { swing: clamp(50 + Math.round(g.swing / 4), 50, 75), div: g.walk || g.plan === 'HEAD' || g.plan === 'BLUES' ? 8 : 16 };
+  const nf = NAME_FEEL.find(([re]) => re.test(n)), f = nf ? nf[1] : STYLE_FEEL[styleOfG({ name: n === 'HIP HOP' ? 'HIP-HOP' : n })];
+  return f ? { swing: f[0], div: f[1] } : { swing: 50, div: 16 };
+};
+
+// 7. the band's words and the DEVELOP mangle's (ui/model.js M.DEVELOP_WORDS): every word that is a change of one bar is
+// both; these are not, and why
+B.NOT_DEVELOP = { THEME: 'the theme as written', GROOVE: 'the drummer\'s theme as written', SOLO: 'the solo ladder: four wheels turning over a section, not one bar\'s change',
+  RAPS: 'a flow on the bar from the MC\'s bank of rhythms', COUNT: 'a count-in: the sticks on the beats', SKANK: 'a bridge feel (the kit\'s lanes redrawn)',
+  BLAST: 'a bridge feel', TWO: 'a bridge feel', ONEDROP: 'a bridge feel', BREAKDOWN: 'a bridge feel', DROP: 'a bridge feel', BREAK: 'a bridge feel', RIM: 'a bridge feel',
+  TOMS: 'a bridge feel', CASCARA: 'a bridge feel', DRONE: 'chant', ORGANUM: 'chant', ISON: 'chant', TONE: 'chant', INTONES: 'chant', ANTIPHON: 'chant', AMEN: 'chant' };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = B;
 else if (typeof fetch === 'function') {

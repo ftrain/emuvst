@@ -85,7 +85,7 @@ D.COLOR_NAMES = pref('COLORS', ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY
 
 // ======================================================================= mangles (spec 4)
 // p: [key, label, kind, a, b, default]: kind 'n' a number a..b, 'o' one of the list a, 't' text
-const DEVELOP_WORDS = ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS'];
+const DEVELOP_WORDS = (window.S88 && window.S88.DEVELOP_WORDS) || ['AGAIN', 'UP', 'SLOW', 'HEAD', 'FLIPPED', 'BACKWARDS', 'OCTAVES', 'BUSIER', 'SPARSER', 'HALF', 'PEDAL', 'WALKS', 'EIGHTHS', 'GROWS', 'LANDS', 'CARRIES', 'ANSWER', 'SHORTER', 'LATER', 'LONGER', 'DOUBLED', 'PICKUP', 'NO PICK', 'PADS', 'RINGS', 'CHUGS', 'PICKS', 'HATS', 'RIDE', 'FILL', 'STOPS', 'OUT'];
 const ALL = [0, 1, 3], MP = [0, 1];
 D.MANGLE_DEFS = [
   { type: 'EUCLID', kind: 'gen', modes: ALL, tip: 'Hits spread evenly over the steps', p: [['steps', 'STEPS', 'n', 1, 32, 16], ['hits', 'HITS', 'n', 0, 32, 5], ['rot', 'ROTATE', 'n', 0, 31, 0], ['note', 'NOTE/PAD', 'n', 0, 127, 0], ['vel', 'VELOCITY', 'n', 1, 127, 100], ['accent', 'ACCENT EVERY', 'n', 0, 16, 0]] },

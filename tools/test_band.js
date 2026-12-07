@@ -291,7 +291,100 @@ console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  '
   console.log('style: ' + (styleBad.length ? styleBad.length + ' problems:\n  ' + styleBad.slice(0, 20).join('\n  ') : 'every genre styled; ' + layered + ' doubled chairs in step with their sources, within eight tracks and the pool'));
   if (styleBad.length) prodBad.push(...styleBad);
 }
-const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length;
+// the composer's depth (docs/STELLATE88.md 28): each item of the round, checked
+const depthBad = [];
+{
+  const bad = x => depthBad.push(x), S = (n, o) => band.build(null, Object.assign({ genre: n, seed: 7 }, o || {}));
+  const all = band.genres().map(x => band.genre(x.name)), raw = band.genres().map(x => band.stellateGenre(x.name));
+  const tmpl = {}; all.forEach(g => { if (g.family === g.name) tmpl[g.name] = g; });
+  // 1. a tune and a colour of its own
+  const themes = new Set(all.map(g => JSON.stringify(g.themes))), cols = new Set(all.map(g => JSON.stringify(g.colour)));
+  if (themes.size < 500) bad('themes: ' + themes.size + ' distinct sets of 516');
+  if (cols.size < 500) bad('colour: ' + cols.size + ' distinct of 516');
+  const same = all.filter(g => g.family !== g.name && JSON.stringify(g.themes) === JSON.stringify(tmpl[g.family].themes)).map(g => g.name);
+  if (same.length) bad('themes: ' + same.length + ' variants play their template\'s tune (' + same.slice(0, 4).join(', ') + ')');
+  if (JSON.stringify(band.genre('HEAVY METAL').themes) === JSON.stringify(band.genre('BLUES').themes)) bad('HEAVY METAL plays BLUES\'s tune');
+  if (JSON.stringify(band.genre('SYMPHONY').themes) === JSON.stringify(band.genre('FADO').themes)) bad('SYMPHONY plays FADO\'s tune');
+  if (!band.depthOf('HEAVY METAL') || !band.depthOf('HEAVY METAL').why.length) bad('depthOf: HEAVY METAL says nothing of what was derived');
+  if (JSON.stringify(raw.find(g => g.name === 'HEAVY METAL').themes) !== JSON.stringify(band.genre('BLUES').themes)) bad('genres.json changed (the overlay must leave it as Stellate made it)');
+  // 2. the changes: one chord only where it is the music
+  const one = all.filter(g => g.cycles.every(c => c.every(d => d === 0)));
+  const wrongOne = one.filter(g => !band.ONE_IS_RIGHT.test(g.name) && !['chant', 'techno'].includes(band.styleOf(g)));
+  if (wrongOne.length) bad('changes: one chord in ' + wrongOne.map(g => g.name).join(', '));
+  for (const n of ['HEAVY METAL', 'SEA SHANTY', 'MAMBO', 'NEW ORLEANS', 'DEEP FUNK', 'GOTHIC ROCK', 'APPALACHIAN', 'NURSERY', 'BHANGRA', 'RAI']) { const g = band.genre(n); if (g && new Set(g.cycles[0]).size < 2) bad('changes: ' + n + ' on one chord'); }
+  for (const n of ['TECHNO', 'RAGA', 'GAMELAN', 'DRONE', 'GREGORIAN']) { const g = band.genre(n); if (g && new Set([].concat(...g.cycles)).size > 1) bad('changes: ' + n + ' lost its one chord'); }
+  // 3. the drummer and the arrangement
+  const drumOf = s => s.tracks[s.band.members[0]];
+  const fillBars = s => { const f = band.flatten(s, s.band.members[0]); return (s.band.words || []).map((w, b) => w[0] === 'FILL' ? JSON.stringify((f[b] || []).filter(x => x.s >= 8).map(x => [x.s, x.n])) : null).filter(Boolean); };
+  const fills = {}; for (const n of ['HEAVY METAL', 'JAZZ', 'REGGAE', 'TRAP', 'SALSA', 'HOUSE', 'BOOM BAP']) fills[n] = new Set(fillBars(S(n)));
+  const fk = Object.keys(fills); for (let i = 0; i < fk.length; ++i) for (let j = i + 1; j < fk.length; ++j) if (fills[fk[i]].size && [...fills[fk[i]]].every(x => fills[fk[j]].has(x)) && [...fills[fk[j]]].every(x => fills[fk[i]].has(x))) bad('fills: ' + fk[i] + ' and ' + fk[j] + ' fill alike');
+  const bridgeWord = n => { const s = S(n), f = s.band.form.findIndex(x => x.role === 'BRIDGE'); return f < 0 ? null : s.band.words[s.band.form[f].start][0]; };
+  const bw = ['ROCK', 'REGGAE', 'HOUSE', 'JAZZ', 'PUNK'].map(bridgeWord).filter(Boolean);
+  if (new Set(bw).size < 3) bad('bridges: one feel everywhere (' + bw.join(', ') + ')');
+  { const p = S('PUNK'), f = S('IRISH TRAD'), fu = S('FUNK');
+    if (!(p.band.form[0].role === 'INTRO' && p.band.form[0].bars === 1 && p.band.words[0][0] === 'COUNT')) bad('intro: PUNK has no count-in');
+    if (f.band.form[0].role === 'INTRO') bad('intro: IRISH TRAD does not start cold');
+    if (!(fu.band.words[0][0] !== 'OUT' && fu.band.words[0][1] === 'OUT')) bad('intro: FUNK has no drum intro');
+    if (!fu.tracks.some(t => t.patterns.some(q => (q.lanes || []).some(l => l.dst === 'LEVEL' && l.vals[0] > l.vals[l.vals.length - 1])))) bad('outro: FUNK does not fade');
+    const gh = drumOf(fu).patterns.reduce((a, q) => a + band.notesAtPass(q, 0).filter(x => x.n === 1 && x.v < 45).length, 0);
+    if (!gh) bad('ghosts: FUNK\'s snare has no ghost notes'); }
+  { const r = S('GLAM ROCK'), d = band.flatten(r, r.band.members[0]); const downs = r.band.form.filter(x => !['INTRO', 'BREAK', 'BUILD', 'TAG'].includes(x.role) && x.start > 0);
+    const crashed = downs.filter(x => (d[x.start] || []).some(n => n.s === 0 && n.n === 4)).length; if (crashed < downs.length * 0.8) bad('crash: GLAM ROCK crashes on ' + crashed + ' of ' + downs.length + ' downbeats'); }
+  { const h = band.genre('BOOM BAP'), j = band.genre('JAZZ'); if (S('BOOM BAP').band.form.filter(x => x.role === 'VERSE').every(x => x.bars < 16)) bad('forms: BOOM BAP has no 16-bar verses'); if (j.plan === 'HEAD' && j.form !== 'AABA') bad('forms: JAZZ is not AABA'); }
+  // 4. builds on the machine's features
+  { const h = S('TRANCE'), ls = [].concat(...h.tracks.map(t => [].concat(...t.patterns.map(q => (q.lanes || []).map(l => l.dst)))));
+    for (const want of ['CUTOFF', 'LEVEL', 'EQ HIGH']) if (!ls.includes(want)) bad('builds: TRANCE has no ' + want + ' lane');
+    if (!ls.some(x => /^INSERT \d P1$/.test(x)) || !h.tracks.some(t => (t.inserts || []).some(i => i.type === 'FILTER' && i.mode === 2))) bad('builds: TRANCE has no HIGH PASS'); }
+  { const d = S('DUB'); if (!d.tracks.some(t => t.patterns.some(q => (q.lanes || []).some(l => l.dst === 'SEND B' && Math.max(...l.vals) > Math.min(...l.vals))))) bad('throws: DUB has no echo throws');
+    if (!d.tracks.some(t => t.patterns.some(q => q.mangles.some(m => m.type === 'ECHO')))) bad('mangles: DUB has no ECHO'); }
+  if (!S('TRAP').tracks.some(t => t.patterns.some(q => q.mangles.some(m => m.type === 'ROLL')))) bad('mangles: TRAP has no ROLL');
+  { const PLAYED = ['jazz', 'vintage', 'blues', 'folk', 'world', 'latin', 'soul', 'gospel', 'funk', 'classical', 'rock', 'hard-rock', 'metal', 'punk', 'grunge', 'goth', 'shoegaze', 'post-rock', 'pop'];
+    let want = 0, got = 0; band.genres().filter(x => PLAYED.includes(band.styleOf(x.name))).slice(0, 120).forEach(x => { const s = S(x.name), t = s.tracks[s.band.members[0]]; if (!t || t.human) return; want++; if (t.patterns.some(q => q.mangles.some(m => m.type === 'HUMANIZE'))) got++; });
+    if (!want || got < want) bad('mangles: HUMANIZE on ' + got + ' of ' + want + ' played kits without a human of their own'); }
+  { const n = S('NEO-SOUL'), d = drumOf(n); if (!d.patterns.some(q => q.notes.some(x => x.n === 1 && x.o > 0))) bad('groove: NEO-SOUL\'s snare is not laid back');
+    if (!d.patterns.some(q => (q.subs || []).length)) bad('SUBs: NEO-SOUL\'s drums have none');
+    if (!d.patterns.some(q => q.notes.some(x => x.c >= 1))) bad('conditions: NEO-SOUL has no conditional notes'); }
+  { const dn = drumOf(S('DRUM+BASS')); if (!dn.patterns.some(q => q.notes.some(x => x.n === 3 && x.o < 0))) bad('groove: DRUM+BASS hats are not pushed'); }
+  let over = 0, wide = 0;
+  for (const { name } of band.genres()) { const s = band.build(null, { genre: name, seed: 3 }); if (s.tracks.length > 8) wide++; if (band.budget(s).peak > band.POOL) over++;
+    s.tracks.forEach(t => t.patterns.forEach(q => { (q.subs || []).forEach(u => { if (u.s + u.len > q.len || u.vars.length > 16 || u.vars.some(v => v.rep < 1 || v.rep > 16 || v.notes.some(x => x.s < 0 || x.s >= u.len || x.n < 0 || x.n > u.hi - u.lo))) bad(name + ': a SUB out of its box'); }); if ((q.subs || []).length > 8) bad(name + ': more than 8 SUBs'); (q.lanes || []).forEach(l => { if (l.vals.length !== q.len) bad(name + ': a lane not its pattern long'); }); })); }
+  if (wide) bad('budget: ' + wide + ' songs over eight tracks');
+  if (over) bad('budget: ' + over + ' songs over the pool');
+  // 5. swing and feel
+  for (const n of ['SKA', 'REGGAE', 'BOOM BAP', 'SWING', 'NEO-SOUL']) { const s = S(n); if (!(s.swing > 50)) bad('swing: ' + n + ' is straight'); }
+  if (S('SWING').swingDiv !== 8) bad('swing: SWING swings 16ths');
+  if (band.feelOf('BLUES').div !== 8 || band.feelOf('HIP HOP').div !== 16) bad('feelOf: BLUES on 8ths, HIP HOP on 16ths');
+  const straight = all.filter(g => g.meter === '44' && !g.swing && !g.feel).length; if (straight > 260) bad('swing: ' + straight + ' genres straight');
+  // 6. the words
+  { const m = S('HEAVY METAL'), lead = m.tracks[m.band.members[3]], ws = [].concat(...lead.patterns.map(q => q.notes.filter(x => x.w).map(x => x.w)));
+    if (ws.length < 40) bad('words: HEAVY METAL\'s singer sings ' + ws.length + ' syllables');
+    if (ws.join(' ').includes('river')) bad('words: HEAVY METAL sings of the river');
+    if (lead.lyric) bad('words: the lyric left on the track (the words are on the notes)');
+    const banks = new Set(band.genres().slice(0, 200).map(x => band.lyricBankOf(band.genre(x.name)).key)); if (banks.size < 10) bad('words: ' + banks.size + ' banks over 200 genres');
+    if (band.lyricBankOf(band.genre('J-POP') || band.genre('CITY POP')).lang !== 'JA') bad('words: J-POP not in Japanese');
+    if (band.lyricBankOf(band.genre('REQUIEM') || band.genre('CHORALE')).lang !== 'LA') bad('words: the requiem not in Latin');
+    const c = S('SOUL', { lyric: 'paper moon over the sea' }), ct = c.tracks[c.band.sung ? c.band.sung.track : -1];
+    if (!ct || !ct.patterns.some(q => q.notes.some(x => x.w === 'paper'))) bad('words: COMPOSE\'s lyric not sung');
+    const subbed = [m, c].some(s => s.tracks.some(t => t.patterns.some(q => (q.subs || []).some(u => u.vars.length > 1 && u.vars[1].notes.some(x => x.w)))));
+    if (!subbed && !band.genres().slice(0, 60).some(x => { const s = S(x.name); return s.tracks.some(t => t.patterns.some(q => (q.subs || []).some(u => u.vars.length > 1 && u.vars[1].notes.some(n => n.w)))); })) bad('words: no SUB carries a second verse'); }
+  { const rap = ['BOOM BAP', 'TRAP', 'CRUNK', 'GRIME', 'DRILL'].map(n => S(n)).find(s => s.band.sung && s.band.sung.rap);
+    if (!rap) bad('rap: no rapper among BOOM BAP, TRAP, CRUNK, GRIME, DRILL');
+    else { const lw = rap.band.words.map(w => w[3]); if (!lw.includes('RAPS')) bad('rap: no flow in the verses');
+      const f = band.flatten(rap, rap.band.sung.track), bars = lw.map((w, b) => w === 'RAPS' ? f[b] || [] : null).filter(Boolean);
+      const span = Math.max(...bars.map(b => b.length ? Math.max(...b.map(x => x.n)) - Math.min(...b.map(x => x.n)) : 0)), dens = bars.reduce((a, b) => a + b.length, 0) / bars.length;
+      if (span > 7 || dens < 6) bad('rap: a flow of ' + dens.toFixed(1) + ' notes a bar over ' + span + ' semitones'); } }
+  // 7. DEVELOP knows the band's words (or the composer says why one is not a bar's change)
+  { global.window = global.window || {}; const DW = new Set(global.window.S88.DEVELOP_WORDS), used = new Set();
+    for (const n of ['HEAVY METAL', 'JAZZ', 'HOUSE', 'DUB', 'PUNK', 'BOOM BAP', 'BLUES', 'FUNK', 'BOSSA', 'SEA SHANTY']) S(n).band.words.forEach(w => w.forEach(x => x && used.add(x)));
+    const miss = [...used].filter(w => !DW.has(w) && !band.NOT_DEVELOP[w]); if (miss.length) bad('DEVELOP: the band writes ' + miss.join(', ') + ', which DEVELOP does not know');
+    if (DW.size < 30) bad('DEVELOP: ' + DW.size + ' words'); }
+  // 8. COMPOSE's choices
+  { const two = S('ROCK', { members: [0, -1, -1, 3] }); if (two.tracks.filter((t, i) => !(t.band && t.band.layer)).length !== 2 || two.band.members[1] !== -1) bad('members: ROCK with drums and lead made ' + two.tracks.length + ' tracks');
+    const loop = S('ROCK', { whole: false }); if (loop.band.form.length !== 1) bad('length: a LOOP is ' + loop.band.form.length + ' sections');
+    const short = S('ROCK', { bars: 32 }); if (short.band.bars > 40) bad('length: SHORT is ' + short.band.bars + ' bars'); }
+}
+console.log('depth (section 28): ' + (depthBad.length ? depthBad.length + ' problems:\n  ' + depthBad.join('\n  ') : 'a tune and colour a genre, real changes, a drummer and an arrangement a style, builds on the machine, swing, words, DEVELOP, COMPOSE\'s choices'));
+const okKey = total.out / total.notes <= 0.02, okClash = total.clash / total.beatNotes <= 0.03, okKits = !kitFlags.length && !pitchBad.length && !prodBad.length && !depthBad.length;
 console.log(okKey && okClash && okKits && !total.fail && !total.range ? 'PASS' : 'FAIL');
 
 if (dumpAt) {   // the first 8 bars of a spread of genres, written out to read
