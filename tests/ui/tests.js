@@ -595,7 +595,7 @@ module.exports = (H, assert) => {
   };
   T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 3; U.band.themes = null; const before = json();
-    for (const [genre, scale, want] of [['BLUES', 'MIXOLYDIAN', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
+    for (const [genre, scale, want] of [['BLUES', 'BLUES', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
       await V.bandBuild(genre); H.frames(1);
       assert.strictEqual(M.song.band.genre, genre); assert.strictEqual(M.song.scale, scale, genre + ': the scale');
       assert(H.texts.some(t => t.s === scale), genre + ': the header shows ' + scale);

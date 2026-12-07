@@ -2929,6 +2929,210 @@ seen for those genres (the overlay's), a calibration for s88-genreeval's tables,
 follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART
 MIX's genre profiles (16.1) now match the style tag after the name, where they matched the family.
 
+## 28. The composer's depth: a style's tune, changes, drummer, arrangement, swing and words (2026-12-06, branch s88-composer)
+
+An audit of BAND/COMPOSE found it shallow and the same everywhere: 87 distinct tunes across 516 genres (every one of
+the 429 variants played its template's: HEAVY METAL played BLUES's, SYMPHONY played FADO's), 86 colours, 146 genres
+on one chord (HEAVY METAL, SEA SHANTY, MAMBO, NEW ORLEANS, DEEP FUNK among them), one drummer (one fill, one answer,
+every bridge half time, one velocity formula, no ghost notes, no crash), six forms and 8-bar sections for 427 genres,
+builds that wrote no lanes, SUBs or conditions (every note p100 c0 o0), 418 genres with no swing, 285 genres singing
+"listen to the river". This round keys each of those on the **style** (`B.styleOf`: the casting overlay's tag where
+there is one, else the name; never `g.family`, which is lineage) and puts it in its own functions and data at the end
+of ui/stellate.js ("the arranger"), with small hooks where the composer calls them.
+
+### 28.1 A tune and a colour of each genre's own
+
+ui/genres.json stays as Stellate made it. `B.genre(name)` lays what is derived over the record (`B.stellateGenre`
+gives it bare; `B.depthOf(name)` says what was derived and why). The derivation runs once over all the genres in their
+order with fixed seeds (the genre's name hashed), so it is deterministic, and `node tools/test_band.js --depth FILE`
+writes it out to review (docs/composer-depth.txt is that file).
+
+- **Themes.** A template keeps its own. A variant whose style is its template's starts from the template's tune; one
+  whose style differs (HEAVY METAL is metal, its template BLUES is rock) starts from the style's bank (`B.THEME_BANK`:
+  two [bass, third chair, lead] sets a style, ours: a metal riff on i-bVI-bVII, a punk eighth-note bass, a reggae
+  skank on two and four, a montuno, a walking bass, an Alberti keyboard ...). Then the variant's own devices
+  (`B.THEME_OPS`), chosen by its name: the lead turned by 0, 2, 4 or 6 steps and moved by a degree or two, the third
+  chair flipped, the bass turned; a fast tempo (150 and up) thins the lead, a slow one (76 and under) or a sung or blown
+  lead joins its notes into a line; a 12-step meter squeezes the theme. A clash with a tune already given turns the
+  lead again. **516 distinct theme sets (87 before); no variant plays its template's.**
+- **Colour.** The template's row moved halfway toward the style's sends (`B.STYLE_COL`: reverb, delay and chorus by
+  member), the style's insert where the style differs (a metal bass's drive), each member's reverb and the chairs' pan
+  a little its own. **515 distinct (86 before).**
+
+### 28.2 Real changes
+
+Where a genre sat on one chord ("ONE"), the cycle that is its music: by name first (`CYCLE_FIX`: metal i-bVI-bVII-i,
+doom on i and bVI, thrash i-bII, gothic rock i-bVI-bIII-bVII, a shanty, Appalachia and a nursery song I-IV-V, a mambo
+montuno I-IV-V-IV, New Orleans I-I-IV-I with V-IV home, funk's i7-IV7 vamp with its turnaround, acid jazz ii-V, rai
+i-bVII-bVI-V, bhangra I-bVII ...), else the style's (`STYLE_CYCLES`). A genre whose themes stood still (follow NONE)
+now follows the chords by degree; every-chord-a-dominant goes plain outside the blues. One chord stays where it is the
+music (`B.ONE_IS_RIGHT`): drones, ragas and maqams, chant, techno and its kin, gamelan, a lyre, a field holler, motorik.
+**146 genres on one chord before, 67 after, every one of them on that list.** A twelve-bar plan inherited by a style
+that is not the blues (HEAVY METAL, NWOBHM) is a song in 8-bar sections.
+
+### 28.3 A drummer and an arrangement a style
+
+`B.DRUMMERS` (a row a style; `B.drummerOf(g)`), read by the drummer's bar (`drums()` in the composer):
+
+- **Fills** (`B.FILLS`, lanes over the bar's second half, a digit a roll of that many): rock's snare and toms, jazz's
+  comping snare and kick bombs, brushes, metal's double kick and blasts, reggae's rim and tom, Latin's cascara and
+  timbales, hip hop's drop (the beat out, a kick into the one), trap's hat rolls, house's clap roll, drum and bass's
+  snare rush, a march. A section picks one of its style's by the bar; the fourth bar's answer is the style's own
+  (reggae's rim, jazz's comping, Latin's cascara) or the old one.
+- **The bridge's feel**: half time (rock, pop, metal), a skank beat (punk), blasts (extreme metal), a two feel (jazz,
+  swing, blues), one drop (reggae, dub), a breakdown without the kick (house, techno, trance, synthpop), a drop to the
+  hats (hip hop, trap, breakbeat), the kick and snare alone (funk), cross-stick (folk), toms (world, goth, scores),
+  cascara (Latin).
+- **Intros and outros**: a riff intro (the third chair's theme alone, the bass in on the last bar, the drums in with a
+  fill: rock, metal, jazz's piano), a drum intro (funk, soul, hip hop, reggae, Latin, world), a count-in (a bar of
+  sticks on the beats: punk, chip), a cold start (no intro: folk, classical, choral, early), the hats (dance); a fade
+  (the chorus played out under a LEVEL lane going down: pop, soul, reggae, funk, Latin, chill, ambient), the hats alone
+  (dance), the last hit (the rest).
+- **Accents and ghosts**: the beat, the eighth and the sixteenth's velocities by style, a backbeat's lift, an offbeat
+  hat's (house); ghost notes on the snare (or the rim) at the style's steps, soft (26 to 40), one loop in two (`c` 1)
+  or by chance (`p` 60 or 70). A bar's velocities no longer vary by the bar: its variation is its fill, its answer and
+  the SUB that carries them (28.4).
+- **Where it sits** (`note.o`): neo-soul's, lo-fi's and boom bap's snare late (12 hundredths of a step), hip hop's 8,
+  drum and bass's hats early (-6), reggae's rim late.
+- **The crash** on each section's downbeat where the band arrives (not intros, breaks, builds or tags). Where the casting
+  overlay gives the kit a crash (27: `B.crashOf`, its CRASH pad and its hits) the composer leaves it to casting; else a
+  kit's CRASH or CYMBAL pad, else its open hat.
+- **Forms beyond the six** (`FORMS`): AABA (jazz and swing heads: A A B A, solos, A B A, a tag), STROPHIC (folk: verse
+  and refrain), RAP (16-bar verses and a hook), PUNK (a 2-bar intro, short), RONDO (classical: A B A C A), EDM (trance:
+  16-bar sections, two builds and drops). Dance styles' sections are 16 bars.
+
+### 28.4 Builds on the machine's features (RIVER, 22.6, the model)
+
+- **SUBs for the fills and turnarounds** (19). A section whose bars share their first half and differ in the second (the
+  fourth bar's answer, the last bar's fill, the bass's turnaround) is written as one bar with a SUB over the second
+  half, a variant a kind of bar in a chain as the bars come (A three times, B once); where the first halves differ too
+  (a crash on the first bar) the SUB is the whole bar. The same music, one bar to edit. `B.notesAtPass(pattern, pass)`
+  plays a pass as the engine does (`B.flatten` hears the variants).
+- **Lanes, a section's own** (its pattern written whole and its own scene, `B.ownPattern`): a BUILD's CUTOFF opening
+  on every member with a filter, the drums' EQ HIGH brightening, and a **HIGH PASS** on the bass and the third chair
+  (a FILTER insert in HIGH mode, mix 0 elsewhere; in the build its INSERT MIX lane up and its cutoff, INSERT P1, rising
+  from 40 Hz to about 1 kHz); a build of two stretches rises over both. The stretch before the peak swells (a LEVEL
+  lane on the chords and the lead from 62% of the fader to it); a fading outro goes down to 12%.
+- **Echo throws** (dub, reggae, chill): SEND B up on the lead's and the chords' last beat of each verse, chorus and
+  break pattern (dub to 120, the others 100), the fader's send elsewhere.
+- **Conditions**: the ghost notes (above); on the drums' verse and chorus grooves a fill the player can call: the
+  style's fill on the last beat marked FILL, the hats there NOT FILL (the FILL button plays it).
+- **Mangles where they are the style's**: ECHO on dub's chords (a dotted eighth, two repeats), ROLL in trap's drum
+  patterns (14%, threes), HUMANIZE on a played band's kit and bass where the genre has no HUMAN of its own; STRUM as before.
+- Within the machine: every build stays within eight tracks and the pool (`B.budget`, `B.fitBudget`; the SUBs' one-bar
+  patterns lower the reckoned peak).
+
+### 28.5 Swing and feel
+
+Where a genre's own swing is 0 and its meter 4/4, the name's feel (`NAME_FEEL`: a shuffle, slow and Chicago blues 66
+on eighths, ska 56 on eighths, reggae and rocksteady 57 on sixteenths, swing and bebop 64 on eighths, ragtime 58,
+neo-soul, boom bap, lo-fi 58 on sixteenths, UK garage 58, a shanty or a jig 56, New Orleans 60) or the style's
+(`STYLE_FEEL`: hip hop 57/16, house 53/16, funk 54/16, jazz 64/8 ...); straight styles stay straight. **418 genres with
+no swing before; 220 after, the straight ones (rock, metal, techno, the 12-step meters).** `B.feelOf(name)` gives a
+feel's swing by name. **A groove preset** loaded into a pattern (screen.js `V.presetOps`) now brings its tempo and its
+swing into the song, and its feel's division (BLUES on eighths, HIP HOP on sixteenths), in the same undo step.
+
+### 28.6 Words
+
+- **A bank by style and language** (`B.LYRICS`, our own lines, no one else's): rock, metal, punk, pop, dance, soul,
+  gospel, blues, jazz, folk, Latin, reggae, rap, dream (shoegaze, chill, ambient), world, early (EN); sacred (LA: the
+  Vulgate's John 1:5 and the Gloria, public domain) for the classical, choral, opera and score styles; Japanese (JA,
+  romaji, a mora a syllable) for J-POP, CITY POP, ENKA and kin. `B.lyricBankOf(g)`.
+- **On the notes** (`note.w`, 21.x): the singer's notes (the lead, else a singing third chair), a syllable a note
+  ("mor-ning" over two), a chord's highest note sings it. The verses take the bank's verses in turn, the choruses the
+  chorus each time, the bridge its own. A pattern two sections sing differently is split (its own pattern and scene); a
+  pattern that loops within a section carries the lines after in a **SUB over the whole pattern**, a variant a loop
+  (verse 2 and 3 on the loops of one pattern), so no loop sings the same line twice. The track's lyric is cleared and
+  its language set (`track.lang`).
+- **COMPOSE's lyric** (`o.lyric`): typed, it is what the singer sings, through the song.
+- **Rap**: where the style is hip hop or trap and the lead is a singer or an MC, its verses are a flow (`B.rapBar`: a
+  bank of sixteenth-note rhythms, two bars each), the pitch on one note and a step at a phrase's ends, the accents on
+  two and four; the hook is sung. Casting's `castPlaying` (27) then sets the voice's pitches near a reciting note; the
+  words are this section's (the rap bank on the notes, not the track's lyric).
+
+### 28.7 DEVELOP knows the band's words
+
+The DEVELOP mangle had 13 words; the composer writes about 30. It now has 32 (appended, so a song's stored index keeps
+its word): AGAIN UP SLOW HEAD FLIPPED BACKWARDS OCTAVES BUSIER SPARSER HALF PEDAL WALKS EIGHTHS and **GROWS** (a note
+more after the first onset and the middle one), **LANDS** (the first onset held), **CARRIES** (AGAIN without its
+first onset), **ANSWER** (the second half the first upside down about its last note), **SHORTER**, **LATER** (by its
+smallest gap), **LONGER**, **DOUBLED**, **PICKUP**, **NO PICK**, **PADS** and **RINGS** (the first chord held, or
+struck again at the half), **CHUGS** (eighths on the lowest note), **PICKS** (the chord picked in eighths), **HATS**,
+**RIDE**, **FILL** (the drummer's), **STOPS** (cut at the last beat) and **OUT**. src/stellate88/Mangles.cpp (the
+engine), ui/model.js and ui/os/defs.js agree. What the band writes that is not one bar's change says why
+(`B.NOT_DEVELOP`: THEME, GROOVE, SOLO's ladder, RAPS, the count-in, the bridge feels, the chant's words).
+
+### 28.8 COMPOSE: members, length, lyric
+
+`B.build` reads `o.members` (four entries: -1 or false leaves that member out; or a list of roles), `o.whole` (false: a
+loop, the song's peak alone) and `o.bars`, as it says. COMPOSE (HI-RES: under the seed; LO-RES: BUILD's WHO PLAYS,
+HOW LONG) has DRUMS BASS KEYS LEAD toggles (`band.member`, one at least), LENGTH LOOP SHORT FULL (`band.length`:
+SHORT is 32 bars at most) and LYRIC (`band.lyric`; empty, the style's words). LO-RES covers them (parity). (s88-compose2
+  is redesigning COMPOSE; these are `B.build`'s options whatever the page.)
+
+### 28.9 The blues, and the idiom check
+
+Paul: *"12 bar blues is in mixolydian not blues scale. It doesn't seem to use the blues progression? Look for stuff like
+that. It points to a larger problem."* The larger problem: the composer took each row's mode and cycles literally and
+never checked the result was idiomatic. BLUES's row has the twelve-bar, but in a mixolydian mode the V is minor, so
+the chord track said v7; its lead's blue notes were pulled onto chord tones on the beats; the song's scale was
+MIXOLYDIAN; DELTA BLUES was in a major key on eight bars.
+
+- **The blues** (`bluesOf`, every genre styled blues or named BLUES, BOOGIE or SHUFFLE but the hambone, the field holler
+  and zydeco): a twelve-bar of dominant sevenths, I7 I7 I7 I7 | IV7 IV7 I7 I7 | V7 IV7 I7 V7, the last bar its
+  turnaround; the quick change (IV7 in bar 2) for the slow and Chicago blues, the 12/8s and a third of the variants.
+  Every chord a dominant seventh whatever the mode's third (`chordOf`: DOM7 is dominant on every degree). The lead
+  on the blues scale and not moving with the changes (its b3 and b5 over the I7's major third stay: the anchoring and
+  the ear leave them, HARM adds no thirds); the bass and the chords on the mixolydian (the boogie, 1 3 5 6 8 6 5 3)
+  moving with each chord; the bass walks in the solos; a shuffle (64 on eighths where the row has no swing).
+  **The song's scale is BLUES** (`B.scaleOfGenre` reads the overlay): the roll and SCALE show the lead's notes. The chord
+  track holds I7 IV7 V7 (the engine counts numerals on the major scale for a scale of six, so their roots are right)
+  and the chords keep their dominant quality. FOLLOW: the bass and the chords are written against each section's home
+  chord and follow by **SEMITONE** (a dominant shape moved whole stays dominant on IV and V; DEGREE in a six-note scale
+  would bend it), the lead is written as it sounds (OFF: the blues scale over every chord). `B.flatten` plays SEMITONE
+  as the engine does.
+- **The idiom check** (tools/idiom_check.js, ctest `s88idiom`): every genre built (seed 7) and held to its family's
+  rules: blues (sevenths, I7 IV7 V7, the BLUES scale, a blues-scale or minor-pentatonic lead, a shuffle); jazz
+  (sevenths and ninths, ii-V, swing); bossa (sevenths, a syncopated bass); flamenco (Phrygian, a major I, the Andalusian
+  cadence iv bIII bII I); reggae (the skank off the half-time downbeats, the one drop); metal (power chords, no thirds;
+  minor or Phrygian, glam major); gospel (sevenths, a passing diminished); country (I IV V, major, a train beat); four on
+  the floor (house, techno, trance, disco); the backbeat (rock, pop, soul, punk, grunge); punk (fast, power chords);
+  salsa and mambo (a tumbao bass); hip hop (the backbeat, a swung or laid-back pocket); trap (sixteenth or rolled hats);
+  funk (a sixteenth groove); dub (echo throws); classical (a V-I cadence); synthpop (a drum machine); chant (no
+  drummer); and more than one chord except where one is the music. It lists each rule's misses and the worst genres;
+  `--ui DIR` checks another composer. **On stellate88's composer: 169 misses over 511 genres; now none.** What it
+  found was put right on top of the data (`idiomOf`): flamenco in the Phrygian with the major I (`majorTonic`: the
+  chord track's I and the band's I major, the lead's minor third against it) on the Andalusian cadence; jazz's
+  sevenths and a ii-V where a row had triads (WEST SWING, GYPSY JAZZ, TRAD JAZZ); gospel's sevenths and a passing
+  diminished (IV vii° I); metal in minor where a row was major (VERSAILLES); a driven guitar's power chord always a
+  perfect fifth (a b5 where the chord's fifth was diminished before).
+
+### 28.10 Measured
+
+The genre evaluation (25), 516 genres x 2 seeds: mean distance EVAL_LINES
+
+**Tests.** tools/test_band.js, "depth (section 28)": 500 or more distinct tunes and colours, no variant on its
+template's tune, HEAVY METAL not BLUES's and SYMPHONY not FADO's, genres.json as Stellate made it; one chord only on
+`ONE_IS_RIGHT`, real changes in ten named genres and one kept in five; fills that differ by style, three or more bridge
+feels over five styles, PUNK's count-in, IRISH TRAD's cold start, FUNK's drum intro and fade, ghost notes, GLAM ROCK's
+crashes, BOOM BAP's 16-bar verses, JAZZ in AABA; TRANCE's CUTOFF, LEVEL, EQ HIGH and HIGH PASS, DUB's throws and ECHO,
+TRAP's ROLL, HUMANIZE on every played kit without a human of its own, NEO-SOUL's laid-back snare, SUBs and conditions,
+drum and bass's pushed hats, every genre within eight tracks and the pool and every SUB and lane well formed; swing in
+SKA, REGGAE, BOOM BAP, SWING, NEO-SOUL; the words (the singer's syllables, no river in metal, ten banks or more, JA and
+LA, COMPOSE's lyric, a SUB carrying a second verse), rap (a flow of six or more notes a bar within seven semitones);
+DEVELOP's 30 or more words cover what the band writes; members, LOOP and SHORT. s88test: DEVELOP LANDS, CHUGS,
+SHORTER, ANSWER, OUT. The out-of-key rate over the 1548 builds is 0.09% and the clash rate 0.25% (`B.flatten` now plays
+the SUBs' variants, as the engine does). The five band demos are written again (make_songs.js) and re-levelled (their trims only; the
+other songs' as they were); a band song's LEVEL lanes now move with its trims (tools/mix_levels.js), so SMART MIX's
+second run changes nothing (s88smarteq); their goldens rewritten. tools/idiom_check.js (ctest `s88idiom`): every genre
+keeps its idiom (28.9).
+
+**For the others:** s88-casting owns the kits (a crash pad: the composer uses one where the kit names it) and the rap
+voice; the style overlay's tags reach the derivation through `B.setStyles` (it derives again).
+
+**Not done yet**: a tempo map; per-genre drum themes for variants that share their template's (97);
+lyrics in Spanish or Portuguese (the words side reads EN, LA and JA); FOLLOW per note (13 in the audit).
+
 ## 29. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
 
 Paul: *"If I drag a floppy PNG onto Stellate then it should load that song."* *"The floppy should say
