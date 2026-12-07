@@ -425,6 +425,26 @@ module.exports = (H, assert) => {
     });
     while (window.S88Doc.canUndo() && json() !== before) V.undo();
   };
+  // (the touch walk opens no chord to work on: a chord opened by a tap, then DUPLICATE, a suggestion and DELETE by a finger)
+  T['lo-res: by touch, a chord opened by a tap: DUPLICATE, what often comes next, DELETE'] = async () => {
+    const before = json();
+    await lores(async () => {
+      C.exec('lo.card', { card: 'chords' }); view('chords', 'seq'); U.chords.sel = -1;
+      if (!M.song.progs.some(p => p.chords.length)) { C.exec('prog.new'); C.exec('chord.add', { p: M.song.progs.length - 1, i: -1 }); }
+      U.chords.p = M.song.progs.findIndex(p => p.chords.length); U.lo.scr = {}; H.frames(1);
+      const pr = () => M.song.progs[U.chords.p], n0 = pr().chords.length;
+      const tile = K.hits.find(h => h.cmd === 'chord.select' && h.args && h.args.i === 0 && h.h >= 20);
+      assert(tile, 'the first chord\'s tile'); tap(...H.center(tile));
+      assert.strictEqual(LO.viewOf('chords'), 'chord', 'a tap opens it'); assert.strictEqual(U.chords.sel, 0);
+      // a button of the chord's, scrolled into view
+      const tapCmd = cmd => { let h = null; for (let k = 0; k < 12 && !h; ++k) { U.lo.scr['lo.ch.c'] = { y: k * 28, v: 0 }; H.frames(1); h = K.hits.find(q => q.cmd === cmd && q.h >= 20 && q.y >= LO.R.y && q.y + q.h <= LO.R.y + LO.R.h); }
+        assert(h, 'a control for ' + cmd); const r0 = C.reached.get(cmd) || 0; tap(...H.center(h)); assert(C.reached.get(cmd) > r0, cmd + ' by a tap'); assert(H.touched.has(cmd), cmd + ' by a finger'); };
+      tapCmd('chord.dup'); assert.strictEqual(pr().chords.length, n0 + 1, 'DUPLICATE');
+      tapCmd('chord.suggest'); assert.strictEqual(pr().chords.length, n0 + 2, 'a suggestion added after it');
+      tapCmd('chord.remove'); assert.strictEqual(pr().chords.length, n0 + 1, 'DELETE');
+    });
+    while (window.S88Doc.canUndo() && json() !== before) V.undo();
+  };
   T['lo-res: by touch, a TABLE frame aimed at'] = async () => {
     await lores(async () => {
       // (a track with no TABLE operator: TABLE offers the tracks that have one, ITS TABLE)
@@ -475,6 +495,25 @@ module.exports = (H, assert) => {
       tap(...H.center(K.hits.find(h => h.cmd === 'mix.smartUndo'))); assert.strictEqual(JSON.stringify(V.inserts(M.song.tracks[1])), ins0, 'UNDO: the inserts'); assert.strictEqual(JSON.stringify(M.song.tracks[1].eq || null), eq0, 'UNDO: the EQ');
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
+  };
+
+  T['lo-res: MIX: the effects chain in its order, moved up and down, FEED, REVERB LAST, REV C, WIDTH'] = async () => {
+    const saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song), slot = (type, feed) => ({ type, p: [50, 50, 50, 50], ret: 60, sync: 0, div: 0, feed: feed || 0 });
+    V.setSong(Object.assign(JSON.parse(saved), { fx: [slot('HALL'), slot('ECHO', 25), slot('OFF')], fxOrder: [1, 0, 2], fxPin: 0 }));
+    await lores(async () => {
+      tapId('lo.tab.mix'); view('mix', 'fx'); H.frames(1);
+      const fxb = K.hits.filter(h => h.cmd === 'lo.fx').sort((p, q) => p.x - q.x).map(h => h.args.k); assert.deepStrictEqual(fxb, [1, 0, 2], 'in the chain\'s order');
+      C.exec('lo.fx', { k: 1 }); H.frames(1);
+      const fo = (f, t2) => K.hits.find(h => h.cmd === 'fx.order' && h.args.from === f && h.args.to === t2 && h.w > 0 && !h.small);
+      tap(...H.center(fo(0, 1))); assert.deepStrictEqual(M.song.fxOrder, [0, 1, 2], 'ECHO later'); assert.strictEqual(M.song.fxPin, 1);
+      LO.scrollBy('lo.mx.fx', 1000); H.frames(1); tap(...H.center(K.hits.find(h => h.cmd === 'fx.reverbLast'))); LO.scrollBy('lo.mx.fx', -1000); assert.deepStrictEqual(M.song.fxOrder, [1, 2, 0], 'the HALL last (the OFF slot before it)'); assert.strictEqual(M.song.fxPin, 0);
+      const down = () => { H.frames(1); LO.scrollBy('lo.mx.fx', -1000); H.frames(1); };
+      C.exec('lo.fx', { k: 1 }); down(); assert(K.hits.some(h => h.cmd === 'fx.feed'), 'ECHO feeds the HALL: a FEED bar');
+      C.exec('lo.fx', { k: 0 }); down(); assert(!K.hits.some(h => h.cmd === 'fx.feed'), 'the HALL is last: none');
+      LO.scrollBy('lo.mx.fx', 1000); H.frames(1); const rv = K.hits.find(h => h.cmd === 'machine.dsp'); assert(rv, 'the revision'); const r0 = (M.song.machine || {}).dsp || 'B'; tap(...H.center(rv)); assert.notStrictEqual(M.song.machine.dsp, r0);
+      view('mix', 'strip'); H.frames(1); LO.scrollBy('lo.mx.st', 400); H.frames(1); assert(K.hits.some(h => h.cmd === 'track.width'), 'WIDTH on the strip');
+    });
+    V.setSong(saved);
   };
 
   T['lo-res: MORE: the cards; KEYS plays and its octave moves; a menu opens as a full-screen list; HI-RES from the list'] = async () => {
@@ -658,6 +697,25 @@ module.exports = (H, assert) => {
       assert.strictEqual((M.song.machine || {}).dac, 'CLEAN', 'CLEAN chosen');
       V.undo(); assert.notStrictEqual((M.song.machine || {}).dac, 'CLEAN', 'one undo');
     });
+  };
+  // the mod matrix's VIA (spec 31): a route's second source, chosen by a finger on MOD ROUTES
+  T['lo-res: MOD ROUTES: a route added and its VIA chosen by a finger, one undo each'] = async () => {
+    const saved = json();
+    await lores(async () => {
+      V.selectTrack(trackOfMode(0)); C.exec('lo.card', { card: 'mod' }); view('mod', 'routes');
+      const used = () => (V.patch().mod || []).filter(m => V.modLo.assigned(m)).length, n0 = used();
+      tapId('lo.md.rt.0.0'); // (ADD A ROUTE: the form's first control)
+      row(V.modLo.GROUPS()[0].name); assert.strictEqual(used(), n0 + 1, 'a route added');
+      const k = (V.patch().mod || []).map((m, i) => [m, i]).filter(([m]) => V.modLo.assigned(m)).pop()[1];
+      const find = () => K.hits.find(h => h.cmd === 'mod.via' && (h.args || {}).k === k && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      for (let i = 0; i < 20 && !find(); ++i) { LO.scrollBy('lo.md.rt', 60); H.frames(1); }
+      const h = find(); assert(h, 'route ' + (k + 1) + '\'s VIA: ' + K.hits.filter(q => q.cmd === 'mod.via').map(q => q.id + ' ' + q.y).join(', '));
+      const src = M.MOD_SRCS[2]; tap(...H.center(h)); row(typeof src === 'string' ? src : src.name || src.label);
+      assert.strictEqual(V.patch().mod[k].via, 2, 'VIA: the second source');
+      assert(H.touched.has('mod.via'), 'reached by a finger');
+      V.undo(); assert(!V.patch().mod[k].via, 'one undo'); V.undo(); assert.strictEqual(used(), n0, 'and the route');
+    });
+    assert.strictEqual(json(), saved, 'back to the start');
   };
   T['lo-res: MIX: an insert opened: a setting dragged and a gate step tapped by a finger'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1;

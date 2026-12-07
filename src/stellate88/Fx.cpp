@@ -47,8 +47,10 @@ void FxSlotProc::prepare(double rate) {
     // ---- DSP-88 rev B hook: the reverbs and echoes (Reverb.cpp)
     if (!verb) verb = std::make_unique<Reverb>();
     if (!echo) echo = std::make_unique<Echo>();
+    if (!rvs) rvs = std::make_unique<Reverse>();
     verb->prepare(sr);
     echo->prepare(sr);
+    rvs->prepare(sr);
     for (auto& d : dl) d.init(size_t(sr * 0.02));
     for (auto& d : ens) d.init(size_t(sr * 0.06));
     dirty = true;
@@ -58,6 +60,8 @@ void FxSlotProc::prepare(double rate) {
 void FxSlotProc::reset() {
     if (verb) verb->reset(); // ---- DSP-88 rev B hook
     if (echo) echo->reset();
+    if (rvs) rvs->reset();
+    ensSlow = ensFast = 0;
     for (auto& d : dl) d.clear();
     for (auto& d : ens) d.clear();
     tone.reset();
@@ -68,14 +72,15 @@ void FxSlotProc::reset() {
     holdN = 0;
 }
 
-void FxSlotProc::set(const FxSlot& slot, double newBpm) {
+void FxSlotProc::set(const FxSlot& slot, double newBpm, int newRev) {
     float np[4];
     for (int i = 0; i < 4; ++i) np[i] = clampf(slot.p[i], 0, 100) / 100;
     const bool changed = slot.type != type || np[0] != p[0] || np[1] != p[1] || np[2] != p[2] || np[3] != p[3]
-        || slot.sync != sync || slot.div != div || (slot.sync && newBpm != bpm);
+        || slot.sync != sync || slot.div != div || (slot.sync && newBpm != bpm) || newRev != rev;
     if (!changed && !dirty) return;
-    if (slot.type != type) reset();
+    if (slot.type != type || newRev != rev) reset();
     type = slot.type;
+    rev = newRev;
     for (int i = 0; i < 4; ++i) p[i] = np[i];
     sync = slot.sync; div = slot.div; bpm = newBpm;
     dirty = false;
@@ -83,7 +88,10 @@ void FxSlotProc::set(const FxSlot& slot, double newBpm) {
     switch (type) {
     // ---- DSP-88 rev B hook: the reverbs and echoes take their parameters (Reverb.cpp)
     case FX_HALL: case FX_PLATE: case FX_ROOM: case FX_GATED: case FX_SHIMMER:
-        verb->set(type, p);
+        verb->set(type, p, rev);
+        break;
+    case FX_REVERSE:
+        rvs->set(p);
         break;
     case FX_ECHO: case FX_PINGPONG: case FX_TAPE:
         echo->set(type, p, sync, div, bpm);
@@ -108,6 +116,42 @@ double FxSlotProc::lfoInc(double freeHz, int k) {
     return clkInc / (beats * 4);
 }
 
+// ENSEMBLE, rev C: the string machines' ensemble (the Solina's, the ARP's: bucket-brigade lines whose delays move with
+// the sum of a slow chorus and a fast vibrato, their phases spread round the cycle), four lines a side, the right side's
+// oscillators an eighth of a cycle on from the left's (as a stereo chorus runs its lines in antiphase). RATE moves both
+// oscillators (the slow 0.25..3 Hz, the fast 5..8.5 Hz), DEPTH both depths, WIDTH how far apart the sides are, TONE the
+// lines' low-pass (the BBD's clock filter, one a side after the lines). SYNC locks the slow oscillator to the bar.
+void FxSlotProc::ensembleC(const float* inL, const float* inR, float* outL, float* outR, int n) {
+    constexpr int LINES = 4;
+    const double slowHz = 0.25 + p[0] * 2.75, fastHz = 5 + p[0] * 3.5;
+    const double dSlow = (0.0006 + p[1] * 0.0034) * sr, dFast = (0.00008 + p[1] * 0.00022) * sr, base = 0.0095 * sr;
+    const float w = p[2];
+    const double incSlow = sync ? lfoInc(slowHz, 0) : slowHz / sr, incFast = fastHz / sr;
+    if (sync) { const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)]; ensSlow = clkPos / (beats * 4); ensSlow -= std::floor(ensSlow); }
+    double co[2][LINES], so[2][LINES]; // each line's phase offset, as a rotation
+    for (int c = 0; c < 2; ++c) for (int k = 0; k < LINES; ++k) { const double off = 2 * PI * (double(k) / LINES + c / 8.0); co[c][k] = std::cos(off); so[c][k] = std::sin(off); }
+    for (int i = 0; i < n; ++i) {
+        ens[0].push(inL[i]);
+        ens[1].push(inR[i]);
+        ensSlow += incSlow; if (ensSlow >= 1) ensSlow -= 1;
+        ensFast += incFast; if (ensFast >= 1) ensFast -= 1;
+        const double ss = std::sin(2 * PI * ensSlow), cs = std::cos(2 * PI * ensSlow), sf = std::sin(2 * PI * ensFast), cf = std::cos(2 * PI * ensFast);
+        float side[2] = { 0, 0 };
+        for (int c = 0; c < 2; ++c) {
+            float acc = 0;
+            for (int k = 0; k < LINES; ++k) {
+                const double d = base + k * 0.0009 * sr + dSlow * (1 + ss * co[c][k] + cs * so[c][k]) + dFast * (1 + sf * co[c][k] + cf * so[c][k]);
+                acc += ens[c].tap(d);
+            }
+            side[c] = lp2[0].run(acc, c);
+        }
+        // the sides, 1.19 each (at rev B's level); WIDTH from mono to apart
+        const float l = side[0] * 1.19f, r = side[1] * 1.19f, m = (l + r) * 0.5f;
+        outL[i] = m + (l - m) * w;
+        outR[i] = m + (r - m) * w;
+    }
+}
+
 void FxSlotProc::process(const float* inL, const float* inR, float* outL, float* outR, int n) {
     if (sync && (type == FX_ENSEMBLE || type == FX_FLANGER || type == FX_PHASER)) { // locked to the bar
         const double beats = RATE_SYNC_BEATS[std::clamp(div, 0, numRateSync - 1)];
@@ -121,7 +165,11 @@ void FxSlotProc::process(const float* inL, const float* inR, float* outL, float*
     case FX_ECHO: case FX_PINGPONG: case FX_TAPE:
         echo->process(inL, inR, outL, outR, n);
         return;
+    case FX_REVERSE:
+        rvs->process(inL, inR, outL, outR, n);
+        return;
     case FX_ENSEMBLE: {
+        if (rev == DSP_REV_C) { ensembleC(inL, inR, outL, outR, n); return; }
         for (int i = 0; i < n; ++i) {
             ens[0].push(inL[i]);
             ens[1].push(inR[i]);

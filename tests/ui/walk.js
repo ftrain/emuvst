@@ -109,7 +109,7 @@ module.exports = (H, assert) => {
     start = start || O.clone(M.song);
     C.reached.clear(); const r = prng(SEED), taken = [], edges = new Map(), seenEdge = new Set();
     await reset();
-    let failure = null;
+    let failure = null, then = null;
     for (let i = 0; i < steps && !failure; ++i) {
       const ctx = C.ctx(), from = node();
       const cands = [];
@@ -118,13 +118,16 @@ module.exports = (H, assert) => {
       const fresh = cands.filter(([id]) => !C.reached.has(id)), unseen = cands.filter(([id]) => !seenEdge.has(from + '|' + id));
       // a command never reached that says what it needs first (TABLE, a TABLE operator, a cube): that step
       // (always, so a command with a way in is reached on every walk, not on some; a step on another page: that page first)
-      if (!fresh.length) { const nd = C.all().filter(c => !C.reached.has(c.id) && inForce(c) && c.needs).map(c => { try { return c.needs(ctx); } catch (e) { return null; } }).map(x => x && C.get(x[0]) && !inForce(C.get(x[0])) && C.get('go.' + C.get(x[0]).scope) ? ['go.' + C.get(x[0]).scope, {}] : x).filter(x => x && C.get(x[0]) && inForce(C.get(x[0])) && C.when(x[0], x[1], ctx)); if (nd.length) fresh.push(nd[Math.floor(r() * nd.length)]); }
+      // (and once there, the step itself: it is remembered as the page's next)
+      if (!fresh.length && then && C.get(then[0]) && inForce(C.get(then[0])) && C.when(then[0], then[1], ctx)) fresh.push(then);
+      then = null;
+      if (!fresh.length) { const nd = C.all().filter(c => !C.reached.has(c.id) && inForce(c) && c.needs).map(c => { try { return c.needs(ctx); } catch (e) { return null; } }).map(x => x && C.get(x[0]) && !inForce(C.get(x[0])) && C.get('go.' + C.get(x[0]).scope) ? Object.assign(['go.' + C.get(x[0]).scope, {}], { then: x }) : x).filter(x => x && C.get(x[0]) && inForce(C.get(x[0])) && C.when(x[0], x[1], ctx)); if (nd.length) fresh.push(nd[Math.floor(r() * nd.length)]); }
       // a command never reached that cannot run yet: one of its family that can (lane.add before lane.dst ...)
       if (!fresh.length && r() < 0.5) { const want = new Set(C.all().filter(c => !C.reached.has(c.id) && inForce(c)).map(c => c.id.split('.')[0])); const kin = cands.filter(([id]) => want.has(id.split('.')[0]) || (want.has('roll') && id === 'roll.zoom')); if (kin.length) fresh.push(kin[Math.floor(r() * kin.length)]); }
       // nothing new here: go to a page that still has commands never reached (a person looking around)
       if (!fresh.length && r() < 0.5 && !LORES) { const pages = new Set(C.all().filter(c => !C.reached.has(c.id) && c.scope !== 'global' && c.scope !== 'ui' && !isLo(c)).map(c => c.scope)); const go = [...pages].filter(p => p !== U.page && C.get('go.' + p)).map(p => ['go.' + p, {}]); if (go.length) fresh.push(go[Math.floor(r() * go.length)]); }
       const pool = fresh.length && r() < 0.85 ? fresh : unseen.length && r() < 0.6 ? unseen : cands;
-      const [id, args] = pool[Math.floor(r() * pool.length)];
+      const pick = pool[Math.floor(r() * pool.length)], [id, args] = pick; then = pick.then || null;
       const step = { id, args: Object.assign({}, args, { open: undefined }) };
       taken.push(step);
       const res = await run(step);

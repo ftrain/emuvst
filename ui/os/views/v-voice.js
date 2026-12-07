@@ -63,6 +63,8 @@ const morphPath = c => opPath(c).concat('morph');
 const isPath = m => !!(m && m.stages && m.stages.every(st => st.x != null || st.y != null));
 const morphOf = c => { const o = vo(c); return o && isPath(o.morph) && o.morph.stages.length ? o.morph : null; };
 const SQ = { aim: false };
+// a path's commands need a path: a point of it first (a voice first)
+const needsPath = c => needsV(c) || (hasV(c) && !morphOf(c) ? ['voice.aimPoint', { x: 30, y: 100 }] : null);
 const legArgs = (c, r) => { const m = morphOf(c); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
 C.defs('sound', [ // (SOUND's: a VOICE operator's card)
   { id: 'voice.wide', label: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? 'NARROW' : 'EXPAND', icon: 'oVOICE', when: (c, a) => !!pt(c) && !!pt(c).ops[a.k | 0] && pt(c).ops[a.k | 0].type === 'VOICE', on: (c, a) => U.voiceWide === (a.k | 0) && U.voiceWideT === U.track,
@@ -96,9 +98,9 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
       if (!m.stages.length) m.from = { x: o.pos || 0, y: o.posY || 0, z: 0 }; if (m.stages.length >= 8) return [];
       m.stages.push({ x: Math.round(a.x), y: Math.round(a.y), z: 0, time: 400, sync: 0 }); m.on = 1;
       const ops = [O.set(morphPath(c), m)]; if (!o.vsq) ops.push(O.set(opPath(c).concat('vsq'), 100)); return ops; } },
-  { id: 'voice.pathOn', label: 'PATH ON', icon: 'power', when: c => !!morphOf(c), on: c => !!(morphOf(c) || {}).on, tip: 'The path on or off. It starts again at each note', gen: () => ({}), run: c => [O.set(morphPath(c).concat('on'), morphOf(c).on ? 0 : 1)] },
+  { id: 'voice.pathOn', label: 'PATH ON', icon: 'power', when: c => !!morphOf(c), needs: needsPath, on: c => !!(morphOf(c) || {}).on, tip: 'The path on or off. It starts again at each note', gen: () => ({}), run: c => [O.set(morphPath(c).concat('on'), morphOf(c).on ? 0 : 1)] },
   { id: 'voice.pathLoop', label: 'AT THE END', noIcon: 'a choice', when: c => !!morphOf(c), tip: 'At the end of the path stop, start again, or go back and forth', gen: (c, r) => ({ value: rnd(r, 3) }), get: c => (morphOf(c) || {}).loop | 0, run: (c, a) => [O.set(morphPath(c).concat('loop'), clamp(a.value | 0, 0, 2))] },
-  { id: 'voice.leg', label: 'DRAG A LEG', noIcon: 'a drag', when: (c, a) => !!morphOf(c) && !!morphOf(c).stages[a.k], tip: 'Drag across to make this leg of the path longer or shorter', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, { steps: rnd(r, 7) - 3 }) : null; },
+  { id: 'voice.leg', label: 'DRAG A LEG', noIcon: 'a drag', when: (c, a) => !!morphOf(c) && !!morphOf(c).stages[a.k], needs: needsPath, tip: 'Drag across to make this leg of the path longer or shorter', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, { steps: rnd(r, 7) - 3 }) : null; },
     run: (c, a) => { const st = morphOf(c).stages[a.k]; return [O.set(morphPath(c).concat('stages', a.k, 'time'), clamp(Math.round(((st.time || 400) * Math.pow(1.06, a.steps)) / 10) * 10, 10, 20000))]; } },
   { id: 'voice.pathClear', label: 'CLEAR THE PATH', icon: 'init', when: c => !!morphOf(c) && morphOf(c).stages.length > 0, tip: 'Remove every point of the path', gen: () => ({}), run: c => { SQ.aim = false; return [O.set(morphPath(c).concat('stages'), []), O.set(morphPath(c).concat('on'), 0)]; } },
 ]);

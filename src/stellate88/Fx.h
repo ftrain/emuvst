@@ -29,6 +29,10 @@ struct DelayLine {
     void init(size_t n) { buf.assign(n + 4, 0.f); w = 0; }
     void clear() { std::fill(buf.begin(), buf.end(), 0.f); }
     void push(float x) { buf[w] = x; if (++w == buf.size()) w = 0; }
+    float at(size_t d) const { // d whole samples ago (1 .. size - 2), 1 = the last sample pushed
+        const size_t n = buf.size();
+        return buf[w >= d ? w - d : w + n - d];
+    }
     float tap(double d) const { // d samples ago (fractional), 1 = the last sample pushed
         const size_t n = buf.size();
         d = d < 1 ? 1 : d > double(n - 2) ? double(n - 2) : d;
@@ -44,23 +48,29 @@ struct DelayLine {
 
 class Reverb; // DSP-88 rev B (Reverb.h)
 class Echo;
+class Reverse;
 
 class FxSlotProc {
 public:
     FxSlotProc();
     ~FxSlotProc();
     void prepare(double sr);
-    void set(const FxSlot& slot, double bpm); // called every block; cheap when nothing changed
+    // called every block; cheap when nothing changed. rev: the DSP-88's revision (song.machine.dsp: B as ever, C the lusher
+    // SHIMMER and ENSEMBLE)
+    void set(const FxSlot& slot, double bpm, int rev = DSP_REV_B);
     void setClock(double pos16, double inc16) { clkPos = pos16; clkInc = inc16; } // musical time, for synced rates
     void process(const float* inL, const float* inR, float* outL, float* outR, int n);
     void reset();
 
 private:
     double lfoInc(double freeHz, int k); // per sample; synced: locked to the clock (and phase set from it)
+    void ensembleC(const float* inL, const float* inR, float* outL, float* outR, int n);
     double clkPos = 0, clkInc = 0;
     // ---- DSP-88 rev B hook: HALL PLATE ROOM GATED SHIMMER are Reverb, ECHO PING-PONG TAPE ECHO are Echo (Reverb.cpp)
     std::unique_ptr<Reverb> verb;
     std::unique_ptr<Echo> echo;
+    std::unique_ptr<Reverse> rvs; // REVERSE (Reverb.cpp)
+    int rev = DSP_REV_B;
 
     double sr = 48000;
     int type = FX_OFF;
@@ -73,6 +83,7 @@ private:
     DelayLine dl[2], ens[2];
     Biquad lp2[3], tone;
     double lfo[3] = { 0, 0, 0 };
+    double ensSlow = 0, ensFast = 0; // ENSEMBLE rev C: its two oscillators' phases (the voices are offsets of them)
     // phaser
     Biquad aps[10];
     float phFb[2] = { 0, 0 };

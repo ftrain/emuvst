@@ -186,6 +186,9 @@ std::vector<DestDef> build() {
         const std::string g = std::string("OP ") + char('A' + k);
         put({ "", "", DS_VOICE, DC_LIN, -48, 48, F_OP_COARSE, 0, 0, 0, true, "SAMPLE" }, g + " COARSE", g, k, 0);
     }
+    // the DSP-88 chain's feeds (section 3.1) and the strip's width (appended: the indexes above hold)
+    for (int k = 0; k < 3; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_FEED, 0, 0, 0, false, "" }, std::string("FEED ") + char('A' + k), "TRACK/MIX", k, 0);
+    put({ "", "", DS_TRACK, DC_LIN, 0, 200, F_T_WIDTH, 0, 0, 0, false, "" }, "TRACK WIDTH", "TRACK/MIX", 0, 0);
     return d;
 }
 } // namespace

@@ -138,13 +138,17 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         return clampf(destMove(D, ln >= 0 ? destFromLane(D, ln) : own, rt.txN[size_t(d)]), D.lo, D.hi);
     };
     static const int dLevel = destIndex("LEVEL"), dPan = destIndex("PAN"), dSend = destIndex("SEND A"), dEq = destIndex("EQ LOW"), dIns = destIndex("INSERT 1 P1");
+    static const int dFeed = destIndex("FEED A"), dWidth = destIndex("TRACK WIDTH");
+    // ---- the DSP-88's budget (22.8): the sends' programs, then each insert in track order while it fits
+    bool dspFits[numTracks][maxInserts];
+    st.dspLoad = dspLoad(S, dspFits, &st.dspBypassed);
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
         aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
         aR[t] = aL[t] + maxBlock;
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
-            if (tr.inserts[size_t(k)].on) {
+            if (tr.inserts[size_t(k)].on && dspFits[t][k]) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
                 if (!tr.genT) { inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, dice); continue; }
                 InsertSlot is = tr.inserts[size_t(k)]; // moved: its four parameters (INSERT n P1..P4) and its mix
@@ -212,22 +216,48 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             pan = tmove(t, dPan, pan);
             for (int k = 0; k < numFx; ++k) sends[k] = tmove(t, dSend + k, sends[k] * 100) / 100;
         }
+        const float width = tr.genT ? tmove(t, dWidth, tr.width) : tr.width;
+        if (width != 100 || strips[t].widening()) strips[t].width(L, R, width, n, sr); // (100: as it is, untouched)
         strips[t].process(L, R, level, pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
         peaks[t] = strips[t].peak;
     }
-    float* fl = fxOut.data();
-    float* fr = fl + maxBlock;
+    // ---- the DSP-88's chain (section 3.1): the slots in the song's order, each slot's output into the next slot that is
+    // on by its FEED (moved by any track's routes and lanes on FEED A..C: their moves add), then every slot's RETURN
+    // into the mix in slot order (A, B, C, as ever: with no feed, any order is the same sum, bit for bit)
+    float feedNow[numFx];
+    for (int k = 0; k < numFx; ++k) {
+        const float own = S.fx[size_t(k)].feed;
+        float f = own;
+        for (int t = 0; t < S.nTracks; ++t) if (S.tracks[size_t(t)].genT) f += tmove(t, dFeed + k, own) - own;
+        feedNow[k] = st.feedNow[k] = clampf(f, 0, 100);
+    }
+    bool ran[numFx] = {};
+    for (int i = 0; i < numFx; ++i) {
+        const int k = std::clamp(S.fxOrder[i], 0, numFx - 1);
+        const FxSlot& slot = S.fx[size_t(k)];
+        fx[k].set(slot, bpm, S.machine.dsp);
+        fx[k].setClock(clk.pos16, clk.inc16);
+        if (slot.type == FX_OFF || ran[k]) continue;
+        float* fl = &fxOut[size_t(k * 2 * maxBlock)];
+        float* fr = fl + maxBlock;
+        fx[k].process(sl[k], sr2[k], fl, fr, n);
+        ran[k] = true;
+        int next = -1; // the next slot of the chain that is on
+        for (int j = i + 1; j < numFx && next < 0; ++j) { const int q = std::clamp(S.fxOrder[j], 0, numFx - 1); if (S.fx[size_t(q)].type != FX_OFF && !ran[q]) next = q; }
+        const float g = feedNow[k] / 100, g0 = feedPrev[k] < 0 ? g : feedPrev[k], dg = (g - g0) / float(n);
+        feedPrev[k] = g;
+        if (next < 0 || (g == 0 && g0 == 0)) continue;
+        for (int i2 = 0; i2 < n; ++i2) { const float gi = g0 + dg * float(i2 + 1); sl[next][i2] += fl[i2] * gi; sr2[next][i2] += fr[i2] * gi; }
+    }
     for (int k = 0; k < numFx; ++k) {
         const FxSlot& slot = S.fx[size_t(k)];
-        fx[k].set(slot, bpm);
-        fx[k].setClock(clk.pos16, clk.inc16);
-        if (slot.type == FX_OFF) continue;
-        fx[k].process(sl[k], sr2[k], fl, fr, n);
+        if (!ran[k]) { retPrev[k] = slot.ret / 100 * 1.4f; feedPrev[k] = feedNow[k] / 100; continue; }
+        const float* fl = &fxOut[size_t(k * 2 * maxBlock)];
+        const float* fr = fl + maxBlock;
         const float g = slot.ret / 100 * 1.4f, g0 = retPrev[k] < 0 ? g : retPrev[k], dg = (g - g0) / float(n);
         retPrev[k] = g;
         for (int i = 0; i < n; ++i) { const float gi = g0 + dg * float(i + 1); mainL[i] += fl[i] * gi; mainR[i] += fr[i] * gi; }
     }
-    for (int k = 0; k < numFx; ++k) if (S.fx[size_t(k)].type == FX_OFF) retPrev[k] = S.fx[size_t(k)].ret / 100 * 1.4f;
     if (click) {
         const float a = click == 2 ? 0.25f : 0.15f, w = click == 2 ? 0.25f : 0.18f;
         for (int i = clickAt; i < std::min(n, clickAt + 400); ++i) {
