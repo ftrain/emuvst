@@ -129,7 +129,9 @@ function transport() {
   const lx = f.take(62); G.well(lx, y, 62, h, 'lcd');
   const pos = T.playing ? Math.max(0, Math.floor(T.posSteps || 0)) : 0, bar = Math.floor(pos / 16) + 1, beat = Math.floor(pos % 16 / 4) + 1;
   K.label('lo.t.pos', lx + 3, y + 8, 40, bar + '.' + beat, T.playing ? 'lcdText' : 'lcdDim', 'small');
-  K.label('lo.t.state', lx + 3, y + 19, 40, X.LABEL[st.state], st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
+  // the state; looping, the scene that loops (as HI-RES's SCENE button names it)
+  const lp = X.looping(st), sn = lp ? G.fit((M.song.scenes[V.playingScene()] || {}).name || X.LABEL[st.state], 40, 'small') : X.LABEL[st.state];
+  K.label('lo.t.state', lx + 3, y + 19, 40, sn, st.state === 'RECORDING' ? 'rec' : T.playing ? 'lcdText' : 'lcdDim', 'small');
   K.region(lx, y, 44, h, { id: 'lo.t.posr', tip: 'Bar and beat' });
   if (V.budgetGauge) V.budgetGauge('lo.t.budget', lx + 45, y + 2, 15, h - 4, { tell: true }); // the slots, ROM and RAM (section 22)
   LO.num('lo.t.bpm', f.take(58), y, 58, h, Object.assign(C.bind('song.bpm'), { label: 'BPM' }));

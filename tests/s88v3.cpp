@@ -346,6 +346,92 @@ int main() {
         rig.run(2);
     }
 
+    // ---------------------------------------------------------------- the SCENE button (Paul: "'Scene' doesn't do
+    // anything, it cuts out audio"): the calls the screen's transport makes. SCENE stopped loops the current scene from
+    // its start; another scene launched while looping takes over at the next bar; PLAY goes back to the song at the next
+    // bar (from the looping scene's section); SCENE while the song plays loops the scene playing from the next bar. The
+    // music never stops on the way: a note every beat, no silent stretch
+    {
+        auto beats = [](int n) { std::string s = "["; for (int i = 0; i < 16; i += 4) s += std::string(i ? "," : "") + "{\"s\":" + std::to_string(i) + ",\"n\":" + std::to_string(n) + ",\"l\":4,\"v\":100}"; return s + "]"; };
+        const std::string pats = "[{\"name\":\"A\",\"len\":16,\"notes\":" + beats(60) + "},{\"name\":\"B\",\"len\":16,\"notes\":" + beats(72) + "},{\"name\":\"C\",\"len\":16,\"notes\":" + beats(84) + "}]";
+        const std::string s = song3(track(0, pats), "[{\"id\":\"V\",\"name\":\"VERSE\",\"pats\":[0]},{\"id\":\"C\",\"name\":\"CHORUS\",\"pats\":[1]},{\"id\":\"X\",\"name\":\"OUTRO\",\"pats\":[2]}]",
+                                    "[{\"scene\":\"V\",\"bars\":2},{\"scene\":\"C\",\"bars\":2},{\"scene\":\"X\",\"bars\":2}]");
+        rig.studio.setSong(s);
+        rig.studio.setTransport(1, 0, 0, 100);
+        rig.studio.command({ Command::Stop });
+        rig.run(2);
+        bool h = false;
+        auto call = [&](const char* cmd, const char* args) { return rig.studio.call(cmd, parsed(args), h); };
+        std::vector<NoteLogEntry> log;
+        log.reserve(8192);
+        rig.e().noteLog = &log;
+        // the notes as they come, by the block (the clock of the room, not the song's), and the longest silence
+        struct Heard { long blk; double pos; int n; };
+        std::vector<Heard> heard;
+        long blk = 0, quiet = 0, longest = 0;
+        bool started = false;
+        const double barBlocks = 2 * SR / BLOCK; // (120 BPM: a bar is 2 s)
+        auto play = [&](double bars) {
+            for (int b = 0; b < int(bars * barBlocks + 0.5); ++b, ++blk) {
+                const size_t n0 = log.size();
+                rig.run(1);
+                for (size_t i = n0; i < log.size(); ++i) heard.push_back({ blk, log[i].pos16, log[i].n });
+                float pk = 0;
+                for (float x : rig.L) pk = std::max(pk, std::fabs(x));
+                started = started || pk > 1e-3f;
+                if (started) { quiet = pk < 1e-3f ? quiet + 1 : 0; longest = std::max(longest, quiet); }
+            }
+        };
+        // the notes heard from block b0 on, as note@bar (the bar of the clock: looping, it counts on from the start)
+        auto since = [&](long b0, long b1) { std::string o; for (const auto& x : heard) if (x.blk >= b0 && x.blk < b1) o += std::to_string(x.n) + "@" + std::to_string(long(std::floor(x.pos / 16 + 1e-3))) + " "; return o; }; // (a note logs the clock to the sample: a hair early)
+        auto rep = [](const char* n, int bar, int k) { std::string o; for (int i = 0; i < k; ++i) o += std::string(n) + "@" + std::to_string(bar + i / 4) + " "; return o; };
+        // 1. SCENE, stopped: the current scene (VERSE) now, then PATTERN, then PLAY: VERSE from its start, round and round
+        call("launchScene", "[\"V\"]");
+        call("transport", "[{\"mode\":\"PATTERN\"}]");
+        call("play", "[]");
+        long b0 = blk;
+        play(3);
+        std::string got = since(b0, blk);
+        std::printf("     SCENE (stopped), 3 bars: %s\n", got.c_str());
+        check(got.rfind(rep("60", 0, 12), 0) == 0 && got.find("72") == std::string::npos && rig.status()["loopScene"].num() == 1, "SCENE stopped: the current scene loops from its start (past its two bars, never the next section)");
+        // 2. looping: another scene (OUTRO) a beat into bar 4 takes over at the next bar
+        play(0.25);
+        b0 = blk;
+        call("launchScene", "[\"X\"]");
+        play(2.75);
+        got = since(b0, blk);
+        std::printf("     OUTRO launched a beat in: %s(scene %d)\n", got.c_str(), rig.status()["scene"].integer(-9));
+        check(got.find(rep("84", 4, 8)) != std::string::npos && got.find("60@4") == std::string::npos && got.find("84@3") == std::string::npos && got.find("60@3") != std::string::npos && rig.status()["scene"].integer() == 2, "looping, another scene: it loops from the next bar, the bar playing finished");
+        // 3. PLAY: back to the song at the next bar, from the looping scene's section (OUTRO is section 2, bar 4); half a
+        // bar in, so the half bar left plays first
+        play(0.5);
+        b0 = blk;
+        call("locate", "[2]");
+        play(0.25);
+        check(rig.status()["loopScene"].num() == 1, "PLAY, a beat later: still looping until the bar");
+        play(2.75);
+        got = since(b0, blk);
+        std::printf("     PLAY while looping: %s(loopScene %d)\n", got.c_str(), int(rig.status()["loopScene"].num()));
+        const size_t at = got.find("84@4 84@4 84@4 84@4 84@5 84@5 84@5 84@5 60@6");
+        check(at != std::string::npos && got.substr(0, at).find("60") == std::string::npos && rig.status()["loopScene"].num() == 0,
+              "PLAY while looping: the bar playing finishes, then the song from the scene's section (OUTRO, bar 5), on to VERSE");
+        // 4. SCENE while the song plays (VERSE now, bar 7 of the song, a beat in): the scene playing loops from the bar
+        play(0.25);
+        b0 = blk;
+        call("loopScene", "[true]");
+        play(3.75);
+        got = since(b0, blk);
+        std::printf("     SCENE while the song plays: %s(loopScene %d)\n", got.c_str(), int(rig.status()["loopScene"].num()));
+        check(got.find("72") == std::string::npos && got.find("84") == std::string::npos && got.size() >= rep("60", 6, 15).size() && rig.status()["loopScene"].num() == 1, "SCENE while the song plays: VERSE, the scene playing, loops from the bar (never CHORUS)");
+        std::printf("     the longest silence on the way: %ld blocks of %d\n", longest, BLOCK);
+        check(longest < 8, "SCENE, another scene, PLAY, SCENE: never a silent stretch (under 8 blocks)");
+        // 5. STOP stops
+        rig.studio.command({ Command::Stop });
+        rig.run(2);
+        check(rig.status()["transport"]["playing"].num(1) == 0, "STOP stops");
+        rig.e().noteLog = nullptr;
+    }
+
     // ---------------------------------------------------------------- render == playback, every mangle, across loops
     {
         int total = 0, agree = 0;
