@@ -64,7 +64,8 @@ D.names = list => (list || []).map(x => x == null ? '' : typeof x === 'object' ?
 D.sentence = s => { s = String(s || '').trim(); if (!s || /[a-z]/.test(s)) return s; const t = s.toLowerCase().replace(/\b(i|ii|iii|iv|v|vi|vii)\b/g, m => m.toUpperCase()).replace(/\b(lfo|midi|fm|pd|dac|bpm|ms|eq|adsr|303|808|909|kx\S*)\b/g, m => m.toUpperCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
 D.INSERT_TIP_0 = { OFF: 'No insert', 'TRANCE GATE': '16-step gate in time with the song', CHOPPER: 'Repeats, reverses or skips slices at random',
   FILTER: 'Resonant filter swept by an LFO', DRIVE: 'Overdrive', CRUSHER: 'Bit and rate crusher', AUTOPAN: 'Autopan in time with the song',
-  COMPRESSOR: 'Compressor, with a mix for parallel compression', TRANSIENT: 'More or less attack and sustain' };
+  COMPRESSOR: 'Compressor, with a mix for parallel compression', TRANSIENT: 'More or less attack and sustain',
+  FUZZ: 'A wall of fuzz: two clipping stages and a tone stack', DOUBLER: 'Double-tracking: a second take, a little late and out of tune, on the other side' };
 D.INSERT_TIP = {}; for (const t of D.INSERT_DEFS) D.INSERT_TIP[t.name] = D.INSERT_TIP_0[t.name] || D.sentence(t.help) || t.name;
 D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']);
 // a move's time, in the order they are shown (REMIX's lengths too: a quarter bar up to eight bars)

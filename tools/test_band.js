@@ -95,6 +95,17 @@ function prodCheck(song, name, seed) {
   const g = band.genre(name), say = x => prodBad.push(name + ' seed ' + seed + ': ' + x);
   if (!song.fx || song.fx.length !== 3 || !song.fx[0].type || song.fx[0].type === 'OFF') say('no reverb on send A');
   if (!song.mix || song.mix.glue == null || song.mix.tape == null) say('no master (song.mix)');
+  { // the DSP-88's chain (docs/STELLATE88.md 3.1): the reverbs last, an echo with a reverb after it feeds it, rev C
+    const REV = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE'], o = song.fxOrder || [];
+    if (o.length !== 3 || [0, 1, 2].some(k => !o.includes(k))) say('no chain order (fxOrder)');
+    else {
+      const firstRev = o.findIndex(k => REV.includes(song.fx[k].type));
+      if (firstRev >= 0 && o.slice(firstRev).some(k => !REV.includes(song.fx[k].type) && song.fx[k].type !== 'OFF')) say('a reverb is not last in the chain: ' + o.map(k => song.fx[k].type).join(' > '));
+      o.forEach((k, i) => { const f = song.fx[k], next = o.slice(i + 1).map(q => song.fx[q]).find(x => x.type !== 'OFF');
+        if (/ECHO|PING-PONG/.test(f.type) && next && REV.includes(next.type) && !(f.feed > 0)) say('the ' + f.type + ' does not feed the ' + next.type); });
+    }
+    if (!song.machine || song.machine.dsp !== 'C') say('not the DSP-88 rev C');
+  }
   const members = song.band.members || [];
   // a genre with a mix profile (16.1): its reverb, the drums' own space on send C and the drums sending to it, its master
   const prof = band.mixProfile(g);

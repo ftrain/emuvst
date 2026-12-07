@@ -28,4 +28,11 @@
 {"name":"PUNCH","insert":{"type":"TRANSIENT","p":[80,50,50,50],"steps":65535,"mix":100}},
 {"name":"SUSTAIN","insert":{"type":"TRANSIENT","p":[50,80,50,50],"steps":65535,"mix":100}},
 {"name":"TIGHT","insert":{"type":"TRANSIENT","p":[65,20,50,50],"steps":65535,"mix":100}},
-{"name":"SOFT ATTACK","insert":{"type":"TRANSIENT","p":[25,55,50,50],"steps":65535,"mix":100}}]
+{"name":"SOFT ATTACK","insert":{"type":"TRANSIENT","p":[25,55,50,50],"steps":65535,"mix":100}},
+{"name":"MUFF WALL","insert":{"type":"FUZZ","p":[85,45,35,60],"steps":65535,"mix":100}},
+{"name":"FUZZ SCOOP","insert":{"type":"FUZZ","p":[65,50,0,60],"steps":65535,"mix":100}},
+{"name":"FUZZ BLEND","insert":{"type":"FUZZ","p":[75,60,50,60],"steps":65535,"mix":50}},
+{"name":"LEAD DRIVE","insert":{"type":"DRIVE","p":[45,55,25,35],"steps":65535,"mix":100}},
+{"name":"ADT DOUBLE","insert":{"type":"DOUBLER","p":[35,45,85,60],"steps":65535,"mix":100}},
+{"name":"WIDE LEAD","insert":{"type":"DOUBLER","p":[25,30,70,70],"steps":65535,"mix":80}},
+{"name":"SLAP DOUBLE","insert":{"type":"DOUBLER","p":[100,20,100,50],"steps":65535,"mix":100}}]

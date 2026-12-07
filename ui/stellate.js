@@ -2057,6 +2057,7 @@ B.build = (song, o) => {
   profileSong(out, g);
   spaceSong(out, g);   // (the style's production, docs/STELLATE88.md 25: its space and its doubled chair; its loudness goes to SMART MIX)
   layerSong(out, g);
+  B.chainFx(out);
   B.fitBudget(out);
   if (typeof B.smartMix === 'function') B.smartMix(out); // (SMART MIX, when the engine has it: the levels refined by measure)
   return out;
@@ -2258,6 +2259,7 @@ B.buildJourney = (song, o) => {
   finishV3(out);
   produceSong(out, g0);
   profileSong(out, g0);
+  B.chainFx(out);
   B.fitBudget(out);
   if (typeof B.smartMix === 'function') B.smartMix(out);
   return out;
@@ -2293,14 +2295,31 @@ B.describe = (song, bars, from) => {
 };
 
 // ======================================================================= an empty song to build into
+// The DSP-88's chain (docs/STELLATE88.md 3.1) on a song the band made: the echo feeds the reverb after it (a delay slot
+// with no feed of its own gets B.ECHO_FEED when a reverb follows it in the chain), the reverbs last unless the order was
+// set by hand (fxPin), and the DSP-88 rev C (the lusher SHIMMER and ENSEMBLE). In place.
+B.ECHO_FEED = 30;
+B.chainFx = song => {
+  if (!song || !Array.isArray(song.fx)) return song;
+  const REV = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE'], DELAY = ['ECHO', 'PING-PONG', 'TAPE ECHO'], isRev = f => REV.includes((f || {}).type);
+  if (!song.fxPin) song.fxOrder = [0, 1, 2].filter(k => !isRev(song.fx[k])).concat([0, 1, 2].filter(k => isRev(song.fx[k])));
+  const order = Array.isArray(song.fxOrder) ? song.fxOrder : [0, 1, 2];
+  order.forEach((k, i) => {
+    const f = song.fx[k]; if (!f || f.feed != null || !DELAY.includes(f.type)) return;
+    const next = order.slice(i + 1).map(q => song.fx[q]).find(x => x && x.type && x.type !== 'OFF');
+    f.feed = next && isRev(next) ? B.ECHO_FEED : 0;
+  });
+  song.machine = Object.assign({}, song.machine || {}, { dsp: (song.machine && song.machine.dsp) || 'C' });
+  return song;
+};
 B.initTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK'][i % 8],
   mode: 0, patch: null, kit: null, lyric: '', level: 80, pan: 0, sends: [0, 0, 0], mute: 0, solo: 0,
   patterns: [{ name: 'A', len: 16, notes: [], mangles: [], lanes: [] }], cur: 0, div: 1, groove: 0, human: 0, midiCh: i + 1,
   inserts: [] }, o);
 B.initSong = n => ({ v: 3, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
   tracks: Array.from({ length: n == null ? 4 : n }, (_, i) => B.initTrack(i)), scenes: [], sections: [], progs: [], fx: [
-    { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0 }, { type: 'PING-PONG', p: [50, 40, 50, 70], ret: 70, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
-  perform: { smooth: 'STEP' }, tables: [] });
+    { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0, feed: 0 }, { type: 'PING-PONG', p: [50, 40, 50, 70], ret: 70, sync: 1, div: 3, feed: 30 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0, feed: 0 }],
+  fxOrder: [1, 2, 0], fxPin: 0, machine: { dsp: 'C' }, perform: { smooth: 'STEP' }, tables: [] });
 B.defaultMembers = song => {
   const T = song.tracks || [], used = [];
   const find = re => { const i = T.findIndex((t, k) => re.test(t.name || '') && !used.includes(k)); if (i >= 0) used.push(i); return i >= 0 ? i : 'new'; };
@@ -2591,7 +2610,7 @@ B.moreLike = (song0, o) => {
   const tScale = B.scaleOfGenre(tg.name) || 'MINOR', sScale = song.scale || 'MINOR', minorish = s => /MINOR|DORIAN|PHRYGIAN|HARMONIC|BLUES|PELOG/.test(s);
   if (!o.journey && (a >= 0.5 || (h01(seed, 22) < a && minorish(tScale) === minorish(sScale)))) B.modeShift(song, tScale);
   info.scale = song.scale;
-  if (h01(seed, 23) < a) song.fx = clone(T.R.fx);
+  if (h01(seed, 23) < a) { song.fx = clone(T.R.fx); if (T.R.fxOrder) song.fxOrder = clone(T.R.fxOrder); else delete song.fxOrder; B.chainFx(song); }
   song.mix = Object.assign({}, song.mix || {}, a >= 0.5 ? clone(T.R.mix || {}) : {});
   song.band = Object.assign({}, song.band || {}, { moreLike: info });
   if (!song.band.genre) song.band.genre = src.name;

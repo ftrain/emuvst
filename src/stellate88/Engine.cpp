@@ -49,7 +49,7 @@ void Engine::prepare(double rate, int block) {
     vblocks.clear(); // four voices' control blocks for a whole block, and the reference's one
     for (int k = 0; k < 4 * (maxBlock / CTL + 2) + 1; ++k) vblocks.push_back(std::make_unique<VoiceBlock>());
     sendBuf.assign(size_t(numFx * 2 * maxBlock), 0.f);
-    fxOut.assign(size_t(2 * maxBlock), 0.f);
+    fxOut.assign(size_t(numFx * 2 * maxBlock), 0.f);
     recMono.assign(size_t(maxBlock), 0.f);
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);

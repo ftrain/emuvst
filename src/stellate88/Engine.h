@@ -125,6 +125,10 @@ struct Status {
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
+    // ---- the DSP-88 (section 3.1, 22.8): its load (cycles a sample of dspCapacity), the inserts it could not load, and
+    // the chain's feeds as heard now (moved by routes and lanes), 0..100
+    int dspLoad = 0, dspBypassed = 0;
+    float feedNow[numFx] = {};
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
@@ -232,7 +236,7 @@ private:
     void smoothBlock(int n);
     void runMotions(int n);
     int blockLen = 1;
-    float masterPrev = -1, retPrev[numFx] = { -1, -1, -1 };
+    float masterPrev = -1, retPrev[numFx] = { -1, -1, -1 }, feedPrev[numFx] = { -1, -1, -1 };
     // Process.cpp
     void mix(float* mainL, float* mainR, float* const* trackOuts, int n);
     double clock16() const { return playing ? pos16 : free16; }
@@ -316,7 +320,7 @@ private:
     // buffers
     std::vector<float> trackBuf;  // numTracks * 2 * maxBlock
     std::vector<float> sendBuf;   // numFx * 2 * maxBlock
-    std::vector<float> fxOut;     // 2 * maxBlock
+    std::vector<float> fxOut;     // numFx * 2 * maxBlock: each slot's output (it returns to the mix and feeds the next)
     std::vector<float> recMono;   // maxBlock
     FxSlotProc fx[numFx];
     TrackTrim trim;  // ---- MXA-88 (Mix.h, Master.h)

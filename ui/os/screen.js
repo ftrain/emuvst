@@ -207,9 +207,18 @@ V.presetOps = (cx, rec) => {
   } else if (want === 'pad') { const pad = cx.pad != null ? cx.pad : U.pad; ops.push(O.set(P.concat('kit', pad), Object.assign(L.patchFrom(rec), { note: 36 + pad }))); }
   else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
   else if (want === 'insert') ops.push(...V.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, V.clone(rec.insert)); return l; }));
-  else if (want === 'fx') ops.push(O.set(['fx', cx.slot || 0], Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 }, V.clone(rec.slot))));
+  else if (want === 'fx') { const k = cx.slot || 0; ops.push(...V.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: (s.fx[k] || {}).feed || 0 }, V.clone(rec.slot)))); }
   else if (want === 'mangles') ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || [])));
   else if (want === 'grooves') { const p = tr.cur; ops.push(...E.replacePattern(s, t, p, V.clone(rec.pattern))); }
+  return ops;
+};
+
+// A send slot set (its type, a preset, INIT): the slot, and the chain's order with the reverbs last unless it was set by
+// hand (song.fxPin; docs/STELLATE88.md 3.1). The slot keeps its FEED.
+V.fxSlotOps = (s, k, slot) => {
+  const fx = s.fx.map((f, i) => i === k ? slot : f), ops = [];
+  if (JSON.stringify(slot) !== JSON.stringify(s.fx[k])) ops.push(O.set(['fx', k], slot));
+  if (!s.fxPin) { const want = M.fxReverbLast(fx), now = M.fxOrderOf(s); if (want.join() !== now.join()) ops.push(O.set(['fxOrder'], want)); }
   return ops;
 };
 

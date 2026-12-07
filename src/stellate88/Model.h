@@ -34,9 +34,12 @@ enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 // MODE_LEGATO is version 1's; it loads as MONO with patch.glideMode LEGATO
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_LEGATO, MODE_DRUMS };
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
-              FX_TAPE, FX_SHIMMER, FX_COUNT };
+              FX_TAPE, FX_SHIMMER, FX_REVERSE, FX_COUNT };
+// the reverbs (a chain puts them last, section 3.1): HALL PLATE ROOM GATED SHIMMER REVERSE
+inline bool isReverbFx(int t) { return t == FX_HALL || t == FX_PLATE || t == FX_ROOM || t == FX_GATED || t == FX_SHIMMER || t == FX_REVERSE; }
 // the per-track insert (section 3 of docs/STELLATE88.md)
-enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRUSHER, INS_AUTOPAN, INS_COMPRESSOR, INS_TRANSIENT, INS_COUNT };
+enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRUSHER, INS_AUTOPAN, INS_COMPRESSOR, INS_TRANSIENT,
+                  INS_FUZZ, INS_DOUBLER, INS_COUNT };
 extern const char* const INSERT_NAMES[INS_COUNT];
 // synced times: ECHO_SYNC for the delays (beats), RATE_SYNC for modulation, inserts and the stutter (beats)
 constexpr int numEchoSync = 9, numRateSync = 8;
@@ -300,6 +303,7 @@ struct Track {
     int word = 0;
     float level = 80, pan = 0;
     float sends[3] = { 0, 0, 0 };
+    float width = 100; // the strip's stereo width (section 3.1): 0 mono, 100 as it is, 200 the side doubled (the mono sum untouched)
     int mute = 0, solo = 0;
     // a DRUMS track's pads muted and soloed live (bit n: pad n); solo means only those pads play. Not on other tracks
     int padMute = 0, padSolo = 0;
@@ -345,7 +349,27 @@ inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr
 void resolveDests(Track& tr);
 
 // sync/div: for the delays, div indexes ECHO_SYNC; for the modulated effects, RATE_SYNC
-struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; };
+// feed (section 3.1): how much of the slot's output goes on into the next slot of the chain (Song::fxOrder), 0..100
+struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 0; int sync = 0, div = 0; float feed = 0; };
+// The chain's order with the reverbs last (stable: the others in their order, then the reverbs in theirs)
+void reverbLastOrder(const FxSlot* fx, int* order);
+struct Song;
+// The chain's reach, for SMART MIX (section 17) and anything else that reckons the sends without rendering: reach[k][j],
+// the power a send into slot k brings to slot j's input through the feeds in the song's order (reach[k][k] = 1 when
+// slot k is on; each slot taken at unity gain, as SMART MIX takes it; an OFF slot passes nothing on and is passed over)
+void fxReach(const Song& s, double reach[numFx][numFx]);
+// A track's sends' power at the returns: the sum over its sends k of (send/100)^2 x the sum over the slots j it reaches
+// of reach[k][j] x (return_j/100 x 1.4)^2; only the reverbs' returns (isReverbFx) when onlyReverbs. With no feeds it is
+// the sum over k of (send_k/100)^2 x (return_k/100 x 1.4)^2, as SMART MIX always reckoned it.
+double fxReturnPower(const Song& s, const float* sends, bool onlyReverbs);
+
+// ---- the DSP-88's budget (section 22.8): each send effect and each insert takes cycles of the DSP-88's capacity, a
+// sample. The sends come first (their processors are always loaded); the inserts then load in track order, and an
+// insert that does not fit is bypassed (counted in the status). dspFits: [numTracks][maxInserts], true where it runs.
+extern const int FX_COST[FX_COUNT], INS_COST[INS_COUNT];
+constexpr int dspCapacity = 1536; // three DSP56001-class processors, 512 cycles each a sample
+struct Song;
+int dspLoad(const Song& s, bool (*fits)[maxInserts] = nullptr, int* bypassed = nullptr);
 
 // ---- MXA-88: song.mix, the track trim and the master section (Mix.h, Master.h); an old song's "arbiter" is ignored
 struct MixSettings {
@@ -363,7 +387,10 @@ struct MixSettings {
 
 // the machine's settings (song.machine): the converter, PERIOD (the ISD-88's own, Converter.h) or CLEAN (a hi-fi card)
 enum { DAC_PERIOD = 0, DAC_CLEAN = 1 };
-struct MachineSettings { int dac = DAC_PERIOD; };
+// dsp: the DSP-88's revision. B (a song without one: as it always sounded) or C (new songs: the lusher SHIMMER and
+// ENSEMBLE, section 3.1)
+enum { DSP_REV_B = 0, DSP_REV_C = 1 };
+struct MachineSettings { int dac = DAC_PERIOD; int dsp = DSP_REV_B; };
 
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
 struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
@@ -378,6 +405,8 @@ struct Song {
     int nTracks = 8;
     int loop[2] = { 0, 1 }; // the song's bars: 0 to the sections' end
     std::array<FxSlot, numFx> fx;
+    int fxOrder[numFx] = { 0, 1, 2 }; // the chain (section 3.1): the slots in order, each feeding the next by its feed
+    int fxPin = 0;                    // the order was set by hand (the screen and the composer keep the reverbs last otherwise)
     float master = 85;
     std::vector<Scene> scenes;
     std::vector<Section> sections;

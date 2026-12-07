@@ -200,6 +200,15 @@ P('PLUCK', 'CRUNCH GUITAR', { filter: 'LP12', cut: 104, drive: 55, ops: [smp('CL
 P('PLUCK', 'DIST GUITAR', { filter: 'LP12', cut: 100, drive: 40, ops: [smp('DIST GUITAR', { env: env(0, 5000, 60, 250) })] });
 P('PLUCK', 'FUZZ GUITAR', { filter: 'LP12', cut: 96, drive: 80, grit: 30, ops: [smp('DIST GUITAR', { env: env(0, 5000, 70, 250) }), osc('PULSE', { pw: 50, ratio: R(0.5), level: 20, env: env(0, 2000, 50, 200) })] });
 P('PLUCK', 'WAH GUITAR', { filter: 'BAND', cut: 80, res: 55, ops: [smp('CLEAN GUITAR', { env: env(0, 1500, 20, 150) })], lfo: [lfo(1, 0, { sync: SYNC['1/8'] })], mod: [route('LFO1', 'CUT', 40)] });
+// the big sounds (docs/STELLATE88.md 3.1): voices made to go through the DSP-88's FUZZ and DOUBLER into an echo feeding a
+// long reverb (ui/presets/chains.json says how; build/s88big renders and measures them)
+// GAZE GUITAR: a clean guitar and a picked string, long, with the slow wander of a tremolo arm (a smooth random LFO,
+// not a vibrato), for MUFF WALL then ADT
+P('PLUCK', 'GAZE GUITAR', { filter: 'LP12', cut: 104, width: 70, ops: [smp('CLEAN GUITAR', { env: env(0, 6000, 70, 1400) }), pluck('PICK', { pos: 30, damp: 25, level: 40, env: env(0, 5000, 60, 1200) })],
+  lfo: [lfo(7, HZ(0.6))], mod: [route('LFO1', 'PITCH', CENTS(12))] });
+// SWELL GUITAR: the volume pedal's swell (a slow attack) on a steel-strung guitar (it rings evenly up the neck), a late vibrato, a long release into the echo and the hall
+P('PLUCK', 'SWELL GUITAR', { filter: 'LP12', cut: 100, width: 60, ops: [smp('STEEL GUITAR', { env: env(650, 6000, 85, 2200) }), pluck('SOFT', { pos: 50, damp: 30, level: 30, env: env(800, 5000, 80, 2000) })],
+  lfo: [lfo(0, HZ(4.8), { delay: 900 })], mod: [route('LFO1', 'PITCH', CENTS(8))] });
 P('PLUCK', 'SHOEGAZE WALL', { filter: 'LP12', cut: 92, drive: 70, width: 100, ops: [smp('DIST GUITAR', { unison: 2, detune: 18, env: env(80, 5000, 80, 1500) }), osc('SAW', { unison: 3, detune: 25, level: 30, env: env(400, 3000, 80, 1500) })] });
 P('PLUCK', 'MUTED GUITAR', { filter: 'OFF', ops: [smp('MUTED GUITAR', { env: env(0, 800, 0, 100) })] });
 P('PLUCK', 'TWELVE STRING', { filter: 'OFF', ops: [smp('STEEL GUITAR', { env: env(0, 4000, 0, 400) })] });
@@ -313,6 +322,13 @@ P('TEXTURE', 'THREE AND ONE', { algo: 'THREE AND ONE', ops: [fm(5, { level: 20 }
 // ======================================================================= the extras the songs use
 P('KEYS', 'EP 86', { algo: 'TWO PAIRS', filter: 'LP12', cut: 105, res: 8, width: 50, ops: [fm(8, { level: 30, env: env(0, 500, 0, 300), vel: 90 }), fm(1, { pan: -25, env: env(1, 1800, 30, 500) }),
   fm(1, { level: 45, env: env(0, 900, 0, 400), vel: 80 }), fm(1, { fine: 6, pan: 25, env: env(1, 1800, 30, 500) })], lfo: [lfo(0, 55), lfo(7, 20)], mod: [route('LFO1', 'PAN', 25)] });
+// SOARING LEAD: a sync sweep and detuned saws, gliding, a late vibrato: for DRIVE and ADT, an echo into a hall
+P('LEAD', 'SOARING LEAD', { filter: 'LP24', cut: 102, res: 18, drive: 30, glide: 70, glideMode: 1, width: 60,
+  ops: [tab('SYNC SWEEP', { pos: 30, unison: 2, detune: 10, morph: morph(0, [[5, 900]], 0), env: env(5, 2000, 90, 600) }), osc('SAW', { unison: 3, detune: 16, level: 60, env: env(5, 2000, 90, 600) }),
+    osc('SAW', { ratio: R(2), level: 25, env: env(5, 2000, 85, 600) })], lfo: [lfo(0, HZ(5.4), { delay: 450 })], mod: [route('LFO1', 'PITCH', CENTS(14))] });
+// HUGE PAD: the analog cube, five voices wide, drifting through it, and a sub an octave down: for ENSEMBLE into SHIMMER
+P('PAD', 'HUGE PAD', { filter: 'LP24', cut: 98, res: 12, width: 100, ops: [tab('ANALOG CUBE', { pos: 40, posY: 64, posZ: 30, unison: 5, detune: 22, env: env(1200, 3000, 90, 3500), morph: morph(0, [[13, 6000], [26, 8000]], 2) }),
+  osc('SAW', { ratio: R(0.5), level: 35, unison: 2, detune: 10, env: env(1500, 3000, 85, 3500) })] });
 P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('SAW', { unison: 7, detune: 35, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(2), unison: 5, detune: 30, level: 45, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(0.5), level: 40, env: env(10, 2000, 90, 600) })],
   lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 15)] });
 
@@ -400,6 +416,9 @@ K('ELECTRO', 'ANALOG', [['ELECTRO KICK', [drum('808 KICK', { pos: 30, snap: 50, 
   ['ZAP TOM', [osc('SINE', { env: env(0, 300, 0, 100) })], { menv: env(0, 200, 0, 100), mod: [route('ENV', 'PITCH', 60)] }], ['ELECTRO RIM', [drum('RIM', { pos: 90 })]], ['ELECTRO BELL', [drum('COWBELL', { pos: 80 })]]]);
 K('ACOUSTIC', 'SAMPLED', [['KICK', [sp('KICK', { rrMode: 1 })]], ['SNARE', [sp('SNARE', { rrMode: 1 })]], ['CLAP', [sp('CLAP', { rrMode: 3 })]], ['HAT', [sp('HAT CLOSED', { rrMode: 1 })]], ['OPEN HAT', [sp('HAT OPEN')]],
   ['TOM', [sp('TOM')]], ['RIM', [sp('CLAVES')]], ['CYMBAL', [sp('CYMBAL')]]]);
+// BIG ROOM KIT: the acoustic kit's pads let ring (a kick and toms that boom, a snare with its body), for GATED and ROOM
+K('BIG ROOM KIT', 'SAMPLED', [['BIG KICK', [sp('KICK', { rrMode: 1 })], { filter: 'LP12', cut: 100 }], ['BIG SNARE', [sp('ROOM SNARE', { rrMode: 1 })]], ['CLAP', [sp('CLAP', { rrMode: 3 })]],
+  ['HAT', [sp('HAT CLOSED', { rrMode: 1 })]], ['OPEN HAT', [sp('HAT OPEN')]], ['BIG TOM', [sp('TOM')], { filter: 'LP12', cut: 104 }], ['RIM', [sp('CLAVES')]], ['CRASH', [sp('CYMBAL')]]]);
 K('WORLD PERC', 'SAMPLED', [['DARBUKA', [sp('DARBUKA')]], ['DARBUKA TEK', [sp('DARBUKA TEK')]], ['FRAME DRUM', [sp('FRAME DRUM')]], ['FINGER CYMBALS', [sp('FINGER CYMBALS')]], ['BELL TREE', [sp('BELL TREE')]],
   ['LOG DRUM', [sp('LOG DRUM')]], ['WOODBLOCK', [sp('WOODBLOCK')]], ['GONG', [sp('GONG', { level: 70 })]]]);
 
@@ -412,6 +431,11 @@ const FX = [
   ['PING-PONG 1/8', { type: 'PING-PONG', p: [50, 40, 50, 80], ret: 70, sync: 1, div: 2 }], ['PING-PONG 1/4 T', { type: 'PING-PONG', p: [50, 45, 55, 90], ret: 70, sync: 1, div: 4 }],
   ['DUB TAPE ECHO', { type: 'TAPE ECHO', p: [50, 70, 40, 40], ret: 75, sync: 1, div: 3 }], ['WOBBLY TAPE', { type: 'TAPE ECHO', p: [50, 45, 35, 80], ret: 70, sync: 1, div: 5 }],
   ['SHIMMER', { type: 'SHIMMER', p: [80, 50, 40, 90], ret: 70, sync: 0 }], ['ENSEMBLE', { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0 }],
+  // the big sounds' spaces (3.1): a long hall, a sky of shimmer, the 80s reverse, a big drum room
+  ['LONG HALL', { type: 'HALL', p: [100, 40, 40, 100], ret: 80, sync: 0 }], ['SHIMMER SKY', { type: 'SHIMMER', p: [95, 70, 35, 100], ret: 75, sync: 0 }],
+  ['REVERSE', { type: 'REVERSE', p: [50, 70, 40, 80], ret: 70, sync: 0 }], ['REVERSE LONG', { type: 'REVERSE', p: [90, 80, 50, 100], ret: 70, sync: 0 }],
+  ['BIG DRUM ROOM', { type: 'ROOM', p: [80, 40, 85, 90], ret: 75, sync: 0 }], ['LUSH ENSEMBLE', { type: 'ENSEMBLE', p: [25, 45, 100, 70], ret: 70, sync: 0 }],
+  ['ECHO INTO SPACE', { type: 'ECHO', p: [50, 55, 45, 30], ret: 55, sync: 1, div: 3, feed: 45 }],
   ['JET FLANGER', { type: 'FLANGER', p: [20, 70, 60, 40], ret: 60, sync: 0 }], ['SLOW PHASER', { type: 'PHASER', p: [15, 60, 40, 60], ret: 60, sync: 0 }],
   ['BIT CRUSHER', { type: 'CRUSHER', p: [30, 40, 30, 50], ret: 60, sync: 0 }], ['WARM DRIVE', { type: 'DRIVE', p: [40, 50, 30, 70], ret: 60, sync: 0 }],
 ].map(([name, fx]) => ({ name, fx }));
@@ -454,6 +478,14 @@ const INSERTS = [
   ['SUSTAIN', { type: 'TRANSIENT', p: [50, 80, 50, 50], steps: 0xFFFF, mix: 100 }],
   ['TIGHT', { type: 'TRANSIENT', p: [65, 20, 50, 50], steps: 0xFFFF, mix: 100 }],
   ['SOFT ATTACK', { type: 'TRANSIENT', p: [25, 55, 50, 50], steps: 0xFFFF, mix: 100 }],
+  // FUZZ [sustain, tone, mids, level] (a Big Muff's); DOUBLER [time, depth, spread, tone] (ADT)
+  ['MUFF WALL', { type: 'FUZZ', p: [85, 45, 35, 60], steps: 0xFFFF, mix: 100 }],
+  ['FUZZ SCOOP', { type: 'FUZZ', p: [65, 50, 0, 60], steps: 0xFFFF, mix: 100 }],
+  ['FUZZ BLEND', { type: 'FUZZ', p: [75, 60, 50, 60], steps: 0xFFFF, mix: 50 }],
+  ['LEAD DRIVE', { type: 'DRIVE', p: [45, 55, 25, 35], steps: 0xFFFF, mix: 100 }],
+  ['ADT DOUBLE', { type: 'DOUBLER', p: [35, 45, 85, 60], steps: 0xFFFF, mix: 100 }],
+  ['WIDE LEAD', { type: 'DOUBLER', p: [25, 30, 70, 70], steps: 0xFFFF, mix: 80 }],
+  ['SLAP DOUBLE', { type: 'DOUBLER', p: [100, 20, 100, 50], steps: 0xFFFF, mix: 100 }],
 ].map(([name, insert]) => ({ name, insert }));
 // mangle p as ui/model.js M.MANGLES defines them: a param with a list stores the index into it
 const mg = (type, p) => ({ type, on: 1, p });
