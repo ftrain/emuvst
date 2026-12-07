@@ -82,7 +82,7 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
     gen: (c, r) => ({ value: rnd(r, D.tableSets(M.song).length) }), get: c => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (vo(c) || {}).table)),
     run: (c, a) => { const s = D.tableSets(M.song)[a.value | 0]; return s && vo(c).table !== s.name ? [O.set(opPath(c).concat('table'), s.name)] : []; } },
   { id: 'voice.vowel', label: 'VOWEL', short: 'VOWEL', noIcon: 'a number', when: hasV, needs: needsV, tip: 'Moves every vowel along the line from EE to OO', value: opV('vowel', { fmt: K.signed }), gen: (c, r) => ({ value: rnd(r, 201) - 100 }) },
-  { id: 'voice.cons', label: 'CONSONANTS', short: 'CONSONANT', noIcon: 'a number', when: hasV, needs: needsV, tip: 'How loud the consonants are', value: opV('cons'), gen: (c, r) => ({ value: rnd(r, 101) }) },
+  { id: 'voice.cons', label: 'CONSONANTS', short: 'CONSON', noIcon: 'a number', when: hasV, needs: needsV, tip: 'How loud the consonants are', value: opV('cons'), gen: (c, r) => ({ value: rnd(r, 101) }) },
   { id: 'voice.breath', label: 'BREATH', short: 'BREATH', noIcon: 'a number', when: hasV, needs: needsV, tip: 'How much breath is in the voice', value: opV('breath', { def: 10 }), gen: (c, r) => ({ value: rnd(r, 101) }) },
   { id: 'voice.rate', label: 'SPEED', short: 'SPEED', noIcon: 'a number', when: hasV, needs: needsV, tip: 'How fast the words go by', value: sp('rate', { min: 25, max: 300, fmt: K.pct }), gen: (c, r) => ({ value: 25 + rnd(r, 276) }) },
   { id: 'voice.vib', label: 'VIB DEPTH', short: 'V DEPTH', noIcon: 'a number', when: hasV, needs: needsV, tip: 'How wide the vibrato swings', value: sp('vib'), gen: (c, r) => ({ value: rnd(r, 101) }) },
@@ -175,7 +175,7 @@ V.voicePanel = (op, k, x, y, w, h) => {
   F('vc.blend', 'voice.blend', at(0, 3).x, at(0, 3).y, at(0, 3).w, 58); F('vc.stage', 'voice.stage', at(1, 3).x, at(1, 3).y, at(1, 3).w, 58);
   F('vc.inhale', 'voice.inhale', at(0, 4).x, at(0, 4).y, at(0, 4).w, 58); F('vc.shape', 'voice.shape', at(1, 4).x, at(1, 4).y, at(1, 4).w, 58);
   F('vc.diction', 'voice.diction', at(0, 5).x, at(0, 5).y, at(0, 5).w, 58); F('vc.legato', 'voice.legato', at(1, 5).x, at(1, 5).y, at(1, 5).w, 58);
-  F('vc.cons', 'voice.cons', at(0, 6).x, at(0, 6).y, at(0, 6).w, 68); F('vc.breath', 'voice.breath', at(1, 6).x, at(1, 6).y, at(1, 6).w, 58); }
+  F('vc.cons', 'voice.cons', at(0, 6).x, at(0, 6).y, at(0, 6).w, 58); F('vc.breath', 'voice.breath', at(1, 6).x, at(1, 6).y, at(1, 6).w, 58); }
   // ---- THE SINGER: the throat, the glottis, the pitch (three columns)
   const srr = K.panel(x2, sy, w2, sh, 'THE SINGER', { col: 'g3', icon: 'pVoice' });
   const rows = Math.max(1, Math.floor((srr.h - 2) / 22));

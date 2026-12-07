@@ -253,6 +253,11 @@ add_executable(s88sync tests/s88sync.cpp)
 target_link_libraries(s88sync PRIVATE s88_engine)
 add_test(NAME s88sync COMMAND s88sync WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# alternate tunings (roadmap 2b.4): just, 19 equal, a map's reference, a track's own, drums untouched
+add_executable(s88tunings tests/s88tunings.cpp)
+target_link_libraries(s88tunings PRIVATE s88_engine)
+add_test(NAME s88tunings COMMAND s88tunings WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # Golden renders: every preset and demo song, hashed (S88_UPDATE_GOLDEN=1 build/s88golden rewrites tests/golden)
 add_executable(s88golden tests/s88golden.cpp)
 target_link_libraries(s88golden PRIVATE s88_engine)

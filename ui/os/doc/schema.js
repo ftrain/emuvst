@@ -106,10 +106,13 @@ function build(M) {
   S.subsOverlap = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len && a.lo <= b.hi && b.lo <= a.hi;
   // (lyric: a chant's, a word a note across the whole form, runs to 430 characters (ORGANUM, seed 8735); at 400 the
   // kernel refused the band's build and BUILD did nothing: the flake 'built: undefined')
+  // an alternate tuning (2b.4): a Scala scale laid on the keys (Model.h's tuningTable); null or missing: equal temperament
+  S.tuning = obj({ name: str(24, 'EQUAL'), scale: arr(num(0, 100000, 1200), 0, 256), map: arr(int(-1, 255, -1), 0, 256), size: int(0, 256, 0), octave: int(0, 256, 0),
+    root: int(0, 127, 60), keyed: bit(0), ref: int(-1, 127, -1), hz: num(0, 20000, 0) });
   S.track = obj({
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), width: num(0, 200, 100), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), padMute: int(0, 255, 0), padSolo: int(0, 255, 0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
-    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50), dac: oneOf(['SONG', 'PERIOD', 'CLEAN', '8-BIT'], 'SONG'),
+    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50), dac: oneOf(['SONG', 'PERIOD', 'CLEAN', '8-BIT'], 'SONG'), tuning: nul(S.tuning),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
@@ -138,7 +141,7 @@ function build(M) {
   const table = obj({ name: str(24, 'USER 1'), frames: arr(str(400, ''), 1, 64), dims: arr(int(1, 4, 1), 3, 3) });
   S.song = obj({
     v: int(1, 3, 3), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
-    scale: oneOf(M.SCALE_NAMES, 'MINOR'), master: num(0, 100, 85), tracks: arr(S.track, 1, M.MAX_TRACKS || 16), tempo: arr(obj({ bar: int(0, 9999, 0), bpm: num(20, 300, 120) }), 0, 256),
+    scale: oneOf(M.SCALE_NAMES, 'MINOR'), tuning: nul(S.tuning), master: num(0, 100, 85), tracks: arr(S.track, 1, M.MAX_TRACKS || 16), tempo: arr(obj({ bar: int(0, 9999, 0), bpm: num(20, 300, 120) }), 0, 256),
     scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
     fxOrder: arr(int(0, 2, 0), 3, 3), fxPin: bit(0), // the DSP-88's chain (3.1): the slots in order (a permutation), set by hand
     prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),

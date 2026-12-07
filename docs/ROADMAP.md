@@ -55,6 +55,9 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    pelog), and MTS-ESP so the DAW's tuning reaches it (its client library's licence checked against GPLv3).
    Everything that thinks in notes learns it: the voices, the chord track, the HARMONIZER and RESONATOR, the keys on
    screen.
+   *Mostly done (2026-12-07): the song's and a track's tuning, the ten built-ins, Scala .scl and .kbm import, the
+   voices, the chord track, the HARMONIZER, RESONATOR and RING MOD; spec 40. Left: MTS-ESP (fetching its client
+   library needs Paul's OK) and the keys on screen.*
 5. **Deep instruments: cube cards and multi-samples.** The engine already plays them (key zones, velocity layers, round robin, the sustain
    pedal), and the library has 78 zoned instruments, but they are shallow: one velocity layer each, 3 to 6 zones,
    about a second a zone (GRAND PIANO: 5 zones, 5 s in all). So:

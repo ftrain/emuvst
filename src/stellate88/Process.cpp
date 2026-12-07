@@ -178,6 +178,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     songCtx.keyPc = ((S.key % 12) + 12) % 12;
     songCtx.scale = pack::scaleMask(S.scale);
     songCtx.dspRev = S.machine.dsp;
+    songCtx.tune = S.retuned ? S.tune.data() : nullptr;
     {
         long sceneBar = 0;
         const double p16 = std::max(0.0, clk.pos16);
@@ -217,7 +218,8 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             }
         }
         if (tr.phase) for (int i = 0; i < n; ++i) { aL[t][i] = -aL[t][i]; aR[t][i] = -aR[t][i]; } // (the polarity, at the input)
-        FxCtx tctx = songCtx; // (the track's: its newest note)
+        FxCtx tctx = songCtx; // (the track's: its newest note, its tuning)
+        tctx.tune = tr.retuned ? tr.tune.data() : tr.mode == 3 ? nullptr : songCtx.tune;
         if (tr.nInserts > 0) {
             uint64_t best = 0;
             for (int i = 0; i < numVoices; ++i) { const Voice& v = voices[size_t(t * numVoices + i)]; if (v.age > best) { best = v.age; tctx.note = v.note; } }

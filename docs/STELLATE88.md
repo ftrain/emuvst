@@ -4470,3 +4470,47 @@ does.
   both sides); a new record is flat to 12 kHz and a worn one 15 dB down there; the surface on silence (ticks a second
   and level, new and worn); WARP's wander (about 35 cents at 100); STOP slows over two beats, is silent stopped,
   spins up in 0.4 s and returns the track at its level; SMART MIX's estimate.
+
+## 40. Alternate tunings (2026-12-07, branch s88-tuning)
+
+Roadmap 2b.4. A song has a tuning, and a track may have its own over it; a DRUMS track is never retuned (its pads
+keep their pitches).
+
+**The form.** `song.tuning` and `track.tuning` (null or missing: equal temperament) are a Scala scale laid on the
+keys by a keyboard map: `{ name, scale, map, size, octave, root, keyed, ref, hz }`. `scale` holds the cents of
+degrees 1 to N, the last the period (usually 1200). `map` gives each key in a cycle of `size` keys its degree (-1:
+unmapped, which sounds as the nearest mapped key below it); missing, each key is the next degree. A cycle moves
+`octave` degrees (0: N). Degree 0 is on `root`, or with `keyed` on middle C plus the song's key, so a twelve-note
+tuning follows the key. `ref` and `hz` pin a key to a frequency; without them (`ref` -1) the root keeps its
+equal-tempered pitch. `Model.cpp`'s `tuningTable` turns it into each key's pitch as a fractional note
+(`Track::tune`, 128 of them; `Song::tune` for the sends).
+
+**What hears it.** A note's pitch is the table's (`Track::tuned`, at note-on, retrigger and a mono line's return),
+so glides run between tuned pitches, a SAMPLE operator's key tracking follows, and the filter's key tracking too.
+The chord track and the band's parts play keys, which are tuned. The music driver's absolute ARP notes are tuned
+(its relative steps stay semitones). The RESONATOR rings at the tuned pitches of its chord, RING MOD's NOTE and
+KEY carriers are tuned, and the HARMONIZER's HARMONY voice lands on the tuned key a harmony away
+(`FxCtx::tune`).
+
+**Built in** (`D.TUNINGS`): EQUAL; JUST (five-limit, on the key); PYTHAGOREAN; MEANTONE (quarter-comma); 19 EQUAL
+and 24 EQUAL (a step a key from middle C); RAST (the third and seventh three quarters of a tone) and BAYATI (the
+second); SLENDRO (five near-equal steps, each key the nearest) and PELOG (seven, on the white keys).
+
+**Scala files.** SCL beside a picker imports a `.scl` (degrees in cents, with a point, or as ratios; `!` comments;
+named from its description) or a `.kbm` laid over the tuning there (map size, first and last key, middle key,
+reference key and frequency, the formal octave, the map, `x` unmapped). An imported tuning is listed after the
+built-ins.
+
+**The screen.** CHORDS: TUNING (the song's) and SCL beside CHORD. SOUND: the VOICE panel's title bar, TUNING (the
+track's: SONG first, which names the song's) and SCL; not on a DRUMS track. LO-RES: SETUP's TUNING and SCALA FILE;
+SOUND VOICE's TUNING. Commands `song.tuning`, `track.tuning`, `tuning.import`, `tuning.set` (the import's).
+
+**Not yet.** MTS-ESP (the DAW's tuning): its client library is to be fetched and its licence checked. The keys on
+screen still draw twelve equal keys.
+
+**Tests.** `s88tunings`: a held sine's frequency counted: no tuning is equal (A 440); JUST's third is 5/4 and its
+fifth 3/2 within half a cent, the root at its equal pitch, and it moves with the key; 19 EQUAL's key is 1200/19
+cents and 19 keys an octave; a map's reference puts A at 432 Hz; a track's own tuning wins over the song's; a
+DRUMS pad does not move. UI (`kernel.js`): the Scala reader (cents, ratios, a description's name, a broken file
+refused, a keyboard map with `x`, a map refused without a scale); TUNING on CHORDS and on SOUND, valid in the schema,
+one undo each; a DRUMS track has none.

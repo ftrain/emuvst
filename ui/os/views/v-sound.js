@@ -130,6 +130,10 @@ C.defs('sound', [
     tip: c => 'This track\'s converter. SONG is the song\'s, now ' + (((c.s || {}).machine || {}).dac || 'PERIOD'),
     value: { path: c => ['tracks', c.t, 'dac'], show: v => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf(v || 'SONG')), unshow: i => ['SONG'].concat(D.DAC_MODES)[i] || 'SONG', choices: () => ['SONG'].concat(D.DAC_MODES) },
     gen: (c, r) => ({ value: ['SONG'].concat(D.DAC_MODES)[rnd(r, 4)] }) },
+  { id: 'track.tuning', label: 'THE TRACK\'S TUNING', short: 'TUNING', noIcon: 'a choice', when: c => !!c.tr && !c.drum, tip: c => 'This track\'s tuning. SONG is the song\'s, now ' + ((c.s.tuning || {}).name || 'EQUAL'),
+    get: c => c.tr.tuning ? V.tuningAt(c.tr.tuning) : 0, gen: (c, r) => ({ value: rnd(r, D.TUNINGS.length) }), // (0 SONG, then the built-ins after EQUAL, then an imported one)
+    run: (c, a) => { if (a.value >= D.TUNINGS.length) return []; const t = a.value === 0 ? null : JSON.parse(JSON.stringify(D.TUNINGS[a.value].t));
+      K.say(c.tr.name + (t ? ' is in ' + t.name : ' follows the song\'s tuning')); return [O.set(['tracks', c.t, 'tuning'], t)]; } },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
@@ -481,7 +485,12 @@ V.envBox = envBox;
 
 // ======================================================================= the voice
 function voice(tr, pt, x, y, w, h, drum) {
-  const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound' });
+  const r = K.panel(x, y, w, h, 'VOICE · GLIDE · FILTER · DAC', { col: 'g3', icon: 'pSound', right: 190 });
+  if (!drum) { // the track's tuning (2b.4), in the panel's title bar: SONG, a built-in, or a Scala file
+    const tt = tr.tuning, song = (M.song.tuning || {}).name || 'EQUAL';
+    K.pick('v.tuning', x + w - 190, y + 2, 150, 15, Object.assign(C.bind('track.tuning', {}, { label: 'TUNING', lw: 48 }), { opts: V.tuningOpts(tt, { label: 'SONG: ' + song, tip: 'The song\'s tuning (on CHORDS)' }), menuW: 160, short: v => v === 0 ? 'SONG' : undefined }));
+    K.button('v.scl', x + w - 36, y + 2, 30, 15, { cmd: 'tuning.import', args: { where: 'track' }, label: 'SCL', icon: null, font: 'small' });
+  }
   const g = K.grid(r.x, r.y, r.w, r.h, 6, 3, 10);
   const Fd = (id, cc, key, extra) => K.field('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, Object.assign({ lw: 50 }, extra)));
   const Pk = (id, cc, key, extra) => K.pick('v.' + id, cc.x, cc.y, cc.w, 18, pBind(key, Object.assign({ lw: 50 }, extra)));

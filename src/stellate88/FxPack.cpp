@@ -12,6 +12,14 @@ inline float u01(float v) { return clampf(v, 0, 100) / 100; }
 inline int pick(float v, int n) { return std::clamp(int(std::lround(v)), 0, n - 1); }
 inline float coefMs(double ms, double sr) { return float(1 - std::exp(-1 / (std::max(0.01, ms) * 0.001 * sr))); }
 inline double midiHz(double n) { return 440 * std::pow(2.0, (n - 69) / 12); }
+// a key's pitch in the song's or the track's tuning (2b.4): between two keys, the line between their pitches
+inline double tunedNote(const FxCtx& c, double n) {
+    if (c.tune == nullptr) return n;
+    const double k = std::clamp(n, 0.0, 127.0);
+    const int a = std::min(126, int(k));
+    return c.tune[a] + (k - a) * (c.tune[a + 1] - c.tune[a]);
+}
+inline double keyHz(const FxCtx& c, double n) { return midiHz(tunedNote(c, n)); }
 inline float softSat(float x) { // a rational tanh: 1 at 3 and over
     if (x > 3) return 1;
     if (x < -3) return -1;
@@ -138,7 +146,8 @@ void Harmonizer::process(const float* p, const float* inL, const float* inR, flo
     else if (mode == 1) {
         const int note = c.note >= 0 ? c.note : lastNote >= 0 ? lastNote : 60 + c.keyPc;
         lastNote = note;
-        want[0] = pack::harmonyShift(note, interval, c.keyPc, c.scale, c.chordRoot >= 0 ? c.chord : uint16_t(0)) + cents;
+        const int sh = pack::harmonyShift(note, interval, c.keyPc, c.scale, c.chordRoot >= 0 ? c.chord : uint16_t(0));
+        want[0] = tunedNote(c, note + sh) - tunedNote(c, note) + cents; // (the harmony a key away, in the tuning: 2b.4)
     } else want[0] = interval + cents;
     if (!primed) { semis[0] = want[0]; semis[1] = want[1]; primed = true; }
     const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - std::exp(-1 / (0.012 * sr)); // a new shift glides in 12 ms
@@ -454,7 +463,7 @@ void Resonator::process(const float* p, const float* inL, const float* inR, floa
     }
     for (int k = 0; k < COMBS; ++k) {
         const bool want = k < m;
-        if (want) { hz[k] = midiHz(notes[k]); const double L = sr / hz[k]; if (on[k] <= 0) len[k] = L; }
+        if (want) { hz[k] = keyHz(c, notes[k]); const double L = sr / hz[k]; if (on[k] <= 0) len[k] = L; }
         on[k] = want ? 1.f : 0.f;
     }
     nOn = m;
@@ -706,8 +715,8 @@ void PackInsert::ringmod(const float* p, float* L, float* R, int n, const FxCtx&
     double want;
     const double semis = std::round((u01(p[1]) - 0.5) * 48);
     if (mode == 0) want = 30 * std::pow(100.0, double(u01(p[1])));
-    else if (mode == 1) want = c.note >= 0 ? midiHz(c.note + semis) : rmHz > 0 ? rmHz : midiHz(48 + c.keyPc + semis);
-    else want = midiHz(48 + c.keyPc + semis);
+    else if (mode == 1) want = c.note >= 0 ? keyHz(c, c.note + semis) : rmHz > 0 ? rmHz : keyHz(c, 48 + c.keyPc + semis);
+    else want = keyHz(c, 48 + c.keyPc + semis);
     want = std::clamp(want, 5.0, sr * 0.4);
     if (rmHz < 0) rmHz = want;
     const double gk = 1 - std::exp(-1 / (0.005 * sr));

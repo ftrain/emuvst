@@ -8,7 +8,7 @@
 // track (song.prog) until it reads sequences itself.
 (function () {
 'use strict';
-const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, H = window.S88Chords;
+const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, H = window.S88Chords, D = window.S88D, L = window.S88L;
 const clamp = K.clamp;
 const rnd = (r, n) => Math.floor(r() * n);
 V.add({ key: 'chords', name: 'CHORDS', icon: 'chord', tip: 'Edit the song\'s chord sequences', draw });
@@ -47,8 +47,30 @@ const hear = (ch, s) => { try { const t = s.tracks[U.track] && s.tracks[U.track]
 V.followers = s => { const n = s.tracks.filter(t => t.mode !== 3 && (t.follow || 'DEGREE') !== 'OFF').map(t => t.name); return n.length > 3 ? n.length + ' TRACKS FOLLOW THE NEW CHORD' : n.length ? (n.length > 1 ? n.slice(0, -1).join(', ') + ' AND ' + n[n.length - 1] : n[0]) + (n.length > 1 ? ' FOLLOW' : ' FOLLOWS') + ' THE NEW CHORD' : 'NO TRACK FOLLOWS THE CHORDS'; };
 const setChord = (c, a, fields) => { const ch = Object.assign({}, c.s.progs[a.p].chords[a.i], fields); Object.keys(ch).forEach(k => { if (ch[k] === '' || ch[k] == null) delete ch[k]; }); hear(ch, c.s); K.say(V.followers(c.s)); return sync(c.s, [O.set(CP(a.p, a.i), ch)]); };
 
+// ---- tunings (2b.4): the choices a picker shows (the built-ins, then an imported one), and which one is on
+V.tuningOpts = (t, first) => (first ? [first] : []).concat(D.TUNINGS.slice(first ? 1 : 0).map(b => ({ label: b.name, tip: b.tip })), t && D.tuningIndex(t) < 0 ? [{ label: t.name, tip: 'Imported from a Scala file' }] : []);
+V.tuningAt = t => !t ? 0 : D.tuningIndex(t) > 0 ? D.tuningIndex(t) : D.TUNINGS.length; // (an imported one: after the built-ins)
+const tuningOf = i => i > 0 && i < D.TUNINGS.length ? JSON.parse(JSON.stringify(D.TUNINGS[i].t)) : null;
+// a .scl (a new tuning) or a .kbm (laid over the one there): the song's, or the selected track's own
+V.importTuning = async where => {
+  const f = await L.api('importFile', ['scl', 'kbm']); if (!f || !f.base64) return null;
+  const text = atob(f.base64), kbm = /\.kbm$/i.test(f.name || ''), s = M.song, T = where === 'track' ? ['tracks', U.track, 'tuning'] : ['tuning'];
+  const now = where === 'track' ? (s.tracks[U.track] || {}).tuning || s.tuning : s.tuning;
+  const t = kbm ? D.parseKbm(text, now) : D.parseScl(text, f.name);
+  if (!t) { K.say(kbm && !now ? 'A keyboard map needs a scale first: import a .scl' : "Couldn't read " + (f.name || 'the file')); return null; }
+  C.exec('tuning.set', { where, t }); K.say((kbm ? 'Mapped ' : 'Tuned to ') + t.name + (where === 'track' ? ' on ' + s.tracks[U.track].name : ''));
+  return null;
+};
+
 // ======================================================================= the commands
 C.defs('global', [
+  { id: 'song.tuning', label: 'TUNING', short: 'TUNING', noIcon: 'a choice', tip: 'The song\'s tuning: equal, just, meantone, maqam, gamelan or a Scala file',
+    get: c => V.tuningAt(c.s.tuning), gen: (c, r) => ({ value: rnd(r, D.TUNINGS.length) }),
+    run: (c, a) => { if (a.value >= D.TUNINGS.length) return []; const t = tuningOf(a.value); K.say('The song is in ' + D.TUNINGS[a.value].name + (t && t.keyed ? ' on ' + M.NOTE_NAMES[c.s.key] : '')); return [O.set(['tuning'], t)]; } },
+  { id: 'tuning.set', label: 'A TUNING', noIcon: 'internal', when: (c, a) => !!a.t && (a.where !== 'track' || !!c.tr), tip: 'Set a tuning', gen: (c, r) => ({ where: r() < 0.5 ? 'track' : 'song', t: D.parseScl('X\n2\n700.0\n2/1', 'X') }),
+    run: (c, a) => [O.set(a.where === 'track' ? ['tracks', c.t, 'tuning'] : ['tuning'], a.t)] },
+  { id: 'tuning.import', label: 'IMPORT SCALA', short: 'SCL', icon: 'import', tip: 'A Scala file: a scale, or a keyboard map over the tuning there', gen: (c, r) => ({ where: r() < 0.5 ? 'track' : 'song' }),
+    run: (c, a) => { V.importTuning(a.where); } },
   { id: 'chord.select', label: 'A CHORD', icon: 'chord', when: okChord, tip: (c, a) => okChord(c, a) ? 'Edit ' + H.name(c.s.progs[a.p].chords[a.i], c.s) : '', gen: chordArgs,
     run: (c, a) => { U.chords.p = a.p; U.chords.sel = a.i; hear(c.s.progs[a.p].chords[a.i], c.s); } },
   { id: 'chord.close', label: 'CLOSE', icon: 'del', when: () => U.chords.sel >= 0, tip: 'Close the chord editor', gen: () => ({}), run: () => { U.chords.sel = -1; } },
@@ -172,7 +194,9 @@ function draw(r) {
   // the sequence: its chords as blocks, as long as their beats
   const ex = lx + lw + 10, ew = c.x + c.w - 6 - ex, total = Math.max(16, pr.chords.reduce((a, q) => a + q.beats, 0)), bw = ew / total * 4;
   let y = c.y;
-  K.label('ch.seq', ex, y + 6, 300, pr.name + ' · ' + pr.chords.length + ' CHORDS · ' + Math.round(pr.chords.reduce((a, q) => a + q.beats, 0) / 4 * 10) / 10 + ' BARS', 'g3', 'small');
+  K.pick('ch.tuning', ex + ew - 80 - 6 - 30 - 4 - 130, y, 130, 16, Object.assign(C.bind('song.tuning', {}, { label: 'TUNING', lw: 50 }), { opts: V.tuningOpts(s.tuning), menuW: 160 }));
+  K.button('ch.scl', ex + ew - 80 - 6 - 30, y, 30, 16, { cmd: 'tuning.import', args: { where: 'song' }, label: 'SCL', icon: null, font: 'small' });
+  K.label('ch.seq', ex, y + 6, Math.min(300, ew - 280), pr.name + ' · ' + pr.chords.length + ' CHORDS · ' + Math.round(pr.chords.reduce((a, q) => a + q.beats, 0) / 4 * 10) / 10 + ' BARS', 'g3', 'small');
   K.button('ch.addend', ex + ew - 80, y, 80, 16, { cmd: 'chord.add', args: { p, i: pr.chords.length - 1 }, label: 'CHORD', primary: true, font: 'small' });
   y += 20;
   const by = y, bh = 40;

@@ -44,7 +44,8 @@ function tipFaults(s, o = {}) {
   const out = faults(s);
   const body = s.replace(/ \((?:[⌘⇧⌥A-Z0-9 ,+\-\/←→↑↓]|SPACE|ESC|TAB|ENTER|DELETE|BACKSPACE)+\)$/u, ''); // (the shortcut the registry adds)
   if (body.length > TIP_MAX && !TIP_LONG.some(p => body.startsWith(p))) out.push('over ' + TIP_MAX + ' characters (' + body.length + ')');
-  if (FILLER_RE.test(body)) out.push('filler word "' + FILLER_RE.exec(body)[1] + '"');
+  const plain = body.replace(/\bJUST\b/g, '').replace(/\bjust(?= intonation\b|, meantone\b)/gi, ''); // (JUST, in capitals, is a tuning's name; just intonation, or just beside meantone, is one)
+  if (FILLER_RE.test(plain)) out.push('filler word "' + FILLER_RE.exec(plain)[1] + '"');
   if (/;/.test(body)) out.push('a semicolon');
   if (/—|–| -- /.test(body)) out.push('a dash aside');
   if ((body.match(/:/g) || []).length > 1) out.push('stacked colons');

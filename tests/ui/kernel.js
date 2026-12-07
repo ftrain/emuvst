@@ -1050,5 +1050,36 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(M.song), start, 'undo all the way');
     U.words.pick = -1; V.selectTrack(0); H.page('notes');
   };
+  // alternate tunings (2b.4): the Scala reader (cents and ratios, comments, a keyboard map over it); the song's
+  // tuning on CHORDS, a track's own on SOUND (SONG by default), each valid in the schema and one undo
+  T['tunings: a Scala scale and keyboard map read; the song\'s on CHORDS and a track\'s own on SOUND, valid, one undo each'] = async () => {
+    const scl = D.parseScl('! meantone.scl\n!\nQuarter-comma meantone\n 3\n!\n 193.157\n 5/4\n 2/1\n', 'meantone.scl');
+    assert(scl && scl.scale.length === 3 && scl.scale[0] === 193.157 && Math.abs(scl.scale[1] - 386.314) < 0.001 && scl.scale[2] === 1200, 'cents and ratios: ' + json(scl));
+    assert.strictEqual(scl.name, 'QUARTER-COMMA MEANTONE', 'named from its description');
+    assert.strictEqual(D.parseScl('nothing\nx\n', 'bad.scl'), null, 'a broken file is refused');
+    const kbm = D.parseKbm('! a map\n12\n0\n127\n60\n69\n432.0\n3\n0\nx\n1\nx\n2\n', scl);
+    assert(kbm && kbm.root === 60 && kbm.ref === 69 && kbm.hz === 432 && kbm.octave === 3 && kbm.size === 12, 'the map: ' + json(kbm));
+    assert.deepStrictEqual(kbm.map.slice(0, 5), [0, -1, 1, -1, 2], 'x is unmapped');
+    assert.strictEqual(D.parseKbm('12\n0\n127\n60\n69\n440\n12\n', null), null, 'a map needs a scale');
+    const start = json(M.song);
+    H.page('chords');
+    const ch = H.hit('ch.tuning'); assert(ch, 'TUNING on CHORDS');
+    H.click(...H.center(ch)); assert(K.menu, 'its menu');
+    const just = K.menu.opts.findIndex(o => o.label === 'JUST'); assert(just > 0, 'JUST listed');
+    H.click(...H.center(K.hits.find(h => h.menuItem === just)));
+    assert(M.song.tuning && M.song.tuning.name === 'JUST' && M.song.tuning.keyed === 1, 'the song in just intonation');
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+    V.undo(); assert.strictEqual(json(M.song), start, 'one undo');
+    const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); H.page('sound');
+    const sp = H.hit('v.tuning'); assert(sp, 'TUNING on SOUND');
+    H.click(...H.center(sp)); assert(K.menu && /^SONG/.test(K.menu.opts[0].label), 'SONG first');
+    const e19 = K.menu.opts.findIndex(o => o.label === '19 EQUAL'); H.click(...H.center(K.hits.find(h => h.menuItem === e19)));
+    assert(M.song.tracks[t].tuning && M.song.tracks[t].tuning.scale.length === 19, 'the track in 19 equal');
+    assert(!M.song.tuning, 'the song still equal');
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+    V.undo(); assert.strictEqual(json(M.song), start, 'one undo');
+    const d = M.song.tracks.findIndex(x => x.mode === 3);
+    if (d >= 0) { V.selectTrack(d); H.frames(1); assert(!H.hit('v.tuning'), 'a DRUMS track has no tuning'); }
+  };
   return T;
 };

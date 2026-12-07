@@ -1244,7 +1244,55 @@ Song songFromJson(const Json& j0) {
         WaveSet w = waveSetFromJson(t);
         if (w.frames > 0) s.tables.push_back(std::move(w));
     }
+    // the tunings: the song's, a track's own over it (a DRUMS track keeps its pads' pitches)
+    {
+        std::array<float, 128> songTune {};
+        const bool songOn = tuningTable(j["tuning"], s.key, songTune);
+        if (songOn) { s.tune = songTune; s.retuned = true; }
+        for (int t = 0; t < numTracks; ++t) {
+            Track& tr = s.tracks[size_t(t)];
+            const Json& tt = j["tracks"][size_t(t)]["tuning"];
+            if (tr.mode == 3) continue;
+            if (tt.isObject()) tr.retuned = tuningTable(tt, s.key, tr.tune);
+            else if (songOn) { tr.tune = songTune; tr.retuned = true; }
+        }
+    }
     return s;
+}
+
+bool tuningTable(const Json& j, int songKey, std::array<float, 128>& out) {
+    if (!j.isObject()) return false;
+    std::vector<double> sc;
+    for (const auto& c : j["scale"].items()) if (c.isNumber()) sc.push_back(c.num(0));
+    const int N = int(sc.size());
+    if (N < 1 || N > 256 || !(sc.back() > 0)) return false;
+    const double period = sc.back();
+    std::vector<int> map;
+    for (const auto& m : j["map"].items()) map.push_back(m.isNumber() ? int(m.integer(-1)) : -1);
+    const int M = j["size"].integer(0) > 0 ? std::min(int(j["size"].integer(0)), 256) : (map.empty() ? N : int(map.size()));
+    if (map.empty()) for (int i = 0; i < M; ++i) map.push_back(i);
+    map.resize(size_t(M), -1);
+    const int D = j["octave"].integer(0) > 0 ? int(j["octave"].integer(0)) : N;
+    const int root = j["keyed"].integer(0) ? 60 + songKey : std::clamp(int(j["root"].integer(60)), 0, 127);
+    auto fdiv = [](int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); };
+    auto centsOf = [&](int deg) { const int o = fdiv(deg, N), d = deg - o * N; return o * period + (d == 0 ? 0.0 : sc[size_t(d - 1)]); };
+    double cents[128];
+    for (int k = 0; k < 128; ++k) {
+        const int m = k - root, c = fdiv(m, M), i = m - c * M;
+        int deg = map[size_t(i)];
+        if (deg < 0) { // unmapped: the nearest mapped key below in the cycle sounds (a key never falls silent here)
+            int b = i;
+            while (b > 0 && map[size_t(b)] < 0) --b;
+            deg = map[size_t(b)] < 0 ? 0 : map[size_t(b)];
+        }
+        cents[k] = centsOf(deg + c * D);
+    }
+    const bool hasRef = j["ref"].integer(-1) >= 0 && j["hz"].num(0) > 0;
+    const int ref = hasRef ? std::clamp(int(j["ref"].integer(69)), 0, 127) : root;
+    const double hz = hasRef ? j["hz"].num(440) : noteHz(ref);
+    const double refNote = 69 + 12 * std::log2(hz / 440);
+    for (int k = 0; k < 128; ++k) out[size_t(k)] = float(refNote + (cents[k] - cents[ref]) / 100);
+    return true;
 }
 
 // ------------------------------------------------------------------ macros

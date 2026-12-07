@@ -415,6 +415,16 @@ struct Track {
     float groove = 0, human = 0;
     int midiCh = 1;
     int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
+    // ---- alternate tunings (2b.4): each key's pitch as a fractional note (69.0 is A 440), from the track's own tuning
+    // or the song's (song.tuning, track.tuning); equal temperament is n itself, and a DRUMS track is never retuned
+    std::array<float, 128> tune {};
+    bool retuned = false;
+    float tuned(double n) const { // (a key, or a fractional one between two: a glide's path)
+        if (!retuned) return float(n);
+        const double c = std::clamp(n, 0.0, 127.0);
+        const int a = std::min(126, int(c));
+        return tune[size_t(a)] + float(c - a) * (tune[size_t(a + 1)] - tune[size_t(a)]);
+    }
     std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
     int nInserts = 0;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
@@ -534,6 +544,7 @@ struct Song {
     double swing = 50;
     int swingDiv = 16, key = 0;
     std::string scale = "MAJOR";
+    std::array<float, 128> tune {}; bool retuned = false; // the song's tuning (song.tuning, 2b.4), each key a fractional note; for the sends' effects
     std::array<Track, numTracks> tracks; // slots; the song has nTracks of them
     int nTracks = 8;
     int loop[2] = { 0, 1 }; // the song's bars: 0 to the sections' end
@@ -642,5 +653,12 @@ extern const float TP_MIN[TP_COUNT], TP_MAX[TP_COUNT];
 void applyDrumMacros(Track& t);            // DRIVE and ENV on a drum track onto its pads
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 inline double noteHz(double n) { return 440.0 * std::pow(2.0, (n - 69) / 12); }
+
+// ---- alternate tunings (2b.4), as a Scala scale (.scl) laid on the keys by a keyboard map (.kbm):
+//   { name, scale: [cents of degree 1 .. N, the last the period], map: [degree of each key in the cycle, -1 unmapped],
+//     size: keys in the cycle (0: N), octave: the degree a cycle moves (0: N), root: degree 0's key (keyed: middle C
+//     plus the song's key), ref and hz: a key and its frequency (ref -1 or missing: the root at its equal-tempered pitch) }
+// Missing or an empty scale: equal temperament. Out: 128 fractional notes.
+bool tuningTable(const Json& j, int songKey, std::array<float, 128>& out);
 
 } // namespace s88

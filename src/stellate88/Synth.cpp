@@ -275,9 +275,10 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     const Patch& P = v.gen ? primeVoice(v, P0, t) : P0;
     v.nstack = 1;
     v.stack[0] = note;
-    v.pitchTarget = note;
+    const Track& TT = cur->song.tracks[size_t(t)]; // (its tuning: the key's pitch, as a fractional note, 2b.4)
+    v.pitchTarget = TT.tuned(note);
     v.glideMs = glideTime(P, flags); // a slide without a glide time slides as a 303 does
-    v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : double(note);
+    v.pitch = glideFrom >= 0 && v.glideMs > 0 ? glideFrom : v.pitchTarget; // (glideFrom: a sounding pitch, tuned already)
     v.drv = DrvState(); // ---- the music driver (section 24): its tables from the top, tick 0 on this sample
     if (P.drv.on) {
         v.drv.on = true;
@@ -285,7 +286,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.drv.nchord = 1;
         v.drv.cut0 = P.cut;
     }
-    if (v.pitch != double(note)) ++rt.glides;
+    if (v.pitch != v.pitchTarget) ++rt.glides;
     if (!drum && !layer) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
     v.accent = (flags & NOTE_ACCENT) != 0;
     if (!layer) rt.accRun = v.accent ? std::min(rt.accRun + 1, 3.f) : 0.f;
@@ -465,10 +466,10 @@ static void wordInto(Engine::Voice& v, const Seg* carried, int nCarried, const W
 void Engine::retarget(Voice& v, int note, int vel, const Patch& P, int flags, bool glide) {
     TrackRt& rt = trk[size_t(v.t)];
     v.note = note;
-    v.pitchTarget = note;
+    v.pitchTarget = cur->song.tracks[size_t(v.t)].tuned(note);
     v.glideMs = glideTime(P, flags);
-    if (!glide || v.glideMs <= 0) v.pitch = note;
-    else if (v.pitch != double(note)) ++rt.glides;
+    if (!glide || v.glideMs <= 0) v.pitch = v.pitchTarget;
+    else if (v.pitch != v.pitchTarget) ++rt.glides;
     v.vel = float(vel) / 127.f;
     rt.lastPitch = note;
     if (v.nstack < 16) v.stack[v.nstack++] = note;
@@ -717,7 +718,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             if (std::fabs(v.pitch - v.pitchTarget) < 1e-3) v.pitch = v.pitchTarget;
         } else v.pitch = v.pitchTarget;
     }
-    if (dOn) pitch += (dv.arpAbs ? double(dv.arp) - v.pitch : double(dv.arp)) + double(dv.vib); // the ARP table, the chord, the vibrato
+    if (dOn) pitch += (dv.arpAbs ? double(cur->song.tracks[size_t(v.t)].tuned(dv.arp)) - v.pitch : double(dv.arp)) + double(dv.vib); // the ARP table, the chord, the vibrato
     const double pmul = std::pow(2.0, pitch / 12);
     const double noteHzNow = 440.0 * v.mNote.pow2((v.pitch - 69) / 12); // noteHz
     const double baseHz = noteHzNow * pmul;

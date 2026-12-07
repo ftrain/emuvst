@@ -56,6 +56,58 @@ D.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 D.DAC_LAWS = ['LINEAR', 'COMPAND'];
 D.DAC_MODES = ['PERIOD', 'CLEAN', '8-BIT'];
 D.DAC_TIP = { PERIOD: 'The ISD-88\'s own converter, 16 bits at 39 kHz, a little warm and grainy', CLEAN: 'A spotless output card', '8-BIT': 'The ISD-86\'s converter, 8 bits at 32 kHz: steps on the quiet notes, dark on top' };
+// ---- alternate tunings (2b.4): a Scala scale laid on the keys (src/stellate88/Model.h's tuningTable). Twelve-note ones
+// sit on the song's key (keyed); the equal divisions run a step a key up from middle C; the gamelan scales on the keys
+// nearest (slendro's five) or the white keys (pelog's seven).
+D.TUNINGS = (() => {
+  const twelve = (name, c, tip) => ({ name, tip, t: { name, scale: c.slice(1).concat(1200), keyed: 1 } });
+  const edo = (n, tip) => ({ name: n + ' EQUAL', tip, t: { name: n + ' EQUAL', scale: Array.from({ length: n }, (_, i) => Math.round(1200 * (i + 1) / n * 1000) / 1000), root: 60 } });
+  return [
+    { name: 'EQUAL', tip: 'Twelve equal steps, as every keyboard', t: null },
+    twelve('JUST', [0, 111.731, 203.91, 315.641, 386.314, 498.045, 590.224, 701.955, 813.686, 884.359, 1017.596, 1088.269], 'Five-limit just intonation on the key: pure thirds and fifths'),
+    twelve('PYTHAGOREAN', [0, 113.685, 203.91, 294.135, 407.82, 498.045, 611.73, 701.955, 792.18, 905.865, 996.09, 1109.775], 'Pure fifths from the key: bright thirds, the medieval sound'),
+    twelve('MEANTONE', [0, 76.049, 193.157, 310.265, 386.314, 503.422, 579.471, 696.578, 772.627, 889.735, 1006.843, 1082.892], 'Quarter-comma meantone: pure thirds, sweet near the key'),
+    edo(19, '19 equal steps an octave, a step a key from middle C'),
+    edo(24, 'Quarter tones: 24 equal steps an octave, a step a key'),
+    twelve('RAST', [0, 100, 200, 300, 350, 500, 600, 700, 800, 900, 1000, 1050], 'Maqam Rast on the key: its third and seventh three quarters of a tone'),
+    twelve('BAYATI', [0, 100, 150, 300, 400, 500, 600, 700, 800, 900, 1000, 1100], 'Maqam Bayati on the key: its second three quarters of a tone above it'),
+    { name: 'SLENDRO', tip: 'Gamelan slendro: five near-equal steps, each key the nearest', t: { name: 'SLENDRO', scale: [240, 480, 720, 960, 1200], map: [0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5], size: 12, octave: 5, keyed: 1 } },
+    { name: 'PELOG', tip: 'Gamelan pelog: seven uneven steps on the white keys', t: { name: 'PELOG', scale: [120, 270, 540, 670, 785, 950, 1200], map: [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6], size: 12, octave: 7, keyed: 1 } },
+  ];
+})();
+// which built-in a tuning is (by name), -1: an imported one, 0: none (equal)
+D.tuningIndex = t => !t ? 0 : D.TUNINGS.findIndex((b, i) => i > 0 && b.name === t.name);
+// a Scala .scl: a description, a count, then each degree in cents (with a '.') or as a ratio (n/d or n); '!' comments
+D.parseScl = (text, name) => {
+  const lines = String(text).split(/\r?\n/).filter(l => !/^\s*!/.test(l));
+  if (lines.length < 2) return null;
+  const n = parseInt(lines[1], 10); if (!(n > 0 && n <= 256)) return null;
+  const scale = [];
+  for (let i = 2; i < lines.length && scale.length < n; ++i) {
+    const w = lines[i].trim().split(/\s+/)[0]; if (!w) continue;
+    let c;
+    if (w.includes('.')) c = parseFloat(w);
+    else { const [a, b] = w.split('/'); const r = parseFloat(a) / (b ? parseFloat(b) : 1); c = r > 0 ? 1200 * Math.log2(r) : NaN; }
+    if (!isFinite(c)) return null;
+    scale.push(Math.round(c * 1000) / 1000);
+  }
+  if (scale.length !== n || !(scale[n - 1] > 0)) return null;
+  const nm = (lines[0].trim() || name || 'SCALA').toUpperCase().replace(/\.SCL$/, '').slice(0, 24);
+  return { name: nm, scale, root: 60 };
+};
+// a Scala .kbm over a tuning: map size, first and last key, middle key (degree 0), reference key and its frequency,
+// the formal octave's degree, then the map (x: unmapped)
+D.parseKbm = (text, t) => {
+  const v = String(t ? text : '').split(/\r?\n/).filter(l => !/^\s*!/.test(l) && l.trim()).map(l => l.trim().split(/\s+/)[0]);
+  if (!t || v.length < 7) return null;
+  const size = parseInt(v[0], 10), root = parseInt(v[3], 10), ref = parseInt(v[4], 10), hz = parseFloat(v[5]), octave = parseInt(v[6], 10);
+  if (!(size >= 0) || !(root >= 0 && root < 128) || !(ref >= 0 && ref < 128) || !(hz > 0)) return null;
+  const map = v.slice(7, 7 + size).map(w => /^x$/i.test(w) ? -1 : parseInt(w, 10));
+  const out = Object.assign({}, t, { root, ref, hz, size: size || 0, octave: octave > 0 ? octave : 0 });
+  delete out.keyed;
+  if (size > 0) out.map = map.concat(Array(Math.max(0, size - map.length)).fill(-1)); else delete out.map;
+  return out;
+};
 D.trackDac = (s, tr) => (tr && tr.dac && tr.dac !== 'SONG') ? tr.dac : ((s && s.machine) || {}).dac || 'PERIOD'; // the converter a track is heard through
 D.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
 D.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
