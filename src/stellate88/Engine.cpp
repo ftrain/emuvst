@@ -38,6 +38,7 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTrack
 
 Engine::~Engine() {
     delete pending.exchange(nullptr);
+    delete waiting;
     delete cur;
     collectGarbage();
 }
@@ -76,10 +77,29 @@ void Engine::collectGarbage() {
 void Engine::swapIn() {
     Snapshot* p = pending.exchange(nullptr);
     if (p == nullptr) return;
-    if (cur != nullptr && !retired.push(cur)) { // no room to retire it: try again next block
-        Snapshot* back = nullptr;
-        if (!pending.compare_exchange_strong(back, p)) retired.push(p); // a newer one arrived; this one is garbage
-        return;
+    // a newer song while one waits for the bar takes its place, and waits as it did (it is the same song, edited)
+    if (waiting != nullptr) {
+        if (!retired.push(waiting)) { Snapshot* back = nullptr; if (!pending.compare_exchange_strong(back, p)) retired.push(p); return; }
+        waiting = nullptr;
+        p->atBar = true;
+    }
+    if (p->atBar && playing && cur != nullptr) { waiting = p; return; } // (Process.cpp takes it at the bar)
+    if (adopt(p, false)) return;
+    Snapshot* back = nullptr; // no room to retire the old one: try again next block
+    if (!pending.compare_exchange_strong(back, p)) retired.push(p); // a newer one arrived; this one is garbage
+}
+
+bool Engine::adopt(Snapshot* p, bool rebase) {
+    if (cur != nullptr && !retired.push(cur)) return false;
+    // the arrangement's bar playing now, in the song going out: from the latest loop start any track has reached (at a
+    // loop's end, the tracks that wrapped already say bar 0)
+    // (called at a bar's edge, or within a sample before it)
+    long bar = -1;
+    const double edge = std::round(pos16 / 16) * 16;
+    if (rebase && cur != nullptr) {
+        double o = -1e300;
+        for (int t = 0; t < cur->song.nTracks && t < numTracks; ++t) if (trk[size_t(t)].origin <= edge + 1e-6) o = std::max(o, trk[size_t(t)].origin);
+        if (o > -1e299) bar = long(std::lround((edge - o) / 16));
     }
     cur = p;
     Song& S = cur->song;
@@ -106,6 +126,50 @@ void Engine::swapIn() {
                 if (((pm & ~rt.padSeen) >> i) & 1 && v.on && v.pad == i) release(v, true);
             }
         rt.padSeen = pm;
+    }
+    if (bar >= 0) rebaseAt(edge, bar);
+    return true;
+}
+
+// A song replaced at a bar (replaceSong): the new one plays on from the same bar of the arrangement, its own notes from
+// the edge. Past its end (it is shorter), from its top, as the loop would. What the old song had already scheduled
+// from the edge on goes (its notes and their ends); what sounds rings out.
+void Engine::rebaseAt(double edge, long bar) {
+    const Song& S = cur->song;
+    const long len = std::max(1, S.loop[1] - S.loop[0]);
+    if (bar < 0 || bar >= len) bar = 0;
+    int dropped[512][2], nd = 0;
+    for (int i = 0; i < numPending;) {
+        const Pending& e = pend[i];
+        const int type = e.type & 7;
+        if (e.pos >= edge - 1e-9 && (type == ev::ON || type == ev::STEP || type == ev::HR)) {
+            if (type == ev::ON && nd < 512) { dropped[nd][0] = e.t; dropped[nd][1] = e.note; ++nd; }
+            pend[i] = pend[--numPending];
+        } else ++i;
+    }
+    for (int k = 0; k < nd; ++k) { // each dropped note's end, the first of its pitch from the edge
+        int best = -1;
+        for (int i = 0; i < numPending; ++i) {
+            const Pending& e = pend[i];
+            if ((e.type & 7) == ev::OFF && e.t == dropped[k][0] && e.note == dropped[k][1] && e.pos >= edge - 1e-9 && (best < 0 || e.pos < pend[best].pos)) best = i;
+        }
+        if (best >= 0) pend[best] = pend[--numPending];
+    }
+    for (int t = 0; t < numTracks; ++t) {
+        TrackRt& rt = trk[size_t(t)];
+        const Track& tr = S.tracks[size_t(t)];
+        const double D = DIV_STEPS[tr.div];
+        rt.origin = edge - double(bar) * 16;
+        rt.k = long(std::ceil(double(bar) * 16 / D - 1e-6));
+        rt.pass = 0;
+        rt.barK0 = -1;
+        rt.barDirty = true;
+        rt.carry.clear();
+        if (!tr.progs.empty()) {
+            long into = 0;
+            const int sec = S.sectionAt(S.loop[0] + bar, into);
+            rt.prog = sec >= 0 && sec < int(S.secProg.size()) ? S.secProg[size_t(sec)][size_t(t)] : 0;
+        }
     }
 }
 
@@ -489,6 +553,9 @@ void Engine::voiceStatus(int t, float decay) {
             st.drvOn[t] = true;
             st.drvPad[t] = v.pad;
             for (int k = 0; k < numDrvTables; ++k) st.drvRow[t][k] = v.drv.ts[k].done ? -2 : v.drv.ts[k].cur;
+            st.drvTick[t] = v.drv.tick;
+            st.drvWave[t] = v.drv.wave;
+            st.drvPw[t] = v.drv.pw < 0 ? -1 : int(std::lround(v.drv.pw));
         }
     }
     // the TABLE operator's place: on the most recent voice, else where the patch puts it
