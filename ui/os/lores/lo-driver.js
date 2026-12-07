@@ -1,8 +1,9 @@
-// STELLATE 88: LO-RES DRIVER (spec 13.6, 13.7 and 24; HI-RES's DRIVER, a finger's way). TABLES: one table at a time
-// (four tabs), its rows a tap each (the one playing lit), the row picked edited below (its ticks and value dragged or
-// typed, its mode and the WAVE flags a tap), rows, loops and ends added. A sound without a driver gets one, or starts
-// from a preset. SETUP: the rate, vibrato, portamento, hard restart, chord and digi; the operators WAVE and PULSE
-// drive; the chip tricks (SYNC FROM, RING FROM). Its own file: the rest of LO-RES is lo-*.js's.
+// STELLATE 88: LO-RES DRIVER (spec 13.6, 13.7, 24 and 38; HI-RES's DRIVER, a finger's way). TABLES: STARTS and
+// AUDITION; one table at a time (four tabs), what it drives (WAVE and PULSE: the operators, a tap each), the same picture
+// as HI-RES's (what the table does over its ticks, the tick a note is on), its rows a tap each (the one playing lit),
+// the row picked edited below (its ticks and value dragged or typed, its mode and the WAVE flags a tap), rows, loops and
+// ends added. A sound without a driver gets one, or starts from a program. SETUP: the chip tricks (SYNC FROM, RING
+// FROM), the rate, vibrato, portamento, hard restart, chord and digi. Its own file: the rest of LO-RES is lo-*.js's.
 (function () {
 'use strict';
 const M = window.S88, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, LO = V.lo;
@@ -33,6 +34,7 @@ LO.PATHS['drv.row.flag'] = LO.PATHS['drv.row.flag'] || [['drv.add', {}], ['lo.dr
 ['drv.remove', 'drv.value', 'drv.ops', 'drv.row.add', 'op.trick'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['drv.add', {}]]; });
 LO.opts['drv.value'] = a => { if (a.key === 'rate') return D.DRV_RATES.slice(); const b = C.bind('drv.value', a); return b.max - b.min <= 64 ? Array.from({ length: b.max - b.min + 1 }, (_, i) => String(b.min + i)) : []; };
 LO.opts['op.trick'] = () => ['OFF', 'A', 'B', 'C', 'D'];
+LO.SHEETS.drvStarts = () => ({ title: 'START THE DRIVER FROM', items: D.DRV_PRESETS.map(q => ({ label: q.name, cmd: 'drv.preset', args: { name: q.name } })) });
 
 // a row, said short
 function said(k, r) {
@@ -50,16 +52,21 @@ function tables(r, p) {
     rows.push({ text: (patchOf(c).name || 'THIS SOUND') + ' HAS NO DRIVER', col: 'ink' });
     rows.push({ text: 'ARPS, DRUM WAVES AND SWEEPS, A TICK AT A TIME', col: 'g4' });
     rows.push(B('drv.add', {}, 'ADD A DRIVER', 'plus'));
-    rows.push({ head: 'OR START FROM A PRESET' });
+    rows.push(B('sound.audition', {}, 'AUDITION', 'speaker', { hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' }));
+    rows.push({ head: 'OR START FROM A PROGRAM' });
     for (let i = 0; i < D.DRV_PRESETS.length; i += 2) rows.push({ row: D.DRV_PRESETS.slice(i, i + 2).map(q => B('drv.preset', { name: q.name }, q.name, 'star')) });
     return LO.form('lo.drv.none', b, rows);
   }
-  rows.push({ row: TNAME.map((n, q) => B('lo.drv.tab', { tab: q }, n + ' ' + rowsOf(c, q).length, null, { on: k === q, col: 'select' })) });
-  const list = rowsOf(c, k), s = selOf(c, k), play = M.drvRow && M.drvRow[U.track], playing = play && (!c.drum || play[4] === U.pad) ? play[k] : -1;
+  rows.push({ row: TNAME.map((n, q) => B('lo.drv.tab', { tab: q }, n + ' ' + rowsOf(c, q).length, null, { on: k === q, col: 'select' })).concat([B('sound.audition', {}, '', 'speaker', { w: 30, hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' })]) });
+  const list = rowsOf(c, k), s = selOf(c, k), live = V.drv.liveOf(c), playing = live ? live[k] : -1, tick = live && live.length > 5 ? live[5] : -1;
+  rows.push({ h: 48, draw: (x, y, w, h) => V.drv.picture(drv, patchOf(c), k, x, y, w, h, { id: 'lo.drv.p', play: playing, tick: live ? tick : -1, sel: s, cell: 28, small: w < 200 }) });
+  // what it drives (WAVE and PULSE: the operators, a tap each), and what it does: the same picture as HI-RES's
+  if (k === 1 || k === 2) rows.push({ row: [{ label: 'TO', w: 22 }].concat([0, 1, 2, 3].map(q => { const ty = ((patchOf(c).ops || [])[q] || {}).type || 'OFF'; return B('drv.ops', { tab: k, k: q }, 'ABCD'[q] + ' ' + ty.slice(0, 3), null, { col: 'op' + ty, ink: 'ink' }); }), [B('drv.ops', { tab: k, k: 4 }, 'ALL', null, { col: 'select' })]) });
+  else rows.push({ text: k === 0 ? 'TO THE NOTE: EVERY OPERATOR' : 'TO THE FILTER: ' + ((patchOf(c).filter | 0) ? D.FILTERS[patchOf(c).filter | 0] : 'LOW 12, ADDED'), col: 'ink' });
+  rows.push({ row: [B('drv.row.add', { tab: k, c: 0 }, 'ROW', 'plus'), B('drv.row.add', { tab: k, c: 1 }, 'LOOP', 'loop'), B('drv.row.add', { tab: k, c: 2 }, 'END', 'stop'), B('drv.row.del', { tab: k }, '', 'del', { w: 30 }), B('drv.clear', { tab: k }, '', 'init', { w: 30 })] });
   if (!list.length) rows.push({ text: 'NO ROWS YET: ADD ONE', col: 'g5' });
   list.forEach((rw, i) => rows.push(B('drv.row.sel', { tab: k, i }, hex(i) + '  ' + said(k, rw) + (rw.c ? '' : '  X' + rw.t), null,
     { on: i === s || i === playing, col: i === playing ? 'amber' : 'select', ink: i === playing ? 'ink' : null })));
-  rows.push({ row: [B('drv.row.add', { tab: k, c: 0 }, 'ROW', 'plus'), B('drv.row.add', { tab: k, c: 1 }, 'LOOP', 'loop'), B('drv.row.add', { tab: k, c: 2 }, 'END', 'stop'), B('drv.row.del', { tab: k }, '', 'del', { w: 30 }), B('drv.clear', { tab: k }, '', 'init', { w: 30 })] });
   const rw = list[s];
   if (rw) {
     rows.push({ head: 'ROW ' + hex(s) + (s === playing ? ', PLAYING' : '') });
@@ -77,6 +84,8 @@ function tables(r, p) {
       if (k === 3) rows.push(Object.assign(v('r', { fmt: x => x < 0 ? 'KEEP' : String(x) }), { label: 'RESONANCE', h: 34 }));
     }
   }
+  rows.push({ head: 'START AGAIN FROM' });
+  rows.push(B('lo.sheet', { kind: 'drvStarts' }, 'STARTS: CHORD ARPS, DRUMS, SWEEPS', 'star'));
   LO.form('lo.drv.t', b, rows);
 }
 
@@ -93,14 +102,13 @@ function setup(r, p) {
   rows.push({ h: 34, row: [n('vib.depth', 'DEPTH'), n('vib.speed', 'SPEED'), n('vib.delay', 'DELAY')] });
   rows.push({ h: 34, row: [n('porta', 'PORTA'), n('hr', 'RESTART'), n('chord', 'CHORD')] });
   rows.push(B('drv.value', { key: 'digi', value: drv.digi ? 0 : 1 }, 'DIGI 4 BIT', null, { on: !!drv.digi, col: 'select' }));
-  [[1, 'WAVE DRIVES'], [2, 'PULSE DRIVES']].forEach(([t, h]) => { rows.push({ head: h }); rows.push({ row: [0, 1, 2, 3].map(q => B('drv.ops', { tab: t, k: q }, 'ABCD'[q], null, { col: 'select' })) }); });
   rows.push(B('drv.remove', {}, 'REMOVE THE DRIVER', 'del'));
   LO.form('lo.drv.s', b, rows);
 }
 
-LO.add({ key: 'driver', name: 'DRIVER', icon: 'mg:ARP', tab: 'more', hi: 'driver', tip: 'Arps, waves, pulse and filter, a tick at a time',
-  views: [{ key: 'tables', name: 'TABLES', covers: ['drv.add', 'drv.preset', 'drv.row.*', 'drv.clear', 'lo.drv.tab'] },
-    { key: 'setup', name: 'SETUP', covers: ['drv.value', 'drv.ops', 'op.trick', 'drv.remove'] }],
+LO.add({ key: 'driver', name: 'DRIVER', icon: 'driver', tab: 'more', hi: 'driver', tip: 'Arps, waves, pulse and filter, a tick at a time',
+  views: [{ key: 'tables', name: 'TABLES', covers: ['drv.add', 'drv.preset', 'drv.row.*', 'drv.clear', 'lo.drv.tab', 'drv.ops', 'sound.audition', 'lo.sheet'] },
+    { key: 'setup', name: 'SETUP', covers: ['drv.value', 'op.trick', 'drv.remove'] }],
   draw(r, p) { if (LO.viewOf('driver') === 'setup') setup(r, p); else tables(r, p); } });
 LO.FEATURES.driver = { 'the row playing': 'driver' };
 })();

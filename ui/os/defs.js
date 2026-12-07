@@ -10,7 +10,8 @@ const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok 
 D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
 if (M.OPTYPES && M.OPTYPES.length >= 9) D.OPTYPES = M.OPTYPES.slice();
 D.OPTYPE_TIP = { OFF: 'Silent', OSC: 'Oscillator', FM: 'Sine with feedback, for FM', TABLE: 'Wavetable',
-  PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum' };
+  PD: 'Phase distortion', PLUCK: 'Plucked string', SAMPLE: 'Sample from the library', VOICE: 'Formant singer, 1 to 4 voices', DRUM: 'Analog drum',
+  MANGLE: 'Mangles the notes of the operator to its left' };
 // an OSC's waves as a picker shows them, and the number each is in the song (8..10 were version 1's tables)
 // (section 31: by family, M.WAVE_FAMILIES)
 D.WAVE_VALS = pref('OSC_WAVES', [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]).slice();
@@ -223,6 +224,13 @@ D.keyRange = g => g.lo <= 0 && g.hi >= 127 ? 'EVERY KEY' : g.zones > 1 || g.lo !
 D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 10 };
 D.newMorph = () => ({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }], loop: 0 });
 D.initOp = () => M.op ? M.op({}) : { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } };
+// the algorithm as a patch with MANGLE operators plays it: each lifted operator a carrier of its own, out of the
+// modulation (it neither modulates nor is modulated), each MANGLE silent
+D.algoPlayed = (A, layers) => {
+  if (!layers || !layers.length) return A;
+  const lifted = layers.map(l => l.op), gone = lifted.concat(layers.map(l => l.by));
+  return Object.assign({}, A, { mods: A.mods.map((m, i) => gone.includes(i) ? [] : (m || []).filter(j => !gone.includes(j))), out: [0, 1, 2, 3].filter(i => lifted.includes(i) || (A.out.includes(i) && !gone.includes(i))) });
+};
 D.initPatch = () => { const p = M.patch({}); p.ops[0].type = 'OSC'; p.ops[0].wave = 2; if (p.algo === 7 && !(M.ALGOS && M.ALGOS.length >= 12)) p.algo = 11; return p; };
 
 // ======================================================================= normalize: fill the version 2 fields the screen edits

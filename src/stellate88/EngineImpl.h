@@ -125,6 +125,7 @@ struct Engine::Voice {
     uint64_t age = 0;
     int t = 0, pad = -1;
     int prog = 0; // the track's program the note started on (section 22)
+    int layer = -1; // a MANGLE operator's layer it plays (Track::layersOf(prog)[layer].patch); -1 the track's own sound
     float menv = 0;
     int mst = 0;
     double lfoPh[4] = {}, lfoT = 0;
@@ -171,7 +172,33 @@ struct Engine::Voice {
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 
-struct Engine::TrackRt {
+// notes played live through a chain of mangles (Live.cpp): the track's own (its TrackRt) and each MANGLE operator's layer
+struct LiveRt {
+    struct Out { int16_t n = 0; uint64_t on = 0; };
+    Out outs[128][12];
+    uint8_t nouts[128] = {};
+    int arpStage = -1;            // the mangle index of the ARP that collects live notes
+    int arpN[128][8] = {};        // the notes each key put into the ARP
+    uint8_t arpNn[128] = {};
+    int held[32] = {}, heldV[32] = {}, nheld = 0;
+    bool latched = false;
+    int keysDown = 0;
+    void clear() {
+        nheld = 0; latched = false; keysDown = 0; arpStage = -1;
+        for (int n = 0; n < 128; ++n) { nouts[n] = 0; arpNn[n] = 0; }
+    }
+};
+
+// a MANGLE operator's layer as it plays (docs/STELLATE88.md 1): its bar (the track's notes through its chain), the notes
+// of the bar before still sounding into this one, and its live notes. Its chain runs after the track's mangles and SUBs
+struct LayerRt {
+    NoteList bar, carry, carryNext;
+    long barK0 = -1;
+    double lastFollow[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (a part singing another track's words: per place in a chord, the note it last took a syllable from)
+    LiveRt live;
+};
+
+struct Engine::TrackRt : LiveRt {
     int cur = 0, songCur = -1, queued = -1;
     int prog = 0;     // the program a note without one plays (live, MIDI): the last a scheduled note or a scene set
     uint32_t stolen = 0; // notes taken from this track by the budget (section 22): the screen flashes the track
@@ -190,10 +217,10 @@ struct Engine::TrackRt {
     float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
     int word = 0, songWord = -1;  // a live note sings the pattern's syllables in turn: where it is
     int16_t nextU = -2, nextLead = -1; int8_t nextUt = -1; // the syllable the note starting now sings (noteOn)
-    struct SungAt { double pos = 0, end = 0; int16_t u = -1; };
-    SungAt sungAt[16];            // its last sung notes, as scheduled (a choir part singing these words takes them by time)
+    struct SungAt { double pos = 0, end = 0; int16_t u = -1; int8_t rank = 0; }; // (rank: its place in its chord, from the top)
+    SungAt sungAt[64];            // its last sung notes, as scheduled (a choir part singing these words takes them by time)
     int nSung = 0;
-    double lastFollow = -1;       // (a part that sings another track's words: the note it last took a syllable from)
+    double lastFollow[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (a part singing another's words: the note each place in a chord last took a syllable from)
     Seg lastVowel; bool haveVowel = false; // the vowel it last held (a melisma on a new voice sings it)
     float bend = 0, modWheel = 0;
     bool sustain = false;
@@ -221,16 +248,11 @@ struct Engine::TrackRt {
     // as lanes hold), and the live mask (Track's padMute and padSolo) the voices last saw
     int barPadMask = 0, lanePadMask = 0, padSeen = 0;
 
-    // live notes through the mangles (Live.cpp)
-    struct Out { int16_t n = 0; uint64_t on = 0; };
-    Out outs[128][12];
-    uint8_t nouts[128] = {};
-    int arpStage = -1;            // the mangle index of the ARP that collects live notes
-    int arpN[128][8] = {};        // the notes each key put into the ARP
-    uint8_t arpNn[128] = {};
-    int held[32] = {}, heldV[32] = {}, nheld = 0;
-    bool latched = false;
-    int keysDown = 0;
+    // live notes through the mangles (Live.cpp): LiveRt, the track's own
+    // the MANGLE operators' layers (Sequencer.cpp): the bar's layers are its program's (layProg), nLay of them
+    LayerRt lay[maxLayers];
+    int nLay = 0, layProg = 0;
+    NoteList pre; // the bar before the track follows the chords (a layer whose chain follows them itself)
     // the track's CUTOFF, RES, DRIVE, ENV and AGE at the last block's end and this one's: the voices glide between
     static constexpr int numSmooth = 5;
     float smPrev[numSmooth] = {}, smNow[numSmooth] = {};

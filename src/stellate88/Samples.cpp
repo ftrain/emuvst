@@ -221,7 +221,9 @@ void resolveSamples(Song& s, const Bank& b) {
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
             for (auto& o : tr.sound(g).ops) fix(o);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) fix(o);
+            for (const auto& L : tr.layersOf(g)) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.type = L.type; fix(o); o.type = OP_OFF; } // (a lifted SAMPLE: OFF in the track's patch)
         }
+    for (auto& tr : s.tracks) refreshLayers(tr);
 }
 
 int Bank::numUser() const {

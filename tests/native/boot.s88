@@ -36,10 +36,10 @@ key enter
 wait 50
 expect-js !S88BootScreen.showing()
 js S88Boot.line('tables').state = 'ok'
-# LO-RES: 320 x 200
+# LO-RES: 320 x 200 logical pixels, two dots each
 js S88V.U.lo.on = 1; S88BootScreen.replay('full')
 wait 300
-expect-size 320 200
+expect-size 640 400
 expect-js S88BootScreen.showing()
 shot s88native_boot_lores.png 3
 wait 1200

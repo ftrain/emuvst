@@ -47,7 +47,8 @@ M.MEMORY = {
 
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+// MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
 // OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
@@ -119,7 +120,19 @@ M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
+M.MAX_OP_MANGLES = 2; // a MANGLE operator's chain (Model.h maxOpMangles)
+// the MANGLE operators' layers of a patch (Model.cpp readLayers): a MANGLE acts on the operator to its left when that one
+// sounds (not OFF, not a MANGLE); never in A, never on a drum track. [{ op: the lifted operator, by: the MANGLE }]
+M.opLayers = (p, mode) => {
+  const ops = p && Array.isArray(p.ops) ? p.ops : [], out = [];
+  if (mode === 3) return out;
+  for (let k = 1; k < ops.length && k < 4; ++k) {
+    const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type;
+    if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k });
+  }
+  return out;
+};
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
 M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
 // the slots one note of a patch takes
@@ -585,7 +598,7 @@ M.loadTables = async (base = '') => {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
     const buf = await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }), pcm = wavFloats(buf);
     const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
-      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n),
+      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n), axes: Array.isArray(m.axes) ? m.axes.slice(0, 3).map(String) : null, // (axes: what grows along X, Y and Z, by hand)
         frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
     BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });

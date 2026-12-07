@@ -19,7 +19,7 @@ inline Calib make() {
     for (int i = 0; i < DR_COUNT; ++i) c.drum[i] = drum[i];
     c.drumDecay = -0.65f;
     c.track = 0.00f; c.drums = 0.80f; c.fx = -0.80f; c.master = -0.80f;
-    const float ctx[OP_TYPE_COUNT] = { 0.00f, 0.05f, 0.50f, -0.15f, 0.00f, -0.55f, -0.90f, -1.00f, 0.00f };
+    const float ctx[OP_TYPE_COUNT] = { 0.00f, 0.05f, 0.50f, -0.15f, 0.00f, -0.55f, -0.90f, -1.00f, 0.00f, 0.00f }; // (... DRUM, MANGLE: never a carrier)
     for (int i = 0; i < OP_TYPE_COUNT; ++i) c.ctx[i] = ctx[i];
     c.sung = 0.00f;
     c.crestK = 0.95f; c.crestP = -0.15f; c.knee = 0.80f; c.trA = 8.40f; c.trS = 3.00f; c.compDet = 6.05f; c.compDetK = 7.05f;

@@ -85,6 +85,11 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     auto B = [&](size_t k) { return a[k].isNumber() ? a[k].num() != 0 : false; };
     using C = Command;
     if (cmd == "setSong") return a[0].isString() ? setSong(a[0].str()) : setSong(Json(a[0]));
+    if (cmd == "replaceSong") { // (at the next bar while playing: docs/STELLATE88.md 34)
+        bool ok = true;
+        Json j = a[0].isString() ? Json::parse(a[0].str(), &ok) : Json(a[0]);
+        return ok && replaceSong(std::move(j));
+    }
     if (cmd == "getSong") return songJson(true);
     if (cmd == "setValues") return setValues(a[0]);
     if (cmd == "status") return statusJson(true);
