@@ -3,27 +3,12 @@
  "gestures": 4417,
  "explored": 2403,
  "commands": 411,
- "reached": 410,
- "never": [
+ "reached": 411,
+ "never": [],
+ "byTouchTests": [
   "table.layer"
  ],
- "byTouchTests": [],
- "tried": {
-  "table.layer": [
-   "68: lo.tb.g.hit {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "69: lo.tb.gr.2.0 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "70: lo.tb.gr.2.1 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "71: lo.tb.gr {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "72: lo.tb.g.hit {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "73: lo.tb.gr.2.0 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "74: lo.tb.gr.2.1 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "75: lo.tb.gr {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "76: lo.tb.gr {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "77: lo.tb.g.hit {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "78: lo.tb.gr.2.0 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0",
-   "79: lo.tb.gr.2.1 {} on more/table {\"arrange\":\"scenes\",\"mix\":\"master\",\"notes\":\"track\",\"play\":\"bars\",\"sound\":\"op\",\"band\":\"genres\",\"driver\":\"setup\",\"chords\":\"seq\",\"files\":\"disks\",\"table\":\"grid\",\"sample\":\"chosen\",\"mod\":\"routes\"} top 0"
-  ]
- },
+ "tried": {},
  "counts": {
   "app.about": 2,
   "band.another": 1,

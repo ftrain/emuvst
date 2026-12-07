@@ -3527,18 +3527,19 @@ plays sample for sample as before (tests/s88mixdesk.cpp says so; the goldens hol
   way a gate, a little an expander), ATTACK 0.05..50 ms, RELEASE 5..2000 ms; 3 dB hysteresis, a 15 ms hold.
 - **Pre-fader sends**: each send of a track, a GROUP and a pad strip has a **P** beside its bar; lit, the send is
   taken before the fader and the pan (the mute still cuts it). `sendPre`, a bit per send.
-- **Polarity**: Ø on each strip inverts the track at its input (`phase`).
+- **Polarity**: Ø beside the ROLE on each strip inverts the track at its input (`phase`).
 - **Two GROUP buses** (`song.groups`, at most two; "for the voices, the guitars": a drum track is its own kit's bus).
-  A strip's OUTPUT is MASTER or a GROUP; a track sent there sums into it after its fader and pan. A GROUP has three
+  A strip's foot names where it goes, TO MASTER or TO a GROUP, a choice; a track sent there sums into it after its
+  fader and pan. A GROUP has three
   inserts (keyable), the strip EQ, LEVEL, PAN, sends A..C with P, MUTE and SOLO (its tracks and nothing else), and a
-  meter with its dynamics. **+ GROUP** after the last track's strip adds one; its strip shows how many tracks are in
-  it; removing it sends them to the master. Host parameters appended: each GROUP's LEVEL, PAN, SEND A..C.
-- **Pad strips**: a DRUMS track's **PADS** opens a strip for each pad beside the track's: one insert, the strip EQ, a
+  meter with its dynamics. **+ GROUP** in MIX's header adds one; its strip, after the tracks', shows how many tracks
+  are in it and its dynamics where a track's trim is; removing it sends them to the master. Host parameters appended: each GROUP's LEVEL, PAN, SEND A..C.
+- **Pad strips**: the arrow at a DRUMS track's name opens a strip for each pad beside the track's, row for row with it: one insert, the strip EQ, a
   LEVEL (100 unity, 0..127), PAN and sends A..C with P, the pad's MUTE and SOLO (section 23), a meter. Kept in the kit
   (`kit[k].strip`), so a kit preset carries it. The pads sum into the drum track's own strip, which is the kit's bus.
   A pad whose strip is as it came is not split out and plays into the kit as it always did. RESET THE PAD STRIP puts
   one back. Destinations appended: INSERT n KEY HP, and PAD n LEVEL, PAN, SEND A..C (lanes and the mod matrix reach them).
-- **The master section** gains the **master EQ** (first in the chain; LOW, MID, MID FREQ, HIGH are host parameters),
+- **MASTER EQ · LISTEN**, a panel beside the insert editor (the master strip holds the rest), has the **master EQ** (first in the chain; LOW, MID, MID FREQ, HIGH are host parameters),
   **MONO** (the output folded to mono where it leaves the machine: a check, never saved), a **phase meter** (the
   output's correlation over 300 ms, -1..+1, with mid and side) and **A / B**: the first press keeps the mix as both A and
   B; then each press swaps in the other (one undo step). A mix is every strip (level, pan, sends and P, output,
@@ -3552,6 +3553,8 @@ plays sample for sample as before (tests/s88mixdesk.cpp says so; the goldens hol
   The band's drum profile puts the punch on the kick's and the snare's own strips (a TRANSIENT each; in a GATED room a
   NOISE GATE on the snare) and leaves the kit's COMPRESSOR as the glue; without those inserts, the TRANSIENT on the
   whole kit as before. New and remixed songs sound different there; existing songs do not.
+- When the strips need the scroll bar (pads open, GROUPs, more than eight), the DAC caption goes and the trim's bands
+  are lower, so every strip keeps its rows.
 - Screens: docs/mixdesk/ (tools/mixdesk_shots.s88).
 
 **Left for later**: a key from an effect return or a GROUP; more than two GROUPs; a GROUP keyed into another; SMART MIX
