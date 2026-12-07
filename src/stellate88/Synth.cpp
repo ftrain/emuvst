@@ -310,19 +310,32 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         switch (o.type) {
         case OP_SAMPLE: {
             int& rr = rt.rr[std::max(0, v.pad) & 7][i];
-            const int smp = bank.pick(o.sample, note, vel, o.rrMode, rr, rnd());
+            // a chop the operator carries is of one recording: that sample, no zones or round robins (section 31)
+            const bool chopped = o.nsl > 0 && o.slice != -1;
+            const int smp = chopped ? o.sample : bank.pick(o.sample, note, vel, o.rrMode, rr, rnd());
             s.smp = smp;
             if (o.rrMode == 3) { s.vary = std::pow(2.f, srand() * 30 / 1200); s.gain = 0.82f + frand() * 0.18f; }
             const Sample* sm = smp >= 0 && size_t(smp) < bank.samples.size() ? &bank.samples[size_t(smp)] : nullptr;
             const double len = sm != nullptr ? double(sm->length()) : 0;
             double st0 = std::floor(o.start / 100 * len * 0.95), end = len;
-            if (sm != nullptr && !sm->slices.empty() && o.slice >= 0) {
+            if (sm != nullptr && !chopped && !sm->slices.empty() && o.slice >= 0) {
                 const size_t k = size_t(o.slice) % sm->slices.size();
                 st0 = sm->slices[k];
                 end = k + 1 < sm->slices.size() ? sm->slices[k + 1] : len;
+            } else if (sm != nullptr && (chopped || (o.slice == -2 && !sm->slices.empty()))) {
+                // the operator's chop (or the sample's): slice k, or BY KEY the slice under the key, from the ROOT key up
+                // (the sample's own root without one); a key past the slices plays nothing
+                const int n = chopped ? o.nsl : int(sm->slices.size());
+                const int* sl = chopped ? o.sl.data() : sm->slices.data();
+                const int k = o.slice >= 0 ? o.slice % n : note - (o.root >= 0 ? o.root : sm->root);
+                if (k < 0 || k >= n) st0 = end = 0;
+                else {
+                    st0 = std::min(double(sl[k]), len);
+                    end = k + 1 < n ? std::clamp(double(sl[k + 1]), st0, len) : len;
+                }
             }
             // a looping sample plays up to its loop's end, and round it while the note sounds
-            if (sm != nullptr && sm->loop >= 0 && sm->loopEnd > sm->loop + 1 && o.slice < 0 && !o.rev) end = std::min(end, double(sm->loopEnd));
+            if (sm != nullptr && sm->loop >= 0 && sm->loopEnd > sm->loop + 1 && o.slice == -1 && !o.rev) end = std::min(end, double(sm->loopEnd));
             s.end = end;
             s.st0 = st0;
             for (int u = 0; u < 8; ++u) s.sp[u] = o.rev ? end - 1 : st0;
@@ -851,6 +864,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (b.syncSrc[k] >= 0 || b.ringSrc[k] >= 0 || b.test[k]) b.tricks = true;
         fbScale[k] = o.type == OP_FM ? o.fb / 100 * 0.55f : o.fb / 100 * 1.5f;
         if (o.type == OP_SAMPLE) smp[k] = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
+        // ROOT (section 31): the key the operator's own sample plays at its pitch; every zone moves with it (their roots apart as recorded)
+        const int rootShift = o.type == OP_SAMPLE && o.root >= 0 ? o.root - (o.sample >= 0 && size_t(o.sample) < bank.samples.size() ? bank.samples[size_t(o.sample)].root : 60) : 0;
         double maxInc = 0;
         // the unison spread: 2^(detune (2u / (nu - 1) - 1) / 1200), as a lowest ratio and a step (two powers, not nu)
         const double dStep = nu > 1 ? s.mDetStep.pow2((o.detune + det) * 2.0 / (nu - 1) / 1200) : 1;
@@ -858,8 +873,10 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         for (int u = 0; u < nu; ++u, dm *= dStep) {
             inc[k][u] = opHz[k] * dm / sr;
             maxInc = std::max(maxInc, inc[k][u]);
-            if (o.type == OP_SAMPLE && smp[k] != nullptr)
-                srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(smp[k]->root) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
+            if (o.type == OP_SAMPLE && smp[k] != nullptr) {
+                srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(o.root < 0 ? smp[k]->root : smp[k]->root + rootShift) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
+                if (o.coarse != 0) srate[k][u] *= std::exp2(double(o.coarse) / 12); // COARSE (section 31)
+            }
         }
         switch (o.type) {
         case OP_OSC: // NOISE: pos darkens it (every noise kind's TONE, section 31); the library: pos is SHAPE
@@ -1071,7 +1088,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     const double end = std::min(s.end, double(sm->length()));
                     double p = s.sp[u];
                     const double rate = srate[k][u];
-                    const bool loops = sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1;
+                    const bool loops = sm->loop >= 0 && o.slice == -1 && sm->loop < int(end) - 1;
                     if (o.rev) {
                         if (p <= s.st0) { w = 0; if (u == 0 && sm->loop < 0) { s.done = true; s.st = 0; } }
                         else { w = hermite(d, std::max(0.0, p), size_t(end), -1); s.sp[u] = p - rate; }

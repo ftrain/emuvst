@@ -101,9 +101,9 @@ LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] |
 LO.SHEETS.cell = sh => { const s = M.song, t = s.tracks[sh.t]; if (!t || !s.sections[sh.k]) return { title: 'NOTHING HERE', items: [] }; const alone = !!U.lo.alone, sc = E.sceneOf(s, sh.k) || { pats: [] };
   return { title: t.name + ' IN ' + sceneName(sh.k) + (alone ? ', ALONE' : ''), items: [{ label: '+ NEW NOTES', cmd: 'cell.newNotes', args: { k: sh.k, t: sh.t, alone } }, { label: 'REST', icon: 'del', cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: -1, alone }, on: !(sc.pats[sh.t] >= 0) }]
     .concat(t.patterns.map((q, pi) => ({ label: q.name, hint: q.len + ' STEPS', col: G.TRACK[sh.t % 8], cmd: 'cell.set', args: { k: sh.k, t: sh.t, p: pi, alone }, on: sc.pats[sh.t] === pi })))
-    // a program change here (section 22): the track's sounds, by number
-    .concat((t.programs || []).length ? [-1].concat(Array.from({ length: t.programs.length + 1 }, (_, v) => v)).map(v => ({ label: v < 0 ? 'NO PROGRAM CHANGE' : 'PROGRAM ' + v + ' ' + (v ? t.programs[v - 1].name : (t.patch && t.patch.name) || t.name), icon: 'pSound', cmd: 'section.pc', args: { k: sh.k, t: sh.t, v },
-      on: ((s.sections[sh.k].pc || [])[sh.t] != null ? s.sections[sh.k].pc[sh.t] : -1) === v })) : []) }; };
+    // the sound for this section (section 22, a program change): the track's sounds, by number
+    .concat((t.programs || []).length ? [{ head: 'SOUND FOR THIS SECTION' }].concat([-1].concat(Array.from({ length: t.programs.length + 1 }, (_, v) => v)).map(v => ({ label: v < 0 ? 'NO CHANGE' : 'SOUND ' + (v + 1) + ' · ' + (v ? t.programs[v - 1].name : (t.patch && t.patch.name) || t.name), icon: 'pSound', cmd: 'section.pc', args: { k: sh.k, t: sh.t, v },
+      on: ((s.sections[sh.k].pc || [])[sh.t] != null ? s.sections[sh.k].pc[sh.t] : -1) === v }))) : []) }; };
 
 // ======================================================================= SCENES: tiles, a tap launches one
 function scenes(r, p) {

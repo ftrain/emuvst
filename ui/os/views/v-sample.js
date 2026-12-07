@@ -61,6 +61,22 @@ function use(g) {
 }
 V.useSample = g => window.S88Doc.dispatch(use(g), { label: 'USE SAMPLE' });
 const pickGroup = (c, r) => { const l = listNow(); return l.length ? { group: l[rnd(r, l.length)].group } : null; };
+// CHOP (section 31): the zone the waveform shows is the one chopped; by its transients, by the song's grid (a slice every
+// so many sixteenths at the tempo) or into equal parts. Its slices go TO KEYS (the operator plays the slice under each key,
+// from its ROOT up, at their own pitch) or TO PADS (a kit, a slice a pad)
+const CHOP_BY = [{ id: 'TRANSIENTS', tip: 'Chop where each hit starts' }, { id: 'GRID 1/4', n: 4, tip: 'A slice every beat, at the song\'s tempo' },
+  { id: 'GRID 1/8', n: 2, tip: 'A slice every eighth, at the song\'s tempo' }, { id: 'GRID 1/16', n: 1, tip: 'A slice every sixteenth, at the song\'s tempo' },
+  { id: '4 PARTS', parts: 4, tip: 'Four equal slices' }, { id: '8 PARTS', parts: 8, tip: 'Eight equal slices' }, { id: '16 PARTS', parts: 16, tip: 'Sixteen equal slices' },
+  { id: '32 PARTS', parts: 32, tip: 'Thirty-two equal slices' }];
+V.CHOP_BY = CHOP_BY;
+const chopOf = how => how === 'AUTO' ? CHOP_BY[0] : typeof how === 'number' ? CHOP_BY.find(x => x.parts === how) : CHOP_BY.find(x => x.id === how);
+const selGroup = () => groupNamed(U.sample.sel);
+// the zone the waveform shows (and CHOP chops): the one that plays the note last played
+const shownZone = () => { const g = selGroup(); return g ? zoneFor(g, U.sample.last || 60) : -1; };
+V.sampleZoneShown = shownZone;
+const slicesNow = () => { const s = M.samples[shownZone()]; return s && Array.isArray(s.slices) && s.slices.length > 1 ? s.slices : null; };
+// what an operator stores for the chopped zone: an instrument's one recording by its name, a zone of several by its number
+const zoneValue = (g, si) => g.idx.length > 1 ? si : D.sampleValue(g);
 
 C.defs('sample', [
   { id: 'sample.search', label: 'SEARCH THE LIBRARY', noIcon: 'text', tip: 'Search by name', get: () => U.sample.q || '', gen: (c, r) => ({ value: ['FLUTE', 'PIANO', 'KICK', ''][rnd(r, 4)] }), run: (c, a) => { U.sample.q = String(a.value || ''); } },
@@ -75,10 +91,25 @@ C.defs('sample', [
   { id: 'sample.use', label: 'USE', short: 'USE', icon: 'link', when: (c, a) => !!groupNamed(a.group || U.sample.sel), tip: (c, a) => 'Put ' + (a.group || U.sample.sel || 'it') + ' on ' + target(), gen: pickGroup, run: (c, a) => use(groupNamed(a.group || U.sample.sel)) },
   { id: 'sample.play', label: 'PLAY ON THE TRACK', short: 'PLAY', icon: 'play', when: () => !!groupNamed(U.sample.sel), tip: () => 'Put it on ' + target() + ' and play it', gen: () => ({}),
     run: c => { const g = groupNamed(U.sample.sel), s = M.samples[g.best] || {}, n = V.drum() ? 36 + U.pad : (s.root || 60); const ops = use(g); setTimeout(() => { M.liveNoteOn(c.t, n, 110); setTimeout(() => M.liveNoteOff(c.t, n), 600); }, 0); return ops; } },
-  { id: 'sample.chop', label: 'CHOP', noIcon: 'its label', short: (c, a) => String(a.how), icon: (c, a) => a.how === 'AUTO' ? 'random' : null, when: () => !!groupNamed(U.sample.sel), tip: (c, a) => a.how === 'AUTO' ? 'Chop at the loud onsets' : 'Chop into ' + a.how + ' even slices', gen: (c, r) => ({ how: ['AUTO', 8, 16][rnd(r, 3)] }),
-    run: (c, a) => { const si = groupNamed(U.sample.sel).best; return Promise.resolve(M.chop(si, a.how)).then(sl => { K.say((sl ? sl.length : 0) + ' slices'); return null; }); } },
-  { id: 'sample.toKit', label: 'TO KIT', short: 'TO KIT', icon: 'mDRUMS', when: () => { const g = groupNamed(U.sample.sel); return !!g && !!(M.samples[g.best] || {}).slices; }, tip: "Make the slices this track's kit, one per pad", gen: () => ({}),
-    run: c => { if (!M.slicesToKit) return K.say('Not available here'); const si = groupNamed(U.sample.sel).best; return Promise.resolve(M.slicesToKit(c.t, si)).then(ok => { if (ok) K.say('The slices are now the kit of ' + V.tr().name); return null; }); } },
+  { id: 'sample.chopBy', label: 'CHOP BY', noIcon: 'a choice', tip: (c, a) => (CHOP_BY[a.value != null ? a.value : U.sample.chopBy | 0] || CHOP_BY[0]).tip, get: () => clamp(U.sample.chopBy | 0, 0, CHOP_BY.length - 1),
+    gen: (c, r) => ({ value: rnd(r, CHOP_BY.length) }), run: (c, a) => { U.sample.chopBy = clamp(a.value | 0, 0, CHOP_BY.length - 1); } },
+  { id: 'sample.chop', label: 'CHOP', short: 'CHOP', icon: 'fx:CHOPPER', when: (c, a) => !!selGroup() && !!chopOf(a.how != null ? a.how : CHOP_BY[U.sample.chopBy | 0].id),
+    tip: (c, a) => (chopOf(a.how != null ? a.how : CHOP_BY[U.sample.chopBy | 0].id) || CHOP_BY[0]).tip, gen: (c, r) => ({ how: CHOP_BY[rnd(r, CHOP_BY.length)].id }),
+    run: (c, a) => {
+      const by = chopOf(a.how != null ? a.how : CHOP_BY[U.sample.chopBy | 0].id), si = shownZone();
+      const p = by.n ? M.chop(si, 'GRID', c.s.bpm || 120, by.n) : M.chop(si, by.parts || 'TRANSIENTS');
+      return Promise.resolve(p).then(sl => { const n = sl ? sl.length : 0; K.say(n > 1 ? n + ' slices. TO KEYS or TO PADS plays them' : 'No slices found here'); return null; });
+    } },
+  { id: 'sample.toKeys', label: 'TO KEYS', short: 'TO KEYS', icon: 'piano', when: c => !c.drum && !!slicesNow() && !!(c.tr.patch || {}).ops, needs: () => ['sample.chop', { how: '8 PARTS' }],
+    tip: () => 'Play the slices on ' + target() + ', one a key from C4 up', gen: () => ({}),
+    run: c => {
+      const g = selGroup(), si = shownZone(), sl = slicesNow(), k = U.op, base = ['tracks', c.t, 'patch', 'ops', k], op = (c.tr.patch.ops || [])[k];
+      if (!g || !sl || !op) return [];
+      K.say(sl.length + ' slices on ' + target() + ', from C4 up');
+      return [O.set(base, Object.assign(V.clone(op), { type: 'SAMPLE', sample: zoneValue(g, si), slices: sl.slice(0, 33), slice: -2, keytrack: 0, rrMode: 0, root: 60, start: 0, rev: 0 }))];
+    } },
+  { id: 'sample.toKit', label: 'TO PADS', short: 'TO PADS', icon: 'mDRUMS', when: () => !!slicesNow(), needs: () => ['sample.chop', { how: '8 PARTS' }], tip: "Make the slices this track's kit, a slice a pad", gen: () => ({}),
+    run: c => { if (!M.slicesToKit) return K.say('Not available here'); const si = shownZone(); return Promise.resolve(M.slicesToKit(c.t, si)).then(ok => { if (ok) K.say('The slices are now the kit of ' + V.tr().name); return null; }); } },
   { id: 'tape.grab', label: 'KEEP A PIECE OF THE TAPE', icon: 'rec', tip: 'The last 30 seconds of the mix. Drag across to keep a piece as a sample', when: (c, a) => a.len > 0.05 && a.back > 0, gen: (c, r) => ({ back: 2 + rnd(r, 20), len: 1 + rnd(r, 2) }),
     run: (c, a) => Promise.resolve(M.grabTape ? M.grabTape(a.back, a.len) : -1).then(i => { if (i >= 0 && M.samples[i]) { U.sample.cat = 'USER'; U.sample.sel = M.samples[i].name; K.say('Kept ' + a.len.toFixed(1) + ' s as ' + M.samples[i].name); } return null; }) },
 ]);
@@ -125,17 +156,22 @@ function draw(r) {
     K.elide('sm.t2', wx + 8, c.y + 26, ww - 16, s.name + ' · ROOT ' + M.noteName(s.root || 60) + ' · ' + (s.rate || 32000) + ' HZ · ' + (s.data.length / (s.rate || 32000)).toFixed(2) + ' S', 'wellDim', 'small');
   }
   K.region(wx, c.y, ww, wh, { id: 'sm.wave', cmd: 'sample.audition', tip: 'Click to listen. Amber lines mark slices', click: () => grp && C.exec('sample.audition', { group: grp.group }) });
-  const ay = c.y + wh + 10, ac = K.cols(wx, ww, ['3fr', '2fr', 30, '1.4fr', '1fr', '1fr', '1.8fr'], 4);
+  const ay = c.y + wh + 10, ac = K.cols(wx, ww, ['3fr', '2fr', '2fr'], 4);
   K.button('sm.use', ac[0][0], ay, ac[0][1], 24, { cmd: 'sample.use', args: {}, face: 'select', inkOff: 'white' });
   K.button('sm.play', ac[1][0], ay, ac[1][1], 24, { cmd: 'sample.play' });
-  K.label('sm.chop', ac[2][0], ay + 12, ac[2][1], 'CHOP', 'g4', 'small');
-  ['AUTO', 8, 16].forEach((how, j) => K.button('sm.chop' + how, ac[3 + j][0], ay, ac[3 + j][1], 24, { cmd: 'sample.chop', args: { how } }));
-  K.button('sm.kit', ac[6][0], ay, ac[6][1], 24, { cmd: 'sample.toKit' });
+  // ROOT: the key the operator (or pad) plays the sample at its own pitch, shown on the keyboard
+  const top = V.patch(), tk = V.drum() ? 0 : U.op, top2 = top && top.ops && top.ops[tk];
+  if (top2 && top2.type === 'SAMPLE') K.field('sm.root', ac[2][0], ay + 3, ac[2][1], 18, Object.assign(C.bind('op.value', { k: tk, key: 'root' }), { label: 'ROOT', get: () => V.sampleRoot(top2), fmt: M.noteName, def: -1, min: -1, max: 127 }));
+  const by = ay + 30, bc = K.cols(wx, ww, ['2.2fr', '1.2fr', '1.4fr', '1.4fr'], 4);
+  K.pick('sm.chopBy', bc[0][0], by, bc[0][1], 24, Object.assign(C.bind('sample.chopBy'), { label: 'CHOP BY', opts: CHOP_BY.map(x => x.id), set: i => C.exec('sample.chopBy', { value: i }), cols: 2 }));
+  K.button('sm.chop', bc[1][0], by, bc[1][1], 24, { cmd: 'sample.chop', args: {} });
+  K.button('sm.keys', bc[2][0], by, bc[2][1], 24, { cmd: 'sample.toKeys' });
+  K.button('sm.kit', bc[3][0], by, bc[3][1], 24, { cmd: 'sample.toKit' });
   tape(wx, c.y + c.h - 50, ww, 44);
-  const uy = ay + 34, uh = c.y + c.h - 60 - uy;
+  const uy = by + 34, uh = c.y + c.h - 60 - uy;
   if (uh > 40) { G.fill(wx, uy, ww, uh, 'g12'); G.frame(wx, uy, ww, uh, 'g6'); K.label('sm.ul', wx + 8, uy + 10, ww - 16, 'ON THIS TRACK', 'g4', 'small');
     const pts = V.drum() ? (V.tr().kit || []) : [V.tr().patch];
-    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o), 'ink'); yy += 14; })); }
+    let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }
 }
 async function importWav() {
   const f = await L.api('importFile', ['wav', 'aif', 'aiff', 'mp3', 'flac']); if (!f || !f.base64) return null;

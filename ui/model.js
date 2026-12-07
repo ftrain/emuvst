@@ -183,6 +183,8 @@ M.DESTS = (() => {
   // section 31, after the driver's: an operator's SUB, DENSITY and PITCH MOD, an LFO's GLIDE
   for (let k = 0; k < 4; ++k) { const g = 'OP ' + 'ABCD'[k]; row(g + ' SUB', g, 'voice', 'lin', 0, 100, 0, 0, 'OSC'); row(g + ' DENSITY', g, 'voice', 'lin', 0, 100, 0, 0, 'NOISE'); row(g + ' PITCH MOD', g, 'voice', 'lin', 0, 200, 0, 0, 'PMOD'); }
   for (let k = 1; k <= 4; ++k) V('LFO ' + k + ' GLIDE', 'LFOS', 'lin', 0, 100, 0, 0, 'LFO' + k + 'G');
+  // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones (appended: the indexes before hold)
+  for (let k = 0; k < 4; ++k) row('OP ' + 'ABCD'[k] + ' COARSE', 'OP ' + 'ABCD'[k], 'voice', 'lin', -48, 48, 0, 1, 'SAMPLE');
   return d;
 })();
 M.DEST_OF_LEGACY = (() => { const m = []; M.DESTS.forEach((x, i) => { if (x.legacy) m[x.legacy] = x.id; }); return m; })();
@@ -534,19 +536,22 @@ M.sampleIndex = name => Math.max(0, M.samples.findIndex(s => s.name === name));
 M.sampleOf = op => typeof op.sample === 'string' ? Math.max(0, M.samples.findIndex(s => s.group === op.sample || s.name === op.sample)) : (op.sample || 0);
 M.SAMPLE_CATS = ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
 M.librarySorted = cat => M.samples.map((s, i) => [s, i]).filter(([s]) => s.cat === cat && (s.rr === 1 && s.vel === (M.samples.some(x => x.group === s.group && x.vel === 2) ? 2 : 1) || s.user)).map(([, i]) => i);
-// slices: even, or at loud onsets
-M.chop = (si, how) => {
+// slices (section 31; the engine's Bank::chop, the same steps): at the transients ('TRANSIENTS' or 'AUTO'), into `how`
+// equal parts, or 'GRID': a slice every n sixteenths at bpm
+M.chop = (si, how, bpm, n) => {
   const s = M.samples[si]; if (!s) return [];
-  const d = s.data, out = [0];
-  if (how === 'AUTO') {
-    const win = Math.floor(s.rate * 0.01); let prev = 0, last = 0;
-    for (let i = 0; i + win < d.length; i += win) {
-      let e = 0; for (let j = 0; j < win; ++j) e += d[i + j] * d[i + j]; e = Math.sqrt(e / win);
-      if (e > 0.05 && e > prev * 2.2 && i - last > s.rate * 0.08 && i > 0) { out.push(i); last = i; }
-      prev = e * 0.6 + prev * 0.4;
-      if (out.length >= 16) break;
+  const d = s.data, out = [0], rate = s.rate || 32000, MAX = 32;
+  if (how === 'GRID') { const g = Math.max(0.25, n || 1) * 15 / Math.max(20, bpm || 120) * rate; for (let p = g; p < d.length - g * 0.25 && out.length < MAX; p += g) out.push(Math.round(p)); }
+  else if (how === 'AUTO' || how === 'TRANSIENTS') {
+    const win = Math.max(1, Math.floor(rate * 0.005)), nw = Math.floor(d.length / win), e = new Float64Array(nw); let peak = 0;
+    for (let w = 0; w < nw; ++w) { let a = 0; for (let j = 0; j < win; ++j) a += d[w * win + j] * d[w * win + j]; e[w] = Math.sqrt(a / win); peak = Math.max(peak, e[w]); }
+    const floor = peak * 0.0158, gap = Math.floor(0.06 * rate / win) + 1, lead = Math.floor(0.02 * rate / win) + 1; let last = 0;
+    for (let w = 1; w < nw && out.length < MAX; ++w) {
+      let lo = e[w - 1]; for (let b = 2; b <= 6 && b <= w; ++b) lo = Math.min(lo, e[w - b]);
+      const apart = out.length === 1 ? w >= lead : w - last >= gap;
+      if (apart && e[w] > floor && e[w] > Math.max(lo, peak * 1e-3) * 2) { out.push((w - 1) * win); last = w; }
     }
-  } else { const n = how === 16 ? 16 : 8; for (let k = 1; k < n; ++k) out.push(Math.floor(d.length * k / n)); }
+  } else { const k = Math.max(2, Math.min(MAX, +how || 8)); for (let q = 1; q < k; ++q) out.push(Math.floor(d.length * q / k)); }
   s.slices = out;
   return out;
 };

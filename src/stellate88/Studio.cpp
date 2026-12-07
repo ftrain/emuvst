@@ -335,8 +335,9 @@ int Studio::grabTape(double secsBack, double secsLen) {
     return i;
 }
 
-std::vector<int> Studio::chop(int si, int how) {
-    std::vector<int> s = bnk.chop(si, how);
+std::vector<int> Studio::chop(int si, int how, double bpm, double sixteenths) {
+    const double rate = si >= 0 && size_t(si) < bnk.samples.size() ? bnk.samples[size_t(si)].rate : 32000;
+    std::vector<int> s = bnk.chop(si, how, bpm > 0 && sixteenths > 0 ? sixteenths * 15 / bpm * rate : 0);
     samplesChanged();
     return s;
 }
@@ -353,6 +354,9 @@ bool Studio::slicesToKit(int t, int si) { // a chopped sample becomes a drum tra
     for (int k = 0; k < 8; ++k) {
         Json op = Json::object();
         op.set("type", "SAMPLE"); op.set("sample", si); op.set("slice", k % nsl); op.set("keytrack", 0); op.set("rrMode", 0);
+        Json sl = Json::array(); // (the chop goes with the song: section 31)
+        for (int x : s.slices) sl.push(x);
+        op.set("slices", sl);
         Json env = Json::object();
         env.set("a", 0); env.set("d", 4000); env.set("s", 100); env.set("r", 60);
         op.set("env", env);

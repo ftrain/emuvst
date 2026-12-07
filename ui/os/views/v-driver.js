@@ -68,9 +68,9 @@ C.defs('driver', [
     run: c => { K.say('A driver for ' + (patchOf(c).name || 'the sound')); return [O.set(DP(c), D.newDriver())]; } },
   { id: 'drv.remove', label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', when: hasDrv, needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
     run: c => { K.say('The driver is off'); return [O.set(DP(c), undefined)]; } },
-  { id: 'menu.drvPreset', label: 'DRIVER PROGRAMS', short: 'PROGRAMS', icon: 'star', tip: 'Start from a program: chords, drums, sweeps', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'drv.preset', label: (c, a) => a.name || 'A PROGRAM', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),
-    tip: (c, a) => (D.DRV_PRESETS.find(p => p.name === a.name) || {}).tip || 'A driver program', gen: (c, r) => ({ name: D.DRV_PRESETS[rnd(r, D.DRV_PRESETS.length)].name }),
+  { id: 'menu.drvPreset', label: 'DRIVER PRESETS', short: 'PRESETS', icon: 'star', tip: 'Start from a preset: chords, drums, sweeps', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'drv.preset', label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),
+    tip: (c, a) => (D.DRV_PRESETS.find(p => p.name === a.name) || {}).tip || 'A driver preset', gen: (c, r) => ({ name: D.DRV_PRESETS[rnd(r, D.DRV_PRESETS.length)].name }),
     run: (c, a) => { const p = D.DRV_PRESETS.find(x => x.name === a.name); K.say('Driver: ' + p.name); return [O.set(DP(c), Object.assign(D.newDriver(), O.clone(p.drv)))]; } },
   { id: 'drv.value', label: 'A DRIVER SETTING', noIcon: 'a field', when: (c, a) => hasDrv(c) && !!DRV_KEYS[a.key], needs: needDrv, tip: (c, a) => DRV_KEYS[a.key] || 'A driver setting',
     value: { path: (c, a) => DP(c, ...String(a.key).split('.')), min: (c, a) => (DRV_RANGE[a.key] || [0])[0], max: (c, a) => (DRV_RANGE[a.key] || [0, 1])[1], def: (c, a) => (DRV_RANGE[a.key] || [0, 1, 0])[2] },
@@ -145,7 +145,7 @@ function empty(c, pt) {
     'Pulse and filter tables sweep. Vibrato waits, notes slide and always attack.'];
   lines.forEach((s, i) => K.elide('drv.none' + i, p.x, p.y + 10 + i * 16, p.w, s, 'ink'));
   K.button('drv.add', p.x, p.y + 70, 200, 24, { cmd: 'drv.add' });
-  K.menuButton('drv.presets2', p.x + 210, p.y + 70, 200, 24, { cmd: 'menu.drvPreset', label: 'START FROM A PROGRAM', menuW: 200, items: () => D.DRV_PRESETS.map(q => ({ cmd: 'drv.preset', args: { name: q.name } })) });
+  K.menuButton('drv.presets2', p.x + 210, p.y + 70, 200, 24, { cmd: 'menu.drvPreset', label: 'START FROM A PRESET', menuW: 200, items: () => D.DRV_PRESETS.map(q => ({ cmd: 'drv.preset', args: { name: q.name } })) });
   K.label('drv.none.s', p.x, p.y + 116, p.w, 'Without a driver the sound plays exactly as before.', 'g4', 'small');
 }
 

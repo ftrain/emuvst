@@ -522,7 +522,7 @@ void Engine::voiceStatus(int t, float decay) {
                     const double span = b - a;
                     pp.kind = 1; pp.smp = s.smp; pp.rev = o.rev != 0;
                     pp.pos = float(std::clamp((s.sp[0] - a) / span, 0.0, 1.0));
-                    const bool loops = sm->loop >= 0 && o.slice < 0 && !o.rev && sm->loop < int(b) - 1;
+                    const bool loops = sm->loop >= 0 && o.slice == -1 && !o.rev && sm->loop < int(b) - 1;
                     pp.loopA = loops ? float((sm->loop - a) / span) : -1.f;
                     pp.loopB = loops ? 1.f : -1.f;
                 } else if (o.type == OP_TABLE) {

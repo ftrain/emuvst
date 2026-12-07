@@ -150,6 +150,11 @@ std::vector<DestDef> build() {
     }
     for (int k = 0; k < 4; ++k)
         put({ "", "", DS_VOICE, DC_LIN, 0, 100, F_LFO_GLIDE, 0, 0, 0, false, "" }, "LFO " + std::to_string(k + 1) + " GLIDE", "LFOS", k, 0), d.back().need = "LFO" + std::to_string(k + 1) + "G";
+    // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones, for A..D (appended: the indexes above hold)
+    for (int k = 0; k < numOps; ++k) {
+        const std::string g = std::string("OP ") + char('A' + k);
+        put({ "", "", DS_VOICE, DC_LIN, -48, 48, F_OP_COARSE, 0, 0, 0, true, "SAMPLE" }, g + " COARSE", g, k, 0);
+    }
     return d;
 }
 } // namespace
@@ -261,6 +266,7 @@ float* fieldOf(const DestDef& d, Patch& p, int op) {
 int* intFieldOf(const DestDef& d, Patch& p) {
     switch (d.field) {
     case F_OP_RATIO: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].ratio;
+    case F_OP_COARSE: return &p.ops[size_t(std::clamp(d.op, 0, numOps - 1))].coarse;
     case F_GRIT: return &p.grit;
     case F_BITS: return &p.bits;
     case F_RATE: return &p.rate;

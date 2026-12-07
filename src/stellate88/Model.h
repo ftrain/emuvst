@@ -110,6 +110,12 @@ struct Op {
     std::string sampleName; // the library group the song names (version 2); resolved to `sample` by resolveSamples()
     float start = 0;
     int rev = 0, keytrack = 1;
+    // SAMPLE (section 31): coarse, semitones -48..48 over the note; root, the key it plays at its own pitch (-1 the sample's
+    // own; a zoned instrument's zones move with it, keeping their roots apart); slices, a chop the operator carries (frames
+    // into the sample it plays; nsl 0: the sample's own slices, if any). slice: -1 the whole sample, k slice k, -2 BY KEY
+    int coarse = 0, root = -1;
+    int nsl = 0;
+    std::array<int32_t, 33> sl {};
     float vel = 50, vowel = 0, cons = 100, breath = 0;
     Env env;
     // TABLE

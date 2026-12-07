@@ -26,7 +26,7 @@ const rnd = (r, n) => Math.floor(r() * n);
 const secArgs = (c, r) => c.s.sections.length ? { k: rnd(r, c.s.sections.length) } : null;
 const hasSec = (c, a) => !!c.s.sections[a.k];
 const sceneName = (s, k) => (E.sceneOf(s, k) || {}).name || '?';
-const progName = (s, t, v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((tr.programs || [])[v - 1] || {}).name || 'PROGRAM ' + v : (tr.patch && tr.patch.name) || tr.name || 'ITS OWN SOUND'; };
+const progName = (s, t, v) => { const tr = s.tracks[t] || {}; return v > 0 ? ((tr.programs || [])[v - 1] || {}).name || 'SOUND ' + (v + 1) : (tr.patch && tr.patch.name) || tr.name || 'ITS OWN SOUND'; };
 
 C.defs('arrange', [
   { id: 'arrange.view', label: 'VIEW', noIcon: 'its label', short: (c, a) => (VIEWS[a.v] || VIEWS[0])[0], icon: (c, a) => (VIEWS[a.v] || VIEWS[0])[1], on: (c, a) => (U.arrange.view | 0) === a.v, tip: (c, a) => (VIEWS[a.v] || VIEWS[0])[2], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.arrange.view = a.v ? 1 : 0; } },
@@ -79,10 +79,10 @@ C.defs('arrange', [
     gen: (c, r) => { const x = secArgs(c, r), ds = c.s.tracks.map((t, i) => t.mode === 3 ? i : -1).filter(i => i >= 0); return x && ds.length ? Object.assign(x, { t: ds[rnd(r, ds.length)], pad: rnd(r, 8), alone: r() < 0.2 }) : null; },
     needs: c => c.s.tracks.some(t => t.mode === 3) ? null : ['track.add', { mode: 3 }],
     run: (c, a) => E.setCellPad(c.s, a.k, a.t, a.pad, !!a.alone) },
-  // a program change (section 22): at the section's start the track switches to another of its sounds, and stays
-  { id: 'section.pc', label: (c, a) => a.v < 0 ? 'NO CHANGE' : 'PROGRAM ' + a.v, icon: 'pSound', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && a.v >= -1 && a.v <= (c.s.tracks[a.t].programs || []).length,
+  // the sound for this section (section 22, a program change): at the section's start the track switches to another of its sounds, and stays
+  { id: 'section.pc', label: (c, a) => a.v < 0 ? 'NO CHANGE' : 'SOUND ' + (a.v + 1), icon: 'pSound', when: (c, a) => hasSec(c, a) && !!c.s.tracks[a.t] && a.v >= -1 && a.v <= (c.s.tracks[a.t].programs || []).length,
     on: (c, a) => hasSec(c, a) && ((c.s.sections[a.k].pc || [])[a.t] != null ? c.s.sections[a.k].pc[a.t] : -1) === a.v,
-    tip: (c, a) => a.v < 0 ? 'No program change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',
+    tip: (c, a) => a.v < 0 ? 'No change here: the sound before plays on' : 'Switch to ' + progName(c.s, a.t, a.v) + ' where this section starts',
     gen: (c, r) => { const x = secArgs(c, r); if (!x) return null; const t = rnd(r, c.s.tracks.length); return Object.assign(x, { t, v: rnd(r, (c.s.tracks[t].programs || []).length + 2) - 1 }); },
     run: (c, a) => E.setPc(c.s, a.k, a.t, a.v) },
   { id: 'menu.cell', label: 'CHOOSE THE PATTERN', icon: 'pPattern', tip: 'Choose the pattern this track plays in this section', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
@@ -214,9 +214,9 @@ function draw(r) {
       // a pattern with SUBs (section 19) carries their mark: three cards, at the cell's right; a scene that drops pads, the mute's
       const subs = p.subs && p.subs.length && vw > 30 && rowH >= 16, dropped = !!drop && vw > (subs ? 46 : 30) && rowH >= 16;
       if (subs) G.icon('sub', vx + vw - 15, ty + 3, 'ink');
-      // a program change here: its number on an amber tab at the cell's start
-      const pc = (x.pc || [])[ti] != null ? x.pc[ti] : -1, pcw = pc >= 0 && vw > 30 ? 16 : 0;
-      if (pcw) { G.fill(vx + 1, ty + 3, pcw - 2, 10, 'amber'); K.label('song.pc' + ti + '.' + k, vx + 1, ty + 8, pcw - 2, 'P' + pc, 'ink', 'small', 'center'); }
+      // the track sound this section changes to: S and its number on an amber tab at the cell's start
+      const pc = (x.pc || [])[ti] != null ? x.pc[ti] : -1, pcw = pc >= 0 && vw > 30 ? (pc >= 9 ? 20 : 16) : 0;
+      if (pcw) { G.fill(vx + 1, ty + 3, pcw - 2, 10, 'amber'); K.label('song.pc' + ti + '.' + k, vx + 1, ty + 8, pcw - 2, 'S' + (pc + 1), 'ink', 'small', 'center'); }
       if (dropped) G.icon('mute', vx + vw - 15 - (subs ? 16 : 0), ty + 3, ghost ? 'white' : 'ink');
       if (vw > 16 && rowH >= 16) K.elide('song.cl' + ti + '.' + k, vx + 3 + pcw, ty + 8, vw - 6 - pcw - (subs ? 16 : 0) - (dropped ? 16 : 0), p.name, ghost ? 'white' : 'ink', 'small');
     });
@@ -249,7 +249,7 @@ function draw(r) {
       const tr = s.tracks[ti], alone = K.mouse.alt;
       // the patterns; a program change; on a drum track, then its pads: one dropped here is greyed (a click drops it or plays it again; the menu stays)
       const items = () => [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })))
-        .concat((tr.programs || []).length ? [{ sep: true, label: 'PROGRAM CHANGE' }].concat([-1].concat(Array.from({ length: tr.programs.length + 1 }, (_, v) => v)).map(v => ({ cmd: 'section.pc', args: { k, t: ti, v }, label: v < 0 ? 'NO CHANGE' : v + ' ' + progName(s, ti, v) }))) : [])
+        .concat((tr.programs || []).length ? [{ sep: true, label: 'SOUND FOR THIS SECTION' }].concat([-1].concat(Array.from({ length: tr.programs.length + 1 }, (_, v) => v)).map(v => ({ cmd: 'section.pc', args: { k, t: ti, v }, label: v < 0 ? 'NO CHANGE' : (v + 1) + ' ' + progName(s, ti, v) }))) : [])
         .concat(tr.mode !== 3 ? [] : [{ sep: true, label: 'PADS' }].concat([0, 1, 2, 3, 4, 5, 6, 7].map(pad => { const off = (E.scenePads(E.sceneOf(M.song, k), ti) >> pad) & 1;
           return { cmd: 'cell.pad', args: { k, t: ti, pad, alone }, label: V.padName(tr, pad), icon: off ? 'mute' : 'mDRUMS', col: off ? 'g7' : null, hint: off ? 'DROPPED' : '' }; })))
         .map(it => it.sep ? it : Object.assign(C.itemOpts(it.cmd, it.args), it));
