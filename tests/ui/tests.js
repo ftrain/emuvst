@@ -621,6 +621,20 @@ module.exports = (H, assert) => {
     H.clickId('bd.mix'); await H.until(() => window.S88Doc.history.length === 1); await H.tick(4);
     assert(H.calls.some(c => c[0] === 'play') && V.chart().state === 'PLAYING', 'stopped: MIX IN plays it'); C.exec('transport.stop'); V.undo();
   };
+  T['COMPOSE: the search shows only the genres that match (name, place, family or mode), and says when none does'] = () => {
+    H.page('band'); U.band.sort = 'NAME'; C.exec('band.search', { value: '' }); H.frames(1);
+    const all = K.hits.filter(h => /^bd\.list\.\d+$/.test(h.id)).length;
+    C.exec('band.search', { value: 'dub' }); H.frames(1);
+    const shown = V.band.shownOf(V.band.genres());
+    assert(shown.length > 0 && shown.length < V.band.genres().length, 'some genres, not all: ' + shown.length);
+    assert(shown.every(g => [g.name, g.place, g.family, g.mode].some(v => v != null && String(v).toUpperCase().includes('DUB'))), 'each has DUB in it');
+    assert(H.texts.some(x => new RegExp('^' + shown.length + ' OF ').test(x.s)), 'the count says N OF M');
+    const rows = K.hits.filter(h => /^bd\.list\.\d+$/.test(h.id)).length;
+    assert(rows <= shown.length && rows < all, 'the list holds only them: ' + rows + ' of ' + all + ' rows');
+    C.exec('band.search', { value: 'zzqx' }); H.frames(1);
+    assert(H.texts.some(x => /NO GENRE HAS "ZZQX"/.test(x.s)), 'none: it says so');
+    C.exec('band.search', { value: '' }); H.frames(1);
+  };
   T['COMPOSE: a double-click on a genre makes its song, goes to ARRANGE and plays from the top: one undo step'] = async () => {
     V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json();
     H.page('band'); C.exec('band.search', { value: 'TECHNO' }); H.frames(2); U.band.seed = 3; H.calls.length = 0;

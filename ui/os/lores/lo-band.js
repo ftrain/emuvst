@@ -18,7 +18,7 @@ const K = window.S88K, G = window.S88G;
 // the genres in the order the list is sorted (by family: a heading a family)
 function sorted() {
   const list = Bd().genres(), Bs = U.band, col = Bd().COLS.find(k => k[0] === Bs.sort) || Bd().COLS[0], key = col[1], dir = Bs.desc ? -1 : 1, q = (Bs.q || '').toUpperCase().trim();
-  const shown = q ? list.filter(g => g.name.includes(q)) : list;
+  const shown = Bd().shownOf(list); // (the search: name, place, family or mode)
   if (Bs.sort === 'FAMILY' && !q) { const out = []; [...new Set(shown.map(g => g.family))].sort().forEach(f => { out.push({ head: f }); shown.filter(g => g.family === f).sort((a, b) => a.name < b.name ? -1 : 1).forEach(g => out.push(g)); }); return dir < 0 ? out.reverse() : out; }
   const val = g => key === 'year' ? (Array.isArray(g.year) ? g.year[0] : g.year) : g[key];
   return shown.slice().sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return a.name < b.name ? -1 : 1; if (va == null) return 1; if (vb == null) return -1; return (va < vb ? -1 : va > vb ? 1 : a.name < b.name ? -1 : 1) * dir; });

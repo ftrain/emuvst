@@ -85,11 +85,11 @@ function draw(r) {
   const c = V.header(r, 'COMPOSE', 'pBand');
   // (after the title, however wide the title font draws it)
   const tx = r.x + 38 + Math.ceil(G.tw('COMPOSE', 'title')) + 14, sx = r.x + r.w - 6 - 64 - 6 - 200;
-  K.label('bd.n', tx, r.y + 13, Math.max(10, sx - tx - 8), band.stub ? 'NEW SONG SETS TEMPO AND KEY ONLY' : list.length + ' GENRES · ' + famList.length + ' FAMILIES', band.stub ? 'warn' : 'g11', 'small');
+  K.label('bd.n', tx, r.y + 13, Math.max(10, sx - tx - 8), band.stub ? 'NEW SONG SETS TEMPO AND KEY ONLY' : (U.band.q && U.band.q.trim() ? shownOf(list).length + ' OF ' : '') + list.length + ' GENRES · ' + famList.length + ' FAMILIES', band.stub ? 'warn' : 'g11', 'small');
   K.textField('bd.search', sx, r.y + 4, 200, 18, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, placeholder: 'search a genre…', max: 24, tip: C.tipOf('band.search') });
   K.button('bd.dice', r.x + r.w - 6 - 64, r.y + 4, 64, 18, { cmd: 'band.any', label: 'ANY' });
   const pw = 330, mx = c.x + 6, mw = c.w - 12 - pw - 8, my = c.y, mh = c.h - 6;
-  genreList(list, mx, my, mw, mh);
+  genreList(shownOf(list), mx, my, mw, mh);
   panel(c.x + c.w - 6 - pw, c.y, pw, mh);
 }
 // the LIST: a table, NAME YEAR PLACE FAMILY BPM MODE; a header sorts by its column (again: the other way). By FAMILY (the
@@ -101,12 +101,19 @@ const yearOf = g => { const y = Array.isArray(g.year) ? g.year[0] : g.year; retu
 const yr = y => y < 0 ? (-y) + ' BC' : String(y);
 const yearText = g => Array.isArray(g.year) ? yr(g.year[0]) + ' to ' + yr(g.year[1]) : yearOf(g) != null ? yr(yearOf(g)) : '·';
 const era = y => y == null ? 'NO YEAR' : y < 0 ? (Math.ceil(-y / 100) * 100) + 's BC' : y < 1900 ? (Math.floor(y / 100) * 100) + 's' : (Math.floor(y / 10) * 10) + 's';
+// the search: the genres whose name, place, family or mode has what was typed (all of them, nothing typed); both views
+function shownOf(list) {
+  const q = String(U.band.q || '').toUpperCase().trim();
+  return q ? list.filter(g => [g.name, g.place, g.family, g.mode].some(v => v != null && String(v).toUpperCase().includes(q))) : list;
+}
 function genreList(list, x, y, w, h) {
   const B = U.band, col = COLS.find(k => k[0] === B.sort) || COLS[3], key = col[1], dir = B.desc ? -1 : 1, rows = [];
   if (col[0] === 'FAMILY') {
     for (const f of famList) {
+      const fam = list.filter(g => g.family === f);
+      if (!fam.length) continue; // (a family the search left empty: not shown)
       rows.push({ fam: f });
-      const fam = list.filter(g => g.family === f), names = new Set(fam.map(g => g.name));
+      const names = new Set(fam.map(g => g.name));
       const roots = fam.filter(g => !g.parent || !names.has(String(g.parent).toUpperCase()));
       const add = (g, depth) => { rows.push({ g, depth }); fam.filter(k => String(k.parent || '').toUpperCase() === g.name).forEach(k => add(k, depth + 1)); };
       roots.forEach(g => add(g, 0));
@@ -128,6 +135,7 @@ function genreList(list, x, y, w, h) {
   const selRow = rows.findIndex(rw => rw.g && rw.g.name === U.band.genre);
   // a genre picked by name (search, ANY): its row brought into view
   if (B.reveal && selRow >= 0) { const sc = K.scrolls['bd.list'] = K.scrolls['bd.list'] || { v: 0 }, vis = Math.floor((h - 20) / 18); if (selRow < sc.v || selRow >= sc.v + vis) sc.v = Math.max(0, selRow - (vis >> 1)); B.reveal = null; }
+  if (!rows.length) K.label('bd.none', x + 8, y + 32, w - 16, 'NO GENRE HAS "' + String(U.band.q || '').toUpperCase().trim() + '" IN IT', 'g5', 'small');
   K.list('bd.list', x, y + 19, w, h - 19, { n: rows.length, rowH: 18, sel: selRow, cmd: 'band.pick', cmds: ['band.pick', 'band.play'],
     draw: (i, lx, yy, ww, hh, hv, sel) => { const rw = rows[i]; if (rw.fam) { G.fill(lx, yy, ww, hh, 'g3'); K.label('bd.lf' + i, lx + 8, yy + hh / 2, ww - 16, rw.fam, 'white', 'small'); return; }
       const g = rw.g, ink = sel ? 'white' : 'ink', dim = sel ? 'white' : 'g5';
@@ -283,11 +291,11 @@ function undo() {
   if (M.flush) M.flush();
   tell('Undone: ' + st + '.');
 }
-V.band = { genres, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, LENGTHS, bandMembers, bandLength, yearText: g => yearText(g) }; // (LO-RES's COMPOSE shows them too)
+V.band = { genres, shownOf, COLS, famCol, genreRec, select, ROLES, AMOUNTS, amount, aboutOf, bandOf, lastStep, LENGTHS, bandMembers, bandLength, yearText: g => yearText(g) }; // (LO-RES's COMPOSE shows them too)
 const pickArgs = (c, r) => { const gl = L.band().genres(); return gl.length ? { name: gl[rnd(r, gl.length)].name } : null; };
 const known = n => !!n && !!genres().find(g => g.name === n);
 C.defs('band', [
-  { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type a genre and press return: the list goes to it', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),
+  { id: 'band.search', label: 'SEARCH A GENRE', noIcon: 'text', tip: 'Type part of a genre, a place, a family or a mode: the list shows only those', gen: (c, r) => ({ value: ['HOUSE', 'DUB', 'GREG', 'X'][rnd(r, 4)] }),
     run: (c, a) => { U.band.q = String(a.value || ''); const v = U.band.q.toUpperCase(), list = genres(), hit = v && (list.find(g => g.name.startsWith(v)) || list.find(g => g.name.includes(v))); if (hit) select(hit.name); } },
   { id: 'band.any', label: 'ANY GENRE', icon: 'dice', tip: 'A random genre', gen: () => ({}), run: () => { const list = genres(), g = list[Math.floor(Math.random() * list.length)]; if (g) select(g.name); } },
   { id: 'band.sort', label: (c, a) => 'SORT BY ' + a.col, noIcon: 'its column', tip: (c, a) => 'Sort the genres by ' + String(a.col).toLowerCase(), when: (c, a) => COLS.some(k => k[0] === a.col),
