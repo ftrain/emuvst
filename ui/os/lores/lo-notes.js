@@ -11,6 +11,9 @@ const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = win
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 const ZOOM = [[10, 10], [16, 14], [24, 22]]; // a cell: [step width, row height]
 const LENS = [1, 2, 4, 8];
+// the piano roll has no scroll bar (the scroll lint, tests/ui/scroll.js, is told why): it is panned directly, the keys
+// dragged (a flick glides) and named as a ruler is; a bar a finger wide would take two of its eight rows
+K.SCROLL_EXEMPT['^lo\\.n\\.(keys|grid)$'] = "LO-RES's piano roll: panned directly by its keys, which name the rows; a finger-wide bar would take two of eight rows";
 const DTOOLS = ['HIT', 'ACCENT', 'ACCENT ALL', 'LOUDNESS', 'SUB', 'MUTE', 'SOLO'], FLAGS = ['TIE', 'SLIDE', 'ACCENT'];
 const perPage = () => LO.viewOf('notes') === 'steps' ? 8 : 16;
 C.defs('lores', [

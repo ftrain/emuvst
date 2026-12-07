@@ -40,7 +40,7 @@ module.exports = (H, assert) => {
       }
       await H.tick(1);
     }
-    V.setSong(saved); H.frames(2);
+    V.setSong(saved); U.perform.slide = 0; H.frames(2); // (PERFORM's scroll bar was clicked through too: its bars back at the start)
     assert(clicked > 600, 'clicked ' + clicked);
     assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
   };
@@ -491,7 +491,8 @@ module.exports = (H, assert) => {
         U.arrange.view = view; V.go('arrange'); K.lint.clear(); H.frames(2); assert.deepStrictEqual(lintNow(), [], n + ' tracks, view ' + view + ': the lints');
         const rows = K.hits.filter(h => (view ? /^pf\.tn\d+$/ : /^song\.trk\d+$/).test(h.id)), last = rows[rows.length - 1], hh = rows.map(h => h.h);
         assert.strictEqual(rows.length, n, n + ' rows');
-        if (Math.max(...hh) + 1 < 96) assert(foot - (last.y + last.h) <= 6, n + ' tracks, view ' + view + ': no gap under the rows (' + (foot - last.y - last.h) + ')');
+        const bar = view && H.hit('pf.sb.lt') ? K.SB() + 2 : 0; // (PERFORM's ALL: its scroll bar under the rows)
+        if (Math.max(...hh) + 1 < 96) assert(foot - (last.y + last.h) <= 6 + bar, n + ' tracks, view ' + view + ': no gap under the rows (' + (foot - last.y - last.h) + ')');
         assert(Math.max(...hh) <= 96, 'a row at most 96: ' + hh); if (n === 8) assert(Math.min(...hh) > 40, 'eight rows taller than the 40 they were: ' + hh); assert(Math.max(...hh) - Math.min(...hh) <= 1, 'the rows alike: ' + hh);
       }
     }

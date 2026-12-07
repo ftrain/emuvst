@@ -217,8 +217,13 @@ E.moveSection = (s, k, to) => to === k || to < 0 || to >= s.sections.length ? []
 E.sectionBars = (s, k, bars) => s.sections[k].bars === bars ? [] : [O.set(['sections', k, 'bars'], bars)];
 E.ghostSection = (s, k) => [O.insert(['sections'], k + 1, { scene: s.sections[k].scene, bars: s.sections[k].bars })];
 // a ghost made its own: the scene copied, the section pointing at the copy
+E.SCENES_MAX = 64; // (the schema's: a scene made for one section waits for room)
 E.unlinkSection = (s, k) => {
+<<<<<<< ours
   const sc = E.sceneOf(s, k); if (!sc || !E.sceneRoom(s)) return [];
+=======
+  const sc = E.sceneOf(s, k); if (!sc || s.scenes.length >= E.SCENES_MAX) return [];
+>>>>>>> theirs
   const copy = Object.assign(clone(sc), { id: newId(s), name: NM().copyName(s, sc.name) }); // (VERSE: VERSE 2)
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
@@ -226,7 +231,11 @@ E.unlinkSection = (s, k) => {
 E.setCell = (s, k, t, p, alone) => {
   const sc = E.sceneOf(s, k); if (!sc) return [];
   if (!alone) { const i = E.sceneIndex(s, sc.id); return sc.pats[t] === p ? [] : [O.set(['scenes', i, 'pats', t], p)]; }
+<<<<<<< ours
   if (!E.sceneRoom(s)) return [];
+=======
+  if (s.scenes.length >= E.SCENES_MAX) return [];
+>>>>>>> theirs
   const copy = Object.assign(clone(sc), { id: newId(s), name: NM().copyName(s, sc.name) }); copy.pats[t] = p;
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
@@ -236,7 +245,11 @@ E.setCellPad = (s, k, t, pad, alone) => {
   const sc = E.sceneOf(s, k); if (!sc || pad < 0 || pad > 7) return [];
   const pm = (sc.padMute || []).slice(0, 16); while (pm.length <= t) pm.push(0); pm[t] = (pm[t] | 0) ^ (1 << pad);
   if (!alone) return [O.set(['scenes', E.sceneIndex(s, sc.id), 'padMute'], pm)];
+<<<<<<< ours
   if (!E.sceneRoom(s)) return [];
+=======
+  if (s.scenes.length >= E.SCENES_MAX) return [];
+>>>>>>> theirs
   const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' *'), padMute: pm });
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };

@@ -300,6 +300,23 @@ setting, off by default.
   (a layout lint in the tests fails if any text runs past its box: "PLAYING" never becomes "PLAYIN").
   Every control has a tooltip on hover (after half a second). Menus select on click and on release.
   Double-click resets to the default. Everything works with the mouse alone.
+- **One scroll bar** (Paul: *"We seem to have multiple kinds of scroll bar"*; branch s88-scroll): `K.scrollbar` in
+  the kit is the only one. The bevel of every other control: a dithered well, a raised arrow button at each end with
+  a black triangle (grey at the end it cannot pass), and a raised thumb with three ridges to grip, its length the part
+  shown of the whole. Upright or across, 14 px thick in HI-RES; in LO-RES the same bar at a finger's size, 26 px
+  (the arrows square, the thumb never shorter than an arrow; a bar too short for a thumb is its two arrows). An arrow
+  moves a step and repeats while held; a press in the well pages towards it (held, until the thumb is there); the
+  thumb drags; the wheel and a trackpad move it, and what it scrolls takes them too. Arrows on every bar: a 1988 mouse
+  has no wheel, and an arrow is the one way to move a single row by hand. Where it is: the lists (K.list: SAMPLE,
+  FILES, BAND, CHORDS), the piano roll's rows (down its right; the lanes keep that width so their steps stay under the
+  roll's) and the steps of NOTES when zoomed (under the grid, the lanes going along), the disk box, TABLE's strip of
+  frames (a page a step), PERFORM's ALL bars (under the rows), MIX's strips (more than fit), and every LO-RES list,
+  form, sheet and menu (`LO.scroller`). No bar, on purpose: ARRANGE's timeline and LO-RES's piano roll are panned
+  directly and carry their own ruler (the bar numbers; the keys' note names); a HI-RES menu never scrolls (a long one
+  goes to columns); LO-RES's steps turn by pages (the range is written between the arrows). `tests/ui/scroll.js`
+  turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
+  reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
+  `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
 - **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
