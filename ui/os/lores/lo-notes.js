@@ -175,7 +175,8 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['note.word'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', spots: () => pat.notes.map(nt => [gx + (nt.s - s0 + 0.5) * cw, rowY(rows.indexOf(nt.n)) + rh / 2]), // (where the notes are: for a finger that is told, as the touch walk)
+    cmds: wordT ? ['note.word'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
     tip: wordT ? 'Tap a note to type its syllable' : subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),

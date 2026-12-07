@@ -260,6 +260,8 @@ module.exports = (H, assert) => {
         const c = C.get(id), need = (() => { try { const x = c.needs && c.needs(C.ctx()); return x && routes.has(x[0]) && C.when(x[0], x[1]) ? x[0] : null; } catch (e) { return null; } })();
         const tapIt = h => { const [x, y] = H.center(h); H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); return 'tap'; }, again = pick0 => (local.get('reach:' + key(pick0)) || 0);
         let pick = mine[0] || null, how = !pick ? firm : again(pick) === 0 ? firm : pick.click && again(pick) === 1 ? tapIt : pick.w * pick.h > 3000 ? null : firm; // (first its own gesture, then a tap, then a big one anywhere)
+        // (a region that says where its things are, as the roll its notes: a finger on one of them, in turn)
+        if (pick && pick.spots && again(pick) >= 1) { const sp = (pick.spots() || []).filter(([sx, sy]) => sx >= pick.x && sy >= pick.y && sx < pick.x + pick.w && sy < pick.y + pick.h); if (sp.length) { const [sx, sy] = sp[(again(pick) - 1) % sp.length]; how = () => { H.frames(1); H.down(sx, sy, touch); H.up(sx, sy, touch); H.frames(1); return 'tap'; }; } }
         if (pick) local.set('reach:' + key(pick), (local.get('reach:' + key(pick)) || 0) + 1);
         if (!pick && top >= 2 && K.edit && typeof args.value === 'string' && !typed) { const want = args.value; typed = true; pick = hs.find(h => h.id === 'lo.kb.ok') || null; // (a value to type: the field emptied, then the letters, then OK)
           how = () => { const tapId = kid => { const h = K.hits.find(q => q.id === kid) || K.hits.find(q => q.tip === kid); if (!h) return; const [x, y] = H.center(h); H.frames(1); H.down(x, y, touch); H.up(x, y, touch); H.frames(1); };
