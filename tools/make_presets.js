@@ -438,6 +438,17 @@ const FX = [
   ['ECHO INTO SPACE', { type: 'ECHO', p: [50, 55, 45, 30], ret: 55, sync: 1, div: 3, feed: 45 }],
   ['JET FLANGER', { type: 'FLANGER', p: [20, 70, 60, 40], ret: 60, sync: 0 }], ['SLOW PHASER', { type: 'PHASER', p: [15, 60, 40, 60], ret: 60, sync: 0 }],
   ['BIT CRUSHER', { type: 'CRUSHER', p: [30, 40, 30, 50], ret: 60, sync: 0 }], ['WARM DRIVE', { type: 'DRIVE', p: [40, 50, 30, 70], ret: 60, sync: 0 }],
+  // the effects pack's sends (section 37): p as ui/model.js M.PACK (a list's index): SPRING [tanks (0 one .. 2 three), length,
+  // drip, boing]; HARMONIZER [interval (0 -12 .. 24 +12), mode (0 shift, 1 harmony, 2 detune), detune, spread]; ROTARY [speed
+  // (0 brake, 1 slow, 2 fast), drive, spread, balance]; DIMENSION [mode (0..3: the four buttons), width, tone]; RESONATOR
+  // [mode (0 key, 1 note, 2 chord), note (0 C .. 11 B), feedback, damping]
+  ['DUB SPRING TANK', { type: 'SPRING', p: [2, 70, 70, 60], ret: 70, sync: 0 }], ['SURF SPRING TANK', { type: 'SPRING', p: [1, 55, 85, 45], ret: 65, sync: 0 }],
+  ['TIGHT SPRING', { type: 'SPRING', p: [0, 30, 50, 20], ret: 60, sync: 0 }],
+  ['OCTAVE ABOVE', { type: 'HARMONIZER', p: [24, 0, 0, 0], ret: 50, sync: 0 }], ['FIFTH ABOVE', { type: 'HARMONIZER', p: [19, 0, 0, 30], ret: 50, sync: 0 }],
+  ['WIDE DETUNE', { type: 'HARMONIZER', p: [12, 2, 40, 100], ret: 60, sync: 0 }], ['THIRDS IN KEY', { type: 'HARMONIZER', p: [16, 1, 0, 40], ret: 50, sync: 0 }],
+  ['ROTARY SLOW', { type: 'ROTARY', p: [1, 20, 60, 50], ret: 70, sync: 0 }], ['ROTARY FAST', { type: 'ROTARY', p: [2, 25, 70, 50], ret: 70, sync: 0 }],
+  ['DIMENSION D', { type: 'DIMENSION', p: [1, 100, 60, 50], ret: 60, sync: 0 }], ['DIMENSION DEEP', { type: 'DIMENSION', p: [3, 100, 50, 50], ret: 60, sync: 0 }],
+  ['KEY RESONATOR', { type: 'RESONATOR', p: [0, 0, 75, 35], ret: 50, sync: 0 }], ['CHORD RESONATOR', { type: 'RESONATOR', p: [2, 0, 85, 30], ret: 50, sync: 0 }],
 ].map(([name, fx]) => ({ name, fx }));
 // insert p, as ui/model.js M.INSERT_TYPES: TRANCE GATE [rate (0 1/16, 1 1/8, 2 1/32), depth, smooth, swing]; CHOPPER [slice (0 1/32, 1 1/16,
 // 2 1/8, 3 1/4), chance, reverse, pitch down]; FILTER [cutoff, resonance, sweep, rate (RATE_SYNC: 0 4 BARS .. 7 1/32)] and mode (0 low, 1 band,
@@ -486,6 +497,43 @@ const INSERTS = [
   ['ADT DOUBLE', { type: 'DOUBLER', p: [35, 45, 85, 60], steps: 0xFFFF, mix: 100 }],
   ['WIDE LEAD', { type: 'DOUBLER', p: [25, 30, 70, 70], steps: 0xFFFF, mix: 80 }],
   ['SLAP DOUBLE', { type: 'DOUBLER', p: [100, 20, 100, 50], steps: 0xFFFF, mix: 100 }],
+  // the effects pack (section 37): p as ui/model.js M.PACK, a list's index where it has one
+  ...[
+    // HARMONIZER [interval (0 -12 .. 12 unison .. 24 +12), mode (0 shift, 1 harmony, 2 detune), detune, spread]
+    ['OCTAVE UP', 'HARMONIZER', [24, 0, 0, 0], 40], ['OCTAVE DOWN', 'HARMONIZER', [0, 0, 0, 0], 40], ['MICRO SHIFT', 'HARMONIZER', [12, 2, 30, 100], 50],
+    ['THIRD ABOVE', 'HARMONIZER', [16, 1, 0, 40], 45], ['FIFTH STACK', 'HARMONIZER', [19, 0, 0, 20], 40],
+    // VOCODER [release, sibilance, unvoiced, formant (50 none)]: its KEY is the track that speaks
+    ['ROBOT VOICE', 'VOCODER', [25, 40, 50, 50], 100], ['STRING VOCODER', 'VOCODER', [45, 30, 30, 50], 100], ['DRUM VOCODER', 'VOCODER', [15, 10, 0, 50], 100],
+    // SPRING [tanks, length, drip, boing]
+    ['DUB SPRING', 'SPRING', [2, 70, 70, 60], 45], ['SURF SPRING', 'SPRING', [1, 55, 85, 45], 40], ['SHORT SPRING', 'SPRING', [0, 25, 50, 15], 30],
+    // ROTARY [speed (0 brake, 1 slow, 2 fast), drive, spread, balance]
+    ['LESLIE SLOW', 'ROTARY', [1, 20, 60, 50], 100], ['LESLIE FAST', 'ROTARY', [2, 25, 60, 50], 100], ['GOSPEL ROTARY', 'ROTARY', [2, 55, 75, 55], 100],
+    // WAH [mode (0 pedal, 1 env up, 2 env down), position, range, Q]
+    ['AUTO WAH', 'WAH', [1, 15, 70, 55], 100], ['FUNK QUACK', 'WAH', [1, 10, 85, 75], 100], ['MU-TRON DOWN', 'WAH', [2, 85, 70, 60], 100], ['CRY PEDAL', 'WAH', [0, 50, 0, 60], 100],
+    // TREMOLO [mode (0 tremolo, 1 harmonic, 2 vibrato), rate (free: 0.5 .. 12 Hz), depth, sync (0 free, 1 4 BARS .. 6 1/8 .. 8 1/32)]
+    ['SURF TREMOLO', 'TREMOLO', [0, 78, 60, 0], 100], ['BROWNFACE', 'TREMOLO', [1, 50, 70, 0], 100], ['VIBRATO', 'TREMOLO', [2, 60, 40, 0], 100], ['TREM 1/8', 'TREMOLO', [0, 50, 70, 6], 100],
+    // EXCITER [freq (1 .. 10 kHz), drive, amount, colour (odd .. even)]
+    ['AIR', 'EXCITER', [60, 40, 40, 30], 100], ['PRESENCE', 'EXCITER', [35, 50, 45, 50], 100], ['BRIGHT VOCAL', 'EXCITER', [50, 40, 35, 20], 100],
+    // FORMANT [vowel (EE EH AH AW OO), resonance, size, move]
+    ['VOWEL AH', 'FORMANT', [50, 55, 50, 0], 100], ['VOWEL EE', 'FORMANT', [0, 55, 50, 0], 100], ['TALKING BASS', 'FORMANT', [40, 70, 35, 60], 100],
+    // DE-ESSER [freq (4 .. 10 kHz), threshold (-50 .. 0 dB), range (0 .. 24 dB), listen]
+    ['DE-ESS', 'DE-ESSER', [40, 45, 50, 0], 100], ['DE-ESS HARD', 'DE-ESSER', [35, 35, 75, 0], 100], ['DE-ESS BRIGHT', 'DE-ESSER', [70, 45, 40, 0], 100],
+    // RING MOD [mode (0 fixed, 1 note, 2 key), freq (fixed: 30 Hz .. 3 kHz; note and key: -24 .. +24 semitones), drift, shape]
+    ['RING BELL', 'RING MOD', [0, 55, 0, 0], 100], ['RING ON NOTE', 'RING MOD', [1, 64, 0, 0], 60], ['DALEK', 'RING MOD', [0, 25, 0, 30], 100],
+    // DIMENSION [mode (the four buttons), width, tone]
+    ['DIMENSION 2', 'DIMENSION', [1, 100, 60, 50], 100], ['DIMENSION 4', 'DIMENSION', [3, 100, 60, 50], 100], ['DIMENSION SUBTLE', 'DIMENSION', [0, 70, 60, 50], 100],
+    // TAPE [drive, wow, hiss, stop (0 play, 1 stop: automate it)]
+    ['TAPE WARMTH', 'TAPE', [45, 15, 0, 0], 100], ['WORN CASSETTE', 'TAPE', [60, 70, 40, 0], 100], ['TAPE STOP', 'TAPE', [30, 10, 0, 0], 100],
+    // RESONATOR [mode (0 key, 1 note, 2 chord), note (C .. B), feedback, damping]
+    ['KEY RESONANCE', 'RESONATOR', [0, 0, 70, 40], 35], ['CHORD STRINGS', 'RESONATOR', [2, 0, 85, 30], 40], ['METAL COMB', 'RESONATOR', [1, 0, 92, 10], 50],
+    // LO-FI [mode (0 phone, 1 radio, 2 megaphone), drive, noise, tone]
+    ['TELEPHONE', 'LO-FI', [0, 30, 10, 50], 100], ['AM RADIO', 'LO-FI', [1, 20, 30, 50], 100], ['MEGAPHONE', 'LO-FI', [2, 60, 5, 50], 100],
+    // the sends' programs as inserts: the send's parameters (an echo's TIME its synced division: 0 1/16 .. 5 1/4 .. 8 1 BAR), a MIX
+    ['HALL INSERT', 'HALL', [60, 20, 50, 80], 30], ['PLATE ON THE VOICE', 'PLATE', [45, 30, 20, 70], 25], ['ROOM INSERT', 'ROOM', [35, 50, 70, 60], 30],
+    ['GATED SNARE', 'GATED', [40, 60, 40, 80], 35], ['SHIMMER INSERT', 'SHIMMER', [80, 50, 40, 90], 30], ['REVERSE SWELL', 'REVERSE', [50, 70, 40, 80], 40],
+    ['SLAP ECHO', 'ECHO', [0, 20, 70, 0], 30], ['PING-PONG INSERT', 'PING-PONG', [2, 40, 50, 80], 30], ['DUB ECHO INSERT', 'TAPE ECHO', [3, 60, 40, 40], 35],
+    ['CHORUS INSERT', 'ENSEMBLE', [30, 50, 80, 60], 50], ['FLANGE INSERT', 'FLANGER', [20, 70, 60, 40], 100], ['PHASE INSERT', 'PHASER', [15, 60, 40, 60], 100],
+  ].map(([name, type, p, mix]) => [name, { type, p, steps: 0xFFFF, mix }]),
 ].map(([name, insert]) => ({ name, insert }));
 // mangle p as ui/model.js M.MANGLES defines them: a param with a list stores the index into it
 const mg = (type, p) => ({ type, on: 1, p });

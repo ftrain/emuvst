@@ -3125,3 +3125,87 @@ https://stellate.app"*
   machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
   `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
   THA…"); it stops before the maker's stripes.
+
+## 37. The effects pack: 14 new effects, sends as inserts (2026-12-07, branch s88-fxpack)
+
+Fourteen programs for the DSP-88, each a thing a 1988 studio had, and the send slots' programs usable as inserts.
+One class a program (src/stellate88/FxPack.{h,cpp}); an insert runs it on its track (Insert.cpp), a send slot on its
+bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does not allocate; no dice but the seed's.
+
+- **The programs** (an insert's parameters; a list stores its index, as ui/model.js `M.PACK`):
+  - **HARMONIZER** (insert, send): two taps on one line crossfaded (a 34 ms window, about 20 ms late, as the H910).
+    INTERVAL -12..+12, MODE SHIFT (the interval), HARMONY (the interval as a diatonic step in the song's key and scale;
+    on a chord track a target off the chord moved onto it: `pack::harmonyShift`), DETUNE (a pair, left up, right down);
+    DETUNE, SPREAD.
+  - **VOCODER** (insert): sixteen bands, 120 Hz..7.2 kHz, two band-passes each; the carrier the track, the modulator
+    its **KEY**. RELEASE, SIBILANCE (the key's highs through), UNVOICED (noise when the key is mostly highs), FORMANT
+    (the carrier's bank an octave either way).
+  - **SPRING** (insert, send): one to three springs (TANKS), each a line through sixteen allpasses (dispersive: each
+    echo a chirp). LENGTH (25..70 ms, its decay with it), DRIP, BOING (the transducer's limit and a 110 Hz ring).
+  - **ROTARY** (insert, send): the Leslie 122. SPEED BRAKE, SLOW, FAST (the horn about a second to change, the drum
+    five); DRIVE (the preamp), SPREAD (two microphones), BALANCE (horn and drum; crossover 800 Hz).
+  - **WAH**: PEDAL (250 Hz..3 kHz at POSITION), ENV UP, ENV DOWN (the track's level moves it by RANGE); Q.
+  - **TREMOLO**: TREMOLO (an optical cell), HARMONIC (lows and highs split at 700 Hz, in antiphase), VIBRATO (up to
+    40 cents); RATE 0.5..12 Hz, DEPTH, SYNC (FREE or a division).
+  - **EXCITER**: the highs over FREQ (1..10 kHz) driven, high-passed, added back. DRIVE, AMOUNT, COLOUR (odd..even).
+  - **FORMANT**: three band-passes on the singing voice's vowels (EE EH AH AW OO). VOWEL, RESONANCE, SIZE, MOVE
+    (through the vowels in time with the bar).
+  - **DE-ESSER**: a split-band compressor, 4:1 over THRESHOLD on the band over FREQ (4..10 kHz) by a high shelf, at
+    most RANGE (24 dB). LISTEN: the band alone.
+  - **RING MOD**: the track times a carrier: FIXED (FREQ 30 Hz..3 kHz), NOTE (the track's newest note), KEY (the
+    song's); there FREQ is +-24 semitones. DRIFT, SHAPE (sine to nearly square).
+  - **DIMENSION** (insert, send): the SDD-320: two BBD reads in antiphase, their difference added left and taken
+    right; the mono sum untouched. MODE (the four buttons), WIDTH, TONE.
+  - **TAPE**: 15 ips: DRIVE (saturation, the head bump at 65 Hz, the lost top), WOW (and flutter), HISS, **STOP**
+    (PLAY or STOP: the transport slows to nothing over a beat, pitch and level falling, and starts again; meant to be
+    automated). It uses the insert's CHOPPER ring.
+  - **RESONATOR** (insert, send): up to four tuned combs a side; MODE KEY (root, fifth, octave), NOTE (a note and its
+    octave), CHORD (the chord track's tones; the key's triad when there is none); NOTE, FEEDBACK, DAMPING. Retuned
+    in 20 ms.
+  - **LO-FI**: PHONE, RADIO, MEGAPHONE (a band, a small clipper); DRIVE, NOISE (hiss and crackle), TONE.
+- **What a program knows** (`FxCtx`, Process.cpp): the clock, the song's key and scale, the chord track's root and
+  tones now, the track's newest note (an insert's), the seed, the DSP-88 revision. A send has no note.
+- **The VOCODER's KEY** (`insert.key`, the song's `key` on an insert: -1 or missing, the track itself; 0..7 another
+  track): the key track's voices before its inserts, as one (`Engine::keyBuf`), heard when that track is muted too.
+  A track cannot key itself (refused). On MIX a KEY pick beside MIX (NONE, then the tracks); LO-RES a row.
+- **Sends as inserts**: HALL, PLATE, ROOM, GATED, SHIMMER, REVERSE, ECHO, PING-PONG, TAPE ECHO, ENSEMBLE, FLANGER,
+  PHASER are inserts too (`INS_HALL`..`INS_PHASER`, `insertSendFx`), the send's code (`FxSlotProc`) on the track with
+  the send's four parameters and a MIX (30 for the reverbs and echoes, 50 for the rest). An echo's TIME is its synced
+  division (1/16..1 BAR). Its wet as the send's at RETURN 100. The delay memory is made off the audio thread the first
+  time a song asks for it (`InsertProc::provision`, from `Engine::setSnapshot`); until then the insert passes dry.
+- **The send slot's list**: SPRING, HARMONIZER, ROTARY, DIMENSION, RESONATOR appended to `FX_TYPES` (the old
+  indexes hold). SPRING counts as a reverb (the chain puts it last, 3.1). A pack type picked on a slot starts at its
+  own settings; a list setting (TANKS, INTERVAL, MODE, SPEED, NOTE) is a pick, on MIX and LO-RES.
+- **Destinations FX A P1..FX C P4** (`F_T_FXP`, group EFFECTS, appended): a send slot's four parameters, song-wide as
+  FEED (every track's routes and lanes add). Named by the slot's effect: `EFFECT B · ROTARY · SPREAD`
+  (`FX B · ROTARY · SPREAD` short). MOD's cluster is FX.
+- **The budget** (22.8): FX_COST SPRING 200, HARMONIZER 100, ROTARY 100, DIMENSION 40, RESONATOR 100. INS_COST
+  HARMONIZER 100, VOCODER 300, SPRING 200, ROTARY 100, WAH, TREMOLO, EXCITER, DE-ESSER, RING MOD, DIMENSION 40,
+  FORMANT, TAPE, LO-FI 60, RESONATOR 100; a send's program as an insert what the send costs.
+- **SMART MIX** (SmartMix.cpp): each pack insert's level at its MIX from `packLevel` (its wet's power against the
+  track's, and whether it adds as amplitude or as power); the sends' from `packSendDb`; SPRING's tail as a hall's of
+  its LENGTH.
+- **Presets**: 13 send presets (DUB SPRING TANK, ROTARY FAST, DIMENSION D, THIRDS IN KEY, CHORD RESONATOR...), 58
+  insert presets (three to five a program: ROBOT VOICE, FUNK QUACK, BROWNFACE, DE-ESS, TAPE STOP, TELEPHONE...;
+  HALL INSERT, PLATE ON THE VOICE, SLAP ECHO... for the sends' programs).
+- **Icons**: one each, drawn (tools/icons/src/m-fxpack.mjs): a note and its third, a string synth with its
+  gooseneck, a spring's coil, a horn over its cabinet, a wah pedal, a swelling wave, a bulb, a mouth, an S struck
+  through, the ring modulator's sign, four push buttons, a cassette, a tuning fork, a handset. The pickers show them.
+- **The band** (ui/stellate.js `fxPackSong`, in `B.build` after the layers, before the chain and the budget): a
+  DE-ESSER first on every singer; dub a SPRING on slot A and TAPE on the chords; surf a SPRING slot, a short tank
+  and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
+  fifth) and pop's (a third in the key), never a singer's; a ROTARY on a gospel (FAST) or jazz (SLOW) organ; a
+  VOCODER on synth-pop and electro chords, its key the singer, else the drums; an EXCITER on the lead and the chords
+  of a genre the evaluation found too dark (25: `B.TOO_DARK`); a DIMENSION on the 80s' pop chords. A light touch
+  (exciter, de-esser, Dimension, tape) only on a track with no insert yet; three at most; an insert a layer doubles
+  goes on its double. What would push an insert past the DSP-88's budget is taken off, the last added first.
+  Chants get none.
+- **Tests.** `s88fxpack` (ctest): HARMONIZER's shift and harmony in key, DETUNE, as a send; VOCODER's bands follow
+  the key and are silent without it; SPRING rings, is dispersive, three tanks wide; ROTARY's speeds and inertia,
+  BRAKE; WAH, TREMOLO (depth, SYNC 1/8, HARMONIC sums back), VIBRATO; EXCITER, FORMANT, DE-ESSER (and LISTEN), RING
+  MOD, DIMENSION (mono untouched), TAPE STOP and WOW, RESONATOR in key and on a chord, LO-FI's band; a HALL insert
+  dry before provisioning, its tail after, MIX 0 exact; an ECHO insert synced; every program finite; a song with the
+  pack renders the same twice and through the scalar voices; a keyed VOCODER heard; SMART MIX's estimate within
+  1.5 dB of each insert's level. tests/ui: MIX (37) (the lists, VOCODER KEY and its refusal, one undo, HALL as an
+  insert at MIX 30, ROTARY's SPEED picked, FX B P3 and its label). Existing presets render bit for bit as before;
+  the band's songs change (s88golden).
