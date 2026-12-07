@@ -121,6 +121,7 @@ void scriptKey(const std::string& spec, std::string& key, int& m) {
 //   tap X Y | pen X Y       a finger or a pencil on glass (touch and pen pointer events)
 //   wheel X Y DY            scroll
 //   key NAME                a key down and up (space, enter, esc, left, a, cmd+z ...)    type TEXT   types each character
+//   text TEXT               text from the input method (UTF-8: é, kana), as the window's SDL text input sends it
 //   js CODE                 JavaScript in DMAOS (the result is printed)
 //   load SONG               a song of ui/songs (river.json), as the FILES page opens one
 //   page KEY                go to a page (arrange, notes, sound, table, mod, sample, voice, mix, perform, band, chords, files)
@@ -197,6 +198,7 @@ struct Runner {
         else if (op == "wheel") { float dy = 0; a >> x >> y >> dy; post(InputEvent::Wheel, x, y, 0, dy); run(17); }
         else if (op == "key") key(rest);
         else if (op == "type") { for (char ch : rest) key(ch == ' ' ? "space" : std::string(1, ch)); }
+        else if (op == "text") { InputEvent e; e.kind = InputEvent::Text; e.key = rest; e.t = t; m.io.post(e); run(20); } // an input method's text (UTF-8)
         else if (op == "js") { bool ok; const std::string r = m.cpuA->eval(rest, &ok); std::printf("js> %s\n", r.c_str()); if (!ok) fail("js: " + rest); run(17); }
         else if (op == "load") { m.cpuA->eval("S88L.fetchJSON('songs/" + rest + "').then(j => { if (j) S88V.setSong(j); else console.error('no song " + rest + "'); })"); run(100); }
         else if (op == "page") { m.cpuA->eval("S88V.go('" + rest + "')"); run(50); }
@@ -404,6 +406,13 @@ struct App {
             post(e);
             break;
         }
+        // text typed while a text field is open (SDL's text input, on only then): what the input method made of the
+        // keys (an accent from option-E then E, kana); the keys that typed it are dropped by host.js
+        case SDL_EVENT_TEXT_INPUT:
+            if (!ev.text.text || !*ev.text.text) break;
+            e.kind = InputEvent::Text; e.key = ev.text.text;
+            post(e);
+            break;
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: case SDL_EVENT_WINDOW_RESIZED: layout(); break;
         default: break;
         }
@@ -431,6 +440,14 @@ struct App {
         SDL_SetRenderVSync(ren, 1);
         followMode();
         host::installMenu([this](const std::string& id) { menu(id); });
+        // the keyboard and the clipboard: SDL's clipboard; its text input on while a DMAOS text field is open
+        m.cpuA->clipboardSet = [](const std::string& s) { SDL_SetClipboardText(s.c_str()); };
+        m.cpuA->clipboardGet = [this]() {
+            std::string s = m.cpuA->clip;
+            if (SDL_HasClipboardText()) if (char* t = SDL_GetClipboardText()) { s = t; SDL_free(t); }
+            return s;
+        };
+        m.cpuA->textInput = [this](bool on) { return on ? SDL_StartTextInput(win) : (SDL_StopTextInput(win), false); };
         host::startMidi([this](uint8_t s, uint8_t a, uint8_t b) { m.io.midiIn(s, a, b); });
         m.audioOpened(m.snd.openLive()); // (a line of the start-up screen's)
         for (const auto& f : files) open(f);

@@ -317,7 +317,7 @@ setting, off by default.
   turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
   reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
   `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
-- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
+- **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`). Each size is drawn for itself (12, 16, 24, 32: never one drawing scaled), snapped to the pixel grid, and `node tools/make_icons.mjs --check` runs a lint (`tools/icons/lint.mjs`: nothing clipped at the edge, a clear margin at 16 and up, no geometry off the grid, one-pixel outlines, no one-pixel colour or lone specks, even strokes, the weight, centring and size of the family) that the UI tests hold every icon to; `node tools/icon_review.mjs` draws review sheets at 1x, 2x and 4x.
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
   end to lengthen it. Fold rows to NONE, SCALE, CHORD (the chord track's notes) or ACTIVE (rows with notes).
@@ -657,7 +657,19 @@ scene.prog = id            // the chords under that scene, looped over its bars;
   its length (snapping to beats); drag it to move; + adds after; delete, duplicate, transpose the sequence, and pick
   a different sequence for the scene. A CHORDS editor also opens a sequence full width with a keyboard showing its
   notes and voice-leading, and a library of sequences (the Stellate cycles, the common ones by name: I V vi IV,
-  ii V I, the 12-bar blues, Andalusian, ...).
+  ii V I, the 12-bar blues, Andalusian, ...). A song the band made leads the library with its genres (built
+  (`band.genre`), a JOURNEY's a section each with the section on ARRANGE first, MORE LIKE's target then its source):
+  under a caption per genre, the changes the composer plays it (verse, chorus, bridge, by their cycle names) and its
+  style's idioms (blues 12-bar and quick change, jazz ii-V-I and rhythm changes, metal i bVI bVII, the Andalusian
+  cadence, one drops, gospel turnarounds, ...: `band.chordLibrary`), each written in the song's key and scale (bVI
+  where the scale has no flat sixth); then GENERAL and the common ones. It reads the song, so a saved song reopens
+  with it. LO-RES's LIBRARY sheet lists the same rows.
+- The scale a song is built in is its genre's mode on the machine (`band.scaleOfGenre`: ION MAJOR, DOR DORIAN, PHR
+  PHRYGIAN, LYD LYDIAN, MIX MIXOLYDIAN, AEO MINOR, HAR HARMONIC MIN, PMAJ PENTA MAJOR); a JOURNEY's is its opening
+  section's (a song has one scale: `band.sectionScales` gives each section's genre's); MORE LIKE takes the target's
+  from half way (below, a mode of the same colour by the dice), the notes moved degree for degree (`band.modeShift`).
+  A chord's numeral counts the scale's degrees when it has seven notes, the major scale's otherwise, on the screen as
+  in the engine.
 - The engine's chord track follows the scene's sequence at beat resolution; FOLLOW, PROGRESSION, THEME and the band
   composer read it.
 
@@ -2657,3 +2669,56 @@ the band's songs are measured against what each style's records sound like.
   long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
   move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
   no minimal techno row (TECHNO stands in for it).
+
+## 26. Text fields: one editor (2026-12-06, branch s88-text)
+
+Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
+and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
+
+Every field is one editor: `ui/os/text.js` (`S88Text`: the value, a caret and an anchor, words, lines, the undo of the
+typing, what a field takes) drawn by the kit's `K.textBox`, which `K.textField` (one line) and `K.textArea` (lines,
+wrapped at the width, at a space where it can, a scroll bar when they overflow) both are. The API is the old one;
+`K.textArea(id, x, y, w, h, o)` takes the same options (`o.lineH` for its pitch). A dialog's input of more than one
+line (`input.lines`) is a text area: the LYRIC pop-up (spec 21.x), where Return is a new line and cmd-Return (or WRITE)
+writes the words.
+
+- **Mouse.** A click puts the caret at the character clicked (the fonts' own advances: the pixel fonts have no kerning,
+  so a width is its characters'); a drag selects, a shift-click extends, a double-click takes a word, a triple-click the
+  line (a field: all of it). A drag held past the edge of a field that overflows scrolls it, the selection following.
+- **Keys** (a Mac's): the arrows (shift extends); option a word (option-delete deletes one); cmd-left and cmd-right the
+  line's ends, cmd-up and cmd-down the text's; Home, End, Page Up and Down; cmd-A; delete and forward delete (cmd: to
+  the line's start or end); typing or a delete replaces the selection; Return a new line in an area (cmd-Return keeps
+  it), OK in a field; Escape cancels; Tab and shift-Tab go to the next field drawn, all of it selected.
+- **Clipboard.** Cmd-C, X, V through `K.clip`, the machine's own copy and the system's (`K.clip.sys`): a browser's
+  `navigator.clipboard` for a copy (within the key's gesture) and the textarea's paste event for cmd-V (no permission
+  asked); the plugin's `juce::SystemClipboard` (`clipboardSet`, `clipboardGet` over the bridge); the native machine's
+  SDL clipboard. A paste is cleaned: line breaks a space in a field, tabs spaces, accents composed, capitals in a
+  field of capitals, and every character the VDP-88's character ROM lacks dropped (the three fonts' codepoints,
+  `S88Text.drawable`).
+- **Undo in the field.** Cmd-Z and shift-cmd-Z undo the typing while the field is open, a word at a time (a paste, a
+  cut, a run of deletes each a step). What is kept at OK or a click away is one undo step of the song, as before.
+- **Shown.** The selection a block with its letters white; the caret blinks, steady for a moment after a key; a field
+  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with the machine's scroll bar (`K.scrollbar`).
+- **Focus.** An open field keeps every key: no command runs (the space bar is a space, a letter a letter, cmd-S
+  nothing). A click outside keeps it. The plugin's editor takes the keyboard's focus while a field is open
+  (`keyFocus`: the plugin's window made key, then the editor and the web view given the focus afresh, so JUCE makes
+  the WKWebView the first responder), as hosts keep keys for their own shortcuts.
+- **Input methods.** A browser types through a hidden textarea that has the keyboard while a field is open (its input
+  and composition events: option-E then E is é, a dead key, kana); the canvas draws the field. The native machine turns
+  on SDL's text input while a field is open (`SDL_EVENT_TEXT_INPUT` through the IO-88 as a Text event; host.js drops
+  the key events that typed it). The Mac menu bar's Edit has Undo, Redo, Cut, Copy, Paste and Select All: the field's
+  while one is open, else the keys they stand for.
+- **LO-RES.** The keyboard gains a row: the caret left and right, SELECT ALL, CUT, COPY, PASTE; its own field is the same
+  editor at Silkscreen 16 (a tap puts the caret at the letter, a drag selects). A tap on a page's field opens the
+  keyboard with the caret at the end; a long press puts it under the finger. Every key is still finger-sized (26 px).
+
+What a host cannot do: a browser asks before `navigator.clipboard.readText` (LO-RES's PASTE, the plugin aside), and
+says no outside a secure page: the paste is then the machine's own copy; cmd-V from the keyboard never asks. A DAW
+whose Edit menu takes cmd-C, X, V before the plugin's view sees them keeps those keys (not testable here: no host in
+the tests); the rest of the editing is the field's. SDL shows no inline composition (an input method's candidate
+window, then its text).
+
+Tests: `tests/ui/text.js` (the model; the LYRIC pop-up's area by mouse and keys with a stubbed clipboard; a field's
+scrolling, a drag past its edge, Tab; input-method text; LO-RES by a finger, the pop-up on LO-RES), `tests/native/text.s88`
+(ctest `s88native_text`: the LYRIC pop-up typed into through the IO-88, its clipboard, an accent as SDL's text input sends
+it, Undo from the menu bar, the words written as one undo step).
