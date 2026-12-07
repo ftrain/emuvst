@@ -382,15 +382,14 @@ In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
 - Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
 - The **COMPOSE** page (it was BAND; section 13.9): the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
-  by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
-  language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
-  applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
-  is a song you then edit like any other: the screen goes to ARRANGE to show it.
-- **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
-  most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
-  through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
-  section sending the program changes (section 22). The star map and DRAW A PATH are gone (Paul, 2026-12-06): the
-  genres' x and y in ui/genres.json remain the composer's data (MORE LIKE's neighbourhood of a target).
+  by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre and make a NEW SONG in it, or MIX IT
+  IN to the song playing (section 34). A song made writes the chord track, a pattern per section per member (the
+  words applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88
+  preset), and is a song you then edit like any other. The themes and the drum lanes are the genre's own (the page no
+  longer shows or types them).
+- **JOURNEY** (a song through genres picked in order, a section each) was removed (section 34). The star map and DRAW
+  A PATH are gone too (Paul, 2026-12-06): the genres' x and y in ui/genres.json remain the composer's data (MORE
+  LIKE's neighbourhood of a target).
 - The words are also the DEVELOP mangle, and a theme is also the THEME mangle, so the language works live.
 
 ## 9. Content
@@ -1377,9 +1376,8 @@ After a song is made, dismiss the band view and go straight for the arrange view
   band" stays where it means the composer and its members (THE BAND: on the genre panel, STELLATE BAND on the start-up
   screen's system line). The page's key (`band`, `#band`), its commands (`band.*`), `V.band`, ui/stellate.js's `B` and
   the files (v-band.js, lo-band.js) keep the old name, so saved hashes and the command registry stay as they were.
-- **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
-  LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
-  is a tab away to build another.
+- **A song made goes to ARRANGE** (superseded by section 34: COMPOSE stays, to audition seeds and mixes; OPEN IN
+  ARRANGE, or a double-click on a genre, goes there).
 - **ARRANGE fills its height** (Paul: *"Arrange should use 100% of the vertical space available to it"*): under the
   section row and the chord lane, the track rows share what is left, up to 96 pixels a row (40 before), the pixels a
   division leaves over a pixel each to the first rows, so eight tracks end on the page's foot. Fewer tracks get taller
@@ -1753,8 +1751,7 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
 - **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
   `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
   reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
-- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
-  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **NEW SONG and MIX IN** (BUILD and MORE LIKE) hand SMART MIX their genre's lean (B.smartProfile). The SMART MIX button hands it the song's BAND genre, if any.
 - **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
   estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
   track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
@@ -1806,9 +1803,9 @@ screen's table in ui/model.js M.INSERT_TYPES):
 Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
 into the track."*
 
-- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on COMPOSE (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
-  `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
-  One undo step; the same seed gives the same song; RE-ROLL a new seed.
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**: COMPOSE's MIX IN (section 34: 25, 50, 75 or 100%, the commands
+  `band.mixAmount`, `band.mixIn`), `B.moreLike(song, {genre, amount, seed})` in ui/stellate.js. One undo step; the
+  same seed gives the same song.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
   velocities, note lengths, register, onsets (a 16-step histogram) and density, its drums' main pattern lane by lane,
   its chord style (PLAIN, SEVENS, NINE, DOM7, JAZZ), its instruments, its production (section 16) and its master.
@@ -1829,13 +1826,9 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on COMPOSE, `via`),
-  the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
-  first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
-  members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
-  genre and amount is its scene's name on ARRANGE. (It was a path across the star map; the map is gone: section 22.)
+- MORE LIKE's JOURNEY mode (and `B.journeyMix`) was removed (section 34).
 - Tests: tools/test_morelike.js (6 songs x 40 genres at 0, 50 and 100%; contours, chords, sections, lyrics; the
-  target's tempo, swing, kit and instruments at 100%; determinism and re-roll; three journeys).
+  target's tempo, swing, kit and instruments at 100%; determinism and re-roll).
 
 ## 19. SUBs: nested sequences inside a pattern (2026-12-06, branch s88-subseq)
 
@@ -2850,13 +2843,12 @@ instrument and is not cast.
   African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
   cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
   a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
-  `castPlaying`; a journey's kits keep their clap).
+  `castPlaying`).
 - **`tr.role`** is written by `dress` (DRUMS, BASS, KEYS or PAD, LEAD or VOICE), so MXA-88 and SMART MIX no longer
   guess it from the track's name.
 - **MORE LIKE** casts through the same table: the target's song is built (and so cast) as before, and a singer moved to
-  a genre with no singer of its own takes that genre's vocal style (`castVoice`). **JOURNEY** keys a member's programs by
-  `B.castKey` (the sound and its style; a kit and its crash), so FOLK ROCK's tenor and DEATH METAL's growl are two
-  programs of the same VOX LEAD.
+  a genre with no singer of its own takes that genre's vocal style (`castVoice`). (JOURNEY's `B.castKey`, a member's
+  programs keyed by sound and style, went with JOURNEY: section 34.)
 - **The budget** (22): a cast choir costs its singers (GROWL two, BARBERSHOP a lead and a trio); `fitBudget` runs as
   before. Over the 516 genres at seeds 1 to 3, one build is thinned (HYMN, seed 2) against eight before; the busiest
   section asks 252 slots.
@@ -3087,3 +3079,186 @@ Each is at most 18 slots a note with its layer (STRUM CHOIR: 12 for the altos, 6
 commands, every edit one undo, leaving MANGLE drops the chain; LO-RES's OPERATOR view, its ADD by touch, the kind sheet,
 and the parity routes. `tools/check_content.js` checks a MANGLE's chain (two at most, known mangles, something to its
 left).
+
+## 32. Pages, round 2: the signal's way on MIX, the disk box, rows of one size (2026-12-06, branch s88-pages2)
+
+Paul: *"Where is Master in the mix? Is that the right place for it?"* *"The levels in the mix: the bars sometimes have a
+black line between and sometimes don't."* *"Everything is weirdly centered and big, and the icons are all 2x too big."*
+
+- **MIX, a strip top to bottom as the engine runs it** (Process.cpp `Engine::mix`, then Master.cpp): DAC (the converter,
+  its mode at the rule's end) → INSERTS (three in series) → EQ (its switch, the low cut first, then LO, MID, MF, HI) →
+  TRIM (the MXA-88's bands and the level it made up) → LEVEL (pan, level and mute: the strip's gain) → SENDS (after the
+  fader) → TO MASTER. Each stage has a small caption and rule (`stage`). The engine has no stereo width on a strip
+  (WIDTH is a voice's unison spread), so the strip shows none.
+- **The master strip**, at the right end of the strips, as a console's: TRACKS + RETURNS in, then LEVEL (the master
+  volume, the transport's VOL), TRIM (COMP and the song's GAIN), MONO BASS, GLUE, LIMITER (and its ceiling), TAPE (after
+  the limiter, as Master.cpp has it), DAC (dither and bits), then OUT: the output's meter beside the limiter's gain
+  reduction. The bottom panel's MXA-88 · MASTER and the header's MASTER field are gone; the insert editor takes the
+  bottom's width.
+- **One rule for stacked bars**: every bar of a strip is 12 high with `V.BAR_GAP` (2, ui/os/screen.js) under it, in
+  every stage (the low cut's slider drawn the bars' height: it was a shorter bar, so its gaps were wider). The meters'
+  segments are whole pixels with one between (they were fractional, so a gap came and went).
+- **Insert tabs**: the insert editor's title bar has a tab an insert of the selected track (its type's icon and name,
+  in order; a bypassed one greyed) and + for another.
+- **SMART MIX's report**: UNDO and CLOSE are a row of their own inside the panel, the table under them.
+- **COMPOSE**: the genre count starts after the title's own width.
+- **FILES**: three tabs, DISK BOX, PRESETS, INIT (NEW SONG and its FROM A GENRE are gone: COMPOSE makes songs from
+  genres; `song.demo` and `song.template` with them; NEW SONG… opens the disk box). The disk box: **EMPTY SONG**
+  (`song.init`) first, then your saved songs on the YOUR SONGS shelves, then the DEMOS (the INIT template is the empty
+  disk). The title bar's save, export and import are the only ones (FILES's copies are gone). PRESETS' kind tabs carry
+  icons. INIT: a grid from the top left, buttons of one size, each icon at its own drawn size (16 where it has one).
+- **The disks' colours** (`P.diskLook`, ui/os/png.js; the disk box and the exported PNG agree, gfx.js `dk0`..`dk7`):
+  the plastic by the genre's family (ELECTRONIC navy, ROCK oxblood, ROOTS brown, SOUL plum, WORLD green, CHOIR slate,
+  AMBIENT teal; no genre, black), the label's band by the tempo (under 90 blue, under 120 green, under 140 amber,
+  faster red). The PNG's palette carries the shell (entries 1 and 2).
+- **PERFORM and ARRANGE rows**: the rows still share the height, but a row's controls (name, mute, solo, pattern,
+  FOLLOW, the bars) are one size (`V.PERF_BH`, 20) at its foot (`V.rowFoot`), grey above. ARRANGE's CHORDS button is
+  gone (the CHORDS tab is there).
+- **NOTES, mangle sets**: the star lists every set: yours, then the factory's (ui/presets/mangles.json) by the kind of
+  track each is for, this track's first; a set with a mangle this track cannot run is greyed with the kind it is for (a
+  set fits by its mangles' types, not its label). **SAVE MANGLE SET…** (`mangle.saveSet`) keeps the chain as a user
+  preset (as KEEP keeps a sound); `preset.load` with `op` loads a set onto a MANGLE operator's chain. LO-RES: SETS.
+- **NOTES tools**: SUB has its word; the chord pick lost its DRAW caption so the row fits a MONO track.
+
+![MIX: each strip in the engine's order, the master strip at the right end](pages2/mix.png) ![PERFORM: four tracks, the controls at each row's foot](pages2/perform-4.png)
+![FILES: the disk box, EMPTY SONG first](pages2/files-disk.png) ![an exported floppy: BOSSA BAND, WORLD's green, 132 BPM's amber](pages2/floppy-bossa.png)
+![FILES: INIT](pages2/files-init.png) ![NOTES: the mangle sets](pages2/notes-mangles.png)
+
+## 34. COMPOSE: a new song from a genre, a genre mixed in; JOURNEY removed (2026-12-06, branch s88-compose2)
+
+Paul: *"The compose interface is very confusing. The stuff up top with the drum pattern and textual patterns is
+baffling and no one wants it. I think you should get rid of journeys entirely. I do like the ability to push a song
+towards a genre. I want to: 1) Make a new song from a template, with different seeds. 2) Mix another genre on top of
+the current song and have that immediately start playing without returning me to the song, and then I want to be able
+to undo it if it sounds bad."* And: *"When I double-click a genre line in compose just go to that song in arrange and
+start playing it."*
+
+- **JOURNEY is gone**: `B.buildJourney`, `B.journeyMix`, `B.journeyGenres`, `B.castKey`, MORE LIKE's `journey` and
+  `via`, the journey branches of `B.sectionGenres` and `B.songGenres` (the chord library), its commands
+  (`band.journey*`, `band.buildJourney`, `band.mlJourney`), LO-RES's JOURNEY view, its tests and
+  `tests/fixtures/journey-gregorian-techno.json` (s88smartmix measures the demo songs only now). What other features
+  use stays: a track's programs and a section's program changes, scene names, the budget. A song built as a journey is
+  an ordinary song: it loads and plays, its programs and program changes as they were (its CHORDS library leads with
+  its first genre).
+- **The top panel's internals are gone**: the drum lanes, the four themes as text and grids (`band.drumStep`,
+  `band.theme`). A song is made from the genre's own.
+- **COMPOSE** (ui/os/views/v-band.js) is the genre list (by family or a column, SEARCH, ANY) and one panel:
+  - the genre: its family, year and place; its tempo, key and scale; its players (the cast's sounds), small;
+  - **A NEW SONG IN THIS GENRE**: SEED (a number field), **ANOTHER** (the next seed's song) and **NEW <GENRE> SONG**
+    (`band.newSong`, `band.another`): the song made at the seed replaces this one (one undo step, `NEW DUB SONG`)
+    and plays from the top (the transport stopped, `locate {bar: 0}`, PLAY). **COMPOSE stays.** Paul had asked for a
+    song made to go to ARRANGE (13.9); auditioning seeds one after another wants the list and ANOTHER under the
+    finger, so a made song stays on COMPOSE with **OPEN IN ARRANGE** a button away, and a double-click goes there;
+  - **MIX IT INTO THIS SONG**: 25%, 50%, 75%, 100% and **MIX IN <GENRE> <AMOUNT>** (`band.mixAmount`, `band.mixIn`):
+    MORE LIKE (section 18) at the seed, then SMART MIX with the genre's lean, as one undo step (`MIX IN DUB 50%`).
+    Playing, the song goes to the engine as `replaceSong` and is heard from the next bar, without a stop; stopped,
+    it plays. MIX INs stack, a step each;
+  - **UNDO <STEP>** (`band.undo`), big: the last NEW SONG or MIX IN taken back (only those: it is disabled after
+    another edit), the same way: playing, at the next bar;
+  - **OPEN IN ARRANGE** (`band.toArrange`), and a line of what was done: "New DUB song, seed 12: 70 BPM, G MINOR, 4
+    tracks.", "Pushed 75% toward TECHNO: tempo 70 to 117, 3 sounds, bass part, effects." (80 characters at most:
+    the parts that do not fit are left off).
+  - **A double-click on a genre** (`band.play`): its song at the seed, on ARRANGE, playing from the top; one undo step.
+  The header's count no longer runs under the title (it starts after the title's drawn width).
+- **LO-RES** (lo-band.js): three views. GENRES: the list; a tap picks, a **double tap** plays a new song on ARRANGE (a
+  double tap, not a long press: LO.list counts a second touch only after a first that was a tap, so two flicks to
+  scroll never make a song); NEW SONG: the genre, SEED, ANOTHER, NEW SONG, UNDO, ARRANGE, the line; MIX IN: the four
+  amounts, MIX IN, UNDO, ARRANGE, the line.
+- **The engine: a song replaced at the bar** (`Studio::replaceSong`, the command `replaceSong`; ui/bridge.js sends it
+  for the next song after `M.replaceSoon()`; `V.replaceSong`; `V.undo` and `V.redo` of a whole-song step use it
+  too). `setSong` swaps at the next audio block and keeps the transport's position counted from the old song's loop
+  start, which is right for an edit but not for another song (a shorter one would play from a place it does not
+  have). A `replaceSong` snapshot is marked `atBar`: playing, the audio thread holds it (`Engine::waiting`) and cuts
+  the block on the next bar's first sample (Process.cpp: the part before the edge, the snapshot in, the rest), so
+  the old song plays to the edge and the new one from it. `Engine::adopt` takes the arrangement's bar from the latest
+  loop start any track has reached and `rebaseAt` puts every track on that bar of the new song (past its end: from
+  its top, as the loop would); what the old song had scheduled from the edge on goes, with those notes' ends; what
+  sounds rings out. Stopped, the song is in at once. A newer song while one waits takes its place and waits for the
+  same bar. Deterministic: `tests/s88replace.cpp` (blocks of 333 samples, so the bar falls inside one): the old
+  song's last beat at 44, the new song's first at 48, its sections where its own bars put them, every beat once; a
+  2-bar song at bar 6 from its top and looping, a beat every quarter (no catch-up rush); stopped, at once; a newer
+  song waits for the same bar; the same song replaced is the same notes; the same twice.
+- Tests: tests/ui/tests.js (NEW SONG plays from the top and stays, ANOTHER, UNDO twice back to RIVER, OPEN IN
+  ARRANGE; MIX IN while playing is a `replaceSong` with no stop, stacks, UNDO the same way, stopped it plays; a
+  double-click plays on ARRANGE, one step), tests/ui/lores.js (the same by a finger; a flick then a tap is no song),
+  the walks (NEW SONG, ANOTHER, MIX IN and `band.play` may start the transport: they are meant to),
+  tools/test_band.js and tools/test_morelike.js without journeys.
+
+![COMPOSE: a new DUB song](compose/compose_new.png) ![COMPOSE: TECHNO mixed in at 75%, still playing](compose/compose_mix.png)
+![LO-RES: GENRES](compose/lores_genres.png) ![LO-RES: NEW SONG](compose/lores_new.png) ![LO-RES: MIX IN](compose/lores_mix.png)
+
+## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)
+
+Paul found DRIVER and the cube confusing: *"Driver in particular doesn't seem to have much to do with the
+oscillators."* DRIVER is now drawn as what it does and says what it drives; SOUND shows the operators it drives; the
+cube's axes are named by what changes along them and the cube is laid flat as a GRID you click in.
+
+### DRIVER
+
+- **Targets.** Each table says what it drives, under its toolbar. ARP: TO THE NOTE, EVERY OPERATOR (the pitch of the
+  whole note). FILTER: TO THE FILTER and its type (LOW 12, ADDED when the sound has none). WAVE and PULSE: TO and a
+  button per operator in its kind's colour (`drv.ops`, the table's `ops` bits, which the engine already read), and ALL
+  (`k: 4`: every operator it can drive). What a table can drive is the engine's rule, and the rest are ghosts with
+  the reason: WAVE sets the wave of an OSC or a PD (its shapes), PULSE the width of an OSC's pulse waves ("Operator B
+  is SAMPLE. PULSE drives OSC operators"). A target already set on another kind can still be turned off.
+- **SOUND shows it.** An operator a table reaches wears **DRIVEN** on its card (ARP reaches every operator; WAVE and
+  PULSE their targets); its tip names the tables, a click opens DRIVER. While a note sounds, the card's wave picture
+  is the wave and width the tables set this tick (amber), from the engine's status: `drvRow[t]` is now `[arp, wave,
+  pulse, filter rows, pad, ticks, wave, width]` (the ticks the newest driven voice has run, the WAVE table's wave
+  and the PULSE width now, -1 the operators' own; `Status::drvTick`, `drvWave`, `drvPw`).
+- **Each table drawn as what it does**, above its rows (which stay the precise editor), in one well each: ARP a
+  staircase of semitones over the note (an absolute row from C4; the note itself dotted); WAVE a cell a row, the wave
+  it sets drawn in it (at the PULSE table's first width, an operator's own wave for KEEP, dimmed for TEST and MUTE),
+  its name and flags under it; PULSE the pulse itself, a cycle every few ticks, its high part as wide as the width
+  then; FILTER the cutoff's curve over the ticks, filled, the resonance marked where a row sets it. The ticks drawn:
+  the first time through and one more round of the loop (a LOOP an arrow back along the top, the rounds after it
+  fainter), or to the END (a bar) and a little after, 8 to 128 ticks. A click on a stretch picks its row. The pictures
+  come from the driver run on the screen (`V.drv.sim`: the engine's `driverTick`, tick by tick).
+- **The row playing and the tick, on both.** The row each table plays is lit amber in the rows and in the picture
+  (past an END, the last row, holding); the tick a note is on is an amber line in the picture (a looping table's goes
+  round its loop) and a bar under the playing row (how far through its ticks).
+- **AUDITION** (`sound.audition`, held: `{on}`; a tap for the walks): a note held with the tables running (C on the
+  keyboard's octave, or the pad's note), the release when let go; not an edit. On DRIVER, TABLE and LO-RES.
+- **STARTS** (was DRIVER PROGRAMS): CHORD ARP, MINOR ARP, OCTAVE BOUNCE, SID DRUM, SID KICK, PWM SWEEP (a pulse wave
+  and its sweep), FILTER PLUCK, FILTER SWEEP, VIBRATO. A start replaces the driver (one undo); its WAVE and PULSE
+  tables go on every operator they can drive.
+- The WAVE and PULSE target buttons left the settings panel (they are on the tables now).
+- **LO-RES**: TABLES has the same picture for the table shown (48 high, its cells finger-wide), the targets as a row
+  of buttons, the toolbar above the rows, AUDITION beside the four tabs, STARTS (a sheet) at the end.
+
+![DRIVER](drivecube/driver.png) ![SOUND: DRIVEN](drivecube/sound.png) ![LO-RES DRIVER](drivecube/lores-driver.png)
+
+### The cube
+
+- **Named axes.** A set's axes are named by what grows along them. The factory cubes carry names in tables.json
+  (`axes`, written by tools/make_tables.py): VOWEL CUBE VOWEL, DARKER, HEAD VOICE; ANALOG CUBE SHAPE, DARKER, WIDTH;
+  DIGITAL CUBE HARMONICS, GRIT, SPREAD; FM CUBE RATIO, BRIGHTER, GRIT; ORGAN CUBE LOW BARS, MID BARS, HIGH BARS;
+  FORMANT CUBE OPEN, FRONT, RING; SYNC CUBE RATIO, SHAPE, SOFT; SAMPLED CUBE INSTRUMENT, SUSTAIN, HIGHER. Every other
+  set (the rows, a user's cube) is named from its frames' spectra (`V.tableAxes`): along each axis, from its first
+  layer to its last, the brightness (the centroid of harmonics 1 to 32), the odd harmonics' share, the share above the
+  eighth and how many harmonics there are; the largest change names it (BRIGHTER or DARKER, HOLLOW or FULLER, GRIT or
+  SMOOTHER, HARMONICS or PURER), else PHASE when the shape changes and the spectrum does not, else MORPH; no two axes
+  share a name. (SAW: HARMONICS, sine to saw; PWM: HARMONICS.) The names are on the cube's axes, the operator's
+  position bars, GRID's edges and Z bar, and the tips of the automorph's points; LO-RES's bars too.
+- **GRID** (a fourth view, `grid16`; what a track's cube opens to, and a NEW CUBE): the frames flat, X across and Y
+  up, a layer of Z at a time; each cell the wave there (between two layers, the wave in between), the cells heard
+  lit by their weights, the operator's place a dot, the automorph's path drawn across it with its legs' times. A
+  click puts the operator there (`table.place`: X and Y, one undo step); with AIM a click adds a point at the
+  layer its Z bar sets (`morph.aimPoint`). Z is the operator's own bar under the grid, named; a set the operator does
+  not play shows the layer picked (`table.layer`) and a click picks a frame. A row of frames wraps, eight a line (a
+  click there is a frame). The 3D cube stays as CUBE.
+- **AUDITION** on TABLE's header.
+- **LO-RES**: GRID is TABLE's second view: the grid (a tap moves the operator, or aims), Z as a bar (or the layers as
+  buttons), AIM and AUDITION.
+
+![GRID](drivecube/table-grid.png) ![CUBE](drivecube/table-cube.png) ![LO-RES GRID](drivecube/lores-grid.png)
+
+**Tests.** `s88driver`: the status's ticks, wave and width after ten ticks. tests/ui: DRIVER (38) (STARTS on the
+operators each table can drive; a SAMPLE and a PD as ghosts with their reasons; a target off, undo, ALL; the pictures
+and a click on a stretch; the simulation's widths and its LOOP tick; DRIVEN on A and C, not B, its tip, the driven
+wave picture, the click to DRIVER; AUDITION's note on and off; no lints); TABLE (38) (a factory cube's names, a row's
+derived name, a click in GRID places the operator and one undo, Z, AIM adds points at the layer's Z, a layer picked
+when it does not play, the cube's axes by name, LO-RES's GRID by a tap); the walks reach the new commands.
+tests/native/drivecube.s88 makes the pictures here.
+
+**Not done yet**: dragging a row's stretch in a picture to change its ticks; the names of a user's axes typed by hand.
