@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.22)
 project(emuvst VERSION 0.1.0 LANGUAGES C CXX)
 
+# ccache when it is there (brew install ccache): a fresh worktree's build, and a branch switched back to, reuse the
+# objects any checkout already compiled
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+  set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+  set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 

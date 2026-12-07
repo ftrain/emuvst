@@ -135,8 +135,13 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target STELLATE88_VST3 STELLATE88_AU STELLATE88_Standalone
 cmake --build build && ctest --test-dir build      # smoketest, s88test, s88sound, s88mix, s88golden, s88tune, s88wasm, s88bridge
 node tests/ui/run.js                               # the screen: every page and control, and the layout lint
-./wasm/build.sh                                    # the browser engine (needs Emscripten)
+QUICK=1 node tests/ui/run.js                       # the same, shorter walks (a merge's check; the full run before a push)
+TIMES=1 node tests/ui/run.js                       # ... and the slowest tests listed after
+./wasm/build.sh                                    # the browser engine (needs Emscripten; only what changed, CLEAN=1 for all)
 ```
+
+With `ccache` installed (`brew install ccache`) CMake uses it, so a fresh worktree's build reuses what another
+checkout already compiled.
 
 The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 `~/Library/Audio/Plug-Ins/VST3` or `.../Components` on macOS.

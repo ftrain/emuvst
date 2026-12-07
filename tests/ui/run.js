@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { boot } = require('./harness');
 const only = process.argv[2];
-const results = [];
+const results = [], times = []; // (TIMES=1: the slowest tests, after the results)
 // a test awaiting what never comes (a real timer: the screen's run on the virtual clock) empties node's loop, and node
 // would leave quietly with 0: say which, and fail
 let current = '';
@@ -22,12 +22,14 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
   };
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
-    const before = H.errors.length; current = name;
+    const before = H.errors.length, t0 = Date.now(); current = name;
     try { await fn(); if (H.errors.length > before) throw new Error('errors: ' + H.errors.slice(before, before + 3).join(' | ')); results.push([name, 'ok']); }
     catch (e) { results.push([name, 'FAIL', e && e.message ? e.message.slice(0, 1500) + (process.env.STACK ? '\n' + e.stack : '') : String(e)]); }
+    times.push([Date.now() - t0, name]);
   }
   let fails = 0;
   for (const [n, r, m] of results) { if (r !== 'ok') fails++; process.stdout.write(`${r === 'ok' ? 'ok  ' : 'FAIL'} ${n}${m ? '\n     ' + m.replace(/\n/g, '\n     ') : ''}\n`); }
+  if (process.env.TIMES) { process.stdout.write('\nthe slowest:\n'); for (const [ms, n] of times.sort((a, b) => b[0] - a[0]).slice(0, 12)) process.stdout.write(`  ${(ms / 1000).toFixed(1).padStart(6)} s  ${n.slice(0, 100)}\n`); }
   process.stdout.write(`\n${results.length - fails} of ${results.length} passed\n`);
   process.exit(fails ? 1 : 0);
 })().catch(e => { process.stdout.write('HARNESS ' + (e && e.stack || e) + '\n'); process.exit(2); });

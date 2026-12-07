@@ -17,7 +17,12 @@ module.exports = (H, assert) => {
   const { M, K, V, U } = H;
   const O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, C = window.S88C, St = window.S88State, X = window.S88Transport;
   const T = {};
-  const STEPS = +(process.env.FUZZ || 1400), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || 2500), PLATEAU = +(process.env.PLATEAU_LO || 300);
+  // QUICK=1 (a merge's check): shorter walks, the invariants still after every step, but not every command need be
+  // reached and the coverage files are left as they are. The full walk (the default) is the one before a push.
+  const QUICK = !!+(process.env.QUICK || 0);
+  const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 1400)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
+  const write = (f, text) => { if (!QUICK) fs.writeFileSync(f, text); };
+  const allReached = (never, msg) => { if (QUICK) { if (never.length) console.log(`     (QUICK: ${never.length} not reached, not checked)`); } else assert.deepStrictEqual(never, [], msg); };
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the
   // HI-RES pages' are not in force there). The mode stays put in a walk (view.lores is the LO-RES walk's to cover)
@@ -141,14 +146,14 @@ module.exports = (H, assert) => {
     const mine = C.all().filter(c => lores ? c.scope === 'lores' : !isLo(c));
     const never = mine.filter(c => !C.reached.has(c.id)).map(c => c.id).sort();
     const covered = { seed: SEED, steps, commands: mine.length, reached: mine.length - never.length, never, counts: Object.fromEntries([...C.reached.entries()].sort()) };
-    fs.writeFileSync(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
+    write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
     const nodes = new Set(); for (const e of edges.keys()) e.split('\u0000').forEach(n => nodes.add(n));
     const q = s => '"' + s.replace(/"/g, '\\"') + '"';
     const dot = ['digraph commands {', '  rankdir=LR; node [shape=box, fontname="Helvetica"]; edge [fontsize=9, fontname="Helvetica"];']
       .concat([...nodes].sort().map(n => '  ' + q(n) + ';'))
       .concat([...edges.entries()].map(([e, ids]) => { const [a, b] = e.split('\u0000'); const list = [...ids].sort(); return '  ' + q(a) + ' -> ' + q(b) + ' [label=' + q(a === b ? list.length + ' commands' : list.join('\\n')) + (a === b ? ', tooltip=' + q(list.join(' ')) : '') + '];'; }))
       .concat(['}']);
-    fs.writeFileSync(path.join(__dirname, file.replace('commands-covered', 'commands') + '.dot'), dot.join('\n') + '\n');
+    write(path.join(__dirname, file.replace('commands-covered', 'commands') + '.dot'), dot.join('\n') + '\n');
     if (K.legacyLint.size) console.log('     on the pages being redrawn (SOUND, TABLE, BAND), text that overflows: ' + [...K.legacyLint.values()].slice(0, 6).map(l => l.page + ' ' + l.id + ' "' + l.text + '"').join(', '));
     console.log(`     walked ${taken.length} steps (seed ${SEED}${lores ? ', LO-RES' : ''}): ${covered.reached} of ${covered.commands} ${lores ? 'LO-RES ' : ''}commands reached, ${nodes.size} states, ${edges.size} edges`);
     if (failure) {
@@ -157,7 +162,7 @@ module.exports = (H, assert) => {
       assert.fail('step ' + failure.at + ': ' + failure.why.join('\n') + '\nshrunk from ' + steps.length + ' to ' + small.length + ' steps; the replay:\n' + small.map(s => '  ' + s.id + ' ' + JSON.stringify(s.args)).join('\n') + (again ? '\nwhich fails with: ' + again.why.join(' | ') : '\n(the replay alone passes: the failure needs the steps before)'));
     }
     await reset();
-    assert.deepStrictEqual(never, [], 'every registered command is reached');
+    allReached(never, 'every registered command is reached');
   }
   // ======================================================================= LO-RES, by touch (spec 13.7)
   // The LO-RES walk is a finger on the glass: each step taps, drags or holds a control on the screen (touch events, not
@@ -314,7 +319,7 @@ module.exports = (H, assert) => {
       return false;
     }
     for (const id of unreached()) {
-      if (failure) break;
+      if (failure || (QUICK && n >= 1200)) break; // (QUICK: the commands left get a few hundred gestures, not all they need)
       if (C.reached.has(id)) continue;
       for (let attempt = 0; attempt < 2 && !C.reached.has(id) && !failure; ++attempt) {
         const path = LO.pathOf(id) || [], kind = (path.find(x => x[2] && x[2].track) || [])[2];
@@ -327,11 +332,11 @@ module.exports = (H, assert) => {
     }
     const never = unreached().filter(id => !(H.touched && H.touched.has(id))).sort(); // (a scripted touch test, tests/ui/lores.js, may have reached it with a finger)
     const covered = { seed: SEED, gestures: n, explored, commands: want.length, reached: want.length - never.length, never, byTouchTests: unreached().filter(id => H.touched && H.touched.has(id)).sort(), tried: Object.fromEntries(never.map(id => [id, [].concat(...(LO.pathOf(id) || []).map(x => trail[x[0]] ? ['(' + x[0] + ')'].concat(trail[x[0]].slice(-4)) : []), trail[id] || [])])), counts: Object.fromEntries([...C.reached.entries()].filter(([id]) => wantSet.has(id)).sort()) };
-    fs.writeFileSync(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
+    write(path.join(__dirname, file + '.json'), JSON.stringify(covered, null, 1) + '\n');
     console.log(`     walked ${n} gestures by touch (seed ${SEED}, LO-RES; ${explored} looking around, then each one left): ${covered.reached} of ${covered.commands} LO-RES routes reached`);
     await reset();
     if (failure) assert.fail('gesture ' + n + ': ' + failure.why.join('\n') + '\nthe last gestures:\n  ' + log.slice(-15).join('\n  '));
-    assert.deepStrictEqual(never, [], 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger, in the walk or in a touch test');
+    allReached(never, 'every command LO-RES reaches (LO.add covers, less LO.EXCLUDE) is reached by a finger, in the walk or in a touch test');
   }
   const back = async f => { try { await f(); } finally { LORES = false; U.lo.on = 0; H.frames(1); } };
   T['the command graph, walked: every command reached, the invariants after every step'] = () => back(() => walk(false, STEPS, 'commands-covered'));
