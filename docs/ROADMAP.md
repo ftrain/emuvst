@@ -213,7 +213,9 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - **Decided (Paul):** STELLATE 88 becomes a branch of the existing Stellate project on GitHub, and releases are tagged
   from now on (v0.x while it moves fast).
 - The C64 plugin (EmuVST) moves to a repository of its own (its history kept); this one is STELLATE 88 alone.
-- README, LICENSE (**GPLv3**, Paul: open and always will be; JUCE is used under its GPLv3 terms), CONTRIBUTING, a code of
+- README, LICENSE (**GPLv3**, Paul: open and always will be. JUCE 8 and 9 are AGPLv3 or commercial, not GPLv3: GPLv3
+  code may be combined with AGPLv3 code (section 13 of each), so our code stays GPLv3 and the plugins, as built with JUCE,
+  carry AGPLv3's terms too; the web build and the engine use no JUCE and are GPLv3 alone. Checked again before release), CONTRIBUTING, a code of
   conduct, the docs folder reorganised (the spec of record, the manual, the architecture, the roadmap).
 - The website: the web build is the site (it already runs in a browser), hosted on **Cloudflare** at stellate.app
   (Paul: eventually). Old work is not precious: the earlier versions (the C64 plugin, MULTI86, the old Stellate) are
