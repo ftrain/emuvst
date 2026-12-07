@@ -887,7 +887,10 @@ void develop(int word, const MangleCtx& c, NoteList& io, NoteList& tmp) {
     }
 }
 
-uint32_t stageSalt(const MangleCtx& c, int si) { return hash32(c.song->seed, uint32_t(c.t), uint32_t(c.bar), uint32_t(si) + 101u); }
+uint32_t stageSalt(const MangleCtx& c, int si) {
+    const uint32_t h = hash32(c.song->seed, uint32_t(c.t), uint32_t(c.bar), uint32_t(si) + 101u);
+    return c.layer < 0 ? h : hash32(h, uint32_t(c.layer) + 7u, 0x4C41u); // (a layer's chain throws its own dice)
+}
 } // namespace
 
 // ====================================================================== bars, live, bake
@@ -945,7 +948,7 @@ void runMangles(const MangleCtx& c, NoteList& io, NoteList& scratch) {
     io.sort();
 }
 
-void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch) {
+void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& out, NoteList& carryOut, NoteList& scratch, NoteList* preFollow) {
     out.clear();
     carryOut.clear();
     MangleCtx c = c0;
@@ -1002,8 +1005,9 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
     }
     for (int i = 0; i < out.n; ++i)
         if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryOut.add(x); }
-    if (c.pattern == nullptr && c.nLive == 0) return; // a rest: no pattern, so none of its mangles (but an ARP's live notes)
+    if (c.pattern == nullptr && c.nLive == 0) { if (preFollow != nullptr) preFollow->clear(); return; } // a rest: no pattern, so none of its mangles (but an ARP's live notes)
     runMangles(c, out, scratch);
+    if (preFollow != nullptr) { preFollow->n = out.n; std::copy(out.e, out.e + out.n, preFollow->e); }
     // the track follows the chords: after the mangles, each note from the home chord to the chord under it (at its beat);
     // not on drums, and not when the pattern's own mangles already read the chord track (FOLLOW, PROGRESSION, THEME)
     if (c.track->follow != FOLLOW_OFF && c.mode != MODE_DRUMS && c.song != nullptr) {
@@ -1013,6 +1017,22 @@ void buildBar(const MangleCtx& c0, const BarSource& src, long kStart, NoteList& 
         if (!own)
             for (int i = 0; i < out.n; ++i) out.e[i].n = int16_t(clampNote(followTrack(*c.song, out.e[i].n, chordAtStep(c, out.e[i].t), c.home, c.track->follow)));
     }
+}
+
+void layerBar(const MangleCtx& c, const OpLayer& L, const NoteList& in, bool plays, const NoteList& carry, NoteList& out, NoteList& carryNext, NoteList& scratch) {
+    out.n = in.n;
+    std::copy(in.e, in.e + in.n, out.e);
+    carryNext.clear();
+    for (int i = 0; i < out.n; ++i)
+        if (out.e[i].t + out.e[i].len > float(c.steps)) { MNote x = out.e[i]; x.t -= float(c.steps); carryNext.add(x); }
+    if (!plays && c.nLive == 0) { out.clear(); return; }
+    MangleCtx lc = c;
+    lc.mode = MODE_POLY;  // (a layer is polyphonic: its chain is a POLY track's)
+    lc.mangles = &L.mangles;
+    lc.pattern = nullptr; // (the pattern's lanes name the pattern's mangles, not these)
+    lc.carry = &carry;
+    lc.layer = L.op;
+    runMangles(lc, out, scratch);
 }
 
 bool mangleLive(const MangleDef& m, int index, const MangleCtx& c, NoteList& io, NoteList& scratch, uint32_t dice) {
@@ -1111,7 +1131,7 @@ void humanizeNote(const Song& s, int t, long k0, int i, double D, float human, d
     vel = std::clamp(int(std::lround(vel + (hash01(hash32(h, 5)) * 2 - 1) * hum * 22)), 1, 127);
 }
 
-Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len) {
+Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len, int layer) {
     Json notes = Json::array();
     len = 16;
     if (t < 0 || t >= numTracks) return notes;
@@ -1148,15 +1168,24 @@ Json renderPattern(const Song& s, int t, int p, int bars, int scene, int& len) {
     MangleCtx c;
     c.song = &s; c.track = &tr; c.t = t; c.mode = tr.mode; c.steps = K; c.D = D; c.bpm = s.bpm;
     const int nb = (len + K - 1) / K;
+    const OpLayer* L = layer >= 0 && layer < int(tr.layers.size()) && tr.mode != MODE_DRUMS ? &tr.layers[size_t(layer)] : nullptr;
+    if (layer >= 0 && L == nullptr) return notes;
+    auto pre = std::make_unique<NoteList>(), lay = std::make_unique<NoteList>(), lcarry = std::make_unique<NoteList>(), lcarry2 = std::make_unique<NoteList>();
     for (int b = 0; b < nb; ++b) {
         c.bar = b;
         chordsForBar(s, scene, b, c);
         c.carry = carry.get();
-        buildBar(c, src, long(b) * K, *list, *carry2, *scratch);
+        buildBar(c, src, long(b) * K, *list, *carry2, *scratch, L != nullptr && L->follows ? pre.get() : nullptr);
         std::swap(carry, carry2);
+        if (L != nullptr) { // as the engine's buildTrackBar
+            layerBar(c, *L, L->follows ? *pre : *list, true, *lcarry, *lay, *lcarry2, *scratch);
+            std::swap(lcarry, lcarry2);
+        }
+        const NoteList& out = L != nullptr ? *lay : *list;
         const long k0 = long(b) * K;
-        for (int i = 0; i < list->n; ++i) {
-            const MNote& x = list->e[i];
+        for (int i0 = 0; i0 < out.n; ++i0) {
+            const MNote& x = out.e[i0];
+            const int i = L != nullptr ? i0 + 4096 * (layer + 1) : i0; // (the engine's dice for the layer's humanize)
             // as scheduleStep: the note's step, its offset, the track's humanize (timing in steps here)
             double at = double(k0) + x.t;
             int vel = x.v;

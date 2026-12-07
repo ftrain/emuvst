@@ -47,7 +47,8 @@ M.MEMORY = {
 
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+// MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL']; // OSC
 M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
 M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
@@ -91,7 +92,19 @@ M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
+M.MAX_OP_MANGLES = 2; // a MANGLE operator's chain (Model.h maxOpMangles)
+// the MANGLE operators' layers of a patch (Model.cpp readLayers): a MANGLE acts on the operator to its left when that one
+// sounds (not OFF, not a MANGLE); never in A, never on a drum track. [{ op: the lifted operator, by: the MANGLE }]
+M.opLayers = (p, mode) => {
+  const ops = p && Array.isArray(p.ops) ? p.ops : [], out = [];
+  if (mode === 3) return out;
+  for (let k = 1; k < ops.length && k < 4; ++k) {
+    const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type;
+    if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k });
+  }
+  return out;
+};
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
 M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
 // the slots one note of a patch takes

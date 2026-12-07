@@ -50,9 +50,10 @@ const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 }
 const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS", "1/2", "8 BARS" };
 const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
-const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM" };
+const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
-const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2 };
+// (a MANGLE sounds nothing: it costs nothing; the notes of its layer take their operator's slots as any note does)
+const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2, 0 };
 int patchCost(const Patch& p) {
     int c = 0;
     for (const auto& o : p.ops) {
@@ -63,6 +64,64 @@ int patchCost(const Patch& p) {
     return c;
 }
 
+
+// ------------------------------------------------------------------ MANGLE operators' layers
+void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
+    auto one = [&](Patch& P, const Json& pj, std::vector<OpLayer>& out) {
+        out.clear();
+        bool any = false;
+        for (const auto& o : P.ops) any = any || o.type == OP_MANGLE;
+        if (!any) return;
+        // a MANGLE acts on the operator to its left when that one sounds (not OFF, not another MANGLE); not on drums
+        for (int k = 1; k < numOps && tr.mode != MODE_DRUMS; ++k) {
+            const int lt = P.ops[size_t(k - 1)].type;
+            if (P.ops[size_t(k)].type != OP_MANGLE || lt == OP_OFF || lt == OP_MANGLE || int(out.size()) >= maxLayers) continue;
+            OpLayer L;
+            L.op = k - 1; L.by = k; L.type = lt;
+            for (const auto& mj : pj["ops"][size_t(k)]["mangles"].items()) {
+                if (int(L.mangles.size()) >= maxOpMangles) break;
+                MangleDef m;
+                if (mangleFromJson(mj, key, scale, m)) L.mangles.push_back(std::move(m));
+            }
+            for (const auto& m : L.mangles) L.follows = L.follows || (m.on && (m.type == MG_FOLLOW || m.type == MG_PROGRESSION || m.type == MG_THEME));
+            out.push_back(std::move(L));
+        }
+        for (const auto& L : out) P.ops[size_t(L.op)].type = OP_OFF; // (the rest of it stays: the layer's patch takes it from here)
+        for (auto& o : P.ops) if (o.type == OP_MANGLE) o.type = OP_OFF;
+        P.cost = patchCost(P);
+    };
+    auto off = [](Patch& P) { bool m = false; for (auto& o : P.ops) if (o.type == OP_MANGLE) { o.type = OP_OFF; m = true; } if (m) P.cost = patchCost(P); };
+    one(tr.patch, tj["patch"], tr.layers);
+    size_t g = 0;
+    for (const auto& pj : tj["programs"].items()) {
+        if (!pj.isObject() || g >= tr.progs.size()) continue;
+        Track::Program& pr = tr.progs[g++];
+        if (pj["patch"].isObject()) one(pr.patch, pj["patch"], pr.layers);
+        else { pr.patch = tr.patch; pr.layers = tr.layers; } // (a program without its own patch: the track's, as read)
+    }
+    for (int q = 0; q <= int(tr.progs.size()); ++q) for (auto& p : tr.kitOf(q)) off(p);
+    refreshLayers(tr);
+}
+
+void refreshLayers(Track& tr) {
+    for (int g = 0; g <= int(tr.progs.size()); ++g) {
+        std::vector<OpLayer>& Ls = tr.layersOf(g);
+        if (Ls.empty()) continue;
+        const Patch& P = tr.sound(g);
+        for (OpLayer& L : Ls) {
+            L.patch = P; // (the same strings each time: no allocation once built)
+            for (int k = 0; k < numOps; ++k) L.patch.ops[size_t(k)].type = k == L.op ? L.type : OP_OFF;
+            L.patch.algo = ALGO_LAYER; // lifted out of the algorithm: a carrier, alone
+            L.patch.cost = patchCost(L.patch);
+        }
+    }
+}
+
+bool trackSings(const Track& tr, int prog) {
+    for (const auto& o : tr.sound(prog).ops) if (o.type == OP_VOICE) return true;
+    for (const auto& L : tr.layersOf(prog)) if (L.type == OP_VOICE) return true;
+    return false;
+}
 
 // ------------------------------------------------------------------ song from JSON
 namespace {
@@ -507,7 +566,9 @@ void resolveTables(Song& s, const TableRom* rom) {
         for (int g = 0; g <= int(tr.progs.size()); ++g) {
             for (auto& o : tr.sound(g).ops) if (o.type == OP_TABLE) o.tab = find(o.table);
             for (auto& p : tr.kitOf(g)) for (auto& o : p.ops) if (o.type == OP_TABLE) o.tab = find(o.table);
+            for (const auto& L : tr.layersOf(g)) if (L.type == OP_TABLE) { Op& o = tr.sound(g).ops[size_t(L.op)]; o.tab = find(o.table); } // (OFF in the track's patch)
         }
+    for (auto& tr : s.tracks) refreshLayers(tr);
 }
 
 const std::vector<int>& scaleSteps(const std::string& name) {
@@ -540,7 +601,7 @@ void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj, int ve
     }
     kit.resize(8);
 }
-void readTrackPatch(Track& tr, const Json& tj, int version) {
+void readTrackPatch(Track& tr, const Json& tj, int version, int key, const std::string& scale) {
     tr.patch = patchFromJson(tj["patch"], version);
     if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
     readKit(tr.kit, tr.patch, tj["kit"], version);
@@ -555,6 +616,7 @@ void readTrackPatch(Track& tr, const Json& tj, int version) {
         else g.kit = tr.kit;
         tr.progs.push_back(std::move(g));
     }
+    readLayers(tr, tj, key, scale);
 }
 // what a track keeps of its patch as written (a perform move goes from there), and the DECAY macro over it
 void trackBases(Track& tr) {
@@ -570,6 +632,7 @@ void trackBases(Track& tr) {
             for (int o = 0; o < numOps; ++o) b.s[o] = P.ops[size_t(o)].env.s;
         }
     applyDecay(tr);
+    refreshLayers(tr);
 }
 } // namespace
 
@@ -580,7 +643,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
         Track& tr = s.tracks[size_t(t)];
         const Json& tj = doc["tracks"][size_t(t)];
         if (std::clamp(inum(tj, "mode", 0), 0, 3) != tr.mode) return false;
-        readTrackPatch(tr, tj, 3);
+        readTrackPatch(tr, tj, 3, s.key, s.scale);
         trackBases(tr);
         tr.roleNow = inferRole(tr);
         resolveDests(tr);
@@ -607,7 +670,7 @@ Song songFromJson(const Json& j0) {
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
         tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
-        readTrackPatch(tr, tj, version);
+        readTrackPatch(tr, tj, version, s.key, s.scale);
         tr.lyric = tj["lyric"].str("");
         tr.word = std::max(0, inum(tj, "word", 0));
         tr.lang = tj["lang"].isString() ? langFromName(tj["lang"].str()) : lyricIsLatin(tr.lyric) ? LANG_LA : LANG_EN;

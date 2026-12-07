@@ -314,6 +314,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     runRamps(n);
     runMotions(n);
     smoothBlock(n);
+    // the MANGLE operators' layers play the track's patch as moved now (a macro, a host parameter, a ramp, a CC)
+    for (int t = 0; t < S.nTracks; ++t) if (cur->song.tracks[size_t(t)].hasLayers()) refreshLayers(cur->song.tracks[size_t(t)]);
     arpTicks(n);
     int nd = 0;
     if (playing) {
@@ -324,7 +326,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut, e.layer };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -350,7 +352,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (nextLive <= nextDue && nextLive <= nextMidi && li >= 0) {
             const LiveEv e = liveQ[li];
             liveQ[li] = liveQ[--numLive];
-            if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
+            if (e.layer >= 0) { if (e.type == ev::ON) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags); else noteOffLayer(e.t, e.layer, e.note); }
+            else if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
             else noteOff(e.t, e.note);
             continue;
         }
@@ -359,8 +362,11 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead); break;
-        case ev::OFF: noteOff(e.t, e.note); break;
+        case ev::ON:
+            if (e.layer >= 0) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
+            else noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
+            break;
+        case ev::OFF: if (e.layer >= 0) noteOffLayer(e.t, e.layer, e.note); else noteOff(e.t, e.note); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;

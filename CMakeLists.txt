@@ -283,6 +283,12 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# MANGLE operators: a layer's own notes (an ARP over a held pad, two layers, the FM rule, live keys, words), SIMD equals
+# scalar, the pool, SMART MIX
+add_executable(s88opmangle tests/s88opmangle.cpp)
+target_link_libraries(s88opmangle PRIVATE s88_engine)
+add_test(NAME s88opmangle COMMAND s88opmangle WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)

@@ -313,6 +313,7 @@ void resolveDests(Track& tr) {
             if (dests()[size_t(l.dest)].legacy) { bool have = false; for (int j = 0; j < tr.nLegLane; ++j) have = have || tr.legLane[j] == l.dest; if (!have && tr.nLegLane < 8) tr.legLane[tr.nLegLane++] = int16_t(l.dest); }
             else l.slot = slotOf(l.dest);
         }
+    refreshLayers(tr); // (the layers' routes: the track's patch's, as slotted here)
 }
 
 } // namespace s88

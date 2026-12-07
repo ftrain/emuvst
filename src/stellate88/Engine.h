@@ -23,6 +23,7 @@
 
 namespace s88 {
 struct VoiceBlock;
+struct LiveRt;
 
 struct Snapshot {
     Song song;
@@ -125,7 +126,7 @@ struct Status {
 };
 
 // For tests: the notes the engine starts, in order (pos16 is the transport's, -1 for a live note while stopped)
-struct NoteLogEntry { double pos16; int t, n, v, flags; };
+struct NoteLogEntry { double pos16; int t, n, v, flags; int layer = -1; }; // layer: a MANGLE operator's layer (-1 the track's own)
 
 class Engine {
 public:
@@ -175,6 +176,9 @@ public:
     // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
     int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note);
+    // a note on a MANGLE operator's layer j of track t (docs/STELLATE88.md 1): its own voices (always polyphonic), its patch
+    int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
+    void noteOffLayer(int t, int j, int note);
     int liveNoteOn(int t, int note, int vel);
     void liveNoteOff(int t, int note);
     void recordOff(int t, int note);
@@ -207,6 +211,8 @@ public:
 private:
     // Engine.cpp (the voices)
     void renderTrackVoices(int t, int i0, int i1);
+    Voice& voiceAt(int t, int vi); // vi 0..7 the track's voices, numVoices.. its layers' (docs/STELLATE88.md 1)
+    void scheduleNote(int t, int lay, const MNote& x, int i, long k0, int prog, bool singing, int from, double& lastFollow);
     void voiceStatus(int t, float decay);
     void releaseTrack(int t, bool hard);
     // Sequencer.cpp
@@ -217,13 +223,22 @@ private:
     void sceneArrives();
     void applyLanes(int t, int pat, int local, int pass);
     // Live.cpp
+    // (lay: a MANGLE operator's layer, -1 the track's own: its chain is the track's live mangles, then the layer's)
     void liveIn(int t, int note, int vel, uint64_t at);
     void liveUp(int t, int note, uint64_t at);
-    void emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key);
+    void liveInTo(int t, int lay, int note, int vel, uint64_t at);
+    void liveUpTo(int t, int lay, int note, uint64_t at);
+    void emitLive(int t, int lay, NoteList& list, int fromStage, uint64_t at, int key);
     void arpTicks(int n);
-    void pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags);
+    void arpTicksOf(int t, int lay, double c0, double c1);
+    void pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags, int lay = -1);
     void liveCtx(int t, MangleCtx& c) const;
     const std::vector<MangleDef>& liveMangles(int t) const;
+    const OpLayer* liveLayer(int t, int lay) const; // the layer live notes play (the track's current program's)
+    int liveCount(int t, int lay) const;
+    const MangleDef& liveStage(int t, int lay, int i, MangleCtx& c) const; // (sets c.mode, c.layer for the stage)
+    LiveRt& liveRt(int t, int lay);
+    void clearLayersLive(int t);
     // Perform.cpp
     void runRamps(int n);
     void smoothBlock(int n);
@@ -276,7 +291,7 @@ private:
     Fifo<RecordEvent, 1024> records;
 
     // runtime
-    std::vector<Voice> voices; // numTracks * numVoices
+    std::vector<Voice> voices; // numTracks * numVoices, then as many for the MANGLE operators' layers (voiceAt)
     static constexpr int numGhosts = 2; // per track: stolen voices fading out
     std::vector<Voice> ghosts;
     std::vector<std::unique_ptr<VoiceBlock>> vblocks; // rev B: control blocks worked out ahead (VoiceSimd.cpp), the last for the reference          // numTracks * numGhosts
@@ -302,11 +317,12 @@ private:
 
     // pat: a STEP's pattern; an ON's program + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
     // words it is in, its consonants' lead (NoteEv)
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1; };
+    // layer: an ON or OFF for a MANGLE operator's layer (-1 the track's own)
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1, layer = -1; };
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut, layer; };
     Due due[maxPending];
 
     // buffers
@@ -328,7 +344,7 @@ private:
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)
 
     // live notes: delayed and generated events, in samples
-    struct LiveEv { uint64_t at; uint8_t type; int8_t t; uint8_t note, vel, flags; };
+    struct LiveEv { uint64_t at; uint8_t type; int8_t t; uint8_t note, vel, flags; int8_t layer = -1; };
     static constexpr int maxLive = 2048;
     LiveEv liveQ[maxLive];
     int numLive = 0;

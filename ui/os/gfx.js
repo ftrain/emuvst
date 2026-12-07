@@ -29,7 +29,7 @@ const NAMED = {
   t3: '3cb', t3d: '177', t3l: '9ee', t4: '5af', t4d: '26a', t4l: 'adf', t5: '87f', t5d: '43a', t5l: 'ccf',
   t6: 'c6e', t6d: '738', t6l: 'ebf', t7: 'f7b', t7d: 'a35', t7l: 'fbd',
   // operator types
-  opOFF: '667', opOSC: '5af', opFM: 'f73', opTABLE: '9d4', opPD: 'c6e', opPLUCK: 'fb2', opSAMPLE: '3cb', opVOICE: 'f7b', opDRUM: 'e44',
+  opOFF: '667', opOSC: '5af', opFM: 'f73', opTABLE: '9d4', opPD: 'c6e', opPLUCK: 'fb2', opSAMPLE: '3cb', opVOICE: 'f7b', opDRUM: 'e44', opMANGLE: 'c93',
   // icons and pointers: the VGA sixteen, and each icon material as highlight, face and shade (Windows 3.1)
   vBlack: '000', vMaroon: '800', vGreen: '080', vOlive: '880', vNavy: '008', vPurple: '808', vTeal: '088', vSilver: 'ccc',
   vGrey: '888', vRed: 'f00', vLime: '0f0', vYellow: 'ff0', vBlue: '00f', vFuchsia: 'f0f', vAqua: '0ff', vWhite: 'fff',
