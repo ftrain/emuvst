@@ -234,14 +234,19 @@ W.rollWords = (c, g) => {
     let lx = Math.max(x, g.x0 + 1), ly = y - LH + 2;
     if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
     if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
-    for (const d of drawn) if (lx < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 2; // (stacked: moved along)
+    for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
     const editing = ed && ed.i === L.e;
     if (editing) { const fw = Math.max(70, room); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
     const mel = L.top && (!L.txt || L.txt === '-');
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
-      if (xe > from) G.fill(from, ly2 + LH - 3, xe - from, 1, 'white');
-      K.region(x, ly, Math.max(8, xe - x), LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) });
+      const xr = Math.min(xe, g.x1); // (the note may run on past the grid's edge: the line stops there)
+      if (xr > from) G.fill(from, ly2 + LH - 3, xr - from, 1, 'white');
+      // its target: inside the grid, short of the next word's consonant edge, and kept clear of the words drawn (no two
+      // targets overlap)
+      const rx = Math.max(x, g.x0), re = Math.min(xe, g.x1, nxt ? xOf(q.notes[nxt.i]) - 6 : xe); let rw = re - rx;
+      for (const d of drawn) if (rx < d.x + d.w && rx + rw > d.x && ly < d.y + LH && ly + LH > d.y) rw = Math.min(rw, d.x - rx);
+      if (rw >= 4) { K.region(rx, ly, rw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: rx, y: ly, w: rw }); }
       return;
     }
     const s = G.fit(L.txt, L.top ? room : Math.max(12, Math.min(room, 60)), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;

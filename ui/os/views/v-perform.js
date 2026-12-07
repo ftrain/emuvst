@@ -218,7 +218,7 @@ V.perfBarOpts = (cl, o) => ({ get: () => valueOf(cl), min: cl.min, max: cl.max, 
 const bar = (cl, x, y, w, h, o) => K.bar(o.id, x, y, w, h, V.perfBarOpts(cl, o));
 V.perfCtlMaster = ctlMaster;
 // the master volume, as a bar (the transport row, on every page; PERFORM's OUT and MIX's MASTER are the same level)
-V.masterBar = (x, y, w, h) => { const cl = ctlMaster('MASTER'); if (cl) bar(cl, x, y, w, h, { id: 't.master', col: 'play', label: 'VOL', cmd: 'perform.master', args: { k: 'MASTER' }, tip: 'Master volume' }); };
+V.masterBar = (x, y, w, h, o = {}) => { const cl = ctlMaster('MASTER'); if (cl) bar(cl, x, y, w, h, { id: o.id || 't.master', col: 'play', label: o.label || 'VOL', cmd: 'perform.master', args: { k: 'MASTER' }, tip: 'Master volume' }); };
 // a track's control as a bar: idp the id's prefix ('pf' on PERFORM, 'mx' on MIX)
 V.perfCell = (t, k, x, y, w, h, o = {}) => {
   const cl = ctl(t, k); if (!cl) return;
@@ -230,6 +230,9 @@ V.PERF_COLS = 5;
 // the bars a PERFORM row shows now (its SET; ALL from where it has slid to)
 V.perfKeys = () => { const s = setOf(); return s[0] === 'ALL' ? s[1].slice(U.perform.slide | 0, (U.perform.slide | 0) + V.PERF_COLS) : s[1]; };
 V.PERF_HEAD = 192; // a row's header
+V.PERF_BH = 20; // its controls' height (its name, mute, solo, pattern, FOLLOW, the bars), in any row
+// where a row's controls of height bh sit: at its foot, three pixels up (less in a short row), the rest grey above
+V.rowFoot = (y, rowH, bh) => y + rowH - 1 - bh - Math.max(1, Math.min(3, Math.floor((rowH - 1 - bh) / 2)));
 V.PERF_W = 5 * 50; // its bars
 // the names over the bars' columns, in the ruler's row (ALL: left and right on a trackpad slide them)
 V.perfColHeads = (x, y, w, h) => {
@@ -245,14 +248,15 @@ V.perfSlideBar = (x, y, w, area) => { slideBar = K.scrollbar('pf.sb', x, y, w, K
 // a track's row in the PERFORM view: header, then its bars; opened, every control under them
 V.perfRowH = (ti, base) => U.perform.open === ti ? base + 3 * 18 + 6 + ((M.song.tracks[ti] || {}).mode === 3 ? 2 * 18 : 0) : base;
 V.perfRow = (ti, x, y, w, h, base) => {
-  // (a taller row, fewer tracks sharing ARRANGE's height: taller bars, 20 up to 34 in a row of 96)
-  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, 20 + Math.max(0, Math.floor((base - 40) / 4))), by = y + Math.round((base - bh) / 2) - 1;
+  // (every row's controls one size, whatever the row's height: a taller row, fewer tracks sharing ARRANGE's height, is
+  // grey above them, the controls at its foot)
+  const s = M.song, t = s.tracks[ti], col = G.TRACK[ti % 8], sel = ti === U.track, hw = V.PERF_HEAD, bh = Math.min(base - 5, V.PERF_BH), by = V.rowFoot(y, base, bh);
   const silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
   G.fill(x, y, w, h - 1, sel ? 'g13' : 'g11'); G.fill(x, y, K.STRIPE, h - 1, col);
   const f = K.flow(x + 7, by, 2);
   K.region(f.x, y, 46, base - 1, { id: 'pf.tn' + ti, cursor: 'finger', cmd: 'track.select', tip: 'Select ' + t.name, click: () => C.exec('track.select', { t: ti }) });
-  K.elide('pf.tnl' + ti, f.take(46), y + base / 2, 46, t.name, silent ? 'g6' : 'ink', 'small');
-  K.muteSolo(['pf.mute' + ti, 'pf.solo' + ti], ti, f.take(K.MS_ROW), by, K.MS_ROW, bh); f.take(K.MS_ROW);
+  K.elide('pf.tnl' + ti, f.take(46), by + bh / 2, 46, t.name, silent ? 'g6' : 'ink', 'small');
+  K.muteSolo(['pf.mute' + ti, 'pf.solo' + ti], ti, f.take(K.MS_ROW), by, K.MS_ROW, bh, { iconSize: 12 }); f.take(K.MS_ROW);
   const q = M.trackState && M.trackState[ti] ? M.trackState[ti].queued : -1;
   K.pick('pf.pat' + ti, f.take(30), by, 30, bh, { cmd: 'pattern.queue', args: { t: ti, value: t.cur }, opts: t.patterns.map(p => p.name), short: v => String(v + 1), get: () => t.cur, set: v => C.exec('pattern.queue', { t: ti, value: v }), tip: C.tipOf('pattern.queue', { t: ti }) + (q >= 0 ? ' (queued)' : ''), ink: q >= 0 ? 'recDk' : 'ink', menuW: 120 });
   if (t.mode !== 3) { const fo = t.follow || 'DEGREE';
@@ -262,7 +266,7 @@ V.perfRow = (ti, x, y, w, h, base) => {
     K.button('pf.pads' + ti, px, by, 28, bh, { cmd: 'menu.pads', args: { t: ti }, label: '', icon: null, tip: 'Mute or solo the pads of ' + t.name, click: () => V.padMenu('pf.padmenu', px, by + bh + 1, ti) });
     for (let k = 0; k < 8; ++k) G.fill(px + 3 + k * 3, by + 3, 2, bh - 6, V.padOff(t, k) ? 'g8' : col);
   }
-  if (V.tableOpOf && V.tableOpOf(ti) >= 0 && base >= 17) V.cubeGlyph(ti, x + hw - 36, y + Math.round((base - 1 - 16) / 2), 'pf.cube' + ti); // its TABLE, live
+  if (V.tableOpOf && V.tableOpOf(ti) >= 0 && base >= 17) V.cubeGlyph(ti, x + hw - 36, by + Math.round((bh - 16) / 2), 'pf.cube' + ti); // its TABLE, live
   K.button('pf.open' + ti, x + hw - 16, by, 14, bh, { cmd: 'perform.expand', args: { t: ti }, label: '', flat: true, iconSize: 12 });
   // the bars of the SET
   const keys = V.perfKeys(), cw = (w - hw) / keys.length;

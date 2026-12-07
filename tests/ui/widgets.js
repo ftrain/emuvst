@@ -6,12 +6,15 @@
 module.exports = (H, assert) => {
   const { M, K, V, U, G } = H, C = window.S88C, LO = V.lo;
   const T = {};
-  const val = id => H.hit(id).get();
-  const at = (id, v) => { H.page('mix'); C.exec('song.master', { value: v }); H.frames(1); assert.strictEqual(val(id), v); };
+  // the spinner tried: MIX's MONO BELOW (40 to 300 Hz, by 1), its value read and set less B, so the numbers below are
+  // the distances from 100 Hz
+  const B = 100, SPIN = 'mx.monoHz';
+  const val = id => H.hit(id).get() - (id === SPIN ? B : 0);
+  const at = (id, v) => { H.page('mix'); C.exec('mix.monoHz', { value: v + B }); H.frames(1); assert.strictEqual(val(id), v); };
   const valueBox = id => { const h = H.hit(id); return [h.x + h.w - 30, h.y + h.h / 2]; }; // (on the value, left of the arrows)
 
   T['spinner: a drag up and a drag down the same distance move it the same amount, from any distance, at any speed'] = async () => {
-    const id = 'mx.master';
+    const id = SPIN;
     for (const [n, steps] of [[4, 4], [5, 2], [12, 12], [12, 5], [33, 7], [7, 3], [60, 60]]) {
       at(id, 50); const [x, y] = valueBox(id);
       H.drag(x, y, x, y - n, steps); const up = val(id) - 50;
@@ -28,23 +31,24 @@ module.exports = (H, assert) => {
     C.exec('mix.gain', { value: g0 == null ? 0 : g0 }); H.frames(1);
   };
   T['spinner: strokes down one after another keep lowering it (a second stroke is not a double-click that resets)'] = async () => {
-    const id = 'mx.master'; at(id, 60); const [x, y] = valueBox(id);
-    for (let k = 1; k <= 4; ++k) { H.drag(x, y, x, y + 5, 5); assert.strictEqual(val(id), 60 - 5 * k, 'stroke ' + k); }
-    for (let k = 1; k <= 4; ++k) { H.drag(x, y, x, y - 5, 5); assert.strictEqual(val(id), 40 + 5 * k, 'stroke up ' + k); }
+    const id = SPIN; at(id, 60); const [x, y] = valueBox(id);
+    H.drag(x, y, x, y + 5, 5); const d = 60 - val(id); assert(d > 0, 'a stroke lowers it'); // (what 5 px is worth: the range's)
+    for (let k = 2; k <= 4; ++k) { H.drag(x, y, x, y + 5, 5); assert.strictEqual(val(id), 60 - d * k, 'stroke ' + k); }
+    for (let k = 1; k <= 4; ++k) { H.drag(x, y, x, y - 5, 5); assert.strictEqual(val(id), 60 - 4 * d + d * k, 'stroke up ' + k); }
   };
   T['spinner: a press that does not move does not change it; a drag under the dead zone neither'] = async () => {
-    const id = 'mx.master'; at(id, 50); const [x, y] = valueBox(id);
+    const id = SPIN; at(id, 50); const [x, y] = valueBox(id);
     H.drag(x, y, x, y - 2, 2); assert.strictEqual(val(id), 50, 'two pixels: still'); K.cancelEdit(); H.frames(1);
   };
   T['spinner: a click on the value types it: Enter keeps it (in its range), Escape cancels, a click away keeps it'] = async () => {
-    const id = 'mx.master'; at(id, 50); let [x, y] = valueBox(id);
+    const id = SPIN; at(id, 50); let [x, y] = valueBox(id);
     H.wait(500); H.click(x, y); assert(K.edit && K.edit.id === id, 'a click opens the editor on the value');
-    assert.strictEqual(K.edit.value, '50'); assert.strictEqual(window.S88K.selectedText(), '50', 'all of it selected: typing replaces it');
-    H.wait(500); H.type('42'); H.key('Enter'); assert.strictEqual(K.edit, null, 'Enter closes it'); assert.strictEqual(val(id), 42, 'typed');
-    H.wait(500); H.click(x, y); H.type('500'); H.key('Enter'); assert.strictEqual(val(id), 100, 'past its range: kept in it');
-    H.wait(500); H.click(x, y); H.type('-3'); H.key('Enter'); assert.strictEqual(val(id), 0, 'below its range: kept in it');
-    H.wait(500); H.click(x, y); H.type('7'); H.key('Escape'); assert.strictEqual(K.edit, null); assert.strictEqual(val(id), 0, 'Escape cancels');
-    H.wait(500); H.click(x, y); H.type('33'); H.wait(500); H.click(5, 300); assert.strictEqual(K.edit, null); assert.strictEqual(val(id), 33, 'a click away keeps it');
+    assert.strictEqual(K.edit.value, '150'); assert.strictEqual(window.S88K.selectedText(), '150', 'all of it selected: typing replaces it');
+    H.wait(500); H.type('142'); H.key('Enter'); assert.strictEqual(K.edit, null, 'Enter closes it'); assert.strictEqual(val(id), 42, 'typed');
+    H.wait(500); H.click(x, y); H.type('500'); H.key('Enter'); assert.strictEqual(val(id), 300 - B, 'past its range: kept in it');
+    H.wait(500); H.click(x, y); H.type('-3'); H.key('Enter'); assert.strictEqual(val(id), 40 - B, 'below its range: kept in it');
+    H.wait(500); H.click(x, y); H.type('7'); H.key('Escape'); assert.strictEqual(K.edit, null); assert.strictEqual(val(id), 40 - B, 'Escape cancels');
+    H.wait(500); H.click(x, y); H.type('133'); H.wait(500); H.click(5, 300); assert.strictEqual(K.edit, null); assert.strictEqual(val(id), 33, 'a click away keeps it');
     H.wait(500); H.click(x, y); H.type('abc'); H.key('Enter'); assert.strictEqual(val(id), 33, 'not a number: nothing');
     // a step of 0.5: what is typed lands on a step
     H.page('mix'); [x, y] = valueBox('mx.gain'); H.wait(500); H.click(x, y); assert(K.edit && K.edit.id === 'mx.gain'); H.type('2.3'); H.key('Enter'); assert.strictEqual(val('mx.gain'), 2.5, 'on its steps');
@@ -53,11 +57,11 @@ module.exports = (H, assert) => {
     V.undo(); H.frames(1);
   };
   T['spinner: a double-click resets it (and does not leave the editor open)'] = async () => {
-    const id = 'mx.master', h = H.hit(id); at(id, 37); const [x, y] = valueBox(id);
-    H.wait(500); H.dbl(x, y); assert.strictEqual(val(id), h.def, 'the default'); assert.strictEqual(K.edit, null, 'no editor');
+    const id = SPIN, h = H.hit(id); at(id, 37); const [x, y] = valueBox(id);
+    H.wait(500); H.dbl(x, y); assert.strictEqual(val(id), h.def - B, 'the default'); assert.strictEqual(K.edit, null, 'no editor');
   };
   T['spinner: its arrows step it, and held, repeat; the pointer over it is a normal size'] = async () => {
-    const id = 'mx.master'; at(id, 50); K.cancelEdit();
+    const id = SPIN; at(id, 50); K.cancelEdit();
     H.wait(500); H.clickId(id + '.up'); assert.strictEqual(val(id), 51, 'up a step');
     H.wait(500); H.clickId(id + '.dn'); H.wait(500); H.clickId(id + '.dn'); assert.strictEqual(val(id), 49, 'down two');
     assert.strictEqual(K.edit, null, 'an arrow does not type');

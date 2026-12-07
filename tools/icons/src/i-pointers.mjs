@@ -1,15 +1,15 @@
-// The pointers: drawn two logical pixels a dot on the screen, black-outlined, a light face lit from the top left,
+// The pointers: drawn one logical pixel a dot, at the size a 1988 machine drew them (an arrow eleven wide and
+// seventeen tall on a 1024 x 640 screen, never doubled), black-outlined, white or a light face lit from the top left,
 // a soft shadow. The arrow, the finger (click this), the open hand and the closed one (drag), the two-way arrows,
 // the text beam, the pencil, the eraser, the target, the turning arrow, the hourglass, the no-entry sign, the cross.
-const twoWay = (P, vert) => {
-  // (slim: a one-dot shaft, heads five dots across; no taller than the arrow)
-  if (vert) P.poly([[4.5, 1], [8, 4.51], [5, 4.51], [5, 11.5], [8, 11.5], [4.5, 15], [1, 11.5], [4, 11.5], [4, 4.51], [1, 4.51]], 'w');
-  else P.poly([[1, 4.5], [4.51, 1], [4.51, 4], [11.5, 4], [11.5, 1], [15, 4.5], [11.5, 8], [11.5, 5], [4.51, 5], [4.51, 8]], 'w');
-  return P.outline();
-};
+// the two-way arrows, hand-placed: an arrowhead each end, a one-pixel white shaft between black sides
+const NS = ['....#....', '...#W#...', '..#WWW#..', '.#WWWWW#.', '#WWWWWWW#', '####W####', '...#W#...', '...#W#...', '...#W#...', '...#W#...', '...#W#...',
+  '####W####', '#WWWWWWW#', '.#WWWWW#.', '..#WWW#..', '...#W#...', '....#....'];
+const EW = NS[0].split('').map((_, x) => NS.map(r => r[x]).join(''));
 export const pointers = {
-  arrow: { is: 'the arrow: point', w: 13, h: 20, hot: [0, 0],
-    draw: P => P.poly([[1, 1], [1, 15.6], [4.6, 12.4], [7.2, 18], [9.2, 17], [6.8, 11.8], [11.4, 11.8]], 'w').outline().px(0, 0, '#') },
+  arrow: { is: 'the arrow: point', w: 11, h: 18, hot: [0, 0],
+    draw: P => P.bits(0, 0, ['#', '##', '#W#', '#WW#', '#WWW#', '#WWWW#', '#WWWWW#', '#WWWWWW#', '#WWWWWWW#', '#WWWWWWWW#', '#WWWWWWWWW#', '#WWWWW#####',
+      '#WW#WW#', '#W# #WW#', '##  #WW#', '     #WW#', '     #WW#', '      ##']) },
   finger: { is: 'a pointing finger: click this', w: 18, h: 22, hot: [6, 0],
     draw: P => { P.rect(6, 1, 2, 11, 's').rect(9, 6, 2, 6, 's').rect(12, 7, 2, 5, 's').rect(15, 8, 2, 5, 's');
       P.rect(5, 11, 12, 6, 's').rect(6, 17, 10, 3, 's').rect(2, 10, 2, 2, 's').rect(3, 11, 2, 3, 's').rect(4, 13, 2, 3, 's');
@@ -24,8 +24,8 @@ export const pointers = {
   grabcopy: { is: 'a closed hand with a green plus: dragging a copy', w: 24, h: 20, hot: [9, 9],
     draw: P => { P.rect(4, 5, 11, 2, 's').rect(3, 6, 13, 8, 's').rect(5, 14, 9, 2, 's').outline(); for (const x of [6, 9, 12]) P.rect(x, 5, 1, 3, '#'); P.rect(4, 8, 11, 1, 'S');
       return P.rect(18, 10, 2, 8, 'g').rect(15, 13, 8, 2, 'g').rect(17, 9, 4, 1, '#').rect(17, 18, 4, 1, '#').rect(14, 12, 1, 4, '#').rect(23, 12, 1, 4, '#').rect(15, 12, 2, 1, '#').rect(21, 12, 2, 1, '#').rect(15, 15, 2, 1, '#').rect(21, 15, 2, 1, '#').rect(17, 10, 1, 2, '#').rect(20, 10, 1, 2, '#').rect(17, 16, 1, 2, '#').rect(20, 16, 1, 2, '#'); } },
-  ns: { is: 'up and down arrows: drag up and down', w: 9, h: 16, hot: [4, 8], draw: P => twoWay(P, true) },
-  ew: { is: 'left and right arrows: drag across', w: 16, h: 9, hot: [8, 4], draw: P => twoWay(P, false) },
+  ns: { is: 'up and down arrows: drag up and down', w: 9, h: 17, hot: [4, 8], draw: P => P.bits(0, 0, NS) },
+  ew: { is: 'left and right arrows: drag across', w: 17, h: 9, hot: [8, 4], draw: P => P.bits(0, 0, EW) },
   beam: { is: 'the text beam: type here', w: 9, h: 18, hot: [4, 8],
     draw: P => P.rect(1, 1, 3, 1, 'w').rect(5, 1, 3, 1, 'w').rect(4, 2, 1, 13, 'w').rect(1, 15, 3, 1, 'w').rect(5, 15, 3, 1, 'w').rect(3, 2, 3, 1, 'w').rect(3, 14, 3, 1, 'w').outline('#', true) },
   pencil: { is: 'a pencil: draw', w: 18, h: 18, hot: [1, 16],
@@ -36,12 +36,10 @@ export const pointers = {
     draw: P => P.ell(9.5, 9.5, 8.5, 8.5, 'r').ell(9.5, 9.5, 6.5, 6.5, 'W').ell(9.5, 9.5, 4.5, 4.5, 'r').ell(9.5, 9.5, 2.5, 2.5, 'W').rect(9, 9, 1, 1, 'K').outline() },
   rotate: { is: 'an arrow going round: drag to turn', w: 19, h: 19, hot: [9, 10],
     draw: P => P.ring(9, 10, 7.5, 3, 'b', 0, 4.7).poly([[9, 0.5], [15, 4.5], [9, 8.5]], 'b').outline().rect(8, 9, 2, 2, 'K') },
-  wait: { is: 'an hourglass: wait', w: 14, h: 20, hot: [7, 10],
-    draw: P => { P.rect(1, 1, 12, 2, 'n').rect(1, 17, 12, 2, 'n');
-      for (let j = 0; j < 7; ++j) { P.rect(2 + j, 3 + j, 10 - 2 * j, 1, 'W'); P.rect(2 + j, 16 - j, 10 - 2 * j, 1, 'W'); }
-      P.rect(6, 10, 2, 1, 'W').outline(); for (let j = 1; j < 4; ++j) P.rect(2 + j + 1, 3 + j + 1, 8 - 2 * j, 1, 'Z');
-      return P.rect(5, 14, 4, 2, 'Z').rect(4, 15, 6, 1, 'Z').rect(6, 10, 2, 4, 'Z'); } },
+  wait: { is: 'an hourglass: wait', w: 11, h: 16, hot: [5, 8],
+    draw: P => P.bits(0, 0, ['###########', '#BBBBBBBBB#', '###########', '.#WWWWWWW#.', '.#ZZZZZZZ#.', '..#ZZZZZ#..', '...#ZZZ#...', '....#Z#....', '....#Z#....',
+      '...#WZW#...', '..#WWZWW#..', '.#WWWZWWW#.', '.#WZZZZZW#.', '###########', '#BBBBBBBBB#', '###########']) },
   no: { is: 'a no-entry sign: not here', w: 18, h: 18, hot: [9, 9], draw: P => P.ring(9, 9, 8, 3, 'r').bar(4, 4, 14, 14, 3, 'r').outline() },
-  cross: { is: 'a cross: pick a point', w: 17, h: 17, hot: [8, 8],
-    draw: P => P.rect(8, 1, 1, 6, 'w').rect(8, 10, 1, 6, 'w').rect(1, 8, 6, 1, 'w').rect(10, 8, 6, 1, 'w').outline('#', true) },
+  cross: { is: 'a cross: pick a point', w: 15, h: 15, hot: [7, 7],
+    draw: P => P.rect(7, 1, 1, 5, 'W').rect(7, 9, 1, 5, 'W').rect(1, 7, 5, 1, 'W').rect(9, 7, 5, 1, 'W').outline('#', true) },
 };

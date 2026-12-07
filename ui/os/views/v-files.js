@@ -1,12 +1,16 @@
-// STELLATE 88 page: FILES. New songs (INIT, a template, a genre), the disk box of saved songs and demos (each a 3.5"
-// floppy PNG with the song inside), presets of every kind, and INIT for every part of the song.
+// STELLATE 88 page: FILES. The disk box (the EMPTY SONG disk first, then the songs you saved, then the demos: each a
+// 3.5" floppy PNG with the song inside, its plastic and its label's band by the song), presets of every kind, and INIT
+// for every part of the song. Saving, exporting and importing are the title bar's; a song from a genre is COMPOSE's.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, P = window.S88PNG, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, Doc = window.S88Doc;
 const clamp = K.clamp;
 V.add({ key: 'files', name: 'FILES', icon: 'pFiles', tip: 'Songs, presets and init', draw });
-const TABS = [{ label: 'NEW SONG', icon: 'newdoc', tip: 'Start a new song' }, { label: 'DISK BOX', icon: 'open', tip: 'Saved songs and demos' }, { label: 'PRESETS', icon: 'star', tip: 'Browse and load presets' }, { label: 'INIT', icon: 'init', tip: 'Init any part of the song' }];
-const KINDS = [['patches', 'SOUNDS'], ['kits', 'KITS'], ['fx', 'EFFECTS'], ['inserts', 'INSERTS'], ['mangles', 'MANGLES'], ['grooves', 'GROOVES']];
+// the tabs, by U.files.tab (0, the old NEW SONG tab, is the disk box too: its first disk is the empty song)
+const TABS = [null, { label: 'DISK BOX', icon: 'open', tip: 'Start a song, open one you saved or a demo' }, { label: 'PRESETS', icon: 'star', tip: 'Browse and load presets' }, { label: 'INIT', icon: 'init', tip: 'Init any part of the song' }];
+const tabOf = () => U.files.tab === 2 || U.files.tab === 3 ? U.files.tab : 1;
+// the kinds of preset: [key, name, icon]
+const KINDS = [['patches', 'SOUNDS', 'pSound'], ['kits', 'KITS', 'mDRUMS'], ['fx', 'EFFECTS', 'pMix'], ['inserts', 'INSERTS', 'link'], ['mangles', 'MANGLES', 'pMangle'], ['grooves', 'GROOVES', 'pPattern']];
 const FOR = { patches: null, kits: 'kit', fx: 'fx', inserts: 'insert', mangles: 'mangles', grooves: 'grooves' };
 const images = new Map(); // a cache of the floppies' pictures (not state: it is the PNGs, decoded)
 const rnd = (r, n) => Math.floor(r() * n);
@@ -16,11 +20,22 @@ function imageOf(b64) {
   if (!images.has(b64)) { const im = new Image(); im.src = 'data:image/png;base64,' + b64; images.set(b64, im); }
   const im = images.get(b64); return im.complete && im.naturalWidth ? im : null;
 }
+// a demo's facts for its disk (its genre, read from the song once; the index has its tempo)
+const demoFacts = new Map();
+function factsOf(it) {
+  if (it.kind !== 'demo') return { bpm: 120 };
+  if (!demoFacts.has(it.file)) { demoFacts.set(it.file, { bpm: it.bpm }); L.fetchJSON('songs/' + it.file).then(j => { if (j) { const g = j.band && ((j.band.moreLike && j.band.moreLike.to) || j.band.genre) || ''; demoFacts.set(it.file, { bpm: j.bpm || it.bpm, genre: g, family: g ? P.familyOf(g, M) : '' }); } }, () => {}); }
+  return demoFacts.get(it.file);
+}
 // every preset of a kind, the factory's and yours
 const allOf = kind => (L.loadPresets(kind) || []).map(p => Object.assign({ src: 'ROM' }, p)).concat((L.user[kind] || []).map(u => { try { return Object.assign({ src: 'USER', cat: 'USER' }, typeof u.json === 'string' ? JSON.parse(u.json) : u.json, { name: u.name }); } catch (e) { return null; } }).filter(Boolean));
 const catOf = p => p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : p.modes ? p.modes.map(D.MODE_NAME).join('/') : 'OTHER');
 const shownPresets = () => { const all = allOf(U.files.kind); return all.filter(p => U.files.cat === 'ALL' || catOf(p) === U.files.cat); };
-const diskItems = () => (U.files.songs || []).map(s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })).concat(L.loadSongIndex().map(t => ({ kind: 'demo', name: t.name, file: t.file, sub: 'DEMO' })));
+// the disks, in their order: the empty song, yours (as the disk box lists them), the demos (the INIT template is the
+// empty song's disk already)
+const diskItems = () => [{ kind: 'new', name: 'EMPTY SONG', sub: 'NEW' }]
+  .concat((U.files.songs || []).map(s => ({ kind: 'saved', name: s.name, png: s.png, sub: s.modified ? new Date(s.modified).toISOString().slice(0, 10) : 'SAVED' })))
+  .concat(L.loadSongIndex().filter(t => t.kind !== 'template').map(t => ({ kind: 'demo', name: t.name, file: t.file, bpm: t.bpm, sub: 'DEMO' })));
 const INITS = () => {
   const s = M.song, t = U.track, tr = V.tr(), T = ['tracks', t];
   return [
@@ -44,15 +59,11 @@ const INITS = () => {
 const replace = (label, make) => ({ title: 'NEW SONG', text: c => 'Replace ' + c.s.name + ' with ' + label + '? Save first if you want to keep it.', ok: 'REPLACE' });
 
 C.defs('files', [
-  { id: 'files.tab', label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => U.files.tab === a.v, tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: rnd(r, 4) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
-  { id: 'song.init', label: 'INIT SONG', short: 'INIT SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { V.setSong(V.INIT.song()); K.say('New song: ' + M.song.name); } },
-  { id: 'song.demo', label: 'THE DEMO: RIVER', short: 'THE DEMO: RIVER', icon: 'star', tip: 'Open the demo song', confirm: replace('RIVER'), gen: () => ({}), run: () => L.fetchJSON('songs/river.json').then(j => { if (j) { V.setSong(j); K.say('New song: ' + M.song.name); } }) },
-  { id: 'song.template', label: 'FROM A TEMPLATE', icon: 'pSong', tip: (c, a) => { const t = L.loadSongIndex()[a.i]; return t ? 'Start from ' + t.name : ''; }, when: (c, a) => !!L.loadSongIndex()[a.i],
-    confirm: { title: 'NEW SONG', text: (c, a) => 'Replace ' + c.s.name + ' with ' + L.loadSongIndex()[a.i].name + '? Save first if you want to keep it.', ok: 'REPLACE' }, gen: (c, r) => { const n = L.loadSongIndex().length; return n ? { i: rnd(r, n) } : null; },
-    run: (c, a) => { const t = L.loadSongIndex()[a.i]; return L.fetchJSON('songs/' + t.file).then(j => { if (j) { V.setSong(j); K.say('New song: ' + M.song.name); } else K.say("Couldn't load " + t.name); }); } },
+  { id: 'files.tab', label: 'FILES TAB', noIcon: 'its own icon', short: (c, a) => TABS[a.v].label, icon: (c, a) => TABS[a.v].icon, on: (c, a) => tabOf() === a.v, when: (c, a) => !!TABS[a.v], tip: (c, a) => TABS[a.v].tip, gen: (c, r) => ({ v: 1 + rnd(r, 3) }), run: (c, a) => { U.files.tab = a.v; if (a.v === 1) refresh(); } },
+  { id: 'song.init', label: 'EMPTY SONG', short: 'EMPTY SONG', icon: 'newdoc', tip: 'Start an empty song at 120 BPM', confirm: replace('an empty song'), gen: () => ({}), run: () => { V.setSong(V.INIT.song()); K.say('New song: ' + M.song.name); } },
   { id: 'disk.open', label: 'OPEN A DISK', icon: 'open', tip: (c, a) => 'Open ' + a.name, when: (c, a) => !!a.name,
     confirm: { title: (c, a) => 'OPEN ' + a.name, text: (c, a) => 'Replace ' + c.s.name + ' with ' + a.name + '? Save first if you want to keep it.', ok: 'OPEN' },
-    gen: (c, r) => { const it = diskItems(); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
+    gen: (c, r) => { const it = diskItems().filter(d => d.kind !== 'new'); const x = it[rnd(r, it.length)]; return x ? { kind: x.kind, name: x.name, file: x.file } : null; },
     run: async (c, a) => {
       if (a.kind === 'demo') { const j = await L.fetchJSON('songs/' + a.file); if (!j) return K.say("Couldn't load " + a.name); V.setSong(j); }
       else { const b = await L.api('loadSong', a.name); if (!b) return K.say("Couldn't read " + a.name); const s = await L.songFromPNG(P.fromB64(b)); if (!s) return K.say(a.name + ' has no song in it'); Doc.load(s, { undoable: true, label: 'OPEN' }); }
@@ -60,7 +71,7 @@ C.defs('files', [
     } },
   { id: 'disk.delete', label: 'THROW A DISK AWAY', icon: 'trash', tip: 'Throw this disk away', when: (c, a) => !!a.name, confirm: { title: (c, a) => 'DELETE ' + a.name, text: (c, a) => 'Delete the saved song ' + a.name + '?', ok: 'DELETE' },
     gen: (c, r) => { const it = (U.files.songs || []); const x = it[rnd(r, it.length)]; return x ? { name: x.name } : null; }, run: (c, a) => L.api('deleteSong', a.name).then(refresh) },
-  { id: 'presets.kind', label: 'PRESET KIND', noIcon: 'its label', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
+  { id: 'presets.kind', label: 'PRESET KIND', short: (c, a) => KINDS[a.v][1], on: (c, a) => U.files.kind === KINDS[a.v][0], icon: (c, a) => KINDS[a.v][2], tip: (c, a) => 'Presets: ' + KINDS[a.v][1].toLowerCase(), gen: (c, r) => ({ v: rnd(r, KINDS.length) }), run: (c, a) => { U.files.kind = KINDS[a.v][0]; U.files.cat = 'ALL'; U.files.sel = -1; } },
   { id: 'presets.cat', label: 'PRESET CATEGORY', icon: 'folder', tip: (c, a) => 'Show ' + a.cat, gen: (c, r) => { const cats = ['ALL'].concat([...new Set(allOf(U.files.kind).map(catOf))]); return { cat: cats[rnd(r, cats.length)] }; }, run: (c, a) => { U.files.cat = a.cat; U.files.sel = -1; } },
   { id: 'presets.pick', label: 'LOOK AT A PRESET', icon: 'star', tip: 'Select a preset', gen: (c, r) => { const n = shownPresets().length; return n ? { i: rnd(r, n) } : null; }, run: (c, a) => { U.files.sel = a.i; } },
   { id: 'preset.delete', label: 'DELETE A PRESET', icon: 'trash', tip: (c, a) => 'Delete your preset ' + a.name, when: (c, a) => !!a.name, needs: () => KINDS.some(([k]) => (L.user[k] || []).length) ? null : ['sound.keep', { value: 'MINE' }], confirm: { title: 'DELETE PRESET', text: (c, a) => 'Delete ' + a.name + '?', ok: 'DELETE' },
@@ -71,83 +82,71 @@ C.defs('files', [
 ]);
 
 function draw(r) {
-  const c = V.header(r, 'FILES', 'pFiles');
-  K.tabs('fl.tab', r.x + 120, r.y + 4, TABS.length * 118 - 2, 18, TABS.map((t, v) => ({ id: 'fl.tab.' + v, cmd: 'files.tab', args: { v } })));
-  const hb = K.flow(r.x + r.w - 4 * 30 - 6, r.y + 4, 4);
-  K.button('fl.save', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.save', label: '' });
-  K.button('fl.saveas', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.saveAs', label: '', icon: 'rename' });
-  K.button('fl.export', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.export', label: '' });
-  K.button('fl.import', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.import', label: '' });
-  if (U.files.tab === 0) newSong(c);
-  else if (U.files.tab === 1) { if (!U.files.songs || V.filesDirty) refresh(); diskBox(c); }
-  else if (U.files.tab === 2) presets(c);
+  const c = V.header(r, 'FILES', 'pFiles'), tab = tabOf();
+  K.tabs('fl.tab', r.x + 120, r.y + 4, 3 * 118 - 2, 18, [1, 2, 3].map(v => ({ id: 'fl.tab.' + v, cmd: 'files.tab', args: { v } })));
+  if (tab === 1) { if (!U.files.songs || V.filesDirty) refresh(); diskBox(c); }
+  else if (tab === 2) presets(c);
   else inits(c);
 }
 
-// ======================================================================= new
-function newSong(c) {
-  const cs = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr'], 10), h = c.h - 6;
-  let r = K.panel(cs[0][0], c.y, cs[0][1], h, 'FROM NOTHING', { col: 'g3', icon: 'newdoc' });
-  K.button('fl.init', r.x, r.y, r.w, 80, { cmd: 'song.init', iconSize: 24, font: 'title' });
-  K.button('fl.demo', r.x, r.y + 90, r.w, 40, { cmd: 'song.demo' });
-  r = K.panel(cs[1][0], c.y, cs[1][1], h, 'FROM A TEMPLATE', { col: 'g3', icon: 'pSong' });
-  const idx = L.loadSongIndex();
-  K.list('fl.tpl', r.x, r.y, r.w, r.h, { n: idx.length, rowH: 50, bgTip: 'Song templates', cmd: 'song.template',
-    draw: (i, x, y, w, hh, hv, sel) => { const t = idx[i]; G.icon('pSong', x + 6, y + 6, sel ? 'white' : 'ink'); K.elide('fl.tn' + i, x + 24, y + 11, w - 30, t.name, sel ? 'white' : 'ink'); const ln = G.wrap(t.about || '', w - 30, 'small'); ln.slice(0, 3).forEach((l, j) => K.elide('fl.ta' + i + '.' + j, x + 24, y + 24 + j * 9, w - 30, j === 2 && ln.length > 3 ? l + '…' : l, sel ? 'white' : 'g5', 'small')); },
-    tip: i => C.tipOf('song.template', { i }), click: i => C.exec('song.template', { i }) });
-  if (!idx.length) K.label('fl.notpl', r.x + 8, r.y + 16, r.w - 16, 'No templates', 'g5');
-  r = K.panel(cs[2][0], c.y, cs[2][1], h, 'FROM A GENRE', { col: 'g3', icon: 'pBand' });
-  K.button('fl.band', r.x, r.y, r.w, 80, { cmd: 'go.band', label: 'COMPOSE', iconSize: 24, font: 'title', primary: true, tip: 'Build a song from a genre' });
-}
-
 // ======================================================================= the disk box
-function floppy(x, y, w, h, name, sub, col, img) {
+// a floppy drawn (a saved one is its own PNG): its plastic and its label's band from the song's facts (P.diskLook, as
+// the exported PNG), the name and a line under it on the label
+function floppy(x, y, w, h, name, sub, look, img) {
   if (img) { G.image(img, x, y, w, h); return; }
-  G.fill(x, y, w, h, 'black'); G.fill(x + 1, y + 1, w - 2, h - 2, 'g2');
+  const body = 'dk' + look.shell, edge = 'dk' + look.shell + 'e', band = 't' + clamp(look.band - 8, 0, 7);
+  G.fill(x, y, w, h, 'black'); G.fill(x + 1, y + 1, w - 2, h - 2, body); G.fill(x + 1, y + 1, w - 6, 1, edge); G.fill(x + 1, y + 1, 1, h - 2, edge);
   const sx = x + w * 0.27, sw = w * 0.57, sh = h * 0.34;
-  G.dither(x + w * 0.11, y + 1, w * 0.73, sh + 2, 'black', 'g2');
+  G.dither(x + w * 0.11, y + 2, w * 0.73, sh + 1, 'black', body);
   G.fill(sx, y + 1, sw, sh, 'g10'); G.fill(sx, y + 1, sw, 1, 'white'); G.fill(sx + sw * 0.58, y + 5, sw * 0.22, sh - 10, 'black');
-  G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, h * 0.6, 'paper'); G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, 3, col);
+  G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, h * 0.6, 'paper'); G.fill(x + w * 0.12, y + h * 0.39, w * 0.76, 3, band);
   K.elide('fl.fn:' + name, x + w * 0.12 + 4, y + h * 0.39 + 12, w * 0.76 - 8, name, 'ink', 'small');
   K.elide('fl.fs:' + name + sub, x + w * 0.12 + 4, y + h * 0.39 + 22, w * 0.76 - 8, sub, 'g5', 'small');
+}
+// the shelves: a group a run of rows (the empty song and yours, then the demos), its name on its first shelf
+function shelves(items, cols) {
+  const groups = [['YOUR SONGS', items.filter(d => d.kind !== 'demo')], ['DEMOS', items.filter(d => d.kind === 'demo')]], rows = [];
+  groups.forEach(([name, list]) => { for (let i = 0; i < list.length; i += cols) rows.push({ name: i ? '' : name, items: list.slice(i, i + cols) }); });
+  return rows;
 }
 function diskBox(c) {
   const items = diskItems();
   const bx = c.x + 6, by = c.y, bw = c.w - 12, bh = c.h - 6;
   G.fill(bx, by, bw, bh, 'g2'); G.frame(bx, by, bw, bh, 'black'); G.fill(bx + 1, by + 1, bw - 2, 1, 'g4');
-  if (U.files.loading && !U.files.songs) K.label('fl.box', bx + 10, by + 12, 400, 'READING THE DISKS…', 'g11', 'small');
   const fw = 104, fh = 108, gap = 10, lip = 30, rowH = fh - 22 + lip + 10, vis = Math.max(1, Math.floor((bh - 30) / rowH)), SB = K.SB();
   // more rows than show: the machine's scroll bar down the right of the box, and the floppies in the room it leaves
-  const colsIn = ww => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = Math.ceil(items.length / colsIn(bw)) > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
-  const sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
-  const rows = Math.ceil(items.length / cols);
+  const colsIn = ww => Math.max(1, Math.floor((ww - 24 + gap) / (fw + gap))), more = shelves(items, colsIn(bw)).length > vis, iw = more ? bw - SB - 6 : bw, cols = colsIn(iw);
+  const all = shelves(items, cols), sc = K.scrolls['fl.disk'] = K.scrolls['fl.disk'] || { v: 0 };
+  const rows = all.length;
   sc.v = clamp(sc.v, 0, Math.max(0, rows - vis));
   const scroll = d => { sc.v = clamp(sc.v - d, 0, Math.max(0, rows - vis)); };
-  K.region(bx, by, iw, bh, { id: 'fl.boxbg', tip: 'Saved songs and demos', cmd: 'view.scroll', wheel: scroll });
+  K.region(bx, by, iw, bh, { id: 'fl.boxbg', tip: 'The empty song, your songs and the demos', cmd: 'view.scroll', wheel: scroll });
   if (more) K.scrollbar('fl.disk.sb', bx + bw - SB - 4, by + 4, SB, bh - 8, { pos: sc.v, view: vis, total: rows, notch: 1, set: v => { sc.v = v; }, area: { x: bx, y: by, w: iw, h: bh } });
-  const x0 = bx + (iw - (cols * (fw + gap) - gap)) / 2;
+  const x0 = bx + 14; // (the disks from the box's left, a row at a time)
+  let i = 0; for (let rI = 0; rI < sc.v; ++rI) i += all[rI].items.length;
   for (let rI = 0; rI < vis; ++rI) {
-    const ry = by + 26 + rI * rowH, row = items.slice((sc.v + rI) * cols, (sc.v + rI + 1) * cols);
-    if (!row.length) break;
+    const sh = all[sc.v + rI]; if (!sh) break;
+    const ry = by + 26 + rI * rowH, row = sh.items, i0 = i;
     G.fill(bx + 8, ry - 4, iw - 16, fh - 18, 'g1');
+    if (sh.name) K.label('fl.shelf' + rI, bx + 10, ry - 8, 200, sh.name, 'g9', 'small');
     row.forEach((it, k) => {
-      const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap), hv = K.isHover('fl.disk' + i), y = ry + (hv ? -8 : 0);
-      floppy(x, y, fw, fh, it.name, it.sub, it.kind === 'demo' ? 't3' : 't0', it.png ? imageOf(it.png) : null);
-      const args = { kind: it.kind, name: it.name, file: it.file };
-      K.region(x, ry - 8, fw, fh - 22 + 8, { id: 'fl.disk' + i, cursor: 'finger', cmd: 'disk.open', tip: C.tipOf('disk.open', args), click: () => C.exec('disk.open', args), wheel: scroll });
+      const n = i0 + k, x = x0 + k * (fw + gap), hv = K.isHover('fl.disk' + n), y = ry + (hv ? -8 : 0);
+      floppy(x, y, fw, fh, it.name, it.sub, P.diskLook(factsOf(it)), it.png ? imageOf(it.png) : null);
+      if (it.kind === 'new') K.region(x, ry - 8, fw, fh - 22 + 8, { id: 'fl.disk' + n, cursor: 'finger', cmd: 'song.init', tip: C.tipOf('song.init'), click: () => C.exec('song.init'), wheel: scroll });
+      else { const args = { kind: it.kind, name: it.name, file: it.file };
+        K.region(x, ry - 8, fw, fh - 22 + 8, { id: 'fl.disk' + n, cursor: 'finger', cmd: 'disk.open', tip: C.tipOf('disk.open', args), click: () => C.exec('disk.open', args), wheel: scroll }); }
     });
     const ly = ry + fh - 22;
     G.fill(bx + 4, ly, iw - 8, lip, 'g3'); G.fill(bx + 4, ly, iw - 8, 1, 'g6'); G.fill(bx + 4, ly + lip - 1, iw - 8, 1, 'black');
     row.forEach((it, k) => {
-      const i = (sc.v + rI) * cols + k, x = x0 + k * (fw + gap);
-      G.fill(x + 6, ly + 6, fw - 12, 18, 'paper'); G.fill(x + 6, ly + 6, 3, 18, it.kind === 'demo' ? 't3' : 't0');
-      K.elide('fl.dn' + i, x + 12, ly + 15, fw - 20, it.name, 'ink', 'small');
-      if (it.kind === 'saved' && K.isHover('fl.disk' + i)) K.button('fl.ddel' + i, x + fw - 22, ry - 4, 18, 16, { cmd: 'disk.delete', args: { name: it.name }, label: '', flat: true });
+      const n = i0 + k, x = x0 + k * (fw + gap), look = P.diskLook(factsOf(it));
+      G.fill(x + 6, ly + 6, fw - 12, 18, 'paper'); G.fill(x + 6, ly + 6, 3, 18, 't' + clamp(look.band - 8, 0, 7));
+      K.elide('fl.dn' + n, x + 12, ly + 15, fw - 20, it.name, 'ink', 'small');
+      if (it.kind === 'saved' && K.isHover('fl.disk' + n)) K.button('fl.ddel' + n, x + fw - 22, ry - 4, 18, 16, { cmd: 'disk.delete', args: { name: it.name }, label: '', flat: true });
     });
+    i += row.length;
   }
-  if (!items.length && U.files.songs) K.label('fl.nodisk', bx + 16, by + 60, 400, 'No saved songs', 'g11');
 }
-
 // ======================================================================= presets
 function presets(c) {
   const kind = U.files.kind;
@@ -179,7 +178,14 @@ function load(kind, p) { C.exec('preset.load', loadArgs(kind, p)); }
 
 // ======================================================================= init anything
 function inits(c) {
-  const g = K.grid(c.x + 6, c.y, c.w - 12, Math.min(c.h - 6, 5 * 64), 3, 5, 10);
-  INITS().forEach(([label, icon], i) => { const cell = g(i % 3, Math.floor(i / 3)); K.button('fl.i' + i, cell.x, cell.y, cell.w, cell.h, { cmd: 'init.part', args: { i }, label: 'INIT ' + label, icon, iconSize: 24 }); });
+  // a plain grid from the top left: buttons of one size, each icon at its own drawn size (16 where it has one, else 12:
+  // never scaled), the words beside it
+  const bw = 196, bh = 24, gap = 6, cols = Math.max(1, Math.floor((c.w - 12 + gap) / (bw + gap)));
+  INITS().forEach(([label, icon], i) => {
+    const x = c.x + 6 + (i % cols) * (bw + gap), y = c.y + Math.floor(i / cols) * (bh + gap), isz = G.iconSizes(icon).includes(16) ? 16 : 12;
+    K.button('fl.i' + i, x, y, bw, bh, { cmd: 'init.part', args: { i }, label: '', icon: null });
+    G.icon(icon, x + 6 + (16 - isz) / 2, y + (bh - isz) / 2, 'ink', null, isz);
+    K.label('fl.il' + i, x + 28, y + bh / 2, bw - 34, 'INIT ' + label, 'ink');
+  });
 }
 })();

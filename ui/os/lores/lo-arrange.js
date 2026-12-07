@@ -1,6 +1,6 @@
 // STELLATE 88: LO-RES ARRANGE (spec 13.6, 13.7; HI-RES's ARRANGE, song version 3: the song is a chain of scenes).
 // SONG: the sections in order, a row each: the handle on the left drags it up or down, a tap on its name chooses it
-// (again: opens it), the length on the right is a grip (drag it left or right; a tap types it). SECTION: the chosen
+// and plays the song from it (a scene looping: its scene loops from the next bar; again: opens it), the length on the right is a grip (drag it left or right; a tap types it). SECTION: the chosen
 // one: play it, rename or colour its scene, ghost it, unlink it, take it out; its chords; what each track plays there
 // (a tap: the track's patterns, REST, NEW NOTES; ALONE makes the change for this section only), and on a drum track the
 // pads it drops there. SCENES: every scene
@@ -50,8 +50,9 @@ function song(r, p) {
       if (sel) K.selFrame(cx, y, cw, 26);
       if (k === now) G.icon('play', cx + 3, y + 7, ghost ? 'white' : 'ink');
       K.elide(nid + '.n', cx + (k === now ? 17 : 5), y + 13, cw - (k === now ? 21 : 9), (ghost ? '◦ ' : '') + (k + 1) + ' ' + sceneName(k), ghost ? 'white' : 'ink', 'small');
-      K.region(cx, y, cw, 26, { id: nid, cursor: 'finger', cmd: sel ? 'lo.view' : 'section.select', args: sel ? { page: 'arrange', v: 'section' } : { k }, cmds: ['section.select', 'lo.view'], tip: sceneName(k) + (ghost ? ', a ghost: the same scene again' : '') + (sel ? '. Tap to open it' : '. Tap to choose it'),
-        click: (mx, my, dd) => { if (dd && dd.moved) return; if (sel) C.exec('lo.view', { page: 'arrange', v: 'section' }); else C.exec('section.select', { k }); } });
+      // (as HI-RES's click on a section: the song from its start, or its scene looped while one loops; it is chosen)
+      K.region(cx, y, cw, 26, { id: nid, cursor: 'finger', cmd: sel ? 'lo.view' : 'section.launch', args: sel ? { page: 'arrange', v: 'section' } : { k }, cmds: ['section.launch', 'section.select', 'lo.view'], tip: sceneName(k) + (ghost ? ', a ghost: the same scene again' : '') + (sel ? '. Tap to open it' : '. Tap to play from it'),
+        click: (mx, my, dd) => { if (dd && dd.moved) return; if (sel) C.exec('lo.view', { page: 'arrange', v: 'section' }); else { C.exec('section.select', { k }); C.exec('section.launch', { k }); } } });
       // the length: a bar to the length, a grip at its end; drag left or right; a tap types it
       const gid = 'lo.ar.g' + k, bars = sec.bars, fw = Math.max(18, Math.round((gw - 2) * Math.min(1, bars * (sec.repeat || 1) / maxBars)));
       G.fill(gx, y, gw, 26, 'well'); G.fill(gx + 1, y + 1, fw, 24, ghost ? 'g4' : col);
@@ -130,7 +131,7 @@ LO.SHEETS.scene = sh => { const sc = M.song.scenes[sh.i]; if (!sc) return { titl
     { label: 'ANOTHER COLOUR', icon: 'fill', cmd: 'scene.color', args: { i } }, { label: 'DELETE', icon: 'trash', cmd: 'scene.delete', args: { i } }] }; };
 
 LO.add({ key: 'arrange', name: 'ARRANGE', icon: 'pSong', tab: 'arrange', hi: 'arrange',
-  views: [{ key: 'song', name: 'SONG', covers: ['section.add', 'section.append', 'section.ghost', 'section.unlink', 'section.remove', 'section.move', 'section.bars', 'section.select'] },
+  views: [{ key: 'song', name: 'SONG', covers: ['section.add', 'section.append', 'section.ghost', 'section.unlink', 'section.remove', 'section.move', 'section.bars', 'section.select', 'section.launch'] },
     { key: 'section', name: 'SECTION', covers: ['section.*', 'cell.set', 'cell.pad', 'cell.newNotes', 'scene.rename', 'scene.color', 'scene.delete', 'scene.prog', 'lo.alone'] },
     { key: 'scenes', name: 'SCENES', covers: ['scene.launch', 'scene.capture', 'scene.rename', 'scene.color', 'scene.delete', 'section.append'] }],
   draw(r, p) { const v = LO.viewOf('arrange'); if (v === 'section') section(r, p); else if (v === 'scenes') scenes(r, p); else song(r, p); } });

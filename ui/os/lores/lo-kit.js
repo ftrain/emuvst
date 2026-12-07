@@ -120,17 +120,27 @@ function cell(id, c, x, y, w, h) {
   if (c.label) return K.elide(id, x + 2, y + h / 2, w - 4, c.label, c.col || 'ink', 'small');
 }
 LO.formH = rows => rows.filter(Boolean).reduce((a, rw) => a + rowH(rw) + LO.GAP, 0);
+// A wide screen (LO.W 360 and up, a form LO.PAIR_W wide) puts two single values side by side (a bar, a number, a
+// choice): more of a page at once. o.pair: false keeps one a row. Each keeps its id (id + '.' + its row).
+LO.PAIR_W = 340;
+const one = rw => !rw.head && rw.text == null && !rw.row && !rw.h && !rw.wide && !!(rw.bar || rw.num || rw.pick || rw.draw); // (a drawn cell of a row's height: a bar; o.wide keeps one whole)
 LO.form = (id, r, rows, o = {}) => {
   rows = rows.filter(Boolean);
-  return LO.scroller(id, r, LO.formH(rows), y0 => {
+  const pair = o.pair !== false && r.w >= LO.PAIR_W, lines = [];
+  rows.forEach((rw, i) => { const last = lines[lines.length - 1]; if (pair && one(rw) && last && last.length === 1 && one(last[0][1])) last.push([i, rw]); else lines.push([[i, rw]]); });
+  const lineH = ln => rowH(ln[0][1]), total = lines.reduce((a, ln) => a + lineH(ln) + LO.GAP, 0);
+  return LO.scroller(id, r, total, y0 => {
     let y = y0;
-    rows.forEach((rw, i) => {
-      const h = rowH(rw), x = r.x, w = LO.innerW(r, LO.formH(rows)), rid = id + '.' + i;
+    const x = r.x, w = LO.innerW(r, total);
+    lines.forEach(ln => {
+      const h = lineH(ln);
       if (y + h >= r.y - 40 && y <= r.y + r.h + 40) { // (only what can be seen)
-        if (rw.head) LO.head(rid, x, y, w, rw.head);
-        else if (rw.text != null) K.elide(rid, x + 3, y + 6, w - 6, rw.text, rw.col || 'ink', 'small');
-        else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
-        else cell(rid, rw, x, y, w, h);
+        if (ln.length > 1) { const cs = K.cols(x, w, ln.map(() => '1fr'), LO.GAP); ln.forEach(([i, rw], j) => cell(id + '.' + i, rw, cs[j][0], y, cs[j][1], h)); }
+        else { const [i, rw] = ln[0], rid = id + '.' + i;
+          if (rw.head) LO.head(rid, x, y, w, rw.head);
+          else if (rw.text != null) K.elide(rid, x + 3, y + 6, w - 6, rw.text, rw.col || 'ink', 'small');
+          else if (rw.row) { const cs = K.cols(x, w, rw.row.map(c => c.w || '1fr'), LO.GAP); rw.row.forEach((c, j) => c && cell(rid + '.' + j, c, cs[j][0], y, cs[j][1], h)); }
+          else cell(rid, rw, x, y, w, h); }
       }
       y += h + LO.GAP;
     });
@@ -228,10 +238,12 @@ LO.drawMenu = () => {
 };
 
 // ======================================================================= a list of big rows in two columns (sheets, menus)
-// items: [{label, hint, icon, col, on, disabled, cmd, args, act}] or {head} (a caption across). A tap runs act, or
-// the command; o.after(): what follows a choice (a sheet closes)
+// items: [{label, hint, icon, col, on, disabled, cmd, args, act, dbl}] or {head} (a caption across). A tap runs act, or
+// the command; o.after(): what follows a choice (a sheet closes). dbl: a double tap (two taps on the row, the first a
+// tap and not a flick: two quick flicks to scroll are not a double tap)
+let lastTap = { id: '', t: 0 };
 LO.list = (id, r, items, o = {}) => {
-  const per = 2, RH = 26;
+  const per = o.per || (r.w >= 396 ? 3 : 2), RH = 26; // (two columns; three on a wide screen)
   // the layout: heads take a line of their own (laid out twice: the second time in the width the bar leaves)
   let at = [], total = 0;
   const lay = rw => { const cw = Math.floor((rw - 4 - 6) / per); at = []; let col = 0, y = 0;
@@ -251,8 +263,9 @@ LO.list = (id, r, items, o = {}) => {
       const hw = it.hint ? Math.min(64, Math.ceil(G.tw(it.hint, 'small')) + 4) : 0;
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
       if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
-      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
-        click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); } });
+      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', cmds: it.cmds, args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
+        click: (mx, my, d) => { if (d && d.moved) return; lastTap = { id: rid, t: K.now() }; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); },
+        dbl: it.dbl ? () => { if (lastTap.id !== rid || K.now() - lastTap.t > 450) return; lastTap = { id: '', t: 0 }; it.dbl(); } : null });
     });
   }, { snap: RH + 2, state: o.state });
 };

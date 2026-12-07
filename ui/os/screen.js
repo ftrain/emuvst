@@ -16,6 +16,8 @@ V.CR = { x: 174, y: 62, w: 844, h: 512 };
 V.WIDE = { arrange: 1, mix: 1, chords: 1, band: 1 };
 const CR_WIDE = { x: 6, y: V.CR.y, w: V.CR.x + V.CR.w - 6, h: V.CR.h };
 V.pageRect = () => V.WIDE[U.page] ? CR_WIDE : V.CR;
+// bars stacked in a column (MIX's strips, a PERFORM row opened): one gap between any two, whatever group they are in
+V.BAR_GAP = 2;
 
 // ======================================================================= what is selected (the store)
 const U = V.U = window.S88State.U;
@@ -45,19 +47,32 @@ V.say = K.say;
 V.commit = () => { if (M.commit) M.commit(); };
 V.edited = () => { Doc.sync(); };          // after a gesture: edits made in place become ops
 K.onEdit = () => { Doc.sync(); Doc.seal(); };
-V.undo = () => { const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
-V.redo = () => { const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
+// a step that replaced the whole song (COMPOSE's NEW SONG and MIX IN, an open): undone or redone while playing, the
+// engine takes the song at the next bar, where it is (replaceSong), as MIX IN brought it in
+const wholeSong = e => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
+V.undo = () => { if (wholeSong(Doc.history[Doc.history.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
+V.redo = () => { if (wholeSong(Doc.future[Doc.future.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
 V.canUndo = Doc.canUndo; V.canRedo = Doc.canRedo;
 V.resetHistory = () => Doc.clearHistory();
 V.dispatch = (ops, label) => Doc.dispatch(ops, { label });
-// replace the whole song (new, open, build): one undo step brings the old one back
-V.setSong = (json, name) => {
+// replace the whole song (new, open, build): one undo step brings the old one back (o.label: the step's name)
+V.setSong = (json, name, o = {}) => {
   const was = V.playing(); if (was && M.stop) M.stop();
   let s = typeof json === 'string' ? JSON.parse(json) : O.clone(json);
   if (name) s.name = name;
   if (!s.tracks || !s.tracks.length) s.tracks = [M.newTrack(0)];
-  Doc.load(s, { undoable: true, label: 'NEW SONG' });
+  Doc.load(s, { undoable: true, label: o.label || 'NEW SONG' });
   U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
+};
+// replace the whole song without stopping (COMPOSE's MIX IN): playing, the engine takes it at the next bar, the
+// arrangement's place kept (replaceSong, docs/STELLATE88.md 34); one undo step, undone the same way
+V.replaceSong = (json, label) => {
+  const s = typeof json === 'string' ? JSON.parse(json) : O.clone(json);
+  if (!s.tracks || !s.tracks.length) return false;
+  if (M.replaceSoon) M.replaceSoon();
+  Doc.load(s, { undoable: true, label: label || 'SONG' });
+  U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
+  return true;
 };
 V.pushHistory = () => {}; // setSong keeps the song it replaced
 // the Stellate composer (ui/stellate.js) reads and writes version 2 songs (clips): it gets the song as version 2, and
@@ -65,12 +80,38 @@ V.pushHistory = () => {}; // setSong keeps the song it replaced
 V.forBand = () => window.S88Schema.toV2(M.song);
 
 // ======================================================================= the transport's statechart
-V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec), last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY' }));
+// (the space bar plays the song at start, whatever mode the engine was left in: it looped the scene, so the SCENE
+// button was lit before anyone pressed it, and pressing it stopped the music)
+V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec) }));
+V.sectionAtBar = bar => { const s = M.song; let b = 0; for (let k = 0; k < s.sections.length; ++k) { const n = s.sections[k].bars * (s.sections[k].repeat || 1); if (bar < b + n) return k; b += n; } return -1; };
+// the scene playing now: the song's section's, the one looping (or launched, waiting for the bar), or (stopped) the
+// current scene
+V.playingScene = () => {
+  const s = M.song, T = M.transport || {};
+  if (!V.playing()) return s.curScene | 0;
+  if (M.status && M.status.scene >= 0 && s.scenes[M.status.scene]) return M.status.scene;
+  if (T.mode === 'SONG') { const k = V.sectionAtBar((T.posSteps || 0) / 16); if (k >= 0) return Math.max(0, E.sceneIndex(s, s.sections[k].scene)); }
+  return s.curScene | 0;
+};
+// a section of scene i, for the song to play it from: the chosen one if it is that scene's, else its first; -1: none
+V.sectionOfScene = i => { const s = M.song, id = (s.scenes[i] || {}).id, at = U.arrange.at | 0; if (s.sections[at] && s.sections[at].scene === id) return at; return s.sections.findIndex(x => x.scene === id); };
 V.transport = ev => {
+  if (ev && ev.type === 'LAUNCH_SCENE' && ev.k == null) ev = Object.assign({}, ev, { k: V.sectionOfScene(ev.i) });
   const r = X.next(V.chart(), ev); U.transport = r.state;
+  const locate = x => { if (M.flush) M.flush(); if (M.call) M.call('locate', x); };
+  const curScene = i => { if (M.song.curScene !== i && M.song.scenes[i]) Doc.dispatch([O.set(['curScene'], i)], { label: 'SCENE' }); };
   for (const [kind, a, b] of r.effects) {
     switch (kind) {
-      case 'mode': if (M.transport && M.transport.mode !== a) M.transport.mode = a; break;
+      case 'mode': if (M.transport) M.transport.mode = a; break; // (always sent: the engine's may have moved since the last status)
+      case 'at': U.arrange.at = a; break;
+      // the song from section a (playing: from the next bar; stopped: where PLAY starts)
+      case 'song': locate(a); break;
+      case 'songBar': { const k = V.sectionAtBar(a); if (k >= 0) U.arrange.at = k; locate({ bar: a }); break; }
+      // SCENE while the song plays: the scene playing loops, from the next bar
+      case 'loopHere': curScene(V.playingScene()); if (M.flush) M.flush(); if (M.call) M.call('loopScene', true); break;
+      // PLAY while a scene loops: the song from the next bar, from that scene's section (or the chosen one)
+      case 'songFromLoop': { const k = V.sectionOfScene(V.playingScene()), at = k >= 0 ? k : Math.min(U.arrange.at | 0, M.song.sections.length - 1);
+        if (at >= 0) { U.arrange.at = at; locate(at); } else if (M.call) M.call('loopScene', false); break; }
       case 'rec': if (M.transport && M.transport.rec !== a) M.transport.rec = a; break;
       case 'play': if (M.start) M.start(); if (M.flush) M.flush(); M.play(); break;
       case 'stop': M.stop(); break;
@@ -78,7 +119,7 @@ V.transport = ev => {
       case 'cur': Doc.dispatch([O.set(['tracks', a, 'cur'], b)], { label: 'PATTERN' }); break;
       case 'queue': if (M.flush) M.flush(); if (M.call) M.call('queuePattern', a, b); break;
       case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;
-      case 'curScene': if (M.song.curScene !== a) Doc.dispatch([O.set(['curScene'], a)], { label: 'SCENE' }); break;
+      case 'curScene': curScene(a); break;
       case 'scene': if (M.flush) M.flush(); if (M.call) M.call('launchScene', a); break;
       case 'locate': U.arrange.at = Math.max(0, M.song.sections.findIndex(x => x.scene === (M.song.scenes[a] || {}).id)); break;
       default: break;
@@ -189,11 +230,13 @@ V.presetPicker = (cx = {}) => {
   else if (want === 'patch') { kind = 'patches'; list = rom('patches').concat(users('patches')).filter(p => p.patch && !/^(DRUM|PERC)$/i.test(p.cat || '')); }
   else if (want === 'insert') { kind = 'inserts'; list = rom('inserts').concat(users('inserts')).filter(p => p.insert); }
   else if (want === 'fx') { kind = 'fx'; list = rom('fx').concat(users('fx').map(shape)).filter(p => p.slot); }
-  else if (want === 'mangles') { kind = 'mangles'; list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && modeOk(p)); }
+  else if (want === 'mangles') { // (a set fits when this track can run every mangle in it; cx.all: the ones that do not too, marked)
+    kind = 'mangles'; const can = new Set(D.manglesFor(cx.op != null ? 0 : tr.mode).map(d => d.type)), fits = p => p.mangles.every(m => can.has(m.type));
+    list = rom('mangles').concat(users('mangles').map(shape)).filter(p => Array.isArray(p.mangles) && (cx.all || fits(p))).map(p => Object.assign({}, p, { fits: fits(p), kind: typeof p.tracks === 'string' ? p.tracks : Array.isArray(p.modes) && p.modes.length === 1 ? ({ 0: 'POLY', 1: 'MONO', 3: 'DRUMS' })[p.modes[0]] || String(p.modes[0]) : 'ALL' })); }
   else if (want === 'grooves') { kind = 'grooves'; list = rom('grooves').concat(users('grooves').map(shape)).filter(p => p.pattern && Array.isArray(p.pattern.notes) && (p.mode == null || (p.mode === 3) === drum)); }
   else list = [];
   const TITLE = { kit: 'KITS', pad: 'DRUM SOUNDS', patch: 'SOUNDS', insert: 'INSERTS', fx: 'EFFECTS', mangles: 'MANGLE CHAINS', grooves: 'GROOVES' };
-  return { kind, for: want, title: TITLE[want] || '', t, items: list.map(p => ({ name: p.name, cat: p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : 'OTHER'), src: p.src, rec: p })) };
+  return { kind, for: want, title: TITLE[want] || '', t, items: list.map(p => ({ name: p.name, cat: p.cat || (p.mode != null ? D.MODE_NAME(p.mode) : 'OTHER'), src: p.src, rec: p, fits: p.fits !== false, kind: p.kind })) };
 };
 // the ops that load a preset: what (a presetPicker item's rec), into where (the same context)
 V.presetOps = (cx, rec) => {
@@ -208,7 +251,9 @@ V.presetOps = (cx, rec) => {
   else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
   else if (want === 'insert') ops.push(...V.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, V.clone(rec.insert)); return l; }));
   else if (want === 'fx') ops.push(O.set(['fx', cx.slot || 0], Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0 }, V.clone(rec.slot))));
-  else if (want === 'mangles') ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || [])));
+  else if (want === 'mangles') { // onto the pattern, or a MANGLE operator's chain (cx.op: as many as it holds)
+    if (cx.op != null && V.soundPath) ops.push(O.set(V.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), V.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
+    else ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || []))); }
   else if (want === 'grooves') { const p = tr.cur; ops.push(...E.replacePattern(s, t, p, V.clone(rec.pattern))); }
   return ops;
 };

@@ -6,15 +6,48 @@
 
 namespace s88 {
 
-void Engine::pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags) {
+void Engine::pushLive(uint64_t at, uint8_t type, int t, int note, int vel, int flags, int lay) {
     if (numLive >= maxLive) return;
-    liveQ[numLive++] = { at, type, int8_t(t), uint8_t(std::clamp(note, 0, 127)), uint8_t(std::clamp(vel, 0, 127)), uint8_t(flags) };
+    liveQ[numLive++] = { at, type, int8_t(t), uint8_t(std::clamp(note, 0, 127)), uint8_t(std::clamp(vel, 0, 127)), uint8_t(flags), int8_t(lay) };
 }
 
 // live notes take the mangles of the pattern the track plays now
 const std::vector<MangleDef>& Engine::liveMangles(int t) const {
     const Track& tr = cur->song.tracks[size_t(t)];
     return tr.patterns[size_t(std::clamp(trk[size_t(t)].cur, 0, int(tr.patterns.size()) - 1))].mangles;
+}
+
+// A MANGLE operator's layer (docs/STELLATE88.md 1) takes live notes as the track does: through the track's live mangles,
+// then its own chain (as a POLY track's), into its own voices; its ARP holds the keys on its own. lay -1: the track's own
+const OpLayer* Engine::liveLayer(int t, int lay) const {
+    if (lay < 0 || lay >= maxLayers) return nullptr;
+    const Track& tr = cur->song.tracks[size_t(t)];
+    if (tr.mode == MODE_DRUMS) return nullptr;
+    const auto& Ls = tr.layersOf(trk[size_t(t)].prog);
+    return lay < int(Ls.size()) ? &Ls[size_t(lay)] : nullptr;
+}
+
+int Engine::liveCount(int t, int lay) const {
+    const OpLayer* L = liveLayer(t, lay);
+    return int(liveMangles(t).size()) + (L != nullptr ? int(L->mangles.size()) : 0);
+}
+
+const MangleDef& Engine::liveStage(int t, int lay, int i, MangleCtx& c) const {
+    const auto& A = liveMangles(t);
+    if (i < int(A.size())) { c.mode = cur->song.tracks[size_t(t)].mode; c.layer = -1; return A[size_t(i)]; }
+    const OpLayer* L = liveLayer(t, lay);
+    c.mode = MODE_POLY;
+    c.layer = L->op;
+    return L->mangles[size_t(i) - A.size()];
+}
+
+LiveRt& Engine::liveRt(int t, int lay) {
+    TrackRt& rt = trk[size_t(t)];
+    return lay < 0 ? static_cast<LiveRt&>(rt) : rt.lay[lay].live;
+}
+
+void Engine::clearLayersLive(int t) {
+    for (auto& R : trk[size_t(t)].lay) R.live.clear();
 }
 
 void Engine::liveCtx(int t, MangleCtx& c) const {
@@ -36,13 +69,14 @@ void Engine::liveCtx(int t, MangleCtx& c) const {
     c.live = true;
 }
 
-void Engine::emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key) {
+void Engine::emitLive(int t, int lay, NoteList& list, int fromStage, uint64_t at, int key) {
     const Track& tr = cur->song.tracks[size_t(t)];
-    TrackRt& rt = trk[size_t(t)];
+    LiveRt& L = liveRt(t, lay);
     MangleCtx c;
     liveCtx(t, c);
-    for (int i = fromStage; i < int(liveMangles(t).size()); ++i)
-        if (!mangleLive(liveMangles(t)[size_t(i)], i, c, list, *scratch2, rnd())) break; // a second ARP lets them by
+    const int n = liveCount(t, lay);
+    for (int i = fromStage; i < n; ++i)
+        if (!mangleLive(liveStage(t, lay, i, c), i, c, list, *scratch2, rnd())) break; // a second ARP lets them by
     const double stepSamples = s16() * c.D;
     const uint64_t now = sampleClock + uint64_t(blockPos);
     const bool drum = tr.mode == MODE_DRUMS;
@@ -50,20 +84,30 @@ void Engine::emitLive(int t, NoteList& list, int fromStage, uint64_t at, int key
         const MNote& x = list.e[i];
         const uint64_t on = at + uint64_t(std::max(0.0, double(x.t) * stepSamples));
         const int fl = x.flags & (MNote::G | MNote::A);
-        if (on <= now) noteOn(t, x.n, x.v, fl);
-        else pushLive(on, ev::ON, t, x.n, x.v, fl);
+        if (on <= now) { if (lay < 0) noteOn(t, x.n, x.v, fl); else noteOnLayer(t, lay, x.n, x.v, fl); }
+        else pushLive(on, ev::ON, t, x.n, x.v, fl, lay);
         if (drum) continue;
-        if (x.len >= 0) pushLive(on + uint64_t(std::max(1.0, double(x.len) * stepSamples - 2)), ev::OFF, t, x.n, 0, 0);
-        else if (key >= 0 && rt.nouts[key] < 12) rt.outs[key][rt.nouts[key]++] = { x.n, on };
+        if (x.len >= 0) pushLive(on + uint64_t(std::max(1.0, double(x.len) * stepSamples - 2)), ev::OFF, t, x.n, 0, 0, lay);
+        else if (key >= 0 && L.nouts[key] < 12) L.outs[key][L.nouts[key]++] = { x.n, on };
     }
 }
 
 void Engine::liveIn(int t, int note, int vel, uint64_t at) {
     if (cur == nullptr || t < 0 || t >= cur->song.nTracks) return;
-    const Track& tr = cur->song.tracks[size_t(t)];
+    liveInTo(t, -1, note, vel, at);
+    for (int j = 0; j < maxLayers; ++j) if (liveLayer(t, j) != nullptr) liveInTo(t, j, note, vel, at);
+}
+
+void Engine::liveInTo(int t, int lay, int note, int vel, uint64_t at) {
     TrackRt& rt = trk[size_t(t)];
+    LiveRt& L = liveRt(t, lay);
     note &= 127;
-    if (liveMangles(t).empty()) { noteOn(t, note, vel); rt.outs[note][0] = { int16_t(note), at }; rt.nouts[note] = 1; return; }
+    const int n = liveCount(t, lay);
+    if (n == 0) {
+        if (lay < 0) noteOn(t, note, vel); else noteOnLayer(t, lay, note, vel);
+        L.outs[note][0] = { int16_t(note), at }; L.nouts[note] = 1;
+        return;
+    }
     MangleCtx c;
     liveCtx(t, c);
     NoteList& list = *liveList;
@@ -71,63 +115,72 @@ void Engine::liveIn(int t, int note, int vel, uint64_t at) {
     MNote x;
     x.t = 0; x.len = -1; x.n = int16_t(note); x.v = uint8_t(std::clamp(vel, 1, 127));
     list.add(x);
-    ++rt.keysDown;
-    for (int i = 0; i < int(liveMangles(t).size()); ++i) {
-        if (mangleLive(liveMangles(t)[size_t(i)], i, c, list, *scratch2, rnd())) continue;
+    ++L.keysDown;
+    for (int i = 0; i < n; ++i) {
+        const MangleDef& m = liveStage(t, lay, i, c);
+        if (mangleLive(m, i, c, list, *scratch2, rnd())) continue;
         // an ARP: the notes join the held ones and play on its clock
-        const MangleDef& m = liveMangles(t)[size_t(i)];
-        if (rt.arpStage != i || (rt.latched && rt.keysDown == 1)) { rt.nheld = 0; rt.latched = false; }
-        const bool start = rt.nheld == 0;
-        rt.arpStage = i;
-        rt.arpNn[note] = 0;
+        if (L.arpStage != i || (L.latched && L.keysDown == 1)) { L.nheld = 0; L.latched = false; }
+        const bool start = L.nheld == 0;
+        L.arpStage = i;
+        L.arpNn[note] = 0;
         rt.barDirty = true; // playing: the bar's ARP takes them in with the pattern's notes, from the next step
         for (int q = 0; q < list.n; ++q) {
-            const int n = list.e[q].n;
+            const int nn = list.e[q].n;
             bool have = false;
-            for (int h = 0; h < rt.nheld; ++h) have = have || rt.held[h] == n;
-            if (!have && rt.nheld < 32) { rt.held[rt.nheld] = n; rt.heldV[rt.nheld++] = list.e[q].v; }
-            if (rt.arpNn[note] < 8) rt.arpN[note][rt.arpNn[note]++] = n;
+            for (int h = 0; h < L.nheld; ++h) have = have || L.held[h] == nn;
+            if (!have && L.nheld < 32) { L.held[L.nheld] = nn; L.heldV[L.nheld++] = list.e[q].v; }
+            if (L.arpNn[note] < 8) L.arpN[note][L.arpNn[note]++] = nn;
         }
         if (start && !playing) { // stopped: the ARP starts now, its clock from this note
             const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)];
             free16 = -double(blockPos) / s16();
             int out[64], ov[64], no = 0;
-            arpTick(m, rt.held, rt.heldV, rt.nheld, 0, cur->song.seed, out, ov, no);
+            arpTick(m, L.held, L.heldV, L.nheld, 0, cur->song.seed, out, ov, no);
             NoteList& l2 = *scratch;
             l2.clear();
             for (int q = 0; q < no; ++q) { MNote y; y.t = 0; y.len = float(rate16 / c.D * m.p[3] / 100); y.n = int16_t(out[q]); y.v = uint8_t(ov[q]); l2.add(y); }
-            emitLive(t, l2, i + 1, at, -1);
+            emitLive(t, lay, l2, i + 1, at, -1);
         }
         return;
     }
-    emitLive(t, list, int(liveMangles(t).size()), at, note);
+    emitLive(t, lay, list, n, at, note);
 }
 
 void Engine::liveUp(int t, int note, uint64_t at) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
+    liveUpTo(t, -1, note, at);
+    for (int j = 0; j < maxLayers; ++j) liveUpTo(t, j, note, at); // (every layer: a key down before a program change comes up after it)
+}
+
+void Engine::liveUpTo(int t, int lay, int note, uint64_t at) {
     TrackRt& rt = trk[size_t(t)];
+    LiveRt& L = liveRt(t, lay);
     note &= 127;
-    rt.keysDown = std::max(0, rt.keysDown - 1);
-    if (rt.arpNn[note] > 0) {
-        const MangleDef* m = rt.arpStage >= 0 && rt.arpStage < int(liveMangles(t).size()) ? &liveMangles(t)[size_t(rt.arpStage)] : nullptr;
+    if (lay >= 0 && L.keysDown == 0 && L.nouts[note] == 0 && L.arpNn[note] == 0) return; // (a layer that took no keys)
+    L.keysDown = std::max(0, L.keysDown - 1);
+    if (L.arpNn[note] > 0) {
+        MangleCtx c;
+        const MangleDef* m = L.arpStage >= 0 && L.arpStage < liveCount(t, lay) ? &liveStage(t, lay, L.arpStage, c) : nullptr;
         const bool latch = m != nullptr && m->p[4] >= 0.5f;
-        if (latch) { if (rt.keysDown == 0) rt.latched = true; }
+        if (latch) { if (L.keysDown == 0) L.latched = true; }
         else
-            for (int q = 0; q < rt.arpNn[note]; ++q) {
-                const int n = rt.arpN[note][q];
+            for (int q = 0; q < L.arpNn[note]; ++q) {
+                const int n = L.arpN[note][q];
                 int w = 0;
-                for (int h = 0; h < rt.nheld; ++h) if (rt.held[h] != n) { rt.held[w] = rt.held[h]; rt.heldV[w++] = rt.heldV[h]; }
-                rt.nheld = w;
+                for (int h = 0; h < L.nheld; ++h) if (L.held[h] != n) { L.held[w] = L.held[h]; L.heldV[w++] = L.heldV[h]; }
+                L.nheld = w;
                 rt.barDirty = true;
             }
-        rt.arpNn[note] = 0;
+        L.arpNn[note] = 0;
     }
-    for (int q = 0; q < rt.nouts[note]; ++q) {
-        const auto& o = rt.outs[note][q];
-        if (o.on > at) pushLive(o.on + 1, ev::OFF, t, o.n, 0, 0);
-        else noteOff(t, o.n);
+    for (int q = 0; q < L.nouts[note]; ++q) {
+        const auto& o = L.outs[note][q];
+        if (o.on > at) pushLive(o.on + 1, ev::OFF, t, o.n, 0, 0, lay);
+        else if (lay < 0) noteOff(t, o.n);
+        else noteOffLayer(t, lay, o.n);
     }
-    rt.nouts[note] = 0;
+    L.nouts[note] = 0;
 }
 
 void Engine::arpTicks(int n) {
@@ -135,33 +188,43 @@ void Engine::arpTicks(int n) {
     const Song& S = cur->song;
     const double c0 = clock16(), sps = s16(), c1 = c0 + n / sps;
     for (int t = 0; t < S.nTracks; ++t) {
-        TrackRt& rt = trk[size_t(t)];
-        if (rt.arpStage < 0 || rt.nheld == 0) continue;
-        if (playing) continue; // the transport's ARP plays them, merged with the pattern's held notes (Sequencer.cpp)
-        const Track& tr = S.tracks[size_t(t)];
-        if (rt.arpStage >= int(liveMangles(t).size()) || liveMangles(t)[size_t(rt.arpStage)].type != MG_ARP) { rt.arpStage = -1; rt.nheld = 0; continue; }
-        const MangleDef& m = liveMangles(t)[size_t(rt.arpStage)];
-        if (!m.on) continue;
-        const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)], D = DIV_STEPS[tr.div];
-        for (long k = long(std::ceil(c0 / rate16 - 1e-9)); double(k) * rate16 < c1; ++k) {
-            const double p = double(k) * rate16;
-            const uint64_t at = sampleClock + uint64_t(std::max(0.0, (p - c0) * sps));
-            int out[64], ov[64], no = 0;
-            arpTick(m, rt.held, rt.heldV, rt.nheld, k, S.seed, out, ov, no);
-            NoteList& l = *liveList;
-            l.clear();
-            for (int q = 0; q < no; ++q) { MNote y; y.t = 0; y.len = float(rate16 / D * m.p[3] / 100); y.n = int16_t(out[q]); y.v = uint8_t(ov[q]); l.add(y); }
-            emitLive(t, l, rt.arpStage + 1, at, -1);
-        }
+        arpTicksOf(t, -1, c0, c1);
+        for (int j = 0; j < maxLayers; ++j) if (trk[size_t(t)].lay[j].live.arpStage >= 0) arpTicksOf(t, j, c0, c1);
+    }
+}
+
+void Engine::arpTicksOf(int t, int lay, double c0, double c1) {
+    const Song& S = cur->song;
+    LiveRt& L = liveRt(t, lay);
+    if (L.arpStage < 0 || L.nheld == 0) return;
+    if (playing) return; // the transport's ARP plays them, merged with the pattern's held notes (Sequencer.cpp)
+    const Track& tr = S.tracks[size_t(t)];
+    MangleCtx c;
+    if (L.arpStage >= liveCount(t, lay) || liveStage(t, lay, L.arpStage, c).type != MG_ARP) { L.arpStage = -1; L.nheld = 0; return; }
+    const MangleDef& m = liveStage(t, lay, L.arpStage, c);
+    if (!m.on) return;
+    const double sps = s16();
+    const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)], D = DIV_STEPS[tr.div];
+    for (long k = long(std::ceil(c0 / rate16 - 1e-9)); double(k) * rate16 < c1; ++k) {
+        const double p = double(k) * rate16;
+        const uint64_t at = sampleClock + uint64_t(std::max(0.0, (p - c0) * sps));
+        int out[64], ov[64], no = 0;
+        arpTick(m, L.held, L.heldV, L.nheld, k, S.seed, out, ov, no);
+        NoteList& l = *liveList;
+        l.clear();
+        for (int q = 0; q < no; ++q) { MNote y; y.t = 0; y.len = float(rate16 / D * m.p[3] / 100); y.n = int16_t(out[q]); y.v = uint8_t(ov[q]); l.add(y); }
+        emitLive(t, lay, l, L.arpStage + 1, at, -1);
     }
 }
 
 void Engine::clearLive() {
     numLive = 0;
     for (auto& rt : trk) {
-        if (rt.nheld > 0) rt.barDirty = true;
-        rt.nheld = 0; rt.latched = false; rt.keysDown = 0; rt.arpStage = -1;
-        for (int n = 0; n < 128; ++n) { rt.nouts[n] = 0; rt.arpNn[n] = 0; }
+        bool held = rt.nheld > 0;
+        for (auto& R : rt.lay) held = held || R.live.nheld > 0;
+        if (held) rt.barDirty = true;
+        rt.LiveRt::clear();
+        for (auto& R : rt.lay) R.live.clear();
     }
 }
 
@@ -252,6 +315,7 @@ void Engine::handleMidi(const MidiEvent& e) {
                 for (auto& s : rt.sustained) s = false;
                 for (int n = 0; n < 128; ++n) { rt.nouts[n] = 0; rt.arpNn[n] = 0; }
                 rt.nheld = 0; rt.latched = false; rt.keysDown = 0; rt.barDirty = true;
+                clearLayersLive(t);
                 int w = 0;
                 for (int q = 0; q < numLive; ++q) if (liveQ[q].t != t) liveQ[w++] = liveQ[q];
                 numLive = w;

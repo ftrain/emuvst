@@ -1,6 +1,5 @@
 // STELLATE 88: LO-RES FILES (spec 13.6, 13.7; HI-RES's FILES and the song menu). SONG: save, save as, rename, export
-// the floppy, import one. NEW: a song from nothing, the demo, a template, or the band. DISKS: the songs you saved and
-// the demos, a tap opens one; throw one away. PRESETS: every preset by kind and category, a tap looks, LOAD puts it
+// the floppy, import one. DISKS: the empty song, the songs you saved and the demos, a tap opens one; throw one away. PRESETS: every preset by kind and category, a tap looks, LOAD puts it
 // in. INIT: any part of the song back to plain.
 (function () {
 'use strict';
@@ -8,7 +7,7 @@ const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U
 const clamp = K.clamp;
 const F = () => V.files;
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-const VIEWS_OF_TAB = ['new', 'disks', 'presets', 'init'];
+const VIEWS_OF_TAB = ['disks', 'disks', 'presets', 'init'];
 let lastTab = -1;
 
 function song(r, p) {
@@ -21,26 +20,16 @@ function song(r, p) {
   ]);
 }
 
-function fresh(r, p) {
-  const b = LO.header(r, p), idx = L.loadSongIndex();
-  const rows = [
-    { row: [B('song.init', {}, 'INIT SONG', 'newdoc'), B('song.demo', {}, 'THE DEMO', 'star'), B('lo.card', { card: 'band' }, 'COMPOSE', 'pBand', { tip: 'Build a song in a genre' })] },
-    { head: 'FROM A TEMPLATE' },
-  ];
-  if (!idx.length) rows.push({ text: 'NO TEMPLATES', col: 'g5' });
-  for (let i = 0; i < idx.length; i += 2) rows.push({ row: [0, 1].map(k => idx[i + k] ? B('song.template', { i: i + k }, idx[i + k].name, 'pSong') : { draw() {} }) });
-  LO.form('lo.fl.n', b, rows);
-}
-
 function disks(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, Fl = U.files;
   if (!Fl.songs && !Fl.loading) F().refresh();
   const cs = K.cols(x, w, ['1fr', '1fr'], 2);
   LO.btn('lo.fl.look', cs[0][0], b.y, cs[0][1], 26, { cmd: 'files.tab', args: { v: 1 }, label: 'LOOK AGAIN', icon: 'open', on: false, tip: 'Refresh the disk box' });
   LO.btn('lo.fl.del', cs[1][0], b.y, cs[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'diskDelete' }, label: 'THROW AWAY', icon: 'trash', tip: 'Delete a saved song' });
+  // (the empty song first, as HI-RES's disk box: then yours, then the demos)
   const items = F().diskItems();
-  if (!items.length) { K.label('lo.fl.none', x + 4, b.y + 44, w - 8, Fl.loading ? 'READING THE DISKS' : 'NO DISKS YET', 'g5', 'small'); return; }
-  LO.list('lo.fl.d', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, items.map(d => ({ label: d.name, hint: d.sub, icon: d.kind === 'demo' ? 'star' : 'save', cmd: 'disk.open', args: { kind: d.kind, name: d.name, file: d.file } })));
+  LO.list('lo.fl.d', { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, items.map(d => d.kind === 'new' ? { label: d.name, hint: d.sub, icon: 'newdoc', cmd: 'song.init', args: {} }
+    : { label: d.name, hint: d.sub, icon: d.kind === 'demo' ? 'star' : 'save', cmd: 'disk.open', args: { kind: d.kind, name: d.name, file: d.file } }));
 }
 LO.SHEETS.diskDelete = () => ({ title: 'DELETE A SONG', items: (U.files.songs || []).map(s => ({ label: s.name, icon: 'trash', cmd: 'disk.delete', args: { name: s.name } })) });
 
@@ -65,14 +54,13 @@ function inits(r, p) {
 
 LO.add({ key: 'files', name: 'FILES', icon: 'pFiles', tab: 'more', hi: 'files', tip: 'Save, open, presets, init',
   views: [{ key: 'song', name: 'SONG', covers: ['file.save', 'file.saveAs', 'file.rename', 'file.export', 'file.import', 'file.new', 'file.open'] },
-    { key: 'new', name: 'NEW', covers: ['song.init', 'song.demo', 'song.template', 'lo.card'] },
-    { key: 'disks', name: 'DISKS', covers: ['files.tab', 'disk.open', 'disk.delete'] },
+    { key: 'disks', name: 'DISKS', covers: ['files.tab', 'song.init', 'disk.open', 'disk.delete'] },
     { key: 'presets', name: 'PRESETS', covers: ['presets.kind', 'presets.cat', 'presets.pick', 'preset.load', 'preset.delete'] },
     { key: 'init', name: 'INIT', covers: ['init.part'] }],
   draw(r, p) {
     // (NEW SONG and OPEN go to a tab of HI-RES FILES: the view follows)
     if (U.files.tab !== lastTab) { if (lastTab >= 0) U.lo.view.files = VIEWS_OF_TAB[clamp(U.files.tab | 0, 0, 3)]; lastTab = U.files.tab; }
     const v = LO.viewOf('files');
-    if (v === 'new') fresh(r, p); else if (v === 'disks') disks(r, p); else if (v === 'presets') presets(r, p); else if (v === 'init') inits(r, p); else song(r, p);
+    if (v === 'disks' || v === 'new') disks(r, p); else if (v === 'presets') presets(r, p); else if (v === 'init') inits(r, p); else song(r, p);
   } });
 })();

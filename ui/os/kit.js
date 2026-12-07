@@ -519,8 +519,9 @@ K.bar = (id, x, y, w, h, o) => {
   if (o.text !== false && h >= 9) {
     const ink = off ? K.GHOST.ink : 'white', lx = x + 3 + (lane ? K.BADGE_W + 1 : 0), rx = x + w - 3 - (mv ? K.BADGE_W + 1 : 0), show = o.target != null ? o.target : v;
     const vs = w > 26 ? (o.fmt ? o.fmt(show) : String(Math.round(show))) : '', vw = vs ? Math.ceil(G.tw(vs, 'small')) + 2 : 0;
-    if (o.label) { if (!off) K.elide(id + '.n', lx + 1, y + h / 2 + 1, rx - lx - vw - 3, o.label, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, rx - lx - vw - 3, o.label, ink, 'small'); }
-    if (vs) { if (!off) K.label(id + '.vs', rx - vw + 1, y + h / 2 + 1, vw, vs, 'black', 'small', 'right'); K.label(id + '.v', rx - vw, y + h / 2, vw, vs, ink, 'small', 'right'); }
+    const sd = G.dot(); // (the shadow: a dot down and right, a pixel on the desk, half of one on LO-RES's two dots)
+    if (o.label) { if (!off) K.elide(id + '.n', lx + sd, y + h / 2 + sd, rx - lx - vw - 3, o.label, 'black', 'small'); K.elide(id + '.nn', lx, y + h / 2, rx - lx - vw - 3, o.label, ink, 'small'); }
+    if (vs) { if (!off) K.label(id + '.vs', rx - vw + sd, y + h / 2 + sd, vw, vs, 'black', 'small', 'right'); K.label(id + '.v', rx - vw, y + h / 2, vw, vs, ink, 'small', 'right'); }
   }
   const [hx, hy, hw, hh] = o.hit || [x, y, w, h];
   if (off) return K.ghostRegion(id, hx, hy, hw, hh, o, o.kind || 'slider');
@@ -569,8 +570,9 @@ K.slider = (id, x, y, w, h, o) => {
 // context's: K.MS_ROW in a row of tracks, half the strip in MIX, a finger's in LO-RES (o.btn: LO.btn).
 K.muteSolo = (ids, t, x, y, w, h, o = {}) => {
   const btn = o.btn || K.button, gap = o.gap != null ? o.gap : 2;
-  btn(ids[0], x, y, w, h, { cmd: 'track.mute', args: { t }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-  btn(ids[1], x + w + gap, y, w, h, { cmd: 'track.solo', args: { t }, label: '', col: 'amber', ink: 'ink' });
+  const sz = o.iconSize ? { iconSize: o.iconSize } : {}; // (none given: the button's own)
+  btn(ids[0], x, y, w, h, Object.assign({ cmd: 'track.mute', args: { t }, label: '', col: 'g4', ink: 'white', acc: 'rec' }, sz));
+  btn(ids[1], x + w + gap, y, w, h, Object.assign({ cmd: 'track.solo', args: { t }, label: '', col: 'amber', ink: 'ink' }, sz));
 };
 
 // ======================================================================= level meters (one for the machine)
@@ -944,7 +946,7 @@ K.drawTip = () => {
   lines.forEach((l, i) => G.text(x + 7, y + 4 + 7 + i * 14, l, 'ink', 'ui'));
 };
 
-// ======================================================================= cursors: pixel art at two logical pixels a dot
+// ======================================================================= cursors: pixel art, one logical pixel a dot
 K.drawCursor = () => { if (K.mouse.inside) G.pointer(K.cursor(), K.mouse.x, K.mouse.y, !!K.drag); }; // the pointers are drawn in icons.js
 
 // ======================================================================= formats

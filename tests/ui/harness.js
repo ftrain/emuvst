@@ -14,9 +14,10 @@ function boot(opts = {}) {
   };
   const handlers = {}, winH = {}, errors = [], calls = [], listeners = {}, songsSent = [];
   const texts = []; // every fillText this frame: {s, x, y, font}
-  let curFont = '';
+  let curFont = '', spy = null; // spy(name, args): sees the screen's fills, rects, images and text (a test's pixel lint)
   const mkctx = () => new Proxy({}, {
     get(t, k) {
+      if (spy && (k === 'fillRect' || k === 'rect' || k === 'drawImage' || k === 'fillText')) return (...a) => { spy(k, a, curFont); if (k === 'fillText') texts.push({ s: String(a[0]), x: a[1], y: a[2], font: curFont }); };
       if (k === 'measureText') return s => ({ width: measureCss(String(s), curFont), actualBoundingBoxAscent: 8 });
       if (k === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
       if (k === 'createPattern') return () => ({ setTransform() {} });
@@ -28,7 +29,7 @@ function boot(opts = {}) {
     set(t, k, v) { if (k === 'font') curFont = v; t[k] = v; return true; },
   });
   function measureCss(s, css) {
-    const m = /(\d+)px\s+"([^"]+)"/.exec(css || ''); if (!m) return s.length * 7;
+    const m = /(\d+(?:\.\d+)?)px\s+"([^"]+)"/.exec(css || ''); if (!m) return s.length * 7;
     const px = +m[1], fam = m[2];
     const f = fam === 'Departure Mono' ? fonts.dep : fam === 'Silkscreen' ? fonts.silk : fonts.pix;
     return f.width(s, px);
@@ -143,7 +144,7 @@ function boot(opts = {}) {
   // ---------------------------------------------------------------- load the screen as index.html does
   const html = fs.readFileSync(R + 'index.html', 'utf8');
   const OS = JSON.parse('[' + /const OS = \[([\s\S]*?)\];/.exec(html)[1].replace(/'/g, '"') + ']');
-  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr };
+  const H = { fonts, texts, errors, calls, saved, T, canvas, elements, handlers, winH, listeners, origErr, spy: f => { spy = f; } };
   require(R + 'model.js');
   require(R + 'bridge.js');
   if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }
@@ -154,7 +155,18 @@ function boot(opts = {}) {
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
   // every icon a page asks for that does not exist, over the whole run (the icons test reads it)
-  H.missingIcons = new Set(); { const icon0 = H.G.icon; H.G.icon = (name, ...rest) => { if (!H.G.hasIcon(name)) H.missingIcons.add(name); return icon0(name, ...rest); }; }
+  // and every size an icon was asked for that it is not drawn at (G.icon never scales: an undrawn size gets a smaller
+  // drawing in the box, so a call must ask for a size the icon has): name@size -> where (the icons test reads it)
+  H.missingIcons = new Set(); H.iconAsks = new Map(); H.iconAsks2 = new Map();
+  { const icon0 = H.G.icon; H.G.icon = (name, x, y, ink, acc, size = 12, ...rest) => {
+    if (!H.G.hasIcon(name)) H.missingIcons.add(name);
+    else if (!H.G.iconSizes(name).includes(size)) { const k = name + '@' + size; if (!H.iconAsks.has(k)) H.iconAsks.set(k, (H.G.mode || 'hires') + ' ' + ((H.V && H.V.U && H.V.U.page) || '?')); }
+    // LO-RES at two dots a pixel draws the icon's drawing for twice the size, one dot a pixel: it must have one
+    if (H.G.mode === 'lores' && H.G.hasIcon(name) && !H.G.iconSizes(name).includes(2 * size)) { const k = name + '@' + 2 * size; if (!H.iconAsks2.has(k)) H.iconAsks2.set(k, 'lores ' + ((H.V && H.V.U && H.V.U.page) || '?')); }
+    if (process.env.ICON_LOG && H.G.hasIcon(name)) (H.iconLog = H.iconLog || new Set()).add((H.G.mode || 'hires') + '\t' + name + '@' + size);
+    return icon0(name, x, y, ink, acc, size, ...rest); }; }
+  if (process.env.ICON_LOG) process.on('exit', () => require('fs').writeFileSync(process.env.ICON_LOG, [...(H.iconLog || [])].sort().join('\n') + '\n'));
+  if (process.env.ICON_ASKS) process.on('exit', () => require('fs').appendFileSync(process.env.ICON_ASKS, [...H.iconAsks].map(([k, w]) => k + '\t' + w).join('\n') + '\n'));
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; runTimers(); step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep
