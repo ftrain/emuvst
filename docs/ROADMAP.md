@@ -87,6 +87,10 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    - **Velocity layers in the library** where the sources have them (VCSL records dynamics; FluidR3 has splits).
    - **Bring your own**: import an SFZ, a SoundFont (tools/sf2.py already reads them) or a folder of WAVs named by
      note, mapped to zones and layers automatically, within the EXPANDED card's memory.
+   *Started (2026-12-07): the engine reads 1024-point frames (cards' sets worked out when played, not in the ROM
+   tally), tools/make_cube.py, and the PIANO card (seven cubes from FluidR3, an attack layer, seven presets); spec
+   41, test s88cards. Left: WINDS, BRASS, GUITARS, STRINGS/VOICES; velocity from recordings with real dynamics (VCSL,
+   Salamander: a download to ask Paul about); velocity layers in the library; bring your own.*
 - Done: each with its tests, the spec updated, pushed.
 
 ## 3. LO-RES fills any iPhone, and turns on its side
@@ -270,3 +274,26 @@ New requests go here, at the end, in the order they came; the roadmap above come
    range, its breath, its vibrato and its wobble.
 4. **The singer as a vocal tract**, in the spirit of Pink Trombone: the tract's cross-section drawn as it sings (the
    tongue, the lips, the nose open or shut), moving with the phonemes.
+5. **The AUDIO track** (Paul, 2026-12-07: talked through before; decided). A new kind of track, beside POLY, MONO, ARP
+   and DRUMS, playing recorded audio as clips on the song's timeline: vocals, loops, a take from the DAW.
+   - **Stereo**: a clip is two channels, panned and mixed as one stereo track; it goes through the track's inserts,
+     its sends and SMART MIX as any track does.
+   - **Recording**: from the audio input (the standalone app, the plugin's side input, the web app's microphone),
+     armed on the track, counted in, punched in and out on the song's grid; and import (WAV, AIFF, FLAC; resampled).
+   - **Clips**: placed on the song's bars, trimmed, faded in and out, looped, moved; tempo-locked (a clip keeps its
+     bars when the tempo changes: stretched) or free (it plays at its own speed).
+   - **A destructive editor**, as the hard-disk recorders of the time were: select a region of the waveform, then
+     cut, copy, paste, silence, reverse, normalise, fade, gain, and **apply an effect destructively**: any of the
+     machine's effects (the inserts, the FX pack, SMART EQ) rendered into the audio, so it costs nothing to play
+     back. Undo through the song's history.
+   - **Memory**: the clips' bytes are `MK_AUDIO` in the tally (section 22): in RAM in period mode, on the disk with
+     EXPANDED. The song file carries them (or points at them, for big ones).
+   - Each surface: HI-RES's editor (the waveform, the selection, the tools), LO-RES's, the commands; tests (a clip
+     plays sample-exact on the grid, a destructive effect renders as it sounds live, undo returns the bytes).
+6. **The EXPANDED card, all of it.** EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: it
+   doubles the pool of operator slots (256 to 512) and the RAM (2 to 8 MB), and adds a 40 MB disk, the hard-disk
+   recorder. The pool and the RAM work today; the disk holds nothing yet. Left:
+   - the disk filled: the AUDIO track's clips (item 5) and, there too, long user samples;
+   - the screen: the card in its slot (on, off, what it holds), the memory pages showing ROM, RAM and DISK as they
+     fill, and what a song with the card does on a machine without it (what doesn't fit, said plainly);
+   - the ROM cards of 2b.5 (PIANO, WINDS, BRASS, GUITARS, STRINGS/VOICES) shown as cards in their slots too.
