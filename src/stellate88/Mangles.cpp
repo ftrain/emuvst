@@ -487,17 +487,16 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
     tmp.clear();
     const double rate16 = DIV_STEPS[std::clamp(int(m.p[1]), 0, 4)];
     const float stepLen = float(rate16 / c.D);
-    int held[64], hv[64], nh = 0, lastHeld[64], lastV[64], nlast = 0, lastU = -1;
+    int held[64], hv[64], hu[64], nh = 0, lastHeld[64], lastV[64], nlast = 0;
+    int16_t sungU[64]; int nSung = 0; // (the syllables an arp note has sung since the held notes changed: each once)
     const long ticksPerBar = long(std::floor(float(c.steps) / stepLen + 1e-6f));
     for (long k = 0; k < ticksPerBar; ++k) {
         const float at = float(k) * stepLen;
         nh = 0;
-        int heldU = -1; // the syllable the held notes sing (a chord sings one): the first arp note after it changes sings it
         auto take = [&](const MNote& x) {
             if (x.t <= at + 1e-4f && x.t + x.len > at + 1e-4f && nh < 64) {
                 for (int q = 0; q < nh; ++q) if (held[q] == x.n) return;
-                held[nh] = x.n; hv[nh++] = x.v;
-                if (x.u >= 0 && heldU < 0) heldU = x.u;
+                held[nh] = x.n; hu[nh] = x.u; hv[nh++] = x.v; // (hu: the syllable the held note sings, its own)
             }
         };
         for (int i = 0; i < io.n; ++i) take(io.e[i]);
@@ -506,17 +505,21 @@ void arpBar(const MangleDef& m, const MangleCtx& c, NoteList& io, NoteList& tmp,
             for (int i = 0; i < c.nLive && nh < 64; ++i) {
                 bool have = false;
                 for (int q = 0; q < nh; ++q) have = have || held[q] == c.liveHeld[i];
-                if (!have) { held[nh] = c.liveHeld[i]; hv[nh++] = c.liveVel != nullptr ? c.liveVel[i] : 100; }
+                if (!have) { held[nh] = c.liveHeld[i]; hu[nh] = -1; hv[nh++] = c.liveVel != nullptr ? c.liveVel[i] : 100; }
             }
-        if (nh == 0 && m.p[4] >= 0.5f && nlast > 0) { std::copy(lastHeld, lastHeld + nlast, held); std::copy(lastV, lastV + nlast, hv); nh = nlast; }
+        if (nh == 0 && m.p[4] >= 0.5f && nlast > 0) { std::copy(lastHeld, lastHeld + nlast, held); std::copy(lastV, lastV + nlast, hv); std::fill(hu, hu + nlast, -1); nh = nlast; }
         if (nh == 0) continue;
+        { bool same = nh == nlast; for (int q = 0; q < nh && same; ++q) same = held[q] == lastHeld[q]; if (!same) nSung = 0; } // (other notes held: their syllables again)
         std::copy(held, held + nh, lastHeld); std::copy(hv, hv + nh, lastV); nlast = nh;
         int out[64], ov[64], no = 0;
         arpTick(m, held, hv, nh, c.bar * ticksPerBar + k, seed, out, ov, no);
         for (int q = 0; q < no; ++q) {
             MNote x;
             x.t = at; x.len = stepLen * m.p[3] / 100; x.n = int16_t(clampNote(out[q])); x.v = uint8_t(ov[q]);
-            if (q == 0 && heldU >= 0 && heldU != lastU) { x.u = int16_t(heldU); lastU = heldU; }
+            // the syllable of the held note it comes from (by pitch class, the nearest), the first time; then the vowel carried on
+            int from = -1;
+            for (int h = 0; h < nh; ++h) if (pmod(held[h] - out[q], 12) == 0 && (from < 0 || std::abs(held[h] - out[q]) < std::abs(held[from] - out[q]))) from = h;
+            if (from >= 0 && hu[from] >= 0 && std::find(sungU, sungU + nSung, int16_t(hu[from])) == sungU + nSung && nSung < 64) { x.u = int16_t(hu[from]); sungU[nSung++] = x.u; }
             tmp.add(x);
         }
     }

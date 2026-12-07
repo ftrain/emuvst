@@ -185,7 +185,7 @@ struct LiveRt {
 struct LayerRt {
     NoteList bar, carry, carryNext;
     long barK0 = -1;
-    double lastFollow = -1; // (a part singing another track's words: the note it last took a syllable from)
+    double lastFollow[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (a part singing another track's words: per place in a chord, the note it last took a syllable from)
     LiveRt live;
 };
 
@@ -208,10 +208,10 @@ struct Engine::TrackRt : LiveRt {
     float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
     int word = 0, songWord = -1;  // a live note sings the pattern's syllables in turn: where it is
     int16_t nextU = -2, nextLead = -1; int8_t nextUt = -1; // the syllable the note starting now sings (noteOn)
-    struct SungAt { double pos = 0, end = 0; int16_t u = -1; };
-    SungAt sungAt[16];            // its last sung notes, as scheduled (a choir part singing these words takes them by time)
+    struct SungAt { double pos = 0, end = 0; int16_t u = -1; int8_t rank = 0; }; // (rank: its place in its chord, from the top)
+    SungAt sungAt[64];            // its last sung notes, as scheduled (a choir part singing these words takes them by time)
     int nSung = 0;
-    double lastFollow = -1;       // (a part that sings another track's words: the note it last took a syllable from)
+    double lastFollow[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (a part singing another's words: the note each place in a chord last took a syllable from)
     Seg lastVowel; bool haveVowel = false; // the vowel it last held (a melisma on a new voice sings it)
     float bend = 0, modWheel = 0;
     bool sustain = false;

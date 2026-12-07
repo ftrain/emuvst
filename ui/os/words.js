@@ -91,18 +91,20 @@ const ownWords = (c, groups) => {
   void groups;
   return ops.concat([O.set(['tracks', c.t, 'wordsFrom'], -1)]);
 };
-// the syllables written onto the notes, an onset each (a chord's notes alike); notes past the last syllable lose theirs
+// the syllables written onto the notes, an onset each, on its top note: its chord-mates share it (a chord-mate whose
+// own word was the old top's shares it from now on; one with a word of its own keeps it); notes past the last syllable
+// lose theirs
 W.write = (c, idxs, syl) => {
-  const groups = W.onsets(c.pat, idxs), pre = ownWords(c, groups), d0 = pre.length ? O.applyAll(c.s, pre) : c.s;
-  const at = new Map(); groups.forEach((g, k) => g.forEach(i => at.set(i, k)));
-  return pre.concat(E.setNotes(d0, c.t, c.p, [...at.keys()], (n, i) => fields(syl[at.get(i)])));
+  const groups = W.onsets(c.pat, idxs), pre = ownWords(c, groups), d0 = pre.length ? O.applyAll(c.s, pre) : c.s, ns = d0.tracks[c.t].patterns[c.p].notes, set = new Map();
+  groups.forEach((g, k) => { const top = W.text(ns[g[0]]); set.set(g[0], fields(syl[k])); g.slice(1).forEach(i => { if (W.text(ns[i]) && W.text(ns[i]) === top) set.set(i, fields(null)); }); });
+  return pre.concat(E.setNotes(d0, c.t, c.p, [...set.keys()], (n, i) => set.get(i)));
 };
-// one note's syllable retyped: words, or its sounds in /slashes/ (the notes starting with it too)
+// one note's syllable retyped: words, or its sounds in /slashes/ (that note alone: its chord-mates without a word share it)
 W.retype = (c, i, value) => {
   const v = String(value == null ? '' : value).trim(), m = /^\/(.*)\/?$/.exec(v);
   const y = m ? { ph: m[1].replace(/\//g, '').trim().toUpperCase().replace(/\s+/g, ' ') } : { w: v.toLowerCase() };
-  const g = W.onsets(c.pat).find(x => x.includes(i)) || [i], pre = ownWords(c, []), d0 = pre.length ? O.applyAll(c.s, pre) : c.s;
-  return pre.concat(E.setNotes(d0, c.t, c.p, g, () => fields(y)));
+  const pre = ownWords(c, []), d0 = pre.length ? O.applyAll(c.s, pre) : c.s;
+  return pre.concat(E.setNotes(d0, c.t, c.p, [i], () => fields(y)));
 };
 const ARPA = /^\s*\/?\s*([A-Za-z]{1,2}[012]?\s*)+\/?\s*$/;
 
@@ -118,11 +120,16 @@ C.defs('notes', [
   { id: 'note.word', label: 'RETYPE THE SYLLABLE', icon: 'rename', when: (c, a) => !c.drum && hasNote(c, a), tip: 'Retype what this note sings, or its sounds in slashes',
     prompt: { title: 'THE SYLLABLE', text: 'What this note sings. A hyphen after it goes on into the next note. Sounds go in slashes like /HH AY1/', value: (c, a) => W.text(c.pat.notes[a.i]), max: 64, upper: false },
     gen: (c, r) => { const x = noteArgs(c, r); return x && Object.assign(x, { value: ['la', 'hal-', '-', '_', '/HH AY1/', 'oh'][rnd(r, 6)] }); }, run: (c, a) => W.retype(c, a.i, a.value) },
-  { id: 'note.lead', label: 'CONSONANTS EARLY', noIcon: 'a drag on the lane', when: (c, a) => !c.drum && hasNote(c, a), tip: 'How early its consonants start before the beat',
+  { id: 'words.edit', label: 'TYPE THE WORDS', icon: 'rename', when: (c, a) => !c.drum && hasNote(c, a), tip: 'Type the word above this note. Space or a hyphen goes on to the next',
+    gen: noteArgs, run: (c, a) => { W.startEdit(W.target(c, a.i)); } },
+  { id: 'menu.words', label: 'WORDS', icon: 'pVoice', when: c => !c.drum, tip: 'The words: LYRIC, SAY IT, the language, the words of another track', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'menu.pron', label: 'SAY IT AS', icon: 'caret', when: c => !c.drum, tip: "How this word is said: the song's own way, or the dictionary's", gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the words of this pattern once', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
+  { id: 'note.lead', label: 'CONSONANTS EARLY', noIcon: "a drag on the word's left edge", when: (c, a) => !c.drum && hasNote(c, a), tip: 'How early its consonants start before the beat',
     gen: (c, r) => { const x = noteArgs(c, r); return x && Object.assign(x, { value: r() < 0.2 ? -1 : rnd(r, 250) }); },
     run: (c, a) => E.setNote(c.s, c.t, c.p, a.i, { cl: a.value == null || a.value < 0 ? undefined : clamp(Math.round(a.value), 0, 400) }) },
-  { id: 'words.pick', label: 'SHOW ITS WORD', noIcon: 'a click on a syllable', when: (c, a) => hasNote(c, a), tip: "Show how this note's word is sung, and where that comes from",
-    gen: noteArgs, run: (c, a) => { U.words.pick = a.i; } },
+  { id: 'words.pick', label: 'SHOW ITS WORD', noIcon: 'a click on a word', when: (c, a) => a.i === -1 || hasNote(c, a), tip: "Show how this note's word is sung, or put it away",
+    gen: (c, r) => r() < 0.2 ? { i: -1 } : noteArgs(c, r), run: (c, a) => { U.words.pick = a.i; } },
   { id: 'words.pron', label: 'SAY IT THIS WAY', icon: 'rename', when: (c, a) => typeof a.word === 'string' && /^[a-z'\u0080-￿]+$/.test(a.word) && (a.value === undefined || ARPA.test(a.value)),
     tip: 'How this word sounds everywhere in this song, in sounds like R IY1 D',
     prompt: { title: 'SAY IT THIS WAY', text: 'Its sounds, as the dictionary writes them. A vowel has 1 when it is stressed', value: (c, a) => ((c.s.pron || {})[a.word]) || W.pron(a.word, W.lang(c.tr)).ph, max: 64 },
@@ -148,7 +155,7 @@ W.openLyric = c0 => {
   if (!idxs.length) { K.say('No notes to put words on'); return; }
   const groups = W.onsets(c.pat, idxs), lang = W.lang(c.tr), t = c.t, p = c.p, key = c.t + ':' + c.p;
   const lo = G.mode === 'lores';
-  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: 4, tip: 'Type the words' },
+  const d = { w: lo ? 320 : 620, icon: 'pVoice', input: { value: W.lineText(c.pat, groups), max: 2000, upper: false, lines: lo ? 1 : 4, tip: 'Type the words' }, // (LO-RES: a line, its keyboard's box one key high)
     text: (selIdx.length ? groups.length + ' NOTES PICKED' : 'THE WHOLE PATTERN, ' + groups.length + ' NOTES') + '. A hyphen holds the vowel on, an underline breathes. Hyphens inside a word split it',
     extraH: lo ? 0 : 86, buttons: [{ label: 'CANCEL', act: () => {} }, { label: 'WRITE', col: 'select', act: () => go() }] };
   Object.defineProperty(d, 'title', { get: () => { const typed = K.edit && K.edit.id === 'dlg.input' ? K.edit.value : d.value, syl = W.split(typed || '', lang); return 'LYRIC · ' + Math.min(syl.length, groups.length) + ' OF ' + groups.length + ' NOTES' + (syl.length > groups.length ? ' · ' + (syl.length - groups.length) + ' LEFT OVER' : ''); } });
@@ -190,81 +197,168 @@ W.openLyric = c0 => {
   K.ask(d);
 };
 
-// ======================================================================= the WORDS lane under the grid (NOTES)
-// each onset: its syllable on top, then its sounds as blocks in time (the consonants before the beat, the vowel held to
-// the note's end, the closing ones after); the first consonant's left edge drags to change how early they come; a tap
-// on a syllable picks it (its word, its sounds, where they came from, beside); a double tap retypes it
-W.lane = (x0, y0, w, h, gx, sw, xs, vis) => {
-  const c = C.ctx(), q = c.pat, info = W.notes(c.t, c.p), bpm = M.song.bpm || 120, per = [2, 1, 0.5, 4 / 3, 2 / 3][c.tr.div == null ? 1 : c.tr.div] || 1, ms2px = ms => ms / 1000 * bpm / 15 / per * sw, gw = w; // (a step: per sixteenths)
-  G.well(x0, y0, w, h, 'well');
-  G.clip(x0, y0, w, h);
-  for (let st = 0; st <= q.len; ++st) G.fill(gx + st * sw, y0, 1, h, st % 4 === 0 ? 'wellLine2' : 'wellLine');
-  const groups = W.onsets(q), col = G.TRACK[U.track % 8], ty = y0 + 9, by = y0 + 20, bh = Math.max(10, h - 26);
-  groups.forEach(g => {
-    const i = g[0], n = q.notes[i], x = info[i] || localNote(n), nx = gx + (n.s + (n.o || 0) / 100) * sw, nend = gx + (n.s + n.l) * sw, picked = g.includes(U.words.pick);
-    const lab = x.kind === 1 ? '-' : x.kind === 2 ? '_' : x.w;
-    if (picked) G.fill(nx, y0 + 1, Math.max(4, nend - nx), h - 2, 'well2');
-    K.label('wl.s' + i, nx + 2, ty, Math.max(8, nend - nx - 2), G.fit(lab, Math.max(8, nend - nx - 4), 'small'), x.unknown ? 'amber' : 'wellText', 'small');
-    // the blocks: the consonants before the beat (each at least 16 px, to see and to drag: they are short beside a note),
-    // the vowel held to the note's end, the closing consonants at the end; the true times are on the stream
-    const ev = x.ev || [], lead = x.lead >= 0 ? x.lead : Math.min(x.stress === 1 ? 200 : 150, x.onset || 0);
-    let onset = 0, na = 0; for (const e of ev) { if (!(e[2] & 4)) break; onset += e[4]; na++; }
-    const k = onset > 0 ? lead / onset : 1, MINW = 16;
-    let sus = -1; ev.forEach((e, j) => { if (e[2] & 32) sus = j; });
-    const wOf = (e, j) => Math.max(MINW, ms2px(j < na ? e[4] * k : e[4]));
-    let preW = 0; for (let j = 0; j < na; ++j) preW += wOf(ev[j], j);
-    let codaW = 0; ev.forEach((e, j) => { if (sus >= 0 && j > sus) codaW += wOf(e, j); });
-    const hx = nx - Math.max(preW, ms2px(lead));
-    let px = hx;
-    ev.forEach((e, j) => {
-      const cons = !(e[2] & 8) && e[0] !== '';
-      let bw = wOf(e, j);
-      if (j === na && px < nx) px = nx; // (the vowel on the beat)
-      if (j === sus) bw = Math.max(6, nend - codaW - px);
-      const face = e[0] === '' ? 'g6' : cons ? (e[1] === 1 ? 'amber' : 'amberDk') : (e[1] === 1 ? col + 'l' : col);
-      G.fill(px, by, Math.max(2, bw - 1), bh, face); G.frame(px, by, Math.max(2, bw - 1), bh, 'black');
-      if (bw > G.tw(e[0], 'small') + 3) K.label('wl.p' + i + '.' + j, px + 2, by + bh / 2, bw - 3, e[0] + (cons || e[0] === '' ? '' : e[1]), 'ink', 'small');
-      px += bw;
-    });
-    if (onset > 0) { // the handle: how early the consonants come
-      G.fill(hx - 1, by - 2, 3, bh + 4, x.lead >= 0 ? 'white' : 'g9');
-      K.region(hx - 4, by - 2, 8, bh + 4, { id: 'wl.lead' + i, cursor: 'ew', cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
-        down: () => { K.drag.lead0 = lead; },
-        move: mx => { const v = clamp(Math.round(K.drag.lead0 + (hx - mx) / Math.max(1e-6, ms2px(1))), 0, 400); C.exec('note.lead', { i, value: v }, { merge: 'drag:' + K.drag.t0 }); },
-        dbl: () => C.exec('note.lead', { i, value: -1 }) });
-    }
-    K.region(nx, y0, Math.max(6, nend - nx), 18, { id: 'wl.syl' + i, cursor: 'finger', cmd: 'words.pick', tip: 'Click for its word and its sounds. Double click to retype it',
-      click: () => C.exec('words.pick', { i }), dbl: () => C.exec('note.word', { i }) });
+// ======================================================================= the words above the notes (NOTES's roll, LO-RES's)
+// Each onset's word sits on its top note's top edge (a chord shares it); a note with a word of its own shows it above
+// itself, moved along when another word is in the way. A melisma is a line from the syllable before to the note's end,
+// as in sheet music. Words come from the notes (or, singing another track's words, from what the engine says).
+const own = (c, i) => { const n = c.pat.notes[i]; if (!n) return ''; if (c.tr.wordsFrom >= 0) { const x = W.notes(c.t, c.p)[i]; return x && x.from != null ? (x.kind === 1 ? '' : x.kind === 2 ? '_' : x.w) : ''; } return W.text(n); };
+// the onset's shared word: the highest note's that has one
+const sharedOf = (c, g) => { for (const i of g) if (own(c, i)) return i; return g[0]; };
+// the note a click on note i edits: its own word, or (it has none) its chord's
+W.target = (c, i) => { const g = W.onsets(c.pat).find(x => x.includes(i)) || [i]; return own(c, i) ? i : sharedOf(c, g); };
+// what to draw: [{i (the note it sits on), e (the note it edits), txt, top}] an onset at a time
+W.labels = c => {
+  const q = c.pat, out = [];
+  W.onsets(q).forEach(g => {
+    const sh = sharedOf(c, g), st = own(c, sh);
+    out.push({ i: g[0], e: sh, txt: st, top: true, g });
+    if (c.tr.wordsFrom >= 0) { // (borrowed: a lower place's word when it is not the top's)
+      g.slice(1).forEach(i => { const t = own(c, i); if (t && t !== st) out.push({ i, e: i, txt: t, top: false, g }); });
+    } else g.slice(1).forEach(i => { if (i !== sh && W.text(q.notes[i])) out.push({ i, e: i, txt: W.text(q.notes[i]), top: false, g }); });
   });
-  if (!groups.length) K.label('wl.none', x0 + 8, y0 + h / 2, w - 16, 'No notes yet: draw some, then type their words with LYRIC', 'wellText', 'ui');
-  G.unclip();
-  void gw; void xs; void vis;
+  return out;
 };
-// beside the lane: the picked note's word, its sounds, where they came from, and how to change them
-W.side = (x, y, w, h) => {
-  const c = C.ctx(), q = c.pat, i = U.words.pick, n = q.notes[i];
-  G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g6');
-  if (!n) { K.label('ws.none', x + 6, y + 12, w - 12, 'Click a syllable to see its word', 'g4', 'small'); return; }
-  const x0 = W.notes(c.t, c.p)[i] || localNote(n), word = x0.word, lang = W.lang(c.tr);
-  K.label('ws.t', x + 6, y + 9, w - 12, G.fit((word || x0.w).toUpperCase() + ' · ' + M.noteName(n.n) + ' STEP ' + (n.s + 1), w - 12, 'small'), 'ink', 'small');
-  K.label('ws.ph', x + 6, y + 21, w - 12, G.fit(x0.ph || '', w - 12, 'small'), 'ink', 'small');
-  K.label('ws.src', x + 6, y + 33, w - 12, G.fit(W.SRC[x0.src] || '', w - 12, 'small'), x0.unknown ? 'amberDk' : 'g4', 'small');
-  const f = K.flow(x + 6, y + 42, 4), bh = 18;
-  K.button('ws.retype', f.take(70), y + 42, 70, bh, { cmd: 'note.word', args: { i }, label: 'RETYPE', font: 'small' });
-  if (word) {
-    K.button('ws.pron', f.take(80), y + 42, 80, bh, { cmd: 'words.pron', args: { word }, label: 'SAY IT AS', font: 'small' });
-    if (c.s.pron && c.s.pron[word] != null) K.button('ws.unpron', f.take(70), y + 42, 70, bh, { cmd: 'words.unpron', args: { word }, label: 'AS IT WAS', font: 'small' });
-    const pr = W.pron(word, lang), alts = (pr.alts || []).filter(a => a !== x0.wph);
-    alts.slice(0, 3).forEach((a, k) => { if (y + 64 + k * 20 + bh <= y + h) K.button('ws.alt' + k, x + 6, y + 64 + k * 20, w - 12, bh, { cmd: 'words.pron', args: { word, value: a }, label: G.fit(a, w - 24, 'small'), font: 'small', icon: null, tip: 'Sing it this way, as the dictionary also has it' }); });
-  }
+W.shows = tr => !!tr && tr.mode !== 3 && (W.sings(tr) || tr.patterns.some(q => q.notes.some(n => n.w || n.ph)));
+const LH = 11;
+// the roll's words. g: {gx, sw, y0, rh, rows, rowOf(n), len, x0, x1 (the grid's edges)}; ms2px for the consonants' edge
+W.rollWords = (c, g) => {
+  const q = c.pat, ed = W.editing() && U.words.edit.t === c.t && U.words.edit.p === c.p ? U.words.edit : null, bpm = M.song.bpm || 120;
+  const per = [2, 1, 0.5, 4 / 3, 2 / 3][c.tr.div == null ? 1 : c.tr.div] || 1, ms2px = ms => ms / 1000 * bpm / 15 / per * g.sw;
+  const xOf = n => g.gx + (n.s + (n.o || 0) / 100) * g.sw, endOf = n => g.gx + Math.min(n.s + n.l, q.len) * g.sw;
+  const info = c.tr.wordsFrom >= 0 ? W.notes(c.t, c.p) : null;
+  const labels = W.labels(c), drawn = [];
+  let prev = null; // the last top-line word drawn: where a melisma's line starts
+  labels.forEach((L, k) => {
+    const n = q.notes[L.i], r = g.rowOf(n.n); if (r < 0 || r >= g.rows) { if (L.top) prev = null; return; }
+    const x = xOf(n) + 1, xe = endOf(n), y = g.y0 + r * g.rh, nxt = labels.slice(k + 1).find(o => o.top), room = Math.max(12, (nxt ? xOf(q.notes[nxt.i]) : xe + 40) - x - 3);
+    let lx = Math.max(x, g.x0 + 1), ly = y - LH + 2;
+    if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
+    if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
+    for (const d of drawn) if (lx < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 2; // (stacked: moved along)
+    const editing = ed && ed.i === L.e;
+    if (editing) { const fw = Math.max(70, room); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
+    const mel = L.top && (!L.txt || L.txt === '-');
+    if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
+      const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
+      if (xe > from) G.fill(from, ly2 + LH - 3, xe - from, 1, 'white');
+      // its target: up to the next word's place (a word moved along onto the line would sit under it), and kept clear of
+      const mx = x; let mw = Math.max(8, Math.min(xe - x, room)); // (the words drawn: no two targets overlap)
+      for (const d of drawn) if (mx < d.x + d.w && mx + mw > d.x && ly < d.y + LH && ly + LH > d.y) mw = Math.max(0, d.x - mx);
+      if (mw >= 4) { K.region(mx, ly, mw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: mx, y: ly, w: mw }); }
+      return;
+    }
+    const s = G.fit(L.txt, L.top ? room : Math.max(12, Math.min(room, 60)), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;
+    const x0 = info && info[L.e] && info[L.e].unknown || (!info && false);
+    void x0;
+    G.fill(lx - 1, ly, tw, LH, picked ? 'amber' : L.top ? 'paper' : 'g12'); G.frame(lx - 1, ly, tw, LH, 'black');
+    G.text(lx + 1, ly + LH / 2, s, 'ink', 'small');
+    drawn.push({ x: lx - 1, y: ly, w: tw });
+    if (L.top) prev = { x: lx - 1 + tw, y: ly };
+    K.region(lx - 1, ly, tw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Click to type the word. Space or a hyphen goes on to the next note', down: () => C.exec('words.edit', { i: L.e }) });
+    // its consonants' edge: drag it to start them earlier or later (a double click: as they come)
+    if (W.sings(c.tr) && lx - 5 >= g.x0) { // (not at the grid's left edge: the keys are there)
+      const n2 = q.notes[L.e], hv = K.isHover('wd.lead' + L.e) || K.isDrag('wd.lead' + L.e);
+      if (hv || (n2 && n2.cl != null)) G.fill(lx - 4, ly + 1, 2, LH - 2, n2 && n2.cl != null ? 'white' : 'g9');
+      K.region(lx - 5, ly, 4, LH, { id: 'wd.lead' + L.e, cursor: 'ew', cmd: 'note.lead', tip: 'Drag to start its consonants earlier or later. Double click for as they come',
+        down: () => { const x2 = (W.notes(c.t, c.p)[L.e] || {}); K.drag.lead0 = n2 && n2.cl != null ? n2.cl : Math.min(x2.stress === 1 ? 200 : 150, x2.onset || 0); },
+        move: mx => { const d = K.drag; C.exec('note.lead', { i: L.e, value: clamp(Math.round(d.lead0 + (d.x0 - mx) / Math.max(1e-6, ms2px(1))), 0, 400) }, { merge: 'drag:' + d.t0 }); },
+        dbl: () => C.exec('note.lead', { i: L.e, value: -1 }) });
+    }
+  });
+  // a lower note being typed into that has no word yet: its field
+  if (ed && !labels.some(L => L.e === ed.i) && q.notes[ed.i]) { const n = q.notes[ed.i], r = g.rowOf(n.n); if (r >= 0 && r < g.rows) K.textField(W.EDIT, xOf(n) + 1, g.y0 + r * g.rh - LH + 1, 70, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); }
 };
 
-// ======================================================================= the syllable a note shows in the roll
-W.label = (c, i) => {
-  const n = c.pat.notes[i]; if (!n) return '';
-  if (c.tr.wordsFrom >= 0) { const x = W.notes(c.t, c.p)[i]; return x ? (x.kind === 1 ? '' : x.kind === 2 ? '_' : x.w) : ''; }
-  return W.text(n);
+// ======================================================================= typing the words in place (spec 21.x)
+// A click on a word (or a double click on its note) puts a field there, as in notation software. Space keeps it and
+// goes to the next note; a hyphen keeps it as going on ("hal-") and goes on; Tab and shift-Tab go to the next or the
+// one before with no change; Enter or Escape finishes; the arrows at the field's ends go along. In a chord the next
+// note is the one in the same place (a line of its own), else the top. A typing session is one undo step; words live
+// on the notes, so LYRIC shows the same text at once and a part singing these words follows.
+W.EDIT = 'wd.edit';
+let session = 0;
+W.editing = () => !!(K.edit && K.edit.id === W.EDIT && U.words.edit);
+const allChosen = ed => !!ed.value && Math.min(ed.anchor, ed.caret) === 0 && Math.max(ed.anchor, ed.caret) === ed.value.length;
+const chooseAll = ed => window.S88Text.selectAll(ed);
+// the field on note i's word (i: the note to write to)
+W.startEdit = (i, sess) => {
+  const c = C.ctx(), n = c.pat.notes[i]; if (!n || c.drum) return false;
+  U.words.edit = { t: c.t, p: c.p, i, s: sess || ++session }; U.words.pick = i;
+  K.startEdit(W.EDIT, { get: () => own(C.ctx(), i), set: v => W.put(i, v), upper: false, max: 64, font: 'small', allowEmpty: true, elide: true,
+    tip: 'Type the syllable. Space or a hyphen goes on', title: 'WORDS · ' + M.noteName(n.n) + ' STEP ' + (n.s + 1), onKey: wordKey });
+  if (K.edit.value) chooseAll(K.edit);
+  return true;
 };
+// what is typed, onto the note (one undo step for the session)
+W.put = (i, v) => { const e = U.words.edit, c = C.ctx(); if (!c.pat.notes[i]) return; const t = String(v).trim(); if (t === own(c, i)) return; C.exec('note.word', { i, value: t }, { merge: e ? 'words:' + e.s : null }); };
+// the next note (d = 1) or the one before: in time, the same place in its chord, else the top; none: the session ends
+const go = d => {
+  const e = U.words.edit; if (!e) return;
+  const c = C.ctx(), gs = W.onsets(c.pat), k = gs.findIndex(g => g.includes(e.i)), rank = k >= 0 ? gs[k].indexOf(e.i) : 0, ng = gs[k + d];
+  if (!ng) { K.edit = null; U.words.edit = null; return; }
+  const i = rank > 0 && ng[rank] != null ? ng[rank] : rank > 0 ? ng[0] : sharedOf(c, ng);
+  W.startEdit(i, e.s);
+  const n = c.pat.notes[i], vis = V.rollVis || 16;
+  if (n.s < U.roll.xs || n.s >= U.roll.xs + vis) U.roll.xs = Math.max(0, n.s - 1); // (it stays in view)
+};
+// the keys the field takes before the toolkit's own (kit.js: the field's onKey). A space typed just after a hyphen moved
+// on is the same boundary ("hal- le", "love - - me" and "love --me" all type the same)
+function wordKey(e, ed) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  const k = e.key, all = allChosen(ed), v = ed.value.trim(), i = U.words.edit ? U.words.edit.i : -1, fresh = all || v === '', dashed = !!(U.words.edit && U.words.edit.dashed);
+  const keep = t => { K.edit = null; if (i >= 0) W.put(i, t); };
+  const plain = ed.anchor == null || ed.anchor === ed.caret;
+  if (U.words.edit) U.words.edit.dashed = false;
+  switch (k) {
+    case ' ': if (dashed && fresh) { U.words.edit.dashed = false; return true; } keep(v); go(1); return true;
+    case '-': keep(fresh || v === '-' || v === '_' ? '-' : v.replace(/-+$/, '') + '-'); go(1); if (U.words.edit) U.words.edit.dashed = true; return true; // (nothing typed yet: the vowel carried on)
+    case 'Tab': K.edit = null; go(e.shiftKey ? -1 : 1); return true;
+    case 'Enter': keep(v); U.words.edit = null; K.onEdit(); return true;
+    case 'Escape': K.edit = null; U.words.edit = null; K.onEdit(); return true;
+    case 'ArrowLeft': if (ed.caret === 0 && plain && !all) { keep(v); go(-1); return true; } return false;
+    case 'ArrowRight': if (ed.caret === ed.value.length && plain && !all) { keep(v); go(1); return true; } return false;
+    default: return false;
+  }
+}
+// a typing session is one undo step: the store's seal (at each key's release) waits until it ends
+{ const seal0 = Doc.seal; Doc.seal = () => { if (W.editing()) return; seal0(); }; }
+
+// ======================================================================= the word picked: a strip in NOTES's tool row
+// WORDS (a menu: LYRIC, SAY IT, the language, the words of another track); with a word picked: the word (a click types
+// it), its sounds, where they came from, how early its consonants come, SAY IT AS (the song's own way, the dictionary's
+// others, back to the dictionary's), and x to put it away. Returns the width it took.
+const SRC_SHORT = { D: 'DICTIONARY', R: 'LETTERS', L: 'LATIN', J: 'KANA', S: 'THIS SONG', N: 'ITS OWN', '-': 'CARRIED ON', _: 'A BREATH' };
+W.menuItems = c => {
+  const lang = W.lang(c.tr), from = c.tr.wordsFrom;
+  return [{ cmd: 'words.open', label: 'LYRIC…' }, { cmd: 'voice.say', label: 'SAY IT' }, { sep: true, label: 'LANGUAGE' }]
+    .concat(W.LANGS.map((l, k) => ({ cmd: 'track.lang', args: { value: l }, label: W.LANG_NAMES[k], on: lang === l, icon: lang === l ? 'check' : null })))
+    .concat([{ sep: true, label: 'SAME WORDS AS' }, { cmd: 'track.wordsFrom', args: { value: -1 }, label: 'ITS OWN', icon: !(from >= 0) ? 'check' : null }])
+    .concat(M.song.tracks.map((x, k) => k === c.t || x.mode === 3 ? null : { cmd: 'track.wordsFrom', args: { value: k }, label: x.name, icon: from === k ? 'check' : null }).filter(Boolean));
+};
+W.pronItems = (c, word, x) => {
+  const pr = W.pron(word, W.lang(c.tr));
+  return [{ cmd: 'words.pron', args: { word }, label: 'SAY IT AS…' }, { cmd: 'words.unpron', args: { word }, label: 'AS THE DICTIONARY HAS IT' }]
+    .concat((pr.alts || []).filter(a => a !== x.wph).map(a => ({ cmd: 'words.pron', args: { word, value: a }, label: a })));
+};
+W.bar = (x, y, w) => {
+  const c = C.ctx(), f = K.flow(x, y, 4);
+  K.menuButton('wd.menu', f.take(78), y, 78, 18, { cmd: 'menu.words', label: 'WORDS', icon: 'pVoice', font: 'small', menuW: 220, items: () => W.menuItems(C.ctx()) });
+  const i = U.words.pick, n = c.pat.notes[i];
+  if (!n || !W.shows(c.tr)) return 82;
+  const x0 = W.notes(c.t, c.p)[i] || localNote(n), word = x0.word || '';
+  K.button('wd.word', f.take(96), y, 96, 18, { cmd: 'words.edit', args: { i }, label: G.fit((x0.kind === 1 ? '-' : x0.kind === 2 ? '_' : x0.w).toUpperCase(), 84, 'small'), font: 'small', icon: null, tip: 'Click to type this word' });
+  const pw = Math.max(60, Math.min(150, w - 470));
+  K.elide('wd.ph', f.take(pw), y + 9, pw, x0.ph || '', 'ink', 'small');
+  K.elide('wd.src', f.take(70), y + 9, 70, SRC_SHORT[x0.src] || '', x0.unknown ? 'recDk' : 'g4', 'small');
+  K.field('wd.cl', f.take(104), y, 104, 18, { cmd: 'note.lead', args: { i }, label: 'EARLY', lw: 42, min: 0, max: 400, step: 5, fmt: K.ms, tip: C.tipOf('note.lead', { i }),
+    get: () => { const m = C.ctx().pat.notes[i]; return m && m.cl != null ? m.cl : Math.round(Math.min(x0.stress === 1 ? 200 : 150, x0.onset || 0)); }, set: v => C.exec('note.lead', { i, value: v }) });
+  if (word) K.menuButton('wd.say', f.take(84), y, 84, 18, { cmd: 'menu.pron', label: 'SAY IT AS', font: 'small', icon: null, menuW: 240, items: () => W.pronItems(C.ctx(), word, x0) });
+  K.button('wd.x', f.take(20), y, 20, 18, { cmd: 'words.pick', args: { i: -1 }, label: '', icon: 'del' });
+  return w;
+};
+
+// ======================================================================= the syllable a note shows (LO-RES's roll)
+W.label = (c, i) => { const L = W.labels(c).find(x => x.i === i || (!x.top && x.e === i)); return L ? L.txt : ''; };
 // the words a track sings, for a line of text (SOUND's button): its pattern's syllables joined
 W.summary = tr => { const q = tr.patterns[tr.cur] || tr.patterns[0]; if (!q || !q.notes.length) return ''; return W.lineText(q, W.onsets(q)); };
 })();

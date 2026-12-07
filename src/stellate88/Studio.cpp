@@ -178,25 +178,38 @@ Json Studio::wordsOf(int t, int p, const Json& opts) {
     std::vector<int> us(P.notes.size(), -1);
     if (from < 0) for (size_t i = 0; i < P.notes.size(); ++i) us[i] = P.notes[i].u;
     else {
-        const int sp = std::clamp(opts["from"].isNumber() ? opts["from"].integer(0) : eng->status().cur[from], 0, int(wt.patterns.size()) - 1);
+        const Status es = eng->status(); // (the pattern the source plays now; stopped: the one it shows)
+        const int sp = std::clamp(opts["from"].isNumber() ? opts["from"].integer(0) : es.playing ? es.cur[from] : wt.cur, 0, int(wt.patterns.size()) - 1);
         const Pattern& Q = wt.patterns[size_t(sp)];
         const double k = DIV_STEPS[tr.div] / DIV_STEPS[wt.div]; // a step of this track in the source's steps
-        double lastPos = -1;
+        auto at = [](const NoteEv& e) { return double(e.s) + double(e.o) / 100; };
+        // each note's place in its chord, from the top (the engine's Sequencer: the same place's syllable, else the top's)
+        auto ranks = [&](const std::vector<NoteEv>& ns) {
+            std::vector<int> r(ns.size(), 0);
+            for (size_t a2 = 0; a2 < ns.size(); ++a2)
+                for (size_t b2 = 0; b2 < ns.size(); ++b2)
+                    if (a2 != b2 && std::fabs(at(ns[a2]) - at(ns[b2])) < 1e-6 && (ns[b2].n > ns[a2].n || (ns[b2].n == ns[a2].n && b2 < a2))) ++r[a2];
+            return r;
+        };
+        const std::vector<int> rp = ranks(P.notes), rq = ranks(Q.notes);
         std::vector<int> order(P.notes.size());
         for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
-        auto at = [](const NoteEv& e) { return double(e.s) + double(e.o) / 100; };
-        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return at(P.notes[size_t(a)]) < at(P.notes[size_t(b)]); });
-        double prevAt = -1;
-        int prevU = -1;
+        std::stable_sort(order.begin(), order.end(), [&](int a2, int b2) { return at(P.notes[size_t(a2)]) < at(P.notes[size_t(b2)]); });
+        double took[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }; // (each place's source note last taken)
         for (int i : order) {
             const double x = std::fmod(at(P.notes[size_t(i)]) * k, double(Q.len));
-            if (std::fabs(x - prevAt) < 1e-6) { us[size_t(i)] = prevU; continue; } // (a chord: one syllable)
+            const int myRank = rp[size_t(i)];
             const NoteEv* best = nullptr;
-            for (const auto& e : Q.notes) if (at(e) <= x + 1e-6 && at(e) + e.l > x + 1e-6 && (best == nullptr || at(e) > at(*best))) best = &e;
+            for (int round = 0; round < 2 && best == nullptr; ++round)
+                for (size_t q = 0; q < Q.notes.size(); ++q) {
+                    const NoteEv& e = Q.notes[q];
+                    if (rq[q] != (round == 0 ? myRank : 0) || !(at(e) <= x + 1e-6 && at(e) + e.l > x + 1e-6)) continue;
+                    if (best == nullptr || at(e) > at(*best)) best = &e;
+                }
             int u = -1;
-            if (best != nullptr && at(*best) != lastPos) { u = best->u; lastPos = at(*best); }
+            double& l = took[std::min(myRank, 7)];
+            if (best != nullptr && at(*best) != l) { u = best->u; l = at(*best); }
             us[size_t(i)] = u;
-            prevAt = x; prevU = u;
         }
     }
     for (size_t i = 0; i < P.notes.size(); ++i) {

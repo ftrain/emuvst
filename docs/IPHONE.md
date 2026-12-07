@@ -1,0 +1,289 @@
+# STELLATE 88 on an iPhone
+
+There are two ways to get STELLATE 88 onto a phone.
+
+1. **The home-screen way.** The browser version, installed from Safari like an app. No Xcode, no Apple account.
+   It plays, it works offline, it opens full screen in LO-RES. It cannot be an Audio Unit inside GarageBand.
+2. **The Xcode way.** A real iOS app, built on the Mac and put on the phone by cable. It also brings the
+   STELLATE 88 Audio Unit (AUv3), which runs inside GarageBand, AUM, Cubasis and the like.
+
+Your situation, as of this writing: you have a paid Apple Developer account (team **Paul Ford**, team ID
+`4984LAJC8A`), you have signed a Mac app before (Mouse Party), and Xcode 27.2 is installed and selected
+(`xcode-select -p` says `/Applications/Xcode.app/Contents/Developer`). So most of the first-timer steps below
+are already done; they are there for when something goes wrong.
+
+---
+
+## 1. The home-screen way (a web app)
+
+### What it needs
+
+A web address of its own, served over https. **The claude.ai artifact will not do.** An artifact runs inside a
+sandboxed frame on claude.ai, and browsers refuse a service worker there (that is the part that keeps the app's
+files on the phone for offline use). The page still runs in the artifact, but it cannot be installed properly.
+
+The simple home for it is **GitHub Pages** from this repository. Everything is ready; it is switched off.
+
+### Turn on GitHub Pages (once)
+
+1. Push the branch that has `.github/workflows/pages.yml` (this one, `s88-ios`, or wherever it is merged).
+2. On github.com, open the repository, then **Settings > Pages**.
+3. Under **Build and deployment > Source**, pick **GitHub Actions**. (Not "Deploy from a branch".)
+4. Open the **Actions** tab. Pick **Web app to GitHub Pages** on the left. Press **Run workflow**, pick the
+   branch, press the green **Run workflow** button.
+5. Wait about a minute. The run's page shows the address, something like
+   `https://ftrain.github.io/emuvst/`. That is the app's address.
+
+The workflow runs only when you start it by hand. To publish on every push instead, add this under `on:` in
+`.github/workflows/pages.yml`:
+
+```yaml
+  push:
+    branches: [stellate88]
+```
+
+If the repository is private, Pages needs a paid GitHub plan; otherwise use any static host (Netlify,
+Cloudflare Pages, your own server). Build the folder to upload with:
+
+```sh
+node tools/build_pwa.mjs build/pages     # a copy of ui/, with the offline file list and version filled in
+```
+
+and upload everything in `build/pages/`. It must be https (or `localhost`) for the service worker to work.
+
+### Put it on the phone
+
+1. On the iPhone, open the address in **Safari** (not Chrome: on iOS only Safari can add a web app to the home
+   screen properly).
+2. Turn the phone sideways. The start-up screen appears in LO-RES. Wait for **TAP TO START**.
+3. Tap the **Share** button (the square with the arrow going up). Scroll down, tap **Add to Home Screen**. The
+   name says **STELLATE 88** and the icon is the rainbow badge. Tap **Add**.
+4. Close Safari. Tap the new icon on the home screen. It opens full screen, no address bar.
+5. Tap **TAP TO START**. That first tap is what lets iOS play sound. You hear RIVER when you press play.
+
+It now works with no internet (try airplane mode). The first open downloads about 22 MB.
+
+What it looks like on a phone held sideways (the start-up screen, in LO-RES):
+
+![The web app on a phone, the start-up screen](ios/webapp-phone-boot.png)
+
+### Good to know
+
+- **The silent switch.** On recent iOS the app asks to play through the ring/silent switch, like a music app.
+  On older iOS, if there is no sound, flip the switch on the side of the phone to ring.
+- **Leaving and coming back.** When you switch to another app the sound pauses; it comes back when you return.
+  If iOS wants a fresh tap first (after a phone call, for example), the next tap brings it back.
+- **No background playing.** A home-screen web app stops when it is not on screen. The Xcode app keeps playing.
+- **Updates.** When a new version is published, the app picks it up the next time it is opened with internet.
+  If it looks stale, close it fully (swipe it away in the app switcher) and open it again.
+- **Your songs.** Songs saved in the web app live in that app's own storage on the phone. Export a floppy PNG
+  (FILES > EXPORT) to keep a copy anywhere. Deleting the home-screen icon deletes its storage.
+- On an Android phone: open the address in Chrome, then menu > **Install app**.
+
+---
+
+## 2. The Xcode way (an iOS app and an Audio Unit)
+
+### What you get
+
+- **STELLATE 88.app** on the phone. Full screen, landscape, LO-RES on a phone and HI-RES on an iPad. Keeps
+  playing in the background and with the screen locked. Plays along with other apps' sound. MIDI keyboards
+  plugged in by USB (or connected by Bluetooth in iOS settings or another app) play it. Songs, presets and
+  exports go to **Files > On My iPhone > STELLATE 88**. FILES > IMPORT and EXPORT use the iOS file picker, so
+  floppy PNGs and WAV samples come and go through iCloud Drive, AirDrop, a USB stick and other apps.
+- **The STELLATE 88 Audio Unit** inside it. GarageBand, AUM and other hosts find it once the app has been
+  opened once.
+
+### What a first-timer does, step by step
+
+The steps marked **(done)** are already done on your Mac.
+
+1. **Install Xcode** from the Mac App Store. It is big (more than 10 GB). **(done: Xcode 27.2)**
+2. **Point the command-line tools at it.** In Terminal:
+   `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` then `sudo xcodebuild -license accept`.
+   **(done)**
+3. **Open Xcode once** and let it install its extra parts. If it offers to download the **iOS** platform
+   (the simulator and the device support), say yes. **(done: the iOS 17 simulator is there)**
+4. **Sign in to your Apple ID in Xcode.** Xcode > **Settings** (Cmd+,) > **Accounts** > the **+** at the bottom
+   left > **Apple ID**. Use the Apple ID of your developer account. You should see the team
+   **Paul Ford** listed with the role **Admin** or **Account Holder**. **(probably done, since you signed Mouse
+   Party; check it is still there)**
+5. **Make the Xcode project.** In Terminal, in this repository:
+
+   ```sh
+   cmake -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0
+   open build-ios/emuvst.xcodeproj
+   ```
+
+   The first run downloads JUCE (a minute or two). The project already has your team (`4984LAJC8A`) and the
+   bundle id `io.github.ftrain.stellate88` set, with automatic signing.
+6. **Plug the iPhone into the Mac** with a cable. Unlock the phone. If the phone asks **Trust This Computer?**,
+   tap **Trust** and type the phone's passcode.
+7. **Turn on Developer Mode on the phone.** iPhone **Settings > Privacy & Security**, scroll to the bottom,
+   **Developer Mode**, turn it on. The phone restarts. After the restart, unlock it and tap **Turn On** in the
+   box that appears. (Developer Mode only shows up in Settings after the phone has been plugged into a Mac
+   running Xcode at least once. If it is not there, do step 6 first, wait a minute, and look again.)
+8. **Pick the scheme and the phone.** In Xcode's toolbar at the top there are two menus side by side. In the
+   left one (the scheme), pick **STELLATE88_Standalone**. In the right one (the destination), pick your iPhone
+   by name, under **iOS Device**. (The first time, Xcode spends a few minutes "preparing" the phone. Wait for it.)
+9. **Check the signing.** In the left column, click the blue project icon at the top (**emuvst**). In the middle,
+   under **TARGETS**, click **STELLATE88_Standalone**, then the **Signing & Capabilities** tab.
+   - **Automatically manage signing** is ticked.
+   - **Team** says **Paul Ford**. If it says "None", pick it from the menu.
+   - **Bundle Identifier** is `io.github.ftrain.stellate88`. You can keep it. If Xcode says it is taken, change
+     it to something only you would use, like `io.github.ftrain.stellate88app`.
+   - Do the same for the target **STELLATE88_AUv3** (the Audio Unit). Its bundle id must start with the
+     app's, plus a dot: `io.github.ftrain.stellate88.stellate88AUv3`. Keep that.
+   - Any red error here is a signing problem: see the troubleshooting below.
+10. **Run.** Press the **Play** button (triangle) at the top left, or Cmd+R. Xcode builds (several minutes the
+    first time), copies the app to the phone, and opens it. You see the start-up screen, then LO-RES:
+
+    ![The app starting, in the iPhone simulator](ios/simulator-boot.png)
+    ![The app in LO-RES, in the iPhone simulator](ios/simulator-lores.png)
+
+    **Debug is slow to start.** Xcode's Run builds the Debug version, which takes half a minute or more to get
+    past the start-up screen. For a normal speed: Product > Scheme > **Edit Scheme…** > **Run** > **Build
+    Configuration: Release**. (Debug builds let Safari's Web Inspector see the page: Safari > Develop > your
+    phone > STELLATE 88.)
+11. **If the phone says "Untrusted Developer"**: on the phone, **Settings > General > VPN & Device Management**,
+    tap your developer name under **Developer App**, tap **Trust "Apple Development: …"**, tap **Trust** again.
+    Then open the app from the home screen. (With a paid account this usually does not appear.)
+
+To change the bundle id or team for good (so every new `cmake` run uses yours), pass them when you make the
+project, or edit the top of `cmake/ios.cmake`:
+
+```sh
+cmake -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+      -DS88_BUNDLE_ID=io.github.ftrain.stellate88 -DS88_DEVELOPMENT_TEAM=4984LAJC8A
+```
+
+Leave `S88_DEVELOPMENT_TEAM` empty (`-DS88_DEVELOPMENT_TEAM=`) to pick the team in Xcode instead.
+
+### The simulator (no phone, no signing)
+
+```sh
+cmake --build build-ios --config Release --target STELLATE88_Standalone -- -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO
+xcrun simctl boot "iPhone 15"
+open -a Simulator
+xcrun simctl install booted "build-ios/STELLATE88_artefacts/Release/Standalone/STELLATE 88.app"
+xcrun simctl launch booted io.github.ftrain.stellate88
+```
+
+Or in Xcode: pick an iPhone under **iOS Simulators** in the destination menu and press Run.
+
+### Free versus paid Apple account
+
+| | Free Apple ID | Paid Apple Developer Program ($99 a year), which you have |
+|---|---|---|
+| Run on your own phone | Yes | Yes |
+| How long the app lasts | **7 days**, then it will not open until you press Run in Xcode again | **1 year** |
+| Devices | A few of your own | Up to 100 iPhones a year, by device id |
+| Background audio, AUv3, Files | Yes | Yes |
+| App Groups, iCloud | No | Yes |
+| **TestFlight** (send a link, friends install) | No | Yes: up to 10,000 testers by email or a public link; each build lasts 90 days |
+| **App Store** | No | Yes, after Apple's review |
+
+**TestFlight**, when you want to share it: in Xcode, choose **Any iOS Device (arm64)** as the destination, then
+**Product > Archive**. When the Organizer window opens, **Distribute App > TestFlight & App Store**, and follow
+the steps. The first time, you make an app record on **appstoreconnect.apple.com** (My Apps > + > New App) with
+the same bundle id. After Apple's quick automatic check (usually less than an hour), add testers in the
+TestFlight tab. They install Apple's **TestFlight** app and tap your link.
+
+**The App Store** is the same archive, sent for review instead, plus a description, screenshots, an age rating
+and a privacy form (STELLATE 88 collects nothing).
+
+**A licence to check before TestFlight or the App Store:** the app is built on JUCE, which is free under the
+AGPLv3 (your app's source must then be open under the AGPLv3 too) or under a paid JUCE licence. Putting it on
+your own phone is fine either way; giving it to other people is where the choice matters. See juce.com/get-juce.
+
+### Using the Audio Unit in GarageBand
+
+1. Open the STELLATE 88 app once (this registers the Audio Unit with iOS). You can close it again.
+2. Open **GarageBand**, start a new song, swipe through the instruments to **External** (or **Audio Units
+   Extensions**; the name changes between versions), tap **Audio Unit Extensions**.
+3. Pick **STELLATE 88**. Its screen appears in GarageBand (tap the plugin's icon or name at the top left to open
+   it full size). GarageBand's keyboard plays it; record as for any GarageBand instrument.
+4. GarageBand's tempo drives STELLATE 88's sync. The song you build in it is saved inside the GarageBand project.
+
+### Using the Audio Unit in AUM
+
+1. Open the STELLATE 88 app once. Open **AUM**.
+2. Tap **+** on a new channel > **Audio Unit Extension** > **Instruments** > **STELLATE 88**.
+3. Tap the plugin's slot to open its window. Add a MIDI source with the channel's MIDI button (AUM's keyboard,
+   a hardware keyboard, or another app).
+4. AUM's transport and tempo drive the sync. Save AUM's session to keep the song.
+
+Inside a host the Audio Unit keeps its song with the host's project. Its FILES page uses its own private folder
+(an Audio Unit cannot see the app's). Use EXPORT to get a floppy PNG out to iCloud Drive or Files, and IMPORT to
+bring one in.
+
+### Troubleshooting
+
+**"Signing for 'STELLATE88_Standalone' requires a development team."**
+Pick **Paul Ford** in **Signing & Capabilities > Team** for both targets (app and AUv3). If no team is in the
+menu, you are not signed in: Xcode > Settings > Accounts.
+
+**"Failed to register bundle identifier" / "The app identifier … cannot be registered to your development team
+because it is not available."**
+Someone (maybe you, on another team) already used that bundle id. Change it, in both targets: the app to, say,
+`io.github.ftrain.stellate88app`, the AUv3 to that plus `.stellate88AUv3`. Or re-run cmake with
+`-DS88_BUNDLE_ID=…`, which changes both.
+
+**"No profiles for 'io.github.ftrain.stellate88' were found."**
+Xcode has not made the provisioning profile yet. Make sure **Automatically manage signing** is ticked and the
+phone is plugged in and chosen as the destination, then press Run again. From Terminal, add
+`-allowProvisioningUpdates` to `xcodebuild`.
+
+**"Embedded binary is not signed with the same certificate as the parent app" / "The bundle identifier of the
+app extension must be prefixed by the bundle identifier of the containing app."**
+The AUv3 target has a different team or a bundle id that does not start with the app's. Fix it in **Signing &
+Capabilities** for STELLATE88_AUv3, or re-run cmake (which sets both from `S88_BUNDLE_ID`).
+
+**"Could not launch 'STELLATE 88'. Unable to launch … because it has an invalid code signature, inadequate
+entitlements or its profile has not been explicitly trusted by the user." / "Untrusted Developer".**
+On the phone: **Settings > General > VPN & Device Management > Developer App >** your name **> Trust**.
+
+**"Developer Mode disabled" / Xcode says the phone is not available.**
+Turn on Developer Mode (step 7). Unlock the phone; keep it unlocked while Xcode installs.
+
+**"iPhone is busy: Preparing iPhone for development" for a long time.**
+Normal the first time with a new iOS version: Xcode copies debugging support from the phone. Leave it 5 to 10
+minutes. Unplugging and replugging helps if it hangs.
+
+**"The app has expired" / it will not open after a week.**
+That is the free account's 7-day limit. With the paid account (yours), a development build lasts a year.
+Either way: plug in, press Run again.
+
+**"This device is not registered."**
+With automatic signing Xcode registers the phone itself the first time you run on it. If it does not, open
+developer.apple.com > Certificates, IDs & Profiles > Devices > +, and add it by its UDID (Xcode > Window >
+Devices and Simulators shows it).
+
+**No sound.** Check the volume and that nothing else holds the audio (a call). Put the phone's silent switch to
+ring if the web app is silent. In the app, leave and come back.
+
+**The Audio Unit is not in GarageBand's list.** Open the STELLATE 88 app once, then quit and reopen GarageBand.
+If it still is not there, restart the phone.
+
+---
+
+## For the developer: what is where
+
+- `ui/manifest.webmanifest`, `ui/sw.js`, the tags at the top of `ui/index.html`: the web app.
+  `tools/build_pwa.mjs` makes the deployable folder (the service worker's file list and version);
+  `.github/workflows/pages.yml` publishes it (by hand only).
+- `tools/make_app_icons.mjs` draws every icon (web, iOS) from `tools/icons/app.mjs` (the start-up screen's badge
+  and 88, on the icon pen). `--check` tells if they are stale.
+- `cmake/ios.cmake`: the iOS project (bundle id, team, orientations, background audio, Files, the AUv3).
+  `src/stellate88/Plugin.cpp` has the few iOS differences: where the big audio files are (the app's folder; the
+  AUv3 reads the app's), Documents instead of ~/Music, the document picker for IMPORT and EXPORT, no forced
+  aspect ratio, and the status sent only once the page is up. `src/stellate88/IosWebView.mm` hands the page the
+  whole screen (no automatic safe-area insets; `ui/index.html` keeps clear of the notch itself), turns off
+  scrolling and zoom, and lets Safari's Web Inspector see a Debug build.
+- `ui/os/lores/lo-frame.js` `LO.startMode`: the plugin on an iPhone opens in LO-RES (an iPad in HI-RES).
+- The audio session (JUCE): Playback category, mixing with other apps (`-DS88_IOS_MIX_WITH_OTHERS=OFF` to take
+  the sound for itself), interruptions (a call, Siri) stop and restart the audio. CoreMIDI inputs are opened
+  automatically in the app; in a host, the host routes MIDI.
+- Not done: Bluetooth MIDI pairing from inside the app (pair in another app or in AUM), and sharing songs between
+  the app and the Audio Unit (that needs an App Group, a paid-account capability; `APP_GROUPS_ENABLED` in
+  `cmake/ios.cmake`).

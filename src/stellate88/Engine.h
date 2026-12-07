@@ -215,7 +215,7 @@ private:
     // Engine.cpp (the voices)
     void renderTrackVoices(int t, int i0, int i1);
     Voice& voiceAt(int t, int vi); // vi 0..7 the track's voices, numVoices.. its layers' (docs/STELLATE88.md 1)
-    void scheduleNote(int t, int lay, const MNote& x, int i, long k0, int prog, bool singing, int from, double& lastFollow);
+    void scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int prog, bool singing, int from, double* lastFollow);
     void voiceStatus(int t, float decay);
     void releaseTrack(int t, bool hard);
     // Sequencer.cpp

@@ -359,7 +359,7 @@ void Engine::scheduleStep(int t, long k) {
         if ((x.flags & MNote::FILL) && !fill) continue;
         if ((x.flags & MNote::NOFILL) && fill) continue;
         if (padDrop && (padDrop >> rtmod(x.n, 8)) & 1) continue;
-        scheduleNote(t, -1, x, i, k0, prog, singing, from, rt.lastFollow);
+        scheduleNote(t, -1, rt.bar, i, k0, prog, singing, from, rt.lastFollow);
     }
     // the MANGLE operators' layers: their own bars, on their own voices (their singer's consonants early as the track's)
     for (int q = 0; q < rt.nLay; ++q) {
@@ -373,14 +373,16 @@ void Engine::scheduleStep(int t, long k) {
             if (!(s == j || (j == 0 && s < 0) || (j == K - 1 && s >= K))) continue;
             if ((x.flags & MNote::FILL) && !fill) continue;
             if ((x.flags & MNote::NOFILL) && fill) continue;
-            scheduleNote(t, q, x, i + 4096 * (q + 1), k0, prog, lsings, from, R.lastFollow);
+            scheduleNote(t, q, R.bar, i, k0, prog, lsings, from, R.lastFollow);
         }
     }
 }
 
 // one note of a bar onto the pending queue (the track's, lay -1, or a MANGLE operator's layer): where it falls (swing,
 // its offset, the track's humanize), what it sings, its consonants early, its program, its OFF
-void Engine::scheduleNote(int t, int lay, const MNote& x, int i, long k0, int prog, bool singing, int from, double& lastFollow) {
+// (bar, i: the note, in its bar; lastFollow: per place in a chord, the track's or the layer's own)
+void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int prog, bool singing, int from, double* lastFollow) {
+    const MNote& x = bar.e[i];
     const Song& S = cur->song;
     const Track& tr = S.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
@@ -392,20 +394,26 @@ void Engine::scheduleNote(int t, int lay, const MNote& x, int i, long k0, int pr
         const long ks = k0 + std::clamp(long(std::lround(x.t)), 0L, long(K)) ;
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
-        humanizeNote(S, t, k0, i, D, tr.human, at, vel);
+        humanizeNote(S, t, k0, lay < 0 ? i : i + 4096 * (lay + 1), D, tr.human, at, vel); // (a layer's own dice)
         // the syllable it sings: its own, or (a choir part singing another track's words) the one sounding there when it
         // starts (the same one again: the vowel carried on)
+        // its place in its chord, from the top (a part singing another track's words takes the same place's)
+        int rank = 0;
+        for (int q = 0; q < bar.n; ++q) { const MNote& y = bar.e[q]; if (q != i && std::fabs(y.t - x.t) < 1e-4f && (y.n > x.n || (y.n == x.n && q < i))) ++rank; }
         int u = x.u, ut = t;
         if (from >= 0) {
             ut = from;
             u = -1;
             const TrackRt& src = trk[size_t(from)];
-            const TrackRt::SungAt* best = nullptr;
-            for (int q = 0; q < std::min(src.nSung, 16); ++q) {
-                const auto& h = src.sungAt[q];
-                if (h.pos <= at + 1e-6 && h.end > at + 1e-6 && (best == nullptr || h.pos > best->pos)) best = &h;
-            }
-            if (best != nullptr && best->pos != lastFollow) { u = best->u; lastFollow = best->pos; }
+            const TrackRt::SungAt* best = nullptr; // the same place's syllable sounding as it starts, else the top line's
+            for (int round = 0; round < 2 && best == nullptr; ++round)
+                for (int q = 0; q < std::min(src.nSung, 64); ++q) {
+                    const auto& h = src.sungAt[q];
+                    if (h.rank != (round == 0 ? rank : 0) || !(h.pos <= at + 1e-6 && h.end > at + 1e-6)) continue;
+                    if (best == nullptr || h.pos > best->pos) best = &h;
+                }
+            double& last = lastFollow[std::min(rank, 7)];
+            if (best != nullptr && best->pos != last) { u = best->u; last = best->pos; }
         }
         // a singer starts a syllable's leading consonants early, so its vowel lands on the beat: by their length (at most
         // 150 ms, 200 on a stressed syllable), or by the note's own lead; at most a step (the step is scheduled a step ahead)
@@ -418,9 +426,9 @@ void Engine::scheduleNote(int t, int lay, const MNote& x, int i, long k0, int pr
                 early = std::min(ms / 1000 * bpm / 15, D * 0.95);
             }
             if (from < 0) { // kept for the parts that sing these words (a layer's singer's too)
-                auto& h = rt.sungAt[rt.nSung++ & 15];
-                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u);
-                if (rt.nSung > (1 << 20)) rt.nSung = 16 + (rt.nSung & 15);
+                auto& h = rt.sungAt[rt.nSung++ & 63];
+                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u); h.rank = int8_t(std::min(rank, 127));
+                if (rt.nSung > (1 << 20)) rt.nSung = 64 + (rt.nSung & 63);
             }
         }
         // a driver's hard restart (section 24): its ticks before the note (never into a slide)
