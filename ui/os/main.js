@@ -545,7 +545,7 @@ V.ready = (async () => {
   try { if (document.fonts && document.fonts.load) await Promise.all(['ui', 'small', 'title', 'logo'].map(f => document.fonts.load(G.FONTS[f].css))); } catch (e) { /* fallback fonts */ }
   G.resetMeasure();
   pageCmds();
-  BS.extensions(); // what this machine has: each extension a line, found by a check (ui/os/boot.js)
+  BS.extensions(true); // what this machine has (any not yet found as its part came in): each extension a line, found by a check (ui/os/boot.js)
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();
