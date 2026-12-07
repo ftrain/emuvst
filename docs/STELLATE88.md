@@ -2621,7 +2621,7 @@ the band's songs are measured against what each style's records sound like.
 
 - **The style.** g.family is the row's template lineage (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY METAL), so
   targets and rules key on a style: `B.styleOf(g)` in ui/stellate.js, 39 of them (`B.STYLES`). A curated tag wins
-  (`B.setStyles({NAME: style})`, or `g.style` in the row: s88-casting's overlay), else a guess from the name
+  (`B.setStyles({NAME: style})`, `g.style` in the row, or the casting overlay's `B.productionStyleOf`, 27.6), else a guess from the name
   (`B.STYLE_NAMES`, `B.STYLE_RULES`), else from the family (`B.FAMILY_STYLES`).
 - **The targets** (tools/genre_targets.json): per style, and for 101 well-known genres on their own, a range for each of
   15 dimensions: DRIVE (the most driven pitched track's spectral flatness and crest), LOUD (LUFS), PLR, LRA, WIDTH (side
@@ -2722,3 +2722,177 @@ Tests: `tests/ui/text.js` (the model; the LYRIC pop-up's area by mouse and keys 
 scrolling, a drag past its edge, Tab; input-method text; LO-RES by a finger, the pop-up on LO-RES), `tests/native/text.s88`
 (ctest `s88native_text`: the LYRIC pop-up typed into through the IO-88, its clipboard, an accent as SDL's text input sends
 it, Undo from the menu bar, the words written as one undo step).
+
+## 27. Casting: who plays and sings each genre (2026-12-06, branch s88-casting)
+
+Paul: *"The singer for death metal appears to be a soprano."* Every genre with a singer sang the one preset VOX LEAD (a
+tenor's formants) on the lead's line, which sat from D4 up: DEATH METAL's singer measured 414 Hz (G#4), a man's tract in
+a soprano's register. The rest of the casting leaned on Stellate's `family`, which is its template's lineage and not the
+genre's kind (COUNTRY holds QAWWALI and CARNATIC, GAMELAN holds IRISH TRAD, BLUES holds HEAVY METAL, GOSPEL holds POWER
+BALLAD): IRISH TRAD's bass was a GONG under a GAMELAN lead, HEAVY METAL was produced as jazz with blues lyrics, gothic
+rock and college rock had an upright bass. Casting is now an overlay, **`ui/cast.json`**, read by `ui/stellate.js`
+(`B.setCast`; in node it loads itself from beside stellate.js; in a browser and on the machine `B.ready` fetches it).
+Stellate's genres (`ui/genres.json`) are untouched underneath. The casting code is in stellate.js's casting block
+(`vocalStyleFor`, `castRange`, `castVoice`, `castTrack`, `castAmp`, `castKit`, `castPlaying`, `castKey`, `castOf`), with
+a line each in `dress`, `genreCtx`, `build`, `buildJourney` and `moreLike`; the producer and the mix profiles are not
+touched beyond reading the style tag where they read the family.
+
+### 27.1 The overlay
+
+| key | what |
+|---|---|
+| `styles` | every one of the 516 genres' **style tag**, curated: what kind of music it is (METAL, GOTH, CELTIC, ARABIC, OPERA, HIP HOP ...; 90 tags). `B.tagOf(g)`. Everything that read the family reads the tag now: FAMILY_SOUNDS, the producer's kinds (`kindsOf`), the lyrics, `B.mixProfile`, the effects, kitFor's fallback, MORE LIKE's neighbourhood |
+| `voices` | the vocal styles (56), below |
+| `singers` | `[pattern on the genre's name, style]`: the first match casts the singer; else `singerStyles[tag]`; else LEAD |
+| `sounds` | `[pattern on the name, member, the sounds it replaces or null, the sound, why]`, before the composer's FAMILY_SOUNDS |
+| `styleSounds` | the same on the style tag, after the name rules (metal and punk's bass picked, rock's electric, hip hop's an 808, jazz's an upright, the orchestra's bowed, gospel's fingered ...) |
+| `kits`, `styleKitsFirst`, `styleKits` | kit rules: by name; by tag before the composer's KIT_RULES (ARABIC, PERSIAN, ANCIENT, EARLY MUSIC: WORLD PERC; METAL: POWER); by tag where no rule names the genre |
+| `crash` | the tags whose kit's clap pad becomes a crash, and its sample per kit (POWER CRASH, STD CRASH, ROOM CRASH, CYMBAL ...) |
+
+A **vocal style** (each key optional):
+
+```
+"GROWL": { "about": "death metal: a low male growl, from the gut, pressed and rough, no vibrato",
+  "range": [36, 55],                                          the lead's line, folded into these MIDI notes
+  "op": { "voiceType": 0, "breath": 45, "cons": 100, "vowel": -45, "detune": 30 },   the VOICE operator, today's controls
+  "solo": { "choir": 2, "harmony": 0 },                       a solo singer's (VOX LEAD) choir and harmony
+  "backing": { "choir": 4, "harmony": 3, "range": [53, 74] }, a choir singing as or behind the lead (CHOIR 4 ...)
+  "legacy": { "harmony": 1 },                                 only without section 21's controls: the old engine's stand-in
+  "speech": { "vib": 0, "glide": 20 },  "patch": { "drive": 70 },
+  "delivery": "RAP",                                          (the rap styles) spoken on the rhythm, 27.2
+  "sing": { "len": 18.8, "rd": 0.4, "effort": 92, "ring": 10, "growl": 75, "fry": 55, "open": 25,
+            "vibRate": 5, "vibReg": 20, "scoop": 30, "overshoot": 15, "diction": 75, "legato": 20 } }
+```
+
+**The singing voice (section 21, branch s88-sing) picks the targets up by name.** `sing` holds each style's targets in
+the VOICE operator's own keys of section 21: `len` (TRACT LENGTH, cm), `rd`, `effort`, `ring`, `open`, `tongue`,
+`nasal`, `growl`, `fry`, `vibRate`, `vibDelay`, `vibReg`, `scoop`, `overshoot`, `diction`, `legato`, `just`, `scatter`,
+`spread`, `blend`, `stage`, `inhale` (the vibrato's depth stays `speech.vib`). `castVoice` writes every key the engine
+knows (`S88.SING_DEFAULTS` in model.js, once section 21 is merged) and then leaves `legacy` out; until then it writes
+`op`, `solo`, `speech`, `patch` and the legacy stand-ins (GROWL's second singer an octave down is the old engine's
+subharmonic), and keeps the targets in `song.band.cast` (`{ voice, sing }`; a journey's `{ voices }`). A style's
+`op.voiceType` is the old type that section 21 maps to a TRACT LENGTH; `sing.len` is the length meant. A control added
+to section 21 needs only its key in the styles.
+
+The styles: LEAD (the default: a plain tenor in a man's register), GROWL (death metal), RASP (black metal: high, breath,
+drive), SCREAM (hardcore, metalcore), THRASH (barked), METAL TENOR (heavy, power: belted, ring), DOOM, GOTH (a dark, flat
+baritone), PUNK, ROCK, GRUNGE, ARENA, SOFT ROCK, OPERA SOPRANO and OPERA TENOR (trained: ring 90, an even vibrato,
+legato), ART SONG (lieder: a lyric baritone), CHORAL, SACRED HARP, BARBERSHOP (a tenor lead and a just trio), BASS LEAD
+(mbube, jubilee), GOSPEL (a big chest alto, scoops, the choir behind), SOUL, SMOOTH, DIVA, POP (bright, doubled), IDOL
+(K-pop, J-pop), TUNED (hyperpop: no scoop, no overshoot), DEADPAN, ROBOT, AIRY (dream pop, shoegaze), SMOKY (trip hop),
+CROONER, BELT, JAZZ, BLUES, FOLK (plain and breathy), SHANTY (the crew in unison), COUNTRY (twang: nasal 45), OUTLAW,
+FADO, CANTE, MAQAM, RAGA, DHRUPAD, QAWWALI, THROAT (Balkan and Georgian), ENKA, LATIN, AFRO, REGGAE, RAP, SCREWED,
+WHISPERED, CHILD, ANCIENT, and CHANT (the schola as built: nothing changes). Vibrato depths stay at 30 cents (speech.vib
+60) at most, the band's limit. A WHISPER, a ROBOT VOX, a vocoder or a formant bass is the genre's own choice of
+instrument and is not cast.
+
+### 27.2 What the cast changes
+
+- **The singer** (`castTrack`, in `dress` after the producer, so the style's vibrato and breath are the singer's own):
+  the lead's VOICE operators take the style; a choir in the keys chair takes its `backing`. **The register**:
+  `B.castRange(g, m)` is the lead's range where it sings (the composer's fold, the lift and addMember use it; elsewhere
+  the instrument's own range, as before). **Rap** (`delivery: RAP`, `castPlaying`): each note goes to the chord tone
+  nearest a quarter of its distance from the bar's reciting note (little pitch movement, never off the chord), and notes
+  of a quarter or longer are cut into eighth-note syllables on the rhythm; the lyric is a rap's, the speech fast, the
+  consonants full.
+- **The guitarist's amp follows the guitar** (`B.castAmp`): where the cast hands chair 2 a DIST, FUZZ, CRUNCH, CLEAN,
+  JAZZ, NYLON or WAH guitar or the SHOEGAZE WALL, `gx.amp` is that amp, so the playing (power chords, CHUGS and PICKS, a
+  strum), the amp's chain (AMP_FX) and its sends come with the sound; a guitar cast away (DEEP FUNK's clavinet) takes its
+  amp with it. 22 genres changed amp: THRASH, DOOM, SLUDGE, NWOBHM, PROG, GOTHIC and SYMPH METAL, SCREAMO, GREBO, SKA
+  PUNK, VERSAILLES, POST-GRUNGE now DRIVE; GOTHIC ROCK, POST-ROCK, SPACE ROCK CLEAN; SHOEGAZE WASH.
+- **Kits**: CR-78 (Vienna, new pop, synth duos, cold wave, the Berlin school), ELECTRONIC (IDM, industrial, synth prog,
+  hyperpop), TR-808 SAMPLES (Miami bass, electro, crunk, G-funk, synth soul), ACOUSTIC (folk rock, country, roots, the
+  African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
+  cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
+  a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
+  `castPlaying`; a journey's kits keep their clap).
+- **`tr.role`** is written by `dress` (DRUMS, BASS, KEYS or PAD, LEAD or VOICE), so MXA-88 and SMART MIX no longer
+  guess it from the track's name.
+- **MORE LIKE** casts through the same table: the target's song is built (and so cast) as before, and a singer moved to
+  a genre with no singer of its own takes that genre's vocal style (`castVoice`). **JOURNEY** keys a member's programs by
+  `B.castKey` (the sound and its style; a kit and its crash), so FOLK ROCK's tenor and DEATH METAL's growl are two
+  programs of the same VOX LEAD.
+- **The budget** (22): a cast choir costs its singers (GROWL two, BARBERSHOP a lead and a trio); `fitBudget` runs as
+  before. Over the 516 genres at seeds 1 to 3, one build is thinned (HYMN, seed 2) against eight before; the busiest
+  section asks 252 slots.
+
+### 27.3 The rule check
+
+`node tools/cast_check.js [ui dir] [--worst 30] [--all]` builds every genre (seed 1; chant aside) and scores its cast
+against what the genre is by its own name, not by the overlay under test: metal or punk with an upright or a synth bass,
+rock with an upright, dance music, hip hop or synth music on an acoustic kit, jazz or folk on a synth bass or a drum
+machine, an orchestra on a POWER kit, heavy music with an undriven guitar or none, a driven guitar without its amp, a
+man's voice whose line's median is over G4 (a woman's under E3), death metal's singer not low (median under G3) or not
+rough, an extreme singer without grit, an untrained opera singer, gospel without a big chest voice, a folk singer
+neither plain nor breathy, a rapper singing, Arabic music on congas. The rules were written to say what was wrong, so
+the score after is a regression check, not proof of taste. Given another tree's ui/ it scores that casting the same way.
+
+| before (stellate88): 105 of 508 genres break a rule, total 227 | after: 0 |
+|---|---|
+| DEATH METAL 6: not low (median 67), not rough | GROWL, median 46 |
+| BLACK METAL 5, METALCORE 5: a man's voice in a soprano's register, no grit | RASP, SCREAM |
+| COLLEGE ROCK, DEADPAN GLAM, GOTHIC ROCK, SLOWCORE 4: an upright bass, a soprano's register | PICK BASS; GRUNGE, ROCK, GOTH |
+| GOTHIC METAL, SYMPH METAL 4: a DIST GUITAR without its amp, a soprano's register | amp DRIVE, METAL TENOR |
+| PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
+| GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
+| BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | MOOG BASS |
+| CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
+
+### 27.4 Heard
+
+`build/s88cast render <song.json> <out.wav> [s]` writes the mix (and the singer alone); `build/s88cast voice <song.json>
+[s]` measures the singer: the median F0 of its loud voiced frames, its mean aperiodicity (YIN's d' at the period) and
+its spectral flatness from 300 Hz to 5 kHz. The ctest **s88cast** (`tools/cast_render_check.js`) builds DEATH METAL and
+GRAND OPERA: the growl under 200 Hz and rougher and flatter than the soprano, the soprano over 250 Hz. Measured (40 s,
+seed 1):
+
+| singer | F0 | aperiodicity | flatness |
+|---|---|---|---|
+| DEATH METAL before | 414 Hz | 0.047 | 0.0012 |
+| DEATH METAL after | 58 Hz (the octave-down singer; the line's median is 117 Hz) | 0.215 | 0.0216 |
+| GRAND OPERA before | 371 Hz | 0.053 | 0.0145 |
+| GRAND OPERA after | 434 Hz | 0.030 | 0.0026 |
+| APPALACHIAN (folk) before, after | 314, 238 Hz | 0.029, 0.058 (the breath) | 0.0015, 0.0015 |
+
+### 27.5 Tests
+
+`tools/test_band.js`: DEATH METAL's singer low (BASS type, median under G3) and rough (drive, two singers, no vibrato)
+with GROWL's targets; BLACK METAL a high rasp; GRAND OPERA and BEL CANTO trained sopranos with RING, VERISMO a tenor;
+GOSPEL a big chest voice; APPALACHIAN plain and breathy; K-POP bright; CRUNK spoken (no vibrato, a narrow range, the rap
+text); no man's voice cast in a soprano's range; metal's bass electric, its guitar driven with its amp, its kit's crash
+on the downbeats; TECHNO, HOUSE, ACID HOUSE and TRANCE on machines; jazz on an upright; TARAB, MUWASHSHAH and ANDALUSI on
+WORLD PERC; the style tags (HEAVY METAL is METAL, QAWWALI INDIAN, IRISH TRAD CELTIC; every genre has one); the roles; a
+journey to DEATH METAL growls; every genre's B.styleOf the overlay's production style, the evaluation's guess without the overlay; DEATH METAL's doubled guitar its own sound, chain and role. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
+check's kept list (hip hop is the 808). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
+OPERA sings trained, to TECHNO takes its deadpan voice. `tools/check_content.js`: every genre a tag, every tag a vocal
+style, every voice named exists, the crash samples exist.
+
+### 27.6 The tag and the production style (with the genre evaluation, section 25)
+
+Two names for two questions. **`B.tagOf(g)`** is the cast's curated tag (90 of them, `cast.json styles`): what kind of
+music it is, what the casting, the producer's kinds, the lyrics and the mix profiles key on. **`B.styleOf(g)`** is the
+genre evaluation's coarse production style (its 39 `B.STYLES`: how the records sound, driven, wet, wide, dense, loud),
+what `B.STYLE_SOUND`, `spaceSong`, `layerSong`, `relayer`, `smartMixOpts` and tools/genre_targets.json key on. The
+overlay is the source of both: `cast.json productionStyle` maps each tag to a production style, and
+`productionStyleNames` names the 97 genres whose records sound unlike their tag's default (DEATH METAL is METAL by kind
+and `extreme-metal` by production; BLUES ROCK is ROCK and `hard-rock`; TRAP is HIP HOP and `trap`; SYMPHONY is
+CLASSICAL and `orchestral`). `B.productionStyleOf(g)` reads them; `B.styleOf` takes `B.setStyles`, then `g.style`, then
+the overlay's, and only without the overlay the evaluation's own guess from the name and the family. CARMEN is Horace's
+Carmen Saeculare (Rome, 17 BC), ANCIENT and `early`, not Bizet. The genre evaluation's doubled chair (`layerSong`) is a
+copy of the cast chair: its sound, its amp's chain and its `role` come with it.
+
+**Measured** (`cmake --build build --target genreeval`, 516 genres at two seeds; before: stellate88 at 282530a, after:
+this branch, both scored against the same targets with these styles): the mean distance **0.691 before, 0.673 after**;
+159 genres nearer their targets, 129 further. Nearer: HIP-HOP SOUL 3.05 to 0.92, VERSAILLES 1.90 to 0.19, MAHRAGANAT
+2.67 to 1.13, ELECTRO 1.74 to 0.32, MIAMI BASS, ELECTRO BODY, TROUBADOUR, FUNK CARIOCA, DEATH METAL 1.51 to 0.44 (its
+singer's F0 414 Hz to 65, its roughness 0.01 to 0.40), JUBILEE QT. Over all genres the misses for a wrong vocal fall
+from 19 genres to 11, no distortion where needed from 31 to 23, too dark from 195 to 179. Further: LAUTARI 2, BEIRUT
+TARAB and BULGARIAN (the darbuka and the frame drum are darker than congas and shakers, and the singer replaces
+Stellate's gamelan lead), CONSCIOUS, JAZZ RAP, CHOPPED, WHISPER RAP, WITCH HOUSE and FOOTWORK (a spoken rapper in a
+man's chest register and the 808 or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
+Wrong dynamics rises from 96 genres to 116 and too wet from 7 to 18: the production tables meet styles they had not
+seen for those genres (the overlay's), a calibration for s88-genreeval's tables, not the casting.
+
+**For Paul to decide**: the tags are one curator's ear over 516 genres (cast.json `styles`: change a line and the cast
+follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART
+MIX's genre profiles (16.1) now match the style tag after the name, where they matched the family.
