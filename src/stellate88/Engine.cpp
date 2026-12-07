@@ -553,6 +553,9 @@ void Engine::voiceStatus(int t, float decay) {
             st.drvOn[t] = true;
             st.drvPad[t] = v.pad;
             for (int k = 0; k < numDrvTables; ++k) st.drvRow[t][k] = v.drv.ts[k].done ? -2 : v.drv.ts[k].cur;
+            st.drvTick[t] = v.drv.tick;
+            st.drvWave[t] = v.drv.wave;
+            st.drvPw[t] = v.drv.pw < 0 ? -1 : int(std::lround(v.drv.pw));
         }
     }
     // the TABLE operator's place: on the most recent voice, else where the patch puts it
