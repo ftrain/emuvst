@@ -300,6 +300,23 @@ setting, off by default.
   (a layout lint in the tests fails if any text runs past its box: "PLAYING" never becomes "PLAYIN").
   Every control has a tooltip on hover (after half a second). Menus select on click and on release.
   Double-click resets to the default. Everything works with the mouse alone.
+- **One scroll bar** (Paul: *"We seem to have multiple kinds of scroll bar"*; branch s88-scroll): `K.scrollbar` in
+  the kit is the only one. The bevel of every other control: a dithered well, a raised arrow button at each end with
+  a black triangle (grey at the end it cannot pass), and a raised thumb with three ridges to grip, its length the part
+  shown of the whole. Upright or across, 14 px thick in HI-RES; in LO-RES the same bar at a finger's size, 26 px
+  (the arrows square, the thumb never shorter than an arrow; a bar too short for a thumb is its two arrows). An arrow
+  moves a step and repeats while held; a press in the well pages towards it (held, until the thumb is there); the
+  thumb drags; the wheel and a trackpad move it, and what it scrolls takes them too. Arrows on every bar: a 1988 mouse
+  has no wheel, and an arrow is the one way to move a single row by hand. Where it is: the lists (K.list: SAMPLE,
+  FILES, BAND, CHORDS), the piano roll's rows (down its right; the lanes keep that width so their steps stay under the
+  roll's) and the steps of NOTES when zoomed (under the grid, the lanes going along), the disk box, TABLE's strip of
+  frames (a page a step), PERFORM's ALL bars (under the rows), MIX's strips (more than fit), and every LO-RES list,
+  form, sheet and menu (`LO.scroller`). No bar, on purpose: ARRANGE's timeline and LO-RES's piano roll are panned
+  directly and carry their own ruler (the bar numbers; the keys' note names); a HI-RES menu never scrolls (a long one
+  goes to columns); LO-RES's steps turn by pages (the range is written between the arrows). `tests/ui/scroll.js`
+  turns every control a wheel reaches on every page and view, in both modes: what scrolls must have the bar (or a
+  reason in `K.SCROLL_EXEMPT`), and nothing a view draws outside its content may move with it. Before and after:
+  `docs/scroll/{before,after}/` (NOTES zoomed, TABLE's frames, PERFORM's ALL, LO-RES ARRANGE at x4).
 - **Icons wherever they can stand in for words** (Paul: *"Wherever you can use icons"*): play, stop, record, loop, add (+), delete, duplicate, undo, redo, init, save, open, export, the operator types, the algorithms, the wave shapes, the effect and mangle types, track modes, mute and solo. A pixel-art icon set drawn as vectors on the logical grid (16x16 and 24x24), every icon with a tooltip saying what it does. The icons are drawn as vector shapes in `tools/icons/src/*.mjs` and rendered to exact pixels by `node tools/make_icons.mjs` (pixel-centre sampling, no antialiasing, a black outline, per-pixel fixes) into `ui/os/icons.js`; `docs/icons/METAPHORS.md` says what each is a picture of, `node tools/icon_sheet.mjs` draws the contact sheets (`docs/icons/`).
 - **Playheads** on every editor that shows time: the step grid, the piano roll, the arranger, the lane (Paul: *"There's no playhead"*).
 - **Piano roll:** click a note to remove it; drag empty space to draw; drag a note to move it; drag its
@@ -1195,18 +1212,22 @@ thing LO-RES owns. When you add a command:
    (`ui/os/lores/lo-parity.js`, or from the page's own file).
 3. A new HI-RES page needs a LO-RES page standing for it (`LO.add({hi: key})`), a card of MORE at least.
 4. If a finger has to do something first (choose a tool, make a cube, add a lane), write it in `LO.PATHS`
-   (`lo-parity.js`): the commands, in order. A control that only switches a mode can say what it leads to (`leads`).
+   (`lo-parity.js`): the commands, in order, as `[id, args, {track: 'drum' | 'mono' | 'pitched'}]` (the kind of track
+   it is done on, when it matters). A control that only switches a mode can say what it leads to (`leads`).
 
 **Which test catches you.** `node tests/ui/run.js`:
 - *lo-res parity (13.7)* fails when a command has neither a LO-RES page nor a reason, when a reason or a cover names
   nothing, when a HI-RES page has no LO-RES page (`LO.parity()`).
 - *the LO-RES walk, by touch* (`tests/ui/walk.js`) is a finger: each step taps, drags or holds a control on the
-  320 x 200 screen with touch pointer events, never a command. It prefers what runs a command not yet reached, then
-  what leads to one (a sheet, a view, a card), then goes where one lives (`LO.navTo`: the tab, the card, the view, a
-  kind of track). After 4,000 gestures it sweeps what is left, one command at a time, following its `LO.PATHS` and
-  every control of its page in turn. Every covered command must be reached; after every gesture the invariants of the
-  HI-RES walk hold (schema, undo then redo, no op in place, the lints). Its coverage is
-  `tests/ui/commands-covered-lores.json`.
+  320 x 200 screen with touch pointer events, never a command. First it looks around, drawn to what runs a command not
+  yet reached or leads to one (a sheet, a view, a card), until 300 gestures bring nothing new (at most 2,500). Then it
+  takes each command left, in order: its `LO.PATHS` first, each step until it runs with its arguments, then the
+  command, going where each lives (`LO.navTo`: the tab, the card, the view, the kind of track), scrolling its lists to
+  the top and down half a page at a time, typing what it must type. Every covered command must be reached; after every
+  gesture the invariants of the HI-RES walk hold (schema, undo then redo when the gesture made an undo step, no op in
+  place, the lints). A seed is the same walk every time: it starts from the song as the screen booted, with no songs or
+  presets of the user's, `Math.random` seeded (BAND's ANY, the seeds' dice). About 45 s; `SEED=n` for another walk;
+  `tests/ui/commands-covered-lores.json` has its coverage, and for a command never reached, what it tried last.
 - *every page, view, card and sheet draws* runs the lints in each kind of track: no overflow, every target a command
   with a tip, nothing overlapping, nothing off the page, every target 26 px on its short side.
 - the HI-RES walk is as before (`commands-covered.json`, `commands.dot`).
@@ -1282,7 +1303,7 @@ added to make it look busy.
 
 **The memory test** counts the memory map in banks of 1 MB: ROM $000000 1024K, RAM $100000 8192K, VIDEO $A00000 640K
 (spec 13.2), then the sample ROM and the sample RAM. The sizes come from one place, `M.MEMORY` in `ui/model.js`; the
-sample ROM and RAM there read the chip budget (section 20, `M.BUDGET`: 16 MB of ROM, 2 MB of RAM, 8 MB with the
+sample ROM and RAM there read the chip budget (section 22, `M.BUDGET`: 16 MB of ROM, 2 MB of RAM, 8 MB with the
 EXPANDED card the song asks for). Without a budget the sample ROM would be the library's size as loaded.
 
 **Timing.** `BS.MIN_MS` = 1200 ms (FULL), 400 (SHORT): long enough to read the logotype and see the lines land
@@ -2448,7 +2469,139 @@ Songs without pad mutes read and play exactly as before (the keys are optional; 
 `tests/s88padmute.cpp`: a live mute and a solo note for note, the cut, a scene's mask over the loops of the song and of
 a looped scene, the same on every render, a lane from its step and through its holds, the choke, SMART MIX.
 
-## 24. Text fields: one editor (2026-12-06, branch s88-text)
+## 24. The music driver: the C64's tricks, a tick at a time (2026-12-06, branch s88-driver)
+
+Paul: *"in the software give us back some SID methods like the arp and all the other tricks SIDs did."* In the
+machine's story this is DMAOS's music driver, the part of the OS that plays an instrument the way Rob Hubbard's player,
+GoatTracker's or JCH's did on a C64: on a timer interrupt, a tick at a time, a short program per instrument that sets the
+SID's registers. Here a tick sets an ISD-88 voice's pitch, its operators' waves and pulse widths and its filter.
+
+**Where it lives.** `patch.drv` (optional; a patch without one plays exactly as before: the golden renders of every
+other preset and song are unchanged). Presets carry it, so does a kit's pad.
+
+```
+drv = { rate: 0,              // 0 50 HZ (PAL) | 1 60 HZ (NTSC) | 2 2X (100 Hz) | 3 4X (200 Hz) | 4 SYNC (ticks a sixteenth)
+        sync: 6,              // SYNC: ticks a sixteenth note (6 at 125 BPM is 50 Hz, a tracker's speed 6)
+        speed: 100,           // %: every rate scaled (DRIVER SPEED)
+        vib: { depth: 0, speed: 8, delay: 0 },   // cents each way; ticks a cycle (a triangle, a step a tick); ticks before it starts
+        porta: 0,             // cents a tick: glides move in straight lines, a tick at a time
+        hr: 0,                // hard restart: ticks before a sequenced note that the notes before let go
+        chord: 0,             // notes struck together (within 30 ms) fold into one voice, a tone every `chord` ticks
+        digi: 0,              // the 4-bit volume register: the voice through 16 levels at 7.8 kHz
+        arp | wave | pulse | filter: { ops: 1, rows: [ { t, c, m, v, f, r } ] } }   // ops: the operators WAVE and PULSE drive (bits A..D)
+```
+
+A table is up to 32 rows; a row lasts `t` ticks (1..255). `c` 0 a value row, 1 LOOP (go to row `v`), 2 END (the last
+value holds; running off the end is an END). Each table has its own place, so a 3-row arp loops under a 120-tick pulse
+sweep, the way GoatTracker's separate wave, pulse and filter tables did.
+
+| table | `m` | `v` | other |
+|---|---|---|---|
+| ARP | 0 semitones over the note, 1 a note of its own | -48..48, or 0..127 | |
+| WAVE | | the wave of the driven operators (an OSC's, a PD's shape), -1 keeps it | `f`: 1 SYNC, 2 RING, 4 TEST, 8 MUTE |
+| PULSE | 0 SET, 1 ADD a tick | 0..4095 (the SID's 12 bits), or -512..512 | |
+| FILTER | 0 SET, 1 ADD a tick | cutoff 0..127, or -32..32 | `r` resonance, -1 keeps it |
+
+**Ticks.** Tick 0 is a note's first sample; tick k is at `round(k x sr / rate)` samples after it (SYNC: the tempo's,
+added tick by tick, so a tempo change moves the next ticks). A driven voice's control blocks end on its ticks
+(renderVoice shortens a block to land on one), so a tick is sample-exact relative to the note, and the note is
+sample-exact relative to the song: the same samples at any host block size (tested). Choice: ticks count from the note,
+not from a free-running clock, so a drum's first row (the noise hit) is on the beat, never up to 20 ms late.
+
+**What a tick does**: each table moves on (a row's set part when it is entered, its ADD every tick it lasts); the
+pitch is the ARP table's (plus a folded chord's tone, plus the vibrato); a portamento steps; the FILTER table moves the
+cutoff from the patch's (a perform or lane move of CUTOFF still shifts the whole program) and sets the resonance; a
+patch with no filter and a FILTER table gets the 12 dB low-pass.
+
+**The arpeggios, and voices.** Two kinds. The fast chord arp is the ARP table: 0 4 7 LOOP at 50 Hz fakes a chord on
+one voice. It runs per voice: on a MONO track the one voice arpeggiates each note; on a POLY track every note has its
+own voice and its own table (a chord of three notes each running 0 4 7 is nine pitches). The driver's CHORD setting is
+the other way round: notes struck together fold into the first one's voice, which cycles through them (ascending)
+a tone every `chord` ticks, so a chord written in the pattern plays as a C64 chord on one voice (on POLY and MONO;
+letting a tone go takes it out of the cycle; letting the first note go ends it). The conventional, tempo-synced
+arpeggiator is the ARP mangle (section 4: UP, DOWN, UP-DOWN, RANDOM, ORDER as played, CHORD; rate, octaves, gate,
+latch), on held chords in the pattern or live: it makes notes, and each note then runs the patch's driver tables (the
+demo's bells: a sixteenth arp of held chords, each note ringing on its own tick tables).
+
+**Waves.** OSC has the SID's waves: TRIANGLE, SAW, PULSE, NOISE and the AND-ed ones, TRI&SAW (4), PULSE&SAW (5), and
+new PULSE&TRI (11) and PULSE&TRI&SAW (12), each the bitwise AND of the 12-bit digital waves (numbers 8..10 stay
+version 1's tables). They alias on purpose and run in the SIMD lanes as the reference does. The SID drum: a WAVE table
+of NOISE for two ticks, then PULSE, then TRIANGLE, with an ARP table from a high absolute note falling.
+
+**The chip tricks.** The algorithms already had ring modulation (RING: a sum multiplied, the analog way); the SID's
+are added as operator options, `op.sync` and `op.ring` (1..4: from operator A..D, 0 none). Hard sync: the operator's
+phase restarts when the source's comes round (that sample, or the last for a later operator). SID ring: its output's
+sign follows the source's square (the SID XORs the triangle's top bit; for a triangle the same). A WAVE row's SYNC and
+RING flags turn them on for its ticks from the operator's own source, or the SID's neighbour (the operator before:
+A from D). TEST holds the operator at zero, silent, and its noise reset (the SID's test bit); MUTE silences it with its
+phase running. A patch with sync or ring, or a driver, runs its voices on the reference path (bit for bit what the
+SIMD engine would give: `s88driver` checks a driven POLY song both ways).
+
+**Vibrato, portamento, hard restart.** Vibrato is a triangle stepped a tick at a time after its delay (the lead's late
+vibrato). Portamento glides wherever the patch would glide (its glide mode: ALWAYS, LEGATO, SLIDE), in a straight line at
+`porta` cents a tick, whatever the glide time. Hard restart: when a sequenced note is scheduled, an event `hr` ticks
+before it lets the track's held notes go fast (12 ms), so the next note starts from silence and always attacks, never
+running into a held note legato; a note marked slide (`g`) is left alone; live notes cannot be seen coming, so only the
+sequencer's restart.
+
+**The budget** (section 22). A driven note costs a slot more than its operators (it runs a voice at a time), and so
+does each operator with `sync` or `ring` (it reads another's phase sample by sample, off the SIMD lanes): `patchCost`
+and `M.patchCost`. The factory sounds cost 2 to 5 slots a note; FIFTY HERTZ fits the 256-slot pool.
+
+**SMART MIX** (section 17) estimates a driven patch as its tables leave it: the wave its WAVE table settles on, the
+cutoff its FILTER table sets first; notes folded by CHORD, or played by an ARP, one at a time. RING BELLS, PULSE TRI ORGAN
+and the chord sounds have measured trims in SmartMixPresets.h (by the calibration's own method, the fitted constants
+kept); FIFTY HERTZ's largest move by the leveller's rule is 1.9 dB.
+
+**Digi.** `digi`: the voice through the 4-bit volume register, 16 levels at 7.8 kHz (the DAC's bits and rate), the
+SID sample trick (the SID DRUMS' DIGI CLAP).
+
+**Modulation.** Five destinations in a DRIVER group (appended after the inserts, 176 in all): DRIVER SPEED (log, 10
+to 1000 %), VIB DEPTH, VIB SPEED, VIB DELAY, PORTAMENTO. The tables' values are not destinations; PULSE WIDTH,
+OP n PW, CUTOFF and RESONANCE routes still move the driven sound about the tables' values.
+
+**The screen.** DRIVER (no tab; SOUND's DRIVER button, lit when the sound has one): the four tables side by side,
+tracker style, each with ROW, LOOP, END and DELETE, its rows numbered in hex, a row's ticks and values as drag fields
+and its modes and waves as pickers, the WAVE row's S R T M flags as buttons; the row each table plays lit amber while a
+note sounds (the engine's status `drvRow`: the newest driven voice's rows, and its pad on a drum track); under them
+the rate, ticks a sixteenth, speed, digi, vibrato, portamento, hard restart, chord, the operators WAVE and PULSE drive,
+and the CHIP TRICKS (SYNC FROM and RING FROM per operator). DRIVER PROGRAMS starts from a program (MAJOR CHORD, MINOR
+CHORD, OCTAVES, SID SNARE, SID KICK, PWM SWEEP, FILTER SWEEP, DELAYED VIBRATO). Every edit is a command and one undo step.
+LO-RES (`lo-driver.js`, a card of MORE that stands for DRIVER under the parity of 13.7): TABLES is one table at a
+time (four tabs), its rows a tap each (the one playing lit amber), the row picked edited below (ticks and value dragged or
+typed on the number pad, the mode and the WAVE flags a tap), ROW, LOOP, END, delete and clear; a sound without a driver
+gets one or starts from a program. SETUP: the chip tricks first, then the rate, vibrato, portamento, restart, chord,
+digi and the operators WAVE and PULSE drive.
+
+![DRIVER](driver/driver.png) ![LO-RES DRIVER](driver/lores-driver.png)
+
+**Factory sounds** (category SID; kit CHIP): SID CHORD MAJOR, SID CHORD MINOR, SID CHORD 7TH (chord arps over a PWM
+pulse), HUBBARD LEAD (a saw tick then pulse, PWM, vibrato after 18 ticks, slides at 80 cents a tick, hard restart),
+SID SYNC LEAD (a saw synced to a silent triangle, swept by the mod envelope), RING BELLS (triangles ringed by a silent
+pulse at 3.5x), SWEEP BASS (a FILTER program: set low and resonant, open over 10 ticks, close over 80), PULSE TRI ORGAN
+(the AND-ed waves), and the SID DRUMS kit (kick, snare, a digi clap, hats, tom, blip, a ringed bell). Levelled.
+
+**The demo.** FIFTY HERTZ (`tools/c64_song.js`, written by make_songs.js), A minor at 125 BPM, six tracks: the SID
+DRUMS (GLUE), the SWEEP BASS (BASS CONTROL) in octaves, chords written as triads and folded onto one voice
+(AUTOPAN), the HUBBARD LEAD, the RING BELLS through the ARP mangle, the SID SYNC LEAD in the break. SUBs vary the hats
+and the lead's last bar; lanes: LEVEL fades in the intro and out at the end, EQ HIGH opens the chords, EQ LOW thins the
+bass in the break, CUTOFF opens the bass, DRIVER SPEED quickens the chords into the fill, VIB DEPTH deepens the lead in
+the last A. Sends: a drum room, an echo, an ensemble. Levelled with `build/s88level songs` (its trims only).
+
+**Tests.** `s88driver` (ctest): the ticks at 50 Hz, 60 Hz, 2X, 4X, SYNC (two tempos) and SPEED 150 each on its sample,
+sample by sample; the same at another host block size; an ARP LOOP's rows and pitches, an absolute row and END, a
+chord folded onto one voice; the four AND-ed waves against the AND of the digital waves; hard sync (the period of its
+source), SID ring, the WAVE row's SYNC flag, the test bit; the SID drum; PULSE and FILTER programs; vibrato's delay;
+portamento a semitone a tick; hard restart; a driven POLY song and the new waves on the SIMD engine and the reference,
+sample for sample; `drv: null` as none; FIFTY HERTZ whole into `s88_fifty_hertz.wav`. `s88dests`: the five new
+destinations each moved by a route and a lane. `s88golden`: every other preset and song unchanged. tests/ui: the
+DRIVER editor (rows, a LOOP, a value dragged, undo, the mode, a WAVE flag and wave, the chip tricks, the playing row,
+LO-RES), and the walks reach every new command.
+
+**Not done yet**: typing a value into a row; copying a table between patches; a driver on the band's instruments;
+the SID's filter as its own model (the driver drives the ISD-88's).
+
+## 25. Text fields: one editor (2026-12-06, branch s88-text)
 
 Paul: *"When you give me a text area for the lyrics make sure I can actually edit. Right now I can only use cursor keys
 and delete and insert. I can't click, and command A doesn't take me to the beginning, I can't select and hit delete."*
@@ -2476,7 +2629,7 @@ writes the words.
 - **Undo in the field.** Cmd-Z and shift-cmd-Z undo the typing while the field is open, a word at a time (a paste, a
   cut, a run of deletes each a step). What is kept at OK or a click away is one undo step of the song, as before.
 - **Shown.** The selection a block with its letters white; the caret blinks, steady for a moment after a key; a field
-  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with a Windows 3.1 bar.
+  scrolls to keep the caret in view (at the end of a long one too); an area scrolls by lines, with the machine's scroll bar (`K.scrollbar`).
 - **Focus.** An open field keeps every key: no command runs (the space bar is a space, a letter a letter, cmd-S
   nothing). A click outside keeps it. The plugin's editor takes the keyboard's focus while a field is open
   (`keyFocus`: the plugin's window made key, then the editor and the web view given the focus afresh, so JUCE makes

@@ -459,12 +459,19 @@ function draw(r) {
   const vis = Math.max(1, Math.ceil(p.len / ZX[U.roll.zx])); U.roll.xs = clamp(U.roll.xs, 0, Math.max(0, p.len - vis));
   const subH = subsOf(ctx).length ? 24 : 0;
   const gx = c.x, gy = ty + 50 + strip, gw = c.w, lowerH = [116, 156, 206][U.roll.lz] || 116, gh = c.h - (gy - c.y) - lowerH - 6 - subH, xs = U.roll.xs;
-  if (drum) drumGrid(tr, p, gx, gy, gw, gh, xs, vis);
-  else if (mono && U.roll.view === 1) stepView(tr, p, gx, gy, gw, gh, xs, vis);
-  else roll(tr, p, gx, gy, gw, gh, xs, vis);
+  // the scroll bars (the machine's, K.scrollbar): the piano roll's rows down its right (the lanes keep that width free,
+  // so their steps stay under the roll's), the steps along the foot of the grid when they do not all show
+  const SB = K.SB(), rows = !drum && !(mono && U.roll.view === 1), rr = rows ? SB + 2 : 0, hb = vis < p.len ? SB + 2 : 0;
+  const steps = drum ? drumGrid(tr, p, gx, gy, gw - rr, gh - hb, xs, vis) : !rows ? stepView(tr, p, gx, gy, gw - rr, gh - hb, xs, vis) : roll(tr, p, gx, gy, gw - rr, gh - hb, xs, vis);
+  if (hb) stepsBar = K.scrollbar('roll.sbx', steps.x, gy + gh - SB, steps.w, SB, { pos: xs, view: vis, total: p.len, cmd: 'roll.scrollx', area: { x: steps.x, y: gy, w: steps.w, h: c.y + c.h - gy }, // (the lanes under it go along)
+    set: v => C.exec('roll.scrollx', { by: v - U.roll.xs }), tip: 'Scroll along the pattern' });
+  else stepsBar = null;
   if (subH) subStrip(C.ctx(), gx, gy + gh + 6, gw);
-  lower(tr, p, gx, gy + gh + 6 + subH, gw, lowerH, xs, vis);
+  lower(tr, p, gx, gy + gh + 6 + subH, gw, lowerH, xs, vis, rr);
 }
+// the steps' bar drawn last (a trackpad's left and right, a pixel a pixel; before it is drawn, a step a gesture)
+let stepsBar = null;
+const stepsWheel = px => { if (stepsBar) stepsBar.hwheel(px); else C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }); };
 function grooveItems() {
   const pk = V.presetPicker({ for: 'grooves' });
   const items = pk.items.map(it => ({ cmd: 'preset.load', args: { for: 'grooves', name: it.name }, hint: it.src === 'USER' ? 'USER' : '' }));
@@ -614,8 +621,13 @@ function roll(tr, p, x0, y0, w, h, xs, vis) {
       if ((d.mode === 'move' || d.mode === 'len') && !d.moved) { if (words) U.roll.tap = { i: d.note, t: K.now(), x: mx, y: my, gone: 1 }; C.exec('note.remove', { i: d.note }); }
       else if (d.mode === 'smove' && !d.moved && words) U.roll.tap = { i: noteAt(mx, my), t: K.now(), x: mx, y: my, gone: 0 };
     },
-    wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'x', d }); scroll(d, sh); }, hwheel: px => C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }) });
+    wheel: (d, sh) => { if (K.mouse.meta) return C.exec('roll.zoom', { axis: 'x', d }); scroll(d, sh); }, hwheel: stepsWheel });
   subGrips(ctx, { box: subBox, clip: [gx0, y0, gw, h], gx, sw, rows: { y0, rh, n: rows, note: noteOfRow, down: false } });
+  // the rows' bar, at the right (the top of it the highest notes)
+  const all = folded ? folded.length : 127, maxS = Math.max(0, all - shown);
+  K.scrollbar('roll.sby', x0 + w + 2, y0, K.SB(), h, { pos: folded ? U.roll.fscroll : maxS - U.roll.scroll, view: shown, total: all, notch: 2, area: { x: x0, y: y0, w, h }, tip: 'Scroll the notes',
+    set: v => { C.exec('view.scroll'); if (folded) U.roll.fscroll = v; else U.roll.scroll = maxS - v; } });
+  return { x: gx0, w: gw };
 }
 function scrollRoll(d, folded, shown) {
   if (folded) U.roll.fscroll = clamp((U.roll.fscroll || 0) - d * 2, 0, Math.max(0, folded.length - shown));
@@ -696,8 +708,9 @@ function drumGrid(tr, p, x0, y0, w, h, xs, vis) {
       if (d.mode === 'paint') { const st = clamp(Math.floor((mx - gx) / sw), 0, p.len - 1); if (!d.seen.has(st)) { d.seen.add(st); if (!V.pattern().notes.some(n => n.n === d.row && n.s === st)) C.exec('drum.hit', { s: st, pad: d.row }, { merge: 'drag:' + d.t0 }); } }
     },
     up: (mx, my, d) => { if (d.mode === 'band') { boxEnd(d, inside); return; } if (d.mode === 'sub') { U.roll.sband = null; subGesture(C.ctx(), d.s0, clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), d.r0, clamp(Math.floor((my - y0) / rh), 0, 7), d.moved); return; } if (d.mode === 'hit' && !d.velDrag) C.exec('drum.hit', { s: p.notes[d.note].s, pad: p.notes[d.note].n }); },
-    wheel: d => { if (K.mouse.meta) C.exec('roll.zoom', { axis: 'x', d }); }, hwheel: px => C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }) });
+    wheel: d => { if (K.mouse.meta) C.exec('roll.zoom', { axis: 'x', d }); }, hwheel: stepsWheel });
   subGrips(C.ctx(), { box: subBox, clip: [gx0, y0, gw, rh * 8], gx, sw, rows: { y0, rh, n: 8, note: r => r, down: true } });
+  return { x: gx0, w: gw };
 }
 
 // ======================================================================= the 303 step view
@@ -747,7 +760,7 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
   for (let m = lo0; m <= hi; m += 12) K.label('st.oct' + m, x0 + 40, y0 + ph - (m - lo0) / (hi - lo0) * ph, 28, 'C' + (m / 12 - 1), 'g5', 'small');
   const stepAt = mx => clamp(Math.floor((mx - gx) / sw), 0, n - 1);
   const pitchAt = my => { let v = Math.round(lo0 + (y0 + ph - my) / ph * (hi - lo0)); v = clamp(v, lo0, hi); if (tr.snap && !K.mouse.shift) v = M.snapToScale(v, s); return v; };
-  K.region(gx0, y0, gw, ph, { id: 'st.notes', cursor: U.roll.tool ? 'arrow' : 'ns', cmds: ['step.pitch', 'sel.set', 'sub.add', 'sub.pick'], tip: U.roll.tool === 2 ? 'Drag across steps to make a SUB' : U.roll.tool === 1 ? 'Select steps' : C.tipOf('step.pitch'),
+  K.region(gx0, y0, gw, ph, { id: 'st.notes', hwheel: stepsWheel, cursor: U.roll.tool ? 'arrow' : 'ns', cmds: ['step.pitch', 'sel.set', 'sub.add', 'sub.pick'], tip: U.roll.tool === 2 ? 'Drag across steps to make a SUB' : U.roll.tool === 1 ? 'Select steps' : C.tipOf('step.pitch'),
     up: (mx, my, d) => { if (d.mode === 'sub') { U.roll.sband = null; subGesture(C.ctx(), d.s0, stepAt(mx), 0, 127, d.moved); } },
     down: (mx, my) => { const d = K.drag; if (U.roll.tool === 2) { d.mode = 'sub'; d.s0 = stepAt(mx); U.roll.sband = [mx, y0 + 1, mx, y0 + ph - 2]; return; } if (U.roll.tool === 1 || K.mouse.alt) { d.mode = 'range'; d.s0 = stepAt(mx); C.exec('sel.set', { idxs: p.notes.map((q, i) => q.s === d.s0 ? i : -1).filter(i => i >= 0), add: K.mouse.shift }); return; }
       d.step = stepAt(mx); const v = pitchAt(my); C.exec('step.pitch', { s: d.step, n: v }, { merge: 'drag:' + d.t0 }); audition(v); },
@@ -756,8 +769,9 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
   subGrips(C.ctx(), { box: subBox, clip: [gx0, y0, gw, ph], gx, sw, rows: null });
   ['gate', 'tie', 'slide', 'accent'].forEach((k, i) => {
     const ry = y0 + ph + i * 22;
-    K.region(gx0, ry, gw, 22, { id: 'st.' + k, cursor: 'finger', cmd: 'step.' + k, tip: C.tipOf('step.' + k), click: mx => C.exec('step.' + k, { s: stepAt(mx) }) });
+    K.region(gx0, ry, gw, 22, { id: 'st.' + k, cursor: 'finger', cmd: 'step.' + k, tip: C.tipOf('step.' + k), click: mx => C.exec('step.' + k, { s: stepAt(mx) }), hwheel: stepsWheel });
   });
+  return { x: gx0, w: gw };
 }
 
 // ======================================================================= the mangle strip: the pattern's chain, above the notes
@@ -816,7 +830,7 @@ function wordsLane(tr, p, x0, y0, w, h, xs, vis) {
 }
 const W = V.W;
 // ======================================================================= under the grid: velocity and the lanes
-function lower(tr, p, x0, y0, w, h, xs, vis) {
+function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   const ctx = C.ctx(), selIdx = sel(ctx), first = selIdx.length ? p.notes[selIdx[0]] : null;
   U.roll.lane = U.roll.lane >= p.lanes.length || (U.roll.lane === -2 && !wordsTab(tr)) ? -1 : U.roll.lane;
   const j = U.roll.lane, sideW = first && !V.drum() && j === -1 ? 300 : 0, lw = w - (sideW ? sideW + 8 : 0);
@@ -848,7 +862,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
       K.button(id, sf.take(22), y0, 22, 18, { cmd, label: '' });
   } else if (U.roll.clip && U.roll.clip.drum === V.drum()) K.button('sel.paste', x0 + lw - 24, y0, 22, 18, { cmd: 'sel.paste', label: '' });
   // the values
-  const gy = y1 + 22, gh = y0 + h - gy, labW = V.drum() ? 128 : V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, gw = lw - labW, sw = gw / vis, gx = gx0 - xs * sw;
+  const gy = y1 + 22, gh = y0 + h - gy, labW = V.drum() ? 128 : V.mono() && U.roll.view === 1 ? 70 : 38, gx0 = x0 + labW, gw = lw - labW - (sideW ? 0 : rr), sw = gw / vis, gx = gx0 - xs * sw;
   G.well(x0, gy, lw, gh, 'well');
   K.label('lane.lab', x0 + 4, gy + gh / 2, labW - 8, j < 0 ? 'VEL' : 'LANE', 'wellText', 'small');
   const col = G.TRACK[U.track % 8];
@@ -867,7 +881,7 @@ function lower(tr, p, x0, y0, w, h, xs, vis) {
     move: (mx, my) => { const d = K.drag; if (U.roll.ltool) { U.roll.lline = [gx + (d.s0 + 0.5) * sw, gy + gh - (gh - 4) * d.v0 / 127, mx, my]; return; } C.exec('lane.set', { j, s: stepAt(mx), v: valAt(my) }, { merge: 'drag:' + d.t0 }); },
     up: (mx, my, d) => { U.roll.lline = null; if (U.roll.ltool) { const s1 = stepAt(mx), v1 = valAt(my); C.exec('lane.line', s1 >= d.s0 ? { j, s0: d.s0, v0: d.v0, s1, v1 } : { j, s0: s1, v0: v1, s1: d.s0, v1: d.v0 }); } },
     dbl: mx => { if (j >= 0) C.exec('lane.set', { j, s: stepAt(mx), v: -1 }); },
-    hwheel: px => C.exec('roll.scrollx', { by: px > 0 ? 1 : -1 }) });
+    hwheel: stepsWheel });
   if (sideW) { // the selected notes: their settings, together
     const sx = x0 + lw + 8, fb = (k, extra) => ({ cmd: 'sel.field', args: { k }, get: () => first[k] == null ? ({ c: 0, r: 1, g: 0, a: 0 })[k] : first[k], set: v => C.exec('sel.field', { k, value: v }), tip: C.tipOf('sel.field', { k }), ...extra });
     G.fill(sx, y1, sideW, y0 + h - y1, 'g12'); G.frame(sx, y1, sideW, y0 + h - y1, 'g6');

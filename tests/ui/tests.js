@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 11, 'eleven pages (PERFORM is a view of ARRANGE), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
+    assert.strictEqual(V.pages.length, 12, 'twelve pages (PERFORM is a view of ARRANGE; DRIVER has no tab), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {
@@ -40,7 +40,7 @@ module.exports = (H, assert) => {
       }
       await H.tick(1);
     }
-    V.setSong(saved); H.frames(2);
+    V.setSong(saved); U.perform.slide = 0; H.frames(2); // (PERFORM's scroll bar was clicked through too: its bars back at the start)
     assert(clicked > 600, 'clicked ' + clicked);
     assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
   };
@@ -283,6 +283,25 @@ module.exports = (H, assert) => {
     V.undo(); assert.strictEqual(JSON.stringify(pat().lanes), lanes0, 'one undo puts the lanes back');
     C.exec('perform.record'); C.exec('perform.play', { v: 0 });
   };
+  T['scenes: 64 at most; at the limit nothing makes one (UNLINK, a section of its own, + SCENE, ADD A SECTION, a pad alone), each says why'] = async () => {
+    const E = window.S88Edits, Doc = window.S88Doc, before = JSON.stringify(M.song);
+    try {
+      // a song of a section and its ghost, then scenes up to the limit
+      while (!M.song.sections.length || !E.isGhost(M.song, M.song.sections.length - 1)) { if (!M.song.sections.length) C.exec('section.add'); C.exec('section.ghost', { k: M.song.sections.length - 1 }); }
+      while (M.song.scenes.length < 64) assert(C.exec('scene.capture') !== false, 'a scene, ' + M.song.scenes.length);
+      const k = M.song.sections.length - 1, d = M.song.tracks.findIndex(t => t.mode === 3), n0 = Doc.history.length;
+      const tries = [['section.unlink', { k }], ['cell.set', { k, t: 0, p: -1, alone: true }], ['cell.newNotes', { k, t: 0, alone: true }], ['scene.capture', {}], ['section.add', {}]].concat(d >= 0 ? [['cell.pad', { k, t: d, pad: 0, alone: true }]] : []);
+      for (const [id, a] of tries) {
+        assert(!C.when(id, a), id + ' is not offered at 64');
+        K.toast.text = ''; assert.strictEqual(C.exec(id, a), false, id + ' does not run'); assert(/64 scenes/.test(K.toast.text), id + ' says why: ' + K.toast.text);
+      }
+      assert.strictEqual(M.song.scenes.length, 64); assert.strictEqual(Doc.history.length, n0, 'nothing done');
+      assert.deepStrictEqual(Doc.errors, [], 'the kernel refused nothing'); assert.deepStrictEqual(window.S88Schema.validate(M.song), []);
+      // the same in the section's own scene: a cell set for the scene and its ghosts still works
+      assert(C.when('cell.set', { k, t: 0, p: -1 }), 'not alone: no new scene, still offered');
+      assert.strictEqual(E.unlinkSection(M.song, k).length, 0, 'the edit itself makes none past it');
+    } finally { V.setSong(before); H.frames(1); }
+  };
   T['scenes: on PERFORM a click on a section launches its scene once (the music keeps playing); every scene from the SCENES menu'] = async () => {
     H.wait(500); U.arrange.follow = 0; U.arrange.scroll = 0; const c0 = H.calls.length; H.page('perform'); C.exec('transport.loop'); await H.tick(3); H.frames(2); // (follow off: the view stays where the test clicks)
     assert(M.transport.playing, 'playing');
@@ -472,7 +491,8 @@ module.exports = (H, assert) => {
         U.arrange.view = view; V.go('arrange'); K.lint.clear(); H.frames(2); assert.deepStrictEqual(lintNow(), [], n + ' tracks, view ' + view + ': the lints');
         const rows = K.hits.filter(h => (view ? /^pf\.tn\d+$/ : /^song\.trk\d+$/).test(h.id)), last = rows[rows.length - 1], hh = rows.map(h => h.h);
         assert.strictEqual(rows.length, n, n + ' rows');
-        if (Math.max(...hh) + 1 < 96) assert(foot - (last.y + last.h) <= 6, n + ' tracks, view ' + view + ': no gap under the rows (' + (foot - last.y - last.h) + ')');
+        const bar = view && H.hit('pf.sb.lt') ? K.SB() + 2 : 0; // (PERFORM's ALL: its scroll bar under the rows)
+        if (Math.max(...hh) + 1 < 96) assert(foot - (last.y + last.h) <= 6 + bar, n + ' tracks, view ' + view + ': no gap under the rows (' + (foot - last.y - last.h) + ')');
         assert(Math.max(...hh) <= 96, 'a row at most 96: ' + hh); if (n === 8) assert(Math.min(...hh) > 40, 'eight rows taller than the 40 they were: ' + hh); assert(Math.max(...hh) - Math.min(...hh) <= 1, 'the rows alike: ' + hh);
       }
     }
@@ -490,6 +510,19 @@ module.exports = (H, assert) => {
     assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
     assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
+  };
+  T['band: MORE LIKE on a journey again and again keeps only the scenes the sections play (it made 74, past the 64 a song holds)'] = async () => {
+    const B = M.band; let song = JSON.parse(JSON.stringify(M.song));
+    assert(song.sections.length >= 2, 'a song of sections');
+    for (let i = 0; i < 12; ++i) {
+      song = B.moreLike(song, { genre: ['DUB', 'HOUSE', 'TECHNO'][i % 3], amount: 60, seed: i + 1, journey: true, via: ['AMBIENT'] });
+      const used = new Set(song.sections.map(x => x.scene));
+      assert(song.scenes.length <= 64, 'run ' + i + ': ' + song.scenes.length + ' scenes');
+      assert(song.scenes.every(sc => used.has(sc.id)), 'run ' + i + ': a scene no section plays');
+      assert(song.sections.every(x => song.scenes.some(sc => sc.id === x.scene)), 'run ' + i + ': every section has its scene');
+      assert(song.curScene >= 0 && song.curScene < song.scenes.length, 'curScene in range');
+      assert.deepStrictEqual(window.S88Schema.validate(song), [], 'valid');
+    }
   };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
@@ -620,6 +653,57 @@ module.exports = (H, assert) => {
     const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../../ui/os');
     const files = fs.readdirSync(dir).map(f => path.join(dir, f)).concat(fs.readdirSync(path.join(dir, 'views')).map(f => path.join(dir, 'views', f)), fs.readdirSync(path.join(dir, 'lores')).map(f => path.join(dir, 'lores', f))).filter(f => f.endsWith('.js'));
     for (const f of files) { const s = fs.readFileSync(f, 'utf8'); assert(!/window\.(prompt|alert|confirm)\(|[^.\w]prompt\(|[^.\w]alert\(|[^.\w]confirm\(/.test(s), 'blocking dialog in ' + f); }
+  };
+  // the music driver (spec 24): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
+  // playing lit from the engine's status; LO-RES one table at a time
+  T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
+   try { await (async () => {
+    closeAll(); const Doc = window.S88Doc, O = window.S88Ops;
+    const t = trackOfMode(1); keys(t); const path = ['tracks', t, 'patch', 'drv'];
+    if (O.get(M.song, path)) C.exec('drv.remove');
+    H.page('sound'); H.clickId('snd.driver'); assert.strictEqual(U.page, 'driver', 'SOUND opens the DRIVER page');
+    assert(H.hit('drv.add'), 'no driver yet: ADD A DRIVER'); H.clickId('drv.add'); H.frames(1);
+    assert(O.get(M.song, path), 'the patch has a driver');
+    // ARP: three rows and a LOOP, by the toolbar
+    for (let i = 0; i < 3; ++i) H.clickId('drv.t0.add');
+    H.clickId('drv.t0.loop');
+    let rows = O.get(M.song, path.concat('arp', 'rows'));
+    assert.deepStrictEqual(rows.map(r => r.c), [0, 0, 0, 1], 'three rows then a LOOP');
+    // drag the second row's value up: semitones over the note
+    H.clickId('drv.t0.r1.pick'); H.frames(1);
+    const f = H.hit('drv.t0.r1.v'); const [x, y] = H.center(f); H.drag(x, y, x, y - 40, 8);
+    rows = O.get(M.song, path.concat('arp', 'rows')); assert(rows[1].v > 0, 'dragged up: ' + rows[1].v);
+    const v1 = rows[1].v; V.undo(); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows'))[1].v, 0, 'one undo takes the drag back'); V.redo(); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows'))[1].v, v1);
+    // the mode: a note of its own (the value moves to a note near the middle)
+    H.frames(1); C.exec('drv.row.value', { tab: 0, i: 1, key: 'm', value: 1 }); rows = O.get(M.song, path.concat('arp', 'rows'));
+    assert.strictEqual(rows[1].m, 1); assert.strictEqual(rows[1].v, 60 + v1, 'relative to a note');
+    // WAVE: a row and its SYNC flag; the picker writes the wave's number (PULSE&TRI is 11)
+    H.clickId('drv.t1.add'); H.clickId('drv.t1.r0.f1');
+    assert.strictEqual(O.get(M.song, path.concat('wave', 'rows', 0, 'f')), 1, 'SYNC on');
+    C.exec('drv.row.value', { tab: 1, i: 0, key: 'v', value: 11 }); H.frames(1);
+    assert.strictEqual(H.hit('drv.t1.r0.w').get(), 9, 'PULSE&TRI is the picker\'s tenth (after KEEP)');
+    // the chip tricks and the settings are values with ranges
+    C.exec('op.trick', { k: 1, key: 'sync', value: 1 }); assert.strictEqual(M.song.tracks[t].patch.ops[1].sync, 1);
+    C.exec('drv.value', { key: 'vib.delay', value: 999 }); assert.strictEqual(O.get(M.song, path.concat('vib', 'delay')), 999, 'the song keeps its own range');
+    // the row playing: lit from the engine (status drvRow)
+    M.drvRow[t] = [2, 0, -1, -1, -1]; H.frames(1); assert(H.hit('drv.t0.r2.pick'), 'row 2 drawn'); M.drvRow[t] = null;
+    // undo all the way back: no driver
+    while (O.get(M.song, path)) V.undo();
+    assert(!O.get(M.song, path), 'undo removes the driver again');
+    V.redo(); H.frames(1);
+    // LO-RES: DRIVER is a card of MORE; one table at a time, its rows a tap each, the row picked edited below
+    U.lo.on = 1; H.frames(1); C.exec('lo.tab', { tab: 'more' }); C.exec('lo.card', { card: 'driver' }); H.frames(2);
+    assert.strictEqual(U.lo.card, 'driver', 'LO-RES shows the driver');
+    const hitBy = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h)));
+    assert(hitBy('lo.drv.tab'), 'the tables as tabs'); C.exec('lo.drv.tab', { tab: 0 }); H.frames(1);
+    const n0 = O.get(M.song, path.concat('arp', 'rows')).length, add = hitBy('drv.row.add');
+    H.click(...H.center(add)); H.frames(1); assert.strictEqual(O.get(M.song, path.concat('arp', 'rows')).length, n0 + 1, 'ROW adds a row by a tap');
+    C.exec('lo.drv.tab', { tab: 3 }); H.frames(1); assert.strictEqual(U.drv.lo, 3, 'FILTER');
+    C.exec('lo.view', { page: 'driver', v: 'setup' }); H.frames(2); assert(hitBy('drv.value'), 'SETUP: the settings');
+    assert(!K.lint.size, 'LO-RES lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
+    C.exec('lo.view', { page: 'driver', v: 'tables' });
+    U.lo.on = 0; while (O.get(M.song, path)) V.undo(); H.page('notes'); H.frames(1);
+   })(); } finally { U.lo.on = 0; K.menu = null; U.lo.sheet = null; H.page('notes'); H.frames(1); }
   };
   return T;
 };

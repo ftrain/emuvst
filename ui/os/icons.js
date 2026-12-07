@@ -478,7 +478,8 @@ G.pointer = (name, x, y, dragging = false) => {
 G.WAVE_FN = {
   SINE: p => Math.sin(p * 2 * Math.PI), TRIANGLE: p => p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4, SAW: p => 1 - 2 * p,
   PULSE: p => p < 0.5 ? 1 : -1, 'TRI&SAW': p => ((p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4) + (1 - 2 * p)) / 2,
-  'PULSE&SAW': p => ((p < 0.5 ? 1 : -1) + (1 - 2 * p)) / 2, NOISE: p => Math.sin(p * 91.7) * Math.cos(p * 247.3), METAL: p => Math.sign(Math.sin(p * 2 * Math.PI)) * 0.6 + Math.sign(Math.sin(p * 7.3 * Math.PI)) * 0.4,
+  'PULSE&SAW': p => ((p < 0.5 ? 1 : -1) + (1 - 2 * p)) / 2, 'PULSE&TRI': p => p < 0.5 ? (p < 0.25 ? p * 4 : 2 - p * 4) : -1,
+  'PULSE&TRI&SAW': p => p < 0.5 && p > 0.3 ? 0.4 : -1, NOISE: p => Math.sin(p * 91.7) * Math.cos(p * 247.3), METAL: p => Math.sign(Math.sin(p * 2 * Math.PI)) * 0.6 + Math.sign(Math.sin(p * 7.3 * Math.PI)) * 0.4,
 };
 G.waveArt = (fn, x, y, w, h, c, wd = 1, cycles = 1) => {
   const pts = []; const n = Math.max(8, Math.round(w * 1.5));

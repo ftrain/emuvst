@@ -85,7 +85,7 @@ module.exports = (H, assert) => {
     H.key('ArrowLeft', cmd); H.key('ArrowRight'); H.key('ArrowRight'); H.key('ArrowUp'); assert.strictEqual(K.edit.caret, upTo(5) + 2, 'up: the line above, the same column');
     H.key('ArrowRight', cmd); assert.strictEqual(K.edit.caret, upTo(6) - 1, 'cmd-right: that line\'s end');
     // the area shows five lines: the caret's line is in view, and the scroll bar is there
-    H.key('ArrowDown', cmd); H.frames(1); h = H.hit('dlg.input'); assert(H.hit('dlg.input.bar'), 'seven lines in five: a scroll bar');
+    H.key('ArrowDown', cmd); H.frames(1); h = H.hit('dlg.input'); assert(K.bars.some(b => b.id === 'dlg.input.bar'), 'seven lines in five: a scroll bar');
     assert(H.texts.some(x => x.s === 'line seven'), 'the caret\'s line is drawn'); assert(!H.texts.some(x => x.s === 'line one'), 'the first line scrolled away');
     H.frames(1); const [lx, ly] = [h.x + 5 + G.tw('line', 'ui') + 1, h.y + 3 + 13 + 6]; gap(); H.click(lx, ly); assert.strictEqual(K.edit.caret, upTo(3) + 'line'.length, 'a click on the second line shown (line four)');
     // no command runs while the area is open: the space bar is a space, the letters letters

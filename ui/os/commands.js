@@ -39,10 +39,12 @@ C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+
 
 // ======================================================================= running a command
 // o: {confirmed} (the walk and a dialog's OK skip the question), {merge} (a drag: one undo step)
+// why a command cannot run now, in plain words ('' if it can, or nothing is said)
+C.whyNot = (id, args) => { const c = reg.get(id); if (!c || !c.whyNot || C.when(id, args)) return ''; try { return call(c.whyNot, C.ctx(), args, '') || ''; } catch (e) { return ''; } };
 C.exec = (id, args = {}, o = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   const ctx = C.ctx();
-  if (c.when && !c.when(ctx, args)) return false;
+  if (c.when && !c.when(ctx, args)) { const w = c.whyNot ? call(c.whyNot, ctx, args, '') : ''; if (w && window.S88K && window.S88K.say) window.S88K.say(w); return false; } // (whyNot: in plain words, why it cannot run now)
   if (c.confirm && !o.confirmed) {
     const q = c.confirm; K.confirm(call(q.title, ctx, args), call(q.text, ctx, args), q.ok || 'OK', () => C.exec(id, args, Object.assign({}, o, { confirmed: true })));
     return 'asked';

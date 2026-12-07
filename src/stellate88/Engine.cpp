@@ -184,6 +184,21 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     }
     const Patch& P = tr.sound(pg);
     const bool slide = (flags & NOTE_SLIDE) != 0;
+    // ---- the music driver (section 24): a note struck with the last (within 30 ms) folds into its voice, which cycles
+    // through the chord a tone every `chord` ticks
+    if (P.drv.on && P.drv.chord > 0) {
+        const TrackRt& rt0 = trk[size_t(t)];
+        const uint64_t now = sampleClock + uint64_t(std::max(0, blockPos));
+        Voice* f = rt0.lastVoice >= 0 ? &vs[rt0.lastVoice] : nullptr;
+        if (f != nullptr && f->on && f->held && f->drv.on && now - rt0.lastStartAt <= uint64_t(0.03 * sr) && f->drv.nchord < 8) {
+            DrvState& d = f->drv;
+            int at = d.nchord;
+            while (at > 0 && d.chord[at - 1] > note) { d.chord[at] = d.chord[at - 1]; --at; }
+            d.chord[at] = note;
+            ++d.nchord;
+            return rt0.lastVoice;
+        }
+    }
     if (tr.mode != MODE_POLY) {
         // one voice: a note while one is held (legato) or a slide carries on without starting the
         // envelopes again; ALWAYS glides from any sounding note, LEGATO only between held ones, SLIDE
@@ -235,7 +250,8 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
     int othersHeld = 0;
     for (int i = 0; i < numVoices; ++i) othersHeld += i != vi && i != rt.lastVoice && vs[i].on && vs[i].held;
     const bool lineHeld = lv != nullptr && lv->on && lv->held && lv->note == int(rt.lastPitch) && othersHeld == 0; // one line, played legato
-    const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? P.glide > 0 : P.glideMode == GM_SLIDE ? slide : lineHeld && P.glide > 0);
+    const bool glides = P.glide > 0 || P.drv.porta > 0; // (a driver's portamento glides as a glide time does)
+    const bool glide = rt.lastPitch >= 0 && apart && (P.glideMode == GM_ALWAYS ? glides : P.glideMode == GM_SLIDE ? slide : lineHeld && glides);
     start(t, vi, note, vel, P, false, false, flags, glide ? rt.lastPitch : -1);
     return vi;
 }
@@ -336,6 +352,12 @@ void Engine::noteOff(int t, int note) {
             }
             v.nstack = 1;
         }
+        if (v.drv.nchord > 1 && v.note != note) { // a folded chord's other tones: out of the cycle (section 24)
+            int w = 0;
+            for (int j = 0; j < v.drv.nchord; ++j) if (v.drv.chord[j] != note) v.drv.chord[w++] = v.drv.chord[j];
+            if (w > 0) v.drv.nchord = w;
+            continue;
+        }
         // engine.js releases a MONO voice on any note-off; that cuts a held note when an earlier one ends
         if (v.note != note) continue;
         // a sung word on a MONO track waits up to 60 ms for the next note: one that comes is sung legato
@@ -345,6 +367,16 @@ void Engine::noteOff(int t, int note) {
             continue;
         }
         release(v, false);
+    }
+}
+
+// ---- the music driver (section 24): a tick or two before a sequenced note, the track's held notes are let go fast, so
+// the note starts from silence and always attacks (the SID's hard restart); it never runs into a held note legato
+void Engine::hardRestart(int t) {
+    if (cur == nullptr || t < 0 || t >= numTracks || cur->song.tracks[size_t(t)].mode == MODE_DRUMS) return;
+    for (int i = 0; i < numVoices; ++i) {
+        Voice& v = voices[size_t(t * numVoices + i)];
+        if (v.on && v.held) release(v, true);
     }
 }
 
@@ -446,6 +478,19 @@ void Engine::voiceStatus(int t, float decay) {
         st.activity[t][vi] = a;
     }
     st.pool[t] = used;
+    // ---- the music driver (section 24): the rows its newest sounding voice plays (the screen's cursor), and its pad
+    st.drvOn[t] = false;
+    {
+        uint64_t newest = 0;
+        for (int i = 0; i < numVoices; ++i) {
+            const Voice& v = voices[size_t(t * numVoices + i)];
+            if (!v.on || !v.drv.on || v.age <= newest) continue;
+            newest = v.age;
+            st.drvOn[t] = true;
+            st.drvPad[t] = v.pad;
+            for (int k = 0; k < numDrvTables; ++k) st.drvRow[t][k] = v.drv.ts[k].done ? -2 : v.drv.ts[k].cur;
+        }
+    }
     // the TABLE operator's place: on the most recent voice, else where the patch puts it
     st.tableOn[t] = false;
     if (cur == nullptr || t >= cur->song.nTracks) return;
