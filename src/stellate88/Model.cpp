@@ -305,30 +305,59 @@ Word wordFrom(const SungOut& o, const std::string& text) {
     return w;
 }
 
-// one line of notes (a pattern's, or a SUB variant's with the pattern's notes around it): what each onset sings.
-// texts: each note's syllable and phonemes; mine: whether a note takes its syllable from this line (u is set)
+// one line of notes (a pattern's, or a SUB variant's with the pattern's notes around it): what each note sings.
+// texts: each note's syllable and phonemes; mine: whether a note takes its syllable from this line (u is set).
+// The chord rule (spec 21.x): a note sings its own syllable when it has one; a note without one sings its chord-mates'
+// (the onset's highest note that has one: the shared line). The notes with their own beside the shared one are lines
+// of their own, by their place in the chord (the second from the top, the third ...: SATB on one track), so a word
+// can go on over notes ("hal-" "le-") in each.
 void singNotes(Track& t, const Song& s, std::vector<NoteEv*> ns, const std::vector<const std::string*>& w, const std::vector<const std::string*>& ph,
                const std::vector<bool>& mine, std::vector<int16_t>* order) {
     std::vector<const NoteEv*> cn(ns.begin(), ns.end());
     const auto g = onsetsOf(cn);
-    std::vector<SungIn> in;
-    std::vector<std::string> text;
-    for (const auto& on : g) {
-        SungIn x;
-        for (int i : on) if (!w[size_t(i)]->empty() || !ph[size_t(i)]->empty()) { x.w = *w[size_t(i)]; x.ph = *ph[size_t(i)]; break; } // (the highest with a syllable)
-        text.push_back(x.ph.empty() ? x.w : "/" + x.ph + "/");
-        in.push_back(x);
-    }
-    const auto out = singLine(in, t.lang, &s.pron);
+    auto has = [&](int i) { return !w[size_t(i)]->empty() || !ph[size_t(i)]->empty(); };
+    auto textOf = [&](int i) { return ph[size_t(i)]->empty() ? *w[size_t(i)] : "/" + *ph[size_t(i)] + "/"; };
+    std::vector<int> chosen(g.size(), -1);
+    size_t ranks = 1;
     for (size_t k = 0; k < g.size(); ++k) {
-        bool any = false;
-        for (int i : g[k]) any = any || mine[size_t(i)];
-        if (!any || t.words.size() >= 32000) continue;
-        const int16_t u = int16_t(t.words.size());
-        t.words.push_back(wordFrom(out[k], text[k]));
-        for (int i : g[k]) if (mine[size_t(i)]) ns[size_t(i)]->u = u;
-        if (order != nullptr) order->push_back(u);
+        for (int i : g[k]) if (has(i)) { chosen[k] = i; break; } // (the highest with a syllable)
+        ranks = std::max(ranks, g[k].size());
     }
+    std::vector<int16_t> shared(g.size(), -1);
+    for (size_t r = 0; r < ranks && r < 16; ++r) {
+        std::vector<SungIn> in;
+        std::vector<size_t> at;
+        std::vector<std::string> text;
+        for (size_t k = 0; k < g.size(); ++k) {
+            int i = -1;
+            if (r == 0) i = chosen[k];
+            else if (r < g[k].size() && has(g[k][r]) && g[k][r] != chosen[k]) i = g[k][r];
+            else continue;
+            SungIn x;
+            if (i >= 0) { x.w = *w[size_t(i)]; x.ph = *ph[size_t(i)]; }
+            in.push_back(x);
+            at.push_back(k);
+            text.push_back(i >= 0 ? textOf(i) : std::string());
+        }
+        if (in.empty()) continue;
+        const auto out = singLine(in, t.lang, &s.pron);
+        for (size_t j = 0; j < at.size(); ++j) {
+            const size_t k = at[j];
+            bool any = false;
+            if (r == 0) for (int i : g[k]) any = any || mine[size_t(i)];
+            else any = mine[size_t(g[k][r])];
+            if (!any || t.words.size() >= 32000) continue;
+            const int16_t u = int16_t(t.words.size());
+            t.words.push_back(wordFrom(out[j], text[j]));
+            if (r == 0) { shared[k] = u; if (order != nullptr) order->push_back(u); }
+            else ns[size_t(g[k][r])]->u = u;
+        }
+    }
+    for (size_t k = 0; k < g.size(); ++k)
+        for (size_t q = 0; q < g[k].size(); ++q) {
+            const int i = g[k][q];
+            if (mine[size_t(i)] && (i == chosen[k] || !has(i))) ns[size_t(i)]->u = shared[k];
+        }
 }
 
 // the words a track's notes sing: each pattern's notes, each SUB variant's (among the pattern's notes outside its box)
@@ -402,7 +431,7 @@ bool flowLyric(Track& tr, const Song& s, int t) {
         std::vector<const NoteEv*> ns;
         for (const auto& e : P.notes) ns.push_back(&e);
         for (const auto& on : onsetsOf(ns)) {
-            for (int i : on) P.w[size_t(i)] = toks[k % n].substr(0, 24); // (a note's syllable: 24 characters at most)
+            P.w[size_t(on[0])] = toks[k % n].substr(0, 24); // (the onset's top note: its chord-mates share it; 24 characters at most)
             ++k;
         }
     }

@@ -59,7 +59,7 @@ function apply() {
     if (e.file === 'hymn.json') continue;
     const s = read(e.file);
     if (e.file === 'chant-beat.json') s.tracks.forEach(t => { if (t.lyric && t.patch && (t.patch.ops || []).some(o => o.type === 'VOICE')) t.lang = 'LA'; });
-    S.flowLyrics(s);
+    S.chordWords(S.flowLyrics(s)); // (a chord: its word on the top note, the chord sharing it)
     write(e.file, s);
   }
   const h = hymn(read('choir.json'));

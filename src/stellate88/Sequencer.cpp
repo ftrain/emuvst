@@ -335,17 +335,23 @@ void Engine::scheduleStep(int t, long k) {
         humanizeNote(S, t, k0, i, D, tr.human, at, vel);
         // the syllable it sings: its own, or (a choir part singing another track's words) the one sounding there when it
         // starts (the same one again: the vowel carried on)
+        // its place in its chord, from the top (a part singing another track's words takes the same place's)
+        int rank = 0;
+        for (int q = 0; q < rt.bar.n; ++q) { const MNote& y = rt.bar.e[q]; if (q != i && std::fabs(y.t - x.t) < 1e-4f && (y.n > x.n || (y.n == x.n && q < i))) ++rank; }
         int u = x.u, ut = t;
         if (from >= 0) {
             ut = from;
             u = -1;
             const TrackRt& src = trk[size_t(from)];
-            const TrackRt::SungAt* best = nullptr;
-            for (int q = 0; q < std::min(src.nSung, 16); ++q) {
-                const auto& h = src.sungAt[q];
-                if (h.pos <= at + 1e-6 && h.end > at + 1e-6 && (best == nullptr || h.pos > best->pos)) best = &h;
-            }
-            if (best != nullptr && best->pos != rt.lastFollow) { u = best->u; rt.lastFollow = best->pos; }
+            const TrackRt::SungAt* best = nullptr; // the same place's syllable sounding as it starts, else the top line's
+            for (int round = 0; round < 2 && best == nullptr; ++round)
+                for (int q = 0; q < std::min(src.nSung, 64); ++q) {
+                    const auto& h = src.sungAt[q];
+                    if (h.rank != (round == 0 ? rank : 0) || !(h.pos <= at + 1e-6 && h.end > at + 1e-6)) continue;
+                    if (best == nullptr || h.pos > best->pos) best = &h;
+                }
+            double& last = rt.lastFollow[std::min(rank, 7)];
+            if (best != nullptr && best->pos != last) { u = best->u; last = best->pos; }
         }
         // a singer starts a syllable's leading consonants early, so its vowel lands on the beat: by their length (at most
         // 150 ms, 200 on a stressed syllable), or by the note's own lead; at most a step (the step is scheduled a step ahead)
@@ -358,9 +364,9 @@ void Engine::scheduleStep(int t, long k) {
                 early = std::min(ms / 1000 * bpm / 15, D * 0.95);
             }
             if (from < 0) { // kept for the parts that sing these words
-                auto& h = rt.sungAt[rt.nSung++ & 15];
-                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u);
-                if (rt.nSung > (1 << 20)) rt.nSung = 16 + (rt.nSung & 15);
+                auto& h = rt.sungAt[rt.nSung++ & 63];
+                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u); h.rank = int8_t(std::min(rank, 127));
+                if (rt.nSung > (1 << 20)) rt.nSung = 64 + (rt.nSung & 63);
             }
         }
         const int before = numPending;

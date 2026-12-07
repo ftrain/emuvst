@@ -6,6 +6,7 @@
 // another track's words by time, an ARP that carries the syllable of the chord it plays.
 #include "../src/stellate88/Studio.h"
 #include "../src/stellate88/Words.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -271,7 +272,7 @@ int main() {
     }
     {
         // an ARP over a held chord: its first note sings the chord's syllable, the rest carry the vowel on
-        const std::string pat = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{}}],\"notes\":[" + note(0, 60, 8, "sing") + "," + note(0, 64, 8, "sing") + "," + note(8, 62, 8, "out") + "]}";
+        const std::string pat = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"ARP\",\"on\":1,\"p\":{}}],\"notes\":[" + note(0, 60, 8) + "," + note(0, 64, 8, "sing") + "," + note(8, 62, 8, "out") + "]}";
         const auto w = sing(song(track(pat, "", 0)), 0, 2.0);
         bool ok = w.size() >= 3 && w[0] == "sing";
         size_t k = 1;
@@ -293,6 +294,37 @@ int main() {
         check(p["ph"].str() == "R IY1 D" && p["alts"].size() == 2 && p["alts"][size_t(0)].str() == "R EH1 D", "pron: as sung, and the dictionary's own");
         const Json l = st.call("lyricSplit", parsedArgs("[\"glory hal-le-lu-jah\",\"EN\"]"), handled);
         check(l.size() == 6 && l[size_t(0)]["w"].str() == "glo-" && l[size_t(5)]["w"].str() == "jah", "lyricSplit: glo- ry hal- le- lu- jah");
+    }
+    // ================================================================== chords: a note sings its own syllable, else its chord-mates'
+    {
+        Studio st;
+        st.prepare(SR, BLOCK);
+        bool handled = false;
+        // one word for a block chord: on the top note; the others share it
+        const std::string chord = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 72, 4, "love") + "," + note(0, 67, 4) + "," + note(0, 64, 4) + "]}";
+        st.setSong(song(track(chord, "", 0)));
+        Json r = st.call("words", parsedArgs("[0,0]"), handled);
+        check(r.size() == 3 && r[size_t(0)]["w"].str() == "love" && r[size_t(1)]["w"].str() == "love" && r[size_t(2)]["w"].str() == "love", "a block chord: one word on the top note, the chord sings it");
+        // SATB on one track: the alto has its own words, a line of its own (amen), the soprano's gloria above it
+        const std::string satb = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 72, 4, "glo-") + "," + note(0, 67, 4, "a-") + "," + note(4, 74, 4, "ri-") + "," + note(4, 69, 4, "men") + "," +
+                                 note(8, 76, 4, "a") + "," + note(8, 65, 4) + "]}";
+        st.setSong(song(track(satb, "", 0)));
+        r = st.call("words", parsedArgs("[0,0]"), handled);
+        check(r.size() == 6 && r[size_t(0)]["word"].str() == "gloria" && r[size_t(1)]["word"].str() == "amen" && r[size_t(3)]["word"].str() == "amen" && r[size_t(5)]["w"].str() == "a",
+              "SATB on one track: the alto sings amen under gloria; a note without a word shares its chord's: " + r[size_t(1)]["word"].str() + " " + r[size_t(5)]["w"].str());
+        // a part that sings these words by time takes the same place in the chord: its lower note the alto's
+        const std::string part = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 60, 4) + "," + note(0, 55, 4) + "," + note(4, 62, 4) + "," + note(4, 57, 4) + "]}";
+        st.setSong(song(track(satb, "", 0) + "," + track(part, ",\"wordsFrom\":0", 0), 2));
+        r = st.call("words", parsedArgs("[1,0,{\"from\":0}]"), handled);
+        check(r.size() == 4 && r[size_t(0)]["w"].str() == "glo-" && r[size_t(1)]["w"].str() == "a-" && r[size_t(3)]["w"].str() == "men", "same words as: by time and by place in the chord (the lower note the alto's)");
+        // and the engine sings it so: the part's lower notes alone, an octave down, take the alto's line
+        const std::string low = "{\"name\":\"A\",\"len\":16,\"notes\":[" + note(0, 40, 4) + "," + note(0, 36, 4) + "," + note(4, 41, 4) + "," + note(4, 38, 4) + "]}";
+        const auto w = sing(song(track(satb, "", 0) + "," + track(low, ",\"wordsFrom\":0", 1), 2), 1, 1.2);
+        check(w.size() >= 2 && w[0] == "a-" && w[1] == "men", "a MONO part singing the lower place sings the alto's: " + join(w));
+        // a strum keeps each note's own syllable
+        const std::string strum = "{\"name\":\"A\",\"len\":16,\"mangles\":[{\"type\":\"STRUM\",\"on\":1,\"p\":{\"time\":120,\"dir\":0}}],\"notes\":[" + note(0, 72, 4, "oh") + "," + note(0, 64, 4, "two") + "]}";
+        const auto ws = sing(song(track(strum, "", 0)), 0, 0.4);
+        check(ws.size() >= 2 && std::find(ws.begin(), ws.end(), "oh") != ws.end() && std::find(ws.begin(), ws.end(), "two") != ws.end(), "a strum: each string its own syllable: " + join(ws));
     }
     std::printf("%s\n", failures ? "STELLATE 88 WORDS TEST FAILED" : "STELLATE 88 WORDS TEST PASSED");
     return failures ? 1 : 0;

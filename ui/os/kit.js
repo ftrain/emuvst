@@ -467,6 +467,7 @@ K.key = e => {
     dialogEdit(d);
   }
   const ed = K.edit; if (!ed) return false;
+  if (ed.o && ed.o.onKey && ed.o.onKey(e, ed)) return true; // (a field that takes some keys first: the words typed above the notes)
   // Cmd+A chooses all of it: what is typed next (or Backspace, Delete) takes its place (until the toolkit's own editor)
   if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'a') { ed.all = true; ed.caret = ed.value.length; return true; }
   if (ed.all && (e.key === 'Backspace' || e.key === 'Delete' || (e.key && e.key.length === 1 && !e.metaKey && !e.ctrlKey))) { ed.value = ''; ed.caret = 0; ed.all = false; if (e.key === 'Backspace' || e.key === 'Delete') return true; }

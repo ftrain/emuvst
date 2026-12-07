@@ -429,30 +429,37 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), start, 'undo');
   };
 
-  T['lo-res: the words by a finger (spec 21.x): NOTES LYRIC, a row tapped retypes its syllable; NOTES WORDS, a note tapped; undo'] = async () => {
+  T['lo-res: the words by a finger (spec 21.x): NOTES WORDS, a tap on a note types its word on the keyboard, SPACE and a hyphen go on; THE WORD sheet; undo'] = async () => {
     const t = M.song.tracks.findIndex(x => x.name === 'SINGER'), start = json(), W = V.W;
     await lores(async () => {
-      V.selectTrack(t); C.exec('lo.tab', { tab: 'notes' }); view('notes', 'lyric'); H.frames(2);
-      const g0 = W.onsets(V.pattern())[0][0];
-      const rowId = K.hits.map(h => h.id).find(id => /^lo\.n\.ly\.\d+$/.test(id) && H.hit(id).cmd === 'words.pick' && (H.hit(id).args || {}).i === g0);
-      assert(rowId, 'a row a note: ' + K.hits.map(h => h.id).filter(id => /^lo\.n\.ly/.test(id)).slice(0, 12).join(' '));
-      tapId(rowId); assert.strictEqual(U.words.pick, g0, 'a tap picks it'); H.frames(1);
-      const re = K.hits.map(h => h.id).find(id => /^lo\.n\.ly\.\d+$/.test(id) && H.hit(id).cmd === 'note.word');
-      assert(re, 'RETYPE under it'); tapId(re); assert(K.dialog && K.edit, 'the keyboard, to type its syllable');
-      K.edit.value = 'hush'; K.edit.caret = 4; H.key('Enter');
-      assert.strictEqual(V.pattern().notes[g0].w, 'hush', 'retyped by a finger');
-      // the song's own way to say it, and back, by a finger
-      W.pron('hush', 'EN'); assert(await H.until(() => { H.frames(1); return (W.notes(t, M.song.tracks[t].cur)[g0] || {}).word === 'hush' && !!W.pron('hush', 'EN').ph; }), 'the engine knows hush');
-      const say = () => K.hits.find(h => h.cmd === 'words.pron' && (h.args || {}).word === 'hush' && (h.args || {}).value === undefined);
-      U.lo.scr['lo.n.ly'] = { y: 120, v: 0, max: 2000 }; H.frames(2);
-      assert(say(), 'SAY IT AS'); tap(...H.center(say())); assert(K.edit, 'its sounds to type'); H.key('Enter');
-      assert.strictEqual((M.song.pron || {}).hush, 'HH AH1 SH', 'the song says hush its own way (as the dictionary does, to change)'); H.frames(2);
-      U.lo.scr['lo.n.ly'] = { y: 120, v: 0, max: 2000 }; H.frames(2); const was = K.hits.find(h => h.cmd === 'words.unpron'); assert(was, 'AS IT WAS'); tap(...H.center(was)); assert(!(M.song.pron && M.song.pron.hush), 'back to the dictionary');
-      // NOTES: the WORDS view; the notes show their syllables; a tap on one types it
-      C.exec('lo.tab', { tab: 'notes' }); view('notes', 'words'); U.lo.zoom = 1; U.lo.sy = -1; U.lo.sx = 0; H.frames(2);
-      assert(H.texts.some(x => /^hush|^hu/.test(x.s)), 'the note shows its syllable');
-      assert.strictEqual(hit('lo.n.grid').cmds[0], 'note.word', 'a tap types a syllable');
-      C.exec('roll.draw');
+      V.selectTrack(t); C.exec('lo.tab', { tab: 'notes' }); view('notes', 'words'); U.lo.zoom = 1; U.lo.sy = -1; U.lo.sx = 0; H.frames(2);
+      assert(H.texts.some(x => /^LIS|^lis/.test(x.s)), 'the notes show their words');
+      const pat = () => V.pattern(), ons = () => W.onsets(pat()).map(g => g[0]);
+      // a tap on the first note: its word, on the keyboard
+      const g = hit('lo.n.grid'), n0 = pat().notes[ons()[0]], rows = LO.rowsOf(pat()), cw = 24; void cw;
+      let tapped = false;
+      for (let yy = g.y + 2; yy < g.y + g.h && !tapped; yy += 4) for (let xx = g.x + 2; xx < g.x + g.w && !tapped; xx += 4) {
+        tap(xx, yy); if (K.edit && K.edit.id === W.EDIT) tapped = true; else { K.edit = null; U.words.edit = null; while (json() !== start && V.canUndo()) V.undo(); }
+      }
+      void n0; void rows;
+      assert(tapped, 'a tap on a note puts its word on the keyboard');
+      const first = U.words.edit.i;
+      // typed by the keyboard's keys: H, A, -, then SPACE after LO
+      const key = ch => { const h = K.hits.find(x => /^lo\.kb\.\d\.\d$/.test(x.id) && (x.label || '').toLowerCase() === ch); if (h) tap(...H.center(h)); else K.key({ key: ch, preventDefault() {} }); };
+      for (const ch of 'ha') key(ch);
+      key('-');
+      assert.strictEqual(pat().notes[first].w, 'ha-', 'a hyphen keeps ha- and goes on: ' + pat().notes[first].w);
+      assert(K.edit && U.words.edit.i !== first, 'on the next note');
+      const second = U.words.edit.i;
+      for (const ch of 'lo') key(ch);
+      tapId('lo.kb.space');
+      assert.strictEqual(pat().notes[second].w, 'lo', 'SPACE keeps lo and goes on');
+      K.key({ key: 'Enter', preventDefault() {} }); assert(!K.edit, 'OK, done');
+      // THE WORD: the word picked, what can be done with it
+      assert(await H.until(() => { H.frames(1); return !!(W.notes(t, M.song.tracks[t].cur)[second] || {}).word; }), 'the engine knows the word');
+      U.words.pick = second; H.frames(1); tapId('lo.n.word'); assert.strictEqual(U.lo.sheet.kind, 'word', 'THE WORD');
+      assert(LO.sheetDef(U.lo.sheet).items.some(it => it.cmd === 'words.pron') && LO.sheetDef(U.lo.sheet).items.some(it => it.cmd === 'note.lead'), 'SAY IT AS, EARLIER');
+      row('EARLIER'); assert(pat().notes[second].cl > 0, 'earlier, by a finger');
     });
     while (json() !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(), start, 'undo');
