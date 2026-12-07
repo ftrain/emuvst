@@ -3065,6 +3065,7 @@ const deepen = g => {
   return g;
 };
 { const ss = B.setStyles; if (ss) B.setStyles = m => { ss(m); DEPTH = null; }; }
+{ const sc = B.setCast; if (sc) B.setCast = d => { const r = sc(d); DEPTH = null; return r; }; }   // (the casting overlay's tags change the styles: derived again)
 
 // ---- SUBs (section 19) for the fills and turnarounds: a section whose bars share their first half and differ only in
 // the second (a fourth bar's answer, a last bar's fill, the bass's turnaround) is one bar with a SUB over its second
@@ -3308,6 +3309,7 @@ function membersWanted(ms) {
 B.membersWanted = membersWanted;
 // the crash on a section's downbeat: the kit's crash (or cymbal) pad where it has one, else its open hat
 function crashOnPad(bars, g) {
+  if (B.crashOf && B.crashOf(g)) { (bars || []).forEach((b, i) => { if (b) bars[i] = b.filter(x => !x.crash); }); (bars || []).forEach(b => (b || []).forEach(x => { delete x.ghost; })); return; }   // (the casting overlay's crash pad and its hits: s88-casting owns the kit, section 27)
   const kit = PRESETS.kits.find(k => k.name === B.soundFor(g, 0)), pad = kit ? kit.kit.findIndex(p => /CRASH|CYMBAL/.test(p.name || '')) : -1;
   (bars || []).forEach(b => (b || []).forEach(x => { if (x.crash) { if (pad >= 0) x.n = pad; delete x.crash; } delete x.ghost; }));
   (bars || []).forEach((b, i) => { if (b) bars[i] = b.filter((x, k) => !b.some((y, j) => j < k && y.s === x.s && y.n === x.n)); });
@@ -3534,6 +3536,7 @@ function idiomOf(g, st) {
     const cy = g.cycles || [];
     if (!cy.some(c => c.some((x, i) => x === 1 && c[(i + 1) % c.length] === 4))) { set.cycles = [[0, 5, 1, 4], [2, 5, 1, 4], [1, 4, 0, 0]]; set.cycleNames = ['I-VI-II-V', 'III-VI-II-V', 'II-V-I']; why.push('jazz: ii-V'); }
   }
+  if ((st === 'metal' || st === 'extreme-metal') && ['ION', 'LYD'].includes(g.mode) && !/GLAM/.test(g.name)) { Object.assign(set, { mode: 'AEO', subj: 'AEO' }); why.push('metal: minor'); }
   if (st === 'gospel') {
     if (!['JAZZ', 'SEVENS', 'NINE', 'DOM7'].includes(g.chord)) { set.chord = 'SEVENS'; why.push('gospel: sevenths'); }
     const cy = (set.cycles || g.cycles || []).map(c => c.slice());

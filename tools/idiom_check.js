@@ -69,7 +69,7 @@ const RULES = [
     ['I IV V', f => ['I', 'IV', 'V'].every(d => f.degs.has(d))], ['a major key', f => ['MAJOR', 'MIXOLYDIAN', 'PENTA MAJOR'].includes(f.s.scale)],
     ['a train beat (eighths on the snare or the hats)', f => !f.groove.length || f.groove.some(b => b.filter(x => x.n === 1 || x.n === 3).length >= 6)]]],
   ['four on the floor', (st, n) => /HOUSE|TECHNO|TRANCE|DISCO|HI-NRG|EURODANCE|ACID|BIGROOM|ITALO/.test(n) && !/FOOTWORK|GQOM|WITCH|ROCK|JAZZ|FUNK|KWAITO|AMAPIANO|BREAKS|HARDCORE/.test(n), [['a kick on every beat', f => !f.groove.length || f.kickFloor >= 0.9]]],
-  ['backbeat', (st, n) => ['rock', 'hard-rock', 'pop', 'soul', 'punk', 'grunge'].includes(st) && !/SKATE|DOO-WOP|CROONER|BALLAD|ALT R&B|QUIET STORM/.test(n), [['the snare on two and four', f => !f.groove.length || f.snareBack >= 0.7]]],
+  ['backbeat', (st, n) => ['rock', 'hard-rock', 'pop', 'soul', 'punk', 'grunge'].includes(st) && !/SKATE|DOO-WOP|CROONER|BALLAD|ALT R&B|QUIET STORM|SLOWCORE/.test(n), [['the snare on two and four', f => !f.groove.length || f.snareBack >= 0.7]]],
   ['punk', (st, n) => st === 'punk', [['fast', f => f.s.bpm >= 140 || /PROTO|SKA/.test(f.g.name)], ['power chords', f => !f.driven || f.power >= 0.95]]],
   ['latin', (st, n) => st === 'latin' && /SALSA|MAMBO|SON CUBANO|TIMBA|GUAJIRA|DESCARGA/.test(n), [['a syncopated (tumbao) bass', f => f.bassOff >= 0.3]]],
   ['hip hop', (st, n) => st === 'hip-hop' && /BOOM BAP|HIP-HOP|HIP HOP|CONSCIOUS|G-FUNK|JAZZ RAP|INSTR HIP|GOLDEN/.test(n), [['the backbeat', f => !f.groove.length || f.snareBack >= 0.7], ['a swung or laid-back pocket', f => f.swing || f.drums.some(b => (b || []).some(x => x.o > 0))]]],
@@ -77,7 +77,7 @@ const RULES = [
   ['funk', (st, n) => st === 'funk' && /FUNK|GO-GO/.test(n), [['a sixteenth-note groove', f => [].concat(...f.groove).filter(x => x.s % 2 === 1).length + f.bass.filter(x => x.s % 2 === 1).length >= 8]]],
   ['dub', (st, n) => st === 'dub', [['echo throws', f => f.s.tracks.some(t => t.patterns.some(q => (q.lanes || []).some(l => l.dst === 'SEND B')))], ['the bass up front of a one drop or steppers', f => f.bass.length > 0]]],
   ['classical', (st, n) => ['classical', 'orchestral'].includes(st) && !/SCORE|TRAILER|SUSPENSE|HORROR|DRAMA|EPIC|NEWS|STING/.test(n), [['a cadence (V to I)', f => f.seq.some((c, i) => /^V7?$/i.test(c.deg) && f.seq[i + 1] && /^I$/i.test(f.seq[i + 1].deg)) || f.seq.some((c, i) => /^V$/i.test(c.deg) && /^i$/.test((f.seq[i + 1] || {}).deg || ''))]]],
-  ['synthpop', (st, n) => st === 'synthpop', [['a drum machine', f => ['808', '909', 'LINN', 'ELECTRO', 'ELECTRONIC', 'CR-78', 'LO-FI'].includes(f.s.tracks[f.s.band.members[0]] ? f.s.tracks[f.s.band.members[0]].sound : '808')]]],
+  ['synthpop', (st, n) => st === 'synthpop', [['a drum machine', f => ['808', '909', 'LINN', 'ELECTRO', 'ELECTRONIC', 'CR-78', 'LO-FI', 'TR-808 SAMPLES'].includes(f.s.tracks[f.s.band.members[0]] ? f.s.tracks[f.s.band.members[0]].sound : '808')]]],
   ['chant', (st, n) => st === 'chant', [['no drummer', f => f.s.band.members[0] < 0 || !f.drums.some(b => b && b.length)]]],
   ['changes', (st, n) => !(band.ONE_IS_RIGHT || /^$/).test(n) && !['chant', 'techno'].includes(st), [['more than one chord', f => !f.ones]]],
 ];

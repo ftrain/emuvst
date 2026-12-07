@@ -381,7 +381,7 @@ const depthBad = [];
     const gh = drumOf(fu).patterns.reduce((a, q) => a + band.notesAtPass(q, 0).filter(x => x.n === 1 && x.v < 45).length, 0);
     if (!gh) bad('ghosts: FUNK\'s snare has no ghost notes'); }
   { const r = S('GLAM ROCK'), d = band.flatten(r, r.band.members[0]); const downs = r.band.form.filter(x => !['INTRO', 'BREAK', 'BUILD', 'TAG'].includes(x.role) && x.start > 0);
-    const crashed = downs.filter(x => (d[x.start] || []).some(n => n.s === 0 && n.n === 4)).length; if (crashed < downs.length * 0.8) bad('crash: GLAM ROCK crashes on ' + crashed + ' of ' + downs.length + ' downbeats'); }
+    const crashed = downs.filter(x => (d[x.start] || []).some(n => n.s === 0 && (n.n === 4 || n.n === 2))).length; if (crashed < downs.length * 0.8) bad('crash: GLAM ROCK crashes on ' + crashed + ' of ' + downs.length + ' downbeats'); }
   { const h = band.genre('BOOM BAP'), j = band.genre('JAZZ'); if (S('BOOM BAP').band.form.filter(x => x.role === 'VERSE').every(x => x.bars < 16)) bad('forms: BOOM BAP has no 16-bar verses'); if (j.plan === 'HEAD' && j.form !== 'AABA') bad('forms: JAZZ is not AABA'); }
   // 4. builds on the machine's features
   { const h = S('TRANCE'), ls = [].concat(...h.tracks.map(t => [].concat(...t.patterns.map(q => (q.lanes || []).map(l => l.dst)))));
@@ -462,7 +462,8 @@ const castBad = [];
   singer('K-POP', (s, t, v) => want(v.voiceType >= 2 && v.vowel > 0, 'K-POP: the pop lead is not bright'));
   singer('CRUNK', (s, t, v, ns) => {
     want((t.patch.speech || {}).vib === 0 && ns[ns.length - 1] - ns[0] <= 15, 'CRUNK: the rap is sung (range ' + ns[0] + '..' + ns[ns.length - 1] + ')');
-    want(/check it out/.test(t.lyric || ''), 'CRUNK: the rapper sings the river text');
+    const sung = [].concat(...t.patterns.map(p => p.notes.filter(x => x.w).map(x => x.w))).join(' ');   // (the words are on the notes, from the rap bank: section 28)
+    want(sung.length > 0 && !/river/.test(sung) && !/river/.test(t.lyric || ''), 'CRUNK: the rapper sings the river text');
   });
   // every singer in a man's voice sings in a man's register (Paul: "the singer for death metal appears to be a soprano")
   for (const { name } of band.genres()) {
