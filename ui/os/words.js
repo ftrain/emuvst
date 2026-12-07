@@ -240,9 +240,13 @@ W.rollWords = (c, g) => {
     const mel = L.top && (!L.txt || L.txt === '-');
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
-      const xr = Math.min(xe, g.x1); // (the note may run on past the grid's edge: the line and the region stop there)
+      const xr = Math.min(xe, g.x1); // (the note may run on past the grid's edge: the line stops there)
       if (xr > from) G.fill(from, ly2 + LH - 3, xr - from, 1, 'white');
-      K.region(lx, ly, Math.max(8, Math.min(xr, g.x1) - lx), LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) });
+      // its target: inside the grid, short of the next word's consonant edge, and kept clear of the words drawn (no two
+      // targets overlap)
+      const rx = Math.max(x, g.x0), re = Math.min(xe, g.x1, nxt ? xOf(q.notes[nxt.i]) - 6 : xe); let rw = re - rx;
+      for (const d of drawn) if (rx < d.x + d.w && rx + rw > d.x && ly < d.y + LH && ly + LH > d.y) rw = Math.min(rw, d.x - rx);
+      if (rw >= 4) { K.region(rx, ly, rw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: rx, y: ly, w: rw }); }
       return;
     }
     const s = G.fit(L.txt, L.top ? room : Math.max(12, Math.min(room, 60)), 'small'), tw = Math.ceil(G.tw(s, 'small')) + 4, picked = U.words.pick === L.e;

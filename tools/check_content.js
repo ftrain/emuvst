@@ -9,7 +9,7 @@ const J = f => JSON.parse(fs.readFileSync(path.join(UI, f)));
 const errors = [], err = (where, what) => errors.push(where + ': ' + what);
 const SAMPLES = new Set(J('samples.json').map(s => s.group));
 const TABLES = new Set(J('tables.json').map(t => t.name));
-const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
+const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
 const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE'];
 const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT', 'FUZZ', 'DOUBLER'];
 const MANGLES = ['EUCLID', 'GROOVE', 'ARP', 'PROGRESSION', 'ACID', 'THEME', 'FOLLOW', 'SCALE', 'CHORD', 'HARMONY', 'STRUM', 'OCTAVE', 'SLIDE', 'VELOCITY', 'HUMANIZE', 'THIN', 'ROLL', 'ECHO', 'DEVELOP'];
@@ -46,6 +46,13 @@ function checkPatch(w, p) {
     if (o.type === 'PLUCK') rng(ow, 'wave', o.wave, 0, 3);
     if (o.type === 'DRUM') rng(ow, 'wave', o.wave, 0, 11);
     if (o.type === 'VOICE') { rng(ow, 'choir', o.choir, 1, 4); rng(ow, 'harmony', o.harmony, 0, 4); rng(ow, 'voiceType', o.voiceType, 0, 5); }
+    // a MANGLE (section 1): a chain of at most two mangles, acting on a sounding operator to its left (never in A)
+    if (o.type === 'MANGLE') {
+      if (!Array.isArray(o.mangles) || o.mangles.length > 2) err(ow, 'MANGLE: want a chain of 0 to 2 mangles');
+      (o.mangles || []).forEach(m => checkMangle(ow, m));
+      const left = i > 0 ? p.ops[i - 1].type : null;
+      if (!left || left === 'OFF' || left === 'MANGLE') err(ow, 'MANGLE with nothing that sounds to its left');
+    }
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
   (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });

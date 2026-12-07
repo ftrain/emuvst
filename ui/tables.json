@@ -34,13 +34,13 @@
 {"name":"FOLD","cat":"DIGITAL","frames":8,"offset":253},
 {"name":"NOISE BANDS","cat":"NOISE","frames":8,"offset":261},
 {"name":"GRIT","cat":"NOISE","frames":8,"offset":269},
-{"name":"VOWEL CUBE","cat":"CUBE","frames":16,"offset":277,"dims":[4,2,2]},
-{"name":"ANALOG CUBE","cat":"CUBE","frames":27,"offset":293,"dims":[3,3,3]},
-{"name":"DIGITAL CUBE","cat":"CUBE","frames":64,"offset":320,"dims":[4,4,4]},
-{"name":"FM CUBE","cat":"CUBE","frames":64,"offset":384,"dims":[4,4,4]},
-{"name":"ORGAN CUBE","cat":"CUBE","frames":27,"offset":448,"dims":[3,3,3]},
-{"name":"FORMANT CUBE","cat":"CUBE","frames":27,"offset":475,"dims":[3,3,3]},
-{"name":"SYNC CUBE","cat":"CUBE","frames":32,"offset":502,"dims":[4,4,2]},
+{"name":"VOWEL CUBE","cat":"CUBE","frames":16,"offset":277,"dims":[4,2,2],"axes":["VOWEL","DARKER","HEAD VOICE"]},
+{"name":"ANALOG CUBE","cat":"CUBE","frames":27,"offset":293,"dims":[3,3,3],"axes":["SHAPE","DARKER","WIDTH"]},
+{"name":"DIGITAL CUBE","cat":"CUBE","frames":64,"offset":320,"dims":[4,4,4],"axes":["HARMONICS","GRIT","SPREAD"]},
+{"name":"FM CUBE","cat":"CUBE","frames":64,"offset":384,"dims":[4,4,4],"axes":["RATIO","BRIGHTER","GRIT"]},
+{"name":"ORGAN CUBE","cat":"CUBE","frames":27,"offset":448,"dims":[3,3,3],"axes":["LOW BARS","MID BARS","HIGH BARS"]},
+{"name":"FORMANT CUBE","cat":"CUBE","frames":27,"offset":475,"dims":[3,3,3],"axes":["OPEN","FRONT","RING"]},
+{"name":"SYNC CUBE","cat":"CUBE","frames":32,"offset":502,"dims":[4,4,2],"axes":["RATIO","SHAPE","SOFT"]},
 {"name":"CHOIR","cat":"VOCAL","frames":8,"offset":534},
 {"name":"ORGAN","cat":"SAMPLED","frames":8,"offset":542},
 {"name":"PIANO","cat":"SAMPLED","frames":8,"offset":550},
@@ -56,5 +56,5 @@
 {"name":"ACCORDION","cat":"SAMPLED","frames":6,"offset":630},
 {"name":"SYNTH","cat":"SAMPLED","frames":8,"offset":636},
 {"name":"PLUCKED","cat":"SAMPLED","frames":8,"offset":644},
-{"name":"SAMPLED CUBE","cat":"CUBE","frames":16,"offset":652,"dims":[4,2,2]}
+{"name":"SAMPLED CUBE","cat":"CUBE","frames":16,"offset":652,"dims":[4,2,2],"axes":["INSTRUMENT","SUSTAIN","HIGHER"]}
 ]

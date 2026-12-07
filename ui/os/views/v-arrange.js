@@ -107,15 +107,14 @@ function draw(r) {
     K.button('song.del', r.x + 348, hy, 26, 18, { cmd: 'section.remove', args: A, label: '' });
     // the chosen section's length, to type (or drag its grip in the SCENES row)
     if (s.sections[at]) K.field('song.bars', r.x + 378, hy, 70, 18, { cmd: 'section.bars', get: () => (s.sections[at] || {}).bars || 1, set: v => C.exec('section.bars', { k: at, bars: v }), min: 1, max: 256, step: 1, def: 4, fmt: v => v + (v === 1 ? ' BAR' : ' BARS'), tip: 'Length of the chosen section, in bars' });
-    K.label('song.len', r.x + 714, hy + 9, r.w - 220 - 714 - 6, E.songBars(s) + ' BARS', 'g11', 'small');
+    K.label('song.len', r.x + 714, hy + 9, r.w - 126 - 714 - 6, E.songBars(s) + ' BARS', 'g11', 'small');
   } else V.PERF_SETS.forEach((st, v) => K.button('pf.set.' + v, r.x + 150 + v * 56, hy, 54, 18, { cmd: 'perform.set', args: { v }, col: 'amber', ink: 'ink', font: 'small' }));
   const zx = perf ? 382 : 456;
   K.button('song.zoomout', r.x + zx, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: -1 } });
   K.button('song.zoomin', r.x + zx + 24, hy, 22, 18, { cmd: 'arrange.zoom', args: { d: 1 } });
   K.button('song.follow', r.x + zx + 52, hy, 26, 18, { cmd: 'arrange.follow', label: '' });
   V.trackTools(r.x + zx + 90, hy, 18); // (the tracks are the rows: no list beside the page)
-  VIEWS.forEach((vw, v) => K.button('song.view.' + v, r.x + r.w - 220 + v * 60, hy, 58, 18, { cmd: 'arrange.view', args: { v }, col: 'select', font: 'small', icon: null }));
-  K.button('song.gochords', r.x + r.w - 96, hy, 90, 18, { cmd: 'go.chords', label: 'CHORDS', icon: 'chord' });
+  VIEWS.forEach((vw, v) => K.button('song.view.' + v, r.x + r.w - 126 + v * 60, hy, 58, 18, { cmd: 'arrange.view', args: { v }, col: 'select', font: 'small', icon: null }));
   V.perfPanel(c0.x + c0.w - SIDE + 2, c.y, SIDE - 8, c.h - 6);
   // ---- the timeline: its viewport is gx..gx+gw; everything along it is clipped to that
   const labW = perf ? 6 + V.PERF_HEAD + V.PERF_W : 168, gx = c.x + labW, gw = c.w - labW - 6, bw = BW[U.arrange.zoom], visBars = gw / bw;
@@ -240,11 +239,13 @@ function draw(r) {
   else s.tracks.forEach((t, ti) => {
     const ty = rowYs[ti], rowH = rowHs[ti], col = G.TRACK[ti % 8], sel = ti === U.track;
     G.fill(c.x + 6, ty, labW - 8, rowH - 1, sel ? 'g13' : 'g11'); G.fill(c.x + 6, ty, 5, rowH - 1, col);
-    const fw = 36, bh = Math.min(18, rowH - 3), by = ty + Math.round((rowH - 1 - bh) / 2), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo); // the row is the track: name, mute, solo, FOLLOW
-    G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, ty + (rowH - 13) / 2, silent ? 'g7' : 'ink');
+    // the row is the track: name, mute, solo, FOLLOW, each its one size at the row's foot (a taller row is grey above
+    // them, as PERFORM's: V.rowFoot)
+    const fw = 36, bh = Math.min(18, rowH - 3), by = V.rowFoot(ty, rowH, bh), silent = t.mute || (s.tracks.some(q => q.solo) && !t.solo);
+    G.icon(D.MODE_ICON[t.mode] || 'mPOLY', c.x + 13, by + (bh - 12) / 2, silent ? 'g7' : 'ink');
     const cg = V.tableOpOf(ti) >= 0 && rowH >= 17 ? 20 : 0; // a TABLE operator: its little cube, the live point in it
-    if (cg) V.cubeGlyph(ti, c.x + labW - 2 - fw - 40 - cg, ty + Math.round((rowH - 1 - 16) / 2), 'song.cube' + ti);
-    K.elide('song.tn' + ti, c.x + 29, ty + rowH / 2, labW - 37 - fw - 40 - cg, t.name, silent ? 'g6' : 'ink');
+    if (cg) V.cubeGlyph(ti, c.x + labW - 2 - fw - 40 - cg, by + Math.round((bh - 16) / 2), 'song.cube' + ti);
+    K.elide('song.tn' + ti, c.x + 29, by + bh / 2, labW - 37 - fw - 40 - cg, t.name, silent ? 'g6' : 'ink');
     K.region(c.x + 6, ty, labW - 8 - fw - 40 - cg, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ', ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
     K.button('song.m' + ti, c.x + labW - 2 - fw - 40, by, 18, bh, { cmd: 'track.mute', args: { t: ti }, label: '', col: 'g4', ink: 'white', acc: 'rec', iconSize: 12 });
     K.button('song.s' + ti, c.x + labW - 2 - fw - 20, by, 18, bh, { cmd: 'track.solo', args: { t: ti }, label: '', col: 'amber', ink: 'ink', iconSize: 12 });

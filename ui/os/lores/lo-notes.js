@@ -166,6 +166,9 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // the box being dragged out (SELECT, SUB)
   const dg = K.drag; if (dg && dg.h.id === 'lo.n.grid' && dg.box && dg.moved) { const bx0 = Math.min(dg.x0, dg.lx), by0 = Math.min(dg.y0, dg.ly); G.frame(bx0, by0, Math.abs(dg.lx - dg.x0), Math.abs(dg.ly - dg.y0), 'amber'); }
   G.unclip();
+  // where the steps shown are in the pattern: a thin bar along the bottom (a picture; the arrows and a drag move it)
+  if (pat.len > vs) { const tx = gx + Math.round(s0 / pat.len * gw), tw = Math.max(6, Math.round(Math.min(vs, pat.len - s0) / pat.len * gw));
+    G.fill(gx, gy + gh - 3, gw, 3, 'g3'); G.fill(Math.min(tx, gx + gw - tw), gy + gh - 3, tw, 3, 'amber'); }
   // the keys: a drag up or down moves through the rows (a flick glides); a tap plays the row's note
   const rowAt = my => clamp(Math.floor(sy + (gy + gh - my) / rh), 0, rows.length - 1);
   K.region(kx, gy, kw, gh, { id: 'lo.n.keys', cursor: 'ns', cmd: 'lo.scroll', cmds: ['lo.scroll', 'keys.play'], args: { axis: 'y' }, tip: 'Tap a key to hear it',
@@ -178,7 +181,8 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
   // SELECT: a tap chooses a note (again: not); a drag of a chosen one moves them all; a drag from empty boxes them
   const cell = (mx, my) => ({ s: clamp(s0 + Math.floor((mx - gx) / cw), 0, pat.len - 1), i: rowAt(my) });
   const noteAt = (s, n) => pat.notes.findIndex(q => q.n === n && s >= q.s && s < q.s + q.l);
-  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', cmds: wordT ? ['words.edit'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
+  K.region(gx, gy, gw, gh, { id: 'lo.n.grid', cursor: 'pencil', spots: () => pat.notes.map(nt => [gx + (nt.s - s0 + 0.5) * cw, rowY(rows.indexOf(nt.n)) + rh / 2]), // (where the notes are: for a finger that is told, as the touch walk)
+    cmds: wordT ? ['words.edit'] : subT ? ['sub.add', 'sub.pick'] : sel ? ['sel.toggle', 'sel.set', 'sel.move'] : ['note.add', 'note.remove', 'note.edit'],
     tip: wordT ? 'Tap a note to type its syllable' : subT ? 'Box notes to make a SUB' : sel ? 'Select notes' : 'Draw or remove notes',
     down: (mx, my) => { const c = cell(mx, my); K.drag.cell = c; K.drag.on = noteAt(c.s, rows[c.i]); K.drag.box = (sel && K.drag.on < 0) || subT; },
     wheel: d => C.exec('lo.scroll', { axis: 'y', to: clamp(Math.round(U.lo.sy) + d, 0, maxR) }), hwheel: px => C.exec('lo.scroll', { axis: 'x', d: px > 0 ? 1 : -1 }),
@@ -359,26 +363,34 @@ function mangles(r) {
   if (U.roll.mangle >= mg.length) U.roll.mangle = -1;
   LO.viewBtn('lo.n.view', x, y1, 72, 'notes');
   LO.btn('lo.n.madd', x + 74, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleAdd' }, label: 'ADD', icon: 'plus', face: 'plus', inkOff: 'white', tip: 'Add a generator or a rewriter to the pattern' });
-  LO.btn('lo.n.mchain', x + 74 + (w - 74) / 2 + 1, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleChains' }, label: 'CHAINS', icon: 'star', tip: 'Load a whole chain of mangles' });
-  const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
+  LO.btn('lo.n.mchain', x + 74 + (w - 74) / 2 + 1, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleChains' }, label: 'SETS', icon: 'star', tip: 'Load a set of mangles, or save this one' });
+  LO.form('lo.n.mg', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, LO.mangleRows(mg, {}, 'lo.n.mp.'));
+}
+// a mangle chain's rows: the pattern's (at {}), or a MANGLE operator's (at { op: k }, SOUND's OPERATOR view): the same
+// rows, the same mangle commands (v-notes.js), each with the chain's place in its args
+LO.mangleRows = (mg, at, idp) => {
+  const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args: Object.assign({}, at, args), label, icon: icon || null }, o || {}) });
+  const op = at && at.op != null, sel = op ? ((U.opMangle || {})[at.op] === undefined ? 0 : U.opMangle[at.op]) : U.roll.mangle;
   const rows = mg.length ? [] : [{ text: 'NO MANGLES', col: 'g5' }];
   mg.forEach((m, i) => {
-    rows.push({ row: [B('mangle.select', { i }, (i + 1) + ' ' + m.type, G.mangleIcon ? G.mangleIcon(m.type) : null, { on: U.roll.mangle === i, col: 'select', w: '3fr' }), B('mangle.bypass', { i }, '', 'power', { col: 'amber', ink: 'ink' }), B('mangle.left', { i }, '', 'left'), B('mangle.right', { i }, '', 'right'), B('mangle.remove', { i }, '', 'trash')] });
-    if (U.roll.mangle !== i) return;
+    rows.push({ row: [B('mangle.select', { i }, (i + 1) + ' ' + m.type, G.mangleIcon ? G.mangleIcon(m.type) : null, { on: sel === i, col: 'select', w: '3fr' }), B('mangle.bypass', { i }, '', 'power', { col: 'amber', ink: 'ink' }), B('mangle.left', { i }, '', 'left'), B('mangle.right', { i }, '', 'right'), B('mangle.remove', { i }, '', 'trash')] });
+    if (sel !== i) return;
     const d = D.mangleDef(m.type), pp = m.p || {};
     (d ? d.p : []).forEach(([k, label, kind, a, b, def]) => {
-      const args = { i, k }, get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args)), tip = label + (kind === 'n' ? ', ' + a + ' to ' + b : '');
-      if (kind === 'n') rows.push({ draw: (xx, y, ww, h) => LO.bar('lo.n.mp.' + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, min: a, max: b, step: 1, def, tip }, label, 'select') });
+      const args = Object.assign({}, at, { i, k }), get = () => pp[k] === undefined ? def : pp[k], set = v => C.exec('mangle.param', Object.assign({ value: v }, args)), tip = label + (kind === 'n' ? ', ' + a + ' to ' + b : '');
+      if (kind === 'n') rows.push({ draw: (xx, y, ww, h) => LO.bar(idp + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, min: a, max: b, step: 1, def, tip }, label, 'select') });
       else if (kind === 'o') rows.push({ pick: 'mangle.param', args, label });
-      else rows.push({ row: [{ label, w: 70 }, { draw: (xx, y, ww, h) => K.textField('lo.n.mp.' + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, tip: label, upper: false, max: 48, font: 'small', elide: true, title: label }) }] });
+      else rows.push({ row: [{ label, w: 70 }, { draw: (xx, y, ww, h) => K.textField(idp + k, xx, y, ww, h, { cmd: 'mangle.param', get, set, tip: label, upper: false, max: 48, font: 'small', elide: true, title: label }) }] });
     });
   });
-  LO.form('lo.n.mg', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
-}
-LO.opts['mangle.param'] = a => { const m = (V.pattern().mangles || [])[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return q && q[2] === 'o' ? D.optsOf(q[3]).slice() : []; };
-LO.gets['mangle.param'] = a => { const m = (V.pattern().mangles || [])[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return m && q ? ((m.p || {})[a.k] === undefined ? q[5] : m.p[a.k]) : 0; };
-LO.SHEETS.mangleAdd = () => ({ title: 'ADD A MANGLE', items: D.manglesFor(V.tr().mode).map(d => ({ label: d.type, hint: d.kind === 'gen' ? 'MAKES' : 'CHANGES', icon: G.mangleIcon ? G.mangleIcon(d.type) : null, cmd: 'mangle.add', args: { type: d.type } })) });
-LO.SHEETS.mangleChains = () => { const pk = V.presetPicker({ for: 'mangles' }); return { title: 'MANGLE CHAINS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'mangles', name: it.name } })) }; };
+  return rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw);
+};
+const mlistOf = a => a && a.op != null ? (((V.patch().ops || [])[a.op] || {}).mangles || []) : (V.pattern().mangles || []);
+LO.opts['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return q && q[2] === 'o' ? D.optsOf(q[3]).slice() : []; };
+LO.gets['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return m && q ? ((m.p || {})[a.k] === undefined ? q[5] : m.p[a.k]) : 0; };
+// (sh.op: a MANGLE operator's chain, whose layer is polyphonic: a POLY track's mangles)
+LO.SHEETS.mangleAdd = sh => ({ title: 'ADD A MANGLE', items: D.manglesFor(sh && sh.op != null ? 0 : V.tr().mode).map(d => ({ label: d.type, hint: d.kind === 'gen' ? 'MAKES' : 'CHANGES', icon: G.mangleIcon ? G.mangleIcon(d.type) : null, cmd: 'mangle.add', args: Object.assign({ type: d.type }, sh && sh.op != null ? { op: sh.op } : {}) })) });
+LO.SHEETS.mangleChains = sh => { const at = sh && sh.op != null ? { op: sh.op } : {}, pk = V.presetPicker(Object.assign({ for: 'mangles' }, at)); return { title: 'MANGLE SETS', items: pk.items.map(it => ({ label: it.name, hint: it.src === 'USER' ? 'YOURS' : it.kind === 'ALL' ? 'ANY' : it.kind, cmd: 'preset.load', args: Object.assign({ for: 'mangles', name: it.name }, at) })).concat(V.mangleChain(null, at).length ? [{ label: 'SAVE THIS SET', icon: 'save', cmd: 'mangle.saveSet', args: at }] : []) }; };
 
 // ======================================================================= PATTERN and TRACK: their settings
 LO.opts['roll.fold'] = () => ['NONE', 'SCALE', 'CHORD', 'ACTIVE'];

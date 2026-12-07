@@ -483,6 +483,22 @@ int main() {
         S = songFromJson(j);
         b = renderPattern(S, 5, 0, 0, -1, len);
         check(len == 32 && b.size() == 10 && b[0]["n"].integer() == 60 && b[5]["n"].integer() == 62, "DEVELOP UP on the second bar of two, and a bake covers the cycle");
+        // the band's other words (docs/STELLATE88.md 28), every bar
+        ms.at(1).find("p")->set("every", 1);
+        ms.at(1).find("p")->set("on", 1);
+        auto as = [&](int w) { ms.at(1).find("p")->set("word", w); S = songFromJson(j); return renderPattern(S, 5, 0, 0, -1, len); };
+        b = as(DW_LANDS);
+        check(b.size() == 1 && b[0]["n"].integer() == 60 && b[0]["l"].integer() == 16, "DEVELOP LANDS: the first note held to the bar's end");
+        b = as(DW_CHUGS);
+        bool chugs = b.size() == 8;
+        for (const auto& n : b.items()) chugs = chugs && n["n"].integer() == 60 && n["s"].integer() % 2 == 0;
+        check(chugs, "DEVELOP CHUGS: eighths on the lowest note");
+        b = as(DW_SHORTER);
+        check(b.size() == 4 && b[3]["s"].integer() == 11 && b[3]["l"].integer() == 5, "DEVELOP SHORTER: the last onset gone, the one before ringing on");
+        b = as(DW_ANSWER);
+        check(b.size() == 4 && b[2]["s"].integer() == 8 && b[2]["n"].integer() == 74, "DEVELOP ANSWER: the second half the first upside down about its last note");
+        b = as(DW_OUT);
+        check(b.size() == 0, "DEVELOP OUT: the bar rests");
     }
 
     // bake == playback: a pattern through random mangles, baked, and played
