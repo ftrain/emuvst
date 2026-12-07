@@ -46,6 +46,15 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    pelog), and MTS-ESP so the DAW's tuning reaches it (its client library's licence checked against GPLv3).
    Everything that thinks in notes learns it: the voices, the chord track, the HARMONIZER and RESONATOR, the keys on
    screen.
+5. **Deep multi-samples.** The engine already plays them (key zones, velocity layers, round robin, the sustain
+   pedal), and the library has 78 zoned instruments, but they are shallow: one velocity layer each, 3 to 6 zones,
+   about a second a zone (GRAND PIANO: 5 zones, 5 s in all). So:
+   - **A PIANO card** (a ROM card, as 1988's were): a grand sampled every minor third, at least three velocity
+     layers, long looped tails, release samples, about 5 MB. Source: Salamander Grand Piano (a Yamaha C5) or another
+     free piano, its licence checked against GPLv3 and credited in ui/CREDITS.txt.
+   - **Velocity layers in the library** where the sources have them (VCSL records dynamics; FluidR3 has splits).
+   - **Bring your own**: import an SFZ, a SoundFont (tools/sf2.py already reads them) or a folder of WAVs named by
+     note, mapped to zones and layers automatically, within the EXPANDED card's memory.
 - Done: each with its tests, the spec updated, pushed.
 
 ## 3. LO-RES fills any iPhone, and turns on its side
