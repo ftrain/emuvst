@@ -26,7 +26,7 @@ const progArgs = (c, r) => ({ p: rnd(r, c.s.progs.length) });
 const newProgId = s => { const used = new Set(s.progs.map(x => x.id)); let n = s.progs.length + 1; while (used.has('p' + n)) n++; return 'p' + n; };
 // the chord, heard: on the selected track (or the first that is not drums), half a second
 // the library: the song's own genres first (each its changes as the composer plays them and its style's idioms, in
-// the song's key and scale: S88.band.chordLibrary; a journey's section on ARRANGE first), then the general one. A row
+// the song's key and scale: S88.band.chordLibrary), then the general one. A row
 // is a caption ({head}) or a sequence ({name, text, bars, chords?})
 let libMemo = { s: null, at: -1, rows: [] };
 V.chordLib = s => {

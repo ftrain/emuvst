@@ -210,10 +210,14 @@ function opCard(tr, pt, k, x, y, w, h, A) {
   G.icon('T_' + t, x + 6, y + 6, 'ink', null, 32);
   K.region(x + 3, y + 3, 38, 38, { id: 'op' + k + '.kind', cursor: 'finger', cmd: 'pop.open', tip: 'Choose the kind of operator ' + OPN[k], click: () => { U.op = k; C.exec('pop.open', { id: 'kind' + k }); } });
   K.label('op.t' + k, x + 48, y + 14, w - 96, OPN[k] + ' · ' + t, 'ink', 'head');
-  if (!heard && t !== 'OFF') K.label('op.h' + k, x + 48, y + 30, w - 96, 'MODULATOR', 'ink', 'small');
+  if (!heard && t !== 'OFF') K.label('op.h' + k, x + 48, y + 30, w - 114, 'MODULATOR', 'ink', 'small');
   K.region(x + 44, y + 1, w - 92, 42, { id: 'op.sel' + k, cmd: 'op.select', tip: 'Select operator ' + OPN[k] + (heard ? '' : ', a modulator'), click: () => C.exec('op.select', { k }) });
   K.button('op.init' + k, x + w - 44, y + 5, 19, 16, { cmd: 'op.init', args: { k }, label: '', flat: true });
   K.button('op.copy' + k, x + w - 22, y + 5, 19, 16, { cmd: 'op.copy', args: { k }, label: '', flat: true });
+  // DRIVEN (section 38): the driver's tables that reach this operator; a click opens them
+  const by8 = V.drv ? V.drv.drivenBy(pt, k) : [];
+  if (by8.length) K.button('op.drv' + k, x + w - 46, y + 25, 42, 14, { cmd: 'sound.toDriver', label: 'DRIVEN', icon: null, font: 'small', on: true, col: 'amber', ink: 'ink',
+    tip: 'Driven by ' + by8.join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Click to edit them on DRIVER' });
   const bx = x + 6, bw = w - 12, by = y + 50, foot = y + h - 24;
   if (t === 'OFF') {
     K.button('op' + k + '.choose', bx, by + 14, bw, 22, { cmd: 'pop.open', args: { id: 'kind' + k }, icon: 'plus', label: 'CHOOSE A KIND', tip: 'Choose the kind of operator ' + OPN[k] });
@@ -222,13 +226,25 @@ function opCard(tr, pt, k, x, y, w, h, A) {
   // everything at once (no MORE): the main control and the level, the rest, then the envelope, short
   front(tr, op, k, bx, by, bw, y + h - 6 - by, heard, tc);
 }
+// an operator the driver's WAVE or PULSE table drives, while a note sounds (status drvRow: [.., ticks, wave, width]):
+// the wave and the width (0..1) it plays this tick; else null
+function drivenNow(k) {
+  const pt = V.patch(), d = pt.drv, op = pt.ops[k] || {}; if (!d || !V.drv) return null;
+  const live = V.drv.liveOf({ drum: V.tr().mode === 3 }); if (!live || live.length < 8) return null;
+  const on = t => { const T = d[t]; return T && Array.isArray(T.rows) && T.rows.length && (((T.ops == null ? 1 : T.ops) >> k) & 1); };
+  if (!on('wave') && !on('pulse')) return null;
+  return { wave: on('wave') && live[6] >= 0 ? live[6] : op.wave | 0, pw: on('pulse') && live[7] >= 0 ? live[7] / 4095 : (op.pw != null ? op.pw : 50) / 100 };
+}
 // the one control that matters most, per kind
 function mainControl(tr, op, k, x, y, w) {
   const t = op.type, id = 'op' + k + '.';
   const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
     case 'OSC': { const b = opBind(k, 'wave', { label: undefined, opts: D.WAVES, tip: 'The wave' }), set = b.set; // (the picker's place, the song's number)
-      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) })); thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
+      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) }));
+      const dv = drivenNow(k); // (driven and sounding: the wave and width its tables set this tick, in amber)
+      if (dv) { G.well(x + w - 38, y, 38, 18); G.waveArt(V.drv.waveFn('OSC', dv.wave, dv.pw), x + w - 36, y + 2, 34, 14, 'amber'); K.region(x + w - 38, y, 38, 18, { id: id + 'drvwave', tip: 'The wave the driver sets now, tick by tick' }); }
+      else thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
     case 'FM': K.pick(id + 'ratio', x, y, w, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 })); break;
     case 'TABLE': {
       const sets = D.tableSets(M.song), names = sets.map(s => s.name), ti = Math.max(0, names.indexOf(op.table || 'SAW')), set = sets[ti];
@@ -237,7 +253,10 @@ function mainControl(tr, op, k, x, y, w) {
       thumb(fr ? p => fr[Math.floor(p * 255.99)] : null);
       K.region(x + w - 38, y, 38, 18, { id: id + 'totable', cursor: 'finger', cmd: 'op.toTable', tip: 'Open the wavetable on the TABLE page', click: () => C.exec('op.toTable', { k }) });
       break; }
-    case 'PD': K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.PD_SHAPES, get: () => Math.min(op.wave || 0, D.PD_SHAPES.length - 1), tip: 'Phase-distortion shape' })); thumb(p => Math.sin(2 * Math.PI * (p < 0.2 ? p / 0.2 * 0.5 : 0.5 + (p - 0.2) / 0.8 * 0.5))); break;
+    case 'PD': { K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.PD_SHAPES, get: () => Math.min(op.wave || 0, D.PD_SHAPES.length - 1), tip: 'Phase-distortion shape' }));
+      const dv = drivenNow(k);
+      if (dv) { G.well(x + w - 38, y, 38, 18); G.waveArt(V.drv.waveFn('PD', dv.wave), x + w - 36, y + 2, 34, 14, 'amber'); K.region(x + w - 38, y, 38, 18, { id: id + 'drvwave', tip: 'The shape the driver sets now, tick by tick' }); }
+      else thumb(p => Math.sin(2 * Math.PI * (p < 0.2 ? p / 0.2 * 0.5 : 0.5 + (p - 0.2) / 0.8 * 0.5))); break; }
     case 'PLUCK': K.pick(id + 'wave', x, y, w, 18, opBind(k, 'wave', { label: 'PLUCK', opts: D.PLUCK_EXC, get: () => Math.min(op.wave || 0, 3), tip: 'What plucks the string' })); break;
     case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) }); break;
     case 'VOICE': {

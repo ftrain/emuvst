@@ -12,6 +12,7 @@ G.setup(cv);
 const ROW1 = 31, ROW2 = 58; // the two bars' bottoms (the page starts at 62, as it always has)
 const chart = () => V.chart();
 const playingNow = () => chart().state !== 'STOPPED';
+const sceneName = i => (M.song.scenes[i] || {}).name || 'the scene';
 
 // ======================================================================= the frame's commands
 const QW = 'awsedftgyhujkolp';
@@ -57,9 +58,15 @@ C.defs('global', [
   // the transport (ui/os/transport.js is the statechart)
   { id: 'transport.toggle', label: 'PLAY OR STOP', noIcon: 'the space bar', keys: ['space'], tip: 'Play or stop', gen: () => ({}), run: () => { V.transport('TOGGLE'); } },
   { id: 'transport.play', label: 'PLAY', icon: 'play', on: () => chart().state === 'PLAYING', gen: () => ({}),
-    tip: () => chart().state === 'PLAYING' ? 'Stop the song' : 'Play the song from here', run: () => { V.transport(chart().state === 'PLAYING' ? 'STOP' : 'PLAY'); } },
-  { id: 'transport.loop', label: 'LOOP SCENE', icon: 'loop', on: () => chart().state === 'LOOPING SCENE' || chart().state === 'RECORDING', gen: () => ({}),
-    tip: () => 'Loop the scene ' + ((M.song.scenes[M.song.curScene] || {}).name || ''), run: () => { V.transport(chart().state === 'LOOPING SCENE' ? 'STOP' : 'LOOP'); } },
+    tip: () => chart().state === 'PLAYING' ? 'Stop the song' : X.looping(chart()) ? 'Back to the song at the next bar, from this scene' : 'Play the song from here',
+    run: () => { V.transport(chart().state === 'PLAYING' ? 'STOP' : 'PLAY'); } },
+  // SCENE: loops the scene you are on, and never stops (STOP does). While it loops, the button names the scene, and a
+  // scene launched anywhere (ARRANGE's SCENES, a section, PERFORM, LO-RES's SCENES) loops from the next bar
+  { id: 'transport.loop', label: 'LOOP SCENE', icon: 'loop', on: () => X.looping(chart()), gen: () => ({}),
+    tip: () => { const st = chart().state, n = sceneName(V.playingScene());
+      return st === 'STOPPED' ? 'Loop ' + n + ' from its start' : st === 'PLAYING' ? 'Loop ' + n + ', the scene playing, from the next bar'
+        : st === 'RECORDING' ? 'Recording into ' + n + ' as it loops' : 'Looping ' + n + '. Launch another scene to loop it from the next bar'; },
+    run: () => { V.transport('LOOP'); } },
   { id: 'transport.stop', label: 'STOP', icon: 'stop', tip: 'Stop, and release every note', gen: () => ({}), run: () => { V.transport('STOP'); } },
   { id: 'transport.rec', label: 'RECORD', icon: 'rec', on: () => chart().armed || chart().state === 'RECORDING', gen: () => ({}),
     tip: () => chart().state === 'RECORDING' ? 'Stop recording' : 'Record into the looping scene', run: () => { V.transport('REC'); } },
@@ -80,7 +87,7 @@ C.defs('global', [
   { id: 'file.saveAs', label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
   { id: 'file.rename', label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
-  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
+  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song: the EMPTY SONG disk, first in the disk box', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.open', label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
   { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG or a song file', gen: () => ({}), run: () => V.importSong() },
@@ -163,7 +170,9 @@ function frontPanel() {
   K.region(3, 3, 128, 25, { id: 'logo.about', cursor: 'finger', tip: C.tipOf('app.about'), cmd: 'app.about', click: () => C.exec('app.about') });
   const T = M.transport || {}, y = 4, h = 22, f = K.flow(140, y, 4);
   K.button('t.play', f.take(58), y, 58, h, { cmd: 'transport.play', short: 'PLAY', label: 'PLAY', col: 'play', ink: 'ink' });
-  K.button('t.loop', f.take(66), y, 66, h, { cmd: 'transport.loop', label: 'SCENE', col: 'select' });
+  // SCENE, or (looping) the scene that loops; a scene launched, waiting for the bar, blinks
+  const lp = X.looping(chart()), wait = lp && M.scenePending >= 0 && (K.now() / 250 | 0) % 2;
+  K.button('t.loop', f.take(66), y, 66, h, { cmd: 'transport.loop', label: lp ? G.fit(sceneName(V.playingScene()), 66 - 12 - 14, 'small') : 'SCENE', font: lp ? 'small' : undefined, col: wait ? 'g8' : 'select' });
   K.button('t.stop', f.take(30), y, 30, h, { cmd: 'transport.stop', label: '' });
   K.button('t.rec', f.take(30), y, 30, h, { cmd: 'transport.rec', label: '', col: 'rec', acc: 'rec', ink: 'white', inkOff: 'recDk' });
   // the position and the state, on a little LCD
@@ -525,7 +534,7 @@ V.ready = (async () => {
   try { await Promise.race([(M.ready || (M.loadLibrary && M.loadLibrary())), new Promise((_, no) => setTimeout(() => no(new Error('the engine took more than 20 s to start')), GUARD_MS))]); } catch (e) { why(e); }
   await songs;
   if (!M.song) M.newSong();
-  U.transport = X.initial({ last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY', armed: !!(M.transport && M.transport.rec), sync: !!(M.pluginSettings && M.pluginSettings.syncToHost && M.plugin) });
+  U.transport = X.initial({ armed: !!(M.transport && M.transport.rec), sync: !!(M.pluginSettings && M.pluginSettings.syncToHost && M.plugin) });
   // then the song, opened
   Bt.begin('song', 'SONG', { icon: 'bt:song' });
   Doc.load(M.song);

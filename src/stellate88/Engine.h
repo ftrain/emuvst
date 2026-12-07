@@ -27,6 +27,9 @@ struct VoiceBlock;
 struct Snapshot {
     Song song;
     Bank bank;
+    // a song that replaces the one playing (Studio::replaceSong, COMPOSE's MIX IN and its UNDO): playing, it takes over
+    // at the next bar, the arrangement's place kept (docs/STELLATE88.md 34); stopped, at once
+    bool atBar = false;
 };
 
 // Single-producer single-consumer FIFO of trivially copyable items.
@@ -122,6 +125,7 @@ struct Status {
     // ---- the music driver (section 24): the row each table of the newest driven voice plays (-1 none yet, -2 ended), its pad
     bool drvOn[numTracks] = {};
     int drvRow[numTracks][4] = {}, drvPad[numTracks] = {};
+    int drvTick[numTracks] = {}, drvWave[numTracks] = {}, drvPw[numTracks] = {}; // its ticks so far; the WAVE table's wave and the PULSE width now (-1: the operators' own)
     bool eqOn[numTracks] = {};      // the strip EQ is working (not flat)
     float eqNow[numTracks][4] = {}; // its LOW, MID, MID FREQ, HIGH as heard now (a lane applied), 0..127
     MixStatus mix;         // ---- MXA-88: the trim and bands per track, the master's meters (Mix.h)
@@ -190,7 +194,7 @@ public:
     void queuePattern(int t, int p);
     void launchScene(int i, const int8_t* pats, int setMask, int mutesBefore); // pats: -1 unchanged, -2 silent
     void launchScene(int i); // song version 3: scene i's patterns (its rests silent), from the next bar
-    void locate(int bar);
+    void locate(int bar); // stopped: where PLAY starts; playing: the song from there at the next bar
     void loopScene(bool on);
     void ramp(int target, float value, int smooth);
     void stutter(bool on, int len, float mix); // the old STUTTER: a held REMIX STUTTER, len a STUTTER_STEPS index
@@ -237,6 +241,9 @@ private:
     void mix(float* mainL, float* mainR, float* const* trackOuts, int n);
     double clock16() const { return playing ? pos16 : free16; }
     void swapIn();
+    bool adopt(Snapshot* p, bool rebase); // the snapshot in (false: no room to retire the old; try again next block)
+    void rebaseAt(double edge, long bar); // the arrangement from `bar` (of the song now in) at the transport's `edge`
+    Snapshot* waiting = nullptr;          // a replaceSong song waiting for the bar (the audio thread's)
     void runCommand(const Command& c);
     int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);
@@ -348,6 +355,10 @@ private:
     int sceneFor(long bar, long& sceneBar) const; // the scene whose chords play at a bar (song or loop), the bar into it
     int scenePending = -1;
     double sceneAt = -1, sceneModeAt = -1;
+    // a locate while playing waits for the bar: at songAt (the clock now) the song goes on from songBar
+    double songAt = -1;
+    int songBar = 0;
+    void songHandover(); // at the block's start: the bar has come, the song from songBar
 
     // perform ramps on the host parameters (and the mutes)
     struct Ramp { bool on = false; float from = 0, to = 0; double t0 = 0, t1 = 0; bool stepped = false; };

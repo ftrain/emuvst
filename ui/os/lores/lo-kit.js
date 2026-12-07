@@ -236,8 +236,10 @@ LO.drawMenu = () => {
 };
 
 // ======================================================================= a list of big rows in two columns (sheets, menus)
-// items: [{label, hint, icon, col, on, disabled, cmd, args, act}] or {head} (a caption across). A tap runs act, or
-// the command; o.after(): what follows a choice (a sheet closes)
+// items: [{label, hint, icon, col, on, disabled, cmd, args, act, dbl}] or {head} (a caption across). A tap runs act, or
+// the command; o.after(): what follows a choice (a sheet closes). dbl: a double tap (two taps on the row, the first a
+// tap and not a flick: two quick flicks to scroll are not a double tap)
+let lastTap = { id: '', t: 0 };
 LO.list = (id, r, items, o = {}) => {
   const per = 2, RH = 26;
   // the layout: heads take a line of their own (laid out twice: the second time in the width the bar leaves)
@@ -259,8 +261,9 @@ LO.list = (id, r, items, o = {}) => {
       const hw = it.hint ? Math.min(64, Math.ceil(G.tw(it.hint, 'small')) + 4) : 0;
       K.elide(rid + '.l', tx, yy + RH / 2, a.w - (tx - x) - hw - 6, it.label, !ok ? 'g7' : on ? 'white' : 'ink', 'small');
       if (hw) K.elide(rid + '.h', x + a.w - hw - 4, yy + RH / 2, hw, it.hint, on ? 'white' : 'g6', 'small', 'right');
-      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
-        click: (mx, my, d) => { if (d && d.moved) return; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); } });
+      K.region(x, yy, a.w - 1, RH, { id: rid, cursor: 'finger', cmd: it.cmd || 'list.choose', cmds: it.cmds, args: it.args, leads: it.leads, tip: it.tip || (it.cmd ? C.tipOf(it.cmd, it.args || {}) : it.label),
+        click: (mx, my, d) => { if (d && d.moved) return; lastTap = { id: rid, t: K.now() }; if (!ok) { K.say((it.cmd && C.whyNot(it.cmd, it.args || {})) || 'Not here'); return; } if (o.after) o.after(it); if (it.act) it.act(); else C.exec(it.cmd, it.args || {}); },
+        dbl: it.dbl ? () => { if (lastTap.id !== rid || K.now() - lastTap.t > 450) return; lastTap = { id: '', t: 0 }; it.dbl(); } : null });
     });
   }, { snap: RH + 2, state: o.state });
 };

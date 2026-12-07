@@ -23,6 +23,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
   'arrange.zoom': "the HI-RES timeline's zoom: LO-RES lists the sections a row each",
   'arrange.scroll': "the HI-RES timeline's scroll: LO-RES's list scrolls under a finger",
   'arrange.follow': "the HI-RES timeline turning its page: LO-RES lights the section playing",
+  'arrange.locate': "the HI-RES timeline's ruler: LO-RES plays the song from a section, a tap on it",
   'perform.set': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.slide': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.expand': "a HI-RES PERFORM row opened to every control: PLAY's sets and MIX show them",
@@ -82,7 +83,7 @@ const DRUM = { track: 'drum' }, MONO = { track: 'mono' }, PITCHED = { track: 'pi
 const ALL = [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['sel.all', {}, PITCHED]], SUB = [['roll.sub', {}, PITCHED], ['sub.add', {}, PITCHED]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
-  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.remove', {}], ['insert.add', { type: 'TRANCE GATE' }]], 'mix.smartClose': [['mix.smart', {}]], 'insert.remove': [['insert.add', {}]], 'follow.adopt': [['track.follow', { value: 0 }, PITCHED]], 'mix.smartUndo': [['mix.smart', {}]], 'band.buildJourney': [['band.search', { value: '' }], ['band.journeyAdd', {}], ['band.journeyAdd', {}]], 'band.journeyAdd': [['band.search', { value: '' }]], 'band.journeyDrop': [['band.search', { value: '' }], ['band.journeyAdd', {}]], 'band.journeyClear': [['band.search', { value: '' }], ['band.journeyAdd', {}]], 'band.pick': [['band.search', { value: '' }]], 'band.moreLike': [['band.search', { value: '' }]],
+  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.remove', {}], ['insert.add', { type: 'TRANCE GATE' }]], 'mix.smartClose': [['mix.smart', {}]], 'insert.remove': [['insert.add', {}]], 'follow.adopt': [['track.follow', { value: 0 }, PITCHED]], 'mix.smartUndo': [['mix.smart', {}]], 'band.pick': [['band.search', { value: '' }]], 'band.mixIn': [['band.search', { value: '' }]], 'band.play': [['band.search', { value: '' }]], 'band.undo': [['band.search', { value: '' }], ['band.newSong', {}]],
   'pad.mute': [['lo.tool', { value: 5 }, DRUM]], 'pad.solo': [['lo.tool', { value: 6 }, DRUM]],
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
   'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'program.edit': [['program.keep', {}]], 'program.remove': [['program.keep', {}]], 'section.pc': [['program.keep', {}]],
@@ -105,6 +106,6 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
 ['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
-['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
+['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param', 'mangle.saveSet'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
 LO.pathOf = id => LO.PATHS[id] || null;
 })();
