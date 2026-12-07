@@ -46,12 +46,23 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    pelog), and MTS-ESP so the DAW's tuning reaches it (its client library's licence checked against GPLv3).
    Everything that thinks in notes learns it: the voices, the chord track, the HARMONIZER and RESONATOR, the keys on
    screen.
-5. **Deep multi-samples.** The engine already plays them (key zones, velocity layers, round robin, the sustain
+5. **Deep instruments: cube cards and multi-samples.** The engine already plays them (key zones, velocity layers, round robin, the sustain
    pedal), and the library has 78 zoned instruments, but they are shallow: one velocity layer each, 3 to 6 zones,
    about a second a zone (GRAND PIANO: 5 zones, 5 s in all). So:
-   - **A PIANO card** (a ROM card, as 1988's were): a grand sampled every minor third, at least three velocity
-     layers, long looped tails, release samples, about 5 MB. Source: Salamander Grand Piano (a Yamaha C5) or another
-     free piano, its licence checked against GPLv3 and credited in ui/CREDITS.txt.
+   - **ROM cards of wave cubes** (Paul: cubes, not multi-sample cards). A card holds instruments as cubes, analysed
+     from real recordings: X the register (low to high), Y the velocity (soft to hard), Z time (the attack's spectrum
+     through the decay's), each frame one cycle. The machine already has all of it (TABLE operators read cubes
+     trilinearly; KEY, VELOCITY and the MOD ENV route to TABLE X, Y and Z); a card is the cubes and the presets that
+     wire them. Tiny (a 8x4x8 cube of 256-point frames is 128 KB), so a card holds many: a PIANO card (grand, upright,
+     electric, CP-70), a STRINGS card, a BRASS card, a VOICES card.
+   - **An attack layer, as 1987's LA synthesis did**: one cycle can't hold a hammer or a pick, nor a piano's stretched
+     partials and its strings' beating. So each cube instrument has a short sampled attack (about 50 ms a register
+     and velocity) on a SAMPLE operator under the cube, and its preset detunes a pair of cube voices for the beating.
+     The result is a 1988 piano, not a concert grand; the true multi-sample stays possible through import.
+   - **Frames longer than 256 points for cards** (1024 or 2048): a low piano note's partials go far above what 256
+     points can hold.
+   - Sources: free recordings (Salamander Grand Piano, VCSL, FluidR3), their licences checked against GPLv3 and
+     credited in ui/CREDITS.txt; the analysis (tools/make_cube.py) in the repo.
    - **Velocity layers in the library** where the sources have them (VCSL records dynamics; FluidR3 has splits).
    - **Bring your own**: import an SFZ, a SoundFont (tools/sf2.py already reads them) or a folder of WAVs named by
      note, mapped to zones and layers automatically, within the EXPANDED card's memory.
