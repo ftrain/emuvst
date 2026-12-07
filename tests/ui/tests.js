@@ -84,10 +84,10 @@ module.exports = (H, assert) => {
   // ------------------------------------------------------------------ renames
   T['rename a pattern, the song, a track, a scene, a sound'] = async () => {
     H.page('notes');
-    H.clickId('pat.name'); assert(K.edit, 'editing');
+    H.clickId('pat.name'); assert(K.edit, 'editing'); H.key('End'); // (the click put the caret where it clicked)
     H.key('Backspace'); H.key('Backspace'); H.type('zq'); H.key('Enter');
     assert(/ZQ$/.test(V.pattern().name), 'pattern renamed: ' + V.pattern().name);
-    H.clickId('t.name'); for (let i = 0; i < 30; ++i) H.key('Backspace'); H.type('Night Bus'); H.key('Enter');
+    H.clickId('t.name'); H.key('End'); for (let i = 0; i < 30; ++i) H.key('Backspace'); H.type('Night Bus'); H.key('Enter');
     assert.strictEqual(M.song.name, 'NIGHT BUS');
     const h = H.hit('trk.1'); H.dbl(...H.center(h)); assert(K.dialog, 'rename dialog');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('WOBBLE'); H.key('Enter');
@@ -95,7 +95,7 @@ module.exports = (H, assert) => {
     U.arrange.scroll = 0; H.page('perform'); const sc = H.hit('song.scenes'), sx = sc.x + 4; H.dbl(sx, sc.y + sc.h / 2); assert(K.dialog, 'scene rename dialog (a double-click on its section)');
     for (let i = 0; i < 12; ++i) H.key('Backspace'); H.type('DROP'); H.key('Enter');
     const k0 = M.song.scenes.findIndex(x => x.name === 'DROP'); assert(k0 >= 0, 'renamed: ' + M.song.scenes.map(x => x.name)); assert.strictEqual(M.song.sections.length && M.song.scenes[k0].id, M.song.sections[0].scene, 'the first section\'s scene');
-    H.page('sound'); H.clickId('snd.name'); for (let i = 0; i < 20; ++i) H.key('Backspace'); H.type('GLASS'); H.key('Enter');
+    H.page('sound'); H.clickId('snd.name'); H.key('End'); for (let i = 0; i < 20; ++i) H.key('Backspace'); H.type('GLASS'); H.key('Enter');
     assert.strictEqual(V.patch().name, 'GLASS');
     assert(!JSON.stringify(H.calls).includes('prompt'), 'no window.prompt');
   };
@@ -233,6 +233,88 @@ module.exports = (H, assert) => {
     H.click(...H.center(disk)); assert(K.dialog, 'asks first');
     H.clickId('dlg.b1'); assert(await H.until(() => M.song.bpm === JSON.parse(before).bpm), 'it opened'); H.frames(1);
     const o = JSON.parse(json()), b = JSON.parse(before); assert.strictEqual(o.bpm, b.bpm); assert.strictEqual(o.name, 'BOXED');
+  };
+
+  // ------------------------------------------------------------------ files dropped on the window (ui/os/drop.js)
+  // a browser's drop: a DragEvent whose dataTransfer carries File objects (name, arrayBuffer())
+  const file = (name, bytes) => ({ name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  const dragEv = files => ({ preventDefault() { this.prevented = true; }, relatedTarget: null, dataTransfer: { types: ['Files'], items: files.map(() => ({ kind: 'file' })), files, dropEffect: 'none' } });
+  const drop = async files => { const e = dragEv(files); H.winH.dragover(e); await H.winH.drop(e); await H.tick(3); H.frames(1); return e; };
+  const undos = () => window.S88Doc.history[window.S88Doc.history.length - 1]; // the last undo step (the history is capped: its length stops counting)
+  const opened = () => (undos() || {}).label === 'OPEN';
+  const notSong = async () => P.encode(P.picture({ name: 'A PHOTO', tracks: [], clips: [] }, M), null, { Title: 'A PHOTO' }); // a PNG, no song inside
+  T['drop: a floppy PNG made by the export opens its song, one undo step, the status line names it'] = async () => {
+    const before = json(), png = await L.songPNG(), name = M.song.name;
+    C.exec('file.rename', { value: 'CHANGED' }); C.exec('song.bpm', { value: 77 }); const changed = json(), h0 = undos();
+    const e = await drop([file(name + '.png', png)]);
+    assert(e.prevented, 'the browser is told not to open the file itself');
+    assert.strictEqual(json(), before, 'the song from the floppy, byte for byte');
+    assert.strictEqual(K.toast.text, 'Opened ' + name, 'the status line: ' + K.toast.text);
+    assert(undos() !== h0 && opened(), 'one undo step, OPEN');
+    V.undo(); assert.strictEqual(json(), changed, 'undo brings back the song it replaced'); V.redo(); assert.strictEqual(json(), before, 'and redo the dropped one');
+  };
+  T['drop: a PNG with no song, a JSON song, a WAV, several files at once, a file it cannot use'] = async () => {
+    const before = json(), h0 = undos();
+    // a picture that is not a floppy: said plainly, nothing changed
+    await drop([file('photo.png', await notSong())]);
+    assert.strictEqual(K.toast.text, 'This picture holds no song'); assert.strictEqual(json(), before); assert.strictEqual(undos(), h0, 'no undo step');
+    // a song's .json (a demo of ui/songs): opens, one undo step
+    const fs = require('fs'), path = require('path'), text = fs.readFileSync(path.join(__dirname, '../../ui/songs/river.json'));
+    C.exec('song.bpm', { value: 91 }); const h1 = undos();
+    await drop([file('river.json', new Uint8Array(text))]);
+    assert(/^Opened /.test(K.toast.text), 'opened: ' + K.toast.text); assert.strictEqual(M.song.bpm, JSON.parse(text).bpm, 'its tempo'); assert(undos() !== h1 && opened(), 'one undo step, OPEN');
+    V.undo(); assert.strictEqual(M.song.bpm, 91, 'undone');
+    // a JSON that is not a song
+    await drop([file('preset.json', new TextEncoder().encode('{"name":"PAD","ops":[]}'))]); assert.strictEqual(K.toast.text, 'That file holds no song'); assert.strictEqual(M.song.bpm, 91);
+    // several: the first song opens (the JSON, after a PNG with none), the others counted
+    const png = await L.songPNG(); C.exec('song.bpm', { value: 92 });
+    await drop([file('photo.png', await notSong()), file('river.json', new Uint8Array(text)), file('again.png', png), file('kick.wav', P.wav(new Int16Array(64), 44100))]);
+    assert.strictEqual(K.toast.text, 'Opened ' + M.song.name + '. 3 other files ignored'); assert.strictEqual(M.song.bpm, JSON.parse(text).bpm, 'the JSON, the first song of them');
+    assert(!H.calls.some(c => c[0] === 'importSample' && c[2] === 'kick.wav'), 'a sample dropped with a song is not imported');
+    V.undo(); assert.strictEqual(M.song.bpm, 92);
+    // a WAV: to the sample importer, the SAMPLE page shown
+    const n0 = H.calls.filter(c => c[0] === 'importSample').length; H.replyOverride = cmd => cmd === 'importSample' ? 0 : undefined;
+    try { await drop([file('kick.wav', P.wav(new Int16Array(256), 44100))]); } finally { H.replyOverride = null; }
+    assert.strictEqual(H.calls.filter(c => c[0] === 'importSample').length, n0 + 1, 'sent to the importer'); assert.strictEqual(K.toast.text, 'Imported kick.wav'); assert.strictEqual(U.page, 'sample');
+    // something else
+    await drop([file('notes.txt', new TextEncoder().encode('hello'))]); assert.strictEqual(K.toast.text, "Can't open notes.txt: not a song or a sample");
+    assert.strictEqual(M.song.bpm, 92, 'none of those changed the song');
+    // IMPORT… takes a song's .json too, the same way
+    H.saved.importNext = { name: 'river.json', base64: P.toB64(new Uint8Array(text)) }; await V.importSong(); await H.tick(2);
+    assert.strictEqual(M.song.bpm, JSON.parse(text).bpm, 'IMPORT… opened the JSON'); V.undo(); H.saved.importNext = null;
+    V.setSong(before); H.page('arrange');
+  };
+  T['drop: DROP TO LOAD while files are held over the window, in HI-RES and LO-RES; gone when they leave or drop'] = async () => {
+    H.page('arrange');
+    const e = dragEv([file('a.png', new Uint8Array(0)), file('b.png', new Uint8Array(0))]);
+    H.winH.dragenter(e); H.frames(1);
+    assert(H.texts.some(t => t.s === 'DROP TO LOAD'), 'the highlight, drawn by the kit'); assert(H.texts.some(t => /FIRST SONG OF 2 FILES/.test(t.s)), 'how many files are held');
+    H.winH.dragleave(e); H.frames(1); assert(!H.texts.some(t => t.s === 'DROP TO LOAD'), 'gone when they leave the window');
+    // a drag of something else (text from another page) is left to the browser
+    const txt = { preventDefault() { this.prevented = true; }, dataTransfer: { types: ['text/plain'], items: [], files: [] } }; H.winH.dragover(txt); H.frames(1);
+    assert(!txt.prevented && !H.texts.some(t => t.s === 'DROP TO LOAD'), 'not files: no highlight');
+    // the native window only says where the files are: it goes out by itself when they stop
+    V.dragOver(1); H.frames(1); assert(H.texts.some(t => t.s === 'DROP TO LOAD')); H.frames(20); assert(!H.texts.some(t => t.s === 'DROP TO LOAD'), 'out by itself');
+    // LO-RES (a phone has no drop; a desktop in LO-RES does): the same, at 320 x 200
+    C.exec('view.lores', { on: 1 }); H.frames(2);
+    try {
+      H.winH.dragover(e); H.frames(1); assert(H.texts.some(t => t.s === 'DROP TO LOAD'), 'LO-RES draws it too');
+      const png = await L.songPNG(), name = M.song.name; C.exec('song.bpm', { value: 66 });
+      await drop([file('x.png', png)]); assert.strictEqual(K.toast.text, 'Opened ' + name); assert(!H.texts.some(t => t.s === 'DROP TO LOAD'), 'gone once dropped'); V.undo();
+      assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
+    } finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
+  };
+  T['the floppy label: the address https://stellate.app, a long name elided'] = async () => {
+    const r = P.picture({ name: 'THE RIVER THAT RUNS BACKWARDS AT NIGHT', bpm: 104, tracks: [{}], clips: [] }, M, { date: '2026-12-06' });
+    assert.strictEqual(P.URL, 'https://stellate.app');
+    // the label's ink (7) on the label's foot: the address's row, centred, inside the label
+    const lx = 44, ly = 148, lw = 272, lh = r.h - ly - 6, row = ly + lh - 14, ink = [];
+    for (let y = row; y < row + 7; ++y) for (let x = 0; x < r.w; ++x) if (r.px[y * r.w + x] === 7) ink.push(x);
+    assert(ink.length > 60, 'the address is lettered: ' + ink.length + ' pixels');
+    assert(Math.min(...ink) > lx + 60 && Math.max(...ink) < lx + lw - 60, 'centred on the label: ' + Math.min(...ink) + '..' + Math.max(...ink));
+    // the name stops before the maker's stripes (at lx + lw - 82)
+    let right = 0; for (let y = ly + 12; y < ly + 42; ++y) for (let x = lx; x < lx + lw - 84; ++x) if (r.px[y * r.w + x] === 7) right = Math.max(right, x);
+    assert(right > lx + 100 && right < lx + lw - 86, 'the long name fits: ends at ' + right);
   };
 
   // ------------------------------------------------------------------ mangles: a pattern's (song version 3), on NOTES
@@ -510,6 +592,25 @@ module.exports = (H, assert) => {
     assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
     assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
+  };
+  T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {
+    const seed0 = U.band.seed; U.band.seed = 3; U.band.themes = null; const before = json();
+    for (const [genre, scale, want] of [['BLUES', 'MIXOLYDIAN', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
+      await V.bandBuild(genre); H.frames(1);
+      assert.strictEqual(M.song.band.genre, genre); assert.strictEqual(M.song.scale, scale, genre + ': the scale');
+      assert(H.texts.some(t => t.s === scale), genre + ': the header shows ' + scale);
+      H.page('chords'); H.frames(1);
+      const lib = V.chordLib(M.song), gen = lib.findIndex(x => x.head === 'GENERAL');
+      assert.strictEqual(lib[0].head, genre, genre + ': the library leads with it: ' + JSON.stringify(lib[0]));
+      assert(gen > 1 && lib.slice(gen + 1).length === window.S88Chords.LIBRARY.length, genre + ': then GENERAL, then the general library');
+      assert(lib.slice(1, gen).some(x => x.name.startsWith(want) || x.name === want), genre + ': ' + want + ' among ' + lib.slice(1, gen).map(x => x.name).join(', '));
+      assert(H.texts.some(t => t.s === genre) && H.hit('ch.lib.1'), genre + ': drawn at the top of the list');
+      const n = M.song.progs.length, i = lib.findIndex(x => x.name === lib[1].name);
+      C.exec('prog.library', { lib: i }); assert.strictEqual(M.song.progs.length, n + 1, genre + ': a sequence from it');
+      assert.deepStrictEqual(M.song.progs[n].chords.map(c => c.deg + c.q), lib[i].chords.map(c => c.deg + c.q)); V.undo();
+      C.exec('prog.library', { lib: 0 }); assert.strictEqual(M.song.progs.length, n, 'a caption is not a sequence');
+    }
+    while (window.S88Doc.canUndo() && json() !== before) V.undo(); U.band.seed = seed0;
   };
   T['band: MORE LIKE on a journey again and again keeps only the scenes the sections play (it made 74, past the 64 a song holds)'] = async () => {
     const B = M.band; let song = JSON.parse(JSON.stringify(M.song));
