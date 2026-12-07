@@ -234,15 +234,16 @@ W.rollWords = (c, g) => {
     let lx = Math.max(x, g.x0 + 1), ly = y - LH + 2;
     if (ly < g.y0) ly = y + 1; // (the top row: inside the note)
     if (lx > g.x1 - 8 || xe < g.x0) { if (L.top) prev = null; return; } // (out of view)
-    for (const d of drawn) if (lx < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 2; // (stacked: moved along)
+    for (const d of drawn) if (lx - 5 < d.x + d.w && lx + 20 > d.x && ly < d.y + LH && ly + LH > d.y) lx = d.x + d.w + 6; // (stacked: moved along, past the box before and with room for its consonants' grip)
     const editing = ed && ed.i === L.e;
     if (editing) { const fw = Math.max(70, room); K.textField(W.EDIT, lx, ly - 1, fw, LH + 3, Object.assign({}, K.edit.o, { font: 'small' })); drawn.push({ x: lx, y: ly, w: fw }); if (L.top) prev = { x: lx + fw, y: ly }; return; }
     const mel = L.top && (!L.txt || L.txt === '-');
     if (mel) { // the vowel carried on: a line from the syllable before, to the note's end
       const from = prev ? prev.x : x, ly2 = prev ? prev.y : ly;
-      if (xe > from) G.fill(from, ly2 + LH - 3, xe - from, 1, 'white');
+      const xr = Math.min(xe, g.x1); // (the note may run on past the grid's edge: the line and the region stop there)
+      if (xr > from) G.fill(from, ly2 + LH - 3, xr - from, 1, 'white');
       // its target: up to the next word's place (a word moved along onto the line would sit under it), and kept clear of
-      const mx = x; let mw = Math.max(8, Math.min(xe - x, room)); // (the words drawn: no two targets overlap)
+      const mx = Math.max(x, g.x0 + 1); let mw = Math.max(8, Math.min(xr - mx, room)); // (the words drawn: no two targets overlap)
       for (const d of drawn) if (mx < d.x + d.w && mx + mw > d.x && ly < d.y + LH && ly + LH > d.y) mw = Math.max(0, d.x - mx);
       if (mw >= 4) { K.region(mx, ly, mw, LH, { id: 'wd.w' + L.i, cursor: 'beam', cmd: 'words.edit', tip: 'Carries the vowel on. Click to type a word here', down: () => C.exec('words.edit', { i: L.e }) }); drawn.push({ x: mx, y: ly, w: mw }); }
       return;
