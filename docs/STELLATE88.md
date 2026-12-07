@@ -3567,6 +3567,57 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
 ![FILES: the disk box, EMPTY SONG first](pages2/files-disk.png) ![an exported floppy: BOSSA BAND, WORLD's green, 132 BPM's amber](pages2/floppy-bossa.png)
 ![FILES: INIT](pages2/files-init.png) ![NOTES: the mangle sets](pages2/notes-mangles.png)
 
+## 33. The toolkit's widgets: spinners that type, ghosts from the command graph, one bar (2026-12-06, branch s88-widgets)
+
+What Paul found: the spinners favoured up, wore a huge pointer and could not be typed into; every control looked
+usable whether it was or not; and the bars, the meters and the buttons that do the thing were each drawn three or
+four ways. All of it is in the toolkit (ui/os/kit.js); the views only swap their calls.
+
+- **The spinner** (`K.field`). A drag moves it from where the press was, the distance floored and signed, never
+  accumulated: up N px and down N px move it the same amount, at any speed. A dead zone (`K.FIELD_DEAD`, 3 px)
+  keeps a click from moving it; shift is a fifth as fast, from where shift went down. The bias was the double-click:
+  any second press on a control within 400 ms was taken as one, so a second stroke down a field reset it to its
+  default (usually above). A press that dragged is no longer the first click of a double-click (`K.pointerUp`), for
+  every control. A click on the value (no drag) types it in the toolkit's editor (`K.textField`, spec 26): the value
+  as a plain number, all of it selected; Enter or a click away keeps it, kept in its range and on its steps
+  (`K.parseNum` also reads `1.5s` for a time and `L40` for a pan); Escape cancels; the double-click that would have
+  opened it resets instead. The arrows are regions of their own (`id.up`, `id.dn`): a press steps, held it repeats
+  (`K.REPEAT`: after 350 ms, every 60 ms). The up-and-down pointer is slim, a one-dot shaft between black sides and an arrowhead each
+  end, hand-placed (tools/icons/src/i-pointers.mjs); left-and-right likewise.
+- **Ghosts.** A control bound to a command asks the command graph whether it can run (`C.can`: the command's
+  `when` for the control's args, and for a value control its value now; kept for the frame, so a page of strips asks
+  each command once a track). One look for all of them (`K.GHOST`): flat, a grey line, dimmed ink, no hover, the
+  plain arrow; it takes no press, and its tooltip is the command's `whyNot` ("Nothing to undo", "Select some notes
+  first", "A track holds three inserts at most", "The song has all 16 tracks. Remove one first"...), else its own.
+  Buttons, pop-ups, fields and their arrows, bars, segments, tabs (the page tabs: TABLE without a wavetable says
+  why), menu items (greyed in place, not hidden, not lit by the pointer), and LO-RES's numbers, choices and lists. A
+  control with its own get and set names its command and its args to be asked; those that did not are bound now
+  (a section's BARS, a PERFORM row's pattern, the automorph's legs, LO-RES's insert bars and VEL).
+  A control that offers a choice from a list (a pattern to queue, a route's destination) is not judged by the one
+  it shows (`C.readsValue`): any other may be one it can make. LO-RES's ADD A TRACK rows stay in the sheet, greyed
+  when the song is full.
+  tests/ui/widgets.js lints every page in both modes: a control is a ghost exactly when its command cannot run.
+- **One value bar** (`K.bar`): PERFORM's cells, MIX's strips, `K.slider` (its bar; `inside`: its name and value in
+  it), LO-RES's bars and its PERFORM bars are this one widget. One zero rule (the bottom of the range; zero when
+  the range crosses it; the default when the value rests in the middle, an EQ gain), one badge (`K.badge`: L red at
+  the left for a lane, M cyan at the right for a route; the same badge, framed, over a field's corner), one
+  behaviour (a press puts the value there, shift a fine drag, the wheel a 64th of the range, a double-click resets;
+  `o.touch` for a finger: 5 px along before it takes, a tap sets, a long press offers RESET and TYPE; two quick taps
+  are two taps). Everything it draws stays in its rect, its line a
+  pixel in, the target mark too (it stuck out a pixel above and below), so bars stacked at any pitch look alike;
+  MIX's LOW CUT bar, two pixels short of its neighbours, is now their height.
+- **One meter** (`K.meter`): one scale (`K.meterLevel`: the level x 1.4; it was 1.1 to 1.5 by place) and one ramp
+  (`K.meterCol`: green to three quarters, amber to nine tenths, red above); segmented (MIX's strips, the
+  transport's, the status bar's) or a bar (the track list's, LO-RES's cards).
+- **One of each**: the playhead `K.PLAYHEAD` (green; LO-RES's was red), a chosen thing's frame `K.selFrame` (amber,
+  two pixels), the primary button `primary: true` (`K.PRIMARY`: white on dark green; OK in a dialog, the number pad
+  and the keyboard, BUILD, LOAD, the ADD buttons), the track stripe `K.STRIPE`, MUTE and SOLO as one pair
+  (`K.muteSolo`, `K.MS_ROW` wide in a row of tracks), `K.H` for a menu's row.
+- **Tabs and segments**: `K.seg` takes commands (`items: [{cmd, args}]`, each segment the command's button: its
+  label, its on, its ghost); `K.tabs` draws the page tabs (`style: 'page'`) and a page's views (ARRANGE, NOTES'
+  303, TABLE, FILES); PERFORM's ONCE / LOOP / PING-PONG and LATCH / HOLD are segments.
+- **Gone**: `K.vslider` (nothing used it: the STELLATE 88 has no knobs and no faders).
+
 ## 34. COMPOSE: a new song from a genre, a genre mixed in; JOURNEY removed (2026-12-06, branch s88-compose2)
 
 Paul: *"The compose interface is very confusing. The stuff up top with the drum pattern and textual patterns is

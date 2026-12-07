@@ -432,6 +432,18 @@ module.exports = (H, assert) => {
     });
   };
 
+  T['lo-res: by touch, GRID on a cube the operator does not play: a layer picked by a finger (38)'] = async () => {
+    await lores(async () => {
+      const p = trackOfMode(0); V.selectTrack(p); U.op = 0; const k0 = (V.patch().ops[0] || {}).type; C.exec('op.kind', { k: 0, type: 'TABLE' });
+      const all = window.S88D.tableSets(M.song), vc = all.findIndex(x => x.name === 'VOWEL CUBE'); assert(vc >= 0 && V.patch().ops[0].table !== 'VOWEL CUBE', 'a cube it does not play');
+      U.table.set = vc; U.table.layer = 0; C.exec('lo.card', { card: 'table' }); view('table', 'grid');
+      let l = null; for (let k = 0; k < 40 && !l; ++k) { H.frames(1); l = K.hits.find(h => h.cmd === 'table.layer' && (h.args || {}).value === 1 && h.h >= 20); if (!l) LO.scrollBy('lo.tb.gr', 10); }
+      assert(l, 'the layers as buttons, scrolled to');
+      tap(...H.center(l)); assert.strictEqual(U.table.layer, 1, 'the second layer, by a finger');
+      U.table.layer = 0; while (window.S88Doc.canUndo() && (V.patch().ops[0] || {}).type !== k0) V.undo();
+    });
+  };
+
   T['lo-res: MIX: a strip\'s bars; its inserts as sheets (remove, MOVE TO, COPY TO, a full strip says so); an effect\'s type; the master, SMART MIX and UNDO'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1, b = 0;
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
