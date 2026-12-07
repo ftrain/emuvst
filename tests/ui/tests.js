@@ -224,6 +224,36 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), before, 'imported song is byte-equal');
     assert(png.length < 60000, 'tight: ' + png.length + ' bytes');
   };
+  // ------------------------------------------------------------------ section 32: the disk box and the floppy agree; mangle sets
+  T['disk box: the empty song first, then yours, then the demos; each disk the colours its exported floppy has'] = async () => {
+    const P = window.S88PNG, G = window.S88G;
+    await V.saveSong('MINE'); V.go('files'); U.files.tab = 1; U.files.songs = null; H.frames(2); await H.tick(3); H.frames(2);
+    const items = V.files.diskItems(); assert.strictEqual(items[0].kind, 'new', 'EMPTY SONG is the first disk'); assert.strictEqual(items[0].name, 'EMPTY SONG');
+    const firstDemo = items.findIndex(d => d.kind === 'demo'), lastMine = items.map(d => d.kind).lastIndexOf('saved');
+    assert(lastMine > 0 && firstDemo > lastMine, 'your songs before the demos');
+    assert(!items.some(d => d.kind === 'demo' && /^init/.test(d.file || '')), 'the INIT template is the empty disk');
+    assert(H.hit('fl.disk0'), 'the empty song is a disk'); assert(!K.hits.some(h => /^fl\.(save|saveas|export|import|tab\.0)$/.test(h.id)), 'no file buttons, no NEW SONG tab');
+    const hex = h => '#' + h.split('').map(c => c + c).join('');
+    for (let k = 0; k < P.SHELLS.length; ++k) { assert.strictEqual(G.C['dk' + k], hex(P.SHELLS[k][1]), 'shell ' + k); assert.strictEqual(G.C['dk' + k + 'e'], hex(P.SHELLS[k][2]), 'edge ' + k); }
+    const look = P.diskLook({ genre: 'BOSSA', family: 'BOSSA', bpm: 132 }); assert.strictEqual(P.SHELLS[look.shell][0], 'WORLD'); assert.strictEqual(look.band, 9, '132 BPM: amber');
+    assert.strictEqual(P.SHELLS[P.diskLook({ genre: 'ACID HOUSE', bpm: 150 }).shell][0], 'ELECTRONIC'); assert.strictEqual(P.diskLook({ bpm: 70 }).shell, 0, 'no genre: black');
+    const song = JSON.parse(json()); song.band = { genre: 'BOSSA' }; song.bpm = 132; const r = P.picture(song, M);
+    assert.strictEqual(r.pal[1], P.SHELLS[look.shell][1], 'the floppy PNG: the same plastic'); assert.strictEqual(r.px[150 * 360 + 60], look.band, 'and the same band on its label');
+  };
+  T['mangle sets: the star lists every set by the track it is for, SAVE MANGLE SET keeps the chain, and it loads onto another pattern'] = async () => {
+    H.page('notes'); const t = M.song.tracks.findIndex(q => q.mode === 0); V.selectTrack(t); H.frames(1);
+    const items = V.mangleSetItems({}), names = items.filter(i => i.cmd === 'preset.load').map(i => i.args.name);
+    const rom = V.presetPicker({ for: 'mangles', all: true }).items.filter(i => i.src === 'ROM').map(i => i.name);
+    assert.deepStrictEqual(rom.filter(n => !names.includes(n)), [], 'every factory set is listed');
+    assert(items.some(i => i.sep && i.label === 'FOR POLY TRACKS'), 'grouped'); assert(items.some(i => i.disabled && /^FOR /.test(i.hint)), 'one this track cannot run, greyed with its kind');
+    assert.strictEqual(items[items.length - 1].cmd, 'mangle.saveSet', 'SAVE at the end');
+    C.exec('mangle.add', { type: 'ARP' }); C.exec('mangle.add', { type: 'HUMANIZE' }); const chain = V.clone(V.pattern().mangles);
+    await C.exec('mangle.saveSet', { value: 'MY SET' }, { confirmed: true }); await H.tick(2);
+    assert(V.mangleSetItems({}).some(i => i.args && i.args.name === 'MY SET'), 'yours, in the menu');
+    C.exec('pattern.new'); H.frames(1); assert.strictEqual(V.pattern().mangles.length, 0, 'a new pattern, no mangles');
+    C.exec('preset.load', { for: 'mangles', name: 'MY SET' }); assert.deepStrictEqual(V.pattern().mangles.map(m => m.type), chain.map(m => m.type), 'loaded onto it');
+    V.undo(); V.undo(); V.undo(); V.undo();
+  };
   T['save to the disk box and open it again'] = async () => {
     const before = json();
     await V.saveSong('BOXED'); assert(H.saved.songs.has('BOXED'), 'saved');
@@ -563,7 +593,7 @@ module.exports = (H, assert) => {
     const before = json(), lintNow = () => [...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have);
     for (const pg of ['mix', 'chords', 'band', 'arrange']) { K.lint.clear(); H.page(pg); assert(!K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': no track list'); assert.deepStrictEqual(V.pageRect().x, 6, pg + ': the full width'); assert.deepStrictEqual(lintNow(), [], pg + ': the lints'); }
     for (const pg of ['notes', 'sound']) { H.page(pg); assert(K.hits.some(h => /^trk\.\d+$/.test(h.id)), pg + ': the track list stays'); }
-    H.page('mix'); const s0 = H.hit('mx.sel0'), s1 = H.hit('mx.sel1'); assert(s1.x - s0.x >= 80, 'a strip an eighth of the width: ' + (s1.x - s0.x));
+    H.page('mix'); const s0 = H.hit('mx.sel0'), s1 = H.hit('mx.sel1'); assert(s1.x - s0.x >= 72, 'a strip an eighth of the width the master strip leaves: ' + (s1.x - s0.x)); assert(H.hit('mx.mhead').x > H.hit('mx.sel7').x, 'the master at the right end of the strips');
     H.clickId('mx.sel1'); assert.strictEqual(U.track, 1, 'a strip\'s name selects its track'); for (const id of ['mx.m1', 'mx.s1']) assert(H.hit(id), id);
     const r = V.pageRect(), foot = r.y + r.h;
     for (const n of [8, 4, 1]) {
