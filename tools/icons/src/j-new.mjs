@@ -15,3 +15,10 @@ export const icons = {
   sub: { is: 'three cards stacked: a SUB, a part of a pattern that changes each time round',
     12: P => P.rect(5, 1, 6, 5, 'w').outline().rect(3, 3, 6, 5, 'b').outline().rect(1, 6, 6, 5, 'g').outline() },
 };
+
+// the 24s (LO-RES at two dots a pixel shows its 12s with these): the same things, drawn for 24
+icons.smartmix[24] = P => P.rect(3, 12, 8, 5, 'm').outline().rect(6, 2, 1, 10, '#').rect(6, 17, 1, 5, '#').rect(4, 14, 6, 1, 'E')
+  .bits(10, 2, ['     yy', '     yy', '    yyyy', '  yyyyyyyy', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy', '  yyyyyyyy', '    yyyy', '     yy', '     yy']).outline().rect(9, 3, 1, 3, 'J').rect(8, 4, 3, 1, 'J');
+icons.opentable[24] = P => { P.rect(3, 12, 9, 9, 'b').poly([[3, 12], [6, 9], [15, 9], [12, 12]], 'c').poly([[12, 12], [15, 9], [15, 18], [12, 21]], 'N').outline();
+  for (let y = 6; y <= 13; ++y) P.rect(9 + (13 - y), y, 4, 1, 'g'); return P.poly([[13, 2], [21, 2], [21, 10]], 'g').keyline('g').outline(); };
+icons.sub[24] = P => P.rect(11, 3, 10, 8, 'w').outline().rect(13, 5, 5, 1, 'S').rect(7, 8, 10, 8, 'b').keyline('b').outline().rect(3, 13, 10, 8, 'g').keyline('g').outline();

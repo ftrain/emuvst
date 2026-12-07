@@ -19,7 +19,7 @@ for (const name of Object.keys(G.ICONS)) for (const n of sizesOf(G, name)) {
     uses: uses.get(name) || [], means: MEANS[name] || '' });
 }
 for (const name of Object.keys(G.POINTERS)) { const p = pointerCells(G, name); items.push({ kind: 'pointer', name, n: p.cells[0].length, w: p.cells[0].length, h: p.cells.length, fam: 'pointers', ink: p.cells, hot: p.hot, uses: [], means: MEANS['pointer:' + name] || '' }); }
-const fams = FAMILIES.map(f => [f[0], f[1]]).concat([['other', 'Other'], ['pointers', 'Pointers (drawn 2x on screen)']]);
+const fams = FAMILIES.map(f => [f[0], f[1]]).concat([['other', 'Other'], ['pointers', 'Pointers (one logical pixel a dot on screen)']]);
 const C = { face: G.col('g12'), sel: G.col('select'), dark: G.col('g3'), ink: G.col('ink'), well: G.col('well') };
 
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontFace('Departure Mono', 'DepartureMono-Regular.woff2', 'woff2')}${fontFace('Silkscreen', 'Silkscreen-Regular.ttf', 'truetype')}</style></head>
@@ -98,7 +98,7 @@ document.fonts.load(F).then(() => document.fonts.load('16px "Silkscreen"')).then
 
 fs.mkdirSync(outDir, { recursive: true });
 for (const f of fs.readdirSync(outDir)) if (/^\d\d-.*\.png$/.test(f)) fs.unlinkSync(path.join(outDir, f));
-const MAX = 16;
+const MAX = 30;
 const [names, ...pngs] = await renderPages(html, ['"data:," + btoa(JSON.stringify(window.NAMES))'].concat(Array.from({ length: MAX }, (_, k) => `(${k} < SHEETS.length ? draw(${k}) : 'data:,')`)));
 const NAMES = JSON.parse(names.toString());
 pngs.forEach((b, k) => { if (k >= NAMES.length) return; const f = path.join(outDir, String(k + 1).padStart(2, '0') + '-' + NAMES[k].replace(/[^a-z-]/g, '') + '.png'); fs.writeFileSync(f, b); console.log(path.relative(ROOT, f)); });
