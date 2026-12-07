@@ -140,7 +140,7 @@ module.exports = (H, assert) => {
     try {
       C.exec('song.name', { value: 'RIVERSIDE' }); H.frames(1);
       U.lo.card = ''; tapId('lo.tab.more'); tapId('lo.more.setup'); H.frames(1); // (from MORE's cards: a walk before may have left a card open)
-      const f = H.hit('lo.s.0'); assert(f && f.kind === 'text', 'the song\'s name, a field');
+      U.lo.scr = {}; H.frames(1); const nameField = () => K.hits.find(h => h.kind === 'text' && h.cmd === 'song.name'), f = nameField(); assert(f, 'the song\'s name, a field: ' + K.hits.filter(h => h.kind === 'text').map(h => h.id));
       tap(...H.center(f)); assert(K.edit, 'a tap opened the keyboard'); assert.strictEqual(K.edit.caret, 9, 'the caret at the end');
       for (const id of ['lo.kb.left', 'lo.kb.right', 'lo.kb.all', 'lo.kb.cut', 'lo.kb.copy', 'lo.kb.paste', 'lo.kb.field']) { const h = H.hit(id); assert(h, id); assert(Math.min(h.w, h.h) >= V.lo.MIN, id + ' is finger-sized: ' + h.w + 'x' + h.h); }
       assert(![...K.lint.keys()].some(k => /lo\.kb/.test(k)), 'no lint on the keyboard: ' + [...K.lint.keys()].filter(k => /lo\.kb/.test(k)));
@@ -154,7 +154,7 @@ module.exports = (H, assert) => {
       tapId('lo.kb.paste'); await H.tick(3); H.frames(1); assert.strictEqual(K.edit.value, 'RIVRSIDE', 'PASTE');
       tapId('lo.kb.ok'); assert(!K.edit); assert.strictEqual(M.song.name, 'RIVRSIDE');
       // a long press in the page's field: the caret under the finger, no card
-      H.frames(1); const f2 = H.hit('lo.s.0'), px = f2.x + 5 + G.tw('RI', 'small') + 1, py = f2.y + f2.h / 2;
+      H.frames(1); const f2 = nameField(), px = f2.x + 5 + G.tw('RI', 'small') + 1, py = f2.y + f2.h / 2;
       H.down(px, py, touch); for (let i = 0; i < 18; ++i) H.frames(1); H.up(px, py, touch); H.frames(1);
       assert(K.edit, 'the press opened it'); assert.strictEqual(K.edit.caret, 2, 'the long press put the caret after RI'); assert(!U.lo.tip, 'no card');
       tapId('lo.kb.cancel'); assert(!K.edit, 'CANCEL');
