@@ -26,23 +26,33 @@ async function boot() {
   const AC = window.AudioContext || window.webkitAudioContext;
   B.begin('audio', 'AUDIO OUT', { icon: 'bt:audio' });
   ctx = new AC({ latencyHint: 'interactive' });
-  // A browser starts audio only after a click or a key (and some run the worklet only then): until then, a sign
-  // that says so, and the first click or key anywhere starts it.
+  // iPhone and iPad (Safari 17+): play through the ring/silent switch, as a music app does (the default 'auto' is
+  // muted by it, as a web page's beeps are)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
+  // A browser starts audio only after a click, a tap or a key (and some run the worklet only then): until then, a sign
+  // that says so, and the first one anywhere starts it. iOS counts a finger's lifting (pointerup, touchend) as the
+  // gesture, not its press, so both are listened for, and the listeners stay until the sound is running.
   if (ctx.state !== 'running' && document.body) {
     const sign = document.createElement('button');
     sign.textContent = '\u25B6 CLICK TO START THE STELLATE 88';
     sign.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;padding:14px 22px;font:700 16px/1 system-ui,sans-serif;letter-spacing:.05em;color:#111;background:#ffd23c;border:0;border-radius:6px;box-shadow:0 4px 18px #0008;cursor:pointer';
     sign.id = 's88-start'; document.body.appendChild(sign); // (hidden while the boot screen is up: its START press wakes the sound)
-    const wake = () => {
-      start();
-      sign.remove();
-      window.removeEventListener('pointerdown', wake, true);
-      window.removeEventListener('keydown', wake, true);
-    };
-    window.addEventListener('pointerdown', wake, true);
-    window.addEventListener('keydown', wake, true);
     ctx.addEventListener('statechange', () => { if (ctx.state === 'running') sign.remove(); });
+    sign.addEventListener('click', () => sign.remove());
   }
+  armWake();
+  // the page hidden (another app, the home screen, the phone locked) and back: on a phone or a tablet the sound is
+  // suspended while hidden (iOS would cut it off mid-buffer anyway) and resumed on return; a call or an alarm
+  // (iOS's 'interrupted' state) likewise. If iOS wants a fresh tap before it plays again, the next tap does it.
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const away = () => { if (!touch || !ctx || ctx.state !== 'running') return; wanted = true; ctx.suspend().catch(() => {}); };
+  const back = () => { if (!ctx || !wanted || ctx.state === 'running' || document.visibilityState === 'hidden') return;
+    ctx.resume().then(() => { if (ctx.state === 'running') wanted = false; else armWake(); }, armWake); };
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? away() : back());
+  window.addEventListener('pagehide', away);
+  window.addEventListener('pageshow', back);
+  window.addEventListener('focus', back);
+  ctx.addEventListener('statechange', () => { if (ctx.state === 'interrupted') { wanted = true; armWake(); } else if (ctx.state === 'running') wanted = false; });
   B.begin('engine', 'ENGINE', { icon: 'bt:engine' });
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
@@ -82,6 +92,16 @@ function start() {
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   return true;
 }
+// the gesture that starts (or restarts) the sound: every kind of press and release, until the context runs
+let armed = false, wanted = false;
+const WAKE = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+function wake() {
+  start();
+  if (ctx && ctx.state === 'running') disarm();
+  else if (ctx) ctx.resume().then(() => { if (ctx.state === 'running') disarm(); }, () => {});
+}
+function disarm() { if (!armed) return; armed = false; for (const t of WAKE) window.removeEventListener(t, wake, true); }
+function armWake() { if (armed || typeof window === 'undefined') return; armed = true; for (const t of WAKE) window.addEventListener(t, wake, true); }
 
 // ------------------------------------------------------------------ storage: IndexedDB
 let dbp = null;

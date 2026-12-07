@@ -11,6 +11,10 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <mutex>
 
+#if JUCE_IOS
+bool s88TuneIosWebView(void* view); // IosWebView.mm
+#endif
+
 namespace {
 constexpr int screenW = 1024, screenH = 640; // logical pixels; the page draws crisp at any size
 
@@ -31,12 +35,26 @@ juce::File bundleResources() {
     return juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
 }
 
+// Where to look for them: the bundle's Resources; on iOS (flat bundles, cmake/ios.cmake) the app's own folder, and
+// for the AUv3 extension (STELLATE 88.app/PlugIns/X.appex) the app around it, which holds the one copy
+juce::Array<juce::File> resourceDirs() {
+    juce::Array<juce::File> dirs { bundleResources() };
+#if JUCE_IOS
+    const auto bundle = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    dirs.addIfNotAlreadyThere(bundle);
+    if (bundle.hasFileExtension("appex")) dirs.add(bundle.getParentDirectory().getParentDirectory());
+#endif
+    return dirs;
+}
+
 // A ui/ file by its path in ui/ ("os/views/v-mangle.js"): from the bundle's Resources if it is there (the big WAVs),
 // else from BinaryData (which has it as "os__views__v-mangle.js")
 bool readResource(const juce::String& file, juce::MemoryBlock& out) {
     if (file.isEmpty() || file.contains("..")) return false;
-    const auto f = bundleResources().getChildFile(file);
-    if (f.existsAsFile() && f.loadFileAsData(out)) return true;
+    for (const auto& dir : resourceDirs()) {
+        const auto f = dir.getChildFile(file);
+        if (f.existsAsFile() && f.loadFileAsData(out)) return true;
+    }
     int size = 0;
     const char* d = findResource(file.replace("/", "__"), size);
     if (d == nullptr) return false;
@@ -62,11 +80,18 @@ juce::String mimeFor(const juce::String& path) {
     if (ext == "ttf") return "font/ttf";
     if (ext == "wav") return "audio/wav";
     if (ext == "wasm") return "application/wasm";
+    if (ext == "webmanifest") return "application/manifest+json";
     return "application/octet-stream";
 }
 
+// Songs, presets and exports: ~/Music/STELLATE 88 on a desktop; on iOS the app's Documents, which the Files app shows
+// as On My iPhone > STELLATE 88 (the AUv3 has a Documents of its own, which only it sees)
 juce::File userFolder(const juce::String& sub) {
+#if JUCE_IOS
+    auto f = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(sub);
+#else
     auto f = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("STELLATE 88").getChildFile(sub);
+#endif
     f.createDirectory();
     return f;
 }
@@ -292,11 +317,18 @@ public:
     explicit Editor(Processor& p) : AudioProcessorEditor(p), proc(p), web(options()) {
         addAndMakeVisible(web);
         web.goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
+#if JUCE_IOS
+        // iOS: the app's window is the whole screen and an AUv3's view is the host's to size; the page fits the
+        // screen into whatever it is given (and a phone's opens in LO-RES), so no aspect ratio is forced here
+        setResizable(true, false);
+        setSize(screenW, screenH);
+#else
         constrainer.setFixedAspectRatio(double(screenW) / screenH);
         constrainer.setSizeLimits(screenW / 2, screenH / 2, screenW * 4, screenH * 4);
         setConstrainer(&constrainer);
         setResizable(true, true);
         setSize(proc.editorSize.x, proc.editorSize.y);
+#endif
         startTimerHz(30);
     }
 
@@ -323,8 +355,11 @@ private:
     }
 
     static std::optional<juce::WebBrowserComponent::Resource> resource(const juce::String& url) {
-        auto path = url.upToFirstOccurrenceOf("?", false, false).fromFirstOccurrenceOf("://", false, false);
-        path = path.fromFirstOccurrenceOf("/", false, false); // past the host
+        // a whole address (juce://juce.backend/os/gfx.js, https://juce.backend/...) or, from WKWebView (macOS and
+        // iOS), only its path (/os/gfx.js)
+        auto path = url.upToFirstOccurrenceOf("?", false, false).upToFirstOccurrenceOf("#", false, false);
+        if (path.contains("://")) path = path.fromFirstOccurrenceOf("://", false, false).fromFirstOccurrenceOf("/", false, false); // past the host
+        path = path.trimCharactersAtStart("/");
         if (path.isEmpty()) path = "index.html";
         juce::MemoryBlock b;
         path = juce::URL::removeEscapeChars(path);
@@ -379,6 +414,7 @@ private:
     }
 
     void call(const Args& a, Done done) {
+        pageReady = true; // (the page is up and talking: the status can go to it)
         const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
         auto S = [&](int k) { return a.size() > k ? a[k].toString() : juce::String(); };
         // the dialogs answer later, without the lock
@@ -397,6 +433,21 @@ private:
             }
             if (dialogOpen) { done(juce::var("")); return; }
             dialogOpen = true;
+#if JUCE_IOS
+            // iOS: the file is written to Documents/Exports first (the Files app shows it there even if the person
+            // cancels), then the system's document picker offers to save a copy anywhere (iCloud Drive, a USB
+            // stick, another app's folder)
+            {
+                const auto f = userFolder("Exports").getChildFile(name);
+                if (!s88::writeBase64File(f.getFullPathName().toStdString(), b64)) { dialogOpen = false; done(juce::var("")); return; }
+                chooser = std::make_unique<juce::FileChooser>("Export", f, "*." + f.getFileExtension().trimCharactersAtStart("."), true, false, this);
+                chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles, [this, f, done](const juce::FileChooser& fc) {
+                    dialogOpen = false;
+                    const auto u = fc.getURLResult();
+                    done(u.isEmpty() ? juce::var("") : juce::var(u.getFileName().isNotEmpty() ? juce::URL::removeEscapeChars(u.getFileName()) : f.getFileName()));
+                });
+            }
+#else
             chooser = std::make_unique<juce::FileChooser>("Export", userFolder("Exports").getChildFile(name), "*." + name.fromLastOccurrenceOf(".", false, false), true, false, this);
             chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                                  [this, b64, done](const juce::FileChooser& fc) {
@@ -405,6 +456,7 @@ private:
                                      if (f != juce::File() && !f.hasFileExtension("png")) f = f.withFileExtension("png");
                                      done(f != juce::File() && s88::writeBase64File(f.getFullPathName().toStdString(), b64) ? juce::var(f.getFullPathName()) : juce::var(""));
                                  });
+#endif
             return;
         }
         if (cmd == "importFile") {
@@ -415,11 +467,22 @@ private:
             chooser = std::make_unique<juce::FileChooser>("Import", userFolder(""), pats.isEmpty() ? "*" : pats.joinIntoString(";"), true, false, this);
             chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, done](const juce::FileChooser& fc) {
                 dialogOpen = false;
-                const auto f = fc.getResult();
                 juce::MemoryBlock b;
+#if JUCE_IOS
+                // iOS: the document picker gives a URL outside the app's sandbox (iCloud Drive, another app's files),
+                // readable only through it (JUCE keeps its security-scoped bookmark)
+                const auto u = fc.getURLResult();
+                std::unique_ptr<juce::InputStream> in;
+                if (!u.isEmpty()) in = u.createInputStream(juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress));
+                if (in == nullptr || in->readIntoMemoryBlock(b) <= 0) { done(juce::var()); return; }
+                const auto fileName = juce::URL::removeEscapeChars(u.getFileName());
+#else
+                const auto f = fc.getResult();
                 if (f == juce::File() || !f.loadFileAsData(b)) { done(juce::var()); return; }
+                const auto fileName = f.getFileName();
+#endif
                 auto* o = new juce::DynamicObject();
-                o->setProperty("name", f.getFileName());
+                o->setProperty("name", fileName);
                 o->setProperty("base64", juce::Base64::toBase64(b.getData(), b.getSize()));
                 done(juce::var(o));
             });
@@ -470,6 +533,12 @@ private:
     }
 
     void timerCallback() override {
+#if JUCE_IOS
+        if (!webViewTuned)
+            if (auto* peer = getPeer()) webViewTuned = s88TuneIosWebView(peer->getNativeHandle());
+#endif
+        // nothing to send before the page has loaded (WebKit would be asked to run it on an empty page)
+        if (!pageReady) return;
         std::string s;
         {
             const std::lock_guard<std::mutex> lock(proc.studioLock);
@@ -483,6 +552,10 @@ private:
     juce::WebBrowserComponent web;
     std::unique_ptr<juce::FileChooser> chooser;
     bool dialogOpen = false;
+    bool pageReady = false;
+#if JUCE_IOS
+    bool webViewTuned = false;
+#endif
 };
 
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }

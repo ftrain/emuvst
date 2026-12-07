@@ -281,11 +281,16 @@ const boundsLint = (from, R) => {
 // ======================================================================= which mode a screen opens in (spec 13.7)
 // ?lores=1 or ?lores=0 first; then, in a browser, the mode chosen last (localStorage); then a phone-sized touch screen
 // (a coarse pointer, and a viewport smaller than HI-RES's 1024 x 640) opens in LO-RES. The plugin's window and the
-// native app are never switched by themselves (their windows are sized for HI-RES; the app takes --lores)
+// native app are never switched by themselves (their windows are sized for HI-RES; the app takes --lores), but for
+// the plugin on an iPhone or an iPad (the iOS app, the AUv3 in GarageBand or AUM): there its view is the screen's
+// size, and a phone's opens in LO-RES by the same rule (not remembered: the plugin keeps nothing in the page)
 LO.query = search => { const m = /[?&]lores=([01])(&|$)/.exec(search || ''); return m ? m[1] === '1' : null; };
 LO.phone = (w, h, coarse) => !!coarse && (w < 1024 || h < 640);
+// iOS or iPadOS (an iPad's web view says Macintosh, but has a touch screen)
+LO.ios = nav => !!nav && (/iPhone|iPad|iPod/.test(nav.userAgent || '') || (/Macintosh/.test(nav.userAgent || '') && nav.maxTouchPoints > 1));
 LO.startMode = () => {
   const q = typeof location !== 'undefined' ? LO.query(location.search) : null; if (q != null) return q;
+  if (M.plugin && LO.ios(typeof navigator !== 'undefined' ? navigator : null)) return LO.phone(typeof innerWidth === 'number' ? innerWidth : 1024, typeof innerHeight === 'number' ? innerHeight : 640, true);
   if (!inBrowser()) return false;
   const st = store(); let v = null; try { v = st && st.getItem('s88.lores'); } catch (e) { /* none */ }
   if (v === '1' || v === '0') return v === '1';

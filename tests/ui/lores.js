@@ -53,6 +53,16 @@ module.exports = (H, assert) => {
       C.exec('view.lores', { on: 0 }); assert.strictEqual(LO.startMode(), false);
       M.plugin = true; delete st['s88.lores']; assert.strictEqual(LO.startMode(), false, 'the plugin: never by itself'); C.exec('view.lores', { on: 1 }); assert.strictEqual(st['s88.lores'], undefined, 'nor remembered'); C.exec('view.lores', { on: 0 });
     } finally { M.plugin = plug; delete global.localStorage; H.frames(2); }
+    // the plugin on iOS (the iPhone app, the AUv3): a phone opens in LO-RES, an iPad (its web view says Macintosh) in HI-RES
+    const iphone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', maxTouchPoints: 5 };
+    const ipad = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)', maxTouchPoints: 5 };
+    assert(LO.ios(iphone) && LO.ios(ipad) && !LO.ios({ userAgent: ipad.userAgent, maxTouchPoints: 0 }) && !LO.ios(null), 'iOS and iPadOS told from a Mac');
+    const had = Object.getOwnPropertyDescriptor(global, 'navigator'), size = [global.innerWidth, global.innerHeight], plug2 = M.plugin;
+    try {
+      M.plugin = true; Object.defineProperty(global, 'navigator', { value: iphone, configurable: true, writable: true }); global.innerWidth = 852; global.innerHeight = 393;
+      assert.strictEqual(LO.startMode(), true, 'the iOS plugin on a phone: LO-RES by itself');
+      global.innerWidth = 1194; global.innerHeight = 834; assert.strictEqual(LO.startMode(), false, 'on an iPad: HI-RES');
+    } finally { M.plugin = plug2; if (had) Object.defineProperty(global, 'navigator', had); else delete global.navigator; global.innerWidth = size[0]; global.innerHeight = size[1]; }
   };
 
   T['lo-res: every page, view, card and sheet draws in every kind of track; no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
