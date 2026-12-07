@@ -23,9 +23,9 @@ inline float ringAt(const std::vector<int16_t>& r, double p) {
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
-void InsertProc::prepare(double rate) {
+void InsertProc::prepare(double rate, bool withRing) {
     sr = rate;
-    for (auto& r : ring) r.assign(size_t(sr * 3), 0);
+    for (auto& r : ring) r.assign(withRing ? size_t(sr * 3) : 0, 0);
     reset();
 }
 
@@ -33,6 +33,8 @@ void InsertProc::reset() {
     ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0;
     cPk = cMs = cGr = 0;
     tA1 = tA2 = tR1 = tR2 = 0;
+    gPk = 0; gGain = 1; gHold = 0; gOpen = true;
+    keyHpf.reset(); keyHz = -1;
     tone.reset();
     hold[0] = hold[1] = 0;
     holdN = 0;
@@ -45,7 +47,7 @@ void InsertProc::reset() {
     lastBeats = -1;
 }
 
-void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed) {
+void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const float* key) {
     if (s.type != type) { // a new effect fades in from dry
         if (s.type != INS_OFF) { reset(); wet = 0; }
         type = s.type == INS_OFF && wet > 1e-4f ? type : s.type;
@@ -55,6 +57,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
     if (type == INS_OFF || (target == 0 && wet < 1e-4f)) { wet = 0; type = s.type; return; }
     const float wk = float(1 - std::exp(-1 / (0.01 * sr)));
     // the chopper keeps its ring running and works on the whole block
+    if (type == INS_CHOPPER && ring[0].empty()) return; // (a pad strip has no CHOPPER)
     if (type == INS_CHOPPER) {
         // process wet into the buffers, mixing with dry inside
         chopper(s, L, R, n, clk, seed);
@@ -63,6 +66,11 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         return;
     }
     const float* p = s.p;
+    // the key (section 35): through its high-pass when the slot has one (designed when it moves, a block at a time)
+    const float khz = key != nullptr && s.keyHp > 0 ? float(eq::cutHz(s.keyHp)) : 0.f;
+    if (khz > 0 && khz != keyHz) { if (keyHz <= 0) keyHpf.reset(); keyHpf.highpass(khz, 0.7071, sr); }
+    keyHz = khz;
+    auto keyAt = [&](int i) { return khz > 0 ? keyHpf.run(key[i], 0) : key[i]; };
     // moving: a parameter differs from the last block's; each glides across the block (still: exactly as ever)
     const bool moving = haveLast && (p[0] != lastP[0] || p[1] != lastP[1] || p[2] != lastP[2] || p[3] != lastP[3]);
     const float inv = 1.f / float(std::max(1, n));
@@ -199,16 +207,20 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         // move: the curve every sample, the times every 16.
         float thr = dyn::thresholdDb(p[0]), rat = dyn::ratio(p[1]);
         double atk = std::exp(-1 / (dyn::attackMs(p[2]) * 0.001 * sr)), rel = std::exp(-1 / (dyn::releaseMs(p[3]) * 0.001 * sr));
-        float mk = dyn::makeupDb(thr, rat);
+        // (keyed by another part, section 35, it ducks: no makeup, the part as it was between the key's hits)
+        const bool duck = key != nullptr && s.key >= 0;
+        float mk = duck ? 0.f : dyn::makeupDb(thr, rat);
         const double msK = 1 - std::exp(-1 / (0.005 * sr));
         for (int i = 0; i < n; ++i) {
             if (moving) { // the curve every sample (its makeup is heard at once); the times every 16
-                thr = dyn::thresholdDb(at(0, i)); rat = dyn::ratio(at(1, i)); mk = dyn::makeupDb(thr, rat);
+                thr = dyn::thresholdDb(at(0, i)); rat = dyn::ratio(at(1, i)); mk = duck ? 0.f : dyn::makeupDb(thr, rat);
                 if ((i & 15) == 0) { atk = std::exp(-1 / (dyn::attackMs(at(2, i)) * 0.001 * sr)); rel = std::exp(-1 / (dyn::releaseMs(at(3, i)) * 0.001 * sr)); }
             }
-            const float x = std::max(std::fabs(L[i]), std::fabs(R[i]));
+            // the detector hears the track, or its key (section 35: another track, a pad, the track high-passed)
+            const float kx = key != nullptr ? keyAt(i) : 0.f;
+            const float x = key != nullptr ? std::fabs(kx) : std::max(std::fabs(L[i]), std::fabs(R[i]));
             cPk = x > cPk ? x : float(cPk * rel + x * (1 - rel));
-            cMs += float(((L[i] * L[i] + R[i] * R[i]) * 0.5f - cMs) * msK);
+            cMs += float(((key != nullptr ? kx * kx : (L[i] * L[i] + R[i] * R[i]) * 0.5f) - cMs) * msK);
             const float lv = 0.5f * (20 * std::log10(cPk + 1e-9f)) + 0.5f * (10 * std::log10(cMs + 1e-12f));
             const float want = dyn::compGainDb(lv, thr, rat);
             cGr = want < cGr ? float(want + (cGr - want) * atk) : float(want + (cGr - want) * rel);
@@ -219,6 +231,35 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         }
         if (std::fabs(cPk) < 1e-20f) cPk = 0;
         if (cMs < 1e-30f) cMs = 0;
+        break;
+    }
+    case INS_NGATE: {
+        // NOISE GATE (section 35): a peak follower (instant up, 10 ms down) on the track or its key, in dB; open over the
+        // threshold, closed 3 dB under it after a 15 ms hold; the gain glides open over the attack and closed over the
+        // release, down to the RANGE (80 dB: shut; less: an expander's dip). Keyed, it is the gated snare and the
+        // ducking trick's other half: a pad that opens only when the kick plays.
+        float thr = dyn::gateThresholdDb(p[0]), floorG = std::pow(10.f, -dyn::gateRangeDb(p[1]) / 20);
+        float atk = float(1 - std::exp(-1 / (dyn::gateAttackMs(p[2]) * 0.001 * sr))), rel = float(1 - std::exp(-1 / (dyn::gateReleaseMs(p[3]) * 0.001 * sr)));
+        const float pkRel = float(std::exp(-1 / (0.010 * sr)));
+        const int hold = int(dyn::GATE_HOLD_MS * 0.001 * sr);
+        for (int i = 0; i < n; ++i) {
+            if (moving && (i & 15) == 0) {
+                thr = dyn::gateThresholdDb(at(0, i)); floorG = std::pow(10.f, -dyn::gateRangeDb(at(1, i)) / 20);
+                atk = float(1 - std::exp(-1 / (dyn::gateAttackMs(at(2, i)) * 0.001 * sr))); rel = float(1 - std::exp(-1 / (dyn::gateReleaseMs(at(3, i)) * 0.001 * sr)));
+            }
+            const float x = key != nullptr ? std::fabs(keyAt(i)) : std::max(std::fabs(L[i]), std::fabs(R[i]));
+            gPk = x > gPk ? x : gPk * pkRel;
+            const float lv = 20 * std::log10(gPk + 1e-9f);
+            if (lv > thr) { gOpen = true; gHold = hold; }
+            else if (lv < thr - dyn::GATE_HYST_DB) { if (gHold > 0) --gHold; else gOpen = false; }
+            const float tg = gOpen ? 1.f : floorG;
+            gGain += (tg - gGain) * (tg > gGain ? atk : rel);
+            wet += (target - wet) * wk;
+            const float g = 1 - wet + wet * gGain;
+            L[i] *= g;
+            R[i] *= g;
+        }
+        if (gPk < 1e-20f) gPk = 0;
         break;
     }
     case INS_TRANSIENT: {
@@ -311,11 +352,22 @@ void InsertProc::chopper(const InsertSlot& s, float* L, float* R, int n, const C
 }
 
 void TrackStrip::process(const float* L, const float* R, float level, float pan, bool muted, const float* sends,
-                         float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr) {
+                         float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr, int pre) {
     const float p = clampf(pan / 100, -1, 1), lv = muted ? 0.f : clampf(level, 0, 200) / 100;
     const float tl = lv * std::min(1.f, 1 - p), tr = lv * std::min(1.f, 1 + p);
     const float k = float(1 - std::exp(-1 / (0.004 * sr)));
-    if (gl < 0) { gl = tl0 = tl; gr = tr0 = tr; for (int s = 0; s < numFx; ++s) gs[s] = ts0[s] = sends[s]; }
+    if (gl < 0) { gl = tl0 = tl; gr = tr0 = tr; gm = muted ? 0.f : 1.f; for (int s = 0; s < numFx; ++s) gs[s] = ts0[s] = sends[s]; }
+    if (pre & ((1 << numFx) - 1)) { // (section 35) a pre-fader send: the strip's input, cut only by the mute
+        const float tm = muted ? 0.f : 1.f;
+        for (int i = 0; i < n; ++i) {
+            gm += (tm - gm) * k;
+            for (int s = 0; s < numFx; ++s) {
+                if (!((pre >> s) & 1)) continue;
+                const float g = (ts0[s] + (sends[s] - ts0[s]) * float(i + 1) / float(std::max(1, n))) * gm;
+                if (g > 1e-5f) { sendL[s][i] += L[i] * g; sendR[s][i] += R[i] * g; }
+            }
+        }
+    } else gm = muted ? 0.f : 1.f;
     // the targets glide in a line across the block (a ramp's steps join up), and a 4 ms one-pole takes off the corners
     const float inv = 1.f / float(std::max(1, n)), dl = (tl - tl0) * inv, dr = (tr - tr0) * inv;
     float ds[numFx];
@@ -333,7 +385,7 @@ void TrackStrip::process(const float* L, const float* R, float level, float pan,
         pk = std::max(pk, std::fabs(l) + std::fabs(r));
         for (int s = 0; s < numFx; ++s) {
             gs[s] += (ts0[s] + ds[s] * fi - gs[s]) * k;
-            if (gs[s] > 1e-5f) { sendL[s][i] += l * gs[s]; sendR[s][i] += r * gs[s]; }
+            if (gs[s] > 1e-5f && !((pre >> s) & 1)) { sendL[s][i] += l * gs[s]; sendR[s][i] += r * gs[s]; }
         }
     }
     peak = pk;

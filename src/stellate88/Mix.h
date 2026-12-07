@@ -35,6 +35,14 @@ struct MixStatus {
     float lufsM = -100, lufsS = -100, lufsI = -100; // momentary (400 ms), short-term (3 s), integrated since play
     float truePeak = -100;                          // dBTP, the last 3 s
     float limiterGr = 0, glueGr[3] = {}, tapeDb = 0; // dB of reduction (limiter, glue per band), tape's saturation
+    // ---- the MXA-88 desk (section 35): the output's phase correlation (-1..+1, 300 ms) and its mid and side (dB, 300 ms);
+    // each strip's dynamics (its inserts' deepest reduction now, dB >= 0: a keyed compressor pumping shows here); the
+    // groups' meters (peak, 0..1+) and theirs; each pad strip's meter (a DRUMS track's, while split out); the master EQ on
+    float corr = 1, midDb = -100, sideDb = -100;
+    float dynGr[numTracks] = {};
+    float groupPeak[numGroups] = {}, groupGr[numGroups] = {};
+    float padPeak[numTracks][8] = {};
+    bool masterEq = false;
 };
 
 class TrackTrim {

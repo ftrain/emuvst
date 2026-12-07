@@ -28,7 +28,8 @@ enum DestField {
     F_DRV_SPEED, F_DRV_VIB_DEPTH, F_DRV_VIB_SPEED, F_DRV_VIB_DELAY, F_DRV_PORTA, // the music driver's (section 24)
     // the track's
     F_T_LEVEL, F_T_PAN, F_T_SEND, F_T_EQ, F_T_INS, F_T_INSMIX, // (op: the send 0..2, the EQ band 0..3, the insert 0..2; sub: its parameter)
-    F_T_PADMUTE // a DRUMS track's pad (op: 0..7) silent from a step on: a lane's value 64 and up mutes it (Sequencer.cpp); no route moves it
+    F_T_PADMUTE, // a DRUMS track's pad (op: 0..7) silent from a step on: a lane's value 64 and up mutes it (Sequencer.cpp); no route moves it
+    F_T_KEYHP, F_T_PADLEVEL, F_T_PADPAN, F_T_PADSEND // the MXA-88 desk (section 35): an insert's key high-pass (op: the insert); a pad strip's (op: the pad; sub: the send)
 };
 int padMuteDest(int pad); // PAD n MUTE's index (pad 0..7)
 

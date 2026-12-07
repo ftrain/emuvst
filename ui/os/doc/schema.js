@@ -46,6 +46,20 @@ function build(M) {
   // a route: a source (M.MOD_SRCS: 12 LFO 3, 13 LFO 4), a destination by name (M.DESTS; an older song's number reads as
   // the name it always was: M.destId), an amount
   const route = obj({ src: int(0, (M.MOD_SRCS || []).length - 1 || 13, 0), dst: either(oneOf(M.DESTS ? M.DESTS.map(x => x.id) : ['OFF'], 'OFF'), int(0, 24, 0)), amt: num(-100, 100, 0) });
+  // an insert slot (a track's, a GROUP's, a pad strip's). key, keyPad, keyHp (section 35): what a COMPRESSOR or NOISE
+  // GATE listens to: -1 the track itself, or another track (by index; keyPad -1 the whole track, 0..7 one pad of a kit);
+  // the key's high-pass, 0 off, else the LOW CUT's scale (M.eqCutHz)
+  const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1),
+    key: int(-1, (M.MAX_TRACKS || 8) - 1, -1), keyPad: int(-1, 7, -1), keyHp: num(0, 127, 0) });
+  S.insert = insert;
+  // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
+  // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
+  // 90 = 8 kHz: M.eqLowHz, M.eqMidHz, M.eqQ, M.eqHighHz). Missing: flat (bypassed). A track's, a GROUP's, a pad's, the master's
+  const eqS = (() => { const d = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 };
+    return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF), cut: num(0, 127, 0) }); })(); // (cut: LOW CUT, 0 off; M.eqCutHz)
+  // ---- the MXA-88 desk (section 35): a kit pad's strip (in the kit, so a kit preset carries it; missing: as it came,
+  // pass-through): level (100 unity), pan, sends A..C (sendPre: before its fader), one insert, the EQ
+  S.padStrip = obj({ level: num(0, 127, 100), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), sendPre: arr(bit(0), 3, 3), insert: nul(insert), eq: nul(eqS) });
   S.patch = obj({
     name: str(24, 'INIT'), algo: int(0, 11, 11), filter: int(0, 6, 1), cut: num(0, 127, 110), res: num(0, 127, 10), drive: num(0, 127, 0), grit: num(0, 127, 0),
     keytrack: num(0, 100, 30), fenv: num(-127, 127, 0), menv: env, glide: num(0, 5000, 0), glideMode: int(0, 2, 0), accent: num(0, 100, 50), panMode: int(0, 3, 0),
@@ -54,6 +68,7 @@ function build(M) {
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 16),
     drv: nul(S.drv), // ---- the music driver (section 24): none, or its tables
+    strip: nul(S.padStrip), // ---- the MXA-88 desk: a kit pad's strip (section 35)
   });
   // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
   // ph its own phonemes (ARPAbet), cl how many ms before the beat its consonants start (-1: as long as they are)
@@ -73,7 +88,6 @@ function build(M) {
   S.pattern = obj({ name: str(16, 'A'), len: int(1, 64, 16), notes: arr(S.note, 0, 4096), mangles: arr(S.mangle, 0, 16), lanes: arr(S.lane, 0, 32), subs: arr(S.sub, 0, 8) }, { req: ['name', 'len', 'notes'] });
   // two SUBs overlap when their steps and their rows both meet
   S.subsOverlap = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len && a.lo <= b.hi && b.lo <= a.hi;
-  const insert = obj({ type: oneOf(M.INSERT_TYPES.map(t => t.name), 'OFF'), p: arr(num(0, 100, 50), 0, 8), steps: int(0, 0xFFFF, 0xFFFF), mix: num(0, 100, 100), mode: int(0, 2, 0), on: bit(1) });
   // (lyric: a chant's, a word a note across the whole form, runs to 430 characters (ORGANUM, seed 8735); at 400 the
   // kernel refused the band's build and BUILD did nothing: the flake 'built: undefined')
   S.track = obj({
@@ -84,12 +98,14 @@ function build(M) {
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'PROGRAM'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
     lang: oneOf(['EN', 'LA', 'JA'], 'EN'), wordsFrom: int(-1, 15, -1), // the words' language; a track whose words it sings, by time (-1: its own)
-    // the strip EQ (14.1): 0..127 each; gains 64 flat (0 -15 dB, 127 +15 dB); the frequencies and Q on log scales through
-    // their defaults (lowF 20..500 Hz, 64 = 100 Hz; midF 200 Hz..8 kHz, 55 = 1 kHz; midQ 0.3..6, 51 = 1; highF 1.5..16 kHz,
-    // 90 = 8 kHz: M.eqLowHz, M.eqMidHz, M.eqQ, M.eqHighHz). Missing: flat (bypassed)
-    eq: (() => { const d = M.EQ_DEFAULTS ? M.EQ_DEFAULTS() : { on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 };
-      return obj({ on: bit(d.on), low: num(0, 127, d.low), lowF: num(0, 127, d.lowF), mid: num(0, 127, d.mid), midF: num(0, 127, d.midF), midQ: num(0, 127, d.midQ), high: num(0, 127, d.high), highF: num(0, 127, d.highF), cut: num(0, 127, 0) }); })(), // (cut: LOW CUT, 0 off; M.eqCutHz)
+    eq: eqS, // the strip EQ (14.1; missing: flat)
+    // ---- the MXA-88 desk (section 35): where the strip goes (0 the master, n GROUP n), the sends taken before the fader,
+    // the polarity inverted
+    out: int(0, M.MAX_GROUPS || 2, 0), sendPre: arr(bit(0), 3, 3), phase: bit(0),
   }, { req: ['name', 'mode', 'patterns'] });
+  // ---- the MXA-88 desk (section 35): a GROUP bus, a strip of its own: inserts, EQ, level, pan, sends, mute, solo
+  S.group = obj({ name: str(16, 'GROUP'), level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), sendPre: arr(bit(0), 3, 3),
+    mute: bit(0), solo: bit(0), inserts: arr(insert, 0, 3), eq: eqS }, { req: ['name'] });
   // a track's padMute, padSolo: a DRUMS track's pads muted and soloed live (bit n: pad n; a solo plays only its pads)
   // a scene: which pattern each track plays (-1: it rests), and the pads it drops on each drum track (padMute); a section: a scene placed in the song for some bars
   // chord sequences (a song has many; a scene picks one): a degree in the key or a fixed root, a quality, an inversion,
@@ -115,7 +131,9 @@ function build(M) {
     machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN'], 'PERIOD') }), // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
     // MXA-88 (src/stellate88/Mix.h, Master.h): the master section; every field optional (an old arbiter is ignored)
     mix: obj({ gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
-      tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1) }),
+      tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1),
+      eq: eqS }), // (section 35: the master EQ; missing: flat)
+    groups: arr(S.group, 0, M.MAX_GROUPS || 2), // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
     // DSP-88 REMIX (src/stellate88/Remix.h): names are stored; an index (host automation) loads too
     remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, 12, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
       quant: oneOf(M.REMIX_QUANTS, 'BEAT'), mix: num(0, 100, 100), target: int(-1, 15, -1), seed: int(0, 1e9, 1), slice: oneOf(M.REMIX_SLICES, 'SHRINK'),

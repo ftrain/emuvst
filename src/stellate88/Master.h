@@ -9,6 +9,7 @@
 // All on by default at gentle settings. Latency: latency() samples (the limiter's lookahead), constant.
 #pragma once
 #include "Fx.h"
+#include "Eq.h"
 #include "Mix.h"
 
 namespace s88 {
@@ -71,6 +72,8 @@ private:
     uint32_t histCount[HIST] = {};
     bool wasPlaying = false;
     float trim = -1, trimNow = 1;
+    StripEq eq;                       // the master EQ (section 35)
+    double cLR = 0, cLL = 0, cRR = 0; // the phase meter's averages
 };
 
 } // namespace s88

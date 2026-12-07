@@ -36,7 +36,10 @@ enum TrackMode { MODE_POLY, MODE_MONO, MODE_LEGATO, MODE_DRUMS };
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
               FX_TAPE, FX_SHIMMER, FX_COUNT };
 // the per-track insert (section 3 of docs/STELLATE88.md)
-enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRUSHER, INS_AUTOPAN, INS_COMPRESSOR, INS_TRANSIENT, INS_COUNT };
+// (NOISE GATE, section 35: a gate and expander on the track's level, keyable; appended, the numbering above holds)
+enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRUSHER, INS_AUTOPAN, INS_COMPRESSOR, INS_TRANSIENT, INS_NGATE, INS_COUNT };
+// the dynamics that hear a key (section 35): COMPRESSOR and NOISE GATE
+inline bool insertKeyed(int type) { return type == INS_COMPRESSOR || type == INS_NGATE; }
 extern const char* const INSERT_NAMES[INS_COUNT];
 // synced times: ECHO_SYNC for the delays (beats), RATE_SYNC for modulation, inserts and the stutter (beats)
 constexpr int numEchoSync = 9, numRateSync = 8;
@@ -161,6 +164,27 @@ struct Driver {
     }
 };
 
+// key, keyPad, keyHp (section 35, the MXA-88 desk): what a COMPRESSOR or NOISE GATE listens to. key -1 the track itself,
+// 0..7 another track's voices (before its inserts, EQ and fader; heard muted too: a silent key track is a trick of the
+// trade); keyPad -1 the whole track, 0..7 one pad of a DRUMS key (the kick); keyHp the key's high-pass (0 off, 1..127
+// on the LOW CUT's scale, 20..500 Hz), so the bass does not pump the detector. Missing: -1, -1, 0: as ever.
+struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1;
+                    int key = -1, keyPad = -1; float keyHp = 0; };
+constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
+// ---- the MXA-88 desk (section 35): a DRUMS track's pad strip. Each pad of a kit has its own strip, kept in the kit
+// (kit[k].strip, so a kit preset carries it): one insert, the strip EQ, a level (100 is unity, 0..127), a pan (a
+// balance, as a track's) and sends A..C (pre or post its fader). The pads' strips sum into the drum track's own strip,
+// which is the kit's bus (its inserts, EQ, fader and sends). A pad whose strip is as it came (pass()) is not split out:
+// it plays into the track as it always did, so an old song sounds the same.
+struct PadStrip {
+    float level = 100, pan = 0;
+    float sends[3] = { 0, 0, 0 };
+    int sendPre = 0;
+    InsertSlot insert; // OFF: none
+    EqSettings eq;
+    bool pass() const { return level == 100 && pan == 0 && sends[0] == 0 && sends[1] == 0 && sends[2] == 0 && insert.type == INS_OFF && eq.flat(); }
+};
+
 struct Patch {
     std::string name = "INIT";
     int algo = ALGO_LAYER, filter = 1;
@@ -187,6 +211,7 @@ struct Patch {
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
     Driver drv;   // ---- the music driver (section 24)
+    PadStrip strip; // ---- the MXA-88 desk: a kit pad's strip (section 35; a patch that is not a pad ignores it)
 };
 
 // g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
@@ -239,8 +264,6 @@ int spellChord(const Chord& c, const int* prev, int nprev, int low, int* out); /
 // a track's follow: OFF, DEGREE (in the scale; the default), SEMITONE (the riff's shape), CHORD TONES (each note to the nearest)
 enum FollowMode { FOLLOW_OFF, FOLLOW_DEGREE, FOLLOW_SEMITONE, FOLLOW_TONES };
 extern const char* const FOLLOW_NAMES[4];
-struct InsertSlot { int type = INS_OFF; float p[4] = { 50, 50, 50, 50 }; int steps = 0xFFFF; float mix = 100; int mode = 0; int on = 1; };
-constexpr int maxInserts = 3; // a track's inserts, in series before its level and sends
 
 // A mangle (section 4): its type and parameters by index (see MANGLES in Mangles.h and ui/model.js), and its text.
 constexpr int maxMangles = 8, mangleParams = 8;
@@ -301,6 +324,9 @@ struct Track {
     float level = 80, pan = 0;
     float sends[3] = { 0, 0, 0 };
     int mute = 0, solo = 0;
+    // ---- the MXA-88 desk (section 35): where the strip goes (0 the master, 1..numGroups a GROUP), which sends are taken
+    // before the fader (bit k: send k pre-fader; it still follows the mute), and the polarity (1: inverted, at the input)
+    int out = 0, sendPre = 0, phase = 0;
     // a DRUMS track's pads muted and soloed live (bit n: pad n); solo means only those pads play. Not on other tracks
     int padMute = 0, padSolo = 0;
     std::vector<Pattern> patterns;
@@ -349,6 +375,7 @@ struct FxSlot { int type = FX_OFF; float p[4] = { 50, 50, 50, 50 }; float ret = 
 
 // ---- MXA-88: song.mix, the track trim and the master section (Mix.h, Master.h); an old song's "arbiter" is ignored
 struct MixSettings {
+    EqSettings eq;           // the master EQ (section 35), first in the master section; missing: flat (bypassed)
     float gain = 0;          // dB, -24..24: the song's trim into the master section (the leveller sets it)
     int monoBass = 1;        // mono below monoHz on the master
     float monoHz = 120;
@@ -368,6 +395,19 @@ struct MachineSettings { int dac = DAC_PERIOD; };
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
 struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
 
+// ---- the MXA-88 desk (section 35): two GROUP buses (for the voices, the guitars: a drum track is its own kit's bus). A track whose out is n sums into group n (after its
+// fader and pan) instead of the master; the group has a strip's inserts, EQ, level, pan, sends (pre or post), mute
+// and solo, and goes to the master. song.groups: the groups the song has (missing: none, as every song before them).
+constexpr int numGroups = 2;
+struct GroupBus {
+    std::string name;
+    float level = 80, pan = 0;
+    float sends[numFx] = {};
+    int sendPre = 0, mute = 0, solo = 0;
+    std::array<InsertSlot, maxInserts> inserts;
+    int nInserts = 0;
+    EqSettings eq;
+};
 struct Song {
     std::string name;
     double bpm = 120;
@@ -378,6 +418,9 @@ struct Song {
     int nTracks = 8;
     int loop[2] = { 0, 1 }; // the song's bars: 0 to the sections' end
     std::array<FxSlot, numFx> fx;
+    std::array<GroupBus, numGroups> groups; // ---- the MXA-88 desk: the first nGroups are the song's
+    int nGroups = 0;
+    int outOf(const Track& t) const { return t.out >= 1 && t.out <= nGroups ? t.out : 0; } // a GROUP the song has, else 0
     float master = 85;
     std::vector<Scene> scenes;
     std::vector<Section> sections;
@@ -450,7 +493,11 @@ constexpr int P_REMIX_MODE = P_STUTTER_LEN + 1, P_REMIX_LEN = P_REMIX_MODE + 1, 
 // appended (the numbering above holds): each track's strip EQ, 4 a track: EQ LOW, EQ MID, EQ MID FREQ, EQ HIGH (0..127)
 enum EqParam { EP_LOW, EP_MID, EP_MIDF, EP_HIGH, EP_COUNT };
 constexpr int P_EQ = P_REMIX_MIX + 1;
-constexpr int numParams = P_EQ + numTracks * EP_COUNT;
+// appended (section 35): each GROUP's LEVEL, PAN, SEND A..C, then the master EQ's LOW, MID, MID FREQ, HIGH
+enum GroupParam { GP_LEVEL, GP_PAN, GP_SENDA, GP_SENDB, GP_SENDC, GP_COUNT };
+constexpr int P_GROUP = P_EQ + numTracks * EP_COUNT;
+constexpr int P_MEQ = P_GROUP + numGroups * GP_COUNT;
+constexpr int numParams = P_MEQ + EP_COUNT;
 // Perform-only targets after the host parameters: a track's MUTE (ramp only; not automatable)
 constexpr int P_MUTE = numParams, numPerformTargets = numParams + numTracks;
 int paramIndex(const std::string& id); // "t1_level" .. "stutterLen", "t3_mute"; -1 if unknown

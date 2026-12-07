@@ -69,6 +69,7 @@ struct Command {
         MotionStop,   // a: target (-1: all)
         Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16, u: seed
         RemixStop,    // a: 1 now, 0 at the next grid point (a held remix)
+        SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
     } type = Play;
     int a = 0, b = 0, c = 0, d = 0;
     uint32_t u = 0;
@@ -210,6 +211,10 @@ public:
 private:
     // Engine.cpp (the voices)
     void renderTrackVoices(int t, int i0, int i1);
+    // ---- the MXA-88 desk (section 35): which pads of each DRUMS track play into their own strips (split), and which
+    // tracks and pads a COMPRESSOR or NOISE GATE listens to (keys), worked out each block
+    void deskMasks();
+    float renderPadVoice(Voice& v, int t, int i0, int i1);
     void voiceStatus(int t, float decay);
     void releaseTrack(int t, bool hard);
     // Sequencer.cpp
@@ -328,6 +333,25 @@ private:
     isd::Converter convs[numTracks];   // after the voices (and their DC blocker), before the inserts
     int dacMode = -1;                  // the song's machine.dac last block (a change wakes the converters clean)
     TrackStrip strips[numTracks];
+    // ---- the MXA-88 desk (section 35)
+    InsertProc groupIns[numGroups][maxInserts];
+    StripEq groupEqs[numGroups];
+    TrackStrip groupStrips[numGroups];
+    std::vector<float> groupBuf;               // numGroups * 2 * maxBlock
+    InsertProc padIns[numTracks][8];           // (no CHOPPER: no ring)
+    StripEq padEqs[numTracks][8];
+    TrackStrip padStrips[numTracks][8];
+    isd::Converter padConvs[numTracks][8];      // a split pad's own converter (the chip's ladder: its individual output)
+    float padDc[numTracks][8][4] = {};         // and its DC blocker (x1 L R, y1 L R)
+    std::vector<float> padBuf;                 // numTracks * 8 * 2 * maxBlock: the split pads' voices
+    std::vector<float> keyBuf;                 // numTracks * maxBlock: a keyed track's voices, mono
+    std::vector<float> keyPadBuf;              // numTracks * 8 * maxBlock: a keyed pad's voices, mono
+    std::vector<float> keyScratch;             // 2 * maxBlock: a keyed pad's voice, on its way into its track
+    std::vector<float> ownKey;                 // maxBlock: a slot's own signal as its key (when it high-passes it)
+    int padSplit[numTracks] = {}, padKeyMask[numTracks] = {}, trackKeyMask = 0;
+    float* voiceOut = nullptr;                 // where a voice plays (nullptr: its track)
+    bool monitorMono = false;
+    float padPeaks[numTracks][8] = {}, groupPeaks[numGroups] = {};
     Remix remixer;           // ---- DSP-88 REMIX (Remix.h), in the old stutter's place
     bool hostStutter = false; // the STUTTER parameter's last state (its edges trigger and release the REMIX)
 

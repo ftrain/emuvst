@@ -298,6 +298,12 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# the MXA-88 desk (section 35): the sidechain key, the NOISE GATE, pre-fader sends, polarity, the GROUPs, the pad strips,
+# the master EQ, the phase meter, MONO, the host parameters; songs without them sample for sample as before
+add_executable(s88mixdesk tests/s88mixdesk.cpp)
+target_link_libraries(s88mixdesk PRIVATE s88_engine)
+add_test(NAME s88mixdesk COMMAND s88mixdesk WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)

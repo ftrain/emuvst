@@ -44,7 +44,7 @@ const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
                                          "TAPE ECHO", "SHIMMER" };
-const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT" };
+const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "FILTER", "DRIVE", "CRUSHER", "AUTOPAN", "COMPRESSOR", "TRANSIENT", "NOISE GATE" };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
 const char* const SMOOTH_NAMES[numSmooth] = { "JUMP", "STEP", "1/4", "1 BAR", "2 BARS", "4 BARS", "1/2", "8 BARS" };
@@ -70,6 +70,41 @@ int patchCost(const Patch& p) {
 namespace {
 float num(const Json& j, const char* k, float d) { return float(j[k].num(d)); }
 int inum(const Json& j, const char* k, int d) { return j[k].integer(d); }
+// an insert slot (a track's, a group's, a pad's): its type by name, four parameters, the gate's steps, its mix, and the
+// key a COMPRESSOR or NOISE GATE listens to (section 35)
+void insertSlotFrom(const Json& ins, InsertSlot& is) {
+    is = InsertSlot {};
+    is.type = insertTypeIndex(ins["type"].str("OFF"));
+    for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
+    is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
+    is.mix = clampf(num(ins, "mix", 100), 0, 100);
+    is.mode = std::clamp(inum(ins, "mode", 0), 0, 2);
+    is.on = inum(ins, "on", 1) ? 1 : 0;
+    is.key = std::clamp(inum(ins, "key", -1), -1, numTracks - 1);
+    is.keyPad = std::clamp(inum(ins, "keyPad", -1), -1, 7);
+    is.keyHp = clampf(num(ins, "keyHp", 0), 0, 127);
+}
+// a strip EQ (14.1): missing, flat
+void eqFrom(const Json& e, EqSettings& q) {
+    if (!e.isObject()) return;
+    q.on = inum(e, "on", 1) ? 1 : 0;
+    q.low = clampf(num(e, "low", 64), 0, 127); q.lowF = clampf(num(e, "lowF", q.lowF), 0, 127);
+    q.mid = clampf(num(e, "mid", 64), 0, 127); q.midF = clampf(num(e, "midF", q.midF), 0, 127);
+    q.midQ = clampf(num(e, "midQ", q.midQ), 0, 127);
+    q.high = clampf(num(e, "high", 64), 0, 127); q.highF = clampf(num(e, "highF", q.highF), 0, 127);
+    q.cut = clampf(num(e, "cut", 0), 0, 127); // (LOW CUT; missing: off)
+}
+// a kit pad's strip (section 35; missing: pass-through)
+void padStripFrom(const Json& j, PadStrip& s) {
+    s = PadStrip {};
+    if (!j.isObject()) return;
+    s.level = clampf(num(j, "level", 100), 0, 127);
+    s.pan = clampf(num(j, "pan", 0), -100, 100);
+    for (int k = 0; k < 3; ++k) { s.sends[k] = clampf(float(j["sends"][size_t(k)].num(0)), 0, 100); if (j["sendPre"][size_t(k)].integer(0)) s.sendPre |= 1 << k; }
+    const Json& ij = j["insert"];
+    if (ij.isObject()) insertSlotFrom(ij, s.insert);
+    eqFrom(j["eq"], s.eq);
+}
 
 Env envFrom(const Json& j, Env d) {
     if (!j.isObject()) return d;
@@ -538,6 +573,7 @@ Patch patchFromJson(const Json& j, int version) {
         }
         for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
         p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
+        padStripFrom(j["strip"], p.strip); // ---- the MXA-88 desk: a pad's strip (section 35)
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }
@@ -700,31 +736,19 @@ Song songFromJson(const Json& j0) {
         // inserts: up to three in series; an older song's single insert is the first (none if it is OFF)
         auto insertFrom = [&](const Json& ins) {
             if (!ins.isObject() || tr.nInserts >= maxInserts) return;
-            InsertSlot& is = tr.inserts[size_t(tr.nInserts)];
-            is = InsertSlot {};
-            is.type = insertTypeIndex(ins["type"].str("OFF"));
-            for (int q = 0; q < 4; ++q) is.p[q] = clampf(float(ins["p"][size_t(q)].num(50)), -1000, 1000);
-            is.steps = ins["steps"].integer(0xFFFF) & 0xFFFF;
-            is.mix = clampf(num(ins, "mix", 100), 0, 100);
-            is.mode = std::clamp(inum(ins, "mode", 0), 0, 2);
-            is.on = inum(ins, "on", 1) ? 1 : 0;
+            insertSlotFrom(ins, tr.inserts[size_t(tr.nInserts)]);
             ++tr.nInserts;
         };
         if (tj["inserts"].isArray()) for (const auto& ins : tj["inserts"].items()) insertFrom(ins);
         else if (tj["insert"].isObject() && insertTypeIndex(tj["insert"]["type"].str("OFF")) != INS_OFF) insertFrom(tj["insert"]);
         tr.decay = num(tj, "decay", 50);
-        {
-            const Json& e = tj["eq"]; // missing: flat (bypassed)
-            if (e.isObject()) {
-                tr.eq.on = inum(e, "on", 1) ? 1 : 0;
-                tr.eq.low = clampf(num(e, "low", 64), 0, 127); tr.eq.lowF = clampf(num(e, "lowF", tr.eq.lowF), 0, 127);
-                tr.eq.mid = clampf(num(e, "mid", 64), 0, 127); tr.eq.midF = clampf(num(e, "midF", tr.eq.midF), 0, 127);
-                tr.eq.midQ = clampf(num(e, "midQ", tr.eq.midQ), 0, 127);
-                tr.eq.high = clampf(num(e, "high", 64), 0, 127); tr.eq.highF = clampf(num(e, "highF", tr.eq.highF), 0, 127);
-                tr.eq.cut = clampf(num(e, "cut", 0), 0, 127); // (LOW CUT; missing: off)
-            }
-            tr.baseEq = tr.eq;
-        }
+        eqFrom(tj["eq"], tr.eq); // missing: flat (bypassed)
+        tr.baseEq = tr.eq;
+        // ---- the MXA-88 desk (section 35): the output (a GROUP), the pre-fader sends, the polarity
+        tr.out = std::clamp(inum(tj, "out", 0), 0, numGroups);
+        tr.sendPre = 0;
+        for (int k = 0; k < numFx; ++k) if (tj["sendPre"][size_t(k)].integer(0)) tr.sendPre |= 1 << k;
+        tr.phase = inum(tj, "phase", 0) ? 1 : 0;
         {
             const Json& f = tj["follow"];
             tr.follow = FOLLOW_DEGREE;
@@ -843,6 +867,24 @@ Song songFromJson(const Json& j0) {
         }
     }
     s.expanded = j["machine"]["expanded"].integer(0) ? 1 : 0; // (song.machine, the machine's settings: section 22)
+    // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
+    s.nGroups = 0;
+    for (const auto& gj : j["groups"].items()) {
+        if (!gj.isObject() || s.nGroups >= numGroups) continue;
+        GroupBus& g = s.groups[size_t(s.nGroups)];
+        g = GroupBus {};
+        char nm[16];
+        std::snprintf(nm, sizeof nm, "GROUP %d", s.nGroups + 1);
+        g.name = gj["name"].str(nm);
+        g.level = clampf(num(gj, "level", 80), 0, 200);
+        g.pan = clampf(num(gj, "pan", 0), -100, 100);
+        for (int k = 0; k < numFx; ++k) { g.sends[k] = clampf(float(gj["sends"][size_t(k)].num(0)), 0, 100); if (gj["sendPre"][size_t(k)].integer(0)) g.sendPre |= 1 << k; }
+        g.mute = inum(gj, "mute", 0) ? 1 : 0;
+        g.solo = inum(gj, "solo", 0) ? 1 : 0;
+        for (const auto& ins : gj["inserts"].items()) if (ins.isObject() && g.nInserts < maxInserts) insertSlotFrom(ins, g.inserts[size_t(g.nInserts++)]);
+        eqFrom(gj["eq"], g.eq);
+        ++s.nGroups;
+    }
     // ---- MXA-88 hook: song.mix (every field optional; missing: the gentle default)
     const Json& mx = j["mix"];
     if (mx.isObject()) {
@@ -857,6 +899,7 @@ Song songFromJson(const Json& j0) {
         m.ceiling = clampf(num(mx, "ceiling", m.ceiling), -12, 0);
         m.bits = std::clamp(inum(mx, "bits", m.bits), 4, 16);
         m.dither = inum(mx, "dither", m.dither) ? 1 : 0;
+        eqFrom(mx["eq"], m.eq); // the master EQ (section 35; missing: flat)
     }
     { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
         const Json& dj = j["machine"]["dac"];
@@ -944,12 +987,28 @@ ParamInfo paramInfo(int i, char* id, char* name) {
     if (i == P_REMIX_MODE) { std::snprintf(id, 32, "remixMode"); std::snprintf(name, 32, "REMIX MODE"); return { id, name, 0, float(RM_COUNT - 1), 0 }; }
     if (i == P_REMIX_LEN) { std::snprintf(id, 32, "remixLen"); std::snprintf(name, 32, "REMIX LEN"); return { id, name, 0, float(numRemixLen - 1), 2 }; }
     if (i == P_REMIX_MIX) { std::snprintf(id, 32, "remixMix"); std::snprintf(name, 32, "REMIX MIX"); return { id, name, 0, 100, 100 }; }
-    if (i >= P_EQ && i < numParams) {
+    if (i >= P_EQ && i < P_GROUP) {
         static const char* const IDS[EP_COUNT] = { "eqLow", "eqMid", "eqMidF", "eqHigh" };
         static const char* const NAMES[EP_COUNT] = { "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH" };
         const int t = (i - P_EQ) / EP_COUNT, k = (i - P_EQ) % EP_COUNT;
         std::snprintf(id, 32, "t%d_%s", t + 1, IDS[k]);
         std::snprintf(name, 32, "T%d %s", t + 1, NAMES[k]);
+        return { id, name, 0, 127, k == EP_MIDF ? EqSettings {}.midF : 64.f };
+    }
+    if (i >= P_GROUP && i < P_MEQ) { // (section 35)
+        static const char* const IDS[GP_COUNT] = { "level", "pan", "sendA", "sendB", "sendC" };
+        static const char* const NAMES[GP_COUNT] = { "LEVEL", "PAN", "SEND A", "SEND B", "SEND C" };
+        const int g = (i - P_GROUP) / GP_COUNT, k = (i - P_GROUP) % GP_COUNT;
+        std::snprintf(id, 32, "g%d_%s", g + 1, IDS[k]);
+        std::snprintf(name, 32, "GROUP %d %s", g + 1, NAMES[k]);
+        return { id, name, k == GP_PAN ? -100.f : 0.f, 100, k == GP_LEVEL ? 80.f : 0.f };
+    }
+    if (i >= P_MEQ && i < numParams) {
+        static const char* const IDS[EP_COUNT] = { "masterEqLow", "masterEqMid", "masterEqMidF", "masterEqHigh" };
+        static const char* const NAMES[EP_COUNT] = { "MASTER EQ LOW", "MASTER EQ MID", "MASTER EQ MID FREQ", "MASTER EQ HIGH" };
+        const int k = i - P_MEQ;
+        std::snprintf(id, 32, "%s", IDS[k]);
+        std::snprintf(name, 32, "%s", NAMES[k]);
         return { id, name, 0, 127, k == EP_MIDF ? EqSettings {}.midF : 64.f };
     }
     const int t = std::clamp(i - P_MUTE, 0, numTracks - 1);
@@ -986,9 +1045,18 @@ float paramFromSong(const Song& s, int i) {
     if (i == P_REMIX_MODE) return float(s.remix.mode);
     if (i == P_REMIX_LEN) return float(s.remix.length);
     if (i == P_REMIX_MIX) return s.remix.mix;
-    if (i >= P_EQ && i < numParams) {
+    if (i >= P_EQ && i < P_GROUP) {
         const EqSettings& e = s.tracks[size_t((i - P_EQ) / EP_COUNT)].eq;
         switch ((i - P_EQ) % EP_COUNT) { case EP_LOW: return e.low; case EP_MID: return e.mid; case EP_MIDF: return e.midF; default: return e.high; }
+    }
+    if (i >= P_GROUP && i < P_MEQ) {
+        const GroupBus& g = s.groups[size_t((i - P_GROUP) / GP_COUNT)];
+        const int k = (i - P_GROUP) % GP_COUNT;
+        return k == GP_LEVEL ? g.level : k == GP_PAN ? g.pan : g.sends[k - GP_SENDA];
+    }
+    if (i >= P_MEQ && i < numParams) {
+        const EqSettings& e = s.mix.eq;
+        switch (i - P_MEQ) { case EP_LOW: return e.low; case EP_MID: return e.mid; case EP_MIDF: return e.midF; default: return e.high; }
     }
     return float(s.tracks[size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))].mute);
 }
@@ -1017,10 +1085,22 @@ void paramToSong(Song& s, int i, float v) {
     else if (i == P_REMIX_MODE) s.remix.mode = std::clamp(int(std::lround(v)), 0, RM_COUNT - 1);
     else if (i == P_REMIX_LEN) s.remix.length = std::clamp(int(std::lround(v)), 0, numRemixLen - 1);
     else if (i == P_REMIX_MIX) s.remix.mix = clampf(v, 0, 100);
-    else if (i >= P_EQ && i < numParams) {
+    else if (i >= P_EQ && i < P_GROUP) {
         EqSettings& e = s.tracks[size_t((i - P_EQ) / EP_COUNT)].eq;
         v = clampf(v, 0, 127);
         switch ((i - P_EQ) % EP_COUNT) { case EP_LOW: e.low = v; break; case EP_MID: e.mid = v; break; case EP_MIDF: e.midF = v; break; default: e.high = v; }
+    }
+    else if (i >= P_GROUP && i < P_MEQ) {
+        GroupBus& g = s.groups[size_t((i - P_GROUP) / GP_COUNT)];
+        const int k = (i - P_GROUP) % GP_COUNT;
+        if (k == GP_LEVEL) g.level = clampf(v, 0, 200);
+        else if (k == GP_PAN) g.pan = clampf(v, -100, 100);
+        else g.sends[k - GP_SENDA] = clampf(v, 0, 100);
+    }
+    else if (i >= P_MEQ && i < numParams) {
+        EqSettings& e = s.mix.eq;
+        v = clampf(v, 0, 127);
+        switch (i - P_MEQ) { case EP_LOW: e.low = v; break; case EP_MID: e.mid = v; break; case EP_MIDF: e.midF = v; break; default: e.high = v; }
     }
     else if (i < numPerformTargets) s.tracks[size_t(i - P_MUTE)].mute = v >= 0.5f ? 1 : 0;
 }
@@ -1050,9 +1130,18 @@ float paramFromJson(const Json& song, int i) {
     if (i == P_REMIX_MODE) { const Json& m = song["remix"]["mode"]; return float(m.isNumber() ? m.integer(0) : remixIndex(REMIX_MODES, RM_COUNT, m.str(""), 0)); }
     if (i == P_REMIX_LEN) { const Json& m = song["remix"]["length"]; return float(m.isNumber() ? m.integer(2) : remixIndex(REMIX_LENGTHS, numRemixLen, m.str(""), 2)); }
     if (i == P_REMIX_MIX) return float(song["remix"]["mix"].num(100));
-    if (i >= P_EQ && i < numParams) {
+    if (i >= P_EQ && i < P_GROUP) {
         static const char* const KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
         return float(song["tracks"][size_t((i - P_EQ) / EP_COUNT)]["eq"][KEYS[(i - P_EQ) % EP_COUNT]].num(info.def));
+    }
+    if (i >= P_GROUP && i < P_MEQ) {
+        const Json& g = song["groups"][size_t((i - P_GROUP) / GP_COUNT)];
+        const int k = (i - P_GROUP) % GP_COUNT;
+        return k == GP_LEVEL ? float(g["level"].num(80)) : k == GP_PAN ? float(g["pan"].num(0)) : float(g["sends"][size_t(k - GP_SENDA)].num(0));
+    }
+    if (i >= P_MEQ && i < numParams) {
+        static const char* const KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
+        return float(song["mix"]["eq"][KEYS[i - P_MEQ]].num(info.def));
     }
     return float(song["tracks"][size_t(std::clamp(i - P_MUTE, 0, numTracks - 1))]["mute"].num(0));
 }
@@ -1105,21 +1194,46 @@ void paramToJson(Json& song, int i, float v) {
         else r->set("mix", num);
         return;
     }
-    if (i >= P_EQ && i < numParams) { // the track's eq, made (flat, as the defaults) if it has none
-        static const char* const KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
-        Json* tracks = song.find("tracks");
-        const size_t t = size_t((i - P_EQ) / EP_COUNT);
-        if (tracks == nullptr || !tracks->isArray() || t >= tracks->size()) return;
-        Json& tj = tracks->at(t);
-        Json* e = tj.find("eq");
+    // an eq in an object (a track's, the master's), made (flat, as the defaults) if it has none
+    auto eqIn = [](Json& owner) -> Json& {
+        Json* e = owner.find("eq");
         if (e == nullptr || !e->isObject()) {
             const EqSettings d;
             Json o = Json::object();
             o.set("on", 1); o.set("low", 64); o.set("lowF", double(d.lowF)); o.set("mid", 64); o.set("midF", double(d.midF));
             o.set("midQ", double(d.midQ)); o.set("high", 64); o.set("highF", double(d.highF));
-            e = &tj.set("eq", o);
+            e = &owner.set("eq", o);
         }
-        e->set(KEYS[(i - P_EQ) % EP_COUNT], num);
+        return *e;
+    };
+    static const char* const EQ_KEYS[EP_COUNT] = { "low", "mid", "midF", "high" };
+    if (i >= P_EQ && i < P_GROUP) { // the track's eq
+        Json* tracks = song.find("tracks");
+        const size_t t = size_t((i - P_EQ) / EP_COUNT);
+        if (tracks == nullptr || !tracks->isArray() || t >= tracks->size()) return;
+        eqIn(tracks->at(t)).set(EQ_KEYS[(i - P_EQ) % EP_COUNT], num);
+        return;
+    }
+    if (i >= P_GROUP && i < P_MEQ) { // a group the song has (none: nothing to set)
+        Json* groups = song.find("groups");
+        const size_t g = size_t((i - P_GROUP) / GP_COUNT);
+        const int k = (i - P_GROUP) % GP_COUNT;
+        if (groups == nullptr || !groups->isArray() || g >= groups->size() || !groups->at(g).isObject()) return;
+        Json& gj = groups->at(g);
+        if (k == GP_LEVEL) gj.set("level", num);
+        else if (k == GP_PAN) gj.set("pan", num);
+        else {
+            Json* s = gj.find("sends");
+            if (s == nullptr || !s->isArray()) s = &gj.set("sends", Json::array());
+            while (s->size() < 3) s->push(Json(0));
+            s->at(size_t(k - GP_SENDA)) = num;
+        }
+        return;
+    }
+    if (i >= P_MEQ && i < numParams) { // the master EQ, in song.mix
+        Json* mx = song.find("mix");
+        if (mx == nullptr || !mx->isObject()) mx = &song.set("mix", Json::object());
+        eqIn(*mx).set(EQ_KEYS[i - P_MEQ], num);
         return;
     }
     if (i < numPerformTargets) {

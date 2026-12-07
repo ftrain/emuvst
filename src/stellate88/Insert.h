@@ -31,13 +31,23 @@ inline float makeupDb(float t, float r) { return -compGainDb(MAKEUP_REF_DB, t, r
 inline float transientAmount(float p) { return (clampf(p, 0, 100) - 50) / 50; }                    // -1 .. +1 (50: none)
 inline float transientSpeed(float p) { return std::pow(2.f, (clampf(p, 0, 100) - 50) / 50); }      // its times x 0.5 .. 2
 inline float outputDb(float p) { return (clampf(p, 0, 100) - 50) / 50 * 12; }                      // -12 .. +12 dB
+// NOISE GATE (section 35): THRESHOLD -80..0 dB, RANGE 0..80 dB (how far it closes: all the way is a gate, a little an
+// expander's dip), ATTACK 0.05..50 ms (opening), RELEASE 5..2000 ms (closing); a 3 dB hysteresis and a 15 ms hold
+inline float gateThresholdDb(float p) { return -80 + clampf(p, 0, 100) * 0.8f; }
+inline float gateRangeDb(float p) { return clampf(p, 0, 100) * 0.8f; }
+inline float gateAttackMs(float p) { return 0.05f * std::pow(1000.f, clampf(p, 0, 100) / 100); }
+inline float gateReleaseMs(float p) { return 5 * std::pow(400.f, clampf(p, 0, 100) / 100); }
+constexpr float GATE_HYST_DB = 3, GATE_HOLD_MS = 15;
 } // namespace dyn
 
 class InsertProc {
 public:
-    void prepare(double sr);
-    void process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
+    void prepare(double sr, bool withRing = true); // (withRing false: no CHOPPER, which passes the track dry; a pad strip)
+    // key (section 35): the mono signal a COMPRESSOR or NOISE GATE listens to (another track, a pad, or the track's own
+    // when the slot high-passes its key), or nullptr: the track itself as ever. The key's high-pass (s.keyHp) is run here.
+    void process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const float* key = nullptr);
     void reset();
+    float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * std::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
 
 private:
     void chopper(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed);
@@ -57,6 +67,13 @@ private:
     int holdN = 0;
     // COMPRESSOR: the detector (a peak and a mean square, stereo-linked), the gain reduction (dB) and its coefficients
     float cPk = 0, cMs = 0, cGr = 0;
+    // NOISE GATE: the detector (a peak follower), its gain (0..1), the hold left, open or closed
+    float gPk = 0, gGain = 1;
+    int gHold = 0;
+    bool gOpen = true;
+    // the key's high-pass (section 35), mono, and the frequency it is set to
+    Biquad keyHpf;
+    float keyHz = -1;
     // TRANSIENT: four followers of the level (the SPL differential: fast and slow attack, fast and slow release)
     float tA1 = 0, tA2 = 0, tR1 = 0, tR2 = 0;
     // chopper: a ring of the track, two readers crossfading at the slice boundaries
@@ -68,14 +85,16 @@ private:
     int fade = 0;
 };
 
-class TrackStrip { // level, pan and mute into the main mix; the sends
+class TrackStrip { // level, pan and mute into the main mix (or a GROUP, a pad's track); the sends
 public:
+    // pre (section 35): bit k, send k is taken before the fader and the pan (still cut by the mute)
     void process(const float* L, const float* R, float level, float pan, bool muted, const float* sends,
-                 float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr);
+                 float* mainL, float* mainR, float* const* sendL, float* const* sendR, float* outL, float* outR, int n, double sr, int pre = 0);
     float peak = 0;
+    void reset() { gl = gr = gm = -1; for (auto& g : gs) g = -1; }
 
 private:
-    float gl = -1, gr = -1, gs[numFx] = { -1, -1, -1 };
+    float gl = -1, gr = -1, gm = -1, gs[numFx] = { -1, -1, -1 };
     float tl0 = 0, tr0 = 0, ts0[numFx] = {}; // the last block's targets: this block's glide from them
 };
 

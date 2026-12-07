@@ -137,6 +137,17 @@ std::vector<DestDef> build() {
     // a DRUMS track's pads, each muted by a lane (appended: the indexes above hold)
     for (int k = 0; k < 8; ++k) put({ "", "", DS_TRACK, DC_LIN, 0, 1, F_T_PADMUTE, 0, 0, 0, true, "DRUMS" }, "PAD " + std::to_string(k + 1) + " MUTE", "PADS", k, 0);
     for (const Row& r : DRIVER_ROWS) put(r, r.id, r.group, r.op, r.legacy);
+    // the MXA-88 desk (section 35; appended, the indexes above hold): each insert's key high-pass, and a DRUMS track's
+    // pad strips: each pad's LEVEL, PAN and SEND A..C
+    for (int i = 0; i < maxInserts; ++i)
+        put({ "", "", DS_TRACK, DC_LIN, 0, 127, F_T_KEYHP, 0, 0, 0, false, "KEY" }, "INSERT " + std::to_string(i + 1) + " KEY HP", "INSERTS", i, 0);
+    for (int k = 0; k < 8; ++k) {
+        const std::string g = "PAD " + std::to_string(k + 1);
+        put({ "", "", DS_TRACK, DC_LIN, 0, 127, F_T_PADLEVEL, 0, 0, 0, false, "DRUMS" }, g + " LEVEL", "PADS", k, 0);
+        put({ "", "", DS_TRACK, DC_LIN, -100, 100, F_T_PADPAN, 0, 0, 0, false, "DRUMS" }, g + " PAN", "PADS", k, 0);
+        for (int s = 0; s < 3; ++s)
+            put({ "", "", DS_TRACK, DC_LIN, 0, 100, F_T_PADSEND, 0, s, 0, false, "DRUMS" }, g + " SEND " + char('A' + s), "PADS", k, 0);
+    }
     return d;
 }
 } // namespace

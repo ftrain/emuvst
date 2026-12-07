@@ -55,6 +55,7 @@ public:
     Json call(const std::string& cmd, const Json& args, bool& handled);
     Json paramsJson() const;
     int mode = 0, rec = 0, metro = 0, quant = 100;
+    bool monitorMono = false; // MONO (section 35): the master folded to mono where it leaves; a listen, not saved
 
     // capture
     bool startResample(int track, int bars);

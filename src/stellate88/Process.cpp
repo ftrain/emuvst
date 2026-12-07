@@ -75,6 +75,7 @@ void Engine::runCommand(const Command& c) {
     case Command::MotionStop:
         for (int i = 0; i < numPerformTargets; ++i) if (c.a < 0 || c.a == i) motions[i].on = false;
         break;
+    case Command::SetMonitor: monitorMono = (c.a & 1) != 0; break;
     }
 }
 
@@ -138,20 +139,74 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         return clampf(destMove(D, ln >= 0 ? destFromLane(D, ln) : own, rt.txN[size_t(d)]), D.lo, D.hi);
     };
     static const int dLevel = destIndex("LEVEL"), dPan = destIndex("PAN"), dSend = destIndex("SEND A"), dEq = destIndex("EQ LOW"), dIns = destIndex("INSERT 1 P1");
+    static const int dKeyHp = destIndex("INSERT 1 KEY HP"), dPad = destIndex("PAD 1 LEVEL");
+    // ---- the MXA-88 desk (section 35): the keys, taken before anything moves the tracks: a keyed track's voices (its
+    // split pads with them), a keyed pad's (a split one's from its own buffer; the rest were caught as they played)
+    for (int t = 0; t < S.nTracks; ++t) {
+        float* bL = &trackBuf[size_t(t * 2 * maxBlock)];
+        for (int p = 0; p < 8; ++p)
+            if (((padKeyMask[t] & padSplit[t]) >> p) & 1) {
+                const float* pL = &padBuf[size_t((t * 8 + p) * 2 * maxBlock)];
+                float* k = &keyPadBuf[size_t((t * 8 + p) * maxBlock)];
+                for (int i = 0; i < n; ++i) k[i] = (pL[i] + pL[i + maxBlock]) * 0.5f;
+            }
+        if (!((trackKeyMask >> t) & 1)) continue;
+        float* k = &keyBuf[size_t(t * maxBlock)];
+        for (int i = 0; i < n; ++i) k[i] = (bL[i] + bL[i + maxBlock]) * 0.5f;
+        for (int p = 0; p < 8; ++p)
+            if ((padSplit[t] >> p) & 1) { const float* pL = &padBuf[size_t((t * 8 + p) * 2 * maxBlock)]; for (int i = 0; i < n; ++i) k[i] += (pL[i] + pL[i + maxBlock]) * 0.5f; }
+    }
+    // the key a slot listens to (nullptr: the track itself, as ever); its own signal when it only high-passes it
+    auto keyOf = [&](const InsertSlot& s, const float* L, const float* R) -> const float* {
+        if (!insertKeyed(s.type)) return nullptr;
+        if (s.key >= 0 && s.key < S.nTracks) {
+            if (s.keyPad >= 0 && S.tracks[size_t(s.key)].mode == MODE_DRUMS) return &keyPadBuf[size_t((s.key * 8 + std::min(s.keyPad, 7)) * maxBlock)];
+            return &keyBuf[size_t(s.key * maxBlock)];
+        }
+        if (s.keyHp <= 0) return nullptr;
+        for (int i = 0; i < n; ++i) ownKey[size_t(i)] = (L[i] + R[i]) * 0.5f;
+        return ownKey.data();
+    };
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];
         const TrackRt& rt = trk[size_t(t)];
         aL[t] = &trackBuf[size_t(t * 2 * maxBlock)];
         aR[t] = aL[t] + maxBlock;
+        const int og = S.outOf(tr);
+        aMuted[t] = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo && !(og > 0 && S.groups[size_t(og - 1)].solo));
+        // ---- a DRUMS track's split pads (section 35): each through its insert, EQ, level, pan and sends into the track
+        if (tr.mode == MODE_DRUMS) {
+            const std::vector<Patch>& kit = tr.kitOf(rt.prog);
+            for (int p = 0; p < 8; ++p) {
+                if (!((padSplit[t] >> p) & 1) || p >= int(kit.size())) { padStrips[t][p].reset(); continue; }
+                const PadStrip& ps = kit[size_t(p)].strip;
+                float* pL = &padBuf[size_t((t * 8 + p) * 2 * maxBlock)];
+                float* pR = pL + maxBlock;
+                if (ps.insert.type != INS_OFF && ps.insert.on) padIns[t][p].process(ps.insert, pL, pR, n, clk, hash32(S.seed, uint32_t(t), 0x9AD0u + uint32_t(p)), keyOf(ps.insert, pL, pR));
+                padEqs[t][p].process(ps.eq, pL, pR, n);
+                float ps5[5] = { ps.level, ps.pan, ps.sends[0], ps.sends[1], ps.sends[2] };
+                if (tr.genT) for (int q = 0; q < 5; ++q) ps5[q] = tmove(t, dPad + p * 5 + q, ps5[q]);
+                const float psends[numFx] = { clampf(ps5[2], 0, 100) / 100, clampf(ps5[3], 0, 100) / 100, clampf(ps5[4], 0, 100) / 100 };
+                padStrips[t][p].process(pL, pR, ps5[0], ps5[1], aMuted[t], psends, aL[t], aR[t], sl, sr2, nullptr, nullptr, n, sr, ps.sendPre);
+                padPeaks[t][p] = std::max(padPeaks[t][p], padStrips[t][p].peak);
+            }
+        }
+        if (tr.phase) for (int i = 0; i < n; ++i) { aL[t][i] = -aL[t][i]; aR[t][i] = -aR[t][i]; } // (the polarity, at the input)
         for (int k = 0; k < tr.nInserts; ++k) // up to three inserts in series; each its own dice (the first's as when there was one)
             if (tr.inserts[size_t(k)].on) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
-                if (!tr.genT) { inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, dice); continue; }
-                InsertSlot is = tr.inserts[size_t(k)]; // moved: its four parameters (INSERT n P1..P4) and its mix
+                if (!tr.genT) { inserts[t][k].process(tr.inserts[size_t(k)], aL[t], aR[t], n, clk, dice, keyOf(tr.inserts[size_t(k)], aL[t], aR[t])); continue; }
+                InsertSlot is = tr.inserts[size_t(k)]; // moved: its four parameters (INSERT n P1..P4), its mix, its key's high-pass
                 for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);
                 is.mix = tmove(t, dIns + k * 5 + 4, is.mix);
-                inserts[t][k].process(is, aL[t], aR[t], n, clk, dice);
+                is.keyHp = tmove(t, dKeyHp + k, is.keyHp);
+                inserts[t][k].process(is, aL[t], aR[t], n, clk, dice, keyOf(is, aL[t], aR[t]));
             }
+        {
+            float gr = 0;
+            for (int k = 0; k < tr.nInserts; ++k) if (tr.inserts[size_t(k)].on) gr = std::max(gr, inserts[t][k].reduction());
+            st.mix.dynGr[t] = gr;
+        }
         { // the strip EQ (14.1): a lane writes a value (0..127), a perform move of the track's own shifts it from there
             EqSettings e = tr.eq;
             auto laned = [&](int ld, float now, float base) { return rt.lane[ld] >= 0 ? clampf(rt.lane[ld] + now - base, 0, 127) : now; };
@@ -164,7 +219,6 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             st.eqOn[t] = !e.flat();
             st.eqNow[t][0] = e.low; st.eqNow[t][1] = e.mid; st.eqNow[t][2] = e.midF; st.eqNow[t][3] = e.high;
         }
-        aMuted[t] = (rt.muteHold >= 0 ? rt.muteHold != 0 : tr.mute != 0) || (anySolo && !tr.solo);
         aGain[t] = aMuted[t] ? 0.f : clampf(tr.level, 0, 200) / 100;
         aDrive[t] = rt.lane[LD_DRIVE] >= 0 ? rt.lane[LD_DRIVE] : tr.patch.drive; // a lane sets it (Synth.cpp)
         aRes[t] = rt.lane[LD_RES] >= 0 ? rt.lane[LD_RES] : tr.patch.res;
@@ -212,8 +266,29 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             pan = tmove(t, dPan, pan);
             for (int k = 0; k < numFx; ++k) sends[k] = tmove(t, dSend + k, sends[k] * 100) / 100;
         }
-        strips[t].process(L, R, level, pan, muted, sends, mainL, mainR, sl, sr2, oL, oR, n, sr);
+        const int og = S.outOf(tr); // (section 35: into a GROUP, or the master)
+        float* toL = og > 0 ? &groupBuf[size_t((og - 1) * 2 * maxBlock)] : mainL;
+        strips[t].process(L, R, level, pan, muted, sends, toL, og > 0 ? toL + maxBlock : mainR, sl, sr2, oL, oR, n, sr, tr.sendPre);
         peaks[t] = strips[t].peak;
+    }
+    // ---- the GROUP buses (section 35): what their tracks sent them, through their inserts, EQ and strip to the master
+    for (int g = 0; g < numGroups; ++g) {
+        if (g >= S.nGroups) { groupStrips[g].reset(); st.mix.groupGr[g] = 0; continue; }
+        const GroupBus& G = S.groups[size_t(g)];
+        float* gL = &groupBuf[size_t(g * 2 * maxBlock)];
+        float* gR = gL + maxBlock;
+        float gr = 0;
+        for (int k = 0; k < G.nInserts; ++k)
+            if (G.inserts[size_t(k)].on) {
+                groupIns[g][k].process(G.inserts[size_t(k)], gL, gR, n, clk, hash32(S.seed, uint32_t(100 + g), 0x1A5u + uint32_t(k)), keyOf(G.inserts[size_t(k)], gL, gR));
+                gr = std::max(gr, groupIns[g][k].reduction());
+            }
+        st.mix.groupGr[g] = gr;
+        groupEqs[g].process(G.eq, gL, gR, n);
+        float gs[numFx];
+        for (int k = 0; k < numFx; ++k) gs[k] = clampf(G.sends[k], 0, 100) / 100;
+        groupStrips[g].process(gL, gR, G.level, G.pan, G.mute != 0, gs, mainL, mainR, sl, sr2, nullptr, nullptr, n, sr, G.sendPre);
+        groupPeaks[g] = std::max(groupPeaks[g], groupStrips[g].peak);
     }
     float* fl = fxOut.data();
     float* fr = fl + maxBlock;
@@ -244,6 +319,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     st.remix = remixer.status();
     st.stutter = remixer.active();
     master.process(mainL, mainR, n, S.mix, playing, st.mix); // ---- MXA-88 hook: the master section (Master.cpp)
+    if (monitorMono) for (int i = 0; i < n; ++i) { const float m = (mainL[i] + mainR[i]) * 0.5f; mainL[i] = mainR[i] = m; } // (section 35: MONO, a listen)
 }
 
 void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n, const MidiEvent* midi, int numMidi) {
@@ -300,11 +376,19 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     hostWasPlaying = follow_;
 
     for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
+    deskMasks(); // ---- the MXA-88 desk (section 35): the split pads and the keys, their buffers clean
+    for (int t = 0; t < S.nTracks; ++t)
+        for (int p = 0; p < 8; ++p) {
+            if ((padSplit[t] >> p) & 1) std::fill_n(&padBuf[size_t((t * 8 + p) * 2 * maxBlock)], 2 * maxBlock, 0.f);
+            if ((padKeyMask[t] >> p) & 1) std::fill_n(&keyPadBuf[size_t((t * 8 + p) * maxBlock)], maxBlock, 0.f);
+        }
+    std::fill(groupBuf.begin(), groupBuf.end(), 0.f);
     if (S.machine.dac != dacMode) { dacMode = S.machine.dac; for (auto& cv : convs) cv.reset(); } // PERIOD or CLEAN: the converters start clean
     std::fill(sendBuf.begin(), sendBuf.end(), 0.f);
     for (auto& p : peaks) p = 0;
     anySolo = false;
     for (int t = 0; t < S.nTracks; ++t) anySolo = anySolo || S.tracks[size_t(t)].solo;
+    for (int g = 0; g < S.nGroups; ++g) anySolo = anySolo || S.groups[size_t(g)].solo; // (a GROUP's solo solos its tracks)
     glfoPh += n / sr * bpm / 60 / 4;
     glfoPh -= std::floor(glfoPh);
     glfo = std::sin(float(2 * PI * glfoPh));
@@ -415,6 +499,11 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.meters[numTracks] = std::max(st.meters[numTracks] * decay, mp);
     st.slots = 0;
     st.slotsMax = poolSize();
+    for (int t = 0; t < numTracks; ++t) { // (section 35: the pad strips' and the groups' meters)
+        for (int p = 0; p < 8; ++p) { st.mix.padPeak[t][p] = (padSplit[t] >> p) & 1 ? std::max(st.mix.padPeak[t][p] * decay, padPeaks[t][p]) : 0.f; padPeaks[t][p] = 0; }
+        if (t >= S.nTracks) st.mix.dynGr[t] = 0;
+    }
+    for (int g = 0; g < numGroups; ++g) { st.mix.groupPeak[g] = g < S.nGroups ? std::max(st.mix.groupPeak[g] * decay, groupPeaks[g]) : 0.f; groupPeaks[g] = 0; }
     for (int t = 0; t < numTracks; ++t) {
         st.meters[t] = std::max(st.meters[t] * decay, peaks[t]);
         voiceStatus(t, decay);
