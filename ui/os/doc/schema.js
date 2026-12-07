@@ -37,7 +37,14 @@ function build(M) {
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
     choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 5, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
     mangles: arr(S.mangle, 0, 2), // (a MANGLE operator's chain)
+    sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, SID ring from operator 1..4 (A..D), 0 none
   });
+  // the music driver (section 24): a row lasts t ticks; c 0 a value, 1 LOOP to row v, 2 END; m, v, f, r by the table
+  // (ARP: m 0 semitones, 1 a note; WAVE: v the wave or -1, f SYNC 1 RING 2 TEST 4 MUTE 8; PULSE and FILTER: m 0 SET, 1 ADD a tick; r resonance)
+  const drvRow = obj({ t: int(1, 255, 1), c: int(0, 2, 0), m: int(0, 1, 0), v: int(-4095, 4095, 0), f: int(0, 15, 0), r: int(-1, 127, -1) });
+  const drvTable = obj({ ops: int(0, 15, 1), rows: arr(drvRow, 0, 32) });
+  S.drv = obj({ rate: int(0, 4, 0), sync: int(1, 48, 6), speed: num(10, 1000, 100), vib: obj({ depth: num(0, 1200, 0), speed: num(1, 255, 8), delay: num(0, 1000, 0) }),
+    porta: num(0, 2400, 0), hr: int(0, 8, 0), chord: int(0, 16, 0), digi: bit(0), arp: drvTable, wave: drvTable, pulse: drvTable, filter: drvTable });
   const lfo = obj({ shape: int(0, 11, 0), rate: num(0, 127, 50), sync: int(0, 12, 0), delay: num(0, 10000, 0), retrig: bit(1), uni: bit(0) });
   // a route: a source (M.MOD_SRCS: 12 LFO 3, 13 LFO 4), a destination by name (M.DESTS; an older song's number reads as
   // the name it always was: M.destId), an amount
@@ -49,6 +56,7 @@ function build(M) {
     gain: num(-24, 24, 0), // MXA-88: the preset's loudness trim in dB (the leveller's), applied per track
     speech: obj({ rate: num(10, 400, 100), size: num(10, 400, 100), vib: num(0, 100, 30), glide: num(0, 100, 35) }),
     ops: arr(S.op, 1, 4), lfo: arr(lfo, 0, 4), mod: arr(route, 0, 16),
+    drv: nul(S.drv), // ---- the music driver (section 24): none, or its tables
   });
   // the words (spec 21.x): w the syllable a note sings ("hal-" goes on into the next, "-" carries the vowel on, "_" a breath),
   // ph its own phonemes (ARPAbet), cl how many ms before the beat its consonants start (-1: as long as they are)

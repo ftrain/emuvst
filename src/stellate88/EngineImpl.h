@@ -85,6 +85,29 @@ struct OpState {
     Memo mEnv, mRatio, mFixed, mDetStep, mDetLow, mSmpRoot; // rev B: the control block's repeated maths
 };
 
+// ---- the music driver (section 24): where a voice is in its patch's tick tables. Ticks count from the note's start
+// (tick 0 is its first sample): a voice's control blocks end on a tick, so a tick is exact to the sample
+struct DrvTabState { int next = 0, cur = -1, left = 0; bool done = false; };
+struct DrvState {
+    bool on = false;
+    int64_t pos = 0;   // samples since the note started
+    double next = 0;   // the next tick, in samples since the start
+    int64_t nextS = 0; // (rounded)
+    int tick = 0;      // ticks so far
+    DrvTabState ts[numDrvTables];
+    float arpRow = 0, arp = 0; // ARP: the row's value; what plays: semitones over the note (the row and the chord), or a note (abs)
+    bool arpAbs = false;
+    int wave = -1, flags = 0; // WAVE: the wave of the table's operators (-1: their own), its flags (DrvFlag)
+    float pw = -1;     // PULSE: 0..4095 (-1: the operators' own)
+    float cut = 0, res = -1; // FILTER: the cutoff moved by (from the patch's), the resonance (-1: the patch's)
+    bool cutOn = false;
+    float cut0 = 110;  // the patch's cutoff as the note started (a SET row's value is from 0)
+    float vib = 0;     // the vibrato now, semitones
+    int chord[8] = {}, nchord = 0; // notes folded into this voice (chord > 0), ascending
+};
+// how long a note's glide takes (ms; 0 none): the patch's, a slide's 60 ms, or a driver's portamento (a tick at a time)
+inline float glideTime(const Patch& P, int flags) { return P.glide > 0 ? P.glide : (flags & Engine::NOTE_SLIDE) ? 60.f : P.drv.porta > 0 ? 1.f : 0.f; }
+
 struct Engine::Voice {
     bool on = false;
     OpState ops[numOps];
@@ -136,6 +159,7 @@ struct Engine::Voice {
     const Patch* mpBase = nullptr;
     float gxM[Track::maxGen] = {}, gxN[Track::maxGen] = {}, glM[Track::maxGen] = {}, glN[Track::maxGen] = {};
     float lfoAmt[4] = { 1, 1, 1, 1 };
+    DrvState drv; // ---- the music driver (section 24)
     Memo mMenv, mNote, mFc, mLfo[4]; // the control block's repeated maths // left and right have differed this note (until then the chain after the operators runs once)
 };
 

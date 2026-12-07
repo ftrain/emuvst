@@ -92,7 +92,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 </header>
 
 <nav aria-label="Sections"><div class="scroll">
-  <a href="#describe">Description</a><a href="#voice">ISD-88 rev B</a><a href="#regs">Registers</a><a href="#cube">Wavetable cube</a><a href="#mod">Modulation</a><a href="#dsp">DSP-88</a><a href="#mxa">MXA-88</a><a href="#song">Song v3</a><a href="#band">The band</a><a href="#machine">The machine</a><a href="#dmaos">DMAOS</a><a href="#lores">LO-RES</a><a href="#real">Real software</a><a href="#open">Open questions</a>
+  <a href="#describe">Description</a><a href="#voice">ISD-88 rev B</a><a href="#regs">Registers</a><a href="#cube">Wavetable cube</a><a href="#mod">Modulation</a><a href="#dsp">DSP-88</a><a href="#mxa">MXA-88</a><a href="#song">Song v3</a><a href="#band">The band</a><a href="#machine">The machine</a><a href="#dmaos">DMAOS</a><a href="#lores">LO-RES</a><a href="#driver">Music driver</a><a href="#real">Real software</a><a href="#open">Open questions</a>
 </div></nav>
 
 <main>
@@ -196,7 +196,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
           <li>A SIMD voice engine: four voices to an instruction, bit-identical to the reference</li>
           <li>Voice cards: each voice slot its own tuning, cutoff and envelope tolerances</li>
           <li>Stealing by audibility across every part, with 4 ms crossfaded ghosts</li>
-          <li>4 LFOs, 16 routes, 171 modulation destinations</li>
+          <li>4 LFOs, 16 routes, 176 modulation destinations</li>
           <li>Wavetables in a cube: up to 4 × 4 × 4 frames, trilinear</li>
         </ul>
         <h3>DSP-88 rev B, MXA-88 and the system</h3>
@@ -367,7 +367,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
     <h3>A route's destination word</h3>
     <div class="bits">
       <div class="h">15–12</div><div class="h">11</div><div class="h">10</div><div class="h">9</div><div class="h">8</div><div class="h">7–4</div><div class="h">3–2</div><div class="h">1–0</div>
-      <div class="f" style="--s:2">GROUP (13)</div><div class="f" style="--s:2">SCOPE: VOICE / TRACK</div><div class="f" style="--s:4">PARAMETER (171 in all)</div>
+      <div class="f" style="--s:2">GROUP (14)</div><div class="f" style="--s:2">SCOPE: VOICE / TRACK</div><div class="f" style="--s:4">PARAMETER (176 in all)</div>
     </div>
     <p class="note">Every continuous parameter has a name in capitals (<code>OP B TABLE Y</code>, <code>CUTOFF</code>, <code>LFO 2 AMOUNT</code>, <code>EQ MID FREQ</code>, <code>INSERT 1 P3</code>); routes and lanes name it. A number in an older song is its old index, read as the name it always was, so every old song plays sample for sample as before.</p>
   </div>
@@ -407,7 +407,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 <section class="band" id="mod">
   <div class="wrap">
     <h2><span>5</span>Modulation</h2>
-    <p class="lead">Everything is modulatable. A voice has four LFOs, a mod envelope and sixteen routes; one destination namespace of 171 parameters serves routes and lanes alike.</p>
+    <p class="lead">Everything is modulatable. A voice has four LFOs, a mod envelope and sixteen routes; one destination namespace of 176 parameters serves routes and lanes alike.</p>
     <div class="scroll"><table>
       <thead><tr><th>Group</th><th>Destinations, for example</th><th>Scope</th></tr></thead>
       <tbody>
@@ -417,6 +417,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>AMP · ENVELOPES</td><td>VOICE VOLUME, VOICE PAN; MOD ENV A/D/S/R</td><td>Voice</td></tr>
         <tr><td>LFOS</td><td>LFO 1–4 RATE and AMOUNT</td><td>Voice</td></tr>
         <tr><td>DAC · SPEECH</td><td>BITS, AGE; SPEECH RATE, SIZE, VIB</td><td>Voice</td></tr>
+        <tr><td>DRIVER</td><td>DRIVER SPEED, VIB DEPTH, VIB SPEED, VIB DELAY, PORTAMENTO</td><td>Voice</td></tr>
         <tr><td>TRACK/MIX</td><td>LEVEL, PAN, SEND A/B/C, EQ LOW/MID/MID FREQ/HIGH</td><td>Track</td></tr>
         <tr><td>INSERTS</td><td>INSERT 1–3 P1–P4, MIX</td><td>Track</td></tr>
       </tbody>
@@ -516,7 +517,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
         <tr><td>Chord sequence</td><td>A sequence of chords in Roman numerals, a length each; one per scene, up to 64 in a song; a key lift from any bar</td></tr>
         <tr><td>FOLLOW</td><td>Per track: OFF, DEGREE (move by scale degree, the default), SEMITONE (keep a riff's shape), CHORD TONES (snap to the chord). Notes are written against the scene's home chord and moved as the chords change, from the next beat</td></tr>
         <tr><td>Pattern</td><td>1 to 64 steps, its own step size, its notes (velocity, chance, condition, ratchet, offset, slide, accent), its mangles and its lanes</td></tr>
-        <tr><td>Lane</td><td>Any of the 171 destinations, step by step, recorded live: ONCE, LOOP or PING-PONG, smoothed</td></tr>
+        <tr><td>Lane</td><td>Any of the 176 destinations, step by step, recorded live: ONCE, LOOP or PING-PONG, smoothed</td></tr>
       </tbody>
     </table></div>
     <p><b>Eight tracks.</b> A song saved with more than eight is folded as it loads, a step at a time until eight remain. <b>PADS</b>: a drum track whose pads fit in another kit's free pads plays from there. <b>PROGRAM</b>: a track that rests wherever another plays moves onto it as a program, and the sections send the changes. <b>DROPPED</b>: else the track that plays the fewest bars goes. The song keeps a note of what was folded.</p>
@@ -614,10 +615,50 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
   </div>
 </section>
 
+<section class="band" id="driver">
+  <div class="wrap">
+    <h2><span>13</span>The music driver <span class="new">NEW</span></h2>
+    <p class="lead">DMAOS plays a patch the way a C64 player did: on a timer, a tick at a time, from short tables. Fast arps fake chords on one voice; a wave table turns a noise hit into a falling tone, the SID drum; pulse and filter tables sweep; vibrato waits; notes slide and always attack.</p>
+    <div class="cols">
+      <div>
+        <div class="scroll"><table>
+          <thead><tr><th>Table</th><th>A row sets, for its ticks</th></tr></thead>
+          <tbody>
+            <tr><td>ARP</td><td>Semitones over the note, or a note of its own</td></tr>
+            <tr><td>WAVE</td><td>The wave of the operators it drives; SYNC, RING, TEST, MUTE</td></tr>
+            <tr><td>PULSE</td><td>The width, 12 bits, or a step each tick</td></tr>
+            <tr><td>FILTER</td><td>The cutoff, or a step each tick; the resonance</td></tr>
+          </tbody>
+        </table></div>
+        <p>Each table runs on its own: up to 32 rows, LOOP back to a row or END and hold. Tick 0 is the note's first sample, so a drum's noise hit lands on the beat.</p>
+      </div>
+      <div>
+        <div class="scroll"><table>
+          <thead><tr><th>Setting</th><th>Range</th></tr></thead>
+          <tbody>
+            <tr><td>RATE</td><td>50 Hz, 60 Hz, 2×, 4×, or ticks a sixteenth</td></tr>
+            <tr><td>VIBRATO</td><td>Depth in cents, ticks a cycle, ticks before it starts</td></tr>
+            <tr><td>PORTA</td><td>Cents a tick, in a straight line</td></tr>
+            <tr><td>HARD RESTART</td><td>The note before lets go 1 to 3 ticks early</td></tr>
+            <tr><td>CHORD</td><td>Notes struck together share one voice</td></tr>
+            <tr><td>DIGI</td><td>The 4-bit volume register: 16 levels at 7.8 kHz</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+    <h3>The chip tricks</h3>
+    <p>Any operator can be hard synced to another, or ring modulated the SID way, its sign following the other's square. OSC has the SID's AND-ed waves: TRI&amp;SAW, PULSE&amp;SAW, PULSE&amp;TRI and PULSE&amp;TRI&amp;SAW. Driver speed, vibrato and portamento are modulation destinations, 176 in all.</p>
+<pre>drv = { rate: 0, vib: { depth: 40, speed: 8, delay: 18 }, hr: 2,
+  arp:   { rows: [{ t: 1, v: 0 }, { t: 1, v: 4 }, { t: 1, v: 7 }, { c: 1, v: 0 }] },
+  pulse: { rows: [{ t: 1, v: 700 }, { t: 60, m: 1, v: 24 }, { t: 60, m: 1, v: -24 }, { c: 1, v: 1 }] } }</pre>
+    <p class="note">Factory: SID CHORD MAJOR, MINOR and SEVENTH, HUBBARD LEAD, SID SYNC LEAD, RING BELLS, SWEEP BASS, PULSE TRI ORGAN and the SID DRUMS kit. The demo FIFTY HERTZ plays them all.</p>
+  </div>
+</section>
+
 <section class="band" id="real">
   <div class="wrap real">
     <p class="stamp">NOT PART OF THE FICTION</p>
-    <h2><span>13</span>Real software</h2>
+    <h2><span>14</span>Real software</h2>
     <p class="lead">There are no ISD-88, DSP-88 or MXA-88 chips. The STELLATE 88 is one C++17 engine with three hosts: a JUCE plugin (VST3, AU, standalone), WebAssembly in a browser's AudioWorklet, and STELLATE 88.app (SDL3, QuickJS-ng). These are measurements of that software.</p>
     <h3>CPU, one core of an M1 Ultra, 48 kHz</h3>
     <div class="cost">
@@ -644,7 +685,7 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
 
 <section class="band" id="open">
   <div class="wrap">
-    <h2><span>14</span>Open questions</h2>
+    <h2><span>15</span>Open questions</h2>
     <ul class="q">
       <li><b>The pool's size.</b> 256 slots is generous for the demos, most of which use 24 to 54. At 192, TRANCE GATE and dense band builds would run into it.</li>
       <li><b>Stealing across parts.</b> A steal can take a voice from any track, so a later part's attack can silence another part. A 1988 machine might reserve voices for each part instead.</li>

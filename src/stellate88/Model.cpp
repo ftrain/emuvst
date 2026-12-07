@@ -60,7 +60,9 @@ int patchCost(const Patch& p) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
         const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : std::clamp(o.unison, 1, 8);
         c += OP_COST[o.type] * n;
+        if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
+    if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
     return c;
 }
 
@@ -86,6 +88,8 @@ void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
             for (const auto& m : L.mangles) L.follows = L.follows || (m.on && (m.type == MG_FOLLOW || m.type == MG_PROGRESSION || m.type == MG_THEME));
             out.push_back(std::move(L));
         }
+        // (out of the algorithm: no operator syncs to or rings from a lifted one, section 24's tricks included)
+        for (const auto& L : out) for (auto& o : P.ops) { if (o.sync == L.op + 1) o.sync = 0; if (o.ring == L.op + 1) o.ring = 0; }
         for (const auto& L : out) P.ops[size_t(L.op)].type = OP_OFF; // (the rest of it stays: the layer's patch takes it from here)
         for (auto& o : P.ops) if (o.type == OP_MANGLE) o.type = OP_OFF;
         P.cost = patchCost(P);
@@ -111,6 +115,7 @@ void refreshLayers(Track& tr) {
         for (OpLayer& L : Ls) {
             L.patch = P; // (the same strings each time: no allocation once built)
             for (int k = 0; k < numOps; ++k) L.patch.ops[size_t(k)].type = k == L.op ? L.type : OP_OFF;
+            L.patch.ops[size_t(L.op)].sync = L.patch.ops[size_t(L.op)].ring = 0; // (alone: nothing to sync to or ring from)
             L.patch.algo = ALGO_LAYER; // lifted out of the algorithm: a carrier, alone
             L.patch.cost = patchCost(L.patch);
         }
@@ -176,7 +181,7 @@ Op opFrom(const Json& j, int version) {
     }
     applyTypeDefaults(o, type);
     const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : 1;
-    o.wave = std::clamp(wave, 0, waves - 1);
+    o.wave = type == OP_OSC ? oscWave(wave) : std::clamp(wave, 0, waves - 1);
     o.pos = num(j, "pos", o.pos);
     o.posY = clampf(num(j, "posY", 0), 0, 127);
     o.posZ = clampf(num(j, "posZ", 0), 0, 127);
@@ -211,7 +216,45 @@ Op opFrom(const Json& j, int version) {
     o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
     o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
     if (version < 2 && type == OP_VOICE) o.unison = 1;
+    o.sync = std::clamp(inum(j, "sync", 0), 0, numOps);
+    o.ring = std::clamp(inum(j, "ring", 0), 0, numOps);
     return o;
+}
+
+// the music driver (section 24): patch.drv = { rate, sync, speed, vib: {depth, speed, delay}, porta, hr, chord, digi,
+// arp|wave|pulse|filter: { ops, rows: [{t, c, m, v, f, r}] } }; missing: no driver
+Driver drvFrom(const Json& j) {
+    Driver d;
+    if (!j.isObject()) return d;
+    d.on = true;
+    d.rate = std::clamp(inum(j, "rate", DR_50), 0, numDrvRates - 1);
+    d.sync = std::clamp(inum(j, "sync", 6), 1, 48);
+    d.speed = clampf(num(j, "speed", 100), 10, 1000);
+    const Json& vb = j["vib"];
+    d.vibDepth = clampf(num(vb, "depth", 0), 0, 1200);
+    d.vibSpeed = clampf(num(vb, "speed", 8), 1, 255);
+    d.vibDelay = clampf(num(vb, "delay", 0), 0, 1000);
+    d.porta = clampf(num(j, "porta", 0), 0, 2400);
+    d.hr = std::clamp(inum(j, "hr", 0), 0, 8);
+    d.chord = std::clamp(inum(j, "chord", 0), 0, 16);
+    d.digi = inum(j, "digi", 0) ? 1 : 0;
+    static const char* const names[numDrvTables] = { "arp", "wave", "pulse", "filter" };
+    for (int k = 0; k < numDrvTables; ++k) {
+        const Json& tj = j[names[k]];
+        DrvTable& t = d.tab[size_t(k)];
+        t.ops = std::clamp(inum(tj, "ops", 1), 0, 15);
+        for (const auto& rj : tj["rows"].items()) {
+            if (t.n >= drvRows || !rj.isObject()) break;
+            DrvRow& r = t.rows[size_t(t.n++)];
+            r.t = uint8_t(std::clamp(inum(rj, "t", 1), 1, 255));
+            r.c = uint8_t(std::clamp(inum(rj, "c", DC_ROW), 0, 2));
+            r.m = uint8_t(std::clamp(inum(rj, "m", 0), 0, 1));
+            r.v = int16_t(std::clamp(inum(rj, "v", 0), -4095, 4095));
+            r.f = uint8_t(std::clamp(inum(rj, "f", 0), 0, 15));
+            r.r = int8_t(std::clamp(inum(rj, "r", -1), -1, 127));
+        }
+    }
+    return d;
 }
 
 Lfo lfoFrom(const Json& j, int k) {
@@ -527,6 +570,7 @@ Patch patchFromJson(const Json& j, int version) {
             q.legacy = dests()[size_t(q.dst)].legacy;
         }
         for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
+        p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
     } else {
         p.lfo[1] = lfoFrom(Json(), 1);
     }

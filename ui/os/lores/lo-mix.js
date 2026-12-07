@@ -61,7 +61,8 @@ LO.opts['insert.type'] = () => D.INSERTS.slice();
 LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((V.inserts(M.song.tracks[a.t] || {})[a.slot] || {}).type));
 LO.opts['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return q && q.list ? q.list.slice() : []; };
 LO.gets['insert.param'] = a => { const x = V.inserts(M.song.tracks[a.t] || {})[a.slot], q = x && (D.insertDef(x.type).params || [])[a.k]; return x && x.p && x.p[a.k] != null ? x.p[a.k] | 0 : q && q.def != null ? q.def : 0; };
-LO.SHEETS.insertAdd = () => ({ title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF').map(type => ({ label: type, hint: '', cmd: 'insert.add', args: { t: U.track, type }, leads: type === 'TRANCE GATE' ? ['insert.gate'] : null })) });
+LO.SHEETS.insertAdd = () => ({ title: 'ADD AN INSERT', items: D.INSERTS.filter(n => n !== 'OFF').map(type => ({ label: type, hint: '', cmd: 'insert.add', args: { t: U.track, type }, leads: type === 'TRANCE GATE' ? ['insert.gate'] : null,
+  act: () => { const n = V.inserts(M.song.tracks[U.track]).length; C.exec('insert.add', { t: U.track, type }); if (V.inserts(M.song.tracks[U.track]).length > n) U.mix.slot = n; } })) }); // (the one added is the one opened)
 LO.SHEETS.insertPresets = sh => { const pk = V.presetPicker({ for: 'insert', slot: sh.slot }); return { title: 'INSERT PRESETS', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'insert', slot: sh.slot, name: it.name } })) }; };
 
 // ======================================================================= EFFECTS: A, B and C
