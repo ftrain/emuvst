@@ -286,7 +286,9 @@ function tipCard() {
 }
 // a press held still for half a second: the card says what it does (and the release does not click it)
 function longPress() {
-  const d = K.drag; if (!d || d.long || d.moved || K.now() - d.t0 < 550 || d.h.layer) return;
+  const d = K.drag; if (!d || d.long || d.moved || K.now() - d.t0 < 550) return;
+  if (d.h.kind === 'text') { d.long = true; if (d.h.hitAt && K.edit) { const e = K.edit; e.caret = e.anchor = d.h.hitAt(K.mouse.x, K.mouse.y); e.from = [e.caret, e.caret]; e.gran = 1; e.t = K.now(); } return; } // a long press in a field: the caret there (no card)
+  if (d.h.layer) return;
   const t = LO.tipOf(d.h); if (!t) return;
   d.long = true; lo().tip = { text: t, id: d.h.id, h: d.h };
 }

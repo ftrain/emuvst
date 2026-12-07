@@ -9,28 +9,71 @@
 //
 // The usual order: the shapes, then outline() (a black pixel on every clear pixel touching a shape), then the
 // details drawn on top (black lines, a flat highlight, a pupil), then fix() for the pixel decisions.
+//
+// Hinting (the lint in tools/icons/lint.mjs reads P.issues): a shape is snapped to the grid when every edge that runs
+// along a row or a column lies on a pixel edge (an integer), so a rect is rect(int, int, int, int) and a stroke has a
+// whole width; a round thing is centred on a pixel centre or a pixel corner (a multiple of 0.5), so it comes out
+// symmetric. An edge through pixel centres (x.5) is a coin toss: a rect(0.5, 6, 3, 3) is two pixels wide, not three.
+// Ink that falls outside the canvas is clipped; the pen notes both.
+//
+// The house style (what the lint holds every icon to):
+//   1. Each size is drawn for itself: a 12 is drawn on 12 pixels, not shrunk from a 16 or a 32, and a size that is
+//      not drawn falls back to the largest drawn one that fits, at 1x (G.icon never scales: a big icon is a bigger
+//      drawing with more in it, as on the old machines, never a doubled small one; the UI tests fail on any call
+//      that asks for a size the icon is not drawn at, so a box that grows needs its drawing).
+//      12: a button glyph; the outline may touch the box but no colour may (the button pads it). 16 and 24: one
+//      pixel clear all round. 32: two.
+//   2. On the grid: rect and row/column edges on whole pixels; strokes whole pixels wide (1, 2 or 3); round things
+//      centred on a pixel centre or corner; diagonals at 1:1 or 1:2, as polys with whole-pixel corners or as line()
+//      (Bresenham), never a bar a fraction wide. A shape the pen cannot hint (a face, a flame, a note head) is
+//      placed by hand with bits(), pixel by pixel, for that size.
+//   3. One outline, one pixel: outline() (four neighbours, so every corner comes out notched by a pixel: that is the
+//      set's corner language; not outline('#', true)). Never two outline pixels side by side round the silhouette.
+//   4. A material (lower case, shaded by the run time) only where it is two pixels wide or more; a thing one pixel
+//      wide is black ('#') or a flat colour (upper case); no lone pixel of a material.
+//   5. One idea, one silhouette, seen from the front (a three-quarter view only for the things that are about
+//      their depth: the cube, the eraser); one or two materials and black, at most one small flat glint.
+//   6. Fill the box and sit in its middle: at 12 the ink is 10 to 12 pixels on its long side, its margins left and
+//      right (and top and bottom) differ by a pixel at most; the coverage near the set's.
+const isInt = v => Math.abs(v - Math.round(v)) < 1e-6, isHalf = v => isInt(v * 2);
 export function Pen(w, h = w) {
   const c = Array.from({ length: h }, () => Array(w).fill('.'));
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
-  const set = (x, y, ch) => { if (inside(x, y)) c[y][x] = ch; };
+  const issues = [], note = (rule, what) => { if (!issues.some(i => i.rule === rule && i.what === what)) issues.push({ rule, what }); };
+  const fmt = a => a.map(v => typeof v === 'number' ? +v.toFixed(2) : Array.isArray(v) ? '[' + fmt(v) + ']' : v).join(', ');
+  const set = (x, y, ch) => { if (inside(x, y)) c[y][x] = ch; else if (ch !== '.') note('clip', 'a pixel at ' + x + ', ' + y); };
   const P = {
-    w, h, c,
+    w, h, c, issues,
     get(x, y) { return inside(x, y) ? c[y][x] : '.'; },
     // one pixel (rounded), or a list of [x, y] (or [x, y, ch]) with one material
     px(x, y, ch) { set(Math.round(x), Math.round(y), ch); return P; },
     pxs(list, ch) { for (const p of list) set(p[0], p[1], p[2] || ch); return P; },
     // any region given by a test on pixel centres
-    region(test, ch) { for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) if (test(x + 0.5, y + 0.5)) c[y][x] = ch; return P; },
-    rect(x, y, rw, rh, ch) { return P.region((u, v) => u >= x && u < x + rw && v >= y && v < y + rh, ch); },
+    region(test, ch, what = 'a region') {
+      for (let y = 0; y < h; ++y) for (let x = 0; x < w; ++x) if (test(x + 0.5, y + 0.5)) c[y][x] = ch;
+      if (ch !== '.') for (let y = -4; y < h + 4; ++y) for (let x = -4; x < w + 4; ++x) if (!inside(x, y) && test(x + 0.5, y + 0.5)) { note('clip', what + ' runs off the canvas'); return P; }
+      return P;
+    },
+    rect(x, y, rw, rh, ch) {
+      if (![x, y, rw, rh].every(isInt)) note('frac', 'rect(' + fmt([x, y, rw, rh]) + ')');
+      return P.region((u, v) => u >= x && u < x + rw && v >= y && v < y + rh, ch, 'rect(' + fmt([x, y, rw, rh]) + ')');
+    },
     // a polygon (even-odd), points in pixel-edge coordinates
     poly(pts, ch) {
-      return P.region((u, v) => { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) ins = !ins; } return ins; }, ch);
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [a, b] = [pts[i], pts[j]];
+        if ((Math.abs(a[0] - b[0]) < 1e-9 && !isInt(a[0])) || (Math.abs(a[1] - b[1]) < 1e-9 && !isInt(a[1]))) { note('frac', 'poly edge (' + fmt(b) + ')-(' + fmt(a) + ') off the grid'); break; }
+      }
+      return P.region((u, v) => { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) ins = !ins; } return ins; }, ch, 'poly');
     },
-    ell(cx, cy, rx, ry, ch) { return P.region((u, v) => ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2 <= 1, ch); },
+    ell(cx, cy, rx, ry, ch) {
+      if (!isHalf(cx) || !isHalf(cy)) note('frac', 'ell/disc centred at ' + fmt([cx, cy]) + ' (not on a pixel centre or corner)');
+      return P.region((u, v) => ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2 <= 1, ch, 'ell(' + fmt([cx, cy, rx, ry]) + ')'); },
     disc(cx, cy, r, ch) { return P.ell(cx, cy, r, r, ch); },
     // an annulus r - t < d <= r, optionally only from angle a0 to a1 (radians, 0 = right, clockwise on screen)
     ring(cx, cy, r, t, ch, a0 = 0, a1 = 7) {
-      return P.region((u, v) => { const d = Math.hypot(u - cx, v - cy); let a = Math.atan2(v - cy, u - cx); if (a < 0) a += Math.PI * 2; return d <= r && d > r - t && a >= a0 && a <= a1; }, ch);
+      if (!isHalf(cx) || !isHalf(cy) || !isInt(t)) note('frac', 'ring(' + fmt([cx, cy, r, t]) + '): its centre off a pixel centre or corner, or its stroke not a whole pixel');
+      return P.region((u, v) => { const d = Math.hypot(u - cx, v - cy); let a = Math.atan2(v - cy, u - cx); if (a < 0) a += Math.PI * 2; return d <= r && d > r - t && a >= a0 && a <= a1; }, ch, 'ring(' + fmt([cx, cy, r, t]) + ')');
     },
     // a line between pixel positions, t pixels square brush (Bresenham)
     line(x0, y0, x1, y1, ch, t = 1) {
@@ -41,6 +84,7 @@ export function Pen(w, h = w) {
     },
     // a thick line in edge coordinates: the rectangle wd wide round the segment (square ends at the points)
     bar(x0, y0, x1, y1, wd, ch) {
+      if (!isInt(wd)) note('frac', 'bar(' + fmt([x0, y0, x1, y1, wd]) + '): a stroke ' + fmt([wd]) + ' pixels wide');
       const L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L * wd / 2, ny = (x1 - x0) / L * wd / 2;
       return P.poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], ch);
     },
@@ -101,36 +145,3 @@ export const sin = p => Math.sin(p * 2 * Math.PI);
 export const tri = p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4);
 export const saw = p => 1 - 2 * p;
 export const pd = p => Math.sin(2 * Math.PI * (p < 0.18 ? p / 0.18 * 0.5 : 0.5 + (p - 0.18) / 0.82 * 0.5));
-
-// The same drawing at k times the pixels (a LO-RES screen of two dots a pixel, spec 13.6): a pen on an (n k) grid that
-// takes the source's coordinates on the n grid. Shapes are sampled at the finer pixel centres, so curves come out
-// smoother; lines and single pixels keep their weight (k x k); outline(), seam() and keyline() work per pixel at the
-// finer size, so the outline is one fine pixel: finer, not fatter (as the start-up screen's 32 px parts).
-export function ScaledPen(n, k) {
-  const P = Pen(n * k), r = v => v * k, blk = (x, y, ch) => { for (let j = 0; j < k; ++j) for (let i = 0; i < k; ++i) P.px(x * k + i, y * k + j, ch); };
-  const S = {
-    w: n, h: n, k, base: P,
-    get(x, y) { return P.get(Math.round(x) * k, Math.round(y) * k); },
-    px(x, y, ch) { blk(Math.round(x), Math.round(y), ch); return S; },
-    pxs(list, ch) { for (const p of list) blk(p[0], p[1], p[2] || ch); return S; },
-    region(test, ch) { P.region((u, v) => test(u / k, v / k), ch); return S; },
-    rect(x, y, rw, rh, ch) { P.rect(r(x), r(y), r(rw), r(rh), ch); return S; },
-    poly(pts, ch) { P.poly(pts.map(([x, y]) => [r(x), r(y)]), ch); return S; },
-    ell(cx, cy, rx, ry, ch) { P.ell(r(cx), r(cy), r(rx), r(ry), ch); return S; },
-    disc(cx, cy, rad, ch) { P.disc(r(cx), r(cy), r(rad), ch); return S; },
-    ring(cx, cy, rad, t, ch, a0, a1) { P.ring(r(cx), r(cy), r(rad), r(t), ch, a0, a1); return S; },
-    line(x0, y0, x1, y1, ch, t = 1) { P.line(Math.round(x0) * k, Math.round(y0) * k, Math.round(x1) * k, Math.round(y1) * k, ch, t * k); return S; },
-    bar(x0, y0, x1, y1, wd, ch) { P.bar(r(x0), r(y0), r(x1), r(y1), r(wd), ch); return S; },
-    bars(pts, wd, ch) { P.bars(pts.map(([x, y]) => [r(x), r(y)]), r(wd), ch); return S; },
-    curve(fn, x0, x1, yc, amp, ch, t = 1) { P.curve(fn, x0 * k, (x1 + 1) * k - 1, r(yc), r(amp), ch, t * k); return S; },
-    outline(ch, diag) { P.outline(ch, diag); return S; },
-    seam(ch, other) { P.seam(ch, other); return S; },
-    keyline(ch, diag) { P.keyline(ch, diag); return S; },
-    bits(x, y, rows) { rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== ' ') blk(x + i, y + j, ch); })); return S; },
-    mirror() { P.mirror(); return S; }, flipX() { P.flipX(); return S; }, flipY() { P.flipY(); return S; },
-    shift(dx, dy) { P.shift(dx * k, dy * k); return S; },
-    swap(a, b) { P.swap(a, b); return S; },
-    rows() { return P.rows(); },
-  };
-  return S;
-}

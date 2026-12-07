@@ -15,7 +15,7 @@ namespace s88m {
 enum Mods { M_SHIFT = 1, M_ALT = 2, M_CTRL = 4, M_META = 8 };
 
 struct InputEvent {
-    enum Kind { PointerDown, PointerUp, PointerMove, PointerLeave, Wheel, KeyDown, KeyUp, Midi } kind = PointerMove;
+    enum Kind { PointerDown, PointerUp, PointerMove, PointerLeave, Wheel, KeyDown, KeyUp, Text, Midi } kind = PointerMove;
     Time t = 0;
     float x = 0, y = 0, dx = 0, dy = 0; // logical pixels
     int button = 0, buttons = 0, mods = 0;
@@ -26,7 +26,7 @@ struct InputEvent {
     float pressure = 0.5f;   // 0..1 (a mouse: 0.5 with a button down, 0 without)
     float tiltX = 0, tiltY = 0; // degrees (a pen)
     bool repeat = false;
-    std::string key, code; // DOM KeyboardEvent key and code
+    std::string key, code; // DOM KeyboardEvent key and code (Text: the text typed, UTF-8, in key)
     uint8_t midi[3] = { 0, 0, 0 };
 };
 

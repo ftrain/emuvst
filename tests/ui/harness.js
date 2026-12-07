@@ -155,7 +155,18 @@ function boot(opts = {}) {
   }
   H.M = window.S88; H.G = window.S88G; H.K = window.S88K; H.V = window.S88V; H.D = window.S88D; H.L = window.S88L; H.P = window.S88PNG; H.U = H.V.U;
   // every icon a page asks for that does not exist, over the whole run (the icons test reads it)
-  H.missingIcons = new Set(); { const icon0 = H.G.icon; H.G.icon = (name, ...rest) => { if (!H.G.hasIcon(name)) H.missingIcons.add(name); return icon0(name, ...rest); }; }
+  // and every size an icon was asked for that it is not drawn at (G.icon never scales: an undrawn size gets a smaller
+  // drawing in the box, so a call must ask for a size the icon has): name@size -> where (the icons test reads it)
+  H.missingIcons = new Set(); H.iconAsks = new Map(); H.iconAsks2 = new Map();
+  { const icon0 = H.G.icon; H.G.icon = (name, x, y, ink, acc, size = 12, ...rest) => {
+    if (!H.G.hasIcon(name)) H.missingIcons.add(name);
+    else if (!H.G.iconSizes(name).includes(size)) { const k = name + '@' + size; if (!H.iconAsks.has(k)) H.iconAsks.set(k, (H.G.mode || 'hires') + ' ' + ((H.V && H.V.U && H.V.U.page) || '?')); }
+    // LO-RES at two dots a pixel draws the icon's drawing for twice the size, one dot a pixel: it must have one
+    if (H.G.mode === 'lores' && H.G.hasIcon(name) && !H.G.iconSizes(name).includes(2 * size)) { const k = name + '@' + 2 * size; if (!H.iconAsks2.has(k)) H.iconAsks2.set(k, 'lores ' + ((H.V && H.V.U && H.V.U.page) || '?')); }
+    if (process.env.ICON_LOG && H.G.hasIcon(name)) (H.iconLog = H.iconLog || new Set()).add((H.G.mode || 'hires') + '\t' + name + '@' + size);
+    return icon0(name, x, y, ink, acc, size, ...rest); }; }
+  if (process.env.ICON_LOG) process.on('exit', () => require('fs').writeFileSync(process.env.ICON_LOG, [...(H.iconLog || [])].sort().join('\n') + '\n'));
+  if (process.env.ICON_ASKS) process.on('exit', () => require('fs').appendFileSync(process.env.ICON_ASKS, [...H.iconAsks].map(([k, w]) => k + '\t' + w).join('\n') + '\n'));
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; runTimers(); step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep

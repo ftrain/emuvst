@@ -186,35 +186,44 @@ LO.drawNumpad = () => {
 };
 
 // ======================================================================= the keyboard (a name typed with taps)
-// While a field is being typed in (a rename, the song's name, a search), LO-RES shows its own keyboard over the whole
-// screen: the field, four rows of keys, SPACE, DEL, CANCEL and OK. A hardware keyboard types into it too. It is the
-// toolkit's field (K.edit): each key is the key event it stands for (K.key), so a rename is the same code either way.
+// While a field is being typed in (a rename, the song's name, a search, the words), LO-RES shows its own keyboard over
+// the whole screen: the field large (the toolkit's own box, K.textBox: a tap, or a long press, puts the caret at the
+// letter under the finger, a drag selects, a double tap takes the word), four rows of keys, the editing row (the caret
+// left and right, SELECT ALL, CUT, COPY, PASTE: the system's clipboard), then SPACE, DEL, CANCEL and OK. A hardware
+// keyboard types into it too. It is the toolkit's field (K.edit): each key is the key event it stands for (K.key), so a
+// rename is the same code either way.
 const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL\'', 'ZXCVBNM-.,'];
 LO.drawKeyboard = () => {
   const ed = K.edit; if (!ed) return;
   K.overlayBegin(2);
-  const W = G.W, H = G.H, d = K.dialog, lower = ed.o && ed.o.upper === false && !U.lo.shift;
+  const W = G.W, H = G.H, d = K.dialog, lower = ed.o && ed.o.upper === false && !U.lo.shift, P = 27, KH = 26, Y0 = 36; // (rows 27 apart: a finger's 26, and a line between)
   G.fill(0, 0, W, H, 'g2');
   K.region(0, 0, W, H, { id: 'lo.kb.bg', keepEdit: true, cmd: 'text.type', tip: 'Letters' });
   const title = d ? d.title : (ed.o && ed.o.title) || 'TYPE';
-  K.elide('lo.kb.t', 6, 7, W - 12, title, 'white', 'small');
-  K.sunken(4, 13, W - 8, 24, 'white');
-  let shown = ed.value; while (G.tw(shown, 'title') > W - 24 && shown.length) shown = shown.slice(1);
-  G.text(9, 25, shown, 'ink', 'title');
-  if (Math.floor(K.now() / 450) % 2 === 0) G.fill(9 + G.tw(shown.slice(0, Math.max(0, shown.length - (ed.value.length - ed.caret))), 'title'), 16, 2, 18, 'select');
+  K.elide('lo.kb.t', 6, 4, W - 12, title, 'white', 'small');
+  K.textBox('lo.kb.field', 4, 8, W - 8, KH, Object.assign({}, ed.o, { font: 'title', editOf: ed.id, placeholder: null, elide: false, tip: 'Tap to put the caret there' }), !!ed.multi);
   const type = key => K.key({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
   const cs = K.cols(2, W - 4, Array(10).fill('1fr'), 2);
   KEYS.forEach((row, j) => [...row].forEach((ch, i) => {
     const c = lower ? ch.toLowerCase() : ch;
-    LO.btn('lo.kb.' + j + '.' + i, cs[i][0], 40 + j * 32, cs[i][1], 30, { label: c, keepEdit: true, cmd: 'text.type', tip: 'Type ' + c, click: () => type(c) });
+    LO.btn('lo.kb.' + j + '.' + i, cs[i][0], Y0 + j * P, cs[i][1], KH, { label: c, keepEdit: true, cmd: 'text.type', tip: 'Type ' + c, click: () => type(c) });
   }));
-  const y = 40 + 4 * 32, bs = K.cols(2, W - 4, ed.o && ed.o.upper === false ? [40, '3fr', 40, '2fr', '2fr'] : ['3fr', 40, '2fr', '2fr'], 2);
+  // the editing row
+  const ey = Y0 + 4 * P, es = K.cols(2, W - 4, [30, 30, '2fr', '1fr', '1fr', '1fr'], 2), has = ed.anchor !== ed.caret;
+  const edit = (k, i, o) => LO.btn('lo.kb.' + k, es[i][0], ey, es[i][1], KH, Object.assign({ keepEdit: true, cmd: 'text.type' }, o));
+  edit('left', 0, { icon: 'left', tip: 'The caret left', click: () => K.editCmd('left') });
+  edit('right', 1, { icon: 'right', tip: 'The caret right', click: () => K.editCmd('right') });
+  edit('all', 2, { label: 'SELECT ALL', tip: 'Select all the text', click: () => K.editCmd('selectAll') });
+  edit('cut', 3, { label: 'CUT', tip: 'Cut the selection to the clipboard', disabled: !has, click: () => K.editCmd('cut') });
+  edit('copy', 4, { label: 'COPY', tip: 'Copy the selection to the clipboard', disabled: !has, click: () => K.editCmd('copy') });
+  edit('paste', 5, { label: 'PASTE', tip: 'Paste from the clipboard', click: () => K.editCmd('paste') });
+  const y = ey + P, bs = K.cols(2, W - 4, ed.o && ed.o.upper === false ? [40, '3fr', 40, '2fr', '2fr'] : ['3fr', 40, '2fr', '2fr'], 2);
   let i = 0;
-  if (ed.o && ed.o.upper === false) { const b = bs[i++]; LO.btn('lo.kb.shift', b[0], y, b[1], 30, { label: lower ? 'ABC' : 'abc', keepEdit: true, cmd: 'text.type', on: !lower, tip: lower ? 'Capitals' : 'Small letters', click: () => { U.lo.shift = U.lo.shift ? 0 : 1; } }); }
-  { const b = bs[i++]; LO.btn('lo.kb.space', b[0], y, b[1], 30, { label: 'SPACE', keepEdit: true, cmd: 'text.type', tip: 'Space', click: () => type(' ') }); }
-  { const b = bs[i++]; LO.btn('lo.kb.del', b[0], y, b[1], 30, { label: 'DEL', keepEdit: true, cmd: 'text.type', tip: 'Delete', click: () => type('Backspace') }); }
-  { const b = bs[i++]; LO.btn('lo.kb.cancel', b[0], y, b[1], 30, { label: 'CANCEL', keepEdit: true, cmd: 'text.type', tip: 'Cancel', click: () => { type('Escape'); if (K.dialog) K.dialog = null; } }); }
-  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], 30, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Done', click: () => { type('Enter'); K.dialog = null; } }); }
+  if (ed.o && ed.o.upper === false) { const b = bs[i++]; LO.btn('lo.kb.shift', b[0], y, b[1], KH, { label: lower ? 'ABC' : 'abc', keepEdit: true, cmd: 'text.type', on: !lower, tip: lower ? 'Capitals' : 'Small letters', click: () => { U.lo.shift = U.lo.shift ? 0 : 1; } }); }
+  { const b = bs[i++]; LO.btn('lo.kb.space', b[0], y, b[1], KH, { label: 'SPACE', keepEdit: true, cmd: 'text.type', tip: 'Space', click: () => type(' ') }); }
+  { const b = bs[i++]; LO.btn('lo.kb.del', b[0], y, b[1], KH, { label: 'DEL', keepEdit: true, cmd: 'text.type', tip: 'Delete', click: () => type('Backspace') }); }
+  { const b = bs[i++]; LO.btn('lo.kb.cancel', b[0], y, b[1], KH, { label: 'CANCEL', keepEdit: true, cmd: 'text.type', tip: 'Cancel', click: () => { type('Escape'); if (K.dialog) K.dialog = null; } }); }
+  { const b = bs[i++]; LO.btn('lo.kb.ok', b[0], y, b[1], KH, { label: 'OK', keepEdit: true, cmd: 'text.type', face: 'select', inkOff: 'white', tip: 'Done', click: () => { K.key({ key: 'Enter', metaKey: !!ed.multi, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} }); K.dialog = null; } }); }
   K.overlayBegin(0);
 };
 

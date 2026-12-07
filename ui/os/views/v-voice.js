@@ -52,7 +52,7 @@ function draw(r) {
     K.label('vc.op', sr.x, sr.y + 8, sr.w, 'OPERATOR ' + 'ABCD'[k] + (vops.length > 1 ? ' (AND ' + (vops.length - 1) + ' MORE)' : ''), 'g4', 'small');
     // the singers, drawn as heads
     const n = o.choir || 1;
-    for (let s = 0; s < 4; ++s) { const hx = sr.x + 10 + s * 52, hy = sr.y + 20, lit = s < n; G.icon('pVoice', hx, hy, lit ? G.TRACK[U.track % 8] + 'd' : 'g9', null, 24); K.region(hx, hy, 40, 24, { id: 'vc.head' + s, cursor: 'finger', cmd: 'voice.singers', tip: (s + 1) + ' singer' + (s ? 's' : ''), click: () => C.exec('voice.singers', { value: s + 1 }) }); }
+    for (let s = 0; s < 4; ++s) { const hx = sr.x + 10 + s * 52, hy = sr.y + 20, lit = s < n; G.icon('singer', hx, hy, lit ? G.TRACK[U.track % 8] + 'd' : 'g9', null, 24); K.region(hx, hy, 40, 24, { id: 'vc.head' + s, cursor: 'finger', cmd: 'voice.singers', tip: (s + 1) + ' singer' + (s ? 's' : ''), click: () => C.exec('voice.singers', { value: s + 1 }) }); }
     const g = K.grid(sr.x, sr.y + 54, sr.w, 22 * 4, 2, 4, 6);
     K.field('vc.choir', g(0, 0).x, g(0, 0).y, g(0, 0).w, 18, C.bind('voice.singers'));
     K.pick('vc.harm', g(1, 0).x, g(1, 0).y, g(1, 0).w, 18, C.bind('voice.harmony'));

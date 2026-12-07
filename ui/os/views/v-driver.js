@@ -7,7 +7,7 @@
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops;
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
-V.add({ key: 'driver', name: 'DRIVER', icon: 'mg:ARP', parent: 'sound', tip: 'The music driver: arps, waves, pulse and filter, a tick at a time', draw });
+V.add({ key: 'driver', name: 'DRIVER', icon: 'driver', parent: 'sound', tip: 'The music driver: arps, waves, pulse and filter, a tick at a time', draw });
 
 // ======================================================================= the driver's shape (the song's patch.drv)
 const TABS = ['arp', 'wave', 'pulse', 'filter'], TNAME = ['ARP', 'WAVE', 'PULSE', 'FILTER'];
@@ -119,12 +119,12 @@ C.defs('driver', [
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: 0, max: 4, def: 0 }, gen: (c, r) => ({ k: rnd(r, 4), key: r() < 0.5 ? 'sync' : 'ring', value: rnd(r, 5) }) },
 ]);
 // the walk reaches the page from SOUND's button too
-C.def({ id: 'sound.toDriver', scope: 'sound', label: 'OPEN THE DRIVER', short: 'DRIVER', icon: 'mg:ARP', tip: 'The driver: arps, waves, pulse and filter, a tick at a time', gen: () => ({}), run: () => V.go('driver') });
+C.def({ id: 'sound.toDriver', scope: 'sound', label: 'OPEN THE DRIVER', short: 'DRIVER', icon: 'driver', tip: 'The driver: arps, waves, pulse and filter, a tick at a time', gen: () => ({}), run: () => V.go('driver') });
 
 // ======================================================================= drawing
 function draw(r) {
   const c0 = C.ctx(), pt = patchOf(c0), drv = pt.drv;
-  const c = V.header(r, 'DRIVER', 'mg:ARP', G.tc(U.track, 'd'));
+  const c = V.header(r, 'DRIVER', 'driver', G.tc(U.track, 'd'));
   const hx = r.x + 140, hy = r.y + 4;
   K.elide('drv.name', hx, hy + 9, 150, (c0.drum ? 'PAD ' + (U.pad + 1) + ' · ' : '') + (pt.name || 'INIT'), 'white', 'ui');
   K.menuButton('drv.presets', hx + 156, hy, 108, 18, { cmd: 'menu.drvPreset', menuW: 200, items: () => D.DRV_PRESETS.map(p => ({ cmd: 'drv.preset', args: { name: p.name } })) });
@@ -140,7 +140,7 @@ function draw(r) {
 }
 function empty(c, pt) {
   const w = 460, x = c.x + (c.w - w) / 2, y = c.y + 60;
-  const p = K.panel(x, y, w, 170, 'NO DRIVER YET', { col: 'g3', icon: 'mg:ARP' });
+  const p = K.panel(x, y, w, 170, 'NO DRIVER YET', { col: 'g3', icon: 'driver' });
   const lines = ['The driver plays this sound a tick at a time, as a C64 player did.', 'Fast arps fake chords on one voice. A wave table makes drums.',
     'Pulse and filter tables sweep. Vibrato waits, notes slide and always attack.'];
   lines.forEach((s, i) => K.elide('drv.none' + i, p.x, p.y + 10 + i * 16, p.w, s, 'ink'));

@@ -58,7 +58,7 @@ const localSplit = text => {
   return out;
 };
 W.split = (text, lang) => ask('s:' + lang + ':' + text, null, () => M.call('lyricSplit', text, lang), Array.isArray, () => localSplit(text));
-W.splitNow = (text, lang) => { // the answer itself (Enter in the pop-up writes what the engine says)
+W.splitNow = (text, lang) => { // the answer itself (WRITE in the pop-up writes what the engine says)
   const e = memo.get('s:' + lang + ':' + text);
   if (e && e.done && Array.isArray(e.v)) return Promise.resolve(e.v);
   let p = null; try { p = M.call ? M.call('lyricSplit', text, lang) : null; } catch (x) { p = null; }
@@ -141,8 +141,8 @@ C.defs('notes', [
 const wf = C.get('track.wordsFrom'); wf.value.map = (v, c) => v === c.t ? -1 : v;
 
 // ======================================================================= the LYRIC pop-up
-// On the notes picked (or the whole pattern), in time order: as you type, how the syllables fall, one a note. Enter
-// writes them (one undo step). Opened on notes with words, it shows them to retype.
+// On the notes picked (or the whole pattern), in time order: as you type, how the syllables fall, one a note. WRITE
+// (or cmd-Return: the words are a text area, Return a new line) writes them (one undo step). Opened on notes with words, it shows them to retype.
 W.openLyric = c0 => {
   const c = c0 || C.ctx(), selIdx = V.notesSel ? V.notesSel(c) : [], idxs = selIdx.length ? selIdx : c.pat.notes.map((_, i) => i);
   if (!idxs.length) { K.say('No notes to put words on'); return; }
