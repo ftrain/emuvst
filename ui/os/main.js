@@ -83,7 +83,7 @@ C.defs('global', [
   { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
   { id: 'file.open', label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
-  { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG from a file', gen: () => ({}), run: () => V.importSong() },
+  { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG or a song file', gen: () => ({}), run: () => V.importSong() },
   { id: 'app.about', label: 'ABOUT', icon: 'star', tip: 'Keys and credits', gen: () => ({}), run: () => { V.about(); } },
   // the start-up screen (ui/os/boot.js): FULL, SHORT (no memory test) or OFF, from the next start; each press the next
   { id: 'setup.boot', label: () => 'START-UP SCREEN: ' + BS.NAMES[BS.mode()], short: () => 'START-UP: ' + BS.NAMES[BS.mode()], icon: 'bt:boot',
@@ -235,10 +235,10 @@ V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, te
   'Words: the CMU Pronouncing Dictionary, (C) 1993 to 2015 Carnegie Mellon University (BSD). See CREDITS.txt.',
 ].join('\n'), buttons: [{ label: 'OK', act: () => {}, col: 'select' }], enter: () => { K.dialog = null; } });
 
+// IMPORT…: a floppy PNG (or a song's .json) from a file, opened as a dropped one is (ui/os/drop.js)
 V.importSong = async () => {
-  const f = await L.api('importFile', ['png']); if (!f || !f.base64) return;
-  const s = await L.songFromPNG(P.fromB64(f.base64));
-  if (s) { Doc.load(s, { undoable: true, label: 'IMPORT' }); K.say('Opened ' + M.song.name); } else K.say('That PNG has no song in it');
+  const f = await L.api('importFile', ['png', 'json']); if (!f || !f.base64) return;
+  return V.openFiles([{ name: f.name || 'song.png', bytes: P.fromB64(f.base64) }]);
 };
 
 // ======================================================================= the tracks
@@ -372,7 +372,7 @@ const LEGACY = {}; // pages not yet converted to commands: none (the lint fails 
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
-  if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
+  if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');
   if (!M.song) { G.text(40, 60, 'STARTING…', 'white', 'title'); return; }
@@ -400,6 +400,7 @@ function draw() {
   K.drawDialog();
   K.hover = K.drag ? K.drag.h : K.find(K.mouse.x, K.mouse.y);
   K.drawTip();
+  if (V.drawDrop) V.drawDrop(); // files held over the window: DROP TO LOAD (ui/os/drop.js)
   K.drawCursor();
 }
 V.draw = draw;
@@ -431,13 +432,7 @@ cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });
 // a wheel or a trackpad: up and down, and left and right (deltaX; or shift with a plain wheel), in logical pixels
 cv.addEventListener('wheel', e => { const p = pos(e), k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; if (K.wheel(p.x, p.y, (e.deltaX || 0) * k, (e.deltaY || 0) * k, e)) e.preventDefault(); }, { passive: false });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('dragover', e => e.preventDefault());
-cv.addEventListener('drop', async e => {
-  e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return;
-  const u = new Uint8Array(await f.arrayBuffer());
-  if (/\.png$/i.test(f.name)) { const s = await L.songFromPNG(u); if (s) { Doc.load(s, { undoable: true, label: 'OPEN' }); K.say('Opened ' + M.song.name); } else K.say('That PNG has no song in it'); }
-  else if (M.importSample) { const i = await M.importSample(u.buffer, f.name); if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; V.go('sample'); K.say('Imported ' + f.name); } else K.say("Couldn't read that file"); }
-});
+// (files dropped on the screen: ui/os/drop.js, on the window)
 window.addEventListener('keydown', e => {
   if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a key on the start-up screen skips it)
   if (K.key(e)) { e.preventDefault(); return; }

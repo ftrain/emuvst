@@ -2657,3 +2657,30 @@ the band's songs are measured against what each style's records sound like.
   long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
   move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
   no minimal techno row (TECHNO stands in for it).
+
+## 26. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
+
+Paul: *"If I drag a floppy PNG onto Stellate then it should load that song."* *"The floppy should say
+https://stellate.app"*
+
+- **One way in** (ui/os/drop.js): `V.openFiles([{name, bytes}])`. The first song among the files opens (a floppy PNG,
+  or a song's `.json`) as FILES's OPEN does: the transport stopped, one undo step (OPEN), the status line "Opened
+  RIVER". With others: "Opened RIVER. 2 other files ignored". No song: audio files (WAV, AIFF, FLAC, MP3, OGG) go to the
+  sample importer and SAMPLE opens ("Imported kick.wav"); a picture with no song says "This picture holds no song", a
+  JSON that is not a song "That file holds no song", anything else "Can't open notes.txt: not a song or a sample".
+  IMPORT… opens a `.json` too, the same way.
+- **The browser** (and the plugin's web view, the same page): dragenter/dragover/drop on the window, so the bezel takes
+  a drop as the screen does; only a drag that carries files. While they are held the kit draws **DROP TO LOAD** over the
+  frame (HI-RES and LO-RES; "THE FIRST SONG OF 3 FILES" when several are held); it goes when they leave or drop. A phone
+  has no drop: nothing there changes. In the plugin the web view (WKWebView, WebView2) hands the page the files as a
+  browser does; a sample goes to the engine through the bridge's `importSample`.
+- **The native app** (src/machine/main.cpp): SDL's DROP_FILEs of one drop (and the Finder's: a double-click on a floppy,
+  a floppy dragged onto the Dock icon, through the PNG document type and SDL's `application:openFile:`) are gathered and
+  opened together (`Stellate88::openFiles`, `__host.openFiles`); before DMAOS is up they wait. DROP_POSITION draws DROP
+  TO LOAD; SDL says nothing when a drag leaves, so the highlight goes out by itself 0.6 s after the last word of it.
+  Open Floppy… takes `.json` too. Headless scripts: `drop PATH...` (`@last-export`: the floppy the export wrote) and
+  `drag-files N`; tests/native/drop.s88.
+- **The label** (ui/os/png.js): the picture of the song is 64 pixels high (was 74), and under it, centred, the
+  machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
+  `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
+  THA…"); it stops before the maker's stripes.
