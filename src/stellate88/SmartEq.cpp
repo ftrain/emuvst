@@ -186,7 +186,7 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         }
         break;
     case OP_FM: {
-        const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+        const Algo A = algoOf(P);
         double mod = 0;
         for (int m = 0; m < A.numMods[k]; ++m) { const Op& mo = P.ops[size_t(A.mods[k][m])]; if (mo.type != OP_OFF) mod += mo.level / 100; }
         if (mod <= 0 && o.fb <= 0) a.add(f0, 1);

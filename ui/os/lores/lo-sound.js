@@ -137,7 +137,7 @@ LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.pat
 // ======================================================================= ALGORITHM: the twelve as tiles
 function algorithm(r, p) {
   const b = LO.header(r, p), pt = V.patch(), kinds = (pt.ops || []).map(o => (o && o.type) || 'OFF'), x = b.x + 2, w = b.w - 4;
-  const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : []); // (a MANGLE's layer lifted out)
+  const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : [], pt); // (a MANGLE's layer lifted out)
   K.elide('lo.alg.t', x + 2, b.y + 6, w - 4, (pt.algo + 1) + ' ' + (D.ALGO_TIP[pt.algo] || (D.ALGOS[pt.algo] || {}).name || ''), 'ink', 'small');
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), th = 31, y0 = b.y + 12;
   D.ALGOS.forEach((al, i) => {

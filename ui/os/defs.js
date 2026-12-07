@@ -227,8 +227,10 @@ D.opDefaults = { table: 'SAW', morph: null, damp: 50, snap: 50, choir: 1, harmon
 D.newMorph = () => ({ on: 0, from: 0, stages: [{ to: 2, time: 400, sync: 0 }], loop: 0 });
 D.initOp = () => M.op ? M.op({}) : { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50, bend: 0, sample: 0, rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: { a: 2, d: 400, s: 80, r: 300 } };
 // the algorithm as a patch with MANGLE operators plays it: each lifted operator a carrier of its own, out of the
-// modulation (it neither modulates nor is modulated), each MANGLE silent
-D.algoPlayed = (A, layers) => {
+// modulation (it neither modulates nor is modulated), each MANGLE silent; and with the patch (pt), a VOICE always
+// heard, wherever it sits (the engine's algoOf, Model.cpp)
+D.algoPlayed = (A, layers, pt) => {
+  if (pt && pt.ops.some((o, k) => o && o.type === 'VOICE' && !A.out.includes(k))) A = Object.assign({}, A, { out: [0, 1, 2, 3].filter(k => A.out.includes(k) || (pt.ops[k] || {}).type === 'VOICE') });
   if (!layers || !layers.length) return A;
   const lifted = layers.map(l => l.op), gone = lifted.concat(layers.map(l => l.by));
   return Object.assign({}, A, { mods: A.mods.map((m, i) => gone.includes(i) ? [] : (m || []).filter(j => !gone.includes(j))), out: [0, 1, 2, 3].filter(i => lifted.includes(i) || (A.out.includes(i) && !gone.includes(i))) });

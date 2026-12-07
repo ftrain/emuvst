@@ -352,7 +352,7 @@ int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut,
 // going: the sustain, or full for a drum)
 float Engine::audibility(const Voice& v) const {
     const Patch& P = patchOf(v);
-    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    const Algo A = algoOf(P);
     float a = 0;
     for (int k = 0; k < numOps; ++k) {
         const Op& o = P.ops[size_t(k)];

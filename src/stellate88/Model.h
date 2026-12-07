@@ -276,6 +276,9 @@ struct Patch {
     Driver drv;   // ---- the music driver (section 24)
     PadStrip strip; // ---- the MXA-88 desk: a kit pad's strip (section 35; a patch that is not a pad ignores it)
 };
+// the patch's algorithm as it plays: a VOICE is always heard, wherever it sits (a singer is no FM modulator: in a
+// modulator's socket it still modulates its partner, and sings too)
+Algo algoOf(const Patch& p);
 
 // A MANGLE operator's layer (docs/STELLATE88.md 1, "MANGLE"): the operator to its left (op), lifted out of the algorithm,
 // plays as a carrier of its own (patch: the track's patch with only that operator, ALGO_LAYER) the notes the MANGLE's

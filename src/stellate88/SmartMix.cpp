@@ -138,7 +138,7 @@ double alphaOf(const Patch& P, int k) {
     case OP_OSC:
         switch (o.wave) { case W_SINE: return 99; case W_TRIANGLE: return 4; case W_NOISE: return 0; case W_METAL: return 1; default: return 2; }
     case OP_FM: {
-        const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+        const Algo A = algoOf(P);
         double mod = 0;
         for (int m = 0; m < A.numMods[k]; ++m) { const Op& mo = P.ops[size_t(A.mods[k][m])]; if (mo.type != OP_OFF) mod += mo.level / 100; }
         return mod <= 0 && o.fb <= 0 ? 99 : 4.5 - 2.5 * std::min(1.0, mod + o.fb / 200);
@@ -155,7 +155,7 @@ double opClass(const Patch& P, int k, int note, int vel, const Bank& bank, const
     switch (o.type) {
     case OP_OSC: return c.osc[std::clamp(o.wave, 0, W_COUNT - 1)];
     case OP_FM: {
-        const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+        const Algo A = algoOf(P);
         double mod = 0;
         for (int m = 0; m < A.numMods[k]; ++m) { const Op& mo = P.ops[size_t(A.mods[k][m])]; if (mo.type != OP_OFF) mod += mo.level / 100; }
         return c.fm + c.fmBright * std::min(2.0, mod);
@@ -229,7 +229,7 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
     v.menv = P.menv;
     double tw = 0, tp = 0; // the carriers' power, all and through the tone
     std::vector<std::pair<double, Shape>> shapes;
-    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    const Algo A = algoOf(P);
     for (int k = 0; k < numOps; ++k) {
         const Op& o = P.ops[size_t(k)];
         if (o.type == OP_OFF || !A.out[k] || o.level <= 0) continue;
@@ -401,7 +401,7 @@ void trackShape(const Track& tr, TrackEst& te, const std::map<long, Voice>& voic
     te.ioi = gaps.empty() ? 0 : pct(gaps, 50);
     if (tr.mode != MODE_DRUMS) {
         const Patch& P = tr.patch;
-        const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+        const Algo A = algoOf(P);
         int best = -1;
         for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) best = k;
         te.atkMs = best >= 0 ? double(P.ops[size_t(best)].env.a) : 0;
@@ -785,7 +785,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         double ctxDb = drums ? c.drums : c.track;
         if (!drums) {
             const Patch& P = tr.patch;
-            const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+            const Algo A = algoOf(P);
             int best = -1, bestType = OP_OFF;
             for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) { best = k; bestType = P.ops[size_t(k)].type; }
             for (const OpLayer& L : tr.layers) // (a layer's operator is a carrier too)

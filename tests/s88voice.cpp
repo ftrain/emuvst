@@ -322,6 +322,19 @@ int main() {
         check(tilt[1] - tilt[0] > 8 && lev[1] - lev[0] > 3, b);
     }
     {
+        // a VOICE in a modulator's socket (STACK: only D is heard) still sings: a singer is no FM modulator
+        Rig r2;
+        const std::string pt = "{\"name\":\"P\",\"algo\":0,\"filter\":0,\"level\":90,\"ops\":[" + voiceOpX(1, "") + ",{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]}";
+        r2.song(pt, 1, "", "[{\"s\":0,\"n\":55,\"l\":8,\"v\":110}]", 16, 120);
+        r2.studio.command({ Command::Play });
+        const auto x = r2.run(1.0);
+        double pk = 0;
+        for (float v : x) pk = std::max(pk, double(std::fabs(v)));
+        char b[160];
+        std::snprintf(b, sizeof b, "a VOICE in operator A of STACK (only D heard) still sings: peak %.3f", pk);
+        check(pk > 0.02, b);
+    }
+    {
         // determinism: the same phrase twice, sample for sample; and no click in a held note with everything moving
         auto phrase = [&]() {
             Rig r2;

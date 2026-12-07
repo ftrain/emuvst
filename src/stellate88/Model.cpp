@@ -38,6 +38,12 @@ const Algo ALGOS[numAlgos] = {
     { "CHAIN AND CARRIER", { {}, { 0 }, { 1 }, {} },       { 0, 1, 1, 0 }, { false, false, true, true }, {} },
     { "LAYER",             { {}, {}, {}, {} },             { 0, 0, 0, 0 }, { true, true, true, true }, {} },
 };
+Algo algoOf(const Patch& p) {
+    Algo a = ALGOS[std::clamp(p.algo, 0, numAlgos - 1)];
+    for (int k = 0; k < 4; ++k) if (p.ops[size_t(k)].type == OP_VOICE) a.out[k] = true;
+    return a;
+}
+
 
 const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 0.75 };
 // an LFO's divisions (section 31), short to long, then whole bars: FREE, 1/32, 1/16 T, 1/16, 1/16 DOT, 1/8 T, 1/8, 1/8 DOT,

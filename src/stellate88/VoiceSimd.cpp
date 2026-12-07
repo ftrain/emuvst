@@ -262,7 +262,7 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
         nblk[l] = bi;
     }
     const Patch& P = patchOf(*vs[0]);
-    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    const Algo A = algoOf(P);
     float* outL = &trackBuf[size_t(vs[0]->t * 2 * maxBlock)];
     float* outR = outL + maxBlock;
     float peak = 0;

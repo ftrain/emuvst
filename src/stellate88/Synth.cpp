@@ -572,7 +572,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         v.genStarted = true;
     }
     const Patch& P = patchOf(v);
-    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    const Algo A = algoOf(P);
     const Bank& bank = cur->bank;
     // ---- the music driver (section 24): the ticks due at this block's first sample (renderVoice ends blocks on them)
     DrvState& dv = v.drv;
@@ -1035,7 +1035,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
 float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
     const int n = blk.n;
     const Patch& P = patchOf(v);
-    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    const Algo A = algoOf(P);
     float* outL = voiceOut != nullptr ? voiceOut : &trackBuf[size_t(v.t * 2 * maxBlock)]; // (a split pad: its own strip, section 35)
     float* outR = outL + maxBlock;
     float* outv = v.outv;

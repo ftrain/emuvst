@@ -177,7 +177,7 @@ function draw(r) {
   }
   // ---- the algorithms: all twelve as small diagrams across the row (the current one lit); a click chooses one
   const layers = M.opLayers ? M.opLayers(pt, tr.mode) : [];
-  const A0 = D.ALGOS[pt.algo] || D.ALGOS[0], A = D.algoPlayed(A0, layers), kinds = pt.ops.map(o => o.type || 'OFF');
+  const A0 = D.ALGOS[pt.algo] || D.ALGOS[0], A = D.algoPlayed(A0, layers, pt), kinds = pt.ops.map(o => o.type || 'OFF');
   const sx0 = c.x + 6, sw0 = c.w - 12, gap = 3, tw = Math.floor((sw0 - gap * 11) / 12), th = 54;
   D.ALGOS.forEach((al, i) => {
     const tx = sx0 + i * (tw + gap), on = pt.algo === i, id = 'snd.alg' + i, hv = K.isHover(id);
