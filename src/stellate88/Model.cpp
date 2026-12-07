@@ -40,6 +40,14 @@ const Algo ALGOS[numAlgos] = {
 };
 
 const double SYNC_BEATS[13] = { 0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 0.75 };
+// an LFO's divisions (section 31), short to long, then whole bars: FREE, 1/32, 1/16 T, 1/16, 1/16 DOT, 1/8 T, 1/8, 1/8 DOT,
+// 1/4 T, 1/4, 1/4 DOT, 1/2 T, 1/2, 1/2 DOT, 1 BAR, 2 BARS, 3 BARS, 4 BARS, 8 BARS, 16 BARS, 32 BARS (in beats)
+const double LFO_DIV_BEATS[numLfoDivs] = { 0, 0.125, 1.0 / 6, 0.25, 0.375, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 4.0 / 3, 2, 3,
+                                           4, 8, 12, 16, 32, 64, 128 };
+int lfoDivOfSync(int sync) { // SYNC_BEATS' order (FREE, 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/32, 1/4 T, 1/8 T, 1/16 T, 1/8 DOT)
+    static const int map[13] = { 0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7 };
+    return map[std::clamp(sync, 0, 12)];
+}
 const double DIV_STEPS[5] = { 2, 1, 0.5, 4.0 / 3, 2.0 / 3 };
 const double ECHO_BEATS[6] = { 0.25, 0.5, 0.75, 1, 1.5, 2 };
 const char* const FX_NAMES[FX_COUNT] = { "OFF", "HALL", "PLATE", "ROOM", "GATED", "ECHO", "PING-PONG", "ENSEMBLE", "FLANGER", "PHASER", "CRUSHER", "DRIVE",
@@ -54,12 +62,19 @@ const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", 
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
 // (a MANGLE sounds nothing: it costs nothing; the notes of its layer take their operator's slots as any note does)
 const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2, 0 };
+// section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
+// the unison (its own generator, one slot); the rest of the library a table read, as an OSC
+int opCost(const Op& o) {
+    if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) return 0;
+    if (o.type == OP_OSC) return o.wave == W_SUPERSAW ? 3 : o.wave == W_ADDITIVE ? 2 : 1;
+    return OP_COST[o.type];
+}
 int patchCost(const Patch& p) {
     int c = 0;
     for (const auto& o : p.ops) {
         if (o.type <= OP_OFF || o.type >= OP_TYPE_COUNT) continue;
-        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : std::clamp(o.unison, 1, 8);
-        c += OP_COST[o.type] * n;
+        const int n = o.type == OP_VOICE ? std::clamp(o.choir, 1, 4) : o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : std::clamp(o.unison, 1, 8);
+        c += opCost(o) * n;
         if (o.sync || o.ring) c += 1; // (section 24: a synced or ringed operator reads another's phase sample by sample, off the SIMD lanes)
     }
     if (p.drv.on) c += 1; // (section 24: a driven voice ticks on its own, a voice at a time)
@@ -234,9 +249,12 @@ Op opFrom(const Json& j, int version) {
     if (j["sample"].isString()) o.sampleName = j["sample"].str(); // a library group, by name
     else o.sample = std::max(0, inum(j, "sample", 0));           // version 1: an index
     o.rrMode = std::clamp(inum(j, "rrMode", 1), 0, 3);
-    o.slice = inum(j, "slice", -1);
+    o.slice = std::max(-2, inum(j, "slice", -1));
     o.start = num(j, "start", 0);
     o.rev = inum(j, "rev", 0);
+    o.coarse = std::clamp(inum(j, "coarse", 0), -48, 48);
+    o.root = std::clamp(inum(j, "root", -1), -1, 127);
+    for (const auto& x : j["slices"].items()) { if (o.nsl >= int(o.sl.size())) break; if (x.isNumber()) o.sl[size_t(o.nsl++)] = std::max(0, x.integer(0)); }
     o.keytrack = inum(j, "keytrack", o.keytrack);
     o.vel = num(j, "vel", 50);
     o.vowel = num(j, "vowel", 0);
@@ -253,6 +271,10 @@ Op opFrom(const Json& j, int version) {
     if (version < 2 && type == OP_VOICE) o.unison = 1;
     o.sync = std::clamp(inum(j, "sync", 0), 0, numOps);
     o.ring = std::clamp(inum(j, "ring", 0), 0, numOps);
+    o.sub = clampf(num(j, "sub", 0), 0, 100);
+    o.dens = clampf(num(j, "dens", 50), 0, 100);
+    o.pmod = clampf(num(j, "pmod", 100), 0, 200);
+    if (j["partials"].isArray()) for (size_t h = 0; h < size_t(numPartials); ++h) o.partials[h] = clampf(float(j["partials"][h].num(0)), 0, 100);
     return o;
 }
 
@@ -296,9 +318,16 @@ Lfo lfoFrom(const Json& j, int k) {
     Lfo l;
     if (k == 1) { l.shape = 7; l.rate = 30; }
     if (!j.isObject()) return l;
-    l.shape = std::clamp(inum(j, "shape", l.shape), 0, 11);
+    l.shape = std::clamp(inum(j, "shape", l.shape), 0, numLfoShapes - 1);
     l.rate = num(j, "rate", l.rate);
-    l.sync = std::clamp(inum(j, "sync", 0), 0, 12);
+    // `div` (section 31); an older song's `sync` counted in SYNC_BEATS' order: the same division
+    l.sync = j["div"].isNumber() ? std::clamp(inum(j, "div", 0), 0, numLfoDivs - 1) : lfoDivOfSync(inum(j, "sync", 0));
+    l.depth = clampf(num(j, "depth", 100), 0, 100);
+    l.glide = clampf(num(j, "glide", 0), 0, 100);
+    if (j["steps"].isArray()) {
+        l.nSteps = int(std::min<size_t>(32, j["steps"].size()));
+        for (int i = 0; i < l.nSteps; ++i) l.steps[size_t(i)] = clampf(float(j["steps"][size_t(i)].num(0)), -100, 100);
+    }
     l.delay = num(j, "delay", 0);
     l.retrig = inum(j, "retrig", 1);
     l.uni = inum(j, "uni", 0);
@@ -594,6 +623,39 @@ void applyTypeDefaults(Op& o, int type) {
     }
 }
 
+// The factory library's first wheel vibrato (s88-patches, tools/patch_depth.js gate()): LFO h (3 or 4) a unipolar SQUARE at the
+// slowest free rate held LFO k's depth down, routed to LFO k AMOUNT at -(100 - rest), and the wheel raised it at
+// +(100 - rest). Its square flipped after 25 s of a held note and the vibrato went to full depth with the wheel at rest.
+// Now LFO k's depth is `rest` and the wheel route raises it (section 31): the same at rest and at full wheel, no flip.
+// ui/model.js M.migrateHeldDepth does the same. (The holder's dice are no longer drawn: a RANDOM source moves on.)
+void migrateHeldDepth(Patch& p) {
+    for (int h = 2; h < 4; ++h) {
+        const Lfo& H = p.lfo[size_t(h)];
+        if (H.shape != 4 || H.rate != 0 || H.sync != 0 || !H.uni || H.delay != 0) continue;
+        const int hs = h == 2 ? MS_LFO3 : MS_LFO4;
+        int hold = -1, reads = 0;
+        for (int i = 0; i < int(p.mod.size()); ++i) {
+            const Route& r = p.mod[size_t(i)];
+            if (!(r.amt != 0 && r.dst != 0)) continue;
+            if (r.src == hs || r.via == hs) { ++reads; hold = i; }
+        }
+        if (reads != 1) continue;
+        const Route& hr = p.mod[size_t(hold)];
+        const DestDef& d = dests()[size_t(hr.dst)];
+        if (d.field != F_LFO_AMOUNT || hr.via != 0 || !(hr.amt < 0)) continue;
+        const int k = std::clamp(d.op, 0, 3);
+        int wheel = -1;
+        for (int i = 0; i < int(p.mod.size()); ++i) {
+            const Route& r = p.mod[size_t(i)];
+            if (r.src == 7 && r.via == 0 && r.dst == hr.dst && r.amt == -hr.amt) wheel = i;
+        }
+        if (wheel < 0) continue;
+        p.lfo[size_t(k)].depth = clampf(p.lfo[size_t(k)].depth + hr.amt, 0, 100);
+        p.mod[size_t(hold)] = Route();
+        p.lfo[size_t(h)] = Lfo();
+    }
+}
+
 Patch patchFromJson(const Json& j, int version) {
     Patch p;
     if (j.isObject()) {
@@ -628,12 +690,16 @@ Patch patchFromJson(const Json& j, int version) {
             if (!r.isObject()) continue;
             Route& q = p.mod[size_t(k)];
             q.src = std::clamp(inum(r, "src", 0), 0, numModSrcs - 1);
+            q.via = std::clamp(inum(r, "via", 0), 0, numModSrcs - 1);
             q.amt = num(r, "amt", 0);
             const Json& d = r["dst"]; // a name (Dests.h), or an old number (M.MOD_DSTS)
             q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfLegacy(std::clamp(d.integer(0), 0, numModDsts - 1));
             q.legacy = dests()[size_t(q.dst)].legacy;
         }
-        for (const Route& r : p.mod) if (r.amt != 0 && r.dst != 0 && (r.src == MS_LFO3 || r.src == MS_LFO4)) p.lfoUsed[r.src - MS_LFO3 + 2] = true;
+        migrateHeldDepth(p);
+        for (const Route& r : p.mod)
+            if (r.amt != 0 && r.dst != 0)
+                for (int s : { r.src, r.via }) if (s == MS_LFO3 || s == MS_LFO4) p.lfoUsed[s - MS_LFO3 + 2] = true;
         p.drv = drvFrom(j["drv"]); // ---- the music driver (section 24)
         padStripFrom(j["strip"], p.strip); // ---- the MXA-88 desk: a pad's strip (section 35)
     } else {

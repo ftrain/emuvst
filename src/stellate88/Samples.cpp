@@ -232,26 +232,38 @@ int Bank::numUser() const {
     return n;
 }
 
-const std::vector<int>& Bank::chop(int si, int how) {
+const std::vector<int>& Bank::chop(int si, int how, double gridFrames) {
     static const std::vector<int> none;
-    if (si < 0 || size_t(si) >= samples.size()) return none;
+    if (si < 0 || size_t(si) >= samples.size() || !samples[size_t(si)].data) return none;
     Sample& s = samples[size_t(si)];
     const auto& d = *s.data;
     std::vector<int> out { 0 };
-    if (how == 0) { // onsets: 10 ms windows whose level jumps
-        const size_t win = size_t(s.rate * 0.01);
-        double prev = 0;
-        size_t last = 0;
-        for (size_t i = 0; win > 0 && i + win < d.size(); i += win) {
-            double e = 0;
-            for (size_t j = 0; j < win; ++j) e += double(d[i + j]) * d[i + j];
-            e = std::sqrt(e / double(win));
-            if (e > 0.05 && e > prev * 2.2 && double(i - last) > s.rate * 0.08 && i > 0) { out.push_back(int(i)); last = i; }
-            prev = e * 0.6 + prev * 0.4;
-            if (out.size() >= 16) break;
+    if (gridFrames > 1) { // BY GRID: a slice every so many frames (a note length at the song's tempo)
+        for (double p = gridFrames; p < double(d.size()) - gridFrames * 0.25 && out.size() < size_t(maxSlices); p += gridFrames) out.push_back(int(std::lround(p)));
+    } else if (how == 0) { // BY TRANSIENTS: 5 ms windows; an onset where the level jumps 6 dB over the quietest of the 30 ms
+        // before it, above -36 dB of the sample's loudest window, at least 60 ms after the last; the slice starts at the
+        // window before the jump (so its attack is whole)
+        const size_t win = std::max<size_t>(1, size_t(s.rate * 0.005));
+        const size_t nw = d.size() / win;
+        std::vector<double> e(nw);
+        double peak = 0;
+        for (size_t w = 0; w < nw; ++w) {
+            double a = 0;
+            for (size_t j = 0; j < win; ++j) a += double(d[w * win + j]) * d[w * win + j];
+            e[w] = std::sqrt(a / double(win));
+            peak = std::max(peak, e[w]);
         }
-    } else {
-        const int n = how == 16 ? 16 : 8;
+        const double floor = peak * 0.0158; // -36 dB
+        const size_t gap = size_t(0.06 * s.rate / double(win)) + 1, back = 6, lead = size_t(0.02 * s.rate / double(win)) + 1;
+        size_t last = 0;
+        for (size_t w = 1; w < nw && out.size() < size_t(maxSlices); ++w) {
+            double lo = e[w - 1];
+            for (size_t b = 2; b <= back && b <= w; ++b) lo = std::min(lo, e[w - b]);
+            const bool apart = out.size() == 1 ? w >= lead : w - last >= gap; // (not the sample's own start)
+            if (apart && e[w] > floor && e[w] > std::max(lo, peak * 1e-3) * 2.0) { out.push_back(int((w - 1) * win)); last = w; }
+        }
+    } else { // EQUAL: how many even parts
+        const int n = std::clamp(how, 2, maxSlices);
         for (int k = 1; k < n; ++k) out.push_back(int(double(d.size()) * k / n));
     }
     s.slices = std::move(out);

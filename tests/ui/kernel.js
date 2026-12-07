@@ -115,7 +115,7 @@ module.exports = (H, assert) => {
     C.exec('sound.name', { value: 'CHANGED' }); assert.notStrictEqual(M.song.tracks[t].patch.name, JSON.parse(own).name, 'the sound edited on');
     H.page('arrange'); C.exec('section.pc', { k: 1, t, v: 1 }); assert.strictEqual(M.song.sections[1].pc[t], 1, 'section 2 changes to program 1');
     assert.deepStrictEqual(S.validate(M.song), []);
-    H.frames(1); assert(H.texts.some(x => x.s === 'P1'), 'ARRANGE marks the change');
+    H.frames(1); assert(H.texts.some(x => x.s === 'S2'), 'ARRANGE marks the change (S2: the second track sound)');
     // EDIT: program 1 comes to the front; what plays where stays (the start asks for program 1 now, section 2 for 0)
     H.page('sound'); C.exec('program.edit', { p: 1 });
     assert.strictEqual(JSON.stringify(M.song.tracks[t].patch), own, 'program 1 is at the front');
@@ -539,6 +539,23 @@ module.exports = (H, assert) => {
     assert(!H.hit('sub.t0'), 'no rows on the steps'); const ssw = H.hit('st.notes').w / p().len, [sx, sy] = H.center(H.hit('sub.r0')); H.drag(sx, sy, sx + 2 * ssw, sy); assert.deepStrictEqual(at(), [2, 6, 0, 127], 'two steps more');
     H.page('notes'); const [smx, smy] = H.center(H.hit('sub.move0')); H.drag(smx, smy, smx - 2 * ssw, smy + 30); assert.deepStrictEqual(at(), [0, 6, 0, 127], 'moved to the start');
     U.roll.view = 0; C.exec('roll.draw'); V.selectTrack(t);
+    while (Doc.canUndo() && json(M.song) !== start) V.undo();
+    assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
+  };
+  // (the walk: a LOOP-length CCM song from COMPOSE, its drums one SUB over every step and pad; with the SUB tool its move
+  // grip was the drum grid's own rect, two controls on one spot)
+  T['notes: a SUB over the whole grid in view (drums, 303 steps, roll): its move grip sits on the grid, nothing overlaps'] = async () => {
+    const t0 = U.track, start = json(M.song), p = () => V.pattern();
+    C.exec('roll.sub');
+    for (const [pred, view, lo, hi, grid] of [[x => x.mode === 3, 0, 0, 7, 'dg.grid'], [x => x.mode === 1 || x.mode === 2, 1, 0, 127, 'st.notes'], [x => x.mode === 0, 0, 0, 127, 'roll.grid']]) {
+      V.selectTrack(M.song.tracks.findIndex(pred)); C.exec('pattern.new'); U.roll.view = view;
+      assert(C.exec('sub.add', { s: 0, len: p().len, lo, hi }), grid + ': a SUB over all of it'); H.page('notes'); H.frames(1);
+      const g = H.hit(grid), m = H.hit('sub.move0');
+      assert(g && m && Math.abs(m.w - g.w) < 1 && Math.abs(m.h - g.h) < 1, grid + ': the grip covers the grid');
+      assert.strictEqual(K.find(...H.center(g)).id, 'sub.move0', grid + ': the grip takes the pointer');
+      K.overlaps.clear(); K.bounds.clear(); assert.deepStrictEqual([[...K.overlapCheck()], [...K.boundsCheck()]], [[], []], grid + ': the lints hold');
+    }
+    U.roll.view = 0; C.exec('roll.draw'); V.selectTrack(t0);
     while (Doc.canUndo() && json(M.song) !== start) V.undo();
     assert.strictEqual(json(M.song), start, 'undo, step by step, back to the start');
   };

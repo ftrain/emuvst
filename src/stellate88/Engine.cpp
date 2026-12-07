@@ -1,6 +1,7 @@
 #include "EngineRt.h"
 #include "Dests.h"
 #include "VoiceDsp.h"
+#include "OscLib.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -27,6 +28,7 @@ Engine::Engine() : voices(size_t(2 * numTracks * numVoices)), ghosts(size_t(numT
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
     for (int t = 0; t < numTracks; ++t) ladders[t] = isd::Ladder::make(t);
+    (void)oscLib(); // (section 31: the library's cycles are made now, not on the first note)
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;
@@ -755,7 +757,7 @@ void Engine::voiceStatus(int t, float decay) {
                     const double span = b - a;
                     pp.kind = 1; pp.smp = s.smp; pp.rev = o.rev != 0;
                     pp.pos = float(std::clamp((s.sp[0] - a) / span, 0.0, 1.0));
-                    const bool loops = sm->loop >= 0 && o.slice < 0 && !o.rev && sm->loop < int(b) - 1;
+                    const bool loops = sm->loop >= 0 && o.slice == -1 && !o.rev && sm->loop < int(b) - 1;
                     pp.loopA = loops ? float((sm->loop - a) / span) : -1.f;
                     pp.loopB = loops ? 1.f : -1.f;
                 } else if (o.type == OP_TABLE) {

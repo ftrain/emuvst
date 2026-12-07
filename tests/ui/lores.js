@@ -328,10 +328,10 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), start);
   };
 
-  T['lo-res: a sound kept with KEEP (named on the keyboard), found in FILES as yours, deleted'] = async () => {
+  T['lo-res: a sound saved with SAVE as a user preset (named on the keyboard), found in FILES as yours, deleted'] = async () => {
     await lores(async () => {
       const t = trackOfMode(0); V.selectTrack(t); tapId('lo.tab.more'); tapId('lo.more.sound'); C.exec('lo.view', { page: 'sound', v: 'main' }); H.frames(1);
-      tap(...H.center(K.hits.find(h => h.cmd === 'sound.keep'))); assert(K.edit, 'KEEP asks for a name on the keyboard');
+      tap(...H.center(K.hits.find(h => h.cmd === 'sound.keep'))); assert(K.edit, 'SAVE asks for a name on the keyboard');
       for (let k = 0; k < 20; ++k) tapId('lo.kb.del'); tapId('lo.kb.1.0'); tapId('lo.kb.ok'); await H.until(() => (window.S88L.user.patches || []).some(u => u.name === 'Q'));
       tapId('lo.tab.more'); tapId('lo.more.files'); C.exec('lo.view', { page: 'files', v: 'presets' }); C.exec('presets.kind', { v: 0 }); C.exec('presets.cat', { cat: 'ALL' }); H.frames(1);
       let mine = null; for (let k = 0; k < 40 && !mine; ++k) { H.frames(1); mine = K.hits.find(h => h.cmd === 'presets.pick' && h.h >= 20 && (h.leads || []).includes('preset.delete')); if (!mine) { U.lo.scr['lo.fl.p'] = U.lo.scr['lo.fl.p'] || { y: 0, v: 0 }; U.lo.scr['lo.fl.p'].y += 56; } }
@@ -339,6 +339,31 @@ module.exports = (H, assert) => {
       tapId('lo.fl.pdel'); assert(K.dialog, 'it asks'); tapId('dlg.b1'); await H.until(() => !(window.S88L.user.patches || []).some(u => u.name === 'Q'));
       assert(C.reached.get('preset.delete') > 0, 'deleted');
     });
+  };
+
+  T['lo-res: SAMPLE CHOP by a finger (section 31): the chosen chopped, its slices TO KEYS (SLICE on the operator), TO PADS; a driver preset'] = async () => {
+    const start = json();
+    await lores(async () => {
+      const t = trackOfMode(0); V.selectTrack(t); U.op = 0;
+      const g = window.S88D.sampleGroups().find(x => x.zones === 1 && !x.user); assert(g, 'a one-zone instrument');
+      U.sample.sel = g.group; U.sample.chopBy = V.CHOP_BY.findIndex(x => x.id === '8 PARTS');
+      tapId('lo.tab.more'); tapId('lo.more.sample'); view('sample', 'chosen');
+      const btn = (cmd, form = 'lo.sm.c') => { H.frames(1); // (below the fold: the page scrolled until it is whole)
+        for (let k = 0; k < 30 && !K.hits.some(q => q.cmd === cmd && q.h >= 20); ++k) { const sc = U.lo.scr[form] = U.lo.scr[form] || { y: 0, v: 0 }; sc.y += 28; sc.v = 0; H.frames(1); }
+        const h = K.hits.find(q => q.cmd === cmd && q.h >= 20); assert(h, 'a ' + cmd + ' button'); tap(...H.center(h)); };
+      btn('sample.chop'); await H.until(() => !!(M.samples[V.sampleZoneShown()] || {}).slices);
+      const sl = M.samples[V.sampleZoneShown()].slices; assert(sl.length > 1, 'CHOP made slices');
+      btn('sample.toKeys');
+      const op = M.song.tracks[t].patch.ops[0];
+      assert.strictEqual(op.type, 'SAMPLE'); assert.strictEqual(op.slice, -2, 'BY KEY'); assert.deepStrictEqual(op.slices, sl, 'the chop goes with the song'); assert.strictEqual(op.keytrack, 0); assert.strictEqual(op.root, 60, 'slice 1 on C4');
+      tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'op'); H.frames(1);
+      btn('op.slice', 'lo.op'); row('SLICE 2'); assert.strictEqual(M.song.tracks[t].patch.ops[0].slice, 1, 'the operator plays slice 2 on every key');
+      tapId('lo.tab.more'); tapId('lo.more.sample'); view('sample', 'chosen');
+      assert(C.when('sample.toKit', {}), 'TO PADS can run'); btn('sample.toKit'); assert(await H.until(() => C.reached.get('sample.toKit') > 0), 'TO PADS ran');
+      // a driver preset, on a sound without a driver
+      const u = M.song.tracks.findIndex(x => x.mode !== 3 && x.patch && !x.patch.drv); if (u >= 0) { V.selectTrack(u); tapId('lo.tab.more'); tapId('lo.more.driver'); view('driver', 'tables'); btn('drv.preset', 'lo.drv.none'); assert(M.song.tracks[u].patch.drv, 'a driver from the preset'); }
+    });
+    while (window.S88Doc.canUndo() && json() !== start) V.undo();
   };
 
   T['lo-res: ARRANGE: a section chosen, stretched by its grip, moved by its handle, opened; what a track plays there; SCENES launch'] = async () => {
@@ -491,6 +516,30 @@ module.exports = (H, assert) => {
   };
   // the music driver (spec 24) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks
   // dragged, SETUP's chip tricks and settings from their lists, the driver removed; every step undone after
+  // section 31: a DRAWN LFO drawn and its steps, GLIDE S&H's glide, ADDITIVE's partials, all by finger; another track's table
+  T['lo-res: section 31 by finger: DRAWN drawn, 32 steps, GLIDE, ADDITIVE partials; a table from another track'] = () => lores(async () => {
+    const saved = JSON.stringify(M.song), t = trackOfMode(0); V.selectTrack(t);
+    try {
+      const by = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h.args || {})));
+      const tapCmd = (cmd, f) => { H.frames(1); const h = by(cmd, f); assert(h, 'a control for ' + cmd + ': ' + K.hits.map(q => q.id).slice(0, 50).join(' ')); tap(...H.center(h)); };
+      C.exec('lo.card', { card: 'mod' }); view('mod', 'lfo');
+      tapCmd('lfo.shape'); row('DRAWN'); assert.strictEqual(V.patch().lfo[0].shape, 11, 'DRAWN');
+      const d = hit('lo.md.draw'); drag(d, d.x + 3, d.y + 3, d.x + d.w - 3, d.y + d.h - 3);
+      assert(V.patch().lfo[0].steps.length === 16 && V.patch().lfo[0].steps[0] > 0, 'drawn with a finger');
+      LO.scrollBy('lo.md.lfo', 300); H.frames(1); tapCmd('lfo.steps'); LO.scrollBy('lo.md.lfo', -600); H.frames(1); assert.strictEqual(V.patch().lfo[0].steps.length, 32, '32 STEPS');
+      tapCmd('lfo.shape'); row('GLIDE S&H'); assert.strictEqual(V.patch().lfo[0].shape, 12);
+      LO.scrollBy('lo.md.lfo', 300); H.frames(1); const g = by('lfo.glide'); assert(g, 'GLIDE'); drag(g, g.x + 4, g.y + g.h / 2, g.x + g.w - 4, g.y + g.h / 2);
+      assert(V.patch().lfo[0].glide > 0, 'GLIDE dragged up');
+      C.exec('lo.card', { card: 'sound' }); view('sound', 'op'); U.op = 0; H.frames(1);
+      tapCmd('lo.sheet', a => a.kind === 'opKind'); row('OSC');
+      tapCmd('lo.sheet', a => a.kind === 'opWave'); row('ADDITIVE'); H.frames(1); assert.strictEqual(V.patch().ops[0].wave, 28, 'ADDITIVE');
+      LO.scrollBy('lo.op', 80); H.frames(1); const pb = hit('op0.parts'); drag(pb, pb.x + 3, pb.y + 4, pb.x + pb.w * 0.5, pb.y + 4);
+      assert(V.patch().ops[0].partials.slice(1, 8).some(v => v > 50), 'partials drawn with a finger: ' + JSON.stringify(V.patch().ops[0].partials) + ' ' + JSON.stringify([pb.x, pb.y, pb.w, pb.h, !!pb.down, !!pb.move]));
+      // TABLE on a track with no wavetable of its own: another track's
+      V.patch().ops[0].type = 'TABLE'; const dt = trackOfMode(3); V.selectTrack(dt); C.exec('lo.card', { card: 'table' }); H.frames(1);
+      const to = by('table.open'); if (to) { tap(...H.center(to)); }
+    } finally { V.setSong(JSON.parse(saved)); H.frames(1); }
+  });
   T['lo-res: DRIVER by finger: a driver, rows, a loop, a flag, ticks dragged, the chip tricks, SETUP, removed'] = () => lores(async () => {
     const O = window.S88Ops, t = trackOfMode(1); V.selectTrack(t); const path = ['tracks', t, 'patch', 'drv'], had = O.clone(O.get(M.song, path));
     if (had) C.exec('drv.remove');

@@ -325,6 +325,9 @@ function subGrips(c, geo) {
     const [x, y, w, h] = b.map(Math.round), name = subName(k), e = clamp(Math.floor(Math.min(w, h) / 4), 2, 4);
     const grip = (part, rect, cursor, tip, float) => { const q = cut(...rect); if (!q) return;
       const moving = part === 'move' || part === 'tag';
+      // a SUB over the whole grid in view (every step and row shown): its move grip is the grid's own rect, a control on
+      // top of the grid by design (with the SUB tool a click there picks the SUB either way), not one hiding another
+      if (part === 'move' && q.every((v, i) => Math.abs(v - geo.clip[i]) < 1)) float = true;
       K.region(...q, { id: 'sub.' + part + k, cursor, float, cmds: moving ? ['sub.move', 'sub.pick'] : ['sub.resize'], tip,
         down: () => { U.roll.sedit = null; },
         move: (mx, my) => { const d = K.drag; if (!d.moved) return; const cc = C.ctx(), w2 = subWant(cc, k, part, d, mx, my, geo); U.roll.sedit = Object.assign(w2, { k, drop: moving ? 0 : E.subDrops(cc.pat, k, w2.r) }); },

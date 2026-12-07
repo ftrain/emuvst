@@ -110,6 +110,9 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'mix.abForget': [['mix.ab', { v: 1 }]], 'insert.param': [['insert.add', {}]], 'op.sample': [['op.kind', { type: 'SAMPLE' }]], 'op.table': [['op.kind', { type: 'TABLE' }]], 'op.morph': [['op.kind', { type: 'TABLE' }]], 'op.toTable': [['op.kind', { type: 'TABLE' }]],
   'table.morphTo': [['op.kind', { type: 'TABLE' }]], 'table.playFrom': [['op.kind', { type: 'TABLE' }]], 'table.drawFrame': [['op.kind', { type: 'TABLE' }]], 'table.aimAt': [['op.kind', { type: 'TABLE' }], ['table.aim', {}]],
   'lane.set': [['lane.tool', { v: 0 }]], 'lane.line': [['lane.tool', { v: 1 }]],
+  // section 31: a drawn LFO's steps and its glide; ADDITIVE's partials (an OSC playing it first)
+  'lfo.step': [['lfo.shape', { value: 11 }]], 'lfo.steps': [['lfo.shape', { value: 11 }]], 'lfo.glide': [['lfo.shape', { value: 12 }]],
+  'op.partial': [['op.kind', { type: 'OSC' }], ['op.value', { key: 'wave', value: 28 }]],
   'lane.dst': [['lane.add', {}]], 'lane.on': [['lane.add', {}]], 'lane.play': [['lane.add', {}]], 'lane.remove': [['lane.add', {}]],
   'words.pron': [['words.edit', {}]], 'words.unpron': [['words.edit', {}], ['words.pron', {}]], 'note.lead': [['words.edit', {}]], 'note.word': [['words.edit', {}]], 'words.pick': [['words.edit', {}]], // (VOICE WORDS: a note picked, then its word)
 });

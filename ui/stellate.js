@@ -1318,14 +1318,14 @@ function dress(song, t, m, g, gx, o) {
     tr.sends = [clamp(Math.round(rev * 0.9), 0, 60), clamp(dly, 0, 60), clamp(cho + (['PHASR', 'FLANG', 'CHOR'].includes(ins) ? 25 : 0), 0, 70)];
     tr.pan = clamp(pan | 0, -100, 100);
     if (tr.patch && m && lfo !== 'NONE' && tr.patch.lfo && tr.patch.mod) {
-      const SY = { FREE: 0, '4BAR': 1, '2BAR': 2, '1': 3, '2': 4, '4': 5, '8': 6 };
+      const SY = { FREE: 0, '4BAR': 17, '2BAR': 15, '1': 14, '2': 12, '4': 9, '8': 6 }; // (M.LFO_DIVS)
       // VIB: a singer's or a player's vibrato, about 5.5 Hz (rate 86: the LFO is 0.02 Hz x 2^(rate/127 x 12)) and 8, 12 or
       // 16 cents each way for the colour's 1, 2, 3 (a PITCH route is 24 semitones at 100). It was rate 70 (2 Hz) and
       // amount 1-12 (24 to 288 cents), on top of the patch's own vibrato: Paul's "endless pitch wobble". A patch that
       // has a vibrato keeps its own.
       const vib = lfo === 'VIB', hasVib = tr.patch.mod.some(r => (r.dst === 1 || r.dst === 'PITCH') && (r.src === 2 || r.src === 3) && r.amt);
       if (!(vib && hasVib)) {
-        tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: vib ? 86 : 55, sync: vib ? 0 : SY[sync] || 0, delay: vib ? 350 : 0 });
+        tr.patch.lfo[1] = Object.assign({}, tr.patch.lfo[1], { shape: 0, rate: vib ? 86 : 55, div: vib ? 0 : SY[sync] || 0, delay: vib ? 350 : 0 });
         const dst = lfo === 'TREM' ? 'VOICE VOLUME' : vib ? 'PITCH' : 'CUTOFF', a = vib ? Math.round((4 + 4 * clamp(amt, 1, 3)) / 24 * 100) / 100 : clamp(amt, 5, 60);
         route(tr.patch, 3, dst, a); // (by name, section 15; not where the patch cannot hear it: a WOB on a patch without a filter)
       }
@@ -1408,7 +1408,7 @@ function route(patch, src, dst, amt) {
 }
 const lfoAt = (patch, k, o) => {
   if (!patch.lfo) patch.lfo = [];
-  while (patch.lfo.length < 4) patch.lfo.push({ shape: patch.lfo.length === 1 ? 7 : 0, rate: patch.lfo.length === 1 ? 30 : 50, sync: 0, delay: 0, retrig: 1, uni: 0 });
+  while (patch.lfo.length < 4) patch.lfo.push({ shape: patch.lfo.length === 1 ? 7 : 0, rate: patch.lfo.length === 1 ? 30 : 50, div: 0, delay: 0, retrig: 1, uni: 0 });
   patch.lfo[k] = Object.assign({}, patch.lfo[k], o);
 };
 const usesSrc = (patch, src) => (patch.mod || []).some(r => r && r.src === src && r.amt && r.dst && r.dst !== 'OFF');
@@ -1447,11 +1447,11 @@ function produceTrack(song, t, m, g, gx) {
   // ---- modulation: a wind's late vibrato; a drifting genre's pad moving slowly
   const hasVib = (P.mod || []).some(r => r && r.amt && [2, 3, 12, 13].includes(r.src) && (r.dst === 'PITCH' || r.dst === 1));
   if (isWind(snd) && !hasVib) { // (a patch with a vibrato of its own keeps it)
-    lfoAt(P, 2, { shape: 0, rate: 85, sync: 0, delay: 400, retrig: 1, uni: 0 });
+    lfoAt(P, 2, { shape: 0, rate: 85, div: 0, delay: 400, retrig: 1, uni: 0 });
     route(P, 12, 'PITCH', 0.5); // (12 cents each way: a PITCH route is 24 semitones at 100)
   }
   if (pad && !gx.chant && (k.amb || k.dub) && !usesSrc(P, 13)) {
-    lfoAt(P, 3, { shape: 0, rate: 20, sync: 0, delay: 0, retrig: 0, uni: 0 });
+    lfoAt(P, 3, { shape: 0, rate: 20, div: 0, delay: 0, retrig: 0, uni: 0 });
     route(P, 13, 'CUTOFF', 8);
     route(P, 13, 'VOICE PAN', 20);
     if ((P.ops || [])[0] && P.ops[0].type === 'TABLE') route(P, 13, 'OP A TABLE X', 10);

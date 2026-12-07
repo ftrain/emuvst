@@ -43,10 +43,17 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     if (need == "VOICE" || need == "SING") op = "{\"type\":\"VOICE\",\"level\":90}";
     if (need == "PLUCK") op = "{\"type\":\"PLUCK\",\"level\":90,\"damp\":40}";
     if (need == "DRUM" || need == "DRUMS") op = "{\"type\":\"DRUM\",\"level\":90,\"snap\":40}";
+    if (need == "NOISE") op = "{\"type\":\"OSC\",\"wave\":34,\"dens\":30,\"level\":70}"; // (section 31: VELVET's DENSITY)
+    if (need == "PMOD") op = "{\"type\":\"OSC\",\"wave\":2,\"level\":70,\"pmod\":60}";
     std::string ins0;
     std::string routes = "[";
     if (need == "MENV") routes += "{\"src\":1,\"dst\":\"CUTOFF\",\"amt\":70},";
     if (need.rfind("LFO", 0) == 0) { const int k = need[3] - '1'; const int src[4] = { 2, 3, 12, 13 }; routes += "{\"src\":" + std::to_string(src[k]) + ",\"dst\":\"PITCH\",\"amt\":15},"; }
+    if (need == "PMOD") routes += "{\"src\":2,\"dst\":\"PITCH\",\"amt\":15},"; // (an operator's PITCH MOD scales the voice's pitch routes)
+    // an LFO's GLIDE: that LFO a GLIDE S&H (section 31)
+    const int glideLfo = need.size() == 5 && need.rfind("LFO", 0) == 0 && need[4] == 'G' ? need[3] - '1' : -1;
+    std::string lfos;
+    for (int k = 0; k < 4; ++k) lfos += std::string(k ? "," : "") + (k == glideLfo ? "{\"shape\":12,\"rate\":90,\"glide\":50}" : "{\"shape\":0,\"rate\":70}");
     routes += route.empty() ? "{\"src\":0,\"dst\":\"OFF\",\"amt\":0}" : route;
     routes += "]";
     const bool mono = need == "GLIDE";
@@ -56,7 +63,7 @@ std::string songFor(const DestDef& d, const std::string& route, const std::strin
     const std::string algo = need == "FM" ? "0" : "11"; // (FM AMOUNT: operators that modulate each other)
     const std::string patch = "{\"name\":\"P\",\"algo\":" + algo + ",\"filter\":1,\"cut\":80,\"res\":20,\"level\":90,\"slop\":15,\"glide\":" + std::string(mono ? "80" : "0") +
                               ",\"menv\":{\"a\":50,\"d\":200,\"s\":30,\"r\":200},\"ops\":[" + ops + "],"
-                              "\"lfo\":[{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70},{\"shape\":0,\"rate\":70}],\"mod\":" + routes +
+                              "\"lfo\":[" + lfos + "],\"mod\":" + routes +
                               (need == "DRIVER" ? ",\"drv\":{\"rate\":0,\"vib\":{\"depth\":40,\"speed\":8,\"delay\":5},\"porta\":30,\"arp\":{\"rows\":[{\"t\":2,\"v\":0},{\"t\":2,\"v\":7},{\"c\":1,\"v\":0}]}}" : "") + "}";
     std::string notes;
     const int ns[4] = { 48, 55, 60, 52 };

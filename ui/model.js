@@ -49,8 +49,25 @@ M.MEMORY = {
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 // MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
-M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW']; // OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves)
-M.OSC_WAVES = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12]; // the OSC waves in the order a picker shows them
+// OSC by number (8..10: version 1's tables; 11, 12 the SID's other AND-ed waves; 13..28 the library, 29..38 the noises:
+// section 31, src/stellate88/Model.h's Wave)
+M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
+  'HALF SINE', 'ABS SINE', 'TRI TO SAW', 'PARABOLIC', 'EXPO', 'LOG', 'STEPS 4', 'STEPS 8', 'STEPS 16', 'ORGAN', 'FORMANT', 'BITWISE', 'ALU', 'FOLDED SINE',
+  'SUPERSAW', 'ADDITIVE', 'PINK NOISE', 'BROWN NOISE', 'BLUE NOISE', 'VIOLET NOISE', 'GREY NOISE', 'VELVET NOISE', 'CRACKLE', 'DIGITAL NOISE', 'LOOP NOISE', 'S&H NOISE'];
+// the OSC waves by family, in the order a picker shows them
+M.WAVE_FAMILIES = [
+  { name: 'CLASSIC', waves: [0, 1, 2, 3, 27] },
+  { name: 'SHAPES', waves: [13, 14, 15, 16, 17, 18, 26] },
+  { name: 'ORGAN AND VOICE', waves: [22, 23, 28] },
+  { name: 'CHIP', waves: [4, 5, 11, 12, 19, 20, 21, 24, 25] },
+  { name: 'NOISE', waves: [6, 29, 30, 31, 32, 33, 34, 35, 36, 7, 37, 38] },
+];
+M.OSC_WAVES = M.WAVE_FAMILIES.reduce((a, f) => a.concat(f.waves), []);
+M.W = { NOISE: 6, METAL: 7, LIB0: 13, LIB1: 26, ORGAN: 22, SUPERSAW: 27, ADDITIVE: 28, NOISE0: 29, NOISE1: 38, VELVET: 34, CRACKLE: 35, DIGITAL: 36, LOOP: 37, SH: 38 };
+M.isNoiseWave = w => w === 6 || w === 7 || (w >= 29 && w <= 38);
+// how many frames a wave's SHAPE moves across (OscLib.cpp; SUPERSAW's: its spread), none: SHAPE does nothing
+M.WAVE_SHAPES = { 15: 5, 17: 4, 18: 4, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 2 };
+M.NUM_PARTIALS = 16;
 M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
 M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
 M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
@@ -84,9 +101,19 @@ M.ALGOS = [ // mods[i]: operators modulating operator i; out: the ones you hear;
   { name: 'LAYER', mods: [[], [], [], []], out: [0, 1, 2, 3] },
 ];
 M.ALGO_LAYER = 11;
-M.LFO_SHAPES = ['SINE', 'TRIANGLE', 'SAW UP', 'SAW DOWN', 'SQUARE', 'PULSE', 'SAMPLE+HOLD', 'SMOOTH', 'STEPS', 'BOUNCE', 'EXPO', 'DRAWN'];
-M.SYNCS = ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT'];
+M.LFO_SHAPES = ['SINE', 'TRIANGLE', 'SAW UP', 'SAW DOWN', 'SQUARE', 'PULSE', 'SAMPLE & HOLD', 'SMOOTH RANDOM', 'STEPS', 'BOUNCE', 'EXPO RISE', 'DRAWN', 'GLIDE S&H'];
+// what each shape does, in plain words (the shape picker's tips)
+M.LFO_SHAPE_TIPS = ['A smooth swing up and down', 'Straight up, straight down', 'Rises, then drops back', 'Drops, then jumps back up', 'Up half the cycle, down half',
+  'A short blip up each cycle', 'A new random level each cycle, held', 'Random levels, glided smoothly from one to the next', 'A fixed pattern of eight levels',
+  'Bounces like a ball', 'Slow, then fast, then drops back', 'The steps you draw', 'Random steps that glide for GLIDE of each step, then hold'];
+M.SYNCS = ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32', '1/4 T', '1/8 T', '1/16 T', '1/8 DOT']; // (a morph stage's sync)
 const SYNC_BEATS = [0, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 0.75];
+// an LFO's divisions (section 31; patch.lfo[].div): short to long, then whole bars. An older song's lfo.sync (M.SYNCS) is
+// read as the same division (M.lfoDivOfSync)
+M.LFO_DIVS = ['FREE', '1/32', '1/16 T', '1/16', '1/16 DOT', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2 T', '1/2', '1/2 DOT',
+  '1 BAR', '2 BARS', '3 BARS', '4 BARS', '8 BARS', '16 BARS', '32 BARS'];
+const LFO_DIV_BEATS = [0, 0.125, 1 / 6, 0.25, 0.375, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 4 / 3, 2, 3, 4, 8, 12, 16, 32, 64, 128];
+M.lfoDivOfSync = sync => [0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7][Math.max(0, Math.min(12, sync | 0))];
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
 M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
@@ -109,10 +136,12 @@ M.opLayers = (p, mode) => {
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
 M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
 // the slots one note of a patch takes
+// one operator's slots a unison voice: its kind's, an OSC's SUPERSAW 3 and ADDITIVE 2 (section 31; Model.cpp's opCost)
+M.opCost = o => !o || !M.OP_COST[o.type] ? 0 : o.type === 'OSC' ? (o.wave === M.W.SUPERSAW ? 3 : o.wave === M.W.ADDITIVE ? 2 : 1) : M.OP_COST[o.type];
 M.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !M.OP_COST[o.type]) return a;
-  const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' ? 1 : Math.min(8, Math.max(1, o.unison || 1));
-  return a + M.OP_COST[o.type] * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
+  const n = o.type === 'VOICE' ? Math.min(4, Math.max(1, o.choir || 1)) : o.type === 'PLUCK' || o.type === 'DRUM' || (o.type === 'OSC' && o.wave >= M.W.NOISE0 && o.wave <= M.W.NOISE1) ? 1 : Math.min(8, Math.max(1, o.unison || 1));
+  return a + M.opCost(o) * n + (o.sync || o.ring ? 1 : 0); // (section 24: sync and ring read another operator, off the SIMD lanes)
 }, 0) + (p && p.drv ? 1 : 0); // (section 24: a driven voice ticks a voice at a time)
 M.PANMODES = ['CENTRE', 'ALTERNATE', 'RANDOM', 'BY KEY'];
 M.RRMODES = ['ONE SAMPLE', 'ROUND ROBIN', 'RANDOM', 'VARY'];
@@ -164,6 +193,11 @@ M.DESTS = (() => {
   // the music driver (section 24), after the inserts
   V('DRIVER SPEED', 'DRIVER', 'log', 10, 1000, 0, 0, 'DRIVER'); V('VIB DEPTH', 'DRIVER', 'lin', 0, 1200, 0, 0, 'DRIVER'); V('VIB SPEED', 'DRIVER', 'lin', 1, 64, 0, 0, 'DRIVER');
   V('VIB DELAY', 'DRIVER', 'lin', 0, 255, 0, 0, 'DRIVER'); V('PORTAMENTO', 'DRIVER', 'lin', 0, 400, 0, 0, 'DRIVER');
+  // section 31, after the driver's: an operator's SUB, DENSITY and PITCH MOD, an LFO's GLIDE
+  for (let k = 0; k < 4; ++k) { const g = 'OP ' + 'ABCD'[k]; row(g + ' SUB', g, 'voice', 'lin', 0, 100, 0, 0, 'OSC'); row(g + ' DENSITY', g, 'voice', 'lin', 0, 100, 0, 0, 'NOISE'); row(g + ' PITCH MOD', g, 'voice', 'lin', 0, 200, 0, 0, 'PMOD'); }
+  for (let k = 1; k <= 4; ++k) V('LFO ' + k + ' GLIDE', 'LFOS', 'lin', 0, 100, 0, 0, 'LFO' + k + 'G');
+  // (s88-voicebatch-sample) a SAMPLE operator's COARSE transpose, semitones (appended: the indexes before hold)
+  for (let k = 0; k < 4; ++k) row('OP ' + 'ABCD'[k] + ' COARSE', 'OP ' + 'ABCD'[k], 'voice', 'lin', -48, 48, 0, 1, 'SAMPLE');
   // the MXA-88 desk (section 35; appended): each insert's key high-pass; a DRUMS track's pad strips
   for (let i = 1; i <= 3; ++i) row('INSERT ' + i + ' KEY HP', 'INSERTS', 'track', 'lin', 0, 127, 0, 0, 'KEY');
   for (let k = 1; k <= 8; ++k) { row('PAD ' + k + ' LEVEL', 'PADS', 'track', 'lin', 0, 127, 0, 0, 'DRUMS'); row('PAD ' + k + ' PAN', 'PADS', 'track', 'lin', -100, 100, 0, 0, 'DRUMS');
@@ -413,7 +447,8 @@ M.OP_TYPE_DEFAULTS = { PD: { pos: 64 }, PLUCK: { pos: 90 }, DRUM: { pos: 64 } };
 M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
 M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
   bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300),
-  table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1 }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
+  table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1,
+  sub: 0, dens: 50, pmod: 100, partials: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
   o && o.morph ? { morph: M.morph(o.morph) } : {});
 // version 1 operators: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
 M.migrateOp = o => {
@@ -436,10 +471,55 @@ M.patch = o => {
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
   p.lfo = (o && o.lfo || []).slice(0, M.NUM_LFOS).map(lfo); while (p.lfo.length < M.NUM_LFOS) p.lfo.push(lfo(p.lfo.length === 1 ? { shape: 7, rate: 30 } : {}));
   p.mod = (o && o.mod || []).slice(0, M.MAX_ROUTES).map(route); while (p.mod.length < 6) p.mod.push(route());
+  M.migrateHeldDepth(p);
   return p;
 };
-function lfo(o) { return Object.assign({ shape: 0, rate: 50, sync: 0, delay: 0, retrig: 1, uni: 0 }, o); }
-function route(o) { const r = Object.assign({ src: 0, dst: 'OFF', amt: 0 }, o); r.dst = M.destId(r.dst); return r; } // (an old number: its name)
+// an LFO: div (section 31; an older song's `sync` read as its division and dropped), depth (LFO n AMOUNT's base), glide,
+// steps (DRAWN's drawn table, 16 or 32 steps -100..100; none: the old drawn curve)
+function lfo(o) {
+  const l = Object.assign({ shape: 0, rate: 50, div: 0, delay: 0, retrig: 1, uni: 0, depth: 100, glide: 0, steps: [] }, o);
+  if (o && o.div == null && o.sync != null) l.div = M.lfoDivOfSync(o.sync);
+  delete l.sync;
+  l.steps = Array.isArray(l.steps) ? l.steps.slice(0, 32) : [];
+  return l;
+}
+function route(o) { const r = Object.assign({ src: 0, dst: 'OFF', amt: 0, via: 0 }, o); r.dst = M.destId(r.dst); return r; } // (an old number: its name)
+// The factory library's first wheel vibrato (s88-patches' tools/patch_depth.js gate()): LFO 3 or 4, a unipolar SQUARE at the
+// slowest free rate, held LFO k's depth down (a route to LFO k AMOUNT at -(100 - rest)) and the wheel raised it (+(100 - rest));
+// its square flipped after 25 s of a held note. Now LFO k's depth is rest and the wheel raises it: the same at rest and at
+// full wheel, no flip (section 31; src/stellate88/Model.cpp migrateHeldDepth, the same steps)
+M.migrateHeldDepth = p => {
+  const live = r => r && r.src && M.destId(r.dst) !== 'OFF' && r.amt;
+  for (const h of [2, 3]) {
+    const H = p.lfo[h], hs = h === 2 ? 12 : 13;
+    if (!H || H.shape !== 4 || H.rate !== 0 || (H.div | 0) !== 0 || !H.uni || H.delay) continue;
+    const reads = p.mod.map((r, i) => live(r) && (r.src === hs || r.via === hs) ? i : -1).filter(i => i >= 0);
+    if (reads.length !== 1) continue;
+    const hr = p.mod[reads[0]], m = /^LFO ([1-4]) AMOUNT$/.exec(M.destId(hr.dst));
+    if (!m || hr.via || !(hr.amt < 0)) continue;
+    const k = +m[1] - 1, wheel = p.mod.findIndex(r => r.src === 7 && !r.via && M.destId(r.dst) === M.destId(hr.dst) && r.amt === -hr.amt);
+    if (wheel < 0) continue;
+    p.lfo[k].depth = Math.max(0, Math.min(100, (p.lfo[k].depth == null ? 100 : p.lfo[k].depth) + hr.amt));
+    p.mod[reads[0]] = route();
+    p.lfo[h] = lfo();
+  }
+  return p;
+};
+// a route's amount as a person reads it (section 31): a pitch route in cents, a cutoff in semitones, an operator's level and
+// the voice's volume in dB at the top of its source, the rest in % of the destination's range. {unit, show(amt), unshow(v),
+// min, max, step, fmt}; the song keeps the amount as it was (an older song plays and reads the same)
+M.routeUnit = dst => {
+  const id = M.destId(dst), pct = { unit: '%', show: a => a, unshow: v => v, min: -100, max: 100, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) + '%' };
+  const lin = (k, unit, lim) => ({ unit, show: a => a * k, unshow: v => v / k, min: -lim, max: lim, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) + unit });
+  if (id === 'PITCH' || /^OP [A-D] PITCH$/.test(id)) return lin(24, 'ct', 1200); // (24 semitones at 100)
+  if (/^OP [A-D] FINE$/.test(id)) return lin(1, 'ct', 100);
+  if (id === 'CUTOFF') return lin(9.8 * 12 / 100, 'st', 117); // (the cutoff's 127 is 9.8 octaves)
+  const lev = /^OP [A-D] LEVEL$/.test(id) ? 2 : id === 'VOICE VOLUME' ? 1 : 0; // (gain 1 + lev x at the source's top)
+  if (lev) return { unit: 'dB', show: a => { const g = 1 + lev * a / 100; return g <= 0.01 ? -40 : Math.max(-40, 20 * Math.log10(g)); },
+    unshow: v => v <= -40 ? -100 / lev : (10 ** (v / 20) - 1) * 100 / lev, min: -40, max: Math.floor(20 * Math.log10(1 + lev) * 2) / 2, step: 0.5,
+    fmt: v => v <= -40 ? '-INF' : (v > 0 ? '+' : '') + (+v).toFixed(1) + 'dB' };
+  return pct;
+};
 M.lfo = lfo; M.route = route;
 M.DEFAULTS = { patch: M.patch({}), op: M.op({}), lfo: lfo(), track: { level: 80, pan: 0, sends: [0, 0, 0], groove: 0, human: 0, div: 1 } };
 
@@ -492,19 +572,22 @@ M.sampleIndex = name => Math.max(0, M.samples.findIndex(s => s.name === name));
 M.sampleOf = op => typeof op.sample === 'string' ? Math.max(0, M.samples.findIndex(s => s.group === op.sample || s.name === op.sample)) : (op.sample || 0);
 M.SAMPLE_CATS = ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
 M.librarySorted = cat => M.samples.map((s, i) => [s, i]).filter(([s]) => s.cat === cat && (s.rr === 1 && s.vel === (M.samples.some(x => x.group === s.group && x.vel === 2) ? 2 : 1) || s.user)).map(([, i]) => i);
-// slices: even, or at loud onsets
-M.chop = (si, how) => {
+// slices (section 31; the engine's Bank::chop, the same steps): at the transients ('TRANSIENTS' or 'AUTO'), into `how`
+// equal parts, or 'GRID': a slice every n sixteenths at bpm
+M.chop = (si, how, bpm, n) => {
   const s = M.samples[si]; if (!s) return [];
-  const d = s.data, out = [0];
-  if (how === 'AUTO') {
-    const win = Math.floor(s.rate * 0.01); let prev = 0, last = 0;
-    for (let i = 0; i + win < d.length; i += win) {
-      let e = 0; for (let j = 0; j < win; ++j) e += d[i + j] * d[i + j]; e = Math.sqrt(e / win);
-      if (e > 0.05 && e > prev * 2.2 && i - last > s.rate * 0.08 && i > 0) { out.push(i); last = i; }
-      prev = e * 0.6 + prev * 0.4;
-      if (out.length >= 16) break;
+  const d = s.data, out = [0], rate = s.rate || 32000, MAX = 32;
+  if (how === 'GRID') { const g = Math.max(0.25, n || 1) * 15 / Math.max(20, bpm || 120) * rate; for (let p = g; p < d.length - g * 0.25 && out.length < MAX; p += g) out.push(Math.round(p)); }
+  else if (how === 'AUTO' || how === 'TRANSIENTS') {
+    const win = Math.max(1, Math.floor(rate * 0.005)), nw = Math.floor(d.length / win), e = new Float64Array(nw); let peak = 0;
+    for (let w = 0; w < nw; ++w) { let a = 0; for (let j = 0; j < win; ++j) a += d[w * win + j] * d[w * win + j]; e[w] = Math.sqrt(a / win); peak = Math.max(peak, e[w]); }
+    const floor = peak * 0.0158, gap = Math.floor(0.06 * rate / win) + 1, lead = Math.floor(0.02 * rate / win) + 1; let last = 0;
+    for (let w = 1; w < nw && out.length < MAX; ++w) {
+      let lo = e[w - 1]; for (let b = 2; b <= 6 && b <= w; ++b) lo = Math.min(lo, e[w - b]);
+      const apart = out.length === 1 ? w >= lead : w - last >= gap;
+      if (apart && e[w] > floor && e[w] > Math.max(lo, peak * 1e-3) * 2) { out.push((w - 1) * win); last = w; }
     }
-  } else { const n = how === 16 ? 16 : 8; for (let k = 1; k < n; ++k) out.push(Math.floor(d.length * k / n)); }
+  } else { const k = Math.max(2, Math.min(MAX, +how || 8)); for (let q = 1; q < k; ++q) out.push(Math.floor(d.length * q / k)); }
   s.slices = out;
   return out;
 };
@@ -829,7 +912,7 @@ M.loadSong = json => {
 
 // ======================================================================= LFO shapes (pure; the engine uses them too)
 function lfoValue(L, rateAdd, v, k, dt, bpm) {
-  const hz = L.sync ? bpm / 60 / SYNC_BEATS[L.sync] : 0.02 * 2 ** (clamp(L.rate + rateAdd, 0, 127) / 127 * 12);
+  const div = L.div != null ? L.div : M.lfoDivOfSync(L.sync), hz = div ? bpm / 60 / LFO_DIV_BEATS[div] : 0.02 * 2 ** (clamp(L.rate + rateAdd, 0, 127) / 127 * 12);
   const prev = v.lfoPh[k]; const p = v.lfoPh[k] = (v.lfoPh[k] + hz * dt) % 1;
   if (p < prev) { v.lfoHold[k + 2] = v.lfoHold[k]; v.lfoHold[k] = Math.random() * 2 - 1; }
   let y;
@@ -845,16 +928,35 @@ function lfoValue(L, rateAdd, v, k, dt, bpm) {
     case 8: y = [-1, 0.33, -0.33, 1, 0, -0.66, 0.66, -0.2][Math.floor(p * 8)]; break;
     case 9: y = Math.abs(Math.sin(Math.PI * p)) * 2 - 1; break;
     case 10: y = (Math.exp(p * 4) - 1) / (Math.exp(4) - 1) * 2 - 1; break;
-    case 11: y = M.tables[16][Math.floor(p * 256)]; break;
+    case 11: { const st = L.steps || [], n = st.length;
+      if (!n) { y = M.tables[16][Math.floor(p * 256)]; break; }
+      const x = p * n, i = Math.min(n - 1, Math.floor(x)), f = x - i, g = (L.glide || 0) / 100, cur = st[i] / 100, prev = st[(i + n - 1) % n] / 100;
+      y = g > 0 && f < g ? prev + (cur - prev) * (f / g) : cur; break; }
+    case 12: { const g = (L.glide || 0) / 100, a = v.lfoHold[k + 2], b = v.lfoHold[k]; y = g > 0 && p < g ? a + (b - a) * (p / g) : b; break; }
   }
   if (L.uni) y = (y + 1) / 2;
   return y * (L.delay ? clamp(v.lfoT * 1000 / L.delay, 0, 1) : 1);
 }
-M.lfoShapeAt = (shape, p) => { const v = { lfoPh: [0], lfoHold: [0.6, 0, -0.4, 0], lfoT: 1 }; v.lfoPh[0] = p - 1e-9; return lfoValue({ shape, rate: 0, sync: 0, delay: 0, uni: 0 }, 0, v, 0, 1e-9, 120); };
+M.lfoShapeAt = (shape, p, L) => { const v = { lfoPh: [0], lfoHold: [0.6, 0, -0.4, 0], lfoT: 1 }; v.lfoPh[0] = p - 1e-9; return lfoValue(Object.assign({ rate: 0 }, L || {}, { shape, div: 0, delay: 0, uni: 0 }), 0, v, 0, 1e-9, 120); };
+// an LFO's picture over `cycles` cycles, pts + 1 points: its shape, and for the random ones a stepped random line from a fixed
+// seed (the same picture every time: what the shape does, not the dice a voice throws)
+M.lfoPicture = (L, cycles, pts) => {
+  const out = [], shape = L.shape | 0, rand = shape === 6 || shape === 7 || shape === 12, n = Math.ceil(cycles);
+  let seed = 0x2545F491;
+  const nx = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) / 4294967296) * 2 - 1; };
+  const lv = Array.from({ length: n + 2 }, nx);
+  for (let i = 0; i <= pts; ++i) {
+    const t = i / pts * cycles, c = Math.min(Math.floor(t), n - 1), p = t - c;
+    if (!rand) { out.push(M.lfoShapeAt(shape, p % 1 || 0.0001, L)); continue; }
+    const a = lv[c], b = lv[c + 1], g = (L.glide || 0) / 100;
+    out.push(shape === 6 ? b : shape === 7 ? a + (b - a) * p * p * (3 - 2 * p) : g > 0 && p < g ? a + (b - a) * p / g : b);
+  }
+  return out;
+};
 const vowelArc = x => { // -1 (IY) .. +1 (UW) along the vowel arc
   const p = (clamp(x, -1, 1) + 1) / 2 * (VOWEL_ARC.length - 1), i = Math.floor(p), f = p - i, a = PH[VOWEL_ARC[i]], b = PH[VOWEL_ARC[Math.min(i + 1, VOWEL_ARC.length - 1)]];
   return [a.f1 + (b.f1 - a.f1) * f, a.f2 + (b.f2 - a.f2) * f, a.f3 + (b.f3 - a.f3) * f];
 };
 // internals the sound engine shares
-M._internal = { W_NOISE, W_METAL, W_TABLE, SYNC_BEATS, DIV_STEPS, ECHO_BEATS, PH, synthSample, lfoValue, vowelArc, lfo, route };
+M._internal = { W_NOISE, W_METAL, W_TABLE, SYNC_BEATS, LFO_DIV_BEATS, DIV_STEPS, ECHO_BEATS, PH, synthSample, lfoValue, vowelArc, lfo, route };
 })();
