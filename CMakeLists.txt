@@ -408,6 +408,9 @@ if(S88_NATIVE)
   # LO-RES, the 320x200 video mode: every tab by a finger, a drum step, the keys dragged, a name typed by taps, back to HI-RES
   add_test(NAME s88native_lores COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/lores.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  # LO-RES started wide and dense (--lores 433 2): the grid 433 x 200, the framebuffer 866 x 400, every tab by a finger
+  add_test(NAME s88native_lores_wide COMMAND STELLATE88_Native --headless --lores 433 2 --script ${CMAKE_SOURCE_DIR}/tests/native/lores_wide.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
   # the start-up screen (13.8): the devices on the bus and DMAOS's steps as lines, a key skips it, a part that fails
   # said in words and gone past, LO-RES (--boot: the script starts at the machine's first frame)
   add_test(NAME s88native_boot COMMAND STELLATE88_Native --headless --boot --script ${CMAKE_SOURCE_DIR}/tests/native/boot.s88
@@ -420,7 +423,7 @@ if(S88_NATIVE)
   # source folder: the fixtures are its files)
   add_test(NAME s88native_drop COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/drop.s88
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_lores_wide s88native_boot s88native_text s88native_drop PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 

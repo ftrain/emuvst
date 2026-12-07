@@ -65,21 +65,49 @@ module.exports = (H, assert) => {
     } finally { M.plugin = plug2; if (had) Object.defineProperty(global, 'navigator', had); else delete global.navigator; global.innerWidth = size[0]; global.innerHeight = size[1]; }
   };
 
-  T['lo-res: every page, view, card and sheet draws in every kind of track; no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
+  T['lo-res: every page, view, card and sheet draws in every kind of track at every width (320, 360, 400, 433); no overflow, every target a command with a tooltip, nothing overlaps, nothing off its page, every target at least 26 px'] = async () => {
     await lores(async () => {
       K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); V.errors.length = 0;
       const over = [], icon0 = G.icon, missing = new Set(); let n = 0;
       G.icon = (name, ...rest) => { if (!G.hasIcon(name)) missing.add(name); return icon0(name, ...rest); };
       try {
-        for (const v of everyView()) { n++; K.overlaps.clear(); K.overlapCheck().forEach(o => over.push(v + ': ' + o)); assert(K.hits.length > 6, v + ' has controls'); }
-      } finally { G.icon = icon0; }
-      assert(n > 60, n + ' views');
+        for (const w of LO.WIDTHS) {
+          LO.grid = { w, d: 2 }; H.frames(1); assert.strictEqual(G.W, w, 'the grid ' + w + ' wide'); assert.strictEqual(G.D, 2);
+          for (const v of everyView()) { n++; K.overlaps.clear(); K.overlapCheck().forEach(o => over.push(w + ' ' + v + ': ' + o)); assert(K.hits.length > 6, v + ' has controls');
+            const off = K.hits.filter(h => !h.layer && h.x + h.w > w + 0.5); assert.deepStrictEqual(off.map(h => h.id), [], w + ' ' + v + ': off the right edge'); }
+          // (wider: the room goes to the page, not to a gap on the right)
+          C.exec('lo.tab', { tab: 'mix' }); H.frames(1); assert(K.hits.some(h => !h.layer && h.y > LO.TOP && h.y < LO.TABY && h.x + h.w > w - 40), w + ': MIX reaches the right edge');
+        }
+      } finally { G.icon = icon0; LO.grid = null; H.frames(1); }
+      assert(n > 240, n + ' views');
       assert.deepStrictEqual(V.errors, [], 'a page threw');
       assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have), [], 'the lints (overflow, bounds, the 26 px target)');
       assert.deepStrictEqual([...K.cmdless], [], 'regions that name no command');
       assert.deepStrictEqual([...K.tipless], [], 'controls without a tooltip');
       assert.deepStrictEqual(over, [], 'controls that overlap');
       assert.deepStrictEqual([...missing], [], 'icons that do not exist');
+    });
+  };
+
+  T['lo-res: the pixel rule at two dots a pixel: on a screen of 4 device px a logical pixel, everything drawn lands on the dot grid, no line thinner than a dot, the finer faces and icons used'] = async () => {
+    await lores(async () => {
+      const dpr0 = global.devicePixelRatio, off = new Map(), thin = [], fonts = new Set(), on = v => Math.abs(v * G.D - Math.round(v * G.D)) < 1e-6;
+      const note = (k, a) => { if (!a.every(on)) { const key = k + ' ' + a.map(v => +v.toFixed(3)).join(','); off.set(key, (off.get(key) || 0) + 1); } };
+      const line0 = G.line, poly0 = G.poly, ring0 = G.ring, icon0 = G.icon; let big = 0;
+      G.line = (a, b, c2, d2, col, wd) => { if (wd != null && wd * G.D < 1 - 1e-9) thin.push('line ' + wd); return line0(a, b, c2, d2, col, wd); };
+      G.poly = (pts, col, wd, ...r) => { if (col && wd != null && wd * G.D < 1 - 1e-9) thin.push('poly ' + wd); return poly0(pts, col, wd, ...r); };
+      G.ring = (a, b, r2, col, wd, ...r) => { if (wd != null && wd * G.D < 1 - 1e-9) thin.push('ring ' + wd); return ring0(a, b, r2, col, wd, ...r); };
+      G.icon = (name, x, y, ink, acc, size = 12) => { const e = G.ICONS[name]; if (e && !Array.isArray(e) && e[size * 2]) big++; return icon0(name, x, y, ink, acc, size); };
+      try {
+        global.devicePixelRatio = 4; G.resize(); H.frames(1);
+        assert.strictEqual(G.S, 4 * 1, 'two device px a dot: ' + G.S); assert.strictEqual(G.D, 2);
+        H.spy((k, a, font) => { if (k === 'fillText') { note('text', [a[1], a[2]]); fonts.add(font); } else note(k, k === 'drawImage' ? a.slice(-4) : a); });
+        for (const w of [320, 433]) { LO.grid = { w, d: 2 }; H.frames(1); for (const v of everyView()) void v; }
+      } finally { H.spy(null); G.line = line0; G.poly = poly0; G.ring = ring0; G.icon = icon0; LO.grid = null; global.devicePixelRatio = dpr0; G.resize(); H.frames(1); }
+      assert.deepStrictEqual([...off.keys()].slice(0, 12), [], 'drawn off the dot grid');
+      assert.deepStrictEqual(thin, [], 'lines thinner than a dot');
+      assert([...fonts].every(f => /Departure Mono|Pixelify/.test(f)) && [...fonts].some(f => /^5\.5px/.test(f)), 'the finer faces: ' + [...fonts].join(' | '));
+      assert(big > 100, 'the icons\' two-dot drawings: ' + big);
     });
   };
 

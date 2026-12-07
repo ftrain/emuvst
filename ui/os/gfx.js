@@ -1,15 +1,21 @@
 // STELLATE 88 system software: graphics. A logical 1024 x 640 screen drawn as vectors at the
 // display's real resolution: every rectangle and glyph is placed on whole device pixels, nothing
 // is ever bitmap-scaled. 256 colours chosen from 4,096, named in one table. Defines window.S88G.
-// Two video modes (spec 13.6): HI-RES 1024 x 640 and LO-RES 320 x 200 (the TV mode, the phone); G.W and G.H are the
-// mode's. LO-RES is drawn at a whole number of device pixels a logical pixel.
+// Two video modes (spec 13.6): HI-RES 1024 x 640 and LO-RES (the TV mode, the phone) 200 high and 320 to 433 wide;
+// G.W and G.H are the mode's, in logical pixels: the layout grid. G.D is the mode's density, dots a logical pixel:
+// HI-RES 1; LO-RES 2 (its grid as it was, drawn with twice the dots: finer type, icons and lines). The smallest thing
+// drawn is a dot.
 (function () {
 'use strict';
 const G = window.S88G = {};
-G.W = 1024; G.H = 640;
-G.MODES = { hires: [1024, 640], lores: [320, 200] };
+G.W = 1024; G.H = 640; G.D = 1;
+// [width, height, dots a logical pixel]
+G.MODES = { hires: [1024, 640, 1], lores: [320, 200, 2] };
 G.mode = 'hires';
-G.setMode = m => { if (!G.MODES[m] || m === G.mode) return false; G.mode = m; [G.W, G.H] = G.MODES[m]; G.resize(); return true; };
+G.setMode = m => { const md = G.MODES[m]; if (!md || (m === G.mode && G.W === md[0] && G.H === md[1] && G.D === md[2])) return false; G.mode = m; [G.W, G.H, G.D] = md; G.setFonts(); G.resize(); return true; };
+// LO-RES's grid: its width (320 to 433) and its density (1 or 2)
+G.setLores = (w, d) => { G.MODES.lores = [w | 0, 200, d === 1 ? 1 : 2]; if (G.mode === 'lores') G.setMode('lores'); };
+G.dot = () => 1 / G.D; // one dot, in logical pixels
 
 // ======================================================================= palette: 256 of 4,096
 // Every colour the screen draws is a 12-bit colour from this table, by name.
@@ -67,17 +73,17 @@ G.resize = () => {
   let devW;
   // a machine with a video chip (the native STELLATE 88's VDP-88): one logical pixel is one pixel of the mode; the
   // window scales it by whole numbers
-  if (typeof window !== 'undefined' && window.S88Blitter) devW = W;
-  else if (G.mode === 'lores') { // the largest whole number of device pixels a logical pixel that fits the page's box
-    const st = cv.style, key = [W, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
-    if (st && key !== fitKey) { fitKey = key; st.width = ''; }
+  if (typeof window !== 'undefined' && window.S88Blitter) devW = W * G.D; // (a dot is a pixel of the framebuffer)
+  else if (G.mode === 'lores') { // whole device pixels a dot, if that is not much smaller than whole pixels a logical pixel
+    const st = cv.style, key = [W, G.D, dpr, typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0].join('/');
+    if (st && key !== fitKey) { fitKey = key; st.width = ''; if (st.setProperty) { st.setProperty('--ar', String(W / H)); st.setProperty('--aw', String(W)); st.setProperty('--ah', String(H)); } }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
-    // (+0.01: the width set below reads back a hair under it at a fractional scale, 1600 / 3 px: still the same k)
-    const k = Math.max(1, Math.floor((r.width || W) * dpr / W + 0.01));
-    devW = W * k;
+    const room = (r.width || W) * dpr, perDot = Math.floor(room / (W * G.D) + 1e-6), perPx = Math.max(1, Math.floor(room / W + 1e-6));
+    // (an iPhone: 5 device px a logical pixel fits, 2 a dot only 4; then a dot is 2 or 3 device px, too small to see)
+    devW = perDot >= 1 && perDot * G.D >= 0.85 * perPx ? W * G.D * perDot : W * perPx;
     if (st && !st.width && r.width) st.width = (devW / dpr) + 'px';
   } else {
-    if (fitKey && cv.style) { cv.style.width = ''; fitKey = ''; }
+    if (fitKey && cv.style) { cv.style.width = ''; fitKey = ''; if (cv.style.removeProperty) ['--ar', '--aw', '--ah'].forEach(k => cv.style.removeProperty(k)); }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
     const cssW = r.width || W;
     devW = Math.max(W / 2, Math.round(cssW * dpr));
@@ -88,7 +94,9 @@ G.resize = () => {
   g.imageSmoothingEnabled = false;
 };
 G.begin = () => { g.setTransform(G.S, 0, 0, G.S, 0, 0); g.imageSmoothingEnabled = false; g.globalAlpha = 1; };
-const snap = v => Math.round(v * G.S) / G.S;
+// a logical coordinate on whole device pixels; at two dots a logical pixel, on the dot grid first (then the nearest
+// device pixel: every dot the same size when a dot is a whole number of them)
+const snap = v => { if (G.D !== 1) v = Math.round(v * G.D) / G.D; return Math.round(v * G.S) / G.S; };
 G.snap = snap;
 G.px = () => 1 / G.S; // one device pixel, in logical units
 
@@ -98,7 +106,8 @@ G.col = col;
 G.fill = (x, y, w, h, c) => {
   if (w <= 0 || h <= 0) return;
   const x0 = snap(x), y0 = snap(y), x1 = snap(x + w), y1 = snap(y + h);
-  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(snap(1), x1 - x0), Math.max(snap(1), y1 - y0)); // never thinner than a logical pixel
+  const d = snap(1 / G.D) || 1 / G.S;
+  g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(d, x1 - x0), Math.max(d, y1 - y0)); // never thinner than a dot
 };
 G.frame = (x, y, w, h, c, t = 1) => { G.fill(x, y, w, t, c); G.fill(x, y + h - t, w, t, c); G.fill(x, y + t, t, h - 2 * t, c); G.fill(x + w - t, y + t, t, h - 2 * t, c); };
 G.hline = (x, y, w, c) => G.fill(x, y, w, 1, c);
@@ -113,12 +122,14 @@ G.well = (x, y, w, h, face = 'well') => { // a recessed display
   G.fill(x - 1, y - 1, w + 2, h + 2, 'faceHi'); G.fill(x - 1, y - 1, w + 1, h + 1, 'faceLo'); G.fill(x, y, w, h, face);
 };
 // ======================================================================= the pixel rule
-// One logical pixel is the smallest thing drawn. Lines, curves, rings and filled shapes are
-// rasterised here onto the logical grid (Bresenham, midpoint), at least one logical pixel wide,
-// and filled as runs of whole logical pixels: a waveform is the same kind of thing as a glyph.
-// Every other file draws through these; a test fails on raw canvas strokes anywhere else.
+// One dot is the smallest thing drawn (a logical pixel in HI-RES, half of one in LO-RES). Lines, curves, rings and
+// filled shapes are rasterised here onto the dot grid (Bresenham, midpoint), at least one dot wide, and filled as
+// runs of whole dots: a waveform is the same kind of thing as a glyph. Coordinates and widths are logical pixels; a
+// line's width left out is one dot. Every other file draws through these; a test fails on raw canvas strokes anywhere
+// else.
 const PX = { rows: new Map() };
 const ip = v => Math.floor(v + 1e-6);
+const idt = v => Math.floor(v * G.D + 1e-6); // a logical coordinate, as the dot it falls in
 const pxBegin = () => { PX.rows = new Map(); };
 const pxSet = (x, y) => { let r = PX.rows.get(y); if (!r) PX.rows.set(y, r = new Set()); r.add(x); };
 const pxBrush = (x, y, wd) => { if (wd <= 1) { pxSet(x, y); return; } const o = (wd - 1) >> 1; for (let j = 0; j < wd; ++j) for (let i = 0; i < wd; ++i) pxSet(x - o + i, y - o + j); };
@@ -142,52 +153,54 @@ const pxEnd = c => { // fill the collected pixels as horizontal runs, one path
   for (const [y, set] of PX.rows) {
     const xs = [...set].sort((a, b) => a - b);
     let a = xs[0], b = a;
-    const run = (p, q) => { const x0 = snap(p), x1 = snap(q + 1), y0 = snap(y), y1 = snap(y + 1); g.rect(x0, y0, x1 - x0, y1 - y0); };
+    const D = G.D, run = (p, q) => { const x0 = snap(p / D), x1 = snap((q + 1) / D), y0 = snap(y / D), y1 = snap((y + 1) / D); g.rect(x0, y0, x1 - x0, y1 - y0); };
     for (let i = 1; i < xs.length; ++i) { if (xs[i] === b + 1) b = xs[i]; else { run(a, b); a = b = xs[i]; } }
     run(a, b);
   }
   g.fill(); PX.rows = new Map();
 };
-const W1 = wd => Math.max(1, Math.round(wd || 1)); // never thinner than a logical pixel
+const W1 = wd => Math.max(1, Math.round(wd == null ? 1 : wd * G.D)); // a width in dots: never thinner than one (none given: one)
 // A machine whose video chip has these in its blitter (the native STELLATE 88's VDP-88, src/machine/) rasterises them
-// itself, pixel for pixel as below, when one logical pixel is one device pixel. Browsers and the plugin never have it.
-const BL = () => (G.S === 1 && typeof window !== 'undefined' && window.S88Blitter) || null;
+// itself, dot for dot as below, when one dot is one device pixel. Browsers and the plugin never have it.
+const BL = () => (G.S === G.D && typeof window !== 'undefined' && window.S88Blitter) || null;
+const dts = a => G.D === 1 ? a : a.map(v => v * G.D); // logical coordinates, in dots
 G.pixelWidth = W1;
 // a line, in logical pixels
-G.line = (x0, y0, x1, y1, c, wd = 1) => {
-  wd = W1(wd);
-  if (ip(x0) === ip(x1) && wd === 1) { const a = Math.min(ip(y0), ip(y1)), b = Math.max(ip(y0), ip(y1)); G.fill(ip(x0), a, 1, b - a + 1, c); return; }
-  if (ip(y0) === ip(y1) && wd === 1) { const a = Math.min(ip(x0), ip(x1)), b = Math.max(ip(x0), ip(x1)); G.fill(a, ip(y0), b - a + 1, 1, c); return; }
-  const b = BL(); if (b) { b.lines([x0, y0, x1, y1], c, wd, false, 0, 0); return; }
-  pxBegin(); pxLine(ip(x0), ip(y0), ip(x1), ip(y1), wd); pxEnd(c);
+G.line = (x0, y0, x1, y1, c, wd) => {
+  wd = W1(wd); const D = G.D;
+  if (idt(x0) === idt(x1) && wd === 1) { const a = Math.min(idt(y0), idt(y1)), b = Math.max(idt(y0), idt(y1)); G.fill(idt(x0) / D, a / D, 1 / D, (b - a + 1) / D, c); return; }
+  if (idt(y0) === idt(y1) && wd === 1) { const a = Math.min(idt(x0), idt(x1)), b = Math.max(idt(x0), idt(x1)); G.fill(a / D, idt(y0) / D, (b - a + 1) / D, 1 / D, c); return; }
+  const b = BL(); if (b) { b.lines(dts([x0, y0, x1, y1]), c, wd, false, 0, 0); return; }
+  pxBegin(); pxLine(idt(x0), idt(y0), idt(x1), idt(y1), wd); pxEnd(c);
 };
 // a polyline (and optionally its filled inside), in logical pixels
-G.poly = (pts, c, wd = 1, close = false, fillc = null) => {
+G.poly = (pts, c, wd, close = false, fillc = null) => {
   if (pts.length < 2) return;
   if (fillc) G.fillPoly(pts, fillc);
   if (!c) return;
   wd = W1(wd);
-  const b = BL(); if (b) { b.lines(pts.flat(), c, wd, close, 0, 0); return; }
+  const b = BL(); if (b) { b.lines(dts(pts.flat()), c, wd, close, 0, 0); return; }
   pxBegin();
-  const P = pts.map(p => [ip(p[0]), ip(p[1])]);
+  const P = pts.map(p => [idt(p[0]), idt(p[1])]);
   for (let i = 1; i < P.length; ++i) pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd);
   if (close) pxLine(P[P.length - 1][0], P[P.length - 1][1], P[0][0], P[0][1], wd);
   pxEnd(c);
 };
 // a dotted polyline: on pixels, off pixels (the automorph's path)
-G.dots = (pts, c, on = 1, off = 1, wd = 1) => {
+G.dots = (pts, c, on = 1, off = 1, wd) => {
   if (pts.length < 2) return;
-  wd = W1(wd);
-  const b = BL(); if (b) { b.lines(pts.flat(), c, wd, false, on, off); return; }
+  wd = W1(wd); on = Math.max(1, Math.round(on * G.D)); off = Math.max(1, Math.round(off * G.D)); // (on and off: logical pixels, as dots)
+  const b = BL(); if (b) { b.lines(dts(pts.flat()), c, wd, false, on, off); return; }
   pxBegin(); let k = 0;
-  const P = pts.map(p => [ip(p[0]), ip(p[1])]);
+  const P = pts.map(p => [idt(p[0]), idt(p[1])]);
   for (let i = 1; i < P.length; ++i) k = pxLine(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], wd, [on, off], k) - 1;
   pxEnd(c);
 };
 // a filled polygon, by scanlines through the centres of the logical pixels
 G.fillPoly = (pts, c) => {
   if (pts.length < 3) return;
-  const b = BL(); if (b) { b.fillPoly(pts.flat(), c); return; }
+  const b = BL(); if (b) { b.fillPoly(dts(pts.flat()), c); return; }
+  if (G.D !== 1) pts = pts.map(p => [p[0] * G.D, p[1] * G.D]); // (in dots)
   let y0 = Infinity, y1 = -Infinity; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   pxBegin();
   for (let y = ip(y0); y <= ip(y1); ++y) {
@@ -202,14 +215,16 @@ G.fillPoly = (pts, c) => {
 G.plot = (x, y, c) => G.fill(ip(x), ip(y), 1, 1, c);
 // a filled circle and a ring (or an arc from a0 to a1, clockwise in screen terms), midpoint style
 G.disc = (x, y, r, c) => {
-  const b = BL(); if (b) { b.disc(x, y, r, c); return; }
+  const b = BL(), D = G.D; if (b) { b.disc(x * D, y * D, r * D, c); return; }
+  x *= D; y *= D; r *= D; // (in dots)
   pxBegin(); const R = Math.max(0.5, r);
   for (let py = ip(y - R - 1); py <= ip(y + R + 1); ++py) for (let px = ip(x - R - 1); px <= ip(x + R + 1); ++px) if (Math.hypot(px + 0.5 - x, py + 0.5 - y) <= R + 0.05) pxSet(px, py);
   pxEnd(c);
 };
-G.ring = (x, y, r, c, wd = 1, a0 = 0, a1 = Math.PI * 2) => {
-  wd = W1(wd);
-  const b = BL(); if (b) { b.ring(x, y, r, c, wd, a0, a1); return; }
+G.ring = (x, y, r, c, wd, a0 = 0, a1 = Math.PI * 2) => {
+  wd = W1(wd); const D = G.D;
+  const b = BL(); if (b) { b.ring(x * D, y * D, r * D, c, wd, a0, a1); return; }
+  x *= D; y *= D; r *= D; // (in dots)
   pxBegin();
   const full = a1 - a0 >= Math.PI * 2 - 1e-6, TAU = Math.PI * 2, span = ((a1 - a0) % TAU + TAU) % TAU, half = wd / 2 + 0.05;
   for (let py = ip(y - r - wd - 1); py <= ip(y + r + wd + 1); ++py) for (let px = ip(x - r - wd - 1); px <= ip(x + r + wd + 1); ++px) {
@@ -227,18 +242,18 @@ G.alpha = a => { g.globalAlpha = a; };
 // a checkerboard of two palette colours, one logical pixel a cell, built at device resolution
 G.patCache = {};
 G.dither = (x, y, w, h, a, b) => {
-  const key = a + '/' + b;
+  const key = a + '/' + b + '/' + G.D;
   let p = G.patCache[key];
   if (p === undefined) {
     p = null;
     try {
-      const k = Math.max(1, Math.round(G.S)), c = document.createElement('canvas'); c.width = c.height = 2 * k;
+      const k = Math.max(1, Math.round(G.S / G.D)), c = document.createElement('canvas'); c.width = c.height = 2 * k; // (a cell a dot)
       const x2 = c.getContext('2d');
       if (x2 && x2.fillRect) {
         x2.fillStyle = col(b) || 'rgba(0,0,0,0)'; if (b) x2.fillRect(0, 0, 2 * k, 2 * k);
         x2.fillStyle = col(a); x2.fillRect(0, 0, k, k); x2.fillRect(k, k, k, k);
         p = g.createPattern(c, 'repeat');
-        if (p && p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix([1 / G.S, 0, 0, 1 / G.S, 0, 0]));
+        if (p && p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix([1 / G.S, 0, 0, 1 / G.S, 0, 0])); // (device pixels: the pattern does not scale)
       }
     } catch (e) { p = null; }
     G.patCache[key] = p;
@@ -250,8 +265,12 @@ G.dither = (x, y, w, h, a, b) => {
 
 // ======================================================================= type
 // Departure Mono (11 px grid), Silkscreen (8 px) and Pixelify Sans, all SIL OFL, in ui/fonts.
+const TW = new Map();
 // Text is placed by its cap height so it sits in the vertical middle of whatever holds it.
-G.FONTS = {
+// The sizes are logical pixels. At two dots a pixel (LO-RES) the faces are drawn at their own pixel sizes in dots:
+// Departure Mono 11 for the small words (half a logical pixel a font pixel: fine, and narrower than Silkscreen 8),
+// Departure Mono 22 for titles, Pixelify 16 for the logo.
+const FONTS1 = {
   ui: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
   big: { css: '22px "Departure Mono", monospace', size: 22, cap: 16 },
   small: { css: '8px "Silkscreen", monospace', size: 8, cap: 5 },
@@ -260,10 +279,21 @@ G.FONTS = {
   head: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
   logo: { css: '700 16px "Pixelify Sans", sans-serif', size: 16, cap: 11 },
 };
-const TW = new Map();
+const FONTS2 = {
+  ui: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
+  big: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  small: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
+  label: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
+  title: { css: '11px "Departure Mono", monospace', size: 11, cap: 8 },
+  head: { css: '5.5px "Departure Mono", monospace', size: 5.5, cap: 4 },
+  logo: { css: '700 8px "Pixelify Sans", sans-serif', size: 8, cap: 5.5 },
+};
+G.FONTS = FONTS1;
+G.FONTS_BY_D = { 1: FONTS1, 2: FONTS2 };
+G.setFonts = () => { const f = G.FONTS_BY_D[G.D] || FONTS1; if (f !== G.FONTS) { G.FONTS = f; TW.clear(); } };
 G.measure = null; // tests put an exact measurer here (from the font files)
 G.tw = (s, f = 'ui') => {
-  s = String(s); const k = f + '\u0000' + s;
+  s = String(s); const k = f + '\u0000' + G.D + '\u0000' + s;
   let w = TW.get(k);
   if (w === undefined) {
     if (G.measure) w = G.measure(s, f);
