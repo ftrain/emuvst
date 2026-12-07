@@ -311,10 +311,10 @@ function draw(r) {
   const sh = strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
   const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + sh + 8, vy = ty + 26, vh = c.y + c.h - 6 - vy;
-  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 56, ty, 54, 20, { cmd: 'table.view', args: { v } }));
+  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 56, ty, 54, 20, { cmd: 'table.view', args: { v }, iconSize: 16 }));
   if (T.view === 0) {
     const tb = K.flow(lx + 228, ty, 4);
-    const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '' }));
+    const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '', iconSize: 16 }));
     K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { cmd: 'menu.tableShape', icon: 'plus', label: 'NEW WAVE', menuW: 150, items: () => Object.keys(SHAPES).map(n => ({ cmd: 'table.shape', args: { name: n } })) });
     tb.take(4);
     for (const lab of ['NORM', 'INV', 'REV']) K.button('tb.op' + lab, tb.take(46), ty, 46, 20, { cmd: 'table.frameOp', args: { kind: lab }, label: lab, icon: null });

@@ -282,6 +282,56 @@ const OSC24 = P => {
   return P.rect(4, 17, 2, 2, '#').rect(8, 17, 2, 2, '#').rect(18, 18, 2, 1, 'E');
 };
 
+// the operator kinds at 24 (LO-RES at two dots a pixel draws the 12s from these, one dot a pixel)
+const scope24 = (fn, wch, mat) => P => {
+  P.rect(2, 3, 20, 13, 'K').rect(2, 17, 20, 3, mat).outline().rect(2, 16, 20, 1, '#').rect(1, 20, 22, 1, '#');
+  for (let y = 5; y < 16; y += 4) for (let x = 4; x < 22; x += 4) P.px(x, y, 'T');
+  wave(P, 3, samp(fn, 18, 9, 3.5), wch);
+  return P.rect(4, 17, 2, 2, '#').rect(8, 17, 2, 2, '#').rect(18, 18, 2, 1, 'E');
+};
+const card24 = (P, x, y, fn) => { P.rect(x, y, 14, 9, '#').rect(x + 1, y + 1, 12, 7, 'K'); return wave(P, x + 1, samp(fn, 12, y + 4, 2), 'X'); };
+const OPS24 = {
+  MANGLE: 'pMangle@24',
+  PD: scope24(pd, 'F', 'q'),
+  TABLE: P => { card24(P, 8, 1, p => 1 - 2 * p); card24(P, 5, 7, p => (p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4)); return card24(P, 2, 13, sin); },
+  FM: P => {
+    P.rect(2, 7, 20, 14, 'o').outline().line(16, 6, 20, 2, '#').rect(20, 1, 2, 1, '#');
+    P.rect(4, 9, 8, 10, 'K'); for (let y = 10; y < 19; y += 2) P.rect(4, y, 8, 1, 'G');
+    P.rect(14, 9, 6, 5, '#').rect(15, 10, 4, 3, 'W').rect(17, 10, 1, 3, 'E');
+    return P.rect(14, 16, 2, 2, 'm').rect(18, 16, 2, 2, 'm').keyline('m');
+  },
+  PLUCK: P => {
+    P.disc(8, 15, 6, 'n').disc(13, 10, 4, 'n').line(15, 8, 18, 5, 'B', 2).rect(18, 2, 4, 3, 'B').outline();
+    P.line(6, 17, 19, 4, 'S').disc(11, 12, 1.5, 'K');
+    return P.rect(5, 16, 2, 2, 'K').pxs([[18, 2], [21, 4]], 'W');
+  },
+  SAMPLE: P => {
+    P.rect(2, 4, 20, 16, 'd').outline();
+    P.rect(4, 6, 16, 8, 'W').rect(4, 7, 16, 1, 'O').rect(7, 9, 10, 4, '#').rect(8, 10, 8, 2, 'K').rect(9, 10, 2, 2, 'W').rect(13, 10, 2, 2, 'W');
+    P.rect(7, 16, 10, 4, '#').rect(8, 17, 8, 3, 'S').rect(9, 18, 1, 1, 'K').rect(14, 18, 1, 1, 'K');
+    return P;
+  },
+  VOICE: P => {
+    P.ell(9, 10, 7, 7, 'n').ell(12, 11, 5, 7, 's').poly([[15, 8], [18, 12], [15, 13]], 's').rect(8, 16, 5, 5, 's').rect(3, 10, 4, 8, 'n');
+    P.rect(14, 14, 3, 2, '.');
+    P.outline().keyline('n');
+    P.rect(13, 8, 2, 1, 'K').rect(14, 14, 2, 2, 'R');
+    return P.rect(19, 13, 3, 2, 'K').rect(22, 4, 1, 11, '#');
+  },
+  DRUM: P => {
+    P.rect(2, 10, 20, 9, 'r').ell(12, 9, 10, 2.5, 'w').ell(12, 19, 10, 1.5, 'r');
+    P.line(3, 2, 10, 9, 'B', 2).line(20, 2, 13, 9, 'B', 2);
+    P.outline().ell(12, 9, 10, 2.5, 'w').keyline('w');
+    for (const x of [6, 10, 14, 18]) P.rect(x, 13, 1, 6, 'S');
+    return P.rect(3, 13, 18, 1, 'S').shift(0, 1);
+  },
+  OFF: P => {
+    P.rect(3, 2, 18, 20, 'w').outline();
+    P.disc(12, 12, 6, 'm').ring(12, 12, 7, 1, '#');
+    return P.rect(9, 10, 2, 4, '#').rect(13, 10, 2, 4, '#').rect(11, 15, 2, 2, '#').px(12, 3, 'G').px(12, 20, 'G');
+  },
+};
+
 const IS = {
   OSC: 'a scope showing a sine: the oscillator', FM: 'a transistor radio: FM, one wave bending another',
   TABLE: 'a stack of screens, each with its wave, front to back: the wavetable', PD: 'a scope with its sine bent: phase distortion',
@@ -294,4 +344,5 @@ for (const k of Object.keys(OPS32)) {
   icons['T_' + k] = { is: IS[k], 32: OPS32[k], 16: OPS16[k], 12: 'o' + k };
 }
 icons.oOSC[16] = 'T_OSC@16'; icons.oOSC[24] = OSC24;
+for (const k of Object.keys(OPS32)) { if (OPS24[k]) icons['o' + k][24] = OPS24[k]; if (icons['o' + k][24]) icons['T_' + k][24] = 'o' + k + '@24'; }
 icons['fx:OFF'] = { is: 'an empty socket: no effect', 32: 'T_OFF', 16: 'T_OFF', 12: 'oOFF' };
