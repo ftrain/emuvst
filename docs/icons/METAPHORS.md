@@ -59,7 +59,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `export` | 12, 24 | a green arrow out of a tray: send it out | file.export |
 | `import` | 12, 24 | a blue arrow into a tray: bring it in | preset.load, sample.import, file.import, sel.paste |
 | `newdoc` | 12, 16, 24 | a clean page, its corner turned, and a green plus: a new one | lo-files:31, song.init, file.new, prog.new |
-| `folder` | 12, 24 | a yellow folder: a category | lo.sheet, lo-files:47, lo-sample:28, presets.cat, drawn in v-files, v-notes:839, ... |
+| `folder` | 12, 24 | a yellow folder: a category | lo.sheet, lo-files:47, lo-sample:28, presets.cat, drawn in v-files, v-notes:859, ... |
 | `star` | 12, 24 | a gold star: a preset, a favourite | lo-chords:30, lo-files:32, lo.sheet, app.about, preset.load, main:234, ... |
 | `newnotes` | 12 | a note and a green plus: a new pattern | cell.newNotes |
 
@@ -70,14 +70,14 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pencil` | 12, 24 | a yellow pencil: draw | lo-notes DRAW, roll.draw, note.add, drum.hit, lane.tool, lane.set, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
 | `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, insert.move, ... |
-| `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes:447 |
+| `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes:459 |
 | `steps` | 12 | two rows of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12, 16, 24, 32 | three note heads on one stem, on the staff: a chord | page chords, chord.select, scene.prog, menu.sceneProg, drawn in v-chords, follow.adopt, ... |
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
-| `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:908 |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:907, v-sound:380 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-driver:413, v-mix:183, page glideMode, v-sound:380 |
+| `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:928 |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:927, v-sound:410 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-driver:413, v-mix:183, page glideMode, v-sound:410 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | v-driver:345, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:150, scene.launch |
@@ -114,25 +114,25 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `oMANGLE` | 12, 24 | a laundry mangle: the notes fed through its rollers come out changed (small) |  |
-| `T_MANGLE` | 12, 16, 24, 32 | a laundry mangle: the notes fed through its rollers come out changed | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_MANGLE` | 12, 16, 24, 32 | a laundry mangle: the notes fed through its rollers come out changed | lo-sound:115, op.kind, operator card (v-sound) |
 | `oOSC` | 12, 16, 24 | a scope showing a sine: the oscillator (small) |  |
-| `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | lo-sound:115, op.kind, operator card (v-sound) |
 | `oPD` | 12, 24 | a scope with its sine bent: phase distortion (small) |  |
-| `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | lo-sound:115, op.kind, operator card (v-sound) |
 | `oTABLE` | 12, 24 | a stack of screens, each with its wave, front to back: the wavetable (small) | op.table, table.frame, table.set |
-| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:110, op.kind, operator card (v-sound), v-table:632 |
+| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:115, op.kind, operator card (v-sound), v-table:632 |
 | `oFM` | 12, 24 | a transistor radio: FM, one wave bending another (small) |  |
-| `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | lo-sound:115, op.kind, operator card (v-sound) |
 | `oPLUCK` | 12, 24 | an acoustic guitar: a plucked string (small) |  |
-| `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | lo-sound:115, op.kind, operator card (v-sound) |
 | `oSAMPLE` | 12, 24 | a cassette: a recording (small) | lo-sample:25, drawn in v-sample, menu.opSample, op.sample |
-| `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | lo-sound:115, op.kind, operator card (v-sound) |
 | `oVOICE` | 12, 24 | a singer in profile, hair swept back, mouth open on a note (small) | voice.make, v-voice:38 |
-| `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | lo-sound:115, op.kind, operator card (v-sound) |
 | `oDRUM` | 12, 24 | a snare drum and its sticks (small) | menu.padSound, preset.load |
-| `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | lo-sound:115, op.kind, operator card (v-sound) |
 | `oOFF` | 12, 24 | an empty socket: nothing plugged in (small) |  |
-| `T_OFF` | 12, 16, 24, 32 | an empty socket: nothing plugged in | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_OFF` | 12, 16, 24, 32 | an empty socket: nothing plugged in | lo-sound:115, op.kind, operator card (v-sound) |
 
 ## Wavetable tools
 
@@ -202,25 +202,25 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `mg:EUCLID` | 12, 24 | five beads spaced evenly round a ring: a Euclidean rhythm | lo-notes:380, mangle.add |
-| `mg:GROOVE` | 12, 24 | a black record, its grooves catching the light: the groove of a genre | lo-notes:380, mangle.add |
-| `mg:ARP` | 12, 24 | a harp: the notes of a chord one at a time | lo-notes:380, v-driver:345, mangle.add |
-| `mg:PROGRESSION` | 12, 24 | a row of chord cards: a progression | lo-notes:380, mangle.add |
-| `mg:ACID` | 12, 24 | the acid smiley: a 303 line | lo-notes:380, mangle.add |
-| `mg:THEME` | 12, 24 | a songbird: a theme to sing over the chords | lo-notes:380, mangle.add |
-| `mg:FOLLOW` | 12, 24 | notes riding the chord line: transposes the notes to follow the chords | lo-notes:380, mangle.add |
-| `mg:SCALE` | 12, 24 | a magnet: snaps the notes to the scale | lo-notes:380, mangle.add |
-| `mg:CHORD` | 12, 24 | the chord: each note becomes a chord | lo-notes:380, mangle.add |
-| `mg:HARMONY` | 12, 24 | two bells ringing together: a second voice a third away | lo-notes:380, mangle.add |
-| `mg:STRUM` | 12, 24 | a plectrum: the chord strummed | lo-notes:380, mangle.add |
-| `mg:OCTAVE` | 12, 24 | a ladder: up and down the octaves | lo-notes:380, mangle.add |
-| `mg:SLIDE` | 12, 24 | the playground slide: slides and accents, 303 style | lo-notes:380, mangle.add |
-| `mg:VELOCITY` | 12, 24 | a hammer: how hard each note is struck | lo-notes:380, mangle.add |
-| `mg:HUMANIZE` | 12, 24 | a person: loosened, like a human plays | lo-notes:380, mangle.add |
-| `mg:THIN` | 12, 24 | scissors: drops notes at random | lo-notes:380, mangle.add |
-| `mg:ROLL` | 12, 24 | two drumsticks side by side: notes into rolls | lo-notes:380, mangle.add |
-| `mg:ECHO` | 12, 24 | a bouncing ball, each bounce smaller: notes echoed as notes | lo-notes:380, mangle.add |
-| `mg:DEVELOP` | 12, 24 | a seedling in its pot: the theme develops | lo-notes:380, mangle.add |
+| `mg:EUCLID` | 12, 24 | five beads spaced evenly round a ring: a Euclidean rhythm | lo-notes:388, mangle.add |
+| `mg:GROOVE` | 12, 24 | a black record, its grooves catching the light: the groove of a genre | lo-notes:388, mangle.add |
+| `mg:ARP` | 12, 24 | a harp: the notes of a chord one at a time | lo-notes:388, v-driver:345, mangle.add |
+| `mg:PROGRESSION` | 12, 24 | a row of chord cards: a progression | lo-notes:388, mangle.add |
+| `mg:ACID` | 12, 24 | the acid smiley: a 303 line | lo-notes:388, mangle.add |
+| `mg:THEME` | 12, 24 | a songbird: a theme to sing over the chords | lo-notes:388, mangle.add |
+| `mg:FOLLOW` | 12, 24 | notes riding the chord line: transposes the notes to follow the chords | lo-notes:388, mangle.add |
+| `mg:SCALE` | 12, 24 | a magnet: snaps the notes to the scale | lo-notes:388, mangle.add |
+| `mg:CHORD` | 12, 24 | the chord: each note becomes a chord | lo-notes:388, mangle.add |
+| `mg:HARMONY` | 12, 24 | two bells ringing together: a second voice a third away | lo-notes:388, mangle.add |
+| `mg:STRUM` | 12, 24 | a plectrum: the chord strummed | lo-notes:388, mangle.add |
+| `mg:OCTAVE` | 12, 24 | a ladder: up and down the octaves | lo-notes:388, mangle.add |
+| `mg:SLIDE` | 12, 24 | the playground slide: slides and accents, 303 style | lo-notes:388, mangle.add |
+| `mg:VELOCITY` | 12, 24 | a hammer: how hard each note is struck | lo-notes:388, mangle.add |
+| `mg:HUMANIZE` | 12, 24 | a person: loosened, like a human plays | lo-notes:388, mangle.add |
+| `mg:THIN` | 12, 24 | scissors: drops notes at random | lo-notes:388, mangle.add |
+| `mg:ROLL` | 12, 24 | two drumsticks side by side: notes into rolls | lo-notes:388, mangle.add |
+| `mg:ECHO` | 12, 24 | a bouncing ball, each bounce smaller: notes echoed as notes | lo-notes:388, mangle.add |
+| `mg:DEVELOP` | 12, 24 | a seedling in its pot: the theme develops | lo-notes:388, mangle.add |
 
 ## Other
 
