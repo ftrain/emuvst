@@ -2970,6 +2970,34 @@ seen for those genres (the overlay's), a calibration for s88-genreeval's tables,
 follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART
 MIX's genre profiles (16.1) now match the style tag after the name, where they matched the family.
 
+### 27.7 Stellate's own choice wins (2026-12-07, branch s88-castfix)
+
+Paul, on MINNEAPOLIS: *"supposed to be Prince-like and Stellate captured it pretty well."* The overlay had tagged it
+FUNK, and the tag recast its band through the composer's FAMILY_SOUNDS (its synth pad stabs became a clavinet) and the
+overlay's `styleSounds` and `styleKitsFirst`: a tag-wide rule replacing a choice Stellate made for the genre. The rule
+now, for every genre:
+
+- **Stellate's own cast is the cast.** `B.ownSound(g, m)` and `B.ownKit(g)` are what the composer makes of the genre's
+  data with no overlay: its `who`, `sounds` and `amp`, FAMILY_SOUNDS on its name and its `family`, KIT_RULES on its name
+  and its family (as stellate88 did before section 27).
+- **Only an entry that names the genre recasts a chair.** `cast.json sounds` (and `kits`) apply where the pattern
+  matches the genre's name and, where it lists sounds, lists Stellate's. These are kept to clear errors: an upright bass
+  in metal and rock, Irish trad's gong and its template's gamelan lead (13 genres of the GAMELAN family sang on a
+  gamelan), the COUNTRY and CHORALE families' steel guitar and organ in place of the sitar Stellate gave Carnatic and
+  Hindustani music, a synth bass in punk, country and blues rock, a fingered bass under Kraftwerk's heirs and the
+  orchestra, congas under Arabic, ancient and early music (WORLD PERC). `B.castSoundRule(g, m)` names the entry.
+- **The style tag recasts nothing.** It still picks the singer (the vocal styles are the overlay's own), the producer's
+  kinds, the lyrics and the mix profile's fallback. `styleSounds`, `styleKitsFirst` and `styleKits` are gone.
+- **MINNEAPOLIS**: LINN, MOOG BASS, JUNO PAD stabs (Stellate's own, as before section 27), and the cast's one addition,
+  a man's falsetto (`FALSETTO`, exempt from the register check).
+
+Checked: `tools/test_band.js` and `tools/cast_check.js` fail any chair recast away from Stellate's own by an entry
+that does not name the genre by its whole name (a substring does not count), and a FUNK tag recasting a keyboard.
+cast_check scores 0 over 508 genres. Against the casting before this fix, 134 genres have a chair back as Stellate
+made it, among them MINNEAPOLIS, GLAM ROCK's strings, GOSPEL's FM bass, the chill-out and trip hop uprights, the soul
+and R&B keyboards, the choirs' CHOIR 4 (the BARI SAX was a template's baritone), VERSAILLES's synths and LINN, and AL
+JEEL, RAI and MAHRAGANAT's drum machines; the band demos change with them.
+
 ## 28. The composer's depth: a style's tune, changes, drummer, arrangement, swing and words (2026-12-06, branch s88-composer)
 
 An audit of BAND/COMPOSE found it shallow and the same everywhere: 87 distinct tunes across 516 genres (every one of
@@ -3178,34 +3206,6 @@ voice; the style overlay's tags reach the derivation through `B.setStyles` (it d
 
 **Not done yet**: a tempo map; per-genre drum themes for variants that share their template's (97);
 lyrics in Spanish or Portuguese (the words side reads EN, LA and JA); FOLLOW per note (13 in the audit).
-
-### 27.7 Stellate's own choice wins (2026-12-07, branch s88-castfix)
-
-Paul, on MINNEAPOLIS: *"supposed to be Prince-like and Stellate captured it pretty well."* The overlay had tagged it
-FUNK, and the tag recast its band through the composer's FAMILY_SOUNDS (its synth pad stabs became a clavinet) and the
-overlay's `styleSounds` and `styleKitsFirst`: a tag-wide rule replacing a choice Stellate made for the genre. The rule
-now, for every genre:
-
-- **Stellate's own cast is the cast.** `B.ownSound(g, m)` and `B.ownKit(g)` are what the composer makes of the genre's
-  data with no overlay: its `who`, `sounds` and `amp`, FAMILY_SOUNDS on its name and its `family`, KIT_RULES on its name
-  and its family (as stellate88 did before section 27).
-- **Only an entry that names the genre recasts a chair.** `cast.json sounds` (and `kits`) apply where the pattern
-  matches the genre's name and, where it lists sounds, lists Stellate's. These are kept to clear errors: an upright bass
-  in metal and rock, Irish trad's gong and its template's gamelan lead (13 genres of the GAMELAN family sang on a
-  gamelan), the COUNTRY and CHORALE families' steel guitar and organ in place of the sitar Stellate gave Carnatic and
-  Hindustani music, a synth bass in punk, country and blues rock, a fingered bass under Kraftwerk's heirs and the
-  orchestra, congas under Arabic, ancient and early music (WORLD PERC). `B.castSoundRule(g, m)` names the entry.
-- **The style tag recasts nothing.** It still picks the singer (the vocal styles are the overlay's own), the producer's
-  kinds, the lyrics and the mix profile's fallback. `styleSounds`, `styleKitsFirst` and `styleKits` are gone.
-- **MINNEAPOLIS**: LINN, MOOG BASS, JUNO PAD stabs (Stellate's own, as before section 27), and the cast's one addition,
-  a man's falsetto (`FALSETTO`, exempt from the register check).
-
-Checked: `tools/test_band.js` and `tools/cast_check.js` fail any chair recast away from Stellate's own by an entry
-that does not name the genre by its whole name (a substring does not count), and a FUNK tag recasting a keyboard.
-cast_check scores 0 over 508 genres. Against the casting before this fix, 134 genres have a chair back as Stellate
-made it, among them MINNEAPOLIS, GLAM ROCK's strings, GOSPEL's FM bass, the chill-out and trip hop uprights, the soul
-and R&B keyboards, the choirs' CHOIR 4 (the BARI SAX was a template's baritone), VERSAILLES's synths and LINN, and AL
-JEEL, RAI and MAHRAGANAT's drum machines; the band demos change with them.
 
 ## 29. Floppies dropped on the machine; the address on the label (2026-12-06, branch s88-floppy)
 
