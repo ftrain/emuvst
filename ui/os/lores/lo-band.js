@@ -1,4 +1,4 @@
-// STELLATE 88: LO-RES BAND (spec 13.6, 13.7; HI-RES's BAND, the Stellate composer). GENRES: every genre, as a list (a
+// STELLATE 88: LO-RES COMPOSE (spec 13.6, 13.7; HI-RES's COMPOSE, the Stellate band; its key is still band). GENRES: every genre, as a list (a
 // search typed with the keyboard, ANY, sorted by a column; a tap picks a
 // genre). BUILD: the genre picked, its drummer's lanes and the others' themes, the seed,
 // and BUILD A SONG. MORE LIKE: this song moved toward the genre by an amount.
@@ -81,7 +81,7 @@ function journey(r, p) {
   LO.list('lo.bd.j', { x: b.x, y: b.y + 56, w: b.w, h: b.h - 56 }, rowsOf('band.journeyAdd', g => path.includes(g.name)));
 }
 
-LO.add({ key: 'band', name: 'BAND', icon: 'pBand', tab: 'more', hi: 'band', tip: 'Build a song in a genre, or move this one toward one',
+LO.add({ key: 'band', name: 'COMPOSE', icon: 'pBand', tab: 'more', hi: 'band', tip: 'Build a song in a genre, or move this one toward one',
   views: [{ key: 'genres', name: 'GENRES', covers: ['band.search', 'band.any', 'band.sort', 'band.pick'] },
     { key: 'build', name: 'BUILD', covers: ['band.build', 'band.drumStep', 'band.theme', 'band.seed'] },
     { key: 'more', name: 'MORE LIKE', covers: ['band.mlAmount', 'band.moreLike', 'band.mlJourney'] },

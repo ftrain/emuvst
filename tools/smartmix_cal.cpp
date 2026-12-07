@@ -14,6 +14,11 @@
 //   --trims                                  the factory sounds' trims only, against the model's constants as they are
 //                                            (after a change to the presets): SmartMixPresets.h; a sound whose structure
 //                                            changed keeps its old trim too, for the songs saved with it
+//   --eq [--write-eq]                        the spectra (SmartEq.h, docs/STELLATE88.md 17.3): each track's power in nine
+//                                            octave bands, measured from the renders (an FFT), against the estimate's,
+//                                            by band; the factory sounds held alone the same. --write-eq fits each sound
+//                                            kind's and drum model's band corrections on the factory sounds, the median
+//                                            mix and the roles' brightness on the corpus (SmartEqFit.h)
 #include "../src/stellate88/SmartMix.h"
 #include "../src/stellate88/SmartMixPresets.h"
 #include "../src/stellate88/Studio.h"
@@ -75,6 +80,9 @@ std::string kindOf(const Track& tr) {
     if (o.type == OP_OSC) k += o.wave == W_NOISE ? " NOISE" : o.wave == W_SINE ? " SINE" : "";
     return k;
 }
+// the power in the nine octave bands of a stereo signal (tests/Loudness.h: an FFT of 131072 points through a
+// Blackman-Harris window), the bands' edges SMART MIX's (SmartEq.h)
+void octaves(const std::vector<float>& L, const std::vector<float>& R, double* out) { meas::octaveBands(L, R, SR, smart::BAND0, smart::NB, out); }
 std::string insertsOf(const Track& tr) {
     std::string s;
     for (int q = 0; q < tr.nInserts; ++q) if (tr.inserts[size_t(q)].on && tr.inserts[size_t(q)].type != INS_OFF) s += (s.empty() ? "" : "+") + std::string(INSERT_NAMES[tr.inserts[size_t(q)].type]);
@@ -92,6 +100,222 @@ void table(const char* title, const std::vector<Row>& rows, const std::function<
         for (double x : v) { m += x; q += x * x; in += std::fabs(x) <= 2; }
         std::printf("  %-22s %5zu %+7.2f %7.2f %+6.1f %+6.1f %5.0f%%\n", k.c_str(), v.size(), m / double(v.size()), std::sqrt(q / double(v.size())), v[v.size() / 10], v[v.size() * 9 / 10], 100.0 * in / double(v.size()));
     }
+}
+struct Case { std::string file, kind, genre; Song song; std::vector<double> measured; bool train; double master = -70; };
+struct PresetCase { std::string name; Patch patch; int note; double measured; bool pad; };
+
+// ---------------------------------------------------------------- the spectra (SmartEq.h): --eq, --write-eq
+// a spectrum's bands as dB against its total
+void normDb(const double* p, double* out) {
+    double s = 0;
+    for (int b = 0; b < smart::NB; ++b) s += std::max(0.0, p[b]);
+    for (int b = 0; b < smart::NB; ++b) out[b] = 10 * std::log10(std::max(1e-30, p[b]) / std::max(1e-30, s));
+}
+struct BandStats {
+    std::vector<double> d[smart::NB];
+    std::vector<double> cent; // the centroid's error, octaves
+    void add(const double* est0, const double* mes0) { // (dB against their totals, each floored 40 dB under the measured
+        // top; a band 30 dB under it left out of the bands' errors)
+        double top = -1e9;
+        for (int b = 0; b < smart::NB; ++b) top = std::max(top, mes0[b]);
+        double est[smart::NB], mes[smart::NB];
+        for (int b = 0; b < smart::NB; ++b) { est[b] = std::max(est0[b], top - 40); mes[b] = std::max(mes0[b], top - 40); }
+        double ce = 0, cm = 0, se = 0, sm = 0;
+        for (int b = 0; b < smart::NB; ++b) {
+            if (mes[b] >= top - 30) d[b].push_back(est[b] - mes[b]);
+            const double pe = std::pow(10.0, est[b] / 10), pm = std::pow(10.0, mes[b] / 10);
+            ce += pe * b; se += pe; cm += pm * b; sm += pm;
+        }
+        cent.push_back(ce / std::max(1e-30, se) - cm / std::max(1e-30, sm));
+    }
+    int n() const { return int(cent.size()); }
+    double within3() const { int a = 0, k = 0; for (const auto& v : d) for (double x : v) { ++k; a += std::fabs(x) <= 3; } return 100.0 * a / std::max(1, k); }
+    double rms() const { double q = 0; int k = 0; for (const auto& v : d) for (double x : v) { ++k; q += x * x; } return std::sqrt(q / std::max(1, k)); }
+    double centWithin() const { return 100.0 * double(std::count_if(cent.begin(), cent.end(), [](double x) { return std::fabs(x) <= 1.0 / 3; })) / std::max(1, n()); }
+    void print(const char* title) const {
+        std::printf("\n%s: %d spectra; the bands within 3 dB: %.1f%% (rms %.2f dB); the centroid within a third of an octave: %.0f%%\n", title, n(), within3(), rms(), centWithin());
+        std::printf("  %-6s %5s %7s %7s %7s\n", "band", "n", "mean", "rms", "<=3dB");
+        for (int b = 0; b < smart::NB; ++b) {
+            double m = 0, q = 0; int in = 0;
+            for (double x : d[b]) { m += x; q += x * x; in += std::fabs(x) <= 3; }
+            const double k = double(std::max<size_t>(1, d[b].size()));
+            std::printf("  %-6s %5zu %+7.2f %7.2f %6.0f%%\n", smart::BAND_NAMES[b], d[b].size(), m / k, std::sqrt(q / k), 100.0 * in / k);
+        }
+    }
+};
+// a patch's kind for its correction: the loudest carrier's operator type (a pad of drums: its drum model, -1 - model)
+int soundKind(const Patch& P) {
+    const Algo& A = ALGOS[std::clamp(P.algo, 0, numAlgos - 1)];
+    int best = -1;
+    for (int k = 0; k < numOps; ++k) if (P.ops[size_t(k)].type != OP_OFF && A.out[k] && (best < 0 || P.ops[size_t(k)].level > P.ops[size_t(best)].level)) best = k;
+    if (best < 0) return 0;
+    const Op& o = P.ops[size_t(best)];
+    return o.type == OP_DRUM ? -1 - o.wave : o.type;
+}
+int eqFit(std::vector<Case>& cases, std::vector<PresetCase>& pcs, std::map<std::string, double>& cache, const Bank& bank, bool write, int jobs) {
+    smart::EqCalib cal = smart::eqFitted();
+    smart::useEqCalib(&cal);
+    const int NB = smart::NB;
+    // the factory sounds: measured, and what kind each is
+    struct PR { const PresetCase* pc; double mes[smart::NB]; int kind; };
+    std::vector<PR> prs;
+    for (const auto& x : pcs) {
+        if (x.measured < -60 || !cache.count(x.name + " r0")) continue;
+        PR r { &x, {}, soundKind(x.patch) };
+        double raw[smart::NB];
+        for (int b = 0; b < NB; ++b) raw[b] = std::pow(10.0, cache[x.name + " r" + std::to_string(b)] / 10);
+        normDb(raw, r.mes);
+        prs.push_back(r);
+    }
+    auto presetStats = [&](BandStats& st, std::vector<std::array<double, smart::NB>>* res) {
+        if (res) res->assign(prs.size(), {});
+        for (size_t i = 0; i < prs.size(); ++i) {
+            const smart::Shape sh = smart::patchSpectrum(prs[i].pc->patch, bank, prs[i].pc->note);
+            double e[smart::NB];
+            normDb(sh.u, e);
+            st.add(e, prs[i].mes);
+            if (std::getenv("S88_EQDIAG")) { std::printf("%-28s k%3d note %3d est", prs[i].pc->name.c_str(), prs[i].kind, prs[i].pc->note); for (int b = 0; b < NB; ++b) std::printf(" %6.1f", std::max(-99.0, e[b])); std::printf("\n%-42s mes", ""); for (int b = 0; b < NB; ++b) std::printf(" %6.1f", prs[i].mes[b]); std::printf("\n"); }
+            if (res) { double top = -1e9; for (int b = 0; b < NB; ++b) top = std::max(top, prs[i].mes[b]); for (int b = 0; b < NB; ++b) (*res)[i][size_t(b)] = std::max(e[b], top - 40) - prs[i].mes[b]; }
+        }
+    };
+    // the corpus: every sounding track's bands at its strip (after its EQ) against the render's
+    // which: 0 every song, 1 the half fitted on, 2 the other; res: each pitched track's residual by its kind and band
+    auto corpusStats = [&](BandStats& all, std::map<std::string, BandStats>* byKind, int which = 0, std::map<int, std::array<std::vector<double>, smart::NB>>* res = nullptr) {
+        std::vector<std::vector<std::array<double, smart::NB>>> est(cases.size());
+        std::atomic<size_t> nx { 0 };
+        auto w = [&] {
+            for (size_t i; (i = nx++) < cases.size();) {
+                if ((which == 1 && !cases[i].train) || (which == 2 && cases[i].train)) continue;
+                const smart::SongEst se = smart::estimate(cases[i].song, bank, smart::fitted(), WINDOW);
+                for (int t = 0; t < cases[i].song.nTracks; ++t) {
+                    std::array<double, smart::NB> a {};
+                    for (int b = 0; b < NB; ++b) a[size_t(b)] = se.tracks[size_t(t)].sounds ? se.tracks[size_t(t)].spec.u[b] * smart::eqBandPower(cases[i].song.tracks[size_t(t)].eq, b) : -1;
+                    est[i].push_back(a);
+                }
+            }
+        };
+        std::vector<std::thread> ts;
+        for (int j = 0; j < jobs; ++j) ts.emplace_back(w);
+        for (auto& x : ts) x.join();
+        for (size_t i = 0; i < cases.size(); ++i) for (int t = 0; t < int(est[i].size()); ++t) {
+            const std::string k = cases[i].file + " " + std::to_string(t);
+            if (cases[i].measured[size_t(t)] < -60 || !cache.count(k + " r0") || est[i][size_t(t)][0] < 0) continue;
+            double raw[smart::NB], mes[smart::NB], e[smart::NB];
+            for (int b = 0; b < NB; ++b) raw[b] = std::pow(10.0, cache[k + " r" + std::to_string(b)] / 10);
+            normDb(raw, mes);
+            normDb(est[i][size_t(t)].data(), e);
+            all.add(e, mes);
+            if (byKind) (*byKind)[kindOf(cases[i].song.tracks[size_t(t)])].add(e, mes);
+            const Track& tk = cases[i].song.tracks[size_t(t)];
+            if (res) {
+                const int kind = tk.mode == MODE_DRUMS ? (kindOf(tk) == "KIT SAMPLE" ? 100 : -1) : soundKind(tk.patch); // (100: a sampled kit)
+                double top = -1e9;
+                for (int b = 0; b < NB; ++b) top = std::max(top, mes[b]);
+                for (int b = 0; b < NB; ++b) if (mes[b] >= top - 30 && kind > 0) (*res)[kind][size_t(b)].push_back(std::clamp(std::max(e[b], top - 40) - mes[b], -15.0, 15.0));
+            }
+        }
+    };
+    { BandStats p0; presetStats(p0, nullptr); p0.print("the factory sounds held alone, the model before fitting"); }
+    { BandStats c0; corpusStats(c0, nullptr); c0.print("the corpus's tracks, the model before fitting"); }
+    if (write) {
+        // each kind's (and drum model's) correction per band: the median of what is left, a few rounds (the corrections
+        // move each spectrum's total); then the resonance's Q and the drive's brightening by a search
+        auto err = [&] { BandStats st; presetStats(st, nullptr); return st.rms(); };
+        for (int round = 0; round < 6; ++round) {
+            BandStats st;
+            std::vector<std::array<double, smart::NB>> res;
+            presetStats(st, &res);
+            std::map<int, std::array<std::vector<double>, smart::NB>> by;
+            for (size_t i = 0; i < prs.size(); ++i) {
+                double top = -1e9;
+                for (int b = 0; b < NB; ++b) top = std::max(top, prs[i].mes[b]);
+                for (int b = 0; b < NB; ++b) if (prs[i].mes[b] >= top - 30) by[prs[i].kind][size_t(b)].push_back(std::clamp(res[i][size_t(b)], -15.0, 15.0));
+            }
+            for (auto& [kind, arr] : by) for (int b = 0; b < NB; ++b) {
+                if (arr[size_t(b)].size() < 3) continue;
+                std::vector<double> v = arr[size_t(b)];
+                std::sort(v.begin(), v.end());
+                const double med = v[v.size() / 2];
+                float& c = kind < 0 ? cal.drum[-1 - kind][b] : cal.kind[kind][b];
+                c = float(std::clamp(double(c) - 0.8 * med, -10.0, 10.0));
+            }
+            for (float rq : { 0.6f, 0.8f, 1.0f, 1.2f }) { const float o = cal.resQ; const double e0 = err(); cal.resQ = rq; if (err() >= e0) cal.resQ = o; }
+            for (float dv : { 0.0f, 0.5f, 1.0f, 1.5f, 2.0f }) { const float o = cal.drive; const double e0 = err(); cal.drive = dv; if (err() >= e0) cal.drive = o; }
+            std::fprintf(stderr, "  round %d: the factory sounds' bands rms %.2f dB\n", round, err());
+        }
+        // then each kind's correction by how the songs play it (their notes, inserts, filters' lanes): the half of the
+        // corpus fitted on, the rest the check
+        for (int round = 0; round < 4; ++round) {
+            BandStats st;
+            std::map<int, std::array<std::vector<double>, smart::NB>> res;
+            corpusStats(st, nullptr, 1, &res);
+            for (auto& [kind, arr] : res) for (int b = 0; b < NB; ++b) {
+                if (arr[size_t(b)].size() < 8) continue;
+                std::vector<double> v = arr[size_t(b)];
+                std::sort(v.begin(), v.end());
+                float& c = kind == 100 ? cal.kit[b] : cal.kind[kind][b];
+                c = float(std::clamp(double(c) - 0.7 * v[v.size() / 2], -12.0, 12.0));
+            }
+            std::fprintf(stderr, "  the songs, round %d: %.1f%% of the bands within 3 dB (the half fitted on)\n", round, st.within3());
+        }
+        // the median mix (the corpus's BAND builds, each track at its role's place) and each role's brightness and presence
+        const double tgt[ROLE_COUNT] = { -7, 0, -2, -2.5, -1, -5.5, -4.5, -7 };
+        std::vector<double> mix[smart::NB], br[8], pr[8];
+        for (const Case& c : cases) {
+            const smart::SongEst se = smart::estimate(c.song, bank, smart::fitted(), WINDOW);
+            double S[smart::NB] = {};
+            for (int t = 0; t < c.song.nTracks; ++t) {
+                const smart::TrackEst& x = se.tracks[size_t(t)];
+                const double sk = x.spec.sumK();
+                if (!x.sounds || c.song.tracks[size_t(t)].mute || sk <= 0) continue;
+                double N[smart::NB];
+                for (int b = 0; b < NB; ++b) { N[b] = x.spec.u[b] / sk * std::pow(10.0, tgt[x.role] / 10); S[b] += N[b] * x.activity; }
+                const int r = std::clamp(x.role, 0, 7);
+                br[r].push_back(10 * std::log10((N[7] + N[8] + 1e-30) / (N[5] + N[6] + 1e-30)));
+                pr[r].push_back(10 * std::log10((N[6] + 1e-30) / ((N[4] + N[5]) / 2 + 1e-30)));
+            }
+            if (c.kind != "band") continue;
+            double mean = 0;
+            for (int b = 2; b <= 8; ++b) mean += 10 * std::log10(S[b] + 1e-30) / 7;
+            for (int b = 0; b < NB; ++b) mix[b].push_back(10 * std::log10(S[b] + 1e-30) - mean);
+        }
+        auto med = [](std::vector<double> v) { if (v.empty()) return 0.0; std::sort(v.begin(), v.end()); return v[v.size() / 2]; };
+        for (int b = 0; b < NB; ++b) cal.mixRef[b] = float(med(mix[b]));
+        for (int r = 0; r < 8; ++r) { cal.bright[r] = float(med(br[r])); cal.presence[r] = float(med(pr[r])); }
+        BandStats p1; presetStats(p1, nullptr); p1.print("the factory sounds held alone, fitted");
+    }
+    BandStats c1, cTest;
+    std::map<std::string, BandStats> byKind;
+    corpusStats(c1, &byKind);
+    corpusStats(cTest, nullptr, 2);
+    c1.print(write ? "the corpus's tracks, fitted" : "the corpus's tracks");
+    cTest.print("the half of the corpus not fitted on");
+    std::printf("\n  by the sound's kind: the bands within 3 dB\n");
+    for (const auto& [k, st] : byKind) std::printf("  %-22s %5d %6.1f%%  (rms %.2f)\n", k.c_str(), st.n(), st.within3(), st.rms());
+    if (write) {
+        std::ofstream f("src/stellate88/SmartEqFit.h");
+        auto arr = [&](const float* a, int nn) { std::string s = "{ "; for (int i = 0; i < nn; ++i) { char b[32]; std::snprintf(b, sizeof b, "%.2ff%s", double(a[i]), i + 1 < nn ? ", " : " "); s += b; } return s + "}"; };
+        char head[256];
+        std::snprintf(head, sizeof head, "the corpus's tracks: %.1f%% of their bands within 3 dB of the renders (rms %.2f dB)", c1.within3(), c1.rms());
+        f << "// SMART MIX's spectral constants (SmartEq.h). Written by tools/smartmix_cal.cpp (build/s88smartcal DIR --write-eq): do\n"
+          << "// not edit by hand. Fitted on the factory sounds held alone; " << head << ".\n"
+          << "#pragma once\n#include \"SmartEq.h\"\n\nnamespace s88 {\nnamespace smart {\nnamespace eqfit {\ninline EqCalib make() {\n    EqCalib c;\n";
+        char b[64];
+        std::snprintf(b, sizeof b, "    c.resQ = %.2ff; c.drive = %.2ff;\n", double(cal.resQ), double(cal.drive));
+        f << b;
+        for (int k = 0; k < OP_TYPE_COUNT; ++k) { bool any = false; for (int q = 0; q < NB; ++q) any |= cal.kind[k][q] != 0; if (!any) continue;
+            f << "    { const float v[NB] = " << arr(cal.kind[k], NB) << "; for (int b = 0; b < NB; ++b) c.kind[" << k << "][b] = v[b]; } // " << OPN[k] << "\n"; }
+        for (int k = 0; k < DR_COUNT; ++k) { bool any = false; for (int q = 0; q < NB; ++q) any |= cal.drum[k][q] != 0; if (!any) continue;
+            f << "    { const float v[NB] = " << arr(cal.drum[k], NB) << "; for (int b = 0; b < NB; ++b) c.drum[" << k << "][b] = v[b]; } // " << DRN[k] << "\n"; }
+        f << "    { const float v[NB] = " << arr(cal.kit, NB) << "; for (int b = 0; b < NB; ++b) c.kit[b] = v[b]; } // a kit as songs play it\n";
+        f << "    { const float v[NB] = " << arr(cal.mixRef, NB) << "; for (int b = 0; b < NB; ++b) c.mixRef[b] = v[b]; } // the median mix\n";
+        f << "    { const float v[8] = " << arr(cal.bright, 8) << "; for (int r = 0; r < 8; ++r) c.bright[r] = v[r]; } // by role: 4-16 kHz against 1-4 kHz\n";
+        f << "    { const float v[8] = " << arr(cal.presence, 8) << "; for (int r = 0; r < 8; ++r) c.presence[r] = v[r]; } // by role: 2-4 kHz against 0.5-2 kHz\n";
+        f << "    return c;\n}\n} // namespace eqfit\n} // namespace smart\n} // namespace s88\n";
+        std::printf("wrote src/stellate88/SmartEqFit.h\n");
+    }
+    smart::useEqCalib(nullptr);
+    return 0;
 }
 } // namespace
 
@@ -118,6 +342,7 @@ int main(int argc, char** argv) {
         auto st = fresh();
         st->setSong(readFile(dir + "/songs/" + file));
         Song song = songFromJson(st->song());
+        resolveTables(song, st->bank().tables.get());
         resolveSamples(song, st->bank());
         Json o = Json::object();
         if (secs > 0) o.set("seconds", secs);
@@ -150,6 +375,7 @@ int main(int argc, char** argv) {
         auto st = fresh();
         st->setSong(one);
         Song song = songFromJson(st->song());
+        resolveTables(song, st->bank().tables.get());
         resolveSamples(song, st->bank());
         const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), WINDOW);
         Engine& e = st->engine();
@@ -172,6 +398,7 @@ int main(int argc, char** argv) {
         auto st = fresh();
         st->setSong(readFile(dir + "/songs/" + file));
         Song song = songFromJson(st->song());
+        resolveTables(song, st->bank().tables.get());
         resolveSamples(song, st->bank());
         const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), WINDOW);
         Engine& e = st->engine();
@@ -206,10 +433,11 @@ int main(int argc, char** argv) {
     auto work = [&] {
         for (size_t i; (i = next++) < corpus.size();) {
             const std::string file = corpus[i]["file"].str("");
-            { std::lock_guard<std::mutex> l(mu); if (cache.count(file + " 0") && cache.count(file + " M")) continue; }
+            { std::lock_guard<std::mutex> l(mu); if (cache.count(file + " 0") && cache.count(file + " M") && cache.count(file + " 0 r0")) continue; }
             auto st = fresh();
             st->setSong(readFile(dir + "/songs/" + file));
             Song song = songFromJson(st->song());
+            resolveTables(song, st->bank().tables.get());
             resolveSamples(song, st->bank());
             const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), WINDOW);
             Engine& e = st->engine();
@@ -230,6 +458,8 @@ int main(int argc, char** argv) {
             std::lock_guard<std::mutex> l(mu);
             cache[file + " M"] = meas::loudness(ml, mr, SR).integrated;
             for (int t = 0; t < nt; ++t) cache[file + " " + std::to_string(t)] = meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated;
+            for (int t = 0; t < nt; ++t) { double ob[smart::NB]; octaves(tl[size_t(t)], tr[size_t(t)], ob); for (int b = 0; b < smart::NB; ++b) cache[file + " " + std::to_string(t) + " r" + std::to_string(b)] = 10 * std::log10(ob[b] + 1e-20); }
+            if (nt == 0) cache[file + " 0 r0"] = -200;
             if (nt == 0) cache[file + " 0"] = -70;
             ++rendered;
             std::fprintf(stderr, "  rendered %d: %s (%.0f s of song)\n", rendered.load(), file.c_str(), est.seconds);
@@ -240,13 +470,13 @@ int main(int argc, char** argv) {
     for (auto& x : th) x.join();
     { std::ofstream f(dir + "/measured.txt"); for (const auto& [k, v] : cache) f << std::quoted(k) << ' ' << v << '\n'; }
     // the corpus in memory: its songs as parsed, what each track measured
-    struct Case { std::string file, kind, genre; Song song; std::vector<double> measured; bool train; double master = -70; };
     std::vector<Case> cases;
     auto st = fresh();
     for (const auto& c : corpus.items()) {
         const std::string file = c["file"].str("");
         st->setSong(readFile(dir + "/songs/" + file));
         Case k { file, c["kind"].str(""), c["genre"].str(""), songFromJson(st->song()), {}, false };
+        resolveTables(k.song, st->bank().tables.get());
         resolveSamples(k.song, st->bank());
         for (int t = 0; t < k.song.nTracks; ++t) { const auto it = cache.find(file + " " + std::to_string(t)); k.measured.push_back(it == cache.end() ? -70 : it->second); }
         { const auto it = cache.find(file + " M"); k.master = it == cache.end() ? -70 : it->second; }
@@ -259,21 +489,22 @@ int main(int argc, char** argv) {
     }
     const Bank& bank = st->bank();
     smart::Calib cal = smart::fitted();
-    bool fit = false, write = false, trimsOnly = false;
+    bool fit = false, write = false, trimsOnly = false, eqMode = false, writeEq = false;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--fit") == 0) fit = true;
         if (std::strcmp(argv[i], "--write") == 0) write = fit = true;
         if (std::strcmp(argv[i], "--trims") == 0) write = fit = trimsOnly = true;
+        if (std::strcmp(argv[i], "--eq") == 0) eqMode = true;
+        if (std::strcmp(argv[i], "--write-eq") == 0) writeEq = eqMode = true;
     }
     // ---------------------------------------------------------------- the factory sounds
     // every patch held at C1, C2, C3 and C4 (velocity 100, 1.2 s, the loudest 400 ms, as the leveller measures a preset);
     // every kit's pads hit at their own note. The model's constants (the operator kinds, waves, drum models) are fitted on
     // them with the trims off (so a sound of the player's own is as near as the model gets); then each sound's trim is
     // what is left (SmartMixPresets.h)
-    struct PresetCase { std::string name; Patch patch; int note; double measured; bool pad; };
     std::vector<PresetCase> pcs;
     std::vector<smart::PresetTrim> trims;
-    if (fit) {
+    if (fit || eqMode) {
         auto patchSong = [&](const Json& item, bool kit) {
             Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":76.923077}", &ok);
             song.set("mix", Json::parse("{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}", &ok));
@@ -290,18 +521,19 @@ int main(int argc, char** argv) {
                 const Json song = patchSong(item, kit);
                 st->setSong(song);
                 Song parsed = songFromJson(st->song());
+                resolveTables(parsed, bank.tables.get());
                 resolveSamples(parsed, bank);
                 const std::string nm = item["name"].str("?");
                 if (kit) for (int p = 0; p < 8 && p < int(parsed.tracks[0].kit.size()); ++p) {
                     const std::string key = "K " + nm + " " + std::to_string(p);
                     pcs.push_back({ parsed.tracks[0].kit[size_t(p)].name, parsed.tracks[0].kit[size_t(p)], parsed.tracks[0].kit[size_t(p)].note, 0, true });
-                    if (!cache.count(key)) todo.push_back({ key, song, p, 0.4, 0.6 }); // (a kit plays pad note mod 8)
+                    if (!cache.count(key) || !cache.count(key + " r0")) todo.push_back({ key, song, p, 0.4, 0.6 }); // (a kit plays pad note mod 8)
                     pcs.back().name = key;
                 }
                 else for (int n : { 36, 48, 60, 72 }) {
                     const std::string key = "P " + nm + " " + std::to_string(n);
                     pcs.push_back({ key, parsed.tracks[0].patch, n, 0, false });
-                    if (!cache.count(key)) todo.push_back({ key, song, n, 1.2, 1.6 });
+                    if (!cache.count(key) || !cache.count(key + " r0")) todo.push_back({ key, song, n, 1.2, 1.6 });
                 }
             }
         }
@@ -320,13 +552,19 @@ int main(int argc, char** argv) {
                     ml.insert(ml.end(), L.begin(), L.end()); mr.insert(mr.end(), R.begin(), R.end());
                 }
                 const double v = meas::loudness(ml, mr, SR).momentaryMax;
+                double ob[smart::NB];
+                octaves(ml, mr, ob);
                 std::lock_guard<std::mutex> l(mu);
                 cache[todo[i].key] = v;
+                for (int b = 0; b < smart::NB; ++b) cache[todo[i].key + " r" + std::to_string(b)] = 10 * std::log10(ob[b] + 1e-20);
             }
         };
         { std::vector<std::thread> ts; for (int j = 0; j < jobs; ++j) ts.emplace_back(w); for (auto& x : ts) x.join(); }
         { std::ofstream f(dir + "/measured.txt"); for (const auto& [k, v] : cache) f << std::quoted(k) << ' ' << v << '\n'; }
         for (auto& x : pcs) x.measured = cache[x.name];
+    }
+    if (eqMode) return eqFit(cases, pcs, cache, bank, writeEq, jobs);
+    if (fit) {
         smart::Calib raw = cal;
         raw.presets = false;
         auto patchErr = [&](const smart::Calib& k) {
@@ -430,7 +668,7 @@ int main(int argc, char** argv) {
         ps.push_back(&cal.track); ps.push_back(&cal.drums); ps.push_back(&cal.fx); ps.push_back(&cal.master);
         for (int k = OP_OSC; k < OP_DRUM; ++k) ps.push_back(&cal.ctx[k]);
         ps.push_back(&cal.sung);
-        ps.push_back(&cal.crestK); ps.push_back(&cal.crestP); ps.push_back(&cal.knee); ps.push_back(&cal.trA); ps.push_back(&cal.trS);
+        ps.push_back(&cal.crestK); ps.push_back(&cal.crestP); ps.push_back(&cal.knee); ps.push_back(&cal.trA); ps.push_back(&cal.trS); ps.push_back(&cal.compDet); ps.push_back(&cal.compDetK);
         double best = errors(cal, 1);
         std::fprintf(stderr, "  fit: %.3f\n", best);
         for (float step : { 2.f, 1.f, 0.5f, 0.25f, 0.1f })
@@ -537,7 +775,7 @@ int main(int argc, char** argv) {
           << "    c.track = " << num(cal.track) << "; c.drums = " << num(cal.drums) << "; c.fx = " << num(cal.fx) << "; c.master = " << num(cal.master) << ";\n"
           << "    const float ctx[OP_TYPE_COUNT] = " << arr(cal.ctx, OP_TYPE_COUNT) << ";\n    for (int i = 0; i < OP_TYPE_COUNT; ++i) c.ctx[i] = ctx[i];\n"
           << "    c.sung = " << num(cal.sung) << ";\n"
-          << "    c.crestK = " << num(cal.crestK) << "; c.crestP = " << num(cal.crestP) << "; c.knee = " << num(cal.knee) << "; c.trA = " << num(cal.trA) << "; c.trS = " << num(cal.trS) << ";\n"
+          << "    c.crestK = " << num(cal.crestK) << "; c.crestP = " << num(cal.crestP) << "; c.knee = " << num(cal.knee) << "; c.trA = " << num(cal.trA) << "; c.trS = " << num(cal.trS) << "; c.compDet = " << num(cal.compDet) << "; c.compDetK = " << num(cal.compDetK) << ";\n"
           << "    const float crest[ROLE_COUNT] = " << arr(cal.crest, ROLE_COUNT) << ";\n    for (int i = 0; i < ROLE_COUNT; ++i) c.crest[i] = crest[i];\n"
           << "    return c;\n}\n} // namespace fit\n} // namespace smart\n} // namespace s88\n";
         std::printf("wrote src/stellate88/SmartMixFit.h\n");

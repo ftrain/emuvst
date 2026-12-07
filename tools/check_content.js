@@ -39,7 +39,9 @@ function checkPatch(w, p) {
     ['a', 'd', 's', 'r'].forEach(k => rng(ow, 'env.' + k, o.env && o.env[k], 0, k === 's' ? 100 : 20000));
     if (o.type === 'SAMPLE') { if (!SAMPLES.has(o.sample)) err(ow, 'no sample ' + o.sample); used.samples.add(o.sample); }
     if (o.type === 'TABLE') { if (!TABLES.has(o.table)) err(ow, 'no table ' + o.table); used.tables.add(o.table); if (o.morph && o.morph.on) o.morph.stages.forEach(s => { if (s.to != null) rng(ow, 'morph.to', s.to, 0, 63); else ['x', 'y', 'z'].forEach(k => rng(ow, 'morph.' + k, s[k] || 0, 0, 127)); }); /* (a frame, or a point in a cube) */ }
-    if (o.type === 'OSC') rng(ow, 'wave', o.wave, 0, 7);
+    if (o.type === 'OSC' && !(o.wave === 11 || o.wave === 12)) rng(ow, 'wave', o.wave, 0, 7); // (11, 12: PULSE&TRI, PULSE&TRI&SAW)
+    if (o.sync != null) rng(ow, 'sync', o.sync, 0, 4);
+    if (o.ring != null) rng(ow, 'ring', o.ring, 0, 4);
     if (o.type === 'PD') rng(ow, 'wave', o.wave, 0, 7);
     if (o.type === 'PLUCK') rng(ow, 'wave', o.wave, 0, 3);
     if (o.type === 'DRUM') rng(ow, 'wave', o.wave, 0, 11);
@@ -47,6 +49,23 @@ function checkPatch(w, p) {
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
   (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
+  // the music driver (section 24): its tables' rows in range, a LOOP to a row that is there
+  if (p.drv) {
+    const d = p.drv, dw = w + ' drv';
+    rng(dw, 'rate', d.rate, 0, 4); rng(dw, 'hr', d.hr || 0, 0, 8); rng(dw, 'chord', d.chord || 0, 0, 16);
+    ['arp', 'wave', 'pulse', 'filter'].forEach((k, ti) => {
+      const rows = (d[k] && d[k].rows) || [];
+      if (rows.length > 32) err(dw + ' ' + k, rows.length + ' rows (32 at most)');
+      rows.forEach((r, i) => {
+        const rw = dw + ' ' + k + ' row ' + i;
+        rng(rw, 't', r.t, 1, 255); rng(rw, 'c', r.c, 0, 2);
+        if (r.c === 1) { if (!(r.v >= 0 && r.v < rows.length)) err(rw, 'LOOP to row ' + r.v + ' of ' + rows.length); return; }
+        if (r.c === 2) return;
+        const [a, b] = ti === 0 ? (r.m ? [0, 127] : [-48, 48]) : ti === 1 ? [-1, 12] : ti === 2 ? (r.m ? [-512, 512] : [0, 4095]) : (r.m ? [-32, 32] : [0, 127]);
+        rng(rw, 'v', r.v, a, b);
+      });
+    });
+  }
 }
 function checkInsert(w, ins) { if (!INSERTS.includes(ins.type)) err(w, 'insert ' + ins.type); (ins.p || []).forEach(v => rng(w, 'insert p', v, 0, 100)); rng(w, 'insert mix', ins.mix, 0, 100); }
 function checkMangle(w, m) { if (!MANGLES.includes(m.type)) err(w, 'mangle ' + m.type); }
@@ -56,7 +75,7 @@ function checkFx(w, f) { if (!FX.includes(f.type)) err(w, 'fx ' + f.type); (f.p 
 const patches = J('presets/patches.json');
 if (patches[0].name !== 'INIT') err('patches', 'INIT is not first');
 const names = new Set(); patches.forEach(p => { if (names.has(p.name)) err('patches', 'two called ' + p.name); names.add(p.name); checkPatch('patch ' + p.name, p.patch); });
-// the factory programming (tools/patch_depth.js, docs/STELLATE88.md section 24): a pitched patch answers velocity in its
+// the factory programming (tools/patch_depth.js, docs/STELLATE88.md section 36): a pitched patch answers velocity in its
 // timbre, not only its level (a VELOCITY route, or a modulator that follows velocity); a lead, pad, strings, brass or
 // voice has the mod wheel; a brass, lead or pluck has a filter or brightness envelope. A patch flat on purpose says so:
 // { name, cat, patch, flat: { vel | wheel | env: 'why' } }
@@ -91,6 +110,15 @@ try {
   const kn = new Set(kits.map(k => k.name)), miss = new Set();
   band.genres().forEach(({ name }) => { const g = band.genre(name); for (let m = 0; m < 4; ++m) { const s = band.soundFor(g, m); if (!(m ? names : kn).has(s)) miss.add(s); } });
   if (miss.size) err('band sounds', 'no preset for ' + [...miss].join(', '));
+  // the casting overlay (docs/STELLATE88.md 27): every genre a style tag, every style a vocal style, the crash samples
+  const cast = band.cast && band.cast();
+  if (!cast) err('cast.json', 'not loaded');
+  else {
+    band.genres().forEach(({ name }) => { if (!cast.styles[name]) err('cast.json', 'no style tag for ' + name); });
+    new Set(Object.values(cast.styles)).forEach(t => { if (!cast.singerStyles[t]) err('cast.json', 'no vocal style for the tag ' + t); });
+    Object.values(cast.singerStyles).concat(cast.singers.map(x => x[1])).forEach(v => { if (!cast.voices[v]) err('cast.json', 'no voice ' + v); });
+    Object.values(cast.crash.kits).forEach(s => { if (!SAMPLES.has(s)) err('cast.json', 'no crash sample ' + s); });
+  }
 } catch (e) { err('band', e.message); }
 
 // songs

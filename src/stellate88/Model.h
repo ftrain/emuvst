@@ -3,8 +3,11 @@
 #pragma once
 #include "Eq.h"
 #include "Json.h"
+#include "Words.h" // (the words side: PhonemeStream.h, the stream to VOICE)
 #include "Tables.h"
+#include <algorithm>
 #include <array>
+#include <map>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -18,7 +21,10 @@ constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_TYPE_COUNT };
-enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_COUNT };
+// PULSE&TRI and PULSE&TRI&SAW (section 24): the SID's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
+// an OSC with one of those loads as a TABLE)
+enum Wave { W_SINE, W_TRIANGLE, W_SAW, W_PULSE, W_TRISAW, W_PULSESAW, W_NOISE, W_METAL, W_PULSETRI = 11, W_PTS = 12, W_COUNT };
+inline int oscWave(int w) { return w < 0 ? 0 : w > W_METAL && w < W_PULSETRI ? W_METAL : w >= W_COUNT ? W_COUNT - 1 : w; }
 enum PdShape { PD_SAW, PD_SQUARE, PD_PULSE, PD_DOUBLESINE, PD_SAWPULSE, PD_RESO1, PD_RESO2, PD_RESO3, PD_COUNT };
 enum PluckExcite { PL_NOISE, PL_SOFT, PL_PICK, PL_BOWED, PL_COUNT };
 enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CONGA, DR_RIM, DR_CLAP, DR_CLOSEDHAT, DR_OPENHAT, DR_CYMBAL, DR_COWBELL, DR_COUNT };
@@ -108,6 +114,9 @@ struct Op {
     float damp = 40, snap = 50;
     // VOICE
     int choir = 1, harmony = 0, voiceType = VT_TENOR;
+    // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and SID ring modulation (its
+    // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
+    int sync = 0, ring = 0;
 };
 // what a new operator of a type starts with, over Op's defaults (pos, wave and so on)
 void applyTypeDefaults(Op& o, int type);
@@ -121,6 +130,36 @@ struct Route { int src = 0, dst = 0; float amt = 0; int legacy = 0, slot = -1; }
 enum { MS_LFO3 = 12, MS_LFO4 = 13, numModSrcs = 14 };
 enum { MD_LFO3RATE = 23, MD_LFO4RATE = 24, numModDsts = 25 };
 struct Speech { float rate = 100, size = 100, vib = 30, glide = 35; };
+
+// ---- the music driver (section 24): a patch's tick tables, the way a C64 player ran its instruments. Four tables (ARP,
+// WAVE, PULSE, FILTER), each up to 32 rows; a row lasts t ticks. c: 0 a value row, 1 LOOP (go to row v), 2 END (hold).
+// ARP: m 0 v semitones over the note, m 1 v an absolute note. WAVE: v the wave (OSC) or shape (PD) of the operators in
+// the table's mask, -1 keeps it; f: DRV_SYNC, DRV_RING, DRV_TEST, DRV_MUTE. PULSE: m 0 sets the width to v (0..4095, the
+// SID's 12 bits), m 1 adds v every tick. FILTER: m 0 sets the cutoff to v (0..127), m 1 adds v every tick; r the
+// resonance (-1 keeps it).
+enum DrvTableKind { DT_ARP, DT_WAVE, DT_PULSE, DT_FILTER, numDrvTables };
+enum DrvCmd { DC_ROW, DC_LOOP, DC_END };
+enum DrvFlag { DRV_SYNC = 1, DRV_RING = 2, DRV_TEST = 4, DRV_MUTE = 8 };
+enum DrvRate { DR_50, DR_60, DR_2X, DR_4X, DR_SYNC, numDrvRates }; // 50 Hz, 60 Hz, 100 Hz, 200 Hz, ticks a sixteenth
+constexpr int drvRows = 32;
+struct DrvRow { int16_t v = 0; uint8_t t = 1, c = DC_ROW, m = 0, f = 0; int8_t r = -1; };
+struct DrvTable { int n = 0, ops = 1; std::array<DrvRow, drvRows> rows {}; }; // ops: the operators WAVE and PULSE drive (bits A..D)
+struct Driver {
+    bool on = false;   // a driver at all (a patch without one plays exactly as before)
+    int rate = DR_50, sync = 6; // sync: ticks a sixteenth (DR_SYNC); 6 at 125 BPM is 50 Hz
+    float speed = 100; // %: the tick rate scaled (DRIVER SPEED)
+    float vibDepth = 0, vibSpeed = 8, vibDelay = 0; // cents each way; ticks a cycle; ticks before it starts
+    float porta = 0;   // cents a tick: glides move in straight lines, a tick at a time (0: the patch's own glide)
+    int hr = 0;        // hard restart: the note before is let go this many ticks early (sequenced notes)
+    int chord = 0;     // notes struck together fold into one voice, cycling a tone every `chord` ticks (0 off)
+    int digi = 0;      // the 4-bit volume register: the voice through 16 levels at 7.8 kHz
+    std::array<DrvTable, numDrvTables> tab;
+    double tickHz(double bpm) const { // ticks a second
+        static const double HZ[4] = { 50, 60, 100, 200 };
+        const double base = rate == DR_SYNC ? bpm / 15 * std::clamp(sync, 1, 48) : HZ[std::clamp(rate, 0, 3)];
+        return base * std::clamp(double(speed), 10.0, 1000.0) / 100;
+    }
+};
 
 struct Patch {
     std::string name = "INIT";
@@ -147,9 +186,12 @@ struct Patch {
     std::array<Route, 16> mod;
     bool lfoUsed[4] = { true, true, false, false }; // LFO 3 and 4 run only when a route reads them (the dice as before)
     int cost = 0; // the slots a note of this patch takes from the ISD-88's pool (OP_COST, section 22)
+    Driver drv;   // ---- the music driver (section 24)
 };
 
-struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; }; // g slide, a accent
+// g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
+// before the beat its consonants start (-1: as long as they are)
+struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; };
 
 // speech (Phonemes.cpp): a segment is one Klatt target. kind: V vowel, G the glide of a diphthong, S semivowel,
 // N nasal, F fricative, C stop closure, B burst, A aspiration, P pause
@@ -166,11 +208,18 @@ struct Seg {
 };
 std::vector<std::string> wordPhonemes(const std::string& word);
 std::vector<Seg> wordSegments(const std::string& word);
+std::vector<Seg> eventSegs(const std::vector<SungEvent>& ev); // a note's phoneme events as Klatt targets (today's synthesis)
 std::vector<std::string> lyricWords(const std::string& s);
 bool phoneme(const std::string& k, Seg& out);
 extern const char* const VOWEL_ARC[5];
 
-struct Word { std::string word; std::vector<Seg> segs; };
+// what a note sings (Words.h): its syllable's events, and the targets today's synthesis sings them with; kind 0 sings,
+// 1 a melisma (the vowel before carried on), 2 a breath (the singer rests)
+struct Word {
+    std::string word; std::vector<Seg> segs; int kind = 0; float onsetMs = 0; int stress = 0; std::vector<SungEvent> ev;
+    std::string whole, wholePh; char src = 'R'; bool unknown = false; // (for the screen: the word it is part of, where its sound came from)
+    NotePhonemes stream; // what VOICE reads (PhonemeStream.h)
+};
 
 // A chord: its root and tones as pitch classes (0..11, C = 0), the bass (the root unless a slash chord), and the key
 // it is in, as semitones over the song's (a lifted sequence, or a chord's own transpose `tr`)
@@ -215,14 +264,19 @@ int laneValue(const LaneDef& l, int local, int pass, int len);
 // notes change as the pattern loops. Its variants play in order, each for rep loops, then round again (counted from the
 // pattern's launch). The shown variant (sel) is the pattern's own notes inside the rectangle; the others keep theirs
 // (read here into the pattern's steps and rows; stored from the rectangle's corner).
-struct SubVar { int rep = 1; std::vector<NoteEv> notes; };
+struct SubVar { int rep = 1; std::vector<NoteEv> notes; std::vector<std::string> w, ph; }; // w, ph: each note's syllable, phonemes
 struct Sub {
     int s = 0, len = 1, lo = 0, hi = 127, sel = 0, total = 1; // total: the chain's loops (the reps added up)
     std::vector<SubVar> vars;
     bool inside(const NoteEv& e) const { return e.s >= s && e.s < s + len && e.n >= lo && e.n <= hi; }
     int variantAt(int pass) const; // the variant playing on a pass of the pattern
 };
-struct Pattern { std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; std::vector<Sub> subs; };
+struct Pattern {
+    std::string name; int len = 16; std::vector<NoteEv> notes; std::vector<MangleDef> mangles; std::vector<LaneDef> lanes; std::vector<Sub> subs;
+    std::vector<std::string> w, ph; // each note's syllable and its own phonemes (note.w, note.ph: Words.h)
+    std::vector<int16_t> sung;      // its syllables (Track::words) in the order they are sung: live notes sing them in turn
+    bool sings = false;             // one of them is a word (not all melismas)
+};
 
 // Song version 3: scenes (which pattern each track plays, -1 silent, and the chord sequence under them) placed in order
 // by sections; chord sequences
@@ -238,7 +292,10 @@ struct Track {
     Patch patch;
     std::vector<Patch> kit; // 8 pads in DRUMS mode
     std::string lyric;
-    std::vector<Word> words;  // the lyric, prepared for the audio thread
+    std::vector<Word> words;  // what its notes sing (NoteEv::u), prepared for the audio thread
+    int lang = 0;             // the words' language (Words.h: LANG_EN, LANG_LA, LANG_JA)
+    int wordsFrom = -1;       // sings another track's words, by time (a choir's other parts); -1: its own
+    std::vector<int16_t> lyricSung; // the lyric's words (or ah), a word a note: what live notes sing when the pattern has no words
     std::vector<Seg> allSegs; // the whole lyric, for SAY
     int word = 0;
     float level = 80, pan = 0;
@@ -342,6 +399,7 @@ struct Song {
     int expanded = 0;            // song.machine.expanded: the EXPANDED card (section 22): the larger pool, RAM and a disk
     MachineSettings machine;     // the converter (section 20)
     RemixSettings remix;         // ---- DSP-88 REMIX
+    std::map<std::string, std::string> pron; // the song's own pronunciations: a word to ARPAbet (song.pron)
 };
 
 // Reads a song (any version; versions 1 and 2 migrated to 3 first), filling in the defaults.
@@ -369,7 +427,7 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
 Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
-int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST)
+int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
 // What happened is in song.fold. A song of 8 or fewer comes back as it is. (ui/os/doc/schema.js S.fold does the same.)

@@ -2,6 +2,7 @@
 // and phonemes to Klatt targets (Seg) with the stops split into closure, burst and aspiration.
 // The targets follow Klatt (1980) and Peterson & Barney's male averages; the choir scales the tract.
 #include "Model.h"
+#include "Words.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -11,13 +12,13 @@
 namespace s88 {
 
 namespace {
-struct Ph {
+struct PhRow {
     const char* k;
     char kind;
     float dur, f1, f2, f3, b1, b2, b3, av, ah, af, ab, fp1, bp1, ap1, fp2, bp2, ap2, nasal;
 };
 // name kind dur | F1 F2 F3 | B1 B2 B3 | AV AH AF AB | FP1 BP1 AP1 | FP2 BP2 AP2 | nasal
-const Ph TABLE[] = {
+const PhRow TABLE[] = {
     { "IY", 'V', 140, 280, 2250, 2890, 50, 100, 170, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { "IH", 'V', 100, 400, 1920, 2560, 60, 100, 150, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { "EH", 'V', 110, 550, 1770, 2490, 60, 100, 150, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -53,7 +54,7 @@ const Ph TABLE[] = {
     { "_", 'P', 90, 500, 1500, 2500, 70, 100, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 
-Seg fromPh(const Ph& p) {
+Seg fromPh(const PhRow& p) {
     Seg s;
     std::snprintf(s.k, sizeof s.k, "%s", p.k);
     s.kind = p.kind; s.dur = p.dur;
@@ -72,124 +73,6 @@ const std::map<std::string, Seg>& PH() {
     }();
     return m;
 }
-
-const std::map<std::string, std::string>& DICT() {
-    static const std::map<std::string, std::string> d = {
-        { "the", "DH AX" }, { "a", "AX" }, { "i", "AY" }, { "you", "Y UW" }, { "to", "T UW" }, { "do", "D UW" }, { "of", "AX V" }, { "is", "IH Z" }, { "was", "W AA Z" },
-        { "one", "W AH N" }, { "two", "T UW" }, { "hello", "H EH L OH" }, { "world", "W ER L D" }, { "love", "L AH V" }, { "my", "M AY" },
-        { "computer", "K AX M P Y UW T ER" }, { "sound", "S AW N D" }, { "music", "M Y UW Z IH K" }, { "multi", "M AH L T IY" }, { "eighty", "EY T IY" },
-        { "six", "S IH K S" }, { "we", "W IY" }, { "are", "AA R" }, { "what", "W AH T" }, { "your", "Y AO R" }, { "heart", "H AA R T" }, { "machine", "M AX SH IY N" },
-        { "says", "S EH Z" }, { "said", "S EH D" }, { "nineteen", "N AY N T IY N" }, { "water", "W AO T ER" }, { "there", "DH EH R" }, { "their", "DH EH R" },
-        { "here", "H IY R" }, { "come", "K AH M" }, { "some", "S AH M" }, { "voice", "V OY S" }, { "night", "N AY T" }, { "light", "L AY T" }, { "eye", "AY" },
-        { "eyes", "AY Z" }, { "fire", "F AY ER" }, { "rain", "R EY N" }, { "and", "AE N D" }, { "be", "B IY" }, { "me", "M IY" }, { "he", "H IY" }, { "she", "SH IY" },
-        { "no", "N OH" }, { "go", "G OH" }, { "so", "S OH" }, { "oh", "OH" }, { "ah", "AA" }, { "ooh", "UW" }, { "la", "L AA" }, { "dream", "D R IY M" },
-        { "home", "H OH M" }, { "shadow", "SH AE D OH" }, { "drum", "D R AH M" }, { "drums", "D R AH M Z" }, { "rhythm", "R IH DH AX M" }, { "from", "F R AH M" },
-        { "river", "R IH V ER" }, { "listen", "L IH S AX N" },
-        // more of the words songs use
-        { "in", "IH N" }, { "on", "AA N" }, { "it", "IH T" }, { "all", "AO L" }, { "for", "F AO R" }, { "with", "W IH TH" }, { "this", "DH IH S" },
-        { "that", "DH AE T" }, { "have", "H AE V" }, { "give", "G IH V" }, { "live", "L IH V" }, { "know", "N OH" }, { "now", "N AW" }, { "how", "H AW" },
-        { "out", "AW T" }, { "down", "D AW N" }, { "again", "AX G EH N" }, { "away", "AX W EY" }, { "baby", "B EY B IY" }, { "body", "B AA D IY" },
-        { "only", "OH N L IY" }, { "every", "EH V R IY" }, { "time", "T AY M" }, { "life", "L AY F" }, { "sky", "S K AY" }, { "blue", "B L UW" },
-        { "true", "T R UW" }, { "through", "TH R UW" }, { "though", "DH OH" }, { "thought", "TH AO T" }, { "should", "SH UH D" }, { "would", "W UH D" },
-        { "could", "K UH D" }, { "were", "W ER" }, { "where", "W EH R" }, { "who", "H UW" }, { "why", "W AY" }, { "when", "W EH N" }, { "they", "DH EY" },
-        { "them", "DH EH M" }, { "then", "DH EH N" }, { "than", "DH AE N" }, { "our", "AW ER" }, { "hour", "AW ER" }, { "feel", "F IY L" },
-        { "heaven", "H EH V AX N" }, { "never", "N EH V ER" }, { "ever", "EH V ER" }, { "forever", "F AO R EH V ER" }, { "dance", "D AE N S" },
-        { "move", "M UW V" }, { "space", "S P EY S" }, { "star", "S T AA R" }, { "stars", "S T AA R Z" }, { "electric", "IH L EH K T R IH K" },
-        { "robot", "R OH B AA T" }, { "future", "F Y UW CH ER" }, { "radio", "R EY D IY OH" }, { "video", "V IH D IY OH" }, { "synthesizer", "S IH N TH AX S AY Z ER" },
-        { "stellate", "S T EH L EY T" }, { "eight", "EY T" }, { "people", "P IY P AX L" }, { "little", "L IH T AX L" },
-        { "world's", "W ER L D Z" }, { "don't", "D OH N T" }, { "can't", "K AE N T" }, { "i'm", "AY M" }, { "you're", "Y AO R" }, { "it's", "IH T S" },
-        { "over", "OH V ER" }, { "under", "AH N D ER" }, { "into", "IH N T UW" }, { "want", "W AA N T" }, { "said", "S EH D" }, { "head", "H EH D" },
-        { "goodbye", "G UH D B AY" }, { "good", "G UH D" }, { "sun", "S AH N" }, { "moon", "M UW N" }, { "sea", "S IY" }, { "see", "S IY" },
-        { "free", "F R IY" }, { "tonight", "T AX N AY T" }, { "today", "T AX D EY" }, { "tomorrow", "T AX M AA R OH" }, { "words", "W ER D Z" },
-        { "word", "W ER D" }, { "sing", "S IH NG" }, { "song", "S AO NG" }, { "long", "L AO NG" }, { "young", "Y AH NG" },
-        // church Latin, for chant (DX is a tapped R)
-        { "kyrie", "K IY DX IY EH" }, { "eleison", "EH L EY IY S AO N" }, { "christe", "K R IY S T EH" }, { "gloria", "G L AO DX IY AA" },
-        { "excelsis", "EH K S CH EH L S IY S" }, { "deo", "D EH OH" }, { "agnus", "AA N Y UW S" }, { "dei", "D EH IY" }, { "qui", "K W IY" },
-        { "tollis", "T OW L IY S" }, { "peccata", "P EH K AA T AA" }, { "mundi", "M UW N D IY" }, { "miserere", "M IY Z EH DX EH DX EH" },
-        { "nobis", "N OW B IY S" }, { "dona", "D OW N AA" }, { "pacem", "P AA CH EH M" }, { "sanctus", "S AA NG K T UW S" },
-        { "dominus", "D AO M IY N UW S" }, { "domine", "D AO M IY N EH" }, { "dominum", "D AO M IY N UW M" }, { "alleluia", "AA L EH L UW Y AA" },
-        { "ave", "AA V EH" }, { "maria", "M AA DX IY AA" }, { "gratia", "G R AA T S IY AA" }, { "plena", "P L EH N AA" },
-        { "benedictus", "B EH N EH D IY K T UW S" }, { "pater", "P AA T EH R" }, { "noster", "N AO S T EH R" }, { "requiem", "R EH K W IY EH M" },
-        { "aeternam", "EH T EH R N AA M" }, { "amen", "AA M EH N" }, { "et", "EH T" }, { "spiritu", "S P IY DX IY T UW" }, { "sancto", "S AA NG K T OW" },
-        { "patri", "P AA T R IY" }, { "filio", "F IY L IY OW" }, { "deus", "D EH UW S" }, { "lux", "L UW K S" }, { "te", "T EH" },
-        { "pax", "P AA K S" }, { "vobis", "V OW B IY S" }, { "cum", "K UW M" }, { "laudamus", "L AW D AA M UW S" }, { "credo", "K R EH D OW" },
-        { "unum", "UW N UW M" }, { "terra", "T EH DX AA" }, { "caeli", "CH EH L IY" }, { "hosanna", "OW S AA N AA" }, { "salve", "S AA L V EH" },
-        { "regina", "R EH J IY N AA" }, { "sanctum", "S AA NG K T UW M" }, { "ora", "OW DX AA" }, { "pro", "P R OW" }, { "veni", "V EH N IY" },
-    };
-    return d;
-}
-
-void splitInto(std::vector<std::string>& out, const std::string& s) {
-    size_t i = 0;
-    while (i < s.size()) {
-        while (i < s.size() && std::isspace((unsigned char)s[i])) ++i;
-        size_t j = i;
-        while (j < s.size() && !std::isspace((unsigned char)s[j])) ++j;
-        if (j > i) out.push_back(s.substr(i, j - i));
-        i = j;
-    }
-}
-
-bool isVowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; }
-
-const char* consonant(char c) {
-    switch (c) {
-    case 'a': return "AE"; case 'e': return "EH"; case 'i': return "IH"; case 'o': return "AA"; case 'u': return "AH";
-    case 'b': return "B"; case 'd': return "D"; case 'f': return "F"; case 'g': return "G"; case 'h': return "H"; case 'j': return "J";
-    case 'k': return "K"; case 'l': return "L"; case 'm': return "M"; case 'n': return "N"; case 'p': return "P"; case 'q': return "K";
-    case 'r': return "R"; case 's': return "S"; case 't': return "T"; case 'v': return "V"; case 'w': return "W"; case 'z': return "Z";
-    default: return nullptr;
-    }
-}
-
-// letter-to-sound rules, as engine.js's letters()
-std::vector<std::string> letters(const std::string& w, bool beforeE = false) {
-    static const std::pair<const char*, const char*> rules[] = {
-        { "tion", "SH AX N" }, { "igh", "AY" }, { "ch", "CH" }, { "sh", "SH" }, { "th", "TH" }, { "ph", "F" }, { "ng", "NG" }, { "ck", "K" }, { "qu", "K W" },
-        { "wh", "W" }, { "ee", "IY" }, { "ea", "IY" }, { "oo", "UW" }, { "ou", "AW" }, { "ow", "OH" }, { "oi", "OY" }, { "oy", "OY" }, { "ai", "EY" }, { "ay", "EY" },
-        { "er", "ER" }, { "ir", "ER" }, { "ur", "ER" }, { "ar", "AA R" }, { "or", "AO R" },
-    };
-    std::vector<std::string> out;
-    size_t i = 0;
-    const size_t L = w.size();
-    while (i < L) {
-        const char c = w[i], n = i + 1 < L ? w[i + 1] : 0;
-        const bool magic = isVowel(c) && n != 0 && !isVowel(n) && i + 2 < L && w[i + 2] == 'e' && i + 3 == L;
-        bool matched = false;
-        for (const auto& r : rules) {
-            const size_t rl = std::strlen(r.first);
-            if (w.compare(i, rl, r.first) == 0) {
-                splitInto(out, r.second);
-                i += rl;
-                matched = true;
-                break;
-            }
-        }
-        if (matched) continue;
-        if (magic) {
-            static const std::map<char, const char*> longV = { { 'a', "EY" }, { 'e', "IY" }, { 'i', "AY" }, { 'o', "OH" }, { 'u', "UW" } };
-            out.push_back(longV.at(c));
-            for (auto& p : letters(std::string(1, n), true)) out.push_back(p);
-            i += 3;
-            continue;
-        }
-        if (c == 'e' && i == L - 1 && i > 1) { ++i; continue; }
-        if (c == 'y') { out.push_back(i == 0 ? "Y" : (L <= 3 ? "AY" : "IY")); ++i; continue; }
-        if (c == 'c') {
-            // engine.js reads a final c as S (''.includes quirk); a c before a magic e is soft, otherwise hard
-            const bool soft = n == 'e' || n == 'i' || n == 'y' || (n == 0 && beforeE);
-            out.push_back(soft ? "S" : "K");
-            ++i;
-            continue;
-        }
-        if (c == 'x') { out.push_back("K"); out.push_back("S"); ++i; continue; }
-        const char* m = consonant(c);
-        if (m != nullptr && !(!out.empty() && out.back() == m && !isVowel(c))) out.push_back(m);
-        ++i;
-    }
-    return out;
-}
-
 
 // a stop: closure (silent, or a voice bar if voiced) at the place's locus, the burst, and for the
 // unvoiced ones the aspiration (the following vowel's formants, filled in by finish())
@@ -308,30 +191,63 @@ bool phoneme(const std::string& k, Seg& out) {
 }
 
 std::vector<std::string> wordPhonemes(const std::string& word) {
-    std::string w;
-    for (char c : word) {
-        const char l = char(std::tolower((unsigned char)c));
-        if ((l >= 'a' && l <= 'z') || l == '\'') w += l;
-    }
-    if (w.empty()) return {};
-    auto d = DICT().find(w);
-    if (d != DICT().end()) { std::vector<std::string> out; splitInto(out, d->second); return out; }
-    std::string bare;
-    for (char c : w) if (c != '\'') bare += c;
-    return letters(bare);
+    std::vector<std::string> out;
+    for (const Ph& p : pronounce(word, LANG_EN).ph) out.push_back(phoneName(p.ph));
+    return out;
 }
 
 std::vector<Seg> wordSegments(const std::string& word) {
+    const auto line = singLine({ SungIn { word, "" } }, LANG_EN);
+    return line.empty() ? std::vector<Seg> {} : eventSegs(line[0].ev);
+}
+
+std::vector<std::string> lyricWords(const std::string& s) { return lyricTokens(s); }
+
+// the Klatt targets an event is sung with (today's synthesis): its code in the table above
+static std::string segCode(const SungEvent& e) {
+    switch (e.ph) {
+    case PH_AH: return e.stress == 0 ? "AX" : "AH";
+    case PH_OW: return "OH"; // (a diphthong, to UW)
+    case PH_O: return "OW";  // (the pure O: the table's OW holds)
+    case PH_E: return "EH";
+    case PH_RR: return "DX";
+    case PH_Q: return "_";
+    case PH_HH: return "H";
+    case PH_JH: return "J";
+    case PH_NONE: return "_";
+    default: return phoneName(e.ph);
+    }
+}
+
+std::vector<Seg> eventSegs(const std::vector<SungEvent>& ev) {
     std::vector<Seg> out;
-    for (const auto& p : wordPhonemes(word)) expand(p, out);
+    for (const SungEvent& e : ev) {
+        const size_t a = out.size();
+        expand(segCode(e), out);
+        const bool cons = !phoneVowel(e.ph) && e.ph != PH_NONE;
+        // a stressed syllable's consonants come stronger and a little longer; an unstressed one's softer and shorter
+        float kd = 1, ka = 1;
+        if (cons && (e.flags & PF_ONSET)) { if (e.stress == 1) { kd = 1.15f; ka = 1.25f; } else if (e.stress == 0) { kd = 0.85f; ka = 0.8f; } }
+        if (e.flags & PF_LONG) kd *= 1.6f;
+        for (size_t k = a; k < out.size(); ++k) {
+            Seg& g = out[k];
+            g.dur *= kd;
+            if (ka != 1) { g.af = std::min(1.f, g.af * ka); g.ab = std::min(1.f, g.ab * ka); g.ah = std::min(1.f, g.ah * ka); g.ap1 = std::min(1.f, g.ap1 * ka); g.ap2 = std::min(1.f, g.ap2 * ka); }
+        }
+    }
     finish(out);
     return out;
 }
 
-std::vector<std::string> lyricWords(const std::string& s) {
-    std::vector<std::string> out;
-    splitInto(out, s);
-    return out;
+float phoneMs(int ph, int stress) {
+    SungEvent e;
+    e.ph = uint8_t(ph); e.stress = uint8_t(stress); e.flags = phoneVowel(ph) ? PF_NUCLEUS : PF_ONSET;
+    std::vector<Seg> s;
+    expand(segCode(e), s);
+    float ms = 0;
+    for (const Seg& g : s) ms += g.dur;
+    if (!phoneVowel(ph) && ph != PH_NONE) ms *= stress == 1 ? 1.15f : stress == 0 ? 0.85f : 1.f;
+    return ms;
 }
 
 } // namespace s88

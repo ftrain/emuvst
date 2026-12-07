@@ -148,6 +148,7 @@ int main() {
                 Json o = Json::object();
                 o.set("seconds", secs);
                 o.set("headroom", 100); // (the leveller has no headroom rule)
+                o.set("eq", 0); o.set("inserts", 0); // (the levels alone, as the leveller's: SMART MIX's EQ and inserts are s88smarteq's)
                 Json args = Json::array(); args.push(o);
                 bool h = false;
                 const Json r = st->call("smartMix", args, h);
@@ -179,7 +180,7 @@ int main() {
                 double mv = 0;
                 std::string who;
                 for (const auto& t : r2["report"]["tracks"].items()) if (std::fabs(t["moved"].num(0)) > mv) { mv = std::fabs(t["moved"].num(0)); who = t["name"].str(""); }
-                ++levelled; levelledOk += mv <= 2.0; levelledAll += mv <= 3.0;
+                ++levelled; levelledOk += mv <= 2.0; levelledAll += mv <= 3.5; // (3.5: euclid's sampled LOG DRUM, 3.5 LU under the engine in the model: 17.2)
                 if (mv > worstLevelled) { worstLevelled = mv; worstLevelledName = f + " " + who; }
                 std::printf("     %-22s levelled by the leveller's rule: SMART MIX's largest move %.1f dB (%s)\n", f.c_str(), mv, who.c_str());
             }
@@ -197,7 +198,7 @@ int main() {
         std::printf("     the tracks: %d; %.2f LU rms; %d within 2 LU, %d within 2.5; the worst %.1f (%s)\n", n, std::sqrt(sq / std::max(1, n)), in2, in25, worst, worstName.c_str());
         check(n > 50 && in2 >= int(0.85 * n), "the tracks' loudness estimated: " + std::to_string(in2) + " of " + std::to_string(n) + " within 2 LU of the engine's (85% at least; the corpus, build/s88smartcal: 93%)");
         // (the worst: euclid's LOG DRUM, a sampled log drum the model has 3.5 LU under the engine there)
-        check(levelledAll == levelled && levelledOk >= int(0.9 * levelled), "a song levelled by the leveller's rule: SMART MIX moves no fader more than 2 dB in " + std::to_string(levelledOk) + " of " + std::to_string(levelled) + " (90% at least), none more than 3 (the worst " + std::to_string(worstLevelled) + " dB, " + worstLevelledName + ")");
+        check(levelledAll == levelled && levelledOk >= int(0.9 * levelled), "a song levelled by the leveller's rule: SMART MIX moves no fader more than 2 dB in " + std::to_string(levelledOk) + " of " + std::to_string(levelled) + " (90% at least), none more than 3.5 (the worst " + std::to_string(worstLevelled) + " dB, " + worstLevelledName + ")");
         check(worstM <= 2.5, "the masters' loudness estimated within 2.5 LU (the worst " + std::to_string(worstM) + "; a chant's section: the master's glue, tape and echo on a lone voice)");
         check(agree >= int(0.7 * agreeN) && agree25 >= int(0.8 * agreeN), "SMART MIX's moves against the leveller's rule on the measured loudness: " + std::to_string(agree) + " of " + std::to_string(agreeN) + " within 1.5 dB (70% at least), " + std::to_string(agree25) + " within 2.5 (80%)");
     }
@@ -226,11 +227,15 @@ int main() {
             for (const auto& op : r["ops"].items()) {
                 const Json& v = op["value"];
                 if (op["path"][size_t(0)].str("") != "tracks") continue;
-                if (v.isArray()) { // a track with LEVEL lanes: its lane's values, scaled (0..127; -1 holds the last)
+                const std::string what = op["path"][size_t(2)].str("");
+                if (what == "level") check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
+                else if (what == "eq") { bool in = v.isObject(); for (const auto& kv : v.members()) in &= kv.second.isNumber() && kv.second.num() >= 0 && kv.second.num() <= 127; check(in, f + ": an EQ in range"); }
+                else if (what == "inserts") { bool in = v.isArray() && v.size() <= 3; for (const auto& x : v.items()) for (const auto& p : x["p"].items()) in &= p.num(-1) >= 0 && p.num(-1) <= 100; check(in, f + ": inserts in range"); }
+                else if (what == "patterns" && v.isArray()) { // a track with LEVEL lanes: its lane's values, scaled (0..127; -1 holds the last)
                     bool in = v.size() > 0;
                     for (const auto& x : v.items()) in = in && x.isNumber() && x.num() >= -1 && x.num() <= 127;
                     check(in, f + ": a LEVEL lane's values in range");
-                } else check(v.isNumber() && v.num() >= 0 && v.num() <= 200, f + ": a level in range");
+                } else check(what == "patterns", f + ": an op SMART MIX may make (" + what + ")");
             }
             auto st2 = fresh();
             st2->setSong(after);

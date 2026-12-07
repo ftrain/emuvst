@@ -36,6 +36,10 @@ public:
     // the machine's own calls in: the menu bar, a floppy from the Finder, a headless script's JavaScript
     bool command(const std::string& id);
     void openFloppy(const std::string& name, const std::vector<uint8_t>& bytes);
+    // files dropped on the window or opened from the Finder, together: the first song among them opens (V.openFiles)
+    void openFiles(const std::vector<std::string>& names, const std::vector<std::vector<uint8_t>>& bytes);
+    void dragOver(int n); // files held over the window: DROP TO LOAD
+    void dragEnd();
     std::string eval(const std::string& js, bool* ok = nullptr); // the result as a string (JSON for objects)
     void settle(int rounds = 50); // run pending promise jobs
 
@@ -49,6 +53,12 @@ public:
     std::function<std::string()> machineLog;
     std::function<int()> machineLogVersion;
     std::string bootMode;
+    // the keyboard and the clipboard: the host's (the window sets them: SDL's clipboard, and its text input turned on
+    // while a text field is open, true when text events will come); a headless run has none (the machine's own copy)
+    std::function<void(const std::string&)> clipboardSet;
+    std::function<std::string()> clipboardGet;
+    std::function<bool(bool)> textInput;
+    std::string clip;
     int bootFiles = 0;
     size_t bootBytes = 0;
 

@@ -1,4 +1,4 @@
-// STELLATE 88 factory programming: the second pass over the factory patches (docs/STELLATE88.md section 24).
+// STELLATE 88 factory programming: the second pass over the factory patches (docs/STELLATE88.md section 36).
 // tools/make_presets.js builds each voice (its operators, algorithm, filter and envelopes); this pass programs how it
 // plays, the way a factory sound designer of 1988 finished a ROM card: what velocity does to its brightness and level,
 // its filter (or brightness) envelope, the mod wheel, keytracking, the accent on a mono bass, the LFOs with a purpose,
@@ -330,6 +330,10 @@ D('THREE INTO ONE', ov(30), mv(70), wh('FM AMOUNT', 30));
 D('STACKED FM', ov(35), vfm(20), lfo(1, 1, 0.1), route('LFO2', 'FM AMOUNT', 12), wh('FM AMOUNT', 30));
 D('TWO INTO TWO', ov(35), vfm(18), lfo(1, 1, 0.12), route('LFO2', 'FM AMOUNT', 12), wh('FM AMOUNT', 30));
 D('THREE AND ONE', ov(35), vfm(18), wh('OP D TABLE X', 30));
+
+// ---- SID: the music driver's patches (section 24) left as the driver made them: their timbre is the tables'
+const sid = "a SID voice's timbre comes from the driver's tables, not from the key's velocity (only its level follows it)";
+['SID CHORD MAJOR', 'SID CHORD MINOR', 'SID CHORD 7TH', 'HUBBARD LEAD', 'SID SYNC LEAD', 'RING BELLS', 'SWEEP BASS', 'PULSE TRI ORGAN'].forEach(n => D(n, flat('vel', sid)));
 
 module.exports = function depth(list) {
   const seen = new Set();

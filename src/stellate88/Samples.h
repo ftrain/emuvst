@@ -25,6 +25,11 @@ struct Sample {
     int groupIndex = -1;
     float loudDb = -200;     // SMART MIX: its loudest 400 ms, K-weighted mean square, dB (Bank::index, once, at load)
     float rmsHz = 0;         // SMART MIX: its RMS frequency (from its slope's power against its own: where its energy sits)
+    // SMART MIX's EQ (SmartEq.h): its spectrum in third octaves from SPEC3_LO Hz (each one's share of the power, its loudest
+    // 400 ms's first 8192 points), as it was recorded: played at another note it moves with the pitch. Empty: not known
+    static constexpr int SPEC3 = 32;
+    static constexpr double SPEC3_LO = 15.886; // (a quarter tone between B and C, as SMART MIX's octave bands)
+    std::vector<float> spec3;
     size_t length() const { return data ? data->size() : 0; }
 };
 

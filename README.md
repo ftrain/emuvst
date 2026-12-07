@@ -114,8 +114,8 @@ never happened. `docs/STELLATE88.md` is its spec.
 - **Mangles:** MIDI generators and rewriters per track (EUCLID, ARP,
   PROGRESSION, ACID, THEME, DEVELOP and more). They run on the patterns and on
   incoming MIDI.
-- **The Stellate band:** a composer for 516 genres, browsed as a list by family;
-  a song in one, or a journey through several.
+- **The Stellate band:** a composer for 516 genres, on the COMPOSE page, browsed
+  as a list by family; a song in one, or a journey through several.
 - **The budget:** eight tracks share the ISD-88's 256 operator slots, a 16 MB
   sample ROM and 2 MB of RAM; the EXPANDED card doubles them.
 - **Perform:** moves that land in musical time.
@@ -147,6 +147,13 @@ The plugins end up in `build/STELLATE88_artefacts/Release/`. Copy them to
 - CPU, on an M1 Ultra, one core:
   - RIVER, the 11-track demo: about 14% in PATTERN mode and 5% in SONG mode;
   - in WebAssembly: about 20%.
+
+### iPhone and iPad
+
+Two ways, both in [docs/IPHONE.md](docs/IPHONE.md): the browser version as an installable web app (a manifest, a
+service worker for offline use, icons from `tools/make_app_icons.mjs`; `node tools/build_pwa.mjs` makes the folder
+to host, `.github/workflows/pages.yml` publishes it to GitHub Pages when started by hand), or the plugin as an iOS
+app with an AUv3 inside (`cmake -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS`; `cmake/ios.cmake`).
 
 ### STELLATE 88.app (native, macOS)
 
@@ -263,7 +270,7 @@ written in Hz and cents (`HZ(5.5)`, `CENTS(15)`): the LFO's rate is 0.02 Hz x
 
 `smartMix(opts)` (src/stellate88/SmartMix.h, ui/bridge.js) balances a song from
 its model alone: no audio is rendered. It is calibrated against the engine
-offline: `node tools/smartcal_corpus.js DIR` makes a corpus (BAND builds, the
+offline: `node tools/smartcal_corpus.js DIR` makes a corpus (band builds, the
 demo songs, MORE LIKE moves, JOURNEYs and their sections, songs with LEVEL and
 VELOCITY lanes), `build/s88smartcal DIR` measures it against the estimate (by
 kind of sound, density, insert, role; the renders are kept in DIR), and

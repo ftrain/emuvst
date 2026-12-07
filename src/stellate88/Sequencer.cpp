@@ -318,9 +318,10 @@ void Engine::scheduleStep(int t, long k) {
     }
     const int prog = progAt(t, k);
     const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
-    bool singing = false; // a track that sings its lyric (a VOICE operator)
-    if (!drum && !tr.words.empty()) for (const auto& o : sp.ops) singing = singing || o.type == OP_VOICE;
+    bool singing = false; // a track that sings (a VOICE operator)
+    if (!drum) for (const auto& o : sp.ops) singing = singing || o.type == OP_VOICE;
     const float speechRate = sp.speech.rate;
+    const int from = tr.wordsFrom >= 0 && tr.wordsFrom < S.nTracks && tr.wordsFrom != t ? tr.wordsFrom : -1;
     for (int i = 0; i < rt.bar.n; ++i) {
         const MNote& x = rt.bar.e[i];
         const int s = int(std::floor(x.t + 1e-4f));
@@ -332,19 +333,48 @@ void Engine::scheduleStep(int t, long k) {
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
         int vel = x.v;
         humanizeNote(S, t, k0, i, D, tr.human, at, vel);
-        // a singer starts a word's leading consonants early, so its vowel lands on the beat: by their length,
-        // at most 150 ms and a step (the step is scheduled a step ahead)
+        // the syllable it sings: its own, or (a choir part singing another track's words) the one sounding there when it
+        // starts (the same one again: the vowel carried on)
+        // its place in its chord, from the top (a part singing another track's words takes the same place's)
+        int rank = 0;
+        for (int q = 0; q < rt.bar.n; ++q) { const MNote& y = rt.bar.e[q]; if (q != i && std::fabs(y.t - x.t) < 1e-4f && (y.n > x.n || (y.n == x.n && q < i))) ++rank; }
+        int u = x.u, ut = t;
+        if (from >= 0) {
+            ut = from;
+            u = -1;
+            const TrackRt& src = trk[size_t(from)];
+            const TrackRt::SungAt* best = nullptr; // the same place's syllable sounding as it starts, else the top line's
+            for (int round = 0; round < 2 && best == nullptr; ++round)
+                for (int q = 0; q < std::min(src.nSung, 64); ++q) {
+                    const auto& h = src.sungAt[q];
+                    if (h.rank != (round == 0 ? rank : 0) || !(h.pos <= at + 1e-6 && h.end > at + 1e-6)) continue;
+                    if (best == nullptr || h.pos > best->pos) best = &h;
+                }
+            double& last = rt.lastFollow[std::min(rank, 7)];
+            if (best != nullptr && best->pos != last) { u = best->u; last = best->pos; }
+        }
+        // a singer starts a syllable's leading consonants early, so its vowel lands on the beat: by their length (at most
+        // 150 ms, 200 on a stressed syllable), or by the note's own lead; at most a step (the step is scheduled a step ahead)
         double early = 0;
         if (singing) {
-            int queued = 0;
-            for (int q = 0; q < numPending; ++q) queued += pend[q].type == ev::ON && pend[q].t == t ? 1 : 0;
-            const Word& wd = tr.words[size_t((rt.word + queued) % int(tr.words.size()))];
-            double ms = 0;
-            for (const Seg& g : wd.segs) { if (g.kind == 'V' || g.kind == 'G') break; ms += g.dur; }
-            ms = std::min(150.0, ms * 100 / std::max(25.f, speechRate));
-            early = std::min(ms / 1000 * bpm / 15, D * 0.95);
+            const Track& wt = S.tracks[size_t(ut)];
+            const Word* wd = u >= 0 && u < int(wt.words.size()) ? &wt.words[size_t(u)] : nullptr;
+            if (wd != nullptr && wd->kind == 0) {
+                const double ms = x.lead >= 0 ? double(x.lead) : std::min(wd->stress == 1 ? 200.0 : 150.0, double(wd->onsetMs) * 100 / std::max(25.f, speechRate));
+                early = std::min(ms / 1000 * bpm / 15, D * 0.95);
+            }
+            if (from < 0) { // kept for the parts that sing these words
+                auto& h = rt.sungAt[rt.nSung++ & 63];
+                h.pos = at; h.end = at + std::max(0.05, double(x.len) * D); h.u = int16_t(u); h.rank = int8_t(std::min(rank, 127));
+                if (rt.nSung > (1 << 20)) rt.nSung = 64 + (rt.nSung & 63);
+            }
         }
+        // a driver's hard restart (section 24): its ticks before the note (never into a slide)
+        if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G))
+            schedule(at - early - tr.patch.drv.hr / tr.patch.drv.tickHz(bpm) * bpm / 15, ev::HR, t, x.n, 0);
+        const int before = numPending;
         schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
+        if (numPending > before) { Pending& e = pend[numPending - 1]; e.u = int16_t(u); e.ut = int8_t(ut); e.lead = x.lead; }
         if (prog >= 0 && numPending > 0 && pend[numPending - 1].type == ev::ON) pend[numPending - 1].pat = int16_t(prog + 1);
         if (!drum && x.len > 0) schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0);
     }
@@ -393,7 +423,10 @@ void Engine::applyLanes(int t, int pat, int local, int pass) {
 void Engine::sequenceTo(double p1, double limit) {
     const Song& S = cur->song;
     const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
-    for (int t = 0; t < S.nTracks; ++t) {
+    // the tracks that sing another's words after the rest, so the words they take by time are there (spec 21.x)
+    for (int t0 = 0; t0 < 2 * S.nTracks; ++t0) {
+        const int t = t0 % S.nTracks;
+        if ((S.tracks[size_t(t)].wordsFrom >= 0) != (t0 >= S.nTracks)) continue;
         TrackRt& rt = trk[size_t(t)];
         const Track& tr = S.tracks[size_t(t)];
         const double D = DIV_STEPS[tr.div];

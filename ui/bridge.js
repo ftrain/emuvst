@@ -35,6 +35,15 @@
 //   recordLane(t, p, dst, vals, play) -> op          the op that writes a lane into pattern p ({op:'set'|'splice', path, ...})
 //   render(t, p, bars?) -> [notes]                   what pattern p plays from its launch, mangles, lanes and follow included: the same
 //                                                    code and dice as playback (the piano roll's ghost notes); bars 0: its cycle
+//   words(t, p, {from}?) -> [{w, kind, ph, src, unknown, word, wph, onset, stress, lead, ev, from?}]  what each note of
+//                                                    pattern p sings (spec 21.x): its syllable (kind 0 sings, 1 carries the
+//                                                    vowel on, 2 a breath), its sounds (ARPAbet), where they came from (D the
+//                                                    dictionary, R the letter rules, L Latin, J Japanese, S the song's own, N the
+//                                                    note's own), its word and the word's sounds, its consonants' ms before the
+//                                                    beat, and its phoneme events [phone, stress, flags, start ms, dur ms]; a
+//                                                    track that sings another's words: theirs by time (from: that track)
+//   lyricSplit(text, lang) -> [{w, ph, src, unknown, word, wph}]   typed text as syllables, a note each (LYRIC)
+//   pron(word, lang) -> {word, ph, src, alts, rules}  a word's sounds as sung here, the dictionary's every one, the rules'
 //   spell(chord, prevNotes?, low?) -> [bass, ...]    a chord's notes, voice-led from the previous ones (M.spellChord is the same)
 //   smartMix(opts?) -> {ops, report}                 SMART MIX: each track's loudness, activity and dynamics estimated from the
 //                                                    song's model (its patches' parameters, its notes as the sections play them:
@@ -57,7 +66,14 @@
 //                                                    why: 'within'|'up'|'down'|'headroom'|'at the top'|'muted'|'silent'}],
 //                                                    master: {before, after (LUFS), gainBefore, gainAfter (dB), peak (dB, the
 //                                                    bus's 99th percentile before the limiter), limited (the cap held the
-//                                                    gain), target}, seconds (of song it looked at)}
+//                                                    gain), target}, seconds (of song it looked at), eq: {lowEnd: [names], under60,
+//                                                    mud: {excess, band, dipped}}}. The EQ and the inserts (SmartEq.h, 17.3):
+//                                                    ops on ['tracks', t, 'eq'] (the strip EQ whole, cut its LOW CUT) and
+//                                                    ['tracks', t, 'inserts'] (the list whole); each track's report has eq:
+//                                                    [{what: 'LOW CUT'|'LOW'|'MID'|'HIGH', from, to, why, kept?}] and inserts:
+//                                                    [{slot, type, what: 'set'|'added', from, to, why}]. opts.profile.eq and
+//                                                    .dyn: the genre's lean (B.smartProfile); opts.eq, .inserts, .levels: 0
+//                                                    leaves that part alone
 //   adoptFollow(song) -> song                        the song as version 3 with its pitched tracks following the chords wherever
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
@@ -80,6 +96,9 @@
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
 //   exportFile(name, base64, mime) -> path|name ('' if cancelled)   (a save dialog / a download)
 //   importFile(['png', 'wav', ...]) -> {name, base64} | null           (an open dialog / a file input)
+// The keyboard and the clipboard (plugin: JUCE; browser: navigator.clipboard)
+//   clipboardSet(text) -> bool   clipboardGet() -> text | null   the system's clipboard (M.clipboard: the text fields' cut, copy, paste)
+//   keyFocus(on) -> bool          a text field is open (on) or closed: the editor takes the keyboard's focus from the host
 // ====END
 //
 // Event "s88status", about 30 times a second, JSON text:
@@ -186,6 +205,10 @@ if (juce) {
 } else call = web.call;
 const onEvent = (name, fn) => (juce || web).addEventListener(name, fn);
 M.call = call;
+// the system's clipboard and the keyboard: in the plugin JUCE's (SystemClipboard; the editor grabs the keyboard's focus
+// from the host while a field is open, as hosts keep keys for themselves), in the native machine SDL's (its host.js)
+M.clipboard = juce ? { write: s => call('clipboardSet', String(s)), read: () => call('clipboardGet') } : web.clipboard || null;
+M.keyFocus = juce ? on => call('keyFocus', !!on) : web.keyFocus || null;
 
 // ------------------------------------------------------------------ the song
 let commitTimer = null, lastCommit = 0, songVersion = -1, samplesVersion = -1;
@@ -278,6 +301,7 @@ M.stutterOn = false;
 M.tablePos = Array.from({ length: MAXT }, () => null);
 M.eqNow = Array.from({ length: MAXT }, () => null);
 M.playPos = Array.from({ length: MAXT }, () => null);
+M.drvRow = Array.from({ length: MAXT }, () => null); // the music driver (section 20): [arp, wave, pulse, filter row, pad] its newest voice plays, or null
 M.tape = { buf: null, pos: 0, len: 0, envelope: new Float32Array(256), secs: 0 };
 M.status = null;
 const T = { playing: false, mode: 'PATTERN', rec: false, metro: false, quant: 100, posSteps: 0, bar: 0, bpm: 120 };
@@ -332,6 +356,7 @@ function onStatus(raw) {
   for (let t = 0; t < MAXT; ++t) M.tablePos[t] = st.tablePos && t < n ? st.tablePos[t] : null;
   for (let t = 0; t < MAXT; ++t) M.eqNow[t] = st.eq && t < n ? st.eq[t] : null;
   for (let t = 0; t < MAXT; ++t) M.playPos[t] = st.playPos && t < n ? st.playPos[t] : null;
+  for (let t = 0; t < MAXT; ++t) M.drvRow[t] = st.drvRow && t < n ? st.drvRow[t] : null;
   M.scenePending = st.scenePending;
   M.stutterOn = !!st.stutter;
   M.rec = st.resample ? { armed: st.resample === 1, on: st.resample === 2 } : null;

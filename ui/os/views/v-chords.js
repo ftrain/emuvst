@@ -25,6 +25,23 @@ const chordArgs = (c, r) => { const ps = c.s.progs.map((x, p) => x.chords.length
 const progArgs = (c, r) => ({ p: rnd(r, c.s.progs.length) });
 const newProgId = s => { const used = new Set(s.progs.map(x => x.id)); let n = s.progs.length + 1; while (used.has('p' + n)) n++; return 'p' + n; };
 // the chord, heard: on the selected track (or the first that is not drums), half a second
+// the library: the song's own genres first (each its changes as the composer plays them and its style's idioms, in
+// the song's key and scale: S88.band.chordLibrary; a journey's section on ARRANGE first), then the general one. A row
+// is a caption ({head}) or a sequence ({name, text, bars, chords?})
+let libMemo = { s: null, at: -1, rows: [] };
+V.chordLib = s => {
+  const at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1));
+  if (libMemo.s === s && libMemo.at === at) return libMemo.rows;
+  let groups = [];
+  try { groups = M.band && typeof M.band.chordLibrary === 'function' && s.band ? M.band.chordLibrary(s, at) : []; } catch (e) { groups = []; }
+  const rows = [];
+  groups.forEach(g => { if (!g.items.length) return; rows.push({ head: g.genre, tip: 'For ' + g.genre + ': its own changes, then what ' + (g.style || 'its style').toLowerCase() + ' players reach for' }); g.items.forEach(x => rows.push(x)); });
+  if (rows.length) rows.push({ head: 'GENERAL', tip: 'The general library' });
+  H.LIBRARY.forEach(x => rows.push(x));
+  libMemo = { s, at, rows };
+  return rows;
+};
+const libAt = (s, i) => { const x = V.chordLib(s)[i]; return x && !x.head ? x : null; };
 const hear = (ch, s) => { try { const t = s.tracks[U.track] && s.tracks[U.track].mode !== 3 ? U.track : Math.max(0, s.tracks.findIndex(x => x.mode !== 3)); const ns = H.spell(ch, s, 60); ns.forEach(n => M.noteOn(t, n, 90)); setTimeout(() => ns.forEach(n => M.noteOff(t, n)), 500); } catch (e) { /* no engine */ } };
 // who follows the chords: said when one changes, so it is clear what moved
 V.followers = s => { const n = s.tracks.filter(t => t.mode !== 3 && (t.follow || 'DEGREE') !== 'OFF').map(t => t.name); return n.length > 3 ? n.length + ' TRACKS FOLLOW THE NEW CHORD' : n.length ? (n.length > 1 ? n.slice(0, -1).join(', ') + ' AND ' + n[n.length - 1] : n[0]) + (n.length > 1 ? ' FOLLOW' : ' FOLLOWS') + ' THE NEW CHORD' : 'NO TRACK FOLLOWS THE CHORDS'; };
@@ -54,10 +71,11 @@ C.defs('global', [
   { id: 'prog.transpose', label: 'TRANSPOSE THE SEQUENCE', icon: (c, a) => a.d < 0 ? 'down' : 'up', when: (c, a) => !!c.s.progs[a.p] && c.s.progs[a.p].chords.length > 0, tip: (c, a) => 'Every chord of the sequence a step ' + (a.d < 0 ? 'down' : 'up') + '', gen: (c, r) => Object.assign(progArgs(c, r), { d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => sync(c.s, c.s.progs[a.p].chords.map((ch, i) => { const n = Object.assign({}, ch); if (n.root) n.root = H.ROOTS[(H.ROOTS.indexOf(String(n.root).toUpperCase().replace('B', '')) + a.d + 12) % 12] || n.root; else { const m = /^(b|#)?(.+)$/.exec(n.deg || 'I'), d = (H.DEGREES.indexOf(m[2]) + a.d + 7) % 7; n.deg = (m[1] || '') + H.DEGREES[d]; n.q = H.diatonic(H.DEGREES[d], c.s) === 'MIN' && n.q === 'MAJ' ? 'MIN' : H.diatonic(H.DEGREES[d], c.s) === 'MAJ' && n.q === 'MIN' ? 'MAJ' : n.q; } return O.set(CP(a.p, i), n); })) },
   { id: 'prog.new', label: 'A NEW SEQUENCE', icon: 'newdoc', when: c => c.s.progs.length < 64, tip: 'A new chord sequence (I IV V I to start)', gen: () => ({}),
-    run: (c, a) => { const id = newProgId(c.s), lib = a.lib != null ? H.LIBRARY[a.lib] : null, chords = lib ? H.fromText(lib.text, lib.bars, c.s) : H.fromText('I IV V I', 1, c.s); U.chords.p = c.s.progs.length; U.chords.sel = -1;
-      const ops = [O.insert(['progs'], c.s.progs.length, { id, name: lib ? lib.name.split(':')[0].slice(0, 24) : 'SEQUENCE ' + (c.s.progs.length + 1), chords })];
+    run: (c, a) => { const id = newProgId(c.s), lib = a.lib != null ? libAt(c.s, a.lib) : null, chords = lib ? (lib.genre && lib.chords ? O.clone(lib.chords) : H.fromText(lib.text, lib.bars, c.s)) : H.fromText('I IV V I', 1, c.s); U.chords.p = c.s.progs.length; U.chords.sel = -1;
+      const ops = [O.insert(['progs'], c.s.progs.length, { id, name: lib ? (lib.genre ? lib.name : lib.name.split(':')[0]).slice(0, 24) : 'SEQUENCE ' + (c.s.progs.length + 1), chords })];
       if (a.scene != null && c.s.scenes[a.scene]) ops.push(O.set(['scenes', a.scene, 'prog'], id)); return ops; } },
-  { id: 'prog.library', label: (c, a) => (H.LIBRARY[a.lib] || {}).name || 'A SEQUENCE', icon: 'star', when: (c, a) => !!H.LIBRARY[a.lib] && c.s.progs.length < 64, tip: (c, a) => H.LIBRARY[a.lib] ? 'A new sequence: ' + H.LIBRARY[a.lib].text : '', gen: (c, r) => ({ lib: rnd(r, H.LIBRARY.length) }), run: (c, a) => C.get('prog.new').run(c, a) },
+  { id: 'prog.library', label: (c, a) => (libAt(c.s, a.lib) || {}).name || 'A SEQUENCE', icon: 'star', when: (c, a) => !!libAt(c.s, a.lib) && c.s.progs.length < 64, tip: (c, a) => libAt(c.s, a.lib) ? 'A new sequence: ' + libAt(c.s, a.lib).text : '',
+    gen: (c, r) => { const ok = V.chordLib(c.s).map((x, i) => x.head ? -1 : i).filter(i => i >= 0); return { lib: ok[rnd(r, ok.length)] }; }, run: (c, a) => C.get('prog.new').run(c, a) },
   { id: 'prog.dup', label: 'DUPLICATE THE SEQUENCE', icon: 'dup', when: (c, a) => !!c.s.progs[a.p] && c.s.progs.length < 64, tip: 'Copy this sequence', gen: progArgs,
     run: (c, a) => { const x = O.clone(c.s.progs[a.p]); x.id = newProgId(c.s); x.name = (x.name.slice(0, 21) + ' 2'); U.chords.p = c.s.progs.length; return [O.insert(['progs'], c.s.progs.length, x)]; } },
   { id: 'prog.rename', label: 'RENAME THE SEQUENCE', icon: 'rename', when: (c, a) => !!c.s.progs[a.p], tip: 'Rename the sequence', prompt: { title: 'RENAME SEQUENCE', text: "The sequence's name:", value: (c, a) => c.s.progs[a.p].name, max: 24 }, gen: (c, r) => Object.assign(progArgs(c, r), { value: 'SEQ ' + rnd(r, 99) }),
@@ -145,9 +163,12 @@ function draw(r) {
   // the library, on the left
   const lw = 190, lx = c.x + 6;
   K.label('ch.libl', lx, c.y + 6, lw, 'START FROM', 'g4', 'small');
-  K.list('ch.lib', lx, c.y + 14, lw, c.h - 20, { n: H.LIBRARY.length, rowH: 30, cmd: 'prog.library',
-    draw: (i, x, y, w, h, hv, sel) => { const L = H.LIBRARY[i]; K.elide('ch.ln' + i, x + 6, y + 10, w - 12, L.name, sel ? 'white' : 'ink'); K.elide('ch.lt' + i, x + 6, y + 22, w - 12, L.text, sel ? 'white' : 'g5', 'small'); },
-    click: i => C.exec('prog.library', { lib: i }), tip: i => C.tipOf('prog.library', { lib: i }) });
+  const lib = V.chordLib(s);
+  K.list('ch.lib', lx, c.y + 14, lw, c.h - 20, { n: lib.length, rowH: 30, cmd: 'prog.library',
+    draw: (i, x, y, w, h, hv, sel) => { const L = lib[i];
+      if (L.head) { G.fill(x, y, w, h, 'g4'); K.elide('ch.lh' + i, x + 6, y + h / 2, w - 12, L.head, 'white', 'head'); return; }
+      K.elide('ch.ln' + i, x + 6, y + 10, w - 12, L.name, sel ? 'white' : 'ink'); K.elide('ch.lt' + i, x + 6, y + 22, w - 12, L.text, sel ? 'white' : 'g5', 'small'); },
+    click: i => { if (!lib[i].head) C.exec('prog.library', { lib: i }); }, tip: i => lib[i].head ? lib[i].tip : C.tipOf('prog.library', { lib: i }) });
   // the sequence: its chords as blocks, as long as their beats
   const ex = lx + lw + 10, ew = c.x + c.w - 6 - ex, total = Math.max(16, pr.chords.reduce((a, q) => a + q.beats, 0)), bw = ew / total * 4;
   let y = c.y;
