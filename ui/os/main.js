@@ -468,10 +468,62 @@ V.textFocus = textFocus;
 
 // ======================================================================= the mouse and the keys
 const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
+// ======================================================================= pinching
+// The browser's own zoom is off: iOS ignores user-scalable=no, and once it had zoomed in the screen took every touch,
+// so nothing could zoom back out. Two fingers on the screen zoom it here instead: from fitting the window (never
+// smaller) to four times, about the fingers, and move it; brought back near fitting it snaps to fit. HI-RES only
+// (LO-RES fills the phone). While two fingers are down, and until both are up, the fingers press nothing.
+const Z = { s: 1, x: 0, y: 0, t: new Map(), g: null, lock: false };
+V.zoom = Z;
+const zApply = () => {
+  if (Z.s <= 1.0001) { Z.s = 1; Z.x = 0; Z.y = 0; }
+  cv.style.transformOrigin = '0 0';
+  cv.style.transform = Z.s === 1 ? '' : 'translate(' + Z.x + 'px, ' + Z.y + 'px) scale(' + Z.s + ')';
+};
+Z.reset = () => { Z.s = 1; Z.g = null; zApply(); G.resize(); };
+const zTwo = () => { const [a, b] = [...Z.t.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  const Doc = window.S88Doc;
+  if (!Z.t.size && Doc) Z.h0 = Doc.history.length; // (what the song's history was before the first finger)
+  Z.t.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } // (its lift seen off the screen too)
+  if (Z.t.size !== 2 || G.mode === 'lores') return;
+  // the first finger's press was not a press: let go of it, and take back what it did to the song (a note drawn)
+  K.pointerCancel();
+  if (Doc && Z.h0 != null) { let n = 0; while (Doc.history.length > Z.h0 && Doc.undo() != null) ++n; if (n) Doc.future.splice(-n, n); }
+  const r = cv.getBoundingClientRect(), p = zTwo(), L0 = r.left - Z.x, T0 = r.top - Z.y;
+  Z.g = { s0: Z.s, d0: p.d, L0, T0, w: r.width / Z.s, h: r.height / Z.s, ux: (p.mx - r.left) / Z.s, uy: (p.my - r.top) / Z.s };
+  Z.lock = true;
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch' || !Z.t.has(e.pointerId)) return;
+  Z.t.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const g = Z.g;
+  if (!g || Z.t.size < 2) return;
+  const p = zTwo();
+  Z.s = Math.min(4, Math.max(1, g.s0 * p.d / g.d0));
+  // the point first under the fingers stays under them; the screen still covers where it sits when it fits
+  Z.x = Math.min(0, Math.max(g.w - Z.s * g.w, p.mx - g.L0 - Z.s * g.ux));
+  Z.y = Math.min(0, Math.max(g.h - Z.s * g.h, p.my - g.T0 - Z.s * g.uy));
+  zApply();
+});
+const zUp = e => {
+  if (e.pointerType !== 'touch') return;
+  Z.t.delete(e.pointerId);
+  if (Z.g && Z.t.size < 2) { Z.g = null; if (Z.s < 1.08) Z.s = 1; zApply(); G.resize(); }
+  if (!Z.t.size) Z.lock = false;
+};
+cv.addEventListener('pointerup', zUp);
+cv.addEventListener('pointercancel', zUp);
+const zBusy = e => Z.lock && e.pointerType === 'touch';
+// (Safari's own pinch, wherever it starts: off)
+if (typeof document !== 'undefined' && document.addEventListener) for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault(), { passive: false });
+{ const set0 = G.setMode; G.setMode = m => { if (m === 'lores' && Z.s !== 1) { Z.s = 1; zApply(); } return set0(m); }; }
 // one finger at a time: a second one on the glass (a thumb resting, a two-finger touch) is not a second pointer here
 const second = e => e.isPrimary === false && e.pointerType !== 'mouse';
 cv.addEventListener('pointerdown', e => {
-  if (second(e)) { if (e.preventDefault) e.preventDefault(); return; }
+  if (second(e) || zBusy(e)) { if (e.preventDefault) e.preventDefault(); return; }
   if (M.started && !M.started() && M.start) M.start();
   if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a press on the start-up screen skips it)
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
@@ -479,8 +531,8 @@ cv.addEventListener('pointerdown', e => {
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
   textFocus(); // (a press that opened a field: the keyboard to it within the press, as a phone's keyboard needs)
 });
-cv.addEventListener('pointermove', e => { if (second(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
-const up = e => { if (second(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
+cv.addEventListener('pointermove', e => { if (second(e) || zBusy(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
+const up = e => { if (second(e) || zBusy(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { K.mouse.inside = false; });

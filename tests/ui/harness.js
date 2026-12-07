@@ -35,7 +35,7 @@ function boot(opts = {}) {
     return f.width(s, px);
   }
   const ctx = mkctx(); // (the canvas: one CSS pixel a logical pixel, in either mode)
-  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: window.S88G ? window.S88G.W : 1024, height: window.S88G ? window.S88G.H : 640 }), addEventListener: (n, f) => { handlers[n] = f; }, setPointerCapture() {}, focus() {} };
+  const canvas = { getContext: () => ctx, width: 1024, height: 640, getBoundingClientRect: () => ({ left: 0, top: 0, width: window.S88G ? window.S88G.W : 1024, height: window.S88G ? window.S88G.H : 640 }), addEventListener: (n, f) => { const prev = handlers[n]; handlers[n] = prev ? e => { prev(e); f(e); } : f; }, setPointerCapture() {}, focus() {}, style: {} }; // (every listener, as a browser would)
   const elements = [];
   global.document = {
     getElementById: () => canvas,

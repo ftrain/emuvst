@@ -1083,5 +1083,22 @@ module.exports = (H, assert) => {
     assert(!K.lint.size, 'LO-RES lints: ' + [...K.lint.values()].map(l => l.id + ' ' + l.text).slice(0, 3).join(', '));
    })(); } finally { U.lo.on = 0; U.table.aim = false; U.table.view = 1; closeAll(); H.page('notes'); H.frames(1); }
   };
+  T['a pinch on HI-RES zooms the screen and presses nothing; spread back, it fits again'] = async () => {
+    closeAll(); H.page('notes'); H.frames(1);
+    const Z = V.zoom, cv = { W: window.S88G.W, H: window.S88G.H }, j0 = json();
+    const ev = (n, id, x, y, prim) => H.handlers[n](H.ev(x, y, { pointerType: 'touch', pointerId: id, isPrimary: prim }));
+    const cx = cv.W / 2, cy = cv.H / 2;
+    ev('pointerdown', 41, cx - 30, cy, true); ev('pointerdown', 42, cx + 30, cy, false);
+    for (let k = 1; k <= 8; ++k) { ev('pointermove', 41, cx - 30 - 12 * k, cy, true); ev('pointermove', 42, cx + 30 + 12 * k, cy, false); }
+    assert(Z.s > 2.5 && Z.lock, 'zoomed in by the fingers (' + Z.s + ')');
+    ev('pointerup', 41, cx - 130, cy, true); ev('pointerup', 42, cx + 130, cy, false); H.frames(1);
+    assert(Z.s > 2.5 && !Z.lock && !K.drag, 'it stays zoomed; the fingers let go');
+    assert.strictEqual(json(), j0, 'the pinch pressed nothing');
+    ev('pointerdown', 43, cx - 150, cy, true); ev('pointerdown', 44, cx + 150, cy, false);
+    for (let k = 1; k <= 14; ++k) { ev('pointermove', 43, cx - 150 + 10 * k, cy, true); ev('pointermove', 44, cx + 150 - 10 * k, cy, false); }
+    ev('pointerup', 43, cx, cy, true); ev('pointerup', 44, cx, cy, false); H.frames(1);
+    assert.strictEqual(Z.s, 1, 'pinched past fitting: it fits, never smaller');
+    assert.strictEqual(json(), j0, 'still nothing pressed');
+  };
   return T;
 };

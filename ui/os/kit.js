@@ -143,6 +143,8 @@ K.pointerMove = (x, y, e = {}) => {
   if (d.h.move) d.h.move(x, y, x - d.lx, y - d.ly, e);
   d.lx = x; d.ly = y;
 };
+// a press let go of without its click (a second finger came down: the screen is being pinched, ui/os/main.js)
+K.pointerCancel = () => { const d = K.drag; K.drag = null; if (d && d.h.up) d.h.up(d.lx, d.ly, d); };
 K.pointerUp = (x, y) => {
   const d = K.drag; K.drag = null;
   if (!d) return;

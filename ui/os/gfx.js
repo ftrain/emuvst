@@ -86,7 +86,7 @@ G.resize = () => {
     if (fitKey && cv.style) { cv.style.width = ''; fitKey = ''; if (cv.style.removeProperty) ['--ar', '--aw', '--ah'].forEach(k => cv.style.removeProperty(k)); }
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: W, height: H };
     const cssW = r.width || W;
-    devW = Math.max(W / 2, Math.round(cssW * dpr));
+    devW = Math.min(W * 4, Math.max(W / 2, Math.round(cssW * dpr))); // (pinched in: sharper, to four times)
   }
   G.S = devW / W;
   const devH = Math.round(H * G.S);

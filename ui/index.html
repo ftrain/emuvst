@@ -37,7 +37,7 @@ body.plugin canvas{width:min(100vw,calc(100vh * var(--ar,1.6)))}
 body.plugin .note{display:none}
 /* a phone or a tablet: no zoom, no rubber band, no callout or selection on the screen; the notch and the home
    indicator kept clear (viewport-fit=cover hands the page the whole glass, the insets say where it is safe) */
-html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;touch-action:none}
 body{-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 canvas,.bezel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* installed (the home screen), or a small touch screen: the screen as large as the safe area allows, no bezel */
