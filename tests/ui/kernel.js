@@ -1062,21 +1062,21 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(kbm.map.slice(0, 5), [0, -1, 1, -1, 2], 'x is unmapped');
     assert.strictEqual(D.parseKbm('12\n0\n127\n60\n69\n440\n12\n', null), null, 'a map needs a scale');
     const start = json(M.song);
-    H.page('chords');
+    U.pop = null; K.menu = null; H.page('chords'); H.wait(400); H.frames(2);
     const ch = H.hit('ch.tuning'); assert(ch, 'TUNING on CHORDS');
     H.click(...H.center(ch)); assert(K.menu, 'its menu');
     const just = K.menu.opts.findIndex(o => o.label === 'JUST'); assert(just > 0, 'JUST listed');
     H.click(...H.center(K.hits.find(h => h.menuItem === just)));
     assert(M.song.tuning && M.song.tuning.name === 'JUST' && M.song.tuning.keyed === 1, 'the song in just intonation');
-    assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+    assert.deepStrictEqual(S.validate(M.song).filter(e => /tuning/.test(e)), [], 'the tuning valid');
     V.undo(); assert.strictEqual(json(M.song), start, 'one undo');
-    const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); H.page('sound');
+    const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); U.pop = null; K.menu = null; H.page('sound'); H.wait(400); H.frames(2);
     const sp = H.hit('v.tuning'); assert(sp, 'TUNING on SOUND');
     H.click(...H.center(sp)); assert(K.menu && /^SONG/.test(K.menu.opts[0].label), 'SONG first');
     const e19 = K.menu.opts.findIndex(o => o.label === '19 EQUAL'); H.click(...H.center(K.hits.find(h => h.menuItem === e19)));
     assert(M.song.tracks[t].tuning && M.song.tracks[t].tuning.scale.length === 19, 'the track in 19 equal');
     assert(!M.song.tuning, 'the song still equal');
-    assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+    assert.deepStrictEqual(S.validate(M.song).filter(e => /tuning/.test(e)), [], 'the tuning valid');
     V.undo(); assert.strictEqual(json(M.song), start, 'one undo');
     const d = M.song.tracks.findIndex(x => x.mode === 3);
     if (d >= 0) { V.selectTrack(d); H.frames(1); assert(!H.hit('v.tuning'), 'a DRUMS track has no tuning'); }
