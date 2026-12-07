@@ -308,6 +308,11 @@ function keyboard() {
   const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
   const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
   const mark = (n, x, w) => { if (n === root) { G.fill(x + 1, y, w - 2, 4, 'amber'); } else if (nsl && n > root && n < root + nsl) G.fill(x + 1, y, w - 2, 2, 'amber'); };
+  // the tuning (2b.4): the track's, the song's; each key's pitch against the nearest equal-tempered one, as a dot
+  // above (sharp) or below (flat) the key's middle, 50 cents at most to its edge
+  const trk = M.song.tracks[U.track] || {}, tun = drum ? null : D.tuningTable(trk.tuning || M.song.tuning, M.song.key);
+  const dev = n => { if (!tun) return 0; const p = tun[n]; return (p - Math.round(p)) * 100; };
+  const dot = (n, x, w, top, ink) => { if (!tun) return; const c = dev(n); if (Math.abs(c) < 1) return; G.fill(Math.round(x + w / 2 - 2), Math.round(top - K.clamp(c, -50, 50) / 50 * 6), 4, 2, c > 0 ? 'amber' : ink); };
   let wi = 0; const blacks = [];
   for (let n = base; wi < nWhite; ++n) {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
@@ -318,20 +323,23 @@ function keyboard() {
     if (!drum && !M.inScale(n, M.song)) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
     if (root >= 0) mark(n, x, kw - 1);
+    dot(n, x, kw - 1, y + 30, 't2');
     // a white key's hit: under the black keys, full width; between them, as wide as the gap (no two keys overlap)
     const bl = [2, 4, 7, 9, 11].includes(pc) ? kw * 0.32 : 0, br = [0, 2, 5, 7, 9].includes(pc) && wi < nWhite - 1 ? kw * 0.32 : 0;
     keyHit('k' + n + '.u', x + bl, y, kw - bl - br - (br ? 0 : 1), h * 0.6, n, y, h, 'k' + n);
     keyHit('k' + n, x, y + h * 0.6, kw - 1, h * 0.4, n, y, h);
     wi++;
   }
-  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
+  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); dot(n, x, kw * 0.64, y + 12, 'white'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
 // the selected sound's SAMPLE operator: the one selected, else the first
 function sampleOpShown() {
   const ops = (V.patch() || {}).ops || [], o = ops[U.op];
   return o && o.type === 'SAMPLE' ? o : ops.find(q => q && q.type === 'SAMPLE') || null;
 }
-const keyTip = n => { const o = sampleOpShown(); if (!o || !V.sampleRoot) return M.noteName(n); const r = V.sampleRoot(o), ns = o.slice === -2 ? (o.slices || []).length : 0;
+const keyTip = n => { const o = sampleOpShown(), tr = M.song.tracks[U.track] || {}, tun = V.drum() ? null : D.tuningTable(tr.tuning || M.song.tuning, M.song.key);
+  if (tun) { const p = tun[n], near = Math.round(p), c = Math.round((p - near) * 1000) / 10; /* (cents, to a tenth) */ return M.noteName(n) + ' sounds ' + (near === n && Math.abs(c) < 0.05 ? 'as written' : M.noteName(near) + (Math.abs(c) >= 0.05 ? ' ' + (c > 0 ? '+' : '') + c + ' cents' : '')); }
+  if (!o || !V.sampleRoot) return M.noteName(n); const r = V.sampleRoot(o), ns = o.slice === -2 ? (o.slices || []).length : 0;
   return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
   K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),

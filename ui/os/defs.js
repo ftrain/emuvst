@@ -75,6 +75,27 @@ D.TUNINGS = (() => {
     { name: 'PELOG', tip: 'Gamelan pelog: seven uneven steps on the white keys', t: { name: 'PELOG', scale: [120, 270, 540, 670, 785, 950, 1200], map: [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6], size: 12, octave: 7, keyed: 1 } },
   ];
 })();
+// each key's pitch as a fractional note (69 is A 440) under a tuning, as the engine's tuningTable (Model.cpp): null
+// for equal temperament. The keys on screen draw it.
+D.tuningTable = (j, songKey) => {
+  if (!j || !Array.isArray(j.scale)) return null;
+  const sc = j.scale.filter(c => typeof c === 'number'), N = sc.length;
+  if (N < 1 || N > 256 || !(sc[N - 1] > 0)) return null;
+  const period = sc[N - 1], map0 = Array.isArray(j.map) ? j.map.map(m => typeof m === 'number' ? m : -1) : [];
+  const M0 = j.size > 0 ? Math.min(j.size, 256) : (map0.length ? map0.length : N);
+  const map = map0.length ? map0.slice(0, M0) : Array.from({ length: M0 }, (_, i) => i); while (map.length < M0) map.push(-1);
+  const D0 = j.octave > 0 ? j.octave : N, root = j.keyed ? 60 + (songKey || 0) : Math.max(0, Math.min(127, j.root == null ? 60 : j.root));
+  const fdiv = (a, b) => Math.floor(a / b), centsOf = deg => { const o = fdiv(deg, N), d = deg - o * N; return o * period + (d === 0 ? 0 : sc[d - 1]); };
+  const cents = [];
+  for (let k = 0; k < 128; ++k) {
+    const m = k - root, c = fdiv(m, M0), i = m - c * M0; let deg = map[i];
+    if (deg < 0) { let b = i; while (b > 0 && map[b] < 0) --b; deg = map[b] < 0 ? 0 : map[b]; }
+    cents.push(centsOf(deg + c * D0));
+  }
+  const hasRef = j.ref >= 0 && j.hz > 0, ref = hasRef ? Math.max(0, Math.min(127, j.ref)) : root;
+  const refNote = hasRef ? 69 + 12 * Math.log2(j.hz / 440) : ref;
+  return cents.map(c => refNote + (c - cents[ref]) / 100);
+};
 // which built-in a tuning is (by name), -1: an imported one, 0: none (equal)
 D.tuningIndex = t => !t ? 0 : D.TUNINGS.findIndex((b, i) => i > 0 && b.name === t.name);
 // a Scala .scl: a description, a count, then each degree in cents (with a '.') or as a ratio (n/d or n); '!' comments

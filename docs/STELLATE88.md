@@ -4516,7 +4516,10 @@ sends' RESONATOR and HARMONIZER follow it too. The tuning is taken at each note'
 The song's TUNING picker reads MTS-ESP and the scale's name in place of EQUAL while it plays (`M.mts`, from the
 status).
 
-**Not yet.** The keys on screen still draw twelve equal keys.
+**The keys on screen** (branch s88-keys) show the selected track's tuning (its own, else the song's): each key
+whose pitch is off the nearest equal-tempered one by a cent or more has a small dot, above the key's middle when
+sharp (amber) and below when flat, as far as 6 px at 50 cents; its tooltip says what it sounds ("E4 sounds E4 -13.7
+cents", "C#4 sounds C4 +63.2 cents" in 19 equal). `D.tuningTable` is the engine's `tuningTable` in JavaScript.
 
 **Tests.** `s88tunings`: a held sine's frequency counted: no tuning is equal (A 440); JUST's third is 5/4 and its
 fifth 3/2 within half a cent, the root at its equal pitch, and it moves with the key; 19 EQUAL's key is 1200/19

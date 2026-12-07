@@ -1052,7 +1052,7 @@ module.exports = (H, assert) => {
   };
   // alternate tunings (2b.4): the Scala reader (cents and ratios, comments, a keyboard map over it); the song's
   // tuning on CHORDS, a track's own on SOUND (SONG by default), each valid in the schema and one undo
-  T['tunings: a Scala scale and keyboard map read; the song\'s on CHORDS and a track\'s own on SOUND, valid, one undo each'] = async () => {
+  T['tunings: a Scala scale and keyboard map read; the song\'s on CHORDS and a track\'s own on SOUND, valid, one undo each; the keys on screen show it'] = async () => {
     const scl = D.parseScl('! meantone.scl\n!\nQuarter-comma meantone\n 3\n!\n 193.157\n 5/4\n 2/1\n', 'meantone.scl');
     assert(scl && scl.scale.length === 3 && scl.scale[0] === 193.157 && Math.abs(scl.scale[1] - 386.314) < 0.001 && scl.scale[2] === 1200, 'cents and ratios: ' + json(scl));
     assert.strictEqual(scl.name, 'QUARTER-COMMA MEANTONE', 'named from its description');
@@ -1068,6 +1068,12 @@ module.exports = (H, assert) => {
     const just = K.menu.opts.findIndex(o => o.label === 'JUST'); assert(just > 0, 'JUST listed');
     H.click(...H.center(K.hits.find(h => h.menuItem === just)));
     assert(M.song.tuning && M.song.tuning.name === 'JUST' && M.song.tuning.keyed === 1, 'the song in just intonation');
+    // the keys on screen: each key's pitch against equal temperament, in its tooltip and as a dot (D.tuningTable, as the engine's)
+    { V.selectTrack(M.song.tracks.findIndex(x => x.mode !== 3)); const tab = D.tuningTable(M.song.tuning, M.song.key), e = (M.song.key + 4) % 12 + 60; H.frames(1);
+      assert(Math.abs((tab[e] - e) * 100 + 13.7) < 0.1, 'the major third 13.7 cents flat: ' + (tab[e] - e) * 100);
+      assert(/sounds .* -13\.7 cents/.test(H.hit('k' + e).tip), 'its key says so: ' + H.hit('k' + e).tip);
+      assert(/as written/.test(H.hit('k' + (60 + M.song.key)).tip), 'the root as written');
+      const t19 = D.tuningTable(D.TUNINGS.find(b => b.name === '19 EQUAL').t, 0); assert(Math.abs(t19[61] - 60 - 12 / 19) < 1e-4 && Math.abs(t19[79] - 72) < 1e-4, '19 equal: a step a key'); }
     assert.deepStrictEqual(S.validate(M.song).filter(e => /tuning/.test(e)), [], 'the tuning valid');
     V.undo(); assert.strictEqual(json(M.song), start, 'one undo');
     const t = M.song.tracks.findIndex(x => x.mode !== 3); V.selectTrack(t); U.pop = null; K.menu = null; H.page('sound'); H.wait(400); H.frames(2);
