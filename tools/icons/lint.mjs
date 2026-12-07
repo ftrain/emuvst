@@ -55,15 +55,30 @@ export function measure(rows) {
       let thin = 0; for (const [a, b] of reg) if (!in2(a, b)) thin++;
       // a thin region (a stroke) is allowed its ends; a filled one only its corners
       out.thin += thin > 2 && thin / reg.length > 0.34 ? thin : 0;
-      // the width of a stroke: the shorter run through each pixel (across or down); strokes are the regions whose
-      // runs are mostly 2 to 4; uneven when the widths disagree
-      const run = (a, b, dx, dy) => { let k = 1; for (let s = 1; at(a + dx * s, b + dy * s) === ch; ++s) k++; for (let s = 1; at(a - dx * s, b - dy * s) === ch; ++s) k++; return k; };
-      const ws = reg.map(([a, b]) => Math.min(run(a, b, 1, 0), run(a, b, 0, 1)));
-      const hist = {}; for (const v of ws) hist[v] = (hist[v] || 0) + 1;
-      const mode = +Object.entries(hist).sort((p, q) => q[1] - p[1])[0][0];
-      // (a stroke: three quarters of it within a pixel of its usual width; a filled shape spreads wider)
-      const near = ws.filter(v => Math.abs(v - mode) <= 1).length, off = ws.filter(v => Math.abs(v - mode) === 1).length;
-      if (reg.length >= 8 && mode >= 2 && mode <= 4 && near / reg.length >= 0.75 && off / reg.length > 0.3) out.uneven += off;
+      // the width of a stroke, as the runs of the region across each row and down each column (a run per segment,
+      // its two ends left out). A stroke at any angle has one of the two nearly constant: a bar across, its columns;
+      // a 45-degree band, its rows. A wobble is that set of runs flipping between two widths (2, 3, 2, 3: a diagonal
+      // 2.2 wide). A filled shape or a ring spreads over many widths and is not a stroke.
+      if (reg.length >= 8) {
+        const inReg = new Set(reg.map(([a, b]) => a + ',' + b)), segs = (horiz) => {
+          const out2 = [];
+          for (let j = 0; j < n; ++j) { let k = 0; for (let i = 0; i <= n; ++i) { const p = horiz ? [i, j] : [j, i]; if (i < n && inReg.has(p[0] + ',' + p[1])) k++; else { if (k) out2.push(k); k = 0; } } }
+          return out2.length > 2 ? out2.slice(1, -1) : [];
+        };
+        const wobble = rs => {
+          if (rs.length < 3) return 0;
+          const hist = {}; for (const v of rs) hist[v] = (hist[v] || 0) + 1;
+          const vals = Object.keys(hist).map(Number).sort((p, q) => p - q);
+          if (vals.length !== 2 || vals[1] - vals[0] !== 1 || vals[0] < 2 || vals[1] > 4) return 0;
+          const lo = Math.min(hist[vals[0]], hist[vals[1]]);
+          return lo >= 2 && lo / rs.length >= 0.3 ? lo : 0;
+        };
+        const R = segs(true), C = segs(false);
+        // the direction the stroke runs in is the one whose runs are the more alike
+        const spread = rs => rs.length ? new Set(rs).size : 99;
+        const w = spread(R) <= spread(C) ? wobble(R) : wobble(C);
+        if (w) out.uneven += w;
+      }
     }
   }
   out.edge = Math.min(x0, y0, n - 1 - x1, n - 1 - y1);

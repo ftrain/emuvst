@@ -110,7 +110,7 @@ function metaphors(b) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const b = await build();
-  const L = lint(b.icons, { src: b.src, waive: b.waive }), lines = report(L.findings);
+  const L = lint(b.icons, { src: b.src, waive: process.env.LINT_NOWAIVE ? {} : b.waive }), lines = report(L.findings);
   const text = emit(b), cur = fs.readFileSync(OUT, 'utf8');
   const a = cur.indexOf(BEGIN), z = cur.indexOf(END);
   if (a < 0 || z < 0) throw new Error('ui/os/icons.js has no generated block');
