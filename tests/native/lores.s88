@@ -60,12 +60,12 @@ swipe 16 80 16 150
 wait 1500
 expect-js S88V.U.lo.sy > 10 && S88V.U.lo.sy === Math.round(S88V.U.lo.sy) && S88V.U.lo.vy === 0
 shot s88native_lores_keys.png
-# MORE, SETUP (the tenth card: row 4, column 1), its name typed on LO-RES's keyboard by a finger
+# MORE, SETUP (the ninth card: row 3, column 3; CHOIR opens from SOUND, not a card), its name typed on LO-RES's keyboard by a finger
 tap 288 186
 wait 100
 js S88C.exec('lo.card', { card: '' })
 wait 50
-tap 50 128
+tap 265 100
 wait 100
 expect-js S88V.U.lo.card === 'setup'
 tap 160 70

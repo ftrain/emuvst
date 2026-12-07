@@ -20,7 +20,7 @@ module.exports = (H, assert) => {
   // QUICK=1 (a merge's check): shorter walks, the invariants still after every step, but not every command need be
   // reached and the coverage files are left as they are. The full walk (the default) is the one before a push.
   const QUICK = !!+(process.env.QUICK || 0);
-  const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 1400)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
+  const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 1700)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
   const write = (f, text) => { if (!QUICK) fs.writeFileSync(f, text); };
   const allReached = (never, msg) => { if (QUICK) { if (never.length) console.log(`     (QUICK: ${never.length} not reached, not checked)`); } else assert.deepStrictEqual(never, [], msg); };
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -297,7 +297,9 @@ module.exports = (H, assert) => {
         if (!pick && rt.page) { const next = LO.navTo(rt.page, rt.view).find(([nid, a]) => !at(nid, a));
           if (next) pick = hs.find(h => h.cmd === next[0] && argsMatch(h, next[1])) || (next[0] === 'lo.view' ? hs.find(h => h.cmd === 'lo.sheet' && (h.args || {}).kind === 'views' && h.args.page === next[1].page) : null) || hs.find(h => h.cmd === 'lo.tab' && argsMatch(h, LO.navTo(rt.page, null)[0][1])) || null;
 }
-        if (!pick) pick = hs.find(h => (local.get('lead:' + key(h)) || 0) < 2 && (([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args))) || (need && cmdsOf(h).includes(need)))) || null;
+        // (a choice that opens its list (kind pick) leads to every value; the control itself before a tab or a card that leads there)
+        const leadOk = h => (local.get('lead:' + key(h)) || 0) < 2 && (([...leads(h, routes)].includes(id) && (!cmdsOf(h).includes(id) || argsMatch(h, args) || h.kind === 'pick')) || (need && cmdsOf(h).includes(need)));
+        if (!pick) pick = (Object.keys(args).length ? hs.find(h => leadOk(h) && h.kind === 'pick' && cmdsOf(h).includes(id) && !argsMatch(h, args)) : null) || hs.find(leadOk) || null;
         if (pick && !mine.includes(pick) && [...leads(pick, routes)].includes(id)) local.set('lead:' + key(pick), (local.get('lead:' + key(pick)) || 0) + 1);
         if (!pick) { // below the fold: the lists to the top, then down a half page at a time looking, then a tap on each thing on the page
           const sc = hs.filter(h => h.cmd === 'view.scroll'), st = h => U.lo.scr[h.id] || (U.lo.sheet && U.lo.sheet.sc) || (K.menu && K.menu.sc) || { y: 0, max: 0 };

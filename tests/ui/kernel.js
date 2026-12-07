@@ -806,17 +806,17 @@ module.exports = (H, assert) => {
     H.frames(1); const f = H.hit('song.bars'); assert(f, 'a bars field for the chosen section'); f.set(12); assert.strictEqual(M.song.sections[0].bars, 12, 'typed'); V.undo();
     U.arrange.follow = 1;
   };
-  T['VOICE without a VOICE operator: the lyric still edits; it says so and makes one (the first empty operator, or the one you pick)'] = async () => {
-    const noV = (i, free) => { const t = M.song.tracks[i]; return t.mode !== 3 && t.patch && !t.patch.ops.some(o => o.type === 'VOICE') && free === t.patch.ops.some(o => (o.type || 'OFF') === 'OFF'); };
-    for (const free of [true, false]) {
-      let t = M.song.tracks.findIndex((x, i) => noV(i, free));
-      if (t < 0) { t = M.song.tracks.findIndex((x, i) => noV(i, !free)); const ops = M.song.tracks[t].patch.ops; if (free) C.exec('op.kind', { k: 3, type: 'OFF' }); else ops.forEach((o, k) => { if ((o.type || 'OFF') === 'OFF') { V.selectTrack(t); C.exec('op.kind', { k, type: 'OSC' }); } }); }
-      V.selectTrack(t); H.page('voice');
-      assert(H.texts.some(x => /has no VOICE operator/.test(x.s)), 'it says so');
-      const k = free ? M.song.tracks[t].patch.ops.findIndex(o => (o.type || 'OFF') === 'OFF') : 2;
-      if (free) H.clickId('vc.add'); else { assert(H.hit('vc.add0') && H.hit('vc.add3'), 'none empty: it asks which'); H.clickId('vc.add2'); }
-      assert.strictEqual(V.patch().ops[k].type, 'VOICE', 'operator ' + 'ABCD'[k] + ' sings'); V.undo();
-    }
+  T['a VOICE operator in SOUND: EXPAND shows the choir director across the four (singers, throat, the vowel square); NARROW gives them back; one undo'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patch && !x.patch.ops.some(o => o.type === 'VOICE')); V.selectTrack(t); H.page('sound');
+    const before = JSON.stringify(M.song);
+    C.exec('op.kind', { k: 2, type: 'VOICE' }); H.frames(1);
+    assert.strictEqual(V.patch().ops[2].type, 'VOICE', 'operator C sings');
+    assert(H.hit('op2.wide'), 'its card has EXPAND'); H.clickId('op2.wide'); H.frames(1);
+    assert(H.hit('vc.square') && H.hit('vc.eng') && H.hit('vc.len') && H.hit('vc.just'), 'the choir director: the square, the engine, the throat, PURE');
+    assert(!H.hit('op0.kind') && H.hit('op2.kind'), 'the VOICE operator alone, the width of four');
+    H.clickId('vc.square'); assert.strictEqual(V.patch().ops[2].vsq, 100, 'a click in the square pulls the vowels to it');
+    H.clickId('op2.wide'); H.frames(1); assert(H.hit('op0.kind') && !H.hit('vc.square'), 'NARROW: the four again');
+    V.undo(); V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'undone');
   };
   T['MODULATE and AUTOMATE from any control: a right-click, a route (from a free LFO) or a lane; the cyan M and the tooltip; the lane picker by group; inserts by their type'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0 && x.patch.ops[0].type !== 'OFF'); V.selectTrack(t); H.page('sound');

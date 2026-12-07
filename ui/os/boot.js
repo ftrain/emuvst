@@ -49,7 +49,7 @@ BS.lines = () => machineLog().concat(B.lines).slice().sort((a, b) => a.t - b.t);
 // the extensions: what a check finds there (a page registered, a table loaded, a capability the host has)
 const V = () => window.S88V, C = () => window.S88C;
 BS.EXT = [
-  { id: 'voice', after: 'samples', label: 'VOICE', icon: 'ex:voice', test: () => V().page('voice') && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
+  { id: 'voice', after: 'samples', label: 'VOICE', icon: 'ex:voice', test: () => V().voicePanel && M.VOICE_TYPES && M.VOICE_TYPES.length + ' SINGERS' },
   { id: 'table', after: 'tables', label: 'TABLE', icon: 'ex:table', test: () => V().page('table') && M.TABLE_ROM.length && M.TABLE_ROM.length + ' SETS' },
   { id: 'cube', after: 'tables', label: 'CUBE', icon: 'ex:cube', test: () => { const n = M.TABLE_ROM.filter(t => t.dims && t.dims[1] > 1 && t.dims[2] > 1).length; return n && n + ' CUBES'; } },
   { id: 'subs', after: 'engine', label: 'SUBS', icon: 'ex:subs', test: () => C().get('sub.add') && 'IN NOTES' },

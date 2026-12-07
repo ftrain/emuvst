@@ -199,7 +199,9 @@ function draw(r) {
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
-  oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A, layers));
+  const wide = V.voiceWideOp ? V.voiceWideOp(pt) : -1; // (a VOICE operator expanded: the choir director, all four wide)
+  if (wide >= 0) opCard(tr, pt, wide, c.x + 6, y, c.w - 12, oh, A, layers);
+  else oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A, layers));
   voice(tr, pt, c.x + 6, c.y + c.h - voiceH, c.w - 12, voiceH, drum);
   // ---- the pop-overs, over everything
   for (let k = 0; k < 4; ++k) {
@@ -257,6 +259,10 @@ function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
   if (t === 'OFF') {
     K.button('op' + k + '.choose', bx, by + 14, bw, 22, { cmd: 'pop.open', args: { id: 'kind' + k }, icon: 'plus', label: 'CHOOSE A KIND', tip: 'Choose the kind of operator ' + OPN[k] });
     return;
+  }
+  if (t === 'VOICE' && V.voiceWideOp && V.voiceWideOp(pt) === k) { // (the choir director: v-voice.js)
+    K.button('op' + k + '.wide', x + w - 150, y + 14, 100, 18, { cmd: 'voice.wide', args: { k }, label: 'NARROW', font: 'small' });
+    V.voicePanel(op, k, bx, by - 4, bw, y + h - 6 - (by - 4)); return;
   }
   if (t === 'MANGLE') { manglePanel(tr, pt, op, k, x, y, w, h, acts); return; }
   // everything at once (no MORE): the main control and the level, the rest, then the envelope, short
@@ -317,8 +323,7 @@ function mainControl(tr, op, k, x, y, w) {
     case 'PLUCK': K.pick(id + 'wave', x, y, w, 18, opBind(k, 'wave', { label: 'PLUCK', opts: D.PLUCK_EXC, get: () => Math.min(op.wave || 0, 3), tip: 'What plucks the string' })); break;
     case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) }); break;
     case 'VOICE': {
-      const words = window.S88V.W ? window.S88V.W.summary(tr) : '';
-      K.button(id + 'lyric', x, y, w, 18, { cmd: 'go.notes', icon: 'pVoice', label: words ? '“' + G.fit(words.toUpperCase(), w - 50, 'ui').replace(/…$/, '') + '”' : 'NO WORDS YET', tip: 'The words it sings. Edit them on NOTES, above the notes' });
+      K.button(id + 'wide', x, y, w, 18, { cmd: 'voice.wide', args: { k }, icon: 'oVOICE', label: 'EXPAND THE CHOIR', font: 'small', tip: C.tipOf('voice.wide', { k }) });
       break; }
     case 'DRUM': K.pick(id + 'model', x, y, w, 18, opBind(k, 'wave', { label: 'DRUM', opts: D.DRUMS, get: () => Math.min(op.wave || 0, D.DRUMS.length - 1), tip: 'Drum model', cols: 2 })); break;
   }
@@ -397,6 +402,7 @@ function back(op, k, x, y, w, heard, tc) {
       F('root', g(row, 1), 'root', { get: () => V.sampleRoot(op) }); row++;
       panVel(); break;
     case 'VOICE':
+      K.pick('op' + k + '.eng', g(row).x, g(row).y, g(row).w, 18, Object.assign(C.bind('voice.engine'), { label: 'ENGINE', lw: 52 })); row++;
       Pk('vt', g(row), 'voiceType', { opts: D.VOICE_TYPES }); row++;
       F('choir', g(row, 0), 'choir'); Pk('harm', g(row, 1), 'harmony', { label: undefined, opts: D.HARMONY }); row++;
       F('vowel', g(row, 0), 'vowel'); F('cons', g(row, 1), 'cons'); row++;

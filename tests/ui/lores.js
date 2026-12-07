@@ -695,6 +695,15 @@ module.exports = (H, assert) => {
       U.words.pick = second; H.frames(1); tapId('lo.n.word'); assert.strictEqual(U.lo.sheet.kind, 'word', 'THE WORD');
       assert(LO.sheetDef(U.lo.sheet).items.some(it => it.cmd === 'words.pron') && LO.sheetDef(U.lo.sheet).items.some(it => it.cmd === 'note.lead'), 'SAY IT AS, EARLIER');
       row('EARLIER'); assert(pat().notes[second].cl > 0, 'earlier, by a finger');
+      // SAY IT AS…: its sounds on the keyboard, OK; then AS THE DICTIONARY HAS IT
+      const word = W.notes(t, M.song.tracks[t].cur)[second].word;
+      if (!U.lo.sheet) tapId('lo.n.word');
+      row('SAY IT AS'); assert(K.dialog && K.edit, 'SAY IT AS: its sounds, to type');
+      if (!K.edit.value) for (const ch of 'HH EY1 L OW0') key(ch); // (the harness's dictionary may not know it: typed)
+      tapId('lo.kb.ok'); assert(!K.dialog, 'OK, done');
+      assert(M.song.pron && M.song.pron[word], 'said this way in this song: ' + JSON.stringify(M.song.pron));
+      if (!U.lo.sheet) tapId('lo.n.word');
+      row('AS THE DICTIONARY HAS IT'); assert(!(M.song.pron && M.song.pron[word] != null), 'as the dictionary has it');
     });
     while (json() !== start && V.canUndo()) V.undo();
     assert.strictEqual(json(), start, 'undo');

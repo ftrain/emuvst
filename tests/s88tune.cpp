@@ -10,7 +10,7 @@
 //   3. every demo song: a track whose patch has no glide and whose notes have no slides never glides
 //   4. the VOICE operator (the formant choir; Paul: "the speech synthesis pitch is slightly off"): its singers' detune
 //      centred on the note (it was +3.6 cents for two singers, +3.0 for four); one singer on held and legato notes from
-//      C2 to C5 and three vowels within 3 cents of the note, settled within 40 ms, drifting at most 4; two and four
+//      C2 to C5 and three vowels within 3 cents of the note, settled within 120 ms (220 legato), drifting at most 4; two and four
 //      singers within 2 cents on average; the CHOIR and CHANT + BEAT demos' singers within 3 cents of their notes
 //   5. the sample library: 96% of its pitched zones play within 3 cents of their note, and the named ones all do
 //   6. the HALL's tail rings on its note as near as a reverb can (an ideal one measured beside it)
@@ -229,6 +229,9 @@ int main() {
                 op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
                 p.find("speech")->set("vib", Json(0));
                 p.set("slop", Json(0));
+                // (the singer's pitch alone: the preset's filter and its sweep, which a tracker can hear as the note, off)
+                p.set("filter", Json(0)); p.set("cut", Json(110));
+                for (auto& m : p.find("mod")->items()) { m.set("src", Json(0)); m.set("amt", Json(0)); }
                 const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9);
                 const auto fr = pitch::track(o.mono, SR);
                 auto cents = [&](double a, double b, int nn) {
@@ -244,7 +247,9 @@ int main() {
                 check(std::fabs(d) <= 4, what + "drifts at most 4 cents (" + std::to_string(d) + ")");
                 check(std::fabs(m2) <= 3, what + "a legato note within 3 cents (" + std::to_string(m2) + ")");
                 const double s1 = arrival(fr, 0, note, 10), s2 = arrival(fr, 1.6, note + 4, 10);
-                check(s1 >= 0 && s1 <= 40 + 22 && s2 >= 0 && s2 <= 40 + 22, what + "settled within 40 ms (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + "; the tracker's half window adds 22)");
+                // (spec 21: a singer's pitch arrives as a singer's does, through a second-order system after a scoop from below:
+                // about 100 ms at the defaults, a legato interval a little longer with its overshoot; it was 40 ms, a step)
+                check(s1 >= 0 && s1 <= 120 + 22 && s2 >= 0 && s2 <= 220 + 22, what + "settled within 120 ms, a legato interval 220 (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + "; the tracker's half window adds 22)");
             }
         }
         for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average (" + std::to_string(sum[n] / cnt[n]) + ")");

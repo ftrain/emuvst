@@ -404,6 +404,46 @@ footer{border-top:2px solid var(--rule);font-size:14px;color:var(--soft)}
   </div>
 </section>
 
+<section class="band" id="sing">
+  <div class="wrap">
+    <h2><span>4b</span>The singing voice <span class="new">NEW</span></h2>
+    <p class="lead">A VOICE operator is a section of a choir: one to four singers, each with a real glottis, a singer's pitch and a throat of three kinds. Every control below is a named destination, for routes and lanes alike.</p>
+    <div class="cols">
+      <div>
+        <div class="scroll"><table>
+          <thead><tr><th>Engine</th><th>How it is made</th><th>Cost, 8 voices x 4 singers</th></tr></thead>
+          <tbody>
+            <tr><td>KLATT</td><td>Five formant resonators in cascade, a nasal pole and zero, a parallel noise branch</td><td>7.0% native, 9.3% WASM</td></tr>
+            <tr><td>TUBE</td><td>A Kelly-Lochbaum waveguide at 2x, 48 sections for 17.5 cm, a nose, lips that radiate, turbulence from the air's own pressure; four singers in four SIMD lanes</td><td>10.4% native, 13.0% WASM</td></tr>
+            <tr><td>FOF</td><td>A grain per formant per period (Rodet), glassy</td><td>10.5% native, 18% WASM</td></tr>
+          </tbody>
+        </table></div>
+        <p>The glottis is the Liljencrants-Fant model, shaped by one number, Rd: 0.3 pressed to 2.7 breathy, band-limited and read once a period, at closure. EFFORT moves Rd, the tilt, the level and the breath together; velocity moves EFFORT. Aspiration is noise gated by the glottal flow. WAVE GLOTTIS reads any ROM wavetable instead.</p>
+        <p>The pitch is a singer's: a second-order system after the note (OVERSHOOT, LEGATO), a SCOOP from below, a vibrato that comes in late and wanders (RATE, DEPTH, DELAY, EVEN). As a soprano climbs past F1 her jaw opens so F1 stays above the pitch.</p>
+      </div>
+      <div>
+        <div class="scroll"><table>
+          <thead><tr><th>The director's</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>PURE</td><td>Each singer pulled to just intonation over the chord's root (5/4, 3/2, 7/4 in a dominant seventh), 200 ms lag</td></tr>
+            <tr><td>SCATTER</td><td>Onsets apart, log-normal, 10 to 60 ms</td></tr>
+            <tr><td>SPREAD</td><td>Each singer starts off pitch and corrects it</td></tr>
+            <tr><td>BLEND</td><td>How alike the singers' throats, glottises and vibratos are</td></tr>
+            <tr><td>STAGE</td><td>The singers placed across the stereo</td></tr>
+            <tr><td>BREATH SYNC</td><td>A breath in before each phrase, the vowel still on the beat</td></tr>
+            <tr><td>WHISTLE</td><td>Overtone singing on harmonic N (a lane plays the overtones)</td></tr>
+            <tr><td>SHAPE</td><td>One conductor's gesture: effort, jaw and vibrato</td></tr>
+          </tbody>
+        </table></div>
+        <p>The vowel square is Story's plane of vocal tract shapes, A(x) = pi/4 (Omega + q1 phi1 + q2 phi2)^2: click a point to sing toward it, aim a path through it as the cube's automorph is aimed, play it from TABLE X and Y lanes. TRACT LENGTH runs 13 to 19 cm without steps.</p>
+<pre>{ type: 'VOICE', choir: 4, harmony: 3, engine: 1,
+  len: 15.6, rd: 0.8, effort: 60, ring: 30,
+  just: 80, scatter: 40, stage: 60, inhale: 50 }</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="band" id="mod">
   <div class="wrap">
     <h2><span>5</span>Modulation</h2>

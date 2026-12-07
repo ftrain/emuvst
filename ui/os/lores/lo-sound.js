@@ -88,7 +88,7 @@ function operator(r, p) {
     // the main control
     if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.morph', { k }, 'MORPH', 'bullseye', { col: 'opTABLE', ink: 'ink' }), B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })] });
     else if (t === 'SAMPLE') rows.push(B('lo.sheet', { kind: 'opSample', k }, 'SAMPLE ' + D.sampleLabel(op), 'oSAMPLE'));
-    else if (t === 'VOICE') rows.push(B('lo.card', { card: 'voice' }, 'WHAT IT SINGS: VOICE', 'pVoice'));
+    else if (t === 'VOICE') rows.push({ row: (LO.VOICE_VIEWS || []).map(vw => B('lo.view', { page: 'sound', v: vw.key }, vw.name, 'pVoice')) });
     else if (t === 'FM') rows.push(op.fixed ? opRow(k, 'hz', 'HZ') : opRow(k, 'ratio', 'RATIO'));
     else if (t === 'OSC') rows.push(B('lo.sheet', { kind: 'opWave', k }, 'WAVE ' + D.waveName(op.wave | 0), 'T_OSC'));
     else rows.push(opRow(k, 'wave', t === 'PLUCK' ? 'PLUCK' : t === 'DRUM' ? 'DRUM' : t === 'PD' ? 'SHAPE' : 'WAVE'));
@@ -98,7 +98,7 @@ function operator(r, p) {
     const ratio = () => t === 'FM' ? [] : op.fixed ? [opRow(k, 'hz')] : [opRow(k, 'ratio', 'RATIO')];
     const wv = op.wave | 0, noise = t === 'OSC' && M.isNoiseWave(wv), clocked = [6, 7, 36, 37, 38].includes(wv);
     const oscMore = noise ? ['pos'].concat(wv === M.W.VELVET || wv === M.W.CRACKLE ? ['dens'] : []) : ([3, 5, 11, 12].includes(wv) ? ['pw'] : M.WAVE_SHAPES[wv] ? ['pos'] : []).concat(['fb', 'sub']);
-    const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: ['pos', 'posY', 'posZ'], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: ['voiceType', 'choir', 'harmony', 'vowel', 'cons', 'breath'], DRUM: ['pos', 'snap'] }[t] || [];
+    const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: ['pos', 'posY', 'posZ'], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: [], DRUM: ['pos', 'snap'] }[t] || [];
     if (t === 'OSC' && wv === M.W.ADDITIVE) rows.push({ h: 44, draw: (x, y, w, h) => V.partialsBox(op, k, x, y, w, h, 'opOSC') });
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
     const pitched = ['FM', 'TABLE', 'PD', 'PLUCK'].includes(t) || (t === 'OSC' && (!noise || clocked));
@@ -164,6 +164,7 @@ LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', 
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: a MANGLE operator's chain)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] }],
-  draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else main(r, p); } });
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] },
+    ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)
+  draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else if (LO.voiceView && LO.voiceView(r, p, v)) { /* the choir director's */ } else main(r, p); } });
 })();

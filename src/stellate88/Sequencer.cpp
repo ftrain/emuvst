@@ -195,6 +195,7 @@ void Engine::stop() {
         for (float& l : rt.lane) l = -1;
         rt.muteHold = -1;
         rt.barK0 = -1;
+        rt.sungEnd = -1e9; // (from here, the first sung note is a phrase's)
         rt.lanePadMask = 0;
         rt.carry.clear(); for (auto& R : rt.lay) { R.carry.clear(); R.barK0 = -1; }
     }
@@ -266,6 +267,7 @@ void Engine::buildTrackBar(int t, long k0) {
     long sceneBar = 0;
     const int scene = sceneFor(c.bar, sceneBar);
     chordsForBar(S, scene, sceneBar, c);
+    for (int b = 0; b < 4; ++b) rt.barChord[b] = c.beat[b];
     // the pads the scene drops on a drum track (looping: the scene launched; none before one is)
     rt.barPadMask = tr.mode == MODE_DRUMS && scene >= 0 && (mode == 1 || loopSceneIdx >= 0) ? S.scenes[size_t(scene)].padMute[t] : 0;
     c.mangles = &tr.patterns[size_t(std::clamp(rt.cur, 0, int(tr.patterns.size()) - 1))].mangles; // (a bar with no pattern: the current one's, for live notes)
@@ -345,6 +347,12 @@ void Engine::scheduleStep(int t, long k) {
         schedule(stepPos(t, k), ev::STEP, t, local & 127, 0);
         Pending& e = pend[numPending - 1];
         e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
+        { // the chord under this step (JUST tunes a choir to its root)
+            const Chord& ch = rt.barChord[std::clamp(int(std::floor(double(j) * D / 4 + 1e-6)), 0, 3)];
+            int tones = 0;
+            for (int q = 0; q < ch.n && q < 6; ++q) tones |= 1 << (((ch.tones[q] % 12) + 12) % 12);
+            e.chord = uint16_t(((ch.root % 12 + 12) % 12) | (tones << 4));
+        }
     }
     const bool drum = tr.mode == MODE_DRUMS;
     // a drum track's pads dropped on this step: the scene's, and the PAD n MUTE lanes' (each holds its last value at -1,
@@ -407,7 +415,12 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
     const double D = DIV_STEPS[tr.div];
     const int K = barSteps(D);
     const bool drum = tr.mode == MODE_DRUMS;
-    const float speechRate = tr.sound(prog >= 0 ? prog : rt.prog).speech.rate;
+    const Patch& sp = tr.sound(prog >= 0 ? prog : rt.prog);
+    const float speechRate = sp.speech.rate;
+    float inhale = 0; // BREATH SYNC: a phrase after a rest starts with a breath in, the note started that much earlier
+    { const auto& Ls = tr.layersOf(rt.layProg); // (a MANGLE operator's layer sings from its own patch)
+      const Patch& ip = lay >= 0 && lay < int(Ls.size()) ? Ls[size_t(lay)].patch : sp;
+      if (singing) for (const auto& o : ip.ops) if (o.type == OP_VOICE) { inhale = o.inhale; break; } }
     {
         const long ks = k0 + std::clamp(long(std::lround(x.t)), 0L, long(K)) ;
         double at = stepPos(t, ks) + (double(x.t) - double(ks - k0)) * D;
@@ -449,6 +462,11 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
                 if (rt.nSung > (1 << 20)) rt.nSung = 64 + (rt.nSung & 63);
             }
         }
+        int fl = x.flags & (MNote::G | MNote::A);
+        if (singing) { // (a note after a rest is a phrase's first: BREATH SYNC breathes in before it, the note started that much early)
+            if (at - rt.sungEnd > D * 0.9) { fl |= NOTE_PHRASE; if (inhale > 0) early += (180 + inhale * 2.2) / 1000 * bpm / 15; } // (Choir::start's length)
+            rt.sungEnd = std::max(rt.sungEnd, at + double(x.len) * D);
+        }
         // a driver's hard restart (section 24): its ticks before the note (never into a slide)
         // (a layer's note restarts the layer's own voices, not the track's: section 30)
         if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G)) {
@@ -457,7 +475,7 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
             if (numPending > b0) pend[numPending - 1].layer = int8_t(lay);
         }
         const int before = numPending;
-        schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
+        schedule(at - early, ev::ON, t, x.n, vel, fl); // (a render shows the note on its step)
         if (numPending > before) { Pending& e = pend[numPending - 1]; e.u = int16_t(u); e.ut = int8_t(ut); e.lead = x.lead; e.layer = int8_t(lay); }
         if (prog >= 0 && numPending > 0 && pend[numPending - 1].type == ev::ON) pend[numPending - 1].pat = int16_t(prog + 1);
         if (!drum && x.len > 0) { const int b2 = numPending; schedule(at + x.len * D - 2 / s16(), ev::OFF, t, x.n, 0); if (numPending > b2) pend[numPending - 1].layer = int8_t(lay); }
@@ -515,6 +533,9 @@ void Engine::sequenceTo(double p1, double limit) {
         TrackRt& rt = trk[size_t(t)];
         const Track& tr = S.tracks[size_t(t)];
         const double D = DIV_STEPS[tr.div];
+        rt.ahead = 0; // a singer that breathes before its phrases is scheduled as far ahead as the breath
+        if (tr.mode != MODE_DRUMS && !tr.words.empty())
+            for (const auto& o : tr.patch.ops) if (o.type == OP_VOICE) { if (o.inhale > 0) rt.ahead = (180 + o.inhale * 2.2 + 160) / 1000 * bpm / 15; break; }
         for (int guard = 0; guard < 4096; ++guard) {
             const double nominal = rt.origin + double(rt.k) * D;
             if (limit >= 0 && nominal >= limit - 1e-9) break;
@@ -529,7 +550,7 @@ void Engine::sequenceTo(double p1, double limit) {
                 continue;
             }
             if (mode == 1 && double(rt.k) * D >= loopLen - 1e-9) { rt.origin += loopLen; rt.k = 0; rt.barK0 = -1; continue; }
-            if (stepPos(t, rt.k) >= p1 + D) break;
+            if (stepPos(t, rt.k) >= p1 + D + rt.ahead) break;
             scheduleStep(t, rt.k);
             rt.k++;
         }

@@ -25,6 +25,10 @@ enum DestField {
     F_MENV_A, F_MENV_D, F_MENV_S, F_MENV_R, F_AMP_A, F_AMP_D, F_AMP_S, F_AMP_R,
     F_LFO_AMOUNT, F_LFO_DELAY, // (op: the LFO, 0..3)
     F_BITS, F_RATE, F_CRUSH, F_SP_RATE, F_SP_SIZE, F_SP_VIB, F_SP_GLIDE,
+    // the singing voice's (the patch's first VOICE operator: spec section 21)
+    F_SG_LEN, F_SG_RD, F_SG_EFFORT, F_SG_RING, F_SG_OPEN, F_SG_TONGUE, F_SG_NASAL, F_SG_GROWL, F_SG_FRY, F_SG_VIBRATE, F_SG_VIBDELAY,
+    F_SG_VIBREG, F_SG_SCOOP, F_SG_OVERSHOOT, F_SG_DICTION, F_SG_LEGATO, F_SG_SHAPE, F_SG_ENGINE, F_SG_VSQ, F_SG_JUST, F_SG_SCATTER,
+    F_SG_SPREAD, F_SG_BLEND, F_SG_STAGE, F_SG_INHALE, F_SG_WHISTLE, F_SG_WHARM,
     F_DRV_SPEED, F_DRV_VIB_DEPTH, F_DRV_VIB_SPEED, F_DRV_VIB_DELAY, F_DRV_PORTA, // the music driver's (section 24)
     F_OP_SUB, F_OP_DENS, F_OP_PMOD, F_LFO_GLIDE, // section 31: an operator's SUB, DENSITY and PITCH MOD; an LFO's GLIDE
     // the track's

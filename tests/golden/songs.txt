@@ -5,11 +5,11 @@ band-acid-house.json	5cc7cb9bba427087
 band-afrobeat.json	5737a0d2808c7c47
 band-bossa.json	0282a4e0d292946a
 band-jazz.json	5db873cc0694ea0f
-chant-beat.json	046dcb6de30b47f8
-choir.json	f17ca23565d92598
+chant-beat.json	cdf868929f4a3c7b
+choir.json	29d912dbd19c7d53
 euclid.json	115ea53f8b023952
 fifty-hertz.json	00be1df260d6246f
-hymn.json	04dd4fdf3af1172c
+hymn.json	4300403cc9cb4568
 init.json	25b412286cb3b383
-river.json	3227d703e070bd52
-trance-gate.json	47e9a5cb946b0e8c
+river.json	6706748d46c99982
+trance-gate.json	659a64ca11b7bb0a

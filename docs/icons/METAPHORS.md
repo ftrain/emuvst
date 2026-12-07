@@ -76,13 +76,13 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:932 |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:931, v-sound:476 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:476 |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:931, v-sound:482 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:482 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | v-driver:346, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:150, scene.launch |
 | `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange, group.mute |
-| `speaker` | 12, 24 | a loudspeaker and its sound: hear it | lo-notes SAY IT, lo-sample:27, sound.audition, sample.audition, drawn in v-sample, voice.say |
+| `speaker` | 12, 24 | a loudspeaker and its sound: hear it | lo-notes SAY IT, lo-sample:27, voice.say, sound.audition, sample.audition, drawn in v-sample |
 | `solo` | 12, 24 | headphones: hear this one alone | pad.solo, track.solo, group.solo |
 | `ruler` | 12, 24 | a wooden ruler: a straight line | lane.tool, lane.line, sub.resize |
 | `flip` | 12 | a shape and its reflection: flip it over | sel.flip |
@@ -99,9 +99,9 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pTable` | 12, 16, 24, 32 | a stack of wave cards: the wavetables | page table |
 | `pMod` | 12, 16, 24, 32 | a jack plug on its patch cord: modulation | page mod, v-mod:89, v-mod:97, mod.modulate |
 | `pSample` | 12, 16, 24, 32 | a cassette: the samples | page sample, go.sample |
-| `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | page voice, go.notes, v-voice:76, words.open, menu.words, words:158 |
+| `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | drawn in v-voice, v-voice:180, v-voice:193, words.open, menu.words, words:158 |
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | drawn in main, mangle.select, v-notes MANGLES |
-| `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, fx.reverbLast, drawn in v-mix, v-mix:441, v-mix:602, v-table:422 |
+| `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, fx.reverbLast, drawn in v-mix, v-mix:441, v-mix:602, v-table:423 |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
 | `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:546 |
 | `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:529 |
@@ -119,15 +119,15 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | lo-sound:132, op.kind, menu.opWave, operator card (v-sound) |
 | `oPD` | 12, 24 | a scope with its sine bent: phase distortion (small) |  |
 | `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | lo-sound:132, op.kind, operator card (v-sound) |
-| `oTABLE` | 12, 24 | a stack of screens, each with its wave, front to back: the wavetable (small) | op.table, table.frame, table.set |
-| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:132, op.kind, operator card (v-sound), v-table:635 |
+| `oTABLE` | 12, 24 | a stack of screens, each with its wave, front to back: the wavetable (small) | op.table, table.frame, table.set, v-voice WAVE |
+| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:132, op.kind, operator card (v-sound), v-table:636 |
 | `oFM` | 12, 24 | a transistor radio: FM, one wave bending another (small) |  |
 | `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | lo-sound:132, op.kind, operator card (v-sound) |
 | `oPLUCK` | 12, 24 | an acoustic guitar: a plucked string (small) |  |
 | `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | lo-sound:132, op.kind, operator card (v-sound) |
 | `oSAMPLE` | 12, 24 | a cassette: a recording (small) | lo-sample:27, drawn in v-sample, menu.opSample, op.sample |
 | `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | lo-sound:132, op.kind, operator card (v-sound) |
-| `oVOICE` | 12, 24 | a singer in profile, hair swept back, mouth open on a note (small) | voice.make, v-voice:38 |
+| `oVOICE` | 12, 24 | a singer in profile, hair swept back, mouth open on a note (small) | op.kind, voice.wide, v-voice:158 |
 | `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | lo-sound:132, op.kind, operator card (v-sound) |
 | `oDRUM` | 12, 24 | a snare drum and its sticks (small) | menu.padSound, preset.load |
 | `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | lo-sound:132, op.kind, operator card (v-sound) |
@@ -143,7 +143,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `smooth16` | 16 | a paintbrush: draws and softens | v-table:16 |
 | `step16` | 16 | a flight of steps: a stepped wave | v-table:16 |
 | `bullseye16` | 16 | a red and white target: aim the automorph | table.aim |
-| `bullseye` | 12, 16, 24 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, table.place, v-table:657 |
+| `bullseye` | 12, 16, 24 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, table.place, v-table:658, ... |
 | `rotate16` | 16 | an arrow going round: turn the cube | table.turn, table.squareOn |
 | `cube16` | 16, 32 | a cube: the frames in three dimensions | v-table CUBE, table.newCube, table.open |
 | `waterfall16` | 16 | three waves one behind the other on a screen: the 3D view | v-table 3D |
@@ -240,7 +240,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `singer` | 16, 24 | a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour) | drawn in v-voice |
+| `singer` | 16, 24 | a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour) |  |
 | `sub` | 12, 24 | three cards stacked: a SUB, a part of a pattern that changes each time round | roll.select, lo-notes DRAW A SUB, drawn in v-arrange, roll.sub, sub.add |
 | `bt:chip` | 12, 16 | a chip on its legs: a part of the machine | drawn in boot |
 | `bt:isd` | 12, 16, 24 | the ISD-88 sound chip: its label striped in the track colours |  |

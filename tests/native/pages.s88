@@ -22,14 +22,19 @@ wait 300
 shot s88native_table.png
 key esc
 expect-js S88V.U.page === 'sound'
-click 566 45
+click 610 45
 expect-js S88V.U.page === 'mod'
-click 648 45
+click 700 45
 expect-js S88V.U.page === 'sample'
 shot s88native_sample.png
-click 736 45
-expect-js S88V.U.page === 'voice'
-click 814 45
+# the choir director is the VOICE operator's own card in SOUND, expanded (the singer's track)
+js S88V.selectTrack(S88.song.tracks.findIndex(t => t.patch && t.patch.ops.some(o => o.type === 'VOICE')))
+js S88C.exec('voice.wide', { k: S88V.patch().ops.findIndex(o => o.type === 'VOICE') })
+expect-js S88V.U.page === 'sound' && S88V.U.voiceWide >= 0
+wait 300
+shot s88native_choir.png
+js S88C.exec('voice.wide', { k: S88V.U.voiceWide })
+click 790 45
 expect-js S88V.U.page === 'mix'
 key space
 wait 1500

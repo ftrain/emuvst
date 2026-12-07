@@ -19,9 +19,10 @@ inline double cents(double hz, double refHz) { return 1200 * std::log2(hz / refH
 inline double midiOf(double hz) { return 69 + 12 * std::log2(hz / 440); }
 
 // YIN over a mono signal: a coarse search at a quarter of the rate (fast), refined at the full rate around the period.
-// hop and win in seconds; frames below floorDb or above maxAp are unvoiced (hz 0).
+// hop and win in seconds; frames below floorDb or above maxAp are unvoiced (hz 0). dip: the first dip under it is the
+// period (0.1 is YIN's own; 0.2 takes a breathy voice's period, and sometimes a strong formant's harmonic)
 inline std::vector<Frame> track(const std::vector<float>& x, double sr, double hop = 0.01, double win = 0.043,
-                                double minHz = 50, double maxHz = 1800, double maxAp = 0.25, double floorDb = -60) {
+                                double minHz = 50, double maxHz = 1800, double maxAp = 0.25, double floorDb = -60, double dip = 0.2) {
     std::vector<Frame> out;
     const int D = 4;
     std::vector<float> y(x.size() / D);
@@ -49,7 +50,7 @@ inline std::vector<Frame> track(const std::vector<float>& x, double sr, double h
         }
         int best = -1;
         for (int tau = tmin4; tau < tmax4; ++tau)
-            if (dn[size_t(tau)] < 0.2 && dn[size_t(tau)] <= dn[size_t(tau + 1)]) { best = tau; break; }
+            if (dn[size_t(tau)] < dip && dn[size_t(tau)] <= dn[size_t(tau + 1)]) { best = tau; break; }
         if (best < 0) { // no dip under the threshold: the global minimum
             double m = 1e9;
             for (int tau = tmin4; tau < tmax4; ++tau) if (dn[size_t(tau)] < m) { m = dn[size_t(tau)]; best = tau; }

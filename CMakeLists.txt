@@ -16,7 +16,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(S88_ENGINE_SOURCES
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
   src/stellate88/Fx.cpp src/stellate88/FxPack.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
-  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
+  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Glottis.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
@@ -261,6 +261,12 @@ target_link_libraries(s88budget PRIVATE s88_engine)
 # The DSP-88 reverbs measured: a note's tail on pitch, RT60 per band, warble, CPU (build/s88reverb [HALL|PLATE|...])
 add_executable(s88reverb tools/reverb_check.cpp)
 target_link_libraries(s88reverb PRIVATE s88_engine)
+
+# The singing voice (spec 21): the TUBE's tract data (build/s88tractfit > src/stellate88/TractData.h) and renders for the
+# ear (build/s88sing [ui] phrase|choir|song ...)
+add_executable(s88tractfit tools/tract_fit.cpp)
+add_executable(s88sing tools/sing_render.cpp)
+target_link_libraries(s88sing PRIVATE s88_engine)
 
 # The formant choir's gain staging: peak and crest per stage, and how linear (build/s88voicegain [ui])
 add_executable(s88voicegain tools/voice_gain.cpp)

@@ -185,8 +185,8 @@ LO.header = (r, p, o = {}) => {
   let cx = x;
   if (card) { LO.btn('lo.back', cx, y, 28, 26, { cmd: 'lo.card', args: { card: '' }, label: '' }); cx += 30; }
   if (p.views && p.views.length > 1) {
-    const cs = K.cols(cx, x + w - cx, p.views.map(v => v.w || '1fr'), 2), cur = LO.viewOf(p.key);
-    p.views.forEach((v, i) => LO.btn('lo.v.' + p.key + '.' + v.key, cs[i][0], y, cs[i][1], 26, { cmd: 'lo.view', args: { page: p.key, v: v.key }, label: v.name, icon: v.icon || null, on: cur === v.key, col: 'select' }));
+    const vs = p.views.filter(v => !v.linked), cs = K.cols(cx, x + w - cx, vs.map(v => v.w || '1fr'), 2), cur = LO.viewOf(p.key); // (a linked view: reached from a button of another, not a tab)
+    vs.forEach((v, i) => LO.btn('lo.v.' + p.key + '.' + v.key, cs[i][0], y, cs[i][1], 26, { cmd: 'lo.view', args: { page: p.key, v: v.key }, label: v.name, icon: v.icon || null, on: cur === v.key || ((p.views.find(q => q.key === cur) || {}).parent === v.key), col: 'select' }));
   } else if (card) { G.icon(p.icon, cx + 2, y + 5, 'ink', 'amber', 16); LO.title(cx + 22, y + 13, x + w - cx - 24, o.title || p.name); }
   return { x: r.x, y: r.y + 29, w: r.w, h: r.h - 29 };
 };

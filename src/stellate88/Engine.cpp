@@ -1,4 +1,5 @@
 #include "EngineRt.h"
+#include "Glottis.h"
 #include "Dests.h"
 #include "VoiceDsp.h"
 #include "OscLib.h"
@@ -50,6 +51,7 @@ Engine::~Engine() {
 
 void Engine::prepare(double rate, int block) {
     sr = rate;
+    sing::lfTables(); // the singing voice's glottal tables, built here rather than on the audio thread
     maxBlock = std::max(16, block);
     trackBuf.assign(size_t(numTracks * 2 * maxBlock), 0.f);
     vblocks.clear(); // four voices' control blocks for a whole block, and the reference's one

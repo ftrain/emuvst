@@ -3,6 +3,7 @@
 // working directory) and checked by the numbers: no NaN or denormals, sane levels, pitch by
 // autocorrelation, formants by LPC, drums that decay, and the CPU it all costs.
 // With S88_WHISPER set to a command (e.g. "python transcribe.py"), the choir's renders are transcribed.
+#include "Formants.h"
 #include "../src/stellate88/Studio.h"
 #include <chrono>
 #include <cmath>
@@ -475,8 +476,10 @@ int main() {
         writeWav("s88_choir_ah.wav", x);
         basic("choir AH", x, 0.05, 1.0);
         const double f0 = pitchOf(x, size_t(0.4 * SR), 8192, 60, 300);
-        const auto fm = formants(x, size_t(0.4 * SR), 16384);
-        std::printf("     AH at A2: F0 %.2f Hz; LPC peaks:", f0);
+        // (the harmonics' envelope's peaks, tests/Formants.h: an LPC of order 14 took the strong fundamental of the LF
+        // glottis, spec 21, for a formant and merged F1 and F2)
+        const auto fm = fmeas::formants(x, size_t(0.4 * SR), 16384, f0, SR);
+        std::printf("     AH at A2: F0 %.2f Hz; formants:", f0);
         for (double f : fm) std::printf(" %.0f", f);
         std::printf("\n");
         check(std::fabs(cents(f0, 110)) < 10, "choir: the fundamental is the note");
@@ -485,12 +488,12 @@ int main() {
         // and IY
         rig.song(patch(voiceOp(1, 0, VT_TENOR), "\"speech\":{\"rate\":100,\"size\":100,\"vib\":0,\"glide\":35}"), 0, "ee");
         const auto y = rig.render(1.2, { { 0.0, 1, 45, 100, 0 }, { 1.0, 0, 45, 0, 0 } });
-        const auto fy = formants(y, size_t(0.4 * SR), 16384);
-        std::printf("     IY: LPC peaks:");
+        const auto fy = fmeas::formants(y, size_t(0.4 * SR), 16384, pitchOf(y, size_t(0.4 * SR), 8192, 60, 300), SR);
+        std::printf("     IY: formants:");
         for (double f : fy) std::printf(" %.0f", f);
         std::printf("\n");
         bool lo = false, hi = false;
-        for (double f : fy) { lo = lo || std::fabs(f - 280) < 60; hi = hi || std::fabs(f - 2250) < 250; }
+        for (double f : fy) { lo = lo || std::fabs(f - 280) < 66; hi = hi || std::fabs(f - 2250) < 250; } // (66: the harmonics' 110 Hz apart)
         check(lo && hi, "choir: IY's formants near 280 and 2250 Hz");
 
         // words: spoken (SAY, one note), and sung (a note per word), alone and as four

@@ -206,6 +206,10 @@ struct Engine::TrackRt : LiveRt {
     long k = 0;
     int pass = 0;
     int playStep = -1, playPass = 0; // (playPass: the pass the step is on, for a SUB's variant)
+    int chordRoot = -1, chordTones = 0; // the chord under the step playing (JUST): its root's pitch class, its intervals as bits
+    Chord barChord[4];                  // the bar's chords, a beat each (buildTrackBar)
+    double sungEnd = -1e9;
+    double ahead = 0;                   // steps scheduled further ahead than one (BREATH SYNC's breath, before the phrase)              // where the last sung note scheduled ends (in steps; BREATH SYNC: a phrase after a rest)
     bool silent = false;          // the scene rests this track (until a pattern is launched on it)
     // the pattern's lanes where it is now: a value 0..127 per destination (< 0: none); laneNow: the first lane's (the LANE source)
     float lane[LD_COUNT] = {};

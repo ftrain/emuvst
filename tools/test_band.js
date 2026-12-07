@@ -445,9 +445,9 @@ const castBad = [];
   singer('BLACK METAL', (s, t, v, ns) => want(v.breath >= 60 && (t.patch.drive || 0) >= 60 && med(ns) >= 57, 'BLACK METAL: not a high rasp'));
   for (const name of ['GRAND OPERA', 'BEL CANTO']) singer(name, (s, t, v, ns) => {
     want(v.voiceType === 3 && (t.patch.speech || {}).vib >= 55 && v.breath <= 10 && med(ns) >= 62, name + ': not a trained soprano (type ' + v.voiceType + ', vib ' + (t.patch.speech || {}).vib + ', median ' + med(ns) + ')');
-    want(s.band.cast && s.band.cast.sing.ring >= 80, name + ': no RING target');
+    want(s.band.cast && s.band.cast.sing.singRing >= 80, name + ': no RING target');
   });
-  singer('VERISMO', (s, t, v) => want(v.voiceType === 1 && s.band.cast.sing.ring >= 80, 'VERISMO: not a trained tenor'));
+  singer('VERISMO', (s, t, v) => want(v.voiceType === 1 && s.band.cast.sing.singRing >= 80, 'VERISMO: not a trained tenor'));
   singer('GOSPEL', (s, t, v) => want((v.voiceType === 2 || v.voiceType === 1) && (t.patch.speech || {}).vib >= 50 && s.band.cast.sing.effort >= 80, 'GOSPEL: not a big chest voice'));
   singer('APPALACHIAN', (s, t, v) => want(v.breath >= 25 && (t.patch.speech || {}).vib <= 15, 'APPALACHIAN: the folk singer is not plain and breathy'));
   singer('K-POP', (s, t, v) => want(v.voiceType >= 2 && v.vowel > 0, 'K-POP: the pop lead is not bright'));

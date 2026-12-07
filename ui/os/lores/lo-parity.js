@@ -73,6 +73,9 @@ LO.parity = () => {
 LO.navTo = (key, view) => {
   const p = LO.page(key); if (!p) return [];
   const steps = p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]];
+  const vw = view && p.views ? p.views.find(v => v.key === view) : null;
+  // (a linked view is reached from a button of its parent view: the parent first, unless the finger is there already)
+  if (vw && vw.linked && vw.parent && LO.viewOf(key) !== view) steps.push(['lo.view', { page: key, v: vw.parent }]);
   if (view && p.views && p.views.length > 1) steps.push(['lo.view', { page: key, v: view }]);
   return steps;
 };

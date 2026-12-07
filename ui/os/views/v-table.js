@@ -85,6 +85,7 @@ const userName = s => { const have = new Set((s.tables || []).map(t => t && t.na
 function editable(set, merge) {
   if (!set.rom) return set;
   const s = M.song, name = userName(s);
+  if (s.tables.length >= 64) { const u = sets().filter(x => !x.rom).pop(); T.set = sets().indexOf(u); K.say('No room for another set. Drawing in ' + u.name); return u; } // (64 sets: the schema's most)
   const u = { name, frames: set.frames.map(f => D.frameToB64(f)) }; const d = dimsOf(set); if (isCube(d)) u.dims = d.slice();
   const ops = [O.insert(['tables'], s.tables.length, u)], op = curOp();
   if (isTableOp(op) && op.table === set.name) ops.push(O.set(opPath().concat('table'), name));

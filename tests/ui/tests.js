@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 12, 'twelve pages (PERFORM is a view of ARRANGE; DRIVER has no tab), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
+    assert.strictEqual(V.pages.length, 11, 'eleven pages (PERFORM is a view of ARRANGE; DRIVER has no tab; VOICE is an operator of SOUND), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {
@@ -689,11 +689,12 @@ module.exports = (H, assert) => {
     // (the lyric is put onto the notes, a word an onset: spec 21.x)
     const wordsOn = t => t.patterns.reduce((a, q) => a + q.notes.filter(n => n.w).length, 0);
     assert(M.song.tracks.some(t => wordsOn(t) > 60), 'the long lyric is on the notes: ' + M.song.tracks.map(wordsOn));
-    // and every page that shows the words shows them within its box, the singer's track selected (VOICE, SOUND's card)
+    // and every page that shows the words shows them within its box, the singer's track selected (SOUND's VOICE card, expanded)
     const sung = M.song.tracks.findIndex(t => wordsOn(t) > 60); keys(sung);
-    for (const pg of ['voice', 'sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
-    { const c = C.ctx(); C.exec('words.set', { idxs: c.pat.notes.map((_, i) => i), syl: ['supercalifragilisticexpi', 'x'.repeat(24), 'supercalifragilisticexpi'].map(w => ({ w })) }); } H.page('voice'); K.lint.clear(); H.frames(2);
-    assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'VOICE: long words fit too');
+    const vk = (V.patch().ops || []).findIndex(o => o && o.type === 'VOICE'); U.voiceWide = vk; U.voiceWideT = U.track; // (the singer's VOICE operator, expanded in SOUND)
+    for (const pg of ['sound', 'notes', 'arrange', 'mix']) { K.lint.clear(); H.page(pg); H.frames(2); assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], pg + ': nothing overflows'); }
+    { const c = C.ctx(); C.exec('words.set', { idxs: c.pat.notes.map((_, i) => i), syl: ['supercalifragilisticexpi', 'x'.repeat(24), 'supercalifragilisticexpi'].map(w => ({ w })) }); } H.page('sound'); K.lint.clear(); H.frames(2);
+    assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], 'SOUND, the VOICE operator expanded: long words fit too'); U.voiceWide = -1;
     V.undo(); V.undo(); assert.strictEqual(json(), before); U.band.seed = seed0;
   };
 

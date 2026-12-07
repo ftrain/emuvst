@@ -1,5 +1,5 @@
 // The phoneme event stream: what WORDS (the lyric, the dictionary, letter-to-sound, stress, syllables, melisma, the
-// NOTES phoneme lane; branch s88-words) hands VOICE (the singing voice; branch s88-sing). Spec section 20.
+// NOTES phoneme lane; branch s88-words) hands VOICE (the singing voice; branch s88-sing). Spec section 21.
 //
 // The unit is a NOTE. Each note the sequencer plays on a singing track gets the phonemes it sings: the onset
 // consonants of its syllable, the nucleus (the vowel it holds for the note's length), the coda consonants. WORDS
