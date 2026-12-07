@@ -106,7 +106,7 @@ const Row ROWS[] = {
     { "GROWL", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_GROWL, 0, 0, 0, false, "SING" },
     { "FRY", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_FRY, 0, 0, 0, false, "SING" },
     { "VIB RATE", "SINGER", DS_VOICE, DC_LIN, 3, 9, F_SG_VIBRATE, 0, 0, 0, false, "SING" },
-    { "VIB DELAY", "SINGER", DS_VOICE, DC_LIN, 0, 2000, F_SG_VIBDELAY, 0, 0, 0, false, "SING" },
+    { "VIB ONSET", "SINGER", DS_VOICE, DC_LIN, 0, 2000, F_SG_VIBDELAY, 0, 0, 0, false, "SING" },
     { "VIB REGULARITY", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_VIBREG, 0, 0, 0, false, "SING" },
     { "SCOOP", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_SCOOP, 0, 0, 0, false, "SING" },
     { "OVERSHOOT", "SINGER", DS_VOICE, DC_LIN, 0, 100, F_SG_OVERSHOOT, 0, 0, 0, false, "SING" },

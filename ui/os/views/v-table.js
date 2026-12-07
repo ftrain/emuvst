@@ -259,10 +259,10 @@ function draw(r) {
   const sh = strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
   const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + sh + 8, vy = ty + 26, vh = c.y + c.h - 6 - vy;
-  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 64, ty, 62, 20, { cmd: 'table.view', args: { v } }));
+  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 64, ty, 62, 20, { cmd: 'table.view', args: { v }, iconSize: 16 }));
   if (T.view === 0) {
     const tb = K.flow(lx + 200, ty, 4);
-    const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '' }));
+    const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '', iconSize: 16 }));
     K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { cmd: 'menu.tableShape', icon: 'plus', label: 'NEW WAVE', menuW: 150, items: () => Object.keys(SHAPES).map(n => ({ cmd: 'table.shape', args: { name: n } })) });
     tb.take(4);
     for (const lab of ['NORM', 'INV', 'REV']) K.button('tb.op' + lab, tb.take(46), ty, 46, 20, { cmd: 'table.frameOp', args: { kind: lab }, label: lab, icon: null });
@@ -527,7 +527,7 @@ function position(set, d, op, plays, live, x, y, w, h) {
     axes.forEach(([key, lab, a], i) => {
       const flat = d[a] < 2;
       const sy = r.y + i * 22;
-      K.slider('tb.' + key, r.x, sy, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? 'This set has one frame along ' + lab + '. Make a cube to use it' : 'Operator ' + 'ABCD'[U.op] + ' position along ' + lab + '. The white mark is the live position' }));
+      K.slider('tb.' + key, r.x, sy, r.w, 18, Object.assign(C.bind('op.value', { k: U.op, key }), { label: lab, lw: 16, vw: 28, min: 0, max: 127, def: 0, col: ['mR', 'mG', 'mB'][a], tip: flat ? 'This set has one frame along ' + lab + '. Make a cube to use it' : 'Operator ' + 'ABCD'[U.op] + ' position along ' + lab + '. The white mark: where it plays' }));
       if (!flat) { const sx = r.x + 16, sw = r.w - 16 - 32, mx = Math.round(sx + 1 + (sw - 2) * clamp(heard[a], 0, 127) / 127); G.fill(mx - 2, sy + 1, 1, 16, 'ink'); G.fill(mx - 1, sy + 1, 2, 16, 'white'); G.fill(mx + 1, sy + 1, 1, 16, 'ink'); } // (heard: the white mark)
     });
   }

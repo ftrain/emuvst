@@ -23,6 +23,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
   'arrange.zoom': "the HI-RES timeline's zoom: LO-RES lists the sections a row each",
   'arrange.scroll': "the HI-RES timeline's scroll: LO-RES's list scrolls under a finger",
   'arrange.follow': "the HI-RES timeline turning its page: LO-RES lights the section playing",
+  'arrange.locate': "the HI-RES timeline's ruler: LO-RES plays the song from a section, a tap on it",
   'perform.set': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.slide': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.expand': "a HI-RES PERFORM row opened to every control: PLAY's sets and MIX show them",
@@ -71,6 +72,9 @@ LO.parity = () => {
 LO.navTo = (key, view) => {
   const p = LO.page(key); if (!p) return [];
   const steps = p.tab === 'more' ? [['lo.tab', { tab: 'more' }], ['lo.card', { card: key }]] : [['lo.tab', { tab: key }]];
+  const vw = view && p.views ? p.views.find(v => v.key === view) : null;
+  // (a linked view is reached from a button of its parent view: the parent first, unless the finger is there already)
+  if (vw && vw.linked && vw.parent && LO.viewOf(key) !== view) steps.push(['lo.view', { page: key, v: vw.parent }]);
   if (view && p.views && p.views.length > 1) steps.push(['lo.view', { page: key, v: view }]);
   return steps;
 };

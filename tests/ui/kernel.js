@@ -249,10 +249,80 @@ module.exports = (H, assert) => {
       const tab = H.hit('page.' + (p.parent || p.key)); assert(tab && tab.y >= 31 && tab.y + tab.h <= 58, p.key + ': its tab (or its parent\'s) on the second row');
     }
     H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.transport.mode, 'PATTERN');
-    H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG');
+    { const n = H.calls.length; H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
+      assert(H.calls.slice(n).some(c => c[0] === 'locate') && !H.calls.slice(n).some(c => c[0] === 'stop'), 'PLAY while looping: the song from the next bar, never a stop'); }
     H.clickId('t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED');
+    H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING'); assert.strictEqual(M.transport.mode, 'SONG', 'PLAY stopped: the song');
+    H.clickId('t.stop'); await H.tick(2);
     // the old routes
     for (const [old, now] of [['#song', 'arrange'], ['#pattern', 'notes'], ['#arrange', 'arrange'], ['#notes', 'notes']]) { location.hash = old; H.winH.hashchange(); assert.strictEqual(U.page, now, old + ' goes to ' + now); }
+  };
+
+  // ------------------------------------------------------------------ SCENE (Paul: "'Scene' doesn't do anything, it cuts out audio. I'd
+  // expect it to play the current scene in a loop. And if I clicked on another scene it'd do that too.")
+  T['transport: SCENE loops the scene and never stops; another scene takes over at the bar; PLAY goes back to the song; the button names it'] = async () => {
+    const go = (st, ev) => X.next(st, ev), kinds = r => r.effects.map(e => e[0]);
+    // the chart: SCENE never stops, PLAY from a loop hands over, the space bar plays the song at start
+    const loop = go(X.initial(), 'LOOP'); assert.strictEqual(loop.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(kinds(loop), ['sceneNow', 'mode', 'rec', 'play'], 'stopped: the scene from its start');
+    let r = go(loop.state, 'LOOP'); assert.strictEqual(r.state.state, 'LOOPING SCENE', 'SCENE again: still looping'); assert.deepStrictEqual(r.effects, [], 'and nothing stops');
+    r = go(go(X.initial(), 'PLAY').state, 'LOOP'); assert.strictEqual(r.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(kinds(r), ['loopHere', 'rec'], 'the song playing: the scene playing loops from the bar, no stop');
+    r = go(loop.state, 'PLAY'); assert.strictEqual(r.state.state, 'PLAYING'); assert.deepStrictEqual(kinds(r), ['rec', 'songFromLoop'], 'PLAY while looping: the song at the bar, no stop');
+    assert.strictEqual(go(X.initial(), 'TOGGLE').state.state, 'PLAYING', 'the space bar at start: the song');
+    r = go(loop.state, { type: 'LAUNCH_SCENE', i: 3, k: 2 }); assert.strictEqual(r.state.state, 'LOOPING SCENE'); assert.deepStrictEqual(r.effects, [['curScene', 3], ['scene', 3]], 'looping: another scene from the bar');
+    r = go(go(X.initial(), 'PLAY').state, { type: 'LAUNCH_SCENE', i: 3, k: 2 }); assert.strictEqual(r.state.state, 'PLAYING'); assert(r.effects.some(e => e[0] === 'song' && e[1] === 2), 'the song playing: its section from the bar');
+    r = go(go(X.initial(), 'PLAY').state, { type: 'LAUNCH_SCENE', i: 3, k: -1 }); assert.strictEqual(r.state.state, 'LOOPING SCENE', 'a scene not in the song loops');
+    // on the screen
+    U.transport = X.initial(); H.page('arrange'); H.frames(1);
+    const s = M.song, c0 = H.calls.length, mode = m => ({ playing: true, posSteps: 0, bar: 0, rec: false, mode: m, metro: false, bpm: 104 });
+    H.key(' '); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING', 'the space bar plays the song'); assert.strictEqual(M.transport.mode, 'SONG');
+    const want = E.sceneIndex(s, s.sections[2].scene);
+    H.statusPatch = { scene: want, transport: mode('SONG') }; H.frames(1); // (the engine: the song is in section 3)
+    H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE');
+    assert(H.calls.slice(c0).some(c => c[0] === 'loopScene' && c[1] === true), 'the scene playing loops from the bar'); assert.strictEqual(M.song.curScene, want, 'it is the current scene');
+    H.statusPatch = { scene: want, transport: mode('PATTERN') }; H.frames(1);
+    assert(H.texts.some(t => t.s === G.fit(s.scenes[want].name, 40, 'small')), 'the SCENE button names the scene looping: ' + s.scenes[want].name);
+    assert(/^Looping /.test(C.tipOf('transport.loop')), 'its tip says it loops: ' + C.tipOf('transport.loop'));
+    const n1 = H.calls.length; H.clickId('t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE', 'SCENE again: still looping');
+    // another scene: from the SCENES list, then a section: each loops from the next bar
+    const other = (want + 1) % s.scenes.length;
+    C.exec('scene.launch', { i: other }); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.song.curScene, other);
+    const sec0 = E.sceneIndex(s, s.sections[0].scene); U.arrange.follow = 0; U.arrange.scroll = 0; H.frames(1); const row = H.hit('song.scenes');
+    H.wait(500); H.click(row.x + 4, row.y + row.h / 2); await H.tick(2);
+    assert.strictEqual(V.chart().state, 'LOOPING SCENE', 'a section clicked while looping: its scene loops'); assert.strictEqual(U.arrange.at, 0);
+    assert.deepStrictEqual(H.calls.slice(n1).filter(c => c[0] === 'launchScene').map(c => c[1]), [other, sec0], 'launched for the bar, once each');
+    assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
+    // PLAY: back to the song, from the looping scene's section
+    H.statusPatch = { scene: sec0, transport: mode('PATTERN') }; H.frames(1);
+    const n2 = H.calls.length; H.clickId('t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
+    assert.deepStrictEqual(H.calls.slice(n2).filter(c => c[0] === 'locate').map(c => c[1]), [0], 'the song from section 1, at the bar'); assert(!H.calls.slice(n2).some(c => c[0] === 'stop'), 'no stop');
+    H.statusPatch = null; H.clickId('t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED', 'STOP stops'); U.arrange.follow = 1;
+  };
+  T['arrange: a click on a section plays the song from its start; a drag moves it, the grip stretches it, a double-click renames, the ruler plays from a bar'] = async () => {
+    U.transport = X.initial(); U.arrange.view = 0; U.arrange.scroll = 0; U.arrange.follow = 0; H.page('arrange'); H.frames(1);
+    const s = M.song, bw = [8, 16, 32][U.arrange.zoom], row = () => H.hit('song.scenes'), yy = () => row().y + row().h / 2, xOf = k => row().x + (E.sectionStart(s, k) + 0.5) * bw;
+    const got = (n, ...kinds) => H.calls.slice(n).filter(c => kinds.includes(c[0]));
+    // stopped: a click on section 2 chooses it and plays the song from its start
+    let n = H.calls.length; H.wait(500); H.click(xOf(1), yy()); await H.tick(2);
+    assert.strictEqual(U.arrange.at, 1, 'chosen'); assert.strictEqual(V.chart().state, 'PLAYING', 'playing the song');
+    assert.deepStrictEqual(got(n, 'locate', 'play', 'stop'), [['locate', 1], ['play']], 'located, then played');
+    // playing: section 3, from the next bar (the engine's locate waits for it)
+    n = H.calls.length; H.wait(500); H.click(xOf(2), yy()); await H.tick(2); assert.strictEqual(U.arrange.at, 2); assert.strictEqual(V.chart().state, 'PLAYING');
+    assert.deepStrictEqual(got(n, 'locate', 'play', 'stop'), [['locate', 2]], 'playing: located, nothing stopped');
+    // a drag moves it and does not play; the grip stretches it and does not play
+    const sc0 = s.sections[0].scene; n = H.calls.length; H.wait(500); H.drag(xOf(0), yy(), xOf(1), yy()); assert.strictEqual(M.song.sections[1].scene, sc0, 'dragged: moved'); V.undo();
+    assert.deepStrictEqual(got(n, 'locate'), [], 'a drag does not play');
+    const b0 = s.sections[0].bars, ex = row().x + b0 * bw - 3; n = H.calls.length; H.wait(500); H.drag(ex, yy(), ex + bw * 2, yy()); assert.strictEqual(M.song.sections[0].bars, b0 + 2, 'the grip'); V.undo();
+    assert.deepStrictEqual(got(n, 'locate'), [], 'the grip does not play');
+    // a double-click renames its scene; it plays once (its first click), not twice
+    n = H.calls.length; H.wait(500); H.dbl(xOf(1), yy()); assert(K.dialog, 'the rename dialog'); K.dialog = null; K.edit = null; H.frames(1);
+    assert.strictEqual(got(n, 'locate').length, 1, 'one locate for a double-click');
+    // the ruler: a bar number clicked plays the song from that bar
+    const ru = H.hit('song.ruler'); n = H.calls.length; H.wait(500); H.click(ru.x + 4.5 * bw, ru.y + ru.h / 2); await H.tick(2);
+    assert.deepStrictEqual(got(n, 'locate').map(c => c[1]), [{ bar: 4 }], 'the ruler: bar 5'); assert.strictEqual(U.arrange.at, V.sectionAtBar(4));
+    // PERFORM: the same click plays from the section
+    H.clickId('t.stop'); await H.tick(2); H.page('perform'); H.frames(1); n = H.calls.length; H.wait(500); H.click(xOf(1), yy()); await H.tick(2);
+    assert.strictEqual(V.chart().state, 'PLAYING', 'PERFORM: a click plays the song'); assert.deepStrictEqual(got(n, 'locate').map(c => c[1]), [1]);
+    H.clickId('t.stop'); await H.tick(2); U.arrange.view = 0; U.arrange.follow = 1; H.page('arrange');
   };
 
   // ------------------------------------------------------------------ bug: floppy export
@@ -567,11 +637,13 @@ module.exports = (H, assert) => {
     for (const f of files) assert(!/K\.(mini)?[kK]nob\b|[kK]nob\s*=\s*\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')), path.basename(f) + ' draws no knob');
     for (const p of VIEWS()) { H.page(p.key); assert(!K.hits.some(h => /knob/i.test(h.kind || '')), p.key + ': no knob region'); }
   };
-  T['icons: made from their vector sources; every icon the pages named exists; colour icons outlined in black'] = async () => {
+  T['icons: made from their vector sources; every icon the pages named exists, at a size it is drawn at; colour icons outlined in black'] = async () => {
     const run = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../../tools/make_icons.mjs'), '--check'], { encoding: 'utf8' });
     assert.strictEqual(run.status, 0, 'ui/os/icons.js is what tools/icons/src makes: ' + run.stderr + run.stdout);
     // every page has been drawn many times by the tests before this one: nothing asked for an icon that is not there
     assert.deepStrictEqual([...H.missingIcons], [], 'icons named on screen that do not exist');
+    // and none asked for at a size it is not drawn at (G.icon never scales; a bigger box needs a bigger drawing)
+    assert.deepStrictEqual([...H.iconAsks].map(([k, w]) => k + ' (' + w + ')'), [], 'icons asked for at sizes they are not drawn at: draw the size, or ask for one it has');
     for (const [n, e] of Object.entries(G.ICONS)) for (const [sz, bm] of Object.entries(e)) {
       assert.strictEqual(bm.length, +sz, n + '@' + sz + ' is square'); assert(bm.every(r => r.length === +sz), n + '@' + sz + ' rows');
       if (/[a-z]/.test(bm.join(''))) assert(bm.join('').includes('#'), n + '@' + sz + ': a colour icon has its outline');

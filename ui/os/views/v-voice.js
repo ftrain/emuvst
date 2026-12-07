@@ -89,7 +89,7 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
   { id: 'voice.square', label: 'THE VOWEL SQUARE', noIcon: 'a drag', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Click or drag to the vowel to sing toward',
     gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = vo(c), P = opPath(c), x = Math.round(a.x), y = Math.round(a.y); const ops = []; if (o.pos !== x) ops.push(O.set(P.concat('pos'), x)); if ((o.posY || 0) !== y) ops.push(O.set(P.concat('posY'), y)); if (!o.vsq) ops.push(O.set(P.concat('vsq'), 100)); return ops; } },
-  { id: 'voice.aim', label: 'AIM', icon: 'bullseye16', on: () => SQ.aim, when: hasV, needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),
+  { id: 'voice.aim', label: 'AIM', icon: 'bullseye', on: () => SQ.aim, when: hasV, needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),
     run: () => { SQ.aim = !SQ.aim; if (!SQ.aim) K.say('The path: done aiming'); } },
   { id: 'voice.aimPoint', label: 'A POINT OF THE PATH', icon: 'bullseye', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Add a point to the path the vowel moves along', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = vo(c), m = isPath(o.morph) ? O.clone(o.morph) : { on: 1, from: { x: o.pos || 0, y: o.posY || 0, z: 0 }, stages: [], loop: 0 };

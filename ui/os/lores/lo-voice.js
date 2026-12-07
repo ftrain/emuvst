@@ -14,7 +14,7 @@ LO.gets['voice.wave'] = () => Math.max(0, D.tableSets(M.song).findIndex(s => s.n
 LO.opts['voice.pathLoop'] = () => ['ONCE', 'LOOP', 'BACK AND FORTH'];
 LO.gets['voice.pathLoop'] = () => ((voiceOp() || {}).morph || {}).loop | 0;
 // (the vowel square's path: a VOICE operator, a point aimed, then its legs and its switches)
-const AIM = [['voice.aim', {}]], PATH = AIM.concat([['voice.aimPoint', {}]]);
+const MAKE = [['op.kind', { type: 'VOICE' }]], AIM = MAKE.concat([['voice.aim', {}]]), PATH = AIM.concat([['voice.aimPoint', {}]]);
 LO.PATHS = LO.PATHS || {};
 LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
@@ -29,6 +29,9 @@ LO.VOICE_VIEWS = [
     'voice.vib', 'voice.rate', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
   { key: 'vowel', name: 'VOWEL', linked: true, parent: 'op', covers: ['voice.square', 'voice.aimPoint', 'voice.pull', 'voice.vowel', 'voice.aim', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop', 'voice.leg'] },
 ];
+// (the rest: a VOICE operator chosen first, so OPERATOR links to the three views)
+['voice.wave', 'voice.wavePos'].forEach(id => { LO.PATHS[id] = MAKE.concat([['voice.glottis', { value: 1 }]]); }); // (a wavetable glottis)
+LO.VOICE_VIEWS.forEach(vw => vw.covers.forEach(id => { if (id.startsWith('voice.') && !LO.PATHS[id]) LO.PATHS[id] = MAKE; }));
 LO.voiceView = (r, p, v) => {
   if (!LO.VOICE_VIEWS.some(x => x.key === v)) return false;
   const b = LO.header(r, p), pt = V.patch(), k = (pt.ops || []).findIndex(q => q && q.type === 'VOICE'), o = pt.ops[k] || {}, tr = V.tr(), rows = [];
@@ -53,7 +56,7 @@ LO.voiceView = (r, p, v) => {
   } else {
     const side = 112;
     rows.push({ h: side, draw: (x, y, w) => V.vowelSquare('lo.vc.sq', x + (w - side) / 2, y, side, { legs: false }) });
-    rows.push({ row: [{ btn: { cmd: 'voice.aim', label: 'AIM', icon: 'bullseye16' } }, { btn: { cmd: 'voice.pathOn', label: 'ON' } }, { btn: { cmd: 'voice.pathClear', label: 'CLEAR' } }] });
+    rows.push({ row: [{ btn: { cmd: 'voice.aim', label: 'AIM' } }, { btn: { cmd: 'voice.pathOn', label: 'ON' } }, { btn: { cmd: 'voice.pathClear', label: 'CLEAR' } }] });
     rows.push({ bar: 'voice.pull', col: 'select' });
     rows.push({ bar: 'voice.vowel', col: 'select' });
     rows.push({ pick: 'voice.pathLoop', label: 'AT THE END' });

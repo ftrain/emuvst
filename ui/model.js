@@ -118,7 +118,7 @@ M.NUM_LFOS = 4; M.MAX_ROUTES = 16; // (a patch with two LFOs loads with LFO 3 an
 // the singing voice's destinations (section 21), in the engine's order (src/stellate88/Dests.cpp): id, group, min, max, int, need
 M.SING_DESTS = [['TRACT LENGTH', 'SINGER', 13, 19, 0, 'SING'], ['RD', 'SINGER', 0.3, 2.7, 0, 'SING'], ['EFFORT', 'SINGER', 0, 100, 0, 'SING'],
   ['RING', 'SINGER', 0, 100, 0, 'SING'], ['OPEN', 'SINGER', -100, 100, 0, 'SING'], ['TONGUE', 'SINGER', -100, 100, 0, 'SING'], ['NASAL', 'SINGER', 0, 100, 0, 'SING'],
-  ['GROWL', 'SINGER', 0, 100, 0, 'SING'], ['FRY', 'SINGER', 0, 100, 0, 'SING'], ['VIB RATE', 'SINGER', 3, 9, 0, 'SING'], ['VIB DELAY', 'SINGER', 0, 2000, 0, 'SING'],
+  ['GROWL', 'SINGER', 0, 100, 0, 'SING'], ['FRY', 'SINGER', 0, 100, 0, 'SING'], ['VIB RATE', 'SINGER', 3, 9, 0, 'SING'], ['VIB ONSET', 'SINGER', 0, 2000, 0, 'SING'],
   ['VIB REGULARITY', 'SINGER', 0, 100, 0, 'SING'], ['SCOOP', 'SINGER', 0, 100, 0, 'SING'], ['OVERSHOOT', 'SINGER', 0, 100, 0, 'SING'], ['DICTION', 'SINGER', 0, 100, 0, 'SING'],
   ['LEGATO', 'SINGER', 0, 100, 0, 'SING'], ['SHAPE', 'SINGER', 0, 100, 0, 'SING'], ['ENGINE', 'SINGER', 0, 2, 1, 'SING'], ['VOWEL PULL', 'SINGER', 0, 100, 0, 'SING'],
   ['BREATH SYNC', 'SINGER', 0, 100, 0, 'SING'], ['WHISTLE', 'SINGER', 0, 100, 0, 'SING'], ['WHISTLE N', 'SINGER', 2, 16, 0, 'WHISTLE'],
