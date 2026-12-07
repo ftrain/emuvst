@@ -11,100 +11,100 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `play` | 12 | a green triangle: go | drawn in lo-arrange, lo-arrange PLAY IT, transport.play, section.launch, sample.play, table.playFrom |
-| `stop` | 12 | a square block: stop | perform.stop, transport.stop, drv.row.add |
-| `rec` | 12 | a red lamp: record | perform.record, sample.resample, transport.rec, tape.grab |
-| `loop` | 12 | an arrow going round: go round again | transport.loop, drv.row.add, v-driver:156, mix.smart |
-| `metro` | 12 | a wooden metronome, its arm swinging | transport.metro, fx.sync, morph.sync |
+| `play` | 12, 24 | a green triangle: go | drawn in lo-arrange, lo-arrange PLAY IT, transport.play, section.launch, sample.play, table.playFrom |
+| `stop` | 12, 24 | a square block: stop | perform.stop, transport.stop, drv.row.add |
+| `rec` | 12, 24 | a red lamp: record | perform.record, sample.resample, transport.rec, tape.grab |
+| `loop` | 12, 24 | an arrow going round: go round again | transport.loop, drv.row.add, v-driver:156, mix.smart |
+| `metro` | 12, 24 | a wooden metronome, its arm swinging | transport.metro, fx.sync, morph.sync |
 
 ## Edit
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `plus` | 12 | a green cross: add one | section.add, lo.sheet, scene.launch, lo-sound KEEP AS A PROGRAM, menu.addTrack, menu.toSong, ... |
-| `del` | 12 | a red X: remove this one | boot:258, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:222, ... |
-| `trash` | 12 | a metal dustbin with its lid: delete | scene.color, lo.sheet, lo-files:45, perform.clearTrack, program.edit, track.remove, ... |
-| `dup` | 12 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
-| `undo` | 12 | an arrow turning back to the left | edit.undo, mix.smartUndo |
-| `redo` | 12 | an arrow turning back to the right | edit.redo |
-| `init` | 12 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, drv.clear, v-files INIT, init.part, mix.flat, ... |
-| `rename` | 12 | a name field and the text cursor: type a new name | section.append, note.word, words.pron, file.rename, track.rename, prog.rename, ... |
+| `plus` | 12, 24 | a green cross: add one | section.add, lo.sheet, scene.launch, lo-sound KEEP AS A PROGRAM, menu.addTrack, menu.toSong, ... |
+| `del` | 12, 24 | a red X: remove this one | boot:265, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:231, ... |
+| `trash` | 12, 24 | a metal dustbin with its lid: delete | scene.color, lo.sheet, lo-files:45, perform.clearTrack, program.edit, track.remove, ... |
+| `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
+| `undo` | 12, 24 | an arrow turning back to the left | edit.undo, mix.smartUndo |
+| `redo` | 12, 24 | an arrow turning back to the right | edit.redo |
+| `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, drv.clear, v-files INIT, init.part, mix.flat, ... |
+| `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, note.word, words.pron, file.rename, track.rename, prog.rename, ... |
 | `check` | 12 | a green tick: done |  |
-| `power` | 12 | the power switch sign: on and off | insert.bypass, lane.on, mangle.bypass, track.eqOn, morph.on |
-| `gear` | 12 | a steel cog: settings | kit:619, dialog title (kit) |
+| `power` | 12, 24 | the power switch sign: on and off | insert.bypass, lane.on, mangle.bypass, track.eqOn, morph.on |
+| `gear` | 12, 24 | a steel cog: settings | kit:748, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:240, mix.slot, drawn in v-mix, v-mix:414, ... |
-| `random` | 12 | two arrows crossing: shuffled | lane.randomize, sample.chop |
-| `dice` | 12 | a die showing five: at random | band.any, remix.dice, band.another |
+| `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize, sample.chop |
+| `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.another |
 | `bake` | 12 | a loaf of bread: bake into notes |  |
-| `fill` | 12 | two drumsticks over a drum: a fill | lo-arrange ANOTHER COLOUR, transport.fill, scene.color |
-| `more16` | 12, 16 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
-| `smartmix` | 12 | a fader and a magic sparkle over it: the mix set by itself | mix.smart, v-mix:354 |
+| `fill` | 12, 24 | two drumsticks over a drum: a fill | lo-arrange ANOTHER COLOUR, transport.fill, scene.color |
+| `more16` | 12, 16, 32 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
+| `smartmix` | 12, 24 | a fader and a magic sparkle over it: the mix set by itself | mix.smart, v-mix:354 |
 
 ## Arrows
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `up` | 12 | a blue arrow up | lo.scroll, prog.transpose, drv.scroll, notes.transpose, perform.expand, sample.prev, ... |
-| `down` | 12 | a blue arrow down | lo.scroll, prog.transpose, drv.scroll, notes.transpose, perform.expand, sample.next, ... |
-| `left` | 12 | a blue arrow left | lo.card, lo.track, lo.scroll, lo.page, keys.octDown, insert.move, ... |
-| `right` | 12 | a blue arrow right | lo.track, lo.scroll, lo.page, keys.octUp, arrange.follow, arrange.scroll, ... |
-| `caret` | 12 | a small black triangle: a menu opens here | drawn in kit, lo.sheet, drawn in lo-kit, menu.section, menu.insertSlot, menu.dest, ... |
+| `up` | 12, 24 | a blue arrow up | lo.scroll, prog.transpose, drv.scroll, notes.transpose, perform.expand, sample.prev, ... |
+| `down` | 12, 24 | a blue arrow down | lo.scroll, prog.transpose, drv.scroll, notes.transpose, perform.expand, sample.next, ... |
+| `left` | 12, 24 | a blue arrow left | lo.card, lo.track, lo-kit:204, lo.scroll, lo.page, keys.octDown, ... |
+| `right` | 12, 24 | a blue arrow right | lo.track, lo-kit:205, lo.scroll, lo.page, keys.octUp, arrange.follow, ... |
+| `caret` | 12, 24 | a small black triangle: a menu opens here | drawn in kit, lo.sheet, drawn in lo-kit, menu.section, menu.insertSlot, menu.dest, ... |
 
 ## Files
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `save` | 12 | a 3.5" floppy disk: keep it | lo-files:43, file.save, file.saveAs, groove.save, sound.keep |
-| `open` | 12 | a yellow folder, open | files.tab, file.open, v-files DISK BOX, disk.open |
-| `export` | 12 | a green arrow out of a tray: send it out | file.export |
-| `import` | 12 | a blue arrow into a tray: bring it in | preset.load, sample.import, file.import, sel.paste |
+| `save` | 12, 24 | a 3.5" floppy disk: keep it | lo-files:43, file.save, file.saveAs, groove.save, sound.keep |
+| `open` | 12, 24 | a yellow folder, open | files.tab, file.open, v-files DISK BOX, disk.open |
+| `export` | 12, 24 | a green arrow out of a tray: send it out | file.export |
+| `import` | 12, 24 | a blue arrow into a tray: bring it in | preset.load, sample.import, file.import, sel.paste |
 | `newdoc` | 12, 16, 24 | a clean page, its corner turned, and a green plus: a new one | song.init, file.new, prog.new, v-files NEW SONG, v-files:90 |
-| `folder` | 12 | a yellow folder: a category | lo.sheet, lo-files:58, lo-sample:28, presets.cat, drawn in v-files, v-notes:810, ... |
-| `star` | 12 | a gold star: a preset, a favourite | band.mixIn, lo-chords:29, lo-files:43, lo.sheet, app.about, preset.load, ... |
+| `folder` | 12, 24 | a yellow folder: a category | lo.sheet, lo-files:58, lo-sample:28, presets.cat, drawn in v-files, v-notes:810, ... |
+| `star` | 12, 24 | a gold star: a preset, a favourite | band.mixIn, lo-chords:30, lo-files:43, lo.sheet, app.about, preset.load, ... |
 | `newnotes` | 12 | a note and a green plus: a new pattern | cell.newNotes |
 
 ## Notes tools
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pencil` | 12 | a yellow pencil: draw | lo-notes DRAW, roll.draw, note.add, drum.hit, lane.tool, lane.set, ... |
+| `pencil` | 12, 24 | a yellow pencil: draw | lo-notes DRAW, roll.draw, note.add, drum.hit, lane.tool, lane.set, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
-| `hand` | 12 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, insert.move, ... |
-| `piano` | 12 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes DRAW |
+| `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, insert.move, ... |
+| `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | page keys, keys.note, keys.play, notes.view, v-notes DRAW |
 | `steps` | 12 | two rows of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12, 16, 24, 32 | three note heads on one stem, on the staff: a chord | page chords, go.chords, chord.select, scene.prog, menu.sceneProg, drawn in v-chords, ... |
-| `scale` | 12 | a horseshoe magnet: snap to the scale | track.snap |
+| `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
-| `accent` | 12 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:895 |
-| `slide` | 12 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:894, v-sound:361 |
+| `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:895 |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:894, v-sound:361 |
 | `smooth` | 12 | a clothes iron: smooth it out | v-driver:216, v-mix:184, page glideMode, v-sound:361 |
 | `jump` | 12 | a lightning bolt: at once | perform.smooth |
 | `stairs` | 12 | a staircase: in steps | v-driver:156, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:142, scene.launch |
-| `mute` | 12 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange |
-| `speaker` | 12 | a loudspeaker and its sound: hear it | voice.say, lo-sample:25, sample.audition, drawn in v-sample |
-| `solo` | 12 | headphones: hear this one alone | pad.solo, track.solo |
-| `ruler` | 12 | a wooden ruler: a straight line | lane.tool, lane.line, sub.resize |
+| `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange |
+| `speaker` | 12, 24 | a loudspeaker and its sound: hear it | voice.say, lo-sample:25, sample.audition, drawn in v-sample |
+| `solo` | 12, 24 | headphones: hear this one alone | pad.solo, track.solo |
+| `ruler` | 12, 24 | a wooden ruler: a straight line | lane.tool, lane.line, sub.resize |
 | `flip` | 12 | a shape and its reflection: flip it over | sel.flip |
-| `follow` | 12, 16 | two notes riding a chord line as it steps up: the notes follow the chords | track.follow, menu.follow, follow.adopt |
+| `follow` | 12, 16, 24 | two notes riding a chord line as it steps up: the notes follow the chords | track.follow, menu.follow, follow.adopt |
 | `stutter` | 12 | a rubber stamp: the same slice again and again (small) | remix.pad |
 
 ## Pages and track kinds
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pSong` | 12, 16, 24 | clips laid out on their lanes: the arrangement | page arrange, page setup, song.template, v-files:93, drawn in v-files |
-| `pPattern` | 12, 16, 24 | two quavers, beamed: the notes | page notes, lo.sheet, cell.set, menu.cell, lane.automate |
-| `pSound` | 12, 16, 24 | the ISD-88 sound chip on its legs, its label striped in the eight track colours | lo-arrange:105, lo-sound EDIT , page sound, section.pc, go.sound, v-driver:156, ... |
-| `pTable` | 12, 16, 24 | a stack of wave cards: the wavetables | page table |
-| `pMod` | 12, 16, 24 | a jack plug on its patch cord: modulation | page mod, v-mod:63, v-mod:71, mod.modulate |
-| `pSample` | 12, 16, 24 | a cassette: the samples | page sample, go.sample |
-| `pVoice` | 12, 16, 24 | a microphone on its stand: the singer | words.open, page voice, go.voice, v-voice:78, words:151 |
+| `pSong` | 12, 16, 24, 32 | clips laid out on their lanes: the arrangement | page arrange, page setup, song.template, v-files:93, drawn in v-files |
+| `pPattern` | 12, 16, 24, 32 | two quavers, beamed: the notes | page notes, lo.sheet, cell.set, menu.cell, lane.automate |
+| `pSound` | 12, 16, 24, 32 | the ISD-88 sound chip on its legs, its label striped in the eight track colours | lo-arrange:105, lo-sound EDIT , page sound, section.pc, go.sound, v-driver:156, ... |
+| `pTable` | 12, 16, 24, 32 | a stack of wave cards: the wavetables | page table |
+| `pMod` | 12, 16, 24, 32 | a jack plug on its patch cord: modulation | page mod, v-mod:63, v-mod:71, mod.modulate |
+| `pSample` | 12, 16, 24, 32 | a cassette: the samples | page sample, go.sample |
+| `pVoice` | 12, 16, 24, 32 | a microphone on its stand: the singer | words.open, page voice, go.voice, v-voice:78, words:151 |
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | drawn in main, mangle.select, v-notes MANGLES |
-| `pMix` | 12, 16, 24 | three faders: the mixer | page mix, v-mix:280, v-mix:444, v-table:365 |
-| `pPerform` | 12, 16, 24 | four drum pads, one lit: play it live | page play, view.lores |
-| `pBand` | 12, 16, 24 | a chart of the stars: the band, Stellate | page band, main:489, v-files:99 |
-| `pFiles` | 12, 16, 24 | a box of floppy disks: your songs | page files, menu.song, main:472 |
+| `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, v-mix:280, v-mix:444, v-table:365 |
+| `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
+| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:539, v-files:99 |
+| `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:522 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | defs table, drawn in lo-play, track header (lo-play), track.add, track.addPreset, drawn in main, ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), track header (v-mix), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | defs table, track header (lo-play), pad.mute, menu.pads, track.add, track.addPreset, ... |
@@ -113,26 +113,26 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `oMANGLE` | 12 | a laundry mangle: the notes fed through its rollers come out changed (small) |  |
-| `T_MANGLE` | 12, 16, 32 | a laundry mangle: the notes fed through its rollers come out changed | lo-sound:110, op.kind, operator card (v-sound) |
+| `oMANGLE` | 12, 24 | a laundry mangle: the notes fed through its rollers come out changed (small) |  |
+| `T_MANGLE` | 12, 16, 24, 32 | a laundry mangle: the notes fed through its rollers come out changed | lo-sound:110, op.kind, operator card (v-sound) |
 | `oOSC` | 12, 16, 24 | a scope showing a sine: the oscillator (small) |  |
-| `T_OSC` | 12, 16, 32 | a scope showing a sine: the oscillator | lo-sound:110, op.kind, operator card (v-sound) |
-| `oPD` | 12 | a scope with its sine bent: phase distortion (small) |  |
-| `T_PD` | 12, 16, 32 | a scope with its sine bent: phase distortion | lo-sound:110, op.kind, operator card (v-sound) |
-| `oTABLE` | 12 | a stack of screens, each with its wave, front to back: the wavetable (small) | op.table, table.frame, table.set |
-| `T_TABLE` | 12, 16, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:110, op.kind, operator card (v-sound), v-table:518 |
-| `oFM` | 12 | a transistor radio: FM, one wave bending another (small) |  |
-| `T_FM` | 12, 16, 32 | a transistor radio: FM, one wave bending another | lo-sound:110, op.kind, operator card (v-sound) |
-| `oPLUCK` | 12 | an acoustic guitar: a plucked string (small) |  |
-| `T_PLUCK` | 12, 16, 32 | an acoustic guitar: a plucked string | lo-sound:110, op.kind, operator card (v-sound) |
-| `oSAMPLE` | 12 | a cassette: a recording (small) | lo-sample:25, drawn in v-sample, menu.opSample, op.sample |
-| `T_SAMPLE` | 12, 16, 32 | a cassette: a recording | lo-sound:110, op.kind, operator card (v-sound) |
-| `oVOICE` | 12 | a singer in profile, hair swept back, mouth open on a note (small) | voice.make, v-voice:40 |
-| `T_VOICE` | 12, 16, 32 | a singer in profile, hair swept back, mouth open on a note | lo-sound:110, op.kind, operator card (v-sound) |
-| `oDRUM` | 12 | a snare drum and its sticks (small) | menu.padSound, preset.load |
-| `T_DRUM` | 12, 16, 32 | a snare drum and its sticks | lo-sound:110, op.kind, operator card (v-sound) |
-| `oOFF` | 12 | an empty socket: nothing plugged in (small) |  |
-| `T_OFF` | 12, 16, 32 | an empty socket: nothing plugged in | lo-sound:110, op.kind, operator card (v-sound) |
+| `T_OSC` | 12, 16, 24, 32 | a scope showing a sine: the oscillator | lo-sound:110, op.kind, operator card (v-sound) |
+| `oPD` | 12, 24 | a scope with its sine bent: phase distortion (small) |  |
+| `T_PD` | 12, 16, 24, 32 | a scope with its sine bent: phase distortion | lo-sound:110, op.kind, operator card (v-sound) |
+| `oTABLE` | 12, 24 | a stack of screens, each with its wave, front to back: the wavetable (small) | op.table, table.frame, table.set |
+| `T_TABLE` | 12, 16, 24, 32 | a stack of screens, each with its wave, front to back: the wavetable | lo-sound:110, op.kind, operator card (v-sound), v-table:518 |
+| `oFM` | 12, 24 | a transistor radio: FM, one wave bending another (small) |  |
+| `T_FM` | 12, 16, 24, 32 | a transistor radio: FM, one wave bending another | lo-sound:110, op.kind, operator card (v-sound) |
+| `oPLUCK` | 12, 24 | an acoustic guitar: a plucked string (small) |  |
+| `T_PLUCK` | 12, 16, 24, 32 | an acoustic guitar: a plucked string | lo-sound:110, op.kind, operator card (v-sound) |
+| `oSAMPLE` | 12, 24 | a cassette: a recording (small) | lo-sample:25, drawn in v-sample, menu.opSample, op.sample |
+| `T_SAMPLE` | 12, 16, 24, 32 | a cassette: a recording | lo-sound:110, op.kind, operator card (v-sound) |
+| `oVOICE` | 12, 24 | a singer in profile, hair swept back, mouth open on a note (small) | voice.make, v-voice:40 |
+| `T_VOICE` | 12, 16, 24, 32 | a singer in profile, hair swept back, mouth open on a note | lo-sound:110, op.kind, operator card (v-sound) |
+| `oDRUM` | 12, 24 | a snare drum and its sticks (small) | menu.padSound, preset.load |
+| `T_DRUM` | 12, 16, 24, 32 | a snare drum and its sticks | lo-sound:110, op.kind, operator card (v-sound) |
+| `oOFF` | 12, 24 | an empty socket: nothing plugged in (small) |  |
+| `T_OFF` | 12, 16, 24, 32 | an empty socket: nothing plugged in | lo-sound:110, op.kind, operator card (v-sound) |
 
 ## Wavetable tools
 
@@ -143,12 +143,12 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `smooth16` | 16 | a paintbrush: draws and softens | v-table:16 |
 | `step16` | 16 | a flight of steps: a stepped wave | v-table:16 |
 | `bullseye16` | 16 | a red and white target: aim the automorph | table.aim |
-| `bullseye` | 12, 16 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, v-table:540 |
+| `bullseye` | 12, 16, 24 | a red and white target: aim at a frame | op.morph, table.morphTo, table.aimAt, morph.aimPoint, v-table:540 |
 | `rotate16` | 16 | an arrow going round: turn the cube | table.turn, table.squareOn |
-| `cube16` | 16 | a cube: the frames in three dimensions | v-table CUBE, table.newCube, table.open |
+| `cube16` | 16, 32 | a cube: the frames in three dimensions | v-table CUBE, table.newCube, table.open |
 | `waterfall16` | 16 | three waves one behind the other on a screen: the 3D view | v-table 3D |
 | `morph16` | 16 | an arrow into a frame: morph to here |  |
-| `opentable` | 12, 16 | the wavetable cube and an arrow out of it: open the table | op.toTable |
+| `opentable` | 12, 16, 24 | the wavetable cube and an arrow out of it: open the table | op.toTable |
 
 ## Effects: inserts and sends
 
@@ -183,68 +183,68 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `rx:STUTTER` | 12, 16 | a rubber stamp and its prints: the same slice again and again | remix.pad |
-| `rx:SLOWDOWN` | 16 | a snail: it slows to a halt | remix.pad |
-| `rx:SPEED UP` | 16 | a rocket on its fins: it winds up and takes off | remix.pad |
-| `rx:HALF TIME` | 16 | a minim: each beat held twice as long | remix.pad |
-| `rx:DOUBLE TIME` | 16 | two semiquavers beamed: twice as many beats | remix.pad |
-| `rx:REVERSE` | 16 | a U-turn sign: backwards | remix.pad |
-| `rx:SHUFFLE` | 16 | two playing cards: the slices dealt in another order | remix.pad |
-| `rx:SCRATCH` | 16 | a record under the needle: back and forth by hand | remix.pad |
-| `rx:GATE` | 16 | a garden gate between its posts: open, shut, open, in time | remix.pad |
-| `rx:BUILD` | 16 | a wall of bricks rising: the build to the drop | remix.pad |
-| `rx:ECHO OUT` | 16 | a megaphone calling out, the echoes fading | remix.pad |
-| `rx:FILTER DROP` | 16 | a funnel letting a drop through: the filter closes, then the drop | remix.pad |
-| `rx:AUTO REMIX` | 16 | a robot: the machine remixes by itself | remix.pad |
+| `rx:STUTTER` | 12, 16, 32 | a rubber stamp and its prints: the same slice again and again | remix.pad |
+| `rx:SLOWDOWN` | 16, 32 | a snail: it slows to a halt | remix.pad |
+| `rx:SPEED UP` | 16, 32 | a rocket on its fins: it winds up and takes off | remix.pad |
+| `rx:HALF TIME` | 16, 32 | a minim: each beat held twice as long | remix.pad |
+| `rx:DOUBLE TIME` | 16, 32 | two semiquavers beamed: twice as many beats | remix.pad |
+| `rx:REVERSE` | 16, 32 | a U-turn sign: backwards | remix.pad |
+| `rx:SHUFFLE` | 16, 32 | two playing cards: the slices dealt in another order | remix.pad |
+| `rx:SCRATCH` | 16, 32 | a record under the needle: back and forth by hand | remix.pad |
+| `rx:GATE` | 16, 32 | a garden gate between its posts: open, shut, open, in time | remix.pad |
+| `rx:BUILD` | 16, 32 | a wall of bricks rising: the build to the drop | remix.pad |
+| `rx:ECHO OUT` | 16, 32 | a megaphone calling out, the echoes fading | remix.pad |
+| `rx:FILTER DROP` | 16, 32 | a funnel letting a drop through: the filter closes, then the drop | remix.pad |
+| `rx:AUTO REMIX` | 16, 32 | a robot: the machine remixes by itself | remix.pad |
 
 ## Mangles
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `mg:EUCLID` | 12 | five beads spaced evenly round a ring: a Euclidean rhythm | lo-notes:391, mangle.add |
-| `mg:GROOVE` | 12 | a black record, its grooves catching the light: the groove of a genre | lo-notes:391, mangle.add |
-| `mg:ARP` | 12 | a harp: the notes of a chord one at a time | lo-notes:391, v-driver:156, mangle.add |
-| `mg:PROGRESSION` | 12 | a row of chord cards: a progression | lo-notes:391, mangle.add |
-| `mg:ACID` | 12 | the acid smiley: a 303 line | lo-notes:391, mangle.add |
-| `mg:THEME` | 12 | a songbird: a theme to sing over the chords | lo-notes:391, mangle.add |
-| `mg:FOLLOW` | 12 | footprints: transposes the notes to follow the chords | lo-notes:391, mangle.add |
-| `mg:SCALE` | 12 | a magnet: snaps the notes to the scale | lo-notes:391, mangle.add |
-| `mg:CHORD` | 12 | the chord: each note becomes a chord | lo-notes:391, mangle.add |
-| `mg:HARMONY` | 12 | two bells ringing together: a second voice a third away | lo-notes:391, mangle.add |
-| `mg:STRUM` | 12 | a plectrum: the chord strummed | lo-notes:391, mangle.add |
-| `mg:OCTAVE` | 12 | a ladder: up and down the octaves | lo-notes:391, mangle.add |
-| `mg:SLIDE` | 12 | the playground slide: slides and accents, 303 style | lo-notes:391, mangle.add |
-| `mg:VELOCITY` | 12 | a hammer: how hard each note is struck | lo-notes:391, mangle.add |
-| `mg:HUMANIZE` | 12 | a person: loosened, like a human plays | lo-notes:391, mangle.add |
-| `mg:THIN` | 12 | scissors: drops notes at random | lo-notes:391, mangle.add |
-| `mg:ROLL` | 12 | two drumsticks side by side: notes into rolls | lo-notes:391, mangle.add |
-| `mg:ECHO` | 12 | a bouncing ball, each bounce smaller: notes echoed as notes | lo-notes:391, mangle.add |
-| `mg:DEVELOP` | 12 | a seedling in its pot: the theme develops | lo-notes:391, mangle.add |
+| `mg:EUCLID` | 12, 24 | five beads spaced evenly round a ring: a Euclidean rhythm | lo-notes:391, mangle.add |
+| `mg:GROOVE` | 12, 24 | a black record, its grooves catching the light: the groove of a genre | lo-notes:391, mangle.add |
+| `mg:ARP` | 12, 24 | a harp: the notes of a chord one at a time | lo-notes:391, v-driver:156, mangle.add |
+| `mg:PROGRESSION` | 12, 24 | a row of chord cards: a progression | lo-notes:391, mangle.add |
+| `mg:ACID` | 12, 24 | the acid smiley: a 303 line | lo-notes:391, mangle.add |
+| `mg:THEME` | 12, 24 | a songbird: a theme to sing over the chords | lo-notes:391, mangle.add |
+| `mg:FOLLOW` | 12, 24 | notes riding the chord line: transposes the notes to follow the chords | lo-notes:391, mangle.add |
+| `mg:SCALE` | 12, 24 | a magnet: snaps the notes to the scale | lo-notes:391, mangle.add |
+| `mg:CHORD` | 12, 24 | the chord: each note becomes a chord | lo-notes:391, mangle.add |
+| `mg:HARMONY` | 12, 24 | two bells ringing together: a second voice a third away | lo-notes:391, mangle.add |
+| `mg:STRUM` | 12, 24 | a plectrum: the chord strummed | lo-notes:391, mangle.add |
+| `mg:OCTAVE` | 12, 24 | a ladder: up and down the octaves | lo-notes:391, mangle.add |
+| `mg:SLIDE` | 12, 24 | the playground slide: slides and accents, 303 style | lo-notes:391, mangle.add |
+| `mg:VELOCITY` | 12, 24 | a hammer: how hard each note is struck | lo-notes:391, mangle.add |
+| `mg:HUMANIZE` | 12, 24 | a person: loosened, like a human plays | lo-notes:391, mangle.add |
+| `mg:THIN` | 12, 24 | scissors: drops notes at random | lo-notes:391, mangle.add |
+| `mg:ROLL` | 12, 24 | two drumsticks side by side: notes into rolls | lo-notes:391, mangle.add |
+| `mg:ECHO` | 12, 24 | a bouncing ball, each bounce smaller: notes echoed as notes | lo-notes:391, mangle.add |
+| `mg:DEVELOP` | 12, 24 | a seedling in its pot: the theme develops | lo-notes:391, mangle.add |
 
 ## Other
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `singer` | 16, 24 | a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour) | drawn in v-voice |
-| `sub` | 12 | three cards stacked: a SUB, a part of a pattern that changes each time round | roll.select, lo-notes DRAW A SUB, drawn in v-arrange, roll.sub, sub.add |
+| `sub` | 12, 24 | three cards stacked: a SUB, a part of a pattern that changes each time round | roll.select, lo-notes DRAW A SUB, drawn in v-arrange, roll.sub, sub.add |
 | `bt:chip` | 12, 16 | a chip on its legs: a part of the machine | drawn in boot |
-| `bt:isd` | 12, 16 | the ISD-88 sound chip: its label striped in the track colours |  |
-| `bt:dsp` | 12, 16 | the DSP-88 effects chip: a wave on its label |  |
-| `bt:mxa` | 12, 16 | the MXA-88 mixing chip: three faders on its label |  |
+| `bt:isd` | 12, 16, 24 | the ISD-88 sound chip: its label striped in the track colours |  |
+| `bt:dsp` | 12, 16, 24 | the DSP-88 effects chip: a wave on its label |  |
+| `bt:mxa` | 12, 16, 24 | the MXA-88 mixing chip: three faders on its label |  |
 | `bt:cpu` | 12, 16 | the 68000: a long chip with many legs (CPU A and CPU B) |  |
 | `bt:vdp` | 12, 16 | the VDP-88: a monitor with a picture on it |  |
 | `bt:io` | 12, 16 | the IO-88: a MIDI socket, five pins round a hole |  |
 | `bt:fdc` | 12, 16 | the FDC-88: a 3.5-inch drive, its slot, its button and its lamp |  |
-| `bt:engine` | 12, 16 | the engine: an expansion card, its chips and its gold fingers |  |
-| `bt:audio` | 12, 16 | the audio out: a loudspeaker in its cabinet |  |
-| `bt:srom` | 12, 16 | the sample ROM: a cartridge with a sound wave on its label |  |
-| `bt:trom` | 12, 16 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
+| `bt:engine` | 12, 16, 24 | the engine: an expansion card, its chips and its gold fingers |  |
+| `bt:audio` | 12, 16, 24 | the audio out: a loudspeaker in its cabinet |  |
+| `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label |  |
+| `bt:trom` | 12, 16, 24 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
 | `bt:os` | 12, 16 | DMAOS: the system disk, a blue floppy labelled with the badge |  |
-| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:480 |
+| `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:530 |
 | `bt:sounds` | 12, 16 | the sounds and kits: a row of piano keys |  |
 | `bt:effects` | 12, 16 | the effects: a stomp box, its footswitch and its lamp |  |
 | `bt:grooves` | 12, 16 | the grooves: a grid of steps, some lit |  |
-| `bt:boot` | 12, 16 | the start-up screen: a monitor showing the badge, its eight bars | setup.boot |
+| `bt:boot` | 12, 16, 24 | the start-up screen: a monitor showing the badge, its eight bars | setup.boot |
 | `ex:voice` | 16, 32 | VOICE: a studio microphone, its silver grille banded, on its stand | voice |
 | `ex:table` | 16, 32 | TABLE: wave cards fanned out, a wave on the front one | table |
 | `ex:cube` | 16, 32 | CUBE: the wavetable cube, its lattice of frames at the corners | cube |
@@ -257,7 +257,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `ex:lores` | 16, 32 | LO-RES: a portable television, its aerial up | lores |
 | `ex:midi` | 16, 32 | MIDI: a five-pin plug on its cable | midi |
 | `ex:floppy` | 16, 32 | FLOPPY: a disk with a picture on its label, a song as a PNG | floppy |
-| `driver` | 12, 16, 24 | a tracker's table on a screen, rows of numbers, the row playing lit: the SID music driver | page driver, sound.toDriver, v-driver:143 |
+| `driver` | 12, 16, 24, 32 | a tracker's table on a screen, rows of numbers, the row playing lit: the SID music driver | page driver, sound.toDriver, v-driver:143 |
 | `padmute` | 12, 16 | a drum pad struck through in red: this pad muted | pad.mute |
 | `lowcut` | 12, 16, 24 | the high-pass curve on a screen, the lows rolled off: LOW CUT |  |
 | `budget` | 12, 16 | a strip of slots, most of them taken: the chip budget |  |
@@ -266,18 +266,18 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | pointer | size | the thing |
 |---|---|---|
-| `arrow` | 13x20 | the arrow: point |
+| `arrow` | 11x18 | the arrow: point |
 | `finger` | 18x22 | a pointing finger: click this |
 | `hand` | 20x20 | an open hand: drag to pan |
 | `grabbing` | 20x18 | a closed hand: panning |
 | `grabcopy` | 24x20 | a closed hand with a green plus: dragging a copy |
-| `ns` | 18x18 | up and down arrows: drag up and down |
-| `ew` | 18x18 | left and right arrows: drag across |
+| `ns` | 9x17 | up and down arrows: drag up and down |
+| `ew` | 17x9 | left and right arrows: drag across |
 | `beam` | 9x18 | the text beam: type here |
 | `pencil` | 18x18 | a pencil: draw |
 | `eraser` | 18x16 | an eraser: rub out |
 | `bullseye` | 19x19 | a target: click a frame to aim at it |
 | `rotate` | 19x19 | an arrow going round: drag to turn |
-| `wait` | 14x20 | an hourglass: wait |
+| `wait` | 11x16 | an hourglass: wait |
 | `no` | 18x18 | a no-entry sign: not here |
-| `cross` | 17x17 | a cross: pick a point |
+| `cross` | 15x15 | a cross: pick a point |

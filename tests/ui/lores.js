@@ -317,7 +317,8 @@ module.exports = (H, assert) => {
     await lores(async () => {
       tapId('lo.tab.arrange'); assert.strictEqual(U.page, 'arrange'); view('arrange', 'song'); U.lo.scr['lo.ar.list'] = { y: 0, v: 0 }; H.frames(1);
       const s = M.song, n = s.sections.length; assert(n >= 2); U.arrange.at = 0; H.frames(1);
-      tapId('lo.ar.s1'); assert.strictEqual(U.arrange.at, 1, 'a tap chooses');
+      const c0 = H.calls.length; tapId('lo.ar.s1'); assert.strictEqual(U.arrange.at, 1, 'a tap chooses');
+      assert(V.chart().state === 'PLAYING' && H.calls.slice(c0).some(c => c[0] === 'locate' && c[1] === 1), 'and plays the song from it'); C.exec('transport.stop'); await H.tick(2);
       const g = hit('lo.ar.g1'), [gx, gy] = H.center(g), b0 = s.sections[1].bars; H.drag(gx, gy, gx + 40, gy, 6, touch); assert.strictEqual(M.song.sections[1].bars, b0 + 5, 'the grip: ' + b0 + ' -> ' + M.song.sections[1].bars); V.undo();
       const sc0 = M.song.sections[0].scene, h0 = hit('lo.ar.h0'), [hx, hy] = H.center(h0); H.drag(hx, hy, hx, hy + 30, 6, touch); assert.strictEqual(M.song.sections[1].scene, sc0, 'the handle moved it down one'); V.undo();
       tapId('lo.ar.s1'); assert.strictEqual(LO.viewOf('arrange'), 'section', 'again: it opens');
@@ -570,6 +571,45 @@ module.exports = (H, assert) => {
       const s0 = I(a)[0].steps; tap(...H.center(g)); assert.notStrictEqual(I(a)[0].steps, s0, 'a step turned'); V.undo();
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
+  };
+
+  // TABLE on a track with no wavetable offers the tracks that have one: a finger opens one (the walk's path no longer
+  // passes it on every run)
+  T['lo-res: TABLE on a drum track: a track with a wavetable, opened by a finger'] = async () => {
+    const d = trackOfMode(3), has = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0); if (has < 0) return;
+    await lores(async () => {
+      V.selectTrack(d); U.op = Math.max(0, V.patch().ops.findIndex(o => (o.type || 'OFF') !== 'TABLE')); C.exec('lo.card', { card: 'table' }); U.lo.view.table = 'wave'; H.frames(2);
+      const b = K.hits.find(h => h.cmd === 'table.open' && h.h >= 20); assert(b, 'a track with a wavetable offered: ' + U.page + ' ' + K.hits.map(h => h.cmd || h.id).join(' '));
+      tap(...H.center(b)); assert(V.tableOpOf(U.track) >= 0, 'opened: the track has its table');
+    });
+  };
+
+  // the same as HI-RES (kernel.js's SCENE and ARRANGE tests), by a finger
+  T['lo-res: SCENE loops and never stops, the LCD names the scene, a scene tapped takes over at the bar, PLAY goes back; a section tapped plays from it'] = async () => {
+    const X = window.S88Transport, E = window.S88Edits, mode = m => ({ playing: true, posSteps: 0, bar: 0, rec: false, mode: m, metro: false, bpm: 104 });
+    U.transport = X.initial();
+    await lores(async () => {
+      tapId('lo.tab.arrange'); view('arrange', 'song'); U.lo.scr['lo.ar.list'] = { y: 0, v: 0 }; U.arrange.at = 0; H.frames(1);
+      const s = M.song, c0 = H.calls.length;
+      // a section tapped (not the chosen one): the song from its start
+      tapId('lo.ar.s2'); await H.tick(2); assert.strictEqual(U.arrange.at, 2); assert.strictEqual(V.chart().state, 'PLAYING', 'a tap plays the song');
+      assert.deepStrictEqual(H.calls.slice(c0).filter(c => c[0] === 'locate' || c[0] === 'play'), [['locate', 2], ['play']], 'from section 3');
+      // SCENE while the song plays: the scene playing loops from the bar; again: still looping
+      const want = E.sceneIndex(s, s.sections[2].scene); H.statusPatch = { scene: want, transport: mode('SONG') }; H.frames(1);
+      tapId('lo.t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.strictEqual(M.song.curScene, want);
+      H.statusPatch = { scene: want, transport: mode('PATTERN') }; H.frames(1);
+      assert(H.texts.some(t => t.s === G.fit(s.scenes[want].name, 40, 'small')), 'the LCD names the scene looping');
+      tapId('lo.t.loop'); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE', 'SCENE again: still looping');
+      // SCENES: a tile tapped loops that scene from the bar
+      view('arrange', 'scenes'); U.lo.scr['lo.sc.list'] = { y: 0, v: 0 }; H.frames(1); const other = want === 0 ? 1 : 0, n = H.calls.length;
+      tapId('lo.sc.' + other); await H.tick(2); assert.strictEqual(V.chart().state, 'LOOPING SCENE'); assert.deepStrictEqual(H.calls.slice(n).filter(c => c[0] === 'launchScene').map(c => c[1]), [other]);
+      // PLAY: the song again, from the looping scene's section, at the bar
+      const k = s.sections.findIndex(x => x.scene === s.scenes[other].id); H.statusPatch = { scene: other, transport: mode('PATTERN') }; H.frames(1);
+      const n2 = H.calls.length; tapId('lo.t.play'); await H.tick(2); assert.strictEqual(V.chart().state, 'PLAYING');
+      if (k >= 0) assert.deepStrictEqual(H.calls.slice(n2).filter(c => c[0] === 'locate').map(c => c[1]), [k], 'from its section');
+      assert(!H.calls.slice(c0).some(c => c[0] === 'stop'), 'never stopped');
+      H.statusPatch = null; tapId('lo.t.stop'); await H.tick(2); assert.strictEqual(V.chart().state, 'STOPPED', 'STOP stops');
+    });
   };
   return T;
 };

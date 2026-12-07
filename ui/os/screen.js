@@ -78,12 +78,38 @@ V.pushHistory = () => {}; // setSong keeps the song it replaced
 V.forBand = () => window.S88Schema.toV2(M.song);
 
 // ======================================================================= the transport's statechart
-V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec), last: M.transport && M.transport.mode === 'PATTERN' ? 'LOOP' : 'PLAY' }));
+// (the space bar plays the song at start, whatever mode the engine was left in: it looped the scene, so the SCENE
+// button was lit before anyone pressed it, and pressing it stopped the music)
+V.chart = () => U.transport || (U.transport = X.initial({ armed: !!(M.transport && M.transport.rec) }));
+V.sectionAtBar = bar => { const s = M.song; let b = 0; for (let k = 0; k < s.sections.length; ++k) { const n = s.sections[k].bars * (s.sections[k].repeat || 1); if (bar < b + n) return k; b += n; } return -1; };
+// the scene playing now: the song's section's, the one looping (or launched, waiting for the bar), or (stopped) the
+// current scene
+V.playingScene = () => {
+  const s = M.song, T = M.transport || {};
+  if (!V.playing()) return s.curScene | 0;
+  if (M.status && M.status.scene >= 0 && s.scenes[M.status.scene]) return M.status.scene;
+  if (T.mode === 'SONG') { const k = V.sectionAtBar((T.posSteps || 0) / 16); if (k >= 0) return Math.max(0, E.sceneIndex(s, s.sections[k].scene)); }
+  return s.curScene | 0;
+};
+// a section of scene i, for the song to play it from: the chosen one if it is that scene's, else its first; -1: none
+V.sectionOfScene = i => { const s = M.song, id = (s.scenes[i] || {}).id, at = U.arrange.at | 0; if (s.sections[at] && s.sections[at].scene === id) return at; return s.sections.findIndex(x => x.scene === id); };
 V.transport = ev => {
+  if (ev && ev.type === 'LAUNCH_SCENE' && ev.k == null) ev = Object.assign({}, ev, { k: V.sectionOfScene(ev.i) });
   const r = X.next(V.chart(), ev); U.transport = r.state;
+  const locate = x => { if (M.flush) M.flush(); if (M.call) M.call('locate', x); };
+  const curScene = i => { if (M.song.curScene !== i && M.song.scenes[i]) Doc.dispatch([O.set(['curScene'], i)], { label: 'SCENE' }); };
   for (const [kind, a, b] of r.effects) {
     switch (kind) {
-      case 'mode': if (M.transport && M.transport.mode !== a) M.transport.mode = a; break;
+      case 'mode': if (M.transport) M.transport.mode = a; break; // (always sent: the engine's may have moved since the last status)
+      case 'at': U.arrange.at = a; break;
+      // the song from section a (playing: from the next bar; stopped: where PLAY starts)
+      case 'song': locate(a); break;
+      case 'songBar': { const k = V.sectionAtBar(a); if (k >= 0) U.arrange.at = k; locate({ bar: a }); break; }
+      // SCENE while the song plays: the scene playing loops, from the next bar
+      case 'loopHere': curScene(V.playingScene()); if (M.flush) M.flush(); if (M.call) M.call('loopScene', true); break;
+      // PLAY while a scene loops: the song from the next bar, from that scene's section (or the chosen one)
+      case 'songFromLoop': { const k = V.sectionOfScene(V.playingScene()), at = k >= 0 ? k : Math.min(U.arrange.at | 0, M.song.sections.length - 1);
+        if (at >= 0) { U.arrange.at = at; locate(at); } else if (M.call) M.call('loopScene', false); break; }
       case 'rec': if (M.transport && M.transport.rec !== a) M.transport.rec = a; break;
       case 'play': if (M.start) M.start(); if (M.flush) M.flush(); M.play(); break;
       case 'stop': M.stop(); break;
@@ -91,7 +117,7 @@ V.transport = ev => {
       case 'cur': Doc.dispatch([O.set(['tracks', a, 'cur'], b)], { label: 'PATTERN' }); break;
       case 'queue': if (M.flush) M.flush(); if (M.call) M.call('queuePattern', a, b); break;
       case 'sceneNow': Doc.dispatch(E.sceneNow(M.song, a == null ? M.song.curScene : a), { label: 'SCENE' }); if (M.flush) M.flush(); if (M.call) M.call('launchScene', a == null ? M.song.curScene : a); break;
-      case 'curScene': if (M.song.curScene !== a) Doc.dispatch([O.set(['curScene'], a)], { label: 'SCENE' }); break;
+      case 'curScene': curScene(a); break;
       case 'scene': if (M.flush) M.flush(); if (M.call) M.call('launchScene', a); break;
       case 'locate': U.arrange.at = Math.max(0, M.song.sections.findIndex(x => x.scene === (M.song.scenes[a] || {}).id)); break;
       default: break;

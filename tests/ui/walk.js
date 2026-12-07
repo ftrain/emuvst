@@ -65,9 +65,11 @@ module.exports = (H, assert) => {
   }
   // the commands that may start the transport: a person pressing PLAY, LOOP SCENE, the space bar or RECORD (and RESAMPLE,
   // which plays the song to record it). Nothing else (a rename, a scene launched while stopped, a page, a preset, a
-  // build made to look at) may: Paul's "out of nowhere the river song just starts playing". COMPOSE's NEW SONG, ANOTHER,
-  // MIX IN and a double-click on a genre play what they make (Paul: to hear it at once, docs/STELLATE88.md 34)
-  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
+  // build made to look at) may: Paul's "out of nowhere the river song just starts playing". A click on a section or on
+  // the ruler is the PLAY he asked for there: "Clicking a bar above the patterns should move to the beginning of that
+  // section and start playing". COMPOSE's NEW SONG, ANOTHER, MIX IN and a double-click on a genre play what they make
+  // (Paul: to hear it at once, docs/STELLATE88.md 34)
+  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
   async function run(step) {
     const c = C.get(step.id); if (!c || !inForce(c) || !C.when(step.id, step.args)) return 'skip';
     const stopped = V.chart().state === 'STOPPED' && !V.playing(), n0 = H.calls.length;

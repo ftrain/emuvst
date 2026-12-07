@@ -28,7 +28,7 @@
 // Patterns, scenes, perform
 //   queuePattern(t, p)                               from the next bar (now when stopped; over SONG: PATTERN from the bar)
 //   launchScene(id or index) -> bool                 song v3: the scene's patterns (its rests silent) from the next bar, then it loops
-//   locate(section index | {bar}) -> bool            the song from there (now when playing, from PLAY when stopped)
+//   locate(section index | {bar}) -> bool            the song from there (playing: from the next bar; stopped: from PLAY)
 //   loopScene(on)                                    on: loop the scene playing (from the bar); off: back to the song, where it is
 //   motion(param, points, 'ONCE'|'LOOP'|'PINGPONG')  a perform gesture played in musical time (until motionStop); a point
 //                                                    is {t (steps), v} or [ms, v] (as captured: ms at the song's tempo)
