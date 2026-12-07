@@ -161,7 +161,7 @@ module.exports = (H, assert) => {
       // the words: the LYRIC pop-up on LO-RES, a text area: its keyboard's field the same editor, OK writes them
       const t = M.song.tracks.findIndex(x => x.mode !== 3 && x.patterns[x.cur] && x.patterns[x.cur].notes.length > 2); V.selectTrack(t);
       const notes = () => JSON.stringify(V.pattern().notes), before = notes();
-      C.exec('words.open'); H.frames(2); assert(K.dialog && K.edit && K.edit.multi, 'the LYRIC pop-up: its keyboard, many lines');
+      C.exec('words.open'); H.frames(2); assert(K.dialog && K.edit, 'the LYRIC pop-up: its keyboard (one line on LO-RES, s88-words2)');
       tapId('lo.kb.all'); tapId('lo.kb.1.0'); tapId('lo.kb.space'); H.type('sea'); assert.strictEqual(K.edit.value, 'q sea', 'typed: ' + K.edit.value);
       tapId('lo.kb.ok'); await H.until(() => notes() !== before); H.frames(1); assert(!K.dialog && !K.edit, 'OK wrote them'); V.undo(); assert.strictEqual(notes(), before);
     } finally { K.clip.sys = was; closeAll(); C.exec('view.lores', { on: 0 }); H.frames(2); }
