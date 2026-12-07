@@ -32,7 +32,7 @@ function analyse(song) {
   });
   const res = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, silent: [] };
   const chordPcs = band.chordInfo(song);
-  const scale = band.MODES[{ MAJOR: 'ION', DORIAN: 'DOR', PHRYGIAN: 'PHR', LYDIAN: 'LYD', MIXOLYDIAN: 'MIX', MINOR: 'AEO', 'HARMONIC MIN': 'HAR' }[song.scale]];
+  const scale = band.MODES[{ MAJOR: 'ION', DORIAN: 'DOR', PHRYGIAN: 'PHR', LYDIAN: 'LYD', MIXOLYDIAN: 'MIX', MINOR: 'AEO', 'HARMONIC MIN': 'HAR', 'PENTA MAJOR': 'PMAJ', 'PENTA MINOR': 'PENT', BLUES: 'BLUES' }[song.scale]];
   const subj = band.MODES[g.subj] || scale;
   const lift = song.band.lift || { bar: 1e9, by: 0 };
   for (let m = 1; m < 4; ++m) per[m].forEach(n => {
@@ -122,6 +122,7 @@ function prodCheck(song, name, seed) {
   });
 }
 const t0 = Date.now();
+const scaleBad = [], libBad = [];
 const fam = {};
 let total = { notes: 0, out: 0, beatNotes: 0, clash: 0, range: 0, songs: 0, silent: 0, fail: 0 };
 for (const { name, family } of band.genres()) {
@@ -140,6 +141,16 @@ for (const { name, family } of band.genres()) {
     const L = song.band.lift, lifted = (song.progs || []).some(p => p.chords.some(c => c.tr)); // the last-chorus lift is the chords' too
     if (L ? !(song.progs || []).some(p => p.chords.every(c => c.tr === L.by)) : lifted) problems.push(name + ' seed ' + seed + ': the lift is not a lifted chord sequence');
     if (song.v !== 3 || song.clips || !song.sections.length || !song.scenes.length) problems.push(name + ' seed ' + seed + ': not a version 3 song');
+    // the scale: the genre's mode on the machine, every mode named (no fallback), the header's choices hold it
+    const want = band.SCALE_NAME[g.mode];
+    if (!want) scaleBad.push(name + ': mode ' + g.mode + ' has no scale (SCALE_NAME)');
+    else if (song.scale !== want) scaleBad.push(name + ' seed ' + seed + ': scale ' + song.scale + ', its mode ' + g.mode + ' is ' + want);
+    if (!M.SCALES[song.scale]) scaleBad.push(name + ': scale ' + song.scale + ' is not one of the machine\'s');
+    if (seed === 1) { // the CHORDS library leads with the genre: its own changes first, then its style's idioms
+      const L = band.chordLibrary(song, 0), cyc = (g.cycles || []).filter(c => c && c.length).length;
+      if (!L.length || L[0].genre !== name) libBad.push(name + ': the library does not lead with it (' + (L[0] || {}).genre + ')');
+      else if (L[0].items.length < Math.min(1, cyc) + 1 || !L[0].items.every(x => x.chords.length && x.chords.every(c => typeof c.deg === 'string' && c.beats > 0))) libBad.push(name + ': ' + L[0].items.length + ' sequences, or a chord without a degree');
+    }
   }
 }
 const pct = (a, b) => b ? (100 * a / b).toFixed(2) + '%' : '-';
@@ -266,6 +277,38 @@ else console.log('pitch: every member has one vibrato at most, 30 cents at most;
   if (ins(jazz) === ins(house) || ins(dub) === ins(house)) prodBad.push('inserts: two genres with the same');
 }
 console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  ' + prodBad.slice(0, 20).join('\n  ') : 'every song has its sends, effects, inserts, EQ, modulation (heard) and master; levels within the role ranges'));
+// the scale and the chord library, beyond the builds above: a JOURNEY (each section its genre, the song the opening's
+// scale), MORE LIKE (the target's scale from half way, the notes moved with it), the idioms written in the song's scale
+{
+  const per = {}; band.genres().forEach(({ name }) => { const m = band.genre(name).mode; per[m] = per[m] || band.SCALE_NAME[m] || 'NONE'; });
+  console.log('scales: ' + Object.entries(per).map(([m, sc]) => m + ' ' + sc).join(', '));
+  const j = band.buildJourney(null, { genres: ['AMBIENT', 'METAL', 'JAZZ'], seed: 3 }), sg = band.sectionGenres(j), ss = band.sectionScales(j);
+  if (j.scale !== band.scaleOfGenre('AMBIENT')) scaleBad.push('journey: scale ' + j.scale + ', its opening AMBIENT\'s is ' + band.scaleOfGenre('AMBIENT'));
+  if (sg.length !== j.sections.length || sg[0] !== 'AMBIENT' || sg[sg.length - 1] !== 'JAZZ' || ss[sg.length - 1] !== 'MAJOR') scaleBad.push('journey: the sections\' genres ' + sg.join(',') + ' / ' + ss.join(','));
+  const jl = band.chordLibrary(j, j.sections.length - 1).map(x => x.genre);
+  if (jl.join() !== 'JAZZ,AMBIENT,METAL') libBad.push('journey: the library at its last section ' + jl.join());
+  const h = band.build(null, { genre: 'HOUSE', seed: 3 });
+  for (const [to, amt] of [['METAL', 60], ['FLAMENCO', 100], ['GAMELAN', 100], ['DUB', 50]]) {
+    const m = band.moreLike(h, { genre: to, amount: amt, seed: 3 });
+    if (m.scale !== band.scaleOfGenre(to)) scaleBad.push('MORE LIKE ' + to + ' ' + amt + '%: scale ' + m.scale + ', the genre\'s ' + band.scaleOfGenre(to));
+    if (band.chordLibrary(m, 0)[0].genre !== to) libBad.push('MORE LIKE ' + to + ': the library does not lead with it');
+  }
+  const low = band.moreLike(h, { genre: 'METAL', amount: 20, seed: 3 });
+  if (low.scale !== h.scale && !/MINOR|DORIAN|PHRYGIAN|HARMONIC/.test(h.scale)) scaleBad.push('MORE LIKE 20%: a major song flipped to ' + low.scale);
+  // written in the song's scale: METAL's i bVI bVII in a MAJOR song needs its flats, in PHRYGIAN none
+  const maj = Object.assign(band.build(null, { genre: 'HOUSE', seed: 3 }), { scale: 'MAJOR' }), phr = Object.assign(band.build(null, { genre: 'HOUSE', seed: 3 }), { scale: 'PHRYGIAN' });
+  const epic = s => (band.genreSequences('METAL', s).find(x => x.name === 'EPIC') || {}).text;
+  if (epic(maj) !== 'i bVI bIII bVII' || epic(phr) !== 'i VI III VII') libBad.push('METAL EPIC in MAJOR ' + epic(maj) + ', in PHRYGIAN ' + epic(phr));
+  const blues = band.chordLibrary(band.build(null, { genre: 'BLUES', seed: 1 }), 0)[0];
+  if (blues.style !== 'BLUES' || !blues.items.some(x => /^I7 IV7 I7 V7 IV7 I7 V7$/.test(x.text))) libBad.push('BLUES: no 12-bar (' + blues.items.map(x => x.text).join(' | ') + ')');
+  const fl = band.chordLibrary(band.build(null, { genre: 'FLAMENCO', seed: 1 }), 0)[0];
+  if (!fl.items.some(x => x.name === 'ANDALUSIAN')) libBad.push('FLAMENCO: no Andalusian cadence');
+  const jz = band.chordLibrary(band.build(null, { genre: 'JAZZ', seed: 1 }), 0)[0];
+  if (!['II-V-I', 'RHYTHM CHANGES'].every(n => jz.items.some(x => x.name === n))) libBad.push('JAZZ: no ii-V-I or rhythm changes');
+}
+console.log('scale: ' + (scaleBad.length ? scaleBad.length + ' problems:\n  ' + scaleBad.slice(0, 20).join('\n  ') : 'every genre built in its own mode\'s scale; a journey opens in its first; MORE LIKE takes the target\'s'));
+console.log('chord library: ' + (libBad.length ? libBad.length + ' problems:\n  ' + libBad.slice(0, 20).join('\n  ') : 'every built song\'s library leads with its genre'));
+if (scaleBad.length || libBad.length) prodBad.push('the scale or the chord library');
 // the style's production (docs/STELLATE88.md 25): every genre has a style; a doubled chair plays its source's part (after
 // MORE LIKE too), on its own track, within eight tracks and the pool; SMART MIX gets the style's loudness and space
 {

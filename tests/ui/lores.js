@@ -350,6 +350,17 @@ module.exports = (H, assert) => {
   };
 
   // (two the touch walk reaches only by chance, its reach moving with whatever else is on the screen: by a finger here)
+  T['lo-res: CHORDS\'s LIBRARY leads with the built genre\'s sequences, as HI-RES\'s; a row tapped adds it'] = async () => {
+    const before = json(); U.band.themes = null; await V.bandBuild('BLUES'); H.frames(1);
+    await lores(async () => {
+      C.exec('lo.card', { card: 'chords' }); view('chords', 'seq'); C.exec('lo.sheet', { kind: 'progLibrary' }); H.frames(1);
+      const items = LO.sheetDef(U.lo.sheet).items, hi = V.chordLib(M.song);
+      assert.deepStrictEqual(items[0], { head: 'BLUES' }, 'the genre first: ' + JSON.stringify(items[0]));
+      assert.deepStrictEqual(items.map(x => x.head || x.label), hi.map(x => x.head || x.name), 'the same rows as HI-RES');
+      const n = M.song.progs.length; row(items[1].label); assert.strictEqual(M.song.progs.length, n + 1, 'a tap adds it'); assert(C.reached.get('prog.library') > 0);
+    });
+    while (window.S88Doc.canUndo() && json() !== before) V.undo();
+  };
   T['lo-res: by touch, a journey\'s last genre taken out, and a TABLE frame aimed at'] = async () => {
     await lores(async () => {
       C.exec('lo.card', { card: 'band' }); view('band', 'journey'); const g = (C.get('band.journeyAdd').gen(C.ctx(), () => 0.3) || {}).name; assert(g, 'a genre'); C.exec('band.journeyAdd', { name: g }); H.frames(1);
