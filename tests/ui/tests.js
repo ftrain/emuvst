@@ -553,7 +553,7 @@ module.exports = (H, assert) => {
     keys(trackOfMode(0)); U.op = 0; const op0 = V.patch().ops[0]; op0.type = 'TABLE'; op0.table = 'SAW'; const opNow = () => V.patch().ops[0]; U.table.set = 0; U.table.view = 2; H.page('table');
     const n = M.song.tables.length; H.clickId('tb.ncube');
     const cubeSet = M.song.tables[n]; assert(cubeSet && cubeSet.dims.join() === '2,2,2' && cubeSet.frames.length === 8, 'a 2x2x2 cube');
-    assert.strictEqual(opNow().table, cubeSet.name, 'the operator plays it'); H.page('table');
+    assert.strictEqual(opNow().table, cubeSet.name, 'the operator plays it'); H.page('table'); assert.strictEqual(U.table.view, 3, 'a NEW CUBE opens on GRID (38)'); U.table.view = 2; H.page('table');
     for (const id of ['tb.pos', 'tb.posY', 'tb.posZ']) assert(H.hit(id), 'X Y Z: ' + id);
     const oo = opNow(); oo.pos = 64; oo.posY = 64; oo.posZ = 64; oo.morph = { on: 0, from: 0, stages: [], loop: 0 }; H.statusPatch = { tablePos: null }; H.page('table'); // (where the patch puts it, not the fake engine's moving point)
     const cb = H.hit('tb.cube'), ws = H.texts.filter(t => /^\d+%$/.test(t.s) && t.x >= cb.x && t.x <= cb.x + cb.w && t.y >= cb.y && t.y <= cb.y + cb.h); assert.strictEqual(ws.length, 8, 'eight weights at the centre: ' + ws.map(t => t.s)); H.statusPatch = null; H.frames(1);
@@ -707,6 +707,15 @@ module.exports = (H, assert) => {
     // the pop-overs and the backs of the cards too
     keys(trackOfMode(0)); H.page('sound'); for (const pop of ['kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
     for (const ty of D.OPTYPES) { V.patch().ops[2].type = ty; H.frames(1); }
+    { // section 31: an OSC on every wave (FIXED and not), an FM operator FIXED; MOD with a DRAWN, a GLIDE S&H and routes in their units
+      const s31 = json(), o2 = V.patch().ops[2]; o2.type = 'OSC';
+      for (const w of D.WAVE_VALS) for (const fx of [0, 1]) { o2.wave = w; o2.fixed = fx; H.frames(1); }
+      o2.type = 'FM'; o2.fixed = 1; H.frames(1); o2.fixed = 0; H.frames(1);
+      const p = V.patch(); p.lfo[0].shape = 11; p.lfo[0].steps = Array(32).fill(50); p.lfo[1].shape = 12; p.lfo[1].glide = 40; p.lfo[2].shape = 7; p.lfo[3].div = 20;
+      p.mod[0] = M.route({ src: 2, dst: 'PITCH', amt: 50 }); p.mod[1] = M.route({ src: 3, dst: 'CUTOFF', amt: -100, via: 7 }); p.mod[2] = M.route({ src: 5, dst: 'OP A LEVEL', amt: 100 }); p.mod[3] = M.route({ src: 5, dst: 'OP B LEVEL', amt: -45 });
+      H.page('mod'); H.frames(1);
+      V.setSong(s31); H.page('sound'); H.frames(1);
+    }
     const saved = json(), op0 = V.patch().ops[0]; U.op = 0; op0.type = 'TABLE'; op0.table = D.tableSets(M.song)[0].name; U.table.set = 0;
     op0.morph = { on: 1, from: 0, stages: [{ to: 2, time: 400, sync: 0 }, { to: 5, time: 800, sync: 5 }], loop: 2 };
     for (const v of [0, 1, 2]) { U.table.view = v; H.page('table'); U.table.aim = true; H.frames(1); U.table.aim = false; }
@@ -806,6 +815,48 @@ module.exports = (H, assert) => {
   };
   // the music driver (spec 24): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
   // playing lit from the engine's status; LO-RES one table at a time
+  // ------------------------------------------------------------------ section 31
+  T['section 31: FIXED and RATIO both ways; the waves by family; ADDITIVE drawn; a route in cents; DRAWN drawn; old syncs and the held vibrato migrated'] = async () => {
+    const O = window.S88Ops, saved = json();
+    try {
+      closeAll(); const t = trackOfMode(0); keys(t); H.page('sound'); U.op = 0;
+      const P = ['tracks', t, 'patch'], op = () => O.get(M.song, P.concat('ops', 0));
+      // FM: RATIO, then FIXED (HZ shows, RATIO goes), then back
+      C.exec('op.kind', { k: 0, type: 'FM' }); H.frames(1);
+      assert(H.hit('op0.ratio') && !H.hit('op0.hz'), 'an FM operator shows its RATIO');
+      H.clickId('op0.fixed'); H.frames(1); assert.strictEqual(op().fixed, 1, 'FIXED');
+      assert(H.hit('op0.hz') && !H.hit('op0.ratio'), 'FIXED: HZ, and no RATIO on top');
+      H.clickId('op0.fixed'); H.frames(1); assert.strictEqual(op().fixed, 0, 'and back to a ratio');
+      assert(H.hit('op0.ratio') && !H.hit('op0.hz'), 'RATIO again');
+      // OSC: the waves, by family, from the menu; ADDITIVE's partials drawn
+      C.exec('op.kind', { k: 0, type: 'OSC' }); H.frames(1);
+      H.clickId('op0.wave'); H.frames(1); assert(K.menu, 'the wave menu opens');
+      const items = K.menu.opts.filter(it => it.cmd === 'op.value'); assert.strictEqual(items.length, D.WAVE_VALS.length, 'every wave in the menu');
+      assert(K.menu.opts.some(it => it.sep && it.label === 'NOISE'), 'grouped by family');
+      closeAll(); C.exec('op.value', { k: 0, key: 'wave', value: M.W.ADDITIVE }); H.frames(1); assert.strictEqual(op().wave, 28, 'ADDITIVE');
+      const pb = H.hit('op0.parts'); assert(pb, 'its partials to draw');
+      H.drag(pb.x + 3, pb.y + pb.h - 3, pb.x + pb.w * 0.4, pb.y + 2, 6); H.frames(1);
+      assert(op().partials.slice(1, 6).some(v => v > 50), 'a drag draws the partials: ' + op().partials);
+      // a pitch route in cents
+      M.song.tracks[t].patch.mod[0] = M.route({ src: 2, dst: 'PITCH', amt: 1 }); H.page('mod'); H.frames(1);
+      assert.strictEqual(V.routeAmountText(V.patch().mod[0]), '+24ct', "the blues' 1% reads 24 cents");
+      assert(Math.abs(M.routeUnit('PITCH').unshow(10) - 10 / 24) < 1e-12, '10 cents is an amount of 10/24');
+      assert.strictEqual(M.routeUnit('CUTOFF').unit, 'st'); assert.strictEqual(M.routeUnit('OP A LEVEL').unit, 'dB'); assert.strictEqual(M.routeUnit('PAN').unit, '%');
+      // DRAWN: draw on its picture
+      C.exec('lfo.shape', { k: 0, value: 11 }); H.frames(1);
+      const db = H.hit('md.lfo0.draw'); assert(db, 'DRAWN shows its steps to draw');
+      H.drag(db.x + 3, db.y + 2, db.x + db.w - 3, db.y + db.h - 3, 8); H.frames(1);
+      const st = V.patch().lfo[0].steps; assert.strictEqual(st.length, 16, 'sixteen steps'); assert(st[0] > 50 && st[15] < -50, 'drawn from high to low: ' + st);
+      C.exec('lfo.steps', { k: 0, n: 32 }); assert.strictEqual(V.patch().lfo[0].steps.length, 32, 'thirty-two');
+      // an older song: its LFO sync is the same division; the held-LFO wheel vibrato is a depth
+      const L = M.lfo({ shape: 1, sync: 3 }); assert.strictEqual(L.div, 14, '1 BAR'); assert(!('sync' in L), 'sync dropped');
+      assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => M._internal.LFO_DIV_BEATS[M.lfoDivOfSync(i)]), M._internal.SYNC_BEATS.slice(1), 'every old sync the same length');
+      const h = M.patch({ ops: [{ type: 'OSC' }], lfo: [{ shape: 0, rate: 95 }, { shape: 7, rate: 30 }, { shape: 4, rate: 0, sync: 0, delay: 0, retrig: 1, uni: 1 }, {}],
+        mod: [{ src: 2, dst: 'PITCH', amt: 1.25 }, { src: 12, dst: 'LFO 1 AMOUNT', amt: -80 }, { src: 7, dst: 'LFO 1 AMOUNT', amt: 80 }] });
+      assert.strictEqual(h.lfo[0].depth, 20, 'LFO 1 rests at 20'); assert.strictEqual(h.mod[1].src, 0, 'the holder\'s route gone'); assert.strictEqual(h.mod[2].amt, 80, 'the wheel raises it'); assert.strictEqual(h.lfo[2].shape, 0, 'the holder reset');
+      assert.deepStrictEqual(M.patch(h), h, 'migrating twice is migrating once');
+    } finally { closeAll(); V.setSong(saved); H.page('notes'); H.frames(1); }
+  };
   T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {
    try { await (async () => {
     closeAll(); const Doc = window.S88Doc, O = window.S88Ops;
@@ -831,7 +882,7 @@ module.exports = (H, assert) => {
     H.clickId('drv.t1.add'); H.clickId('drv.t1.r0.f1');
     assert.strictEqual(O.get(M.song, path.concat('wave', 'rows', 0, 'f')), 1, 'SYNC on');
     C.exec('drv.row.value', { tab: 1, i: 0, key: 'v', value: 11 }); H.frames(1);
-    assert.strictEqual(H.hit('drv.t1.r0.w').get(), 9, 'PULSE&TRI is the picker\'s tenth (after KEEP)');
+    assert.strictEqual(H.hit('drv.t1.r0.w').get(), 1 + D.WAVE_VALS.indexOf(11), 'PULSE&TRI where the picker has it (after KEEP; the waves by family, section 31)');
     // the chip tricks and the settings are values with ranges
     C.exec('op.trick', { k: 1, key: 'sync', value: 1 }); assert.strictEqual(M.song.tracks[t].patch.ops[1].sync, 1);
     C.exec('drv.value', { key: 'vib.delay', value: 999 }); assert.strictEqual(O.get(M.song, path.concat('vib', 'delay')), 999, 'the song keeps its own range');

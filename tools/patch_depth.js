@@ -13,9 +13,8 @@
 //   key velocity sensitivity: harder is brighter. `mv` sets it and lifts the level so a note at 100 is as bright as before.
 //   the mod wheel reads 0 at rest, so a wheel route changes nothing a song plays.
 // The wheel's vibrato. A route's amount is fixed; an LFO's depth is a destination (LFO n AMOUNT, 100 unless moved).
-// `vib` routes an LFO to PITCH at the depth the wheel reaches and holds it down to the resting depth with a held LFO:
-// LFO 3 or 4 as a unipolar SQUARE at the slowest free rate (0.02 Hz: 1 for the first 25 s of a note, from each
-// note's start), routed to LFO n AMOUNT at -(100 - rest); the wheel to the same at +(100 - rest). At rest the vibrato
+// `vib` routes an LFO to PITCH at the depth the wheel reaches and sets the LFO's DEPTH (section 31.5) to the resting
+// depth; the wheel routes to LFO n AMOUNT at +(100 - rest). At rest the vibrato
 // is what it was (none, or the patch's own late vibrato); the wheel takes it to the full depth.
 'use strict';
 
@@ -64,14 +63,13 @@ const rel = (ms, which) => p => opsOf(p, which || 'all').forEach(i => { p.ops[i]
 const route = (src, dst, amt) => p => add(p, src, dst, amt);
 const wh = (dst, amt) => route('WHEEL', dst, amt);
 const lfo = (k, shape, hz, o) => p => { while (p.lfo.length < 4) p.lfo.push(lfoDef(p.lfo.length)); p.lfo[k] = Object.assign(lfoDef(k), { shape, rate: HZ(hz) }, o || {}); };
-// hold LFO k down to rest% of its depth; the wheel brings it to 100%
+// LFO k at rest% of its depth (its DEPTH, section 31.5); the wheel brings it to 100% (a route to LFO k AMOUNT moves it
+// from there). Before section 31 a held LFO (3 or 4, a unipolar SQUARE at the slowest rate) took the depth down, which
+// flipped after 25 s of a held note; Model.cpp migrateHeldDepth turns that form into this one as a patch loads
 function gate(p, k, rest) {
   if (rest >= 100) return;
   while (p.lfo.length < 4) p.lfo.push(lfoDef(p.lfo.length));
-  const h = [2, 3].find(j => j !== k && !lfoUsed(p, j));
-  if (h == null) throw new Error(p.name + ': no LFO left to hold the wheel');
-  p.lfo[h] = { shape: 4, rate: 0, sync: 0, delay: 0, retrig: 1, uni: 1 };
-  add(p, h === 2 ? 'LFO3' : 'LFO4', 'LFO ' + (k + 1) + ' AMOUNT', -(100 - rest));
+  p.lfo[k].depth = rest;
   add(p, 'WHEEL', 'LFO ' + (k + 1) + ' AMOUNT', 100 - rest);
 }
 // the wheel's vibrato: `full` cents each way at the top of the wheel (30 at most: section 12, "a vibrato of at most

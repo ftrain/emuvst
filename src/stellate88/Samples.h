@@ -64,8 +64,10 @@ struct Bank {
     // (rrMode 0 ONE SAMPLE, 1 ROUND ROBIN with the counter rr, 2 RANDOM with the number rnd)
     int pick(int sample, int note, int vel, int rrMode, int& rr, uint32_t rnd) const;
 
-    // Even slices (8 or 16) or slices at loud onsets (how == 0). Stores and returns them.
-    const std::vector<int>& chop(int si, int how);
+    // Slices (section 31): at the transients (how 0), into how many even parts (2..32), or with gridFrames a slice every so
+    // many frames (a note length at the song's tempo). At most maxSlices. Stores and returns them (the first is 0).
+    static constexpr int maxSlices = 32;
+    const std::vector<int>& chop(int si, int how, double gridFrames = 0);
 
     // Adds a sample made from audio at any rate: resampled to 32 kHz, normalised, 16-bit. Returns its index.
     int addSample(const float* data, size_t n, double rate, const std::string& name, size_t maxLen = 0);

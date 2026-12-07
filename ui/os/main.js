@@ -79,8 +79,8 @@ C.defs('global', [
   { id: 'song.scale', label: 'SCALE', noIcon: 'a choice', tip: 'The song scale', value: { path: () => ['scale'], choices: () => M.SCALE_NAMES, show: v => M.SCALE_NAMES.indexOf(v), unshow: i => M.SCALE_NAMES[i] }, gen: (c, r) => ({ value: M.SCALE_NAMES[Math.floor(r() * M.SCALE_NAMES.length)] }) },
   { id: 'song.name', label: 'SONG NAME', noIcon: 'text', tip: 'Song name', value: { path: () => ['name'] }, gen: (c, r) => ({ value: 'SONG ' + Math.floor(r() * 99) }) },
   // undo
-  { id: 'edit.undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], when: () => Doc.canUndo(), tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
-  { id: 'edit.redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], when: () => Doc.canRedo(), tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
+  { id: 'edit.undo', whyNot: 'Nothing to undo', label: 'UNDO', icon: 'undo', keys: ['cmd+z'], when: () => Doc.canUndo(), tip: () => 'Undo' + (Doc.canUndo() ? ' ' + Doc.history[Doc.history.length - 1].label : ''), gen: () => ({}), run: () => { V.undo(); } },
+  { id: 'edit.redo', whyNot: 'Nothing to redo', label: 'REDO', icon: 'redo', keys: ['cmd+shift+z'], when: () => Doc.canRedo(), tip: () => 'Redo' + (Doc.canRedo() ? ' ' + Doc.future[Doc.future.length - 1].label : ''), gen: () => ({}), run: () => { V.redo(); } },
   // files
   { id: 'menu.song', label: 'SONGS', icon: 'pFiles', tip: 'New, open, save as, export, import', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'file.save', label: 'SAVE', icon: 'save', tip: 'Save the song to the disk box', gen: () => ({}), run: () => V.saveSong() },
@@ -126,19 +126,19 @@ C.defs('global', [
     }) },
   { id: 'track.rename', label: 'RENAME TRACK', icon: 'rename', tip: 'Rename the track', when: (c, a) => !!c.s.tracks[a.t], prompt: { title: 'RENAME TRACK', text: "The track's name:", value: (c, a) => c.s.tracks[a.t].name, max: 10 },
     gen: (c, r) => ({ t: Math.floor(r() * c.s.tracks.length), value: 'T' + Math.floor(r() * 99) }), run: (c, a) => [O.set(['tracks', a.t, 'name'], String(a.value).slice(0, 10))] },
-  { id: 'menu.addTrack', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'track.add', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], when: c => c.s.tracks.length < V.maxTracks(),
+  { id: 'menu.addTrack', whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'ADD TRACK', short: 'TRACK', icon: 'plus', when: c => c.s.tracks.length < V.maxTracks(), tip: c => c.s.tracks.length < V.maxTracks() ? 'Add a POLY, MONO or DRUM track, or one from a preset' : 'Eight tracks is the most', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'track.add', whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => ['POLY', 'MONO', '', 'DRUM'][a.mode || 0] + ' TRACK', icon: (c, a) => ['mPOLY', 'mMONO', 'mMONO', 'mDRUMS'][a.mode || 0], when: c => c.s.tracks.length < V.maxTracks(),
     tip: (c, a) => ['Chords and pads, up to eight voices', 'One note at a time, with glide', '', 'Eight drum pads'][a.mode || 0], gen: (c, r) => ({ mode: [0, 1, 3][Math.floor(r() * 3)] }),
     run: (c, a) => { const n = c.s.tracks.length + 1; V.addTrack({ name: ['POLY ', 'MONO ', '', 'DRUMS '][a.mode || 0] + n, mode: a.mode || 0 }); } },
-  { id: 'track.addPreset', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', when: c => c.s.tracks.length < V.maxTracks(), tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
+  { id: 'track.addPreset', whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: (c, a) => a.name || 'FROM A PRESET', icon: (c, a) => a.kind === 'kit' ? 'mDRUMS' : 'mPOLY', when: c => c.s.tracks.length < V.maxTracks(), tip: (c, a) => 'A track playing ' + (a.name || 'a preset'),
     gen: (c, r) => { const k = (L.presets.kits || []).filter(p => p.kit); return k.length ? { kind: 'kit', name: k[Math.floor(r() * k.length)].name } : null; },
     run: (c, a) => {
       const all = a.kind === 'kit' ? (L.presets.kits || []) : (L.presets.patches || []), p = all.find(q => q.name === a.name); if (!p) return;
       if (a.kind === 'kit') V.addTrack({ name: p.name.slice(0, 10), mode: 3, kit: p.kit.map((q, k) => M.patch(Object.assign({ note: 36 + k }, V.clone(q)))) });
       else { const mono = /BASS|LEAD/.test(p.cat); V.addTrack({ name: p.name.slice(0, 10), mode: mono ? 1 : 0, patch: L.patchFrom(p) }); }
     } },
-  { id: 'track.dup', label: 'DUPLICATE TRACK', icon: 'dup', when: c => c.s.tracks.length < V.maxTracks(), tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
-  { id: 'track.remove', label: 'REMOVE TRACK', icon: 'trash', when: c => c.s.tracks.length > 1, tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
+  { id: 'track.dup', whyNot: () => 'The song has all ' + V.maxTracks() + ' tracks. Remove one first', label: 'DUPLICATE TRACK', icon: 'dup', when: c => c.s.tracks.length < V.maxTracks(), tip: 'Duplicate the selected track', gen: () => ({}), run: c => { V.dupTrack(c.t); } },
+  { id: 'track.remove', whyNot: 'A song keeps at least one track', label: 'REMOVE TRACK', icon: 'trash', when: c => c.s.tracks.length > 1, tip: 'Remove the selected track', gen: () => ({}), run: c => { V.removeTrack(c.t); } },
   { id: 'track.move', label: 'MOVE TRACK', icon: 'hand', tip: 'Reorder the tracks', when: (c, a) => a.from !== a.to && !!c.s.tracks[a.from] && !!c.s.tracks[a.to],
     gen: (c, r) => c.s.tracks.length > 1 ? { from: Math.floor(r() * c.s.tracks.length), to: Math.floor(r() * c.s.tracks.length) } : null, run: (c, a) => { V.moveTrack(a.from, a.to); } },
   // the keys
@@ -157,7 +157,7 @@ C.defs('global', [
 ]);
 // a command a page: the tabs
 const pageCmds = () => V.pages.forEach(p => { if (!C.get('go.' + p.key)) C.def({ id: 'go.' + p.key, scope: 'global', label: p.name, icon: p.icon, tip: () => V.pageWhy(p.key) || p.tip, gen: () => ({}),
-  when: () => !V.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: U.op, type: 'TABLE' }] : undefined,
+  when: () => !V.pageWhy(p.key), whyNot: () => V.pageWhy(p.key), needs: p.key === 'table' ? () => ['op.kind', { k: U.op, type: 'TABLE' }] : undefined,
   run: () => { if (p.key === 'table') { const ops = V.patch().ops; if (!ops[U.op] || ops[U.op].type !== 'TABLE') U.op = Math.max(0, ops.findIndex(o => o && o.type === 'TABLE')); } V.go(p.key); } }); });
 
 // ======================================================================= row one: the logo and the front panel
@@ -196,8 +196,7 @@ function frontPanel() {
   if (V.budgetGauge) V.budgetGauge('t.budget', f.take(18), y, 18, h);
   f.take(4); const mw = W - 6 - 12 - f.x;
   if (V.masterBar && mw >= 50) { V.masterBar(f.x, y + 2, mw, h - 4);
-    const mx = W - 6 - 8, m = Math.min(1, (M.masterMeter || 0) * 1.3), n = 8; G.fill(mx, y, 8, h, 'well');
-    for (let k = 0; k < n; ++k) if (k / n < m) G.fill(mx + 1, y + h - 1 - (k + 1) * (h - 2) / n + 1, 6, (h - 2) / n - 1, k >= n - 1 ? 'rec' : k >= n - 3 ? 'amber' : 'play');
+    const mx = W - 6 - 8; K.meter(mx, y, 8, h, M.masterMeter, { up: true, segs: 8 });
     K.region(mx, y, 8, h, { id: 't.meter', tip: 'Output level' }); }
 }
 V.songMenu = () => [{ cmd: 'file.new' }, { cmd: 'file.open' }, { cmd: 'file.save' }, { cmd: 'file.saveAs' }, { cmd: 'file.rename' }, { sep: true }, { cmd: 'file.export' }, { cmd: 'file.import' }, { sep: true }, { cmd: 'view.lores', args: { on: 1 } }, { cmd: 'machine.expanded' }, { cmd: 'setup.boot' }];
@@ -216,19 +215,8 @@ function tabRow() {
   // (a page without a tab, TABLE, is reached from what opens it; its parent's tab is lit while it shows)
   const tabs = V.pages.filter(p => !p.parent), here = V.tabOn = (V.page(U.page) || {}).parent || U.page;
   const room = CR.x + CR.w + 4 - x, need = tabs.map(p => Math.ceil(G.tw(p.name, 'ui')) + 26), pad = Math.max(0, Math.floor((room - need.reduce((a, b) => a + b, 0)) / tabs.length));
-  tabs.forEach((p, i) => {
-    const w = need[i] + pad, on = here === p.key, hv = K.isHover('page.' + p.key), ty = y0 + 3, why = V.pageWhy(p.key);
-    if (on) {
-      const col = V.headerCol || 'g2';
-      G.fill(x, ty, w - 1, ROW2 + 4 - ty, col); G.fill(x, ty, w - 1, 1, 'white'); G.fill(x, ty, 1, ROW2 + 4 - ty, 'white'); G.fill(x + w - 2, ty, 1, ROW2 + 4 - ty, 'black');
-    } else { K.bevel3(x + 1, ty + 2, w - 4, h - 6, false, why ? 'g10' : hv ? 'g13' : 'g11'); }
-    G.icon(p.icon, x + 6, ty + (on ? 5 : 6), on ? 'white' : why ? 'g7' : 'ink', on ? 'amber' : null);
-    K.label('page.' + p.key, x + 20, ty + (on ? 11 : 12), w - 24, p.name, on ? 'white' : why ? 'g7' : 'ink');
-    // a tab that cannot open (TABLE without a wavetable operator): raised but inert, and it says why
-    if (why && !on) K.region(x, ty, w - 1, h - 3, { id: 'page.' + p.key, cursor: 'arrow', tip: why, cmd: 'go.' + p.key });
-    else K.region(x, ty, w - 1, h - 3, { id: 'page.' + p.key, cursor: 'finger', tip: C.tipOf('go.' + p.key), cmd: 'go.' + p.key, click: () => C.exec('go.' + p.key) });
-    x += w;
-  });
+  // (a tab that cannot open, TABLE without a wavetable operator: a ghost, and it says why: go.table's when)
+  K.tabs('page', x, y0 + 3, 0, h, tabs.map((p, i) => ({ id: 'page.' + p.key, cmd: 'go.' + p.key, label: p.name, icon: p.icon, w: need[i] + pad, on: here === p.key, tip: V.pageWhy(p.key) || C.tipOf('go.' + p.key) })), { style: 'page', onCol: V.headerCol || 'g2', run: 1 });
 }
 
 V.about = () => K.ask({ title: 'ABOUT THE STELLATE 88', icon: 'star', w: 560, text: [
@@ -259,21 +247,20 @@ function sidebar() {
   s.tracks.forEach((t, i) => {
     const y = y0 + i * (ch + 1), sel = U.track === i, hv = K.isHover('trk.' + i), c = V.stealFlash && V.stealFlash(i) ? 'rec' : G.TRACK[i % 8]; // (red a moment: the budget took a note)
     G.bevel(x + 2, y, w - 4, ch, !sel, sel ? 'g13' : hv ? 'g11' : 'face');
-    G.fill(x + 2, y, 6, ch, c); G.fill(x + 8, y, 1, ch, 'ink');
-    if (sel) G.frame(x + 1, y - 1, w - 2, ch + 2, 'ink', 2);
+    G.fill(x + 2, y, K.STRIPE, ch, c); G.fill(x + 2 + K.STRIPE, y, 1, ch, 'ink');
+    if (sel) K.selFrame(x + 2, y, w - 4, ch);
     const silent = t.mute || (anySolo && !t.solo);
     K.region(x + 2, y, w - 4, ch, { id: 'trk.' + i, cursor: 'hand', cmds: ['track.select', 'track.move', 'track.rename'], tip: `${t.name}, ${D.MODE_NAME(t.mode)} track on MIDI channel ${t.midiCh || i + 1}`,
       down: () => { C.exec('track.select', { t: i }); }, dbl: () => C.exec('track.rename', { t: i }), move: (mx, my) => { const to = K.clamp(Math.floor((my - y0) / (ch + 1)), 0, n - 1); K.drag.to = to; },
       up: (mx, my, d) => { const to = d && d.to; if (to != null && to !== i && d.moved) C.exec('track.move', { from: i, to }); } });
-    const act = M.activity && M.activity[i], m = Math.min(1, (M.meters && M.meters[i] || 0) * 1.5);
+    const act = M.activity && M.activity[i], lvl = M.meters && M.meters[i];
     const mh = compact ? Math.min(18, ch - 4) : 18, my = compact ? y + (ch - mh) / 2 : y + 4;
     if (t.mode !== 3) K.menuButton('trk.f' + i, x + 100, my, 19, mh, { cmd: 'menu.follow', label: '', icon: 'follow', on: (t.follow || 'DEGREE') !== 'OFF', col: 'amber', ink: 'ink', tip: 'Follow the chords: ' + (t.follow || 'DEGREE'), menuW: 170, items: () => V.followItems(i) });
-    K.button('trk.m' + i, x + 122, my, 19, mh, { cmd: 'track.mute', args: { t: i }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-    K.button('trk.s' + i, x + 144, my, 19, mh, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
+    K.muteSolo(['trk.m' + i, 'trk.s' + i], i, x + 122, my, K.MS_ROW, mh, { gap: 22 - K.MS_ROW });
     if (compact) {
       G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 12, y + (ch - 12) / 2, silent ? 'g7' : 'ink');
       K.elide('trk.n' + i, x + 28, y + ch / 2 - (ch >= 26 ? 3 : 0), 68, t.name, silent ? 'g6' : 'ink', 'ui');
-      if (ch >= 26) { G.fill(x + 28, y + ch - 6, 88, 3, 'g8'); G.fill(x + 28, y + ch - 6, 88 * m, 3, m > 0.95 ? 'rec' : silent ? 'g6' : 'g2'); }
+      if (ch >= 26) K.meter(x + 28, y + ch - 6, 88, 3, lvl, { bg: 'g8', pad: 0, dim: silent });
       return;
     }
     G.icon(D.MODE_ICON[t.mode] || 'mPOLY', x + 14, y + 6, silent ? 'g7' : 'ink');
@@ -281,7 +268,7 @@ function sidebar() {
     const p = t.patterns[t.cur];
     K.elide('trk.p' + i, x + 14, y + 28, 102, (p ? p.name : '—') + ' · ' + D.MODE_NAME(t.mode), 'g4', 'small');
     for (let v = 0; v < 8; ++v) { const a = act ? act[v] : 0; G.fill(x + 14 + v * 9, y + 40, 7, 6, a > 0.4 ? c : a > 0.05 ? c + 'd' : 'g8'); }
-    G.fill(x + 14, y + ch - 10, 148, 5, 'g8'); G.fill(x + 14, y + ch - 10, 148 * m, 5, m > 0.95 ? 'rec' : silent ? 'g6' : 'g2');
+    K.meter(x + 14, y + ch - 10, 148, 5, lvl, { bg: 'g8', pad: 0, dim: silent });
     const mg = (t.mangles || []).filter(q => q.on).length;
     if (mg) { G.icon('pMangle', x + 120, y + 37, 'ink', 'amber'); K.label('trk.mg' + i, x + 134, y + 43, 28, String(mg), 'ink', 'small'); }
   });
@@ -291,7 +278,7 @@ function sidebar() {
 // + TRACK (a menu), duplicate, delete and the count: under the track list, or in ARRANGE's header (it has no list)
 V.trackTools = (x, y, h, ink = 'g11') => {
   const n = M.song.tracks.length, maxT = M.MAX_TRACKS || 16;
-  K.menuButton('trk.add', x, y, 64, h, { cmd: 'menu.addTrack', face: 'plus', disabled: !C.when('menu.addTrack'), items: () => V.addTrackItems() });
+  K.menuButton('trk.add', x, y, 64, h, { cmd: 'menu.addTrack', primary: true, disabled: !C.when('menu.addTrack'), items: () => V.addTrackItems() });
   K.button('trk.dup', x + 68, y, 26, h, { cmd: 'track.dup', label: '' });
   K.button('trk.del', x + 98, y, 26, h, { cmd: 'track.remove', label: '' });
   K.label('trk.count', x + 128, y + h / 2, 34, n + '/' + maxT, ink, 'small', 'right');
@@ -317,6 +304,10 @@ function keyboard() {
   const wheel = b => C.exec('keys.modwheel', { value: K.clamp((y + h - b) / h, 0, 1) });
   K.region(mx, y, 14, h, { id: 'kb.mod', cursor: 'ns', cmd: 'keys.modwheel', tip: C.tipOf('keys.modwheel'), down: (a, b) => wheel(b), move: (a, b) => wheel(b), dbl: () => C.exec('keys.modwheel', { value: 0 }) });
   const x0 = 78, base = 36 + 12 + U.oct * 12, nWhite = 42, kw = (W - x0 - 6) / nWhite, drum = V.drum();
+  // a SAMPLE operator's ROOT (section 31): an amber mark on its key; a chop BY KEY marks the keys its slices are on
+  const sop = drum ? null : sampleOpShown(), root = sop && V.sampleRoot ? V.sampleRoot(sop) : -1;
+  const nsl = sop && sop.slice === -2 ? (sop.slices || []).length : 0;
+  const mark = (n, x, w) => { if (n === root) { G.fill(x + 1, y, w - 2, 4, 'amber'); } else if (nsl && n > root && n < root + nsl) G.fill(x + 1, y, w - 2, 2, 'amber'); };
   let wi = 0; const blacks = [];
   for (let n = base; wi < nWhite; ++n) {
     const pc = n % 12, white = [0, 2, 4, 5, 7, 9, 11].includes(pc);
@@ -326,16 +317,24 @@ function keyboard() {
     G.fill(x, y + h - 3, kw - 1, 3, on ? G.TRACK[U.track % 8] + 'd' : 'g10');
     if (!drum && !M.inScale(n, M.song)) G.fill(x + 2, y + h - 10, kw - 5, 4, 'g11');
     if (pc === 0) K.label('kb.c' + n, x + 2, y + h - 12, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'g6', 'small');
+    if (root >= 0) mark(n, x, kw - 1);
     // a white key's hit: under the black keys, full width; between them, as wide as the gap (no two keys overlap)
     const bl = [2, 4, 7, 9, 11].includes(pc) ? kw * 0.32 : 0, br = [0, 2, 5, 7, 9].includes(pc) && wi < nWhite - 1 ? kw * 0.32 : 0;
     keyHit('k' + n + '.u', x + bl, y, kw - bl - br - (br ? 0 : 1), h * 0.6, n, y, h, 'k' + n);
     keyHit('k' + n, x, y + h * 0.6, kw - 1, h * 0.4, n, y, h);
     wi++;
   }
-  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
+  for (const [x, n] of blacks) { const on = held['k' + n] != null; G.fill(x, y, kw * 0.64, h * 0.6, on ? G.TRACK[U.track % 8] : 'ink'); G.fill(x + 1, y + h * 0.6 - 3, kw * 0.64 - 2, 2, on ? 'white' : 'g4'); if (root >= 0) mark(n, x, kw * 0.64); if (x >= x0) keyHit('k' + n, x, y, kw * 0.64, h * 0.6, n); }
 }
+// the selected sound's SAMPLE operator: the one selected, else the first
+function sampleOpShown() {
+  const ops = (V.patch() || {}).ops || [], o = ops[U.op];
+  return o && o.type === 'SAMPLE' ? o : ops.find(q => q && q.type === 'SAMPLE') || null;
+}
+const keyTip = n => { const o = sampleOpShown(); if (!o || !V.sampleRoot) return M.noteName(n); const r = V.sampleRoot(o), ns = o.slice === -2 ? (o.slices || []).length : 0;
+  return M.noteName(n) + (n === r ? ', the sample\'s root' : '') + (ns && n >= r && n < r + ns ? ', slice ' + (n - r + 1) : ''); };
 function keyHit(id, x, y, w, h, n, vy = y, vh = h, key = id) {
-  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : M.noteName(n),
+  K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'keys.play', tip: V.drum() ? 'Plays pad ' + ((((n - 36) % 8) + 8) % 8 + 1) : keyTip(n),
     down: (mx, my) => { const vel = K.clamp(Math.round(40 + (my - vy) / vh * 87), 1, 127); U.keys.held[key] = n; C.exec('keys.play', { n, vel, on: true }); },
     up: () => { if (U.keys.held[key] != null) { C.exec('keys.play', { n, on: false }); delete U.keys.held[key]; } } });
 }
@@ -346,9 +345,8 @@ function statusBar() {
   const fresh = K.now() - K.toast.t < 3500;
   const s = fresh ? K.toast.text : (K.hover && K.hover.tip) || (M.libraryLoaded === false ? 'Loading the library…' : 'STELLATE 88');
   K.elide('status', 8, 631, W - 200, s, fresh ? 'recDk' : 'ink', 'ui');
-  const m = M.meters ? M.meters[M.meters.length - 1] : 0;
   K.label('status.out', W - 168, 631, 30, 'OUT', 'g4', 'small');
-  for (let i = 0; i < 24; ++i) G.fill(W - 136 + i * 5.5, 626, 4, 10, i / 24 < m * 1.1 ? (i > 20 ? 'rec' : i > 16 ? 'amber' : 'play') : 'g11');
+  K.meter(W - 137, 625, 134, 12, M.meters ? M.meters[M.meters.length - 1] : 0, { segs: 24, bg: 'g13', unlit: 'g11' });
 }
 
 // ======================================================================= files the transport reaches

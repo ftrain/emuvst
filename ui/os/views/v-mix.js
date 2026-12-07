@@ -94,7 +94,7 @@ function moveInsert(c, a, copy) {
 C.defs('mix', [
   { id: 'mix.slot', label: 'AN INSERT SLOT', icon: 'link', tip: (c, a) => { const x = ins(c, a); return x ? (D.INSERT_TIP[x.type] || x.type) + (x.on === 0 ? ' (bypassed)' : '') : 'Add an insert'; },
     when: (c, a) => !!T(c, a), gen: withSlot, run: (c, a) => { V.selectTrack(a.t); U.mix.slot = a.slot; } },
-  { id: 'insert.add', label: 'ADD AN INSERT', icon: 'plus', when: (c, a) => !!T(c, a) && V.inserts(T(c, a)).length < 3, tip: 'Add an insert (three at most)', gen: (c, r) => ({ t: tg(c, r), type: D.INSERTS[1 + rnd(r, D.INSERTS.length - 1)] }),
+  { id: 'insert.add', whyNot: 'A track holds three inserts at most', label: 'ADD AN INSERT', icon: 'plus', when: (c, a) => !!T(c, a) && V.inserts(T(c, a)).length < 3, tip: 'Add an insert (three at most)', gen: (c, r) => ({ t: tg(c, r), type: D.INSERTS[1 + rnd(r, D.INSERTS.length - 1)] }),
     run: (c, a) => { const n = V.inserts(T(c, a)).length; V.selectTrack(a.t); U.mix.slot = n; return V.insertOps(a.t, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
   { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => ({ t: U.track, slot: U.mix.slot }), when: (c, a) => !!ins(c, a), tip: 'Remove this insert and its lanes', gen: withSlot,
     run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed ' + ins(c, a).type + ' (' + msg + ')'); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
@@ -139,7 +139,7 @@ C.defs('mix', [
   { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Load an effect preset into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Turn this effect off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => [O.set(['fx', a.k], V.INIT.fx())] },
   { id: 'fx.ret', label: 'RETURN', short: 'RETURN', noIcon: 'a slider', tip: 'Effect return level', value: { path: (c, a) => ['fx', a.k, 'ret'] }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 101) }) },
-  { id: 'fx.sync', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(c.s.fx[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(c.s.fx[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: (c, r) => ({ k: rnd(r, 3) }),
+  { id: 'fx.sync', whyNot: 'This effect has no time to lock to the tempo', label: 'SYNC', short: 'SYNC', icon: 'metro', on: (c, a) => !!(c.s.fx[a.k] || {}).sync, when: (c, a) => !!D.FX_SYNC[(c.s.fx[a.k] || {}).type], tip: 'Lock the time to the tempo', gen: (c, r) => ({ k: rnd(r, 3) }),
     run: (c, a) => { const fx = c.s.fx[a.k], ops = [O.set(['fx', a.k, 'sync'], fx.sync ? 0 : 1)]; if (fx.div == null) ops.push(O.set(['fx', a.k, 'div'], 5)); return ops; } },
   { id: 'fx.div', label: 'SYNCED TIME', noIcon: 'a choice', tip: 'Synced time', when: (c, a) => !!(c.s.fx[a.k] || {}).sync, value: { path: (c, a) => ['fx', a.k, 'div'], max: (c, a) => ((D.FX_SYNC[c.s.fx[a.k].type] === 'RATE' ? D.RATE_SYNC : D.ECHO_SYNC).length - 1) }, gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, 8) }) },
   { id: 'fx.param', label: 'EFFECT SETTING', noIcon: 'a slider', tip: (c, a) => (c.s.fx[a.k] || {}).type + ' ' + ((D.FX_PARAMS[(c.s.fx[a.k] || {}).type] || [])[a.j] || ''), value: { path: (c, a) => ['fx', a.k, 'p', a.j] }, gen: (c, r) => ({ k: rnd(r, 3), j: rnd(r, 4), value: rnd(r, 101) }) },
@@ -173,7 +173,7 @@ function draw(r) {
     const ax = c.x + 6 + n * STRIP, aw = STRIP - 3;
     for (let q = 0; q < aw; q += 2) { G.fill(ax + q, c.y, 1, 1, 'g6'); G.fill(ax + q, c.y + sh - 1, 1, 1, 'g6'); }
     for (let q = 0; q < sh; q += 2) { G.fill(ax, c.y + q, 1, 1, 'g6'); G.fill(ax + aw - 1, c.y + q, 1, 1, 'g6'); }
-    K.menuButton('mx.add', ax + 3, c.y + 3, aw - 6, 22, { cmd: 'menu.addTrack', face: 'plus', label: aw >= 70 ? undefined : '', menuW: 190, items: () => V.addTrackItems() });
+    K.menuButton('mx.add', ax + 3, c.y + 3, aw - 6, 22, { cmd: 'menu.addTrack', primary: true, label: aw >= 70 ? undefined : '', menuW: 190, items: () => V.addTrackItems() });
   }
   masterStrip(c.x + 6 + areaW - MASTER_W, c.y, MASTER_W, sh);
   if (U.mix.smart) smartPanel(c.x + 6, c.y + sh + 8, areaW, c.h - sh - 14);
@@ -253,20 +253,13 @@ function strip(t, i, x, y, w, h) {
   stage('mx.st.lev' + i, x + 1, yy, w - 2, 'LEVEL'); yy += CAP;
   cell('PAN', 'PAN', 'g3');
   cell('LEVEL', 'LEV', col);
-  meter(bx, yy, bw0, Math.min(1, (M.meters && M.meters[i] || 0) * 1.4)); yy += 5 + V.BAR_GAP;
+  K.meter(bx, yy, bw0, 5, M.meters && M.meters[i], { segs: 12 }); yy += 5 + V.BAR_GAP;
   stage('mx.st.snd' + i, x + 1, yy, w - 2, 'SENDS'); yy += CAP;
   [['SENDA', 'A'], ['SENDB', 'B'], ['SENDC', 'C']].forEach(([k, l], j) => cell(k, l, SEND_COL[j]));
   // MUTE and SOLO at the foot, as on a desk; and then the master
   const bw = (w - 9) / 2, my = y + h - 22 - CAP;
-  K.button('mx.m' + i, x + 3, my, bw, 18, { cmd: 'track.mute', args: { t: i }, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-  K.button('mx.s' + i, x + 6 + bw, my, bw, 18, { cmd: 'track.solo', args: { t: i }, label: '', col: 'amber', ink: 'ink' });
+  K.muteSolo(['mx.m' + i, 'mx.s' + i], i, x + 3, my, bw, 18, { gap: 3 });
   stage('mx.st.out' + i, x + 1, y + h - CAP - 2, w - 2, w >= 70 ? 'TO MASTER' : 'MASTER');
-}
-// a level meter: a dark well, twelve segments of whole pixels with one pixel between each (green, amber, red)
-function meter(x, y, w, m) {
-  const nseg = 12, sw = Math.max(1, Math.floor((w - 2 - (nseg - 1)) / nseg)), x0 = x + Math.floor((w - (nseg * sw + nseg - 1)) / 2);
-  G.fill(x, y, w, 5, 'well');
-  for (let k = 0; k < nseg; ++k) if (k / nseg < m) G.fill(x0 + k * (sw + 1), y + 1, sw, 3, k > 10 ? 'rec' : k > 8 ? 'amber' : 'play');
 }
 
 // the MXA-88 on a strip, its trim: five bands (SUB LOW MID PRESENCE AIR, dB) after the trim, and the level the trim made
@@ -328,13 +321,10 @@ function masterStrip(x, y, w, h) {
   stage('mx.ms.out', x + 1, yy, w - 2, 'OUT', 'GR'); yy += CAP;
   // the output's meter and the limiter's gain reduction (0 to 12 dB, down from the top), as tall as the strip has room
   const mh = y + h - 4 - yy, segs = Math.max(4, Math.floor((mh - 2) / 4)), mw = iw - 22;
-  const out = Math.min(1, ((M.masterMeter != null ? M.masterMeter : M.meters && M.meters[M.meters.length - 1]) || 0) * 1.1), gr = clamp((mixStat('limiter') || 0) / 12, 0, 1);
-  G.fill(ix, yy, mw, segs * 4 + 1, 'well'); G.fill(ix + iw - 18, yy, 18, segs * 4 + 1, 'well');
-  for (let k = 0; k < segs; ++k) {
-    const f = k / segs, sy = yy + 1 + (segs - 1 - k) * 4;
-    if (f < out) G.fill(ix + 2, sy, mw - 4, 3, f > 0.9 ? 'rec' : f > 0.75 ? 'amber' : 'play');
-    if (k / segs < gr) G.fill(ix + iw - 16, yy + 1 + k * 4, 14, 3, 'amber'); // (k from the top here)
-  }
+  const gr = clamp((mixStat('limiter') || 0) / 12, 0, 1);
+  K.meter(ix, yy, mw, segs * 4 + 1, M.masterMeter != null ? M.masterMeter : M.meters && M.meters[M.meters.length - 1], { up: true, segs }); // (the toolkit's meter, standing)
+  G.fill(ix + iw - 18, yy, 18, segs * 4 + 1, 'well');
+  for (let k = 0; k < segs; ++k) if (k / segs < gr) G.fill(ix + iw - 16, yy + 1 + k * 4, 14, 3, 'amber'); // (k from the top here)
   K.region(ix, yy, mw, segs * 4 + 1, { id: 'mx.mout', tip: 'The output level' });
   K.region(ix + iw - 18, yy, 18, segs * 4 + 1, { id: 'mx.mgr', tip: 'The limiter\'s gain reduction, 0 to 12 dB' });
 }
@@ -375,7 +365,7 @@ V.smartProfile = song => {
 };
 const goodOps = ops => (Array.isArray(ops) ? ops : []).filter(o => o && (o.op === 'set' || o.op === 'splice' || o.op === 'move') && Array.isArray(o.path));
 C.defs('mix', [
-  { id: 'mix.smart', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
+  { id: 'mix.smart', whyNot: 'SMART MIX is working', label: 'SMART MIX', short: 'SMART MIX', icon: 'smartmix', when: () => !U.mix.busy, tip: 'Set each track\'s level, pan, EQ and sends by its role', gen: () => ({}),
     run: c => { U.mix.busy = 1; K.say('Mixing…');
       const prof = V.smartProfile ? V.smartProfile(M.song) : undefined;
       const ask = M.smartMix ? Promise.resolve(M.smartMix(prof ? { profile: prof } : {})).catch(() => null) : Promise.resolve(null);
@@ -387,7 +377,7 @@ C.defs('mix', [
         K.say('SMART MIX: ' + U.mix.smart.n + ' change' + (U.mix.smart.n === 1 ? '' : 's') + (res.stub ? ', levels only' : ''));
         return goodOps(res.ops);
       }); } },
-  { id: 'mix.smartUndo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
+  { id: 'mix.smartUndo', whyNot: 'Nothing of SMART MIX to undo', label: 'UNDO SMART MIX', short: 'UNDO', icon: 'undo', when: () => !!U.mix.smart && Doc.canUndo(), tip: 'Undo every SMART MIX change', gen: () => ({}),
     run: () => { const h = Doc.history[Doc.history.length - 1]; if (h && /SMART MIX/.test(h.label || '')) V.undo(); U.mix.smart = null; } },
   { id: 'mix.smartClose', label: 'CLOSE THE REPORT', icon: 'del', when: () => !!U.mix.smart, tip: 'Close the report', gen: () => ({}), run: () => { U.mix.smart = null; } },
 ]);
@@ -467,7 +457,7 @@ function insert(t, x, y, w, h) {
       G.icon(q.type === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(q.type)) ? G.fxIcon(q.type) : 'link', tx + 7, ty + 2, off ? 'g7' : ink);
       K.elide('mx.itab' + k, tx + 22, ty + 8, tabW - 26, (k + 1) + ' ' + q.type + (off ? ' (OFF)' : ''), off ? 'g7' : ink, 'small');
       K.region(tx, ty, tabW, 16, { id: 'mx.itab.' + k, cursor: 'finger', cmd: 'mix.slot', tip: C.tipOf('mix.slot', { t: ti, slot: k }), click: () => C.exec('mix.slot', { t: ti, slot: k }) }); });
-    if (list.length < 3) K.button('mx.iadd', x + 116 + list.length * (tabW + 2), ty, list.length ? 22 : 130, 16, { cmd: 'insert.add', args: { t: ti, type: list.length ? 'FILTER' : 'TRANCE GATE' }, label: list.length ? '' : 'ADD AN INSERT', face: 'plus', font: 'small' }); }
+    if (list.length < 3) K.button('mx.iadd', x + 116 + list.length * (tabW + 2), ty, list.length ? 22 : 130, 16, { cmd: 'insert.add', args: { t: ti, type: list.length ? 'FILTER' : 'TRANCE GATE' }, label: list.length ? '' : 'ADD AN INSERT', primary: true, font: 'small' }); }
   if (!it) return;
   // one row that fits the panel: the TYPE takes what the five small buttons leave; MIX joins the settings below
   const tw = Math.max(90, r.w - 5 * 20 - 5 * 3), f = K.flow(r.x, r.y, 3);

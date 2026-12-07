@@ -50,7 +50,7 @@ function newSong(r, p) {
     { text: name + ' · ' + Bd().aboutOf(rec), col: 'ink' },
     { text: Bd().bandOf(rec).join(' · '), col: 'g5' },
     { h: 30, row: [{ draw: (x, y, w, h) => LO.num('lo.bd.seed', x, y, w, h, { cmd: 'band.seed', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, step: 1, def: 1, tip: C.tipOf('band.seed'), label: 'SEED' }) }, B('band.another', {}, 'ANOTHER', 'dice')] },
-    { h: 30, row: [B('band.newSong', { genre: name }, 'NEW ' + name + ' SONG', 'play', { face: 'plus', inkOff: 'white' })] },
+    { h: 30, row: [B('band.newSong', { genre: name }, 'NEW ' + name + ' SONG', 'play', { primary: true })] },
     undoRow(),
     { head: 'WHO PLAYS, HOW LONG, THE LYRIC' },
     { row: Bd().ROLES.map((role, m) => B('band.member', { m }, role, null, { col: 'select', on: !!Bd().bandMembers()[m] })) },
@@ -67,7 +67,7 @@ function mixIn(r, p) {
   LO.form('lo.bd.m', b, wfix([
     { text: 'MIX ' + name + ' INTO THIS SONG, HOW MUCH:', col: 'ink' },
     { row: Bd().AMOUNTS.map(v => B('band.mixAmount', { value: v }, v + '%', null, { col: 'select', on: Bd().amount() === v })) },
-    { h: 30, row: [B('band.mixIn', { genre: name }, 'MIX IN ' + name + ' ' + Bd().amount() + '%', 'star', { face: 'plus', inkOff: 'white' })] },
+    { h: 30, row: [B('band.mixIn', { genre: name }, 'MIX IN ' + name + ' ' + Bd().amount() + '%', 'star', { primary: true })] },
     undoRow(),
     ...said(),
   ]));

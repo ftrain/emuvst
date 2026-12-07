@@ -54,7 +54,7 @@ function checkPatch(w, p) {
       if (!left || left === 'OFF' || left === 'MANGLE') err(ow, 'MANGLE with nothing that sounds to its left');
     }
   });
-  (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 11); rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); });
+  (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 12); if (l.div != null) rng(w + ' lfo' + i, 'div', l.div, 0, 20); else rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); }); // (section 31.7: `div`; an older `sync` as ever)
   (p.mod || []).forEach((m, i) => { if (!okSrc(m.src)) err(w + ' mod' + i, 'src ' + m.src); if (!okDst(m.dst)) err(w + ' mod' + i, 'dst ' + m.dst + ' (not in M.DESTS)'); rng(w + ' mod' + i, 'amt', m.amt, -100, 100); });
   // the music driver (section 24): its tables' rows in range, a LOOP to a row that is there
   if (p.drv) {

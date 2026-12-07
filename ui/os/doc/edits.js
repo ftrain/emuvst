@@ -90,7 +90,7 @@ E.setPc = (s, k, t, v) => { const x = s.sections[k]; if (!x || !s.tracks[t] || v
 // the track's sound kept as a new program (a copy: edit the sound on, and switch between them)
 E.keepProgram = (s, t) => {
   const tr = s.tracks[t]; if (!tr || (tr.programs || []).length >= (M().MAX_PROGRAMS || 15)) return [];
-  const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'PROGRAM').slice(0, 24) };
+  const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { g.kit = clone(tr.kit || []); if (tr.patch) g.patch = clone(tr.patch); } else g.patch = clone(tr.patch);
   return [O.set(T(t, 'programs'), (tr.programs || []).concat([g]))];
 };
@@ -99,7 +99,7 @@ E.keepProgram = (s, t) => {
 E.editProgram = (s, t, p) => {
   const tr = s.tracks[t], progs = (tr && tr.programs) || [];
   if (!progs[p - 1]) return [];
-  const g = progs[p - 1], own = { name: String((tr.patch && tr.patch.name) || tr.name || 'PROGRAM').slice(0, 24) };
+  const g = progs[p - 1], own = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { own.kit = clone(tr.kit || []); if (tr.patch) own.patch = clone(tr.patch); } else own.patch = clone(tr.patch);
   const next = progs.slice(); next[p - 1] = own;
   const ops = [O.set(T(t, 'programs'), next)];
