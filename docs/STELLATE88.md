@@ -2600,3 +2600,60 @@ LO-RES), and the walks reach every new command.
 
 **Not done yet**: typing a value into a row; copying a table between patches; a driver on the band's instruments;
 the SID's filter as its own model (the driver drives the ISD-88's).
+
+## 25. The genre evaluation: the notes right, the sound wrong (2026-12-06, branch s88-genreeval)
+
+Paul: *"Shoegaze sounds melodically nice but the sound should be big and distorted like the genre. What else is like
+that?"* Earlier: the death-metal singer was a soprano, over an upright bass and clean guitars. None of us can listen, so
+the band's songs are measured against what each style's records sound like.
+
+- **The style.** g.family is the row's template lineage (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY METAL), so
+  targets and rules key on a style: `B.styleOf(g)` in ui/stellate.js, 39 of them (`B.STYLES`). A curated tag wins
+  (`B.setStyles({NAME: style})`, or `g.style` in the row: s88-casting's overlay), else a guess from the name
+  (`B.STYLE_NAMES`, `B.STYLE_RULES`), else from the family (`B.FAMILY_STYLES`).
+- **The targets** (tools/genre_targets.json): per style, and for 101 well-known genres on their own, a range for each of
+  15 dimensions: DRIVE (the most driven pitched track's spectral flatness and crest), LOUD (LUFS), PLR, LRA, WIDTH (side
+  over mid), LOW MONO (L/R correlation under 120 Hz), DENSITY (spectral flatness), ONSETS a beat, BRIGHT (centroid),
+  DRY/WET (direct to reverberant), TAIL (the send effects' T60), LOW END (energy under 100 Hz), and the singer's F0,
+  roughness and level. Written from how the records are made, widened for an eight-track machine; a miss is the distance
+  outside the range in the dimension's scale. Each dimension's misses map to a root cause and who fixes it.
+- **The harness:** `node tools/genre_eval_corpus.js DIR` builds every genre with BAND, seeds 7 and 11 (1032 songs);
+  `build/s88genreeval DIR [ui] [--wav NAMES --wavdir D]` SMART MIXes each with the options BUILD hands the engine, plays
+  40 s from the first section after the intro, and measures the master and every strip. The wet is exact: a second pass
+  with the master's dynamics off, the master less the sum of the strips (the limiter's lookahead, 63 samples, allowed
+  for; with the sends off the residue is under -40 dB). The tail is each slot's impulse through its own DSP (Schroeder),
+  weighted by the wet energy it carries. `node tools/genre_eval.js DIR [--before DIR0] [--html docs/genre-eval.html]`
+  scores, ranks and groups the misses; `cmake --build build --target genreeval` runs all three. Seven minutes on ten
+  cores. `--fxgrid` prints every send effect's impulse energy and T60 against its first parameter.
+- **What it found** (all 516 genres; misses of one scale unit or more): the band stood near mono (WIDTH 28 dB of side
+  under mid; 383 genres), everything was dry (DRY/WET 20 to 37 dB where a hall record sits near 6 and shoegaze near 3;
+  256), the space short (the DSP-88's ROOM is an ambience, T60 0.2 to 0.6 s, and rock, jazz and folk all sat in it; 111),
+  every style at -14 LUFS with 3 dB of limiting (278), too dark (231: EQ and casting), sparse (74), drive where none
+  belongs (65) or none where it is needed (31: shoegaze's WALL, glam and goth guitars), and the wrong singer (19: death,
+  black and doom metal sung clean by a soprano).
+- **SMART MIX's space was blind to the reverb.** It reckoned every reverb's wet alike; the DSP-88's ROOM gives back 5 dB
+  less than a HALL and a GATED room 6 dB more. `reverbEnergyDb` (SmartMix.cpp) is each type's impulse energy against
+  its size (measured with `--fxgrid`), referred so the estimate meets the measured DRR over 16 styles (it had the wet
+  4 dB high). It weighs each return's wet in the space solve (s88-smarteq's: one gain for the returns that a second run
+  leaves alone); nothing else moves (the SMART MIX corpus measured the same, so no refit).
+- **The fixes** (ui/stellate.js, functions of their own after the mix profiles): `spaceSong` (the reverb by style, its
+  size for the style's tail; a ROOM where a second of room is wanted becomes a small HALL; each role's send; send C a
+  chorus where a drive sat; the keys and lead apart), `layerSong` (the chordal chair doubled on a track of its own for
+  the double-tracked styles: metal, punk, grunge, goth, rock, shoegaze, post-rock, trance; the same part, panned apart,
+  7 cents sharp and a little late; not where it would take the busiest section over the pool), `relayer` (MORE LIKE
+  moves the source and the double follows; membersOf leaves a double out), `B.smartMixOpts` (BUILD's options for
+  SMART MIX: `B.smartProfile`'s places, EQ and dynamics with the style's loudness, how hard the limiter may work, the
+  wet against the dry and a buried shoegaze singer on top). v-band.js hands SMART MIX `B.smartMixOpts`. The master's
+  glue has one owner: the genre row (16) and the mix profile (16.1); the style sets no glue of its own.
+- **Before and after** (the same targets; before is stellate88 with s88-smarteq's EQ and dynamics, fab26d9): mean
+  distance 1.39 to 0.69. Over 516 genres: no width 367 to 97 misses, too dry 241 to 12, space too short 110 to 1, wrong
+  dynamics 297 to 99. SHOEGAZE 49 to 63, DEATH METAL 27 to 47, AMBIENT 73 to 89, TECHNO 49 to 65, GOSPEL 57 to 77,
+  POST-ROCK 55 to 58 (its guitar is clean), JAZZ 43 to 83. The scorecard:
+  docs/genre-eval.html (a table per style or per family, sortable, before or after).
+- **Left for the other branches:** no distortion where needed (shoegaze's WALL, post-rock, glam and goth guitars:
+  s88-fxchain's FUZZ and big sounds, s88-casting), the wrong singer (s88-casting's vocal styles), too dark and the low
+  end (230 genres: s88-smarteq's EQ, s88-casting's instruments), the composer's density (ONSETS and DENSITY low in
+  breakbeat, hip-hop, chill and acoustic styles: the parts themselves), and the echo's tail where a PING-PONG feeds back
+  long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
+  move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
+  no minimal techno row (TECHNO stands in for it).
