@@ -15,6 +15,8 @@ band.usePresets({ patches: P('patches.json'), kits: P('kits.json') });
 const args = process.argv.slice(2);
 const SEEDS = +(args.find(a => /^\d+$/.test(a)) || 3);
 const dumpAt = args.indexOf('--dump') >= 0 ? args[args.indexOf('--dump') + 1] : null;
+const depthAt = args.indexOf('--depth') >= 0 ? args[args.indexOf('--depth') + 1] : null; // (what the arranger derived for each genre, to review: section 28)
+if (depthAt) { fs.writeFileSync(depthAt, band.genres().map(({ name }) => { const d = band.depthOf(name), g = band.genre(name); return name + ' [' + d.style + ']: ' + (d.why.join('; ') || 'as Stellate made it') + '\n  themes ' + g.themes.join(' | ') + '  cycles ' + JSON.stringify(g.cycles) + (g.form ? '  form ' + g.form : '') + (g.feel ? '  swing ' + g.feel.swing + '/' + g.feel.div : ''); }).join('\n') + '\n'); console.log('wrote', depthAt); process.exit(0); }
 const mod = (a, n) => ((a % n) + n) % n;
 
 const pcsOf = name => null; // (chords are checked from song.band.chords via band.chordPcs)
@@ -142,7 +144,7 @@ for (const { name, family } of band.genres()) {
     if (L ? !(song.progs || []).some(p => p.chords.every(c => c.tr === L.by)) : lifted) problems.push(name + ' seed ' + seed + ': the lift is not a lifted chord sequence');
     if (song.v !== 3 || song.clips || !song.sections.length || !song.scenes.length) problems.push(name + ' seed ' + seed + ': not a version 3 song');
     // the scale: the genre's mode on the machine, every mode named (no fallback), the header's choices hold it
-    const want = band.SCALE_NAME[g.mode];
+    const want = g.scale || band.SCALE_NAME[g.mode];   // (the arranger's overlay can name the scale: the blues, section 28)
     if (!want) scaleBad.push(name + ': mode ' + g.mode + ' has no scale (SCALE_NAME)');
     else if (song.scale !== want) scaleBad.push(name + ' seed ' + seed + ': scale ' + song.scale + ', its mode ' + g.mode + ' is ' + want);
     if (!M.SCALES[song.scale]) scaleBad.push(name + ': scale ' + song.scale + ' is not one of the machine\'s');
@@ -349,7 +351,7 @@ const depthBad = [];
   if (JSON.stringify(band.genre('HEAVY METAL').themes) === JSON.stringify(band.genre('BLUES').themes)) bad('HEAVY METAL plays BLUES\'s tune');
   if (JSON.stringify(band.genre('SYMPHONY').themes) === JSON.stringify(band.genre('FADO').themes)) bad('SYMPHONY plays FADO\'s tune');
   if (!band.depthOf('HEAVY METAL') || !band.depthOf('HEAVY METAL').why.length) bad('depthOf: HEAVY METAL says nothing of what was derived');
-  if (JSON.stringify(raw.find(g => g.name === 'HEAVY METAL').themes) !== JSON.stringify(band.genre('BLUES').themes)) bad('genres.json changed (the overlay must leave it as Stellate made it)');
+  if (JSON.stringify(raw.find(g => g.name === 'HEAVY METAL').themes) !== JSON.stringify(band.stellateGenre('BLUES').themes)) bad('genres.json changed (the overlay must leave it as Stellate made it)');
   // 2. the changes: one chord only where it is the music
   const one = all.filter(g => g.cycles.every(c => c.every(d => d === 0)));
   const wrongOne = one.filter(g => !band.ONE_IS_RIGHT.test(g.name) && !['chant', 'techno'].includes(band.styleOf(g)));

@@ -164,20 +164,19 @@ function panel(x, y, w, h) {
     if (k === 0) return;
     K.label('bd.tl' + k, r.x, yy + 9, 44, role, 'ink', 'small');
     K.textField('bd.th' + k, r.x + 46, yy, r.w - 46, 18, { cmd: 'band.theme', get: () => U.band.themes[k], set: v => C.exec('band.theme', { k, value: v }), upper: false, allowEmpty: true, max: 32, elide: true, tip: role + "'s theme, a character a step: a dot rests, a digit is a degree", font: 'ui' });
-    themeGrid(U.band.themes[k], r.x + 46, yy + 20, r.w - 46, 8, k);
-    yy += 30;
+    themeGrid(U.band.themes[k], r.x + 46, yy + 20, r.w - 46, 6, k);
+    yy += 26;
   });
   K.field('bd.seed', r.x, yy, 110, 18, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
   K.button('bd.reseed', r.x + 114, yy, 24, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'Random seed' });
   // who plays, how long, what the singer sings (section 28)
   LENGTHS.forEach((L, i) => { const lw = (r.w - 144) / 3; K.button('bd.len' + i, r.x + 144 + i * lw, yy, lw - 2, 18, { cmd: 'band.length', args: { value: L }, label: L, font: 'small', col: 'select', on: bandLength() === L }); });
   yy += 22;
-  ROLES.forEach((role, m) => { const mw = r.w / 4; K.button('bd.mem' + m, r.x + m * mw, yy, mw - 2, 18, { cmd: 'band.member', args: { m }, label: role, font: 'small', col: 'select', on: !!bandMembers()[m] }); });
+  ROLES.forEach((role, m) => { const mw = 40; K.button('bd.mem' + m, r.x + m * mw, yy, mw - 2, 18, { cmd: 'band.member', args: { m }, label: role, font: 'small', col: 'select', on: !!bandMembers()[m] }); });
+  K.textField('bd.lyric', r.x + 162, yy, r.w - 162, 18, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, elide: true, placeholder: 'lyric', tip: C.tipOf('band.lyric'), font: 'ui' });
   yy += 22;
-  K.textField('bd.lyric', r.x, yy, r.w, 18, { cmd: 'band.lyric', get: () => U.band.lyric || '', set: v => C.exec('band.lyric', { value: v }), upper: false, allowEmpty: true, max: 240, elide: true, placeholder: 'lyric (empty: the style\'s words)', tip: C.tipOf('band.lyric'), font: 'ui' });
-  yy += 24;
   K.button('bd.build', r.x, yy, r.w, 28, { cmd: 'band.build', args: { genre: name }, label: 'BUILD A ' + name + ' SONG', face: 'plusDk', inkOff: 'white', font: 'head' });
-  yy += 32;
+  yy += 30;
   // the journey: the genres picked, in order (a section each)
   const J = journey();
   K.label('bd.jl', r.x, yy + 6, r.w, 'OR A JOURNEY, A SECTION A GENRE', 'g4', 'small'); yy += 14;
@@ -192,7 +191,7 @@ function panel(x, y, w, h) {
     if (shown < J.length) K.label('bd.jmore', r.x + r.w - 28, yy + 10, 26, '+' + (J.length - shown), 'g11', 'small', 'right'); }
   yy += 22;
   K.button('bd.jgo', r.x, yy, r.w, 22, { cmd: 'band.buildJourney', args: { names: J.slice() }, icon: 'pBand', label: 'BUILD THE JOURNEY', face: 'plus' });
-  yy += 26;
+  yy += 24;
   // MORE LIKE: this song moved toward the genre by an amount (section 18); with JOURNEY, through the journey's genres
   const ml = ML();
   K.label('bd.mll', r.x, yy + 6, r.w, 'MORE LIKE ' + name, 'g4', 'small'); yy += 14;
@@ -296,11 +295,11 @@ C.defs('band', [
     run: (c, a) => { const lanes = parseLanes(U.band.themes[0] || ''), n = a.n || 16, ln = LANES[a.lane], row = (lanes[ln] || '.'.repeat(n)).padEnd(n, '.').split(''); row[a.st] = row[a.st] === '.' ? 'x' : row[a.st] === 'x' ? 'X' : '.'; lanes[ln] = row.join(''); U.band.themes[0] = lanesToText(lanes); } },
   { id: 'band.theme', label: 'A MEMBER\'S THEME', noIcon: 'text', when: (c, a) => !!U.band.themes && a.k >= 1 && a.k < 4, tip: 'A theme, a character a step: a dot rests, a digit is a degree', gen: (c, r) => ({ k: 1 + rnd(r, 3), value: ['1-..5-..', '..3-..3-', '5-3-1---'][rnd(r, 3)] }), run: (c, a) => { U.band.themes[a.k] = String(a.value).slice(0, 32); } },
   { id: 'band.member', label: (c, a) => (bandMembers()[a.m] ? 'LEAVE OUT THE ' : 'BRING IN THE ') + (ROLES[a.m] || ''), short: (c, a) => ROLES[a.m] || '', noIcon: 'a toggle', on: (c, a) => !!bandMembers()[a.m], when: (c, a) => a.m >= 0 && a.m < 4,
-    tip: 'Who plays in the song BUILD makes: drums, bass, keys, lead (one at least)', gen: (c, r) => ({ m: rnd(r, 4) }),
+    tip: 'Who plays in the song BUILD makes (one at least)', gen: (c, r) => ({ m: rnd(r, 4) }),
     run: (c, a) => { const ms = bandMembers().slice(); ms[a.m] = ms[a.m] ? 0 : 1; if (ms.some(Boolean)) U.band.members = ms; else K.say('One member at least'); } },
   { id: 'band.length', label: (c, a) => 'LENGTH: ' + a.value, noIcon: 'a choice', on: (c, a) => bandLength() === a.value, when: (c, a) => LENGTHS.includes(a.value),
-    tip: 'How long a song BUILD makes: LOOP the peak alone, SHORT 32 bars at most, FULL the whole form', gen: (c, r) => ({ value: LENGTHS[rnd(r, 3)] }), run: (c, a) => { U.band.length = a.value; } },
-  { id: 'band.lyric', label: 'THE LYRIC', noIcon: 'text', tip: 'What the singer sings in the song BUILD makes, a syllable a note (empty: the words of the genre\'s style)', gen: (c, r) => ({ value: ['', 'here we go again', 'sing a song of night'][rnd(r, 3)] }),
+    tip: 'LOOP: the peak alone. SHORT: 32 bars at most. FULL: the whole form', gen: (c, r) => ({ value: LENGTHS[rnd(r, 3)] }), run: (c, a) => { U.band.length = a.value; } },
+  { id: 'band.lyric', label: 'THE LYRIC', noIcon: 'text', tip: 'What the singer sings, a syllable a note (empty: the style\'s words)', gen: (c, r) => ({ value: ['', 'here we go again', 'sing a song of night'][rnd(r, 3)] }),
     run: (c, a) => { U.band.lyric = String(a.value || '').slice(0, 240); } },
   { id: 'band.seed', label: 'THE SEED', noIcon: 'a number', tip: 'The same seed builds the same song', gen: (c, r) => r() < 0.5 ? { roll: true } : { value: 1 + rnd(r, 9999) }, run: (c, a) => { U.band.seed = a.roll ? 1 + Math.floor(Math.random() * 9999) : clamp(a.value | 0, 1, 9999); } },
   { id: 'band.mlAmount', label: 'MORE LIKE: HOW MUCH', noIcon: 'a slider', tip: 'How far toward the genre, 0 the song as it is, 100 the genre playing it', gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { ML().amount = clamp(+a.value || 0, 0, 100); } },

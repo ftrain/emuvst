@@ -293,7 +293,8 @@ function styleCtx(g, chant) {
   const style = chant ? 'chant' : g.styleTag || styleOfG(g), dr = clone(drummerOf(style)), nf = NAME_OFF.find(([re]) => re.test(g.name));
   if (nf) dr.off = Object.assign({}, dr.off, nf[1]);
   const lead = (g.who || [])[2] || '';
-  return { style, dr, form: g.form || null, rap: RAP_STYLES.has(style) && /SINGER|MC|VOX|^$/.test(lead), feel: g.feel || null };
+  const blue = g.blues ? { blue: true, leadStill: true, subjM: { 1: MODES.MIX, 2: MODES.MIX } } : g.majorTonic ? { majorTonic: true } : {};
+  return Object.assign({ style, dr, form: g.form || null, rap: RAP_STYLES.has(style) && /SINGER|MC|VOX|^$/.test(lead), feel: g.feel || null }, blue);
 }
 const DRIVEN = a => a === 'CRUSH' || a === 'CRUNCH' || a === 'DRIVE' || a === 'FUZZ';
 
@@ -424,6 +425,7 @@ function harmonise(K, form, seed) {
   };
   const pcs = (gx, d, dom) => {
     const m = gx.mode;
+    if (gx.majorTonic && !dom && mod(d, 7) === 0) return [m[0], (m[0] + 4) % 12, m[4]];   // (flamenco's major I in the Phrygian, section 28)
     if (gx.chant) return [m[d % 7], m[(d + 4) % 7]];   // chant: the open fifth of the drone, no third
     if (dom || gx.chord === 'DOM7' || (gx.chord === 'JAZZ' && d === 4)) { d &= 7; return [0, 4, 7, 10].map(i => (m[d] + i) % 12); }
     const n = gx.chord === 'PLAIN' ? 3 : gx.chord === 'NINE' ? 5 : 4;
@@ -575,12 +577,13 @@ function composer(K, form, H, seed) {
   const secAt = b => { let i = 0; while (i + 1 < secs.length && b >= secs[i + 1].start) i++; return i; };
   const tonic = m => ST_LOW[m] + mod(K.key - ST_LOW[m], 12);
   const degPitch = (sc, d) => { const l = sc.length, o = Math.floor(d / l); return 12 * o + sc[d - l * o]; };
-  const degNote = (gx, m, d) => clamp(tonic(m) + degPitch(gx.subj, d), 0, 127);
+  const subjOf = (gx, m) => (gx.subjM && gx.subjM[m]) || gx.subj;   // (a member's own scale: the blues bass and chords in mixolydian under a blues-scale lead, section 28)
+  const degNote = (gx, m, d) => clamp(tonic(m) + degPitch(subjOf(gx, m), d), 0, 127);
   const near6 = s => { s = mod(s, 12); return s > 5 ? s - 12 : s; };
-  const onChord = (gx, m, deg, r) => gx.follow === 'DEG' ? degNote(gx, m, deg + (r > 3 ? r - 7 : r)) : gx.follow === 'SEMI' ? degNote(gx, m, deg) + near6(gx.mode[r]) : degNote(gx, m, deg);
+  const onChord = (gx, m, deg, r) => (m === 3 && gx.leadStill) ? degNote(gx, m, deg) : gx.follow === 'DEG' ? degNote(gx, m, deg + (r > 3 ? r - 7 : r)) : gx.follow === 'SEMI' ? degNote(gx, m, deg) + near6(gx.mode[r]) : degNote(gx, m, deg);
   const pcOf = n => mod(n - K.key, 12);
   const inChord = (n, pc) => pc.includes(pcOf(n));
-  const inScale = (gx, n) => gx.subj.includes(pcOf(n));
+  const inScale = (gx, n, m) => subjOf(gx, m).includes(pcOf(n));
   const anchor = (n, pc) => { for (let d = 1; d <= 2; ++d) { if (inChord(n - d, pc)) return n - d; if (inChord(n + d, pc)) return n + d; } return n; };
   const stress = at => at === 0 ? 16 : at === BN / 2 && (BN / BT) % 2 === 0 ? 10 : at % BT === 0 ? 5 : BT === 4 && at % 2 ? -8 : BT === 3 ? -4 : 0;
   const trade = (gx, s) => (s.role !== 'SOLO' || s.solo < 1 || s.bars < 8) ? 0 : gx.plan === 'HEAD' ? 2 : gx.walk ? 1 : 0;
@@ -622,7 +625,7 @@ function composer(K, form, H, seed) {
         let a = 0; for (let i = 1; i < pc.length; ++i) if (pc[i] !== pc[0]) { a = i; break; }
         const b = pc.length > 3 && inn % 2 ? 3 : 2, nn = [root, root + mod(pc[inn % 2 ? 2 : a] - pc[0], 12),
           hm.split ? onChord(gx, 1, 0, hm.r2) : root + mod(pc[b] - pc[0], 12), nr - 1];
-        if (!inScale(gx, nn[3]) && !gx.mode.includes(pcOf(nn[3]))) nn[3] = nr - 2;      // (a step under, when a semitone would leave the key)
+        if (!inScale(gx, nn[3], 1) && !gx.mode.includes(pcOf(nn[3]))) nn[3] = nr - 2;      // (a step under, when a semitone would leave the key)
         while (nn[3] < nn[2] - 6) nn[3] += 12; while (nn[3] > nn[2] + 6) nn[3] -= 12;
         const notes = [];
         for (let i = 0; i < BN / BT; ++i) { let y = BN / BT === 3 && i === 2 ? nn[3] : nn[i]; y = y < 28 ? y + 12 : y > 62 ? y - 12 : y; notes.push({ s: BT * i, n: y, l: BT, v: clamp(Math.round((i ? 80 : 100) * (0.75 + s.level / 400)), 1, 126) }); }
@@ -710,10 +713,11 @@ function composer(K, form, H, seed) {
       if (m === 1 && i + 1 === c.l.length && e.at >= BN - BT && hm.rn !== rr && gx.follow !== 'NONE' && hash(bar, 1, 3) % 2 === 0) n = onChord(gx, 1, -1, hm.rn);  // leaning in
       if (c.stab && e.at + E8 >= BN && hm.rn !== rr && gx.follow !== 'NONE') { n = onChord(gx, m, e.deg, hm.rn); pp = hm.pcn; }                          // a push
       if (gx.chant) ;                                  // (the cantor sings the mode, free over the drone)
+      else if (gx.blue && m === 3 && inScale(gx, n, m)) ;   // (the blues: the lead's blue notes stay, a b3 over the major I7 is the point)
       else if ((gx.anchor || hm.lean) && e.len > (hm.lean ? (m === 3 ? 1 : 0) : 2) && !inChord(n, pp)) n = anchor(n, pp);
-      else if (!inChord(n, pp) && (!inScale(gx, n) || (e.len >= 2 && (e.at % BT === 0 || e.len >= BT)) || (beat && (inChord(n + 1, pp) || inChord(n - 1, pp))))) n = anchor(n, pp);
+      else if (!inChord(n, pp) && (!inScale(gx, n, m) || (e.len >= 2 && (e.at % BT === 0 || e.len >= BT)) || (beat && (inChord(n + 1, pp) || inChord(n - 1, pp))))) n = anchor(n, pp);
       if (m === 1) n = n < 28 ? n + 12 : n > 64 ? n - 12 : n;
-      if (m === 3 && beat && sounding) {               // the ear: off a semitone clash with the bass and the keys
+      if (m === 3 && beat && sounding && !(gx.blue && [3, 6, 10].includes(pcOf(n)))) {               // the ear: off a semitone clash with the bass and the keys
         const at = e.at % BT ? (idiv(e.at, BT) + 1) * BT : e.at, pcs = sounding(at);
         const semi = x => pcs.has(mod(x + 1, 12)) || pcs.has(mod(x + 11, 12));
         if (semi(n)) { let best = n, bd = 99; for (let cand = n - 2; cand <= n + 2; ++cand) { const d = Math.abs(cand - n); if (inChord(cand, pp) && !semi(cand) && d < bd) { bd = d; best = cand; } } n = best; }
@@ -722,13 +726,13 @@ function composer(K, form, H, seed) {
       const nn = [clamp(n, 0, 127)];
       if (c.stab && m === 2 && DRIVEN(gx.amp)) {      // a driven amp: the power chord on the chord's root
         let rt = nn[0]; while (rt > 0 && pcOf(rt) !== pp[0]) rt--; if (nn[0] - rt > 7) rt += 12;
-        nn[0] = rt; nn.push(inChord(rt + 7, pp) ? rt + 7 : inChord(rt + 6, pp) ? rt + 6 : inChord(rt + 8, pp) ? rt + 8 : rt + 12);
+        nn[0] = rt; nn.push(rt + 7);   // (a power chord: the root and a perfect fifth, whatever the chord's own fifth: section 28)
       } else if (c.stab) {                             // the note on top, chord tones under it
         const most = m === 2 && gx.amp ? 2 : 3;
         if (!inChord(n, pp)) nn[0] = anchor(n, pp);
         for (let k = nn[0] - 1; k > nn[0] - 12 && nn.length < most; --k) if (inChord(k, pp) && mod(k - nn[0], 12)) nn.push(k);
       }
-      if (m === 3 && nn.length === 1 && gx.flags.has('HARM') && (s.role === 'CHORUS' || s.role === 'DROP' || (s.role === 'HEAD' && s.nth)) && c.w !== 'SOLO' && hash(bar, e.at, 21) % 10 < 6) {
+      if (m === 3 && nn.length === 1 && gx.flags.has('HARM') && !gx.blue && (s.role === 'CHORUS' || s.role === 'DROP' || (s.role === 'HEAD' && s.nth)) && c.w !== 'SOLO' && hash(bar, e.at, 21) % 10 < 6) {
         let h = nn[0] + 3; while (h < nn[0] + 6 && !inChord(h, pp)) h++;
         if (inChord(h, pp)) { nn.push(h); v -= v > 20 ? 10 : 0; }
       }
@@ -1013,8 +1017,10 @@ function unitsOf(K, form) {
   return { secs, total: form.total, peak: form.peak };
 }
 const unitsOfBand = song => (song.band && (song.band.units || song.band.form)) || [];
-function againstHome(K, form, H, progs, ofSec, bars, key, scale) {
-  const ops = scaleOps(key, scale), out = [], BN = K.BN;
+function againstHome(K, form, H, progs, ofSec, bars, key, scale, how) {
+  const ops0 = scaleOps(key, scale), out = [], BN = K.BN;
+  const semi = (n, ch, home) => { const w = n - (ch.lift - home.lift) - near6s(mod(ch.root - ch.lift, 12) - mod(home.root - home.lift, 12)); return w >= 0 && w <= 127 ? w : -1; };
+  const ops = how === 'SEMITONE' ? { unfollow: semi } : ops0;
   for (let si = 0; si < form.secs.length; ++si) {
     const s = form.secs[si], pr = progs.find(p => p.id === ofSec[si]);
     if (!pr) return null;
@@ -1036,8 +1042,9 @@ function againstHome(K, form, H, progs, ofSec, bars, key, scale) {
   return out;
 }
 // a chord of the harmony (a degree of the mode, as numeral() spells it) as a version 3 chord
-function chordOf(mode, chord, d, dom, beats) {
-  const r0 = mode[d], third = mod(mode[(d + 2) % 7] - r0, 12), fifth = mod(mode[(d + 4) % 7] - r0, 12);
+function chordOf(mode, chord, d, dom, beats, majorI) {
+  const r0 = mode[d], third = majorI && d % 7 === 0 ? 4 : mod(mode[(d + 2) % 7] - r0, 12), fifth = mod(mode[(d + 4) % 7] - r0, 12);
+  if (chord === 'DOM7') dom = true;   // (every chord a dominant seventh, whatever the mode's third: the blues' I7 IV7 V7, section 28)
   const minor = third !== 4, sev = dom || chord === 'SEVENS' || chord === 'JAZZ' || chord === 'DOM7', nine = !dom && chord === 'NINE';
   let q = dom ? '7' : fifth === 6 ? (sev ? 'M7B5' : 'DIM') : fifth === 8 ? 'AUG' : nine ? (minor ? 'MIN9' : '9') : sev ? (minor ? 'M7' : '7') : minor ? 'MIN' : 'MAJ';
   return { deg: dom || !minor ? ROMAN[d] : ROMAN[d].toLowerCase(), q, inv: 0, beats };
@@ -1050,8 +1057,8 @@ function progsOf(K, form, H, lift) {
     const push = c => { const last = chords[chords.length - 1]; if (last && last.deg === c.deg && last.q === c.q) last.beats += c.beats; else chords.push(c); };
     for (let b = s.start; b < s.start + s.bars; ++b) {
       const h = H[b] || H[0];
-      if (h.split) { push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar / 2)); push(chordOf(s.gx.mode, s.gx.chord, h.r2, false, beatsPerBar / 2)); }
-      else push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar));
+      if (h.split) { push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar / 2, s.gx.majorTonic)); push(chordOf(s.gx.mode, s.gx.chord, h.r2, false, beatsPerBar / 2, s.gx.majorTonic)); }
+      else push(chordOf(s.gx.mode, s.gx.chord, h.r, h.lean, beatsPerBar, s.gx.majorTonic));
     }
     const tr = lift && s.start >= lift.bar ? lift.by : 0;
     if (tr) chords.forEach(c => { c.tr = tr; });
@@ -1957,7 +1964,7 @@ B.build = (song, o) => {
   if (lift) applyLift(res.bars, lift, [1, 2, 3], m => B.rangeFor(B.soundFor(g, m), m));
   const out = B.initSong(0);
   out.tables = [];
-  const scale = B.scaleOfGenre(g.name) || SCALE_NAME[gx.modeName] || 'MINOR'; // (the genre's mode on the machine: B.scaleOfGenre)
+  const scale = g.scale || B.scaleOfGenre(g.name) || SCALE_NAME[gx.modeName] || 'MINOR'; // (the genre's mode on the machine: B.scaleOfGenre)
   const units = unitsOf(K, form); units.BN = K.BN;
   const { progs, ofSec } = progsOf(K, units, H, lift);
   const lanesAt = ch ? new Set() : laneUnits(units, gx);
@@ -1970,8 +1977,10 @@ B.build = (song, o) => {
     const t = newTrack(out, { name: ['DRUMS', 'BASS', 'KEYS', 'LEAD'][m] });
     members[m] = t;
     const tr = out.tracks[t]; tr.patterns = []; tr.cur = 0; tr.div = g.meter === '128' ? 3 : 1;
-    const written = m > 0 && sameScale && !o.literal ? againstHome(K, units, H, progs, ofSec, res.bars[m], K.key, scale) : null;
-    tr.follow = written ? 'DEGREE' : 'OFF';
+    // (the blues, section 28: the bass and the chords follow by semitone, the lead on the blues scale as it sounds)
+    const how = gx.blue ? (m === 1 || m === 2 ? 'SEMITONE' : null) : sameScale ? 'DEGREE' : null;
+    const written = m > 0 && how && !o.literal ? againstHome(K, units, H, progs, ofSec, res.bars[m], K.key, scale, how) : null;
+    tr.follow = written ? how : 'OFF';
     perTrack.set(t, writeMember(out, K, units, t, written || res.bars[m], null, null, { sub: !ch && m < 3, whole: lanesAt, drum: m === 0 }));
     dress(out, t, m, g, gx, o);
     if (ch) tr.lyric = ch.lyrics[m];
@@ -2023,7 +2032,8 @@ function barsOfTrack(song, K, t) {
   const out = [], BN = K.BN;
   if (t == null || t < 0 || !song.tracks[t]) return out;
   const tr = song.tracks[t], form = unitsOfBand(song);
-  const follows = tr.follow === 'DEGREE' && tr.mode !== 3, ops = follows ? scaleOps(song.key, song.scale) : null;
+  const follows = (tr.follow === 'DEGREE' || tr.follow === 'SEMITONE') && tr.mode !== 3, ops0 = follows ? scaleOps(song.key, song.scale) : null;
+  const ops = tr.follow === 'SEMITONE' ? { follow: (n, ch, home) => n + (ch.lift - home.lift) + near6s(mod(ch.root - ch.lift, 12) - mod(home.root - home.lift, 12)) } : ops0;
   const beatsPerBar = BN * (K.meter === '128' ? 4 / 3 : 1) / 4;
   (song.sections || []).forEach((sec, si) => {
     const sc = (song.scenes || []).find(x => x.id === sec.scene), f = form[si];
@@ -2864,6 +2874,11 @@ function deriveOne(g, P, used) {
   if (STYLE_FORM[st] && (plan === 'SONG' || plan === 'ARC')) { d.form = STYLE_FORM[st]; why.push('form ' + d.form); }
   if ((st === 'jazz' || st === 'vintage') && plan === 'HEAD') { d.form = 'AABA'; why.push('form AABA'); }
   if (DANCE_STYLES.has(st) && (g.secbars || 8) < 16 && plan === 'DANCE') { d.secbars = 16; why.push('16-bar sections'); }
+  // the blues (Paul: twelve-bar blues was in mixolydian and did not use the blues changes): BLUES_OF
+  const bl = bluesOf(Object.assign({}, g, d.themes ? { themes: d.themes } : {}), st);
+  if (bl) { Object.assign(d, bl.set); why.push(...bl.why); }
+  const id = idiomOf(Object.assign({}, g, d), st);   // (the idiom check's fixes, tools/idiom_check.js)
+  if (id) { Object.assign(d, id.set); why.push(...id.why); }
   // the feel
   if (!(g.swing | 0) && g.meter === '44') {
     const nf = NAME_FEEL.find(([re]) => re.test(g.name)), f = nf ? nf[1] : STYLE_FEEL[st];
@@ -2876,7 +2891,7 @@ B.depthOf = name => { const d = depthAll().get(name); return d ? clone(d) : null
 const deepen = g => {
   const d = depthAll().get(g.name);
   if (!d) return g;
-  ['themes', 'colour', 'cycles', 'cycleNames', 'follow', 'chord', 'plan', 'secbars', 'form', 'feel'].forEach(k => { if (d[k] != null) g[k] = clone(d[k]); });
+  ['themes', 'colour', 'cycles', 'cycleNames', 'follow', 'chord', 'plan', 'secbars', 'form', 'feel', 'mode', 'subj', 'walk', 'blues', 'scale', 'majorTonic'].forEach(k => { if (d[k] != null) g[k] = clone(d[k]); });
   g.styleTag = d.style;
   return g;
 };
@@ -3172,7 +3187,11 @@ B.NOT_DEVELOP = { THEME: 'the theme as written', GROOVE: 'the drummer\'s theme a
 // A genre's scale: its mode's name on the machine (SCALE_NAME: every mode genres.json uses; PMAJ, which the composer
 // writes as ION, is PENTA MAJOR). A song's genres: what it was built as (song.band.genre), a JOURNEY's a section
 // each (song.band.form through song.band.units), MORE LIKE's target (or its sections' genres on a journey).
-B.scaleOfGenre = name => { const g = BY.get(name); return g ? SCALE_NAME[g.mode] || SCALE_NAME[MODES[g.mode] ? g.mode : 'AEO'] : null; };
+B.scaleOfGenre = name => {
+  const g = BY.get(name); if (!g) return null;
+  const d = depthAll().get(name) || {}, mode = d.mode || g.mode;   // (the arranger's overlay first: the blues on BLUES, section 28)
+  return d.scale || SCALE_NAME[mode] || SCALE_NAME[MODES[mode] ? mode : 'AEO'];
+};
 // the seven degrees a chord's numeral counts in (the engine's, src/stellate88/Chords.cpp: the scale's own when it has
 // seven, else the major scale's), and the seven-note mode a scale's notes come from (its colour: MORE LIKE's moves)
 const degreesOf = scale => { const sc = SCALE_STEPS[scale]; return sc && sc.length === 7 ? sc : SCALE_STEPS.MAJOR; };
@@ -3308,6 +3327,51 @@ B.modeShift = (song, to) => {
   }));
   return song;
 };
+
+// ---- the blues, as the blues are played: a twelve-bar of dominant sevenths (I7 I7 I7 I7 | IV7 IV7 I7 I7 | V7 IV7 I7
+// V7, the last its turnaround; a quick change, IV7 in the second bar, where the genre is slow or its name says so), the
+// chords' mode mixolydian (a major third and a flat seventh on the I) and every chord dominant, the lead on the blues
+// scale over them (its b3 and b5 against the I7's major third are the point: they stay, and the lead does not move
+// with the changes), the bass and the chords on the mixolydian (the boogie: 1 3 5 6 8 6 5 3) moving with each chord by
+// semitones, the bass walking in the solos, a shuffle. The song's scale is BLUES (the machine's): the roll and SCALE
+// show the lead's notes; the chord track holds I7 IV7 V7 (numerals counted on the major scale, as the engine does for
+// a scale of six); the bass and the chords FOLLOW by SEMITONE (a dominant shape stays dominant on IV and V), the lead
+// is written as it sounds (follow OFF: the blues scale over every chord)
+const BLUESY = /BLUES|BOOGIE|SHUFFLE/;
+const TWELVE = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4], QUICK = [0, 3, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
+function bluesOf(g, st) {
+  if (!(st === 'blues' || BLUESY.test(g.name)) || /HAMBONE|FIELD HOLLER|ZYDECO|RHYTHM/.test(g.name)) return null;
+  const quick = g.meter !== '44' || /SLOW|CHICAGO|QUICK/.test(g.name) || (strHash(g.name) % 3 === 0 && g.family !== g.name);
+  const cy = quick ? QUICK : TWELVE, len = g.meter === '44' ? 16 : 12;
+  const boogie = len === 16 ? '1.3.5.6.8.6.5.3.' : '1.35.68.65.3';
+  const set = { mode: 'MIX', subj: 'BLUES', chord: 'DOM7', follow: 'SEMI', cycles: [cy, cy, cy], cycleNames: [quick ? 'QUICK CHANGE' : 'TWELVE', quick ? 'QUICK CHANGE' : 'TWELVE', quick ? 'QUICK CHANGE' : 'TWELVE'],
+    plan: g.plan === 'HEAD' ? 'HEAD' : 'BLUES', secbars: 12, walk: 1, blues: 1, scale: 'BLUES' };
+  if (!(g.swing | 0) && g.meter === '44') set.feel = { swing: 64, div: 8 };   // (a shuffle)
+  const th = (g.themes || []).slice(); th[0] = boogie; set.themes = th.map(t => len === 12 ? TOPS.to12(t) : t);
+  return { set, why: ['the blues: a twelve-bar of sevenths' + (quick ? ' (quick change)' : ''), 'the boogie bass', 'the lead on the blues scale, the band in mixolydian'] };
+}
+B.bluesOf = name => { const g = B.stellateGenre(name); return g ? bluesOf(g, styleOfG(g)) : null; };
+
+const near6s = x => { x = mod(x, 12); return x > 5 ? x - 12 : x; };
+
+// ---- what the idiom check (tools/idiom_check.js) found the data getting wrong, put right on top of it: flamenco's
+// Phrygian with the major I and the Andalusian cadence (iv bIII bII I); jazz's sevenths and ii-V where a row had plain
+// triads; gospel's sevenths with a passing diminished (IV vii° I)
+function idiomOf(g, st) {
+  const set = {}, why = [];
+  if (/FLAMENCO/.test(g.name)) { Object.assign(set, { mode: 'PHR', subj: 'PHR', majorTonic: 1, chord: 'PLAIN', follow: 'DEG', cycles: [[3, 2, 1, 0], [0, 1, 0, 1], [3, 2, 1, 0]], cycleNames: ['ANDALUSIAN', 'PHRYGIAN VAMP', 'ANDALUSIAN'] }); why.push('flamenco: the major I and the Andalusian cadence'); }
+  if ((st === 'jazz' || st === 'vintage') && /JAZZ|BEBOP|BOP|SWING|BIG BAND/.test(g.name) && !/ACID|NU JAZZ|ETHIO|INDO|MODAL|FUSION|SMOOTH|LATIN|JAZZ-FUNK|JAZZ RAP|CRIME|NORDIC|CAPE|J JAZZ/.test(g.name)) {
+    if (!['JAZZ', 'SEVENS', 'NINE'].includes(g.chord)) { set.chord = 'JAZZ'; why.push('jazz: sevenths'); }
+    const cy = g.cycles || [];
+    if (!cy.some(c => c.some((x, i) => x === 1 && c[(i + 1) % c.length] === 4))) { set.cycles = [[0, 5, 1, 4], [2, 5, 1, 4], [1, 4, 0, 0]]; set.cycleNames = ['I-VI-II-V', 'III-VI-II-V', 'II-V-I']; why.push('jazz: ii-V'); }
+  }
+  if (st === 'gospel') {
+    if (!['JAZZ', 'SEVENS', 'NINE', 'DOM7'].includes(g.chord)) { set.chord = 'SEVENS'; why.push('gospel: sevenths'); }
+    const cy = (set.cycles || g.cycles || []).map(c => c.slice());
+    if (cy[1] && !cy.some(c => c.includes(6))) { cy[1] = [0, 3, 6, 0]; set.cycles = cy; set.cycleNames = ['DERIVED', 'IV VII I', 'DERIVED']; why.push('gospel: a passing diminished'); }
+  }
+  return why.length ? { set, why } : null;
+}
 
 if (typeof module !== 'undefined' && module.exports) module.exports = B;
 else if (typeof fetch === 'function') {
