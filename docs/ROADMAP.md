@@ -322,3 +322,15 @@ New requests go here, at the end, in the order they came; the roadmap above come
      it (KEY, VEL, the envelope) written beside it.
    - The card presets get a sustain: the level held at a set point, and the timbre held at a frame partway along
      TIME, not run out to the last frame.
+9. **Resample into a cube** (Paul, 2026-12-07). Any sound on the machine becomes a cube you can play:
+   - Hold a note on a track (any patch, mangled or not) and RESAMPLE TO CUBE renders it at eight pitches (X, the
+     register) and four velocities (Y), and cuts each render into eight moments (Z, time), each frame one cycle read
+     pitch-synchronously, as tools/make_cube.py does (in the engine, in C++, off the audio thread).
+   - Also from the AUDIO track (14.5): a selected region becomes a cube, Z through it.
+   - The cube lands in the EXPANDED card's memory with a preset that wires it (KEY, VEL, the envelope), and saves with
+     the song.
+10. **The singer as a cube** (Paul, 2026-12-07). A sung tone under the singer's consonants:
+    - A VOICES cube for singing: X the register, Y the vowel (A, E, I, O, U), Z the effort (breathy to belted),
+      analysed from free recordings of sung vowels (licences checked against GPLv3).
+    - The singer drives it: its vowel to Y (the VOWEL route it already has), its pitch to X, its dynamics to Z,
+      with the consonants still the speech engine's.
