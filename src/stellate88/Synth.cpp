@@ -225,9 +225,10 @@ static void leadInto(Engine::Voice& v, int lead, float rate) {
 }
 
 void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum, bool sayAll, int flags, double glideFrom) {
-    Voice& v = voices[size_t(t * numVoices + vi)];
+    Voice& v = voiceAt(t, vi);
     const Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
+    const bool layer = vi >= numVoices; // (a MANGLE operator's layer: the track's glide and accents are its own voices')
     v.on = true;
     v.held = !drum;
     v.released = false;
@@ -254,10 +255,10 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         v.drv.cut0 = P.cut;
     }
     if (v.pitch != double(note)) ++rt.glides;
-    if (!drum) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
+    if (!drum && !layer) { rt.lastPitch = note; rt.lastStartAt = sampleClock + uint64_t(std::max(0, blockPos)); rt.lastVoice = vi; }
     v.accent = (flags & NOTE_ACCENT) != 0;
-    rt.accRun = v.accent ? std::min(rt.accRun + 1, 3.f) : 0.f;
-    v.accAmt = v.accent ? P.accent / 100 * (1 + 0.3f * (rt.accRun - 1)) : 0.f;
+    if (!layer) rt.accRun = v.accent ? std::min(rt.accRun + 1, 3.f) : 0.f;
+    v.accAmt = v.accent ? P.accent / 100 * (1 + 0.3f * (layer ? 0.f : rt.accRun - 1)) : 0.f;
     v.menv = 0;
     v.mst = 1;
     v.rnd = srand();

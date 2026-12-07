@@ -47,7 +47,7 @@ function inserts(r, p) {
     const A = insArgs(s), on = x.on !== 0;
     rows.push({ row: [B('mix.slot', A, (s + 1) + ' ' + x.type, null, { on: U.mix.slot === s, col: 'select', w: '2fr', tip: 'Insert ' + (s + 1) + ', ' + x.type + ': tap to open it' }), B('insert.bypass', A, on ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' }), B('lo.sheet', { kind: 'slot', slot: s }, '…', null, { font: 'title', w: 30 })] });
   });
-  if (list.length < V.insMax(sel)) rows.push({ row: [B('lo.sheet', { kind: 'insertAdd' }, 'ADD AN INSERT', 'plus', { face: 'plus', inkOff: 'white' })] });
+  if (list.length < V.insMax(sel)) rows.push({ row: [B('lo.sheet', { kind: 'insertAdd' }, 'ADD AN INSERT', 'plus', { primary: true })] });
   const it = list[U.mix.slot];
   if (it) {
     const s = U.mix.slot, A = insArgs(s), def = D.insertDef(it.type), ps = def.params || [];
@@ -58,10 +58,10 @@ function inserts(r, p) {
       rows.push({ pick: 'insert.key', args: A, label: 'KEY' });
       rows.push({ bar: 'insert.keyHp', args: A, label: 'KEY HIGH-PASS', col: 'g3', o: { min: 0, max: 127, def: 0, step: 1, fmt: V.cutText } });
     }
-    rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
+    rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.imix', x, y, w, h, { cmd: 'insert.mix', args: A, get: () => it.mix == null ? 100 : it.mix, set: v => C.exec('insert.mix', Object.assign({ value: v }, A)), min: 0, max: 100, def: 100, step: 1, fmt: K.pct, tip: C.tipOf('insert.mix', A), dest: V.destFor ? V.destFor('insert.mix', A) : null }, 'MIX', col) });
     ps.forEach((q, k) => { const a = Object.assign({ k }, A), get = () => it.p && it.p[k] != null ? it.p[k] : q.def != null ? q.def : 50;
       if (q.list) rows.push({ pick: 'insert.param', args: a, label: q.label, opts: q.list });
-      else rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
+      else rows.push({ draw: (x, y, w, h) => LO.bar('lo.mx.ip' + k, x, y, w, h, { cmd: 'insert.param', args: a, get, set: v => C.exec('insert.param', Object.assign({ value: v }, a)), min: q.min != null ? q.min : 0, max: q.max != null ? q.max : 100, def: q.def != null ? q.def : 50, step: 1, tip: C.tipOf('insert.param', a), dest: V.destFor ? V.destFor('insert.param', a) : null }, q.label, col) }); });
     if (it.type === 'TRANCE GATE') { rows.push({ head: 'GATE' }); const ps2 = V.playStep(t);
       for (let h = 0; h < 2; ++h) rows.push({ row: Array.from({ length: 8 }, (_, j) => { const k = h * 8 + j; return B('insert.gate', Object.assign({ k }, A), String(k + 1), null, { col: ps2 != null && ps2 % 16 === k ? 'play' : col, ink: 'ink' }); }) }); }
   }
@@ -95,7 +95,7 @@ function pads(r, p) {
     { row: [B('pad.eqOn', A, 'EQ', null, { col: 'select' }), B('pad.mute', A, 'MUTE', null, { col: 'g4', ink: 'white' }), B('pad.solo', A, 'SOLO', null, { col: 'amber', ink: 'ink' }), B('pad.reset', A, '', 'init', { w: 30 })].map(wd) },
     ...EQB().map(([k, l, nm]) => ({ bar: 'pad.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
     it ? { row: [B('mix.slot', Object.assign({ slot: 0 }, A), 'INSERT: ' + it.type, null, { col: 'select', w: '2fr', tip: 'Open its insert' }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) }
-      : { row: [B('insert.add', Object.assign({ type: 'TRANSIENT' }, A), 'ADD A TRANSIENT', 'plus', { face: 'plus', inkOff: 'white' }), B('insert.add', Object.assign({ type: 'NOISE GATE' }, A), 'A NOISE GATE', 'plus', { face: 'plus', inkOff: 'white' })] },
+      : { row: [B('insert.add', Object.assign({ type: 'TRANSIENT' }, A), 'ADD A TRANSIENT', 'plus', { primary: true }), B('insert.add', Object.assign({ type: 'NOISE GATE' }, A), 'A NOISE GATE', 'plus', { primary: true })] },
   ];
   LO.form('lo.mx.pd', box, rows);
 }
@@ -103,10 +103,10 @@ function pads(r, p) {
 // ======================================================================= GROUPS: the two group buses (section 35)
 function groupsView(r, p) {
   const b = head(r, p), gs = M.song.groups || [];
-  if (!gs.length) { LO.form('lo.mx.gr', b, [{ text: 'A GROUP SUMS TRACKS: THE VOICES, THE GUITARS', col: 'g4' }, { row: [B('group.add', {}, 'ADD A GROUP', 'plus', { face: 'plus', inkOff: 'white' })] }]); return; }
+  if (!gs.length) { LO.form('lo.mx.gr', b, [{ text: 'A GROUP SUMS TRACKS: THE VOICES, THE GUITARS', col: 'g4' }, { row: [B('group.add', {}, 'ADD A GROUP', 'plus', { primary: true })] }]); return; }
   const g = U.mix.sel && U.mix.sel.g != null && gs[U.mix.sel.g] ? U.mix.sel.g : 0, gr = gs[g], A = { g }, col = V.GROUP_COL[g % 2], eqOn = (gr.eq || {}).on !== 0, n = M.song.tracks.filter(t => (t.out | 0) === g + 1).length;
   const tabs = gs.map((x, i) => B('group.select', { g: i }, x.name, null, { on: i === g, col: 'select' }));
-  if (gs.length < (M.MAX_GROUPS || 2)) tabs.push(B('group.add', {}, '', 'plus', { w: 34, face: 'plus', inkOff: 'white' }));
+  if (gs.length < (M.MAX_GROUPS || 2)) tabs.push(B('group.add', {}, '', 'plus', { w: 34, primary: true }));
   const rows = [
     { row: tabs.map(wd) },
     { text: n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN: ' + M.song.tracks.filter(t => (t.out | 0) === g + 1).map(t => t.name).join(', ') : 'NO TRACKS YET: SEND ONE WITH OUT ON ITS STRIP', col: 'g4' },
@@ -118,7 +118,7 @@ function groupsView(r, p) {
     ...EQB().map(([k, l, nm]) => ({ bar: 'group.eq', args: Object.assign({ band: k }, A), label: nm, col: eqOn ? col : 'g6', o: { min: 0, max: 127, def: k === 'cut' ? 0 : k === 'midF' ? 55 : 64, step: 1 } })),
     { head: 'ITS INSERTS' },
     ...(gr.inserts || []).map((x, s) => ({ row: [B('mix.slot', { g, slot: s }, (s + 1) + ' ' + x.type, null, { col: 'select', w: '2fr', tip: 'Open it in INSERTS' }), B('insert.bypass', { g, slot: s }, x.on !== 0 ? 'ON' : 'OFF', 'power', { col: 'play', ink: 'ink' })].map(wd) })),
-    (gr.inserts || []).length < 3 ? { row: [B('insert.add', { g, type: 'COMPRESSOR' }, 'ADD A COMPRESSOR', 'plus', { face: 'plus', inkOff: 'white' }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) } : { row: [B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT THE INSERTS', null)] },
+    (gr.inserts || []).length < 3 ? { row: [B('insert.add', { g, type: 'COMPRESSOR' }, 'ADD A COMPRESSOR', 'plus', { primary: true }), B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT', null, { w: 50 })].map(wd) } : { row: [B('lo.view', { page: 'mix', v: 'inserts' }, 'EDIT THE INSERTS', null)] },
   ];
   LO.form('lo.mx.gr', b, rows);
 }

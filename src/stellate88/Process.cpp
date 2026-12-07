@@ -31,7 +31,7 @@ void Engine::runCommand(const Command& c) {
     case Command::AllOff: allOff(); clearLive(); break;
     case Command::AllOffSoft: allOffSoft(); clearLive(); break;
     case Command::SetMode:
-        if (c.a != mode) { mode = c.a; sceneModeAt = -1; if (playing) relocate(pos16); }
+        if (c.a != mode) { mode = c.a; sceneModeAt = -1; songAt = -1; if (playing) relocate(pos16); }
         break;
     case Command::SetRec: rec = c.a != 0; break;
     case Command::SetMetro: metro = c.a != 0; break;
@@ -350,6 +350,31 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     }
 
     swapIn();
+    // a song waiting for the bar (replaceSong): stopped, it is in now; playing, it takes over on the bar's first sample,
+    // the block cut there (the arrangement's place kept in SONG; a looped scene loops on)
+    if (waiting != nullptr) {
+        if (!playing) { if (adopt(waiting, false)) waiting = nullptr; }
+        else {
+            const double sps = s16(), into = pos16 - std::floor(pos16 / 16 + 1e-9) * 16;
+            if (into < 1e-9 || (16 - into) * sps <= 1) { if (adopt(waiting, mode == 1)) waiting = nullptr; } // (at the edge, or within a sample of it)
+            else {
+                const int k = int(std::floor((16 - into) * sps)); // (the first part ends within a sample of the edge: its notes not yet due)
+                if (k > 0 && k < n) {
+                    int m1 = 0;
+                    while (m1 < numMidi && midi[m1].offset < k) ++m1;
+                    float* to[2 * numTracks];
+                    process(mainL, mainR, trackOuts, k, midi, m1);
+                    MidiEvent local[256];
+                    int nl = 0;
+                    for (int q = m1; q < numMidi && nl < 256; ++q) { local[nl] = midi[q]; local[nl++].offset -= k; }
+                    if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + k : nullptr;
+                    if (host.valid) host.pos16 += k / sps;
+                    process(mainL + k, mainR + k, trackOuts != nullptr ? to : nullptr, n - k, local, nl);
+                    return;
+                }
+            }
+        }
+    }
     if (cur == nullptr || maxBlock == 0) {
         std::fill(mainL, mainL + n, 0.f);
         std::fill(mainR, mainR + n, 0.f);
@@ -374,6 +399,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         else pos16 = host.pos16;
     } else if (hostWasPlaying && sync) stop(); // the host stopped
     hostWasPlaying = follow_;
+    if (songAt >= 0 && (!playing || follow_)) songAt = -1; // (the host's clock leads: no locate of ours)
+    if (songAt >= 0 && pos16 >= songAt - 1e-9) songHandover();
 
     for (int t = 0; t < S.nTracks; ++t) std::fill_n(&trackBuf[size_t(t * 2 * maxBlock)], 2 * maxBlock, 0.f);
     deskMasks(); // ---- the MXA-88 desk (section 35): the split pads and the keys, their buffers clean
@@ -398,6 +425,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     runRamps(n);
     runMotions(n);
     smoothBlock(n);
+    // the MANGLE operators' layers play the track's patch as moved now (a macro, a host parameter, a ramp, a CC)
+    for (int t = 0; t < S.nTracks; ++t) if (cur->song.tracks[size_t(t)].hasLayers()) refreshLayers(cur->song.tracks[size_t(t)]);
     arpTicks(n);
     int nd = 0;
     if (playing) {
@@ -408,7 +437,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut, e.layer };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -434,7 +463,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (nextLive <= nextDue && nextLive <= nextMidi && li >= 0) {
             const LiveEv e = liveQ[li];
             liveQ[li] = liveQ[--numLive];
-            if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
+            if (e.layer >= 0) { if (e.type == ev::ON) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags); else noteOffLayer(e.t, e.layer, e.note); }
+            else if (e.type == ev::ON) noteOn(e.t, e.note, e.vel, e.flags);
             else noteOff(e.t, e.note);
             continue;
         }
@@ -443,9 +473,12 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead); break;
-        case ev::OFF: noteOff(e.t, e.note); break;
-        case ev::HR: hardRestart(e.t); break;
+        case ev::ON:
+            if (e.layer >= 0) noteOnLayer(e.t, e.layer, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
+            else noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead);
+            break;
+        case ev::OFF: if (e.layer >= 0) noteOffLayer(e.t, e.layer, e.note); else noteOff(e.t, e.note); break;
+        case ev::HR: hardRestart(e.t, e.layer); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;

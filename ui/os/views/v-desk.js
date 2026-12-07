@@ -106,6 +106,7 @@ const flipPre = arr => k => { const v = (arr || [0, 0, 0]).slice(); while (v.len
 const outName = (s, v) => v > 0 && groupOf(s, v - 1) ? groupOf(s, v - 1).name : 'MASTER';
 const EQ_BANDS = [['low', 'LO', 'EQ LOW'], ['mid', 'MID', 'EQ MID'], ['midF', 'MF', 'MID FREQ'], ['high', 'HI', 'EQ HIGH'], ['cut', 'LC', 'LOW CUT']];
 V.EQ_BANDS = EQ_BANDS;
+const EQ_ORDER = [EQ_BANDS[4], EQ_BANDS[0], EQ_BANDS[1], EQ_BANDS[2], EQ_BANDS[3]]; // (as a track's strip has them: LC, LO, MID, MF, HI)
 const eqFmt = b => b === 'cut' ? v => v > 0 ? String(Math.round(M.eqCutHz(v))) : 'OFF' : b === 'midF' ? v => { const hz = M.eqMidHz(v); return hz >= 1000 ? (Math.round(hz / 100) / 10) + 'K' : String(Math.round(hz)); } : v => { const d = M.eqDb(v); return (d > 0 ? '+' : '') + d.toFixed(1); };
 const eqSet = (eq, band, v) => Object.assign({}, EQ_DEF(), eq || {}, { [band]: clamp(Math.round(+v * 10) / 10, 0, 127) });
 C.defs('mix', [
@@ -205,12 +206,6 @@ V.bindRun = bindRun;
 
 // ======================================================================= drawing: the strips
 const short = s => String(s || '');
-// the strip's sections, as v-mix.js lays out a track's: a header, inserts, the EQ rows, the sends (each with PRE), pan,
-// then the level, its meter, MUTE and SOLO at the foot
-function rows(x, y, w, h, top) {
-  const row = clamp(Math.floor((y + h - 50 - top - 6) / 10), 12, 18);
-  return { row, bh: row - 2 };
-}
 // a send bar with its PRE switch (lit: before the fader)
 V.sendRow = (id, x, y, w, h, bind, preCmd, preArgs, col) => {
   K.slider(id, x, y, w - 13, h, Object.assign(bind, { inside: true, col }));
@@ -224,30 +219,35 @@ V.padStripDraw = (t, p, x, y, w, h) => {
   G.fill(x + 1, y + 1, w - 2, 16, col + 'd'); G.fill(x + 1, y + 1, 3, 16, col);
   K.elide('mx.pn' + t + '.' + p, x + 6, y + 9, w - 9, V.padShort(tr, p), off ? 'g6' : 'ink', 'small');
   K.region(x, y, w, 18, { id: 'mx.psel' + t + '.' + p, cursor: 'finger', cmd: 'pad.select', tip: V.padName(tr, p) + ' of ' + tr.name + (split ? ', on a strip of its own' : ', as it plays into the kit') + '. Click to edit its insert', click: () => C.exec('pad.select', A) });
-  // its one insert
-  const it = st.insert && st.insert.type !== 'OFF' ? st.insert : null, iy = y + 19;
+  // its one insert, where a track's inserts are; the EQ, the level and the sends row for row with a track's (v-mix.js)
+  const L = V.MIX_STRIP, stage = V.mixStage, bx = x + 2, bw = w - 4, eqOn = (st.eq || EQ_DEF()).on !== 0;
+  let yy = y + L.TOP;
+  stage('mx.pst.ins' + t + '.' + p, x + 1, yy, w - 2, 'INSERT'); yy += (L.compact ? 1 : 2) * L.CAP;
+  const it = st.insert && st.insert.type !== 'OFF' ? st.insert : null, iy = yy;
   if (it) {
     G.fill(x + 2, iy, w - 4, 15, it.on === 0 ? 'g10' : V.insCol(it.type)); G.frame(x + 2, iy, w - 4, 15, sel ? 'white' : 'black');
     K.elide('mx.pil' + t + '.' + p, x + 5, iy + 8, w - 10, V.insShort(it.type, w - 10), it.on === 0 ? 'g6' : 'ink', 'small');
     K.region(x + 2, iy, w - 4, 15, { id: 'mx.pins' + t + '.' + p, cursor: 'finger', cmd: 'pad.select', tip: (D.INSERT_TIP[it.type] || it.type) + (V.keyed(it) && it.key >= 0 ? ', keyed by ' + V.keyText(M.song, it) : ''), click: () => C.exec('pad.select', A) });
   } else {
     const id = 'mx.pins' + t + '.' + p, hv = K.isHover(id);
-    G.fill(x + 2, iy, w - 4, 15, hv ? 'plus' : 'g12'); G.icon('plus', x + w / 2 - 6, iy + 1, hv ? 'white' : 'g6');
+    G.fill(x + 2, iy, w - 4, 15, hv ? 'plus' : 'g11'); G.icon('plus', x + w / 2 - 6, iy + 1, hv ? 'white' : 'g6');
     K.region(x + 2, iy, w - 4, 15, { id, cursor: 'finger', cmd: 'insert.add', tip: 'Add an insert to ' + V.padName(tr, p), click: () => { C.exec('pad.select', A); C.exec('insert.add', Object.assign({ type: 'TRANSIENT' }, A)); } });
   }
-  let yy = y + 53 + 3 * 17 + 2 + 46; // (level with a track's EQ rows)
-  const { row, bh } = rows(x, y, w, h, yy), bx = x + 2, bw = w - 4, eqOn = (st.eq || EQ_DEF()).on !== 0;
-  K.button('mx.peq' + t + '.' + p, bx, yy, bw, bh, { cmd: 'pad.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
-  EQ_BANDS.forEach(([b, l]) => { K.slider('mx.pe' + b + t + '.' + p, bx, yy, bw, bh, bindRun('pad.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += row; });
-  yy += 3;
-  for (let k = 0; k < 3; ++k) { V.sendRow('mx.ps' + k + '.' + t + '.' + p, bx, yy, bw, bh, bindRun('pad.send', Object.assign({ k }, A), { label: SENDK(k), min: 0, max: 100, def: 0 }), 'pad.sendPre', Object.assign({ k }, A), SEND_COL[k]); yy += row; }
-  K.slider('mx.ppan' + t + '.' + p, bx, yy, bw, bh, bindRun('pad.pan', A, { label: 'PAN', inside: true, min: -100, max: 100, def: 0, fmt: K.pan, col: 'g3' })); yy += row + 3;
-  yy = Math.max(yy, y + h - 24 - 26);
-  K.slider('mx.plev' + t + '.' + p, bx, yy, bw, 16, bindRun('pad.level', A, { label: 'LEV', inside: true, min: 0, max: 127, def: 100, col })); yy += 18;
-  V.meter(bx, yy, bw, ((M.status && M.status.mix && M.status.mix.pads && M.status.mix.pads[t]) || [])[p] || 0);
-  const hb = (w - 9) / 2;
-  K.button('mx.pm' + t + '.' + p, x + 3, y + h - 24, hb, 20, { cmd: 'pad.mute', args: A, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-  K.button('mx.ps' + t + '.' + p, x + 6 + hb, y + h - 24, hb, 20, { cmd: 'pad.solo', args: A, label: '', col: 'amber', ink: 'ink' });
+  yy += 3 * 17;
+  stage('mx.pst.eq' + t + '.' + p, x + 1, yy, w - 2, 'EQ'); yy += L.CAP;
+  K.button('mx.peq' + t + '.' + p, bx, yy, bw, L.BAR, { cmd: 'pad.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += L.ROW;
+  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.pe' + b + t + '.' + p, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('pad.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
+  yy += L.CAP + (L.compact ? 12 : 20) + V.BAR_GAP; // (a pad has no trim of its own: the kit's, on the drum track's strip)
+  stage('mx.pst.lev' + t + '.' + p, x + 1, yy, w - 2, 'LEVEL'); yy += L.CAP;
+  K.slider('mx.ppan' + t + '.' + p, bx, yy, bw, L.BAR, bindRun('pad.pan', A, { label: 'PAN', inside: true, min: -100, max: 100, def: 0, fmt: K.pan, col: 'g3' })); yy += L.ROW;
+  K.slider('mx.plev' + t + '.' + p, bx, yy, bw, L.BAR, bindRun('pad.level', A, { label: 'LEV', inside: true, min: 0, max: 127, def: 100, col })); yy += L.ROW;
+  K.meter(bx, yy, bw, 5, ((M.status && M.status.mix && M.status.mix.pads && M.status.mix.pads[t]) || [])[p] || 0, { segs: 12 }); yy += 5 + V.BAR_GAP;
+  stage('mx.pst.snd' + t + '.' + p, x + 1, yy, w - 2, 'SENDS'); yy += L.CAP;
+  for (let k = 0; k < 3; ++k) { V.sendRow('mx.ps' + k + '.' + t + '.' + p, bx, yy, bw, L.BAR, bindRun('pad.send', Object.assign({ k }, A), { label: SENDK(k), min: 0, max: 100, def: 0 }), 'pad.sendPre', Object.assign({ k }, A), SEND_COL[k]); yy += L.ROW; }
+  const hb = (w - 9) / 2, my = y + h - 22 - L.CAP;
+  K.button('mx.pm' + t + '.' + p, x + 3, my, hb, 18, { cmd: 'pad.mute', args: A, label: '', col: 'g4', ink: 'white', acc: 'rec' });
+  K.button('mx.ps' + t + '.' + p, x + 6 + hb, my, hb, 18, { cmd: 'pad.solo', args: A, label: '', col: 'amber', ink: 'ink' });
+  stage('mx.pst.out' + t + '.' + p, x + 1, y + h - L.CAP - 2, w - 2, w >= 70 ? 'TO ' + tr.name : tr.name);
 };
 // a GROUP's strip: its name (double-click renames), remove, its three inserts, EQ, sends, pan, level, meter, M and S
 V.groupStripDraw = (g, x, y, w, h) => {
@@ -261,8 +261,11 @@ V.groupStripDraw = (g, x, y, w, h) => {
   G.fill(x + 2, y + 19, w - 4, 14, 'g11');
   K.elide('mx.gin' + g, x + 4, y + 26, w - 8, n ? n + ' TRACK' + (n > 1 ? 'S' : '') + ' IN' : 'NO TRACKS YET', n ? 'g3' : 'g6', 'small');
   K.region(x + 2, y + 19, w - 4, 14, { id: 'mx.gint' + g, tip: n ? s.tracks.filter(t => (t.out | 0) === g + 1).map(t => t.name).join(', ') + ' go to ' + gr.name : 'Send a track here with OUT on its strip' });
-  // the inserts
-  const list = gr.inserts || [], iy = y + 53;
+  // the inserts, the EQ, its dynamics where a track's trim is, the level and the sends: row for row with a track's
+  const L = V.MIX_STRIP, stage = V.mixStage, bx = x + 2, bw = w - 4, eqOn = (gr.eq || {}).on !== 0;
+  let yy = y + L.TOP;
+  stage('mx.gst.ins' + g, x + 1, yy, w - 2, 'INSERTS'); yy += (L.compact ? 1 : 2) * L.CAP;
+  const list = gr.inserts || [], iy = yy;
   for (let k = 0; k < 3; ++k) {
     const it = list[k], sy = iy + k * 17, id = 'mx.gins' + g + '.' + k, on = sel && U.mix.slot === k;
     if (it) {
@@ -275,37 +278,28 @@ V.groupStripDraw = (g, x, y, w, h) => {
       K.region(x + 2, sy, w - 4, 15, { id, cursor: 'finger', cmd: 'insert.add', tip: 'Add an insert to ' + gr.name, click: () => { C.exec('group.select', A); C.exec('insert.add', { g, type: 'COMPRESSOR' }); } });
     } else G.fill(x + 2, sy, w - 4, 15, 'g12');
   }
+  yy += 3 * 17;
+  stage('mx.gst.eq' + g, x + 1, yy, w - 2, 'EQ'); yy += L.CAP;
+  K.button('mx.geq' + g, bx, yy, bw, L.BAR, { cmd: 'group.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += L.ROW;
+  EQ_ORDER.forEach(([b, l]) => { K.slider('mx.ge' + b + g, bx, b === 'cut' ? yy - 1 : yy, bw, b === 'cut' ? L.BAR + 2 : L.BAR, bindRun('group.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += L.ROW; });
   // its dynamics now (a bus compressor's reduction)
-  const dy = iy + 3 * 17 + 2, gs = ((M.status && M.status.mix && M.status.mix.groups) || [])[g] || {};
-  G.well(x + 2, dy, w - 4, 24, 'well');
-  if (gs.dyn > 0.05) { const f = clamp(gs.dyn / 12, 0, 1); G.fill(x + 3, dy + 2, (w - 6) * f, 8, 'amber'); }
-  K.label('mx.gdy' + g, x + 4, dy + 17, w - 8, gs.dyn > 0.05 ? '-' + gs.dyn.toFixed(1) + ' DB' : 'BUS', 'lcdText', 'small');
-  K.region(x + 2, dy, w - 4, 24, { id: 'mx.gdyn' + g, tip: 'What its dynamics take off now' });
-  let yy = y + 53 + 3 * 17 + 2 + 46;
-  const { row, bh } = rows(x, y, w, h, yy), bx = x + 2, bw = w - 4, eqOn = (gr.eq || {}).on !== 0;
-  K.button('mx.geq' + g, bx, yy, bw, bh, { cmd: 'group.eqOn', args: A, font: 'small', col: 'select', icon: null, label: 'EQ' }); yy += row;
-  EQ_BANDS.forEach(([b, l]) => { K.slider('mx.ge' + b + g, bx, yy, bw, bh, bindRun('group.eq', Object.assign({ band: b }, A), { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: eqFmt(b), col: eqOn ? col : 'g6' })); yy += row; });
-  yy += 3;
-  for (let k = 0; k < 3; ++k) { V.sendRow('mx.gs' + k + '.' + g, bx, yy, bw, bh, C.bind('group.send', Object.assign({ k }, A), { label: SENDK(k) }), 'group.sendPre', Object.assign({ k }, A), SEND_COL[k]); yy += row; }
-  K.slider('mx.gpan' + g, bx, yy, bw, bh, C.bind('group.pan', A, { label: 'PAN', inside: true, col: 'g3' })); yy += row + 3;
-  yy = Math.max(yy, y + h - 24 - 26);
-  K.slider('mx.glev' + g, bx, yy, bw, 16, C.bind('group.level', A, { label: 'LEV', inside: true, col })); yy += 18;
-  V.meter(bx, yy, bw, gs.peak || 0);
-  const hb = (w - 9) / 2;
-  K.button('mx.gm' + g, x + 3, y + h - 24, hb, 20, { cmd: 'group.mute', args: A, label: '', col: 'g4', ink: 'white', acc: 'rec' });
-  K.button('mx.gso' + g, x + 6 + hb, y + h - 24, hb, 20, { cmd: 'group.solo', args: A, label: '', col: 'amber', ink: 'ink' });
-};
-// room for another GROUP: a strip's worth of + GROUP
-V.addGroupDraw = (x, y, w, h) => {
-  for (let q = 0; q < w; q += 2) { G.fill(x + q, y, 1, 1, 'g6'); G.fill(x + q, y + h - 1, 1, 1, 'g6'); }
-  for (let q = 0; q < h; q += 2) { G.fill(x, y + q, 1, 1, 'g6'); G.fill(x + w - 1, y + q, 1, 1, 'g6'); }
-  K.button('mx.gadd', x + 3, y + 3, w - 6, 22, { cmd: 'group.add', face: 'plus', label: w >= 70 ? 'GROUP' : '' });
-};
-// a strip's meter (12 segments)
-V.meter = (x, y, w, v) => {
-  const m = Math.min(1, (v || 0) * 1.4), nseg = 12, sw = (w - 2) / nseg;
-  G.fill(x, y, w, 5, 'well');
-  for (let k = 0; k < nseg; ++k) if (k / nseg < m) G.fill(x + 1 + k * sw, y + 1, sw - 1, 3, k > 10 ? 'rec' : k > 8 ? 'amber' : 'play');
+  const gs = ((M.status && M.status.mix && M.status.mix.groups) || [])[g] || {};
+  stage('mx.gst.dyn' + g, x + 1, yy, w - 2, 'DYNAMICS'); yy += L.CAP;
+  const dh = L.compact ? 12 : 20;
+  G.well(bx, yy, bw, dh, 'well');
+  if (gs.dyn > 0.05) G.fill(bx + 1, yy + 1, (bw - 2) * clamp(gs.dyn / 12, 0, 1), 2, 'amber');
+  K.label('mx.gdy' + g, bx + 2, yy + dh / 2 + 1, bw - 4, gs.dyn > 0.05 ? '-' + gs.dyn.toFixed(1) + ' DB' : 'BUS', 'wellText', 'small');
+  K.region(bx, yy, bw, dh, { id: 'mx.gdyn' + g, tip: 'What its dynamics take off now' }); yy += dh + V.BAR_GAP;
+  stage('mx.gst.lev' + g, x + 1, yy, w - 2, 'LEVEL'); yy += L.CAP;
+  K.slider('mx.gpan' + g, bx, yy, bw, L.BAR, C.bind('group.pan', A, { label: 'PAN', inside: true, col: 'g3' })); yy += L.ROW;
+  K.slider('mx.glev' + g, bx, yy, bw, L.BAR, C.bind('group.level', A, { label: 'LEV', inside: true, col })); yy += L.ROW;
+  K.meter(bx, yy, bw, 5, gs.peak || 0, { segs: 12 }); yy += 5 + V.BAR_GAP;
+  stage('mx.gst.snd' + g, x + 1, yy, w - 2, 'SENDS'); yy += L.CAP;
+  for (let k = 0; k < 3; ++k) { V.sendRow('mx.gs' + k + '.' + g, bx, yy, bw, L.BAR, C.bind('group.send', Object.assign({ k }, A), { label: SENDK(k) }), 'group.sendPre', Object.assign({ k }, A), SEND_COL[k]); yy += L.ROW; }
+  const hb = (w - 9) / 2, my = y + h - 22 - L.CAP;
+  K.button('mx.gm' + g, x + 3, my, hb, 18, { cmd: 'group.mute', args: A, label: '', col: 'g4', ink: 'white', acc: 'rec' });
+  K.button('mx.gso' + g, x + 6 + hb, my, hb, 18, { cmd: 'group.solo', args: A, label: '', col: 'amber', ink: 'ink' });
+  stage('mx.gst.out' + g, x + 1, y + h - L.CAP - 2, w - 2, w >= 70 ? 'TO MASTER' : 'MASTER');
 };
 // the KEY row of a keyed insert's editor: what it listens to, and the key's high-pass
 V.keyRow = (A, it, x, y, w) => {
@@ -319,7 +313,7 @@ V.masterDesk = (x, y, w) => {
   K.button('mx.meq', x, y, 30, 16, { cmd: 'mix.eqOn', font: 'small', col: 'select', icon: null, label: 'EQ' });
   [['low', 'LO'], ['mid', 'MID'], ['high', 'HI'], ['cut', 'LC']].forEach(([b, l], j) => K.slider('mx.me' + b, x + 34 + j * (bw + 3), y, bw, 16, bindRun('mix.eq', { band: b }, { label: l, inside: true, min: 0, max: 127, def: b === 'cut' ? 0 : EQ_DEF()[b], fmt: b === 'cut' ? eqFmt(b) : v => { const d = Math.round(M.eqDb(v)); return (d > 0 ? '+' : '') + d; }, col: on ? 'g3' : 'g6' }))); // (whole dB: four bars in a row)
   const y2 = y + 20, st = (M.status && M.status.mix) || {};
-  K.button('mx.mono', x, y2, 44, 16, { cmd: 'mix.mono', font: 'small', col: 'amber', ink: 'ink', icon: null, label: 'MONO' });
+  K.button('mx.monoL', x, y2, 44, 16, { cmd: 'mix.mono', font: 'small', col: 'amber', ink: 'ink', icon: null, label: 'MONO' });
   K.button('mx.abA', x + 48, y2, 20, 16, { cmd: 'mix.ab', args: { v: 0 }, font: 'small', col: 'select', icon: null, label: 'A' });
   K.button('mx.abB', x + 70, y2, 20, 16, { cmd: 'mix.ab', args: { v: 1 }, font: 'small', col: 'select', icon: null, label: 'B' });
   // the phase meter: -1 .. +1, the needle where the correlation is (red under 0: what a mono radio would lose)

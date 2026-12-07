@@ -23,6 +23,7 @@ LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { // (a page's file may add its own
   'arrange.zoom': "the HI-RES timeline's zoom: LO-RES lists the sections a row each",
   'arrange.scroll': "the HI-RES timeline's scroll: LO-RES's list scrolls under a finger",
   'arrange.follow': "the HI-RES timeline turning its page: LO-RES lights the section playing",
+  'arrange.locate': "the HI-RES timeline's ruler: LO-RES plays the song from a section, a tap on it",
   'perform.set': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.slide': "the HI-RES PERFORM rows' sets: PLAY has its own (lo.set)",
   'perform.expand': "a HI-RES PERFORM row opened to every control: PLAY's sets and MIX show them",
@@ -79,21 +80,23 @@ LO.navTo = (key, view) => {
 // what a finger does before a command can run (a tool chosen, a thing made first): a path of [id, args], in order. The
 // touch walk follows it for a command it has not reached by itself
 const TABLE = [['op.kind', { type: 'TABLE' }], ['table.newCube', {}], ['table.use', {}]], LEG = TABLE.concat([['morph.aimPoint', {}]]);
+const CHORD = [['chord.add', {}], ['chord.select', {}]]; // (a chord to open)
 const DRUM = { track: 'drum' }, MONO = { track: 'mono' }, PITCHED = { track: 'pitched' }; // (the third: the kind of track it is done on)
 const ALL = [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['sel.all', {}, PITCHED]], SUB = [['roll.sub', {}, PITCHED], ['sub.add', {}, PITCHED]], REC = [['perform.record', {}], ['perform.gesture', {}]];
 LO.PATHS = Object.assign(LO.PATHS || {}, {
   'morph.aimPoint': TABLE, 'morph.from': TABLE, 'morph.point': LEG, 'morph.leg': LEG, 'morph.time': LEG, 'morph.sync': LEG, 'morph.delLeg': LEG,
-  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.remove', {}], ['insert.add', { type: 'TRANCE GATE' }]], 'mix.smartClose': [['mix.smart', {}]], 'insert.remove': [['insert.add', {}]], 'follow.adopt': [['track.follow', { value: 0 }, PITCHED]], 'mix.smartUndo': [['mix.smart', {}]], 'band.buildJourney': [['band.search', { value: '' }], ['band.journeyAdd', {}], ['band.journeyAdd', {}]], 'band.journeyAdd': [['band.search', { value: '' }]], 'band.journeyDrop': [['band.search', { value: '' }], ['band.journeyAdd', {}]], 'band.journeyClear': [['band.search', { value: '' }], ['band.journeyAdd', {}]], 'band.pick': [['band.search', { value: '' }]], 'band.moreLike': [['band.search', { value: '' }]],
+  'perform.clearLane': REC, 'perform.clearTrack': REC, 'insert.gate': [['insert.remove', {}], ['insert.add', { type: 'TRANCE GATE' }]], 'mix.smartClose': [['mix.smart', {}]], 'insert.remove': [['insert.add', {}]], 'follow.adopt': [['track.follow', { value: 0 }, PITCHED]], 'mix.smartUndo': [['mix.smart', {}]], 'band.pick': [['band.search', { value: '' }]], 'band.mixIn': [['band.search', { value: '' }]], 'band.play': [['band.search', { value: '' }]], 'band.undo': [['band.search', { value: '' }], ['band.newSong', {}]],
   'pad.mute': [['lo.tool', { value: 5 }, DRUM]], 'pad.solo': [['lo.tool', { value: 6 }, DRUM]],
-  'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]],
+  'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]], 'drv.preset': [['drv.remove', {}]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]],
+  'chord.dup': CHORD, 'chord.remove': CHORD, 'chord.suggest': CHORD, 'chord.close': CHORD, 'chord.deg': CHORD, 'chord.root': CHORD, 'chord.q': CHORD, 'chord.inv': CHORD, 'chord.bass': CHORD, 'chord.beats': CHORD,
   'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'program.edit': [['program.keep', {}]], 'program.remove': [['program.keep', {}]], 'section.pc': [['program.keep', {}]],
-  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]],
+  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]], // (a drum track's: the TRACK view on one)
   'step.tie': [['lo.tool', { value: 0 }, MONO]], 'step.slide': [['lo.tool', { value: 1 }, MONO]], 'step.accent': [['lo.tool', { value: 2 }, MONO]], 'step.pitch': [['lo.view', { page: 'notes', v: 'steps' }, MONO]], 'step.gate': [['lo.view', { page: 'notes', v: 'steps' }, MONO]],
   'drum.accent': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 1 }, DRUM]], 'drum.accentStep': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 2 }, DRUM]], 'drum.velocity': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 3 }, DRUM]],
   'sel.toggle': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['roll.select', {}, PITCHED]], 'sub.add': [['roll.sub', {}, PITCHED]],
   'sample.use': [['sample.audition', {}]], 'sample.play': [['sample.audition', {}]], 'sample.chop': [['sample.audition', {}]], 'sample.toKit': [['sample.audition', {}]],
   'track.add': [['track.remove', {}]], 'track.addPreset': [['track.remove', {}]], 'track.dup': [['track.remove', {}]], // (a full song, eight tracks, takes none: one away first)
-  'table.delFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}]], 'table.dupFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}]], 'table.open': [['lo.card', { card: 'table' }, DRUM]], // (a track with no wavetable: TABLE offers the ones that have one)
+  'table.delFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}]], 'table.dupFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}]], 'table.open': [['op.kind', { type: 'TABLE' }, PITCHED], ['op.kind', { type: 'SAMPLE' }, DRUM], ['lo.card', { card: 'table' }, DRUM]], // (a track with no wavetable: TABLE offers the ones that have one)
   'mod.src': [['mod.add', {}]], 'mod.dst': [['mod.add', {}]], 'mod.group': [['mod.add', {}]], 'mod.amt': [['mod.add', {}]], 'mod.remove': [['mod.add', {}]],
   'mix.slot': [['insert.add', {}]], 'insert.bypass': [['insert.add', {}]], 'insert.copy': [['insert.add', {}]], 'insert.move': [['insert.add', {}], ['insert.add', {}]], 'insert.type': [['insert.add', {}]],
   'fx.div': [['lo.fx', { k: 0 }], ['fx.type', { k: 0, value: 5 }], ['fx.sync', { k: 0 }]], 'table.moveFrame': [['op.kind', { type: 'TABLE' }], ['table.new', {}], ['table.addFrame', {}], ['table.frame', { f: 0 }]],
@@ -113,6 +116,6 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
 ['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
-['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
+['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param', 'mangle.saveSet'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
 LO.pathOf = id => LO.PATHS[id] || null;
 })();

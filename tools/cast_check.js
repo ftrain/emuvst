@@ -95,7 +95,8 @@ function score(name, f) {
     const vt = f.vop.voiceType, vib = f.speech.vib == null ? 30 : f.speech.vib, br = f.vop.breath || 0, med = f.leadMed;
     const choir = (f.vop.choir || 1) > 1;
     const rough = f.leadDrive >= 40 || (choir && f.vop.harmony === 1) || ((f.vop.growl || 0) >= 40);
-    if (!choir && (vt === 0 || vt === 1) && med != null && med > 67) add(2, "a man's voice in a soprano's register (median " + med + ')');
+    const falsetto = !!(f.cast && band.cast && band.cast() && (band.cast().voices[f.cast.voice] || {}).falsetto);
+    if (!choir && !falsetto && (vt === 0 || vt === 1) && med != null && med > 67) add(2, "a man's voice in a soprano's register (median " + med + ')');
     if ((vt === 2 || vt === 3) && med != null && med < 52) add(2, "a woman's voice in a baritone's register (median " + med + ')');
     if (K.lowRough(name)) { if (med == null || med >= 55) add(3, 'death metal singer not low (median ' + med + ')'); if (!rough) add(3, 'death metal singer not rough'); }
     if ((K.rasp(name) || K.scream(name)) && !rough) add(3, 'an extreme metal singer without grit');
@@ -103,6 +104,13 @@ function score(name, f) {
     if (K.gospel(name) && !(vib >= 50 && (vt === 1 || vt === 2))) add(2, 'gospel without a big chest voice (type ' + vt + ', vib ' + vib + ')');
     if (K.folkVoice(name) && !(vib <= 20 && br >= 25)) add(1, 'a folk singer not plain and breathy (vib ' + vib + ', breath ' + br + ')');
     if (K.rap(name) && (vib > 10 || (med != null && med > 64))) add(1, 'a rapper singing (vib ' + vib + ', median ' + med + ')');
+  }
+  // Stellate's own choice wins (section 27.7): a chair recast away from the composer's own (B.ownSound, B.ownKit: no
+  // overlay) only by a cast.json entry that names the genre by its whole name; the style tag recasts nothing
+  if (band.ownSound && band.cast()) {
+    const C = band.cast(), g = band.genre(name), named = re => re.replace(/[\^$()]/g, '').split('|').includes(name);
+    if (band.kitFor(g) !== band.ownKit(g) && !C.kits.some(([re]) => new RegExp(re).test(name) && named(re))) add(3, "Stellate's kit " + band.ownKit(g) + ' recast by no entry naming it');
+    for (let m = 1; m < 4; ++m) if (band.soundFor(g, m) !== band.ownSound(g, m)) { const r = band.castSoundRule(g, m); if (!r || !named(r[0])) add(3, "Stellate's " + band.ownSound(g, m) + ' recast by no entry naming it'); }
   }
   return { name, score: bad.reduce((a, x) => a + x[0], 0), bad };
 }

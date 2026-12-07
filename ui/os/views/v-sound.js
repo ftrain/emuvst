@@ -27,6 +27,9 @@ V.popover = (id, x, y, w, h, title, body) => {
 const PP = c => c.drum ? ['tracks', c.t, 'kit', Math.min(U.pad, (c.tr.kit || []).length - 1)] : ['tracks', c.t, 'patch'];
 const patchOf = c => O.get(c.s, PP(c));
 const opOf = (c, k) => (patchOf(c) || { ops: [] }).ops[k];
+V.soundPath = PP; V.soundOp = opOf; // (a MANGLE operator's chain: the mangle commands, v-notes.js)
+// a MANGLE in a socket: not in A (nothing to its left), not on a drum track (a pad is already its own note)
+const mangleOk = (c, k) => k > 0 && !c.drum;
 // an operator's fields and the voice's: label, range, default, format, what it does
 const OPF = {
   wave: ['WAVE', 0, 12, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
@@ -64,6 +67,7 @@ const withKind = (op, ty) => {
   if (ty === 'TABLE' && !o.morph) o.morph = D.newMorph();
   if (ty === 'DRUM' && o.env) { o.env.a = 0; o.env.s = 0; }
   if (ty === 'PLUCK' || ty === 'DRUM') o.wave = Math.min(o.wave || 0, ty === 'PLUCK' ? 3 : 11);
+  if (ty === 'MANGLE') { if (!Array.isArray(o.mangles)) o.mangles = []; } else delete o.mangles; // (its chain: the mangle commands edit it)
   return o;
 };
 const kArgs = (c, r) => ({ k: rnd(r, 4) });
@@ -95,8 +99,8 @@ C.defs('sound', [
   { id: 'pop.close', label: 'CLOSE', icon: 'del', when: () => !!U.pop, tip: 'Close', gen: () => ({}), run: () => { U.pop = null; } },
   { id: 'sound.algo', label: 'ALGORITHM', icon: 'pSound', when: (c, a) => a.value >= 0 && a.value < 12, tip: (c, a) => (a.value + 1) + ' ' + (D.ALGOS[a.value] || {}).name + ': ' + (D.ALGO_TIP[a.value] || ''), gen: (c, r) => ({ value: rnd(r, 12) }),
     run: (c, a) => { U.pop = null; return patchOf(c).algo === a.value ? [] : [O.set(PP(c).concat('algo'), a.value)]; } },
-  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k), tip: (c, a) => (D.OPTYPE_TIP[a.type] || a.type) + ((M.OP_COST || {})[a.type] ? ' (' + M.OP_COST[a.type] + (a.type === 'VOICE' ? ' slots a singer)' : M.OP_COST[a.type] === 1 ? ' slot a note)' : ' slots a note)') : ''), gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
-    run: (c, a) => { U.op = a.k; U.pop = null; const op = opOf(c, a.k); return op.type === a.type ? [] : [O.set(PP(c).concat('ops', a.k), withKind(op, a.type))]; } },
+  { id: 'op.kind', label: 'OPERATOR KIND', icon: (c, a) => 'T_' + (a.type || 'OFF'), when: (c, a) => D.OPTYPES.includes(a.type) && !!opOf(c, a.k) && (a.type !== 'MANGLE' || mangleOk(c, a.k)), tip: (c, a) => (D.OPTYPE_TIP[a.type] || a.type) + ((M.OP_COST || {})[a.type] ? ' (' + M.OP_COST[a.type] + (a.type === 'VOICE' ? ' slots a singer)' : M.OP_COST[a.type] === 1 ? ' slot a note)' : ' slots a note)') : ''), gen: (c, r) => ({ k: rnd(r, 4), type: D.OPTYPES[rnd(r, D.OPTYPES.length)] }),
+    run: (c, a) => { U.op = a.k; U.pop = null; const op = opOf(c, a.k); if (a.type === 'MANGLE') U.opMangle = Object.assign({}, U.opMangle, { [a.k]: 0 }); return op.type === a.type ? [] : [O.set(PP(c).concat('ops', a.k), withKind(op, a.type))]; } },
   { id: 'op.select', label: 'AN OPERATOR', icon: 'pSound', tip: (c, a) => 'Select operator ' + OPN[a.k], gen: kArgs, run: (c, a) => { U.op = a.k; } },
   { id: 'op.init', label: 'INIT THE OPERATOR', icon: 'init', when: (c, a) => !!opOf(c, a.k), tip: 'Reset this operator, keeping its kind', gen: kArgs, run: (c, a) => [O.set(PP(c).concat('ops', a.k), withKind(D.initOp(), opOf(c, a.k).type || 'OFF'))] },
   { id: 'op.copy', label: 'COPY TO THE NEXT', icon: 'dup', when: (c, a) => !!opOf(c, a.k), tip: 'Copy this operator to the next one', gen: kArgs, run: (c, a) => { K.say('Copied ' + OPN[a.k] + ' to ' + OPN[(a.k + 1) % 4]); return [O.set(PP(c).concat('ops', (a.k + 1) % 4), O.clone(opOf(c, a.k)))]; } },
@@ -150,39 +154,46 @@ function draw(r) {
     y += 26;
   }
   // ---- the algorithms: all twelve as small diagrams across the row (the current one lit); a click chooses one
-  const A = D.ALGOS[pt.algo] || D.ALGOS[0], kinds = pt.ops.map(o => o.type || 'OFF');
+  const layers = M.opLayers ? M.opLayers(pt, tr.mode) : [];
+  const A0 = D.ALGOS[pt.algo] || D.ALGOS[0], A = D.algoPlayed(A0, layers), kinds = pt.ops.map(o => o.type || 'OFF');
   const sx0 = c.x + 6, sw0 = c.w - 12, gap = 3, tw = Math.floor((sw0 - gap * 11) / 12), th = 54;
   D.ALGOS.forEach((al, i) => {
     const tx = sx0 + i * (tw + gap), on = pt.algo === i, id = 'snd.alg' + i, hv = K.isHover(id);
     K.bevel3(tx, y, tw, th, K.isDrag(id), on ? 'white' : hv ? 'g13' : 'g12');
-    if (on) G.frame(tx - 1, y - 1, tw + 2, th + 2, 'amber', 2);
-    G.algoArt(al, tx + 13, y + 4, tw - 17, th - 8, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' });
+    if (on) K.selFrame(tx, y, tw, th);
+    G.algoArt(on ? A : al, tx + 13, y + 4, tw - 17, th - 8, { kinds: on ? kinds : null, ink: on ? 'ink' : 'g3' }); // (the current one as it plays: a layer lifted out)
     K.label(id + '.n', tx + 2, y + 8, 12, String(i + 1), on ? 'ink' : 'g4', 'small');
     K.region(tx, y, tw, th, { id, cursor: 'finger', cmd: 'sound.algo', tip: C.tipOf('sound.algo', { value: i }), click: () => C.exec('sound.algo', { value: i }), dbl: () => C.exec('sound.algo', { value: 11 }) });
   });
   y += th + 4;
   // the current one's name; and what a note of this sound takes from the pool (section 22)
-  const cost = V.patchCost ? V.patchCost(pt) : 0, hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE', hw = Math.ceil(G.tw(hd, 'small')) + 4;
-  K.label('snd.algn', sx0, y + 7, sw0 - hw - 92, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  // (with MANGLE operators: the track's own note, and each layer's note, apart)
+  const lift = new Set(layers.map(l => l.op)), opCost = o => M.patchCost({ ops: [o] });
+  const cost = layers.length ? pt.ops.reduce((a, o, k) => a + (lift.has(k) ? 0 : opCost(o)), 0) : V.patchCost ? V.patchCost(pt) : 0;
+  const hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE' + layers.map(l => ' · ' + OPN[l.op] + ' ' + opCost(pt.ops[l.op]) + ' A NOTE').join(''), hw = Math.ceil(G.tw(hd, 'small')) + 4;
+  K.label('snd.algn', sx0, y + 7, sw0 - hw - 92, (pt.algo + 1) + ' · ' + A0.name + (layers.length ? ' · ' + layers.map(l => OPN[l.op]).join(' ') + ' LIFTED OUT' : ''), 'ink', 'head');
   K.button('snd.driver', sx0 + sw0 - hw - 84, y, 78, 14, { cmd: 'sound.toDriver', on: !!pt.drv, col: 'amber', ink: 'ink', font: 'small', iconSize: 12 }); // (section 24: lit when the sound has one)
   K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
   const oc = K.cols(c.x + 6, c.w - 12, ['1fr', '1fr', '1fr', '1fr'], 8);
-  oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A));
+  oc.forEach(([x, w], k) => opCard(tr, pt, k, x, y, w, oh, A, layers));
   voice(tr, pt, c.x + 6, c.y + c.h - voiceH, c.w - 12, voiceH, drum);
   // ---- the pop-overs, over everything
   for (let k = 0; k < 4; ++k) {
     const [x] = oc[k], op = pt.ops[k];
-    V.popover('kind' + k, x, y + 44, 3 * 72 + 16, 3 * 62 + 34, 'OPERATOR ' + OPN[k] + ' IS…', p => {
+    const rows = Math.ceil(D.OPTYPES.length / 3);
+    V.popover('kind' + k, x, y + 44, 3 * 72 + 16, rows * 62 + 34, 'OPERATOR ' + OPN[k] + ' IS…', p => {
       D.OPTYPES.forEach((ty, i) => {
         const tx = p.x + (i % 3) * 72, tyy = p.y + Math.floor(i / 3) * 62, on = (op.type || 'OFF') === ty, h2 = K.isHover('op' + k + '.type' + i);
-        K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 ? 'white' : 'g12'); if (on) G.frame(tx - 1, tyy - 1, 70, 60, 'amber', 2);
-        G.icon('T_' + ty, tx + 18, tyy + 5, 'ink', null, 32);
-        K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, 'ink', 'small', 'center');
+        const can = ty !== 'MANGLE' || (k > 0 && !drum); // (a MANGLE needs an operator to its left, and a pitched track)
+        K.bevel3(tx, tyy, 68, 58, false, on ? 'g13' : h2 && can ? 'white' : can ? 'g12' : 'g10'); if (on) K.selFrame(tx, tyy, 68, 58);
+        G.icon('T_' + ty, tx + 18, tyy + 5, can ? 'ink' : 'g6', null, 32);
+        K.label('op' + k + '.tyl' + i, tx + 2, tyy + 48, 64, ty, can ? 'ink' : 'g6', 'small', 'center');
         const cost = (M.OP_COST || {})[ty] || 0; // (what it takes from the pool: section 22)
         if (cost) K.label('op' + k + '.tyc' + i, tx + 44, tyy + 9, 20, String(cost), 'g4', 'small', 'right');
-        K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: 'finger', cmd: 'op.kind', tip: C.tipOf('op.kind', { k, type: ty }), click: () => C.exec('op.kind', { k, type: ty }) });
+        const tip = can ? C.tipOf('op.kind', { k, type: ty }) : drum ? 'A MANGLE plays a pitched track\'s notes: a pad is one note already' : 'A MANGLE acts on the operator to its left. A has none';
+        K.region(tx, tyy, 68, 58, { id: 'op' + k + '.type' + i, cursor: can ? 'finger' : null, cmd: 'op.kind', tip, click: () => { if (can) C.exec('op.kind', { k, type: ty }); } });
       });
     });
   }
@@ -199,8 +210,9 @@ function presetItems(cx) {
 V.loadKit = (tr, k) => C.exec('preset.load', { for: 'kit', name: k.name });
 
 // ======================================================================= an operator, as a card
-function opCard(tr, pt, k, x, y, w, h, A) {
+function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
   const op = pt.ops[k], t = op.type || 'OFF', heard = A.out.includes(k), sel = U.op === k;
+  const lifted = layers.find(l => l.op === k), acts = layers.find(l => l.by === k);
   const tc = 'op' + t;
   G.fill(x + 3, y + 3, w, h, 'black');
   G.bevel(x, y, w, h, true, sel ? 'g13' : 'face'); G.frame(x - 1, y - 1, w + 2, h + 2, sel ? 'ink' : 'g5');
@@ -210,17 +222,48 @@ function opCard(tr, pt, k, x, y, w, h, A) {
   G.icon('T_' + t, x + 6, y + 6, 'ink', null, 32);
   K.region(x + 3, y + 3, 38, 38, { id: 'op' + k + '.kind', cursor: 'finger', cmd: 'pop.open', tip: 'Choose the kind of operator ' + OPN[k], click: () => { U.op = k; C.exec('pop.open', { id: 'kind' + k }); } });
   K.label('op.t' + k, x + 48, y + 14, w - 96, OPN[k] + ' · ' + t, 'ink', 'head');
-  if (!heard && t !== 'OFF') K.label('op.h' + k, x + 48, y + 30, w - 96, 'MODULATOR', 'ink', 'small');
+  if (lifted) K.label('op.h' + k, x + 48, y + 30, w - 114, 'MANGLED BY ' + OPN[lifted.by], 'ink', 'small');
+  else if (!heard && t !== 'OFF' && t !== 'MANGLE') K.label('op.h' + k, x + 48, y + 30, w - 114, 'MODULATOR', 'ink', 'small');
   K.region(x + 44, y + 1, w - 92, 42, { id: 'op.sel' + k, cmd: 'op.select', tip: 'Select operator ' + OPN[k] + (heard ? '' : ', a modulator'), click: () => C.exec('op.select', { k }) });
   K.button('op.init' + k, x + w - 44, y + 5, 19, 16, { cmd: 'op.init', args: { k }, label: '', flat: true });
   K.button('op.copy' + k, x + w - 22, y + 5, 19, 16, { cmd: 'op.copy', args: { k }, label: '', flat: true });
+  // DRIVEN (section 38): the driver's tables that reach this operator; a click opens them
+  const by8 = V.drv ? V.drv.drivenBy(pt, k) : [];
+  if (by8.length) K.button('op.drv' + k, x + w - 46, y + 25, 42, 14, { cmd: 'sound.toDriver', label: 'DRIVEN', icon: null, font: 'small', on: true, col: 'amber', ink: 'ink',
+    tip: 'Driven by ' + by8.join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Click to edit them on DRIVER' });
   const bx = x + 6, bw = w - 12, by = y + 50, foot = y + h - 24;
   if (t === 'OFF') {
     K.button('op' + k + '.choose', bx, by + 14, bw, 22, { cmd: 'pop.open', args: { id: 'kind' + k }, icon: 'plus', label: 'CHOOSE A KIND', tip: 'Choose the kind of operator ' + OPN[k] });
     return;
   }
+  if (t === 'MANGLE') { manglePanel(tr, pt, op, k, x, y, w, h, acts); return; }
   // everything at once (no MORE): the main control and the level, the rest, then the envelope, short
   front(tr, op, k, bx, by, bw, y + h - 6 - by, heard, tc);
+}
+// a MANGLE operator (docs/STELLATE88.md 1): an arrow to the operator it acts on, and its chain, in the same strip NOTES
+// edits a pattern's chain with (V.mangleStrip, the mangle commands with { op: k })
+function manglePanel(tr, pt, op, k, x, y, w, h, acts) {
+  const bx = x + 6, bw = w - 12, by = y + 50;
+  if (acts) { // the arrow: out of this card's left edge, into the operator it mangles
+    const ay = y + 22, ax = x - 12; // (the head on the left card's edge, the shaft across the gap)
+    G.fill(ax + 4, ay - 2, 12, 5, 'ink'); G.fill(ax + 5, ay - 1, 11, 3, 'amber');
+    for (let i = 0; i < 7; ++i) G.fill(ax + i, ay - i, 1, 2 * i + 1, 'ink');
+    for (let i = 2; i < 7; ++i) G.fill(ax + i, ay - i + 1, 1, 2 * i - 1, 'amber');
+  }
+  const what = acts ? 'ACTS ON ' + OPN[acts.op] + ' · ' + (pt.ops[acts.op].type || 'OFF') : k === 0 ? 'NOTHING TO ITS LEFT' : tr.mode === 3 ? 'NOT ON A DRUM TRACK' : 'NO SOUND TO ITS LEFT';
+  G.icon('left', bx + 2, by + 3, acts ? 'ink' : 'g6', null, 12);
+  K.elide('op' + k + '.acts', bx + 20, by + 9, bw - 20, what, acts ? 'ink' : 'g5', 'small');
+  K.region(bx, by, bw, 18, { id: 'op' + k + '.arrow', tip: acts ? 'Operator ' + OPN[acts.op] + ' plays these mangles of the notes, on its own' : 'A MANGLE acts on the operator to its left' });
+  V.mangleStrip(tr, op.mangles || [], bx, by + 26, bw, { op: k }, { rows: true, bottom: y + h - 6 });
+}
+// an operator the driver's WAVE or PULSE table drives, while a note sounds (status drvRow: [.., ticks, wave, width]):
+// the wave and the width (0..1) it plays this tick; else null
+function drivenNow(k) {
+  const pt = V.patch(), d = pt.drv, op = pt.ops[k] || {}; if (!d || !V.drv) return null;
+  const live = V.drv.liveOf({ drum: V.tr().mode === 3 }); if (!live || live.length < 8) return null;
+  const on = t => { const T = d[t]; return T && Array.isArray(T.rows) && T.rows.length && (((T.ops == null ? 1 : T.ops) >> k) & 1); };
+  if (!on('wave') && !on('pulse')) return null;
+  return { wave: on('wave') && live[6] >= 0 ? live[6] : op.wave | 0, pw: on('pulse') && live[7] >= 0 ? live[7] / 4095 : (op.pw != null ? op.pw : 50) / 100 };
 }
 // the one control that matters most, per kind
 function mainControl(tr, op, k, x, y, w) {
@@ -228,7 +271,10 @@ function mainControl(tr, op, k, x, y, w) {
   const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
     case 'OSC': { const b = opBind(k, 'wave', { label: undefined, opts: D.WAVES, tip: 'The wave' }), set = b.set; // (the picker's place, the song's number)
-      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) })); thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
+      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) }));
+      const dv = drivenNow(k); // (driven and sounding: the wave and width its tables set this tick, in amber)
+      if (dv) { G.well(x + w - 38, y, 38, 18); G.waveArt(V.drv.waveFn('OSC', dv.wave, dv.pw), x + w - 36, y + 2, 34, 14, 'amber'); K.region(x + w - 38, y, 38, 18, { id: id + 'drvwave', tip: 'The wave the driver sets now, tick by tick' }); }
+      else thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
     case 'FM': K.pick(id + 'ratio', x, y, w, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 })); break;
     case 'TABLE': {
       const sets = D.tableSets(M.song), names = sets.map(s => s.name), ti = Math.max(0, names.indexOf(op.table || 'SAW')), set = sets[ti];
@@ -237,7 +283,10 @@ function mainControl(tr, op, k, x, y, w) {
       thumb(fr ? p => fr[Math.floor(p * 255.99)] : null);
       K.region(x + w - 38, y, 38, 18, { id: id + 'totable', cursor: 'finger', cmd: 'op.toTable', tip: 'Open the wavetable on the TABLE page', click: () => C.exec('op.toTable', { k }) });
       break; }
-    case 'PD': K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.PD_SHAPES, get: () => Math.min(op.wave || 0, D.PD_SHAPES.length - 1), tip: 'Phase-distortion shape' })); thumb(p => Math.sin(2 * Math.PI * (p < 0.2 ? p / 0.2 * 0.5 : 0.5 + (p - 0.2) / 0.8 * 0.5))); break;
+    case 'PD': { K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.PD_SHAPES, get: () => Math.min(op.wave || 0, D.PD_SHAPES.length - 1), tip: 'Phase-distortion shape' }));
+      const dv = drivenNow(k);
+      if (dv) { G.well(x + w - 38, y, 38, 18); G.waveArt(V.drv.waveFn('PD', dv.wave), x + w - 36, y + 2, 34, 14, 'amber'); K.region(x + w - 38, y, 38, 18, { id: id + 'drvwave', tip: 'The shape the driver sets now, tick by tick' }); }
+      else thumb(p => Math.sin(2 * Math.PI * (p < 0.2 ? p / 0.2 * 0.5 : 0.5 + (p - 0.2) / 0.8 * 0.5))); break; }
     case 'PLUCK': K.pick(id + 'wave', x, y, w, 18, opBind(k, 'wave', { label: 'PLUCK', opts: D.PLUCK_EXC, get: () => Math.min(op.wave || 0, 3), tip: 'What plucks the string' })); break;
     case 'SAMPLE': K.menuButton(id + 'smp', x, y, w, 18, { cmd: 'menu.opSample', label: D.sampleLabel(op), menuW: 160, items: () => sampleCats(k, op) }); break;
     case 'VOICE': {

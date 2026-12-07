@@ -269,6 +269,15 @@ int main() {
         double d = 0;
         for (size_t i = 0; i < still.size(); ++i) d = std::max(d, double(std::fabs(still[i] - swept[i])));
         check(d > 0.1, "a PULSE table sweeps the width (it moves the sound)");
+        // the status the screen animates from (section 38): the ticks so far, the WAVE table's wave, the width now
+        {
+            Rig r(song(patch(osc(3, ",\"pw\":50"), "{\"rate\":0,\"wave\":{\"rows\":[{\"t\":2,\"v\":6},{\"t\":1,\"v\":3}]},\"pulse\":{\"rows\":[{\"t\":1,\"v\":200},{\"t\":40,\"m\":1,\"v\":40}]}}")));
+            r.e().noteOn(0, 57, 127);
+            r.run(960 * 10 + 10, nullptr, 1);
+            const Status st = r.e().status();
+            check(st.drvOn[0] && st.drvTick[0] == 11 && st.drvWave[0] == 3 && st.drvPw[0] == 200 + 40 * 10,
+                  "the status says the ticks (" + std::to_string(st.drvTick[0]) + "), the wave (" + std::to_string(st.drvWave[0]) + ") and the width (" + std::to_string(st.drvPw[0]) + ")");
+        }
         const auto open = render(patch(osc(2), "{\"rate\":0}", 1)), shut = render(patch(osc(2), "{\"rate\":0,\"filter\":{\"rows\":[{\"t\":1,\"v\":20,\"r\":40}]}}", 1));
         check(rms(shut, 10000, 20000) < 0.6 * rms(open, 10000, 20000), "a FILTER table's SET row closes the filter");
         const auto vib = render(patch(SINE, "{\"rate\":0,\"vib\":{\"depth\":100,\"speed\":8,\"delay\":10}}"), 69, 0.8);
