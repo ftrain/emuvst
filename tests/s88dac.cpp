@@ -49,6 +49,20 @@ std::vector<float> through(double hz, double a, bool period, int chip = 0, int n
     return L;
 }
 
+// the same through the ISD-86's converter (8-BIT)
+std::vector<float> through8(double hz, double a, int chip = 0, int n = 48000) {
+    static isd::Ladder lad[16];
+    static bool made = false;
+    if (!made) { for (int t = 0; t < 16; ++t) lad[t] = isd::Ladder::make8(t); made = true; }
+    isd::Converter cv;
+    cv.eight = true;
+    cv.prepare(SR, &lad[chip], chip);
+    std::vector<float> L(static_cast<size_t>(n)), R(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i) L[size_t(i)] = R[size_t(i)] = float(a * std::sin(2 * PI * hz * i / SR));
+    for (int i = 0; i < n; i += 256) cv.process(L.data(), R.data(), i, std::min(n, i + 256), true);
+    return L;
+}
+
 double thd(const std::vector<float>& x, double f0) {
     const double fund = amp(x, 4800, f0);
     double h = 0;
@@ -96,12 +110,26 @@ int main() {
         check(r[4] > -4.5 && r[4] < -0.5, "15 kHz down 0.5 to 4.5 dB (the hold's droop, the filter's lift)");
         check(r[6] < -6, "20 kHz down more than 6 dB");
     }
+    // ---- 5 8-BIT: the ISD-86's converter, the sampler sound of 1986
+    {
+        const double f0 = 1000, a = std::pow(10, -30 / 20.0);
+        const double t8 = thd(through8(f0, a), f0), t16 = thd(through(f0, a, true), f0), loud8 = thd(through8(f0, 0.5), f0);
+        const auto al = through8(17000, 0.25);
+        const double alias = db(amp(al, 4800, isd::CHIP_CLOCK_86 - 17000) / 0.25);
+        const double r1 = db(amp(through8(1000, 0.25), 4800, 1000) / 0.25), r10 = db(amp(through8(10000, 0.25), 4800, 10000) / 0.25);
+        std::printf("     8-BIT: THD of 1 kHz at -30 dBFS %.1f dB (PERIOD %.1f), at -6 dBFS %.1f dB; a 17 kHz tone's alias at 15 kHz %.1f dB; 1 kHz %.2f dB, 10 kHz %.2f dB\n",
+                    t8, t16, loud8, alias, r1, r10);
+        check(t8 > -30 && t8 > t16 + 15, "8-BIT: a quiet sine breaks into steps (THD over -30 dB at -30 dBFS, far over PERIOD's)");
+        check(loud8 < -30, "8-BIT: a loud sine is still a sine (THD under -30 dB)");
+        check(alias > -45 && alias < -3, "8-BIT: the 32 kHz clock folds a 17 kHz tone to 15 kHz");
+        check(std::fabs(r1) < 0.5 && r10 < -1, "8-BIT: flat at 1 kHz, the filter already down at 10 kHz");
+    }
     // ---- 4 the whole engine: determinism
     {
         const std::string ui = S88_UI_DIR;
         const std::string lj = readFile(ui + "/samples.json"), lw = readFile(ui + "/samples.wav");
         const std::string tj = readFile(ui + "/tables.json"), tw = readFile(ui + "/tables.wav");
-        auto render = [&](const char* song, bool simd, int dac, int blocks) {
+        auto render = [&](const char* song, bool simd, int dac, int blocks, const char* track0 = nullptr) {
             Studio st;
             st.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
             st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
@@ -111,6 +139,7 @@ int main() {
             Json m = Json::object();
             m.set("dac", Json(dac ? "CLEAN" : "PERIOD"));
             j.set("machine", m);
+            if (track0 != nullptr) { Json tr = j["tracks"][0]; tr.set("dac", Json(track0)); Json ts = j["tracks"]; ts.items()[0] = tr; j.set("tracks", ts); }
             st.setSong(j);
             st.engine().setSimd(simd);
             std::vector<float> L(256), R(256), out;
@@ -134,6 +163,15 @@ int main() {
         const double lv = 10 * std::log10(ea / std::max(ec, 1e-30));
         std::printf("     TRANCE GATE through PERIOD against CLEAN: %+.2f dB\n", lv);
         check(!same && std::fabs(lv) < 0.5, "PERIOD sounds, and within 0.5 dB of CLEAN's level");
+        // a track's own converter: track 1 on 8-BIT under a PERIOD song sounds different, at much the same level
+        const auto e8 = render("trance-gate.json", true, 0, B, "8-BIT"), eS = render("trance-gate.json", true, 0, B, "SONG");
+        double e8e = 0;
+        bool same8 = e8.size() == a.size();
+        for (size_t i = 0; i < a.size() && i < e8.size(); ++i) { e8e += double(e8[i]) * e8[i]; same8 = same8 && a[i] == e8[i]; }
+        const double lv8 = 10 * std::log10(e8e / std::max(ea, 1e-30));
+        std::printf("     track 1 on 8-BIT under a PERIOD song: %+.2f dB against all PERIOD\n", lv8);
+        check(!same8 && std::fabs(lv8) < 1.5, "a track's own converter: 8-BIT on one track sounds, within 1.5 dB");
+        check(eS.size() == a.size() && std::memcmp(eS.data(), a.data(), a.size() * sizeof(float)) == 0, "a track on SONG is the song's converter, bit for bit");
         // a chip with nothing to play: exact zeros, and nothing but zeros once a played note has died away
         std::vector<float> L(4096, 0.f), R(4096, 0.f);
         isd::Ladder lad = isd::Ladder::make(3);

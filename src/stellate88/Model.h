@@ -414,6 +414,7 @@ struct Track {
     int cur = 0, div = 1;
     float groove = 0, human = 0;
     int midiCh = 1;
+    int dac = -1; // the track's own converter (DAC_*), or -1: the song's (machine.dac)
     std::array<InsertSlot, maxInserts> inserts; // the first nInserts, in order
     int nInserts = 0;
     float decay = 50; // the DECAY macro: 50 as written, 0 a quarter as long, 100 four times
@@ -504,7 +505,8 @@ struct MixSettings {
 };
 
 // the machine's settings (song.machine): the converter, PERIOD (the ISD-88's own, Converter.h) or CLEAN (a hi-fi card)
-enum { DAC_PERIOD = 0, DAC_CLEAN = 1 };
+enum { DAC_PERIOD = 0, DAC_CLEAN = 1, DAC_8BIT = 2 }; // (8-BIT: the ISD-86's converter, Converter.h)
+int dacFrom(const Json& j, int def); // "PERIOD" | "CLEAN" | "8-BIT" (or a number); anything else: def
 // dsp: the DSP-88's revision. B (a song without one: as it always sounded) or C (new songs: the lusher SHIMMER and
 // ENSEMBLE, section 3.1)
 enum { DSP_REV_B = 0, DSP_REV_C = 1 };

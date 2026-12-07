@@ -123,9 +123,13 @@ C.defs('sound', [
     value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
     gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
   { id: 'machine.dac', label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
-    tip: 'The converter for every track. PERIOD is the chip\'s own, CLEAN is spotless',
+    tip: 'The song\'s converter, for every track whose own is SONG',
     value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
-    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 2)] }) },
+    gen: (c, r) => ({ value: D.DAC_MODES[rnd(r, 3)] }) },
+  { id: 'track.dac', label: 'THE TRACK\'S DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.tr, needs: () => ['go.sound', {}],
+    tip: c => 'This track\'s converter. SONG is the song\'s, now ' + (((c.s || {}).machine || {}).dac || 'PERIOD'),
+    value: { path: c => ['tracks', c.t, 'dac'], show: v => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf(v || 'SONG')), unshow: i => ['SONG'].concat(D.DAC_MODES)[i] || 'SONG', choices: () => ['SONG'].concat(D.DAC_MODES) },
+    gen: (c, r) => ({ value: ['SONG'].concat(D.DAC_MODES)[rnd(r, 4)] }) },
   { id: 'patch.value', label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
@@ -495,7 +499,8 @@ function voice(tr, pt, x, y, w, h, drum) {
   if (drum) Fd('choke', g(4, 2), 'choke'); else Fd('age', g(4, 2), 'age');
   Fd('slop', g(5, 0), 'slop');
   Pk('law', g(5, 1), 'law', { opts: D.DAC_LAWS.map(n => ({ label: n, tip: n === 'LINEAR' ? 'Even steps' : 'Fine steps near silence, coarse ones when loud' })), short: v => D.DAC_LAWS[v].slice(0, 4), dim: (pt.bits || 16) >= 16 });
-  K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('machine.dac'), { lw: 50, opts: D.DAC_MODES.map(n => ({ label: n, tip: n === 'PERIOD' ? 'The chip\'s own converter, a little warm and grainy' : 'A spotless output card' })) }));
+  { const song = ((M.song.machine || {}).dac) || 'PERIOD';
+    K.pick('v.dac', g(5, 2).x, g(5, 2).y, g(5, 2).w, 18, Object.assign(C.bind('track.dac'), { lw: 50, opts: [{ label: 'SONG: ' + song, tip: 'The song\'s converter (on MIX, the master\'s CHIPS)' }].concat(D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] }))), short: v => v === 0 ? 'SONG' : D.DAC_MODES[v - 1] })); }
 }
 V.soundLo = { OPF, ENVF, PF, OPN }; // (LO-RES's SOUND lists the same fields)
 })();

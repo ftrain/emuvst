@@ -2270,6 +2270,24 @@ determinism: TRANCE GATE rendered twice, and through the SIMD voices and the sca
 PERIOD within 0.5 dB of CLEAN's level; a silent chip outputs exact zeros. Every golden render changed (the sound
 changed on purpose): `tests/golden` rewritten.
 
+**8-BIT (2026-12-07, branch s88-8bit).** `machine.dac` gains a third setting, `8-BIT`: the ISD-86's converter, the
+MULTI86's before this machine. The chip's 16-bit sum loses its low byte: the word is rounded to 8 bits (-128..127,
+offset binary) at a 32 kHz clock (`CHIP_CLOCK_86`), through its own ladder (`Converter::make8`: eight bits, the
+resistor error 2e-3), a softer two-pole filter (11 kHz, Q 0.8) and a 13 kHz pole, a higher floor (8.7e-4) and whine
+(1e-4). A quiet note breaks into steps; a loud one is still a sine; a 17 kHz tone folds to 15 kHz.
+
+**Per track.** `track.dac`: SONG (default: the song's `machine.dac`) | PERIOD | CLEAN | 8-BIT, so a vocal can be CLEAN
+while the drums stay 8-BIT. The engine keeps a mode per track (`Engine::convMode`) and switches a track's chip and pad
+chips between ladders (`ladders` / `ladders8`) at the block's start when it changes. The screen: SOUND's VOICE panel's
+DAC is the track's (SONG shows the song's); the song's is the master strip's CHIPS on MIX, and SONG DAC on LO-RES's
+VOICE; each strip's DAC stage shows the converter the track is heard through. The commands `track.dac` and
+`machine.dac` (values: one undo each).
+
+**Tests.** `s88dac` section 5: 8-BIT's THD at -30 dBFS over -30 dB and 15 dB over PERIOD's, under -30 dB at -6 dBFS;
+the 17 kHz alias at 15 kHz; flat at 1 kHz, down at 10 kHz; one track on 8-BIT under a PERIOD song sounds and stays
+within 1.5 dB; a track on SONG is the song's converter bit for bit. UI: LO-RES's SOUND VOICE test picks the track's
+8-BIT with a finger, the other tracks staying on SONG, one undo.
+
 ### 20.2 SMART MIX and the levels
 
 SMART MIX never renders; it models the chain. The converter moves loudness only by the hold and filter's top-end loss

@@ -13,6 +13,11 @@ constexpr float TONE = 3.2e-6f;      // the clock's feedthrough, a square at the
 constexpr double FILTER_HZ = 17500, FILTER_Q = 1.0, POLE_HZ = 22000;
 constexpr float LIFT = 0.082f;    // the droop's correction: +1 dB at 10 kHz, +1.8 at 15
 constexpr float QUIET = 1e-7f;
+// the ISD-86 (8-BIT): looser resistors, a lower filter, a louder floor
+constexpr double SIGMA8 = 2e-3, SKEW8 = 6e-4;
+constexpr float NOISE8 = 8.7e-4f, TONE8 = 1e-4f;
+constexpr double FILTER8_HZ = 11000, FILTER8_Q = 0.8, POLE8_HZ = 13000;
+constexpr float LIFT8 = 0.05f;
 
 uint64_t mix64(uint64_t x) { // splitmix64, as the voice cards
     x += 0x9E3779B97F4A7C15ull;
@@ -50,20 +55,54 @@ Ladder Ladder::make(int chip) {
     return l;
 }
 
-void Converter::prepare(double sr, const Ladder* l, int chip) {
+Ladder Ladder::make8(int chip) {
+    Ladder l;
+    uint64_t h = mix64(uint64_t(chip) * 977 + 0xDAC86);
+    auto uni = [&h]() { h = mix64(h); return (double(h >> 11) + 0.5) / double(1ull << 53); };
+    auto gauss = [&]() { const double u = uni(), v = uni(); return std::sqrt(-2 * std::log(u)) * std::cos(6.283185307179586 * v); };
+    double W[8], T[8];
+    for (int k = 0; k < 8; ++k) {
+        double e = SIGMA8 * gauss();
+        if (k == 7) { const double m = 0.8 + 0.8 * uni(); e = (uni() < 0.5 ? -m : m) * SIGMA8; }
+        W[k] = std::ldexp(1.0, k) * (1 + e);
+        T[k] = SKEW8 * gauss();
+        l.errLsb[k] = float(std::ldexp(1.0, k) * e);
+    }
+    for (int b = 0; b < 256; ++b) { // (the high byte is the word; 0x80 the ladder's zero; the low byte weighs nothing)
+        double v = -W[7], g = 0;
+        for (int k = 0; k < 8; ++k) if ((b >> k) & 1) { v += W[k]; g += W[k] * T[k]; }
+        l.lv[0][b] = float(v / 64);
+        l.gl[0][b] = float(g / 64);
+        l.lv[1][b] = 0;
+        l.gl[1][b] = 0;
+    }
+    return l;
+}
+
+void Converter::prepare(double sr_, const Ladder* l, int chip_) {
+    sr = sr_;
+    chip = chip_;
+    seed = uint32_t(mix64(uint64_t(chip) + 0x5EED) & 0x7FFFFF) | 1u;
+    ph = 0;
+    ticks = 0;
+    setModel(eight, l);
+}
+
+void Converter::setModel(bool eight8, const Ladder* l) {
+    eight = eight8;
     lad = l;
-    step = uint64_t(std::llround(CHIP_CLOCK / sr * 4294967296.0));
-    const double fc = std::min(FILTER_HZ, 0.45 * sr), fp = std::min(POLE_HZ, 0.47 * sr);
-    const double g = std::tan(3.141592653589793 * fc / sr), k = 1 / FILTER_Q;
+    noise = eight ? NOISE8 : NOISE;
+    tone = eight ? TONE8 : TONE;
+    lift = eight ? LIFT8 : LIFT;
+    step = uint64_t(std::llround((eight ? CHIP_CLOCK_86 : CHIP_CLOCK) / sr * 4294967296.0));
+    const double fc = std::min(eight ? FILTER8_HZ : FILTER_HZ, 0.45 * sr), fp = std::min(eight ? POLE8_HZ : POLE_HZ, 0.47 * sr);
+    const double g = std::tan(3.141592653589793 * fc / sr), k = 1 / (eight ? FILTER8_Q : FILTER_Q);
     a1 = float(1 / (1 + g * (g + k)));
     a2 = float(g * a1);
     a3 = float(g * a2);
     const double gp = std::tan(3.141592653589793 * fp / sr);
     G1 = float(gp / (1 + gp));
     hang = std::max(1, int(sr / 2));
-    seed = uint32_t(mix64(uint64_t(chip) + 0x5EED) & 0x7FFFFF) | 1u;
-    ph = 0;
-    ticks = 0;
     reset();
 }
 
@@ -104,14 +143,14 @@ void Converter::process(float* L, float* R, int i0, int i1, bool live) {
             if (awake > 0) {
                 const uint32_t b = ((lfsr >> 22) ^ (lfsr >> 17)) & 1u;
                 lfsr = ((lfsr << 1) | b) & 0x7FFFFFu;
-                add = (float(lfsr & 0xFFFF) / 32767.5f - 1) * NOISE + ((ticks >> 1) & 1 ? TONE : -TONE);
+                add = (float(lfsr & 0xFFFF) / 32767.5f - 1) * noise + ((ticks >> 1) & 1 ? tone : -tone);
             }
             for (int c = 0; c < 2; ++c) {
                 // the mix at the tick (a sample later, so four points around it: Catmull-Rom)
                 const float t = 1 - a, p0 = x3[c], p1 = x2[c], p2 = x1[c], p3 = x[c];
                 const float xi = p1 + 0.5f * t * ((p2 - p0) + t * ((2 * p0 - 5 * p1 + 4 * p2 - p3) + t * (3 * (p1 - p2) + p3 - p0)));
-                const long q = std::clamp(std::lrint(xi * 16384.f), -32768L, 32767L);
-                const uint32_t cd = uint32_t(q + 32768);
+                const uint32_t cd = eight ? uint32_t(std::clamp(std::lrint(xi * 64.f), -128L, 127L) + 128) << 8 // (the ISD-86: the word in the high byte)
+                                          : uint32_t(std::clamp(std::lrint(xi * 16384.f), -32768L, 32767L) + 32768);
                 const float lev = lad->level(cd) + add;
                 const float A = lad->glitch(cd) - lad->glitch(code[c]);
                 code[c] = cd;
@@ -129,7 +168,7 @@ void Converter::process(float* L, float* R, int i0, int i1, bool live) {
             pend[c] = now[c];
             // the reconstruction filter (TPT: two poles, then one), then the output amplifier
             // the hold's droop made up (a gentle sin(x)/x lift, symmetric: a sample later), then the filter
-            const float e = (1 + 2 * LIFT) * o1[c] - LIFT * (o2[c] + out[c]);
+            const float e = (1 + 2 * lift) * o1[c] - lift * (o2[c] + out[c]);
             o2[c] = o1[c];
             o1[c] = out[c];
             const float v3 = e - ic2[c], v1 = a1 * ic1[c] + a2 * v3, v2 = ic2[c] + a2 * ic1[c] + a3 * v3;

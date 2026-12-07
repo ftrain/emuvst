@@ -109,7 +109,7 @@ function build(M) {
   S.track = obj({
     name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), width: num(0, 200, 100), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), padMute: int(0, 255, 0), padSolo: int(0, 255, 0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
-    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50),
+    div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50), dac: oneOf(['SONG', 'PERIOD', 'CLEAN', '8-BIT'], 'SONG'),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
     // programs (section 22): other sounds the track switches to at a section's program change (program 0 is its own)
     programs: arr(obj({ name: str(24, 'SOUND'), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)) }, { req: ['name'] }), 0, M.MAX_PROGRAMS || 15),
@@ -145,7 +145,7 @@ function build(M) {
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
     pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
     fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
-    machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN'], 'PERIOD'), dsp: oneOf(['B', 'C'], 'B') }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
+    machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN', '8-BIT'], 'PERIOD'), dsp: oneOf(['B', 'C'], 'B') }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)
     // MXA-88 (src/stellate88/Mix.h, Master.h): the master section; every field optional (an old arbiter is ignored)
     mix: obj({ gain: num(-24, 24, 0), monoBass: bit(1), monoHz: num(40, 300, 120), comp: bit(1), glue: num(0, 100, 30),
       tape: num(0, 100, 20), limiter: bit(1), ceiling: num(-12, 0, -1), bits: int(4, 16, 16), dither: bit(1),

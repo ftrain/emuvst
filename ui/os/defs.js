@@ -54,7 +54,9 @@ D.MODE_NAME = m => m === 3 ? 'DRUMS' : m === 0 ? 'POLY' : 'MONO';
 D.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
 D.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 D.DAC_LAWS = ['LINEAR', 'COMPAND'];
-D.DAC_MODES = ['PERIOD', 'CLEAN'];
+D.DAC_MODES = ['PERIOD', 'CLEAN', '8-BIT'];
+D.DAC_TIP = { PERIOD: 'The ISD-88\'s own converter, 16 bits at 39 kHz, a little warm and grainy', CLEAN: 'A spotless output card', '8-BIT': 'The ISD-86\'s converter, 8 bits at 32 kHz: steps on the quiet notes, dark on top' };
+D.trackDac = (s, tr) => (tr && tr.dac && tr.dac !== 'SONG') ? tr.dac : ((s && s.machine) || {}).dac || 'PERIOD'; // the converter a track is heard through
 D.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
 D.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
 D.FILTERS = pref('FILTERS', ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24']);

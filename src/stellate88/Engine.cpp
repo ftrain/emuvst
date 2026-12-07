@@ -28,7 +28,7 @@ Engine::Engine() : voices(size_t(2 * numTracks * numVoices)), ghosts(size_t(numT
         }
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
-    for (int t = 0; t < numTracks; ++t) ladders[t] = isd::Ladder::make(t);
+    for (int t = 0; t < numTracks; ++t) { ladders[t] = isd::Ladder::make(t); ladders8[t] = isd::Ladder::make8(t); }
     (void)oscLib(); // (section 31: the library's cycles are made now, not on the first note)
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) {
@@ -62,7 +62,7 @@ void Engine::prepare(double rate, int block) {
     for (auto& f : fx) f.prepare(sr);
     for (auto& tk : inserts) for (auto& f : tk) f.prepare(sr);
     for (auto& e : eqs) e.prepare(sr);
-    for (int t = 0; t < numTracks; ++t) convs[t].prepare(sr, &ladders[t], t);
+    for (int t = 0; t < numTracks; ++t) { convs[t].prepare(sr, &ladders[t], t); convMode[t] = -1; }
     remixer.prepare(sr);
     // ---- the MXA-88 desk (section 35)
     groupBuf.assign(size_t(numGroups * 2 * maxBlock), 0.f);
@@ -673,7 +673,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
                 st4[2 + c] = std::fabs(y1) < 1e-15f ? 0 : y1;
             }
         }
-        if (cur->song.machine.dac == DAC_PERIOD) padConvs[t][p].process(pL, pL + maxBlock, i0, i1, live);
+        if (convMode[t] != DAC_CLEAN) padConvs[t][p].process(pL, pL + maxBlock, i0, i1, live);
     }
     // rev B: the voices' DC blocker (a one-pole high-pass at 5 Hz: PD, ring, FM feedback and the AND-ed waves
     // carry DC), run while anything sounds and until its own tail is gone
@@ -681,7 +681,7 @@ void Engine::renderTrackVoices(int t, int i0, int i1) {
     float* bL = &trackBuf[size_t(t * 2 * maxBlock)];
     // the chip's converter (Converter.h, PERIOD): after the DC blocker, while anything comes in or it still rings
     isd::Converter& cv = convs[t];
-    const bool period = cur->song.machine.dac == DAC_PERIOD;
+    const bool period = convMode[t] != DAC_CLEAN; // (PERIOD or 8-BIT: a chip's converter)
     if (!any && rt.dcX[0] == 0 && rt.dcX[1] == 0 && rt.dcY[0] == 0 && rt.dcY[1] == 0) {
         if (period) cv.process(bL, bL + maxBlock, i0, i1, false);
         return;

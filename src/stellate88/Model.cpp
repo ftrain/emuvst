@@ -24,6 +24,12 @@ int Sub::variantAt(int pass) const {
 
 // mods[i]: the operators modulating operator i; out: the ones you hear; ring: multiplies instead of modulating
 // (FEEDBACK LOOP's A reads D's previous sample, since D is computed after it)
+int dacFrom(const Json& j, int def) {
+    if (j.isString()) { const std::string v = j.str(""); return v == "PERIOD" ? DAC_PERIOD : v == "CLEAN" ? DAC_CLEAN : v == "8-BIT" ? DAC_8BIT : def; }
+    if (j.isNumber()) return std::clamp(int(j.integer(def)), 0, 2);
+    return def;
+}
+
 const Algo ALGOS[numAlgos] = {
     { "STACK",             { {}, { 0 }, { 1 }, { 2 } },    { 0, 1, 1, 1 }, { false, false, false, true }, {} },
     { "TWO INTO TWO",      { {}, {}, { 0, 1 }, { 2 } },    { 0, 0, 2, 1 }, { false, false, false, true }, {} },
@@ -1044,6 +1050,7 @@ Song songFromJson(const Json& j0) {
         tr.groove = num(tj, "groove", 0);
         tr.human = num(tj, "human", 0);
         tr.midiCh = t < s.nTracks ? std::clamp(inum(tj, "midiCh", t + 1), 0, 16) : 0; // an empty slot claims no channel
+        tr.dac = dacFrom(tj["dac"], -1); // (missing, or SONG: the song's)
         // inserts: up to three in series; an older song's single insert is the first (none if it is OFF)
         auto insertFrom = [&](const Json& ins) {
             if (!ins.isObject() || tr.nInserts >= maxInserts) return;
@@ -1226,7 +1233,7 @@ Song songFromJson(const Json& j0) {
     }
     { // the machine: "dac": "PERIOD" | "CLEAN" (or 0 | 1)
         const Json& dj = j["machine"]["dac"];
-        s.machine.dac = dj.isString() ? (dj.str("") == "CLEAN" ? DAC_CLEAN : DAC_PERIOD) : std::clamp(int(dj.integer(DAC_PERIOD)), 0, 1);
+        s.machine.dac = dacFrom(dj, DAC_PERIOD);
         const Json& rj = j["machine"]["dsp"]; // "B" (missing: an older song) | "C"
         s.machine.dsp = rj.isString() ? (rj.str("") == "C" ? DSP_REV_C : DSP_REV_B) : std::clamp(int(rj.integer(DSP_REV_B)), 0, 1);
     }

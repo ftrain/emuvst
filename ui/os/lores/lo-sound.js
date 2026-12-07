@@ -27,6 +27,8 @@ LO.opts['op.slice'] = a => V.sliceOpts(V.patch().ops[a.k]);
 const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
 LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
+LO.opts['track.dac'] = () => ['SONG: ' + ((M.song.machine || {}).dac || 'PERIOD')].concat(D.DAC_MODES);
+LO.gets['track.dac'] = () => Math.max(0, ['SONG'].concat(D.DAC_MODES).indexOf((M.song.tracks[U.track] || {}).dac || 'SONG'));
 LO.opts['patch.value'] = a => (PLIST[a.key] ? PLIST[a.key]() : []).slice();
 LO.opts['op.table'] = () => D.tableSets(M.song).map(s => s.name);
 LO.gets['op.table'] = a => Math.max(0, D.tableSets(M.song).findIndex(s => s.name === (V.patch().ops[a.k] || {}).table));
@@ -156,7 +158,7 @@ function voice(r, p) {
     { head: 'GLIDE AND ACCENT' }, pRow('glide'), pRow('glideMode', 'GLIDE WHEN'), pRow('accent'),
     { head: 'THE FILTER' }, pRow('filter'), pRow('cut', 'CUTOFF'), pRow('res', 'RESONANCE'), pRow('fenv', 'ENVELOPE'), pRow('drive'), pRow('keytrack', 'KEY TRACKING'),
     { head: 'THE VOICE' }, pRow('level'), pRow('width'), pRow('panMode', 'SPREAD'), drum ? pRow('choke') : pRow('age'), pRow('slop', 'VOICE CARDS'),
-    { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'machine.dac', label: 'DAC' },
+    { head: 'THE DAC' }, pRow('bits'), pRow('rate'), pRow('law'), { pick: 'track.dac', label: 'DAC' }, { pick: 'machine.dac', label: 'SONG DAC' },
   ]);
 }
 
@@ -164,7 +166,7 @@ LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', 
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
     { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: a MANGLE operator's chain)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
-    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac'] },
+    { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'track.dac'] },
     ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)
   draw(r, p) { const v = LO.viewOf('sound'); if (v === 'op') operator(r, p); else if (v === 'algo') algorithm(r, p); else if (v === 'voice') voice(r, p); else if (LO.voiceView && LO.voiceView(r, p, v)) { /* the choir director's */ } else main(r, p); } });
 })();

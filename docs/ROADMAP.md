@@ -39,6 +39,7 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    CLEAN (bypassed: a hi-fi card): **8-BIT**, the ISD-86's (the MULTI86 before it: 8 bits at 32 kHz, its own
    ladder, hold and filter), the 1986 sampler sound. And the converter chosen **per track** as well as for the song,
    so a vocal sound can be CLEAN while the drums stay PERIOD or 8-BIT.
+   *Done (2026-12-07): 8-BIT, and `track.dac` per track (SONG by default); spec 20.*
 2. **Separate outputs**: the plugin already has them (Main and Track 1..8, stereo, off until the host enables them).
    Left: each bus named for its track, the standalone app's outputs to the audio device's channels, and a test that
    each track's output carries that track and nothing else.

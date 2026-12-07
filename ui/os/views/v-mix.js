@@ -307,9 +307,9 @@ function strip(t, i, x, y, w, h) {
   // the polarity (section 35), at the input
   K.button('mx.ph' + i, x + w - 18, y + 19, 16, 14, { cmd: 'track.phase', args: { t: i }, label: 'Ø', icon: null, font: 'small', col: 'amber', ink: 'ink' });
   let yy = y + TOP;
-  const dac = ((M.song.machine || {}).dac) || 'PERIOD';
+  const dac = D.trackDac(M.song, t), own = !!(t.dac && t.dac !== 'SONG');
   if (!V.MIX_STRIP.compact) { stage('mx.st.dac' + i, x + 1, yy, w - 2, 'DAC', w >= 70 ? dac : dac.slice(0, 3));
-    K.region(x + 1, yy, w - 2, CAP, { id: 'mx.dac' + i, tip: 'The voices come in through the converter: ' + dac + ' (on VOICE)' }); yy += CAP; }
+    K.region(x + 1, yy, w - 2, CAP, { id: 'mx.dac' + i, tip: 'The voices come in through the converter: ' + dac + (own ? ', the track\'s own' : ', the song\'s') + ' (on VOICE)' }); yy += CAP; }
   stage('mx.st.ins' + i, x + 1, yy, w - 2, 'INSERTS'); yy += CAP;
   // the three insert slots: the type's colour and short name, or an empty + slot
   const list = V.inserts(t);
@@ -408,7 +408,7 @@ function masterStrip(x, y, w, h) {
   G.fill(x + 1, y + 1, w - 2, 16, 'g3'); G.icon('pMix', x + 4, y + 3, 'white');
   K.label('mx.mst', x + 18, y + 9, w - 21, 'MASTER', 'white', 'ui');
   K.region(x, y, w, 18, { id: 'mx.mhead', tip: 'The master: the tracks and returns, through each stage below in turn' });
-  K.label('mx.min', x + 4, y + 26, w - 8, 'TRACKS + RETURNS', 'g5', 'small');
+  K.pick('mx.chips', x + 3, y + 19, w - 6, 14, Object.assign(C.bind('machine.dac'), { label: 'CHIPS', lw: 40, opts: D.DAC_MODES.map(n => ({ label: n, tip: D.DAC_TIP[n] })) })); // the song's converter, for every track on SONG
   let yy = y + 34;
   const ix = x + 3, iw = w - 6, bt = 38, rest = iw - bt - V.BAR_GAP;
   const row = () => { const r0 = yy; yy += RS; return r0; };

@@ -21,6 +21,13 @@
 //
 // CLEAN (song.machine.dac) is a hi-fi output card instead: none of the above, the mix as it is. The voice's
 // BITS, LAW and RATE are its word (its samples' width, companding and clock) and belong to the voice either way.
+//
+// 8-BIT is the ISD-86's converter instead (the MULTI86 before this machine, 1986): the same parts, cheaper. An 8-bit
+// word (offset binary, 64 steps to the mix's 1.0, so the same 2.0 rail) at 32 kHz, on an 8-bit ladder whose
+// resistors are 25 times as loose (the steps visibly uneven, the zero crossing worst); the hold's images at 32 kHz +-
+// f; a lower reconstruction filter (2 poles at 11 kHz, Q 0.8, a pole at 13 kHz) that lets the grain through; the
+// floor its quantization (no dither: a fading note breaks into steps) plus the ladder's own noise at -66 dBFS and the
+// clock's feedthrough at 8 kHz, -80 dBFS. The sampler sound of 1986. A track can choose its own (Track.dac).
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -29,6 +36,7 @@ namespace s88 {
 namespace isd {
 
 constexpr double CHIP_CLOCK = 10e6 / 256; // 39.0625 kHz
+constexpr double CHIP_CLOCK_86 = 32000;  // the ISD-86's, 8-BIT
 
 // the ladder: a 16-bit word's level as two byte tables (the bits' weights are independent), and its glitch
 struct Ladder {
@@ -36,6 +44,7 @@ struct Ladder {
     float gl[2][256] = {}; // the skew-weighted sum of the bits that are set: a change's glitch is gl(new) - gl(old)
     float errLsb[16] = {}; // each bit's error, in LSBs (for the spec and the test)
     static Ladder make(int chip);
+    static Ladder make8(int chip); // the ISD-86's 8-bit ladder (its word in the high byte; the low byte weighs nothing)
     float level(uint32_t code) const { return lv[0][code >> 8] + lv[1][code & 255]; }
     float glitch(uint32_t code) const { return gl[0][code >> 8] + gl[1][code & 255]; }
 };
@@ -54,8 +63,13 @@ struct Converter {
     uint32_t lfsr = 1, seed = 1, ticks = 0;
     int awake = 0, hang = 1;
     bool asleep = true;
+    bool eight = false;     // the ISD-86's (8-BIT) instead of the ISD-88's
+    float noise = 0, tone = 0, lift = 0;
+    double sr = 48000;
+    int chip = 0;
 
     void prepare(double sr, const Ladder* l, int chip);
+    void setModel(bool eight8, const Ladder* l); // the ISD-88's (16-bit) or the ISD-86's (8-bit): its clock, filter, floor
     void reset();
     bool busy() const { return !asleep; }
     // L and R from i0 to i1 in place; live: the voices played into this span (or the voices' DC blocker still rings)
