@@ -8,11 +8,11 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(S88_ENGINE_SOURCES
   src/stellate88/Json.cpp src/stellate88/Model.cpp src/stellate88/Samples.cpp
   src/stellate88/Fx.cpp src/stellate88/Engine.cpp src/stellate88/Studio.cpp
-  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
+  src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
   src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp
-  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp)
+  src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
 if(S88_FUZZ)
@@ -255,6 +255,12 @@ target_link_libraries(s88smartmix PRIVATE s88_engine)
 target_compile_definitions(s88smartmix PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88smartmix COMMAND s88smartmix WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# SMART MIX's EQ and dynamics (17.3): the spectra against renders, idempotent, the low end's owners, the genres, restraint
+add_executable(s88smarteq tests/s88smarteq.cpp)
+target_link_libraries(s88smarteq PRIVATE s88_engine)
+target_compile_definitions(s88smarteq PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_FIX_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/smarteq")
+add_test(NAME s88smarteq COMMAND s88smarteq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SUBs (section 19): two chains of variants on loops 1..13, live and rendered; a song without SUBs sample for sample
 # The budget (section 22): eight tracks and the fold-down, program changes, the shared pool and its steals, RAM
 add_executable(s88budgettest tests/s88budget.cpp)
@@ -265,6 +271,16 @@ add_test(NAME s88budget COMMAND s88budgettest WORKING_DIRECTORY ${CMAKE_BINARY_D
 add_executable(s88subseq tests/s88subseq.cpp)
 target_link_libraries(s88subseq PRIVATE s88_engine)
 add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the music driver (section 20): tick tables, the SID's waves and tricks
+add_executable(s88driver tests/s88driver.cpp)
+target_link_libraries(s88driver PRIVATE s88_engine)
+add_test(NAME s88driver COMMAND s88driver WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The words (spec 21.x): the CMU dictionary, the NRL rules, syllables, melismas, Latin and kana, the stream's timing,
+# and the engine singing the syllables on the notes (a SUB's variants, a choir part by time, an ARP)
+add_executable(s88words tests/s88words.cpp)
+target_link_libraries(s88words PRIVATE s88_engine)
+add_test(NAME s88words COMMAND s88words WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # pad mute and solo on a DRUMS track: live, a scene's mask over loops, a lane, the choke, SMART MIX; songs without them as before
 add_executable(s88padmute tests/s88padmute.cpp)
@@ -276,7 +292,7 @@ add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 add_executable(s88smartcal tools/smartmix_cal.cpp)
 target_link_libraries(s88smartcal PRIVATE s88_engine)
 
-# Casting, heard (docs/STELLATE88.md 24): a band song's mix to WAV, its singer's pitch and roughness (build/s88cast);
+# Casting, heard (docs/STELLATE88.md 27): a band song's mix to WAV, its singer's pitch and roughness (build/s88cast);
 # the test builds DEATH METAL and GRAND OPERA and holds the growl low and rough, the soprano high and clean
 add_executable(s88cast tools/cast_render.cpp)
 target_link_libraries(s88cast PRIVATE s88_engine)

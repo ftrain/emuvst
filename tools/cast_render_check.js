@@ -1,4 +1,4 @@
-// The casting, heard (ctest s88cast; docs/STELLATE88.md 24): DEATH METAL and GRAND OPERA built by the band and their
+// The casting, heard (ctest s88cast; docs/STELLATE88.md 27): DEATH METAL and GRAND OPERA built by the band and their
 // singers rendered through the engine (build/s88cast voice). The growl sits low (F0 under about 200 Hz, a man's chest
 // voice and lower) and is rough (its loud frames less periodic, its spectrum flatter between the harmonics than the
 // trained soprano's); the soprano sits high and is clean.

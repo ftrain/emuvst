@@ -1,4 +1,4 @@
-// Casting, heard (docs/STELLATE88.md 24): a band song rendered through the engine, the whole mix to a WAV file, and its
+// Casting, heard (docs/STELLATE88.md 27): a band song rendered through the engine, the whole mix to a WAV file, and its
 // singer's own output measured: its pitch (the median F0 of its voiced frames), and how rough it is (the mean
 // aperiodicity of its loud frames, YIN's d' at the period: 0 a clean periodic voice, toward 1 noise and irregular
 // periods; and the spectral flatness from 300 Hz to 5 kHz: a growl's breath, drive and subharmonics fill the spectrum

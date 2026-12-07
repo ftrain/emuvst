@@ -93,7 +93,8 @@ for (const [from, to, way] of journeys) {
   const s = band.build(null, { genre: 'GREGORIAN', seed: 3 });
   const j = band.moreLike(s, { genre: 'TECHNO', amount: 100, seed: 3, journey: true });
   const calls = [];
-  const fake = async (songJson, profile) => {
+  const fake = async (songJson, profile, extra) => {
+    if (extra && extra.levels === 0) return { ops: [] }; // (the EQ and inserts' pass over the whole journey: none here)
     const one = JSON.parse(songJson), sec = one.sections[0], sc = one.scenes.find(x => x.id === sec.scene), si = j.sections.findIndex(x => x.scene === sec.scene);
     calls.push(si);
     const ops = sc.pats.map((p, t) => p < 0 ? null : { op: 'set', path: ['tracks', t, 'level'], value: 20 + 10 * ((si + t) % 6) }).filter(Boolean);
@@ -118,7 +119,7 @@ for (const [from, to, way] of journeys) {
   finish();
 })();
 function finish() {
-// casting (docs/STELLATE88.md 24): MORE LIKE casts through the same table: a folk song's singer moved all the way to
+// casting (docs/STELLATE88.md 27): MORE LIKE casts through the same table: a folk song's singer moved all the way to
 // DEATH METAL growls (low, dark, driven), to GRAND OPERA sings as a trained soprano; a singer moved to a genre with no
 // singer of its own takes that genre's vocal style
 {

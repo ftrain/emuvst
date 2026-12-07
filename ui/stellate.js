@@ -31,8 +31,9 @@
 //   band.buildJourney(song, { genres: [names in order], seed, themes, carry }) -> a NEW song, a section a genre, the tune
 //              carried through: a track a member, each genre's sound a program on it (section 22)
 //   band.describe(song, bars) -> text: the first bars, member by member (to read what was made)
-//   band.castOf(genre)       -> its cast: kit, sounds, the singer's vocal style (ui/cast.json, docs/STELLATE88.md 24)
-//   band.styleOf(genre)      -> its style tag (what kind of music; the composer casts from it, never the family)
+//   band.castOf(genre)       -> its cast: kit, sounds, the singer's vocal style (ui/cast.json, docs/STELLATE88.md 27)
+//   band.tagOf(genre)        -> its style tag (what kind of music; the composer casts from it, never the family)
+//   band.productionStyleOf(genre) -> its coarse production style (cast.json productionStyle; the genre evaluation keys on it)
 (function (root) {
 'use strict';
 const S88 = root.S88 = root.S88 || {};
@@ -72,7 +73,7 @@ const coin = (r, pct) => r() * 100 < pct;
 // ======================================================================= the genres and the presets
 let GENRES = [], BY = new Map();
 B.setGenres = doc => { GENRES = (doc && doc.genres) || doc || []; BY = new Map(GENRES.map(g => [g.name, g])); return GENRES.length; };
-B.genres = () => GENRES.map(g => ({ name: g.name, family: g.family, style: B.styleOf(g), bpm: g.bpm, x: g.x, y: g.y, year: g.year, place: g.place }));   // (year: negative is BC)
+B.genres = () => GENRES.map(g => ({ name: g.name, family: g.family, tag: B.tagOf(g), bpm: g.bpm, x: g.x, y: g.y, year: g.year, place: g.place }));   // (year: negative is BC)
 B.genre = name => BY.has(name) ? clone(BY.get(name)) : null;
 let PRESETS = { patches: [], kits: [] };
 B.usePresets = p => { PRESETS = { patches: (p && p.patches) || [], kits: (p && p.kits) || [] }; };
@@ -192,11 +193,11 @@ const KIT_LATE = [[/BLUES|ROCK & ROLL|ROCKABILLY|DOO-WOP|SKIFFLE|MERSEYBEAT|BEAT
 B.MACHINE_KITS = ['808', '909', 'LINN', 'ELECTRO', 'ELECTRONIC', 'CR-78', 'TR-808 SAMPLES'];
 B.kitFor = g => {
   for (const [re, kit] of castRules().kits) if (re.test(g.name)) return kit;   // (the casting overlay first: ui/cast.json)
-  { const t = B.styleOf(g); if (CAST && CAST.styles && CAST.styles[g.name] && (CAST.styleKitsFirst || {})[t]) return CAST.styleKitsFirst[t]; }
+  { const t = B.tagOf(g); if (CAST && CAST.styles && CAST.styles[g.name] && (CAST.styleKitsFirst || {})[t]) return CAST.styleKitsFirst[t]; }
   for (const [re, kit] of KIT_RULES) if (re.test(g.name)) return kit;
   if ((g.sounds[0] || '') === 'DRUM:PERC KIT' || g.kit === 'PERC') return 'PERC';
   for (const [re, kit] of KIT_LATE) if (re.test(g.name)) return kit;
-  const tag = B.styleOf(g), tagged = !!(CAST && CAST.styles && CAST.styles[g.name]);
+  const tag = B.tagOf(g), tagged = !!(CAST && CAST.styles && CAST.styles[g.name]);
   if (tagged && (CAST.styleKits || {})[tag]) return CAST.styleKits[tag];
   for (const [re, kit] of KIT_RULES.concat(KIT_LATE)) if (re.test(tag)) {   // (its style tag, where its own name says nothing)
     if (tagged) return kit;
@@ -245,7 +246,7 @@ B.soundFor = (g, member) => {
   if (CAST && CAST.styles && CAST.styles[g.name]) for (const [re, m, from, to] of castRules().styleSounds)   // (then by its style tag)
     if (m === member && re.test(CAST.styles[g.name]) && (!from || from.includes(base))) return to;
   for (const [re, m, from, to] of FAMILY_SOUNDS)
-    if (m === member && (re.test(g.name) || re.test(B.styleOf(g))) && (!from || from.includes(base)) && PRESETS.patches.some(p => p.name === to)) return to;
+    if (m === member && (re.test(g.name) || re.test(B.tagOf(g))) && (!from || from.includes(base)) && PRESETS.patches.some(p => p.name === to)) return to;
   return base;
 };
 function baseSound(g, member) {
@@ -277,16 +278,22 @@ B.lyricFor = (g, member) => {
   return member === 3 ? 'listen to the river in the night' : 'ooh ah ooh ah';
 };
 
-// ======================================================================= casting (docs/STELLATE88.md 24)
+// ======================================================================= casting (docs/STELLATE88.md 27)
 // Who plays and sings each genre, an overlay on Stellate's genre data (ui/cast.json; genres.json is not touched): a
 // vocal style per genre (the singer's voice type, register, colour, vibrato, breath, choir and harmony, and named
 // targets for the singing voice's controls of section 21), and instrument and kit rules that go before the composer's
 // own. B.setCast(doc) sets it; in node it loads itself from beside this file, in a browser B.ready fetches it.
 let CAST = null, CAST_RULES = null;
 // a genre's style tag (cast.json styles: what kind of music it is); without the overlay, Stellate's family
-B.styleOf = g => (g && CAST && CAST.styles && CAST.styles[g.name]) || (g && g.family) || '';
+B.tagOf = g => (g && CAST && CAST.styles && CAST.styles[g.name]) || (g && g.family) || '';
+// a genre's coarse production style (cast.json: the genre's own where its records sound unlike its tag's, else the tag's);
+// null without the overlay
+B.productionStyleOf = g => {
+  if (!g || !CAST || !CAST.styles || !CAST.styles[g.name]) return null;
+  return (CAST.productionStyleNames || {})[g.name] || (CAST.productionStyle || {})[CAST.styles[g.name]] || null;
+};
 // what the producer's patterns read: the genre's name and its kind (never the family's lineage)
-function kindName(g) { return g.name + ' ' + B.styleOf(g); }
+function kindName(g) { return g.name + ' ' + B.tagOf(g); }
 B.setCast = doc => { CAST = doc || null; CAST_RULES = null; return !!CAST; };
 B.cast = () => CAST;
 const reOf = s => new RegExp(s);
@@ -304,7 +311,7 @@ function castRules() {
 // the genre's vocal style: { style, about, range, op, solo, backing, legacy, speech, patch, sing } (null: no overlay)
 B.vocalStyleFor = g => {
   if (!CAST || !CAST.voices || !g) return null;
-  const name = CHANT.test(g.name) ? 'CHANT' : (castRules().singers.find(([re]) => re.test(g.name)) || [])[1] || (CAST.singerStyles || {})[B.styleOf(g)] || 'LEAD';
+  const name = CHANT.test(g.name) ? 'CHANT' : (castRules().singers.find(([re]) => re.test(g.name)) || [])[1] || (CAST.singerStyles || {})[B.tagOf(g)] || 'LEAD';
   const v = CAST.voices[name] || CAST.voices.LEAD;
   return v ? Object.assign({ style: CAST.voices[name] ? name : 'LEAD' }, clone(v)) : null;
 };
@@ -362,7 +369,7 @@ B.castAmp = g => {
 B.crashOf = g => {
   const c = CAST && CAST.crash;
   if (!c || CHANT.test(g.name) || (g.flags || []).includes('NOKIT') || /x/i.test((g.drums || {}).C || '')) return null;
-  return (c.styles || []).includes(B.styleOf(g)) ? (c.kits || {})[B.kitFor(g)] || null : null;
+  return (c.styles || []).includes(B.tagOf(g)) ? (c.kits || {})[B.kitFor(g)] || null : null;
 };
 function castKit(tr, g) {
   const smp = B.crashOf(g), kit = tr.kit;
@@ -1227,6 +1234,7 @@ function dress(song, t, m, g, gx, o) {
   tr.role = roleOf(tr, m).toUpperCase(); // (MXA-88's role: the engine need not guess from the name)
   castTrack(song, t, m, g, gx);
   profileTrack(song, t, m, g, gx);
+  dynTrack(song, t, m, g, gx);
 }
 // ======================================================================= the producer (docs/STELLATE88.md 16)
 // What Stellate decides around the notes, per genre and member (the lilguys firmware's genre rows and the web desk's
@@ -1249,6 +1257,24 @@ const eqDb = db => clamp(Math.round((64 + (db >= 0 ? db / 15 * 63 : db / 15 * 64
 const eqLowF = hz => clamp(Math.round((hz <= 100 ? 64 * Math.log(hz / 20) / Math.log(5) : 64 + 63 * Math.log(hz / 100) / Math.log(5)) * 10) / 10, 0, 127);
 const eqMidF = hz => clamp(Math.round((hz <= 1000 ? 55 * Math.log(hz / 200) / Math.log(5) : 55 + 72 * Math.log(hz / 1000) / Math.log(8)) * 10) / 10, 0, 127);
 const EQ_FLAT = () => ({ on: 1, low: 64, lowF: 64, mid: 64, midF: 55, midQ: 51, high: 64, highF: 90 });
+const eqHighF = hz => clamp(Math.round((hz <= 8000 ? 90 * Math.log(hz / 1500) / Math.log(8000 / 1500) : 90 + 37 * Math.log(hz / 8000) / Math.log(2)) * 10) / 10, 0, 127);
+const eqQ = q => clamp(Math.round((q <= 1 ? 51 * Math.log(q / 0.3) / Math.log(1 / 0.3) : 51 + 76 * Math.log(q) / Math.log(6)) * 10) / 10, 0, 127);
+// a strip's EQ from the genre's lean (B.MIX_PROFILES' eq) for a role: the owners' weight (a low shelf), the others'
+// low end cleared under 150 Hz, the lead's and the voice's presence (a bell), air or darkness (the high shelf). Small:
+// SMART MIX (src/stellate88/SmartEq.h) works from the notes and the sound, and leaves what is already right
+function eqIntentFor(P, role, cur, o) {
+  const q = (P && P.eq) || {}, e = Object.assign(EQ_FLAT(), cur || {}), at = (k, d) => { const v = q[k]; return v == null ? d : typeof v === 'number' ? v : v[role] != null ? v[role] : d; };
+  const low = at('low', 0), clear = at('clear', role === 'pad' ? 4 : role === 'keys' ? 3 : 0);
+  if ((role === 'drums' || role === 'bass') && Math.abs(low) >= 0.5) { e.low = eqDb(low); e.lowF = eqLowF(at('lowHz', 80)); }
+  if ((role === 'keys' || role === 'pad') && clear >= 0.5) { e.low = eqDb(-clear); e.lowF = eqLowF(150); }
+  const pres = at('presence', 0);
+  if ((role === 'lead' || role === 'voice') && pres >= 0.5) { e.mid = eqDb(pres); e.midF = eqMidF(role === 'voice' ? 3000 : 2500); e.midQ = 51; }
+  if (o && o.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); e.midQ = 51; }
+  let air = at('air', 0);
+  if (o && o.dark && !(P && P.eq && P.eq.air)) air = Math.min(air, -2); // (a dark genre without a lean of its own: its keys and lead darker)
+  if (Math.abs(air) >= 0.5) { e.high = eqDb(air); e.highF = eqHighF(at('airHz', role === 'voice' || role === 'drums' ? 10000 : 8000)); }
+  return e;
+}
 // what a patch can hear of a destination (model.js M.DESTS need: here the ones the producer routes to)
 B.canHear = (patch, dst) => {
   if (!patch) return false;
@@ -1302,17 +1328,9 @@ function produceTrack(song, t, m, g, gx) {
     if (amp.cho) tr.sends[2] = clamp(Math.max(tr.sends[2], amp.cho), 0, 70);
     if (amp.rev) tr.sends[0] = clamp(gx.amp === 'WASH' ? amp.rev : Math.max(tr.sends[0], amp.rev), 0, 85);
   }
-  // ---- the EQ (the web desk's channel strips)
-  if (!gx.chant) {
-    const e = Object.assign(EQ_FLAT(), tr.eq || {});
-    if (m === 1) { e.low = eqDb(1.5); e.lowF = eqLowF(100); e.high = eqDb(-1.5); }
-    if (m === 1 && k.dance) { e.low = eqDb(-3); e.lowF = eqLowF(70); } // a dance bass leaves the sub under 70 Hz to the kick (what ROOM did, cut in round 12)
-    if (m === 2) { e.low = eqDb(pad ? -5 : -3); e.lowF = eqLowF(120); }
-    if (lead) { e.low = eqDb(-2); e.lowF = eqLowF(120); e.mid = eqDb(vop ? 2.5 : 3); e.midF = eqMidF(vop ? 2600 : 3000); }
-    if (amp && amp.scoop) { e.mid = eqDb(-4); e.midF = eqMidF(640); }
-    if (k.dark && (m === 2 || lead)) { e.high = eqDb(-2); e.highF = 90; }
-    if (m > 0) tr.eq = e;
-  }
+  // ---- the EQ: the genre's lean (B.eqProfile: weight for the owners of the low end, presence and air by role, the
+  // others' low end cleared), a driven guitar scooped. SMART MIX then works from each track's notes and sound (17.3)
+  tr.eq = eqIntentFor(B.eqProfile(g), roleOf(tr, m), tr.eq, { scoop: !!(amp && amp.scoop), dark: k.dark && (m === 2 || lead), chant: gx.chant });
   if (!P || m === 0) return;
   // ---- envelopes: a drifting genre's keys come in slowly and ring; a choir lets go slowly
   if (m === 2 && k.amb) (P.ops || []).forEach(o => { if (o.env && o.type !== 'OFF') { o.env.a = Math.max(o.env.a || 0, 300); o.env.r = Math.min(60000, Math.max(o.env.r || 0, 1500)); } });
@@ -1388,44 +1406,95 @@ B.MIX_PROFILES = [
     drums: { space: 'HALL', size: 92, preDelay: 18, send: 48, parallel: 55, punch: 45, tape: 10, width: 1.6, toms: 3, cymbals: 2 },
     space: { reverb: { type: 'HALL', p: [90, 30, 40, 95], ret: 80 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 60, 55, 60], ret: 55 },
       wet: { bass: 4, keys: 38, pad: 45, lead: 34, voice: 30 } },
-    master: { glue: 60, tape: 30 } },
+    master: { glue: 60, tape: 30 },
+    eq: { lowOwner: 'kick', low: { drums: 2.5, bass: 1 }, lowHz: { drums: 70, bass: 90 }, air: { drums: 2, keys: 0, pad: -1, lead: 1, voice: 1.5 }, presence: { lead: 1, voice: 1.5 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 }, ring: { drums: 6 } } },
   { id: 'SHOEGAZE', match: /SHOEGAZE|DREAM POP|AMBIENT POP|NOISE POP/, src: 'ours + Stellate (the WASH amp: fuzz into a long reverb, 110)',
     note: 'the guitars a wall, the voice buried in it, the drums steady and roomy under the wash',
     roleDb: { drums: 1, bass: 0, keys: 3, pad: 2, lead: 0, voice: -1 }, // (the wash buries the voice by itself: -1 here measured about -5)
     drums: { space: 'ROOM', size: 80, preDelay: 10, send: 30, parallel: 40, punch: 20, tape: 15, width: 1.3, toms: 1, cymbals: -1 },
     space: { reverb: { type: 'SHIMMER', p: [85, 40, 45, 95], ret: 75 }, delay: { type: 'TAPE ECHO', div: 3, p: [50, 55, 45, 70], ret: 50 },
       wet: { bass: 0, keys: 55, pad: 55, lead: 45, voice: 55 } },
-    master: { glue: 55, tape: 40 } },
+    master: { glue: 55, tape: 40 },
+    eq: { lowOwner: 'kick', low: { drums: 1 }, lowHz: { drums: 80 }, air: { drums: 1, keys: 1, pad: 0, lead: 0.5, voice: -1 }, presence: { voice: 0 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1 } } },
   { id: '80S POP', match: /SYNTHPOP|NEW WAVE|POWER BALLAD|HI-NRG|MINNEAPOLIS|ELECTROPOP|SYNTHDUO|TEEN POP|FM POP|ITALO|SYNTHWAVE|ARENA/, src: 'ours',
     note: 'the gated reverb snare (a big room cut off short), punchy compressed drums, the voice and the hook in front, bright and wide',
     roleDb: { drums: 2, bass: 0, keys: 0, pad: -1, lead: 1, voice: 1.5 },
     drums: { space: 'GATED', size: 70, preDelay: 0, send: 45, parallel: 50, punch: 50, tape: 0, width: 1.4, toms: 2, cymbals: 0 },
     space: { reverb: { type: 'PLATE', p: [60, 35, 30, 85], ret: 70 }, delay: { type: 'PING-PONG', div: 3, p: [50, 40, 60, 80], ret: 55 },
       wet: { bass: 0, keys: 25, pad: 30, lead: 28, voice: 24 } },
-    master: { glue: 55, tape: 15 } },
+    master: { glue: 55, tape: 15 },
+    eq: { lowOwner: 'kick', low: { drums: 1.5, bass: -3 }, lowHz: { drums: 70, bass: 70 }, air: { drums: 2, keys: 1, pad: 0, lead: 2, voice: 2.5 }, presence: { lead: 2, voice: 2.5 } },
+    dyn: { comp: { bass: 1, voice: 1, lead: 1 }, add: { bass: 1, voice: 1, lead: 1, keys: 1 } } },
   { id: 'HIP-HOP', match: /BOOM BAP|TRAP|HIP-HOP|HIP HOP|JAZZ RAP|CRUNK|INSTR HIP|DRILL|GRIME|LO-FI|LOFI/, src: 'Stellate (boom bap: tape warm/worn, glue squash, no space) + ours',
     note: 'the kick and the bass rule; the drums dry, crushed and up front; the sample under the voice; little space',
     roleDb: { drums: 3, bass: 3, keys: -3, pad: -4, lead: 0, voice: 1 },
     drums: { space: 'ROOM', size: 30, preDelay: 0, send: 8, parallel: 60, punch: 40, tape: 45, width: 1.0, toms: 0, cymbals: -2 },
     space: { reverb: { type: 'ROOM', p: [40, 55, 40, 60], ret: 45 }, delay: { type: 'ECHO', div: 3, p: [50, 30, 35, 40], ret: 35 },
       wet: { bass: 0, keys: 12, pad: 15, lead: 12, voice: 8 } },
-    master: { glue: 70, tape: 50 } },
+    master: { glue: 70, tape: 50 },
+    eq: { lowOwner: 'bass', low: { drums: 2, bass: 2 }, lowHz: { drums: 80, bass: 55 }, air: { drums: 0, keys: -2, pad: -2, lead: 0, voice: 2 }, presence: { voice: 2 } },
+    dyn: { comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
   { id: 'AMBIENT', match: /AMBIENT|DRONE|NEW AGE|NEOCLASSICAL|DRAMASCORE|NORDIC SCORE|TAPEMUSIC|MINIMAL/, src: 'Stellate (drift: hall/cavern, wide; the reverb budget keeps a beatless wash) + ours',
     note: 'pads and drones forward, the drums small and far away, everything wet and wide, a gentle master',
     roleDb: { drums: -6, bass: -1, keys: 1, pad: 0, lead: 0, voice: -1 }, // (pads forward already: their sustain and the wash; 0 here measured +7 against the role)
     drums: { space: 'HALL', size: 95, preDelay: 40, send: 55, parallel: 0, punch: 0, tape: 0, width: 1.5, toms: -2, cymbals: -3 },
     space: { reverb: { type: 'HALL', p: [95, 40, 50, 100], ret: 85 }, delay: { type: 'TAPE ECHO', div: 6, p: [50, 65, 40, 75], ret: 50 },
       wet: { bass: 15, keys: 55, pad: 60, lead: 50, voice: 50 } },
-    master: { glue: 25, tape: 15 } },
+    master: { glue: 25, tape: 15 },
+    eq: { air: { drums: -2, keys: 0, pad: 0, lead: 0, voice: 1 }, clear: { keys: 2, pad: 2 }, scale: 0.7 },
+    dyn: { comp: { voice: 1 }, add: {}, squeeze: { voice: 0.6 } } },
   { id: 'JAZZ', match: /JAZZ|BEBOP|SWING|BOSSA|COOL|HARD BOP/, src: 'Stellate (jazz: glue soft, space room, tape warm) + ours',
     note: 'natural: the band as it stands in a room, little processing, the bass clear, the drums not compressed',
     roleDb: { drums: 0, bass: 1, keys: 0, pad: 0, lead: 0, voice: 0 },
     drums: { space: 'ROOM', size: 55, preDelay: 8, send: 18, parallel: 0, punch: 0, tape: 10, width: 1.1, toms: 0, cymbals: 1 },
     space: { reverb: { type: 'ROOM', p: [55, 50, 45, 70], ret: 55 }, delay: null, wet: { bass: 4, keys: 20, pad: 22, lead: 22, voice: 20 } },
-    master: { glue: 25, tape: 25 } },
+    master: { glue: 25, tape: 25 },
+    eq: { lowOwner: 'bass', air: { drums: 0.5, keys: 0, pad: 0, lead: 0.5, voice: 1 }, presence: { lead: 0, voice: 1 }, clear: { keys: 1.5, pad: 2 }, scale: 0.5 },
+    dyn: { comp: { voice: 1 }, add: { voice: 1 }, squeeze: { bass: 0.6, voice: 0.7 } } },
+  // the genres with a lean of their own in EQ and dynamics only (eqOnly: B.mixProfile passes them by; B.eqProfile finds them)
+  { id: 'CHANT', eqOnly: true, match: /GREGORIAN|ORGANUM|ANTIPHON|STICHERON|WINCHESTER|SEQUENCE|ZEMA|CHAZZANUT|BYZANTINE|PLAINSONG/, src: 'ours',
+    note: 'the voices with air over a drone, compressed gently, nothing else touched',
+    eq: { air: { voice: 3, pad: 1.5 }, airHz: { voice: 10000 }, presence: { voice: 1 }, clear: { pad: 0, keys: 0 }, scale: 0.8 },
+    dyn: { drums: { parallel: 0, punch: 0 }, comp: { voice: 1 }, add: { voice: 1 }, squeeze: { voice: 0.6 } } },
+  { id: 'DUB', eqOnly: true, match: /DUB|REGGAE|ROCKSTEADY|LOVERS|SKA/, src: 'ours',
+    note: 'the bass deep and owning the bottom, the highs dark, the drums dry and unsquashed',
+    eq: { lowOwner: 'bass', low: { bass: 3 }, lowHz: { bass: 80 }, air: { drums: -1, bass: -2, keys: -2.5, pad: -3, lead: -2, voice: 0 }, presence: { voice: 1 }, clear: { keys: 4, pad: 5 } },
+    dyn: { drums: { parallel: 0, punch: 20 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'HOUSE', eqOnly: true, match: /HOUSE|TECHNO|TRANCE|RAVE|EURODANCE|GARAGE|ELECTRO|DISCO|HI-NRG|IDM|BREAKBEAT|BIG BEAT|DRUM\+BASS|JUNGLE/, src: 'ours',
+    note: 'the kick owns the bottom and punches (the bass -3 dB under 70 Hz: what ROOM did), the hats bright, the pads out of the way',
+    eq: { lowOwner: 'kick', low: { drums: 2, bass: -3 }, lowHz: { drums: 60, bass: 70 }, air: { drums: 3, keys: 0.5, pad: -1, lead: 1.5, voice: 2 }, presence: { lead: 1.5, voice: 2 }, clear: { keys: 4, pad: 5 } },
+    dyn: { drums: { parallel: 40, punch: 45 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 } } },
+  { id: 'ROCK', eqOnly: true, match: /ROCK|PUNK|METAL|GRUNGE|KRAUT|SURF|ROCKABILLY/, src: 'ours',
+    note: 'the kick and the snare up front, the guitars bright, the voice over them',
+    eq: { lowOwner: 'kick', low: { drums: 1.5 }, lowHz: { drums: 75 }, air: { drums: 1.5, keys: 0, pad: -1, lead: 1, voice: 2 }, presence: { lead: 2, voice: 2 } },
+    dyn: { drums: { parallel: 40, punch: 30 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'SOUL', eqOnly: true, match: /SOUL|GOSPEL|MOTOWN|R&B|FUNK|NEW JACK|DOO-WOP/, src: 'ours',
+    note: 'the bass round and the voice forward, the drums tight',
+    eq: { lowOwner: 'bass', air: { drums: 1, voice: 2, lead: 1 }, presence: { voice: 2 } },
+    dyn: { drums: { parallel: 30, punch: 25 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1 } } },
+  { id: 'DEFAULT', eqOnly: true, match: /./, src: 'ours', note: 'the defaults: SMART MIX\'s own leans',
+    eq: {}, dyn: { drums: { parallel: 0, punch: 0 }, comp: { bass: 1, voice: 1 }, add: { bass: 1, voice: 1, lead: 1 } } },
 ];
 B.MIX_PROFILES.forEach(p => { p.roleTargetsDb = p.roleDb; }); // (SMART MIX reads roleTargetsDb)
-B.mixProfile = g => { const n = typeof g === 'string' ? g : kindName(g); return B.MIX_PROFILES.find(p => p.match.test(n)) || null; };
+B.mixProfile = g => { const n = typeof g === 'string' ? g : kindName(g); return B.MIX_PROFILES.find(p => !p.eqOnly && p.match.test(n)) || null; };
+// the genre's EQ and dynamics lean: its mix profile's, or the first eq-only profile that fits (DEFAULT at the end)
+B.eqProfile = g => { const n = typeof g === 'string' ? g : kindName(g); return B.MIX_PROFILES.find(p => p.eq && p.match.test(n)) || null; };
+// what SMART MIX takes for a genre (src/stellate88/SmartMix.h opts.profile): the places (roleDb), the EQ lean and the
+// dynamics (SmartEq.h: punch and ring by role for TRANSIENT, add and squeeze for the COMPRESSOR)
+B.smartProfile = g => {
+  const P = B.mixProfile(g), E = B.eqProfile(g);
+  if (!P && !E) return undefined;
+  const out = {};
+  if (P && P.roleDb) out.roleDb = P.roleDb;
+  if (E && E.eq) out.eq = E.eq;
+  if (E && E.dyn) {
+    const D = (P && P.drums) || E.dyn.drums || {};
+    out.dyn = Object.assign({}, E.dyn.add ? { add: E.dyn.add } : {}, E.dyn.squeeze ? { squeeze: E.dyn.squeeze } : {}, E.dyn.ring ? { ring: E.dyn.ring } : {}, { punch: { drums: D.punch || 0 } });
+  }
+  return out;
+};
 // what a scene is called (ui/os/doc/names.js: loaded after this file on the screen, beside it in node)
 const names88 = () => (typeof window !== 'undefined' && window.S88Names) || require('./os/doc/names.js');
 // the engine's inserts (model.js M.INSERT_TYPES): COMPRESSOR and TRANSIENT when the mix engineer's land
@@ -1467,6 +1536,27 @@ function profileTrack(song, t, m, g, gx) {
   }
 }
 B.profileTrack = profileTrack;
+// the dynamics by role and genre (B.eqProfile's dyn): the drums' parallel COMPRESSOR and TRANSIENT where the genre wants
+// weight and attack (a full mix profile's own drums: profileTrack's); a COMPRESSOR on the bass, the voice, the lead
+// where the genre says. Pads and keys nothing. Two inserts at most on a member (a kit with its colour's: as it was).
+// SMART MIX sets their thresholds and times from each track's notes (src/stellate88/SmartEq.h)
+const COMP_P = { bass: [55, 46, 45, 45], voice: [58, 30, 40, 50], lead: [58, 37, 45, 45], keys: [60, 23, 50, 50] };
+function dynTrack(song, t, m, g, gx) {
+  const E = B.eqProfile(g), P = B.mixProfile(g), tr = song.tracks[t], D = (E && E.dyn) || {};
+  if (!B.hasInsert('COMPRESSOR')) return;
+  if (!tr.inserts) tr.inserts = [];
+  const has = type => tr.inserts.some(x => x.type === type);
+  if (m === 0) {
+    if (P && P.drums && !gx.chant) return; // (profileTrack has given the drums theirs)
+    const dd = D.drums || {};
+    if (dd.parallel > 0 && !has('COMPRESSOR') && tr.inserts.length < 2) tr.inserts.push({ type: 'COMPRESSOR', p: [40, 70, 30, 35], steps: 0xFFFF, mix: dd.parallel, on: 1 });
+    if (dd.punch > 0 && !has('TRANSIENT') && tr.inserts.length < 2 && B.hasInsert('TRANSIENT')) tr.inserts.push({ type: 'TRANSIENT', p: [Math.round(50 + dd.punch * 0.6), 50, 50, 50], steps: 0xFFFF, mix: 100, on: 1 });
+    return;
+  }
+  const role = roleOf(tr, m);
+  if ((D.comp || {})[role] && !has('COMPRESSOR') && tr.inserts.length < 2) tr.inserts.push({ type: 'COMPRESSOR', p: (COMP_P[role] || COMP_P.lead).slice(), steps: 0xFFFF, mix: 100, on: 1 });
+}
+B.dynTrack = dynTrack;
 function profileSong(out, g) {
   const P = B.mixProfile(g);
   if (!P || !out.fx) return;
@@ -1763,7 +1853,7 @@ B.build = (song, o) => {
   out.fx = fxFor(g);
   out.band = null;
   keepBand(out, K, form, H, Object.assign({ genre: g.name, themes: gx.texts, members, seed, words: res.words, lift }, ch ? { text: ch.text } : {}));
-  { const c = B.castOf(g); if (c && c.voice) out.band.cast = { voice: c.voice.style, sing: c.voice.sing }; } // (the singer's style and its targets: section 24)
+  { const c = B.castOf(g); if (c && c.voice) out.band.cast = { voice: c.voice.style, sing: c.voice.sing }; } // (the singer's style and its targets: section 27)
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
   produceSong(out, g);
@@ -1964,7 +2054,7 @@ B.buildJourney = (song, o) => {
   out.fx = fxFor(g0); out.band = null;
   keepBand(out, K, form, H, { genre: g0.name, journey: names, themes: gx0.texts, members, seed, words: res.words,
     tempi: form.secs.map(s => s.gx.g.bpm) });
-  out.band.cast = { voices: names.map(n => { const c = B.castOf(n); return c && c.voice ? c.voice.style : null; }) }; // (each genre's singer: section 24)
+  out.band.cast = { voices: names.map(n => { const c = B.castOf(n); return c && c.voice ? c.voice.style : null; }) }; // (each genre's singer: section 27)
   out.band.units = units.secs.map(u => ({ start: u.start, bars: u.bars, si: u.si }));
   finishV3(out);
   produceSong(out, g0);
@@ -2130,7 +2220,7 @@ function movePattern(p, S, T, a, seed, salt) {
   q.notes = q.notes.filter((x, i) => !(dens < 0.7 && mod(x.s, 4) !== 0 && h01(seed, salt, 2, i) < a * (1 - dens)));
   q.notes.forEach((x, i) => {
     x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127);
-    x.l = Math.max(0.25, Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4);
+    x.l = clamp(Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4, 0.25, 256); // (a note at most 256 steps, the schema's: MORE LIKE again and again stretched past it)
     x.n = clamp(x.n + oct, 0, 127);
     const st = mod(x.s, 16);
     if (!hist[st] && h01(seed, salt, 3, i) < a) for (const d of [1, -1]) {
@@ -2152,7 +2242,7 @@ function movePattern(p, S, T, a, seed, salt) {
   // length (their rhythm is their own: the variation)
   (q.subs || []).forEach(u => {
     u.lo = clamp(u.lo + oct, 0, 127); u.hi = clamp(u.hi + oct, u.lo, 127);
-    u.vars.forEach(v => v.notes.forEach(x => { x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127); x.l = Math.max(0.25, Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4); }));
+    u.vars.forEach(v => v.notes.forEach(x => { x.v = clamp(Math.round(x.v + ((tm + ((x.v || 100) - vm) * ts / vs) - x.v) * a), 1, 127); x.l = clamp(Math.round(x.l * (1 + (lr - 1) * a) * 4) / 4, 0.25, 256); }));
   });
   return q;
 }
@@ -2234,12 +2324,16 @@ B.moreLike = (song0, o) => {
     const label = (si === 0 && o.journey ? src.name : g).slice(0, 8).trim() + (ga && g !== src.name ? ' ' + Math.round(ga * 100) : '');
     const named = nm => { const room = 16 - label.length - 1; return (room > 0 ? (nm || '').slice(0, room).trim() + ' ' : '') + label; };
     const scName = fn.get(sc.id) || sc.name;
-    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: named(scName).trim().slice(0, 16), pats })); sec.scene = id; }
+    if (o.journey) { // a scene a section; sections that play the same as one before share its scene (a song holds 64)
+      const nm = named(scName).trim().slice(0, 16), same = newScenes.find(x => x.name === nm && JSON.stringify(x.pats) === JSON.stringify(pats));
+      if (same) sec.scene = same.id; else { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: nm, pats })); sec.scene = id; } }
     else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = named(scName).trim().slice(0, 16); }
     info.sections[si].label = label;
   });
   scenes.forEach(sc => delete sc._moved);
-  if (o.journey) song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id)));
+  // (a journey: its scenes m1..mN, and of the old ones only those a section still plays; the rest would pile up, one
+  // set a MORE LIKE, past the 64 a song holds)
+  if (o.journey) { song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id) && secs.some(x => x.scene === sc.id))); song.curScene = Math.min(song.curScene | 0, song.scenes.length - 1); }
   if (o.journey) added.forEach(([m, t]) => secs.forEach((sec, si) => {
     const gname = secGenre[si], gg = BY.get(gname), sc = song.scenes.find(x => x.id === sec.scene);
     const none = !gg || CHANT.test(gname) || (gg.flags || []).includes('NOKIT') || h01(seed, 32, m, si) >= Math.min(1, a * 1.5 * si / Math.max(1, secs.length - 1));
@@ -2250,9 +2344,9 @@ B.moreLike = (song0, o) => {
   // the target's neighbourhood's instruments for each member (its family and the ten genres nearest it on the map: a
   // song with more tracks than the band's four takes them from here)
   const tp = posOf(T.g.name), near10 = GENRES.slice().sort((x, y) => Math.hypot(x.x - tp[0], x.y - tp[1]) - Math.hypot(y.x - tp[0], y.y - tp[1])).slice(0, 10);
-  const fam = GENRES.filter(x => B.styleOf(x) === B.styleOf(T.g) || x.name === T.g.name || near10.includes(x));
+  const fam = GENRES.filter(x => B.tagOf(x) === B.tagOf(T.g) || x.name === T.g.name || near10.includes(x));
   const famSounds = [0, 1, 2, 3].map(m => [...new Set(fam.map(x => B.soundFor(x, m)))].filter(n => m === 0 ? PRESETS.kits.some(k => k.name === n) : PRESETS.patches.some(q => q.name === n)));
-  info.family = B.styleOf(T.g);
+  info.family = B.tagOf(T.g);
   const firstOf = [0, 1, 2, 3].map(m => mem.indexOf(m));
   // the levels: a song's faders sit against its master gain (the leveller's); the target's against its own
   const gainNow = (song.mix && song.mix.gain) || 0, gainEnd = a >= 0.5 ? ((T.R.mix && T.R.mix.gain) || 0) : gainNow;
@@ -2274,7 +2368,7 @@ B.moreLike = (song0, o) => {
       const base = T.R.tracks[T.byM[m]], trimD = soundTrim(rt.sound, m) - soundTrim(base.sound, m);
       tr.level = toEnd(base.level * Math.pow(10, trimD / 20)); // (the new instrument at the target's level for it)
       tr.sound = rt.sound;
-    } else if (sings && !voiceOp(rt.patch) && h01(seed, t, 11) < a && castable(tr.sound)) castVoice(tr.patch, B.vocalStyleFor(T.g), m === 3 ? 3 : 2, tr.sound); // (a singer the target has no singer for: its voice cast the target's way, section 24)
+    } else if (sings && !voiceOp(rt.patch) && h01(seed, t, 11) < a && castable(tr.sound)) castVoice(tr.patch, B.vocalStyleFor(T.g), m === 3 ? 3 : 2, tr.sound); // (a singer the target has no singer for: its voice cast the target's way, section 27)
     if (h01(seed, t, 12) < a) { tr.sends = clone(rt.sends); tr.inserts = clone(rt.inserts || []); if (rt.eq) tr.eq = clone(rt.eq); else delete tr.eq; if (!extra) tr.pan = rt.pan; }
     if (h01(seed, t, 13) < a && !extra && tr.sound !== rt.sound) tr.level = Math.round(lerp(tr.level, toEnd(rt.level)) * 10) / 10; // (the member's other tracks keep their balance)
   });
@@ -2297,6 +2391,8 @@ B.moreLike = (song0, o) => {
   song.mix = Object.assign({}, song.mix || {}, a >= 0.5 ? clone(T.R.mix || {}) : {});
   song.band = Object.assign({}, song.band || {}, { moreLike: info });
   if (!song.band.genre) song.band.genre = src.name;
+  // (MORE LIKE again and again can stretch a note past what a song holds, 256 steps: the kernel refused the song)
+  for (const tr of song.tracks || []) for (const q of tr.patterns || []) for (const n of q.notes || []) if (n.l > 256) n.l = 256;
   B.fitBudget(song);
   if (typeof B.smartMix === 'function') B.smartMix(song);
   return song;
@@ -2313,6 +2409,12 @@ B.moreLike = (song0, o) => {
 B.journeyMix = async (song0, call) => {
   const song = clone(song0), info = song.band && song.band.moreLike, secs = song.sections || [];
   if (!info || !info.journey || !secs.length) return song;
+  // the EQ and the inserts first, once, over the whole journey, as its destination's lean (the levels then section by
+  // section on the song as they leave it: SMART MIX's loudness hears its own EQ)
+  try {
+    const r0 = await call(JSON.stringify(song), B.smartProfile(info.to), { levels: 0 });
+    if (r0 && Array.isArray(r0.ops)) r0.ops.forEach(o => { if (o.op !== 'set' || !Array.isArray(o.path) || !o.path.length) return; let at = song; for (let i = 0; i + 1 < o.path.length; ++i) { at = at[o.path[i]]; if (at == null) return; } at[o.path[o.path.length - 1]] = o.value; });
+  } catch (e) { /* the song as it is */ }
   const levelOf = ops => { const m = new Map(); (ops || []).forEach(o => { if (o.op === 'set' && o.path[0] === 'tracks' && o.path[2] === 'level') m.set(o.path[1], o.value); }); return m; };
   const gainOf = ops => { const o = (ops || []).find(x => x.op === 'set' && x.path[0] === 'mix' && x.path[1] === 'gain'); return o ? o.value : null; };
   const scene = sec => (song.scenes || []).find(x => x.id === sec.scene);
@@ -2324,7 +2426,7 @@ B.journeyMix = async (song0, call) => {
     one.sections = [Object.assign({}, sec, { repeat: 1 })];
     if (Array.isArray(song.tempo) && song.tempo.length) { const tp = song.tempo.filter(x => x.bar <= bar).pop() || song.tempo[0]; one.bpm = tp.bpm; delete one.tempo; }
     let r = null;
-    try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined); } catch (e) { r = null; }
+    try { r = await call(JSON.stringify(one), prof ? { roleDb: prof.roleDb } : undefined, { eq: 0, inserts: 0 }); } catch (e) { r = null; }
     const lv = levelOf(r && r.ops), sc = scene(sec);
     // what each track should play at in the section: SMART MIX's report says it (levelWant: from what it plays at now,
     // its LEVEL lanes included, so a second pass starts from the first's lanes); without a report, its fader's op

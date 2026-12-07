@@ -324,7 +324,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -359,8 +359,9 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         const int type = e.type & 7;
         TrackRt& rt = trk[size_t(std::clamp(int(e.t), 0, numTracks - 1))];
         switch (type) {
-        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1); break;
+        case ev::ON: noteOn(e.t, e.note, e.vel, e.flags, e.pat - 1, e.u, e.ut, e.lead); break;
         case ev::OFF: noteOff(e.t, e.note); break;
+        case ev::HR: hardRestart(e.t); break;
         case ev::STEP:
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;

@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "Words.h"
 #include "Mangles.h"
 #include <algorithm>
 #include <cmath>
@@ -158,6 +159,74 @@ Json Studio::render(int t, int p, int bars) {
     int len = 16;
     out.set("notes", renderPattern(s, t, p, bars, -1, len));
     out.set("len", len);
+    return out;
+}
+
+// What each note of pattern p of track t sings (the screen's syllables, the phoneme lane): an entry per note, in the
+// pattern's order. A track that sings another's words takes them by time from that track's pattern (opts.from: which;
+// else the one it plays now): the syllable sounding where each onset starts, the same one again a melisma.
+Json Studio::wordsOf(int t, int p, const Json& opts) {
+    Json out = Json::array();
+    if (!doc.isObject()) return out;
+    const Song s = songFromJson(doc);
+    if (t < 0 || t >= s.nTracks) return out;
+    const Track& tr = s.tracks[size_t(t)];
+    if (p < 0 || p >= int(tr.patterns.size())) return out;
+    const Pattern& P = tr.patterns[size_t(p)];
+    const int from = tr.wordsFrom >= 0 && tr.wordsFrom < s.nTracks ? tr.wordsFrom : -1;
+    const Track& wt = s.tracks[size_t(from >= 0 ? from : t)];
+    std::vector<int> us(P.notes.size(), -1);
+    if (from < 0) for (size_t i = 0; i < P.notes.size(); ++i) us[i] = P.notes[i].u;
+    else {
+        const int sp = std::clamp(opts["from"].isNumber() ? opts["from"].integer(0) : eng->status().cur[from], 0, int(wt.patterns.size()) - 1);
+        const Pattern& Q = wt.patterns[size_t(sp)];
+        const double k = DIV_STEPS[tr.div] / DIV_STEPS[wt.div]; // a step of this track in the source's steps
+        double lastPos = -1;
+        std::vector<int> order(P.notes.size());
+        for (size_t i = 0; i < order.size(); ++i) order[i] = int(i);
+        auto at = [](const NoteEv& e) { return double(e.s) + double(e.o) / 100; };
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return at(P.notes[size_t(a)]) < at(P.notes[size_t(b)]); });
+        double prevAt = -1;
+        int prevU = -1;
+        for (int i : order) {
+            const double x = std::fmod(at(P.notes[size_t(i)]) * k, double(Q.len));
+            if (std::fabs(x - prevAt) < 1e-6) { us[size_t(i)] = prevU; continue; } // (a chord: one syllable)
+            const NoteEv* best = nullptr;
+            for (const auto& e : Q.notes) if (at(e) <= x + 1e-6 && at(e) + e.l > x + 1e-6 && (best == nullptr || at(e) > at(*best))) best = &e;
+            int u = -1;
+            if (best != nullptr && at(*best) != lastPos) { u = best->u; lastPos = at(*best); }
+            us[size_t(i)] = u;
+            prevAt = x; prevU = u;
+        }
+    }
+    for (size_t i = 0; i < P.notes.size(); ++i) {
+        Json o = Json::object();
+        const int u = us[i];
+        const Word* w = u >= 0 && u < int(wt.words.size()) ? &wt.words[size_t(u)] : nullptr;
+        o.set("w", w != nullptr ? w->word : std::string("-"));
+        o.set("kind", w != nullptr ? w->kind : 1);
+        o.set("src", std::string(1, w != nullptr ? w->src : '-'));
+        o.set("unknown", w != nullptr && w->unknown);
+        o.set("word", w != nullptr ? w->whole : std::string());
+        o.set("wph", w != nullptr ? w->wholePh : std::string());
+        o.set("onset", w != nullptr && w->kind == 0 ? double(std::lround(w->onsetMs)) : 0.0);
+        o.set("stress", w != nullptr ? w->stress : 0);
+        o.set("lead", P.notes[i].lead);
+        Json ev = Json::array();
+        std::string ph;
+        if (w != nullptr)
+            for (const auto& e : w->ev) {
+                Json x = Json::array();
+                x.push(std::string(phoneName(e.ph)));
+                x.push(int(e.stress)); x.push(int(e.flags)); x.push(double(std::lround(e.start))); x.push(double(std::lround(e.dur)));
+                ev.push(x);
+                if (e.ph != PH_NONE) { if (!ph.empty()) ph += ' '; ph += phoneName(e.ph); if (phoneVowel(e.ph) && e.ph != PH_AX) ph += char('0' + e.stress); }
+            }
+        o.set("ph", ph);
+        o.set("ev", ev);
+        if (from >= 0) o.set("from", from);
+        out.push(o);
+    }
     return out;
 }
 
@@ -454,6 +523,12 @@ std::string Studio::statusJson(bool withTape) const {
             o += '}';
         }
         o += ']';
+    }
+    o += "],\"drvRow\":[";
+    for (int t = 0; t < nt; ++t) { // the music driver (section 24): [arp, wave, pulse, filter rows, pad] of the newest driven voice, or null
+        if (t) o += ',';
+        if (!s.drvOn[t]) { o += "null"; continue; }
+        o += '['; for (int k = 0; k < 4; ++k) { num(s.drvRow[t][k]); o += ','; } num(s.drvPad[t]); o += ']';
     }
     o += "],\"eq\":[";
     for (int t = 0; t < nt; ++t) { // the strip EQ as heard (lanes applied): [low, mid, midF, high] 0..127, null when flat

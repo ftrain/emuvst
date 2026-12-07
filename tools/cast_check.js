@@ -1,4 +1,4 @@
-// The casting rule check (docs/STELLATE88.md 24): every genre built (seed 1) and its cast scored against what the genre
+// The casting rule check (docs/STELLATE88.md 27): every genre built (seed 1) and its cast scored against what the genre
 // is, by its own name: metal with an upright bass, techno on an acoustic kit, an unrouted metal guitar, a man's voice
 // in a soprano's register, an opera singer without a trained voice ... Each broken rule adds its weight; the worst are
 // listed with their reasons.
@@ -33,7 +33,7 @@ const K = {
   trad: ex(/FOLK|BLUEGRASS|COUNTRY|CTRY|APPALACHIAN|SEA SHANTY|IRISH|FIDDLE|OLD-TIME|CAJUN|ZYDECO|FADO|FLAMENCO|TANGO|CHORO|SON CUBANO|MARIACHI|KLEZMER|POLKA|ESTAMPIE|JIG/, /FOLKTRONICA|COUNTRY POP|SYNTH/),
   arabic: ex(/TARAB|TAQSIM|MUWASHSHAH|ANDALUSI|ABBASID|QIYAN|ZAJAL|NUBA|SHAABI|ARABESQUE|FIRQA|OTTOMAN|DASTGAH|TASNIF/),
   classical: ex(/SYMPHONY|CONCERTO|ORATORIO|REQUIEM|GRAND OPERA|VERISMO|BEL CANTO|MUSIKDRAMA|OPERETTA|ROMANTIC|SYMPH POEM|IMPRESSIONIS|BALLET|CONTINUO|STRING QT|NOCTURNE/),
-  opera: ex(/GRAND OPERA|BEL CANTO|VERISMO|OPERETTA|MUSIKDRAMA|OPERA SERIA|^LIED$|ORATORIO|CARMEN|BARCAROLLE/),
+  opera: ex(/GRAND OPERA|BEL CANTO|VERISMO|OPERETTA|MUSIKDRAMA|OPERA SERIA|^LIED$|ORATORIO|BARCAROLLE/),
   gospel: ex(/GOSPEL|SPIRITUALS/, /GOSPEL POP/),
   folkVoice: ex(/FOLK|APPALACHIAN|^BALLAD$|SONGWRITER/, /FOLK ROCK|PROG FOLK/),
   rap: ex(/HIP-HOP$|^RAP$|CRUNK|GRIME|DRILL|TRAP|CONSCIOUS|JAZZ RAP|MIAMI BASS|FUNK CARIOCA|REGGAETON|DANCEHALL|BLOCKPARTY/),
