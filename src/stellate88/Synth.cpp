@@ -972,7 +972,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 s.tpos[a] = span > 0 ? pt[a] / span * 127 : 0.f; // (the status: 0..127, as pos)
             }
             cornersOf(*ws, pt, tc[k]);
-            mip[k] = WaveSet::levelFor(maxInc);
+            mip[k] = ws->levelFor(maxInc);
             VoiceBlock::TableMix& tm = b.tmx[k];
             if (!s.tOn || (pt[0] == s.tpt[0] && pt[1] == s.tpt[1] && pt[2] == s.tpt[2] && mip[k] == s.tmip)) tm.still = true;
             else { // from the last block's point (and level) to this one's, a weight per frame per sample

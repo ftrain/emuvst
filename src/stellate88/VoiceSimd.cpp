@@ -397,6 +397,9 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                 f4 tw[8];
                 const bool table = tab[k], moving = table && !b0.tmx[k].still;
                 int tn = table ? b0.tc[k].n : 0;
+                const WaveSet* tabWs = table ? (o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0]) : nullptr;
+                bool evenCorners = true;
+                if (table) for (int l = 1; l < 4; ++l) if (B[l]->tc[k].n != tn) evenCorners = false;
                 if (moving) { // each lane's frames and levels; a lane with fewer reads its first frame at weight 0 (adds +0)
                     const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
                     tn = 0;
@@ -406,8 +409,8 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                             const VoiceBlock::TableMix& tm = B[l]->tmx[k];
                             const int qq = q < tm.n ? q : 0;
                             tq[q].t[l] = ws->level(tm.frame[qq], tm.lvl[qq]);
-                            tq[q].n[l] = WaveSet::size(tm.lvl[qq]);
-                            tq[q].nd[l] = WaveSet::size(tm.lvl[qq]);
+                            tq[q].n[l] = ws->size(tm.lvl[qq]);
+                            tq[q].nd[l] = ws->size(tm.lvl[qq]);
                         }
                 } else if (table) {
                     const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
@@ -415,10 +418,11 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                         for (int l = 0; l < 4; ++l) {
                             const Corners& c = B[l]->tc[k];
                             const int lv = B[l]->mip[k];
-                            tq[q].t[l] = ws->level(c.frame[q], lv);
-                            tq[q].n[l] = WaveSet::size(lv);
-                            tq[q].nd[l] = WaveSet::size(lv);
-                            tw[q][l] = c.w[q];
+                            const bool has = q < c.n; // (a lane with fewer corners reads its first at weight 0)
+                            tq[q].t[l] = ws->level(c.frame[has ? q : 0], lv);
+                            tq[q].n[l] = ws->size(lv);
+                            tq[q].nd[l] = ws->size(lv);
+                            tw[q][l] = has ? c.w[q] : 0.f;
                         }
                 }
                 if (vec[k] || table) {
@@ -452,6 +456,16 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                                     f4 wq;
                                     for (int l = 0; l < 4; ++l) wq[l] = q < B[l]->tmx[k].n ? B[l]->tmx[k].w[q][j] : 0.f;
                                     w += tq[q].at(p) * wq;
+                                }
+                            } else if (table && !evenCorners) { // (lanes on different numbers of corners: each lane as the scalar voice adds them)
+                                for (int l = 0; l < 4; ++l) {
+                                    const Corners& c = B[l]->tc[k];
+                                    const int lv = B[l]->mip[k];
+                                    float v;
+                                    if (c.n == 1) v = tabWs->at(c.frame[0], lv, p[l]);
+                                    else if (c.n == 2) { const float a = tabWs->at(c.frame[0], lv, p[l]); v = a + (tabWs->at(c.frame[1], lv, p[l]) - a) * c.w[1]; }
+                                    else { v = 0; for (int q = 0; q < c.n; ++q) v += tabWs->at(c.frame[q], lv, p[l]) * c.w[q]; }
+                                    w[l] = v;
                                 }
                             } else if (table) {
                                 if (tn == 1) w = tq[0].at(p);

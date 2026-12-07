@@ -859,8 +859,8 @@ void resolveTables(Song& s, const TableRom* rom) {
     auto find = [&](const std::string& name) -> const WaveSet* {
         for (const auto& t : s.tables) if (t.name == name && t.frames > 0) return &t;
         if (rom != nullptr) {
-            if (const WaveSet* w = rom->find(name)) return w;
-            if (!rom->sets.empty()) return &rom->sets[0];
+            if (const WaveSet* w = rom->find(name)) { w->ensure(); return w; } // (a card's set: worked out now, once)
+            if (!rom->sets.empty()) { rom->sets[0].ensure(); return &rom->sets[0]; }
         }
         return nullptr;
     };

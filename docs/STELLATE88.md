@@ -4529,3 +4529,65 @@ in the status, a song's own tuning wins over it, a DRUMS pad ignores it; the cli
 message into frequencies (E 14 cents flat, G 2 sharp). UI (`kernel.js`): the Scala reader (cents, ratios, a description's name, a broken file
 refused, a keyboard map with `x`, a map refused without a scale); TUNING on CHORDS and on SOUND, valid in the schema,
 one undo each; a DRUMS track has none.
+
+## 41. ROM cards: instruments as wave cubes (2026-12-07, branch s88-cubes)
+
+The roadmap's 2b.5. A **ROM card** plugs into the ISD-88 beside its 16 MB ROM and holds instruments as **wave cubes**
+analysed from recordings: X the register (eight notes, low to high), Y the velocity (soft to hard), Z time (the
+strike's spectrum through the decay's), each frame one cycle. The machine already reads cubes (a TABLE operator,
+trilinear between the eight frames around its point; KEY, VELOCITY and the MOD ENV route to TABLE X, Y and Z), so a
+card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, CP-70, TINE, REED EP,
+HARPSI and CLAV) and **GUITARS** (NYLON, STEEL, CLEAN, MUTED and DRIVE, and the FINGER, PICK, FRETLESS and SLAP
+basses), each a cube of 8 x 4 x 8 frames.
+
+**Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
+partials go far past the 128 that the ROM's 256-point frames hold (C1's 128th harmonic is 4.2 kHz). Its mip levels
+start from 512 harmonics (4096 points, 8x oversampled) down to one; a frame stores only the levels from the one that
+holds its own top harmonic (80 dB under its loudest) down, so a high register's frame costs little. A long frame's
+small levels are at least 256 points, so a few strong harmonics read linearly fold back 60 dB down or more (measured:
+the C1 frame played at 2.6 kHz is 70 dB clean under 16 kHz, where a 256-point set is 57). `WaveSet::pts`, `h0` and
+`nlev` say which; `size(l)`, `levelFor(inc)` and `level(frame, l)` are the set's own (`loff`: where each frame's
+level starts).
+
+**Worked out when played.** A card's set loads as stored (16-bit, about 0.5 MB a cube) and is worked out, once, the
+first time a song's operator names it (`resolveTables` calls `WaveSet::ensure()`, off the audio thread): seven cubes'
+mips are tens of megabytes, and a song plays one or two. A card is not counted in the 16 MB ROM (`Studio::memory()`).
+
+**The file.** Cards ride in the wavetable ROM files: `ui/tables.json` entries with `card` (its name) and `pts`, and
+their frames in `ui/tables.wav` (offsets still count 256-point units). Up to 512 frames a set (`maxCardFrames`; a
+drawn set and the ROM's own stay at 64). The screen reads a card's frame as 256 points, each the mean of its run.
+
+**The analysis** (`tools/make_cube.py UI_DIR FluidR3_GM.sf2 [CARD]`): for each of a cube's eight notes, four
+velocities and eight moments (4 ms to 2.8 s after the strike), four periods read pitch-synchronously under a window,
+their harmonics' magnitudes kept to 20 kHz at the note's own pitch, then one set of phases for every frame of every
+cube (Schroeder's: a low peak), so only magnitudes differ and two frames crossfade without cancelling. Re-running it
+replaces the cards it builds and leaves the rest of the ROM byte for byte.
+
+**Velocity, honestly.** FluidR3 (MIT) records one strike a key; its velocity zones are the same recording through a
+filter. Y is that filter where FluidR3 has one, and a hammer's tilt (a softer strike rolls the upper partials off:
+harmonic h by h^(-1.1 x softness)) where it has none, as on its piano. Recordings with real dynamics (VCSL's Kawai and
+Steinway grands, CC0; the Salamander Grand, CC-BY) replace it once they are fetched.
+
+**The presets** (`ui/presets/patches.json`, each with its `card`). PIANO, in KEYS: CUBE GRAND, CUBE BRIGHT, CUBE
+CP-70, CUBE TINE, CUBE REED EP, CUBE HARPSI, CUBE CLAV. GUITARS, in PLUCK and BASS: CUBE NYLON, CUBE STEEL, CUBE
+CLEAN GTR, CUBE MUTED GTR, CUBE DRIVE GTR, CUBE FINGER BASS, CUBE PICK BASS, CUBE FRETLESS, CUBE SLAP BASS. Each is the
+cube on operator A (two voices a few cents apart, a piano's or a guitar's strings beating; one for a bass) and an
+**attack layer**, as 1987's LA synthesis did: operator B plays the library's own recording for its first 60 ms only
+(the hammer, the tine's tick, the quill, the pick). KEY moves X to the note's register: a cube's eight notes span lo
+to hi, so KEY (its +-24 semitones) routes at 2400 / (hi - lo) percent from X at middle C's place; VELOCITY moves Y
+100%; the MOD ENV walks Z from 127 down by 100%, so the timbre starts at the strike and decays.
+
+**Tests** (`s88cards`): the card loads as seven 8 x 4 x 8 cubes, not yet worked out; worked out, ten levels from 4096
+points; not in the ROM tally; C1 struck hard has 33 dB-down energy past its 128th harmonic; the C1 frame played at
+2.6 kHz is cleaner than a 256-point set; a hard strike is brighter than a soft one (the spectrum's centre 4.4
+harmonics against 2.1) and 2.8 s on darker than the strike (2.1 against 4.4); the seven presets play; and six-note
+chords on each preset are the same sample for sample in the SIMD lanes and the scalar voice.
+
+**A finding on the way.** Reading a 256-point set's levels through the new offset table changed how the compiler
+fused the SIMD read's multiply-adds, and `s88dests` caught the lanes drifting from the scalar voice by a rounding. A
+256-point set keeps its levels at the fixed places it always had (`level()` needs no table: the code the lanes were
+proved against); only a card's long frames use `loff`.
+
+Left (roadmap 2b.5): the other cards (WINDS, BRASS, STRINGS/VOICES: held notes, whose Z is BREATH, which one
+recording a note cannot give), velocity layers in the sample library,
+recordings with real dynamics, and bring-your-own SFZ, SoundFont and WAV-folder import.

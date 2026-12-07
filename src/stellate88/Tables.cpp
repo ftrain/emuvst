@@ -3,6 +3,7 @@
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include <mutex>
 
 namespace s88 {
 
@@ -122,6 +123,102 @@ void cornersOf(const WaveSet& s, const float* p, Corners& out) {
     if (out.n == 0) { out.frame[0] = 0; out.w[0] = 1; out.n = 1; }
 }
 
+struct WaveSet::Pending {
+    std::once_flag once;
+    std::vector<int16_t> pcm; // frames * pts, as stored
+};
+
+namespace {
+// the mips, level offsets and raw frames of w (its pts, h0 and nlev set) from frames of w.pts points
+void buildMips(const WaveSet& w, const std::vector<std::vector<float>>& frames) {
+    const int P = w.pts, F = w.frames, L = w.nlev;
+    const bool longFrames = P > WaveSet::points;
+    std::vector<int> top(size_t(F), 0); // each frame's first stored level (a 256-point set: all of them, as always)
+    std::vector<std::vector<std::complex<double>>> specs(static_cast<size_t>(F), std::vector<std::complex<double>>(static_cast<size_t>(P)));
+    size_t total = 0;
+    for (int f = 0; f < F; ++f) {
+        auto& spec = specs[size_t(f)];
+        const auto& src = frames[size_t(f)];
+        for (int i = 0; i < P; ++i) spec[size_t(i)] = i < int(src.size()) ? double(src[size_t(i)]) : 0.0;
+        fft(spec, false);
+        spec[0] = 0; // no DC
+        if (longFrames) { // its top harmonic (80 dB under its loudest): the levels above the one that holds it are that one
+            double mx = 0;
+            int hf = 1;
+            for (int h = 1; h < P / 2; ++h) mx = std::max(mx, std::abs(spec[size_t(h)]));
+            for (int h = 1; h < P / 2; ++h) if (std::abs(spec[size_t(h)]) > mx * 1e-4) hf = h;
+            int l = 0;
+            while (l < L - 1 && (w.h0 >> (l + 1)) >= hf) ++l;
+            top[size_t(f)] = l;
+        }
+        for (int l = top[size_t(f)]; l < L; ++l) total += size_t(w.size(l));
+    }
+    auto mips = std::make_shared<std::vector<float>>(total, 0.f);
+    auto loff = std::make_shared<std::vector<uint32_t>>(size_t(F) * size_t(L), 0u);
+    auto rw = std::make_shared<std::vector<float>>(size_t(F) * WaveSet::points, 0.f);
+    std::vector<std::complex<double>> buf;
+    size_t at = 0;
+    for (int f = 0; f < F; ++f) {
+        const auto& spec = specs[size_t(f)];
+        const size_t first = at;
+        double peak = 0;
+        for (int l = top[size_t(f)]; l < L; ++l) {
+            const int n = w.size(l), H = w.h0 >> l;
+            buf.assign(size_t(n), 0);
+            for (int h = 1; h <= H && h < P / 2 && h < n / 2; ++h) {
+                buf[size_t(h)] = spec[size_t(h)] * (double(n) / P);
+                buf[size_t(n - h)] = spec[size_t(P - h)] * (double(n) / P);
+            }
+            fft(buf, true);
+            float* out = mips->data() + at;
+            for (int i = 0; i < n; ++i) out[i] = float(buf[size_t(i)].real() / n);
+            if (l == top[size_t(f)]) for (int i = 0; i < n; ++i) peak = std::max(peak, std::fabs(double(out[i]))); // (normalised on the full band's peak)
+            (*loff)[size_t(f) * size_t(L) + size_t(l)] = uint32_t(at);
+            at += size_t(n);
+        }
+        for (int l = 0; l < top[size_t(f)]; ++l) (*loff)[size_t(f) * size_t(L) + size_t(l)] = uint32_t(first);
+        const float g = peak > 1e-9 ? float(1 / peak) : 0.f;
+        for (size_t i = first; i < at; ++i) (*mips)[i] *= g;
+        // raw: the frame as stored; a longer one band-limited to 256 points (127 harmonics)
+        float* r = rw->data() + size_t(f) * WaveSet::points;
+        const auto& src = frames[size_t(f)];
+        if (!longFrames) for (int i = 0; i < WaveSet::points && i < int(src.size()); ++i) r[i] = src[size_t(i)];
+        else {
+            buf.assign(size_t(WaveSet::points), 0);
+            for (int h = 1; h < WaveSet::points / 2; ++h) {
+                buf[size_t(h)] = spec[size_t(h)] * (double(WaveSet::points) / P);
+                buf[size_t(WaveSet::points - h)] = spec[size_t(P - h)] * (double(WaveSet::points) / P);
+            }
+            fft(buf, true);
+            for (int i = 0; i < WaveSet::points; ++i) r[i] = float(buf[size_t(i)].real() / WaveSet::points);
+        }
+        double rp = 0;
+        for (int i = 0; i < WaveSet::points; ++i) rp = std::max(rp, std::fabs(double(r[i])));
+        for (int i = 0; i < WaveSet::points; ++i) r[i] = rp > 0 ? float(r[i] / rp) : 0.f;
+    }
+    w.mips = std::move(mips);
+    if (longFrames) w.loff = std::move(loff); // (a 256-point set's levels are where they always were: level() needs no table)
+    w.raw = std::move(rw);
+}
+
+void setLength(WaveSet& w, int pts) {
+    w.pts = pts == 1024 || pts == 2048 ? pts : 256;
+    w.h0 = w.pts / 2 > 128 ? w.pts / 2 : 128;
+    w.nlev = 1;
+    while ((w.h0 >> w.nlev) >= 1) ++w.nlev; // 128 harmonics: 8 levels (128 .. 1); 512: 10; 1024: 11
+}
+} // namespace
+
+void WaveSet::ensure() const {
+    if (!pending || mips) return;
+    std::call_once(pending->once, [this] {
+        std::vector<std::vector<float>> fr(static_cast<size_t>(frames), std::vector<float>(static_cast<size_t>(pts)));
+        for (int f = 0; f < frames; ++f)
+            for (int i = 0; i < pts; ++i) fr[size_t(f)][size_t(i)] = float(pending->pcm[size_t(f) * size_t(pts) + size_t(i)]) / 32768.f;
+        buildMips(*this, fr);
+    });
+}
+
 WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::vector<std::vector<float>>& frames, const int* dims) {
     WaveSet w;
     w.name = name;
@@ -130,37 +227,8 @@ WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::
     w.dims[0] = w.frames; w.dims[1] = 1; w.dims[2] = 1;
     if (dims != nullptr && dims[0] >= 1 && dims[1] >= 1 && dims[2] >= 1 && dims[0] * dims[1] * dims[2] == w.frames)
         for (int k = 0; k < 3; ++k) w.dims[k] = dims[k];
-    auto mips = std::make_shared<std::vector<float>>(size_t(w.frames) * WaveSet::perFrame, 0.f);
-    auto rw = std::make_shared<std::vector<float>>(size_t(w.frames) * WaveSet::points, 0.f);
-    std::vector<std::complex<double>> spec(WaveSet::points), buf;
-    for (int f = 0; f < w.frames; ++f) {
-        const auto& src = frames[size_t(f)];
-        for (int i = 0; i < WaveSet::points; ++i) spec[size_t(i)] = i < int(src.size()) ? double(src[size_t(i)]) : 0.0;
-        fft(spec, false);
-        spec[0] = 0; // no DC
-        // normalise on the full-band waveform's peak
-        double peak = 0;
-        for (int l = 0; l < WaveSet::levels; ++l) {
-            const int n = WaveSet::size(l), H = 128 >> l;
-            buf.assign(size_t(n), 0);
-            for (int h = 1; h <= H && h < WaveSet::points / 2; ++h) {
-                buf[size_t(h)] = spec[size_t(h)] * (double(n) / WaveSet::points);
-                buf[size_t(n - h)] = spec[size_t(WaveSet::points - h)] * (double(n) / WaveSet::points);
-            }
-            fft(buf, true);
-            float* out = mips->data() + size_t(f) * WaveSet::perFrame + WaveSet::offset(l);
-            for (int i = 0; i < n; ++i) out[i] = float(buf[size_t(i)].real() / n);
-            if (l == 0) for (int i = 0; i < n; ++i) peak = std::max(peak, std::fabs(double(out[i])));
-        }
-        const float g = peak > 1e-9 ? float(1 / peak) : 0.f;
-        float* m = mips->data() + size_t(f) * WaveSet::perFrame;
-        for (int i = 0; i < WaveSet::perFrame; ++i) m[i] *= g;
-        double rp = 0;
-        for (int i = 0; i < WaveSet::points && i < int(src.size()); ++i) rp = std::max(rp, std::fabs(double(src[size_t(i)])));
-        for (int i = 0; i < WaveSet::points && i < int(src.size()); ++i) (*rw)[size_t(f * WaveSet::points + i)] = rp > 0 ? float(src[size_t(i)] / rp) : 0.f;
-    }
-    w.mips = std::move(mips);
-    w.raw = std::move(rw);
+    setLength(w, 256);
+    buildMips(w, frames);
     return w;
 }
 
@@ -219,20 +287,35 @@ std::shared_ptr<const TableRom> loadTableRom(const std::string& json, const uint
     auto r = std::make_shared<TableRom>();
     for (const auto& m : meta.items()) {
         if (!m.isObject()) continue;
-        const int frames = std::clamp(m["frames"].integer(0), 0, WaveSet::maxFrames);
+        const std::string card = m["card"].str("");
+        const int frames = std::clamp(m["frames"].integer(0), 0, card.empty() ? WaveSet::maxFrames : WaveSet::maxCardFrames);
         const double offd = m["offset"].num(0);
         if (!(offd >= 0 && offd < 1e9)) continue;
-        const size_t off = size_t(offd);
-        if (frames == 0 || (off + size_t(frames)) * WaveSet::points > total) continue;
-        std::vector<std::vector<float>> fr(static_cast<size_t>(frames), std::vector<float>(static_cast<size_t>(WaveSet::points)));
-        for (int f = 0; f < frames; ++f)
-            for (int i = 0; i < WaveSet::points; ++i) {
-                const size_t k = ((off + size_t(f)) * WaveSet::points + size_t(i)) * 2;
-                fr[size_t(f)][size_t(i)] = float(int16_t(uint16_t(data[k] | data[k + 1] << 8))) / 32768.f;
-            }
+        const size_t off = size_t(offd) * WaveSet::points; // (in 256-point units, whatever the frames' length)
+        WaveSet w;
+        setLength(w, card.empty() ? 256 : m["pts"].integer(256));
+        const size_t P = size_t(w.pts);
+        if (frames == 0 || off + size_t(frames) * P > total) continue;
+        auto pcmAt = [&](size_t k) { return int16_t(uint16_t(data[k * 2] | data[k * 2 + 1] << 8)); };
         int dims[3];
         dimsFor(m["dims"], frames, dims);
-        r->sets.push_back(makeWaveSet(m["name"].str("TABLE"), m["cat"].str("ROM"), fr, dims));
+        if (card.empty()) {
+            std::vector<std::vector<float>> fr(static_cast<size_t>(frames), std::vector<float>(P));
+            for (int f = 0; f < frames; ++f)
+                for (size_t i = 0; i < P; ++i) fr[size_t(f)][i] = float(pcmAt(off + size_t(f) * P + i)) / 32768.f;
+            r->sets.push_back(makeWaveSet(m["name"].str("TABLE"), m["cat"].str("ROM"), fr, dims));
+            continue;
+        }
+        // a card's set: kept as stored until a song first uses it (its mips are megabytes)
+        w.name = m["name"].str("TABLE");
+        w.cat = m["cat"].str("CARD");
+        w.card = card;
+        w.frames = frames;
+        for (int k = 0; k < 3; ++k) w.dims[k] = dims[k];
+        w.pending = std::make_shared<WaveSet::Pending>();
+        w.pending->pcm.resize(size_t(frames) * P);
+        for (size_t i = 0; i < w.pending->pcm.size(); ++i) w.pending->pcm[i] = pcmAt(off + i);
+        r->sets.push_back(std::move(w));
     }
     if (r->sets.empty()) return builtinTableRom();
     // the old sets stay reachable by name for version 1 songs, after the ROM's own

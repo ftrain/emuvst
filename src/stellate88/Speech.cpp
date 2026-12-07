@@ -552,7 +552,7 @@ float Choir::glottis(Singer& s, float& flow) {
         const WaveSet& ws = *c.wave;
         const float fp = clampf(c.wavePos / 127, 0, 1) * float(std::max(0, ws.frames - 1));
         const int f0 = int(fp), f1 = std::min(ws.frames - 1, f0 + 1);
-        const int l = WaveSet::levelFor(s.dph);
+        const int l = ws.levelFor(s.dph);
         const float a = ws.at(f0, l, s.ph), b = ws.at(f1, l, s.ph);
         v = (a + (b - a) * (fp - float(f0))) * 0.6f;
     } else {

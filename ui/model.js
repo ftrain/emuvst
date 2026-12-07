@@ -83,6 +83,7 @@ M.DAC_MODES = ['PERIOD', 'CLEAN', '8-BIT'];   // the machine's converter (song.m
 M.MORPH_LOOPS = ['ONCE', 'LOOP', 'BACK AND FORTH']; // (an older song's 3, HOLD LAST, loads as LOOP)
 M.TABLE_AXES = ['X', 'Y', 'Z']; // a TABLE operator's position: pos (X), posY, posZ, 0..127 each
 M.MAX_TABLE_FRAMES = 64;       // a set: up to 64 frames, as a lattice dims [nx, ny, nz] (a 4x4x4 cube)
+M.MAX_CARD_FRAMES = 512;       // a ROM card's cube (section 41): up to 8 x 8 x 8
 const W_NOISE = 6, W_METAL = 7, W_TABLE = 8;
 M.isTable = w => w >= W_TABLE; // version 1 only: OSC waves 8..10 were the tables (they load as TABLE ops now)
 M.RATIOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
@@ -733,9 +734,14 @@ M.loadTables = async (base = '') => {
   try {
     const meta = await fetch(base + 'tables.json').then(r => { if (!r.ok) throw 0; return r.json(); });
     const buf = await fetch(base + 'tables.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }), pcm = wavFloats(buf);
-    const rom = meta.filter(m => (m.offset + m.frames) * 256 <= pcm.length).map(m => { const n = Math.min(M.MAX_TABLE_FRAMES, m.frames);
-      return { name: m.name, cat: m.cat || 'ROM', dims: M.tableDims(m.dims, n), axes: Array.isArray(m.axes) ? m.axes.slice(0, 3).map(String) : null, // (axes: what grows along X, Y and Z, by hand)
-        frames: Array.from({ length: n }, (_, f) => pcm.slice((m.offset + f) * 256, (m.offset + f + 1) * 256)) }; });
+    // a card's set (section 41): up to 512 frames of 1024 or 2048 points, shown as 256 (each point the mean of its run)
+    const ptsOf = m => m.card && (m.pts === 1024 || m.pts === 2048) ? m.pts : 256;
+    const rom = meta.filter(m => m.offset * 256 + m.frames * ptsOf(m) <= pcm.length).map(m => {
+      const n = Math.min(m.card ? M.MAX_CARD_FRAMES : M.MAX_TABLE_FRAMES, m.frames), P = ptsOf(m), r = P / 256;
+      const frame = f => { const a = m.offset * 256 + f * P; if (r === 1) return pcm.slice(a, a + 256);
+        const out = new Float32Array(256); for (let i = 0; i < 256; ++i) { let s = 0; for (let k = 0; k < r; ++k) s += pcm[a + i * r + k]; out[i] = s / r; } return out; };
+      return { name: m.name, cat: m.cat || 'ROM', card: m.card || null, dims: M.tableDims(m.dims, n), axes: Array.isArray(m.axes) ? m.axes.slice(0, 3).map(String) : null, // (axes: what grows along X, Y and Z, by hand)
+        frames: Array.from({ length: n }, (_, f) => frame(f)) }; });
     if (rom.length) { M.TABLE_ROM.forEach(b => { if (!rom.some(r => r.name === b.name)) rom.push(b); }); M.TABLE_ROM = rom; }
     BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });
   } catch (e) { BOOT.done('tables', 'NOT FOUND, ' + M.TABLE_ROM.length + ' BUILT-IN SETS', { count: M.TABLE_ROM.length, warn: true }); } // (no ROM file: the built-in sets)

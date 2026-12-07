@@ -254,6 +254,11 @@ add_executable(s88sync tests/s88sync.cpp)
 target_link_libraries(s88sync PRIVATE s88_engine)
 add_test(NAME s88sync COMMAND s88sync WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# the ROM cards (roadmap 2b.5): cubes of 1024-point frames, worked out when played; partials past the 128th, no aliasing
+add_executable(s88cards tests/s88cards.cpp)
+target_link_libraries(s88cards PRIVATE s88_engine)
+add_test(NAME s88cards COMMAND s88cards WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # alternate tunings (roadmap 2b.4): just, 19 equal, a map's reference, a track's own, drums untouched
 add_executable(s88tunings tests/s88tunings.cpp third_party/mts-esp/libMTSClient.cpp)
 target_link_libraries(s88tunings PRIVATE s88_engine)

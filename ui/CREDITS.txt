@@ -5,7 +5,8 @@ STELLATE 88: credits for the sample library (ui/samples.json, ui/samples.wav), t
 Every sound here comes from one of three permissively licensed sources: FluidR3 GM (MIT), FreePats
 (CC0 1.0) and the Versilian Community Sample Library (CC0 1.0). Nothing under a NonCommercial,
 NoDerivatives or unknown licence is used. The library is rebuilt from the original downloads by
-tools/make_library.py (and checked by tools/check_library.py); the tables by tools/make_tables.py.
+tools/make_library.py (and checked by tools/check_library.py); the tables by tools/make_tables.py,
+the ROM cards by tools/make_cube.py.
 All sounds were converted to 16-bit mono (stereo pairs mixed down), resampled to 32 kHz or 44.1 kHz,
 retuned so each zone's root key is exact, trimmed, looped (a SoundFont's own loop where it fits,
 otherwise a crossfaded loop), faded and level-matched. Those edits are ours and are released under
@@ -26,7 +27,10 @@ hit and timpani; the brass; the woodwinds but the tenor sax; the choirs and voic
 and pads; the sound effects FRET NOISE, BREATH, SEASHORE, BIRDS, TELEPHONE, HELICOPTER, APPLAUSE,
 REVERSE CYMBAL) and the eight drum kits, one-shots named STD, ROOM, POWER, ELEC, 808, JAZZ, BRUSH and
 ORCH followed by the drum (from FluidR3's Standard, Room, Power, Electronic, TR-808, Jazz, Brush and
-Orchestra kits; the names describe the kits and imply no affiliation).
+Orchestra kits; the names describe the kits and imply no affiliation). Also the PIANO ROM card's
+wave cubes (GRAND, BRIGHT, CP-70, TINE, REED EP, HARPSI and CLAV CUBE), analysed from its Acoustic
+Grand, Bright Grand, Electric Grand, two Electric Pianos, Harpsichord and Clavinet by
+tools/make_cube.py.
 
 FluidR3's README credits, besides Frank Wen: Suren M. Seron, Scott Hanan, Steve Aupperle, Chris
 Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan

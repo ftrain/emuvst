@@ -155,7 +155,9 @@ int main() {
             ok = ok && s.dims[0] * s.dims[1] * s.dims[2] == s.frames;
         }
         check(cubes >= 8 && ok, "the ROM has at least eight cubes, every set's dims multiply to its frames");
-        check(tw.size() < 1500000, "tables.wav stays under 1.5 MB (" + std::to_string(tw.size()) + " bytes)");
+        long own = 0; // (the ROM's own sets: the ROM cards ride in the same file, section 41, and are not the ROM)
+        for (const auto& s : rom->sets) if (s.card.empty()) own += long(s.frames) * long(s.pts) * 2;
+        check(own < 1500000, "the ROM's own tables stay under 1.5 MB (" + std::to_string(own) + " bytes)");
     }
 
     // ---------------------------------------------------------------- a morph's path through the cube, in time

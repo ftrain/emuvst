@@ -15,26 +15,41 @@ namespace s88 {
 class Json;
 
 struct WaveSet {
-    static constexpr int maxFrames = 64, points = 256, levels = 8;
-    // level l keeps harmonics 1..(128 >> l) and has size(l) points (8x oversampled, at least 64)
-    static int size(int l) { return std::max(64, 1024 >> l); }
-    static int offset(int l) { int o = 0; for (int k = 0; k < l; ++k) o += size(k); return o; }
-    static constexpr int perFrame = 1024 + 512 + 256 + 128 + 64 * 4;
+    // a drawn set (a song's own) and the classic ROM's: up to 64 frames; a card's cube up to 512 (8 x 8 x 8)
+    static constexpr int maxFrames = 64, maxCardFrames = 512;
+    static constexpr int points = 256; // raw's frame: as stored (a card's longer frame band-limited to 256 points)
 
     std::string name, cat;
+    std::string card; // the ROM card a set is on (section 41), or empty: the machine's own ROM
     int frames = 0;
     int dims[3] = { 0, 1, 1 }; // nx, ny, nz
-    std::shared_ptr<const std::vector<float>> mips; // frames * perFrame
-    std::shared_ptr<const std::vector<float>> raw;  // frames * 256, as drawn or stored (for the screen and tests)
+    // a frame as stored: 256 points (128 harmonics: 8 mip levels) or a card's 1024 or 2048 (512 or 1024 harmonics)
+    int pts = 256, h0 = 128, nlev = 8;
+    // the band-limited mip levels: level l keeps harmonics 1..(h0 >> l) in size(l) points (8x oversampled, at least 64).
+    // loff: frames * nlev, where each level starts in mips (a long frame's levels above its own top harmonic share its top)
+    mutable std::shared_ptr<const std::vector<float>> mips;
+    mutable std::shared_ptr<const std::vector<uint32_t>> loff;
+    mutable std::shared_ptr<const std::vector<float>> raw; // frames * 256, as drawn or stored (for the screen and tests)
+    struct Pending;                    // a card's set: its frames as stored, worked out when a song first uses it
+    std::shared_ptr<Pending> pending;
+    void ensure() const;               // (from resolveTables, off the audio thread; once)
+    bool ready() const { return mips != nullptr; }
 
+    // (a long frame's small levels at least 256 points: a few strong harmonics, read linearly, fold back 60 dB down)
+    int size(int l) const { return std::max(pts > points ? 256 : 64, (8 * h0) >> l); }
     // the mip level to use for a phase increment (cycles per sample)
-    static int levelFor(double inc) {
+    int levelFor(double inc) const {
         const double h = 0.6 / (inc > 1e-9 ? inc : 1e-9); // harmonics that stay under ~1.2x Nyquist
         int l = 0;
-        while (l < levels - 1 && (128 >> l) > h) ++l;
+        while (l < nlev - 1 && (h0 >> l) > h) ++l;
         return l;
     }
-    const float* level(int frame, int l) const { return mips->data() + size_t(frame) * perFrame + offset(l); }
+    // a 256-point set's levels sit at fixed places (perFrame floats a frame); a long frame's where loff says
+    static constexpr int perFrame = 1024 + 512 + 256 + 128 + 64 * 4;
+    static int offset256(int l) { int o = 0; for (int k = 0; k < l; ++k) o += std::max(64, 1024 >> k); return o; }
+    const float* level(int frame, int l) const {
+        return loff ? mips->data() + (*loff)[size_t(frame) * size_t(nlev) + size_t(l)] : mips->data() + size_t(frame) * perFrame + offset256(l);
+    }
     // one frame at a level, linear interpolation; phase in [0, 1)
     float at(int frame, int l, double phase) const {
         const int n = size(l);

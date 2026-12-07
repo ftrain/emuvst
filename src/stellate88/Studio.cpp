@@ -445,7 +445,7 @@ MemoryTally Studio::memory() const {
     m.size[MEM_DISK] = ex ? diskExpanded : 0;
     for (const auto& s : bnk.samples) if (s.user) m.add(MK_USER_SAMPLES, long(s.length()) * 2, ex);
     m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
-    if (bnk.tables) for (const auto& w : bnk.tables->sets) m.add(MK_TABLES_ROM, long(w.frames) * 256 * 2, ex);
+    if (bnk.tables) for (const auto& w : bnk.tables->sets) if (w.card.empty()) m.add(MK_TABLES_ROM, long(w.frames) * long(w.pts) * 2, ex); // (a card is its own memory)
     for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
     return m;
 }

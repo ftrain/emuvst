@@ -56,5 +56,21 @@
 {"name":"ACCORDION","cat":"SAMPLED","frames":6,"offset":630},
 {"name":"SYNTH","cat":"SAMPLED","frames":8,"offset":636},
 {"name":"PLUCKED","cat":"SAMPLED","frames":8,"offset":644},
-{"name":"SAMPLED CUBE","cat":"CUBE","frames":16,"offset":652,"dims":[4,2,2],"axes":["INSTRUMENT","SUSTAIN","HIGHER"]}
+{"name":"SAMPLED CUBE","cat":"CUBE","frames":16,"offset":652,"dims":[4,2,2],"axes":["INSTRUMENT","SUSTAIN","HIGHER"]},
+{"name":"GRAND CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":668,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"BRIGHT CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":1692,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"CP-70 CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":2716,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"TINE CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":3740,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"REED EP CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":4764,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"HARPSI CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":5788,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"CLAV CUBE","cat":"PIANO","card":"PIANO","pts":1024,"frames":256,"offset":6812,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"NYLON CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":7836,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"STEEL CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":8860,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"CLEAN GTR CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":9884,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"MUTED GTR CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":10908,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"DRIVE GTR CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":11932,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"FINGER BASS CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":12956,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"PICK BASS CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":13980,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"FRETLESS CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":15004,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]},
+{"name":"SLAP BASS CUBE","cat":"GUITARS","card":"GUITARS","pts":1024,"frames":256,"offset":16028,"dims":[8,4,8],"axes":["REGISTER","VELOCITY","TIME"]}
 ]

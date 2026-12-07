@@ -16,7 +16,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     case 0: {
         auto rom = s88::loadTableRom(json, wav, wl);
         for (const auto& s : rom->sets) {
-            if (s.frames < 1 || s.frames > s88::WaveSet::maxFrames || s.dims[0] * s.dims[1] * s.dims[2] != s.frames) std::abort();
+            s.ensure();
+            if (s.frames < 1 || s.frames > (s.card.empty() ? s88::WaveSet::maxFrames : s88::WaveSet::maxCardFrames) || s.dims[0] * s.dims[1] * s.dims[2] != s.frames) std::abort();
             const float p[3] = { 0.5f, 0.5f, 0.5f };
             s88::Corners c;
             s88::cornersOf(s, p, c);
