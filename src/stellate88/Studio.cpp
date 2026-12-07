@@ -29,9 +29,10 @@ void Studio::prepare(double sampleRate, int maxBlock) {
     publish();
 }
 
-void Studio::publish() {
+void Studio::publish(bool atBar) {
     if (!doc.isObject()) return;
     auto s = std::make_unique<Snapshot>();
+    s->atBar = atBar;
     s->song = songFromJson(doc);
     last = std::make_unique<Song>(s->song);
     s->bank = bnk;
@@ -110,6 +111,19 @@ bool Studio::setSong(Json j) {
             if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
         }
     publish();
+    return true;
+}
+
+bool Studio::replaceSong(Json j) {
+    if (!j.isObject() || !j["tracks"].isArray() || j["tracks"].size() < 1) return false;
+    const Json old = std::move(doc);
+    doc = std::move(j);
+    if (onParamFromSong)
+        for (int i = 0; i < numParams; ++i) {
+            const float v = paramFromJson(doc, i);
+            if (!old.isObject() || std::fabs(v - paramFromJson(old, i)) > 1e-4f) onParamFromSong(i, v);
+        }
+    publish(true);
     return true;
 }
 

@@ -546,18 +546,59 @@ module.exports = (H, assert) => {
     V.undo(); assert(!M.song.tables[n] || M.song.tables.length <= n + 1, 'the cube is an undo step'); V.redo();
     H.clickId('tb.aim');
   };
-  T['band: the genres as a list, a build'] = async () => {
+  T['COMPOSE: NEW SONG from a genre at the seed plays from the top and stays; ANOTHER the next seed; UNDO; OPEN IN ARRANGE'] = async () => {
     H.page('band'); assert(K.hits.some(h => /^bd\.list\.\d/.test(h.id)), 'the list');
-    assert(!K.hits.some(h => /^bd\.(map|tool|add|arole|atrk)/.test(h.id)), 'no map, no ADD A MEMBER');
+    assert(!K.hits.some(h => /^bd\.(lanes|th\d|jadd|jgo|mlj|tl\d)/.test(h.id)), 'no drum lanes, no themes, no journey');
     H.clickId('bd.dice'); assert(U.band.genre, 'a genre');
-    V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); const river = json(), sounds = M.song.tracks.map(t => JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]));
-    H.page('band'); H.clickId('bd.build'); assert(!K.dialog, 'no question: it builds'); await H.tick(6); H.frames(1);
-    assert(M.song.band && M.song.band.genre === U.band.genre, 'built: ' + JSON.stringify(M.song.band));
-    assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'BUILD ends with SMART MIX on the built song (with its genre\'s profile)');
-    assert(/^Built /.test(K.toast.text), K.toast.text);
-    assert.strictEqual(U.page, 'arrange', 'the song made, COMPOSE steps aside for ARRANGE'); assert(H.texts.some(t => t.s === 'COMPOSE'), 'the tab says COMPOSE');
-    assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left: ' + M.song.tracks.map(t => t.name)); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
-    V.undo(); H.frames(1); assert.strictEqual(json(), river, 'one undo brings RIVER back exactly');
+    V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json(), sounds = M.song.tracks.map(t => JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]));
+    C.exec('band.pick', { name: 'DUB' }); U.band.seed = 7; H.calls.length = 0;
+    H.page('band'); H.clickId('bd.new'); assert(!K.dialog, 'no question: it makes it'); await H.tick(8); H.frames(1);
+    assert(M.song.band && M.song.band.genre === 'DUB' && M.song.band.seed === 7, 'made: ' + JSON.stringify(M.song.band && [M.song.band.genre, M.song.band.seed]));
+    assert(H.calls.some(c => c[0] === 'smartMix' && c[1] && c[1].song), 'it ends with SMART MIX on the song made');
+    const play = H.calls.findIndex(c => c[0] === 'play'), loc = H.calls.findIndex(c => c[0] === 'locate'), sent = H.calls.findIndex(c => c[0] === 'setSong' && c[1] !== '(dropped)' && JSON.parse(c[1]).band && JSON.parse(c[1]).band.seed === 7);
+    assert(play >= 0 && V.chart().state === 'PLAYING', 'it plays');
+    assert(loc >= 0 && loc < play && H.calls[loc][1] && H.calls[loc][1].bar === 0, 'from the top');
+    assert(sent >= 0 && sent < play, 'the engine has the song before it plays');
+    assert.strictEqual(U.page, 'band', 'COMPOSE stays (to audition seeds)'); assert(/^New DUB song, seed 7/.test(U.band.said), U.band.said);
+    H.frames(1); assert(H.texts.some(t => /^New DUB song, seed 7/.test(t.s)), 'the line says what was made');
+    assert(!M.song.tracks.some(t => sounds.includes(JSON.stringify([t.patterns.map(p => p.notes), t.mode === 3 ? t.kit : t.patch]))), 'nothing of RIVER is left'); assert(M.song.tracks.length <= 8, 'the band, not RIVER\'s eleven');
+    const seven = json();
+    H.clickId('bd.another'); await H.tick(8); H.frames(1);
+    assert.strictEqual(U.band.seed, 8, 'ANOTHER: the next seed'); assert(M.song.band.seed === 8 && json() !== seven, 'its song');
+    assert(V.chart().state === 'PLAYING', 'playing still');
+    assert(H.texts.some(t => t.s === 'UNDO NEW DUB SONG'), 'UNDO names the step');
+    H.clickId('bd.undo'); H.frames(1); assert.strictEqual(json(), seven, 'UNDO: seed 7\'s song back');
+    H.clickId('bd.undo'); H.frames(1); assert.strictEqual(json(), river, 'UNDO again: RIVER back exactly');
+    assert(!C.when('band.undo', {}), 'nothing more to undo here');
+    H.clickId('bd.arrange'); assert.strictEqual(U.page, 'arrange', 'OPEN IN ARRANGE'); C.exec('transport.stop');
+  };
+  T['COMPOSE: MIX IN while playing swaps at the next bar (replaceSong, no stop), stays, stacks a step each; UNDO the same way; stopped, it plays'] = async () => {
+    V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json();
+    H.page('band'); C.exec('band.pick', { name: 'DUB' }); H.frames(1); H.clickId('bd.amt1'); assert.strictEqual(U.band.amount, 50);
+    C.exec('transport.play'); await H.tick(2); H.frames(1); H.calls.length = 0;
+    H.clickId('bd.mix'); await H.until(() => window.S88Doc.history.length === 1); await H.tick(4); H.frames(1);
+    assert(!H.calls.some(c => c[0] === 'stop'), 'it does not stop'); assert(V.chart().state === 'PLAYING', 'playing');
+    const rs = H.calls.filter(c => c[0] === 'replaceSong'); assert(rs.length && !H.calls.some(c => c[0] === 'setSong'), 'the engine gets it as replaceSong (at the next bar): ' + H.calls.map(c => c[0]).join(','));
+    assert.strictEqual(JSON.parse(rs[rs.length - 1][1]).band.moreLike.to, 'DUB', 'the song moved toward DUB');
+    assert.strictEqual(U.page, 'band', 'COMPOSE stays'); assert(/^Pushed 50% toward DUB: /.test(U.band.said) && !/[{[]/.test(U.band.said), U.band.said);
+    const one = json();
+    H.clickId('bd.amt3'); H.clickId('bd.mix'); await H.until(() => window.S88Doc.history.length === 2); await H.tick(4); H.frames(1);
+    assert.deepStrictEqual(window.S88Doc.history.map(h => h.label), ['MIX IN DUB 50%', 'MIX IN DUB 100%'], 'they stack, a step each');
+    H.calls.length = 0; H.clickId('bd.undo'); await H.tick(4); H.frames(1);
+    assert.strictEqual(json(), one, 'UNDO: the first MIX IN\'s song'); assert(H.calls.some(c => c[0] === 'replaceSong') && !H.calls.some(c => c[0] === 'stop' || c[0] === 'setSong'), 'UNDO swaps at the bar too: ' + H.calls.map(c => c[0]).join(','));
+    V.undo(); await H.tick(4); assert.strictEqual(json(), river, 'and RIVER');
+    C.exec('transport.stop'); await H.tick(2); H.calls.length = 0;
+    H.clickId('bd.mix'); await H.until(() => window.S88Doc.history.length === 1); await H.tick(4);
+    assert(H.calls.some(c => c[0] === 'play') && V.chart().state === 'PLAYING', 'stopped: MIX IN plays it'); C.exec('transport.stop'); V.undo();
+  };
+  T['COMPOSE: a double-click on a genre makes its song, goes to ARRANGE and plays from the top: one undo step'] = async () => {
+    V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json();
+    H.page('band'); C.exec('band.search', { value: 'TECHNO' }); H.frames(2); U.band.seed = 3; H.calls.length = 0;
+    const row = K.hits.find(h => /^bd\.list\.\d+$/.test(h.id) && /^TECHNO[,:]/.test(typeof h.tip === 'function' ? h.tip() : h.tip || '')); assert(row, 'the TECHNO row');
+    H.dbl(...H.center(row)); await H.tick(8); H.frames(1);
+    assert.strictEqual(M.song.band.genre, 'TECHNO'); assert.strictEqual(U.page, 'arrange', 'ARRANGE');
+    assert(V.chart().state === 'PLAYING' && H.calls.some(c => c[0] === 'locate' && c[1] && c[1].bar === 0), 'playing from the top');
+    assert.strictEqual(window.S88Doc.history.length, 1, 'one step'); V.undo(); assert.strictEqual(json(), river, 'one undo brings RIVER back'); C.exec('transport.stop');
   };
   T['pages without the track list: MIX, CHORDS and COMPOSE run full width; the strips are the tracks; ARRANGE\'s rows fill its height at 1, 4 and 8 tracks'] = async () => {
     const before = json(), lintNow = () => [...K.lint.values()].map(l => l.id + ' "' + l.text + '" ' + l.need + '/' + l.have);
@@ -580,19 +621,6 @@ module.exports = (H, assert) => {
     }
     U.arrange.view = 0; V.setSong(before); V.resetHistory();
   };
-  T['band: a journey, genres picked in order: a track a member, its sounds by program change, eight tracks at most'] = async () => {
-    const before = json(); U.band.journey = []; H.page('band');
-    for (const n of ['AMBIENT', 'DUB', 'HOUSE', 'TECHNO']) C.exec('band.journeyAdd', { name: n });
-    C.exec('band.journeyAdd', { name: 'TECHNO' }); assert.deepStrictEqual(U.band.journey, ['AMBIENT', 'DUB', 'HOUSE', 'TECHNO'], 'in order, the same genre not twice running');
-    C.exec('band.journeyDrop', { i: 1 }); assert.deepStrictEqual(U.band.journey, ['AMBIENT', 'HOUSE', 'TECHNO'], 'one taken out');
-    H.frames(1); H.clickId('bd.jgo'); await H.tick(6); H.frames(1);
-    assert(M.song.band && Array.isArray(M.song.band.journey) && M.song.band.journey.join('>') === 'AMBIENT>HOUSE>TECHNO', 'built the journey: ' + JSON.stringify(M.song.band && M.song.band.journey));
-    assert(M.song.tracks.length <= 8, M.song.tracks.length + ' tracks');
-    assert(M.song.tracks.some(t => (t.programs || []).length), 'a member changes its sound by program');
-    assert(M.song.sections.some(x => (x.pc || []).some(v => v > 0)), 'a section sends a program change');
-    assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
-    V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
-  };
   T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 3; U.band.themes = null; const before = json();
     for (const [genre, scale, want] of [['BLUES', 'MIXOLYDIAN', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
@@ -612,16 +640,14 @@ module.exports = (H, assert) => {
     }
     while (window.S88Doc.canUndo() && json() !== before) V.undo(); U.band.seed = seed0;
   };
-  T['band: MORE LIKE on a journey again and again keeps only the scenes the sections play (it made 74, past the 64 a song holds)'] = async () => {
+  T['band: MORE LIKE again and again keeps the song within the 64 scenes it holds, every section with its scene'] = async () => {
     const B = M.band; let song = JSON.parse(JSON.stringify(M.song));
     assert(song.sections.length >= 2, 'a song of sections');
     for (let i = 0; i < 12; ++i) {
-      song = B.moreLike(song, { genre: ['DUB', 'HOUSE', 'TECHNO'][i % 3], amount: 60, seed: i + 1, journey: true, via: ['AMBIENT'] });
-      const used = new Set(song.sections.map(x => x.scene));
+      song = B.moreLike(song, { genre: ['DUB', 'HOUSE', 'TECHNO'][i % 3], amount: 60, seed: i + 1 });
       assert(song.scenes.length <= 64, 'run ' + i + ': ' + song.scenes.length + ' scenes');
-      assert(song.scenes.every(sc => used.has(sc.id)), 'run ' + i + ': a scene no section plays');
       assert(song.sections.every(x => song.scenes.some(sc => sc.id === x.scene)), 'run ' + i + ': every section has its scene');
-      assert(song.curScene >= 0 && song.curScene < song.scenes.length, 'curScene in range');
+      assert(song.curScene == null || (song.curScene >= 0 && song.curScene < song.scenes.length), 'curScene in range');
       assert.deepStrictEqual(window.S88Schema.validate(song), [], 'valid');
     }
   };
@@ -646,7 +672,7 @@ module.exports = (H, assert) => {
     for (const st of STATES) for (const p of VIEWS()) {
       st(); H.page(p.key);
       if (p.key === 'files') for (let t = 0; t < 4; ++t) { U.files.tab = t; H.frames(1); }
-      if (p.key === 'band') { U.band.journey = ['JAZZ', 'DUB']; H.frames(1); U.band.journey = []; }
+      if (p.key === 'band') { U.band.said = 'Pushed 100% toward DRUM+BASS: tempo 104 to 174, into MINOR, a new drums part, bass, keys and lead sounds, the echo and reverb.'; H.frames(1); U.band.said = ''; }
     }
     // the pop-overs and the backs of the cards too
     keys(trackOfMode(0)); H.page('sound'); for (const pop of ['kind0', 'kind1']) { V.pop = pop; H.frames(1); } V.pop = null;
@@ -729,13 +755,6 @@ module.exports = (H, assert) => {
     assert.strictEqual(V.inserts(V.tr())[0].type, 'TRANCE GATE');
     assert(!H.texts.some(x => /\[object/.test(x.s)), 'nothing on screen says [object');
     for (const p of VIEWS()) { H.page(p.key); assert(!H.texts.some(x => /\[object/.test(x.s)), p.key + ' says [object'); }
-  };
-  T['band: drums are lanes, as text and as a grid'] = async () => {
-    H.page('band'); for (let i = 0; i < 40; ++i) { H.clickId('bd.dice'); H.frames(1); if (U.band.themes[0]) break; } // ANY is random: some genres have no drums
-    const d = U.band.themes[0];
-    assert(/^[KSCHOTRB][.xX]+/.test(d) && !/object/.test(d), 'lanes text: ' + d);
-    const lanes = H.hit('bd.lanes'); assert(lanes, 'the lane grid');
-    const before = d; H.click(lanes.x + 2, lanes.y + 2); assert.notStrictEqual(U.band.themes[0], before, 'a click edits the kick lane');
   };
   // SMART MIX (the engine's smartMix, src/stellate88/SmartMix.h): its ops are applied as one step, and one undo takes them off
   T['SMART MIX: its ops are one undo step'] = async () => {

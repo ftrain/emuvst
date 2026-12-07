@@ -26,6 +26,9 @@ public:
     // the song
     bool setSong(const std::string& json); // from the screen or a saved state
     bool setSong(Json song);
+    // the whole song replaced while it plays (COMPOSE's MIX IN, and its UNDO): the engine takes it at the next bar, the
+    // arrangement's place kept (past the new song's end: its top); stopped, as setSong (docs/STELLATE88.md 34)
+    bool replaceSong(Json song);
     // edits to values already in the song: [[path, value], ...] (a path: keys and indexes from the song's root). An edit
     // to tracks' patches alone (a slider on SOUND, TABLE, MOD) reads only those patches again, a fraction of a whole
     // setSong (the browser's engine runs in the audio thread: a whole song every 50 ms of a drag was heard). False if a
@@ -77,7 +80,7 @@ public:
     void idle();
     std::string statusJson(bool withTape) const;
 
-    void publish();
+    void publish(bool atBar = false);
 
 private:
     Json sampleMeta(int i) const;

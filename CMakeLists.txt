@@ -289,6 +289,11 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# a song replaced while it plays (COMPOSE's MIX IN and UNDO): at the next bar, the arrangement's place kept
+add_executable(s88replace tests/s88replace.cpp)
+target_link_libraries(s88replace PRIVATE s88_engine)
+add_test(NAME s88replace COMMAND s88replace WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # SMART MIX's calibration (it renders; SMART MIX does not): node tools/smartcal_corpus.js DIR, then build/s88smartcal DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)

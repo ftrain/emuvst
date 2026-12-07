@@ -361,10 +361,11 @@ module.exports = (H, assert) => {
     });
     while (window.S88Doc.canUndo() && json() !== before) V.undo();
   };
-  T['lo-res: by touch, a journey\'s last genre taken out, and a TABLE frame aimed at'] = async () => {
+  T['lo-res: by touch, a TABLE frame aimed at'] = async () => {
     await lores(async () => {
-      C.exec('lo.card', { card: 'band' }); view('band', 'journey'); const g = (C.get('band.journeyAdd').gen(C.ctx(), () => 0.3) || {}).name; assert(g, 'a genre'); C.exec('band.journeyAdd', { name: g }); H.frames(1);
-      const n = U.band.journey.length; tapId('lo.bd.jdrop'); assert.strictEqual(U.band.journey.length, n - 1, 'the last genre out'); U.band.journey = [];
+      // (a track with no TABLE operator: TABLE offers the tracks that have one, ITS TABLE)
+      V.selectTrack(trackOfMode(3)); C.exec('lo.card', { card: 'table' }); view('table', 'wave'); const to = K.hits.find(h => h.cmd === 'table.open' && h.h >= 20);
+      assert(to, 'a track that has a table'); tap(...H.center(to)); assert(C.reached.get('table.open') > 0, 'ITS TABLE');
       const p = trackOfMode(0); V.selectTrack(p); U.op = 0; const k0 = (V.patch().ops[0] || {}).type; C.exec('op.kind', { k: 0, type: 'TABLE' }); C.exec('lo.card', { card: 'table' }); view('table', 'frames');
       U.table.aim = true; H.frames(1); let f = null; for (let k = 0; k < 20 && !f; ++k) { f = K.hits.find(h => h.cmd === 'table.aimAt' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!f) { U.lo.scr['lo.tb.fr'] = { y: k * 34, v: 0 }; Object.keys(U.lo.scr).forEach(q => { if (/^lo\.tb/.test(q)) U.lo.scr[q] = { y: k * 34, v: 0 }; }); H.frames(1); } }
       assert(f, 'a frame to aim at'); const a0 = C.reached.get('table.aimAt') || 0; tap(...H.center(f)); assert(C.reached.get('table.aimAt') > a0, 'aimed'); U.table.aim = false;
@@ -411,12 +412,29 @@ module.exports = (H, assert) => {
       C.exec('file.new'); H.frames(2); assert.strictEqual(U.lo.tab, 'more'); assert.strictEqual(U.lo.card, 'files', 'NEW SONG from anywhere shows FILES');
       K.openMenu('x', 10, 10, 100, [{ label: 'ONE' }, { label: 'TWO' }], -1, i => { U.__menu = i; }, null, 'menu.song'); H.frames(1);
       const it = K.hits.find(h => h.layer === 1 && /^lo\.mn\.\d+$/.test(h.id) && h.h >= 26); assert(it, 'a row a finger can hit'); tap(...H.center(it)); assert.strictEqual(U.__menu, 0); delete U.__menu; assert(!K.menu);
-      // COMPOSE: a journey picked from the list in order, then built; the song made, ARRANGE shows it
-      tapId('lo.tab.more'); tapId('lo.more.band'); view('band', 'journey'); tapId('lo.bd.jdraw');
-      const jr = () => K.hits.filter(h => h.cmd === 'band.journeyAdd' && h.h >= 20); tap(...H.center(jr()[0])); U.lo.scr['lo.bd.j'] = { y: 60, v: 0 }; H.frames(1); tap(...H.center(jr()[0])); assert.strictEqual(U.band.journey.length, 2, 'two genres, in order');
-      tapId('lo.bd.jbuild'); await H.tick(4); assert(C.reached.get('band.buildJourney') > 0, 'BUILD IT'); assert(M.song.tracks.length <= 8 && M.song.sections.some(x => x.pc), 'a journey: its sounds change by program');
-      assert.strictEqual(U.lo.tab, 'arrange', 'the journey built: ARRANGE'); assert.strictEqual(U.page, 'arrange', 'and HI-RES on ARRANGE');
-      while (window.S88Doc.canUndo()) V.undo();
+      // COMPOSE: a genre tapped, NEW SONG made (it plays, COMPOSE stays), ANOTHER, UNDO; MIX IN; a double tap on a genre: ARRANGE
+      V.setSong(require('fs').readFileSync(require('path').join(__dirname, '../../ui/songs/river.json'), 'utf8')); V.resetHistory(); const river = json();
+      tapId('lo.tab.more'); tapId('lo.more.band'); view('band', 'genres'); C.exec('band.search', { value: '' }); H.frames(1);
+      const rows = () => K.hits.filter(h => h.cmd === 'band.pick' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h);
+      const r0 = rows()[0], g0 = r0.args.name; tap(...H.center(r0)); assert.strictEqual(U.band.genre, g0, 'a tap picks it');
+      view('band', 'new'); U.band.seed = 5; tapId('lo.bd.n.3.0'); await H.tick(8); H.frames(1);
+      assert(C.reached.get('band.newSong') > 0 && M.song.band.genre === g0 && M.song.band.seed === 5, 'NEW SONG: ' + JSON.stringify(M.song.band && [M.song.band.genre, M.song.band.seed]));
+      assert.strictEqual(U.lo.card, 'band', 'COMPOSE stays'); assert(V.chart().state === 'PLAYING', 'it plays');
+      tapId('lo.bd.n.2.1'); await H.tick(8); H.frames(1); assert.strictEqual(M.song.band.seed, 6, 'ANOTHER: the next seed');
+      tapId('lo.bd.n.4.0'); tapId('lo.bd.n.4.0'); H.frames(1); assert.strictEqual(json(), river, 'UNDO twice: RIVER');
+      view('band', 'mix'); tapId('lo.bd.m.1.0'); assert.strictEqual(U.band.amount, 25, '25%'); H.calls.length = 0;
+      tapId('lo.bd.m.2.0'); await H.until(() => window.S88Doc.history.length === 1); await H.tick(4); H.frames(1);
+      assert(C.reached.get('band.mixIn') > 0 && M.song.band.moreLike && M.song.band.moreLike.to === g0, 'MIX IN'); assert(H.calls.some(c => c[0] === 'replaceSong') && !H.calls.some(c => c[0] === 'stop'), 'at the next bar, playing on');
+      assert(H.texts.some(t => /^PUSHED 25% TOWARD /i.test(t.s)), 'the line says what changed');
+      tapId('lo.bd.m.3.0'); H.frames(1); assert.strictEqual(json(), river, 'UNDO');
+      // a double tap (two taps, the first a tap): its song on ARRANGE, playing; two flicks are not a double tap
+      view('band', 'genres'); H.frames(1); const r1 = rows()[1], g1 = r1.args.name, [x1, y1] = H.center(r1);
+      H.drag(x1, y1, x1, y1 - 30, 4, touch); H.down(x1, y1, touch); H.up(x1, y1, touch); H.frames(1); await H.tick(4); assert.strictEqual(json(), river, 'a flick then a tap: no song');
+      view('band', 'genres'); U.lo.scr['lo.bd.l'] = { y: 0, v: 0 }; H.frames(1); const r2 = rows()[1]; const [x2, y2] = H.center(r2);
+      H.down(x2, y2, touch); H.up(x2, y2, touch); H.down(x2, y2, touch); H.up(x2, y2, touch); await H.tick(8); H.frames(1);
+      assert(C.reached.get('band.play') > 0 && M.song.band.genre === r2.args.name, 'a double tap: ' + g1 + ' / ' + (M.song.band && M.song.band.genre));
+      assert.strictEqual(U.lo.tab, 'arrange', 'ARRANGE'); assert.strictEqual(U.page, 'arrange', 'and HI-RES on ARRANGE'); assert(V.chart().state === 'PLAYING', 'playing');
+      C.exec('transport.stop'); while (window.S88Doc.canUndo()) V.undo();
       tapId('lo.tab.more'); assert.strictEqual(U.lo.card, 'band', 'MORE: COMPOSE again, to build another'); tapId('lo.tab.more'); tapId('lo.hires'); assert.strictEqual(U.lo.on, 0, 'HI-RES'); H.frames(1); assert.strictEqual(G.W, 1024);
     });
   };

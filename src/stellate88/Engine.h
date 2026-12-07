@@ -27,6 +27,9 @@ struct VoiceBlock;
 struct Snapshot {
     Song song;
     Bank bank;
+    // a song that replaces the one playing (Studio::replaceSong, COMPOSE's MIX IN and its UNDO): playing, it takes over
+    // at the next bar, the arrangement's place kept (docs/STELLATE88.md 34); stopped, at once
+    bool atBar = false;
 };
 
 // Single-producer single-consumer FIFO of trivially copyable items.
@@ -237,6 +240,9 @@ private:
     void mix(float* mainL, float* mainR, float* const* trackOuts, int n);
     double clock16() const { return playing ? pos16 : free16; }
     void swapIn();
+    bool adopt(Snapshot* p, bool rebase); // the snapshot in (false: no room to retire the old; try again next block)
+    void rebaseAt(double edge, long bar); // the arrangement from `bar` (of the song now in) at the transport's `edge`
+    Snapshot* waiting = nullptr;          // a replaceSong song waiting for the bar (the audio thread's)
     void runCommand(const Command& c);
     int screenNote(int t, int n) const; // a screen's live note: on a drum track, the pad a keyboard's note plays (36 + pad)
     void handleMidi(const MidiEvent& e);

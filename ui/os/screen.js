@@ -45,19 +45,32 @@ V.say = K.say;
 V.commit = () => { if (M.commit) M.commit(); };
 V.edited = () => { Doc.sync(); };          // after a gesture: edits made in place become ops
 K.onEdit = () => { Doc.sync(); Doc.seal(); };
-V.undo = () => { const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
-V.redo = () => { const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
+// a step that replaced the whole song (COMPOSE's NEW SONG and MIX IN, an open): undone or redone while playing, the
+// engine takes the song at the next bar, where it is (replaceSong), as MIX IN brought it in
+const wholeSong = e => !!(e && e.ops && e.ops.some(o => Array.isArray(o.path) && !o.path.length));
+V.undo = () => { if (wholeSong(Doc.history[Doc.history.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.undo(); K.say(l ? 'Undone: ' + l : 'Nothing to undo'); return l; };
+V.redo = () => { if (wholeSong(Doc.future[Doc.future.length - 1]) && M.replaceSoon) M.replaceSoon(); const l = Doc.redo(); K.say(l ? 'Redone: ' + l : 'Nothing to redo'); return l; };
 V.canUndo = Doc.canUndo; V.canRedo = Doc.canRedo;
 V.resetHistory = () => Doc.clearHistory();
 V.dispatch = (ops, label) => Doc.dispatch(ops, { label });
-// replace the whole song (new, open, build): one undo step brings the old one back
-V.setSong = (json, name) => {
+// replace the whole song (new, open, build): one undo step brings the old one back (o.label: the step's name)
+V.setSong = (json, name, o = {}) => {
   const was = V.playing(); if (was && M.stop) M.stop();
   let s = typeof json === 'string' ? JSON.parse(json) : O.clone(json);
   if (name) s.name = name;
   if (!s.tracks || !s.tracks.length) s.tracks = [M.newTrack(0)];
-  Doc.load(s, { undoable: true, label: 'NEW SONG' });
+  Doc.load(s, { undoable: true, label: o.label || 'NEW SONG' });
   U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
+};
+// replace the whole song without stopping (COMPOSE's MIX IN): playing, the engine takes it at the next bar, the
+// arrangement's place kept (replaceSong, docs/STELLATE88.md 34); one undo step, undone the same way
+V.replaceSong = (json, label) => {
+  const s = typeof json === 'string' ? JSON.parse(json) : O.clone(json);
+  if (!s.tracks || !s.tracks.length) return false;
+  if (M.replaceSoon) M.replaceSoon();
+  Doc.load(s, { undoable: true, label: label || 'SONG' });
+  U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
+  return true;
 };
 V.pushHistory = () => {}; // setSong keeps the song it replaced
 // the Stellate composer (ui/stellate.js) reads and writes version 2 songs (clips): it gets the song as version 2, and
