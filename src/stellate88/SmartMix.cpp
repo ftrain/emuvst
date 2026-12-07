@@ -212,6 +212,19 @@ double drumHz(int model) {
 inline double lp2(double f, double fc) { const double x = f / std::max(1.0, fc); return 1 / (1 + x * x * x * x); }
 
 Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& c, bool comp, double cutLane = -1, double toneFc = 0, bool spectrum = false) {
+    if (P.drv.on) { // a driven patch as its tables leave it (section 24): the wave its WAVE table settles on, the cutoff its FILTER table sets
+        Patch q = P;
+        q.drv.on = false;
+        const DrvTable& W = P.drv.tab[DT_WAVE];
+        for (int i = W.n - 1; i >= 0; --i) if (W.rows[size_t(i)].c == DC_ROW && W.rows[size_t(i)].v >= 0) {
+            for (int k = 0; k < numOps; ++k) if ((W.ops >> k) & 1) { Op& o = q.ops[size_t(k)]; if (o.type == OP_OSC) o.wave = oscWave(W.rows[size_t(i)].v); }
+            break;
+        }
+        // the cutoff its FILTER table sets first, and the resonance (the 12 dB low-pass for a patch without a filter)
+        const DrvTable& F = P.drv.tab[DT_FILTER];
+        for (int i = 0; i < F.n; ++i) if (F.rows[size_t(i)].c == DC_ROW && F.rows[size_t(i)].m == 0) { q.cut = float(F.rows[size_t(i)].v); if (F.rows[size_t(i)].r >= 0) q.res = F.rows[size_t(i)].r; if (q.filter == 0) q.filter = 1; break; }
+        return voiceOf(q, note, vel, bank, c, comp, cutLane, toneFc, spectrum);
+    }
     Voice v;
     v.menv = P.menv;
     double tw = 0, tp = 0; // the carriers' power, all and through the tone
@@ -573,6 +586,14 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     ns.emplace_back(st, int(n["n"].integer(60)), int(std::clamp<long>(n["v"].integer(100), 1, 127)), double(std::max<long>(1, n["l"].integer(1))) * stepSec, int(n["a"].integer(0)), cl, ll);
                 }
                 std::sort(ns.begin(), ns.end());
+                // a driver that folds a chord onto one voice (section 24), or an ARP: notes struck within 30 ms of the one before sound as one
+                bool arp = false; // (an ARP plays the notes held one at a time)
+                for (const MangleDef& m : pat.mangles) arp = arp || (m.on && m.type == MG_ARP);
+                if (!drums && ((tr.patch.drv.on && tr.patch.drv.chord > 0) || arp) && ns.size() > 1) {
+                    size_t w = 1;
+                    for (size_t i = 1; i < ns.size(); ++i) if (std::get<0>(ns[i]) - std::get<0>(ns[w - 1]) > 0.03) ns[w++] = ns[i];
+                    ns.resize(w);
+                }
                 // (drums: hits on one step play the higher pad first, so of a choke group the lower one sounds on)
                 if (drums) std::stable_sort(ns.begin(), ns.end(), [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b) - 1e-9 || (std::fabs(std::get<0>(a) - std::get<0>(b)) <= 1e-9 && std::get<1>(a) > std::get<1>(b)); });
                 for (size_t i = 0; i < ns.size(); ++i) {

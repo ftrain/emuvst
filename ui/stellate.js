@@ -2155,12 +2155,14 @@ B.moreLike = (song0, o) => {
     const label = (si === 0 && o.journey ? src.name : g).slice(0, 8).trim() + (ga && g !== src.name ? ' ' + Math.round(ga * 100) : '');
     const named = nm => { const room = 16 - label.length - 1; return (room > 0 ? (nm || '').slice(0, room).trim() + ' ' : '') + label; };
     const scName = fn.get(sc.id) || sc.name;
-    if (o.journey) { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: named(scName).trim().slice(0, 16), pats })); sec.scene = id; }
+    if (o.journey) { // a scene a section; sections that play the same as one before share its scene (a song holds 64)
+      const nm = named(scName).trim().slice(0, 16), same = newScenes.find(x => x.name === nm && JSON.stringify(x.pats) === JSON.stringify(pats));
+      if (same) sec.scene = same.id; else { const id = 'm' + (si + 1); newScenes.push(Object.assign(clone(sc), { id, name: nm, pats })); sec.scene = id; } }
     else if (!sc._moved) { sc.pats = pats; sc._moved = true; sc.name = named(scName).trim().slice(0, 16); }
     info.sections[si].label = label;
   });
   scenes.forEach(sc => delete sc._moved);
-  if (o.journey) song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id)));
+  if (o.journey) song.scenes = newScenes.concat(scenes.filter(sc => !newScenes.some(n => n.id === sc.id))).slice(0, Math.max(64, newScenes.length)); // (the old scenes after, as many as fit)
   if (o.journey) added.forEach(([m, t]) => secs.forEach((sec, si) => {
     const gname = secGenre[si], gg = BY.get(gname), sc = song.scenes.find(x => x.id === sec.scene);
     const none = !gg || CHANT.test(gname) || (gg.flags || []).includes('NOKIT') || h01(seed, 32, m, si) >= Math.min(1, a * 1.5 * si / Math.max(1, secs.length - 1));
