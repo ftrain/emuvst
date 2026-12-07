@@ -422,6 +422,30 @@ module.exports = (H, assert) => {
   };
   // the music driver (spec 24) by finger: a driver added, one table at a time, rows, a LOOP, a flag, the row's ticks
   // dragged, SETUP's chip tricks and settings from their lists, the driver removed; every step undone after
+  // section 31: a DRAWN LFO drawn and its steps, GLIDE S&H's glide, ADDITIVE's partials, all by finger; another track's table
+  T['lo-res: section 31 by finger: DRAWN drawn, 32 steps, GLIDE, ADDITIVE partials; a table from another track'] = () => lores(async () => {
+    const saved = JSON.stringify(M.song), t = trackOfMode(0); V.selectTrack(t);
+    try {
+      const by = (cmd, f) => K.hits.find(h => h.cmd === cmd && (!f || f(h.args || {})));
+      const tapCmd = (cmd, f) => { H.frames(1); const h = by(cmd, f); assert(h, 'a control for ' + cmd + ': ' + K.hits.map(q => q.id).slice(0, 50).join(' ')); tap(...H.center(h)); };
+      C.exec('lo.card', { card: 'mod' }); view('mod', 'lfo');
+      tapCmd('lfo.shape'); row('DRAWN'); assert.strictEqual(V.patch().lfo[0].shape, 11, 'DRAWN');
+      const d = hit('lo.md.draw'); drag(d, d.x + 3, d.y + 3, d.x + d.w - 3, d.y + d.h - 3);
+      assert(V.patch().lfo[0].steps.length === 16 && V.patch().lfo[0].steps[0] > 0, 'drawn with a finger');
+      LO.scrollBy('lo.md.lfo', 300); H.frames(1); tapCmd('lfo.steps'); LO.scrollBy('lo.md.lfo', -600); H.frames(1); assert.strictEqual(V.patch().lfo[0].steps.length, 32, '32 STEPS');
+      tapCmd('lfo.shape'); row('GLIDE S&H'); assert.strictEqual(V.patch().lfo[0].shape, 12);
+      LO.scrollBy('lo.md.lfo', 300); H.frames(1); const g = by('lfo.glide'); assert(g, 'GLIDE'); drag(g, g.x + 4, g.y + g.h / 2, g.x + g.w - 4, g.y + g.h / 2);
+      assert(V.patch().lfo[0].glide > 0, 'GLIDE dragged up');
+      C.exec('lo.card', { card: 'sound' }); view('sound', 'op'); U.op = 0; H.frames(1);
+      tapCmd('lo.sheet', a => a.kind === 'opKind'); row('OSC');
+      tapCmd('lo.sheet', a => a.kind === 'opWave'); row('ADDITIVE'); H.frames(1); assert.strictEqual(V.patch().ops[0].wave, 28, 'ADDITIVE');
+      LO.scrollBy('lo.op', 80); H.frames(1); const pb = hit('op0.parts'); drag(pb, pb.x + 3, pb.y + 4, pb.x + pb.w * 0.5, pb.y + 4);
+      assert(V.patch().ops[0].partials.slice(1, 8).some(v => v > 50), 'partials drawn with a finger: ' + JSON.stringify(V.patch().ops[0].partials) + ' ' + JSON.stringify([pb.x, pb.y, pb.w, pb.h, !!pb.down, !!pb.move]));
+      // TABLE on a track with no wavetable of its own: another track's
+      V.patch().ops[0].type = 'TABLE'; const dt = trackOfMode(3); V.selectTrack(dt); C.exec('lo.card', { card: 'table' }); H.frames(1);
+      const to = by('table.open'); if (to) { tap(...H.center(to)); }
+    } finally { V.setSong(JSON.parse(saved)); H.frames(1); }
+  });
   T['lo-res: DRIVER by finger: a driver, rows, a loop, a flag, ticks dragged, the chip tricks, SETUP, removed'] = () => lores(async () => {
     const O = window.S88Ops, t = trackOfMode(1); V.selectTrack(t); const path = ['tracks', t, 'patch', 'drv'], had = O.clone(O.get(M.song, path));
     if (had) C.exec('drv.remove');

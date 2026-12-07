@@ -8,7 +8,10 @@ namespace smart {
 namespace fit {
 inline Calib make() {
     Calib c;
-    const float osc[W_COUNT] = { -11.85f, -8.20f, -12.40f, -9.60f, -10.00f, -9.00f, -12.00f, -9.00f, -9.00f, -9.00f, -9.00f, -9.50f, -9.50f }; // (8..10 unused; PULSE&TRI, PULSE&TRI&SAW of section 24: as PULSE&SAW, near enough, until the next fit)
+    const float osc[W_COUNT] = { -11.85f, -8.20f, -12.40f, -9.60f, -10.00f, -9.00f, -12.00f, -9.00f, -9.00f, -9.00f, -9.00f, -9.50f, -9.50f,
+        // section 31's library (13..28) and noises (29..38): near their nearest classic wave, until the next fit
+        -11.0f, -11.0f, -11.0f, -11.5f, -10.5f, -10.5f, -11.0f, -11.0f, -11.0f, -10.5f, -10.0f, -9.5f, -9.5f, -10.5f, -11.0f, -11.5f,
+        -12.0f, -12.0f, -12.0f, -12.0f, -12.0f, -14.0f, -16.0f, -9.0f, -9.0f, -12.0f }; // (8..10 unused; PULSE&TRI, PULSE&TRI&SAW of section 24: as PULSE&SAW, near enough, until the next fit)
     for (int i = 0; i < W_COUNT; ++i) c.osc[i] = osc[i];
     c.fm = -8.45f; c.fmBright = -0.95f;
     c.table = -14.20f; c.pd = -10.10f; c.pluck = -24.55f; c.voice = -12.90f; c.sample = -7.35f;

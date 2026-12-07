@@ -29,7 +29,7 @@ const patchOf = c => O.get(c.s, PP(c));
 const opOf = (c, k) => (patchOf(c) || { ops: [] }).ops[k];
 // an operator's fields and the voice's: label, range, default, format, what it does
 const OPF = {
-  wave: ['WAVE', 0, 12, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
+  wave: ['WAVE', 0, 38, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
   fine: ['FINE', -50, 50, 0, K.signed, 'Fine tune, cents'], hz: ['HZ', 10, 8000, 440, null, 'A fixed pitch, in hertz'], level: ['LEVEL', 0, 100, 100, null, 'Level, or modulation amount'],
   fb: ['FB', 0, 100, 0, null, 'Feedback, from sine towards saw and noise'], pos: ['POS', 0, 127, 0, null, 'Position in the wavetable, or brightness'],
   posY: ['Y', 0, 127, 0, null, 'Position along Y'], posZ: ['Z', 0, 127, 0, null, 'Position along Z'], unison: ['UNI', 1, 8, 1, null, 'Unison voices'],
@@ -40,6 +40,9 @@ const OPF = {
   voiceType: ['SINGER', 0, 5, 1, null, 'Singer: BASS to SOPRANO, ROBOT or WHISPER'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
   harmony: ['SING', 0, 4, 0, null, 'What the choir sings: unison, octaves, fifths, a triad or spread'], vowel: ['VOWEL', -100, 100, 0, K.signed, 'Shift the vowels'],
   cons: ['CONS', 0, 100, 100, null, 'Consonant strength'], breath: ['BREATH', 0, 100, 10, null, 'Breath noise'], snap: ['SNAP', 0, 100, 50, null, 'Attack and noise'],
+  // section 31
+  sub: ['SUB', 0, 100, 0, null, 'A square an octave under the wave'], dens: ['DENSITY', 0, 100, 50, null, 'How many clicks a second'],
+  pmod: ['PITCH MOD', 0, 200, 100, K.pct, 'How far the pitch routes move this operator. 100% is all of it'],
 };
 const ENVF = { a: ['A', 0, 10000, 2, K.ms, 'Attack time'], d: ['D', 1, 10000, 400, K.ms, 'Decay time'], s: ['S', 0, 100, 80, K.pct, 'Sustain level'], r: ['R', 1, 10000, 300, K.ms, 'Release time'] };
 const PF = {
@@ -119,6 +122,12 @@ C.defs('sound', [
     run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); V.go('table'); } },
   { id: 'op.table', label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
     run: (c, a) => { const s = D.tableSets(M.song)[a.value]; return s && opOf(c, a.k).table !== s.name ? [O.set(PP(c).concat('ops', a.k, 'table'), s.name)] : []; } },
+  { id: 'menu.opWave', label: 'THE WAVE', icon: 'T_OSC', tip: 'Choose the wave, by family', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'op.partial', label: 'A PARTIAL', noIcon: 'drawn', when: (c, a) => { const o = opOf(c, a.k); return !!o && o.type === 'OSC' && o.wave === M.W.ADDITIVE && a.h >= 0 && a.h < 16; },
+    tip: 'Draw the partials: the first is the note, the next an octave up, and so on',
+    gen: (c, r) => ({ k: U.op, h: rnd(r, 16), value: rnd(r, 101) }), needs: c => ['op.value', { k: U.op, key: 'wave', value: M.W.ADDITIVE }],
+    run: (c, a) => { const o = opOf(c, a.k), ps = (Array.isArray(o.partials) ? o.partials.slice(0, 16) : [100]); while (ps.length < 16) ps.push(0);
+      const v = clamp(Math.round(a.value), 0, 100); if (ps[a.h] === v) return []; ps[a.h] = v; return [O.set(PP(c).concat('ops', a.k, 'partials'), ps)]; } },
   { id: 'menu.opSample', label: 'THE SAMPLE', icon: 'oSAMPLE', tip: 'Choose a sample', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'op.sample', label: (c, a) => a.group || 'A SAMPLE', icon: 'oSAMPLE', when: (c, a) => !!opOf(c, a.k) && !!D.sampleGroups().find(g => g.group === a.group), tip: (c, a) => { const g = D.sampleGroups().find(x => x.group === a.group); return g ? 'Use ' + g.group + ', ' + D.keyRange(g).toLowerCase() : ''; },
     gen: (c, r) => { const gs = D.sampleGroups(); return gs.length ? { k: rnd(r, 4), group: gs[rnd(r, gs.length)].group } : null; },
@@ -227,9 +236,14 @@ function mainControl(tr, op, k, x, y, w) {
   const t = op.type, id = 'op' + k + '.';
   const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
-    case 'OSC': { const b = opBind(k, 'wave', { label: undefined, opts: D.WAVES, tip: 'The wave' }), set = b.set; // (the picker's place, the song's number)
-      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) })); thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
-    case 'FM': K.pick(id + 'ratio', x, y, w, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 })); break;
+    case 'OSC': // the wave, by family (section 31), and its picture at its SHAPE
+      K.menuButton(id + 'wave', x, y, w - 44, 18, { cmd: 'menu.opWave', label: D.waveName(op.wave | 0), icon: null, menuW: 330, cols: 3, items: () => V.waveItems(k, op) });
+      thumb(D.waveFn(op.wave | 0, (op.pos || 0) / 127, op.partials)); break;
+    case 'FM': { // RATIO, or HZ when FIXED; the switch between them beside it
+      if (op.fixed) K.field(id + 'hz', x, y, w - 50, 18, opBind(k, 'hz'));
+      else K.pick(id + 'ratio', x, y, w - 50, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 }));
+      K.button(id + 'fixed', x + w - 46, y, 46, 18, { cmd: 'op.value', args: { k, key: 'fixed', value: op.fixed ? 0 : 1 }, label: 'FIXED', on: !!op.fixed, col: 'select', tip: op.fixed ? 'Back to a ratio of the note' : 'A fixed pitch in hertz' });
+      break; }
     case 'TABLE': {
       const sets = D.tableSets(M.song), names = sets.map(s => s.name), ti = Math.max(0, names.indexOf(op.table || 'SAW')), set = sets[ti];
       K.pick(id + 'table', x, y, w - 44, 18, { cmd: 'op.table', opts: sets.map(s => ({ label: s.name, icon: s.rom ? 'oTABLE' : 'pencil' })), get: () => ti, set: v => C.exec('op.table', { k, value: v }), def: 0, tip: C.tipOf('op.table', { k }) });
@@ -271,24 +285,45 @@ function back(op, k, x, y, w, heard, tc) {
   const Pk = (id, cell, key, extra) => K.pick('op' + k + '.' + id, cell.x, cell.y, cell.w, cell.h, opBind(k, key, extra));
   const T = (id, cell, key) => K.button('op' + k + '.' + id, cell.x, cell.y, cell.w, 18, { cmd: 'op.value', args: { k, key, value: op[key] ? 0 : 1 }, label: f(OPF, key)[0], on: !!op[key], col: 'select', tip: f(OPF, key)[5] });
   let row = 0;
+  // RATIO, or HZ when FIXED, the switch beside it (both ways: FIXED lit is HZ, off is RATIO), then FINE
   const ratio = () => {
-    if (op.fixed) F('hz', g(row, 0), 'hz');
-    else if (t !== 'FM') Pk('ratio', g(row, 0), 'ratio', { label: 'x', opts: D.RATIOS.map(v => String(v)), cols: 2 });
-    else T('fixed', g(row, 0), 'fixed');
+    const c0 = g(row, 0), tw = 34, cell = Object.assign({}, c0, { w: c0.w - tw - 2 });
+    if (op.fixed) F('hz', cell, 'hz', { label: 'HZ' });
+    else Pk('ratio', cell, 'ratio', { label: undefined, opts: D.RATIOS.map(v => 'x' + v), cols: 2 });
+    K.button('op' + k + '.fixed', c0.x + c0.w - tw, c0.y, tw, 18, { cmd: 'op.value', args: { k, key: 'fixed', value: op.fixed ? 0 : 1 }, label: 'FIXED', font: 'small', on: !!op.fixed, col: 'select',
+      tip: op.fixed ? 'Back to a ratio of the note' : 'A fixed pitch in hertz' });
     F('fine', g(row, 1), 'fine'); row++;
   };
+  const pmod = (other) => { F('pmod', g(row, 0), 'pmod', { label: 'P MOD' }); if (other) other(g(row, 1)); row++; };
   const uni = () => { F('uni', g(row, 0), 'unison'); F('det', g(row, 1), 'detune'); row++; };
   const panVel = () => { F('pan', g(row, 0), 'pan'); F('vel', g(row, 1), 'vel'); row++; };
   switch (t) {
-    case 'OSC': F('pw', g(row, 0), 'pw'); F('fb', g(row, 1), 'fb'); row++; ratio(); uni(); panVel(); break;
-    case 'FM': F('fb', g(row, 0), 'fb', { tip: 'Feedback, from sine towards saw and noise' }); F('pos', g(row, 1), 'pos', { label: 'SHAPE', tip: 'Feedback shape' }); row++; ratio(); F('bend', g(row), 'bend'); row++; uni(); panVel(); break;
+    case 'OSC': { // section 31: a noise's TONE and DENSITY; a library wave's SHAPE; ADDITIVE's partials; SUB and PITCH MOD
+      const wv = op.wave | 0, noise = M.isNoiseWave(wv), clocked = [6, 7, 36, 37, 38].includes(wv);
+      if (wv === M.W.ADDITIVE) { partialsBox(op, k, x, g(row).y, w, 40, tc); row += 2; }
+      if (noise) {
+        F('tone', g(row, 0), 'pos', { label: 'TONE', tip: 'Darker as it goes up' });
+        if (wv === M.W.VELVET || wv === M.W.CRACKLE) F('dens', g(row, 1), 'dens'); else if (clocked) F('pmod', g(row, 1), 'pmod', { label: 'P MOD' });
+        row++;
+        if (clocked) ratio();
+      } else {
+        if ([3, 5, 11, 12].includes(wv)) F('pw', g(row, 0), 'pw');
+        else if (M.WAVE_SHAPES[wv]) F('shape', g(row, 0), 'pos', { label: 'SHAPE', tip: wv === M.W.SUPERSAW ? 'How far the seven saws spread' : 'Moves through the wave\'s shapes' });
+        F('fb', g(row, 1), 'fb'); row++;
+        ratio();
+        F('sub', g(row, 0), 'sub'); F('pmod', g(row, 1), 'pmod', { label: 'P MOD' }); row++;
+        uni();
+      }
+      panVel(); break; }
+    case 'FM': F('fb', g(row, 0), 'fb', { tip: 'Feedback, from sine towards saw and noise' }); F('pos', g(row, 1), 'pos', { label: 'SHAPE', tip: 'Feedback shape' }); row++;
+      F('fine', g(row, 0), 'fine'); F('bend', g(row, 1), 'bend'); row++; pmod(); uni(); panVel(); break;
     case 'TABLE':
       K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'X', lw: 20, vw: 28, col: tc, tip: 'Position in the wavetable' })); row++;
       K.button('op' + k + '.morph', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, { cmd: 'op.morph', args: { k }, icon: 'bullseye', label: 'MORPH', col: 'opTABLE', ink: 'ink' });
       K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: 'OPEN TABLE', font: 'small' }); row++;
-      ratio(); uni(); panVel(); break;
-    case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); uni(); panVel(); break;
-    case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); panVel(); break;
+      ratio(); pmod(); uni(); panVel(); break;
+    case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); pmod(); uni(); panVel(); break;
+    case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
     case 'SAMPLE':
       Pk('rr', g(row), 'rrMode', { opts: M.RRMODES || ['ONE SAMPLE'] }); row++;
       F('start', g(row, 0), 'start'); T('rev', g(row, 1), 'rev'); row++;
@@ -305,8 +340,22 @@ function back(op, k, x, y, w, heard, tc) {
       F('tune', g(row), 'fine', { label: 'TUNE', tip: 'Tuning' }); row++;
       panVel(); break;
   }
+  if (t === 'SAMPLE') pmod(); // (section 31: how far the voice's pitch routes move it)
   return row;
 }
+// ADDITIVE's sixteen partials as bars: drag across them to draw (section 31); one undo step a drag
+V.partialsBox = (op, k, x, y, w, h, tc) => partialsBox(op, k, x, y, w, h, tc);
+function partialsBox(op, k, x, y, w, h, tc) {
+  const ps = Array.isArray(op.partials) ? op.partials : [100], n = 16, bw = (w - 4) / n, id = 'op' + k + '.parts';
+  G.well(x, y, w, h);
+  for (let i = 0; i < n; ++i) { const v = ps[i] || 0, bh = Math.round((h - 4) * v / 100); if (bh > 0) G.fill(Math.round(x + 2 + i * bw), y + h - 2 - bh, Math.max(1, Math.round(bw) - 1), bh, tc); }
+  const at = (mx, my) => ({ h: clamp(Math.floor((mx - x - 2) / bw), 0, n - 1), value: clamp(Math.round((y + h - 2 - my) / (h - 4) * 100), 0, 100) });
+  const draw = (mx, my) => C.exec('op.partial', Object.assign({ k }, at(mx, my)), { merge: 'parts:' + (K.drag ? K.drag.t0 : 0) });
+  K.region(x, y, w, h, { id, cmd: 'op.partial', cursor: 'pencil', tip: C.tipOf('op.partial', { k, h: 0 }), down: draw, move: draw });
+}
+// an OSC's waves for a menu, by family (section 31): each the song's number, its tip
+V.waveItems = (k, op) => (M.WAVE_FAMILIES || []).reduce((a, f) => a.concat([{ sep: true, label: f.name }], f.waves.map(w => ({ cmd: 'op.value', args: { k, key: 'wave', value: w },
+  label: M.WAVES[w], tip: D.WAVE_TIP[w] || M.WAVES[w], icon: null, on: (op.wave | 0) === w }))), []);
 function sampleCats(k, op) {
   const groups = D.sampleGroups();
   return D.sampleCats().map(cat => ({ label: cat, icon: 'folder', hint: String(groups.filter(g => g.cat === cat).length), tip: 'Instruments in ' + cat, act: () => {

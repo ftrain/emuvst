@@ -1,6 +1,7 @@
 #include "EngineRt.h"
 #include "Dests.h"
 #include "VoiceDsp.h"
+#include "OscLib.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -24,6 +25,7 @@ Engine::Engine() : voices(size_t(numTracks * numVoices)), ghosts(size_t(numTrack
         for (int g = 0; g < numGhosts; ++g) ghosts[size_t(t * numGhosts + g)].t = t;
     }
     for (int t = 0; t < numTracks; ++t) ladders[t] = isd::Ladder::make(t);
+    (void)oscLib(); // (section 31: the library's cycles are made now, not on the first note)
     for (int i = 0; i < numPerformTargets; ++i) { paramOut[i] = 0; paramDirty[i] = false; }
     for (auto& rt : trk) {
         for (float& l : rt.lane) l = -1;

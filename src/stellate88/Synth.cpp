@@ -16,7 +16,7 @@ const SineTable sineTable;
 
 namespace {
 float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, double lfoT, double dt, double bpm, uint32_t r, Memo& memo) {
-    const double hz = L.sync ? bpm / 60 / SYNC_BEATS[L.sync] : 0.02 * memo.pow2(clampd(L.rate + rateAdd, 0, 127) / 127 * 12);
+    const double hz = L.sync ? bpm / 60 / LFO_DIV_BEATS[L.sync] : 0.02 * memo.pow2(clampd(L.rate + rateAdd, 0, 127) / 127 * 12);
     const double prev = ph[k];
     double p = ph[k] + hz * dt;
     p -= std::floor(p);
@@ -35,7 +35,15 @@ float lfoValue(const Lfo& L, float rateAdd, double* ph, float* hold, int k, doub
     case 8: { static const float st[8] = { -1, 0.33f, -0.33f, 1, 0, -0.66f, 0.66f, -0.2f }; y = st[std::min(7, int(p * 8))]; break; }
     case 9: y = float(std::fabs(std::sin(PI * p)) * 2 - 1); break;
     case 10: y = float((std::exp(p * 4) - 1) / (std::exp(4.0) - 1) * 2 - 1); break;
-    case 11: y = table(16)[std::min(255, int(p * 256))]; break;
+    case 11:
+        if (L.nSteps > 0) { // the drawn steps (section 31), each glided into from the last over GLIDE of a step
+            const double x = p * L.nSteps;
+            const int i = std::min(L.nSteps - 1, int(x));
+            const float cur = L.steps[size_t(i)] / 100, g = L.glide / 100, f = float(x - i);
+            y = g > 0 && f < g ? L.steps[size_t((i + L.nSteps - 1) % L.nSteps)] / 100 + (cur - L.steps[size_t((i + L.nSteps - 1) % L.nSteps)] / 100) * (f / g) : cur;
+        } else y = table(16)[std::min(255, int(p * 256))];
+        break;
+    case 12: { const float g = L.glide / 100; y = g > 0 && p < g ? hold[k + 2] + (hold[k] - hold[k + 2]) * float(p / g) : hold[k]; break; } // GLIDE S&H
     default: break;
     }
     if (L.uni) y = (y + 1) / 2;
@@ -182,7 +190,7 @@ const Patch& Engine::primeVoice(Voice& v, const Patch& base, int t) {
     const int lane = rt.laneNow;
     float src[numModSrcs] = {};
     src[4] = glfo; src[5] = v.vel; src[6] = float(v.note - 60) / 24; src[7] = std::max(rt.modWheel, modWheelUi); src[10] = lane < 0 ? 0.f : float(lane - 64) / 64;
-    for (const Route& r : base.mod) if (r.slot >= 0 && r.src && r.amt != 0) gx[r.slot] += src[r.src] * r.amt / 100;
+    for (const Route& r : base.mod) if (r.slot >= 0 && r.src && r.amt != 0) gx[r.slot] += r.via ? src[r.src] * r.amt / 100 * src[r.via] : src[r.src] * r.amt / 100;
     for (int j = 0; j < tr.nGenV; ++j) {
         const DestDef& d = dests()[size_t(tr.genV[j])];
         const float ln = rt.glane[size_t(tr.genV[j])];
@@ -239,7 +247,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
     v.genStarted = false;
     v.genInit = false;
     v.mpBase = nullptr;
-    v.lfoAmt[0] = v.lfoAmt[1] = v.lfoAmt[2] = v.lfoAmt[3] = 1;
+    for (int k = 0; k < 4; ++k) v.lfoAmt[k] = P0.lfo[size_t(k)].depth / 100; // (its depth: 1 unless set, section 31)
     const Patch& P = v.gen ? primeVoice(v, P0, t) : P0;
     v.nstack = 1;
     v.stack[0] = note;
@@ -298,6 +306,7 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
         s.vary = 1;
         s.gain = 1;
         s.nlp = 0;
+        if (o.type == OP_OSC) { if (o.wave >= W_LIB0) oscStart(s, o, v.age * 4 + uint64_t(i)); else for (uint8_t& f : s.sflip) f = 0; } // (section 31: seeded from the note, no dice; SUB from the note's start)
         switch (o.type) {
         case OP_SAMPLE: {
             int& rr = rt.rr[std::max(0, v.pad) & 7][i];
@@ -573,6 +582,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     else if (v.mst == 2) v.menv += (P.menv.s / 100 - v.menv) * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, menvD * esr / 1000)));
     else v.menv -= v.menv * float(1 - v.mMenv.exp(-4.6 * n / std::max(1.0, P.menv.r * esr / 1000)));
     double pitch = rt.bend + v.card.semis((double(sampleClock) + i) / sr, slop);
+    double rpitch = 0; // the voice's PITCH routes alone (an operator's PITCH MOD scales them for it, section 31)
     float cut = 0, res = 0, drv = 0, tpos = 0, tposY = 0, tposZ = 0, fm = 1, pan = 0, vol = 1, bend = 0, det = 0, pw = 0, vowel = 0, ageMod = 0, sstart = 0;
     ol[0] = ol[1] = ol[2] = ol[3] = 1;
     float amp = 0;
@@ -581,7 +591,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     float lv1 = lfoValue(P.lfo[1], v.lfoAdd[1], v.lfoPh, v.lfoHold, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[1]);
     float lv2 = P.lfoUsed[2] ? lfoValue(P.lfo[2], v.lfoAdd[2], v.lfoPh + 2, v.lfoHold + 4, 0, v.lfoT, dt, bpm, rnd(), v.mLfo[2]) : 0.f;
     float lv3 = P.lfoUsed[3] ? lfoValue(P.lfo[3], v.lfoAdd[3], v.lfoPh + 2, v.lfoHold + 4, 1, v.lfoT, dt, bpm, rnd(), v.mLfo[3]) : 0.f;
-    if (v.gen) { lv0 *= v.lfoAmt[0]; lv1 *= v.lfoAmt[1]; lv2 *= v.lfoAmt[2]; lv3 *= v.lfoAmt[3]; } // (LFO n AMOUNT, from the last block)
+    lv0 *= v.lfoAmt[0]; lv1 *= v.lfoAmt[1]; lv2 *= v.lfoAmt[2]; lv3 *= v.lfoAmt[3]; // (LFO n AMOUNT, from the last block; its depth, section 31)
     const float src[numModSrcs] = { 0, v.menv, lv0, lv1, glfo, v.vel, float(v.note - 60) / 24, std::max(rt.modWheel, modWheelUi), v.rnd, amp,
                                     lane < 0 ? 0.f : float(lane - 64) / 64, singer, lv2, lv3 };
     float lfoRate[4] = { 0, 0, 0, 0 };
@@ -593,7 +603,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     // an old destination's own code (a route's x, or a lane's on one that had none: (value - 64) / 64)
     auto legacyMove = [&](int code, float x) {
         switch (code) {
-        case 1: pitch += x * 24; break;
+        case 1: pitch += x * 24; rpitch += x * 24; break;
         case 2: cut += x * 127; break;
         case 3: res += x * 127; break;
         case 4: drv += x * 127; break;
@@ -619,7 +629,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     };
     for (const Route& r : P.mod) {
         if (!r.src || !r.dst || r.amt == 0) continue;
-        const float x = src[r.src] * r.amt / 100;
+        float x = src[r.src] * r.amt / 100;
+        if (r.via) x *= src[r.via]; // (section 31: the amount scaled by a second source)
         if (!r.legacy) { // a new destination: a voice's (its slot), or the track's
             if (r.slot >= 0) { if (v.gen) gx[r.slot] += x; }
             else if (newest) rt.tx[size_t(r.dst)] += x;
@@ -732,6 +743,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         if (o.type == OP_OFF) { opLv[k] = 0; continue; }
         const double ratio = RATIOS[o.ratio] * s.mRatio.pow2((o.fine + s.drift) / 1200);
         opHz[k] = o.fixed ? o.hz * pmul * s.mFixed.pow2(s.drift / 1200) : (o.keytrack ? baseHz : 261.63 * pmul) * ratio;
+        if (o.pmod != 100 && rpitch != 0) opHz[k] *= std::pow(2.0, rpitch * (double(o.pmod) / 100 - 1) / 12); // (PITCH MOD)
         if (o.type == OP_DRUM) {
             // the circuit has its own envelopes; the operator's env.d scales them (above), a fast release fades it
             if (s.fast) s.gain *= float(std::exp(-n / (0.008 * sr)));
@@ -802,6 +814,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     b.crush = crush;
     // per-block operator constants
     b.clear();
+    b.sr = sr;
     double (&inc)[4][8] = b.inc;
     double (&srate)[4][8] = b.srate;
     int* nus = b.nus;
@@ -816,7 +829,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         const Op& o = P.ops[size_t(k)];
         OpState& s = v.ops[k];
         if (o.type == OP_OFF) continue;
-        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM ? 1 : o.unison;
+        const int nu = o.type == OP_VOICE || o.type == OP_PLUCK || o.type == OP_DRUM || (o.type == OP_OSC && isNoiseWave(o.wave)) ? 1 : o.unison;
         nus[k] = nu;
         wp[k] = clampf(o.bend + bend, 0, 127);
         pwv[k] = clampf(o.pw + pw, 2, 98) / 100;
@@ -849,8 +862,27 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                 srate[k][u] = smp[k]->rate / sr * (o.keytrack ? opHz[k] / (440.0 * s.mSmpRoot.pow2((double(smp[k]->root) + double(smp[k]->tune) / 100 - 69) / 12)) : RATIOS[o.ratio] * std::pow(2.0, o.fine / 1200)) * dm * s.vary;
         }
         switch (o.type) {
-        case OP_OSC: // NOISE: pos darkens it
-            nk[k] = wv == W_NOISE ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
+        case OP_OSC: // NOISE: pos darkens it (every noise kind's TONE, section 31); the library: pos is SHAPE
+            nk[k] = wv == W_NOISE || isNoiseWave(wv) ? float(std::exp(-clampf(o.pos + tpos, 0, 127) / 127 * 5)) : 1.f;
+            b.sub[k] = isNoiseWave(wv) || wv == W_NOISE || wv == W_METAL ? 0.f : clampf(o.sub, 0, 100) / 100;
+            if (wv >= W_LIB0) {
+                b.shp[k] = clampf((o.pos + tpos) / 127, 0, 1);
+                b.dens[k] = clampf(o.dens, 0, 100);
+                if (wv <= W_LIB1) mip[k] = OscLib::levelFor(wv == W_ORGAN ? maxInc * 0.5 : maxInc);
+                else if (wv == W_ADDITIVE) { // the partials, scaled so their sum is at most full scale
+                    float sum = 0;
+                    int last = 0;
+                    for (int h = 0; h < numPartials; ++h) { sum += o.partials[size_t(h)]; if (o.partials[size_t(h)] > 0) last = h + 1; }
+                    const float g = 1 / std::max(100.f, sum);
+                    for (int h = 0; h < numPartials; ++h) b.part[k][h] = o.partials[size_t(h)] * g;
+                    b.nPart[k] = last;
+                } else if (wv == W_SUPERSAW) { // the side saws' level, the whole's (an even loudness), the spread
+                    const float d = b.shp[k], sg = 0.15f + 0.55f * d;
+                    b.part[k][0] = sg;
+                    b.part[k][1] = 1 / std::sqrt(1 + 6 * sg * sg);
+                    b.part[k][2] = 0.05f + 0.95f * d * d;
+                }
+            }
             break;
         case OP_PD: { // the DCW, eased off high up as the CZ's key follow did, so it does not fold over
             float a = clampf((o.pos + tpos) / 127, 0, 1);
@@ -1055,6 +1087,8 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
                         s.sp[u] = p + rate * (1 + pm * 0.04);
                     }
+                } else if (o.type == OP_OSC && isNoiseWave(wv)) { // (section 31: the noise kinds, one voice)
+                    w = noiseWave(s, wv, inc[k][u], nk[k], blk.dens[k], sr);
                 } else if (o.type == OP_OSC && (wv == W_NOISE || wv == W_METAL)) {
                     const bool white = wv == W_NOISE;
                     s.nph += inc[k][u] * 8;
@@ -1068,7 +1102,7 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                     if (white && nk[k] < 0.999f) { s.nlp += (w - s.nlp) * nk[k]; w = s.nlp * (1 + (1 - nk[k]) * 2); }
                 } else {
                     double ph = s.ph[u] += inc[k][u];
-                    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; if (u == 0) wrapped[k] = true; }
+                    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; if (u == 0) wrapped[k] = true; s.sflip[u] ^= 1; }
                     const double fbv = fbk;
                     if (o.type == OP_FM && o.fb != 0) {
                         // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a
@@ -1126,8 +1160,9 @@ float Engine::voiceSamples(Voice& v, const VoiceBlock& blk, int i) {
                         case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, b = int(p * 4095); w = float(a & b) / 2047.5f - 1; break; }
                         case W_PULSETRI: { const int a = p < pwv[k] ? 4095 : 0, b = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095); w = float(a & b) / 2047.5f - 1; break; }
                         case W_PTS: { const int a = p < pwv[k] ? 4095 : 0, b = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), c = int(p * 4095); w = float(a & b & c) / 2047.5f - 1; break; }
-                        default: break;
+                        default: w = libWave(s, u, wv, p, dtp, inc[k][u], blk, k); break; // (section 31)
                         }
+                        if (blk.sub[k] > 0) w += blk.sub[k] * subWave(s, u, inc[k][u]);
                     }
                     } // the waveforms (not an FM operator with feedback)
                 }

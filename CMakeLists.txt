@@ -11,7 +11,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
-  src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp
+  src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
   src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartEq.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
@@ -125,6 +125,11 @@ target_link_libraries(s88round3 PRIVATE s88_engine)
 target_compile_definitions(s88round3 PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
 add_test(NAME s88round3 COMMAND s88round3 WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # Everything modulatable: every destination reached by a route and a lane, the old numbers, no zipper, the cost
+# section 31: the oscillator library, the noises, the mod matrix's new parts (docs/STELLATE88.md 31)
+add_executable(s88osc tests/s88osc.cpp)
+target_link_libraries(s88osc PRIVATE s88_engine)
+add_test(NAME s88osc COMMAND s88osc WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
 add_executable(s88dests tests/s88dests.cpp)
 target_link_libraries(s88dests PRIVATE s88_engine)
 add_test(NAME s88dests COMMAND s88dests WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
