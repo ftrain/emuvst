@@ -424,8 +424,12 @@ void Engine::scheduleNote(int t, int lay, const MNote& x, int i, long k0, int pr
             }
         }
         // a driver's hard restart (section 24): its ticks before the note (never into a slide)
-        if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G))
+        // (a layer's note restarts the layer's own voices, not the track's: section 30)
+        if (!drum && tr.patch.drv.on && tr.patch.drv.hr > 0 && !(x.flags & MNote::G)) {
+            const int b0 = numPending;
             schedule(at - early - tr.patch.drv.hr / tr.patch.drv.tickHz(bpm) * bpm / 15, ev::HR, t, x.n, 0);
+            if (numPending > b0) pend[numPending - 1].layer = int8_t(lay);
+        }
         const int before = numPending;
         schedule(at - early, ev::ON, t, x.n, vel, x.flags & (MNote::G | MNote::A)); // (a render shows the note on its step)
         if (numPending > before) { Pending& e = pend[numPending - 1]; e.u = int16_t(u); e.ut = int8_t(ut); e.lead = x.lead; e.layer = int8_t(lay); }

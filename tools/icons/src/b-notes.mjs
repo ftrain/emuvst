@@ -1,9 +1,15 @@
-// The NOTES tools and the music things, twelve pixels: the pencil, the eraser, the hand, the keys, the step keys,
-// a chord box, a magnet (snap to the scale), a folded paper, the accent mark, a glissando, the iron (smooth), the
-// lightning (at once), the stairs (in steps), the clapperboard (a scene), the speaker, the headphones (solo), the
-// ruler (a straight line), the frying pan (flip it), the footprints (follow).
+// The NOTES tools and the music things, twelve pixels (and the chord and the scene at 16 and 24 too, for the CHORDS
+// page header and the INIT grid): the pencil, the eraser, the hand, the keys, the step keys, a chord (three note
+// heads on one stem), a magnet (snap to the scale), an accordion (fold), the accent mark, a playground slide, the
+// iron (smooth), the lightning (at once), the stairs (in steps), the clapperboard (a scene), the speaker, the
+// speaker crossed out (mute), the headphones (solo), the ruler (a straight line), a shape and its reflection (flip),
+// the footprints (follow).
+//
+// Drawn for the grid (tools/icons/pen.mjs, the house style): what the pen cannot hint, a diagonal, a note head, a
+// hand, is placed by hand with bits(), each size for itself; then outline() and the black details.
 
-// a thing along a diagonal from (x0, y0) to (x1, y1): [t0, t1, width, material] pieces, t from 0 to 1
+// a thing along a diagonal from (x0, y0) to (x1, y1): [t0, t1, width, material] pieces, t from 0 to 1 (e-table and
+// g-remix use it)
 const along = (P, x0, y0, x1, y1, parts) => {
   const dx = x1 - x0, dy = y1 - y0;
   for (const [a, b, w0, ch, w1 = w0] of parts) {
@@ -14,45 +20,133 @@ const along = (P, x0, y0, x1, y1, parts) => {
 };
 export { along };
 
+// a loudspeaker, its box and its cone, metal (speaker and mute share it)
+const cone = P => P.bits(1, 1, [
+  '....m',
+  '...mm',
+  '..mmm',
+  'mmmmm',
+  'mmmmm',
+  'mmmmm',
+  'mmmmm',
+  '..mmm',
+  '...mm',
+  '....m']).outline();
+
+// three note heads stacked on one stem, on the staff: a chord. Each size placed by hand: the heads lean like written
+// ones; the staff lines run through the gaps between them, past them on both sides
+const staff = (P, ys, x0, x1) => { for (const y of ys) for (let x = x0; x <= x1; ++x) if (P.get(x, y) === '.') P.px(x, y, 'G'); return P; };
+const chordAt = {
+  12: P => { for (const y of [2, 5, 8]) P.bits(3, y, ['.vvvv', 'vvvvv']); return staff(P.outline().rect(8, 0, 1, 10, '#'), [1, 4, 7, 10], 1, 10); },
+  16: P => { for (const y of [6, 9, 12]) P.bits(5, y, ['.vvvvv', 'vvvvvv']); return staff(P.outline().rect(11, 1, 1, 13, '#'), [2, 5, 8, 11, 14], 1, 14); },
+  24: P => { for (const y of [8, 13, 18]) P.bits(6, y, ['..vvvvvvvv', '.vvvvvvvvv', 'vvvvvvvvvv', '.vvvvvvvvv']); return staff(P.outline().rect(16, 1, 1, 21, '#'), [2, 7, 12, 17, 22], 2, 21); },
+  32: P => { for (const y of [9, 15, 21]) P.bits(7, y, ['..vvvvvvvvvv', '.vvvvvvvvvvv', 'vvvvvvvvvvvv', 'vvvvvvvvvvvv', 'vvvvvvvvvvv.']); return staff(P.rect(19, 5, 2, 21, 'v').outline(), [8, 14, 20, 26], 3, 28); },
+};
+
+// a clapperboard: its striped clapper, the slate under it with two lines of writing
+const sceneAt = {
+  12: P => P.rect(1, 2, 10, 2, 'W').rect(1, 5, 10, 6, 'd').outline()
+    .pxs([[3, 2], [6, 2], [9, 2], [2, 3], [5, 3], [8, 3]], 'K').rect(3, 7, 6, 2, 'W'),
+  16: P => P.rect(2, 2, 12, 3, 'W').rect(2, 6, 12, 8, 'd').outline()
+    .pxs([[4, 2], [5, 2], [8, 2], [9, 2], [12, 2], [13, 2], [3, 3], [4, 3], [7, 3], [8, 3], [11, 3], [12, 3], [2, 4], [3, 4], [6, 4], [7, 4], [10, 4], [11, 4]], 'K')
+    .rect(4, 9, 8, 2, 'W'),
+  24: P => { P.rect(3, 3, 18, 4, 'W').rect(3, 8, 18, 13, 'd').outline();
+    for (let j = 0; j < 4; ++j) for (let s = 0; s < 4; ++s) for (const x of [5 + s * 5 - j, 6 + s * 5 - j]) if (x >= 3 && x <= 20) P.px(x, 3 + j, 'K');
+    return P.rect(6, 12, 12, 3, 'W'); },
+};
+
 export const icons = {
-  pencil: { is: 'a yellow pencil: draw',
-    12: P => along(P, 0.8, 11.2, 11.2, 0.8, [[0.06, 0.25, 0.1, 'n', 3.4], [0.25, 0.74, 3.4, 'y'], [0.74, 0.84, 3.4, 'm'], [0.84, 1, 3.4, 'p']]).outline().px(1, 10, '#') },
+  pencil: { is: 'a yellow pencil: draw', lint: { weight: 'a pencil is a thin thing on the diagonal; it already runs corner to corner' },
+    12: P => P.bits(1, 1, [
+      '........pp',
+      '.......Spp',
+      '......ySS.',
+      '.....yyy..',
+      '....yyy...',
+      '...yyy....',
+      '..yyy.....',
+      '.BBy......',
+      '.BB.......',
+      'K.........']).outline() },
   eraser: { is: 'a pink and blue eraser: rub it out',
-    12: P => P.poly([[0.5, 6], [3.5, 3], [11.5, 3], [8.5, 6]], 'p').rect(0.5, 6, 8, 4, 'p').poly([[8.5, 6], [11.5, 3], [11.5, 7], [8.5, 10]], 'b').rect(5.5, 6, 3, 4, 'b').poly([[5.5, 6], [8.5, 3], [11.5, 3], [8.5, 6]], 'b').outline().line(1, 6, 8, 6, '#').line(9, 5, 10, 4, '#').line(5, 6, 5, 9, '#') },
+    12: P => P.rect(1, 3, 6, 6, 'p').rect(8, 3, 3, 6, 'b').outline().rect(7, 3, 1, 6, '#') },
   hand: { is: 'an open hand: pick it up, move it',
-    12: P => P.rect(3, 2, 8, 6, 's').rect(3, 6, 8, 4, 's').bar(4, 8, 0.6, 4.6, 2.2, 's').rect(4, 10, 6, 1, 's').outline()
-      .rect(5, 2, 1, 4, '#').rect(7, 2, 1, 4, '#').rect(9, 2, 1, 4, '#').pxs([[3, 2], [5, 1], [7, 1], [9, 1], [10, 2]], '#').pxs([[4, 1], [6, 0], [8, 0], [10, 1]], '.')
-      .pxs([[4, 0], [6, 0], [8, 0]], '.') },
+    12: P => P.bits(1, 1, [
+      '.....ss...',
+      '..ss.ss.ss',
+      '..ss.ss.ss',
+      '..ss.ss.ss',
+      '..ss.ss.ss',
+      'ssssssssss',
+      'ssssssssss',
+      'ssssssssss',
+      '..ssssssss',
+      '..ssssssss']).outline() },
   piano: { is: 'piano keys: play it on the keys',
-    12: P => P.rect(1, 2, 10, 9, 'w').outline().rect(4, 7, 1, 4, '#').rect(8, 7, 1, 4, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K') },
-  steps: { is: 'a row of step keys, some lit: the step grid',
-    12: P => { P.rect(0, 2, 12, 9, '#'); [[1, 3, 'o'], [4, 3, 'm'], [7, 3, 'o'], [10, 3, 'm'], [1, 7, 'm'], [4, 7, 'o'], [7, 7, 'm'], [10, 7, 'm']].forEach(([x, y, m]) => P.rect(x, y, 2, 3, m)); return P.rect(0, 2, 12, 1, '#'); } },
-  chord: { is: 'a guitar neck, three fingers on its strings: a chord',
-    12: P => { P.rect(1, 3, 10, 7, 'n').outline().rect(6, 3, 1, 7, 'M'); for (const y of [4, 6, 8]) P.rect(1, y, 10, 1, 'S'); return P.disc(3.5, 4.5, 1.1, 'W').disc(8.5, 6.5, 1.1, 'W').disc(3.5, 8.5, 1.1, 'W').keyline('W'); } },
-  scale: { is: 'a magnet: snap to the scale',
-    12: P => P.ring(6, 6, 5.5, 3, 'r', Math.PI, 2 * Math.PI).rect(0.5, 6, 3, 3, 'r').rect(8.5, 6, 3, 3, 'r').rect(0.5, 9, 3, 2.5, 'm').rect(8.5, 9, 3, 2.5, 'm').outline().line(1, 9, 3, 9, '#').line(9, 9, 11, 9, '#') },
+    12: P => P.rect(1, 2, 10, 8, 'W').outline().rect(4, 7, 1, 3, '#').rect(7, 7, 1, 3, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K') },
+  steps: { is: 'two rows of step keys, some lit: the step grid',
+    12: P => { P.rect(1, 2, 10, 9, '#'); [[2, 3, 'o'], [5, 3, 'm'], [8, 3, 'o'], [2, 7, 'm'], [5, 7, 'o'], [8, 7, 'm']].forEach(([x, y, m]) => P.rect(x, y, 2, 3, m)); return P; } },
+  chord: { is: 'three note heads on one stem, on the staff: a chord', ...chordAt },
+  scale: { is: 'a horseshoe magnet: snap to the scale',
+    12: P => P.bits(1, 1, [
+      '..rrrrrr..',
+      '.rrrrrrrr.',
+      'rrr....rrr',
+      'rr......rr',
+      'rr......rr',
+      'rr......rr',
+      'rr......rr',
+      'mm......mm',
+      'mm......mm']).outline() },
   fold: { is: 'an accordion, its bellows pressed shut: fold the rows away',
-    12: P => { P.rect(1, 2, 2, 8, 'r').rect(9, 2, 2, 8, 'r'); for (let x = 3; x < 9; ++x) P.rect(x, x % 2 ? 2 : 3, 1, x % 2 ? 8 : 6, x % 2 ? 'w' : 'm'); return P.outline(); } },
-  accent: { is: 'the accent mark: play it harder', 12: P => P.bars([[1.5, 2], [10, 6], [1.5, 10]], 2.6, 'o').outline() },
+    12: P => { P.rect(1, 1, 2, 10, 'r').rect(9, 1, 2, 10, 'r'); for (let x = 3; x < 9; ++x) P.rect(x, 2, 1, 8, x % 2 ? 'W' : 'S'); return P.outline(); } },
+  accent: { is: 'the accent mark: play it harder',
+    12: P => P.bits(1, 2, [
+      'oooo......',
+      '..oooo....',
+      '....oooo..',
+      '......oooo',
+      '........oo',
+      '......oooo',
+      '....oooo..',
+      '..oooo....',
+      'oooo......']).outline() },
   slide: { is: 'a playground slide: one note slides into the next (303 slide)',
-    12: P => P.rect(1, 2, 1, 9, 'm').rect(3, 2, 1, 9, 'm').bars([[3, 2.5], [6, 3.5], [10, 9], [11.5, 9.5]], 2.2, 'q').outline().px(2, 4, '#').px(2, 7, '#').px(2, 10, '#') },
+    12: P => P.bits(2, 1, [
+      'qqq......',
+      'qqqq.....',
+      '.qqqq....',
+      '..qqqq...',
+      '...qqqq..',
+      '....qqqq.',
+      '.....qqqq',
+      '......qqq']).outline().rect(1, 3, 1, 8, '#').rect(3, 6, 1, 5, '#').rect(2, 6, 1, 1, '#').rect(2, 8, 1, 1, '#').rect(2, 10, 1, 1, '#') },
   smooth: { is: 'a clothes iron: smooth it out',
-    12: P => P.poly([[0.5, 10], [3, 6], [11.5, 6], [11.5, 10]], 'm').rect(4, 2, 7, 2, 'd').rect(9, 2, 2, 4, 'd').rect(4, 4, 1, 2, 'd').outline() },
-  jump: { is: 'a lightning bolt: at once', 12: P => P.poly([[7, 0.5], [2, 7], [5.5, 7], [4, 11.5], [10, 4.5], [6.5, 4.5], [8.5, 0.5]], 'y').outline() },
-  stairs: { is: 'a staircase: in steps', 12: P => P.poly([[0.5, 11], [0.5, 8], [3.5, 8], [3.5, 5.5], [6.5, 5.5], [6.5, 3], [9, 3], [9, 0.5], [11.5, 0.5], [11.5, 11]], 'g').outline() },
-  scene: { is: 'a clapperboard: a scene',
-    12: P => { P.rect(0.5, 5, 11, 6, 'd').poly([[0.5, 2.5], [10, 0.2], [10.7, 2.6], [1.2, 4.5]], 'w').outline(); for (const x of [2, 5, 8]) P.rect(x + 0.5, 1, 1.5, 4, '#'); return P.poly([[0.5, 2.5], [10, 0.2], [10.7, 2.6], [1.2, 4.5]], 'w').bars([[3, 1.2], [3.6, 4.2]], 1.3, '#').bars([[6, 0.5], [6.6, 3.5]], 1.3, '#').bars([[9, 0], [9.5, 2.8]], 1.3, '#').rect(0, 4, 12, 1, '#').rect(2, 7, 8, 1, 'W').rect(2, 9, 5, 1, 'W'); } },
+    12: P => P.poly([[1, 10], [3, 6], [11, 6], [11, 10]], 'm').rect(4, 2, 7, 2, 'd').rect(9, 4, 2, 2, 'd').rect(4, 4, 2, 2, 'd').outline() },
+  jump: { is: 'a lightning bolt: at once',
+    12: P => P.bits(2, 1, [
+      '....oooo',
+      '...oooo.',
+      '..oooo..',
+      '.ooooooo',
+      '...oooo.',
+      '..oooo..',
+      '.oooo...',
+      '.ooo....',
+      'oo......']).swap('o', 'y').outline() },
+  stairs: { is: 'a staircase: in steps', 12: P => P.poly([[1, 11], [1, 8], [4, 8], [4, 5], [7, 5], [7, 2], [10, 2], [10, 11]], 'g').outline() },
+  scene: { is: 'a clapperboard: a scene', ...sceneAt },
   mute: { is: 'a loudspeaker with a red cross: silent',
-    12: P => P.rect(0.5, 4, 3, 4, 'm').poly([[3, 4], [7, 0.5], [7, 11.5], [3, 8]], 'm').outline().bar(8, 4, 11.5, 7.8, 1.5, 'E').bar(8, 7.8, 11.5, 4, 1.5, 'E') },
+    12: P => cone(P).pxs([[7, 4], [10, 4], [8, 5], [9, 5], [8, 6], [9, 6], [7, 7], [10, 7]], 'E') },
   speaker: { is: 'a loudspeaker and its sound: hear it',
-    12: P => P.rect(0.5, 4, 3, 4, 'm').poly([[3, 4], [7, 0.5], [7, 11.5], [3, 8]], 'm').outline().ring(6, 6, 3.6, 1, '#', -0.9 + 2 * Math.PI, 7).ring(6, 6, 3.6, 1, '#', 0, 0.9).ring(6, 6, 5.8, 1, '#', -0.9 + 2 * Math.PI, 7).ring(6, 6, 5.8, 1, '#', 0, 0.9) },
+    12: P => cone(P).pxs([[7, 4], [8, 5], [8, 6], [7, 7], [8, 2], [9, 3], [10, 4], [10, 5], [10, 6], [10, 7], [9, 8], [8, 9]], '#') },
   solo: { is: 'headphones: hear this one alone',
-    12: P => P.ring(6, 7, 5.5, 1.6, 'd', Math.PI, 2 * Math.PI).rect(0.5, 6, 3, 5, 'r').rect(8.5, 6, 3, 5, 'r').outline() },
+    12: P => P.ring(6, 7, 5, 2, 'd', Math.PI, 2 * Math.PI).rect(1, 6, 3, 5, 'r').rect(8, 6, 3, 5, 'r').outline() },
   ruler: { is: 'a wooden ruler: a straight line',
-    12: P => { P.rect(0.5, 3.5, 11, 5, 'y').outline(); for (let x = 2; x <= 10; x += 2) P.rect(x, 4, 1, x % 4 ? 1 : 2, '#'); return P; } },
+    12: P => { P.rect(1, 4, 10, 5, 'y').outline(); for (let x = 2; x <= 8; x += 2) P.rect(x, 4, 1, x % 4 ? 1 : 2, '#'); return P; } },
   flip: { is: 'a shape and its reflection: flip it over',
-    12: P => P.poly([[6, 0.5], [11, 5], [1, 5]], 'b').outline().poly([[6, 11.5], [11, 7], [1, 7]], 'w').outline().rect(0, 6, 12, 1, '.').pxs([[0, 6], [2, 6], [4, 6], [6, 6], [8, 6], [10, 6]], '#').rect(0, 5, 12, 1, '.').rect(0, 7, 12, 1, '.').poly([[6, 0.5], [11, 5], [1, 5]], 'b').outline().poly([[6, 11.5], [11, 7], [1, 7]], 'w').outline() },
+    12: P => P.bits(2, 2, ['..bbbb..', '.bbbbbb.', 'bbbbbbbb']).bits(2, 8, ['wwwwwwww', '.wwwwww.', '..wwww..']).outline().pxs([[0, 6], [1, 6], [10, 6], [11, 6]], '#') },
   follow: { is: 'footprints: follow the chords',
-    12: P => P.bits(1, 5, ['.K.K.', 'K....', '.KKK.', 'KKKKK', 'KKKK.', '.KKK.', '..K..']).bits(6, 0, ['.K.K.', '....K', '.KKK.', 'KKKKK', '.KKKK', '.KKK.', '..K..']) },
+    12: P => P.bits(1, 4, ['dddd', 'dddd', 'dddd', 'dddd', '....', '.dd.', '.dd.']).bits(7, 0, ['....', 'dddd', 'dddd', 'dddd', 'dddd', '....', '.dd.', '.dd.']).outline() },
   stutter: { is: 'a rubber stamp: the same slice again and again (small)', 12: 'rx:STUTTER@12' },
 };

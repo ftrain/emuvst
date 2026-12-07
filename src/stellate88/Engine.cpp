@@ -429,11 +429,12 @@ void Engine::noteOffLayer(int t, int j, int note) {
 
 // ---- the music driver (section 24): a tick or two before a sequenced note, the track's held notes are let go fast, so
 // the note starts from silence and always attacks (the SID's hard restart); it never runs into a held note legato
-void Engine::hardRestart(int t) {
+// (a layer's note restarts its own layer's voices: section 30)
+void Engine::hardRestart(int t, int lay) {
     if (cur == nullptr || t < 0 || t >= numTracks || cur->song.tracks[size_t(t)].mode == MODE_DRUMS) return;
     for (int i = 0; i < numVoices; ++i) {
-        Voice& v = voices[size_t(t * numVoices + i)];
-        if (v.on && v.held) release(v, true);
+        Voice& v = lay < 0 ? voices[size_t(t * numVoices + i)] : voiceAt(t, numVoices + i);
+        if (v.on && v.held && (lay < 0 || v.layer == lay)) release(v, true);
     }
 }
 

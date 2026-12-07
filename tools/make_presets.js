@@ -365,7 +365,7 @@ vox('STRUM CHOIR', { width: 90, ops: [voice({ choir: 2, voiceType: VT.ALTO, harm
   voice({ choir: 1, voiceType: VT.SOPRANO, harmony: HM.UNISON, level: 80, pan: 20, env: env(30, 700, 90, 400) }),
   mgl(['STRUM', { time: 70, dir: 2 }], ['ROLL', { chance: 30, count: 2, decay: 25 }])] }, 'ah men ah men',
   { note: 'the altos hold the chord; the top singer (B) strums it, now and then twice' });
-P('BASS', 'CLICK RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: env(0, 250, 0, 150), ops: [
+P('BASS', 'RATCHET BASS', { filter: 'LP24', cut: 70, res: 20, fenv: 30, menv: env(0, 250, 0, 150), ops: [
   osc('SAW', { env: env(2, 600, 70, 120) }), fm(8, { level: 45, fb: 40, env: env(0, 40, 0, 30) }), mgl(['ROLL', { chance: 60, count: 3, decay: 35 }])] },
   { note: 'the saw plays the line; its click (B, a layer) ratchets on six notes in ten' });
 

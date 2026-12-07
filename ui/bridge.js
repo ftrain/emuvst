@@ -96,6 +96,9 @@
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
 //   exportFile(name, base64, mime) -> path|name ('' if cancelled)   (a save dialog / a download)
 //   importFile(['png', 'wav', ...]) -> {name, base64} | null           (an open dialog / a file input)
+// The keyboard and the clipboard (plugin: JUCE; browser: navigator.clipboard)
+//   clipboardSet(text) -> bool   clipboardGet() -> text | null   the system's clipboard (M.clipboard: the text fields' cut, copy, paste)
+//   keyFocus(on) -> bool          a text field is open (on) or closed: the editor takes the keyboard's focus from the host
 // ====END
 //
 // Event "s88status", about 30 times a second, JSON text:
@@ -202,6 +205,10 @@ if (juce) {
 } else call = web.call;
 const onEvent = (name, fn) => (juce || web).addEventListener(name, fn);
 M.call = call;
+// the system's clipboard and the keyboard: in the plugin JUCE's (SystemClipboard; the editor grabs the keyboard's focus
+// from the host while a field is open, as hosts keep keys for themselves), in the native machine SDL's (its host.js)
+M.clipboard = juce ? { write: s => call('clipboardSet', String(s)), read: () => call('clipboardGet') } : web.clipboard || null;
+M.keyFocus = juce ? on => call('keyFocus', !!on) : web.keyFocus || null;
 
 // ------------------------------------------------------------------ the song
 let commitTimer = null, lastCommit = 0, songVersion = -1, samplesVersion = -1;

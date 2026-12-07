@@ -190,6 +190,26 @@ int main() {
         rig.studio.command({ Command::ClearLive });
         rig.run(4);
     }
+    // ---------------------------------------------------------------- the driver's hard restart (section 24) on a layer
+    {
+        // a held chord on the track's own sound, an ARP layer, a driver with HARD RESTART: each arpeggio note restarts
+        // the layer's voices, never the held chord
+        std::string p = patch(fm(14, 60), mangle(ARP), osc(2), OFF);
+        p.insert(p.size() - 1, ",\"drv\":{\"hr\":2}");
+        rig.studio.setSong(song(p));
+        rig.studio.setTransport(0, 0, 0, 100);
+        rig.studio.command({ Command::AllOff });
+        rig.run(2);
+        rig.studio.command({ Command::Play });
+        float held = 1;
+        for (int b = 0; b < int(SR / BLOCK); ++b) { // a second, the chord held all of it
+            rig.run(1);
+            if (b > int(0.25 * SR / BLOCK)) { const Status st = rig.e().status(); for (int v = 0; v < 3; ++v) held = std::min(held, st.activity[0][v]); }
+        }
+        rig.studio.command({ Command::Stop });
+        rig.run(4);
+        check(held > 0.5f, "a layer note's hard restart lets go of the layer's voices, not the held chord (" + std::to_string(held) + ")");
+    }
     // ---------------------------------------------------------------- SIMD equals scalar on the layers
     {
         const std::string s = song(patch(osc(2), mangle(ECHO), fm(3, 80), mangle(STRUM)));

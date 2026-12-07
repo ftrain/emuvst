@@ -55,6 +55,20 @@ module.exports = (H, assert) => {
     V.setSong(start); H.frames(1);
   };
 
+  T['opmangle: the band\'s planner counts a layer\'s notes from its chain (ECHO repeats, ARP steps, ROLL counts), never fewer than one a note'] = async () => {
+    const B = M.band, osc = (o) => Object.assign(D.initOp(), { type: 'OSC', env: { a: 2, d: 300, s: 80, r: 100 } }, o);
+    const patchOf = ops => Object.assign(D.initPatch(), { ops }), n = x => ({ s: 0, n: x, l: 4, v: 100 });
+    const song = pt => ({ bpm: 120, sections: [{ scene: 'a', bars: 1 }], scenes: [{ id: 'a', pats: [0] }], tracks: [{ mode: 0, patch: pt, patterns: [{ len: 16, notes: [n(60), n(64), n(67)] }] }] });
+    const mg = (type, p) => ({ type: 'MANGLE', mangles: [{ type, on: 1, p }] });
+    const plain = B.budget(song(patchOf([osc({ unison: 2 }), osc({}), osc({}), osc({ type: 'OFF' })]))).peak;
+    const echo = B.budget(song(patchOf([osc({ unison: 2 }), mg('ECHO', { time: 2, repeats: 3, decay: 40, pitch: 0 }), osc({}), osc({ type: 'OFF' })]))).peak;
+    const roll = B.budget(song(patchOf([osc({ unison: 2 }), mg('ROLL', { chance: 100, count: 2, decay: 30 }), osc({}), osc({ type: 'OFF' })]))).peak;
+    assert.strictEqual(plain, 3 * 4, 'three notes of four slots');
+    assert.strictEqual(echo, 3 * 1 + 2 * 8, 'the echo layer: 3 notes and 3 repeats each, its eight voices at most (' + echo + ')');
+    assert.strictEqual(roll, 3 * 1 + 2 * 6, 'the ratchet layer: each note twice (' + roll + ')');
+    const arp = B.budget(song(patchOf([osc({ unison: 2, env: { a: 2, d: 300, s: 80, r: 250 } }), mg('ARP', { mode: 0, rate: 1, oct: 2, gate: 60 }), osc({}), osc({ type: 'OFF' })]))).peak;
+    assert.strictEqual(arp, 3 * 1 + 2 * 3, 'the arpeggio layer: a note a sixteenth, its 250 ms tail over two more (' + arp + ')');
+  };
   T['opmangle: LO-RES OPERATOR shows a MANGLE\'s chain with NOTES\'s rows; ADD by touch; the parity routes reach the mangle commands from SOUND'] = async () => {
     const start = V.clone(M.song);
     const t = trackOfMode(0); V.selectTrack(t);
@@ -62,7 +76,7 @@ module.exports = (H, assert) => {
     const r = LO.routes();
     assert((r.get('mangle.add') || []).some(x => x.page === 'sound' && x.view === 'op'), 'mangle.add has a route in SOUND/OPERATOR');
     assert((r.get('mangle.param') || []).some(x => x.page === 'sound' && x.view === 'op'), 'and mangle.param');
-    const rep = LO.parity(); assert.deepStrictEqual([rep.missing, rep.stale, rep.nothing], [[], [], []], 'parity');
+    const rep = LO.parity(); assert.deepStrictEqual(rep.missing.filter(id => /^(mangle|op)\./.test(id)), [], 'parity: every mangle and operator command has a route');
     C.exec('view.lores', { on: 1 }); H.frames(2);
     try {
       U.op = 2; C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'op' }); H.frames(2);

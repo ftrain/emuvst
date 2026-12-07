@@ -1,39 +1,107 @@
-// The pages (the tabs along the top) and the track kinds, twelve pixels. A page is the thing you work on there:
-// ARRANGE the clips on their lanes, NOTES a pair of quavers, SOUND the ISD-88 chip, TABLE a stack of wave cards,
-// MOD a patch cable, SAMPLE a cassette, VOICE a microphone, MANGLE a mangle (the wringer), MIX three faders, BAND a
-// star chart, FILES a box of floppies. Track kinds: POLY a chord of three notes, MONO one note, DRUMS a drum.
+// The pages (the tabs along the top) and the track kinds. A page is the thing you work on there: ARRANGE the clips
+// on their lanes, NOTES a pair of quavers, SOUND the ISD-88 chip, TABLE a stack of wave cards, MOD a jack plug on
+// its cord, SAMPLE a cassette, VOICE a microphone, MANGLE a laundry mangle (two rollers on their frame, a sheet of
+// notes coming out), MIX three faders, PERFORM four pads, BAND a star chart, FILES a box of floppies. Track kinds:
+// POLY a keyboard lit blue, MONO one note, DRUMS a snare. Each page is drawn three times, for itself:
+// 12 (buttons, menus), 16 (the LO-RES tabs) and 24 (the HI-RES page headers, the INIT grid). The singer is one head
+// of the choir (the VOICE page draws one per singer, its shirt in the track colour).
 import { sin, saw, tri } from '../pen.mjs';
 
-const quaver = (P, x, ch) => P.ell(x + 1.5, 9.3, 2, 1.6, ch).rect(x + 2.5, 2, 1, 7, ch);
+const TRACKS = ['O', 'Z', 'L', 'A', 'U', 'V', 'Q', 'F']; // the eight track colours, as flat colours
+// a wave card: a black frame round black glass, a wave across it in the table colour
+const card = (P, x, y, w, h, fn, amp) => { P.rect(x, y, w, h, '#').rect(x + 1, y + 1, w - 2, h - 2, 'K'); if (fn) P.curve(fn, x + 2, x + w - 3, y + (h >> 1), amp, 'X'); return P; };
+// a microphone's grille: a rounded capsule of flat silver and grey bars, outlined
+// a fader's slot: a grey line where nothing is drawn yet
+const slot = (P, x, y0, y1) => { for (let y = y0; y <= y1; ++y) if (P.get(x, y) === '.') P.px(x, y, 'G'); return P; };
+const grille = (P, x, y, rows) => { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== ' ') P.px(x + i, y + j, j % 2 ? 'G' : 'S'); })); return P; };
 
 export const icons = {
   pSong: { is: 'clips laid out on their lanes: the arrangement',
-    12: P => P.rect(1, 1, 6, 2, 'o').rect(8, 1, 3, 2, 'o').rect(3, 4, 8, 2, 'b').rect(1, 7, 3, 2, 'g').rect(5, 7, 6, 2, 'g').outline().rect(0, 10, 12, 1, '.').rect(7, 0, 1, 11, '#').rect(0, 3, 12, 1, '#').rect(0, 6, 12, 1, '#') },
+    12: P => P.rect(1, 2, 5, 2, 'o').rect(7, 2, 4, 2, 'o').rect(3, 5, 8, 2, 'b').rect(1, 8, 3, 2, 'g').rect(5, 8, 6, 2, 'g').outline(),
+    16: P => P.rect(2, 2, 6, 3, 'o').rect(9, 2, 5, 3, 'o').rect(4, 6, 10, 3, 'b').rect(2, 10, 4, 3, 'g').rect(7, 10, 7, 3, 'g').outline(),
+    24: P => P.rect(2, 2, 9, 4, 'o').rect(12, 2, 10, 4, 'o').rect(6, 7, 16, 4, 'b').rect(2, 12, 6, 4, 'g').rect(9, 12, 13, 4, 'g')
+      .rect(2, 17, 12, 4, 'v').rect(15, 17, 4, 4, 'v').outline() },
   pPattern: { is: 'two quavers, beamed: the notes',
-    12: P => P.ell(3, 9.4, 2.3, 1.7, 'v').ell(9, 8.4, 2.3, 1.7, 'v').rect(4.5, 2.5, 1.4, 7, 'v').rect(10.5, 1.5, 1.4, 7, 'v').poly([[4.5, 1.5], [11.9, 0.5], [11.9, 2.6], [4.5, 3.6]], 'v').outline() },
-  pSound: { is: 'the ISD-88 sound chip, on its legs',
-    12: P => { P.rect(1, 3, 10, 6, 'd'); for (const x of [2, 4, 6, 8]) { P.rect(x + 0.5, 1, 1, 2, 'M'); P.rect(x + 0.5, 9, 1, 2, 'M'); } P.outline().rect(1, 5, 1, 2, '#'); return P.px(3, 4, 'W').rect(5, 6, 5, 1, 'G'); } },
-  pTable: { is: 'a stack of wave cards: the wavetables', 12: 'oTABLE' },
+    12: P => P.rect(5, 1, 6, 2, 'v').bits(1, 6, ['      vvv ', '     vvvvv', ' vvv  vvv ', 'vvvvv', ' vvv ']).outline().rect(5, 3, 1, 6, '#').rect(10, 3, 1, 4, '#'),
+    16: P => P.rect(4, 2, 9, 2, 'v').rect(4, 4, 2, 7, 'v').rect(11, 4, 2, 5, 'v')
+      .bits(9, 8, [' vv ', 'vvvv', 'vvvv', ' vv ']).bits(2, 10, [' vv ', 'vvvv', 'vvvv', ' vv ']).outline(),
+    24: P => P.rect(7, 3, 14, 3, 'v').rect(7, 6, 2, 11, 'v').rect(19, 6, 2, 8, 'v')
+      .bits(14, 13, [' vvvvv ', 'vvvvvvv', 'vvvvvvv', 'vvvvvvv', ' vvvvv ']).bits(2, 16, [' vvvvv ', 'vvvvvvv', 'vvvvvvv', 'vvvvvvv', ' vvvvv ']).outline() },
+  pSound: { is: 'the ISD-88 sound chip on its legs, its label striped in the eight track colours',
+    12: P => { P.rect(1, 3, 10, 6, 'd').outline(); for (const x of [2, 4, 7, 9]) P.rect(x, 0, 1, 2, '#').rect(x, 10, 1, 2, '#');
+      for (let i = 0; i < 6; ++i) P.rect(3 + i, 5, 1, 2, TRACKS[i]); return P.px(2, 4, 'W'); },
+    16: P => { P.rect(2, 4, 12, 8, 'd').outline(); for (const x of [3, 6, 9, 12]) P.rect(x, 1, 1, 2, '#').rect(x, 13, 1, 2, '#');
+      for (let i = 0; i < 8; ++i) P.rect(4 + i, 6, 1, 4, TRACKS[i]); return P.px(3, 5, 'W'); },
+    24: P => { for (const x of [3, 8, 13, 18]) P.rect(x, 2, 2, 4, 'm').rect(x, 18, 2, 4, 'm'); P.rect(2, 6, 20, 12, 'd').outline().keyline('d');
+      for (let i = 0; i < 8; ++i) P.rect(4 + 2 * i, 9, 2, 6, TRACKS[i]); return P.rect(3, 7, 2, 1, 'W'); } },
+  pTable: { is: 'a stack of wave cards: the wavetables', 12: 'oTABLE',
+    16: P => { card(P, 5, 1, 10, 7); P.curve(saw, 7, 12, 3, 0.6, 'X'); card(P, 3, 4, 10, 7); P.curve(tri, 5, 10, 6, 0.6, 'X'); return card(P, 1, 7, 10, 7, sin, 1.4); },
+    24: P => { card(P, 6, 2, 16, 10); P.curve(saw, 8, 19, 4, 1, 'X'); card(P, 4, 7, 16, 10); P.curve(tri, 6, 17, 9, 1, 'X'); return card(P, 2, 12, 16, 10, sin, 2.5); } },
   pMod: { is: 'a jack plug on its patch cord: modulation',
-    12: P => P.bars([[1, 11.5], [1.4, 8.5], [3.5, 6]], 1.7, 'y').rect(3, 4, 3, 4, 'r').rect(6, 5, 3, 2, 'm').outline().rect(9, 5, 2, 2, '#') },
-  pSample: { is: 'a cassette: the samples', 12: 'oSAMPLE' },
-  pVoice: { is: 'a microphone: the singer',
-    12: P => P.ell(6, 3.8, 3.2, 3.5, 'm').rect(5, 7, 2, 3, 'd').rect(3, 10, 6, 1.5, 'd').outline().rect(4, 3, 4, 1, 'G').rect(4, 5, 4, 1, 'G') },
-  pMangle: { is: 'eggs scrambled in a pan: the notes stirred into a new shape',
-    12: P => P.disc(5, 6, 4.8, 'd').bar(8.6, 8.6, 11.6, 11.6, 1.8, 'n').outline().disc(5, 6, 3.4, 'K').pxs([[3, 4], [4, 4], [6, 4], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [2, 6], [4, 6], [5, 6], [7, 6], [3, 7], [4, 7], [6, 7], [7, 7], [5, 8], [6, 8], [4, 3]], 'J').pxs([[5, 4], [6, 6], [3, 6], [5, 7]], 'W') },
+    12: P => P.rect(1, 4, 2, 6, 'y').rect(4, 2, 4, 6, 'r').rect(8, 3, 1, 4, 'm').rect(9, 4, 2, 2, 'm').outline().rect(8, 3, 1, 4, '#').px(5, 3, 'W'),
+    16: P => P.rect(2, 6, 2, 8, 'y').rect(5, 3, 5, 8, 'r').rect(10, 4, 2, 6, 'm').rect(12, 5, 2, 4, 'm').outline().rect(10, 4, 1, 6, '#').px(6, 4, 'W'),
+    24: P => P.rect(3, 8, 3, 13, 'y').rect(7, 3, 8, 12, 'r').rect(16, 5, 3, 8, 'm').rect(20, 7, 2, 4, 'm').outline()
+      .rect(15, 5, 1, 8, '#').rect(19, 6, 1, 6, '#').rect(10, 5, 1, 8, '#').rect(12, 5, 1, 8, '#').px(8, 4, 'W') },
+  pSample: { is: 'a cassette: the samples', 12: 'oSAMPLE',
+    16: P => P.rect(2, 2, 12, 11, 'd').outline().rect(4, 4, 8, 4, 'W').rect(4, 4, 8, 1, 'O').rect(5, 5, 6, 2, 'K').px(6, 5, 'S').px(9, 5, 'S')
+      .rect(4, 10, 8, 1, '#').rect(4, 11, 1, 2, '#').rect(11, 11, 1, 2, '#').rect(5, 11, 6, 2, 'G'),
+    24: P => P.rect(2, 4, 20, 16, 'd').outline().rect(4, 6, 16, 8, 'W').rect(4, 6, 16, 2, 'O').rect(7, 9, 10, 4, 'K').rect(8, 10, 2, 2, 'S').rect(14, 10, 2, 2, 'S').rect(10, 11, 4, 1, 'B')
+      .rect(6, 15, 12, 1, '#').rect(6, 16, 1, 4, '#').rect(17, 16, 1, 4, '#').rect(7, 16, 10, 4, 'G').rect(9, 18, 1, 1, 'K').rect(14, 18, 1, 1, 'K')
+      .pxs([[3, 5], [20, 5], [3, 18], [20, 18]], 'S') },
+  pVoice: { is: 'a microphone on its stand: the singer',
+    12: P => { P.rect(4, 1, 4, 6, 'm').rect(3, 2, 6, 4, 'm').rect(5, 8, 2, 1, 'd').rect(3, 9, 6, 2, 'd').outline(); return grille(P, 3, 1, [' xxxx ', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', ' xxxx ']).px(4, 2, 'W'); },
+    16: P => { P.rect(6, 2, 4, 8, 'm').rect(5, 3, 6, 6, 'm').rect(2, 6, 2, 6, 'd').rect(12, 6, 2, 6, 'd').rect(2, 10, 12, 2, 'd').rect(7, 12, 2, 2, 'd').outline();
+      return grille(P, 5, 2, [' xxxx ', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', 'xxxxxx', ' xxxx ']).px(6, 3, 'W'); },
+    24: P => { P.rect(9, 2, 6, 12, 'm').rect(8, 3, 8, 10, 'm').rect(7, 4, 10, 8, 'm').rect(4, 8, 2, 9, 'd').rect(18, 8, 2, 9, 'd').rect(4, 15, 16, 2, 'd').rect(11, 17, 2, 3, 'd').rect(7, 20, 10, 2, 'd').outline();
+      return grille(P, 7, 2, ['  xxxxxx  ', ' xxxxxxxx ', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', ' xxxxxxxx ', '  xxxxxx  ']).rect(9, 4, 2, 1, 'W').px(8, 5, 'W'); } },
+  pMangle: { is: 'a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them',
+    12: P => P.rect(1, 1, 7, 2, 'w').rect(1, 4, 7, 2, 'w').rect(9, 1, 2, 2, 'r').rect(2, 7, 5, 4, 'W').outline()
+      .rect(3, 9, 2, 1, 'K').rect(4, 8, 1, 1, 'K').rect(5, 8, 1, 1, 'K'),
+    16: P => P.rect(2, 2, 9, 3, 'w').rect(2, 6, 9, 3, 'w').rect(12, 2, 2, 3, 'r').rect(3, 10, 7, 4, 'W').outline()
+      .rect(4, 12, 2, 1, 'K').rect(5, 10, 1, 2, 'K').rect(7, 11, 2, 1, 'K').rect(8, 10, 1, 1, 'K'),
+    24: P => P.bits(3, 2, [' wwwwwwwwwwww ', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', ' wwwwwwwwwwww ', '              ',
+      ' wwwwwwwwwwww ', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', 'wwwwwwwwwwwwww', ' wwwwwwwwwwww ']).rect(18, 3, 4, 2, 'm').rect(20, 5, 2, 5, 'm').rect(20, 10, 2, 3, 'r').rect(5, 14, 10, 8, 'W').outline()
+      .rect(7, 19, 2, 2, 'K').rect(11, 18, 2, 2, 'K').rect(8, 16, 1, 3, 'K').rect(12, 16, 1, 2, 'K').rect(8, 16, 5, 1, 'K') },
   pMix: { is: 'three faders: the mixer',
-    12: P => { for (const x of [2, 6, 10]) P.rect(x, 0, 1, 12, '#'); return P.rect(0.5, 7, 4, 2, 'm').rect(4.5, 2, 4, 2, 'm').rect(8.5, 5, 3, 2, 'm').outline().rect(1, 7, 3, 1, 'E').rect(5, 2, 3, 1, 'E').rect(9, 5, 2, 1, 'E'); } },
+    12: P => { P.rect(1, 7, 3, 2, 'm').rect(4, 2, 3, 2, 'm').rect(7, 5, 3, 2, 'm').outline(); for (const x of [2, 5, 8]) slot(P, x, 1, 10); return P; },
+    16: P => { P.rect(2, 9, 3, 4, 'm').rect(6, 3, 3, 4, 'm').rect(10, 6, 3, 4, 'm').outline(); for (const x of [3, 7, 11]) slot(P, x, 1, 14); return P; },
+    24: P => { P.rect(3, 13, 5, 7, 'm').rect(9, 3, 5, 7, 'm').rect(15, 8, 5, 7, 'm').outline(); for (const x of [5, 11, 17]) slot(P, x, 1, 22); return P.rect(3, 16, 5, 1, 'E').rect(9, 6, 5, 1, 'E').rect(15, 11, 5, 1, 'E'); } },
   pPerform: { is: 'four drum pads, one lit: play it live',
-    12: P => P.rect(1, 1, 4, 4, 'm').rect(7, 1, 4, 4, 'o').rect(1, 7, 4, 4, 'm').rect(7, 7, 4, 4, 'm').outline().rect(0, 5, 12, 1, '.').rect(5, 0, 1, 12, '.').outline() },
+    12: P => P.rect(1, 1, 4, 4, 'm').rect(6, 1, 4, 4, 'o').rect(1, 6, 4, 4, 'm').rect(6, 6, 4, 4, 'm').outline(),
+    16: P => P.rect(2, 2, 5, 5, 'm').rect(8, 2, 5, 5, 'o').rect(2, 8, 5, 5, 'm').rect(8, 8, 5, 5, 'm').outline(),
+    24: P => P.rect(2, 2, 9, 9, 'm').rect(12, 2, 9, 9, 'o').rect(2, 12, 9, 9, 'm').rect(12, 12, 9, 9, 'm').outline() },
   pBand: { is: 'a chart of the stars: the band, Stellate',
-    12: P => P.rect(1, 1, 10, 10, 'k').outline().line(3, 8, 6, 3, 'U').line(6, 3, 9, 7, 'U').bits(2, 7, [' J ', 'JJJ', ' J ']).bits(5, 2, [' J ', 'JJJ', ' J ']).bits(8, 6, [' J ', 'JJJ', ' J ']) },
+    12: P => P.rect(1, 1, 10, 10, 'k').outline().line(3, 8, 6, 3, 'U').line(6, 3, 9, 7, 'U').bits(2, 7, [' J ', 'JJJ', ' J ']).bits(5, 2, [' J ', 'JJJ', ' J ']).bits(8, 6, [' J ', 'JJJ', ' J ']),
+    16: P => { P.rect(2, 2, 12, 12, 'k').outline().line(4, 11, 7, 5, 'U').line(7, 5, 11, 9, 'U');
+      for (const [x, y] of [[4, 11], [7, 5], [11, 9]]) P.bits(x - 1, y - 1, [' J ', 'JWJ', ' J ']); return P.px(11, 4, 'S').px(4, 6, 'S'); },
+    24: P => { P.rect(2, 2, 20, 20, 'k').outline().line(5, 17, 9, 8, 'U').line(9, 8, 15, 13, 'U').line(15, 13, 19, 5, 'U');
+      for (const [x, y] of [[5, 17], [9, 8], [15, 13], [19, 5]]) P.bits(x - 2, y - 2, ['  J  ', '  J  ', 'JJWJJ', '  J  ', '  J  ']); return P.pxs([[13, 5], [4, 5], [18, 19], [11, 18], [7, 12]], 'S'); } },
   pFiles: { is: 'a box of floppy disks: your songs',
-    12: P => P.rect(2, 1, 4, 5, 'b').rect(6, 2, 4, 4, 'o').outline().rect(1, 6, 10, 5, 'n').outline().rect(3, 1, 2, 1, 'M').rect(7, 2, 2, 1, 'M').rect(3, 8, 6, 1, 'W') },
-  mPOLY: { is: 'a keyboard lit blue: a poly track, chords',
-    12: P => P.rect(1, 2, 10, 9, 'b').outline().rect(4, 7, 1, 4, '#').rect(8, 7, 1, 4, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K') },
+    12: P => P.rect(2, 1, 4, 5, 'b').rect(7, 2, 3, 4, 'o').rect(1, 6, 10, 5, 'n').outline().keyline('n').rect(3, 8, 6, 1, 'W'),
+    16: P => P.rect(3, 2, 5, 7, 'b').rect(9, 3, 5, 6, 'o').rect(2, 9, 12, 5, 'n').outline().keyline('n').rect(3, 2, 5, 2, 'M').rect(9, 3, 5, 2, 'M').px(6, 2, 'K').px(12, 3, 'K').rect(6, 11, 4, 1, 'K'),
+    24: P => P.rect(3, 2, 6, 11, 'b').rect(10, 4, 5, 9, 'o').rect(16, 3, 5, 10, 'g').rect(2, 13, 20, 8, 'n').outline().keyline('n')
+      .rect(5, 2, 2, 3, 'M').rect(11, 4, 3, 3, 'M').rect(17, 3, 3, 3, 'M').rect(8, 16, 8, 2, 'W').rect(10, 19, 4, 1, 'K') },
+  mPOLY: { is: 'a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue)',
+    12: P => P.rect(1, 2, 10, 8, 'U').outline().rect(4, 7, 1, 3, '#').rect(7, 7, 1, 3, '#').rect(3, 2, 2, 5, 'K').rect(7, 2, 2, 5, 'K'),
+    16: P => P.rect(2, 3, 11, 10, 'U').outline().rect(5, 9, 1, 4, '#').rect(9, 9, 1, 4, '#').rect(4, 3, 3, 6, 'K').rect(8, 3, 3, 6, 'K'),
+    24: P => P.rect(2, 4, 19, 16, 'U').outline().rect(5, 13, 1, 7, '#').rect(9, 13, 1, 7, '#').rect(13, 4, 1, 16, '#').rect(17, 13, 1, 7, '#')
+      .rect(4, 4, 3, 9, 'K').rect(8, 4, 3, 9, 'K').rect(16, 4, 3, 9, 'K').rect(3, 5, 1, 13, 'W') },
   mMONO: { is: 'one note with its flag: a mono line',
-    12: P => P.ell(4, 9, 3, 2, 'o').rect(6, 1, 1.6, 8, 'o').poly([[6, 1], [10, 4], [10, 7], [7.6, 4.5]], 'o').outline() },
+    12: P => P.bits(1, 1, ['     ooo  ', '     oooo ', '     oo oo', '     oo oo', '     oo   ', '     oo   ', ' oooooo   ', 'ooooooo   ', 'oooooo    ', ' oooo     ']).outline(),
+    16: P => P.bits(2, 2, ['       ooo  ', '       oooo ', '       oo oo', '       oo oo', '       oo oo', '       oo    ', '       oo    ', '  ooooooo    ', ' oooooooo    ', 'ooooooooo    ', 'oooooooo     ', ' oooooo      ']).outline(),
+    24: P => P.bits(3, 2, ['          oooo     ', '          ooooo    ', '          oooooo   ', '          ooooooo  ', '          ooo oooo ', '          ooo  oooo', '          ooo   ooo', '          ooo   ooo', '          ooo   ooo', '          ooo  ooo ', '          ooo      ', '          ooo      ',
+      '    ooooooooo      ', '  ooooooooooo      ', ' oooooooooooo      ', 'ooooooooooooo      ', 'oooooooooooo       ', 'ooooooooooo        ', ' ooooooooo         ', '   ooooo           ']).outline() },
   mDRUMS: { is: 'a snare drum: a drum track',
-    12: P => P.rect(1, 4, 10, 6, 'r').ell(6, 10, 5, 1.5, 'r').ell(6, 4, 5, 1.6, 'w').outline().ell(6, 4, 5, 1.6, 'w').line(1, 7, 10, 7, 'W') },
+    12: P => P.rect(1, 4, 10, 6, 'r').ell(6, 10, 5, 1.5, 'r').ell(6, 4, 5, 1.6, 'w').outline().ell(6, 4, 5, 1.6, 'w').line(1, 7, 10, 7, 'W'),
+    16: P => P.rect(2, 4, 12, 8, 'r').bits(3, 12, ['rrrrrrrrrr', '  rrrrrr  ']).bits(2, 2, ['   wwwwww   ', ' wwwwwwwwww ', 'wwwwwwwwwwww', ' wwwwwwwwww ', '   wwwwww   ']).outline().keyline('w')
+      .rect(2, 10, 12, 1, 'W').rect(5, 8, 1, 5, '#').rect(10, 8, 1, 5, '#'),
+    24: P => P.rect(3, 6, 18, 13, 'r').bits(3, 19, ['  rrrrrrrrrrrrrr  ', '     rrrrrrrr     ']).bits(3, 3, ['     wwwwwwww     ', '  wwwwwwwwwwwwww  ', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '  wwwwwwwwwwwwww  ', '     wwwwwwww     ']).outline().keyline('w')
+      .rect(3, 17, 18, 1, 'W').rect(8, 11, 1, 9, '#').rect(15, 11, 1, 9, '#') },
+  singer: { is: 'a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour)',
+    16: P => P.bits(3, 2, [' nnnnnn ', 'nnnnnnnn', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', ' ssssss ', '  ssss  ', '   ss   ']).bits(2, 11, [' ++++++++ ', '++++++++++', '++++++++++']).outline()
+      .px(5, 5, 'K').px(8, 5, 'K').rect(6, 7, 2, 2, 'K').rect(13, 2, 1, 5, 'K').px(14, 3, 'K').rect(12, 6, 2, 2, 'K'),
+    24: P => P.bits(6, 2, ['   nnnnnn   ', ' nnnnnnnnnn ', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', 'ssssssssssss', ' ssssssssss ', '  ssssssss  ', '   ssssss   ', '    ssss    ', '    ssss    '])
+      .bits(2, 16, ['   ++++++++++++   ', ' ++++++++++++++++ ', '++++++++++++++++++', '++++++++++++++++++', '++++++++++++++++++', '++++++++++++++++++']).outline()
+      .rect(9, 8, 1, 2, 'K').rect(14, 8, 1, 2, 'K').bits(10, 10, [' KK ', 'KKKK', ' KK ']).rect(21, 2, 1, 7, 'K').px(22, 3, 'K').px(22, 4, 'K').rect(19, 8, 3, 2, 'K') },
 };
-void sin; void saw; void tri; void quaver;
+void sin; void saw; void tri;

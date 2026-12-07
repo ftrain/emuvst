@@ -14,7 +14,7 @@
 //   node tools/make_songs.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'songs');
+const UI = path.join(__dirname, '..', 'ui'), OUT = process.env.S88_SONGS_OUT || path.join(UI, 'songs'); // (S88_SONGS_OUT: elsewhere, for tools/check_songs.js)
 global.window = {};
 require(path.join(UI, 'model.js'));
 const M = window.S88;
