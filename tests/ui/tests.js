@@ -491,6 +491,25 @@ module.exports = (H, assert) => {
     assert.strictEqual(U.page, 'arrange', 'the journey made: ARRANGE'); H.frames(1); assert(H.texts.some(t => /^P\d+$/.test(t.s)), 'ARRANGE shows a program change');
     V.undo(); H.frames(1); assert.strictEqual(json(), before, 'one undo brings the song back'); C.exec('band.journeyClear');
   };
+  T['band: after a BUILD the CHORDS library leads with the genre\'s sequences (its changes, its style\'s idioms) in the song\'s key and scale; the header shows the scale'] = async () => {
+    const seed0 = U.band.seed; U.band.seed = 3; U.band.themes = null; const before = json();
+    for (const [genre, scale, want] of [['BLUES', 'MIXOLYDIAN', 'TWELVE'], ['METAL', 'PHRYGIAN', 'i bVI bVII'], ['FLAMENCO', 'PHRYGIAN', 'ANDALUSIAN'], ['JAZZ', 'MAJOR', 'II-V-I'], ['GAMELAN', 'PENTA MAJOR', 'DRONE']]) {
+      await V.bandBuild(genre); H.frames(1);
+      assert.strictEqual(M.song.band.genre, genre); assert.strictEqual(M.song.scale, scale, genre + ': the scale');
+      assert(H.texts.some(t => t.s === scale), genre + ': the header shows ' + scale);
+      H.page('chords'); H.frames(1);
+      const lib = V.chordLib(M.song), gen = lib.findIndex(x => x.head === 'GENERAL');
+      assert.strictEqual(lib[0].head, genre, genre + ': the library leads with it: ' + JSON.stringify(lib[0]));
+      assert(gen > 1 && lib.slice(gen + 1).length === window.S88Chords.LIBRARY.length, genre + ': then GENERAL, then the general library');
+      assert(lib.slice(1, gen).some(x => x.name.startsWith(want) || x.name === want), genre + ': ' + want + ' among ' + lib.slice(1, gen).map(x => x.name).join(', '));
+      assert(H.texts.some(t => t.s === genre) && H.hit('ch.lib.1'), genre + ': drawn at the top of the list');
+      const n = M.song.progs.length, i = lib.findIndex(x => x.name === lib[1].name);
+      C.exec('prog.library', { lib: i }); assert.strictEqual(M.song.progs.length, n + 1, genre + ': a sequence from it');
+      assert.deepStrictEqual(M.song.progs[n].chords.map(c => c.deg + c.q), lib[i].chords.map(c => c.deg + c.q)); V.undo();
+      C.exec('prog.library', { lib: 0 }); assert.strictEqual(M.song.progs.length, n, 'a caption is not a sequence');
+    }
+    while (window.S88Doc.canUndo() && json() !== before) V.undo(); U.band.seed = seed0;
+  };
   T['band: a chant\'s long lyric builds (ORGANUM, seed 8735: 429 characters; the schema took 400 and BUILD did nothing)'] = async () => {
     const seed0 = U.band.seed; U.band.seed = 8735; U.band.themes = null; const before = json();
     await V.bandBuild('ORGANUM'); H.frames(1);

@@ -1660,7 +1660,7 @@ B.build = (song, o) => {
   if (lift) applyLift(res.bars, lift, [1, 2, 3], m => B.rangeFor(B.soundFor(g, m), m));
   const out = B.initSong(0);
   out.tables = [];
-  const scale = SCALE_NAME[gx.modeName] || 'MINOR';
+  const scale = B.scaleOfGenre(g.name) || SCALE_NAME[gx.modeName] || 'MINOR'; // (the genre's mode on the machine: B.scaleOfGenre)
   const units = unitsOf(K, form);
   const { progs, ofSec } = progsOf(K, units, H, lift);
   // every pitched member written against the home chord of its section, following (DEGREE): change the chords and it
@@ -1682,7 +1682,7 @@ B.build = (song, o) => {
   out.progs = progs;
   scenesAndSections(out, K, units, perTrack, ofSec);
   out.bpm = g.bpm; out.swing = clamp(50 + Math.round(gx.swing / 4), 50, 75); out.swingDiv = gx.walk || g.plan === 'HEAD' || g.plan === 'BLUES' || g.meter === '128' ? 8 : 16;
-  out.key = K.key; out.scale = SCALE_NAME[gx.modeName] || 'MINOR';
+  out.key = K.key; out.scale = scale;
   out.name = (o.name || (g.name + ' ' + (seed % 100))).toUpperCase().slice(0, 16);
   out.fx = fxFor(g);
   out.band = null;
@@ -1881,7 +1881,7 @@ B.buildJourney = (song, o) => {
   let at = 0;
   units.secs.forEach((s, ui) => { if (!out.tempo.length || out.tempo[out.tempo.length - 1].bpm !== s.gx.g.bpm) out.tempo.push({ bar: at, bpm: s.gx.g.bpm }); at += out.sections[ui].bars; });
   out.swing = clamp(50 + Math.round(gx0.swing / 4), 50, 75); out.swingDiv = 16;
-  out.key = K.key; out.scale = SCALE_NAME[gx0.modeName] || 'MINOR';
+  out.key = K.key; out.scale = B.scaleOfGenre(g0.name) || SCALE_NAME[gx0.modeName] || 'MINOR'; // (the opening section's: a song has one scale; each section's own is B.sectionScales)
   out.name = (o.name || names.map(n => n.split(' ')[0]).join('>')).slice(0, 16);
   out.fx = fxFor(g0); out.band = null;
   keepBand(out, K, form, H, { genre: g0.name, journey: names, themes: gx0.texts, members, seed, words: res.words,
@@ -2212,8 +2212,12 @@ B.moreLike = (song0, o) => {
     const dom = c.q === '7' || c.q === '9' || /^V$/i.test(c.deg || '');
     c.q = respell(c.q, tg.chord || 'PLAIN', dom && c.q !== 'MAJ' ? true : c.q === '7');
   }));
-  const tScale = SCALE_NAME[tg.mode] || 'MINOR', sScale = song.scale || 'MINOR', minorish = s => /MINOR|DORIAN|PHRYGIAN|HARMONIC/.test(s);
-  if (h01(seed, 22) < a && minorish(tScale) === minorish(sScale)) song.scale = tScale; // (the same colour: a mode, not a flip of major and minor)
+  // the scale: the target's from half way (the song more it than itself), below that a mode of the same colour by the
+  // dice; the notes and chords moved degree for degree (B.modeShift). A journey keeps the scale it opens in (a song has
+  // one: each section's genre is its own, B.sectionScales)
+  const tScale = B.scaleOfGenre(tg.name) || 'MINOR', sScale = song.scale || 'MINOR', minorish = s => /MINOR|DORIAN|PHRYGIAN|HARMONIC|BLUES|PELOG/.test(s);
+  if (!o.journey && (a >= 0.5 || (h01(seed, 22) < a && minorish(tScale) === minorish(sScale)))) B.modeShift(song, tScale);
+  info.scale = song.scale;
   if (h01(seed, 23) < a) song.fx = clone(T.R.fx);
   song.mix = Object.assign({}, song.mix || {}, a >= 0.5 ? clone(T.R.mix || {}) : {});
   song.band = Object.assign({}, song.band || {}, { moreLike: info });
@@ -2294,6 +2298,141 @@ B.journeyMix = async (song0, call) => {
   for (const [gn, w] of sorted) { acc += w; if (acc >= total / 2) { gm = gn; break; } }
   song.mix = Object.assign({}, song.mix || {}, { gain: Math.round(gm * 10) / 10 });
   song.band.moreLike = Object.assign({}, info, { mix: { perSection: true, lanes: laned.length, gain: song.mix.gain } });
+  return song;
+};
+
+// ======================================================================= the song's scale, and the chords of its genres
+// A genre's scale: its mode's name on the machine (SCALE_NAME: every mode genres.json uses; PMAJ, which the composer
+// writes as ION, is PENTA MAJOR). A song's genres: what it was built as (song.band.genre), a JOURNEY's a section
+// each (song.band.form through song.band.units), MORE LIKE's target (or its sections' genres on a journey).
+B.scaleOfGenre = name => { const g = BY.get(name); return g ? SCALE_NAME[g.mode] || SCALE_NAME[MODES[g.mode] ? g.mode : 'AEO'] : null; };
+// the seven degrees a chord's numeral counts in (the engine's, src/stellate88/Chords.cpp: the scale's own when it has
+// seven, else the major scale's), and the seven-note mode a scale's notes come from (its colour: MORE LIKE's moves)
+const degreesOf = scale => { const sc = SCALE_STEPS[scale]; return sc && sc.length === 7 ? sc : SCALE_STEPS.MAJOR; };
+const PARENT7 = { 'PENTA MAJOR': 'MAJOR', 'PENTA MINOR': 'MINOR', BLUES: 'MINOR', PELOG: 'PHRYGIAN', CHROMATIC: 'MAJOR' };
+const colourOf = scale => { const sc = SCALE_STEPS[scale]; return sc && sc.length === 7 ? sc : SCALE_STEPS[PARENT7[scale] || 'MAJOR']; };
+// each song section's genre (null where it has none); the song's genres, the section `at`'s first
+B.sectionGenres = song => {
+  const b = (song && song.band) || {}, secs = (song && song.sections) || [], ml = b.moreLike;
+  if (ml && ml.amount > 0) return secs.map((_, k) => ml.journey ? ((ml.sections || [])[k] || {}).genre || ml.to : ml.to);
+  if (Array.isArray(b.journey) && Array.isArray(b.form) && Array.isArray(b.units)) return secs.map((_, k) => { const u = b.units[k], f = u && b.form[u.si]; return (f && f.genre) || b.genre || null; });
+  return secs.map(() => b.genre || null);
+};
+B.songGenres = (song, at) => {
+  const per = B.sectionGenres(song), b = (song && song.band) || {}, out = [];
+  const add = g => { if (g && BY.has(g) && !out.includes(g)) out.push(g); };
+  add(per[clamp(at | 0, 0, Math.max(0, per.length - 1))]);
+  per.forEach(add); if (b.moreLike && b.moreLike.amount > 0) add(b.moreLike.from); add(b.genre); (b.journey || []).forEach(add);
+  return out;
+};
+// a genre's style (the idioms its players reach for): B.styleOf where the composer has it, else read from its name
+// and family
+const STYLE_RX = [['METAL', /METAL|DOOM|SLUDGE|DJENT|GRIND|THRASH|METALCORE/], ['FLAMENCO', /FLAMENCO|RUMBA|SEVILLAN|BULERIA|ANDALU/], ['LATIN', /REGGAETON|DEMBOW/],
+  ['REGGAE', /REGGAE|\bDUB\b|SKA|ROCKSTEADY|DANCEHALL|LOVERS/], ['BLUES', /BLUES|BOOGIE|SHUFFLE/], ['GOSPEL', /GOSPEL|SPIRITUAL/], ['RAGTIME', /RAGTIME|STRIDE|DIXIE|TRAD JAZZ|MARABI|BARBERSHOP/],
+  ['JAZZ', /JAZZ|BEBOP|\bBOP\b|SWING|BIG BAND/], ['FUNK', /FUNK|DISCO/], ['SOUL', /SOUL|MOTOWN|R&B|RNB|NEW JACK/], ['DOOWOP', /DOO-?WOP/],
+  ['CITYPOP', /CITY POP|YACHT|SMOOTH|AOR/], ['PUNK', /PUNK|GRUNGE|EMO\b|HARDCORE/], ['ROCK', /ROCK|SURF|PSYCH|KRAUT|GARAGE ROCK|SHOEGAZE|SPY/],
+  ['HIPHOP', /HIP|RAP|TRAP|DRILL|GRIME|BOOM BAP|LO-FI|TRIP HOP|PHONK/], ['DANCE', /HOUSE|TECHNO|TRANCE|RAVE|GARAGE|DRUM|JUNGLE|BREAK|DUBSTEP|EDM|ELECTRO|IDM|EURO|BIG BEAT|FOOTWORK|GQOM|KWAITO|AMAPIANO|SYNTHWAVE/],
+  ['TANGO', /TANGO|FADO|KLEZMER|REBETIKO/], ['LATIN', /BOSSA|SAMBA|SALSA|CUMBIA|MERENGUE|BACHATA|MAMBO|\bSON\b|CHA|LATIN|SOCA|CALYPSO|MARIACHI/],
+  ['AFRO', /AFRO|HIGHLIFE|JUJU|SOUKOUS|MBAQANGA|ETHIO|KWASSA|COUPE/], ['MODAL', /AMBIENT|DRONE|NEW AGE|RAGA|GAMELAN|TARAB|MAQAM|ARABESQUE|GAGAKU|RAI\b|MAHRAGANAT/],
+  ['CHANT', CHANT], ['CLASSICAL', /CHORALE|MINUET|BAROQUE|CLASSICAL|ORCHESTRAL|BALLAD|MARCH|WALTZ/], ['COUNTRY', /COUNTRY|BLUEGRASS|FOLK|HONKY|WESTERN|POLKA|JIG|REEL/]];
+const styleGuess = g => { for (const s of [g.name, g.family]) for (const [st, rx] of STYLE_RX) if (rx.test(s || '')) return st; return 'POP'; };
+const styleOfGenre = g => { let s = null; try { s = typeof B.styleOf === 'function' ? B.styleOf(g.name) : null; } catch (e) { s = null; } s = s && typeof s === 'object' ? s.style || s.name : s;
+  return s && IDIOMS[String(s).toUpperCase()] ? String(s).toUpperCase() : styleGuess(g); };
+// the idioms: [name, numerals (degrees of the MAJOR scale, flats and sharps as written: bVII is a whole step under the
+// tonic whatever the mode), bars a chord, for a major genre (M), a minor one (m) or either]
+const IDIOMS = {
+  BLUES: [['12-BAR BLUES', 'I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7', 1, 'M'], ['QUICK CHANGE', 'I7 IV7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7', 1, 'M'], ['8-BAR BLUES', 'I7 V7 IV7 IV7 I7 V7 I7 V7', 1, 'M'],
+    ['MINOR BLUES', 'i7 i7 i7 i7 iv7 iv7 i7 i7 bVI7 V7 i7 V7', 1, 'm'], ['BLUES TURNAROUND', 'I7 IV7 I7 V7', 1, '']],
+  JAZZ: [['II-V-I', 'ii7 V7 Imaj7 Imaj7', 1, 'M'], ['RHYTHM CHANGES', 'Imaj7 vi7 ii7 V7 iii7 VI7 ii7 V7', 0.5, 'M'], ['RHYTHM BRIDGE', 'III7 III7 VI7 VI7 II7 II7 V7 V7', 1, 'M'],
+    ['TURNAROUND', 'Imaj7 VI7 ii7 V7', 1, 'M'], ['BACKDOOR', 'iv7 bVII7 Imaj7 Imaj7', 1, 'M'], ['MINOR II-V-I', 'ii7b5 V7 i7 i7', 1, 'm'], ['CYCLE OF FIFTHS', 'ii7 V7 Imaj7 IVmaj7 vii7b5 III7 vi7 vi7', 1, '']],
+  METAL: [['i bVI bVII', 'i5 bVI5 bVII5 i5', 1, ''], ['PHRYGIAN RIFF', 'i5 bII5 i5 bII5', 1, ''], ['GALLOP', 'i5 bVI5 bIII5 bVII5', 1, ''], ['CHROMATIC DOOM', 'i5 bII5 bIII5 bII5', 1, ''], ['EPIC', 'i bVI bIII bVII', 1, '']],
+  FLAMENCO: [['ANDALUSIAN', 'iv bIII bII I', 1, ''], ['ANDALUSIAN (MINOR)', 'i bVII bVI V', 1, ''], ['PHRYGIAN CADENCE', 'bII I', 2, ''], ['RUMBA', 'i iv V7 i', 1, '']],
+  REGGAE: [['ONE DROP', 'I IV', 2, 'M'], ['ONE DROP (MINOR)', 'i iv', 2, 'm'], ['ROCKERS', 'i bVII', 2, 'm'], ['RIDDIM', 'I vi IV V', 1, 'M'], ['SKANK', 'I IV V IV', 1, 'M']],
+  GOSPEL: [['GOSPEL TURNAROUND', 'I I7 IV #ivo I vi7 ii7 V7', 0.5, ''], ['CHURCH I-vi-ii-V', 'I vi7 ii7 V7', 1, ''], ['THREE-SIX-TWO-FIVE', 'iii7 VI7 ii7 V7', 1, ''], ['PLAGAL AMEN', 'I IV I IV', 1, ''], ['SEVEN-THREE', 'I iii7 IV V', 1, '']],
+  RAGTIME: [['RAGTIME CIRCLE', 'III7 VI7 II7 V7', 1, ''], ['I-VI-II-V', 'I VI7 II7 V7', 1, ''], ['MINOR PLAGAL', 'I I7 IV iv', 1, ''], ['STRAIN', 'I I V7 V7 V7 V7 I I', 1, '']],
+  FUNK: [['ONE-CHORD VAMP', 'i7', 4, 'm'], ['ONE-CHORD (DOMINANT)', 'I9', 4, 'M'], ['DORIAN TWO', 'i7 IV7', 2, 'm'], ['TWO-CHORD', 'I7 IV7', 2, 'M'], ['DISCO', 'ii7 V7 Imaj7 vi7', 1, '']],
+  SOUL: [['FIFTIES', 'I vi IV V', 1, 'M'], ['SOUL TWO', 'ii7 V7', 2, ''], ['MOTOWN', 'I IV I V', 1, 'M'], ['MINOR SOUL', 'i7 iv7 bVII7 bIIImaj7', 1, 'm']],
+  DOOWOP: [['DOO-WOP', 'I vi IV V', 1, ''], ['I-vi-ii-V', 'I vi ii V', 1, '']],
+  CITYPOP: [['CITY DESCENT', 'IVmaj7 III7 vi7 v7 I7', 1, ''], ['ii-V-iii-vi', 'ii7 V7 iii7 vi7', 1, ''], ['ROYAL ROAD', 'IVmaj7 V7 iii7 vi7', 1, '']],
+  PUNK: [['THREE CHORDS', 'I IV V IV', 1, 'M'], ['I-V-vi-IV', 'I V vi IV', 1, 'M'], ['MINOR PUNK', 'i bVI bIII bVII', 1, 'm'], ['POWER', 'I5 bVII5 IV5 I5', 1, '']],
+  ROCK: [['I-IV-V', 'I IV V I', 1, 'M'], ['MIXOLYDIAN', 'I bVII IV I', 1, ''], ['I-V-IV', 'I V IV IV', 1, 'M'], ['AEOLIAN', 'i bVII bVI bVII', 1, 'm'], ['SURF', 'i bVI V7 i', 1, 'm']],
+  HIPHOP: [['TWO-CHORD LOOP', 'i bVI', 2, ''], ['MINOR LOOP', 'i iv', 2, ''], ['LO-FI', 'ii7 V7 Imaj7 vi7', 1, ''], ['DARK', 'i bII', 2, '']],
+  DANCE: [['ANTHEM', 'i bVI bIII bVII', 1, ''], ['POP DROP', 'vi IV I V', 1, 'M'], ['MINOR VAMP', 'i bVII bVI bVII', 1, 'm'], ['DEEP', 'i7 iv7', 2, ''], ['HOUSE', 'ii7 V7 Imaj7 vi7', 1, 'M']],
+  TANGO: [['TANGO', 'i V7 V7 i', 1, ''], ['MINOR CADENCE', 'i iv V7 i', 1, ''], ['LAMENT', 'i bVII bVI V7', 1, ''], ['RELATIVE', 'i bIII bVII i', 1, '']],
+  LATIN: [['BOSSA', 'Imaj7 II7 ii7 V7', 1, 'M'], ['MONTUNO', 'I IV V IV', 0.5, 'M'], ['MINOR MONTUNO', 'i iv V7 iv', 0.5, 'm'], ['CUMBIA', 'I V7', 2, ''], ['REGGAETON', 'i bVI bIII bVII', 1, 'm']],
+  AFRO: [['HIGHLIFE', 'I IV I V', 1, ''], ['AFROBEAT VAMP', 'i7 iv7', 2, ''], ['AMAPIANO', 'ii7 V7 Imaj7 vi7', 1, ''], ['PALMWINE', 'I V7 I IV', 1, '']],
+  MODAL: [['DRONE', 'I', 4, ''], ['TWO-CHORD DRIFT', 'Imaj7 IVmaj7', 2, ''], ['LYDIAN DRIFT', 'I II', 2, ''], ['MAQAM TURN', 'I bII I bVII', 1, '']],
+  CHANT: [['DRONE', 'I', 4, ''], ['FIFTH', 'I5', 4, '']],
+  CLASSICAL: [['CADENCE', 'I IV V I', 1, ''], ['CANON', 'I V vi iii IV I IV V', 1, 'M'], ['CIRCLE', 'I IV viio iii vi ii V I', 1, 'M'], ['LAMENT', 'i bVII bVI V', 1, 'm'], ['MINOR CADENCE', 'i iv V i', 1, 'm']],
+  COUNTRY: [['I-IV-V', 'I IV V I', 1, ''], ['TWO-STEP', 'I I IV I V V I I', 1, ''], ['TEXAS', 'I II7 V7 I', 1, ''], ['WALTZ', 'I V7 V7 I', 1, '']],
+  POP: [['I-V-vi-IV', 'I V vi IV', 1, 'M'], ['vi-IV-I-V', 'vi IV I V', 1, 'M'], ['FIFTIES', 'I vi IV V', 1, 'M'], ['MINOR POP', 'i bVI bIII bVII', 1, 'm'], ['ROYAL ROAD', 'IV V iii vi', 1, '']],
+};
+const MAJ_STEPS = [0, 2, 4, 5, 7, 9, 11];
+// a numeral (on the major scale) as a pitch class over the tonic and a quality
+function numeral(tok) {
+  const m = /^(b|#)?([ivIV]+)(o|\+)?(maj7|7b5|7|9|6|5)?$/.exec(tok); if (!m) return null;
+  const d = ROMAN.indexOf(m[2].toUpperCase()); if (d < 0) return null;
+  const minor = m[2] === m[2].toLowerCase(), x = m[4] || '';
+  let q = m[3] === 'o' ? 'DIM' : m[3] === '+' ? 'AUG' : minor ? 'MIN' : 'MAJ';
+  if (x === '7') q = minor ? 'M7' : '7'; else if (x === 'maj7') q = 'MAJ7'; else if (x === '7b5') q = 'M7B5'; else if (x === '9') q = minor ? 'MIN9' : '9'; else if (x === '6') q = minor ? 'M6' : '6'; else if (x === '5') q = '5';
+  return { pc: mod(MAJ_STEPS[d] + (m[1] === 'b' ? -1 : m[1] === '#' ? 1 : 0), 12), q, acc: m[1] || '' };
+}
+// a pitch class over the tonic as a degree of the song's scale: its own, else a flat or a sharp of one
+// (the way it was written first: a raised fourth stays sharp)
+const degreeIn = (pc, steps, acc) => { const k = steps.indexOf(pc); if (k >= 0) return ROMAN[k];
+  const flat = steps.indexOf(mod(pc + 1, 12)), sharp = steps.indexOf(mod(pc - 1, 12));
+  return acc === '#' && sharp >= 0 ? '#' + ROMAN[sharp] : flat >= 0 ? 'b' + ROMAN[flat] : sharp >= 0 ? '#' + ROMAN[sharp] : 'I'; };
+const MINQ = new Set(['MIN', 'M7', 'M6', 'MIN9', 'DIM', 'M7B5']);
+const QSUF = { MAJ: '', MIN: '', 7: '7', M7: '7', MAJ7: 'maj7', DIM: 'o', M7B5: '7b5', AUG: '+', 9: '9', MIN9: '9', 6: '6', M6: '6', 5: '5' };
+const libText = chords => chords.map(c => { const m = /^([b#]?)(.+)$/.exec(c.deg); return m[1] + (MINQ.has(c.q) ? m[2].toLowerCase() : m[2]) + (QSUF[c.q] != null ? QSUF[c.q] : ''); }).join(' ');
+// chords [{pc, q, bars}] as a sequence in the song (degrees of its scale, beats of its bar), the same in a row joined
+const inSong = (list, steps, bpb) => {
+  const out = [];
+  list.forEach(c => { const deg = degreeIn(c.pc, steps, c.acc), beats = Math.max(1, Math.round(c.bars * bpb)), last = out[out.length - 1];
+    if (last && last.deg === deg && last.q === c.q) last.beats += beats; else out.push({ deg, q: c.q, inv: 0, beats }); });
+  return out;
+};
+// a genre's sequences, in the song's key and scale: the changes the composer plays it (verse, chorus, bridge; their
+// names) and its style's idioms. [{name, text, chords, bars}]
+B.genreSequences = (name, song) => {
+  const g = BY.get(name); if (!g) return [];
+  const steps = degreesOf((song && song.scale) || 'MINOR'), bpb = g.meter === '34' ? 3 : 4, out = [], seen = new Set();
+  const mode = MODES[g.mode === 'PMAJ' ? 'ION' : g.mode] || MODES.AEO, minorG = mod(mode[2] - mode[0], 12) === 3;
+  const push = (nm, list) => { const chords = inSong(list, steps, bpb), key = JSON.stringify(chords.map(c => [c.deg, c.q, c.beats])); if (!chords.length || seen.has(key)) return; seen.add(key);
+    out.push({ name: nm.slice(0, 24), text: libText(chords), chords, bars: chords.reduce((a, c) => a + c.beats, 0) / bpb, genre: name }); };
+  (g.cycles || []).forEach((cy, i) => {
+    if (!cy || !cy.length) return;
+    const hold = g.hold && cy.length > 1 && cy.every((d, k) => !k || d !== cy[k - 1]) ? 2 : 1;
+    let n = cy.length; for (let q = 1; q < cy.length; ++q) if (cy.length % q === 0 && cy.every((d, k) => d === cy[k % q])) { n = q; break; }
+    const role = ['VERSE', 'CHORUS', 'BRIDGE'][i] || 'PART ' + (i + 1), cn = (g.cycleNames || [])[i];
+    push((cn && cn !== 'ONE' ? cn + ' · ' : '') + role, cy.slice(0, n).map(d => { const dd = mod(d, 7), dom = g.chord === 'DOM7' || (g.chord === 'JAZZ' && dd === 4); // (as the composer sounds it: harmonise's pcs)
+      return { pc: mode[dd], q: chordOf(mode, g.chord || 'PLAIN', dd, dom, 4).q, bars: n === 1 ? 1 : hold }; }));
+  });
+  (IDIOMS[styleOfGenre(g)] || IDIOMS.POP).filter(x => !x[3] || (x[3] === 'm') === minorG)
+    .forEach(([nm, text, bars]) => { const list = text.split(/\s+/).map(numeral).filter(Boolean).map(c => Object.assign(c, { bars })); push(nm, list); });
+  return out;
+};
+// the CHORDS page's library, the song's own genres first: [{genre, style, scale, items}] (the section `at`'s first)
+B.chordLibrary = (song, at) => B.songGenres(song, at).map(n => ({ genre: n, style: styleOfGenre(BY.get(n)), scale: B.scaleOfGenre(n), items: B.genreSequences(n, song) }));
+B.sectionScales = song => B.sectionGenres(song).map(n => (n && B.scaleOfGenre(n)) || (song && song.scale) || null);
+B.styleOfGenre = n => BY.has(n) ? styleOfGenre(BY.get(n)) : null;
+// a song moved from one scale to another, degree for degree (MORE LIKE's mode): the pitched notes on a degree of the
+// old scale to that degree of the new one; a chord whose quality was its degree's own takes the new one
+// a note in `from` moved to `to`, degree for degree of their colours (a note off the scale stays)
+B.modeNote = (key, from, to) => { const a = colourOf(from), b = colourOf(to); return n => { const d = a.indexOf(mod(n - key, 12)); return d >= 0 ? clamp(n + b[d] - a[d], 0, 127) : n; }; };
+B.modeShift = (song, to) => {
+  const from = song.scale || 'MINOR'; if (from === to) return song;
+  const a = colourOf(from), b = colourOf(to), da = degreesOf(from), db = degreesOf(to), key = song.key | 0;
+  song.scale = to;
+  const move = B.modeNote(key, from, to);
+  if (JSON.stringify(a) !== JSON.stringify(b)) (song.tracks || []).forEach(tr => { if (tr.mode === 3) return; (tr.patterns || []).forEach(p => (p.notes || []).forEach(n => { n.n = move(n.n); })); });
+  // the chords keep their numerals (their functions); one whose quality was its degree's own takes the new one
+  const own = (st, d, q) => { const c = chordOf(st, 'PLAIN', d, false, 4).q, s7 = chordOf(st, 'SEVENS', d, false, 4).q; return q === c ? 'T' : q === s7 ? 'S' : null; };
+  (song.progs || []).forEach(pr => (pr.chords || []).forEach(c => {
+    if (c.root || !c.deg || /^[b#]/.test(c.deg)) return;
+    const d = ROMAN.indexOf(String(c.deg).toUpperCase()), k = d < 0 ? null : own(da, d, c.q);
+    if (k) c.q = chordOf(db, k === 'T' ? 'PLAIN' : 'SEVENS', d, false, 4).q;
+  }));
   return song;
 };
 

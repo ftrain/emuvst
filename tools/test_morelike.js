@@ -37,13 +37,17 @@ for (const [f, song] of songs) {
       if (m.sections.length !== song.sections.length || m.sections.some((s, i) => s.bars !== song.sections[i].bars)) say(who + ': the sections changed');
       if ((m.progs || []).length !== (song.progs || []).length || (m.progs || []).some((p, i) => p.chords.length !== song.progs[i].chords.length || p.chords.some((c, k) => (c.deg || c.root) !== (song.progs[i].chords[k].deg || song.progs[i].chords[k].root)))) say(who + ': a chord root or function changed');
       if (m.tracks.some((t, i) => (t.lyric || '') !== (song.tracks[i].lyric || ''))) say(who + ': a lyric changed');
+      // contours: each pattern's pitches (octave and re-strikes aside) a run of the original's (in the new scale, when
+      // the move took the target's: each note degree for degree, B.modeShift)
+      const modeOf = band.modeNote(song.key | 0, song.scale || 'MINOR', m.scale || 'MINOR');
+      if (amount === 100 && m.scale !== band.scaleOfGenre(genre)) say(who + ': scale ' + m.scale + ', the genre ' + band.scaleOfGenre(genre));
       // contours: each pattern's pitches (octave and re-strikes aside) a run of the original's
       m.tracks.forEach((t, ti) => {
         if (t.mode === 3) return;
         (t.patterns || []).forEach((p, pi) => {
           const o = song.tracks[ti].patterns[pi]; if (!o || !o.notes.length || !p.notes.length) return;
           if (new Set(o.notes.map(x => x.s)).size !== o.notes.length) return; // (a theme is a line: chords have no contour)
-          const a = runs(o.notes.slice().sort((x, y) => x.s - y.s).map(x => x.n)), b0 = runs(p.notes.slice().sort((x, y) => x.s - y.s || x.n - y.n).map(x => x.n));
+          const a = runs(o.notes.slice().sort((x, y) => x.s - y.s).map(x => modeOf(x.n))), b0 = runs(p.notes.slice().sort((x, y) => x.s - y.s || x.n - y.n).map(x => x.n));
           ++contourAll; if ([-24, -12, 0, 12, 24].some(sh => isSub(b0.map(x => x - sh), a))) ++contourOk;
         });
       });
