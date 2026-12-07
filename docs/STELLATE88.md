@@ -2601,6 +2601,63 @@ LO-RES), and the walks reach every new command.
 **Not done yet**: typing a value into a row; copying a table between patches; a driver on the band's instruments;
 the SID's filter as its own model (the driver drives the ISD-88's).
 
+## 25. The genre evaluation: the notes right, the sound wrong (2026-12-06, branch s88-genreeval)
+
+Paul: *"Shoegaze sounds melodically nice but the sound should be big and distorted like the genre. What else is like
+that?"* Earlier: the death-metal singer was a soprano, over an upright bass and clean guitars. None of us can listen, so
+the band's songs are measured against what each style's records sound like.
+
+- **The style.** g.family is the row's template lineage (COUNTRY holds QAWWALI and MAMBO; BLUES holds HEAVY METAL), so
+  targets and rules key on a style: `B.styleOf(g)` in ui/stellate.js, 39 of them (`B.STYLES`). A curated tag wins
+  (`B.setStyles({NAME: style})`, `g.style` in the row, or the casting overlay's `B.productionStyleOf`, 27.6), else a guess from the name
+  (`B.STYLE_NAMES`, `B.STYLE_RULES`), else from the family (`B.FAMILY_STYLES`).
+- **The targets** (tools/genre_targets.json): per style, and for 101 well-known genres on their own, a range for each of
+  15 dimensions: DRIVE (the most driven pitched track's spectral flatness and crest), LOUD (LUFS), PLR, LRA, WIDTH (side
+  over mid), LOW MONO (L/R correlation under 120 Hz), DENSITY (spectral flatness), ONSETS a beat, BRIGHT (centroid),
+  DRY/WET (direct to reverberant), TAIL (the send effects' T60), LOW END (energy under 100 Hz), and the singer's F0,
+  roughness and level. Written from how the records are made, widened for an eight-track machine; a miss is the distance
+  outside the range in the dimension's scale. Each dimension's misses map to a root cause and who fixes it.
+- **The harness:** `node tools/genre_eval_corpus.js DIR` builds every genre with BAND, seeds 7 and 11 (1032 songs);
+  `build/s88genreeval DIR [ui] [--wav NAMES --wavdir D]` SMART MIXes each with the options BUILD hands the engine, plays
+  40 s from the first section after the intro, and measures the master and every strip. The wet is exact: a second pass
+  with the master's dynamics off, the master less the sum of the strips (the limiter's lookahead, 63 samples, allowed
+  for; with the sends off the residue is under -40 dB). The tail is each slot's impulse through its own DSP (Schroeder),
+  weighted by the wet energy it carries. `node tools/genre_eval.js DIR [--before DIR0] [--html docs/genre-eval.html]`
+  scores, ranks and groups the misses; `cmake --build build --target genreeval` runs all three. Seven minutes on ten
+  cores. `--fxgrid` prints every send effect's impulse energy and T60 against its first parameter.
+- **What it found** (all 516 genres; misses of one scale unit or more): the band stood near mono (WIDTH 28 dB of side
+  under mid; 383 genres), everything was dry (DRY/WET 20 to 37 dB where a hall record sits near 6 and shoegaze near 3;
+  256), the space short (the DSP-88's ROOM is an ambience, T60 0.2 to 0.6 s, and rock, jazz and folk all sat in it; 111),
+  every style at -14 LUFS with 3 dB of limiting (278), too dark (231: EQ and casting), sparse (74), drive where none
+  belongs (65) or none where it is needed (31: shoegaze's WALL, glam and goth guitars), and the wrong singer (19: death,
+  black and doom metal sung clean by a soprano).
+- **SMART MIX's space was blind to the reverb.** It reckoned every reverb's wet alike; the DSP-88's ROOM gives back 5 dB
+  less than a HALL and a GATED room 6 dB more. `reverbEnergyDb` (SmartMix.cpp) is each type's impulse energy against
+  its size (measured with `--fxgrid`), referred so the estimate meets the measured DRR over 16 styles (it had the wet
+  4 dB high). It weighs each return's wet in the space solve (s88-smarteq's: one gain for the returns that a second run
+  leaves alone); nothing else moves (the SMART MIX corpus measured the same, so no refit).
+- **The fixes** (ui/stellate.js, functions of their own after the mix profiles): `spaceSong` (the reverb by style, its
+  size for the style's tail; a ROOM where a second of room is wanted becomes a small HALL; each role's send; send C a
+  chorus where a drive sat; the keys and lead apart), `layerSong` (the chordal chair doubled on a track of its own for
+  the double-tracked styles: metal, punk, grunge, goth, rock, shoegaze, post-rock, trance; the same part, panned apart,
+  7 cents sharp and a little late; not where it would take the busiest section over the pool), `relayer` (MORE LIKE
+  moves the source and the double follows; membersOf leaves a double out), `B.smartMixOpts` (BUILD's options for
+  SMART MIX: `B.smartProfile`'s places, EQ and dynamics with the style's loudness, how hard the limiter may work, the
+  wet against the dry and a buried shoegaze singer on top). v-band.js hands SMART MIX `B.smartMixOpts`. The master's
+  glue has one owner: the genre row (16) and the mix profile (16.1); the style sets no glue of its own.
+- **Before and after** (the same targets; before is stellate88 with s88-smarteq's EQ and dynamics, fab26d9): mean
+  distance 1.39 to 0.69. Over 516 genres: no width 367 to 97 misses, too dry 241 to 12, space too short 110 to 1, wrong
+  dynamics 297 to 99. SHOEGAZE 49 to 63, DEATH METAL 27 to 47, AMBIENT 73 to 89, TECHNO 49 to 65, GOSPEL 57 to 77,
+  POST-ROCK 55 to 58 (its guitar is clean), JAZZ 43 to 83. The scorecard:
+  docs/genre-eval.html (a table per style or per family, sortable, before or after).
+- **Left for the other branches:** no distortion where needed (shoegaze's WALL, post-rock, glam and goth guitars:
+  s88-fxchain's FUZZ and big sounds, s88-casting), the wrong singer (s88-casting's vocal styles), too dark and the low
+  end (230 genres: s88-smarteq's EQ, s88-casting's instruments), the composer's density (ONSETS and DENSITY low in
+  breakbeat, hip-hop, chill and acoustic styles: the parts themselves), and the echo's tail where a PING-PONG feeds back
+  long under techno and house (s88-fxchain). Swing is 0 for 418 genres (SLOW BLUES, SKA, REGGAE among them): it does not
+  move these measures, but it is a feel the composer is missing. MINIMAL is the New York minimalism of 1967; there is
+  no minimal techno row (TECHNO stands in for it).
+
 ## 27. Casting: who plays and sings each genre (2026-12-06, branch s88-casting)
 
 Paul: *"The singer for death metal appears to be a soprano."* Every genre with a singer sang the one preset VOX LEAD (a
@@ -2712,7 +2769,7 @@ the score after is a regression check, not proof of taste. Given another tree's 
 | COLLEGE ROCK, DEADPAN GLAM, GOTHIC ROCK, SLOWCORE 4: an upright bass, a soprano's register | PICK BASS; GRUNGE, ROCK, GOTH |
 | GOTHIC METAL, SYMPH METAL 4: a DIST GUITAR without its amp, a soprano's register | amp DRIVE, METAL TENOR |
 | PROG FOLK 4: a FAT BASS; PROG METAL 4: a SQUARE BASS | PICK BASS |
-| GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, CARMEN, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
+| GRAND OPERA, BEL CANTO, VERISMO, OPERETTA, OPERA SERIA, MUSIKDRAMA, ORATORIO, LIED, BARCAROLLE 3: untrained | OPERA SOPRANO, OPERA TENOR, ART SONG |
 | BERLINSCHOOL, DUNGEONSYNTH 3: an upright under synthesizers | MOOG BASS |
 | CRUNK, STHN HIP-HOP, BLOCKPARTY 3: an upright, a rapper singing | 808 SUB, RAP |
 
@@ -2740,10 +2797,36 @@ GOSPEL a big chest voice; APPALACHIAN plain and breathy; K-POP bright; CRUNK spo
 text); no man's voice cast in a soprano's range; metal's bass electric, its guitar driven with its amp, its kit's crash
 on the downbeats; TECHNO, HOUSE, ACID HOUSE and TRANCE on machines; jazz on an upright; TARAB, MUWASHSHAH and ANDALUSI on
 WORLD PERC; the style tags (HEAVY METAL is METAL, QAWWALI INDIAN, IRISH TRAD CELTIC; every genre has one); the roles; a
-journey to DEATH METAL growls. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
+journey to DEATH METAL growls; every genre's B.styleOf the overlay's production style, the evaluation's guess without the overlay; DEATH METAL's doubled guitar its own sound, chain and role. Its range check reads a singer's register from the cast; CONSCIOUS joins the kit
 check's kept list (hip hop is the 808). `tools/test_morelike.js`: a folk song moved to DEATH METAL growls, to GRAND
 OPERA sings trained, to TECHNO takes its deadpan voice. `tools/check_content.js`: every genre a tag, every tag a vocal
 style, every voice named exists, the crash samples exist.
+
+### 27.6 The tag and the production style (with the genre evaluation, section 25)
+
+Two names for two questions. **`B.tagOf(g)`** is the cast's curated tag (90 of them, `cast.json styles`): what kind of
+music it is, what the casting, the producer's kinds, the lyrics and the mix profiles key on. **`B.styleOf(g)`** is the
+genre evaluation's coarse production style (its 39 `B.STYLES`: how the records sound, driven, wet, wide, dense, loud),
+what `B.STYLE_SOUND`, `spaceSong`, `layerSong`, `relayer`, `smartMixOpts` and tools/genre_targets.json key on. The
+overlay is the source of both: `cast.json productionStyle` maps each tag to a production style, and
+`productionStyleNames` names the 97 genres whose records sound unlike their tag's default (DEATH METAL is METAL by kind
+and `extreme-metal` by production; BLUES ROCK is ROCK and `hard-rock`; TRAP is HIP HOP and `trap`; SYMPHONY is
+CLASSICAL and `orchestral`). `B.productionStyleOf(g)` reads them; `B.styleOf` takes `B.setStyles`, then `g.style`, then
+the overlay's, and only without the overlay the evaluation's own guess from the name and the family. CARMEN is Horace's
+Carmen Saeculare (Rome, 17 BC), ANCIENT and `early`, not Bizet. The genre evaluation's doubled chair (`layerSong`) is a
+copy of the cast chair: its sound, its amp's chain and its `role` come with it.
+
+**Measured** (`cmake --build build --target genreeval`, 516 genres at two seeds; before: stellate88 at 282530a, after:
+this branch, both scored against the same targets with these styles): the mean distance **0.691 before, 0.673 after**;
+159 genres nearer their targets, 129 further. Nearer: HIP-HOP SOUL 3.05 to 0.92, VERSAILLES 1.90 to 0.19, MAHRAGANAT
+2.67 to 1.13, ELECTRO 1.74 to 0.32, MIAMI BASS, ELECTRO BODY, TROUBADOUR, FUNK CARIOCA, DEATH METAL 1.51 to 0.44 (its
+singer's F0 414 Hz to 65, its roughness 0.01 to 0.40), JUBILEE QT. Over all genres the misses for a wrong vocal fall
+from 19 genres to 11, no distortion where needed from 31 to 23, too dark from 195 to 179. Further: LAUTARI 2, BEIRUT
+TARAB and BULGARIAN (the darbuka and the frame drum are darker than congas and shakers, and the singer replaces
+Stellate's gamelan lead), CONSCIOUS, JAZZ RAP, CHOPPED, WHISPER RAP, WITCH HOUSE and FOOTWORK (a spoken rapper in a
+man's chest register and the 808 or a sub under it are darker than the sung line and the slap bass were), VAPORWAVE.
+Wrong dynamics rises from 96 genres to 116 and too wet from 7 to 18: the production tables meet styles they had not
+seen for those genres (the overlay's), a calibration for s88-genreeval's tables, not the casting.
 
 **For Paul to decide**: the tags are one curator's ear over 516 genres (cast.json `styles`: change a line and the cast
 follows). Where a genre's own data names an instrument its kind would not (PROTO-PUNK's viola), the data wins. SMART

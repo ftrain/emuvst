@@ -273,6 +273,31 @@ else console.log('pitch: every member has one vibrato at most, 30 cents at most;
   if (ins(jazz) === ins(house) || ins(dub) === ins(house)) prodBad.push('inserts: two genres with the same');
 }
 console.log('production: ' + (prodBad.length ? prodBad.length + ' problems:\n  ' + prodBad.slice(0, 20).join('\n  ') : 'every song has its sends, effects, inserts, EQ, modulation (heard) and master; levels within the role ranges'));
+// the style's production (docs/STELLATE88.md 25): every genre has a style; a doubled chair plays its source's part (after
+// MORE LIKE too), on its own track, within eight tracks and the pool; SMART MIX gets the style's loudness and space
+{
+  const styleBad = [];
+  let layered = 0;
+  for (const { name } of band.genres()) {
+    const st = band.styleOf(name);
+    if (!band.STYLES.includes(st)) styleBad.push(name + ': no style');
+    const o = band.smartMixOpts(name);
+    if (!(o.target < -6 && o.target > -24 && o.limit >= 0 && o.profile && typeof o.profile.space === 'number')) styleBad.push(name + ': SMART MIX options ' + JSON.stringify(o));
+    const s = band.build(null, { genre: name, seed: 7 });
+    if (s.tracks.length > 8) styleBad.push(name + ': ' + s.tracks.length + ' tracks');
+    if (band.budget(s).peak > band.POOL) styleBad.push(name + ': over the pool, ' + band.budget(s).peak);
+    for (const L of (s.band.layers || [])) {
+      ++layered;
+      if (JSON.stringify(s.tracks[L.track].patterns) !== JSON.stringify(s.tracks[L.of].patterns)) styleBad.push(name + ': the double plays another part');
+      if (s.scenes.some(sc => sc.pats[L.track] !== sc.pats[L.of])) styleBad.push(name + ': the double sits out where its source plays');
+      if (Math.sign(s.tracks[L.track].pan) === Math.sign(s.tracks[L.of].pan)) styleBad.push(name + ': the double is not apart from its source');
+    }
+  }
+  const m = band.moreLike(band.build(null, { genre: 'DEATH METAL', seed: 7 }), { genre: 'JAZZ', amount: 100, seed: 3 });
+  for (const L of (m.band.layers || [])) if (JSON.stringify(m.tracks[L.track].patterns) !== JSON.stringify(m.tracks[L.of].patterns)) styleBad.push('MORE LIKE: the double kept the old part');
+  console.log('style: ' + (styleBad.length ? styleBad.length + ' problems:\n  ' + styleBad.slice(0, 20).join('\n  ') : 'every genre styled; ' + layered + ' doubled chairs in step with their sources, within eight tracks and the pool'));
+  if (styleBad.length) prodBad.push(...styleBad);
+}
 // casting (docs/STELLATE88.md 27): the singer, the bass, the guitar and the kit of a dozen genres, as built
 const castBad = [];
 {
@@ -322,6 +347,17 @@ const castBad = [];
   // the style tag, never the family: HEAVY METAL (family BLUES) is metal, QAWWALI (family COUNTRY) is Indian
   want(band.tagOf(band.genre('HEAVY METAL')) === 'METAL' && band.tagOf(band.genre('QAWWALI')) === 'INDIAN' && band.tagOf(band.genre('IRISH TRAD')) === 'CELTIC', 'style tags: the family leaks through');
   want(band.genres().every(g => band.cast().styles[g.name]), 'style tags: a genre without one');
+  // the production style the genre evaluation keys on (B.styleOf): the overlay's (cast.json productionStyle and
+  // productionStyleNames) for every genre, the evaluation's own guess only without the overlay
+  want(band.genres().every(g => band.STYLES.includes(band.productionStyleOf(band.genre(g.name))) && band.styleOf(g.name) === band.productionStyleOf(band.genre(g.name))), 'production styles: a genre whose B.styleOf is not the overlay\'s');
+  want(band.styleOf('DEATH METAL') === 'extreme-metal' && band.styleOf('HEAVY METAL') === 'metal' && band.styleOf('QAWWALI') === 'world' && band.styleOf('SHOEGAZE') === 'shoegaze' && band.styleOf('CARMEN') === 'early', 'production styles: DEATH METAL, HEAVY METAL, QAWWALI, SHOEGAZE, CARMEN');
+  { const keep = band.cast(); band.setCast(null);
+    want(band.genres().every(g => band.STYLES.includes(band.styleOf(g.name))) && band.tagOf(band.genre('HEAVY METAL')) === band.genre('HEAVY METAL').family, 'without the overlay: the guessed styles and the family');
+    band.setCast(keep); }
+  // the genre evaluation's doubled chair (layerSong) is the cast's chair again: its sound, its amp's chain, its role
+  { const s = built('DEATH METAL'), L = (s.band.layers || [])[0];
+    want(!!L, 'DEATH METAL: no doubled guitar');
+    if (L) { const a = s.tracks[L.of], b = s.tracks[L.track]; want(b.sound === a.sound && b.role === a.role && b.role && JSON.stringify(b.inserts) === JSON.stringify(a.inserts), 'DEATH METAL: the double is not its guitar (' + b.sound + ', ' + b.role + ')'); } }
   // the role is written; MORE LIKE and JOURNEY cast through the same table
   { const s = built('GOSPEL'); want(s.tracks.every(t => t.role && t.role !== 'AUTO'), 'GOSPEL: a track without its role'); }
   { const j = band.buildJourney(null, { genres: ['FOLK ROCK', 'DEATH METAL'], seed: 1 }), t = j.tracks[j.band.members[3]];
