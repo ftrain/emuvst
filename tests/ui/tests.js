@@ -553,7 +553,7 @@ module.exports = (H, assert) => {
     keys(trackOfMode(0)); U.op = 0; const op0 = V.patch().ops[0]; op0.type = 'TABLE'; op0.table = 'SAW'; const opNow = () => V.patch().ops[0]; U.table.set = 0; U.table.view = 2; H.page('table');
     const n = M.song.tables.length; H.clickId('tb.ncube');
     const cubeSet = M.song.tables[n]; assert(cubeSet && cubeSet.dims.join() === '2,2,2' && cubeSet.frames.length === 8, 'a 2x2x2 cube');
-    assert.strictEqual(opNow().table, cubeSet.name, 'the operator plays it'); H.page('table');
+    assert.strictEqual(opNow().table, cubeSet.name, 'the operator plays it'); H.page('table'); assert.strictEqual(U.table.view, 3, 'a NEW CUBE opens on GRID (38)'); U.table.view = 2; H.page('table');
     for (const id of ['tb.pos', 'tb.posY', 'tb.posZ']) assert(H.hit(id), 'X Y Z: ' + id);
     const oo = opNow(); oo.pos = 64; oo.posY = 64; oo.posZ = 64; oo.morph = { on: 0, from: 0, stages: [], loop: 0 }; H.statusPatch = { tablePos: null }; H.page('table'); // (where the patch puts it, not the fake engine's moving point)
     const cb = H.hit('tb.cube'), ws = H.texts.filter(t => /^\d+%$/.test(t.s) && t.x >= cb.x && t.x <= cb.x + cb.w && t.y >= cb.y && t.y <= cb.y + cb.h); assert.strictEqual(ws.length, 8, 'eight weights at the centre: ' + ws.map(t => t.s)); H.statusPatch = null; H.frames(1);

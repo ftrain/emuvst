@@ -40,7 +40,8 @@ const setSelNotes = (c, fn) => E.setNotes(c.s, c.t, c.p, sel(c), fn);
 const addAndSelect = (c, notes) => { const at = c.pat.notes.length, ops = E.addNotes(c.s, c.t, c.p, notes); if (ops.length) setTimeout0(() => setSel(C.ctx(), notes.map((_, k) => at + k))); return ops; };
 const setTimeout0 = f => { V.afterDispatch = f; };
 window.S88Doc.listeners.push(() => { const f = V.afterDispatch; V.afterDispatch = null; if (f) f(); });
-const playStepNow = c => { const ps = V.playStep(c.t); return ps == null ? null : ps; };
+// the step the playhead is on (the playhead itself moves smoothly between steps; a note starts on a whole step)
+const playStepNow = c => { const ps = V.playStep(c.t); return ps == null ? null : Math.floor(ps); };
 
 // ======================================================================= lanes and the mangles: helpers
 const PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
@@ -135,10 +136,10 @@ C.defs('notes', [
   { id: 'sel.copy', label: 'COPY', icon: 'dup', keys: ['cmd+c'], when: c => hasSel(c), tip: 'Copy the selected notes', gen: () => ({}), run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)); U.roll.clip = { notes: ns.map(n => Object.assign({}, n, { s: n.s - s0 })), span: Math.max(...ns.map(n => n.s + n.l)) - s0, drum: c.drum }; K.say('Copied ' + ns.length + ' notes'); } },
   { id: 'sel.cut', label: 'CUT', icon: 'trash', keys: ['cmd+x'], when: c => hasSel(c), tip: 'Cut the selected notes', gen: () => ({}), run: c => { C.get('sel.copy').run(c, {}); return C.get('sel.delete').run(c, {}); } },
   { id: 'sel.paste', label: 'PASTE', icon: 'import', keys: ['cmd+v'], when: c => !!U.roll.clip && U.roll.clip.drum === c.drum, tip: 'Paste at the playhead', gen: () => ({}),
-    run: (c) => { const cl = U.roll.clip, ps = playStepNow(c), idx = sel(c), at = ps != null ? ps : idx.length ? Math.max(...idx.map(i => c.pat.notes[i].s + c.pat.notes[i].l)) : 0;
+    run: (c) => { const cl = U.roll.clip, ps = playStepNow(c), idx = sel(c), at = ps != null ? ps : idx.length ? Math.ceil(Math.max(...idx.map(i => c.pat.notes[i].s + c.pat.notes[i].l))) : 0; // (a length need not be whole steps; a start is)
       const notes = cl.notes.map(n => Object.assign({}, n, { s: at + n.s })).filter(n => n.s < c.pat.len); return addAndSelect(c, notes); } },
   { id: 'sel.dup', label: 'DUPLICATE NOTES', icon: 'dup', keys: ['cmd+d'], when: c => hasSel(c), tip: 'Duplicate the selection after itself', gen: () => ({}),
-    run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), span = Math.max(...ns.map(n => n.s + n.l)) - s0; return addAndSelect(c, ns.map(n => Object.assign({}, n, { s: n.s + span })).filter(n => n.s < c.pat.len)); } },
+    run: c => { const ns = sel(c).map(i => c.pat.notes[i]), s0 = Math.min(...ns.map(n => n.s)), span = Math.ceil(Math.max(...ns.map(n => n.s + n.l)) - s0); return addAndSelect(c, ns.map(n => Object.assign({}, n, { s: n.s + span })).filter(n => n.s < c.pat.len)); } },
   { id: 'sel.flip', label: 'FLIPPED', icon: 'flip', when: c => hasSel(c), tip: 'Flip the selection upside down', gen: () => ({}),
     run: c => { const ns = sel(c).map(i => c.pat.notes[i]), lo0 = Math.min(...ns.map(n => n.n)), hi0 = Math.max(...ns.map(n => n.n)); return setSelNotes(c, nt => ({ n: c.drum ? clamp(hi0 + lo0 - nt.n, 0, 7) : clamp(c.tr.snap ? M.snapToScale(hi0 + lo0 - nt.n, c.s) : hi0 + lo0 - nt.n, 0, 127) })); } },
   { id: 'sel.reverse', label: 'BACKWARDS', icon: 'left', when: c => hasSel(c), tip: 'Reverse the selection', gen: () => ({}),

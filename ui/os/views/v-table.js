@@ -284,9 +284,9 @@ C.defs('table', [
     gen: (c, r) => isCube(dimsOf(curSet())) ? { value: rnd(r, dimsOf(curSet())[2]) } : null, run: (c, a) => { T.layer = a.value | 0; } },
   { id: 'morph.clear', label: 'CLEAR THE PATH', icon: 'init', when: () => !!morphOf() && morphOf().stages.length > 0, tip: 'Remove every leg', gen: () => ({}), run: () => [O.set(morphPath().concat('stages'), []), O.set(morphPath().concat('on'), 0)] },
 ]);
-// after the ops land: the page's own selection follows (the new set)
+// after the ops land: the page's own selection follows (the new set); an edit in place synced first is not them
 let after = null; const setTimeout0 = f => { after = f; };
-Doc.listeners.push(() => { const f = after; after = null; if (f) f(); });
+Doc.listeners.push(why => { if (why === 'inplace') return; const f = after; after = null; if (f) f(); });
 
 // ======================================================================= the page
 function draw(r) {
@@ -304,16 +304,16 @@ function draw(r) {
     K.textField('tb.name', r.x + 388, hy, 110, 18, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, elide: true, tip: C.tipOf('table.rename') });
     K.button('tb.del', r.x + 502, hy, 26, 18, { cmd: 'table.delete', label: '' });
   }
-  K.button('tb.hear', r.x + r.w - 334, hy, 108, 18, { cmd: 'sound.audition', hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' });
+  K.button('tb.hear', r.x + r.w - 312, hy, 88, 18, { cmd: 'sound.audition', hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' });
   K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { cmd: 'table.use', icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink' });
   const live = useOk && plays ? livePos(op, d) : [T.frame % d[0], 0, 0];
   // ---- the strip of frames
   const sh = strip(set, d, op, plays, live, c.x + 6, c.y, c.w - 12, 52);
   // ---- the left: a view and its tools; the right: the operator's position and the automorph
   const rw = 252, lx = c.x + 6, lw = c.w - 12 - rw - 10, ty = c.y + sh + 8, vy = ty + 26, vh = c.y + c.h - 6 - vy;
-  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 56, ty, 54, 20, { cmd: 'table.view', args: { v }, iconSize: 16 }));
+  VIEWS.forEach((vw, v) => K.button('tb.view.' + v, lx + v * 60, ty, 58, 20, { cmd: 'table.view', args: { v }, iconSize: 16 }));
   if (T.view === 0) {
-    const tb = K.flow(lx + 228, ty, 4);
+    const tb = K.flow(lx + 244, ty, 4);
     const tx = tb.take(84); TOOLS.forEach((tl, v) => K.button('tb.tool.' + v, tx + v * 28, ty, 26, 20, { cmd: 'table.tool', args: { v }, label: '', iconSize: 16 }));
     K.menuButton('tb.shape', tb.take(100) + 2, ty, 96, 20, { cmd: 'menu.tableShape', icon: 'plus', label: 'NEW WAVE', menuW: 150, items: () => Object.keys(SHAPES).map(n => ({ cmd: 'table.shape', args: { name: n } })) });
     tb.take(4);
@@ -323,7 +323,7 @@ function draw(r) {
   } else if (T.view === 1) waterfall(set, d, op, plays, live, lx, vy, lw, vh);
   else if (T.view === 3) grid(set, d, op, plays, live, lx, vy, lw, vh);
   else {
-    K.button('tb.reset', lx + 228, ty, 110, 20, { cmd: 'table.squareOn', iconSize: 16, label: 'SQUARE ON' });
+    K.button('tb.reset', lx + 244, ty, 110, 20, { cmd: 'table.squareOn', iconSize: 16, label: 'SQUARE ON' });
     cube(set, d, op, plays, live, lx, vy, lw, vh);
   }
   position(set, d, op, plays, live, lx + lw + 10, ty, rw, 150);
