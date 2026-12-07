@@ -448,7 +448,7 @@ const castBad = [];
   // every singer in a man's voice sings in a man's register (Paul: "the singer for death metal appears to be a soprano")
   for (const { name } of band.genres()) {
     const c = band.castOf(name);
-    if (c && c.voice && [0, 1].includes(c.voice.op.voiceType) && c.sounds[3] === 'VOX LEAD') want(c.voice.range[1] <= 74 && c.voice.range[0] <= 57, name + ': a man\'s voice cast in a soprano\'s range ' + c.voice.range);
+    if (c && c.voice && [0, 1].includes(c.voice.op.voiceType) && c.sounds[3] === 'VOX LEAD' && !band.cast().voices[c.voice.style].falsetto) want(c.voice.range[1] <= 74 && c.voice.range[0] <= 57, name + ': a man\'s voice cast in a soprano\'s range ' + c.voice.range);
   }
   // the band: metal's bass is electric and its guitar distorted, played with its amp; techno and house on machines;
   // jazz on an upright; Arabic music on the darbuka; a rock kit has its crash
@@ -473,6 +473,31 @@ const castBad = [];
   { const keep = band.cast(); band.setCast(null);
     want(band.genres().every(g => band.STYLES.includes(band.styleOf(g.name))) && band.tagOf(band.genre('HEAVY METAL')) === band.genre('HEAVY METAL').family, 'without the overlay: the guessed styles and the family');
     band.setCast(keep); }
+  // Stellate's own choice wins (section 27.7): every chair the overlay recasts away from B.ownSound / B.ownKit (the
+  // composer on Stellate's genre data, no overlay) is recast by a cast.json entry that names that genre, by its whole
+  // name, on purpose; the style tag recasts nothing. MINNEAPOLIS lost its synth-funk to a FUNK tag's clavinet.
+  { const C = band.cast(), names = re => re.replace(/[\^$()]/g, '').split('|'), unnamed = [];
+    for (const { name } of band.genres()) {
+      const g = band.genre(name);
+      if (band.kitFor(g) !== band.ownKit(g)) { const r = C.kits.find(([re]) => new RegExp(re).test(name)); if (!r || !names(r[0]).includes(name)) unnamed.push(name + ' kit ' + band.ownKit(g) + ' > ' + band.kitFor(g)); }
+      if (band.isChant(name)) continue;
+      for (let m = 1; m < 4; ++m) if (band.soundFor(g, m) !== band.ownSound(g, m)) {
+        const r = band.castSoundRule(g, m);
+        if (!r || !names(r[0]).includes(name)) unnamed.push(name + ' ' + m + ' ' + band.ownSound(g, m) + ' > ' + band.soundFor(g, m));
+      }
+    }
+    want(!unnamed.length, 'Stellate\'s own choice recast by an entry that does not name the genre: ' + unnamed.slice(0, 8).join('; '));
+    // a FUNK tag alone recasts nothing: a genre tagged FUNK keeps what the composer gives it
+    const tagged = band.genres().map(x => band.genre(x.name)).filter(x => band.tagOf(x) === 'FUNK' && !band.castSoundRule(x, 2));
+    want(tagged.every(x => band.soundFor(x, 2) === band.ownSound(x, 2)), 'a FUNK tag recast a keyboard'); }
+  // MINNEAPOLIS (Paul: "supposed to be Prince-like and Stellate captured it pretty well"): Stellate's own band, a
+  // LinnDrum, its synth bass, its synth pad stabs; the cast only adds the singer, a man's falsetto
+  { const s = built('MINNEAPOLIS'), t = m => memberTrack(s, m), v = vopOf(t(3)), ns = leadNotes(s), g = band.genre('MINNEAPOLIS');
+    want([0, 1, 2, 3].every(m => t(m).sound === band.soundFor(g, m)) && t(0).sound === 'LINN' && t(1).sound === 'MOOG BASS' && t(2).sound === 'JUNO PAD' && [1, 2].every(m => band.soundFor(g, m) === band.ownSound(g, m)), 'MINNEAPOLIS: the band is ' + [0, 1, 2].map(m => t(m).sound).join(', '));
+    want(v && v.voiceType === 1 && med(ns) >= 62 && s.band.cast.voice === 'FALSETTO', 'MINNEAPOLIS: the singer is not a falsetto (median ' + med(ns) + ')'); }
+  // the clear errors still fixed, by name: an upright bass in metal, Irish trad's gong and its template's gamelan, the
+  // COUNTRY family's steel guitar for a sitar
+  want(band.soundFor(band.genre('HEAVY METAL'), 1) === 'PICK BASS' && band.soundFor(band.genre('IRISH TRAD'), 1) === 'DRONE STRING' && band.soundFor(band.genre('IRISH TRAD'), 3) === 'VOX LEAD' && band.soundFor(band.genre('CARNATIC'), 2) === 'SITAR' && band.soundFor(band.genre('GOTHIC ROCK'), 1) === 'PICK BASS', 'clear errors: metal\'s upright, Irish trad\'s gong and gamelan, Carnatic\'s steel guitar, gothic rock\'s upright');
   // the genre evaluation's doubled chair (layerSong) is the cast's chair again: its sound, its amp's chain, its role
   { const s = built('DEATH METAL'), L = (s.band.layers || [])[0];
     want(!!L, 'DEATH METAL: no doubled guitar');
