@@ -53,8 +53,12 @@ const ib = (id, args, get, extra) => Object.assign({ cmd: id, args, get, set: v 
 // lanes and routes that address an insert by its place ('INSERT 2 P3'): when inserts move, they follow (a new
 // number), and those of an insert that leaves the track go: its routes with it to the other track, its lanes away
 const INS_RE = /^INSERT (\d) (P\d|MIX)$/;
-function remapRefs(s, t, map) {
+const MAX_INS = 3; // a track's insert slots: INSERT 1..3 are the destinations there are (Dests.cpp, M.DESTS)
+function remapRefs(s, t, map0) {
   const ops = [], tr = s.tracks[t], gone = { lanes: 0, routes: [] };
+  // a reference renumbered past the last slot (a stale lane or route on a slot the track no longer fills, pushed along by
+  // an insert put in before it) has no destination to address: it goes, as one on a removed insert does
+  const map = n => { const nn = map0(n); return nn > MAX_INS ? 0 : nn; };
   tr.patterns.forEach((p, pi) => { let ch = false; const l2 = [];
     (p.lanes || []).forEach(l => { const m = INS_RE.exec(l.dst || ''); if (!m) { l2.push(l); return; } const nn = map(+m[1]); if (!nn) { ch = true; gone.lanes++; return; } if (nn !== +m[1]) { ch = true; l2.push(Object.assign({}, l, { dst: 'INSERT ' + nn + ' ' + m[2] })); } else l2.push(l); });
     if (ch) ops.push(O.set(['tracks', t, 'patterns', pi, 'lanes'], l2)); });
@@ -73,7 +77,7 @@ function carryRoutes(s, t, n, routes) {
   return { ops: moved ? [O.set(['tracks', t].concat(path, 'mod'), mod)] : [], n: moved };
 }
 const saidGone = (g, where) => (g.lanes ? g.lanes + ' lane' + (g.lanes > 1 ? 's' : '') + ' removed' : '') + (g.lanes && g.routes.length ? ', ' : '') + (g.routes.length ? g.routes.length + ' route' + (g.routes.length > 1 ? 's' : '') + ' ' + where : '');
-const full = (c, t) => V.inserts(c.s.tracks[t]).length >= 3;
+const full = (c, t) => V.inserts(c.s.tracks[t]).length >= MAX_INS;
 // an insert from one track (or slot) to another: moved (or copied); the references follow
 function moveInsert(c, a, copy) {
   const from = a.t, to = a.toT != null ? a.toT : a.t, src = V.inserts(c.s.tracks[from]), x = Object.assign({}, src[a.slot]);
@@ -98,7 +102,7 @@ C.defs('mix', [
     run: (c, a) => { const n = V.inserts(T(c, a)).length; V.selectTrack(a.t); U.mix.slot = n; return V.insertOps(a.t, l => l.concat(newInsert(a.type || 'TRANCE GATE'))); } },
   { id: 'insert.remove', label: 'REMOVE THE INSERT', icon: 'trash', keys: ['delete', 'backspace'], keyArgs: () => ({ t: U.track, slot: U.mix.slot }), when: (c, a) => !!ins(c, a), tip: 'Remove this insert and its lanes', gen: withSlot,
     run: (c, a) => { U.mix.slot = Math.max(0, a.slot - 1); const r = remapRefs(c.s, a.t, n => n === a.slot + 1 ? 0 : n > a.slot + 1 ? n - 1 : n); const msg = saidGone(r.gone, 'freed'); if (msg) K.say('Removed ' + ins(c, a).type + ' (' + msg + ')'); return V.insertOps(a.t, l => l.filter((_, i) => i !== a.slot)).concat(r.ops); } },
-  { id: 'insert.copy', label: 'COPY THE INSERT', icon: 'dup', when: (c, a) => !!ins(c, a) && !!c.s.tracks[a.toT != null ? a.toT : a.t] && !full(c, a.toT != null ? a.toT : a.t),
+  { id: 'insert.copy', label: 'COPY THE INSERT', icon: 'dup', when: (c, a) => !!ins(c, a) && !!c.s.tracks[a.toT != null ? a.toT : a.t] && !full(c, a.toT != null ? a.toT : a.t) && !(a.to >= MAX_INS),
     tip: (c, a) => 'Copy this insert to ' + ((c.s.tracks[a.toT != null ? a.toT : a.t] || c.tr).name),
     gen: (c, r) => { const x = withSlot(c, r); if (!x) return null; const ts = c.s.tracks.map((t, i) => i).filter(i => V.inserts(c.s.tracks[i]).length < 3); return ts.length ? Object.assign(x, { toT: ts[rnd(r, ts.length)] }) : null; }, run: (c, a) => moveInsert(c, a, true) },
   { id: 'insert.move', label: 'MOVE THE INSERT', icon: 'hand', when: (c, a) => { if (!ins(c, a)) return false; const to = a.toT != null ? a.toT : a.t; if (!c.s.tracks[to]) return false; return to === a.t ? a.to >= 0 && a.to < V.inserts(T(c, a)).length && a.to !== a.slot : !full(c, to); },
