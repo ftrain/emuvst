@@ -72,7 +72,7 @@ C.defs('files', [
 
 function draw(r) {
   const c = V.header(r, 'FILES', 'pFiles');
-  TABS.forEach((t, v) => K.button('fl.tab.' + v, r.x + 120 + v * 118, r.y + 4, 116, 18, { cmd: 'files.tab', args: { v } }));
+  K.tabs('fl.tab', r.x + 120, r.y + 4, TABS.length * 118 - 2, 18, TABS.map((t, v) => ({ id: 'fl.tab.' + v, cmd: 'files.tab', args: { v } })));
   const hb = K.flow(r.x + r.w - 4 * 30 - 6, r.y + 4, 4);
   K.button('fl.save', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.save', label: '' });
   K.button('fl.saveas', hb.take(26), r.y + 4, 26, 18, { cmd: 'file.saveAs', label: '', icon: 'rename' });
@@ -97,7 +97,7 @@ function newSong(c) {
     tip: i => C.tipOf('song.template', { i }), click: i => C.exec('song.template', { i }) });
   if (!idx.length) K.label('fl.notpl', r.x + 8, r.y + 16, r.w - 16, 'No templates', 'g5');
   r = K.panel(cs[2][0], c.y, cs[2][1], h, 'FROM A GENRE', { col: 'g3', icon: 'pBand' });
-  K.button('fl.band', r.x, r.y, r.w, 80, { cmd: 'go.band', label: 'COMPOSE', iconSize: 24, font: 'title', face: 'select', inkOff: 'white', tip: 'Build a song from a genre' });
+  K.button('fl.band', r.x, r.y, r.w, 80, { cmd: 'go.band', label: 'COMPOSE', iconSize: 24, font: 'title', primary: true, tip: 'Build a song from a genre' });
 }
 
 // ======================================================================= the disk box
@@ -170,7 +170,7 @@ function presets(c) {
   K.label('fl.pw', r.x, r.y + 8, r.w, 'Goes into ' + where + '.', 'ink');
   K.label('fl.pcat', r.x, r.y + 24, r.w, 'CATEGORY ' + catOf(p) + (p.src === 'USER' ? ' · YOURS' : ''), 'g4', 'small');
   if (kind === 'fx') ['A', 'B', 'C'].forEach((s, k) => K.button('fl.fx' + k, r.x + k * 70, r.y + 40, 64, 24, { cmd: 'preset.load', args: { for: 'fx', slot: k, name: p.name }, label: 'SLOT ' + s, icon: null, tip: 'Load into effect slot ' + s }));
-  else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', face: 'select', inkOff: 'white', tip: 'Load it into ' + where });
+  else K.button('fl.load', r.x, r.y + 40, 160, 28, { cmd: 'preset.load', args: loadArgs(kind, p), label: 'LOAD', icon: 'import', primary: true, tip: 'Load it into ' + where });
   if (p.src === 'USER') K.button('fl.pdel', r.x + r.w - 100, r.y + 40, 100, 28, { cmd: 'preset.delete', args: { kind, name: p.name }, label: 'DELETE' });
 }
 V.files = { KINDS, allOf, catOf, shownPresets, diskItems, INITS, refresh, loadArgs: (k, p) => loadArgs(k, p) }; // (LO-RES's FILES lists them too)

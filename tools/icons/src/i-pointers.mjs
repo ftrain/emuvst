@@ -2,8 +2,9 @@
 // a soft shadow. The arrow, the finger (click this), the open hand and the closed one (drag), the two-way arrows,
 // the text beam, the pencil, the eraser, the target, the turning arrow, the hourglass, the no-entry sign, the cross.
 const twoWay = (P, vert) => {
-  if (vert) P.poly([[9, 0.5], [14, 5.5], [11, 5.5], [11, 12.5], [14, 12.5], [9, 17.5], [4, 12.5], [7, 12.5], [7, 5.5], [4, 5.5]], 'w');
-  else P.poly([[0.5, 9], [5.5, 4], [5.5, 7], [12.5, 7], [12.5, 4], [17.5, 9], [12.5, 14], [12.5, 11], [5.5, 11], [5.5, 14]], 'w');
+  // (slim: a one-dot shaft, heads five dots across; no taller than the arrow)
+  if (vert) P.poly([[4.5, 1], [8, 4.51], [5, 4.51], [5, 11.5], [8, 11.5], [4.5, 15], [1, 11.5], [4, 11.5], [4, 4.51], [1, 4.51]], 'w');
+  else P.poly([[1, 4.5], [4.51, 1], [4.51, 4], [11.5, 4], [11.5, 1], [15, 4.5], [11.5, 8], [11.5, 5], [4.51, 5], [4.51, 8]], 'w');
   return P.outline();
 };
 export const pointers = {
@@ -23,8 +24,8 @@ export const pointers = {
   grabcopy: { is: 'a closed hand with a green plus: dragging a copy', w: 24, h: 20, hot: [9, 9],
     draw: P => { P.rect(4, 5, 11, 2, 's').rect(3, 6, 13, 8, 's').rect(5, 14, 9, 2, 's').outline(); for (const x of [6, 9, 12]) P.rect(x, 5, 1, 3, '#'); P.rect(4, 8, 11, 1, 'S');
       return P.rect(18, 10, 2, 8, 'g').rect(15, 13, 8, 2, 'g').rect(17, 9, 4, 1, '#').rect(17, 18, 4, 1, '#').rect(14, 12, 1, 4, '#').rect(23, 12, 1, 4, '#').rect(15, 12, 2, 1, '#').rect(21, 12, 2, 1, '#').rect(15, 15, 2, 1, '#').rect(21, 15, 2, 1, '#').rect(17, 10, 1, 2, '#').rect(20, 10, 1, 2, '#').rect(17, 16, 1, 2, '#').rect(20, 16, 1, 2, '#'); } },
-  ns: { is: 'up and down arrows: drag up and down', w: 18, h: 18, hot: [9, 9], draw: P => twoWay(P, true) },
-  ew: { is: 'left and right arrows: drag across', w: 18, h: 18, hot: [9, 9], draw: P => twoWay(P, false) },
+  ns: { is: 'up and down arrows: drag up and down', w: 9, h: 16, hot: [4, 8], draw: P => twoWay(P, true) },
+  ew: { is: 'left and right arrows: drag across', w: 16, h: 9, hot: [8, 4], draw: P => twoWay(P, false) },
   beam: { is: 'the text beam: type here', w: 9, h: 18, hot: [4, 8],
     draw: P => P.rect(1, 1, 3, 1, 'w').rect(5, 1, 3, 1, 'w').rect(4, 2, 1, 13, 'w').rect(1, 15, 3, 1, 'w').rect(5, 15, 3, 1, 'w').rect(3, 2, 3, 1, 'w').rect(3, 14, 3, 1, 'w').outline('#', true) },
   pencil: { is: 'a pencil: draw', w: 18, h: 18, hot: [1, 16],

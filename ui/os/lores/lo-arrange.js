@@ -26,7 +26,7 @@ function playingSection() {
 function song(r, p) {
   const s = M.song, b = LO.header(r, p), at = U.arrange.at = clamp(U.arrange.at | 0, 0, Math.max(0, s.sections.length - 1)), A = { k: at }, x = b.x + 2, w = b.w - 4;
   const f = K.cols(x, w, ['1.3fr', '1.2fr', 30, '1.2fr', 30], 2);
-  LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], 26, { cmd: 'section.add', label: 'SECTION', icon: 'plus', face: 'plus', inkOff: 'white' });
+  LO.btn('lo.ar.add', f[0][0], b.y, f[0][1], 26, { cmd: 'section.add', label: 'SECTION', icon: 'plus', primary: true });
   LO.btn('lo.ar.app', f[1][0], b.y, f[1][1], 26, { cmd: 'lo.sheet', args: { kind: 'append' }, label: 'A SCENE', icon: 'plus', tip: 'Add a four-bar section at the end' });
   LO.btn('lo.ar.ghost', f[2][0], b.y, f[2][1], 26, { cmd: 'section.ghost', args: A, label: '' });
   LO.btn('lo.ar.unlink', f[3][0], b.y, f[3][1], 26, { cmd: 'section.unlink', args: A });
@@ -108,7 +108,7 @@ LO.SHEETS.cell = sh => { const s = M.song, t = s.tracks[sh.t]; if (!t || !s.sect
 // ======================================================================= SCENES: tiles, a tap launches one
 function scenes(r, p) {
   const s = M.song, b = LO.header(r, p), x = b.x + 2, w = b.w - 4, playing = V.playing();
-  LO.btn('lo.sc.add', x, b.y, (w - 2) / 2, 26, { cmd: 'scene.capture', label: 'ADD SCENE', face: 'plus', inkOff: 'white' });
+  LO.btn('lo.sc.add', x, b.y, (w - 2) / 2, 26, { cmd: 'scene.capture', label: 'ADD SCENE', primary: true });
   LO.btn('lo.sc.loop', x + (w + 2) / 2, b.y, (w - 2) / 2, 26, { cmd: 'transport.loop', label: 'LOOP', col: 'select' });
   const lr = { x: b.x, y: b.y + 28, w: b.w, h: b.h - 28 }, TH = 54, sH = Math.ceil(s.scenes.length / 3) * (TH + 2) + 2, cs = K.cols(x, LO.innerW(lr, sH) - 4, ['1fr', '1fr', '1fr'], 2);
   LO.scroller('lo.sc.list', lr, sH, y0 => {

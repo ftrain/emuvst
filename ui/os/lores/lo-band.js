@@ -41,7 +41,7 @@ function build(r, p) {
   const lanes = Bd().parseLanes(U.band.themes[0] || ''), n = Math.max(16, ...Object.values(lanes).map(l => l.length)), LN = Bd().LANES;
   const rows = [
     { text: name + ' · ' + (rec.bpm || '?') + ' BPM · ' + (M.NOTE_NAMES[rec.key || 0] || '') + ' ' + (rec.mode || ''), col: 'ink' },
-    { row: [B('band.build', { genre: name }, 'BUILD A ' + name + ' SONG', 'pBand', { face: 'plus', inkOff: 'white', w: '3fr' }), B('lo.view', { page: 'band', v: 'genres' }, 'ANOTHER', 'star')] },
+    { row: [B('band.build', { genre: name }, 'BUILD A ' + name + ' SONG', 'pBand', { primary: true, w: '3fr' }), B('lo.view', { page: 'band', v: 'genres' }, 'ANOTHER', 'star')] },
     { head: 'DRUMS' },
     { h: 8 * 13, draw: (x, y, w, h) => {
       const lw = 14, cw = (w - lw) / n, rh = 13;
@@ -65,7 +65,7 @@ function moreLike(r, p) {
   LO.form('lo.bd.m', b, wfix([
     { text: 'THIS SONG, MORE LIKE ' + name, col: 'ink' },
     { draw: (x, y, w, h) => LO.bar('lo.bd.amt', x, y, w, h, { cmd: 'band.mlAmount', get: () => ml.amount, set: v => C.exec('band.mlAmount', { value: v }), min: 0, max: 100, step: 1, def: 50, tip: C.tipOf('band.mlAmount') }, 'HOW MUCH', 'select') },
-    { row: [B('band.moreLike', { genre: name }, 'MORE LIKE IT', 'star', { face: 'plus', inkOff: 'white', w: '2fr' }), B('band.moreLike', { genre: name, reroll: true }, 'AGAIN', 'dice'), B('band.mlJourney', {}, 'JOURNEY', 'right', { col: 'select' })] },
+    { row: [B('band.moreLike', { genre: name }, 'MORE LIKE IT', 'star', { primary: true, w: '2fr' }), B('band.moreLike', { genre: name, reroll: true }, 'AGAIN', 'dice'), B('band.mlJourney', {}, 'JOURNEY', 'right', { col: 'select' })] },
   ]));
 }
 

@@ -15,7 +15,7 @@ function song(r, p) {
   const b = LO.header(r, p), s = M.song;
   LO.form('lo.fl.s', b, [
     { text: s.name + ' · ' + s.tracks.length + ' TRACKS · ' + s.scenes.length + ' SCENES · ' + s.bpm + ' BPM', col: 'g4' },
-    { row: [B('file.save', {}, 'SAVE', 'save', { face: 'select', inkOff: 'white' }), B('file.saveAs', {}, 'SAVE AS', 'save'), B('file.rename', {}, 'RENAME', 'rename')] },
+    { row: [B('file.save', {}, 'SAVE', 'save', { primary: true }), B('file.saveAs', {}, 'SAVE AS', 'save'), B('file.rename', {}, 'RENAME', 'rename')] },
     { row: [B('file.export', {}, 'EXPORT', 'export'), B('file.import', {}, 'IMPORT', 'import')] },
     { row: [B('file.new', {}, 'NEW SONG', 'newdoc'), B('file.open', {}, 'OPEN', 'open')] },
   ]);

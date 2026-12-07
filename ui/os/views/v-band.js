@@ -170,7 +170,7 @@ function panel(x, y, w, h) {
   K.field('bd.seed', r.x, yy, 120, 18, { cmd: 'band.seed', label: 'SEED', get: () => U.band.seed, set: v => C.exec('band.seed', { value: v }), min: 1, max: 9999, def: 1, tip: C.tipOf('band.seed') });
   K.button('bd.reseed', r.x + 126, yy, 26, 18, { cmd: 'band.seed', args: { roll: true }, icon: 'dice', label: '', tip: 'Random seed' });
   yy += 26;
-  K.button('bd.build', r.x, yy, r.w, 28, { cmd: 'band.build', args: { genre: name }, label: 'BUILD A ' + name + ' SONG', face: 'plusDk', inkOff: 'white', font: 'head' });
+  K.button('bd.build', r.x, yy, r.w, 28, { cmd: 'band.build', args: { genre: name }, label: 'BUILD A ' + name + ' SONG', primary: true, font: 'head' });
   yy += 32;
   // the journey: the genres picked, in order (a section each)
   const J = journey();
@@ -185,7 +185,7 @@ function panel(x, y, w, h) {
     J.forEach((n, i) => { const tw = Math.ceil(G.tw((i + 1) + ' ' + n, 'small')) + 22; if (shown < i || jx + tw > r.x + r.w - 30) return; K.button('bd.j' + i, jx, yy + 2, tw, 16, { cmd: 'band.journeyDrop', args: { i }, label: (i + 1) + ' ' + n, font: 'small', col: 'amber', ink: 'ink', icon: null }); jx += tw + 2; ++shown; });
     if (shown < J.length) K.label('bd.jmore', r.x + r.w - 28, yy + 10, 26, '+' + (J.length - shown), 'g11', 'small', 'right'); }
   yy += 22;
-  K.button('bd.jgo', r.x, yy, r.w, 22, { cmd: 'band.buildJourney', args: { names: J.slice() }, icon: 'pBand', label: 'BUILD THE JOURNEY', face: 'plus' });
+  K.button('bd.jgo', r.x, yy, r.w, 22, { cmd: 'band.buildJourney', args: { names: J.slice() }, icon: 'pBand', label: 'BUILD THE JOURNEY', primary: true });
   yy += 26;
   // MORE LIKE: this song moved toward the genre by an amount (section 18); with JOURNEY, through the journey's genres
   const ml = ML();
@@ -195,7 +195,7 @@ function panel(x, y, w, h) {
   K.button('bd.mlj', r.x, yy, (r.w - 4) / 2, 18, { cmd: 'band.mlJourney' });
   K.button('bd.mlr', r.x + (r.w + 4) / 2, yy, (r.w - 4) / 2, 18, { cmd: 'band.moreLike', args: { genre: name, reroll: true }, icon: 'dice', label: 'RE-ROLL' });
   yy += 22;
-  K.button('bd.ml', r.x, yy, r.w, 22, { cmd: 'band.moreLike', args: { genre: name }, icon: 'star', label: (ml.journey ? 'A JOURNEY TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%', face: 'plus' });
+  K.button('bd.ml', r.x, yy, r.w, 22, { cmd: 'band.moreLike', args: { genre: name }, icon: 'star', label: (ml.journey ? 'A JOURNEY TO ' : 'MORE LIKE ') + name + ' ' + Math.round(ml.amount) + '%', primary: true });
 }
 const ML = () => U.band.ml || (U.band.ml = { amount: 50, journey: 0, seed: 1 });
 // MORE LIKE: the band moves the song (one undo step); what it inferred, said

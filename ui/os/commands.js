@@ -35,6 +35,19 @@ const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) :
 C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
 C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
 C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
+// can it run now, for a control drawn this frame: C.when, kept for the frame (a page asks the same few commands for
+// many controls; the cache goes with the frame's regions, so a command run between two frames is seen by the next)
+let canHits = null; const canCache = new Map();
+const argKey = a => { if (!a) return ''; let s = ''; for (const k in a) { const v = a[k]; if (typeof v !== 'function') s += k + '=' + (v && typeof v === 'object' ? JSON.stringify(v) : v) + ';'; } return s; };
+C.can = (id, args) => {
+  const c = reg.get(id); if (!c) return false; if (!c.when) return true;
+  if (canHits !== K.hits) { canCache.clear(); canHits = K.hits; }
+  const key = id + '|' + argKey(args); let v = canCache.get(key);
+  if (v === undefined) { v = C.when(id, args); canCache.set(key, v); }
+  return v;
+};
+// what a disabled control says: why it cannot run now (its whyNot), else its tooltip
+C.ghostTip = (id, args, tip) => C.whyNot(id, args) || tip || C.tipOf(id, args);
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
 
 // ======================================================================= running a command
@@ -84,7 +97,9 @@ C.bind = (id, args = {}, extra = {}) => {
   const r = c.value ? C.range(id, args) : {};
   const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
   const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
-  return Object.assign({ cmd: id, args, dest, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
+  // (a value control: can it run with the value it has now; an action: with its args)
+  let disabled = false; if (c.when) { let cur; try { cur = c.value ? C.getValue(id, args) : c.get ? c.get(C.ctx(), args) : undefined; } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
+  return Object.assign({ cmd: id, args, dest, disabled, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
     set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
     min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);
 };
@@ -92,9 +107,9 @@ C.buttonOpts = (id, args) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
   const ctx = C.ctx();
   return { label: c.short != null ? call(c.short, ctx, args) : undefined, icon: call(c.icon, ctx, args), tip: C.tipOf(id, args), on: c.on ? !!c.on(ctx, args || {}) : undefined,
-    disabled: c.when ? !C.when(id, args, ctx) : false, click: () => C.exec(id, args) };
+    disabled: c.when ? !C.can(id, args) : false, click: () => C.exec(id, args) };
 };
-C.itemOpts = (id, args) => { const c = reg.get(id), ctx = C.ctx(); return { label: call(c.label, ctx, args), icon: call(c.icon, ctx, args), tip: C.tipOf(id, args), disabled: !C.when(id, args, ctx) }; };
+C.itemOpts = (id, args) => { const c = reg.get(id), ctx = C.ctx(), off = !C.can(id, args); return { label: call(c.label, ctx, args), icon: call(c.icon, ctx, args), tip: off ? C.ghostTip(id, args) : C.tipOf(id, args), disabled: off }; };
 
 // ======================================================================= keys
 const keyOf = e => {
