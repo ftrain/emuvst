@@ -1,0 +1,210 @@
+# STELLATE 88: the plan (2026-12-07)
+
+Paul's list of 2026-12-07, made into an order of work. One step at a time, each finished, checked and pushed before the
+next; small steps before large ones. Nothing is live, so any step may break songs, presets, file formats or APIs: a
+breaking change is noted in the spec and the demo songs are regenerated, nothing more.
+
+Each step says what done looks like. Steps marked **(Paul)** need a decision or an action only Paul can take (an account,
+a certificate, a public name); the work around them goes ahead.
+
+## 0. Land the work in flight
+
+- Merge s88-mixdesk2 (the MXA-88 desk) and s88-sing2 (the singing) into stellate88; one full UI walk to regenerate the
+  coverage files; push.
+- Done: stellate88 holds every branch; the queue in the handoff memory is empty.
+
+## 1. A playable artifact
+
+- Publish `ui/` (the web build: the engine as WebAssembly, the samples, the demo songs) as a private claude.ai artifact.
+- Done: Paul can open it and play, on desktop and phone. Republished at the end of each later step that changes the screen.
+
+## 2. Small fixes (an hour or two each)
+
+1. **Genre search filters.** COMPOSE's search shows only the genres that match (it highlights them today). Both views.
+2. **The splash's logotype colour-cycles.** The STELLATE 88 wordmark runs through the palette, as a 1988 title screen.
+   Off under reduced motion.
+3. **No SID.** Every mention of the SID (the C64's chip: the AND-ed waves' history, comments, the spec, the UI's words)
+   becomes the **STELLATE 84**, the fictional machine before this one. The waves keep their sound; the story is ours.
+   The C64 plugin (EmuVST: src/Machine.cpp, chips.c, reSID) is untouched here; step 6 moves it out.
+
+## 2b. What a 1988 studio would ask for (Paul, 2026-12-07)
+
+From an imagined session with a head engineer: the box has to fit a real studio. In this order, smallest first:
+
+1. **An 8-BIT converter.** `machine.dac` gains a third setting beside PERIOD (the ISD-88's 16-bit converter) and
+   CLEAN (bypassed: a hi-fi card): **8-BIT**, the ISD-86's (the MULTI86 before it: 8 bits at 32 kHz, its own
+   ladder, hold and filter), the 1986 sampler sound. And the converter chosen **per track** as well as for the song,
+   so a vocal sound can be CLEAN while the drums stay PERIOD or 8-BIT.
+2. **Separate outputs**: the plugin already has them (Main and Track 1..8, stereo, off until the host enables them).
+   Left: each bus named for its track, the standalone app's outputs to the audio device's channels, and a test that
+   each track's output carries that track and nothing else.
+3. **Host sync and MIDI timing**: the plugin already follows the host's tempo and position (loops and jumps) and
+   places each MIDI event at its sample (JUCE gives both). Left: proving it. A test that a MIDI note lands on its
+   sample at every block size, and that the sequencer stays on the host's grid over ten minutes with tempo changes.
+4. **Alternate tunings**: a tuning for the song (and a track's own): Scala files (.scl and .kbm) imported, built-in
+   tunings (just intonation, Pythagorean, meantone, 19 and 24 equal, maqam Rast and Bayati, gamelan slendro and
+   pelog), and MTS-ESP so the DAW's tuning reaches it (its client library's licence checked against GPLv3).
+   Everything that thinks in notes learns it: the voices, the chord track, the HARMONIZER and RESONATOR, the keys on
+   screen.
+- Done: each with its tests, the spec updated, pushed.
+
+## 3. LO-RES fills any iPhone, and turns on its side
+
+- LO-RES takes the whole screen of every iPhone (SE to Pro Max, notch and Dynamic Island, the safe areas), not a fixed
+  frame centred in it.
+- **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
+  16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
+- Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
+
+## 4. A faster build and test system
+
+Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of an engine change is 2.5 to 4.5 min, ctest
+6.5 min (four programs, s88tune, s88test, s88dests, s88round3, take about 3 min each), the UI 1.5 min (QUICK).
+
+- **Tiers**: `check quick` (what the change touches: the targeted check made today, kept in tools/), `check full` (before a
+  release), `check nightly` (fuzzing, long walks, other seeds).
+- **Split the four slow programs** into their parts, so ctest runs them across cores; and find why each is slow (most
+  render minutes of audio to check a value a second would show).
+- **ccache** for the native build, and the wasm build's own incremental objects (done: 37 s to 10 s).
+- **Fuzzing, occasionally and by itself**: the libFuzzer targets (tests/fuzz) run nightly for a few minutes each, the
+  walks with a new seed each night and FUZZ=5000; a failure writes its replay and the seed. A launchd job or a cloud
+  routine **(Paul: which)**.
+- Done: a typical merge checks in under 4 minutes; `check nightly` exists and has run once.
+
+## 5. Dead code and legacy thinking
+
+Breaking changes allowed, so:
+
+- Song formats: one version, no migrations for formats no file of ours uses (v1 tables as OSC waves, the held-LFO trick,
+  Song3's paths, JOURNEY's leftovers). The demo songs and presets are regenerated in the one format.
+- Code no path reaches (the walks' coverage and a compiler's unused warnings say which); the spec's sections that
+  describe removed things become a line of history.
+- Names that tell the story of how it was built rather than what it is.
+- Done: a list of what went, the line count before and after, every test green.
+
+## 6. Code quality
+
+- **JS: TypeScript's checker, strict, without a build step**: `// @ts-check` and JSDoc types file by file, `tsc --noEmit
+  --strict` in the check. The kernel (ops, schema, doc), the commands and the model first.
+- **C++**: -Wall -Wextra -Wshadow -Werror for the engine, clang-tidy's bugprone and performance checks, the sanitizers in
+  the nightly tier.
+- **The command graph**: every command declares its arguments as a schema (today gen() draws them and run() trusts them),
+  its needs as data (today a function), and its effects; the graph (tests/ui/commands.dot) is drawn from the
+  declarations, not only from the walk. The same declarations drive the help (step 11), the accessible frontend (step 9)
+  and the tutorial's checks.
+- Done: strict on the kernel and commands; the engine builds with no warnings; the command schema in place.
+
+## 7. The engine, reviewed: the chip, the sound and the mix
+
+A critical review first (docs/ENGINE-REVIEW.md), then the changes it argues for, one at a time with its golden renders.
+Things already known to look at:
+
+- **The ISD-88's voice architecture**: nine operator kinds behind one switch; a voice's cost model; the 8 voices x 4
+  operators shape; mangles as a separate layer type; where SIMD is and isn't used.
+- **The DSP-88**: three send slots in a chain with feeds, the pack's 14 programs, sends-as-inserts hosting; the reverbs'
+  energy measured offline and hard-coded.
+- **The MXA-88**: the desk was merged today next to the effects pack; the key bus is now one buffer for two features.
+- **SMART MIX**: a hand-written model of the whole engine's loudness, refitted after every change (today's refit found a
+  constant run off to -39.5 dB; after the singing merge the masters fell from 98.9% to 95.7% within 2 LU, the new
+  singer's EFFORT and tract not in the model). It began by rendering and measuring; Paul: measure the engine again if
+  that is now faster than the model (it works well as it is, so this is measured first, decided on the numbers).
+- **The singer's tuning** (Paul: "tuning synthesized voices is hard"): research before changing. How real singers'
+  pitch behaves (the scoop into a note, overshoot and settling, vibrato's rate and depth and its delayed onset,
+  jitter, drift on held notes, a choir's spread), how formants and a fundamental interact (a bright vowel or a filter
+  can make the ear, and our tracker, hear the wrong harmonic), and what the published singing synthesizers do. Then
+  test against listening, not only the tracker: the merge on 2026-12-07 found the tracker reading CHOIR 1 a fourth
+  flat once its filter moved.
+- Done: the review written, its changes landed, goldens updated with each change explained.
+
+## 8. Many frontends on one engine; languages; right to left
+
+- **Layers**: the engine (C++); the song and its commands (ui/os/doc, the kernel, the command registry: no drawing);
+  surfaces that draw and take input. Today the commands and the HI-RES views share files (v-*.js define both).
+- **Surfaces**: HI-RES (the canvas desktop), LO-RES (the phone), an old-school desktop, the accessible one (step 9), audio
+  only, and whatever comes next; each a folder that only reads the model and runs commands.
+- **Internationalisation: Mozilla's Fluent** (Project Fluent, fluent.js): every string the user sees in .ftl files by
+  locale, plurals and genders in the language's own grammar, English the first; the copy lint (tools/check_copy.js)
+  reads the .ftl.
+- **Right to left**: the kit (K) lays out in logical edges (start and end, not left and right) and a mirrored surface
+  falls out; text runs through the browser's bidi; the piano roll and the timeline keep time running left to right (as
+  scores do in RTL languages) by choice, written down.
+- Done: commands out of the view files; one string table in Fluent; an RTL pseudo-locale that mirrors the screen, walked
+  by the tests.
+
+## 9. An accessible STELLATE 88 (low vision, blind)
+
+Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
+
+- Its own surface, close to LO-RES's structure (pages, sheets, one thing at a time), drawn as real DOM (headings, lists,
+  buttons, live regions) so VoiceOver and NVDA read it, with large type and high contrast for low vision.
+- **Navigation**: a fixed tree (SONG > TRACK > PATTERN > STEP / NOTE), the same keys everywhere (arrows move, Enter goes
+  in, Escape out, a key to say where you are), the transport always one key away.
+- **Notes**: a pattern is a grid you move through by step and by pitch, each move spoken briefly ("step 5, C3, long") and
+  heard (the note plays on focus); entering a note by typing its name or playing it; a melody read back as a phrase.
+- **Arranging**: the song as a list of sections, each a list of what plays; subs and scenes as named items to move.
+- **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
+- What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
+- Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
+
+## 10. A visual pass: the effects and the numbers come alive
+
+- Every effect gets a picture of what it does: a 3D spatializer for pan and width, the reverb drawn as its echoes
+  fading, the echo's repeats, the chorus's wobble, the compressor's knee and the gain it takes, the gate opening.
+- Numbers that are amounts become sliders or knobs; numbers that are choices become pictures.
+- Done: each effect's panel has its doodle; a screenshot sheet of all of them.
+
+## 10b. Icons, by hand
+
+- **Study first** (docs/ICONS.md): Susan Kare's principles for small icons (her work is studied, never copied): the
+  grid as the medium, one idea a picture, a silhouette that reads at a glance, everyday objects as metaphors, a
+  family that looks made by one hand, clarity at 1x without anti-aliasing. Our 211 icons are measured against them.
+- **An icon editor** (tools/iconedit/, a page that runs on the dev server): every icon at 12, 16 and 24 (and the big
+  ones), a pixel grid to draw on in the palette, the icon shown at real size in context (a toolbar, a list) beside its
+  neighbours, the lint's verdict live. An edit is saved as a hand-drawn override (tools/icons/hand/*.json) that wins
+  over the drawn-in-code version, so the code stays the source for new icons and a person has the last word.
+- **The app's own icons**: macOS (Icon Composer's layered icon for macOS 26, and an .icns for earlier), iOS (1024, with
+  dark and tinted variants), the favicon set (an SVG, a 32 px ICO, the 180 px apple-touch icon, 192 and 512 for the web
+  manifest), Android (an adaptive icon: foreground and background layers, and a monochrome layer for themed icons),
+  Windows (a multi-size ICO, 16 to 256), Linux (hicolor PNGs and an SVG, a .desktop file). One master drawing, each
+  exported by a script.
+- Done: the study written; the editor in use; every icon passed by Paul's eye; the app icons in every format.
+
+## 11. Help and a tutorial, as an old manual
+
+- **Help**: a manual in the old style (chapters, a page per page of the machine, the commands' own words from step 6),
+  reachable from any control (its tooltip's "more"). It explains **every icon and every area** of the app in simple,
+  plain language (Paul), with a picture of each.
+- **Tutorial**: "your first song", three ways (an ACID HOUSE track, a ROCK song, a classical MINUET), each a sequence of
+  steps that the command graph checks as you go (a step is done when its command ran), through the whole machine:
+  patterns, notes, sounds, the mix, the arrangement, the export.
+- Done: all three tutorials complete by the walk (a test runs each one).
+
+## 12. Open source, and the new stellate.app
+
+- **Decided (Paul):** STELLATE 88 becomes a branch of the existing Stellate project on GitHub, and releases are tagged
+  from now on (v0.x while it moves fast).
+- The C64 plugin (EmuVST) moves to a repository of its own (its history kept); this one is STELLATE 88 alone.
+- README, LICENSE (**GPLv3**, Paul: open and always will be; JUCE is used under its GPLv3 terms), CONTRIBUTING, a code of
+  conduct, the docs folder reorganised (the spec of record, the manual, the architecture, the roadmap).
+- The website: the web build is the site (it already runs in a browser), hosted on **Cloudflare** at stellate.app
+  (Paul: eventually). Old work is not precious: the earlier versions (the C64 plugin, MULTI86, the old Stellate) are
+  listed and downloadable from the About page.
+- Done: a fresh clone builds and tests from the README alone.
+
+## 13. A family of plugins, and a signed downloader
+
+- Split by the machine's own parts: **STELLATE 88** (the whole groovebox), **ISD-88** (one synth voice: the operators,
+  mangles, the library), **DSP-88** (the effects chain as an effect), **MXA-88** (the channel strip and SMART MIX on a
+  track), **VOICE** (the singer: words to a sung part), the **SEQUENCER** (Paul: one track's sequencer, its patterns,
+  subs and mangles, driving any instrument), perhaps a drum machine. One engine, built with what each needs.
+- **Stellate Update** (Paul): a signed, notarized desktop app that looks at which plugins are installed (and which
+  versions), and downloads and installs the ones asked for. The certificates are Paul's (kept outside this repo; never
+  committed); asked for when signing is set up.
+- **Windows signing from a Mac**: a certificate's key now has to live in hardware or a cloud HSM, so signing is done
+  by a tool that talks to it: Microsoft's Trusted Signing (Azure), or a CA's cloud signing (DigiCert, SSL.com), with
+  **jsign** (runs anywhere Java does) or **osslsigncode** on the Mac, or in a Windows CI runner. **Decided (Paul, 2026-12-07): Trusted
+  Signing**, set up later, when there is a Windows build to sign; the account is Paul's.
+- **Platforms**: macOS and Windows first (VST3, AU on the Mac, the standalone app); Linux (VST3, the app as an
+  AppImage or Flatpak, releases signed with GPG); iOS and Android as the LO-RES app.
+- Done: the plugins build as separate targets from one source tree; the installer designed, built when the certificates
+  exist.
