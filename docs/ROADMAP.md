@@ -310,3 +310,14 @@ New requests go here, at the end, in the order they came; the roadmap above come
      bar; let go, the song plays on in time.
    - Both on the REMIX MODE parameter (automatable), in HI-RES and LO-RES, deterministic for a seed; tests that the
      slices land on the grid and the spliced bar holds the original bar's samples.
+8. **MORPH as an envelope; a cube you can play by hand** (Paul, 2026-12-07: "It feels like MORPH should just be
+   envelope. It's hard to get a good sustain out of the piano." Also: unclear what X does, and how to reach the
+   wavetable with an envelope).
+   - MORPH on a TABLE operator becomes an envelope on the position (attack, decay, sustain, release), drawn like the
+     other envelopes, with a depth and an axis (X, Y or Z; a cube's TIME by default). It replaces the mod
+     envelope's ENV → TABLE Z route in the card presets. The AUTOMORPH path (clicked frames, leg times) stays on the
+     TABLE page as a second mode.
+   - The operator shows X, Y and Z for a cube, each named for its axis (REGISTER, VELOCITY, TIME), with what drives
+     it (KEY, VEL, the envelope) written beside it.
+   - The card presets get a sustain: the level held at a set point, and the timbre held at a frame partway along
+     TIME, not run out to the last frame.
