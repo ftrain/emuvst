@@ -46,7 +46,7 @@ bool Engine::laneable(const Voice& v) const {
         const Sample* sm = s.smp >= 0 && size_t(s.smp) < bank.samples.size() ? &bank.samples[size_t(s.smp)] : nullptr;
         if (sm == nullptr || sm->length() < 2 || o.rev) return false;
         const double end = std::min(s.end, double(sm->length()));
-        if (!(sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1)) return false;
+        if (!(sm->loop >= 0 && o.slice == -1 && sm->loop < int(end) - 1)) return false;
     }
     return true;
 }
@@ -163,13 +163,14 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         const double end = std::min(s.end, double(sm->length()));
         double p = s.sp[u];
         const double rate = srate[k][u];
-        const bool loops = sm->loop >= 0 && o.slice < 0 && sm->loop < int(end) - 1;
+        const bool loops = sm->loop >= 0 && o.slice == -1 && sm->loop < int(end) - 1;
         if (p >= end) p = sm->loop + std::fmod(p - end, std::max(1.0, end - sm->loop)); // the loop is [loop, end) (Synth.cpp)
         if (p < 0) p = 0; // FM can push the read point backwards
         w = hermite(d, p, size_t(end), loops ? sm->loop : -1);
         s.sp[u] = p + rate * (1 + pm * 0.04);
         return w;
     }
+    if (o.type == OP_OSC && isNoiseWave(o.wave)) return noiseWave(s, o.wave, inc[k][u], nk[k], b.dens[k], b.sr); // (section 31)
     if (o.type == OP_OSC && (o.wave == W_NOISE || o.wave == W_METAL)) {
         const bool white = o.wave == W_NOISE;
         s.nph += inc[k][u] * 8;
@@ -184,7 +185,7 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         return w;
     }
     double ph = s.ph[u] += inc[k][u];
-    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; }
+    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; s.sflip[u] ^= 1; }
     const double fbv = fbk;
     if (o.type == OP_FM && o.fb != 0) {
         const float shape = clampf(o.pos / 127, 0, 1);
@@ -237,8 +238,9 @@ static inline float laneWave(OpState& s, const Op& o, int k, int u, const VoiceB
         case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, bb = int(p * 4095); w = float(a & bb) / 2047.5f - 1; break; }
         case W_PULSETRI: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095); w = float(a & bb) / 2047.5f - 1; break; }
         case W_PTS: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), c = int(p * 4095); w = float(a & bb & c) / 2047.5f - 1; break; }
-        default: break;
+        default: w = libWave(s, u, o.wave, p, dtp, inc[k][u], b, k); break; // (section 31)
         }
+        if (b.sub[k] > 0) w += b.sub[k] * subWave(s, u, inc[k][u]);
     }
     return w;
 }
@@ -322,7 +324,7 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
         int nus[4];
         for (int k = 0; k < 4; ++k) {
             const Op& o = P.ops[size_t(k)];
-            vec[k] = (o.type == OP_OSC && (o.wave == W_SINE || o.wave == W_TRIANGLE || o.wave == W_SAW || o.wave == W_PULSE)) ||
+            vec[k] = (o.type == OP_OSC && o.sub <= 0 && (o.wave == W_SINE || o.wave == W_TRIANGLE || o.wave == W_SAW || o.wave == W_PULSE)) ||
                      (o.type == OP_FM && o.fb == 0);
             nus[k] = b0.nus[k];
             tab[k] = opMajor && o.type == OP_TABLE && b0.tc[k].n >= 1 && b0.tc[k].n <= 8;

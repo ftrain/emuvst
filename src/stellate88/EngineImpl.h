@@ -83,6 +83,15 @@ struct OpState {
     isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice
     float fy3[8] = {}, fy4[8] = {}; // and the loop's outputs three and four half-samples back
     Memo mEnv, mRatio, mFixed, mDetStep, mDetLow, mSmpRoot; // rev B: the control block's repeated maths
+    // section 31 (OscLib.h): the noises' generator (seeded from the note, no dice), the pink and brown filters, the
+    // last sample (BLUE, VIOLET), VELVET's grid and CRACKLE's click, the chip LFSR; SUPERSAW's six other saws (a unison
+    // voice's), and the half-rate flip of each unison voice (SUB, ORGAN's 16')
+    uint32_t nrng = 1, nlf = 1;
+    float pk[7] = {}, nbr = 0, nprev = 0, nhold = 0, ncr = 0;
+    int vpos = 0, vat = 0, vlen = 1;
+    float vsign = 1;
+    double sph[8][6] = {};
+    uint8_t sflip[8] = {};
 };
 
 // ---- the music driver (section 24): where a voice is in its patch's tick tables. Ticks count from the note's start

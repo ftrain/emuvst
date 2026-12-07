@@ -138,9 +138,13 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
     if (cmd == "finishResample") { finishResample(); return true; }
     if (cmd == "grabTape") return grabTape(D(0, 4), D(1, 4));
     if (cmd == "chop") {
-        const int how = a[1].isString() ? (a[1].str() == "AUTO" ? 0 : std::atoi(a[1].str().c_str()) == 16 ? 16 : 8) : (I(1, 8) == 16 ? 16 : 8);
+        // chop(si, how[, bpm, sixteenths]): how 'TRANSIENTS' (or 'AUTO'), a number of even parts (2..32), or 'GRID': a slice
+        // every so many sixteenths at the tempo (section 31)
+        const std::string hs = a[1].isString() ? a[1].str() : "";
+        const bool grid = hs == "GRID";
+        const int how = hs == "AUTO" || hs == "TRANSIENTS" ? 0 : grid ? 0 : std::clamp(a[1].isString() ? std::atoi(hs.c_str()) : I(1, 8), 2, Bank::maxSlices);
         Json out = Json::array();
-        for (int x : chop(I(0), how)) out.push(x);
+        for (int x : chop(I(0), how, grid ? std::max(20.0, D(2, 120)) : 0, grid ? std::max(0.25, D(3, 1)) : 0)) out.push(x);
         return out;
     }
     if (cmd == "slicesToKit") return slicesToKit(I(0), I(1));

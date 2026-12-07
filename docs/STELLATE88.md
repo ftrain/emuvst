@@ -112,7 +112,7 @@ op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, d
 | type | what it is | `wave` selects | `pos` (0..127) is |
 |---|---|---|---|
 | OFF | nothing | | |
-| OSC | the classic waves: SINE TRIANGLE SAW PULSE TRI&SAW PULSE&SAW NOISE METAL | the wave | PULSE: width is `pw`; NOISE: colour (white..dark) |
+| OSC | the classic waves: SINE TRIANGLE SAW PULSE TRI&SAW PULSE&SAW NOISE METAL, and (section 31) a library of shapes, SUPERSAW, ADDITIVE and eleven noises | the wave | PULSE: width is `pw`; a noise: TONE (white..dark); a library wave: SHAPE |
 | FM | a sine operator with `fb` self-feedback, the DX way | | feedback shape |
 | TABLE | a wavetable set, morphing (below) | | the position across the set |
 | PD | phase distortion, the CZ way: SAW SQUARE PULSE DOUBLE SINE SAW-PULSE RESO 1 RESO 2 RESO 3 | the shape | the amount (the DCW) |
@@ -2525,11 +2525,15 @@ live notes and MIDI play the track's current program. The engine (`Song::secProg
 singer's early consonants and a note's negative offset still sound the section's program. DECAY, the drum macros, the
 routes, the tables and the samples apply to every program. The status says each track's program.
 
-On the screen: SOUND's PROGRAMS menu: KEEP AS A PROGRAM (the sound as it is, kept as a program: edit on, and a section
-can switch back), EDIT <program> (brings it to the front, where SOUND edits it: it and the front sound change places,
-and the program changes with them, so the song plays the same), REMOVE. ARRANGE: a cell's menu has the PROGRAM CHANGE
-for that track at that section (NO CHANGE, or a program by number and name); a change shows as an amber `P2` at the
-cell's start. Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
+On the screen a track's programs are its **TRACK SOUNDS** (section 31: "program" named nothing else on the screen, and
+read like a user preset): SOUND 1 is the track's own, SOUND 2 the first program, and so on. SOUND's TRACK SOUNDS menu:
+ADD A TRACK SOUND (the sound as it is, added as a track sound: edit on, and a section can switch back), EDIT SOUND n
+(brings it to the front, where SOUND edits it: it and the front sound change places, and the program changes with
+them, so the song plays the same), REMOVE SOUND n. ARRANGE: a cell's menu has SOUND FOR THIS SECTION for that track at
+that section (NO CHANGE, or a sound by number and name); a change shows as an amber `S2` at the cell's start (`S1`: back
+to the track's own). Every edit is one undo step; removing, moving or duplicating a track carries its program changes.
+SAVE (beside INIT; it was KEEP) is something else: it saves the sound to the library as a **USER PRESET**. The song
+still says `programs` and `pc`, and the command ids stay (`program.keep`, `section.pc`, `sound.keep`).
 
 ### 22.2 The pool: operator slots
 
@@ -2626,7 +2630,8 @@ songs are untouched.
 - **EXPANDED** is in the song menu (and the gauge; LO-RES: SETUP), a setting of the machine the song asks for:
   `song.machine.expanded` (0 or 1; song.machine is the home of the machine-wide settings, with the converter's), so a
   song made with the card plays with it anywhere and renders the same. Putting it in or out is one undo step.
-- **Programs** in LO-RES: SOUND's PROGRAMS sheet (keep, edit, remove); a cell's sheet in ARRANGE has the program change.
+- **Track sounds** in LO-RES: SOUND's TRACK SOUNDS sheet (add, edit, remove); a cell's sheet in ARRANGE has SOUND FOR THIS
+  SECTION.
 
 ![HI-RES: the gauge left of the master volume](budget/hires.png) ![ARRANGE: program changes (P1, P0)](budget/arrange.png)
 ![SOUND: slots a note](budget/sound.png) ![the socket picker: each kind's slots](budget/socket.png)
@@ -3561,6 +3566,173 @@ Each is at most 18 slots a note with its layer (STRUM CHOIR: 12 for the altos, 6
 commands, every edit one undo, leaving MANGLE drops the chain; LO-RES's OPERATOR view, its ADD by touch, the kind sheet,
 and the parity routes. `tools/check_content.js` checks a MANGLE's chain (two at most, known mangles, something to its
 left).
+
+## 31. Voices, mods and the SAMPLE page: a batch of Paul's notes (2026-12-06, branch s88-voicebatch)
+
+Paul played the machine and wrote a list: samples only had FINE; an FM operator switched to FIXED could not switch back;
+no noise worth the name; the regular waves only; "keep as a program" meant nothing; the blues' 1% pitch wobble was far
+too much; DRAWN drew nothing; S&H was a line; SMOOTH was unclear; the LFO's syncs stopped at 4 bars; CHOP did nothing;
+no root note. All of it is built here, and one note from the patch designer (31.6).
+
+### 31.1 FIXED and RATIO, both ways
+
+An operator's pitch is a RATIO of the note or, with **FIXED** lit, a frequency in **HZ**. SOUND shows only the one that
+applies: an FM operator's main control is its RATIO picker, or its HZ field when fixed, with a FIXED button beside it
+that switches both ways (it used to vanish once lit, and the ratio stayed on top). OSC, TABLE, PD and PLUCK have the same
+pair in their pitch row (they had no way to FIXED at all). LO-RES: FM's main row is RATIO or HZ, and FIXED PITCH is a
+toggle for every pitched kind.
+
+### 31.2 The OSC's waves: a library, a SUB and ADDITIVE
+
+The waves are numbers in the song; the old ones keep theirs (0..7, 11, 12), the new are appended (`Wave` in Model.h,
+`M.WAVES`). The picker groups them by family (`M.WAVE_FAMILIES`), each with a plain tip (`D.WAVE_TIP`):
+
+| family | waves |
+|---|---|
+| CLASSIC | SINE, TRIANGLE, SAW, PULSE (its width PW), SUPERSAW |
+| SHAPES | HALF SINE (half-wave rectified), ABS SINE (full-wave rectified), TRI TO SAW, PARABOLIC, EXPO, LOG, FOLDED SINE |
+| ORGAN AND VOICE | ORGAN (drawbars), FORMANT, ADDITIVE |
+| CHIP | TRI&SAW, PULSE&SAW, PULSE&TRI, PULSE&TRI&SAW (the SID's ANDed waves, aliasing on purpose as ever), STEPS 4, STEPS 8, STEPS 16, BITWISE, ALU |
+| NOISE | WHITE NOISE (the old NOISE), PINK, BROWN, BLUE, VIOLET, GREY, VELVET NOISE, CRACKLE, DIGITAL NOISE, METAL (as ever), LOOP NOISE, S&H NOISE (31.3) |
+
+- **SHAPE**: an OSC's `pos` (as a NOISE's colour always was) moves a wave across its frames where that makes sense:
+  TRI TO SAW (the peak from the middle to the end: 5 frames), EXPO and LOG (the curve, 4), ORGAN (five registrations:
+  888000000 and the like, 5), FORMANT (A E I O U, 5), BITWISE and ALU (six tricks each), FOLDED SINE (the fold, 6),
+  SUPERSAW (the spread). TABLE X routes and lanes move it. The others have no SHAPE.
+- **Band-limited**: the library (13..26) is cycles worked out once at load (`src/stellate88/OscLib.cpp`): each frame
+  drawn at 8192 points, taken to its harmonics, and made again as ten octave mip levels (level l keeps harmonics
+  1..512 >> l, at eight times as many points at least). A note reads the level that keeps every harmonic under Nyquist
+  (`OscLib::levelFor`), so nothing folds on the high keys. Measured (tests/s88osc.cpp, C6 to G7): the worst is -62.8 dB
+  between the harmonics (the classic SAW's four-sample BLEP: -28.7 dB at C7, untouched). 47 frames, 1.9 MB of tables.
+  ORGAN's cycle is its 16' (the 16' and 5 1/3' sit under the note); it reads at half the note's phase.
+- **SUPERSAW**: seven saws (the JP-8000's spread, its offsets from Adam Szabo's measurements), each band-limited as
+  SAW; SHAPE spreads them and brings the six side saws up; the level stays even. Their phases start spread from the
+  note's seed. **3 slots** a unison voice.
+- **ADDITIVE**: sixteen partials you draw (SOUND: a bar each, drag across them; LO-RES the same in its OPERATOR view),
+  `op.partials` 0..100; their sum is kept to full scale, and a partial at or past Nyquist is not played. **2 slots**.
+- **SUB** (`op.sub` 0..100): a square an octave under an OSC's wave, from its own phase (a flip at each cycle,
+  band-limited at both edges). A destination (OP n SUB). The SIMD lanes run an OSC with SUB a lane at a time.
+- **Budget** (`opCost`, `M.opCost`): an OSC is 1 slot as ever, SUPERSAW 3, ADDITIVE 2, a noise kind 1 whatever its
+  unison (one generator), SUB inside the slot.
+
+### 31.3 NOISE: a mode of OSC, not a new kind
+
+OSC already had NOISE and METAL, and TONE was its `pos`: the noises are more of OSC's waves (a new operator kind would
+have meant a new socket, its icon, its colour and a tenth tile in a picker of nine for what one OSC slot does). Every noise
+kind takes **TONE** (`pos`: 0 open, up darker, the one-pole low-pass the old NOISE had); VELVET and CRACKLE take
+**DENSITY** (`op.dens`, a destination); DIGITAL, LOOP and S&H are clocked by the operator's pitch (RATIO, FIXED HZ, FINE).
+
+| kind | what it is |
+|---|---|
+| WHITE NOISE | as ever (wave 6) |
+| PINK | white through Paul Kellet's refined filter: 3 dB an octave down |
+| BROWN | a leaky integrator: 6 dB an octave down, a rumble |
+| BLUE | pink, differentiated: 3 dB an octave up |
+| VIOLET | white, differentiated: 6 dB an octave up |
+| GREY | flat to the ear: the lows and highs up, the middle down (roughly an inverted equal-loudness curve) |
+| VELVET NOISE | one impulse of random sign at a random place in each grid period; DENSITY 100 to 20000 a second |
+| CRACKLE | sparse clicks of random size, decaying in a few samples; DENSITY one in two seconds to 2000 a second |
+| DIGITAL NOISE | the NES's 15-bit LFSR, long mode, clocked at 32 times the note |
+| LOOP NOISE | the NES's short mode (93 steps): a metallic tone at the note (METAL, wave 7, is the old 5-bit loop) |
+| S&H NOISE | a new random level each cycle of the operator's pitch, held |
+
+**Deterministic**: a noise's generator is an xorshift seeded from the voice's note count and the operator (a hash; the
+voice's dice are never drawn, so a song with no noise plays exactly as before); two notes of one patch are different
+noise and the song plays the same twice. **The same in the lanes**: every new wave, noise and SUB runs one function
+(VoiceDsp.h's `noiseWave`, `libWave`, `subWave`) from the reference voice and from the SIMD engine's lane-at-a-time path;
+tests/s88osc.cpp checks each of the 26 new waves in a chord, SIMD against scalar, bit for bit.
+
+### 31.4 Kinds of oscillator still missing (Paul: "What other kinds of oscillator am I missing?")
+
+Built here: the sub-oscillator (SUB), additive (ADDITIVE, sixteen partials), the wavefolder as a wave (FOLDED SINE), the
+supersaw, the noises. Proposed, not built:
+
+- **Modal / resonator** (struck physical models: bars, bells, plates, tubes): a bank of tuned two-pole resonators excited
+  by the modulators or a click, the decay per mode. The most valuable of these: marimba, vibes, gongs, glass, the
+  tuned percussion the library only has as samples. A kind of its own, 3 to 4 slots.
+- **Granular**: grains of a sample (position, size, density, spray, pitch) for clouds and freezes. Needs RAM reads
+  per grain; a SAMPLE mode, 4 slots.
+- **Chaos and feedback**: a logistic map, a Lorenz attractor read as audio, or two OSCs cross-feeding each other's
+  phase. Cheap; unruly; the FM operator's feedback is the tame version.
+- **A wavefolder on any operator** (not one wave): fold the operator's output (an operator-level stage, as SUB is).
+- **Additive with more partials and per-partial envelopes** (the K5's way): 64 partials, each enveloped; 6 slots.
+- **Phase-locked formant oscillator** (a CZ RESO or FOF grain per period): true formants that stay put across the keys,
+  where FORMANT's move with the pitch.
+- **Karplus-Strong variants** for PLUCK: a reed (a nonlinear excitation), a blown pipe.
+
+### 31.5 The mod matrix: units, PITCH MOD, VIA, DEPTH
+
+Paul: *"The blues had a 1% oscillator pitch wobble on it, but that's way too much."* 1% of a pitch route is 24 cents.
+
+- **Units** (`M.routeUnit`): a route's amount is shown and set in its destination's unit: **cents** for PITCH and OP n
+  PITCH (±1200; 24 cents a percent, so the blues' 1% reads 24ct and a subtle vibrato is 5 to 20), OP n FINE in cents,
+  **semitones** for CUTOFF (the cutoff's 127 is 9.8 octaves: 1.18 st a percent), **dB** for an operator's LEVEL and the
+  VOICE VOLUME (the gain at the top of the source: 1 + 2x and 1 + x), the rest in % of the range. The song keeps the
+  amount as it always was, so an older song plays and reads the same; the conversion is exact. MODULATE on a pitch
+  starts at 10 cents (25% was 6 semitones).
+- **PITCH MOD** (`op.pmod`, 0..200%, 100 as ever): how far the voice's pitch routes (PITCH, and its lanes) move this
+  operator, so one LFO wobbles one operator a little and another a lot. 100 changes nothing, sample for sample. On SOUND
+  as P MOD on each pitched operator; a destination (OP n PITCH MOD).
+- **VIA** (`route.via`, a source, 0 none): the route's amount times a second source, the classic MOD WHEEL x LFO 1 to
+  PITCH. On each route (MOD's second line, LO-RES's VIA row).
+- **LFO DEPTH** (`lfo.depth`, 0..100): LFO n AMOUNT's base. A route to LFO n AMOUNT moves it either way from there, so the
+  wheel can raise a vibrato from a resting depth. 100 is as before.
+- Units for the rest: AMP and MOD ENV times stay ms (a route moves them by octaves), FILTER ENV in its own -127..127.
+
+### 31.6 The held-LFO wheel vibrato, migrated (the patch designer's note)
+
+The factory programming (s88-patches, tools/patch_depth.js `gate()`) needed the wheel to raise a vibrato, and a route's
+amount could not. Its trick: LFO 3 or 4 a unipolar SQUARE at the slowest free rate (1 for the first 25 s of a note) routed
+to LFO k AMOUNT at -(100 - rest), and the wheel at +(100 - rest). After 25 s of a held note the square flipped and the
+vibrato went to full depth with the wheel at rest. Now (`migrateHeldDepth`, Model.cpp; `M.migrateHeldDepth`, model.js:
+the same steps, as a patch loads): LFO k's DEPTH is `rest`, the holder's route goes and the holder is reset; the wheel's
+route stays. The same at rest and at full wheel; no flip. (The holder's dice are not drawn any more: a patch with a
+RANDOM or S&H source moves on from there.) When s88-patches lands, `gate()` should write the clean form itself:
+`p.lfo[k].depth = rest; add(p, 'WHEEL', 'LFO ' + (k + 1) + ' AMOUNT', 100 - rest)`.
+
+### 31.7 The LFOs: names, DRAWN, S&H, divisions
+
+- **Shapes** (`M.LFO_SHAPES`, each with a tip, `M.LFO_SHAPE_TIPS`): SAMPLE & HOLD (a new random level each cycle,
+  held), **SMOOTH RANDOM** (was SMOOTH: random levels glided smoothly from one to the next), STEPS, BOUNCE, EXPO RISE,
+  DRAWN, and new **GLIDE S&H** (12): a SAMPLE & HOLD whose steps glide in over **GLIDE** of each step, then hold (GLIDE 0
+  is SAMPLE & HOLD exactly). SMOOTH RANDOM glides the whole cycle on an S-curve; GLIDE S&H glides a straight line for part
+  of it and holds: different, so both.
+- **DRAWN** draws: `lfo.steps`, 16 or 32 steps of -100..100, drawn with the mouse or a finger on MOD's picture (LO-RES's
+  too), one undo step a drag; 16/32 switches. GLIDE glides between them. A DRAWN with no steps drawn plays the old
+  curve as before (drawing starts from it, sampled at 16 steps).
+- **Pictures**: S&H, SMOOTH RANDOM and GLIDE S&H are drawn as their stepped random line from a fixed seed
+  (`M.lfoPicture`), the same picture every time.
+- **Divisions** (`M.LFO_DIVS`, `LFO_DIV_BEATS`): FREE, 1/32, 1/16 T, 1/16, 1/16 DOT, 1/8 T, 1/8, 1/8 DOT, 1/4 T, 1/4,
+  1/4 DOT, 1/2 T, 1/2, 1/2 DOT, 1 BAR, 2, 3, 4, 8, 16, 32 BARS. Stored as `lfo.div`; an older song's `lfo.sync` (the old
+  13) is read as the same division (`lfoDivOfSync`: 4 BARS is 17, 1 BAR 14, 1/8 DOT 7 ...) in the engine and the screen's
+  migration, so it plays sample for sample as before. A morph stage's sync keeps the old list.
+- New destinations (appended): LFO n GLIDE; OP n SUB, OP n DENSITY, OP n PITCH MOD.
+
+### 31.8 SAMPLE: COARSE, ROOT, CHOP; TRACK SOUNDS
+
+- **COARSE** (`op.coarse`, -48..48 semitones) beside FINE on a SAMPLE operator; a destination (OP n COARSE, appended).
+- **ROOT** (`op.root`, -1 the sample's own): the key that plays the sample at its own pitch. A zoned instrument's zones
+  move with it, their roots apart as recorded. On SOUND (HI-RES and LO-RES) and SAMPLE; the keyboard marks the key amber.
+- **CHOP** did nothing a song kept. Now CHOP BY: TRANSIENTS (5 ms windows; an onset where the level jumps 6 dB over the
+  quietest of the 30 ms before it, above -36 dB of the loudest, 60 ms apart), GRID 1/4, 1/8, 1/16 (a slice every so many
+  sixteenths at the song's tempo) or 4, 8, 16, 32 PARTS; at most 32 slices. It chops the zone the waveform shows.
+  **TO KEYS** puts the slices on the operator: `op.slices` (frames, carried by the song), `slice` -2 **BY KEY** (slice 1
+  on ROOT, C4, the next a key up; past them, nothing; the keyboard marks them), keytrack off. The operator's SLICE picks
+  WHOLE, BY KEY or one slice on every key. **TO PADS** (was TO KIT) makes the kit, a slice a pad, each pad carrying the
+  chop. A chop the operator carries plays that one recording (no zones, no round robin). `slice` -1 plays as before, and
+  only -1 loops: a song with no chop plays sample for sample as before.
+- **TRACK SOUNDS**: "program" read like a user preset. A track's programs are its TRACK SOUNDS (22.1): SOUND 1 its own,
+  ADD A TRACK SOUND, EDIT SOUND n, SOUND FOR THIS SECTION in ARRANGE (`S2` on a cell). SAVE (was KEEP) saves a USER PRESET.
+  The song and the command ids keep their names.
+
+### 31.9 Tests
+
+tests/s88osc.cpp (ctest `s88osc`): every new wave sounds, plays twice the same, SIMD = scalar bit for bit; nothing
+between the harmonics past -60 dB from C6 to G7; the mip levels; noises per voice and TONE; the costs; every old LFO sync
+is the same length; DRAWN, GLIDE S&H; PITCH MOD 100 as before and 0 still; VIA at rest silent, at the top the route;
+DEPTH 0; SUB 0 as before; the held-LFO migration. tests/s88dests.cpp: the new destinations heard by a route and a lane.
+tests/s88sound.cpp: COARSE +12 an octave up, a ROOT an octave down the same, a chop BY KEY a slice a key and
+each slice to the next one's start. tests/ui: the parity, the walks, the copy, LO-RES CHOP TO KEYS and TO PADS. The golden renders of every preset and song are unchanged.
 
 ## 32. Pages, round 2: the signal's way on MIX, the disk box, rows of one size (2026-12-06, branch s88-pages2)
 
