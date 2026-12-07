@@ -20,6 +20,11 @@ if(S88_FUZZ)
   return()
 endif()
 include(FetchContent)
+# iPhone and iPad (cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS): the plugin as an app and an AUv3, nothing else (docs/IPHONE.md)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  include(cmake/ios.cmake)
+  return()
+endif()
 
 # --- Code: JUCE (plugin), chips (C64 emulator), reSID (SID chip) -------------
 FetchContent_Declare(juce  GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 9.0.6 GIT_SHALLOW TRUE)
