@@ -907,6 +907,16 @@ module.exports = (H, assert) => {
     U.lo.on = 0; while (O.get(M.song, path)) V.undo(); H.page('notes'); H.frames(1);
    })(); } finally { U.lo.on = 0; K.menu = null; U.lo.sheet = null; H.page('notes'); H.frames(1); }
   };
+  // (the walk: nine ARP rows made the picture's stretches too short for their numbers, "00" past its stretch)
+  T['DRIVER: the ARP picture numbers a row only where the number fits, at any number of rows'] = async () => {
+    const O = window.S88Ops, t = trackOfMode(1); keys(t); const path = ['tracks', t, 'patch', 'drv'], saved = JSON.stringify(M.song);
+    try {
+      if (O.get(M.song, path)) C.exec('drv.remove');
+      H.page('sound'); H.clickId('snd.driver'); H.clickId('drv.add');
+      for (let n = 1; n <= 16; ++n) { C.exec('drv.row.add', { tab: 0, c: 0 }); K.lint.clear(); H.page('driver'); H.frames(1);
+        assert.deepStrictEqual([...K.lint.values()].map(l => l.id + ' "' + l.text + '"'), [], n + ' rows: nothing overflows'); }
+    } finally { while (JSON.stringify(M.song) !== saved && window.S88Doc.canUndo()) V.undo(); H.page('notes'); H.frames(1); }
+  };
   // DRIVER tied to the operators (spec 38): each table says what it drives (WAVE and PULSE a set of operators, ghosted
   // where they cannot drive one, ALL); each is drawn as what it does, with the row playing and the tick on both; STARTS
   // sets the tables on the operators they can drive; AUDITION holds a note; SOUND marks the operators DRIVEN
