@@ -3109,7 +3109,12 @@ MIXOLYDIAN; DELTA BLUES was in a major key on eight bars.
 
 ### 28.10 Measured
 
-The genre evaluation (25), 516 genres x 2 seeds: mean distance EVAL_LINES
+The genre evaluation (25), 516 genres x 2 seeds, on stellate88's composer (with casting) and this one, the same engine,
+presets and samples: **mean distance 0.67 -> 0.65**. Over all 516 genres (genres missing, summed size): arrangement too
+sparse 65 / 164 -> 62 / 150; no doubling or width 95 / 181 -> 69 / 139 (the SUB variants and the lanes keep the parts
+moving; the swells and the high pass open the space); too dark 179 / 465 -> 167 / 436; wrong dynamics 116 / 191 -> 115
+/ 184. What it measures is mostly the sound (casting, EQ, the space); the composer's own measure is the idiom check:
+**169 misses -> 0**. No WAVs were rendered for this round (Paul listens).
 
 **Tests.** tools/test_band.js, "depth (section 28)": 500 or more distinct tunes and colours, no variant on its
 template's tune, HEAVY METAL not BLUES's and SYMPHONY not FADO's, genres.json as Stellate made it; one chord only on
