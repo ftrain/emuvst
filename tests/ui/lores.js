@@ -689,6 +689,25 @@ module.exports = (H, assert) => {
       V.undo(); assert.notStrictEqual((M.song.machine || {}).dac, 'CLEAN', 'one undo');
     });
   };
+  // the mod matrix's VIA (spec 31): a route's second source, chosen by a finger on MOD ROUTES
+  T['lo-res: MOD ROUTES: a route added and its VIA chosen by a finger, one undo each'] = async () => {
+    const saved = json();
+    await lores(async () => {
+      V.selectTrack(trackOfMode(0)); C.exec('lo.card', { card: 'mod' }); view('mod', 'routes');
+      const used = () => (V.patch().mod || []).filter(m => V.modLo.assigned(m)).length, n0 = used();
+      tapId('lo.md.rt.0.0'); // (ADD A ROUTE: the form's first control)
+      row(V.modLo.GROUPS()[0].name); assert.strictEqual(used(), n0 + 1, 'a route added');
+      const k = (V.patch().mod || []).map((m, i) => [m, i]).filter(([m]) => V.modLo.assigned(m)).pop()[1];
+      const find = () => K.hits.find(h => h.cmd === 'mod.via' && (h.args || {}).k === k && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      for (let i = 0; i < 20 && !find(); ++i) { LO.scrollBy('lo.md.rt', 60); H.frames(1); }
+      const h = find(); assert(h, 'route ' + (k + 1) + '\'s VIA: ' + K.hits.filter(q => q.cmd === 'mod.via').map(q => q.id + ' ' + q.y).join(', '));
+      const src = M.MOD_SRCS[2]; tap(...H.center(h)); row(typeof src === 'string' ? src : src.name || src.label);
+      assert.strictEqual(V.patch().mod[k].via, 2, 'VIA: the second source');
+      assert(H.touched.has('mod.via'), 'reached by a finger');
+      V.undo(); assert(!V.patch().mod[k].via, 'one undo'); V.undo(); assert.strictEqual(used(), n0, 'and the route');
+    });
+    assert.strictEqual(json(), saved, 'back to the start');
+  };
   T['lo-res: MIX: an insert opened: a setting dragged and a gate step tapped by a finger'] = async () => {
     const I = t => V.inserts(M.song.tracks[t]), a = 1;
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
