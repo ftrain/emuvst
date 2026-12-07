@@ -180,6 +180,9 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - Every effect gets a picture of what it does: a 3D spatializer for pan and width, the reverb drawn as its echoes
   fading, the echo's repeats, the chorus's wobble, the compressor's knee and the gain it takes, the gate opening.
 - Numbers that are amounts become sliders or knobs; numbers that are choices become pictures.
+- Paul (2026-12-07): playful, as Elektron does: each picture moves with the effect's intensity (VINYL's record
+  spinning and wobbling with WARP, dustier with WEAR; TAPE's reels; DELAY's repeats bouncing away; REVERB's room
+  growing; DRIVE clipping a wave; the CHOPPER's slices; the NOISE GATE opening and shutting).
 - Done: each effect's panel has its doodle; a screenshot sheet of all of them.
 
 ## 10b. Icons, by hand
@@ -239,3 +242,19 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
   AppImage or Flatpak, releases signed with GPG); iOS and Android as the LO-RES app.
 - Done: the plugins build as separate targets from one source tree; the installer designed, built when the certificates
   exist.
+
+## 14. Paul's list (2026-12-07), after everything above
+
+New requests go here, at the end, in the order they came; the roadmap above comes first.
+
+1. **Lane smoothing.** Every lane gets a way of moving between its steps and an INTENSITY slider, as Surge XT's step
+   sequencer: STEP (a level per note: the default), GLIDE (slides to the next step; intensity: how much of the step
+   the slide takes), CURVE (slow curves through the steps; intensity: straight to fully rounded), RISE (each step
+   climbs to its level, then snaps; intensity: how deep it starts), FALL (each step hits its level and falls away, a
+   pluck; intensity: how far). Worked out each block from the step's place in time (the engine's lanes now change only
+   on the step).
+2. **The choir tuned.** A VOICE's COARSE (semitones) and FINE (cents), as the oscillators have.
+3. **More voice types**: CHILD, OLD MAN, OLD WOMAN, a giant (GALACTUS), and more: each its tract length, its pitch
+   range, its breath, its vibrato and its wobble.
+4. **The singer as a vocal tract**, in the spirit of Pink Trombone: the tract's cross-section drawn as it sings (the
+   tongue, the lips, the nose open or shut), moving with the phonemes.
