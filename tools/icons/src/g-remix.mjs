@@ -36,6 +36,7 @@ export const icons = {
       'wwwwwwww.',
       '.wwwww...']).outline().rect(11, 2, 2, 8, 'K').pxs([[8, 10], [7, 11]], '#') },
   'rx:DOUBLE TIME': { is: 'two semiquavers beamed: twice as many beats',
+    lint: { weight: 'two notes and their beams: mostly air, like the minim' },
     16: P => P.bits(2, 2, [
       '...KKKKKKKKK',
       '...KKKKKKKKK',

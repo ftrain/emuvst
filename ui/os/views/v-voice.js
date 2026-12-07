@@ -13,7 +13,6 @@ const opV = (key, extra) => Object.assign({ path: c => PP(c).concat('ops', Math.
 const sp = (key, extra) => Object.assign({ path: c => PP(c).concat('speech', key) }, extra);
 const hasV = c => vop(c) >= 0;
 C.defs('voice', [
-  { id: 'voice.say', label: 'SAY IT', short: 'SAY IT', icon: 'speaker', tip: 'Speak the words of this pattern once', gen: () => ({}), run: c => { if (M.say) M.say(c.t); } },
   // a sound without a VOICE operator: one made a VOICE (the first empty one, or the one you pick); the lyric works without
   { id: 'voice.make', label: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', short: (c, a) => 'MAKE ' + 'ABCD'[a.k | 0] + ' A VOICE', icon: 'oVOICE', when: (c, a) => !hasV(c) && (a.k | 0) >= 0 && (a.k | 0) < 4,
     tip: (c, a) => { const o = pt(c).ops[a.k | 0] || {}; return 'Make operator ' + 'ABCD'[a.k | 0] + ' (' + ((o.type || 'OFF') === 'OFF' ? 'empty' : 'now ' + o.type) + ') a singer'; }, gen: (c, r) => ({ k: rnd(r, 4) }),
@@ -31,8 +30,7 @@ C.defs('voice', [
 function draw(r) {
   const tr = V.tr(), pt = V.patch();
   const c = V.header(r, 'VOICE', 'pVoice', G.tc(U.track, 'd'));
-  K.button('vc.say', r.x + r.w - 96, r.y + 4, 90, 18, { cmd: 'voice.say' });
-  // (the words are on NOTES: the WORDS tab under the grid, LYRIC, the syllables on the notes: spec 21.x)
+  // (the words, and SAY IT, are on NOTES: above the notes, WORDS, LYRIC: spec 21.x)
   const lh = -8;
   // the singers
   const vops = pt.ops.map((o, k) => [o, k]).filter(([o]) => o.type === 'VOICE');
