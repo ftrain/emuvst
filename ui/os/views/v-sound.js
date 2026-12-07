@@ -29,7 +29,7 @@ const patchOf = c => O.get(c.s, PP(c));
 const opOf = (c, k) => (patchOf(c) || { ops: [] }).ops[k];
 // an operator's fields and the voice's: label, range, default, format, what it does
 const OPF = {
-  wave: ['WAVE', 0, 11, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
+  wave: ['WAVE', 0, 12, 0, null, 'Waveform'], ratio: ['RATIO', 0, D.RATIOS.length - 1, 3, null, 'Pitch as a ratio to the note. x 2 is an octave up'],
   fine: ['FINE', -50, 50, 0, K.signed, 'Fine tune, cents'], hz: ['HZ', 10, 8000, 440, null, 'A fixed pitch, in hertz'], level: ['LEVEL', 0, 100, 100, null, 'Level, or modulation amount'],
   fb: ['FB', 0, 100, 0, null, 'Feedback, from sine towards saw and noise'], pos: ['POS', 0, 127, 0, null, 'Position in the wavetable, or brightness'],
   posY: ['Y', 0, 127, 0, null, 'Position along Y'], posZ: ['Z', 0, 127, 0, null, 'Position along Z'], unison: ['UNI', 1, 8, 1, null, 'Unison voices'],
@@ -163,7 +163,8 @@ function draw(r) {
   y += th + 4;
   // the current one's name; and what a note of this sound takes from the pool (section 22)
   const cost = V.patchCost ? V.patchCost(pt) : 0, hd = cost + (cost === 1 ? ' SLOT' : ' SLOTS') + ' A NOTE', hw = Math.ceil(G.tw(hd, 'small')) + 4;
-  K.label('snd.algn', sx0, y + 7, sw0 - hw - 8, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  K.label('snd.algn', sx0, y + 7, sw0 - hw - 92, (pt.algo + 1) + ' · ' + A.name, 'ink', 'head');
+  K.button('snd.driver', sx0 + sw0 - hw - 84, y, 78, 14, { cmd: 'sound.toDriver', on: !!pt.drv, col: 'amber', ink: 'ink', font: 'small', iconSize: 12 }); // (section 24: lit when the sound has one)
   K.label('snd.algo.h', sx0 + sw0 - hw, y + 7, hw, hd, 'g5', 'small', 'right');
   const ah = 0; y += 16 + ah;
   const voiceH = 112, oh = c.y + c.h - voiceH - 8 - y;
@@ -191,7 +192,7 @@ function presetItems(cx) {
   const pk = V.presetPicker(cx), items = [];
   if (pk.for === 'patch') items.push({ cmd: 'sound.init', label: 'INIT' });
   let cat = null;
-  for (const it of pk.items) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : {})); }
+  for (const it of pk.items) { if (it.cat !== cat) { items.push({ sep: true, label: it.cat }); cat = it.cat; } items.push(Object.assign({ cmd: 'preset.load', args: Object.assign({ name: it.name }, cx), hint: it.src === 'USER' ? 'USER' : '' }, pk.for === 'pad' ? { label: (it.rec.patch && it.rec.patch.name) || it.name, icon: 'oDRUM' } : pk.for === 'patch' ? { icon: null } : {})); } // (a sound's list: no star on each, so seven columns hold the names)
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
   return items;
 }
@@ -226,7 +227,8 @@ function mainControl(tr, op, k, x, y, w) {
   const t = op.type, id = 'op' + k + '.';
   const thumb = fn => { G.well(x + w - 38, y, 38, 18); if (fn) G.waveArt(fn, x + w - 36, y + 2, 34, 14, 'wellText'); };
   switch (t) {
-    case 'OSC': K.pick(id + 'wave', x, y, w - 44, 18, opBind(k, 'wave', { label: undefined, opts: D.WAVES, get: () => Math.min(op.wave || 0, 7), tip: 'The wave' })); thumb(G.WAVE_FN[D.WAVES[Math.min(op.wave || 0, 7)]]); break;
+    case 'OSC': { const b = opBind(k, 'wave', { label: undefined, opts: D.WAVES, tip: 'The wave' }), set = b.set; // (the picker's place, the song's number)
+      K.pick(id + 'wave', x, y, w - 44, 18, Object.assign(b, { get: () => D.waveIndex(op.wave), set: i => set(D.WAVE_VALS[i]) })); thumb(G.WAVE_FN[D.WAVES[D.waveIndex(op.wave)]]); break; }
     case 'FM': K.pick(id + 'ratio', x, y, w, 18, opBind(k, 'ratio', { opts: D.RATIOS.map(v => 'x ' + v), cols: 2 })); break;
     case 'TABLE': {
       const sets = D.tableSets(M.song), names = sets.map(s => s.name), ti = Math.max(0, names.indexOf(op.table || 'SAW')), set = sets[ti];

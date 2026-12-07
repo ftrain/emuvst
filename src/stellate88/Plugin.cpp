@@ -425,7 +425,23 @@ private:
             });
             return;
         }
+        // the keyboard and the clipboard (on the message thread, as the native functions are called; no lock)
+        if (cmd == "clipboardSet") { juce::SystemClipboard::copyTextToClipboard(S(1)); done(juce::var(true)); return; }
+        if (cmd == "clipboardGet") { done(juce::var(juce::SystemClipboard::getTextFromClipboard())); return; }
+        if (cmd == "keyFocus") { if (a.size() > 1 && bool(a[1])) takeKeys(); done(juce::var(true)); return; }
         done(callNow(a));
+    }
+
+    // A text field opened on the screen: the editor takes the keyboard's focus. A host keeps keys for its own shortcuts
+    // (the space bar starts its transport) unless the plugin's view is the first responder: the plugin's window made
+    // key, then the editor and the web view given the focus afresh (JUCE then makes the WKWebView the first responder,
+    // juce_WebBrowserComponent_mac.mm; on Windows WebView2 takes it)
+    void takeKeys() {
+        if (auto* peer = getPeer()) peer->grabFocus();
+        setWantsKeyboardFocus(true);
+        grabKeyboardFocus();
+        web.setWantsKeyboardFocus(true);
+        web.grabKeyboardFocus();
     }
 
     // Every call the screen makes, by name: see ui/bridge.js.

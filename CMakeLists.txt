@@ -115,6 +115,8 @@ find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE AND EXISTS ${CMAKE_SOURCE_DIR}/ui/s88engine.wasm)
   add_test(NAME s88wasm COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/wasm.test.mjs)
   add_test(NAME s88bridge COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/bridge.test.mjs)
+  # the demo songs are what tools/make_songs.js writes, twice the same (tools/check_songs.js)
+  add_test(NAME s88songs COMMAND ${NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_songs.js)
 endif()
 
 # Round 3: the wavetable cube, smoothed ramps, one ARP, the key lift, three inserts, the fuzzers' regressions
@@ -271,6 +273,10 @@ add_test(NAME s88budget COMMAND s88budgettest WORKING_DIRECTORY ${CMAKE_BINARY_D
 add_executable(s88subseq tests/s88subseq.cpp)
 target_link_libraries(s88subseq PRIVATE s88_engine)
 add_test(NAME s88subseq COMMAND s88subseq WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# the music driver (section 20): tick tables, the SID's waves and tricks
+add_executable(s88driver tests/s88driver.cpp)
+target_link_libraries(s88driver PRIVATE s88_engine)
+add_test(NAME s88driver COMMAND s88driver WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The words (spec 21.x): the CMU dictionary, the NRL rules, syllables, melismas, Latin and kana, the stream's timing,
 # and the engine singing the syllables on the notes (a SUB's variants, a choir part by time, an ARP)
@@ -287,6 +293,17 @@ add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR
 # [--write] (the corpus against the estimate by kind, density, insert; --write fits SmartMixFit.h and SmartMixPresets.h)
 add_executable(s88smartcal tools/smartmix_cal.cpp)
 target_link_libraries(s88smartcal PRIVATE s88_engine)
+
+# The genre evaluation (section 25): BAND's songs for every genre rendered and measured against tools/genre_targets.json:
+# node tools/genre_eval_corpus.js DIR; build/s88genreeval DIR; node tools/genre_eval.js DIR (or: cmake --build build --target genreeval)
+add_executable(s88genreeval tools/genre_eval.cpp)
+target_link_libraries(s88genreeval PRIVATE s88_engine)
+set(S88_GENREEVAL_DIR "${CMAKE_BINARY_DIR}/genreeval" CACHE PATH "Where the genre evaluation renders")
+add_custom_target(genreeval
+  COMMAND node ${CMAKE_SOURCE_DIR}/tools/genre_eval_corpus.js ${S88_GENREEVAL_DIR}
+  COMMAND $<TARGET_FILE:s88genreeval> ${S88_GENREEVAL_DIR} ${CMAKE_SOURCE_DIR}/ui
+  COMMAND node ${CMAKE_SOURCE_DIR}/tools/genre_eval.js ${S88_GENREEVAL_DIR}
+  DEPENDS s88genreeval WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL VERBATIM)
 
 # Pitch through the engine: every patch's steadiness, vibrato and glide, each song track's tuning (build/s88pitch)
 add_executable(s88pitch tools/pitch_check.cpp)
@@ -373,7 +390,11 @@ if(S88_NATIVE)
   # said in words and gone past, LO-RES (--boot: the script starts at the machine's first frame)
   add_test(NAME s88native_boot COMMAND STELLATE88_Native --headless --boot --script ${CMAKE_SOURCE_DIR}/tests/native/boot.s88
            WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
-  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot PROPERTIES TIMEOUT 300
+  # a text field through the IO-88: the lyric area clicked at a character, keys, the clipboard, an input method's
+  # text, Undo in the field from the menu bar, one undo step when kept
+  add_test(NAME s88native_text COMMAND STELLATE88_Native --headless --script ${CMAKE_SOURCE_DIR}/tests/native/text.s88
+           WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+  set_tests_properties(s88native s88native_pages s88native_lores s88native_boot s88native_text PROPERTIES TIMEOUT 300
     ENVIRONMENT "S88_HOME=${CMAKE_BINARY_DIR}/s88native_home;S88_EXPORT_DIR=${CMAKE_BINARY_DIR}")
 endif()
 

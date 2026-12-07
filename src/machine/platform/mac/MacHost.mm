@@ -171,6 +171,12 @@ void installMenu(std::function<void(const std::string&)> onItem) {
         NSMenu* edit = add(@"Edit", 2);
         item(edit, @"Undo", @"z", cmd, "edit.undo");
         item(edit, @"Redo", @"z", cmd | NSEventModifierFlagShift, "edit.redo");
+        // (a text field's while one is open; else the keys they stand for: host.js)
+        [edit addItem:[NSMenuItem separatorItem]];
+        item(edit, @"Cut", @"x", cmd, "edit.cut");
+        item(edit, @"Copy", @"c", cmd, "edit.copy");
+        item(edit, @"Paste", @"v", cmd, "edit.paste");
+        item(edit, @"Select All", @"a", cmd, "edit.selectAll");
         NSMenu* view = add(@"View", 3);
         item(view, @"Actual Size (1x)", @"1", cmd, "view.scale1");
         item(view, @"Double Size (2x)", @"2", cmd, "view.scale2");

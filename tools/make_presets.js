@@ -22,7 +22,7 @@ const OPDEF = { type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 4
   bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, env: env(2, 400, 80, 300),
   table: '', morph: { on: 0, from: 0, stages: [], loop: 0 }, damp: 50, snap: 0, choir: 1, harmony: 0, voiceType: 1, vowel: 0, cons: 100, breath: 0 };
 const op = o => Object.assign(JSON.parse(JSON.stringify(OPDEF)), o);
-const W = { SINE: 0, TRIANGLE: 1, SAW: 2, PULSE: 3, 'TRI&SAW': 4, 'PULSE&SAW': 5, NOISE: 6, METAL: 7 };
+const W = { SINE: 0, TRIANGLE: 1, SAW: 2, PULSE: 3, 'TRI&SAW': 4, 'PULSE&SAW': 5, NOISE: 6, METAL: 7, 'PULSE&TRI': 11, 'PULSE&TRI&SAW': 12 };
 const PDS = { SAW: 0, SQUARE: 1, PULSE: 2, 'DOUBLE SINE': 3, 'SAW-PULSE': 4, 'RESO 1': 5, 'RESO 2': 6, 'RESO 3': 7 };
 const DRUMS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
 const osc = (w, o) => op(Object.assign({ type: 'OSC', wave: W[w] }, o));
@@ -316,6 +316,38 @@ P('KEYS', 'EP 86', { algo: 'TWO PAIRS', filter: 'LP12', cut: 105, res: 8, width:
 P('PAD', 'SUPERSAW', { filter: 'LP24', cut: 96, res: 15, width: 100, ops: [osc('SAW', { unison: 7, detune: 35, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(2), unison: 5, detune: 30, level: 45, env: env(10, 2000, 90, 600) }), osc('SAW', { ratio: R(0.5), level: 40, env: env(10, 2000, 90, 600) })],
   lfo: [lfo(1, 0, { sync: SYNC['4 BARS'] })], mod: [route('LFO1', 'CUT', 15)] });
 
+// ======================================================================= SID: the music driver (section 24)
+// A driver: tick tables (ARP, WAVE, PULSE, FILTER; rows {t ticks, c 0 row 1 LOOP 2 END, m, v, f, r}), vibrato, portamento,
+// hard restart, chord folding, the digi trick. Only these patches carry one: every other plays as it always has.
+const drow = (t, v, o) => Object.assign({ t, c: 0, m: 0, v, f: 0, r: -1 }, o || {});
+const dloop = to => ({ t: 1, c: 1, m: 0, v: to, f: 0, r: -1 }), dend = () => ({ t: 1, c: 2, m: 0, v: 0, f: 0, r: -1 });
+const dtab = (rows, ops) => ({ ops: ops || 1, rows });
+const drv = o => Object.assign({ rate: 0, sync: 6, speed: 100, vib: { depth: 0, speed: 8, delay: 0 }, porta: 0, hr: 0, chord: 0, digi: 0, arp: dtab([]), wave: dtab([]), pulse: dtab([]), filter: dtab([]) }, o);
+const pwm = (from, step, ticks) => dtab([drow(1, from), drow(ticks, step, { m: 1 }), drow(ticks, -step, { m: 1 }), dloop(1)]);
+// chord arps: a chord on one voice, a note a tick at 50 Hz, the pulse sweeping under it
+const sidArp = (name, notes) => P('SID', name, { filter: 'OFF', slop: 0, ops: [osc('PULSE', { pw: 30, env: env(2, 500, 70, 250) })],
+  drv: drv({ hr: 1, arp: dtab(notes.map(n => drow(1, n)).concat([dloop(0)])), pulse: pwm(1200, 30, 40) }) });
+sidArp('SID CHORD MAJOR', [0, 4, 7]);
+sidArp('SID CHORD MINOR', [0, 3, 7]);
+sidArp('SID CHORD 7TH', [0, 4, 7, 10]);
+// the Hubbard lead: a pulse whose width sweeps, vibrato after a moment, slides where a note says so, notes that always attack
+P('SID', 'HUBBARD LEAD', { filter: 'LP12', cut: 104, res: 15, slop: 0, glideMode: 2, ops: [osc('PULSE', { pw: 40, env: env(3, 700, 80, 260) })],
+  drv: drv({ hr: 2, porta: 80, vib: { depth: 40, speed: 8, delay: 18 }, wave: dtab([drow(1, 2), drow(1, 3)]), pulse: pwm(700, 24, 60) }) });
+// the sync lead: B a saw restarted by A (silent), its pitch swept down by the mod envelope
+P('SID', 'SID SYNC LEAD', { filter: 'LP12', cut: 110, res: 10, slop: 0, glideMode: 2, menv: env(0, 700, 15, 300),
+  ops: [osc('TRIANGLE', { level: 0, env: env(0, 1000, 100, 300) }), osc('SAW', { ratio: R(2), sync: 1, env: env(2, 800, 80, 300) })],
+  mod: [{ src: SRC.ENV, dst: 'OP B PITCH', amt: 60 }, { src: SRC.LFO1, dst: 'OP B PITCH', amt: 4 }], lfo: [lfo(1, 30), lfo(7, 30)],
+  drv: drv({ hr: 2, porta: 100, vib: { depth: 25, speed: 7, delay: 24 } }) });
+// ring bells: two triangles, their signs flipped by a pulse at 3.5 times the note (silent): the SID's ring, inharmonic
+P('SID', 'RING BELLS', { filter: 'OFF', slop: 0, width: 50,
+  ops: [osc('PULSE', { ratio: R(3.5), level: 0, env: env(0, 3000, 100, 2000) }), osc('TRIANGLE', { ring: 1, env: env(0, 1600, 0, 1200), pan: -20 }), osc('TRIANGLE', { ratio: R(2), ring: 1, level: 45, env: env(0, 900, 0, 800), pan: 20 })] });
+// the filter-sweep bass: the cutoff opens over a few ticks and closes slowly, resonant, the pulse a little narrower each note
+P('SID', 'SWEEP BASS', { filter: 'LP12', cut: 40, res: 70, drive: 15, slop: 0, keytrack: 20, ops: [osc('PULSE', { pw: 45, env: env(0, 500, 70, 90) }), osc('TRIANGLE', { ratio: R(0.5), level: 55, env: env(0, 500, 70, 90) })],
+  drv: drv({ hr: 1, filter: dtab([drow(1, 22, { r: 85 }), drow(10, 5, { m: 1 }), drow(80, -1, { m: 1 }), dend()]), pulse: dtab([drow(1, 1800), drow(50, -16, { m: 1 }), dend()], 1) }) });
+// PULSE&TRI: the SID's quiet, hollow AND-ed wave, an organ of a kind
+P('SID', 'PULSE TRI ORGAN', { filter: 'LP12', cut: 100, slop: 0, ops: [osc('PULSE&TRI', { pw: 40, env: env(5, 400, 90, 200) }), osc('PULSE&TRI&SAW', { ratio: R(2), pw: 60, level: 50, env: env(5, 400, 90, 200) })],
+  drv: drv({ vib: { depth: 15, speed: 10, delay: 30 } }) });
+
 // ======================================================================= KITS
 // a pad: a patch; the band kit's pads in lane order K S C H O T R B (kick, snare, clap, hat, open hat, tom, rim, bell)
 const PADS = ['KICK', 'SNARE', 'CLAP', 'HAT', 'OPEN HAT', 'TOM', 'RIM', 'BELL'];
@@ -346,6 +378,18 @@ K('LINN', 'SAMPLED', [['LINN KICK', [sp('ELEC KICK')], { filter: 'LP12', cut: 90
   ['LINN RIM', [sp('STD RIM')], { bits: 12, rate: 1 }], ['LINN COWBELL', [sp('STD COWBELL')], { bits: 12, rate: 1 }]]);
 const fluid = (name, k, cat) => K(name, cat || 'FLUID', [[k + ' KICK', [sp(k + ' KICK')]], [k + ' SNARE', [sp(k + ' SNARE')]], [k + ' CLAP', [sp(k + ' CLAP')]], [k + ' HAT', [sp(k + ' HAT')]],
   [k + ' OPEN HAT', [sp(k + ' OPEN HAT')]], [k + ' TOM', [sp(k + ' TOM MID')]], [k + ' RIM', [sp(k + ' RIM')]], [k + ' RIDE', [sp(k + ' RIDE')]]]);
+// the SID drum kit (section 24): each pad a driver program, the C64 way: a noise hit, then a tone that falls; the clap a
+// sample through the 4-bit digi trick
+K('SID DRUMS', 'CHIP', [
+  ['SID KICK', [osc('PULSE', { pw: 50, env: env(0, 260, 0, 60) })], { drv: drv({ wave: dtab([drow(1, 3), drow(1, 1)]), arp: dtab([drow(1, 24), drow(1, 12), drow(1, 4), drow(1, -2), drow(1, -6), drow(1, -10), drow(1, -14), dend()]) }) }],
+  ['SID SNARE', [osc('TRIANGLE', { env: env(0, 220, 0, 80) })], { drv: drv({ wave: dtab([drow(2, 6), drow(1, 3), drow(1, 1)]), arp: dtab([drow(2, 100, { m: 1 }), drow(1, 12), drow(1, 9), drow(1, 6), drow(1, 3), drow(1, 0), dend()]) }) }],
+  ['DIGI CLAP', [sp('STD CLAP')], { drv: drv({ digi: 1 }) }],
+  ['SID HAT', [osc('NOISE', { env: env(0, 45, 0, 30) })], { filter: 'HIGH', cut: 96, choke: 1, drv: drv({ arp: dtab([drow(1, 112, { m: 1 })]) }) }],
+  ['SID OPEN HAT', [osc('NOISE', { env: env(0, 380, 0, 150) })], { filter: 'HIGH', cut: 92, choke: 1, drv: drv({ arp: dtab([drow(1, 110, { m: 1 })]) }) }],
+  ['SID TOM', [osc('TRIANGLE', { env: env(0, 400, 0, 120) })], { drv: drv({ wave: dtab([drow(1, 6), drow(1, 1)]), arp: dtab([drow(1, 90, { m: 1 }), drow(2, 7), drow(2, 5), drow(2, 3), drow(2, 1), drow(2, 0), drow(2, -1), drow(2, -2), dend()]) }) }],
+  ['SID BLIP', [osc('PULSE&TRI', { pw: 50, env: env(0, 50, 0, 25) })], { drv: drv({ arp: dtab([drow(1, 84, { m: 1 }), drow(1, 96, { m: 1 })]) }) }],
+  ['SID BELL', [osc('PULSE', { ratio: R(2.5), level: 0, env: env(0, 1000, 100, 400) }), osc('TRIANGLE', { ring: 1, env: env(0, 700, 0, 300) })], { filter: 'OFF' }],
+]);
 fluid('STANDARD', 'STD'); fluid('ROOM', 'ROOM'); fluid('POWER', 'POWER'); fluid('ELECTRONIC', 'ELEC'); fluid('TR-808 SAMPLES', '808'); fluid('JAZZ', 'JAZZ'); fluid('BRUSH', 'BRUSH'); fluid('ORCHESTRA', 'ORCH');
 K('PERC', 'SAMPLED', [['CONGA', [sp('CONGA')]], ['BONGO', [sp('BONGO')]], ['SHAKER', [sp('SHAKER')]], ['CABASA', [sp('CABASA')]], ['TAMBOURINE', [sp('TAMBOURINE')]], ['TUMBA', [sp('TUMBA')]], ['CLAVES', [sp('CLAVES')]], ['AGOGO', [sp('AGOGO')]]]);
 K('LO-FI', 'SAMPLED', [['DUSTY KICK', [sp('ROOM KICK')], { bits: 8, rate: 3, filter: 'LP12', cut: 80, age: 60 }], ['DUSTY SNARE', [sp('BRUSH SNARE')], { bits: 8, rate: 3, age: 60 }],

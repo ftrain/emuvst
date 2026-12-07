@@ -370,7 +370,7 @@ let lastFrame = 0;
 V.errors = [];
 const LEGACY = {}; // pages not yet converted to commands: none (the lint fails on a legacy region)
 function draw() {
-  K.hits = []; K.panels = []; K.transient = null;
+  K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
   if (V.lo && V.lo.frame()) return; // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
@@ -402,14 +402,61 @@ function draw() {
   K.drawTip();
   K.drawCursor();
 }
-V.draw = draw;
+V.draw = () => { draw(); textFocus(); };
 function frame(t) {
   requestAnimationFrame(frame);
   if (BS) BS.ownLoop = false; // (the start-up screen drew its own frames until now)
   if (t - lastFrame < 15) return; lastFrame = t;
   G.resize();
   draw();
+  textFocus();
 }
+
+// ======================================================================= typing: the platform's text and clipboard
+// While a field is open (K.edit), a hidden textarea in a browser has the keyboard: the browser's input methods (an
+// accent from option-E then E, a dead key, kana) type into it, and what they make goes into the field (K.typeText).
+// The canvas draws the field; the textarea is never seen (it sits at the field, so an input method's window opens
+// there). The keys that edit (the arrows, delete, cmd-A, cmd-Z) go to the field (K.key). Cmd-V lets the browser paste
+// (its paste event: no permission asked); cmd-C and cmd-X write the system's clipboard (navigator.clipboard, within
+// the key's gesture). The plugin uses JUCE's clipboard (M.clipboard), and its editor takes the keyboard's focus from
+// the host while a field is open (M.keyFocus); the native machine: SDL's clipboard and text input (src/machine/js/host.js).
+const TI = (() => {
+  try {
+    if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return null;
+    const t = document.createElement('textarea');
+    if (!t || typeof t.focus !== 'function' || !t.style || typeof t.addEventListener !== 'function' || typeof document.body.appendChild !== 'function') return null;
+    for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false'], ['aria-hidden', 'true'], ['tabindex', '-1']]) t.setAttribute(k, v);
+    Object.assign(t.style, { position: 'fixed', left: '0px', top: '0px', width: '2px', height: '16px', padding: '0', border: '0', margin: '0', opacity: '0', resize: 'none', overflow: 'hidden', pointerEvents: 'none', zIndex: '-1', fontSize: '16px', background: 'transparent', color: 'transparent', caretColor: 'transparent' });
+    document.body.appendChild(t);
+    let composing = false;
+    t.addEventListener('compositionstart', () => { composing = true; });
+    t.addEventListener('compositionend', e => { composing = false; const s = e.data || t.value; t.value = ''; if (s) K.typeText(s); });
+    t.addEventListener('input', e => { if (composing || e.isComposing) return; const s = t.value; t.value = ''; if (s) K.typeText(s); });
+    t.addEventListener('paste', e => { e.preventDefault(); const s = e.clipboardData ? e.clipboardData.getData('text/plain') : ''; if (s) { K.clip.text = s; K.pasteText(s); } });
+    t.addEventListener('copy', e => { const s = K.selectedText(); if (!s || !e.clipboardData) return; e.preventDefault(); e.clipboardData.setData('text/plain', s); K.clip.text = s; });
+    t.addEventListener('cut', e => { const s = K.selectedText(); if (!s || !e.clipboardData) return; e.preventDefault(); e.clipboardData.setData('text/plain', s); K.editCmd('cut'); });
+    return { t, active: () => document.activeElement === t };
+  } catch (e) { return null; }
+})();
+// the system's clipboard: the plugin's (JUCE), the native machine's (SDL), a browser's (a secure page's
+// navigator.clipboard; else a copy written through the textarea)
+K.clip.sys = M.clipboard || (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText ? { write: s => navigator.clipboard.writeText(s), read: () => navigator.clipboard.readText ? navigator.clipboard.readText() : null }
+  : TI ? { write: s => { try { const a = document.activeElement; TI.t.value = s; TI.t.select(); document.execCommand('copy'); TI.t.value = ''; if (a && a.focus) a.focus(); } catch (e) { /* the machine's copy */ } } } : null);
+// the textarea has the keyboard while a field is open (and sits on the field), the canvas when not; the plugin's
+// editor and the native window are told (M.keyFocus)
+let typing = false;
+function textFocus() {
+  const on = !!K.edit;
+  if (TI) {
+    if (on) {
+      const h = K.byId(K.edit.id), r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : null;
+      if (h && r) { TI.t.style.left = Math.round(r.left + (h.x + 4) * r.width / G.W) + 'px'; TI.t.style.top = Math.round(r.top + (h.y + h.h) * r.height / G.H) + 'px'; }
+      if (!TI.active()) { try { TI.t.focus({ preventScroll: true }); } catch (e) { TI.t.focus(); } }
+    } else if (TI.active()) { TI.t.value = ''; TI.t.blur(); if (cv.focus) cv.focus(); }
+  }
+  if (on !== typing) { typing = on; if (M.keyFocus) try { const p = M.keyFocus(on); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the host keeps its keys */ } }
+}
+V.textFocus = textFocus;
 
 // ======================================================================= the mouse and the keys
 const pos = e => { const r = cv.getBoundingClientRect(), w = G.W, h = G.H; return { x: (e.clientX - r.left) * w / (r.width || w), y: (e.clientY - r.top) * h / (r.height || h) }; }; // (in the mode's logical pixels)
@@ -422,6 +469,7 @@ cv.addEventListener('pointerdown', e => {
   const p = pos(e); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
   cv.focus && cv.focus();
   K.pointerDown(p.x, p.y, e); if (e.preventDefault) e.preventDefault();
+  textFocus(); // (a press that opened a field: the keyboard to it within the press, as a phone's keyboard needs)
 });
 cv.addEventListener('pointermove', e => { if (second(e)) return; const p = pos(e); K.pointerMove(p.x, p.y, e); });
 const up = e => { if (second(e)) return; const p = pos(e); K.pointerUp(p.x, p.y); };
@@ -440,14 +488,21 @@ cv.addEventListener('drop', async e => {
 });
 window.addEventListener('keydown', e => {
   if (BS && BS.input(e)) { if (e.preventDefault) e.preventDefault(); return; } // (a key on the start-up screen skips it)
-  if (K.key(e)) { e.preventDefault(); return; }
+  // a field open, with the browser's textarea: what types a character, and an input method's keys, are the textarea's
+  // (its input event types them: accents, dead keys, kana); cmd-V is the browser's paste (outside the plugin)
+  if (K.edit && TI && TI.active()) {
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Dead' || e.key === 'Process') return;
+    if (K.printable(e.key) && !(e.metaKey || e.ctrlKey)) return;
+    if (!M.plugin && (e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 'v') return;
+  }
+  if (K.key(e)) { e.preventDefault(); textFocus(); return; }
   if (e.repeat) { if (C.keyOf(e) !== 'left' && C.keyOf(e) !== 'right' && !/^(shift\+)?(up|down|left|right)$/.test(C.keyOf(e))) return; }
   const k = String(e.key || '').toLowerCase();
   if (QW.includes(k) && U.keys.typed[k] != null && !(e.metaKey || e.ctrlKey)) return; // held already
   if (C.key(e)) e.preventDefault();
 });
-// text pasted into the field being typed in (a lyric pasted into LYRIC)
-window.addEventListener('paste', e => { const t = e.clipboardData && e.clipboardData.getData('text'); if (t && K.paste(t)) e.preventDefault(); });
+// text pasted into the field being typed in (a lyric pasted into LYRIC; the typing textarea's own paste comes first)
+window.addEventListener('paste', e => { if (e.defaultPrevented) return; const t = e.clipboardData && e.clipboardData.getData('text'); if (t && K.paste(t)) e.preventDefault(); });
 window.addEventListener('keyup', e => { const k = String(e.key || '').toLowerCase(); if (U.keys.typed[k] != null) { M.liveNoteOff(U.track, U.keys.typed[k]); delete U.keys.typed[k]; } K.onEdit(); });
 window.addEventListener('resize', () => G.resize());
 
@@ -490,7 +545,7 @@ V.ready = (async () => {
   try { if (document.fonts && document.fonts.load) await Promise.all(['ui', 'small', 'title', 'logo'].map(f => document.fonts.load(G.FONTS[f].css))); } catch (e) { /* fallback fonts */ }
   G.resetMeasure();
   pageCmds();
-  BS.extensions(); // what this machine has: each extension a line, found by a check (ui/os/boot.js)
+  BS.extensions(true); // what this machine has (any not yet found as its part came in): each extension a line, found by a check (ui/os/boot.js)
   if (typeof location !== 'undefined') { fromHash(); window.addEventListener('hashchange', fromHash); }
   return true;
 })();
