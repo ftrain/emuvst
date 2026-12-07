@@ -191,17 +191,20 @@ const KIT_RULES = [   // in order; the first that names the genre wins
 ];
 const KIT_LATE = [[/BLUES|ROCK & ROLL|ROCKABILLY|DOO-WOP|SKIFFLE|MERSEYBEAT|BEAT GROUP|MOTOWN|GIRL GROUP|SOUL|GOSPEL|RAGTIME|TRAD JAZZ|SURF|HONKY|OUTLAW|COUNTRY|CTRY|BLUEGRASS|HAMBONE|ZYDECO|CAJUN|POLKA|MUSIC-HALL|ENKA|TROT|MARABI|CHRISTMAS|CORRIDOS|NORTENO|SCHLAGER|PIZZICA/, 'ROOM']];
 B.MACHINE_KITS = ['808', '909', 'LINN', 'ELECTRO', 'ELECTRONIC', 'CR-78', 'TR-808 SAMPLES'];
+// The kit: the casting overlay's name rules (ui/cast.json kits: an entry that names the genre), else Stellate's own
 B.kitFor = g => {
   for (const [re, kit] of castRules().kits) if (re.test(g.name)) return kit;   // (the casting overlay first: ui/cast.json)
-  { const t = B.tagOf(g); if (CAST && CAST.styles && CAST.styles[g.name] && (CAST.styleKitsFirst || {})[t]) return CAST.styleKitsFirst[t]; }
+  return B.ownKit(g);
+};
+// Stellate's own kit, the overlay aside: KIT_RULES on the genre's name, its PERC kit, then its family (its template's
+// lineage, a weak hint)
+B.ownKit = g => {
   for (const [re, kit] of KIT_RULES) if (re.test(g.name)) return kit;
   if ((g.sounds[0] || '') === 'DRUM:PERC KIT' || g.kit === 'PERC') return 'PERC';
   for (const [re, kit] of KIT_LATE) if (re.test(g.name)) return kit;
-  const tag = B.tagOf(g), tagged = !!(CAST && CAST.styles && CAST.styles[g.name]);
-  if (tagged && (CAST.styleKits || {})[tag]) return CAST.styleKits[tag];
-  for (const [re, kit] of KIT_RULES.concat(KIT_LATE)) if (re.test(tag)) {   // (its style tag, where its own name says nothing)
-    if (tagged) return kit;
-    if (kit === 'POWER') return 'STANDARD';   // (no overlay: the family, its template's lineage, is a weak hint)
+  const fam = g.family || '';
+  for (const [re, kit] of KIT_RULES.concat(KIT_LATE)) if (re.test(fam)) {   // (its family, where its own name says nothing)
+    if (kit === 'POWER') return 'STANDARD';
     if (B.MACHINE_KITS.includes(kit) && !['80', '10', 'TIGHT'].includes(g.kit)) return 'STANDARD';
     return kit;
   }
@@ -238,19 +241,32 @@ const FAMILY_SOUNDS = [
   [/PUNK|METAL|GRUNGE/, 3, ['SAW LEAD'], 'LEAD GUITAR'],
 ];
 B.FAMILY_SOUNDS = FAMILY_SOUNDS;
-B.soundFor = (g, member) => {
-  const base = baseSound(g, member);
+// THE CAST (docs/STELLATE88.md 27.7): Stellate's own choice wins. B.ownSound is what the composer makes of the genre's
+// data with no overlay (its who, sounds and amp; FAMILY_SOUNDS on its name and its family); the casting overlay
+// changes a chair only by an entry of ui/cast.json's `sounds` that names the genre (and, where it lists sounds, lists
+// the one Stellate chose). The overlay's style tag never recasts a chair on its own: a FUNK tag once turned
+// MINNEAPOLIS's synth stabs into a clavinet.
+B.ownSound = (g, member) => {
+  const base = baseSound(g, member, true);
   if (member === 0 || CHANT.test(g.name)) return base;
-  for (const [re, m, from, to] of castRules().sounds)   // (the casting overlay first: ui/cast.json)
-    if (m === member && re.test(g.name) && (!from || from.includes(base))) return to;
-  if (CAST && CAST.styles && CAST.styles[g.name]) for (const [re, m, from, to] of castRules().styleSounds)   // (then by its style tag)
-    if (m === member && re.test(CAST.styles[g.name]) && (!from || from.includes(base))) return to;
   for (const [re, m, from, to] of FAMILY_SOUNDS)
-    if (m === member && (re.test(g.name) || re.test(B.tagOf(g))) && (!from || from.includes(base)) && PRESETS.patches.some(p => p.name === to)) return to;
+    if (m === member && (re.test(g.name) || re.test(g.family || '')) && (!from || from.includes(base)) && PRESETS.patches.some(p => p.name === to)) return to;
   return base;
 };
-function baseSound(g, member) {
+// the cast.json `sounds` entry that recasts the chair (null: Stellate's own stands)
+B.castSoundRule = (g, member) => {
+  if (!CAST || member === 0 || CHANT.test(g.name)) return null;
+  const own = B.ownSound(g, member), rules = castRules().sounds;
+  for (let i = 0; i < rules.length; ++i) { const [re, m, from] = rules[i]; if (m === member && re.test(g.name) && (!from || from.includes(own))) return CAST.sounds[i]; }
+  return null;
+};
+B.soundFor = (g, member) => {
   if (member === 0) return B.kitFor(g);
+  const r = B.castSoundRule(g, member);
+  return r ? r[3] : B.ownSound(g, member);
+};
+function baseSound(g, member, own) {
+  if (member === 0) return own ? B.ownKit(g) : B.kitFor(g);
   if (CHANT.test(g.name)) return ['', B.chantKind(g.name) === 'organum' ? 'ORGANALIS' : 'CHANT BASSES', 'SCHOLA', 'CANTOR'][member];
   const who = (g.who || [])[member - 1], snd = g.sounds[member] || '';
   if (member === 2 && g.amp && g.amp !== 'NONE' && B.AMPS[g.amp]) return B.AMPS[g.amp];
@@ -303,7 +319,6 @@ function castRules() {
   CAST_RULES = {
     singers: (c.singers || []).map(([re, st]) => [reOf(re), st]),
     sounds: (c.sounds || []).map(([re, m, from, to]) => [reOf(re), m, from, to]),
-    styleSounds: (c.styleSounds || []).map(([re, m, from, to]) => [reOf(re), m, from, to]),
     kits: (c.kits || []).map(([re, kit]) => [reOf(re), kit]),
   };
   return CAST_RULES;
