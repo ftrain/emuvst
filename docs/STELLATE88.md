@@ -381,15 +381,14 @@ In STELLATE 88:
 - `ui/genres.json`: the 516 genres, converted. The composer is a port of the lilguys firmware's (Paul owns Stellate; its licence is no constraint).
 - Paul: *"I really want to be able to make gregorian chants for example, and then I want to add a cool drumbeat track."* So GREGORIAN, ORGANUM, CHORALE and HYMN build real chant (the formant choir singing Latin). The composer's `S88.band.addMember(song, {role, genre, track})` writes one member from any genre into a song already built: MORE LIKE adds a member the song lacks with it, and the CHANT + BEAT demo is made with it (the screen's ADD A MEMBER is gone: Paul, 2026-12-06).
 - The **COMPOSE** page (it was BAND; section 13.9): the genres as a list, grouped by family (each followed by the genres derived from it), or sorted
-  by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre, see and type the four themes in the
-  language (and on a grid), and BUILD: it writes the chord track, a pattern per section per member (the words
-  applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88 preset). It
-  is a song you then edit like any other: the screen goes to ARRANGE to show it.
-- **JOURNEY**: genres picked from the list in order (ADD, or a double-click; a chip a genre, a click takes it out; 8 at
-  most), and BUILD THE JOURNEY (`B.buildJourney(song, {genres, seed})`): a section a genre, the lead's tune carried
-  through, a track a member (four at most), each genre's sound for a member a program on that member's track and each
-  section sending the program changes (section 22). The star map and DRAW A PATH are gone (Paul, 2026-12-06): the
-  genres' x and y in ui/genres.json remain the composer's data (MORE LIKE's neighbourhood of a target).
+  by name, year (in decades), place, tempo or mode; SEARCH and ANY. Pick a genre and make a NEW SONG in it, or MIX IT
+  IN to the song playing (section 34). A song made writes the chord track, a pattern per section per member (the
+  words applied), the scenes and sections, the tempo and the sounds (each genre sound mapped to a STELLATE 88
+  preset), and is a song you then edit like any other. The themes and the drum lanes are the genre's own (the page no
+  longer shows or types them).
+- **JOURNEY** (a song through genres picked in order, a section each) was removed (section 34). The star map and DRAW
+  A PATH are gone too (Paul, 2026-12-06): the genres' x and y in ui/genres.json remain the composer's data (MORE
+  LIKE's neighbourhood of a target).
 - The words are also the DEVELOP mangle, and a theme is also the THEME mangle, so the language works live.
 
 ## 9. Content
@@ -1376,9 +1375,8 @@ After a song is made, dismiss the band view and go straight for the arrange view
   band" stays where it means the composer and its members (THE BAND: on the genre panel, STELLATE BAND on the start-up
   screen's system line). The page's key (`band`, `#band`), its commands (`band.*`), `V.band`, ui/stellate.js's `B` and
   the files (v-band.js, lo-band.js) keep the old name, so saved hashes and the command registry stay as they were.
-- **A song made goes to ARRANGE**: BUILD, BUILD THE JOURNEY and MORE LIKE, once the song is in, show ARRANGE (in
-  LO-RES its ARRANGE tab). The status line still says what was made, and one UNDO brings the old song back; COMPOSE
-  is a tab away to build another.
+- **A song made goes to ARRANGE** (superseded by section 34: COMPOSE stays, to audition seeds and mixes; OPEN IN
+  ARRANGE, or a double-click on a genre, goes there).
 - **ARRANGE fills its height** (Paul: *"Arrange should use 100% of the vertical space available to it"*): under the
   section row and the chord lane, the track rows share what is left, up to 96 pixels a row (40 before), the pixels a
   division leaves over a pixel each to the first rows, so eight tracks end on the page's foot. Fewer tracks get taller
@@ -1752,8 +1750,7 @@ same model (src/stellate88/SmartEq.h, beside SmartMix.cpp's loudness so the two 
 - **The report.** Each track's `eq` ([{what, from, to, why, kept}]) and `inserts` ([{slot, type, what, from, to, why}]);
   `report.eq`: the low end's owners, who has under 60 Hz, the build-up. HI-RES's panel lists each change in a row (its
   reason in its tooltip); LO-RES's MASTER lists them, a line each with its reason. One UNDO takes back all of it.
-- **BUILD, MORE LIKE, JOURNEY** hand SMART MIX their genre's lean (B.smartProfile); a journey's EQ and inserts once, as
-  its destination's, then its levels section by section. The SMART MIX button hands it the song's BAND genre, if any.
+- **NEW SONG and MIX IN** (BUILD and MORE LIKE) hand SMART MIX their genre's lean (B.smartProfile). The SMART MIX button hands it the song's BAND genre, if any.
 - **Quick:** RIVER (eight tracks, 222 s), the whole call 28 ms (the levels alone took 39: two full estimates). Three
   estimates, but the second works out again only the tracks whose inserts changed (a new EQ alone is its gain on the
   track's spectrum) and the third keeps each track by its new fader (one whose LEVEL lanes moved, again); the spectra
@@ -1805,9 +1802,9 @@ screen's table in ui/model.js M.INSERT_TYPES):
 Paul: *"A song-wise mangler: a 'More like' function that moves a genre track to another genre and maps the genre space
 into the track."*
 
-- **MORE LIKE <genre> by an AMOUNT (0..100%)**, on COMPOSE (a bar-slider, GO, RE-ROLL; the command `band.moreLike`,
-  `band.mlAmount`, `band.mlJourney`), `B.moreLike(song, {genre, amount, seed, journey, via})` in ui/stellate.js.
-  One undo step; the same seed gives the same song; RE-ROLL a new seed.
+- **MORE LIKE <genre> by an AMOUNT (0..100%)**: COMPOSE's MIX IN (section 34: 25, 50, 75 or 100%, the commands
+  `band.mixAmount`, `band.mixIn`), `B.moreLike(song, {genre, amount, seed})` in ui/stellate.js. One undo step; the
+  same seed gives the same song.
 - **What the target is** comes from a song the band builds in it (the same seed): its tempo, swing, each member's
   velocities, note lengths, register, onsets (a 16-step histogram) and density, its drums' main pattern lane by lane,
   its chord style (PLAIN, SEVENS, NINE, DOM7, JAZZ), its instruments, its production (section 16) and its master.
@@ -1828,13 +1825,9 @@ into the track."*
   balances last (`B.smartMix`).
 - **Any song**: a song the band did not build has its genre inferred (tempo, swing, scale, kit, instruments: the
   nearest genre) and the message says what was inferred and why.
-- **JOURNEY**: the song's sections go through genres in order: the song's own, the journey's (picked on COMPOSE, `via`),
-  the target, each a stretch of sections (`B.journeyGenres`: every one heard when there are sections enough); the
-  first section the song as it is. Tempo a section (song.tempo), each section its own scene and moved patterns;
-  members the song lacks come in as it goes on, resting where a section's genre plays without them. Each section's
-  genre and amount is its scene's name on ARRANGE. (It was a path across the star map; the map is gone: section 22.)
+- MORE LIKE's JOURNEY mode (and `B.journeyMix`) was removed (section 34).
 - Tests: tools/test_morelike.js (6 songs x 40 genres at 0, 50 and 100%; contours, chords, sections, lyrics; the
-  target's tempo, swing, kit and instruments at 100%; determinism and re-roll; three journeys).
+  target's tempo, swing, kit and instruments at 100%; determinism and re-roll).
 
 ## 19. SUBs: nested sequences inside a pattern (2026-12-06, branch s88-subseq)
 
@@ -2849,13 +2842,12 @@ instrument and is not cast.
   African guitar bands) and WORLD PERC (Arabic, Persian, ancient, early music, Irish: the darbuka, the frame drum, finger
   cymbals) are cast now. Rock's kits (METAL, PUNK, ROCK, PROG, GRUNGE, GOTH ... on POWER, STANDARD, ROOM, ACOUSTIC) have
   a **crash** on the clap pad, where the genre's own drums have no clap, struck on each section's downbeat (`castKit`,
-  `castPlaying`; a journey's kits keep their clap).
+  `castPlaying`).
 - **`tr.role`** is written by `dress` (DRUMS, BASS, KEYS or PAD, LEAD or VOICE), so MXA-88 and SMART MIX no longer
   guess it from the track's name.
 - **MORE LIKE** casts through the same table: the target's song is built (and so cast) as before, and a singer moved to
-  a genre with no singer of its own takes that genre's vocal style (`castVoice`). **JOURNEY** keys a member's programs by
-  `B.castKey` (the sound and its style; a kit and its crash), so FOLK ROCK's tenor and DEATH METAL's growl are two
-  programs of the same VOX LEAD.
+  a genre with no singer of its own takes that genre's vocal style (`castVoice`). (JOURNEY's `B.castKey`, a member's
+  programs keyed by sound and style, went with JOURNEY: section 34.)
 - **The budget** (22): a cast choir costs its singers (GROWL two, BARBERSHOP a lead and a trio); `fitBudget` runs as
   before. Over the 516 genres at seeds 1 to 3, one build is thinned (HYMN, seed 2) against eight before; the busiest
   section asks 252 slots.
@@ -3011,3 +3003,66 @@ black line between and sometimes don't."* *"Everything is weirdly centered and b
 ![MIX: each strip in the engine's order, the master strip at the right end](pages2/mix.png) ![PERFORM: four tracks, the controls at each row's foot](pages2/perform-4.png)
 ![FILES: the disk box, EMPTY SONG first](pages2/files-disk.png) ![an exported floppy: BOSSA BAND, WORLD's green, 132 BPM's amber](pages2/floppy-bossa.png)
 ![FILES: INIT](pages2/files-init.png) ![NOTES: the mangle sets](pages2/notes-mangles.png)
+
+## 34. COMPOSE: a new song from a genre, a genre mixed in; JOURNEY removed (2026-12-06, branch s88-compose2)
+
+Paul: *"The compose interface is very confusing. The stuff up top with the drum pattern and textual patterns is
+baffling and no one wants it. I think you should get rid of journeys entirely. I do like the ability to push a song
+towards a genre. I want to: 1) Make a new song from a template, with different seeds. 2) Mix another genre on top of
+the current song and have that immediately start playing without returning me to the song, and then I want to be able
+to undo it if it sounds bad."* And: *"When I double-click a genre line in compose just go to that song in arrange and
+start playing it."*
+
+- **JOURNEY is gone**: `B.buildJourney`, `B.journeyMix`, `B.journeyGenres`, `B.castKey`, MORE LIKE's `journey` and
+  `via`, the journey branches of `B.sectionGenres` and `B.songGenres` (the chord library), its commands
+  (`band.journey*`, `band.buildJourney`, `band.mlJourney`), LO-RES's JOURNEY view, its tests and
+  `tests/fixtures/journey-gregorian-techno.json` (s88smartmix measures the demo songs only now). What other features
+  use stays: a track's programs and a section's program changes, scene names, the budget. A song built as a journey is
+  an ordinary song: it loads and plays, its programs and program changes as they were (its CHORDS library leads with
+  its first genre).
+- **The top panel's internals are gone**: the drum lanes, the four themes as text and grids (`band.drumStep`,
+  `band.theme`). A song is made from the genre's own.
+- **COMPOSE** (ui/os/views/v-band.js) is the genre list (by family or a column, SEARCH, ANY) and one panel:
+  - the genre: its family, year and place; its tempo, key and scale; its players (the cast's sounds), small;
+  - **A NEW SONG IN THIS GENRE**: SEED (a number field), **ANOTHER** (the next seed's song) and **NEW <GENRE> SONG**
+    (`band.newSong`, `band.another`): the song made at the seed replaces this one (one undo step, `NEW DUB SONG`)
+    and plays from the top (the transport stopped, `locate {bar: 0}`, PLAY). **COMPOSE stays.** Paul had asked for a
+    song made to go to ARRANGE (13.9); auditioning seeds one after another wants the list and ANOTHER under the
+    finger, so a made song stays on COMPOSE with **OPEN IN ARRANGE** a button away, and a double-click goes there;
+  - **MIX IT INTO THIS SONG**: 25%, 50%, 75%, 100% and **MIX IN <GENRE> <AMOUNT>** (`band.mixAmount`, `band.mixIn`):
+    MORE LIKE (section 18) at the seed, then SMART MIX with the genre's lean, as one undo step (`MIX IN DUB 50%`).
+    Playing, the song goes to the engine as `replaceSong` and is heard from the next bar, without a stop; stopped,
+    it plays. MIX INs stack, a step each;
+  - **UNDO <STEP>** (`band.undo`), big: the last NEW SONG or MIX IN taken back (only those: it is disabled after
+    another edit), the same way: playing, at the next bar;
+  - **OPEN IN ARRANGE** (`band.toArrange`), and a line of what was done: "New DUB song, seed 12: 70 BPM, G MINOR, 4
+    tracks.", "Pushed 75% toward TECHNO: tempo 70 to 117, 3 sounds, bass part, effects." (80 characters at most:
+    the parts that do not fit are left off).
+  - **A double-click on a genre** (`band.play`): its song at the seed, on ARRANGE, playing from the top; one undo step.
+  The header's count no longer runs under the title (it starts after the title's drawn width).
+- **LO-RES** (lo-band.js): three views. GENRES: the list; a tap picks, a **double tap** plays a new song on ARRANGE (a
+  double tap, not a long press: LO.list counts a second touch only after a first that was a tap, so two flicks to
+  scroll never make a song); NEW SONG: the genre, SEED, ANOTHER, NEW SONG, UNDO, ARRANGE, the line; MIX IN: the four
+  amounts, MIX IN, UNDO, ARRANGE, the line.
+- **The engine: a song replaced at the bar** (`Studio::replaceSong`, the command `replaceSong`; ui/bridge.js sends it
+  for the next song after `M.replaceSoon()`; `V.replaceSong`; `V.undo` and `V.redo` of a whole-song step use it
+  too). `setSong` swaps at the next audio block and keeps the transport's position counted from the old song's loop
+  start, which is right for an edit but not for another song (a shorter one would play from a place it does not
+  have). A `replaceSong` snapshot is marked `atBar`: playing, the audio thread holds it (`Engine::waiting`) and cuts
+  the block on the next bar's first sample (Process.cpp: the part before the edge, the snapshot in, the rest), so
+  the old song plays to the edge and the new one from it. `Engine::adopt` takes the arrangement's bar from the latest
+  loop start any track has reached and `rebaseAt` puts every track on that bar of the new song (past its end: from
+  its top, as the loop would); what the old song had scheduled from the edge on goes, with those notes' ends; what
+  sounds rings out. Stopped, the song is in at once. A newer song while one waits takes its place and waits for the
+  same bar. Deterministic: `tests/s88replace.cpp` (blocks of 333 samples, so the bar falls inside one): the old
+  song's last beat at 44, the new song's first at 48, its sections where its own bars put them, every beat once; a
+  2-bar song at bar 6 from its top and looping, a beat every quarter (no catch-up rush); stopped, at once; a newer
+  song waits for the same bar; the same song replaced is the same notes; the same twice.
+- Tests: tests/ui/tests.js (NEW SONG plays from the top and stays, ANOTHER, UNDO twice back to RIVER, OPEN IN
+  ARRANGE; MIX IN while playing is a `replaceSong` with no stop, stacks, UNDO the same way, stopped it plays; a
+  double-click plays on ARRANGE, one step), tests/ui/lores.js (the same by a finger; a flick then a tap is no song),
+  the walks (NEW SONG, ANOTHER, MIX IN and `band.play` may start the transport: they are meant to),
+  tools/test_band.js and tools/test_morelike.js without journeys.
+
+![COMPOSE: a new DUB song](compose/compose_new.png) ![COMPOSE: TECHNO mixed in at 75%, still playing](compose/compose_mix.png)
+![LO-RES: GENRES](compose/lores_genres.png) ![LO-RES: NEW SONG](compose/lores_new.png) ![LO-RES: MIX IN](compose/lores_mix.png)

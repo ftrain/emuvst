@@ -274,6 +274,31 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     }
 
     swapIn();
+    // a song waiting for the bar (replaceSong): stopped, it is in now; playing, it takes over on the bar's first sample,
+    // the block cut there (the arrangement's place kept in SONG; a looped scene loops on)
+    if (waiting != nullptr) {
+        if (!playing) { if (adopt(waiting, false)) waiting = nullptr; }
+        else {
+            const double sps = s16(), into = pos16 - std::floor(pos16 / 16 + 1e-9) * 16;
+            if (into < 1e-9 || (16 - into) * sps <= 1) { if (adopt(waiting, mode == 1)) waiting = nullptr; } // (at the edge, or within a sample of it)
+            else {
+                const int k = int(std::floor((16 - into) * sps)); // (the first part ends within a sample of the edge: its notes not yet due)
+                if (k > 0 && k < n) {
+                    int m1 = 0;
+                    while (m1 < numMidi && midi[m1].offset < k) ++m1;
+                    float* to[2 * numTracks];
+                    process(mainL, mainR, trackOuts, k, midi, m1);
+                    MidiEvent local[256];
+                    int nl = 0;
+                    for (int q = m1; q < numMidi && nl < 256; ++q) { local[nl] = midi[q]; local[nl++].offset -= k; }
+                    if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + k : nullptr;
+                    if (host.valid) host.pos16 += k / sps;
+                    process(mainL + k, mainR + k, trackOuts != nullptr ? to : nullptr, n - k, local, nl);
+                    return;
+                }
+            }
+        }
+    }
     if (cur == nullptr || maxBlock == 0) {
         std::fill(mainL, mainL + n, 0.f);
         std::fill(mainR, mainR + n, 0.f);

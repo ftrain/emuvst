@@ -41,7 +41,7 @@ module.exports = (H, assert) => {
     const v = S.validate(M.song); if (v.length) bad.push('the song is not valid: ' + v.slice(0, 4).join('; '));
     if (!Doc.shadowEquals()) bad.push('the song changed in place, outside ops: ' + O.diff(Doc._shadow ? Doc._shadow() : {}, M.song).slice(0, 3).map(O.describe).join('; '));
     if (M.flush) M.flush(); await H.tick(1); if (M.flush) M.flush(); // (again: an async open, a fetch, may land during the tick)
-    const sent = H.calls.filter(c => c[0] === 'setSong').pop();
+    const sent = H.calls.filter(c => c[0] === 'setSong' || c[0] === 'replaceSong').pop();
     if (sent) { try { const s = JSON.parse(sent[1]); if (!s.tracks || s.tracks.length !== M.song.tracks.length) bad.push('the engine has another song'); } catch (e) { bad.push('the engine could not read the song: ' + e.message); } }
     if (edited && Doc.canUndo()) { const j = JSON.stringify(M.song); V.undo(); V.redo(); if (JSON.stringify(M.song) !== j) bad.push('undo then redo is not the identity (' + step + ')'); }
     H.frames(1);
@@ -65,10 +65,11 @@ module.exports = (H, assert) => {
   }
   // the commands that may start the transport: a person pressing PLAY, LOOP SCENE, the space bar or RECORD (and RESAMPLE,
   // which plays the song to record it). Nothing else (a rename, a scene launched while stopped, a page, a preset, a
-  // build) may: Paul's "out of nowhere the river song just starts playing". A click on a section or on the ruler is
-  // the PLAY he asked for there: "Clicking a bar above the patterns should move to the beginning of that section and
-  // start playing"
-  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate']);
+  // build made to look at) may: Paul's "out of nowhere the river song just starts playing". A click on a section or on
+  // the ruler is the PLAY he asked for there: "Clicking a bar above the patterns should move to the beginning of that
+  // section and start playing". COMPOSE's NEW SONG, ANOTHER, MIX IN and a double-click on a genre play what they make
+  // (Paul: to hear it at once, docs/STELLATE88.md 34)
+  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
   async function run(step) {
     const c = C.get(step.id); if (!c || !inForce(c) || !C.when(step.id, step.args)) return 'skip';
     const stopped = V.chart().state === 'STOPPED' && !V.playing(), n0 = H.calls.length;
@@ -180,7 +181,7 @@ module.exports = (H, assert) => {
     return out;
   }
   // modes: a command that turns on a tool or chooses things, and what a finger can then do (a gesture on the notes ...)
-  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.journeyAdd': ['band.journeyDrop', 'band.journeyClear', 'band.buildJourney'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
+  const MODES = { 'edit.undo': ['edit.redo'], 'op.kind': ['op.sample', 'op.morph', 'op.toTable', 'op.table'], 'band.newSong': ['band.undo', 'band.another'], 'band.mixIn': ['band.undo'], 'drum.hit': ['drum.accentStep', 'drum.accent', 'drum.velocity'], 'morph.on': ['morph.from', 'morph.point', 'morph.aimPoint', 'morph.time', 'morph.leg'], 'morph.aimPoint': ['morph.point', 'morph.time', 'morph.leg', 'morph.sync', 'morph.delLeg'], 'table.use': ['morph.aimPoint', 'morph.from', 'morph.on', 'morph.point'], 'table.new': ['table.moveFrame', 'table.addFrame'], 'table.copy': ['table.moveFrame'], 'table.addFrame': ['table.moveFrame'], 'table.frame': ['table.moveFrame'], 'presets.pick': ['preset.delete'], 'presets.kind': ['preset.delete'], 'sound.keep': ['preset.delete'], 'table.newCube': ['morph.point', 'morph.aimPoint', 'morph.from'], 'table.aim': ['morph.aimPoint', 'table.aimAt'], 'roll.sub': ['sub.add', 'sub.pick'], 'roll.select': ['sel.toggle', 'sel.set', 'sel.move'], 'sub.addVar': ['sub.delVar', 'sub.moveVar'], 'sub.dupVar': ['sub.delVar', 'sub.moveVar'],
     'lane.tool': ['lane.line', 'lane.set'], 'sel.all': ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.none'],
     'sub.add': ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.delVar', 'sub.moveVar', 'sub.rep', 'sub.dissolve'], 'lane.add': ['lane.dst', 'lane.on', 'lane.play', 'lane.remove'], 'mangle.add': ['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'] };
   // a point on the control that is the control (not one drawn over it)

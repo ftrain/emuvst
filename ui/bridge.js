@@ -12,6 +12,7 @@
 //
 // The song and the transport
 //   setSong(json) -> bool             the whole song (JSON text); version 1 songs are migrated
+//   replaceSong(json) -> bool         the whole song, taken at the next bar while playing (the arrangement's place kept)
 //   setValues([[path, value], ...]) -> bool  values already in the song changed (patches alone: read again cheaply)
 //   getSong() -> json text            the song with the patterns playing now
 //   status() -> json text             the status (below), on demand
@@ -258,13 +259,18 @@ const patchEdits = (a, b) => {
 };
 const sendSong = () => {
   commitTimer = null; lastCommit = performance.now();
-  const edits = patchEdits(sent, M.song);
+  // a whole song in while it plays (COMPOSE's MIX IN, its UNDO): the engine takes it at the next bar, the place kept
+  const atBar = M.replaceAtBar; M.replaceAtBar = false;
+  const edits = atBar ? null : patchEdits(sent, M.song);
   if (edits && !edits.length) return;
   if (edits) { Promise.resolve(call('setValues', edits)).then(ok => { if (ok === false || ok === 'false') { sent = null; M.commit(); } }); for (const [path, v] of edits) { let o = sent; for (let i = 0; i < path.length - 1; ++i) o = o[path[i]]; o[path[path.length - 1]] = v; } return; }
   const text = M.songForEngine();
-  call('setSong', text);
+  call(atBar ? 'replaceSong' : 'setSong', text);
   sent = M.engineV3 && M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
 };
+// the next song sent goes in at the next bar while playing (replaceSong), not at once (setSong)
+M.replaceAtBar = false;
+M.replaceSoon = () => { M.replaceAtBar = true; };
 M.flush = () => { if (commitTimer) { clearTimeout(commitTimer); sendSong(); } };
 M.commit = () => {
   if (commitTimer) return;

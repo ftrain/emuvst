@@ -22,19 +22,19 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `plus` | 12, 24 | a green cross: add one | section.add, lo.sheet, scene.launch, lo-sound KEEP AS A PROGRAM, menu.addTrack, menu.toSong, ... |
-| `del` | 12, 24 | a red X: remove this one | boot:265, cell.newNotes, band.journeyDrop, lo.tipClose, lo.sheetClose, lo-kit:231, ... |
+| `del` | 12, 24 | a red X: remove this one | boot:265, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:231, ... |
 | `trash` | 12, 24 | a metal dustbin with its lid: delete | scene.color, lo.sheet, lo-files:45, perform.clearTrack, program.edit, track.remove, ... |
 | `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
 | `undo` | 12, 24 | an arrow turning back to the left | edit.undo, mix.smartUndo |
 | `redo` | 12, 24 | an arrow turning back to the right | edit.redo |
-| `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | band.journeyClear, lo-sound INIT, drv.clear, v-files INIT, init.part, mix.flat, ... |
+| `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, drv.clear, v-files INIT, init.part, mix.flat, ... |
 | `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, note.word, words.pron, file.rename, track.rename, prog.rename, ... |
 | `check` | 12 | a green tick: done |  |
 | `power` | 12, 24 | the power switch sign: on and off | insert.bypass, lane.on, mangle.bypass, track.eqOn, morph.on |
 | `gear` | 12, 24 | a steel cog: settings | kit:748, dialog title (kit) |
 | `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:240, mix.slot, drawn in v-mix, v-mix:414, ... |
 | `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize, sample.chop |
-| `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.seed, band.moreLike |
+| `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.another |
 | `bake` | 12 | a loaf of bread: bake into notes |  |
 | `fill` | 12, 24 | two drumsticks over a drum: a fill | lo-arrange ANOTHER COLOUR, transport.fill, scene.color |
 | `more16` | 12, 16, 32 | three dots: there is more | page more, lo.card, lo.sheet, v-sound:19, pop.open |
@@ -60,7 +60,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `import` | 12, 24 | a blue arrow into a tray: bring it in | preset.load, sample.import, file.import, sel.paste |
 | `newdoc` | 12, 16, 24 | a clean page, its corner turned, and a green plus: a new one | song.init, file.new, prog.new, v-files NEW SONG, v-files:90 |
 | `folder` | 12, 24 | a yellow folder: a category | lo.sheet, lo-files:58, lo-sample:28, presets.cat, drawn in v-files, v-notes:810, ... |
-| `star` | 12, 24 | a gold star: a preset, a favourite | band.mlJourney, lo-chords:30, lo-files:43, lo.sheet, app.about, preset.load, ... |
+| `star` | 12, 24 | a gold star: a preset, a favourite | band.mixIn, lo-chords:30, lo-files:43, lo.sheet, app.about, preset.load, ... |
 | `newnotes` | 12 | a note and a green plus: a new pattern | cell.newNotes |
 
 ## Notes tools
@@ -103,7 +103,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `pMangle` | 12, 16, 24 | a laundry mangle from the front: two rollers, the crank on the top one, a sheet of notes squeezed out under them | drawn in main, mangle.select, v-notes MANGLES |
 | `pMix` | 12, 16, 24, 32 | three faders: the mixer | page mix, v-mix:280, v-mix:444, v-table:365 |
 | `pPerform` | 12, 16, 24, 32 | four drum pads, one lit: play it live | page play, view.lores |
-| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | band.buildJourney, page band, main:539, band.build, v-files:99 |
+| `pBand` | 12, 16, 24, 32 | a chart of the stars: the band, Stellate | page band, main:539, v-files:99 |
 | `pFiles` | 12, 16, 24, 32 | a box of floppy disks: your songs | page files, menu.song, main:522 |
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | defs table, drawn in lo-play, track header (lo-play), track.add, track.addPreset, drawn in main, ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), track header (v-mix), ... |
