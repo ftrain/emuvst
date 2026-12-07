@@ -2923,3 +2923,43 @@ https://stellate.app"*
   machine's address **https://stellate.app** in the label's 5 x 7 letters, in small letters (the few the address needs,
   `LOWER`). The hand-lettered name is large to nine letters, smaller to fourteen, and elided past that ("THE RIVER
   THA…"); it stops before the maker's stripes.
+
+## 32. Pages, round 2: the signal's way on MIX, the disk box, rows of one size (2026-12-06, branch s88-pages2)
+
+Paul: *"Where is Master in the mix? Is that the right place for it?"* *"The levels in the mix: the bars sometimes have a
+black line between and sometimes don't."* *"Everything is weirdly centered and big, and the icons are all 2x too big."*
+
+- **MIX, a strip top to bottom as the engine runs it** (Process.cpp `Engine::mix`, then Master.cpp): DAC (the converter,
+  its mode at the rule's end) → INSERTS (three in series) → EQ (its switch, the low cut first, then LO, MID, MF, HI) →
+  TRIM (the MXA-88's bands and the level it made up) → LEVEL (pan, level and mute: the strip's gain) → SENDS (after the
+  fader) → TO MASTER. Each stage has a small caption and rule (`stage`). The engine has no stereo width on a strip
+  (WIDTH is a voice's unison spread), so the strip shows none.
+- **The master strip**, at the right end of the strips, as a console's: TRACKS + RETURNS in, then LEVEL (the master
+  volume, the transport's VOL), TRIM (COMP and the song's GAIN), MONO BASS, GLUE, LIMITER (and its ceiling), TAPE (after
+  the limiter, as Master.cpp has it), DAC (dither and bits), then OUT: the output's meter beside the limiter's gain
+  reduction. The bottom panel's MXA-88 · MASTER and the header's MASTER field are gone; the insert editor takes the
+  bottom's width.
+- **One rule for stacked bars**: every bar of a strip is 12 high with `V.BAR_GAP` (2, ui/os/screen.js) under it, in
+  every stage (the low cut's slider drawn the bars' height: it was a shorter bar, so its gaps were wider). The meters'
+  segments are whole pixels with one between (they were fractional, so a gap came and went).
+- **Insert tabs**: the insert editor's title bar has a tab an insert of the selected track (its type's icon and name,
+  in order; a bypassed one greyed) and + for another.
+- **SMART MIX's report**: UNDO and CLOSE are a row of their own inside the panel, the table under them.
+- **COMPOSE**: the genre count starts after the title's own width.
+- **FILES**: three tabs, DISK BOX, PRESETS, INIT (NEW SONG and its FROM A GENRE are gone: COMPOSE makes songs from
+  genres; `song.demo` and `song.template` with them; NEW SONG… opens the disk box). The disk box: **EMPTY SONG**
+  (`song.init`) first, then your saved songs on the YOUR SONGS shelves, then the DEMOS (the INIT template is the empty
+  disk). The title bar's save, export and import are the only ones (FILES's copies are gone). PRESETS' kind tabs carry
+  icons. INIT: a grid from the top left, buttons of one size, each icon at its own drawn size (16 where it has one).
+- **The disks' colours** (`P.diskLook`, ui/os/png.js; the disk box and the exported PNG agree, gfx.js `dk0`..`dk7`):
+  the plastic by the genre's family (ELECTRONIC navy, ROCK oxblood, ROOTS brown, SOUL plum, WORLD green, CHOIR slate,
+  AMBIENT teal; no genre, black), the label's band by the tempo (under 90 blue, under 120 green, under 140 amber,
+  faster red). The PNG's palette carries the shell (entries 1 and 2).
+- **PERFORM and ARRANGE rows**: the rows still share the height, but a row's controls (name, mute, solo, pattern,
+  FOLLOW, the bars) are one size (`V.PERF_BH`, 20) at its foot (`V.rowFoot`), grey above. ARRANGE's CHORDS button is
+  gone (the CHORDS tab is there).
+- **NOTES, mangle sets**: the star lists every set: yours, then the factory's (ui/presets/mangles.json) by the kind of
+  track each is for, this track's first; a set with a mangle this track cannot run is greyed with the kind it is for (a
+  set fits by its mangles' types, not its label). **SAVE MANGLE SET…** (`mangle.saveSet`) keeps the chain as a user
+  preset (as KEEP keeps a sound); `preset.load` with `op` loads a set onto a MANGLE operator's chain. LO-RES: SETS.
+- **NOTES tools**: SUB has its word; the chord pick lost its DRAW caption so the row fits a MONO track.

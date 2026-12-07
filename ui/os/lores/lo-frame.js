@@ -194,7 +194,7 @@ const SHEETS = LO.SHEETS = {
   grooves: () => { const pk = V.presetPicker({ for: 'grooves' }); return { title: 'GROOVES', items: pk.items.map(it => ({ label: it.name, hint: it.cat, cmd: 'preset.load', args: { for: 'grooves', name: it.name } })) }; },
   songs: () => {
     const F = U.files; if (!F.songs && !F.loading) { F.loading = true; window.S88L.api('listSongs').then(l => { F.songs = Array.isArray(l) ? l.map(x => ({ name: x.name, modified: x.modified, png: x.png })) : []; F.loading = false; }, () => { F.songs = []; F.loading = false; }); }
-    return { title: 'OPEN A SONG', items: [{ label: 'THE DEMO: RIVER', cmd: 'song.demo' }, { label: 'INIT SONG', cmd: 'song.init' }]
+    return { title: 'OPEN A SONG', items: [{ label: 'EMPTY SONG', cmd: 'song.init' }]
       .concat((F.songs || []).map(s => ({ label: s.name, hint: 'SAVED', cmd: 'disk.open', args: { name: s.name, kind: 'saved' } })))
       .concat(window.S88L.loadSongIndex().map(t => ({ label: t.name, hint: 'DEMO', cmd: 'disk.open', args: { name: t.name, kind: 'demo', file: t.file } }))) };
   },

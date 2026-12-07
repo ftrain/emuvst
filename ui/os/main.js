@@ -80,7 +80,7 @@ C.defs('global', [
   { id: 'file.saveAs', label: 'SAVE AS…', icon: 'save', tip: 'Save the song under a new name', prompt: { title: 'SAVE AS', text: 'A name for the song:', value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'COPY ' + Math.floor(r() * 9) }),
     run: (c, a) => { Doc.dispatch([O.set(['name'], a.value)], { label: 'RENAME' }); return V.saveSong(a.value); } },
   { id: 'file.rename', label: 'RENAME…', icon: 'rename', tip: 'Rename the song', prompt: { title: 'RENAME SONG', text: "The song's name:", value: c => c.s.name, max: 20 }, gen: (c, r) => ({ value: 'NAME ' + Math.floor(r() * 9) }), run: (c, a) => [O.set(['name'], a.value)] },
-  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song from INIT, a template or a genre', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 0; } },
+  { id: 'file.new', label: 'NEW SONG…', icon: 'newdoc', tip: 'Start a song: the EMPTY SONG disk, first in the disk box', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.open', label: 'OPEN…', icon: 'open', tip: 'Open a song you saved, or a demo', gen: () => ({}), run: () => { V.go('files'); U.files.tab = 1; } },
   { id: 'file.export', label: 'EXPORT PNG', icon: 'export', tip: 'Export the song as a floppy PNG', gen: () => ({}), run: () => V.exportSong() },
   { id: 'file.import', label: 'IMPORT…', icon: 'import', tip: 'Open a floppy PNG or a song file', gen: () => ({}), run: () => V.importSong() },

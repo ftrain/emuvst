@@ -105,6 +105,6 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
 ['sel.delete', 'sel.copy', 'sel.cut', 'sel.dup', 'sel.flip', 'sel.reverse', 'sel.quantize', 'sel.split', 'sel.join', 'sel.velocity', 'sel.field', 'sel.nudge', 'sel.length', 'sel.move', 'sel.paste', 'sel.none'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ALL; });
 ['sub.pick', 'sub.show', 'sub.addVar', 'sub.dupVar', 'sub.rep', 'sub.dissolve', 'sub.resize', 'sub.move'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB; });
 ['sub.delVar', 'sub.moveVar'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || SUB.concat([['sub.addVar', {}]]); });
-['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
+['mangle.select', 'mangle.bypass', 'mangle.left', 'mangle.right', 'mangle.remove', 'mangle.param', 'mangle.saveSet'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['mangle.add', {}], ['mangle.add', {}]]; });
 LO.pathOf = id => LO.PATHS[id] || null;
 })();

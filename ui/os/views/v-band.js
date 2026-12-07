@@ -76,8 +76,10 @@ function draw(r) {
   const list = genres(), band = L.band();
   if (!U.band.genre && list.length) select((M.song.band && M.song.band.genre) || list[0].name);
   const c = V.header(r, 'COMPOSE', 'pBand');
-  K.label('bd.n', r.x + 104, r.y + 13, 230, list.length + ' GENRES · ' + famList.length + ' FAMILIES', 'g11', 'small');
-  if (band.stub) K.label('bd.stub', r.x + 104, r.y + 4 + 9, 230, 'BUILD SETS TEMPO AND KEY ONLY', 'warn', 'small');
+  // the count after the title, clear of it (the title's own width), up to the search field
+  const nx = r.x + 38 + Math.ceil(G.tw('COMPOSE', 'title')) + 14, nw = r.x + 498 - 8 - nx;
+  K.elide('bd.n', nx, r.y + (band.stub ? 8 : 13), nw, list.length + ' GENRES · ' + famList.length + ' FAMILIES', 'g11', 'small');
+  if (band.stub) K.label('bd.stub', nx, r.y + 18, nw, 'BUILD SETS TEMPO AND KEY ONLY', 'warn', 'small');
   K.textField('bd.search', r.x + 498, r.y + 4, 180, 18, { cmd: 'band.search', get: () => U.band.q || '', set: v => C.exec('band.search', { value: v }), allowEmpty: true, placeholder: 'search a genre…', max: 24, tip: C.tipOf('band.search') });
   K.button('bd.dice', r.x + 684, r.y + 4, 64, 18, { cmd: 'band.any', label: 'ANY' });
   const pw = 318, mx = c.x + 6, mw = c.w - 12 - pw - 8, my = c.y, mh = c.h - 6;

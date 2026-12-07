@@ -39,6 +39,9 @@ const NAMED = {
   mMh: 'fff', mM: 'ccc', mMl: '777', mDh: 'aaa', mD: '777', mDl: '333', mWh: 'fff', mW: 'eee', mWl: 'aaa',
   mPh: 'fde', mP: 'f8b', mPl: 'b46', mEh: 'cf8', mE: '8c3', mEl: '361', mKh: '245', mK: '012', mKl: '012',
   mVh: 'ccf', mV: '86e', mVl: '427', brown: '742', skin: 'fca',
+  // the floppies' plastic (ui/os/png.js P.SHELLS, the same: the disk box and the exported PNG agree), body and lit edge
+  dk0: '223', dk0e: '445', dk1: '235', dk1e: '358', dk2: '422', dk2e: '644', dk3: '432', dk3e: '654',
+  dk4: '324', dk4e: '547', dk5: '243', dk5e: '465', dk6: '445', dk6e: '778', dk7: '244', dk7e: '477',
 };
 const PAL = []; const C = G.C = {}; const seen = new Set();
 const hex = h => '#' + h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
