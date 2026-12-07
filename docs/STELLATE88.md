@@ -3745,7 +3745,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   HALL INSERT, PLATE ON THE VOICE, SLAP ECHO... for the sends' programs).
 - **Icons**: one each, drawn (tools/icons/src/m-fxpack.mjs): a note and its third, a string synth with its
   gooseneck, a spring's coil, a horn over its cabinet, a wah pedal, a swelling wave, a bulb, a mouth, an S struck
-  through, the ring modulator's sign, four push buttons, a cassette, a tuning fork, a handset. The pickers show them.
+  through, the ring modulator's sign, four push buttons, a cassette, a tuning fork, a handset. HI-RES's pickers show them (LO-RES's only an icon with its 24 drawing).
 - **The band** (ui/stellate.js `fxPackSong`, in `B.build` after the layers, before the chain and the budget): a
   DE-ESSER first on every singer; dub a SPRING on slot A and TAPE on the chords; surf a SPRING slot, a short tank
   and a TREMOLO on the guitar; funk an auto-WAH on the chords and a slapped bass; a HARMONIZER on trance's lead (a
@@ -3762,7 +3762,7 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   dry before provisioning, its tail after, MIX 0 exact; an ECHO insert synced; every program finite; a song with the
   pack renders the same twice and through the scalar voices; a keyed VOCODER heard; SMART MIX's estimate within
   1.5 dB of each insert's level. tests/ui: MIX (37) (the lists, VOCODER KEY and its refusal, one undo, HALL as an
-  insert at MIX 30, ROTARY's SPEED picked, FX B P3 and its label). Existing presets render bit for bit as before;
+  insert at MIX 30, ROTARY's SPEED picked, FX B P3 and its label); tests/ui/lores.js: a VOCODER's KEY by touch. Existing presets render bit for bit as before;
   the band's songs change (s88golden).
 
 ## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)

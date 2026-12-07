@@ -61,7 +61,8 @@ function inserts(r, p) {
   }
   LO.form('lo.mx.in', { x: b.x + 2, y: b.y + 28, w: b.w - 4, h: b.h - 28 }, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
-const fxIconOf = n => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) ? G.fxIcon(n) : null; // (the pickers: each effect's icon and its name)
+// (the pickers: each effect's icon and its name; an icon only where it has its two-dot drawing, 24)
+const fxIconOf = n => n === 'OFF' ? 'del' : G.hasIcon(G.fxIcon(n)) && G.iconSizes(G.fxIcon(n)).includes(24) ? G.fxIcon(n) : null;
 LO.opts['insert.type'] = () => D.INSERTS.map(n => ({ label: n, icon: fxIconOf(n) }));
 LO.gets['insert.type'] = a => Math.max(0, D.INSERTS.indexOf((V.inserts(M.song.tracks[a.t] || {})[a.slot] || {}).type));
 LO.opts['insert.key'] = () => V.keyOpts();

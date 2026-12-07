@@ -229,7 +229,7 @@ function picture(drv, pt, k, x, y, w, h, o) {
   // the rows: alternate bands; the row picked a lighter one; the stretch playing amber along the top
   segs.forEach((sg, i) => { const a = tx(sg.t0), b = tx(sg.t1); if (sg.row === o.sel) G.fill(a, y + 1, Math.max(1, b - a), h - 2, 'well2'); else if (i % 2) G.dither(a, y + 1, Math.max(1, b - a), h - 2, 'well', 'well2');
     if (cur >= sg.t0 && cur < sg.t1) G.fill(a, y + 1, Math.max(1, b - a), 3, 'amber');
-    if (b - a >= 14 && !o.small) K.label(id + '.rn' + i, a + 2, y + 8, b - a - 3, hex(sg.row), sg.row === o.sel ? 'wellHi' : 'wellDim', 'small'); });
+    if (!o.small && b - a - 3 >= G.tw(hex(sg.row), 'small')) K.label(id + '.rn' + i, a + 2, y + 8, b - a - 3, hex(sg.row), sg.row === o.sel ? 'wellHi' : 'wellDim', 'small'); }); // (a row's number where it fits)
   const col = TCOL[k];
   if (k === 0) { // ARP: a staircase of semitones over the note (an absolute row: from C4), the note itself dotted
     const vs = S.ticks.slice(0, span).map(q => q.arp), lo0 = Math.min(0, ...vs), hi0 = Math.max(0, ...vs), pad = Math.max(0, 12 - (hi0 - lo0)) / 2, lo = lo0 - pad, hi = hi0 + pad;

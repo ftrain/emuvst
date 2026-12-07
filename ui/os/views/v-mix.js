@@ -19,6 +19,8 @@ const rnd = (r, n) => Math.floor(r() * n);
 const T = (c, a) => c.s.tracks[a.t];
 const ins = (c, a) => V.inserts(T(c, a))[a.slot];
 const tg = (c, r) => rnd(r, c.s.tracks.length);
+// every insert that has a KEY (a VOCODER), as {t, slot}
+const keyedSlots = c => { const out = []; c.s.tracks.forEach((q, t) => V.inserts(q).forEach((x, slot) => { if (x && D.insertDef(x.type).key) out.push({ t, slot }); })); return out; };
 const withSlot = (c, r) => { const t = tg(c, r), n = V.inserts(c.s.tracks[t]).length; return n ? { t, slot: rnd(r, n) } : null; };
 const editSlot = (t, slot, fn) => V.insertOps(t, list => { list[slot] = fn(Object.assign({}, list[slot])); return list; });
 const COL = { OFF: 'g8', 'TRANCE GATE': 't3', CHOPPER: 't0', FILTER: 't4', DRIVE: 't1', CRUSHER: 't5', AUTOPAN: 't6', COMPRESSOR: 't2', TRANSIENT: 't7' };
@@ -118,7 +120,9 @@ C.defs('mix', [
     run: (c, a) => editSlot(a.t, a.slot, x => { const q = (D.insertDef(x.type).params || [])[a.k] || {}, p = (x.p || []).slice(); p[a.k] = clamp(a.value, q.min != null ? q.min : 0, q.max != null ? q.max : 100); return Object.assign(x, { p }); }) },
   // a VOCODER's modulator (value: 0 none, the track itself; 1 + n, track n's voices before its inserts)
   { id: 'insert.key', label: 'INSERT KEY', short: 'KEY', noIcon: 'a choice', when: (c, a) => { const x = ins(c, a); return !!x && !!D.insertDef(x.type).key && a.value >= 0 && a.value <= c.s.tracks.length && a.value !== a.t + 1; },
-    tip: 'The track that speaks through it', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { value: rnd(r, c.s.tracks.length + 1) }) : null; },
+    tip: 'The track that speaks through it',
+    needs: c => keyedSlots(c).length ? null : (() => { const t = c.s.tracks.findIndex(q => V.inserts(q).length < 3); return t >= 0 ? ['insert.add', { t, type: 'VOCODER' }] : null; })(),
+    gen: (c, r) => { const all = keyedSlots(c); if (!all.length) return null; const x = all[rnd(r, all.length)], v = rnd(r, c.s.tracks.length); return Object.assign({}, x, { value: v >= x.t + 1 ? v + 1 : v }); },
     run: (c, a) => editSlot(a.t, a.slot, x => { const y = Object.assign({}, x); if (a.value <= 0) delete y.key; else y.key = a.value - 1; return y; }) },
   { id: 'insert.gate', label: 'GATE STEP', noIcon: 'a step', when: (c, a) => !!ins(c, a) && a.k >= 0 && a.k < 16, tip: (c, a) => 'Gate step ' + (a.k + 1) + ', open or closed', gen: (c, r) => { const x = withSlot(c, r); return x ? Object.assign(x, { k: rnd(r, 16) }) : null; },
     on: (c, a) => { const x = ins(c, a); return !!x && !!((x.steps >> a.k) & 1); }, run: (c, a) => editSlot(a.t, a.slot, x => Object.assign(x, { steps: ((x.steps == null ? 0xFFFF : x.steps) ^ (1 << a.k)) & 0xFFFF })) },
@@ -143,7 +147,7 @@ C.defs('mix', [
   // the effects
   { id: 'fx.type', label: 'EFFECT TYPE', noIcon: 'a choice', tip: (c, a) => 'The effect in slot ' + 'ABC'[a.k], gen: (c, r) => ({ k: rnd(r, 3), value: rnd(r, D.FX_TYPES.length) }),
     run: (c, a) => { const fx = Object.assign({}, c.s.fx[a.k], { type: D.FX_TYPES[a.value] }); if (D.SYNCED_FX.includes(fx.type) && fx.sync == null) { fx.sync = 1; fx.div = 5; }
-      const qd = (M.FX_PARAM_DEFS || {})[fx.type]; if (qd) fx.p = qd.map(q => q.def); // (the effects pack's own: its settings start where they should)
+      const qd = (M.FX_PARAM_DEFS || {})[fx.type]; if (qd) fx.p = [0, 1, 2, 3].map(j => qd[j] ? qd[j].def : 50); // (the effects pack's own: its settings start where they should; four always)
       return V.fxSlotOps(c.s, a.k, fx); } },
   { id: 'menu.fxPreset', label: 'EFFECT PRESETS', icon: 'star', tip: (c, a) => 'Load an effect preset into slot ' + 'ABC'[a.k || 0], gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'fx.init', label: 'INIT THE EFFECT', icon: 'init', tip: 'Turn this effect off', gen: (c, r) => ({ k: rnd(r, 3) }), run: (c, a) => V.fxSlotOps(c.s, a.k, V.INIT.fx()) },

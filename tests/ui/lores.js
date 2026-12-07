@@ -471,6 +471,20 @@ module.exports = (H, assert) => {
     });
     while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 }); while (I(b).length) C.exec('insert.remove', { t: b, slot: 0 });
   };
+  // the effects pack (37): a VOCODER's KEY picked by a finger
+  T['lo-res: MIX: a VOCODER\'s KEY by touch (37)'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'VOCODER' }); assert.strictEqual(I(a)[0].type, 'VOCODER');
+    await lores(async () => {
+      V.selectTrack(a); tapId('lo.tab.mix'); view('mix', 'inserts'); U.mix.slot = 0; H.frames(1);
+      let kp = null; for (let k = 0; k < 40 && !kp; ++k) { kp = K.hits.find(h => h.cmd === 'insert.key' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!kp) { U.lo.scr['lo.mx.in'] = { y: k * 28, v: 0 }; H.frames(1); } }
+      assert(kp, 'a KEY row'); tap(...H.center(kp)); assert.strictEqual(U.lo.sheet && U.lo.sheet.kind, 'pick', 'KEY opens its list');
+      row('1 '); assert.strictEqual(I(a)[0].key, 0, 'track 1 is the key'); assert(H.touched.has('insert.key'), 'by a finger');
+      V.undo(); assert(I(a)[0].key == null, 'one undo');
+    });
+    V.setSong(saved); H.frames(1);
+  };
 
   T['lo-res: MIX: the effects chain in its order, moved up and down, FEED, REVERB LAST, REV C, WIDTH'] = async () => {
     const saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song), slot = (type, feed) => ({ type, p: [50, 50, 50, 50], ret: 60, sync: 0, div: 0, feed: feed || 0 });

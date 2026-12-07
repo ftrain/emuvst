@@ -79,10 +79,12 @@ const axisName = (set, a) => axesOf(set)[a] || 'XYZ'[a];
 V.tableAxes = axesOf;
 const fIndex = (d, i, j, k) => i + d[0] * (j + d[1] * k);
 const fCoord = (d, f) => [f % d[0], Math.floor(f / d[0]) % d[1], Math.floor(f / (d[0] * d[1]))];
+// a new user set's name: USER n, the first n no set has (after a delete the count alone repeats one)
+const userName = s => { const have = new Set((s.tables || []).map(t => t && t.name)); let n = (s.tables || []).length + 1; while (have.has('USER ' + n)) ++n; return 'USER ' + n; };
 // a user set to draw in: drawing on a ROM set copies it first
 function editable(set, merge) {
   if (!set.rom) return set;
-  const s = M.song, name = 'USER ' + (s.tables.length + 1);
+  const s = M.song, name = userName(s);
   const u = { name, frames: set.frames.map(f => D.frameToB64(f)) }; const d = dimsOf(set); if (isCube(d)) u.dims = d.slice();
   const ops = [O.insert(['tables'], s.tables.length, u)], op = curOp();
   if (isTableOp(op) && op.table === set.name) ops.push(O.set(opPath().concat('table'), name));
@@ -205,9 +207,9 @@ const userSet = () => !curSet().rom && !isCube(dimsOf(curSet()));
 C.defs('table', [
   { id: 'table.set', label: 'A WAVETABLE SET', noIcon: 'a choice', tip: 'Wavetable set', gen: (c, r) => ({ value: rnd(r, sets().length) }), run: (c, a) => { T.set = clamp(a.value | 0, 0, sets().length - 1); T.frame = 0; T.page = 0; } },
   { id: 'table.new', label: 'A NEW SET', icon: 'plus', when: c => c.s.tables.length < 64, tip: 'New set with one sine frame', gen: () => ({}),
-    run: c => { const ops = [O.insert(['tables'], c.s.tables.length, { name: 'USER ' + (c.s.tables.length + 1), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] })]; setTimeout0(() => { T.set = sets().length - 1; T.frame = 0; }); return ops; } },
+    run: c => { const ops = [O.insert(['tables'], c.s.tables.length, { name: userName(c.s), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] })]; setTimeout0(() => { T.set = sets().length - 1; T.frame = 0; }); return ops; } },
   { id: 'table.copy', label: 'COPY THE SET', icon: 'dup', when: c => c.s.tables.length < 64, tip: 'Copy this set to a new user set', gen: () => ({}),
-    run: c => { const set = curSet(), d = dimsOf(set), u = { name: 'USER ' + (c.s.tables.length + 1), frames: set.frames.map(f => D.frameToB64(f)) }; if (isCube(d)) u.dims = d.slice(); setTimeout0(() => { T.set = sets().length - 1; }); return [O.insert(['tables'], c.s.tables.length, u)]; } },
+    run: c => { const set = curSet(), d = dimsOf(set), u = { name: userName(c.s), frames: set.frames.map(f => D.frameToB64(f)) }; if (isCube(d)) u.dims = d.slice(); setTimeout0(() => { T.set = sets().length - 1; }); return [O.insert(['tables'], c.s.tables.length, u)]; } },
   { id: 'table.rename', label: 'RENAME THE SET', icon: 'rename', when: () => !curSet().rom, tip: 'Set name', gen: (c, r) => ({ value: 'SET ' + rnd(r, 99) }),
     run: (c, a) => { const set = curSet(), i = userIdx(set), old = set.user.name, v = String(a.value).slice(0, 10); if (!v || v === old || c.s.tables.some(t => t.name === v)) return []; const ops = [O.set(['tables', i, 'name'], v)];
       c.s.tracks.forEach((t, ti) => [['patch', t.patch]].concat((t.kit || []).map((p, k) => [['kit', k], p])).forEach(([w, p]) => { if (p) p.ops.forEach((o, k) => { if (o.table === old) ops.push(O.set(['tracks', ti].concat(w, 'ops', k, 'table'), v)); }); })); return ops; } },
@@ -232,7 +234,7 @@ C.defs('table', [
     needs: () => { if (userSet() && curSet().frames.length < 8) return null; const i = sets().findIndex(s => !s.rom && !isCube(dimsOf(s)) && s.frames.length < 8); return i >= 0 ? ['table.set', { value: i }] : ['table.new', {}]; }, tip: 'Add a copy of the last frame', gen: () => ({}), run: () => { const set = curSet(); T.frame = set.frames.length; return frameOps(set, a => { a.push(a[a.length - 1]); }); } },
   { id: 'table.dupFrame', label: 'DUPLICATE THE FRAME', icon: 'dup', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length < 8, tip: 'Duplicate this frame', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { a.splice(k + 1, 0, a[k]); }); } },
   { id: 'table.delFrame', label: 'DELETE THE FRAME', icon: 'trash', when: () => !isCube(dimsOf(curSet())) && curSet().frames.length > 1, tip: 'Delete this frame', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = Math.max(0, k - 1); return frameOps(set, a => { a.splice(k, 1); }); } },
-  { id: 'table.moveFrame', label: 'MOVE THE FRAME LATER', icon: 'right', when: () => !isCube(dimsOf(curSet())) && T.frame < curSet().frames.length - 1, tip: 'Move this frame one later', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { [a[k], a[k + 1]] = [a[k + 1], a[k]]; }); } },
+  { id: 'table.moveFrame', label: 'MOVE THE FRAME LATER', icon: 'right', when: () => !isCube(dimsOf(curSet())) && T.frame >= 0 && T.frame < curSet().frames.length - 1, tip: 'Move this frame one later', gen: () => ({}), run: () => { const k = T.frame, set = editable(curSet()); T.frame = k + 1; return frameOps(set, a => { [a[k], a[k + 1]] = [a[k + 1], a[k]]; }); } },
   { id: 'table.draw', label: 'DRAW A FRAME', icon: 'pencil', when: (c, a) => typeof a.data === 'string' && a.f >= 0 && a.f < curSet().frames.length, tip: 'Draw the frame with the mouse', gen: (c, r) => ({ f: T.frame, data: D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => Math.sin(i / 256 * 2 * Math.PI * (1 + rnd(r, 4))))) }),
     run: (c, a) => { const set = editable(curSet()), i = userIdx(set); return i < 0 ? [] : [O.set(['tables', i, 'frames', a.f], a.data)]; } },
   { id: 'table.harmonics', label: 'HARMONICS', noIcon: 'bars', when: (c, a) => Array.isArray(a.hs) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Build the frame from harmonics 1 to 16', gen: (c, r) => ({ f: T.frame, hs: Array.from({ length: 16 }, () => r()) }),
