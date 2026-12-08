@@ -8,6 +8,10 @@ Each step says what done looks like. Steps marked **(Paul)** need a decision or 
 a certificate, a public name); the work around them goes ahead.
 
 **Order (Paul, 2026-12-07):** 7, then 6, then 14; then the rest in the order written (5, 8, 11, 12, 13); then Last.
+**Focus (Paul, 2026-12-08):** "Just work on the core product and the video product. Do anything that improves stability
+of the chip and the system." So: the engine and the app (7, 6, 14, 5, 8, 11) and the VSE-88, with stability work first
+wherever it turns up; 12 and 13 wait (no signing at all for now); LO-RES, accessibility and modern skins at the very
+end.
 
 ## 0. Land the work in flight
 
@@ -209,23 +213,18 @@ Things already known to look at:
   listed and downloadable from the About page.
 - Done: a fresh clone builds and tests from the README alone.
 
-## 13. A family of plugins, and a signed downloader
+## 13. A family of plugins, and a downloader
 
 - Split by the machine's own parts: **STELLATE 88** (the whole groovebox), **ISD-88** (one synth voice: the operators,
   mangles, the library), **DSP-88** (the effects chain as an effect), **MXA-88** (the channel strip and SMART MIX on a
   track), **VOICE** (the singer: words to a sung part), the **SEQUENCER** (Paul: one track's sequencer, its patterns,
   subs and mangles, driving any instrument), perhaps a drum machine. One engine, built with what each needs.
-- **Stellate Update** (Paul): a signed, notarized desktop app that looks at which plugins are installed (and which
-  versions), and downloads and installs the ones asked for. The certificates are Paul's (kept outside this repo; never
-  committed); asked for when signing is set up.
-- **Windows signing from a Mac**: a certificate's key now has to live in hardware or a cloud HSM, so signing is done
-  by a tool that talks to it: Microsoft's Trusted Signing (Azure), or a CA's cloud signing (DigiCert, SSL.com), with
-  **jsign** (runs anywhere Java does) or **osslsigncode** on the Mac, or in a Windows CI runner. **Decided (Paul, 2026-12-07): Trusted
-  Signing**, set up later, when there is a Windows build to sign; the account is Paul's.
+- **Stellate Update** (Paul): a desktop app that looks at which plugins are installed (and which versions), and
+  downloads and installs the ones asked for. **Unsigned for now (Paul, 2026-12-08: "Don't worry about a signed
+  plugin")**: no certificates, no notarizing, no Trusted Signing until Paul asks again.
 - **Platforms**: macOS and Windows first (VST3, AU on the Mac, the standalone app); Linux (VST3, the app as an
   AppImage or Flatpak, releases signed with GPG); iOS and Android as the LO-RES app.
-- Done: the plugins build as separate targets from one source tree; the installer designed, built when the certificates
-  exist.
+- Done: the plugins build as separate targets from one source tree; the installer designed and built, unsigned.
 
 ## 14. Paul's list (2026-12-07), after everything above
 
@@ -313,33 +312,11 @@ New requests go here, at the end, in the order they came; the roadmap above come
       OFF (a song version bump, with a test that the old songs play the same notes).
     - Not on a drum track, as now; LO-RES gets the tab too.
 
-## Last (Paul, 2026-12-07): the visual changes, LO-RES, accessibility and modern skins
+## Last (Paul, 2026-12-07): the visual changes
 
 Paul: "Do the visual changes for lores and accessibility and modern skins last." These come after everything above, section 14
-included, in this order (their numbers kept, so references to them still hold).
-
-### 3. LO-RES fills any iPhone, and turns on its side
-
-- LO-RES takes the whole screen of every iPhone (SE to Pro Max, notch and Dynamic Island, the safe areas), not a fixed
-  frame centred in it.
-- **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
-  16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
-- Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
-
-### 9. An accessible STELLATE 88 (low vision, blind)
-
-Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
-
-- Its own surface, close to LO-RES's structure (pages, sheets, one thing at a time), drawn as real DOM (headings, lists,
-  buttons, live regions) so VoiceOver and NVDA read it, with large type and high contrast for low vision.
-- **Navigation**: a fixed tree (SONG > TRACK > PATTERN > STEP / NOTE), the same keys everywhere (arrows move, Enter goes
-  in, Escape out, a key to say where you are), the transport always one key away.
-- **Notes**: a pattern is a grid you move through by step and by pitch, each move spoken briefly ("step 5, C3, long") and
-  heard (the note plays on focus); entering a note by typing its name or playing it; a melody read back as a phrase.
-- **Arranging**: the song as a list of sections, each a list of what plays; subs and scenes as named items to move.
-- **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
-- What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
-- Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
+included (their numbers kept, so references to them still hold). LO-RES, accessibility and modern skins have since moved
+to the very end (Paul, 2026-12-08).
 
 ### 10. A visual pass: the effects and the numbers come alive
 
@@ -366,14 +343,6 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
   Windows (a multi-size ICO, 16 to 256), Linux (hicolor PNGs and an SVG, a .desktop file). One master drawing, each
   exported by a script.
 - Done: the study written; the editor in use; every icon passed by Paul's eye; the app icons in every format.
-
-### Modern skins (Paul, 2026-12-07)
-
-- Skins beside the 1988 look: the same pages and commands, drawn modern (flat, high-resolution type and vectors, light
-  and dark, the system's own fonts and accent colour), chosen in SETUP and kept per machine, not per song.
-- Built on section 8's layers: a skin is a surface (or a theme of one) that only reads the model and runs commands, so
-  the 1988 machine stays the default and nothing it does changes.
-- Done: at least one modern skin walked by the UI tests as HI-RES is (every page, the layout lint, the tooltips).
 
 ## After Last: plugins people make and share, as PNGs, in a sandbox (Paul, 2026-12-07)
 
@@ -446,3 +415,39 @@ audio never waits on a picture and the VST/AU can leave it out.
   window.
 - Done: the VID tab walked by the UI tests; frame checksums as its goldens; RIVER's karaoke video rendered and
   watched by Paul; the library's credits complete.
+
+## At the very end (Paul, 2026-12-08): LO-RES, accessibility and modern skins
+
+Paul: "Move lo res and accessibility and modern skins to the end." After the VSE-88 and everything above (their numbers
+kept, so references to them still hold).
+
+### 3. LO-RES fills any iPhone, and turns on its side
+
+- LO-RES takes the whole screen of every iPhone (SE to Pro Max, notch and Dynamic Island, the safe areas), not a fixed
+  frame centred in it.
+- **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
+  16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
+- Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
+
+### 9. An accessible STELLATE 88 (low vision, blind)
+
+Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
+
+- Its own surface, close to LO-RES's structure (pages, sheets, one thing at a time), drawn as real DOM (headings, lists,
+  buttons, live regions) so VoiceOver and NVDA read it, with large type and high contrast for low vision.
+- **Navigation**: a fixed tree (SONG > TRACK > PATTERN > STEP / NOTE), the same keys everywhere (arrows move, Enter goes
+  in, Escape out, a key to say where you are), the transport always one key away.
+- **Notes**: a pattern is a grid you move through by step and by pitch, each move spoken briefly ("step 5, C3, long") and
+  heard (the note plays on focus); entering a note by typing its name or playing it; a melody read back as a phrase.
+- **Arranging**: the song as a list of sections, each a list of what plays; subs and scenes as named items to move.
+- **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
+- What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
+- Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
+
+### Modern skins (Paul, 2026-12-07)
+
+- Skins beside the 1988 look: the same pages and commands, drawn modern (flat, high-resolution type and vectors, light
+  and dark, the system's own fonts and accent colour), chosen in SETUP and kept per machine, not per song.
+- Built on section 8's layers: a skin is a surface (or a theme of one) that only reads the model and runs commands, so
+  the 1988 machine stays the default and nothing it does changes.
+- Done: at least one modern skin walked by the UI tests as HI-RES is (every page, the layout lint, the tooltips).
