@@ -146,7 +146,10 @@ public:
     // WIDTH (section 3.1), before the level and pan: the side (L-R)/2 times width/100 up to 100; past it, the side above
     // 150 Hz is raised (to twice at 200), so the lows stay where they were and the mono sum (L+R) never changes
     void width(float* L, float* R, float width, int n, double sr);
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal" // exact on purpose: knob values as stored, against their resting values
     bool widening() const { return wNow != 1; } // gliding back to 100 still
+#pragma clang diagnostic pop
 
 private:
     float wNow = 1, wHp = 0;

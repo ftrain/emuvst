@@ -299,13 +299,13 @@ Voice voiceOf(const Patch& P, int note, int vel, const Bank& bank, const Calib& 
                 const double fc0 = cutHz(P, note, 0, cutLane);
                 const double all = fromDb10(spectrumDb(alphaOf(P, k), o.fixed ? o.hz : f0, P.filter, fc0));
                 double num = 0, den = 0; // the same harmonics through the tone as well
-                const double alpha = alphaOf(P, k), fq = o.fixed ? o.hz : f0;
+                const double alK = alphaOf(P, k), fqK = o.fixed ? o.hz : f0;
                 for (int n = 1; n <= 64; ++n) {
-                    const double f = fq * n;
+                    const double f = fqK * n;
                     if (f > 20000) break;
-                    const double a2 = alpha <= 0 ? 1.0 : std::pow(double(n), -alpha), g = a2 * kw2(f) * filt2(P.filter, fc0, f);
+                    const double a2 = alK <= 0 ? 1.0 : std::pow(double(n), -alK), g = a2 * kw2(f) * filt2(P.filter, fc0, f);
                     num += g * lp2(f, toneFc); den += g;
-                    if (alpha > 50) break;
+                    if (alK > 50) break;
                 }
                 share = den > 0 && all > 0 ? num / den : 1;
             }
@@ -497,7 +497,7 @@ void deskPass(const Song& s, const Calib& c, SongEst& out, size_t nb, double B) 
                     const double lv = lvl0 - 60 * (k * 0.005) / decay;
                     double want;
                     if (in.type == INS_COMPRESSOR) want = dyn::compGainDb(float(lv), dyn::thresholdDb(in.p[0]), dyn::ratio(in.p[1]));
-                    else want = lv > dyn::gateThresholdDb(in.p[0]) - dyn::GATE_HYST_DB || k * 0.005 < dyn::GATE_HOLD_MS * 0.001 && lvl0 > dyn::gateThresholdDb(in.p[0]) ? 0 : -dyn::gateRangeDb(in.p[1]);
+                    else want = lv > dyn::gateThresholdDb(in.p[0]) - dyn::GATE_HYST_DB || (k * 0.005 < dyn::GATE_HOLD_MS * 0.001 && lvl0 > dyn::gateThresholdDb(in.p[0])) ? 0 : -dyn::gateRangeDb(in.p[1]);
                     gr = want < gr ? want : want + (gr - want) * rel;
                     sum += fromDb10(gr);
                 }

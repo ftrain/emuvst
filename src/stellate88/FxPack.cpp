@@ -631,7 +631,7 @@ void PackInsert::exciter(const float* p, float* L, float* R, int n, float wt, fl
 // FORMANT: three band-passes on the singing voice's vowels (Peterson and Barney's averages, the choir's VOWEL_ARC: EE,
 // EH, AH, AW, OO), VOWEL moving through them (their frequencies between in octaves), RESONANCE narrowing them, SIZE the
 // tract a half-octave shorter or longer, MOVE a sweep through the vowels in time with the bar.
-void PackInsert::formant(const float* p, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
+void PackInsert::formant(const float* /*p*/, float* L, float* R, int n, const FxCtx& c, float wt, float& wet) {
     static float F[5][6];
     static bool have = false;
     if (!have) {

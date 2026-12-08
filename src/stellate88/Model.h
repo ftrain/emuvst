@@ -251,7 +251,10 @@ struct PadStrip {
     int sendPre = 0;
     InsertSlot insert; // OFF: none
     EqSettings eq;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal" // exact on purpose: knob values as stored, against their resting values
     bool pass() const { return level == 100 && pan == 0 && sends[0] == 0 && sends[1] == 0 && sends[2] == 0 && insert.type == INS_OFF && eq.flat(); }
+#pragma clang diagnostic pop
 };
 
 struct Patch {

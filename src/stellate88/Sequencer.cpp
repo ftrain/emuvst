@@ -557,9 +557,9 @@ void Engine::applyLanes(int t, int pat, int local, int pass, double at, double l
     applyLaneDecay(t);
 }
 
-void Engine::shapeLanes(int t, double pos16) {
+void Engine::shapeLanes(int t, double at16) {
     TrackRt& rt = trk[size_t(t)];
-    const float x = float(std::clamp((pos16 - rt.stepAt) / rt.stepLen, 0.0, 1.0));
+    const float x = float(std::clamp((at16 - rt.stepAt) / rt.stepLen, 0.0, 1.0));
     bool decay = false;
     for (int i = 0; i < rt.nShp; ++i) {
         const TrackRt::Shaped& s = rt.shp[i];

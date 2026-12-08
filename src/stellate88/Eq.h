@@ -15,7 +15,10 @@ struct EqSettings {
     int on = 1;
     float low = 64, lowF = 64, mid = 64, midF = 55, midQ = 51, high = 64, highF = 90; // 100 Hz, 1 kHz, Q 1, 8 kHz exactly
     float cut = 0; // LOW CUT: 0 off
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wfloat-equal" // exact on purpose: knob values as stored, against their resting values
     bool flat() const { return !on || (low == 64 && mid == 64 && high == 64 && cut <= 0); }
+#pragma clang diagnostic pop
 };
 
 namespace eq {

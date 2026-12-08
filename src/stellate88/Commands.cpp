@@ -242,11 +242,11 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const double msPerStep = 60000.0 / std::clamp(doc["bpm"].num(120), 20.0, 300.0) / 4;
         auto tOf = [&](const Json& pt) { return pt.isArray() ? pt[0].num(0) / msPerStep : pt["t"].num(0); };
         auto vOf = [&](const Json& pt) { return pt.isArray() ? pt[1].num(0) : pt["v"].num(0); };
-        double t0 = tOf(a[1][0]), last = 0;
+        double t0 = tOf(a[1][0]), lastT = 0;
         for (int i = 0; i < n; ++i) {
             const Json& pt = a[1][size_t(i)];
-            last = std::max(last, std::clamp(tOf(pt) - t0, 0.0, 4096.0)); // times from the first, never back
-            C c { C::MotionPoint, p, i, int(std::lround(last * 1000)) };
+            lastT = std::max(lastT, std::clamp(tOf(pt) - t0, 0.0, 4096.0)); // times from the first, never back
+            C c { C::MotionPoint, p, i, int(std::lround(lastT * 1000)) };
             c.x = float(vOf(pt));
             command(c);
         }

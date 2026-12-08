@@ -92,7 +92,7 @@ LfTables::LfTables() {
     constexpr int M = 16384;
     std::vector<cd> X(M);
     for (int r = 0; r < RD_N; ++r) {
-        const double rd = RD_LO + RD_STEP * r;
+        const double rd = RD_LO + RD_STEP * float(r);
         const LfShape s = lfShape(rd);
         te[r] = float(s.te);
         std::vector<double> x(M);

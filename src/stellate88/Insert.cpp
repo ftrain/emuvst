@@ -298,7 +298,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
         float thr = dyn::gateThresholdDb(p[0]), floorG = std::pow(10.f, -dyn::gateRangeDb(p[1]) / 20);
         float atk = float(1 - std::exp(-1 / (dyn::gateAttackMs(p[2]) * 0.001 * sr))), rel = float(1 - std::exp(-1 / (dyn::gateReleaseMs(p[3]) * 0.001 * sr)));
         const float pkRel = float(std::exp(-1 / (0.010 * sr)));
-        const int hold = int(dyn::GATE_HOLD_MS * 0.001 * sr);
+        const int holdLen = int(dyn::GATE_HOLD_MS * 0.001 * sr);
         for (int i = 0; i < n; ++i) {
             if (moving && (i & 15) == 0) {
                 thr = dyn::gateThresholdDb(at(0, i)); floorG = std::pow(10.f, -dyn::gateRangeDb(at(1, i)) / 20);
@@ -307,7 +307,7 @@ void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const C
             const float x = key != nullptr ? std::fabs(keyAt(i)) : std::max(std::fabs(L[i]), std::fabs(R[i]));
             gPk = x > gPk ? x : gPk * pkRel;
             const float lv = 20 * std::log10(gPk + 1e-9f);
-            if (lv > thr) { gOpen = true; gHold = hold; }
+            if (lv > thr) { gOpen = true; gHold = holdLen; }
             else if (lv < thr - dyn::GATE_HYST_DB) { if (gHold > 0) --gHold; else gOpen = false; }
             const float tg = gOpen ? 1.f : floorG;
             gGain += (tg - gGain) * (tg > gGain ? atk : rel);

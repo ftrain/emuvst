@@ -132,7 +132,7 @@ struct Parser {
             const bool neg = s[k] == '-';
             if (neg) ++k;
             uint64_t m = 0;
-            int digits = 0, frac = 0;
+            int nDig = 0, frac = 0;
             bool fast = true, point = false;
             for (; k < i; ++k) {
                 const char ch = s[k];
@@ -140,7 +140,7 @@ struct Parser {
                 if (ch < '0' || ch > '9') { fast = false; break; }
                 if (point) ++frac;
                 if (m == 0 && ch == '0') continue; // (leading zeros are not significant)
-                if (++digits > 15) { fast = false; break; }
+                if (++nDig > 15) { fast = false; break; }
                 m = m * 10 + uint64_t(ch - '0');
             }
             if (fast && frac <= 22) {
