@@ -38,6 +38,7 @@ public:
     // by key (the caller's: what decides the song)
     std::vector<double> excerpt(const Song& s, double secs, uint64_t key);
     double excerptMs = 0; // (the time the excerpts took)
+    std::unordered_map<uint64_t, std::vector<double>> excerptCorr; // (SmartMix's corrections from an excerpt, by its key: a second call works nothing out)
     // the buckets a measurement stands for (a note's measured ratio is used for its neighbours)
     static int noteBucket(int note) { return std::clamp((note + 6) / 12 * 12, 12, 120); }
     static int velBucket(int vel) { return vel < 80 ? 48 : 112; }

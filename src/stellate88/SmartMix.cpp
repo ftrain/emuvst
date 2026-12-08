@@ -1169,29 +1169,38 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
         if (xs >= 4 && !which.empty()) {
             uint64_t h = 1469598103934665603ull;
             for (const std::string& part : { doc.dump(), ops.dump(), std::to_string(xs) }) { for (unsigned char ch : part) h = (h ^ ch) * 1099511628211ull; h = (h ^ 0xFF) * 1099511628211ull; }
-            // (only what those tracks need is played: they, and the tracks that key their inserts; a silent track keys as a
-            // muted one does, spec 35, so the others are emptied of notes rather than taken out, and keep their places)
-            std::vector<bool> need(size_t(pre.nTracks), false);
-            auto keyOf = [&](const InsertSlot& in) { if (active(in) && in.key >= 0 && in.key < pre.nTracks) need[size_t(in.key)] = true; };
-            for (int t : which) {
-                need[size_t(t)] = true;
-                const Track& tr = pre.tracks[size_t(t)];
-                for (int q = 0; q < tr.nInserts; ++q) keyOf(tr.inserts[size_t(q)]);
-                if (tr.mode == MODE_DRUMS) for (const Patch& P : tr.kit) keyOf(P.strip.insert);
+            auto found = mtr->excerptCorr.find(h);
+            if (found == mtr->excerptCorr.end()) {
+                // (only what those tracks need is played: they, and the tracks that key their inserts; a silent track keys as a
+                // muted one does, spec 35, so the others are emptied of notes rather than taken out, and keep their places)
+                std::vector<bool> need(size_t(pre.nTracks), false);
+                auto keyOf = [&](const InsertSlot& in) { if (active(in) && in.key >= 0 && in.key < pre.nTracks) need[size_t(in.key)] = true; };
+                for (int t : which) {
+                    need[size_t(t)] = true;
+                    const Track& tr = pre.tracks[size_t(t)];
+                    for (int q = 0; q < tr.nInserts; ++q) keyOf(tr.inserts[size_t(q)]);
+                    if (tr.mode == MODE_DRUMS) for (const Patch& P : tr.kit) keyOf(P.strip.insert);
+                }
+                Song play = pre;
+                for (int t = 0; t < play.nTracks; ++t) {
+                    if (need[size_t(t)]) continue;
+                    Track& tr = play.tracks[size_t(t)];
+                    tr.mute = 1;
+                    for (Pattern& pt : tr.patterns) { pt.notes.clear(); pt.mangles.clear(); pt.subs.clear(); }
+                }
+                const std::vector<double> heard = mtr->excerpt(play, xs, h);
+                const SongEst ex = estimate(pre, bank, fitted(), xs);
+                std::vector<double> corr(size_t(pre.nTracks), 0.0);
+                for (int t : which) {
+                    const TrackEst& x = ex.tracks[size_t(t)];
+                    if (size_t(t) >= heard.size() || heard[size_t(t)] < -60 || !x.sounds) continue; // (not in the excerpt: as reckoned)
+                    corr[size_t(t)] = std::clamp(heard[size_t(t)] - x.activeDb, -12.0, 12.0);
+                }
+                found = mtr->excerptCorr.insert_or_assign(h, std::move(corr)).first;
             }
-            Song play = pre;
-            for (int t = 0; t < play.nTracks; ++t) {
-                if (need[size_t(t)]) continue;
-                Track& tr = play.tracks[size_t(t)];
-                tr.mute = 1;
-                for (Pattern& pt : tr.patterns) { pt.notes.clear(); pt.mangles.clear(); pt.subs.clear(); }
-            }
-            const std::vector<double> heard = mtr->excerpt(play, xs, h);
-            const SongEst ex = estimate(pre, bank, fitted(), xs);
             for (int t : which) {
-                const TrackEst& x = ex.tracks[size_t(t)];
-                if (size_t(t) >= heard.size() || heard[size_t(t)] < -60 || !x.sounds) continue; // (not in the excerpt: as reckoned)
-                const double corr = std::clamp(heard[size_t(t)] - x.activeDb, -12.0, 12.0);
+                const double corr = found->second[size_t(t)];
+                if (corr == 0) continue;
                 TrackEst& y = e1.tracks[size_t(t)];
                 const float f = float(fromDb10(corr));
                 for (float& b : y.bins) b *= f;
