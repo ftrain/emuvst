@@ -1,0 +1,85 @@
+// The command registry's shapes (ui/os/commands.js), for TypeScript's checker. Not loaded by the page.
+
+/** what a command sees (C.ctx): the song, the track and pattern in front, and the modules */
+interface CommandCtx {
+  s: Song; t: number; tr: Track; p: number; pat: Pattern;
+  U: any; M: any; V: any; K: any; O: S88OpsApi; E: S88EditsApi;
+  drum: boolean; mono: boolean;
+}
+/** a command's arguments: what a widget passes it (value: a control's new value, or a prompt's answer) */
+type CommandArgs = Record<string, any>;
+/** a field of a command that is a constant or a function of the context */
+type Lazy<T> = T | ((ctx: CommandCtx, args: CommandArgs) => T);
+/** what running a command gives back: ops (one undo step), a promise of them, or an effect's result */
+type CommandResult = Op[] | Promise<any> | boolean | string | null | undefined | void;
+
+/** a command (C.def): every action a person can take */
+interface CommandSpec {
+  id: string;
+  label: Lazy<string>;
+  short?: Lazy<string>;
+  icon?: Lazy<string | undefined>;
+  noIcon?: string;
+  tip: Lazy<string>;
+  scope?: string;
+  keys?: string[];
+  shadows?: string[];
+  when?(ctx: CommandCtx, args: CommandArgs): any;
+  whyNot?: Lazy<string>;
+  on?(ctx: CommandCtx, args: CommandArgs): any;
+  get?(ctx: CommandCtx, args: CommandArgs): any;
+  run?(ctx: CommandCtx, args: CommandArgs): CommandResult;
+  value?: {
+    path(ctx: CommandCtx, args: CommandArgs): Path;
+    min?: Lazy<number>; max?: Lazy<number>; def?: Lazy<any>; step?: number; opts?: Lazy<any[]>;
+    fmt?: (v: any) => string; map?(v: any, ctx: CommandCtx, args: CommandArgs): any;
+    also?(ctx: CommandCtx, args: CommandArgs, v: any): Op[] | null | undefined;
+    show?(v: any): any; unshow?(v: any): any; choices?(ctx: CommandCtx, args: CommandArgs): any[];
+  };
+  confirm?: { title: Lazy<string>; text: Lazy<string>; ok?: string };
+  prompt?: { title: Lazy<string>; text: Lazy<string>; value: Lazy<string>; max?: number; upper?: boolean };
+  keyArgs?(ctx: CommandCtx, key: string, e?: KeyboardEvent): CommandArgs;
+  gen?(ctx: CommandCtx, rnd: () => number): CommandArgs | null;
+  needs?(ctx: CommandCtx): [string, CommandArgs] | null;
+  [k: string]: any;
+}
+/** a command's range for a control (C.range) */
+interface CommandRange { min: number; max: number; def: any; step: number; opts: any[] | undefined }
+
+/** ui/os/commands.js: window.S88C */
+interface S88CApi {
+  reached: Map<string, number>;
+  ran: { id: string; args: CommandArgs }[];
+  all(): CommandSpec[];
+  get(id: string): CommandSpec | undefined;
+  def(spec: CommandSpec): CommandSpec;
+  defs(scope: string, list: CommandSpec[]): void;
+  ctx(): CommandCtx;
+  tipOf(id: string, args?: CommandArgs): string;
+  labelOf(id: string, args?: CommandArgs): string;
+  when(id: string, args?: CommandArgs, ctx?: CommandCtx): boolean;
+  can(id: string, args?: CommandArgs): boolean;
+  readsValue(id: string): boolean;
+  ghostTip(id: string, args?: CommandArgs, tip?: string): string;
+  keyName(k: string): string;
+  whyNot(id: string, args?: CommandArgs): string;
+  exec(id: string, args?: CommandArgs, o?: { confirmed?: boolean; merge?: string | null }): any;
+  range(id: string, args?: CommandArgs): CommandRange;
+  getValue(id: string, args?: CommandArgs): any;
+  setValue(c: CommandSpec, ctx: CommandCtx, args: CommandArgs): Op[];
+  bind(id: string, args?: CommandArgs, extra?: Record<string, any>): Record<string, any>;
+  buttonOpts(id: string, args?: CommandArgs): Record<string, any>;
+  itemOpts(id: string, args?: CommandArgs): Record<string, any>;
+  keyOf(e: KeyboardEvent | { key?: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }): string;
+  forKey(key: string, page?: string): CommandSpec | null;
+  key(e: KeyboardEvent): boolean;
+  collisions(): string[];
+  lint(): string[];
+}
+
+declare var S88C: S88CApi;
+// the screen's modules not yet typed
+declare var S88K: any;
+declare var S88V: any;
+declare var S88State: any;
+declare var S88Transport: any;

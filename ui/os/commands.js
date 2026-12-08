@@ -13,7 +13,8 @@
 'use strict';
 const M = window.S88, K = window.S88K, O = window.S88Ops, S = window.S88Schema, Doc = window.S88Doc, E = window.S88Edits;
 const U = window.S88State.U;
-const C = window.S88C = {};
+const C = window.S88C = /** @type {S88CApi} */ ({});
+/** @type {Map<string, CommandSpec>} */
 const reg = new Map();
 C.reached = new Map(); // id -> times run (the fuzz walk's coverage)
 C.ran = []; // the last commands run, for a replay
@@ -31,13 +32,18 @@ C.ctx = () => {
   const s = M.song, t = Math.min(U.track, s.tracks.length - 1), tr = s.tracks[t], p = Math.min(tr.cur, tr.patterns.length - 1);
   return { s, t, tr, p, pat: tr.patterns[p], U, M, V: window.S88V, K, O, E, drum: tr.mode === 3, mono: tr.mode === 1 || tr.mode === 2 };
 };
+/** @type {(f: any, ctx: CommandCtx, args: CommandArgs | undefined, d?: any) => any} */
 const call = (f, ctx, args, d) => typeof f === 'function' ? f(ctx, args || {}) : f === undefined ? d : f;
-C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return c.label; } };
+C.tipOf = (id, args) => { const c = reg.get(id); if (!c) return ''; try { return call(c.tip, C.ctx(), args, '') + (c.keys && c.keys.length ? ' (' + c.keys.slice(0, 2).map(C.keyName).join(', ') + ')' : ''); } catch (e) { return typeof c.label === 'string' ? c.label : c.id; } };
 C.labelOf = (id, args) => { const c = reg.get(id); return c ? call(c.label, C.ctx(), args, '') : ''; };
 C.when = (id, args, ctx) => { const c = reg.get(id); if (!c) return false; try { return !c.when || !!c.when(ctx || C.ctx(), args || {}); } catch (e) { return false; } };
 // can it run now, for a control drawn this frame: C.when, kept for the frame (a page asks the same few commands for
 // many controls; the cache goes with the frame's regions, so a command run between two frames is seen by the next)
-let canHits = null; const canCache = new Map();
+/** @type {any} */
+let canHits = null;
+/** @type {Map<string, boolean>} */
+const canCache = new Map();
+/** @param {CommandArgs | undefined} a */
 const argKey = a => { if (!a) return ''; let s = ''; for (const k in a) { const v = a[k]; if (typeof v !== 'function') s += k + '=' + (v && typeof v === 'object' ? JSON.stringify(v) : v) + ';'; } return s; };
 C.can = (id, args) => {
   const c = reg.get(id); if (!c) return false; if (!c.when) return true;
@@ -50,8 +56,9 @@ C.can = (id, args) => {
 // offers a choice cannot be judged by the one it shows: any of the others may be one it can make (a route's
 // destination shows none). Such a control is not a ghost by the graph; a value command (value: a place in the song)
 // is asked with its value, C.bind
+/** @type {Map<string, boolean>} */
 const readsV = new Map();
-C.readsValue = id => { if (!readsV.has(id)) { const c = reg.get(id); readsV.set(id, !!(c && c.when && /\.value\b|\bvalue\b/.test(String(c.when)))); } return readsV.get(id); };
+C.readsValue = id => { if (!readsV.has(id)) { const c = reg.get(id); readsV.set(id, !!(c && c.when && /\.value\b|\bvalue\b/.test(String(c.when)))); } return !!readsV.get(id); };
 // what a disabled control says: why it cannot run now (its whyNot), else its tooltip
 C.ghostTip = (id, args, tip) => C.whyNot(id, args) || tip || C.tipOf(id, args);
 C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+', '⌥').replace(/^space$/, 'SPACE').toUpperCase();
@@ -69,46 +76,55 @@ C.exec = (id, args = {}, o = {}) => {
     return 'asked';
   }
   if (c.prompt && args.value === undefined) {
-    const q = c.prompt; K.prompt(call(q.title, ctx, args), call(q.text, ctx, args), call(q.value, ctx, args, ''), v => C.exec(id, Object.assign({}, args, { value: v }), o), { max: q.max || 20, upper: q.upper });
+    const q = c.prompt; K.prompt(call(q.title, ctx, args), call(q.text, ctx, args), call(q.value, ctx, args, ''), (/** @type {string} */ v) => C.exec(id, Object.assign({}, args, { value: v }), o), { max: q.max || 20, upper: q.upper });
     return 'asked';
   }
   C.reached.set(id, (C.reached.get(id) || 0) + 1);
   C.ran.push({ id, args: Object.assign({}, args, { open: undefined }) }); if (C.ran.length > 400) C.ran.shift();
-  let r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
+  /** @type {any} */
+  const r = c.value ? C.setValue(c, ctx, args) : c.run ? c.run(ctx, args) : null;
   let label = id; try { label = (typeof c.label === 'string' ? c.label : call(c.label, ctx, args, '') || id).replace(/…$/, ''); } catch (e) { /* the id, then */ }
   const merge = o.merge || (c.value && K.drag ? 'drag:' + K.drag.t0 + ':' + id : null);
   if (Array.isArray(r)) { if (r.length) Doc.dispatch(r, { label, merge }); return true; }
-  if (r && typeof r.then === 'function') return r.then(x => { if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
+  if (r && typeof r.then === 'function') return r.then((/** @type {any} */ x) => { if (Array.isArray(x) && x.length) Doc.dispatch(x, { label }); return x; });
   return r == null ? true : r;
 };
 // a value command: the value at its path, kept in its range
-const nodeOf = (c, ctx, args) => S.at(c.value.path(ctx, args));
+/** @param {string} id @returns {CommandSpec} */
+const cmd = id => { const c = reg.get(id); if (!c) throw new Error('no command ' + id); return c; };
+/** @param {CommandSpec} c */
+const valueOf = c => { if (!c.value) throw new Error(c.id + ' is not a value command'); return c.value; };
+/** @param {CommandSpec} c @param {CommandCtx} ctx @param {CommandArgs} args @returns {any} */
+const nodeOf = (c, ctx, args) => S.at(valueOf(c).path(ctx, args));
 C.range = (id, args) => {
-  const c = reg.get(id), ctx = C.ctx(), n = nodeOf(c, ctx, args) || {}, v = c.value;
+  const c = cmd(id), v = valueOf(c), ctx = C.ctx(), n = nodeOf(c, ctx, args || {}) || {};
   return { min: call(v.min, ctx, args, n.min), max: call(v.max, ctx, args, n.max), def: call(v.def, ctx, args, n.def), step: v.step || 1, opts: call(v.opts, ctx, args, n.list) };
 };
-C.getValue = (id, args) => { const c = reg.get(id), ctx = C.ctx(); const v = O.get(ctx.s, c.value.path(ctx, args)); return v === undefined ? C.range(id, args).def : v; };
+C.getValue = (id, args) => { const c = cmd(id), ctx = C.ctx(); const v = O.get(ctx.s, valueOf(c).path(ctx, args || {})); return v === undefined ? C.range(id, args).def : v; };
 C.setValue = (c, ctx, args) => {
-  const path = c.value.path(ctx, args), r = nodeOf(c, ctx, args) || {};
+  const cv = valueOf(c), path = cv.path(ctx, args), r = nodeOf(c, ctx, args) || {};
   let v = args.value;
-  if (c.value.map) v = c.value.map(v, ctx, args);
+  if (cv.map) v = cv.map(v, ctx, args);
   if (typeof v === 'number' && r.min != null) v = Math.max(r.min, Math.min(r.max, v));
   if (O.equal(O.get(ctx.s, path), v)) return [];
-  const extra = c.value.also ? c.value.also(ctx, args, v) : [];
+  const extra = cv.also ? cv.also(ctx, args, v) : [];
   return [O.set(path, v)].concat(extra || []);
 };
 // the options a kit control takes for a command
 C.bind = (id, args = {}, extra = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
-  const r = c.value ? C.range(id, args) : {};
-  const get = c.value ? () => { const v = C.getValue(id, args); return c.value.show ? c.value.show(v) : v; } : c.get ? () => c.get(C.ctx(), args) : () => 0;
+  const cv = c.value, cget = c.get;
+  /** @type {Partial<CommandRange>} */
+  const r = cv ? C.range(id, args) : {};
+  const get = cv ? () => { const v = C.getValue(id, args); return cv.show ? cv.show(v) : v; } : cget ? () => cget(C.ctx(), args) : () => 0;
   const V = window.S88V, dest = V && V.destFor ? V.destFor(id, args) : null; // (what a route or a lane can move: right-click it)
   // (a value control: can it run with the value it has now; one that takes a number from a list and has no get of its
   // own: the control asks, with the number it shows, K.pick)
-  let disabled; if (c.when && (c.value || c.get)) { let cur; try { cur = c.value ? C.getValue(id, args) : c.get(C.ctx(), args); } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
+  /** @type {boolean | undefined} */
+  let disabled; if (c.when && (cv || cget)) { let cur; try { cur = cv ? C.getValue(id, args) : cget ? cget(C.ctx(), args) : undefined; } catch (e) { cur = undefined; } disabled = !C.can(id, cur === undefined ? args : Object.assign({}, args, { value: cur })); }
   return Object.assign({ cmd: id, args, dest, disabled, tip: C.tipOf(id, args), label: c.short != null ? c.short : undefined, get,
-    set: v => C.exec(id, Object.assign({}, args, { value: c.value && c.value.unshow ? c.value.unshow(v) : v })),
-    min: r.min, max: r.max, def: r.def, step: r.step, fmt: c.value && c.value.fmt, opts: c.value && c.value.choices ? c.value.choices(C.ctx(), args) : undefined }, extra);
+    set: (/** @type {any} */ v) => C.exec(id, Object.assign({}, args, { value: cv && cv.unshow ? cv.unshow(v) : v })),
+    min: r.min, max: r.max, def: r.def, step: r.step, fmt: cv && cv.fmt, opts: cv && cv.choices ? cv.choices(C.ctx(), args) : undefined }, extra);
 };
 C.buttonOpts = (id, args) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
@@ -116,9 +132,10 @@ C.buttonOpts = (id, args) => {
   return { label: c.short != null ? call(c.short, ctx, args) : undefined, icon: call(c.icon, ctx, args), tip: C.tipOf(id, args), on: c.on ? !!c.on(ctx, args || {}) : undefined,
     disabled: c.when ? !C.can(id, args) : false, click: () => C.exec(id, args) };
 };
-C.itemOpts = (id, args) => { const c = reg.get(id), ctx = C.ctx(), off = !C.can(id, args); return { label: call(c.label, ctx, args), icon: call(c.icon, ctx, args), tip: off ? C.ghostTip(id, args) : C.tipOf(id, args), disabled: off }; };
+C.itemOpts = (id, args) => { const c = cmd(id), ctx = C.ctx(), off = !C.can(id, args); return { label: call(c.label, ctx, args), icon: call(c.icon, ctx, args), tip: off ? C.ghostTip(id, args) : C.tipOf(id, args), disabled: off }; };
 
 // ======================================================================= keys
+/** @type {S88CApi['keyOf']} */
 const keyOf = e => {
   let k = e.key === ' ' ? 'space' : String(e.key || '').toLowerCase();
   if (k === 'arrowleft') k = 'left'; if (k === 'arrowright') k = 'right'; if (k === 'arrowup') k = 'up'; if (k === 'arrowdown') k = 'down';
@@ -141,12 +158,14 @@ C.key = e => {
 // two commands in force at once on one key: a page's and an everywhere one is a shadow (the page's wins) only when the
 // page's says so; two of one scope never
 C.collisions = () => {
-  const out = [], list = C.all().filter(c => c.keys);
+  /** @type {string[]} */
+  const out = [];
+  const list = C.all().filter(c => c.keys);
   for (let i = 0; i < list.length; ++i) for (let j = i + 1; j < list.length; ++j) {
-    const a = list[i], b = list[j], shared = a.keys.filter(k => b.keys.includes(k)); if (!shared.length) continue;
+    const a = list[i], b = list[j], shared = (a.keys || []).filter(k => (b.keys || []).includes(k)); if (!shared.length) continue;
     const meet = a.scope === b.scope || a.scope === 'global' || b.scope === 'global';
     if (!meet) continue;
-    const shadow = (x, y) => x.scope !== 'global' && y.scope === 'global' && (x.shadows || []).includes(y.id);
+    const shadow = (/** @type {CommandSpec} */ x, /** @type {CommandSpec} */ y) => x.scope !== 'global' && y.scope === 'global' && (x.shadows || []).includes(y.id);
     if (a.scope !== b.scope && (shadow(a, b) || shadow(b, a))) continue;
     out.push(a.id + ' ~ ' + b.id + ' on ' + shared.join(','));
   }
@@ -154,6 +173,7 @@ C.collisions = () => {
 };
 // the lint: every command has a label, a tooltip, an icon or the reason it has none
 C.lint = () => {
+  /** @type {string[]} */
   const out = [];
   for (const c of reg.values()) {
     if (!c.label) out.push(c.id + ': no label');

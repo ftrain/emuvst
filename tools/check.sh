@@ -38,6 +38,12 @@ ctest_run() { # ctest_run <args...>: the summary and what failed
   [ ${pipestatus[1]} = 0 ] || FAILED=1
 }
 timed_alone() { for t in s88sound s88smarteq s88smartmix s88budget; do ctest_run -R "^$t\$"; done; }
+typecheck() { # TypeScript's checker over the JS that tsconfig.json lists (npm install once puts it in node_modules)
+  step "types (tsc, strict)"
+  if [ ! -x node_modules/.bin/tsc ]; then echo "(no node_modules/.bin/tsc: npm install; the types are skipped)"; return; fi
+  node_modules/.bin/tsc -p tsconfig.json 2>&1 | head -20
+  [ ${pipestatus[1]} = 0 ] || fail "types (tsc -p tsconfig.json)"
+}
 ui_tests() { # ui_tests [env...]
   step "UI ($*)"
   env "$@" node tests/ui/run.js 2>&1 | grep -E "^FAIL|passed|HARNESS|^     " | grep -v "walked\|QUICK" | head -30
@@ -51,7 +57,7 @@ quick)
   has() { echo "$CH" | grep -qE "$1"; }
   echo "changed: $(echo "$CH" | grep -c .) files"
   ENGINE=0; has '^(src/stellate88/|wasm/|tests/[^/]+\.(cpp|h)$|CMakeLists.txt)' && ENGINE=1
-  UI=0;     has '^(ui/|tests/ui/)' && UI=1
+  UI=0;     has '^(ui/|tests/ui/|tsconfig.json)' && UI=1
   SONGS=0;  has '^(src/stellate88/|ui/presets/|ui/songs/|tools/make_songs|tools/levels.json|tools/genres|ui/os/band)' && SONGS=1
   echo "engine=$ENGINE ui=$UI songs=$SONGS"
   [ $ENGINE = 1 ] && build_all
@@ -62,11 +68,13 @@ quick)
   elif [ $UI = 1 ]; then
     step "ctest (the bridge and the native screen only)"; ctest_run -j 4 -R '^(s88wasm|s88bridge|s88native.*)$'
   fi
+  [ $UI = 1 ] && typecheck
   { [ $UI = 1 ] || [ $ENGINE = 1 ]; } && ui_tests QUICK=1
   ;;
 full)
   build_all
   no_warnings
+  typecheck
   songs_and_levels
   step ctest; ctest_run -j "$CPUS" -E "$TIMED"
   step "the CPU-time tests, alone"; timed_alone
