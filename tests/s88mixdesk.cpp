@@ -145,6 +145,15 @@ int main() {
         check(l2 - e2 < l1 - e1 - 4, "keyed by the snare pad: not pumping on every kick (the snare plays on 2 and 4)");
         check(l3 - e3 > 8, "keyed by the whole kit: ducked on the beat");
         check(kick.st.mix.dynGr[1] >= 0, "the strip's dynamics are in the status");
+        // a muted key track: what does it do? (ENGINE-REVIEW 3.2.2: keys are taken before everything)
+        {
+            const Out muted = render(song({ drumTrack(",\"mute\":1"), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]") }), 4);
+            double em, lm;
+            duckDepth(muted.t[1], em, lm);
+            std::printf("     keyed by a muted kick: %.1f / %.1f dB; the kick track's level %.1f dB\n", em, lm, db(rms(muted.t[0])));
+            check(rms(muted.t[0]) == 0, "a muted key track is silent");
+            check(lm - em > 8, "and still keys: the bass ducks on the muted kick (a desk's pre-fader key, spec 35)");
+        }
         // the drums themselves are untouched by being a key
         check(diffDb(self.t[0], kick.t[0]) < -120, "the kick track sounds the same for being a key (" + std::to_string(diffDb(self.t[0], kick.t[0])) + " dB)");
         // the key's high-pass: a bass keying a pad's compressor pumps it; high-passed at 500 Hz, much less
