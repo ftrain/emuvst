@@ -50,7 +50,7 @@ M.MEMORY = {
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
 // MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
 M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
-// OSC by number (8..10: version 1's tables; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
+// OSC by number (8..10 not used; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
   'HALF SINE', 'ABS SINE', 'TRI TO SAW', 'PARABOLIC', 'EXPO', 'LOG', 'STEPS 4', 'STEPS 8', 'STEPS 16', 'ORGAN', 'FORMANT', 'BITWISE', 'ALU', 'FOLDED SINE',
@@ -88,7 +88,6 @@ M.TABLE_AXES = ['X', 'Y', 'Z']; // a TABLE operator's position: pos (X), posY, p
 M.MAX_TABLE_FRAMES = 64;       // a set: up to 64 frames, as a lattice dims [nx, ny, nz] (a 4x4x4 cube)
 M.MAX_CARD_FRAMES = 512;       // a ROM card's cube (section 41): up to 8 x 8 x 8
 const W_NOISE = 6, W_METAL = 7, W_TABLE = 8;
-M.isTable = w => w >= W_TABLE; // version 1 only: OSC waves 8..10 were the tables (they load as TABLE ops now)
 M.RATIOS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
 M.ALGOS = [ // mods[i]: operators modulating operator i; out: the ones you hear; ring: these multiply their modulators instead
   { name: 'STACK', mods: [[], [0], [1], [2]], out: [3] },
@@ -119,7 +118,7 @@ M.LFO_DIVS = ['FREE', '1/32', '1/16 T', '1/16', '1/16 DOT', '1/8 T', '1/8', '1/8
 const LFO_DIV_BEATS = [0, 0.125, 1 / 6, 0.25, 0.375, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 4 / 3, 2, 3, 4, 8, 12, 16, 32, 64, 128];
 M.lfoDivOfSync = sync => [0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7][Math.max(0, Math.min(12, sync | 0))];
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
-M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode; 2 (v1's LEGATO) loads as MONO with patch.glideMode 1
+M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode (2 is not used)
 M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
@@ -348,7 +347,6 @@ M.dspLoad = song => {
 M.FX_SYNC = { ECHO: 'ECHO', 'PING-PONG': 'ECHO', 'TAPE ECHO': 'ECHO', ENSEMBLE: 'RATE', FLANGER: 'RATE', PHASER: 'RATE' };
 M.ECHO_SYNC = ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR']; // echo times when synced
 const ECHO_BEATS = [0.25, 1 / 3, 0.5, 0.75, 2 / 3, 1, 1.5, 2, 4];
-const V1_ECHO_DIVS = [0, 2, 3, 5, 6, 7]; // v1's 1/16 1/8 1/8 DOT 1/4 1/4 DOT 1/2, as ECHO_SYNC indexes
 M.RATE_SYNC = ['4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8', '1/16', '1/32']; // synced modulation, inserts
 // DSP-88 inserts: up to M.MAX_INSERTS per track (track.inserts), in series before its level and sends. p: 4 numbers; a
 // param with a list stores the index; on: 0 bypasses one.
@@ -569,20 +567,6 @@ M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fix
   table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1, ...M.SING_DEFAULTS,
   sub: 0, dens: 50, pmod: 100, partials: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, o && o.type ? M.opTypeDefaults(o.type) : {}, o,
   o && o.morph ? { morph: M.morph(o.morph) } : {});
-// version 1 operators: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
-M.migrateOp = o => {
-  if (o.type === 'OSC' && o.wave >= 8 && o.wave <= 10) { o.type = 'TABLE'; o.table = ['SAW', 'SQUARE', 'DRAWN'][o.wave - 8]; o.wave = 0; }
-  if (o.type === 'VOICE' && o.choir == null) { o.choir = clamp(o.unison || 1, 1, 4); o.unison = 1; }
-  if (o.morph && o.morph.loop === 3) o.morph.loop = 1; // HOLD LAST is LOOP now
-  return o;
-};
-// version 1 patches: 8 algorithms (LAYER was 7), 12 bits was clean
-M.migratePatch = p => {
-  if (p.algo === 7) p.algo = 11;
-  if (p.bits == null || p.bits >= 12) p.bits = 16; else p.bits = clamp(p.bits, 8, 16);
-  (p.ops || []).forEach(M.migrateOp);
-  return p;
-};
 M.patch = o => {
   const p = Object.assign({ name: 'INIT', algo: 11, filter: 1, cut: 110, res: 10, drive: 0, grit: 0, keytrack: 30, fenv: 0,
     menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, law: 0, crush: 0, age: 0, level: 90, gain: 0, note: 60, choke: 0, slop: 15,
@@ -590,7 +574,6 @@ M.patch = o => {
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
   p.lfo = (o && o.lfo || []).slice(0, M.NUM_LFOS).map(lfo); while (p.lfo.length < M.NUM_LFOS) p.lfo.push(lfo(p.lfo.length === 1 ? { shape: 7, rate: 30 } : {}));
   p.mod = (o && o.mod || []).slice(0, M.MAX_ROUTES).map(route); while (p.mod.length < 6) p.mod.push(route());
-  M.migrateHeldDepth(p);
   return p;
 };
 // an LFO: div (section 31; an older song's `sync` read as its division and dropped), depth (LFO n AMOUNT's base), glide,
@@ -603,27 +586,6 @@ function lfo(o) {
   return l;
 }
 function route(o) { const r = Object.assign({ src: 0, dst: 'OFF', amt: 0, via: 0 }, o); r.dst = M.destId(r.dst); return r; } // (an old number: its name)
-// The factory library's first wheel vibrato (s88-patches' tools/patch_depth.js gate()): LFO 3 or 4, a unipolar SQUARE at the
-// slowest free rate, held LFO k's depth down (a route to LFO k AMOUNT at -(100 - rest)) and the wheel raised it (+(100 - rest));
-// its square flipped after 25 s of a held note. Now LFO k's depth is rest and the wheel raises it: the same at rest and at
-// full wheel, no flip (section 31; src/stellate88/Model.cpp migrateHeldDepth, the same steps)
-M.migrateHeldDepth = p => {
-  const live = r => r && r.src && M.destId(r.dst) !== 'OFF' && r.amt;
-  for (const h of [2, 3]) {
-    const H = p.lfo[h], hs = h === 2 ? 12 : 13;
-    if (!H || H.shape !== 4 || H.rate !== 0 || (H.div | 0) !== 0 || !H.uni || H.delay) continue;
-    const reads = p.mod.map((r, i) => live(r) && (r.src === hs || r.via === hs) ? i : -1).filter(i => i >= 0);
-    if (reads.length !== 1) continue;
-    const hr = p.mod[reads[0]], m = /^LFO ([1-4]) AMOUNT$/.exec(M.destId(hr.dst));
-    if (!m || hr.via || !(hr.amt < 0)) continue;
-    const k = +m[1] - 1, wheel = p.mod.findIndex(r => r.src === 7 && !r.via && M.destId(r.dst) === M.destId(hr.dst) && r.amt === -hr.amt);
-    if (wheel < 0) continue;
-    p.lfo[k].depth = Math.max(0, Math.min(100, (p.lfo[k].depth == null ? 100 : p.lfo[k].depth) + hr.amt));
-    p.mod[reads[0]] = route();
-    p.lfo[h] = lfo();
-  }
-  return p;
-};
 // a route's amount as a person reads it (section 31): a pitch route in cents, a cutoff in semitones, an operator's level and
 // the voice's volume in dB at the top of its source, the rest in % of the destination's range. {unit, show(amt), unshow(v),
 // min, max, step, fmt}; the song keeps the amount as it was (an older song plays and reads the same)
@@ -687,7 +649,7 @@ function synthSample(name, root, secs) {
   return { name, group: name, vel: 1, rr: 1, cat: 'USER', data: d, rate: r, root, loop: null, slices: null, user: true };
 }
 M.sampleIndex = name => Math.max(0, M.samples.findIndex(s => s.name === name));
-// an operator's sample: version 2 names a library group (a string), version 1 an index
+// an operator's sample: a library group by name (a string), or an index (the engine's tests)
 M.sampleOf = op => typeof op.sample === 'string' ? Math.max(0, M.samples.findIndex(s => s.group === op.sample || s.name === op.sample)) : (op.sample || 0);
 M.SAMPLE_CATS = ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
 M.librarySorted = cat => M.samples.map((s, i) => [s, i]).filter(([s]) => s.cat === cat && (s.rr === 1 && s.vel === (M.samples.some(x => x.group === s.group && x.vel === 2) ? 2 : 1) || s.user)).map(([, i]) => i);
@@ -932,25 +894,16 @@ M.initSong = (n = 8) => Object.assign(M.SONG_DEFAULTS(), { name: 'NEW SONG', id:
   // the chain: the echo feeds the hall, the hall last (3.1); the DSP-88 rev C's SHIMMER and ENSEMBLE
   fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 60, sync: 0, div: 0, feed: 0 }, { type: 'PING-PONG', p: [50, 45, 50, 70], ret: 50, sync: 1, div: 3, feed: 35 }, { type: 'OFF', p: [50, 50, 50, 50], ret: 0, sync: 0, div: 0, feed: 0 }],
   fxOrder: [1, 2, 0], fxPin: 0, machine: { dsp: 'C' } }); // (M.fxReverbLast of these slots)
-// Version 1 songs (no v) to version 2, in place: LEGATO tracks, echo divisions, a free echo synced, and the new fields
+// A song in, in place: the screen's old names, one insert as a list; one that does not say its version is taken as version 2,
+// its missing fields filled (version 1 is no longer read)
 M.migrateSong = song => {
   if (!song || !song.tracks) return song;
   song.tracks.forEach(t => { if (t.perfDecay != null) { if (t.decay == null) t.decay = t.perfDecay; delete t.perfDecay; } }); // (the screen's old name)
   song.tracks.forEach(M.migrateInserts); // one insert, before there could be three
   if (song.v >= 2) return song; // version 2 is left as it is: what is missing, the engine reads as its default
   song.tracks.forEach(t => {
-    if (t.mode === 2) { t.mode = 1; t.patch = t.patch || {}; t.patch.glideMode = 1; }
     if (!t.mangles) t.mangles = []; if (t.decay == null) t.decay = 50;
     (t.patterns || []).forEach(p => (p.notes || []).forEach(n => { if (n.g == null) n.g = 0; if (n.a == null) n.a = 0; }));
-  });
-  (song.fx || []).forEach(f => {
-    if (!f || M.FX_SYNC[f.type] !== 'ECHO') return;
-    if (f.sync) f.div = V1_ECHO_DIVS[clamp(f.div | 0, 0, 5)];
-    else { // a free time becomes the nearest division at the song's tempo
-      const beats = (0.06 + clamp((f.p && f.p[0]) || 50, 0, 100) / 100 * 0.9) * (song.bpm || 120) / 60;
-      let best = 0; ECHO_BEATS.forEach((b, k) => { if (Math.abs(Math.log(b / beats)) < Math.abs(Math.log(ECHO_BEATS[best] / beats))) best = k; });
-      f.sync = 1; f.div = best;
-    }
   });
   const d = { prog: { text: '', bars: 2 }, perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1 }; // (version 2's)
   for (const k of Object.keys(d)) if (song[k] == null) song[k] = d[k];
@@ -1027,10 +980,9 @@ function demo() {
 }
 M.newSong = () => { M.song = demo(); return M.song; };
 M.songJSON = () => JSON.stringify(M.song);
-// a song in (JSON text or an object): version 1 migrated (patches here, the rest in M.migrateSong), filled with defaults
+// a song in (JSON text or an object): M.migrateSong, then filled with defaults
 M.loadSong = json => {
   M.song = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!(M.song.v >= 2)) M.song.tracks.forEach(t => { if (t.patch) M.migratePatch(t.patch); if (t.kit) t.kit.forEach(M.migratePatch); });
   M.migrateSong(M.song);
   M.song.tracks.forEach(t => { if (t.patch) t.patch = M.patch(t.patch); if (t.kit) t.kit = t.kit.map(M.patch); });
   if (!M.song.tables) M.song.tables = [];

@@ -308,18 +308,11 @@ Op::Morph morphFrom(const Json& j) {
     return m;
 }
 
-// version 1: OSC waves 8..10 were the SAW, SQUARE and DRAWN tables; VOICE's unison was its singers
-Op opFrom(const Json& j, int version) {
+Op opFrom(const Json& j) {
     Op o;
     if (!j.isObject()) return o;
-    int type = opType(j["type"]);
-    int wave = inum(j, "wave", 0);
-    if (type == OP_OSC && wave >= 8 && wave <= 10) {
-        static const char* const names[3] = { "SAW", "SQUARE", "DRAWN" };
-        type = OP_TABLE;
-        o.table = names[wave - 8];
-        wave = 0;
-    }
+    const int type = opType(j["type"]);
+    const int wave = inum(j, "wave", 0);
     applyTypeDefaults(o, type);
     const int waves = type == OP_OSC ? W_COUNT : type == OP_PD ? PD_COUNT : type == OP_PLUCK ? PL_COUNT : type == OP_DRUM ? DR_COUNT : 1;
     o.wave = type == OP_OSC ? oscWave(wave) : std::clamp(wave, 0, waves - 1);
@@ -338,7 +331,7 @@ Op opFrom(const Json& j, int version) {
     o.pw = num(j, "pw", 50);
     o.bend = num(j, "bend", 0);
     if (j["sample"].isString()) o.sampleName = j["sample"].str(); // a library group, by name
-    else o.sample = std::max(0, inum(j, "sample", 0));           // version 1: an index
+    else o.sample = std::max(0, inum(j, "sample", 0));           // or by its index (the engine's tests)
     o.rrMode = std::clamp(inum(j, "rrMode", 1), 0, 3);
     o.slice = std::max(-2, inum(j, "slice", -1));
     o.start = num(j, "start", 0);
@@ -356,7 +349,7 @@ Op opFrom(const Json& j, int version) {
     o.morph = morphFrom(j["morph"]);
     o.damp = clampf(num(j, "damp", o.damp), 0, 100);
     o.snap = clampf(num(j, "snap", o.snap), 0, 100);
-    o.choir = std::clamp(inum(j, "choir", version < 2 && type == OP_VOICE ? std::min(4, o.unison) : o.choir), 1, 4);
+    o.choir = std::clamp(inum(j, "choir", o.choir), 1, 4);
     o.harmony = std::clamp(inum(j, "harmony", o.harmony), 0, HM_COUNT - 1);
     o.voiceType = std::clamp(inum(j, "voiceType", o.voiceType), 0, VT_COUNT - 1);
     // the singing voice (section 21): missing, an older song's singer sings as it did, only better
@@ -392,7 +385,6 @@ Op opFrom(const Json& j, int version) {
     o.vsq = clampf(num(j, "vsq", o.vsq), 0, 100);
     o.singCoarse = std::round(clampf(num(j, "singCoarse", 0), -48, 48));
     o.singFine = clampf(num(j, "singFine", 0), -50, 50);
-    if (version < 2 && type == OP_VOICE) o.unison = 1;
     o.sync = std::clamp(inum(j, "sync", 0), 0, numOps);
     o.ring = std::clamp(inum(j, "ring", 0), 0, numOps);
     o.sub = clampf(num(j, "sub", 0), 0, 100);
@@ -774,46 +766,12 @@ void applyTypeDefaults(Op& o, int type) {
     }
 }
 
-// The factory library's first wheel vibrato (s88-patches, tools/patch_depth.js gate()): LFO h (3 or 4) a unipolar SQUARE at the
-// slowest free rate held LFO k's depth down, routed to LFO k AMOUNT at -(100 - rest), and the wheel raised it at
-// +(100 - rest). Its square flipped after 25 s of a held note and the vibrato went to full depth with the wheel at rest.
-// Now LFO k's depth is `rest` and the wheel route raises it (section 31): the same at rest and at full wheel, no flip.
-// ui/model.js M.migrateHeldDepth does the same. (The holder's dice are no longer drawn: a RANDOM source moves on.)
-void migrateHeldDepth(Patch& p) {
-    for (int h = 2; h < 4; ++h) {
-        const Lfo& H = p.lfo[size_t(h)];
-        if (H.shape != 4 || H.rate != 0 || H.sync != 0 || !H.uni || H.delay != 0) continue;
-        const int hs = h == 2 ? MS_LFO3 : MS_LFO4;
-        int hold = -1, reads = 0;
-        for (int i = 0; i < int(p.mod.size()); ++i) {
-            const Route& r = p.mod[size_t(i)];
-            if (!(r.amt != 0 && r.dst != 0)) continue;
-            if (r.src == hs || r.via == hs) { ++reads; hold = i; }
-        }
-        if (reads != 1) continue;
-        const Route& hr = p.mod[size_t(hold)];
-        const DestDef& d = dests()[size_t(hr.dst)];
-        if (d.field != F_LFO_AMOUNT || hr.via != 0 || !(hr.amt < 0)) continue;
-        const int k = std::clamp(d.op, 0, 3);
-        int wheel = -1;
-        for (int i = 0; i < int(p.mod.size()); ++i) {
-            const Route& r = p.mod[size_t(i)];
-            if (r.src == 7 && r.via == 0 && r.dst == hr.dst && r.amt == -hr.amt) wheel = i;
-        }
-        if (wheel < 0) continue;
-        p.lfo[size_t(k)].depth = clampf(p.lfo[size_t(k)].depth + hr.amt, 0, 100);
-        p.mod[size_t(hold)] = Route();
-        p.lfo[size_t(h)] = Lfo();
-    }
-}
 
-Patch patchFromJson(const Json& j, int version) {
+Patch patchFromJson(const Json& j) {
     Patch p;
     if (j.isObject()) {
         p.name = j["name"].str("INIT");
-        int algo = inum(j, "algo", ALGO_LAYER);
-        if (version < 2 && algo == 7) algo = ALGO_LAYER; // version 1 had 8 algorithms, LAYER last
-        p.algo = std::clamp(algo, 0, numAlgos - 1);
+        p.algo = std::clamp(inum(j, "algo", ALGO_LAYER), 0, numAlgos - 1);
         p.filter = std::clamp(inum(j, "filter", 1), 0, 6);
         p.cut = num(j, "cut", 110); p.res = num(j, "res", 10); p.drive = num(j, "drive", 0);
         p.grit = inum(j, "grit", 0);
@@ -824,8 +782,7 @@ Patch patchFromJson(const Json& j, int version) {
         p.accent = clampf(num(j, "accent", 50), 0, 100);
         p.panMode = std::clamp(inum(j, "panMode", 0), 0, 3);
         p.width = num(j, "width", 30);
-        const int bits = inum(j, "bits", 16);
-        p.bits = std::clamp(version < 2 ? (bits >= 12 ? 16 : bits) : bits, 8, 16); // version 1: 12 bits was clean
+        p.bits = std::clamp(inum(j, "bits", 16), 8, 16);
         p.rate = std::clamp(inum(j, "rate", 0), 0, 3);
         { const Json& lw = j["law"]; p.law = lw.isString() ? (lw.str("") == "COMPAND" ? 1 : 0) : std::clamp(inum(j, "law", 0), 0, 1); }
         p.crush = clampf(num(j, "crush", 0), 0, 127); p.age = clampf(num(j, "age", 0), 0, 127); p.level = num(j, "level", 90); // (the screen's 0..127)
@@ -834,7 +791,7 @@ Patch patchFromJson(const Json& j, int version) {
         p.slop = clampf(num(j, "slop", 15), 0, 100);
         const Json& sp = j["speech"];
         if (sp.isObject()) p.speech = { num(sp, "rate", 100), num(sp, "size", 100), num(sp, "vib", 30), num(sp, "glide", 35) };
-        for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)], version);
+        for (int k = 0; k < numOps; ++k) p.ops[size_t(k)] = opFrom(j["ops"][size_t(k)]);
         for (int k = 0; k < 4; ++k) p.lfo[size_t(k)] = lfoFrom(j["lfo"][size_t(k)], k);
         for (int k = 0; k < int(p.mod.size()); ++k) {
             const Json& r = j["mod"][size_t(k)];
@@ -847,7 +804,6 @@ Patch patchFromJson(const Json& j, int version) {
             q.dst = d.isString() ? std::max(0, destIndex(d.str())) : destOfLegacy(std::clamp(d.integer(0), 0, numModDsts - 1));
             q.legacy = dests()[size_t(q.dst)].legacy;
         }
-        migrateHeldDepth(p);
         for (const Route& r : p.mod)
             if (r.amt != 0 && r.dst != 0)
                 for (int s : { r.src, r.via }) if (s == MS_LFO3 || s == MS_LFO4) p.lfoUsed[s - MS_LFO3 + 2] = true;
@@ -865,19 +821,6 @@ int insertTypeIndex(const std::string& name) {
     return INS_OFF;
 }
 
-void migrateEcho(int& sync, int& div, float time, double bpm) {
-    if (sync) { // v1's divisions: 1/16, 1/8, 1/8 DOT, 1/4, 1/4 DOT, 1/2
-        static const int map[6] = { 0, 2, 3, 5, 6, 7 };
-        div = map[std::clamp(div, 0, 5)];
-        return;
-    }
-    // a free time becomes the nearest division at the song's tempo: the delay plays with the tempo
-    const double secs = 0.06 + clampf(time, 0, 100) / 100 * 0.9, beats = secs * bpm / 60;
-    int best = 0;
-    for (int k = 1; k < numEchoSync; ++k) if (std::fabs(std::log(ECHO_SYNC_BEATS[k] / beats)) < std::fabs(std::log(ECHO_SYNC_BEATS[best] / beats))) best = k;
-    sync = 1;
-    div = best;
-}
 
 void resolveTables(Song& s, const TableRom* rom) {
     auto find = [&](const std::string& name) -> const WaveSet* {
@@ -973,10 +916,10 @@ int fxTypeIndex(const std::string& name) {
 
 namespace {
 // a track's patch and kit (songFromJson, and an edit to a patch alone: patchesFromJson)
-void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj, int version) {
+void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj) {
     kit.clear();
     if (kj.isArray())
-        for (const auto& pj : kj.items()) kit.push_back(patchFromJson(pj, version));
+        for (const auto& pj : kj.items()) kit.push_back(patchFromJson(pj));
     while (kit.size() < 8) { // a drum track without a kit plays its patch on every pad
         Patch p = patch;
         p.note = 36 + int(kit.size());
@@ -984,18 +927,17 @@ void readKit(std::vector<Patch>& kit, const Patch& patch, const Json& kj, int ve
     }
     kit.resize(8);
 }
-void readTrackPatch(Track& tr, const Json& tj, int version, int key, const std::string& scale) {
-    tr.patch = patchFromJson(tj["patch"], version);
-    if (tr.mode == MODE_LEGATO) { tr.mode = MODE_MONO; tr.patch.glideMode = GM_LEGATO; } // version 1's LEGATO
-    readKit(tr.kit, tr.patch, tj["kit"], version);
+void readTrackPatch(Track& tr, const Json& tj, int key, const std::string& scale) {
+    tr.patch = patchFromJson(tj["patch"]);
+    readKit(tr.kit, tr.patch, tj["kit"]);
     // programs (section 22): a patch, or on a drum track a kit (its patch the first pad's, as a kit preset's)
     tr.progs.clear();
     for (const auto& pj : tj["programs"].items()) {
         if (!pj.isObject() || int(tr.progs.size()) >= Track::maxProgs) continue;
         Track::Program g;
         g.name = pj["name"].str("PROGRAM");
-        g.patch = pj["patch"].isObject() ? patchFromJson(pj["patch"], version) : tr.patch;
-        if (tr.mode == MODE_DRUMS && pj["kit"].isArray()) readKit(g.kit, g.patch, pj["kit"], version);
+        g.patch = pj["patch"].isObject() ? patchFromJson(pj["patch"]) : tr.patch;
+        if (tr.mode == MODE_DRUMS && pj["kit"].isArray()) readKit(g.kit, g.patch, pj["kit"]);
         else g.kit = tr.kit;
         tr.progs.push_back(std::move(g));
     }
@@ -1026,7 +968,7 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
         Track& tr = s.tracks[size_t(t)];
         const Json& tj = doc["tracks"][size_t(t)];
         if (std::clamp(inum(tj, "mode", 0), 0, 3) != tr.mode) return false;
-        readTrackPatch(tr, tj, 3, s.key, s.scale);
+        readTrackPatch(tr, tj, s.key, s.scale);
         trackBases(tr);
         tr.roleNow = inferRole(tr);
         resolveDests(tr);
@@ -1036,10 +978,9 @@ bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
 
 Song songFromJson(const Json& j0) {
     Song s;
-    const Json migrated = foldTracks(migrateSong(j0)); // versions 1 and 2 as 3; more than 8 tracks folded (section 22)
+    const Json migrated = foldTracks(migrateSong(j0)); // version 2 as 3; more than 8 tracks folded (section 22)
     const Json& j = migrated;
     s.name = j["name"].str("SONG");
-    const int version = 3;
     s.bpm = std::clamp(j["bpm"].num(120), 20.0, 300.0);
     s.swing = std::clamp(j["swing"].num(50), 0.0, 100.0);
     s.swingDiv = j["swingDiv"].integer(16) == 8 ? 8 : 16;
@@ -1053,7 +994,7 @@ Song songFromJson(const Json& j0) {
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
         tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
-        readTrackPatch(tr, tj, version, s.key, s.scale);
+        readTrackPatch(tr, tj, s.key, s.scale);
         tr.lyric = tj["lyric"].str("");
         tr.word = std::max(0, inum(tj, "word", 0));
         tr.lang = tj["lang"].isString() ? langFromName(tj["lang"].str()) : lyricIsLatin(tr.lyric) ? LANG_LA : LANG_EN;

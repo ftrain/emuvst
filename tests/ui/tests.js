@@ -954,7 +954,7 @@ module.exports = (H, assert) => {
   // the music driver (spec 24): the tracker table editor, edited by clicks and drags, every edit one undo step; the row
   // playing lit from the engine's status; LO-RES one table at a time
   // ------------------------------------------------------------------ section 31
-  T['section 31: FIXED and RATIO both ways; the waves by family; ADDITIVE drawn; a route in cents; DRAWN drawn; old syncs and the held vibrato migrated'] = async () => {
+  T['section 31: FIXED and RATIO both ways; the waves by family; ADDITIVE drawn; a route in cents; DRAWN drawn; old syncs read as divisions'] = async () => {
     const O = window.S88Ops, saved = json();
     try {
       closeAll(); const t = trackOfMode(0); keys(t); H.page('sound'); U.op = 0;
@@ -986,13 +986,9 @@ module.exports = (H, assert) => {
       H.drag(db.x + 3, db.y + 2, db.x + db.w - 3, db.y + db.h - 3, 8); H.frames(1);
       const st = V.patch().lfo[0].steps; assert.strictEqual(st.length, 16, 'sixteen steps'); assert(st[0] > 50 && st[15] < -50, 'drawn from high to low: ' + st);
       C.exec('lfo.steps', { k: 0, n: 32 }); assert.strictEqual(V.patch().lfo[0].steps.length, 32, 'thirty-two');
-      // an older song: its LFO sync is the same division; the held-LFO wheel vibrato is a depth
+      // an older song: its LFO sync is the same division
       const L = M.lfo({ shape: 1, sync: 3 }); assert.strictEqual(L.div, 14, '1 BAR'); assert(!('sync' in L), 'sync dropped');
       assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => M._internal.LFO_DIV_BEATS[M.lfoDivOfSync(i)]), M._internal.SYNC_BEATS.slice(1), 'every old sync the same length');
-      const h = M.patch({ ops: [{ type: 'OSC' }], lfo: [{ shape: 0, rate: 95 }, { shape: 7, rate: 30 }, { shape: 4, rate: 0, sync: 0, delay: 0, retrig: 1, uni: 1 }, {}],
-        mod: [{ src: 2, dst: 'PITCH', amt: 1.25 }, { src: 12, dst: 'LFO 1 AMOUNT', amt: -80 }, { src: 7, dst: 'LFO 1 AMOUNT', amt: 80 }] });
-      assert.strictEqual(h.lfo[0].depth, 20, 'LFO 1 rests at 20'); assert.strictEqual(h.mod[1].src, 0, 'the holder\'s route gone'); assert.strictEqual(h.mod[2].amt, 80, 'the wheel raises it'); assert.strictEqual(h.lfo[2].shape, 0, 'the holder reset');
-      assert.deepStrictEqual(M.patch(h), h, 'migrating twice is migrating once');
     } finally { closeAll(); V.setSong(saved); H.page('notes'); H.frames(1); }
   };
   T['DRIVER: the table editor adds rows, loops and ends, drags values, toggles flags; undo; the playing row; LO-RES'] = async () => {

@@ -409,22 +409,6 @@ int main(int argc, char** argv) {
         check(ok, "143 host parameters round-trip through the song and its JSON by id");
     }
 
-    // a version 1 song: LEGATO becomes MONO with LEGATO glide; echoes are synced; v 2
-    {
-        Json j = parsed(song);
-        j.set("v", 1);
-        j.find("tracks")->at(1).set("mode", 2);
-        Json& fx1 = j.find("fx")->at(1);
-        fx1.set("sync", 0); fx1.set("p", parsed("[40, 45, 50, 70]"));
-        Json& fx0 = j.find("fx")->at(0);
-        fx0.set("type", "ECHO"); fx0.set("sync", 1); fx0.set("div", 3);
-        const Song S = songFromJson(j);
-        std::printf("     migrated: track 2 mode %d glideMode %d; fx A sync %d div %d, fx B sync %d div %d\n", S.tracks[1].mode, S.tracks[1].patch.glideMode,
-                    S.fx[0].sync, S.fx[0].div, S.fx[1].sync, S.fx[1].div);
-        check(S.tracks[1].mode == MODE_MONO && S.tracks[1].patch.glideMode == 1, "v1 song: LEGATO loads as MONO with glideMode LEGATO");
-        check(S.fx[0].div == 5 && S.fx[1].sync == 1, "v1 song: echo divisions move to ECHO_SYNC, a free echo time syncs");
-    }
-
     // the chord track
     {
         const auto p = parseProgression("i VI III VII", 9, "MINOR"); // A minor: Am F C G

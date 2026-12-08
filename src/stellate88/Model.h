@@ -44,8 +44,7 @@ enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, V
                  VT_CHIPMUNK, VT_DIVA, VT_MONK, VT_COUNT };
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
-// MODE_LEGATO is version 1's; it loads as MONO with patch.glideMode LEGATO
-enum TrackMode { MODE_POLY, MODE_MONO, MODE_LEGATO, MODE_DRUMS };
+enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3 }; // (2 is not used)
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
               FX_TAPE, FX_SHIMMER, FX_REVERSE,
               FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_DIMENSION, FX_RESONATOR, // (the effects pack, section 37: appended)
@@ -620,9 +619,8 @@ int unfollowTrack(const Song& s, int n, const Chord& ch, const Chord& home, int 
 // (the inverse of what sounds), follow DEGREE; a track whose notes cannot (a pattern heard under chords that would need
 // it written two ways, or with mangles) stays OFF. What plays is the same, note for note.
 Json adoptFollow(const Json& v3);
-Patch patchFromJson(const Json& j, int version = 2); // version 1 patches are migrated (algo, bits, tables, choir)
+Patch patchFromJson(const Json& j);
 int opCost(const Op& o);       // one sounding operator's slots a unison voice (OP_COST; an OSC's SUPERSAW and ADDITIVE more: section 31)
-void migrateHeldDepth(Patch& p); // the held-LFO wheel vibrato as an LFO depth (section 31)
 int patchCost(const Patch& p); // the slots one note of the patch takes (OP_COST; a driver, sync and ring a slot more: section 24)
 // A song of more than 8 tracks folded into 8 (section 22): a drum track onto another kit's free pads, a track that rests
 // where another plays onto that one as a program (a section-level program change), else the quietest part dropped.
@@ -634,7 +632,6 @@ void resolveTables(Song& s, const TableRom* rom);
 const std::vector<int>& scaleSteps(const std::string& name);
 int fxTypeIndex(const std::string& name);
 int insertTypeIndex(const std::string& name);
-void migrateEcho(int& sync, int& div, float time, double bpm); // a v1 echo's division, or its free time, as a v2 division
 bool mangleFromJson(const Json& j, int key, const std::string& scale, MangleDef& out); // Mangles.cpp
 
 

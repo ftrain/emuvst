@@ -1,5 +1,5 @@
 // Song version 3 (docs/STELLATE88.md section 11): the song is a chain of scenes (sections), patterns carry their
-// mangles and their lanes, and chord sequences sit under the scenes. The migration from versions 1 and 2 is here, as
+// mangles and their lanes, and chord sequences sit under the scenes. The migration from version 2 is here, as
 // JSON to JSON, so the plugin, the browser and the tests all see the same version 3 document; ui/ (the kernel's
 // schema) migrates the same way and tests/fixtures/v3 holds what both must make of every demo song.
 #include "Mangles.h"
@@ -113,17 +113,6 @@ void erase(Json& o, const char* key) {
 // version 2's lane destinations (M.LANE_DSTS), as version 3's
 const int OLD_LANE[15] = { LD_NONE, LD_CUTOFF, LD_RES, LD_DRIVE, LD_TABLEX, LD_FM, LD_BEND, LD_VOWEL, LD_AGE, LD_PAN, LD_SENDA, LD_SENDB, LD_SENDC, LD_TABLEY, LD_TABLEZ };
 
-// version 1: algorithms, bits, the choir (as patchFromJson read them with version 1)
-void migratePatchV1(Json& p) {
-    if (!p.isObject()) return;
-    if (p["algo"].integer(-1) == 7) p.set("algo", 11);
-    if (p["bits"].isNumber()) { const int b = p["bits"].integer(16); p.set("bits", b >= 12 ? 16 : std::clamp(b, 8, 16)); }
-    if (Json* ops = p.find("ops"))
-        for (auto& o : ops->items()) {
-            if (!o.isObject()) continue;
-            if (o["type"].str("") == "VOICE" && !o["choir"].isNumber()) { o.set("choir", std::clamp(o["unison"].integer(1), 1, 4)); o.set("unison", 1); }
-        }
-}
 } // namespace
 
 // ---- what a new scene is called (docs/STELLATE88.md section 11, "Scene names"): ui/os/doc/names.js, the same algorithm
@@ -220,32 +209,13 @@ std::vector<std::string> sceneNames(const Json& song, const std::vector<std::str
 
 Json migrateSong(const Json& in) {
     if (!in.isObject()) return in;
-    const int version = in["v"].integer(1);
-    if (version >= 3) return in;
+    if (in["v"].integer(2) >= 3) return in; // (version 2, or a song that does not say: version 1 is no longer read)
     Json j = in;
     const int key = ((j["key"].integer(0) % 12) + 12) % 12;
     const std::string scale = j["scale"].str("MAJOR");
     Json* tracks = j.find("tracks");
     if (tracks == nullptr || !tracks->isArray()) { j.set("tracks", arr()); tracks = j.find("tracks"); }
     const int nt = std::min(int(tracks->size()), 16); // (the old machine's sixteen: more than eight are folded after, foldTracks)
-    // ---- version 1
-    if (version < 2) {
-        for (auto& t : tracks->items()) {
-            if (!t.isObject()) continue;
-            if (t["mode"].integer(0) == MODE_LEGATO) { t.set("mode", MODE_MONO); if (Json* p = t.find("patch")) if (p->isObject()) p->set("glideMode", GM_LEGATO); }
-            if (Json* p = t.find("patch")) migratePatchV1(*p);
-            if (Json* k = t.find("kit")) for (auto& p : k->items()) migratePatchV1(p);
-        }
-        if (Json* fx = j.find("fx"))
-            for (auto& f : fx->items()) {
-                if (!f.isObject()) continue;
-                const int type = fxTypeIndex(f["type"].str("OFF"));
-                if (type != FX_ECHO && type != FX_PINGPONG && type != FX_TAPE) continue;
-                int sync = f["sync"].integer(1), div = f["div"].integer(2);
-                migrateEcho(sync, div, float(f["p"][0].num(50)), j["bpm"].num(120));
-                f.set("sync", sync); f.set("div", div);
-            }
-    }
     // ---- the tracks: inserts, mangles onto patterns, lanes
     for (auto& t : tracks->items()) {
         if (!t.isObject()) continue;

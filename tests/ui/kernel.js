@@ -72,9 +72,6 @@ module.exports = (H, assert) => {
       const back = S.migrate(v2); assert.strictEqual(back.sections.reduce((n, x) => n + x.bars, 0), bars, f + ': and back');
       if (raw.clips && raw.clips.length) { const end = Math.max(...raw.clips.map(c => c.bar + c.len)); assert.strictEqual(bars, end, f + ': the sections cover the clips'); }
     }
-    // a version 1 song (no v): the old LAYER algorithm and LEGATO track
-    const v1 = JSON.parse(fs.readFileSync(R + 'songs/river.json', 'utf8')); delete v1.v; v1.tracks[1].mode = 2; v1.tracks[2].patch.algo = 7;
-    const m = S.migrate(v1); assert.strictEqual(m.tracks[1].mode, 1); assert.strictEqual(m.tracks[2].patch.algo, 11); assert.deepStrictEqual(S.validate(m), []);
     // the schema's defaults are model.js's
     for (const [k, v] of Object.entries(M.patch({}))) { const n = S.patch.fields[k]; if (n && n.def !== undefined && typeof v !== 'object') assert.strictEqual(n.def, v, 'patch.' + k + ' default'); }
     for (const [k, v] of Object.entries(M.op({}))) { const n = S.op.fields[k]; if (n && n.def !== undefined && typeof v !== 'object' && k !== 'sample') assert.strictEqual(n.def, v, 'op.' + k + ' default'); }

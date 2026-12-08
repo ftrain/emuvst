@@ -543,11 +543,9 @@ function build(M) {
     return s;
   };
   S.MIGRATIONS = [
-    // version 1 (no v) to 2: model.js's own migration (LEGATO tracks, echo divisions, the new fields, the 12 algorithms)
-    { to: 2, run: (/** @type {any} */ s) => {
-      if (s.tracks) s.tracks.forEach((/** @type {any} */ t) => { if (t.patch) M.migratePatch(t.patch); if (t.kit) t.kit.forEach(M.migratePatch); });
-      M.migrateSong(s); return s;
-    } },
+    // a song that does not say its version: taken as version 2, its missing fields filled (model.js M.migrateSong; version 1
+    // is no longer read)
+    { to: 2, run: (/** @type {any} */ s) => M.migrateSong(s) },
     { to: 3, run: v2to3 },
   ];
   S.VERSION = 3;

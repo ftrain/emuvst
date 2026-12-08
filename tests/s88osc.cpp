@@ -1,5 +1,5 @@
 // Section 31 (docs/STELLATE88.md): the oscillator library, the noises, SUB, ADDITIVE and SUPERSAW; the mod matrix's
-// units, PITCH MOD, VIA and LFO DEPTH; the LFO's new divisions, DRAWN steps and GLIDE S&H; the held-LFO migration.
+// units, PITCH MOD, VIA and LFO DEPTH; the LFO's new divisions, DRAWN steps and GLIDE S&H.
 //   every new wave sounds, plays the same twice and the same in the SIMD lanes as in the scalar voice (bit for bit)
 //   the library's waves, SUPERSAW and ADDITIVE do not fold over on the high keys (nothing between the harmonics)
 //   a noise is seeded per voice: two notes differ, the song plays the same twice
@@ -207,14 +207,6 @@ int main() {
         check(diff(d0, none) == 0, "LFO DEPTH 0: the LFO moves nothing");
         const auto sub0 = render(song(osc(2, ",\"sub\":0") + OFF3, CHORD)), sub = render(song(osc(2, ",\"sub\":60") + OFF3, CHORD)), saw = render(song(osc(2) + OFF3, CHORD));
         check(diff(sub0, saw) == 0 && diff(sub, saw) > 1e-3, "SUB 0 is as before; SUB adds the octave under");
-    }
-    // ---------------------------------------------------------------- the held-LFO wheel vibrato, migrated
-    {
-        const Json j = Json::parse("{\"name\":\"H\",\"ops\":[{\"type\":\"OSC\",\"wave\":2}],\"lfo\":[{\"shape\":0,\"rate\":95},{\"shape\":7,\"rate\":30},{\"shape\":4,\"rate\":0,\"sync\":0,\"delay\":0,\"retrig\":1,\"uni\":1},{}],"
-                                   "\"mod\":[{\"src\":2,\"dst\":\"PITCH\",\"amt\":1.25},{\"src\":12,\"dst\":\"LFO 1 AMOUNT\",\"amt\":-80},{\"src\":7,\"dst\":\"LFO 1 AMOUNT\",\"amt\":80}]}");
-        const Patch p = patchFromJson(j, 3);
-        check(p.lfo[0].depth == 20 && p.mod[1].src == 0 && p.mod[2].src == 7 && p.mod[2].amt == 80 && p.lfo[2].shape == 0 && !p.lfoUsed[2],
-              "the held-LFO wheel vibrato becomes LFO 1 DEPTH 20 and the wheel's route (the holder and its route gone)");
     }
     if (failures) { std::printf("SECTION 31 TEST FAILED (%d)\n", failures); return 1; }
     std::printf("section 31: all ok\n");
