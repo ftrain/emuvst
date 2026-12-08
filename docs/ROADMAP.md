@@ -163,6 +163,11 @@ Things already known to look at:
   test against listening, not only the tracker: the merge on 2026-12-07 found the tracker reading CHOIR 1 a fourth
   flat once its filter moved.
 - Done: the review written, its changes landed, goldens updated with each change explained.
+- **Made (2026-12-08):** the review (docs/ENGINE-REVIEW.md, ten changes ranked). Change 2 started: SMART MIX measures
+  each pitched sound's notes (src/stellate88/SmartMeter.h; spec 17.5), and the factory trims are no longer applied with
+  the meter on. A new test applies SMART MIX's ops and renders: 50 of 61 demo tracks land within 1.5 LU. RIVER's first
+  call takes 0.9 s, and later calls 28 ms. Still to do: drums, inserts' gains and the reverbs' energy measured; the
+  fitted tables retired; then changes 1 and 3 to 10.
 
 ## 8. Many frontends on one engine; languages; right to left
 

@@ -2042,6 +2042,34 @@ WIDTH and rev C, in SMART MIX's arithmetic (SmartMix.h chainOut, chainReturnPowe
   the echo's, rev C's ENSEMBLE, WIDTH on a part with a side and none on a mono part, the DOUBLER's gain, a FUZZ as loud
   with its input 12 dB down. s88smarteq: SMART MIX never adds a FUZZ or a DOUBLER; a second run changes nothing.
 
+### 17.5 SMART MIX hears its notes (2026-12-08, roadmap 7, docs/ENGINE-REVIEW.md 4.4)
+
+Paul: *"Measure for smart mix."* This loosens section 17's *"It should never render!"*: SMART MIX renders a note of
+each sound alone, never the song. The engine review found its worst misses were not the arithmetic but the factory
+sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP BASS +17 to 24 dB on 0.18 s notes.
+
+- **The meter** (src/stellate88/SmartMeter.h, `smart::Meter`): one note of a track's sound (or a MANGLE layer's) on an
+  engine of its own at 24 kHz. One track, at a flat strip at unity, with no inserts or sends; the song's machine,
+  converter and tuning. Measured as BS.1770 hears it (K-weighted, both sides). A note is held until its power
+  changes at a steady rate (held level, or a pluck's fade), dies away, or reaches 4.5 s, then let go. The curve keeps
+  its energy as it grows and its release's energy against the power it let go at, so one render serves every length.
+  Buckets: an octave of notes, two velocities (48, 112), and a CUTOFF lane in 16s. A lane's note is heard for 0.5 s
+  against the lane-less one, and the lane-less curve is scaled by that.
+- **What SMART MIX does with it**: for each pitched note (by bucket and length) it divides the measured energy by the
+  model's own energy for that note. It scales the note's modelled energy by that ratio: the model keeps how the energy
+  falls in time, and the meter says how much there is. With the meter on, the factory trims (SmartMixPresets.h) are
+  not applied. `opts.measure: 0` gives the model alone, as the calibration tool fits it.
+- **Remembered**: by a hash of each track's sound JSON, decay, converter, tuning and mode (Meter::bind), in the studio's
+  meter, which is recreated only when the bank changes. A second SMART MIX on the same song renders nothing. The
+  same song always gives the same answer.
+- **Cost**: RIVER's first SMART MIX 0.9 s (45 notes, 87 s of audio at one track), again 28 ms; AFROBEAT 0.4 s, FIFTY
+  HERTZ 0.2 s, CHOIR 0.17 s.
+- **Measured** (`s88smartmix outcome`, new): SMART MIX's ops applied to each demo song, rendered for 60 s and each
+  track measured. 50 of 61 tracks land within 1.5 LU of where SMART MIX said, and none is further than 3.6 (AFROBEAT's
+  GUITAR, whose WAH insert is still reckoned, not measured).
+- **Not yet measured**: drums (each pad's reference loudness is still the model's), inserts' gains, and the reverbs'
+  energy. These are next in roadmap 7, and the fitted tables go when nothing needs them.
+
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 
 Paul: *"the drums should sound huge on post-rock."* Two insert types (Insert.cpp; their units in Insert.h `dyn::`; the

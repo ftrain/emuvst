@@ -194,6 +194,10 @@ void Engine::rebaseAt(double edge, long bar) {
     }
 }
 
+void Engine::setLane(int t, int dst, float v) {
+    if (t >= 0 && t < numTracks && dst > LD_NONE && dst < LD_COUNT) trk[size_t(t)].lane[dst] = v;
+}
+
 void Engine::setParam(int i, float v) {
     if (i < 0 || i >= numParams) return;
     ramps[i].on = false;

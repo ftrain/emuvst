@@ -1,5 +1,6 @@
 // SMART MIX: each track's loudness and dynamics estimated from the model, no audio made (SmartMix.h).
 #include "SmartMix.h"
+#include "SmartMeter.h"
 #include "Dests.h"
 #include "Eq.h"
 #include "Mangles.h"
@@ -582,6 +583,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         std::vector<double> laneW(nb, 0.0); // the LEVEL lanes' power against the fader's, less one, per beat
         double noteSecs = 0;
         std::map<long, Voice> voices; // by note, velocity and a cut lane
+        std::map<long, double> heardRatio; // (SmartMeter.h) measured over modelled, by source, note, velocity, length and lane
         std::map<long, Shape> spectra; // (SmartEq.h) by note and cut lane
         std::map<int, std::pair<double, double>> pads; // a pad's energy per hit at a velocity, and its share through the tone
         std::map<int, std::pair<Shape, double>> padSpec; // (SmartEq.h) a pad's spectrum, and the energy it has played
@@ -623,6 +625,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
             if (it == voices.end()) {
                 Voice v = voiceOf(SP, note, vel, bank, c, comp, lane, toneFc);
                 v.gainDb += preInsertDb(SP, comp);
+                if (meter() && c.presets) v.gainDb -= presetTrimDb(SP, note); // (measured instead: the note's ratio below)
                 // its spectrum: by note and cut lane (the velocity's part in it left out: a velocity 100's), once
                 const long sk = long(note) * 130 + (lane + 1) + long(src + 1) * 20000L;
                 auto si = spectra.find(sk);
@@ -758,13 +761,31 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                     }
                     if (tr.mode != MODE_POLY && src < 0 && i + 1 < ns.size()) len = std::min(len, std::max(stepSec * 0.25, std::get<0>(ns[i + 1]) - st)); // (a layer is polyphonic)
                     noteSecs += len;
+                    // measured (SmartMeter.h): such a note alone, rendered, against the model's own figure for it; the
+                    // model keeps how its energy falls in time, the meter says how much there is
+                    double heard = 1;
+                    if (Meter* M = meter()) {
+                        const int nbk = Meter::noteBucket(note), vbk = Meter::velBucket(vel), lbk = Meter::lenBucket(len), cbk = Meter::laneBucket(cl);
+                        const long rk = (((long(src + 1) * 128 + nbk) * 128 + vbk) * 64 + lbk) * 130 + (cbk + 1);
+                        auto ri = heardRatio.find(rk);
+                        if (ri == heardRatio.end()) {
+                            const Voice& vb = voiceAt(nbk, vbk, cbk);
+                            const double lb = Meter::lenOf(lbk), endB = vb.tail(lb);
+                            double em = 0;
+                            for (double q = 0; q < endB; q += DT) em += vb.power(q, lb) * DT;
+                            em *= fromDb10(trackGainDb(tr, comp)); // (the meter hears the track's trim and compensation too: the strip applies them below)
+                            const double meas = M->noteEnergy(s, t, src, nbk, vbk, lb, cbk);
+                            ri = heardRatio.emplace(rk, em > 1e-15 && meas > 0 ? std::clamp(meas / em, 1e-4, 1e4) : 1.0).first;
+                        }
+                        heard = ri->second;
+                    }
                     const Voice& v = voiceAt(note, vel, cl);
                     const double end = v.tail(len);
                     double etot = 0;
                     for (double q = 0; q < end; q += DT) {
                         const size_t b = size_t((st + q) / B);
                         if (b >= nb) break;
-                        const double e = v.power(q, len) * DT * lvl;
+                        const double e = v.power(q, len) * DT * lvl * heard;
                         te.bins[b] += float(e);
                         etot += e;
                         if (!toned.empty()) toned[b] += float(e * v.tone);

@@ -4,6 +4,7 @@
 #pragma once
 #include "Engine.h"
 #include "Json.h"
+#include "SmartMeter.h"
 #include <functional>
 #include <memory>
 #include <string>
@@ -91,6 +92,9 @@ private:
     Json doc;
     std::unique_ptr<Song> last; // what the last publish read (setValues starts from it)
     Bank bnk;
+    // SMART MIX's meter (SmartMeter.h): its notes remembered between calls, while the bank is the one it measured with
+    std::unique_ptr<smart::Meter> meterOwn;
+    uint64_t meterBank = 0;
     int songVer = 0, samplesVer = 0;
     std::unique_ptr<std::vector<float>> rsBuf;
     bool rsActive = false;

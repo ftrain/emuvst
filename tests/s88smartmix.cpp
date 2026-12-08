@@ -1,7 +1,9 @@
-// SMART MIX (src/stellate88/SmartMix.h): an estimate of every track from the song's model, never a render; then the
+// SMART MIX (src/stellate88/SmartMix.h): an estimate of every track from the song's model, each sound's notes measured
+// alone (SmartMeter.h), never the song rendered; then the
 // tracks against their roles and the master at -14 LUFS. Paul: "a one click smartmix function that evaluates the dynamic
 // range of each track based on its notes and adjusts the mix accordingly" ... "It should never render!"
-//   1. it is quick (the biggest demo song, under 50 ms) and deterministic (twice, the same answer, byte for byte)
+//   1. it is quick (the biggest demo song: its sounds measured the first time, under 1.5 s; again, under 50 ms) and
+//      deterministic (twice, the same answer, byte for byte)
 //   2. the estimate against the engine: each demo song's tracks (40 s of it rendered here, for the test only), their
 //      loudness at the strip: the error reported, most within 2.5 LU; the masters within 2
 //   3. SMART MIX's moves against the leveller's (build/s88level's rule: the anchor, the roles' places, the dead band) on
@@ -12,8 +14,10 @@
 //   4. idempotent: its ops applied, a second run moves nothing more than 0.2 dB
 //   5. a track 20 dB too loud is brought back (the others 20 dB down: it ends within 2.5 dB of where the song had it)
 //   6. its ops are what the screen applies: levels and the song's trim, in range
+//   9. (s88smartmix outcome) its ops applied, the song rendered: each track where it said it would be
 // (Undo: tests/ui applies the ops as one step and undoes them.)
 #include "../src/stellate88/SmartMix.h"
+#include "../src/stellate88/SmartMeter.h"
 #include "../src/stellate88/Studio.h"
 #include "Loudness.h"
 #include <chrono>
@@ -57,9 +61,30 @@ double maxMove(const Json& r) {
     for (const auto& t : r["report"]["tracks"].items()) m = std::max(m, std::fabs(t["moved"].num(0)));
     return m;
 }
+// every track's loudness at its strip over the first secs of the song as set (one render: trackOuts)
+std::vector<double> measureTracks(Studio& st, double secs) {
+    Engine& e = st.engine();
+    const int nt = int(st.song()["tracks"].size());
+    std::vector<float> L(BLOCK), R(BLOCK);
+    std::vector<std::vector<float>> to(32, std::vector<float>(BLOCK)), tl(static_cast<size_t>(nt)), tr(static_cast<size_t>(nt));
+    float* outs[32];
+    for (int k = 0; k < 32; ++k) outs[k] = to[size_t(k)].data();
+    e.process(L.data(), R.data(), outs, BLOCK);
+    st.setTransport(1, 0, 0, -1);
+    st.command({ Command::Play });
+    for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
+        e.process(L.data(), R.data(), outs, BLOCK);
+        for (int t = 0; t < nt && t < 16; ++t) { tl[size_t(t)].insert(tl[size_t(t)].end(), to[size_t(2 * t)].begin(), to[size_t(2 * t)].end()); tr[size_t(t)].insert(tr[size_t(t)].end(), to[size_t(2 * t + 1)].begin(), to[size_t(2 * t + 1)].end()); }
+    }
+    std::vector<double> m(static_cast<size_t>(nt), -99);
+    for (int t = 0; t < nt && t < 16; ++t) m[size_t(t)] = meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated;
+    return m;
+}
 } // namespace
 
-int main() {
+// s88smartmix: parts 1 to 8; s88smartmix outcome [song.json]: part 9 alone (ctest runs it beside the others)
+int main(int argc, char** argv) {
+    const std::string mode = argc > 1 ? argv[1] : "";
     lib = readFile(UI + "/samples.json"); wav = readFile(UI + "/samples.wav"); tj = readFile(UI + "/tables.json"); tw = readFile(UI + "/tables.wav");
     std::vector<std::string> files;
     DIR* dir = opendir((UI + "/songs").c_str());
@@ -68,6 +93,50 @@ int main() {
     std::sort(files.begin(), files.end());
     bool ok = false;
 
+    // ---- 9. the outcome (roadmap 7, the engine review's first finding): SMART MIX as the screen calls it (EQ and
+    // inserts on), its ops applied, the first 60 s rendered: each track where SMART MIX said it would be
+    if (mode == "outcome") {
+        int n = 0, in15 = 0;
+        double worst = 0;
+        std::string worstName;
+        for (const auto& f : files) {
+            if (argc > 2 && f != argv[2]) continue;
+            Json doc = Json::parse(readFile(UI + "/songs/" + f), &ok);
+            auto st = fresh();
+            st->setSong(doc);
+            Json o60 = Json::object();
+            o60.set("seconds", 60);
+            const Json r = run(*st, o60);
+            Json after = st->song();
+            apply(after, r["ops"]);
+            auto st2 = fresh();
+            st2->setSong(after);
+            const std::vector<double> m = measureTracks(*st2, 60);
+            std::vector<double> m0;
+            if (std::getenv("S88_SMBEFORE")) { auto st0 = fresh(); st0->setSong(doc); m0 = measureTracks(*st0, 60); }
+            std::printf("     %s\n", f.c_str());
+            for (size_t t = 0; t < m.size(); ++t) {
+                const Json& rt = r["report"]["tracks"][t];
+                const std::string why = rt["why"].str("");
+                if (m[t] < -60 || why == "silent" || why == "muted") continue;
+                const double want = rt["loudnessAfter"].num(0), d = m[t] - want;
+                ++n; in15 += std::fabs(d) <= 1.5;
+                if (std::fabs(d) > worst) { worst = std::fabs(d); worstName = f + " " + rt["name"].str("?"); }
+                std::printf("          %-14s said %6.1f, measured %6.1f (%+.1f); its target %6.1f, moved %+.1f%s\n", rt["name"].str("?").c_str(), want, m[t], d, rt["target"].num(0), rt["moved"].num(0), std::fabs(d) > 3 ? "  <<" : "");
+                if (!m0.empty()) std::printf("            before its ops: measured %.1f, it estimated %.1f\n", m0[t], rt["loudness"].num(0));
+                if (std::fabs(d) > 3) for (const auto& op : r["ops"].items()) // (what it did to that track, to see why)
+                    if (op["path"][size_t(0)].str("") == "tracks" && op["path"][size_t(1)].integer() == long(t)) std::printf("            %s = %s (was %s)\n", op["path"][size_t(2)].str("?").c_str(), op["value"].dump().c_str(), doc["tracks"][t][op["path"][size_t(2)].str("?")].dump().c_str());
+            }
+        }
+        std::printf("     %d tracks: %d within 1.5 LU of where SMART MIX said; the worst %.1f (%s)\n", n, in15, worst, worstName.c_str());
+        // (2026-12-08, the meter: 50 of 61 within 1.5, the worst 3.5, AFROBEAT's GUITAR through a WAH whose level is still
+        // reckoned, not measured; before it, the fitted trims: 49 of 61, the worst 6.6, FIFTY HERTZ's BASS)
+        check(n > 0 && in15 >= int(0.8 * n), "SMART MIX's ops applied and rendered: " + std::to_string(in15) + " of " + std::to_string(n) + " tracks within 1.5 LU of where it said (80% at least)");
+        check(worst <= 4, "none more than 4 LU from where SMART MIX said (the worst " + std::to_string(worst) + ", " + worstName + ")");
+        std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
+        return failures ? 1 : 0;
+    }
+
     // ---- 1. quick and deterministic
     {
         std::string big;
@@ -75,11 +144,15 @@ int main() {
         for (const auto& f : files) { const Json s = Json::parse(readFile(UI + "/songs/" + f), &ok); if (s["tracks"].size() > most) { most = s["tracks"].size(); big = f; } }
         auto st = fresh();
         st->setSong(readFile(UI + "/songs/" + big));
-        const auto t0 = std::chrono::steady_clock::now();
+        // the first call measures the song's sounds (SmartMeter.h); a second, on the same sounds, only reckons
+        auto t0 = std::chrono::steady_clock::now();
         const Json a = run(*st);
-        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const double first = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        t0 = std::chrono::steady_clock::now();
         const Json b = run(*st);
-        check(ms < 50, "SMART MIX on " + big + " (" + std::to_string(most) + " tracks): " + std::to_string(ms) + " ms (under 50)");
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        check(first < 1500, "SMART MIX on " + big + " (" + std::to_string(most) + " tracks), the first time, its sounds measured: " + std::to_string(first) + " ms (under 1500)");
+        check(ms < 50, "and again, nothing to measure: " + std::to_string(ms) + " ms (under 50)");
         check(a.dump() == b.dump(), "deterministic: twice, the same answer");
         check(a["ops"].isArray() && a["report"]["tracks"].size() == most, "it answers {ops, report} with a track each");
     }
@@ -100,7 +173,12 @@ int main() {
             double len = 0;
             for (const Section& x : song.sections) len += double(std::max(1, x.bars)) * std::max(1, x.repeat) * 4 * 60 / song.bpm;
             const double secs = std::min(40.0, len > 0 ? len : 40.0);
+            // (as the screen's SMART MIX hears it: each sound's notes measured, SmartMeter.h)
+            smart::Meter meter(st->bank());
+            meter.bind(st->song());
+            smart::useMeter(&meter);
             const smart::SongEst est = smart::estimate(song, st->bank(), smart::fitted(), secs);
+            smart::useMeter(nullptr);
             Engine& e = st->engine();
             const int nt = song.nTracks;
             std::vector<float> L(BLOCK), R(BLOCK), ml, mr;

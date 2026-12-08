@@ -196,6 +196,7 @@ public:
     // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
     int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note);
+    void setLane(int t, int dst, float v); // a lane's value on track t as the sequencer would set it (LaneDst; < 0 none): SMART MIX's meter
     // a note on a MANGLE operator's layer j of track t (docs/STELLATE88.md 1): its own voices (always polyphonic), its patch
     int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOffLayer(int t, int j, int note);
