@@ -170,6 +170,10 @@ the track strips 2.3%, `log10f` 1.2%.
    slots about 7 MB. So allocating when chosen would save about 25 MB of the 52 on a song without CHOPPERs or pack
    inserts. Not done yet: it hands memory to the audio thread, and the ring may be written whatever the type (to check
    first).
+   **Made 2026-12-08, the ring:** it is written only while a CHOPPER, TAPE or VINYL plays (Insert.cpp, FxPack.cpp), so
+   a track's or group's insert now gets it when a song first asks for one of the three, made off the audio thread in
+   `Engine::setSnapshot` (`InsertProc::provisionRing`) and swapped in by `process`. `prepare` at 48 kHz: 52 MB to
+   35.2 MB. Goldens bit for bit. The pack's programs prepared in every insert (about 0.15 MB each) remain.
 4. **Two enums for one list.** Adding a program means touching `FxType`, `InsertType`, two mapping functions, the
    ranges, SMART MIX's `packLevel` and its `slotGainDb`, and model.js. The comments say where; a table would.
 

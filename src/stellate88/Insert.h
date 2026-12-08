@@ -48,8 +48,13 @@ public:
     InsertProc() = default;
     InsertProc(const InsertProc&) = delete;
     InsertProc& operator=(const InsertProc&) = delete;
-    ~InsertProc() { delete spare.exchange(nullptr); }
-    void prepare(double sr, bool withRing = true); // (withRing false: no CHOPPER, which passes the track dry; a pad strip)
+    ~InsertProc() { delete spare.exchange(nullptr); delete ringStore.exchange(nullptr); delete ringSpent; }
+    // withRing false: no CHOPPER, TAPE or VINYL, which pass the track dry (a pad strip). lazyRing (the engine's track and
+    // group inserts): their 3 s ring (0.55 MB at 48 kHz) is made only when a song first asks for one of the three,
+    // off the audio thread (provisionRing); until then it is empty. It is written only while one of them plays, so a
+    // ring made late holds what an early one would: silence, then what they wrote. Once made it stays.
+    void prepare(double sr, bool withRing = true, bool lazyRing = false);
+    void provisionRing(int insType);
     // ctx: the song as it plays, for the effects pack (its key and chord, the track's note, the VOCODER's key), or nullptr.
     // key (section 35): the mono signal a COMPRESSOR or NOISE GATE listens to (another track, a pad, or the track's own
     // when the slot high-passes its key), or nullptr: the track itself as ever. The key's high-pass (s.keyHp) is run here.
@@ -119,6 +124,11 @@ private:
     float dblLast = -1;
     // chopper: a ring of the track, two readers crossfading at the slice boundaries
     std::vector<int16_t> ring[2]; // 16-bit, 3 s: 3 inserts x 16 tracks of them
+    struct RingStore { std::vector<int16_t> ch[2]; };
+    std::atomic<RingStore*> ringStore { nullptr }; // (made off the audio thread, taken up by process(): its vectors swapped in)
+    RingStore* ringSpent = nullptr;                 // (the audio thread's, emptied: deleted with the insert)
+    bool ringOk = true, ringLazy = false;
+    std::atomic<bool> ringAsked { false };
     size_t w = 0;
     long slice = -1;
     struct Reader { int mode = 0; double start = 0, pos = 0, len = 1; };

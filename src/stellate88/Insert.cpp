@@ -34,15 +34,26 @@ inline float adaaClip(float x, float& x1) {
 inline int16_t toRing(float x) { return int16_t(std::lround(clampf(std::isfinite(x) ? x : 0.f, -1.99f, 1.99f) * 16384)); } // +-2 full scale
 } // namespace
 
-void InsertProc::prepare(double rate, bool withRing) {
+void InsertProc::prepare(double rate, bool withRing, bool lazyRing) {
     sr = rate;
-    for (auto& r : ring) r.assign(withRing ? size_t(sr * 3) : 0, 0);
+    ringOk = withRing; ringLazy = lazyRing;
+    // (the audio thread is not running here: a ring asked for already is made at the new rate in place)
+    delete ringStore.exchange(nullptr);
+    const bool want = withRing && (!lazyRing || ringAsked.load(std::memory_order_acquire));
+    for (auto& r : ring) r.assign(want ? size_t(sr * 3) : 0, 0);
     dbl.init(size_t(sr * 0.08));
     pk.prepare(sr, ring);
     harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr);
     if (host) host->prepare(sr);
     if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
     reset();
+}
+
+void InsertProc::provisionRing(int t) {
+    if (!(t == INS_CHOPPER || t == INS_TAPE || t == INS_VINYL) || !ringOk || !ringLazy || ringAsked.exchange(true, std::memory_order_acq_rel)) return;
+    auto* r = new RingStore();
+    for (auto& c : r->ch) c.assign(size_t(sr * 3), 0);
+    delete ringStore.exchange(r, std::memory_order_acq_rel);
 }
 
 void InsertProc::provision(int t) {
@@ -81,6 +92,10 @@ void InsertProc::reset() {
 }
 
 void InsertProc::process(const InsertSlot& s, float* L, float* R, int n, const Clock& clk, uint32_t seed, const FxCtx* ctx, const float* key) {
+    if (RingStore* r = ringStore.exchange(nullptr, std::memory_order_acq_rel)) { // (a ring made for it: no allocation here)
+        ring[0].swap(r->ch[0]); ring[1].swap(r->ch[1]);
+        ringSpent = r; // (its vectors now the empty ones: freed with the insert. Only ever one: provisionRing asks once)
+    }
     if (s.type != type) { // a new effect fades in from dry
         if (s.type != INS_OFF) { reset(); wet = 0; }
         type = s.type == INS_OFF && wet > 1e-4f ? type : s.type;
