@@ -184,12 +184,20 @@ int blendCost(Blend b) { return b == Blend::MULTIPLY ? 2 : 1; }
 
 namespace {
 // The screen pixels a channel covers: its frame placed at (x, y), W x H scaled by zoom/256, clipped to the screen.
+// Where a screen column (or row) reads the channel's frame: zoom about the frame's centre, the centre moved by (x, y).
+// -1 where the frame does not reach. One function for the drawing and the counting, so they cannot disagree.
+int64_t floorDiv(int64_t a, int64_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+int frameCoord(int screen, int size, int offset, int zoom) {
+  int64_t f = floorDiv(int64_t(screen - size / 2 - offset) * 256, zoom) + size / 2;
+  return f < 0 || f >= size ? -1 : int(f);
+}
+int zoomOf(const Channel &c) { return c.zoom < 1 ? 1 : c.zoom; }
+// The screen pixels a channel covers.
 uint32_t covered(const Channel &c) {
-  int64_t w = int64_t(W) * c.zoom / 256, h = int64_t(H) * c.zoom / 256;
-  int64_t x0 = c.x < 0 ? 0 : c.x, y0 = c.y < 0 ? 0 : c.y;
-  int64_t x1 = c.x + w > W ? W : c.x + w, y1 = c.y + h > H ? H : c.y + h;
-  if (x1 <= x0 || y1 <= y0) return 0;
-  return uint32_t((x1 - x0) * (y1 - y0));
+  uint32_t cols = 0, rows = 0;
+  for (int sx = 0; sx < W; ++sx) cols += frameCoord(sx, W, c.x, zoomOf(c)) >= 0;
+  for (int sy = 0; sy < H; ++sy) rows += frameCoord(sy, H, c.y, zoomOf(c)) >= 0;
+  return cols * rows;
 }
 }  // namespace
 
@@ -238,13 +246,14 @@ void Chip::render(int t, Picture &pic) {
     std::array<Rgb15, 256> lut;
     for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);
     int op = c.opacity();
-    int zoom = c.zoom < 1 ? 1 : c.zoom;
+    std::array<int16_t, W> col;
+    for (int sx = 0; sx < W; ++sx) col[size_t(sx)] = int16_t(frameCoord(sx, W, c.x, zoomOf(c)));
     for (int sy = 0; sy < H; ++sy) {
-      int fy = int(int64_t(sy - c.y) * 256 / zoom);
-      if (sy < c.y || fy >= H) continue;
+      int fy = frameCoord(sy, H, c.y, zoomOf(c));
+      if (fy < 0) continue;
       for (int sx = 0; sx < W; ++sx) {
-        int fx = int(int64_t(sx - c.x) * 256 / zoom);
-        if (sx < c.x || fx >= W) continue;
+        int fx = col[size_t(sx)];
+        if (fx < 0) continue;
         uint8_t idx = c.frame.at(fx, fy);
         if (c.blend == Blend::KEY && idx == 0) continue;
         Rgb15 &d = pic.px[size_t(sy * W + sx)];
@@ -254,19 +263,35 @@ void Chip::render(int t, Picture &pic) {
   }
 }
 
+// Notes on a channel: the newest sounding note's pitch is the channel's (a mono synth's last-note priority); releasing
+// it returns to the one held before, without a new attack; the envelope releases when the last is let go.
 void Chip::noteOn(int i, int pitch, int velocity) {
   Channel &c = ch[size_t(i & 3)];
-  c.note = pitch < 0 ? -1 : pitch > 127 ? 127 : pitch;
+  pitch = pitch < 0 ? 0 : pitch > 127 ? 127 : pitch;
+  auto &h = c.held;
+  for (size_t k = 0; k < h.size(); ++k)
+    if (h[k] == pitch) h.erase(h.begin() + long(k)), --k;
+  if (h.size() == 16) h.erase(h.begin());
+  h.push_back(pitch);
+  c.note = pitch;
   c.envelope.noteOn(velocity);
 }
-void Chip::noteOff(int i) { ch[size_t(i & 3)].envelope.noteOff(); }
+void Chip::noteOff(int i, int pitch) {
+  Channel &c = ch[size_t(i & 3)];
+  auto &h = c.held;
+  for (size_t k = 0; k < h.size(); ++k)
+    if (h[k] == pitch) h.erase(h.begin() + long(k)), --k;
+  if (h.empty()) c.envelope.noteOff();
+  else c.note = h.back();
+}
 
 uint32_t Chip::vramUsed() {
   uint32_t channels = CHANNELS * uint32_t(PIXELS);   // 8 bits a pixel
-  uint32_t title = 640 * 400 / 8;                    // the interlaced title layer, 1 bit a pixel [Paul?]
-  uint32_t palettes = CHANNELS * 256 * 2;
+  uint32_t master = 2 * uint32_t(PIXELS);            // TRAILS and FRAME ECHO, 8 bits through the fixed master palette
+  uint32_t title = 640 * 400 / 4 + 80 * 50;          // the interlaced title layer, 2 bits a pixel, a colour cell a letter
+  uint32_t palettes = (CHANNELS + 1) * 256 * 2;      // the channels' and the master's
   uint32_t tables = 256 + 256 * 2 + 32 * 1024;       // sine, square roots, the wipe ROM's cache
-  return channels + title + palettes + tables;
+  return channels + master + title + palettes + tables;
 }
 
 }  // namespace vse88

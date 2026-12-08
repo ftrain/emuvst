@@ -80,10 +80,11 @@ struct Channel {
   Blend blend = Blend::ADD;
   bool mute = false, solo = false;
   Adsr env;
-  int x = 0, y = 0;       // the frame's top left on the screen
-  int zoom = 256;         // 8.8: 256 is 1:1
+  int x = 0, y = 0;       // the frame's centre moved from the screen's
+  int zoom = 256;         // 8.8 about the frame's centre: 256 is 1:1
   Envelope envelope;
-  int note = -1;          // the last note's pitch, held after its release (-1: none yet)
+  int note = -1;          // the newest held note's pitch, kept after the release (-1: none yet)
+  std::vector<int> held;  // the notes held, oldest first (at most 16)
   Frame frame;
   int opacity() const { return env.on ? fader * envelope.level() / 255 : fader; }
 };
@@ -106,7 +107,7 @@ class Chip {
   bool tick();
   // A note from the VID bus: its pitch to the channel's generator, its velocity to the envelope.
   void noteOn(int channel, int pitch, int velocity);
-  void noteOff(int channel);
+  void noteOff(int channel, int pitch);
   // Draws the frame at frame period t into out, as tick() does (the channels' frames are its scratch).
   void render(int t, Picture &out);
   const Picture &picture() const { return pic_; }
@@ -114,7 +115,7 @@ class Chip {
   uint32_t framesDrawn() const { return drawn_; }
   uint32_t lastCost() const { return lastCost_; }  // the meter: lastCost() / budget()
 
-  // Video RAM as the chip lays it out (43.1): four channel frames, the title layer, palettes, generator tables.
+  // Video RAM as the chip lays it out (43.1): four channel frames, the master's two, the title layer, palettes, tables.
   static uint32_t vramUsed();
 
  private:

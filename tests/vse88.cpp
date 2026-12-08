@@ -168,9 +168,11 @@ static void budget() {
     Chip c;
     c.ch[0].gen = Gen::BARS, c.ch[0].fader = 255, c.ch[0].zoom = 128;
     CHECK(c.frameCost() == 160u * 100u * 3u, "half size: a quarter of the screen at 3: %u", c.frameCost());
-    c.ch[0].zoom = 512, c.ch[0].x = 160, c.ch[0].y = 100;
-    CHECK(c.frameCost() == 160u * 100u * 3u, "double, moved to the corner: clipped: %u", c.frameCost());
-    c.ch[0].x = W;
+    c.ch[0].zoom = 512;
+    CHECK(c.frameCost() == 64000u * 3u, "double about the centre: the screen: %u", c.frameCost());
+    c.ch[0].x = W, c.ch[0].y = H;
+    CHECK(c.frameCost() == 160u * 100u * 3u, "double, its centre moved to the corner: clipped: %u", c.frameCost());
+    c.ch[0].x = 2 * W;
     CHECK(c.frameCost() == 0, "off the screen: nothing");
   }
 }
@@ -199,8 +201,27 @@ static void pitch() {
   b.noteOn(0, 55, 127);
   a.tick(), b.tick();
   CHECK(a.picture().px != b.picture().px, "C3 and G3 draw differently");
-  a.noteOff(0);
+  a.noteOff(0, 48);
   CHECK(a.ch[0].note == 48, "the pitch is held after the note");
+  // a chord: the newest note's pitch; letting it go returns to the one still held, without a new attack
+  Chip m;
+  m.ch[0] = plasma(4, Blend::ADD);
+  m.ch[0].env = Adsr{true, 2, 0, 200, 3};
+  m.noteOn(0, 60, 127);
+  m.tick(), m.tick(), m.tick();
+  m.noteOn(0, 64, 127);
+  m.noteOn(0, 67, 127);
+  m.tick(), m.tick(), m.tick();
+  CHECK(m.ch[0].note == 67, "the newest note: %d", m.ch[0].note);
+  int before = m.ch[0].envelope.level();
+  m.noteOff(0, 67);
+  m.tick();
+  CHECK(m.ch[0].note == 64 && m.ch[0].envelope.level() == before, "back to E, still sounding: %d %d", m.ch[0].note, m.ch[0].envelope.level());
+  m.noteOff(0, 60);
+  CHECK(m.ch[0].note == 64, "an older note let go changes nothing");
+  m.noteOff(0, 64);
+  m.tick(), m.tick(), m.tick();
+  CHECK(m.ch[0].envelope.level() == 0 && m.ch[0].note == 64, "the last let go: released, the pitch kept");
 }
 
 static uint32_t run(uint32_t seed, int frames) {
@@ -226,7 +247,7 @@ static void determinism() {
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
   CHECK(a != c, "another seed, other frames");
   // The golden: 60 frames of seed 7. A change here changes every picture; say why in the commit.
-  const uint32_t GOLDEN = 0x0784de60u;
+  const uint32_t GOLDEN = 0x462e3080u;
   CHECK(a == GOLDEN, "the golden checksum: %08x", a);
 }
 
