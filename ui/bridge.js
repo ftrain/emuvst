@@ -95,6 +95,15 @@
 //   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices, lo, hi, tune, loopEnd}]
 //   sampleZone(i, {group, root, lo, hi, vel, rr, tune, loop, peak}) -> true: an imported sample made an instrument's zone
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
+// The AUDIO track (docs/STELLATE88.md section 44): takes and cubes kept by id in the engine's media store
+//   audioImport(base64 of a file, name) -> id (-1: not a WAV or AIFF; the platform decodes it: the browser's decoder,
+//                                     JUCE's readers)   audioImportPcm(base64 float32 interleaved, rate, channels, name) -> id
+//   audioList() -> [{id, kind, name, frames, bytes, rate, bpm, used, loaded, pts, dims}]
+//   audioPeaks(id, from, to, cols) -> [lo, hi, ...]    audioPcm(id, from, to) -> base64 (16-bit; a take stereo)
+//   audioPut(id, {kind, name, bpm, pts, dims}, base64) -> id (0: a new id)    audioHash(id) -> FNV-1a of the bytes
+//   audioEdit(id, op, from, to, {gain, effect, track, at}) -> the new take's id (-1 refused)    audioClipboard() -> frames
+//   audioRecord(t, inBar, outBar (-1: STOP), countBars) -> bool   audioRecStop()   audioGc(ids kept) -> how many went
+//   audioInput(on) -> bool             (the browser's microphone into the worklet; the plugin's input is the host's)
 // The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
 //   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
@@ -386,11 +395,48 @@ function onStatus(raw) {
   applyParams(st.params);
   if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong('RECORDED').then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
+  if (st.audioRec) { Object.assign(M.audioRec, st.audioRec); if (st.audioRec.media !== mediaVersion) { mediaVersion = st.audioRec.media; refreshTakes(); } }
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
   samplesVersion = st.samplesVersion;
   M.onStatus && M.onStatus(st);
 }
 onEvent('s88status', onStatus);
+
+// ------------------------------------------------------------------ the AUDIO track (docs/STELLATE88.md section 44)
+// The takes are the engine's, by id (its media store); the screen keeps their list (audioList) and asks for pictures.
+//   M.audioRec   the recorder, as the status says it: {state 0 off, 1 counting in, 2 recording; track, in, frames,
+//                input (the input's peak), armed, media (the store's version)}
+//   M.takes      [{id, kind, name, frames, bytes, rate, bpm, used, loaded}], refreshed when the store changes
+//   M.audioPeaks(id, from, to, cols) -> [lo, hi, ...]; M.audioEdit(id, op, from, to, opts) -> the new take's id (-1)
+//   M.audioImport(b64, name) -> id (-1); M.audioRecord(t, inBar, outBar, countBars); M.audioRecStop()
+//   M.audioInput(on): the browser's microphone (the plugin's input is the host's); M.audioGc(ids)
+//   M.audioOut(ids) -> [{id, kind, name, bpm, pts, dims, pcm}] (a song file's); M.audioIn(list) -> {old id: new id}
+M.audioRec = { state: 0, track: -1, in: 0, frames: 0, input: 0, armed: false, media: -1 };
+M.takes = [];
+let mediaVersion = -1;
+async function refreshTakes() { const l = await call('audioList'); M.takes = Array.isArray(l) ? l : []; M.onTakes && M.onTakes(); }
+M.refreshTakes = refreshTakes;
+M.audioPeaks = (id, from, to, cols) => call('audioPeaks', id, from, to, cols);
+M.audioImport = (b64, name) => call('audioImport', b64, name || 'TAKE');
+M.audioEdit = (id, op, from, to, opts) => { M.flush(); return call('audioEdit', id, op, from, to, opts || {}); };
+M.audioRecord = (t, inBar, outBar, count) => { M.flush(); return call('audioRecord', t, inBar, outBar == null ? -1 : outBar, count == null ? 1 : count); };
+M.audioRecStop = () => call('audioRecStop');
+M.audioInput = on => web && web.call ? call('audioInput', !!on) : Promise.resolve(true);
+M.audioGc = ids => call('audioGc', ids || []);
+M.audioOut = async ids => {
+  const out = [];
+  for (const id of ids) {
+    const t = M.takes.find(x => x.id === id), pcm = await call('audioPcm', id); if (!t || !pcm) continue;
+    out.push(Object.assign({ id, kind: t.kind, name: t.name, pcm }, t.bpm ? { bpm: t.bpm } : {}, t.kind === 'CUBE' ? { pts: t.pts, dims: t.dims } : {}));
+  }
+  return out;
+};
+M.audioIn = async list => {
+  const map = {};
+  for (const m of list || []) { if (!m || !m.pcm) continue; const id = await call('audioPut', 0, { kind: m.kind, name: m.name, bpm: m.bpm, pts: m.pts, dims: m.dims }, m.pcm); if (id > 0) map[m.id] = id; }
+  await refreshTakes();
+  return map;
+};
 
 // ------------------------------------------------------------------ samples
 const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u.buffer; };

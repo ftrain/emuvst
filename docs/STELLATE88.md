@@ -5492,7 +5492,7 @@ The input, by surface:
 | standalone app | the device's first two inputs (JUCE's settings: muted until turned on; the app asks for the microphone) |
 | plugin | an optional stereo side input ("Input" bus, off by default: the host's routing turns it on) |
 | web | the browser's microphone (`getUserMedia`), through the worklet's input |
-| STELLATE88_Native | none yet (the screen says NO INPUT) |
+| STELLATE88_Native | none yet: its sound is SDL's playback alone, so a take there is silence |
 
 The status's `audioRec` says `{state 0 off, 1 counting, 2 recording; track, in, frames, input: the input's peak,
 armed}`.
@@ -5515,7 +5515,9 @@ song's takes are more than the room (a song made with the card, opened without i
 which (`unloaded()`). Nothing is thrown away: turning the card on brings them back.
 
 The song file carries its takes (`media`: id, kind, name, bpm and the frames, base64) in the plugin's state and in
-the saved song; the store keeps only what the song and its history point at (`audioGc`).
+the saved song (the PNG's song text, `media`: put back under new ids when it is opened, the clips pointed at them, so
+a song opened over another, then undone, never mixes their takes); the store keeps only what the song and its history
+point at (`audioGc`, after a song is loaded: every `media` id in the history and the redo list kept).
 
 ### 44.5 The editor: destructive, as the disk recorders were
 
@@ -5571,3 +5573,37 @@ within 0.01 dB (`s88audio`).
 | `audioRecord(t, in, out, count)`, `audioRecStop()` | the recorder |
 | `audioGc(ids)` | forget the takes not listed |
 | `audioHash(id)` | FNV-1a of the bytes (the tests') |
+
+### 44.8 The screens
+
+**HI-RES: AUDIO** (`ui/os/views/v-audio.js`), a page without a tab (as TABLE and DRIVER): SAMPLE's AUDIO button, SOUND
+on an AUDIO track, and a click on an AUDIO track's row in ARRANGE open it. On a track of another kind it says so, and
+the AUDIO button (top right, `track.mode` 3) makes it one. From the top:
+
+- **the bars**: the song's bars, the track's clips on them with their waveforms; a click chooses a clip, a drag moves
+  it by the beat (one undo).
+- **the take**: the chosen clip's take whole, its trim shaded, the selection in amber; a drag across selects frames.
+- **the tools** (`audio.edit`: CUT, COPY, PASTE, SILENCE, REVERSE, NORMALISE, FADE IN, FADE OUT, GAIN, CROP; ALL,
+  NONE): each on the selection (REVERSE, NORMALISE and GAIN on the whole take without one). GAIN by its field's dB.
+  EFFECT and APPLY: one of the track's three inserts as it is set, or its EQ, rendered into the selection (44.5).
+  TRIM: the clip plays the selection only (the take kept whole); WHOLE undoes that; REMOVE takes the clip off.
+- **the clip**: AT (bar, beat), LOOPS, GAIN, FADE IN and FADE OUT (ms), LOCKED or FREE.
+- **the recorder**: IN and OUT (bars; OUT may be STOP), COUNT (bars of click), RECORD, STOP, the input's level.
+- **the takes** on the machine: a click puts one on the track after its last clip; each says if the song does not
+  use it, or if it is not loaded (no room).
+
+**ARRANGE** draws an AUDIO track's row as its clips where they sit, each with its waveform and its take's name (its
+mode icon two reels of tape: `mAUDIO`); it has no FOLLOW. **SOUND**'s track kinds are four: POLY, MONO, DRUMS, AUDIO.
+A track made AUDIO keeps its patch, its patterns and its kit, silent; made POLY again, they play.
+
+**LO-RES: AUDIO** (`ui/os/lores/lo-audio.js`), a card under MORE: CLIPS (IMPORT, REMOVE, the clips a row each, the
+chosen clip's settings, the takes), EDIT (the take, a finger drags to select; ALL, NONE, TRIM, WHOLE, the tools two a
+row, GAIN BY, EFFECT, APPLY), RECORD (PUNCH IN, PUNCH OUT, COUNT IN, RECORD, STOP, the level). Moving a clip is its AT
+there (`audio.move`, HI-RES's drag, is excluded with that reason).
+
+The commands (`audio.*`, each with its `args`): `import`, `place {id, at?}`, `clip {k}`, `move {k, at}`, `remove`,
+`value {key}` (at, loops, gain, fadeIn, fadeOut, lock), `select {from, to}`, `selectAll`, `selectNone`, `edit {op}`,
+`gain {value}`, `fx {value}`, `effect`, `trim`, `untrim`, `recIn`, `recOut`, `recCount`, `record`, `recStop`.
+`tests/ui/audio.js` runs them against the engine (WebAssembly): an import, REVERSE then UNDO (the clip's take the old
+one, its hash the same), CUT then PASTE (the bytes as before), DRIVE rendered in, the song file's round trip (new ids,
+the same bytes), `audioGc`, and the lints on the page.

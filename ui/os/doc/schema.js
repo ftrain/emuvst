@@ -125,7 +125,7 @@ function build(M) {
   S.tuning = obj({ name: str(24, 'EQUAL'), scale: arr(num(0, 100000, 1200), 0, 256), map: arr(int(-1, 255, -1), 0, 256), size: int(0, 256, 0), octave: int(0, 256, 0),
     root: int(0, 127, 60), keyed: bit(0), ref: int(-1, 127, -1), hz: num(0, 20000, 0) });
   S.track = obj({
-    name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
+    name: str(24, 'TRACK'), color: str(12, 'RED'), mode: oneOf([0, 1, 3, 4], 0), patch: nul(S.patch), kit: nul(arr(S.patch, 1, 16)), lyric: str(2000, ''), word: int(0, 99999, 0),
     level: num(0, 100, 80), pan: num(-100, 100, 0), width: num(0, 200, 100), sends: arr(num(0, 100, 0), 3, 3), mute: bit(0), solo: bit(0), padMute: int(0, 255, 0), padSolo: int(0, 255, 0), patterns: arr(S.pattern, 1, 64), cur: int(0, 63, 0),
     div: int(0, 4, 1), groove: num(-100, 100, 0), human: num(0, 100, 0), snap: bit(1), midiCh: int(0, 16, 1), follow: oneOf(['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'], 'DEGREE'), insert, inserts: arr(insert, 0, 3), decay: num(0, 100, 50), dac: oneOf(['SONG', 'PERIOD', 'CLEAN', '8-BIT'], 'SONG'), tuning: nul(S.tuning),
     role: oneOf(M.ROLES || ['AUTO', 'DRUMS', 'BASS', 'LEAD', 'VOICE', 'PAD', 'KEYS', 'OTHER'], 'AUTO'), // MXA-88 (an old song's arbiter is ignored)
@@ -137,6 +137,9 @@ function build(M) {
     // the polarity inverted
     out: int(0, M.MAX_GROUPS || 2, 0), sendPre: arr(bit(0), 3, 3), phase: bit(0),
     vid: int(0, 4, 0), // the VSE-88 channel this track's notes play (43.4; 0: none)
+    // an AUDIO track's clips (section 44.1): a take (media, by id) placed at a sixteenth, trimmed, looped, faded
+    clips: arr(obj({ media: int(1, 0x7FFFFFFF, 1), at: num(0, 1 << 20, 0), from: int(0, 0x7FFFFFFF, 0), len: int(0, 0x7FFFFFFF, 0), loops: int(1, 64, 1),
+      fadeIn: int(0, 0x7FFFFFFF, 0), fadeOut: int(0, 0x7FFFFFFF, 0), gain: num(-60, 24, 0), lock: bit(1), bpm: num(20, 300, 120) }, { req: ['media'] }), 0, 256),
   }, { req: ['name', 'mode', 'patterns'] });
   // ---- the MXA-88 desk (section 35): a GROUP bus, a strip of its own: inserts, EQ, level, pan, sends, mute, solo
   S.group = obj({ name: str(16, 'GROUP'), level: num(0, 100, 80), pan: num(-100, 100, 0), sends: arr(num(0, 100, 0), 3, 3), sendPre: arr(bit(0), 3, 3),
@@ -509,6 +512,7 @@ function build(M) {
       if (t.follow == null) t.follow = t.mode === 3 ? 'OFF' : 'DEGREE'; // pitched tracks follow the chords
       if (!Array.isArray(t.inserts) && !t.insert) t.inserts = [];
       if (t.mode === 2) { t.mode = 1; if (t.patch) t.patch.glideMode = 1; }
+      if (t.mode === 4 && !Array.isArray(t.clips)) t.clips = []; // (an AUDIO track: section 44)
       if (t.mode === 3 && !Array.isArray(t.kit)) t.kit = Array.from({ length: 8 }, (_, k) => M.patch({ name: 'PAD ' + (k + 1), note: 36 + k }));
       if (!Array.isArray(t.patterns) || !t.patterns.length) t.patterns = [M.newPattern('A')];
       if (t.cur == null || t.cur >= t.patterns.length) t.cur = 0;

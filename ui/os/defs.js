@@ -47,9 +47,9 @@ D.ALGOS = pref('ALGOS', [
 ], v => v.length >= 12);
 D.ALGO_TIP = ['A>B>C>D', 'A and B into C, into D', 'A>B and C>D', 'A>B>C, and D alone', 'A into B, C and D', 'A>B, with C and D alone', 'A>B and C, both into D',
   'B rings A, D rings C', 'D feeds A, A>B>C>D', 'A, B and C into D', 'A>B>C, and D', 'A, B, C and D, no modulation'];
-D.TMODES = ['POLY', 'MONO', 'MONO', 'DRUMS']; // mode 2 (LEGATO) is shown as MONO
-D.MODE_ICON = { 0: 'mPOLY', 1: 'mMONO', 2: 'mMONO', 3: 'mDRUMS' };
-D.MODE_NAME = m => m === 3 ? 'DRUMS' : m === 0 ? 'POLY' : 'MONO';
+D.TMODES = ['POLY', 'MONO', 'MONO', 'DRUMS', 'AUDIO']; // mode 2 (LEGATO) is shown as MONO; 4 AUDIO (section 44)
+D.MODE_ICON = { 0: 'mPOLY', 1: 'mMONO', 2: 'mMONO', 3: 'mDRUMS', 4: 'mAUDIO' };
+D.MODE_NAME = m => m === 3 ? 'DRUMS' : m === 4 ? 'AUDIO' : m === 0 ? 'POLY' : 'MONO';
 D.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
 D.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 D.DAC_LAWS = ['LINEAR', 'COMPAND'];

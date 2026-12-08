@@ -210,6 +210,17 @@ function draw(r) {
   s.tracks.forEach((t, ti) => {
     const ty = rowYs[ti], rowH = rowHs[ti], col = G.TRACK[ti % 8];
     G.fill(gx, ty + rowH - 1, gw, 1, 'wellLine');
+    if (t.mode === 4) { // an AUDIO track: its clips where they sit on the bars (section 44), its waveform in each
+      (t.clips || []).forEach((q, k) => {
+        const xx = bx((q.at || 0) / 16) + 1, ww = Math.max(3, V.clipSteps(q, s.bpm || 120) / 16 * bw - 2), tk = (M.takes || []).find(m => m.id === q.media);
+        if (xx + ww < gx || xx > gx + gw) return;
+        G.fill(xx, ty + 2, ww, rowH - 5, col); G.fill(xx, ty + 2, ww, 1, col + 'l'); G.frame(xx, ty + 2, ww, rowH - 5, 'black');
+        if (tk && rowH >= 22 && V.audioWave) V.audioWave(xx + 1, ty + 12, ww - 2, rowH - 16, q.media, q.from || 0, q.len > 0 ? (q.from || 0) + q.len : tk.frames, 'ink');
+        const vx = Math.max(xx, gx), vw = Math.min(xx + ww, gx + gw) - vx;
+        if (vw > 16 && rowH >= 16) K.elide('song.au' + ti + '.' + k, vx + 3, ty + 8, vw - 6, tk ? tk.name : 'NO TAKE', 'ink', 'small');
+      });
+      return;
+    }
     s.sections.forEach((x, k) => {
       const sc = E.sceneOf(s, k); if (!sc) return;
       const pi = sc.pats[ti], xx = bx(starts[k]) + 1, ww = x.bars * (x.repeat || 1) * bw - 2;
@@ -248,16 +259,17 @@ function draw(r) {
     K.elide('song.tn' + ti, c.x + 29, by + bh / 2, labW - 37 - fw - 40 - cg, t.name, silent ? 'g6' : 'ink');
     K.region(c.x + 6, ty, labW - 8 - fw - 40 - cg, rowH - 1, { id: 'song.trk' + ti, cursor: 'finger', cmds: ['track.select', 'track.rename'], tip: 'Select ' + t.name + ', ' + D.MODE_NAME(t.mode) + ' on MIDI channel ' + (t.midiCh || ti + 1), click: () => C.exec('track.select', { t: ti }), dbl: () => C.exec('track.rename', { t: ti }) });
     K.muteSolo(['song.m' + ti, 'song.s' + ti], ti, c.x + labW - 2 - fw - 40, by, K.MS_ROW, bh, { iconSize: 12 });
-    if (t.mode === 3) return;
+    if (t.mode === 3 || t.mode === 4) return;
     { const fo = t.follow || 'DEGREE', on = fo !== 'OFF';
       K.menuButton('song.f' + ti, c.x + labW - 2 - fw, by, fw, bh, { cmd: 'menu.follow', icon: null, label: V.FOLLOW_SHORT[Math.max(0, V.FOLLOWS.indexOf(fo))], on, col: 'amber', ink: 'ink', inkOff: 'recDk', font: 'small', menuW: 210,
         tip: t.name + (on ? ' follows the chords: ' + fo : ' does not follow the chords'), items: () => V.followItems(ti) }); }
   });
   // a click on a cell: the patterns of that track, to play in that section (option: for this section alone)
-  K.region(gx, y, gw, gridH, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'section.pc', 'arrange.scroll'],
+  K.region(gx, y, gw, gridH, { id: 'song.grid', cursor: 'finger', cmds: ['menu.cell', 'cell.set', 'section.pc', 'arrange.scroll', 'go.audio'],
     tip: 'Choose the pattern a track plays in a section. Option-click: this section only',
     click: (mx, my) => {
-      const k = secAt(mx), ti = rowAt(my); if (k < 0) return;
+      const ti0 = rowAt(my); if (s.tracks[ti0] && s.tracks[ti0].mode === 4) { V.selectTrack(ti0); C.exec('go.audio'); return; } // (an AUDIO track's clips: on AUDIO)
+      const k = secAt(mx), ti = ti0; if (k < 0) return;
       const tr = s.tracks[ti], alone = K.mouse.alt;
       // the patterns; a program change; on a drum track, then its pads: one dropped here is greyed (a click drops it or plays it again; the menu stays)
       const items = () => [{ cmd: 'cell.newNotes', args: { k, t: ti, alone } }, { cmd: 'cell.set', args: { k, t: ti, p: -1, alone }, label: 'REST', icon: 'del' }].concat(tr.patterns.map((q, p) => ({ cmd: 'cell.set', args: { k, t: ti, p, alone }, label: q.name, icon: 'pPattern' })))

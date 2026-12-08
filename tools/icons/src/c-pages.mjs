@@ -97,6 +97,11 @@ export const icons = {
       .rect(2, 10, 12, 1, 'W').rect(5, 8, 1, 5, '#').rect(10, 8, 1, 5, '#'),
     24: P => P.rect(3, 6, 18, 13, 'r').bits(3, 19, ['  rrrrrrrrrrrrrr  ', '     rrrrrrrr     ']).bits(3, 3, ['     wwwwwwww     ', '  wwwwwwwwwwwwww  ', 'wwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwww', '  wwwwwwwwwwwwww  ', '     wwwwwwww     ']).outline().keyline('w')
       .rect(3, 17, 18, 1, 'W').rect(8, 11, 1, 9, '#').rect(15, 11, 1, 9, '#') },
+  mAUDIO: { is: 'two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44)',
+    lint: { thin: 'two small reels, each its silver edge lit and shaded at 12 px', blob: 'a reel is round: its outline steps at the top and the bottom' },
+    12: P => P.rect(1, 2, 4, 3, 's').rect(6, 2, 4, 3, 's').rect(1, 8, 9, 2, 'n').outline().rect(2, 3, 2, 1, 'K').rect(7, 3, 2, 1, 'K'),
+    16: P => P.disc(5, 5, 3, 's').disc(11, 5, 3, 's').rect(2, 11, 12, 2, 'n').outline().px(5, 5, 'K').px(11, 5, 'K'),
+    24: P => P.disc(6.5, 8, 4.7, 's').disc(17.5, 8, 4.7, 's').rect(2, 16, 20, 4, 'n').outline().rect(6, 7, 2, 2, 'K').rect(17, 7, 2, 2, 'K') },
   singer: { is: 'a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour)',
     16: P => P.bits(3, 2, [' nnnnnn ', 'nnnnnnnn', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', ' ssssss ', '  ssss  ', '   ss   ']).bits(2, 11, [' ++++++++ ', '++++++++++', '++++++++++']).outline()
       .px(5, 5, 'K').px(8, 5, 'K').rect(6, 7, 2, 2, 'K').rect(13, 2, 1, 5, 'K').px(14, 3, 'K').rect(12, 6, 2, 2, 'K'),

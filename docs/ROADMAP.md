@@ -316,6 +316,16 @@ New requests go here, at the end, in the order they came; the roadmap above come
      EXPANDED. The song file carries them (or points at them, for big ones).
    - Each surface: HI-RES's editor (the waveform, the selection, the tools), LO-RES's, the commands; tests (a clip
      plays sample-exact on the grid, a destructive effect renders as it sounds live, undo returns the bytes).
+   - **Made (2026-12-08):** spec section 44. Track mode 4; takes (stereo 16-bit at 44.1 kHz) kept by id in the
+     studio's media store (`src/stellate88/Audio.h/.cpp`); clips sample-exact at 44.1 kHz, tempo-locked by WSOLA (its
+     pitch kept) or free; the recorder (count-in, punch in and out per sample; the standalone's input, the plugin's
+     optional side input, the browser's microphone through the worklet); WAV and AIFF read by the engine, the rest by
+     JUCE or the browser, resampled by a windowed sinc; the editor (every edit a new take, so UNDO is the song's), any
+     insert or the EQ rendered in as it plays live (within -50 dB); `MK_AUDIO` (RAM, or the card's disk; what does not
+     fit unloaded, silent); SMART MIX hears the clips (K-weighted, by octave band; within 0.01 dB of the playing track).
+     The screens: HI-RES AUDIO (no tab: from SAMPLE, SOUND, ARRANGE), ARRANGE's clip rows, LO-RES AUDIO (CLIPS, EDIT,
+     RECORD), the `audio.*` commands; song files carry their takes. Tests: `tests/s88audio.cpp`, `tests/ui/audio.js`.
+     Not yet: STELLATE88_Native has no input (SDL's playback alone).
 6. **The EXPANDED card, all of it.** EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: it
    doubles the pool of operator slots (256 to 512) and the RAM (2 to 8 MB), and adds a 40 MB disk, the hard-disk
    recorder. The pool and the RAM work today; the disk holds nothing yet. Left:

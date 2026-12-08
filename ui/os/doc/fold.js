@@ -138,7 +138,7 @@ function fold(song) {
   /** @param {number} a @param {number} b @param {boolean} strict */
   function progOk(a, b, strict) {
     const A = s.tracks[a], B = s.tracks[b];
-    const modeOk = A.mode === B.mode || (!strict && A.mode !== 3 && B.mode !== 3);
+    const modeOk = (A.mode === B.mode || (!strict && A.mode !== 3 && B.mode !== 3)) && A.mode !== 4 && B.mode !== 4; // (an AUDIO track is never a program)
     if (!modeOk || (A.div || 1) !== (B.div || 1) || (A.follow || 'DEGREE') !== (B.follow || 'DEGREE')) return false;
     if (A.lyric && B.lyric && A.lyric !== B.lyric) return false;
     if (A.patterns.length + B.patterns.length > MAX_PATS || progsOf(a).length + 1 + progsOf(b).length > MAX_PROGS) return false;

@@ -116,7 +116,7 @@ function boot(opts = {}) {
       case 'chop': return [0, 1000, 2000];
       case 'grabTape': return -1;
       case 'words': case 'lyricSplit': case 'pron': return engWords(cmd, args);
-      default: return true;
+      default: if (/^audio/.test(cmd)) return engWords(cmd, args); return true; // (the AUDIO track's takes: the engine's own store, section 44)
     }
   };
   const T = { playing: false };

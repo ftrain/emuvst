@@ -127,6 +127,11 @@ L.initPatch = () => D.initPatch();
 L.patchFrom = rec => rec && rec.patch ? M.patch(JSON.parse(JSON.stringify(rec.patch))) : D.initPatch();
 
 // ======================================================================= the PNG round trip
+// the takes and cubes a song points at (its AUDIO tracks' clips, its tables'), by id; and the same pointed at new ids
+L.mediaOf = song => { const ids = new Set(); for (const t of (song && song.tracks) || []) if (t.mode === 4) for (const c of t.clips || []) if (c.media > 0) ids.add(c.media);
+  for (const tb of (song && song.tables) || []) if (tb && tb.media > 0) ids.add(tb.media); return [...ids].sort((a, b) => a - b); };
+L.remapMedia = (song, map) => { for (const t of song.tracks || []) for (const c of t.clips || []) if (map[c.media]) c.media = map[c.media];
+  for (const tb of song.tables || []) if (tb && map[tb.media]) tb.media = map[tb.media]; return song; };
 L.userSamples = () => (M.samples || []).map((s, i) => [s, i]).filter(([s]) => s && s.user && s.data);
 L.songPNG = async () => {
   const song = M.song, us = L.userSamples();
@@ -135,6 +140,9 @@ L.songPNG = async () => {
   // an instrument's zone (ui/os/instrument.js) keeps its group, keys, layer, tuning and loop (zone: absent for a lone sample)
   const zoneOf = s => s.group && !/^U[0-9]+$/.test(s.group) ? { group: s.group, root: s.root, lo: s.lo, hi: s.hi, vel: s.vel, rr: s.rr, tune: s.tune, loop: s.loop != null && s.loop >= 0 ? [s.loop, s.loopEnd] : null } : undefined;
   if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name, zone: zoneOf(s) })); json = JSON.stringify(o); }
+  // the takes and cubes it uses (section 44.4), their bytes in the song's text: put back under new ids when it is opened
+  const ids = L.mediaOf(song);
+  if (ids.length && M.audioOut) { const o = JSON.parse(json); o.media = await M.audioOut(ids); json = JSON.stringify(o); }
   return P.exportSong(json, M, samples);
 };
 // the song in PNG bytes (its own samples imported into the library first), or null: it is not loaded
@@ -152,7 +160,9 @@ L.songFromPNG = async bytes => {
     for (const t of o.tracks) for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) for (const op of p.ops || []) if (op.type === 'SAMPLE' && map[op.sample] != null) op.sample = map[op.sample];
     delete o.userSamples; json = JSON.stringify(o);
   } else if (/"userSamples"/.test(json)) { const o = JSON.parse(json); delete o.userSamples; json = JSON.stringify(o); }
-  return JSON.parse(json);
+  const o = JSON.parse(json);
+  if (Array.isArray(o.media)) { const map = M.audioIn ? await M.audioIn(o.media) : {}; L.remapMedia(o, map); delete o.media; }
+  return o;
 };
 
 // ======================================================================= a local bake, for when the engine cannot

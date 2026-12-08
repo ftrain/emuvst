@@ -12,7 +12,7 @@ if (window.__JUCE__) return;
 const M = window.S88 = window.S88 || /** @type {any} */ ({});
 const listeners = { s88status: new Set() };
 const pending = new Map();
-let nextId = 1, ctx = null, node = null, booted = null, midiOn = false;
+let nextId = 1, ctx = null, node = null, booted = null, midiOn = false, mic = null;
 
 const toBase64 = buf => { const u = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) u[i] = s.charCodeAt(i); return u; };
@@ -57,8 +57,8 @@ async function boot() {
   const [wasm] = await Promise.all([fetch('s88engine.wasm').then(r => { if (!r.ok) throw new Error('s88engine.wasm: ' + r.status); return r.arrayBuffer(); }),
     ctx.audioWorklet.addModule('s88engine.js')]);
   B.set('engine', { detail: 'WASM ' + M.bytesText(wasm.byteLength), bytes: wasm.byteLength });
-  await ctx.audioWorklet.addModule('worklet.js?2'); // (?2: the clock fix, past a cached copy)
-  node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm } });
+  await ctx.audioWorklet.addModule('worklet.js?3'); // (?3: the clock fix and the microphone's input, past a cached copy)
+  node = new AudioWorkletNode(ctx, 's88', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { wasm } }); // (the input: the microphone, section 44)
   node.connect(ctx.destination);
   const said = () => B.done('audio', ctx.sampleRate + ' HZ' + (ctx.state === 'running' ? '' : ', WAITING FOR A TAP'), { rate: ctx.sampleRate, waiting: ctx.state !== 'running' });
   said(); if (ctx.state !== 'running') ctx.addEventListener('statechange', () => { if (ctx.state === 'running') B.set('audio', { detail: ctx.sampleRate + ' HZ', waiting: false }); });
@@ -172,6 +172,27 @@ const platform = {
       const n = Math.min(buf.length, Math.floor(buf.sampleRate * 12) + 16), mono = new Float32Array(n);
       for (let c = 0; c < buf.numberOfChannels; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) mono[i] += d[i] / buf.numberOfChannels; }
       return post({ type: 'call', cmd: 'importPcm', args: [toBase64(mono), buf.sampleRate, name || 'SAMPLE'] });
+    },
+    // the AUDIO track (section 44): a file the engine does not read itself (WAV and AIFF it does) decoded here, as the
+    // plugin decodes it with JUCE's readers; then the engine's resampler, stereo
+    async audioImport(b64, name) {
+      const id = await post({ type: 'call', cmd: 'audioImport', args: [b64, name || 'TAKE'] });
+      if (id !== -1) return id;
+      const buf = await ctx.decodeAudioData(fromBase64(b64).buffer).catch(() => null);
+      if (!buf) return -1;
+      const ch = Math.min(2, buf.numberOfChannels), n = Math.min(buf.length, Math.floor(buf.sampleRate * 600)), x = new Float32Array(n * ch);
+      for (let c = 0; c < ch; ++c) { const d = buf.getChannelData(c); for (let i = 0; i < n; ++i) x[i * ch + c] = d[i]; }
+      return post({ type: 'call', cmd: 'audioImportPcm', args: [toBase64(x), buf.sampleRate, ch, name || 'TAKE'] });
+    },
+    // the microphone into the worklet's input (the recorder's), asked for the first time it is wanted; off: let go
+    async audioInput(on) {
+      if (!on) { if (mic) { mic.src.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic = null; } return false; }
+      if (mic) return true;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+        const src = ctx.createMediaStreamSource(stream); src.connect(node); mic = { stream, src }; return true;
+      } catch (e) { return false; }
     },
     async listSongs() {
       const all = await tx('songs', 'readonly', s => s.getAll());

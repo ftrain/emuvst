@@ -212,10 +212,11 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const long f0 = std::clamp(long(D(1, 0)), 0L, N), f1 = std::clamp(long(D(2, double(N))), f0, N);
         return base64Encode(reinterpret_cast<const uint8_t*>(m->pcm->data() + f0 * per), size_t((f1 - f0) * per) * 2);
     }
-    if (cmd == "audioPut") { // (id, {name, kind, bpm, pts, dims}, base64): a saved take or cube back with its id
+    if (cmd == "audioPut") { // (id, {name, kind, bpm, pts, dims}, base64) -> its id: a saved take or cube back with its id
+        // (the plugin's state), or (0) under a new one (a song file opened: the screen points its clips at it)
         const int id = I(0, -1);
         const std::vector<uint8_t> b = base64Decode(a[2].str(""));
-        if (id <= 0 || b.size() < 4) return false;
+        if (id < 0 || b.size() < 4) return -1;
         Media m;
         m.id = id;
         m.kind = a[1]["kind"].str("AUDIO") == "CUBE" ? MEDIA_CUBE : MEDIA_AUDIO;
@@ -229,10 +230,10 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         std::memcpy(v->data(), b.data(), v->size() * 2);
         if (m.kind == MEDIA_AUDIO && v->size() % 2) v->pop_back();
         m.pcm = std::move(v);
-        mediaForRestore().put(std::move(m));
+        const int got = id > 0 ? (mediaForRestore().put(std::move(m)), id) : mediaForRestore().add(std::move(m));
         ++mediaVer;
         publish();
-        return true;
+        return got;
     }
     if (cmd == "audioEdit") { // (id, op name, from, to, opts) -> the new take's id, -1 refused
         const int op = a[1].isString() ? audioEditIndex(a[1].str()) : I(1, -1);

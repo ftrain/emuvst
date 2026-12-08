@@ -57,6 +57,15 @@ class S88Processor extends AudioWorkletProcessor {
     const m = this.m, out = outputs[0];
     if (!m || !out || !out[0]) return true;
     const n = out[0].length;
+    // the microphone, when the page has connected it (section 44: the AUDIO track's recorder); mono is both sides
+    const inp = inputs && inputs[0];
+    if (m._s88_input) {
+      if (inp && inp[0] && inp[0].length === n) {
+        const l = m._s88_in_left() >> 2, r = m._s88_in_right() >> 2;
+        m.HEAPF32.set(inp[0], l); m.HEAPF32.set(inp[1] || inp[0], r);
+        m._s88_input(1);
+      } else m._s88_input(0);
+    }
     m._s88_process(n);
     const l = m._s88_out_left() >> 2, r = m._s88_out_right() >> 2;
     out[0].set(m.HEAPF32.subarray(l, l + n));
