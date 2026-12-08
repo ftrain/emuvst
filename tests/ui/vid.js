@@ -67,5 +67,100 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(M.song.video, JSON.parse(saved).video, 'the video as saved');
     V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
   };
+
+  T['vid: the second pass (43.8): the views, the sources\' own controls, the master, cues, clips, karaoke, the followers, the chip running on any page'] = async () => {
+    const start = V.clone(M.song), vid = V.vid, O = window.S88Ops;
+    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
+    H.page('vid'); await vid.load(); await H.tick(2);
+    // ---- the views: each one's controls on the page
+    const view = (k, ids) => { C.exec('vid.view', { value: k }); H.page('vid'); for (const id of ids) assert(H.hit(id), vid.VIEWS[k] + ': ' + id); };
+    C.exec('vid.sel', { ch: 0 }); view(0, ['vid.view.0', 'vid.gen0', 'vid.trig0.0', 'vid.level0']);
+    view(1, ['vid.trails', 'vid.echo', 'vid.echoMix', 'vid.strobe', 'vid.scan', 'vid.kara', 'vid.karaFrom']);
+    view(2, ['vid.clipImport0', 'vid.clipImport7']);
+    view(3, ['vid.cueAdd']);
+    // ---- a source's own controls: WORDS its text, CLIP its slot and loop
+    C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 1 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') });
+    H.page('vid'); assert(H.hit('vid.text1'), 'WORDS: its text');
+    C.exec('vid.text', { ch: 1, value: 'river' }); assert.strictEqual(M.song.video.channels[1].text, 'RIVER', 'upper case');
+    C.exec('vid.fader', { ch: 1, value: 255 }); vid.step(1); const withWords = vid.checksum();
+    C.exec('vid.text', { ch: 1, value: '' }); vid.step(1); assert.notStrictEqual(vid.checksum(), withWords, 'the words drawn');
+    C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('CLIP') }); H.page('vid');
+    for (const id of ['vid.clip1', 'vid.loopA1', 'vid.loopB1', 'vid.ping1']) assert(H.hit(id), 'CLIP: ' + id);
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid');
+    // ---- a clip: two frames in, quantised, coded, played back
+    const N = 320 * 200, red = new Uint8ClampedArray(N * 4), blue = new Uint8ClampedArray(N * 4);
+    for (let i = 0; i < N; ++i) { red[i * 4] = 255; red[i * 4 + 3] = 255; blue[i * 4 + 2] = 250; blue[i * 4 + 3] = 255; }
+    const clip = vid.putClip(2, 'test.png', [red, blue]);
+    assert(clip && M.song.video.clips[2] && M.song.video.clips[2].n === 2 && M.song.video.clips[2].name === 'TEST.PNG', 'clip 3 in the song');
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid with a clip');
+    const back = vid.clipFrames(M.song.video.clips[2]);
+    assert(back.length === 2 && back[0].every(v => v === back[0][0]) && M.song.video.clips[2].pal[back[0][0]] === 0xF00 && M.song.video.clips[2].pal[back[1][0]] === 0x00F, 'the frames back: red, then blue');
+    assert(M.song.video.clips[2].data.length < 2000, 'run-length coded: ' + M.song.video.clips[2].data.length);
+    for (const k of [0, 2, 3]) C.exec('vid.fader', { ch: k, value: 0 });
+    C.exec('vid.clip', { ch: 1, value: 2 }); C.exec('vid.blend', { ch: 1, value: 0 });
+    vid.step(1); let px = vid.rgba(); const first = px[0] > 200 ? 'R' : px[2] > 200 ? 'B' : '?';
+    vid.step(1); px = vid.rgba(); const second = px[0] > 200 ? 'R' : px[2] > 200 ? 'B' : '?';
+    assert(first !== second && /^[RB]$/.test(first + '') && /^[RB]$/.test(second), 'the clip plays its frames: ' + first + second);
+    H.page('vid'); C.exec('vid.view', { value: 2 }); H.page('vid'); assert(H.hit('vid.clipDel2'), 'a full slot can be emptied');
+    assert(H.texts.some(x => /CLIP MEMORY 125 OF 4096 KB/.test(x.s)), 'the clip memory counted');
+    C.exec('vid.clipDel', { slot: 2 }); assert(!M.song.video.clips.length, 'emptied');
+    V.undo(); assert(M.song.video.clips[2], 'undo brings it back');
+    // ---- the master into the chip
+    vid.step(1); const plain = vid.checksum();
+    C.exec('vid.scan', { value: 200 }); vid.step(1); assert.notStrictEqual(vid.checksum(), plain, 'SCANLINES drawn');
+    C.exec('vid.trails', { value: 200 }); C.exec('vid.echo', { value: 6 }); C.exec('vid.strobe', { value: 3 });
+    assert.deepStrictEqual(M.song.video.master, { trails: 200, echo: 6, echoMix: 128, strobe: 3, scan: 200 }, 'the master in the song');
+    const m0 = vid.meter().next; assert(m0 >= 64000 * 2, 'the master costs cycles: ' + m0);
+    // ---- cues: in time order; a wipe in over its beats; before a channel's first IN it is out; stopped, all in
+    C.exec('vid.cueAdd', {}); C.exec('vid.cueAdd', {});
+    const cs = M.song.video.cues; assert.strictEqual(cs.length, 2, 'two cues');
+    C.exec('vid.cueBar', { k: 0, value: 2 }); C.exec('vid.cueDo', { k: 0, value: 2 }); C.exec('vid.cueWipe', { k: 0, value: 8 }); C.exec('vid.cueBeats', { k: 0, value: 4 });
+    const cue = M.song.video.cues.find(c => c.bar === 2); assert(cue && cue.do === 'WIPE IN' && cue.wipe === 8, 'the cue set: ' + JSON.stringify(M.song.video.cues));
+    assert.deepStrictEqual(M.song.video.cues.map(c => c.bar), M.song.video.cues.map(c => c.bar).slice().sort((a, b) => a - b), 'in time order');
+    const ch = cue.ch;
+    assert.deepStrictEqual(vid.cueState(M.song, ch, 0), { wipe: 0, pos: 0 }, 'before its first IN: out');
+    assert.deepStrictEqual(vid.cueState(M.song, ch, 2 * 16 + 8), { wipe: 8, pos: 128 }, 'halfway through its four beats: half');
+    assert.deepStrictEqual(vid.cueState(M.song, ch, 3 * 16), { wipe: 8, pos: 256 }, 'then in');
+    assert.deepStrictEqual(vid.cueState(M.song, (ch + 2) % 4 === M.song.video.cues[1].ch ? (ch + 3) % 4 : (ch + 2) % 4, 40), { wipe: -1, pos: 256 }, 'a channel with no cues: in');
+    C.exec('vid.view', { value: 3 }); H.page('vid'); assert(H.hit('vid.cueWipe0') && H.hit('vid.cueDel1'), 'the cues on the page');
+    C.exec('vid.cueDel', { k: 1 }); assert.strictEqual(M.song.video.cues.length, 1, 'one deleted');
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid with cues');
+    // ---- karaoke: the lines from the words, sung a syllable at a time, the countdown
+    const notes = [{ s: 4, n: 60, l: 2, w: 'hal-' }, { s: 6, n: 62, l: 2, w: 'lo' }, { s: 8, n: 64, l: 4, w: 'world' }, { s: 12, n: 64, l: 2, w: '-' }];
+    const lines = vid.lines(notes);
+    assert.deepStrictEqual(lines.map(l => l.text), ['HALLO WORLD'], 'a line of words: ' + JSON.stringify(lines.map(l => l.text)));
+    let t = vid.title(lines, 0); assert(t.dots === 1 && t.sung === 0 && t.l1 === 'HALLO WORLD', 'a beat before: a dot: ' + JSON.stringify(t));
+    t = vid.title(lines, 5); assert(t.sung === 1 && t.frac === 128 && t.dots === 0, 'halfway through HAL: ' + JSON.stringify(t));
+    t = vid.title(lines, 7.9); assert(t.sung === 4, 'LO nearly sung: ' + JSON.stringify(t));
+    t = vid.title(lines, 13); assert(t.sung === 11, 'all sung: ' + JSON.stringify(t));
+    const long = vid.lines('one two three four five six seven eight nine ten'.split(' ').map((w, i) => ({ s: i * 2, n: 60, l: 1, w })));
+    assert(long.length === 2 && long.every(l => l.text.length <= 26), 'long lines broken at words: ' + JSON.stringify(long.map(l => l.text)));
+    assert.strictEqual(vid.title(long, 0).l2, long[1].text, 'the next line under');
+    C.exec('vid.view', { value: 1 }); C.exec('vid.kara', {}); C.exec('vid.karaFrom', { value: 1 });
+    assert.deepStrictEqual(M.song.video.kara, { on: 1, t: 0 }, 'karaoke on, track 1 the singer');
+    // ---- the chord track moves a following track's notes
+    const prog = M.song.prog;
+    M.song.prog = { text: 'I IV', bars: 1 };
+    const d = (((V.chordNotes('IV')[0] - V.chordNotes('I')[0]) % 12) + 12) % 12;
+    assert.strictEqual(vid.chordShift(M.song, 16), d > 6 ? d - 12 : d, 'IV: its root\'s move from I\'s');
+    assert.strictEqual(vid.chordShift(M.song, 0), 0, 'I: none');
+    M.song.prog = prog;
+    // ---- the followers: LEVEL on the opacity; a syllable a new attack
+    C.exec('vid.fader', { ch: 0, value: 255 }); C.exec('vid.from', { ch: 0, value: 1 });
+    if (M.song.video.channels[0].env.on) C.exec('vid.env', { ch: 0 });
+    C.exec('vid.level', { ch: 0 });
+    const meters = M.meters; M.meters = new Float32Array(17); M.meters[0] = 0.05;
+    vid.step(1); const quiet = vid.opacity(0); M.meters[0] = 1; vid.step(1); const loud = vid.opacity(0);
+    assert(quiet < loud && loud === 255, 'LEVEL: a quiet track shows less: ' + quiet + ' ' + loud);
+    M.meters = meters;
+    // ---- the chip runs on any page while a song with video plays
+    H.page('notes'); vid.step(1); const f0 = vid.meter().frame;
+    const st = M.status; M.status = { transport: { playing: true }, cur: M.song.tracks.map(t => t.cur | 0), playStep: M.song.tracks.map(() => 0), playPass: M.song.tracks.map(() => 0) };
+    const now = window.S88K.now(); vid.background(now); vid.background(now + 200);
+    assert(vid.meter().frame > f0, 'on NOTES, playing: the chip ran: ' + f0 + ' -> ' + vid.meter().frame);
+    M.status = { transport: { playing: false } }; vid.step(1); M.status = st;
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
+    V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
+  };
   return T;
 };

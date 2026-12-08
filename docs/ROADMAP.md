@@ -429,11 +429,13 @@ audio never waits on a picture and the VST/AU can leave it out.
 - **How it is built**: indexed frames in WebGL textures with the palette looked up in a shader; the microcode compiled
   to shaders after the verifier; clips decoded at import. Web and standalone; the plugin can send its program to a
   window.
-- **Built (2026-12-08, spec 43.7)**: the chip natively and as its own wasm module, bit for bit; the VID tab (four
-  strips: BARS, PLASMA, CYCLE; the five blends; ADSR on notes; the fps and the budget meter), played by the tracks'
-  notes a frame late. **Left, in order**: the chip running whenever the song plays, not only while VID is drawn;
-  the chord track's moves followed; the syllable and level followers; video lanes; the master (TRAILS, ECHO,
-  STROBE, SCANLINES) and the wipe ROM; the other generators (WORDS first); clips; WebGL; then karaoke and RIVER.
+- **Built (2026-12-08, spec 43.7, 43.8)**: the chip natively and as its own wasm module, bit for bit; the VID tab
+  played by the tracks' notes a frame late, moved by the chord track, SYLLABLES and LEVEL followers; nine generators
+  (BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP); the wipe ROM; the master (TRAILS, FRAME ECHO,
+  STROBE, SCANLINES); cues (the video lane); clips imported from pictures and films; karaoke's lines and countdown;
+  the chip running whenever the song plays. WebGL decided against until the microcode (43.8). **Left**: karaoke's
+  pitch bars and live line, "render karaoke" (WebCodecs), the library of public-domain clips, the microcode, and the
+  new RIVER with its karaoke video (Paul's to judge).
 - Done: the VID tab walked by the UI tests; frame checksums as its goldens; RIVER's karaoke video rendered and
   watched by Paul; the library's credits complete.
 
@@ -483,3 +485,20 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 
 - The reverbs' energy computed from the program (review change 6) instead of the measured table.
 - The fitted tables (`SmartMixFit.h`, `SmartMixPresets.h`) retired once nothing needs them.
+
+## VSE-88: the 1988 broadcast workstation look (Paul, 2026-12-08)
+
+Paul: "The type should be a proper font and we should definitely work on an airbrushed treatment as well as lots of
+vector grids and swoops and so forth. Think 1988 broadcast workstation. Also we need tons of wipes, countless wipes
+with preview icons of their geometry."
+
+- **A proper font for WORDS and the titles**: outline type (a bold broadcast sans and a serif, from fonts we may ship
+  under GPLv3), rasterised into the chip's character ROM at several sizes with antialiased edges as palette ramps, not
+  the 5x7 bitmap letters.
+- **The airbrushed treatment**: soft gradients, glows and drop shadows on type and shapes (the chrome-and-airbrush
+  station ident), done in the chip's integer palette arithmetic so the goldens hold.
+- **Vector grids and swoops**: perspective floor grids, horizon lines, swooshes and ribbons, lens flares, laser lines,
+  as generators that take notes like the others.
+- **Wipes without number**: the ROM grows from 32 to hundreds, made by rule (shapes, counts, angles, softness, a
+  border's width and colour), each with a preview icon of its geometry on the cue's picker.
+- Done: the page and a demo render looked at by Paul; the goldens for each new generator and wipe family.

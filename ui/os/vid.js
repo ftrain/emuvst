@@ -1,37 +1,65 @@
 // STELLATE 88: the VSE-88, the video chip, on the screen (docs/STELLATE88.md 43). Its own WebAssembly module
 // (ui/vse88.js + ui/vse88.wasm, wasm/build_vse88.sh), apart from the sound engine's: the screen runs it beside the
 // audio, never inside it. This file is the chip's driver: the song's video (song.video, track.vid), the chip loaded on
-// first use, ticked by the clock at its frame rate, its parameters from the song each tick, and the notes of the tracks
-// sent to it followed from the engine's status (the pattern each track plays and its step, the notes the engine's
-// render says it plays: a frame late, as 43.4 says). The VID page (views/v-vid.js) draws it. Defines V.vid.
+// first use, ticked by the clock at its frame rate whenever the song plays (or VID is drawn), its parameters from the
+// song each tick, and what the tracks sent to it do, followed from the engine's status a frame late (43.4, 43.8): the
+// notes their patterns play (moved by the chord track when they follow it), the syllables they sing, their level; the
+// cues (the video lane), the master, the karaoke lines and the clips. The VID page (views/v-vid.js) draws it.
+// Defines V.vid.
 (function () {
 'use strict';
-const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V.U, St = window.S88State;
+const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V.U, St = window.S88State, P64 = window.S88PNG;
 const vid = V.vid = {};
 
-// ======================================================================= the song's video (spec 43.5)
-vid.GENS = ['BARS', 'PLASMA', 'CYCLE'];
+// ======================================================================= the song's video (spec 43.5, 43.8)
+vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];
+vid.TRIGS = ['NOTES', 'SYLLABLES'];
+vid.CUE_DO = ['CUT IN', 'CUT OUT', 'WIPE IN', 'WIPE OUT'];
+// the wipe ROM's 32 ramps (src/vse88/Vse88.cpp wipeAt), by name
+vid.WIPES = ['LEFT', 'RIGHT', 'DOWN', 'UP', 'DIAG L', 'DIAG R', 'BOX OUT', 'BOX IN', 'IRIS OUT', 'IRIS IN', 'DIAMOND', 'CLOCK',
+  'ANTICLOCK', 'BLINDS', 'BLINDS V', 'CHECKER', 'DOORS OUT', 'DOORS IN', 'SPLIT OUT', 'SPLIT IN', 'DISSOLVE', 'BLOCKS', 'SLANT',
+  'CROSS', 'WAVE', 'SPIRAL', 'STAR', 'PINWHEEL', 'TEETH', 'RAIN', 'BANDS', 'BRICKS'];
+// STROBE: a flash every so many beats (0: off)
+vid.STROBES = ['OFF', '1 BAR', '2 BEATS', '1 BEAT', '1/2 BEAT'];
+const STROBE_BEATS = [0, 4, 2, 1, 0.5];
 vid.W = 320; vid.H = 200;
+vid.CLIP_SLOTS = 8; vid.CLIP_FRAMES = 64; vid.CLIP_RAM = 4096 * 1024; // the clip memory: a card's 4 MB, not video RAM
+vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
-  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256 });
-vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel) });
+  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0 });
+vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, strobe: 0, scan: 0 });
+vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1 } });
 vid.of = s => (s && s.video) || DEF;
 const DEF = vid.defVideo();
 vid.chan = (s, i) => Object.assign({}, vid.defChannel(i), (vid.of(s).channels || [])[i] || {});
 vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.') ? Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env)[key.slice(4)] : c[key]; };
-// the ops that set a channel's value: song.video made first, whole, if the song has none
-vid.ops = (s, i, key, value) => {
-  const ops = [];
-  if (!s.video || !Array.isArray(s.video.channels) || s.video.channels.length !== 4) ops.push(O.set(['video'], Object.assign(vid.defVideo(), s.video || {}, { channels: [0, 1, 2, 3].map(k => vid.chan(s, k)) })));
-  else if (key.startsWith('env.') && !s.video.channels[i].env) ops.push(O.set(['video', 'channels', i, 'env'], vid.chan(s, i).env));
-  const path = ['video', 'channels', i].concat(key.split('.'));
-  if (!O.equal(O.get(s, path), value) || ops.length) ops.push(O.set(path, value));
+vid.master = s => Object.assign(vid.defMaster(), vid.of(s).master || {});
+vid.cues = s => vid.of(s).cues || [];
+vid.clips = s => vid.of(s).clips || [];
+vid.kara = s => Object.assign({ on: 0, t: -1 }, vid.of(s).kara || {});
+// the video as a whole: every part there (an older song's, or none, filled from the defaults)
+vid.whole = s => { const v = s.video || {}; return Object.assign(vid.defVideo(), v, { channels: [0, 1, 2, 3].map(k => vid.chan(s, k)), master: vid.master(s), cues: (v.cues || []).slice(), clips: (v.clips || []).slice(), kara: vid.kara(s) }); };
+const isWhole = s => { const v = s.video; return !!(v && Array.isArray(v.channels) && v.channels.length === 4 && v.channels.every(c => c && c.env) && v.master && Array.isArray(v.cues) && Array.isArray(v.clips) && v.kara); };
+// the ops that set a value of the video (a path under song.video): the video made whole first, if it is not
+vid.setOps = (s, path, value) => {
+  const ops = [], full = ['video'].concat(path);
+  if (!isWhole(s)) ops.push(O.set(['video'], vid.whole(s)));
+  if (!O.equal(O.get(s, full), value) || ops.length) ops.push(O.set(full, value));
   return ops;
 };
-vid.fpsOps = (s, fps) => s.video ? [O.set(['video', 'fps'], fps)] : [O.set(['video'], Object.assign(vid.defVideo(), { fps }))];
+vid.ops = (s, i, key, value) => vid.setOps(s, ['channels', i].concat(key.split('.')), value);
+vid.fpsOps = (s, fps) => vid.setOps(s, ['fps'], fps);
+vid.masterOps = (s, key, value) => vid.setOps(s, ['master', key], value);
+vid.karaOps = (s, key, value) => vid.setOps(s, ['kara', key], value);
+// cues: kept in time order (a bar's, then the channel's)
+const byTime = (a, b) => a.bar - b.bar || a.ch - b.ch;
+vid.cueAddOps = (s, cue) => vid.cues(s).length >= vid.MAX_CUES ? [] : vid.setOps(s, ['cues'], vid.cues(s).concat([Object.assign({ bar: 0, ch: 0, do: 'CUT IN', wipe: 0, beats: 4 }, cue)]).sort(byTime));
+vid.cueDelOps = (s, k) => k < 0 || k >= vid.cues(s).length ? [] : vid.setOps(s, ['cues'], vid.cues(s).filter((c, j) => j !== k));
+vid.cueSetOps = (s, k, key, value) => k < 0 || k >= vid.cues(s).length ? [] : vid.setOps(s, ['cues'], vid.cues(s).map((c, j) => j === k ? Object.assign({}, c, { [key]: value }) : c).sort(byTime));
+vid.clipOps = (s, slot, clip) => { const l = vid.clips(s).slice(); while (l.length <= slot) l.push(null); l[slot] = clip; while (l.length && !l[l.length - 1]) l.pop(); return vid.setOps(s, ['clips'], l); };
 // which track's notes a channel follows (track.vid = channel + 1; the first such track); -1 none
 vid.fromOf = (s, i) => s.tracks.findIndex(t => (t.vid | 0) === i + 1);
 // a track sent to a channel: the channel's other senders let go (one track a channel, as the page shows it)
@@ -41,14 +69,151 @@ vid.fromOps = (s, i, t) => {
   if (t >= 0 && s.tracks[t] && (s.tracks[t].vid | 0) !== i + 1) ops.push(O.set(['tracks', t, 'vid'], i + 1));
   return ops;
 };
+// the song uses the chip: it has video, or a track plays a channel
+vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 
-// ======================================================================= the screen's state: the channel whose card shows
-St.SHAPE.vid = { sel: 0 };
-vid.ui = () => U.vid || (U.vid = { sel: 0 });
+// ======================================================================= the screen's state: the channel whose card shows, the view
+St.SHAPE.vid = { sel: 0, view: 0 };
+vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES'];
+vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0 });
+
+// ======================================================================= clips (43.8): quantised, run-length coded
+// RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
+// black, so a clip keys on black), every colour to the nearest; each frame (count, index) pairs, base64.
+vid.clipFromRGBA = (name, frames) => {
+  frames = frames.slice(0, vid.CLIP_FRAMES);
+  const N = vid.W * vid.H, count = new Uint32Array(4096);
+  const c12 = (px, i) => ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+  for (const f of frames) for (let i = 0; i < N; ++i) count[c12(f, i * 4)]++;
+  const used = []; for (let c = 1; c < 4096; ++c) if (count[c]) used.push(c);
+  used.sort((a, b) => count[b] - count[a] || a - b);
+  const pal = [0].concat(used.slice(0, 255)); while (pal.length < 256) pal.push(0);
+  const near = new Int16Array(4096).fill(-1), gun = (c, k) => (c >> (8 - 4 * k)) & 15;
+  const nearest = c => {
+    if (near[c] >= 0) return near[c];
+    let best = 0, bd = 1e9;
+    for (let k = 0; k < 256; ++k) { if (k && !pal[k] && k > used.length) break; const p = pal[k], d = (gun(c, 0) - gun(p, 0)) ** 2 + (gun(c, 1) - gun(p, 1)) ** 2 + (gun(c, 2) - gun(p, 2)) ** 2; if (d < bd) { bd = d; best = k; if (!d) break; } }
+    return (near[c] = best);
+  };
+  const out = [];
+  for (const f of frames) {
+    let run = 0, last = -1;
+    for (let i = 0; i < N; ++i) {
+      const k = nearest(c12(f, i * 4));
+      if (k === last && run < 255) { run++; continue; }
+      if (run) out.push(run, last);
+      last = k; run = 1;
+    }
+    out.push(run, last);
+  }
+  return { name: String(name || 'CLIP').toUpperCase().slice(0, 24), n: frames.length, pal, data: P64.toB64(Uint8Array.from(out)) };
+};
+// a clip's frames back as indexed pixels (null: not a clip)
+vid.clipFrames = clip => {
+  if (!clip || !clip.data) return null;
+  const b = P64.fromB64(clip.data), N = vid.W * vid.H, frames = [];
+  let at = 0;
+  for (let f = 0; f < clip.n; ++f) {
+    const px = new Uint8Array(N); let i = 0;
+    while (i < N && at + 1 < b.length) { const run = b[at], k = b[at + 1]; at += 2; px.fill(k, i, Math.min(N, i + run)); i += run; }
+    frames.push(px);
+  }
+  return frames;
+};
+// TEST CARD: colour bars over a grey ramp and a checker, eight frames with a white line sweeping across (made once)
+let card = null;
+vid.testCard = () => card || (card = vid.clipFromRGBA('TEST CARD', [0, 1, 2, 3, 4, 5, 6, 7].map(f => {
+  const W = vid.W, H = vid.H, px = new Uint8ClampedArray(W * H * 4), BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255]];
+  for (let y = 0; y < H; ++y) for (let x = 0; x < W; ++x) {
+    const c = y < 130 ? BARS[Math.floor(x * 7 / W)] : y < 160 ? [x * 255 / (W - 1), x * 255 / (W - 1), x * 255 / (W - 1)] : ((x >> 4) + (y >> 4)) & 1 ? [255, 255, 255] : [16, 16, 16];
+    const line = Math.abs(x - (f * W / 8 + 20)) < 3, i = (y * W + x) * 4;
+    px[i] = line ? 255 : c[0]; px[i + 1] = line ? 255 : c[1]; px[i + 2] = line ? 255 : c[2]; px[i + 3] = 255;
+  }
+  return px;
+})));
+vid.clipBytes = s => vid.clips(s).reduce((n, c) => n + (c ? c.n * vid.W * vid.H : 0), 0);
+// a file in a clip slot: a picture (a still) or a film (its first frames, 12 a second); the song's clips in one undo step
+vid.importFile = async slot => {
+  const K = window.S88K;
+  if (typeof document === 'undefined' || !document.createElement || !L.local || !L.local.importFile) return K && K.say('Clips come in from a file, in the browser');
+  const f = await (vid.picker || L.local.importFile)(['png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'webm', 'mov']);
+  if (!f) return;
+  const frames = await vid.decode(f).catch(() => null);
+  if (!frames || !frames.length) return K && K.say("Couldn't read " + f.name);
+  return vid.putClip(slot, f.name.replace(/\.[^.]*$/, ''), frames);
+};
+vid.putClip = (slot, name, frames) => {
+  const K = window.S88K, clip = vid.clipFromRGBA(name, frames), s = M.song;
+  if (vid.clipBytes(s) - ((vid.clips(s)[slot] || { n: 0 }).n * vid.W * vid.H) + clip.n * vid.W * vid.H > vid.CLIP_RAM) return K && K.say('The clip memory is full');
+  window.S88Doc.dispatch(vid.clipOps(s, slot, clip), { label: 'IMPORT CLIP' });
+  if (K) K.say('Clip ' + (slot + 1) + ': ' + clip.name + ', ' + clip.n + (clip.n === 1 ? ' frame' : ' frames'));
+  return clip;
+};
+// a file's frames as RGBA: a picture once, a film every 1/12 s (at most 64 frames)
+vid.decode = f => new Promise((resolve, reject) => {
+  const G = window.S88G, bytes = P64.fromB64(f.base64), film = /\.(mp4|webm|mov)$/i.test(f.name);
+  const url = URL.createObjectURL(new Blob([bytes], { type: film ? 'video/' + (/\.mov$/i.test(f.name) ? 'quicktime' : f.name.split('.').pop().toLowerCase()) : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg') }));
+  const done = (v, e) => { URL.revokeObjectURL(url); if (e) reject(e); else resolve(v); };
+  if (!film) { const img = new Image(); img.onload = () => done([G.rgbaOf(img, vid.W, vid.H)].filter(Boolean)); img.onerror = () => done(null, new Error('not a picture')); img.src = url; return; }
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = url;
+  v.onerror = () => done(null, new Error('not a film'));
+  v.onloadeddata = async () => {
+    const n = Math.max(1, Math.min(vid.CLIP_FRAMES, Math.floor((v.duration || 0) * 12))), out = [];
+    for (let k = 0; k < n; ++k) {
+      await new Promise(r => { v.onseeked = r; v.currentTime = k / 12; });
+      const px = G.rgbaOf(v, vid.W, vid.H); if (px) out.push(new Uint8ClampedArray(px));
+    }
+    done(out);
+  };
+});
+
+// ======================================================================= karaoke (43.8): the singer's lines
+// The pattern the singer plays now: its notes' syllables (w: "hal-" goes on into the next, "-" carries the vowel on,
+// "_" a breath) as words, in lines of at most 26 letters; each syllable where it sits in its line.
+const LINE = 26;
+vid.lines = notes => {
+  const syl = (notes || []).filter(n => n.w && n.w !== '-' && n.w !== '_').slice().sort((a, b) => a.s - b.s);
+  const lines = []; let line = { text: '', syl: [] };
+  const words = []; let word = null;
+  for (const n of syl) {
+    const t = n.w.replace(/-$/, '').toUpperCase();
+    if (!word) word = { text: '', parts: [] };
+    word.parts.push({ n, from: word.text.length, len: t.length }); word.text += t;
+    if (!/-$/.test(n.w)) { words.push(word); word = null; }
+  }
+  if (word) words.push(word);
+  for (const w of words) {
+    const sep = line.text ? 1 : 0;
+    if (line.text && line.text.length + sep + w.text.length > LINE) { lines.push(line); line = { text: '', syl: [] }; }
+    const at = line.text ? line.text.length + 1 : 0;
+    line.text += (line.text ? ' ' : '') + w.text.slice(0, LINE);
+    for (const p of w.parts) line.syl.push({ s: p.n.s, l: Math.max(0.01, +p.n.l || 1), from: at + p.from, len: p.len });
+  }
+  if (line.text) lines.push(line);
+  return lines;
+};
+// what the title shows at step pos of the pattern: line 1 (sung as far as pos), line 2, the countdown's dots
+vid.title = (lines, pos) => {
+  if (!lines.length) return { l1: '', l2: '', sung: 0, frac: 0, dots: 0 };
+  let li = lines.findIndex(l => l.syl.some(y => y.s + y.l > pos)); // the line with a syllable still to sing or singing
+  if (li < 0) li = 0;
+  const line = lines[li], first = line.syl[0];
+  let sung = 0, frac = 0;
+  for (const y of line.syl) {
+    if (pos >= y.s + y.l) { sung = y.from + y.len; frac = 0; continue; }
+    if (pos >= y.s) { const q = (pos - y.s) / y.l * y.len; sung = y.from + Math.floor(q); frac = Math.floor((q % 1) * 256); }
+    break;
+  }
+  // the countdown: the line not begun, its first syllable a beat or more away (four steps a beat), at most four
+  const gap = first.s - pos, dots = gap > 0 && gap <= 16 && sung === 0 ? Math.ceil(gap / 4) : 0;
+  return { l1: line.text, l2: lines.length > 1 ? lines[(li + 1) % lines.length].text : '', sung, frac, dots };
+};
 
 // ======================================================================= the chip
-// The parameters by number (src/vse88/VseApi.cpp's VseParam)
-const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14 };
+// The parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
+const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
+  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21 };
+const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4 };
 let mod = null, loading = null, fpsNow = 0, t0 = 0, ticks = 0, cvs = null, dirty = false;
 vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
 vid.why = '';
@@ -70,21 +235,92 @@ vid.load = () => {
 };
 vid.ready = () => !!mod;
 
-// the song's values into the chip (every tick: four channels, fifteen numbers each)
+// strings into the chip: written at its buffer, then named (a channel's WORDS, the title's two lines)
+const putText = str => { const p = mod._vse_buf(), b = String(str).slice(0, 255); for (let i = 0; i < b.length; ++i) mod.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
+let textNow = ['', '', '', ''], titleNow = '';
+// the clips into the chip's clip memory, when they change (and after the chip starts again)
+let clipsKey = null;
+const clipKey = s => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
+const loadClips = s => {
+  const k = clipKey(s); if (k === clipsKey) return; clipsKey = k;
+  for (let slot = 0; slot < vid.CLIP_SLOTS; ++slot) {
+    const c = vid.clips(s)[slot], fr = vid.clipFrames(c);
+    if (!fr) { mod._vse_clip_alloc(slot, 0); continue; }
+    const n = mod._vse_clip_alloc(slot, fr.length), pal = mod._vse_clip_pal(slot) >> 1;
+    for (let k = 0; k < 256; ++k) mod.HEAPU16[pal + k] = c.pal[k] | 0;
+    for (let f = 0; f < n; ++f) mod.HEAPU8.set(fr[f], mod._vse_clip_frame(slot, f));
+  }
+};
+
+// ======================================================================= the cues (43.8, the video lane)
+// Where each channel is at step pos (16 a bar) of the song: its last cue's, or, before its first, out if that brings
+// it in. Without cues a channel is in. {wipe: -1 | 0..31, pos: 0..256}
+vid.cueState = (s, ch, pos) => {
+  const mine = vid.cues(s).filter(c => c.ch === ch);
+  if (!mine.length) return { wipe: -1, pos: 256 };
+  let cur = null; for (const c of mine) if (c.bar * 16 <= pos) cur = c;
+  if (!cur) return /IN$/.test(mine[0].do) ? { wipe: 0, pos: 0 } : { wipe: -1, pos: 256 };
+  const p = Math.max(0, Math.min(1, (pos - cur.bar * 16) / (cur.beats * 4)));
+  if (cur.do === 'CUT IN') return { wipe: -1, pos: 256 };
+  if (cur.do === 'CUT OUT') return { wipe: 0, pos: 0 };
+  if (cur.do === 'WIPE IN') return { wipe: cur.wipe | 0, pos: Math.round(p * 256) };
+  return { wipe: cur.wipe | 0, pos: Math.round((1 - p) * 256) };
+};
+
+// ======================================================================= each tick: the song's values into the chip
+const playing = () => !!(M.status && M.status.transport && M.status.transport.playing) || !!(M.transport && M.transport.playing);
+const posNow = () => (M.status && M.status.transport && M.status.transport.posSteps) || (M.transport && M.transport.posSteps) || 0;
+let strobeAt = -1; // the last strobe beat flashed
 const push = s => {
-  const v = vid.of(s);
+  const v = vid.of(s), play = playing(), pos = posNow();
   for (let i = 0; i < 4; ++i) {
     const c = vid.chan(s, i), e = Object.assign({ on: 0, a: 2, d: 6, s: 200, r: 12 }, c.env), set = (p, x) => mod._vse_set(i, p, x | 0);
     set(P.GEN, Math.max(0, vid.GENS.indexOf(c.gen))); set(P.SEED, c.seed); set(P.SPEED, c.speed); set(P.FADER, c.fader);
     set(P.BLEND, Math.max(0, vid.BLENDS.indexOf(c.blend))); set(P.MUTE, c.mute); set(P.SOLO, c.solo);
     set(P.ENV_ON, e.on); set(P.A, e.a); set(P.D, e.d); set(P.S, e.s); set(P.R, e.r); set(P.X, c.x); set(P.Y, c.y); set(P.ZOOM, c.zoom);
+    set(P.CLIP, c.clip); set(P.LOOP_A, c.loopA); set(P.LOOP_B, c.loopB); set(P.PINGPONG, c.ping);
+    // the LEVEL follower: the track's meter (a peak, 0..1) on the opacity, lifted so a quiet track still shows
+    const t = vid.fromOf(s, i), m = M.meters && t >= 0 ? M.meters[t] || 0 : 0;
+    set(P.LEVEL, c.level && t >= 0 ? Math.round(Math.sqrt(Math.min(1, m * 1.4)) * 255) : 255);
+    // the cues, while the song plays; stopped, every channel in
+    const q = play ? vid.cueState(s, i, pos) : { wipe: -1, pos: 256 };
+    set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
+    if ((c.text || '') !== textNow[i]) { textNow[i] = c.text || ''; mod._vse_text(i, putText(textNow[i])); }
   }
+  const mm = vid.master(s);
+  mod._vse_master(MS.TRAILS, mm.trails); mod._vse_master(MS.ECHO, mm.echo); mod._vse_master(MS.ECHO_MIX, mm.echoMix); mod._vse_master(MS.SCAN, mm.scan);
+  // STROBE on the beat: a flash the frame a beat (or a bar, or half) begins
+  const every = STROBE_BEATS[mm.strobe | 0] * 4, beat = every && play ? Math.floor(pos / every) : -1;
+  mod._vse_master(MS.STROBE, beat >= 0 && beat !== strobeAt ? 1 : 0); strobeAt = beat;
+  title(s, play);
+  loadClips(s);
   return v.fps === 25 ? 25 : 30;
+};
+// the karaoke title: the singer's pattern, where it is in it
+vid.titleNow = null;
+const title = (s, play) => {
+  const k = vid.kara(s), tr = s.tracks[k.t];
+  let tt = { l1: '', l2: '', sung: 0, frac: 0, dots: 0 };
+  if (k.on && tr && play) {
+    const st = M.status || {}, p = Math.max(0, (st.cur || [])[k.t] | 0), pat = tr.patterns[p];
+    if (pat) {
+      const len = Math.max(1, pat.len | 0), pos = (((st.playPass || [])[k.t] | 0) * len + ((st.playStep || [])[k.t] | 0)) % Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
+      tt = vid.title(vid.lines(pat.notes), pos + 0.5);
+    }
+  }
+  vid.titleNow = tt;
+  const key = tt.l1 + '\n' + tt.l2 + '\n' + tt.sung + ':' + tt.frac + ':' + tt.dots;
+  if (key === titleNow) return;
+  titleNow = key;
+  const n1 = putText(tt.l1.slice(0, 120) + tt.l2.slice(0, 120)), a = Math.min(tt.l1.length, 120);
+  mod._vse_title(a, n1 - a, tt.sung, tt.frac, tt.dots);
 };
 
 // ======================================================================= the notes (43.4): a frame late
 // For each track sent to a channel: the notes the engine plays for the pattern it is on (its render: the mangles'
 // output; cached until the song changes), walked step by step from where the track was last tick to its step now.
+// A track that follows the chords is moved by the chord playing (its root's move from the first chord's, the
+// shorter way round), as the engine moves it; a SYLLABLES channel also starts again on each syllable sung.
 let songVer = 0; if (window.S88Doc) window.S88Doc.listeners.push(() => { songVer++; });
 const rendered = new Map(), pending = new Set();
 const notesOf = (t, p) => {
@@ -98,14 +334,27 @@ const notesOf = (t, p) => {
   }
   return null;
 };
-const follow = []; // per track: {key, pos, cyc, on: [{n, end}]}
-let wasPlaying = false;
+// the chord track's move at step pos: semitones, -5..6 (0 with no chords)
+vid.chordShift = (s, pos) => {
+  const ch = V.chords ? V.chords() : [];
+  if (!ch.length || !ch[0].notes.length) return 0;
+  const bars = Math.max(1, ch[0].len | 0), c = ch[Math.floor(Math.floor(pos / 16) / bars) % ch.length];
+  if (!c || !c.notes.length) return 0;
+  const d = (((c.notes[0] - ch[0].notes[0]) % 12) + 12) % 12;
+  return d > 6 ? d - 12 : d;
+};
+const follows = tr => tr.mode !== 3 && (tr.follow || 'DEGREE') !== 'OFF';
+const follow = []; // per track: {key, ch, pos, cyc, on: [{n, end}]}
+let wasPlaying = false, sylNow = '';
 vid.notesSent = 0; // (the page's count, and the tests')
+vid.syllables = 0;
 const noteOn = (ch, n, v) => { mod._vse_note_on(ch, n, v); vid.notesSent++; };
 const followNotes = s => {
-  const st = M.status, playing = !!(st && st.transport && st.transport.playing);
-  if (!playing) { if (wasPlaying) { mod._vse_all_off(); follow.length = 0; } wasPlaying = false; return; }
+  const st = M.status, play = !!(st && st.transport && st.transport.playing);
+  if (!play) { if (wasPlaying) { mod._vse_all_off(); follow.length = 0; } wasPlaying = false; return; }
   wasPlaying = true;
+  const shift = vid.chordShift(s, posNow()), sp = M.speechNow || {}, sk = (sp.t | 0) + ':' + (sp.word || '') + ':' + (sp.k || '');
+  const sylTrack = sk !== sylNow && sp.word ? sp.t | 0 : -1; sylNow = sk;
   s.tracks.forEach((tr, t) => {
     const ch = (tr.vid | 0) - 1;
     if (ch < 0 || ch > 3) { if (follow[t]) { for (const a of follow[t].on) mod._vse_note_off(follow[t].ch, a.n); follow[t] = null; } return; }
@@ -117,13 +366,15 @@ const followNotes = s => {
     let f = follow[t];
     if (!f || f.key !== key) { if (f) for (const a of f.on) mod._vse_note_off(f.ch, a.n); f = follow[t] = { key, ch, pos: (pos + cyc - 1) % cyc, cyc, on: [] }; }
     let k = f.pos, guard = 0;
+    const move = follows(tr) ? shift : 0;
     while (k !== pos && guard++ < cyc) {
       k = (k + 1) % cyc;
       for (const a of f.on.filter(a => a.end === k)) mod._vse_note_off(ch, a.n);
       f.on = f.on.filter(a => a.end !== k);
-      for (const n of notes) if ((n.s | 0) === k && n.n >= 0) { noteOn(ch, n.n | 0, Math.max(1, Math.min(127, n.v | 0 || 100))); f.on.push({ n: n.n | 0, end: (k + Math.max(1, n.l | 0)) % cyc }); }
+      for (const n of notes) if ((n.s | 0) === k && n.n >= 0) { const pn = Math.max(0, Math.min(127, (n.n | 0) + move)); noteOn(ch, pn, Math.max(1, Math.min(127, n.v | 0 || 100))); f.on.push({ n: pn, end: (k + Math.max(1, n.l | 0)) % cyc }); }
     }
     f.pos = pos;
+    if (t === sylTrack && vid.chan(s, ch).trig === 'SYLLABLES' && f.on.length) { noteOn(ch, f.on[f.on.length - 1].n, 110); vid.syllables++; }
   });
 };
 
@@ -131,10 +382,11 @@ const followNotes = s => {
 // The chip's frame periods from the time: a tick each 1/fps s (at most four at once: after a pause it goes on from now)
 vid.step = (n = 1) => {
   if (!mod) return 0;
-  const s = M.song, fps = push(s);
-  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; push(s); follow.length = 0; }
+  const s = M.song;
+  let fps = vid.of(s).fps === 25 ? 25 : 30;
+  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; clipsKey = null; }
   let drew = 0;
-  for (let i = 0; i < n; ++i) { followNotes(s); drew += mod._vse_tick(); }
+  for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod._vse_tick(); }
   if (drew) dirty = true;
   return drew;
 };
@@ -147,6 +399,13 @@ vid.pump = now => {
   if (due > 4) { t0 = now; ticks = 0; return vid.step(1); }
   ticks += due;
   return vid.step(due);
+};
+// every frame of the screen, whatever page: the chip runs while a song that uses it plays (VID itself pumps it too)
+vid.background = now => {
+  const s = M.song;
+  if (!s || !vid.inUse(s) || !playing()) return 0;
+  if (!mod) { if (vid.state === 'OFF') vid.load(); return 0; }
+  return vid.pump(now);
 };
 // what the meter shows: the last frame's cost against the budget, the frame rate it makes, the frames drawn
 vid.meter = () => {
@@ -164,6 +423,8 @@ vid.canvas = () => {
   if (dirty) { const p = mod._vse_rgba(); cvs.put(mod.HEAPU8.subarray(p, p + vid.W * vid.H * 4)); dirty = false; }
   return cvs.canvas;
 };
+// the picture's RGBA bytes now (the tests')
+vid.rgba = () => { if (!mod) return null; const p = mod._vse_rgba(); return mod.HEAPU8.slice(p, p + vid.W * vid.H * 4); };
 
 // ======================================================================= the page's icon (a monitor showing colour bars)
 // Drawn, not typed: a bezel ('m' material), its screen outlined, three bars (FLAT red, green, blue), a neck and a foot.

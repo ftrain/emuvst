@@ -3,7 +3,9 @@
 // picture as RGBA for a canvas (docs/STELLATE88.md 43.7).
 #include "Vse88.h"
 
+#include <algorithm>
 #include <memory>
+#include <string>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -23,8 +25,15 @@ vse88::Chip &the() {
 
 // The channel's parameters, by number (the screen's ui/os/vid.js keeps the same list).
 enum VseParam {
-  P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM, P_COUNT
+  P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM,
+  P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_COUNT
 };
+// The master's, by number.
+enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_COUNT };
+
+namespace {
+char text[256];  // the screen writes a string here (vse_buf), then names what it is for
+}
 
 VSE_API void vse_init(int fps) { chip = std::make_unique<vse88::Chip>(fps); }
 
@@ -33,7 +42,7 @@ VSE_API void vse_set(int ch, int param, int v) {
   vse88::Channel &c = the().ch[size_t(ch)];
   auto clamp = [](int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x; };
   switch (param) {
-    case P_GEN: c.gen = vse88::Gen(clamp(v, 0, 2)); break;
+    case P_GEN: c.gen = vse88::Gen(clamp(v, 0, vse88::GENS - 1)); break;
     case P_SEED: c.seed = uint32_t(v); break;
     case P_SPEED: c.speed = clamp(v, 0, 255); break;
     case P_FADER: c.fader = clamp(v, 0, 255); break;
@@ -48,8 +57,82 @@ VSE_API void vse_set(int ch, int param, int v) {
     case P_X: c.x = clamp(v, -640, 640); break;
     case P_Y: c.y = clamp(v, -400, 400); break;
     case P_ZOOM: c.zoom = clamp(v, 32, 2048); break;
+    case P_LEVEL: c.level = clamp(v, 0, 255); break;
+    case P_WIPE: c.wipe = clamp(v, -1, vse88::wipeCount() - 1); break;
+    case P_WIPE_POS: c.wipePos = clamp(v, 0, 256); break;
+    case P_CLIP: c.clip = clamp(v, 0, vse88::CLIP_SLOTS - 1); break;
+    case P_LOOP_A: c.loopA = clamp(v, 0, vse88::CLIP_FRAMES - 1); break;
+    case P_LOOP_B: c.loopB = clamp(v, 0, vse88::CLIP_FRAMES); break;
+    case P_PINGPONG: c.pingpong = v != 0; break;
+    case P_WIPE_SOFT: c.wipeSoft = clamp(v, 0, 64); break;
+    case P_WIPE_BORDER: c.wipeBorder = clamp(v, 0, 32); break;
+    case P_WIPE_BCOL: c.wipeBorderCol = vse88::Rgb12(clamp(v, 0, 4095)); break;
+    case P_WIPE_REV: c.wipeRev = v != 0; break;
     default: break;
   }
+}
+
+VSE_API void vse_master(int param, int v) {
+  vse88::Master &m = the().master;
+  auto clamp = [](int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x; };
+  switch (param) {
+    case M_TRAILS: m.trails = clamp(v, 0, 255); break;
+    case M_ECHO: m.echo = clamp(v, 0, 60); break;
+    case M_ECHO_MIX: m.echoMix = clamp(v, 0, 255); break;
+    case M_STROBE: m.strobe = clamp(v, 0, 120); break;
+    case M_SCAN: m.scan = clamp(v, 0, 255); break;
+    default: break;
+  }
+}
+
+// A string for the chip: the screen writes up to 255 bytes at vse_buf(), then says what they are.
+VSE_API char *vse_buf() { return text; }
+// WORDS: channel ch says the n bytes written.
+VSE_API void vse_text(int ch, int n) {
+  if (ch < 0 || ch >= vse88::CHANNELS) return;
+  the().ch[size_t(ch)].text.assign(text, size_t(n < 0 ? 0 : n > 255 ? 255 : n));
+}
+// The karaoke title: line 1 is the first n1 bytes written, line 2 the n2 after; sung letters, the fraction, the dots.
+VSE_API void vse_title(int n1, int n2, int sung, int frac, int dots) {
+  vse88::Title &t = the().title;
+  n1 = n1 < 0 ? 0 : n1 > 255 ? 255 : n1;
+  n2 = n2 < 0 ? 0 : n1 + n2 > 255 ? 255 - n1 : n2;
+  t.line1.assign(text, size_t(n1));
+  t.line2.assign(text + n1, size_t(n2));
+  t.sung = sung < 0 ? 0 : sung, t.frac = frac < 0 ? 0 : frac > 255 ? 255 : frac, t.dots = dots < 0 ? 0 : dots > 4 ? 4 : dots;
+}
+
+// Clip memory: slot's frames made (each PIXELS bytes) and its palette (256 12-bit words), for the screen to fill.
+VSE_API int vse_clip_alloc(int slot, int frames) {
+  if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0;
+  frames = frames < 0 ? 0 : frames > vse88::CLIP_FRAMES ? vse88::CLIP_FRAMES : frames;
+  vse88::Clip &k = the().clips[size_t(slot)];
+  k.frames.assign(size_t(frames), std::vector<uint8_t>(size_t(vse88::PIXELS), 0));
+  k.pal.fill(0);
+  return frames;
+}
+VSE_API uint8_t *vse_clip_frame(int slot, int i) {
+  if (slot < 0 || slot >= vse88::CLIP_SLOTS) return nullptr;
+  vse88::Clip &k = the().clips[size_t(slot)];
+  return i >= 0 && i < int(k.frames.size()) ? k.frames[size_t(i)].data() : nullptr;
+}
+VSE_API uint16_t *vse_clip_pal(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? the().clips[size_t(slot)].pal.data() : nullptr; }
+VSE_API int vse_clip_frames(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? int(the().clips[size_t(slot)].frames.size()) : 0; }
+
+// The wipe pattern generator: how many, their families, a name (written at vse_buf, its length returned), and an
+// icon: the ramp sampled at w x h (at most 64 x 40), a byte a pixel, for the screen to draw its geometry.
+VSE_API int vse_wipe_count() { return vse88::wipeCount(); }
+VSE_API int vse_wipe_families() { return vse88::wipeFamilies(); }
+VSE_API int vse_wipe_family(int id) { return vse88::wipeFamily(id); }
+namespace { int putText(const std::string &s) { size_t n = s.size() < 255 ? s.size() : 255; std::copy(s.begin(), s.begin() + long(n), text); return int(n); } }
+VSE_API int vse_wipe_name(int id) { return putText(vse88::wipeName(id)); }
+VSE_API int vse_wipe_family_name(int f) { return putText(vse88::wipeFamilyName(f)); }
+namespace { uint8_t icon[64 * 40]; }
+VSE_API uint8_t *vse_wipe_icon(int id, int w, int h) {
+  w = w < 1 ? 1 : w > 64 ? 64 : w, h = h < 1 ? 1 : h > 40 ? 40 : h;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) icon[y * w + x] = uint8_t(vse88::wipeRamp(id, (x * 2 + 1) * vse88::W / (2 * w), (y * 2 + 1) * vse88::H / (2 * h)));
+  return icon;
 }
 
 VSE_API void vse_note_on(int ch, int pitch, int vel) { if (ch >= 0 && ch < vse88::CHANNELS) the().noteOn(ch, pitch, vel); }

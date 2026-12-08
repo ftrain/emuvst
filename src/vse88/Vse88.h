@@ -4,6 +4,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace vse88 {
@@ -46,11 +47,39 @@ int blendGun(Blend b, int dst, int src);
 Rgb15 blendPixel(Blend b, Rgb15 dst, Rgb15 src, int opacity);
 
 // ---- generators: the chip's oscillators ----------------------------------------------------------------------------
-enum class Gen : uint8_t { BARS, PLASMA, CYCLE };
+// (the order is the song's and the API's: new ones go at the end)
+enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP };
+constexpr int GENS = 9;
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
 // Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
 // the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
 void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
+// WORDS: the channel's text in the chip's letters, extruded, bevelled and chrome (43.8); up to 24 letters.
+void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1);
+
+// ---- the chip's letters: 5 x 7 in a 6 x 8 cell (A-Z, 0-9 and some marks; lower case drawn as upper) --------------
+// A row's five bits, left to right from bit 4; 0 for a letter it does not have.
+uint8_t glyphRow(char c, int row);
+
+// ---- the wipe ROM (43.8): 32 greyscale ramps, 0..255 a pixel; a channel with a wipe shows where ramp < position ----
+constexpr int WIPES = 32;
+int wipeAt(int wipe, int x, int y);
+// ---- the wipe pattern generator (43.9): the classic 32, then families made by rule (shapes from the middle or a
+// corner, clocks, blinds, checkers, spirals, waves, matrices ...), hundreds in all; each a ramp 0..255 over the screen
+int wipeCount();
+int wipeFamilies();
+int wipeFamily(int id);
+const char *wipeFamilyName(int family);
+std::string wipeName(int id);
+int wipeRamp(int id, int x, int y);
+
+// ---- clips (43.8): frames of indexed pixels with one palette, loaded into the chip's clip memory -------------------
+struct Clip {
+  std::array<Rgb12, 256> pal{};
+  std::vector<std::vector<uint8_t>> frames;  // each PIXELS long
+};
+constexpr int CLIP_SLOTS = 8;
+constexpr int CLIP_FRAMES = 64;  // the most a clip holds (4 MB of clip memory: a card's, not video RAM)
 
 // ---- the opacity envelope: an ADSR on notes, counted in frame periods ---------------------------------------------
 struct Adsr {
@@ -86,7 +115,35 @@ struct Channel {
   int note = -1;          // the newest held note's pitch, kept after the release (-1: none yet)
   std::vector<int> held;  // the notes held, oldest first (at most 16)
   Frame frame;
-  int opacity() const { return env.on ? fader * envelope.level() / 255 : fader; }
+  int level = 255;        // the LEVEL follower: the track's loudness, 0..255 (255 when it does not follow)
+  int wipe = -1;          // a wipe from the pattern generator (0 .. wipeCount() - 1), or -1: the whole frame
+  int wipePos = 256;      // how far the wipe has come: a pixel shows where its ramp is under this (0 none, 256 all)
+  int wipeSoft = 0;       // the edge's softness, in ramp steps (0 hard, up to 64)
+  int wipeBorder = 0;     // a border along the edge, in ramp steps (0 none, up to 32) ...
+  Rgb12 wipeBorderCol = 0xFFF;  // ... in this colour
+  bool wipeRev = false;   // the ramp turned round (an iris that closes instead of opening)
+  std::string text;       // WORDS: what it says
+  int clip = 0;           // CLIP: the clip slot it plays
+  int loopA = 0, loopB = 0;  // CLIP: the loop's frames (B 0: to the clip's end)
+  bool pingpong = false;  // CLIP: back and forth (the stutter)
+  int clipStart = 0;      // CLIP: the frame period its last note started it
+  int opacity() const { return (env.on ? fader * envelope.level() / 255 : fader) * level / 255; }
+};
+
+// ---- the master (43.8): its effects over the mixed picture, and the title layer --------------------------------------
+struct Master {
+  int trails = 0;     // TRAILS (its reverb): how much of the last picture stays, 0..255 (0 off)
+  int echo = 0;       // FRAME ECHO (its delay): the picture held every `echo` frame periods (0 off) ...
+  int echoMix = 128;  // ... and mixed back by this, 0..255
+  int strobe = 0;     // STROBE: a white flash every `strobe` frame periods (0 off; the screen sets it from the tempo)
+  int scan = 0;       // SCANLINES (its tape): the odd lines darkened by this, 0..255
+};
+struct Title {        // the karaoke lines (43.8): the one sung, the next; how far the singing has come; the dots
+  std::string line1, line2;
+  int sung = 0;       // letters of line 1 sung whole ...
+  int frac = 0;       // ... and how far into the next, 0..255
+  int dots = 0;       // the countdown: 0..4 dots over the line
+  bool on() const { return !line1.empty() || !line2.empty() || dots > 0; }
 };
 
 // ---- the budget (43.1) --------------------------------------------------------------------------------------------
@@ -98,6 +155,9 @@ class Chip {
  public:
   explicit Chip(int fps = 30);
   std::array<Channel, CHANNELS> ch;
+  Master master;
+  Title title;
+  std::array<Clip, CLIP_SLOTS> clips;
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }
   // What the next frame would cost, as the chip counts it: the channels that will be drawn, the pixels each covers.
@@ -125,6 +185,14 @@ class Chip {
   uint32_t drawn_ = 0, lastCost_ = 0;
   uint64_t debt_ = 0;  // cycles still owed by the frame in hand
   Picture pic_;
+  Picture prev_;  // TRAILS: the picture before
+  Picture held_;  // FRAME ECHO: the picture held
+  // each channel's wipe drawn once (the pattern generator computes it live; this is the emulator's copy)
+  std::array<std::vector<uint8_t>, CHANNELS> ramp_;
+  std::array<int, CHANNELS> rampId_{{-1, -1, -1, -1}};
+  void drawChannel(int i, int t, Picture &pic);
+  void drawMaster(int t, Picture &pic);
+  void drawTitle(Picture &pic) const;
 };
 
 }  // namespace vse88

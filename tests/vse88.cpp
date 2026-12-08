@@ -4,6 +4,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 using namespace vse88;
 
@@ -261,6 +263,7 @@ static uint32_t apiRun() {
   return h;
 }
 
+static uint32_t secondRun();
 static void determinism() {
   uint32_t a = run(7, 60), b = run(7, 60), c = run(8, 60);
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
@@ -271,6 +274,227 @@ static void determinism() {
   const uint32_t API_GOLDEN = 0x9bdf61d4u;  // also in tests/vse88.test.mjs
   uint32_t api = apiRun();
   CHECK(api == API_GOLDEN, "the API scenario's checksum: %08x", api);
+  uint32_t two = secondRun();
+  CHECK(two == secondRun(), "the second pass, the same each time");
+  const uint32_t SECOND_GOLDEN = 0x27345c00u;  // also in tests/vse88.test.mjs
+  CHECK(two == SECOND_GOLDEN, "the second pass's golden: %08x", two);
+}
+
+// The generators after the first three (43.8): each draws, from its seed, the same each time; a note changes it.
+static void generators() {
+  for (Gen g : {Gen::TUNNEL, Gen::STARS, Gen::NOISE, Gen::CUBE}) {
+    Frame a, b, n, later;
+    generate(g, 5, 64, 20, a);
+    generate(g, 5, 64, 20, b);
+    generate(g, 5, 64, 20, n, 64);
+    generate(g, 5, 64, 60, later);
+    int lit = 0;
+    for (uint8_t v : a.px) lit += v != 0;
+    CHECK(a.px == b.px && a.pal == b.pal, "the same each time (gen %d)", int(g));
+    CHECK(lit > 200, "draws something (gen %d): %d", int(g), lit);
+    CHECK(a.px != n.px || a.pal != n.pal, "a note changes it (gen %d)", int(g));
+    CHECK(a.px != later.px, "it moves (gen %d)", int(g));
+  }
+  Frame w, w2, none;
+  words("STELLATE", 3, 64, 10, w);
+  words("STELLATE", 3, 64, 10, w2, 67);
+  words("", 3, 64, 10, none);
+  int face = 0, depth = 0, bevel = 0;
+  for (uint8_t v : w.px) face += v >= 16 && v < 80, depth += v >= 1 && v < 16, bevel += v >= 80 && v < 96;
+  CHECK(face > 2000 && depth > 300 && bevel > 100, "WORDS: a face, its depth, a bevel: %d %d %d", face, depth, bevel);
+  CHECK(w.pal != w2.pal, "WORDS: a note recolours it");
+  bool empty = true;
+  for (uint8_t v : none.px) empty &= v == 0;
+  CHECK(empty, "WORDS with nothing to say: nothing");
+  CHECK(glyphRow('A', 0) == 0x0E && glyphRow('a', 3) == 0x1F && glyphRow('~', 2) == 0, "the letters");
+}
+
+static void wipes() {
+  for (int w = 0; w < WIPES; ++w) {
+    int lo = 255, hi = 0;
+    for (int y = 0; y < H; y += 3)
+      for (int x = 0; x < W; x += 3) {
+        int v = wipeAt(w, x, y);
+        CHECK(v >= 0 && v <= 255, "wipe %d in range at %d,%d: %d", w, x, y, v);
+        lo = v < lo ? v : lo, hi = v > hi ? v : hi;
+      }
+    CHECK(hi - lo > 120, "wipe %d ramps: %d..%d", w, lo, hi);
+  }
+  // a channel wiping in: none of it at 0, all of it at 256, half the screen halfway across (left to right)
+  Chip c;
+  c.ch[0] = plasma(2, Blend::ADD);
+  c.ch[0].wipe = 0, c.ch[0].wipePos = 0;
+  c.tick();
+  bool black = true;
+  for (Rgb15 v : c.picture().px) black &= v == 0;
+  CHECK(black, "a wipe at 0 shows nothing");
+  Chip whole;
+  whole.ch[0] = plasma(2, Blend::ADD);
+  c.ch[0].wipePos = 256;
+  Picture a, b;
+  c.render(5, a), whole.render(5, b);
+  CHECK(a.px == b.px, "a wipe at 256 shows it all");
+  c.ch[0].wipePos = 128;
+  c.render(5, a);
+  CHECK(a.px[size_t(100 * W + 10)] == b.px[size_t(100 * W + 10)] && a.px[size_t(100 * W + 300)] == 0, "halfway: the left shown, the right not");
+  CHECK(c.frameCost() == whole.frameCost() + uint32_t(PIXELS), "a wipe costs a cycle a pixel");
+}
+
+// The pattern generator (43.9): hundreds of wipes, each named once, each a ramp over the screen; soft, bordered, turned.
+static void patterns() {
+  int n = wipeCount();
+  CHECK(n >= 300, "hundreds of wipes: %d", n);
+  std::vector<std::string> names;
+  for (int id = 0; id < n; ++id) {
+    std::string nm = wipeName(id);
+    CHECK(!nm.empty() && nm.size() <= 14, "wipe %d named, short: '%s'", id, nm.c_str());
+    for (auto &o : names) CHECK(o != nm, "wipe %d's name is its own: %s", id, nm.c_str());
+    names.push_back(nm);
+    CHECK(wipeFamily(id) >= 0 && wipeFamily(id) < wipeFamilies(), "wipe %d has a family", id);
+    int lo = 255, hi = 0, under = 0;
+    for (int y = 0; y < H; y += 4)
+      for (int x = 0; x < W; x += 4) {
+        int v = wipeRamp(id, x, y);
+        CHECK(v >= 0 && v <= 255, "wipe %d in range: %d", id, v);
+        lo = v < lo ? v : lo, hi = v > hi ? v : hi, under += v < 128;
+      }
+    CHECK(lo < 64 && hi > 215, "wipe %d (%s) runs the whole ramp: %d..%d", id, nm.c_str(), lo, hi);
+    CHECK(under > 0 && under < 4000, "wipe %d (%s) is part way at half: %d of 4000", id, nm.c_str(), under);
+  }
+  CHECK(wipeRamp(0, 5, 5) == wipeAt(0, 5, 5), "the first 32 are the classic ramps");
+  // on a channel: hard, soft, a border, turned round
+  Chip c;
+  c.ch[0] = plasma(2, Blend::ADD);
+  c.ch[0].wipe = 40, c.ch[0].wipePos = 128;  // a LINEAR wipe
+  Picture hard, soft, bord, rev;
+  c.render(3, hard);
+  c.ch[0].wipeSoft = 48;
+  c.render(3, soft);
+  int partial = 0;
+  for (int i = 0; i < PIXELS; ++i) partial += soft.px[size_t(i)] != hard.px[size_t(i)];
+  CHECK(partial > 1000, "a soft edge blends a band: %d", partial);
+  c.ch[0].wipeSoft = 0, c.ch[0].wipeBorder = 12, c.ch[0].wipeBorderCol = 0xF80;
+  c.render(3, bord);
+  int bordered = 0;
+  for (Rgb15 v : bord.px) bordered += v == widen(0xF80);
+  CHECK(bordered > 500 && bordered < 20000, "a border along the edge: %d", bordered);
+  c.ch[0].wipeBorder = 0, c.ch[0].wipeRev = true;
+  c.render(3, rev);
+  int flipped = 0;
+  for (int i = 0; i < PIXELS; ++i) flipped += (rev.px[size_t(i)] == 0) != (hard.px[size_t(i)] == 0);
+  CHECK(flipped > PIXELS / 2, "turned round: the other side shows: %d", flipped);
+  c.ch[0].wipeRev = false, c.ch[0].wipeSoft = 30;
+  c.ch[0].wipePos = 256;
+  Picture all, whole;
+  c.render(3, all);
+  Chip w;
+  w.ch[0] = plasma(2, Blend::ADD);
+  w.render(3, whole);
+  CHECK(all.px == whole.px, "a soft wipe at 256 shows it all");
+}
+
+static void master() {
+  Chip c;
+  c.ch[0].gen = Gen::CUBE, c.ch[0].fader = 255, c.ch[0].seed = 4;
+  Chip plain = c;
+  c.master.trails = 230;
+  for (int i = 0; i < 8; ++i) c.tick(), plain.tick();
+  int litT = 0, litP = 0;
+  for (Rgb15 v : c.picture().px) litT += v != 0;
+  for (Rgb15 v : plain.picture().px) litP += v != 0;
+  CHECK(litT > litP * 2, "TRAILS: the cube leaves its trail: %d over %d", litT, litP);
+  CHECK(c.frameCost() == plain.frameCost() + uint32_t(PIXELS), "TRAILS costs a cycle a pixel");
+  Chip s;
+  s.master.strobe = 4;
+  s.tick();
+  CHECK(s.picture().px[0] == rgb15(24, 24, 24), "STROBE: a flash on its frame: %04x", s.picture().px[0]);
+  s.tick();
+  CHECK(s.picture().px[0] == 0, "and dark between");
+  Chip sc;
+  sc.ch[0] = plasma(3, Blend::ADD);
+  Chip ref = sc;
+  sc.master.scan = 255;
+  sc.tick(), ref.tick();
+  CHECK(sc.picture().px[size_t(W + 5)] == 0 && sc.picture().px[5] == ref.picture().px[5], "SCANLINES: the odd lines dark, the even as they were");
+  Chip e;
+  e.ch[0].gen = Gen::STARS, e.ch[0].fader = 255;
+  Chip eref = e;
+  e.master.echo = 6, e.master.echoMix = 255;
+  for (int i = 0; i < 9; ++i) e.tick(), eref.tick();
+  int litE = 0, litR = 0;
+  for (Rgb15 v : e.picture().px) litE += v != 0;
+  for (Rgb15 v : eref.picture().px) litR += v != 0;
+  CHECK(litE > litR, "FRAME ECHO: the held frame shows through: %d over %d", litE, litR);
+}
+
+static void title() {
+  Chip c;
+  c.title.line1 = "HELLO WORLD", c.title.line2 = "NEXT LINE", c.title.sung = 5, c.title.frac = 128, c.title.dots = 3;
+  c.tick();
+  int sung = 0, white = 0, grey = 0, dots = 0;
+  for (Rgb15 v : c.picture().px)
+    sung += v == rgb15(4, 26, 31), white += v == rgb15(31, 31, 31), grey += v == rgb15(22, 22, 24), dots += v == rgb15(31, 22, 0);
+  CHECK(sung > 100 && white > 100 && grey > 100 && dots == 48, "the sung, the waiting, the next line, three dots: %d %d %d %d", sung, white, grey, dots);
+  Chip later = c;
+  later.title.sung = 11;
+  later.tick();
+  int sung2 = 0, white2 = 0;
+  for (Rgb15 v : later.picture().px) sung2 += v == rgb15(4, 26, 31), white2 += v == rgb15(31, 31, 31);
+  CHECK(sung2 > sung && white2 == 0, "the line sung whole: %d, none left white: %d", sung2, white2);
+}
+
+static void clips() {
+  Chip c;
+  Clip &k = c.clips[2];
+  k.pal[1] = 0xF00, k.pal[2] = 0x0F0, k.pal[3] = 0x00F, k.pal[4] = 0xFFF;
+  for (int f = 0; f < 4; ++f) k.frames.push_back(std::vector<uint8_t>(size_t(PIXELS), uint8_t(f + 1)));
+  c.ch[0].gen = Gen::CLIP, c.ch[0].clip = 2, c.ch[0].fader = 255, c.ch[0].speed = 64;
+  auto at = [&](int t) { Picture p; c.render(t, p); return p.px[0]; };
+  const Rgb15 R = widen(0xF00), G = widen(0x0F0), B = widen(0x00F), Wt = widen(0xFFF);
+  CHECK(at(0) == R && at(1) == G && at(3) == Wt && at(4) == R && at(5) == G, "a clip loops whole, a frame a period");
+  c.ch[0].loopA = 1, c.ch[0].loopB = 3;
+  CHECK(at(2) == B && at(3) == G && at(4) == B && at(5) == G, "through, then its loop 1..3");
+  c.ch[0].pingpong = true;
+  CHECK(at(3) == B && at(4) == G && at(5) == G && at(6) == B, "back and forth");
+  c.ch[0].loopA = 0, c.ch[0].loopB = 0, c.ch[0].pingpong = false, c.ch[0].speed = 32;
+  CHECK(at(0) == R && at(1) == R && at(2) == G, "half speed");
+  c.ch[0].speed = 64;
+  for (int i = 0; i < 6; ++i) c.tick();
+  c.noteOn(0, 60, 100);
+  c.tick();
+  CHECK(c.picture().px[0] == R, "a note starts it again from its first frame");
+  c.ch[0].clip = 3;
+  c.tick();
+  CHECK(c.picture().px[0] == 0, "an empty slot: black");
+}
+
+static void level() {
+  Chip c;
+  c.ch[0] = plasma(1, Blend::ADD);
+  c.ch[0].level = 128;
+  CHECK(c.ch[0].opacity() == 128, "LEVEL scales the opacity: %d", c.ch[0].opacity());
+  c.ch[0].level = 0;
+  CHECK(c.frameCost() == 0, "a silent track's channel costs nothing");
+}
+
+// Everything at once, for a golden of the second pass: WORDS, a wipe, a clip, the master, the title.
+static uint32_t secondRun() {
+  Chip c;
+  c.ch[0].gen = Gen::TUNNEL, c.ch[0].seed = 3, c.ch[0].fader = 255;
+  c.ch[1].gen = Gen::WORDS, c.ch[1].text = "VSE-88", c.ch[1].fader = 255, c.ch[1].blend = Blend::KEY;
+  c.ch[2].gen = Gen::STARS, c.ch[2].fader = 200, c.ch[2].blend = Blend::SCREEN, c.ch[2].wipe = 8;
+  c.ch[3].gen = Gen::CUBE, c.ch[3].fader = 255, c.ch[3].level = 180;
+  c.master.trails = 120, c.master.scan = 64, c.master.echo = 10, c.master.echoMix = 90;
+  c.title.line1 = "ONE MACHINE", c.title.line2 = "TWO CHIPS";
+  uint32_t h = 0;
+  for (int t = 0; t < 60; ++t) {
+    c.ch[2].wipePos = t * 5;
+    c.title.sung = t / 5, c.title.frac = (t % 5) * 51;
+    if (t % 12 == 0) c.noteOn(1, 60 + t / 12, 100), c.noteOn(3, 48 + t / 6, 100);
+    c.tick();
+    h = h * 31u + c.picture().checksum();
+  }
+  return h;
 }
 
 static void vram() {
@@ -283,6 +507,13 @@ int main() {
   keyOver();
   budget();
   pitch();
+  generators();
+  wipes();
+  patterns();
+  master();
+  title();
+  clips();
+  level();
   determinism();
   vram();
   if (fails) {

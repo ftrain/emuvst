@@ -387,6 +387,7 @@ const LEGACY = {}; // pages not yet converted to commands: none (the lint fails 
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
+  if (V.vid && M.song) V.vid.background(K.now()); // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();
   G.dither(0, 0, W, H, 'desk', 'desk2');

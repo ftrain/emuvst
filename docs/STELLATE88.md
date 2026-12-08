@@ -4906,12 +4906,13 @@ AudioWorklet: audio cannot wait on it. `tests/vse88.test.mjs` (ctest `vse88wasm`
 
 **The driver** (`ui/os/vid.js`, `V.vid`): each tick it pushes the song's video into the chip (four channels, fifteen
 numbers each), follows the notes and ticks the chip once a frame period of the time gone by (at most four at once;
-after a pause it goes on from now). For now it runs while VID (or its LO-RES card) is drawn. The notes come from the
+after a pause it goes on from now). It runs while VID (or its LO-RES card) is drawn, and (43.8) whenever a song that
+uses it plays, whatever the page. The notes come from the
 status the engine already sends (30 a second): for each track with `vid` set, the pattern it plays (`cur`), its step
 and pass (`playStep`, `playPass`), and the notes the engine's `render` says that pattern plays (the mangles' output,
 cached until the song changes), walked step by step from the last tick to this one: a note on at its step, off after
-its length. So the picture is a frame late, as 43.4 says, and the audio engine is untouched. Not yet: the chord
-track's moves (`render` gives the notes as written and mangled), the followers' syllables and level, and the lanes.
+its length. So the picture is a frame late, as 43.4 says, and the audio engine is untouched. The chord track's moves,
+the syllables, the level and the cues came in the second pass (43.8).
 
 **The song** (`os/doc/schema.js`): `song.video` = `{fps: 30 | 25, channels: [4 x {gen, seed, speed, fader, blend,
 mute, solo, env: {on, a, d, s, r}, x, y, zoom}]}`, made whole on the first edit (one undo step); `track.vid` 0..4. A
@@ -4933,3 +4934,105 @@ Tests: `tests/ui/vid.js` (the tab, the chip loaded, the controls on the page, th
 valid, undo and redo, the card following the strip, one track a channel, a track's note at its step taking the
 channel's pitch and opening its envelope, stopping releasing it, the meter at four PLASMAs saying 10 FPS, 25 FPS's
 budget, the video and the sends through a save and a load); the walk reaches every `vid.*` command.
+
+### 43.8 The second pass: the rest of the chip, the followers, the lane, karaoke (2026-12-08, as built)
+
+Everything 43.1 to 43.4 asked of the chip itself is now in it, and the screen drives all of it. The first pass's
+goldens are unchanged (a new part's default leaves the picture as it was); the second pass has its own.
+
+**Generators** (its oscillators; the song's names, the API's numbers in this order): BARS, PLASMA, CYCLE (43.2), then
+TUNNEL (depth is 1/r, a checked texture flying at you; 3 cycles a pixel), STARS (400 stars out of the middle; 1),
+NOISE (snow, a new field every few frames; 1), CUBE (a cube's twelve edges in perspective, turning; 1), WORDS (the
+channel's text, up to 24 letters, in the chip's own 5x7 letters: extruded back and down in darker shades, a chrome
+face, sky over ground, a bevel on the top and left edges, each letter bobbing; 2) and CLIP (43.8's clips; 1). Pitch
+works on every one as on the first three: the pitch class turns the colours, the octave sets the scale (the tunnel's
+rings, the stars' speed, the snow's grain, the cube's size). STARS, CUBE and WORDS are drawn on black, and their black
+is left out whatever the blend.
+
+**The wipe ROM**: 32 greyscale ramps (LEFT, RIGHT, DOWN, UP, the diagonals, BOX and IRIS and DIAMOND out and in, CLOCK
+both ways, BLINDS both ways, CHECKER, DOORS and SPLIT out and in, DISSOLVE and BLOCKS, SLANT, CROSS, WAVE, SPIRAL, STAR,
+PINWHEEL, TEETH, RAIN, BANDS, BRICKS). A channel with a wipe shows where its ramp is under the wipe's position (0 none,
+256 all); a cycle a pixel more.
+
+**The master**, over the four channels in this order: TRAILS (the reverb: the brighter of the new picture and the
+last one faded by TRAILS, gun by gun), FRAME ECHO (the delay: the picture held every ECHO frames and added back by ECHO
+MIX), the karaoke title, SCANLINES (the tape: the odd lines darkened) and STROBE (a white flash). TRAILS and FRAME
+ECHO cost a cycle a pixel each, the scanlines half, the title its band of lines (2 x 20 x 320). STROBE is set in beats
+(OFF, 1 BAR, 2 BEATS, 1 BEAT, 1/2 BEAT); the screen flashes it the frame each beat begins.
+
+**The title layer** (karaoke): two lines of the chip's letters at twice their size (12 x 16, 26 a line), outlined in
+black: line 1 white, turning cyan as far as the singing has come (a letter at a time, the one being sung split
+across); line 2 grey; up to four amber dots counting in. Drawn at 320 x 200, not the 640 x 400 interlaced layer 43.1
+proposed: the picture is 320 x 200 everywhere, so the title is too.
+
+**Clips**: eight slots of clip memory (a card's 4 MB, not video RAM), each up to 64 frames of 320 x 200 with a palette
+of 256 from the 4,096. Played as a sample: a note starts its clip from the first frame; SPEED 64 is a clip frame a
+frame period; through to LOOP TO, then LOOP FROM to LOOP TO again, or back and forth (PING-PONG, the stutter). An
+import (CLIPS, IMPORT: a PNG, JPEG, GIF or WebP, a still; an MP4, WebM or MOV, its first 64 frames at 12 a second) is
+cut to fill 320 x 200, its colours to 12 bits, the 255 most used a palette (index 0 black, so a clip keys on black),
+every colour to the nearest; each frame run-length coded (count, index pairs) in base64 in the song. The song carries
+its clips, as it carries its own samples.
+
+**The followers** (43.4's four): NOTES and VELOCITY as in 43.7; a track that follows the chords is moved as the chord
+track moves (the root of the chord at the bar from the first chord's root, the shorter way round: an approximation of
+the engine's DEGREE, enough for a colour); SYLLABLES (STARTS ON: SYLLABLES) a new attack on each syllable the track
+sings, from the engine's speech status; LEVEL the track's meter on the opacity (square-rooted, so a quiet track still
+shows).
+
+**The video lane: cues** (`song.video.cues`, at most 18, kept in time order): at a bar, a channel CUT IN, CUT OUT,
+WIPE IN or WIPE OUT over so many beats with a wipe from the ROM. Before a channel's first cue it is out if that cue
+brings it in; a channel with no cues is in all the song; stopped, every channel is in (so the page shows what is being
+edited). The lane lives in the video, not in the sequencer's lanes, so the sound's lanes and their editor are
+untouched; the pattern lanes may drive video later, as routing destinations.
+
+**The song**: `song.video` adds `master {trails, echo, echoMix, strobe, scan}`, `cues [{bar, ch, do, wipe, beats}]`,
+`clips [8 x null | {name, n, pal[256], data}]`, `kara {on, t}`, and on a channel `text`, `clip`, `loopA`, `loopB`,
+`ping`, `trig` (NOTES, SYLLABLES) and `level`. An older song's video is made whole on its first edit.
+
+**The page**: the header picks what the right side shows: CHANNELS (the strips and the card; the card adds STARTS ON,
+LEVEL, and the source's own row: WORDS its text, CLIP its slot, LOOP FROM, LOOP TO and PING-PONG), MASTER (TRAILS,
+FRAME ECHO and its MIX, STROBE, SCANLINES; KARAOKE and its SINGER, with the lines now), CLIPS (the eight slots, the
+clip memory, IMPORT and delete) and CUES (a row a cue: BAR, CH, DOES, WIPE, BEATS, delete; ADD).
+
+**Running**: the chip ticks whenever a song that uses it (it has video, or a track plays a channel) plays, on any page;
+the module is loaded the first time.
+
+**Decided against, for now**: WebGL. The chip is integer code in its own wasm module at about 1.5 ms a frame (the
+first pass's figure; the second pass's generators are of the same order), drawn to the screen as RGBA; a shader would
+add a second way to draw it that could differ from the golden, for nothing the screen needs. It comes back with the
+chip's microcode (user generators), which is what it was for.
+
+**Not yet**: the karaoke's pitch bars and its live line from the microphone; "render karaoke" (a video file, WebCodecs);
+the new RIVER (the demo song rewritten to tour the machine, with words: a song first, and Paul's to judge); the
+library of public-domain clips (each download asked for first); the chip's microcode.
+
+Tests: `tests/vse88.cpp` adds the new generators (each the same each time, a note changing it, moving), WORDS (a face,
+its depth, a bevel), the 32 wipes (in range, each a ramp; a channel at 0, 256 and halfway), the master (TRAILS
+leaving a trail and its cost, STROBE, SCANLINES, FRAME ECHO), the title (sung, waiting, the next line, the dots),
+clips (looping, its loop, back and forth, half speed, a note restarting it, an empty slot) and LEVEL, and a second
+golden with all of them (0x27345c00); `tests/vse88.test.mjs` plays that scenario through the wasm module's API (the
+strings through its buffer) to the same checksum, and a clip through clip memory. `tests/ui/vid.js` adds the views,
+the sources' controls, a clip imported (quantised, coded, played, counted, deleted, undone), the master in the song
+and the chip, cues (time order, a wipe half way, out before the first IN), karaoke's lines and countdown, the chord
+track's move, LEVEL, and the chip running on NOTES while the song plays.
+
+### 43.9 The wipe pattern generator (2026-12-08, as built)
+
+The 32 ramps of 43.8 became the first family of a pattern generator, as a 1988 switcher's was: patterns made by rule
+(counters and comparators, not a ROM), so there can be hundreds. `src/vse88/Wipes.cpp` gives 372 in 17 families:
+CLASSIC (the 32), LINEAR (16 angles), BAR (a bar out from a line, 8 angles), SHAPE (18 shapes: CIRCLE, ELLIPSE,
+SQUARE, RECT, DIAMOND, PLUS, X, HEART, four stars, TRIANGLE, PENTAGON, HEXAGON, OCTAGON, CLOVER, CLOUD; each from the
+middle or a corner), CLOCK (1 to 8 hands, both ways), BLINDS (8 counts by 8 angles), CHECKER (6 sizes, square or on
+the slant), DISSOLVE (pixels to blocks, lines across and down), SPIRAL (1 to 6 arms, both ways), WAVE (a wavy edge: 6
+waves, 2 depths, 4 ways), ZIGZAG, MATRIX (a grid of little irises: dots, squares, diamonds, stars), RAYS (a starburst),
+RAIN (ragged columns), RINGS (in and out by turns), ORGANIC (a soft blob, 8 seeds) and STAIRS (blocks stepping from a
+corner). Each is scaled to run 0..255 over the screen, and named (at most 14 letters, every name its own).
+
+On a channel a wipe also has SOFT (a feathered edge, 0..64 ramp steps; the position scaled so 256 is still all of
+it), BORDER (a band along the edge, 0..32 steps, in a 12-bit colour, while the wipe is under way) and REVERSE (the
+ramp turned round: an iris that closes). A wipe costs a cycle a pixel, a soft or bordered one two. The emulator draws
+a channel's pattern once and keeps it; the hardware computes it live, so it takes no video RAM.
+
+The API names them and draws their geometry: `vse_wipe_count`, `vse_wipe_families`, `vse_wipe_family`,
+`vse_wipe_name`, `vse_wipe_family_name` (strings at `vse_buf`) and `vse_wipe_icon(id, w, h)` (the ramp sampled at up
+to 64 x 40, for the screen's preview icons). The first pass's and the second's goldens are unchanged.

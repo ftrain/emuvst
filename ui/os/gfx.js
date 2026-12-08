@@ -352,5 +352,15 @@ G.rgbaCanvas = (w, h) => {
   const img = cg.createImageData(w, h); if (!img || !img.data) return null;
   return { canvas: c, put: bytes => { img.data.set(bytes); cg.putImageData(img, 0, 0); } };
 };
+// a picture (an image, a bitmap, a video's frame now) as w x h RGBA bytes, cut to fill it (the middle kept): an import's
+G.rgbaOf = (src, w, h) => {
+  if (typeof document === 'undefined' || !document.createElement || !src) return null;
+  const c = document.createElement('canvas'); if (!c || !c.getContext) return null;
+  c.width = w; c.height = h; const cg = c.getContext('2d'); if (!cg || !cg.getImageData) return null;
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height; if (!sw || !sh) return null;
+  const k = Math.max(w / sw, h / sh), dw = sw * k, dh = sh * k;
+  cg.imageSmoothingEnabled = true; cg.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  return cg.getImageData(0, 0, w, h).data;
+};
 G.image = (img, x, y, w, h) => { try { g.imageSmoothingEnabled = false; g.drawImage(img, snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); } catch (e) { /* not ready */ } };
 })();

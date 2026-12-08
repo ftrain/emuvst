@@ -1,8 +1,9 @@
-// STELLATE 88 page: VID, the VSE-88 (docs/STELLATE88.md 43.6). The picture at twice its size, the master under it (the
-// frame rate, the budget's meter: what the next frame costs against a frame's cycles, and the rate that makes); down
-// the right the four channels as strips (the source, the blend, MUTE and SOLO, the fader, the track whose notes play
-// it), and under them the card of the channel picked: its seed and speed, where it sits and its zoom, its envelope.
-// The chip is ui/os/vid.js's. No knobs: bars and numbers, as MIX.
+// STELLATE 88 page: VID, the VSE-88 (docs/STELLATE88.md 43.6, 43.8). The picture at twice its size, the budget under it
+// (the frame rate, the meter: what the next frame costs against a frame's cycles, and the rate that makes); down the
+// right one of four views, picked in the header: CHANNELS (the four strips: the source, the blend, MUTE and SOLO, the
+// fader, the track whose notes play it; under them the card of the channel picked), MASTER (TRAILS, FRAME ECHO,
+// STROBE, SCANLINES, the karaoke lines), CLIPS (the eight slots of clip memory) and CUES (the video lane: channels cut
+// and wiped in and out on the bar). The chip is ui/os/vid.js's. No knobs: bars and numbers, as MIX.
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, U = V.U;
@@ -16,12 +17,24 @@ if (LO) { LO.EXCLUDE = LO.EXCLUDE || {}; LO.EXCLUDE['vid.*'] = "the VSE-88's VID
 
 // ======================================================================= the commands
 const chGen = (c, r) => ({ ch: rnd(r, 4) });
+const nth = a => ' (channel ' + ((a.ch | 0) + 1) + ')';
 // a channel's number: its range, its value now, its ops
-const num = (id, key, label, min, max, tip, fmt) => ({ id, label, noIcon: 'a number', tip: (c, a) => tip + ' (channel ' + ((a.ch | 0) + 1) + ')', fmt,
+const num = (id, key, label, min, max, tip, fmt) => ({ id, label, noIcon: 'a number', tip: (c, a) => tip + nth(a), fmt,
   get: (c, a) => vid.get(c.s, a.ch | 0, key), gen: (c, r) => ({ ch: rnd(r, 4), value: min + rnd(r, max - min + 1) }),
   run: (c, a) => vid.ops(c.s, a.ch | 0, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
-const flip = (id, key, label, icon, tip) => ({ id, label, icon, tip: (c, a) => tip + ' (channel ' + ((a.ch | 0) + 1) + ')', on: (c, a) => !!vid.get((c || C.ctx()).s, a.ch | 0, key), gen: chGen,
+const flip = (id, key, label, icon, tip) => ({ id, label, icon, tip: (c, a) => tip + nth(a), on: (c, a) => !!vid.get((c || C.ctx()).s, a.ch | 0, key), gen: chGen,
   run: (c, a) => vid.ops(c.s, a.ch | 0, key, vid.get(c.s, a.ch | 0, key) ? 0 : 1) });
+const choice = (id, key, label, list, tip) => ({ id, label, noIcon: 'a choice', tip: (c, a) => tip + nth(a), get: (c, a) => Math.max(0, list.indexOf(vid.get(c.s, a.ch | 0, key))),
+  gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, list.length) }), run: (c, a) => vid.ops(c.s, a.ch | 0, key, list[K.clamp(a.value | 0, 0, list.length - 1)]) });
+// the master's numbers
+const mnum = (id, key, label, min, max, tip, fmt) => ({ id, label, noIcon: 'a number', tip, fmt, get: c => vid.master(c.s)[key],
+  gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
+// a cue's values (a.k: which cue)
+const cueGen = f => (c, r) => { const n = vid.cues(c.s).length; return n ? Object.assign({ k: rnd(r, n) }, f(c, r)) : null; };
+const cueNum = (id, key, label, min, max, tip) => ({ id, label, noIcon: 'a number', tip, get: (c, a) => (vid.cues(c.s)[a.k | 0] || {})[key],
+  gen: cueGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
+const cueChoice = (id, key, label, list, tip, map) => ({ id, label, noIcon: 'a choice', tip, get: (c, a) => { const v = (vid.cues(c.s)[a.k | 0] || {})[key]; return map ? v | 0 : Math.max(0, list.indexOf(v)); },
+  gen: cueGen((c, r) => ({ value: rnd(r, list.length) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, map ? K.clamp(a.value | 0, 0, list.length - 1) : list[K.clamp(a.value | 0, 0, list.length - 1)]) });
 const NUMS = [
   num('vid.fader', 'fader', 'FADER', 0, 255, 'How much of the channel is in the picture', v => Math.round(v * 100 / 255) + '%'),
   num('vid.seed', 'seed', 'SEED', 1, 9999, 'The generator\'s seed, which sets its colours and shapes'),
@@ -33,31 +46,69 @@ const NUMS = [
   num('vid.d', 'env.d', 'DECAY', 0, 120, 'Frames from the peak to the sustain', v => v + 'F'),
   num('vid.s', 'env.s', 'SUSTAIN', 0, 255, 'How much of the channel shows while the note is held', v => Math.round(v * 100 / 255) + '%'),
   num('vid.r', 'env.r', 'RELEASE', 0, 120, 'Frames from the note\'s end to nothing', v => v + 'F'),
+  num('vid.loopA', 'loopA', 'LOOP FROM', 0, 63, 'The clip\'s loop starts at this frame', v => 'F' + (v + 1)),
+  num('vid.loopB', 'loopB', 'LOOP TO', 0, 64, 'The clip\'s loop ends at this frame. 0 is its end', v => v ? 'F' + v : 'END'),
+  mnum('vid.trails', 'trails', 'TRAILS', 0, 255, 'How much of the last picture stays, fading. The master\'s reverb', v => v ? Math.round(v * 100 / 255) + '%' : 'OFF'),
+  mnum('vid.echo', 'echo', 'FRAME ECHO', 0, 60, 'The picture held every so many frames and mixed back. 0 is off', v => v ? v + 'F' : 'OFF'),
+  mnum('vid.echoMix', 'echoMix', 'ECHO MIX', 0, 255, 'How much of the held picture comes back', v => Math.round(v * 100 / 255) + '%'),
+  mnum('vid.scan', 'scan', 'SCANLINES', 0, 255, 'The odd lines darkened, as a tube shows them', v => v ? Math.round(v * 100 / 255) + '%' : 'OFF'),
+  cueNum('vid.cueBar', 'bar', 'BAR', 0, 999, 'The bar the cue starts on'),
+  cueNum('vid.cueBeats', 'beats', 'BEATS', 1, 64, 'How many beats a wipe takes'),
 ];
 const R = {}; for (const n of NUMS) R[n.id] = Object.assign({}, n.range, n.fmt ? { fmt: n.fmt } : {});
+const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
+const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (c ? c.name : 'EMPTY'); };
 C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
-  { id: 'vid.gen', label: 'SOURCE', noIcon: 'a choice', tip: (c, a) => 'The generator channel ' + ((a.ch | 0) + 1) + ' draws', get: (c, a) => Math.max(0, vid.GENS.indexOf(vid.get(c.s, a.ch | 0, 'gen'))),
-    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, vid.GENS.length) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'gen', vid.GENS[K.clamp(a.value | 0, 0, vid.GENS.length - 1)]) },
-  { id: 'vid.blend', label: 'BLEND', noIcon: 'a choice', tip: (c, a) => 'How channel ' + ((a.ch | 0) + 1) + ' goes over the channels before it', get: (c, a) => Math.max(0, vid.BLENDS.indexOf(vid.get(c.s, a.ch | 0, 'blend'))),
-    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, vid.BLENDS.length) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'blend', vid.BLENDS[K.clamp(a.value | 0, 0, vid.BLENDS.length - 1)]) },
+  choice('vid.gen', 'gen', 'SOURCE', vid.GENS, 'What the channel draws'),
+  choice('vid.blend', 'blend', 'BLEND', vid.BLENDS, 'How the channel goes over the channels before it'),
+  choice('vid.trig', 'trig', 'STARTS ON', vid.TRIGS, 'Starts the envelope on notes, or on syllables too'),
   flip('vid.mute', 'mute', 'MUTE', 'mute', 'Leave the channel out of the picture'),
   flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
   flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope'),
-  { id: 'vid.from', label: 'NOTES FROM', noIcon: 'a choice', tip: (c, a) => 'The track whose notes play channel ' + ((a.ch | 0) + 1),
+  flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
+  flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
+  { id: 'vid.text', label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says, 24 letters at most' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
+    gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE', 'RIVER', 'VSE-88', 'HELLO', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').toUpperCase().slice(0, 24)) },
+  { id: 'vid.clip', label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
+    gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', K.clamp(a.value | 0, 0, 7)) },
+  { id: 'vid.from', label: 'NOTES FROM', noIcon: 'a choice', tip: (c, a) => 'The track whose notes play the channel' + nth(a),
     get: (c, a) => vid.fromOf(c.s, a.ch | 0) + 1, gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.fromOps(c.s, a.ch | 0, (a.value | 0) - 1) },
   { id: 'vid.fps', label: 'FRAME RATE', noIcon: 'a choice', tip: 'The chip\'s frame rate. 25 in Europe, with more cycles a frame',
     get: c => vid.of(c.s).fps === 25 ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.fpsOps(c.s, vid.FPS[(a.value | 0) ? 1 : 0]) },
-  { id: 'vid.sel', label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show channel ' + ((a.ch | 0) + 1) + '\'s card', on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
+  { id: 'vid.sel', label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
+  { id: 'vid.view', label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, 3)] : 'What the right side shows',
+    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, 3); } },
+  // the master
+  { id: 'vid.strobe', label: 'STROBE', noIcon: 'a choice', tip: 'A white flash on the beat, every so many beats', get: c => vid.master(c.s).strobe | 0,
+    gen: (c, r) => ({ value: rnd(r, vid.STROBES.length) }), run: (c, a) => vid.masterOps(c.s, 'strobe', K.clamp(a.value | 0, 0, vid.STROBES.length - 1)) },
+  { id: 'vid.kara', label: 'KARAOKE', icon: 'rename', tip: 'The singer\'s lines over the picture, sung a syllable at a time', on: c => !!vid.kara((c || C.ctx()).s).on, gen: () => ({}),
+    run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
+  { id: 'vid.karaFrom', label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
+    gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', K.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
+  // clips
+  { id: 'vid.clipImport', label: 'IMPORT', icon: 'import', tip: (c, a) => 'A picture or a film into clip slot ' + ((a.slot | 0) + 1), gen: (c, r) => ({ slot: rnd(r, 8) }),
+    run: (c, a) => { vid.importFile(K.clamp(a.slot | 0, 0, 7)); } },
+  { id: 'vid.clipTest', label: 'TEST CARD', icon: 'star', tip: (c, a) => 'Colour bars in clip slot ' + ((a.slot | 0) + 1) + ', a line sweeping across', gen: (c, r) => ({ slot: rnd(r, 8) }),
+    run: (c, a) => vid.clipOps(c.s, K.clamp(a.slot | 0, 0, 7), vid.testCard()) },
+  { id: 'vid.clipDel', label: 'DELETE CLIP', icon: 'del', tip: (c, a) => 'Empty clip slot ' + ((a.slot | 0) + 1), when: (c, a) => !!vid.clips(c.s)[a.slot | 0], needs: c => vid.clips(c.s).some(Boolean) ? null : ['vid.clipTest', { slot: 0 }],
+    gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
+  // cues
+  { id: 'vid.cueAdd', label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
+    run: c => { const l = vid.cues(c.s), last = l[l.length - 1]; return vid.cueAddOps(c.s, last ? { bar: Math.min(999, last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % 32 } : { bar: 0, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+  { id: 'vid.cueDel', label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
+  cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
+  cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
+  cueChoice('vid.cueWipe', 'wipe', 'WIPE', vid.WIPES, 'The wipe, from the ROM\'s 32', true),
 ]));
 const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, extra || {});
 
 // ======================================================================= drawing
 const CHCOL = ['t0', 't2', 't4', 't6'];
 function draw(r) {
-  const c = V.header(r, 'VID', 'pVid');
+  const c = V.header(r, 'VID', 'pVid'), ui = vid.ui(), s = M.song;
+  K.seg('vid.view', r.x + r.w - 346, r.y + 4, 340, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black' }));
   if (!vid.ready() && vid.state !== 'NONE') vid.load();
   vid.pump(K.now());
-  const ui = vid.ui(), s = M.song;
   // ---- the picture, twice its size
   const px = c.x + 8, py = c.y + 2, pw = vid.W * 2, ph = vid.H * 2;
   G.fill(px - 2, py - 2, pw + 4, ph + 4, 'black');
@@ -66,11 +117,17 @@ function draw(r) {
   else if (vid.ready()) G.fill(px, py, pw, ph, 'black');
   else { G.fill(px, py, pw, ph, 'g2'); K.label('vid.none', px + 12, py + ph / 2, pw - 24, vid.state === 'NONE' ? 'THE VSE-88 IS NOT HERE: ' + vid.why.toUpperCase() : 'THE VSE-88 IS STARTING', 'white', 'ui', 'center'); }
   K.region(px, py, pw, ph, { id: 'vid.pic', cmd: 'vid.sel', args: { ch: ui.sel }, tip: 'The picture, 320 by 200, its four channels mixed' });
-  master(px, py + ph + 6, pw, c.y + c.h - (py + ph + 6) - 4);
-  // ---- the channels, down the right; the card of the one picked under them
-  const sx = px + pw + 12, sw = c.x + c.w - 6 - sx, sh = 70;
-  CH.forEach(i => strip(i, sx, c.y + 2 + i * (sh + 4), sw, sh, s, ui.sel === i));
-  card(ui.sel, sx, c.y + 2 + 4 * (sh + 4) + 2, sw, c.y + c.h - 4 - (c.y + 2 + 4 * (sh + 4) + 2), s);
+  budget(px, py + ph + 6, pw, c.y + c.h - (py + ph + 6) - 4);
+  // ---- the view, down the right
+  const sx = px + pw + 12, sw = c.x + c.w - 6 - sx, top = c.y + 2, h = c.y + c.h - 4 - top;
+  if (ui.view === 1) master(sx, top, sw, h, s);
+  else if (ui.view === 2) clips(sx, top, sw, h, s);
+  else if (ui.view === 3) cues(sx, top, sw, h, s);
+  else {
+    const sh = 70;
+    CH.forEach(i => strip(i, sx, top + i * (sh + 4), sw, sh, s, ui.sel === i));
+    card(ui.sel, sx, top + 4 * (sh + 4) + 2, sw, h - (4 * (sh + 4) + 2), s);
+  }
 }
 
 function strip(i, x, y, w, h, s, on) {
@@ -94,8 +151,9 @@ function strip(i, x, y, w, h, s, on) {
 function card(i, x, y, w, h, s) {
   if (h < 60) return;
   G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');
-  K.label('vid.card', x + 8, y + 11, w - 16, 'CHANNEL ' + (i + 1) + ' · ' + vid.get(s, i, 'gen'), 'ink', 'title');
-  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = k => y + 26 + k * 24, f = (id, col, k, o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
+  const gen = vid.get(s, i, 'gen');
+  K.label('vid.card', x + 8, y + 11, w - 16, 'CHANNEL ' + (i + 1) + ' · ' + gen, 'ink', 'title');
+  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10), row = k => y + 24 + k * 22, f = (id, col, k, o) => K.field(id + i, cs[col][0], row(k), cs[col][1], 18, bind(id, { ch: i }, o));
   f('vid.seed', 0, 0, { label: 'SEED', lw: 58 }); f('vid.speed', 1, 0, { label: 'SPEED', lw: 58 });
   f('vid.x', 0, 1, { label: 'X', lw: 58 }); f('vid.y', 1, 1, { label: 'Y', lw: 58 });
   f('vid.zoom', 0, 2, { label: 'ZOOM', lw: 58, step: 8 });
@@ -103,9 +161,76 @@ function card(i, x, y, w, h, s) {
   const env = !!vid.get(s, i, 'env.on'), g = env ? {} : { disabled: true };
   f('vid.a', 0, 3, Object.assign({ label: 'ATTACK', lw: 58 }, g)); f('vid.d', 1, 3, Object.assign({ label: 'DECAY', lw: 58 }, g));
   f('vid.s', 0, 4, Object.assign({ label: 'SUSTAIN', lw: 58 }, g)); f('vid.r', 1, 4, Object.assign({ label: 'RELEASE', lw: 58 }, g));
+  K.seg('vid.trig' + i, cs[0][0], row(5), cs[0][1], 18, Object.assign(bind('vid.trig', { ch: i }), { opts: ['NOTES', 'SYLLABLES'] }));
+  K.button('vid.level' + i, cs[1][0], row(5), cs[1][1], 18, { cmd: 'vid.level', args: { ch: i }, label: 'LEVEL', icon: 'speaker' });
+  // what the source needs: WORDS its text, CLIP its slot and loop
+  if (gen === 'WORDS') K.textField('vid.text' + i, x + 8, row(6), w - 16, 18, Object.assign(bind('vid.text', { ch: i }), { set: v => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 24, placeholder: 'what it says…' }));
+  else if (gen === 'CLIP') {
+    const q = K.cols(x + 8, w - 16, ['1fr', 64, 64, 22], 4);
+    K.pick('vid.clip' + i, q[0][0], row(6), q[0][1], 18, bind('vid.clip', { ch: i }, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
+    K.field('vid.loopA' + i, q[1][0], row(6), q[1][1], 18, bind('vid.loopA', { ch: i }, { label: null }));
+    K.field('vid.loopB' + i, q[2][0], row(6), q[2][1], 18, bind('vid.loopB', { ch: i }, { label: null }));
+    K.button('vid.ping' + i, q[3][0], row(6), q[3][1], 18, { cmd: 'vid.ping', args: { ch: i }, icon: 'loop' });
+  } else K.elide('vid.hint' + i, x + 8, row(6) + 9, w - 16, 'ITS SEED SETS ITS LOOK, A NOTE ITS COLOUR AND SCALE', 'g5', 'small');
 }
 
-function master(x, y, w, h) {
+function panel(x, y, w, h, title) { G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8'); K.label('vid.t.' + title, x + 8, y + 11, w - 16, title, 'ink', 'title'); }
+
+function master(x, y, w, h, s) {
+  panel(x, y, w, 200, 'MASTER');
+  const bar = (id, k) => K.bar(id, x + 8, y + 26 + k * 24, w - 16, 18, Object.assign(bind(id, {}), { label: C.get(id).label, set: K.onChange(bind(id, {})), col: 'amber' }));
+  bar('vid.trails', 0);
+  const cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10);
+  K.field('vid.echo', cs[0][0], y + 50, cs[0][1], 18, bind('vid.echo', {}, { label: 'ECHO', lw: 50 }));
+  K.bar('vid.echoMix', cs[1][0], y + 50, cs[1][1], 18, Object.assign(bind('vid.echoMix', {}), { label: 'MIX', set: K.onChange(bind('vid.echoMix', {})), col: 'amber' }));
+  K.pick('vid.strobe', x + 8, y + 74, w - 16, 18, bind('vid.strobe', {}, { label: 'STROBE', opts: vid.STROBES }));
+  bar('vid.scan', 3);
+  K.elide('vid.mhint', x + 8, y + 132, w - 16, 'OVER THE FOUR CHANNELS, IN THIS ORDER', 'g5', 'small');
+  // the karaoke lines
+  const ky = y + 208;
+  panel(x, ky, w, 96, 'KARAOKE');
+  const k = vid.kara(s);
+  K.button('vid.kara', x + 8, ky + 26, 110, 18, { cmd: 'vid.kara', label: 'KARAOKE', icon: 'rename' });
+  K.pick('vid.karaFrom', x + 124, ky + 26, w - 132, 18, bind('vid.karaFrom', {}, { label: 'SINGER', opts: ['NONE'].concat(s.tracks.map(t => t.name)) }));
+  const tt = vid.titleNow;
+  K.elide('vid.kline', x + 8, ky + 60, w - 16, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
+  K.elide('vid.kline2', x + 8, ky + 76, w - 16, k.on && tt ? tt.l2 : '', 'g5', 'small');
+}
+
+function clips(x, y, w, h, s) {
+  panel(x, y, w, h, 'CLIPS');
+  const used = vid.clipBytes(s);
+  K.elide('vid.cmem', x + 8, y + 30, w - 16, 'CLIP MEMORY ' + Math.round(used / 1024) + ' OF ' + Math.round(vid.CLIP_RAM / 1024) + ' KB', 'g5', 'small');
+  SLOTS.forEach(k => {
+    const ry = y + 44 + k * 26, c = vid.clips(s)[k];
+    G.fill(x + 8, ry, w - 16, 22, k % 2 ? 'g13' : 'g11');
+    K.elide('vid.cl' + k, x + 14, ry + 11, w - 178, slotName(s, k) + (c ? ' · ' + c.n + (c.n === 1 ? ' FRAME' : ' FRAMES') : ''), c ? 'ink' : 'g6', 'ui');
+    K.button('vid.clipImport' + k, x + w - 160, ry + 2, 90, 18, { cmd: 'vid.clipImport', args: { slot: k }, label: 'IMPORT', icon: 'import' });
+    K.button('vid.clipTest' + k, x + w - 64, ry + 2, 22, 18, { cmd: 'vid.clipTest', args: { slot: k }, icon: 'star' });
+    if (c) K.button('vid.clipDel' + k, x + w - 36, ry + 2, 22, 18, { cmd: 'vid.clipDel', args: { slot: k }, icon: 'del' });
+  });
+  K.elide('vid.chint', x + 8, y + 44 + 8 * 26 + 12, w - 16, 'A PICTURE OR A FILM, CUT TO 320 BY 200 AND 255 COLOURS', 'g5', 'small');
+}
+
+function cues(x, y, w, h, s) {
+  panel(x, y, w, h, 'CUES');
+  K.button('vid.cueAdd', x + w - 98, y + 3, 90, 18, { cmd: 'vid.cueAdd', label: 'ADD', icon: 'plus' });
+  const cs = K.cols(x + 8, w - 16, [46, 38, '1fr', 78, 38, 18], 3), hy = y + 32;
+  ['BAR', 'CH', 'DOES', 'WIPE', 'BEATS'].forEach((t, j) => K.label('vid.ch.' + t, cs[j][0], hy, cs[j][1], t, 'g5', 'small'));
+  const l = vid.cues(s);
+  if (!l.length) K.elide('vid.cnone', x + 8, hy + 24, w - 16, 'NO CUES: EVERY CHANNEL IN, ALL THE SONG', 'g5', 'small');
+  l.forEach((cue, k) => {
+    const ry = hy + 10 + k * 22, cut = /^CUT/.test(cue.do);
+    K.field('vid.cueBar' + k, cs[0][0], ry, cs[0][1], 18, bind('vid.cueBar', { k }, { label: null, fmt: v => String(v + 1) }));
+    K.pick('vid.cueCh' + k, cs[1][0], ry, cs[1][1], 18, bind('vid.cueCh', { k }, { label: null, opts: ['1', '2', '3', '4'] }));
+    K.pick('vid.cueDo' + k, cs[2][0], ry, cs[2][1], 18, bind('vid.cueDo', { k }, { label: null, opts: vid.CUE_DO }));
+    K.pick('vid.cueWipe' + k, cs[3][0], ry, cs[3][1], 18, bind('vid.cueWipe', { k }, Object.assign({ label: null, opts: vid.WIPES }, cut ? { disabled: true } : {})));
+    K.field('vid.cueBeats' + k, cs[4][0], ry, cs[4][1], 18, bind('vid.cueBeats', { k }, Object.assign({ label: null }, cut ? { disabled: true } : {})));
+    K.button('vid.cueDel' + k, cs[5][0], ry, cs[5][1], 18, { cmd: 'vid.cueDel', args: { k }, icon: 'del' });
+  });
+}
+
+function budget(x, y, w, h) {
   if (h < 40) return;
   G.fill(x, y, w, h, 'g12'); G.frame(x, y, w, h, 'g8');
   K.seg('vid.fps', x + 6, y + 6, 150, 20, Object.assign(bind('vid.fps', {}), { opts: ['30 FPS', '25 FPS'] }));
