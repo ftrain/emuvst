@@ -5091,3 +5091,8 @@ the way in: what has passed gold, the note under the line lit, what is coming bl
 The screen sends them each tick (`vse_pitch_clear`, `vse_pitch_add(start, len, note)`, 1/16 steps from now, at most
 64); the band costs 2 cycles a pixel over its 36 lines. The live line and the score (the microphone and a pitch
 tracker) are not built.
+
+**At start-up** (13.8) the VSE-88 is a line among the systems, after the MXA-88: its module loaded then (so VID is
+ready when it opens), "4 CHANNELS, 512K VIDEO RAM", or "NOT IN THIS BUILD" where the module is not there. Its video
+RAM is in the memory map (M.MEMORY.vse, at $C00000) and the memory test counts it; the chip's own count must fit it.
+On WIPES with no cue the edge row is a line saying SOFT, EDGE and REVERSE belong to a cue.

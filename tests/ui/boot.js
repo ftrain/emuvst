@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
   T['boot: every line on the start-up screen is a step that happened, in order, with what it found'] = async () => {
     const lines = BS.lines();
     assert(lines.length >= 15, 'the harness start wrote its steps: ' + lines.map(l => l.id).join(' '));
-    for (const id of ['engine', 'samples', 'tables', 'isd', 'dsp', 'mxa', 'songs', 'song', 'sounds', 'effects', 'grooves', 'band']) assert(B.line(id), 'a line for ' + id);
+    for (const id of ['engine', 'samples', 'tables', 'isd', 'dsp', 'mxa', 'vse', 'songs', 'song', 'sounds', 'effects', 'grooves', 'band']) assert(B.line(id), 'a line for ' + id);
     for (const l of lines) { assert.strictEqual(l.state, 'ok', l.id + ' done'); assert(l.detail, l.id + ' says what it found'); assert(G.hasIcon(l.icon), l.id + ': icon ' + l.icon); }
     for (let i = 1; i < lines.length; ++i) assert(lines[i].t >= lines[i - 1].t, 'in the order they began');
     assert(/^\d+(\.\d)? MB, \d+ SAMPLES$/.test(B.line('samples').detail), 'the sample ROM: its real size and count: ' + B.line('samples').detail);
@@ -29,9 +29,14 @@ module.exports = (H, assert) => {
     for (const x of ext) assert(G.iconSizes(x.icon).includes(16) && G.iconSizes(x.icon).includes(32), x.icon + ' at 16 and 32');
     // the memory test's sizes are the memory map's (one place: M.MEMORY), the sample ROM's its real size
     const regs = BS.regions();
-    assert.deepStrictEqual(regs.map(r => r.name), ['ROM', 'RAM', 'VIDEO', 'SAMPLE ROM', 'SAMPLE RAM']);
+    assert.deepStrictEqual(regs.map(r => r.name), ['ROM', 'RAM', 'VIDEO', 'VSE-88', 'SAMPLE ROM', 'SAMPLE RAM']);
+    // the VSE-88 among the systems: its module loaded, its video RAM the memory map's, which the chip's own count fits
+    const vse = B.line('vse'), vid = V.vid;
+    assert.strictEqual(vse.label, 'VSE-88'); assert(vid.ready(), 'the chip loaded at start');
+    assert.strictEqual(vse.detail, '4 CHANNELS, ' + (H.M.MEMORY.vse.size >> 10) + 'K VIDEO RAM', 'its video RAM: ' + vse.detail);
+    assert.strictEqual(regs[3].size, 512 * 1024, 'the VSE-88\'s 512 KB'); assert(vid.meter().vram <= regs[3].size, 'the chip\'s video RAM fits it: ' + vid.meter().vram);
     assert.strictEqual(regs[1].size, H.M.MEMORY.ram.size);
-    assert.strictEqual(regs[3].size, H.M.BUDGET.rom, 'the sample ROM: the chip budget'); assert.strictEqual(regs[4].size, H.M.song.machine && H.M.song.machine.expanded ? H.M.BUDGET.ramExpanded : H.M.BUDGET.ram, 'the sample RAM: the budget, by the card');
+    assert.strictEqual(regs[4].size, H.M.BUDGET.rom, 'the sample ROM: the chip budget'); assert.strictEqual(regs[5].size, H.M.song.machine && H.M.song.machine.expanded ? H.M.BUDGET.ramExpanded : H.M.BUDGET.ram, 'the sample RAM: the budget, by the card');
   };
 
   T['boot: HI-RES, the lines land one by one over MIN_MS and never before they happen; then it hands over'] = async () => {

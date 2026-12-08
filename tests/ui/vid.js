@@ -167,6 +167,11 @@ module.exports = (H, assert) => {
     vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
     H.page('vid'); await vid.load(); await H.tick(2);
     assert.strictEqual(vid.WIPE_COUNT, vid.mod._vse_wipe_count(), 'the sheet knows every wipe the chip has');
+    // with no cue, the sheet's edge row says whose it is, and nothing reads undefined
+    const cues0 = M.song.video ? M.song.video.cues.length : 0;
+    if (!cues0) { C.exec('vid.view', { value: 4 }); H.page('vid');
+      assert(!H.hit('vid.cueSoft') && H.texts.some(x => /BELONG TO A CUE/.test(x.s)), 'no cue: no edge fields, a line saying why');
+      assert(!H.texts.some(x => /undefin/i.test(x.s)), 'nothing reads undefined'); }
     // ---- WORDS: its font and look, on the card and in the chip
     C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 1 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') });
     C.exec('vid.fader', { ch: 1, value: 255 }); C.exec('vid.text', { ch: 1, value: 'Stellate/88' });

@@ -150,6 +150,7 @@ function boot(opts = {}) {
   require(R + 'bridge.js');
   if (fs.existsSync(R + 'stellate.js')) { try { const B = require(R + 'stellate.js'); if (B.setGenres) B.setGenres(JSON.parse(fs.readFileSync(R + 'genres.json'))); if (B.usePresets) B.usePresets({ patches: JSON.parse(fs.readFileSync(R + 'presets/patches.json')), kits: JSON.parse(fs.readFileSync(R + 'presets/kits.json')) }); } catch (e) { errors.push('stellate.js: ' + e.message); } }
   window.S88G = undefined;
+  global.VSE88 = require(R + 'vse88.js'); // (the VSE-88's module, as index.html's script would give it: the start-up log loads it)
   for (const f of OS) {
     require(R + f);
     if (f === 'os/gfx.js') { const G = window.S88G; G.measure = (s, f2) => { const F = G.FONTS[f2]; return measureCss(s, F.css); }; }
@@ -190,7 +191,7 @@ function boot(opts = {}) {
   H.key = (key, o = {}) => { const e = Object.assign({ key, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false }, o); winH.keydown && winH.keydown(e); winH.keyup && winH.keyup(e); H.frames(1); };
   H.type = s => { for (const ch of s) H.key(ch); };
   H.page = key => { if (key === 'arrange') H.V.U.arrange.view = 0; H.V.go(key); H.frames(2); }; // ('perform': ARRANGE's PERFORM view)
-  H.ready = (async () => { await engReady; await H.M.ready; await H.V.ready; await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
+  H.ready = (async () => { await engReady; await H.M.ready; await H.V.ready; if (H.V.vid) await H.V.vid.load(); await H.tick(5); H.frames(3); await H.tick(3); H.frames(2); return H; })();
   return H;
 }
 module.exports = { boot };

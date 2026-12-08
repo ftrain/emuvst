@@ -41,6 +41,7 @@ M.MEMORY = {
   rom: { at: 0x000000, size: 1 << 20 },      // DMAOS ROM, 1 MB
   ram: { at: 0x100000, size: 8 << 20 },      // RAM, 8 MB, eight banks of 1 MB
   vram: { at: 0xA00000, size: 640 << 10 },   // the VDP-88's framebuffer: 1024 x 640, a byte a pixel
+  vse: { at: 0xC00000, size: 512 << 10 },    // the VSE-88's video RAM (spec 43.1; src/vse88 VRAM_BYTES)
   get sampleRom() { return (M.BUDGET && M.BUDGET.rom) || 0; }, // 0: the size of the sample library as loaded (samples.wav)
   get sampleRam() { const B = M.BUDGET; return !B ? 0 : M.song && M.song.machine && M.song.machine.expanded ? B.ramExpanded : B.ram; },
 };

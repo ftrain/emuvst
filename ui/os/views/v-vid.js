@@ -31,7 +31,7 @@ const mnum = (id, key, label, min, max, tip, fmt) => ({ id, label, noIcon: 'a nu
   gen: (c, r) => ({ value: min + rnd(r, max - min + 1) }), run: (c, a) => vid.masterOps(c.s, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 // a cue's values (a.k: which cue)
 const cueGen = f => (c, r) => { const n = vid.cues(c.s).length; return n ? Object.assign({ k: rnd(r, n) }, f(c, r)) : null; };
-const cueNum = (id, key, label, min, max, tip) => ({ id, label, noIcon: 'a number', tip, get: (c, a) => (vid.cues(c.s)[a.k | 0] || {})[key],
+const cueNum = (id, key, label, min, max, tip) => ({ id, label, noIcon: 'a number', tip, get: (c, a) => { const v = (vid.cues(c.s)[a.k | 0] || {})[key]; return v == null ? min : v; },
   gen: cueGen((c, r) => ({ value: min + rnd(r, max - min + 1) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, K.clamp(Math.round(+a.value || 0), min, max)), range: { min, max } });
 const cueChoice = (id, key, label, list, tip, map) => ({ id, label, noIcon: 'a choice', tip, get: (c, a) => { const v = (vid.cues(c.s)[a.k | 0] || {})[key]; return map ? v | 0 : Math.max(0, list.indexOf(v)); },
   gen: cueGen((c, r) => ({ value: rnd(r, list.length) })), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, key, map ? K.clamp(a.value | 0, 0, list.length - 1) : list[K.clamp(a.value | 0, 0, list.length - 1)]) });
@@ -265,11 +265,13 @@ function wipes(x, y, w, h, s) {
   K.pick('vid.wipeFam', x + 8, y + 24, Math.min(170, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
   K.elide('vid.wfor', x + 186, y + 33, w - 194, cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : 'ADD A CUE TO GIVE IT A WIPE', cue ? 'ink' : 'g5', 'small');
   // the cue's edge: SOFT, BORDER and its colour, REVERSE
-  const ey = y + 48, ec = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', 22], 4), dis = cue ? {} : { disabled: true };
-  K.field('vid.cueSoft', ec[0][0], ey, ec[0][1], 18, bind('vid.cueSoft', { k }, Object.assign({ label: 'SOFT', lw: 34 }, dis)));
-  K.field('vid.cueBorder', ec[1][0], ey, ec[1][1], 18, bind('vid.cueBorder', { k }, Object.assign({ label: 'EDGE', lw: 34 }, dis)));
-  K.pick('vid.cueBcol', ec[2][0], ey, ec[2][1], 18, bind('vid.cueBcol', { k }, Object.assign({ label: null, opts: vid.BCOLS }, dis)));
-  K.button('vid.cueRev', ec[3][0], ey, ec[3][1], 18, Object.assign({ cmd: 'vid.cueRev', args: { k }, icon: 'flip' }, dis));
+  const ey = y + 48, ec = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', 22], 4);
+  if (cue) {
+    K.field('vid.cueSoft', ec[0][0], ey, ec[0][1], 18, bind('vid.cueSoft', { k }, { label: 'SOFT', lw: 34 }));
+    K.field('vid.cueBorder', ec[1][0], ey, ec[1][1], 18, bind('vid.cueBorder', { k }, { label: 'EDGE', lw: 34 }));
+    K.pick('vid.cueBcol', ec[2][0], ey, ec[2][1], 18, bind('vid.cueBcol', { k }, { label: null, opts: vid.BCOLS }));
+    K.button('vid.cueRev', ec[3][0], ey, ec[3][1], 18, { cmd: 'vid.cueRev', args: { k }, icon: 'flip' });
+  } else K.elide('vid.wedge', x + 8, ey + 9, w - 16, 'SOFT, EDGE AND REVERSE BELONG TO A CUE. ADD ONE ON CUES', 'g5', 'small');
   const list = vid.familyOf(K.clamp(ui.fam | 0, 0, nf - 1)), cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16) / cols), th = Math.round(tw * 40 / 64) + 14;
   const rows = Math.max(1, Math.floor((h - 100) / th)), per = cols * rows, pages = Math.max(1, Math.ceil(list.length / per));
   if (ui.page < 0) ui.page = cue ? Math.max(0, Math.floor(list.indexOf(cue.wipe | 0) / per)) : 0; // (opened from a cue: its page)
@@ -298,7 +300,7 @@ function budget(x, y, w, h) {
     G.fill(bx + 1, y + 7, Math.round((bw - 2) * Math.min(1, f / 4)), 18, col);
     for (let k = 1; k < 4; ++k) G.fill(bx + Math.round(bw * k / 4), y + 6, 1, 20, 'wellLine2');
     K.label('vid.load', bx + 6, y + 16, bw - 12, 'BUDGET ' + Math.round(f * 100) + '% · ' + (Math.round(m.rate * 10) / 10) + ' FPS', 'white', 'small');
-    K.elide('vid.info', x + 8, y + 38, w - 16, 'FRAME ' + m.frame + ' · ' + m.drawn + ' DRAWN · VIDEO RAM ' + Math.round(m.vram / 1024) + ' OF 512 KB · ' + vid.notesSent + ' NOTES', 'g5', 'small');
+    K.elide('vid.info', x + 8, y + 38, w - 16, 'FRAME ' + m.frame + ' · ' + m.drawn + ' DRAWN · VIDEO RAM ' + Math.round(m.vram / 1024) + ' OF ' + (M.MEMORY.vse.size >> 10) + ' KB · ' + vid.notesSent + ' NOTES', 'g5', 'small');
   }
   K.region(bx, y + 6, bw, 20, { id: 'vid.meter', cmd: 'vid.fps', tip: 'What a frame costs. Over budget, the frame rate falls' });
 }

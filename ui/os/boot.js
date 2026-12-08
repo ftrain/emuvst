@@ -143,7 +143,7 @@ const rule = (x, y, w, h) => { for (let i = 0; i < 8; ++i) { const a = Math.roun
 const KB = 1024;
 // the regions counted, from the memory map: [name, address, bytes]; the sample ROM's size once it is known
 BS.regions = () => {
-  const mm = M.MEMORY || {}, out = [['ROM', mm.rom], ['RAM', mm.ram], ['VIDEO', mm.vram]].filter(([, r]) => r && r.size).map(([n, r]) => ({ name: n, at: r.at, size: r.size }));
+  const mm = M.MEMORY || {}, out = [['ROM', mm.rom], ['RAM', mm.ram], ['VIDEO', mm.vram], ['VSE-88', mm.vse]].filter(([, r]) => r && r.size).map(([n, r]) => ({ name: n, at: r.at, size: r.size }));
   const sl = B.line('samples'), srom = mm.sampleRom || (sl && sl.bytes) || 0;
   if (srom) out.push({ name: 'SAMPLE ROM', at: null, size: srom });
   if (mm.sampleRam) out.push({ name: 'SAMPLE RAM', at: null, size: mm.sampleRam });

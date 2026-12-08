@@ -506,6 +506,18 @@ vid.iconRunning = (i, now, e) => {
   return animIcon.canvas;
 };
 
+// ======================================================================= the start-up log (13.8)
+// The VSE-88 among the systems: its module loaded at start (so VID is ready when it opens), its channels and its
+// video RAM (the memory map's, which the chip's own count must fit); a build without the module says so, and goes on
+const Bt = window.S88Boot;
+if (Bt && Bt.begin) {
+  Bt.begin('vse', 'VSE-88', { icon: 'bt:vse' });
+  Promise.resolve(vid.load()).then(() => {
+    const kb = ((M.MEMORY && M.MEMORY.vse && M.MEMORY.vse.size) || 0) >> 10;
+    Bt.done('vse', mod ? '4 CHANNELS, ' + kb + 'K VIDEO RAM' : 'NOT IN THIS BUILD', mod ? { vram: kb << 10 } : {});
+  });
+}
+
 // ======================================================================= the page's icon (a monitor showing colour bars)
 // Drawn, not typed: a bezel ('m' material), its screen outlined, three bars (FLAT red, green, blue), a neck and a foot.
 const monitor = n => {
