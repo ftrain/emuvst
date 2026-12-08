@@ -1,7 +1,7 @@
-// Writes the STELLATE 88 demo songs into ui/songs/ as version 3 songs (docs/STELLATE88.md section 11). The hand-made
+// Writes the STELLATE 88 demo songs into ui/songs/ as version 4 songs (docs/STELLATE88.md sections 11 and 30). The hand-made
 // ones are written here as version 2 and moved by the engine itself (ui/s88engine.*: migrateSong, then adoptFollow: every
 // pitched track that can follows the chords, its notes written against the home chord, playing the same); the band's
-// are version 3 from the composer:
+// are version 4 from the composer:
 //   river.json        RIVER, the 16-bar D dorian groove of ui/model.js demo(), finished as a whole song on eight tracks
 //   acid-jam.json     808 kit, a 303 bass with slides and accents, 909 hats; SUBs vary the hats and the 303 (tools/acid_subs.js)
 //   trance-gate.json  a gated supersaw pad, four on the floor
@@ -475,7 +475,7 @@ function init() {
     fx: [fxOf('SMALL HALL'), fxOf('ECHO 1/8 DOT'), fxOf('ENSEMBLE')], prog: { text: 'i', bars: 1 } });
 }
 
-// ======================================================================= write: version 3, by the engine's own migration
+// ======================================================================= write: version 4, by the engine's own migration
 const S88Engine = require(path.join(UI, 's88engine.js'));
 let engine = null;
 const toV3 = song => {
@@ -484,7 +484,7 @@ const toV3 = song => {
   const a = str('adoptFollow'), b = str(JSON.stringify([JSON.stringify(song)]));
   const r = JSON.parse(m.UTF8ToString(m._s88_call(a, b)));
   m._free(a); m._free(b);
-  if (!r || r.v !== 3) throw new Error('the engine did not migrate ' + song.name);
+  if (!r || r.v !== 4) throw new Error('the engine did not migrate ' + song.name);
   return r;
 };
 fs.mkdirSync(OUT, { recursive: true });

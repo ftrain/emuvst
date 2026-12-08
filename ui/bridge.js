@@ -614,7 +614,7 @@ M.ready = (async () => {
   if (settings.sampleRate) rate = settings.sampleRate;
   selected = settings.selected | 0;
   M.pluginSettings = settings;
-  if ((settings.songVersion | 0) < 3) B.fail('song', 'the engine reads songs of version ' + (settings.songVersion | 0) + ', the screen writes version 3', 'update the plugin');
+  if ((settings.songVersion | 0) < 4) B.fail('song', 'the engine reads songs of version ' + (settings.songVersion | 0) + ', the screen writes version 4', 'update the plugin');
   await fetchSong();
   await refreshSamples();
   M.libraryLoaded = true;

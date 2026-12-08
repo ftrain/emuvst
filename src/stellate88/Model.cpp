@@ -162,7 +162,7 @@ const double SMOOTH_STEPS[numSmooth] = { 0, -1, 4, 16, 32, 64, 8, 128 };
 const double STUTTER_STEPS[numStutterLen] = { 4, 2, 1, 0.5, 4 };
 const char* const OP_TYPE_NAMES[OP_TYPE_COUNT] = { "OFF", "OSC", "FM", "TABLE", "PD", "PLUCK", "SAMPLE", "VOICE", "DRUM", "MANGLE" };
 // slots per sounding operator (per unison voice, per singer): section 22 has the reasoning
-// (a MANGLE sounds nothing: it costs nothing; the notes of its layer take their operator's slots as any note does)
+// (MANGLE: version 3's MANGLE operator, read only by the migration to version 4: it costs nothing and plays as OFF)
 const int OP_COST[OP_TYPE_COUNT] = { 0, 1, 1, 3, 1, 2, 2, 6, 2, 0 };
 // section 31: an OSC's SUPERSAW is seven saws (3 slots), its ADDITIVE sixteen sines (2); a noise kind one voice whatever
 // the unison (its own generator, one slot); the rest of the library a table read, as an OSC
@@ -184,34 +184,31 @@ int patchCost(const Patch& p) {
 }
 
 
-// ------------------------------------------------------------------ MANGLE operators' layers
+// ------------------------------------------------------------------ the operators' MANGLE chains: layers
 void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
     auto one = [&](Patch& P, const Json& pj, std::vector<OpLayer>& out) {
         out.clear();
-        bool any = false;
-        for (const auto& o : P.ops) any = any || o.type == OP_MANGLE;
-        if (!any) return;
-        // a MANGLE acts on the operator to its left when that one sounds (not OFF, not another MANGLE); not on drums
-        for (int k = 1; k < numOps && tr.mode != MODE_DRUMS; ++k) {
-            const int lt = P.ops[size_t(k - 1)].type;
-            if (P.ops[size_t(k)].type != OP_MANGLE || lt == OP_OFF || lt == OP_MANGLE || int(out.size()) >= maxLayers) continue;
+        // an operator that sounds and carries a chain of its own plays the chain's notes as a layer; not on drums
+        for (int k = 0; k < numOps && tr.mode != MODE_DRUMS; ++k) {
+            const int t = P.ops[size_t(k)].type;
+            const Json& mj = pj["ops"][size_t(k)]["mangles"];
+            if (t == OP_OFF || !mj.isArray() || mj.size() == 0 || int(out.size()) >= maxLayers) continue;
             OpLayer L;
-            L.op = k - 1; L.by = k; L.type = lt;
-            for (const auto& mj : pj["ops"][size_t(k)]["mangles"].items()) {
+            L.op = k; L.type = t;
+            for (const auto& m1 : mj.items()) {
                 if (int(L.mangles.size()) >= maxOpMangles) break;
                 MangleDef m;
-                if (mangleFromJson(mj, key, scale, m)) L.mangles.push_back(std::move(m));
+                if (mangleFromJson(m1, key, scale, m)) L.mangles.push_back(std::move(m));
             }
             for (const auto& m : L.mangles) L.follows = L.follows || (m.on && (m.type == MG_FOLLOW || m.type == MG_PROGRESSION || m.type == MG_THEME));
             out.push_back(std::move(L));
         }
+        if (out.empty()) return;
         // (out of the algorithm: no operator syncs to or rings from a lifted one, section 24's tricks included)
         for (const auto& L : out) for (auto& o : P.ops) { if (o.sync == L.op + 1) o.sync = 0; if (o.ring == L.op + 1) o.ring = 0; }
         for (const auto& L : out) P.ops[size_t(L.op)].type = OP_OFF; // (the rest of it stays: the layer's patch takes it from here)
-        for (auto& o : P.ops) if (o.type == OP_MANGLE) o.type = OP_OFF;
         P.cost = patchCost(P);
     };
-    auto off = [](Patch& P) { bool m = false; for (auto& o : P.ops) if (o.type == OP_MANGLE) { o.type = OP_OFF; m = true; } if (m) P.cost = patchCost(P); };
     one(tr.patch, tj["patch"], tr.layers);
     size_t g = 0;
     for (const auto& pj : tj["programs"].items()) {
@@ -220,7 +217,6 @@ void readLayers(Track& tr, const Json& tj, int key, const std::string& scale) {
         if (pj["patch"].isObject()) one(pr.patch, pj["patch"], pr.layers);
         else { pr.patch = tr.patch; pr.layers = tr.layers; } // (a program without its own patch: the track's, as read)
     }
-    for (int q = 0; q <= int(tr.progs.size()); ++q) for (auto& p : tr.kitOf(q)) off(p);
     refreshLayers(tr);
 }
 
@@ -292,7 +288,7 @@ Env envFrom(const Json& j, Env d) {
 
 int opType(const Json& j) {
     const std::string t = j.str("OFF");
-    for (int i = 0; i < OP_TYPE_COUNT; ++i) if (t == OP_TYPE_NAMES[i]) return i;
+    for (int i = 0; i < OP_TYPE_COUNT; ++i) if (t == OP_TYPE_NAMES[i]) return i == OP_MANGLE ? OP_OFF : i; // (version 3's MANGLE: migrated away; met anyway, silent)
     return OP_OFF;
 }
 
@@ -982,7 +978,7 @@ void trackBases(Track& tr) {
 } // namespace
 
 bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
-    if (doc["v"].integer(0) < 3) return false; // (an older song is migrated whole)
+    if (doc["v"].integer(0) < 4) return false; // (an older song is migrated whole)
     for (int t : tracks) {
         if (t < 0 || t >= s.nTracks) return false;
         Track& tr = s.tracks[size_t(t)];

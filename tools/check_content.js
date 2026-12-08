@@ -9,7 +9,7 @@ const J = f => JSON.parse(fs.readFileSync(path.join(UI, f)));
 const errors = [], err = (where, what) => errors.push(where + ': ' + what);
 const SAMPLES = new Set(J('samples.json').map(s => s.group));
 const TABLES = new Set(J('tables.json').map(t => t.name));
-const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
+const OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
 const FX = ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER', 'REVERSE',
   'SPRING', 'HARMONIZER', 'ROTARY', 'DIMENSION', 'RESONATOR']; // (the effects pack's: section 37)
 const INSERTS = ['OFF', 'TRANCE GATE', 'CHOPPER', 'FILTER', 'DRIVE', 'CRUSHER', 'AUTOPAN', 'COMPRESSOR', 'TRANSIENT', 'FUZZ', 'DOUBLER',
@@ -50,12 +50,11 @@ function checkPatch(w, p) {
     if (o.type === 'PLUCK') rng(ow, 'wave', o.wave, 0, 3);
     if (o.type === 'DRUM') rng(ow, 'wave', o.wave, 0, 11);
     if (o.type === 'VOICE') { rng(ow, 'choir', o.choir, 1, 4); rng(ow, 'harmony', o.harmony, 0, 4); rng(ow, 'voiceType', o.voiceType, 0, 5); }
-    // a MANGLE (section 1): a chain of at most two mangles, acting on a sounding operator to its left (never in A)
-    if (o.type === 'MANGLE') {
-      if (!Array.isArray(o.mangles) || o.mangles.length > 2) err(ow, 'MANGLE: want a chain of 0 to 2 mangles');
+    // its MANGLE tab (section 30): a chain of one or two known mangles, on an operator that sounds
+    if (o.mangles !== undefined) {
+      if (!Array.isArray(o.mangles) || o.mangles.length < 1 || o.mangles.length > 2) err(ow, 'mangles: want a chain of 1 or 2');
       (o.mangles || []).forEach(m => checkMangle(ow, m));
-      const left = i > 0 ? p.ops[i - 1].type : null;
-      if (!left || left === 'OFF' || left === 'MANGLE') err(ow, 'MANGLE with nothing that sounds to its left');
+      if (o.type === 'OFF') err(ow, 'a MANGLE chain on an OFF operator');
     }
   });
   (p.lfo || []).forEach((l, i) => { rng(w + ' lfo' + i, 'shape', l.shape, 0, 12); if (l.div != null) rng(w + ' lfo' + i, 'div', l.div, 0, 20); else rng(w + ' lfo' + i, 'sync', l.sync, 0, 12); }); // (section 31.7: `div`; an older `sync` as ever)

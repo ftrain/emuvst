@@ -92,7 +92,7 @@ function boot(opts = {}) {
     if (cmd === 'setSong') { const k = calls.length - 1; songsSent.push(k); if (songsSent.length > 20) { const old = songsSent.shift(); if (calls[old] && calls[old][0] === 'setSong') calls[old] = ['setSong', '(dropped)']; } }
     if (H.replyOverride) { const v = H.replyOverride(cmd, args); if (v !== undefined) return v; }
     switch (cmd) {
-      case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true, songVersion: 3 };
+      case 'settings': return { follow: true, syncToHost: true, selected: 0, mode: 'PATTERN', rec: false, metro: false, quant: 100, plugin: true, songVersion: 4 };
       case 'getSong': return fs.readFileSync(R + 'songs/river.json', 'utf8');
       case 'getSamples': return meta.map((m, i) => ({ index: i, name: m.name, group: m.group, cat: m.cat, vel: m.vel, rr: m.rr, rate: m.rate, root: m.root, loop: m.loop, len: m.len, user: false, slices: null }));
       case 'setSong': JSON.parse(args[0]); return true;

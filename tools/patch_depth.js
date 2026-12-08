@@ -137,7 +137,7 @@ D('REESE BASS', ov(40), vc(10), fe(18, 0, 500, 40, 200), acc(60), kt(25), wh('CU
 D('PD BASS', ov(40), vt(25), acc(70), wh('TABLE X', 30));
 D('PLUCK BASS', ov(45), vc(15), fe(14, 0, 300, 0, 150, 4), kt(30), acc(60), wh('CUTOFF', 25));
 D('SYNTH BASS', ov(45), vc(18), fe(22, 0, 350, 0, 150, 6), kt(25), acc(70), wh('CUTOFF', 25));
-D('RATCHET BASS', ov(40, [0, 1]), vc(15), acc(70), kt(25), wh('CUTOFF', 30)); // its MANGLE operator (C) left alone
+D('RATCHET BASS', ov(40, [0, 1]), vc(15), acc(70), kt(25), wh('CUTOFF', 30)); // its click (B) a layer: its MANGLE chain; C is OFF
 
 // ---- LEAD: a filter (or brightness) envelope; velocity to brightness; the wheel's vibrato (synths keep a wheel to the filter too)
 D('SAW LEAD', ov(40), vc(12), fe(28, 0, 500, 40, 300), kt(40), vib(30));

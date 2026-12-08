@@ -20,7 +20,8 @@ constexpr int numTracks = 8, numVoices = 8, numOps = 4; // numTracks: track slot
 constexpr int numFx = 3;
 
 // the ISD-88's operator types (spec section 1), by their names in the song
-// OP_MANGLE (docs/STELLATE88.md 1, "MANGLE"): no sound; its mangles rewrite the notes the operator to its left plays
+// OP_MANGLE: a version 3 song's MANGLE operator (its chain moved onto the operator to its left by the migration to
+// version 4, Song3.cpp migrateSong); never made now, and if met, played as OFF. Its place kept: tables count by kind
 enum OpType { OP_OFF, OP_OSC, OP_FM, OP_TABLE, OP_PD, OP_PLUCK, OP_SAMPLE, OP_VOICE, OP_DRUM, OP_MANGLE, OP_TYPE_COUNT };
 // PULSE&TRI and PULSE&TRI&SAW (section 24): the STELLATE 84's other AND-ed waves, at 11 and 12 (8..10 were version 1's tables:
 // an OSC with one of those loads as a TABLE)
@@ -292,12 +293,12 @@ struct Patch {
 // modulator's socket it still modulates its partner, and sings too)
 Algo algoOf(const Patch& p);
 
-// A MANGLE operator's layer (docs/STELLATE88.md 1, "MANGLE"): the operator to its left (op), lifted out of the algorithm,
-// plays as a carrier of its own (patch: the track's patch with only that operator, ALGO_LAYER) the notes the MANGLE's
-// chain (mangles, at most maxOpMangles) makes of the track's. The track's own patch has that operator and the MANGLE OFF.
-// by: the MANGLE's operator; type: the lifted operator's kind; follows: its chain reads the chord track itself (FOLLOW,
-// PROGRESSION, THEME), so it takes the track's notes before the track's follow
-constexpr int maxOpMangles = 2, maxLayers = 2;
+// An operator's MANGLE chain (docs/STELLATE88.md 30, its MANGLE tab): the operator (op), lifted out of the algorithm, plays
+// as a carrier of its own (patch: the track's patch with only that operator, ALGO_LAYER) the notes its chain (mangles, at
+// most maxOpMangles) makes of the track's: a layer. The track's own patch has that operator OFF.
+// type: the lifted operator's kind; follows: its chain reads the chord track itself (FOLLOW, PROGRESSION, THEME), so it
+// takes the track's notes before the track's follow. Every operator can have one: at most four layers
+constexpr int maxOpMangles = 2, maxLayers = numOps;
 // g slide, a accent; u the syllable it sings (an index into Track::words, set when the song is read), lead how many ms
 // before the beat its consonants start (-1: as long as they are)
 struct NoteEv { int s = 0, n = 60, l = 1, v = 100, p = 100, c = 0, r = 1; float o = 0; int g = 0, a = 0; int16_t u = -1, lead = -1; };
@@ -364,7 +365,7 @@ struct MangleDef {
     std::string text, text2; // the progression, theme or genre; GROOVE's lanes, THEME's lanes
     std::vector<Chord> chords; // a PROGRESSION's own text, parsed
 };
-struct OpLayer { int op = -1, by = -1, type = OP_OFF; std::vector<MangleDef> mangles; bool follows = false; Patch patch; };
+struct OpLayer { int op = -1, type = OP_OFF; std::vector<MangleDef> mangles; bool follows = false; Patch patch; };
 // A lane (song version 3): a destination, a value per step (0..127, -1 holds), how it plays across the pattern's passes.
 // dst: a perform parameter of the track, a voice modulation, the notes' velocity, or a parameter of one of the pattern's
 // mangles (mangle, mparam). By name in the song: LANE_DST_NAMES, or "m<i>.<param id>", or {mangle: i, param: id}.
@@ -464,7 +465,7 @@ struct Track {
     const std::vector<Patch>& kitOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
     std::vector<Patch>& kitOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].kit : kit; }
     Base* basesOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].base : base; }
-    // the MANGLE operators' layers of the patch (program p's): none on a drum track or in a patch without one
+    // the layers of the patch (program p's), its operators with a MANGLE chain: none on a drum track or in a patch without one
     std::vector<OpLayer> layers;
     const std::vector<OpLayer>& layersOf(int p) const { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
     std::vector<OpLayer>& layersOf(int p) { p = progOk(p); return p ? progs[size_t(p - 1)].layers : layers; }
@@ -487,9 +488,9 @@ struct Track {
 inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
 // a track's routes and lanes to the new destinations: Track::genV, each route's and lane's slot (after patches and patterns)
 void resolveDests(Track& tr);
-// MANGLE operators (docs/STELLATE88.md 1): the layers of each of the track's patches (its own and its programs') read
-// from the document's track (tj), the lifted operators and the MANGLEs turned OFF in the track's patches. A drum track,
-// and a MANGLE in A or with nothing that sounds to its left, makes none (the MANGLE is OFF)
+// The operators' MANGLE chains (docs/STELLATE88.md 30): the layers of each of the track's patches (its own and its
+// programs') read from the document's track (tj), the lifted operators turned OFF in the track's patches. A drum track,
+// an OFF operator, and an empty chain make none
 void readLayers(Track& tr, const Json& tj, int key, const std::string& scale);
 // each layer's patch again from the track's (after anything moves the track's patch: a macro, a lane on DECAY, a host
 // parameter): the track's patch with only the lifted operator, as a carrier (ALGO_LAYER). Allocation free once built

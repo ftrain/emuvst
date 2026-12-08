@@ -95,7 +95,7 @@ module.exports = () => {
   const sections = [{ scene: 's1', bars: 4 }, { scene: 's2', bars: 8 }, { scene: 's3', bars: 8 }, { scene: 's4', bars: 3 }, { scene: 's5', bars: 1 }, { scene: 's6', bars: 8 }, { scene: 's7', bars: 4 }];
   const deg = (d, q) => ({ deg: d, q, inv: 0, beats: 4 });
   return { name: 'FIFTY HERTZ', bpm: 125, swing: 50, swingDiv: 16, key: 9, scale: 'MINOR', tracks: T,
-    fx: [fx('DRUM ROOM'), fx('ECHO 1/8 DOT'), fx('ENSEMBLE')], prog: { text: 'i VI III VII', bars: 1 }, v: 3, id: 'demo-fifty-hertz', master: 85,
+    fx: [fx('DRUM ROOM'), fx('ECHO 1/8 DOT'), fx('ENSEMBLE')], prog: { text: 'i VI III VII', bars: 1 }, v: 4, id: 'demo-fifty-hertz', master: 85,
     perform: { smooth: 'STEP' }, tables: [], curScene: 1, scenes, sections,
     progs: [{ id: 'p1', name: 'CHORDS', chords: [deg('i', 'MIN'), deg('VI', 'MAJ'), deg('III', 'MAJ'), deg('VII', 'MAJ')], home: deg('i', 'MIN') }], mix: {} };
 };

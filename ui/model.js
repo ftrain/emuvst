@@ -48,8 +48,8 @@ M.MEMORY = {
 
 // ======================================================================= tables
 // the ISD-88's operator types (spec section 1); `wave` means something per type (M.WAVE_NAMES)
-// MANGLE (docs/STELLATE88.md 1): no sound; its chain of mangles rewrites the notes the operator to its left plays
-M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM', 'MANGLE'];
+// (a version 3 song's MANGLE operator is no kind now: its chain is on the operator it acted on, M.opChainsV4)
+M.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];
 // OSC by number (8..10 not used; 11, 12 the STELLATE 84's other AND-ed waves; 13..28 the library, 29..38 the noises:
 // section 31, src/stellate88/Model.h's Wave)
 M.WAVES = ['SINE', 'TRIANGLE', 'SAW', 'PULSE', 'TRI&SAW', 'PULSE&SAW', 'WHITE NOISE', 'METAL', '', '', '', 'PULSE&TRI', 'PULSE&TRI&SAW',
@@ -119,18 +119,31 @@ M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode (2 is not used)
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
-M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
-M.MAX_OP_MANGLES = 2; // a MANGLE operator's chain (Model.h maxOpMangles)
-// the MANGLE operators' layers of a patch (Model.cpp readLayers): a MANGLE acts on the operator to its left when that one
-// sounds (not OFF, not a MANGLE); never in A, never on a drum track. [{ op: the lifted operator, by: the MANGLE }]
+M.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 }; // (MANGLE: version 3's, as the engine keeps it; no kind now)
+M.MAX_OP_MANGLES = 2; // an operator's MANGLE chain (Model.h maxOpMangles)
+// the layers of a patch (Model.cpp readLayers; docs/STELLATE88.md 30): an operator that sounds and has a MANGLE chain of
+// its own (its MANGLE tab) plays the chain's notes as a layer, lifted out of the algorithm; never on a drum track.
+// [{ op: the lifted operator }]
 M.opLayers = (p, mode) => {
   const ops = p && Array.isArray(p.ops) ? p.ops : [], out = [];
   if (mode === 3) return out;
-  for (let k = 1; k < ops.length && k < 4; ++k) {
-    const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type;
-    if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k });
-  }
+  for (let k = 0; k < ops.length && k < 4; ++k) { const o = ops[k]; if (o && o.type && o.type !== 'OFF' && o.type !== 'MANGLE' && Array.isArray(o.mangles) && o.mangles.length) out.push({ op: k }); }
   return out;
+};
+// version 3 to 4 on one patch (Song3.cpp opChainsV4, the same): a MANGLE operator's chain onto the operator to its left,
+// which it acted on, and its socket OFF. One that did nothing (in A, beside OFF or a MANGLE, on drums) leaves no chain.
+// (another operator's chain is left as it is: version 3 wrote none, and a version 4 sound in an older song keeps its own)
+M.opChainsV4 = (p, drums) => {
+  const ops = p && Array.isArray(p.ops) ? p.ops : null;
+  if (!ops || !ops.some(o => o && o.type === 'MANGLE')) return p;
+  const was = ops.map(o => (o && o.type) || 'OFF');
+  ops.forEach((o, k) => {
+    if (was[k] !== 'MANGLE' || !o || typeof o !== 'object') return;
+    const left = ops[k - 1], chain = o.mangles;
+    if (!drums && k > 0 && was[k - 1] !== 'OFF' && was[k - 1] !== 'MANGLE' && left && typeof left === 'object' && Array.isArray(chain) && chain.length) left.mangles = chain;
+    delete o.mangles; o.type = 'OFF';
+  });
+  return p;
 };
 M.BUDGET = { pool: 256, poolExpanded: 512, rom: 16 << 20, ram: 2 << 20, ramExpanded: 8 << 20 };
 M.MAX_PROGRAMS = 15; // a track's programs (program 0 is its own sound)
@@ -583,6 +596,7 @@ M.patch = o => {
     menv: env(5, 300, 0, 300), glide: 0, glideMode: 0, accent: 50, panMode: 0, width: 30, bits: 16, rate: 0, law: 0, crush: 0, age: 0, level: 90, gain: 0, note: 60, choke: 0, slop: 15,
     speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o);
   p.ops = (o && o.ops || []).map(M.op); while (p.ops.length < 4) p.ops.push(M.op({}));
+  M.opChainsV4(p, false); // (a sound kept before version 4 with a MANGLE operator: its chain on the operator it acted on)
   p.lfo = (o && o.lfo || []).slice(0, M.NUM_LFOS).map(lfo); while (p.lfo.length < M.NUM_LFOS) p.lfo.push(lfo(p.lfo.length === 1 ? { shape: 7, rate: 30 } : {}));
   p.mod = (o && o.mod || []).slice(0, M.MAX_ROUTES).map(route); while (p.mod.length < 6) p.mod.push(route());
   return p;
@@ -860,7 +874,7 @@ M.newTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: M.COLORS
 M.newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 // Song defaults (sections 1 and 11 of docs/STELLATE88.md); the screen's NEW SONG starts from M.initSong(): version 3, a scene
 // of every track's first pattern placed once for four bars, a chord sequence of the key's tonic under it
-M.SONG_DEFAULTS = () => ({ v: 3, progs: [], sections: [], perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1,
+M.SONG_DEFAULTS = () => ({ v: 4, progs: [], sections: [], perform: { smooth: 'STEP', stutter: 0, stutterLen: 2 }, tables: [], seed: 1,
   mix: M.MIX_DEFAULTS(), remix: M.REMIX_DEFAULTS() });
 M.initSong = (n = 8) => Object.assign(M.SONG_DEFAULTS(), { name: 'NEW SONG', id: M.newId(), bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
   tracks: Array.from({ length: n }, (_, i) => M.newTrack(i)),

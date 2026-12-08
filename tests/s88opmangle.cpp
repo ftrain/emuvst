@@ -1,6 +1,7 @@
-// MANGLE operators (docs/STELLATE88.md 1, "MANGLE"): an operator socket holds a chain of mangles that rewrite the notes
-// the operator to its left plays. That operator is lifted out of the algorithm and plays as a carrier on its own voices
-// (a layer); the rest of the patch plays the track's notes as written.
+// An operator's MANGLE chain (docs/STELLATE88.md 30, its MANGLE tab): a chain of mangles that rewrite the notes the
+// operator plays. It is lifted out of the algorithm and plays as a carrier on its own voices (a layer); the rest of the
+// patch plays the track's notes as written. Most songs here are version 3, with MANGLE operators (a chain acting on the
+// operator to its left): migrated, they must play as before; the version 4 section checks they do, sample for sample.
 // Checks: one layer arpeggiates while the others hold; two MANGLE operators each act on their own neighbour; the FM rule
 // (a modulator lifted out sounds as a carrier, and stops modulating); live keys go through the layer's chain (an ARP on a
 // held chord, the transport stopped); the SIMD voice engine equals the scalar reference on layers; the pool counts the
@@ -41,7 +42,11 @@ std::string osc(int wave, int level = 100, const std::string& extra = "") {
 std::string fm(int ratio, int level = 100) {
     return "{\"type\":\"FM\",\"ratio\":" + std::to_string(ratio) + ",\"level\":" + std::to_string(level) + ",\"env\":{\"a\":2,\"d\":300,\"s\":70,\"r\":150}}";
 }
+// version 3's MANGLE operator (a song of version 3 is migrated: its chain onto the operator to its left, the socket OFF)
 std::string mangle(const std::string& chain) { return "{\"type\":\"MANGLE\",\"mangles\":[" + chain + "]}"; }
+// version 4: an operator with its own MANGLE chain (its MANGLE tab)
+std::string with(std::string op, const std::string& chain) { op.insert(op.size() - 1, ",\"mangles\":[" + chain + "]"); return op; }
+std::string v4(std::string s) { s.replace(s.find("\"v\":3"), 5, "\"v\":4"); return s; }
 const std::string ARP = "{\"type\":\"ARP\",\"on\":1,\"p\":{\"mode\":0,\"rate\":1,\"oct\":1,\"gate\":60}}";       // UP, 1/16
 const std::string ECHO = "{\"type\":\"ECHO\",\"on\":1,\"p\":{\"time\":2,\"repeats\":3,\"decay\":30,\"pitch\":0}}";
 const std::string ROLL = "{\"type\":\"ROLL\",\"on\":1,\"p\":{\"chance\":100,\"count\":2,\"decay\":20}}";
@@ -107,7 +112,7 @@ int main() {
         const std::string s = song(patch(fm(14, 60), mangle(ARP), osc(2), OFF));
         const auto log = playback(rig, s, 2);
         const Song& S = rig.e().current()->song;
-        check(S.tracks[0].layers.size() == 1 && S.tracks[0].layers[0].op == 0 && S.tracks[0].layers[0].by == 1, "a MANGLE in B makes one layer, of operator A");
+        check(S.tracks[0].layers.size() == 1 && S.tracks[0].layers[0].op == 0, "a MANGLE in B (version 3) makes one layer, of operator A");
         check(S.tracks[0].patch.ops[0].type == OP_OFF && S.tracks[0].patch.ops[1].type == OP_OFF && S.tracks[0].patch.ops[2].type == OP_OSC,
               "the track's own patch plays without A (lifted) and the MANGLE");
         check(S.tracks[0].layers[0].patch.algo == ALGO_LAYER && S.tracks[0].layers[0].patch.ops[0].type == OP_FM && S.tracks[0].layers[0].patch.ops[2].type == OP_OFF,
@@ -153,6 +158,36 @@ int main() {
         check(m1 == m0 && m2 == m0, "a MANGLE in A, or with OFF to its left, does nothing (sample for sample)");
         const auto d1 = audio(song(patch(osc(2), mangle(ARP), OFF, OFF), CHORD, 3), 100), d0 = audio(song(patch(osc(2), OFF, OFF, OFF), CHORD, 3), 100);
         check(d1 == d0, "a drum track's MANGLE does nothing");
+    }
+    // ---------------------------------------------------------------- version 4: the chain a tab on the operator itself
+    {
+        // every version 3 song above sounds, sample for sample, as its version 4 form (the chain on the operator it acted
+        // on, the socket OFF): the migration changes nothing that is heard
+        const std::pair<std::string, std::string> pairs[] = {
+            { song(patch(fm(14, 60), mangle(ARP), osc(2), OFF)), v4(song(patch(with(fm(14, 60), ARP), OFF, osc(2), OFF))) },
+            { song(patch(osc(1), mangle(ECHO), fm(2), mangle(ROLL))), v4(song(patch(with(osc(1), ECHO), OFF, with(fm(2), ROLL), OFF))) },
+            { song(patch(fm(1), fm(2), mangle(ARP), fm(1, 0), 3)), v4(song(patch(fm(1), with(fm(2), ARP), OFF, fm(1, 0), 3))) },
+            { song(patch(osc(2), mangle(ECHO), fm(3, 80), mangle(STRUM))), v4(song(patch(with(osc(2), ECHO), OFF, with(fm(3, 80), STRUM), OFF))) },
+            { song(patch(mangle(ARP), osc(2), OFF, OFF)), v4(song(patch(OFF, osc(2), OFF, OFF))) },
+        };
+        int same = 0;
+        for (const auto& [a, b] : pairs) same += audio(a, 400) == audio(b, 400);
+        check(same == 5, "version 3's MANGLE operators sound as version 4's chains, sample for sample (" + std::to_string(same) + " of 5)");
+        // A has one too, and its neighbour another: nothing depends on a neighbour, no socket spent
+        const auto log = playback(rig, v4(song(patch(with(osc(1), ECHO), with(fm(2), ROLL), osc(2), OFF))), 1);
+        const Song& S = rig.e().current()->song;
+        check(S.tracks[0].layers.size() == 2 && S.tracks[0].layers[0].op == 0 && S.tracks[0].layers[1].op == 1, "chains on A and B: two layers, side by side");
+        check(count(log, -1) == 3 && count(log, 0) == 12 && count(log, 1) == 6, "C plays the chord, A echoes it, B ratchets it (" + std::to_string(count(log, -1)) + " " +
+              std::to_string(count(log, 0)) + " " + std::to_string(count(log, 1)) + ")");
+        // all four
+        playback(rig, v4(song(patch(with(osc(1), ECHO), with(osc(2), ROLL), with(fm(2), ARP), with(osc(3), STRUM)))), 1);
+        check(rig.e().current()->song.tracks[0].layers.size() == 4 && rig.e().current()->song.tracks[0].patch.cost == 0, "a chain on each of the four: four layers, nothing left on the track's own sound");
+        // an empty chain is no layer; an OFF operator's chain plays nothing
+        const auto e0 = audio(v4(song(patch(with(osc(1), ""), osc(2), OFF, OFF))), 300), e1 = audio(v4(song(patch(osc(1), osc(2), OFF, OFF))), 300);
+        const auto o0 = audio(v4(song(patch(with(OFF, ARP), osc(2), OFF, OFF))), 300), o1 = audio(v4(song(patch(OFF, osc(2), OFF, OFF))), 300);
+        check(e0 == e1 && o0 == o1, "an empty chain, or a chain on an OFF operator, does nothing (sample for sample)");
+        const auto d1 = audio(v4(song(patch(with(osc(2), ARP), OFF, OFF, OFF), CHORD, 3)), 100), d0 = audio(v4(song(patch(osc(2), OFF, OFF, OFF), CHORD, 3)), 100);
+        check(d1 == d0, "a drum track's chains do nothing");
     }
     // ---------------------------------------------------------------- live: an ARP on a layer while a chord is held
     {

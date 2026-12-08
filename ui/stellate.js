@@ -1267,7 +1267,7 @@ function scenesAndSections(song, K, form, perTrack, ofSec) {
 }
 // what the band leaves in song v3: no clips, loop or single chord track
 function finishV3(out) {
-  out.v = 3;
+  out.v = 4;
   delete out.clips; delete out.loop; delete out.prog; delete out.curScene;
   out.tracks.forEach(tr => {
     const mg = tr.mangles || [];
@@ -2031,7 +2031,7 @@ const soundTrim = (snd, m) => { const T = trimsNow || B.SOUND_TRIMS || {}; retur
 // can ask for at once (each track's notes sounding together, their release tails included, times what a note of its
 // sound costs) and, where the busiest section asks for more than the pool, thins the dearest sounds first (a unison
 // halved, a choir of four down to two) until it fits.
-B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2, MANGLE: 0 };
+B.OP_COST = { OFF: 0, OSC: 1, FM: 1, TABLE: 3, PD: 1, PLUCK: 2, SAMPLE: 2, VOICE: 6, DRUM: 2 };
 B.POOL = 256;
 B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   if (!o || !B.OP_COST[o.type]) return a;
@@ -2039,13 +2039,13 @@ B.patchCost = p => (p && Array.isArray(p.ops) ? p.ops : []).reduce((a, o) => {
   return a + B.OP_COST[o.type] * n;
 }, 0);
 const soundOf = (tr, prog) => { const g = prog > 0 && tr.programs ? tr.programs[prog - 1] : null; return g ? { patch: g.patch || tr.patch, kit: g.kit || tr.kit } : { patch: tr.patch, kit: tr.kit }; };
-const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF' && o.type !== 'MANGLE').map(o => (o.env && o.env.r) || 0));
-// MANGLE operators (docs/STELLATE88.md 30): the operator to a MANGLE's left (not in A, not on drums, not OFF or a MANGLE)
-// is lifted out and plays the chain's notes on its own voices: [{ op, by }] (ui/model.js M.opLayers, Model.cpp readLayers)
+const releaseMs = p => Math.max(0, ...((p && p.ops) || []).filter(o => o && o.type !== 'OFF').map(o => (o.env && o.env.r) || 0));
+// the operators' MANGLE chains (docs/STELLATE88.md 30): an operator that sounds (not on drums) with a chain of its own is
+// lifted out and plays the chain's notes on its own voices: [{ op }] (ui/model.js M.opLayers, Model.cpp readLayers)
 B.opLayers = (p, mode) => {
   const ops = (p && p.ops) || [], out = [];
   if (mode === 3) return out;
-  for (let k = 1; k < ops.length && k < 4; ++k) { const t = ops[k] && ops[k].type, lt = ops[k - 1] && ops[k - 1].type; if (t === 'MANGLE' && lt && lt !== 'OFF' && lt !== 'MANGLE') out.push({ op: k - 1, by: k }); }
+  for (let k = 0; k < ops.length && k < 4; ++k) { const o = ops[k]; if (o && o.type && o.type !== 'OFF' && Array.isArray(o.mangles) && o.mangles.length) out.push({ op: k }); }
   return out;
 };
 // how many of a layer's notes sound at once when `most` of the track's do, from its chain, its release tails included
@@ -2092,9 +2092,9 @@ B.budget = song => {
       }
       const layers = B.opLayers(snd.patch, tr.mode), lifted = new Set(layers.map(l => l.op)), own = Math.min(tr.mode === 1 ? 2 : 8, most);
       if (!layers.length) { slots += B.patchCost(snd.patch) * own; return; } // (a MONO track: its note, and the one fading as the next starts)
-      // MANGLE operators: the track's own operators for its notes, each layer's operator for the layer's notes
+      // MANGLE chains: the track's own operators for its notes, each layer's operator for the layer's notes
       slots += B.patchCost({ ops: snd.patch.ops.filter((o, k) => !lifted.has(k)) }) * own;
-      layers.forEach(l => { const o = snd.patch.ops[l.op]; slots += B.patchCost({ ops: [o] }) * B.layerNotes(snd.patch.ops[l.by].mangles, Math.min(8, most), ((o.env && o.env.r) || 0) / msStep); });
+      layers.forEach(l => { const o = snd.patch.ops[l.op]; slots += B.patchCost({ ops: [o] }) * B.layerNotes(o.mangles, Math.min(8, most), ((o.env && o.env.r) || 0) / msStep); });
     });
     out.push({ si, slots });
   });
@@ -2513,7 +2513,7 @@ B.initTrack = (i, o) => Object.assign({ name: 'TRACK ' + (i + 1), color: ['RED',
   mode: 0, patch: null, kit: null, lyric: '', level: 80, pan: 0, sends: [0, 0, 0], mute: 0, solo: 0,
   patterns: [{ name: 'A', len: 16, notes: [], mangles: [], lanes: [] }], cur: 0, div: 1, groove: 0, human: 0, midiCh: i + 1,
   inserts: [] }, o);
-B.initSong = n => ({ v: 3, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
+B.initSong = n => ({ v: 4, name: 'NEW SONG', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85,
   tracks: Array.from({ length: n == null ? 4 : n }, (_, i) => B.initTrack(i)), scenes: [], sections: [], progs: [], fx: [
     { type: 'HALL', p: [70, 25, 50, 80], ret: 80, sync: 0, feed: 0 }, { type: 'PING-PONG', p: [50, 40, 50, 70], ret: 70, sync: 1, div: 3, feed: 30 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 60, sync: 0, feed: 0 }],
   fxOrder: [1, 2, 0], fxPin: 0, machine: { dsp: 'C' }, perform: { smooth: 'STEP' }, tables: [] });

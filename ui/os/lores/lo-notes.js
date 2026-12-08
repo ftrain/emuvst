@@ -369,7 +369,7 @@ function mangles(r) {
   LO.btn('lo.n.mchain', x + 74 + (w - 74) / 2 + 1, y1, (w - 74) / 2 - 1, 26, { cmd: 'lo.sheet', args: { kind: 'mangleChains' }, label: 'SETS', icon: 'star', tip: 'Load a set of mangles, or save this one' });
   LO.form('lo.n.mg', { x: r.x + 2, y: r.y + 29, w: r.w - 4, h: r.h - 30 }, LO.mangleRows(mg, {}, 'lo.n.mp.'));
 }
-// a mangle chain's rows: the pattern's (at {}), or a MANGLE operator's (at { op: k }, SOUND's OPERATOR view): the same
+// a mangle chain's rows: the pattern's (at {}), or an operator's (at { op: k }, SOUND's OPERATOR view, its MANGLE tab): the same
 // rows, the same mangle commands (v-notes.js), each with the chain's place in its args
 LO.mangleRows = (mg, at, idp) => {
   const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args: Object.assign({}, at, args), label, icon: icon || null }, o || {}) });
@@ -391,7 +391,7 @@ LO.mangleRows = (mg, at, idp) => {
 const mlistOf = a => a && a.op != null ? (((V.patch().ops || [])[a.op] || {}).mangles || []) : (V.pattern().mangles || []);
 LO.opts['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return q && q[2] === 'o' ? D.optsOf(q[3]).slice() : []; };
 LO.gets['mangle.param'] = a => { const m = mlistOf(a)[a.i], d = m && D.mangleDef(m.type), q = d && d.p.find(x => x[0] === a.k); return m && q ? ((m.p || {})[a.k] === undefined ? q[5] : m.p[a.k]) : 0; };
-// (sh.op: a MANGLE operator's chain, whose layer is polyphonic: a POLY track's mangles)
+// (sh.op: an operator's MANGLE chain, whose layer is polyphonic: a POLY track's mangles)
 LO.SHEETS.mangleAdd = sh => ({ title: 'ADD A MANGLE', items: D.manglesFor(sh && sh.op != null ? 0 : V.tr().mode).map(d => ({ label: d.type, hint: d.kind === 'gen' ? 'MAKES' : 'CHANGES', icon: G.mangleIcon ? G.mangleIcon(d.type) : null, cmd: 'mangle.add', args: Object.assign({ type: d.type }, sh && sh.op != null ? { op: sh.op } : {}) })) });
 LO.SHEETS.mangleChains = sh => { const at = sh && sh.op != null ? { op: sh.op } : {}, pk = V.presetPicker(Object.assign({ for: 'mangles' }, at)); return { title: 'MANGLE SETS', items: pk.items.map(it => ({ label: it.name, hint: it.src === 'USER' ? 'YOURS' : it.kind === 'ALL' ? 'ANY' : it.kind, cmd: 'preset.load', args: Object.assign({ for: 'mangles', name: it.name }, at) })).concat(V.mangleChain(null, at).length ? [{ label: 'SAVE THIS SET', icon: 'save', cmd: 'mangle.saveSet', args: at }] : []) }; };
 

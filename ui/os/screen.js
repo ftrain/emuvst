@@ -129,7 +129,7 @@ V.followEngine = () => { if (!M.transport) return; const st = V.chart(), now = s
 // ======================================================================= inits: every part has one
 V.INIT = {
   song: () => {
-    const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 3, sections: [{ scene: 's1', bars: 8 }],
+    const s = { name: 'UNTITLED', bpm: 120, swing: 50, swingDiv: 16, key: 0, scale: 'MINOR', master: 85, v: 4, sections: [{ scene: 's1', bars: 8 }],
       tracks: Array.from({ length: 8 }, (_, i) => M.newTrack(i, i === 0 ? { name: 'DRUMS', mode: 3, kit: V.INIT.kit() } : { name: ['DRUMS', 'BASS', 'KEYS', 'PAD', 'PERC', 'LEAD', 'VOICE', 'TEXTURE'][i], mode: i === 1 || i === 5 ? 1 : 0, patch: D.initPatch() })),
       scenes: [{ id: 's1', name: 'LOOP', color: 't0', pats: Array(8).fill(0) }], prog: { text: 'i VI III VII', bars: 2 }, perform: { smooth: 'STEP' }, tables: [],
       fx: [{ type: 'HALL', p: [60, 20, 50, 80], ret: 70, sync: 0 }, { type: 'ECHO', p: [50, 40, 50, 20], ret: 60, sync: 1, div: 3 }, { type: 'ENSEMBLE', p: [30, 50, 80, 60], ret: 50, sync: 0 }] };
@@ -245,7 +245,7 @@ V.presetOps = (cx, rec) => {
   else if (want === 'patch') ops.push(O.set(P.concat('patch'), L.patchFrom(rec)));
   else if (want === 'insert') ops.push(...V.insertOps(t, list => { const l = list.slice(); l[cx.slot || 0] = Object.assign({ on: 1 }, V.clone(rec.insert)); return l; }));
   else if (want === 'fx') { const k = cx.slot || 0; ops.push(...V.fxSlotOps(s, k, Object.assign({ type: 'OFF', p: [50, 50, 50, 50], ret: 70, sync: 0, div: 0, feed: (s.fx[k] || {}).feed || 0 }, V.clone(rec.slot)))); }
-  else if (want === 'mangles') { // onto the pattern, or a MANGLE operator's chain (cx.op: as many as it holds)
+  else if (want === 'mangles') { // onto the pattern, or an operator's MANGLE tab (cx.op: as many as it holds)
     if (cx.op != null && V.soundPath) ops.push(O.set(V.soundPath(window.S88C.ctx()).concat('ops', cx.op, 'mangles'), V.clone(rec.mangles || []).slice(0, M.MAX_OP_MANGLES || 2)));
     else ops.push(O.set(P.concat('patterns', tr.cur, 'mangles'), V.clone(rec.mangles || []))); }
   else if (want === 'grooves') {

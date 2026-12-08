@@ -1,7 +1,8 @@
 // Song version 3 (docs/STELLATE88.md section 11): the song is a chain of scenes (sections), patterns carry their
 // mangles and their lanes, and chord sequences sit under the scenes. The migration from version 2 is here, as
-// JSON to JSON, so the plugin, the browser and the tests all see the same version 3 document; ui/ (the kernel's
-// schema) migrates the same way and tests/fixtures/v3 holds what both must make of every demo song.
+// JSON to JSON, so the plugin, the browser and the tests all see the same document; ui/ (the kernel's schema)
+// migrates the same way and tests/fixtures/v3 holds what both must make of every demo song. Version 4 (section 30):
+// the MANGLE operators' chains on the operators they acted on.
 #include "Mangles.h"
 #include "Model.h"
 #include <algorithm>
@@ -207,8 +208,8 @@ std::vector<std::string> sceneNames(const Json& song, const std::vector<std::str
     return out;
 }
 
-Json migrateSong(const Json& in) {
-    if (!in.isObject()) return in;
+namespace {
+Json migrateV3(const Json& in) {
     if (in["v"].integer(2) >= 3) return in; // (version 2, or a song that does not say: version 1 is no longer read)
     Json j = in;
     const int key = ((j["key"].integer(0) % 12) + 12) % 12;
@@ -418,6 +419,53 @@ Json migrateSong(const Json& in) {
     erase(j, "loop");
     j.set("v", 3);
     return j;
+}
+
+// Version 3 to 4 (docs/STELLATE88.md 30): a MANGLE is a tab on each operator, no longer an operator. A MANGLE operator's
+// chain moves onto the operator to its left, which it acted on, and its socket becomes OFF; the patch plays the same.
+// A MANGLE that did nothing (in A, beside OFF or another MANGLE, on a drum track, in a kit's pad) leaves no chain. A
+// MANGLE with an empty chain did lift its neighbour out: an empty chain is no layer now, so that operator goes back into
+// the algorithm (the one difference; no song or preset of ours has one). Another operator's `mangles` is left as it is:
+// version 3 wrote none (a preset of version 4 wrapped in an older song keeps its chains). ui/os/doc/schema.js does the same.
+void opChainsV4(Json& patch, bool drums) {
+    Json* ops = patch.find("ops");
+    if (!ops || !ops->isArray()) return;
+    auto& o = ops->items();
+    std::vector<std::string> was;
+    for (const auto& op : o) was.push_back(op["type"].str("OFF"));
+    for (size_t k = 0; k < o.size(); ++k) {
+        if (was[k] != "MANGLE" || !o[k].isObject()) continue;
+        const Json chain = o[k]["mangles"];
+        const bool acts = !drums && k > 0 && was[k - 1] != "OFF" && was[k - 1] != "MANGLE" && o[k - 1].isObject();
+        if (acts && chain.isArray() && chain.size() > 0) o[k - 1].set("mangles", chain);
+        erase(o[k], "mangles");
+        o[k].set("type", "OFF");
+    }
+}
+Json migrateV4(const Json& in) {
+    if (in["v"].integer(2) >= 4) return in;
+    Json j = in;
+    if (Json* tracks = j.find("tracks"); tracks && tracks->isArray())
+        for (auto& tr : tracks->items()) {
+            if (!tr.isObject()) continue;
+            const bool drums = tr["mode"].integer(0) == MODE_DRUMS;
+            if (Json* p = tr.find("patch"); p && p->isObject()) opChainsV4(*p, drums);
+            if (Json* kit = tr.find("kit"); kit && kit->isArray()) for (auto& p : kit->items()) if (p.isObject()) opChainsV4(p, true);
+            if (Json* pr = tr.find("programs"); pr && pr->isArray())
+                for (auto& g : pr->items()) {
+                    if (!g.isObject()) continue;
+                    if (Json* p = g.find("patch"); p && p->isObject()) opChainsV4(*p, drums);
+                    if (Json* kit = g.find("kit"); kit && kit->isArray()) for (auto& p : kit->items()) if (p.isObject()) opChainsV4(p, true);
+                }
+        }
+    j.set("v", 4);
+    return j;
+}
+} // namespace
+
+Json migrateSong(const Json& in) {
+    if (!in.isObject()) return in;
+    return migrateV4(migrateV3(in));
 }
 
 } // namespace s88

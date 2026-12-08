@@ -39,7 +39,7 @@ function build(M) {
   const stage = obj({ to: int(0, 63, 2), x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0), time: num(0, 600000, 400), sync: int(0, 64, 0) });
   // morph.from: a frame, or a point on a cube ({x, y, z} 0..127)
   const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
-  // a mangle (section 4): in a pattern's chain, or a MANGLE operator's (section 1, at most two)
+  // a mangle (section 4): in a pattern's chain, or an operator's MANGLE chain (section 30, at most two)
   S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
   S.op = obj({
     type: oneOf(M.OPTYPES, 'OFF'), wave: int(0, 38, 0), pos: num(0, 127, 0), ratio: num(0, 32, 3), fine: num(-100, 100, 0), fixed: bit(0), hz: num(0, 30000, 440),
@@ -53,7 +53,7 @@ function build(M) {
     vibReg: num(0, 100, 60), scoop: num(0, 100, 15), overshoot: num(0, 100, 40), diction: num(0, 100, 50), legato: num(0, 100, 50), just: num(0, 100, 0),
     scatter: num(0, 100, 40), spread: num(0, 100, 20), blend: num(0, 100, 50), stage: num(0, 100, 40), inhale: num(0, 100, 0), whistle: num(0, 100, 0),
     wharm: num(2, 16, 8), shape: num(0, 100, 50), vsq: num(0, 100, 0), singCoarse: int(-48, 48, 0), singFine: num(-50, 50, 0),
-    mangles: arr(S.mangle, 0, 2), // (a MANGLE operator's chain)
+    mangles: arr(S.mangle, 0, 2), // (its MANGLE chain, section 30: with one, the operator plays the chain's notes as a layer)
     sync: int(0, 4, 0), ring: int(0, 4, 0), // the chip tricks (section 24): hard sync, STELLATE 84 ring from operator 1..4 (A..D), 0 none
     // section 31: SUB (an octave under), a noise's DENSITY, PITCH MOD (how far the voice's pitch routes move it), ADDITIVE's partials
     sub: num(0, 100, 0), dens: num(0, 100, 50), pmod: num(0, 200, 100), partials: arr(num(0, 100, 0), 0, 16),
@@ -171,7 +171,7 @@ function build(M) {
   S.video = obj({ fps: oneOf([30, 25], 30), channels: arr(S.vidChannel, 4, 4), master: nul(S.vidMaster), cues: arr(S.vidCue, 0, 18), clips: arr(nul(S.vidClip), 0, 8),
     kara: nul(obj({ on: bit(0), t: int(-1, 15, -1), bars: bit(1) })) }); // karaoke: the lines of the track that sings, over the picture
   S.song = obj({
-    v: int(1, 3, 3), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
+    v: int(1, 4, 4), name: str(24, 'UNTITLED'), id: str(64, ''), bpm: num(20, 300, 120), swing: num(50, 75, 50), swingDiv: oneOf([8, 16], 16), key: int(0, 11, 0),
     scale: oneOf(M.SCALE_NAMES, 'MINOR'), tuning: nul(S.tuning), master: num(0, 100, 85), tracks: arr(S.track, 1, M.MAX_TRACKS || 16), tempo: arr(obj({ bar: int(0, 9999, 0), bpm: num(20, 300, 120) }), 0, 256),
     scenes: arr(S.scene, 1, 64), sections: arr(S.section, 0, 512), curScene: int(0, 63, 0), fx: arr(fx, 3, 3),
     fxOrder: arr(int(0, 2, 0), 3, 3), fxPin: bit(0), // the DSP-88's chain (3.1): the slots in order (a permutation), set by hand
@@ -547,8 +547,20 @@ function build(M) {
     // is no longer read)
     { to: 2, run: (/** @type {any} */ s) => M.migrateSong(s) },
     { to: 3, run: v2to3 },
+    // version 3 to 4 (section 30), as the engine does it (Song3.cpp migrateV4): a MANGLE operator's chain onto the operator
+    // to its left, the socket OFF (M.opChainsV4), in every patch: the track's, its programs', a kit's pads (drums: none moves)
+    { to: 4, run: (/** @type {any} */ s) => {
+      for (const t of Array.isArray(s.tracks) ? s.tracks : []) {
+        if (!isObj(t)) continue;
+        const drums = jint(t.mode, 0) === 3, kit = (/** @type {any} */ k) => { if (Array.isArray(k)) k.forEach((/** @type {any} */ p) => { if (isObj(p)) M.opChainsV4(p, true); }); };
+        if (isObj(t.patch)) M.opChainsV4(t.patch, drums);
+        kit(t.kit);
+        for (const g of Array.isArray(t.programs) ? t.programs : []) { if (!isObj(g)) continue; if (isObj(g.patch)) M.opChainsV4(g.patch, drums); kit(g.kit); }
+      }
+      return s;
+    } },
   ];
-  S.VERSION = 3;
+  S.VERSION = 4;
   // the migrations alone (no defaults filled): for a version 2 song, the engine's migrateSong exactly (tests/fixtures/v3)
   S.migrateRaw = input => {
     let s = clone(typeof input === 'string' ? JSON.parse(input) : input);

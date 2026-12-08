@@ -74,11 +74,12 @@ const dstLabel = (c, dst) => { const m = /^MANGLE (\d+) (.+)$/.exec(dst || ''); 
 const laneName = (c, j) => c.pat.lanes[j] ? dstLabel(c, c.pat.lanes[j].dst) : '';
 V.laneDsts = c => laneDsts(c || C.ctx()); V.laneDstLabel = (dst, c) => dstLabel(c || C.ctx(), dst); // (LO-RES lists them too)
 const laneArgs = (c, r) => c.pat.lanes.length ? { j: rnd(r, c.pat.lanes.length) } : null;
-// a mangle chain: the pattern's (NOTES), or a MANGLE operator's (SOUND; a.op its socket, docs/STELLATE88.md 1). The same
-// commands and the same strip edit both; an operator's chain holds at most M.MAX_OP_MANGLES and has no lanes
+// a mangle chain: the pattern's (NOTES), or an operator's (SOUND's MANGLE tab; a.op the operator, docs/STELLATE88.md 30).
+// The same commands and the same strip edit both; an operator's chain holds at most M.MAX_OP_MANGLES and has no lanes
 const onOp = a => !!a && a.op != null;
 const ML = (c, a) => onOp(a) ? V.soundPath(c).concat('ops', a.op, 'mangles') : MP(c);
-const mlist = (c, a) => onOp(a) ? ((V.soundOp(c, a.op) || {}).type === 'MANGLE' ? V.soundOp(c, a.op).mangles || [] : []) : c.pat.mangles;
+const opOk = (c, a) => !!V.opChainOk && V.opChainOk(c, a.op); // (an operator that sounds, on a pitched track)
+const mlist = (c, a) => onOp(a) ? (opOk(c, a) ? V.soundOp(c, a.op).mangles || [] : []) : c.pat.mangles;
 const mmax = a => onOp(a) ? (M.MAX_OP_MANGLES || 2) : 16;
 const mmode = (c, a) => onOp(a) ? 0 : c.tr.mode; // (a layer is polyphonic: a POLY track's mangles)
 const mselGet = a => onOp(a) ? ((U.opMangle || {})[a.op] === undefined ? 0 : U.opMangle[a.op]) : U.roll.mangle; // (an operator's chain: its first open, until one is chosen)
@@ -234,13 +235,13 @@ C.defs('notes', [
   // the pattern's mangles: a strip above the notes
   { id: 'menu.mangleAdd', args: { open: 'fn?' }, label: 'ADD A MANGLE', short: 'MANGLE', icon: 'plus', tip: 'Add a generator or a rewriter to the chain', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
   { id: 'mangle.add', args: { op: 'int?', type: 'str' }, label: (c, a) => a.type || 'A MANGLE', icon: (c, a) => G.mangleIcon(a.type), tip: (c, a) => (D.mangleDef(a.type) || {}).tip || '',
-    when: (c, a) => !!D.mangleDef(a.type) && (!onOp(a) || (V.soundOp(c, a.op) || {}).type === 'MANGLE') && mlist(c, a).length < mmax(a) && D.manglesFor(mmode(c, a)).some(d => d.type === a.type),
+    when: (c, a) => !!D.mangleDef(a.type) && (!onOp(a) || opOk(c, a)) && mlist(c, a).length < mmax(a) && D.manglesFor(mmode(c, a)).some(d => d.type === a.type),
     gen: (c, r) => { const d = D.manglesFor(c.tr.mode); return d.length ? { type: d[rnd(r, d.length)].type } : null; },
     run: (c, a) => { const l = mlist(c, a); mselSet(a, l.length); K.say('Added ' + a.type + (onOp(a) ? ' to operator ' + 'ABCD'[a.op] : ' to ' + c.pat.name)); const m = D.newMangle(a.type, !onOp(a) && c.tr.mode === 3);
-      return onOp(a) ? [O.insert(ML(c, a), l.length, m)] : E.addMangle(c.s, c.t, c.p, m); } },
+      return onOp(a) ? [Array.isArray(V.soundOp(c, a.op).mangles) ? O.insert(ML(c, a), l.length, m) : O.set(ML(c, a), [m])] : E.addMangle(c.s, c.t, c.p, m); } },
   { id: 'menu.manglePreset', args: { open: 'fn?' }, label: 'MANGLE SETS', short: '', icon: 'star', tip: 'Load a mangle set, or save this chain as one', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  // a mangle set: the chain, kept as a user preset (as a sound is KEPT), to load onto any pattern (or a MANGLE operator,
-  // a.op: the same chain editor)
+  // a mangle set: the chain, kept as a user preset (as a sound is KEPT), to load onto any pattern (or an operator's MANGLE
+  // tab, a.op: the same chain editor)
   { id: 'mangle.saveSet', args: {}, label: 'SAVE MANGLE SET…', icon: 'save', when: (c, a) => V.mangleChain(c, a).length > 0, tip: 'Keep this chain of mangles as a set of your own',
     prompt: { title: 'SAVE MANGLE SET', text: 'A name for this set:', value: (c, a) => V.mangleChain(c, a).map(m => m.type).join(' ').slice(0, 14), max: 14 }, gen: (c, r) => ({ value: 'SET ' + rnd(r, 99) }),
     run: (c, a) => { const chain = V.mangleChain(c, a), mode = a.op != null ? 0 : c.tr.mode;
@@ -823,7 +824,7 @@ function stepView(tr, p, x0, y0, w, h, xs, vis) {
 }
 
 // ======================================================================= mangle sets: every one, grouped, and SAVE
-// the chain a mangle editor shows: the pattern's, or (at.op) a MANGLE operator's
+// the chain a mangle editor shows: the pattern's, or (at.op) an operator's
 V.mangleChain = (c, at = {}) => { c = c || C.ctx(); if (at && at.op != null) { const op = V.soundOp ? V.soundOp(c, at.op) : null; return (op && op.mangles) || []; } return (c.pat && c.pat.mangles) || []; };
 // the star menu: yours first, then the factory's (ui/presets/mangles.json) by the kind of track each is for, this
 // track's kind first; a set whose mangles this track cannot run is shown, greyed, with the kind it is for. Then SAVE
@@ -841,7 +842,7 @@ V.mangleSetItems = (at = {}) => {
 };
 
 // ======================================================================= the mangle strip: the pattern's chain, above the notes
-// list: the chain; at: where it is ({} the pattern's, { op: k } a MANGLE operator's: SOUND draws it in the operator's card,
+// list: the chain; at: where it is ({} the pattern's, { op: k } an operator's: SOUND draws it in the operator's MANGLE tab,
 // opts.rows: the settings a row each, for a narrow panel). Returns the height it took past its first row
 function mangleStrip(tr, list, x0, y0, w, at = {}, opts = {}) {
   const f = K.flow(x0, y0, 4), op = onOp(at), pre = op ? 'op' + at.op + '.mg' : 'mg', A = a => Object.assign({}, at0(at), a), max = mmax(at);
@@ -877,7 +878,7 @@ function mangleStrip(tr, list, x0, y0, w, at = {}, opts = {}) {
   }
   return 24 + (ry - y);
 }
-V.mangleStrip = mangleStrip; // (SOUND's MANGLE operator: the same strip on its chain)
+V.mangleStrip = mangleStrip; // (SOUND's MANGLE tab: the same strip on an operator's chain)
 
 // a destination picked in two steps: the group (M.DEST_GROUPS, then the pattern's mangles), then the parameter
 function destItems(c, cmd, args) {

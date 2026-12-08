@@ -59,13 +59,13 @@ module.exports = (H, assert) => {
     assert(O.equal(O.applyAll(a, O.diff(a, c)), c), 'diff(a, b) applied to a is b');
     const inv = O.invertAll(a, O.diff(a, c)); assert(O.equal(O.applyAll(c, inv), a), 'and its inverse takes it back');
   };
-  T['schema: every demo song migrates to a valid version 3, purely and idempotently; v2 projection round trip'] = async () => {
+  T['schema: every demo song migrates to a valid version 4, purely and idempotently; v2 projection round trip'] = async () => {
     for (const f of SONGS) {
       const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')), copy = json(raw);
       const s = S.migrate(raw);
       assert.strictEqual(json(raw), copy, f + ': migrate left its input alone');
       assert.deepStrictEqual(S.validate(s), [], f + ' is valid');
-      assert.strictEqual(s.v, 3); assert(s.sections.length > 0 && s.scenes.length > 0, f + ': sections and scenes');
+      assert.strictEqual(s.v, 4); assert(s.sections.length > 0 && s.scenes.length > 0, f + ': sections and scenes');
       assert.strictEqual(json(S.migrate(s)), json(s), f + ': migrating twice is migrating once');
       const v2 = S.toV2(s), bars = s.sections.reduce((n, x) => n + x.bars, 0);
       assert.strictEqual(v2.loop[1], bars, f + ': the projection is as long as the song');
@@ -85,8 +85,8 @@ module.exports = (H, assert) => {
       assert.deepStrictEqual(sortk(S.migrateRaw(v2)), sortk(engine), f + ': the screen migrates it as the engine does (src/stellate88/Song3.cpp)');
       assert.strictEqual(json(S.migrate(v2)), json(S.migrate(engine)), f + ': and with defaults filled, the same document');
     }
-    // every demo song (version 3 now): neither migration changes it (the engine returns a v3 song as it is)
-    for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); if (raw.v >= 3) assert.deepStrictEqual(sortk(S.migrateRaw(raw)), sortk(raw), f + ': left as it is'); }
+    // every demo song (version 4 now): neither migration changes it (the engine returns a v4 song as it is)
+    for (const f of SONGS) { const raw = JSON.parse(fs.readFileSync(R + 'songs/' + f, 'utf8')); if (raw.v >= 4) assert.deepStrictEqual(sortk(S.migrateRaw(raw)), sortk(raw), f + ': left as it is'); }
     // the old chord track's language as the engine reads it
     assert.deepStrictEqual(S.chordFromToken('iiø7', 4), { deg: 'ii', q: 'M7B5', inv: 0, beats: 4 });
     assert.deepStrictEqual(S.chordFromToken('V65', 8), { deg: 'V', q: '7', inv: 1, beats: 8 });
@@ -174,7 +174,7 @@ module.exports = (H, assert) => {
     const eng = S.toV2(M.song); eng.tracks[1].patterns[0].notes = eng.tracks[1].patterns[0].notes.concat([{ s: 15, n: 40, l: 1, v: 99 }]);
     M.onEngineSong(eng, 'RECORDED'); assert(M.song.tracks[1].patterns[0].notes.some(n => n.s === 15 && n.n === 40), 'recorded notes in');
     assert.strictEqual(Doc.history.length, h0 + 1); assert.strictEqual(Doc.history[h0].label, 'RECORDED');
-    assert.strictEqual(M.song.v, 3, 'still version 3'); V.undo();
+    assert.strictEqual(M.song.v, 4, 'still version 4'); V.undo();
   };
 
   // ------------------------------------------------------------------ the registry

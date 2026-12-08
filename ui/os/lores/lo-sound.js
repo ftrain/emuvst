@@ -67,7 +67,7 @@ function main(r, p) {
     for (let h = 0; h < 2; ++h) rows.push({ row: [0, 1, 2, 3].map(j => { const i = h * 4 + j; return B('sound.pad', { pad: i }, (i + 1) + ' ' + ((tr.kit[i] || {}).name || ''), null, { on: U.pad === i, col: G.TRACK[U.track % 8], ink: 'ink' }); }) });
     rows.push({ row: [B('lo.sheet', { kind: 'padSounds' }, 'A DRUM SOUND FOR PAD ' + (U.pad + 1), 'oDRUM')] });
   }
-  rows.push({ text: 'SOUND ' + (pt.name || '') + (drum ? ', PAD ' + (U.pad + 1) : '') + '. ' + (pt.ops || []).filter(o => o && o.type !== 'OFF' && o.type !== 'MANGLE').length + ' OPERATORS', col: 'g5' });
+  rows.push({ text: 'SOUND ' + (pt.name || '') + (drum ? ', PAD ' + (U.pad + 1) : '') + '. ' + (pt.ops || []).filter(o => o && o.type !== 'OFF').length + ' OPERATORS', col: 'g5' });
   LO.form('lo.snd', b, rows.map(wide));
 }
 const presetSheet = cx => () => { const pk = V.presetPicker(cx), items = []; let cat = null;
@@ -84,10 +84,12 @@ function operator(r, p) {
     { row: [0, 1, 2, 3].map(j => B('op.select', { k: j }, OPN[j] + ' ' + ((pt.ops[j] || {}).type || 'OFF'), null, { on: k === j, col: 'op' + ((pt.ops[j] || {}).type || 'OFF'), ink: 'ink' })) },
     { row: [B('lo.sheet', { kind: 'opKind', k }, 'KIND ' + t, 'T_' + t, { w: '2fr' }), B('op.init', { k }, '', 'init', { w: 30 }), B('op.copy', { k }, '', 'dup', { w: 30 })] },
   ]);
-  const layers = M.opLayers ? M.opLayers(pt, V.tr().mode) : [], lifted = layers.find(l => l.op === k), acts = layers.find(l => l.by === k);
-  rows.push({ text: t === 'OFF' ? 'OFF' : lifted ? 'A LAYER: ' + OPN[lifted.by] + ' MANGLES ITS NOTES' : t === 'MANGLE' ? (acts ? '< ACTS ON ' + OPN[acts.op] + ' ' + (pt.ops[acts.op].type || '') : 'NOTHING TO ACT ON TO ITS LEFT') : heard ? 'YOU HEAR IT' : 'MODULATOR', col: 'g5' });
-  if (t === 'MANGLE') { // its chain (docs/STELLATE88.md 1): the rows NOTES's MANGLES view shows a pattern's, on this operator's
-    const mg = op.mangles || [];
+  const layers = M.opLayers ? M.opLayers(pt, V.tr().mode) : [], lifted = layers.find(l => l.op === k), cx = window.S88C.ctx();
+  rows.push({ text: t === 'OFF' ? 'OFF' : lifted ? 'A LAYER: IT PLAYS ITS OWN MANGLES OF THE NOTES' : heard ? 'YOU HEAR IT' : 'MODULATOR', col: 'g5' });
+  // its two tabs (docs/STELLATE88.md 30): SOUND, and MANGLE (its own chain), as HI-RES's card has them
+  const mg = op.mangles || [], tab = V.opTabOf ? V.opTabOf(cx, k) : 'SOUND';
+  if (V.opChainOk && V.opChainOk(cx, k)) rows.push({ row: ['SOUND', 'MANGLE'].map(tb => B('op.tab', { k, tab: tb }, tb === 'MANGLE' && mg.length ? 'MANGLE ' + mg.length : tb, tb === 'MANGLE' ? 'T_MANGLE' : 'T_' + t, { on: tab === tb, col: 'op' + t, ink: 'ink' })) });
+  if (tab === 'MANGLE') { // its chain: the rows NOTES's MANGLES view shows a pattern's, on this operator's
     if (mg.length < (M.MAX_OP_MANGLES || 2)) rows.push(B('lo.sheet', { kind: 'mangleAdd', op: k }, 'ADD A MANGLE', 'plus'));
     LO.mangleRows(mg, { op: k }, 'lo.op.mp.').forEach(x => rows.push(x));
   } else if (t !== 'OFF') {
@@ -135,7 +137,7 @@ LO.SHEETS.programs = () => { const tr = V.tr();
 LO.SHEETS.opWave = sh => { const op = V.patch().ops[sh.k] || {}, items = [];
   (M.WAVE_FAMILIES || []).forEach(f => { items.push({ head: f.name }); f.waves.forEach(w => items.push({ label: M.WAVES[w], cmd: 'op.value', args: { k: sh.k, key: 'wave', value: w }, on: (op.wave | 0) === w })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A WAVE', items }; };
-LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.filter(ty => ty !== 'MANGLE' || (sh.k > 0 && !V.drum())).map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + ' SLOTS' : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
+LO.SHEETS.opKind = sh => ({ title: 'OPERATOR ' + OPN[sh.k] + ' IS', items: D.OPTYPES.map(ty => ({ label: ty, icon: 'T_' + ty, hint: (M.OP_COST || {})[ty] ? M.OP_COST[ty] + ' SLOTS' : '', cmd: 'op.kind', args: { k: sh.k, type: ty }, on: ((V.patch().ops[sh.k] || {}).type || 'OFF') === ty })) });
 LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.patch().ops[sh.k] || {};
   D.sampleCats().forEach(cat => { const l = gs.filter(g => g.cat === cat); if (!l.length) return; items.push({ head: cat }); l.forEach(g => items.push({ label: g.group, hint: g.zones > 1 ? g.zones + ' ZONES' : '', cmd: 'op.sample', args: { k: sh.k, group: g.group }, on: D.sampleLabel(op) === g.group })); });
   return { title: 'OPERATOR ' + OPN[sh.k] + ': A SAMPLE', items }; };
@@ -143,7 +145,7 @@ LO.SHEETS.opSample = sh => { const gs = D.sampleGroups(), items = [], op = V.pat
 // ======================================================================= ALGORITHM: the twelve as tiles
 function algorithm(r, p) {
   const b = LO.header(r, p), pt = V.patch(), kinds = (pt.ops || []).map(o => (o && o.type) || 'OFF'), x = b.x + 2, w = b.w - 4;
-  const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : [], pt); // (a MANGLE's layer lifted out)
+  const played = D.algoPlayed(D.ALGOS[pt.algo] || D.ALGOS[0], M.opLayers ? M.opLayers(pt, V.tr().mode) : [], pt); // (a layer lifted out)
   K.elide('lo.alg.t', x + 2, b.y + 6, w - 4, (pt.algo + 1) + ' ' + (D.ALGO_TIP[pt.algo] || (D.ALGOS[pt.algo] || {}).name || ''), 'ink', 'small');
   const cs = K.cols(x, w, ['1fr', '1fr', '1fr', '1fr'], 2), th = 31, y0 = b.y + 12;
   D.ALGOS.forEach((al, i) => {
@@ -169,7 +171,7 @@ function voice(r, p) {
 
 LO.add({ key: 'sound', name: 'SOUND', icon: 'pSound', tab: 'more', hi: 'sound', tip: 'Operators, algorithm, filter',
   views: [{ key: 'main', name: 'SOUND', covers: ['sound.name', 'sound.init', 'sound.keep', 'track.mode', 'sound.pad', 'preset.load', 'lo.sheet', 'program.keep', 'program.edit', 'program.remove'] },
-    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: a MANGLE operator's chain)
+    { key: 'op', name: 'OPERATOR', covers: ['op.*', 'env.value', 'lo.sheet', 'lo.card', 'mangle.*'] }, // (mangle.*: an operator's MANGLE tab)
     { key: 'algo', name: 'ALGO', covers: ['sound.algo'] },
     { key: 'voice', name: 'VOICE', covers: ['patch.value', 'machine.dac', 'track.dac', 'track.tuning'] },
     ...(LO.VOICE_VIEWS || [])], // (a VOICE operator's choir director: lo-voice.js)

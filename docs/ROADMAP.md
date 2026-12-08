@@ -375,6 +375,14 @@ New requests go here, at the end, in the order they came; the roadmap above come
     - Songs and presets with a MANGLE operator load as its chain moved onto the operator to its left, and the socket
       OFF (a song version bump, with a test that the old songs play the same notes).
     - Not on a drum track, as now; LO-RES gets the tab too.
+    *Made (2026-12-08): song version 4. `op.mangles` on any sounding operator (A included) makes it a layer, lifted out
+    of the algorithm (`readLayers`, `M.opLayers`, `B.opLayers`; up to four layers a patch, `maxLayers`); an empty chain
+    is none. The migration (Song3.cpp `migrateV4`, schema.js `{ to: 4 }`, `opChainsV4` in both; `M.patch` for a kept
+    sound): a MANGLE operator's chain onto its left neighbour, the socket OFF; one that did nothing leaves nothing; only
+    an empty MANGLE's lifted neighbour goes back into the algorithm (none of ours had one). `s88opmangle` plays its
+    version 3 songs against their version 4 forms sample for sample; goldens unchanged; the four presets regenerate as
+    exactly their migrations; the demo songs' fixtures differ only in `"v":4`. SOUND's cards get SOUND and MANGLE tabs
+    (`op.tab`), LO-RES's OPERATOR view the same; MANGLE is no longer a kind in the pickers. Spec section 30 rewritten.*
 
 ## Last (Paul, 2026-12-07): the visual changes
 

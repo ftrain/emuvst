@@ -74,7 +74,7 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const e = await engine(sr);
   e.call('setSong', demo);
   const s = JSON.parse(e.call('getSong'));
-  check(s.v === 3 && s.tracks.length === 8 && s.name === 'RIVER', 'getSong: RIVER, 8 tracks, version 3');
+  check(s.v === 4 && s.tracks.length === 8 && s.name === 'RIVER', 'getSong: RIVER, 8 tracks, version 4');
   const b = e.call('bake', 0, 0);
   check(Array.isArray(b) && b.length > 0, 'bake returns the notes');
   check(e.call('launchScene', 0) === true && JSON.parse(e.call('getSong')).curScene === 0, 'launchScene');
@@ -113,8 +113,8 @@ check(r0.ms < secs * 1000 * 0.5, 'fast enough: under half of realtime on one cor
   const song = M.migrateSong(JSON.parse(demo));
   M.song = song;
   check(st.params.length === 143 && st.params.every((v, i) => Math.abs(v - M.paramGet(song, i)) < 0.01), 'status params agree with M.paramGet');
-  // song version 3: the engine says so; render gives the notes; a chord spelled the same in the engine and in model.js
-  check(e.call('settings').songVersion === 3, 'settings: the engine reads song version 3');
+  // song version 4: the engine says so; render gives the notes; a chord spelled the same in the engine and in model.js
+  check(e.call('settings').songVersion === 4, 'settings: the engine reads song version 4');
   const r = e.call('render', 0, 0, 2);
   check(Array.isArray(r), `render(t, p): the notes (${Array.isArray(r) ? r.length : r})`);
   e.call('setSong', JSON.stringify({ v: 3, name: 'C', key: 9, scale: 'MINOR', tracks: [{ name: 'A', patterns: [{ name: 'A', len: 16, notes: [] }] }], scenes: [{ id: 's1', pats: [0] }], sections: [{ scene: 's1', bars: 1 }] }));

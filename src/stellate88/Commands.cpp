@@ -132,7 +132,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         r.set("rec", rec != 0);
         r.set("metro", metro != 0);
         r.set("quant", quant);
-        r.set("songVersion", 3); // the song versions the engine reads (3: scenes, sections, progs, pattern mangles and lanes)
+        r.set("songVersion", 4); // the song versions the engine reads (3: scenes, sections, progs, pattern mangles and lanes; 4: the operators' MANGLE chains)
         r.set("maxTracks", numTracks);
 
         r.set("sampleRate", eng->sampleRate());
