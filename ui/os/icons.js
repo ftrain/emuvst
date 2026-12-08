@@ -514,7 +514,28 @@ const pick = (ent, size) => {
 // largest drawn size under it, centred in the box (old machines drew a bigger icon by hand, they never doubled one;
 // the UI tests fail on a call that asks for a size the icon is not drawn at). On a screen of D dots a logical pixel
 // (G.D, LO-RES at two dots) the drawing for size x D, one dot a pixel, where it has one.
+// ---- the chunky icon pack (ui/os/iconpack.js), drawn first where it has the icon: one pixel a dot, never smoothed.
+// A disabled icon (a dim ink) is drawn in four greys by its brightness; the singer's shirt takes the accent.
+const packBits = {};
+const unpack = b64 => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; ++i) a[i] = s.charCodeAt(i); return a; };
+const bitsOf = (key, b64) => packBits[key] || (packBits[key] = unpack(b64));
+const greyOf = hex => { const v = parseInt(hex.slice(1), 16), l = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255); return l < 60 ? 'g5' : l < 120 ? 'g8' : l < 190 ? 'g10' : 'g12'; };
+const packIcon = (name, x, y, ink, acc, size) => {
+  const P = G.PACK, ent = P && P.icons[name]; if (!ent) return false;
+  const D = G.D || 1, sizes = Object.keys(ent).map(Number).sort((a, b) => a - b);
+  let n = sizes.includes(size * D) && D > 1 ? size * D : sizes[0]; if (n !== size * D) for (const k of sizes) if (k <= size) n = k;
+  const sc = n === size * D && D > 1 ? 1 / D : 1, px = bitsOf(name + '/' + n, ent[n]), dim = DIM.has(ink);
+  const am = acc && P.accent[name] && P.accent[name][n] ? bitsOf(name + '/a' + n, P.accent[name][n]) : null;
+  const ox = x + Math.round((size - n * sc) * D / 2) / D, oy = y + Math.round((size - n * sc) * D / 2) / D;
+  G.pixmap('k:' + name + '/' + n + '/' + (dim ? 'dim' : '') + '/' + (am ? acc : '') + '/' + sc, n, n, sc, (i, j) => {
+    const k = px[j * n + i]; if (!k) return null;
+    if (am && am[j * n + i]) return dim ? 'g9' : acc;
+    const c = P.pal[k - 1]; return dim ? greyOf(c) : c;
+  }, ox, oy);
+  return true;
+};
 G.icon = (name, x, y, ink = 'ink', acc = null, size = 12) => {
+  if (G.packOn !== false && packIcon(name, x, y, ink, acc, size)) return;
   const ent = I[name];
   if (!ent) { G.frame(x + size / 4, y + size / 4, size / 2, size / 2, ink); return; } // unknown: a small box, so nothing is ever invisible
   const D = G.D || 1, fine = D > 1 && !Array.isArray(ent) && ent[size * D];
@@ -533,6 +554,8 @@ G.pointerCache = {};
 // the pointer at (x, y): its hotspot exactly there; dragging turns the open hand into a grab
 G.pointer = (name, x, y, dragging = false) => {
   if (dragging && name === 'hand') name = 'grabbing';
+  const pp = G.packOn !== false && G.PACK && G.PACK.pointers[name];
+  if (pp) { const px = bitsOf('p:' + name, pp.d); G.pixmap('kp:' + name, pp.w, pp.h, 1, (i, j) => { const k = px[j * pp.w + i]; return k ? G.PACK.pal[k - 1] : null; }, x - pp.hot[0], y - pp.hot[1]); return; }
   const c = PT[name] || PT.arrow, sc = 1, x0 = x - c.h[0] * sc, y0 = y - c.h[1] * sc;
   const n = c.p[0].length, m = c.p.length, nm = PT[name] ? name : 'arrow';
   G.alpha(0.3); G.pixmap('ps:' + nm + sc, n, m, sc, (i, j) => c.p[j][i] !== '.' ? 'black' : null, x0 + sc, y0 + sc); G.alpha(1);
