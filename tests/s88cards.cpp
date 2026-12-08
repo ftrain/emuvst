@@ -81,6 +81,41 @@ int main() {
     st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
     Engine& e = st.engine();
     std::vector<float> L(BLOCK), R(BLOCK);
+    // ---------------------------------------------------------------- an instrument imported (section 42): four of the
+    // user's samples made two zones by two layers with sampleZone, their levels as given (an import is normalised)
+    {
+        Studio u;
+        u.prepare(SR, BLOCK);
+        u.loadLibrary(lj, reinterpret_cast<const uint8_t*>(lw.data()), lw.size());
+        std::vector<int> idx;
+        for (int k = 0; k < 4; ++k) {
+            std::vector<float> x(32000);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = float(0.8 * std::sin(2 * 3.141592653589793 * (k < 2 ? 261.63 : 523.25) * double(i) / 32000));
+            idx.push_back(u.importSample(x.data(), x.size(), 32000, "Z" + std::to_string(k)));
+        }
+        bool handled = false, all = true;
+        for (int k = 0; k < 4; ++k) {
+            Json args = Json::array(), o = Json::object();
+            args.push(idx[size_t(k)]);
+            o.set("group", "MY KEYS"); o.set("root", k < 2 ? 60 : 72); o.set("lo", k < 2 ? 0 : 67); o.set("hi", k < 2 ? 66 : 127);
+            o.set("vel", 1 + k % 2); o.set("peak", k % 2 ? 0.9 : 0.3);
+            Json lp = Json::array(); lp.push(16000); lp.push(32000); o.set("loop", lp);
+            args.push(o);
+            all = all && u.call("sampleZone", args, handled).integer(0) != 0;
+        }
+        Json bad = Json::array(); bad.push(0); bad.push(Json::object());
+        const bool refused = u.call("sampleZone", bad, handled).integer(1) == 0; // (the ROM's own samples: not this)
+        const Bank& b = u.bank();
+        int rr = 0;
+        const int lowSoft = b.pick(idx[0], 60, 20, 0, rr, 0), lowHard = b.pick(idx[0], 60, 120, 0, rr, 0), highHard = b.pick(idx[0], 80, 120, 0, rr, 0);
+        float pk0 = 0, pk1 = 0;
+        for (float v : *b.samples[size_t(idx[0])].data) pk0 = std::max(pk0, std::fabs(v));
+        for (float v : *b.samples[size_t(idx[1])].data) pk1 = std::max(pk1, std::fabs(v));
+        const Sample& s0 = b.samples[size_t(idx[0])];
+        std::printf("     MY KEYS: middle C soft %d, hard %d, high hard %d; peaks %.2f and %.2f; loop %d..%d\n", lowSoft, lowHard, highHard, pk0, pk1, s0.loop, s0.loopEnd);
+        check(all && refused && lowSoft == idx[0] && lowHard == idx[1] && highHard == idx[3] && std::fabs(pk0 - 0.3f) < 0.01f && std::fabs(pk1 - 0.9f) < 0.01f && s0.loop == 16000 && s0.loopEnd == 32000 && s0.group == "MY KEYS",
+              "an imported instrument: sampleZone makes the user's samples zones and layers, at the levels given, looped; the ROM's own refused");
+    }
     // ---------------------------------------------------------------- a card's sampled instrument: KAWAI GRAND, its
     // four recorded dynamics as velocity layers, on the PIANO card and not in the 16 MB ROM
     {

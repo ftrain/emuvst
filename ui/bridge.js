@@ -91,7 +91,8 @@
 //   startResample(track (-1 = master), bars)   finishResample()   grabTape(secsBack, secsLen) -> index
 //   chop(sampleIndex, 'TRANSIENTS'|parts|'GRID', bpm, sixteenths) -> slices   slicesToKit(t, sampleIndex) -> bool
 //   importSample(base64 of a file, name) -> index (-1 if it can't be read)    importPcm(base64 float32 mono, rate, name) -> index
-//   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices}]
+//   getSamples() -> [{index, name, group, cat, vel, rr, rate, root, loop, len, user, slices, lo, hi, tune, loopEnd}]
+//   sampleZone(i, {group, root, lo, hi, vel, rr, tune, loop, peak}) -> true: an imported sample made an instrument's zone
 //   getSample(i) -> {...that, pcm: base64 of signed 16-bit little-endian mono}
 // The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
 //   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
@@ -405,7 +406,8 @@ async function refreshSamples() { // the library comes from samples.json/wav; sa
     const have = M.samples[m.index];
     if (!have || (m.user && (!have.user || have.data.length !== m.len))) {
       const s = await M.getSample(m.index);
-      M.samples[m.index] = { name: s.name, group: s.group, vel: s.vel, rr: s.rr, cat: s.cat, data: s.data, rate: s.rate, root: s.root, loop: s.loop, slices: s.slices, user: s.user };
+      M.samples[m.index] = { name: s.name, group: s.group, vel: s.vel, rr: s.rr, cat: s.cat, data: s.data, rate: s.rate, root: s.root, loop: s.loop, slices: s.slices, user: s.user,
+        lo: s.lo, hi: s.hi, tune: s.tune, loopEnd: s.loopEnd };
     } else have.slices = m.slices;
   }
   M.samples.length = list.length;
@@ -572,7 +574,10 @@ M.tapeEnvelope = cols => { // the 256 peaks the engine sends, resampled to cols
 };
 M.chop = async (si, how, bpm, n) => { const sl = await call('chop', si, how, bpm, n); if (M.samples[si]) M.samples[si].slices = sl; return sl; };
 M.slicesToKit = async (t, si) => { M.flush(); const ok = await call('slicesToKit', t, si); if (ok) await fetchSong('SLICES TO KIT'); return ok; };
-M.importSample = async (arrayBuffer, name) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0) await refreshSamples(); return i; };
+M.importSample = async (arrayBuffer, name, quiet) => { const i = await call('importSample', toBase64(arrayBuffer), name); if (i >= 0 && !quiet) await refreshSamples(); return i; };
+// an imported sample made a zone of an instrument (ui/os/instrument.js): {group, root, lo, hi, vel, rr, tune, loop, peak}
+M.sampleZone = async (i, o, quiet) => { const ok = await call('sampleZone', i, o); if (ok) { M.samples[i] = null; if (!quiet) await refreshSamples(); } return ok; };
+M.refreshSamples = () => refreshSamples();
 
 // ------------------------------------------------------------------ the library and files
 M.files = {

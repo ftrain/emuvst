@@ -4615,3 +4615,37 @@ proved against); only a card's long frames use `loff`.
 Left (roadmap 2b.5): the other cards (WINDS, BRASS, STRINGS/VOICES: held notes, whose Z is BREATH, which one
 recording a note cannot give), velocity layers in the sample library,
 recordings with real dynamics, and bring-your-own SFZ, SoundFont and WAV-folder import.
+
+## 42. Bring your own instrument: a folder of WAVs, an SFZ, a SoundFont (2026-12-07, branch s88-import)
+
+Dropped on the machine (any host: `V.openFiles`, ui/os/drop.js), these become one zoned, velocity-layered instrument
+of the user's own samples, in the song's RAM (the EXPANDED card's when it has one), saved with the song:
+
+- **WAVs named by note**: two or more files whose names hold a note (`C4`, `C#4`, `Db4`, `A-1`, middle C C4 = 60, or
+  a MIDI number standing alone) and perhaps a dynamic (`v2`, `vel3`, `layer1`, `L4`, or `pp` .. `fff` as a word).
+  Each root's keys run halfway to the next root's; the distinct dynamics, soft to loud, are the layers. A WAV's `smpl`
+  loop is kept. The name: the words the files share, less notes and dynamics.
+- **An SFZ** with its samples dropped beside it (found by file name): `<control>` `default_path`, `<global>`,
+  `<group>`, `<region>`; `sample`, `key`, `lokey`/`hikey`, `pitch_keycenter` (numbers or note names), `lovel`
+  (the layer, by order), `tune`, `transpose`, `loop_start`/`loop_end` (unless `loop_mode` is `no_loop` or
+  `one_shot`).
+- **A SoundFont** (.sf2), read here in JS (`I.fromSF2`): its first preset (the lowest bank and number); each of its
+  samples once, the zones that share it joined (FluidR3's nine velocity zones are one sample through a filter: one
+  import, not nine), the left of a stereo pair; key and velocity ranges (preset and instrument intersected), the root
+  (`overridingRootKey` or the sample's), the tuning (the sample's correction, coarse and fine), the loop (sampleModes);
+  at most 12 seconds a sample.
+
+**The levels as recorded.** An import is normalised; `sampleZone`'s `peak` puts each sample back at its level against
+the instrument's loudest, so a soft layer stays soft.
+
+**The engine**: `sampleZone(i, {group, root, lo, hi, vel, rr, tune, loop: [start, end], peak})` (Commands.cpp) makes
+one of the user's samples a zone of a group (the ROM's own refused); `getSamples` now says `lo`, `hi`, `tune`,
+`loopEnd`. The layer a velocity plays is its share of the layers (`Bank::pick`: velocity / 128 x layers), not the
+file's own velocity ranges.
+
+**Saved**: a song's `userSamples` entry carries its `zone` (group, root, keys, layer, round robin, tuning, loop);
+opening it makes the zone again, at the level saved.
+
+When the RAM is full the import stops and says how many of the samples it took. Tests: s88cards (`sampleZone`),
+the UI test `instrument:` (names, the three formats, a tiny SoundFont built in the test, the round trip through a
+saved song). Not yet: the SAMPLE page's IMPORT button (one file), and showing an imported instrument as one entry.

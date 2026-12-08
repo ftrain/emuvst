@@ -132,7 +132,9 @@ L.songPNG = async () => {
   const song = M.song, us = L.userSamples();
   const samples = us.map(([s]) => ({ name: s.name, rate: s.rate || 44100, root: s.root || 60, pcm: Int16Array.from(s.data, v => Math.max(-32767, Math.min(32767, Math.round(v * 32767)))) }));
   let json = M.songJSON ? M.songJSON() : JSON.stringify(song);
-  if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name })); json = JSON.stringify(o); }
+  // an instrument's zone (ui/os/instrument.js) keeps its group, keys, layer, tuning and loop (zone: absent for a lone sample)
+  const zoneOf = s => s.group && !/^U[0-9]+$/.test(s.group) ? { group: s.group, root: s.root, lo: s.lo, hi: s.hi, vel: s.vel, rr: s.rr, tune: s.tune, loop: s.loop != null && s.loop >= 0 ? [s.loop, s.loopEnd] : null } : undefined;
+  if (us.length) { const o = JSON.parse(json); o.userSamples = us.map(([s, i]) => ({ index: i, name: s.name, zone: zoneOf(s) })); json = JSON.stringify(o); }
   return P.exportSong(json, M, samples);
 };
 // the song in PNG bytes (its own samples imported into the library first), or null: it is not loaded
@@ -145,6 +147,7 @@ L.songFromPNG = async bytes => {
       const s = r.samples[k], wav = P.wav(s.pcm, s.rate);
       const ni = await M.importSample(wav.buffer, s.name);
       const old = (o.userSamples || [])[k]; if (old && ni >= 0) map[old.index] = ni;
+      if (old && old.zone && ni >= 0 && M.sampleZone) { let pk = 0; for (const v of s.pcm) pk = Math.max(pk, Math.abs(v)); await M.sampleZone(ni, Object.assign({}, old.zone, { peak: pk / 32767 })); } // (its level as saved)
     }
     for (const t of o.tracks) for (const p of [t.patch].concat(t.kit || []).filter(Boolean)) for (const op of p.ops || []) if (op.type === 'SAMPLE' && map[op.sample] != null) op.sample = map[op.sample];
     delete o.userSamples; json = JSON.stringify(o);

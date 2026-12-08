@@ -5,7 +5,8 @@
 //
 //   V.openFiles([{name, bytes: Uint8Array}]) -> {ok, kind: 'song' | 'sample' | 'none', text}
 //     the first song among them opens (a floppy PNG, or a song's .json), one undo step, as FILES's OPEN does;
-//     no song: audio files go to the sample importer; nothing usable: the status line says why, in words.
+//     no song: a SoundFont, an SFZ (with its samples) or WAVs named by note become an instrument (ui/os/instrument.js);
+//     else audio files go to the sample importer; nothing usable: the status line says why, in words.
 //   V.dragOver(n) / V.dragEnd()   the highlight on and off (n: how many files are held, if the host knows)
 //   V.drawDrop()                  the highlight, over whatever the frame drew (HI-RES or LO-RES)
 // Loaded after main.js.
@@ -25,6 +26,7 @@ const kindOf = f => {
   if (isPNG(b) || e === 'png') return 'png';
   if (e === 'json' || (!e && firstChar(b) === 123)) return 'json';
   if (isRIFF(b) || AUDIO.includes(e)) return 'audio';
+  if (e === 'sf2' || e === 'sfz') return 'instrument';
   return 'other';
 };
 const looksLikeSong = o => !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray(o.tracks) && o.tracks.length > 0;
@@ -61,7 +63,15 @@ V.openFiles = async files => {
     open(s);
     return done(true, 'song', 'Opened ' + M.song.name + ignored(files.length - 1));
   }
-  // no song: the samples, to the sample importer
+  // no song: an instrument (a SoundFont, an SFZ with its samples, WAVs named by note: ui/os/instrument.js), made zones
+  const Inst = window.S88Inst, plan = Inst && M.sampleZone ? Inst.plan(files) : null;
+  if (plan && plan.parts.length) {
+    const r = await Inst.load(plan);
+    if (!r.got) return done(false, 'instrument', "Couldn't read " + plan.name + (M.samples ? ': the RAM is full' : ''));
+    U.sample.cat = 'USER'; U.sample.sel = (M.samples && M.samples[r.first] || {}).name; V.go('sample');
+    return done(true, 'instrument', 'Imported ' + r.name + ': ' + plural(r.zones, 'zone') + (r.layers > 1 ? ', ' + r.layers + ' layers' : '') + (r.got < r.of ? '. The RAM is full: ' + r.got + ' of ' + r.of + ' samples' : ''));
+  }
+  // the samples, to the sample importer
   const audio = files.filter((f, i) => kinds[i] === 'audio');
   if (audio.length) {
     if (!M.importSample) return done(false, 'sample', "Samples can't be dropped here yet" + ignored(files.length - audio.length));

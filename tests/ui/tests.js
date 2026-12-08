@@ -314,6 +314,78 @@ module.exports = (H, assert) => {
     assert.strictEqual(M.song.bpm, JSON.parse(text).bpm, 'IMPORT… opened the JSON'); V.undo(); H.saved.importNext = null;
     V.setSong(before); H.page('arrange');
   };
+  // ------------------------------------------------------------------ an instrument from files (ui/os/instrument.js, section 42)
+  // a tiny SoundFont: one preset, one instrument, two samples (a soft and a loud layer at middle C, the loud one looped)
+  const tinySF2 = () => {
+    const parts = [], u8 = a => new Uint8Array(a), le = (n, w) => { const b = new Uint8Array(w); for (let i = 0; i < w; ++i) b[i] = (n >>> (8 * i)) & 255; return b; };
+    const str = (t, n) => { const b = new Uint8Array(n); for (let i = 0; i < Math.min(t.length, n); ++i) b[i] = t.charCodeAt(i); return b; };
+    const cat = (...a) => { const n = a.reduce((x, y) => x + y.length, 0), o = new Uint8Array(n); let k = 0; for (const x of a) { o.set(x, k); k += x.length; } return o; };
+    const chunk = (id, d) => cat(str(id, 4), le(d.length, 4), d, d.length & 1 ? u8([0]) : u8([]));
+    const list = (id, ...cs) => { const d = cat(str(id, 4), ...cs); return chunk('LIST', d); };
+    const N = 3200, smp = new Int16Array(2 * N + 92);
+    for (let i = 0; i < N; ++i) { smp[i] = Math.round(8000 * Math.sin(2 * Math.PI * 261.63 * i / 32000)); smp[N + 46 + i] = Math.round(30000 * Math.sin(2 * Math.PI * 261.63 * i / 32000)); }
+    const gen = (op, v) => cat(le(op, 2), le(v & 0xffff, 2)), rng = (op, lo, hi) => cat(le(op, 2), u8([lo, hi]));
+    const shdr = (name, a, b, ls, lsE) => cat(str(name, 20), le(a, 4), le(b, 4), le(ls, 4), le(lsE, 4), le(32000, 4), u8([60, 0]), le(0, 2), le(1, 2));
+    const pdta = list('pdta',
+      chunk('phdr', cat(str('TINY KEYS', 20), le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(0, 4), le(0, 4), str('EOP', 20), le(0, 2), le(0, 2), le(1, 2), le(0, 4), le(0, 4), le(0, 4))),
+      chunk('pbag', cat(le(0, 2), le(0, 2), le(1, 2), le(0, 2))), chunk('pmod', new Uint8Array(10)), chunk('pgen', cat(gen(41, 0), gen(0, 0))),
+      chunk('inst', cat(str('TINY', 20), le(0, 2), str('EOI', 20), le(2, 2))),
+      chunk('ibag', cat(le(0, 2), le(0, 2), le(3, 2), le(0, 2), le(7, 2), le(0, 2))), chunk('imod', new Uint8Array(10)),
+      chunk('igen', cat(rng(43, 0, 127), rng(44, 0, 63), gen(53, 0), rng(43, 0, 127), rng(44, 64, 127), gen(54, 1), gen(53, 1), gen(0, 0))),
+      chunk('shdr', cat(shdr('SOFT C', 0, N, 100, N - 100), shdr('LOUD C', N + 46, 2 * N + 46, N + 46 + 1000, 2 * N + 46 - 200), shdr('EOS', 0, 0, 0, 0))));
+    const sdta = list('sdta', chunk('smpl', new Uint8Array(smp.buffer)));
+    const body = cat(str('sfbk', 4), list('INFO', chunk('ifil', cat(le(2, 2), le(1, 2)))), sdta, pdta);
+    return cat(str('RIFF', 4), le(body.length, 4), body);
+  };
+  T['instrument: notes and dynamics in names; WAVs named by note, an SFZ, a SoundFont, made zones and layers; kept in the song'] = async () => {
+    const Inst = window.S88Inst, tone = (amp, n = 3200) => { const x = new Int16Array(n); for (let i = 0; i < n; ++i) x[i] = Math.round(amp * Math.sin(i / 8)); return P.wav(x, 32000); };
+    // names
+    const names = { 'Piano_C4_v1.wav': [60, 1], 'piano-c#4-ff.wav': [61, 7], 'Db2 mp.wav': [37, 4], 'Horn A3 vel3.wav': [57, 3], 'KICK 36.wav': [36, null], 'A-1.wav': [9, null], 'bass.wav': [null, null] };
+    for (const [n, [note, v]] of Object.entries(names)) { assert.strictEqual(Inst.noteIn(n), note, n + ': its note'); assert.strictEqual(Inst.velIn(n), v, n + ': its dynamic'); }
+    // a WAV read here: its level and its loop (an smpl chunk)
+    const w = Inst.readWav(tone(16384)); assert(w && w.rate === 32000 && Math.abs(Math.max(...w.data) - 0.5) < 0.01, 'a WAV read: its rate and level');
+    // WAVs named by note: two notes by two dynamics -> two zones, two layers, the levels as recorded
+    const files = [['Keys_C3_p.wav', 4000], ['Keys_C3_f.wav', 16000], ['Keys_C5_p.wav', 4000], ['Keys_C5_f.wav', 16000]].map(([n, a]) => file(n, tone(a)));
+    const plan = Inst.fromNamed(await Promise.all(files.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    assert.strictEqual(plan.name, 'KEYS', 'named for what the files share');
+    const z = plan.parts.map(p => [p.root, p.lo, p.hi, p.vel]).sort((a, b) => a[0] - b[0] || a[3] - b[3]);
+    assert.deepStrictEqual(z, [[48, 0, 60, 1], [48, 0, 60, 2], [72, 61, 127, 1], [72, 61, 127, 2]], 'zones split halfway, the dynamics as layers');
+    assert(Math.abs(plan.parts.find(p => p.vel === 1).peak - 0.95 / 4) < 0.01, 'a soft layer keeps its level against the loud one');
+    // dropped: each imported and made its zone, the SAMPLE page shown, the status line says so
+    let next = 900; H.replyOverride = cmd => cmd === 'importSample' ? next++ : undefined;
+    const c0 = H.calls.length;
+    try { await drop(files); } finally { H.replyOverride = null; }
+    const zs = H.calls.slice(c0).filter(c => c[0] === 'sampleZone');
+    assert.strictEqual(zs.length, 4, 'four zones made'); assert(zs.every(c => c[2].group === 'KEYS'), 'one instrument');
+    assert.strictEqual(K.toast.text, 'Imported KEYS: 2 zones, 2 layers'); assert.strictEqual(U.page, 'sample');
+    // an SFZ: its regions, its samples among the files dropped with it
+    const sfz = '// two regions\n<control> default_path=samples/\n<group> lovel=0 hivel=90\n<region> sample=low.wav lokey=c2 hikey=b3 pitch_keycenter=c3\n<region> sample=high.wav lokey=c4 hikey=127 pitch_keycenter=60 tune=-12 loop_mode=loop_continuous loop_start=100 loop_end=3099\n';
+    const sp = Inst.fromSFZ(sfz, [{ name: 'samples/low.wav', bytes: tone(8000) }, { name: 'high.wav', bytes: tone(8000) }], 'MY SFZ');
+    assert.strictEqual(sp.parts.length, 2, 'both regions, their samples found by name');
+    const hi = sp.parts.find(p => p.root === 60), lo = sp.parts.find(p => p.root === 48);
+    assert.deepStrictEqual([lo.lo, lo.hi, hi.lo, hi.hi, hi.tune], [36, 59, 60, 127, 12], 'the keys, the key centre, the tuning');
+    assert.deepStrictEqual(hi.loop, [100, 3100], 'the loop'); assert.strictEqual(lo.loop, null);
+    // a SoundFont: its first preset, its samples, their velocity ranges as layers, the loop
+    const sf = Inst.fromSF2(tinySF2(), 'TINY');
+    assert.strictEqual(sf.parts.length, 2, 'two samples');
+    const soft = sf.parts.find(p => p.name === 'SOFT C'), loud = sf.parts.find(p => p.name === 'LOUD C');
+    assert.deepStrictEqual([soft.root, soft.lo, soft.hi, soft.vel, loud.vel], [60, 0, 127, 1, 2], 'one zone, two layers');
+    assert.strictEqual(soft.loop, null); assert.deepStrictEqual(loud.loop, [1000, 3000], 'the loud one loops');
+    assert(soft.peak < loud.peak * 0.4, 'their levels as recorded');
+    // kept in the song: a zone's group, keys, layer, tuning and loop ride in the saved song, and come back
+    const keep = M.samples.length;
+    M.samples.push({ name: 'KEYS C3', group: 'KEYS', user: true, data: new Float32Array([0, 0.25, -0.25, 0]), rate: 32000, root: 48, lo: 0, hi: 60, vel: 1, rr: 1, tune: 0, loop: -1, loopEnd: -1 });
+    try {
+      const png = await L.songPNG(), r = await P.importSong(png), o = JSON.parse(r.json);
+      const us = o.userSamples.find(x => x.name === 'KEYS C3');
+      assert.deepStrictEqual(us.zone, { group: 'KEYS', root: 48, lo: 0, hi: 60, vel: 1, rr: 1, tune: 0, loop: null }, 'the zone saved');
+      const c1 = H.calls.length; H.replyOverride = cmd => cmd === 'importSample' ? 950 : undefined;
+      try { await L.songFromPNG(png); } finally { H.replyOverride = null; }
+      const back = H.calls.slice(c1).find(c => c[0] === 'sampleZone');
+      assert(back && back[1] === 950 && back[2].group === 'KEYS' && back[2].hi === 60 && Math.abs(back[2].peak - 0.25) < 0.01, 'and made again on opening, at its level');
+    } finally { M.samples.length = keep; }
+    H.page('arrange');
+  };
   T['drop: DROP TO LOAD while files are held over the window, in HI-RES and LO-RES; gone when they leave or drop'] = async () => {
     H.page('arrange');
     const e = dragEv([file('a.png', new Uint8Array(0)), file('b.png', new Uint8Array(0))]);

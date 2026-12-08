@@ -60,6 +60,10 @@ Json Studio::sampleMeta(int i) const {
     o.set("loop", s.loop >= 0 ? Json(s.loop) : Json());
     o.set("len", int(s.length()));
     o.set("user", s.user);
+    o.set("lo", s.lo);
+    o.set("hi", s.hi);
+    o.set("tune", double(s.tune));
+    o.set("loopEnd", s.loopEnd >= 0 ? Json(s.loopEnd) : Json());
     if (s.slices.empty()) o.set("slices", Json());
     else { Json sl = Json::array(); for (int x : s.slices) sl.push(x); o.set("slices", sl); }
     return o;
@@ -155,6 +159,42 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         if (!mono.empty()) std::memcpy(mono.data(), b.data(), mono.size() * 4);
         if (mono.empty()) return -1;
         return importSample(mono.data(), mono.size(), D(1, 44100), a[2].str("SAMPLE"));
+    }
+    if (cmd == "sampleZone") {
+        // sampleZone(i, {group, root, lo, hi, vel, rr, tune, loop: [start, end], peak}): an imported sample made a zone
+        // of an instrument (the instrument importer, section 42: a folder of WAVs, an SFZ, a SoundFont). Its own
+        // samples only. peak: its level (0..1 of full scale), so velocity layers keep theirs (an import is normalised)
+        const int i = I(0, -1);
+        if (i < 0 || size_t(i) >= bnk.samples.size() || !bnk.samples[size_t(i)].user) return false;
+        Sample& s = bnk.samples[size_t(i)];
+        const Json& o = a[1];
+        if (o["group"].isString() && !o["group"].str().empty()) s.group = o["group"].str().substr(0, 24);
+        s.root = std::clamp(o["root"].integer(s.root), 0, 127);
+        s.lo = std::clamp(o["lo"].integer(s.lo), 0, 127);
+        s.hi = std::clamp(o["hi"].integer(s.hi), s.lo, 127);
+        s.vel = std::clamp(o["vel"].integer(s.vel), 1, 127);
+        s.rr = std::clamp(o["rr"].integer(s.rr), 1, 127);
+        s.tune = float(std::clamp(o["tune"].num(s.tune), -1200.0, 1200.0));
+        const int len = int(s.length());
+        if (o["loop"].isArray()) {
+            const int ls = std::clamp(o["loop"][0].integer(-1), -1, len), le = std::clamp(o["loop"][1].integer(len), 0, len);
+            s.loop = ls >= 0 && le - ls >= 8 ? ls : -1;
+            s.loopEnd = s.loop >= 0 ? le : -1;
+        } else if (o["loop"].isNull() && o.has("loop")) { s.loop = -1; s.loopEnd = -1; }
+        if (o["peak"].isNumber() && s.data && len > 0) {
+            float pk = 0;
+            for (float v : *s.data) pk = std::max(pk, std::fabs(v));
+            const float want = float(std::clamp(o["peak"].num(1), 0.0, 1.0));
+            if (pk > 0 && std::fabs(want - pk) > 1e-6f) {
+                auto d = std::make_shared<std::vector<float>>(*s.data);
+                for (auto& v : *d) v = std::round(v * want / pk * 32767) / 32767;
+                s.data = std::move(d);
+                s.loudDb = -200; s.spec3.clear(); // (measured again)
+            }
+        }
+        bnk.index();
+        samplesChanged();
+        return true;
     }
     if (cmd == "getSamples") {
         Json out = Json::array();

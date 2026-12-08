@@ -93,8 +93,10 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    STRINGS and VOICES too (18 held cubes, Z as BREATH on the mod wheel; the ROM file is now 17 MB). CUBE GRAND's
    attack is the Kawai's own strikes (GRAND STRIKE, four velocity layers), and KAWAI GRAND, the first velocity-layered
    instrument, rides the PIANO card (a card's samples are outside the ROM, which is full). FluidR3 has no recorded
-   layers (its velocity zones are one sample through a filter), and VCSL's are pianos and percussion only. Left: real
-   dynamics for the other cubes; velocity layers in the library; bring your own.*
+   layers (its velocity zones are one sample through a filter), and VCSL's are pianos and percussion only. Bring
+   your own: a folder of WAVs named by note, an SFZ or a SoundFont dropped on the machine becomes a zoned, layered
+   instrument (spec 42). Left: real dynamics for the other cubes and more layered instruments (more recordings: VCSL's
+   percussion, skipped for now); the SAMPLE page's IMPORT for instruments.*
 - Done: each with its tests, the spec updated, pushed.
 
 ## 3. LO-RES fills any iPhone, and turns on its side
