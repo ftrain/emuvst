@@ -11,7 +11,7 @@ EMCC=${EMCC:-em++}
 OBJ=build-wasm
 # every engine source but the plugin's own (Plugin.cpp, and Files.cpp: the desktop's disk): a new file needs no line here
 SRCS=$(for f in $SRC/*.cpp; do n=$(basename $f .cpp); case $n in (Plugin|Files) ;; (*) echo $n ;; esac; done)
-CFLAGS="-std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG"
+CFLAGS="-std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG -ffp-contract=on" # (stated, as CMakeLists.txt: wasm SIMD has no fused multiply-add, so nothing fuses; ENGINE-REVIEW change 9)
 
 # (other flags, another compiler: start over)
 mkdir -p $OBJ

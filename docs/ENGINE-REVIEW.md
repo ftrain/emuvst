@@ -25,7 +25,7 @@ claims from the literature quoted from memory, say so.
 | 6 | The DSP-88's reverb energy computed from the program (an impulse at set time, off the audio thread) instead of a table measured at one damping | none | ~ms per setting change, off the audio thread | low |
 | 7 | Cheap bit-exact CPU and memory work: StripEq's static-coefficient path; insert programs' memory allocated when chosen (53 MB prepared at 48 kHz, 127 MB at 96 kHz today) | none | StripEq ~3.5% of a render to ~1%; memory down by an amount to measure | low |
 | 8 | **Made 2026-12-08 (`Engine::keyTap`).** The MXA-88 key bus: a declared key tap per track with its consumers listed, instead of one buffer and a mask that two features both write into | none | none | low |
-| 9 | Floating-point contraction made explicit (`-ffp-contract`), and a native-against-wasm render compared within a tolerance | all goldens move once, if contraction is turned off | small | medium |
+| 9 | **Made in part 2026-12-08 (the flag, the comparison; the cause of a -52 dB gap open).** Floating-point contraction made explicit (`-ffp-contract`), and a native-against-wasm render compared within a tolerance | all goldens move once, if contraction is turned off | small | medium |
 | 10 | The ISD-88 slot model: a per-voice slot for the filter and the DAC's grit, if Paul wants the budget to track real cost; SIMD across unison for MONO and LEGATO tracks, measured first | none for the first; goldens move for the second (summation order) | the second: a MONO supersaw lead ~2-3x faster (estimate) | design call |
 
 1 and 3 are an afternoon each. 2 is the answer to Paul's question (below, 4.4): rendering a whole song is not fast
@@ -482,6 +482,14 @@ scalar breaks on FMA rounding").
   difference under -90 dBFS, with tools/golden_diff.py's measure) so the browser and the plugin are known to agree.
 - Turning contraction off would make arm64, x86-64 and wasm agree bit for bit at a small CPU cost; every golden moves
   once (by about -140 dB). That is Paul's call; the explicit flag and the tolerance test are worth doing either way.
+- **Made 2026-12-08, and a finding.** `-ffp-contract=on` is stated in CMakeLists.txt (`S88_FP_CONTRACT`, default on)
+  and wasm/build.sh; goldens unchanged. `tests/s88rawrender.cpp` renders through the same C API natively, and
+  `tests/wasm_vs_native.mjs` (ctest `s88wasmvsnative`) compares. An empty song is bit for bit; the demos differ from
+  their first notes by -52 to -61 dBFS at worst, steady, on every track, with the CLEAN converter too. With contraction
+  off natively the first difference moves from sample 64 to 507 but the size stays: so a second cause, likely a libm
+  function (exp, sin, tanh, pow: macOS's against emscripten's musl) a last bit apart that then crosses a threshold
+  (a wavetable index, the noise LFSR's clock, an envelope stage, a voice's start in its block) and flips a step. To
+  find: render one note of one operator type at a time through both and compare. The test holds -45 dBFS until then.
 
 ---
 
