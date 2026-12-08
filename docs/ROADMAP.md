@@ -368,3 +368,30 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - Built on section 8's layers: a skin is a surface (or a theme of one) that only reads the model and runs commands, so
   the 1988 machine stays the default and nothing it does changes.
 - Done: at least one modern skin walked by the UI tests as HI-RES is (every page, the layout lint, the tooltips).
+
+## After Last: plugins people make and share, as PNGs, in a sandbox (Paul, 2026-12-07)
+
+A plugin travels as a picture, like a song (ui/os/png.js: its own chunk beside `stLa`), dropped or imported, shared
+anywhere a picture goes. The rule: **a plugin is data or our own microcode, never arbitrary code** (no JS, no wasm
+from outside).
+
+- **Plugins as data first**: a plugin is a recipe of parts the engine already has (operators, tables, cards, mangles,
+  DSP-88 programs, routings, a panel of knobs bound to them), checked against a schema and built from trusted parts.
+  Nothing in it runs.
+- **ISD-88 microcode, the user's own**: the machine's microcode (the spec already counts costs in it, section on
+  `M.patchCost`) opened up as a small instruction set we define and interpret: an operator, a mangle or a DSP-88
+  program written in it. Safe by construction:
+  - no files, network, other songs or samples: it reads its inputs and writes its own few words of memory;
+  - a fixed cycle budget per sample, counted when it loads (as a voice's cost is), refused over budget: it cannot hang
+    the audio thread or drop out;
+  - a verifier at load time: jumps in bounds, loops only with a fixed count, every register and table index in range;
+  - the engine owns the output: DC removed, the level clamped, a limiter last, so no program can hurt ears or speakers.
+  - Its own page in the 1988 manner: a listing, a step-through with the registers, the cost meter; the factory's own
+    operators shown in it where they can be, as examples.
+- **The file is hostile until checked**: size and decompression limits on the PNG and its chunk, every field bounded,
+  text never put into the page as HTML; the PNG reader, the plugin loader, the verifier and the interpreter fuzzed in
+  `check.sh full`.
+- **Shown before it runs**: what it uses, its cost, its author; a content hash, so a shared plugin can be recognised
+  and refused. (A signature says who made it, not that it is safe; the sandbox is the safety.)
+- Done: a data plugin and a microcode plugin made, saved as PNGs, loaded on the web and in the plugin; a hostile set
+  (over budget, out-of-range jumps and indexes, a decompression bomb, a deafening program) refused or tamed, as tests.
