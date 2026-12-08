@@ -242,7 +242,7 @@ std::shared_ptr<const TableRom> builtinTableRom() {
         auto r = std::make_shared<TableRom>();
         static const char* const names[3] = { "SAW", "SQUARE", "DRAWN" };
         for (int s = 0; s < 3; ++s) {
-            std::vector<std::vector<float>> fr;
+            std::vector<std::vector<float>> fr; fr.reserve(8);
             for (int k = 0; k < 8; ++k) fr.emplace_back(raw().t[s * 8 + k], raw().t[s * 8 + k] + 256);
             r->sets.push_back(makeWaveSet(names[s], "BASIC", fr));
         }

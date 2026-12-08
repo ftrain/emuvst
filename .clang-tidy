@@ -1,0 +1,33 @@
+# clang-tidy for the engine (src/stellate88, src/vse88): bugprone and performance, every finding an error.
+# tools/check.sh full runs it (build-tidy). Left out, with the reason:
+#   easily-swappable-parameters, narrowing-conversions, implicit-widening-of-multiplication-result,
+#   misplaced-widening-cast, signed-bitwise (hicpp's), enum-size: DSP arithmetic in ints and floats on purpose;
+#     thousands of findings, none a bug (looked at 2026-12-08)
+#   integer-division: the grid's arithmetic (steps, beats, cube frames) divides integers on purpose
+#   float-loop-counter: analysis loops over seconds (SmartMix, SmartEq) step a time on purpose
+#   signed-char-misuse: int8_t fields that hold an index or -1 (none), checked before use
+#   branch-clone: switch cases kept apart to say what each is
+#   throwing-static-initialization: the tables built at start; out of memory there ends the program anyway
+#   unchecked-string-to-number-conversion: atoi on text the engine wrote (a parameter's index)
+#   suspicious-memory-comparison: ChoirFrame is all floats (no padding): memcmp is the exact "changed?"
+#   performance-avoid-endl: the tools' output
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-misplaced-widening-cast,
+  -bugprone-signed-bitwise,
+  -performance-enum-size,
+  -bugprone-integer-division,
+  -bugprone-float-loop-counter,
+  -bugprone-signed-char-misuse,
+  -bugprone-branch-clone,
+  -bugprone-throwing-static-initialization,
+  -bugprone-unchecked-string-to-number-conversion,
+  -bugprone-suspicious-memory-comparison,
+  -performance-avoid-endl
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'src/(stellate88|vse88)/.*'

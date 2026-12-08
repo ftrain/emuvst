@@ -169,7 +169,7 @@ std::string manglesTableJson() {
                     if (b == std::string::npos) break;
                     a = b + 1;
                 }
-                o += "]";
+                o += ']';
             }
             o += ",\"help\":" + q(p.help) + "}";
         }
@@ -476,7 +476,7 @@ void theme(const MangleDef& m, const MangleCtx& c, NoteList& io) {
         MNote x;
         x.t = float(s);
         x.len = float(len) * m.p[3] / 100;
-        x.n = int16_t(clampNote(followNote(c, sc.shift(tonic, deg), int(m.p[1]), float(s))));
+        x.n = int16_t(clampNote(followNote(c, sc.shift(tonic, deg), int(m.p[1]), float(s)))); // NOLINT(bugprone-swapped-arguments): note, how, time: in order
         x.v = uint8_t(m.p[2]);
         io.add(x);
     }

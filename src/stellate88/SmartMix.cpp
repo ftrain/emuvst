@@ -349,7 +349,7 @@ double saturate(double ms, double g2, double top, double crest, double knee) {
 double refPower(const Voice& v) {
     std::vector<double> p;
     for (double t = 0; t < 1.6; t += DT) p.push_back(v.power(t, 1.2));
-    const size_t w = size_t(0.4 / DT + 0.5);
+    const size_t w = size_t(0.4 / DT + 0.5); // NOLINT(bugprone-incorrect-roundings): positive
     double acc = 0, best = 0;
     for (size_t i = 0; i < p.size(); ++i) { acc += p[i]; if (i >= w) acc -= p[i - w]; if (i + 1 >= w) best = std::max(best, acc); }
     return best / double(w);
@@ -358,7 +358,7 @@ double refPower(const Voice& v) {
 double pct(std::vector<double> v, double q) {
     if (v.empty()) return 0;
     std::sort(v.begin(), v.end());
-    return v[std::min(v.size() - 1, size_t(q / 100 * double(v.size() - 1) + 0.5))];
+    return v[std::min(v.size() - 1, size_t(q / 100 * double(v.size() - 1) + 0.5))]; // NOLINT(bugprone-incorrect-roundings): positive
 }
 // BS.1770's gating over blocks of mean power (linear, already in loudness units): -70 absolute, then -10 relative
 double gated(const std::vector<float>& bins, double offsetDb, double* activity = nullptr) {

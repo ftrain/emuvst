@@ -111,7 +111,7 @@ struct Folder {
                     y.set("track", t > b ? t - 1 : t);
                     out.push(y);
                 }
-                *a = out;
+                *a = std::move(out);
             }
         }
     }

@@ -300,7 +300,8 @@ void Master::process(float* L, float* R, int n, const MixSettings& m, bool playi
         }
     }
     tpBins[tpBin] = std::max(tpBins[tpBin], tp);
-    if ((tpHoldN += n) >= int(sr * 0.1)) { tpHoldN = 0; tpBin = (tpBin + 1) % 30; tpBins[tpBin] = 0; }
+    tpHoldN += n;
+    if (tpHoldN >= int(sr * 0.1)) { tpHoldN = 0; tpBin = (tpBin + 1) % 30; tpBins[tpBin] = 0; }
     tpHold = 0;
     for (float x : tpBins) tpHold = std::max(tpHold, x);
     st.truePeak = tpHold > 1e-9f ? 20 * std::log10(tpHold) : -100.f;

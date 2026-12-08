@@ -566,7 +566,7 @@ void Engine::shapeLanes(int t, double at16) {
         const float v = laneShaped(s.shape, s.k, s.prev, s.cur, s.next, s.next2, x);
         if (s.dest >= 0) { if (size_t(s.dest) < rt.glane.size()) rt.glane[size_t(s.dest)] = v; }
         else { rt.lane[s.dst] = v; decay = decay || s.dst == LD_DECAY; }
-        if (i == rt.firstShp) rt.laneNow = int(v + 0.5f);
+        if (i == rt.firstShp) rt.laneNow = int(v + 0.5f); // NOLINT(bugprone-incorrect-roundings): a lane's value, never negative
     }
     if (decay) applyLaneDecay(t);
 }

@@ -616,7 +616,7 @@ std::string Studio::statusJson(bool withTape) const {
             for (int p = 0; p < 8; ++p) { if (p) o += ','; num(std::round(m.padPeak[t][p] * 1000) / 1000); }
             o += ']';
         }
-        o += "]";
+        o += ']';
         o += "},\"remix\":{\"state\":\"";
         static const char* const RS[4] = { "IDLE", "ARMED", "RUNNING", "ENDING" };
         o += RS[std::clamp(s.remix.state, 0, 3)];
@@ -638,7 +638,7 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"songVersion\":"; num(songVer);
     o += ",\"params\":[";
     for (int i = 0; i < numParams; ++i) { if (i) o += ','; num(paramFromJson(doc, i)); }
-    o += "]";
+    o += ']';
     if (withTape) {
         float env[256];
         eng->tapeEnvelope(env, 256);
@@ -647,7 +647,7 @@ std::string Studio::statusJson(bool withTape) const {
         o += "],\"tapeSecs\":";
         num(double(eng->tapeLength()) / eng->sampleRate());
     }
-    o += "}";
+    o += '}';
     return o;
 }
 

@@ -96,7 +96,7 @@ LO.SETS = [['TONE', ['CUTOFF', 'RES', 'DECAY'], 'Cutoff, resonance and decay'], 
   ['MIX', ['LEVEL', 'PAN', 'SENDA'], 'Level, pan and send A'], ['SENDS', ['SENDA', 'SENDB', 'SENDC'], 'The three sends'], ['EQ', ['EQLO', 'EQMID', 'EQHI'], 'The strip EQ, low, mid and high'],
   ['PADS', [], 'Each drum pad, to mute or solo']]; // (PADS: a drum track's only)
 LO.setOk = v => !!LO.SETS[v] && (LO.SETS[v][0] !== 'PADS' || V.drum());
-C.def({ id: 'view.lores', args: { on: 'int' }, scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
+C.def({ id: 'view.lores', args: { on: 'int?' }, scope: 'global', lores: true, label: 'LO-RES', noIcon: 'a video mode: its label', on: () => !!U.lo.on,
   tip: () => U.lo.on ? 'Switch to HI-RES' : 'Switch to LO-RES',
   gen: (c, r) => ({ on: rnd(r, 2) }), run: (c, a) => { U.lo.on = a.on != null ? (a.on ? 1 : 0) : (U.lo.on ? 0 : 1); U.lo.last = ''; if (inBrowser() && store()) try { store().setItem('s88.lores', String(U.lo.on)); } catch (e) { /* private mode */ } } });
 const tabArg = a => TABS.find(t => t.key === a.tab) || TABS[0];

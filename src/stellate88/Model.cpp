@@ -503,7 +503,7 @@ bool laneDstFrom(const Json& d, const std::vector<MangleDef>& mangles, LaneDef& 
         return mangleParam(std::atoi(n.c_str() + 1), Json(), n.substr(dot + 1));
     }
     // a name as the screen writes it ('CUTOFF', 'SEND A'), in any case, spaces or none ('sendA', 'cutoff')
-    auto squash = [](std::string x) { std::string o; for (char c : x) if (c != ' ' && c != '_') o += char(std::toupper((unsigned char)c)); return o; };
+    auto squash = [](const std::string& x) { std::string o; for (char c : x) if (c != ' ' && c != '_') o += char(std::toupper((unsigned char)c)); return o; };
     const std::string q = squash(n);
     for (int k = 1; k < LD_MANGLE; ++k) if (q == squash(LANE_DST_NAMES[k])) { l.dst = k; return true; }
     if (q == "RES") { l.dst = LD_RES; return true; }
@@ -745,7 +745,7 @@ bool flowLyric(Track& tr, const Song& s, int t) {
     size_t k = size_t(tr.word) % n;
     for (int p : order) {
         Pattern& P = tr.patterns[size_t(p)];
-        std::vector<const NoteEv*> ns;
+        std::vector<const NoteEv*> ns; ns.reserve(P.notes.size());
         for (const auto& e : P.notes) ns.push_back(&e);
         for (const auto& on : onsetsOf(ns)) {
             P.w[size_t(on[0])] = toks[k % n].substr(0, 24); // (the onset's top note: its chord-mates share it; 24 characters at most)

@@ -156,7 +156,11 @@ Breaking changes allowed, so:
   a value command's value is its value's), first written from what a full UI run and every gen and key gave them
   (`ARG_LOG=file node tests/ui/run.js` logs it again); C.exec says on the console, and the tests fail, when a command is
   given what it does not declare; the lint wants a declaration; a test holds every gen and key to it.
-  Left: the model (ui/model.js) and the pages, file by file; clang-tidy; needs and effects as data.
+  clang-tidy (2026-12-08): bugprone and performance on the engine and the VSE-88, every finding an error, in
+  `tools/check.sh full` (build-tidy); `.clang-tidy` says which checks are left out and why (thousands of findings on
+  DSP's deliberate int and float arithmetic, none a bug when looked at). Fixed: a copy moved, a string by reference,
+  two reserves, single-character appends, an assignment taken out of an if. No sound changed.
+  Left: the model (ui/model.js) and the pages, file by file; needs and effects as data.
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 
