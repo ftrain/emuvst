@@ -13,6 +13,9 @@ of the chip and the system." So: the engine and the app (7, 6, 14, 5, 8, 11) and
 wherever it turns up; 12 and 13 wait (no signing at all for now); LO-RES, accessibility and modern skins at the very
 end.
 
+**Decided (Paul, 2026-12-08):** the ROM cards' CUBE patches keep the sound the long-frame fix gave them (commit
+88211c4: a frame read past a shared mip level's samples before; the presets re-levelled, the goldens re-blessed). "Keep".
+
 ## 0. Land the work in flight
 
 - Merge s88-mixdesk2 (the MXA-88 desk) and s88-sing2 (the singing) into stellate88; one full UI walk to regenerate the
