@@ -9,6 +9,11 @@ if(CCACHE_PROGRAM)
   set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 endif()
 
+# Link-time optimisation for the plugins (JUCE's recommended flags): on for releases; a working build turns it off
+# (cmake -B build -DS88_LTO=OFF), because each plugin's link takes about 50 s with it and ccache cannot keep links
+option(S88_LTO "Link the plugins with link-time optimisation" ON)
+set(S88_LTO_FLAGS $<$<BOOL:${S88_LTO}>:juce::juce_recommended_lto_flags>)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -98,7 +103,7 @@ juce_add_binary_data(EmuVSTData SOURCES
 target_sources(EmuVST PRIVATE src/Plugin.cpp)
 target_compile_definitions(EmuVST PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(EmuVST PRIVATE machine EmuVSTData juce::juce_audio_utils
-  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+  PUBLIC juce::juce_recommended_config_flags ${S88_LTO_FLAGS})
 
 # --- Headless check: boot every app, play notes, expect sound -----------------
 add_executable(smoketest tests/smoketest.cpp)
@@ -234,7 +239,7 @@ juce_add_binary_data(STELLATE88Data SOURCES ${STELLATE88_FLAT})
 target_sources(STELLATE88 PRIVATE src/stellate88/Plugin.cpp third_party/mts-esp/libMTSClient.cpp) # (MTS-ESP's client, 0BSD)
 target_compile_definitions(STELLATE88 PUBLIC JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_audio_utils juce::juce_audio_formats juce::juce_gui_extra
-  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+  PUBLIC juce::juce_recommended_config_flags ${S88_LTO_FLAGS} juce::juce_recommended_warning_flags)
 target_include_directories(STELLATE88 PRIVATE src/stellate88 third_party/mts-esp)
 set_source_files_properties(third_party/mts-esp/libMTSClient.cpp PROPERTIES COMPILE_OPTIONS "-w") # (ODDSound's code as it comes: its warnings are not ours)
 

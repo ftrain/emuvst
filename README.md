@@ -138,7 +138,12 @@ node tests/ui/run.js                               # the screen: every page and 
 QUICK=1 node tests/ui/run.js                       # the same, shorter walks (a merge's check; the full run before a push)
 TIMES=1 node tests/ui/run.js                       # ... and the slowest tests listed after
 ./wasm/build.sh                                    # the browser engine (needs Emscripten; only what changed, CLEAN=1 for all)
+zsh tools/check.sh quick                           # what a change can affect: both builds, its tests, the UI (CHANGED_FROM=<rev>)
+zsh tools/check.sh full                            # before a release: everything, the fuzzers, the long walks on a new seed
 ```
+
+For day-to-day work, configure with `-DS88_LTO=OFF` (link-time optimisation off: a plugin's link drops from about 50 s to
+a second); with ccache too (below), an engine change rebuilds in seconds. Releases keep LTO on, the default.
 
 With `ccache` installed (`brew install ccache`) CMake uses it, so a fresh worktree's build reuses what another
 checkout already compiled.
