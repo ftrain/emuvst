@@ -251,6 +251,9 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
       }
       break;
     }
+    case Gen::GRID: case Gen::SWOOP: case Gen::GLOBE: case Gen::FLARE:  // the line art (Type.cpp)
+      lineArt(g, seed, speed, t, f, note);
+      break;
     case Gen::WORDS:  // (the channel's text: words(); with none, nothing)
     case Gen::CLIP:   // (the chip's clip memory: Chip::drawChannel)
       f.px.fill(0);
@@ -298,53 +301,7 @@ uint8_t glyphRow(char c, int row) {
   return 0;
 }
 
-void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note) {
-  // Big letters, extruded back and down (the depth in darker shades), a chrome face (sky over ground, the horizon
-  // across the middle), a bright bevel on the top and left edges; each letter bobs on its own phase.
-  f.px.fill(0);
-  bool pitched = note >= 0;
-  int hue = pitched ? (note % 12) * 256 / 12 : int((seed * 53) & 255);
-  int r0, g0, b0;
-  wheel(hue, r0, g0, b0);
-  f.pal[0] = 0;
-  for (int k = 1; k < 16; ++k) f.pal[size_t(k)] = rgb12(r0 * k / 30, g0 * k / 30, b0 * k / 30);  // the depth
-  for (int k = 0; k < 64; ++k) {  // the face: 16..79
-    int b = k < 32 ? 6 + k * 9 / 31 : 3 + (k - 32) * 9 / 31;  // sky (dark to light), then ground (dark to light)
-    int w = k < 32 ? k / 4 : (k - 32) / 6;                     // how white
-    f.pal[size_t(16 + k)] = rgb12(clamp15((r0 * b + 15 * w) / (15 + w)), clamp15((g0 * b + 15 * w) / (15 + w)), clamp15((b0 * b + 15 * w) / (15 + w)));
-  }
-  for (int k = 0; k < 16; ++k) f.pal[size_t(80 + k)] = rgb12(clamp15(12 + k / 4), clamp15(12 + k / 4), 15);  // the bevel
-  int n = int(text.size() > 24 ? 24 : text.size());
-  if (n == 0) return;
-  int scale = 300 / (n * 6);
-  scale = scale > 8 ? 8 : scale < 2 ? 2 : scale;
-  int cw = 6 * scale, gh = 7 * scale, depth = scale;
-  int x0 = (W - n * cw + scale) / 2, y0 = (H - gh) / 2;
-  int tt = t * speed / 16;
-  for (int pass = 0; pass <= depth; ++pass) {  // the depth first, back to front; the face last (pass == depth)
-    int off = depth - pass;
-    for (int i = 0; i < n; ++i) {
-      int bob = sin8(tt * 2 + i * 24) * scale * 2 / 127;
-      for (int row = 0; row < 7; ++row) {
-        uint8_t bits = glyphRow(text[size_t(i)], row), above = glyphRow(text[size_t(i)], row - 1);
-        for (int col = 0; col < 5; ++col) {
-          if (!((bits >> (4 - col)) & 1)) continue;
-          bool leftEdge = col == 0 || !((bits >> (5 - col)) & 1), topEdge = !((above >> (4 - col)) & 1);
-          for (int yy = 0; yy < scale; ++yy)
-            for (int xx = 0; xx < scale; ++xx) {
-              int X = x0 + i * cw + col * scale + xx + off, Y = y0 + bob + row * scale + yy + off;
-              if (X < 0 || X >= W || Y < 0 || Y >= H) continue;
-              uint8_t idx;
-              if (off) idx = uint8_t(1 + (depth - off) * 14 / depth);
-              else if ((topEdge && yy == 0) || (leftEdge && xx == 0)) idx = uint8_t(80 + (row * 2 + col) % 16);
-              else idx = uint8_t(16 + (row * scale + yy) * 63 / (gh - 1));
-              f.px[size_t(Y * W + X)] = idx;
-            }
-        }
-      }
-    }
-  }
-}
+// (WORDS is drawn in Type.cpp: the type ROM and its looks, 43.10)
 
 // ---- the wipe ROM ------------------------------------------------------------------------------------------------
 int wipeAt(int wipe, int x, int y) {
@@ -432,6 +389,10 @@ int genCost(Gen g) {
     case Gen::CUBE: return 1;
     case Gen::WORDS: return 2;
     case Gen::CLIP: return 1;
+    case Gen::GRID: return 2;
+    case Gen::SWOOP: return 2;
+    case Gen::GLOBE: return 2;
+    case Gen::FLARE: return 3;
   }
   return 1;
 }
@@ -471,7 +432,8 @@ uint32_t Chip::frameCost() const {
   for (int i = 0; i < CHANNELS; ++i) {
     if (!audible(i)) continue;
     const Channel &c = ch[size_t(i)];
-    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.zoom != 256 ? 1 : 0) + (c.wipe >= 0 ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0);
+    int perPixel = genCost(c.gen) + blendCost(c.blend) + (c.zoom != 256 ? 1 : 0) + (c.wipe >= 0 ? 1 + (c.wipeSoft > 0 || c.wipeBorder > 0 ? 1 : 0) : 0) +
+                  (c.gen == Gen::WORDS && (c.look == 1 || c.look == 2) ? 2 : 0);  // AIRBRUSH and NEON blur
     cost += covered(c) * uint32_t(perPixel);  // palettes load in the vertical blank: free
   }
   // the master: a cycle a pixel for each of TRAILS and FRAME ECHO, half for the scanlines, the title's band of lines
@@ -506,7 +468,7 @@ void Chip::render(int t, Picture &pic) {
 
 void Chip::drawChannel(int i, int t, Picture &pic) {
   Channel &c = ch[size_t(i)];
-  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note);
+  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font, c.look);
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
     int n = int(k.frames.size());
@@ -533,7 +495,8 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   std::array<int16_t, W> col;
   for (int sx = 0; sx < W; ++sx) col[size_t(sx)] = int16_t(frameCoord(sx, W, c.x, zoomOf(c)));
   // (KEY-OVER keys colour 0 out; the generators drawn on black leave their black out whatever the blend)
-  bool keyed = c.blend == Blend::KEY || c.gen == Gen::STARS || c.gen == Gen::CUBE || c.gen == Gen::WORDS;
+  bool keyed = c.blend == Blend::KEY || c.gen == Gen::STARS || c.gen == Gen::CUBE || c.gen == Gen::WORDS ||
+               c.gen == Gen::SWOOP || c.gen == Gen::GLOBE;
   // the wipe: its ramp (drawn once a pattern), the edge's position scaled so 256 is all of it even with a soft edge
   const uint8_t *ramp = nullptr;
   int soft = c.wipeSoft < 0 ? 0 : c.wipeSoft > 64 ? 64 : c.wipeSoft, border = c.wipeBorder < 0 ? 0 : c.wipeBorder > 32 ? 32 : c.wipeBorder;
@@ -607,40 +570,7 @@ void Chip::drawMaster(int t, Picture &pic) {
 // The title layer: two lines of letters twice their size (12 x 16 a letter, 26 a line), outlined in black; line 1 in
 // the sung colour as far as the singing has come (a letter at a time, the one being sung split across), line 2 waiting
 // in grey; the countdown's dots over them.
-void Chip::drawTitle(Picture &pic) const {
-  const Rgb15 BLACK = 0, WHITE = rgb15(31, 31, 31), GREY = rgb15(22, 22, 24), SUNG = rgb15(4, 26, 31), DOT = rgb15(31, 22, 0);
-  auto line = [&](const std::string &s, int y0, bool first) {
-    int n = int(s.size() > 26 ? 26 : s.size()), x0 = (W - n * 12) / 2;
-    for (int pass = 0; pass < 2; ++pass)  // the outline, then the letters
-      for (int i = 0; i < n; ++i)
-        for (int row = 0; row < 7; ++row) {
-          uint8_t bits = glyphRow(s[size_t(i)], row);
-          for (int col = 0; col < 5; ++col) {
-            if (!((bits >> (4 - col)) & 1)) continue;
-            int bx = x0 + i * 12 + col * 2, by = y0 + row * 2;
-            for (int yy = pass ? 0 : -1; yy < (pass ? 2 : 3); ++yy)
-              for (int xx = pass ? 0 : -1; xx < (pass ? 2 : 3); ++xx) {
-                int X = bx + xx, Y = by + yy;
-                if (X < 0 || X >= W || Y < 0 || Y >= H) continue;
-                Rgb15 c = BLACK;
-                if (pass) {
-                  bool sung = first && (i < title.sung || (i == title.sung && (col * 2 + xx) * 256 < title.frac * 12));
-                  c = first ? (sung ? SUNG : WHITE) : GREY;
-                }
-                pic.px[size_t(Y * W + X)] = c;
-              }
-          }
-        }
-  };
-  line(title.line1, 152, true);
-  line(title.line2, 176, false);
-  for (int k = 0; k < (title.dots > 4 ? 4 : title.dots); ++k) {
-    int x = W / 2 - 18 + k * 10, y = 138;
-    for (int yy = -1; yy < 5; ++yy)
-      for (int xx = -1; xx < 5; ++xx)
-        pic.px[size_t((y + yy) * W + x + xx)] = (yy < 0 || yy > 3 || xx < 0 || xx > 3) ? BLACK : DOT;
-  }
-}
+void Chip::drawTitle(Picture &pic) const { titleDraw(title, pic); }
 
 // Notes on a channel: the newest sounding note's pitch is the channel's (a mono synth's last-note priority); releasing
 // it returns to the one held before, without a new attack; the envelope releases when the last is let go.

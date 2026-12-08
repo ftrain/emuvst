@@ -48,14 +48,19 @@ Rgb15 blendPixel(Blend b, Rgb15 dst, Rgb15 src, int opacity);
 
 // ---- generators: the chip's oscillators ----------------------------------------------------------------------------
 // (the order is the song's and the API's: new ones go at the end)
-enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP };
-constexpr int GENS = 9;
+enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP, GRID, SWOOP, GLOBE, FLARE };
+constexpr int GENS = 13;
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
 // Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
 // the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
 void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
-// WORDS: the channel's text in the chip's letters, extruded, bevelled and chrome (43.8); up to 24 letters.
-void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1);
+// WORDS (43.10): the channel's text from the type ROM, as big as fits, one line or two at a '/', up to 24 letters a
+// line. font: SANS, WIDE, SERIF or PIXEL (the chip's 5x7). look: CHROME (extruded, a chrome face), AIRBRUSH (a soft
+// glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow).
+constexpr int FONTS = 4, LOOKS = 4;
+void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0);
+// The line art (43.10): GRID, SWOOP, GLOBE and FLARE.
+void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note);
 
 // ---- the chip's letters: 5 x 7 in a 6 x 8 cell (A-Z, 0-9 and some marks; lower case drawn as upper) --------------
 // A row's five bits, left to right from bit 4; 0 for a letter it does not have.
@@ -122,7 +127,8 @@ struct Channel {
   int wipeBorder = 0;     // a border along the edge, in ramp steps (0 none, up to 32) ...
   Rgb12 wipeBorderCol = 0xFFF;  // ... in this colour
   bool wipeRev = false;   // the ramp turned round (an iris that closes instead of opening)
-  std::string text;       // WORDS: what it says
+  std::string text;       // WORDS: what it says ...
+  int font = 0, look = 0; // ... in this font, with this look
   int clip = 0;           // CLIP: the clip slot it plays
   int loopA = 0, loopB = 0;  // CLIP: the loop's frames (B 0: to the clip's end)
   bool pingpong = false;  // CLIP: back and forth (the stutter)
@@ -145,6 +151,7 @@ struct Title {        // the karaoke lines (43.8): the one sung, the next; how f
   int dots = 0;       // the countdown: 0..4 dots over the line
   bool on() const { return !line1.empty() || !line2.empty() || dots > 0; }
 };
+void titleDraw(const Title &title, Picture &pic);  // (Type.cpp)
 
 // ---- the budget (43.1) --------------------------------------------------------------------------------------------
 int genCost(Gen g);      // cycles a pixel

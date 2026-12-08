@@ -16,9 +16,10 @@ const VSE88 = require(join(root, 'ui', 'vse88.js'));
 const m = await VSE88({ wasmBinary: readFileSync(join(root, 'ui', 'vse88.wasm')), print() {}, printErr() {} });
 // the parameters by number (src/vse88/VseApi.cpp, ui/os/vid.js)
 const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
-  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21 };
+  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
+  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27 };
 const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4 };
-const GEN = { BARS: 0, PLASMA: 1, CYCLE: 2, TUNNEL: 3, STARS: 4, NOISE: 5, CUBE: 6, WORDS: 7, CLIP: 8 }, BLEND = { ADD: 0, MULTIPLY: 1, SCREEN: 2, DIFFERENCE: 3, KEY: 4 };
+const GEN = { BARS: 0, PLASMA: 1, CYCLE: 2, TUNNEL: 3, STARS: 4, NOISE: 5, CUBE: 6, WORDS: 7, CLIP: 8, GRID: 9, SWOOP: 10, GLOBE: 11, FLARE: 12 }, BLEND = { ADD: 0, MULTIPLY: 1, SCREEN: 2, DIFFERENCE: 3, KEY: 4 };
 
 // ---- the API scenario: tests/vse88.cpp apiRun, 0x9bdf61d4
 m._vse_init(30);
@@ -60,7 +61,7 @@ for (let t = 0; t < 30; ++t) drawn += m._vse_tick();
 check(drawn === 10 && m._vse_cost() === 64000 * 19 && m._vse_budget() === 512000, 'over budget: 10 fps (' + drawn + ')');
 check(m._vse_vram() <= 524288, 'video RAM ' + m._vse_vram());
 
-// ---- the second pass (tests/vse88.cpp secondRun, 0x27345c00): WORDS, a wipe, the master, the title, through the API
+// ---- the second pass (tests/vse88.cpp secondRun, 0x54f79080): WORDS, a wipe, the master, the title, through the API
 const write = str => { const p = m._vse_buf(); for (let i = 0; i < str.length; ++i) m.HEAPU8[p + i] = str.charCodeAt(i); return str.length; };
 m._vse_init(30);
 set(0, P.GEN, GEN.TUNNEL); set(0, P.SEED, 3); set(0, P.FADER, 255);
@@ -76,7 +77,22 @@ for (let t = 0; t < 60; ++t) {
   m._vse_tick();
   h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
 }
-check(h === 0x27345c00, 'the second pass through the API, bit for bit: ' + h.toString(16));
+check(h === 0x54f79080, 'the second pass through the API, bit for bit: ' + h.toString(16));
+
+// ---- the broadcast look (tests/vse88.cpp broadcastRun, 0x93004b00): fonts, looks and line art through the API
+m._vse_init(30);
+set(0, P.GEN, GEN.GRID); set(0, P.SEED, 1); set(0, P.FADER, 255);
+set(1, P.GEN, GEN.WORDS); m._vse_text(1, write('Stellate/88')); set(1, P.FONT, 1); set(1, P.LOOK, 1); set(1, P.FADER, 255); set(1, P.BLEND, BLEND.KEY);
+set(2, P.GEN, GEN.SWOOP); set(2, P.SEED, 7); set(2, P.FADER, 200); set(2, P.BLEND, BLEND.SCREEN);
+set(3, P.GEN, GEN.FLARE); set(3, P.SEED, 3); set(3, P.FADER, 140);
+h = 0;
+for (let t = 0; t < 30; ++t) {
+  const n1 = write('Down by the riverwhere the water runs'); m._vse_title(17, n1 - 17, t / 3 | 0, (t % 3) * 85, 0);
+  if (t % 10 === 0) { m._vse_note_on(0, 50 + t / 10, 100); m._vse_note_on(1, 62 + t / 10, 100); }
+  m._vse_tick();
+  h = (Math.imul(h, 31) + m._vse_checksum()) >>> 0;
+}
+check(h === 0x93004b00, 'the broadcast look through the API, bit for bit: ' + h.toString(16));
 
 // ---- a clip through the API: four frames of one colour each, looped
 m._vse_init(30);

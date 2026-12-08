@@ -264,6 +264,7 @@ static uint32_t apiRun() {
 }
 
 static uint32_t secondRun();
+static uint32_t broadcastRun();
 static void determinism() {
   uint32_t a = run(7, 60), b = run(7, 60), c = run(8, 60);
   CHECK(a == b, "the same seed, the same frames: %08x %08x", a, b);
@@ -276,13 +277,17 @@ static void determinism() {
   CHECK(api == API_GOLDEN, "the API scenario's checksum: %08x", api);
   uint32_t two = secondRun();
   CHECK(two == secondRun(), "the second pass, the same each time");
-  const uint32_t SECOND_GOLDEN = 0x27345c00u;  // also in tests/vse88.test.mjs
+  const uint32_t SECOND_GOLDEN = 0x54f79080u;  // also in tests/vse88.test.mjs
   CHECK(two == SECOND_GOLDEN, "the second pass's golden: %08x", two);
+  uint32_t three = broadcastRun();
+  CHECK(three == broadcastRun(), "the broadcast look, the same each time");
+  const uint32_t BROADCAST_GOLDEN = 0x93004b00u;  // also in tests/vse88.test.mjs
+  CHECK(three == BROADCAST_GOLDEN, "the broadcast look's golden: %08x", three);
 }
 
 // The generators after the first three (43.8): each draws, from its seed, the same each time; a note changes it.
 static void generators() {
-  for (Gen g : {Gen::TUNNEL, Gen::STARS, Gen::NOISE, Gen::CUBE}) {
+  for (Gen g : {Gen::TUNNEL, Gen::STARS, Gen::NOISE, Gen::CUBE, Gen::GRID, Gen::SWOOP, Gen::GLOBE, Gen::FLARE}) {
     Frame a, b, n, later;
     generate(g, 5, 64, 20, a);
     generate(g, 5, 64, 20, b);
@@ -299,9 +304,24 @@ static void generators() {
   words("STELLATE", 3, 64, 10, w);
   words("STELLATE", 3, 64, 10, w2, 67);
   words("", 3, 64, 10, none);
-  int face = 0, depth = 0, bevel = 0;
-  for (uint8_t v : w.px) face += v >= 16 && v < 80, depth += v >= 1 && v < 16, bevel += v >= 80 && v < 96;
-  CHECK(face > 2000 && depth > 300 && bevel > 100, "WORDS: a face, its depth, a bevel: %d %d %d", face, depth, bevel);
+  int face = 0, under = 0;
+  for (uint8_t v : w.px) face += v >= 64, under += v >= 1 && v < 64;
+  CHECK(face > 2000 && under > 300, "WORDS: a face and what is under it: %d %d", face, under);
+  {  // every font in every look: something drawn, and each different
+    std::vector<uint32_t> seen;
+    for (int font = 0; font < FONTS; ++font)
+      for (int look = 0; look < LOOKS; ++look) {
+        Frame k;
+        words("Stellate/88", 3, 64, 10, k, -1, font, look);
+        int lit = 0;
+        uint32_t h = 2166136261u;
+        for (uint8_t v : k.px) lit += v >= 64, h = (h ^ v) * 16777619u;
+        for (Rgb12 v : k.pal) h = (h ^ v) * 16777619u;
+        CHECK(lit > 1500, "WORDS font %d look %d draws its face: %d", font, look, lit);
+        for (uint32_t o : seen) CHECK(o != h, "WORDS font %d look %d differs from the others", font, look);
+        seen.push_back(h);
+      }
+  }
   CHECK(w.pal != w2.pal, "WORDS: a note recolours it");
   bool empty = true;
   for (uint8_t v : none.px) empty &= v == 0;
@@ -491,6 +511,24 @@ static uint32_t secondRun() {
     c.ch[2].wipePos = t * 5;
     c.title.sung = t / 5, c.title.frac = (t % 5) * 51;
     if (t % 12 == 0) c.noteOn(1, 60 + t / 12, 100), c.noteOn(3, 48 + t / 6, 100);
+    c.tick();
+    h = h * 31u + c.picture().checksum();
+  }
+  return h;
+}
+
+// The broadcast look (43.10): a GRID floor, airbrushed WIDE type, SWOOPs and a FLARE, the title in SANS.
+static uint32_t broadcastRun() {
+  Chip c;
+  c.ch[0].gen = Gen::GRID, c.ch[0].seed = 1, c.ch[0].fader = 255;
+  c.ch[1].gen = Gen::WORDS, c.ch[1].text = "Stellate/88", c.ch[1].font = 1, c.ch[1].look = 1, c.ch[1].fader = 255, c.ch[1].blend = Blend::KEY;
+  c.ch[2].gen = Gen::SWOOP, c.ch[2].seed = 7, c.ch[2].fader = 200, c.ch[2].blend = Blend::SCREEN;
+  c.ch[3].gen = Gen::FLARE, c.ch[3].seed = 3, c.ch[3].fader = 140;
+  c.title.line1 = "Down by the river", c.title.line2 = "where the water runs";
+  uint32_t h = 0;
+  for (int t = 0; t < 30; ++t) {
+    c.title.sung = t / 3, c.title.frac = (t % 3) * 85;
+    if (t % 10 == 0) c.noteOn(0, 50 + t / 10, 100), c.noteOn(1, 62 + t / 10, 100);
     c.tick();
     h = h * 31u + c.picture().checksum();
   }

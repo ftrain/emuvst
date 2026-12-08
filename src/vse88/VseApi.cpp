@@ -26,7 +26,7 @@ vse88::Chip &the() {
 // The channel's parameters, by number (the screen's ui/os/vid.js keeps the same list).
 enum VseParam {
   P_GEN, P_SEED, P_SPEED, P_FADER, P_BLEND, P_MUTE, P_SOLO, P_ENV_ON, P_A, P_D, P_S, P_R, P_X, P_Y, P_ZOOM,
-  P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_COUNT
+  P_LEVEL, P_WIPE, P_WIPE_POS, P_CLIP, P_LOOP_A, P_LOOP_B, P_PINGPONG, P_WIPE_SOFT, P_WIPE_BORDER, P_WIPE_BCOL, P_WIPE_REV, P_FONT, P_LOOK, P_COUNT
 };
 // The master's, by number.
 enum VseMaster { M_TRAILS, M_ECHO, M_ECHO_MIX, M_STROBE, M_SCAN, M_COUNT };
@@ -68,6 +68,8 @@ VSE_API void vse_set(int ch, int param, int v) {
     case P_WIPE_BORDER: c.wipeBorder = clamp(v, 0, 32); break;
     case P_WIPE_BCOL: c.wipeBorderCol = vse88::Rgb12(clamp(v, 0, 4095)); break;
     case P_WIPE_REV: c.wipeRev = v != 0; break;
+    case P_FONT: c.font = clamp(v, 0, vse88::FONTS - 1); break;
+    case P_LOOK: c.look = clamp(v, 0, vse88::LOOKS - 1); break;
     default: break;
   }
 }

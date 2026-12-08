@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")/.."
 EMCC=${EMCC:-em++}
-$EMCC -std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG src/vse88/Vse88.cpp src/vse88/Wipes.cpp src/vse88/VseApi.cpp \
+$EMCC -std=c++17 -O3 -msimd128 -fno-exceptions -DNDEBUG src/vse88/Vse88.cpp src/vse88/Wipes.cpp src/vse88/Type.cpp src/vse88/VseApi.cpp \
   -o ui/vse88.js \
   -sMODULARIZE=1 -sEXPORT_NAME=VSE88 -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB -sFILESYSTEM=0 -sINCOMING_MODULE_JS_API=wasmBinary,locateFile,print,printErr \
