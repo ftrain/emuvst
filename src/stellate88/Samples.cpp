@@ -36,6 +36,8 @@ bool Bank::loadLibrary(const std::string& json, const uint8_t* wav, size_t size)
             if (s.loop >= (s.loopEnd > 0 ? s.loopEnd : int(len)) - 1) { s.loop = -1; s.loopEnd = -1; }
             s.lo = std::clamp(m["lo"].integer(0), 0, 127);
             s.hi = std::clamp(m["hi"].integer(127), s.lo, 127);
+            s.card = m["card"].str("");
+            if (!s.card.empty()) romSampleBytes -= std::min(romSampleBytes, len * 2); // (a card's own data, kept apart)
             s.zone = m["zone"].isString() ? m["zone"].str() : m["zone"].isNumber() ? std::to_string(m["zone"].integer(0)) : std::string();
             auto d = std::make_shared<std::vector<float>>(len);
             if (width == 2) {

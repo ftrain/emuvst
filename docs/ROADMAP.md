@@ -91,7 +91,9 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    tally), tools/make_cube.py, and the PIANO card (seven cubes from FluidR3, an attack layer, seven presets); spec
    41, test s88cards. GUITARS too, and the GRAND CUBE from VCSL's Kawai at four recorded dynamics. WINDS, BRASS,
    STRINGS and VOICES too (18 held cubes, Z as BREATH on the mod wheel; the ROM file is now 17 MB). CUBE GRAND's
-   attack is the Kawai's own strikes (GRAND STRIKE, four velocity layers). Left: real
+   attack is the Kawai's own strikes (GRAND STRIKE, four velocity layers), and KAWAI GRAND, the first velocity-layered
+   instrument, rides the PIANO card (a card's samples are outside the ROM, which is full). FluidR3 has no recorded
+   layers (its velocity zones are one sample through a filter), and VCSL's are pianos and percussion only. Left: real
    dynamics for the other cubes; velocity layers in the library; bring your own.*
 - Done: each with its tests, the spec updated, pushed.
 

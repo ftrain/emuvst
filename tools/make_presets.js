@@ -157,6 +157,8 @@ P('PAD', 'FANTASIA', { width: 90, ops: [smp('FANTASIA', { env: env(50, 3000, 80,
 
 // ======================================================================= KEYS
 P('KEYS', 'GRAND PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 6000, 0, 400), vel: 70 })] });
+// the PIANO card's sampled grand: the Kawai at its four recorded dynamics (velocity layers), so the velocity scales less
+P('KEYS', 'KAWAI GRAND', { filter: 'OFF', ops: [smp('KAWAI GRAND', { env: env(0, 8000, 0, 450), vel: 30 })] }, { card: 'PIANO' });
 P('KEYS', 'BRIGHT PIANO', { filter: 'OFF', ops: [smp('GRAND PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'UPRIGHT PIANO', { filter: 'OFF', ops: [smp('UPRIGHT PIANO', { env: env(0, 5000, 0, 350), vel: 70 })] });
 P('KEYS', 'FELT PIANO', { filter: 'LP12', cut: 88, ops: [smp('FELT PIANO', { env: env(5, 5000, 0, 600), vel: 50 })], age: 20 });

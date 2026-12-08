@@ -81,6 +81,22 @@ int main() {
     st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
     Engine& e = st.engine();
     std::vector<float> L(BLOCK), R(BLOCK);
+    // ---------------------------------------------------------------- a card's sampled instrument: KAWAI GRAND, its
+    // four recorded dynamics as velocity layers, on the PIANO card and not in the 16 MB ROM
+    {
+        const Bank& b = st.bank();
+        const int first = b.findGroup("KAWAI GRAND");
+        size_t cardBytes = 0, n = 0;
+        bool allCard = true;
+        for (const auto& s : b.samples) if (s.group == "KAWAI GRAND") { ++n; cardBytes += s.length() * 2; allCard = allCard && s.card == "PIANO"; }
+        int zones = 0, layered = 0;
+        if (first >= 0) { const SampleGroup& g = b.groups[size_t(b.samples[size_t(first)].groupIndex)]; zones = int(g.zones.size()); for (const auto& z : g.zones) layered += z.layers.size() == 4; }
+        int rr = 0, soft = b.pick(first, 60, 20, 0, rr, 0), hard = b.pick(first, 60, 120, 0, rr, 0);
+        std::printf("     KAWAI GRAND: %zu samples, %d zones (%d with four layers), %zu bytes on the card; middle C soft %d, hard %d\n", n, zones, layered, cardBytes, soft, hard);
+        check(first >= 0 && n == 32 && allCard && zones == 8 && layered == 8 && soft != hard && b.samples[size_t(soft)].vel == 1 && b.samples[size_t(hard)].vel == 4,
+              "KAWAI GRAND: eight zones by four recorded dynamics, on the PIANO card; the velocity picks the layer");
+        check(b.romSampleBytes + cardBytes == (lw.size() - 44), "the card's samples are not in the ROM's tally (" + std::to_string(b.romSampleBytes) + " bytes in it)");
+    }
     auto play = [&](const std::string& patch, int note, int vel, double from, double secs) {
         const std::string song = "{\"v\":2,\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"mode\":0,\"level\":100,\"patch\":" + patch + "}]," + DRY + "}";
         if (!st.setSong(song)) std::printf("bad song\n");
@@ -162,7 +178,7 @@ int main() {
             if (finite && rms > 1e-3 && pk < 1.0) ++played; else quiet += " " + pr["name"].str("");
         }
         std::printf("     the cards' presets: %d of %d sound (finite, heard, under full scale)%s\n", played, n, quiet.c_str());
-        check(n == 34 && played == n, "the six cards' 34 presets play");
+        check(n == 35 && played == n, "the six cards' 35 presets play (34 cubes and KAWAI GRAND)");
     }
 
     // ---------------------------------------------------------------- the SIMD lanes and the scalar voice: the same samples

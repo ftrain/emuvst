@@ -100,7 +100,7 @@ SLEIGH BELLS, SLAPSTICK, ANVIL, GONG, TOY WHISTLE.
 Also the PIANO ROM card's GRAND CUBE: VCSL's Kawai grand ("Grand Piano, Kawai/Sustains",
 GPiano_sus_*_v1..v4_rr1_Player.wav: eight notes, C1 to C8, at all four of its recorded dynamics), analysed
 by tools/make_cube.py --kawai; and the sample GRAND STRIKE, the first 110 ms of the same recordings (the
-GRAND CUBE's hammer).
+GRAND CUBE's hammer), and KAWAI GRAND, two seconds of each at its four dynamics (the PIANO card's sampled grand).
 
 
 4. Derived sounds

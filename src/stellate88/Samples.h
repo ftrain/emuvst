@@ -19,6 +19,7 @@ struct Sample {
     float tune = 0;                                           // cents the recording sits above its root (pitch correction)
     int lo = 0, hi = 127;  // the keys this sample's zone covers (multi-zone instruments)
     std::string zone;      // samples with the same zone (or the same lo..hi) are one zone's layers and round robins
+    std::string card;      // a ROM card's (section 41): its own memory, not the 16 MB ROM's
     bool user = false;
     std::shared_ptr<const std::vector<float>> data;
     std::vector<int> slices; // empty until chopped

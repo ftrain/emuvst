@@ -1,7 +1,7 @@
 # Builds the STELLATE 88's ROM cards (docs/STELLATE88.md section 41): instruments as wave cubes analysed from
 # recordings, appended to the wavetable ROM (ui/tables.json + ui/tables.wav) as sets with a `card` and `pts`.
 #
-#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--kawai DIR] [CARD ... | STRIKES]   (STRIKES: only GRAND STRIKE)
+#   python3 -I tools/make_cube.py UI_DIR FluidR3_GM.sf2 [--kawai DIR] [CARD ... | SAMPLES]   (SAMPLES: only the Kawai's sample groups)
 #
 # --kawai DIR: the GRAND CUBE from VCSL's Kawai grand (CC0) instead, its four recorded dynamics as Y: DIR holds
 # NOTE_vL.wav (NOTE the MIDI note, L 1..4 soft to hard; VCSL's GPiano_sus_<name>_vL_rr1_Player.wav, whose names put
@@ -188,26 +188,29 @@ def cube(name, prog, lo, hi, struck):
     return frames
 
 
-# --kawai also cuts the Kawai's own strikes into the sample library (ui/samples.json + .wav) as GRAND STRIKE: the
-# attack layer of the GRAND CUBE's presets, so the hammer is the same piano as the cube. Eight zones (the cube's
-# notes) by four velocity layers (the four recorded dynamics, their levels as played), STRIKE_MS each, faded out.
-STRIKE, STRIKE_MS, STRIKE_RATE = 'GRAND STRIKE', 110, 32000
+# --kawai also writes two sample groups into the sample library (ui/samples.json + .wav), from the same recordings:
+# - GRAND STRIKE: the attack layer of the GRAND CUBE's presets (the hammer is the same piano as the cube), STRIKE_MS of
+#   each, faded out;
+# - KAWAI GRAND (on the PIANO card: its own memory, not the 16 MB ROM's): the piano itself with its four recorded
+#   dynamics as velocity layers, LAYER_S of each, a short loop in the tail as the library's pianos.
+# Eight zones (the cube's notes) by four velocity layers, their levels as played (one gain a group), each tuned to its
+# note's measured pitch. Appended: the library's entries share and overlap their data, so the file is kept as it is; a
+# re-run drops these groups only when they are the file's tail.
+STRIKE, STRIKE_MS, LAYERS, LAYER_S, SRATE = 'GRAND STRIKE', 110, 'KAWAI GRAND', 2.0, 32000
 
 
-def strikes():
+def kawai_samples():
+    from audio import f0_autocorr, fade_out, xfade_loop
     lib = json.load(open(os.path.join(UI, 'samples.json')))
     spcm, _ = read_wav(os.path.join(UI, 'samples.wav'))
     spcm = np.round(np.asarray(spcm, dtype=np.float64) * 32768).astype(np.int16)
-    from audio import f0_autocorr, fade_out
-    # (appended: the library's entries share and overlap their data, so the file is kept as it is; a re-run drops its
-    # own earlier strikes only when they are the file's tail)
-    old = [m for m in lib if m.get('group') == STRIKE]
-    keep = [m for m in lib if m.get('group') != STRIKE]
+    ours = {STRIKE, LAYERS}
+    old = [m for m in lib if m.get('group') in ours]
+    keep = [m for m in lib if m.get('group') not in ours]
     end = min(m['offset'] for m in old) if old else len(spcm)
-    assert all(m['offset'] + m['len'] <= end for m in keep), 'GRAND STRIKE is not the library\'s tail'
+    assert all(m['offset'] + m['len'] <= end for m in keep), 'the Kawai groups are not the library\'s tail'
     chunks, off = [spcm[:end]], end
-    n = int(STRIKE_RATE * STRIKE_MS / 1000)
-    cuts = []
+    groups = {STRIKE: [], LAYERS: []}
     for xi, key in enumerate(KAWAI_NOTES):
         lo = 0 if xi == 0 else (KAWAI_NOTES[xi - 1] + key) // 2 + 1
         hi = 127 if xi == len(KAWAI_NOTES) - 1 else (key + KAWAI_NOTES[xi + 1]) // 2
@@ -217,23 +220,27 @@ def strikes():
             d = d[lead_silence(d):]
             et = 440 * 2 ** ((key - 69) / 12)
             f0 = f0_autocorr(d[int(0.3 * rate):int(1.3 * rate)], rate, et)
-            y = fade_out(resample(d, rate / STRIKE_RATE, n), int(n * 0.6))
-            cuts.append((dict(name=STRIKE, group=STRIKE, cat='PIANO', vel=yi + 1, rr=1, rate=STRIKE_RATE, root=key, loop=None,
-                              lo=lo, hi=hi, tune=round(1200 * np.log2(f0 / et), 1)), y))
-    pk = max(np.max(np.abs(y)) for _, y in cuts)  # (one gain for the group: the layers keep their dynamics)
-    for m, y in cuts:
-        chunks.append(np.clip(np.round(y * 0.89 / pk * 32767), -32767, 32767).astype(np.int16))
-        keep.append(dict(m, offset=off, len=len(y)))
-        off += len(y)
+            base = dict(cat='PIANO', vel=yi + 1, rr=1, rate=SRATE, root=key, lo=lo, hi=hi, tune=round(1200 * np.log2(f0 / et), 1))
+            n = int(SRATE * STRIKE_MS / 1000)
+            groups[STRIKE].append((dict(base, name=STRIKE, group=STRIKE, loop=None), fade_out(resample(d, rate / SRATE, n), int(n * 0.6))))
+            n = int(SRATE * LAYER_S)
+            y, (ls, le) = xfade_loop(resample(d, rate / SRATE, n), int(SRATE * 0.25))
+            groups[LAYERS].append((dict(base, name=LAYERS, group=LAYERS, card='PIANO', loop=[ls, le]), y))
+    for g, cuts in groups.items():
+        pk = max(np.max(np.abs(y)) for _, y in cuts)  # (one gain for the group: the layers keep their dynamics)
+        for m, y in cuts:
+            chunks.append(np.clip(np.round(y * 0.89 / pk * 32767), -32767, 32767).astype(np.int16))
+            keep.append(dict(m, offset=off, len=len(y)))
+            off += len(y)
+        print(f'  {g}: {len(cuts)} samples', file=sys.stderr)
     write_wav(os.path.join(UI, 'samples.wav'), np.concatenate(chunks), 44100)  # (the file's header rate; each entry has its own)
     with open(os.path.join(UI, 'samples.json'), 'w') as f:
         f.write('[\n' + ',\n'.join(json.dumps(m, separators=(',', ':')) for m in keep) + '\n]\n')
-    print(f'  {STRIKE}: {len(cuts)} strikes, {STRIKE_MS} ms each', file=sys.stderr)
 
 
 if KAWAI:
-    strikes()
-if ONLY == {'STRIKES'}:
+    kawai_samples()
+if ONLY == {'SAMPLES'} or ONLY == {'STRIKES'}:
     sys.exit(0)
 
 # the ROM as it is, without the cards this run builds

@@ -4554,6 +4554,12 @@ recorded dynamics, faded out, one gain for the group so the layers keep their dy
 measured pitch. Four velocity layers, so the operator's own velocity scaling is light (40). It is appended to the
 sample library's end (the library's entries share data, so the file is kept as it is).
 
+**A card's samples.** A sample library entry may carry `card` too (`Sample::card`): its data is the card's memory, not
+the ROM's (`Bank::romSampleBytes` leaves it out). The first is **KAWAI GRAND** on the PIANO card: the Kawai's eight
+notes at its four recorded dynamics as **velocity layers** (2 s each, a short loop in the tail, one gain for the group
+so the layers keep their dynamics; 4 MB), and its preset KAWAI GRAND (the operator's velocity scaling light, 30: the
+layers carry the dynamics). The ROM's own library is full (16.48 of 16.78 MB), so layered instruments ride on cards.
+
 **Longer frames.** A card's frame is **1024 points** (`pts`; 2048 allowed), 511 harmonics: a low piano note's
 partials go far past the 128 that the ROM's 256-point frames hold (C1's 128th harmonic is 4.2 kHz). Its mip levels
 start from 512 harmonics (4096 points, 8x oversampled) down to one; a frame stores only the levels from the one that
