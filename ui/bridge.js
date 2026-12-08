@@ -308,7 +308,7 @@ M.activity = Array.from({ length: MAXT }, () => new Float32Array(8));
 M.pool = new Int32Array(MAXT);
 M.playSteps = new Int32Array(MAXT).fill(-1);
 M.POOL = 128;
-M.speechNow = { f1: 500, f2: 1500, k: '', t: -1, word: '' };
+M.speechNow = { f1: 500, f2: 1500, k: '', t: -1, word: '', area: [], velum: 0, voice: 0 }; // (area: the singer's tract now, 14.4)
 M.singer = 0; M.glfo = 0;
 M.trackState = Array.from({ length: MAXT }, () => ({ k: 0, pass: 0, queued: -1 }));
 M.voices = []; // the voices live in the engine; see activity and pool

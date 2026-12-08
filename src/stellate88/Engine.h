@@ -108,6 +108,7 @@ struct Status {
     int playPass[numTracks] = {}; // the pass of the pattern playing (its SUBs' variants: section 19)
     char speechK[4] = {}, speechWord[32] = {};
     float speechF1 = 500, speechF2 = 1500;
+    float speechArea[44] = {}, speechVelum = 0, speechVoice = 0; // the singer's tract now (14.4: areas in cm2, glottis to lips), the velum, the voicing
     int speechT = -1;
     uint32_t speechN = 0; // syllables started (a new word, or one sung on legato): tests read each one
     uint32_t speechNt[numTracks] = {}; char speechWordT[numTracks][16] = {}; // (and each track's: a choir's parts start together)

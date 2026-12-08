@@ -846,6 +846,8 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             const Singer& g0 = v.choir.singer(0);
             st.speechF1 = g0.f1;
             st.speechF2 = g0.f2;
+            v.choir.areaNow(0, st.speechArea, st.speechVelum);
+            st.speechVoice = g0.now.av;
             const Seg& sg = v.segs[std::clamp(v.choir.segIndex(), 0, std::max(0, v.nsegs - 1))];
             std::memcpy(st.speechK, sg.k, sizeof st.speechK);
             singer = clampf((g0.f1 - 250) / 500, 0, 1) * 2 - 1;

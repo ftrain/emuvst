@@ -91,6 +91,8 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
   { id: 'voice.square', args: { x: 'int', y: 'int' }, label: 'THE VOWEL SQUARE', noIcon: 'a drag', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Click or drag to the vowel to sing toward',
     gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
     run: (c, a) => { const o = vo(c), P = opPath(c), x = Math.round(a.x), y = Math.round(a.y); const ops = []; if (o.pos !== x) ops.push(O.set(P.concat('pos'), x)); if ((o.posY || 0) !== y) ops.push(O.set(P.concat('posY'), y)); if (!o.vsq) ops.push(O.set(P.concat('vsq'), 100)); return ops; } },
+  { id: 'voice.throat', args: {}, label: 'THE THROAT', noIcon: 'its name', on: () => !!U.voiceThroat, when: hasV, needs: needsV, tip: 'The throat as it sings, or the vowel square', gen: () => ({}),
+    run: () => { U.voiceThroat = U.voiceThroat ? 0 : 1; } },
   { id: 'voice.aim', args: {}, label: 'AIM', icon: 'bullseye', on: () => SQ.aim, when: hasV, needs: needsV, tip: () => SQ.aim ? 'Click in the square to add points, here again when done' : 'Aim a path. Each click in the square adds a point to sing through', gen: () => ({}),
     run: () => { SQ.aim = !SQ.aim; if (!SQ.aim) K.say('The path: done aiming'); } },
   { id: 'voice.aimPoint', args: { x: 'int', y: 'int' }, label: 'A POINT OF THE PATH', icon: 'bullseye', when: (c, a) => hasV(c) && a.x >= 0 && a.x <= 127 && a.y >= 0 && a.y <= 127, needs: needsV, tip: 'Add a point to the path the vowel moves along', gen: (c, r) => ({ x: rnd(r, 128), y: rnd(r, 128) }),
@@ -104,6 +106,61 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
     run: (c, a) => { const st = morphOf(c).stages[a.k]; return [O.set(morphPath(c).concat('stages', a.k, 'time'), clamp(Math.round(((st.time || 400) * Math.pow(1.06, a.steps)) / 10) * 10, 10, 20000))]; } },
   { id: 'voice.pathClear', args: {}, label: 'CLEAR THE PATH', icon: 'init', when: c => !!morphOf(c) && morphOf(c).stages.length > 0, tip: 'Remove every point of the path', gen: () => ({}), run: c => { SQ.aim = false; return [O.set(morphPath(c).concat('stages'), []), O.set(morphPath(c).concat('on'), 0)]; } },
 ]);
+
+// ======================================================================= THE THROAT (14.4): the tract as it sings
+// In the spirit of Pink Trombone: the singer's tract drawn from the side, the glottis at the bottom, the throat going up
+// and turning forward through the mouth to the lips; the roof and the back of the throat fixed, the tongue and the floor
+// moving with the area the engine sings now (the status's speechNow.area, 44 points glottis to lips, in cm2; Speech.cpp
+// areaOf), the nose open as far as the velum lets it, the glottis lit while it voices. At rest (nothing sung yet): the
+// neutral tube, Story's OMEGA (src/stellate88/TractData.h).
+const OMEGA = [0.79788, 0.82823, 0.85751, 0.93034, 1.05119, 1.15867, 1.29304, 1.41672, 1.525, 1.6063, 1.66138, 1.70022, 1.71218, 1.72279, 1.72763, 1.73566,
+  1.73952, 1.75973, 1.78335, 1.79231, 1.79154, 1.7865, 1.77938, 1.76717, 1.75078, 1.73043, 1.71478, 1.71479, 1.7101, 1.72227, 1.73385, 1.72571,
+  1.72694, 1.72306, 1.71315, 1.72378, 1.74626, 1.76185, 1.7421, 1.72065, 1.69964, 1.67293, 1.63256, 1.57894];
+V.TRACT_REST = OMEGA.map(o => Math.PI / 4 * o * o);
+V.tractNow = () => { const a = (M.speechNow || {}).area; return Array.isArray(a) && a.length === 44 && a.some(v => v > 0) ? a : V.TRACT_REST; };
+// the centre line: up the throat (the first 16 points), round the bend (to 26), forward through the mouth to the lips;
+// x, y in units of the drawing's scale, and the normal pointing to the roof / the back wall. (Drawn shorter and wider
+// than a throat is, as Pink Trombone draws it: a 17.5 cm tube 2 cm across would be a line)
+V.tractLine = () => {
+  const out = [], RB = 3;
+  for (let j = 0; j < 44; ++j) {
+    let x, y, nx, ny;
+    if (j <= 16) { x = 0; y = (16 - j) * 10 / 16; nx = -1; ny = 0; }
+    else if (j <= 26) { const th = (j - 16) / 10 * Math.PI / 2; x = RB - RB * Math.cos(th); y = -RB * Math.sin(th); nx = -Math.cos(th); ny = -Math.sin(th); }
+    else { x = RB + (j - 26) * 8 / 17; y = -RB; nx = 0; ny = -1; }
+    out.push({ x, y, nx, ny });
+  }
+  return out;
+};
+const VELUM_AT = 24; // the nose leaves the tract at the velum, at the back of the mouth
+V.tractView = (id, x, y, w, h, o = {}) => {
+  G.well(x, y, w, h, 'well');
+  const area = V.tractNow(), line = V.tractLine(), sp = M.speechNow || {};
+  // the roof and back wall stand R units from the centre line; the line runs 11 units across (glottis to lips) and 13
+  // down; the whole fitted and centred, room left under it for the phoneme
+  const R = 2.4, bw = 11 + R + 0.8, bh = 13 + R + 0.6;
+  const u = Math.min((w - 12) / bw, (h - 22) / bh), ox = x + (w - bw * u) / 2 + R * u, oy = y + 6 + (3 + R) * u;
+  const P = (q, off) => [ox + (q.x + q.nx * off) * u, oy + (q.y + q.ny * off) * u];
+  const d = a => Math.min(2 * R - 0.2, Math.max(0, 1.1 * Math.sqrt(Math.max(0, a)))); // the opening (units) from the area (cm2)
+  // the air in the tract: between the fixed wall (+R) and the moving one (+R - opening)
+  const wall = line.map(q => P(q, R)), floor = line.map((q, j) => P(q, R - d(area[j])));
+  G.fillPoly(wall.concat(floor.slice().reverse()), 'wellLine2');
+  // the nose: up from the velum, open as far as the velum is (0 to 2 cm2), to the nostrils
+  const vel = Math.max(0, Math.min(1, (+sp.velum || 0) / 1.2)), v0 = P(line[VELUM_AT], R);
+  const nose = [[v0[0], v0[1]], [v0[0] + 0.8 * u, v0[1] - 1.2 * u], [ox + 9.5 * u, v0[1] - 1.2 * u], [ox + 10.6 * u, v0[1] - 0.4 * u]];
+  G.poly(nose, vel > 0.05 ? 'amberDk' : 'wellText', Math.max(1, Math.round(1 + vel * 3 * u / 4)));
+  // the walls: the roof and back fixed, the tongue and floor the singer's
+  G.poly(wall, 'wellText', 1);
+  G.poly(floor, 'amber', Math.max(1, Math.round(u / 3)));
+  // the lips: closing as the last points close
+  const lipA = Math.min(area[42], area[43]), lp = P(line[43], R), lf = P(line[43], R - d(lipA));
+  G.fill(lp[0] - 1, lp[1] - 2, Math.max(2, u / 2), 3, 'rec'); G.fill(lf[0] - 1, lf[1] - 1, Math.max(2, u / 2), 3, 'rec');
+  // the glottis: lit while it voices
+  const g = P(line[0], R / 2), on = (+sp.voice || 0) > 0.05 && V.playing();
+  G.disc(g[0], g[1] + u / 2, Math.max(2, u / 2), on ? 'amber' : 'g8');
+  if (o.label !== false) K.label(id + '.k', x + 6, y + h - 8, w - 12, sp.k ? sp.k + (sp.word ? '  ' + String(sp.word).toUpperCase() : '') : 'AT REST', 'wellText', 'small');
+  K.region(x, y, w, h, { id, cursor: 'arrow', tip: 'The throat as it sings: the tongue and the lips, the nose open or shut' });
+};
 
 // ======================================================================= the vowel square (Story's (q1, q2) plane)
 // the plane's corners and the vowels' places in it, from src/stellate88/TractData.h (tools/tract_fit.cpp)
@@ -193,7 +250,9 @@ V.voicePanel = (op, k, x, y, w, h) => {
       get: () => Math.max(0, sets.findIndex(s => s.name === op.table)), set: v => C.exec(cmd, { value: v }), tip: C.tipOf(cmd) }); }
     else P(id, cmd, cl.x, cl.y, cl.w, 54); });
   // ---- THE VOWEL SQUARE
-  const vr = K.panel(x3, sy, w3, sh, 'THE VOWEL SQUARE', { col: 'g3', icon: 'pVoice' });
+  const vr = K.panel(x3, sy, w3, sh, U.voiceThroat ? 'THE THROAT' : 'THE VOWEL SQUARE', { col: 'g3', icon: 'pVoice' });
+  K.button('vc.throat', x3 + w3 - 64, sy + 2, 60, 16, { cmd: 'voice.throat', label: U.voiceThroat ? 'SQUARE' : 'THROAT', font: 'small', icon: null });
+  if (U.voiceThroat) { V.tractView('vc.tract', vr.x, vr.y + 2, vr.w, vr.h - 4); return; }
   const side = Math.max(40, Math.min(vr.w, vr.h - 46));
   V.vowelSquare('vc.square', vr.x + (vr.w - side) / 2, vr.y + 2, side);
   const by = vr.y + side + 6, bw = (vr.w - 12) / 4;

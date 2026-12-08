@@ -449,9 +449,7 @@ void Choir::shapeTube(Singer& s, ChoirFrame& F) {
 }
 
 // the singer's tract for TUBE this block: the area function, then the rings, the lips and the gestures in it
-void Choir::tubeShape(int i, const ChoirFrame& F) {
-    Singer& s = sg[i];
-    float a[tract::NS];
+void Choir::areaOf(const ChoirFrame& F, float* a) const {
     tract::areaFromQ(F.q1, F.q2, a);
     const float rg = c.ring / 100; // RING: the epilarynx narrowed (to a sixth of the pharynx above it), the pharynx a little wider
     if (rg > 0) for (int j = 0; j < 12; ++j) a[j] *= j < 5 ? 1 - 0.6f * rg : 1 + 0.25f * rg * float(j - 4) / 7;
@@ -467,6 +465,12 @@ void Choir::tubeShape(int i, const ChoirFrame& F) {
     };
     gesture(F.cx2, F.ca2, F.cw2, 0.08f);
     gesture(F.cx, F.ca, F.cw, F.cx > 0.97f ? 0.06f : 0.05f);
+}
+
+void Choir::tubeShape(int i, const ChoirFrame& F) {
+    Singer& s = sg[i];
+    float a[tract::NS];
+    areaOf(F, a);
     const float velum = F.velum + c.nasal / 100 * 0.25f;
     tube.shape(i, a, LEN_REF / s.scale, velum, F.abd + (type == VT_WHISPER ? 0.2f : 0.f), true);
 }

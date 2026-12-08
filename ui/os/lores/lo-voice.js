@@ -20,6 +20,7 @@ LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
 LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
+LO.EXCLUDE['voice.throat'] = "HI-RES's third panel turned between the vowel square and the throat: LO-RES has THROAT as a view of its own";
 
 // SOUND's three views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
 const LYRIC = /** @type {any[]} */ (['voice.say']);
@@ -28,6 +29,7 @@ LO.VOICE_VIEWS = [
   { key: 'singer', name: 'SINGER', linked: true, parent: 'op', covers: ['voice.type', 'voice.glottis', 'voice.wave', 'voice.wavePos', 'voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry',
     'voice.vib', 'voice.rate', 'voice.coarse', 'voice.fine', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
   { key: 'vowel', name: 'VOWEL', linked: true, parent: 'op', covers: ['voice.square', 'voice.aimPoint', 'voice.pull', 'voice.vowel', 'voice.aim', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop', 'voice.leg'] },
+  { key: 'throat', name: 'THROAT', linked: true, parent: 'op', covers: [] }, // (14.4: the tract as it sings; nothing to set)
 ];
 // (the rest: a VOICE operator chosen first, so OPERATOR links to the three views)
 ['voice.wave', 'voice.wavePos'].forEach(id => { LO.PATHS[id] = MAKE.concat([['voice.glottis', { value: 1 }]]); }); // (a wavetable glottis)
@@ -47,6 +49,9 @@ LO.voiceView = (r, p, v) => {
     rows.push({ row: [0, 1, 2, 3].map(s => s < (o.choir || 1) ? { pick: 'voice.singerEngine', args: { s }, label: String(s + 1), fmt: q => ENG_SHORT[q] } : { label: '' }) });
     rows.push({ head: 'TOGETHER' });
     ['voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
+  } else if (v === 'throat') {
+    rows.push({ h: 128, draw: (x, y, w) => V.tractView('lo.vc.tract', x, y, w, 128) });
+    rows.push({ text: 'THE TONGUE AND LIPS MOVE AS IT SINGS', col: 'g5' });
   } else if (v === 'singer') {
     rows.push({ row: [{ pick: 'voice.type', label: 'VOICE' }, { pick: 'voice.glottis', label: 'GLOTTIS' }] });
     if ((o.glottis | 0) === 1) rows.push({ row: [{ pick: 'voice.wave', label: 'WAVE' }, { bar: 'voice.wavePos', col: 'select' }] });

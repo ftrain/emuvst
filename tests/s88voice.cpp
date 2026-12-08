@@ -308,6 +308,30 @@ int main() {
         check(f1[1] >= 1.05 * f0[1] && f1[0] < 450, b);
     }
     {
+        // THE THROAT (14.4): the status carries the tract as it sings, for the screen's drawing. EE closes the front of
+        // the mouth (the tongue up to the palate) and opens the throat; AH the other way round; an M shuts the lips
+        // and opens the nose. Whichever engine sings (KLATT here: the tube's shape is the frame's all the same)
+        auto shape = [&](const char* word, double at) {
+            rig.song(patchVib(voiceOpX(1, "\"vibReg\":100,\"spread\":0,\"scoop\":0"), 0), 0, word);
+            rig.e().noteOn(0, 57, 100);
+            rig.run(at);
+            const auto& st = rig.e().status();
+            std::vector<double> a(st.speechArea, st.speechArea + 44);
+            a.push_back(st.speechVelum);
+            rig.e().noteOff(0, 57);
+            rig.run(0.4);
+            return a;
+        };
+        const auto ee = shape("ee", 0.6), ah = shape("ah", 0.6), mm = shape("mmm", 0.35);
+        double eeFront = 0, ahFront = 0, eeBack = 0, ahBack = 0;
+        for (int j = 30; j < 40; ++j) eeFront += ee[size_t(j)], ahFront += ah[size_t(j)];
+        for (int j = 6; j < 16; ++j) eeBack += ee[size_t(j)], ahBack += ah[size_t(j)];
+        char b[260];
+        std::snprintf(b, sizeof b, "THE THROAT: EE's mouth narrower than AH's (%.1f, %.1f cm2) and its throat wider (%.1f, %.1f); an M's lips shut (%.2f) and nose open (%.2f)",
+                      eeFront, ahFront, eeBack, ahBack, std::min(mm[42], mm[43]), mm[44]);
+        check(eeFront < ahFront * 0.7 && eeBack > ahBack * 1.2 && std::min(mm[42], mm[43]) < 0.3 && mm[44] > 0.2, b);
+    }
+    {
         // EFFORT: loud rings (the highs up against the lows), soft is breathy and dark, and quieter
         double tilt[2] = {}, lev[2] = {};
         for (int k = 0; k < 2; ++k) {

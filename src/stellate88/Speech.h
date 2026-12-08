@@ -155,6 +155,9 @@ public:
     bool finished() const { return fin; }
     bool active() const { return on; }
     const Singer& singer(int i) const { return sg[i]; }
+    // the tract as singer i shapes it now (44 areas in cm2, glottis to lips; the velum's opening): what the tube sings,
+    // and the screen's drawing of it (14.4), whichever engine sings
+    void areaNow(int i, float* a, float& velum) const { areaOf(sg[i].now, a); velum = sg[i].now.velum + c.nasal / 100 * 0.25f; }
     int singers() const { return n; }
     int segIndex() const { return sg[0].idx; }
     static float lenOfType(int voiceType); // the tract length (cm) an old voice type has
@@ -173,6 +176,7 @@ private:
     void fofStart(Singer& s, float av);
     void shapeTube(Singer& s, ChoirFrame& F);
     void tubeShape(int i, const ChoirFrame& F);
+    void areaOf(const ChoirFrame& F, float* a) const;
     const Seg* segs = nullptr;
     int nsegs = 0, hold = -1;
     bool released = false, fin = true, on = false;

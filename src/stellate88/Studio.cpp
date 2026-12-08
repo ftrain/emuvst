@@ -633,6 +633,10 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"f1\":"; num(s.speechF1);
     o += ",\"f2\":"; num(s.speechF2);
     o += ",\"t\":"; num(s.speechT);
+    o += ",\"area\":[";
+    for (int j = 0; j < 44; ++j) { if (j) o += ','; num(std::round(s.speechArea[j] * 100) / 100); }
+    o += "],\"velum\":"; num(std::round(s.speechVelum * 100) / 100);
+    o += ",\"voice\":"; num(std::round(s.speechVoice * 100) / 100);
     o += "},\"resample\":"; num(s.resample);
     o += ",\"samplesVersion\":"; num(samplesVer);
     o += ",\"songVersion\":"; num(songVer);
