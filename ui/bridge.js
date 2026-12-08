@@ -99,6 +99,7 @@
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
 //   exportFile(name, base64, mime) -> path|name ('' if cancelled)   (a save dialog / a download)
 //   importFile(['png', 'wav', ...]) -> {name, base64} | null           (an open dialog / a file input)
+//   importFiles(['wav', 'sfz', ...]) -> [{name, base64}] | null       (several at once: an instrument's files)
 // The keyboard and the clipboard (plugin: JUCE; browser: navigator.clipboard)
 //   clipboardSet(text) -> bool   clipboardGet() -> text | null   the system's clipboard (M.clipboard: the text fields' cut, copy, paste)
 //   keyFocus(on) -> bool          a text field is open (on) or closed: the editor takes the keyboard's focus from the host
