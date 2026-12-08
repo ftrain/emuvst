@@ -224,13 +224,18 @@ vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
 vid.why = '';
 // a test (or the native machine) hands the factory in; a browser loads ui/vse88.js as a script
 vid.useFactory = f => { vid.factory = f; if (!mod) { loading = null; vid.state = 'OFF'; } }; // (a load waiting on a script that never came is dropped)
+vid.SCRIPT_MS = 8000;
 vid.load = () => {
   if (mod || loading) return loading;
   vid.state = 'LOADING';
   const got = () => vid.factory || (typeof window !== 'undefined' && window.VSE88) || null;
+  // (the native machine's host loads no scripts by element: there the module is not in the build. A script that never
+  // answers is given up after SCRIPT_MS, so the start-up line can never wait for ever)
+  const native = !!(window.S88Web && window.S88Web.native);
   const script = () => new Promise((res, rej) => {
-    if (got() || typeof document === 'undefined' || !document.createElement || !document.body) return res();
-    const s = document.createElement('script'); s.src = 'vse88.js'; s.onload = res; s.onerror = () => rej(new Error('vse88.js did not load')); document.body.appendChild(s);
+    if (got() || native || typeof document === 'undefined' || !document.createElement || !document.body) return res();
+    const s = document.createElement('script'), t = setTimeout(() => rej(new Error('vse88.js did not answer')), vid.SCRIPT_MS);
+    s.src = 'vse88.js'; s.onload = () => { clearTimeout(t); res(); }; s.onerror = () => { clearTimeout(t); rej(new Error('vse88.js did not load')); }; document.body.appendChild(s);
   });
   loading = script().then(() => {
     const f = got(); if (!f) throw new Error('the VSE-88 is not in this build');

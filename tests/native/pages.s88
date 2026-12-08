@@ -22,9 +22,9 @@ wait 300
 shot s88native_table.png
 key esc
 expect-js S88V.U.page === 'sound'
-click 610 45
+click 566 45
 expect-js S88V.U.page === 'mod'
-click 700 45
+click 648 45
 expect-js S88V.U.page === 'sample'
 shot s88native_sample.png
 # the choir director is the VOICE operator's own card in SOUND, expanded (the singer's track)
@@ -34,11 +34,15 @@ expect-js S88V.U.page === 'sound' && S88V.U.voiceWide >= 0
 wait 300
 shot s88native_choir.png
 js S88C.exec('voice.wide', { k: S88V.U.voiceWide })
-click 790 45
+click 729 45
 expect-js S88V.U.page === 'mix'
 key space
 wait 1500
 shot s88native_mix.png
+# VID: the VSE-88's page; the native machine has no module for it yet, so the page says so and goes on
+click 800 45
+expect-js S88V.U.page === 'vid' && S88V.vid.state === 'NONE'
+shot s88native_vid.png
 # PERFORM: ARRANGE's other view (its switch in ARRANGE's header), playing
 click 219 45
 js S88C.exec('arrange.view', { v: 1 })

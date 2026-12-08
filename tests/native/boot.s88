@@ -5,6 +5,8 @@ wait 200
 expect-js S88BootScreen.showing()
 expect-js S88BootScreen.lines().filter(l => l.machine).map(l => l.label).join() === 'SOUND CHIPS,IO-88,VDP-88,FDC-88,CPU B,CPU A,SAMPLE ROM,WAVETABLE ROM,SAMPLE CLOCK,CPU B,DMAOS'
 expect-js S88BootScreen.lines().every(l => l.state === 'ok' && l.detail)
+# the VSE-88: the native host loads no module by script, so its line says so at once and the start goes on
+expect-js S88Boot.line('vse').state === 'ok' && S88Boot.line('vse').detail === 'NOT IN THIS BUILD'
 expect-js /^\d+ FILES, [\d.]+ MB INTO CPU A$/.test(S88BootScreen.lines().find(l => l.id === 'dev:dmaos').detail)
 expect-js S88Boot.line('song').detail.startsWith('RIVER, ')
 expect-screen 24
