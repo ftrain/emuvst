@@ -203,5 +203,57 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
     return c;
 }
 
+std::vector<double> Meter::excerpt(const Song& s, double secs, uint64_t key) {
+    auto it = excerpts.find(key);
+    if (it != excerpts.end()) return it->second;
+    const auto t0 = std::chrono::steady_clock::now();
+    auto eng = std::make_unique<Engine>();
+    eng->prepare(SR, BLOCK);
+    auto snap = std::make_unique<Snapshot>();
+    snap->song = s;
+    snap->bank = bank;
+    eng->setSnapshot(std::move(snap));
+    std::vector<float> L(BLOCK), R(BLOCK);
+    std::vector<std::vector<float>> outs(2 * numTracks, std::vector<float>(BLOCK));
+    float* op[2 * numTracks];
+    for (int k = 0; k < 2 * numTracks; ++k) op[k] = outs[size_t(k)].data();
+    for (int b = 0; b < 2; ++b) eng->process(L.data(), R.data(), op, BLOCK); // (the snapshot taken)
+    eng->command({ Command::SetMode, 1 }); // (the song: its sections in order)
+    eng->command({ Command::Play });
+    const int nt = std::min(s.nTracks, int(numTracks));
+    std::vector<KWeight> kw(size_t(2 * nt));
+    const size_t hop = size_t(0.1 * SR), n = size_t(secs * SR);
+    std::vector<std::vector<double>> e(size_t(nt), std::vector<double>(n / hop + 1, 0.0)); // (K-weighted energy per 100 ms)
+    for (size_t i0 = 0; i0 < n; i0 += BLOCK) {
+        eng->process(L.data(), R.data(), op, BLOCK);
+        for (int t = 0; t < nt; ++t) {
+            KWeight &kl = kw[size_t(2 * t)], &kr = kw[size_t(2 * t + 1)];
+            const float *a = outs[size_t(2 * t)].data(), *b = outs[size_t(2 * t + 1)].data();
+            std::vector<double>& et = e[size_t(t)];
+            for (int i = 0; i < BLOCK && i0 + size_t(i) < n; ++i) { const double x = kl(a[i]), y = kr(b[i]); et[(i0 + size_t(i)) / hop] += x * x + y * y; }
+        }
+    }
+    // BS.1770's integrated loudness: 400 ms blocks at 75% overlap, gated at -70 LUFS and then 10 LU under their mean
+    std::vector<double> out(size_t(s.nTracks), -100.0);
+    const size_t nh = n / hop;
+    auto lk = [](double ms) { return ms > 0 ? -0.691 + 10 * std::log10(ms) : -200.0; };
+    for (int t = 0; t < nt; ++t) {
+        const std::vector<double>& et = e[size_t(t)];
+        std::vector<double> bl;
+        for (size_t k = 3; k < nh; ++k) bl.push_back((et[k] + et[k - 1] + et[k - 2] + et[k - 3]) / double(4 * hop));
+        double sum = 0;
+        int c = 0;
+        for (double ms : bl) if (lk(ms) > -70) { sum += ms; ++c; }
+        if (c == 0) continue;
+        const double rel = lk(sum / c) - 10;
+        sum = 0; c = 0;
+        for (double ms : bl) if (lk(ms) > -70 && lk(ms) > rel) { sum += ms; ++c; }
+        if (c > 0) out[size_t(t)] = lk(sum / c);
+    }
+    excerptMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    excerpts.insert_or_assign(key, out);
+    return out;
+}
+
 } // namespace smart
 } // namespace s88

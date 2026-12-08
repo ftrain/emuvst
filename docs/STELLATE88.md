@@ -2082,8 +2082,17 @@ sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP
   order does. With either measure the outcome got worse (44 of 61 tracks within 1.5 LU, the GUITAR 7 out), so inserts
   stay reckoned. Measuring them truly means rendering the part over its arrangement (about the song's length per track,
   twice), or the review's after-the-fact check (render each scene's excerpt once the ops are applied and correct what
-  missed). Neither is worth it for a 3.6 LU worst case today.
-- **Not yet measured**: inserts' gains (above) and the reverbs' energy. These are next in roadmap 7, and the fitted
+  missed).
+- **The excerpt** (Paul chose it, 2026-12-08). With the meter on, once SMART MIX has planned its inserts and EQ, the
+  song as they leave it is played from its start for 20 s (its sections in order, so a lane's state carries as it does)
+  on an engine of its own, at 24 kHz. Only the tracks with an insert (on the track or a kit pad's strip) and the tracks
+  that key them are played; the rest are emptied of notes and keep their places. Each track with an insert is measured
+  (BS.1770 gated, at its strip's output) and set against what the model says for the same 20 s: the difference (at
+  most 12 dB either way) moves that track's estimate before its level is worked out, and the report gives it
+  (`excerpt`, dB). Remembered by the song and the ops, so a second call renders nothing. `opts.excerpt: 0` leaves it
+  out. Outcome: 51 of 61 tracks within 1.5 LU (49 before), the worst 3.4 (euclid's SHAKE, a drum track with no
+  insert); AFROBEAT's GUITAR from 3.6 to 2.0. RIVER's first call 1.3 s native (0.96 before).
+- **Not yet measured**: the reverbs' energy. These are next in roadmap 7, and the fitted
   tables go when nothing needs them.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)

@@ -182,6 +182,9 @@ Things already known to look at:
   Change 4 made (2026-12-08): the operator's waveform code once, `opWave` (src/stellate88/VoiceDsp.h), called by
   the reference and the lanes; the lanes keep only their looping-SAMPLE read. SIMD against reference and the goldens
   bit for bit. Change 7 in part: StripEq's still bands worked out once a block; memory measured by owner.
+  Inserts (Paul chose the excerpt, 2026-12-08): the song as SMART MIX leaves its inserts is played from its start for
+  20 s, and each track with an insert measured against the model over the same 20 s (spec 17.5). 51 of 61 within 1.5
+  LU, the worst 3.4; RIVER's first call 1.3 s native. Still to do in change 2: the reverbs' energy; the fitted tables retired.
 
 ## 8. Many frontends on one engine; languages; right to left
 

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 namespace s88 {
 class Engine;
@@ -31,6 +32,12 @@ public:
     // a hit of track t's kit pad (a DRUMS track) at vel: its energy over its first 250 ms, as noteEnergy measures it
     // (the pad's strip flat; a hit is one-shot)
     double padEnergy(const Song& s, int t, int pad, int vel);
+    // the song played from its start for secs, as it is (its inserts, EQ, faders, lanes, the arrangement in order): each
+    // track's loudness at its strip's output, BS.1770 gated (LUFS; -100: under the gate). What a model of an insert that
+    // hangs on its input's level, or on a lane's state left from the pattern before, cannot know (spec 17.5). Remembered
+    // by key (the caller's: what decides the song)
+    std::vector<double> excerpt(const Song& s, double secs, uint64_t key);
+    double excerptMs = 0; // (the time the excerpts took)
     // the buckets a measurement stands for (a note's measured ratio is used for its neighbours)
     static int noteBucket(int note) { return std::clamp((note + 6) / 12 * 12, 12, 120); }
     static int velBucket(int vel) { return vel < 80 ? 48 : 112; }
@@ -48,6 +55,7 @@ private:
     Bank bank;
     std::vector<uint64_t> keys; // by track and source: (t * 9 + src + 1)
     std::unordered_map<uint64_t, Curve> cache;
+    std::unordered_map<uint64_t, std::vector<double>> excerpts;
     std::unordered_map<uint64_t, double> lanes; // (a CUTOFF lane's note over the lane-less one's)
 };
 

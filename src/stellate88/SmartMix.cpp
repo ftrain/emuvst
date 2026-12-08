@@ -1147,8 +1147,60 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
     std::vector<double> keep(size_t(s.nTracks), 1.0);
     for (int t = 0; t < s.nTracks; ++t) keep[size_t(t)] = fromDb10(eqLoudDb(pre.tracks[size_t(t)].eq, e0.tracks[size_t(t)].spec.k) - eqLoudDb(s.tracks[size_t(t)].eq, e0.tracks[size_t(t)].spec.k));
     for (const auto& op : ops.items()) if (op["path"][size_t(0)].str("") == "tracks" && op["path"][size_t(2)].str("") == "inserts") keep[size_t(op["path"][size_t(1)].integer())] = -1;
-    const SongEst e1 = ops.size() ? estimate(pre, bank, fitted(), secs, &e0, &keep) : SongEst();
-    return mixLevels(s, doc, bank, opts, ops.size() ? e1 : e0, e0, pre, std::move(ops), perTrack, eqNotes, on("levels"), tgt, perc, prof);
+    SongEst e1 = ops.size() ? estimate(pre, bank, fitted(), secs, &e0, &keep) : e0;
+    // the excerpt (Paul, 2026-12-08; spec 17.5): an insert is reckoned, and the reckoning cannot know what an insert that
+    // hangs on its input's level does, or the state a lane leaves it in from the pattern before. So, with the meter on,
+    // the song as SMART MIX leaves its inserts and EQ is played from its start for up to EXCERPT seconds, on an engine of
+    // its own, and each track with an insert is heard: what it measures against what the model says for the same seconds
+    // moves that track's estimate before the levels are worked out. Remembered by the song and the ops (a second call: nothing)
+    Meter* mtr = meter();
+    if (mtr != nullptr && on("excerpt")) {
+        constexpr double EXCERPT = 20;
+        const double xs = std::min(EXCERPT, e0.seconds);
+        auto active = [](const InsertSlot& in) { return in.on && in.type != INS_OFF; };
+        std::vector<int> which;
+        for (int t = 0; t < pre.nTracks; ++t) {
+            const Track& tr = pre.tracks[size_t(t)];
+            bool any = false;
+            for (int q = 0; q < tr.nInserts; ++q) any = any || active(tr.inserts[size_t(q)]);
+            if (tr.mode == MODE_DRUMS) for (const Patch& P : tr.kit) any = any || active(P.strip.insert);
+            if (any && !tr.mute && e1.tracks[size_t(t)].sounds) which.push_back(t);
+        }
+        if (xs >= 4 && !which.empty()) {
+            uint64_t h = 1469598103934665603ull;
+            for (const std::string& part : { doc.dump(), ops.dump(), std::to_string(xs) }) { for (unsigned char ch : part) h = (h ^ ch) * 1099511628211ull; h = (h ^ 0xFF) * 1099511628211ull; }
+            // (only what those tracks need is played: they, and the tracks that key their inserts; a silent track keys as a
+            // muted one does, spec 35, so the others are emptied of notes rather than taken out, and keep their places)
+            std::vector<bool> need(size_t(pre.nTracks), false);
+            auto keyOf = [&](const InsertSlot& in) { if (active(in) && in.key >= 0 && in.key < pre.nTracks) need[size_t(in.key)] = true; };
+            for (int t : which) {
+                need[size_t(t)] = true;
+                const Track& tr = pre.tracks[size_t(t)];
+                for (int q = 0; q < tr.nInserts; ++q) keyOf(tr.inserts[size_t(q)]);
+                if (tr.mode == MODE_DRUMS) for (const Patch& P : tr.kit) keyOf(P.strip.insert);
+            }
+            Song play = pre;
+            for (int t = 0; t < play.nTracks; ++t) {
+                if (need[size_t(t)]) continue;
+                Track& tr = play.tracks[size_t(t)];
+                tr.mute = 1;
+                for (Pattern& pt : tr.patterns) { pt.notes.clear(); pt.mangles.clear(); pt.subs.clear(); }
+            }
+            const std::vector<double> heard = mtr->excerpt(play, xs, h);
+            const SongEst ex = estimate(pre, bank, fitted(), xs);
+            for (int t : which) {
+                const TrackEst& x = ex.tracks[size_t(t)];
+                if (size_t(t) >= heard.size() || heard[size_t(t)] < -60 || !x.sounds) continue; // (not in the excerpt: as reckoned)
+                const double corr = std::clamp(heard[size_t(t)] - x.activeDb, -12.0, 12.0);
+                TrackEst& y = e1.tracks[size_t(t)];
+                const float f = float(fromDb10(corr));
+                for (float& b : y.bins) b *= f;
+                y.activeDb += corr; y.meanDb += corr; y.peakDb += corr;
+                perTrack[size_t(t)].set("excerpt", std::round(corr * 10) / 10);
+            }
+        }
+    }
+    return mixLevels(s, doc, bank, opts, e1, e0, pre, std::move(ops), perTrack, eqNotes, on("levels"), tgt, perc, prof);
 }
 
 namespace {

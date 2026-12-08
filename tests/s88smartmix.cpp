@@ -123,16 +123,18 @@ int main(int argc, char** argv) {
                 ++n; in15 += std::fabs(d) <= 1.5;
                 if (std::fabs(d) > worst) { worst = std::fabs(d); worstName = f + " " + rt["name"].str("?"); }
                 std::printf("          %-14s said %6.1f, measured %6.1f (%+.1f); its target %6.1f, moved %+.1f%s\n", rt["name"].str("?").c_str(), want, m[t], d, rt["target"].num(0), rt["moved"].num(0), std::fabs(d) > 3 ? "  <<" : "");
+                if (rt["excerpt"].isNumber()) std::printf("            its inserts heard in the excerpt: %+.1f against the model\n", rt["excerpt"].num());
                 if (!m0.empty()) std::printf("            before its ops: measured %.1f, it estimated %.1f\n", m0[t], rt["loudness"].num(0));
                 if (std::fabs(d) > 3) for (const auto& op : r["ops"].items()) // (what it did to that track, to see why)
                     if (op["path"][size_t(0)].str("") == "tracks" && op["path"][size_t(1)].integer() == long(t)) std::printf("            %s = %s (was %s)\n", op["path"][size_t(2)].str("?").c_str(), op["value"].dump().c_str(), doc["tracks"][t][op["path"][size_t(2)].str("?")].dump().c_str());
             }
         }
         std::printf("     %d tracks: %d within 1.5 LU of where SMART MIX said; the worst %.1f (%s)\n", n, in15, worst, worstName.c_str());
+        // (2026-12-08, the excerpt for the inserts: 51 of 61, the worst 3.4, euclid's SHAKE, a drum track without one)
         // (2026-12-08, the meter: 50 of 61 within 1.5, the worst 3.5, AFROBEAT's GUITAR through a WAH whose level is still
         // reckoned, not measured; before it, the fitted trims: 49 of 61, the worst 6.6, FIFTY HERTZ's BASS)
         check(n > 0 && in15 >= int(0.8 * n), "SMART MIX's ops applied and rendered: " + std::to_string(in15) + " of " + std::to_string(n) + " tracks within 1.5 LU of where it said (80% at least)");
-        check(worst <= 4, "none more than 4 LU from where SMART MIX said (the worst " + std::to_string(worst) + ", " + worstName + ")");
+        check(worst <= 3.5, "none more than 3.5 LU from where SMART MIX said (the worst " + std::to_string(worst) + ", " + worstName + ")");
         std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
         return failures ? 1 : 0;
     }
