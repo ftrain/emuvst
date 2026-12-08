@@ -520,6 +520,17 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 
 - The reverbs' energy computed from the program (review change 6) instead of the measured table.
 - The fitted tables (`SmartMixFit.h`, `SmartMixPresets.h`) retired once nothing needs them.
+- *Done (2026-12-08): the reverbs' energy from the program. `reverbEnergyDb` renders an impulse through the send
+  slot's own program (FxSlotProc, the song's DSP-88 revision) and remembers it by setting: 2 to 19 ms the first time,
+  nothing after. The table it replaced was that impulse's energy at DAMPING 50, plus 9 dB, to 0.05 dB; the 9 dB stays as
+  one named constant (`REVERB_ESTIMATE_DB`). What moved: other DAMPINGs (a dark hall up to 2.9 dB less), SPRING (about
+  2 dB more), REVERSE (0 dB in the table, about +3.7 now), rev C's SHIMMER. s88smartmix: the masters as before (six
+  songs 0.1 LU either way), a HALL's energy against the Reverb's own at nine settings, a dark hall under a bright one.*
+- *Not done: the fitted tables are still needed. `SmartMixPresets.h`'s trims serve SMART MIX without its meter (the
+  calibration tool, `measure: 0`, the spectra test): turned off, s88smarteq's spectra fall from 55% to 52% of bands
+  within 3 dB, and to 53% with the meter on, so the meter does not yet cover them. `SmartMixFit.h` holds what the model
+  still needs with the meter on: the crests, the knee, the compressor's detector, the DSP-88's three, and the sound
+  kinds' levels the meter scales. They go when the spectra are measured too (review 4.5, step 2).*
 
 ## VSE-88: the 1988 broadcast workstation look (Paul, 2026-12-08)
 

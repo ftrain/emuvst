@@ -18,6 +18,7 @@
 // (Undo: tests/ui applies the ops as one step and undoes them.)
 #include "../src/stellate88/SmartMix.h"
 #include "../src/stellate88/SmartMeter.h"
+#include "../src/stellate88/Reverb.h"
 #include "../src/stellate88/Studio.h"
 #include "Loudness.h"
 #include <chrono>
@@ -397,6 +398,36 @@ int main(int argc, char** argv) {
             sg.fx[2].type = FX_ENSEMBLE; sg.fx[2].ret = 100; sg.machine.dsp = DSP_REV_C;
             const double c = smart::slotGainDb(sg, 2); sg.machine.dsp = DSP_REV_B;
             check(std::fabs(c + 0.8) < 1e-9 && smart::slotGainDb(sg, 2) == 0, "rev C's ENSEMBLE: -0.8 dB against rev B's");
+        }
+        // a reverb's energy from its program (docs/ENGINE-REVIEW.md change 6): a HALL's, through the Reverb itself, within
+        // 0.5 dB of SMART MIX's at SIZE 20/50/80 and DAMPING 0/50/100 (the table it replaced knew DAMPING 50 alone); a dark
+        // hall has less than a bright one; a second call renders nothing and answers the same
+        {
+            Reverb rv;
+            rv.prepare(48000);
+            const int B = 512;
+            std::vector<float> iL(B, 0.f), iR(B, 0.f), oL(B), oR(B);
+            double worstD = 0;
+            for (float size : { 20.f, 50.f, 80.f }) for (float damp : { 0.f, 50.f, 100.f }) {
+                FxSlot x; x.type = FX_HALL; x.p[0] = size; x.p[1] = 20; x.p[2] = damp; x.p[3] = 80;
+                const float q[4] = { x.p[0] / 100, x.p[1] / 100, x.p[2] / 100, x.p[3] / 100 };
+                rv.set(FX_HALL, q);
+                rv.reset();
+                double e = 0;
+                for (int b = 0; b < int(12 * 48000 / B); ++b) {
+                    iL[0] = iR[0] = b == 0 ? 1.f : 0.f;
+                    rv.process(iL.data(), iR.data(), oL.data(), oR.data(), B);
+                    for (int i = 0; i < B; ++i) e += 0.5 * (double(oL[size_t(i)]) * oL[size_t(i)] + double(oR[size_t(i)]) * oR[size_t(i)]);
+                }
+                worstD = std::max(worstD, std::fabs(smart::reverbEnergyDb(x) - smart::REVERB_ESTIMATE_DB - 10 * std::log10(e)));
+            }
+            check(worstD < 0.5, "a HALL's energy, SMART MIX's against the Reverb's own, at SIZE 20/50/80 and DAMPING 0/50/100: within " + std::to_string(worstD) + " dB (0.5)");
+            FxSlot dark, bright; dark.type = bright.type = FX_HALL; dark.p[0] = bright.p[0] = 60; dark.p[2] = 100; bright.p[2] = 0;
+            check(smart::reverbEnergyDb(dark) < smart::reverbEnergyDb(bright) - 0.5, "a dark HALL's energy under a bright one's: " + std::to_string(smart::reverbEnergyDb(dark)) + " against " + std::to_string(smart::reverbEnergyDb(bright)) + " dB");
+            const auto t0 = std::chrono::steady_clock::now();
+            const double again = smart::reverbEnergyDb(dark);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            check(again == smart::reverbEnergyDb(dark) && ms < 1, "a reverb's energy asked again: remembered (" + std::to_string(ms) + " ms)");
         }
         // WIDTH: a mono part (a lone carrier, no unison, in the middle) is as loud at any width; a spread one is louder wide
         {

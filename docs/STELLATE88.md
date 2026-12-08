@@ -2067,7 +2067,7 @@ The chain (3.1: song.fxOrder, each slot's FEED into the next, the reverbs last),
 WIDTH and rev C, in SMART MIX's arithmetic (SmartMix.h chainOut, chainReturnPower, slotGainDb, sideShare). No render.
 
 - **Each slot's own gain.** What goes into a slot comes out times its own gain: an echo's repeats 1/(1 - fb^2) (fb its
-  FEEDBACK x 0.85, a TAPE ECHO's x 0.95, as Reverb.cpp has them), a reverb its energy by type and size
+  FEEDBACK x 0.85, a TAPE ECHO's x 0.95, as Reverb.cpp has them), a reverb its energy from its program
   (reverbEnergyDb), rev C's ENSEMBLE -0.8 dB against rev B's, anything else unity. A slot's output goes on into the next
   slot that is on, by its FEED (power: its square), so an echo feeding the reverb feeds it its repeats too. The mix gets
   each slot's output by its RETURN.
@@ -3393,8 +3393,9 @@ the band's songs are measured against what each style's records sound like.
   belongs (65) or none where it is needed (31: shoegaze's WALL, glam and goth guitars), and the wrong singer (19: death,
   black and doom metal sung clean by a soprano).
 - **SMART MIX's space was blind to the reverb.** It reckoned every reverb's wet alike; the DSP-88's ROOM gives back 5 dB
-  less than a HALL and a GATED room 6 dB more. `reverbEnergyDb` (SmartMix.cpp) is each type's impulse energy against
-  its size (measured with `--fxgrid`), referred so the estimate meets the measured DRR over 16 styles (it had the wet
+  less than a HALL and a GATED room 6 dB more. `reverbEnergyDb` (SmartMix.cpp) is each type's impulse energy (since
+  2026-12-08 rendered through the slot's own program and remembered by setting, so DAMPING, SPRING and REVERSE count;
+  once a table by size, measured with `--fxgrid`), referred so the estimate meets the measured DRR over 16 styles (it had the wet
   4 dB high). It weighs each return's wet in the space solve (s88-smarteq's: one gain for the returns that a second run
   leaves alone); nothing else moves (the SMART MIX corpus measured the same, so no refit).
 - **The fixes** (ui/stellate.js, functions of their own after the mix profiles): `spaceSong` (the reverb by style, its

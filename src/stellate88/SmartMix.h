@@ -120,14 +120,16 @@ struct SongEst {
 };
 // ---- the DSP-88's chain (17.4): each slot's output power for a track's sends (out[k], before its return): its send,
 // and what the slots before it in the song's order feed it (their outputs by their FEED), times the slot's own gain (an
-// echo's feedback 1/(1 - fb^2); a reverb's energy by its type and size, reverbEnergyDb; rev C's ENSEMBLE -0.8 dB)
+// echo's feedback 1/(1 - fb^2); a reverb's energy from its program, reverbEnergyDb; rev C's ENSEMBLE -0.8 dB)
 void chainOut(const Song& s, const float* sends, double* out);
 double slotGainDb(const Song& s, int k);
 // what a track's sends bring back to the mix: each slot's output by its return; onlyReverbs: the reverbs' alone (an
 // echo that feeds a reverb counts there, as the reverb's; its own repeats do not: "space" is the reverbs')
 double chainReturnPower(const Song& s, const float* sends, bool onlyReverbs);
-// a reverb's energy against a mid-size hall's (dB), by its type and size (SmartMix.cpp)
-double reverbEnergyDb(const FxSlot& x);
+// a reverb's energy (dB): an impulse through the send slot's program, measured and remembered (SmartMix.cpp); rev the
+// DSP-88's revision
+double reverbEnergyDb(const FxSlot& x, int rev = DSP_REV_B);
+constexpr double REVERB_ESTIMATE_DB = 9; // (its one correction: SmartMix.cpp says why)
 // the side's share of a track's power before its WIDTH (0 a mono part): a unison's spread, a kit's pans, a DOUBLER's
 double sideShare(const Track& tr, const Calib& c = fitted());
 // the master's integrated loudness at a trim (dB): the beats over the limiter's ceiling brought down by as much

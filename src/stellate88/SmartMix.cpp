@@ -9,6 +9,9 @@
 #include "Insert.h"
 #include "SmartMixFit.h"
 #include "SmartMixPresets.h"
+#include "Fx.h"
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <algorithm>
 #include <cmath>
@@ -953,7 +956,7 @@ double masterAt(const SongEst& e, double gainDb, const Calib& c) {
 // a reverb's energy against a mid-size hall's, dB: its impulse response's energy by type and its first parameter (SIZE,
 // DECAY or GATE TIME), measured offline through the DSP (build/s88genreeval --fxgrid, docs/STELLATE88.md 25). A ROOM gives
 // back 5 dB less than a HALL; a GATED room 6 dB more: SMART MIX's space had them alike and missed by as much
-double reverbEnergyDb(const FxSlot& x);
+double reverbEnergyDb(const FxSlot& x, int rev);
 
 // ---- the effects pack (section 37): what each does to a level. The constants are measured (tests/s88fxpack.cpp prints
 // each against what the DSP does to a chord at -18 dBFS); the parameters' parts are the programs' own arithmetic.
@@ -1036,7 +1039,7 @@ PackLevel packLevel(int type, const float* p) {
         FxSlot x; x.type = fx;
         for (int q = 0; q < 4; ++q) x.p[q] = p[q];
         r.correlated = false;
-        if (isReverbFx(fx)) r.wet = RETURN_GAIN * RETURN_GAIN * db(fitted().fx) * db(reverbEnergyDb(x) - 9);
+        if (isReverbFx(fx)) r.wet = RETURN_GAIN * RETURN_GAIN * db(fitted().fx) * db(reverbEnergyDb(x, DSP_REV_B) - 9);
         else if (fx == FX_ECHO || fx == FX_PINGPONG || fx == FX_TAPE) { const double fb = u(1) * (fx == FX_TAPE ? TAPE_FB_SCALE : ECHO_FB_SCALE); r.wet = RETURN_GAIN * RETURN_GAIN * 2.0 / (1 - fb * fb); } // (a held part's repeats add to it)
         else if (fx == FX_ENSEMBLE) r.wet = db(0);
         else { r.wet = db(0); r.correlated = true; } // FLANGER, PHASER: the dry and the swept copy, at half
@@ -1064,17 +1067,47 @@ double packSendDb(const FxSlot& x) {
     }
 }
 
-double reverbEnergyDb(const FxSlot& x) {
-    static const float HALL[11] = { -19.4f, -17.1f, -16.1f, -15.2f, -14.6f, -14.2f, -14.0f, -13.4f, -13.4f, -13.0f, -12.7f };
-    static const float PLATE[11] = { -20.8f, -17.5f, -15.6f, -14.3f, -13.4f, -12.6f, -12.0f, -11.5f, -11.0f, -10.6f, -10.2f };
-    static const float ROOM[11] = { -18.7f, -18.1f, -17.6f, -18.3f, -17.9f, -17.8f, -17.4f, -18.1f, -17.7f, -17.7f, -17.0f };
-    static const float GATED[11] = { -8.2f, -7.2f, -6.7f, -6.4f, -6.3f, -6.2f, -6.2f, -6.1f, -6.1f, -6.1f, -6.1f };
-    static const float SHIMMER[11] = { -18.7f, -16.6f, -15.4f, -14.6f, -13.9f, -13.7f, -13.3f, -12.8f, -12.7f, -12.4f, -12.1f };
-    const float* t = x.type == FX_HALL || x.type == FX_SPRING ? HALL : x.type == FX_PLATE ? PLATE : x.type == FX_ROOM ? ROOM : x.type == FX_GATED ? GATED : x.type == FX_SHIMMER ? SHIMMER : nullptr;
-    if (!t) return 0;
-    const double p = std::clamp(double(x.p[x.type == FX_SPRING ? 1 : 0]), 0.0, 100.0) / 10; // (a SPRING as a hall of its LENGTH: about as much tail)
-    const int i = std::min(9, int(p));
-    return t[i] + (t[i + 1] - t[i]) * (p - i) - (-9.0); // (against the measured: over 16 styles, against a hall of 80 the estimate had the wet 4 dB over)
+// A reverb's energy from its program (docs/ENGINE-REVIEW.md change 6): a unit impulse into both sides of the send
+// slot's own processor (FxSlotProc, at 48 kHz, the revision's program), its output's power summed until the tail has
+// died (60 dB under what has come out, or 12 s); dB of the sides' mean. Remembered by (type, revision, the four
+// parameters to a step): a setting's first call renders 5 to 40 ms, later ones nothing. On the message thread (SMART
+// MIX's), never the audio thread. REVERB_ESTIMATE_DB (SmartMix.h) is the one correction kept: the table this replaced
+// added 9 dB to its energies, fitted against the corpus (without it the estimate had a hall's wet 4 dB under the
+// engine's). Measured, the table was this impulse's energy at DAMPING 50 to 0.05 dB, every type it had, every size; so
+// the 9 dB stays, and the answers move only where the table was wrong: DAMPING away from 50 (a dark hall up to 2.9 dB
+// under it), a SPRING (the table took it as a HALL of its LENGTH: about 2 dB more), REVERSE (the table had 0 dB: now
+// about 3.7) and rev C's SHIMMER.
+double reverbEnergyDb(const FxSlot& x, int rev) {
+    if (!isReverbFx(x.type)) return 0;
+    static std::mutex mu;
+    static std::unordered_map<uint64_t, double> memo;
+    uint64_t key = uint64_t(x.type) * 4 + uint64_t(rev & 3);
+    for (int q = 0; q < 4; ++q) key = key * 1009 + uint64_t(std::lround(std::clamp(double(x.p[q]), 0.0, 100.0) * 10));
+    std::lock_guard<std::mutex> lock(mu);
+    if (auto it = memo.find(key); it != memo.end()) return it->second;
+    static std::unique_ptr<FxSlotProc> proc;
+    constexpr double SR = 48000;
+    constexpr int B = 512;
+    if (!proc) { proc = std::make_unique<FxSlotProc>(); proc->prepare(SR); }
+    FxSlot sl = x;
+    sl.ret = 100; sl.feed = 0;
+    proc->reset();
+    proc->set(sl, 120, rev);
+    proc->reset();
+    std::vector<float> inL(B, 0.f), inR(B, 0.f), oL(B), oR(B);
+    double e = 0;
+    for (int b = 0; b < int(12 * SR / B); ++b) {
+        if (b == 0) inL[0] = inR[0] = 1.f;
+        else if (b == 1) inL[0] = inR[0] = 0.f;
+        proc->process(inL.data(), inR.data(), oL.data(), oR.data(), B);
+        double eb = 0;
+        for (int i = 0; i < B; ++i) eb += 0.5 * (double(oL[size_t(i)]) * oL[size_t(i)] + double(oR[size_t(i)]) * oR[size_t(i)]);
+        e += eb;
+        if (b * B > SR / 2 && eb < e * 1e-6 / 100) break; // (a block's power 60 dB under the energy so far, past the pre-delay)
+    }
+    const double d = 10 * std::log10(std::max(e, 1e-12)) + REVERB_ESTIMATE_DB;
+    memo[key] = d;
+    return d;
 }
 
 // ---- the DSP-88's chain and the strip's width (17.4)
@@ -1086,7 +1119,7 @@ double slotGainDb(const Song& s, int k) {
         return db10(1 / std::max(0.05, 1 - fb * fb));
     }
     case FX_ENSEMBLE: return s.machine.dsp == DSP_REV_C ? -0.8 : 0;
-    default: return isReverbFx(x.type) ? reverbEnergyDb(x) : 0;
+    default: return isReverbFx(x.type) ? reverbEnergyDb(x, s.machine.dsp) : 0;
     }
 }
 void chainOut(const Song& s, const float* sends, double* out) {
