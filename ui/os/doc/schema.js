@@ -161,7 +161,7 @@ function build(M) {
     env: obj({ on: bit(0), a: int(0, 120, 2), d: int(0, 120, 6), s: int(0, 255, 200), r: int(0, 120, 12) }), x: int(-320, 320, 0), y: int(-200, 200, 0), zoom: int(32, 1024, 256),
     // (43.8) WORDS: what it says (two lines at a '/'), its font and look (43.10); CLIP: the slot, its loop, back and forth; the followers: what starts the envelope
     // (the track's notes, or also each syllable it sings), and the track's level on the opacity
-    text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0) });
+    text: str(49, ''), font: oneOf(['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'], 'SANS'), look: oneOf(['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'], 'CHROME'), clip: int(0, 7, 0), loopA: int(0, 63, 0), loopB: int(0, 64, 0), ping: bit(0), trig: oneOf(['NOTES', 'SYLLABLES'], 'NOTES'), level: bit(0) });
   // the master's effects (43.8): TRAILS, FRAME ECHO (every n frames, mixed back), STROBE (beats a flash: 0 off), SCANLINES
   S.vidMaster = obj({ trails: int(0, 255, 0), echo: int(0, 60, 0), echoMix: int(0, 255, 128), strobe: int(0, 4, 0), scan: int(0, 255, 0) });
   // a cue (43.8, the video lane): at a bar, a channel cut or wiped in or out over beats, a wipe from the pattern generator's 372

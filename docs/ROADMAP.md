@@ -598,6 +598,10 @@ Paul: "We should add more fonts as cartridges or disks."
   techno face, a slab, a monospaced terminal face, a heavy italic for sport. Each download asked for first.
 - The song keeps which cartridge and face it uses, and says so if it opens without it.
 - Done: the cartridges load and draw with the four looks; a golden per face; Paul has looked at them.
+- *Made (2026-12-08): TYPE CARTRIDGE 1 (spec 43.13), the eight faces above from google/fonts (OFL, credited in
+  ui/CREDITS.txt), baked as the ROM is, VID's CART 1 slot, the song saying so when it is out; a golden over the eight.
+  Paul's look: the specimen artifact "VSE-88 Type Cartridge 1". Not yet: a disk of faces, LO-RES's slot (VID is
+  HI-RES's until LO-RES's turn).*
 
 ## The doomed workstation, and funnier things (Paul, 2026-12-08)
 

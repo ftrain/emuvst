@@ -15,9 +15,12 @@ namespace vse88 {
 struct TypeGlyph { int adv16, left, top, w, h; unsigned off; };
 struct TypeFont { const char *name; int px, ascent, cap; const TypeGlyph *g; const unsigned char *bytes; };
 #include "VseFontData.inc"
+#include "VseCartData.inc"  // TYPE CARTRIDGE 1 (43.13): fonts 4..11, drawn the same way
 
 namespace {
 int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+// a font's outlines: the ROM's three (0..2), the chip's 5x7 (3: none), the cartridge's eight (4..11)
+const TypeFont *faceOf(int font) { return font < 3 ? &TYPE_FONTS[font] : font >= CART_FIRST ? &CART_FONTS[font - CART_FIRST] : nullptr; }
 int iabs(int v) { return v < 0 ? -v : v; }
 int c15(int v) { return clampi(v, 0, 15); }
 Rgb12 rgb12(int r, int g, int b) { return Rgb12((c15(r) << 8) | (c15(g) << 4) | c15(b)); }
@@ -106,8 +109,8 @@ int coverage(const TypeFont &f, const TypeGlyph &g, int x, int y) {  // 0..255, 
 }
 // The text's width in 1/16 px at size (the cap height in px)
 int widthOf(int font, const std::string &s, int size) {
-  if (font >= 3) return int(s.size()) * 6 * 16 * size / 7;
-  const TypeFont &f = TYPE_FONTS[font];
+  if (font == 3) return int(s.size()) * 6 * 16 * size / 7;
+  const TypeFont &f = *faceOf(font);
   int w = 0;
   for (char ch : s) { int c = ch >= 'a' && ch <= 'z' && font == 1 ? ch - 32 : ch; if (c < 32 || c > 126) c = '?'; w += f.g[c - 32].adv16 * size / f.cap; }
   return w;
@@ -119,7 +122,7 @@ void text(Mask &m, int font, const std::string &s, int x16, int y, int size, int
   for (char ch : s) {
     int bob = bobAmp ? sin8(bobPhase + i * 24) * bobAmp / 127 : 0;
     ++i;
-    if (font >= 3) {  // the chip's own 5x7 letters, nearest
+    if (font == 3) {  // the chip's own 5x7 letters, nearest
       int cell = size / 7 > 0 ? size / 7 : 1, x0 = x16 >> 4;
       for (int row = 0; row < 7; ++row) {
         uint8_t bits = glyphRow(ch, row);
@@ -134,7 +137,7 @@ void text(Mask &m, int font, const std::string &s, int x16, int y, int size, int
       x16 += 6 * 16 * size / 7;
       continue;
     }
-    const TypeFont &f = TYPE_FONTS[font];
+    const TypeFont &f = *faceOf(font);
     int c = ch >= 'a' && ch <= 'z' && font == 1 ? ch - 32 : ch;  // (WIDE has capitals only, as Michroma's lower case is small)
     if (c < 32 || c > 126) c = '?';
     const TypeGlyph &g = f.g[c - 32];
@@ -200,7 +203,7 @@ void words(const std::string &txt, uint32_t seed, int speed, int t, Frame &f, in
   wheel(hue, r0, g0, b0);
   int tt = t * speed / 16, topY = 0;
   Mask m;
-  int size = typeMask(m, clampi(font, 0, 3), txt, 90, tt * 2, look == 3 ? 0 : 3, &topY);
+  int size = typeMask(m, clampi(font, 0, FONTS - 1), txt, 90, tt * 2, look == 3 ? 0 : 3, &topY);
   if (!size) return;
   Mask under(size_t(PIXELS), 0);
   int faceMix[3] = {0, 0, 0};  // the colour a part-covered face pixel is mixed with (what is under its edge)

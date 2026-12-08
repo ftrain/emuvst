@@ -23,7 +23,7 @@ process.on('beforeExit', () => { process.stdout.write('HARNESS the test never fi
   for (const [name, fn] of Object.entries(tests)) {
     if (only && !name.includes(only)) continue;
     const before = H.errors.length, t0 = Date.now(); current = name;
-    try { await fn(); if (H.V.channel && H.V.channel.on()) { H.V.channel.stop(); throw new Error('the cable channel left running'); } if (H.errors.length > before) throw new Error('errors: ' + H.errors.slice(before, before + 3).join(' | ')); results.push([name, 'ok']); }
+    try { await fn(); if (H.V.channel && H.V.channel.on()) { H.V.channel.stop(); throw new Error('the cable channel left running'); } if (H.V.vid && H.V.vid.cartIn && !H.V.vid.cartIn()) { H.V.vid.setCart(true); throw new Error('the type cartridge left out'); } if (H.errors.length > before) throw new Error('errors: ' + H.errors.slice(before, before + 3).join(' | ')); results.push([name, 'ok']); }
     catch (e) { results.push([name, 'FAIL', e && e.message ? e.message.slice(0, 1500) + (process.env.STACK ? '\n' + e.stack : '') : String(e)]); }
     times.push([Date.now() - t0, name]);
   }

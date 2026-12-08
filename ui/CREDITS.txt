@@ -176,3 +176,24 @@ tools/fonts/ beside the outlines:
          Display", thickened. The baked ROM is a modified version and is not called by that name.
 Obtained from github.com/google/fonts (ofl/archivoblack, ofl/michroma, ofl/playfairdisplay).
 The fonts themselves are not sold; the OFL lets them be bundled and embedded with software.
+
+TYPE CARTRIDGE 1 (src/vse88/VseCartData.inc, baked by tools/bake_vse_cart.sh the same way) holds eight more,
+each under the SIL Open Font License 1.1, their full texts in tools/fonts/ beside the outlines. On the panel they
+go by the cartridge's own names, never the fonts':
+  NEWS      from Oswald: Copyright 2016 The Oswald Project Authors
+            (https://github.com/googlefonts/OswaldFont), thickened
+  ROUND     from Varela Round: Copyright 2023 The Varela Round Project Authors
+            (https://github.com/alefalefalef/Varela-Round-Hebrew/), with Reserved Font Names "Varela" and
+            "Varela Round", thickened
+  SCRIPT    from Pacifico: Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+  TECHNO    from Orbitron: Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron),
+            with Reserved Font Name "Orbitron", thickened
+  SLAB      from Zilla Slab (Bold): Copyright 2017, The Mozilla Foundation
+  TERMINAL  from VT323: Copyright 2011, The VT323 Project Authors
+  SPORT     from Racing Sans One: Copyright (c) 2012, Pablo Impallari, Rodrigo Fuenzalida, with Reserved Font
+            Name "Racing Sans"
+  STENCIL   from Saira Stencil One: Copyright 2019 The Saira Stencil Project Authors
+            (https://github.com/Omnibus-Type/Saira/SairaStencil)
+The thickened ones baked here are modified versions and are not called by their reserved names.
+Obtained from github.com/google/fonts (ofl/oswald, ofl/varelaround, ofl/pacifico, ofl/orbitron, ofl/zillaslab,
+ofl/vt323, ofl/racingsansone, ofl/sairastencilone), 2026-12-08.

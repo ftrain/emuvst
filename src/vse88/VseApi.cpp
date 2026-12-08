@@ -115,6 +115,9 @@ VSE_API void vse_crawl(int n, int speed, int bg, int fg) {
   c.crawl.bg = vse88::Rgb12(bg < 0 ? 0 : bg > 4095 ? 4095 : bg), c.crawl.fg = vse88::Rgb12(fg < 0 ? 0 : fg > 4095 ? 4095 : fg);
 }
 
+// TYPE CARTRIDGE 1 in (1) or out (0) of the card's slot (43.13)
+VSE_API void vse_cart(int on) { the().cart = on != 0; }
+
 // Clip memory: slot's frames made (each PIXELS bytes) and its palette (256 12-bit words), for the screen to fill.
 VSE_API int vse_clip_alloc(int slot, int frames) {
   if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0;

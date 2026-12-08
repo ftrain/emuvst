@@ -500,6 +500,29 @@ static void crawl() {
   CHECK(off.checksum() == before.checksum(), "no text: no band");
 }
 
+static void cart() {
+  // TYPE CARTRIDGE 1 (43.13): each face its own letters; out of the slot, a cartridge face is drawn as SANS
+  uint32_t all = 2166136261u;
+  for (int k = 0; k < CART_FACES; ++k) {
+    Frame f, sans;
+    words("Stellate/88", 3, 64, 10, f, -1, CART_FIRST + k, 3);
+    words("Stellate/88", 3, 64, 10, sans, -1, 0, 3);
+    int lit = 0;
+    for (uint8_t v : f.px) lit += v >= 64, all = (all ^ v) * 16777619u;
+    CHECK(lit > 1500 && f.px != sans.px, "cartridge face %d draws, not as SANS: %d", k, lit);
+  }
+  const uint32_t CART_GOLDEN = 0x40d34088u;
+  CHECK(all == CART_GOLDEN, "the cartridge's golden: %08x", all);
+  Chip c;
+  c.ch[1].gen = Gen::WORDS, c.ch[1].text = "NEWS AT 11", c.ch[1].fader = 255, c.ch[1].blend = Blend::KEY;
+  Picture sans, in, out;
+  c.ch[1].font = 0; c.render(0, sans);
+  c.ch[1].font = CART_FIRST; c.render(0, in);
+  c.cart = false; c.render(0, out);
+  CHECK(in.checksum() != sans.checksum(), "the cartridge in: its face");
+  CHECK(out.checksum() == sans.checksum(), "the cartridge out: SANS");
+}
+
 static void clips() {
   Chip c;
   Clip &k = c.clips[2];
@@ -588,6 +611,7 @@ int main() {
   master();
   title();
   crawl();
+  cart();
   clips();
   level();
   determinism();

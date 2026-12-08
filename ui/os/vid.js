@@ -13,8 +13,17 @@ const vid = V.vid = /** @type {any} */ ({});
 
 // ======================================================================= the song's video (spec 43.5, 43.8)
 vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
-// WORDS's type (43.10): the font from the chip's type ROM, and its look
-vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL'];
+// WORDS's type (43.10): the font from the chip's type ROM (the first four) or TYPE CARTRIDGE 1 (43.13: the next
+// eight), and its look. A song keeps the face by name, so it says which cartridge it needs.
+vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL', 'NEWS', 'ROUND', 'SCRIPT', 'TECHNO', 'SLAB', 'TERMINAL', 'SPORT', 'STENCIL'];
+vid.CART = { name: 'TYPE CARTRIDGE 1', first: 4 };
+vid.isCartFace = f => vid.FONTS.indexOf(f) >= vid.CART.first;
+// the cartridge in the card's slot: the machine's, not the song's (kept on this machine; in, at first)
+let cartIn = (() => { try { return typeof localStorage === 'undefined' || localStorage.getItem('s88.vse.cart') !== '0'; } catch (e) { return true; } })();
+vid.cartIn = () => cartIn;
+vid.setCart = on => { cartIn = !!on; try { if (typeof localStorage !== 'undefined') localStorage.setItem('s88.vse.cart', cartIn ? '1' : '0'); } catch (e) { /* (kept for this run) */ } };
+// the cartridge faces a song's WORDS use while the cartridge is out (drawn as SANS)
+vid.cartMissing = s => { if (cartIn) return []; const out = []; for (let i = 0; i < 4; ++i) { const c = vid.chan(s, i); if (c.gen === 'WORDS' && vid.isCartFace(c.font) && out.indexOf(c.font) < 0) out.push(c.font); } return out; };
 vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];
@@ -247,7 +256,7 @@ vid.ready = () => !!mod;
 
 // strings into the chip: written at its buffer, then named (a channel's WORDS, the title's two lines)
 const putText = str => { const p = mod._vse_buf(), b = String(str).slice(0, 255); for (let i = 0; i < b.length; ++i) mod.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
-let textNow = ['', '', '', ''], titleNow = '', crawlNow = null;
+let textNow = ['', '', '', ''], titleNow = '', crawlNow = null, cartNow = -1, cartWarned = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
 let clipsKey = null;
 const clipKey = s => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
@@ -318,6 +327,11 @@ const push = s => {
   // the crawl (43.12): CHANNEL's line along the bottom, when it runs
   const cr = V.channel && V.channel.on() ? V.channel.crawl : null, ck = cr ? cr.text + '|' + cr.speed + '|' + cr.bg + '|' + cr.fg : '';
   if (ck !== crawlNow) { crawlNow = ck; mod._vse_crawl(cr ? putText(cr.text) : 0, cr ? cr.speed : 0, cr ? cr.bg : 0, cr ? cr.fg : 0); }
+  // TYPE CARTRIDGE 1 (43.13): in or out of the slot; a song that wants it while it is out says so, once
+  if ((cartIn ? 1 : 0) !== cartNow) { cartNow = cartIn ? 1 : 0; if (mod._vse_cart) mod._vse_cart(cartNow); }
+  const miss = vid.cartMissing(s), mk = miss.length ? miss.join(',') : '';
+  if (mk && cartWarned !== s) { cartWarned = s; window.S88K.say('This song\'s WORDS want ' + vid.CART.name + ' (' + miss.join(', ') + '). It is out: SANS instead'); }
+  if (!mk && cartWarned === s) cartWarned = null;
   loadClips(s);
   return v.fps === 25 ? 25 : 30;
 };
@@ -426,7 +440,7 @@ vid.step = (n = 1) => {
   if (!mod) return 0;
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
-  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; clipsKey = null; }
+  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; cartNow = -1; clipsKey = null; }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod._vse_tick(); }
   if (drew) dirty = true;

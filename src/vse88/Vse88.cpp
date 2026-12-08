@@ -471,7 +471,7 @@ void Chip::render(int t, Picture &pic) {
 
 void Chip::drawChannel(int i, int t, Picture &pic) {
   Channel &c = ch[size_t(i)];
-  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font, c.look);
+  if (c.gen == Gen::WORDS) words(c.text, c.seed, c.speed, t, c.frame, c.note, c.font >= CART_FIRST && !cart ? 0 : c.font, c.look);
   else if (c.gen == Gen::CLIP) {
     const Clip &k = clips[size_t(c.clip & (CLIP_SLOTS - 1))];
     int n = int(k.frames.size());

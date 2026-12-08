@@ -88,6 +88,9 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
   { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
     get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, NV - 1); } },
+  // TYPE CARTRIDGE 1 (43.13): in or out of the card's slot (the machine's, not the song's)
+  { id: 'vid.cart', args: {}, label: 'TYPE CARTRIDGE', icon: 'save', tip: 'Eight more faces for WORDS. Out, they are drawn as SANS',
+    on: () => vid.cartIn(), gen: () => ({}), run: () => { vid.setCart(!vid.cartIn()); window.S88K.say(vid.CART.name + (vid.cartIn() ? ' in' : ' out')); } },
   // CABLE (43.12): the information channel, run unattended
   { id: 'vid.cable', args: {}, label: 'CABLE CHANNEL', icon: 'power', tip: 'Songs without end, ads, a crawl. Your song comes back after',
     on: () => !!(V.channel && V.channel.on()), gen: () => ({}), run: () => { if (V.channel.on()) V.channel.stop(); else V.channel.start(K.now()); } },
@@ -323,8 +326,10 @@ function budget(x, y, w, h) {
     G.fill(bx + 1, y + 7, Math.round((bw - 2) * Math.min(1, f / 4)), 18, col);
     for (let k = 1; k < 4; ++k) G.fill(bx + Math.round(bw * k / 4), y + 6, 1, 20, 'wellLine2');
     K.label('vid.load', bx + 6, y + 16, bw - 12, 'BUDGET ' + Math.round(f * 100) + '% · ' + (Math.round(m.rate * 10) / 10) + ' FPS', 'white', 'small');
-    K.elide('vid.info', x + 8, y + 38, w - 16, 'FRAME ' + m.frame + ' · ' + m.drawn + ' DRAWN · VIDEO RAM ' + Math.round(m.vram / 1024) + ' OF ' + (M.MEMORY.vse.size >> 10) + ' KB · ' + vid.notesSent + ' NOTES', 'g5', 'small');
+    K.elide('vid.info', x + 8, y + 38, w - 112, 'FRAME ' + m.frame + ' · ' + m.drawn + ' DRAWN · VIDEO RAM ' + Math.round(m.vram / 1024) + ' OF ' + (M.MEMORY.vse.size >> 10) + ' KB · ' + vid.notesSent + ' NOTES', 'g5', 'small');
   }
+  const miss = vid.cartMissing(M.song);
+  K.button('vid.cart', x + w - 100, y + 30, 94, 16, { cmd: 'vid.cart', label: vid.cartIn() ? 'CART 1 IN' : 'CART 1 OUT', icon: 'save', col: miss.length ? 'rec' : undefined, font: 'small' });
   K.region(bx, y + 6, bw, 20, { id: 'vid.meter', cmd: 'vid.fps', tip: 'What a frame costs. Over budget, the frame rate falls' });
 }
 

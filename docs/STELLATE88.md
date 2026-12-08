@@ -5397,3 +5397,33 @@ clock:
 - no undo steps and the log short;
 - the crawl on the picture;
 - a slot that fails skipped, and your song back on SIGN OFF.
+
+### 43.13 TYPE CARTRIDGE 1 (2026-12-08, as built)
+
+Paul: "We should add more fonts as cartridges or disks." The card has a slot beside its type ROM, as the sound chip
+has its ROM cards, and TYPE CARTRIDGE 1 is the first thing in it: eight faces from the station idents of 1988.
+
+| FONT | from (SIL OFL 1.1) | for |
+|---|---|---|
+| NEWS | Oswald, thickened | the condensed news face |
+| ROUND | Varela Round, thickened | rounded, for the mall |
+| SCRIPT | Pacifico | a script |
+| TECHNO | Orbitron, thickened | techno |
+| SLAB | Zilla Slab Bold | a slab, for the bank |
+| TERMINAL | VT323 | the monospaced terminal |
+| SPORT | Racing Sans One | the heavy italic for sport |
+| STENCIL | Saira Stencil One | a stencil, for the road crews |
+
+**Baked as the ROM is** (`tools/bake_vse_cart.sh`, the same `tools/vse_fontbake.cpp`): printable ASCII at 64 px, 4
+bits a pixel, its kerning, into `src/vse88/VseCartData.inc` (292 KB of the cartridge's own ROM, not the card's video
+RAM). Each face is drawn with all four looks at any size, as the ROM's three are.
+
+**The slot.** FONT lists the ROM's four, then the cartridge's eight (fonts 4..11 to the chip). The cartridge is the
+machine's, not the song's: VID's CART 1 button (`vid.cart`) puts it in or takes it out, kept on this machine, in at
+first. Out, the chip draws a cartridge face as SANS (`Chip::cart`, `vse_cart`). The song keeps the face by name, so it
+knows what it wants: opened with the cartridge out, it says so once ("This song's WORDS want TYPE CARTRIDGE 1 (NEWS).
+It is out: SANS instead") and the button turns red.
+
+Tested: in the chip's test (vse88), each face draws, none as SANS, a golden over the eight, and the chip with the cartridge out
+draws SANS; in the screen's "vid: TYPE CARTRIDGE 1" test, the chip's picture differs face by face, ejecting draws SANS,
+the song says so and keeps its face, and putting it back draws the face again. The credits are in ui/CREDITS.txt.

@@ -270,5 +270,30 @@ module.exports = (H, assert) => {
       C.exec('vid.view', { value: 0 });
     } finally { V.bandMake = make0; CH.wall = wall0; if (CH.on()) CH.stop(); CH.st().scroll = ''; H.frames(2); H.page('notes'); }
   };
+  T['vid: TYPE CARTRIDGE 1: eight faces more for WORDS, drawn by the chip; out of the slot they are SANS, and the song says so'] = async () => {
+    const vid = V.vid, K = window.S88K, say0 = K.say, said = [];
+    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
+    H.page('vid'); await vid.load(); await H.tick(3); assert(vid.ready(), 'the chip');
+    K.say = m => { said.push(m); return say0(m); };
+    const pic = font => { C.exec('vid.font', { ch: 0, value: vid.FONTS.indexOf(font) }); H.frames(1); vid.step(5); const px = vid.rgba(); let h = 2166136261; for (let i = 0; i < px.length; i += 7) h = Math.imul(h ^ px[i], 16777619) >>> 0; return h; };
+    try {
+      assert.strictEqual(vid.FONTS.length, 12, 'the ROM\'s four and the cartridge\'s eight');
+      C.exec('vid.gen', { ch: 0, value: vid.GENS.indexOf('WORDS') }); C.exec('vid.text', { ch: 0, value: 'NEWS AT 11' });
+      // (held still, alone: SOLID does not bob, speed 0 does not turn, the soloed channel the only one)
+      C.exec('vid.look', { ch: 0, value: vid.LOOKS.indexOf('SOLID') }); C.exec('vid.speed', { ch: 0, value: 0 }); if (!vid.get(M.song, 0, 'solo')) C.exec('vid.solo', { ch: 0 });
+      const sans = pic('SANS'), seen = new Set([sans]);
+      for (const f of vid.FONTS.slice(vid.CART.first)) { const h = pic(f); assert(!seen.has(h), f + ' draws its own letters'); seen.add(h); }
+      assert(vid.cartIn(), 'in, at first');
+      const news = pic('NEWS');
+      C.exec('vid.cart'); H.frames(1);
+      assert(!vid.cartIn() && vid.cartMissing(M.song).join() === 'NEWS', 'out: the song wants NEWS');
+      vid.step(5); const px = vid.rgba(); let h = 2166136261; for (let i = 0; i < px.length; i += 7) h = Math.imul(h ^ px[i], 16777619) >>> 0;
+      assert(h === sans && h !== news, 'out of the slot, NEWS is drawn as SANS');
+      assert(said.some(m => /TYPE CARTRIDGE 1 \(NEWS\)\. It is out/.test(m)), 'the song says so: ' + said.join(' | '));
+      assert.strictEqual(vid.chan(M.song, 0).font, 'NEWS', 'and keeps its face');
+      H.page('vid'); assert(H.hit('vid.cart'), 'the slot on the page');
+      C.exec('vid.cart'); H.frames(1); assert(vid.cartIn() && pic('NEWS') === news, 'back in: NEWS again');
+    } finally { K.say = say0; if (!vid.cartIn()) vid.setCart(true); H.frames(1); H.page('notes'); }
+  };
   return T;
 };

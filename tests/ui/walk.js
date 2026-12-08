@@ -149,6 +149,7 @@ module.exports = (H, assert) => {
       const step = { id, args: Object.assign({}, args, { open: undefined }) };
       taken.push(step);
       const res = await run(step);
+      if (V.vid && V.vid.cartIn && !V.vid.cartIn()) V.vid.setCart(true); // (the cartridge back in: it is the machine's, kept between tests)
       if (V.channel && V.channel.on()) V.channel.stop(); // (VID's SIGN ON: the cable channel signed off at once, or its songs would come in on their own)
       if (res === 'skip') continue;
       seenEdge.add(from + '|' + id);

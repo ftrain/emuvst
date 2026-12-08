@@ -9,6 +9,6 @@ STB=${STB:-build/_deps/stb-src}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 c++ -std=c++17 -O2 -I "$STB" tools/vse_fontbake.cpp -o "$TMP/vse_fontbake"
-"$TMP/vse_fontbake" src/vse88/VseFontData.inc \
+"$TMP/vse_fontbake" src/vse88/VseFontData.inc --what="the VSE-88's type ROM" \
   sans:tools/fonts/ArchivoBlack-Regular.ttf:64 wide:tools/fonts/Michroma-Regular.ttf:64:bold serif:tools/fonts/PlayfairDisplay.ttf:64:bold
 echo "wrote src/vse88/VseFontData.inc ($(wc -c < src/vse88/VseFontData.inc) bytes)"

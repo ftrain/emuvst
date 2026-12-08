@@ -56,8 +56,10 @@ int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
 void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
 // WORDS (43.10): the channel's text from the type ROM, as big as fits, one line or two at a '/', up to 24 letters a
 // line. font: SANS, WIDE, SERIF or PIXEL (the chip's 5x7). look: CHROME (extruded, a chrome face), AIRBRUSH (a soft
-// glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow).
-constexpr int FONTS = 4, LOOKS = 4;
+// glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow). Fonts 4..11 are TYPE
+// CARTRIDGE 1's (43.13): NEWS, ROUND, SCRIPT, TECHNO, SLAB, TERMINAL, SPORT, STENCIL; the chip draws them only with the
+// cartridge in (Chip::cart), else SANS.
+constexpr int CART_FIRST = 4, CART_FACES = 8, FONTS = CART_FIRST + CART_FACES, LOOKS = 4;
 void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0);
 // The line art (43.10): GRID, SWOOP, GLOBE, FLARE and LASER.
 void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note);
@@ -180,6 +182,7 @@ class Chip {
   Master master;
   Title title;
   Crawl crawl;
+  bool cart = true;  // TYPE CARTRIDGE 1 in its slot (43.13): without it a cartridge face is drawn as SANS
   std::array<Clip, CLIP_SLOTS> clips;
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }
