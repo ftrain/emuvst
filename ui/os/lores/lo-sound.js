@@ -26,7 +26,7 @@ LO.opts['op.value'] = a => (opList(V.patch().ops[a.k], a.key) || []).slice();
 LO.opts['op.slice'] = a => V.sliceOpts(V.patch().ops[a.k]);
 LO.opts['op.morphMode'] = () => V.morph.MODES.slice();
 LO.opts['op.morphAxis'] = a => V.morph.AXES.map((n, i) => n + ' ' + V.morph.axisName(V.patch().ops[a.k] || {}, i));
-LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
+LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.morph': 'MORPH (op.morphMode) is the toggle here: AUTO is automorph on, OFF off', 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
 const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
 LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
