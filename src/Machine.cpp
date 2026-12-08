@@ -47,6 +47,10 @@ struct Acia {
 } // namespace
 
 struct Machine::Impl {
+    // reSID's Filter() works out its cutoff (set_w0: f0_dac[fc]) before its reset() sets fc, so fc is whatever the heap
+    // held: a reused block put it past the table and crashed. Impl is made in zeroed memory: the SIDs start at fc 0
+    static void* operator new(size_t n) { void* p = ::operator new(n); std::memset(p, 0, n); return p; }
+    static void operator delete(void* p) { ::operator delete(p); }
     c64_t c64;
     reSID::SID sid[2];  // $D400 (mirrored up to $D7FF), and $DF00 like a SIDcart II
     bool stereo = false; // the program has written to the second SID
