@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, D = window.S88D, L = window.S88L, Doc = window.S88Doc, O = window.S88Ops, E = window.S88Edits, X = window.S88Transport;
-const V = window.S88V = {};
+const V = window.S88V = /** @type {any} */ ({});
 V.pages = []; // {key, name, icon, tip, draw(r)}
 V.add = p => { V.pages.push(p); return p; };
 V.ALIAS = { song: 'arrange', pattern: 'notes', perform: 'arrange' }; // the pages' old names (and hash routes); PERFORM is ARRANGE's other view

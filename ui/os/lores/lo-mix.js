@@ -168,7 +168,7 @@ LO.SHEETS.fxPresets = sh => { const pk = V.presetPicker({ for: 'fx', slot: sh.k 
 // SMART MIX's report: a track a line (its level), then each change of its EQ and inserts with its reason
 function smartRows(S) {
   if (!S || !S.report) return [];
-  const out = [{ head: 'WHAT SMART MIX DID' }];
+  const out = /** @type {any[]} */ ([{ head: 'WHAT SMART MIX DID' }]);
   S.report.forEach(q => {
     const t = M.song.tracks[q.t] || {}, items = V.smartItems ? V.smartItems(q) : [];
     if (q.before === q.after && !items.length) return;

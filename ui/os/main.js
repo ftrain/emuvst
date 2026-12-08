@@ -17,7 +17,7 @@ const sceneName = i => (M.song.scenes[i] || {}).name || 'the scene';
 // ======================================================================= the frame's commands
 const QW = 'awsedftgyhujkolp';
 const FOLLOWS = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
-const FOLLOW_TIP = ['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone'];
+const FOLLOW_TIP = /** @type {any[]} */ (['Play the notes as written', 'Move the notes with the chord, within the scale', 'Transpose the notes by the chord root', 'Move each note to the nearest chord tone']);
 V.FOLLOWS = FOLLOWS; V.FOLLOW_TIP = FOLLOW_TIP;
 V.followItems = t => FOLLOWS.map((f, v) => ({ cmd: 'track.follow', args: { t, value: v }, label: f, icon: v ? 'follow' : 'del', tip: FOLLOW_TIP[v] })).concat([{ cmd: 'follow.adopt', args: { t } }]);
 V.FOLLOW_SHORT = ['OFF', 'DEG', 'SEMI', 'TONES'];
@@ -284,7 +284,7 @@ V.trackTools = (x, y, h, ink = 'g11') => {
   K.label('trk.count', x + 128, y + h / 2, 34, n + '/' + maxT, ink, 'small', 'right');
 };
 V.addTrackItems = () => {
-  const items = [{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }];
+  const items = /** @type {any[]} */ ([{ cmd: 'track.add', args: { mode: 0 } }, { cmd: 'track.add', args: { mode: 1 } }, { cmd: 'track.add', args: { mode: 3 } }]);
   const kits = (L.presets.kits || []).filter(k => k.kit), pats = (L.presets.patches || []).filter(p => p.patch);
   if (kits.length || pats.length) items.push({ sep: true, label: 'FROM A PRESET' });
   for (const k of kits.slice(0, 8)) items.push({ cmd: 'track.addPreset', args: { kind: 'kit', name: k.name }, hint: 'KIT' });

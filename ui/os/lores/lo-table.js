@@ -117,10 +117,10 @@ function cubeView(r, p) {
     K.region(x, y, w, h, { id: 'lo.tb.turn', cursor: 'rotate', cmd: 'table.turn', tip: T.view === 1 ? 'All frames as a waterfall' : 'Drag to turn the cube',
       move: (mx, my, dx, dy) => { if (T.view !== 1) C.exec('table.turn', { yaw: dx * 0.02, pitch: dy * 0.02 }); } });
   };
-  const rows = [
+  const rows = /** @type {any[]} */ ([
     { h: 70, draw: pic },
     { row: [B('table.view', { v: 1 }, '3D', null, { col: 'select' }), B('table.view', { v: 2 }, 'CUBE', null, { col: 'select' }), B('table.squareOn', {}, 'SQUARE ON', null)] },
-  ];
+  ]);
   if (S.ok && plays) [['pos', 0], ['posY', 1], ['posZ', 2]].forEach(([key, a]) => rows.push({ bar: 'op.value', args: { k: U.op, key }, label: TL().axisName(set, a) + ' (' + 'XYZ'[a] + ')', col: 'opTABLE', o: { min: 0, max: 127, def: 0 } }));
   else rows.push({ text: S.ok ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS ' + op.table + ': FRAMES CAN SWITCH IT' : 'NO TABLE OPERATOR ON THIS TRACK', col: 'g5' });
   rows.push({ text: set.frames.length + ' FRAMES, ' + d.join(' X '), col: 'g5' });

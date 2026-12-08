@@ -58,7 +58,7 @@ const waveKind = c => { const mask = maskOf(c, 1), ops = patchOf(c).ops || []; l
 const waveNames = c => ['KEEP'].concat(waveKind(c) === 'PD' ? D.PD_SHAPES : D.WAVES);
 const waveVals = c => [-1].concat(waveKind(c) === 'PD' ? D.PD_SHAPES.map((_, i) => i) : D.WAVE_VALS);
 const SHORTW = { 'TRI&SAW': 'T&S', 'PULSE&SAW': 'P&S', 'PULSE&TRI': 'P&T', 'PULSE&TRI&SAW': 'P&T&S', TRIANGLE: 'TRI', 'DOUBLE SINE': 'DBL SIN', 'SAW-PULSE': 'SAW PUL' };
-const FLAGS = [['S', 1, 'Sync: restart it with the operator before'], ['R', 2, 'Ring: its sign follows the operator before'], ['T', 4, 'Test: held at zero, silent'], ['M', 8, 'Mute: silent this row, still running']];
+const FLAGS = /** @type {any[]} */ ([['S', 1, 'Sync: restart it with the operator before'], ['R', 2, 'Ring: its sign follows the operator before'], ['T', 4, 'Test: held at zero, silent'], ['M', 8, 'Mute: silent this row, still running']]);
 // a row's value range, by its table and mode (LOOP: a row number)
 const vRange = (k, r) => r.c === 1 ? [0, MAXROWS - 1] : k === 0 ? (r.m ? [0, 127] : [-48, 48]) : k === 1 ? [-1, 12] : k === 2 ? (r.m ? [-512, 512] : [0, 4095]) : (r.m ? [-32, 32] : [0, 127]);
 const ROWKEYS = { t: [1, 64, 1], v: null, m: [0, 1, 0], r: [-1, 127, -1] };

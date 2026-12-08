@@ -67,7 +67,7 @@ LO.parity = () => {
   const stale = Object.keys(LO.EXCLUDE).filter(p => !ids.some(id => match(p, id)));
   const nothing = []; LO.pages.forEach(p => [{ key: '', covers: p.covers }].concat(p.views || []).forEach(v => (v.covers || []).forEach(pat => { if (!ids.some(id => match(pat, id))) nothing.push(p.key + (v.key ? '/' + v.key : '') + ': ' + pat); })));
   const pages = V.pages.filter(p => !LO.pages.some(q => q.hi === p.key)).map(p => p.key);
-  const features = []; Object.entries(LO.FEATURES).forEach(([hi, f]) => Object.entries(f).forEach(([name, where]) => { if (!LO.page(where) && !/ /.test(where)) features.push(hi + ': ' + name + ' -> ' + where); }));
+  const features = /** @type {any[]} */ ([]); Object.entries(LO.FEATURES).forEach(([hi, f]) => Object.entries(f).forEach(([name, where]) => { if (!LO.page(where) && !/ /.test(where)) features.push(hi + ': ' + name + ' -> ' + where); }));
   return { missing, stale, nothing, pages, features, routes };
 };
 // how to get to a page by touch: the commands a finger runs, in order (the touch walk follows them)
@@ -94,7 +94,7 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'preset.delete': [['sound.keep', {}], ['presets.kind', { v: 0 }]], 'edit.redo': [['edit.undo', {}]], 'drv.preset': [['drv.remove', {}]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]],
   'chord.dup': CHORD, 'chord.remove': CHORD, 'chord.suggest': CHORD, 'chord.close': CHORD, 'chord.deg': CHORD, 'chord.root': CHORD, 'chord.q': CHORD, 'chord.inv': CHORD, 'chord.bass': CHORD, 'chord.beats': CHORD,
   'note.remove': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED]], 'program.edit': [['program.keep', {}]], 'program.remove': [['program.keep', {}]], 'section.pc': [['program.keep', {}]],
-  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]], 'drum.sound': [['lo.view', { page: 'notes', v: 'track' }, DRUM]], // (a drum track's: the TRACK view on one)
+  'cell.pad': [['track.remove', {}], ['track.add', { mode: 3 }]], // (a drum track's: the TRACK view on one)
   'step.tie': [['lo.tool', { value: 0 }, MONO]], 'step.slide': [['lo.tool', { value: 1 }, MONO]], 'step.accent': [['lo.tool', { value: 2 }, MONO]], 'step.pitch': [['lo.view', { page: 'notes', v: 'steps' }, MONO]], 'step.gate': [['lo.view', { page: 'notes', v: 'steps' }, MONO]],
   'drum.accent': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 1 }, DRUM]], 'drum.accentStep': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 2 }, DRUM]], 'drum.velocity': [['lo.tool', { value: 0 }, DRUM], ['drum.hit', {}, DRUM], ['lo.tool', { value: 3 }, DRUM]],
   'sel.toggle': [['roll.draw', {}, PITCHED], ['note.add', {}, PITCHED], ['roll.select', {}, PITCHED]], 'sub.add': [['roll.sub', {}, PITCHED]],

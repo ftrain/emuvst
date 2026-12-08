@@ -10,7 +10,7 @@
 // (song.tables). Deflate is CompressionStream('deflate'). Defines window.S88PNG.
 (function () {
 'use strict';
-const P = window.S88PNG = {};
+const P = window.S88PNG = /** @type {any} */ ({});
 const te = new TextEncoder(), td = new TextDecoder();
 
 // ======================================================================= deflate, crc

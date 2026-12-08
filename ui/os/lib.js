@@ -5,7 +5,7 @@
 // they are missing. Defines window.S88L.
 (function () {
 'use strict';
-const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = {};
+const M = window.S88, D = window.S88D, P = window.S88PNG, L = window.S88L = /** @type {any} */ ({});
 const TIMEOUT = {};
 const later = ms => new Promise(r => setTimeout(() => r(TIMEOUT), ms));
 const DIALOGS = new Set(['exportFile', 'importFile']);

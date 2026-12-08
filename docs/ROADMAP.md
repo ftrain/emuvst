@@ -160,7 +160,13 @@ Breaking changes allowed, so:
   `tools/check.sh full` (build-tidy); `.clang-tidy` says which checks are left out and why (thousands of findings on
   DSP's deliberate int and float arithmetic, none a bug when looked at). Fixed: a copy moved, a string by reference,
   two reserves, single-character appends, an assignment taken out of an if. No sound changed.
-  Left: the model (ui/model.js) and the pages, file by file; needs and effects as data.
+  The pages (2026-12-08): the whole screen (ui/*.js, ui/os/**, model.js among them) under the checker without strict
+  (tsconfig.ui.json: names that exist, properties a module has, calls that fit), held by tools/tsc_ui.mjs to a baseline
+  of what it found when it began (109, each looked at: the checker reading a JS array or a fallback object too
+  narrowly); a new finding fails `npm run typecheck` and both checks. It found two duplicated keys (a LO-RES route,
+  PERFORM's SMOOTHING gen), harmless, taken out.
+  Left, for later: files moved from that check to the strict one (model.js first: 352 to annotate); needs and effects
+  as data.
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 

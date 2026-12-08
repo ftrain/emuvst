@@ -34,7 +34,7 @@
 // anything, the space bar plays the song at start, and the song and the scene hand over at the bar.)
 (function (root) {
 'use strict';
-const X = {};
+const X = /** @type {any} */ ({});
 X.STATES = ['STOPPED', 'PLAYING', 'LOOPING SCENE', 'RECORDING'];
 X.EVENTS = ['PLAY', 'LOOP', 'STOP', 'TOGGLE', 'REC', 'LAUNCH_SCENE', 'SECTION', 'LOCATE', 'LAUNCH_PATTERN', 'HOST_PLAY', 'HOST_STOP'];
 X.initial = (o = {}) => ({ state: 'STOPPED', armed: !!o.armed, sync: !!o.sync, last: o.last || 'PLAY' });

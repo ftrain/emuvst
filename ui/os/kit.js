@@ -5,7 +5,7 @@
 // Defines window.S88K.
 (function () {
 'use strict';
-const G = window.S88G, K = window.S88K = {};
+const G = window.S88G, K = window.S88K = /** @type {any} */ ({});
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 K.clamp = clamp;
 K.H = 18; // the standard control height

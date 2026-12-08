@@ -1,0 +1,11 @@
+{
+  // The whole screen (ui/*.js, ui/os/**), checked without strict: names that exist, properties a module has, calls that
+  // fit. tools/tsc_ui.mjs runs it against tools/tsc-ui-baseline.txt (the findings when it began, each looked at: the
+  // checker reading a JS array or a fallback object too narrowly); a finding not in that list fails the check.
+  // tsconfig.json is the strict one, for the files moved over to it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": false, "noImplicitAny": false },
+  "files": [],
+  "include": ["ui/types/*.d.ts", "ui/*.js", "ui/os/**/*.js"],
+  "exclude": ["ui/os/iconpack.js", "ui/s88engine.js", "ui/vse88.js", "ui/stellate.js", "ui/sw.js"]
+}

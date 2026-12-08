@@ -55,13 +55,13 @@ LO.soundEnvRows = envRows; // (MOD's envelope is the same rows)
 // ======================================================================= SOUND
 function main(r, p) {
   const b = LO.header(r, p), drum = V.drum(), pt = V.patch(), tr = V.tr();
-  const rows = [
+  const rows = /** @type {any[]} */ ([
     { field: 'sound.name', max: 14 },
     { row: [B('lo.sheet', { kind: 'soundPresets' }, drum ? 'KITS' : 'PRESETS', 'star'), B('sound.init', {}, 'INIT', 'init'), B('sound.keep', {}, 'SAVE', 'save')] },
     { row: [B('lo.sheet', { kind: 'programs' }, 'TRACK SOUNDS ' + ((tr.programs || []).length + 1), 'pSound')] },
     { head: tr.name + ' · TRACK KIND' },
     { row: [0, 1, 2].map(v => B('track.mode', { v }, null, null, { col: 'amber', ink: 'ink' })) },
-  ];
+  ]);
   if (drum) {
     rows.push({ head: 'PADS' });
     for (let h = 0; h < 2; ++h) rows.push({ row: [0, 1, 2, 3].map(j => { const i = h * 4 + j; return B('sound.pad', { pad: i }, (i + 1) + ' ' + ((tr.kit[i] || {}).name || ''), null, { on: U.pad === i, col: G.TRACK[U.track % 8], ink: 'ink' }); }) });
@@ -80,10 +80,10 @@ LO.SHEETS.padSounds = () => presetSheet({ for: 'pad', pad: U.pad })();
 // ======================================================================= OPERATOR: one at a time
 function operator(r, p) {
   const b = LO.header(r, p), pt = V.patch(), k = clamp(U.op | 0, 0, 3), op = pt.ops[k] || {}, t = op.type || 'OFF', A = D.ALGOS[pt.algo] || D.ALGOS[0], heard = A.out.includes(k);
-  const rows = [
+  const rows = /** @type {any[]} */ ([
     { row: [0, 1, 2, 3].map(j => B('op.select', { k: j }, OPN[j] + ' ' + ((pt.ops[j] || {}).type || 'OFF'), null, { on: k === j, col: 'op' + ((pt.ops[j] || {}).type || 'OFF'), ink: 'ink' })) },
     { row: [B('lo.sheet', { kind: 'opKind', k }, 'KIND ' + t, 'T_' + t, { w: '2fr' }), B('op.init', { k }, '', 'init', { w: 30 }), B('op.copy', { k }, '', 'dup', { w: 30 })] },
-  ];
+  ]);
   const layers = M.opLayers ? M.opLayers(pt, V.tr().mode) : [], lifted = layers.find(l => l.op === k), acts = layers.find(l => l.by === k);
   rows.push({ text: t === 'OFF' ? 'OFF' : lifted ? 'A LAYER: ' + OPN[lifted.by] + ' MANGLES ITS NOTES' : t === 'MANGLE' ? (acts ? '< ACTS ON ' + OPN[acts.op] + ' ' + (pt.ops[acts.op].type || '') : 'NOTHING TO ACT ON TO ITS LEFT') : heard ? 'YOU HEAR IT' : 'MODULATOR', col: 'g5' });
   if (t === 'MANGLE') { // its chain (docs/STELLATE88.md 1): the rows NOTES's MANGLES view shows a pattern's, on this operator's
@@ -107,7 +107,7 @@ function operator(r, p) {
     const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: ['pos', 'posY', 'posZ'], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: [], DRUM: ['pos', 'snap'] }[t] || [];
     if (t === 'OSC' && wv === M.W.ADDITIVE) rows.push({ h: 44, draw: (x, y, w, h) => V.partialsBox(op, k, x, y, w, h, 'opOSC') });
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
-    const pitched = ['FM', 'TABLE', 'PD', 'PLUCK'].includes(t) || (t === 'OSC' && (!noise || clocked));
+    const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }
     if (t === 'SAMPLE') { // (section 31) COARSE beside FINE; ROOT; a chop's slice
       rows.push(opRow(k, 'coarse'));
@@ -116,7 +116,7 @@ function operator(r, p) {
     }
     if (t === 'DRUM' || t === 'SAMPLE') rows.push(opRow(k, 'fine', t === 'DRUM' ? 'TUNE' : 'FINE'));
     if (pitched || t === 'SAMPLE') rows.push(opRow(k, 'pmod', 'PITCH MOD'));
-    const tg = [];
+    const tg = /** @type {any[]} */ ([]);
     if (pitched) tg.push(toggle(k, 'fixed', 'FIXED PITCH'));
     if (t === 'SAMPLE') tg.push(toggle(k, 'rev', 'REVERSE'), toggle(k, 'keytrack', 'KEYS'));
     if (tg.length) rows.push({ row: tg });

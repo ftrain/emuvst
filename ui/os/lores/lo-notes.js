@@ -84,7 +84,7 @@ function drums(r) {
           if (d && !d.moved && k >= 0) { C.exec('sub.pick', { k }); return; } C.exec('sub.add', { s: a, len: b - a + 1, lo: 0, hi: 7 }); } });
       continue;
     }
-    const run = [['drum.hit', { s, pad: U.pad }], ['drum.accent', { s, pad: U.pad }], ['drum.accentStep', { s }], ['drum.velocity', { i: hi, v: hit ? ((hit.v || 100) > 100 ? 40 : (hit.v || 100) > 64 ? 127 : 96) : 100 }]][padTool ? 0 : tool]; // (MUTE, SOLO: a step's tap is a hit)
+    const run = /** @type {any[]} */ ([['drum.hit', { s, pad: U.pad }], ['drum.accent', { s, pad: U.pad }], ['drum.accentStep', { s }], ['drum.velocity', { i: hi, v: hit ? ((hit.v || 100) > 100 ? 40 : (hit.v || 100) > 64 ? 127 : 96) : 100 }]])[padTool ? 0 : tool]; // (MUTE, SOLO: a step's tap is a hit)
     K.region(c[0], y, c[1], sh, { id, cursor: 'finger', cmd: run[0], args: run[1], tip: 'Step ' + (s + 1) + ' of ' + (((tr.kit || [])[U.pad] || {}).name || 'the pad') + ': ' + ['add or remove a hit', 'tap to accent the hit', 'accent every hit on the step', 'louder or softer'][padTool ? 0 : tool],
       click: () => { if (tool === 4) return; if (padTool) { C.exec(run[0], run[1]); return; } if (tool === 1 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else if (tool === 3 && !hit) C.exec('drum.hit', { s, pad: U.pad }); else C.exec(run[0], run[1]); } });
   }
@@ -146,7 +146,7 @@ function roll(r, wordT = false) { // (wordT: the WORDS view, spec 21.x: the note
     if (root) G.fill(gx, y, gw, rh, 'well2');
     G.fill(gx, y + rh - 1, gw, 1, c ? 'wellLine2' : 'wellLine');
     // the keys: white and black as a piano has them, the octaves named on every C (and every row when they fit)
-    const black = [1, 3, 6, 8, 10].includes(n % 12);
+    const black = /** @type {any[]} */ ([1, 3, 6, 8, 10]).includes(n % 12);
     G.fill(kx, y, kw, rh - 1, black ? 'g4' : root ? 'paper' : 'g13');
     if (c) { G.fill(kx, y + rh - 1, kw, 1, 'ink'); K.label('lo.n.oct' + n, kx + 2, y + rh / 2, kw - 3, 'C' + (Math.floor(n / 12) - 1), 'ink', 'small'); }
     else if (rh >= 14) K.elide('lo.n.k' + n, kx + 2, y + rh / 2, kw - 3, M.noteName(n), black ? 'white' : 'g5', 'small');

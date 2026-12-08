@@ -7,7 +7,7 @@
 (function (root) {
 'use strict';
 const M = root.S88 || {};
-const H = {};
+const H = /** @type {any} */ ({});
 H.QUALS = (M.CHORD_QUALITIES && M.CHORD_QUALITIES.length ? M.CHORD_QUALITIES.map(q => q.name || q) : null) ||
   ['MAJ', 'MIN', '7', 'MAJ7', 'M7', 'DIM', 'M7B5', 'AUG', 'SUS2', 'SUS4', '6', 'M6', '9', 'ADD9', 'MIN9', '11', '13', '5'];
 const IV = { MAJ: [0, 4, 7], MIN: [0, 3, 7], 7: [0, 4, 7, 10], MAJ7: [0, 4, 7, 11], M7: [0, 3, 7, 10], DIM: [0, 3, 6], M7B5: [0, 3, 6, 10], AUG: [0, 4, 8], SUS2: [0, 2, 7], SUS4: [0, 5, 7],

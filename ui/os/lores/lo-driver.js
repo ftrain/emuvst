@@ -28,7 +28,7 @@ C.defs('lores', [
 LO.EXCLUDE['sound.toDriver'] = "SOUND's HI-RES button: LO-RES has DRIVER among MORE's cards";
 LO.EXCLUDE['drv.scroll'] = "the HI-RES table's scroll: LO-RES's list scrolls under a finger";
 LO.PATHS = LO.PATHS || {}; // (lo-parity.js, loaded after the pages, adds its own)
-const ROWS = [['drv.add', {}], ['drv.row.add', { tab: 0, c: 0 }]];
+const ROWS = /** @type {any[]} */ ([['drv.add', {}], ['drv.row.add', { tab: 0, c: 0 }]]);
 ['drv.row.sel', 'drv.row.del', 'drv.row.value', 'drv.clear'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || ROWS; });
 LO.PATHS['drv.row.flag'] = LO.PATHS['drv.row.flag'] || [['drv.add', {}], ['lo.drv.tab', { tab: 1 }], ['drv.row.add', { tab: 1, c: 0 }]];
 ['drv.remove', 'drv.value', 'drv.ops', 'drv.row.add', 'op.trick'].forEach(id => { LO.PATHS[id] = LO.PATHS[id] || [['drv.add', {}]]; });

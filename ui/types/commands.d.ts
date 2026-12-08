@@ -40,7 +40,7 @@ interface CommandSpec {
   prompt?: { title: Lazy<string>; text: Lazy<string>; value: Lazy<string>; max?: number; upper?: boolean };
   keyArgs?(ctx: CommandCtx, key: string, e?: KeyboardEvent): CommandArgs;
   gen?(ctx: CommandCtx, rnd: () => number): CommandArgs | null;
-  needs?(ctx: CommandCtx): [string, CommandArgs] | null;
+  needs?(ctx: CommandCtx): [string, CommandArgs] | (string | CommandArgs)[] | null | undefined;
   /** what it may be given: name -> 'int' | 'num' | 'bool' | 'str' | 'fn' | 'obj' | 'list' | 'null' | 'any', joined by '|', '?' when optional */
   args?: Record<string, string>;
   [k: string]: any;

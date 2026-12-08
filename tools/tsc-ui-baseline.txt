@@ -1,0 +1,109 @@
+ui/model.js: TS2339: Property 'key' does not exist on type 'never'.
+ui/model.js: TS2339: Property 'length' does not exist on type 'string | number'.
+ui/model.js: TS2339: Property 'scale' does not exist on type 'never'.
+ui/model.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/model.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/model.js: TS2365: Operator '+' cannot be applied to types 'string | number' and 'number'.
+ui/os/boot.js: TS2339: Property 'go' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/boot.js: TS2339: Property 'go' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/boot.js: TS2339: Property 'loop' does not exist on type '{ open: boolean; s0: any; mode: any; skip: boolean; ready: boolean; readyAt: number; crash: any; choice: any; asked: boolean; last: number; }'.
+ui/os/budget.js: TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
+ui/os/budget.js: TS2365: Operator '>' cannot be applied to types 'string | number' and 'number'.
+ui/os/budget.js: TS2365: Operator '>' cannot be applied to types 'string | number' and 'number'.
+ui/os/budget.js: TS2365: Operator '>=' cannot be applied to types 'string | number' and 'number'.
+ui/os/gfx.js: TS2339: Property 'black' does not exist on type '{}'.
+ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/lores/lo-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
+ui/os/lores/lo-arrange.js: TS2769: No overload matches this call.
+ui/os/lores/lo-chords.js: TS2739: Type '{ row: any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-driver.js: TS2769: No overload matches this call.
+ui/os/lores/lo-files.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/lores/lo-files.js: TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/lores/lo-frame.js: TS2339: Property 'views' does not exist on type '{ tracks: () => { title: string; items: any; }; patterns: () => { title: string; items: any; }; inserts: () => { title: string; items: any; }; slot: (s: any) => { title: string; items: ({ label: string; cmd: string; args: { ...; }; } | { ...; })[]; }; ... 5 more ...; pick: (s: any) => { ...; }; }'.
+ui/os/lores/lo-notes.js: TS2739: Type '{ draw: (xx: any, y: any, ww: any, h: any) => any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ pick: string; args: any; label: any; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ row: ({ label: any; w: number; } | { draw: (xx: any, y: any, ww: any, h: any) => any; })[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ row: { btn: any; }[]; }' is missing the following properties from type '{ text: string; col: string; }': text, col
+ui/os/lores/lo-notes.js: TS2739: Type '{ s: number; lo: number; }' is missing the following properties from type 'SubRect': len, hi
+ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '({ tab: any; } & { tab: string; }) | ({ tab: any; } & { card: any; })'.
+ui/os/lores/lo-parity.js: TS2353: Object literal may only specify known properties, and 'page' does not exist in type '({ tab: any; } & { tab: string; }) | ({ tab: any; } & { card: any; })'.
+ui/os/lores/lo-play.js: TS2554: Expected 0-1 arguments, but got 2.
+ui/os/lores/lo-play.js: TS2769: No overload matches this call.
+ui/os/lores/lo-table.js: TS2769: No overload matches this call.
+ui/os/main.js: TS2339: Property 'focus' does not exist on type 'Element'.
+ui/os/main.js: TS2339: Property 'focus' does not exist on type 'Element'.
+ui/os/main.js: TS2769: No overload matches this call.
+ui/os/vid.js: TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+ui/os/vid.js: TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+ui/os/views/v-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/views/v-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/views/v-arrange.js: TS2339: Property 'color' does not exist on type '{}'.
+ui/os/views/v-arrange.js: TS2339: Property 'items' does not exist on type 'Op'.
+ui/os/views/v-arrange.js: TS2339: Property 'items' does not exist on type 'Op'.
+ui/os/views/v-arrange.js: TS2339: Property 'name' does not exist on type '{}'.
+ui/os/views/v-arrange.js: TS2339: Property 'name' does not exist on type '{}'.
+ui/os/views/v-arrange.js: TS2769: No overload matches this call.
+ui/os/views/v-arrange.js: TS2769: No overload matches this call.
+ui/os/views/v-arrange.js: TS2769: No overload matches this call.
+ui/os/views/v-arrange.js: TS2769: No overload matches this call.
+ui/os/views/v-band.js: TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/views/v-files.js: TS2322: Type '(c: CommandCtx, a: CommandArgs) => string | (() => void)' is not assignable to type 'Lazy<string>'.
+ui/os/views/v-files.js: TS2322: Type '(c: CommandCtx, a: CommandArgs) => string | (() => void)' is not assignable to type 'Lazy<string>'.
+ui/os/views/v-files.js: TS2349: This expression is not callable.
+ui/os/views/v-mix.js: TS2339: Property 'max' does not exist on type 'SchemaNode'.
+ui/os/views/v-mix.js: TS2339: Property 'min' does not exist on type 'SchemaNode'.
+ui/os/views/v-mix.js: TS2339: Property 'min' does not exist on type 'SchemaNode'.
+ui/os/views/v-notes.js: TS2349: This expression is not callable.
+ui/os/views/v-notes.js: TS2349: This expression is not callable.
+ui/os/views/v-notes.js: TS2554: Expected 0-1 arguments, but got 2.
+ui/os/views/v-notes.js: TS2554: Expected 0-1 arguments, but got 2.
+ui/os/views/v-notes.js: TS2554: Expected 0-3 arguments, but got 4.
+ui/os/views/v-notes.js: TS2739: Type 'CommandArgs' is missing the following properties from type 'SubRect': s, len, lo, hi
+ui/os/views/v-notes.js: TS2739: Type 'CommandArgs' is missing the following properties from type 'SubRect': s, len, lo, hi
+ui/os/views/v-notes.js: TS2739: Type 'CommandArgs' is missing the following properties from type '{ s: number; lo: number; }': s, lo
+ui/os/views/v-notes.js: TS2739: Type 'CommandArgs' is missing the following properties from type '{ s: number; lo: number; }': s, lo
+ui/os/views/v-notes.js: TS2739: Type '{ s: any; lo: any; }' is missing the following properties from type 'SubRect': len, hi
+ui/os/views/v-perform.js: TS2322: Type '(c: CommandCtx, a: CommandArgs) => string | string[]' is not assignable to type 'Lazy<string>'.
+ui/os/views/v-perform.js: TS2322: Type '(c: CommandCtx, a: CommandArgs) => string | string[]' is not assignable to type 'Lazy<string>'.
+ui/os/views/v-perform.js: TS2339: Property 'items' does not exist on type 'Op'.
+ui/os/views/v-perform.js: TS2769: No overload matches this call.
+ui/os/views/v-perform.js: TS2769: No overload matches this call.
+ui/os/views/v-perform.js: TS2769: No overload matches this call.
+ui/os/views/v-sample.js: TS2339: Property 'len' does not exist on type 'Float32Array<ArrayBuffer>'.
+ui/os/views/v-sound.js: TS2769: No overload matches this call.
+ui/os/views/v-table.js: TS2339: Property 'cen' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'cen' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'cen' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'cen' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'count' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'count' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'high' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'high' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'odd' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2339: Property 'odd' does not exist on type '{}'.
+ui/os/views/v-table.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/views/v-table.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/views/v-table.js: TS2554: Expected 0 arguments, but got 1.
+ui/os/views/v-table.js: TS2554: Expected 0 arguments, but got 1.
+ui/os/views/v-voice.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/views/v-voice.js: TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+ui/os/words.js: TS2769: No overload matches this call.
+ui/web-backend.js: TS2339: Property 'audioSession' does not exist on type 'Navigator'.
+ui/web-backend.js: TS2339: Property 'audioSession' does not exist on type 'Navigator'.
+ui/web-backend.js: TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+ui/worklet.js: TS18004: No value exists in scope for the shorthand property 'sampleRate'. Either declare one or provide an initializer.
+ui/worklet.js: TS2304: Cannot find name 'AudioWorkletProcessor'.
+ui/worklet.js: TS2304: Cannot find name 'registerProcessor'.
+ui/worklet.js: TS2304: Cannot find name 'sampleRate'.
+ui/worklet.js: TS2304: Cannot find name 'sampleRate'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.
+ui/worklet.js: TS2339: Property 'port' does not exist on type 'S88Processor'.

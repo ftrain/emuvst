@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, O = window.S88Ops, E = window.S88Edits, S = window.S88Schema, Doc = window.S88Doc;
-const W = V.W = {};
+const W = V.W = /** @type {any} */ ({});
 const clamp = K.clamp, rnd = (r, n) => Math.floor(r() * n);
 
 W.LANGS = ['EN', 'LA', 'JA'];

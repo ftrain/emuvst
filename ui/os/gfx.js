@@ -7,7 +7,7 @@
 // drawn is a dot.
 (function () {
 'use strict';
-const G = window.S88G = {};
+const G = window.S88G = /** @type {any} */ ({});
 G.W = 1024; G.H = 640; G.D = 1;
 // [width, height, dots a logical pixel]
 G.MODES = { hires: [1024, 640, 1], lores: [320, 200, 2] };

@@ -55,8 +55,8 @@ function deriveAxes(set, d) {
     if (d[a] < 2) continue;
     const mean = idx => { const fs = F.filter((_, f) => fCoord(d, f)[a] === idx), n = fs.length || 1; return ['cen', 'odd', 'high', 'count'].reduce((o, k) => { o[k] = fs.reduce((s2, q) => s2 + q[k], 0) / n; return o; }, {}); };
     const p = mean(0), q = mean(d[a] - 1);
-    const cands = [['BRIGHTER', 'DARKER', (q.cen - p.cen) / Math.max(1, (p.cen + q.cen) / 2)], ['HOLLOW', 'FULLER', (q.odd - p.odd) * 1.5],
-      ['GRIT', 'SMOOTHER', (q.high - p.high) * 2], ['HARMONICS', 'PURER', (q.count - p.count) / 10]].map(([up, dn, sc]) => [sc >= 0 ? up : dn, Math.abs(sc)]).sort((x, y) => y[1] - x[1]);
+    const cands = /** @type {any[]} */ ([['BRIGHTER', 'DARKER', (q.cen - p.cen) / Math.max(1, (p.cen + q.cen) / 2)], ['HOLLOW', 'FULLER', (q.odd - p.odd) * 1.5],
+      ['GRIT', 'SMOOTHER', (q.high - p.high) * 2], ['HARMONICS', 'PURER', (q.count - p.count) / 10]]).map(([up, dn, sc]) => [sc >= 0 ? up : dn, Math.abs(sc)]).sort((x, y) => y[1] - x[1]);
     const pick = cands.find(([nm, sc]) => sc > 0.12 && !used.has(nm));
     let nm = pick ? pick[0] : null;
     if (!nm) { const f0 = set.frames[fIndex(d, 0, 0, 0)], f1 = set.frames[fIndex(d, a === 0 ? d[0] - 1 : 0, a === 1 ? d[1] - 1 : 0, a === 2 ? d[2] - 1 : 0)]; let df = 0; for (let i = 0; i < 256; ++i) df += Math.abs(f0[i] - f1[i]); nm = df / 256 > 0.15 && !used.has('PHASE') ? 'PHASE' : 'MORPH'; }

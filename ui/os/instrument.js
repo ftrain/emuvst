@@ -13,7 +13,7 @@
 // Loaded after png.js. Defines window.S88Inst.
 (function () {
 'use strict';
-const I = window.S88Inst = {};
+const I = window.S88Inst = /** @type {any} */ ({});
 const P = () => window.S88PNG;
 const M = () => window.S88;
 const MAX_S = 12; // seconds a sample (the engine's import: engine.js)

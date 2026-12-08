@@ -52,6 +52,7 @@ typecheck() { # TypeScript's checker over the JS that tsconfig.json lists (npm i
   if [ ! -x node_modules/.bin/tsc ]; then echo "(no node_modules/.bin/tsc: npm install; the types are skipped)"; return; fi
   node_modules/.bin/tsc -p tsconfig.json 2>&1 | head -20
   [ ${pipestatus[1]} = 0 ] || fail "types (tsc -p tsconfig.json)"
+  node tools/tsc_ui.mjs || fail "a new type error in the screen (tsconfig.ui.json, tools/tsc-ui-baseline.txt)"
   node tools/import_icon_pack.mjs --check || fail "ui/os/iconpack.js is not what tools/icons/chunky makes"
 }
 ui_tests() { # ui_tests [env...]

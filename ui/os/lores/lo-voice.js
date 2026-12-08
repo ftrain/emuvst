@@ -14,7 +14,7 @@ LO.gets['voice.wave'] = () => Math.max(0, D.tableSets(M.song).findIndex(s => s.n
 LO.opts['voice.pathLoop'] = () => ['ONCE', 'LOOP', 'BACK AND FORTH'];
 LO.gets['voice.pathLoop'] = () => ((voiceOp() || {}).morph || {}).loop | 0;
 // (the vowel square's path: a VOICE operator, a point aimed, then its legs and its switches)
-const MAKE = [['op.kind', { type: 'VOICE' }]], AIM = MAKE.concat([['voice.aim', {}]]), PATH = AIM.concat([['voice.aimPoint', {}]]);
+const MAKE = /** @type {any[]} */ ([['op.kind', { type: 'VOICE' }]]), AIM = MAKE.concat([['voice.aim', {}]]), PATH = AIM.concat([['voice.aimPoint', {}]]);
 LO.PATHS = LO.PATHS || {};
 LO.PATHS['voice.aimPoint'] = AIM;
 ['voice.leg', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop'].forEach(id => { LO.PATHS[id] = PATH; });
@@ -22,7 +22,7 @@ LO.EXCLUDE = LO.EXCLUDE || {};
 LO.EXCLUDE['voice.wide'] = 'LO-RES shows an operator a page at a time: a VOICE operator is always whole there';
 
 // SOUND's three views of a VOICE operator (lo-sound.js reads them: LO.VOICE_VIEWS before it adds the page)
-const LYRIC = ['voice.say'];
+const LYRIC = /** @type {any[]} */ (['voice.say']);
 LO.VOICE_VIEWS = [
   { key: 'choir', name: 'CHOIR', linked: true, parent: 'op', covers: LYRIC.concat(['voice.singers', 'voice.harmony', 'voice.engine', 'voice.singerEngine', 'voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato']) },
   { key: 'singer', name: 'SINGER', linked: true, parent: 'op', covers: ['voice.type', 'voice.glottis', 'voice.wave', 'voice.wavePos', 'voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry',

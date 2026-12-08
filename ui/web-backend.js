@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 if (window.__JUCE__) return;
-const M = window.S88 = window.S88 || {};
+const M = window.S88 = window.S88 || /** @type {any} */ ({});
 const listeners = { s88status: new Set() };
 const pending = new Map();
 let nextId = 1, ctx = null, node = null, booted = null, midiOn = false;

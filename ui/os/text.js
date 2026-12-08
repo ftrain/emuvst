@@ -5,7 +5,7 @@
 // keys and the pointer (ui/os/kit.js). Defines window.S88Text.
 (function () {
 'use strict';
-const T = window.S88Text = {};
+const T = window.S88Text = /** @type {any} */ ({});
 
 // ======================================================================= what the machine can draw
 // The codepoints the VDP-88's character ROM has in any of its three fonts (Departure Mono, Silkscreen, Pixelify Sans:

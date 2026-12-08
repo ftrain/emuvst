@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V.U, St = window.S88State, P64 = window.S88PNG;
-const vid = V.vid = {};
+const vid = V.vid = /** @type {any} */ ({});
 
 // ======================================================================= the song's video (spec 43.5, 43.8)
 vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];

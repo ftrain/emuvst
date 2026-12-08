@@ -4,7 +4,7 @@
 // fields the screen edits. Defines window.S88D.
 (function () {
 'use strict';
-const M = window.S88, D = window.S88D = {};
+const M = window.S88, D = window.S88D = /** @type {any} */ ({});
 const pref = (name, fallback, ok) => { const v = M && M[name]; return v && (!ok || ok(v)) ? v : fallback; };
 
 D.OPTYPES = ['OFF', 'OSC', 'FM', 'TABLE', 'PD', 'PLUCK', 'SAMPLE', 'VOICE', 'DRUM'];

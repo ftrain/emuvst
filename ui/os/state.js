@@ -5,7 +5,7 @@
 // window.S88State; check() lists any field that has drifted from its declared kind.
 (function () {
 'use strict';
-const St = window.S88State = {};
+const St = window.S88State = /** @type {any} */ ({});
 // the shape: a default value for every field; [kind, default] where the kind is not the default's own
 const SHAPE = {
   page: 'notes', track: 0, pad: 0, op: 0, oct: 0,

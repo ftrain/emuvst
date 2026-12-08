@@ -78,7 +78,7 @@ function section(r, p) {
   if (!s.sections.length) { K.label('lo.ar.none', x + 4, b.y + 14, w - 8, 'NO SECTIONS YET', 'g5', 'small'); return; }
   const k = U.arrange.at = clamp(U.arrange.at | 0, 0, s.sections.length - 1), A = { k }, i = E.sceneIndex(s, s.sections[k].scene), alone = !!U.lo.alone, sc = s.scenes[i] || { pats: [] };
   const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
-  const rows = [
+  const rows = /** @type {any[]} */ ([
     { row: [B('section.select', { k: k - 1 }, '', 'left', { w: 30 }), { draw: (xx, y, ww, h) => { G.fill(xx, y, ww, h, secCol(k)); G.frame(xx, y, ww, h, 'black'); K.elide('lo.ar.sn', xx + 5, y + h / 2, ww - 10, (k + 1) + '/' + s.sections.length + ' ' + sceneName(k) + (E.isGhost(s, k) ? ', A GHOST' : ''), 'ink', 'small'); } }, B('section.select', { k: k + 1 }, '', 'right', { w: 30 })] },
     { row: [B('section.launch', A, 'PLAY FROM HERE', 'play'), B('scene.rename', { i }, 'RENAME', 'rename'), B('scene.color', { i }, 'COLOUR', 'fill')] },
     { row: [B('section.ghost', A, 'GHOST', 'dup'), B('section.unlink', A, 'UNLINK', 'link'), B('section.remove', A, 'TAKE OUT', 'del'), B('scene.delete', { i }, '', 'trash', { w: 30 })] },
@@ -95,7 +95,7 @@ function section(r, p) {
         LO.btn('lo.ar.pad' + ti + '.' + pad, xx, y, ww, h, { cmd: 'cell.pad', args: { k, t: ti, pad, alone }, label: G.fit(V.padShort(t, pad), ww - 6, 'small'), icon: null, on: false, face: off ? 'g8' : null, inkOff: off ? 'g6' : 'ink' });
         if (!off) G.fill(xx + 3, y + h - 5, ww - 6, 2, G.TRACK[ti % 8]); } })) }];
     }),
-  ];
+  ]);
   LO.form('lo.ar.sec', b, rows.map(rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw));
 }
 LO.SHEETS.sceneProg = sh => ({ title: 'THE CHORDS OF ' + ((M.song.scenes[sh.k] || {}).name || ''), items: M.song.progs.map((q, pi) => ({ label: q.name, hint: (q.chords || []).length + ' CHORDS', cmd: 'scene.prog', args: { k: sh.k, p: pi }, on: LO.gets['scene.prog']({ k: sh.k }) === pi })) });

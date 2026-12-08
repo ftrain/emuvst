@@ -9,7 +9,7 @@
 (function () {
 'use strict';
 const G = window.S88G, K = window.S88K, M = window.S88, B = window.S88Boot;
-const BS = window.S88BootScreen = {};
+const BS = window.S88BootScreen = /** @type {any} */ ({});
 
 // How long the screen stays up at the least, in ms. FULL, 1200: time to read the logotype and see the lines land; a
 // screen that comes and goes in less than about a second reads as a flicker, not as a screen. Short enough that a
