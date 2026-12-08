@@ -7,6 +7,8 @@ breaking change is noted in the spec and the demo songs are regenerated, nothing
 Each step says what done looks like. Steps marked **(Paul)** need a decision or an action only Paul can take (an account,
 a certificate, a public name); the work around them goes ahead.
 
+**Order (Paul, 2026-12-07):** 7, then 6, then 14; then the rest in the order written (5, 8, 11, 12, 13); then Last.
+
 ## 0. Land the work in flight
 
 - Merge s88-mixdesk2 (the MXA-88 desk) and s88-sing2 (the singing) into stellate88; one full UI walk to regenerate the
