@@ -337,3 +337,12 @@ New requests go here, at the end, in the order they came; the roadmap above come
       analysed from free recordings of sung vowels (licences checked against GPLv3).
     - The singer drives it: its vowel to Y (the VOWEL route it already has), its pitch to X, its dynamics to Z,
       with the consonants still the speech engine's.
+11. **MANGLE as a tab on each operator, not an operator** (Paul, 2026-12-07: "Make mangle a tab on the voice. Every
+    voice can get its own mangles. No voice to the left.") Replaces section 30's MANGLE operator:
+    - Each operator card (A to D) gets a MANGLE tab beside its sound settings, holding that operator's own chain (one
+      or two mangles, as now). An operator with a chain plays the mangled notes as a layer; one without plays the
+      track's notes. A can have one too: nothing depends on a neighbour, and no socket is spent on a MANGLE.
+    - The FM rule stays: a mangled operator is lifted out of the algorithm and plays as a carrier, shown as now.
+    - Songs and presets with a MANGLE operator load as its chain moved onto the operator to its left, and the socket
+      OFF (a song version bump, with a test that the old songs play the same notes).
+    - Not on a drum track, as now; LO-RES gets the tab too.
