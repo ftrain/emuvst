@@ -4704,3 +4704,126 @@ the UI test `instrument:` (names, the three formats, a tiny SoundFont built in t
 saved song). The SAMPLE page's IMPORT takes them too: the platforms' `importFiles(exts)` picks several files at once
 (`[{name, base64}]`; a platform without it picks one) and they go the way a drop goes. Not yet: showing an imported
 instrument as one entry on the SAMPLE page.
+
+## 43. The VSE-88: the second chip, video played like sound (2026-12-08, branch s88-vse88)
+
+Roadmap: "After that: the VSE-88, a video chip, and karaoke" (Paul, 2026-12-07). The STELLATE 88's second chip, the
+**VSE-88** (Video Synthesis Engine): a four-channel video mixer played like the ISD-88. One machine, two chips on one
+bus, as 1988 machines were: it shares the song, the sequencer, the routing matrix, cards and the ROM, the microcode and
+its sandbox, PNG sharing and the UI's pages and commands; it keeps its own thread, clock, budget and tests, so audio
+never waits on a picture, and the VST/AU can leave it out. Marked **[Paul?]** below: what is still to decide.
+
+Built so far (this section's first pass): the chip's core in `src/vse88/` (frames, palettes, three generators, the
+channel with its opacity envelope, position and zoom, the mixer's blends, the budget), a static library beside the
+engine that the engine does not link, and its test `tests/vse88.cpp` (`build/vse88`). No UI, no wasm, no song format
+yet. The audio engine is untouched (`s88golden` the same).
+
+### 43.1 The chip
+
+| part | VSE-88 |
+|---|---|
+| picture | **320x200 at 30 fps** (25 in Europe: `fps` 25); 640x400 interlaced for the title layer |
+| channels | **4**, each an 8-bit indexed frame: 256 colours from **4,096** (12-bit RGB, 4 bits a gun) |
+| mixing | in **15-bit RGB** (5 bits a gun); a channel's 4-bit guns are widened as `c5 = c4 << 1 | c4 >> 3` (0 is 0, 15 is 31) |
+| video RAM | **512 KB**: four channel frames (4 x 64,000), a title layer, the four palettes, the generators' tables |
+| clock | 15.36 MHz: **512,000 cycles a frame** at 30 fps (8 a pixel), 614,400 at 25 **[Paul?]** |
+| thread | its own, at its own clock; it reads the sequencer, never the other way |
+
+Every number in the chip is an integer, so a frame is the same on every machine and its checksum is a golden (as the
+audio's renders are).
+
+**The budget.** Each frame is counted in cycles before it is drawn: what each channel's source, treatment, zoom and
+blend cost a pixel, times the pixels it covers, plus the master. A channel that is muted, not soloed, or at opacity 0
+costs nothing (an envelope's release gives its cycles back). The meter shows the frame's cost against the budget. Over
+budget the chip **drops the frame rate, not the frame**: a frame costing more than one frame's cycles takes as many
+frame periods as it needs, and the screen holds the last frame until it is done, so the rate falls to 30/2, 30/3 ...
+and every frame shown is whole. The picture keeps the song's time: a frame is drawn at the time it starts, so a slow
+rate steps the motion (as a 1988 demo did), it never slows it.
+
+| stage | cycles a pixel (first pass) |
+|---|---|
+| BARS, CYCLE | 1, 0 (the field is drawn once; the palette moves) |
+| PLASMA | 3 |
+| zoom other than 1 | +1 |
+| ADD, SCREEN, DIFFERENCE, KEY-OVER | 1 |
+| MULTIPLY | 2 |
+| a channel's palette | free: loaded in the vertical blank |
+
+So two PLASMA channels added (8 a pixel, exactly the budget) hold 30 fps; a PLASMA with three more multiplied over it (19) runs at 10. **[Paul?]** the clock and
+these costs are first guesses, to be tuned until a full chip of generators is a choice, not an accident.
+
+### 43.2 A channel: a video voice
+
+Each of the four channels is a voice: a **source**, a **treatment**, an **opacity** with an envelope, a **position and
+zoom**, then a **fader**, a **blend**, **mute** and **solo**.
+
+- **Source**: a clip (a sample: imported at 320x200, quantised to the channel's palette, run-length coded, stored on
+  cards and counted against memory like samples; loop points and ping-pong, the stutter), a still, the camera, or a
+  **generator**. Generators are its oscillators: WORDS (the machine's font extruded, bevelled, chrome), plasma, tunnel,
+  starfield, copper bars, the scope, a cube in 3D, noise and bars; factory microcode, the user's own later in the
+  sandbox. Built: **BARS** (copper bars: five sine-swung bands with a soft edge), **PLASMA** (four summed sines, a
+  smooth palette) and **CYCLE** (a field of rings whose palette rotates), each from a seed (`seed`) and a speed.
+- **Treatment**: brightness, chroma key with spill, posterise, mosaic, mirror, palette rotate. Not built.
+- **Opacity**: the fader (0..255) times an **ADSR on notes** (attack, decay and release in frames, sustain 0..255;
+  velocity sets the peak). With the envelope off the channel is at its fader. The envelope runs once a frame period,
+  even when the frame rate has dropped, so a note's timing holds.
+- **Position and zoom**: `x`, `y` in pixels (the channel's frame moved over the screen; uncovered pixels are not drawn),
+  `zoom` in 8.8 fixed point about the frame's top left (256 is 1:1; nearest neighbour, as the chip would) **[Paul?]**
+  about the centre instead.
+- **Blend** (channel 1 over black, then 2, 3, 4 in order), per 5-bit gun: **ADD** (saturating), **MULTIPLY**
+  (a x b / 31), **SCREEN** (31 − (31 − a)(31 − b) / 31), **DIFFERENCE** (|a − b|), **KEY-OVER** (the channel's
+  colour 0 is transparent; any other replaces). Then opacity: `out = dst + (blend − dst) x opacity / 255`, so 0 is
+  the picture below untouched and 255 the blend whole.
+
+### 43.3 The master
+
+Effects named for the audio they stand for: **TRAILS** (its reverb: the last output fed back under the new frame,
+decaying), **FRAME ECHO** (its delay: a frame from n frames ago, synced to the tempo, mixed in), **STROBE** (synced
+black or held frames), **SCANLINES** (its tape: every other line darkened, a little bloom). **Transitions** from a
+**wipe ROM** of 32 greyscale ramps (a channel's opacity taken through a ramp's threshold instead of evenly). Not built;
+TRAILS and FRAME ECHO need a 15-bit output frame each in video RAM **[Paul?]** (two more 128,000-byte frames do not
+fit beside four channel frames and a title in 512 KB: one of them, or the master's frames at 8 bits through a fixed
+palette).
+
+### 43.4 Notes and lanes drive it (the VID bus)
+
+- **A track sent to the VID bus** (`track.vid`: channel 1..4, or none) gives that channel its notes: a note on starts
+  its envelope at the note's velocity, a note off releases it. **[Paul?]** does the note's pitch do anything (pick a
+  clip or a still from a bank, as a drum pad picks a sample; or a generator's speed)?
+- **Four followers** a sent track gives the chip: its notes, velocities, syllables (from the words engine: karaoke's
+  wipe) and its level (the strip's meter). Read once a frame, **a frame late**: the audio thread publishes them with
+  their sample times; the video thread takes those due by the frame it is drawing. Audio never waits.
+- **Every video parameter is a destination** in the one namespace (section 15.1; a new group, VIDEO: CH1 OPACITY,
+  CH1 X, CH1 ZOOM, CH1 BLEND, CH1 SPEED ..., MASTER TRAILS ...), so the mod matrix and any track's lanes reach them,
+  read once a frame. Video lanes cut, wipe and title on the beat. **[Paul?]** a VIDEO track (no sound; notes and
+  lanes for the chip only) or only lanes on the sound tracks.
+
+### 43.5 What the song stores (proposed, not built)
+
+```
+song.video = { fps: 30,
+  channels: [ { src: { kind: 'GEN'|'CLIP'|'STILL'|'CAMERA', gen: 'BARS'|'PLASMA'|'CYCLE'|..., seed, speed, clip },
+                treat: [ ... ], fader, blend: 'ADD'|'MULTIPLY'|'SCREEN'|'DIFFERENCE'|'KEY', mute, solo,
+                env: { on, a, d, s, r }, x, y, zoom, pal: [256 x 12-bit] } x 4 ],
+  master: { trails, echo: { div, mix }, strobe, scanlines },
+  titles: [ ... ] }
+track.vid = 0..4
+```
+
+A song without `video` has no picture and plays as it did; every field has a default, saved by name, as the effects
+are. Clips travel as card data (a VIDEO card), not inside the song.
+
+### 43.6 Open questions for Paul
+
+1. The clock and the costs (43.1): how many PLASMAs a 1988 chip should afford at 30 fps.
+2. TRAILS and FRAME ECHO in 512 KB (43.3): which gives way.
+3. A note's pitch on a channel (43.4).
+4. A VIDEO track, or video lanes only on sound tracks (43.4).
+5. Zoom about the corner or the centre (43.2).
+6. The VID tab's layout: four channel strips like MIX's, or a channel's card like SOUND's operator cards.
+
+Tests (`vse88`): the blends' sums on 15-bit colours and opacity's ends; the 4-to-5-bit widening; the envelope's
+attack, sustain and release by frames; KEY-OVER's transparent colour; the budget (one channel at 30 fps, four PLASMAs
+(three multiplied) at 10, every shown frame whole and held between, a muted channel's cycles given back, 25 fps's larger
+budget); the same seed the same frames and another seed others; a frame checksum after 60 frames as a golden; video
+RAM within 512 KB.

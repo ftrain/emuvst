@@ -520,3 +520,16 @@ add_executable(s88dac tests/s88dac.cpp)
 target_link_libraries(s88dac PRIVATE s88_engine)
 target_compile_definitions(s88dac PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88dac COMMAND s88dac WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# The VSE-88, the video chip (spec section 43): its own library, never linked by the audio engine. The test: blends, the
+# envelope, KEY-OVER, the budget dropping the frame rate (not the frame), determinism and a frame checksum as a golden
+add_library(vse88 STATIC src/vse88/Vse88.cpp)
+target_compile_features(vse88 PUBLIC cxx_std_17)
+if(MSVC)
+  target_compile_options(vse88 PRIVATE /W4)
+else()
+  target_compile_options(vse88 PRIVATE -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O2)
+endif()
+add_executable(vse88test tests/vse88.cpp)
+target_link_libraries(vse88test PRIVATE vse88)
+add_test(NAME vse88 COMMAND vse88test WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
