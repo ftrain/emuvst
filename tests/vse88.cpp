@@ -287,7 +287,7 @@ static void determinism() {
 
 // The generators after the first three (43.8): each draws, from its seed, the same each time; a note changes it.
 static void generators() {
-  for (Gen g : {Gen::TUNNEL, Gen::STARS, Gen::NOISE, Gen::CUBE, Gen::GRID, Gen::SWOOP, Gen::GLOBE, Gen::FLARE}) {
+  for (Gen g : {Gen::TUNNEL, Gen::STARS, Gen::NOISE, Gen::CUBE, Gen::GRID, Gen::SWOOP, Gen::GLOBE, Gen::FLARE, Gen::LASER}) {
     Frame a, b, n, later;
     generate(g, 5, 64, 20, a);
     generate(g, 5, 64, 20, b);
@@ -461,6 +461,14 @@ static void title() {
   int sung2 = 0, white2 = 0;
   for (Rgb15 v : later.picture().px) sung2 += v == rgb15(4, 26, 31), white2 += v == rgb15(31, 31, 31);
   CHECK(sung2 > sung && white2 == 0, "the line sung whole: %d, none left white: %d", sung2, white2);
+  // the pitch bars: a note passed (gold), one under the line (lit), one to come (blue), higher ones higher
+  Chip p;
+  p.title.bars = {{-6 * 16, 4 * 16, 60}, {0, 4 * 16, 64}, {6 * 16, 4 * 16, 67}};
+  p.tick();
+  auto rowOf = [&](Rgb15 col) { for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) if (p.picture().px[size_t(y * W + x)] == col) return y; return -1; };
+  int gold = rowOf(rgb15(31, 24, 4)), lit = rowOf(rgb15(18, 30, 31)), blue = rowOf(rgb15(6, 18, 30));
+  CHECK(gold > lit && lit > blue && blue > 0, "the pitch bars by pitch, passed, under the line, to come: %d %d %d", gold, lit, blue);
+  CHECK(p.frameCost() > 2 * 36 * W, "the pitch bars' band costs");
 }
 
 static void clips() {

@@ -251,7 +251,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
       }
       break;
     }
-    case Gen::GRID: case Gen::SWOOP: case Gen::GLOBE: case Gen::FLARE:  // the line art (Type.cpp)
+    case Gen::GRID: case Gen::SWOOP: case Gen::GLOBE: case Gen::FLARE: case Gen::LASER:  // the line art (Type.cpp)
       lineArt(g, seed, speed, t, f, note);
       break;
     case Gen::WORDS:  // (the channel's text: words(); with none, nothing)
@@ -393,6 +393,7 @@ int genCost(Gen g) {
     case Gen::SWOOP: return 2;
     case Gen::GLOBE: return 2;
     case Gen::FLARE: return 3;
+    case Gen::LASER: return 2;
   }
   return 1;
 }
@@ -441,6 +442,7 @@ uint32_t Chip::frameCost() const {
   if (master.echo > 0) cost += PIXELS;
   if (master.scan > 0) cost += PIXELS / 2;
   if (title.on()) cost += 2 * 20 * W;
+  if (!title.bars.empty()) cost += 2 * 36 * W;  // the pitch bars' band
   return cost;
 }
 
@@ -496,7 +498,7 @@ void Chip::drawChannel(int i, int t, Picture &pic) {
   for (int sx = 0; sx < W; ++sx) col[size_t(sx)] = int16_t(frameCoord(sx, W, c.x, zoomOf(c)));
   // (KEY-OVER keys colour 0 out; the generators drawn on black leave their black out whatever the blend)
   bool keyed = c.blend == Blend::KEY || c.gen == Gen::STARS || c.gen == Gen::CUBE || c.gen == Gen::WORDS ||
-               c.gen == Gen::SWOOP || c.gen == Gen::GLOBE;
+               c.gen == Gen::SWOOP || c.gen == Gen::GLOBE || c.gen == Gen::LASER;
   // the wipe: its ramp (drawn once a pattern), the edge's position scaled so 256 is all of it even with a soft edge
   const uint8_t *ramp = nullptr;
   int soft = c.wipeSoft < 0 ? 0 : c.wipeSoft > 64 ? 64 : c.wipeSoft, border = c.wipeBorder < 0 ? 0 : c.wipeBorder > 32 ? 32 : c.wipeBorder;

@@ -12,7 +12,7 @@ const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V
 const vid = V.vid = {};
 
 // ======================================================================= the song's video (spec 43.5, 43.8)
-vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE'];
+vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER'];
 // WORDS's type (43.10): the font from the chip's type ROM, and its look
 vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL'];
 vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
@@ -34,7 +34,7 @@ vid.MAX_CUES = 18;
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
   mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0 });
 vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, strobe: 0, scan: 0 });
-vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1 } });
+vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1, bars: 1 } });
 vid.of = s => (s && s.video) || DEF;
 const DEF = vid.defVideo();
 vid.chan = (s, i) => Object.assign({}, vid.defChannel(i), (vid.of(s).channels || [])[i] || {});
@@ -42,7 +42,7 @@ vid.get = (s, i, key) => { const c = vid.chan(s, i); return key.startsWith('env.
 vid.master = s => Object.assign(vid.defMaster(), vid.of(s).master || {});
 vid.cues = s => vid.of(s).cues || [];
 vid.clips = s => vid.of(s).clips || [];
-vid.kara = s => Object.assign({ on: 0, t: -1 }, vid.of(s).kara || {});
+vid.kara = s => Object.assign({ on: 0, t: -1, bars: 1 }, vid.of(s).kara || {});
 // the video as a whole: every part there (an older song's, or none, filled from the defaults)
 vid.whole = s => { const v = s.video || {}; return Object.assign(vid.defVideo(), v, { channels: [0, 1, 2, 3].map(k => vid.chan(s, k)), master: vid.master(s), cues: (v.cues || []).slice(), clips: (v.clips || []).slice(), kara: vid.kara(s) }); };
 const isWhole = s => { const v = s.video; return !!(v && Array.isArray(v.channels) && v.channels.length === 4 && v.channels.every(c => c && c.env) && v.master && Array.isArray(v.cues) && Array.isArray(v.clips) && v.kara); };
@@ -260,16 +260,25 @@ const loadClips = s => {
 // ======================================================================= the cues (43.8, the video lane)
 // Where each channel is at step pos (16 a bar) of the song: its last cue's, or, before its first, out if that brings
 // it in. Without cues a channel is in. {wipe: -1 | 0..31, pos: 0..256}
+const cueAt = (s, ch, pos) => { let cur = null; for (const c of vid.cues(s)) if (c.ch === ch && c.bar * 16 <= pos) cur = c; return cur; };
 vid.cueState = (s, ch, pos) => {
   const mine = vid.cues(s).filter(c => c.ch === ch);
   if (!mine.length) return { wipe: -1, pos: 256 };
-  let cur = null; for (const c of mine) if (c.bar * 16 <= pos) cur = c;
+  const cur = cueAt(s, ch, pos);
   if (!cur) return /IN$/.test(mine[0].do) ? { wipe: 0, pos: 0 } : { wipe: -1, pos: 256 };
   const p = Math.max(0, Math.min(1, (pos - cur.bar * 16) / (cur.beats * 4)));
   if (cur.do === 'CUT IN') return { wipe: -1, pos: 256 };
   if (cur.do === 'CUT OUT') return { wipe: 0, pos: 0 };
   if (cur.do === 'WIPE IN') return { wipe: cur.wipe | 0, pos: Math.round(p * 256) };
   return { wipe: cur.wipe | 0, pos: Math.round((1 - p) * 256) };
+};
+
+// A wipe's edge (43.10 on the screen): the cue's SOFT, BORDER (in one of eight colours) and REVERSE, while it runs
+vid.BCOLS = ['WHITE', 'BLACK', 'GOLD', 'RED', 'CYAN', 'MAGENTA', 'GREEN', 'BLUE'];
+vid.BCOL12 = [0xFFF, 0x000, 0xFC0, 0xF22, 0x0EF, 0xF0E, 0x2F4, 0x24F];
+vid.cueEdge = (s, ch, pos) => {
+  const c = cueAt(s, ch, pos);
+  return c && /^WIPE/.test(c.do) ? { soft: c.soft | 0, border: c.border | 0, bcol: vid.BCOL12[c.bcol | 0] || 0xFFF, rev: c.rev | 0 } : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
 };
 
 // ======================================================================= each tick: the song's values into the chip
@@ -291,6 +300,8 @@ const push = s => {
     // the cues, while the song plays; stopped, every channel in
     const q = play ? vid.cueState(s, i, pos) : { wipe: -1, pos: 256 };
     set(P.WIPE, q.wipe); set(P.WIPE_POS, q.pos);
+    const ed = play ? vid.cueEdge(s, i, pos) : { soft: 0, border: 0, bcol: 0xFFF, rev: 0 };
+    set(P.WIPE_SOFT, ed.soft); set(P.WIPE_BORDER, ed.border); set(P.WIPE_BCOL, ed.bcol); set(P.WIPE_REV, ed.rev);
     if ((c.text || '') !== textNow[i]) { textNow[i] = c.text || ''; mod._vse_text(i, putText(textNow[i])); }
   }
   const mm = vid.master(s);
@@ -304,16 +315,32 @@ const push = s => {
 };
 // the karaoke title: the singer's pattern, where it is in it
 vid.titleNow = null;
+// The singer's notes near now as pitch bars (43.11): from half a bar back to a bar and a half on, the pattern's loop
+// wrapped round, each {start, len} in 1/16 steps from now, and its pitch
+vid.pitchBars = (notes, pos, cyc) => {
+  const out = [];
+  for (const n of notes || []) for (const k of [-1, 0, 1]) {
+    const st = Math.round(((n.s | 0) + k * cyc - pos) * 16), ln = Math.max(1, Math.round((+n.l || 1) * 16));
+    if (st + ln > -8 * 16 && st < 24 * 16 && out.length < 64) out.push({ start: st, len: ln, note: n.n | 0 });
+  }
+  return out.sort((a, b) => a.start - b.start);
+};
+let barsSent = false;
 const title = (s, play) => {
   const k = vid.kara(s), tr = s.tracks[k.t];
+  let bars = [];
   let tt = { l1: '', l2: '', sung: 0, frac: 0, dots: 0 };
   if (k.on && tr && play) {
     const st = M.status || {}, p = Math.max(0, (st.cur || [])[k.t] | 0), pat = tr.patterns[p];
     if (pat) {
       const len = Math.max(1, pat.len | 0), pos = (((st.playPass || [])[k.t] | 0) * len + ((st.playStep || [])[k.t] | 0)) % Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1));
       tt = vid.title(vid.lines(pat.notes), pos + 0.5);
+      if (k.bars) bars = vid.pitchBars(pat.notes, pos, Math.max(len, ...(pat.notes || []).map(n => (n.s | 0) + 1)));
     }
   }
+  // the pitch bars: sent each tick while there are any (the window moves with the song)
+  if (bars.length || barsSent) { mod._vse_pitch_clear(); for (const b of bars) mod._vse_pitch_add(b.start, b.len, b.note); barsSent = bars.length > 0; }
+  vid.barsNow = bars;
   vid.titleNow = tt;
   const key = tt.l1 + '\n' + tt.l2 + '\n' + tt.sung + ':' + tt.frac + ':' + tt.dots;
   if (key === titleNow) return;
@@ -447,14 +474,18 @@ vid.familyOf = f => { const l = []; for (let i = 0; i < vid.WIPE_COUNT; ++i) if 
 vid.ramp = i => { i |= 0; if (!ramps[i] && mod) { const p = mod._vse_wipe_icon(i, vid.ICON_W, vid.ICON_H); ramps[i] = mod.HEAPU8.slice(p, p + vid.ICON_W * vid.ICON_H); } return ramps[i] || null; };
 // An icon's RGBA: where the wipe has come (the ramp under pos, 0..256) the new picture, amber, shaded by its ramp; the
 // rest the old, blue; the edge a white line. pos 128: half way, so the geometry shows
-vid.iconRGBA = (i, pos) => {
+vid.iconRGBA = (i, pos, e) => {
   const r = vid.ramp(i); if (!r) return null;
+  const soft = e ? e.soft * 255 / 256 : 0, border = e ? e.border : 0, rev = e && e.rev, bc = e ? vid.BCOL12[e.bcol | 0] : 0xFFF;
   const out = new Uint8Array(r.length * 4);
   for (let k = 0; k < r.length; ++k) {
-    const v = r[k], d = v - pos, q = k * 4;
-    if (d > -6 && d < 6) { out[q] = 255; out[q + 1] = 255; out[q + 2] = 240; }
-    else if (d < 0) { const b = 150 + (v * 105 >> 8); out[q] = b; out[q + 1] = b * 0.62 | 0; out[q + 2] = 20; }
-    else { const b = 40 + ((255 - v) * 90 >> 8); out[q] = 10; out[q + 1] = b * 0.55 | 0; out[q + 2] = b; }
+    const v = rev ? 255 - r[k] : r[k], d = v - pos, q = k * 4;
+    const newRGB = () => { const b = 150 + (v * 105 >> 8); return [b, b * 0.62 | 0, 20]; }, oldRGB = () => { const b = 40 + ((255 - v) * 90 >> 8); return [10, b * 0.55 | 0, b]; };
+    let px;
+    if (border) px = d >= 0 && d < border * 2 ? [(bc >> 8) * 17, (bc >> 4 & 15) * 17, (bc & 15) * 17] : d < 0 ? newRGB() : oldRGB();
+    else if (soft) { const a = Math.max(0, Math.min(1, -d / soft)), n = newRGB(), o = oldRGB(); px = n.map((x, j) => Math.round(x * a + o[j] * (1 - a))); }
+    else px = d > -6 && d < 6 ? [255, 255, 240] : d < 0 ? newRGB() : oldRGB();
+    out[q] = px[0]; out[q + 1] = px[1]; out[q + 2] = px[2];
     out[q + 3] = 255;
   }
   return out;
@@ -467,11 +498,11 @@ vid.icon = i => {
   c.put(px); icons[i] = c; return c.canvas;
 };
 // the picked wipe, running: its icon with the edge moving across, once a second and a half
-vid.iconRunning = (i, now) => {
+vid.iconRunning = (i, now, e) => {
   const G = window.S88G; if (!mod || !G || !G.rgbaCanvas) return null;
   if (!animIcon) animIcon = G.rgbaCanvas(vid.ICON_W, vid.ICON_H); if (!animIcon) return null;
-  const pos = Math.round(((now || 0) % 1500) / 1500 * 300) - 22, key = i + ':' + pos;
-  if (key !== animKey) { const px = vid.iconRGBA(i, pos); if (px) animIcon.put(px); animKey = key; }
+  const pos = Math.round(((now || 0) % 1500) / 1500 * 300) - 22, key = i + ':' + pos + ':' + JSON.stringify(e || 0);
+  if (key !== animKey) { const px = vid.iconRGBA(i, pos, e); if (px) animIcon.put(px); animKey = key; }
   return animIcon.canvas;
 };
 

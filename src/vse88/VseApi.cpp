@@ -121,6 +121,14 @@ VSE_API uint8_t *vse_clip_frame(int slot, int i) {
 VSE_API uint16_t *vse_clip_pal(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? the().clips[size_t(slot)].pal.data() : nullptr; }
 VSE_API int vse_clip_frames(int slot) { return slot >= 0 && slot < vse88::CLIP_SLOTS ? int(the().clips[size_t(slot)].frames.size()) : 0; }
 
+// The pitch bars (43.11): cleared, then each of the singer's notes near now added (start and length in 1/16 steps
+// from now, the pitch)
+VSE_API void vse_pitch_clear() { the().title.bars.clear(); }
+VSE_API void vse_pitch_add(int start, int len, int note) {
+  auto &b = the().title.bars;
+  if (b.size() < 64 && len > 0) b.push_back({start, len, note < 0 ? 0 : note > 127 ? 127 : note});
+}
+
 // The wipe pattern generator: how many, their families, a name (written at vse_buf, its length returned), and an
 // icon: the ramp sampled at w x h (at most 64 x 40), a byte a pixel, for the screen to draw its geometry.
 VSE_API int vse_wipe_count() { return vse88::wipeCount(); }

@@ -5075,3 +5075,19 @@ wipe's family; a tile clicked gives the cue its wipe. A cue now picks from all 3
 
 Goldens: the second pass's changes (0x54f79080: WORDS from the type ROM), and a new one for the broadcast look
 (0x93004b00: a GRID, AIRBRUSH WIDE type, SWOOPs, a FLARE and the title), native and WebAssembly bit for bit.
+
+### 43.11 A wipe's edge on the screen, LASER, the pitch bars (2026-12-08, as built)
+
+**A cue's edge.** A WIPE cue has SOFT (0..64), BORDER (0..32) in one of eight colours (WHITE, BLACK, GOLD, RED,
+CYAN, MAGENTA, GREEN, BLUE) and REVERSE, set on the WIPES sheet above the icons for the cue it was opened from, and
+sent to the chip's channel while the cue runs (43.9 has what they do). The cue's own icon, running, shows them.
+
+**LASER** (generator 13, 2 cycles a pixel, keyed): beams fanned from a hot spot below the screen, each sweeping on its
+own phase, glowing; an octave up, more beams; a seed with bit 2 set adds a second fan from the left, across it.
+
+**The pitch bars.** With karaoke on (and PITCH BARS, on by default, on MASTER), the singer's notes from half a bar back
+to a bar and a half on are bars by pitch in a band over the picture (darkened to a third), the now line a quarter of
+the way in: what has passed gold, the note under the line lit, what is coming blue; the pattern's loop wrapped round.
+The screen sends them each tick (`vse_pitch_clear`, `vse_pitch_add(start, len, note)`, 1/16 steps from now, at most
+64); the band costs 2 cycles a pixel over its 36 lines. The live line and the score (the microphone and a pitch
+tracker) are not built.

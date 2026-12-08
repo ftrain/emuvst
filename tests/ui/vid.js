@@ -137,7 +137,7 @@ module.exports = (H, assert) => {
     assert(long.length === 2 && long.every(l => l.text.length <= 26), 'long lines broken at words: ' + JSON.stringify(long.map(l => l.text)));
     assert.strictEqual(vid.title(long, 0).l2, long[1].text, 'the next line under');
     C.exec('vid.view', { value: 1 }); C.exec('vid.kara', {}); C.exec('vid.karaFrom', { value: 1 });
-    assert.deepStrictEqual(M.song.video.kara, { on: 1, t: 0 }, 'karaoke on, track 1 the singer');
+    assert.deepStrictEqual(M.song.video.kara, { on: 1, t: 0, bars: 1 }, 'karaoke on, track 1 the singer, its pitch bars');
     // ---- the chord track moves a following track's notes
     const prog = M.song.prog;
     M.song.prog = { text: 'I IV', bars: 1 };
@@ -178,7 +178,7 @@ module.exports = (H, assert) => {
     assert.strictEqual(sums.size, 4, 'each font and look a different picture');
     assert.strictEqual(M.song.video.channels[1].font, 'PIXEL', 'kept in the song by name');
     // ---- the line art: each draws
-    for (const g of ['GRID', 'SWOOP', 'GLOBE', 'FLARE']) {
+    for (const g of ['GRID', 'SWOOP', 'GLOBE', 'FLARE', 'LASER']) {
       C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf(g) }); vid.step(2);
       const px = vid.rgba(); let lit = 0; for (let i = 0; i < px.length; i += 4) lit += px[i] + px[i + 1] + px[i + 2] > 60;
       assert(lit > 2000, g + ' draws: ' + lit);
@@ -196,6 +196,19 @@ module.exports = (H, assert) => {
     assert(lo < 40 && hi > 215, 'its geometry, end to end: ' + lo + '..' + hi);
     const id = vid.familyOf(3)[2]; C.exec('vid.wipeFam', { value: 3 }); H.page('vid'); H.clickId('vid.wipe2');
     assert.strictEqual(M.song.video.cues[0].wipe, id, 'a tile clicked: the cue\'s wipe');
+    // the cue's edge: SOFT, BORDER and its colour, REVERSE, on the sheet and into the chip while it runs
+    assert(H.hit('vid.cueSoft') && H.hit('vid.cueBorder') && H.hit('vid.cueBcol') && H.hit('vid.cueRev'), 'the edge on the sheet');
+    C.exec('vid.cueSoft', { k: 0, value: 20 }); C.exec('vid.cueBorder', { k: 0, value: 6 }); C.exec('vid.cueBcol', { k: 0, value: 2 }); C.exec('vid.cueRev', { k: 0 });
+    const q0 = M.song.video.cues[0];
+    assert.deepStrictEqual(vid.cueEdge(M.song, q0.ch, q0.bar * 16 + 1), { soft: 20, border: 6, bcol: 0xFC0, rev: 1 }, 'the edge while the wipe runs');
+    assert.deepStrictEqual(vid.cueEdge(M.song, (q0.ch + 1) % 4, 0), { soft: 0, border: 0, bcol: 0xFFF, rev: 0 }, 'none on a channel without');
+    H.page('vid');
+    // ---- the pitch bars: the singer's notes near now, the loop wrapped round; their toggle on MASTER
+    assert.deepStrictEqual(vid.pitchBars([{ s: 0, n: 60, l: 2 }, { s: 8, n: 64, l: 1 }], 4, 16).map(b => [b.start, b.len, b.note]),
+      [[-64, 32, 60], [64, 16, 64], [192, 32, 60], [320, 16, 64]], 'from half a bar back to a bar and a half on');
+    C.exec('vid.view', { value: 1 }); H.page('vid'); assert(H.hit('vid.karaBars'), 'PITCH BARS on MASTER');
+    C.exec('vid.karaBars', {}); assert.strictEqual(vid.kara(M.song).bars, 0, 'off'); C.exec('vid.karaBars', {});
+    C.exec('vid.view', { value: 4 }); H.page('vid');
     for (let f = 0; f < vid.wipeFamilies(); ++f) { C.exec('vid.wipeFam', { value: f }); H.page('vid'); assert(H.hit('vid.wipe0'), 'family ' + vid.familyName(f) + ' shows'); }
     assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
     V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');

@@ -48,8 +48,8 @@ Rgb15 blendPixel(Blend b, Rgb15 dst, Rgb15 src, int opacity);
 
 // ---- generators: the chip's oscillators ----------------------------------------------------------------------------
 // (the order is the song's and the API's: new ones go at the end)
-enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP, GRID, SWOOP, GLOBE, FLARE };
-constexpr int GENS = 13;
+enum class Gen : uint8_t { BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP, GRID, SWOOP, GLOBE, FLARE, LASER };
+constexpr int GENS = 14;
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
 // Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
 // the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
@@ -59,7 +59,7 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
 // glow and shadow, an airbrushed face), NEON (a glowing tube) or SOLID (flat, a hard shadow).
 constexpr int FONTS = 4, LOOKS = 4;
 void words(const std::string &text, uint32_t seed, int speed, int t, Frame &f, int note = -1, int font = 0, int look = 0);
-// The line art (43.10): GRID, SWOOP, GLOBE and FLARE.
+// The line art (43.10): GRID, SWOOP, GLOBE, FLARE and LASER.
 void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note);
 
 // ---- the chip's letters: 5 x 7 in a 6 x 8 cell (A-Z, 0-9 and some marks; lower case drawn as upper) --------------
@@ -149,7 +149,10 @@ struct Title {        // the karaoke lines (43.8): the one sung, the next; how f
   int sung = 0;       // letters of line 1 sung whole ...
   int frac = 0;       // ... and how far into the next, 0..255
   int dots = 0;       // the countdown: 0..4 dots over the line
-  bool on() const { return !line1.empty() || !line2.empty() || dots > 0; }
+  // the pitch bars (43.11): the singer's notes from half a bar back to a bar and a half on, in 1/16 steps from now
+  struct Bar { int start, len, note; };
+  std::vector<Bar> bars;  // (at most 64)
+  bool on() const { return !line1.empty() || !line2.empty() || dots > 0 || !bars.empty(); }
 };
 void titleDraw(const Title &title, Picture &pic);  // (Type.cpp)
 

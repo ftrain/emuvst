@@ -443,6 +443,32 @@ void lineArt(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
       for (int i = 0; i < PIXELS; ++i) f.px[size_t(i)] = uint8_t(clampi(acc[size_t(i)], 0, 255));
       break;
     }
+    case Gen::LASER: {
+      // A laser show: beams fanned from a point below the screen, sweeping back and forth (each its own phase), a
+      // bright spot where each leaves; the beams and their haze glowing. The octave sets how many.
+      glowPal();
+      int beams = clampi(6 + oct * 2, 3, 14), ox = W / 2 * 16, oy = (H + 8) * 16;
+      uint32_t s = seed ? seed : 1;
+      for (int b = 0; b < beams; ++b) {
+        s = s * 1103515245u + 12345u;
+        int ph = int(s >> 24), base = -48 + b * 96 / (beams > 1 ? beams - 1 : 1);  // fanned across the upper half turn
+        int a = 192 + base + sin8(tt * (2 + b % 3) / 2 + ph) * 22 / 127;          // 192: straight up
+        int ex = ox + sin8(a + 64) * 420 * 16 / 127, ey = oy + sin8(a) * 420 * 16 / 127;
+        line(L, ox, oy, ex, ey, 255);
+        line(L, ox + 8, oy, ex + 8, ey, 160);
+      }
+      if (seed & 2)  // a second fan from the left, across the first
+        for (int b = 0; b < beams / 2; ++b) {
+          int a = (b * 12 - beams * 3) & 255;
+          a = (a + sin8(tt + b * 40) * 16 / 127) & 255;  // about straight right (0), down a little, up a little
+          int sx = 0, sy = H / 3 * 16;
+          line(L, sx, sy, sx + sin8(a + 64) * 420 * 16 / 127, sy + sin8(a) * 420 * 16 / 127, 200);
+        }
+      for (int y = H - 14; y < H; ++y)  // the source's hot spot, below the screen's edge
+        for (int x = W / 2 - 16; x < W / 2 + 16; ++x) { int d = iabs(x - W / 2) * 2 + (H - y) * 3; if (d < 40) L[size_t(y * W + x)] = uint8_t(std::max<int>(L[size_t(y * W + x)], 255 - d * 5)); }
+      glowOut(4, 230);
+      break;
+    }
     default: break;
   }
 }
@@ -482,6 +508,31 @@ void titleDraw(const Title &tl, Picture &pic) {
         if (a) put(i, first ? (x * 16 + 8 < cut ? SUNG : WHITE) : GREY, a);
       }
   };
+  // the pitch bars: a dark band over the picture; the notes as bars by pitch across a window of two bars, now a
+  // quarter of the way in; what has passed gold, what is coming blue, the note under the line lit
+  if (!tl.bars.empty()) {
+    const int y0 = 98, y1 = 134, x0 = 8, xw = W - 16, span = 32 * 16, back = 8 * 16;
+    int lo = 127, hi = 0;
+    for (auto &b : tl.bars) lo = std::min(lo, b.note), hi = std::max(hi, b.note);
+    if (hi - lo < 12) { int m = (hi + lo) / 2; lo = m - 6, hi = m + 6; }
+    for (int y = y0; y < y1; ++y)
+      for (int x = 0; x < W; ++x) { Rgb15 &d = pic.px[size_t(y * W + x)]; d = rgb15(r15(d) / 3, g15(d) / 3, b15(d) / 3); }
+    int nowX = x0 + back * xw / span;
+    for (auto &b : tl.bars) {
+      int bx0 = x0 + (b.start + back) * xw / span, bx1 = x0 + (b.start + b.len + back) * xw / span - 1;
+      int by = y1 - 5 - (b.note - lo) * (y1 - y0 - 10) / (hi - lo);
+      bool under = bx0 <= nowX && bx1 >= nowX;
+      for (int x = std::max(bx0, x0); x <= std::min(bx1, x0 + xw - 1); ++x)
+        for (int dy = -2; dy <= 2; ++dy) {
+          int y = by + dy;
+          if ((x == bx0 || x == bx1) && (dy == -2 || dy == 2)) continue;  // its corners rounded
+          bool edge = dy == -2 || dy == 2 || x == bx0 || x == bx1;
+          Rgb15 c = x < nowX ? (edge ? rgb15(20, 12, 0) : rgb15(31, 24, 4)) : (edge ? rgb15(2, 10, 20) : under ? rgb15(18, 30, 31) : rgb15(6, 18, 30));
+          pic.px[size_t(y * W + x)] = c;
+        }
+    }
+    for (int y = y0; y < y1; ++y) pic.px[size_t(y * W + nowX)] = rgb15(31, 31, 31);
+  }
   draw(tl.line1, 168, 15, true);
   draw(tl.line2, 191, 11, false);
   for (int k = 0; k < (tl.dots > 4 ? 4 : tl.dots); ++k) {

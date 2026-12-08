@@ -54,6 +54,8 @@ const NUMS = [
   mnum('vid.scan', 'scan', 'SCANLINES', 0, 255, 'The odd lines darkened, as a tube shows them', v => v ? Math.round(v * 100 / 255) + '%' : 'OFF'),
   cueNum('vid.cueBar', 'bar', 'BAR', 0, 999, 'The bar the cue starts on'),
   cueNum('vid.cueBeats', 'beats', 'BEATS', 1, 64, 'How many beats a wipe takes'),
+  cueNum('vid.cueSoft', 'soft', 'SOFT', 0, 64, 'How soft the wipe\'s edge is. 0 is a hard line'),
+  cueNum('vid.cueBorder', 'border', 'BORDER', 0, 32, 'A band of colour along the wipe\'s edge. 0 is none'),
 ];
 const R = {}; for (const n of NUMS) R[n.id] = Object.assign({}, n.range, n.fmt ? { fmt: n.fmt } : {});
 const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -92,6 +94,8 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
     gen: (c, r) => ({ value: rnd(r, vid.STROBES.length) }), run: (c, a) => vid.masterOps(c.s, 'strobe', K.clamp(a.value | 0, 0, vid.STROBES.length - 1)) },
   { id: 'vid.kara', label: 'KARAOKE', icon: 'rename', tip: 'The singer\'s lines over the picture, sung a syllable at a time', on: c => !!vid.kara((c || C.ctx()).s).on, gen: () => ({}),
     run: c => { const k = vid.kara(c.s), ops = vid.karaOps(c.s, 'on', k.on ? 0 : 1); if (!k.on && k.t < 0) { const t = c.s.tracks.findIndex(tr => (tr.patterns || []).some(p => (p.notes || []).some(n => n.w))); if (t >= 0) ops.push(window.S88Ops.set(['video', 'kara', 't'], t)); } return ops; } },
+  { id: 'vid.karaBars', label: 'PITCH BARS', noIcon: 'its name', tip: 'The singer\'s notes as bars by pitch, over the lines', on: c => !!vid.kara((c || C.ctx()).s).bars, gen: () => ({}),
+    run: c => vid.karaOps(c.s, 'bars', vid.kara(c.s).bars ? 0 : 1) },
   { id: 'vid.karaFrom', label: 'SINGER', noIcon: 'a choice', tip: 'The track whose words the lines show', get: c => vid.kara(c.s).t + 1,
     gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => vid.karaOps(c.s, 't', K.clamp((a.value | 0) - 1, -1, c.s.tracks.length - 1)) },
   // clips
@@ -106,6 +110,9 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
     run: c => { const l = vid.cues(c.s), last = l[l.length - 1]; return vid.cueAddOps(c.s, last ? { bar: Math.min(999, last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: 0, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
   { id: 'vid.cueDel', label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
   cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
+  cueChoice('vid.cueBcol', 'bcol', 'BORDER COLOUR', vid.BCOLS, 'The colour of the band along the edge', true),
+  { id: 'vid.cueRev', label: 'REVERSE', icon: 'flip', tip: 'The wipe run the other way. An iris closes instead', on: (c, a) => !!((vid.cues((c || C.ctx()).s)[a.k | 0] || {}).rev),
+    gen: cueGen(() => ({})), run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'rev', (vid.cues(c.s)[a.k | 0] || {}).rev ? 0 : 1) },
   cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
   { id: 'vid.cueWipe', label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
     get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
@@ -208,10 +215,11 @@ function master(x, y, w, h, s) {
   panel(x, ky, w, 96, 'KARAOKE');
   const k = vid.kara(s);
   K.button('vid.kara', x + 8, ky + 26, 110, 18, { cmd: 'vid.kara', label: 'KARAOKE', icon: 'rename' });
+  K.button('vid.karaBars', x + 8, ky + 48, 110, 18, { cmd: 'vid.karaBars', label: 'PITCH BARS' });
   K.pick('vid.karaFrom', x + 124, ky + 26, w - 132, 18, bind('vid.karaFrom', {}, { label: 'SINGER', opts: ['NONE'].concat(s.tracks.map(t => t.name)) }));
   const tt = vid.titleNow;
-  K.elide('vid.kline', x + 8, ky + 60, w - 16, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
-  K.elide('vid.kline2', x + 8, ky + 76, w - 16, k.on && tt ? tt.l2 : '', 'g5', 'small');
+  K.elide('vid.kline', x + 124, ky + 57, w - 132, k.on ? (tt && tt.l1 ? tt.l1 : 'THE LINES SHOW WHILE THE SONG PLAYS') : 'OFF', 'g5', 'small');
+  K.elide('vid.kline2', x + 124, ky + 76, w - 132, k.on && tt ? tt.l2 : '', 'g5', 'small');
 }
 
 function clips(x, y, w, h, s) {
@@ -256,14 +264,20 @@ function wipes(x, y, w, h, s) {
   const nf = vid.wipeFamilies(), fams = Array.from({ length: nf }, (_, f) => vid.familyName(f));
   K.pick('vid.wipeFam', x + 8, y + 24, Math.min(170, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
   K.elide('vid.wfor', x + 186, y + 33, w - 194, cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : 'ADD A CUE TO GIVE IT A WIPE', cue ? 'ink' : 'g5', 'small');
+  // the cue's edge: SOFT, BORDER and its colour, REVERSE
+  const ey = y + 48, ec = K.cols(x + 8, w - 16, ['1fr', '1fr', '1fr', 22], 4), dis = cue ? {} : { disabled: true };
+  K.field('vid.cueSoft', ec[0][0], ey, ec[0][1], 18, bind('vid.cueSoft', { k }, Object.assign({ label: 'SOFT', lw: 34 }, dis)));
+  K.field('vid.cueBorder', ec[1][0], ey, ec[1][1], 18, bind('vid.cueBorder', { k }, Object.assign({ label: 'EDGE', lw: 34 }, dis)));
+  K.pick('vid.cueBcol', ec[2][0], ey, ec[2][1], 18, bind('vid.cueBcol', { k }, Object.assign({ label: null, opts: vid.BCOLS }, dis)));
+  K.button('vid.cueRev', ec[3][0], ey, ec[3][1], 18, Object.assign({ cmd: 'vid.cueRev', args: { k }, icon: 'flip' }, dis));
   const list = vid.familyOf(K.clamp(ui.fam | 0, 0, nf - 1)), cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16) / cols), th = Math.round(tw * 40 / 64) + 14;
-  const rows = Math.max(1, Math.floor((h - 76) / th)), per = cols * rows, pages = Math.max(1, Math.ceil(list.length / per));
+  const rows = Math.max(1, Math.floor((h - 100) / th)), per = cols * rows, pages = Math.max(1, Math.ceil(list.length / per));
   if (ui.page < 0) ui.page = cue ? Math.max(0, Math.floor(list.indexOf(cue.wipe | 0) / per)) : 0; // (opened from a cue: its page)
   const pg = K.clamp(ui.page | 0, 0, pages - 1), now = K.now();
   list.slice(pg * per, pg * per + per).forEach((id, j) => {
-    const tx = x + 8 + (j % cols) * tw, ty = y + 48 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16, on = cue && (cue.wipe | 0) === id;
+    const tx = x + 8 + (j % cols) * tw, ty = y + 72 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16, on = cue && (cue.wipe | 0) === id;
     G.fill(tx, ty, tw - 2, th - 2, on ? 'g14' : 'g11');
-    const ic = on ? vid.iconRunning(id, now) : vid.icon(id);
+    const ic = on ? vid.iconRunning(id, now, cue) : vid.icon(id);
     if (ic) G.image(ic, tx + 2, ty + 2, iw, ih); else G.fill(tx + 2, ty + 2, iw, ih, 'black');
     if (on) G.frame(tx, ty, tw - 2, th - 2, 'amber', 2);
     K.elide('vid.wn' + j, tx + 2, ty + ih + 9, iw, vid.wipeName(id), on ? 'ink' : 'g6', 'small');

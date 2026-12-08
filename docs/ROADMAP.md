@@ -433,8 +433,8 @@ audio never waits on a picture and the VST/AU can leave it out.
   played by the tracks' notes a frame late, moved by the chord track, SYLLABLES and LEVEL followers; nine generators
   (BARS, PLASMA, CYCLE, TUNNEL, STARS, NOISE, CUBE, WORDS, CLIP); the wipe ROM; the master (TRAILS, FRAME ECHO,
   STROBE, SCANLINES); cues (the video lane); clips imported from pictures and films; karaoke's lines and countdown;
-  the chip running whenever the song plays. WebGL decided against until the microcode (43.8). **Left**: karaoke's
-  pitch bars and live line, "render karaoke" (WebCodecs), the library of public-domain clips, the microcode, and the
+  the chip running whenever the song plays. WebGL decided against until the microcode (43.8). Pitch bars built (43.11).
+  **Left**: karaoke's live line and score (the microphone and a pitch tracker), "render karaoke" (WebCodecs), the library of public-domain clips, the microcode, and the
   new RIVER with its karaoke video (Paul's to judge).
 - Done: the VID tab walked by the UI tests; frame checksums as its goldens; RIVER's karaoke video rendered and
   watched by Paul; the library's credits complete.
@@ -504,4 +504,18 @@ with preview icons of their geometry."
 - Done: the page and a demo render looked at by Paul; the goldens for each new generator and wipe family.
 - Built (spec 43.10): the type ROM (SANS, WIDE, SERIF from OFL fonts, and PIXEL); WORDS's CHROME, AIRBRUSH, NEON and
   SOLID looks; the karaoke lines in SANS; GRID, SWOOP, GLOBE and FLARE; the WIPES sheet with icons of all 372 wipes.
-  Left: Paul to look at the page; a cue's SOFT, BORDER and REVERSE on the screen (the chip has them); laser lines.
+  Then (spec 43.11) a cue's SOFT, BORDER and REVERSE on the WIPES sheet, LASER, and karaoke's pitch bars.
+  Left: Paul to look at the page.
+
+## VSE-88: font cartridges (Paul, 2026-12-08)
+
+Paul: "We should add more fonts as cartridges or disks."
+
+- **Font cartridges**: more faces for WORDS and the titles, each a cartridge (or disk) the VSE-88 loads beside its
+  type ROM, as the ROM cards are for the sound chip: baked the same way (tools/vse_fontbake.cpp, 4 bits a pixel),
+  counted against the card's memory, every face under a licence we may ship with GPLv3 (the OFL; each listed in
+  ui/CREDITS.txt). The channel's FONT picks from the built-in four and the cartridges loaded.
+- A first set by the station-ident families of 1988: a condensed news face, a rounded one, a script, a stencil or
+  techno face, a slab, a monospaced terminal face, a heavy italic for sport. Each download asked for first.
+- The song keeps which cartridge and face it uses, and says so if it opens without it.
+- Done: the cartridges load and draw with the four looks; a golden per face; Paul has looked at them.
