@@ -272,7 +272,8 @@ function opCard(tr, pt, k, x, y, w, h, A, layers = []) {
   { const is = lifted ? ['A LAYER', 'LAYER'] : !heard && t !== 'OFF' ? ['MODULATOR', 'MOD'] : null, name = OPN[k] + ' · ' + t;
     const long = is ? name + ' · ' + is[0] : name; // (the short word when the long one does not fit)
     K.elide('op.t' + k, x + 48, y + 14, w - 96, !is || G.tw(long, 'head') <= w - 96 ? long : name + ' · ' + is[1], 'ink', 'head'); }
-  K.region(x + 44, y + 1, w - 92, chainOk(c, k) ? 25 : 42, { id: 'op.sel' + k, /* (above the tabs, when it has them) */ cmd: 'op.select', tip: 'Select operator ' + OPN[k] + (heard ? '' : ', a modulator'), click: () => C.exec('op.select', { k }) });
+  const wideHere = t === 'VOICE' && V.voiceWideOp && V.voiceWideOp(pt) === k; // (its NARROW button beside the name)
+  K.region(x + 44, y + 1, wideHere ? w - 200 : w - 92, chainOk(c, k) ? 25 : 42, { id: 'op.sel' + k, /* (above the tabs, when it has them) */ cmd: 'op.select', tip: 'Select operator ' + OPN[k] + (heard ? '' : ', a modulator'), click: () => C.exec('op.select', { k }) });
   K.button('op.init' + k, x + w - 44, y + 5, 19, 16, { cmd: 'op.init', args: { k }, label: '', flat: true });
   K.button('op.copy' + k, x + w - 22, y + 5, 19, 16, { cmd: 'op.copy', args: { k }, label: '', flat: true });
   // DRIVEN (section 38): the driver's tables that reach this operator; a click opens them
