@@ -46,7 +46,8 @@ module.exports = (H, assert) => {
   const inForce = c => LORES ? (c.scope === 'lores' || c.scope === loHi() || ((c.scope === 'global' || c.scope === 'ui') && !c.lores)) : !isLo(c) && (c.scope === 'global' || c.scope === 'ui' || c.scope === U.page);
   const settle = async () => { for (let k = 0; k < 4; ++k) await H.tick(1); H.frames(1); };
   // (on the virtual clock: a promise that waits on the screen's timers gets them; the wall clock only guards a hang)
-  const withTimeout = async (p, ms) => { let done = false, v; p.then(x => { done = true; v = x; }); return (await H.until(() => done, ms)) ? v : 'timeout'; };
+  // (a song with a cube saves 512 KB through a compression stream, a turn a chunk: more turns than 3 virtual seconds, still a fraction of a real one)
+  const withTimeout = async (p, ms) => { let done = false, v; p.then(x => { done = true; v = x; }); return (await H.until(() => done, 10 * ms, 4 * ms)) ? v : 'timeout'; };
 
   // the invariants after a step: a list of what broke
   async function check(step, edited = true) { // (edited false: the gesture made no undo step, so undo then redo has nothing new to try)

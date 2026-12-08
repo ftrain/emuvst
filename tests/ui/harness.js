@@ -177,8 +177,8 @@ function boot(opts = {}) {
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
   // for the plugin's answer or a timer waits this way, never a fixed sleep
   // (the screen's timers run on the virtual clock: while waiting it moves 5 ms a turn, up to ms of it; the wall clock
-  // only guards against a hang)
-  H.until = async (cond, ms = 4000) => { const t0 = Date.now(); for (let v = 0; !cond(); v += 5) { if (v > ms || Date.now() - t0 > 4 * ms) return false; now += 5; runTimers(); await new Promise(r => setImmediate(r)); } return true; };
+  // only guards against a hang, 4 ms of it for each virtual one unless real says)
+  H.until = async (cond, ms = 4000, real = 4 * ms) => { const t0 = Date.now(); for (let v = 0; !cond(); v += 5) { if (v > ms || Date.now() - t0 > real) return false; now += 5; runTimers(); await new Promise(r => setImmediate(r)); } return true; };
   H.tick = async (n = 1) => { for (let i = 0; i < n; ++i) { await new Promise(r => setImmediate(r)); runTimers(); } };
   H.wait = ms => { now += ms; runTimers(); };
   H.realSetTimeout = realSetTimeout;

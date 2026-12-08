@@ -42,7 +42,10 @@ module.exports = (H, assert) => {
   const found = new Set(); // (SCROLL_DUMP=1: what was found to scroll, printed)
   const TURNS = [[0, 40], [0, -40], [900, 0], [-900, 0]]; // (a long swipe of a trackpad: past a page of frames)
   // every region reachable here, turned: what scrolls has a bar, and nothing else shows where it is
-  function lintHere(bad) {
+  function lintHere(bad) { // (no tooltip: one left from an earlier test follows what scrolls under the pointer)
+    const th = K.tipHide; K.tipHide = true; try { lintHere1(bad); } finally { K.tipHide = th; }
+  }
+  function lintHere1(bad) {
     frame();
     for (const r of reachable()) {
       for (const [dx, dy] of TURNS) {

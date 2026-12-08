@@ -160,7 +160,10 @@ function aimAt(f) {
   const set = sets()[T.set], d = dimsOf(set);
   if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
   let m = op.morph ? O.clone(op.morph) : null;
-  if (!isAuto(m) || T.fresh) { const b = basePos(op, d); m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) })); T.fresh = false; }
+  if (!isAuto(m) || T.fresh) { // (a frame past 64, as in a resampled cube's 256: a point instead)
+    const b = basePos(op, d), fi = fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2]));
+    const from = fi <= 63 ? fi : { x: d[0] > 1 ? Math.round(b[0] / (d[0] - 1) * 127) : 0, y: d[1] > 1 ? Math.round(b[1] / (d[1] - 1) * 127) : 0, z: d[2] > 1 ? Math.round(b[2] / (d[2] - 1) * 127) : 0 };
+    m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from })); T.fresh = false; }
   const last = m.stages[m.stages.length - 1];
   const same = st => st && (st.x != null ? fIndex(d, ...stagePoint(st, d).map(Math.round)) === f : st.to === f);
   if (same(last)) { m.stages.pop(); setMorph(m); K.say('Took back the last leg'); return; }
@@ -315,7 +318,8 @@ function draw(r) {
     K.textField('tb.name', r.x + 388, hy, 110, 18, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, elide: true, tip: C.tipOf('table.rename') });
     K.button('tb.del', r.x + 502, hy, 26, 18, { cmd: 'table.delete', label: '' });
   }
-  K.button('tb.cube', r.x + r.w - 456, hy, 138, 18, { cmd: 'table.cube', font: 'small', on: !!(M.cubeJob && M.cubeJob.state === 1), label: M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' });
+  // (a user set's name and DELETE first: narrow, no room for it; SAMPLE's RESAMPLE TO CUBE has it)
+  if (r.w - 456 >= (set.rom ? 386 : 532)) K.button('tb.resample', r.x + r.w - 456, hy, 138, 18, { cmd: 'table.cube', font: 'small', on: !!(M.cubeJob && M.cubeJob.state === 1), label: M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' });
   K.button('tb.hear', r.x + r.w - 312, hy, 88, 18, { cmd: 'sound.audition', hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' });
   K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { cmd: 'table.use', icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink' });
   const live = useOk && plays ? livePos(op, d) : [T.frame % d[0], 0, 0];
@@ -624,7 +628,10 @@ function aimPoint(px, py, pz) {
   const set = sets()[T.set], d = dimsOf(set);
   if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
   let m = op.morph ? O.clone(op.morph) : null;
-  if (!isAuto(m) || T.fresh) { const b = basePos(op, d); m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) })); T.fresh = false; }
+  if (!isAuto(m) || T.fresh) { // (a frame past 64, as in a resampled cube's 256: a point instead)
+    const b = basePos(op, d), fi = fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2]));
+    const from = fi <= 63 ? fi : { x: d[0] > 1 ? Math.round(b[0] / (d[0] - 1) * 127) : 0, y: d[1] > 1 ? Math.round(b[1] / (d[1] - 1) * 127) : 0, z: d[2] > 1 ? Math.round(b[2] / (d[2] - 1) * 127) : 0 };
+    m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from })); T.fresh = false; }
   if (m.stages.length >= 8) { K.say('The path is full: eight legs at most'); return; }
   const last = m.stages[m.stages.length - 1], t = last ? last.time || 400 : 400, q = v => clamp(Math.round(v), 0, 127);
   m.stages.push({ x: q(px), y: q(py), z: q(pz), time: t, sync: 0 }); m.on = 1; m.mode = 'AUTO'; setMorph(m);

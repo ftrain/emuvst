@@ -8,7 +8,8 @@ module.exports = (H, assert) => {
   const T = {};
   const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
     assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
-  const tally = async () => { V.budgetAsk(); H.frames(1); for (let i = 0; i < 4; ++i) await H.tick(2); H.frames(1); return V.budgetRaw(); };
+  // (the song committed to the engine first, on the screen's clock; then the engine's own answer, and the page's copy refreshed)
+  const tally = async () => { H.wait(500); await H.tick(4); const R = await M.call('budget'); V.budgetAsk(); H.frames(1); for (let i = 0; i < 4; ++i) await H.tick(2); H.frames(1); return R; };
 
   T['memory: the gauge opens MEMORY; ROM, RAM and DISK as they fill; the card in its slot, in and out; what does not fit without it'] = async () => {
     const start = V.clone(M.song);
