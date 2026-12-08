@@ -145,6 +145,18 @@ int main() {
         check(l2 - e2 < l1 - e1 - 4, "keyed by the snare pad: not pumping on every kick (the snare plays on 2 and 4)");
         check(l3 - e3 > 8, "keyed by the whole kit: ducked on the beat");
         check(kick.st.mix.dynGr[1] >= 0, "the strip's dynamics are in the status");
+        // one key, two listeners (ENGINE-REVIEW change 8): the drums key the bass's COMPRESSOR (the kick pad) and a pad's
+        // VOCODER (the whole kit) at once; each hears what it hears alone
+        {
+            const std::string voc = "{\"type\":\"VOCODER\",\"p\":[50,50,50,50],\"mix\":100,\"key\":0}";
+            const Out both = render(song({ drumTrack(), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]"), sineTrack("PAD", 69, ",\"inserts\":[" + voc + "]") }), 2);
+            const Out compOnly = render(song({ drumTrack(), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]"), sineTrack("PAD", 69) }), 2);
+            const Out vocOnly = render(song({ drumTrack(), sineTrack("BASS", 33), sineTrack("PAD", 69, ",\"inserts\":[" + voc + "]") }), 2);
+            const Out plain = render(song({ drumTrack(), sineTrack("BASS", 33), sineTrack("PAD", 69) }), 2);
+            check(diffDb(both.t[1], compOnly.t[1]) < -120, "one key, two listeners: the bass's keyed COMPRESSOR as alone (" + std::to_string(diffDb(both.t[1], compOnly.t[1])) + " dB)");
+            check(diffDb(both.t[2], vocOnly.t[2]) < -120, "and the pad's VOCODER on the kit as alone (" + std::to_string(diffDb(both.t[2], vocOnly.t[2])) + " dB)");
+            check(diffDb(vocOnly.t[2], plain.t[2]) > -40, "the VOCODER does hear the kit (it changes the pad)");
+        }
         // a muted key track: what does it do? (ENGINE-REVIEW 3.2.2: keys are taken before everything)
         {
             const Out muted = render(song({ drumTrack(",\"mute\":1"), sineTrack("BASS", 33, ",\"inserts\":[" + comp + ",\"key\":0,\"keyPad\":0}]") }), 4);

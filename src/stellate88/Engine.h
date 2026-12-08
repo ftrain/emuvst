@@ -237,6 +237,11 @@ private:
     // ---- the MXA-88 desk (section 35): which pads of each DRUMS track play into their own strips (split), and which
     // tracks and pads a COMPRESSOR or NOISE GATE listens to (keys), worked out each block
     void deskMasks();
+    // the key tap a slot listens to (section 35; ENGINE-REVIEW change 8): track tr's voices whole (pad -1), or one of its
+    // pads'. A COMPRESSOR or NOISE GATE may take a pad; a VOCODER's modulator is always the whole track. false: no key.
+    // deskMasks fills the taps by this and the desk reads them by it, so what is filled is what is read
+    bool keyTap(const InsertSlot& s, int& tr, int& pad) const;
+    const float* keyTapBuf(int tr, int pad) const { return pad < 0 ? &keyBuf[size_t(tr * maxBlock)] : &keyPadBuf[size_t((tr * 8 + pad) * maxBlock)]; }
     float renderPadVoice(Voice& v, int t, int i0, int i1);
     Voice& voiceAt(int t, int vi); // vi 0..7 the track's voices, numVoices.. its layers' (docs/STELLATE88.md 1)
     void scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, int prog, bool singing, int from, double* lastFollow);

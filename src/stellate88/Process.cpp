@@ -183,10 +183,8 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     // the key a slot listens to (nullptr: the track itself, as ever); its own signal when it only high-passes it
     auto keyOf = [&](const InsertSlot& s, const float* L, const float* R) -> const float* {
         if (!insertKeyed(s.type)) return nullptr;
-        if (s.key >= 0 && s.key < S.nTracks) {
-            if (s.keyPad >= 0 && S.tracks[size_t(s.key)].mode == MODE_DRUMS) return &keyPadBuf[size_t((s.key * 8 + std::min(s.keyPad, 7)) * maxBlock)];
-            return &keyBuf[size_t(s.key * maxBlock)];
-        }
+        int kt, kp;
+        if (keyTap(s, kt, kp)) return keyTapBuf(kt, kp);
         if (s.keyHp <= 0) return nullptr;
         for (int i = 0; i < n; ++i) ownKey[size_t(i)] = (L[i] + R[i]) * 0.5f;
         return ownKey.data();
@@ -251,7 +249,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
             if (tr.inserts[size_t(k)].on && dspFits[t][k]) {
                 const uint32_t dice = k == 0 ? hash32(S.seed, uint32_t(t), 0x1A5u) : hash32(S.seed, uint32_t(t), 0x1A5u + uint32_t(k));
                 const InsertSlot& own = tr.inserts[size_t(k)];
-                tctx.side = own.type == INS_VOCODER && own.key >= 0 && own.key < S.nTracks && own.key != t ? &keyBuf[size_t(own.key * maxBlock)] : nullptr;
+                { int kt, kp; tctx.side = own.type == INS_VOCODER && keyTap(own, kt, kp) && kt != t ? keyTapBuf(kt, kp) : nullptr; } // (a VOCODER's modulator: its tap)
                 if (!tr.genT) { inserts[t][k].process(own, aL[t], aR[t], n, clk, dice, &tctx, keyOf(own, aL[t], aR[t])); continue; }
                 InsertSlot is = own; // moved: its four parameters (INSERT n P1..P4), its mix, its key's high-pass
                 for (int q = 0; q < 4; ++q) is.p[q] = tmove(t, dIns + k * 5 + q, is.p[q]);

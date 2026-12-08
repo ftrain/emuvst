@@ -588,16 +588,25 @@ float Engine::renderPadVoice(Voice& v, int t, int i0, int i1) {
     return pk;
 }
 
+bool Engine::keyTap(const InsertSlot& s, int& tr, int& pad) const {
+    const Song& S = cur->song;
+    const bool voc = s.type == INS_VOCODER; // (section 37: its modulator, the whole track)
+    if (!(insertKeyed(s.type) || voc) || s.key < 0 || s.key >= S.nTracks) return false;
+    tr = s.key;
+    pad = !voc && s.keyPad >= 0 && S.tracks[size_t(s.key)].mode == MODE_DRUMS ? std::min(s.keyPad, 7) : -1;
+    return true;
+}
+
 void Engine::deskMasks() {
     const Song& S = cur->song;
     trackKeyMask = 0;
     for (int t = 0; t < numTracks; ++t) { padSplit[t] = 0; padKeyMask[t] = 0; }
     static const int dPad = destIndex("PAD 1 LEVEL");
     auto key = [&](const InsertSlot& s) {
-        const bool voc = s.type == INS_VOCODER; // (section 37: its modulator, the whole track)
-        if (!(insertKeyed(s.type) || voc) || s.key < 0 || s.key >= S.nTracks || !s.on) return;
-        if (!voc && s.keyPad >= 0 && S.tracks[size_t(s.key)].mode == MODE_DRUMS) padKeyMask[s.key] |= 1 << s.keyPad;
-        else trackKeyMask |= 1 << s.key;
+        int kt, kp;
+        if (!s.on || !keyTap(s, kt, kp)) return;
+        if (kp >= 0) padKeyMask[kt] |= 1 << kp;
+        else trackKeyMask |= 1 << kt;
     };
     for (int t = 0; t < S.nTracks; ++t) {
         const Track& tr = S.tracks[size_t(t)];

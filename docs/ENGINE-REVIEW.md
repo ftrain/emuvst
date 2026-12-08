@@ -24,7 +24,7 @@ claims from the literature quoted from memory, say so.
 | 5 | The singer: test the pitch against the singer's own F0 (ground truth) and the tracker only for what the ear hears; fix the tracker's decimation and stop folding octaves; then retune vibrato extent, flutter and drift from the literature, by listening | VOICE presets and the sung demos move (step 3 only) | none | medium |
 | 6 | The DSP-88's reverb energy computed from the program (an impulse at set time, off the audio thread) instead of a table measured at one damping | none | ~ms per setting change, off the audio thread | low |
 | 7 | Cheap bit-exact CPU and memory work: StripEq's static-coefficient path; insert programs' memory allocated when chosen (53 MB prepared at 48 kHz, 127 MB at 96 kHz today) | none | StripEq ~3.5% of a render to ~1%; memory down by an amount to measure | low |
-| 8 | The MXA-88 key bus: a declared key tap per track with its consumers listed, instead of one buffer and a mask that two features both write into | none | none | low |
+| 8 | **Made 2026-12-08 (`Engine::keyTap`).** The MXA-88 key bus: a declared key tap per track with its consumers listed, instead of one buffer and a mask that two features both write into | none | none | low |
 | 9 | Floating-point contraction made explicit (`-ffp-contract`), and a native-against-wasm render compared within a tolerance | all goldens move once, if contraction is turned off | small | medium |
 | 10 | The ISD-88 slot model: a per-voice slot for the filter and the DAC's grit, if Paul wants the budget to track real cost; SIMD across unison for MONO and LEGATO tracks, measured first | none for the first; goldens move for the second (summation order) | the second: a MONO supersaw lead ~2-3x faster (estimate) | design call |
 
