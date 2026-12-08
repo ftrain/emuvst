@@ -11,7 +11,7 @@ const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, labe
 const wide = rw => rw.row ? Object.assign(rw, { row: rw.row.map(c => c && c.btn && c.btn.w ? Object.assign({ w: c.btn.w }, c) : c) }) : rw;
 let lfoK = 0;
 C.defs('lores', [
-  { id: 'lo.lfo', label: (c, a) => 'LFO ' + ((a.k | 0) + 1), noIcon: 'its number', on: (c, a) => lfoK === a.k, when: (c, a) => a.k >= 0 && a.k < ML().NL(), tip: (c, a) => 'Show LFO ' + ((a.k | 0) + 1),
+  { id: 'lo.lfo', args: { k: 'int' }, label: (c, a) => 'LFO ' + ((a.k | 0) + 1), noIcon: 'its number', on: (c, a) => lfoK === a.k, when: (c, a) => a.k >= 0 && a.k < ML().NL(), tip: (c, a) => 'Show LFO ' + ((a.k | 0) + 1),
     gen: (c, r) => ({ k: Math.floor(r() * ML().NL()) }), run: (c, a) => { lfoK = a.k; } },
 ]);
 

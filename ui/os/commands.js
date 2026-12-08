@@ -5,7 +5,10 @@
 //     value?: { path(ctx, args), min, max, def, step, fmt, opts } (a control bound to a place in the song: its range
 //     and default from the schema there), confirm?: {title, text, ok}, prompt?: {title, text, value(ctx), max},
 //     gen?(ctx, rnd) -> args (what the fuzz walk passes it; null when it cannot run now),
-//     needs?(ctx) -> [id, args] | null (the step that brings it within reach when it cannot run: the walk takes it) }
+//     needs?(ctx) -> [id, args] | null (the step that brings it within reach when it cannot run: the walk takes it),
+//     args: { name: type } (what it may be given: 'int', 'num', 'bool', 'str', 'fn', 'obj', 'list', 'null' or 'any', several
+//     joined by '|', '?' at the end when it may be left out; a value command's value, and a prompt's answer, are
+//     declared by the value and the prompt, never here). C.exec checks what it is given against it }
 // Widgets name a command (K.button(id, ..., {cmd, args}) or C.bind(cmd, args) for a value); their label, icon and
 // tooltip come from here. A key goes to the command of the page first, then the everywhere ones. Commands are pages'
 // too: each page's file registers its own with C.defs. Defines window.S88C.
@@ -67,8 +70,30 @@ C.keyName = k => k.replace('cmd+', '⌘').replace('shift+', '⇧').replace('alt+
 // o: {confirmed} (the walk and a dialog's OK skip the question), {merge} (a drag: one undo step)
 // why a command cannot run now, in plain words ('' if it can, or nothing is said)
 C.whyNot = (id, args) => { const c = reg.get(id); if (!c || !c.whyNot || C.when(id, args)) return ''; try { return call(c.whyNot, C.ctx(), args, '') || ''; } catch (e) { return ''; } };
+// what a command was given that its declaration does not allow ([] when all is well): a name it does not take, a
+// name it needs and lacks, a value of the wrong type. (Not a refusal: C.exec says so on the console, and the tests
+// fail on it.)
+/** @type {Record<string, (v: any) => boolean>} */
+const TYPES = { int: Number.isInteger, num: v => typeof v === 'number' && isFinite(v), bool: v => typeof v === 'boolean', str: v => typeof v === 'string',
+  fn: v => typeof v === 'function', obj: v => !!v && typeof v === 'object' && !Array.isArray(v), list: Array.isArray, null: v => v === null, any: () => true };
+C.TYPES = TYPES;
+C.checkArgs = (id, args) => {
+  const c = reg.get(id); if (!c || !c.args) return [];
+  /** @type {string[]} */
+  const out = [], decl = c.args, a = args || {};
+  for (const k in a) {
+    if (a[k] === undefined) continue;
+    if (k === 'value' && (c.value || c.prompt) && !decl.value) continue;
+    const t = decl[k]; if (!t) { out.push(id + ': takes no ' + k); continue; }
+    if (!t.replace(/\?$/, '').split('|').some(x => { const f = TYPES[x]; if (!f) throw new Error(id + ': no type ' + x); return f(a[k]); })) out.push(id + ': ' + k + ' is ' + JSON.stringify(a[k]) + ', not ' + t);
+  }
+  for (const k in decl) if (!decl[k].endsWith('?') && a[k] === undefined) out.push(id + ': needs ' + k);
+  return out;
+};
+C.argErrors = []; // (what C.checkArgs found, for the tests)
 C.exec = (id, args = {}, o = {}) => {
   const c = reg.get(id); if (!c) throw new Error('no command ' + id);
+  { const bad = C.checkArgs(id, args); if (bad.length) { C.argErrors.push(...bad); if (typeof console !== 'undefined') console.error('command arguments: ' + bad.join('; ')); } }
   const ctx = C.ctx();
   if (c.when && !c.when(ctx, args)) { const w = c.whyNot ? call(c.whyNot, ctx, args, '') : ''; if (w && window.S88K && window.S88K.say) window.S88K.say(w); return false; } // (whyNot: in plain words, why it cannot run now)
   if (c.confirm && !o.confirmed) {
@@ -181,6 +206,8 @@ C.lint = () => {
     if (!c.icon && !c.noIcon) out.push(c.id + ': no icon (or noIcon: why)');
     if (!c.run && !c.value && c.scope !== 'ui') out.push(c.id + ': does nothing');
     if (!c.gen && c.scope !== 'ui') out.push(c.id + ': no gen (the walk cannot reach it)');
+    if (!c.args) out.push(c.id + ': no args (declare what it takes: {} for nothing)');
+    else for (const k in c.args) for (const x of c.args[k].replace(/\?$/, '').split('|')) if (!TYPES[x]) out.push(c.id + ': ' + k + ' has no type ' + x);
   }
   return out;
 };
@@ -188,10 +215,10 @@ C.lint = () => {
 // ======================================================================= the toolkit's own gestures (scope 'ui')
 // Regions that only scroll, type into a field, or choose in an open menu: the command is the toolkit's.
 C.defs('ui', [
-  { id: 'view.scroll', label: 'SCROLL', noIcon: 'a gesture', tip: 'Scroll', gen: () => ({}), run: () => null },
-  { id: 'text.type', label: 'TYPE', noIcon: 'a gesture', tip: 'Type. Enter keeps it, Escape cancels', gen: () => ({}), run: () => null },
-  { id: 'menu.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose an item', gen: () => ({}), run: () => null },
-  { id: 'list.choose', label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose a row', gen: () => ({}), run: () => null },
-  { id: 'dialog.answer', label: 'ANSWER', noIcon: 'a gesture', tip: 'Answer the question', gen: () => ({}), run: () => null },
+  { id: 'view.scroll', args: {}, label: 'SCROLL', noIcon: 'a gesture', tip: 'Scroll', gen: () => ({}), run: () => null },
+  { id: 'text.type', args: {}, label: 'TYPE', noIcon: 'a gesture', tip: 'Type. Enter keeps it, Escape cancels', gen: () => ({}), run: () => null },
+  { id: 'menu.choose', args: {}, label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose an item', gen: () => ({}), run: () => null },
+  { id: 'list.choose', args: {}, label: 'CHOOSE', noIcon: 'a gesture', tip: 'Choose a row', gen: () => ({}), run: () => null },
+  { id: 'dialog.answer', args: {}, label: 'ANSWER', noIcon: 'a gesture', tip: 'Answer the question', gen: () => ({}), run: () => null },
 ]);
 })();

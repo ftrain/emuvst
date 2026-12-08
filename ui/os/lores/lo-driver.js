@@ -20,7 +20,7 @@ const selOf = (c, k) => clamp(U.drv.row[k] | 0, 0, Math.max(0, rowsOf(c, k).leng
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 
 C.defs('lores', [
-  { id: 'lo.drv.tab', label: (c, a) => TNAME[a.tab | 0], noIcon: 'its name', on: (c, a) => tab() === a.tab, when: (c, a) => a.tab >= 0 && a.tab < 4,
+  { id: 'lo.drv.tab', args: { tab: 'int' }, label: (c, a) => TNAME[a.tab | 0], noIcon: 'its name', on: (c, a) => tab() === a.tab, when: (c, a) => a.tab >= 0 && a.tab < 4,
     tip: (c, a) => ['Notes over the played one, a tick each', 'The wave, tick by tick', 'The pulse width, tick by tick', 'The cutoff, tick by tick'][a.tab | 0],
     gen: (c, r) => ({ tab: Math.floor(r() * 4) }), run: (c, a) => { U.drv.lo = a.tab; } },
 ]);

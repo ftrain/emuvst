@@ -12,7 +12,7 @@ const SEND_COL = ['t3', 't5', 't6'];
 const B = (cmd, args, label, icon, o) => ({ btn: Object.assign({ cmd, args, label, icon: icon || null }, o || {}) });
 const perf = (t, k, label, col) => ({ draw: (x, y, w, h) => LO.perfBar('lo.mx.' + k + '.' + t, t, k, x, y, w, h, { label, col }) });
 C.defs('lores', [
-  { id: 'lo.fx', label: (c, a) => 'EFFECT ' + 'ABC'[a.k] , noIcon: 'its letter', on: (c, a) => (U.lo.fx | 0) === a.k, when: (c, a) => a.k >= 0 && a.k < 3, tip: (c, a) => 'Effect ' + 'ABC'[a.k] + ': ' + ((M.song.fx[a.k] || {}).type || 'OFF'), gen: (c, r) => ({ k: Math.floor(r() * 3) }), run: (c, a) => { U.lo.fx = a.k; } },
+  { id: 'lo.fx', args: { k: 'int' }, label: (c, a) => 'EFFECT ' + 'ABC'[a.k] , noIcon: 'its letter', on: (c, a) => (U.lo.fx | 0) === a.k, when: (c, a) => a.k >= 0 && a.k < 3, tip: (c, a) => 'Effect ' + 'ABC'[a.k] + ': ' + ((M.song.fx[a.k] || {}).type || 'OFF'), gen: (c, r) => ({ k: Math.floor(r() * 3) }), run: (c, a) => { U.lo.fx = a.k; } },
 ]);
 const head = (r, p, title) => { const b = LO.header(r, p); return b; };
 

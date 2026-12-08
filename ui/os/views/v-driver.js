@@ -77,23 +77,23 @@ const DRV_KEYS = { rate: 'Ticks a second: 50, 60, twice or four times 50, or wit
 const auditionNote = c => c.drum ? (patchOf(c).note != null ? patchOf(c).note : 36 + U.pad) : clamp(60 + (U.oct | 0) * 12, 24, 96);
 
 C.defs('driver', [
-  { id: 'drv.add', label: 'ADD A DRIVER', short: 'ADD A DRIVER', icon: 'plus', when: c => !hasDrv(c), tip: 'Give this sound a driver: four tick tables, all empty', gen: () => ({}),
+  { id: 'drv.add', args: {}, label: 'ADD A DRIVER', short: 'ADD A DRIVER', icon: 'plus', when: c => !hasDrv(c), tip: 'Give this sound a driver: four tick tables, all empty', gen: () => ({}),
     run: c => { K.say('A driver for ' + (patchOf(c).name || 'the sound')); return [O.set(DP(c), D.newDriver())]; } },
-  { id: 'drv.remove', label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', when: hasDrv, needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
+  { id: 'drv.remove', args: {}, label: 'REMOVE THE DRIVER', short: 'REMOVE', icon: 'del', when: hasDrv, needs: needDrv, tip: 'Take the driver off: the sound plays as it did before', gen: () => ({}),
     run: c => { K.say('The driver is off'); return [O.set(DP(c), undefined)]; } },
-  { id: 'menu.drvPreset', label: 'STARTS', short: 'STARTS', icon: 'star', tip: 'Start from a program: chord arps, drums, sweeps, vibrato', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'drv.preset', label: (c, a) => a.name || 'A START', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),
+  { id: 'menu.drvPreset', args: { open: 'fn?' }, label: 'STARTS', short: 'STARTS', icon: 'star', tip: 'Start from a program: chord arps, drums, sweeps, vibrato', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'drv.preset', args: { name: 'str' }, label: (c, a) => a.name || 'A START', icon: 'star', when: (c, a) => !!D.DRV_PRESETS.find(p => p.name === a.name),
     tip: (c, a) => (D.DRV_PRESETS.find(p => p.name === a.name) || {}).tip || 'A driver program', gen: (c, r) => ({ name: D.DRV_PRESETS[rnd(r, D.DRV_PRESETS.length)].name }),
     run: (c, a) => {
       const p = D.DRV_PRESETS.find(x => x.name === a.name), pt = patchOf(c), d = Object.assign(D.newDriver(), O.clone(p.drv));
       [1, 2].forEach(tab => { if (d[TABS[tab]].rows.length && allMask(pt, tab)) d[TABS[tab]].ops = allMask(pt, tab); }); // (on the operators it can drive)
       K.say('Driver: ' + p.name); return [O.set(DP(c), d)];
     } },
-  { id: 'drv.value', label: 'A DRIVER SETTING', noIcon: 'a field', when: (c, a) => hasDrv(c) && !!DRV_KEYS[a.key], needs: needDrv, tip: (c, a) => DRV_KEYS[a.key] || 'A driver setting',
+  { id: 'drv.value', args: { key: 'str' }, label: 'A DRIVER SETTING', noIcon: 'a field', when: (c, a) => hasDrv(c) && !!DRV_KEYS[a.key], needs: needDrv, tip: (c, a) => DRV_KEYS[a.key] || 'A driver setting',
     value: { path: (c, a) => DP(c, ...String(a.key).split('.')), min: (c, a) => (DRV_RANGE[a.key] || [0])[0], max: (c, a) => (DRV_RANGE[a.key] || [0, 1])[1], def: (c, a) => (DRV_RANGE[a.key] || [0, 1, 0])[2] },
     gen: (c, r) => { if (!hasDrv(c)) return null; const keys = Object.keys(DRV_KEYS), key = keys[rnd(r, keys.length)], [lo, hi] = DRV_RANGE[key]; return { key, value: lo + rnd(r, hi - lo + 1) }; } },
   // a table's target: the operators WAVE and PULSE drive (k 0..3 one of them, 4 every one it can drive)
-  { id: 'drv.ops', label: 'THE OPERATORS IT DRIVES', noIcon: 'its letter', needs: needDrv,
+  { id: 'drv.ops', args: { k: 'int', tab: 'int' }, label: 'THE OPERATORS IT DRIVES', noIcon: 'its letter', needs: needDrv,
     when: (c, a) => hasDrv(c) && (a.tab === 1 || a.tab === 2) && (a.k === 4 ? allMask(patchOf(c), a.tab) > 0 : a.k >= 0 && a.k < 4 && (drivable(patchOf(c), a.tab, a.k) || !!((maskOf(c, a.tab) >> a.k) & 1))),
     whyNot: (c, a) => { const op = (patchOf(c).ops || [])[a.k] || {}; return a.k === 4 ? 'No operator here has a ' + (a.tab === 1 ? 'wave' : 'pulse') + ' for it to drive'
       : 'Operator ' + OPN[a.k | 0] + ' is ' + (op.type || 'OFF') + '. ' + TNAME[a.tab | 0] + ' drives ' + DRIVES[a.tab === 2 ? 2 : 1].join(' and ') + ' operators'; },
@@ -101,10 +101,10 @@ C.defs('driver', [
     tip: (c, a) => a.k === 4 ? TNAME[a.tab] + ' drives every operator it can' : TNAME[a.tab] + ' drives operator ' + OPN[a.k] + ', ' + (((patchOf(c).ops || [])[a.k] || {}).type || 'OFF'),
     gen: (c, r) => hasDrv(c) ? { tab: 1 + rnd(r, 2), k: rnd(r, 5) } : null,
     run: (c, a) => { const cur = maskOf(c, a.tab), nv = a.k === 4 ? allMask(patchOf(c), a.tab) : cur ^ (1 << a.k); return nv === cur ? [] : [O.set(DP(c, TABS[a.tab], 'ops'), nv)]; } },
-  { id: 'drv.row.sel', label: 'A ROW', noIcon: 'its number', when: (c, a) => a.i >= 0 && a.i < rowsOf(c, a.tab).length, needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(),
+  { id: 'drv.row.sel', args: { i: 'int', tab: 'int' }, label: 'A ROW', noIcon: 'its number', when: (c, a) => a.i >= 0 && a.i < rowsOf(c, a.tab).length, needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(),
     tip: (c, a) => 'Row ' + hex(a.i | 0) + ' of ' + TNAME[a.tab | 0] + ': click to pick it', gen: (c, r) => { const k = rnd(r, 4), n = rowsOf(c, k).length; return n ? { tab: k, i: rnd(r, n) } : null; },
     run: (c, a) => { U.drv.row[a.tab] = a.i; U.drv.tab = a.tab; } },
-  { id: 'drv.row.add', label: (c, a) => ['ADD A ROW', 'ADD A LOOP', 'ADD AN END'][a.c | 0], short: (c, a) => ['ROW', 'LOOP', 'END'][a.c | 0], icon: (c, a) => ['plus', 'loop', 'stop'][a.c | 0],
+  { id: 'drv.row.add', args: { c: 'int', tab: 'int' }, label: (c, a) => ['ADD A ROW', 'ADD A LOOP', 'ADD AN END'][a.c | 0], short: (c, a) => ['ROW', 'LOOP', 'END'][a.c | 0], icon: (c, a) => ['plus', 'loop', 'stop'][a.c | 0],
     when: (c, a) => hasDrv(c) && a.tab >= 0 && a.tab < 4 && rowsOf(c, a.tab).length < MAXROWS, needs: needDrv,
     tip: (c, a) => ['A row after the one picked: a tick of the same', 'Go back to a row from here: the table loops', 'Stop here and hold the last row'][a.c | 0],
     gen: (c, r) => hasDrv(c) ? { tab: rnd(r, 4), c: rnd(r, 3) } : null,
@@ -114,13 +114,13 @@ C.defs('driver', [
       U.drv.row[a.tab] = at; U.drv.tab = a.tab;
       return [O.insert(DP(c, TABS[a.tab], 'rows'), at, it)];
     } },
-  { id: 'drv.row.del', label: 'DELETE THE ROW', short: 'DEL', icon: 'del', when: (c, a) => hasDrv(c) && a.tab >= 0 && a.tab < 4 && rowsOf(c, a.tab).length > 0,
+  { id: 'drv.row.del', args: { tab: 'int' }, label: 'DELETE THE ROW', short: 'DEL', icon: 'del', when: (c, a) => hasDrv(c) && a.tab >= 0 && a.tab < 4 && rowsOf(c, a.tab).length > 0,
     needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(), tip: 'Delete the row picked', gen: (c, r) => { const k = rnd(r, 4); return rowsOf(c, k).length ? { tab: k } : null; },
     run: (c, a) => { const at = selOf(c, a.tab); U.drv.row[a.tab] = Math.max(0, at - 1); return [O.remove(DP(c, TABS[a.tab], 'rows'), at)]; } },
-  { id: 'drv.clear', label: 'CLEAR THE TABLE', short: 'CLEAR', icon: 'init', when: (c, a) => hasDrv(c) && a.tab >= 0 && a.tab < 4 && rowsOf(c, a.tab).length > 0,
+  { id: 'drv.clear', args: { tab: 'int' }, label: 'CLEAR THE TABLE', short: 'CLEAR', icon: 'init', when: (c, a) => hasDrv(c) && a.tab >= 0 && a.tab < 4 && rowsOf(c, a.tab).length > 0,
     needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(), tip: (c, a) => 'Clear the ' + TNAME[a.tab | 0] + ' table: no rows', gen: (c, r) => { const k = rnd(r, 4); return rowsOf(c, k).length ? { tab: k } : null; },
     run: (c, a) => { U.drv.row[a.tab] = 0; return [O.set(DP(c, TABS[a.tab], 'rows'), [])]; } },
-  { id: 'drv.row.value', label: 'A ROW SETTING', noIcon: 'a field', when: (c, a) => { const r = rowsOf(c, a.tab)[a.i]; return !!r && ROWKEYS.hasOwnProperty(a.key); },
+  { id: 'drv.row.value', args: { i: 'int', key: 'str', tab: 'int' }, label: 'A ROW SETTING', noIcon: 'a field', when: (c, a) => { const r = rowsOf(c, a.tab)[a.i]; return !!r && ROWKEYS.hasOwnProperty(a.key); },
     needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(),
     tip: (c, a) => ({ t: 'How many ticks the row lasts', m: ['Semitones over the note, or a note of its own', '', 'Set the width, or add to it each tick', 'Set the cutoff, or add to it each tick'][a.tab | 0] || 'Its mode',
       r: 'The resonance from this row on (KEEP leaves it)', v: ['Semitones, or the note', 'The wave from this row on', 'The width, or how much a tick', 'The cutoff, or how much a tick'][a.tab | 0] })[a.key] || 'A row setting',
@@ -129,24 +129,24 @@ C.defs('driver', [
       also: (c, a, v) => { const r = rowsOf(c, a.tab)[a.i]; return a.key === 'm' && r && v !== r.m ? [O.set(DP(c, TABS[a.tab], 'rows', a.i, 'v'), modeStart(a.tab, v, r.v | 0))] : []; } },
     gen: (c, r) => { const k = rnd(r, 4), rows = rowsOf(c, k); if (!rows.length) return null; const i = rnd(r, rows.length), w = rows[i], key = ['t', 'v', k === 0 || k >= 2 ? 'm' : 't', k === 3 ? 'r' : 'v'][rnd(r, 4)];
       const rg = key === 'v' ? vRange(k, w) : ROWKEYS[key]; return { tab: k, i, key, value: rg[0] + rnd(r, rg[1] - rg[0] + 1) }; } },
-  { id: 'drv.row.flag', label: 'A WAVE FLAG', noIcon: 'its letter', when: (c, a) => !!rowsOf(c, 1)[a.i] && [1, 2, 4, 8].includes(a.bit),
+  { id: 'drv.row.flag', args: { bit: 'int', i: 'int' }, label: 'A WAVE FLAG', noIcon: 'its letter', when: (c, a) => !!rowsOf(c, 1)[a.i] && [1, 2, 4, 8].includes(a.bit),
     needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 1, c: 0 }] : needDrv(), on: (c, a) => !!(((rowsOf(c, 1)[a.i] || {}).f | 0) & a.bit),
     tip: (c, a) => (FLAGS.find(f => f[1] === a.bit) || ['', 0, 'A flag'])[2], gen: (c, r) => { const n = rowsOf(c, 1).length; return n ? { i: rnd(r, n), bit: [1, 2, 4, 8][rnd(r, 4)] } : null; },
     run: (c, a) => { const w = rowsOf(c, 1)[a.i]; return [O.set(DP(c, 'wave', 'rows', a.i, 'f'), (w.f | 0) ^ a.bit)]; } },
-  { id: 'drv.scroll', label: 'SCROLL THE TABLE', icon: (c, a) => a.d < 0 ? 'up' : 'down', when: (c, a) => a.tab >= 0 && a.tab < 4 && (a.d < 0 ? U.drv.scroll[a.tab] > 0 : U.drv.scroll[a.tab] < rowsOf(c, a.tab).length - 1),
+  { id: 'drv.scroll', args: { d: 'int', tab: 'int' }, label: 'SCROLL THE TABLE', icon: (c, a) => a.d < 0 ? 'up' : 'down', when: (c, a) => a.tab >= 0 && a.tab < 4 && (a.d < 0 ? U.drv.scroll[a.tab] > 0 : U.drv.scroll[a.tab] < rowsOf(c, a.tab).length - 1),
     tip: (c, a) => a.d < 0 ? 'Up the table' : 'Down the table', gen: (c, r) => ({ tab: rnd(r, 4), d: r() < 0.5 ? -1 : 1 }), needs: (c) => hasDrv(c) ? ['drv.row.add', { tab: 0, c: 0 }] : needDrv(),
     run: (c, a) => { U.drv.scroll[a.tab] = Math.max(0, (U.drv.scroll[a.tab] | 0) + a.d * 4); } },
-  { id: 'op.trick', label: 'A CHIP TRICK', noIcon: 'a choice', when: (c, a) => !!(patchOf(c).ops || [])[a.k] && (a.key === 'sync' || a.key === 'ring'),
+  { id: 'op.trick', args: { k: 'int', key: 'str' }, label: 'A CHIP TRICK', noIcon: 'a choice', when: (c, a) => !!(patchOf(c).ops || [])[a.k] && (a.key === 'sync' || a.key === 'ring'),
     tip: (c, a) => a.key === 'sync' ? 'Hard sync: it restarts when that operator comes round' : 'Ring: its sign flips with that operator, the STELLATE 84 way',
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: 0, max: 4, def: 0 }, gen: (c, r) => ({ k: rnd(r, 4), key: r() < 0.5 ? 'sync' : 'ring', value: rnd(r, 5) }) },
   // AUDITION: a note held with the tables running (down plays it, up lets it go into its release); not an edit
-  { id: 'sound.audition', label: 'AUDITION', short: 'AUDITION', icon: 'speaker', tip: 'Hold to hear a note as it plays now. Let go to hear its release',
+  { id: 'sound.audition', args: { on: 'bool?', tap: 'bool?' }, label: 'AUDITION', short: 'AUDITION', icon: 'speaker', tip: 'Hold to hear a note as it plays now. Let go to hear its release',
     gen: () => ({ tap: true }),
     run: (c, a) => { const n = auditionNote(c); if (M.start) M.start(); if (a.on || a.tap) { U.drv.held = { t: c.t, n }; if (M.noteOn) M.noteOn(c.t, n, 100); }
       if (a.tap || a.on === false) { const h = U.drv.held || { t: c.t, n }; U.drv.held = null; if (M.noteOff) M.noteOff(h.t, h.n); } } },
 ]);
 // the walk reaches the page from SOUND's button too
-C.def({ id: 'sound.toDriver', scope: 'sound', label: 'OPEN THE DRIVER', short: 'DRIVER', icon: 'driver', tip: 'The driver: arps, waves, pulse and filter, a tick at a time', gen: () => ({}), run: () => V.go('driver') });
+C.def({ id: 'sound.toDriver', args: {}, scope: 'sound', label: 'OPEN THE DRIVER', short: 'DRIVER', icon: 'driver', tip: 'The driver: arps, waves, pulse and filter, a tick at a time', gen: () => ({}), run: () => V.go('driver') });
 
 // ======================================================================= the driver, run on the screen
 // The engine's driverTick (src/stellate88/Synth.cpp), tick by tick, for the pictures: each table's row, where it entered

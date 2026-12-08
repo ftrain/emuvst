@@ -41,6 +41,8 @@ interface CommandSpec {
   keyArgs?(ctx: CommandCtx, key: string, e?: KeyboardEvent): CommandArgs;
   gen?(ctx: CommandCtx, rnd: () => number): CommandArgs | null;
   needs?(ctx: CommandCtx): [string, CommandArgs] | null;
+  /** what it may be given: name -> 'int' | 'num' | 'bool' | 'str' | 'fn' | 'obj' | 'list' | 'null' | 'any', joined by '|', '?' when optional */
+  args?: Record<string, string>;
   [k: string]: any;
 }
 /** a command's range for a control (C.range) */
@@ -74,6 +76,9 @@ interface S88CApi {
   forKey(key: string, page?: string): CommandSpec | null;
   key(e: KeyboardEvent): boolean;
   collisions(): string[];
+  TYPES: Record<string, (v: any) => boolean>;
+  checkArgs(id: string, args?: CommandArgs): string[];
+  argErrors: string[];
   lint(): string[];
 }
 

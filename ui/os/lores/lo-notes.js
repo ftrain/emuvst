@@ -17,15 +17,15 @@ K.SCROLL_EXEMPT['^lo\\.n\\.(keys|grid)$'] = "LO-RES's piano roll: panned directl
 const DTOOLS = ['HIT', 'ACCENT', 'ACCENT ALL', 'LOUDNESS', 'SUB', 'MUTE', 'SOLO'], FLAGS = ['TIE', 'SLIDE', 'ACCENT'];
 const perPage = () => LO.viewOf('notes') === 'steps' ? 8 : 16;
 C.defs('lores', [
-  { id: 'lo.zoom', label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Zoom out' : 'Zoom in', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
-  { id: 'lo.scroll', label: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'LOWER NOTES' : 'HIGHER NOTES') : (a.d < 0 ? 'EARLIER STEPS' : 'LATER STEPS'), icon: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'down' : 'up') : (a.d < 0 ? 'left' : 'right'),
+  { id: 'lo.zoom', args: { d: 'int' }, label: (c, a) => a.d < 0 ? 'ZOOM OUT' : 'ZOOM IN', noIcon: 'its label, - or +', when: (c, a) => U.lo.zoom + a.d >= 0 && U.lo.zoom + a.d < ZOOM.length, tip: (c, a) => a.d < 0 ? 'Zoom out' : 'Zoom in', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.zoom = clamp(U.lo.zoom + a.d, 0, ZOOM.length - 1); } },
+  { id: 'lo.scroll', args: { axis: 'str', d: 'int?', to: 'num?' }, label: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'LOWER NOTES' : 'HIGHER NOTES') : (a.d < 0 ? 'EARLIER STEPS' : 'LATER STEPS'), icon: (c, a) => a.axis === 'y' ? (a.d < 0 ? 'down' : 'up') : (a.d < 0 ? 'left' : 'right'),
     tip: (c, a) => a.axis === 'y' ? '' : (a.d < 0 ? 'The steps before' : 'The steps after'), gen: (c, r) => ({ axis: r() < 0.5 ? 'x' : 'y', d: r() < 0.5 ? -1 : 1 }),
     run: (c, a) => { if (a.axis === 'y') { U.lo.vy = 0; U.lo.sy = a.to != null ? Math.max(0, a.to) : Math.max(0, (U.lo.sy < 0 ? 0 : U.lo.sy) + a.d * 3); } else U.lo.sx = Math.max(0, U.lo.sx + a.d * 8); } },
-  { id: 'lo.len', label: 'NOTE LENGTH', noIcon: 'its label', short: () => 'LEN ' + LENS[U.lo.len | 0], tip: () => 'A tap draws a note ' + LENS[U.lo.len | 0] + ' step' + (LENS[U.lo.len | 0] > 1 ? 's' : '') + ' long. Tap for longer', gen: (c, r) => ({ v: rnd(r, LENS.length) }),
+  { id: 'lo.len', args: { v: 'int?' }, label: 'NOTE LENGTH', noIcon: 'its label', short: () => 'LEN ' + LENS[U.lo.len | 0], tip: () => 'A tap draws a note ' + LENS[U.lo.len | 0] + ' step' + (LENS[U.lo.len | 0] > 1 ? 's' : '') + ' long. Tap for longer', gen: (c, r) => ({ v: rnd(r, LENS.length) }),
     run: (c, a) => { U.lo.len = a.v != null ? clamp(a.v, 0, LENS.length - 1) : ((U.lo.len | 0) + 1) % LENS.length; } },
-  { id: 'lo.page', label: (c, a) => a.d < 0 ? 'STEPS BEFORE' : 'STEPS AFTER', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const n = Math.ceil(c.pat.len / perPage()); return U.lo.page + a.d >= 0 && U.lo.page + a.d < n; },
+  { id: 'lo.page', args: { d: 'int' }, label: (c, a) => a.d < 0 ? 'STEPS BEFORE' : 'STEPS AFTER', icon: (c, a) => a.d < 0 ? 'left' : 'right', when: (c, a) => { const n = Math.ceil(c.pat.len / perPage()); return U.lo.page + a.d >= 0 && U.lo.page + a.d < n; },
     tip: (c, a) => (a.d < 0 ? 'The steps before' : 'The next steps') + '. ' + c.pat.len + ' in all', gen: (c, r) => ({ d: r() < 0.5 ? -1 : 1 }), run: (c, a) => { U.lo.page = Math.max(0, U.lo.page + a.d); } },
-  { id: 'lo.tool', label: 'WHAT A TAP DOES', noIcon: 'a choice', get: () => U.lo.dtool | 0, tip: () => V.drum() ? 'What a tap on a step or a pad does' : 'What a tap on a step sets', gen: (c, r) => ({ value: rnd(r, 4) }),
+  { id: 'lo.tool', args: { value: 'int' }, label: 'WHAT A TAP DOES', noIcon: 'a choice', get: () => U.lo.dtool | 0, tip: () => V.drum() ? 'What a tap on a step or a pad does' : 'What a tap on a step sets', gen: (c, r) => ({ value: rnd(r, 4) }),
     run: (c, a) => { U.lo.dtool = clamp(a.value | 0, 0, DTOOLS.length - 1); } },
 ]);
 // (each choice says what a tap then does: the walk follows it, spec 13.7)

@@ -151,8 +151,12 @@ Breaking changes allowed, so:
 - Progress (2026-12-08): the engine and the VSE-88 build with no warnings; `tools/check.sh full` builds them again with
   -Werror (S88_WERROR, in build-werror) and runs fuzz_vse with the other fuzzers. TypeScript's checker (7.0.2, a dev
   dependency: `npm install`, then `npm run typecheck`; both checks run it) is strict on the song kernel (ops, names,
-  fold, store, edits, schema) and the command registry; the shapes in ui/types/*.d.ts. Left: the model (ui/model.js)
-  and the pages, file by file; clang-tidy; the command schema.
+  fold, store, edits, schema) and the command registry; the shapes in ui/types/*.d.ts.
+  The command schema (2026-12-08): every one of the 592 commands declares its arguments (`args: { t: 'int', k: 'int?' }`;
+  a value command's value is its value's), first written from what a full UI run and every gen and key gave them
+  (`ARG_LOG=file node tests/ui/run.js` logs it again); C.exec says on the console, and the tests fail, when a command is
+  given what it does not declare; the lint wants a declaration; a test holds every gen and key to it.
+  Left: the model (ui/model.js) and the pages, file by file; clang-tidy; needs and effects as data.
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 

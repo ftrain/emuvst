@@ -33,48 +33,48 @@ const GSHORT = { 'OP A': 'OP A', 'OP B': 'OP B', 'OP C': 'OP C', 'OP D': 'OP D',
 // where a new route goes: the first free slot, else a new one (twelve at most)
 const freeSlot = c => { const mod = patchOf(c).mod || []; const k = mod.findIndex(m => !assigned(m)); return k >= 0 ? k : mod.length < NR() ? mod.length : -1; };
 C.defs('mod', [
-  { id: 'mod.init', label: 'INIT MODULATION', short: 'INIT', icon: 'init', tip: 'Reset the LFOs, mod envelope and routes', gen: () => ({}),
+  { id: 'mod.init', args: {}, label: 'INIT MODULATION', short: 'INIT', icon: 'init', tip: 'Reset the LFOs, mod envelope and routes', gen: () => ({}),
     run: c => { const f = D.initPatch(), P = PP(c); return [O.set(P.concat('lfo'), M.patch({}).lfo), O.set(P.concat('mod'), f.mod), O.set(P.concat('menv'), f.menv)]; } },
-  { id: 'lfo.shape', label: 'LFO SHAPE', short: 'SHAPE', noIcon: 'a choice', when: hasLfo, tip: (c, a) => (M.LFO_SHAPE_TIPS || [])[lfoOf(c, a).shape | 0] || 'LFO shape',
+  { id: 'lfo.shape', args: { k: 'int' }, label: 'LFO SHAPE', short: 'SHAPE', noIcon: 'a choice', when: hasLfo, tip: (c, a) => (M.LFO_SHAPE_TIPS || [])[lfoOf(c, a).shape | 0] || 'LFO shape',
     value: lfoV('shape', { choices: () => M.LFO_SHAPES.map((n, i) => ({ label: n, tip: (M.LFO_SHAPE_TIPS || [])[i] || n })) }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, M.LFO_SHAPES.length) }) },
   // (section 31: divisions short to long, then 1, 2, 3, 4, 8, 16 and 32 bars; the command's id is as it was)
-  { id: 'lfo.sync', label: 'LFO SYNC', short: 'SYNC', noIcon: 'a choice', when: hasLfo, tip: 'FREE, or a note length or a number of bars at the tempo', value: lfoV('div', { choices: () => D.LFO_DIVS }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, D.LFO_DIVS.length) }) },
-  { id: 'lfo.depth', label: 'LFO DEPTH', short: 'DEPTH', noIcon: 'a slider', when: hasLfo, tip: 'How much of the LFO the routes get. A route to LFO AMOUNT moves it',
+  { id: 'lfo.sync', args: { k: 'int' }, label: 'LFO SYNC', short: 'SYNC', noIcon: 'a choice', when: hasLfo, tip: 'FREE, or a note length or a number of bars at the tempo', value: lfoV('div', { choices: () => D.LFO_DIVS }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, D.LFO_DIVS.length) }) },
+  { id: 'lfo.depth', args: { k: 'int' }, label: 'LFO DEPTH', short: 'DEPTH', noIcon: 'a slider', when: hasLfo, tip: 'How much of the LFO the routes get. A route to LFO AMOUNT moves it',
     value: lfoV('depth', { fmt: K.pct }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, 101) }) },
-  { id: 'lfo.glide', label: 'LFO GLIDE', short: 'GLIDE', noIcon: 'a slider', when: (c, a) => hasLfo(c, a) && [11, 12].includes(lfoOf(c, a).shape | 0),
+  { id: 'lfo.glide', args: { k: 'int' }, label: 'LFO GLIDE', short: 'GLIDE', noIcon: 'a slider', when: (c, a) => hasLfo(c, a) && [11, 12].includes(lfoOf(c, a).shape | 0),
     tip: 'How much of each step glides from the last, for DRAWN and GLIDE S&H', needs: (c) => ['lfo.shape', { k: 0, value: 12 }],
     value: lfoV('glide', { fmt: K.pct }), gen: (c, r) => ({ k: 0, value: rnd(r, 101) }) },
-  { id: 'lfo.step', label: 'A DRAWN STEP', noIcon: 'drawn', when: (c, a) => hasLfo(c, a) && (lfoOf(c, a).shape | 0) === 11 && a.i >= 0 && a.i < 32,
+  { id: 'lfo.step', args: { i: 'int', k: 'int', value: 'int' }, label: 'A DRAWN STEP', noIcon: 'drawn', when: (c, a) => hasLfo(c, a) && (lfoOf(c, a).shape | 0) === 11 && a.i >= 0 && a.i < 32,
     tip: 'Draw the steps with the mouse or a finger', needs: (c) => ['lfo.shape', { k: 0, value: 11 }],
     gen: (c, r) => ({ k: 0, i: rnd(r, 16), value: rnd(r, 201) - 100 }),
     run: (c, a) => { const st = stepsOf(lfoOf(c, a)); if (a.i >= st.length) return []; const v = Math.max(-100, Math.min(100, Math.round(a.value))); if (Array.isArray(lfoOf(c, a).steps) && lfoOf(c, a).steps.length && st[a.i] === v) return []; st[a.i] = v; return [O.set(PP(c).concat('lfo', a.k, 'steps'), st)]; } },
-  { id: 'lfo.steps', label: (c, a) => (a.n === 32 ? '32' : '16') + ' STEPS', noIcon: 'its label', when: (c, a) => hasLfo(c, a) && (lfoOf(c, a).shape | 0) === 11 && (a.n === 16 || a.n === 32),
+  { id: 'lfo.steps', args: { k: 'int', n: 'int' }, label: (c, a) => (a.n === 32 ? '32' : '16') + ' STEPS', noIcon: 'its label', when: (c, a) => hasLfo(c, a) && (lfoOf(c, a).shape | 0) === 11 && (a.n === 16 || a.n === 32),
     on: (c, a) => stepsOf(lfoOf(c, a)).length === a.n, tip: (c, a) => 'Draw ' + (a.n === 32 ? 'thirty-two' : 'sixteen') + ' steps', needs: (c) => ['lfo.shape', { k: 0, value: 11 }],
     gen: (c, r) => ({ k: 0, n: r() < 0.5 ? 16 : 32 }),
     run: (c, a) => { const st = stepsOf(lfoOf(c, a)); if (st.length === a.n && (lfoOf(c, a).steps || []).length) return []; const out = Array.from({ length: a.n }, (_, i) => st[Math.floor(i * st.length / a.n)]); return [O.set(PP(c).concat('lfo', a.k, 'steps'), out)]; } },
-  { id: 'lfo.rate', label: 'LFO RATE', short: 'RATE', noIcon: 'a slider', when: hasLfo, tip: 'Free rate, 0.02 Hz to 80 Hz', value: lfoV('rate'), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, 128) }) },
-  { id: 'lfo.delay', label: 'LFO DELAY', short: 'DELAY', noIcon: 'a slider', when: hasLfo, tip: 'Fade in after the note starts', value: lfoV('delay', { max: 5000, step: 10, fmt: K.ms }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, 5000) }) },
-  { id: 'lfo.retrig', label: 'KEY SYNC', short: 'KEY', noIcon: 'its label', when: hasLfo, on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'retrig')), tip: 'Restart with each note', gen: (c, r) => ({ k: rnd(r, NL()) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'retrig'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
-  { id: 'lfo.uni', label: 'UNIPOLAR', short: 'UNI', noIcon: 'its label', when: hasLfo, on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'uni')), tip: 'Unipolar: 0 to 1 instead of -1 to 1', gen: (c, r) => ({ k: rnd(r, NL()) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'uni'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
-  { id: 'mod.src', label: 'ROUTE SOURCE', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Route ' + (a.k + 1) + ' source', value: routeV('src', { choices: () => M.MOD_SRCS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
-  { id: 'mod.group', label: 'ROUTE DESTINATION GROUP', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Route ' + (a.k + 1) + ' destination group',
+  { id: 'lfo.rate', args: { k: 'int' }, label: 'LFO RATE', short: 'RATE', noIcon: 'a slider', when: hasLfo, tip: 'Free rate, 0.02 Hz to 80 Hz', value: lfoV('rate'), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, 128) }) },
+  { id: 'lfo.delay', args: { k: 'int' }, label: 'LFO DELAY', short: 'DELAY', noIcon: 'a slider', when: hasLfo, tip: 'Fade in after the note starts', value: lfoV('delay', { max: 5000, step: 10, fmt: K.ms }), gen: (c, r) => ({ k: rnd(r, NL()), value: rnd(r, 5000) }) },
+  { id: 'lfo.retrig', args: { k: 'int' }, label: 'KEY SYNC', short: 'KEY', noIcon: 'its label', when: hasLfo, on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'retrig')), tip: 'Restart with each note', gen: (c, r) => ({ k: rnd(r, NL()) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'retrig'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
+  { id: 'lfo.uni', args: { k: 'int' }, label: 'UNIPOLAR', short: 'UNI', noIcon: 'its label', when: hasLfo, on: (c, a) => !!O.get(c.s, PP(c).concat('lfo', a.k, 'uni')), tip: 'Unipolar: 0 to 1 instead of -1 to 1', gen: (c, r) => ({ k: rnd(r, NL()) }), run: (c, a) => { const p = PP(c).concat('lfo', a.k, 'uni'); return [O.set(p, O.get(c.s, p) ? 0 : 1)]; } },
+  { id: 'mod.src', args: { k: 'int' }, label: 'ROUTE SOURCE', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Route ' + (a.k + 1) + ' source', value: routeV('src', { choices: () => M.MOD_SRCS }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
+  { id: 'mod.group', args: { k: 'int', value: 'int' }, label: 'ROUTE DESTINATION GROUP', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Route ' + (a.k + 1) + ' destination group',
     gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, GROUPS().length) }), run: (c, a) => { const ds = groupDests(a.value); return ds.length ? [O.set(PP(c).concat('mod', a.k, 'dst'), ds[0])] : []; } },
-  { id: 'mod.dst', label: 'ROUTE DESTINATION', noIcon: 'a choice', when: (c, a) => hasRoute(c, a) && !!(M.destOf && M.destOf(a.value)),
+  { id: 'mod.dst', args: { k: 'int', value: 'str' }, label: 'ROUTE DESTINATION', noIcon: 'a choice', when: (c, a) => hasRoute(c, a) && !!(M.destOf && M.destOf(a.value)),
     tip: (c, a) => { const d = M.destOf && M.destOf(dstId((patchOf(c).mod || [])[a.k] || {})); return 'Route ' + (a.k + 1) + ' destination'; },
     gen: (c, r) => ({ k: rnd(r, 6), value: M.DESTS[1 + rnd(r, M.DESTS.length - 1)].id }), run: (c, a) => [O.set(PP(c).concat('mod', a.k, 'dst'), a.value)] },
-  { id: 'mod.via', label: 'ROUTE VIA', short: 'VIA', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Scale route ' + (a.k + 1) + ' by a second source, as the wheel scales vibrato',
+  { id: 'mod.via', args: { k: 'int' }, label: 'ROUTE VIA', short: 'VIA', noIcon: 'a choice', when: hasRoute, tip: (c, a) => 'Scale route ' + (a.k + 1) + ' by a second source, as the wheel scales vibrato',
     value: routeV('via', { choices: () => ['NO VIA'].concat(M.MOD_SRCS.slice(1)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, M.MOD_SRCS.length) }) },
-  { id: 'mod.amt', label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', when: hasRoute,
+  { id: 'mod.amt', args: { k: 'int' }, label: 'ROUTE AMOUNT', short: 'AMOUNT', noIcon: 'a slider', when: hasRoute,
     tip: (c, a) => { const u = unitOf((patchOf(c).mod || [])[a.k]).unit; return 'Route amount, ' + ({ ct: 'in cents', st: 'in semitones', dB: 'in dB at the top of its source' }[u] || 'positive or negative'); },
     value: routeV('amt', { fmt: v => K.signed(Math.round(v)) }), gen: (c, r) => ({ k: rnd(r, 6), value: rnd(r, 201) - 100 }) },
-  { id: 'mod.add', label: 'ADD A ROUTE', icon: 'plus', when: (c, a) => !!GROUPS()[a.g] && freeSlot(c) >= 0,
+  { id: 'mod.add', args: { g: 'int' }, label: 'ADD A ROUTE', icon: 'plus', when: (c, a) => !!GROUPS()[a.g] && freeSlot(c) >= 0,
     tip: (c, a) => 'Add a route to ' + (GROUPS()[a.g] ? GROUPS()[a.g].name : ''), gen: (c, r) => ({ g: rnd(r, GROUPS().length) }),
     run: (c, a) => {
       const k = freeSlot(c), mod = patchOf(c).mod || [], P = PP(c).concat('mod');
       const r = { src: 2, dst: groupDests(a.g)[0] || 'OFF', amt: 0 };
       return k < mod.length ? [O.set(P.concat(k), r)] : [O.insert(P, k, r)];
     } },
-  { id: 'mod.remove', label: 'REMOVE THE ROUTE', icon: 'trash', when: (c, a) => assigned((patchOf(c).mod || [])[a.k]), tip: (c, a) => 'Remove route ' + (a.k + 1),
+  { id: 'mod.remove', args: { k: 'int' }, label: 'REMOVE THE ROUTE', icon: 'trash', when: (c, a) => assigned((patchOf(c).mod || [])[a.k]), tip: (c, a) => 'Remove route ' + (a.k + 1),
     gen: (c, r) => { const mod = patchOf(c).mod || []; const ks = mod.map((m, k) => assigned(m) ? k : -1).filter(k => k >= 0); return { k: ks.length ? ks[rnd(r, ks.length)] : 0 }; },
     run: (c, a) => [O.set(PP(c).concat('mod', a.k), { src: 0, dst: 'OFF', amt: 0 })] },
 ]);
@@ -266,8 +266,8 @@ V.destMenu = (dest, x, y, extra) => {
 const okDest = (c, a) => !!M.destOf(a.dst) && a.dst !== 'OFF' && !!c.s.tracks[a.t != null ? a.t : c.t];
 const anyDest = (c, r) => { const ds = M.DESTS.filter(x => x.id !== 'OFF'); return { dst: ds[rnd(r, ds.length)].id, t: rnd(r, c.s.tracks.length) }; };
 C.defs('global', [
-  { id: 'menu.dest', label: 'MODULATE OR AUTOMATE', icon: 'caret', tip: 'Right-click a control to modulate or automate it', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
-  { id: 'mod.modulate', label: (c, a) => 'MODULATE ' + V.destLabel(a.dst, a.t) + '…', icon: 'pMod', when: (c, a) => okDest(c, a) && (patchOfT(a.t != null ? a.t : c.t) || {}).mod != null,
+  { id: 'menu.dest', args: { open: 'fn?' }, label: 'MODULATE OR AUTOMATE', icon: 'caret', tip: 'Right-click a control to modulate or automate it', gen: () => ({}), run: (c, a) => { if (a.open) a.open(); } },
+  { id: 'mod.modulate', args: { dst: 'str', t: 'int' }, label: (c, a) => 'MODULATE ' + V.destLabel(a.dst, a.t) + '…', icon: 'pMod', when: (c, a) => okDest(c, a) && (patchOfT(a.t != null ? a.t : c.t) || {}).mod != null,
     tip: (c, a) => 'Add an LFO route to ' + V.destLabel(a.dst, a.t) + ' and open MOD', gen: anyDest,
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);
@@ -279,7 +279,7 @@ C.defs('global', [
       V.go('mod'); U.modFocus = at;
       return at < mod.length ? [O.set(P.concat(at), r)] : [O.insert(P, at, r)];
     } },
-  { id: 'lane.automate', label: (c, a) => 'AUTOMATE ' + V.destLabel(a.dst, a.t), icon: 'pPattern', when: okDest,
+  { id: 'lane.automate', args: { dst: 'str', t: 'int' }, label: (c, a) => 'AUTOMATE ' + V.destLabel(a.dst, a.t), icon: 'pPattern', when: okDest,
     tip: (c, a) => 'Add a lane for ' + V.destLabel(a.dst, a.t) + ' and open NOTES', gen: anyDest,
     run: (c, a) => {
       const t = a.t != null ? a.t : c.t; if (t !== U.track) V.selectTrack(t);

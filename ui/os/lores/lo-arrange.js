@@ -10,7 +10,7 @@
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, U = V.U, C = window.S88C, E = window.S88Edits, LO = V.lo;
 const clamp = K.clamp;
 C.defs('lores', [
-  { id: 'lo.alone', label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'Changes make a new scene for this section only' : 'Changes apply to the scene and its ghosts',
+  { id: 'lo.alone', args: {}, label: 'ALONE', noIcon: 'its label', on: () => !!U.lo.alone, tip: () => U.lo.alone ? 'Changes make a new scene for this section only' : 'Changes apply to the scene and its ghosts',
     gen: () => ({}), run: () => { U.lo.alone = U.lo.alone ? 0 : 1; } },
 ]);
 const sceneName = k => (E.sceneOf(M.song, k) || {}).name || '?';

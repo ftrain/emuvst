@@ -22,6 +22,17 @@ module.exports = (H, assert) => {
   const QUICK = !!+(process.env.QUICK || 0);
   const STEPS = +(process.env.FUZZ || (QUICK ? 400 : 1700)), SEED = +(process.env.SEED || 1988), EXPLORE = +(process.env.FUZZ_LO || (QUICK ? 600 : 2500)), PLATEAU = +(process.env.PLATEAU_LO || (QUICK ? 150 : 300));
   const write = (f, text) => { if (!QUICK) fs.writeFileSync(f, text); };
+  // every command declares what it takes (args); what its own gen draws, and what its keys give it, keeps to that
+  T['commands: what each gen draws and each key gives keeps to the command\'s declared arguments'] = async () => {
+    let x = 7; const r = () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const bad = new Set(), ctx = C.ctx();
+    for (const c of C.all()) {
+      for (let i = 0; i < 40 && c.gen; ++i) { let a; try { a = c.gen(ctx, r); } catch (e) { a = null; } if (a) for (const e of C.checkArgs(c.id, a)) bad.add('gen ' + e); }
+      if (c.keyArgs) for (const k of c.keys || []) { let a; try { a = c.keyArgs(ctx, k, { key: k }); } catch (e) { a = null; } if (a) for (const e of C.checkArgs(c.id, a)) bad.add('key ' + k + ' ' + e); }
+    }
+    assert.deepStrictEqual([...bad], [], 'declare these in the command\'s args');
+    assert.deepStrictEqual(C.argErrors, [], 'commands run with arguments they do not declare');
+  };
   const allReached = (never, msg) => { if (QUICK) { if (never.length) console.log(`     (QUICK: ${never.length} not reached, not checked)`); } else assert.deepStrictEqual(never, [], msg); };
   const prng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // two walks: HI-RES (the pages) and LO-RES (spec 13.6: its own commands, scope 'lores', and the everywhere ones; the

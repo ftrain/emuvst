@@ -45,7 +45,7 @@ V.budgetGauge = (id, x, y, w, h, o = {}) => {
 V.patchCost = p => M.patchCost ? M.patchCost(p) : 0;
 C.defs('global', [
   // the card is the song's machine (song.machine.expanded): a song made with it plays with it anywhere; one undo step
-  { id: 'machine.expanded', label: 'EXPANDED', noIcon: 'a card: its label', on: c => !!(c.s.machine && c.s.machine.expanded),
+  { id: 'machine.expanded', args: {}, label: 'EXPANDED', noIcon: 'a card: its label', on: c => !!(c.s.machine && c.s.machine.expanded),
     tip: c => (c.s.machine && c.s.machine.expanded) ? 'EXPANDED is in: twice the slots, 8 MB of RAM and a disk' : 'The EXPANDED card: twice the slots, 8 MB of RAM and a disk',
     gen: () => ({}), run: c => {
       const on = !(c.s.machine && c.s.machine.expanded); mem.at = 0;

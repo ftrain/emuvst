@@ -168,6 +168,10 @@ function boot(opts = {}) {
     if (process.env.ICON_LOG && H.G.hasIcon(name)) (H.iconLog = H.iconLog || new Set()).add((H.G.mode || 'hires') + '\t' + name + '@' + size);
     return icon0(name, x, y, ink, acc, size, ...rest); }; }
   if (process.env.ICON_LOG) process.on('exit', () => require('fs').writeFileSync(process.env.ICON_LOG, [...(H.iconLog || [])].sort().join('\n') + '\n'));
+  // ARG_LOG=file: every command run, with the type of each argument it was given (the command schemas are checked against it)
+  if (process.env.ARG_LOG) { const C = window.S88C, ex0 = C.exec, seen = new Map(); const ty = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'num') : typeof v;
+    C.exec = (id, args = {}, o) => { let m = seen.get(id); if (!m) seen.set(id, m = { n: 0, keys: {} }); m.n++; for (const k in args) { const e = m.keys[k] = m.keys[k] || { n: 0, t: {}, min: Infinity, max: -Infinity, vals: new Set() }; e.n++; const t = ty(args[k]); e.t[t] = 1; if (typeof args[k] === 'number') { e.min = Math.min(e.min, args[k]); e.max = Math.max(e.max, args[k]); } if (e.vals.size < 40 && (t === 'string' || t === 'boolean' || t === 'int')) e.vals.add(args[k]); } return ex0(id, args, o); };
+    process.on('exit', () => require('fs').writeFileSync(process.env.ARG_LOG, JSON.stringify([...seen].map(([id, m]) => [id, m.n, Object.fromEntries(Object.entries(m.keys).map(([k, e]) => [k, { n: e.n, t: Object.keys(e.t), min: e.min, max: e.max, vals: [...e.vals] }]))]), null, 0))); }
   if (process.env.ICON_ASKS) process.on('exit', () => require('fs').appendFileSync(process.env.ICON_ASKS, [...H.iconAsks].map(([k, w]) => k + '\t' + w).join('\n') + '\n'));
   H.frames = (n = 1) => { for (let i = 0; i < n; ++i) { now += 40; runTimers(); step++; (listeners.s88status || []).forEach(f => f(status())); texts.length = 0; const q = rafQ; rafQ = []; q.forEach(f => f(now)); if (!q.length) H.V.draw(); } };
   // wait (in real time, the machine may be loaded) until cond() holds, at most ms; true if it did. A test that waits
