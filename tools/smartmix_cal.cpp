@@ -264,7 +264,7 @@ int eqFit(std::vector<Case>& cases, std::vector<PresetCase>& pcs, std::map<std::
             std::fprintf(stderr, "  the songs, round %d: %.1f%% of the bands within 3 dB (the half fitted on)\n", round, st.within3());
         }
         // the median mix (the corpus's BAND builds, each track at its role's place) and each role's brightness and presence
-        const double tgt[ROLE_COUNT] = { -7, 0, -2, -2.5, -1, -5.5, -4.5, -7 };
+        const double* tgt = ROLE_TARGET_DB;
         std::vector<double> mix[smart::NB], br[8], pr[8];
         for (const Case& c : cases) {
             const smart::SongEst se = smart::estimate(c.song, bank, smart::fitted(), WINDOW);

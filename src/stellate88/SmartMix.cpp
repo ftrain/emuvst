@@ -1,4 +1,5 @@
 // SMART MIX: each track's loudness and dynamics estimated from the model, no audio made (SmartMix.h).
+#include "MixConst.h"
 #include "SmartMix.h"
 #include "SmartMeter.h"
 #include "Dests.h"
@@ -929,7 +930,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         const double f = 1 + fx * fromDb10(c.fx), cr = fromDb10(c.crest[out.tracks[size_t(t)].role]);
         for (size_t b = 0; b < nb; ++b) { bus[b] += float(out.tracks[size_t(t)].bins[b] * f); pk[b] += float(out.tracks[size_t(t)].bins[b] * cr); }
     }
-    out.levelDb = 20 * std::log10(std::max(1e-3, double(s.master) / 100 * 1.3));
+    out.levelDb = 20 * std::log10(std::max(1e-3, double(s.master) / 100 * MASTER_GAIN));
     out.ceiling = s.mix.limiter ? double(s.mix.ceiling) : 100.0;
     // the peaks, as dBFS: a beat's power summed with each track's crest, loudness to a channel's mean square
     for (float& x : pk) x = float(x * fromDb10(0.691 - 3.01));
@@ -994,8 +995,8 @@ PackLevel packLevel(int type, const float* p) {
         FxSlot x; x.type = fx;
         for (int q = 0; q < 4; ++q) x.p[q] = p[q];
         r.correlated = false;
-        if (isReverbFx(fx)) r.wet = 1.4 * 1.4 * db(fitted().fx) * db(reverbEnergyDb(x) - 9);
-        else if (fx == FX_ECHO || fx == FX_PINGPONG || fx == FX_TAPE) { const double fb = u(1) * (fx == FX_TAPE ? 0.95 : 0.85); r.wet = 1.4 * 1.4 * 2.0 / (1 - fb * fb); } // (a held part's repeats add to it)
+        if (isReverbFx(fx)) r.wet = RETURN_GAIN * RETURN_GAIN * db(fitted().fx) * db(reverbEnergyDb(x) - 9);
+        else if (fx == FX_ECHO || fx == FX_PINGPONG || fx == FX_TAPE) { const double fb = u(1) * (fx == FX_TAPE ? TAPE_FB_SCALE : ECHO_FB_SCALE); r.wet = RETURN_GAIN * RETURN_GAIN * 2.0 / (1 - fb * fb); } // (a held part's repeats add to it)
         else if (fx == FX_ENSEMBLE) r.wet = db(0);
         else { r.wet = db(0); r.correlated = true; } // FLANGER, PHASER: the dry and the swept copy, at half
         break;
@@ -1040,7 +1041,7 @@ double slotGainDb(const Song& s, int k) {
     const FxSlot& x = s.fx[size_t(k)];
     switch (x.type) {
     case FX_ECHO: case FX_PINGPONG: case FX_TAPE: { // (Reverb.cpp: FEEDBACK x 0.85, a TAPE ECHO's x 0.95; its repeats' power)
-        const double fb = std::clamp(double(x.p[1]), 0.0, 100.0) / 100 * (x.type == FX_TAPE ? 0.95 : 0.85);
+        const double fb = std::clamp(double(x.p[1]), 0.0, 100.0) / 100 * (x.type == FX_TAPE ? TAPE_FB_SCALE : ECHO_FB_SCALE);
         return db10(1 / std::max(0.05, 1 - fb * fb));
     }
     case FX_ENSEMBLE: return s.machine.dsp == DSP_REV_C ? -0.8 : 0;
@@ -1062,7 +1063,7 @@ void chainOut(const Song& s, const float* sends, double* out) {
 double chainReturnPower(const Song& s, const float* sends, bool onlyReverbs) {
     double out[numFx], fx = 0;
     chainOut(s, sends, out);
-    for (int k = 0; k < numFx; ++k) if (s.fx[size_t(k)].type != FX_OFF && (!onlyReverbs || isReverbFx(s.fx[size_t(k)].type))) fx += out[k] * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2);
+    for (int k = 0; k < numFx; ++k) if (s.fx[size_t(k)].type != FX_OFF && (!onlyReverbs || isReverbFx(s.fx[size_t(k)].type))) fx += out[k] * std::pow(s.fx[size_t(k)].ret / 100 * RETURN_GAIN, 2);
     return fx;
 }
 double sideShare(const Track& tr, const Calib& c) {
@@ -1093,7 +1094,8 @@ Json smartMix(const Song& s, const Json& doc, const Bank& bank, const Json& opts
     // where each role sits in the mix (LU, relative): the leveller's (tools/level_presets.cpp), or a genre's profile
     // (opts.profile = {roleTargets: {DRUMS, BASS, LEAD, PAD, KEYS, VOX, PERC, FX: dB}, drums: dB more for the drums and
     // the percussion, space: dB of the reverbs' returns against the dry mix}; a role it leaves out keeps the leveller's)
-    double tgt[ROLE_COUNT] = { -7, 0, -2, -2.5, -1, -5.5, -4.5, -7 };
+    double tgt[ROLE_COUNT];
+    for (int r = 0; r < ROLE_COUNT; ++r) tgt[r] = ROLE_TARGET_DB[r];
     double perc = 0;
     const Json& prof = opts["profile"];
     if (prof.isObject()) {
@@ -1277,7 +1279,7 @@ Json mixLevels(const Song& s, const Json& doc, const Bank& bank, const Json& opt
             for (size_t b = 0; b < dry.size(); ++b) dry[b] += e2.tracks[size_t(t)].bins[b];
             for (int k = 0; k < numFx; ++k) {
                 if (!reverb(s.fx[size_t(k)].type)) continue;
-                const double f = out[k] * std::pow(s.fx[size_t(k)].ret / 100 * 1.4, 2) * fromDb10(fitted().fx);
+                const double f = out[k] * std::pow(s.fx[size_t(k)].ret / 100 * RETURN_GAIN, 2) * fromDb10(fitted().fx);
                 for (size_t b = 0; b < dry.size(); ++b) wetK[size_t(k)][b] += float(e2.tracks[size_t(t)].bins[b] * f);
             }
         }

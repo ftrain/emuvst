@@ -278,6 +278,29 @@ int main() {
         const double a = render(), b = render();
         check(a > 0 && a == b, "RIVER's peak renders the same twice, bit for bit");
     }
+    {   // OP_COST is in C++ (Model.cpp) and in the screen (ui/model.js M.OP_COST): the two held equal, kind by kind
+        // (docs/ENGINE-REVIEW.md change 3)
+        const std::string js = readFile(ui + "/model.js");
+        const size_t at = js.find("M.OP_COST = {"), end = at == std::string::npos ? at : js.find('}', at);
+        bool ok = at != std::string::npos && end != std::string::npos;
+        std::string why;
+        if (ok) {
+            const std::string body = js.substr(at, end - at);
+            int seen = 0;
+            for (int k = 0; k < OP_TYPE_COUNT; ++k) {
+                const std::string key = std::string(" ") + OP_TYPE_NAMES[k] + ": ";
+                const size_t p = body.find(key);
+                if (p == std::string::npos) { ok = false; why += std::string(" ") + OP_TYPE_NAMES[k] + " missing"; continue; }
+                ++seen;
+                const int v = std::atoi(body.c_str() + p + key.size());
+                if (v != OP_COST[k]) { ok = false; why += std::string(" ") + OP_TYPE_NAMES[k] + " " + std::to_string(v) + " (the engine " + std::to_string(OP_COST[k]) + ")"; }
+            }
+            int keys = 0;
+            for (char ch : body) keys += ch == ':';
+            if (keys != seen) { ok = false; why += " the screen has kinds the engine does not"; }
+        }
+        check(ok, "the screen's OP_COST is the engine's, kind by kind" + why);
+    }
     std::printf(failures ? "%d failure(s)\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

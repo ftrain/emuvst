@@ -198,7 +198,7 @@ int main(int argc, char** argv) {
                 // the leveller's rule on the measured loudness, against SMART MIX's on its estimate (both over these 40 s)
                 std::vector<double> meas(static_cast<size_t>(nt));
                 for (int t = 0; t < nt; ++t) meas[size_t(t)] = meas::loudness(tl[size_t(t)], tr[size_t(t)], SR).integrated;
-                auto off = [](int role) { switch (role) { case ROLE_DRUMS: return 0.0; case ROLE_BASS: return -2.0; case ROLE_VOICE: return -1.0; case ROLE_LEAD: return -2.5; case ROLE_KEYS: return -4.5; case ROLE_PAD: return -5.5; default: return -7.0; } };
+                auto off = [](int role) { return role >= 0 && role < ROLE_COUNT ? ROLE_TARGET_DB[role] : -7.0; }; // (Mix.h)
                 std::vector<double> anchors;
                 for (int t = 0; t < nt; ++t) if (meas[size_t(t)] > -60) anchors.push_back(meas[size_t(t)] - off(est.tracks[size_t(t)].role));
                 std::sort(anchors.begin(), anchors.end());

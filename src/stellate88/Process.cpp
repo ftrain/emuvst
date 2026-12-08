@@ -1,5 +1,6 @@
 // The block: commands, the clock (ours or the host's), the sequencer, live notes, the voices between events,
 // then each track's insert and strip, the DSP-88 sends, the master (stutter, limiter), capture and the status.
+#include "MixConst.h"
 #include "EngineRt.h"
 #include "Dests.h"
 #include <algorithm>
@@ -381,10 +382,10 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
     }
     for (int k = 0; k < numFx; ++k) {
         const FxSlot& slot = S.fx[size_t(k)];
-        if (!ran[k]) { retPrev[k] = slot.ret / 100 * 1.4f; feedPrev[k] = feedNow[k] / 100; continue; }
+        if (!ran[k]) { retPrev[k] = slot.ret / 100 * float(RETURN_GAIN); feedPrev[k] = feedNow[k] / 100; continue; }
         const float* fl = &fxOut[size_t(k * 2 * maxBlock)];
         const float* fr = fl + maxBlock;
-        const float g = slot.ret / 100 * 1.4f, g0 = retPrev[k] < 0 ? g : retPrev[k], dg = (g - g0) / float(n);
+        const float g = slot.ret / 100 * float(RETURN_GAIN), g0 = retPrev[k] < 0 ? g : retPrev[k], dg = (g - g0) / float(n);
         retPrev[k] = g;
         for (int i = 0; i < n; ++i) { const float gi = g0 + dg * float(i + 1); mainL[i] += fl[i] * gi; mainR[i] += fr[i] * gi; }
     }
@@ -397,7 +398,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
         }
         click = 0;
     }
-    const float mg = S.master / 100 * 1.3f, mg0 = masterPrev < 0 ? mg : masterPrev, dm = (mg - mg0) / float(n); // (a ramp glides across the block)
+    const float mg = S.master / 100 * float(MASTER_GAIN), mg0 = masterPrev < 0 ? mg : masterPrev, dm = (mg - mg0) / float(n); // (a ramp glides across the block)
     masterPrev = mg;
     for (int i = 0; i < n; ++i) { const float g = mg0 + dm * float(i + 1); mainL[i] *= g; mainR[i] *= g; }
     if (rsrc < 0 || rsrc >= S.nTracks) remixer.process(mainL, mainR, n, clk); // ---- DSP-88 REMIX hook: on the master

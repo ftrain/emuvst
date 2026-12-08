@@ -172,7 +172,10 @@ Things already known to look at:
   the meter on. A new test applies SMART MIX's ops and renders: 50 of 61 demo tracks land within 1.5 LU. RIVER's first
   call takes 0.9 s, and later calls 28 ms. Drums measured too (a pad's first 250 ms). Still to do: inserts' gains (a
   part's measure disagreed with the song's for an auto WAH, spec 17.5: find why first), the reverbs' energy; the fitted
-  tables retired; then changes 1 and 3 to 10.
+  tables retired; then changes 1 and 4 to 10. Change 3 made (2026-12-08): src/stellate88/MixConst.h (the return's 1.4, the
+  master's 1.3, the echoes' feedback scales) and Mix.h's ROLE_TARGET_DB, used by the engine, SMART MIX, the
+  calibration tool, the leveller and the test; OP_COST's two copies (C++, ui/model.js) held equal by s88budgettest.
+  Goldens bit for bit. The meter's own cost noted for change 7: a fresh engine per note adds ~80 MB to the peak.
 
 ## 8. Many frontends on one engine; languages; right to left
 

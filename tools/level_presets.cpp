@@ -15,6 +15,7 @@
 //                                           role's place in the mix, then the whole to -14 LUFS. --write puts the trims
 //                                           in tools/levels.json, which tools/make_songs.js applies (tools/mix_levels.js);
 //                                           then run make_songs.js. Run it again after: the trims add up.
+#include "../src/stellate88/MixConst.h"
 #include "../src/stellate88/Studio.h"
 #include "../tests/Loudness.h"
 #include <cstdio>
@@ -36,17 +37,8 @@ constexpr double SONG_TARGET = -14;   // LUFS integrated of a demo song through 
 constexpr double LIMIT_DB = 3;
 constexpr double SONG_SECS = 240;     // the most of a demo song it hears (from the top, SONG mode)        // the most the master's limiter may take off a song's peaks, 99% of the time
 // where each role sits against the song's drums (LU)
-double roleOffset(int role) {
-    switch (role) {
-    case ROLE_DRUMS: return 0;
-    case ROLE_BASS: return -2;
-    case ROLE_VOICE: return -1;
-    case ROLE_LEAD: return -2.5;
-    case ROLE_KEYS: return -4.5;
-    case ROLE_PAD: return -5.5;
-    default: return -7;
-    }
-}
+double roleOffset(int role) { return role >= 0 && role < ROLE_COUNT ? ROLE_TARGET_DB[role] : -7; } // (Mix.h)
+
 std::string readFile(const std::string& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 void writeFile(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f << s; }
 // as tools/make_presets.js writes them: one preset a line
@@ -76,7 +68,7 @@ struct Measure {
         auto st = fresh();
         const bool kit = item["kit"].isArray();
         bool ok = false;
-        Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":76.923077,"
+        Json song = Json::parse("{\"v\":2,\"name\":\"L\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100}],\"master\":" + std::to_string(100.0 / s88::MASTER_GAIN) + ","
                                 "\"mix\":{\"glue\":0,\"tape\":0,\"limiter\":0,\"monoBass\":0,\"comp\":1}}", &ok);
         Json& tr = song.find("tracks")->at(0);
         if (kit) { tr.set("mode", Json(3)); tr.set("kit", item["kit"]); }

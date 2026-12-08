@@ -13,6 +13,9 @@ namespace s88 {
 // a track's role in the mix: AUTO infers it from the mode, the operators, the name and the notes (inferRole)
 enum MixRole { ROLE_AUTO, ROLE_DRUMS, ROLE_BASS, ROLE_LEAD, ROLE_VOICE, ROLE_PAD, ROLE_KEYS, ROLE_OTHER, ROLE_COUNT };
 extern const char* const ROLE_NAMES[ROLE_COUNT];
+// each role's place in the mix, in dB against the drums (the MXA-88 leveller's rule, section 12; SMART MIX's targets
+// before a profile moves them; the calibration tool's): one table for all of them
+constexpr double ROLE_TARGET_DB[ROLE_COUNT] = { -7, 0, -2, -2.5, -1, -5.5, -4.5, -7 };
 int roleIndex(const std::string& name); // ROLE_AUTO when unknown
 int inferRole(const Track& t);          // never ROLE_AUTO
 

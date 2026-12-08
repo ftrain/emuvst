@@ -1,3 +1,4 @@
+#include "MixConst.h"
 #include "Reverb.h"
 #include <algorithm>
 #include <cmath>
@@ -333,7 +334,7 @@ void Echo::set(int t, const float* np, int sync, int div, double bpm) {
     switch (type) {
     case FX_TAPE:
         lp.lowpass(1200 + p[2] * 7000, 0.6, sr);
-        fb = p[1] * 0.95f;
+        fb = p[1] * float(TAPE_FB_SCALE);
         wowD = (0.0005 + p[3] * 0.003) * sr;
         flD = (0.0001 + p[3] * 0.0004) * sr;
         satDrive = 1.3f; bias = 0.06f;
@@ -341,13 +342,13 @@ void Echo::set(int t, const float* np, int sync, int div, double bpm) {
         break;
     case FX_PINGPONG:
         lp.lowpass(1500 + p[2] * 14000, 0.75, sr);
-        fb = p[1] * 0.85f;
+        fb = p[1] * float(ECHO_FB_SCALE);
         wowD = 0.0003 * sr; flD = 0.00003 * sr; // a well-kept machine: a breath of wow
         satDrive = 1.0f; bias = 0;
         break;
     default: // ECHO
         lp.lowpass(1500 + p[2] * 14000, 0.75, sr);
-        fb = p[1] * 0.85f;
+        fb = p[1] * float(ECHO_FB_SCALE);
         wowD = p[3] * 0.004 * sr;
         flD = (0.00003 + p[3] * 0.00012) * sr;
         satDrive = 1.0f; bias = 0;
