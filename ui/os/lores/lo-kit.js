@@ -119,7 +119,6 @@ function cell(id, c, x, y, w, h) {
   if (c.draw) return c.draw(x, y, w, h);
   if (c.label) return K.elide(id, x + 2, y + h / 2, w - 4, c.label, c.col || 'ink', 'small');
 }
-LO.formH = rows => rows.filter(Boolean).reduce((a, rw) => a + rowH(rw) + LO.GAP, 0);
 // A wide screen (LO.W 360 and up, a form LO.PAIR_W wide) puts two single values side by side (a bar, a number, a
 // choice): more of a page at once. o.pair: false keeps one a row. Each keeps its id (id + '.' + its row).
 LO.PAIR_W = 340;

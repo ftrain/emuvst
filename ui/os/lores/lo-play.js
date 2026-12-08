@@ -50,7 +50,6 @@ LO.perfBar = (id, t, k, x, y, w, h, o = {}) => {
 };
 const MASTERS = [['MASTER', 'OUT', 'g3'], ['RETURNA', 'RETURN A', 't3'], ['RETURNB', 'RETURN B', 't5'], ['RETURNC', 'RETURN C', 't6']];
 const masterRange = k => { const i = M.paramIndex ? M.paramIndex(-1, k) : -1, q = M.PARAMS && M.PARAMS[i]; return q ? { min: q.min, max: q.max, def: q.def, i } : null; };
-V.perfMasterValue = k => { const r = masterRange(k); if (!r) return 0; const q = M.PARAMS[r.i], p = (q.track != null ? ['tracks', q.track] : []).concat(q.at); const v = window.S88Ops.get(M.song, p); return v == null ? q.def : v; };
 
 // the patterns as chips: a tap queues one (from the next bar; stopped, it is the one you are on); more than fit: a list
 LO.patternChips = (x, y, w, h) => {

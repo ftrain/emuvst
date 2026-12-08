@@ -550,7 +550,6 @@ G.iconSizes = n => { const e = I[n]; return !e ? [] : Array.isArray(e) ? [e.leng
 // ======================================================================= the pointers
 // One logical pixel a dot, never doubled (drawn at the size an old machine drew them), black-outlined, white or a
 // light face with a highlight edge and a shade on the far side, a soft drop shadow; a little colour where it has it.
-G.pointerCache = {};
 // the pointer at (x, y): its hotspot exactly there; dragging turns the open hand into a grab
 G.pointer = (name, x, y, dragging = false) => {
   if (dragging && name === 'hand') name = 'grabbing';

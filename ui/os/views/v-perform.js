@@ -100,7 +100,6 @@ function heard(mo, to, sm, play) {
   if (n < 4 || dur <= 0) return mo.pts.slice();
   return mo.pts.map(([t, v]) => [Math.round(t / dur * n * ms), v]);
 }
-V.perfHeard = heard;
 function gesture(c, value, final, smooth, a = {}) {
   const sm = smooth || (K.mouse.shift ? 'JUMP' : smoothNow()); value = clamp(Math.round(value), c.min, c.max);
   // a strip with no EQ yet: the engine has none to ramp, so the first move writes one into the song (flat, then this)

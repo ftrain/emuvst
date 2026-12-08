@@ -251,7 +251,6 @@ function presetItems(cx, card, at) {
   if (!pk.items.length) items.push({ label: 'NONE LOADED', disabled: true });
   return items;
 }
-V.loadKit = (tr, k) => C.exec('preset.load', { for: 'kit', name: k.name });
 
 // ======================================================================= an operator, as a card
 function opCard(tr, pt, k, x, y, w, h, A, layers = []) {

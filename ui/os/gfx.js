@@ -58,7 +58,6 @@ for (let i = 0; PAL.length < 256; ++i) { const h = (i * 0x111 + 0x123).toString(
 G.PALETTE = PAL.map(hex);
 G.TRACK = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'];
 G.tc = (t, shade) => C['t' + (((t % 8) + 8) % 8) + (shade || '')];
-G.inkOn = t => C.black;
 // the icon materials, by letter: [highlight, face, shade]
 G.MAT = {}; for (const k of 'RYGBCQOSNMDWPEKV') G.MAT[k.toLowerCase()] = ['m' + k + 'h', 'm' + k, 'm' + k + 'l'];
 
@@ -110,8 +109,6 @@ G.fill = (x, y, w, h, c) => {
   g.fillStyle = col(c); g.fillRect(x0, y0, Math.max(d, x1 - x0), Math.max(d, y1 - y0)); // never thinner than a dot
 };
 G.frame = (x, y, w, h, c, t = 1) => { G.fill(x, y, w, t, c); G.fill(x, y + h - t, w, t, c); G.fill(x, y + t, t, h - 2 * t, c); G.fill(x + w - t, y + t, t, h - 2 * t, c); };
-G.hline = (x, y, w, c) => G.fill(x, y, w, 1, c);
-G.vline = (x, y, h, c) => G.fill(x, y, 1, h, c);
 // a raised or sunken bevel: the NeXT way, light from the top left
 G.bevel = (x, y, w, h, up = true, face = 'face', hi = 'faceHi', lo = 'faceLo') => {
   if (face) G.fill(x, y, w, h, face);
@@ -164,7 +161,6 @@ const W1 = wd => Math.max(1, Math.round(wd == null ? 1 : wd * G.D)); // a width 
 // itself, dot for dot as below, when one dot is one device pixel. Browsers and the plugin never have it.
 const BL = () => (G.S === G.D && typeof window !== 'undefined' && window.S88Blitter) || null;
 const dts = a => G.D === 1 ? a : a.map(v => v * G.D); // logical coordinates, in dots
-G.pixelWidth = W1;
 // a line, in logical pixels
 G.line = (x0, y0, x1, y1, c, wd) => {
   wd = W1(wd); const D = G.D;
@@ -308,7 +304,6 @@ G.text = (x, cy, s, c = 'ink', f = 'ui') => {
   const F = G.FONTS[f]; g.font = F.css; g.fillStyle = col(c); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   g.fillText(String(s), snap(x), snap(cy + F.cap / 2));
 };
-G.textTop = (x, top, s, c, f = 'ui') => G.text(x, top + G.FONTS[f].cap / 2, s, c, f);
 G.ctext = (x, cy, w, s, c, f) => G.text(x + (w - G.tw(s, f)) / 2, cy, s, c, f);
 G.rtext = (x, cy, s, c, f) => G.text(x - G.tw(s, f), cy, s, c, f);
 G.fit = (s, w, f = 'ui') => { s = String(s); if (G.tw(s, f) <= w) return s; while (s.length > 1 && G.tw(s + '…', f) > w) s = s.slice(0, -1); return s + '…'; };

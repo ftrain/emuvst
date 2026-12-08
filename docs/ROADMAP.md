@@ -136,6 +136,16 @@ Breaking changes allowed, so:
   describe removed things become a line of history.
 - Names that tell the story of how it was built rather than what it is.
 - Done: a list of what went, the line count before and after, every test green.
+- **Made (2026-12-08):** what went: version 1 songs (the engine's migratePatchV1, migrateSong's v1 block, migrateEcho,
+  the version argument and its branches in opFrom and patchFromJson, MODE_LEGATO; the screen's migrateOp, migratePatch,
+  V1_ECHO_DIVS); the held-LFO migration in both (no preset, kit or song had the form); the version 2 projection for an
+  older engine (M.engineV3, songForEngine's, the store's; every engine reads version 3, and the tests' backend now says
+  so); about 55 screen members nothing read (the JS wavetable reader, old name lists, drawing helpers, aliases) and the
+  engine's isPackFx; the spec's v1 notes and 31.6 now a line of history. Lines: engine 31220 to 31126, screen JS 18298
+  to 18167. Songs regenerate byte for byte; goldens unchanged; every test green (but the LO-RES touch routes, at the
+  very end). Left: the version 2 to 3 migration stays (the demo songs are written as version 2 and moved by the engine,
+  tools/make_songs.js; the Stellate composer reads version 2: S.toV2); the presets' old numeric mod destinations; the
+  names that tell how it was built.
 
 ## 6. Code quality
 

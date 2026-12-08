@@ -46,7 +46,7 @@ L.api = async (cmd, ...args) => {
   }
   return local[cmd] ? local[cmd](...args) : null;
 };
-L.hasBackend = cmd => !!M.call; // whether the engine answers at all
+// whether the engine answers at all
 
 // ======================================================================= files out: the three ways
 // A download a page starts: an <a download> on a blob (not a data: address, which some browsers refuse past a size).
@@ -154,7 +154,6 @@ L.songFromPNG = async bytes => {
   } else if (/"userSamples"/.test(json)) { const o = JSON.parse(json); delete o.userSamples; json = JSON.stringify(o); }
   return JSON.parse(json);
 };
-L.loadPNG = async bytes => { const s = await L.songFromPNG(bytes); if (!s) return false; window.S88Doc.load(s, { undoable: true, label: 'OPEN' }); return true; };
 
 // ======================================================================= a local bake, for when the engine cannot
 // Generators write a pattern from nothing, rewriters change the notes there. Seeded so a bake repeats.

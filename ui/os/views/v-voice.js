@@ -19,7 +19,6 @@ const hasV = c => vop(c) >= 0;
 // a command that needs a singer: an operator made a VOICE first (the first empty one), as SOUND does it
 // (then, on the big screen, its card expanded: the controls are there)
 const needsV = c => { const p = pt(c); if (!p) return null; if (hasV(c)) return V.voiceWideOp && V.voiceWideOp(p) < 0 ? ['voice.wide', { k: vop(c) }] : null; const k = p.ops.findIndex(o => (o.type || 'OFF') === 'OFF'); return ['op.kind', { k: k >= 0 ? k : 0, type: 'VOICE' }]; };
-V.voiceNeeds = needsV;
 const ENGINES = ['KLATT', 'TUBE', 'FOF'], ENG_SHORT = ['K', 'T', 'F'], GLOTTIS = ['LF', 'WAVE'];
 const typeLen = o => M.VOICE_LEN[o && o.voiceType != null ? o.voiceType : 1];
 const cm = v => (+v).toFixed(1), hz = v => (+v).toFixed(1) + 'Hz', dec2 = v => (+v).toFixed(2);
@@ -55,7 +54,6 @@ const NUMS = [
   ['voice.inhale', 'inhale', 'BREATH SYNC', 'BREATHE', 'The singers breathe in together before each phrase'],
   ['voice.wavePos', 'posZ', 'WAVE POS', 'POS', 'Where in the wavetable the glottis reads'],
 ];
-V.VOICE_NUMS = NUMS.map(n => n[0]);
 const numDef = ([id, key, label, short, tip, fmt, step]) => ({ id, args: { value: 'num' }, label, short, noIcon: 'a number', when: hasV, needs: needsV, tip,
   value: opV(key, Object.assign({ fmt: fmt || (v => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: v => v || typeLen(V.patch().ops.find(q => q.type === 'VOICE')), map: v => clamp(+v, 13, 19) } : key === 'singCoarse' ? { min: -48, max: 48, map: v => clamp(Math.round(+v), -48, 48) } : key === 'singFine' ? { min: -50, max: 50, map: v => clamp(+v, -50, 50) } : {})),
   gen: (c, r) => { const n = O.get(c.s, ['tracks', c.t]) && C.range(id, {}), st = step || 1; return { value: n ? +(Math.round((n.min + rnd(r, 1000) / 1000 * (n.max - n.min)) / st) * st).toFixed(2) : 0 }; } });
@@ -106,7 +104,6 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
     run: (c, a) => { const st = morphOf(c).stages[a.k]; return [O.set(morphPath(c).concat('stages', a.k, 'time'), clamp(Math.round(((st.time || 400) * Math.pow(1.06, a.steps)) / 10) * 10, 10, 20000))]; } },
   { id: 'voice.pathClear', args: {}, label: 'CLEAR THE PATH', icon: 'init', when: c => !!morphOf(c) && morphOf(c).stages.length > 0, tip: 'Remove every point of the path', gen: () => ({}), run: c => { SQ.aim = false; return [O.set(morphPath(c).concat('stages'), []), O.set(morphPath(c).concat('on'), 0)]; } },
 ]);
-V.voiceSq = SQ;
 
 // ======================================================================= the vowel square (Story's (q1, q2) plane)
 // the plane's corners and the vowels' places in it, from src/stellate88/TractData.h (tools/tract_fit.cpp)

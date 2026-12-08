@@ -51,8 +51,6 @@ enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG
               FX_COUNT };
 // the reverbs (a chain puts them last, section 3.1): HALL PLATE ROOM GATED SHIMMER REVERSE SPRING
 inline bool isReverbFx(int t) { return t == FX_HALL || t == FX_PLATE || t == FX_ROOM || t == FX_GATED || t == FX_SHIMMER || t == FX_REVERSE || t == FX_SPRING; }
-// the effects pack's own send programs (FxPack.h): their parameters are the slot's numbers as they are (a list's index)
-inline bool isPackFx(int t) { return t >= FX_SPRING && t <= FX_RESONATOR; }
 // the per-track insert (section 3 of docs/STELLATE88.md)
 // (FUZZ and DOUBLER, section 3.1; NOISE GATE, section 35: a gate and expander on the track's level, keyable. Appended,
 // the numbering above holds)

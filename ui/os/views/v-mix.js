@@ -470,7 +470,6 @@ V.smartReport = smartReport;
 // a row's changes as one line, and as a tooltip (each with its reason)
 V.smartItems = q => [].concat((q.eq || []).map(x => ({ text: x.text, tip: D.sentence ? x.what.charAt(0) + x.what.slice(1).toLowerCase() + ': ' + x.why : x.why })), (q.ins || []).map(x => ({ text: x.text, tip: x.why })));
 V.smartLine = q => [].concat((q.eq || []).map(x => x.text), (q.ins || []).map(x => x.text)).join(' · ');
-V.smartWhy = q => [].concat((q.eq || []).map(x => x.what + ': ' + x.why), (q.ins || []).map(x => x.why)).join('. ');
 // the genre SMART MIX mixes the song for: its BAND genre (a MORE LIKE's destination), as the band's profile says
 V.smartProfile = song => {
   const band = L.band(), b = (song && song.band) || {}, g = (b.moreLike && b.moreLike.to) || b.genre;

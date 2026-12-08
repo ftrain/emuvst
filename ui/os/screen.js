@@ -74,10 +74,6 @@ V.replaceSong = (json, label) => {
   U.track = Math.min(U.track, M.song.tracks.length - 1); U.pad = 0; U.roll.sel = [];
   return true;
 };
-V.pushHistory = () => {}; // setSong keeps the song it replaced
-// the Stellate composer (ui/stellate.js) reads and writes version 2 songs (clips): it gets the song as version 2, and
-// what it returns comes back through setSong, migrated
-V.forBand = () => window.S88Schema.toV2(M.song);
 
 // ======================================================================= the transport's statechart
 // (the space bar plays the song at start, whatever mode the engine was left in: it looped the scene, so the SCENE
@@ -159,7 +155,6 @@ V.ramp = (param, value, smooth, local) => {
 };
 
 // ======================================================================= shared drawing
-V.tcol = t => G.tc(t);
 V.noteName = n => M.noteName(n);
 V.keyName = () => M.NOTE_NAMES[M.song.key] + ' ' + M.song.scale;
 // a header strip at the top of a page: a title with an icon, then controls laid out from the right
@@ -198,7 +193,6 @@ V.addTrack = (o) => {
   const s = M.song; if (s.tracks.length >= V.maxTracks()) return K.say('Eight tracks is the most');
   if (Doc.dispatch(E.addTrack(s, o), { label: 'ADD TRACK' })) { V.selectTrack(M.song.tracks.length - 1); K.say('Added ' + V.tr().name); }
 };
-V.renameTrack = i => window.S88C.exec('track.rename', { t: i });
 V.dupTrack = i => { if (Doc.dispatch(E.duplicateTrack(M.song, i), { label: 'DUPLICATE TRACK' })) { V.selectTrack(i + 1); K.say('Duplicated ' + M.song.tracks[i].name); } else K.say('Eight tracks is the most'); };
 V.removeTrack = i => { const name = M.song.tracks[i] && M.song.tracks[i].name; if (Doc.dispatch(E.removeTrack(M.song, i), { label: 'REMOVE TRACK' })) { V.selectTrack(Math.min(i, M.song.tracks.length - 1)); K.say('Removed ' + name); } else K.say('A song keeps at least one track'); };
 V.moveTrack = (from, to) => { if (Doc.dispatch(E.moveTrack(M.song, from, to), { label: 'MOVE TRACK' })) V.selectTrack(to); };

@@ -210,7 +210,6 @@ D.SYNCS = pref('SYNCS', ['FREE', '4 BARS', '2 BARS', '1 BAR', '1/2', '1/4', '1/8
 D.SMOOTH = ['JUMP', 'STEP', '1/4', '1/2', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 D.SMOOTH_SHORT = ['JUMP', 'STEP', '1/4', '1/2', '1 B', '2 B', '4 B', '8 B'];
 D.SMOOTH_TIP = ['Changes land at once', 'Changes land on the next 16th', 'Glide over a beat', 'Glide over half a bar', 'Glide over one bar', 'Glide over two bars', 'Glide over four bars', 'Glide over eight bars'];
-D.SMOOTH_ICON = ['jump', 'stairs', 'smooth', 'smooth', 'smooth', 'smooth'];
 // the 94 host parameters (spec 5): per track 11, then the master group
 D.TRACK_PARAMS = ['LEVEL', 'PAN', 'CUTOFF', 'RES', 'DRIVE', 'ENV', 'DECAY', 'AGE', 'SENDA', 'SENDB', 'SENDC'];
 D.param = (t, k) => t * 11 + D.TRACK_PARAMS.indexOf(k);
@@ -220,7 +219,6 @@ D.CONDS = pref('CONDS', ['ALWAYS', '1 IN 2', '1 IN 3', '1 IN 4', 'FILL', 'NOT FI
 D.DIVS = pref('DIVS', ['1/8', '1/16', '1/32', '1/8 T', '1/16 T']);
 D.FOLDS = ['NONE', 'SCALE', 'CHORD', 'ACTIVE'];
 D.FOLD_TIP = ['Show every row', 'Fold to the notes of the scale', "Fold to the chord track's notes", 'Fold to the rows that have notes'];
-D.COLOR_NAMES = pref('COLORS', ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'TEAL', 'SKY', 'PURPLE', 'PINK']);
 
 // ======================================================================= mangles (spec 4)
 // p: [key, label, kind, a, b, default]: kind 'n' a number a..b, 'o' one of the list a, 't' text

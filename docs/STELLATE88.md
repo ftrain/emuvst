@@ -29,7 +29,8 @@ The screen's system software is **Stellate DMAOS**, the Stellate Digital Musical
 ## 1. The song (JSON, version 2)
 
 `ui/model.js` holds the constructors and defaults; `src/stellate88/Model.cpp` reads the same JSON
-and fills the same defaults. A version 1 song (no `v`) still loads (migration notes inline).
+and fills the same defaults. (Version 1 songs are no longer read, 2026-12-08: no file of ours was one. A song that does not
+say its version is taken as version 2.)
 
 ```
 song = {
@@ -58,7 +59,7 @@ song = {
 
 ```
 track = {
-  name, color (COLORS), mode: 0 POLY | 1 MONO | 3 DRUMS,     // v1 mode 2 (LEGATO) loads as MONO with patch.glideMode = 1
+  name, color (COLORS), mode: 0 POLY | 1 MONO | 3 DRUMS,     // (2 is not used: version 1's LEGATO)
   patch, kit: [8 patches] (DRUMS), lyric,
   level, pan, sends: [3], mute, solo,
   patterns: [...], cur, div, groove, human, midiCh,
@@ -87,8 +88,7 @@ before, 303 style; on a drum track, nothing) and **`a` accent** (1 = accent).
 
 New or changed fields over version 1, defaults in brackets:
 
-- `algo` (0..11) [11 LAYER]. The 8 old algorithms keep their numbers 0..6; v1 `algo 7` (LAYER) maps
-  to 11. New: 7 `RING` (B rings A, D rings C, both heard), 8 `FEEDBACK LOOP` (D feeds A, A>B>C>D, D heard),
+- `algo` (0..11) [11 LAYER]. The 8 old algorithms keep their numbers 0..6. New: 7 `RING` (B rings A, D rings C, both heard), 8 `FEEDBACK LOOP` (D feeds A, A>B>C>D, D heard),
   9 `THREE TO ONE` (A, B, C into D), 10 `CHAIN AND CARRIER` (A>B>C heard, D heard).
 - `glide` ms [0], `glideMode` 0 ALWAYS | 1 LEGATO (only overlapping notes) | 2 SLIDE (only notes with `g`) [0].
 - `accent` 0..100 [50]: what an accented note does: louder, the filter envelope deeper and its decay shorter (303).
@@ -121,8 +121,6 @@ op = { type, wave, pos, posY, posZ, ratio, fine, fixed, hz, level, fb, unison, d
 | VOICE | the formant singer: a choir of 1 to 4 (section 2) | | the vowel offset |
 | DRUM | an analog drum circuit: 808 KICK, 909 KICK, 808 SNARE, 909 SNARE, TOM, CONGA, RIM, CLAP, CLOSED HAT, OPEN HAT, CYMBAL, COWBELL | the model | tone; `snap` is the attack/noise amount; env.d is the decay |
 | MANGLE | no sound: a chain of mangles over the notes of the operator to its left (section 30) | | |
-
-v1 `OSC` with `wave` 8, 9 or 10 (the tables) loads as `TABLE` with `table` 'SAW', 'SQUARE' or 'DRAWN'.
 
 Every type can modulate another in an algorithm: its output is the modulator. As a carrier, OSC, FM,
 TABLE and PD follow their modulators in phase; PLUCK takes them into the string (they excite it);
@@ -4079,15 +4077,11 @@ Paul: *"The blues had a 1% oscillator pitch wobble on it, but that's way too muc
   wheel can raise a vibrato from a resting depth. 100 is as before.
 - Units for the rest: AMP and MOD ENV times stay ms (a route moves them by octaves), FILTER ENV in its own -127..127.
 
-### 31.6 The held-LFO wheel vibrato, migrated (the patch designer's note)
+### 31.6 The held-LFO wheel vibrato (history)
 
-The factory programming (s88-patches, tools/patch_depth.js `gate()`) needed the wheel to raise a vibrato, and a route's
-amount could not. Its trick: LFO 3 or 4 a unipolar SQUARE at the slowest free rate (1 for the first 25 s of a note) routed
-to LFO k AMOUNT at -(100 - rest), and the wheel at +(100 - rest). After 25 s of a held note the square flipped and the
-vibrato went to full depth with the wheel at rest. Now (`migrateHeldDepth`, Model.cpp; `M.migrateHeldDepth`, model.js:
-the same steps, as a patch loads): LFO k's DEPTH is `rest`, the holder's route goes and the holder is reset; the wheel's
-route stays. The same at rest and at full wheel; no flip. (The holder's dice are not drawn any more: a patch with a
-RANDOM or S&H source moves on from there.) s88-patches' `gate()` now writes this clean form itself (`p.lfo[k].depth = rest`, the wheel's route at +(100 - rest)), so the factory library loads with nothing to migrate.
+The factory library's first wheel vibrato held an LFO's depth down with a slow square on another LFO; it flipped after 25 s
+of a held note. A load-time migration turned it into LFO DEPTH and the wheel's route; once the library was written in that
+form the migration went (2026-12-08).
 
 ### 31.7 The LFOs: names, DRAWN, S&H, divisions
 
@@ -4129,7 +4123,7 @@ RANDOM or S&H source moves on from there.) s88-patches' `gate()` now writes this
 tests/s88osc.cpp (ctest `s88osc`): every new wave sounds, plays twice the same, SIMD = scalar bit for bit; nothing
 between the harmonics past -60 dB from C6 to G7; the mip levels; noises per voice and TONE; the costs; every old LFO sync
 is the same length; DRAWN, GLIDE S&H; PITCH MOD 100 as before and 0 still; VIA at rest silent, at the top the route;
-DEPTH 0; SUB 0 as before; the held-LFO migration. tests/s88dests.cpp: the new destinations heard by a route and a lane.
+DEPTH 0; SUB 0 as before. tests/s88dests.cpp: the new destinations heard by a route and a lane.
 tests/s88sound.cpp: COARSE +12 an octave up, a ROOT an octave down the same, a chop BY KEY a slice a key and
 each slice to the next one's start. tests/ui: the parity, the walks, the copy, LO-RES CHOP TO KEYS and TO PADS. The golden renders of every preset and song are unchanged.
 

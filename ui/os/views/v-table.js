@@ -539,7 +539,6 @@ function grid(set, d, op, plays, live, x, y, w, h, o = {}) {
     else { K.label(idp + '.zl', x, zy + 9, 80, G.fit(names[2], 80, 'small'), 'ink', 'small'); K.seg(idp + '.zs', x + 84, zy, zw - 84, 18, { cmd: 'table.layer', opts: Array.from({ length: d[2] }, (_, k) => ({ label: String(k + 1), cmd: 'table.layer', args: { value: k } })), get: () => T.layer | 0, set: v => C.exec('table.layer', { value: v }), col: 'select', tip: 'The layer shown' }); }
   }
 }
-V.tableGrid = { grid, gridGeom };
 
 // ======================================================================= CUBE: the set as a cube you turn
 function cube(set, d, op, plays, live, x, y, w, h) {

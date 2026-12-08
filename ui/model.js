@@ -68,13 +68,10 @@ M.W = { NOISE: 6, METAL: 7, LIB0: 13, LIB1: 26, ORGAN: 22, SUPERSAW: 27, ADDITIV
 M.isNoiseWave = w => w === 6 || w === 7 || (w >= 29 && w <= 38);
 // how many frames a wave's SHAPE moves across (OscLib.cpp; SUPERSAW's: its spread), none: SHAPE does nothing
 M.WAVE_SHAPES = { 15: 5, 17: 4, 18: 4, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 2 };
-M.NUM_PARTIALS = 16;
 M.PD_SHAPES = ['SAW', 'SQUARE', 'PULSE', 'DOUBLE SINE', 'SAW-PULSE', 'RESO 1', 'RESO 2', 'RESO 3'];
 M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
 M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
 M.WAVE_NAMES = { OSC: M.WAVES, PD: M.PD_SHAPES, PLUCK: M.PLUCK_EXCITE, DRUM: M.DRUM_MODELS };
-// what `pos` (0..127) does per type
-M.POS_NAMES = { OSC: 'COLOUR', FM: 'FB SHAPE', TABLE: 'X', PD: 'DCW', PLUCK: 'BRIGHT', VOICE: 'VOWEL', DRUM: 'TONE' };
 M.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
 M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK']; // (the characters after WHISPER: roadmap 14.3)
 // each one's tract (cm), as src/stellate88/Model.cpp has it (TRACT LENGTH 0 shows it)
@@ -84,7 +81,7 @@ M.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 M.DAC_LAWS = ['LINEAR', 'COMPAND']; // a voice's word: linear, or mu-law (patch.law)
 M.DAC_MODES = ['PERIOD', 'CLEAN', '8-BIT'];   // the machine's converter (song.machine.dac): the ISD-88's own, a hi-fi card, or the ISD-86's 8-bit one; a track may choose its own (track.dac, SONG for the song's)
 M.MORPH_LOOPS = ['ONCE', 'LOOP', 'BACK AND FORTH']; // (an older song's 3, HOLD LAST, loads as LOOP)
-M.TABLE_AXES = ['X', 'Y', 'Z']; // a TABLE operator's position: pos (X), posY, posZ, 0..127 each
+// a TABLE operator's position: pos (X), posY, posZ, 0..127 each
 M.MAX_TABLE_FRAMES = 64;       // a set: up to 64 frames, as a lattice dims [nx, ny, nz] (a 4x4x4 cube)
 M.MAX_CARD_FRAMES = 512;       // a ROM card's cube (section 41): up to 8 x 8 x 8
 const W_NOISE = 6, W_METAL = 7, W_TABLE = 8;
@@ -119,7 +116,6 @@ const LFO_DIV_BEATS = [0, 0.125, 1 / 6, 0.25, 0.375, 1 / 3, 0.5, 0.75, 2 / 3, 1,
 M.lfoDivOfSync = sync => [0, 17, 15, 14, 12, 9, 6, 3, 1, 8, 5, 2, 7][Math.max(0, Math.min(12, sync | 0))];
 M.FILTERS = ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24'];
 M.TMODES = ['POLY', 'MONO', '', 'DRUMS']; // by track.mode (2 is not used)
-M.TRACK_MODES = [{ mode: 0, name: 'POLY' }, { mode: 1, name: 'MONO' }, { mode: 3, name: 'DRUMS' }];
 M.MAX_TRACKS = 8; // a song has 1..8 tracks (docs/STELLATE88.md 22; an older song of more is folded: ui/os/doc/fold.js)
 // the budget (section 22; src/stellate88/Model.h): slots a sounding operator takes from the ISD-88's shared pool, by kind
 // (per unison voice, per singer), the pool, and the sample memory. EXPANDED is the memory card.
@@ -236,7 +232,6 @@ M.MOD_GROUPS = M.DEST_GROUPS.filter(g => !M.LANE_ONLY.includes(g)).map(g => ({ i
 M.modGroupOf = dst => { const id = M.destId(dst); return M.MOD_GROUPS.findIndex(x => x.dsts.includes(id)); }; // -1: OFF
 // a destination's label in its group ('OP A FINE' in OP A: 'FINE')
 M.destShort = id => { const d = M.destOf(id); return d && d.group && id.startsWith(d.group + ' ') ? id.slice(d.group.length + 1) : id; };
-M.LANE_DSTS = ['OFF', 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z']; // version 2's single lane
 // Song version 3: a pattern's lanes [{dst, vals (0..127 a step, -1 holds), play, on}]. dst: one of M.LANES' ids (as the screen's
 // schema names them, S.LANE.DSTS), or a mangle's parameter: 'MANGLE <index> <param id>' ('MANGLE 0 hits'). A perform parameter's lane writes the value (0..127 over
 // its range; a perform move shifts it from there); TABLE X/Y/Z, FM, BEND and VOWEL move the voice about its own; VELOCITY
@@ -248,13 +243,7 @@ M.LANES = [
   { id: 'TABLE X' }, { id: 'TABLE Y' }, { id: 'TABLE Z' }, { id: 'FM AMOUNT' }, { id: 'BEND' }, { id: 'VOWEL' },
   { id: 'EQ LOW', perform: 'EQLO' }, { id: 'EQ MID', perform: 'EQMID' }, { id: 'EQ MID FREQ', perform: 'EQMIDF' }, { id: 'EQ HIGH', perform: 'EQHI' },
 ];
-// track.follow: how a pitched track's notes (written against the scene's home chord, prog.home or its first chord) move as the
-// chords change, after the pattern's mangles: OFF | DEGREE (the default) | SEMITONE | CHORD TONES; drums never follow, nor a
-// pattern whose own mangles read the chord track (FOLLOW, PROGRESSION, THEME)
-M.FOLLOW_MODES = ['OFF', 'DEGREE', 'SEMITONE', 'CHORD TONES'];
 M.LANE_PLAY = ['LOOP', 'ONCE', 'PINGPONG']; // every pass; the first pass after launch, then its last value; forward, then back
-M.MOTION_PLAY = ['ONCE', 'LOOP', 'PINGPONG']; // M.motion's
-M.laneDstId = (d) => typeof d === 'object' && d ? 'MANGLE ' + d.mangle + ' ' + d.param : String(d);
 // v2's single lane as v3's lanes (the engine's migration, src/stellate88/Song3.cpp, and the screen's schema)
 M.LANE_FROM_V2 = [null, 'CUTOFF', 'RESONANCE', 'DRIVE', 'TABLE X', 'FM AMOUNT', 'BEND', 'VOWEL', 'AGE', 'PAN', 'SEND A', 'SEND B', 'SEND C', 'TABLE Y', 'TABLE Z'];
 // a lane's value at a step in a pass (-1 none), as the engine plays it
@@ -321,8 +310,6 @@ M.REVERB_FX = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'SPRING']
 M.isReverbFx = type => M.REVERB_FX.includes(type);
 M.fxOrderOf = song => { const o = song && song.fxOrder; return Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k)) ? o.slice() : [0, 1, 2]; };
 M.fxReverbLast = fx => [0, 1, 2].filter(k => !M.isReverbFx((fx[k] || {}).type)).concat([0, 1, 2].filter(k => M.isReverbFx((fx[k] || {}).type)));
-// in place: the reverbs last, unless pinned; returns the song
-M.fxChain = song => { if (song && Array.isArray(song.fx) && !song.fxPin) song.fxOrder = M.fxReverbLast(song.fx); return song; };
 // the slot a slot feeds (the next on in the chain), or -1
 M.fxNext = (song, k) => { const o = M.fxOrderOf(song), i = o.indexOf(k); for (let j = i + 1; j < 3; ++j) if (((song.fx || [])[o[j]] || {}).type && song.fx[o[j]].type !== 'OFF') return o[j]; return -1; };
 // The DSP-88's budget (22.8): cycles a sample of its capacity, as the engine prices them (Model.cpp FX_COST, INS_COST)
@@ -409,7 +396,6 @@ M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR').keyed = true; // (section 35: 
 M.MAX_INSERTS = 3;
 // ---- the MXA-88 desk (section 35): two GROUP buses; a kit pad's strip (one insert, no CHOPPER: no ring for it)
 M.MAX_GROUPS = 2;
-M.PAD_INSERTS = () => M.INSERT_TYPES.filter(x => x.name !== 'CHOPPER').map(x => x.name);
 M.PAD_STRIP_DEFAULTS = () => ({ level: 100, pan: 0, sends: [0, 0, 0], sendPre: [0, 0, 0], insert: null, eq: null });
 // a pad's strip as it came (none, or every value at its default): the pad plays into its track as it always did
 M.padStripPass = s => !s || ((s.level == null || s.level === 100) && !s.pan && !(s.sends || []).some(x => x) && (!s.insert || s.insert.type === 'OFF') && M.eqFlat(s.eq));
@@ -452,7 +438,6 @@ M.MANGLES = [
   {"name": "JOIN", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "gap", "label": "GAP", "min": 0, "max": 8, "def": 1, "help": "JOIN NOTES AT MOST THIS MANY STEPS APART (0: TOUCHING)"}, {"id": "pitch", "label": "PITCH", "min": 0, "max": 2, "def": 0, "list": ["SAME", "NEAR", "ANY"], "help": "WHICH NOTES JOIN: THE SAME PITCH, WITHIN A TONE, OR ANY"}, {"id": "vel", "label": "VELOCITY", "min": 0, "max": 1, "def": 0, "list": ["FIRST", "LOUDEST"], "help": "THE JOINED NOTE'S VELOCITY"}], "help": "TIES REPEATED OR NEIGHBOURING NOTES INTO LONGER ONES"},
   {"name": "SPLIT", "kind": "rew", "modes": [0, 1, 3], "text": null, "params": [{"id": "how", "label": "HOW", "min": 0, "max": 1, "def": 0, "list": ["COUNT", "GRID"], "help": "INTO A COUNT OF PIECES, OR AT EVERY STEP"}, {"id": "count", "label": "COUNT", "min": 2, "max": 8, "def": 2, "help": "PIECES PER NOTE"}, {"id": "shape", "label": "VELOCITY", "min": 0, "max": 3, "def": 0, "list": ["FLAT", "FALLING", "RISING", "ACCENT FIRST"], "help": "THE PIECES' VELOCITIES"}, {"id": "gate", "label": "GATE", "min": 10, "max": 100, "def": 80, "help": "EACH PIECE'S LENGTH, %"}], "help": "DIVIDES EACH NOTE INTO REPEATS"}
 ];
-M.MANGLE_NAMES = M.MANGLES.map(m => m.name);
 M.DEVELOP_WORDS = M.MANGLES.find(m => m.name === 'DEVELOP').params[0].list;
 M.mangle = (type, o, drums) => { const t = M.MANGLES.find(m => m.name === type); if (!t) return null; const p = {};
   t.params.forEach(q => { p[q.id] = q.def; }); if (t.text) p.text = drums ? t.text.drums : t.text.def;
@@ -651,8 +636,6 @@ function synthSample(name, root, secs) {
 M.sampleIndex = name => Math.max(0, M.samples.findIndex(s => s.name === name));
 // an operator's sample: a library group by name (a string), or an index (the engine's tests)
 M.sampleOf = op => typeof op.sample === 'string' ? Math.max(0, M.samples.findIndex(s => s.group === op.sample || s.name === op.sample)) : (op.sample || 0);
-M.SAMPLE_CATS = ['DRUM', 'PERC', 'KEYS', 'WIND', 'FOUND', 'USER'];
-M.librarySorted = cat => M.samples.map((s, i) => [s, i]).filter(([s]) => s.cat === cat && (s.rr === 1 && s.vel === (M.samples.some(x => x.group === s.group && x.vel === 2) ? 2 : 1) || s.user)).map(([, i]) => i);
 // slices (section 31; the engine's Bank::chop, the same steps): at the transients ('TRANSIENTS' or 'AUTO'), into `how`
 // equal parts, or 'GRID': a slice every n sixteenths at bpm
 M.chop = (si, how, bpm, n) => {
@@ -672,7 +655,6 @@ M.chop = (si, how, bpm, n) => {
   s.slices = out;
   return out;
 };
-M.sampleBytes = () => M.samples.filter(s => s.user).reduce((a, s) => a + s.data.length * 2, 0);
 
 // ======================================================================= wavetables
 M.tables = [];
@@ -689,10 +671,6 @@ M.tables = [];
     let pk = 0; out.forEach(v => pk = Math.max(pk, Math.abs(v))); M.tables.push(out.map(v => v / pk));
   }
 })();
-const TABLE_BASE = [0, 8, 16], TABLE_COUNT = [8, 8, 8];
-M.tableAt = (wave, pos, ix) => { const b = TABLE_BASE[wave - W_TABLE], n = TABLE_COUNT[wave - W_TABLE], p = clamp(pos, 0, 127) / 127 * (n - 1), t0 = Math.floor(p), fr = p - t0;
-  const a = M.tables[b + t0][ix], c = M.tables[b + Math.min(n - 1, t0 + 1)][ix]; return a + (c - a) * fr; };
-M.drawnTable = k => M.tables[16 + k];
 // wavetable sets: { name, cat, frames: [Float32Array(256)] }. The ROM from tables.json + tables.wav, or the
 // built-in SAW, SQUARE and DRAWN sets; a song's own (song.tables, base64 int8 frames) are found by name first.
 M.TABLE_ROM = ['SAW', 'SQUARE', 'DRAWN'].map((name, k) => ({ name, cat: 'BASIC', dims: [8, 1, 1], frames: M.tables.slice(k * 8, k * 8 + 8) }));
@@ -713,38 +691,12 @@ M.loadTables = async (base = '') => {
     BOOT.done('tables', M.bytesText(buf.byteLength) + ', ' + M.TABLE_ROM.length + ' SETS', { bytes: buf.byteLength, count: M.TABLE_ROM.length });
   } catch (e) { BOOT.done('tables', 'NOT FOUND, ' + M.TABLE_ROM.length + ' BUILT-IN SETS', { count: M.TABLE_ROM.length, warn: true }); } // (no ROM file: the built-in sets)
 };
-M.encodeFrame = f => btoa(String.fromCharCode(...Array.from(f, v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255)));
 M.decodeFrame = b => { const s = atob(b), out = new Float32Array(256); for (let i = 0; i < 256 && i < s.length; ++i) { const c = s.charCodeAt(i); out[i] = (c > 127 ? c - 256 : c) / 127; } return out; };
 // a set's lattice: dims [nx, ny, nz] when they multiply to its frames, else a row [frames, 1, 1] (as the engine reads it)
 M.tableDims = (dims, frames) => Array.isArray(dims) && dims.length === 3 && dims.every(d => Number.isInteger(d) && d >= 1) &&
   dims[0] * dims[1] * dims[2] === frames ? dims.slice() : [Math.max(1, frames), 1, 1];
-// { name, cat, dims, frames: [Float32Array(256)] }: the song's own set by name, else the ROM's, else the ROM's first
-M.tableSet = (name, song = M.song) => {
-  const own = song && (song.tables || []).find(t => t.name === name);
-  if (own) { const frames = own.frames.slice(0, M.MAX_TABLE_FRAMES).map(f => typeof f === 'string' ? M.decodeFrame(f) : Float32Array.from(f));
-    return { name: own.name, cat: 'USER', dims: M.tableDims(own.dims, frames.length), frames }; }
-  const r = M.TABLE_ROM.find(t => t.name === name) || M.TABLE_ROM[0];
-  if (!r.dims) r.dims = M.tableDims(null, r.frames.length);
-  return r;
-};
 // frame index <-> lattice point (frame (x, y, z) is frames[x + nx * (y + ny * z)])
 M.tableFrameAt = (set, x, y, z) => x + set.dims[0] * (y + set.dims[1] * z);
-M.tableLattice = (set, i) => { const [nx, ny] = set.dims; i = clamp(i | 0, 0, set.frames.length - 1); return [i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))]; };
-// the wave at a point of the lattice (lattice units, clamped), point ix 0..255: trilinear between the eight frames around it
-M.tableRead = (set, x, y, z, ix) => {
-  const p = [x, y, z].map((v, a) => clamp(v, 0, set.dims[a] - 1)), i0 = p.map(Math.floor), f = p.map((v, a) => v - i0[a]);
-  let w = 0;
-  for (let c = 0; c < 8; ++c) {
-    const k = [c & 1, (c >> 1) & 1, (c >> 2) & 1], wt = k.reduce((m, b, a) => m * (b ? f[a] : 1 - f[a]), 1);
-    if (wt <= 0) continue;
-    const q = k.map((b, a) => Math.min(set.dims[a] - 1, i0[a] + b));
-    w += set.frames[M.tableFrameAt(set, q[0], q[1], q[2])][ix] * wt;
-  }
-  return w;
-};
-// an operator's point in the lattice: its axes (pos, posY, posZ 0..127) over a morph's point (lattice units), as the engine adds them
-M.tablePoint = (set, op, morph = [0, 0, 0]) => [op.pos || 0, op.posY || 0, op.posZ || 0].map((v, a) => clamp(morph[a] + v / 127 * (set.dims[a] - 1), 0, set.dims[a] - 1));
-M.tableNames = (song = M.song) => [...((song && song.tables) || []).map(t => t.name), ...M.TABLE_ROM.map(t => t.name)];
 
 // ======================================================================= chord sequences (song version 3)
 // song.progs = [{ id, name, chords: [{ deg: 'ii' | root: 'D', q, inv, bass?, beats, tr? }] }]; scene.prog = id. The engine's
@@ -781,8 +733,6 @@ M.chordPcs = (c, key = (M.song && M.song.key) || 0, scale = (M.song && M.song.sc
   const tr = clamp(c.tr | 0, -12, 12);
   return { root: (((root + tr) % 12) + 12) % 12, bass: (((bass + tr) % 12) + 12) % 12, tones: tones.slice(), lift: tr, q };
 };
-// a chord's name as the screen shows it ('Dm7/F', 'bVII')
-M.chordName = (c, key, scale) => { const p = M.chordPcs(c, key, scale); if (!p) return '?'; return M.NOTE_NAMES[p.root] + M.CHORD_QUALITY_NAMES[p.q] + (p.bass !== p.root ? '/' + M.NOTE_NAMES[p.bass] : ''); };
 // the notes of a chord: the bass at or above `low`, then the other tones above it, each nearest the previous chord's upper
 // notes (smooth voice leading), or with none in close position from the tone after the bass. [bass, ...upper]
 M.spellChord = (c, prev = [], low = 48, key, scale) => {
@@ -866,7 +816,6 @@ ph('SH', null, null, null, 0, 0.6, 2800, 110, 'F'); ph('H', null, null, null, 0,
 ph('V', null, null, null, 0.4, 0.2, 7000, 80, 'F'); ph('DH', null, null, null, 0.4, 0.15, 6000, 60, 'F'); ph('Z', null, null, null, 0.4, 0.45, 6000, 90, 'F'); ph('ZH', null, null, null, 0.4, 0.45, 2800, 90, 'F');
 ph('_', null, null, null, 0, 0, 0, 90, 'P');
 M.PH = PH;
-M.VOWEL_CHART = ['IY', 'IH', 'EH', 'AE', 'AA', 'AO', 'UH', 'UW', 'AH', 'ER'];
 const VOWEL_ARC = ['IY', 'EH', 'AA', 'AO', 'UW'];
 // (a word's sounds come from the engine: the CMU dictionary, the rules, Latin and kana; the screen asks it: V.words)
 M.lyricWords = s => (s || '').trim().split(/\s+/).filter(Boolean);

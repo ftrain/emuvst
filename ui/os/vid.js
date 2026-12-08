@@ -345,7 +345,6 @@ const title = (s, play) => {
   }
   // the pitch bars: sent each tick while there are any (the window moves with the song)
   if (bars.length || barsSent) { mod._vse_pitch_clear(); for (const b of bars) mod._vse_pitch_add(b.start, b.len, b.note); barsSent = bars.length > 0; }
-  vid.barsNow = bars;
   vid.titleNow = tt;
   const key = tt.l1 + '\n' + tt.l2 + '\n' + tt.sung + ':' + tt.frac + ':' + tt.dots;
   if (key === titleNow) return;
