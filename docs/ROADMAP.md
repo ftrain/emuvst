@@ -428,8 +428,13 @@ audio never waits on a picture and the VST/AU can leave it out.
   on each syllable), two lines (the one sung, the next), the countdown dots in intros and breaks, the minus-one mix
   (the singer muted or a guide), pitch bars from the singer's notes, with the microphone and the tracker a live line
   and a score. Background generators driven by the drums and bass. "Render karaoke" exports a video (WebCodecs).
-- **The demo song first**: RIVER gets lyrics (its choir sings none today), then its karaoke video from the library and
-  the generators; then the band songs with words (bossa, jazz, afrobeat, acid house, chant beat).
+- **The demo song first, rewritten to show the whole machine** (Paul): RIVER today is eight tracks in D dorian and
+  uses little of the system. The new RIVER tours it: the singer with real lyrics (its choir sings none today), the
+  cubes and cards (KAWAI GRAND, the held winds and strings), mangles, the DSP-88's revision C, the MXA-88's sends and
+  key bus, SUBs and motions, chords and the arpeggiator, and a drop into C64 land: a break where the song falls
+  through to the STELLATE 84 music driver at 50 Hz (FIFTY HERTZ's world: chords on one voice, PWM lead, its drums) and
+  climbs back out. Still a song first, a demo second. Then its karaoke video from the library and the generators;
+  then the band songs with words (bossa, jazz, afrobeat, acid house, chant beat).
 - **How it is built**: indexed frames in WebGL textures with the palette looked up in a shader; the microcode compiled
   to shaders after the verifier; clips decoded at import. Web and standalone; the plugin can send its program to a
   window.
