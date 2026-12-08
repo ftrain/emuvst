@@ -15,6 +15,16 @@ int roleIndex(const std::string& name) {
 int inferRole(const Track& t) {
     if (t.role > ROLE_AUTO && t.role < ROLE_COUNT) return t.role;
     if (t.mode == MODE_DRUMS) return ROLE_DRUMS;
+    if (t.mode == MODE_AUDIO) { // (section 44: no notes to go by; its name, else OTHER)
+        auto has = [&](const char* w) { return t.name.find(w) != std::string::npos; };
+        if (has("VOX") || has("VOC") || has("VOICE") || has("SING")) return ROLE_VOICE;
+        if (has("DRUM") || has("BEAT") || has("LOOP") || has("BREAK") || has("PERC")) return ROLE_DRUMS;
+        if (has("BASS") || has("SUB")) return ROLE_BASS;
+        if (has("LEAD") || has("GTR") || has("GUITAR") || has("SOLO")) return ROLE_LEAD;
+        if (has("PAD") || has("STRING") || has("CHOIR")) return ROLE_PAD;
+        if (has("KEYS") || has("PIANO")) return ROLE_KEYS;
+        return ROLE_OTHER;
+    }
     if (trackSings(t)) return ROLE_VOICE; // (a VOICE lifted into a MANGLE's layer sings too)
     auto has = [&](const char* w) { return t.name.find(w) != std::string::npos; };
     if (has("BASS") || has("SUB")) return ROLE_BASS;

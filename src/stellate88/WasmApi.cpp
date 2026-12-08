@@ -17,7 +17,8 @@
 
 namespace {
 std::unique_ptr<s88::Studio> studio;
-std::vector<float> outL, outR;
+std::vector<float> outL, outR, inL, inR; // (in: the microphone's, for the AUDIO track's recorder; section 44)
+bool inOn = false;
 std::vector<s88::MidiEvent> midi;
 std::string result;
 int maxBlock = 128;
@@ -30,6 +31,8 @@ S88_API void s88_init(double sampleRate, int block) {
     studio->prepare(sampleRate, maxBlock);
     outL.assign(size_t(maxBlock), 0.f);
     outR.assign(size_t(maxBlock), 0.f);
+    inL.assign(size_t(maxBlock), 0.f);
+    inR.assign(size_t(maxBlock), 0.f);
     midi.reserve(256);
 }
 
@@ -66,9 +69,14 @@ S88_API void s88_midi(int offset, int status, int d1, int d2) {
 S88_API void s88_process(int n) {
     if (!studio || n <= 0) return;
     n = n > maxBlock ? maxBlock : n;
+    studio->engine().setInput(inOn ? inL.data() : nullptr, inOn ? inR.data() : nullptr);
     studio->engine().process(outL.data(), outR.data(), nullptr, n, midi.data(), int(midi.size()));
     midi.clear();
 }
+// The input for the next block (the browser's microphone, section 44): the worklet writes n frames here and says on
+S88_API float* s88_in_left() { return inL.data(); }
+S88_API float* s88_in_right() { return inR.data(); }
+S88_API void s88_input(int on) { inOn = on != 0; }
 S88_API float* s88_out_left() { return outL.data(); }
 S88_API float* s88_out_right() { return outR.data(); }
 

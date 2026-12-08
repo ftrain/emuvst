@@ -46,7 +46,7 @@ enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, V
                  VT_PONDTENOR, VT_COUNT };
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
-enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3 }; // (2 is not used)
+enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3, MODE_AUDIO = 4 }; // (2 is not used). AUDIO: clips on the song's bars (section 44)
 enum FxType { FX_OFF, FX_HALL, FX_PLATE, FX_ROOM, FX_GATED, FX_ECHO, FX_PINGPONG, FX_ENSEMBLE, FX_FLANGER, FX_PHASER, FX_CRUSHER, FX_DRIVE,
               FX_TAPE, FX_SHIMMER, FX_REVERSE,
               FX_SPRING, FX_HARMONIZER, FX_ROTARY, FX_DIMENSION, FX_RESONATOR, // (the effects pack, section 37: appended)
@@ -416,6 +416,26 @@ struct Scene { std::string id, name; int pats[numTracks]; int prog = -1; uint8_t
 struct Section { int scene = 0, bars = 1, repeat = 1; int8_t pc[numTracks]; Section() { for (auto& p : pc) p = -1; } };
 struct ChordSeq { std::string id, name; std::vector<Chord> chords; std::vector<double> beats; double total = 0; Chord home; bool hasHome = false; };
 
+// ---- the AUDIO track (section 44): a clip plays a stretch of a take (stereo, 16-bit at audioRate, kept by the machine:
+// RAM, or the EXPANDED card's disk) at a place on the song's bars. at: sixteenths from the song's first bar; from, len:
+// the frames of the take it plays (len 0: to its end), loops times over; fades in and out over so many frames of the
+// whole; gain in dB. lock: tempo-locked (its bars kept at any tempo: stretched, the pitch kept), its bpm the tempo it was
+// made at; free: it plays at its own speed from where it starts.
+constexpr int audioRate = 44100;
+struct Clip {
+    int media = -1;
+    double at = 0;
+    long from = 0, len = 0;
+    int loops = 1;
+    long fadeIn = 0, fadeOut = 0;
+    float gain = 0;
+    int lock = 1;
+    double bpm = 120;
+    std::shared_ptr<const std::vector<int16_t>> pcm; // the take, resolved (resolveAudio); null: not on the machine
+    long frames() const { return pcm ? long(pcm->size() / 2) : 0; }
+    long playLen() const { const long n = frames() - from; return len > 0 ? std::min(len, n) : n; } // a pass's frames
+};
+
 struct Track {
     std::string name;
     int mode = MODE_POLY;
@@ -488,6 +508,8 @@ struct Track {
     bool genSimd = true; // its voices' moved copies still run four at a time (no moved field the lanes share: FB, an FM operator's X, WIDTH)
     int16_t legLane[8] = {}; // lanes on old destinations that had no lane (PITCH, OP A LEVEL ...): they move it about its own
     int nLegLane = 0;
+    std::vector<Clip> clips; // an AUDIO track's (section 44), in the song's order
+    static constexpr int maxClips = 256;
 };
 // the pads a DRUMS track silences live (its padMute, and every pad a solo leaves out); 0 on any other track
 inline int livePadMask(const Track& tr) { return tr.mode != MODE_DRUMS ? 0 : (tr.padMute | (tr.padSolo ? ~tr.padSolo : 0)) & 255; }
@@ -610,6 +632,11 @@ Song songFromJson(const Json& j);
 // an edit to tracks' patches (or kits) alone: those tracks of s read again from the (version 3) document, as songFromJson
 // reads them. False when it cannot (an older song, a track's mode changed): read the whole song then
 bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks);
+// an insert slot and a strip EQ as the song writes them (a track's inserts[k], its eq)
+void insertSlotFromJson(const Json& j, InsertSlot& is);
+void eqFromJson(const Json& j, EqSettings& q);
+// an AUDIO track's clips from the song's track.clips (section 44), their takes not yet found (resolveAudio)
+void clipsFromJson(Track& tr, const Json& clips);
 // A song of version 1 or 2 as version 3 (the same JSON, moved): clips cut into sections and scenes, prog into progs (a
 // lift as a lifted sequence), the track's mangles onto each pattern, the single lane into lanes, the single insert into
 // inserts, version 1's patches and echoes. A version 3 song comes back as it is.

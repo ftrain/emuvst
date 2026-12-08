@@ -24,7 +24,7 @@ set(S88_ENGINE_SOURCES
   src/stellate88/Tables.cpp src/stellate88/Phonemes.cpp src/stellate88/Words.cpp src/stellate88/CmuDict.cpp src/stellate88/Speech.cpp src/stellate88/Glottis.cpp src/stellate88/Drums.cpp src/stellate88/Synth.cpp
   src/stellate88/Harmony.cpp src/stellate88/Mangles.cpp src/stellate88/Insert.cpp src/stellate88/Sequencer.cpp
   src/stellate88/Live.cpp src/stellate88/Perform.cpp src/stellate88/Process.cpp src/stellate88/Commands.cpp
-  src/stellate88/Song3.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
+  src/stellate88/Song3.cpp src/stellate88/Audio.cpp src/stellate88/Fold.cpp src/stellate88/Chords.cpp src/stellate88/Files.cpp src/stellate88/Filter.cpp src/stellate88/Antialias.cpp src/stellate88/Converter.cpp src/stellate88/VoiceSimd.cpp src/stellate88/OscLib.cpp
   src/stellate88/Mix.cpp src/stellate88/Master.cpp src/stellate88/Reverb.cpp src/stellate88/Remix.cpp src/stellate88/Eq.cpp src/stellate88/Dests.cpp src/stellate88/SmartMix.cpp src/stellate88/SmartMeter.cpp src/stellate88/SmartEq.cpp)
 # S88_FUZZ: only the engine, sanitized, with its libFuzzer targets and tests (tests/fuzz/fuzz.cmake); nothing else
 option(S88_FUZZ "Build the STELLATE 88 engine with ASan+UBSan and libFuzzer targets (a clang with libFuzzer)" OFF)
@@ -240,6 +240,8 @@ juce_add_plugin(STELLATE88
   NEEDS_MIDI_INPUT TRUE
   NEEDS_WEB_BROWSER TRUE
   FORMATS VST3 AU Standalone
+  MICROPHONE_PERMISSION_ENABLED TRUE # (the AUDIO track's recorder, section 44: the standalone app's input)
+  MICROPHONE_PERMISSION_TEXT "STELLATE 88 records audio from the input onto its AUDIO tracks."
   PRODUCT_NAME "STELLATE 88")
 # ui/ goes into the binary, but for the big audio (samples.wav, tables.wav: the library can be tens of MB), which
 # is copied into each bundle's Resources folder instead, and the browser-only engine (WebAssembly, the worklet).
@@ -263,9 +265,10 @@ target_link_libraries(STELLATE88 PRIVATE s88_engine STELLATE88Data juce::juce_au
 target_include_directories(STELLATE88 PRIVATE src/stellate88 third_party/mts-esp)
 set_source_files_properties(third_party/mts-esp/libMTSClient.cpp PROPERTIES COMPILE_OPTIONS "-w") # (ODDSound's code as it comes: its warnings are not ours)
 
-# the standalone app opens the mix and every track's output on the device (18 channels: 1-2 the mix, 3-4 track 1, ...)
+# the standalone app opens the mix and every track's output on the device (18 channels: 1-2 the mix, 3-4 track 1, ...),
+# and two inputs (JUCE's settings mute them until the user turns them on)
 if(TARGET STELLATE88_Standalone)
-  target_compile_definitions(STELLATE88_Standalone PRIVATE "JucePlugin_PreferredChannelConfigurations={0,18}")
+  target_compile_definitions(STELLATE88_Standalone PRIVATE "JucePlugin_PreferredChannelConfigurations={2,18}") # (the input: the AUDIO track's recorder)
 endif()
 
 # the big audio into Resources, for every bundle (the plugin reads it from there; BinaryData is the fallback)
@@ -393,6 +396,11 @@ target_link_libraries(s88cmurules PRIVATE s88_engine)
 add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# the AUDIO track (roadmap 14.5, section 44): clips sample-exact on the grid, edits, effects rendered in, the recorder
+add_executable(s88audio tests/s88audio.cpp)
+target_link_libraries(s88audio PRIVATE s88_engine)
+add_test(NAME s88audio COMMAND s88audio WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # lane shapes (roadmap 14.1): STEP, GLIDE, CURVE, RISE, FALL followed each control block; old songs as STEP, sample for sample
 add_executable(s88laneshape tests/s88laneshape.cpp)

@@ -2,6 +2,7 @@
 // then each track's insert and strip, the DSP-88 sends, the master (stutter, limiter), capture and the status.
 #include "MixConst.h"
 #include "EngineRt.h"
+#include "Audio.h"
 #include "Dests.h"
 #include <algorithm>
 #include <cmath>
@@ -49,6 +50,24 @@ void Engine::runCommand(const Command& c) {
     case Command::FinishResample:
         if (rs.state != 0) { rsLen = rs.len; rsTrack = rs.track; rs.state = 0; rsDone.store(true, std::memory_order_release); }
         break;
+    case Command::AudioRec: // section 44: counted in, punched in and out on the song's bars
+        if (ar.state == 0 && c.pcm != nullptr && cur != nullptr && c.a >= 0 && c.a < cur->song.nTracks) {
+            const int count = std::clamp(c.d, 0, 4);
+            ar = AudioRecSt();
+            ar.state = 1; ar.track = c.a; ar.inBar = std::max(0, c.b); ar.outBar = c.c > ar.inBar ? c.c : -1;
+            ar.buf = c.pcm; ar.cap = c.cap;
+            arDone = false;
+            if (playing) stop();
+            mode = 1; sceneModeAt = -1;
+            startBar = std::max(0, ar.inBar - count);
+            ar.countLeft = double(std::max(0, count - ar.inBar)) * 4; // (bars the song cannot pre-roll: beats of clicks alone)
+            ar.countPos = 0;
+            if (ar.countLeft <= 0) play();
+        }
+        break;
+    case Command::AudioRecStop:
+        if (ar.state != 0) { arLen = ar.len; arTrack = ar.track; arIn = ar.inBar; ar.state = 0; arDone.store(true, std::memory_order_release); }
+        break;
     case Command::LaunchScene: launchScene(c.a, c.pats, c.c, c.b); break;
     case Command::Ramp: ramp(c.a, c.x, c.b); break;
     case Command::Stutter: stutter(c.a != 0, c.b, c.x); break;
@@ -78,6 +97,55 @@ void Engine::runCommand(const Command& c) {
         for (int i = 0; i < numPerformTargets; ++i) if (c.a < 0 || c.a == i) motions[i].on = false;
         break;
     case Command::SetMonitor: monitorMono = (c.a & 1) != 0; break;
+    }
+}
+
+bool Engine::audioRecDone(size_t& frames, int& track, int& inBar) {
+    if (!arDone.exchange(false, std::memory_order_acquire)) return false;
+    frames = arLen;
+    track = arTrack;
+    inBar = arIn;
+    return true;
+}
+
+// ---- the AUDIO track (section 44)
+double Engine::songSteps(int t, double p16, double& wrap) const {
+    const Song& S = cur->song;
+    if (mode == 1) { // the song: its place in the loop of its bars
+        const double loopLen = double(S.loop[1] - S.loop[0]) * 16;
+        if (loopLen <= 0) return -1;
+        double q = std::fmod(p16 - trk[size_t(t)].origin, loopLen);
+        if (q < 0) q += loopLen;
+        if (q >= loopLen - 1e-9) q = 0;
+        wrap = loopLen - q;
+        return double(S.loop[0]) * 16 + q;
+    }
+    // a scene looping: the clips under the first section that plays it, its bars over again
+    if (loopSceneIdx < 0) return -1;
+    for (size_t k = 0; k < S.sections.size() && k + 1 < S.sectionStart.size(); ++k) {
+        if (S.sections[k].scene != loopSceneIdx) continue;
+        const double len = double(std::max(1, S.sections[k].bars)) * 16;
+        double q = std::fmod(p16 - double(sceneOrigin) * 16, len);
+        if (q < 0) q += len;
+        wrap = len - q;
+        return double(S.sectionStart[k]) * 16 + q;
+    }
+    return -1;
+}
+
+void Engine::renderClips(int t, int i0, int i1) {
+    const Track& tr = cur->song.tracks[size_t(t)];
+    if (!playing || tr.clips.empty() || i1 <= i0) return;
+    float* L = &trackBuf[size_t(t * 2 * maxBlock)];
+    float* R = L + maxBlock;
+    const double ds = 1 / spanSps, secPerStep = 60.0 / (bpm * 4);
+    for (int i = i0; i < i1;) {
+        double wrap = 1e18;
+        const double s0 = songSteps(t, spanP0 + double(i) / spanSps, wrap);
+        int m = i1 - i;
+        if (wrap < 1e17) m = std::clamp(int(std::ceil(wrap / ds - 1e-6)), 1, m); // (up to where the place jumps back)
+        if (s0 >= 0) for (const Clip& c : tr.clips) renderClip(c, s0, ds, m, sr, secPerStep, L + i, R + i, &stretch[t]);
+        i += m;
     }
 }
 
@@ -113,6 +181,7 @@ double Engine::keyPitch(int t, double n) const {
 void Engine::renderSpan(int i0, int i1) {
     if (i1 <= i0) return;
     for (int t = 0; t < cur->song.nTracks; ++t) {
+        if (cur->song.tracks[size_t(t)].mode == MODE_AUDIO) { renderClips(t, i0, i1); continue; }
         if (!playing || trk[size_t(t)].nShp == 0) { renderTrackVoices(t, i0, i1); continue; }
         // a shaped lane moves through its step: its value worked out each control block, from the step's place in time
         for (int i = i0; i < i1; i += eng::CTL) {
@@ -427,7 +496,10 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int k = m0; k < mi && nl < 256; ++k) { local[nl] = midi[k]; local[nl++].offset -= done; }
         float* to[2 * numTracks];
         if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
+        const float* const iL = inL; const float* const iR = inR;
+        if (iL != nullptr) { inL = iL + done; inR = iR + done; }
         process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, maxBlock, local, nl);
+        inL = iL; inR = iR;
         done = end;
         if (host.valid) host.pos16 += maxBlock / s16();
     }
@@ -437,7 +509,10 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int k = mi; k < numMidi && nl < 256; ++k) { local[nl] = midi[k]; local[nl++].offset -= done; }
         float* to[2 * numTracks];
         if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + done : nullptr;
+        const float* const iL = inL; const float* const iR = inR;
+        if (iL != nullptr) { inL = iL + done; inR = iR + done; }
         process(mainL + done, mainR + done, trackOuts != nullptr ? to : nullptr, n - done, local, nl);
+        inL = iL; inR = iR;
         return;
     }
 
@@ -461,7 +536,10 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
                     for (int q = m1; q < numMidi && nl < 256; ++q) { local[nl] = midi[q]; local[nl++].offset -= k; }
                     if (trackOuts != nullptr) for (int c = 0; c < 2 * numTracks; ++c) to[c] = trackOuts[c] != nullptr ? trackOuts[c] + k : nullptr;
                     if (host.valid) host.pos16 += k / sps;
+                    const float* const iL = inL; const float* const iR = inR;
+                    if (iL != nullptr) { inL = iL + k; inR = iR + k; }
                     process(mainL + k, mainR + k, trackOuts != nullptr ? to : nullptr, n - k, local, nl);
+                    inL = iL; inR = iR;
                     return;
                 }
             }
@@ -478,6 +556,19 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     Command c;
     while (commands.pop(c)) runCommand(c);
 
+    // ---- an AUDIO take counted in before the song's first bar (section 44): beats of clicks alone, then the song plays
+    if (ar.state == 1 && !playing && ar.countLeft > 0) {
+        const double beat = sr * 60.0 / std::max(20.0, S.bpm);
+        const double b0 = ar.countPos / beat;
+        ar.countPos += n;
+        const double b1 = ar.countPos / beat;
+        if (std::floor(b1 - 1e-9) > std::floor(b0 - 1e-9) || ar.countPos == double(n)) {
+            const double nb = std::ceil(b0 - 1e-9);
+            clickAt = std::clamp(int(nb * beat - (ar.countPos - n)), 0, n - 1);
+            click = std::lround(nb) % 4 == 0 ? 2 : 1;
+        }
+        if (b1 >= ar.countLeft - 1e-9) { ar.countLeft = 0; play(); }
+    }
     // the clock: the host's when it plays and we follow it, our own otherwise; the host's tempo whenever we have it
     const bool sync = host.valid && syncToHost.load(std::memory_order_relaxed);
     const bool follow_ = sync && host.playing;
@@ -596,7 +687,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
             break;
         case ev::BEAT:
             if (e.note && rs.state == 1) { rs.state = 2; rs.len = 0; recStartAt = pos; }
-            if (metro) click = e.note ? 2 : 1;
+            if (metro || ar.state == 1) click = e.note ? 2 : 1; // (an AUDIO take's count-in clicks, metronome or not)
             if (click) clickAt = pos;
             break;
         case ev::MUTE: rt.muteHold = -1; scenePending = -1; break;
@@ -631,6 +722,30 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         if (rs.len >= rs.cap) { rsLen = rs.len; rsTrack = rs.track; rs.state = 0; rsDone.store(true, std::memory_order_release); }
     }
     recStartAt = -1;
+    // ---- the AUDIO track's recorder (section 44): from the first sample on (or past) the punch-in, to the punch-out
+    {
+        float pk = 0;
+        if (inL != nullptr) for (int i = 0; i < n; ++i) pk = std::max(pk, std::max(std::fabs(inL[i]), std::fabs(inR != nullptr ? inR[i] : inL[i])));
+        inPk = std::max(inPk * std::pow(0.85f, float(n) / 2048), pk);
+        if (ar.state != 0 && playing && mode == 1) {
+            const double in16 = double(ar.inBar) * 16, out16 = ar.outBar >= 0 ? double(ar.outBar) * 16 : -1;
+            for (int i = 0; i < n; ++i) {
+                double wrap = 0;
+                const double s = songSteps(ar.track, p0 + double(i) / sps, wrap);
+                if (s < 0) continue;
+                if (ar.state == 1) {
+                    double d = (s - in16) * sps;
+                    if (std::fabs(d - std::round(d)) < 1e-4) d = std::round(d);
+                    if (d < 0 || d >= sps * 16) continue; // (not yet; or the place came round past it: a loop)
+                    ar.state = 2; ar.len = 0;
+                }
+                if (out16 >= 0) { double d = (s - out16) * sps; if (std::fabs(d - std::round(d)) < 1e-4) d = std::round(d); if (d >= 0 && d < sps * 16) { runCommand({ Command::AudioRecStop }); break; } }
+                const float l = inL != nullptr ? inL[i] : 0.f, r = inR != nullptr ? inR[i] : l;
+                ar.buf[ar.len * 2] = int16_t(std::lround(clampf(l, -1, 1) * 32767)); ar.buf[ar.len * 2 + 1] = int16_t(std::lround(clampf(r, -1, 1) * 32767));
+                if (++ar.len >= ar.cap) { runCommand({ Command::AudioRecStop }); break; }
+            }
+        }
+    }
     sampleClock += uint64_t(n);
 
     // status
@@ -679,6 +794,8 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
     st.posSteps = playing ? (mode == 1 ? std::fmod(pos16, loopLen) : pos16) : 0;
     st.bar = int(std::floor(st.posSteps / 16));
     st.resample = rs.state;
+    st.audioRec = ar.state; st.audioRecTrack = ar.state ? ar.track : -1; st.audioRecIn = ar.inBar; st.audioRecFrames = long(ar.len);
+    st.inPeak = inPk;
     st.reduction = st.mix.limiterGr;
     o = st;
     sBack = sLatest.exchange(sBack | 4, std::memory_order_acq_rel) & 3;

@@ -38,6 +38,7 @@ void Studio::publish(bool atBar) {
     s->bank = bnk;
     resolveTables(s->song, s->bank.tables.get());
     resolveSamples(s->song, s->bank);
+    { const std::set<int> out = unloaded(); resolveAudio(s->song, med, &out); } // (section 44: what does not fit plays nothing)
     eng->setSnapshot(std::move(s));
     eng->collectGarbage();
 }
@@ -322,6 +323,7 @@ void Studio::idle() {
     if (changed) { ++songVer; publish(); }
     size_t len = 0;
     int track = -1;
+    takeRecorded();
     if (eng->resampleDone(len, track) && rsBuf) {
         rsActive = false;
         if (len > 0) {
@@ -448,7 +450,130 @@ MemoryTally Studio::memory() const {
     m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
     if (bnk.tables) for (const auto& w : bnk.tables->sets) if (w.card.empty()) m.add(MK_TABLES_ROM, long(w.frames) * long(w.pts) * 2, ex); // (a card is its own memory)
     for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
+    for (int id : mediaOfSong(doc)) if (const Media* md = med.find(id)) m.add(MK_AUDIO, md->bytes(), ex); // (section 44)
     return m;
+}
+
+// ---------------------------------------------------------------- the AUDIO track (section 44)
+long Studio::audioRoom() const { return memory().room(memStoreOf(MK_AUDIO, doc["machine"]["expanded"].integer(0) != 0)); }
+
+std::set<int> Studio::unloaded() const {
+    std::set<int> out;
+    const std::set<int> ids = mediaOfSong(doc);
+    if (ids.empty()) return out;
+    MemoryTally m = memory();
+    const MemStore st = memStoreOf(MK_AUDIO, doc["machine"]["expanded"].integer(0) != 0);
+    long used = m.used[st] - m.kind[MK_AUDIO]; // (everything else in the store first: the takes fill what is left, oldest first)
+    for (int id : ids) {
+        const Media* md = med.find(id);
+        if (md == nullptr) continue;
+        if (used + md->bytes() > m.size[st]) out.insert(id);
+        else used += md->bytes();
+    }
+    return out;
+}
+
+namespace {
+std::string takeName(const std::string& name) {
+    std::string nm;
+    for (char c : name) nm += char(std::toupper((unsigned char)c));
+    const size_t dot = nm.find_last_of('.');
+    if (dot != std::string::npos && dot > 0) nm = nm.substr(0, dot);
+    nm = nm.substr(0, 16);
+    return nm.empty() ? "TAKE" : nm;
+}
+} // namespace
+
+int Studio::addTake(std::vector<int16_t> pcm, const std::string& name, double bpm) {
+    if (pcm.size() < 2) return -1;
+    if (long(pcm.size()) * 2 > audioRoom()) return -1; // (it does not fit: the screen says so)
+    Media m;
+    m.kind = MEDIA_AUDIO;
+    m.name = takeName(name);
+    m.bpm = bpm;
+    m.pcm = std::make_shared<const std::vector<int16_t>>(std::move(pcm));
+    const int id = med.add(std::move(m));
+    ++mediaVer;
+    return id;
+}
+
+int Studio::importAudioPcm(const float* x, size_t frames, int ch, double rate, const std::string& name) {
+    if (x == nullptr || frames == 0 || ch < 1 || rate < 1000) return -1;
+    const size_t room = size_t(std::max(0L, audioRoom()) / 4); // (frames that fit)
+    if (room == 0) return -1;
+    return addTake(toTake(x, frames, ch, rate, room), name, 0);
+}
+
+int Studio::importAudio(const uint8_t* file, size_t n, const std::string& name) {
+    std::vector<float> x;
+    int ch = 0;
+    double rate = 0;
+    if (!decodeAudioFile(file, n, x, ch, rate)) return -1;
+    return importAudioPcm(x.data(), x.size() / size_t(ch), ch, rate, name);
+}
+
+int Studio::editAudio(int id, int op, long from, long to, const Json& opts) {
+    const Media* md = med.find(id);
+    if (md == nullptr || md->kind != MEDIA_AUDIO || !md->pcm || op < 0 || op >= AE_COUNT) return -1;
+    if (op == AE_COPY) { std::vector<int16_t> tmp = editTake(*md->pcm, op, from, to, clipboard); return id; }
+    EffectSpec fx;
+    if (op == AE_EFFECT) {
+        const Json& e = opts["effect"];
+        const int t = std::clamp(int(opts["track"].integer(0)), 0, numTracks - 1);
+        if (e["eq"].isObject()) { fx.eq = true; eqFromJson(e["eq"], fx.eqs); }
+        else { insertSlotFromJson(e, fx.ins); if (fx.ins.type == INS_OFF) return -1; }
+        fx.bpm = doc["bpm"].num(120);
+        fx.pos16 = opts["at"].num(0);
+        fx.key = int(doc["key"].integer(0));
+        fx.scale = doc["scale"].str("MAJOR");
+        fx.seed = hash32(uint32_t(doc["seed"].integer(1)), uint32_t(t), 0x1A5u); // (as the track's first insert slot plays)
+    }
+    std::vector<int16_t> clip = clipboard;
+    std::vector<int16_t> out = editTake(*md->pcm, op, from, to, clip, float(opts["gain"].num(0)), op == AE_EFFECT ? &fx : nullptr);
+    if (out.empty()) return -1;
+    const long grow = long(out.size()) - long(md->pcm->size());
+    if (grow > 0 && grow * 2 + md->bytes() > audioRoom() + md->bytes()) return -1; // (a paste that does not fit)
+    Media m = *md;
+    m.pcm = std::make_shared<const std::vector<int16_t>>(std::move(out));
+    if (op == AE_CUT) clipboard = std::move(clip);
+    const int nid = med.add(std::move(m));
+    ++mediaVer;
+    return nid;
+}
+
+bool Studio::recordAudio(int t, int in, int out, int count) {
+    if (arBuf || t < 0 || t >= numTracks || doc["tracks"][size_t(t)]["mode"].integer(0) != MODE_AUDIO) return false;
+    const double sr = eng->sampleRate();
+    // (as long as fits where takes go, at the engine's rate, five minutes at most)
+    const size_t cap = size_t(std::min(double(std::max(0L, audioRoom()) / 4) * sr / audioRate, sr * 300));
+    if (cap < size_t(sr * 0.1)) return false;
+    arBuf = std::make_unique<std::vector<int16_t>>(cap * 2);
+    Command c { Command::AudioRec, t, std::max(0, in), out, std::clamp(count, 0, 4) };
+    c.pcm = arBuf->data();
+    c.cap = cap;
+    eng->command(c);
+    return true;
+}
+
+void Studio::takeRecorded() {
+    size_t frames = 0;
+    int t = -1, in = 0;
+    if (!eng->audioRecDone(frames, t, in) || !arBuf) return;
+    std::unique_ptr<std::vector<int16_t>> buf = std::move(arBuf);
+    if (frames == 0 || t < 0 || t >= int(doc["tracks"].size())) return;
+    std::vector<float> x(frames * 2);
+    for (size_t i = 0; i < frames * 2; ++i) x[i] = float((*buf)[i]) / 32768.f;
+    buf.reset();
+    const double bpm = doc["bpm"].num(120);
+    const int id = addTake(toTake(x.data(), frames, 2, eng->sampleRate()), doc["tracks"][size_t(t)]["name"].str("TAKE"), bpm);
+    if (id < 0) return;
+    Json* tr = &doc.find("tracks")->at(size_t(t));
+    if (!(*tr)["clips"].isArray()) tr->set("clips", Json::array());
+    Json c = Json::object();
+    c.set("media", id); c.set("at", double(in) * 16); c.set("lock", 1); c.set("bpm", bpm);
+    tr->find("clips")->push(std::move(c));
+    ++songVer;
+    publish();
 }
 
 Json Studio::budgetJson() const {
@@ -518,6 +643,13 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"mode\":\""; o += s.mode == 1 ? "SONG" : "PATTERN";
     o += "\",\"metro\":"; o += s.metro ? "true" : "false";
     o += ",\"bpm\":"; num(s.bpm);
+    o += "},\"audioRec\":{\"state\":"; num(s.audioRec); // ---- the AUDIO track's recorder (section 44)
+    o += ",\"track\":"; num(s.audioRecTrack);
+    o += ",\"in\":"; num(s.audioRecIn);
+    o += ",\"frames\":"; num(double(s.audioRecFrames));
+    o += ",\"input\":"; num(s.inPeak);
+    o += ",\"armed\":"; o += arBuf ? "true" : "false";
+    o += ",\"media\":"; num(mediaVer);
     o += "},\"fill\":"; o += s.fill ? "true" : "false";
     o += ",\"playStep\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.playStep[t]); }

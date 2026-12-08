@@ -987,13 +987,32 @@ void trackBases(Track& tr) {
 }
 } // namespace
 
+void clipsFromJson(Track& tr, const Json& cj) {
+    tr.clips.clear();
+    for (const auto& c : cj.items()) {
+        if (!c.isObject() || tr.clips.size() >= size_t(Track::maxClips)) continue;
+        Clip k;
+        k.media = int(c["media"].integer(-1));
+        k.at = std::max(0.0, c["at"].num(0));
+        k.from = std::max(0L, long(c["from"].num(0)));
+        k.len = std::max(0L, long(c["len"].num(0)));
+        k.loops = std::clamp(int(c["loops"].integer(1)), 1, 64);
+        k.fadeIn = std::max(0L, long(c["fadeIn"].num(0)));
+        k.fadeOut = std::max(0L, long(c["fadeOut"].num(0)));
+        k.gain = clampf(float(c["gain"].num(0)), -60, 24);
+        k.lock = c["lock"].integer(1) ? 1 : 0;
+        k.bpm = std::clamp(c["bpm"].num(120), 20.0, 300.0);
+        tr.clips.push_back(k);
+    }
+}
+
 bool patchesFromJson(Song& s, const Json& doc, const std::vector<int>& tracks) {
     if (doc["v"].integer(0) < 4) return false; // (an older song is migrated whole)
     for (int t : tracks) {
         if (t < 0 || t >= s.nTracks) return false;
         Track& tr = s.tracks[size_t(t)];
         const Json& tj = doc["tracks"][size_t(t)];
-        if (std::clamp(inum(tj, "mode", 0), 0, 3) != tr.mode) return false;
+        if (std::clamp(inum(tj, "mode", 0), 0, 4) != tr.mode) return false;
         readTrackPatch(tr, tj, s.key, s.scale);
         trackBases(tr);
         tr.roleNow = inferRole(tr);
@@ -1019,8 +1038,9 @@ Song songFromJson(const Json& j0) {
         char nm[16];
         std::snprintf(nm, sizeof nm, "TRACK %d", t + 1);
         tr.name = tj["name"].str(nm);
-        tr.mode = std::clamp(inum(tj, "mode", 0), 0, 3);
+        tr.mode = std::clamp(inum(tj, "mode", 0), 0, 4);
         readTrackPatch(tr, tj, s.key, s.scale);
+        if (tr.mode == MODE_AUDIO) clipsFromJson(tr, tj["clips"]); // (section 44; resolveAudio finds their takes)
         tr.lyric = tj["lyric"].str("");
         tr.word = std::max(0, inum(tj, "word", 0));
         tr.lang = tj["lang"].isString() ? langFromName(tj["lang"].str()) : lyricIsLatin(tr.lyric) ? LANG_LA : LANG_EN;
@@ -1614,5 +1634,9 @@ void paramToJson(Json& song, int i, float v) {
         if (tracks != nullptr && tracks->isArray() && size_t(i - P_MUTE) < tracks->size()) tracks->at(size_t(i - P_MUTE)).set("mute", v >= 0.5f ? 1 : 0);
     }
 }
+
+// (for the AUDIO track's editor, section 44: an effect and an EQ as the song writes them)
+void insertSlotFromJson(const Json& j, InsertSlot& is) { insertSlotFrom(j, is); }
+void eqFromJson(const Json& j, EqSettings& q) { eqFrom(j, q); }
 
 } // namespace s88

@@ -203,6 +203,8 @@ void Engine::stop() {
     songAt = -1;
     scenePending = -1;
     if (rs.state == 1) rs.state = 0; // an armed resample that never started
+    if (ar.state == 2) runCommand({ Command::AudioRecStop }); // (section 44: a take ends where the song stops)
+    else if (ar.state == 1 && ar.countLeft <= 0) ar.state = 0; // (counted in, never punched in)
 }
 
 void Engine::relocate(double pos) {

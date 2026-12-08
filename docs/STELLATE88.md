@@ -5427,3 +5427,147 @@ It is out: SANS instead") and the button turns red.
 Tested: in the chip's test (vse88), each face draws, none as SANS, a golden over the eight, and the chip with the cartridge out
 draws SANS; in the screen's "vid: TYPE CARTRIDGE 1" test, the chip's picture differs face by face, ejecting draws SANS,
 the song says so and keeps its face, and putting it back draws the face again. The credits are in ui/CREDITS.txt.
+
+## 44. The AUDIO track and the hard-disk recorder (2026-12-08, roadmap 14.5)
+
+Roadmap 14.5 (Paul, 2026-12-07: "talked through before; decided"). A fifth kind of track beside POLY, MONO, ARP and
+DRUMS: **AUDIO** (`mode` 4), playing recorded stereo as **clips** on the song's bars, through the track's inserts, its
+sends, its strip and SMART MIX as any track. The machine's hard-disk recorder, as the late-80s ones were (a take on
+disk, edited destructively, played against the sequencer's clock). Code: `src/stellate88/Audio.h/.cpp` (the takes, the
+readers, the editor, the clips' playback), `Process.cpp` (the clips in the track's span, the recorder),
+`Studio.cpp` (the store, the commands' side), `tests/s88audio.cpp`.
+
+### 44.1 Takes and clips
+
+A **take** is the machine's audio: stereo, 16-bit, at **44,100 Hz** (`audioRate`) whatever the engine's rate, kept by
+id in the studio's **media store** (`MediaStore`, ids from 1, never reused while the store lives). 176,400 bytes a
+second: 2 MB of RAM is about 11 seconds, the EXPANDED card's 40 MB disk about 3 minutes 57.
+
+A **clip** is a place on an AUDIO track that plays part of a take (`tracks[t].clips[]`, at most 256 a track):
+
+| key | | default |
+|---|---|---|
+| `media` | the take's id | |
+| `at` | where it starts on the song, in sixteenths (bar 2 is 16) | 0 |
+| `from`, `len` | its trim, in the take's frames (`len` 0: to the end) | 0, 0 |
+| `loops` | times it plays end to end, 1..64 | 1 |
+| `fadeIn`, `fadeOut` | in frames, of the whole run (the loops together), sin² | 0, 0 |
+| `gain` | dB, -60..24 | 0 |
+| `lock` | 1 tempo-locked: keeps its bars at any tempo (stretched); 0 free: its own speed | 1 |
+| `bpm` | the tempo it was played at (what its bars are), 20..300 | 120 |
+
+Clips may overlap (they add). Patterns on an AUDIO track are kept but play nothing; notes sent to it (keys, MIDI) are
+refused (`noteOn` -1). An AUDIO track is never a program (FOLD), never folds.
+
+**Playback** (`renderClip`, in the track's span, before its inserts: so the inserts, the strip, the sends, the desk
+and the meters see it as they see voices). The song's place is the track's step, as notes have it: in SONG mode
+`loop[0]·16 + (pos16 − origin) mod loop`; a scene looping in PATTERN mode plays the clips under the first section that
+plays that scene, at that section's start plus the place in the scene's loop. A clip's frame for a step:
+
+- **free**, or locked at its own tempo: `(step − at) · secPerStep · 44100` frames in. At 44.1 kHz with no stretch the
+  frame is read exactly (snapped when within 10⁻⁴ of a whole frame), so the take comes out **sample for sample**,
+  times its gain; at another rate, a 4-point (Catmull-Rom) read.
+- **locked at another tempo**: the take is stretched to the song's tempo, its pitch kept, by **WSOLA**: grains of 23.2
+  ms (G) every G, Hann windows 2G long, each grain's start chosen within ±10 ms of where the song is by the best
+  correlation with the grain before it continued, so the overlaps add in phase. A track keeps its last two grains
+  (`StretchRt`) for the clip it last stretched; after a jump the grain before is taken where the song was. Measured:
+  a 300 Hz take played at 90 BPM from 120 ends on its bar (within a block) at 300 ± 3 Hz.
+
+A take the store does not have (or that does not fit: 44.4) plays nothing; the clip stays in the song.
+
+### 44.2 Recording
+
+**Armed on the track** (`audioRecord(t, inBar, outBar, countBars)`): the transport goes to `inBar − countBars` and
+plays; the count is the metronome's click (its BEAT voice, whether METRO is on or not). Bars of count before bar 1
+(when `inBar < countBars`) are clicks alone, the song still. **Punch in** at `inBar`'s first sample, **punch out** at
+`outBar`'s (−1: when STOP is pressed); each checked per sample on the song's steps, so the take is the bars exactly.
+The take is caught at the engine's rate into a buffer the studio made before (no allocation on the audio thread): at
+most the room there is (44.4) and five minutes. Stopped, the studio resamples it to 44.1 kHz and adds it, and a clip
+`{media, at: inBar·16, lock: 1, bpm: the song's}` goes on the track: one change to the song, so one UNDO takes it off.
+
+The input, by surface:
+
+| | |
+|---|---|
+| standalone app | the device's first two inputs (JUCE's settings: muted until turned on; the app asks for the microphone) |
+| plugin | an optional stereo side input ("Input" bus, off by default: the host's routing turns it on) |
+| web | the browser's microphone (`getUserMedia`), through the worklet's input |
+| STELLATE88_Native | none yet (the screen says NO INPUT) |
+
+The status's `audioRec` says `{state 0 off, 1 counting, 2 recording; track, in, frames, input: the input's peak,
+armed}`.
+
+### 44.3 Import
+
+`audioImport(base64, name)` reads **WAV** (PCM 8/16/24/32, float 32/64, WAVE_FORMAT_EXTENSIBLE) and **AIFF/AIFC**
+(NONE, twos, sowt, fl32, fl64) in the engine; anything else returns −1 and the platform decodes it: the plugin and the
+standalone through JUCE's readers (FLAC, Ogg, MP3 where the system has it), the web app through `decodeAudioData`;
+either hands the engine float frames (`audioImportPcm`). Mono becomes two equal channels, more than two keep the first
+two. Any rate is **resampled** to 44.1 kHz by a windowed sinc (Blackman, 32 taps, 4,096 phases, cut at 0.95 of the lower
+Nyquist). A take is cut to the room there is.
+
+### 44.4 Memory: `MK_AUDIO`
+
+The takes the song's clips point at are `MK_AUDIO` in the memory tally (section 22), 4 bytes a frame: in **RAM** in
+period mode, on the **DISK** with EXPANDED. A take not pointed at costs nothing (it is the history's: 44.6). When the
+song's takes are more than the room (a song made with the card, opened without it), the ones that do not fit are
+**unloaded**: by id, the latest first, until the rest fit; they play silent, and the memory pages and the editor say
+which (`unloaded()`). Nothing is thrown away: turning the card on brings them back.
+
+The song file carries its takes (`media`: id, kind, name, bpm and the frames, base64) in the plugin's state and in
+the saved song; the store keeps only what the song and its history point at (`audioGc`).
+
+### 44.5 The editor: destructive, as the disk recorders were
+
+Select a region of a take (frames `from`..`to`), then (`audioEdit(id, op, from, to, opts)`):
+
+| op | |
+|---|---|
+| CUT | the region out, into the clipboard; the rest closes up |
+| COPY | the region into the clipboard (no new take) |
+| PASTE | the clipboard in at `from` (the region, if any, replaced) |
+| SILENCE | the region zeroed |
+| REVERSE | the region backwards |
+| NORMALISE | the region's peak to −0.1 dBFS |
+| FADE IN, FADE OUT | sin² over the region |
+| GAIN | `opts.gain` dB over the region |
+| CROP | all but the region out |
+| EFFECT | an effect rendered into the region (below) |
+
+**Every edit makes a new take** (a new id) and returns it; the screen points the clip at it in one song change. The old
+take's bytes stay in the store, so **UNDO is the song's own**: the clip's `media` goes back, and the take it points at
+is the one it was, byte for byte. The store forgets a take when neither the song nor its history points at it
+(`audioGc(ids)`, the screen's list).
+
+**An effect rendered in** (`opts.effect`): any track insert (the machine's and the FX pack's: an insert slot's JSON,
+`{type, p, mix, on}`) or the strip's SMART EQ (`{eq: {...}}`), run over the region at 44.1 kHz as the track would run
+it live: the track's insert seed (`hash32(song seed, track, 0x1A5)`), a clock at the clip's place (so a tempo-synced
+effect is in time), the song's key and scale, and half a second of silence first, so its parameters' glides have
+settled as a playing track's have. What comes out is what the track would have played: DRIVE, FILTER, COMPRESSOR,
+EXCITER and the EQ match the live insert within −50 dB (`s88audio`). Effects that depend on their own phase (a
+CRUSHER's decimator, a delay's tail that began before the region) are the effect, not that one pass of it. The render
+is 16-bit: an effect that lifts the take past full scale clips (NORMALISE first, or GAIN down).
+
+### 44.6 SMART MIX
+
+An AUDIO track's loudness and spectrum are **heard, not modelled**: its clips played at 48 kHz, K-weighted (BS.1770),
+into SMART MIX's beats, and band-passed by octave into its nine bands (section 17.3). Its role is from its name (VOX,
+VOCAL: VOICE; DRUM, BEAT, LOOP: DRUMS; BASS; LEAD, GUITAR; PAD; KEYS; otherwise OTHER) unless set. From there the
+inserts, the strip, the desk and the decisions are as any track's. The estimate is the playing track's loudness
+within 0.01 dB (`s88audio`).
+
+### 44.7 Commands
+
+| command | |
+|---|---|
+| `audioImport(b64, name)` | → id, or −1 (the platform reads it) |
+| `audioImportPcm(b64 float32, rate, ch, name)` | → id |
+| `audioList()` | → `[{id, kind, name, frames, bytes, rate, bpm, used, loaded}]` (a cube: `pts`, `dims`) |
+| `audioPeaks(id, from, to, cols)` | → `[min, max, …]` per column, both channels' |
+| `audioPcm(id, from, to)` | → base64 int16 frames (the song file's) |
+| `audioPut(id, meta, b64)` | a take back under its id (a song file, the history) |
+| `audioEdit(id, op, from, to, opts)` | → the new take's id (COPY: the same id), −1 refused |
+| `audioClipboard()` | → its frames |
+| `audioRecord(t, in, out, count)`, `audioRecStop()` | the recorder |
+| `audioGc(ids)` | forget the takes not listed |
+| `audioHash(id)` | FNV-1a of the bytes (the tests') |

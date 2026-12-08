@@ -3,6 +3,7 @@
 // No JUCE here either, so tests can drive it headless.
 #pragma once
 #include "Engine.h"
+#include "Audio.h"
 #include "Json.h"
 #include "SmartMeter.h"
 #include <functional>
@@ -75,6 +76,22 @@ public:
     MemoryTally memory() const;
     size_t ramRoom() const { return size_t(memory().room(MEM_RAM) / 2); } // sample frames that still fit
     Json budgetJson() const;
+    // ---- the AUDIO track and the hard-disk recorder (section 44): the takes and cubes the machine holds, by id
+    const MediaStore& media() const { return med; }
+    MediaStore& mediaForRestore() { return med; } // (a saved state's takes back, with their ids; then publish)
+    // a take (stereo 16-bit at audioRate) added: its id, or -1 when it does not fit (RAM, or the card's disk)
+    int addTake(std::vector<int16_t> pcm, const std::string& name, double bpm = 0);
+    int importAudio(const uint8_t* file, size_t n, const std::string& name);                                 // WAV, AIFF; -1 neither
+    int importAudioPcm(const float* x, size_t frames, int ch, double rate, const std::string& name);         // decoded by the platform
+    // an edit of take id over frames [from, to): the new take's id (COPY: id itself; -1 refused: nothing there, no room).
+    // opts: {gain (dB), effect: {type, p, mix, mode} | {eq: {...}}, track (whose slot's seed), at (sixteenths: where it sits)}
+    int editAudio(int id, int op, long from, long to, const Json& opts);
+    long audioRoom() const;      // bytes free where takes go (RAM, or the card's disk)
+    std::set<int> unloaded() const; // the song's takes and cubes that do not fit the machine (later ones first out)
+    // record a take on AUDIO track t: counted in (bars), punched in at bar `in`, out at `out` (-1: until stopped)
+    bool recordAudio(int t, int in, int out, int count);
+    int mediaVersion() const { return mediaVer; }
+    const std::vector<int16_t>& audioClipboard() const { return clipboard; }
     const Bank& bank() const { return bnk; }
     Bank& bankForRestore() { return bnk; }
     void samplesChanged() { ++samplesVer; publish(); }
@@ -98,6 +115,11 @@ private:
     int songVer = 0, samplesVer = 0;
     std::unique_ptr<std::vector<float>> rsBuf;
     bool rsActive = false;
+    MediaStore med;
+    std::vector<int16_t> clipboard;
+    std::unique_ptr<std::vector<int16_t>> arBuf;
+    int mediaVer = 0;
+    void takeRecorded(); // (idle: a finished take onto its track as a clip)
 };
 
 } // namespace s88

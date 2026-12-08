@@ -2,6 +2,7 @@
 // WasmApi.cpp both come here; they add only what is theirs (files, dialogs, decoding audio files).
 #include "Mangles.h"
 #include "Studio.h"
+#include <set>
 #include "Words.h"
 #include "Dests.h"
 #include "SmartMix.h"
@@ -160,6 +161,96 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         if (mono.empty()) return -1;
         return importSample(mono.data(), mono.size(), D(1, 44100), a[2].str("SAMPLE"));
     }
+    // ---- the AUDIO track and the hard-disk recorder (section 44)
+    if (cmd == "audioImport") { // base64 of a WAV or AIFF, a name -> the take's id; -1 (not one: the platform decodes it, audioImportPcm)
+        const std::vector<uint8_t> b = base64Decode(a[0].str(""));
+        return importAudio(b.data(), b.size(), a[1].str("TAKE"));
+    }
+    if (cmd == "audioImportPcm") { // base64 of float32 little-endian interleaved, its rate, channels, a name -> id
+        const std::vector<uint8_t> b = base64Decode(a[0].str(""));
+        const int ch = std::clamp(I(2, 2), 1, 8);
+        std::vector<float> x(b.size() / 4);
+        if (!x.empty()) std::memcpy(x.data(), b.data(), x.size() * 4);
+        return importAudioPcm(x.data(), x.size() / size_t(ch), ch, D(1, 44100), a[3].str("TAKE"));
+    }
+    if (cmd == "audioList") {
+        Json out = Json::array();
+        const std::set<int> off = unloaded(), used = mediaOfSong(doc);
+        for (const auto& kv : media().items) {
+            const Media& m = kv.second;
+            Json o = Json::object();
+            o.set("id", m.id); o.set("kind", m.kind == MEDIA_CUBE ? "CUBE" : "AUDIO"); o.set("name", m.name);
+            o.set("frames", double(m.frames())); o.set("bytes", double(m.bytes())); o.set("rate", m.rate);
+            if (m.bpm > 0) o.set("bpm", m.bpm);
+            if (m.kind == MEDIA_CUBE) { o.set("pts", m.pts); Json d = Json::array(); for (int k = 0; k < 3; ++k) d.push(m.dims[k]); o.set("dims", d); }
+            o.set("used", used.count(m.id) > 0);
+            o.set("loaded", used.count(m.id) > 0 && !off.count(m.id));
+            out.push(std::move(o));
+        }
+        return out;
+    }
+    if (cmd == "audioPeaks") { // (id, from, to, cols) -> [lo, hi, ...] a column each (both sides' extremes, -1..1)
+        const Media* m = media().find(I(0, -1));
+        Json out = Json::array();
+        if (m == nullptr || m->kind != MEDIA_AUDIO || !m->pcm) return out;
+        const long N = m->frames(), f0 = std::clamp(long(D(1, 0)), 0L, N), f1 = std::clamp(long(D(2, double(N))), f0, N);
+        const int cols = std::clamp(I(3, 256), 1, 4096);
+        const int16_t* d = m->pcm->data();
+        for (int c = 0; c < cols; ++c) {
+            const long a0 = f0 + (f1 - f0) * c / cols, a1 = std::max(a0 + 1, f0 + (f1 - f0) * (c + 1) / cols);
+            int lo = 0, hi = 0;
+            const long stride = std::max(1L, (a1 - a0) / 512); // (a wide column is read sparsely)
+            for (long i = a0; i < std::min(a1, N); i += stride) for (int k = 0; k < 2; ++k) { const int v = d[size_t(i * 2 + k)]; lo = std::min(lo, v); hi = std::max(hi, v); }
+            out.push(double(lo) / 32768); out.push(double(hi) / 32768);
+        }
+        return out;
+    }
+    if (cmd == "audioPcm") { // (id, from?, to?) -> base64 of the frames, stereo 16-bit little endian (a cube: its frames)
+        const Media* m = media().find(I(0, -1));
+        if (m == nullptr || !m->pcm) return Json();
+        const long per = m->kind == MEDIA_CUBE ? m->pts : 2, N = m->frames();
+        const long f0 = std::clamp(long(D(1, 0)), 0L, N), f1 = std::clamp(long(D(2, double(N))), f0, N);
+        return base64Encode(reinterpret_cast<const uint8_t*>(m->pcm->data() + f0 * per), size_t((f1 - f0) * per) * 2);
+    }
+    if (cmd == "audioPut") { // (id, {name, kind, bpm, pts, dims}, base64): a saved take or cube back with its id
+        const int id = I(0, -1);
+        const std::vector<uint8_t> b = base64Decode(a[2].str(""));
+        if (id <= 0 || b.size() < 4) return false;
+        Media m;
+        m.id = id;
+        m.kind = a[1]["kind"].str("AUDIO") == "CUBE" ? MEDIA_CUBE : MEDIA_AUDIO;
+        m.name = a[1]["name"].str("TAKE").substr(0, 16);
+        m.bpm = a[1]["bpm"].num(0);
+        if (m.kind == MEDIA_CUBE) {
+            m.pts = std::clamp(int(a[1]["pts"].integer(1024)), 64, 2048);
+            for (int k = 0; k < 3; ++k) m.dims[k] = std::clamp(int(a[1]["dims"][size_t(k)].integer(1)), 1, 8);
+        }
+        auto v = std::make_shared<std::vector<int16_t>>(b.size() / 2);
+        std::memcpy(v->data(), b.data(), v->size() * 2);
+        if (m.kind == MEDIA_AUDIO && v->size() % 2) v->pop_back();
+        m.pcm = std::move(v);
+        mediaForRestore().put(std::move(m));
+        ++mediaVer;
+        publish();
+        return true;
+    }
+    if (cmd == "audioEdit") { // (id, op name, from, to, opts) -> the new take's id, -1 refused
+        const int op = a[1].isString() ? audioEditIndex(a[1].str()) : I(1, -1);
+        const int r = editAudio(I(0, -1), op, long(D(2, 0)), long(D(3, 0)), a[4]);
+        return r;
+    }
+    if (cmd == "audioClipboard") return double(clipboard.size() / 2); // frames on the editor's clipboard
+    if (cmd == "audioRecord") return recordAudio(I(0, -1), I(1, 0), a[2].isNumber() ? I(2, -1) : -1, I(3, 1));
+    if (cmd == "audioRecStop") { command({ C::AudioRecStop }); return true; }
+    if (cmd == "audioGc") { // (ids): the takes the screen's history still points at; the rest (and none the song plays) go
+        std::set<int> keep = mediaOfSong(doc);
+        for (const auto& v : a[0].items()) if (v.isNumber()) keep.insert(int(v.integer(-1)));
+        const size_t n0 = media().items.size();
+        mediaForRestore().keepOnly(keep);
+        if (media().items.size() != n0) ++mediaVer;
+        return double(n0 - media().items.size());
+    }
+    if (cmd == "audioHash") { const Media* m = media().find(I(0, -1)); return m ? double(mediaHash(*m)) : -1.0; }
     if (cmd == "sampleZone") {
         // sampleZone(i, {group, root, lo, hi, vel, rr, tune, loop: [start, end], peak}): an imported sample made a zone
         // of an instrument (the instrument importer, section 42: a folder of WAVs, an SFZ, a SoundFont). Its own
@@ -265,6 +356,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         Song s = songFromJson(d);
         resolveTables(s, bnk.tables.get());
         resolveSamples(s, bnk);
+        { const std::set<int> out = unloaded(); resolveAudio(s, med, &out); } // (section 44: the AUDIO tracks' clips, heard)
         // measured where the model would guess (SmartMeter.h; opts.measure 0: the model alone, its fitted trims)
         if (opts["measure"].num(1) == 0) return smart::smartMix(s, d, bnk, opts);
         uint64_t bh = 1469598103934665603ull;

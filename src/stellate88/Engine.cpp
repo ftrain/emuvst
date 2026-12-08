@@ -250,6 +250,7 @@ uint32_t Engine::glides(int t) const { return t >= 0 && t < int(trk.size()) ? tr
 int Engine::noteOn(int t, int note, int vel, int flags, int prog, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks) return -1;
     const Track& tr = cur->song.tracks[size_t(t)];
+    if (tr.mode == MODE_AUDIO) return -1; // (an AUDIO track plays its clips, no notes: section 44)
     TrackRt& rtp = trk[size_t(t)];
     if (prog >= 0) rtp.prog = tr.progOk(prog); // (a scheduled note's program: what live notes play from now on)
     const int pg = tr.progOk(rtp.prog);
@@ -483,7 +484,7 @@ void Engine::noteOff(int t, int note) {
 int Engine::noteOnLayer(int t, int j, int note, int vel, int flags, int prog, int u, int ut, int lead) {
     if (cur == nullptr || t < 0 || t >= numTracks || j < 0) return -1;
     const Track& tr = cur->song.tracks[size_t(t)];
-    if (tr.mode == MODE_DRUMS) return -1;
+    if (tr.mode == MODE_DRUMS || tr.mode == MODE_AUDIO) return -1;
     TrackRt& rt = trk[size_t(t)];
     const int pg = tr.progOk(prog >= 0 ? prog : rt.prog);
     const auto& Ls = tr.layersOf(pg);

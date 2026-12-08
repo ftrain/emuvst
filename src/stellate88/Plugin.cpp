@@ -11,6 +11,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <mutex>
+#include <set>
 
 #if JUCE_IOS
 bool s88TuneIosWebView(void* view); // IosWebView.mm
@@ -126,6 +127,7 @@ public:
         if (wrapperType == wrapperType_Standalone) { // the standalone app: every output on, to the device's channels (1-2 the mix, 3-4 track 1, ...)
             auto l = getBusesLayout();
             for (auto& b : l.outputBuses) b = juce::AudioChannelSet::stereo();
+            for (auto& b : l.inputBuses) b = juce::AudioChannelSet::stereo(); // (the input, for the AUDIO track's recorder)
             setBusesLayout(l);
         }
         loadLibrary();
@@ -146,7 +148,8 @@ public:
     }
 
     static BusesProperties buses() {
-        auto b = BusesProperties().withOutput("Main", juce::AudioChannelSet::stereo(), true);
+        // the input (section 44: what the AUDIO track records): off until the host (or the app) turns it on
+        auto b = BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), false).withOutput("Main", juce::AudioChannelSet::stereo(), true);
         for (int t = 0; t < s88::numTracks; ++t) b = b.withOutput("Track " + juce::String(t + 1), juce::AudioChannelSet::stereo(), false);
         return b;
     }
@@ -158,11 +161,11 @@ public:
         if (wrapperType == wrapperType_Standalone) {
             if (l.outputBuses.size() != s88::numTracks + 1) return false;
             for (const auto& b : l.outputBuses) if (b != juce::AudioChannelSet::stereo()) return false;
-            return l.inputBuses.isEmpty();
-        }
-        for (int i = 1; i < l.outputBuses.size(); ++i)
-            if (!l.outputBuses[i].isDisabled() && l.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
-        return l.inputBuses.isEmpty();
+        } else
+            for (int i = 1; i < l.outputBuses.size(); ++i)
+                if (!l.outputBuses[i].isDisabled() && l.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
+        for (const auto& b : l.inputBuses) if (!b.isDisabled() && b != juce::AudioChannelSet::stereo() && b != juce::AudioChannelSet::mono()) return false;
+        return l.inputBuses.size() <= 1;
     }
 
     void prepareToPlay(double sampleRate, int block) override {
@@ -209,6 +212,15 @@ public:
             midiEvents[size_t(nm++)] = { meta.samplePosition, s, meta.data[1], meta.numBytes > 2 ? meta.data[2] : uint8_t(0) };
         }
 
+        // the input (section 44): read before the outputs are written (they may share the host's buffers)
+        const bool hasIn = getBusCount(true) > 0 && getBus(true, 0)->isEnabled() && getBusBuffer(buffer, true, 0).getNumChannels() > 0;
+        if (hasIn) {
+            auto in = getBusBuffer(buffer, true, 0);
+            inCopy.setSize(2, n, false, false, true);
+            inCopy.copyFrom(0, 0, in, 0, 0, n);
+            inCopy.copyFrom(1, 0, in, in.getNumChannels() > 1 ? 1 : 0, 0, n);
+            e.setInput(inCopy.getReadPointer(0), inCopy.getReadPointer(1));
+        } else e.setInput(nullptr, nullptr);
         auto main = getBusBuffer(buffer, false, 0);
         float* outs[2 * s88::numTracks] = {};
         bool anyTrack = false;
@@ -258,6 +270,23 @@ public:
             samples.appendChild(v, nullptr);
         }
         state.appendChild(samples, nullptr);
+        // ---- the takes and cubes the song plays (section 44), with their ids
+        juce::ValueTree media("media");
+        const std::set<int> used = s88::mediaOfSong(studio.song());
+        for (const auto& kv : studio.media().items) {
+            const s88::Media& m = kv.second;
+            if (!used.count(m.id) || !m.pcm) continue;
+            juce::ValueTree v("take");
+            v.setProperty("id", m.id, nullptr);
+            v.setProperty("kind", m.kind, nullptr);
+            v.setProperty("name", juce::String(m.name), nullptr);
+            v.setProperty("bpm", m.bpm, nullptr);
+            v.setProperty("pts", m.pts, nullptr);
+            v.setProperty("dims", juce::String(m.dims[0]) + " " + juce::String(m.dims[1]) + " " + juce::String(m.dims[2]), nullptr);
+            v.setProperty("pcm", juce::MemoryBlock(m.pcm->data(), m.pcm->size() * 2), nullptr);
+            media.appendChild(v, nullptr);
+        }
+        state.appendChild(media, nullptr);
         juce::MemoryOutputStream stream(dest, false);
         state.writeToStream(stream);
     }
@@ -296,6 +325,24 @@ public:
             bank.samples.push_back(std::move(s));
         }
         bank.index();
+        auto& md = studio.mediaForRestore();
+        md.items.clear();
+        for (const auto& v : state.getChildWithName("media")) {
+            const auto* pcm = v.getProperty("pcm").getBinaryData();
+            if (pcm == nullptr || pcm->getSize() < 4) continue;
+            s88::Media m;
+            m.id = v.getProperty("id", 0);
+            m.kind = v.getProperty("kind", 0);
+            m.name = v.getProperty("name").toString().toStdString();
+            m.bpm = v.getProperty("bpm", 0.0);
+            m.pts = v.getProperty("pts", 1024);
+            const auto dims = juce::StringArray::fromTokens(v.getProperty("dims").toString(), " ", "");
+            for (int k = 0; k < 3 && k < dims.size(); ++k) m.dims[k] = juce::jlimit(1, 8, dims[k].getIntValue());
+            auto d = std::make_shared<std::vector<int16_t>>(pcm->getSize() / 2);
+            std::memcpy(d->data(), pcm->getData(), d->size() * 2);
+            m.pcm = std::move(d);
+            if (m.id > 0) md.put(std::move(m));
+        }
         auto& e = studio.engine();
         e.follow = bool(state.getProperty("follow", true));
         e.syncToHost = bool(state.getProperty("syncToHost", true));
@@ -334,6 +381,7 @@ private:
     std::array<juce::AudioParameterFloat*, s88::numParams> params {};
     std::array<float, s88::numParams> lastParam {};
     std::array<s88::MidiEvent, 1024> midiEvents {};
+    juce::AudioBuffer<float> inCopy { 2, 4096 };
 };
 
 // =============================================================================== editor
@@ -436,6 +484,29 @@ private:
         for (int c = 0; c < buf.getNumChannels(); ++c)
             for (int i = 0; i < len; ++i) mono[size_t(i)] += buf.getSample(c, i) / float(buf.getNumChannels());
         return proc.studio.importSample(mono.data(), mono.size(), r->sampleRate, name.toStdString());
+    }
+
+    // the AUDIO track's import (section 44): WAV and AIFF by the engine; anything else the host reads (FLAC, MP3 ...)
+    int importTake(const juce::String& b64, const juce::String& name) {
+        bool ok = false;
+        s88::Json args = s88::Json::array();
+        args.push(b64.toStdString());
+        args.push(name.toStdString());
+        const s88::Json r = proc.studio.call("audioImport", args, ok);
+        if (r.integer(-1) >= 0) return int(r.integer(-1));
+        juce::MemoryOutputStream bytes;
+        if (!juce::Base64::convertFromBase64(bytes, b64)) return -1;
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(std::make_unique<juce::MemoryInputStream>(bytes.getMemoryBlock(), false)));
+        if (rd == nullptr || rd->lengthInSamples <= 0) return -1;
+        const int len = int(std::min<juce::int64>(rd->lengthInSamples, juce::int64(rd->sampleRate * 600)));
+        const int ch = int(std::min(2u, rd->numChannels));
+        juce::AudioBuffer<float> buf(int(rd->numChannels), len);
+        rd->read(&buf, 0, len, 0, true, true);
+        std::vector<float> x(size_t(len) * size_t(ch));
+        for (int i = 0; i < len; ++i) for (int c = 0; c < ch; ++c) x[size_t(i * ch + c)] = buf.getSample(c, i);
+        return proc.studio.importAudioPcm(x.data(), size_t(len), ch, rd->sampleRate, name.toStdString());
     }
 
     void call(const Args& a, Done done) {
@@ -563,6 +634,7 @@ private:
         const juce::String cmd = a.size() > 0 ? a[0].toString() : juce::String();
         auto S = [&](int k) { return a.size() > k ? a[k].toString() : juce::String(); };
         if (cmd == "importSample") return importAudio(S(1), S(2));
+        if (cmd == "audioImport") return importTake(S(1), S(2));
         if (cmd == "listSongs") return fileList(userFolder("Songs"), "*.png", true);
         if (cmd == "saveSong") return writeBase64(userFolder("Songs").getChildFile(safeName(S(1)) + ".png"), S(2));
         if (cmd == "loadSong") {

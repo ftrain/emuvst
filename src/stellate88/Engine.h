@@ -6,6 +6,7 @@
 // back for deletion (collectGarbage()). Commands go the same way through a lock-free FIFO.
 // process() never allocates, locks or frees.
 #pragma once
+#include "Audio.h"
 #include "Converter.h"
 #include "Fx.h"
 #include "Insert.h"
@@ -74,12 +75,15 @@ struct Command {
         Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16 | amount << 20 | edit << 27, u: seed
         RemixStop,    // a: 1 now, 0 at the next grid point (a held remix)
         SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
+        AudioRec,     // section 44: a: the AUDIO track, b: punch in (bar), c: punch out (bar; -1 until stopped), d: count-in bars; pcm, cap (frames, stereo 16-bit)
+        AudioRecStop, // the recording ends here (the transport plays on)
     } type = Play;
     int a = 0, b = 0, c = 0, d = 0;
     uint32_t u = 0;
     float x = 0;
     float* buf = nullptr;
     size_t cap = 0;
+    int16_t* pcm = nullptr; // (AudioRec: its buffer, cap frames of stereo 16-bit)
     int8_t pats[numTracks] = {};
 };
 
@@ -113,6 +117,10 @@ struct Status {
     uint32_t speechN = 0; // syllables started (a new word, or one sung on legato): tests read each one
     uint32_t speechNt[numTracks] = {}; char speechWordT[numTracks][16] = {}; // (and each track's: a choir's parts start together)
     int resample = 0; // 0 idle, 1 armed (waiting for the bar), 2 recording
+    // ---- the AUDIO track's recorder (section 44): 0 idle, 1 counting in, 2 recording; its track, punch in (bar), frames so far, input peak
+    int audioRec = 0, audioRecTrack = -1, audioRecIn = 0;
+    long audioRecFrames = 0;
+    float inPeak = 0;
     float reduction = 0;
     bool stutter = false;  // the REMIX is armed or running
     RemixStatus remix;     // ---- DSP-88 REMIX
@@ -161,6 +169,11 @@ public:
 
     // resample handshake: when finished, the message thread takes the buffer
     bool resampleDone(size_t& len, int& track);
+    // ---- the AUDIO track's recorder (section 44): the input (the plugin's side input, the app's, the browser's microphone),
+    // set before each process() (nullptr: silence); and when a take is done, its frames (at the engine's rate), track
+    // and punch-in bar, for the message thread (the buffer is the one it gave)
+    void setInput(const float* L, const float* R) { inL = L; inR = R; }
+    bool audioRecDone(size_t& frames, int& track, int& inBar);
 
     // tape: the last 30 s of the master, mono
     size_t tapeLength() const { return tapeLen.load(std::memory_order_acquire); }
@@ -316,6 +329,17 @@ private:
     bool patternFor(int t, long k, int& pat, int& local) const;
     void schedule(double pos, uint8_t type, int t, int note, int vel, int flags = 0);
     void renderSpan(int i0, int i1);
+    // ---- the AUDIO track (section 44): its clips over a span; the song's place (sixteenths from its first bar) at a
+    // transport position (in a scene's loop: under the first section that plays it), and where that place next jumps
+    void renderClips(int t, int i0, int i1);
+    double songSteps(int t, double p16, double& wrap) const;
+    const float* inL = nullptr; const float* inR = nullptr;
+    StretchRt stretch[numTracks]; // (each AUDIO track's stretched clip's grains, Audio.h)
+    struct AudioRecSt { int state = 0, track = -1, inBar = 0, outBar = -1; int16_t* buf = nullptr; size_t cap = 0, len = 0; double countLeft = 0, countPos = 0; } ar;
+    std::atomic<bool> arDone { false };
+    std::atomic<size_t> arLen { 0 };
+    std::atomic<int> arTrack { -1 }, arIn { 0 };
+    float inPk = 0;
     double spanP0 = 0, spanSps = 1; // (the block's first sixteenth and its samples per sixteenth: shaped lanes read the time)
     double s16() const { return sr * 60.0 / bpm / 4; }
     uint32_t rnd();

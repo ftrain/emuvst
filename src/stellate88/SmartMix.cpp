@@ -12,6 +12,7 @@
 #include "Fx.h"
 #include <memory>
 #include <mutex>
+#include "Audio.h"
 #include <unordered_map>
 #include <algorithm>
 #include <cmath>
@@ -412,6 +413,55 @@ void trackShape(const Track& tr, TrackEst& te, const std::map<long, Voice>& voic
         te.atkMs = best >= 0 ? double(P.ops[size_t(best)].env.a) : 0;
     }
 }
+// an AUDIO track (section 44): its clips heard as they play, at 48 kHz, K-weighted (BS.1770's two stages), into the
+// beats (energy, as the notes' are) and the nine bands (each an octave's band-pass on the mid); measured, never modelled
+void audioTrack(const Track& tr, TrackEst& te, double B, size_t nb) {
+    constexpr double SR = 48000;
+    struct Bq { double b0, b1, b2, a1, a2, z1 = 0, z2 = 0; double run(double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+    const Bq k1 { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
+    const Bq k2 { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
+    Bq band[NB];
+    for (int b = 0; b < NB; ++b) { // (RBJ's band-pass, 0 dB at its middle, an octave wide)
+        const double w = 2 * PI * bandMid(b) / SR, al = std::sin(w) * std::sinh(std::log(2.0) / 2 * 1.0 * w / std::sin(w)), a0 = 1 + al;
+        band[b] = { al / a0, 0, -al / a0, -2 * std::cos(w) / a0, (1 - al) / a0 };
+    }
+    double bandE[NB] = {}, totK = 0;
+    const double secPerStep = B / 4, ds = 1 / (SR * secPerStep);
+    constexpr int CH = 4096;
+    std::vector<float> L(CH), R(CH);
+    for (const Clip& c : tr.clips) {
+        if (!c.pcm || c.frames() <= 0) continue;
+        Bq kl1 = k1, kl2 = k2, kr1 = k1, kr2 = k2;
+        StretchRt st;
+        const double end = c.at + clipSteps(c, secPerStep);
+        for (double s0 = c.at; s0 < end; s0 += CH * ds) {
+            if (s0 / 4 >= double(nb)) break;
+            std::fill(L.begin(), L.end(), 0.f); std::fill(R.begin(), R.end(), 0.f);
+            renderClip(c, s0, ds, CH, SR, secPerStep, L.data(), R.data(), &st);
+            for (int i = 0; i < CH; ++i) {
+                const double step = s0 + i * ds;
+                const size_t bt = size_t(step / 4);
+                const double l = kl2.run(kl1.run(L[size_t(i)])), r = kr2.run(kr1.run(R[size_t(i)]));
+                const double e = (l * l + r * r) / SR * fromDb10(-0.691);
+                if (bt < nb) te.bins[bt] += float(e);
+                totK += e;
+                const double m = 0.5 * (double(L[size_t(i)]) + double(R[size_t(i)]));
+                for (int b = 0; b < NB; ++b) { const double y = band[b].run(m); bandE[b] += y * y; }
+            }
+        }
+    }
+    double kSum = 0;
+    for (int b = 0; b < NB; ++b) kSum += bandE[b] * kw2(bandMid(b));
+    double top = 0;
+    for (int b = 0; b < NB; ++b) {
+        const double g = kSum > 0 ? totK / kSum : 0;
+        te.spec.u[b] = bandE[b] * g;
+        te.spec.k[b] = bandE[b] * kw2(bandMid(b)) * g;
+        top = std::max(top, te.spec.u[b]);
+    }
+    for (int b = 0; b < NB; ++b) if (top > 0 && te.spec.u[b] > top * 0.01) { te.lowHz = te.spec.lowHz = bandLo(b); break; }
+    te.atkMs = 10;
+}
 // what an insert hears: the track's gated loudness and its loud beats' (dB per beat, as the bins are)
 void insertInput(TrackEst& te) {
     const double g = gated(te.bins, 0);
@@ -650,7 +700,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         // the cache of the rendered notes: a pattern under a scene for some bars
         std::map<std::tuple<int, int, int, int>, std::pair<Json, int>> rendered;
         const int nsrc = drums ? 0 : int(tr.layers.size());
-        for (src = -1; src < nsrc; ++src) // the track's notes, then each layer's (its chain's notes, on its own sound)
+        if (tr.mode == MODE_AUDIO) audioTrack(tr, te, B, nb);
+        for (src = tr.mode == MODE_AUDIO ? nsrc : -1; src < nsrc; ++src) // the track's notes, then each layer's (its chain's notes, on its own sound)
         for (const Sec& x : secs) {
             if (x.scene < 0 || x.scene >= int(s.scenes.size())) continue;
             const int p = s.scenes[size_t(x.scene)].pats[t];
@@ -812,7 +863,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                 }
             }
         }
-        trackShape(tr, te, voices, padSpec, onsets);
+        if (tr.mode != MODE_AUDIO) trackShape(tr, te, voices, padSpec, onsets);
         // the strip: level, pan, the EQ's broadband gain; energy per beat to mean power
         const double p = std::clamp(tr.pan / 100.0, -1.0, 1.0), lv = std::clamp(tr.level, 0.f, 200.f) / 100.0;
         const double panPow = (std::pow(std::min(1.0, 1 - p), 2) + std::pow(std::min(1.0, 1 + p), 2)) / 2;
@@ -820,8 +871,8 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         // the tone's share of each beat
         for (size_t b = 0; b < toned.size(); ++b) toned[b] = te.bins[b] > 0 ? std::clamp(toned[b] / te.bins[b], 0.f, 1.f) : 1.f;
         // in a song: by the kind of its loudest carrier (fitted over the corpus: what holding a note alone does not show)
-        double ctxDb = drums ? c.drums : c.track;
-        if (!drums) {
+        double ctxDb = tr.mode == MODE_AUDIO ? 0 : drums ? c.drums : c.track; // (an AUDIO track's beats are measured)
+        if (!drums && tr.mode != MODE_AUDIO) {
             const Patch& P = tr.patch;
             const Algo A = algoOf(P);
             int best = -1, bestType = OP_OFF;
@@ -922,7 +973,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         te.velLo = pct(vels, 10); te.velHi = pct(vels, 90);
         // (loudness to a channel's mean square in dBFS, L = R: + 0.691 - 3.01; then the crest)
         te.peakDb = te.sounds ? (active.empty() ? te.activeDb : pct(active, 99)) + 0.691 - 3.01 + c.crest[te.role] : -100;
-        te.refDb = drums ? -100 : patchLoudness(tr.patch, bank, 48, c);
+        te.refDb = drums || tr.mode == MODE_AUDIO ? -100 : patchLoudness(tr.patch, bank, 48, c);
     }
     deskPass(s, c, out, nb, B); // (section 35: the keyed dynamics and the GROUPs' compressors)
     // the master: the tracks and their sends' returns, the master level and the song's trim
