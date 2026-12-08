@@ -497,6 +497,26 @@ scalar breaks on FMA rounding").
   function (exp, sin, tanh, pow: macOS's against emscripten's musl) a last bit apart that then crosses a threshold
   (a wavetable index, the noise LFSR's clock, an envelope stage, a voice's start in its block) and flips a step. To
   find: render one note of one operator type at a time through both and compare. The test holds -45 dBFS until then.
+- **The cause, found (2026-12-08).** It is the maths library.
+  - **Every transcendental function differs.** A program run through both compilers (200,000 inputs each, `c++` and
+    `em++`, both with `-ffp-contract=on`) gives different last bits for every transcendental function in double and in
+    float: sin, cos, tan, exp, exp2, log, log2, log10, pow, tanh, atan. macOS's libm and emscripten's musl round
+    differently. Only sqrt agrees, as IEEE requires it to.
+  - **One plain sine shows it.** The demos, split a track at a time, each differ, from about sample 64 (-63 to -71
+    dBFS); with the effects, the master and the converter (CLEAN too) taken away, an 808 SUB cut down to one SINE
+    operator still does.
+  - **What the error looks like.** The first difference is one float ulp (2e-7 relative) at sample 65. After that
+    the error stays near -100 dB rms, with sparse pairs of spikes up to -71 dB where a step flips. The spikes are as
+    big as the signal's change from one sample to the next. They correlate neither with the signal (a gain) nor with
+    its slope (a pitch). Neither time nor gain drifts.
+  - **Contraction is the second cause, and the smaller one.** wasm has no fused multiply-add, and arm64's does.
+- **The fix.** One maths library for both builds:
+  - a vendored, portable implementation (musl's, MIT-licensed, GPLv3-compatible) behind `s88::m::sin`, `exp`, `pow`
+    and the rest, used for the engine's about 520 calls in 34 files;
+  - plus `-ffp-contract=off` in both builds.
+  The browser and the plugin would then agree bit for bit, and `s88wasmvsnative` could demand it. Every golden moves
+  once, by last-bit amounts. Its cost is small: musl's routines are about as fast as the platform's. **Paul's call**,
+  as above; until he makes it, the test holds -45 dBFS.
 
 ---
 

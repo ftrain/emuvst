@@ -4,7 +4,8 @@
 // -52 to -61 dBFS at worst, steady, not growing. arm64's fused multiply-adds (-ffp-contract=on, stated in
 // CMakeLists.txt and wasm/build.sh) are part of it (with them off the first difference comes 440 samples later), but
 // not most of it: something else (a libm function a last bit apart that then crosses a threshold: a table index, a
-// noise clock, an envelope stage) flips a step. ENGINE-REVIEW 7 has the leads. Until that is found the test holds
+// noise clock, an envelope stage) flips a step. Found (ENGINE-REVIEW 7): macOS's libm and emscripten's musl differ in
+// the last bit of every transcendental function; one maths library for both builds would make them agree. Until that is found the test holds
 // what we have, within -45 dBFS, so a gross break (a rate, a feature missing from one build) still fails.
 //   node tests/wasm_vs_native.mjs <path to s88rawrender>
 import { createRequire } from 'node:module';

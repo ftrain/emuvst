@@ -2781,6 +2781,37 @@ as the others'; GHOST CHOIR three singers and GOBLINS four on a CHOIR of 1; the 
 0.3 s and 64 at 2.5 s; GOBLINS and COCAINE through more of a word in half a second than the TENOR; COCAINE 30 cents sharp
 of the TENOR; LUTEFISK's held note moving over 3.5 semitones, the TENOR's 0.1; the GHOST CHOIR at -7 dB 0.3 s after the
 key, where the TENOR is silent; the first thirteen unchanged.
+
+### 21.8 THE THROAT: the tract drawn as it sings (roadmap 14.4, 2026-12-08)
+
+The singer's tract is drawn from the side, in the spirit of Pink Trombone:
+- the glottis at the bottom, the throat going up and turning forward through the mouth to the lips;
+- the roof of the mouth and the back of the throat fixed;
+- the tongue and the floor moving with the area the engine sings now;
+- the nose opening as far as the velum lets it;
+- the lips closing on an M or a B;
+- the glottis lit while it voices;
+- the phoneme and the word written under it.
+
+It is drawn shorter and wider than a throat is (a 17.5 cm tube 2 cm across would be a line).
+
+**Where it is.** On the expanded VOICE operator, THROAT turns the third panel from the vowel square to the throat
+(`voice.throat`, the screen's own state). On LO-RES, SOUND has a fourth VOICE view, THROAT.
+
+**What it reads.** The engine's status carries the first singer's tract as it sings: `speechNow.area`, 44 areas in
+cm2 from glottis to lips, with `velum` and `voice` (the voicing). It is the same shape the TUBE engine sings
+(`Choir::areaOf`, factored out of `tubeShape`, bit-exact):
+- Story's (q1, q2) vowel plane;
+- RING's narrowed epilarynx;
+- the lips' rounding;
+- the consonants' two constrictions.
+
+KLATT and FOF singers carry the same frame, so the throat moves whichever engine sings. Before anything is sung it
+shows the neutral tube (Story's OMEGA). Nothing to set: it shows.
+
+Tested in s88voice (EE closes the mouth and opens the throat, AH the other way, an M shuts the lips and opens the
+nose) and in the screen's "voice: THE THROAT" test (the tongue drawn where the area says, on both screens).
+
 ### 21.x Words
 
 Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
@@ -5265,3 +5296,41 @@ tracker) are not built.
 ready when it opens), "4 CHANNELS, 512K VIDEO RAM", or "NOT IN THIS BUILD" where the module is not there. Its video
 RAM is in the memory map (M.MEMORY.vse, at $C00000) and the memory test counts it; the chip's own count must fit it.
 On WIPES with no cue the edge row is a line saying SOFT, EDGE and REVERSE belong to a cue.
+
+### 43.12 CABLE: the information channel (2026-12-08, as built)
+
+The VSE-88 did not take the karaoke market. The cards that were sold ended up in the back rooms of cable companies,
+running the information channel overnight. CABLE is that last job. VID's sixth view has SIGN ON / SIGN OFF, the operator's
+LINE, what is on the air and the programme log.
+
+**The programme** (`ui/os/channel.js`, `V.channel`). On SIGN ON it keeps your song and plays a programme without end:
+- the **ident** when it signs on and again on each hour: the station's name in CHROME over a GLOBE, with a two-bar jingle;
+- a **song** from the Stellate band, in a genre from the station's rotation at a seed (both come from the channel's
+  seed and the slot's number, so a night's programme is the seed's). Its video is a background generator with a
+  NOW PLAYING card keyed over it. It plays its arrangement, five minutes at most;
+- an **ad** after each song: a made-up local business on a card for ten seconds, with a two-bar jingle cut from a
+  band song.
+
+A slot that cannot be made is skipped, and the next one is tried three seconds later. Nothing piles up over a night:
+- the songs are loaded without undo steps, and the history is cleared;
+- the log keeps the last forty lines.
+
+SIGN OFF stops the music and brings your song back. The channel is the machine running, not part of a song, so it is
+kept in the screen's state (`U.channel`), never in the song.
+
+**The crawl** (the chip's, `Crawl` in Vse88.h; `vse_crawl`). A band along the bottom, lines 186 to 199, with a rule
+in the text's colour along its top. A line of the chip's 5x7 letters with a hard black shadow runs right to left,
+two pixels a frame period. After the text has gone by, it starts again after a 40-pixel gap. New text starts from the
+right; the same text carries on where it was. The crawl is drawn after the title and before the scanlines, and its
+band costs 2 cycles a pixel. It has no text by default, which leaves every golden unchanged.
+
+CABLE's crawl shows the station, the time, the temperature (a made-up curve over the day), two community notices and
+your line. It is rewritten at each slot.
+
+Tested (tests/vse88.cpp `crawl`, tests/ui/vid.js) with a night on the air from 10:40 PM to 6:05 AM on the test's
+clock:
+- an ident in the first minutes of each of the eight hours;
+- an ad or the ident after every song;
+- no undo steps and the log short;
+- the crawl on the picture;
+- a slot that fails skipped, and your song back on SIGN OFF.

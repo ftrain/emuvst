@@ -215,6 +215,10 @@ Things already known to look at:
   20 s, and each track with an insert measured against the model over the same 20 s (spec 17.5). 51 of 61 within 1.5
   LU, the worst 3.4; RIVER's first call 1.3 s native. **SMART MIX is done** (2026-12-08); its leftovers are at the
   very end of this roadmap.
+- **The native-against-wasm gap's cause, found (2026-12-08; ENGINE-REVIEW 7, change 9):** macOS's libm and
+  emscripten's musl differ in the last bit of every transcendental function (one SINE operator shows it). The fix,
+  waiting on Paul: one vendored maths library (musl's, MIT) in both builds and contraction off. That makes them
+  bit for bit, and every golden moves once.
 
 ## 8. Many frontends on one engine; languages; right to left
 
@@ -292,6 +296,10 @@ New requests go here, at the end, in the order they came; the roadmap above come
    wobble, gain; spec 21.7; `s88voicetypes`. No preset uses them yet.*
 4. **The singer as a vocal tract**, in the spirit of Pink Trombone: the tract's cross-section drawn as it sings (the
    tongue, the lips, the nose open or shut), moving with the phonemes.
+   *Done (2026-12-08): THE THROAT (spec 21.8) on the expanded VOICE (THROAT turns the third panel) and LO-RES's
+   THROAT view. It is drawn from the area the engine sings (the status's `speechNow.area`, `Choir::areaOf`, bit-exact),
+   so it moves whichever engine sings. Tested in s88voice and the UI's "voice: THE THROAT" test. It shows only:
+   dragging the tongue, as Pink Trombone does, is not in.*
 5. **The AUDIO track** (Paul, 2026-12-07: talked through before; decided). A new kind of track, beside POLY, MONO, ARP
    and DRUMS, playing recorded audio as clips on the song's timeline: vocals, loops, a take from the DAW.
    - **Stereo**: a clip is two channels, panned and mixed as one stereo track; it goes through the track's inserts,
@@ -491,6 +499,9 @@ kept, so references to them still hold).
 - **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
   16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
 - Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
+- *Progress (2026-12-08)*: the page's phone CSS keeps the grid's own shape (`--ar`), so a phone held on its side gets
+  the wide grid (433 at 740x340) filling the height; portrait shows the 16:10 grid across the width. Not yet: the safe
+  areas, a portrait layout of its own, the walk at three sizes, the screenshots.
 
 ### 9. An accessible STELLATE 88 (low vision, blind)
 
@@ -506,12 +517,16 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
 - What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
 - Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
+- *Design written (2026-12-08): docs/ACCESSIBLE.md, for Paul's review, with four questions at its end. Nothing built
+  until he has read it.*
 
 ### LO-RES touch routes (2026-12-08)
 
 - The LO-RES touch walk (seed 1988) misses `lane.shape` and `lane.intensity` (new with lane shapes, 4cd4b2e) and
   `insert.keyHp` (missed on some seeds before). Each needs a route a finger finds, or a scripted touch test in
   tests/ui/lores.js; then commands-covered-lores.json regenerated.
+- *Done (2026-12-08):* SHAPE and INTENSITY on NOTES's LANES view (INTENSITY once the shape is not STEP); touch tests
+  for them and for a keyed COMPRESSOR's KEY HIGH-PASS; the walk passes.
 
 ### Modern skins (Paul, 2026-12-07)
 
@@ -612,3 +627,10 @@ feed of generated synth music plus scrolling text and ads. Therefore we should s
   effects (37.1: PING-PONG II with BOUNCE, CLICK and TABLE TENNIS, MAIL ECHO, WIDER, SPONSOR DUCK, LAUGH TRACK, VHS,
   AUTO-TALENT, SHOEBOX), each an insert with its spec, its test (s88doomed) and presets. Not done: the manual (roadmap
   11's) has no page for them yet.*
+- **Made (2026-12-08), the cable channel:** VID's CABLE view (spec 43.12):
+  - SIGN ON plays songs from the band without end, an ad after each one, and the ident on each hour;
+  - the chip's new CRAWL runs the time, the temperature, notices and your line along the bottom;
+  - no undo steps pile up; a slot that fails is skipped; your song comes back on SIGN OFF;
+  - tested with a night on the test's clock (10:40 PM to 6:05 AM).
+  
+  Not yet: ad clips (the ads are stills) and the LO-RES controls (VID is HI-RES's until LO-RES's turn).
