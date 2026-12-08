@@ -2,8 +2,8 @@
 # STELLATE 88's checks, in three tiers (docs/ROADMAP.md section 4). Run from anywhere in a checkout:
 #
 #   zsh tools/check.sh quick     what the change can affect (CHANGED_FROM=<rev>, default HEAD: the uncommitted work)
-#   zsh tools/check.sh full      everything: both builds, every test, the UI's full walks (before a release)
-#   zsh tools/check.sh nightly   the fuzzers for a while each, the walks long and on tonight's seed (FUZZ_SECONDS, FUZZ)
+#   zsh tools/check.sh full      before a release: both builds, every test, the fuzzers for a while each (FUZZ_SECONDS),
+#                                the UI's walks long and on a new seed (SEED, FUZZ); failures and replays in build/full/
 #
 # One step at a time; ctest runs each step's tests across the cores (the slow programs are split into parts for it).
 # The CPU-time tests (s88sound, s88smarteq, s88smartmix, s88budget) always run alone.
@@ -63,11 +63,8 @@ full)
   songs_and_levels
   step ctest; ctest_run -j "$CPUS" -E "$TIMED"
   step "the CPU-time tests, alone"; timed_alone
-  ui_tests QUICK=0
-  ;;
-nightly)
   SEED=${SEED:-$(date +%Y%m%d)}
-  OUT=build/nightly/$SEED; mkdir -p "$OUT"
+  OUT=build/full/$SEED; mkdir -p "$OUT"
   echo "seed $SEED; failures and replays in $OUT"
   if [ -d build-fuzz ]; then
     step "fuzzers (${FUZZ_SECONDS:-300} s each)"
@@ -84,7 +81,7 @@ nightly)
   fi
   ui_tests QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
   ;;
-*) echo "usage: zsh tools/check.sh quick|full|nightly"; exit 2 ;;
+*) echo "usage: zsh tools/check.sh quick|full"; exit 2 ;;
 esac
 git status --short | grep -v "^[AMDR] " | head -20
 echo "done at ${SECONDS}s: $([ $FAILED = 0 ] && echo PASSED || echo FAILED)"

@@ -105,19 +105,16 @@ Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of 
 6.5 min (four programs, s88tune, s88test, s88dests, s88round3, take about 3 min each), the UI 1.5 min (QUICK).
 
 - **Tiers**: `check quick` (what the change touches: the targeted check made today, kept in tools/), `check full` (before a
-  release), `check nightly` (fuzzing, long walks, other seeds).
+  release: every test, fuzzing, long walks on a new seed). No nightly runs (Paul: a pre-release thing).
 - **Split the four slow programs** into their parts, so ctest runs them across cores; and find why each is slow (most
   render minutes of audio to check a value a second would show).
 - **ccache** for the native build, and the wasm build's own incremental objects (done: 37 s to 10 s).
-- **Fuzzing, occasionally and by itself**: the libFuzzer targets (tests/fuzz) run nightly for a few minutes each, the
-  walks with a new seed each night and FUZZ=5000; a failure writes its replay and the seed. A launchd job or a cloud
-  routine **(Paul: which)**.
-- Done: a typical merge checks in under 4 minutes; `check nightly` exists and has run once.
-- **Made (2026-12-07)**: `zsh tools/check.sh quick|full|nightly`. s88test's scenes, s88dests (8 parts) and s88tune (its
+- Done: a typical merge checks in under 4 minutes; `check full` exists and has run once, before the first proper release.
+- **Made (2026-12-07)**: `zsh tools/check.sh quick|full` (full runs the fuzzers and the long walks). s88test's scenes, s88dests (8 parts) and s88tune (its
   sections, section 2 in 6 parts) run as separate ctest entries: s88test 217 s to 26 s, s88dests 290 s to 45 s, s88tune
   310 s to 50 s, ctest as a whole 6.5 min to under 3 on 20 cores; a test-only change checks in 5.2 min (build 1 min,
   ctest 2.9, UI 1.4). CMake uses ccache when it is installed; it is not on this Mac yet (`brew install ccache`,
-  **Paul: OK to install?**). Left: s88v3 (52 s), s88round3 (45 s), the fuzzing schedule (launchd or cloud), a nightly run.
+  **Paul: OK to install?**). Left: s88v3 (52 s), s88round3 (45 s).
 
 ## 5. Dead code and legacy thinking
 
@@ -135,7 +132,7 @@ Breaking changes allowed, so:
 - **JS: TypeScript's checker, strict, without a build step**: `// @ts-check` and JSDoc types file by file, `tsc --noEmit
   --strict` in the check. The kernel (ops, schema, doc), the commands and the model first.
 - **C++**: -Wall -Wextra -Wshadow -Werror for the engine, clang-tidy's bugprone and performance checks, the sanitizers in
-  the nightly tier.
+  the full (pre-release) check.
 - **The command graph**: every command declares its arguments as a schema (today gen() draws them and run() trusts them),
   its needs as data (today a function), and its effects; the graph (tests/ui/commands.dot) is drawn from the
   declarations, not only from the walk. The same declarations drive the help (step 11), the accessible frontend (step 9)
