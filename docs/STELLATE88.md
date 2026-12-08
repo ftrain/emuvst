@@ -2072,8 +2072,14 @@ sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP
   choked or masked by the next hits, and counting it whole made the ACID songs' drums 1 dB too loud. Over the nine demo
   drum tracks the summed miss went from 7.4 to 6.2 dB. BAND ACID HOUSE's drums are still 1.6 under, because their DRIVE
   and COMPRESSOR are reckoned.
-- **Not yet measured**: inserts' gains and the reverbs' energy. These are next in roadmap 7, and the fitted tables go
-  when nothing needs them.
+- **Inserts, tried and not landed** (2026-12-08). A note alone through an insert misleads when the insert hangs on its
+  input's level. AFROBEAT's GUITAR has an auto WAH whose filter opens with the level: one note through it read -8.5 dB,
+  because the part plays chords. Measuring the part itself (its pattern looped alone, with its inserts and without, as
+  gated loudness) read -2.9, -3.9 and -7.5 dB on its three patterns. Yet the song's first minute, rendered with the WAH
+  and without, differs by only 0.9 dB. That disagreement is not explained yet, and with either measure the outcome got
+  worse (44 of 61 tracks within 1.5 LU, the GUITAR 7 out). So inserts stay reckoned until it is found.
+- **Not yet measured**: inserts' gains (above) and the reverbs' energy. These are next in roadmap 7, and the fitted
+  tables go when nothing needs them.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 

@@ -166,8 +166,9 @@ Things already known to look at:
 - **Made (2026-12-08):** the review (docs/ENGINE-REVIEW.md, ten changes ranked). Change 2 started: SMART MIX measures
   each pitched sound's notes (src/stellate88/SmartMeter.h; spec 17.5), and the factory trims are no longer applied with
   the meter on. A new test applies SMART MIX's ops and renders: 50 of 61 demo tracks land within 1.5 LU. RIVER's first
-  call takes 0.9 s, and later calls 28 ms. Still to do: drums, inserts' gains and the reverbs' energy measured; the
-  fitted tables retired; then changes 1 and 3 to 10.
+  call takes 0.9 s, and later calls 28 ms. Drums measured too (a pad's first 250 ms). Still to do: inserts' gains (a
+  part's measure disagreed with the song's for an auto WAH, spec 17.5: find why first), the reverbs' energy; the fitted
+  tables retired; then changes 1 and 3 to 10.
 
 ## 8. Many frontends on one engine; languages; right to left
 
