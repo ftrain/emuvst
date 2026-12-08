@@ -148,6 +148,9 @@ Breaking changes allowed, so:
   declarations, not only from the walk. The same declarations drive the help (step 11), the accessible frontend (step 9)
   and the tutorial's checks.
 - Done: strict on the kernel and commands; the engine builds with no warnings; the command schema in place.
+- Progress (2026-12-08): the engine and the VSE-88 build with no warnings; `tools/check.sh full` builds them again with
+  -Werror (S88_WERROR, in build-werror) and runs fuzz_vse with the other fuzzers. Left: clang-tidy, the JS checker
+  (TypeScript: waiting on Paul's yes to the download), the command schema.
 
 ## 7. The engine, reviewed: the chip, the sound and the mix
 
