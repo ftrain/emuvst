@@ -184,7 +184,8 @@ Things already known to look at:
   bit for bit. Change 7 in part: StripEq's still bands worked out once a block; memory measured by owner.
   Inserts (Paul chose the excerpt, 2026-12-08): the song as SMART MIX leaves its inserts is played from its start for
   20 s, and each track with an insert measured against the model over the same 20 s (spec 17.5). 51 of 61 within 1.5
-  LU, the worst 3.4; RIVER's first call 1.3 s native. Still to do in change 2: the reverbs' energy; the fitted tables retired.
+  LU, the worst 3.4; RIVER's first call 1.3 s native. **SMART MIX is done** (2026-12-08); its leftovers are at the
+  very end of this roadmap.
 
 ## 8. Many frontends on one engine; languages; right to left
 
@@ -463,3 +464,8 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - Built on section 8's layers: a skin is a surface (or a theme of one) that only reads the model and runs commands, so
   the 1988 machine stays the default and nothing it does changes.
 - Done: at least one modern skin walked by the UI tests as HI-RES is (every page, the layout lint, the tooltips).
+
+## SMART MIX leftovers (2026-12-08: SMART MIX called done at 51 of 61 tracks within 1.5 LU)
+
+- The reverbs' energy computed from the program (review change 6) instead of the measured table.
+- The fitted tables (`SmartMixFit.h`, `SmartMixPresets.h`) retired once nothing needs them.
