@@ -1,0 +1,200 @@
+// The choir tuned and its characters (roadmap 14.2, 14.3; spec section 21, "Voice types" and "COARSE and FINE"):
+// a VOICE's COARSE and FINE move the sung pitch (+12 an octave up, +50 cents a quarter tone), 0/0 renders as a song
+// without them; each voice type's tract and range are as the table has them, a character sings a note in its range
+// where it is and one outside it an octave (or more) in, and each sings about as loud as the TENOR.
+#include "../src/stellate88/Studio.h"
+#include "../src/stellate88/Speech.h"
+#include "Pitch.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+
+using namespace s88;
+
+namespace {
+int failures = 0;
+void check(bool ok, const std::string& what) {
+    std::printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str());
+    if (!ok) ++failures;
+}
+constexpr double SR = 48000;
+constexpr int BLOCK = 256;
+
+double rms(const std::vector<float>& x, size_t a, size_t b) {
+    b = std::min(b, x.size());
+    double s = 0;
+    for (size_t i = a; i < b; ++i) s += double(x[i]) * x[i];
+    return b > a ? std::sqrt(s / double(b - a)) : 0;
+}
+void writeWav(const std::string& path, const std::vector<float>& mono) {
+    std::ofstream f(path, std::ios::binary);
+    auto u32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
+    auto u16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
+    const uint32_t bytes = uint32_t(mono.size() * 2);
+    f.write("RIFF", 4); u32(36 + bytes); f.write("WAVEfmt ", 8); u32(16); u16(1); u16(1); u32(uint32_t(SR)); u32(uint32_t(SR) * 2); u16(2); u16(16);
+    f.write("data", 4); u32(bytes);
+    for (float x : mono) u16(uint16_t(int16_t(std::lround(std::clamp(x, -1.f, 1.f) * 32767))));
+}
+
+struct Rig {
+    Studio studio;
+    std::vector<float> L = std::vector<float>(BLOCK), R = std::vector<float>(BLOCK);
+    Rig() { studio.prepare(SR, BLOCK); }
+    Engine& e() { return studio.engine(); }
+    void song(const std::string& op, const std::string& lyric = "ah", int vib = 0, const std::string& notes = "[]", double bpm = 120) {
+        const std::string patch = "{\"name\":\"P\",\"algo\":11,\"filter\":0,\"level\":90,\"glide\":0,\"speech\":{\"rate\":100,\"size\":100,\"vib\":" + std::to_string(vib) + ",\"glide\":35},\"ops\":[" + op + "]}";
+        const std::string s = "{\"v\":2,\"name\":\"V\",\"bpm\":" + std::to_string(bpm) + ",\"key\":0,\"scale\":\"MAJOR\",\"master\":80,\"tracks\":[{\"name\":\"V\",\"mode\":1,\"level\":100,\"pan\":0,\"lyric\":\"" + lyric +
+                              "\",\"patch\":" + patch + ",\"patterns\":[{\"name\":\"A\",\"len\":16,\"notes\":" + notes + "}]}],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}],\"machine\":{\"dac\":\"CLEAN\"}}";
+        if (!studio.setSong(s)) std::printf("bad song: %s\n", s.c_str());
+        studio.command({ Command::Stop });
+        studio.command({ Command::AllOff });
+        block();
+    }
+    void block() { e().process(L.data(), R.data(), nullptr, BLOCK); studio.idle(); }
+    std::vector<float> run(double secs) {
+        std::vector<float> out;
+        for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
+            block();
+            for (int i = 0; i < BLOCK; ++i) out.push_back((L[size_t(i)] + R[size_t(i)]) * 0.5f);
+        }
+        return out;
+    }
+    std::vector<float> hold(int note, double secs) {
+        e().noteOn(0, note, 100);
+        auto x = run(secs);
+        e().noteOff(0, note);
+        auto y = run(0.4);
+        x.insert(x.end(), y.begin(), y.end());
+        return x;
+    }
+};
+const char* ENV = "\"env\":{\"a\":5,\"d\":400,\"s\":100,\"r\":120}";
+std::string voice(int type, const std::string& more = "") {
+    return "{\"type\":\"VOICE\",\"level\":100,\"choir\":1,\"harmony\":0,\"voiceType\":" + std::to_string(type) + "," + ENV +
+           ",\"vibReg\":100,\"scoop\":0,\"spread\":0" + (more.empty() ? "" : "," + more) + "}";
+}
+// the held vowel's F0 (YIN's median, 0.5 .. 1.3 s)
+double f0Of(const std::vector<float>& x) {
+    std::vector<double> fs;
+    for (const auto& f : pitch::track(x, SR, 0.01, 0.09, 25, 1800, 0.3, -60, 0.1)) if (f.hz > 0 && f.t > 0.5 && f.t < 1.3) fs.push_back(f.hz);
+    return fs.empty() ? 0 : pitch::pct(fs, 50);
+}
+double hzOf(double midi) { return 440 * std::pow(2.0, (midi - 69) / 12); }
+} // namespace
+
+int main() {
+    Rig rig;
+    const char* wavDir = std::getenv("S88_VOICETYPES_WAV"); // a directory: one short phrase per character, for listening
+
+    // ---- 14.2: COARSE and FINE ----
+    {
+        // (each on a machine of its own: the engine's seeds go on from one note to the next)
+        Rig r1, r2;
+        r1.song(voice(VT_TENOR));
+        const auto a = r1.hold(57, 1.4);
+        r2.song(voice(VT_TENOR, "\"singCoarse\":0,\"singFine\":0"));
+        const auto b = r2.hold(57, 1.4);
+        check(a == b, "COARSE 0, FINE 0 sing exactly as a VOICE without them (an older song)");
+        // an operator made a VOICE keeps the oscillator's FINE and the sample's COARSE: the singer does not hear them
+        Rig r3;
+        r3.song(voice(VT_TENOR, "\"coarse\":5,\"fine\":6,\"ratio\":3"));
+        check(a == r3.hold(57, 1.4), "an older song's VOICE with an OSC's FINE 6 and a SAMPLE's COARSE 5 left on it sings as it did");
+        const double f = f0Of(a);
+        check(std::abs(f / hzOf(57) - 1) < 0.01, "the note as played: " + std::to_string(f) + " Hz for A3");
+        rig.song(voice(VT_TENOR, "\"singCoarse\":12"));
+        const double up = f0Of(rig.hold(57, 1.4));
+        check(std::abs(up / hzOf(69) - 1) < 0.01, "COARSE +12 sings an octave up: " + std::to_string(up) + " Hz for A3 (A4 440)");
+        rig.song(voice(VT_TENOR, "\"singCoarse\":-7"));
+        const double dn = f0Of(rig.hold(57, 1.4));
+        check(std::abs(dn / hzOf(50) - 1) < 0.01, "COARSE -7 sings a fifth down: " + std::to_string(dn) + " Hz");
+        rig.song(voice(VT_TENOR, "\"singFine\":50"));
+        const double q = f0Of(rig.hold(57, 1.4));
+        const double cents = 1200 * std::log2(q / f);
+        check(std::abs(cents - 50) < 6, "FINE +50 sings a quarter tone up: " + std::to_string(cents) + " cents");
+        // a character's COARSE goes on after its octave: a CHILD's COARSE -12 sings under its range
+        rig.song(voice(VT_CHILD, "\"singCoarse\":-12"));
+        const double c = f0Of(rig.hold(72, 1.4));
+        check(std::abs(c / hzOf(60) - 1) < 0.015, "a CHILD's COARSE -12 is an octave under its note (C5 sung at C4): " + std::to_string(c) + " Hz");
+    }
+
+    // ---- 14.3: the voice types ----
+    struct Spec { int type; const char* name; float len; int lo, hi; };
+    const Spec specs[] = {
+        { VT_CHILD, "CHILD", 12.0f, 60, 84 }, { VT_OLDMAN, "OLD MAN", 18.0f, 43, 64 }, { VT_OLDWOMAN, "OLD WOMAN", 15.2f, 55, 77 },
+        { VT_GALACTUS, "GALACTUS", 26.0f, 26, 48 }, { VT_CHIPMUNK, "CHIPMUNK", 10.5f, 72, 91 }, { VT_DIVA, "DIVA", 14.2f, 62, 93 },
+        { VT_MONK, "MONK", 18.5f, 38, 57 },
+    };
+    // the classic six are as they were (their tracts; they sing any note)
+    {
+        const float old[6] = { 19.0f, 17.5f, 15.6f, 14.6f, 17.5f, 17.5f };
+        bool same = true;
+        for (int t = 0; t < 6; ++t) same = same && voiceTypeLen(t) == old[t] && !voiceTypeInfo(t).keep && voiceTypeInfo(t).wobble == 0 && voiceTypeInfo(t).gain == 1;
+        check(same, "BASS .. WHISPER keep their tracts, no range kept, no wobble");
+        rig.song(voice(VT_TENOR));
+        const double f = f0Of(rig.hold(84, 1.4));
+        check(std::abs(f / hzOf(84) - 1) < 0.01, "a TENOR still sings C6 where it is (no range kept): " + std::to_string(f) + " Hz");
+    }
+    double tenorRms = 0;
+    {
+        rig.song(voice(VT_TENOR), "ah", 20);
+        const auto x = rig.hold(55, 1.4);
+        tenorRms = rms(x, size_t(0.4 * SR), size_t(1.3 * SR));
+    }
+    if (std::getenv("S88_VT_CLASSIC")) for (int t = 0; t < 4; ++t) for (int nt : { 47, 55, 66, 72, 81 }) {
+        rig.song(voice(t), "ah", 20);
+        const auto x = rig.hold(nt, 1.4);
+        std::printf("     classic %d at %d: %+.1f dB\n", t, nt, 20 * std::log10(rms(x, size_t(0.4 * SR), size_t(1.3 * SR)) / tenorRms));
+    }
+    for (const auto& sp : specs) {
+        const VoiceTypeInfo& ti = voiceTypeInfo(sp.type);
+        const std::string nm = sp.name;
+        check(nm == ti.name && ti.len == sp.len && ti.lo == sp.lo && ti.hi == sp.hi && ti.keep,
+              nm + ": a tract of " + std::to_string(ti.len) + " cm, MIDI " + std::to_string(ti.lo) + ".." + std::to_string(ti.hi) + ", kept");
+        // the singer's formants scaled by the tract (17.5 cm the phoneme table's)
+        {
+            Choir ch;
+            Seg g;
+            phoneme("AA", g);
+            ChoirSetup su;
+            su.voiceType = sp.type;
+            ch.start(&g, 1, 0, false, su, SR);
+            check(std::abs(ch.singer(0).scale - 17.5f / sp.len) < 1e-4f, nm + ": its formants scaled by 17.5 / " + std::to_string(sp.len));
+        }
+        // its range: the middle sung where it is, a note an octave under it and one over it sung inside it
+        const int mid = (sp.lo + sp.hi) / 2;
+        const int cases[3][2] = { { mid, mid }, { sp.lo - 12, sp.lo }, { sp.hi + 5, sp.hi + 5 - 12 } };
+        for (const auto& cs : cases) {
+            rig.song(voice(sp.type));
+            const double f = f0Of(rig.hold(cs[0], 1.4));
+            char b[200];
+            std::snprintf(b, sizeof b, "%s sings MIDI %d at %d: %.1f Hz for %.1f", sp.name, cs[0], cs[1], f, hzOf(cs[1]));
+            check(std::abs(f / hzOf(cs[1]) - 1) < 0.015, b);
+        }
+        // its level, with its own vibrato and wobble: within 4 dB of the TENOR's (the AGC evens the vowels; SMART MIX
+        // measures what is left)
+        rig.song(voice(sp.type), "ah", 20);
+        const auto x = rig.hold(mid, 1.4);
+        const double d = 20 * std::log10(std::max(1e-9, rms(x, size_t(0.4 * SR), size_t(1.3 * SR))) / tenorRms);
+        char b[160];
+        std::snprintf(b, sizeof b, "%s at MIDI %d is %+.1f dB against the TENOR at G3", sp.name, mid, d);
+        check(std::abs(d) < 4, b);
+        if (wavDir != nullptr && *wavDir) { // a short phrase, for listening
+            rig.song(voice(sp.type, "\"vibReg\":40,\"scoop\":15,\"spread\":20"), "la la la la", 30,
+                     "[{\"s\":0,\"n\":" + std::to_string(mid - 5) + ",\"v\":100,\"l\":3},{\"s\":4,\"n\":" + std::to_string(mid) +
+                     ",\"v\":100,\"l\":3},{\"s\":8,\"n\":" + std::to_string(mid + 4) + ",\"v\":100,\"l\":3},{\"s\":12,\"n\":" + std::to_string(mid + 7) + ",\"v\":100,\"l\":4}]", 90);
+            rig.studio.command({ Command::Play });
+            const auto y = rig.run(3.0);
+            rig.studio.command({ Command::Stop });
+            std::string f = nm;
+            std::replace(f.begin(), f.end(), ' ', '_');
+            writeWav(std::string(wavDir) + "/voice_" + f + ".wav", y);
+        }
+    }
+    std::printf("%s\n", failures ? "STELLATE 88 VOICE TYPES TEST FAILED" : "STELLATE 88 VOICE TYPES TEST PASSED");
+    return failures ? 1 : 0;
+}

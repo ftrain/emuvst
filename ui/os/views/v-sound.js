@@ -42,14 +42,15 @@ const OPF = {
   pw: ['PW', 5, 95, 50, K.pct, 'Pulse width'], bend: ['BEND', -100, 100, 0, null, 'Pitch bend from the mod envelope'], damp: ['DAMP', 0, 100, 50, null, 'How quickly the string dies away'],
   rrMode: ['PLAY', 0, 3, 1, null, 'Which take each hit plays'], start: ['START', 0, 100, 0, K.pct, 'Start point'], rev: ['REVERSE', 0, 1, 0, null, 'Play backwards'],
   keytrack: ['KEYS', 0, 1, 1, null, 'Pitch follows the keys'], fixed: ['FIXED', 0, 1, 0, null, 'A fixed pitch instead of a ratio'],
-  voiceType: ['SINGER', 0, 5, 1, null, 'Singer: BASS to SOPRANO, ROBOT or WHISPER'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
+  voiceType: ['SINGER', 0, 12, 1, null, 'Singer: BASS to SOPRANO, ROBOT, WHISPER, or a character (CHILD, OLD MAN, OLD WOMAN, GALACTUS, CHIPMUNK, DIVA, MONK)'], choir: ['CHOIR', 1, 4, 1, null, 'Number of singers, 1 to 4'],
   harmony: ['SING', 0, 4, 0, null, 'What the choir sings: unison, octaves, fifths, a triad or spread'], vowel: ['VOWEL', -100, 100, 0, K.signed, 'Shift the vowels'],
   cons: ['CONS', 0, 100, 100, null, 'Consonant strength'], breath: ['BREATH', 0, 100, 10, null, 'Breath noise'], snap: ['SNAP', 0, 100, 50, null, 'Attack and noise'],
   // section 31
   sub: ['SUB', 0, 100, 0, null, 'A square an octave under the wave'], dens: ['DENSITY', 0, 100, 50, null, 'How many clicks a second'],
   pmod: ['PITCH MOD', 0, 200, 100, K.pct, 'How far the pitch routes move this operator. 100% is all of it'],
   // SAMPLE (section 31): a transpose in semitones; the key it plays at its own pitch; which slice of a chop it plays
-  coarse: ['COARSE', -48, 48, 0, K.signed, 'Transpose, in semitones'], root: ['ROOT', -1, 127, -1, M.noteName, 'The key that plays the sample at its own pitch. Double-click: the sample\'s own'],
+  coarse: ['COARSE', -48, 48, 0, K.signed, 'Transpose, in semitones'], singCoarse: ['COARSE', -48, 48, 0, K.signed, 'Transposes the singers, in semitones'],
+  singFine: ['FINE', -50, 50, 0, K.signed, 'Tunes the singers, in cents'], root: ['ROOT', -1, 127, -1, M.noteName, 'The key that plays the sample at its own pitch. Double-click: the sample\'s own'],
 };
 // a SAMPLE operator's ROOT as it plays (its own, or the sample's), and its slice choice as a list: WHOLE, BY KEY, 1, 2 ...
 V.sampleRoot = op => op && op.root >= 0 ? op.root : ((M.samples || [])[M.sampleOf ? M.sampleOf(op || {}) : 0] || {}).root || 60;
@@ -421,11 +422,12 @@ function back(op, k, x, y, w, heard, tc) {
       F('root', g(row, 1), 'root', { get: () => V.sampleRoot(op) }); row++;
       panVel(); break;
     case 'VOICE':
-      K.pick('op' + k + '.eng', g(row).x, g(row).y, g(row).w, 18, Object.assign(C.bind('voice.engine'), { label: 'ENGINE', lw: 52 })); row++;
-      Pk('vt', g(row), 'voiceType', { opts: D.VOICE_TYPES }); row++;
+      // (six rows, as the card holds: the ENGINE and the BREATH share one, COARSE and FINE the singers' tuning)
+      K.pick('op' + k + '.eng', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, Object.assign(C.bind('voice.engine'), { label: 'ENG', lw: 28 })); F('breath', g(row, 1), 'breath'); row++;
+      Pk('vt', g(row), 'voiceType', { opts: D.VOICE_TYPES, cols: 2 }); row++;
       F('choir', g(row, 0), 'choir'); Pk('harm', g(row, 1), 'harmony', { label: undefined, opts: D.HARMONY }); row++;
       F('vowel', g(row, 0), 'vowel'); F('cons', g(row, 1), 'cons'); row++;
-      F('breath', g(row, 0), 'breath'); row++;
+      F('coarse', g(row, 0), 'singCoarse'); F('fine', g(row, 1), 'singFine'); row++;
       panVel(); break;
     case 'DRUM':
       F('pos', g(row, 0), 'pos', { label: 'TONE', def: 64, tip: 'Tone' }); F('snap', g(row, 1), 'snap'); row++;

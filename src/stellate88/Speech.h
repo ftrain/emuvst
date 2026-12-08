@@ -116,6 +116,7 @@ struct ChoirCtl {
     float vowelShift = 0;           // the vowel arc, -1 (IY) .. 1 (UW)
     float sqX = 64, sqY = 64, sqPull = 0; // the vowel square (0..127 each) and how far the vowels go to it (0..1)
     double hz = 220;                // the voice's pitch now
+    float tune = 0;                 // COARSE + FINE: semitones over the note (after a character's octave)
     float len = 17.5f, size = 100;  // TRACT LENGTH (cm), speech.size (percent)
     float rd = 0.8f, effort = 50, ring = 0, open = 0, tongue = 0, nasal = 0, breath = 0, growl = 0, fry = 0;
     float vibRate = 5.5f, vibDepth = 0.15f, vibDelay = 250, vibReg = 60; // Hz, semitones, ms, 0..100
@@ -167,6 +168,9 @@ private:
     int n = 1, type = VT_TENOR;
     double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0, noteMs = 0;
     float stepMs = 10, transK = 1, cons = 1, breath = 0, jitter = 0.01f, shimmer = 0.06f, gain = 1;
+    float vibD = 1, vibR = 1, wobble = 0; // the voice type's vibrato (depth, rate) and wobble
+    int keepLo = -1, keepHi = 127, foldOct = 0; // a character's range (keepLo -1: any note) and the octave it sings in
+    bool foldSet = false;
     float atkMs = 25, relMs = 30; // the syllable's envelope: in at a word's start, out at its end
     float agcPw = 0, agcK = 0;
     ChoirCtl c;                   // this block's

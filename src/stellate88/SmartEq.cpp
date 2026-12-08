@@ -220,8 +220,9 @@ void carrierShape(const Patch& P, int k, int note, const Bank& bank, double fc, 
         break;
     }
     case OP_VOICE: {
-        static const double SC[VT_COUNT] = { 0.9, 1.0, 1.12, 1.2, 1.0, 1.0 };
-        const double sc = SC[std::clamp(o.voiceType, 0, VT_COUNT - 1)];
+        static const double SC[6] = { 0.9, 1.0, 1.12, 1.2, 1.0, 1.0 }; // (the classic six; a character's from its tract)
+        const int vt = std::clamp(o.voiceType, 0, VT_COUNT - 1);
+        const double sc = vt < 6 ? SC[vt] : 17.5 / double(voiceTypeLen(vt));
         // its singers (Speech.cpp: one to four, the harmony's intervals, a singer an octave down a longer tract)
         static const int IV[HM_COUNT][4] = { { 0, 0, 0, 0 }, { 0, -12, 12, -12 }, { 0, 7, -5, 12 }, { 0, 4, 7, -12 }, { 0, -12, 12, 19 } };
         const int ns = std::clamp(o.choir, 1, 4), hm = std::clamp(o.harmony, 0, HM_COUNT - 1);

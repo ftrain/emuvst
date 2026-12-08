@@ -185,6 +185,10 @@ add_executable(s88voice tests/s88voice.cpp)
 target_link_libraries(s88voice PRIVATE s88_engine)
 target_compile_definitions(s88voice PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui")
 add_test(NAME s88voice COMMAND s88voice WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# The choir tuned (COARSE, FINE) and the voice types' tracts, ranges and levels (roadmap 14.2, 14.3)
+add_executable(s88voicetypes tests/s88voicetypes.cpp)
+target_link_libraries(s88voicetypes PRIVATE s88_engine)
+add_test(NAME s88voicetypes COMMAND s88voicetypes WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # The ISD-88's sound, measured: every operator type, the drums, glide, a 303 line, a morph, the choir
 add_executable(s88sound tests/s88sound.cpp)

@@ -824,6 +824,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             }
             cc.sqPull = o.vsq / 100;
             cc.hz = baseHz;
+            cc.tune = o.singCoarse + o.singFine / 100; // COARSE, FINE (roadmap 14.2)
             cc.len = o.len >= 13 ? o.len : Choir::lenOfType(o.voiceType);
             cc.size = P.speech.size;
             cc.rd = o.rd; cc.effort = o.effort; cc.ring = o.singRing; cc.open = o.open; cc.tongue = o.tongue; cc.nasal = o.nasal;

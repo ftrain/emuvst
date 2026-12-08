@@ -26,7 +26,7 @@ const LYRIC = ['voice.say'];
 LO.VOICE_VIEWS = [
   { key: 'choir', name: 'CHOIR', linked: true, parent: 'op', covers: LYRIC.concat(['voice.singers', 'voice.harmony', 'voice.engine', 'voice.singerEngine', 'voice.just', 'voice.scatter', 'voice.spread', 'voice.blend', 'voice.stage', 'voice.inhale', 'voice.shape', 'voice.diction', 'voice.cons', 'voice.legato']) },
   { key: 'singer', name: 'SINGER', linked: true, parent: 'op', covers: ['voice.type', 'voice.glottis', 'voice.wave', 'voice.wavePos', 'voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry',
-    'voice.vib', 'voice.rate', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
+    'voice.vib', 'voice.rate', 'voice.coarse', 'voice.fine', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'] },
   { key: 'vowel', name: 'VOWEL', linked: true, parent: 'op', covers: ['voice.square', 'voice.aimPoint', 'voice.pull', 'voice.vowel', 'voice.aim', 'voice.pathOn', 'voice.pathClear', 'voice.pathLoop', 'voice.leg'] },
 ];
 // (the rest: a VOICE operator chosen first, so OPERATOR links to the three views)
@@ -52,7 +52,7 @@ LO.voiceView = (r, p, v) => {
     if ((o.glottis | 0) === 1) rows.push({ row: [{ pick: 'voice.wave', label: 'WAVE' }, { bar: 'voice.wavePos', col: 'select' }] });
     ['voice.len', 'voice.rd', 'voice.effort', 'voice.ring', 'voice.open', 'voice.tongue', 'voice.nasal', 'voice.breath', 'voice.growl', 'voice.fry'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
     rows.push({ head: 'THE PITCH' });
-    ['voice.vib', 'voice.rate', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
+    ['voice.coarse', 'voice.fine', 'voice.vib', 'voice.rate', 'voice.vibRate', 'voice.vibDelay', 'voice.vibReg', 'voice.scoop', 'voice.overshoot', 'voice.whistle', 'voice.wharm'].forEach(cmd => rows.push({ bar: cmd, col: 'select' }));
   } else {
     const side = 112;
     rows.push({ h: side, draw: (x, y, w) => V.vowelSquare('lo.vc.sq', x + (w - side) / 2, y, side, { legs: false }) });

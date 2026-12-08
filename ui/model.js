@@ -76,7 +76,9 @@ M.WAVE_NAMES = { OSC: M.WAVES, PD: M.PD_SHAPES, PLUCK: M.PLUCK_EXCITE, DRUM: M.D
 // what `pos` (0..127) does per type
 M.POS_NAMES = { OSC: 'COLOUR', FM: 'FB SHAPE', TABLE: 'X', PD: 'DCW', PLUCK: 'BRIGHT', VOICE: 'VOWEL', DRUM: 'TONE' };
 M.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
-M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER'];
+M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK']; // (the characters after WHISPER: roadmap 14.3)
+// each one's tract (cm), as src/stellate88/Model.cpp has it (TRACT LENGTH 0 shows it)
+M.VOICE_LEN = [19, 17.5, 15.6, 14.6, 17.5, 17.5, 12, 18, 15.2, 26, 10.5, 14.2, 18.5];
 M.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
 M.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 M.DAC_LAWS = ['LINEAR', 'COMPAND']; // a voice's word: linear, or mu-law (patch.law)
@@ -560,6 +562,8 @@ M.opTypeDefaults = type => Object.assign({}, M.OP_TYPE_DEFAULTS[type] || {});
 // the singing voice's (section 21), as src/stellate88/Model.h has them (an older song's singer reads these)
 M.SING_DEFAULTS = { engine: 0, glottis: 0, len: 0, rd: 0.8, effort: 50, singRing: 15, open: 0, tongue: 0, nasal: 0, growl: 0, fry: 0, vibRate: 5.5, vibDelay: 250,
   vibReg: 60, scoop: 15, overshoot: 40, diction: 50, legato: 50, just: 0, scatter: 40, spread: 20, blend: 50, stage: 40, inhale: 0, whistle: 0, wharm: 8, shape: 50, vsq: 0 };
+// (the singers' COARSE and FINE, singCoarse and singFine, are not among them: missing is 0, and no song is written with them
+// until they move)
 M.op = o => Object.assign({ type: 'OFF', wave: 0, pos: 0, ratio: 3, fine: 0, fixed: 0, hz: 440, level: 100, fb: 0, unison: 1, detune: 12, pan: 0, pw: 50,
   bend: 0, sample: '', rrMode: 1, slice: -1, start: 0, rev: 0, keytrack: 1, vel: 50, vowel: 0, cons: 100, breath: 0, env: env(2, 400, 80, 300),
   table: 'SAW', posY: 0, posZ: 0, morph: M.morph(), damp: 40, snap: 50, choir: 1, harmony: 0, voiceType: 1, ...M.SING_DEFAULTS,

@@ -454,6 +454,46 @@ module.exports = (H, assert) => {
     while (p().lanes.length > n0) V.undo();
     assert.strictEqual(json(M.song), start, 'all of it undone');
   };
+  // ------------------------------------------------------------------ VOICE: the choir tuned, the characters (roadmap 14.2, 14.3)
+  T['voice: COARSE and FINE on the VOICE card and the expanded choir, one undo a drag, kept in range; the characters in SINGER'] = async () => {
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); H.page('sound'); U.voiceWide = -1;
+    const start = json(M.song), op = () => V.patch().ops[3];
+    C.exec('op.kind', { k: 3, type: 'VOICE' }); H.frames(2);
+    // an old song's VOICE has neither: it shows 0 and 0, and nothing is written until they move
+    // (its own keys: the OSC's FINE left on the operator is not the singers')
+    assert(!op().singCoarse && !op().singFine, 'the singers untuned'); assert.strictEqual(H.hit('op3.coarse').get(), 0); assert.strictEqual(H.hit('op3.fine').get(), 0);
+    // the card's six rows: ENGINE and BREATH share the first; nothing overlaps the envelope
+    const eng = H.hit('op3.eng'), br = H.hit('op3.breath'), co = H.hit('op3.coarse'), fi = H.hit('op3.fine'), env = H.hit('op3.env.g');
+    assert(eng && br && eng.y === br.y && br.x > eng.x, 'ENGINE and BREATH on one row');
+    assert(co && fi && co.y === fi.y && fi.x > co.x && co.y + co.h <= env.y, 'COARSE and FINE side by side, above the envelope');
+    // COARSE dragged: values on the way, one undo for the drag
+    const before = json(M.song);
+    H.drag(co.x + co.w / 2, co.y + co.h / 2, co.x + co.w / 2, co.y + co.h / 2 - 40, 8);
+    const c = op().singCoarse; assert(Number.isInteger(c) && c > 0, 'dragged up: ' + c);
+    V.undo(); assert.strictEqual(json(M.song), before, 'one undo for the drag');
+    // the commands: an octave up, FINE in cents, both kept in range
+    C.exec('voice.coarse', { value: 12 }); C.exec('voice.fine', { value: -25 }); H.frames(1);
+    assert.strictEqual(op().singCoarse, 12); assert.strictEqual(op().singFine, -25); assert.strictEqual(H.hit('op3.coarse').get(), 12);
+    C.exec('voice.coarse', { value: 99 }); C.exec('voice.fine', { value: 80 }); assert.strictEqual(op().singCoarse, 48, 'COARSE -48..48'); assert.strictEqual(op().singFine, 50, 'FINE -50..50');
+    // the expanded choir: COARSE and FINE in its head line, beside SAY IT
+    C.exec('voice.wide', { k: 3 }); H.frames(2);
+    const wc = H.hit('vc.coarse'), wf = H.hit('vc.fine'), say = H.hit('vc.say');
+    assert(wc && wf && wc.y === say.y && wf.x + wf.w <= say.x, 'COARSE and FINE beside SAY IT');
+    assert.strictEqual(wc.get(), 48); assert.strictEqual(wf.get(), 50);
+    // the characters: picked by name, their tract shown when TRACT LENGTH is 0
+    assert.deepStrictEqual(D.VOICE_TYPES.slice(6), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK']);
+    assert.strictEqual(D.VOICE_TYPES.length, M.VOICE_LEN.length, 'a tract for every voice type');
+    C.exec('voice.type', { value: D.VOICE_TYPES.indexOf('GALACTUS') }); H.frames(1);
+    assert.strictEqual(op().voiceType, 9); assert(!op().len, 'TRACT LENGTH left at 0: the type\'s');
+    assert(H.texts.some(x => /^26\.0/.test(x.s)), 'GALACTUS\'s 26 cm tract shown');
+    // the song carries them and the schema holds them
+    const sj = JSON.parse(json(M.song)), so = sj.tracks[t].patch.ops[3];
+    assert(so.singCoarse === 48 && so.singFine === 50 && so.voiceType === 9, 'the song carries COARSE, FINE and the type');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    C.exec('voice.wide', { k: 3 }); H.frames(1);
+    while (json(M.song) !== start && V.undo()) {}
+    assert.strictEqual(json(M.song), start, 'all of it undone');
+  };
   // ------------------------------------------------------------------ NOTES: SUBs (section 19)
   T['notes: SUBs: draw one with the SUB tool, add variants, set repeats, edit one, reorder, undo, refuse overlap, dissolve'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');

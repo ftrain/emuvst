@@ -43,15 +43,7 @@ void arc(float x, float out[3]) { // -1 (IY) .. +1 (UW) along the vowel arc
     for (int k = 0; k < 3; ++k) out[k] = F[i][k] + (F[i + 1][k] - F[i][k]) * f;
 }
 
-struct TypeInfo { float len, jitter, shimmer, breath; };
-const TypeInfo TYPES[VT_COUNT] = {
-    { 19.0f, 0.008f, 0.06f, 0.03f }, // BASS: a long tract
-    { 17.5f, 0.008f, 0.06f, 0.03f }, // TENOR
-    { 15.6f, 0.007f, 0.05f, 0.05f }, // ALTO
-    { 14.6f, 0.006f, 0.05f, 0.06f }, // SOPRANO
-    { 17.5f, 0.0f, 0.0f, 0.0f },     // ROBOT: a steady buzz, no vibrato, no drift
-    { 17.5f, 0.0f, 0.0f, 0.0f },     // WHISPER: no voicing at all
-};
+// (the voice types, their tracts, ranges, breath, vibrato and wobble: Model.cpp, voiceTypeInfo)
 
 // JUST: cents from equal temperament to the just ratio, for a tone `rel` semitones over the chord's root; tones: the
 // chord's intervals (bit i: i semitones over the root). A dominant seventh is 7/4 (the barbershop seventh), a minor
@@ -109,13 +101,20 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     noteMs = 0;
     n = std::clamp(su.singers, 1, maxSingers);
     type = std::clamp(su.voiceType, 0, VT_COUNT - 1);
-    const TypeInfo& ti = TYPES[type];
+    const VoiceTypeInfo& ti = voiceTypeInfo(type);
     stepMs = 10 * std::max(0.1f, su.rate / 100);
     transK = std::clamp(su.glide / 35, 0.2f, 4.f);
     breath = ti.breath;
     jitter = ti.jitter;
     shimmer = ti.shimmer;
+    vibD = ti.vibDepth;
+    vibR = ti.vibRate;
+    wobble = ti.wobble;
+    keepLo = ti.keep ? ti.lo : -1;
+    keepHi = ti.hi;
+    foldSet = false; // (a character's octave, found from the note's pitch at its first control block)
     gain = 1 / std::sqrt(float(n)); // singers apart in pitch and phase add in power, as unison does
+    if (ti.gain != 1) gain *= ti.gain;
     agcPw = float(1 - std::exp(-1 / (0.06 * sr)));
     agcK = float(1 - std::exp(-16 / (0.09 * sr))); // (a control block of 16)
     nrng = su.seed * 747796405u + 2891336453u;
@@ -491,7 +490,7 @@ void Choir::period(Singer& s) {
     const bool robot = type == VT_ROBOT;
     // the pitch: the second-order system's, the vibrato (in late, growing), the drift, the jitter
     const float vEnv = smoothstep(float((ageMs - c.vibDelay) / 350));
-    const float depth = robot ? 0.f : c.vibDepth * (0.5f + c.shape / 100) * (1 + 0.25f * s.vibDw) * vEnv;
+    const float depth = robot ? 0.f : c.vibDepth * vibD * (0.5f + c.shape / 100) * (1 + 0.25f * s.vibDw) * vEnv;
     const double semis = s.px + depth * std::sin(s.vibPh) + (robot ? 0.f : s.drift);
     double f0 = 440.0 * std::exp2(semis / 12);
     if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
@@ -506,6 +505,7 @@ void Choir::period(Singer& s) {
     float rd = clampf(c.rd * s.rdK * head * std::exp2(-(effortNow - 50) / 50 * 1.3f), 0.3f + 0.4f * c.growl / 100, 2.7f);
     if (robot) rd = 0.5f;
     float amp = s.shim;
+    if (wobble > 0) amp *= 1 + 0.18f * wobble * std::sin(s.vibPh * 0.73f + s.vibDw); // WOBBLE: the level trembles too
     // GROWL: every other period longer, weaker and laxer (a subharmonic, an octave down)
     const float gr = c.growl / 100;
     s.parity ^= 1;
@@ -570,6 +570,17 @@ float Choir::glottis(Singer& s, float& flow) {
 void Choir::control(int count, const ChoirCtl& ctl) {
     if (!on) return;
     c = ctl;
+    // a character keeps to its range: a note outside it sung an octave (or more) in, the octave chosen as the note
+    // starts (a slide across the edge does not jump); then COARSE and FINE over it
+    if (keepLo >= 0) {
+        if (!foldSet) {
+            const double m = 69 + 12 * std::log2(std::max(1.0, c.hz) / 440);
+            foldOct = m < keepLo - 0.5 ? int(std::ceil((keepLo - 0.5 - m) / 12)) : m > keepHi + 0.5 ? -int(std::ceil((m - keepHi - 0.5) / 12)) : 0;
+            foldSet = true;
+        }
+        if (foldOct != 0) c.hz *= std::exp2(double(foldOct));
+    }
+    if (c.tune != 0) c.hz *= std::exp2(double(c.tune) / 12);
     cons = c.cons;
     const double dt = count / sr;
     ageMs += dt * 1000;
@@ -602,7 +613,8 @@ void Choir::control(int count, const ChoirCtl& ctl) {
     const double wn = 2 * PI * (robot ? 20.0 : 14.0 * std::exp2(-c.legato / 100 * 2.5));
     const double base = 12 * std::log2(std::max(1.0, c.hz) / 440);
     const float jk = float(1 - std::exp(-dt / 0.2)), sq = robot ? 0.f : 1.f;
-    const float reg = clampf(1 - c.vibReg / 100, 0, 1);
+    float reg = clampf(1 - c.vibReg / 100, 0, 1);
+    if (wobble > 0) reg = clampf(reg + 0.8f * wobble, 0, 1.6f); // WOBBLE: the vibrato's rate and depth wander more
     const float pos4[maxSingers] = { -0.27f, 0.27f, -0.8f, 0.8f }, pos3[3] = { 0, -0.8f, 0.8f }, pos2[2] = { -0.5f, 0.5f };
     for (int i = 0; i < n; ++i) {
         Singer& s = sg[i];
@@ -642,8 +654,8 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         const float sdt = float(std::sqrt(dt));
         s.vibRw += -s.vibRw * float(dt / 0.6) + reg * 1.1f * sdt * gauss(s.rng);
         s.vibDw += -s.vibDw * float(dt / 0.8) + reg * 1.1f * sdt * gauss(s.rng);
-        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * sdt * gauss(s.rng); // (about a cent)
-        s.vibPh += float(2 * PI * c.vibRate * s.vibK * (1 + 0.06f * s.vibRw) * dt);
+        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * (1 + 4 * wobble) * sdt * gauss(s.rng); // (about a cent; WOBBLE: up to ten)
+        s.vibPh += float(2 * PI * c.vibRate * vibR * s.vibK * (1 + 0.06f * s.vibRw) * dt);
         if (s.vibPh > float(2 * PI)) s.vibPh -= float(2 * PI);
     }
     const float k = float(frameAt / frameLen);

@@ -173,7 +173,8 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
 - **Choir:** `choir` 1..4 singers in one voice. Each singer has its own formant scale (a different
   vocal tract length), its own slight detune and vibrato phase, and starts a few ms apart.
   `harmony` 0 UNISON | 1 OCTAVES | 2 FIFTHS | 3 TRIAD (in the song's scale) | 4 SPREAD (low and high).
-  `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing).
+  `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing), then the
+  characters (21.7): 6 CHILD | 7 OLD MAN | 8 OLD WOMAN | 9 GALACTUS | 10 CHIPMUNK | 11 DIVA | 12 MONK.
 - **What it sings:** the track's lyric, a word per note (as v1). `cons` is how strong the consonants are; `vowel`
   shifts the vowels along the vowel arc. On a MONO track, a note that overlaps the one before sings the
   next word straight on (no new onset, the tract keeps ringing): legato word joins, for chant. The
@@ -2457,8 +2458,9 @@ waveguide, its SIMD lanes), `Tract.h` and `TractData.h` (Story's modes, from `to
 
 **Where it is.** No page of its own (Paul: "I should be able to do everything in the sound tab and the note editor"):
 the choir director is a VOICE operator's own card in SOUND. Narrow (one of four), it shows EXPAND THE CHOIR, the engine,
-the voice type, singers and harmony, the vowel arc and the consonants, pan, velocity and the envelope. EXPAND (or
-`voice.wide`) gives the card the width of all four operators: the words it sings (NOTES's, read here) and SAY IT,
+the engine and the breath (one row), the voice type, singers and harmony, the vowel arc and the consonants, COARSE and
+FINE, pan, velocity and the envelope. EXPAND (or
+`voice.wide`) gives the card the width of all four operators: the words it sings (NOTES's, read here), COARSE, FINE and SAY IT,
 THE CHOIR (the heads, an engine each, harmony, PURE, SCATTER, SPREAD, BLEND, STAGE, BREATH SYNC, SHAPE,
 diction, legato, consonants, breath), THE SINGER (voice, glottis, tract length, Rd, effort, ring, jaw, tongue, nasal,
 growl, fry, the vowel arc, the vibrato, scoop, overshoot, whistle) and THE VOWEL SQUARE (the point, PULL, AIM a path,
@@ -2490,6 +2492,7 @@ the lanes reach all of them.
 | SCATTER, SPREAD, BLEND | `scatter`, `spread`, `blend` | 0..100 | onsets apart; pitch errors corrected; how alike the singers are |
 | STAGE | `stage` | 0..100 (40) | the singers across the stereo |
 | BREATH SYNC | `inhale` | 0..100 | a breath in before each phrase |
+| COARSE, FINE | `singCoarse`, `singFine` | -48..48 semitones, -50..50 cents (0) | the singers' pitch over the note (21.7) |
 
 These keys (on the VOICE operator; the vibrato's depth is `patch.speech.vib`) and the destination names (M.DESTS groups
 SINGER and CHOIR: TRACT LENGTH, RD, EFFORT, RING, OPEN, TONGUE, NASAL, GROWL, FRY, VIB RATE, VIB ONSET (the vibrato's delay; VIB DELAY is the driver's), VIB REGULARITY,
@@ -2649,6 +2652,42 @@ just above the pitch, an aperiodic hum that a pitch tracker heard an octave down
 above 500 Hz: a head voice's periods are as even in time). The test (THE OCTAVE, `tests/s88voice.cpp`) asks for the F0
 within 1%, no energy at half the note within 20 dB, and H1 within 30 dB of the loudest harmonic.
 
+### 21.7 The choir tuned; the characters (roadmap 14.2, 14.3, 2026-12-08)
+
+**COARSE and FINE.** A VOICE operator tunes its singers as the oscillators tune theirs: COARSE in semitones (-48..48) and
+FINE in cents (-50..50) over the note, on the card (beside each other, above PAN and VEL) and in the expanded choir's head
+line (beside SAY IT); LO-RES's SINGER view has them first under THE PITCH. The keys are the singer's own, `singCoarse` and
+`singFine` (as RING is `singRing`): SAMPLE's `coarse` and the oscillators' `fine` stay on an operator made a VOICE, and
+the singer does not hear them, so an older song's choir sings where it did. Missing, both are 0, and the singers sing
+bit for bit as before (every golden unchanged). The tuning goes onto the pitch after a character's octave (below), so a
+CHILD's COARSE -12 sings under its range on purpose. The harmony's intervals, PURE and the chord follow the played note.
+
+**The characters.** Seven voice types after WHISPER, each data in one table (`VOICE_TYPES`, Model.cpp; `voiceTypeInfo`):
+its tract (the formants scale as 17.5 / L, as TRACT LENGTH does when `len` is 0), its range, its breath (aspiration),
+the jitter and shimmer of its glottis, its vibrato (depth and rate, times VIB DEPTH and VIB RATE), its WOBBLE (an old
+voice's unsteadiness: the vibrato's rate and depth wander more, the pitch drifts up to ten cents, the level trembles with
+the vibrato) and a gain that levels it with the rest.
+
+| type | tract | range (MIDI) | breath | vibrato depth, rate | wobble | |
+|---|---|---|---|---|---|---|
+| CHILD | 12.0 cm | 60..84 (C4..C6) | 0.07 | x0.5, x1.1 | 0.2 | high and light; gain 0.75 (-2.5 dB) |
+| OLD MAN | 18.0 cm | 43..64 (G2..E4) | 0.10 | x1.7, x0.8 | 1.0 | breathy, rough (jitter 2.5%, shimmer 14%), a slow wide wobble |
+| OLD WOMAN | 15.2 cm | 55..77 (G3..F5) | 0.09 | x1.9, x0.85 | 0.9 | the quaver |
+| GALACTUS | 26.0 cm | 26..48 (D1..C3) | 0.02 | x0.4, x0.6 | 0.15 | the giant: a vast tract, two octaves down |
+| CHIPMUNK | 10.5 cm | 72..91 (C5..G6) | 0.03 | x0.6, x1.5 | 0 | the tape sped up |
+| DIVA | 14.2 cm | 62..93 (D4..A6) | 0.04 | x2.2, x1.05 | 0.1 | the opera's wide, even vibrato |
+| MONK | 18.5 cm | 38..57 (D2..A3) | 0.03 | none | 0 | the chant: low and steady |
+
+The classic six keep their tracts, breath, jitter and shimmer, and sing any note (their ranges, BASS 40..64, TENOR 48..72,
+ALTO 53..77, SOPRANO 60..84, are where 21.6's octave test measures them, not limits). A character keeps to its range: a
+note outside it is sung an octave (or more) in, the octave chosen as the note starts (a slide across the edge does not
+jump). TUBE's waveguide is 8..19.3 cm long, so GALACTUS sings through a 19.3 cm tube there; KLATT and FOF scale to its
+26 cm. Levels (the TENOR at G3 the reference, VIB 20): every character within 2.2 dB at the middle of its range, as the
+SOPRANO is at C5; SMART MIX measures each as it does any VOICE (its formant scale from the tract). No preset uses them
+yet, so no preset was re-levelled. Tests: `s88voicetypes` (COARSE +12 an octave up, -7 a fifth down, FINE +50 a
+quarter tone; 0/0 and an OSC's FINE left on the operator bit-exact; each character's tract, its formant scale, a note in
+its range, under it and over it, its level), the UI's "voice: COARSE and FINE" test. `S88_VOICETYPES_WAV=<dir>
+build/s88voicetypes` writes a short phrase per character.
 ### 21.x Words
 
 Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;

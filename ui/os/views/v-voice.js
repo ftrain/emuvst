@@ -21,7 +21,7 @@ const hasV = c => vop(c) >= 0;
 const needsV = c => { const p = pt(c); if (!p) return null; if (hasV(c)) return V.voiceWideOp && V.voiceWideOp(p) < 0 ? ['voice.wide', { k: vop(c) }] : null; const k = p.ops.findIndex(o => (o.type || 'OFF') === 'OFF'); return ['op.kind', { k: k >= 0 ? k : 0, type: 'VOICE' }]; };
 V.voiceNeeds = needsV;
 const ENGINES = ['KLATT', 'TUBE', 'FOF'], ENG_SHORT = ['K', 'T', 'F'], GLOTTIS = ['LF', 'WAVE'];
-const typeLen = o => [19, 17.5, 15.6, 14.6, 17.5, 17.5][o && o.voiceType != null ? o.voiceType : 1];
+const typeLen = o => M.VOICE_LEN[o && o.voiceType != null ? o.voiceType : 1];
 const cm = v => (+v).toFixed(1), hz = v => (+v).toFixed(1) + 'Hz', dec2 = v => (+v).toFixed(2);
 // the singer's and the choir's numbers: id, key, label, short, tip, fmt, step
 const NUMS = [
@@ -34,6 +34,8 @@ const NUMS = [
   ['voice.nasal', 'nasal', 'NASAL', 'NASAL', 'How much of the voice goes through the nose'],
   ['voice.growl', 'growl', 'GROWL', 'GROWL', 'A rough growl an octave down'],
   ['voice.fry', 'fry', 'FRY', 'FRY', 'The slow creak of the lowest notes'],
+  ['voice.coarse', 'singCoarse', 'COARSE', 'COARSE', 'Transposes the singers, in semitones', K.signed],
+  ['voice.fine', 'singFine', 'FINE', 'FINE', 'Tunes the singers, in cents', K.signed],
   ['voice.vibRate', 'vibRate', 'VIB RATE', 'V RATE', 'How fast the vibrato swings', hz, 0.1],
   ['voice.vibDelay', 'vibDelay', 'VIB DELAY', 'V DELAY', 'How long a note holds still before the vibrato comes in', K.ms, 10],
   ['voice.vibReg', 'vibReg', 'VIB EVEN', 'V EVEN', 'How steady the vibrato is. Lower and it wanders as a person does'],
@@ -55,7 +57,7 @@ const NUMS = [
 ];
 V.VOICE_NUMS = NUMS.map(n => n[0]);
 const numDef = ([id, key, label, short, tip, fmt, step]) => ({ id, label, short, noIcon: 'a number', when: hasV, needs: needsV, tip,
-  value: opV(key, Object.assign({ fmt: fmt || (v => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: v => v || typeLen(V.patch().ops.find(q => q.type === 'VOICE')), map: v => clamp(+v, 13, 19) } : {})),
+  value: opV(key, Object.assign({ fmt: fmt || (v => String(Math.round(v))), step: step || 1 }, key === 'len' ? { show: v => v || typeLen(V.patch().ops.find(q => q.type === 'VOICE')), map: v => clamp(+v, 13, 19) } : key === 'singCoarse' ? { min: -48, max: 48, map: v => clamp(Math.round(+v), -48, 48) } : key === 'singFine' ? { min: -50, max: 50, map: v => clamp(+v, -50, 50) } : {})),
   gen: (c, r) => { const n = O.get(c.s, ['tracks', c.t]) && C.range(id, {}), st = step || 1; return { value: n ? +(Math.round((n.min + rnd(r, 1000) / 1000 * (n.max - n.min)) / st) * st).toFixed(2) : 0 }; } });
 // the vowel square's path: the operator's morph, as the cube's automorph keeps it (points 0..127 a side)
 const morphPath = c => opPath(c).concat('morph');
@@ -72,7 +74,7 @@ C.defs('sound', [ // (SOUND's: a VOICE operator's card)
     run: (c, a) => { SQ.aim = false; U.voiceWide = U.voiceWide === (a.k | 0) && U.voiceWideT === U.track ? -1 : a.k | 0; U.voiceWideT = U.track; U.op = a.k | 0; if (U.page !== 'sound') V.go('sound'); } },
   { id: 'voice.singers', label: 'SINGERS', short: 'SINGERS', noIcon: 'a number', when: hasV, needs: needsV, tip: 'One to four singers in each voice', value: opV('choir', { min: 1, max: 4 }), gen: (c, r) => ({ value: 1 + rnd(r, 4) }) },
   { id: 'voice.harmony', label: 'SING', short: 'SING', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'What the choir sings: unison, octaves, fifths, a triad or spread', value: opV('harmony', { choices: () => D.HARMONY }), gen: (c, r) => ({ value: rnd(r, 5) }) },
-  { id: 'voice.type', label: 'VOICE', short: 'VOICE', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'Bass to soprano sets the tract length, or a robot, or a whisper', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: c => (vo(c) || {}).len ? [O.set(opPath(c).concat('len'), 0)] : [] }), gen: (c, r) => ({ value: rnd(r, 6) }) },
+  { id: 'voice.type', label: 'VOICE', short: 'VOICE', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'Who sings: bass to soprano, robot, whisper, or a character with its own range', value: opV('voiceType', { choices: () => D.VOICE_TYPES, also: c => (vo(c) || {}).len ? [O.set(opPath(c).concat('len'), 0)] : [] }), gen: (c, r) => ({ value: rnd(r, D.VOICE_TYPES.length) }) },
   { id: 'voice.engine', label: 'ENGINE', short: 'ENGINE', noIcon: 'a choice', when: hasV, needs: needsV, tip: 'How every singer is made. KLATT the chip, TUBE a throat, FOF glass', value: opV('engine', { choices: () => ENGINES, also: c => (vo(c) || {}).seng && (vo(c).seng || []).some(x => x >= 0) ? [O.set(opPath(c).concat('seng'), [])] : [] }), gen: (c, r) => ({ value: rnd(r, 3) }) },
   { id: 'voice.singerEngine', label: (c, a) => 'SINGER ' + ((a.s | 0) + 1) + ' ENGINE', noIcon: 'a choice', when: (c, a) => hasV(c) && (a.s | 0) >= 0 && (a.s | 0) < 4, needs: needsV, tip: (c, a) => 'How singer ' + ((a.s | 0) + 1) + ' is made, apart from the rest',
     gen: (c, r) => ({ s: rnd(r, 4), value: rnd(r, 3) }), get: (c, a) => { const o = vo(c) || {}; const e = (o.seng || [])[a.s | 0]; return e != null && e >= 0 ? e : (o.engine | 0); },
@@ -146,13 +148,16 @@ V.voiceWideOp = pt => { const k = U.voiceWide; return k != null && k >= 0 && U.v
 V.voicePanel = (op, k, x, y, w, h) => {
   // (the words are NOTES's: what this track sings, and SAY IT)
   const words = V.W ? V.W.summary(V.tr()) : '';
-  K.elide('vc.words', x + 4, y + 10, w - 104, words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', words ? 'ink' : 'g5', 'ui');
+  K.elide('vc.words', x + 4, y + 10, w - 304, words ? '“' + words + '”' : 'NO WORDS YET. TYPE THEM IN NOTES', words ? 'ink' : 'g5', 'ui');
   K.button('vc.say', x + w - 90, y + 1, 90, 18, { cmd: 'voice.say' });
   const sy = y + 26, sh = h - 26;
+  // the singers' tuning, beside the words they sing (the panels below are full)
+  K.field('vc.coarse', x + w - 298, y + 1, 98, 18, Object.assign(C.bind('voice.coarse'), { label: 'COARSE', lw: 52 }));
+  K.field('vc.fine', x + w - 194, y + 1, 98, 18, Object.assign(C.bind('voice.fine'), { label: 'FINE', lw: 52 }));
   const w1 = Math.floor(w * 0.27), w3 = Math.min(Math.floor(w * 0.24), sh + 10), w2 = w - w1 - w3 - 16;
   const x1 = x, x2 = x1 + w1 + 8, x3 = x2 + w2 + 8;
   const F = (id, cmd, cx, cy, cw, lw) => K.field(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: C.bind(cmd).label, lw: lw || 70 }));
-  const SHORT = { 'voice.type': v => ['BASS', 'TEN', 'ALTO', 'SOP', 'ROBOT', 'WHSP'][v] || '', 'voice.glottis': v => GLOTTIS[v] || '', 'voice.engine': v => ['KLT', 'TUBE', 'FOF'][v] || '', 'voice.harmony': v => (D.HARMONY[v] || '').slice(0, 4) };
+  const SHORT = { 'voice.type': v => ['BASS', 'TEN', 'ALTO', 'SOP', 'ROBOT', 'WHSP', 'CHILD', 'OLD M', 'OLD W', 'GLCTS', 'CHIP', 'DIVA', 'MONK'][v] || '', 'voice.glottis': v => GLOTTIS[v] || '', 'voice.engine': v => ['KLT', 'TUBE', 'FOF'][v] || '', 'voice.harmony': v => (D.HARMONY[v] || '').slice(0, 4) };
   const P = (id, cmd, cx, cy, cw, lw) => K.pick(id, cx, cy, cw, 18, Object.assign(C.bind(cmd), { label: C.bind(cmd).label, lw: lw || 70, short: SHORT[cmd] }));
   // ---- THE CHOIR: the singers (each its engine), how they sing together
   const cr = K.panel(x1, sy, w1, sh, 'THE CHOIR', { col: 'g3', icon: 'oVOICE' });

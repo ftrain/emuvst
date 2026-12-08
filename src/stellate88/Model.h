@@ -39,7 +39,9 @@ constexpr int numPartials = 16; // ADDITIVE: the drawn partials' amplitudes, 0..
 enum PdShape { PD_SAW, PD_SQUARE, PD_PULSE, PD_DOUBLESINE, PD_SAWPULSE, PD_RESO1, PD_RESO2, PD_RESO3, PD_COUNT };
 enum PluckExcite { PL_NOISE, PL_SOFT, PL_PICK, PL_BOWED, PL_COUNT };
 enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CONGA, DR_RIM, DR_CLAP, DR_CLOSEDHAT, DR_OPENHAT, DR_CYMBAL, DR_COWBELL, DR_COUNT };
-enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, VT_COUNT };
+// the singers (spec section 21, "Voice types"): the classic four, ROBOT and WHISPER, then the characters (roadmap 14.3)
+enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, VT_CHILD, VT_OLDMAN, VT_OLDWOMAN, VT_GALACTUS,
+                 VT_CHIPMUNK, VT_DIVA, VT_MONK, VT_COUNT };
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 // MODE_LEGATO is version 1's; it loads as MONO with patch.glideMode LEGATO
@@ -162,6 +164,10 @@ struct Op {
     float len = 0, rd = 0.8f, effort = 50, singRing = 15, open = 0, tongue = 0, nasal = 0, growl = 0, fry = 0;
     float vibRate = 5.5f, vibDelay = 250, vibReg = 60, scoop = 15, overshoot = 40, diction = 50, legato = 50;
     float just = 0, scatter = 40, spread = 20, blend = 50, stage = 40, inhale = 0, whistle = 0, wharm = 8, shape = 50, vsq = 0;
+    // the singers' COARSE (semitones, -48..48) and FINE (cents, -50..50) over the note (roadmap 14.2). Their own keys (JSON
+    // "singCoarse", "singFine"), not SAMPLE's coarse and the oscillators' fine: an operator made a VOICE keeps those, and an
+    // older song's singer must sing where it did
+    float singCoarse = 0, singFine = 0;
     // the chip tricks (section 24): hard sync (its phase restarts when that operator's wraps) and STELLATE 84 ring modulation (its
     // output's sign flips with that operator's square), each from operator 1..4 (A..D), 0 none
     int sync = 0, ring = 0;
@@ -652,7 +658,19 @@ void paramToSong(Song& s, int i, float v);
 void paramToJson(Json& song, int i, float v); // the same, in the song's JSON
 float paramFromJson(const Json& song, int i);
 
-// the tract length (cm) an old voice type sings with (BASS 19 .. SOPRANO 14.6; ROBOT, WHISPER a tenor's)
+// A voice type, as data (Model.cpp VOICE_TYPES): its tract (cm), its range (MIDI lo..hi; a character with keep set sings
+// a note outside it an octave or more in, the classic singers sing any note), the breath (aspiration), jitter and
+// shimmer of its glottis, its vibrato (depth and rate, times the operator's), its wobble (0..1: an old voice's
+// unsteadiness, the vibrato wandering, the pitch drifting, the level trembling) and a gain that levels it with the rest
+struct VoiceTypeInfo {
+    const char* name;
+    float len;
+    int lo, hi;
+    bool keep;
+    float breath, jitter, shimmer, vibDepth, vibRate, wobble, gain;
+};
+const VoiceTypeInfo& voiceTypeInfo(int voiceType);
+// the tract length (cm) a voice type sings with (BASS 19 .. SOPRANO 14.6; ROBOT, WHISPER a tenor's; GALACTUS 26)
 float voiceTypeLen(int voiceType);
 
 // small helpers

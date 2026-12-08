@@ -253,8 +253,14 @@ New requests go here, at the end, in the order they came; the roadmap above come
    lane each control block; NOTES' SHAPE menu, INTENSITY field and the curve drawn; spec "Lane shapes"; `s88laneshape`
    and the UI's "lane shapes" test. VELOCITY, mangle parameters and PAD MUTE stay a value per step.*
 2. **The choir tuned.** A VOICE's COARSE (semitones) and FINE (cents), as the oscillators have.
+   *Done (2026-12-08): `singCoarse`, `singFine` on the VOICE operator (their own keys: an OSC's fine left on an operator
+   made a VOICE is not heard; old songs bit-exact); on the card, the expanded choir's head line and LO-RES's SINGER view;
+   spec 21.7; `s88voicetypes` and the UI's "voice: COARSE and FINE" test.*
 3. **More voice types**: CHILD, OLD MAN, OLD WOMAN, a giant (GALACTUS), and more: each its tract length, its pitch
    range, its breath, its vibrato and its wobble.
+   *Done (2026-12-08): CHILD, OLD MAN, OLD WOMAN, GALACTUS, CHIPMUNK, DIVA, MONK, as data (`VOICE_TYPES`, Model.cpp):
+   tract, range (a character sings a note outside it an octave in), breath, jitter, shimmer, vibrato depth and rate,
+   wobble, gain; spec 21.7; `s88voicetypes`. No preset uses them yet.*
 4. **The singer as a vocal tract**, in the spirit of Pink Trombone: the tract's cross-section drawn as it sings (the
    tongue, the lips, the nose open or shut), moving with the phonemes.
 5. **The AUDIO track** (Paul, 2026-12-07: talked through before; decided). A new kind of track, beside POLY, MONO, ARP

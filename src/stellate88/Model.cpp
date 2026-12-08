@@ -390,6 +390,8 @@ Op opFrom(const Json& j, int version) {
     o.wharm = clampf(num(j, "wharm", o.wharm), 2, 16);
     o.shape = clampf(num(j, "shape", o.shape), 0, 100);
     o.vsq = clampf(num(j, "vsq", o.vsq), 0, 100);
+    o.singCoarse = std::round(clampf(num(j, "singCoarse", 0), -48, 48));
+    o.singFine = clampf(num(j, "singFine", 0), -50, 50);
     if (version < 2 && type == OP_VOICE) o.unison = 1;
     o.sync = std::clamp(inum(j, "sync", 0), 0, numOps);
     o.ring = std::clamp(inum(j, "ring", 0), 0, numOps);
@@ -704,10 +706,25 @@ void prepareWords(Track& t, const Song& s) {
 }
 } // namespace
 
-float voiceTypeLen(int vt) {
-    static const float L[VT_COUNT] = { 19.0f, 17.5f, 15.6f, 14.6f, 17.5f, 17.5f };
-    return L[std::clamp(vt, 0, VT_COUNT - 1)];
-}
+// name, tract cm, range lo..hi, keep to it; breath, jitter, shimmer; vibrato depth and rate (x the operator's), wobble, gain
+static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
+    { "BASS", 19.0f, 40, 64, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 },
+    { "TENOR", 17.5f, 48, 72, false, 0.03f, 0.008f, 0.06f, 1, 1, 0, 1 },
+    { "ALTO", 15.6f, 53, 77, false, 0.05f, 0.007f, 0.05f, 1, 1, 0, 1 },
+    { "SOPRANO", 14.6f, 60, 84, false, 0.06f, 0.006f, 0.05f, 1, 1, 0, 1 },
+    { "ROBOT", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1 },   // a steady buzz, no vibrato, no drift
+    { "WHISPER", 17.5f, 36, 84, false, 0.0f, 0.0f, 0.0f, 1, 1, 0, 1 }, // no voicing at all
+    // the characters (roadmap 14.3): each keeps to its range
+    { "CHILD", 12.0f, 60, 84, true, 0.07f, 0.010f, 0.06f, 0.5f, 1.1f, 0.2f, 0.75f }, // a short tract, high and light, little vibrato
+    { "OLD MAN", 18.0f, 43, 64, true, 0.10f, 0.025f, 0.14f, 1.7f, 0.8f, 1.0f, 1 },  // breathy and rough, a slow wide wobble
+    { "OLD WOMAN", 15.2f, 55, 77, true, 0.09f, 0.022f, 0.12f, 1.9f, 0.85f, 0.9f, 1 }, // a wide, quick-ish quaver, thin
+    { "GALACTUS", 26.0f, 26, 48, true, 0.02f, 0.004f, 0.03f, 0.4f, 0.6f, 0.15f, 1 }, // the giant: a vast tract, two octaves down
+    { "CHIPMUNK", 10.5f, 72, 91, true, 0.03f, 0.005f, 0.04f, 0.6f, 1.5f, 0, 1 },    // the tape sped up: a tiny tract, high
+    { "DIVA", 14.2f, 62, 93, true, 0.04f, 0.005f, 0.04f, 2.2f, 1.05f, 0.1f, 1 },    // the opera: a wide, even vibrato, up high
+    { "MONK", 18.5f, 38, 57, true, 0.03f, 0.005f, 0.04f, 0, 1, 0, 1 },             // the chant: low, steady, no vibrato
+};
+const VoiceTypeInfo& voiceTypeInfo(int vt) { return VOICE_TYPES[std::clamp(vt, 0, VT_COUNT - 1)]; }
+float voiceTypeLen(int vt) { return voiceTypeInfo(vt).len; }
 
 // An older song's lyric (track.lyric, a word a note in the order they play) put onto its notes: the patterns in the
 // order the song first plays them (the sections, then the rest; with no sections the current one first), each onset
