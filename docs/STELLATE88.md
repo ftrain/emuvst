@@ -2076,8 +2076,13 @@ sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP
   input's level. AFROBEAT's GUITAR has an auto WAH whose filter opens with the level: one note through it read -8.5 dB,
   because the part plays chords. Measuring the part itself (its pattern looped alone, with its inserts and without, as
   gated loudness) read -2.9, -3.9 and -7.5 dB on its three patterns. Yet the song's first minute, rendered with the WAH
-  and without, differs by only 0.9 dB. That disagreement is not explained yet, and with either measure the outcome got
-  worse (44 of 61 tracks within 1.5 LU, the GUITAR 7 out). So inserts stay reckoned until it is found.
+  and without, differs by only 1.6 dB (the guitar soloed, before SMART MIX's moves). The reason: patterns 0 and 1 carry
+  a lane on INSERT 1 P1, the WAH's MODE, which holds it on its fixed pedal much of the time, and pattern 2 has no lane,
+  so it keeps whatever MODE the lane left. A pattern looped alone never has that state; only the arrangement played in
+  order does. With either measure the outcome got worse (44 of 61 tracks within 1.5 LU, the GUITAR 7 out), so inserts
+  stay reckoned. Measuring them truly means rendering the part over its arrangement (about the song's length per track,
+  twice), or the review's after-the-fact check (render each scene's excerpt once the ops are applied and correct what
+  missed). Neither is worth it for a 3.6 LU worst case today.
 - **Not yet measured**: inserts' gains (above) and the reverbs' energy. These are next in roadmap 7, and the fitted
   tables go when nothing needs them.
 
