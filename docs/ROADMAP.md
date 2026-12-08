@@ -176,6 +176,9 @@ Things already known to look at:
   master's 1.3, the echoes' feedback scales) and Mix.h's ROLE_TARGET_DB, used by the engine, SMART MIX, the
   calibration tool, the leveller and the test; OP_COST's two copies (C++, ui/model.js) held equal by s88budgettest.
   Goldens bit for bit. The meter's own cost noted for change 7: a fresh engine per note adds ~80 MB to the peak.
+  Change 4 made (2026-12-08): the operator's waveform code once, `opWave` (src/stellate88/VoiceDsp.h), called by
+  the reference and the lanes; the lanes keep only their looping-SAMPLE read. SIMD against reference and the goldens
+  bit for bit. Change 7 in part: StripEq's still bands worked out once a block; memory measured by owner.
 
 ## 8. Many frontends on one engine; languages; right to left
 

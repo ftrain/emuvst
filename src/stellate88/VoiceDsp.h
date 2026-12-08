@@ -243,5 +243,94 @@ inline float pdWave(int shape, double p, float a) {
     }
 }
 
+// an operator's sample for the waveform types (OSC, FM, PD, TABLE: not SAMPLE, PLUCK, DRUM or VOICE), one unison
+// voice u at sample j of the block, playing wave wv: the reference (Synth.cpp) and the lanes (VoiceSimd.cpp) both
+// call this, so they cannot drift apart. wrapped: set when voice 0's phase came round (the chip tricks' hard sync)
+inline float opWave(OpState& s, const Op& o, int wv, int k, int u, const VoiceBlock& b, float pm, float fbk, int j, bool& wrapped) {
+    const double (&inc)[4][8] = b.inc;
+    const float *wp = b.wp, *pwv = b.pwv, *pdAmt = b.pdAmt, *nk = b.nk, *fbScale = b.fbScale;
+    const int* mip = b.mip;
+    const Corners* tc = b.tc;
+    float w = 0;
+    if (o.type == OP_OSC && isNoiseWave(wv)) return noiseWave(s, wv, inc[k][u], nk[k], b.dens[k], b.sr); // (section 31)
+    if (o.type == OP_OSC && (wv == W_NOISE || wv == W_METAL)) {
+        const bool white = wv == W_NOISE;
+        s.nph += inc[k][u] * 8;
+        while (s.nph >= 1) {
+            s.nph -= 1;
+            uint32_t bb;
+            if (white) { bb = ((s.lfsr >> 22) ^ (s.lfsr >> 17)) & 1u; s.lfsr = ((s.lfsr << 1) | bb) & ((1u << 23) - 1); if (!s.lfsr) s.lfsr = 1; s.noise = float((s.lfsr >> 18) & 31) / 15.5f - 1; }
+            else { bb = ((s.lfsr >> 4) ^ (s.lfsr >> 2)) & 1u; s.lfsr = ((s.lfsr << 1) | bb) & 31u; if (!s.lfsr) s.lfsr = 1; s.noise = float(s.lfsr & 31) / 15.5f - 1; }
+        }
+        w = s.noise;
+        if (white && nk[k] < 0.999f) { s.nlp += (w - s.nlp) * nk[k]; w = s.nlp * (1 + (1 - nk[k]) * 2); }
+        return w;
+    }
+    double ph = s.ph[u] += inc[k][u];
+    if (ph >= 1) { ph -= std::floor(ph); s.ph[u] = ph; if (u == 0) wrapped = true; s.sflip[u] ^= 1; }
+    const double fbv = fbk;
+    if (o.type == OP_FM && o.fb != 0) {
+        // DX feedback: the mean of the outputs one and two samples back; pos bends it towards a square. Rev B runs
+        // the loop at twice the rate (the half step, then this one) and brings it down through a half-band
+        // (Antialias.h); the feedback still comes from one and two whole samples back (two and four half steps), so
+        // the loop's character (the DX's grain at high feedback) is rev A's, made without the folding
+        const float shape = clampf(o.pos / 127, 0, 1);
+        float half[2];
+        for (int h = 0; h < 2; ++h) {
+            const float f = (s.fy2[u] + s.fy4[u]) * 0.5f;
+            const double fb2 = double((f * (1 - shape) + (f * std::fabs(f) * 2 - 0.5f * f) * shape) * fbScale[k]);
+            half[h] = fsin(ph - (h ? 0 : 0.5 * inc[k][u]) + pm + fb2);
+            s.fy4[u] = s.fy3[u];
+            s.fy3[u] = s.fy2[u];
+            s.fy2[u] = s.fy1[u];
+            s.fy1[u] = half[h];
+        }
+        w = s.hb[u].run(half[0], half[1]);
+        s.prev[u] = ph;
+        return w;
+    }
+    double p = wrap(ph + pm + fbv);
+    // the effective phase step, for band-limiting (PM moves it about)
+    double dtp = p - s.prev[u];
+    dtp -= std::floor(dtp);
+    if (dtp > 0.5 || dtp < 1e-7) dtp = inc[k][u];
+    dtp = std::min(dtp, 0.25);
+    s.prev[u] = p;
+    if (wp[k] > 0 && o.type != OP_FM) { const double bb = (128 - wp[k]) / 256; p = p < bb ? p * 0.5 / bb : 0.5 + (p - bb) * 0.5 / (1 - bb); }
+    switch (o.type) {
+    case OP_FM: w = fsin(p); s.fy2[u] = s.fy1[u]; s.fy1[u] = w; break;
+    case OP_PD: w = pdWave(wv, p, pdAmt[k]); break;
+    case OP_TABLE: {
+        const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
+        const Corners& c = tc[k];
+        const VoiceBlock::TableMix& tm = b.tmx[k];
+        if (!tm.still) { w = 0; for (int q = 0; q < tm.n; ++q) w += ws->at(tm.frame[q], tm.lvl[q], p) * tm.w[q][j]; }
+        else if (c.n == 1) w = ws->at(c.frame[0], mip[k], p);
+        else if (c.n == 2) { const float a = ws->at(c.frame[0], mip[k], p); w = a + (ws->at(c.frame[1], mip[k], p) - a) * c.w[1]; }
+        else { w = 0; for (int q = 0; q < c.n; ++q) w += ws->at(c.frame[q], mip[k], p) * c.w[q]; }
+        break;
+    }
+    default:
+        switch (wv) {
+        case W_SINE: w = fsin(p); break;
+        case W_TRIANGLE: w = float(p < 0.5 ? 4 * p - 1 : 3 - 4 * p); break;
+        case W_SAW: w = float(2 * p - 1) - 2 * blep4(p, dtp); break;
+        case W_PULSE: {
+            double t2 = p - pwv[k];
+            if (t2 < 0) t2 += 1;
+            w = (p < pwv[k] ? 1.f : -1.f) + 2 * blep4(p, dtp) - 2 * blep4(t2, dtp);
+            break;
+        }
+        case W_TRISAW: { const int a = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), bb = int(p * 4095); w = float(a & bb) / 2047.5f - 1; break; }
+        case W_PULSESAW: { const int a = p < pwv[k] ? 4095 : 0, bb = int(p * 4095); w = float(a & bb) / 2047.5f - 1; break; }
+        case W_PULSETRI: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095); w = float(a & bb) / 2047.5f - 1; break; }
+        case W_PTS: { const int a = p < pwv[k] ? 4095 : 0, bb = int((p < 0.5 ? p * 2 : 2 - p * 2) * 4095), c = int(p * 4095); w = float(a & bb & c) / 2047.5f - 1; break; }
+        default: w = libWave(s, u, wv, p, dtp, inc[k][u], b, k); break; // (section 31)
+        }
+        if (b.sub[k] > 0) w += b.sub[k] * subWave(s, u, inc[k][u]);
+    }
+    return w;
+}
+
 } // namespace eng
 } // namespace s88
