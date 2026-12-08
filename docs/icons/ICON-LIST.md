@@ -44,7 +44,7 @@ never drew it.
 | 17 | `link` | Edit | 12, 16, 24 | HI-RES 12, 16; LO-RES 12 (drawn 24) | two links of a chain: joined | **Joined.** 6 commands, e.g. "Make this ghost its own scene"; "Tie the step into the next one"; "Join touching notes of the same pitch". |
 | 18 | `random` | Edit | 12, 24 | — | two arrows crossing: shuffled | **Shuffled.** 1 command, e.g. "Random values within the range drawn". |
 | 19 | `dice` | Edit | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | a die showing five: at random | **At random.** 3 commands, e.g. "New seed"; "A random genre"; "The song of the next seed, 2". |
-| 20 | `bake` | Edit | 12 | — | a loaf of bread: bake into notes | **Bake into notes.** Not used yet. |
+| 20 | `bake` | Edit | 12 | — | a loaf of bread: bake into notes | **Bake into notes.** Named in bridge.js. |
 | 21 | `fill` | Edit | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | two drumsticks over a drum: a fill | **A fill.** 2 commands, e.g. "Give the scene the next colour"; "Hold to play the fill steps". |
 | 22 | `more16` | Edit | 12, 16, 32 | HI-RES 12; LO-RES 16 (drawn 32) | three dots: there is more | **There is more.** 2 commands, e.g. "Open"; "A list". |
 | 23 | `smartmix` | Edit | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | a fader and a magic sparkle over it: the mix set by itself | **The mix set by itself.** 1 command, e.g. "Set each track's level, pan, EQ and sends by its role". |
@@ -104,7 +104,7 @@ never drew it.
 | 72 | `mDRUMS` | Pages and track kinds | 12, 16, 24 | HI-RES 12, 16; LO-RES 12 (drawn 24) | a snare drum: a drum track | **A drum track.** 4 commands, e.g. "Play and select undefined"; "Edit pad NaN, undefined, MIDI note NaN"; "Make the slices this track's kit, a slice a pad". |
 | 73 | `oMANGLE` | Operators | 12, 24 | — | a laundry mangle: the notes fed through its rollers come out changed (small) | **The notes fed through its rollers come out changed (small).** Not used yet. |
 | 74 | `T_MANGLE` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a laundry mangle: the notes fed through its rollers come out changed | **The notes fed through its rollers come out changed.** Drawn by lo-sound:138, op.kind, operator card (v-sound). |
-| 75 | `oOSC` | Operators | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator (small) | **The oscillator (small).** Not used yet. |
+| 75 | `oOSC` | Operators | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator (small) | **The oscillator (small).** Named in os/views/v-files.js. |
 | 76 | `T_OSC` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a scope showing a sine: the oscillator | **The oscillator.** 1 command, e.g. "Choose the wave, by family". |
 | 77 | `oPD` | Operators | 12, 24 | — | a scope with its sine bent: phase distortion (small) | **Phase distortion (small).** Not used yet. |
 | 78 | `T_PD` | Operators | 12, 16, 24, 32 | HI-RES 32; LO-RES 12 (drawn 24) | a scope with its sine bent: phase distortion | **Phase distortion.** Drawn by lo-sound:138, op.kind, operator card (v-sound). |
@@ -217,21 +217,21 @@ never drew it.
 | 175 | `mg:ROLL` | Mangles | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | two drumsticks side by side: notes into rolls | **Notes into rolls.** Drawn by lo-notes:392, mangle.add. |
 | 176 | `mg:ECHO` | Mangles | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | a bouncing ball, each bounce smaller: notes echoed as notes | **Notes echoed as notes.** Drawn by lo-notes:392, mangle.add. |
 | 177 | `mg:DEVELOP` | Mangles | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | a seedling in its pot: the theme develops | **The theme develops.** Drawn by lo-notes:392, mangle.add. |
-| 178 | `singer` | Other | 16, 24 | — | a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour) | **One voice of the choir (the shirt takes the accent, the track colour).** Not used yet. |
+| 178 | `singer` | Other | 16, 24 | — | a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour) | **One voice of the choir (the shirt takes the accent, the track colour).** Named in os/lores/lo-voice.js. |
 | 179 | `sub` | Other | 12, 24 | HI-RES 12; LO-RES 12 (drawn 24) | three cards stacked: a SUB, a part of a pattern that changes each time round | **A SUB, a part of a pattern that changes each time round.** 2 commands, e.g. "Draw SUBs: notes that change each time the pattern loops"; "Make a SUB of these steps and rows". |
 | 180 | `bt:chip` | Other | 12, 16 | — | a chip on its legs: a part of the machine | **A part of the machine.** Drawn by boot. |
-| 181 | `bt:isd` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the ISD-88 sound chip: its label striped in the track colours | **Its label striped in the track colours.** Not used yet. |
-| 182 | `bt:dsp` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the DSP-88 effects chip: a wave on its label | **A wave on its label.** Not used yet. |
-| 183 | `bt:mxa` | Other | 12, 16, 24 | HI-RES 16 | the MXA-88 mixing chip: three faders on its label | **Three faders on its label.** Not used yet. |
+| 181 | `bt:isd` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the ISD-88 sound chip: its label striped in the track colours | **Its label striped in the track colours.** Named in bridge.js. |
+| 182 | `bt:dsp` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the DSP-88 effects chip: a wave on its label | **A wave on its label.** Named in bridge.js. |
+| 183 | `bt:mxa` | Other | 12, 16, 24 | HI-RES 16 | the MXA-88 mixing chip: three faders on its label | **Three faders on its label.** Named in bridge.js. |
 | 184 | `bt:vse` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the VSE-88 video chip: colour bars on its label | **Colour bars on its label.** Drawn by vid:514. |
 | 185 | `bt:cpu` | Other | 12, 16 | — | the 68000: a long chip with many legs (CPU A and CPU B) | **A long chip with many legs (CPU A and CPU B).** Not used yet. |
 | 186 | `bt:vdp` | Other | 12, 16 | — | the VDP-88: a monitor with a picture on it | **A monitor with a picture on it.** Not used yet. |
 | 187 | `bt:io` | Other | 12, 16 | — | the IO-88: a MIDI socket, five pins round a hole | **A MIDI socket, five pins round a hole.** Not used yet. |
 | 188 | `bt:fdc` | Other | 12, 16 | — | the FDC-88: a 3.5-inch drive, its slot, its button and its lamp | **A 3.5-inch drive, its slot, its button and its lamp.** Not used yet. |
-| 189 | `bt:engine` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the engine: an expansion card, its chips and its gold fingers | **An expansion card, its chips and its gold fingers.** Not used yet. |
-| 190 | `bt:audio` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the audio out: a loudspeaker in its cabinet | **A loudspeaker in its cabinet.** Not used yet. |
-| 191 | `bt:srom` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the sample ROM: a cartridge with a sound wave on its label | **A cartridge with a sound wave on its label.** Not used yet. |
-| 192 | `bt:trom` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the wavetable ROM: a cartridge with three waves stacked on its label | **A cartridge with three waves stacked on its label.** Not used yet. |
+| 189 | `bt:engine` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the engine: an expansion card, its chips and its gold fingers | **An expansion card, its chips and its gold fingers.** Named in bridge.js, web-backend.js. |
+| 190 | `bt:audio` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the audio out: a loudspeaker in its cabinet | **A loudspeaker in its cabinet.** Named in bridge.js, web-backend.js. |
+| 191 | `bt:srom` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the sample ROM: a cartridge with a sound wave on its label | **A cartridge with a sound wave on its label.** Named in model.js, web-backend.js. |
+| 192 | `bt:trom` | Other | 12, 16, 24 | HI-RES 16; LO-RES 12 (drawn 24) | the wavetable ROM: a cartridge with three waves stacked on its label | **A cartridge with three waves stacked on its label.** Named in model.js, web-backend.js. |
 
 ## Batch 5: icons 193 to 214
 
@@ -239,9 +239,9 @@ never drew it.
 |---|---|---|---|---|---|---|
 | 193 | `bt:os` | Other | 12, 16 | — | DMAOS: the system disk, a blue floppy labelled with the badge | **The system disk, a blue floppy labelled with the badge.** Not used yet. |
 | 194 | `bt:song` | Other | 12, 16 | HI-RES 16 | a song: a red floppy with a note on its label | **A red floppy with a note on its label.** Drawn by main:598. |
-| 195 | `bt:sounds` | Other | 12, 16 | HI-RES 16 | the sounds and kits: a row of piano keys | **A row of piano keys.** Not used yet. |
-| 196 | `bt:effects` | Other | 12, 16 | HI-RES 16 | the effects: a stomp box, its footswitch and its lamp | **A stomp box, its footswitch and its lamp.** Not used yet. |
-| 197 | `bt:grooves` | Other | 12, 16 | HI-RES 16 | the grooves: a grid of steps, some lit | **A grid of steps, some lit.** Not used yet. |
+| 195 | `bt:sounds` | Other | 12, 16 | HI-RES 16 | the sounds and kits: a row of piano keys | **A row of piano keys.** Named in os/main.js. |
+| 196 | `bt:effects` | Other | 12, 16 | HI-RES 16 | the effects: a stomp box, its footswitch and its lamp | **A stomp box, its footswitch and its lamp.** Named in os/main.js. |
+| 197 | `bt:grooves` | Other | 12, 16 | HI-RES 16 | the grooves: a grid of steps, some lit | **A grid of steps, some lit.** Named in os/main.js. |
 | 198 | `bt:boot` | Other | 12, 16, 24 | HI-RES 12; LO-RES 12 (drawn 24) | the start-up screen: a monitor showing the badge, its eight bars | **A monitor showing the badge, its eight bars.** 1 command, e.g. "Start-up screen: off. Click for the next". |
 | 199 | `ex:voice` | Other | 16, 32 | HI-RES 32 | VOICE: a studio microphone, its silver grille banded, on its stand | **A studio microphone, its silver grille banded, on its stand.** Drawn by voice. |
 | 200 | `ex:table` | Other | 16, 32 | HI-RES 32 | TABLE: wave cards fanned out, a wave on the front one | **Wave cards fanned out, a wave on the front one.** Drawn by table. |
@@ -258,7 +258,7 @@ never drew it.
 | 211 | `driver` | Other | 12, 16, 24, 32 | HI-RES 12, 24; LO-RES 12 (drawn 24) | a tracker's table on a screen, rows of numbers, the row playing lit: the STELLATE 84 music driver | **The STELLATE 84 music driver.** 2 commands, e.g. "The driver: arps, waves, pulse and filter, a tick at a time"; "The music driver: arps, waves, pulse and filter, a tick at a time". |
 | 212 | `padmute` | Other | 12, 16 | HI-RES 12 | a drum pad struck through in red: this pad muted | **This pad muted.** 1 command, e.g. "Mute PAD NaN of DRUMS now". |
 | 213 | `lowcut` | Other | 12, 16, 24 | — | the high-pass curve on a screen, the lows rolled off: LOW CUT | **LOW CUT.** Not used yet. |
-| 214 | `budget` | Other | 12, 16 | — | a strip of slots, most of them taken: the chip budget | **The chip budget.** Not used yet. |
+| 214 | `budget` | Other | 12, 16 | — | a strip of slots, most of them taken: the chip budget | **The chip budget.** Named in os/budget.js. |
 
 ## The pointers
 
