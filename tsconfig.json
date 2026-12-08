@@ -18,6 +18,7 @@
     "ui/os/doc/names.js",
     "ui/os/doc/fold.js",
     "ui/os/doc/store.js",
-    "ui/os/doc/edits.js"
+    "ui/os/doc/edits.js",
+    "ui/os/doc/schema.js"
   ]
 }

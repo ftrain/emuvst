@@ -186,11 +186,37 @@ interface S88EditsApi {
   subReach(q: Pattern, k: number, want: SubRect, top?: number, move?: boolean): SubRect | null;
 }
 
+/** a node of the song's schema (schema.js): what a value is, its range and its default; any may be null when nullable */
+interface SchemaBase { def?: any; nullable?: boolean; bool?: boolean }
+interface NumNode extends SchemaBase { t: 'int' | 'num'; min: number; max: number }
+interface StrNode extends SchemaBase { t: 'str'; max: number }
+interface EnumNode extends SchemaBase { t: 'enum'; list: any[] }
+interface ObjNode extends SchemaBase { t: 'obj'; fields: Record<string, SchemaNode>; req?: string[]; open?: boolean }
+interface ArrNode extends SchemaBase { t: 'arr'; item: SchemaNode; min: number; max: number }
+interface AnyNode extends SchemaBase { t: 'any' }
+interface OrNode extends SchemaBase { t: 'or'; alts: SchemaNode[] }
+type SchemaNode = NumNode | StrNode | EnumNode | ObjNode | ArrNode | AnyNode | OrNode;
+/** ui/os/doc/schema.js: window.S88Schema. The nodes by name (S.song, S.track, S.note ...) and what reads them. */
+interface S88SchemaApi {
+  song: SchemaNode; VERSION: number;
+  at(path: Path, node?: SchemaNode): SchemaNode | null;
+  def(n: SchemaNode): any;
+  check(n: SchemaNode, v: any, path?: Path, errs?: string[]): string[];
+  invariants(s: any, errs?: string[]): string[];
+  validate(song: any): string[];
+  checkOp(doc: any, op: Op): string[];
+  migrate(input: any): Song;
+  migrateRaw(input: any): any;
+  fold(s: any): any;
+  fillInPlace(s: any): any;
+  [k: string]: any;
+}
+
 // the modules as globals (window.X in the page, globalThis.X in node)
 declare var S88Ops: S88OpsApi;
 declare var S88Fold: S88FoldApi;
 declare var S88Names: S88NamesApi;
-declare var S88Schema: any;
+declare var S88Schema: S88SchemaApi;
 declare var S88Edits: S88EditsApi;
 declare var S88Doc: S88DocApi;
 declare var S88: any;
