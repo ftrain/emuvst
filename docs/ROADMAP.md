@@ -99,14 +99,6 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    percussion, skipped for now); the SAMPLE page's IMPORT for instruments.*
 - Done: each with its tests, the spec updated, pushed.
 
-## 3. LO-RES fills any iPhone, and turns on its side
-
-- LO-RES takes the whole screen of every iPhone (SE to Pro Max, notch and Dynamic Island, the safe areas), not a fixed
-  frame centred in it.
-- **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
-  16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
-- Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
-
 ## 4. A faster build and test system
 
 Measured 2026-12-07: a merge's check took 12 to 14 minutes. The native build of an engine change is 2.5 to 4.5 min, ctest
@@ -181,47 +173,6 @@ Things already known to look at:
   scores do in RTL languages) by choice, written down.
 - Done: commands out of the view files; one string table in Fluent; an RTL pseudo-locale that mirrors the screen, walked
   by the tests.
-
-## 9. An accessible STELLATE 88 (low vision, blind)
-
-Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
-
-- Its own surface, close to LO-RES's structure (pages, sheets, one thing at a time), drawn as real DOM (headings, lists,
-  buttons, live regions) so VoiceOver and NVDA read it, with large type and high contrast for low vision.
-- **Navigation**: a fixed tree (SONG > TRACK > PATTERN > STEP / NOTE), the same keys everywhere (arrows move, Enter goes
-  in, Escape out, a key to say where you are), the transport always one key away.
-- **Notes**: a pattern is a grid you move through by step and by pitch, each move spoken briefly ("step 5, C3, long") and
-  heard (the note plays on focus); entering a note by typing its name or playing it; a melody read back as a phrase.
-- **Arranging**: the song as a list of sections, each a list of what plays; subs and scenes as named items to move.
-- **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
-- What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
-- Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
-
-## 10. A visual pass: the effects and the numbers come alive
-
-- Every effect gets a picture of what it does: a 3D spatializer for pan and width, the reverb drawn as its echoes
-  fading, the echo's repeats, the chorus's wobble, the compressor's knee and the gain it takes, the gate opening.
-- Numbers that are amounts become sliders or knobs; numbers that are choices become pictures.
-- Paul (2026-12-07): playful, as Elektron does: each picture moves with the effect's intensity (VINYL's record
-  spinning and wobbling with WARP, dustier with WEAR; TAPE's reels; DELAY's repeats bouncing away; REVERB's room
-  growing; DRIVE clipping a wave; the CHOPPER's slices; the NOISE GATE opening and shutting).
-- Done: each effect's panel has its doodle; a screenshot sheet of all of them.
-
-## 10b. Icons, by hand
-
-- **Study first** (docs/ICONS.md): Susan Kare's principles for small icons (her work is studied, never copied): the
-  grid as the medium, one idea a picture, a silhouette that reads at a glance, everyday objects as metaphors, a
-  family that looks made by one hand, clarity at 1x without anti-aliasing. Our 211 icons are measured against them.
-- **An icon editor** (tools/iconedit/, a page that runs on the dev server): every icon at 12, 16 and 24 (and the big
-  ones), a pixel grid to draw on in the palette, the icon shown at real size in context (a toolbar, a list) beside its
-  neighbours, the lint's verdict live. An edit is saved as a hand-drawn override (tools/icons/hand/*.json) that wins
-  over the drawn-in-code version, so the code stays the source for new icons and a person has the last word.
-- **The app's own icons**: macOS (Icon Composer's layered icon for macOS 26, and an .icns for earlier), iOS (1024, with
-  dark and tinted variants), the favicon set (an SVG, a 32 px ICO, the 180 px apple-touch icon, 192 and 512 for the web
-  manifest), Android (an adaptive icon: foreground and background layers, and a monochrome layer for themed icons),
-  Windows (a multi-size ICO, 16 to 256), Linux (hicolor PNGs and an SVG, a .desktop file). One master drawing, each
-  exported by a script.
-- Done: the study written; the editor in use; every icon passed by Paul's eye; the app icons in every format.
 
 ## 11. Help and a tutorial, as an old manual
 
@@ -350,3 +301,57 @@ New requests go here, at the end, in the order they came; the roadmap above come
     - Songs and presets with a MANGLE operator load as its chain moved onto the operator to its left, and the socket
       OFF (a song version bump, with a test that the old songs play the same notes).
     - Not on a drum track, as now; LO-RES gets the tab too.
+
+## Last (Paul, 2026-12-07): the visual changes, LO-RES and accessibility
+
+Paul: "Do the visual changes for lores and accessibility ... last." These come after everything above, section 14
+included, in this order (their numbers kept, so references to them still hold).
+
+### 3. LO-RES fills any iPhone, and turns on its side
+
+- LO-RES takes the whole screen of every iPhone (SE to Pro Max, notch and Dynamic Island, the safe areas), not a fixed
+  frame centred in it.
+- **Landscape as the way to hold it**: LO-RES is laid out for the phone turned 90 degrees (a groovebox is wide: the
+  16 steps in a row, the keys across). Portrait stays, as the secondary layout. The finger-sized lint runs on both.
+- Done: the LO-RES walk runs at three phone sizes in both orientations; screenshots of each in docs/.
+
+### 9. An accessible STELLATE 88 (low vision, blind)
+
+Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's command declarations. Starting points:
+
+- Its own surface, close to LO-RES's structure (pages, sheets, one thing at a time), drawn as real DOM (headings, lists,
+  buttons, live regions) so VoiceOver and NVDA read it, with large type and high contrast for low vision.
+- **Navigation**: a fixed tree (SONG > TRACK > PATTERN > STEP / NOTE), the same keys everywhere (arrows move, Enter goes
+  in, Escape out, a key to say where you are), the transport always one key away.
+- **Notes**: a pattern is a grid you move through by step and by pitch, each move spoken briefly ("step 5, C3, long") and
+  heard (the note plays on focus); entering a note by typing its name or playing it; a melody read back as a phrase.
+- **Arranging**: the song as a list of sections, each a list of what plays; subs and scenes as named items to move.
+- **Sound**: earcons for state (recording, looping), SMART MIX's numbers spoken as words ("the bass is loud").
+- What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
+- Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
+
+### 10. A visual pass: the effects and the numbers come alive
+
+- Every effect gets a picture of what it does: a 3D spatializer for pan and width, the reverb drawn as its echoes
+  fading, the echo's repeats, the chorus's wobble, the compressor's knee and the gain it takes, the gate opening.
+- Numbers that are amounts become sliders or knobs; numbers that are choices become pictures.
+- Paul (2026-12-07): playful, as Elektron does: each picture moves with the effect's intensity (VINYL's record
+  spinning and wobbling with WARP, dustier with WEAR; TAPE's reels; DELAY's repeats bouncing away; REVERB's room
+  growing; DRIVE clipping a wave; the CHOPPER's slices; the NOISE GATE opening and shutting).
+- Done: each effect's panel has its doodle; a screenshot sheet of all of them.
+
+### 10b. Icons, by hand
+
+- **Study first** (docs/ICONS.md): Susan Kare's principles for small icons (her work is studied, never copied): the
+  grid as the medium, one idea a picture, a silhouette that reads at a glance, everyday objects as metaphors, a
+  family that looks made by one hand, clarity at 1x without anti-aliasing. Our 211 icons are measured against them.
+- **An icon editor** (tools/iconedit/, a page that runs on the dev server): every icon at 12, 16 and 24 (and the big
+  ones), a pixel grid to draw on in the palette, the icon shown at real size in context (a toolbar, a list) beside its
+  neighbours, the lint's verdict live. An edit is saved as a hand-drawn override (tools/icons/hand/*.json) that wins
+  over the drawn-in-code version, so the code stays the source for new icons and a person has the last word.
+- **The app's own icons**: macOS (Icon Composer's layered icon for macOS 26, and an .icns for earlier), iOS (1024, with
+  dark and tinted variants), the favicon set (an SVG, a 32 px ICO, the 180 px apple-touch icon, 192 and 512 for the web
+  manifest), Android (an adaptive icon: foreground and background layers, and a monochrome layer for themed icons),
+  Windows (a multi-size ICO, 16 to 256), Linux (hicolor PNGs and an SVG, a .desktop file). One master drawing, each
+  exported by a script.
+- Done: the study written; the editor in use; every icon passed by Paul's eye; the app icons in every format.
