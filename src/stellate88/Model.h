@@ -360,9 +360,18 @@ enum LaneDst { LD_NONE, LD_LEVEL, LD_PAN, LD_CUTOFF, LD_RES, LD_DRIVE, LD_ENV, L
                LD_TABLEX, LD_TABLEY, LD_TABLEZ, LD_FM, LD_BEND, LD_VOWEL, LD_EQLO, LD_EQMID, LD_EQMIDF, LD_EQHI, LD_VELOCITY, LD_MANGLE, LD_DEST, LD_COUNT }; // LD_DEST: any other destination (Dests.h)
 extern const char* const LANE_DST_NAMES[LD_COUNT];
 enum LanePlay { LP_LOOP, LP_ONCE, LP_PINGPONG };
-struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; int dest = -1, slot = -1; }; // (LD_DEST: dest, its slot)
+// how a lane moves between its steps (section 14.1 of the roadmap; spec "Lane shapes"): STEP a level per step (as
+// before), GLIDE slides to the next step, CURVE rounds through the steps, RISE climbs to each step's level, FALL falls
+// away from it. intensity 0..100: how much of the step the slide takes, how round, how deep, how far
+enum LaneShape { LS_STEP, LS_GLIDE, LS_CURVE, LS_RISE, LS_FALL, LS_COUNT };
+extern const char* const LANE_SHAPE_NAMES[LS_COUNT];
+struct LaneDef { int dst = LD_NONE, mangle = -1, mparam = -1, play = LP_LOOP, on = 1; std::vector<int> vals; int dest = -1, slot = -1; // (LD_DEST: dest, its slot)
+                 int shape = LS_STEP, intensity = 50; };
 // the lane's value at a pattern's step in a pass (-1: none); ONCE plays the first pass, then holds its last value
 int laneValue(const LaneDef& l, int local, int pass, int len);
+// a shaped lane's value at x (0..1) through its step: cur the step's level, prev the one before it, next and next2 the
+// two after it (each a held level, >= 0); STEP gives cur
+float laneShaped(int shape, float intensity, float prev, float cur, float next, float next2, float x);
 // A SUB (section 19): a rectangle of a pattern (steps s..s+len-1, rows lo..hi: pitches, or pads on a drum track) whose
 // notes change as the pattern loops. Its variants play in order, each for rep loops, then round again (counted from the
 // pattern's launch). The shown variant (sel) is the pattern's own notes inside the rectangle; the others keep theirs

@@ -45,6 +45,22 @@ const playStepNow = c => { const ps = V.playStep(c.t); return ps == null ? null 
 
 // ======================================================================= lanes and the mangles: helpers
 const PLAY = ['LOOP', 'ONCE', 'PINGPONG'];
+// how a lane moves between its steps (spec "Lane shapes"; the engine's laneShaped, Song3.cpp): its value at x (0..1)
+// through a step whose held level is cur, prev the one before, next and next2 the two after; k the intensity 0..100
+const SHAPES = ['STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL'];
+const SHAPE_TIPS = { STEP: 'A level per step', GLIDE: 'Slides into the next step', CURVE: 'Curves through the steps', RISE: 'Each step climbs to its level, then snaps', FALL: 'Each step hits its level and falls away' };
+const INT_TIPS = { STEP: 'How far the shape goes (STEP has none)', GLIDE: 'How much of the step the slide takes', CURVE: 'From straight to fully round', RISE: 'How deep each step starts', FALL: 'How far each step falls' };
+const shapedAt = (shape, k0, prev, cur, next, next2, x) => {
+  const k = clamp(k0, 0, 100) / 100, u = clamp(x, 0, 1);
+  if (shape === 'GLIDE') return k <= 0 || u < 1 - k ? cur : cur + (next - cur) * (u - (1 - k)) / k;
+  if (shape === 'CURVE') { const lin = cur + (next - cur) * u, u2 = u * u, u3 = u2 * u, cr = 0.5 * (2 * cur + (next - prev) * u + (2 * prev - 5 * cur + 4 * next - next2) * u2 + (3 * cur - prev - 3 * next + next2) * u3); return clamp(lin + (cr - lin) * k, 0, 127); }
+  if (shape === 'RISE') return cur * (1 - k * (1 - u));
+  if (shape === 'FALL') return cur * (1 - k * (1 - Math.exp(-4 * u)) / (1 - Math.exp(-4)));
+  return cur;
+};
+// a shaped lane's levels as the engine holds them: each step's (a -1 holds the one before it, round the pattern; null: none yet)
+const heldVals = vals => { const n = vals.length, out = vals.map(() => null); let last = null; for (let pass = 0; pass < 2; ++pass) for (let s = 0; s < n; ++s) { if (vals[s] >= 0) last = vals[s]; if (pass === 1 || out[s] == null) out[s] = last; } return out; };
+V.laneShapedAt = shapedAt; V.laneShapes = SHAPES; // (the tests read the curve the screen draws)
 const ZX = [1, 2, 4], ROWH = [9, 12, 16, 22];
 const LP = c => ['tracks', c.t, 'patterns', c.p, 'lanes'];
 const MP = c => ['tracks', c.t, 'patterns', c.p, 'mangles'];
@@ -194,6 +210,11 @@ C.defs('notes', [
   { id: 'lane.play', label: 'LANE PLAYS', noIcon: 'its label', short: (c, a) => ['LOOP', 'ONCE', 'PING-PONG'][a.v], on: (c, a) => !!c.pat.lanes[a.j] && c.pat.lanes[a.j].play === PLAY[a.v], when: (c, a) => !!c.pat.lanes[a.j],
     tip: (c, a) => ['Play the lane every pass', 'Play the lane once, then hold', 'Play the lane forward, then back'][a.v], gen: (c, r) => { const x = laneArgs(c, r); return x ? Object.assign(x, { v: rnd(r, 3) }) : null; },
     run: (c, a) => c.pat.lanes[a.j].play === PLAY[a.v] ? [] : [O.set(LP(c).concat(a.j, 'play'), PLAY[a.v])] },
+  { id: 'lane.shape', label: 'LANE SHAPE', noIcon: 'a choice', when: (c, a) => !!c.pat.lanes[a.j], tip: (c, a) => c.pat.lanes[a.j] ? (c.pat.lanes[a.j].shape || 'STEP') + ' (' + SHAPE_TIPS[c.pat.lanes[a.j].shape || 'STEP'].toLowerCase() + ')' : 'How the lane moves between its steps',
+    value: { path: (c, a) => LP(c).concat(a.j, 'shape'), show: v => Math.max(0, SHAPES.indexOf(v || 'STEP')), unshow: i => SHAPES[i] || 'STEP', choices: () => SHAPES },
+    gen: (c, r) => { const x = laneArgs(c, r); return x ? Object.assign(x, { value: SHAPES[rnd(r, SHAPES.length)] }) : null; } },
+  { id: 'lane.intensity', label: 'LANE INTENSITY', short: 'INTENSITY', noIcon: 'a number', when: (c, a) => !!c.pat.lanes[a.j], tip: (c, a) => INT_TIPS[(c.pat.lanes[a.j] && c.pat.lanes[a.j].shape) || 'STEP'],
+    value: { path: (c, a) => LP(c).concat(a.j, 'intensity') }, gen: (c, r) => { const x = laneArgs(c, r); return x ? Object.assign(x, { value: rnd(r, 101) }) : null; } },
   { id: 'lane.on', label: 'LANE ON', icon: 'power', on: (c, a) => !!c.pat.lanes[a.j] && c.pat.lanes[a.j].on !== 0, when: (c, a) => !!c.pat.lanes[a.j], tip: 'Turn the lane on or off', gen: laneArgs, run: (c, a) => [O.set(LP(c).concat(a.j, 'on'), c.pat.lanes[a.j].on === 0 ? 1 : 0)] },
   { id: 'lane.tool', label: 'LANE TOOL', noIcon: 'its label', short: (c, a) => ['DRAW', 'LINE'][a.v], icon: (c, a) => ['pencil', 'ruler'][a.v], on: (c, a) => U.roll.ltool === a.v, tip: (c, a) => ['Draw a value per step', 'Draw a straight line between two values'][a.v], gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { U.roll.ltool = a.v; } },
   { id: 'lane.set', label: 'DRAW A STEP', icon: 'pencil', when: (c, a) => a.s >= 0 && a.s < c.pat.len && (a.j === -1 || !!c.pat.lanes[a.j]), tip: 'Draw the lane', gen: (c, r) => { const j = rnd(r, c.pat.lanes.length + 1) - 1; return { j, s: rnd(r, c.pat.len), v: rnd(r, 128) }; },
@@ -882,9 +903,11 @@ function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   // the tools for the tab
   const y1 = y0 + 21, g = K.flow(x0, y1, 3), A = { j };
   if (j >= 0) {
-    { const lab = dstLabel(ctx, p.lanes[j].dst); K.menuButton('lane.dst', g.take(136), y1, 136, 18, { cmd: 'menu.laneDst', icon: null, label: G.fit(lab, 124, 'small'), font: 'small', menuW: 220, tip: 'This lane moves ' + lab, items: () => destItems(C.ctx(), 'lane.dst', { j }) }); }
+    { const lab = dstLabel(ctx, p.lanes[j].dst); K.menuButton('lane.dst', g.take(112), y1, 112, 18, { cmd: 'menu.laneDst', icon: null, label: G.fit(lab, 100, 'small'), font: 'small', menuW: 220, tip: 'This lane moves ' + lab, items: () => destItems(C.ctx(), 'lane.dst', { j }) }); }
     [0, 1, 2].forEach(v => K.button('lane.play' + v, g.take(v === 2 ? 74 : 46), y1, v === 2 ? 74 : 46, 18, { cmd: 'lane.play', args: { j, v }, font: 'small' }));
     K.button('lane.on', g.take(20), y1, 20, 18, { cmd: 'lane.on', args: A, label: '', col: 'play', ink: 'ink' });
+    K.pick('lane.shape', g.take(58), y1, 58, 18, Object.assign(C.bind('lane.shape', A), { label: undefined, opts: SHAPES.map(s2 => ({ label: s2 })), short: v => SHAPES[v] }));
+    K.field('lane.int', g.take(70), y1, 70, 18, Object.assign(C.bind('lane.intensity', A), { label: 'INT', fmt: K.pct, disabled: (p.lanes[j].shape || 'STEP') === 'STEP' }));
   }
   [0, 1].forEach(v => K.button('lane.tool' + v, g.take(40), y1, 40, 18, { cmd: 'lane.tool', args: { v }, font: 'small', icon: null }));
   for (const k of ['ramp', 'smooth', 'invert', 'randomize', 'humanize', 'clear']) { if (j < 0 && (k === 'ramp' || k === 'smooth' || k === 'invert')) continue; const bw = Math.ceil(G.tw(C.get('lane.' + k).short || '', 'small')) + 12; K.button('lane.' + k, g.take(bw), y1, bw, 18, { cmd: 'lane.' + k, args: k === 'randomize' || k === 'humanize' ? Object.assign({ seed: 1 + Math.floor(K.now()) % 997 }, A) : A, font: 'small', icon: null }); }
@@ -909,7 +932,20 @@ function lower(tr, p, x0, y0, w, h, xs, vis, rr = 0) {
   if (ps != null) G.fill(gx + ps * sw, gy, 2, gh, 'play');
   const bar = (st, v, c2) => G.fill(gx + st * sw + 2, Math.round(gy + gh - (gh - 4) * v / 127), Math.max(1, sw - 3), Math.round((gh - 4) * v / 127), c2);
   if (j < 0) { const chosen = new Set(selIdx); for (let st = 0; st < p.len; ++st) { const ns = p.notes.filter((n, i) => n.s === st && (selIdx.length ? chosen.has(i) : !V.drum() || n.n === U.pad)); if (ns.length) bar(st, Math.max(...ns.map(n => n.v)), selIdx.length ? col + 'l' : col); } }
-  else p.lanes[j].vals.forEach((v, st) => { if (v >= 0) bar(st, v, p.lanes[j].on === 0 ? 'g6' : 't3'); });
+  else {
+    const l = p.lanes[j];
+    l.vals.forEach((v, st) => { if (v >= 0) bar(st, v, l.on === 0 ? 'g6' : 't3'); });
+    // a shaped lane: the curve it moves through, over its steps (as the engine plays it, looping)
+    if (l.shape && l.shape !== 'STEP') {
+      const hv = heldVals(l.vals), n = hv.length, at = s => hv[((s % n) + n) % n], yOf = v => gy + gh - (gh - 4) * v / 127, SUB = Math.max(2, Math.min(16, Math.round(sw / 3)));
+      for (let st = 0; st < n; ++st) {
+        const cur = at(st); if (cur == null) continue;
+        const prev = at(st - 1) == null ? cur : at(st - 1), nx = at(st + 1) == null ? cur : at(st + 1), nx2 = at(st + 2) == null ? nx : at(st + 2);
+        let px = gx + st * sw, py = yOf(shapedAt(l.shape, l.intensity == null ? 50 : l.intensity, prev, cur, nx, nx2, 0));
+        for (let q = 1; q <= SUB; ++q) { const x = q / SUB, qx = gx + (st + x) * sw, qy = yOf(shapedAt(l.shape, l.intensity == null ? 50 : l.intensity, prev, cur, nx, nx2, q === SUB ? 0.9999 : x)); G.line(px, py, qx, qy, l.on === 0 ? 'g9' : 'white', 1); px = qx; py = qy; }
+      }
+    }
+  }
   if (U.roll.lline) { const [a, b, c2, d2] = U.roll.lline; G.line(a, b, c2, d2, 'white', 1); }
   G.unclip();
   const stepAt = mx => clamp(Math.floor((mx - gx) / sw), 0, p.len - 1), valAt = my => clamp(Math.round((gy + gh - my) / gh * 127), 0, 127);

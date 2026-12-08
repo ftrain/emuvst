@@ -196,6 +196,8 @@ public:
     // carried on; -2 the pattern's next, a live note); lead: its consonants' ms before the beat (spec 21.x)
     int noteOn(int t, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
     void noteOff(int t, int note);
+    float laneOut(int t, int dst) const; // tests: a lane's value on track t now (LaneDst; < 0 none), its shape applied
+    double transport16() const { return pos16; } // tests: the transport, in sixteenths
     void setLane(int t, int dst, float v); // a lane's value on track t as the sequencer would set it (LaneDst; < 0 none): SMART MIX's meter
     // a note on a MANGLE operator's layer j of track t (docs/STELLATE88.md 1): its own voices (always polyphonic), its patch
     int noteOnLayer(int t, int j, int note, int vel, int flags = 0, int prog = -1, int u = -2, int ut = -1, int lead = -1);
@@ -246,7 +248,9 @@ private:
     void scheduleStep(int t, long k);
     int progAt(int t, long k) const; // the program track t's step k plays (section 22; -1: the one it is on)
     void sceneArrives();
-    void applyLanes(int t, int pat, int local, int pass);
+    void applyLanes(int t, int pat, int local, int pass, double at = 0, double len = 1);
+    void shapeLanes(int t, double pos16); // a track's shaped lanes (not STEP) where its step is now
+    void applyLaneDecay(int t);
     // Live.cpp
     // (lay: a MANGLE operator's layer, -1 the track's own: its chain is the track's live mangles, then the layer's)
     void liveIn(int t, int note, int vel, uint64_t at);
@@ -306,6 +310,7 @@ private:
     bool patternFor(int t, long k, int& pat, int& local) const;
     void schedule(double pos, uint8_t type, int t, int note, int vel, int flags = 0);
     void renderSpan(int i0, int i1);
+    double spanP0 = 0, spanSps = 1; // (the block's first sixteenth and its samples per sixteenth: shaped lanes read the time)
     double s16() const { return sr * 60.0 / bpm / 4; }
     uint32_t rnd();
     float frand() { return float(rnd() >> 8) / float(1 << 24); }      // 0..1
@@ -349,11 +354,11 @@ private:
     // pat: a STEP's pattern; an ON's program + 1 (0: the track's). u, ut, lead: a sung note's syllable, the track whose
     // words it is in, its consonants' lead (NoteEv). chord: a STEP's (root | tones << 4)
     // layer: an ON or OFF for a MANGLE operator's layer (-1 the track's own)
-    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1, layer = -1; uint16_t chord = 0xFFFF; };
+    struct Pending { double pos; uint8_t type; int8_t t; uint8_t note, vel, flags; int16_t pat = 0, local = 0; int32_t pass = 0; int16_t u = -1, lead = -1; int8_t ut = -1, layer = -1; uint16_t chord = 0xFFFF; float len = 0; }; // (len: a STEP's length, in sixteenths)
     static constexpr int maxPending = 4096;
     Pending pend[maxPending];
     int numPending = 0;
-    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut, layer; uint16_t chord; };
+    struct Due { int off; uint8_t type; int8_t t; uint8_t note, vel, flags; double pos; int16_t pat, local; int32_t pass; int16_t u, lead; int8_t ut, layer; uint16_t chord; float len; };
     Due due[maxPending];
 
     // buffers

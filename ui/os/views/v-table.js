@@ -24,7 +24,7 @@ const T = U.table; // the store's (ui/os/state.js): set, frame, view, tool, rota
 function sets() { return D.tableSets(M.song); }
 function curOp() { const pt = V.patch(); return pt.ops[U.op]; }
 const opPath = () => { const t = U.track, tr = M.song.tracks[t]; return (tr.mode === 3 ? ['tracks', t, 'kit', Math.min(U.pad, (tr.kit || []).length - 1)] : ['tracks', t, 'patch']).concat('ops', U.op); };
-const userIdx = set => M.song.tables.indexOf(set.user);
+const userIdx = set => set && set.user ? M.song.tables.indexOf(set.user) : -1; // (a set not the song's: none)
 const run = (ops, label, merge) => ops.length ? Doc.dispatch(ops, { label: label || 'TABLE', merge }) : false;
 function isTableOp(op) { return op && op.type === 'TABLE'; }
 // a set's shape: [nx, ny, nz], frames = nx·ny·nz; a set without dims is a row of frames
@@ -83,7 +83,8 @@ const fCoord = (d, f) => [f % d[0], Math.floor(f / d[0]) % d[1], Math.floor(f / 
 const userName = s => { const have = new Set((s.tables || []).map(t => t && t.name)); let n = (s.tables || []).length + 1; while (have.has('USER ' + n)) ++n; return 'USER ' + n; };
 // a user set to draw in: drawing on a ROM set copies it first
 function editable(set, merge) {
-  if (!set.rom) return set;
+  if (!set.rom && set.user) return set; // (a set the song does not hold, a card's: copied too)
+  { const d = dimsOf(set); if (set.frames.length > 64 || (isCube(d) && d.some(n => n > 4))) { K.say(set.name + ' is too big to copy into the song: it stays as it is'); return set; } } // (the schema's most: 64 frames, a 4x4x4 cube)
   const s = M.song, name = userName(s);
   if (s.tables.length >= 64) { const u = sets().filter(x => !x.rom).pop(); T.set = sets().indexOf(u); K.say('No room for another set. Drawing in ' + u.name); return u; } // (64 sets: the schema's most)
   const u = { name, frames: set.frames.map(f => D.frameToB64(f)) }; const d = dimsOf(set); if (isCube(d)) u.dims = d.slice();

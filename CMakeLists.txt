@@ -374,6 +374,11 @@ add_executable(s88padmute tests/s88padmute.cpp)
 target_link_libraries(s88padmute PRIVATE s88_engine)
 add_test(NAME s88padmute COMMAND s88padmute WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# lane shapes (roadmap 14.1): STEP, GLIDE, CURVE, RISE, FALL followed each control block; old songs as STEP, sample for sample
+add_executable(s88laneshape tests/s88laneshape.cpp)
+target_link_libraries(s88laneshape PRIVATE s88_engine)
+add_test(NAME s88laneshape COMMAND s88laneshape WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 # the MXA-88 desk (section 35): the sidechain key, the NOISE GATE, pre-fader sends, polarity, the GROUPs, the pad strips,
 # the master EQ, the phase meter, MONO, the host parameters; songs without them sample for sample as before
 add_executable(s88mixdesk tests/s88mixdesk.cpp)

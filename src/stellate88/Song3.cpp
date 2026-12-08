@@ -16,6 +16,30 @@ const char* const LANE_DST_NAMES[LD_COUNT] = { "", "LEVEL", "PAN", "CUTOFF", "RE
                                                "SEND C", "TABLE X", "TABLE Y", "TABLE Z", "FM AMOUNT", "BEND", "VOWEL", "EQ LOW", "EQ MID", "EQ MID FREQ", "EQ HIGH",
                                                "VELOCITY", "MANGLE" };
 
+const char* const LANE_SHAPE_NAMES[LS_COUNT] = { "STEP", "GLIDE", "CURVE", "RISE", "FALL" };
+
+float laneShaped(int shape, float intensity, float prev, float cur, float next, float next2, float x) {
+    const float k = std::clamp(intensity, 0.f, 100.f) / 100, u = std::clamp(x, 0.f, 1.f);
+    switch (shape) {
+    case LS_GLIDE: { // the step's level, then a straight slide into the next over the last k of the step
+        if (k <= 0 || u < 1 - k) return cur;
+        return cur + (next - cur) * (u - (1 - k)) / k;
+    }
+    case LS_CURVE: { // a straight line to the next step (k 0) rounded into a Catmull-Rom curve through the steps (k 1)
+        const float lin = cur + (next - cur) * u;
+        const float u2 = u * u, u3 = u2 * u;
+        const float cr = 0.5f * (2 * cur + (next - prev) * u + (2 * prev - 5 * cur + 4 * next - next2) * u2 + (3 * cur - prev - 3 * next + next2) * u3);
+        return std::clamp(lin + (cr - lin) * k, 0.f, 127.f);
+    }
+    case LS_RISE: return cur * (1 - k * (1 - u));    // from k of the way down to nothing, up to the level; then the next snaps in
+    case LS_FALL: {                                  // the level, then falling away as a pluck does, k of the way to nothing
+        constexpr float R = 4, E = 0.98168436f;      // (E: 1 - e^-R)
+        return cur * (1 - k * (1 - std::exp(-R * u)) / E);
+    }
+    default: return cur;
+    }
+}
+
 int laneValue(const LaneDef& l, int local, int pass, int len) {
     const int n = std::min(len, int(l.vals.size()));
     if (n <= 0 || local < 0) return -1;

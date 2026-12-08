@@ -558,6 +558,13 @@ Pattern patternFrom(const Json& j, int key, const std::string& scale) {
         const std::string play = lj["play"].isString() ? lj["play"].str() : "";
         l.play = play == "ONCE" ? LP_ONCE : play == "PINGPONG" || play == "PING-PONG" ? LP_PINGPONG : lj["play"].isNumber() ? std::clamp(lj["play"].integer(0), 0, 2) : LP_LOOP;
         l.on = inum(lj, "on", 1) ? 1 : 0;
+        { // its shape (an old song has none: STEP, as it always played)
+            const std::string sh = lj["shape"].isString() ? lj["shape"].str() : "";
+            l.shape = LS_STEP;
+            for (int q = 0; q < LS_COUNT; ++q) if (sh == LANE_SHAPE_NAMES[q]) l.shape = q;
+            if (lj["shape"].isNumber()) l.shape = std::clamp(lj["shape"].integer(0), 0, LS_COUNT - 1);
+            l.intensity = std::clamp(inum(lj, "intensity", 50), 0, 100);
+        }
         l.vals.assign(size_t(p.len), -1);
         for (size_t i = 0; i < lj["vals"].size() && i < size_t(p.len); ++i) l.vals[i] = std::clamp(lj["vals"][i].integer(-1), -1, 127);
         p.lanes.push_back(std::move(l));

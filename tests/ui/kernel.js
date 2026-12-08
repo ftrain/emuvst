@@ -416,6 +416,44 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.validate(M.song), []);
     while (p().lanes.length > n0) V.undo();
   };
+  T['notes: lane shapes: a lane\'s SHAPE picked and its INTENSITY dragged, one undo each; the curve drawn; the song carries them'] = async () => {
+    H.page('notes'); const p = () => V.pattern(), n0 = p().lanes.length, start = json(M.song);
+    C.exec('lane.add', { dst: 'CUTOFF' }); const j = n0; U.roll.lane = j;
+    C.exec('lane.line', { j, s0: 0, v0: 0, s1: p().len - 1, v1: 127 }); H.frames(2);
+    // a new lane (and an old song's) is STEP: no key written, INTENSITY ghosted
+    assert.strictEqual(p().lanes[j].shape, undefined, 'no shape written for a STEP lane');
+    assert.strictEqual(H.hit('lane.shape').get(), 0, 'shown as STEP');
+    const lines = []; const line0 = G.line; G.line = (...a) => { lines.push(a); return line0(...a); };
+    try { H.frames(1); } finally { G.line = line0; }
+    const well = H.hit('low.lane'), inWell = l => l[0] >= well.x - 1 && l[0] <= well.x + well.w + 1 && l[1] >= well.y - 1 && l[1] <= well.y + well.h + 1;
+    assert.strictEqual(lines.filter(inWell).length, 0, 'a STEP lane draws its bars, no curve');
+    // GLIDE from the menu: one undo step
+    const before = json(M.song);
+    H.clickId('lane.shape'); assert(K.menu && K.menu.id === 'lane.shape', 'the shapes open'); H.frames(1);
+    H.click(...H.center(K.hits.find(x => x.menuItem === 1))); assert(!K.menu);
+    assert.strictEqual(p().lanes[j].shape, 'GLIDE');
+    V.undo(); assert.strictEqual(json(M.song), before, 'one undo for the shape'); assert.strictEqual(p().lanes[j].shape, undefined);
+    C.exec('lane.shape', { j, value: 'FALL' }); H.frames(2); assert.strictEqual(p().lanes[j].shape, 'FALL'); assert.strictEqual(H.hit('lane.shape').get(), 4);
+    // INTENSITY dragged: values on the way, one undo for the drag
+    const mid = json(M.song), f = H.hit('lane.int'); assert(f, 'the INTENSITY field');
+    H.drag(f.x + f.w - 10, f.y + f.h / 2, f.x + f.w - 10, f.y + f.h / 2 - 40, 8);
+    const k = p().lanes[j].intensity; assert(k != null && k !== 50, 'dragged: ' + k);
+    V.undo(); assert.strictEqual(json(M.song), mid, 'one undo for the drag');
+    C.exec('lane.intensity', { j, value: 100 }); assert.strictEqual(p().lanes[j].intensity, 100);
+    C.exec('lane.intensity', { j, value: 140 }); assert.strictEqual(p().lanes[j].intensity, 100, 'kept in its range');
+    // the curve drawn over the steps: a FALL 100 drops to the floor by each step's end
+    lines.length = 0; G.line = (...a) => { lines.push(a); return line0(...a); };
+    try { H.frames(1); } finally { G.line = line0; }
+    const curve = lines.filter(inWell); assert(curve.length >= p().len * 2, 'the curve drawn: ' + curve.length + ' segments');
+    const floorY = well.y + well.h; assert(curve.some(l => Math.abs(l[3] - floorY) < 2), 'FALL 100 reaches the floor');
+    assert(Math.abs(V.laneShapedAt('FALL', 100, 0, 80, 0, 0, 1)) < 1e-3 && Math.abs(V.laneShapedAt('GLIDE', 50, 0, 40, 100, 0, 0.75) - 70) < 1e-9 && V.laneShapedAt('RISE', 50, 0, 80, 0, 0, 0) === 40, 'the screen\'s curves are the engine\'s');
+    // the song the engine gets carries them; the schema holds them
+    assert(JSON.parse(json(M.song)).tracks.some(t => (t.patterns || []).some(q => (q.lanes || []).some(l => l.shape === 'FALL' && l.intensity === 100))), 'the song carries shape and intensity');
+    assert.deepStrictEqual(S.validate(M.song), []);
+    { const bad = JSON.parse(json(M.song)); bad.tracks.forEach(t => (t.patterns || []).forEach(q => (q.lanes || []).forEach(l => { if (l.shape === 'FALL') l.shape = 'WOBBLE'; }))); assert(S.validate(bad).length > 0, 'a shape not in the list is refused'); }
+    while (p().lanes.length > n0) V.undo();
+    assert.strictEqual(json(M.song), start, 'all of it undone');
+  };
   // ------------------------------------------------------------------ NOTES: SUBs (section 19)
   T['notes: SUBs: draw one with the SUB tool, add variants, set repeats, edit one, reorder, undo, refuse overlap, dissolve'] = async () => {
     const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('pattern.new'); U.roll.fold = 0; U.roll.zx = 0; U.roll.zy = 0; U.roll.scroll = 54; H.page('notes');

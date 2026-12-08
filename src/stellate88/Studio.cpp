@@ -275,6 +275,7 @@ Json Studio::recordLane(int t, int p, const Json& dst, const Json& vals, const J
     const Json& lanes = pat["lanes"];
     for (size_t k = 0; k < lanes.size(); ++k)
         if (lanes[k]["dst"].dump() == dst.dump()) {
+            for (const char* key : { "shape", "intensity" }) if (!lanes[k][key].isNull()) lane.set(key, lanes[k][key]); // (a lane recorded over keeps its shape)
             path.push(int(k));
             op.set("op", "set"); op.set("path", path); op.set("value", lane);
             return op;

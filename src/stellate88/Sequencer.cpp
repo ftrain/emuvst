@@ -190,7 +190,7 @@ void Engine::stop() {
     allOffSoft();
     numPending = 0;
     for (auto& rt : trk) {
-        rt.laneNow = -1; rt.playStep = -1;
+        rt.laneNow = -1; rt.playStep = -1; rt.nShp = 0; rt.firstShp = -1;
         rt.silent = false; // (stopped: every track on its current pattern again)
         for (float& l : rt.lane) l = -1;
         rt.muteHold = -1;
@@ -344,9 +344,11 @@ void Engine::scheduleStep(int t, long k) {
     const bool plays = stepSource(S, t, mode, rt.cur, rt.silent, k, pat, local, pass);
     if (plays && mode == 1) rt.cur = pat;
     if (numPending < maxPending) {
-        schedule(stepPos(t, k), ev::STEP, t, local & 127, 0);
+        const double at = stepPos(t, k);
+        schedule(at, ev::STEP, t, local & 127, 0);
         Pending& e = pend[numPending - 1];
         e.pat = int16_t(plays ? pat : -1); e.local = int16_t(local); e.pass = int32_t(std::min(pass, 1 << 30));
+        e.len = float(stepPos(t, k + 1) - at); // (a shaped lane moves through it)
         { // the chord under this step (JUST tunes a choir to its root)
             const Chord& ch = rt.barChord[std::clamp(int(std::floor(double(j) * D / 4 + 1e-6)), 0, 3)];
             int tones = 0;
@@ -484,10 +486,46 @@ void Engine::scheduleNote(int t, int lay, const NoteList& bar, int i, long k0, i
 
 // a step: the pattern's lanes take their values there (a lane's -1 holds its last); the rest go; a lane on DECAY
 // puts its value into the envelopes (shifted by a perform move), and the song's own comes back when it goes
-void Engine::applyLanes(int t, int pat, int local, int pass) {
+void Engine::applyLanes(int t, int pat, int local, int pass, double at, double len) {
     if (cur == nullptr || t < 0 || t >= numTracks) return;
     Track& tr = cur->song.tracks[size_t(t)];
     TrackRt& rt = trk[size_t(t)];
+    // the shaped lanes (section "Lane shapes"): the levels about this step, before the step lands. A lane's -1 holds the
+    // level it held (not where its shape had taken it)
+    {
+        TrackRt::Shaped was[32];
+        const int nWas = rt.nShp;
+        std::copy(rt.shp, rt.shp + nWas, was);
+        rt.nShp = 0; rt.firstShp = -1;
+        rt.stepAt = at; rt.stepLen = std::max(1e-6, len);
+        if (pat >= 0 && pat < int(tr.patterns.size())) {
+            const Pattern& P = tr.patterns[size_t(pat)];
+            bool firstSeen = false;
+            for (const LaneDef& l : P.lanes) {
+                if (!l.on) continue;
+                const bool perf = l.dst > LD_NONE && l.dst < LD_VELOCITY;
+                const bool dest = l.dst == LD_DEST && l.dest > 0 && size_t(l.dest) < rt.glane.size() && !(l.dest >= padMuteDest(0) && l.dest <= padMuteDest(7));
+                const bool isFirst = perf && !firstSeen;
+                if (perf) firstSeen = true;
+                if (l.shape == LS_STEP || (!perf && !dest) || rt.nShp >= 32) continue;
+                float old = perf ? rt.lane[l.dst] : rt.glane[size_t(l.dest)];
+                for (int q = 0; q < nWas; ++q) if (was[q].dst == l.dst && was[q].dest == (perf ? -1 : l.dest)) old = was[q].cur;
+                const int v = laneValue(l, local, pass, P.len);
+                const float c0 = v >= 0 ? float(v) : old;
+                if (c0 < 0) continue; // (nothing yet to shape)
+                int l1 = local + 1, p1 = pass;
+                if (l1 >= P.len) { l1 = 0; ++p1; }
+                int l2 = l1 + 1, p2 = p1;
+                if (l2 >= P.len) { l2 = 0; ++p2; }
+                const int v1 = laneValue(l, l1, p1, P.len), v2 = laneValue(l, l2, p2, P.len);
+                TrackRt::Shaped& s = rt.shp[rt.nShp];
+                s.dst = int8_t(l.dst); s.dest = int16_t(perf ? -1 : l.dest); s.shape = uint8_t(l.shape); s.k = float(l.intensity);
+                s.cur = c0; s.prev = old >= 0 ? old : c0; s.next = v1 >= 0 ? float(v1) : c0; s.next2 = v2 >= 0 ? float(v2) : s.next;
+                if (isFirst) rt.firstShp = rt.nShp;
+                ++rt.nShp;
+            }
+        }
+    }
     float next[LD_COUNT];
     for (float& v : next) v = -1;
     int first = -1;
@@ -515,6 +553,28 @@ void Engine::applyLanes(int t, int pat, int local, int pass) {
     }
     std::copy(next, next + LD_COUNT, rt.lane);
     rt.laneNow = first;
+    if (rt.nShp > 0) shapeLanes(t, at); // (its value at the step's start: RISE's starts low)
+    applyLaneDecay(t);
+}
+
+void Engine::shapeLanes(int t, double pos16) {
+    TrackRt& rt = trk[size_t(t)];
+    const float x = float(std::clamp((pos16 - rt.stepAt) / rt.stepLen, 0.0, 1.0));
+    bool decay = false;
+    for (int i = 0; i < rt.nShp; ++i) {
+        const TrackRt::Shaped& s = rt.shp[i];
+        const float v = laneShaped(s.shape, s.k, s.prev, s.cur, s.next, s.next2, x);
+        if (s.dest >= 0) { if (size_t(s.dest) < rt.glane.size()) rt.glane[size_t(s.dest)] = v; }
+        else { rt.lane[s.dst] = v; decay = decay || s.dst == LD_DECAY; }
+        if (i == rt.firstShp) rt.laneNow = int(v + 0.5f);
+    }
+    if (decay) applyLaneDecay(t);
+}
+
+// a lane on DECAY puts its value into the envelopes (shifted by a perform move); the song's own comes back when it goes
+void Engine::applyLaneDecay(int t) {
+    Track& tr = cur->song.tracks[size_t(t)];
+    TrackRt& rt = trk[size_t(t)];
     const float dec = rt.lane[LD_DECAY] >= 0 ? clampf(rt.lane[LD_DECAY] / 127 * 100 + tr.decay - tr.baseDecay, 0, 100) : -1;
     if (dec != rt.decayApplied) {
         applyDecayValue(tr, dec >= 0 ? dec : tr.decay);

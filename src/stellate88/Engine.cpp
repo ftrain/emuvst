@@ -194,6 +194,10 @@ void Engine::rebaseAt(double edge, long bar) {
     }
 }
 
+float Engine::laneOut(int t, int dst) const {
+    return t >= 0 && t < numTracks && dst > LD_NONE && dst < LD_COUNT ? trk[size_t(t)].lane[dst] : -1.f;
+}
+
 void Engine::setLane(int t, int dst, float v) {
     if (t >= 0 && t < numTracks && dst > LD_NONE && dst < LD_COUNT) trk[size_t(t)].lane[dst] = v;
 }

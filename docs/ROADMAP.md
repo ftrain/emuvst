@@ -249,6 +249,9 @@ New requests go here, at the end, in the order they came; the roadmap above come
    climbs to its level, then snaps; intensity: how deep it starts), FALL (each step hits its level and falls away, a
    pluck; intensity: how far). Worked out each block from the step's place in time (the engine's lanes now change only
    on the step).
+   *Done (2026-12-08): `lane.shape` and `lane.intensity` in the song (none: STEP, as before); the engine sets a shaped
+   lane each control block; NOTES' SHAPE menu, INTENSITY field and the curve drawn; spec "Lane shapes"; `s88laneshape`
+   and the UI's "lane shapes" test. VELOCITY, mangle parameters and PAD MUTE stay a value per step.*
 2. **The choir tuned.** A VOICE's COARSE (semitones) and FINE (cents), as the oscillators have.
 3. **More voice types**: CHILD, OLD MAN, OLD WOMAN, a giant (GALACTUS), and more: each its tract length, its pitch
    range, its breath, its vibrato and its wobble.

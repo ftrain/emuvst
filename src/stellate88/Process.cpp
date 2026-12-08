@@ -111,7 +111,14 @@ double Engine::keyPitch(int t, double n) const {
 
 void Engine::renderSpan(int i0, int i1) {
     if (i1 <= i0) return;
-    for (int t = 0; t < cur->song.nTracks; ++t) renderTrackVoices(t, i0, i1);
+    for (int t = 0; t < cur->song.nTracks; ++t) {
+        if (!playing || trk[size_t(t)].nShp == 0) { renderTrackVoices(t, i0, i1); continue; }
+        // a shaped lane moves through its step: its value worked out each control block, from the step's place in time
+        for (int i = i0; i < i1; i += eng::CTL) {
+            shapeLanes(t, spanP0 + i / spanSps);
+            renderTrackVoices(t, i, std::min(i1, i + eng::CTL));
+        }
+    }
 }
 
 void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
@@ -524,6 +531,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
 
     const double sps = s16();
     const double p0 = pos16, p1 = playing ? p0 + n / sps : p0;
+    spanP0 = p0; spanSps = sps;
     runRamps(n);
     runMotions(n);
     smoothBlock(n);
@@ -539,7 +547,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
         for (int i = 0; i < numPending;) {
             if (pend[i].pos < p1) {
                 const Pending& e = pend[i];
-                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut, e.layer, e.chord };
+                due[nd++] = { std::clamp(int(std::floor((e.pos - p0) * sps)), 0, n - 1), e.type, e.t, e.note, e.vel, e.flags, e.pos, e.pat, e.local, e.pass, e.u, e.lead, e.ut, e.layer, e.chord, e.len };
                 pend[i] = pend[--numPending];
             } else ++i;
         }
@@ -585,7 +593,7 @@ void Engine::process(float* mainL, float* mainR, float* const* trackOuts, int n,
             rt.playStep = e.pat >= 0 ? e.local : -1;
             rt.playPass = e.pat >= 0 ? int(e.pass) : 0;
             if (e.chord != 0xFFFF) { rt.chordRoot = e.chord & 15; rt.chordTones = e.chord >> 4; }
-            applyLanes(e.t, e.pat, e.local, e.pass);
+            applyLanes(e.t, e.pat, e.local, e.pass, e.pos, e.len);
             break;
         case ev::BEAT:
             if (e.note && rs.state == 1) { rs.state = 2; rs.len = 0; recStartAt = pos; }

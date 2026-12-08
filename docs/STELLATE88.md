@@ -777,7 +777,7 @@ alike; `tests/fixtures/names.json` is the cases both pass. Renaming is as before
 ### Patterns carry their mangles; everything is a lane
 
 ```
-pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|'ONCE'|'PINGPONG', on }] }
+pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|'ONCE'|'PINGPONG', on, shape, intensity }] }
 ```
 - **Mangles belong to a pattern** (`pattern.mangles`), run live by the engine on that pattern's notes (and on MIDI
   played into the track while the pattern plays). No BAKE, no WRITE. The NOTES page shows the pattern's mangle chain
@@ -795,6 +795,39 @@ pattern = { name, len, notes, mangles: [...], lanes: [{ dst, vals, play: 'LOOP'|
   then holds), PING-PONG (forward, then backward). Lane tools: draw, line, ramp, smooth, invert, scale, **RANDOMIZE**
   (within a range, seeded) and **HUMANIZE** (small random drift around the drawn values, and for velocity, around
   the notes' own). Velocity gets the same tools.
+
+### Lane shapes
+
+A lane moves between its steps in one of five ways, as a modern step sequencer's do, with an **INTENSITY** (0 to
+100) for how far the way goes. Beside the lane's play mode on NOTES: a **SHAPE** menu and an **INTENSITY** field
+(ghosted on STEP); a shaped lane draws its curve over its bars.
+
+```
+lane = { dst, vals, play, on, shape: 'STEP'|'GLIDE'|'CURVE'|'RISE'|'FALL' (STEP), intensity: 0..100 (50) }
+```
+- **STEP**: a level per step, as lanes always played. The default; a lane without `shape` (every song before it) is
+  STEP and plays sample for sample as before.
+- **GLIDE**: the step's level, then a straight slide into the next step's over the step's last INTENSITY percent (0:
+  no slide; 100: the whole step).
+- **CURVE**: from a straight line to the next step (0) to a curve through every step's level (100: Catmull-Rom, the
+  step before and the two after shaping it; held inside 0..127).
+- **RISE**: each step starts INTENSITY percent of the way down to nothing and climbs straight to its level by the
+  step's end; the next step snaps in.
+- **FALL**: each step hits its level and falls away as a pluck does (fast, then slowing: `1 - e^-4x`), INTENSITY
+  percent of the way to nothing by the step's end.
+
+The engine works the value out every control block (16 samples) from the step's place in time: the STEP event
+carries the step's start and length (swing and the track's groove included), and a track with a shaped lane renders
+its voices a control block at a time, the lane set before each (`Engine::shapeLanes`). The next steps are read
+round the pattern (a ONCE lane past its first pass holds). A step's -1 holds the **level** the lane held, not where
+its shape had taken it: a FALL over a -1 falls again from the same level. What a shape moves: the perform parameters
+(LEVEL, PAN, CUTOFF ...) and any other destination (section 15). Three kinds of lane read their value at the step and
+are not shaped: VELOCITY (a note's, at its start), a mangle's parameter (the mangles run a step at a time) and PAD n
+MUTE (on or off). The track's LEVEL, PAN and sends are read once a host block, as any move of them is.
+
+Tests: `s88laneshape` plays each shape on a CUTOFF lane and reads the value each control block against the curve
+(worst 0.0000), checks the holds, and renders a STEP lane sample for sample as one without a shape; the UI's
+"lane shapes" test picks a shape, drags INTENSITY (one undo each), sees the curve drawn and the song carry both.
 
 ### Perform records into lanes
 

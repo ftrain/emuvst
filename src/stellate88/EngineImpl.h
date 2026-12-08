@@ -219,6 +219,12 @@ struct Engine::TrackRt : LiveRt {
     std::vector<float> glane, tx, txM, txN;
     uint64_t newestAge = 0;
     int laneNow = -1;
+    // its shaped lanes (a shape other than STEP) on the step playing: where each writes (dst, or LD_DEST's dest), its
+    // shape and intensity, the levels about it; the step's start and length (sixteenths). firstShp: the LANE source's
+    struct Shaped { int8_t dst = 0; int16_t dest = -1; uint8_t shape = 0; float k = 50, prev = 0, cur = 0, next = 0, next2 = 0; };
+    Shaped shp[32];
+    int nShp = 0, firstShp = -1;
+    double stepAt = 0, stepLen = 1;
     float decayApplied = -1;      // the DECAY a lane last put into the envelopes (-1: the song's own)
     int word = 0, songWord = -1;  // a live note sings the pattern's syllables in turn: where it is
     int16_t nextU = -2, nextLead = -1; int8_t nextUt = -1; // the syllable the note starting now sings (noteOn)
