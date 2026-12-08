@@ -5,6 +5,11 @@
 //   main -> worklet: {type: 'call', id, cmd, args}  {type: 'library' | 'tables', id, json, bytes}  {type: 'midi', status, d1, d2}
 //   worklet -> main: {type: 'ready'}  {type: 'result', id, json}  {type: 'status', json} (about 30 a second)
 /* global S88Engine, sampleRate, registerProcessor, AudioWorkletProcessor */
+/* global currentTime */
+// An AudioWorklet's scope has no performance clock, and the engine's timing (SMART MIX measures how long its renders
+// take: std::chrono, emscripten_get_now) asks for one: without this the call throws and its answer never comes. The
+// audio clock stands in (it is only ever a measurement).
+if (typeof globalThis.performance === 'undefined') globalThis.performance = /** @type {any} */ ({ now: () => (typeof currentTime === 'number' ? currentTime : 0) * 1000 });
 class S88Processor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -31,8 +36,10 @@ class S88Processor extends AudioWorkletProcessor {
   handle(d) {
     const m = this.m;
     if (d.type === 'call') {
+      // (a call that throws still answers, so the screen's promise for it never hangs: COMPOSE waits on SMART MIX's)
+      let json;
       const a = this.str(d.cmd), b = this.str(JSON.stringify(d.args || []));
-      const json = m.UTF8ToString(m._s88_call(a, b));
+      try { json = m.UTF8ToString(m._s88_call(a, b)); } catch (e) { json = JSON.stringify({ error: d.cmd + ': ' + String(e && e.message || e) }); }
       m._free(a); m._free(b);
       this.port.postMessage({ type: 'result', id: d.id, json });
     } else if (d.type === 'library' || d.type === 'tables') {
