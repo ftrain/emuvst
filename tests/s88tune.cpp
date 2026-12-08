@@ -298,6 +298,7 @@ int main() {
             bool skip = false;
             for (const char* x : NOT) skip = skip || g == x;
             for (const char* w : { "PIANO", "HONKY", "HARPSICHORD", "CLAVINET" }) skip = skip || (g.find(w) != std::string::npos && g.rfind("FM ", 0) != 0);
+            skip = skip || cat == "PIANO"; // (by its category too: KAWAI GRAND and GRAND STRIKE are pianos without the word)
             if (skip) continue;
             const int root = int(z["root"].integer(60));
             Json p = Json::parse("{\"name\":\"Z\",\"algo\":11,\"filter\":0,\"slop\":0,\"ops\":[{\"type\":\"SAMPLE\",\"rrMode\":0,\"keytrack\":1,\"level\":100,\"env\":{\"a\":0,\"d\":3000,\"s\":100,\"r\":50}}]}", &ok);
