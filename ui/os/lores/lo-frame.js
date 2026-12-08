@@ -122,7 +122,7 @@ C.defs('lores', [
   { id: 'lo.explain', args: {}, label: 'WHAT IS THIS?', noIcon: 'its label, a question mark', on: () => !!lo().explain, tip: () => lo().explain ? 'Turn info off' : 'Tap a control to see what it does',
     gen: () => ({}), run: () => { const l = lo(); l.explain = l.explain ? 0 : 1; l.tip = l.explain ? { text: 'Tap a control to see what it does', id: 'lo.info' } : null; } },
   { id: 'lo.tipClose', args: {}, label: 'CLOSE', icon: 'del', when: () => !!lo().tip, tip: 'Close the card', gen: () => ({}), run: () => { lo().tip = null; } },
-  { id: 'lo.sheet', args: { args: 'obj?', cmd: 'str?', i: 'int?', k: 'int?', kind: 'str', mode: 'str?', op: 'int?', page: 'str?', slot: 'int?', t: 'int?', title: 'str?' }, label: (c, a) => (SHEET_NAMES[a.kind] || [])[0] || 'A LIST', icon: (c, a) => (SHEET_NAMES[a.kind] || [])[1] || 'more16',
+  { id: 'lo.sheet', args: { args: 'obj?', cmd: 'str?', i: 'int?', k: 'int?', kind: 'str', mode: 'str?', op: 'int?', p: 'int?', page: 'str?', slot: 'int?', t: 'int?', title: 'str?' }, label: (c, a) => (SHEET_NAMES[a.kind] || [])[0] || 'A LIST', icon: (c, a) => (SHEET_NAMES[a.kind] || [])[1] || 'more16',
     when: (c, a) => !!SHEETS[a.kind] && (a.kind !== 'pick' || !!C.get(a.cmd)) && (a.kind !== 'views' || !!(LO.page(a.page) || {}).views), tip: (c, a) => (SHEET_NAMES[a.kind] || [])[2] || 'A list',
     gen: (c, r) => { const ks = Object.keys(SHEETS).filter(k => k !== 'pick' && k !== 'views'), kind = ks[rnd(r, ks.length)]; return Object.assign({ kind }, /^slot/.test(kind) ? { slot: rnd(r, 3), mode: r() < 0.5 ? 'move' : 'copy' } : {}); },
     run: (c, a) => { lo().sheet = Object.assign({}, a, { sc: { y: 0, v: 0 } }); } },
