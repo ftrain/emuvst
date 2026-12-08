@@ -302,9 +302,9 @@ New requests go here, at the end, in the order they came; the roadmap above come
       OFF (a song version bump, with a test that the old songs play the same notes).
     - Not on a drum track, as now; LO-RES gets the tab too.
 
-## Last (Paul, 2026-12-07): the visual changes, LO-RES and accessibility
+## Last (Paul, 2026-12-07): the visual changes, LO-RES, accessibility and modern skins
 
-Paul: "Do the visual changes for lores and accessibility ... last." These come after everything above, section 14
+Paul: "Do the visual changes for lores and accessibility and modern skins last." These come after everything above, section 14
 included, in this order (their numbers kept, so references to them still hold).
 
 ### 3. LO-RES fills any iPhone, and turns on its side
@@ -355,3 +355,11 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
   Windows (a multi-size ICO, 16 to 256), Linux (hicolor PNGs and an SVG, a .desktop file). One master drawing, each
   exported by a script.
 - Done: the study written; the editor in use; every icon passed by Paul's eye; the app icons in every format.
+
+### Modern skins (Paul, 2026-12-07)
+
+- Skins beside the 1988 look: the same pages and commands, drawn modern (flat, high-resolution type and vectors, light
+  and dark, the system's own fonts and accent colour), chosen in SETUP and kept per machine, not per song.
+- Built on section 8's layers: a skin is a surface (or a theme of one) that only reads the model and runs commands, so
+  the 1988 machine stays the default and nothing it does changes.
+- Done: at least one modern skin walked by the UI tests as HI-RES is (every page, the layout lint, the tooltips).
