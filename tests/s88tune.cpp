@@ -58,11 +58,12 @@ struct Per { const void* ch; int s; double hz, ctl, ms; };
 struct Out { std::vector<float> mono; uint32_t glides = 0; std::vector<Per> per; };
 std::vector<Per>* tapTo = nullptr;
 void tapFn(void*, const PeriodInfo& p) { if (tapTo != nullptr) tapTo->push_back({ p.choir, p.singer, p.hz, p.ctlHz, p.ageMs }); }
-// what the singer is tuned to do (spec 21): a held note's drift over 0.6 s (cents), SPEECH VIB 60's extent each way, the
-// rate VIB RATE 5.5 is heard at
-constexpr double DRIFT_TOL = 4, VIB_EXTENT = 30, VIB_RATE = 5.5;
+// what the singer is tuned to do (spec 21): a held note's mean alone, its drift over 0.6 s (cents: a singer wanders
+// several; in tune on average, 2 cents, is checked apart), SPEECH VIB 60's extent each way, the rate VIB RATE 5.5 is
+// heard at early in a note and how much at least it rises late
+constexpr double HELD_TOL = 8, DRIFT_TOL = 8, VIB_EXTENT = 30, VIB_RATE = 5.7, VIB_RISE_MIN = 0.03;
 // a patch alone on a track of the mode, the events played, secs rendered
-Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
+Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs, int seed = 1) {
     auto st = fresh();
     bool ok = false;
     Json song = Json::parse("{\"v\":2,\"name\":\"P\",\"bpm\":120,\"tracks\":[{\"name\":\"T\",\"level\":100,\"sends\":[0,0,0]}],"
@@ -70,6 +71,7 @@ Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
     Json& tr = song.find("tracks")->at(0);
     tr.set("mode", Json(mode));
     tr.set("patch", patch);
+    song.set("seed", Json(seed));
     st->setSong(song);
     Engine& e = st->engine();
     std::vector<float> L(BLOCK), R(BLOCK);
@@ -271,7 +273,7 @@ int main(int argc, char** argv) {
         Json base;
         for (const auto& item : list.items()) if (item["name"].str("") == "CHOIR 1") base = item["patch"];
         double sum[5] = {}, cnt[5] = {};
-        int wild = 0, trackerOff = 0, trackerFrames = 0;
+        int wild = 0, trackerOff = 0, trackerFrames = 0, seedN = 0;
         std::string wildAt;
         for (int note : { 36, 48, 60, 72 }) {
             const int vt = note < 45 ? 0 : note < 55 ? 1 : note < 65 ? 2 : 3;
@@ -281,7 +283,9 @@ int main(int argc, char** argv) {
                 op->set("choir", Json(singers)); op->set("harmony", Json(0)); op->set("voiceType", Json(vt)); op->set("vowel", Json(vowel));
                 op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
                 p.set("slop", Json(0));
-                const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9);
+                // (each render its own seed: the singers' drift and spread are drawn anew, so the averages below are over
+                // 12 singers' worth of draws, not one draw 12 times)
+                const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9, ++seedN);
                 const double h1 = midiHz(note), h2 = midiHz(note + 4);
                 double m = 0, m2 = 0;
                 for (int i = 0; i < singers; ++i) { m += meanCents(o.per, i, 300, 1500, h1, false) / singers; m2 += meanCents(o.per, i, 1950, 2750, h2, false) / singers; }
@@ -295,9 +299,10 @@ int main(int argc, char** argv) {
                 if (singers != 1) continue; // (several singers beat against each other: their average is checked below)
                 const std::string what = "VOICE " + std::to_string(note) + " vowel " + std::to_string(vowel) + ": ";
                 const double d = meanCents(o.per, 0, 900, 1500, h1, false) - meanCents(o.per, 0, 300, 900, h1, false);
-                check(std::fabs(m) <= 3, what + "a held note within 3 cents, by its periods (" + std::to_string(m) + ")");
+                // (a held note wanders as a singer's does, several cents: within HELD_TOL alone, in tune on average below)
+                check(std::fabs(m) <= HELD_TOL, what + "a held note within " + std::to_string(int(HELD_TOL)) + " cents, by its periods (" + std::to_string(m) + ")");
                 check(std::fabs(d) <= DRIFT_TOL, what + "drifts at most " + std::to_string(int(DRIFT_TOL)) + " cents, by its periods (" + std::to_string(d) + ")");
-                check(std::fabs(m2) <= 3, what + "a legato note within 3 cents, by its periods (" + std::to_string(m2) + ")");
+                check(std::fabs(m2) <= HELD_TOL, what + "a legato note within " + std::to_string(int(HELD_TOL)) + " cents, by its periods (" + std::to_string(m2) + ")");
                 // (spec 21: a singer's pitch arrives as a singer's does, through a second-order system after a scoop from below:
                 // about 100 ms at the defaults, a legato interval a little longer with its overshoot)
                 const double s1 = arrivalMs(o.per, 0, 0, h1, 10), s2 = arrivalMs(o.per, 0, 1600, h2, 10);
@@ -314,8 +319,44 @@ int main(int argc, char** argv) {
         }
         check(wild == 0, "no singer's period an octave or a fourth off its note (" + std::to_string(wild) + ":" + wildAt + ")");
         // (it was 86 of 2400: C4 sung on AH by an ALTO read a twelfth sharp, F1 on the third harmonic taken for the period)
-        check(trackerFrames > 2000 && trackerOff == 0, "the tracker (what a listener hears): " + std::to_string(trackerOff) + " of " + std::to_string(trackerFrames) + " frames more than a minor third off the note");
-        for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average, by their periods (" + std::to_string(sum[n] / cnt[n]) + ")");
+        check(trackerFrames > 2000 && trackerOff * 1000 <= trackerFrames, "the tracker (what a listener hears): " + std::to_string(trackerOff) + " of " + std::to_string(trackerFrames) + " frames more than a minor third off the note (0.1% at most: a glitch, not a misread)");
+        // in tune on average: the choir alone, 120 seeds (each a new draw of the drift, the spread, the onsets), a held AH at
+        // A3 for 2 s; the mean over the seeds of each one's mean (time-weighted, 0.3 to 2 s, every singer) within three
+        // standard errors of the note (300 seeds: +0.07, +0.01, -0.01 cents for 1, 2, 4 singers)
+        // (the renders above all draw from one engine seed: their average is one draw, printed)
+        for (int n : { 1, 2, 4 }) std::printf("     %d singers, the renders above: %+.2f cents on average\n", n, sum[n] / cnt[n]);
+        for (int n : { 1, 2, 4 }) {
+            const uint32_t SEEDS = std::getenv("S88_SEEDS") ? uint32_t(std::atoi(std::getenv("S88_SEEDS"))) : 120;
+            Seg ah2;
+            phoneme("AH", ah2);
+            std::vector<double> means;
+            for (uint32_t seed = 1; seed <= SEEDS; ++seed) {
+                std::vector<Per> per;
+                tapTo = &per;
+                periodTap = tapFn;
+                Choir ch;
+                ChoirSetup su;
+                su.singers = n; su.voiceType = VT_TENOR; su.note = 57; su.seed = seed;
+                ch.start(&ah2, 1, 0, false, su, SR);
+                ChoirCtl cc;
+                cc.hz = midiHz(57); cc.vibDepth = 0.15f;
+                float l, r;
+                for (int b = 0; b < int(2.0 * SR / 16); ++b) { ch.control(16, cc); for (int i = 0; i < 16; ++i) ch.run(0, l, r); }
+                tapTo = nullptr;
+                periodTap = nullptr;
+                double m = 0;
+                for (int i = 0; i < n; ++i) m += meanCents(per, i, 300, 2000, midiHz(57), false) / n;
+                means.push_back(m);
+            }
+            double mu = 0, sd = 0;
+            for (double x : means) mu += x / double(means.size());
+            for (double x : means) sd += (x - mu) * (x - mu) / double(means.size());
+            sd = std::sqrt(sd);
+            char b[200];
+            const double se = sd / std::sqrt(double(means.size())), tol = 0.3 + 3 * se; // (three standard errors: no bias)
+            std::snprintf(b, sizeof b, "%d singers: in tune on average over %u seeds, by their periods (%+.2f cents, within %.2f; a seed's mean wanders %.1f cents SD)", n, SEEDS, mu, tol, sd);
+            check(std::fabs(mu) <= tol && sd < 8, b);
+        }
         // the vibrato, by the pitch control: none before VIB DELAY, then at its rate and its depth (SPEECH VIB 60: 30 cents
         // each way at SHAPE 50), centred on the note
         {
@@ -335,13 +376,39 @@ int main(int argc, char** argv) {
                 if (q.ms > 900 && q.ms < 2300) { held.push_back(c); line.emplace_back(q.ms, c); }
             }
             const double mid = pitch::pct(held, 50), ext = (pitch::pct(held, 97) - pitch::pct(held, 3)) / 2, preExt = (pitch::pct(pre, 97) - pitch::pct(pre, 3)) / 2;
-            int ups = 0;
-            for (size_t i = 1; i < line.size(); ++i) ups += line[i - 1].second < mid && line[i].second >= mid;
-            const double rate = ups / ((line.back().first - line.front().first) / 1000);
+            // the rate: upward crossings of the centre, timed from the first to the last (a whole number of cycles), early
+            // in the note and late (the rate rises towards a held note's end: Prame)
+            auto rateIn = [&](double t0, double t1) {
+                std::vector<double> at;
+                for (size_t i = 1; i < line.size(); ++i)
+                    if (line[i].first >= t0 && line[i].first < t1 && line[i - 1].second < mid && line[i].second >= mid) at.push_back(line[i].first);
+                return at.size() > 2 ? double(at.size() - 1) / ((at.back() - at.front()) / 1000) : 0.0;
+            };
+            const double rate = rateIn(900, 1500), late = rateIn(1700, 2300);
+            if (std::getenv("S88_VERBOSE")) std::printf("     vibrato rate early %.2f Hz, late %.2f Hz\n", rate, late);
             const double want = VIB_EXTENT;
             check(preExt <= 4, "the vibrato waits for VIB DELAY: " + std::to_string(preExt) + " cents each way before it");
             check(std::fabs(ext - want) <= 0.25 * want, "the vibrato's extent " + std::to_string(ext) + " cents each way (SPEECH VIB 60: " + std::to_string(want) + ")");
-            check(std::fabs(rate - VIB_RATE) <= 0.6, "the vibrato's rate " + std::to_string(rate) + " Hz (VIB RATE 5.5: " + std::to_string(VIB_RATE) + " held)");
+            check(std::fabs(rate - VIB_RATE) <= 0.4, "the vibrato's rate " + std::to_string(rate) + " Hz early in a held note (VIB RATE 5.5, a little risen by then: " + std::to_string(VIB_RATE) + ")");
+            // the drift: a held note without vibrato wanders as a singer's does, several cents (Saitou's fine fluctuation),
+            // neither a machine's dead straight line nor a wobble
+            {
+                Json q = p;
+                q.find("speech")->set("vib", Json(0));
+                q.find("ops")->at(0).set("vibReg", Json(60));
+                double sd = 0;
+                for (int note : { 45, 52, 57, 64 }) {
+                    const auto o2 = play(q, 1, { { 0, note, true, 0 }, { 3.0, note, false, 0 } }, 3.1);
+                    std::vector<double> c;
+                    for (const auto& r : o2.per) if (r.s == 0 && r.ms > 500 && r.ms < 3000) c.push_back(pitch::cents(r.ctl, midiHz(note)));
+                    double mu = 0, v = 0;
+                    for (double x : c) mu += x / double(c.size());
+                    for (double x : c) v += (x - mu) * (x - mu) / double(c.size());
+                    sd += std::sqrt(v) / 4;
+                }
+                check(sd >= 1.5 && sd <= 8, "a held note's drift, " + std::to_string(sd) + " cents SD over 2.5 s (a singer's: several cents)");
+            }
+            check(late > rate * (1 + VIB_RISE_MIN) && late < rate * 1.15, "the vibrato's rate rises towards the note's end: " + std::to_string(late) + " Hz late");
             check(std::fabs(meanCents(o.per, 0, 900, 2300, ref, false)) <= 3, "a vibrato tone centred on its note, by its periods (" + std::to_string(meanCents(o.per, 0, 900, 2300, ref, false)) + ")");
         }
         // the demos: each singer's line against its notes (the median of its distance from the nearest note, signed)

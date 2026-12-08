@@ -78,18 +78,24 @@ inline std::vector<Frame> track(const std::vector<float>& x, double sr, double h
         }
         // a formant on one harmonic (F1 on H3: an ALTO's AH at C4) makes a dip at that harmonic's period under the
         // threshold; the period itself, three or four times it, dips far deeper. Take it when it is clearly deeper (a third
-        // of the depth or less, and as clean as a period is: under 0.04) and twice the lag is no period (no dip there
-        // as deep as the first): a true period's multiples are periods too, and are left alone. Only after a shallow dip
-        // (a clean period's is near 0, and so is every multiple's), only under 1 kHz (where the coarse lag is long enough
-        // that its rounding does not make a dip shallow). (Twice the lag, F1 on H2, can't be told from a period that
-        // moves, a glide, by the dips alone: it is not taken)
+        // of the depth or less, and as clean as a period is: under 0.04). Only after a shallow dip (a clean period's is
+        // near 0, and so is every multiple's) and only under 1 kHz (where the coarse lag is long enough that its rounding
+        // does not make a dip shallow). Twice the lag (F1 on H2) is not taken: a period that moves, a glide, can dip
+        // deeper at twice itself, and the dips alone can't tell the two apart
         auto dipNear = [&](int c) { int lo = c; for (int t = c - 1; t <= c + 1; ++t) if (dn[size_t(t)] < dn[size_t(lo)]) lo = t; return lo; };
-        if (dn[size_t(best)] > 0.08 && best >= 12 && 2 * best + 1 < tmax4 && dn[size_t(dipNear(2 * best))] > dn[size_t(best)])
+        if (dn[size_t(best)] > 0.08 && best >= 12)
             for (int k = 3; k <= 4; ++k) {
                 const int c = best * k;
                 if (c + 1 >= tmax4) break;
                 const int lo = dipNear(c);
-                if (dn[size_t(lo)] < 0.3 * dn[size_t(best)] && dn[size_t(lo)] < 0.04) { best = lo; break; }
+                if (dn[size_t(lo)] < 0.3 * dn[size_t(best)] && dn[size_t(lo)] < 0.04) {
+                    // (the first dip may have been twice a harmonic's lag, 2T/3: then three times it is 2T; the period is
+                    // the shortest lag there as clean)
+                    const int first = best;
+                    best = lo;
+                    for (int d = 2; d <= 3; ++d) { const int q = dipNear(lo / d); if (lo / d > first && dn[size_t(q)] < 0.04) { best = q; break; } }
+                    break;
+                }
             }
         f.ap = dn[size_t(best)];
         if (f.ap > maxAp) { out.push_back(f); continue; }

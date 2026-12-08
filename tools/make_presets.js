@@ -329,7 +329,10 @@ P('BELL', 'TABLE BELLS', { ops: [tab('BELLS', { pos: 0, env: env(0, 3000, 0, 150
 // ======================================================================= VOX: the formant choir
 const VT = { BASS: 0, TENOR: 1, ALTO: 2, SOPRANO: 3, ROBOT: 4, WHISPER: 5 }, HM = { UNISON: 0, OCTAVES: 1, FIFTHS: 2, TRIAD: 3, SPREAD: 4 };
 const vox = (name, o, lyric, extra) => P('VOX', name, Object.assign({ filter: 'OFF', width: 70, speech: { rate: 100, size: 100, vib: 30, glide: 35 } }, o), Object.assign({ lyric }, extra || {}));
-vox('VOX LEAD', { ops: [voice({ choir: 1, voiceType: VT.TENOR, env: env(20, 600, 90, 250) })] }, 'listen to the river in the night');
+// the soloists (ENGINE-REVIEW 5): a soloist's vibrato, not a choir's straight tone. Prame (JASA 1994, 1997) measured about
+// 70 cents each way in professional singers, pop and choral far less: VOX LEAD 40 (SPEECH VIB 80), SOPRANO 50 (100, the
+// opera's, in after 100 ms: an opera singer vibrates almost from the start). The choirs keep their 15
+vox('VOX LEAD', { ops: [voice({ choir: 1, voiceType: VT.TENOR, env: env(20, 600, 90, 250) })], speech: { rate: 100, size: 100, vib: 80, glide: 35 } }, 'listen to the river in the night');
 vox('CHOIR 1', { ops: [voice({ choir: 1, voiceType: VT.ALTO, harmony: HM.UNISON, env: env(60, 800, 90, 500) })] }, 'ooh ah ooh ah');
 vox('CHOIR 2', { ops: [voice({ choir: 2, voiceType: VT.TENOR, harmony: HM.OCTAVES, env: env(80, 800, 90, 600) })] }, 'ah ah ah ah');
 vox('CHOIR 3', { ops: [voice({ choir: 3, voiceType: VT.ALTO, harmony: HM.TRIAD, env: env(100, 900, 90, 700) })] }, 'glory glory hallelujah');
@@ -337,7 +340,7 @@ vox('CHOIR 4', { ops: [voice({ choir: 4, voiceType: VT.SOPRANO, harmony: HM.TRIA
 vox('FIFTHS CHOIR', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.FIFTHS, env: env(150, 1000, 90, 900) })] }, 'kyrie eleison');
 vox('SPREAD CHOIR', { width: 100, ops: [voice({ choir: 4, voiceType: VT.ALTO, harmony: HM.SPREAD, env: env(200, 1000, 90, 1200) })] }, 'ooh ooh ooh ooh');
 vox('BASS SINGERS', { ops: [voice({ choir: 3, voiceType: VT.BASS, harmony: HM.OCTAVES, env: env(40, 800, 90, 400) })] }, 'dum dum dum doo');
-vox('SOPRANO', { ops: [voice({ choir: 1, voiceType: VT.SOPRANO, env: env(40, 800, 90, 500) })] }, 'ave maria');
+vox('SOPRANO', { ops: [voice({ choir: 1, voiceType: VT.SOPRANO, vibDelay: 100, env: env(40, 800, 90, 500) })], speech: { rate: 100, size: 100, vib: 100, glide: 35 } }, 'ave maria');
 vox('ROBOT CHOIR', { bits: 10, ops: [voice({ choir: 3, voiceType: VT.ROBOT, harmony: HM.TRIAD, env: env(10, 400, 90, 200) })] }, 'we are the machine we are the sound');
 vox('WHISPER', { ops: [voice({ choir: 2, voiceType: VT.WHISPER, breath: 90, env: env(40, 500, 80, 400) })] }, 'come home in the night');
 vox('CHANT BASSES', { ops: [voice({ choir: 4, voiceType: VT.BASS, harmony: HM.UNISON, vowel: -20, env: env(250, 2000, 90, 1500) })], speech: { rate: 80, size: 110, vib: 10, glide: 60 } }, 'ah men ah men', { note: 'the ison: low voices holding the final' });

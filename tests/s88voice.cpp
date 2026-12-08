@@ -435,10 +435,12 @@ int main() {
             rig.song(patchVib(voiceOpX(1, std::string("\"engine\":1,\"len\":17.5,\"vibReg\":100,\"scoop\":0,\"vsq\":") + (k ? "100" : "0") + ",\"pos\":" + std::to_string(x) + ",\"posY\":" + std::to_string(y)), 0), 0, "ah");
             const auto v = rig.hold(36, 1.4);
             const auto fm = fmeas::formants(v, size_t(0.5 * SR), 32768, 440 * std::pow(2.0, (36 - 69) / 12.0), SR, 4000);
-            // (F2: the strongest peak over F1; a ripple in the deep valley between an EE's F1 and F2 is a peak too)
+            // (F2: the strongest peak over 900 Hz, above any F1 here; a ripple in the deep valley between an EE's F1 and F2
+            // is a peak too, and at C2 a drifting pitch can split an EE's F1 in two, 123 and 253 Hz: "over the first peak"
+            // took the second half of F1)
             const auto hh = fmeas::harmonics(v, size_t(0.5 * SR), 32768, 440 * std::pow(2.0, (36 - 69) / 12.0), SR, 4000);
             double best = -1e9;
-            for (size_t q = 1; q < fm.size(); ++q) { const size_t hi = size_t(std::lround(fm[q] / (440 * std::pow(2.0, (36 - 69) / 12.0)))) - 1; if (hi < hh.size() && hh[hi] > best) { best = hh[hi]; f2[k] = fm[q]; } }
+            for (size_t q = 0; q < fm.size(); ++q) { if (fm[q] < 900) continue; const size_t hi = size_t(std::lround(fm[q] / (440 * std::pow(2.0, (36 - 69) / 12.0)))) - 1; if (hi < hh.size() && hh[hi] > best) { best = hh[hi]; f2[k] = fm[q]; } }
         }
         char b[200];
         std::snprintf(b, sizeof b, "the vowel square: AH pulled to EE's corner moves F2 from %.0f to %.0f Hz", f2[0], f2[1]);

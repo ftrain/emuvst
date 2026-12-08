@@ -57,6 +57,7 @@ struct Singer {
     bool pitchOn = false;
     // the vibrato (its phase, the random walks on its rate and depth) and the slow drift
     float vibPh = 0, vibRw = 0, vibDw = 0, drift = 0;
+    float flPh = 0; // FLUTTER's place in its three sines (s): each singer its own
     // the glottis, chosen at each closure: phase in the period, the period, the tables, the amplitude
     double ph = 0, dph = 0;
     int row = 0, mip = 0, len = 64, parity = 0, fryLeft = 0;
@@ -183,11 +184,11 @@ private:
     float atkMs = 25, relMs = 30; // the syllable's envelope: in at a word's start, out at its end
     float agcPw = 0, agcK = 0;
     ChoirCtl c;                   // this block's
-    float effortNow = 50, scoopNow = 0, tiltHz = 0, levelK = 1, aspK = 0, leakK = 0;
+    float effortNow = 50, scoopNow = 0, tiltHz = 0, levelK = 1, aspK = 0;
     float inhaleMs = 0, inhaleLen = 0, inhaleAmt = 0; // BREATH SYNC: the breath before the phrase
     Bp inhaleBp;
     uint32_t nrng = 1;
-    bool anyTube = false, anyFof = false;
+    bool anyTube = false;
     double tubeRate = 0;
     float tubeLpK = 1;
     float tSrc[4] = {}, tFlow[4] = {}, tAsp[4] = {}, tFric[4] = {}, tNoise[4] = {}, tAv[4] = {};

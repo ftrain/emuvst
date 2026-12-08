@@ -22,6 +22,13 @@ constexpr float TUBE_GAIN = 0.55f; // TUBE's radiated sound to KLATT's level (th
 constexpr float TUBE_ASP = 0.6f;  // the aspiration into the tube's glottis
 constexpr float FOF_GAIN = 4.5f;  // FOF's grains to KLATT's level
 constexpr float FOF_LO = 1.0f;    // FOF's source below F1 (the fundamental) to KLATT's
+// the pitch's fine fluctuation (ENGINE-REVIEW 5): FLUTTER, Klatt and Klatt's (JASA 1990, KLSYN88) three incommensurate
+// sines, F0 x (1 + FLUTTER x their sum) (Klatt's FL about 7: 3 cents RMS, 7 at most), in place of 30% of the white jitter
+// (JITTER_K); the drift's walk six times what it was (DRIFT_K: about 3.5 cents SD on a held note, Saitou's fine
+// fluctuation, a singer's held note wandering several cents); the vibrato's rate rising 10% over two seconds of a held
+// note (Prame, JASA 1994)
+constexpr double FLUTTER = 0.0014;
+constexpr float JITTER_K = 0.7f, DRIFT_K = 6.f, VIB_RISE = 0.1f;
 
 // formant transitions (ms) between two kinds of segment, as Klatt's rules have them roughly
 float transMs(char a, char b) {
@@ -108,7 +115,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     stepMs = 10 * std::max(0.1f, su.rate / 100);
     transK = std::clamp(su.glide / 35, 0.2f, 4.f);
     breath = ti.breath;
-    jitter = ti.jitter;
+    jitter = ti.jitter * JITTER_K;
     shimmer = ti.shimmer;
     vibD = ti.vibDepth;
     vibR = ti.vibRate;
@@ -183,6 +190,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
         g.rdK = n > 1 ? 1 + rdDev[i] * unlike : 1;
         g.vibK = n > 1 ? 1 + vibDev[i] * unlike : 1;
         g.vibPh = float(i) * 1.7f;
+        g.flPh = float(i) * 0.731f;
         g.engine = std::clamp(su.engines[i], 0, SE_COUNT - 1);
         g.wait = legato ? 0 : onset[i] + inhaleLen;
         g.rng = su.seed * 2654435761u + uint32_t(i) * 40503u + 1;
@@ -498,6 +506,10 @@ void Choir::period(Singer& s) {
     double f0 = 440.0 * std::exp2(semis / 12);
     if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
     const double ctlHz = f0;
+    if (!robot) { // FLUTTER: slow, as a real glottis's period wanders (not the white jitter's period to period)
+        const double tt = ageMs / 1000 + s.flPh;
+        f0 *= 1 + FLUTTER * (std::sin(2 * PI * 12.7 * tt) + std::sin(2 * PI * 7.1 * tt) + std::sin(2 * PI * 4.7 * tt));
+    }
     // (jitter steadies up high: a head voice's periods are as even in time as a chest voice's, so less in proportion; and
     // a period's error rings in an F1 tuned near the pitch, heard as a rough second pitch an octave down)
     s.jit = 1 + jitter * clampf(1 - float(f0 - 500) / 300, 0.1f, 1) * rnd(s.rng);
@@ -659,9 +671,16 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         const float sdt = float(std::sqrt(dt));
         s.vibRw += -s.vibRw * float(dt / 0.6) + reg * 1.1f * sdt * gauss(s.rng);
         s.vibDw += -s.vibDw * float(dt / 0.8) + reg * 1.1f * sdt * gauss(s.rng);
-        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * (1 + 4 * wobble) * sdt * gauss(s.rng); // (about a cent; WOBBLE: up to ten)
-        s.vibPh += float(2 * PI * c.vibRate * vibR * s.vibK * (1 + 0.06f * s.vibRw) * dt);
+        s.drift += -s.drift * float(dt / 1.5) + (0.005f + 0.012f * reg) * 1.4f * DRIFT_K * (1 + 1.5f * wobble) * sdt * gauss(s.rng); // (about 3.5 cents; WOBBLE: up to ten)
+        s.vibPh += float(2 * PI * c.vibRate * vibR * s.vibK * (1 + 0.06f * s.vibRw) * (1 + VIB_RISE * smoothstep(float((ageMs - c.vibDelay) / 2000))) * dt);
         if (s.vibPh > float(2 * PI)) s.vibPh -= float(2 * PI);
+    }
+    // JUST: singers tuning to each other listen to each other, and their slow drift goes together (the ensemble's
+    // pitch wanders, its intervals don't); the fast flutter stays each one's own
+    if (c.just > 0 && n > 1) {
+        float m = 0;
+        for (int i = 0; i < n; ++i) m += sg[i].drift / float(n);
+        for (int i = 0; i < n; ++i) sg[i].drift += (m - sg[i].drift) * c.just / 100;
     }
     const float k = float(frameAt / frameLen);
     for (int i = 0; i < n; ++i) {
@@ -789,8 +808,8 @@ float Choir::fofRun(Singer& s, float src, float aspN, float av, float ah, float 
             ++g.age;
         }
     // the breath and the H: noise through band-passes at F1..F3
-    const float n = aspN * (ah * 0.9f + aspK * av * 0.6f);
-    if (n != 0) y += (s.fn[0].run(n) + 0.7f * s.fn[1].run(n) + 0.4f * s.fn[2].run(n)) * 2.5f;
+    const float nz = aspN * (ah * 0.9f + aspK * av * 0.6f);
+    if (nz != 0) y += (s.fn[0].run(nz) + 0.7f * s.fn[1].run(nz) + 0.4f * s.fn[2].run(nz)) * 2.5f;
     if (av > 0.25f && type != VT_WHISPER) { s.pw += (y * y / (av * av) - s.pw) * agcPw; s.voiced = true; }
     float out = y * s.agc * 0.55f;
     if (s.whG > 0) out += s.wh.run(y) * s.whG * 2.5f * s.agc;

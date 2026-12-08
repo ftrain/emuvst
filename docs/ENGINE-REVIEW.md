@@ -453,6 +453,13 @@ length"; it runs with `seconds: 60`.) And the 50 ms speed check is made on RIVER
    before each lands.
    - CPU: none measurable (per-period and per-control-block arithmetic).
 
+**Status (2026-12-08).** Steps 1 and 2 landed bit for bit: `periodTap` (Speech.h) gives tests/s88tune.cpp each period's
+F0; the tracker low-passes with a 97-tap windowed sinc before decimating, and its "three or four times a shallow dip"
+rule fixed CHOIR 1's misread (a twelfth sharp, not the fourth flat, which did not reproduce): 86 of 2400 frames off, now
+0. Sections 1 and 5 of s88tune still fold octaves (they count them). Step 3 landed (vibrato rise, FLUTTER, drift x6, the
+soloists' vibrato; JUST locks the singers' drift); 18 VOICE presets and 4 songs moved. Not done: the SWIPE' perceptual
+tracker and the PREPARATION dip.
+
 ---
 
 ## 6. Cheap CPU and memory, bit-exact (7)
