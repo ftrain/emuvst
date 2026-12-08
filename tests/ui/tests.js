@@ -18,7 +18,7 @@ module.exports = (H, assert) => {
 
   T['boots with the demo song'] = async () => {
     assert(M.song && M.song.tracks.length >= 1, 'a song');
-    assert.strictEqual(V.pages.length, 11, 'eleven pages (PERFORM is a view of ARRANGE; DRIVER has no tab; VOICE is an operator of SOUND), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
+    assert.strictEqual(V.pages.length, 12, 'twelve pages (PERFORM is a view of ARRANGE; DRIVER has no tab; VOICE is an operator of SOUND; VID is the VSE-88), got ' + V.pages.map(p => p.key)); assert(!V.page('perform') || V.page('perform').key === 'arrange', '#perform opens ARRANGE');
     assert.strictEqual(M.song.v, 3, 'migrated to version 3');
   };
   T['every page draws, in every kind of track'] = async () => {

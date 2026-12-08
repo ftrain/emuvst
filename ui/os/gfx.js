@@ -343,5 +343,14 @@ G.pixmap = (key, n, m, sc, cell, x, y) => {
 };
 
 // ======================================================================= images (thumbnails, previews)
+// a picture made elsewhere (the VSE-88's frames, ui/os/vid.js): RGBA bytes into a canvas of its own, drawn by G.image.
+// null where there is no canvas to make (a test without one)
+G.rgbaCanvas = (w, h) => {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const c = document.createElement('canvas'); if (!c || !c.getContext) return null;
+  c.width = w; c.height = h; const cg = c.getContext('2d'); if (!cg || !cg.createImageData || !cg.putImageData) return null;
+  const img = cg.createImageData(w, h); if (!img || !img.data) return null;
+  return { canvas: c, put: bytes => { img.data.set(bytes); cg.putImageData(img, 0, 0); } };
+};
 G.image = (img, x, y, w, h) => { try { g.imageSmoothingEnabled = false; g.drawImage(img, snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); } catch (e) { /* not ready */ } };
 })();

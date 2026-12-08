@@ -4883,11 +4883,10 @@ are. Clips travel as card data (a VIDEO card), not inside the song.
    a chord as a mono synth, newest note first.
 4. **No VIDEO track** (43.4): sound tracks send to the VID bus; video lanes on any pattern.
 5. **Zoom about the centre** (43.2).
-6. **The VID tab is laid out like MIX**: the picture across the top (320x200 at 2x on HI-RES), under it four channel
-   strips (source and its bank, treatment, envelope, position and zoom, fader, blend, mute and solo, the strip's cost
-   in cycles) and the master's strip at the right (TRAILS, FRAME ECHO, STROBE, SCANLINES, the budget's meter and the
-   frame rate now). A strip's source opens a card as SOUND's operators do (EXPAND for a generator's own controls). No
-   knobs: bars and spinners, as MIX. LO-RES later, with the rest of LO-RES.
+6. **The VID tab**: the picture at 2x, four channel strips (source, blend, mute and solo, fader, the track whose
+   notes play it), the master (the frame rate, the budget's meter), and the card of the channel picked (its
+   generator's seed and speed, position and zoom, envelope). No knobs: bars and numbers, as MIX. LO-RES later, with
+   the rest of LO-RES. As built: 43.7.
 
 Tests (`vse88`): the blends' sums on 15-bit colours and opacity's ends; the 4-to-5-bit widening; the envelope's
 attack, sustain and release by frames; KEY-OVER's transparent colour; pitch (another class other colours, an octave the same colours at another
@@ -4896,3 +4895,41 @@ counted as drawn; the budget (one channel at 30 fps, four PLASMAs
 (three multiplied) at 10, every shown frame whole and held between, a muted channel's cycles given back, 25 fps's larger
 budget); the same seed the same frames and another seed others; a frame checksum after 60 frames as a golden; video
 RAM within 512 KB.
+
+### 43.7 The chip in the browser and the VID tab (2026-12-08, as built)
+
+**Its own module.** `src/vse88/VseApi.cpp` is the chip's C API (parameters by number, notes, a tick a frame period,
+the picture as RGBA, the cost, the budget, a checksum); `wasm/build_vse88.sh` builds it apart from the sound engine
+into `ui/vse88.js` and `ui/vse88.wasm` (29 KB). The screen loads it the first time VID opens. It never runs inside the
+AudioWorklet: audio cannot wait on it. `tests/vse88.test.mjs` (ctest `vse88wasm`) plays the native test's API scenario
+(`apiRun`) through the module and gets the native checksum, bit for bit; a frame takes about 1.4 ms.
+
+**The driver** (`ui/os/vid.js`, `V.vid`): each tick it pushes the song's video into the chip (four channels, fifteen
+numbers each), follows the notes and ticks the chip once a frame period of the time gone by (at most four at once;
+after a pause it goes on from now). For now it runs while VID (or its LO-RES card) is drawn. The notes come from the
+status the engine already sends (30 a second): for each track with `vid` set, the pattern it plays (`cur`), its step
+and pass (`playStep`, `playPass`), and the notes the engine's `render` says that pattern plays (the mangles' output,
+cached until the song changes), walked step by step from the last tick to this one: a note on at its step, off after
+its length. So the picture is a frame late, as 43.4 says, and the audio engine is untouched. Not yet: the chord
+track's moves (`render` gives the notes as written and mangled), the followers' syllables and level, and the lanes.
+
+**The song** (`os/doc/schema.js`): `song.video` = `{fps: 30 | 25, channels: [4 x {gen, seed, speed, fader, blend,
+mute, solo, env: {on, a, d, s, r}, x, y, zoom}]}`, made whole on the first edit (one undo step); `track.vid` 0..4. A
+song without `video` draws the defaults (channel 1 a PLASMA at full, the rest faded down) and saves nothing new.
+
+**The page** (`ui/os/views/v-vid.js`, wide, its tab after MIX's):
+- **The picture**, 640x400 (the chip's 320x200 at 2x), top left.
+- **The master** under it: 30 FPS or 25 FPS (`vid.fps`), and the budget's meter: the next frame's cost against a
+  frame's cycles (a line at each whole frame more; green within one frame, amber at two, red past), the frame rate it
+  makes, the frames drawn, video RAM, the notes sent.
+- **Four strips** down the right, a channel each: its number in its colour, SOURCE (`vid.gen`), BLEND (`vid.blend`),
+  MUTE, SOLO, the FADER bar (`vid.fader`), NOTES (`vid.from`: the track that plays it, one a channel), the note its
+  pitch comes from and its opacity now. A click on a strip picks it (`vid.sel`).
+- **The card** of the strip picked, under them: SEED, SPEED, X, Y, ZOOM, ENVELOPE (`vid.env`) and ATTACK, DECAY,
+  SUSTAIN, RELEASE (in frames; greyed while the envelope is off).
+- **LO-RES**: a card of MORE, VID, showing the picture alone; its controls wait for LO-RES's turn (`LO.EXCLUDE['vid.*']`).
+
+Tests: `tests/ui/vid.js` (the tab, the chip loaded, the controls on the page, the video made on the first edit and
+valid, undo and redo, the card following the strip, one track a channel, a track's note at its step taking the
+channel's pitch and opening its envelope, stopping releasing it, the meter at four PLASMAs saying 10 FPS, 25 FPS's
+budget, the video and the sends through a save and a load); the walk reaches every `vid.*` command.
