@@ -294,10 +294,12 @@ struct Folder {
 
 Json foldTracks(const Json& song) {
     if (!song["tracks"].isArray() || int(song["tracks"].size()) <= MAX) return song;
+    for (const Json& t : song["tracks"].items()) if (!t.isObject()) return song; // (not a track: the reader makes do with what it can, unfolded)
     Folder F;
     F.s = song;
     if (!F.s["scenes"].isArray()) F.s.set("scenes", Json::array());
     if (!F.s["sections"].isArray()) F.s.set("sections", Json::array());
+    for (auto& t : F.tracks().items()) if (!t["patterns"].isArray()) t.set("patterns", Json::array()); // (pats() needs one)
     while (F.nT() > MAX) {
         const int n = F.nT();
         bool done = false;

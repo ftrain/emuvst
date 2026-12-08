@@ -250,6 +250,10 @@ void Json::write(std::string& out) const {
         else {
             std::snprintf(b, sizeof b, "%.10g", num_);
             for (char* c = b; *c != 0; ++c) if (*c == ',') *c = '.'; // (a locale's decimal comma)
+            // (ten digits can round a fraction away: 55555555550.5 to 5.555555555e+10, a whole number, which dumps as
+            // one; written as that whole number now, so what is written reads back and writes the same)
+            const double r = std::strtod(b, nullptr);
+            if (r == std::floor(r) && std::fabs(r) < 1e15) std::snprintf(b, sizeof b, "%lld", (long long)r);
         }
         out += b;
         break;
