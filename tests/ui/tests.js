@@ -201,7 +201,7 @@ module.exports = (H, assert) => {
     const pads = K.hits.filter(h => h.layer === 1 && h.cmd === 'cell.pad'); assert.strictEqual(pads.length, 8, 'its eight pads in the menu');
     H.click(...H.center(pads[0])); H.frames(1);
     assert.strictEqual(window.S88Edits.scenePads(sc(), t), drop0 ^ 1, 'the kick dropped in the section\'s scene'); assert(K.menu && K.menu.id === 'song.cellmenu', 'the menu stays open');
-    await H.tick(1); if (M.engineV3) assert.strictEqual((sent().scenes.find(q => q.id === sc().id).padMute || [])[t] | 0, drop0 ^ 1, 'the engine has the scene\'s mask'); // (a version 2 engine has no scenes of its own)
+    await H.tick(1); assert.strictEqual((sent().scenes.find(q => q.id === sc().id).padMute || [])[t] | 0, drop0 ^ 1, 'the engine has the scene\'s mask');
     closeAll(); V.undo(); assert.strictEqual(window.S88Edits.scenePads(sc(), t), drop0, 'one undo');
     // ADD SCENE keeps the pads muted live
     C.exec('pad.mute', { t, pad: 6 }); const n = M.song.scenes.length; C.exec('scene.capture'); assert.strictEqual(M.song.scenes[n].padMute[t], window.S88Edits.livePads(tr()), 'a captured scene drops the pads muted live');
@@ -452,7 +452,7 @@ module.exports = (H, assert) => {
 
   // ------------------------------------------------------------------ perform
   T['perform: gestures ramp in the engine with the chosen smoothing'] = async () => {
-    U.perform.record = 0; H.page('perform'); U.perform.hold = 0; H.clickId('pf.smooth.' + D.SMOOTH.indexOf('1 BAR')); assert.strictEqual(M.song.perform.smooth, '1 BAR');
+    U.perform.record = 0; U.perform.play = 0; H.page('perform'); U.perform.hold = 0; H.clickId('pf.smooth.' + D.SMOOTH.indexOf('1 BAR')); assert.strictEqual(M.song.perform.smooth, '1 BAR');
     const n0 = H.calls.filter(c => c[0] === 'ramp').length;
     const c = H.hit('pf.CUTOFF.1'); H.drag(c.x + 2, c.y + c.h / 2, c.x + c.w - 4, c.y + c.h / 2); await H.tick(2);
     const ramps = H.calls.filter(c2 => c2[0] === 'ramp').slice(n0);

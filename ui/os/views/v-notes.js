@@ -105,7 +105,7 @@ const ghostNotes = (t, p) => {
   if (ghost.key !== key && !ghost.pending) {
     ghost.pending = true; const want = key;
     const done = notes => { ghost.pending = false; ghost.key = want; ghost.notes = Array.isArray(notes) ? notes : null; };
-    if (M.engineV3 && M.call) Promise.resolve(M.call('render', t, p)).then(r => done(Array.isArray(r) ? r : L.localBake(M.song, t, p)), () => done(L.localBake(M.song, t, p)));
+    if (M.call) Promise.resolve(M.call('render', t, p)).then(r => done(Array.isArray(r) ? r : L.localBake(M.song, t, p)), () => done(L.localBake(M.song, t, p)));
     else done(L.localBake(M.song, t, p));
   }
   return ghost.notes;

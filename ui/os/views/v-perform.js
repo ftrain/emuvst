@@ -124,7 +124,7 @@ function gesture(c, value, final, smooth, a = {}) {
   if (record && c.t != null && c.P.lane) return recordLane(c.t, c.P.lane, { pts, step0: mo.step0 }, c, play);
   if (c.i < 0) return valueOf(c) === value ? [] : setOps(c, value);
   // the engine: ONCE ramps over the SMOOTH length in musical time (Engine::ramp); LOOP and PING-PONG play the motion
-  if (play !== 'ONCE' && M.engineV3 && M.call && pts.length > 1) { M.call('motion', c.i, pts, play); return []; }
+  if (play !== 'ONCE' && M.call && pts.length > 1) { M.call('motion', c.i, pts, play); return []; }
   V.ramp(c.i, value, sm);
   return M.call ? (sm === 'JUMP' && valueOf(c) !== value ? setOps(c, value) : []) : setOps(c, value);
 }

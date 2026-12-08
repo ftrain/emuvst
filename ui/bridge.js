@@ -233,14 +233,14 @@ const withGrooves = (k, v) => {
   if (v && v.type === 'GROOVE' && v.p && typeof v.p === 'object' && !Array.isArray(v)) { const name = v.p.genre || v.p.text, lanes = lanesOf(name); if (lanes) return Object.assign({}, v, { p: Object.assign({}, v.p, { lanes, lanesOf: name }) }); }
   return v;
 };
-// a version 3 song goes to an engine that reads only version 2 as its version 2 projection (the screen's schema has it)
-M.songForEngine = () => { const S = window.S88Schema, v3 = M.song && M.song.v >= 3 && S && S.toV2 && !M.engineV3; return JSON.stringify(v3 ? S.toV2(M.song) : M.song, withGrooves); };
+// the song as the engine reads it (version 3)
+M.songForEngine = () => JSON.stringify(M.song, withGrooves);
 // what the engine has: the song as last sent (a copy), so an edit to patches alone goes as setValues, its changed values
 // ([path, value] pairs: a slider on SOUND, TABLE or MOD), not the whole song: the browser's engine reads a song in its
 // audio thread, and a whole song every 50 ms of a drag was heard as glitches
 let sent = null;
 const patchEdits = (a, b) => {
-  if (!sent || !M.engineV3 || !a || !b || a.v < 3 || !Array.isArray(a.tracks) || !Array.isArray(b.tracks) || a.tracks.length !== b.tracks.length) return null;
+  if (!sent || !a || !b || a.v < 3 || !Array.isArray(a.tracks) || !Array.isArray(b.tracks) || a.tracks.length !== b.tracks.length) return null;
   const out = [];
   const walk = (x, y, path, inPatch) => {
     if (out.length > 64) return false;
@@ -274,7 +274,7 @@ const sendSong = () => {
   if (edits) { Promise.resolve(call('setValues', edits)).then(ok => { if (ok === false || ok === 'false') { sent = null; M.commit(); } }); for (const [path, v] of edits) { let o = sent; for (let i = 0; i < path.length - 1; ++i) o = o[path[i]]; o[path[path.length - 1]] = v; } return; }
   const text = M.songForEngine();
   call(atBar ? 'replaceSong' : 'setSong', text);
-  sent = M.engineV3 && M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
+  sent = M.song && M.song.v >= 3 ? JSON.parse(JSON.stringify(M.song)) : null;
 };
 // the next song sent goes in at the next bar while playing (replaceSong), not at once (setSong)
 M.replaceAtBar = false;
@@ -613,7 +613,7 @@ M.ready = (async () => {
   if (settings.sampleRate) rate = settings.sampleRate;
   selected = settings.selected | 0;
   M.pluginSettings = settings;
-  M.engineV3 = (settings.songVersion | 0) >= 3; // the engine reads version 3 songs itself
+  if ((settings.songVersion | 0) < 3) B.fail('song', 'the engine reads songs of version ' + (settings.songVersion | 0) + ', the screen writes version 3', 'update the plugin');
   await fetchSong();
   await refreshSamples();
   M.libraryLoaded = true;

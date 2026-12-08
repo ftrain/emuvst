@@ -93,11 +93,7 @@ Doc.clearHistory = () => { Doc.sync(); history.length = 0; future.length = 0; };
 Doc.fromEngine = (ops, label) => Doc.dispatch(ops, { label: label || 'ENGINE', history: !!label, source: 'engine' });
 // the engine's song (after recording or slicing): the difference, as ops
 Doc.engineSong = (song, label) => {
-  /** @type {Song} */ let next;
-  if (M.song && M.song.v >= 3 && !(song.v >= 3)) { // a version 2 engine: what it changes is notes, kits and sounds
-    const v = S.migrate(song); next = O.clone(M.song);
-    next.tracks.forEach((t, i) => { /** @type {Track} */ const e = v.tracks[i]; if (!e) return; t.patterns.forEach((q, k) => { if (e.patterns[k] && e.patterns[k].len === q.len) q.notes = e.patterns[k].notes; }); t.kit = e.kit; t.patch = e.patch; t.mode = e.mode; });
-  } else next = S.migrate(song);
+  const next = S.migrate(song);
   const ops = O.diff(M.song, next);
   if (!ops.length) return false;
   return Doc.dispatch(ops, { label: label || 'RECORDED', source: 'engine' });

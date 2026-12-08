@@ -827,7 +827,7 @@ module.exports = (H, assert) => {
     C.exec('morph.from', { axis: 1, value: 30 }); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, 30); V.undo(); assert.strictEqual(M.song.tracks[t].patch.ops[U.op].morph.from.y, from.y, 'undo');
   };
   T['SMOOTH: a drag ramps over the SMOOTH length (not the drag\'s own time); JUMP lands at once; LOOP stretches; RECORD writes what you heard; MIX the same'] = async () => {
-    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    U.perform.record = 0; U.perform.play = 0;
     const t = 1, P = M.paramIndex(t, 'CUTOFF'), drag = (id, f0 = 0.1, f1 = 0.95) => { H.wait(500); const b = H.hit(id); H.drag(b.x + b.w * f0, b.y + b.h / 2, b.x + b.w * f1, b.y + b.h / 2); };
     const after = n => H.calls.slice(n).filter(c => c[0] === 'ramp' || c[0] === 'motion');
     try {
@@ -851,7 +851,7 @@ module.exports = (H, assert) => {
       // MIX's bars are the same gesture
       C.exec('perform.smooth', { v: D.SMOOTH.indexOf('4 BARS') }); V.selectTrack(t); H.page('mix'); n0 = H.calls.length; drag('mx.PAN.' + t); await H.tick(2); got = after(n0);
       assert(got.length === 1 && got[0][0] === 'ramp' && got[0][3] === '4 BARS', 'MIX: a ramp over 4 BARS too: ' + JSON.stringify(got));
-    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
+    } finally { C.exec('perform.smooth', { v: 1 }); U.perform.play = 0; U.perform.record = 0; }
   };
   T['TABLE has no tab: it opens from a TABLE operator (SOUND\'s OPEN TABLE, a row\'s cube), SOUND lit as its parent, back with Esc; a track without one leaves it'] = async () => {
     const noTab = M.song.tracks.findIndex((t, i) => t.mode !== 3 && V.tableOpOf(i) < 0), withTab = M.song.tracks.findIndex((t, i) => V.tableOpOf(i) >= 0);
@@ -1041,7 +1041,7 @@ module.exports = (H, assert) => {
     V.undo(); assert.strictEqual(JSON.stringify(M.song), before, 'one undo'); U.arrange.follow = 1;
   };
   T['moves timed as REMIX: SMOOTH up to 8 BARS on MIX and PERFORM (one state), HOLD goes back when you let go, LATCH stays'] = async () => {
-    const v3 = M.engineV3; M.engineV3 = true; U.perform.record = 0; U.perform.play = 0;
+    U.perform.record = 0; U.perform.play = 0;
     const t = 1, P = M.paramIndex(t, 'LEVEL'), after = n => H.calls.slice(n).filter(c => c[0] === 'ramp');
     try {
       V.selectTrack(t); H.page('mix'); assert(H.hit('pf.smooth.7') && H.hit('pf.mhold') && H.hit('pf.rec'), 'the moves panel on MIX');
@@ -1053,7 +1053,7 @@ module.exports = (H, assert) => {
       H.down(b2.x + b2.w * 0.3, b2.y + b2.h / 2); H.move(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert(r.length && r[r.length - 1][2] > 90, 'HOLD: heard while held');
       H.up(b2.x + b2.w * 0.95, b2.y + b2.h / 2); r = after(n0); assert.strictEqual(r[r.length - 1][2], M.song.tracks[t].level, 'HOLD: back to where it was on release'); assert.strictEqual(JSON.stringify(M.song), song0, 'the song unchanged');
       H.clickId('pf.mlatch');
-    } finally { M.engineV3 = v3; C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
+    } finally { C.exec('perform.smooth', { v: 1 }); U.perform.hold = 0; }
   };
 
   // ------------------------------------------------------------------ the words (spec 21.x)

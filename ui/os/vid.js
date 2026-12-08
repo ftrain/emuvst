@@ -367,7 +367,7 @@ const notesOf = (t, p) => {
   if (!pending.has(key)) {
     pending.add(key);
     const done = n => { pending.delete(key); rendered.set(key, Array.isArray(n) ? n : []); if (rendered.size > 64) rendered.delete(rendered.keys().next().value); };
-    try { Promise.resolve(M.call && M.engineV3 ? M.call('render', t, p) : L.localBake(M.song, t, p)).then(r => done(Array.isArray(r) ? r : L.localBake(M.song, t, p)), () => done(L.localBake(M.song, t, p))); }
+    try { Promise.resolve(M.call ? M.call('render', t, p) : L.localBake(M.song, t, p)).then(r => done(Array.isArray(r) ? r : L.localBake(M.song, t, p)), () => done(L.localBake(M.song, t, p))); }
     catch (e) { done([]); }
   }
   return null;
