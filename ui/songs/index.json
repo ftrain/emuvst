@@ -120,6 +120,26 @@
   "tracks": 6
  },
  {
+  "file": "channel-88.json",
+  "name": "CHANNEL 88 SIGN-OFF",
+  "kind": "showcase",
+  "about": "Closing time at a cable station, 1990: the bed under the weather and the school closings. Every bad effect on the VSE-88 disk but one, an announcer and the weather. Do not play it in mono.",
+  "bpm": 100,
+  "bars": 28,
+  "length": "1:07",
+  "tracks": 8
+ },
+ {
+  "file": "karaoke-mall.json",
+  "name": "KARAOKE AT THE MALL",
+  "kind": "showcase",
+  "about": "The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the station's AUTO-TALENT pulling them into C. The bars bought laser discs instead.",
+  "bpm": 96,
+  "bars": 36,
+  "length": "1:30",
+  "tracks": 8
+ },
+ {
   "file": "init.json",
   "name": "INIT",
   "kind": "template",

@@ -989,6 +989,47 @@ PackLevel packLevel(int type, const float* p) {
     case INS_RESONATOR: r.wet = db(8); r.correlated = false; break; // (a part in tune with it rings: more than noise would)
     case INS_VINYL: r.wet = 1; break;
     case INS_LOFI: { static const double M[3] = { 2, 0.5, -2 }; r.wet = db(M[pk(0, 3)]); r.correlated = false; break; }
+    // the doomed workstation's (section 37.1): the dry is in them, the repeats add their power (each repeat's gain
+    // squared, a side's share), the rest what they do to a held part
+    case INS_PINGPONG2: {
+        const double d = 0.55 + 0.4 * u(2), side = (1 + (1 - u(3)) * (1 - u(3))) / 2;
+        double e = 0;
+        if (pk(0, 3) == 0) for (int k = 0; k < 16; ++k) e += std::pow(d, k);
+        else for (int k = 0; k < 12; ++k) e += std::pow(d, 2 * (k + 1));
+        r.wet = 1 + e * side * (pk(0, 3) == 2 ? 0.85 : 1);
+        break;
+    }
+    case INS_MAILECHO: {
+        const double fb = 0.3 + 0.6 * u(1);
+        double e = 0;
+        for (int g = 1; g <= 6; ++g) e += std::pow(fb, 2 * g);
+        r.wet = 1 + e * 0.8;
+        break;
+    }
+    case INS_WIDER: r.wet = pk(2, 2) ? 1 - 0.95 * u(0) : 1 - 0.95 * u(0) * 0.15; break;
+    case INS_SPONSOR: {
+        static const double EVERY[4] = { 16, 32, 64, 128 }, LEN[3] = { 4, 8, 16 };
+        const double f = std::min(1.0, LEN[pk(2, 3)] / EVERY[pk(0, 4)]);
+        r.wet = 1 - f + f * std::pow(10.0, -3 * u(1));
+        break;
+    }
+    case INS_LAUGH: r.wet = 1; break; // (the audience now and then: not the part's level)
+    case INS_VHS: r.wet = db(-0.5); break;
+    case INS_AUTOTALENT: r.wet = 0.8; r.correlated = false; break;
+    case INS_SHOEBOX: { // the hall as Insert.cpp sets it, swelled after each note (Doomed::swell): the swell holds it at the
+        // note's peak times RISE times the swell's shape. Fitted in s88doomed, on a part with a note every 0.75 s: the shape's
+        // mean square over 0.75 s, RISE's dB once (not twice: the gain's glide and its limits take the rest), +12.3 dB
+        const float h[4] = { 60 + 0.4f * float(std::clamp(double(p[0]), 0.0, 100.0)), 0, p[3], 80 };
+        r = packLevel(INS_HALL, h);
+        const double secs = 0.2 + 2.8 * u(1), T = 0.75;
+        double ms = 0;
+        for (int i = 0; i < 64; ++i) {
+            const double x = (i + 0.5) / 64 * T / secs, sh = x < 1 ? x * x * (3 - 2 * x) : std::exp(-(x - 1) * 1.5);
+            ms += sh * sh / 64;
+        }
+        r.wet = std::max(r.wet, db(1.2 * u(2) * 10 + 12.3) * ms);
+        break;
+    }
     default: {
         const int fx = insertSendFx(type);
         if (fx == FX_OFF) { r.known = false; r.wet = 1; break; }

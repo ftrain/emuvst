@@ -128,6 +128,10 @@ int main() {
         { VT_CHILD, "CHILD", 12.0f, 60, 84 }, { VT_OLDMAN, "OLD MAN", 18.0f, 43, 64 }, { VT_OLDWOMAN, "OLD WOMAN", 15.2f, 55, 77 },
         { VT_GALACTUS, "GALACTUS", 26.0f, 26, 48 }, { VT_CHIPMUNK, "CHIPMUNK", 10.5f, 72, 91 }, { VT_DIVA, "DIVA", 14.2f, 62, 93 },
         { VT_MONK, "MONK", 18.5f, 38, 57 },
+        // the doomed workstation's (roadmap, "The doomed workstation")
+        { VT_GHOST, "GHOST CHOIR", 15.0f, 52, 79 }, { VT_BREATHER, "BREATHER", 21.0f, 33, 53 }, { VT_GOBLINS, "GOBLINS", 10.0f, 67, 88 },
+        { VT_COCAINE, "COCAINE", 16.5f, 55, 79 }, { VT_LUTEFISK, "LUTEFISK", 17.0f, 50, 74 }, { VT_PRIMASOW, "PRIMA SOW", 13.8f, 60, 91 },
+        { VT_PONDTENOR, "POND TENOR", 16.0f, 50, 74 },
     };
     // the classic six are as they were (their tracts; they sing any note)
     {
@@ -173,7 +177,8 @@ int main() {
             const double f = f0Of(rig.hold(cs[0], 1.4));
             char b[200];
             std::snprintf(b, sizeof b, "%s sings MIDI %d at %d: %.1f Hz for %.1f", sp.name, cs[0], cs[1], f, hzOf(cs[1]));
-            check(std::abs(f / hzOf(cs[1]) - 1) < 0.015, b);
+            // (a bounce or a cackle moves the pitch about: there the octave is what is checked, within a semitone and a half)
+            check(std::abs(f / (hzOf(cs[1]) * std::exp2(ti.sharp / 1200)) - 1) < (ti.bounce > 0 || ti.cackle > 0 ? 0.1 : 0.015), b);
         }
         // its level, with its own vibrato and wobble: within 4 dB of the TENOR's (the AGC evens the vowels; SMART MIX
         // measures what is left)
@@ -194,6 +199,78 @@ int main() {
             std::replace(f.begin(), f.end(), ' ', '_');
             writeWav(std::string(wavDir) + "/voice_" + f + ".wav", y);
         }
+    }
+    // ---- the doomed workstation's singers: what each does that the others don't ----
+    {
+        // a Choir on its own, held on AA at 220 Hz for secs; out: its singers' pitches (semitones re A4) at the end
+        auto sing = [](int type, double secs, int* singers = nullptr, int* seg = nullptr) {
+            static Seg segs[8];
+            const char* ph[8] = { "L", "AA", "L", "AA", "L", "AA", "L", "AA" };
+            for (int i = 0; i < 8; ++i) phoneme(ph[i], segs[i]);
+            Choir ch;
+            ChoirSetup su;
+            su.voiceType = type;
+            su.singers = 1;
+            su.scatter = 0;
+            ch.start(segs, seg != nullptr ? 8 : 1, seg != nullptr ? 7 : 0, false, su, SR);
+            ChoirCtl c;
+            c.hz = 220;
+            float L = 0, R = 0;
+            for (int b = 0; b < int(secs * SR / 16); ++b) { ch.control(16, c); for (int i = 0; i < 16; ++i) ch.run(0, L, R); }
+            if (singers != nullptr) *singers = ch.singers();
+            if (seg != nullptr) *seg = ch.segIndex();
+            std::vector<double> px;
+            for (int i = 0; i < ch.singers(); ++i) px.push_back(ch.singer(i).px);
+            return px;
+        };
+        auto width = [](const std::vector<double>& v) { return 100 * (*std::max_element(v.begin(), v.end()) - *std::min_element(v.begin(), v.end())); };
+        int nGhost = 0, nGob = 0, nTen = 0;
+        const double early = width(sing(VT_GHOST, 0.3, &nGhost)), late = width(sing(VT_GHOST, 2.5));
+        sing(VT_GOBLINS, 0.1, &nGob);
+        sing(VT_TENOR, 0.1, &nTen);
+        check(nGhost == 3 && nGob == 4 && nTen == 1, "a GHOST CHOIR is three at least, GOBLINS four, a TENOR as many as asked (" + std::to_string(nGhost) + ", " + std::to_string(nGob) + ", " + std::to_string(nTen) + ")");
+        char b[200];
+        std::snprintf(b, sizeof b, "the GHOST CHOIR drifts apart: %.0f cents between its singers at 0.3 s, %.0f at 2.5 s", early, late);
+        check(late > early + 25, b);
+        int segT = 0, segG = 0, segC = 0;
+        sing(VT_TENOR, 0.5, nullptr, &segT);
+        sing(VT_GOBLINS, 0.5, nullptr, &segG);
+        sing(VT_COCAINE, 0.5, nullptr, &segC);
+        std::snprintf(b, sizeof b, "GOBLINS and COCAINE talk faster: after half a second at segment %d and %d, the TENOR at %d", segG, segC, segT);
+        check(segG > segT && segC > segT, b);
+        // COCAINE pushed sharp: against a TENOR on the same note
+        rig.song(voice(VT_TENOR));
+        const double ft = f0Of(rig.hold(64, 1.4));
+        rig.song(voice(VT_COCAINE));
+        const double fc = f0Of(rig.hold(64, 1.4));
+        std::snprintf(b, sizeof b, "COCAINE sings %.0f cents sharp of the TENOR", 1200 * std::log2(fc / ft));
+        check(std::abs(1200 * std::log2(fc / ft) - 30) < 8, b);
+        // LUTEFISK's sing-song: its pitch moves over two semitones each way within a held note, the TENOR's not one
+        auto swing = [&](int type) {
+            rig.song(voice(type));
+            std::vector<double> fs;
+            for (const auto& f : pitch::track(rig.hold(62, 1.4), SR, 0.01, 0.09, 25, 1800, 0.3, -60, 0.1)) if (f.hz > 0 && f.t > 0.5 && f.t < 1.3) fs.push_back(12 * std::log2(f.hz / 440));
+            return fs.empty() ? 0 : pitch::pct(fs, 95) - pitch::pct(fs, 5);
+        };
+        const double sl = swing(VT_LUTEFISK), st = swing(VT_TENOR);
+        std::snprintf(b, sizeof b, "LUTEFISK bounces: %.1f semitones from low to high in a held note, the TENOR %.1f", sl, st);
+        check(sl > 2.5 && st < 1, b);
+        // the GHOST CHOIR's long tail: more of it left 0.3 s after the key is let go than of a TENOR
+        auto tail = [&](int type) {
+            rig.song(voice(type));
+            const auto x = rig.hold(64, 1.0);
+            return rms(x, size_t(1.25 * SR), size_t(1.4 * SR)) / std::max(1e-9, rms(x, size_t(0.6 * SR), size_t(0.95 * SR)));
+        };
+        const double tg = tail(VT_GHOST), tt = tail(VT_TENOR);
+        std::snprintf(b, sizeof b, "the GHOST CHOIR's tail: %.1f dB 0.3 s after the key, the TENOR's %.1f dB", 20 * std::log10(std::max(1e-9, tg)), 20 * std::log10(std::max(1e-9, tt)));
+        check(tg > tt * 4, b);
+        // the noses: a POND TENOR's and a PRIMA SOW's nasal, a BREATHER's breath
+        check(voiceTypeInfo(VT_PONDTENOR).nasal >= 50 && voiceTypeInfo(VT_PRIMASOW).nasal >= 50 && voiceTypeInfo(VT_PRIMASOW).swoop > 2 && voiceTypeInfo(VT_BREATHER).breath > 0.3f,
+              "the POND TENOR and the PRIMA SOW sing through their noses, the SOW swoops, the BREATHER breathes");
+        // every singer added sings about as loud as the TENOR (above), and none of the first thirteen moved
+        bool none = true;
+        for (int t = 0; t < 13; ++t) { const auto& i = voiceTypeInfo(t); none = none && i.sharp == 0 && i.nasal == 0 && i.round == 0 && i.bounce == 0 && i.swoop == 0 && i.apart == 0 && i.cackle == 0 && i.speed == 1 && i.tail == 0 && i.minSingers == 1; }
+        check(none, "the first thirteen singers are as they were");
     }
     std::printf("%s\n", failures ? "STELLATE 88 VOICE TYPES TEST FAILED" : "STELLATE 88 VOICE TYPES TEST PASSED");
     return failures ? 1 : 0;

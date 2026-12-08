@@ -43,6 +43,7 @@ void InsertProc::prepare(double rate, bool withRing, bool lazyRing) {
     for (auto& r : ring) r.assign(want ? size_t(sr * 3) : 0, 0);
     dbl.init(size_t(sr * 0.08));
     pk.prepare(sr, ring);
+    doom.prepare(sr, ring);
     harm.prepare(sr); voc.prepare(sr); spring.prepare(sr); rot.prepare(sr); dim.prepare(sr); reso.prepare(sr);
     if (host) host->prepare(sr);
     if (FxSlotProc* sp = spare.load()) sp->prepare(sr);
@@ -50,7 +51,7 @@ void InsertProc::prepare(double rate, bool withRing, bool lazyRing) {
 }
 
 void InsertProc::provisionRing(int t) {
-    if (!(t == INS_CHOPPER || t == INS_TAPE || t == INS_VINYL) || !ringOk || !ringLazy || ringAsked.exchange(true, std::memory_order_acq_rel)) return;
+    if (!insertRinged(t) || !ringOk || !ringLazy || ringAsked.exchange(true, std::memory_order_acq_rel)) return;
     auto* r = new RingStore();
     for (auto& c : r->ch) c.assign(size_t(sr * 3), 0);
     delete ringStore.exchange(r, std::memory_order_acq_rel);
@@ -87,7 +88,7 @@ void InsertProc::reset() {
     haveLast = false;
     phOff = 0;
     lastBeats = -1;
-    pk.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset();
+    pk.reset(); doom.reset(); harm.reset(); voc.reset(); spring.reset(); rot.reset(); dim.reset(); reso.reset();
     if (host) host->reset();
 }
 
@@ -439,6 +440,9 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
     case INS_WAH: case INS_TREMOLO: case INS_EXCITER: case INS_FORMANT: case INS_DEESSER: case INS_RINGMOD: case INS_TAPE: case INS_LOFI: case INS_VINYL:
         pk.process(type, p, L, R, n, c, target, wet);
         return;
+    case INS_PINGPONG2: case INS_MAILECHO: case INS_WIDER: case INS_SPONSOR: case INS_LAUGH: case INS_VHS:
+        doom.process(type, p, L, R, n, c, target, wet);
+        return;
     default: break;
     }
     const int fxT = insertSendFx(type);
@@ -452,6 +456,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
         fs.type = fxT;
         for (int q = 0; q < 4; ++q) fs.p[q] = clampf(p[q], 0, 100);
         if (fxT == FX_ECHO || fxT == FX_PINGPONG || fxT == FX_TAPE) { fs.sync = 1; fs.div = std::clamp(int(std::lround(p[0])), 0, numEchoSync - 1); fs.p[0] = 50; }
+        if (type == INS_SHOEBOX) { fs.p[0] = 60 + 0.4f * clampf(p[0], 0, 100); fs.p[1] = 0; fs.p[2] = clampf(p[3], 0, 100); fs.p[3] = 80; } // (the cathedral: a big hall, SIZE 60..100)
         host->set(fs, clk.bpm, c.dspRev);
         g = fxT == FX_FLANGER || fxT == FX_PHASER ? 0.7f : fxT == FX_ENSEMBLE ? 0.45f : 1.4f;
     }
@@ -464,7 +469,10 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
         if (c.side) cc.side = c.side + i0;
         float* yl = tw[0];
         float* yr = tw[1];
-        if (fxT != FX_OFF) { host->setClock(cc.pos16, cc.inc16); host->setCtx(&cc); host->process(xl, xr, yl, yr, m); host->setCtx(nullptr); }
+        if (fxT != FX_OFF) {
+            host->setClock(cc.pos16, cc.inc16); host->setCtx(&cc); host->process(xl, xr, yl, yr, m); host->setCtx(nullptr);
+            if (type == INS_SHOEBOX) doom.swell(p, xl, xr, yl, yr, m);
+        }
         else switch (type) {
             case INS_HARMONIZER: harm.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_VOCODER: voc.process(p, xl, xr, yl, yr, m, cc); break;
@@ -472,6 +480,7 @@ void InsertProc::pack(const InsertSlot& s, float* L, float* R, int n, const Cloc
             case INS_ROTARY: rot.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_DIMENSION: dim.process(p, xl, xr, yl, yr, m, cc); break;
             case INS_RESONATOR: reso.process(p, xl, xr, yl, yr, m, cc); break;
+            case INS_AUTOTALENT: harm.autoTalent(p, xl, xr, yl, yr, m, cc); break;
             default: return;
         }
         for (int j = 0; j < m; ++j) {

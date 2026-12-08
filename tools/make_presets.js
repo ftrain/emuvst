@@ -623,6 +623,36 @@ const INSERTS = [
     ['CHORUS INSERT', 'ENSEMBLE', [30, 50, 80, 60], 50], ['FLANGE INSERT', 'FLANGER', [20, 70, 60, 40], 100], ['PHASE INSERT', 'PHASER', [15, 60, 40, 60], 100],
   ].map(([name, type, p, mix]) => [name, { type, p, steps: 0xFFFF, mix }]),
 ].map(([name, insert]) => ({ name, insert }));
+// the doomed workstation's (spec 37.1): the effects that were obviously bad in retrospect, each with its note from the
+// VSE-88 disk's sleeve (1989), in the preset's tooltip
+const ECHO_DIV = { '1/16': 0, '1/8 T': 1, '1/8': 2, '1/8 DOT': 3, '1/4 T': 4, '1/4': 5, '1/4 DOT': 6, '1/2': 7, '1 BAR': 8 };
+for (const [name, type, p, mix, about] of [
+  // PING-PONG II [ball (0 bounce, 1 click, 2 table tennis), time (a division), decay, spread]
+  ['DROPPED BALL', 'PING-PONG II', [0, ECHO_DIV['1/4'], 60, 80], 50, 'Every echo sooner than the last, like a real ball. It stops, eventually'],
+  ['CLICKY PONG', 'PING-PONG II', [1, ECHO_DIV['1/8 DOT'], 70, 80], 50, 'Each repeat crisper than the one before. By the eighth it is all crisp'],
+  ['TABLE TENNIS', 'PING-PONG II', [2, ECHO_DIV['1/8'], 75, 90], 50, 'Realistic play: now and then the ball goes into the net. We call this a feature'],
+  // MAIL ECHO [time, feedback, lost, tone]
+  ['LOST IN THE MAIL', 'MAIL ECHO', [ECHO_DIV['1/8'], 60, 80, 60], 50, 'Your echoes, delivered. Not necessarily in the order sent'],
+  ['SECOND CLASS', 'MAIL ECHO', [ECHO_DIV['1/4'], 70, 40, 40], 40, 'Slower delivery, fewer surprises. Allow six to eight repeats'],
+  // WIDER [width, time (1..30 ms), mono (0 off, 1 on), tone]
+  ['WIDER THAN THE ROOM', 'WIDER', [85, 40, 0, 30], 100, 'Wider than the room you play it in. Do not play it on a mono cable feed'],
+  ['CABLE FEED', 'WIDER', [85, 40, 1, 30], 100, 'The same, as the cable station hears it. Where did it go'],
+  // SPONSOR DUCK [every (1, 2, 4, 8 bars), depth, length (1/4, 1/2, 1 bar), fade]
+  ['A WORD FROM OUR SPONSOR', 'SPONSOR DUCK', [2, 60, 1, 30], 100, 'Room for the announcement every four bars. The announcement is sold separately'],
+  ['STATION BREAK', 'SPONSOR DUCK', [3, 80, 2, 50], 100, 'A whole bar of waiting, every eight. Stay tuned'],
+  // LAUGH TRACK [on (every bar, 4 bars, drops), crowd, chance, level]
+  ['STUDIO AUDIENCE', 'LAUGH TRACK', [1, 60, 70, 50], 100, 'A live audience, recorded live, every four bars. They love it'],
+  ['LAUGH AT THE DROP', 'LAUGH TRACK', [2, 80, 100, 60], 100, 'The crowd laughs when the beat comes back in. Nobody knows why'],
+  // VHS [tracking, ticks, dropouts, tone]
+  ['RENTAL COPY', 'VHS', [40, 30, 20, 40], 100, 'Be kind, rewind'],
+  ['THIRD GENERATION', 'VHS', [80, 50, 60, 20], 100, 'A copy of a copy of the demo tape. Adjust your tracking'],
+  // AUTO-TALENT [key (C..B), scale (major, minor, pentatonic), retune, amount]
+  ['AUTO-TALENT', 'AUTO-TALENT', [0, 0, 5, 100], 100, 'Every singer in tune with the station. The station is in C'],
+  ['KARAOKE CORRECT', 'AUTO-TALENT', [0, 2, 30, 100], 100, 'Five notes are enough for anyone'],
+  // SHOEBOX [size, swell, rise, damping]
+  ['CATHEDRAL IN A SHOEBOX', 'SHOEBOX', [60, 30, 60, 40], 60, 'A cathedral, in a box, under the desk. The tail is bigger than the note'],
+  ['MALL ATRIUM', 'SHOEBOX', [90, 60, 40, 60], 50, 'The sound of the food court at closing time'],
+]) INSERTS.push({ name, insert: { type, p, steps: 0xFFFF, mix }, about });
 // mangle p as ui/model.js M.MANGLES defines them: a param with a list stores the index into it
 const mg = (type, p) => ({ type, on: 1, p });
 const ARPM = { UP: 0, DOWN: 1, 'UP-DOWN': 2, RANDOM: 3, ORDER: 4, CHORD: 5 }, STYLE = { BLOCK: 0, STAB: 1, OFFBEAT: 2, STRUM: 3, PAD: 4, ARP: 5 };

@@ -9,6 +9,7 @@
 //   euclid.json       polyrhythmic euclidean percussion
 //   band-*.json, chant-beat.json   made by the Stellate band composer (ui/stellate.js)
 //   fifty-hertz.json  FIFTY HERTZ: the music driver (section 24), a STELLATE 84 tune (tools/c64_song.js)
+//   channel-88.json, karaoke-mall.json   the doomed workstation's: its last singers and its bad effects (tools/doomed_songs.js)
 //   init.json         the empty song to start from
 //   index.json        what is here
 //   node tools/make_songs.js
@@ -513,6 +514,9 @@ write('band-jazz.json', bandSong('JAZZ', 2, 'JAZZ HEAD'), 'band', 'A jazz head b
 write('band-acid-house.json', bandSong('ACID HOUSE', 7, 'ACID HOUSE BAND'), 'band', 'A dance plan from ACID HOUSE: builds, drops and a 303 that slides.');
 write('chant-beat.json', chantBeat(), 'band', 'GREGORIAN chant over a drone, with a TRIP HOP drummer and a DUB bass added.');
 { const c64 = require('./c64_song.js'); write('fifty-hertz.json', c64(), 'showcase', 'A STELLATE 84 tune on the music driver: chords on one voice at 50 Hz, STELLATE 84 drums, a PWM lead with slides and late vibrato.', c64.post); }
+{ const D = require('./doomed_songs.js')({ N, pat, track, finish, clipper, patchOf, kitOf, insertsOf, fxOf });
+  write('channel-88.json', D.channel88(), 'showcase', 'Closing time at a cable station, 1990: the bed under the weather and the school closings. Every bad effect on the VSE-88 disk but one, an announcer and the weather. Do not play it in mono.');
+  write('karaoke-mall.json', D.karaoke(), 'showcase', 'The VSE-88 karaoke gamble, 1989: five of its singers in the food court, the station\'s AUTO-TALENT pulling them into C. The bars bought laser discs instead.'); }
 write('init.json', init(), 'template', 'An empty song: four tracks, an INIT kit and INIT sounds.');
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 require('./words_demo.js').apply(); // (the words on the notes, CHANT BEAT in Latin, HYMN: spec 21.x)

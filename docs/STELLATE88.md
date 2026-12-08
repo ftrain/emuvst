@@ -4,6 +4,37 @@ The working contract between the engine, the screen, the composer and the conten
 and this file disagree, fix one of them in the same commit. Paul's words are quoted where they
 set a requirement.
 
+## The story: a doomed workstation (Paul, 2026-12-08)
+
+Paul: *"I'd love for us to consider the Stellate as a doomed workstation product that had amazing software for its era
+but was a total marketplace failure."* This is the story the manual, the start-up screen, the presets and the demos
+tell. Write in its voice: a small company, proud, a little desperate, never quite admitting it.
+
+**1986.** Stellate Computer Music Ltd. sells the MULTI86 to studios that already own a Fairlight and want a second
+opinion. About four hundred are made. The reviews call it "a computer that thinks like a musician".
+
+**1988.** The STELLATE 88 Computer Music System. Eight tracks, a singing chip, effects in time, mangles, a band that
+writes its own songs, a screen with 256 colours. The launch is at a trade show in a hotel ballroom, with a laser. The
+reviews love it. One calls it "the most advanced music computer you will never see in a shop", which Stellate prints on
+the box. The price is the price of a small car. Dealers order one each, for the window. The software is years ahead.
+The sales are not.
+
+**1989.** The gamble. Stellate bolts a video card into the expansion bay, the VSE-88, and goes after karaoke. The plan
+is to own karaoke at its source: write the song, sing the song and put the words on the screen, all in one box, in
+every bar in the world. The singers that come on the card's disk are cheaper to license than a voice: a ghost choir,
+goblins, a masked breather, a prima donna with a snout. The disk also carries the new effects (section 37.1). In
+hindsight they were obviously bad: a ping-pong whose ball bounces to a stop, an echo lost in the mail, a widener that
+vanishes in mono, a laugh track. The bars buy laser disc machines instead.
+
+**1990 and after.** The cable stations find the boxes in a warehouse sale. A STELLATE 88 with its video card will run
+all night unattended: the band writes an endless playlist, the VSE-88 scrolls the time, the temperature, the school
+closings and the ads between the songs. Stellate's last product is a firmware update for local access television. The
+company closes in 1991. Somewhere, a channel is still running one.
+
+Where to use the voice: the start-up screen's small print (13.8), the presets' notes (37.1), the demo songs' names and
+notes (`ui/songs/index.json`), the manual. Where not to: the screen's working labels and tooltips, which say plainly what a
+control does.
+
 ## 0. What it is
 
 A groovebox from a 1988 that never happened. It was the MULTI86 (1986); the 1988 model
@@ -172,7 +203,8 @@ The target is DECtalk (1984) singing through a 1988 chip: a Klatt-style synthesi
   vocal tract length), its own slight detune and vibrato phase, and starts a few ms apart.
   `harmony` 0 UNISON | 1 OCTAVES | 2 FIFTHS | 3 TRIAD (in the song's scale) | 4 SPREAD (low and high).
   `voiceType` 0 BASS | 1 TENOR | 2 ALTO | 3 SOPRANO | 4 ROBOT (a monotone buzz source) | 5 WHISPER (no voicing), then the
-  characters (21.7): 6 CHILD | 7 OLD MAN | 8 OLD WOMAN | 9 GALACTUS | 10 CHIPMUNK | 11 DIVA | 12 MONK.
+  characters (21.7): 6 CHILD | 7 OLD MAN | 8 OLD WOMAN | 9 GALACTUS | 10 CHIPMUNK | 11 DIVA | 12 MONK | 13 GHOST CHOIR |
+  14 BREATHER | 15 GOBLINS | 16 COCAINE | 17 LUTEFISK | 18 PRIMA SOW | 19 POND TENOR.
 - **What it sings:** the track's lyric, a word per note (as v1). `cons` is how strong the consonants are; `vowel`
   shifts the vowels along the vowel arc. On a MONO track, a note that overlaps the one before sings the
   next word straight on (no new onset, the tract keeps ringing): legato word joins, for chant. The
@@ -1558,6 +1590,11 @@ what it found (bytes, counts, a rate) and how long it took in real ms. The scree
 in the order they began, and nothing it draws is made up but the memory test, whose sizes are still real. No delay is
 added to make it look busy.
 
+**The small print (2026-12-08).** One line under COMPUTER MUSIC SYSTEM in HI-RES is not the log's: the maker's line, (C)
+1988 STELLATE COMPUTER MUSIC LTD., and a notice that changes once a day (`BS.NOTICES`, `BS.smallPrint`: patents pending
+in four countries, the VSE-88 sold separately, dealer enquiries very welcome, now showing on local cable), in the
+company's own voice (the story at the head of this file).
+
 | line | written by | what it says |
 |---|---|---|
 | AUDIO OUT | web-backend.js (the context, the worklet modules); bridge.js in the plugin (the host's rate); the native machine (SDL3, or no device) | the rate; WAITING FOR A TAP while a browser holds the sound |
@@ -2691,6 +2728,31 @@ yet, so no preset was re-levelled. Tests: `s88voicetypes` (COARSE +12 an octave 
 quarter tone; 0/0 and an OSC's FINE left on the operator bit-exact; each character's tract, its formant scale, a note in
 its range, under it and over it, its level), the UI's "voice: COARSE and FINE" test. `S88_VOICETYPES_WAV=<dir>
 build/s88voicetypes` writes a short phrase per character.
+
+**The last seven (2026-12-08, roadmap "The doomed workstation").** The singers of the VSE-88 years, added when the card
+was sold to karaoke bars (the story, at the head of this file). Paul named them; a name that is someone else's character has ours on the panel.
+Each is a row of the same table with a few more columns: SHARP (cents over the note), NOSE (0..100, over the singer's
+NASAL), ROUND (0..1, the vowels pulled toward UW), BOUNCE (semitones of a sing-song at 2.2 Hz from each note's start),
+SWOOP (semitones of scoop of its own), APART (cents a second the singers drift from each other, for two seconds), CACKLE
+(0..1: the level chopped at 7 or 8 Hz a singer, each "heh" a jump up), SPEED (the words' clock, x), TAIL (ms: at the key's
+release the held vowel goes on and fades, quadratically) and FEWEST (singers it always has, whatever CHOIR says). The
+first thirteen have none of these, and sound as they did.
+
+| type (Paul's name) | tract | range (MIDI) | breath | vibrato | the rest |
+|---|---|---|---|---|---|
+| GHOST CHOIR | 15.0 cm | 52..79 | 0.14 | x0.8, x0.7, wobble 0.3 | 3 at least, drifting 22 cents a second apart, a 900 ms tail, rounder, a little slower |
+| BREATHER ("darth") | 21.0 cm | 33..53 | 0.40 | none | a masked breather: low, slow (x0.8), a touch of nose |
+| GOBLINS | 10.0 cm | 67..88 | 0.05 | x0.6, x1.8, wobble 0.3 | 4 at least, fast (x1.6), cackling (0.7), a nose, a swoop |
+| COCAINE | 16.5 cm | 55..79 | 0 | x0.5, x1.6 | 30 cents sharp, fast (x1.5), no breath |
+| LUTEFISK ("Swedish cook") | 17.0 cm | 50..74 | 0.04 | x1.2, wobble 0.2 | a 2-semitone sing-song bounce, rounded vowels |
+| PRIMA SOW ("Mrs. Pig") | 13.8 cm | 60..91 | 0.05 | x2.4, wobble 0.2 | a diva's vibrato and a 4-semitone swoop, through a snout (NOSE 60) |
+| POND TENOR ("Kermie") | 16.0 cm | 50..74 | 0.03 | x0.8, x1.2 | a nasal frog tenor (NOSE 70) |
+
+Levels: each within 2 dB of the TENOR at G3 (no gain needed). Tests (`s88voicetypes`): each one's tract, range and level
+as the others'; GHOST CHOIR three singers and GOBLINS four on a CHOIR of 1; the GHOST CHOIR's singers 16 cents apart at
+0.3 s and 64 at 2.5 s; GOBLINS and COCAINE through more of a word in half a second than the TENOR; COCAINE 30 cents sharp
+of the TENOR; LUTEFISK's held note moving over 3.5 semitones, the TENOR's 0.1; the GHOST CHOIR at -7 dB 0.3 s after the
+key, where the TENOR is silent; the first thirteen unchanged.
 ### 21.x Words
 
 Paul: words for a vocal synth that really sings. **Words live on the notes.** Each note carries the syllable it sings;
@@ -4489,6 +4551,46 @@ bus (Fx.cpp): the same code either way. Memory in `prepare()`; `process()` does 
   1.5 dB of each insert's level. tests/ui: MIX (37) (the lists, VOCODER KEY and its refusal, one undo, HALL as an
   insert at MIX 30, ROTARY's SPEED picked, FX B P3 and its label); tests/ui/lores.js: a VOCODER's KEY by touch. Existing presets render bit for bit as before;
   the band's songs change (s88golden).
+
+### 37.1 The effects that were obviously bad in retrospect (Paul, 2026-12-08)
+
+Paul: *"What can we do with ping pong that was obviously bad in retrospect. Like each effect gets clickier or the balls
+do a repeating ever faster bounce."* Eight inserts, shipped (in the story) on the VSE-88's disk in 1989 for the
+karaoke bars. Each is an insert of its own with four parameters, like the rest (a list stores its index), appended
+after PHASER: an older song's inserts keep their numbers. Code: `src/stellate88/Doomed.h` (six of them), the HARMONIZER's
+shifter (AUTO-TALENT), the HALL's program as an insert, swelled (SHOEBOX). Presets: two or three each in
+`ui/presets/inserts.json`, each with an `about` in the company's voice, shown in its tooltip.
+
+| insert | parameters | what it does |
+|---|---|---|
+| PING-PONG II | BALL (BOUNCE, CLICK, TABLE TENNIS), TIME (a division, 1/16 .. 1 BAR), DECAY, SPREAD | taps on the insert's ring, left and right in turn, no feedback. BOUNCE: sixteen repeats, each 0.8 of the gap before (the first TIME, the last a few ms: a buzz roll), gains DECAY^(k/2). CLICK: twelve in time, each sharper (its first difference added, more each time) and fewer bits (9 down to 1). TABLE TENNIS: twelve in time, each repeat of each serve by the seed: a miss (20%, silent) or the net (15%: a thud, the ball's level low-passed twice) |
+| MAIL ECHO | TIME, FEEDBACK, LOST, TONE | six repeats in time; which generation each comes back as (its gain FEEDBACK^g, its low-pass darker by 0.7^g) is shuffled every six repeats' worth, LOST the chance each is swapped with a later one. LOST 0 is an echo |
+| WIDER | WIDTH, TIME (1..30 ms), MONO (OFF, ON), TONE (40..400 Hz) | the side made from the mid, late by TIME and high-passed, and the mid turned down by as much power (WIDTH 100: 95% of it). The stereo level stays; the mono sum is 13 dB down. MONO sums the two sides, as a mono cable feed hears it |
+| SPONSOR DUCK | EVERY (1, 2, 4, 8 BARS), DEPTH (0..30 dB), LENGTH (1/4, 1/2, 1 BAR), FADE (5..200 ms) | the last LENGTH of every EVERY ducked by DEPTH, while the song plays: the announcement never comes |
+| LAUGH TRACK | ON (EVERY BAR, 4 BARS, DROPS), CROWD (1..16), CHANCE, LEVEL | a studio audience added to the track: each laugher a run of four to nine "ha"s (a pulse train at its own pitch, 170..400 Hz, falling in each, a breath at the start, two formants of an open A), 4.5 to 6.5 a second, fading. On the downbeat (by CHANCE, while playing) or on a drop: the track loud (-20 dB) after 0.75 s under -40 dB |
+| VHS | TRACKING, TICKS, DROPOUTS, TONE | read 7 ms late from the ring, the delay wandering with TRACKING (a 0.35 Hz sway, a slow random walk, a 6.5 Hz flutter: up to about 5 ms); a head-switch tick 29.97 times a second; dropouts (up to one every two seconds, 30..150 ms, the sound down 24 dB, noise in its place); TONE 5..14 kHz; hiss |
+| AUTO-TALENT | KEY (C..B), SCALE (MAJOR, MINOR, PENTATONIC), RETUNE (1..200 ms), AMOUNT | the track's newest note snapped to the nearest note of the station's key and scale (a tie down), the HARMONIZER's shifter gliding there in RETUNE. A note in the song's key but not the station's is sung off it |
+| SHOEBOX | SIZE, SWELL (0.2..3 s), RISE (0..+12 dB), DAMPING | a cathedral in a shoebox: the HALL (SIZE 60..100, no pre-delay) as an insert, and after each note (the level jumping over its slow average) the hall brought up to a level that rises over SWELL to RISE over the note's own and falls as slowly (a gain of at least 1, at most +40 dB). Levels are powers, not peaks, so a voice swells as a chord does |
+
+PING-PONG II, MAIL ECHO and VHS need the ring (3 s, made when a song first asks, as the CHOPPER's): on a pad's strip
+they pass the track dry, as TAPE does. Their times are shortened to fit it. SMART MIX estimates each (`packLevel`): the
+echoes add their repeats' power to the dry, WIDER its mono loss, SPONSOR DUCK its duty cycle, AUTO-TALENT the shifter's
+loss, SHOEBOX its HALL or its swell, whichever is louder (the swell's mean over 0.75 s, a note's time, fitted in
+s88doomed); the LAUGH TRACK as nothing (now and then). The estimates hold on a part that plays now and then. They do
+not on a part with long rests (the SHOEBOX swells through them) or on a strictly periodic part (the repeats line up
+with the notes). There SMART MIX's excerpt (17.5) hears what the model cannot: so CHANNEL 88 SIGN-OFF puts its news,
+and an orchestra hit, in its first 20 s. Costs (Model.cpp `INS_COST`): 120, 80, 32, 12, 160,
+60, 100, 204 cycles a sample.
+
+Tests: `s88doomed` (ctest). BOUNCE's sixteen gaps each 0.8 of the last, the last under 12 ms, the repeats where the taps
+say; CLICK's eighth repeat at least four times as rough as its first; TABLE TENNIS's misses (a twelfth to a third) and
+nets, the same twice; MAIL ECHO in order at LOST 0, out of it at LOST 100; WIDER as loud in stereo, 13 dB down in MONO,
+WIDTH 0 the track; SPONSOR DUCK -18 dB in the second half of each bar at DEPTH 60, nothing when stopped; the LAUGH TRACK
+after each downbeat at CHANCE 100, silent at 0 and when stopped, on a drop and not in the quiet before it; VHS's 60
+ticks in two seconds, its dropouts, its wobble; AUTO-TALENT's snap, an F# sung as F with the station in C, a G left; the
+SHOEBOX's tail louder than the note; the ring's three dry on a pad's strip; SMART MIX within 1.5 to 2 dB where the
+level is steady. `S88_DOOMED_WAV=<dir> build/s88doomed` writes each on a phrase for listening. Demos: the songs CHANNEL
+88 SIGN-OFF and KARAOKE AT THE MALL (`tools/doomed_songs.js`, written by make_songs.js).
 
 ## 38. DRIVER tied to the operators, and the cube made legible (2026-12-06, branch s88-drivecube)
 

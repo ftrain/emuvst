@@ -73,9 +73,9 @@ M.PLUCK_EXCITE = ['NOISE', 'SOFT', 'PICK', 'BOWED'];
 M.DRUM_MODELS = ['808 KICK', '909 KICK', '808 SNARE', '909 SNARE', 'TOM', 'CONGA', 'RIM', 'CLAP', 'CLOSED HAT', 'OPEN HAT', 'CYMBAL', 'COWBELL'];
 M.WAVE_NAMES = { OSC: M.WAVES, PD: M.PD_SHAPES, PLUCK: M.PLUCK_EXCITE, DRUM: M.DRUM_MODELS };
 M.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
-M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK']; // (the characters after WHISPER: roadmap 14.3)
+M.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']; // (the characters after WHISPER: roadmap 14.3)
 // each one's tract (cm), as src/stellate88/Model.cpp has it (TRACT LENGTH 0 shows it)
-M.VOICE_LEN = [19, 17.5, 15.6, 14.6, 17.5, 17.5, 12, 18, 15.2, 26, 10.5, 14.2, 18.5];
+M.VOICE_LEN = [19, 17.5, 15.6, 14.6, 17.5, 17.5, 12, 18, 15.2, 26, 10.5, 14.2, 18.5, 15, 21, 10, 16.5, 17, 13.8, 16];
 M.GLIDE_MODES = ['ALWAYS', 'LEGATO', 'SLIDE'];
 M.DAC_RATES = ['FULL', '32K', '22K', '11K'];
 M.DAC_LAWS = ['LINEAR', 'COMPAND']; // a voice's word: linear, or mu-law (patch.law)
@@ -321,6 +321,7 @@ M.INS_COST = { OFF: 0, 'TRANCE GATE': 20, CHOPPER: 40, FILTER: 24, DRIVE: 24, CR
 // (a send's program as an insert costs what the send does)
 M.SEND_INSERTS = ['HALL', 'PLATE', 'ROOM', 'GATED', 'SHIMMER', 'REVERSE', 'ECHO', 'PING-PONG', 'TAPE ECHO', 'ENSEMBLE', 'FLANGER', 'PHASER'];
 for (const t of M.SEND_INSERTS) M.INS_COST[t] = M.FX_COST[t];
+Object.assign(M.INS_COST, { 'PING-PONG II': 120, 'MAIL ECHO': 80, WIDER: 32, 'SPONSOR DUCK': 12, 'LAUGH TRACK': 160, VHS: 60, 'AUTO-TALENT': 100, SHOEBOX: 204 });
 // {load, bypassed, fits: [track][slot]}: the sends first, then each insert in track order while it fits (the engine's dspLoad)
 M.dspLoad = song => {
   let load = 0, bypassed = 0;
@@ -391,6 +392,29 @@ for (const [name, d] of Object.entries(M.PACK)) M.INSERT_TYPES.push(Object.assig
   for (const name of M.SEND_INSERTS) M.INSERT_TYPES.push({ name, send: true, mix: REVERBS.includes(name) || ECHOES.includes(name) ? 30 : 50, help: SEND_HELP[name],
     params: M.FX_PARAMS[name].map((label, k) => k === 0 && ECHOES.includes(name) ? q_('time', 'TIME', SEND_DEF[name][0], { list: ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'] })
       : q_(label.toLowerCase().replace(/[^a-z]/g, ''), label, SEND_DEF[name][k])) });
+}
+// the effects that were obviously bad in retrospect (spec 37.1, src/stellate88/Doomed.h): shipped on the VSE-88's disk
+{
+  const DIVS = ['1/16', '1/8 T', '1/8', '1/8 DOT', '1/4 T', '1/4', '1/4 DOT', '1/2', '1 BAR'];
+  M.DOOMED = {
+    'PING-PONG II': { mix: 50, help: 'THE PING-PONG, IMPROVED: THE BALL BOUNCES TO A STOP, CLICKS, OR MISSES THE TABLE', params: [
+      q_('ball', 'BALL', 0, { list: ['BOUNCE', 'CLICK', 'TABLE TENNIS'] }), q_('time', 'TIME', 3, { list: DIVS }), q_('decay', 'DECAY', 60), q_('spread', 'SPREAD', 80)] },
+    'MAIL ECHO': { mix: 50, help: 'AN ECHO LOST IN THE MAIL: THE REPEATS COME BACK IN THE WRONG ORDER', params: [
+      q_('time', 'TIME', 2, { list: DIVS }), q_('feedback', 'FEEDBACK', 60), q_('lost', 'LOST', 80), q_('tone', 'TONE', 60)] },
+    WIDER: { help: 'WIDER THAN THE ROOM. ON A MONO CABLE FEED IT VANISHES: PRESS MONO TO HEAR', params: [
+      q_('width', 'WIDTH', 70), q_('time', 'TIME', 40), q_('mono', 'MONO', 0, { list: ['OFF', 'ON'] }), q_('tone', 'TONE', 30)] },
+    'SPONSOR DUCK': { help: 'THE MUSIC DUCKS EVERY FEW BARS FOR AN ANNOUNCEMENT THAT NEVER COMES', params: [
+      q_('every', 'EVERY', 2, { list: ['1 BAR', '2 BARS', '4 BARS', '8 BARS'] }), q_('depth', 'DEPTH', 60), q_('length', 'LENGTH', 1, { list: ['1/4', '1/2', '1 BAR'] }), q_('fade', 'FADE', 30)] },
+    'LAUGH TRACK': { help: 'A STUDIO AUDIENCE: ON THE DOWNBEATS, OR ON THE DROPS', params: [
+      q_('on', 'ON', 1, { list: ['EVERY BAR', '4 BARS', 'DROPS'] }), q_('crowd', 'CROWD', 50), q_('chance', 'CHANCE', 60), q_('level', 'LEVEL', 50)] },
+    VHS: { help: 'A VIDEO CASSETTE\'S SOUND: TRACKING WOBBLE, HEAD-SWITCH TICKS AND DROPOUTS', params: [
+      q_('tracking', 'TRACKING', 40), q_('ticks', 'TICKS', 30), q_('dropouts', 'DROPOUTS', 20), q_('tone', 'TONE', 40)] },
+    'AUTO-TALENT': { help: 'PITCH CORRECTION TO THE STATION\'S KEY, NOT THE SONG\'S', params: [
+      q_('key', 'KEY', 0, { list: NOTE_NAMES }), q_('scale', 'SCALE', 0, { list: ['MAJOR', 'MINOR', 'PENTATONIC'] }), q_('retune', 'RETUNE', 5), q_('amount', 'AMOUNT', 100)] },
+    SHOEBOX: { mix: 60, help: 'A CATHEDRAL IN A SHOEBOX: A HALL WHOSE TAIL SWELLS LOUDER THAN THE NOTE', params: [
+      q_('size', 'SIZE', 60), q_('swell', 'SWELL', 30), q_('rise', 'RISE', 60), q_('damping', 'DAMPING', 40)] },
+  };
+  for (const [name, d] of Object.entries(M.DOOMED)) M.INSERT_TYPES.push(Object.assign({ name }, d));
 }
 M.INSERT_TYPES.find(x => x.name === 'COMPRESSOR').keyed = true; // (section 35: a KEY: another track, a pad, a high-pass)
 M.MAX_INSERTS = 3;

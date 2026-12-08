@@ -155,16 +155,7 @@ void Harmonizer::process(const float* p, const float* inL, const float* inR, flo
         const float sp = u01(gl.at(3, i));
         line.push((inL[i] + inR[i]) * 0.5f);
         float y[2] = { 0, 0 };
-        for (int v = 0; v < voices; ++v) {
-            semis[v] += (want[v] - semis[v]) * gk;
-            const double r = std::exp2(semis[v] / 12);
-            ph[v] += (1 - r) / W;
-            ph[v] -= std::floor(ph[v]);
-            double ph2 = ph[v] + 0.5;
-            if (ph2 >= 1) ph2 -= 1;
-            const double s = std::sin(PI * ph[v]), g1 = s * s;
-            y[v] = float(line.tap(D0 + ph[v] * W) * g1 + line.tap(D0 + ph2 * W) * (1 - g1));
-        }
+        for (int v = 0; v < voices; ++v) y[v] = slide(v, want[v], gk, W, D0);
         if (voices == 1) { // one voice, SPREAD towards the right
             outL[i] = y[0] * std::min(1.f, 1 - sp);
             outR[i] = y[0];
@@ -175,6 +166,42 @@ void Harmonizer::process(const float* p, const float* inL, const float* inR, flo
         }
     }
     gl.end();
+}
+
+float Harmonizer::slide(int v, double want, double gk, double W, double D0) {
+    semis[v] += (want - semis[v]) * gk;
+    const double r = std::exp2(semis[v] / 12);
+    ph[v] += (1 - r) / W;
+    ph[v] -= std::floor(ph[v]);
+    double ph2 = ph[v] + 0.5;
+    if (ph2 >= 1) ph2 -= 1;
+    const double s = std::sin(PI * ph[v]), g1 = s * s;
+    return float(line.tap(D0 + ph[v] * W) * g1 + line.tap(D0 + ph2 * W) * (1 - g1));
+}
+
+int Harmonizer::snap(int note, int keyPc, uint16_t scale) {
+    if ((scale & 0xFFF) == 0) return 0;
+    const int rel = ((note - keyPc) % 12 + 12) % 12;
+    for (int d = 0; d <= 6; ++d) {
+        if ((scale >> ((rel - d + 12) % 12)) & 1) return -d;
+        if ((scale >> ((rel + d) % 12)) & 1) return d;
+    }
+    return 0;
+}
+
+// AUTO-TALENT: the station's key (KEY, SCALE: MAJOR, natural MINOR, the major PENTATONIC), the track's newest note
+// snapped into it, the shift gliding there in RETUNE
+void Harmonizer::autoTalent(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx& c) {
+    static const uint16_t SCALES[3] = { 0xAB5, 0x5AD, 0x295 };
+    const int note = c.note >= 0 ? c.note : lastNote;
+    lastNote = note;
+    const double want = note >= 0 ? snap(note, pick(p[0], 12), SCALES[pick(p[1], 3)]) * double(u01(p[3])) : 0.0;
+    if (!primed) { semis[0] = want; primed = true; }
+    const double W = H_WIN * sr, D0 = H_MIN * sr, gk = 1 - std::exp(-1 / ((1 + 199 * u01(p[2])) * 0.001 * sr));
+    for (int i = 0; i < n; ++i) {
+        line.push((inL[i] + inR[i]) * 0.5f);
+        outL[i] = outR[i] = slide(0, want, gk, W, D0);
+    }
 }
 
 // ============================================================================ VOCODER

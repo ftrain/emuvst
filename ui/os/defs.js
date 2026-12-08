@@ -131,7 +131,7 @@ D.parseKbm = (text, t) => {
 };
 D.trackDac = (s, tr) => (tr && tr.dac && tr.dac !== 'SONG') ? tr.dac : ((s && s.machine) || {}).dac || 'PERIOD'; // the converter a track is heard through
 D.HARMONY = ['UNISON', 'OCTAVES', 'FIFTHS', 'TRIAD', 'SPREAD'];
-D.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK'];
+D.VOICE_TYPES = ['BASS', 'TENOR', 'ALTO', 'SOPRANO', 'ROBOT', 'WHISPER', 'CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR'];
 D.FILTERS = pref('FILTERS', ['OFF', 'LOW 12', 'LOW 24', 'BAND', 'HIGH', 'NOTCH', 'ACID 24']);
 D.FX_TYPES = pref('FX_TYPES', ['OFF', 'HALL', 'PLATE', 'ROOM', 'GATED', 'ECHO', 'PING-PONG', 'ENSEMBLE', 'FLANGER', 'PHASER', 'CRUSHER', 'DRIVE', 'TAPE ECHO', 'SHIMMER'], v => v.includes('TAPE ECHO'));
 D.FX_PARAMS = Object.assign({ 'TAPE ECHO': ['TIME', 'FEEDBACK', 'WOW', 'TONE'], SHIMMER: ['SIZE', 'SHIMMER', 'DAMPING', 'WIDTH'] }, M.FX_PARAMS || {}, M.FX_PARAMS && M.FX_PARAMS['TAPE ECHO'] ? {} : {});

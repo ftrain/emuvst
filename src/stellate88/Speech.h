@@ -57,6 +57,7 @@ struct Singer {
     bool pitchOn = false;
     // the vibrato (its phase, the random walks on its rate and depth) and the slow drift
     float vibPh = 0, vibRw = 0, vibDw = 0, drift = 0;
+    float apartK = 0; // a GHOST CHOIR singer's way apart (-1..1 of the type's cents a second)
     float flPh = 0; // FLUTTER's place in its three sines (s): each singer its own
     // the glottis, chosen at each closure: phase in the period, the period, the tables, the amplitude
     double ph = 0, dph = 0;
@@ -145,7 +146,7 @@ class Choir {
 public:
     static constexpr int maxSingers = 4;
     void start(const Seg* segs, int n, int hold, bool released, const ChoirSetup& s, double sr);
-    void release() { released = true; }
+    void release(); // (a character with a tail fades its held vowel out first)
     // every control block: the frame clock, the pitch, then the filters for this block
     void control(int n, const ChoirCtl& c);
     // one sample, in stereo (a singer in the middle is in both at full); in: the talking-box input (an operator's
@@ -179,6 +180,9 @@ private:
     double sr = 48000, frameLen = 480, frameAt = 0, ageMs = 0, noteMs = 0;
     float stepMs = 10, transK = 1, cons = 1, breath = 0, jitter = 0.01f, shimmer = 0.06f, gain = 1;
     float vibD = 1, vibR = 1, wobble = 0; // the voice type's vibrato (depth, rate) and wobble
+    float sharp = 0, nasalT = 0, round = 0, bounce = 0, apart = 0, cackle = 0; // ... and the doomed workstation's (Model.h)
+    float tailMs = 0, fadeLeft = 0, fadeG = 1; // a tail: ms of fade after the key, what is left of it, the gain now
+    bool fading = false;
     int keepLo = -1, keepHi = 127, foldOct = 0; // a character's range (keepLo -1: any note) and the octave it sings in
     bool foldSet = false;
     float atkMs = 25, relMs = 30; // the syllable's envelope: in at a word's start, out at its end

@@ -478,7 +478,7 @@ module.exports = (H, assert) => {
     assert(wc && wf && wc.y === say.y && wf.x + wf.w <= say.x, 'COARSE and FINE beside SAY IT');
     assert.strictEqual(wc.get(), 48); assert.strictEqual(wf.get(), 50);
     // the characters: picked by name, their tract shown when TRACT LENGTH is 0
-    assert.deepStrictEqual(D.VOICE_TYPES.slice(6), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK']);
+    assert.deepStrictEqual(D.VOICE_TYPES.slice(6), ['CHILD', 'OLD MAN', 'OLD WOMAN', 'GALACTUS', 'CHIPMUNK', 'DIVA', 'MONK', 'GHOST CHOIR', 'BREATHER', 'GOBLINS', 'COCAINE', 'LUTEFISK', 'PRIMA SOW', 'POND TENOR']);
     assert.strictEqual(D.VOICE_TYPES.length, M.VOICE_LEN.length, 'a tract for every voice type');
     C.exec('voice.type', { value: D.VOICE_TYPES.indexOf('GALACTUS') }); H.frames(1);
     assert.strictEqual(op().voiceType, 9); assert(!op().len, 'TRACT LENGTH left at 0: the type\'s');

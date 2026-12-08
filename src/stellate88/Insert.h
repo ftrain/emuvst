@@ -3,6 +3,7 @@
 #pragma once
 #include "Fx.h"
 #include "FxPack.h"
+#include "Doomed.h"
 #include <atomic>
 #include <memory>
 #include "Model.h"
@@ -69,6 +70,7 @@ public:
     const Harmonizer& harmonizer() const { return harm; }
     const Vocoder& vocoder() const { return voc; }
     const Rotary& rotaryProc() const { return rot; }
+    const Doomed& doomed() const { return doom; }
     float reduction() const { return type == INS_COMPRESSOR ? -cGr * wet : type == INS_NGATE ? -20 * std::log10(std::max(1e-5f, gGain)) * wet : 0.f; } // dB, >= 0
 
 private:
@@ -81,6 +83,7 @@ private:
     Rotary rot;
     Dimension dim;
     Resonator reso;
+    Doomed doom; // (section 37.1)
     std::unique_ptr<FxSlotProc> host;
     std::atomic<FxSlotProc*> spare { nullptr };
     std::atomic<bool> hosted { false };

@@ -41,7 +41,8 @@ enum PluckExcite { PL_NOISE, PL_SOFT, PL_PICK, PL_BOWED, PL_COUNT };
 enum DrumModel { DR_KICK808, DR_KICK909, DR_SNARE808, DR_SNARE909, DR_TOM, DR_CONGA, DR_RIM, DR_CLAP, DR_CLOSEDHAT, DR_OPENHAT, DR_CYMBAL, DR_COWBELL, DR_COUNT };
 // the singers (spec section 21, "Voice types"): the classic four, ROBOT and WHISPER, then the characters (roadmap 14.3)
 enum VoiceType { VT_BASS, VT_TENOR, VT_ALTO, VT_SOPRANO, VT_ROBOT, VT_WHISPER, VT_CHILD, VT_OLDMAN, VT_OLDWOMAN, VT_GALACTUS,
-                 VT_CHIPMUNK, VT_DIVA, VT_MONK, VT_COUNT };
+                 VT_CHIPMUNK, VT_DIVA, VT_MONK, VT_GHOST, VT_BREATHER, VT_GOBLINS, VT_COCAINE, VT_LUTEFISK, VT_PRIMASOW,
+                 VT_PONDTENOR, VT_COUNT };
 enum Harmony { HM_UNISON, HM_OCTAVES, HM_FIFTHS, HM_TRIAD, HM_SPREAD, HM_COUNT };
 enum GlideMode { GM_ALWAYS, GM_LEGATO, GM_SLIDE };
 enum TrackMode { MODE_POLY, MODE_MONO, MODE_DRUMS = 3 }; // (2 is not used)
@@ -61,6 +62,9 @@ enum InsertType { INS_OFF, INS_GATE, INS_CHOPPER, INS_FILTER, INS_DRIVE, INS_CRU
                   INS_RINGMOD, INS_DIMENSION, INS_TAPE, INS_RESONATOR, INS_LOFI, INS_VINYL,
                   INS_HALL, INS_PLATE, INS_ROOM, INS_GATED, INS_SHIMMER, INS_REVERSE, INS_ECHO, INS_PINGPONG, INS_TAPEECHO,
                   INS_ENSEMBLE, INS_FLANGER, INS_PHASER,
+                  // the effects that were obviously bad in retrospect (section 37.1: Doomed.h; AUTO-TALENT the HARMONIZER's
+                  // shifter, SHOEBOX a HALL's program swelled)
+                  INS_PINGPONG2, INS_MAILECHO, INS_WIDER, INS_SPONSOR, INS_LAUGH, INS_VHS, INS_AUTOTALENT, INS_SHOEBOX,
                   INS_COUNT };
 // an insert that runs a send slot's program (HALL .. PHASER: FxSlotProc, its MIX the dry and wet): its FxType, else FX_OFF
 int insertSendFx(int insType);
@@ -68,6 +72,8 @@ int insertSendFx(int insType);
 int insertPackFx(int insType);
 // the dynamics that hear a key (section 35): COMPRESSOR and NOISE GATE
 inline bool insertKeyed(int type) { return type == INS_COMPRESSOR || type == INS_NGATE; }
+// the inserts that run on the insert's ring (3 s, made when a song first asks: a pad's strip has none, and passes dry)
+inline bool insertRinged(int type) { return type == INS_CHOPPER || type == INS_TAPE || type == INS_VINYL || type == INS_PINGPONG2 || type == INS_MAILECHO || type == INS_VHS; }
 extern const char* const INSERT_NAMES[INS_COUNT];
 // synced times: ECHO_SYNC for the delays (beats), RATE_SYNC for modulation, inserts and the stutter (beats)
 constexpr int numEchoSync = 9, numRateSync = 8;
@@ -666,6 +672,13 @@ struct VoiceTypeInfo {
     int lo, hi;
     bool keep;
     float breath, jitter, shimmer, vibDepth, vibRate, wobble, gain;
+    // the doomed workstation's last singers (roadmap, "The doomed workstation"): pushed sharp (cents), a nose (0..100,
+    // over the singer's NASAL), vowels rounded (0..1 toward UW), a sing-song bounce (semitones), a scoop of their own
+    // (semitones, a swoop up into each note), the singers drifting apart (cents a second, for two seconds), a cackle
+    // (0..1), the words faster (x), a tail (ms: the held vowel fading out after
+    // the key, 0 none) and the fewest singers it has
+    float sharp = 0, nasal = 0, round = 0, bounce = 0, swoop = 0, apart = 0, cackle = 0, speed = 1, tail = 0;
+    int minSingers = 1;
 };
 const VoiceTypeInfo& voiceTypeInfo(int voiceType);
 // the tract length (cm) a voice type sings with (BASS 19 .. SOPRANO 14.6; ROBOT, WHISPER a tenor's; GALACTUS 26)

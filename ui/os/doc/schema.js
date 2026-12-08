@@ -46,7 +46,7 @@ function build(M) {
     level: num(0, 127, 100), fb: num(0, 127, 0), unison: int(1, 8, 1), detune: num(0, 100, 12), pan: num(-100, 100, 0), pw: num(0, 100, 50), bend: num(-100, 100, 0),
     sample: either(str(64, ''), int(-1, 99999, 0)), rrMode: int(0, 3, 1), slice: int(-2, 999, -1), start: num(0, 100, 0), rev: bit(0), keytrack: num(0, 100, 1), vel: num(0, 100, 50),
     vowel: num(-100, 100, 0), cons: num(0, 100, 100), breath: num(0, 100, 0), env, table: str(32, 'SAW'), morph: nul(morph), damp: num(0, 100, 40), snap: num(0, 100, 50),
-    choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 12, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
+    choir: int(1, 4, 1), harmony: int(0, 4, 0), voiceType: int(0, 19, 1), posY: num(0, 127, 0), posZ: num(0, 127, 0),
     // the singing voice (docs/STELLATE88.md section 21): len 0 is the voice type's length; singRing the singer's RING
     engine: int(0, 2, 0), seng: arr(int(-1, 2, -1), 0, 4), glottis: int(0, 1, 0), len: num(0, 19, 0), rd: num(0.3, 2.7, 0.8), effort: num(0, 100, 50), singRing: num(0, 100, 15),
     open: num(-100, 100, 0), tongue: num(-100, 100, 0), nasal: num(0, 100, 0), growl: num(0, 100, 0), fry: num(0, 100, 0), vibRate: num(3, 9, 5.5), vibDelay: num(0, 2000, 250),

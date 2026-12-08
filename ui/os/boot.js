@@ -1,6 +1,6 @@
 // STELLATE 88 system software: the start-up screen (spec 13.8). The logotype, the memory test, the systems coming
-// online and the extensions, drawn from the start-up log (ui/model.js, window.S88Boot) and nothing else: every line
-// is a part that loaded or a check that ran, in the order it happened, with what it found and how long it took. The
+// online and the extensions, drawn from the start-up log (ui/model.js, window.S88Boot) and nothing else but the small
+// print (BS.smallPrint): every line is a part that loaded or a check that ran, in the order it happened, with what it found and how long it took. The
 // memory test is the machine's fiction; its sizes are the memory map's (M.MEMORY). It stays up while the machine
 // loads, at least MIN_MS; a tap, a click or a key skips the rest of it (or, while loading, goes straight on when the
 // last part is in). A part that fails is shown here, in words, with what to do. The setting (setup.boot, the song
@@ -31,6 +31,22 @@ BS.mode = () => {
   return M.plugin ? 'short' : 'full';
 };
 BS.setMode = m => { const st = store(); try { if (st) st.setItem('s88.boot', m); } catch (e) { /* private mode */ } };
+
+// The small print under the logotype (HI-RES): the maker's line, then a notice that changes with the day. Stellate
+// Computer Music's own words, 1988 to 1991 (the story: the head of docs/STELLATE88.md). Not the start-up log's: the
+// one line on this screen that is not a part that loaded.
+BS.MAKER = '(C) 1988 STELLATE COMPUTER MUSIC LTD.';
+BS.NOTICES = [
+  'PATENTS PENDING IN FOUR COUNTRIES.',
+  'THE MOST ADVANCED MUSIC COMPUTER YOU WILL NEVER SEE IN A SHOP.',
+  'VSE-88 VIDEO CARD SOLD SEPARATELY. KARAOKE IS THE FUTURE.',
+  'REGISTER YOUR STELLATE 88 TO RECEIVE THE NEWSLETTER (QUARTERLY, WHILE IT LASTS).',
+  'DEALER ENQUIRIES WELCOME. VERY WELCOME.',
+  'NOT A TOY. NOT A HOME COMPUTER. A COMPUTER MUSIC SYSTEM.',
+  'NOW SHOWING ON LOCAL CABLE, BETWEEN THE WEATHER AND THE SCHOOL CLOSINGS.',
+  'DO NOT OPERATE NEAR A MONO CABLE FEED.',
+];
+BS.smallPrint = (d = new Date()) => BS.MAKER + '  ' + BS.NOTICES[Math.floor(d.getTime() / 86400000) % BS.NOTICES.length];
 
 // ======================================================================= the state
 const S = BS.state = { open: true, s0: null, mode: BS.mode(), skip: false, ready: false, readyAt: 0, crash: null, choice: null, asked: false, last: 0 };
@@ -179,6 +195,7 @@ function drawHi(lines, el) {
   const L = BS.logo(lx, ly, c), wx = L.word, ww = lx + L.w - wx;
   rule(wx, ly + L.h + 10, ww, 3);
   spaced(wx, ly + L.h + 30, ww, 'COMPUTER MUSIC SYSTEM', 'g11', 'title');
+  K.label('boot.small', 32, ly + L.h + 46, W - 64, BS.smallPrint(), 'wellDim', 'small', 'center');
   const top = 152, bot = H - 96;
   // the memory test (FULL)
   const mx = 32, mw = 300;

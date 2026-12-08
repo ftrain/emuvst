@@ -589,3 +589,10 @@ feed of generated synth music plus scrolling text and ads. Therefore we should s
   - **CATHEDRAL IN A SHOEBOX**: a reverb whose tail swells louder than the note.
 - Done: the story in the spec; the voices levelled and tested; each effect with its spec, its test and a demo;
   the cable channel running a night unattended.
+- *Done (2026-12-08), all but the cable channel (the VSE-88's own track): the story at the head of docs/STELLATE88.md,
+  and its voice in the start-up screen's small print (13.8), the new presets' notes (shown in their tooltips) and two
+  demo songs, CHANNEL 88 SIGN-OFF and KARAOKE AT THE MALL. The seven singers (21.7: GHOST CHOIR, BREATHER,
+  GOBLINS, COCAINE, LUTEFISK, PRIMA SOW, POND TENOR), each within 2 dB of the TENOR, tested in s88voicetypes. The eight
+  effects (37.1: PING-PONG II with BOUNCE, CLICK and TABLE TENNIS, MAIL ECHO, WIDER, SPONSOR DUCK, LAUGH TRACK, VHS,
+  AUTO-TALENT, SHOEBOX), each an insert with its spec, its test (s88doomed) and presets. Not done: the manual (roadmap
+  11's) has no page for them yet.*

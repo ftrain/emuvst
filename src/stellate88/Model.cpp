@@ -69,12 +69,14 @@ const char* const INSERT_NAMES[INS_COUNT] = { "OFF", "TRANCE GATE", "CHOPPER", "
                                               "HARMONIZER", "VOCODER", "SPRING", "ROTARY", "WAH", "TREMOLO", "EXCITER", "FORMANT", "DE-ESSER",
                                               "RING MOD", "DIMENSION", "TAPE", "RESONATOR", "LO-FI", "VINYL",
                                               "HALL", "PLATE", "ROOM", "GATED", "SHIMMER", "REVERSE", "ECHO", "PING-PONG", "TAPE ECHO",
-                                              "ENSEMBLE", "FLANGER", "PHASER" };
+                                              "ENSEMBLE", "FLANGER", "PHASER",
+                                              "PING-PONG II", "MAIL ECHO", "WIDER", "SPONSOR DUCK", "LAUGH TRACK", "VHS", "AUTO-TALENT", "SHOEBOX" };
 int insertSendFx(int t) {
     switch (t) {
     case INS_HALL: return FX_HALL; case INS_PLATE: return FX_PLATE; case INS_ROOM: return FX_ROOM; case INS_GATED: return FX_GATED;
     case INS_SHIMMER: return FX_SHIMMER; case INS_REVERSE: return FX_REVERSE; case INS_ECHO: return FX_ECHO; case INS_PINGPONG: return FX_PINGPONG;
     case INS_TAPEECHO: return FX_TAPE; case INS_ENSEMBLE: return FX_ENSEMBLE; case INS_FLANGER: return FX_FLANGER; case INS_PHASER: return FX_PHASER;
+    case INS_SHOEBOX: return FX_HALL; // (its cathedral: the hall, swelled)
     default: return FX_OFF;
     }
 }
@@ -143,6 +145,15 @@ const int INS_COST[INS_COUNT] = {
     60,  // VINYL: the ring, five filters, the surface
     // the send slots' programs as inserts: what the send costs
     196, 196, 248, 208, 348, 312, 56, 68, 128, 192, 36, 164,
+    // the doomed workstation's (section 37.1)
+    120, // PING-PONG II: sixteen taps on the ring
+    80,  // MAIL ECHO: six taps, each its own low-pass
+    32,  // WIDER: a short line, a high-pass
+    12,  // SPONSOR DUCK: a gain
+    160, // LAUGH TRACK: sixteen laughers, two formants each (when laughing)
+    60,  // VHS: a moving tap on the ring, a low-pass, the ticks and the dropouts
+    100, // AUTO-TALENT: the HARMONIZER's shifter
+    204, // SHOEBOX: the HALL and the swell
 };
 const double ECHO_SYNC_BEATS[numEchoSync] = { 0.25, 1.0 / 3, 0.5, 0.75, 2.0 / 3, 1, 1.5, 2, 4 };
 const double RATE_SYNC_BEATS[numRateSync] = { 16, 8, 4, 2, 1, 0.5, 0.25, 0.125 };
@@ -714,6 +725,15 @@ static const VoiceTypeInfo VOICE_TYPES[VT_COUNT] = {
     { "CHIPMUNK", 10.5f, 72, 91, true, 0.03f, 0.005f, 0.04f, 0.6f, 1.5f, 0, 1 },    // the tape sped up: a tiny tract, high
     { "DIVA", 14.2f, 62, 93, true, 0.04f, 0.005f, 0.04f, 2.2f, 1.05f, 0.1f, 1 },    // the opera: a wide, even vibrato, up high
     { "MONK", 18.5f, 38, 57, true, 0.03f, 0.005f, 0.04f, 0, 1, 0, 1 },             // the chant: low, steady, no vibrato
+    // the doomed workstation's (roadmap, "The doomed workstation"; spec 21.7): Paul's names in the comments, ours on the panel
+    //  name, cm, lo, hi, keep, breath, jitter, shimmer, vibD, vibR, wobble, gain; sharp, nasal, round, bounce, swoop, apart, cackle, speed, tail, fewest
+    { "GHOST CHOIR", 15.0f, 52, 79, true, 0.14f, 0.006f, 0.05f, 0.8f, 0.7f, 0.3f, 1, 0, 0, 0.25f, 0, 0, 22, 0, 0.85f, 900, 3 },   // breath, detune, a slow drift apart, a long tail
+    { "BREATHER", 21.0f, 33, 53, true, 0.40f, 0.012f, 0.08f, 0, 1, 0, 1, 0, 10, 0, 0, 0, 0, 0, 0.8f, 0, 1 },               // Paul's "darth": a masked breather, low
+    { "GOBLINS", 10.0f, 67, 88, true, 0.05f, 0.020f, 0.10f, 0.6f, 1.8f, 0.3f, 1, 0, 30, 0, 0, 1.5f, 8, 0.7f, 1.6f, 0, 4 },   // small tracts, fast, many, cackling
+    { "COCAINE", 16.5f, 55, 79, true, 0.0f, 0.004f, 0.03f, 0.5f, 1.6f, 0, 1, 30, 0, 0, 0, 0, 0, 0, 1.5f, 0, 1 },          // fast, tense, pushed sharp, no breath
+    { "LUTEFISK", 17.0f, 50, 74, true, 0.04f, 0.010f, 0.06f, 1.2f, 1, 0.2f, 1, 0, 0, 0.5f, 2.0f, 0, 0, 0, 1.1f, 0, 1 },        // Paul's "Swedish cook": sing-song, rounded vowels, a bounce
+    { "PRIMA SOW", 13.8f, 60, 91, true, 0.05f, 0.008f, 0.05f, 2.4f, 1, 0.2f, 1, 0, 60, 0, 0, 4.0f, 0, 0, 1, 0, 1 },       // Paul's "Mrs. Pig": a diva's vibrato and swoop through a snout
+    { "POND TENOR", 16.0f, 50, 74, true, 0.03f, 0.010f, 0.06f, 0.8f, 1.2f, 0.1f, 1, 0, 70, 0, 0, 1.0f, 0, 0, 1, 0, 1 },     // Paul's "Kermie": a nasal frog tenor
 };
 const VoiceTypeInfo& voiceTypeInfo(int vt) { return VOICE_TYPES[std::clamp(vt, 0, VT_COUNT - 1)]; }
 float voiceTypeLen(int vt) { return voiceTypeInfo(vt).len; }

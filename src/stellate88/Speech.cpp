@@ -109,10 +109,10 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     frameAt = 0;
     ageMs = legato ? ageMs : 0;
     noteMs = 0;
-    n = std::clamp(su.singers, 1, maxSingers);
     type = std::clamp(su.voiceType, 0, VT_COUNT - 1);
     const VoiceTypeInfo& ti = voiceTypeInfo(type);
-    stepMs = 10 * std::max(0.1f, su.rate / 100);
+    n = std::clamp(std::max(su.singers, ti.minSingers), 1, maxSingers);
+    stepMs = 10 * std::max(0.1f, su.rate / 100) * ti.speed;
     transK = std::clamp(su.glide / 35, 0.2f, 4.f);
     breath = ti.breath;
     jitter = ti.jitter * JITTER_K;
@@ -120,6 +120,8 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     vibD = ti.vibDepth;
     vibR = ti.vibRate;
     wobble = ti.wobble;
+    sharp = ti.sharp; nasalT = ti.nasal; round = ti.round; bounce = ti.bounce; apart = ti.apart; cackle = ti.cackle;
+    tailMs = ti.tail; fading = false; fadeLeft = 0; fadeG = 1;
     keepLo = ti.keep ? ti.lo : -1;
     keepHi = ti.hi;
     foldSet = false; // (a character's octave, found from the note's pitch at its first control block)
@@ -136,7 +138,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
     inhaleMs = 0;
     inhaleAmt = su.inhale / 100;
     inhaleBp.set(1600, 2200, sr);
-    scoopNow = legato ? 0.f : su.scoop / 100 * 2.5f; // semitones below
+    scoopNow = legato ? 0.f : su.scoop / 100 * 2.5f + ti.swoop; // semitones below (a character's swoop on top)
     // the harmony: semitones per singer
     int iv[maxSingers] = { 0, 0, 0, 0 };
     switch (su.harmony) {
@@ -189,6 +191,7 @@ void Choir::start(const Seg* s, int count, int holdIdx, bool rel, const ChoirSet
         g.scale = LEN_REF / (baseLen * g.lenK) * su.size / 100 * (iv[i] < 0 ? 0.94f : iv[i] > 7 ? 1.06f : 1);
         g.rdK = n > 1 ? 1 + rdDev[i] * unlike : 1;
         g.vibK = n > 1 ? 1 + vibDev[i] * unlike : 1;
+        g.apartK = n > 1 ? spread[i] - mid : 0;
         g.vibPh = float(i) * 1.7f;
         g.flPh = float(i) * 0.731f;
         g.engine = std::clamp(su.engines[i], 0, SE_COUNT - 1);
@@ -522,6 +525,11 @@ void Choir::period(Singer& s) {
     if (robot) rd = 0.5f;
     float amp = s.shim;
     if (wobble > 0) amp *= 1 + 0.18f * wobble * std::sin(s.vibPh * 0.73f + s.vibDw); // WOBBLE: the level trembles too
+    if (cackle > 0) { // GOBLINS: a cackle, heh-heh-heh, each singer at its own 7 or 8 a second, each heh a jump up
+        const float ck = float(std::sin(2 * PI * (7.0 + 0.8 * s.flPh) * ageMs / 1000 + 3 * s.flPh));
+        amp *= 1 - cackle * 0.45f * (1 - ck);
+        f0 *= 1 + cackle * 0.05f * std::max(0.f, ck);
+    }
     // GROWL: every other period longer, weaker and laxer (a subharmonic, an octave down)
     const float gr = c.growl / 100;
     s.parity ^= 1;
@@ -584,9 +592,21 @@ float Choir::glottis(Singer& s, float& flow) {
     return v * s.amp;
 }
 
+void Choir::release() {
+    if (released || fading) return;
+    if (tailMs > 0 && on && !fin) { fading = true; fadeLeft = tailMs; } // the tail: the vowel held on, fading
+    else released = true;
+}
+
 void Choir::control(int count, const ChoirCtl& ctl) {
     if (!on) return;
     c = ctl;
+    if (fading) { // the tail fades (quadratic, so most of it goes early); at its end the word ends silent
+        fadeLeft -= float(count / sr * 1000);
+        const float u = std::max(0.f, fadeLeft / tailMs);
+        fadeG = u * u;
+        if (fadeLeft <= 0) { fading = false; released = true; }
+    }
     // a character keeps to its range: a note outside it sung an octave (or more) in, the octave chosen as the note
     // starts (a slide across the edge does not jump); then COARSE and FINE over it
     if (keepLo >= 0) {
@@ -598,6 +618,11 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         if (foldOct != 0) c.hz *= std::exp2(double(foldOct));
     }
     if (c.tune != 0) c.hz *= std::exp2(double(c.tune) / 12);
+    // the doomed workstation's singers: pushed sharp, a sing-song bounce on each note, a nose, rounded vowels
+    if (sharp != 0) c.hz *= std::exp2(double(sharp) / 1200);
+    if (bounce != 0) c.hz *= std::exp2(double(bounce) * std::sin(2 * PI * 2.2 * noteMs / 1000) / 12);
+    if (nasalT > 0) c.nasal = std::max(c.nasal, nasalT);
+    if (round > 0) c.vowelShift = clampf(c.vowelShift + round, -1, 1);
     cons = c.cons;
     const double dt = count / sr;
     ageMs += dt * 1000;
@@ -653,7 +678,9 @@ void Choir::control(int count, const ChoirCtl& ctl) {
         s.justC += (want - s.justC) * jk;
         // SPREAD: the onset's error, corrected over about a quarter second
         const float sp = s.spread0 * std::exp(-float(noteMs) / 250) * sq;
-        const double target = base + s.semis + s.cents / 100 + s.justC + sp;
+        // GHOST CHOIR: the singers drift apart over the note's first two seconds
+        const float apartC = apart > 0 ? s.apartK * apart * std::min(2.f, float(noteMs) / 1000) : 0.f;
+        const double target = base + s.semis + (s.cents + apartC) / 100 + s.justC + sp;
         if (!s.pitchOn && s.wait <= 0) { // SCOOP: a fresh note comes up from below; its first period starts now
             s.px = target - (robot ? 0.0 : double(scoopNow));
             s.pv = 0;
@@ -871,8 +898,8 @@ void Choir::run(float in, float& L, float& R) {
         L += nz;
         R += nz;
     }
-    L *= gain * 0.6f;
-    R *= gain * 0.6f;
+    L *= gain * 0.6f * fadeG;
+    R *= gain * 0.6f * fadeG;
 }
 
 } // namespace s88

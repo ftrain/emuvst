@@ -87,8 +87,13 @@ public:
     // sendMode: the output is the shifted voices alone (a send's return); else the same (the insert mixes it)
     void process(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx& c);
     float shiftNow() const { return float(semis[0]); } // (the first voice's shift, semitones, for the tests)
+    // AUTO-TALENT (section 37.1): the track's note snapped to the station's KEY and SCALE (not the song's), RETUNE fast
+    // (1 ms, the robot) to slow (200 ms), AMOUNT of the way; the shifted track on both sides
+    void autoTalent(const float* p, const float* inL, const float* inR, float* outL, float* outR, int n, const FxCtx& c);
+    static int snap(int note, int keyPc, uint16_t scale); // the semitones to the nearest note of the scale (a tie: down)
 
 private:
+    float slide(int v, double want, double gk, double W, double D0); // a voice's glide toward its shift, and its sample
     double sr = 48000;
     DelayLine line;
     double ph[2] = { 0, 0 }, semis[2] = { 0, 0 };
