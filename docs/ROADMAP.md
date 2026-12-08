@@ -525,3 +525,38 @@ Paul: "We should add more fonts as cartridges or disks."
   techno face, a slab, a monospaced terminal face, a heavy italic for sport. Each download asked for first.
 - The song keeps which cartridge and face it uses, and says so if it opens without it.
 - Done: the cartridges load and draw with the four looks; a golden per face; Paul has looked at them.
+
+## The doomed workstation, and funnier things (Paul, 2026-12-08)
+
+Paul: "I'd love for us to consider the Stellate as a doomed workstation product that had amazing software for its
+era but was a total marketplace failure. Ultimately they strapped on a video card in an attempt to capture the global
+karaoke market at the composition source, which failed and became a system for cable TV information stations with a
+feed of generated synth music plus scrolling text and ads. Therefore we should start thinking about funnier stuff."
+
+- **The story, written down**: a short history at the head of docs/STELLATE88.md (the launch, the reviews that loved
+  it, the sales that did not come, the VSE-88 card and the karaoke gamble, the cable access afterlife), and the same
+  voice in the manual, the boot screen's small print, the presets' notes and the demo songs' names.
+- **The cable channel**: the VSE-88's last life as a product. A CHANNEL mode: an endless generated playlist from the
+  Stellate Band, a text crawl (time, temperature, community notices, a scroll the user writes), ad slots between
+  songs (stills or clips with a jingle), a station ident on the hour. It runs unattended, as the stations ran it.
+- **Voices** (Paul: "ghost choir, darth, goblins, cocaine, Swedish cook, Mrs. Pig, and Kermie"), as singer
+  characters beside 21.7's: GHOST CHOIR (breath, detune, a slow drift apart, a long tail), a masked breather in the
+  low register (Paul's "darth"), GOBLINS (small tracts, fast, many, cackling), COCAINE (fast, tense, pushed sharp,
+  no breath), SWEDISH COOK (sing-song pitch, rounded vowels, a bounce), MRS. PIG (a diva's vibrato and swoop through a
+  snout), and a nasal frog tenor (Paul's "Kermie"). Each its tract, range, breath, vibrato and wobble, levelled. The
+  names that are someone else's characters get our own names on the panel; Paul's names stay in this note.
+- **Effects that were obviously bad in retrospect** (Paul: "What can we do with ping pong that was obviously bad in
+  retrospect. Like each effect gets clickier or the balls do a repeating ever faster bounce"). Ideas, each an insert
+  or a mode on one we have, in the house manner:
+  - PING PONG **BOUNCE**: each repeat comes sooner than the last, as a dropped ball settles, ending in a buzz roll;
+    and **CLICK**: each repeat clickier than the last (its attack sharpened, its bits fewer).
+  - PING PONG **TABLE TENNIS**: the ball now and then misses the table (a repeat lost) or hits the net (a dull thud).
+  - ECHO **LOST IN THE MAIL**: the repeats come back in the wrong order.
+  - **WIDER THAN THE ROOM**: a stereo widener that vanishes on a mono cable feed, with a MONO button to prove it.
+  - **SPONSOR DUCK**: the music ducks every few bars for an announcement that never comes.
+  - **LAUGH TRACK**: a studio audience on the downbeats, or on the drops.
+  - **VHS**: tracking wobble, head-switch ticks, a dropout now and then.
+  - **AUTO-TALENT**: pitch correction that snaps to the station's key, not the song's.
+  - **CATHEDRAL IN A SHOEBOX**: a reverb whose tail swells louder than the note.
+- Done: the story in the spec; the voices levelled and tested; each effect with its spec, its test and a demo;
+  the cable channel running a night unattended.
