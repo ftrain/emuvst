@@ -8,14 +8,16 @@
 (function () {
 'use strict';
 const M = window.S88, O = window.S88Ops, S = window.S88Schema;
-const Doc = window.S88Doc = {};
+const Doc = window.S88Doc = /** @type {S88DocApi} */ ({});
 const LIMIT = 200;
-let shadow = null; // a private deep copy of M.song: what sync() compares against
-const history = [], future = [];
+/** @type {Song | null} */ let shadow = null; // a private deep copy of M.song: what sync() compares against
+/** @type {HistoryEntry[]} */ const history = [];
+/** @type {HistoryEntry[]} */ const future = [];
 Doc.history = history; Doc.future = future;
 Doc.errors = []; // ops refused, for the tests and the status line
 Doc.listeners = [];
 Doc.log = null; // set by the tests: every dispatch {label, ops, source}
+/** @param {string} why */
 const changed = (why) => { if (M.commit) M.commit(); for (const f of Doc.listeners) f(why); };
 
 // a song in: migrated, the history cleared (or, with undo, one step that puts the old song back)
@@ -35,14 +37,14 @@ Doc.dispatch = (ops, o = {}) => {
   Doc.ensure(); Doc.sync();
   let d = M.song;
   for (const op of ops) {
-    const errs = S.checkOp(d, op);
+    /** @type {string[]} */ const errs = S.checkOp(d, op);
     if (errs.length) return refuse(o, op, errs);
-    try { d = O.apply(d, O.clone(op)); } catch (e) { return refuse(o, op, [e.message]); }
+    try { d = O.apply(d, O.clone(op)); } catch (e) { return refuse(o, op, [/** @type {Error} */ (e).message]); }
   }
-  const before = new Set(S.invariants(M.song)), after = S.invariants(d).filter(e => !before.has(e));
+  /** @type {Set<string>} */ const before = new Set(S.invariants(M.song)), after = /** @type {string[]} */ (S.invariants(d)).filter(e => !before.has(e));
   if (after.length) return refuse(o, ops[0], after);
   const inv = O.invertAll(M.song, ops);
-  M.song = d; shadow = O.applyAll(shadow, O.clone(ops));
+  M.song = d; shadow = O.applyAll(/** @type {Song} */ (shadow), O.clone(ops));
   if (o.history !== false) {
     const top = history[history.length - 1];
     if (o.merge && top && top.merge === o.merge) { top.ops = top.ops.concat(O.clone(ops)); top.inv = O.clone(inv).concat(top.inv); }
@@ -53,6 +55,7 @@ Doc.dispatch = (ops, o = {}) => {
   changed(o.source || 'user');
   return true;
 };
+/** @param {DispatchOpts} o @param {Op} op @param {string[]} errs @returns {false} */
 function refuse(o, op, errs) {
   const msg = (o.label || 'EDIT') + ' refused: ' + O.describe(op) + ': ' + errs.slice(0, 3).join('; ');
   Doc.errors.push(msg);
@@ -69,7 +72,7 @@ Doc.sync = (label) => {
   const ops = O.diff(shadow, M.song);
   if (!ops.length) return false;
   const inv = O.invertAll(shadow, ops);
-  const errs = S.validate(M.song);
+  /** @type {string[]} */ const errs = S.validate(M.song);
   if (errs.length) Doc.errors.push('an edit in place left the song invalid: ' + errs.slice(0, 3).join('; '));
   shadow = O.clone(M.song);
   history.push({ label: label || 'EDIT', ops, inv, inPlace: true }); if (history.length > LIMIT) history.shift();
@@ -79,7 +82,8 @@ Doc.sync = (label) => {
   return true;
 };
 
-const replay = (ops) => { M.song = O.applyAll(M.song, O.clone(ops)); shadow = O.applyAll(shadow, O.clone(ops)); };
+/** @param {Op[]} ops */
+const replay = (ops) => { M.song = O.applyAll(M.song, O.clone(ops)); shadow = O.applyAll(/** @type {Song} */ (shadow), O.clone(ops)); };
 Doc.undo = () => { Doc.sync(); const e = history.pop(); if (!e) return null; replay(e.inv); future.push(e); changed('undo'); return e.label; };
 Doc.redo = () => { Doc.sync(); const e = future.pop(); if (!e) return null; replay(e.ops); history.push(e); changed('redo'); return e.label; };
 Doc.canUndo = () => history.length > 0;
@@ -89,10 +93,10 @@ Doc.clearHistory = () => { Doc.sync(); history.length = 0; future.length = 0; };
 Doc.fromEngine = (ops, label) => Doc.dispatch(ops, { label: label || 'ENGINE', history: !!label, source: 'engine' });
 // the engine's song (after recording or slicing): the difference, as ops
 Doc.engineSong = (song, label) => {
-  let next;
+  /** @type {Song} */ let next;
   if (M.song && M.song.v >= 3 && !(song.v >= 3)) { // a version 2 engine: what it changes is notes, kits and sounds
     const v = S.migrate(song); next = O.clone(M.song);
-    next.tracks.forEach((t, i) => { const e = v.tracks[i]; if (!e) return; t.patterns.forEach((q, k) => { if (e.patterns[k] && e.patterns[k].len === q.len) q.notes = e.patterns[k].notes; }); t.kit = e.kit; t.patch = e.patch; t.mode = e.mode; });
+    next.tracks.forEach((t, i) => { /** @type {Track} */ const e = v.tracks[i]; if (!e) return; t.patterns.forEach((q, k) => { if (e.patterns[k] && e.patterns[k].len === q.len) q.notes = e.patterns[k].notes; }); t.kit = e.kit; t.patch = e.patch; t.mode = e.mode; });
   } else next = S.migrate(song);
   const ops = O.diff(M.song, next);
   if (!ops.length) return false;

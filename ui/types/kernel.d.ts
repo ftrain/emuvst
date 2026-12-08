@@ -50,11 +50,11 @@ interface S88OpsApi {
   invertAll(doc: any, ops: Op[]): Op[];
   equal(a: any, b: any): boolean;
   diff(a: any, b: any, path?: Path, out?: Op[]): Op[];
-  set(path: Path, value: any): SetOp;
-  splice(path: Path, at: number, n: number, items?: any[]): SpliceOp;
-  insert(path: Path, at: number, ...items: any[]): SpliceOp;
-  remove(path: Path, at: number, n?: number): SpliceOp;
-  move(path: Path, at: number, n: number, to: number): MoveOp;
+  set(path: Path, value: any): Op;
+  splice(path: Path, at: number, n: number, items?: any[]): Op;
+  insert(path: Path, at: number, ...items: any[]): Op;
+  remove(path: Path, at: number, n?: number): Op;
+  move(path: Path, at: number, n: number, to: number): Op;
   describe(op: Op): string;
 }
 
@@ -79,11 +79,119 @@ interface S88FoldApi { fold<T extends RawSong | null | undefined>(s: T): T; MAX:
 /** what the fold-down did to a song (song.fold) */
 interface FoldReport { name: string; how: string; into: string; program?: number }
 
+/** an undo step (store.js): the ops, and the ops that undo them */
+interface HistoryEntry { label: string; ops: Op[]; inv: Op[]; merge?: string | null; inPlace?: boolean }
+/** how a dispatch is remembered (store.js) */
+interface DispatchOpts { label?: string; history?: boolean; source?: 'user' | 'engine'; merge?: string | null }
+/** ui/os/doc/store.js: window.S88Doc */
+interface S88DocApi {
+  history: HistoryEntry[]; future: HistoryEntry[]; errors: string[];
+  listeners: ((why: string) => void)[];
+  log: { label?: string; ops: Op[]; source: string }[] | null;
+  load(song: any, o?: { undoable?: boolean; label?: string; keepHistory?: boolean }): boolean;
+  ensure(): void;
+  dispatch(ops: Op[], o?: DispatchOpts): boolean;
+  seal(): void;
+  sync(label?: string): boolean;
+  undo(): string | null;
+  redo(): string | null;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  clearHistory(): void;
+  fromEngine(ops: Op[], label?: string): boolean;
+  engineSong(song: any, label?: string): boolean;
+  shadowEquals(): boolean;
+  _shadow(): Song | null;
+}
+
+/** a SUB's box: steps s..s+len-1, rows lo..hi */
+interface SubRect { s: number; len: number; lo: number; hi: number }
+/** ui/os/doc/edits.js: window.S88Edits. Each takes the song (never changes it) and returns the ops that make the edit;
+ *  t a track, p a pattern, k a scene or section (as named), i a note or mangle, j a lane. */
+interface S88EditsApi {
+  newSceneId(s: Song): string;
+  MAX_SCENES: number; SCENES_MAX: number; SCENES_FULL: string;
+  sceneRoom(s: Song): boolean;
+  livePads(tr: Track | undefined): number;
+  scenePads(sc: Scene | undefined, t: number): number;
+  // tracks
+  addTrack(s: Song, o?: Record<string, any>): Op[];
+  removeTrack(s: Song, i: number): Op[];
+  duplicateTrack(s: Song, i: number): Op[];
+  moveTrack(s: Song, from: number, to: number): Op[];
+  // programs
+  setPc(s: Song, k: number, t: number, v: number): Op[];
+  keepProgram(s: Song, t: number): Op[];
+  editProgram(s: Song, t: number, p: number): Op[];
+  removeProgram(s: Song, t: number, p: number): Op[];
+  // patterns
+  pattern3(q: any): Pattern;
+  newPattern(name: string, len: number): Pattern;
+  addPattern(s: Song, t: number, name: string, len: number): Op[];
+  duplicatePattern(s: Song, t: number, p: number): Op[];
+  deletePattern(s: Song, t: number, p: number): Op[];
+  setPatternLength(s: Song, t: number, p: number, len: number): Op[];
+  clearPattern(s: Song, t: number, p: number): Op[];
+  replacePattern(s: Song, t: number, p: number, q: { notes: Note[]; len?: number; subs?: Sub[] }): Op[];
+  // notes
+  addNotes(s: Song, t: number, p: number, notes: Partial<Note>[]): Op[];
+  removeNotes(s: Song, t: number, p: number, idxs: number[]): Op[];
+  setNote(s: Song, t: number, p: number, i: number, fields: Partial<Note>): Op[];
+  setNotes(s: Song, t: number, p: number, idxs: number[], fn: (n: Note, i: number) => Partial<Note>): Op[];
+  splitNotes(s: Song, t: number, p: number, idxs: number[], n?: number): Op[];
+  joinNotes(s: Song, t: number, p: number, idxs: number[]): Op[];
+  // scenes and sections
+  sceneOf(s: Song, k: number): Scene | undefined;
+  sceneIndex(s: Song, id: string): number;
+  isGhost(s: Song, k: number): boolean;
+  captureScene(s: Song, o?: { at?: number; bars?: number; color?: string }): Op[];
+  deleteScene(s: Song, k: number): Op[];
+  sceneNow(s: Song, k: number): Op[];
+  addSection(s: Song, at: number, scene: string, bars: number): Op[];
+  removeSection(s: Song, k: number): Op[];
+  moveSection(s: Song, k: number, to: number): Op[];
+  sectionBars(s: Song, k: number, bars: number): Op[];
+  ghostSection(s: Song, k: number): Op[];
+  unlinkSection(s: Song, k: number): Op[];
+  setCell(s: Song, k: number, t: number, p: number, alone?: boolean): Op[];
+  setCellPad(s: Song, k: number, t: number, pad: number, alone?: boolean): Op[];
+  songBars(s: Song): number;
+  sectionAt(s: Song, bar: number): { k: number; start: number } | null;
+  sectionStart(s: Song, k: number): number;
+  // mangles and lanes
+  addMangle(s: Song, t: number, p: number, m: Mangle): Op[];
+  removeMangle(s: Song, t: number, p: number, i: number): Op[];
+  moveMangle(s: Song, t: number, p: number, i: number, to: number): Op[];
+  addLane(s: Song, t: number, p: number, dst: string, play?: string): Op[];
+  setLaneVals(s: Song, t: number, p: number, j: number, vals: number[]): Op[];
+  // SUBs (k a SUB, v a variant)
+  SUB_MAX: number; VAR_MAX: number; REP_MAX: number;
+  subsOverlap(a: SubRect, b: SubRect): boolean;
+  subInside(u: SubRect, n: Note): boolean;
+  subFits(q: Pattern, r: SubRect, skip?: number): boolean;
+  variantAt(u: Sub, pass: number): number;
+  variantNotes(q: Pattern, k: number, v: number): Note[];
+  addSub(s: Song, t: number, p: number, r: SubRect): Op[];
+  showVariant(s: Song, t: number, p: number, k: number, v: number): Op[];
+  addVariant(s: Song, t: number, p: number, k: number, dup?: boolean): Op[];
+  removeVariant(s: Song, t: number, p: number, k: number, v: number): Op[];
+  moveVariant(s: Song, t: number, p: number, k: number, from: number, to: number): Op[];
+  setRepeat(s: Song, t: number, p: number, k: number, v: number, rep: number): Op[];
+  dissolveSub(s: Song, t: number, p: number, k: number): Op[];
+  subRect(u: SubRect): SubRect;
+  sameRect(a: SubRect, b: SubRect): boolean;
+  subDrops(q: Pattern, k: number, r: SubRect): number;
+  resizeSub(s: Song, t: number, p: number, k: number, r: SubRect, top?: number): Op[];
+  moveSub(s: Song, t: number, p: number, k: number, to: { s: number; lo: number }, top?: number): Op[];
+  subReach(q: Pattern, k: number, want: SubRect, top?: number, move?: boolean): SubRect | null;
+}
+
 // the modules as globals (window.X in the page, globalThis.X in node)
 declare var S88Ops: S88OpsApi;
 declare var S88Fold: S88FoldApi;
 declare var S88Names: S88NamesApi;
 declare var S88Schema: any;
-declare var S88Edits: any;
+declare var S88Edits: S88EditsApi;
+declare var S88Doc: S88DocApi;
 declare var S88: any;
 declare var S88Chords: any;

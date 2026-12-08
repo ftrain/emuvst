@@ -16,6 +16,8 @@
     "ui/types/kernel.d.ts",
     "ui/os/doc/ops.js",
     "ui/os/doc/names.js",
-    "ui/os/doc/fold.js"
+    "ui/os/doc/fold.js",
+    "ui/os/doc/store.js",
+    "ui/os/doc/edits.js"
   ]
 }

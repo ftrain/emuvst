@@ -79,7 +79,8 @@ function fold(song) {
     const pa = padsOf(a), pb = padsOf(b), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !pa.includes(k));
     if (pb.length > free.length) return null;
     /** @type {Record<number, number>} */ const map = {}; pb.forEach((k, i) => { map[k] = free[i]; });
-    const U = used(); /** @type {[number, number][]} */ const combos = [];
+    const U = used();
+    /** @type {[number, number][]} */ const combos = [];
     let n = A.patterns.length;
     /** @type {Map<string, number>} */ const seen = new Map();
     for (let k = 0; k < s.scenes.length; ++k) {

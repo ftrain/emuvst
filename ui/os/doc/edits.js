@@ -6,10 +6,12 @@
 'use strict';
 const O = root.S88Ops || require('./ops.js');
 const NM = () => root.S88Names || require('./names.js'); // (what a new scene is called)
-const E = {};
+const E = /** @type {S88EditsApi} */ ({});
 const M = () => root.S88;
 const clone = O.clone;
+/** @param {number} t @param {...(string | number)} rest @returns {Path} */
 const T = (t, ...rest) => ['tracks', t, ...rest];
+/** @param {Song} s */
 const newId = s => { const used = new Set(s.scenes.map(x => x.id)); let n = s.scenes.length + 1; while (used.has('s' + n)) n++; return 's' + n; };
 E.newSceneId = newId;
 // a song holds at most 64 scenes (schema.js): a command that makes one is not offered when it is full
@@ -18,21 +20,22 @@ E.sceneRoom = s => s.scenes.length < E.MAX_SCENES;
 E.SCENES_FULL = 'The song has 64 scenes, the most it holds. Delete one first';
 
 // ======================================================================= tracks (the scenes follow their tracks)
+/** @param {Song} s @param {(t: number) => number} map @param {number} [fill] */
 const remapScenes = (s, map, fill = -1) => {
-  const ops = [];
+  /** @type {Op[]} */ const ops = [];
   s.scenes.forEach((sc, k) => {
     // (and the pads each drops on a drum track: a scene's padMute, 0 where a track has none)
-    [['pats', fill], ['padMute', 0]].forEach(([key, f]) => {
-      if (!sc[key]) return;
-      const out = []; sc[key].forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+    /** @type {['pats' | 'padMute', number][]} */ ([['pats', fill], ['padMute', 0]]).forEach(([key, f]) => {
+      const was = sc[key]; if (!was) return;
+      /** @type {number[]} */ const out = []; was.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
       for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = f;
-      if (!O.equal(out, sc[key])) ops.push(O.set(['scenes', k, key], out));
+      if (!O.equal(out, was)) ops.push(O.set(['scenes', k, key], out));
     });
   });
   // the sections' program changes follow their tracks (section 22)
   (s.sections || []).forEach((x, k) => {
     if (!Array.isArray(x.pc)) return;
-    const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
+    /** @type {number[]} */ const out = []; x.pc.forEach((v, t) => { const n = map(t); if (n >= 0) out[n] = v; });
     for (let i = 0; i < out.length; ++i) if (out[i] === undefined) out[i] = -1;
     while (out.length && out[out.length - 1] < 0) out.pop();
     if (!O.equal(out, x.pc)) ops.push(out.length ? O.set(['sections', k, 'pc'], out) : O.set(['sections', k, 'pc'], undefined));
@@ -40,7 +43,7 @@ const remapScenes = (s, map, fill = -1) => {
   return ops;
 };
 // the pads a drum track silences live: its padMute, and every pad a solo leaves out (bit n: pad n)
-E.livePads = tr => !tr || tr.mode !== 3 ? 0 : ((tr.padMute | 0) | (tr.padSolo ? ~tr.padSolo : 0)) & 255;
+E.livePads = tr => !tr || tr.mode !== 3 ? 0 : ((tr.padMute || 0) | (tr.padSolo ? ~tr.padSolo : 0)) & 255;
 // the pads a scene drops on track t
 E.scenePads = (sc, t) => sc && sc.padMute ? (sc.padMute[t] | 0) & 255 : 0;
 E.addTrack = (s, o = {}) => {
@@ -55,9 +58,11 @@ E.addTrack = (s, o = {}) => {
 };
 // the KEYs of COMPRESSORs and NOISE GATEs name a track by its place (section 35): they follow it (a key on a track
 // removed listens to itself again); ui/os/views/v-desk.js V.remapKeys (none before the screen has it: node tools)
-const remapKeys = (s, map) => { const V = typeof window !== 'undefined' && window.S88V; return V && V.remapKeys ? V.remapKeys(s, map) : []; };
+/** @param {Song} s @param {(t: number) => number} map @returns {Op[]} */
+const remapKeys = (s, map) => { const V = typeof window !== 'undefined' && /** @type {any} */ (window).S88V; return V && V.remapKeys ? V.remapKeys(s, map) : []; };
 E.removeTrack = (s, i) => {
   if (s.tracks.length <= 1 || !s.tracks[i]) return [];
+  /** @param {number} t */
   const map = t => t === i ? -1 : t > i ? t - 1 : t;
   return remapKeys(s, map).concat(remapScenes(s, map), [O.remove(['tracks'], i)]);
 };
@@ -68,18 +73,20 @@ E.duplicateTrack = (s, i) => {
   const pcs = (s.sections || []).map((x, k) => {
     if (!Array.isArray(x.pc) || x.pc.length <= i) return null;
     const v = x.pc.slice(); v.splice(i + 1, 0, x.pc[i]); return O.set(['sections', k, 'pc'], v);
-  }).filter(Boolean);
+  }).filter(x => x !== null);
   return remapKeys(s, t => t > i ? t + 1 : t).concat([O.insert(['tracks'], i + 1, c)], s.scenes.map((sc, k) => { const v = sc.pats.slice(); v.splice(i + 1, 0, sc.pats[i] != null ? sc.pats[i] : -1); return O.set(['scenes', k, 'pats'], v.slice(0, s.tracks.length + 1)); }), pcs,
-    s.scenes.map((sc, k) => { if (!sc.padMute || sc.padMute.length <= i) return null; const v = sc.padMute.slice(); v.splice(i + 1, 0, sc.padMute[i] | 0); return O.set(['scenes', k, 'padMute'], v.slice(0, s.tracks.length + 1)); }).filter(Boolean));
+    s.scenes.map((sc, k) => { if (!sc.padMute || sc.padMute.length <= i) return null; const v = sc.padMute.slice(); v.splice(i + 1, 0, sc.padMute[i] | 0); return O.set(['scenes', k, 'padMute'], v.slice(0, s.tracks.length + 1)); }).filter(x => x !== null));
 };
 E.moveTrack = (s, from, to) => {
   const n = s.tracks.length; if (from === to || from < 0 || to < 0 || from >= n || to >= n) return [];
+  /** @param {number} t */
   const map = t => { if (t === from) return to; if (from < to && t > from && t <= to) return t - 1; if (from > to && t >= to && t < from) return t + 1; return t; };
   return remapKeys(s, map).concat([O.move(['tracks'], from, 1, to)], remapScenes(s, map));
 };
 
 // ======================================================================= programs (docs/STELLATE88.md 22)
 // A track's programs: other sounds it switches to where a section sends a program change (program 0 is its own sound).
+/** @param {Song} s @param {number} t @param {(now: number, k: number) => number} f @returns {Op[]} */
 const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
   const pc = Array.isArray(x.pc) ? x.pc.slice() : [];
   const now = pc[t] != null ? pc[t] : -1, want = f(now, k);
@@ -88,13 +95,13 @@ const pcOps = (s, t, f) => (s.sections || []).map((x, k) => {
   pc[t] = want;
   while (pc.length && pc[pc.length - 1] < 0) pc.pop();
   return O.set(['sections', k, 'pc'], pc.length ? pc : undefined);
-}).filter(Boolean);
+}).filter(x => x !== null);
 // section k sends track t program v (-1: no change)
 E.setPc = (s, k, t, v) => { const x = s.sections[k]; if (!x || !s.tracks[t] || v < -1 || v > (s.tracks[t].programs || []).length) return []; return pcOps(s, t, (now, j) => j === k ? v : now); };
 // the track's sound kept as a new program (a copy: edit the sound on, and switch between them)
 E.keepProgram = (s, t) => {
   const tr = s.tracks[t]; if (!tr || (tr.programs || []).length >= (M().MAX_PROGRAMS || 15)) return [];
-  const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
+  /** @type {Program} */ const g = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { g.kit = clone(tr.kit || []); if (tr.patch) g.patch = clone(tr.patch); } else g.patch = clone(tr.patch);
   return [O.set(T(t, 'programs'), (tr.programs || []).concat([g]))];
 };
@@ -103,7 +110,8 @@ E.keepProgram = (s, t) => {
 E.editProgram = (s, t, p) => {
   const tr = s.tracks[t], progs = (tr && tr.programs) || [];
   if (!progs[p - 1]) return [];
-  const g = progs[p - 1], own = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
+  const g = progs[p - 1];
+  /** @type {Program} */ const own = { name: String((tr.patch && tr.patch.name) || tr.name || 'SOUND').slice(0, 24) };
   if (tr.mode === 3) { own.kit = clone(tr.kit || []); if (tr.patch) own.patch = clone(tr.patch); } else own.patch = clone(tr.patch);
   const next = progs.slice(); next[p - 1] = own;
   const ops = [O.set(T(t, 'programs'), next)];
@@ -128,8 +136,9 @@ E.addPattern = (s, t, name, len) => {
   return [O.insert(T(t, 'patterns'), tr.patterns.length, E.newPattern(name, len)), O.set(T(t, 'cur'), tr.patterns.length)];
 };
 // the scenes that name track t's pattern indexes: map(old) -> new or -1 (a removed pattern: the track rests)
+/** @param {Song} s @param {number} t @param {(p: number) => number} map */
 const remapPatterns = (s, t, map) => {
-  const ops = [];
+  /** @type {Op[]} */ const ops = [];
   s.scenes.forEach((sc, k) => { const v = sc.pats[t]; if (v != null && v >= 0) { const n = map(v); if (n !== v) ops.push(O.set(['scenes', k, 'pats', t], n)); } });
   return ops;
 };
@@ -140,14 +149,15 @@ E.duplicatePattern = (s, t, p) => {
 };
 E.deletePattern = (s, t, p) => {
   const tr = s.tracks[t]; if (tr.patterns.length <= 1) return [];
-  const cur = tr.cur > p ? tr.cur - 1 : tr.cur === p ? Math.max(0, p - 1) : tr.cur;
+  const c0 = tr.cur || 0, cur = c0 > p ? c0 - 1 : c0 === p ? Math.max(0, p - 1) : c0;
   return remapPatterns(s, t, k => k === p ? -1 : k > p ? k - 1 : k).concat([O.set(T(t, 'cur'), Math.min(cur, tr.patterns.length - 2)), O.remove(T(t, 'patterns'), p)]);
 };
+/** @param {number[]} vals @param {number} len */
 const fit = (vals, len) => Array.from({ length: len }, (_, i) => vals[i] != null ? vals[i] : -1);
 E.setPatternLength = (s, t, p, len) => {
   const q = s.tracks[t].patterns[p];
   // a SUB past the new end is cut there; one that starts past it goes (its shown notes stay, past the end)
-  const subs = [];
+  /** @type {Op[]} */ const subs = [];
   (q.subs || []).forEach((u, k) => { if (u.s >= len) subs.push(O.remove(T(t, 'patterns', p, 'subs'), k)); else if (u.s + u.len > len) subs.push(O.set(T(t, 'patterns', p, 'subs', k, 'len'), len - u.s)); });
   return [O.set(T(t, 'patterns', p, 'len'), len)].concat(q.lanes.map((l, j) => O.set(T(t, 'patterns', p, 'lanes', j, 'vals'), fit(l.vals, len))), subs.reverse());
 };
@@ -161,26 +171,32 @@ E.replacePattern = (s, t, p, q) => {
 };
 
 // ======================================================================= notes (indexes into pattern.notes)
+/** @param {number} t @param {number} p */
 const NP = (t, p) => T(t, 'patterns', p, 'notes');
 E.addNotes = (s, t, p, notes) => notes.length ? [O.splice(NP(t, p), s.tracks[t].patterns[p].notes.length, 0, notes.map(n => M().note(n)))] : [];
 E.removeNotes = (s, t, p, idxs) => [...new Set(idxs)].sort((a, b) => b - a).map(i => O.remove(NP(t, p), i));
-E.setNote = (s, t, p, i, fields) => Object.entries(fields).filter(([k, v]) => s.tracks[t].patterns[p].notes[i][k] !== v).map(([k, v]) => O.set(NP(t, p).concat(i, k), v));
+E.setNote = (s, t, p, i, fields) => Object.entries(fields).filter(([k, v]) => /** @type {Record<string, any>} */ (s.tracks[t].patterns[p].notes[i])[k] !== v).map(([k, v]) => O.set(NP(t, p).concat(i, k), v));
 E.setNotes = (s, t, p, idxs, fn) => idxs.flatMap(i => E.setNote(s, t, p, i, fn(s.tracks[t].patterns[p].notes[i], i)));
 // split each note into n repeats; join runs of the same pitch that touch into one note
 E.splitNotes = (s, t, p, idxs, n = 2) => {
-  const ns = s.tracks[t].patterns[p].notes, add = [];
-  const ops = E.setNotes(s, t, p, idxs.filter(i => ns[i].l >= 2), nt => ({ l: Math.max(1, Math.floor(nt.l / n)) }));
-  idxs.forEach(i => { const nt = ns[i]; if (nt.l < 2) return; const each = Math.max(1, Math.floor(nt.l / n)); for (let k = 1; k < n; ++k) add.push(Object.assign({}, nt, { s: nt.s + k * each, l: k === n - 1 ? nt.l - each * (n - 1) : each })); });
+  const ns = s.tracks[t].patterns[p].notes;
+  /** @type {Note[]} */ const add = [];
+  const len = (/** @type {Note} */ nt) => nt.l != null ? nt.l : 1;
+  const ops = E.setNotes(s, t, p, idxs.filter(i => len(ns[i]) >= 2), nt => ({ l: Math.max(1, Math.floor(len(nt) / n)) }));
+  idxs.forEach(i => { const nt = ns[i], l = len(nt); if (l < 2) return; const each = Math.max(1, Math.floor(l / n)); for (let k = 1; k < n; ++k) add.push(Object.assign({}, nt, { s: nt.s + k * each, l: k === n - 1 ? l - each * (n - 1) : each })); });
   return ops.concat(add.length ? [O.splice(NP(t, p), ns.length, 0, add.map(x => M().note(x)))] : []);
 };
 E.joinNotes = (s, t, p, idxs) => {
-  const ns = s.tracks[t].patterns[p].notes, byPitch = {};
+  const ns = s.tracks[t].patterns[p].notes;
+  /** @type {Record<number, number[]>} */ const byPitch = {};
+  const len = (/** @type {Note} */ nt) => nt.l != null ? nt.l : 1;
   idxs.forEach(i => (byPitch[ns[i].n] = byPitch[ns[i].n] || []).push(i));
-  const set = [], gone = [];
+  /** @type {[number, number][]} */ const set = [];
+  /** @type {number[]} */ const gone = [];
   for (const list of Object.values(byPitch)) {
     list.sort((a, b) => ns[a].s - ns[b].s);
     let head = list[0];
-    for (let k = 1; k < list.length; ++k) { const h = ns[head], nx = ns[list[k]]; if (nx.s <= h.s + (set.find(x => x[0] === head) || [0, h.l])[1]) { const l = Math.max((set.find(x => x[0] === head) || [0, h.l])[1], nx.s + nx.l - h.s); const e = set.find(x => x[0] === head); if (e) e[1] = l; else set.push([head, l]); gone.push(list[k]); } else head = list[k]; }
+    for (let k = 1; k < list.length; ++k) { const h = ns[head], nx = ns[list[k]]; if (nx.s <= h.s + (set.find(x => x[0] === head) || [0, len(h)])[1]) { const l = Math.max((set.find(x => x[0] === head) || [0, len(h)])[1], nx.s + len(nx) - h.s); const e = set.find(x => x[0] === head); if (e) e[1] = l; else set.push([head, l]); gone.push(list[k]); } else head = list[k]; }
   }
   return set.flatMap(([i, l]) => E.setNote(s, t, p, i, { l })).concat(E.removeNotes(s, t, p, gone));
 };
@@ -194,23 +210,25 @@ E.isGhost = (s, k) => s.sections.findIndex(x => x.scene === s.sections[k].scene)
 // it will be placed as (o.bars long), or none: by its music alone
 E.captureScene = (s, o = {}) => {
   if (!E.sceneRoom(s)) return [];
-  const n = s.scenes.length, pats = s.tracks.map(t => t.mute ? -1 : t.cur);
+  const n = s.scenes.length, pats = s.tracks.map(t => t.mute ? -1 : t.cur || 0);
   const name = NM().nameFor(s, pats, o.at == null ? -1 : o.at, o.bars || 4);
-  const sc = { id: newId(s), name, color: o.color || 't' + (n % 8), pats };
+  /** @type {Scene} */ const sc = { id: newId(s), name, color: o.color || 't' + (n % 8), pats };
   const pads = s.tracks.map(E.livePads); if (pads.some(x => x)) sc.padMute = pads; // (the pads muted live, dropped in the scene)
   return [O.insert(['scenes'], n, sc)];
 };
 E.deleteScene = (s, k) => {
   if (s.scenes.length <= 1) return [];
-  const id = s.scenes[k].id, ops = [];
+  const id = s.scenes[k].id;
+  /** @type {Op[]} */ const ops = [];
   for (let j = s.sections.length - 1; j >= 0; --j) if (s.sections[j].scene === id) ops.push(O.remove(['sections'], j));
   ops.push(O.remove(['scenes'], k));
-  if (s.curScene >= k && s.curScene > 0) ops.push(O.set(['curScene'], s.curScene - 1));
+  const cs = s.curScene || 0; if (cs >= k && cs > 0) ops.push(O.set(['curScene'], cs - 1));
   return ops;
 };
 // a scene now (stopped): its patterns are the tracks', resting tracks muted; it is the current scene
 E.sceneNow = (s, k) => {
-  const sc = s.scenes[k], ops = [];
+  const sc = s.scenes[k];
+  /** @type {Op[]} */ const ops = [];
   s.tracks.forEach((t, i) => { const p = sc.pats[i]; if (p != null && p >= 0 && t.patterns[p] && t.cur !== p) ops.push(O.set(T(i, 'cur'), p)); });
   if (s.curScene !== k) ops.push(O.set(['curScene'], k));
   return ops;
@@ -242,7 +260,7 @@ E.setCellPad = (s, k, t, pad, alone) => {
   const pm = (sc.padMute || []).slice(0, 16); while (pm.length <= t) pm.push(0); pm[t] = (pm[t] | 0) ^ (1 << pad);
   if (!alone) return [O.set(['scenes', E.sceneIndex(s, sc.id), 'padMute'], pm)];
   if (!E.sceneRoom(s)) return [];
-  const copy = Object.assign(clone(sc), { id: newId(s), name: (sc.name.slice(0, 13) + ' *'), padMute: pm });
+  const copy = Object.assign(clone(sc), { id: newId(s), name: (String(sc.name || '').slice(0, 13) + ' *'), padMute: pm });
   return [O.insert(['scenes'], s.scenes.length, copy), O.set(['sections', k, 'scene'], copy.id)];
 };
 E.songBars = s => s.sections.reduce((a, x) => a + x.bars * (x.repeat || 1), 0);
@@ -250,20 +268,23 @@ E.sectionAt = (s, bar) => { let b = 0; for (let k = 0; k < s.sections.length; ++
 E.sectionStart = (s, k) => s.sections.slice(0, k).reduce((a, x) => a + x.bars * (x.repeat || 1), 0);
 
 // ======================================================================= a pattern's mangles and lanes
+/** @param {number} t @param {number} p */
 const MP = (t, p) => T(t, 'patterns', p, 'mangles');
 E.addMangle = (s, t, p, m) => [O.insert(MP(t, p), s.tracks[t].patterns[p].mangles.length, m)];
 E.removeMangle = (s, t, p, i) => {
-  const q = s.tracks[t].patterns[p], ops = [];
+  const q = s.tracks[t].patterns[p];
+  /** @type {Op[]} */ const ops = [];
   // lanes that move this mangle's parameters go with it; later ones are renumbered
   for (let j = q.lanes.length - 1; j >= 0; --j) { const m = /^MANGLE (\d+) (.+)$/.exec(q.lanes[j].dst); if (!m) continue; const n = +m[1]; if (n === i) ops.push(O.remove(T(t, 'patterns', p, 'lanes'), j)); else if (n > i) ops.push(O.set(T(t, 'patterns', p, 'lanes', j, 'dst'), 'MANGLE ' + (n - 1) + ' ' + m[2])); }
   return ops.concat([O.remove(MP(t, p), i)]);
 };
 E.moveMangle = (s, t, p, i, to) => {
   const q = s.tracks[t].patterns[p]; if (to < 0 || to >= q.mangles.length || to === i) return [];
-  const ops = [O.move(MP(t, p), i, 1, to)];
+  /** @type {Op[]} */ const ops = [O.move(MP(t, p), i, 1, to)];
   q.lanes.forEach((l, j) => { const m = /^MANGLE (\d+) (.+)$/.exec(l.dst); if (!m) return; const n = +m[1], nn = n === i ? to : n === to ? i : n; if (nn !== n) ops.push(O.set(T(t, 'patterns', p, 'lanes', j, 'dst'), 'MANGLE ' + nn + ' ' + m[2])); });
   return ops;
 };
+/** @param {number} t @param {number} p */
 const LP = (t, p) => T(t, 'patterns', p, 'lanes');
 E.addLane = (s, t, p, dst, play = 'LOOP') => [O.insert(LP(t, p), s.tracks[t].patterns[p].lanes.length, { dst, vals: Array(s.tracks[t].patterns[p].len).fill(-1), play, on: 1 })];
 E.setLaneVals = (s, t, p, j, vals) => O.equal(s.tracks[t].patterns[p].lanes[j].vals, vals) ? [] : [O.set(LP(t, p).concat(j, 'vals'), vals)];
@@ -271,21 +292,25 @@ E.setLaneVals = (s, t, p, j, vals) => O.equal(s.tracks[t].patterns[p].lanes[j].v
 // ======================================================================= SUBs (section 19): a rectangle of a pattern whose
 // notes change as it loops. The shown variant is the pattern's own notes inside the rectangle; the others are kept in
 // the SUB, steps from its first step and rows from its lowest row. Showing another variant swaps them.
+/** @param {number} t @param {number} p */
 const SP = (t, p) => T(t, 'patterns', p, 'subs');
 E.SUB_MAX = 8; E.VAR_MAX = 16; E.REP_MAX = 16;
 E.subsOverlap = (a, b) => a.s < b.s + b.len && b.s < a.s + a.len && a.lo <= b.hi && b.lo <= a.hi;
 E.subInside = (u, n) => n.s >= u.s && n.s < u.s + u.len && n.n >= u.lo && n.n <= u.hi;
 // where a rectangle can go in pattern q (skip: a SUB of its own to leave out): inside the pattern, over no other SUB
 E.subFits = (q, r, skip = -1) => r.len >= 1 && r.s >= 0 && r.s + r.len <= q.len && r.lo >= 0 && r.hi <= 127 && r.lo <= r.hi && !(q.subs || []).some((u, k) => k !== skip && E.subsOverlap(u, r));
+/** @param {SubRect} u @param {Note} n @returns {Note} */
 const toVar = (u, n) => Object.assign({}, n, { s: n.s - u.s, n: n.n - u.lo });
+/** @param {SubRect} u @param {Note} n @returns {Note} */
 const fromVar = (u, n) => M().note(Object.assign({}, n, { s: n.s + u.s, n: n.n + u.lo }));
 // the variant playing on a pass of the pattern (the engine's Sub::variantAt)
 E.variantAt = (u, pass) => { const tot = u.vars.reduce((a, v) => a + (v.rep || 1), 0); if (u.vars.length <= 1 || tot <= 0) return 0; let k = ((pass % tot) + tot) % tot; for (let i = 0; i < u.vars.length; ++i) { if (k < (u.vars[i].rep || 1)) return i; k -= u.vars[i].rep || 1; } return 0; };
 // a variant's notes where they play in the pattern (the shown one: the pattern's own inside the rectangle)
-E.variantNotes = (q, k, v) => { const u = q.subs[k]; return v === (u.sel || 0) ? q.notes.filter(n => E.subInside(u, n)) : u.vars[v].notes.map(n => fromVar(u, n)); };
+E.variantNotes = (q, k, v) => { const u = (q.subs || [])[k]; return v === (u.sel || 0) ? q.notes.filter(n => E.subInside(u, n)) : u.vars[v].notes.map(n => fromVar(u, n)); };
 // a new SUB: variant A is the notes already inside the rectangle
 E.addSub = (s, t, p, r) => {
-  const q = s.tracks[t].patterns[p], u = { s: r.s, len: r.len, lo: r.lo, hi: r.hi, sel: 0, vars: [{ rep: 1, notes: [] }] };
+  const q = s.tracks[t].patterns[p];
+  /** @type {Sub} */ const u = { s: r.s, len: r.len, lo: r.lo, hi: r.hi, sel: 0, vars: [{ rep: 1, notes: [] }] };
   if (!E.subFits(q, u) || (q.subs || []).length >= E.SUB_MAX) return [];
   return q.subs ? [O.insert(SP(t, p), q.subs.length, u)] : [O.set(SP(t, p), [u])];
 };
@@ -299,21 +324,21 @@ E.showVariant = (s, t, p, k, v) => {
 E.addVariant = (s, t, p, k, dup) => {
   const q = s.tracks[t].patterns[p], u = q.subs && q.subs[k]; if (!u || u.vars.length >= E.VAR_MAX) return [];
   const at = (u.sel || 0) + 1, v = dup ? { rep: u.vars[u.sel || 0].rep || 1, notes: q.notes.filter(n => E.subInside(u, n)).map(n => toVar(u, n)) } : { rep: 1, notes: [] };
-  const ops = [O.insert(SP(t, p).concat(k, 'vars'), at, v)];
+  /** @type {Op[]} */ const ops = [O.insert(SP(t, p).concat(k, 'vars'), at, v)];
   return ops.concat(E.showVariant(O.applyAll(s, ops), t, p, k, at));
 };
 // a variant gone (the shown one: its neighbour shown first); the last one stays
 E.removeVariant = (s, t, p, k, v) => {
   const q = s.tracks[t].patterns[p], u = q.subs && q.subs[k]; if (!u || !u.vars[v] || u.vars.length <= 1) return [];
   let ops = v === (u.sel || 0) ? E.showVariant(s, t, p, k, v > 0 ? v - 1 : v + 1) : [];
-  const d = O.applyAll(s, ops), sel = d.tracks[t].patterns[p].subs[k].sel || 0;
+  const d = O.applyAll(s, ops), sel = (d.tracks[t].patterns[p].subs || [])[k].sel || 0;
   ops = ops.concat([O.remove(SP(t, p).concat(k, 'vars'), v)]);
   return sel > v ? ops.concat([O.set(SP(t, p).concat(k, 'sel'), sel - 1)]) : ops;
 };
 // a variant moved to another place in the chain (the shown one stays shown)
 E.moveVariant = (s, t, p, k, from, to) => {
   const u = (s.tracks[t].patterns[p].subs || [])[k]; if (!u || from === to || from < 0 || to < 0 || from >= u.vars.length || to >= u.vars.length) return [];
-  const sel = u.sel || 0, map = i => i === from ? to : from < to && i > from && i <= to ? i - 1 : from > to && i >= to && i < from ? i + 1 : i;
+  const sel = u.sel || 0, map = (/** @type {number} */ i) => i === from ? to : from < to && i > from && i <= to ? i - 1 : from > to && i >= to && i < from ? i + 1 : i;
   return [O.move(SP(t, p).concat(k, 'vars'), from, 1, to)].concat(map(sel) !== sel ? [O.set(SP(t, p).concat(k, 'sel'), map(sel))] : []);
 };
 E.setRepeat = (s, t, p, k, v, rep) => { const u = (s.tracks[t].patterns[p].subs || [])[k]; if (!u || !u.vars[v]) return []; rep = Math.max(1, Math.min(E.REP_MAX, Math.round(rep))); return u.vars[v].rep === rep ? [] : [O.set(SP(t, p).concat(k, 'vars', v, 'rep'), rep)]; };
@@ -324,17 +349,20 @@ E.dissolveSub = (s, t, p, k) => { const q = s.tracks[t].patterns[p]; if (!q.subs
 // covers (plain notes again), and one moved leaves the notes under its old place as plain notes and takes in the ones
 // under its new place. The other variants: moved, they go with the box (they are kept from its corner); resized, each
 // of their notes stays where it plays, and one the box no longer covers is dropped (where it grew, they are silent).
+/** @type {(keyof SubRect)[]} */
 const RECT = ['s', 'len', 'lo', 'hi'];
 E.subRect = u => ({ s: u.s, len: u.len, lo: u.lo, hi: u.hi });
 E.sameRect = (a, b) => RECT.every(f => a[f] === b[f]);
 // where a box can be in pattern q (SUB k left out): inside the pattern and rows 0 to top, over no other SUB
+/** @param {Pattern} q @param {number} k @param {SubRect} r @param {number} top */
 const placeOk = (q, k, r, top) => r.len >= 1 && r.lo <= r.hi && r.lo >= 0 && r.hi <= top && E.subFits(q, r, k);
 // the other variants' notes for box r, each where it plays now: [{v, notes, dropped}]
+/** @param {Sub} u @param {SubRect} r */
 const rebase = (u, r) => u.vars.map((x, v) => {
   if (v === (u.sel || 0)) return null;
   const notes = x.notes.map(n => Object.assign({}, n, { s: n.s + u.s - r.s, n: n.n + u.lo - r.lo })).filter(n => n.s >= 0 && n.s < r.len && n.n >= 0 && n.n <= r.hi - r.lo);
   return { v, notes, dropped: x.notes.length - notes.length };
-}).filter(Boolean);
+}).filter(x => x !== null);
 // how many notes of the other variants a resize to r drops
 E.subDrops = (q, k, r) => { const u = (q.subs || [])[k]; return u ? rebase(u, r).reduce((a, x) => a + x.dropped, 0) : 0; };
 E.resizeSub = (s, t, p, k, r, top = 127) => {
@@ -348,15 +376,16 @@ E.moveSub = (s, t, p, k, to, top = 127) => {
   const q = s.tracks[t].patterns[p], u = (q.subs || [])[k]; if (!u) return [];
   const r = { s: to.s, len: u.len, lo: to.lo, hi: to.lo + u.hi - u.lo };
   if (E.sameRect(u, r) || !placeOk(q, k, r, top)) return [];
-  return ['s', 'lo', 'hi'].filter(f => u[f] !== r[f]).map(f => O.set(SP(t, p).concat(k, f), r[f]));
+  return /** @type {(keyof SubRect)[]} */ (['s', 'lo', 'hi']).filter(f => u[f] !== r[f]).map(f => O.set(SP(t, p).concat(k, f), r[f]));
 };
 // the nearest box to want that SUB k can reach from where it is, an edge (or, moving, the whole box) a step at a time:
 // it stops at the pattern's edges, at row top, and where another SUB is. move: want keeps the box's size
 E.subReach = (q, k, want, top = 127, move = false) => {
   const u = (q.subs || [])[k]; if (!u) return null;
-  let r = E.subRect(u);
+  /** @type {SubRect} */ let r = E.subRect(u);
   // (also: a field that moves with f, by sign times as much: the box's end stays where it is while its start moves)
-  const walk = (f, to, also, sign) => { while (r[f] !== to) { const d = to > r[f] ? 1 : -1, n = Object.assign({}, r, { [f]: r[f] + d }); if (also) n[also] += d * sign; if (!placeOk(q, k, n, top)) break; r = n; } };
+  /** @param {keyof SubRect} f @param {number} to @param {keyof SubRect} [also] @param {number} [sign] */
+  const walk = (f, to, also, sign = 1) => { while (r[f] !== to) { const d = to > r[f] ? 1 : -1, n = Object.assign({}, r, { [f]: r[f] + d }); if (also) n[also] += d * sign; if (!placeOk(q, k, n, top)) break; r = n; } };
   if (move) { walk('s', Math.round(want.s)); walk('lo', Math.round(want.lo), 'hi', 1); return r; }
   walk('s', Math.min(Math.round(want.s), u.s + u.len - 1), 'len', -1);
   walk('len', Math.max(1, Math.round(want.s + want.len) - r.s));
