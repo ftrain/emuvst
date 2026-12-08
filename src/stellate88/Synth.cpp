@@ -861,7 +861,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
     const double dacInc = P.rate > 0 ? DAC_RATES[std::clamp(P.rate, 0, 3)] / sr : 0;
     b.dacInc = dacInc;
     if (dOn && P.drv.digi) { b.bits = 8; b.dacInc = 7812.5 / sr; } // the 4-bit volume register: 16 levels at 7.8 kHz
-    const int crush = std::max(P.crush > 0 ? int(P.crush / 127 * 40) : 0, int(age * age * 24));
+    const int crush = std::max(P.crush > 0 ? int(clampf(P.crush, 0, 127) / 127 * 40) : 0, int(age * age * 24)); // (CRUSH bounded: an int from a float out of range is undefined)
     b.crush = crush;
     // per-block operator constants
     b.clear();
