@@ -2067,8 +2067,13 @@ sounds' fitted trims, measured on 1.6 s notes and applied to every length: SWEEP
 - **Measured** (`s88smartmix outcome`, new): SMART MIX's ops applied to each demo song, rendered for 60 s and each
   track measured. 50 of 61 tracks land within 1.5 LU of where SMART MIX said, and none is further than 3.6 (AFROBEAT's
   GUITAR, whose WAH insert is still reckoned, not measured).
-- **Not yet measured**: drums (each pad's reference loudness is still the model's), inserts' gains, and the reverbs'
-  energy. These are next in roadmap 7, and the fitted tables go when nothing needs them.
+- **Drums**: each kit pad is struck alone (its pad strip flat) at the two velocities, and its first 250 ms are
+  measured against the model's hit (`Meter::padEnergy`). That span fits best: an open hat's or a cymbal's tail is
+  choked or masked by the next hits, and counting it whole made the ACID songs' drums 1 dB too loud. Over the nine demo
+  drum tracks the summed miss went from 7.4 to 6.2 dB. BAND ACID HOUSE's drums are still 1.6 under, because their DRIVE
+  and COMPRESSOR are reckoned.
+- **Not yet measured**: inserts' gains and the reverbs' energy. These are next in roadmap 7, and the fitted tables go
+  when nothing needs them.
 
 ## 17. Dynamics: COMPRESSOR and TRANSIENT inserts (2026-12-06)
 

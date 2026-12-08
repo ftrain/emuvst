@@ -10,6 +10,9 @@ namespace {
 constexpr double SR = 24000; // (half the work: loudness lives below 12 kHz)
 constexpr int BLOCK = 256;
 constexpr double LANE_HOLD = 0.5; // (s: a CUTOFF lane's note, heard against the lane-less one)
+// (s: a pad's hit, heard to here: an open hat's or a cymbal's long tail is choked or masked by the next hits; on
+// the demo songs 250 ms fits best, its whole length worst, by 1.2 dB summed over nine drum tracks)
+constexpr double HIT_SPAN = 0.25;
 constexpr double MAX_HOLD = 4.5; // (s: a note held longer goes on at the power it has then; a 4 s swell still heard whole)
 Meter* current = nullptr;
 uint64_t fnv(uint64_t h, const std::string& s) { for (unsigned char ch : s) h = (h ^ ch) * 1099511628211ull; return (h ^ 0xFF) * 1099511628211ull; }
@@ -51,7 +54,7 @@ void Meter::bind(const Json& doc) {
     const uint64_t songH = fnv(fnv(1469598103934665603ull, doc["machine"].dump()), doc["tuning"].dump());
     for (size_t t = 0; t < tracks.size() && t < size_t(numTracks); ++t) {
         const Json& tr = tracks[t];
-        uint64_t h = fnv(songH, tr["patch"].dump());
+        uint64_t h = fnv(fnv(songH, tr["patch"].dump()), tr["kit"].dump());
         h = fnv(h, tr["decay"].dump()); h = fnv(h, tr["dac"].dump()); h = fnv(h, tr["tuning"].dump()); h = fnv(h, tr["mode"].dump());
         for (int src = -1; src < 8; ++src) keys[t * 9 + size_t(src + 1)] = mix(h, uint64_t(src + 2));
     }
@@ -103,6 +106,17 @@ double Meter::noteEnergy(const Song& s, int t, int src, int note, int vel, doubl
     return at(c, held) * it->second;
 }
 
+double Meter::padEnergy(const Song& s, int t, int pad, int vel) {
+    const int vb = velBucket(vel);
+    const size_t ki = size_t(t) * 9;
+    const uint64_t base = ki < keys.size() ? keys[ki] : 0;
+    const uint64_t k = mix(mix(mix(base, uint64_t(pad & 7)), uint64_t(vb)), 0xD2);
+    auto it = cache.find(k);
+    if (it == cache.end() || base == 0) it = cache.insert_or_assign(k, render(s, t, -1, pad & 7, vb, HIT_SPAN, -1, false)).first;
+    const Curve& c = it->second;
+    return c.cum.empty() ? 0.0 : c.cum.back();
+}
+
 Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, double secs, int lane, bool whole) {
     const auto t0 = std::chrono::steady_clock::now();
     // a fresh engine each time (3 ms): what a voice leaves in a track's runtime (its envelopes' DECAY, a glide's last
@@ -121,7 +135,10 @@ Meter::Curve Meter::render(const Song& s, int t, int src, int note, int vel, dou
     tr.layers.clear();
     tr.progs.clear();
     tr.patterns.clear();
-    if (tr.mode != MODE_POLY && tr.mode != MODE_MONO) tr.mode = MODE_POLY; // (an ARP's or a chord's note: one note)
+    if (tr.mode == MODE_DRUMS) { // (a pad: its own strip flat, nothing muted; the kit's bus is the track's strip, below)
+        for (Patch& P : tr.kit) P.strip = PadStrip();
+        tr.padMute = 0; tr.padSolo = 0;
+    } else if (tr.mode != MODE_POLY && tr.mode != MODE_MONO) tr.mode = MODE_POLY; // (an ARP's or a chord's note: one note)
     tr.level = 100; tr.pan = 0; tr.width = 100; tr.mute = 0; tr.solo = 0; tr.out = 0; tr.phase = 0;
     tr.sends[0] = tr.sends[1] = tr.sends[2] = 0; tr.sendPre = 0;
     tr.nInserts = 0;

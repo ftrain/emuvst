@@ -28,6 +28,9 @@ public:
     // One render serves every length: the note held until it settles, dies away or reaches 4.5 s (longer: at the power
     // it ends on), its energy kept as it grows, and its release's energy against the power it let go at, at any length.
     double noteEnergy(const Song& s, int t, int src, int note, int vel, double held, int lane = -1);
+    // a hit of track t's kit pad (a DRUMS track) at vel: its energy over its first 250 ms, as noteEnergy measures it
+    // (the pad's strip flat; a hit is one-shot)
+    double padEnergy(const Song& s, int t, int pad, int vel);
     // the buckets a measurement stands for (a note's measured ratio is used for its neighbours)
     static int noteBucket(int note) { return std::clamp((note + 6) / 12 * 12, 12, 120); }
     static int velBucket(int vel) { return vel < 80 ? 48 : 112; }

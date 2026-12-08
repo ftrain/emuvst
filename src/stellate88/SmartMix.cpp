@@ -583,6 +583,7 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
         std::vector<double> laneW(nb, 0.0); // the LEVEL lanes' power against the fader's, less one, per beat
         double noteSecs = 0;
         std::map<long, Voice> voices; // by note, velocity and a cut lane
+        std::map<int, double> padRatio; // (SmartMeter.h) a pad's hit measured over modelled, by pad and velocity
         std::map<long, double> heardRatio; // (SmartMeter.h) measured over modelled, by source, note, velocity, length and lane
         std::map<long, Shape> spectra; // (SmartEq.h) by note and cut lane
         std::map<int, std::pair<double, double>> pads; // a pad's energy per hit at a velocity, and its share through the tone
@@ -737,6 +738,18 @@ SongEst estimate(const Song& s, const Bank& bank, const Calib& c, double maxSecs
                             else if (spectrumCache && !padSpec.count(pad)) spectrumCache->emplace(ck, pv.shape);
                             pv.gainDb += preInsertDb(P, comp);
                             double e = refPower(pv) * 0.4;
+                            // measured (SmartMeter.h): the pad's hit alone, rendered, against the model's figure for it
+                            if (Meter* M = meter()) {
+                                const int vbk = Meter::velBucket(vel), rk = pad * 256 + vbk;
+                                auto ri = padRatio.find(rk);
+                                if (ri == padRatio.end()) {
+                                    Voice pb = voiceOf(P, P.note, vbk, bank, c, comp, -1, toneFc, false);
+                                    pb.gainDb += preInsertDb(P, comp);
+                                    const double em = refPower(pb) * 0.4 * fromDb10(trackGainDb(tr, comp)), meas = M->padEnergy(s, t, pad, vbk);
+                                    ri = padRatio.emplace(rk, em > 1e-15 && meas > 0 ? std::clamp(meas / em, 1e-4, 1e4) : 1.0).first;
+                                }
+                                e *= ri->second;
+                            }
                             if (acc) e *= std::pow(1 + 0.6 * P.accent / 100, 2);
                             if (!padSpec.count(pad)) padSpec.emplace(pad, std::make_pair(pv.shape, 0.0));
                             // (the desk, section 35: the energy before its pad's strip, for a key; then through the strip)
