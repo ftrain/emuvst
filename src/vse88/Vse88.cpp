@@ -65,19 +65,28 @@ void smoothPalette(uint32_t seed, Frame &f) {
 }
 }  // namespace
 
-void generate(Gen g, uint32_t seed, int speed, int t, Frame &f) {
+void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note) {
   uint32_t s = seed ? seed : 1;
   int tt = t * speed / 16;  // phase units: 64 is 4 a frame
+  // Pitch (43.4): the pitch class turns the colours round a wheel of twelve, the octave sets the scale (higher is
+  // finer, as a higher note is a shorter wave). No note yet (-1): the generator's own colours and scale.
+  bool pitched = note >= 0;
+  int hue = pitched ? (note % 12) * 256 / 12 : 0;
+  int oct = pitched ? note / 12 - 5 : 0;  // 0 at middle C's octave
   switch (g) {
     case Gen::BARS: {
       // Copper bars: five bands swung up and down by sines, each a ramp of its own 16 colours (0 is black: keyable).
       f.pal[0] = 0;
       int phase[5], rate[5];
+      int half = pitched ? (12 - oct * 3 < 3 ? 3 : 12 - oct * 3 > 30 ? 30 : 12 - oct * 3) : 12;
       for (int b = 0; b < 5; ++b) {
-        int hue = int(xorshift(s) % 6);
+        int own = int(xorshift(s) % 6);
         static const int hues[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {0, 1, 1}, {1, 0, 1}};
+        int ph = hue + b * 51;  // pitched: the five bars a fifth of the wheel apart, from the note's colour
+        int wr = clamp15(8 + sin8(ph + 64) / 16), wg = clamp15(8 + sin8(ph + 149) / 16), wb = clamp15(8 + sin8(ph + 234) / 16);
         for (int k = 0; k < 16; ++k)
-          f.pal[size_t(1 + b * 16 + k)] = rgb12(hues[hue][0] * k, hues[hue][1] * k, hues[hue][2] * k);
+          f.pal[size_t(1 + b * 16 + k)] = pitched ? rgb12(wr * k / 15, wg * k / 15, wb * k / 15)
+                                                  : rgb12(hues[own][0] * k, hues[own][1] * k, hues[own][2] * k);
         phase[b] = int(xorshift(s) & 255);
         rate[b] = 2 + int(xorshift(s) % 5);
       }
@@ -86,15 +95,20 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f) {
         for (int b = 0; b < 5; ++b) {  // later bars in front
           int cy = H / 2 + sin8(phase[b] + tt * rate[b] / 4) * 80 / 127;
           int d = y - cy; if (d < 0) d = -d;
-          if (d < 12) idx = uint8_t(1 + b * 16 + (15 - d * 15 / 12));
+          if (d < half) idx = uint8_t(1 + b * 16 + (15 - d * 15 / half));
         }
         for (int x = 0; x < W; ++x) f.px[size_t(y * W + x)] = idx;
       }
       break;
     }
     case Gen::PLASMA: {
-      smoothPalette(seed, f);
+      Frame base;
+      smoothPalette(seed, base);
+      for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base.pal[size_t((i + hue) & 255)];
       int k1 = 2 + int(xorshift(s) % 4), k2 = 2 + int(xorshift(s) % 4), k3 = 1 + int(xorshift(s) % 3);
+      if (pitched) {
+        k1 = k1 + oct < 1 ? 1 : k1 + oct, k2 = k2 + oct < 1 ? 1 : k2 + oct;
+      }
       int p1 = int(xorshift(s) & 255), p2 = int(xorshift(s) & 255), p3 = int(xorshift(s) & 255);
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
@@ -108,9 +122,10 @@ void generate(Gen g, uint32_t seed, int speed, int t, Frame &f) {
       // Rings about the centre; the field stands still and the palette rotates (the chip draws it once).
       Frame base;
       smoothPalette(seed, base);
-      int rot = tt & 255;
+      int rot = (tt + hue) & 255;
       for (int i = 0; i < 256; ++i) f.pal[size_t(i)] = base.pal[size_t((i + rot) & 255)];
       int ring = 2 + int(xorshift(s) % 4);
+      if (pitched) ring = ring + oct < 1 ? 1 : ring + oct;
       for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
           int dx = x - W / 2, dy = y - H / 2;
@@ -219,7 +234,7 @@ void Chip::render(int t, Picture &pic) {
   for (int i = 0; i < CHANNELS; ++i) {
     if (!audible(i)) continue;
     Channel &c = ch[size_t(i)];
-    generate(c.gen, c.seed, c.speed, t, c.frame);
+    generate(c.gen, c.seed, c.speed, t, c.frame, c.note);
     std::array<Rgb15, 256> lut;
     for (int k = 0; k < 256; ++k) lut[size_t(k)] = widen(c.frame.pal[size_t(k)]);
     int op = c.opacity();
@@ -238,6 +253,13 @@ void Chip::render(int t, Picture &pic) {
     }
   }
 }
+
+void Chip::noteOn(int i, int pitch, int velocity) {
+  Channel &c = ch[size_t(i & 3)];
+  c.note = pitch < 0 ? -1 : pitch > 127 ? 127 : pitch;
+  c.envelope.noteOn(velocity);
+}
+void Chip::noteOff(int i) { ch[size_t(i & 3)].envelope.noteOff(); }
 
 uint32_t Chip::vramUsed() {
   uint32_t channels = CHANNELS * uint32_t(PIXELS);   // 8 bits a pixel

@@ -175,6 +175,34 @@ static void budget() {
   }
 }
 
+static void pitch() {
+  // A note's pitch class turns the colours; its octave sets the scale; no note, the generator's own.
+  for (Gen g : {Gen::BARS, Gen::PLASMA, Gen::CYCLE}) {
+    Frame none, c4, e4, c5, c4b;
+    generate(g, 9, 64, 10, none);
+    generate(g, 9, 64, 10, c4, 60);
+    generate(g, 9, 64, 10, c4b, 60);
+    generate(g, 9, 64, 10, e4, 64);
+    generate(g, 9, 64, 10, c5, 72);
+    CHECK(c4.px == c4b.px && c4.pal == c4b.pal, "the same note, the same frame (gen %d)", int(g));
+    CHECK(c4.pal != e4.pal, "C and E are other colours (gen %d)", int(g));
+    CHECK(c4.pal == c5.pal, "C an octave up keeps its colours (gen %d)", int(g));
+    CHECK(c4.px != c5.px, "an octave up changes the scale (gen %d)", int(g));
+  }
+  // through the chip: a note on a channel changes the picture, and stays after its release
+  Chip a, b;
+  for (Chip *c : {&a, &b}) {
+    c->ch[0] = plasma(4, Blend::ADD);
+    c->ch[0].env = Adsr{true, 0, 0, 255, 0};
+  }
+  a.noteOn(0, 48, 127);
+  b.noteOn(0, 55, 127);
+  a.tick(), b.tick();
+  CHECK(a.picture().px != b.picture().px, "C3 and G3 draw differently");
+  a.noteOff(0);
+  CHECK(a.ch[0].note == 48, "the pitch is held after the note");
+}
+
 static uint32_t run(uint32_t seed, int frames) {
   Chip c;
   c.ch[0] = plasma(seed, Blend::ADD);
@@ -211,6 +239,7 @@ int main() {
   envelope();
   keyOver();
   budget();
+  pitch();
   determinism();
   vram();
   if (fails) {

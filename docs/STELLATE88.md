@@ -4761,7 +4761,7 @@ zoom**, then a **fader**, a **blend**, **mute** and **solo**.
   cards and counted against memory like samples; loop points and ping-pong, the stutter), a still, the camera, or a
   **generator**. Generators are its oscillators: WORDS (the machine's font extruded, bevelled, chrome), plasma, tunnel,
   starfield, copper bars, the scope, a cube in 3D, noise and bars; factory microcode, the user's own later in the
-  sandbox. Built: **BARS** (copper bars: five sine-swung bands with a soft edge), **PLASMA** (four summed sines, a
+  sandbox. Each follows the pitch of its channel's notes (43.4). Built: **BARS** (copper bars: five sine-swung bands with a soft edge), **PLASMA** (four summed sines, a
   smooth palette) and **CYCLE** (a field of rings whose palette rotates), each from a seed (`seed`) and a speed.
 - **Treatment**: brightness, chroma key with spill, posterise, mosaic, mirror, palette rotate. Not built.
 - **Opacity**: the fader (0..255) times an **ADSR on notes** (attack, decay and release in frames, sustain 0..255;
@@ -4788,8 +4788,16 @@ palette).
 ### 43.4 Notes and lanes drive it (the VID bus)
 
 - **A track sent to the VID bus** (`track.vid`: channel 1..4, or none) gives that channel its notes: a note on starts
-  its envelope at the note's velocity, a note off releases it. **[Paul?]** does the note's pitch do anything (pick a
-  clip or a still from a bank, as a drum pad picks a sample; or a generator's speed)?
+  its envelope at the note's velocity, a note off releases it.
+- **The picture follows the pitch.** Paul: "We will generate visualizations and video demos and those will respond to
+  pitch." A note's pitch goes to the channel's source and stays after the note ends, until the next note. For the
+  generators (built): the **pitch class turns the colours** round a wheel of twelve (C and its octaves one colour,
+  each semitone a twelfth of the way round), and the **octave sets the scale**: higher is finer, as a higher note is
+  a shorter wave (PLASMA's waves closer together, CYCLE's rings tighter, BARS thinner). BARS' five bars take five
+  colours a fifth of the wheel apart, starting at the note's colour. A channel that has had no note keeps the
+  generator's own colours and scale. **[Paul?]** whether a clip or a still should also follow pitch (a bank picked by
+  note, as a drum pad picks a sample, or its speed), and whether a chord (several notes at once) should blend its
+  colours.
 - **Four followers** a sent track gives the chip: its notes, velocities, syllables (from the words engine: karaoke's
   wipe) and its level (the strip's meter). Read once a frame, **a frame late**: the audio thread publishes them with
   their sample times; the video thread takes those due by the frame it is drawing. Audio never waits.
@@ -4817,13 +4825,14 @@ are. Clips travel as card data (a VIDEO card), not inside the song.
 
 1. The clock and the costs (43.1): how many PLASMAs a 1988 chip should afford at 30 fps.
 2. TRAILS and FRAME ECHO in 512 KB (43.3): which gives way.
-3. A note's pitch on a channel (43.4).
+3. A note's pitch: decided, the picture follows it (43.4); left open: clips and stills, and chords.
 4. A VIDEO track, or video lanes only on sound tracks (43.4).
 5. Zoom about the corner or the centre (43.2).
 6. The VID tab's layout: four channel strips like MIX's, or a channel's card like SOUND's operator cards.
 
 Tests (`vse88`): the blends' sums on 15-bit colours and opacity's ends; the 4-to-5-bit widening; the envelope's
-attack, sustain and release by frames; KEY-OVER's transparent colour; the budget (one channel at 30 fps, four PLASMAs
+attack, sustain and release by frames; KEY-OVER's transparent colour; pitch (another class other colours, an octave the same colours at another
+scale, the pitch held after the note); the budget (one channel at 30 fps, four PLASMAs
 (three multiplied) at 10, every shown frame whole and held between, a muted channel's cycles given back, 25 fps's larger
 budget); the same seed the same frames and another seed others; a frame checksum after 60 frames as a golden; video
 RAM within 512 KB.

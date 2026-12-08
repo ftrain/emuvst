@@ -48,8 +48,9 @@ Rgb15 blendPixel(Blend b, Rgb15 dst, Rgb15 src, int opacity);
 // ---- generators: the chip's oscillators ----------------------------------------------------------------------------
 enum class Gen : uint8_t { BARS, PLASMA, CYCLE };
 int sin8(int phase);  // an integer sine: phase 0..255 a turn, -127..127
-// Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x).
-void generate(Gen g, uint32_t seed, int speed, int t, Frame &f);
+// Draws `f` at frame number `t` (the song's time in frame periods) from the seed; speed 0..255 (64 is 1x). `note` is
+// the channel's last pitch (0..127; -1: none): its pitch class turns the colours, its octave sets the scale.
+void generate(Gen g, uint32_t seed, int speed, int t, Frame &f, int note = -1);
 
 // ---- the opacity envelope: an ADSR on notes, counted in frame periods ---------------------------------------------
 struct Adsr {
@@ -82,6 +83,7 @@ struct Channel {
   int x = 0, y = 0;       // the frame's top left on the screen
   int zoom = 256;         // 8.8: 256 is 1:1
   Envelope envelope;
+  int note = -1;          // the last note's pitch, held after its release (-1: none yet)
   Frame frame;
   int opacity() const { return env.on ? fader * envelope.level() / 255 : fader; }
 };
@@ -102,6 +104,9 @@ class Chip {
   // One frame period (1/fps s). Advances the envelopes; draws a new frame if the chip is free, else holds the last.
   // Returns true if a new frame was drawn.
   bool tick();
+  // A note from the VID bus: its pitch to the channel's generator, its velocity to the envelope.
+  void noteOn(int channel, int pitch, int velocity);
+  void noteOff(int channel);
   // Draws the frame at frame period t into out, as tick() does (the channels' frames are its scratch).
   void render(int t, Picture &out);
   const Picture &picture() const { return pic_; }
