@@ -187,7 +187,8 @@ V.voicePanel = (op, k, x, y, w, h) => {
   if ((op.glottis | 0) === 1) cells.push(['W', 'vc.wave', 'voice.wave'], ['F', 'vc.wavePos', 'voice.wavePos']);
   cells.forEach(([kind, id, cmd], i) => { const cl = sg(i % 3, Math.floor(i / 3)); if (Math.floor(i / 3) >= rows) return;
     if (kind === 'F') F(id, cmd, cl.x, cl.y, cl.w, 68);
-    else if (kind === 'W') { const sets = D.tableSets(M.song); K.pick(id, cl.x, cl.y, cl.w, 18, { cmd, label: 'WAVE', lw: 40, opts: sets.map(s => ({ label: s.name, icon: s.rom ? 'oTABLE' : 'pencil' })), get: () => Math.max(0, sets.findIndex(s => s.name === op.table)), set: v => C.exec(cmd, { value: v }), tip: C.tipOf(cmd) }); }
+    else if (kind === 'W') { const sets = D.tableSets(M.song); K.pick(id, cl.x, cl.y, cl.w, 18, { cmd, opts: sets.map(s => ({ label: s.name, icon: s.rom ? 'oTABLE' : 'pencil' })), short: v => ((sets[v] || {}).name || '').replace(/ CUBE$/, '').slice(0, 8), // (a card set's long name, shown short in the narrow cell; whole in the list)
+      get: () => Math.max(0, sets.findIndex(s => s.name === op.table)), set: v => C.exec(cmd, { value: v }), tip: C.tipOf(cmd) }); }
     else P(id, cmd, cl.x, cl.y, cl.w, 54); });
   // ---- THE VOWEL SQUARE
   const vr = K.panel(x3, sy, w3, sh, 'THE VOWEL SQUARE', { col: 'g3', icon: 'pVoice' });

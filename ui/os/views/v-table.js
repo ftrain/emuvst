@@ -205,11 +205,13 @@ const morphOf = () => { const op = curOp(); return isTableOp(op) && op.morph ? o
 const legArgs = (c, r) => { const m = morphOf(); return m && m.stages.length ? { k: rnd(r, m.stages.length) } : null; };
 const fArgs = (c, r) => ({ f: rnd(r, curSet().frames.length) });
 const userSet = () => !curSet().rom && !isCube(dimsOf(curSet()));
+const fitsUser = set => !!set && set.frames.length <= 64 && dimsOf(set).every(v => v <= 4); // (what a song's own set may hold: the kernel's schema)
 C.defs('table', [
   { id: 'table.set', label: 'A WAVETABLE SET', noIcon: 'a choice', tip: 'Wavetable set', gen: (c, r) => ({ value: rnd(r, sets().length) }), run: (c, a) => { T.set = clamp(a.value | 0, 0, sets().length - 1); T.frame = 0; T.page = 0; } },
   { id: 'table.new', label: 'A NEW SET', icon: 'plus', when: c => c.s.tables.length < 64, tip: 'New set with one sine frame', gen: () => ({}),
     run: c => { const ops = [O.insert(['tables'], c.s.tables.length, { name: userName(c.s), frames: [D.frameToB64(Float32Array.from({ length: 256 }, (_, i) => SHAPES.SINE(i)))] })]; setTimeout0(() => { T.set = sets().length - 1; T.frame = 0; }); return ops; } },
-  { id: 'table.copy', label: 'COPY THE SET', icon: 'dup', when: c => c.s.tables.length < 64, tip: 'Copy this set to a new user set', gen: () => ({}),
+  { id: 'table.copy', label: 'COPY THE SET', icon: 'dup', when: c => c.s.tables.length < 64 && fitsUser(curSet()), needs: () => fitsUser(curSet()) ? null : ['table.set', { value: Math.max(0, sets().findIndex(fitsUser)) }],
+    tip: () => fitsUser(curSet()) ? 'Copy this set to a new user set' : 'Too big to copy: a song\'s own set holds 64 frames, 4 a side', gen: () => ({}),
     run: c => { const set = curSet(), d = dimsOf(set), u = { name: userName(c.s), frames: set.frames.map(f => D.frameToB64(f)) }; if (isCube(d)) u.dims = d.slice(); setTimeout0(() => { T.set = sets().length - 1; }); return [O.insert(['tables'], c.s.tables.length, u)]; } },
   { id: 'table.rename', label: 'RENAME THE SET', icon: 'rename', when: () => !curSet().rom, tip: 'Set name', gen: (c, r) => ({ value: 'SET ' + rnd(r, 99) }),
     run: (c, a) => { const set = curSet(), i = userIdx(set), old = set.user.name, v = String(a.value).slice(0, 10); if (!v || v === old || c.s.tables.some(t => t.name === v)) return []; const ops = [O.set(['tables', i, 'name'], v)];

@@ -709,6 +709,23 @@ module.exports = (H, assert) => {
     assert.strictEqual(json(), start, 'undo');
   };
 
+  // the track's own TUNING (below the DAC on SOUND VOICE): the random touch walk reaches it only now and then
+  T['lo-res: SOUND VOICE: the track\'s TUNING chosen by a finger, one undo'] = async () => {
+    const saved = json();
+    await lores(async () => {
+      V.selectTrack(trackOfMode(0)); tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'voice');
+      const t = U.track, find = () => K.hits.find(h => h.cmd === 'track.tuning' && h.h >= 20 && h.y >= 20 && h.y + h.h <= 190);
+      for (let k = 0; k < 20 && !find(); ++k) { H.drag(160, 160, 160, 60, 6, touch); H.wait(400); H.frames(2); }
+      const h = find(); assert(h, 'the TUNING row');
+      const opts = LO.opts['track.tuning'](); assert(opts.length > 1, 'tunings to choose: ' + opts.join(', '));
+      tap(...H.center(h)); row(opts[1]);
+      assert(M.song.tracks[t].tuning, 'the track has its own tuning: ' + opts[1]);
+      assert(H.touched.has('track.tuning'), 'reached by a finger');
+      V.undo(); assert(!M.song.tracks[t].tuning, 'one undo');
+    });
+    assert.strictEqual(json(), saved, 'back to the start');
+  };
+
   T['lo-res: SOUND VOICE: the DAC (the song\'s, and the track\'s own: 8-BIT) chosen by a finger, one undo'] = async () => {
     await lores(async () => {
       V.selectTrack(trackOfMode(0)); tapId('lo.tab.more'); tapId('lo.more.sound'); view('sound', 'voice');
