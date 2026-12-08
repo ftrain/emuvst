@@ -408,9 +408,10 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                         for (int l = 0; l < 4; ++l) {
                             const VoiceBlock::TableMix& tm = B[l]->tmx[k];
                             const int qq = q < tm.n ? q : 0;
-                            tq[q].t[l] = ws->level(tm.frame[qq], tm.lvl[qq]);
-                            tq[q].n[l] = ws->size(tm.lvl[qq]);
-                            tq[q].nd[l] = ws->size(tm.lvl[qq]);
+                            const int sl = ws->stored(tm.frame[qq], tm.lvl[qq]); // (Tables.h: the level the frame holds)
+                            tq[q].t[l] = ws->level(tm.frame[qq], sl);
+                            tq[q].n[l] = ws->size(sl);
+                            tq[q].nd[l] = ws->size(sl);
                         }
                 } else if (table) {
                     const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
@@ -419,9 +420,10 @@ float Engine::renderGroup(Voice* const* vs, int nv, int i0, int i1) {
                             const Corners& c = B[l]->tc[k];
                             const int lv = B[l]->mip[k];
                             const bool has = q < c.n; // (a lane with fewer corners reads its first at weight 0)
-                            tq[q].t[l] = ws->level(c.frame[has ? q : 0], lv);
-                            tq[q].n[l] = ws->size(lv);
-                            tq[q].nd[l] = ws->size(lv);
+                            const int sl = ws->stored(c.frame[has ? q : 0], lv); // (Tables.h: the level the frame holds)
+                            tq[q].t[l] = ws->level(c.frame[has ? q : 0], sl);
+                            tq[q].n[l] = ws->size(sl);
+                            tq[q].nd[l] = ws->size(sl);
                             tw[q][l] = has ? c.w[q] : 0.f;
                         }
                 }

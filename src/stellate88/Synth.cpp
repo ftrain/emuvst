@@ -974,6 +974,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             cornersOf(*ws, pt, tc[k]);
             mip[k] = ws->levelFor(maxInc);
             VoiceBlock::TableMix& tm = b.tmx[k];
+            if (s.tws != ws) s.tOn = false; // (the table changed under the voice: its last level and point are another's)
             if (!s.tOn || (pt[0] == s.tpt[0] && pt[1] == s.tpt[1] && pt[2] == s.tpt[2] && mip[k] == s.tmip)) tm.still = true;
             else { // from the last block's point (and level) to this one's, a weight per frame per sample
                 Corners c0;
@@ -992,6 +993,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                     for (int j = 0; j < n; ++j) tm.w[q][j] = w0[q] + (w1[q] - w0[q]) * (float(j + 1) / float(n));
             }
             s.tOn = true;
+            s.tws = ws;
             for (int a = 0; a < 3; ++a) s.tpt[a] = pt[a];
             s.tmip = mip[k];
             break;

@@ -1237,9 +1237,12 @@ Json adoptFollow(const Json& in) {
         bool ok = true;
         const double D = DIV_STEPS[std::clamp(tr.div, 0, 4)];
         for (size_t si = 0; si < s.sections.size() && ok; ++si) {
-            const int scene = s.sections[si].scene, p = s.scenes[size_t(scene)].pats[t];
-            if (p < 0) continue;
+            const int scene = s.sections[si].scene;
+            if (scene < 0 || scene >= int(s.scenes.size())) continue;
+            const int p = s.scenes[size_t(scene)].pats[t];
+            if (p < 0 || p >= int(tr.patterns.size())) continue;
             const Pattern& P = tr.patterns[size_t(p)];
+            if (P.len <= 0) { ok = false; break; }
             if (!P.mangles.empty() || !P.subs.empty()) { ok = false; break; } // (through mangles it cannot be undone; a SUB's other variants are not rewritten)
             const Chord home = homeChord(s, scene);
             const long steps = long(std::lround(double(s.sections[si].bars * s.sections[si].repeat) * 16 / D));
@@ -1257,10 +1260,13 @@ Json adoptFollow(const Json& in) {
                 }
         }
         Json* pats = tj.find("patterns");
+        // (the reader's patterns one for one with the JSON's, or the indexes would slip: a pattern it dropped or made)
+        if (pats == nullptr || !pats->isArray() || pats->size() != tr.patterns.size()) ok = false;
         for (size_t p = 0; ok && pats != nullptr && p < pats->size() && p < tr.patterns.size(); ++p)
             ok = (*pats)[p]["notes"].size() == tr.patterns[p].notes.size(); // (a note the reader dropped: the indexes would slip)
         if (!ok || pats == nullptr) { tj.set("follow", "OFF"); continue; }
         for (const auto& kv : want) {
+            if (size_t(kv.first.first) >= pats->size()) continue;
             Json& pj = pats->at(size_t(kv.first.first));
             Json* notes = pj.find("notes");
             if (notes == nullptr || size_t(kv.first.second) >= notes->size()) continue;

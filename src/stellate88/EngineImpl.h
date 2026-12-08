@@ -78,6 +78,7 @@ struct OpState {
     float tbase[3] = {}, tmid[3] = {}, tpt[3] = {};
     int tmip = 0;
     bool tOn = false;
+    const void* tws = nullptr; // (the table tpt and tmip were on: another table's are not crossfaded from)
     PluckState pl;
     DrumState dr;
     isd::Halfband2x hb[8];          // rev B: FM feedback runs at twice the rate; this brings it down, per unison voice

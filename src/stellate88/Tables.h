@@ -50,8 +50,17 @@ struct WaveSet {
     const float* level(int frame, int l) const {
         return loff ? mips->data() + (*loff)[size_t(frame) * size_t(nlev) + size_t(l)] : mips->data() + size_t(frame) * perFrame + offset256(l);
     }
+    // the level a frame really holds for l: a long frame keeps none above its own top harmonic's, and those read its
+    // top (the same place, but its size: reading l's longer size ran into the next frame, or off the end)
+    int stored(int frame, int l) const {
+        if (!loff) return l;
+        const uint32_t* o = loff->data() + size_t(frame) * size_t(nlev);
+        while (l < nlev - 1 && o[l] == o[l + 1]) ++l;
+        return l;
+    }
     // one frame at a level, linear interpolation; phase in [0, 1)
     float at(int frame, int l, double phase) const {
+        l = stored(frame, l);
         const int n = size(l);
         const float* t = level(frame, l);
         const double x = phase * n;
