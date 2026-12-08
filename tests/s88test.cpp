@@ -7,6 +7,7 @@
 #include <tuple>
 #include <chrono>
 #include <cstdlib>
+#include <unistd.h>
 #include <filesystem>
 #include <cmath>
 #include <cstdio>
@@ -83,7 +84,7 @@ static void testExportWrite() {
         uint32_t v = uint32_t(png[i]) << 16 | (i + 1 < png.size() ? uint32_t(png[i + 1]) << 8 : 0) | (i + 2 < png.size() ? png[i + 2] : 0);
         b64 += A[(v >> 18) & 63]; b64 += A[(v >> 12) & 63]; b64 += i + 1 < png.size() ? A[(v >> 6) & 63] : '='; b64 += i + 2 < png.size() ? A[v & 63] : '=';
     }
-    const std::string path = "s88_export_test.png";
+    const std::string path = "s88_export_test_" + std::to_string(::getpid()) + ".png"; // (its own: ctest runs several s88test side by side)
     check(s88::writeBase64File(path, b64), "export: the file is written");
     std::ifstream in(path, std::ios::binary);
     std::vector<uint8_t> back((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -123,7 +124,13 @@ static void testJsonNumbers() {
     if (bad) std::exit(1);
 }
 
-int main() {
+// s88test             everything but the scenes
+// s88test scenes K    the scenes test's combination K (0..11: SONG or PATTERN x no host, stopped, playing x the bridge's
+//                     commit or LAUNCH SCENE), and nothing after it: ctest runs the twelve side by side (CMakeLists.txt)
+int main(int argc, char** argv) {
+    // s88test: everything; s88test scenes K: only the scenes test's combination K; s88test noscenes: all but those
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const int sceneOnly = mode == "scenes" && argc > 2 ? std::atoi(argv[2]) : mode == "noscenes" ? -2 : -1;
     testJsonNumbers();
     testExportWrite();
     const std::string ui = S88_UI_DIR;
@@ -307,6 +314,7 @@ int main() {
         for (int m = 0; m < 2; ++m)
             for (int h = 0; h < 3; ++h)
                 for (int how = 0; how < 2; ++how) {
+                    if (sceneOnly != -1 && sceneOnly != (m * 3 + h) * 2 + how) continue; // (one combination a process: ctest runs them side by side)
                     studio.setSong(demo);
                     studio.setTransport(m, 0, 0, -1);
                     e.clearHostClock();
@@ -350,6 +358,7 @@ int main() {
         studio.setSong(demo);
         studio.setTransport(0, 0, 0, -1);
     }
+    if (sceneOnly >= 0) { std::printf("%s\n", failures ? "STELLATE 88 TEST FAILED" : "STELLATE 88 TEST PASSED"); return failures ? 1 : 0; }
 
 
     // ================================================================== STELLATE 88 v2: model, mangles, DSP-88, perform

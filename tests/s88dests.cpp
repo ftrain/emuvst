@@ -112,18 +112,26 @@ double diff(const std::vector<float>& a, const std::vector<float>& b) {
 }
 } // namespace
 
-int main() {
+// s88dests             every check, every destination
+// s88dests part K N    the destinations i with i % N == K in the two long loops (a route and a lane on each; the SIMD
+//                      lanes against the scalar voice), and the rest only in part 0: ctest runs the parts side by side
+int main(int argc, char** argv) {
+    const int partN = argc > 3 && std::string(argv[1]) == "part" ? std::max(1, std::atoi(argv[3])) : 1, partK = partN > 1 ? std::atoi(argv[2]) % partN : 0;
+    const auto mine = [&](size_t i) { return int(i % size_t(partN)) == partK; };
+    const std::string partOf = partN > 1 ? " (part " + std::to_string(partK + 1) + " of " + std::to_string(partN) + ")" : "";
     std::string ui = "ui";
     for (const char* d : { "ui", "../ui", "../../ui" }) if (std::ifstream(std::string(d) + "/tables.json")) { ui = d; break; }
     lj = readFile(ui + "/samples.json"); lw = readFile(ui + "/samples.wav"); tj = readFile(ui + "/tables.json"); tw = readFile(ui + "/tables.wav");
     const auto& D = dests();
     // ---------------------------------------------------------------- every destination: a route and a lane move the sound
     {
-        int routed = 0, laned = 0, pads = 0;
+        int routed = 0, laned = 0, pads = 0, mineN = 0, minePads = 0;
         std::string deaf, deafLane;
         for (size_t i = 1; i < D.size(); ++i) {
             const DestDef& d = D[i];
-            if (d.field == F_T_PADMUTE) { ++pads; continue; } // (a drum pad's mute: a lane on a DRUMS track, tests/s88padmute.cpp)
+            if (d.field == F_T_PADMUTE) { ++pads; minePads += mine(i); continue; } // (a drum pad's mute: a lane on a DRUMS track, tests/s88padmute.cpp)
+            if (!mine(i)) continue;
+            ++mineN;
             const auto none = render(songFor(d, "", ""));
             bool moved = false;
             for (int amt : { 60, -60 }) {
@@ -134,11 +142,11 @@ int main() {
             const auto ln = render(songFor(d, "", d.id));
             if (diff(none, ln) > 1e-4) ++laned; else deafLane += " " + d.id + ",";
         }
-        std::printf("     %zu destinations: %d moved by a route, %d by a lane\n", D.size() - 1, routed, laned);
+        std::printf("     %d destinations%s: %d moved by a route, %d by a lane\n", mineN, partOf.c_str(), routed, laned);
         if (!deaf.empty()) std::printf("     not moved by a route:%s\n", deaf.c_str());
         if (!deafLane.empty()) std::printf("     not moved by a lane:%s\n", deafLane.c_str());
-        check(routed == int(D.size()) - 1 - pads, "every destination (M.DESTS) can be reached by a route and moves the sound (the pads' mutes: by a lane)");
-        check(laned == int(D.size()) - 1 - pads, "every destination can be reached by a lane and moves the sound");
+        check(routed == mineN && mineN + minePads > 0, "every destination (M.DESTS) can be reached by a route and moves the sound (the pads' mutes: by a lane)" + partOf);
+        check(laned == mineN, "every destination can be reached by a lane and moves the sound" + partOf);
         check(pads == 8, "PAD 1 MUTE .. PAD 8 MUTE: a destination a pad");
     }
     // ---------------------------------------------------------------- an older song's numbers are the names they always were
@@ -159,7 +167,7 @@ int main() {
         int n = 0;
         for (size_t i = 1; i < D.size(); ++i) {
             const DestDef& d = D[i];
-            if (d.scope != DS_VOICE || d.legacy) continue;
+            if (d.scope != DS_VOICE || d.legacy || !mine(i)) continue;
             std::string s = songFor(d, "{\"src\":2,\"dst\":" + q(d.id) + ",\"amt\":50}", "");
             for (const char* add : { ",{\"s\":0,\"n\":64,\"l\":3,\"v\":90}", ",{\"s\":0,\"n\":67,\"l\":3,\"v\":80}", ",{\"s\":8,\"n\":72,\"l\":3,\"v\":70}" }) {
                 const size_t at = s.find("],\"lanes\"");
@@ -168,8 +176,9 @@ int main() {
             if (render(s, 1.2, true) != render(s, 1.2, false)) { same = false; std::printf("     %s: the SIMD engine and the scalar voice differ\n", d.id.c_str()); }
             ++n;
         }
-        check(same, "every new voice destination, in chords: the SIMD engine and the scalar voice play the same samples (" + std::to_string(n) + " destinations)");
+        check(same, "every new voice destination, in chords: the SIMD engine and the scalar voice play the same samples (" + std::to_string(n) + " destinations)" + partOf);
     }
+    if (partK != 0) { std::printf("%s\n", failures ? "STELLATE 88 DESTINATIONS TEST FAILED" : "STELLATE 88 DESTINATIONS TEST PASSED"); return failures ? 1 : 0; } // (the rest: part 0's)
     // ---------------------------------------------------------------- no zipper: a slow LFO on new destinations
     {
         // a sine at 1500 Hz (32 samples a period), the filter open, no effects; a 0.5 Hz LFO on the destination. A

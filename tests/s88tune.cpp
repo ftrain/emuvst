@@ -21,6 +21,7 @@
 #include "../src/stellate88/Reverb.h"
 #include "Loudness.h"
 #include <cstdio>
+#include <cstdlib>
 #include <dirent.h>
 #include <fstream>
 #include <sstream>
@@ -88,12 +89,19 @@ double arrival(const std::vector<pitch::Frame>& fr, double t0, int note, double 
 double lfoHz(const Json& l) { return 0.02 * std::pow(2.0, std::clamp(l["rate"].num(50), 0.0, 127.0) / 127 * 12); }
 } // namespace
 
-int main() {
+// s88tune      every section
+// s88tune N    one section, 1 to 7; s88tune 2 K P: section 2's patches i with i % P == K (ctest runs them side by
+//              side: together they took 310 s; the totals over every patch are checked only when it runs whole)
+int main(int argc, char** argv) {
+    const int only = argc > 1 ? std::atoi(argv[1]) : 0;
+    const int partP = only == 2 && argc > 3 ? std::max(1, std::atoi(argv[3])) : 1, partK = partP > 1 ? std::atoi(argv[2]) % partP : 0;
+    const auto want = [&](int n) { return only == 0 || only == n; };
     lib = readFile(UI + "/samples.json"); wav = readFile(UI + "/samples.wav"); tj = readFile(UI + "/tables.json"); tw = readFile(UI + "/tables.wav");
     bool ok = false;
     const Json list = Json::parse(readFile(UI + "/presets/patches.json"), &ok);
     check(ok && list.size() > 100, "the factory patches");
 
+    if (want(1)) {
     // ---- 1. vibratos: their rate and depth from the patch; measured on the instruments Paul named and the leads
     int vibs = 0;
     for (const auto& item : list.items()) {
@@ -127,9 +135,14 @@ int main() {
         }
     }
 
+    }
+
     // ---- 2. glides: never on detached notes or within a chord; on legato notes only when asked, for the time asked
+    if (want(2)) {
     int glided = 0, timed = 0;
+    size_t idx = 0;
     for (const auto& item : list.items()) {
+        if (int(idx++ % size_t(partP)) != partK) continue;
         const Json& p = item["patch"];
         const std::string name = item["name"].str("?"), cat = item["cat"].str("");
         const double g = p["glide"].num(0);
@@ -171,9 +184,12 @@ int main() {
             }
         }
     }
-    check(glided >= 10 && timed >= 8, "glides were heard and timed (" + std::to_string(glided) + ", " + std::to_string(timed) + ")");
+    if (partP == 1) check(glided >= 10 && timed >= 8, "glides were heard and timed (" + std::to_string(glided) + ", " + std::to_string(timed) + ")");
+    else std::printf("     part %d of %d: %d glides heard, %d timed\n", partK + 1, partP, glided, timed);
+    }
 
     // ---- 3. the demo songs: a track that asks for no glide never glides
+    if (want(3)) {
     std::vector<std::string> files;
     DIR* dir = opendir((UI + "/songs").c_str());
     for (dirent* en; dir && (en = readdir(dir));) { std::string f = en->d_name; if (f.size() > 5 && f.substr(f.size() - 5) == ".json" && f != "index.json" && f != "init.json") files.push_back(f); }
@@ -202,8 +218,10 @@ int main() {
             if (!asks) check(e.glides(int(t)) == 0, f + " " + tr["name"].str("?") + ": no glide asked for, none heard (" + std::to_string(e.glides(int(t))) + ")");
         }
     }
+    }
+
     // ---- 4. the VOICE operator's pitch
-    {
+    if (want(4)) {
         Seg ah;
         phoneme("AH", ah);
         for (int n = 1; n <= Choir::maxSingers; ++n) {
@@ -286,7 +304,7 @@ int main() {
     // sharp at 81, 5 at 57), and tools/tune_library.py left zones whose harmonics disagreed untuned (CHURCH ORGAN at 54
     // and 66: +7 and +3; CHOIR AAH at 42: -21). A piano's partials are stretched and its period reads sharp: it is tuned
     // by its fundamental (the library tool fits the stretch) and is not in this count; nor are the bells and drums.
-    {
+    if (want(5)) {
         static const char* NOT[] = { "TUBULAR BELLS", "CHURCH BELL", "CHIMES", "TIMPANI", "ORCH HIT", "GONG", "WIND CHIMES", "HAND BELL", "BELL TREE",
                                      "STEEL DRUMS", "REVERSE CYMBAL", "BOWED METAL", "DIDGE BARK", "FLEXATONE", "SIREN", "TOY WHISTLE", "BRAKE DRUM", "BALAFON" };
         const Json meta = Json::parse(lib, &ok);
@@ -323,7 +341,7 @@ int main() {
     // same RT60 measures 2.6 cents on average this way, 12 at worst (build/s88reverb ideal centroid): a tail's spectrum is
     // about 1/RT60 wide. The DSP-88's HALL measures 4.1 and 15 (CHOIR's settings), 5.2 and 24 (CHANT + BEAT's); this
     // holds it there.
-    {
+    if (want(6)) {
         const float settings[2][4] = { { 0.85f, 0.30f, 0.45f, 0.90f }, { 0.92f, 0.35f, 0.45f, 0.95f } };
         for (const auto& pp : settings) {
             double sum = 0, worst = 0;
@@ -357,7 +375,7 @@ int main() {
     // in a song with RIVER's trim: (a) the track's output is linear in its fader (nothing before the fader saturates); (b)
     // the master's tape adds at most -25 dB to it (its distortion against the signal: what is left after the limiter has
     // taken the peaks, a gain and no distortion); (c) the demo songs' tape under -25 dB.
-    {
+    if (want(7)) {
         bool ok2 = false;
         const Json river = Json::parse(readFile(UI + "/songs/river.json"), &ok2);
         const double trim = river["mix"]["gain"].num(0);

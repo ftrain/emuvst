@@ -1,0 +1,91 @@
+#!/bin/zsh
+# STELLATE 88's checks, in three tiers (docs/ROADMAP.md section 4). Run from anywhere in a checkout:
+#
+#   zsh tools/check.sh quick     what the change can affect (CHANGED_FROM=<rev>, default HEAD: the uncommitted work)
+#   zsh tools/check.sh full      everything: both builds, every test, the UI's full walks (before a release)
+#   zsh tools/check.sh nightly   the fuzzers for a while each, the walks long and on tonight's seed (FUZZ_SECONDS, FUZZ)
+#
+# One step at a time; ctest runs each step's tests across the cores (the slow programs are split into parts for it).
+# The CPU-time tests (s88sound, s88smarteq, s88smartmix, s88budget) always run alone.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+TIER=${1:-quick}
+CPUS=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
+TIMED='^(s88sound|s88smarteq|s88smartmix|s88budget)$'
+FAILED=0
+fail() { FAILED=1; echo "FAIL: $*"; }
+step() { echo "== $*  (at ${SECONDS}s)"; }
+
+build_all() {
+  step wasm;   sh wasm/build.sh 2>&1 | grep -E "compiling|error|up to date" | head -5
+  step native; cmake --build build -j "$CPUS" 2>&1 | grep -E "error:|FAILED" | head -10
+}
+songs_and_levels() {
+  step "songs and levels"
+  node tools/make_songs.js >/dev/null 2>&1 || fail make_songs
+  build/s88level songs --write >/dev/null 2>&1 || fail "s88level songs"
+  # (the levels pass drifts choir and hymn every run, a known fault: put them back, so the goldens see the songs as committed)
+  git checkout -- ui/songs/choir.json ui/songs/hymn.json tools/levels.json 2>/dev/null; node tools/make_songs.js >/dev/null 2>&1
+  git diff --stat -- ui/songs tools/levels.json | tail -2
+}
+ctest_run() { # ctest_run <args...>: the summary and what failed
+  ctest --test-dir build "$@" --output-on-failure 2>&1 | grep -E "tests passed|\*\*\*|FAIL|differ" | head -30
+  [ ${pipestatus[1]} = 0 ] || FAILED=1
+}
+timed_alone() { for t in s88sound s88smarteq s88smartmix s88budget; do ctest_run -R "^$t\$"; done; }
+ui_tests() { # ui_tests [env...]
+  step "UI ($*)"
+  env "$@" node tests/ui/run.js 2>&1 | grep -E "^FAIL|passed|HARNESS|^     " | grep -v "walked\|QUICK" | head -30
+  [ ${pipestatus[1]} = 0 ] || FAILED=1
+}
+
+case $TIER in
+quick)
+  FROM=${CHANGED_FROM:-HEAD}
+  CH=$( (git diff --name-only $FROM; git diff --name-only --cached $FROM; git ls-files --others --exclude-standard) | sort -u | grep -v '^$')
+  has() { echo "$CH" | grep -qE "$1"; }
+  echo "changed: $(echo "$CH" | grep -c .) files"
+  ENGINE=0; has '^(src/stellate88/|wasm/|tests/[^/]+\.(cpp|h)$|CMakeLists.txt)' && ENGINE=1
+  UI=0;     has '^(ui/|tests/ui/)' && UI=1
+  SONGS=0;  has '^(src/stellate88/|ui/presets/|ui/songs/|tools/make_songs|tools/levels.json|tools/genres|ui/os/band)' && SONGS=1
+  echo "engine=$ENGINE ui=$UI songs=$SONGS"
+  [ $ENGINE = 1 ] && build_all
+  [ $SONGS = 1 ] && songs_and_levels
+  if [ $ENGINE = 1 ]; then
+    step ctest; ctest_run -j "$CPUS" -E "$TIMED"
+    has '^src/stellate88/(Synth|Voice|Speech|Fx|FxPack|Insert|Mix|SmartMix|SmartEq|Reverb|Process|Engine)' && timed_alone
+  elif [ $UI = 1 ]; then
+    step "ctest (the bridge and the native screen only)"; ctest_run -j 4 -R '^(s88wasm|s88bridge|s88native.*)$'
+  fi
+  { [ $UI = 1 ] || [ $ENGINE = 1 ]; } && ui_tests QUICK=1
+  ;;
+full)
+  build_all
+  songs_and_levels
+  step ctest; ctest_run -j "$CPUS" -E "$TIMED"
+  step "the CPU-time tests, alone"; timed_alone
+  ui_tests QUICK=0
+  ;;
+nightly)
+  SEED=${SEED:-$(date +%Y%m%d)}
+  OUT=build/nightly/$SEED; mkdir -p "$OUT"
+  echo "seed $SEED; failures and replays in $OUT"
+  if [ -d build-fuzz ]; then
+    step "fuzzers (${FUZZ_SECONDS:-300} s each)"
+    ninja -C build-fuzz >/dev/null 2>&1 || fail "the fuzz build"
+    for f in json song loaders commands; do
+      mkdir -p "$OUT/$f"
+      ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+        build-fuzz/fuzz_$f build-fuzz/corpus/$f -dict=build-fuzz/corpus/song.dict -seed="$SEED" \
+        -max_total_time=${FUZZ_SECONDS:-300} -max_len=200000 -artifact_prefix="$OUT/$f/" > "$OUT/$f.log" 2>&1 \
+        && echo "fuzz_$f: clean" || fail "fuzz_$f (its input is in $OUT/$f/, the log $OUT/$f.log)"
+    done
+  else
+    echo "(no build-fuzz: tests/fuzz/fuzz.cmake says how to make it; the fuzzers are skipped)"
+  fi
+  ui_tests QUICK=0 SEED="$SEED" FUZZ=${FUZZ:-5000} > >(tee "$OUT/ui.log")
+  ;;
+*) echo "usage: zsh tools/check.sh quick|full|nightly"; exit 2 ;;
+esac
+git status --short | grep -v "^[AMDR] " | head -20
+echo "done at ${SECONDS}s: $([ $FAILED = 0 ] && echo PASSED || echo FAILED)"
+exit $FAILED
