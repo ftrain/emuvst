@@ -511,6 +511,36 @@ module.exports = (H, assert) => {
     V.setSong(saved); H.frames(1);
   };
 
+  // a COMPRESSOR keyed by a track: its KEY HIGH-PASS dragged by a finger (35)
+  T['lo-res: MIX: a keyed COMPRESSOR\'s KEY HIGH-PASS by touch (35)'] = async () => {
+    const I = t => V.inserts(M.song.tracks[t]), a = 1, saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    while (I(a).length) C.exec('insert.remove', { t: a, slot: 0 });
+    C.exec('insert.add', { t: a, type: 'COMPRESSOR' }); C.exec('insert.key', { t: a, slot: 0, value: 1 }); assert.strictEqual(I(a)[0].key, 0, 'keyed by track 1');
+    await lores(async () => {
+      V.selectTrack(a); tapId('lo.tab.mix'); view('mix', 'inserts'); U.mix.slot = 0; H.frames(1);
+      let hp = null; for (let k = 0; k < 40 && !hp; ++k) { hp = K.hits.find(h => h.cmd === 'insert.keyHp' && h.h >= 20 && h.y >= LO.R.y && h.y + h.h <= LO.R.y + LO.R.h); if (!hp) { U.lo.scr['lo.mx.in'] = { y: k * 28, v: 0 }; H.frames(1); } }
+      assert(hp, 'a KEY HIGH-PASS bar'); const [cx, cy] = H.center(hp); drag(hp, cx, cy, cx + hp.w / 3, cy);
+      assert((I(a)[0].keyHp || 0) > 0, 'the key high-passed'); assert(H.touched.has('insert.keyHp'), 'by a finger');
+    });
+    V.setSong(saved); H.frames(1);
+  };
+  // a lane's SHAPE picked and its INTENSITY dragged by a finger (NOTES's LANES)
+  T['lo-res: NOTES: a lane\'s SHAPE and INTENSITY by touch'] = async () => {
+    const saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song);
+    V.selectTrack(trackOfMode(0)); C.exec('lane.add', { dst: 'CUTOFF' }); const j = V.pattern().lanes.length - 1; assert(j >= 0, 'a lane'); U.roll.lane = j;
+    await lores(async () => {
+      tapId('lo.tab.notes'); view('notes', 'lanes'); H.frames(1);
+      const inView = (cmd, k0) => { for (let k = 0; k < 20; ++k) { const h = K.hits.find(q => (q.cmd === cmd || (q.args && q.args.cmd === cmd)) && q.h >= 20 && q.y >= LO.R.y && q.y + q.h <= LO.R.y + LO.R.h); if (h) return h; U.lo.scr['lo.n.ln'] = { y: (k0 || 0) + k * 28, v: 0 }; H.frames(1); } return null; };
+      assert(!K.hits.some(h => h.cmd === 'lane.intensity'), 'STEP: no INTENSITY'); const sh = inView('lane.shape'); assert(sh, 'a SHAPE');
+      tap(...H.center(sh)); assert.strictEqual(U.lo.sheet && U.lo.sheet.kind, 'pick', 'SHAPE opens its list'); row('GLIDE');
+      assert.strictEqual(V.pattern().lanes[j].shape, 'GLIDE', 'GLIDE'); assert(H.touched.has('lane.shape'), 'the SHAPE by a finger'); H.frames(1);
+      const it = inView('lane.intensity');
+      assert(it, 'an INTENSITY bar'); const i0 = V.pattern().lanes[j].intensity, [cx, cy] = H.center(it); drag(it, cx, cy, cx + it.w / 4, cy);
+      assert.notStrictEqual(V.pattern().lanes[j].intensity, i0, 'the INTENSITY moved'); assert(H.touched.has('lane.intensity'), 'the INTENSITY by a finger');
+    });
+    V.setSong(saved); H.frames(1);
+  };
+
   T['lo-res: MIX: the effects chain in its order, moved up and down, FEED, SYNC and its TIME, REVERB LAST, REV C, WIDTH'] = async () => {
     const saved = M.songJSON ? M.songJSON() : JSON.stringify(M.song), slot = (type, feed) => ({ type, p: [50, 50, 50, 50], ret: 60, sync: 0, div: 0, feed: feed || 0 });
     V.setSong(Object.assign(JSON.parse(saved), { fx: [slot('HALL'), slot('ECHO', 25), slot('OFF')], fxOrder: [1, 0, 2], fxPin: 0 }));

@@ -3,13 +3,12 @@
  "gestures": 6805,
  "explored": 2468,
  "commands": 470,
- "reached": 467,
- "never": [
+ "reached": 470,
+ "never": [],
+ "byTouchTests": [
   "insert.keyHp",
   "lane.intensity",
-  "lane.shape"
- ],
- "byTouchTests": [
+  "lane.shape",
   "lfo.glide",
   "lfo.steps",
   "op.partial",
@@ -17,55 +16,7 @@
   "table.layer",
   "track.tuning"
  ],
- "tried": {
-  "insert.keyHp": [
-   "(insert.add)",
-   "0: lo.v.mix.inserts {\"page\":\"mix\",\"v\":\"inserts\"} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "1: lo.v.mix.inserts {\"page\":\"mix\",\"v\":\"inserts\"} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "2: lo.mx.in.2.0 {\"kind\":\"insertAdd\"} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "3: lo.sh.0 {\"type\":\"TRANCE GATE\",\"t\":1} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet insertAdd top 0",
-   "68: lo.mx.ip1 {\"k\":1,\"slot\":1,\"t\":1} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "69: lo.mx.ip2 {\"k\":2,\"slot\":1,\"t\":1} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "70: lo.mx.in.9 {\"k\":3,\"slot\":1,\"t\":1} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "71: lo.sh.x {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet pick top 0",
-   "72: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "73: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "74: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "75: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "76: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "77: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "78: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "79: lo.mx.in {} on mix/sound {\"arrange\":\"section\",\"mix\":\"inserts\",\"notes\":\"pattern\",\"play\":\"bars\",\"sound\":\"main\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0"
-  ],
-  "lane.intensity": [
-   "68: lo.n.ln.2.1 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "69: lo.n.ln.2.2 {\"seed\":18,\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "70: lo.n.ln.2.3 {\"seed\":15,\"amount\":8,\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "71: lo.n.lane {\"kind\":\"lanes\"} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "72: lo.sh.x {} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet lanes top 0",
-   "73: lo.n.ladd {\"kind\":\"laneAdd\"} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "74: lo.sh.x {} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet laneAdd top 0",
-   "75: lo.n.lgraph {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "76: lo.n.ln.1.0 {\"v\":0} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "77: lo.n.ln.1.1 {\"v\":1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "78: lo.n.ln.1.2 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "79: lo.n.ln.1.3 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0"
-  ],
-  "lane.shape": [
-   "68: lo.n.ln.2.1 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "69: lo.n.ln.2.2 {\"seed\":18,\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "70: lo.n.ln.2.3 {\"seed\":15,\"amount\":8,\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "71: lo.n.lane {\"kind\":\"lanes\"} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "72: lo.sh.x {} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet lanes top 0",
-   "73: lo.n.ladd {\"kind\":\"laneAdd\"} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "74: lo.sh.x {} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} sheet laneAdd top 0",
-   "75: lo.n.lgraph {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "76: lo.n.ln.1.0 {\"v\":0} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "77: lo.n.ln.1.1 {\"v\":1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "78: lo.n.ln.1.2 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0",
-   "79: lo.n.ln.1.3 {\"j\":-1} on notes/sound {\"arrange\":\"section\",\"mix\":\"master\",\"notes\":\"lanes\",\"play\":\"bars\",\"sound\":\"algo\",\"sample\":\"library\",\"driver\":\"setup\",\"files\":\"disks\",\"mod\":\"lfo\",\"table\":\"cube\",\"chords\":\"seq\",\"band\":\"new\"} top 0"
-  ]
- },
+ "tried": {},
  "counts": {
   "app.about": 2,
   "band.another": 1,

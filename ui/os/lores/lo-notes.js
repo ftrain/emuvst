@@ -351,6 +351,9 @@ function lanes(r) {
     ln ? { head: 'THIS LANE' } : null,
     ln ? { row: [{ btn: { cmd: 'lo.sheet', args: { kind: 'laneDst' }, label: 'MOVES ' + V.laneDstLabel(ln.dst), icon: 'caret' } }] } : null,
     ln ? { row: [0, 1, 2].map(v => B('lane.play', { j, v }, null)).concat([B('lane.on', A, 'ON', 'power'), B('lane.remove', A, '', 'trash')]) } : null,
+    // (how it moves between its steps, and how much: lane shapes, NOTES's SHAPE and INTENSITY)
+    ln ? { pick: 'lane.shape', args: A, label: 'SHAPE' } : null,
+    ln && (ln.shape || 'STEP') !== 'STEP' ? { bar: 'lane.intensity', args: A, label: 'INTENSITY', col: 'g3', o: { min: 0, max: 100, def: 50, step: 1, fmt: v => Math.round(v) + '%' } } : null,
   ]);
 }
 LO.SHEETS.lanes = () => ({ title: 'LANES', items: [{ label: 'VELOCITY', cmd: 'lane.tab', args: { j: -1 }, on: U.roll.lane === -1 }].concat(V.pattern().lanes.map((l, j) => ({ label: V.laneDstLabel(l.dst), hint: l.on === 0 ? 'OFF' : l.play, cmd: 'lane.tab', args: { j }, on: U.roll.lane === j }))) });
