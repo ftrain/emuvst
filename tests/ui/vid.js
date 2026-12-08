@@ -81,7 +81,7 @@ module.exports = (H, assert) => {
     // ---- a source's own controls: WORDS its text, CLIP its slot and loop
     C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 1 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') });
     H.page('vid'); assert(H.hit('vid.text1'), 'WORDS: its text');
-    C.exec('vid.text', { ch: 1, value: 'river' }); assert.strictEqual(M.song.video.channels[1].text, 'RIVER', 'upper case');
+    C.exec('vid.text', { ch: 1, value: 'river' }); assert.strictEqual(M.song.video.channels[1].text, 'river', 'its case kept (the type ROM has both)');
     C.exec('vid.fader', { ch: 1, value: 255 }); vid.step(1); const withWords = vid.checksum();
     C.exec('vid.text', { ch: 1, value: '' }); vid.step(1); assert.notStrictEqual(vid.checksum(), withWords, 'the words drawn');
     C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('CLIP') }); H.page('vid');
@@ -159,6 +159,44 @@ module.exports = (H, assert) => {
     const now = window.S88K.now(); vid.background(now); vid.background(now + 200);
     assert(vid.meter().frame > f0, 'on NOTES, playing: the chip ran: ' + f0 + ' -> ' + vid.meter().frame);
     M.status = { transport: { playing: false } }; vid.step(1); M.status = st;
+    assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
+    V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
+  };
+  T['vid: the broadcast look (43.10): WORDS in a font and a look, the line art, the wipe sheet with its icons'] = async () => {
+    const start = V.clone(M.song), vid = V.vid;
+    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
+    H.page('vid'); await vid.load(); await H.tick(2);
+    assert.strictEqual(vid.WIPE_COUNT, vid.mod._vse_wipe_count(), 'the sheet knows every wipe the chip has');
+    // ---- WORDS: its font and look, on the card and in the chip
+    C.exec('vid.view', { value: 0 }); C.exec('vid.sel', { ch: 1 }); C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf('WORDS') });
+    C.exec('vid.fader', { ch: 1, value: 255 }); C.exec('vid.text', { ch: 1, value: 'Stellate/88' });
+    H.page('vid'); assert(H.hit('vid.font1') && H.hit('vid.look1'), 'WORDS: its font and look on the card');
+    const sums = new Set();
+    for (const [f, l] of [[0, 0], [1, 1], [2, 2], [3, 3]]) {
+      C.exec('vid.font', { ch: 1, value: f }); C.exec('vid.look', { ch: 1, value: l }); vid.step(2); sums.add(vid.checksum());
+    }
+    assert.strictEqual(sums.size, 4, 'each font and look a different picture');
+    assert.strictEqual(M.song.video.channels[1].font, 'PIXEL', 'kept in the song by name');
+    // ---- the line art: each draws
+    for (const g of ['GRID', 'SWOOP', 'GLOBE', 'FLARE']) {
+      C.exec('vid.gen', { ch: 1, value: vid.GENS.indexOf(g) }); vid.step(2);
+      const px = vid.rgba(); let lit = 0; for (let i = 0; i < px.length; i += 4) lit += px[i] + px[i + 1] + px[i + 2] > 60;
+      assert(lit > 2000, g + ' draws: ' + lit);
+    }
+    // ---- the wipe sheet: opened from a cue, on its family's page; a tile gives the cue its wipe
+    C.exec('vid.cueAdd', {}); C.exec('vid.cueDo', { k: 0, value: 2 }); C.exec('vid.cueWipe', { k: 0, value: 200 });
+    C.exec('vid.view', { value: 3 }); H.page('vid'); assert(H.hit('vid.cueWipe0'), 'the cue\'s wipe, by name');
+    assert(H.texts.some(x => x.s === vid.wipeName(200)), 'its name on the button: ' + vid.wipeName(200));
+    C.exec('vid.wipeSheet', { k: 0 }); H.page('vid');
+    assert.strictEqual(vid.ui().view, 4, 'the sheet shows'); assert.strictEqual(vid.ui().fam, vid.wipeFamily(200), 'at the wipe\'s family');
+    assert(H.hit('vid.wipeFam') && H.hit('vid.wipe0'), 'its family and its tiles');
+    assert(vid.familyOf(vid.ui().fam).includes(200), 'the family holds it');
+    const r = vid.ramp(5); assert(r && r.length === 64 * 40, 'an icon: the ramp at 64 by 40');
+    let lo = 255, hi = 0; for (const v of r) lo = Math.min(lo, v), hi = Math.max(hi, v);
+    assert(lo < 40 && hi > 215, 'its geometry, end to end: ' + lo + '..' + hi);
+    const id = vid.familyOf(3)[2]; C.exec('vid.wipeFam', { value: 3 }); H.page('vid'); H.clickId('vid.wipe2');
+    assert.strictEqual(M.song.video.cues[0].wipe, id, 'a tile clicked: the cue\'s wipe');
+    for (let f = 0; f < vid.wipeFamilies(); ++f) { C.exec('vid.wipeFam', { value: f }); H.page('vid'); assert(H.hit('vid.wipe0'), 'family ' + vid.familyName(f) + ' shows'); }
     assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
     V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
   };

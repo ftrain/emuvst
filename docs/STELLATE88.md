@@ -5036,3 +5036,42 @@ a channel's pattern once and keeps it; the hardware computes it live, so it take
 The API names them and draws their geometry: `vse_wipe_count`, `vse_wipe_families`, `vse_wipe_family`,
 `vse_wipe_name`, `vse_wipe_family_name` (strings at `vse_buf`) and `vse_wipe_icon(id, w, h)` (the ramp sampled at up
 to 64 x 40, for the screen's preview icons). The first pass's and the second's goldens are unchanged.
+
+### 43.10 The broadcast look: type, airbrush, line art, the wipe sheet (2026-12-08, as built)
+
+Paul asked for "a proper font", "an airbrushed treatment", "lots of vector grids and swoops" ("think 1988 broadcast
+workstation") and "countless wipes with preview icons of their geometry".
+
+**The type ROM.** Three outline fonts under the OFL (ui/CREDITS.txt 6) baked by `tools/bake_vse_fonts.sh` at 64 px,
+printable ASCII, 4 bits of coverage a pixel: SANS (Archivo Black), WIDE (Michroma, thickened; capitals only, as the
+stations' idents were) and SERIF (Playfair Display, thickened), with the chip's own 5x7 letters as PIXEL.
+`src/vse88/VseFontData.inc` is checked in (about 150 KB of ROM), so a build needs neither the outlines nor the tool.
+The chip scales a glyph to any size, bilinear up, averaged down, into a coverage mask.
+
+**WORDS** sets the channel's text (two lines at a '/', 24 letters a line, its case kept) as big as fits, in the
+channel's FONT and with its LOOK. Palette: 0 black (keyed out), 1..63 what lies under the face, 64..255 the face as 32
+rows of its gradient by 6 steps of coverage, so the edges are antialiased in palette arithmetic:
+- CHROME: extruded back and down in the note's colour, a dark outline, a chrome face (pale sky to a dark horizon line
+  to bright ground) and its top edges lit.
+- AIRBRUSH: a soft glow round the letters (grown, then box-blurred twice), a soft drop shadow down and right, an
+  airbrushed face with a hot band a third of the way down. Costs 2 cycles a pixel more.
+- NEON: the letters' edges a tube, white at the core, the colour in its glow. Costs 2 cycles a pixel more.
+- SOLID: a flat face, lighter at the top, and a hard shadow.
+
+**The line art**, generators 9..12, taking notes as the others (the pitch class colours, the octave the scale):
+- GRID (2 a pixel): a perspective floor running to a horizon under a glowing sky, rows coming on; an odd seed adds the
+  barred sun.
+- SWOOP (2): three airbrushed ribbons sweeping across, bright at the crest with a hard top line. Keyed.
+- GLOBE (2): a wire globe turning, tipped towards you, the far side dimmer, glowing. Keyed.
+- FLARE (3): a lens flare on a slow figure: its glow, rays, a long streak, a halo, ghosts strung back through the middle.
+
+**The title layer** draws the karaoke lines in SANS, antialiased over the picture with a black outline; the sung part
+split within a letter by the letters' own widths.
+
+**The wipe sheet**: VID's fifth view, WIPES. A family picked, its wipes as icons of their geometry (the chip's ramp
+at 64 x 40: amber where the new picture has come at half way, blue the old, the edge white), a page at a time; the
+cue's own wipe framed and running. A cue's WIPE is a button with its wipe's name that opens the sheet at that
+wipe's family; a tile clicked gives the cue its wipe. A cue now picks from all 372.
+
+Goldens: the second pass's changes (0x54f79080: WORDS from the type ROM), and a new one for the broadcast look
+(0x93004b00: a GRID, AIRBRUSH WIDE type, SWOOPs, a FLARE and the title), native and WebAssembly bit for bit.

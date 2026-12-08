@@ -502,3 +502,6 @@ with preview icons of their geometry."
 - **Wipes without number**: the ROM grows from 32 to hundreds, made by rule (shapes, counts, angles, softness, a
   border's width and colour), each with a preview icon of its geometry on the cue's picker.
 - Done: the page and a demo render looked at by Paul; the goldens for each new generator and wipe family.
+- Built (spec 43.10): the type ROM (SANS, WIDE, SERIF from OFL fonts, and PIXEL); WORDS's CHROME, AIRBRUSH, NEON and
+  SOLID looks; the karaoke lines in SANS; GRID, SWOOP, GLOBE and FLARE; the WIPES sheet with icons of all 372 wipes.
+  Left: Paul to look at the page; a cue's SOFT, BORDER and REVERSE on the screen (the chip has them); laser lines.

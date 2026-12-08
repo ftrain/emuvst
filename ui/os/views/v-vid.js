@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = window.S88C, U = V.U;
-const vid = V.vid, rnd = (r, n) => Math.floor(r() * n), CH = [0, 1, 2, 3];
+const vid = V.vid, rnd = (r, n) => Math.floor(r() * n), CH = [0, 1, 2, 3], NV = vid.VIEWS.length;
 // (its tab after MIX's: the sound's last page, then the picture's)
 const page = { key: 'vid', name: 'VID', icon: 'pVid', tip: 'The VSE-88: four channels of video, played by the tracks', draw };
 { const at = V.pages.findIndex(p => p.key === 'mix'); if (at >= 0) V.pages.splice(at + 1, 0, page); else V.add(page); }
@@ -61,14 +61,16 @@ const slotName = (s, k) => { const c = vid.clips(s)[k]; return (k + 1) + ' ' + (
 C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; delete d.fmt; return d; }).concat([
   choice('vid.gen', 'gen', 'SOURCE', vid.GENS, 'What the channel draws'),
   choice('vid.blend', 'blend', 'BLEND', vid.BLENDS, 'How the channel goes over the channels before it'),
+  choice('vid.font', 'font', 'FONT', vid.FONTS, 'The typeface WORDS is set in'),
+  choice('vid.look', 'look', 'LOOK', vid.LOOKS, 'How WORDS is finished. Chrome, airbrushed, neon or flat'),
   choice('vid.trig', 'trig', 'STARTS ON', vid.TRIGS, 'Starts the envelope on notes, or on syllables too'),
   flip('vid.mute', 'mute', 'MUTE', 'mute', 'Leave the channel out of the picture'),
   flip('vid.solo', 'solo', 'SOLO', 'solo', 'Only the soloed channels in the picture'),
   flip('vid.env', 'env.on', 'ENVELOPE', 'smooth', 'The channel shows only while its notes play, by its envelope'),
   flip('vid.level', 'level', 'LEVEL', 'meter', 'The track\'s loudness sets how much of the channel shows'),
   flip('vid.ping', 'ping', 'PING-PONG', 'loop', 'The clip\'s loop runs back and forth'),
-  { id: 'vid.text', label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says, 24 letters at most' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
-    gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE', 'RIVER', 'VSE-88', 'HELLO', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').toUpperCase().slice(0, 24)) },
+  { id: 'vid.text', label: 'WORDS', noIcon: 'text', tip: (c, a) => 'What WORDS says. A slash starts a second line' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'text'),
+    gen: (c, r) => ({ ch: rnd(r, 4), value: ['STELLATE/88', 'The River', 'VSE-88', 'Hello', ''][rnd(r, 5)] }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'text', String(a.value || '').slice(0, 49)) },
   { id: 'vid.clip', label: 'CLIP', noIcon: 'a choice', tip: (c, a) => 'The clip slot a CLIP source plays' + nth(a), get: (c, a) => vid.get(c.s, a.ch | 0, 'clip'),
     gen: (c, r) => ({ ch: rnd(r, 4), value: rnd(r, 8) }), run: (c, a) => vid.ops(c.s, a.ch | 0, 'clip', K.clamp(a.value | 0, 0, 7)) },
   { id: 'vid.from', label: 'NOTES FROM', noIcon: 'a choice', tip: (c, a) => 'The track whose notes play the channel' + nth(a),
@@ -76,8 +78,15 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   { id: 'vid.fps', label: 'FRAME RATE', noIcon: 'a choice', tip: 'The chip\'s frame rate. 25 in Europe, with more cycles a frame',
     get: c => vid.of(c.s).fps === 25 ? 1 : 0, gen: (c, r) => ({ value: rnd(r, 2) }), run: (c, a) => vid.fpsOps(c.s, vid.FPS[(a.value | 0) ? 1 : 0]) },
   { id: 'vid.sel', label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
-  { id: 'vid.view', label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, 3)] : 'What the right side shows',
-    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, 3); } },
+  { id: 'vid.view', label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
+    get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, NV - 1); } },
+  // the wipe sheet: its family, its page, the cue it picks for
+  { id: 'vid.wipeFam', label: 'WIPE FAMILY', noIcon: 'a choice', tip: 'Which family of wipes the sheet shows', get: () => vid.ui().fam | 0,
+    gen: (c, r) => ({ value: rnd(r, vid.wipeFamilies()) }), run: (c, a) => { const u = vid.ui(); u.fam = K.clamp(a.value | 0, 0, vid.wipeFamilies() - 1); u.page = 0; } },
+  { id: 'vid.wipePage', label: 'WIPE PAGE', noIcon: 'a choice', tip: 'A page of the family\'s wipes', get: () => vid.ui().page | 0,
+    gen: (c, r) => ({ value: rnd(r, 4) }), run: (c, a) => { vid.ui().page = K.clamp(a.value | 0, 0, 99); } },
+  { id: 'vid.wipeSheet', label: 'PICK A WIPE', noIcon: 'its name', tip: (c, a) => 'Pick cue ' + ((a.k | 0) + 1) + '\'s wipe from the sheet', gen: cueGen(() => ({})),
+    run: (c, a) => { const u = vid.ui(), q = vid.cues(c.s)[a.k | 0]; u.cue = a.k | 0; u.view = 4; if (q) { u.fam = vid.wipeFamily(q.wipe | 0); u.page = -1; } } },
   // the master
   { id: 'vid.strobe', label: 'STROBE', noIcon: 'a choice', tip: 'A white flash on the beat, every so many beats', get: c => vid.master(c.s).strobe | 0,
     gen: (c, r) => ({ value: rnd(r, vid.STROBES.length) }), run: (c, a) => vid.masterOps(c.s, 'strobe', K.clamp(a.value | 0, 0, vid.STROBES.length - 1)) },
@@ -94,11 +103,13 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
     gen: (c, r) => { const f = SLOTS.filter(k => vid.clips(c.s)[k]); return f.length ? { slot: f[rnd(r, f.length)] } : null; }, run: (c, a) => vid.clipOps(c.s, a.slot | 0, null) },
   // cues
   { id: 'vid.cueAdd', label: 'ADD CUE', icon: 'plus', tip: 'A cue on the bar after the last, a channel wiped in', when: c => vid.cues(c.s).length < vid.MAX_CUES, gen: () => ({}),
-    run: c => { const l = vid.cues(c.s), last = l[l.length - 1]; return vid.cueAddOps(c.s, last ? { bar: Math.min(999, last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % 32 } : { bar: 0, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
+    run: c => { const l = vid.cues(c.s), last = l[l.length - 1]; return vid.cueAddOps(c.s, last ? { bar: Math.min(999, last.bar + 4), ch: (last.ch + 1) % 4, do: 'WIPE IN', wipe: (last.wipe + 1) % vid.WIPE_COUNT } : { bar: 0, ch: 1, do: 'WIPE IN', wipe: 0 }); } },
   { id: 'vid.cueDel', label: 'DELETE CUE', icon: 'del', tip: 'Take the cue out', gen: cueGen(() => ({})), run: (c, a) => vid.cueDelOps(c.s, a.k | 0) },
   cueChoice('vid.cueCh', 'ch', 'CHANNEL', ['1', '2', '3', '4'], 'The channel the cue moves', true),
   cueChoice('vid.cueDo', 'do', 'DOES', vid.CUE_DO, 'In or out, cut at once or wiped over its beats'),
-  cueChoice('vid.cueWipe', 'wipe', 'WIPE', vid.WIPES, 'The wipe, from the ROM\'s 32', true),
+  { id: 'vid.cueWipe', label: 'WIPE', noIcon: 'its icon', tip: (c, a) => a.value != null ? 'Wipe with ' + vid.wipeName(a.value | 0) : 'The cue\'s wipe, one of ' + vid.WIPE_COUNT,
+    get: (c, a) => (vid.cues(c.s)[a.k | 0] || {}).wipe | 0, gen: cueGen((c, r) => ({ value: rnd(r, vid.WIPE_COUNT) })),
+    run: (c, a) => vid.cueSetOps(c.s, a.k | 0, 'wipe', K.clamp(a.value | 0, 0, vid.WIPE_COUNT - 1)) },
 ]));
 const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, extra || {});
 
@@ -106,7 +117,7 @@ const bind = (id, args, extra) => Object.assign(C.bind(id, args), R[id] || {}, e
 const CHCOL = ['t0', 't2', 't4', 't6'];
 function draw(r) {
   const c = V.header(r, 'VID', 'pVid'), ui = vid.ui(), s = M.song;
-  K.seg('vid.view', r.x + r.w - 346, r.y + 4, 340, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black' }));
+  K.seg('vid.view', r.x + r.w - 416, r.y + 4, 410, 18, Object.assign(bind('vid.view', {}), { opts: vid.VIEWS, col: 'amber', ink: 'black' }));
   if (!vid.ready() && vid.state !== 'NONE') vid.load();
   vid.pump(K.now());
   // ---- the picture, twice its size
@@ -123,6 +134,7 @@ function draw(r) {
   if (ui.view === 1) master(sx, top, sw, h, s);
   else if (ui.view === 2) clips(sx, top, sw, h, s);
   else if (ui.view === 3) cues(sx, top, sw, h, s);
+  else if (ui.view === 4) wipes(sx, top, sw, h, s);
   else {
     const sh = 70;
     CH.forEach(i => strip(i, sx, top + i * (sh + 4), sw, sh, s, ui.sel === i));
@@ -164,7 +176,12 @@ function card(i, x, y, w, h, s) {
   K.seg('vid.trig' + i, cs[0][0], row(5), cs[0][1], 18, Object.assign(bind('vid.trig', { ch: i }), { opts: ['NOTES', 'SYLLABLES'] }));
   K.button('vid.level' + i, cs[1][0], row(5), cs[1][1], 18, { cmd: 'vid.level', args: { ch: i }, label: 'LEVEL', icon: 'speaker' });
   // what the source needs: WORDS its text, CLIP its slot and loop
-  if (gen === 'WORDS') K.textField('vid.text' + i, x + 8, row(6), w - 16, 18, Object.assign(bind('vid.text', { ch: i }), { set: v => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 24, placeholder: 'what it says…' }));
+  if (gen === 'WORDS') {
+    const q = K.cols(x + 8, w - 16, ['1fr', 62, 84], 4);
+    K.textField('vid.text' + i, q[0][0], row(6), q[0][1], 18, Object.assign(bind('vid.text', { ch: i }), { set: v => C.exec('vid.text', { ch: i, value: v }), allowEmpty: true, max: 49, placeholder: 'what it says…' }));
+    K.pick('vid.font' + i, q[1][0], row(6), q[1][1], 18, bind('vid.font', { ch: i }, { label: null, opts: vid.FONTS }));
+    K.pick('vid.look' + i, q[2][0], row(6), q[2][1], 18, bind('vid.look', { ch: i }, { label: null, opts: vid.LOOKS }));
+  }
   else if (gen === 'CLIP') {
     const q = K.cols(x + 8, w - 16, ['1fr', 64, 64, 22], 4);
     K.pick('vid.clip' + i, q[0][0], row(6), q[0][1], 18, bind('vid.clip', { ch: i }, { label: null, opts: SLOTS.map(k => slotName(s, k)) }));
@@ -215,7 +232,7 @@ function clips(x, y, w, h, s) {
 function cues(x, y, w, h, s) {
   panel(x, y, w, h, 'CUES');
   K.button('vid.cueAdd', x + w - 98, y + 3, 90, 18, { cmd: 'vid.cueAdd', label: 'ADD', icon: 'plus' });
-  const cs = K.cols(x + 8, w - 16, [46, 38, '1fr', 78, 38, 18], 3), hy = y + 32;
+  const cs = K.cols(x + 8, w - 16, [46, 38, 80, '1fr', 38, 18], 3), hy = y + 32;
   ['BAR', 'CH', 'DOES', 'WIPE', 'BEATS'].forEach((t, j) => K.label('vid.ch.' + t, cs[j][0], hy, cs[j][1], t, 'g5', 'small'));
   const l = vid.cues(s);
   if (!l.length) K.elide('vid.cnone', x + 8, hy + 24, w - 16, 'NO CUES: EVERY CHANNEL IN, ALL THE SONG', 'g5', 'small');
@@ -224,10 +241,36 @@ function cues(x, y, w, h, s) {
     K.field('vid.cueBar' + k, cs[0][0], ry, cs[0][1], 18, bind('vid.cueBar', { k }, { label: null, fmt: v => String(v + 1) }));
     K.pick('vid.cueCh' + k, cs[1][0], ry, cs[1][1], 18, bind('vid.cueCh', { k }, { label: null, opts: ['1', '2', '3', '4'] }));
     K.pick('vid.cueDo' + k, cs[2][0], ry, cs[2][1], 18, bind('vid.cueDo', { k }, { label: null, opts: vid.CUE_DO }));
-    K.pick('vid.cueWipe' + k, cs[3][0], ry, cs[3][1], 18, bind('vid.cueWipe', { k }, Object.assign({ label: null, opts: vid.WIPES }, cut ? { disabled: true } : {})));
+    K.button('vid.cueWipe' + k, cs[3][0], ry, cs[3][1], 18, Object.assign({ cmd: 'vid.wipeSheet', args: { k }, label: vid.wipeName(cue.wipe | 0) }, cut ? { disabled: true } : {}));
     K.field('vid.cueBeats' + k, cs[4][0], ry, cs[4][1], 18, bind('vid.cueBeats', { k }, Object.assign({ label: null }, cut ? { disabled: true } : {})));
     K.button('vid.cueDel' + k, cs[5][0], ry, cs[5][1], 18, { cmd: 'vid.cueDel', args: { k }, icon: 'del' });
   });
+}
+
+// The wipe sheet: the family's wipes as icons of their geometry (where the new picture has come at half way, amber;
+// the old, blue), a page at a time; the cue's own running. A click gives the cue that wipe.
+function wipes(x, y, w, h, s) {
+  panel(x, y, w, h, 'WIPES');
+  const ui = vid.ui(), l = vid.cues(s), k = K.clamp(ui.cue | 0, 0, Math.max(0, l.length - 1)), cue = l[k];
+  if (!vid.ready()) { K.elide('vid.wnone', x + 8, y + 40, w - 16, 'THE VSE-88 IS STARTING', 'g5', 'small'); return; }
+  const nf = vid.wipeFamilies(), fams = Array.from({ length: nf }, (_, f) => vid.familyName(f));
+  K.pick('vid.wipeFam', x + 8, y + 24, Math.min(170, w - 16), 18, bind('vid.wipeFam', {}, { label: null, opts: fams }));
+  K.elide('vid.wfor', x + 186, y + 33, w - 194, cue ? 'CUE ' + (k + 1) + ' · ' + vid.wipeName(cue.wipe | 0) : 'ADD A CUE TO GIVE IT A WIPE', cue ? 'ink' : 'g5', 'small');
+  const list = vid.familyOf(K.clamp(ui.fam | 0, 0, nf - 1)), cols = Math.max(2, Math.floor((w - 12) / 76)), tw = Math.floor((w - 16) / cols), th = Math.round(tw * 40 / 64) + 14;
+  const rows = Math.max(1, Math.floor((h - 76) / th)), per = cols * rows, pages = Math.max(1, Math.ceil(list.length / per));
+  if (ui.page < 0) ui.page = cue ? Math.max(0, Math.floor(list.indexOf(cue.wipe | 0) / per)) : 0; // (opened from a cue: its page)
+  const pg = K.clamp(ui.page | 0, 0, pages - 1), now = K.now();
+  list.slice(pg * per, pg * per + per).forEach((id, j) => {
+    const tx = x + 8 + (j % cols) * tw, ty = y + 48 + Math.floor(j / cols) * th, iw = tw - 6, ih = th - 16, on = cue && (cue.wipe | 0) === id;
+    G.fill(tx, ty, tw - 2, th - 2, on ? 'g14' : 'g11');
+    const ic = on ? vid.iconRunning(id, now) : vid.icon(id);
+    if (ic) G.image(ic, tx + 2, ty + 2, iw, ih); else G.fill(tx + 2, ty + 2, iw, ih, 'black');
+    if (on) G.frame(tx, ty, tw - 2, th - 2, 'amber', 2);
+    K.elide('vid.wn' + j, tx + 2, ty + ih + 9, iw, vid.wipeName(id), on ? 'ink' : 'g6', 'small');
+    K.region(tx, ty, tw - 2, th - 2, { id: 'vid.wipe' + j, cmd: 'vid.cueWipe', args: { k, value: id }, click: () => C.exec('vid.cueWipe', { k, value: id }), tip: C.tipOf('vid.cueWipe', { k, value: id }) });
+  });
+  if (pages > 1) K.seg('vid.wipePage', x + 8, y + h - 24, Math.min(w - 16, pages * 34), 18, Object.assign(bind('vid.wipePage', {}), { opts: Array.from({ length: pages }, (_, p) => String(p + 1)) }));
+  else K.elide('vid.wcount', x + 8, y + h - 15, w - 16, list.length + ' WIPES · ' + vid.WIPE_COUNT + ' IN ALL', 'g5', 'small');
 }
 
 function budget(x, y, w, h) {

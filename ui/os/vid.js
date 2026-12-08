@@ -12,7 +12,10 @@ const M = window.S88, V = window.S88V, O = window.S88Ops, L = window.S88L, U = V
 const vid = V.vid = {};
 
 // ======================================================================= the song's video (spec 43.5, 43.8)
-vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP'];
+vid.GENS = ['BARS', 'PLASMA', 'CYCLE', 'TUNNEL', 'STARS', 'NOISE', 'CUBE', 'WORDS', 'CLIP', 'GRID', 'SWOOP', 'GLOBE', 'FLARE'];
+// WORDS's type (43.10): the font from the chip's type ROM, and its look
+vid.FONTS = ['SANS', 'WIDE', 'SERIF', 'PIXEL'];
+vid.LOOKS = ['CHROME', 'AIRBRUSH', 'NEON', 'SOLID'];
 vid.BLENDS = ['ADD', 'MULTIPLY', 'SCREEN', 'DIFFERENCE', 'KEY'];
 vid.FPS = [30, 25];
 vid.TRIGS = ['NOTES', 'SYLLABLES'];
@@ -29,7 +32,7 @@ vid.CLIP_SLOTS = 8; vid.CLIP_FRAMES = 64; vid.CLIP_RAM = 4096 * 1024; // the cli
 vid.MAX_CUES = 18;
 // a channel as a new song has it: channel 1 a PLASMA at full, the others ready and faded down
 vid.defChannel = i => ({ gen: ['PLASMA', 'BARS', 'CYCLE', 'BARS'][i], seed: i + 1, speed: 64, fader: i ? 0 : 255, blend: ['ADD', 'KEY', 'SCREEN', 'ADD'][i],
-  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0 });
+  mute: 0, solo: 0, env: { on: 0, a: 2, d: 6, s: 200, r: 12 }, x: 0, y: 0, zoom: 256, text: '', font: 'SANS', look: 'CHROME', clip: 0, loopA: 0, loopB: 0, ping: 0, trig: 'NOTES', level: 0 });
 vid.defMaster = () => ({ trails: 0, echo: 0, echoMix: 128, strobe: 0, scan: 0 });
 vid.defVideo = () => ({ fps: 30, channels: [0, 1, 2, 3].map(vid.defChannel), master: vid.defMaster(), cues: [], clips: [], kara: { on: 0, t: -1 } });
 vid.of = s => (s && s.video) || DEF;
@@ -73,9 +76,10 @@ vid.fromOps = (s, i, t) => {
 vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 
 // ======================================================================= the screen's state: the channel whose card shows, the view
-St.SHAPE.vid = { sel: 0, view: 0 };
-vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES'];
-vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0 });
+// (and WIPES: the wipe sheet, its family and page, the cue it picks for)
+St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 };
+vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES', 'WIPES'];
+vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 });
 
 // ======================================================================= clips (43.8): quantised, run-length coded
 // RGBA frames (320 x 200 x 4 bytes each) to a clip: the colours cut to 12 bits, the 255 most used a palette (index 0
@@ -212,7 +216,8 @@ vid.title = (lines, pos) => {
 // ======================================================================= the chip
 // The parameters by number (src/vse88/VseApi.cpp's VseParam, VseMaster)
 const P = { GEN: 0, SEED: 1, SPEED: 2, FADER: 3, BLEND: 4, MUTE: 5, SOLO: 6, ENV_ON: 7, A: 8, D: 9, S: 10, R: 11, X: 12, Y: 13, ZOOM: 14,
-  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21 };
+  LEVEL: 15, WIPE: 16, WIPE_POS: 17, CLIP: 18, LOOP_A: 19, LOOP_B: 20, PINGPONG: 21,
+  WIPE_SOFT: 22, WIPE_BORDER: 23, WIPE_BCOL: 24, WIPE_REV: 25, FONT: 26, LOOK: 27 };
 const MS = { TRAILS: 0, ECHO: 1, ECHO_MIX: 2, STROBE: 3, SCAN: 4 };
 let mod = null, loading = null, fpsNow = 0, t0 = 0, ticks = 0, cvs = null, dirty = false;
 vid.state = 'OFF'; // OFF, LOADING, ON, NONE (no module here)
@@ -279,6 +284,7 @@ const push = s => {
     set(P.BLEND, Math.max(0, vid.BLENDS.indexOf(c.blend))); set(P.MUTE, c.mute); set(P.SOLO, c.solo);
     set(P.ENV_ON, e.on); set(P.A, e.a); set(P.D, e.d); set(P.S, e.s); set(P.R, e.r); set(P.X, c.x); set(P.Y, c.y); set(P.ZOOM, c.zoom);
     set(P.CLIP, c.clip); set(P.LOOP_A, c.loopA); set(P.LOOP_B, c.loopB); set(P.PINGPONG, c.ping);
+    set(P.FONT, Math.max(0, vid.FONTS.indexOf(c.font))); set(P.LOOK, Math.max(0, vid.LOOKS.indexOf(c.look)));
     // the LEVEL follower: the track's meter (a peak, 0..1) on the opacity, lifted so a quiet track still shows
     const t = vid.fromOf(s, i), m = M.meters && t >= 0 ? M.meters[t] || 0 : 0;
     set(P.LEVEL, c.level && t >= 0 ? Math.round(Math.sqrt(Math.min(1, m * 1.4)) * 255) : 255);
@@ -425,6 +431,49 @@ vid.canvas = () => {
 };
 // the picture's RGBA bytes now (the tests')
 vid.rgba = () => { if (!mod) return null; const p = mod._vse_rgba(); return mod.HEAPU8.slice(p, p + vid.W * vid.H * 4); };
+
+// ======================================================================= the wipe sheet (43.9, 43.10): the chip's wipes
+// The pattern generator's wipes, by number: its name, its family, its ramp as a 64 x 40 icon (read from the chip once
+// and kept). Before the chip is here, the 32 classics by their names and the rest by number.
+vid.WIPE_COUNT = 372; // (tests/ui/vid.js checks it against the chip's)
+vid.ICON_W = 64; vid.ICON_H = 40;
+const wipeNames = [], famNames = [], wipeFams = [], ramps = [];
+const readStr = n => { const p = mod._vse_buf(); let r = ''; for (let i = 0; i < n; ++i) r += String.fromCharCode(mod.HEAPU8[p + i]); return r; };
+vid.wipeName = i => { i |= 0; if (wipeNames[i] == null && mod) wipeNames[i] = readStr(mod._vse_wipe_name(i)); return wipeNames[i] || vid.WIPES[i] || 'WIPE ' + (i + 1); };
+vid.wipeFamilies = () => mod ? mod._vse_wipe_families() : 1;
+vid.wipeFamily = i => { i |= 0; if (wipeFams[i] == null && mod) wipeFams[i] = mod._vse_wipe_family(i); return wipeFams[i] | 0; };
+vid.familyName = f => { f |= 0; if (famNames[f] == null && mod) famNames[f] = readStr(mod._vse_wipe_family_name(f)); return famNames[f] || 'CLASSIC'; };
+vid.familyOf = f => { const l = []; for (let i = 0; i < vid.WIPE_COUNT; ++i) if (vid.wipeFamily(i) === f) l.push(i); return l; };
+vid.ramp = i => { i |= 0; if (!ramps[i] && mod) { const p = mod._vse_wipe_icon(i, vid.ICON_W, vid.ICON_H); ramps[i] = mod.HEAPU8.slice(p, p + vid.ICON_W * vid.ICON_H); } return ramps[i] || null; };
+// An icon's RGBA: where the wipe has come (the ramp under pos, 0..256) the new picture, amber, shaded by its ramp; the
+// rest the old, blue; the edge a white line. pos 128: half way, so the geometry shows
+vid.iconRGBA = (i, pos) => {
+  const r = vid.ramp(i); if (!r) return null;
+  const out = new Uint8Array(r.length * 4);
+  for (let k = 0; k < r.length; ++k) {
+    const v = r[k], d = v - pos, q = k * 4;
+    if (d > -6 && d < 6) { out[q] = 255; out[q + 1] = 255; out[q + 2] = 240; }
+    else if (d < 0) { const b = 150 + (v * 105 >> 8); out[q] = b; out[q + 1] = b * 0.62 | 0; out[q + 2] = 20; }
+    else { const b = 40 + ((255 - v) * 90 >> 8); out[q] = 10; out[q + 1] = b * 0.55 | 0; out[q + 2] = b; }
+    out[q + 3] = 255;
+  }
+  return out;
+};
+const icons = []; let animIcon = null, animKey = '';
+vid.icon = i => {
+  i |= 0; if (icons[i]) return icons[i].canvas;
+  const px = vid.iconRGBA(i, 128), G = window.S88G; if (!px || !G || !G.rgbaCanvas) return null;
+  const c = G.rgbaCanvas(vid.ICON_W, vid.ICON_H); if (!c) return null;
+  c.put(px); icons[i] = c; return c.canvas;
+};
+// the picked wipe, running: its icon with the edge moving across, once a second and a half
+vid.iconRunning = (i, now) => {
+  const G = window.S88G; if (!mod || !G || !G.rgbaCanvas) return null;
+  if (!animIcon) animIcon = G.rgbaCanvas(vid.ICON_W, vid.ICON_H); if (!animIcon) return null;
+  const pos = Math.round(((now || 0) % 1500) / 1500 * 300) - 22, key = i + ':' + pos;
+  if (key !== animKey) { const px = vid.iconRGBA(i, pos); if (px) animIcon.put(px); animKey = key; }
+  return animIcon.canvas;
+};
 
 // ======================================================================= the page's icon (a monitor showing colour bars)
 // Drawn, not typed: a bezel ('m' material), its screen outlined, three bars (FLAT red, green, blue), a neck and a foot.
