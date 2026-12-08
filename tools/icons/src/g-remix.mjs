@@ -2,7 +2,7 @@
 // rubber stamp (STUTTER), a snail (SLOWDOWN), a rocket on its fins (SPEED UP), a minim (HALF TIME), two semiquavers (DOUBLE
 // TIME), a U-turn sign (REVERSE), two playing cards (SHUFFLE), a record (SCRATCH), a garden gate (GATE), a wall of
 // bricks rising (BUILD), a megaphone calling out (ECHO OUT), a funnel letting a drop through (FILTER DROP), a sixteenth note and its echoes (PICKUP), a robot
-// (AUTO REMIX). Whole-pixel rects and rows of pixels.
+// (AUTO REMIX), a cleaver over its pieces (CHOPPER), a tape cut and put back in another order (SPLICER). Whole-pixel rects and rows of pixels.
 export const icons = {
   'rx:STUTTER': { is: 'a rubber stamp and its prints: the same slice again and again',
     32: P => P.disc(16, 6, 3, 'n').rect(14, 9, 4, 4, 'n').rect(6, 13, 20, 4, 'n').rect(6, 17, 20, 3, 'r').outline()
@@ -134,4 +134,15 @@ export const icons = {
       .pxs([[12, 22], [14, 22], [16, 22], [18, 22], [20, 22]], 'S').pxs([[8, 12], [23, 12], [8, 24], [23, 24]], 'S'),
     16: P => P.rect(4, 5, 8, 8, 'm').rect(2, 7, 2, 3, 'd').rect(12, 7, 2, 3, 'd').rect(7, 3, 2, 2, 'd').outline().rect(7, 2, 2, 1, 'E')
       .rect(5, 7, 2, 2, 'A').rect(9, 7, 2, 2, 'A').rect(6, 10, 4, 1, '#') },
+  'rx:CHOPPER': { is: 'a cleaver over the pieces it cut: the mix chopped on the grid',
+    32: P => P.rect(4, 4, 17, 12, 'm').rect(21, 8, 8, 4, 'n').outline().rect(4, 15, 17, 1, 'W').px(7, 7, 'W').disc(17, 8, 1, '#')
+      .rect(3, 22, 6, 6, 'r').rect(10, 22, 4, 6, 'r').rect(15, 22, 6, 6, 'r').rect(22, 22, 7, 6, 'r').outline(),
+    16: P => P.rect(2, 2, 8, 6, 'm').rect(10, 4, 4, 2, 'n').outline().px(8, 3, '#')
+      .rect(2, 11, 3, 3, 'r').rect(6, 11, 2, 3, 'r').rect(9, 11, 2, 3, 'r').rect(12, 11, 2, 3, 'r').outline() },
+  'rx:SPLICER': { is: 'a strip of tape cut into slices and put back in another order',
+    32: P => P.rect(3, 4, 6, 8, 'y').rect(10, 4, 6, 8, 'b').rect(17, 4, 5, 8, 'r').rect(23, 4, 6, 8, 'o').outline()
+      .rect(3, 20, 6, 8, 'y').rect(10, 20, 6, 8, 'o').rect(17, 20, 5, 8, 'r').rect(23, 20, 6, 8, 'b').outline()
+      .line(12, 14, 19, 18, '#').line(19, 14, 12, 18, '#'),
+    16: P => P.rect(2, 2, 3, 4, 'y').rect(6, 2, 3, 4, 'b').rect(10, 2, 4, 4, 'r').outline()
+      .rect(2, 10, 4, 4, 'r').rect(7, 10, 3, 4, 'y').rect(11, 10, 3, 4, 'b').outline() },
 };

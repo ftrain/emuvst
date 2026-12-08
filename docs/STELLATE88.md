@@ -82,7 +82,7 @@ song = {
          limiter: 1, ceiling: -1, bits: 16, dither: 1 },             // MXA-88 (section 12); every field optional (an old `arbiter` is ignored)
   machine: { expanded: 0, dac: 'PERIOD' },   // the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) | CLEAN (section 20)
   remix: { mode: 'STUTTER', length: '1 BAR', quant: 'BEAT', mix: 100, target: -1, seed: 1,
-           slice: 'SHRINK', curve: 'EXP' }                           // the REMIX button (section 12)
+           slice: 'SHRINK', curve: 'EXP', amount: 50, edit: 'RANDOM' } // the REMIX button (section 12)
 }
 ```
 
@@ -452,7 +452,7 @@ Scene, that's not obvious at all. Think about a Plus icon and color."*
 ### Host parameters
 
 Per track slot (16 x 11, named by slot: T1 LEVEL ...): LEVEL PAN CUTOFF RES DRIVE ENV DECAY AGE SENDA SENDB SENDC;
-then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1: holds the REMIX), STUTTER LEN, REMIX MODE (0..12),
+then MASTER, RETURN A, RETURN B, RETURN C, STUTTER (0/1: holds the REMIX), STUTTER LEN, REMIX MODE (0..15),
 REMIX LEN (0..5), REMIX MIX (0..100): 185 in all (182 before the REMIX; 94 when the machine had 8 tracks). Ableton automates all of them. `M.PARAMS` lists them, then each slot's MUTE (a ramp target, not automated).
 
 ## 6. The screen
@@ -1131,6 +1131,34 @@ level), ECHO OUT (a throw), FILTER DROP (a low-pass down and back), PICKUP (the 
 `song.remix`; REMIX MODE, LEN and MIX are host parameters; status `remix: {state, mode, target, progress}`. The old
 `Stutter` class (Insert.h/.cpp), dead since REMIX, is gone (s88-fixes); `Command::Stutter` and the STUTTER parameters
 are REMIX's.
+
+**CHOPPER and SPLICER** (roadmap 14.7, 2026-12-08), modes 14 and 15, after AUTO REMIX (which does not pick them, so
+its chains are as they were). Both are on the REMIX MODE parameter, the PERFORM panel's pads and LO-RES's REMIX view.
+- **CHOPPER** cuts the whole mix (or the target track) into pieces on the grid: `slice` 1/4, 1/8, 1/16 or 1/32
+  (SHRINK means 1/16 here). Each piece, by `seed` and its number from the start, plays live, is cut out (a gap),
+  repeats the piece before, plays the piece before backwards, plays it twice as fast (an octave up), or plays itself
+  at half speed (an octave down); with a high amount some pieces are cut short at a half or a quarter. So the gate's
+  rhythm is new every bar. `amount` (0..100, default 50): at 0 about one piece in sixteen is touched, the beats
+  half as often; at 100 nearly all, many cut short: shredded. Every jump in the read is faded over 1.5 ms (or a
+  quarter of the piece), and only where the read jumps: a live piece next to a live piece is untouched.
+- **SPLICER** records the first bar from its start as it plays (heard as it is), cuts it into sixteenths (or eighths:
+  `slice` 1/8) on the grid, each cut moved onto a transient within 3 ms of it (the sharpest rise of 16-sample
+  blocks, so a hit just early or late lands on the beat), and plays it back the next bar rearranged by `edit`:
+  SWAP 2+4 (the backbeats trade places), KICK PUSH (the one again on the and of 2), LAST BEAT (the fourth beat
+  twice), HALF REVERSE (the second half backwards), ONE TWICE (the first half again), or RANDOM (by `seed` and the
+  bar: the beats from beats, the rest kept or taken from anywhere, a few backwards; a new edit each bar). It runs the
+  bar it records and then `length`; held, every bar plays the bar before it spliced; let go, it hands back on the
+  grid and the song is where it would have been. Seams faded only where the read jumps (slices that follow on in
+  the source play straight through).
+- Options: `song.remix.amount` and `song.remix.edit` (missing: 50 and RANDOM), `remix(mode, {amount, edit, slice})`;
+  the command packs them into the REMIX command's `d` (`amount << 20 | edit << 27`). PERFORM's REMIX panel and
+  LO-RES add SLICE, EDIT and CHOP (`remix.slice`, `remix.edit`, `remix.amount`). The pads now send `length` by name
+  (a number is an index: they had been asking for half the length they showed).
+- Tests (`s88mix`): CHOPPER's jumps all land on its grid (1/16, 1/32, 1/4), the same for a seed and not another, a
+  few cuts at amount 0 and nearly all at 100; SPLICER's spliced bar is the recorded bar's samples, slice by slice in
+  the edit's order (SWAP 2+4, HALF REVERSE, KICK PUSH in eighths), the recorded bar and the bar after it play as the
+  source does, run on it splices each bar from the bar before (RANDOM: a new edit a bar), and a burst 2 ms early
+  starts on its slot. The UI test sends both with their options.
 
 **Levels and proof.** Presets levelled to -20 LUFS (loudest 400 ms at C3, velocity 100; kits over their pads) by
 `build/s88level presets --write`: patches from 39.6 LU of spread (the middle 80% within 14.2 LU) to 190 of 192

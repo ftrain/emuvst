@@ -349,6 +349,88 @@ int main() {
                     first, echoed, first >= 0 ? rms16(first) : 0, first >= 0 ? rms16(first + 15) : 0, after);
         check(first >= 0 && first % 16 == 0 && echoed == 16 && rms16(first + 14) < rms16(first) * 0.5 && after < 1e-3,
               "PICKUP echoes the bar's last 1/16 through its length, fading, then plays on");
+
+        // CHOPPER and SPLICER (14.7) on a ramp: each sample's value says which source sample it is
+        const auto ramp = [](long k) { return 0.1f + float(k) * 1e-6f; };
+        const long k0 = long(2 * SR); // the source sample under the remix's first (the run's two seconds of history)
+        // CHOPPER: the read jumps only on its grid (the piece's edges, and the quarter points where a piece is cut short)
+        auto chop = [&](float amount, int slice, uint32_t seed) {
+            RemixOpts c; c.mode = RM_CHOPPER; c.length = 3; c.quant = 3; c.amount = amount; c.slice = slice; c.seed = seed;
+            return run(c, 4.0, ramp);
+        };
+        auto offGrid = [&](const std::vector<float>& x, double size) { // jumps further than a seam from a quarter of a piece
+            const double F = std::min(SR * 0.0015, size / 4) + 2, q = size / 4;
+            int bad = 0;
+            for (size_t i = 1; i < size_t(4 * SR); ++i) {
+                if (std::fabs(x[i] - x[i - 1]) < 1e-5) continue;
+                const double r = std::fmod(double(i), q);
+                bad += std::min(r, q - r) > F;
+            }
+            return bad;
+        };
+        auto changed = [&](const std::vector<float>& x, double size) { // pieces not played as they were
+            int n = 0;
+            for (double a = 0; a + size <= 4 * SR; a += size) {
+                const size_t m = size_t(a + size / 2);
+                n += std::fabs(x[m] - ramp(k0 + long(m))) > 1e-5;
+            }
+            return n;
+        };
+        const auto c1 = chop(0.5f, 3, 5), c2 = chop(0.5f, 3, 5), c3 = chop(0.5f, 3, 6), few = chop(0, 3, 5), shred = chop(1, 3, 5), c32 = chop(0.5f, 4, 5), c4 = chop(0.5f, 1, 5);
+        std::printf("     CHOPPER: 1/16 pieces changed of 32: amount 0 %d, 50 %d, 100 %d; jumps off the grid: %d %d %d (1/32, 1/4)\n",
+                    changed(few, s16), changed(c1, s16), changed(shred, s16), offGrid(c1, s16), offGrid(c32, s16 / 2), offGrid(c4, s16 * 4));
+        check(offGrid(c1, s16) == 0 && offGrid(c32, s16 / 2) == 0 && offGrid(c4, s16 * 4) == 0 && offGrid(shred, s16) == 0,
+              "CHOPPER's pieces land on the tempo's grid (1/16, 1/32, 1/4)");
+        check(c1 == c2 && c1 != c3, "CHOPPER is the same for a seed and different for another");
+        check(changed(few, s16) >= 1 && changed(few, s16) <= 6 && changed(shred, s16) >= 24 && changed(c1, s16) > changed(few, s16),
+              "CHOPPER's amount runs from a few cuts to shredded");
+        // SPLICER: bar 0 plays as it is (recorded), bar 1 is bar 0's sixteenths in the edit's order, then play goes on
+        auto splice = [&](int edit, int slice, uint32_t seed, int length, const std::function<float(long)>& src) {
+            RemixOpts c; c.mode = RM_SPLICER; c.length = length; c.quant = 3; c.edit = edit; c.slice = slice; c.seed = seed;
+            return run(c, 6.0, src);
+        };
+        auto holds = [&](const std::vector<float>& x, int edit, int n, long bar) { // the samples of the bar before, in the edit's order
+            const double W = 16.0 / n * s16, F = SR * 0.0015 + 2;
+            int bad = 0;
+            for (int j = 0; j < n; ++j) {
+                const int k = n == 16 ? j : 2 * j, src = n == 16 ? SPLICE_EDITS[edit].src[k] : SPLICE_EDITS[edit].src[k] / 2;
+                const bool rev = (SPLICE_EDITS[edit].rev >> k) & 1;
+                for (double t = F; t < W - F; t += 1) {
+                    const long o = long(bar * 16 * s16 + j * W + t);
+                    const double want = rev ? (bar - 1) * 16 * s16 + (src + 1) * W - 1 - t : (bar - 1) * 16 * s16 + src * W + t;
+                    bad += std::fabs((double(x[size_t(o)]) - 0.1) / 1e-6 - double(k0) - want) > 0.5;
+                }
+            }
+            return bad;
+        };
+        auto live = [&](const std::vector<float>& x, long a, long b) { int bad = 0; for (long i = a; i < b; ++i) bad += std::fabs(x[size_t(i)] - ramp(k0 + i)) > 1e-6; return bad; };
+        const long bar = long(16 * s16);
+        const auto sw = splice(1, 0, 1, 2, ramp), hr = splice(4, 0, 1, 2, ramp), e8 = splice(2, 2, 1, 2, ramp);
+        const int swBad = holds(sw, 1, 16, 1), hrBad = holds(hr, 4, 16, 1), e8Bad = holds(e8, 2, 8, 1);
+        std::printf("     SPLICER: samples not the bar before's in the edit's order: SWAP 2+4 %d, HALF REVERSE %d, KICK PUSH in eighths %d; "
+                    "the recorded bar played as it is: %d off; the bar after, live: %d off\n", swBad, hrBad, e8Bad, live(sw, 0, bar), live(sw, 2 * bar + 400, 3 * bar));
+        check(swBad == 0 && hrBad == 0 && e8Bad == 0, "SPLICER's bar holds the recorded bar's samples, sliced on the grid and rearranged");
+        check(live(sw, 0, bar) == 0 && live(sw, 2 * bar + 400, 3 * bar) == 0, "SPLICER plays the bar it records as it is, and hands back in time");
+        // running on (as held), every bar is the bar before spliced (RANDOM: a new edit each bar, the same for a seed)
+        const auto h1 = splice(0, 0, 3, 5, ramp), h2 = splice(0, 0, 3, 5, ramp), h3 = splice(0, 0, 4, 5, ramp);
+        auto fromBarBefore = [&](const std::vector<float>& x, long b) { int bad = 0; const double F = SR * 0.0015 + 2;
+            for (long i = b * bar; i < (b + 1) * bar; ++i) { const double t = std::fmod(double(i), s16); if (t < F || t > s16 - F) continue;
+                const double s = (double(x[size_t(i)]) - 0.1) / 1e-6 - double(k0); bad += s < (b - 1) * bar - 1 || s > b * bar; } return bad; };
+        bool diff = false;
+        for (long i = 2 * bar; i < 3 * bar; ++i) diff = diff || std::fabs(h1[size_t(i)] - h1[size_t(i - bar)] - float(bar) * 1e-6f) > 1e-5;
+        std::printf("     SPLICER for 8 bars (RANDOM): bars 1 and 2 read only the bar before: %d %d off; bar 2's edit differs from bar 1's: %s\n",
+                    fromBarBefore(h1, 1), fromBarBefore(h1, 2), diff ? "yes" : "no");
+        check(fromBarBefore(h1, 1) == 0 && fromBarBefore(h1, 2) == 0 && diff && h1 == h2 && h1 != h3,
+              "SPLICER splices bar after bar, a new edit each bar from its seed");
+        // the cuts move onto a transient: a 700 Hz burst starting 2 ms before every sixteenth lands on the slot's start
+        const long lead = 96;
+        auto bursts = [&](long k) { const long r = (k + lead) % long(s16); return r < 2000 ? 0.5f * float(std::sin(2 * PI * 700 * double(r) / SR)) : 0.f; };
+        const auto tb = splice(1, 0, 1, 2, bursts);
+        double err = 0;
+        for (int j : { 4, 5, 12 }) for (long t = 100; t < 1000; ++t)
+            err = std::max(err, std::fabs(double(tb[size_t(bar + long(j * s16) + t)]) - 0.5 * std::sin(2 * PI * 700 * double(t) / SR)));
+        std::printf("     SPLICER on transients: the burst's onset at each slot's start, within %.5f\n", err);
+        check(err < 1e-3, "SPLICER's cuts move onto the transients near the grid");
     }
 
     // ---------------------------------------------------------------- REMIX: back on the grid, without a click
@@ -445,7 +527,7 @@ int main() {
                 args.push(o);
                 r.st.call("remix", args, handled);
                 r.clear();
-                const double secs = REMIX_LEN16[len] / 16 * bar + 0.2;
+                const double secs = (REMIX_LEN16[len] / 16 + (m == RM_SPLICER ? 1 : 0)) * bar + 0.2; // SPLICER: and the bar it records
                 for (int b = 0; b < int(secs * SR / BLOCK); ++b) r.block();
                 long nf = 0;
                 double e = 0;

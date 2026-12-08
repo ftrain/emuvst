@@ -16,6 +16,12 @@
 //   PICKUP       the bar's last 1/16 caught and echoed a 1/16 apart, each echo softer and darker, over the length;
 //                then play comes back on the grid (Paul's)
 //   AUTO REMIX   a chain of the above by seed, a bar (or a beat) each, ending on a fill
+//   CHOPPER      the whole mix cut into pieces on the grid (slice 1/4 .. 1/32; SHRINK: 1/16), each piece by seed played
+//                live, cut out, repeated, reversed or an octave up or down, some cut short; a new rhythm every bar;
+//                `amount` from a few cuts (0) to shredded (1)
+//   SPLICER      the first bar recorded as it plays, cut into eighths (slice 1/8) or sixteenths on the grid (each cut
+//                moved onto a transient within 3 ms of it), then played back rearranged the bar after: an `edit` from
+//                REMIX_EDITS, or RANDOM by seed (a new edit each bar). Held, each bar plays the bar before it spliced.
 // Memory is allocated in prepare(); process() does not allocate.
 #pragma once
 #include "Insert.h"
@@ -25,19 +31,24 @@
 namespace s88 {
 
 enum RemixMode { RM_STUTTER, RM_SLOWDOWN, RM_SPEEDUP, RM_HALF, RM_DOUBLE, RM_REVERSE, RM_SHUFFLE, RM_SCRATCH, RM_GATE, RM_BUILD,
-                 RM_ECHOOUT, RM_FILTERDROP, RM_PICKUP, RM_AUTO, RM_COUNT };
+                 RM_ECHOOUT, RM_FILTERDROP, RM_PICKUP, RM_AUTO, RM_CHOPPER, RM_SPLICER, RM_COUNT };
 extern const char* const REMIX_MODES[RM_COUNT];
-constexpr int numRemixLen = 6, numRemixQuant = 4, numRemixSlice = 5, numRemixCurve = 2;
+constexpr int numRemixLen = 6, numRemixQuant = 4, numRemixSlice = 5, numRemixCurve = 2, numRemixEdit = 6;
 extern const char* const REMIX_LENGTHS[numRemixLen]; // 1/4 BAR, 1/2 BAR, 1 BAR, 2 BARS, 4 BARS, 8 BARS
 extern const double REMIX_LEN16[numRemixLen];       // the same in sixteenths
 extern const char* const REMIX_QUANTS[numRemixQuant]; // NOW, 1/16, BEAT, BAR
 extern const char* const REMIX_SLICES[numRemixSlice]; // SHRINK, 1/4, 1/8, 1/16, 1/32
 extern const char* const REMIX_CURVES[numRemixCurve]; // LIN, EXP
+extern const char* const REMIX_EDITS[numRemixEdit];   // SPLICER: RANDOM, SWAP 2+4, KICK PUSH, LAST BEAT, HALF REVERSE, ONE TWICE
+// SPLICER's edits, in sixteenths: the slice each slot plays, and the slots played backwards (bit j). Eighths: slot j
+// plays SPLICE_EDITS[e][2j] / 2.
+struct SpliceEdit { int8_t src[16]; uint16_t rev; };
+extern const SpliceEdit SPLICE_EDITS[numRemixEdit]; // [0], RANDOM, unused
 int remixIndex(const char* const* names, int n, const std::string& s, int fallback);
 
 struct RemixOpts {
-    int mode = RM_STUTTER, length = 2, quant = 2, target = -1, slice = 0, curve = 1, hold = 0;
-    float mix = 1;
+    int mode = RM_STUTTER, length = 2, quant = 2, target = -1, slice = 0, curve = 1, hold = 0, edit = 0;
+    float mix = 1, amount = 0.5f; // amount: CHOPPER's, 0..1
     uint32_t seed = 1;
 };
 
@@ -90,6 +101,20 @@ private:
     size_t ew = 0;
     float echoLp[2] = {};
     float pickLp[2] = {}; // PICKUP's darkening
+    // CHOPPER: the piece sounding (its index from the start) and its neighbours' kinds, for the seams
+    struct Piece { int kind = 0; float duty = 1; };
+    Piece piece(int64_t g, int perBar) const;
+    int64_t chopG = -1;
+    Piece chopCur, chopPrev, chopNext;
+    float chopper(int c, double e16, double s16, float dry);
+    // SPLICER: the bar playing (from the start), the source bar's start in the ring, its cuts, the arrangement
+    void spliceBar(int bar, double barStart, double s16);
+    float splicer(int c, double e16, double s16, float dry) const;
+    int splBar = -1, splN = 16;
+    double splStart = 0, splSrc = 0;
+    double splCut[17] = {};
+    int8_t splSlot[16] = {};
+    uint16_t splRev = 0;
 };
 
 } // namespace s88

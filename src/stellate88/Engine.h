@@ -71,7 +71,7 @@ struct Command {
         MotionPoint,  // a: target, b: index, c: t in thousandths of a step, x: the value
         MotionGo,     // a: target: from now
         MotionStop,   // a: target (-1: all)
-        Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16, u: seed
+        Remix,        // a: mode, b: length, c: quant, x: mix 0..1, d: target + 1 | hold << 8 | slice << 12 | curve << 16 | amount << 20 | edit << 27, u: seed
         RemixStop,    // a: 1 now, 0 at the next grid point (a held remix)
         SetMonitor,   // a: bit 0 MONO (section 35: the master folded to mono where it leaves, for listening; not the song's)
     } type = Play;

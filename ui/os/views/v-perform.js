@@ -47,13 +47,15 @@ const MASTER = [{ k: 'MASTER', name: 'OUT', col: 'g3' }, { k: 'RETURNA', name: '
 const REMIX = [['STUTTER', 'stutter', 't0', 'Repeats a slice, faster and faster'], ['SLOWDOWN', 'smooth', 't4', 'Tape stop'], ['SPEED UP', 'jump', 't1', 'Tape start'],
   ['HALF TIME', 'down', 't5', 'Half speed, in time'], ['DOUBLE TIME', 'up', 't2', 'Double speed, in time'], ['REVERSE', 'left', 't6', 'Plays backwards'], ['SHUFFLE', 'random', 't3', 'Reorders the slices of the bar'],
   ['SCRATCH', 'slide', 't7', 'Scratches back and forth'], ['GATE', 'steps', 't3', 'A rhythmic gate'], ['BUILD', 'stairs', 't1', 'Rolls that tighten towards the drop'], ['ECHO OUT', 'loop', 't4', 'Echoes out'],
-  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed']];
+  ['FILTER DROP', 'fold', 't5', 'Closes the filter, opens it on the one'], ['PICKUP', 'loop', 't6', 'Echoes the last 1/16 of the bar, then plays on'], ['AUTO REMIX', 'dice', 'plus', 'A different remix each bar, from the seed'],
+  ['CHOPPER', 'steps', 't0', 'Chops the mix on the grid: gaps, repeats, reversed and pitched pieces'], ['SPLICER', 'random', 't2', 'Records a bar, then plays it back spliced: an EDIT, or by the seed']];
+const SLICES = ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
 const LENS = ['1/4', '1/2', '1', '2', '4', '8'], LEN_BARS = [0.25, 0.5, 1, 2, 4, 8];
 const RX = () => U.perform.remix;
 // the engine's remix when it has one; else the stutter, for STUTTER (the others need the new engine)
 function remixStart(mode) {
-  const x = RX(); x.mode = mode; x.t0 = K.now(); x.bars = LEN_BARS[x.len];
-  const o = { length: LEN_BARS[x.len], quant: 1, mix: x.mix, target: x.target, seed: x.seed, hold: !!x.hold };
+  const x = RX(); x.mode = mode; x.t0 = K.now(); x.bars = LEN_BARS[x.len] + (mode === 'SPLICER' ? 1 : 0); // SPLICER: and the bar it records
+  const o = { length: M.REMIX_LENGTHS[x.len], quant: 1, mix: x.mix, target: x.target, seed: x.seed, hold: !!x.hold, slice: SLICES[x.slice || 0], amount: x.amount, edit: M.REMIX_EDITS[x.edit || 0] };
   L.api('remix', mode, o).then(r => { if (r === null && mode === 'STUTTER') L.api('stutter', true, 2, x.mix); });
 }
 function remixStop() { const x = RX(); x.mode = null; L.api('remixStop'); L.api('stutter', false, 2, x.mix); } // a track's column: the width it has with sixteen tracks, always
@@ -196,7 +198,10 @@ C.defs('arrange', [
   { id: 'remix.hold', args: { v: 'int' }, label: 'HOLD OR LATCH', noIcon: 'its label', short: (c, a) => a.v ? 'HOLD' : 'LATCH', on: (c, a) => !!RX().hold === !!a.v, tip: (c, a) => a.v ? 'A pad runs while held' : 'A pad runs its length', gen: (c, r) => ({ v: rnd(r, 2) }), run: (c, a) => { RX().hold = a.v ? 1 : 0; } },
   { id: 'remix.target', args: { value: 'int' }, label: 'REMIX ON', short: 'ON', noIcon: 'a choice', tip: 'Remix the master or one track', get: () => RX().target + 1, gen: (c, r) => ({ value: rnd(r, c.s.tracks.length + 1) }), run: (c, a) => { RX().target = clamp((a.value | 0) - 1, -1, M.song.tracks.length - 1); } },
   { id: 'remix.mix', args: { value: 'int' }, label: 'REMIX MIX', short: 'MIX', noIcon: 'a slider', tip: 'Remix wet level', get: () => RX().mix, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().mix = clamp(a.value, 0, 100); } },
-  { id: 'remix.seed', args: { value: 'int' }, label: 'REMIX SEED', short: 'SEED', noIcon: 'a number', tip: 'Seed for SHUFFLE, SCRATCH and AUTO REMIX', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
+  { id: 'remix.seed', args: { value: 'int' }, label: 'REMIX SEED', short: 'SEED', noIcon: 'a number', tip: 'Seed for SHUFFLE, SCRATCH, AUTO REMIX, CHOPPER and SPLICER', get: () => RX().seed, gen: (c, r) => ({ value: 1 + rnd(r, 999) }), run: (c, a) => { RX().seed = clamp(a.value | 0, 1, 999); } },
+  { id: 'remix.slice', args: { value: 'int' }, label: 'REMIX SLICE', short: 'SLICE', noIcon: 'a choice', tip: 'How big a slice is, for STUTTER, SHUFFLE, CHOPPER and SPLICER', get: () => RX().slice, gen: (c, r) => ({ value: rnd(r, SLICES.length) }), run: (c, a) => { RX().slice = clamp(a.value | 0, 0, SLICES.length - 1); } },
+  { id: 'remix.amount', args: { value: 'int' }, label: 'CHOP AMOUNT', short: 'CHOP', noIcon: 'a slider', tip: 'How hard CHOPPER cuts, from a few cuts to shredded', get: () => RX().amount, gen: (c, r) => ({ value: rnd(r, 101) }), run: (c, a) => { RX().amount = clamp(a.value | 0, 0, 100); } },
+  { id: 'remix.edit', args: { value: 'int' }, label: 'SPLICE EDIT', short: 'EDIT', noIcon: 'a choice', tip: 'How SPLICER rearranges the bar (RANDOM uses the seed)', get: () => RX().edit, gen: (c, r) => ({ value: rnd(r, M.REMIX_EDITS.length) }), run: (c, a) => { RX().edit = clamp(a.value | 0, 0, M.REMIX_EDITS.length - 1); } },
   { id: 'remix.dice', args: {}, label: 'NEW SEED', icon: 'dice', tip: 'New seed', gen: () => ({}), run: () => { RX().seed = 1 + Math.floor(Math.random() * 999); } },
   { id: 'scene.launch', args: { i: 'int' }, label: 'LAUNCH A SCENE', icon: 'scene', when: (c, a) => !!c.s.scenes[a.i], tip: (c, a) => { const sc = c.s.scenes[a.i]; return sc ? 'Launch scene ' + sc.name : ''; },
     gen: (c, r) => c.s.scenes.length ? { i: rnd(r, c.s.scenes.length) } : null, run: (c, a) => { V.transport({ type: 'LAUNCH_SCENE', i: a.i }); K.say('Scene ' + c.s.scenes[a.i].name); } },
@@ -328,6 +333,10 @@ function remix(x, y, w, h) {
   K.button('pf.rxl', x, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 0 }, font: 'small' }); K.button('pf.rxh', x + w / 2 + 1, yy, w / 2 - 1, 16, { cmd: 'remix.hold', args: { v: 1 }, font: 'small' }); yy += 19;
   K.pick('pf.rxtg', x, yy, w, 16, Object.assign(C.bind('remix.target'), { label: 'ON', opts: ['MASTER'].concat(M.song.tracks.map(t => t.name)), short: v => v ? String(v) : 'MST' })); yy += 19;
   K.slider('pf.rxmix', x, yy, w, 16, Object.assign(C.bind('remix.mix'), { label: 'MIX', lw: 30, vw: 26, min: 0, max: 100, def: 100, col: 'rec' })); yy += 19;
+  // CHOPPER's and SPLICER's: the slice, the edit, how chopped
+  K.pick('pf.rxsl', x, yy, w / 2 - 1, 16, Object.assign(C.bind('remix.slice'), { label: 'SL', opts: SLICES, short: v => ['SHR', '1/4', '1/8', '1/16', '1/32'][v], def: 0 }));
+  K.pick('pf.rxed', x + w / 2 + 1, yy, w / 2 - 1, 16, Object.assign(C.bind('remix.edit'), { label: 'ED', opts: M.REMIX_EDITS, short: v => ['RND', '2+4', 'PUSH', 'LAST', 'HREV', '1x2'][v], def: 0 })); yy += 19;
+  K.slider('pf.rxamt', x, yy, w, 16, Object.assign(C.bind('remix.amount'), { label: 'CHOP', lw: 32, vw: 26, min: 0, max: 100, def: 50, col: 'rec' })); yy += 19;
   if (yy + 16 <= y + h + 4) { K.field('pf.rxseed', x, yy, w - 24, 16, Object.assign(C.bind('remix.seed'), { label: 'SEED', min: 1, max: 999, def: 1 })); K.button('pf.rxdice', x + w - 20, yy, 20, 16, { cmd: 'remix.dice', label: '' }); }
 }
 

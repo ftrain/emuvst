@@ -80,10 +80,11 @@
 //                                                    their notes can be written against the home chord and still play the same
 //   ramp(param, value, smooth) -> bool               param: index or id ('t1_level', 't3_mute'); smooth: M.SMOOTH name or index (omitted: song.perform.smooth)
 //   stutter(on, len, mix)                            the old master stutter, now a held REMIX STUTTER: len an M.STUTTER_LENS index, mix 0..100
-//   remix(mode, {length, quant, mix, target, seed, slice, curve, hold}) -> true
+//   remix(mode, {length, quant, mix, target, seed, slice, curve, hold, amount, edit}) -> true
 //                                                    DSP-88 REMIX: mode an M.REMIX_MODES name (or index); every option
 //                                                    an M.REMIX_* name (or index), mix 0..100, target -1 (master) or a
-//                                                    track, hold 1: runs until remixStop. Missing: song.remix's.
+//                                                    track, hold 1: runs until remixStop; amount 0..100 (CHOPPER's),
+//                                                    edit an M.REMIX_EDITS name (SPLICER's). Missing: song.remix's.
 //   remixStop(now)                                   a held remix ends at the next grid point (now: at once, crossfaded)
 //   bake(t, p) -> [notes]                            (the old name of render's notes; kept for the screen until it moves to render)
 //   mangles() -> M.MANGLES   params() -> M.PARAMS   dests() -> M.DESTS (everything modulatable)    the engine's tables (model.js has the same)

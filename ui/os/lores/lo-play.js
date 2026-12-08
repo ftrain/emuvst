@@ -101,9 +101,11 @@ function pads(x, y, w, h) {
 }
 
 // ======================================================================= REMIX
-const REMIX_N = 14;
+const REMIX_N = 16;
 LO.opts['remix.len'] = () => ['1/4 BAR', '1/2 BAR', '1 BAR', '2 BARS', '4 BARS', '8 BARS'];
 LO.opts['remix.target'] = () => ['MASTER'].concat(M.song.tracks.map(t => t.name));
+LO.opts['remix.slice'] = () => ['SHRINK', '1/4', '1/8', '1/16', '1/32'];
+LO.opts['remix.edit'] = () => M.REMIX_EDITS;
 function remix(r, p) {
   const b = LO.header(r, p), R = U.perform.remix, modes = remixModes();
   const pads = /** @type {any[]} */ ([]); for (let i = 0; i < modes.length; i += 3) pads.push({ row: modes.slice(i, i + 3).map(m => ({ btn: { cmd: 'remix.pad', args: { mode: m }, label: m, icon: G.remixIcon ? G.remixIcon(m) : 'stutter', iconSize: 16, on: R.mode === m, col: 'amber', ink: 'ink',
@@ -112,6 +114,8 @@ function remix(r, p) {
     { row: [{ pick: 'remix.len', label: 'LENGTH' }, { pick: 'remix.target', label: 'ON' }] },
     { row: [{ btn: { cmd: 'remix.hold', args: { v: 0 }, col: 'select' } }, { btn: { cmd: 'remix.hold', args: { v: 1 }, col: 'select' } }] },
     { bar: 'remix.mix', label: 'MIX', col: 'rec', o: { min: 0, max: 100, def: 100 } },
+    { row: [{ pick: 'remix.slice', label: 'SLICE' }, { pick: 'remix.edit', label: 'EDIT' }] },
+    { bar: 'remix.amount', label: 'CHOP', col: 'rec', o: { min: 0, max: 100, def: 50 } },
     { row: [{ num: 'remix.seed', label: 'SEED', o: { min: 1, max: 999, def: 1 } }, { w: 60, btn: { cmd: 'remix.dice', label: '', icon: 'dice' } }] },
   ]));
 }

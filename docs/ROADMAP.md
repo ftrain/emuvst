@@ -328,6 +328,11 @@ New requests go here, at the end, in the order they came; the roadmap above come
      bar; let go, the song plays on in time.
    - Both on the REMIX MODE parameter (automatable), in HI-RES and LO-RES, deterministic for a seed; tests that the
      slices land on the grid and the spliced bar holds the original bar's samples.
+   *Made (2026-12-08): RM_CHOPPER and RM_SPLICER (Remix.cpp), REMIX MODE 0..15; `song.remix.amount` (CHOPPER) and
+   `.edit` (SPLICER: RANDOM, SWAP 2+4, KICK PUSH, LAST BEAT, HALF REVERSE, ONE TWICE), `slice` for both; the pads,
+   SLICE, EDIT and CHOP on PERFORM's panel and LO-RES's REMIX view; their icons; spec section 12 "CHOPPER and
+   SPLICER"; `s88mix` and the UI's perform test. The pads had sent `length` as a number of bars, which the engine
+   reads as an index: now by name.*
 8. **MORPH as an envelope; a cube you can play by hand** (Paul, 2026-12-07: "It feels like MORPH should just be
    envelope. It's hard to get a good sustain out of the piano." Also: unclear what X does, and how to reach the
    wavetable with an envelope).

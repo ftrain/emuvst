@@ -1177,6 +1177,8 @@ Song songFromJson(const Json& j0) {
             r.slice = rj.has("slice") ? remixIndex(REMIX_SLICES, numRemixSlice, rj["slice"].str(""), r.slice) : r.slice;
             r.curve = remixIndex(REMIX_CURVES, numRemixCurve, rj["curve"].str(""), 1);
             r.mix = clampf(num(rj, "mix", 100), 0, 100);
+            r.amount = clampf(num(rj, "amount", 50), 0, 100);
+            r.edit = rj["edit"].isNumber() ? std::clamp(rj["edit"].integer(0), 0, numRemixEdit - 1) : remixIndex(REMIX_EDITS, numRemixEdit, rj["edit"].str(""), 0);
             r.target = std::clamp(inum(rj, "target", -1), -1, numTracks - 1);
             r.seed = uint32_t(rj["seed"].integer(1));
         }

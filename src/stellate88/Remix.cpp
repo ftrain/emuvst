@@ -6,12 +6,23 @@
 namespace s88 {
 
 const char* const REMIX_MODES[RM_COUNT] = { "STUTTER", "SLOWDOWN", "SPEED UP", "HALF TIME", "DOUBLE TIME", "REVERSE", "SHUFFLE",
-                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "PICKUP", "AUTO REMIX" };
+                                            "SCRATCH", "GATE", "BUILD", "ECHO OUT", "FILTER DROP", "PICKUP", "AUTO REMIX",
+                                            "CHOPPER", "SPLICER" };
 const char* const REMIX_LENGTHS[numRemixLen] = { "1/4 BAR", "1/2 BAR", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 const double REMIX_LEN16[numRemixLen] = { 4, 8, 16, 32, 64, 128 };
 const char* const REMIX_QUANTS[numRemixQuant] = { "NOW", "1/16", "BEAT", "BAR" };
 const char* const REMIX_SLICES[numRemixSlice] = { "SHRINK", "1/4", "1/8", "1/16", "1/32" };
 const char* const REMIX_CURVES[numRemixCurve] = { "LIN", "EXP" };
+const char* const REMIX_EDITS[numRemixEdit] = { "RANDOM", "SWAP 2+4", "KICK PUSH", "LAST BEAT", "HALF REVERSE", "ONE TWICE" };
+// the classic break edits, in sixteenths of the recorded bar
+const SpliceEdit SPLICE_EDITS[numRemixEdit] = {
+    { { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }, 0 },      // RANDOM (by seed; this unused)
+    { { 0, 1, 2, 3, 12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7 }, 0 },      // SWAP 2+4: the backbeats trade places
+    { { 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 10, 11, 12, 13, 14, 15 }, 0 },      // KICK PUSH: the one again, on the and of 2
+    { { 0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 12, 13, 14, 15 }, 0 },    // LAST BEAT: the fourth beat twice
+    { { 0, 1, 2, 3, 4, 5, 6, 7, 15, 14, 13, 12, 11, 10, 9, 8 }, 0xFF00 }, // HALF REVERSE: the second half backwards
+    { { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 }, 0 },            // ONE TWICE: the first half again
+};
 
 int remixIndex(const char* const* names, int n, const std::string& s, int fallback) {
     for (int i = 0; i < n; ++i) if (s == names[i]) return i;
@@ -47,6 +58,8 @@ void Remix::trigger(const RemixOpts& o) {
     pendingOpts.slice = std::clamp(o.slice, 0, numRemixSlice - 1);
     pendingOpts.curve = std::clamp(o.curve, 0, numRemixCurve - 1);
     pendingOpts.mix = clampf(o.mix, 0, 1);
+    pendingOpts.amount = clampf(o.amount, 0, 1);
+    pendingOpts.edit = std::clamp(o.edit, 0, numRemixEdit - 1);
     pendingStart = true;
     pendingRelease = pendingStop = false;
 }
@@ -109,6 +122,8 @@ void Remix::startChunk(double start16, int k, double s16) {
     }
     if (ch.mode == RM_SLOWDOWN || ch.mode == RM_SPEEDUP) ch.read = ch.anchor - 1;
     if (ch.mode == RM_BUILD || ch.mode == RM_FILTERDROP) { for (auto& c : svf) c[0] = c[1] = 0; coefN = 0; }
+    if (ch.mode == RM_CHOPPER) chopG = -1;
+    if (ch.mode == RM_SPLICER) splBar = -1;
     if (ch.mode == RM_PICKUP) { // the 1/16 before the last bar line at or before the start (at a bar line: the one just played)
         const double bar = std::floor(start16 / 16 + 1e-9) * 16;
         ch.read = ch.anchor - (start16 - bar + 1) * s16;
@@ -178,6 +193,120 @@ double Remix::where(double e16, double s16, float& seam) const {
     }
 }
 
+// ---- CHOPPER: piece g (counted from the start) by seed: its kind and how much of it sounds
+namespace { enum { CH_LIVE, CH_GAP, CH_REPEAT, CH_REVERSE, CH_UP, CH_DOWN }; }
+
+Remix::Piece Remix::piece(int64_t gi, int perBar) const {
+    Piece p;
+    if (gi < 0) return p;
+    const uint32_t h = hash32(opts.seed, uint32_t(gi), 0xC40Bu);
+    const float a = clampf(opts.amount, 0, 1);
+    const bool beat = perBar >= 4 && gi % (perBar / 4) == 0;
+    const float chance = (0.06f + 0.84f * a) * (beat ? 0.5f : 1.f); // a few pieces a bar .. nearly all; the beats held longest
+    if (hash01(h) < chance) {
+        const float r = hash01(hash32(h, 1));
+        p.kind = r < 0.34f ? CH_GAP : r < 0.58f ? CH_REPEAT : r < 0.78f ? CH_REVERSE : r < 0.89f ? CH_UP : CH_DOWN;
+    }
+    if (p.kind != CH_GAP && hash01(hash32(h, 2)) < a * a * 0.7f) p.duty = hash01(hash32(h, 3)) < 0.5f ? 0.5f : 0.25f; // shredded
+    return p;
+}
+
+float Remix::chopper(int c, double e16, double s16, float dry) {
+    static const double SIZE16[numRemixSlice] = { 1, 4, 2, 1, 0.5 }; // SHRINK: 1/16
+    const double S = SIZE16[opts.slice];
+    const int perBar = int(16 / S + 0.5);
+    const auto gi = int64_t(std::floor(std::max(0.0, e16) / S + 1e-9));
+    if (c == 0 && gi != chopG) { chopG = gi; chopPrev = piece(gi - 1, perBar); chopCur = piece(gi, perBar); chopNext = piece(gi + 1, perBar); }
+    const double size = S * s16, t = std::max(0.0, e16 - double(gi) * S) * s16, now = double(wTotal - 1);
+    const double F = std::min(sr * 0.0015, size / 4);
+    const Piece& P = chopCur;
+    if (P.kind == CH_GAP) return 0;
+    // the seams: faded where the read jumps (into or out of a changed piece, or a piece cut short)
+    float amp = 1;
+    if (P.kind != CH_LIVE || chopPrev.kind != CH_LIVE || chopPrev.duty < 1) amp = float(std::min(1.0, t / F));
+    if (P.kind != CH_LIVE || chopNext.kind != CH_LIVE || P.duty < 1) amp *= float(std::clamp((P.duty * size - t) / F, 0.0, 1.0));
+    double p;
+    switch (P.kind) {
+    case CH_REPEAT: p = now - size; break;                                  // the piece before, again
+    case CH_REVERSE: p = now - 2 * t - 1; break;                            // the piece before, backwards
+    case CH_UP: p = now - t - size + std::fmod(2 * t, size); break;         // the piece before, twice as fast, twice
+    case CH_DOWN: p = now - 0.5 * t; break;                                 // this piece at half speed
+    default: return dry * amp;
+    }
+    return ring(c, p) * amp;
+}
+
+// ---- SPLICER: a new bar. Bar 0 is recorded (played as it is); bar k plays bar k - 1 spliced.
+void Remix::spliceBar(int bar, double barStart, double s16) {
+    splBar = bar;
+    const double prev = splStart;
+    splStart = barStart;
+    if (bar < 1) return;
+    splSrc = prev;
+    splN = opts.slice == 2 ? 8 : 16;
+    const double W = 16.0 / splN * s16;
+    // the cuts: on the grid, each moved onto a transient within 3 ms (the sharpest rise of 16-sample blocks)
+    const auto N = int64_t(buf[0].size());
+    auto mag = [&](int64_t k) { const auto w = ((k % N) + N) % N; return std::fabs(buf[0][size_t(w)]) + std::fabs(buf[1][size_t(w)]); };
+    const int B = 16, nb = std::max(1, int(std::min(sr * 0.003, W / 4) / B));
+    splCut[0] = 0;
+    splCut[splN] = splN * W;
+    for (int i = 1; i < splN; ++i) {
+        const double grid = splSrc + i * W;
+        double best = 0, at = grid;
+        float prevE = -1;
+        for (int b = -nb - 1; b < nb; ++b) {
+            const auto k0 = int64_t(std::floor(grid)) + int64_t(b) * B;
+            float e = 0;
+            for (int q = 0; q < B; ++q) e += mag(k0 + q);
+            if (prevE >= 0 && e > 3 * prevE + 1e-3f * B && e - prevE > best) { best = e - prevE; at = double(k0) + (grid - std::floor(grid)); }
+            prevE = e;
+        }
+        splCut[i] = at - splSrc;
+    }
+    // the arrangement
+    if (opts.edit > 0 && opts.edit < numRemixEdit) {
+        const SpliceEdit& E = SPLICE_EDITS[opts.edit];
+        splRev = 0;
+        for (int j = 0; j < splN; ++j) {
+            const int k = splN == 16 ? j : 2 * j;
+            splSlot[j] = int8_t(splN == 16 ? E.src[k] : E.src[k] / 2);
+            if ((E.rev >> k) & 1) splRev |= uint16_t(1u << j);
+        }
+    } else { // RANDOM: a new edit each bar, by seed; the beats from the beats, the rest from anywhere, a few backwards
+        splRev = 0;
+        const int beat = splN / 4;
+        bool same = true;
+        for (int j = 0; j < splN; ++j) {
+            const uint32_t h = hash32(opts.seed, uint32_t(bar), uint32_t(j), 0x5911u);
+            int src;
+            if (j % beat == 0) src = int(hash32(h, 1) % 4u) * beat;
+            else src = hash01(h) < 0.35f ? j : int(hash32(h, 2) % uint32_t(splN));
+            if (j % beat != 0 && hash01(hash32(h, 3)) < 0.12f) splRev |= uint16_t(1u << j);
+            splSlot[j] = int8_t(src);
+            same = same && src == j && !((splRev >> j) & 1);
+        }
+        if (same) for (int j = 0; j < splN; ++j) splSlot[j] = SPLICE_EDITS[1].src[splN == 16 ? j : 2 * j] / (splN == 16 ? 1 : 2);
+    }
+}
+
+float Remix::splicer(int c, double e16, double s16, float dry) const {
+    if (splBar < 1) return dry; // the bar it records
+    const double local16 = std::max(0.0, e16 - splBar * 16.0), W16 = 16.0 / splN;
+    const int j = std::min(splN - 1, int(std::floor(local16 / W16 + 1e-9)));
+    const double t = std::max(0.0, local16 - j * W16) * s16, size = W16 * s16;
+    const int i = splSlot[j];
+    const bool rev = (splRev >> j) & 1;
+    const double p = rev ? splSrc + splCut[i + 1] - 1 - t : splSrc + splCut[i] + t;
+    // the seams: faded where the read jumps (not between slices that follow on)
+    auto flows = [&](int a, int b) { return a >= 0 && b < splN && splSlot[b] == splSlot[a] + 1 && !((splRev >> a) & 1) && !((splRev >> b) & 1); };
+    const double F = std::min(sr * 0.0015, size / 4);
+    float amp = 1;
+    if (!(j > 0 && flows(j - 1, j))) amp = float(std::min(1.0, t / F));
+    if (!(j < splN - 1 && flows(j, j + 1))) amp *= float(std::clamp((size - t) / F, 0.0, 1.0));
+    return ring(c, p) * amp;
+}
+
 void Remix::process(float* L, float* R, int n, const Clock& clk) {
     if (buf[0].empty()) return;
     const auto N = int64_t(buf[0].size());
@@ -192,7 +321,7 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
             opts = pendingOpts;
             const double q = QUANT16[opts.quant];
             startAt = q > 0 ? std::ceil(pos / q - 1e-9) * q : pos;
-            runLen16 = REMIX_LEN16[opts.length];
+            runLen16 = REMIX_LEN16[opts.length] + (opts.mode == RM_SPLICER ? 16 : 0); // SPLICER: the bar it records, then the length
             endAt = opts.hold ? 1e300 : startAt + runLen16;
             if (state == 0) state = 1;
             else restart = true; // a new remix over a running one: the old one plays on until the new one starts
@@ -242,6 +371,14 @@ void Remix::process(float* L, float* R, int n, const Clock& clk) {
             break;
         }
         case RM_ECHOOUT: wet[0] = ey[0]; wet[1] = ey[1]; break;
+        case RM_CHOPPER: wet[0] = chopper(0, e16, s16, L[i]); wet[1] = chopper(1, e16, s16, R[i]); break;
+        case RM_SPLICER: {
+            const double bar = std::floor(e16 / 16 + 1e-9);
+            if (int(bar) != splBar) spliceBar(int(bar), double(wTotal - 1) - (e16 - bar * 16) * s16, s16);
+            wet[0] = splicer(0, e16, s16, L[i]);
+            wet[1] = splicer(1, e16, s16, R[i]);
+            break;
+        }
         case RM_PICKUP: { // each echo 18 dB down by the end of the length, and darker, as a tape echo's feedback is
             float seam;
             const double p = where(e16, s16, seam), k = std::floor(std::max(0.0, e16));

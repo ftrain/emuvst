@@ -187,9 +187,9 @@ function build(M) {
     video: nul(S.video), // the VSE-88 (section 43)
     groups: arr(S.group, 0, M.MAX_GROUPS || 2), // ---- the MXA-88 desk (section 35): the GROUP buses (missing: none)
     // DSP-88 REMIX (src/stellate88/Remix.h): names are stored; an index (host automation) loads too
-    remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, 12, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
+    remix: obj({ mode: either(oneOf(M.REMIX_MODES, 'STUTTER'), int(0, M.REMIX_MODES.length - 1, 0)), length: either(oneOf(M.REMIX_LENGTHS, '1 BAR'), int(0, 5, 2)),
       quant: oneOf(M.REMIX_QUANTS, 'BEAT'), mix: num(0, 100, 100), target: int(-1, 15, -1), seed: int(0, 1e9, 1), slice: oneOf(M.REMIX_SLICES, 'SHRINK'),
-      curve: oneOf(M.REMIX_CURVES, 'EXP'), hold: bit(0) }),
+      curve: oneOf(M.REMIX_CURVES, 'EXP'), hold: bit(0), amount: num(0, 100, 50), edit: oneOf(M.REMIX_EDITS, 'RANDOM') }),
   }, { req: ['tracks'] });
 
   // ===================================================================== the schema at a path

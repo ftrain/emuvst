@@ -56,6 +56,7 @@ void Engine::runCommand(const Command& c) {
         RemixOpts o;
         o.mode = c.a; o.length = c.b; o.quant = c.c; o.mix = c.x;
         o.target = (c.d & 0xFF) - 1; o.hold = (c.d >> 8) & 1; o.slice = (c.d >> 12) & 15; o.curve = (c.d >> 16) & 15;
+        o.amount = float((c.d >> 20) & 127) / 100; o.edit = (c.d >> 27) & 15;
         o.seed = c.u;
         remixer.trigger(o);
         break;
@@ -290,7 +291,7 @@ void Engine::mix(float* mainL, float* mainR, float* const* trackOuts, int n) {
                 const RemixSettings& r = S.remix;
                 RemixOpts o;
                 o.mode = r.mode; o.length = r.length; o.quant = r.quant; o.target = r.target; o.slice = r.slice; o.curve = r.curve;
-                o.mix = r.mix / 100; o.seed = r.seed; o.hold = 1;
+                o.mix = r.mix / 100; o.seed = r.seed; o.hold = 1; o.amount = r.amount / 100; o.edit = r.edit;
                 remixer.trigger(o);
             } else remixer.release();
         }

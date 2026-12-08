@@ -544,7 +544,7 @@ enum { DSP_REV_B = 0, DSP_REV_C = 1 };
 struct MachineSettings { int dac = DAC_PERIOD; int dsp = DSP_REV_B; };
 
 // ---- DSP-88 REMIX: song.remix, what the REMIX button does (Remix.h; names in the JSON, indexes here)
-struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1; float mix = 100; uint32_t seed = 1; };
+struct RemixSettings { int mode = 0, length = 2, quant = 2, target = -1, slice = 0, curve = 1, edit = 0; float mix = 100, amount = 50; uint32_t seed = 1; };
 
 // ---- the MXA-88 desk (section 35): two GROUP buses (for the voices, the guitars: a drum track is its own kit's bus). A track whose out is n sums into group n (after its
 // fader and pan) instead of the master; the group has a strip's inserts, EQ, level, pan, sends (pre or post), mute

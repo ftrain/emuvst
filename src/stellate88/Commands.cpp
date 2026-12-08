@@ -330,7 +330,7 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         command(c);
         return true;
     }
-    // ---- DSP-88 REMIX: remix(mode, {length, quant, mix, target, seed, slice, curve, hold}) and remixStop(now)
+    // ---- DSP-88 REMIX: remix(mode, {length, quant, mix, target, seed, slice, curve, hold, amount, edit}) and remixStop(now)
     if (cmd == "remix") {
         const Json& r = doc["remix"];
         const Json& o = a[1];
@@ -346,7 +346,9 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         c.x = float(std::clamp(mx > 1 || !o.has("mix") ? mx / 100 : mx, 0.0, 1.0));
         const int target = std::clamp((o.has("target") ? o["target"] : r["target"]).integer(-1), -1, numTracks - 1);
         const int hold = (o.has("hold") ? o["hold"] : r["hold"]).integer(0) ? 1 : 0;
-        c.d = (target + 1) | hold << 8 | pick("slice", REMIX_SLICES, numRemixSlice, 0) << 12 | pick("curve", REMIX_CURVES, numRemixCurve, 1) << 16;
+        const int amount = int(std::lround(std::clamp((o.has("amount") ? o["amount"] : r["amount"]).num(50), 0.0, 100.0)));
+        c.d = (target + 1) | hold << 8 | pick("slice", REMIX_SLICES, numRemixSlice, 0) << 12 | pick("curve", REMIX_CURVES, numRemixCurve, 1) << 16
+              | amount << 20 | pick("edit", REMIX_EDITS, numRemixEdit, 0) << 27;
         c.u = uint32_t((o.has("seed") ? o["seed"] : r["seed"]).integer(1));
         command(c);
         return true;

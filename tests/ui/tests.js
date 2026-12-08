@@ -463,8 +463,16 @@ module.exports = (H, assert) => {
     C.exec('remix.hold', { v: 1 }); C.exec('remix.len', { value: 3 }); H.page('perform');
     const st = H.hit('pf.rx0'); const n1 = H.calls.length; H.down(...H.center(st)); await H.tick(2); H.up(...H.center(st)); await H.tick(2);
     const rx = H.calls.slice(n1).filter(c2 => c2[0] === 'remix' || c2[0] === 'remixStop');
-    assert(rx.length >= 2 && rx[0][1] === 'STUTTER' && rx[0][2].length === 2, 'the engine asked to remix, two bars, then to stop: ' + JSON.stringify(rx));
-    for (let k = 0; k < 13; ++k) assert(H.hit('pf.rx' + k), 'a pad a mode'); C.exec('remix.hold', { v: 0 });
+    assert(rx.length >= 2 && rx[0][1] === 'STUTTER' && rx[0][2].length === '2 BARS', 'the engine asked to remix, two bars (by name: a number is an index), then to stop: ' + JSON.stringify(rx));
+    for (let k = 0; k < 16; ++k) assert(H.hit('pf.rx' + k), 'a pad a mode'); C.exec('remix.hold', { v: 0 });
+    // CHOPPER and SPLICER (14.7): their options go to the engine with the pad
+    C.exec('remix.slice', { value: 4 }); C.exec('remix.amount', { value: 80 }); C.exec('remix.edit', { value: 1 }); H.page('perform');
+    const n2 = H.calls.length; H.clickId('pf.rx14'); H.clickId('pf.rx15'); await H.tick(2);
+    const rx2 = H.calls.slice(n2).filter(c2 => c2[0] === 'remix');
+    assert(rx2.length === 2 && rx2[0][1] === 'CHOPPER' && rx2[0][2].slice === '1/32' && rx2[0][2].amount === 80 && rx2[1][1] === 'SPLICER' && rx2[1][2].edit === 'SWAP 2+4',
+      'CHOPPER with its slice and amount, SPLICER with its edit: ' + JSON.stringify(rx2));
+    assert(H.hit('pf.rxsl') && H.hit('pf.rxed') && H.hit('pf.rxamt'), 'SLICE, EDIT and CHOP on the panel');
+    C.exec('remix.slice', { value: 0 }); C.exec('remix.amount', { value: 50 }); C.exec('remix.edit', { value: 0 });
   };
   T['perform: RECORD writes the gesture into the pattern as a lane, with its play mode'] = async () => {
     H.page('perform'); C.exec('perform.record'); C.exec('perform.play', { v: 2 }); assert.strictEqual(U.perform.record, 1);
