@@ -241,6 +241,36 @@ int main() {
         check(memStoreOf(MK_AUDIO, false) == MEM_RAM && memStoreOf(MK_AUDIO, true) == MEM_DISK && memStoreOf(MK_USER_SAMPLES, true) == MEM_RAM, "audio lives in RAM, or on EXPANDED's disk");
     }
 
+    // ---- the EXPANDED card's disk (roadmap 14.6, section 45): long user samples go there; the period machine makes 12 s
+    // at most; the MEMORY page's tally item by item, and what would not fit without the card
+    {
+        Studio st;
+        st.loadLibrary(meta, reinterpret_cast<const uint8_t*>(wav.data()), wav.size());
+        st.prepare(SR, BLOCK);
+        std::vector<float> forty(size_t(32000 * 40), 0.1f), four(size_t(32000 * 4), 0.1f);
+        const int p = st.importSample(forty.data(), forty.size(), 32000, "LONG");
+        const long pf = p >= 0 ? long(st.bank().samples[size_t(p)].length()) : 0;
+        check(p >= 0 && pf == 32000L * sampleSecsPeriod, "without the card a sample is 12 s at most (" + std::to_string(pf / 32000.0) + " s)");
+        st.setSong(songOf(track("A", patch(1), ""), "[{\"id\":\"s1\",\"pats\":[0]}]", "[]", true));
+        const long ram0 = st.memory().used[MEM_RAM];
+        const int q = st.importSample(forty.data(), forty.size(), 32000, "LONGER"), sh = st.importSample(four.data(), four.size(), 32000, "SHORT");
+        const MemoryTally m = st.memory();
+        const long qf = q >= 0 ? long(st.bank().samples[size_t(q)].length()) : 0;
+        std::printf("     EXPANDED: a 40 s sample %.1f s on the disk (%.2f MB of %.0f), RAM %.2f MB (+%.2f, the 4 s one)\n", qf / 32000.0, m.used[MEM_DISK] / 1048576.0, m.size[MEM_DISK] / 1048576.0, m.used[MEM_RAM] / 1048576.0, (m.used[MEM_RAM] - ram0) / 1048576.0);
+        check(q >= 0 && qf == 32000L * 40 && sh >= 0 && m.used[MEM_DISK] == m.kind[MK_LONG_SAMPLES] && m.kind[MK_LONG_SAMPLES] >= qf * 2
+              && m.used[MEM_RAM] - ram0 == 32000L * 4 * 2, "with the card: a long sample on the disk (40 s whole), a short one in RAM");
+        const Json r = st.budgetJson();
+        bool onDisk = false, inRam = false;
+        for (const auto& it : r["items"].items()) {
+            if (it["name"].str("") == "LONGER") onDisk = it["store"].str("") == "disk" && it["kind"].str("") == "longSamples";
+            if (it["name"].str("") == "SHORT") inRam = it["store"].str("") == "ram" && it["kind"].str("") == "userSamples";
+        }
+        bool saidLong = false, saidShort = false;
+        for (const auto& o : r["period"]["out"].items()) { if (o["name"].str("") == "LONGER") saidLong = o["why"].str("") == "long"; if (o["name"].str("") == "SHORT") saidShort = true; }
+        check(onDisk && inRam && r["kinds"]["longSamples"].num(0) > 0, "the tally item by item: each where it lives");
+        check(saidLong && !saidShort && r["period"]["ram"].num(0) == double(ramPeriod), "without the card: the 40 s sample said (longer than the period machine makes), the short one not");
+    }
+
     // ---- every demo song fits the period pool, and a render is the same twice
     {
         int fit = 0, n = 0;

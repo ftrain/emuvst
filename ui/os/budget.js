@@ -1,6 +1,6 @@
 // STELLATE 88 system software: the budget (docs/STELLATE88.md section 22). The ISD-88's pool of operator slots in use
 // (live, from the engine's status), the ROM and the RAM (and with EXPANDED the disk) from the engine's memory tally
-// (Studio::memory, the command 'budget'); a small gauge HI-RES and LO-RES both draw; a track flashes when the budget
+// (Studio::memory, the command 'budget'); a small gauge HI-RES and LO-RES both draw (HI-RES's opens MEMORY, section 45); a track flashes when the budget
 // takes one of its notes; EXPANDED, the memory card, as a machine setting. Defines V.budget, V.budgetGauge,
 // V.stealFlash.
 (function () {
@@ -16,12 +16,15 @@ V.budget = () => {
     mem.busy = true; mem.at = t;
     Promise.resolve(M.call('budget')).then(r => { if (r && typeof r === 'object') mem.r = r; }).catch(() => {}).then(() => { mem.busy = false; });
   }
-  const r = mem.r || {}, ex = !!(M.song && M.song.machine && M.song.machine.expanded);
+  const ex = !!(M.song && M.song.machine && M.song.machine.expanded), r = mem.r && !!mem.r.expanded === ex ? mem.r : {}; // (a tally of the other machine: not yet)
   // a steal since the last look: that track flashes
   (st.stolen || []).forEach((n, i) => { if (flash.seen[i] != null && n > flash.seen[i]) flash.at[i] = t; flash.seen[i] = n; });
   return { slots: st.slots | 0, pool: st.slotsMax || r.pool || (ex ? B.poolExpanded : B.pool), expanded: ex,
     rom: r.rom || B.rom, romUsed: r.romUsed || 0, ram: r.ram || (ex ? B.ramExpanded : B.ram), ramUsed: r.ramUsed || 0, disk: r.disk || 0, diskUsed: r.diskUsed || 0 };
 };
+// the tally as the engine last gave it, whole (the MEMORY page: items, cards, the period machine); V.budgetAsk: ask now
+V.budgetRaw = () => { V.budget(); return mem.r || {}; };
+V.budgetAsk = () => { mem.at = 0; };
 // the track had a note taken by the budget in the last 300 ms
 V.stealFlash = t => now() - (flash.at[t] || -1e9) < 300;
 const MB = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0);
@@ -39,7 +42,7 @@ V.budgetGauge = (id, x, y, w, h, o = {}) => {
   const tip = 'Slots ' + b.slots + ' of ' + b.pool + ', ROM ' + MB(b.romUsed) + ' of ' + MB(b.rom) + ' MB, RAM ' + MB(b.ramUsed) + ' of ' + MB(b.ram) + ' MB' + (b.disk ? ', disk ' + MB(b.diskUsed) + ' of ' + MB(b.disk) + ' MB' : '');
   // (LO-RES: too small for a finger, so it only tells; the card is in the song menu)
   if (o.tell) K.region(x, y, w, h, { id, tip });
-  else K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'machine.expanded', tip, click: () => C.exec('machine.expanded') });
+  else K.region(x, y, w, h, { id, cursor: 'finger', cmd: 'go.memory', tip, click: () => C.exec('go.memory') }); // (the MEMORY page: what is where)
 };
 // what a note of a patch takes, said
 V.patchCost = p => M.patchCost ? M.patchCost(p) : 0;

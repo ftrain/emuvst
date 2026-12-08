@@ -1,0 +1,46 @@
+// The EXPANDED card and the MEMORY page (docs/STELLATE88.md section 45), against the real engine's tally (the harness
+// sends it 'budget'): the gauge on the top bar opens the page; the ROM, RAM and DISK bars, the card's slot and the ROM
+// cards' slots; the card put in and taken out from its slot (one undo step); a take on the card's disk listed under
+// WITHOUT THE CARD when it would not fit the period machine; the lints.
+'use strict';
+module.exports = (H, assert) => {
+  const { M, K, V, U } = H, C = window.S88C, S = window.S88Schema, Doc = window.S88Doc;
+  const T = {};
+  const lints = what => { K.lint.clear(); K.cmdless.clear(); K.tipless.clear(); H.frames(1); K.overlaps.clear(); K.bounds.clear(); H.frames(1);
+    assert.deepStrictEqual([[...K.lint.keys()], [...K.cmdless], [...K.tipless], [...K.overlapCheck()], [...K.boundsCheck()]], [[], [], [], [], []], 'the lints hold on ' + what); };
+  const tally = async () => { V.budgetAsk(); H.frames(1); for (let i = 0; i < 4; ++i) await H.tick(2); H.frames(1); return V.budgetRaw(); };
+
+  T['memory: the gauge opens MEMORY; ROM, RAM and DISK as they fill; the card in its slot, in and out; what does not fit without it'] = async () => {
+    const start = V.clone(M.song);
+    H.page('arrange'); H.frames(1);
+    assert(H.hit('t.budget'), 'the gauge is on the top bar');
+    H.clickId('t.budget'); assert.strictEqual(U.page, 'memory', 'it opens MEMORY');
+    let R = await tally();
+    assert(R.rom > 0 && R.romUsed > 0 && Array.isArray(R.items) && Array.isArray(R.cards) && R.period, 'the engine\'s tally, item by item: ' + Object.keys(R));
+    H.frames(1); ['mem.rom', 'mem.ram', 'mem.disk', 'mem.slot', 'mem.without'].forEach(id => assert(H.hit(id), id + ' is drawn'));
+    assert(H.texts.some(x => /EXPANDED · EMPTY SLOT/.test(x.s)), 'the card\'s slot is empty');
+    lints('MEMORY without the card');
+    // the card in, from its slot: one undo step; the disk appears
+    const n = Doc.history.length; H.clickId('mem.slot');
+    assert.strictEqual(M.song.machine.expanded, 1, 'the card is in'); assert.strictEqual(Doc.history.length, n + 1, 'one undo step'); assert.deepStrictEqual(S.validate(M.song), []);
+    R = await tally(); assert(R.disk === 40 << 20 && R.ram === 8 << 20, 'a 40 MB disk and 8 MB of RAM: ' + R.disk + ' ' + R.ram);
+    // a take of 30 s (5.3 MB) on an AUDIO track: on the disk with the card; without, more than the period machine's 2 MB
+    const t = M.song.tracks.findIndex(x => x.mode === 0); V.selectTrack(t); C.exec('track.mode', { v: 3 });
+    const pcm = Buffer.alloc(44100 * 30 * 4); for (let i = 0; i < 44100 * 30; ++i) pcm.writeInt16LE(Math.round(Math.sin(i / 7) * 8000), i * 4);
+    const id = await M.call('audioPut', 0, { kind: 'AUDIO', name: 'LONG TAKE', bpm: 120 }, pcm.toString('base64'));
+    assert(id > 0, 'a take: ' + id); await M.refreshTakes(); C.exec('audio.place', { id });
+    R = await tally();
+    const it = R.items.find(x => x.name === 'LONG TAKE'); assert(it && it.store === 'disk' && it.kind === 'audio', 'the take on the disk: ' + JSON.stringify(it));
+    assert(R.period.out.some(o => o.name === 'LONG TAKE' && o.why === 'ram'), 'WITHOUT THE CARD names it');
+    H.frames(1); assert(H.texts.some(x => /LONG TAKE/.test(x.s) && /NO ROOM/.test(x.s)), 'said plainly');
+    lints('MEMORY with the card and a take on its disk');
+    // the card out: the take is not loaded, and the page says so
+    C.exec('machine.expanded'); R = await tally();
+    assert(R.unloaded.some(u => u.id === id), 'without the card the take is not loaded'); H.frames(1);
+    assert(H.texts.some(x => /NOT LOADED/.test(x.s)), 'the page says what is not loaded');
+    // (LO-RES's MEMORY card is drawn and linted by the LO-RES walk, tests/ui/lores.js)
+    assert.strictEqual(V.errors.length, 0);
+    Doc.load(start); H.frames(1);
+  };
+  return T;
+};

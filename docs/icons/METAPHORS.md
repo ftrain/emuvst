@@ -12,8 +12,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | icon | sizes | the thing | used by |
 |---|---|---|---|
 | `play` | 12, 24 | a green triangle: go | drawn in lo-arrange, lo-arrange PLAY IT, transport.play, section.launch, arrange.locate, band.newSong, ... |
-| `stop` | 12, 24 | a square block: stop | perform.stop, transport.stop, drv.row.add |
-| `rec` | 12, 24 | a red lamp: record | perform.record, sample.resample, transport.rec, tape.grab |
+| `stop` | 12, 24 | a square block: stop | perform.stop, transport.stop, audio.recStop, drv.row.add |
+| `rec` | 12, 24 | a red lamp: record | perform.record, sample.resample, transport.rec, audio.record, tape.grab |
 | `loop` | 12, 24 | an arrow going round: go round again | transport.loop, drv.row.add, v-driver:346, mix.smart, vid.ping |
 | `metro` | 12, 24 | a wooden metronome, its arm swinging | transport.metro, fx.sync, morph.sync |
 
@@ -24,18 +24,18 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `plus` | 12, 24 | a green cross: add one | section.add, lo.sheet, scene.launch, lo-sound ADD A TRACK SOUND, menu.addTrack, menu.toSong, ... |
 | `del` | 12, 24 | a red X: remove this one | boot:290, cell.newNotes, lo.tipClose, lo.sheetClose, lo-kit:232, lo-notes PUT IT AWAY, ... |
 | `trash` | 12, 24 | a metal dustbin with its lid: delete | scene.color, lo.sheet, lo-files:34, perform.clearTrack, program.edit, track.remove, ... |
-| `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, chord.dup, prog.dup, insert.copy, insert.remove, ... |
+| `dup` | 12, 24 | two sheets of paper, one copied from the other | track.dup, section.ghost, v-audio:14, chord.dup, prog.dup, insert.copy, ... |
 | `undo` | 12, 24 | an arrow turning back to the left | edit.undo, band.undo, mix.smartUndo |
 | `redo` | 12, 24 | an arrow turning back to the right | edit.redo |
 | `init` | 12, 24 | a broom, standing on its bristles: sweep it back to plain | lo-sound INIT, pad.reset, drv.clear, v-files INIT, init.part, mix.flat, ... |
 | `rename` | 12, 24 | a name field and the text cursor: type a new name | section.append, lo-notes TYPE IT, file.rename, track.rename, prog.rename, group.rename, ... |
-| `check` | 12 | a green tick: done | track.lang, track.wordsFrom |
+| `check` | 12 | a green tick: done | audio.selectAll, track.lang, track.wordsFrom |
 | `power` | 12, 24 | the power switch sign: on and off | group.eqOn, pad.eqOn, mix.eqOn, insert.bypass, lane.on, mangle.bypass, ... |
 | `gear` | 12, 24 | a steel cog: settings | kit:936, dialog title (kit) |
-| `link` | 12, 16, 24 | two links of a chain: joined | step., section.unlink, v-driver:432, mix.slot, drawn in v-mix, v-mod:145, ... |
+| `link` | 12, 16, 24 | two links of a chain: joined | page lock, step., section.unlink, v-driver:432, mix.slot, drawn in v-mix, ... |
 | `random` | 12, 24 | two arrows crossing: shuffled | lane.randomize |
 | `dice` | 12, 24 | a die showing five: at random | band.any, remix.dice, band.another |
-| `bake` | 12 | a loaf of bread: bake into notes |  |
+| `bake` | 12 | a loaf of bread: bake into notes | audio.effect |
 | `fill` | 12, 24 | two drumsticks over a drum: a fill | lo-arrange ANOTHER COLOUR, transport.fill, scene.color |
 | `more16` | 12, 16, 32 | three dots: there is more | page more, lo.card, str?, v-sound:19, str |
 | `smartmix` | 12, 24 | a fader and a magic sparkle over it: the mix set by itself | mix.smart, v-mix:500 |
@@ -57,7 +57,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `save` | 12, 24 | a 3.5" floppy disk: keep it | lo-files:32, preset.load, file.save, file.saveAs, groove.save, mangle.saveSet, ... |
 | `open` | 12, 24 | a yellow folder, open | files.tab, file.open, v-files DISK BOX, disk.open |
 | `export` | 12, 24 | a green arrow out of a tray: send it out | file.export |
-| `import` | 12, 24 | a blue arrow into a tray: bring it in | preset.load, tuning.import, sample.import, file.import, sel.paste, vid.clipImport |
+| `import` | 12, 24 | a blue arrow into a tray: bring it in | preset.load, tuning.import, sample.import, file.import, v-audio:15, audio.import, ... |
 | `newdoc` | 12, 16, 24 | a clean page, its corner turned, and a green plus: a new one | lo-files:31, song.init, file.new, prog.new |
 | `folder` | 12, 24 | a yellow folder: a category | lo.sheet, lo-files:47, lo-sample:30, presets.cat, drawn in v-files, v-notes:884, ... |
 | `star` | 12, 24 | a gold star: a preset, a favourite | lo-chords:30, lo-files:32, lo.sheet, app.about, preset.load, main:222, ... |
@@ -67,25 +67,25 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 
 | icon | sizes | the thing | used by |
 |---|---|---|---|
-| `pencil` | 12, 24 | a yellow pencil: draw | lo-notes DRAW, roll.draw, note.add, drum.hit, lane.tool, lane.set, ... |
+| `pencil` | 12, 24 | a yellow pencil: draw | lo-notes DRAW, audio.edit, roll.draw, note.add, drum.hit, lane.tool, ... |
 | `eraser` | 12 | a pink and blue eraser: rub it out | note.remove |
-| `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, chord.move, group.select, ... |
+| `hand` | 12, 24 | an open hand: pick it up, move it | roll.draw, track.select, track.move, section.move, audio.move, chord.move, ... |
 | `piano` | 12, 16, 24, 32 | piano keys: play it on the keys | page keys, page str?, keys.play, notes.view, v-notes:484, sample.toKeys |
 | `steps` | 12 | two rows of step keys, some lit: the step grid | notes.view, sel.quantize, sel.split |
 | `chord` | 12, 16, 24, 32 | three note heads on one stem, on the staff: a chord | page chords, chord.select, scene.prog, menu.sceneProg, drawn in v-chords, follow.adopt, ... |
 | `scale` | 12, 24 | a horseshoe magnet: snap to the scale | track.snap |
 | `fold` | 12 | an accordion, its bellows pressed shut: fold the rows away | v-notes FOLD |
 | `accent` | 12, 24 | the accent mark: play it harder | drawn in lo-notes, step., drum.accent, drum.accentStep, drawn in v-notes, v-notes:968 |
-| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., page glideMode, v-notes:967, v-sound:507 |
-| `smooth` | 12 | a clothes iron: smooth it out | v-driver:414, v-mix:237, page glideMode, v-sound:507, vid.env |
-| `jump` | 12 | a lightning bolt: at once | perform.smooth |
-| `stairs` | 12 | a staircase: in steps | v-driver:346, perform.smooth |
+| `slide` | 12, 24 | a playground slide: one note slides into the next (303 slide) | drawn in lo-notes, step., v-audio:17, page glideMode, v-notes:967, v-sound:508 |
+| `smooth` | 12 | a clothes iron: smooth it out | v-audio:17, v-driver:414, v-mix:237, page glideMode, v-sound:508, vid.env |
+| `jump` | 12 | a lightning bolt: at once | audio.untrim, perform.smooth |
+| `stairs` | 12 | a staircase: in steps | v-audio:16, v-driver:346, perform.smooth |
 | `scene` | 12, 16, 24 | a clapperboard: a scene | section.select, menu.scenes, v-arrange:150, scene.launch |
-| `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange, group.mute, ... |
-| `speaker` | 12, 24 | a loudspeaker and its sound: hear it | lo-notes SAY IT, lo-sample:27, voice.say, sound.audition, sample.audition, drawn in v-sample, ... |
+| `mute` | 12, 24 | a loudspeaker with a red cross: silent | drawn in lo-notes, drawn in lo-play, track.mute, cell.pad, drawn in v-arrange, v-audio:15, ... |
+| `speaker` | 12, 24 | a loudspeaker and its sound: hear it | lo-notes SAY IT, lo-sample:27, voice.say, v-audio:18, sound.audition, sample.audition, ... |
 | `solo` | 12, 24 | headphones: hear this one alone | pad.solo, track.solo, group.solo, vid.solo |
-| `ruler` | 12, 24 | a wooden ruler: a straight line | lane.tool, lane.line, sub.resize |
-| `flip` | 12 | a shape and its reflection: flip it over | sel.flip, vid.cueRev |
+| `ruler` | 12, 24 | a wooden ruler: a straight line | v-audio:18, audio.select, audio.trim, lane.tool, lane.line, sub.resize |
+| `flip` | 12 | a shape and its reflection: flip it over | v-audio:16, sel.flip, vid.cueRev |
 | `follow` | 12, 16, 24 | two notes riding a chord line as it steps up: the notes follow the chords | track.follow, menu.follow, follow.adopt |
 | `stutter` | 12 | a rubber stamp: the same slice again and again (small) | remix.pad |
 
@@ -108,7 +108,8 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `mPOLY` | 12, 16, 24 | a keyboard lit blue: a poly track, chords (the piano keys of NOTES, in blue) | defs table, drawn in lo-play, track header (lo-play), track.add, track.addPreset, drawn in main, ... |
 | `mMONO` | 12, 16, 24 | one note with its flag: a mono line | defs table, track header (lo-play), track.add, track header (main), track header (v-arrange), track header (v-mix), ... |
 | `mDRUMS` | 12, 16, 24 | a snare drum: a drum track | defs table, track header (lo-play), pad.mute, menu.pads, track.add, track.addPreset, ... |
-| `mAUDIO` | 12, 16, 24 | two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44) |  |
+| `mAUDIO` | 12, 16, 24 | two reels of tape on the deck, the tape between them: an AUDIO track (the hard-disk recorder, section 44) | defs table, page audio, audio.clip, go.audio, track.mode |
+| `mMEMORY` | 12, 16, 24, 32 | a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45) |  |
 
 ## Operators
 
@@ -259,7 +260,7 @@ right); flat VGA colours. Where a size names another icon, the two share a drawi
 | `bt:fdc` | 12, 16 | the FDC-88: a 3.5-inch drive, its slot, its button and its lamp |  |
 | `bt:engine` | 12, 16, 24 | the engine: an expansion card, its chips and its gold fingers |  |
 | `bt:audio` | 12, 16, 24 | the audio out: a loudspeaker in its cabinet |  |
-| `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label |  |
+| `bt:srom` | 12, 16, 24 | the sample ROM: a cartridge with a sound wave on its label | page memory |
 | `bt:trom` | 12, 16, 24 | the wavetable ROM: a cartridge with three waves stacked on its label |  |
 | `bt:os` | 12, 16 | DMAOS: the system disk, a blue floppy labelled with the badge |  |
 | `bt:song` | 12, 16 | a song: a red floppy with a note on its label | main:598 |

@@ -333,6 +333,13 @@ New requests go here, at the end, in the order they came; the roadmap above come
    - the screen: the card in its slot (on, off, what it holds), the memory pages showing ROM, RAM and DISK as they
      fill, and what a song with the card does on a machine without it (what doesn't fit, said plainly);
    - the ROM cards of 2b.5 (PIANO, WINDS, BRASS, GUITARS, STRINGS/VOICES) shown as cards in their slots too.
+   - **Made (2026-12-08):** spec section 45. The disk holds the AUDIO takes and long user samples (`MK_LONG_SAMPLES`:
+     past 8 s; with the card a sample may be 60 s, kept on the disk, `Studio::sampleRoom`; without, 12 s in RAM as
+     before). `budget` gives the tally item by item, the ROM cards (bytes, sets, samples, whether the song plays from
+     each), what is not loaded, and the period machine's view (what would not fit without the card, and why). HI-RES
+     MEMORY (no tab: the top bar's gauge opens it): ROM, RAM and DISK by kind, the EXPANDED card's slot (a click puts
+     it in or out), the six ROM cards' slots, what the song holds, WITHOUT THE CARD. LO-RES MEMORY under MORE. Tests:
+     `s88budget`, `s88cards`, `tests/ui/memory.js`.
 7. **Two new REMIX modes** (Paul, 2026-12-07), beside STUTTER, SHUFFLE and the rest on the master's REMIX button
    (section 12):
    - **CHOPPER**: chops the whole mix into pieces on the tempo's grid (its LENGTH: 1/32 to 1/4) and plays them back

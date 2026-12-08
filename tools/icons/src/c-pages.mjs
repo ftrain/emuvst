@@ -102,6 +102,11 @@ export const icons = {
     12: P => P.rect(1, 2, 4, 3, 's').rect(6, 2, 4, 3, 's').rect(1, 8, 9, 2, 'n').outline().rect(2, 3, 2, 1, 'K').rect(7, 3, 2, 1, 'K'),
     16: P => P.disc(5, 5, 3, 's').disc(11, 5, 3, 's').rect(2, 11, 12, 2, 'n').outline().px(5, 5, 'K').px(11, 5, 'K'),
     24: P => P.disc(6.5, 8, 4.7, 's').disc(17.5, 8, 4.7, 's').rect(2, 16, 20, 4, 'n').outline().rect(6, 7, 2, 2, 'K').rect(17, 7, 2, 2, 'K') },
+  mMEMORY: { is: 'a memory card: its chips in a row on the green board, its gold fingers (the MEMORY page, section 45)',
+    12: P => { P.rect(1, 2, 10, 6, 'g').rect(2, 9, 8, 1, 'Z').outline(); for (const x of [2, 5, 8]) P.rect(x, 4, 2, 2, 'K'); for (const x of [3, 5, 7]) P.px(x, 9, '#'); return P; },
+    16: P => { P.rect(2, 3, 12, 8, 'g').rect(3, 12, 10, 2, 'Z').outline(); for (const x of [3, 7, 11]) P.rect(x, 5, 2, 4, 'K'); P.px(3, 5, 'G').px(7, 5, 'G').px(11, 5, 'G'); for (const x of [4, 6, 8, 10]) P.rect(x, 12, 1, 2, '#'); return P; },
+    24: P => { P.rect(2, 4, 20, 12, 'g').rect(4, 17, 16, 3, 'Z').outline(); for (const x of [4, 9, 14, 19]) P.rect(x, 7, 3, 6, 'K').px(x, 7, 'G'); P.rect(4, 14, 16, 1, 'D'); for (const x of [6, 9, 12, 15, 18]) P.rect(x, 17, 1, 3, '#'); return P; },
+    32: P => { P.rect(3, 6, 26, 15, 'g').rect(5, 22, 22, 4, 'Z').outline(); for (const x of [6, 12, 18, 24]) P.rect(x - 1, 9, 4, 8, 'K').px(x - 1, 9, 'G').px(x, 9, 'G'); P.rect(5, 18, 22, 1, 'D'); for (const x of [7, 10, 13, 16, 19, 22, 25]) P.rect(x, 22, 1, 4, '#'); return P; } },
   singer: { is: 'a singer, head and shoulders, mouth open on a note: one voice of the choir (the shirt takes the accent, the track colour)',
     16: P => P.bits(3, 2, [' nnnnnn ', 'nnnnnnnn', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', ' ssssss ', '  ssss  ', '   ss   ']).bits(2, 11, [' ++++++++ ', '++++++++++', '++++++++++']).outline()
       .px(5, 5, 'K').px(8, 5, 'K').rect(6, 7, 2, 2, 'K').rect(13, 2, 1, 5, 'K').px(14, 3, 'K').rect(12, 6, 2, 2, 'K'),

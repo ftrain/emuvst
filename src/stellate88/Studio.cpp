@@ -329,7 +329,7 @@ void Studio::idle() {
         if (len > 0) {
             std::string label = "MIX";
             if (track >= 0) label = doc["tracks"][size_t(track)]["name"].str("TRACK");
-            const size_t room = size_t(double(ramRoom()) * eng->sampleRate() / 32000); // (stored at 32 kHz)
+            const size_t room = size_t(double(sampleRoom()) * eng->sampleRate() / 32000); // (stored at 32 kHz)
             if (room > 0) {
                 bnk.addSample(rsBuf->data(), std::min(len, room), eng->sampleRate(), Bank::labelFor(label, bnk.numUser() + 1));
                 samplesChanged();
@@ -358,8 +358,8 @@ void Studio::finishResample() { eng->command({ Command::FinishResample }); }
 int Studio::grabTape(double secsBack, double secsLen) {
     std::vector<float> data;
     eng->readTape(secsBack, secsLen, data);
-    const size_t room = size_t(double(ramRoom()) * eng->sampleRate() / 32000);
-    if (data.empty() || room == 0) return -1; // (RAM is full)
+    const size_t room = size_t(double(sampleRoom()) * eng->sampleRate() / 32000);
+    if (data.empty() || room == 0) return -1; // (RAM is full, and the disk)
     const int i = bnk.addSample(data.data(), std::min(data.size(), room), eng->sampleRate(), Bank::labelFor("TAPE", bnk.numUser() + 1));
     samplesChanged();
     return i;
@@ -426,15 +426,15 @@ bool Studio::slicesToKit(int t, int si) { // a chopped sample becomes a drum tra
 }
 
 int Studio::importSample(const float* mono, size_t n, double rate, const std::string& name) {
-    // engine.js: mono, 32 kHz, 12-bit, at most 12 seconds, named after the file
+    // engine.js: mono, 32 kHz, 12-bit, at most 12 seconds (60 with the card: sampleRoom), named after the file
     std::string nm;
     for (char c : name) nm += char(std::toupper((unsigned char)c));
     const size_t dot = nm.find_last_of('.');
     if (dot != std::string::npos && dot > 0) nm = nm.substr(0, dot);
     nm = nm.substr(0, 14);
     if (nm.empty()) nm = "SAMPLE";
-    const size_t room = std::min(ramRoom(), size_t(32000 * 12));
-    if (room == 0 || n == 0) return -1; // (RAM is full)
+    const size_t room = sampleRoom();
+    if (room == 0 || n == 0) return -1; // (RAM is full, and the disk)
     const int i = bnk.addSample(mono, n, rate, nm, room);
     samplesChanged();
     return i;
@@ -446,7 +446,7 @@ MemoryTally Studio::memory() const {
     m.size[MEM_ROM] = romBytes;
     m.size[MEM_RAM] = ex ? ramExpanded : ramPeriod;
     m.size[MEM_DISK] = ex ? diskExpanded : 0;
-    for (const auto& s : bnk.samples) if (s.user) m.add(MK_USER_SAMPLES, long(s.length()) * 2, ex);
+    for (const auto& s : bnk.samples) if (s.user) m.add(long(s.length()) > longSampleFrames ? MK_LONG_SAMPLES : MK_USER_SAMPLES, long(s.length()) * 2, ex);
     m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
     if (bnk.tables) for (const auto& w : bnk.tables->sets) if (w.card.empty()) m.add(MK_TABLES_ROM, long(w.frames) * long(w.pts) * 2, ex); // (a card is its own memory)
     for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
@@ -455,6 +455,14 @@ MemoryTally Studio::memory() const {
 }
 
 // ---------------------------------------------------------------- the AUDIO track (section 44)
+size_t Studio::sampleRoom() const {
+    const bool ex = doc["machine"]["expanded"].integer(0) != 0;
+    const MemoryTally m = memory();
+    const size_t ram = size_t(m.room(MEM_RAM) / 2);
+    if (!ex) return std::min(ram, size_t(32000 * sampleSecsPeriod));
+    return std::max(std::min(ram, size_t(longSampleFrames)), std::min(size_t(m.room(MEM_DISK) / 2), size_t(32000 * sampleSecsExpanded)));
+}
+
 long Studio::audioRoom() const { return memory().room(memStoreOf(MK_AUDIO, doc["machine"]["expanded"].integer(0) != 0)); }
 
 std::set<int> Studio::unloaded() const {
@@ -595,9 +603,97 @@ Json Studio::budgetJson() const {
     r.set("disk", double(m.size[MEM_DISK]));
     r.set("diskUsed", double(m.used[MEM_DISK]));
     Json k = Json::object();
-    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio" };
+    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio", "longSamples" };
     for (int i = 0; i < MK_KINDS; ++i) k.set(KIND[i], double(m.kind[i]));
     r.set("kinds", k);
+    // ---- the MEMORY page (roadmap 14.6, section 45): what is where, item by item
+    const bool ex = doc["machine"]["expanded"].integer(0) != 0;
+    static const char* const STORE[MEM_STORES] = { "rom", "ram", "disk" };
+    Json items = Json::array();
+    auto item = [&](MemKind kd, const std::string& name, long bytes) {
+        Json it = Json::object();
+        it.set("kind", KIND[kd]); it.set("name", name); it.set("bytes", double(bytes));
+        it.set("store", STORE[memStoreOf(kd, ex)]);
+        items.push(std::move(it));
+    };
+    for (const auto& sm : bnk.samples) if (sm.user) item(long(sm.length()) > longSampleFrames ? MK_LONG_SAMPLES : MK_USER_SAMPLES, sm.name, long(sm.length()) * 2);
+    for (const auto& t : doc["tables"].items()) if (t["frames"].size() > 0) item(MK_TABLES_DRAWN, t["name"].str("TABLE"), long(t["frames"].size()) * 256);
+    const std::set<int> out = unloaded();
+    Json gone = Json::array();
+    for (int id : mediaOfSong(doc)) if (const Media* md = med.find(id)) {
+        item(MK_AUDIO, md->name, md->bytes());
+        if (out.count(id)) { Json g = Json::object(); g.set("id", id); g.set("name", md->name); g.set("bytes", double(md->bytes())); gone.push(std::move(g)); }
+    }
+    r.set("items", items);
+    r.set("unloaded", gone);
+    // the ROM cards (section 41) in their slots: each its own memory; used when a sound of the song reads it
+    std::set<std::string> used;
+    if (doc.isObject()) {
+        Song sg = songFromJson(doc);
+        resolveTables(sg, bnk.tables.get());
+        resolveSamples(sg, bnk);
+        auto patch = [&](const Patch& pa) {
+            for (const Op& o : pa.ops) {
+                if (o.type == OP_TABLE && o.tab != nullptr && !o.tab->card.empty()) used.insert(o.tab->card);
+                if (o.type == OP_SAMPLE && o.sample >= 0 && o.sample < int(bnk.samples.size()) && !bnk.samples[size_t(o.sample)].card.empty())
+                    used.insert(bnk.samples[size_t(o.sample)].card);
+            }
+        };
+        for (int t = 0; t < sg.nTracks; ++t) {
+            const Track& tr = sg.tracks[size_t(t)];
+            patch(tr.patch);
+            for (const Patch& pa : tr.kit) patch(pa);
+            for (const auto& pr : tr.progs) { patch(pr.patch); for (const Patch& pa : pr.kit) patch(pa); for (const auto& l : pr.layers) patch(l.patch); }
+            for (const auto& l : tr.layers) patch(l.patch);
+        }
+    }
+    std::map<std::string, Json> cards;
+    auto card = [&](const std::string& nm) -> Json& {
+        auto it = cards.find(nm);
+        if (it == cards.end()) {
+            Json c0 = Json::object();
+            c0.set("name", nm); c0.set("bytes", 0.0); c0.set("sets", 0); c0.set("samples", 0); c0.set("used", used.count(nm) > 0);
+            it = cards.emplace(nm, std::move(c0)).first;
+        }
+        return it->second;
+    };
+    std::set<const void*> seen;
+    for (const auto& sm : bnk.samples) if (!sm.card.empty()) {
+        Json& c0 = card(sm.card);
+        c0.set("samples", c0["samples"].integer(0) + 1);
+        if (sm.data && seen.insert(sm.data.get()).second) c0.set("bytes", c0["bytes"].num(0) + double(sm.length()) * 2);
+    }
+    if (bnk.tables) for (const auto& w : bnk.tables->sets) if (!w.card.empty()) {
+        Json& c0 = card(w.card);
+        c0.set("sets", c0["sets"].integer(0) + 1);
+        c0.set("bytes", c0["bytes"].num(0) + double(w.frames) * double(w.pts) * 2);
+    }
+    Json cj = Json::array();
+    for (auto& kv : cards) cj.push(std::move(kv.second));
+    r.set("cards", cj);
+    // without the card (section 45): what the song holds that the period machine does not (the song plainly says so)
+    Json per = Json::object();
+    long ramUse = 0;
+    for (int i = 0; i < MK_KINDS; ++i) if (memStoreOf(MemKind(i), false) == MEM_RAM) ramUse += m.kind[i];
+    Json pout = Json::array();
+    long fill = ramUse - m.kind[MK_AUDIO] - m.kind[MK_LONG_SAMPLES]; // (the short things first, as the period machine loads them)
+    for (size_t i = 0; i < items.size(); ++i) {
+        const Json& it = items[i];
+        const std::string kd = it["kind"].str("");
+        if (kd != "audio" && kd != "longSamples") continue;
+        const long b = long(it["bytes"].num(0));
+        const bool tooLong = kd == "longSamples" && b / 2 > 32000L * sampleSecsPeriod; // (past the 12 s the period machine makes)
+        if (tooLong || fill + b > ramPeriod) {
+            Json o = Json::object(); o.set("kind", kd); o.set("name", it["name"].str("")); o.set("bytes", double(b));
+            o.set("why", tooLong ? "long" : "ram");
+            pout.push(std::move(o));
+        } else fill += b;
+    }
+    per.set("ram", double(ramPeriod)); per.set("ramUsed", double(ramUse));
+    per.set("pool", poolPeriod);
+    per.set("over", ramUse > ramPeriod);
+    per.set("out", pout);
+    r.set("period", per);
     return r;
 }
 

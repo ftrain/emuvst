@@ -3120,7 +3120,7 @@ songs are untouched.
 - **A steal**: the track's colour bar flashes red for 300 ms (HI-RES's track list); nothing in the normal state.
 - **Costs**: the operator socket picker shows each kind's slots in the corner of its tile and in its tip ("... (3 slots a
   note)"); SOUND says what a note of the sound takes beside the algorithm ("17 SLOTS A NOTE · D IS HEARD").
-- **EXPANDED** is in the song menu (and the gauge; LO-RES: SETUP), a setting of the machine the song asks for:
+- **EXPANDED** is in the song menu (and the MEMORY page, which the gauge opens: section 45; LO-RES: SETUP), a setting of the machine the song asks for:
   `song.machine.expanded` (0 or 1; song.machine is the home of the machine-wide settings, with the converter's), so a
   song made with the card plays with it anywhere and renders the same. Putting it in or out is one undo step.
 - **Track sounds** in LO-RES: SOUND's TRACK SOUNDS sheet (add, edit, remove); a cell's sheet in ARRANGE has SOUND FOR THIS
@@ -5607,3 +5607,67 @@ The commands (`audio.*`, each with its `args`): `import`, `place {id, at?}`, `cl
 `tests/ui/audio.js` runs them against the engine (WebAssembly): an import, REVERSE then UNDO (the clip's take the old
 one, its hash the same), CUT then PASTE (the bytes as before), DRIVE rendered in, the song file's round trip (new ids,
 the same bytes), `audioGc`, and the lints on the page.
+
+## 45. The EXPANDED card, all of it: the disk, the slots, the MEMORY page (2026-12-08, roadmap 14.6)
+
+EXPANDED (`song.machine.expanded`, section 22) is the machine's memory card: 512 operator slots for 256, 8 MB of RAM
+for 2, and a 40 MB disk. The song asks for it, so a song made with it plays with it anywhere. This section fills the
+disk and puts the memory on the screen.
+
+### 45.1 What lives where
+
+| Kind (`MemKind`)                 | What                                        | Period machine | With the card |
+|----------------------------------|---------------------------------------------|----------------|---------------|
+| `MK_LIBRARY`, `MK_TABLES_ROM`    | the factory samples and wavetables          | ROM (16 MB)    | ROM           |
+| `MK_USER_SAMPLES`                | samples made or imported, 8 s or shorter    | RAM            | RAM           |
+| `MK_LONG_SAMPLES`                | user samples longer than 8 s (32 kHz)       | RAM            | DISK          |
+| `MK_TABLES_DRAWN`                | the song's drawn wavetables                 | RAM            | RAM           |
+| `MK_AUDIO`                       | the AUDIO tracks' takes (section 44)        | RAM            | DISK          |
+
+The ROM cards (section 41: PIANO, GUITARS, WINDS, BRASS, STRINGS, VOICES) are each their own memory, in their own
+slots; they are not counted in the 16 MB ROM.
+
+**How long a sample may be** (`Studio::sampleRoom`, used by IMPORT, the tape grab and RESAMPLE): without the card,
+what RAM has left, 12 seconds at most (as before); with it, the larger of a short one in RAM (what RAM has left, 8 s at
+most) and a long one on the disk (what the disk has left, 60 s at most). So with the card a 40 second import is kept
+whole, on the disk, and RAM keeps its room for the short things.
+
+### 45.2 The tally, item by item (`budget`)
+
+`budget` (Studio::budgetJson) gives, besides the sizes and the kinds of section 22:
+
+- `items`: what the song holds of its own, each `{kind, name, bytes, store}` (the user samples, the drawn tables, the
+  takes its clips point at), `store` one of `rom`, `ram`, `disk`.
+- `cards`: the ROM cards, each `{name, bytes, sets, samples, used}`; `used` when a sound of the song (a track's patch,
+  its kit, its programs, its layers) plays a set or a sample on the card.
+- `unloaded`: the takes that do not fit where takes live (section 44.4), each `{id, name, bytes}`: they play silent.
+- `period`: the machine without the card: `{ram, ramUsed, pool, over, out}`. `ramUsed` is what the song would take of
+  its 2 MB; `out` lists what would not be there, each `{kind, name, bytes, why}`: `why` is `long` for a sample past the
+  12 s the period machine makes, `ram` for what has no room (the short things are loaded first, then the takes and the
+  long samples in order, as `unloaded` does).
+
+### 45.3 The screens
+
+**HI-RES: MEMORY** (`ui/os/views/v-memory.js`), a page without a tab (its parent FILES); the budget gauge on the top
+bar opens it (until now the gauge toggled the card; the card is the page's button, the song menu's and LO-RES's).
+From the top:
+
+- **ROM, RAM, DISK**: a bar each, by kind in its colour (the key below them), with what is used of what there is;
+  amber past 95 %; DISK says NONE without the card.
+- **The slots**: the EXPANDED card's, lit when it is in (what it holds: RAM, DISK, slots), empty when not; a click puts
+  it in or takes it out (`machine.expanded`, one undo step). Then the six ROM cards, each its size, its tables and its
+  samples, PLAYING when the song plays from it.
+- **THE SONG HOLDS**: its own things, largest first: name, kind, size, where.
+- **WITHOUT THE CARD** (with the card in): what the song holds that the period machine would not have, each said
+  plainly (LONGER THAN 12 S, or NO ROOM IN 2 MB), and what the song would take of 2 MB. Without the card: what is not
+  loaded now (silent), or that it all fits.
+
+**LO-RES: MEMORY** (`ui/os/lores/lo-memory.js`), a card under MORE: the three stores, EXPANDED IN or OUT, the ROM cards,
+and the same list.
+
+Commands: `go.memory` (the page's, as every page's) and `machine.expanded` (section 22); no others.
+
+Tests: `tests/s88budget.cpp` (without the card a 40 s import is cut to 12 s; with it, kept whole on the disk while a 4 s
+one goes to RAM; the items each where they live; the period machine's list says the long sample and not the short
+one), `tests/s88cards.cpp` (the six cards in their slots, PIANO lit when the song plays GRAND CUBE and not otherwise),
+`tests/ui/memory.js` (the page and its lints, the gauge opening it, the card in and out).

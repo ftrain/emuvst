@@ -75,6 +75,9 @@ public:
     // a larger RAM and a disk (for audio, when there is any: memStoreOf)
     MemoryTally memory() const;
     size_t ramRoom() const { return size_t(memory().room(MEM_RAM) / 2); } // sample frames that still fit
+    // the frames (at 32 kHz) a new sample may take: without the card what RAM has, at most 12 s; with it, the larger of
+    // a short one in RAM (8 s at most) and a long one on the disk (60 s at most: section 22, roadmap 14.6)
+    size_t sampleRoom() const;
     Json budgetJson() const;
     // ---- the AUDIO track and the hard-disk recorder (section 44): the takes and cubes the machine holds, by id
     const MediaStore& media() const { return med; }

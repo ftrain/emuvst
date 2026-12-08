@@ -11,7 +11,7 @@ const RATE = 44100;
 const takeOf = id => (M.takes || []).find(x => x.id === id);
 const fmtStep = v => { const b = Math.floor(v / 16), q = Math.floor((v % 16) / 4); return (b + 1) + '.' + (q + 1) + (v % 4 ? '.' + (v % 4 + 1) : ''); };
 LO.EXCLUDE['audio.move'] = "HI-RES's drag of a clip along the bars: LO-RES moves it with the clip's AT (audio.value)";
-LO.opts['audio.fx'] = () => (V.AUDIO_FX || []).map((n, k) => { const ins = (V.tr().inserts || [])[k]; return k < 3 && ins ? n + ' ' + ins.type : n; });
+LO.opts['audio.fx'] = () => (V.AUDIO_FX || []).map((n, k) => { const ins = (V.tr().inserts || [])[k]; return k < 3 && ins ? (k + 1) + ' ' + ins.type : n; });
 LO.gets['audio.fx'] = () => (U.audio && U.audio.fx) | 0;
 const notAudio = (b) => { if (V.tr().mode === 4) return false; LO.form('lo.au.not', b, [{ text: 'A ' + D.MODE_NAME(V.tr().mode) + ' TRACK. MAKE IT AN AUDIO TRACK:', col: 'g5' }, { row: [B('track.mode', { v: 3 }, null, null, { col: 'amber', ink: 'ink' })] }]); return true; };
 
