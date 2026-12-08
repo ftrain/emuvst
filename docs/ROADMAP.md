@@ -395,3 +395,43 @@ from outside).
   and refused. (A signature says who made it, not that it is safe; the sandbox is the safety.)
 - Done: a data plugin and a microcode plugin made, saved as PNGs, loaded on the web and in the plugin; a hostile set
   (over budget, out-of-range jumps and indexes, a decompression bomb, a deafening program) refused or tamed, as tests.
+
+## After that: the VSE-88, a video chip, and karaoke (Paul, 2026-12-07)
+
+The STELLATE 88's second chip: a four-channel video mixer played like the sound chip. One machine, two chips on one
+bus (as 1988 machines were): it shares the song, the sequencer, the routing matrix, cards and the ROM, the microcode
+and its sandbox, PNG sharing and the UI's pages and commands; it keeps its own thread, clock, budget and tests, so
+audio never waits on a picture and the VST/AU can leave it out.
+
+- **The chip (spec section, in the house manner)**: 320x200 at 30 fps (25 in Europe), 640x400 interlaced for titles;
+  8-bit indexed channels, 256 colours each from 4,096, mixed in 15-bit RGB; 512 KB of video RAM (four channel frames,
+  a title layer, the generators' tables); a frame budget in cycles a pixel with its own meter: over budget it drops
+  the frame rate, not the frame.
+- **The VID tab: four channels mixed like audio**: each channel a video voice: a source (a clip, a still, the camera,
+  a generator), a treatment (brightness and chroma key with spill, posterise, mosaic, mirror, palette rotate),
+  opacity with an ADSR on notes, position and zoom; a fader, a blend (add, multiply, screen, difference, key-over),
+  mute and solo. The master: trails (its reverb), frame echo (its delay), strobe, scanlines (its tape). Transitions
+  from a wipe ROM of 32 greyscale ramps.
+- **Generators are its oscillators**: WORDS (the 3D lettering: the machine's font extruded, bevelled, chrome), plasma,
+  tunnel, starfield, copper bars, the scope, a cube drawn in 3D, noise and bars. Factory microcode, the user's own
+  later in the sandbox.
+- **The VID bus**: a track sent to it gives the chip its notes, velocities, syllables and level (four followers, read
+  once a frame, a frame late); every video parameter is a routing destination; video lanes in the sequencer cut, wipe
+  and title on the beat.
+- **Clips are samples**: imported at 320x200, quantised to a palette, run-length coded, stored on cards and counted
+  against memory like samples; loop points and ping-pong (the stutter).
+- **The library**: public-domain footage (archive.org, the Prelinger Archives and other collections marked public
+  domain or CC0; each clip's licence checked against GPLv3 and listed in ui/CREDITS.txt), cut to short loops,
+  downsampled to 320x200 and the palette, as a VIDEO card. Each download asked for first (name, source, size,
+  licence).
+- **Karaoke, the first job**: the syllable wipe timed by the words engine (a second palette a letter, the split moved
+  on each syllable), two lines (the one sung, the next), the countdown dots in intros and breaks, the minus-one mix
+  (the singer muted or a guide), pitch bars from the singer's notes, with the microphone and the tracker a live line
+  and a score. Background generators driven by the drums and bass. "Render karaoke" exports a video (WebCodecs).
+- **The demo song first**: RIVER gets lyrics (its choir sings none today), then its karaoke video from the library and
+  the generators; then the band songs with words (bossa, jazz, afrobeat, acid house, chant beat).
+- **How it is built**: indexed frames in WebGL textures with the palette looked up in a shader; the microcode compiled
+  to shaders after the verifier; clips decoded at import. Web and standalone; the plugin can send its program to a
+  window.
+- Done: the VID tab walked by the UI tests; frame checksums as its goldens; RIVER's karaoke video rendered and
+  watched by Paul; the library's credits complete.
