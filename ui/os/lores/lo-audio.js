@@ -54,7 +54,7 @@ function editView(r, p) {
     { row: [B('audio.selectAll', {}, 'ALL', 'check'), B('audio.selectNone', {}, 'NONE', 'del'), B('audio.trim', {}, 'TRIM', 'ruler'), B('audio.untrim', {}, 'WHOLE', 'jump')] },
     ...pairs,
     { row: [{ num: 'audio.gain', label: 'GAIN BY', o: { min: -48, max: 24, step: 0.5, fmt: v => (v > 0 ? '+' : '') + v + ' DB' } }, { pick: 'audio.fx', label: 'EFFECT' }] },
-    { row: [B('audio.effect', {}, 'APPLY THE EFFECT', 'bake')] },
+    { row: [B('audio.effect', {}, 'APPLY THE EFFECT', 'bake'), B('audio.cube', {}, 'CUBE', 'cube16')] },
   ]);
 }
 
@@ -71,7 +71,7 @@ function recordView(r, p) {
 
 LO.add({ key: 'audio', name: 'AUDIO', icon: 'mAUDIO', tab: 'more', hi: 'audio', tip: 'An AUDIO track: its clips, the editor, the recorder',
   views: [{ key: 'clips', name: 'CLIPS', covers: ['audio.import', 'audio.remove', 'audio.clip', 'audio.value', 'audio.place', 'track.mode'] },
-    { key: 'edit', name: 'EDIT', covers: ['audio.select', 'audio.selectAll', 'audio.selectNone', 'audio.trim', 'audio.untrim', 'audio.edit', 'audio.gain', 'audio.fx', 'audio.effect'] },
+    { key: 'edit', name: 'EDIT', covers: ['audio.select', 'audio.selectAll', 'audio.selectNone', 'audio.trim', 'audio.untrim', 'audio.edit', 'audio.gain', 'audio.fx', 'audio.effect', 'audio.cube'] },
     { key: 'record', name: 'RECORD', covers: ['audio.recIn', 'audio.recOut', 'audio.recCount', 'audio.record', 'audio.recStop'] }],
   draw(r, p) { const v = LO.viewOf('audio'); if (v === 'edit') editView(r, p); else if (v === 'record') recordView(r, p); else clipsView(r, p); } });
 })();

@@ -9,11 +9,11 @@ const M = window.S88, G = window.S88G, K = window.S88K, V = window.S88V, C = win
 V.add({ key: 'memory', name: 'MEMORY', icon: 'mMEMORY', parent: 'files', tip: 'The ROM, the RAM and the card\'s disk as they fill', draw });
 // the kinds, as the engine names them (Studio::budgetJson), their names on the screen and their colours
 const KINDS = [['library', 'LIBRARY', 'g5'], ['tablesRom', 'ROM TABLES', 't5'], ['userSamples', 'SAMPLES', 't3'], ['longSamples', 'LONG SAMPLES', 't4'],
-  ['tablesDrawn', 'DRAWN TABLES', 't2'], ['audio', 'AUDIO', 'amber']];
+  ['tablesDrawn', 'DRAWN TABLES', 't2'], ['audio', 'AUDIO', 'amber'], ['cubes', 'CUBES', 't6']];
 V.MEM_KINDS = KINDS;
 const KNAME = Object.fromEntries(KINDS.map(k => [k[0], k[1]])), KCOL = Object.fromEntries(KINDS.map(k => [k[0], k[2]]));
 // where each kind lives (Model.h memStoreOf): audio and long samples on the disk with the card, else RAM
-const storeOf = (k, ex) => k === 'library' || k === 'tablesRom' ? 'rom' : (k === 'audio' || k === 'longSamples') && ex ? 'disk' : 'ram';
+const storeOf = (k, ex) => k === 'library' || k === 'tablesRom' ? 'rom' : (k === 'audio' || k === 'longSamples' || k === 'cubes') && ex ? 'disk' : 'ram';
 V.memStoreOf = storeOf;
 const B = n => M.bytesText(n || 0);
 // a store's bar: its kinds side by side, the rest empty; amber past 95 %

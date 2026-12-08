@@ -381,6 +381,15 @@ New requests go here, at the end, in the order they came; the roadmap above come
    - Also from the AUDIO track (14.5): a selected region becomes a cube, Z through it.
    - The cube lands in the EXPANDED card's memory with a preset that wires it (KEY, VEL, the envelope), and saves with
      the song.
+   - **Made (2026-12-08):** spec section 46. RESAMPLE TO CUBE (SAMPLE beside RESAMPLE, TABLE, LO-RES's TAPE and
+     TABLE) holds the track's sound at 8 keys (where the preset's KEY route puts each frame: 18 to 101) x 4 velocities
+     in an engine of its own, a slice at a time in `idle()` (4 ms; 1 ms in the browser, where it runs between the
+     worklet's blocks), each note read at make_cube.py's 8 moments, pitch-synchronously (`cubeFrame`, its pitch by an
+     FFT autocorrelation). AUDIO's CUBE makes a take's selection one (X the note across, Y tilted softer, Z through
+     it). The cube is media (`song.cubes`: `MK_CUBES`, 512 KB, on the card's disk when it is in), a table set the
+     TABLE operators play by name, read-only on TABLE (its pictures from the engine), carried by the song file; its
+     sound goes on a new track wired as CUBE GRAND is (KEY to X 29, VELOCITY to Y, MOD ENV to Z), one undo step.
+     Tests: `s88audio` (Y brighter harder, Z darker later, the slices short), `tests/ui/cube.js`.
 10. **The singer as a cube** (Paul, 2026-12-07). A sung tone under the singer's consonants. (The ROM's VOWEL CUBE,
     4x2x2, is synthesised and no preset wires it to the singer; the singer's own source is a one-dimensional table of
     glottal pulses. This is a recorded cube the singer drives.)

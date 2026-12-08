@@ -9,6 +9,7 @@
 #include "../src/stellate88/SmartEq.h"
 #include "../src/stellate88/Mix.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -410,6 +411,90 @@ int main() {
         for (size_t i = 0; i < ll.size(); ++i) { const double l = kw(ll[i], z), r = kw(rr[i], zr); e += l * l + r * r; }
         const double heard = -0.691 + 10 * std::log10(e / double(ll.size()));
         check(std::fabs(heard - a.activeDb) < 1.0, "... its loudness as it plays (estimated " + std::to_string(a.activeDb) + ", heard " + std::to_string(heard) + " LUFS)");
+    }
+    // ---------------------------------------------------------------- RESAMPLE TO CUBE (14.9, section 46): a sound held
+    // at 8 keys x 4 velocities, each read at 8 moments, a slice at a time off the audio thread; the cube a table the song
+    // plays by name; a take's region made one
+    {
+        // a frame's harmonic magnitudes (a 1024-point frame is one period) and their centre
+        auto harm = [](const std::vector<int16_t>& pcm, int f, int h) {
+            double re = 0, im = 0;
+            for (int i = 0; i < 1024; ++i) { const double v = pcm[size_t(f) * 1024 + size_t(i)] / 32768.0, a = 2 * M_PI * h * i / 1024; re += v * std::cos(a); im -= v * std::sin(a); }
+            return std::hypot(re, im);
+        };
+        auto centre = [&](const std::vector<int16_t>& pcm, int f) { double a = 0, b = 0; for (int h = 1; h <= 96; ++h) { const double m = harm(pcm, f, h); a += h * m; b += m; } return b > 0 ? a / b : 0; };
+        auto F = [](int x, int y, int z) { return x + 8 * (y + 4 * z); };
+        Rig rig(48000);
+        // a saw through the low-pass: harder opens it (VELOCITY to CUTOFF), the filter's envelope closes it as it sounds
+        const std::string patch = "{\"name\":\"S\",\"algo\":11,\"filter\":1,\"cut\":45,\"res\":10,\"fenv\":60,\"menv\":{\"a\":0,\"d\":900,\"s\":0,\"r\":100},"
+            "\"ops\":[{\"type\":\"OSC\",\"wave\":2,\"level\":100,\"vel\":0,\"env\":{\"a\":0,\"d\":400,\"s\":100,\"r\":60}}],\"mod\":[{\"src\":5,\"dst\":2,\"amt\":45}]}";
+        const std::string sj = "{\"v\":3,\"name\":\"C\",\"bpm\":120,\"master\":80,\"tracks\":[{\"name\":\"LEAD\",\"mode\":0,\"level\":100,\"patch\":" + patch + "}],"
+            "\"scenes\":[{\"id\":\"s1\",\"name\":\"A\",\"pats\":[0]}],\"sections\":[],\"fx\":[{\"type\":\"OFF\"},{\"type\":\"OFF\"},{\"type\":\"OFF\"}]}";
+        rig.studio.setSong(sj);
+        check(!rig.studio.startCube(5, "X") && rig.studio.startCube(0, "SAW CUBE") && !rig.studio.startCube(0, "AGAIN"), "RESAMPLE TO CUBE starts on a POLY track, one at a time");
+        int calls = 0;
+        double worst = 0;
+        while (rig.studio.cubeStatus()["state"].integer(0) == 1 && calls < 100000) {
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.studio.idle();
+            worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+            ++calls;
+        }
+        const int id = int(rig.studio.cubeStatus()["id"].integer(0));
+        const Media* m = rig.studio.media().find(id);
+        std::printf("     the cube: id %d in %d slices (the longest %.1f ms); keys", id, calls, worst);
+        for (int x = 0; x < 8; ++x) std::printf(" %d", Studio::cubeKey(x));
+        std::printf("\n");
+        check(id > 0 && m && m->kind == MEDIA_CUBE && m->pts == 1024 && m->dims[0] == 8 && m->dims[1] == 4 && m->dims[2] == 8 && m->frames() == 256, "a cube: 8 keys x 4 velocities x 8 moments, 1024-point frames");
+        check(calls > 32 && worst < 20, "rendered a slice at a time (no idle() longer than 20 ms)");
+        if (m) {
+            const auto& pcm = *m->pcm;
+            // pitch-synchronous: a frame is one period, so a saw's harmonics fall away from the first, 1/h (filtered)
+            const double h1 = harm(pcm, F(4, 3, 0), 1), h2 = harm(pcm, F(4, 3, 0), 2), off = harm(pcm, F(4, 3, 0), 0) + harm(pcm, F(4, 3, 0), 300);
+            std::printf("     key %d, hard, at the start: harmonic 1 %.1f, 2 %.1f (a saw: half); DC and the 300th %.2f\n", Studio::cubeKey(4), h1, h2, off);
+            check(h1 > 50 && h2 > 0.3 * h1 && h2 < 0.7 * h1 && off < 0.02 * h1, "read pitch-synchronously: the period is the frame (the first harmonic the strongest, the second about half)");
+            const double soft = centre(pcm, F(4, 0, 1)), hard = centre(pcm, F(4, 3, 1)), early = centre(pcm, F(4, 3, 0)), late = centre(pcm, F(4, 3, 7));
+            std::printf("     the spectrum's centre: soft %.2f, hard %.2f harmonics; at the start %.2f, at 2.8 s %.2f\n", soft, hard, early, late);
+            check(hard > soft * 1.2, "Y: harder is brighter (the velocity opens the filter)");
+            check(early > late * 1.2, "Z: later is darker (the filter's envelope closes it)");
+        }
+        // the song plays it by name: song.cubes, a TABLE operator on it; the tally counts it
+        Json doc = Json::parse(sj);
+        Json cubes = Json::array(), c = Json::object();
+        c.set("name", "SAW CUBE"); c.set("media", id); Json d = Json::array(); d.push(8); d.push(4); d.push(8); c.set("dims", d); cubes.push(c);
+        doc.set("cubes", cubes);
+        const std::string tpatch = "{\"name\":\"T\",\"algo\":11,\"filter\":0,\"ops\":[{\"type\":\"TABLE\",\"table\":\"SAW CUBE\",\"pos\":64,\"posY\":127,\"posZ\":0,\"level\":100,\"env\":{\"a\":0,\"d\":400,\"s\":100,\"r\":60}}]}";
+        doc.find("tracks")->at(0).set("patch", Json::parse(tpatch));
+        rig.studio.setSong(doc);
+        const MemoryTally mt = rig.studio.memory();
+        check(mt.kind[MK_CUBES] == 256L * 1024 * 2 && memStoreOf(MK_CUBES, true) == MEM_DISK, "the cube in the tally: 512 KB, on the card's disk when it is in");
+        rig.run(BLOCK * 8);
+        rig.e().noteOn(0, 57, 110);
+        const std::vector<float> o = rig.run(48000 / 2);
+        double e = 0, zc = 0;
+        for (size_t i = 4800; i < o.size(); ++i) { e += double(o[i]) * o[i]; if ((o[i - 1] < 0) != (o[i] < 0)) ++zc; }
+        const double rms = std::sqrt(e / double(o.size() - 4800)), hz = zc / 2 / (double(o.size() - 4800) / 48000);
+        std::printf("     a TABLE operator on SAW CUBE, A3: rms %.3f, %.0f crossings a second over 2\n", rms, hz);
+        check(rms > 0.01, "the song's cube plays as a table, by its name");
+        rig.e().noteOff(0, 57);
+        // an AUDIO region as a cube: one recorded note (X the same across), Y tilted, Z its moments
+        std::vector<int16_t> t(size_t(audioRate) * 2 * 2);
+        for (size_t i = 0; i < t.size() / 2; ++i) {
+            const double ph = 2 * M_PI * 196 * double(i) / audioRate, dec = std::exp(-double(i) / audioRate * 1.2);
+            double v = 0; for (int h = 1; h <= 12; ++h) v += std::sin(h * ph) / h * std::exp(-double(i) / audioRate * 0.4 * h);
+            t[i * 2] = t[i * 2 + 1] = int16_t(std::lround(0.4 * v * dec * 32767));
+        }
+        const int tk = rig.studio.addTake(t, "PLUCK", 120), tc = rig.studio.cubeFromTake(tk, 0, 0, "PLUCK CUBE");
+        const Media* tm = rig.studio.media().find(tc);
+        check(tc > 0 && tm && tm->kind == MEDIA_CUBE && tm->frames() == 256 && tm->name == "PLUCK CUBE", "an AUDIO take's region becomes a cube");
+        if (tm) {
+            const auto& pcm = *tm->pcm;
+            bool same = true; for (int i = 0; i < 1024; ++i) same = same && pcm[size_t(F(0, 2, 3)) * 1024 + size_t(i)] == pcm[size_t(F(7, 2, 3)) * 1024 + size_t(i)];
+            const double soft = centre(pcm, F(0, 0, 0)), hard = centre(pcm, F(0, 3, 0)), early = centre(pcm, F(0, 3, 0)), late = centre(pcm, F(0, 3, 7));
+            std::printf("     PLUCK CUBE: soft %.2f, hard %.2f; at the start %.2f, at the end %.2f; harmonic 1 %.1f\n", soft, hard, early, late, harm(pcm, F(0, 3, 0), 1));
+            check(same && hard > soft * 1.2 && early > late, "... X the one note across, Y the softer darker, Z its upper partials dying first");
+        }
+        check(rig.studio.cubeFromTake(tk, 0, 100, "") < 0, "a region too short to have a pitch is refused");
     }
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;

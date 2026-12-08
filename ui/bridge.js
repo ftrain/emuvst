@@ -106,6 +106,9 @@
 //   audioEdit(id, op, from, to, {gain, effect, track, at}) -> the new take's id (-1 refused)    audioClipboard() -> frames
 //   audioRecord(t, inBar, outBar (-1: STOP), countBars) -> bool   audioRecStop()   audioGc(ids kept) -> how many went
 //   audioInput(on) -> bool             (the browser's microphone into the worklet; the plugin's input is the host's)
+// RESAMPLE TO CUBE (section 46): a track's sound, or a take's region, as a cube (8 x 4 x 8 frames of 1024 points)
+//   audioCube(t, name) -> bool (started)   audioCubeStatus() -> {state 0 idle, 1 rendering; done, of; id (0 none, -1 failed)}
+//   audioCubeCancel()   audioCubeTake(id, from, to, name) -> the cube's id (-1)   audioCubePicture(id) -> [base64 int8 x 256]
 // The library (plugin: ~/Music/STELLATE 88/; browser: IndexedDB)
 //   listSongs() -> [{name, modified, png}]   saveSong(name, pngBase64) -> bool   loadSong(name) -> pngBase64   deleteSong(name)
 //   listPresets(kind) -> [{name, modified, json}]   savePreset(kind, name, json) -> bool   deletePreset(kind, name)
@@ -397,6 +400,7 @@ function onStatus(raw) {
   applyParams(st.params);
   if (songVersion >= 0 && st.songVersion !== songVersion) fetchSong('RECORDED').then(() => { M.onRecord && M.onRecord(); });
   songVersion = st.songVersion;
+  if (st.cube) Object.assign(M.cubeJob, st.cube);
   if (st.audioRec) { Object.assign(M.audioRec, st.audioRec); if (st.audioRec.media !== mediaVersion) { mediaVersion = st.audioRec.media; refreshTakes(); } }
   if (samplesVersion >= 0 && st.samplesVersion !== samplesVersion) refreshSamples();
   samplesVersion = st.samplesVersion;
@@ -425,6 +429,22 @@ M.audioRecord = (t, inBar, outBar, count) => { M.flush(); return call('audioReco
 M.audioRecStop = () => call('audioRecStop');
 M.audioInput = on => web && web.call ? call('audioInput', !!on) : Promise.resolve(true);
 M.audioGc = ids => call('audioGc', ids || []);
+// RESAMPLE TO CUBE (section 46): M.cubeJob as the status says it; M.audioCube(t, name) -> the cube's id when it is done
+// (-1: refused or no room), asking until it is: each ask renders a slice too (paced by the engine's answer: the browser's
+// worklet answers between its blocks), so it goes on where nothing calls idle()
+M.cubeJob = { state: 0, done: 0, id: 0 };
+M.audioCube = async (t, name) => {
+  M.flush();
+  if (!(await call('audioCube', t, name || ''))) return -1;
+  for (let i = 0; i < 200000; ++i) {
+    const st = await call('audioCubeStatus');
+    if (st && typeof st === 'object') { Object.assign(M.cubeJob, st); if (st.state === 0) { await refreshTakes(); return st.id > 0 ? st.id : -1; } }
+  }
+  return -1;
+};
+M.audioCubeCancel = () => call('audioCubeCancel');
+M.audioCubeTake = async (id, from, to, name) => { const c = await call('audioCubeTake', id, from, to, name || ''); await refreshTakes(); return c; };
+M.audioCubePicture = id => call('audioCubePicture', id);
 M.audioOut = async ids => {
   const out = [];
   for (const id of ids) {

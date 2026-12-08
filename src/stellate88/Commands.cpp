@@ -240,6 +240,26 @@ Json Studio::call(const std::string& cmd, const Json& a, bool& handled) {
         const int r = editAudio(I(0, -1), op, long(D(2, 0)), long(D(3, 0)), a[4]);
         return r;
     }
+    // ---- RESAMPLE TO CUBE (14.9, section 46)
+    if (cmd == "audioCube") return startCube(I(0, -1), a[1].str("")); // (track, name) -> started; audioCubeStatus says when it is done
+    if (cmd == "audioCubeStatus") { if (cubeJob) stepCube(); return cubeStatus(); } // (a poll renders a slice too: where nothing calls idle)
+    if (cmd == "audioCubeCancel") { cancelCube(); return true; }
+    if (cmd == "audioCubePicture") { // (id) -> the cube's frames for the screen: base64 int8, 256 points each (a song's drawn set's form)
+        Json out = Json::array();
+        const Media* m = media().find(I(0, -1));
+        if (m == nullptr || m->kind != MEDIA_CUBE) return out;
+        auto it = cubeSets.find(m->id);
+        if (it == cubeSets.end()) it = cubeSets.emplace(m->id, cubeSet(*m, m->name)).first;
+        const WaveSet& w = it->second;
+        if (!w.raw) return out;
+        std::vector<uint8_t> b(WaveSet::points);
+        for (int f = 0; f < w.frames; ++f) {
+            for (int i = 0; i < WaveSet::points; ++i) b[size_t(i)] = uint8_t(int8_t(std::clamp(std::lround((*w.raw)[size_t(f) * WaveSet::points + size_t(i)] * 127.0), -127L, 127L)));
+            out.push(base64Encode(b.data(), b.size()));
+        }
+        return out;
+    }
+    if (cmd == "audioCubeTake") return cubeFromTake(I(0, -1), long(D(1, 0)), long(D(2, 0)), a[3].str("")); // (id, from, to, name) -> the cube's id, -1
     if (cmd == "audioClipboard") return double(clipboard.size() / 2); // frames on the editor's clipboard
     if (cmd == "audioRecord") return recordAudio(I(0, -1), I(1, 0), a[2].isNumber() ? I(2, -1) : -1, I(3, 1));
     if (cmd == "audioRecStop") { command({ C::AudioRecStop }); return true; }

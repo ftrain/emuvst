@@ -131,7 +131,7 @@ std::set<int> mediaOfSong(const Json& song) {
     for (const auto& t : song["tracks"].items())
         if (t["mode"].integer(0) == MODE_AUDIO)
             for (const auto& c : t["clips"].items()) if (c["media"].isNumber()) ids.insert(int(c["media"].integer(-1)));
-    for (const auto& t : song["tables"].items()) if (t["media"].isNumber()) ids.insert(int(t["media"].integer(-1)));
+    for (const auto& c : song["cubes"].items()) if (c["media"].isNumber()) ids.insert(int(c["media"].integer(-1))); // (14.9)
     return ids;
 }
 
@@ -427,14 +427,28 @@ double pitchOf(const float* x, size_t n, double rate, double expectHz) {
     if (x == nullptr || n < 64 || rate <= 0) return 0;
     const double lo = expectHz > 0 ? expectHz / 1.5 : 40, hi = expectHz > 0 ? expectHz * 1.5 : 2000;
     const long lagMin = std::max(2L, long(rate / hi)), lagMax = std::min(long(n / 2), long(rate / lo) + 1);
-    const size_t w = std::min(n - size_t(lagMax), size_t(rate * 0.1) + size_t(lagMax));
-    if (lagMax <= lagMin || w < 32) return 0;
+    if (lagMax <= lagMin || n < size_t(lagMax) + 2) return 0;
+    const size_t w = std::min(n - size_t(lagMax) - 2, size_t(rate * 0.1) + size_t(lagMax)), L = size_t(lagMax) + 2;
+    if (w < 32) return 0;
     double best = -1e300, bestLag = 0;
-    std::vector<double> r(size_t(lagMax + 2), 0);
-    for (long lag = lagMin - 1; lag <= lagMax + 1 && size_t(lag) < r.size(); ++lag) {
-        double s = 0, e0 = 0, e1 = 0;
-        for (size_t i = 0; i < w; ++i) { s += double(x[i]) * double(x[i + size_t(lag)]); e0 += double(x[i]) * double(x[i]); e1 += double(x[i + size_t(lag)]) * double(x[i + size_t(lag)]); }
-        r[size_t(lag)] = s / std::sqrt(e0 * e1 + 1e-30);
+    // r[lag] = sum over i < w of x[i] x[i + lag], normalised by both windows' energies: the cross terms by FFT (the
+    // window against itself and the lags after it, no wrap at N >= w + L), the energies by running sums
+    size_t N = 1;
+    while (N < w + L) N <<= 1;
+    std::vector<std::complex<double>> A(N), Bf(N);
+    for (size_t i = 0; i < w; ++i) A[i] = x[i];
+    for (size_t i = 0; i < w + L && i < n; ++i) Bf[i] = x[i];
+    fftc(A, false);
+    fftc(Bf, false);
+    for (size_t k = 0; k < N; ++k) A[k] = std::conj(A[k]) * Bf[k];
+    fftc(A, true);
+    double e0 = 0;
+    for (size_t i = 0; i < w; ++i) e0 += double(x[i]) * double(x[i]);
+    double e1 = e0; // (the window at lag 0, slid along: one sample in, one out)
+    std::vector<double> r(L, 0);
+    for (size_t lag = 0; lag < L; ++lag) {
+        if (lag > 0) { const double out = x[lag - 1], in = x[lag + w - 1]; e1 += in * in - out * out; }
+        r[lag] = A[lag].real() / double(N) / std::sqrt(e0 * std::max(e1, 0.0) + 1e-30);
     }
     // the first peak near the best (an octave up is preferred to an octave down when they are close)
     for (long lag = lagMin; lag <= lagMax; ++lag) if (r[size_t(lag)] > best) { best = r[size_t(lag)]; bestLag = double(lag); }
@@ -448,7 +462,7 @@ double pitchOf(const float* x, size_t n, double rate, double expectHz) {
     return bestLag > 0 ? rate / bestLag : 0;
 }
 
-std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, double t, int pts) {
+std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, double t, int pts, double soft) {
     std::vector<float> out(size_t(pts), 0.f);
     if (x == nullptr || n < 8 || f0 <= 0 || pts < 64) return out;
     const int HM = pts / 2 - 1, NP = 4;
@@ -470,7 +484,7 @@ std::vector<float> cubeFrame(const float* x, size_t n, double rate, double f0, d
     // the harmonics' magnitudes (every NP-th bin), one set of phases (Schroeder's) for every frame
     std::vector<std::complex<double>> fr(size_t(pts), 0);
     for (int h = 1; h <= HM && h <= top; ++h) {
-        const double m = std::abs(s[size_t(h * NP)]), ph = -PI_A * double(h) * double(h) / HM;
+        const double m = std::abs(s[size_t(h * NP)]) * (soft > 0 ? std::pow(double(h), -1.1 * soft) : 1.0), ph = -PI_A * double(h) * double(h) / HM;
         fr[size_t(h)] = std::polar(m, ph);
         fr[size_t(pts - h)] = std::conj(fr[size_t(h)]);
     }
@@ -485,6 +499,11 @@ std::vector<int16_t> cubePcm(const std::vector<std::vector<float>>& frames) {
     std::vector<int16_t> out;
     for (const auto& f : frames) for (float v : f) out.push_back(q16(v));
     return out;
+}
+
+WaveSet cubeSet(const Media& m, const std::string& name) {
+    if (m.kind != MEDIA_CUBE || !m.pcm) return {};
+    return cubeWaveSet(name, "CUBE", m.pts, m.dims, *m.pcm);
 }
 
 } // namespace s88

@@ -125,6 +125,7 @@ function draw(r) {
   const c = V.header(r, 'SAMPLE', 'pSample');
   K.textField('sm.q', r.x + 140, r.y + 4, 200, 18, Object.assign(C.bind('sample.search'), { set: v => C.exec('sample.search', { value: v }), allowEmpty: true, placeholder: 'search the library…', max: 24 }));
   if (U.sample.q) K.button('sm.qx', r.x + 344, r.y + 4, 22, 18, { cmd: 'sample.clearSearch', label: '' });
+  K.button('sm.cube', r.x + r.w - 436, r.y + 4, 138, 18, { cmd: 'table.cube', font: 'small', on: !!(M.cubeJob && M.cubeJob.state === 1), label: M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' }); // (section 46)
   K.button('sm.audio', r.x + r.w - 294, r.y + 4, 92, 18, { cmd: 'go.audio', label: 'AUDIO', icon: 'mAUDIO' });
   K.button('sm.import', r.x + r.w - 196, r.y + 4, 92, 18, { cmd: 'sample.import' });
   K.button('sm.resample', r.x + r.w - 98, r.y + 4, 92, 18, { cmd: 'sample.resample', acc: 'rec' });

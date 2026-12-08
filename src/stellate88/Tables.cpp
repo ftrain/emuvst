@@ -219,6 +219,24 @@ void WaveSet::ensure() const {
     });
 }
 
+WaveSet cubeWaveSet(const std::string& name, const std::string& cat, int pts, const int* dims, const std::vector<int16_t>& pcm) {
+    WaveSet w;
+    setLength(w, pts);
+    const size_t P = size_t(w.pts);
+    const int frames = std::min(int(pcm.size() / P), WaveSet::maxCardFrames);
+    if (frames <= 0) return {};
+    w.name = name;
+    w.cat = cat;
+    w.frames = frames;
+    w.dims[0] = frames; w.dims[1] = 1; w.dims[2] = 1;
+    if (dims != nullptr && dims[0] >= 1 && dims[1] >= 1 && dims[2] >= 1 && dims[0] * dims[1] * dims[2] == frames)
+        for (int k = 0; k < 3; ++k) w.dims[k] = dims[k];
+    w.pending = std::make_shared<WaveSet::Pending>();
+    w.pending->pcm.assign(pcm.begin(), pcm.begin() + long(size_t(frames) * P));
+    w.ensure(); // (here, off the audio thread: a copy of the set then shares what it built)
+    return w;
+}
+
 WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::vector<std::vector<float>>& frames, const int* dims) {
     WaveSet w;
     w.name = name;

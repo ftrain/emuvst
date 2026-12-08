@@ -55,8 +55,10 @@ function tape(r, p) {
   const b = LO.header(r, p), x = b.x + 2, w = b.w - 4, cs = K.cols(x, w, ['1fr', '1fr'], 2);
   LO.btn('lo.sm.res', cs[0][0], b.y, cs[0][1], 26, { cmd: 'sample.resample', icon: 'rec', acc: 'rec' });
   LO.btn('lo.sm.imp', cs[1][0], b.y, cs[1][1], 26, { cmd: 'sample.import', icon: 'import' });
-  K.label('lo.sm.tl', x + 2, b.y + 36, w - 4, 'TAPE · LAST 30 S', 'g4', 'small');
-  const tx = x, tw = w, ty = b.y + 44, th = b.y + b.h - ty - 2;
+  const busy = !!(M.cubeJob && M.cubeJob.state === 1); // (RESAMPLE TO CUBE: the track's sound held, section 46)
+  LO.btn('lo.sm.cube', x, b.y + 28, w, 26, { cmd: 'table.cube', icon: 'cube16', on: busy, label: busy ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' });
+  K.label('lo.sm.tl', x + 2, b.y + 64, w - 4, 'TAPE · LAST 30 S', 'g4', 'small');
+  const tx = x, tw = w, ty = b.y + 72, th = b.y + b.h - ty - 2;
   G.fill(tx, ty, tw, th, 'black');
   const env = M.tapeEnvelope ? M.tapeEnvelope(Math.floor(tw)) : null;
   if (env) for (let i = 0; i < env.length; ++i) { const hh = Math.min(th / 2, env[i] * th); if (hh > 0.3) G.fill(tx + i, Math.round(ty + th / 2 - hh), 1, Math.max(1, Math.round(hh * 2)), 't3'); }
@@ -71,6 +73,6 @@ function tape(r, p) {
 LO.add({ key: 'sample', name: 'SAMPLE', icon: 'pSample', tab: 'more', hi: 'sample', tip: 'The sample library and the tape',
   views: [{ key: 'library', name: 'LIBRARY', covers: ['sample.cat', 'sample.search', 'sample.clearSearch', 'sample.prev', 'sample.next', 'sample.audition'] },
     { key: 'chosen', name: 'CHOSEN', covers: ['sample.audition', 'sample.use', 'sample.play', 'sample.chopBy', 'sample.chop', 'sample.toKeys', 'sample.toKit'] },
-    { key: 'tape', name: 'TAPE', covers: ['tape.grab', 'sample.resample', 'sample.import'] }],
+    { key: 'tape', name: 'TAPE', covers: ['tape.grab', 'sample.resample', 'sample.import', 'table.cube'] }],
   draw(r, p) { const v = LO.viewOf('sample'); if (v === 'chosen') chosen(r, p); else if (v === 'tape') tape(r, p); else library(r, p); } });
 })();

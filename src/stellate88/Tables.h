@@ -85,6 +85,9 @@ struct Corners { int frame[8]; float w[8]; int n = 0; };
 void cornersOf(const WaveSet& s, const float* p, Corners& out);
 
 // Builds a set from raw frames (each 256 points, any scale: normalised here).
+// a cube's set from its frames as stored (pts points each, 16-bit; a song's cube resampled on the machine, 14.9), its mips
+// built now (call it off the audio thread)
+WaveSet cubeWaveSet(const std::string& name, const std::string& cat, int pts, const int* dims, const std::vector<int16_t>& pcm);
 WaveSet makeWaveSet(const std::string& name, const std::string& cat, const std::vector<std::vector<float>>& frames, const int* dims = nullptr);
 // dims from JSON ([nx, ny, nz]) for a set of `frames`: used when their product is frames, else [frames, 1, 1]
 void dimsFor(const Json& j, int frames, int* dims);

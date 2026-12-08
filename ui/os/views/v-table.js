@@ -29,7 +29,7 @@ const run = (ops, label, merge) => ops.length ? Doc.dispatch(ops, { label: label
 function isTableOp(op) { return op && op.type === 'TABLE'; }
 // a set's shape: [nx, ny, nz], frames = nx·ny·nz; a set without dims is a row of frames
 function dimsOf(set) {
-  const n = set.frames.length, src = set.rom ? (D.romTables().find(s => s.name === set.name) || {}) : set.user || {};
+  const n = set.frames.length, src = set.cube ? set : set.rom ? (D.romTables().find(s => s.name === set.name) || {}) : set.user || {}; // (a song's cube: its own dims, section 46)
   const d = src.dims;
   if (Array.isArray(d) && d.length === 3 && d[0] * d[1] * d[2] === n) return d.map(v => Math.max(1, v | 0));
   return [Math.max(1, n), 1, 1];
@@ -315,6 +315,7 @@ function draw(r) {
     K.textField('tb.name', r.x + 388, hy, 110, 18, { cmd: 'table.rename', get: () => set.user.name, set: v => C.exec('table.rename', { value: v }), max: 10, elide: true, tip: C.tipOf('table.rename') });
     K.button('tb.del', r.x + 502, hy, 26, 18, { cmd: 'table.delete', label: '' });
   }
+  K.button('tb.cube', r.x + r.w - 456, hy, 138, 18, { cmd: 'table.cube', font: 'small', on: !!(M.cubeJob && M.cubeJob.state === 1), label: M.cubeJob && M.cubeJob.state === 1 ? 'RESAMPLING ' + (M.cubeJob.done | 0) + '/32' : 'RESAMPLE TO CUBE' });
   K.button('tb.hear', r.x + r.w - 312, hy, 88, 18, { cmd: 'sound.audition', hold: on => C.exec('sound.audition', { on }), on: !!U.drv.held, col: 'amber', ink: 'ink' });
   K.button('tb.use', r.x + r.w - 220, hy, 214, 18, { cmd: 'table.use', icon: 'link', label: plays ? 'OPERATOR ' + 'ABCD'[U.op] + ' PLAYS THIS' : 'PLAY ON OPERATOR ' + 'ABCD'[U.op], on: plays, col: 'opTABLE', ink: 'ink' });
   const live = useOk && plays ? livePos(op, d) : [T.frame % d[0], 0, 0];

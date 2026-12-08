@@ -59,6 +59,21 @@ export const icons = {
       'bbbbbbbb.NN.',
       'bbbbbbbb.N..',
       'bbbbbbbb....']).outline(),
+    12: P => P.bits(2, 1, [
+      '..ccccc.',
+      '.ccccc.N',
+      '.......N',
+      'bbbbb.NN',
+      'bbbbb.NN',
+      'bbbbb.NN',
+      'bbbbb.NN',
+      'bbbbb.N.',
+      'bbbbb...']).outline(),
+    // 24: the 32's cube smaller, its front face ruled in three
+    24: P => { const L = 3, T = 8, s = 13, d = 5; P.rect(L, T, s, s, 'b');
+      for (let j = 0; j < d; ++j) { P.rect(L + 1 + j, T - 2 - j, s - 1, 1, 'c'); P.rect(L + s + 1 + j, T - 1 - j, 1, s - 1, 'N'); }
+      P.outline(); for (const v of [5, 9]) P.rect(L + v - 1, T, 1, s, 'U').rect(L, T + v - 1, s, 1, 'U');
+      return P; },
     // 32: the same cube, its front face ruled into frames, the top and side a black line apart
     32: P => { const L = 3, T = 11, s = 17, d = 7; P.rect(L, T, s, s, 'b');
       for (let j = 0; j < d; ++j) { P.rect(L + 1 + j, T - 2 - j, s - 1, 1, 'c'); P.rect(L + s + 1 + j, T - 1 - j, 1, s - 1, 'N'); }

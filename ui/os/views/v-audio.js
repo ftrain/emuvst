@@ -187,13 +187,14 @@ function draw(r) {
   TOOLS.forEach((t, i) => K.button('au.t' + i, cs[i][0], ry, cs[i][1], 22, { cmd: 'audio.edit', args: { op: t.op }, font: 'small', icon: null }));
   K.button('au.all', cs[TOOLS.length][0], ry, cs[TOOLS.length][1], 22, { cmd: 'audio.selectAll', font: 'small' });
   K.button('au.none', cs[TOOLS.length + 1][0], ry, cs[TOOLS.length + 1][1], 22, { cmd: 'audio.selectNone', font: 'small' });
-  const ey = ry + 28, ec = K.cols(x0, w0, ['1.3fr', '1.6fr', '1fr', 8, '1fr', '1fr', '1fr'], 4);
+  const ey = ry + 28, ec = K.cols(x0, w0, ['1.3fr', '1.6fr', '1fr', 8, '1fr', '1fr', '1fr', 8, '1fr'], 4);
   K.field('au.gain', ec[0][0], ey, ec[0][1], 20, Object.assign(C.bind('audio.gain'), { label: 'GAIN', min: -48, max: 24, step: 0.5, fmt: v => (v > 0 ? '+' : '') + v + ' DB', set: v => C.exec('audio.gain', { value: v }) }));
   K.pick('au.fx', ec[1][0], ey, ec[1][1], 20, Object.assign(C.bind('audio.fx'), { label: 'EFFECT', opts: FX_SRC.map((n2, k) => k < 3 && (tr.inserts || [])[k] ? (k + 1) + ' ' + tr.inserts[k].type : n2), set: v => C.exec('audio.fx', { value: v }) }));
   K.button('au.apply', ec[2][0], ey, ec[2][1], 20, { cmd: 'audio.effect' });
   K.button('au.trim', ec[4][0], ey, ec[4][1], 20, { cmd: 'audio.trim' });
   K.button('au.whole', ec[5][0], ey, ec[5][1], 20, { cmd: 'audio.untrim' });
   K.button('au.rm', ec[6][0], ey, ec[6][1], 20, { cmd: 'audio.remove' });
+  K.button('au.cube', ec[8][0], ey, ec[8][1], 20, { cmd: 'audio.cube' }); // (the selection as a cube: section 46)
   // ---- the clip's settings
   const fy = ey + 28, fc = K.cols(x0, w0, ['1fr', '1fr', '1fr', '1fr', '1fr', 80], 6);
   if (cl) {

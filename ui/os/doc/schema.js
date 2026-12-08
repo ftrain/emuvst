@@ -182,6 +182,8 @@ function build(M) {
     fxOrder: arr(int(0, 2, 0), 3, 3), fxPin: bit(0), // the DSP-88's chain (3.1): the slots in order (a permutation), set by hand
     prog: obj({ text: str(4000, ''), bars: int(1, 16, 2) }), progs: arr(S.prog, 1, 64), perform: obj({ smooth: oneOf(M.SMOOTH || ['JUMP', 'STEP', '1/4', '1 BAR', '2 BARS', '4 BARS'], 'STEP'), stutter: bit(0), stutterLen: int(0, 4, 2) }),
     seed: int(0, 1e9, 1), tables: arr(table, 0, 64), band: nul(any(null)),
+    // the cubes resampled on the machine (section 46): a name the TABLE operators play, the media id of its frames
+    cubes: arr(obj({ name: str(24, 'CUBE'), media: int(1, 0x7FFFFFFF, 1), dims: arr(int(1, 8, 1), 3, 3) }, { req: ['media'] }), 0, 16),
     pron: obj({}, { open: true }), // the song's own pronunciations: a word to ARPAbet ({ read: 'R IY1 D' })
     fold: nul(any(null)), // what the fold-down did to a song of more than eight tracks (section 22; ui/os/doc/fold.js)
     machine: obj({ expanded: bit(0), dac: oneOf(['PERIOD', 'CLEAN', '8-BIT'], 'PERIOD'), dsp: oneOf(['B', 'C'], 'B') }), // dsp: the DSP-88's revision (3.1; missing: B, as an older song sounded) // the machine the song asks for: the EXPANDED card (section 22); the converter, PERIOD (the ISD-88's own) or CLEAN (a hi-fi card, section 20)

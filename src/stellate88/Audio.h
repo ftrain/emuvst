@@ -38,7 +38,7 @@ public:
     int next = 1;
 };
 
-// the media a song names: its AUDIO tracks' clips' takes, and its tables' cubes (song.tables[k].media)
+// the media a song names: its AUDIO tracks' clips' takes, and its cubes (song.cubes[k].media: 14.9)
 std::set<int> mediaOfSong(const Json& song);
 // FNV-1a of a take's bytes (tests, and the screen's check that undo returned them)
 uint32_t mediaHash(const Media& m);
@@ -89,7 +89,8 @@ void resolveAudio(Song& s, const MediaStore& m, const std::set<int>* unloaded = 
 // ---- 14.9: a cube from audio. Frames of pts points from a held tone, read pitch-synchronously as tools/make_cube.py
 // does: four periods at f0 under a Hann window, harmonics 1..pts/2-1 to 20 kHz, one set of phases (Schroeder's) for every
 // frame, each frame normalised to 0.95. mono at rate; t: seconds into it
-std::vector<float> cubeFrame(const float* mono, size_t n, double rate, double f0, double t, int pts = 1024);
+// soft (0..1): the upper partials rolled off as a softer strike does (make_cube.py's tilt: harmonic h times h^(-1.1 soft))
+std::vector<float> cubeFrame(const float* mono, size_t n, double rate, double f0, double t, int pts = 1024, double soft = 0);
 // the pitch of a held tone (autocorrelation around expectHz, 0: anywhere 40..2000 Hz)
 double pitchOf(const float* mono, size_t n, double rate, double expectHz = 0);
 // frames (each pts points, any scale) as a cube's stored pcm: 16-bit

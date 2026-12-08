@@ -7,6 +7,7 @@
 #include "Json.h"
 #include "SmartMeter.h"
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -94,6 +95,17 @@ public:
     // record a take on AUDIO track t: counted in (bars), punched in at bar `in`, out at `out` (-1: until stopped)
     bool recordAudio(int t, int in, int out, int count);
     int mediaVersion() const { return mediaVer; }
+    // ---- RESAMPLE TO CUBE (roadmap 14.9, section 46): track t's sound held at 8 keys x 4 velocities by an engine of its
+    // own, a slice at a time in idle() (off the audio thread; in the browser a few ms between blocks), each note read
+    // pitch-synchronously at 8 moments (cubeFrame); the cube (8 x 4 x 8 frames of 1024 points) a new media id
+    bool startCube(int t, const std::string& name); // false: a job is running, or the track is not POLY or MONO
+    void cancelCube();
+    // a take's frames [from, to) as a cube, at once: one recorded note, so X is the same frame across; Y its upper
+    // partials rolled off as a softer strike (make_cube.py's tilt); Z its moments. The new id, or -1 (no pitch, no room)
+    int cubeFromTake(int id, long from, long to, const std::string& name);
+    Json cubeStatus() const; // {state: 0 idle, 1 rendering; done: notes of 32; id: the last cube made (0 none, -1 failed)}
+    static int cubeKey(int x); // the key frame x is rendered at (where the preset's KEY route puts it)
+    static constexpr int cubeVels[4] = { 16, 48, 88, 127 };
     const std::vector<int16_t>& audioClipboard() const { return clipboard; }
     const Bank& bank() const { return bnk; }
     Bank& bankForRestore() { return bnk; }
@@ -123,6 +135,12 @@ private:
     std::unique_ptr<std::vector<int16_t>> arBuf;
     int mediaVer = 0;
     void takeRecorded(); // (idle: a finished take onto its track as a clip)
+    struct CubeJob;
+    std::unique_ptr<CubeJob> cubeJob;
+    int cubeLast = 0;
+    std::map<int, WaveSet> cubeSets; // the song's cubes' sets by media id, made once (their mips built off the audio thread)
+    void stepCube();
+    void addCubes(Song& s, const std::set<int>& out); // song.cubes as table sets (found by name, as drawn ones are)
 };
 
 } // namespace s88

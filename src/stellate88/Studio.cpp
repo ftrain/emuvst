@@ -2,6 +2,7 @@
 #include "Words.h"
 #include "Mangles.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cctype>
 #include <cstdio>
@@ -10,7 +11,6 @@
 namespace s88 {
 
 Studio::Studio() : eng(std::make_unique<Engine>()) {}
-Studio::~Studio() = default;
 
 bool Studio::loadLibrary(const std::string& json, const uint8_t* wav, size_t size) {
     const bool ok = bnk.loadLibrary(json, wav, size);
@@ -36,9 +36,11 @@ void Studio::publish(bool atBar) {
     s->song = songFromJson(doc);
     last = std::make_unique<Song>(s->song);
     s->bank = bnk;
+    const std::set<int> out = unloaded();
+    addCubes(s->song, out); // (14.9: the song's cubes, before the operators look their tables up)
     resolveTables(s->song, s->bank.tables.get());
     resolveSamples(s->song, s->bank);
-    { const std::set<int> out = unloaded(); resolveAudio(s->song, med, &out); } // (section 44: what does not fit plays nothing)
+    resolveAudio(s->song, med, &out); // (section 44: what does not fit plays nothing)
     eng->setSnapshot(std::move(s));
     eng->collectGarbage();
 }
@@ -324,6 +326,7 @@ void Studio::idle() {
     size_t len = 0;
     int track = -1;
     takeRecorded();
+    if (cubeJob) stepCube();
     if (eng->resampleDone(len, track) && rsBuf) {
         rsActive = false;
         if (len > 0) {
@@ -450,7 +453,7 @@ MemoryTally Studio::memory() const {
     m.add(MK_LIBRARY, long(bnk.romSampleBytes), ex);
     if (bnk.tables) for (const auto& w : bnk.tables->sets) if (w.card.empty()) m.add(MK_TABLES_ROM, long(w.frames) * long(w.pts) * 2, ex); // (a card is its own memory)
     for (const auto& t : doc["tables"].items()) m.add(MK_TABLES_DRAWN, long(t["frames"].size()) * 256, ex);
-    for (int id : mediaOfSong(doc)) if (const Media* md = med.find(id)) m.add(MK_AUDIO, md->bytes(), ex); // (section 44)
+    for (int id : mediaOfSong(doc)) if (const Media* md = med.find(id)) m.add(md->kind == MEDIA_CUBE ? MK_CUBES : MK_AUDIO, md->bytes(), ex); // (sections 44, 46)
     return m;
 }
 
@@ -471,7 +474,7 @@ std::set<int> Studio::unloaded() const {
     if (ids.empty()) return out;
     MemoryTally m = memory();
     const MemStore st = memStoreOf(MK_AUDIO, doc["machine"]["expanded"].integer(0) != 0);
-    long used = m.used[st] - m.kind[MK_AUDIO]; // (everything else in the store first: the takes fill what is left, oldest first)
+    long used = m.used[st] - m.kind[MK_AUDIO] - m.kind[MK_CUBES]; // (everything else in the store first: the takes and cubes fill what is left, oldest first)
     for (int id : ids) {
         const Media* md = med.find(id);
         if (md == nullptr) continue;
@@ -584,6 +587,171 @@ void Studio::takeRecorded() {
     publish();
 }
 
+// ---------------------------------------------------------------- RESAMPLE TO CUBE (roadmap 14.9, section 46)
+namespace {
+// Z: the moments after the note starts that each frame is read at (tools/make_cube.py's TIMES)
+constexpr double cubeTimes[8] = { 0.004, 0.025, 0.07, 0.16, 0.35, 0.7, 1.4, 2.8 };
+constexpr double cubeRate = 48000, cubeSecs = 3.0;
+constexpr int cubePts = 1024, cubeCells = 32; // (8 keys x 4 velocities; each read at the 8 moments)
+double etHz(double n) { return 440 * std::pow(2.0, (n - 69) / 12); }
+} // namespace
+
+// X: the preset routes KEY to TABLE X at 29 over a point of 64, so a key k sits at X = 64 + 127 x 0.29 x (k - 60) / 24;
+// frame x of 8 is at X = 127 x / 7: its key is that solved for k (18, 30, 42, 53, 65, 77, 89, 101)
+int Studio::cubeKey(int x) { return int(std::lround(60 + (x * 127.0 / 7 - 64) / (127.0 * 0.29 / 24))); }
+
+struct Studio::CubeJob {
+    std::unique_ptr<Engine> e;
+    std::string name;
+    int cell = 0;
+    size_t at = 0;
+    bool sounding = false;
+    std::vector<float> buf;                 // the note being read: mono, cubeSecs at cubeRate
+    std::vector<std::vector<float>> frames; // x + 8 (y + 4 z)
+};
+
+Studio::~Studio() = default; // (here: the job's type complete)
+
+bool Studio::startCube(int t, const std::string& name) {
+    if (cubeJob || t < 0 || t >= int(doc["tracks"].size())) return false;
+    const Json& tr = doc["tracks"][size_t(t)];
+    const int md = int(tr["mode"].integer(0));
+    if (md != MODE_POLY && md != MODE_MONO) return false;
+    // a song of that track alone, dry (no sends, no master colour): the sound itself
+    Json one = tr;
+    one.set("level", 100); one.set("pan", 0); one.set("mute", 0); one.set("solo", 0);
+    Json s = Json::object();
+    s.set("v", doc["v"].integer(3)); s.set("bpm", doc["bpm"].num(120));
+    Json ts = Json::array(); ts.push(one); s.set("tracks", ts);
+    Json fx = Json::array(); for (int k = 0; k < 3; ++k) { Json f = Json::object(); f.set("type", "OFF"); fx.push(f); } s.set("fx", fx);
+    Json mach = Json::object(); mach.set("dac", "CLEAN"); s.set("machine", mach);
+    s.set("master", 80);
+    Json mix = Json::object(); mix.set("glue", 0); mix.set("tape", 0); mix.set("limiter", 0); mix.set("monoBass", 0); s.set("mix", mix);
+    if (doc["tables"].isArray()) s.set("tables", doc["tables"]);
+    if (doc["cubes"].isArray()) s.set("cubes", doc["cubes"]);
+    auto job = std::make_unique<CubeJob>();
+    job->e = std::make_unique<Engine>();
+    job->e->prepare(cubeRate, 256);
+    auto snap = std::make_unique<Snapshot>();
+    snap->song = songFromJson(s);
+    snap->bank = bnk;
+    addCubes(snap->song, unloaded());
+    resolveTables(snap->song, snap->bank.tables.get());
+    resolveSamples(snap->song, snap->bank);
+    job->e->setSnapshot(std::move(snap));
+    job->name = name.empty() ? tr["name"].str("TRACK") : name;
+    job->frames.assign(size_t(cubeCells * 8), {});
+    job->buf.assign(size_t(cubeSecs * cubeRate), 0.f);
+    cubeJob = std::move(job);
+    cubeLast = 0;
+    return true;
+}
+
+void Studio::cancelCube() { cubeJob.reset(); }
+
+void Studio::stepCube() {
+    CubeJob& j = *cubeJob;
+    const auto t0 = std::chrono::steady_clock::now();
+#ifdef __EMSCRIPTEN__
+    const auto budget = std::chrono::microseconds(1000); // (in the browser this runs between the worklet's blocks)
+#else
+    const auto budget = std::chrono::microseconds(4000);
+#endif
+    float L[256], R[256];
+    while (j.cell < cubeCells) {
+        const int x = j.cell % 8, y = j.cell / 8, key = cubeKey(x);
+        if (j.sounding && j.at >= j.buf.size()) { // a note heard whole: read (a slice of its own)
+            j.e->noteOff(0, key);
+            j.sounding = false;
+            // its pitch measured where it has settled (a sound with none: the key's own)
+            const double et = etHz(key), from = 0.3 * cubeRate;
+            double f0 = pitchOf(j.buf.data() + size_t(from), size_t(cubeRate), cubeRate, et);
+            if (!(f0 > 0) || std::fabs(std::log2(f0 / et)) > 0.5) f0 = et;
+            for (int z = 0; z < 8; ++z) j.frames[size_t(x + 8 * (y + 4 * z))] = cubeFrame(j.buf.data(), j.buf.size(), cubeRate, f0, cubeTimes[z], cubePts);
+            ++j.cell;
+            return;
+        }
+        if (!j.sounding) { // (the voices before let go and rung out, then the next note)
+            j.e->allOff();
+            for (int b = 0; b < 8; ++b) j.e->process(L, R, nullptr, 256);
+            j.e->noteOn(0, key, cubeVels[y]);
+            j.sounding = true;
+            j.at = 0;
+        }
+        const size_t n = std::min<size_t>(256, j.buf.size() - j.at);
+        j.e->process(L, R, nullptr, int(n));
+        for (size_t i = 0; i < n; ++i) j.buf[j.at + i] = 0.5f * (L[i] + R[i]);
+        j.at += n;
+        if (j.at >= j.buf.size() || std::chrono::steady_clock::now() - t0 > budget) return; // (a slice: the rest next time)
+    }
+    Media m;
+    m.kind = MEDIA_CUBE;
+    m.name = j.name.substr(0, 16);
+    m.pts = cubePts;
+    m.dims[0] = 8; m.dims[1] = 4; m.dims[2] = 8;
+    m.pcm = std::make_shared<const std::vector<int16_t>>(cubePcm(j.frames));
+    cubeJob.reset();
+    if (m.bytes() > audioRoom()) { cubeLast = -1; return; } // (no room where cubes go)
+    cubeLast = med.add(std::move(m));
+    ++mediaVer;
+}
+
+int Studio::cubeFromTake(int id, long from, long to, const std::string& name) {
+    const Media* md = med.find(id);
+    if (md == nullptr || md->kind != MEDIA_AUDIO || !md->pcm) return -1;
+    const long N = md->frames();
+    from = std::clamp(from, 0L, N); to = to <= from ? N : std::clamp(to, from, N);
+    const size_t n = size_t(to - from);
+    if (n < size_t(audioRate / 20)) return -1; // (a twentieth of a second at least)
+    std::vector<float> mono(n);
+    const int16_t* p = md->pcm->data() + size_t(from) * 2;
+    for (size_t i = 0; i < n; ++i) mono[i] = (float(p[2 * i]) + float(p[2 * i + 1])) / 65536.f;
+    const size_t skip = std::min(n / 4, size_t(audioRate / 10)); // (past the attack, where it has a pitch)
+    const double f0 = pitchOf(mono.data() + skip, n - skip, audioRate, 0);
+    if (!(f0 > 0)) return -1;
+    // its moments: the 8 of make_cube.py squeezed into the region when it is shorter than 2.8 s and four periods
+    const double dur = double(n) / audioRate, k = std::min(1.0, std::max(0.0, dur - 4 / f0 - 0.005) / cubeTimes[7]);
+    std::vector<std::vector<float>> frames(size_t(cubeCells * 8));
+    for (int z = 0; z < 8; ++z)
+        for (int y = 0; y < 4; ++y) {
+            const std::vector<float> f = cubeFrame(mono.data(), n, audioRate, f0, cubeTimes[z] * k, cubePts, 1 - cubeVels[y] / 127.0);
+            for (int x = 0; x < 8; ++x) frames[size_t(x + 8 * (y + 4 * z))] = f;
+        }
+    Media m;
+    m.kind = MEDIA_CUBE;
+    m.name = (name.empty() ? md->name : name).substr(0, 16);
+    m.pts = cubePts;
+    m.dims[0] = 8; m.dims[1] = 4; m.dims[2] = 8;
+    m.pcm = std::make_shared<const std::vector<int16_t>>(cubePcm(frames));
+    if (m.bytes() > audioRoom()) return -1;
+    const int nid = med.add(std::move(m));
+    ++mediaVer;
+    return nid;
+}
+
+Json Studio::cubeStatus() const {
+    Json r = Json::object();
+    r.set("state", cubeJob ? 1 : 0);
+    r.set("done", cubeJob ? cubeJob->cell : 0);
+    r.set("of", cubeCells);
+    r.set("id", cubeLast);
+    return r;
+}
+
+void Studio::addCubes(Song& s, const std::set<int>& out) {
+    for (const auto& c : doc["cubes"].items()) {
+        const int id = int(c["media"].integer(-1));
+        const Media* md = med.find(id);
+        if (md == nullptr || md->kind != MEDIA_CUBE || out.count(id)) continue;
+        auto it = cubeSets.find(id);
+        if (it == cubeSets.end()) it = cubeSets.emplace(id, cubeSet(*md, md->name)).first;
+        if (it->second.frames <= 0) continue;
+        WaveSet w = it->second;
+        w.name = c["name"].str(md->name);
+        s.tables.push_back(std::move(w));
+    }
+}
+
 Json Studio::budgetJson() const {
     Json r = Json::object();
     const Status s = eng->status();
@@ -603,7 +771,7 @@ Json Studio::budgetJson() const {
     r.set("disk", double(m.size[MEM_DISK]));
     r.set("diskUsed", double(m.used[MEM_DISK]));
     Json k = Json::object();
-    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio", "longSamples" };
+    static const char* const KIND[MK_KINDS] = { "library", "tablesRom", "userSamples", "tablesDrawn", "audio", "longSamples", "cubes" };
     for (int i = 0; i < MK_KINDS; ++i) k.set(KIND[i], double(m.kind[i]));
     r.set("kinds", k);
     // ---- the MEMORY page (roadmap 14.6, section 45): what is where, item by item
@@ -621,7 +789,7 @@ Json Studio::budgetJson() const {
     const std::set<int> out = unloaded();
     Json gone = Json::array();
     for (int id : mediaOfSong(doc)) if (const Media* md = med.find(id)) {
-        item(MK_AUDIO, md->name, md->bytes());
+        item(md->kind == MEDIA_CUBE ? MK_CUBES : MK_AUDIO, md->name, md->bytes());
         if (out.count(id)) { Json g = Json::object(); g.set("id", id); g.set("name", md->name); g.set("bytes", double(md->bytes())); gone.push(std::move(g)); }
     }
     r.set("items", items);
@@ -676,11 +844,11 @@ Json Studio::budgetJson() const {
     long ramUse = 0;
     for (int i = 0; i < MK_KINDS; ++i) if (memStoreOf(MemKind(i), false) == MEM_RAM) ramUse += m.kind[i];
     Json pout = Json::array();
-    long fill = ramUse - m.kind[MK_AUDIO] - m.kind[MK_LONG_SAMPLES]; // (the short things first, as the period machine loads them)
+    long fill = ramUse - m.kind[MK_AUDIO] - m.kind[MK_LONG_SAMPLES] - m.kind[MK_CUBES]; // (the short things first, as the period machine loads them)
     for (size_t i = 0; i < items.size(); ++i) {
         const Json& it = items[i];
         const std::string kd = it["kind"].str("");
-        if (kd != "audio" && kd != "longSamples") continue;
+        if (kd != "audio" && kd != "longSamples" && kd != "cubes") continue;
         const long b = long(it["bytes"].num(0));
         const bool tooLong = kd == "longSamples" && b / 2 > 32000L * sampleSecsPeriod; // (past the 12 s the period machine makes)
         if (tooLong || fill + b > ramPeriod) {
@@ -746,6 +914,9 @@ std::string Studio::statusJson(bool withTape) const {
     o += ",\"input\":"; num(s.inPeak);
     o += ",\"armed\":"; o += arBuf ? "true" : "false";
     o += ",\"media\":"; num(mediaVer);
+    o += "},\"cube\":{\"state\":"; num(cubeJob ? 1 : 0); // ---- RESAMPLE TO CUBE (section 46)
+    o += ",\"done\":"; num(cubeJob ? cubeJob->cell : 0);
+    o += ",\"id\":"; num(cubeLast);
     o += "},\"fill\":"; o += s.fill ? "true" : "false";
     o += ",\"playStep\":[";
     for (int t = 0; t < nt; ++t) { if (t) o += ','; num(s.playStep[t]); }

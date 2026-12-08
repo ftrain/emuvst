@@ -110,13 +110,14 @@ constexpr long diskExpanded = 40L << 20;                                      //
 // The machine's memory, tallied in one place (Studio::memory): what each thing takes and which store holds it. ROM is the
 // factory library; RAM holds what is made on the machine; the disk (EXPANDED only) is where audio goes when there is one.
 enum MemStore { MEM_ROM, MEM_RAM, MEM_DISK, MEM_STORES };
-// MK_AUDIO: the AUDIO tracks' takes (section 44); MK_LONG_SAMPLES: a user sample longer than longSampleFrames (14.6)
-enum MemKind { MK_LIBRARY, MK_TABLES_ROM, MK_USER_SAMPLES, MK_TABLES_DRAWN, MK_AUDIO, MK_LONG_SAMPLES, MK_KINDS };
+// MK_AUDIO: the AUDIO tracks' takes (section 44); MK_LONG_SAMPLES: a user sample longer than longSampleFrames (14.6);
+// MK_CUBES: the song's cubes resampled on the machine (14.9: song.cubes, 512 frames of 1024 points, 1 MB each)
+enum MemKind { MK_LIBRARY, MK_TABLES_ROM, MK_USER_SAMPLES, MK_TABLES_DRAWN, MK_AUDIO, MK_LONG_SAMPLES, MK_CUBES, MK_KINDS };
 constexpr long longSampleFrames = 32000L * 8;  // a user sample past 8 seconds (at 32 kHz) is a long one: the card's disk
 constexpr long sampleSecsPeriod = 12, sampleSecsExpanded = 60; // the longest sample made or imported, without and with the card
-// where a kind lives: audio and long samples on the disk when the card has one, else in RAM; the rest where they always are
+// where a kind lives: audio, long samples and cubes on the disk when the card has one, else in RAM; the rest where they always are
 inline MemStore memStoreOf(MemKind k, bool expanded) {
-    return k == MK_LIBRARY || k == MK_TABLES_ROM ? MEM_ROM : (k == MK_AUDIO || k == MK_LONG_SAMPLES) && expanded ? MEM_DISK : MEM_RAM;
+    return k == MK_LIBRARY || k == MK_TABLES_ROM ? MEM_ROM : (k == MK_AUDIO || k == MK_LONG_SAMPLES || k == MK_CUBES) && expanded ? MEM_DISK : MEM_RAM;
 }
 struct MemoryTally {
     long kind[MK_KINDS] = {};      // bytes, by kind

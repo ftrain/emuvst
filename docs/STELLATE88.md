@@ -5671,3 +5671,66 @@ Tests: `tests/s88budget.cpp` (without the card a 40 s import is cut to 12 s; wit
 one goes to RAM; the items each where they live; the period machine's list says the long sample and not the short
 one), `tests/s88cards.cpp` (the six cards in their slots, PIANO lit when the song plays GRAND CUBE and not otherwise),
 `tests/ui/memory.js` (the page and its lints, the gauge opening it, the card in and out).
+
+## 46. RESAMPLE TO CUBE: any sound on the machine as a cube (2026-12-08, roadmap 14.9)
+
+A sound made on the machine becomes a wave cube like the ROM cards' (section 41), played by a TABLE operator: X the
+register, Y the velocity, Z the time.
+
+### 46.1 From a track (`Studio::startCube`, `audioCube`)
+
+A POLY or MONO track's sound (its patch, its inserts, its mangles; dry: no sends, no master colour, CLEAN converter) is
+played by an engine of its own at 48 kHz:
+
+- **X**: 8 keys, those the wired preset's KEY route (46.3) puts on each frame: frame x sits at X = 127·x/7, and a key k
+  at X = 64 + 127·0.29·(k − 60)/24, so the keys are 18, 30, 42, 54, 66, 77, 89, 101.
+- **Y**: 4 velocities, 16, 48, 88, 127.
+- **Z**: each note held 3 s and read at make_cube.py's 8 moments: 4, 25, 70, 160, 350, 700, 1400 and 2800 ms.
+
+Each frame is `cubeFrame`: four periods at the note's measured pitch (`pitchOf`, an autocorrelation by FFT, within half
+an octave of the key's, else the key's own), resampled to 1,024 points a period under a Hann window; the harmonics' sizes
+(those under 20 kHz) with Schroeder's phases, one set for every frame, normalised to 0.95. So a frame is one period,
+pitch-synchronous, as the ROM cards' are. Stored as a cube's media (`MEDIA_CUBE`: 512 frames x 1,024 points, 16-bit,
+dims 8 x 4 x 8: 512 KB), in the order x + 8·(y + 4·z).
+
+**Off the audio thread.** The job runs a slice at a time in `idle()`: 4 ms of rendering (1 ms in the browser, where the
+studio runs in the worklet between its blocks), and the reading of each note in a slice of its own. `audioCubeStatus`
+renders a slice too, so a screen that waits for it (`M.audioCube`) moves it on where nothing calls `idle()`. One job at
+a time; `audioCubeCancel` drops it. The status says `cube: {state, done (notes of 32), id}`.
+
+### 46.2 From an AUDIO take (`Studio::cubeFromTake`, `audioCubeTake`)
+
+A take's frames `[from, to)` (the selection, or the clip's trim): one recorded note, so its pitch is measured once
+(past the first tenth of a second), X is that note across all 8, Y tilts its upper partials down as a softer strike
+does (make_cube.py's tilt: harmonic h times h^(−1.1·(1 − vel/127)) at the same 4 velocities), and Z is the 8 moments,
+squeezed into the region when it is shorter than 2.8 s. A region with no pitch (or shorter than a twentieth of a
+second) is refused.
+
+### 46.3 In the song
+
+`song.cubes`: at most 16, each `{name, media, dims: [8, 4, 8]}`. The engine makes each a table set (`cubeWaveSet`: its
+mips built once, off the audio thread, kept by id) added to the song's sets, so a TABLE operator plays it by name as it
+plays a drawn set. It is media (section 44.4): `MK_CUBES` in the tally, in RAM or on the EXPANDED card's disk, unloaded
+(silent) when it does not fit; the song file carries it and puts it back under a new id.
+
+The cube's **sound**, wired as CUBE GRAND is: a TABLE operator on it at X 64, Y 0, Z 127; routes KEY → TABLE X 29,
+VELOCITY → TABLE Y 100, MOD ENV → TABLE Z −100 (the mod envelope: 0 ms attack, 4 s decay, so a note starts at the strike's
+frame and moves along TIME as it sounds); its level envelope held (2 ms, 3 s, 70, 300 ms). It goes on a new POLY track
+named for the cube, or, when every track is taken, onto the source track (an AUDIO take's cube then has no track: the
+status line says to choose it on a TABLE operator). The cube and its track are one undo step.
+
+### 46.4 The screens
+
+- **SAMPLE**: RESAMPLE TO CUBE beside RESAMPLE (RESAMPLING n/32 while it works). **TABLE**: the same, and the song's
+  cubes among the sets, read-only as the ROM's, their pictures (256 points a frame) from the engine (`audioCubePicture`).
+- **AUDIO**: CUBE beside APPLY: the selection, or the clip, as a cube.
+- **LO-RES**: SAMPLE's TAPE view and TABLE's FRAMES view have RESAMPLE TO CUBE; AUDIO's EDIT view has CUBE.
+- **MEMORY** (section 45): CUBES, a kind of its own.
+
+Commands: `table.cube` (global: the chosen track) and `audio.cube`, each `args: {}`.
+
+Tests: `tests/s88audio.cpp` (8 x 4 x 8 frames of 1,024 points; a saw's frame is one period, its second harmonic about
+half its first; harder is brighter and later darker for a sound whose velocity opens its filter and whose envelope
+closes it; no `idle()` slice longer than 20 ms; the song plays the cube by name; the tally; a take's region as a cube),
+`tests/ui/cube.js` (the command on SAMPLE and TABLE, the cube in the song and among the sets with its pictures, its wired
+sound on a new track, one undo step, MEMORY, the song file, AUDIO's CUBE, the lints).
