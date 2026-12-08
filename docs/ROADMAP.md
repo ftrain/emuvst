@@ -429,6 +429,11 @@ audio never waits on a picture and the VST/AU can leave it out.
 - **How it is built**: indexed frames in WebGL textures with the palette looked up in a shader; the microcode compiled
   to shaders after the verifier; clips decoded at import. Web and standalone; the plugin can send its program to a
   window.
+- **Built (2026-12-08, spec 43.7)**: the chip natively and as its own wasm module, bit for bit; the VID tab (four
+  strips: BARS, PLASMA, CYCLE; the five blends; ADSR on notes; the fps and the budget meter), played by the tracks'
+  notes a frame late. **Left, in order**: the chip running whenever the song plays, not only while VID is drawn;
+  the chord track's moves followed; the syllable and level followers; video lanes; the master (TRAILS, ECHO,
+  STROBE, SCANLINES) and the wipe ROM; the other generators (WORDS first); clips; WebGL; then karaoke and RIVER.
 - Done: the VID tab walked by the UI tests; frame checksums as its goldens; RIVER's karaoke video rendered and
   watched by Paul; the library's credits complete.
 
@@ -460,6 +465,12 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 - What LO-RES learns from it: the where-am-I, the one-key transport, spoken values.
 - Done: the design reviewed with Paul **(Paul)**; a first surface that makes a pattern and a song by keyboard alone.
 
+### LO-RES touch routes (2026-12-08)
+
+- The LO-RES touch walk (seed 1988) misses `lane.shape` and `lane.intensity` (new with lane shapes, 4cd4b2e) and
+  `insert.keyHp` (missed on some seeds before). Each needs a route a finger finds, or a scripted touch test in
+  tests/ui/lores.js; then commands-covered-lores.json regenerated.
+
 ### Modern skins (Paul, 2026-12-07)
 
 - Skins beside the 1988 look: the same pages and commands, drawn modern (flat, high-resolution type and vectors, light
@@ -472,9 +483,3 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 
 - The reverbs' energy computed from the program (review change 6) instead of the measured table.
 - The fitted tables (`SmartMixFit.h`, `SmartMixPresets.h`) retired once nothing needs them.
-
-## LO-RES touch routes (2026-12-08)
-
-- The LO-RES touch walk (seed 1988) misses `lane.shape` and `lane.intensity` (new with lane shapes, 4cd4b2e) and
-  `insert.keyHp` (missed on some seeds before). Each needs a route a finger finds, or a scripted touch test in
-  tests/ui/lores.js; then commands-covered-lores.json regenerated.
