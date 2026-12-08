@@ -471,6 +471,35 @@ static void title() {
   CHECK(p.frameCost() > 2 * 36 * W, "the pitch bars' band costs");
 }
 
+// The crawl (43.12): the band at the bottom, the text coming in from the right and moving left, round again once gone
+static void crawl() {
+  Chip c;
+  Picture before;
+  c.render(0, before);
+  c.crawl.text = "COMMUNITY NOTICES", c.crawl.speed = 32;
+  auto fgAt = [&](int t, int &minX) {
+    Picture p; c.render(t, p); int n = 0; minX = W;
+    for (int y = Crawl::Y0 + 1; y < Crawl::Y1; ++y) for (int x = 0; x < W; ++x) if (p.px[size_t(y * W + x)] == widen(c.crawl.fg)) ++n, minX = std::min(minX, x);
+    return n;
+  };
+  int x0 = 0, x1 = 0, x2 = 0;
+  CHECK(fgAt(0, x0) == 0, "at its start the text is just off the right edge");
+  int n1 = fgAt(60, x1), n2 = fgAt(90, x2);
+  CHECK(n1 > 20 && x1 < W && x2 < x1, "it comes in and moves left: %d letters' dots at %d, then at %d", n1, x1, x2);
+  CHECK(n2 >= n1, "more of it in view as it comes: %d %d", n1, n2);
+  const int run = (W + int(c.crawl.text.size()) * 6 + 40) * 16 / c.crawl.speed;
+  int xr = 0; fgAt(60 + run, xr);
+  CHECK(xr == x1, "round again once it has gone by: %d %d", x1, xr);
+  Picture p; c.render(60, p);
+  bool aboveSame = true;
+  for (int i = 0; i < Crawl::Y0 * W; ++i) aboveSame = aboveSame && p.px[size_t(i)] == before.px[size_t(i)];
+  CHECK(aboveSame, "nothing above the band touched");
+  CHECK(c.frameCost() >= 2u * (Crawl::Y1 - Crawl::Y0) * W, "the band costs");
+  c.crawl.text.clear();
+  Picture off; c.render(60, off);
+  CHECK(off.checksum() == before.checksum(), "no text: no band");
+}
+
 static void clips() {
   Chip c;
   Clip &k = c.clips[2];
@@ -558,6 +587,7 @@ int main() {
   patterns();
   master();
   title();
+  crawl();
   clips();
   level();
   determinism();

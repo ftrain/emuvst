@@ -155,6 +155,18 @@ struct Title {        // the karaoke lines (43.8): the one sung, the next; how f
   bool on() const { return !line1.empty() || !line2.empty() || dots > 0 || !bars.empty(); }
 };
 void titleDraw(const Title &title, Picture &pic);  // (Type.cpp)
+// The crawl (43.12, the cable channel): a band along the bottom (lines 186 to 199) where a line of the chip's 5x7
+// letters runs right to left, over and over, as the information channels ran it. The text moves `speed` sixteenths of
+// a pixel a frame period from the frame it was set; between the band's two rules, in the band's colour.
+struct Crawl {
+  std::string text;
+  int speed = 32;        // 1/16 px a frame period (32: 2 px, 60 px a second at 30 fps)
+  int start = 0;         // the frame period the text was set
+  Rgb12 bg = 0x018, fg = 0xFF0;
+  bool on() const { return !text.empty(); }
+  static constexpr int Y0 = 186, Y1 = H;
+};
+void crawlDraw(const Crawl &crawl, int t, Picture &pic);  // (Type.cpp)
 
 // ---- the budget (43.1) --------------------------------------------------------------------------------------------
 int genCost(Gen g);      // cycles a pixel
@@ -167,6 +179,7 @@ class Chip {
   std::array<Channel, CHANNELS> ch;
   Master master;
   Title title;
+  Crawl crawl;
   std::array<Clip, CLIP_SLOTS> clips;
 
   uint32_t budget() const { return CLOCK_HZ / uint32_t(fps_); }

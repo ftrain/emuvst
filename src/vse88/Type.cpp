@@ -543,4 +543,30 @@ void titleDraw(const Title &tl, Picture &pic) {
   }
 }
 
+// The crawl: the band filled, a rule of the text's colour along its top, the text in the chip's letters with a hard
+// black shadow, at x = W - how far it has come, wrapped round once it has gone by (the text, then a gap of 40 px).
+void crawlDraw(const Crawl &cr, int t, Picture &pic) {
+  const Rgb15 bg = widen(cr.bg), fg = widen(cr.fg), shadow = rgb15(0, 0, 0);
+  for (int y = Crawl::Y0; y < Crawl::Y1; ++y)
+    for (int x = 0; x < W; ++x) pic.px[size_t(y * W + x)] = y == Crawl::Y0 ? fg : bg;
+  const int len = int(cr.text.size()) * 6 + 40, run = W + len;
+  const int moved = (t - cr.start) * cr.speed / 16, x0 = W - ((moved % run) + run) % run, base = Crawl::Y0 + 3;
+  for (int i = 0; i < int(cr.text.size()); ++i) {
+    int cx = x0 + i * 6;
+    if (cx + 6 < 0 || cx >= W) continue;
+    for (int row = 0; row < 7; ++row) {
+      uint8_t bits = glyphRow(cr.text[size_t(i)], row);
+      for (int col = 0; col < 5; ++col) {
+        if (!((bits >> (4 - col)) & 1)) continue;
+        int X = cx + col, Y = base + row * 1 + row / 2;  // (7 rows drawn in 10 lines: every other row doubled)
+        auto put = [&](int xx, int yy, Rgb15 c, int h) { for (int k = 0; k < h; ++k) if (xx >= 0 && xx < W && yy + k > Crawl::Y0 && yy + k < Crawl::Y1) pic.px[size_t((yy + k) * W + xx)] = c; };
+        int h = (row & 1) ? 2 : 1;
+        put(X + 1, Y + 1, shadow, h);
+        put(X, Y, fg, h);
+      }
+    }
+  }
+}
+
 }  // namespace vse88
+

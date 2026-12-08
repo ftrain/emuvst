@@ -268,7 +268,8 @@ function newSong(name, o = {}) {
     } catch (e) { tell("Couldn't make it: " + e.message); }
   });
 }
-V.bandBuild = name => newSong(name, { play: false }); // (tools and tests: the song made, nothing played)
+V.bandBuild = name => newSong(name, { play: false });
+V.bandMake = (name, seed) => serial(() => makeSong(name, seed)); // (CHANNEL: a song made, nothing else touched) // (tools and tests: the song made, nothing played)
 // MIX IN: this song pushed toward the genre by the amount; heard at once (playing: from the next bar, where it is)
 function mixIn(name) {
   return serial(async () => {

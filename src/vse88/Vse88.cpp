@@ -443,6 +443,7 @@ uint32_t Chip::frameCost() const {
   if (master.scan > 0) cost += PIXELS / 2;
   if (title.on()) cost += 2 * 20 * W;
   if (!title.bars.empty()) cost += 2 * 36 * W;  // the pitch bars' band
+  if (crawl.on()) cost += 2 * (Crawl::Y1 - Crawl::Y0) * W;  // the crawl's band
   return cost;
 }
 
@@ -558,6 +559,7 @@ void Chip::drawMaster(int t, Picture &pic) {
     }
   }
   if (title.on()) drawTitle(pic);
+  if (crawl.on()) crawlDraw(crawl, t, pic);
   if (m.scan > 0)
     for (int y = 1; y < H; y += 2)
       for (int x = 0; x < W; ++x) {

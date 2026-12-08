@@ -149,7 +149,7 @@ C.defs('global', [
   { id: 'keys.play', args: { n: 'int', on: 'bool?', tap: 'bool?', vel: 'int?' }, label: 'PLAY A KEY', icon: 'piano', tip: 'Play the note. Lower on the key is louder', gen: (c, r) => ({ n: 36 + Math.floor(r() * 48), vel: 100, tap: true }),
     run: (c, a) => { if (M.start) M.start(); if (a.on || a.tap) { M.liveNoteOn(c.t, a.n, a.vel || 100); U.sample.last = a.n; } if (a.tap || a.on === false) M.liveNoteOff(c.t, a.n); } },
   // presets, by where you are (V.presetPicker): only what fits
-  { id: 'preset.load', args: { for: 'str', name: 'str', pad: 'int?', slot: 'int?', t: 'int?' }, label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!V.presetPicker(a).items.find(i => i.name === a.name),
+  { id: 'preset.load', args: { for: 'str', name: 'str', pad: 'int?', slot: 'int?', t: 'int?' }, label: (c, a) => a.name || 'A PRESET', icon: 'star', when: (c, a) => !!V.presetPicker(a).items.find(i => i.name === a.name) && (a.for !== 'pad' || (M.song.tracks[a.t != null ? a.t : U.track] || {}).mode === 3), // (a drum sound goes on a pad: a drum track's)
     tip: (c, a) => { const pk = V.presetPicker(a), it = pk.items.find(i => i.name === a.name); return it && it.rec && it.rec.about ? it.rec.about : it ? 'Load ' + it.name + (it.cat ? ' (' + it.cat + ')' : '') + ' into ' + ({ kit: 'the kit', pad: 'pad ' + ((a.pad != null ? a.pad : U.pad) + 1), patch: 'the sound', insert: 'insert slot ' + ((a.slot || 0) + 1), fx: 'effect slot ' + 'ABC'[a.slot || 0], mangles: 'the mangles', grooves: 'the pattern' })[pk.for] : 'Load a preset'; }, // a preset with a note (its about: spec 37.1) says that instead
     gen: (c, r) => { const fors = (c.drum ? ['kit', 'pad'] : ['patch']).concat(['insert', 'fx', 'mangles', 'grooves']), f = fors[Math.floor(r() * fors.length)], cx = { for: f, slot: f === 'fx' ? Math.floor(r() * 3) : 0, pad: f === 'pad' ? Math.floor(r() * 8) : undefined }, it = V.presetPicker(cx).items; return it.length ? Object.assign(cx, { name: it[Math.floor(r() * it.length)].name }) : null; },
     run: (c, a) => { const it = V.presetPicker(a).items.find(i => i.name === a.name); if (!it) return []; K.say('Loaded ' + it.name); return V.presetOps(a, it.rec); } },
@@ -387,6 +387,7 @@ const LEGACY = {}; // pages not yet converted to commands: none (the lint fails 
 function draw() {
   K.hits = []; K.panels = []; K.bars = []; K.transient = null;
   if (BS && BS.draw()) return; // the start-up screen, while the machine starts (ui/os/boot.js)
+  if (V.channel && V.channel.on()) V.channel.step(K.now()); // CHANNEL: the next slot when this one has run (43.12)
   if (V.vid && M.song) V.vid.background(K.now()); // the VSE-88 runs while a song that uses it plays, whatever the page (43.8)
   if (V.lo && V.lo.frame()) { if (V.drawDrop) V.drawDrop(); return; } // LO-RES (320 x 200, ui/os/lores/): its own frame, the same commands
   G.begin();

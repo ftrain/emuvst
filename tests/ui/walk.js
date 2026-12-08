@@ -84,8 +84,8 @@ module.exports = (H, assert) => {
   // build made to look at) may: Paul's "out of nowhere the river song just starts playing". A click on a section or on
   // the ruler is the PLAY he asked for there: "Clicking a bar above the patterns should move to the beginning of that
   // section and start playing". COMPOSE's NEW SONG, ANOTHER, MIX IN and a double-click on a genre play what they make
-  // (Paul: to hear it at once, docs/STELLATE88.md 34)
-  const STARTS = new Set(['transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
+  // (Paul: to hear it at once, docs/STELLATE88.md 34); VID's SIGN ON puts the cable channel on the air (43.12)
+  const STARTS = new Set(['vid.cable', 'transport.toggle', 'transport.play', 'transport.loop', 'transport.rec', 'sample.resample', 'section.launch', 'arrange.locate', 'band.newSong', 'band.another', 'band.mixIn', 'band.play']);
   async function run(step) {
     const c = C.get(step.id); if (!c || !inForce(c) || !C.when(step.id, step.args)) return 'skip';
     const stopped = V.chart().state === 'STOPPED' && !V.playing(), n0 = H.calls.length;
@@ -149,6 +149,7 @@ module.exports = (H, assert) => {
       const step = { id, args: Object.assign({}, args, { open: undefined }) };
       taken.push(step);
       const res = await run(step);
+      if (V.channel && V.channel.on()) V.channel.stop(); // (VID's SIGN ON: the cable channel signed off at once, or its songs would come in on their own)
       if (res === 'skip') continue;
       seenEdge.add(from + '|' + id);
       const to = node(), e = from + '\u0000' + to; if (!edges.has(e)) edges.set(e, new Set()); edges.get(e).add(id);

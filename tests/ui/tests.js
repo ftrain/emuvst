@@ -36,6 +36,7 @@ module.exports = (H, assert) => {
         H.page(p.key); const h = H.hit(id); if (!h) continue;
         const [x, y] = H.center(h); H.click(x, y); clicked++;
         closeAll(); if (U.page !== p.key) V.go(p.key);
+        if (V.channel && V.channel.on()) V.channel.stop(); // (VID's SIGN ON: the cable channel would run on through the rest)
         if (M.song.tracks.length < 2) V.setSong(saved);
       }
       await H.tick(1);

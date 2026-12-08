@@ -218,5 +218,57 @@ module.exports = (H, assert) => {
     assert.deepStrictEqual(S.validate(M.song), [], 'valid at the end');
     V.setSong(JSON.stringify(start), 'BACK'); H.frames(2); H.page('notes');
   };
+  // CABLE (43.12): a night on the air, unattended: the ident on each hour, an ad after each song, the crawl on the chip,
+  // nothing piling up; the song you had back when it signs off. The band's songs made small and fast here (one made by
+  // the real band first, to show the path), the wall clock the test's.
+  T['vid: the cable channel runs a night unattended: idents on the hour, ads between songs, the crawl, no undo steps, your song back'] = async () => {
+    const vid = V.vid, CH = V.channel, keep = M.songJSON ? M.songJSON() : JSON.stringify(M.song), make0 = V.bandMake, wall0 = CH.wall;
+    vid.useFactory(require(path.join(UI, 'vse88.js'))); vid.wasmBinary = fs.readFileSync(path.join(UI, 'vse88.wasm'));
+    H.page('vid'); await vid.load(); await H.tick(3); H.page('notes'); assert(vid.ready(), 'the chip');
+    let wall = new Date(2026, 11, 8, 22, 40).getTime(), now = 1000;
+    CH.wall = () => wall;
+    try {
+      // one slot with the real band
+      const real = await V.bandMake(V.band.genres()[0].name, 7); assert(real && real.tracks.length && real.sections.length, 'the band makes a song for the channel');
+      let made = 0;
+      V.bandMake = async (genre, seed) => { ++made; const s = JSON.parse(JSON.stringify(real)); s.bpm = 90 + seed % 60; s.sections = [{ scene: s.scenes[0].id, bars: 16 + seed % 48 }]; return s; };
+      C.exec('vid.cableScroll', { value: 'happy birthday dorothy' });
+      await CH.start(now);
+      assert(CH.on() && CH.st().phase === 'ident', 'it signs on with the ident: ' + CH.st().phase);
+      assert(!V.canUndo(), 'no undo step');
+      const kinds = [], end = new Date(2026, 11, 9, 6, 5).getTime();
+      let guard = 0;
+      while (wall < end && guard++ < 2000) {
+        const dt = CH.st().until - now; now += dt; wall += dt;
+        assert(!CH.step(now - 1), 'nothing before its time');
+        await CH.next(now); kinds.push(CH.st().phase + '@' + new Date(wall).getHours() + ':' + String(new Date(wall).getMinutes()).padStart(2, '0'));
+      }
+      const idents = kinds.filter(k => k.startsWith('ident')), songs = kinds.filter(k => k.startsWith('song'));
+      assert.strictEqual(idents.length, 8, 'an ident each hour from 11 PM to 6 AM: ' + idents.join(' '));
+      assert(idents.every(k => /@\d+:0\d$/.test(k)), 'each in the first minutes of its hour: ' + idents.join(' '));
+      assert(songs.length > 40, 'songs all night: ' + songs.length);
+      for (let i = 1; i < kinds.length; ++i) if (kinds[i - 1].startsWith('song')) assert(!kinds[i].startsWith('song'), 'an ad or the ident after each song: ' + kinds.slice(i - 2, i + 1));
+      assert(kinds.filter(k => k.startsWith('ad')).length >= songs.length - 8, 'the ads between');
+      assert(!V.canUndo(), 'still no undo steps after ' + made + ' songs made');
+      assert(CH.st().log.length <= CH.LOG, 'the log kept short: ' + CH.st().log.length);
+      // the crawl: the time, the temperature, the operator's line; drawn by the chip along the bottom
+      const cr = CH.crawl; assert(cr && /\d+:\d\d AM/.test(cr.text) && /TEMP \d+F/.test(cr.text) && /HAPPY BIRTHDAY DOROTHY/.test(cr.text), 'the crawl says: ' + (cr && cr.text));
+      vid.step(70); const px = vid.rgba(); let band = 0, above = 0;
+      for (let x = 0; x < 320; ++x) { const k = (195 * 320 + x) * 4; band += px[k] > 200 && px[k + 1] > 200 && px[k + 2] < 80 ? 1 : 0; }
+      for (let x = 0; x < 320; ++x) { const k = (186 * 320 + x) * 4; above += px[k] > 200 && px[k + 1] > 200 && px[k + 2] < 80 ? 1 : 0; }
+      assert(band > 5 && above === 320, 'the crawl on the picture: its rule and its letters (' + above + ', ' + band + ')');
+      assert.deepStrictEqual(S.validate(M.song), [], 'what is on the air is a valid song');
+      // a slot that cannot be made is passed over, and the channel goes on
+      V.bandMake = async () => { throw new Error('the disk is full'); };
+      const n0 = CH.st().n; now = CH.st().until; await CH.next(now); assert(CH.on() && /passed over/.test(CH.st().log[CH.st().log.length - 1]), 'passed over');
+      V.bandMake = async (genre, seed) => { const s = JSON.parse(JSON.stringify(real)); s.sections = [{ scene: s.scenes[0].id, bars: 8 }]; return s; };
+      now = CH.st().until; await CH.next(now); assert(CH.st().n === n0 + 2 && !/passed over/.test(CH.st().log[CH.st().log.length - 1]), 'and on to the next');
+      // sign off: the song you had, the crawl gone
+      C.exec('vid.cable'); assert(!CH.on() && CH.crawl === null, 'off the air');
+      assert.strictEqual(M.songJSON ? M.songJSON() : JSON.stringify(M.song), keep, 'your song back');
+      C.exec('vid.view', { value: 5 }); H.page('vid'); assert(H.hit('vid.cable') && H.texts.some(x => x.s === 'OFF THE AIR'), 'the CABLE view');
+      C.exec('vid.view', { value: 0 });
+    } finally { V.bandMake = make0; CH.wall = wall0; if (CH.on()) CH.stop(); CH.st().scroll = ''; H.frames(2); H.page('notes'); }
+  };
   return T;
 };

@@ -78,7 +78,7 @@ vid.inUse = s => !!(s && (s.video || s.tracks.some(t => (t.vid | 0) > 0)));
 // ======================================================================= the screen's state: the channel whose card shows, the view
 // (and WIPES: the wipe sheet, its family and page, the cue it picks for)
 St.SHAPE.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 };
-vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES', 'WIPES'];
+vid.VIEWS = ['CHANNELS', 'MASTER', 'CLIPS', 'CUES', 'WIPES', 'CABLE'];
 vid.ui = () => U.vid || (U.vid = { sel: 0, view: 0, fam: 0, page: 0, cue: 0 });
 
 // ======================================================================= clips (43.8): quantised, run-length coded
@@ -247,7 +247,7 @@ vid.ready = () => !!mod;
 
 // strings into the chip: written at its buffer, then named (a channel's WORDS, the title's two lines)
 const putText = str => { const p = mod._vse_buf(), b = String(str).slice(0, 255); for (let i = 0; i < b.length; ++i) mod.HEAPU8[p + i] = b.charCodeAt(i) & 127; return b.length; };
-let textNow = ['', '', '', ''], titleNow = '';
+let textNow = ['', '', '', ''], titleNow = '', crawlNow = null;
 // the clips into the chip's clip memory, when they change (and after the chip starts again)
 let clipsKey = null;
 const clipKey = s => vid.clips(s).map(c => c ? c.name + ':' + c.n + ':' + c.data.length + ':' + c.data.slice(-16) : '').join('|');
@@ -315,6 +315,9 @@ const push = s => {
   const every = STROBE_BEATS[mm.strobe | 0] * 4, beat = every && play ? Math.floor(pos / every) : -1;
   mod._vse_master(MS.STROBE, beat >= 0 && beat !== strobeAt ? 1 : 0); strobeAt = beat;
   title(s, play);
+  // the crawl (43.12): CHANNEL's line along the bottom, when it runs
+  const cr = V.channel && V.channel.on() ? V.channel.crawl : null, ck = cr ? cr.text + '|' + cr.speed + '|' + cr.bg + '|' + cr.fg : '';
+  if (ck !== crawlNow) { crawlNow = ck; mod._vse_crawl(cr ? putText(cr.text) : 0, cr ? cr.speed : 0, cr ? cr.bg : 0, cr ? cr.fg : 0); }
   loadClips(s);
   return v.fps === 25 ? 25 : 30;
 };
@@ -366,7 +369,9 @@ const notesOf = (t, p) => {
   if (!pending.has(key)) {
     pending.add(key);
     const done = n => { pending.delete(key); rendered.set(key, Array.isArray(n) ? n : []); if (rendered.size > 64) rendered.delete(rendered.keys().next().value); };
-    try { Promise.resolve(M.call ? M.call('render', t, p) : L.localBake(M.song, t, p)).then(r => done(Array.isArray(r) ? r : L.localBake(M.song, t, p)), () => done(L.localBake(M.song, t, p))); }
+    // (baked here if the engine has none: by then the song may have lost the track, or its pattern)
+    const bake = () => { try { return M.song.tracks[t] ? L.localBake(M.song, t, p) : []; } catch (e) { return []; } };
+    try { Promise.resolve(M.call ? M.call('render', t, p) : bake()).then(r => done(Array.isArray(r) ? r : bake()), () => done(bake())); }
     catch (e) { done([]); }
   }
   return null;
@@ -421,7 +426,7 @@ vid.step = (n = 1) => {
   if (!mod) return 0;
   const s = M.song;
   let fps = vid.of(s).fps === 25 ? 25 : 30;
-  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; clipsKey = null; }
+  if (fps !== fpsNow) { mod._vse_init(fps); fpsNow = fps; follow.length = 0; textNow = ['', '', '', '']; titleNow = ''; crawlNow = null; clipsKey = null; }
   let drew = 0;
   for (let i = 0; i < n; ++i) { push(s); followNotes(s); drew += mod._vse_tick(); }
   if (drew) dirty = true;

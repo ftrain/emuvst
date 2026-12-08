@@ -88,6 +88,11 @@ C.defs('vid', NUMS.map(n => { const d = Object.assign({}, n); delete d.range; de
   { id: 'vid.sel', args: { ch: 'int' }, label: 'A CHANNEL', noIcon: 'its strip', tip: (c, a) => 'Show the channel\'s card' + nth(a), on: (c, a) => vid.ui().sel === (a.ch | 0), gen: chGen, run: (c, a) => { vid.ui().sel = K.clamp(a.ch | 0, 0, 3); } },
   { id: 'vid.view', args: { value: 'int' }, label: 'VID VIEW', noIcon: 'a choice', tip: (c, a) => a.value != null ? 'Show ' + vid.VIEWS[K.clamp(a.value | 0, 0, NV - 1)] : 'What the right side shows',
     get: () => vid.ui().view | 0, gen: (c, r) => ({ value: rnd(r, NV) }), run: (c, a) => { vid.ui().view = K.clamp(a.value | 0, 0, NV - 1); } },
+  // CABLE (43.12): the information channel, run unattended
+  { id: 'vid.cable', args: {}, label: 'CABLE CHANNEL', icon: 'power', tip: 'Songs without end, ads, a crawl. Your song comes back after',
+    on: () => !!(V.channel && V.channel.on()), gen: () => ({}), run: () => { if (V.channel.on()) V.channel.stop(); else V.channel.start(K.now()); } },
+  { id: 'vid.cableScroll', args: { value: 'str' }, label: 'YOUR LINE', noIcon: 'text', tip: 'A line of your own in the crawl', get: () => V.channel.st().scroll,
+    gen: (c, r) => ({ value: ['', 'HAPPY BIRTHDAY DOROTHY', 'SNOW DAY: NO SCHOOL'][rnd(r, 3)] }), run: (c, a) => { V.channel.st().scroll = String(a.value || '').toUpperCase().slice(0, 60); } },
   // the wipe sheet: its family, its page, the cue it picks for
   { id: 'vid.wipeFam', args: { value: 'int' }, label: 'WIPE FAMILY', noIcon: 'a choice', tip: 'Which family of wipes the sheet shows', get: () => vid.ui().fam | 0,
     gen: (c, r) => ({ value: rnd(r, vid.wipeFamilies()) }), run: (c, a) => { const u = vid.ui(); u.fam = K.clamp(a.value | 0, 0, vid.wipeFamilies() - 1); u.page = 0; } },
@@ -148,6 +153,7 @@ function draw(r) {
   else if (ui.view === 2) clips(sx, top, sw, h, s);
   else if (ui.view === 3) cues(sx, top, sw, h, s);
   else if (ui.view === 4) wipes(sx, top, sw, h, s);
+  else if (ui.view === 5) cable(sx, top, sw, h);
   else {
     const sh = 70;
     CH.forEach(i => strip(i, sx, top + i * (sh + 4), sw, sh, s, ui.sel === i));
@@ -293,6 +299,17 @@ function wipes(x, y, w, h, s) {
   });
   if (pages > 1) K.seg('vid.wipePage', x + 8, y + h - 24, Math.min(w - 16, pages * 34), 18, Object.assign(bind('vid.wipePage', {}), { opts: Array.from({ length: pages }, (_, p) => String(p + 1)) }));
   else K.elide('vid.wcount', x + 8, y + h - 15, w - 16, list.length + ' WIPES · ' + vid.WIPE_COUNT + ' IN ALL', 'g5', 'small');
+}
+
+// CABLE (43.12): on and off, the operator's line, what is on and the log
+function cable(x, y, w, h) {
+  panel(x, y, w, h, 'CABLE CHANNEL');
+  const st = V.channel.st(), cs = K.cols(x + 8, w - 16, ['1fr', '1fr'], 10);
+  K.button('vid.cable', x + 8, y + 26, cs[0][1], 18, { cmd: 'vid.cable', label: st.on ? 'SIGN OFF' : 'SIGN ON', icon: 'power', col: 'amber', ink: 'black' });
+  K.textField('vid.cableScroll', x + 8, y + 50, w - 16, 18, Object.assign(bind('vid.cableScroll', {}), { label: 'LINE', lw: 40, set: v => C.exec('vid.cableScroll', { value: v }), allowEmpty: true, max: 60, placeholder: 'a line of your own…' }));
+  K.elide('vid.cableNow', x + 8, y + 84, w - 16, st.on ? (st.making ? 'MAKING THE NEXT…' : 'ON AIR: ' + (st.log[st.log.length - 1] || '')) : 'OFF THE AIR', st.on ? 'amber' : 'g5', 'small');
+  const lines = Math.max(0, Math.floor((h - 108) / 14));
+  st.log.slice(-lines).reverse().forEach((l, k) => K.elide('vid.cableLog' + k, x + 8, y + 104 + k * 14, w - 16, l, 'g5', 'small'));
 }
 
 function budget(x, y, w, h) {

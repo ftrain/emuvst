@@ -104,6 +104,17 @@ VSE_API void vse_title(int n1, int n2, int sung, int frac, int dots) {
   t.sung = sung < 0 ? 0 : sung, t.frac = frac < 0 ? 0 : frac > 255 ? 255 : frac, t.dots = dots < 0 ? 0 : dots > 4 ? 4 : dots;
 }
 
+// The crawl (43.12): the n bytes written run along the bottom at speed (1/16 px a frame period), in the band's colour
+// and the text's (12-bit); n 0 takes it away. New text starts from the right; the same text goes on where it was.
+VSE_API void vse_crawl(int n, int speed, int bg, int fg) {
+  vse88::Chip &c = the();
+  n = n < 0 ? 0 : n > 255 ? 255 : n;
+  std::string s(text, size_t(n));
+  if (s != c.crawl.text) c.crawl.text = s, c.crawl.start = c.frameNo();
+  c.crawl.speed = speed < 0 ? 0 : speed > 256 ? 256 : speed;
+  c.crawl.bg = vse88::Rgb12(bg < 0 ? 0 : bg > 4095 ? 4095 : bg), c.crawl.fg = vse88::Rgb12(fg < 0 ? 0 : fg > 4095 ? 4095 : fg);
+}
+
 // Clip memory: slot's frames made (each PIXELS bytes) and its palette (256 12-bit words), for the screen to fill.
 VSE_API int vse_clip_alloc(int slot, int frames) {
   if (slot < 0 || slot >= vse88::CLIP_SLOTS) return 0;
