@@ -49,3 +49,16 @@ foreach(t s88test s88sound s88round3 s88v3 s88voice s88eq)
   target_compile_definitions(${t} PRIVATE S88_UI_DIR="${CMAKE_SOURCE_DIR}/ui" S88_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests" S88_CPU_SCALE=12)
   add_test(NAME ${t} COMMAND ${t} WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 endforeach()
+
+# fuzz_vse: the VSE-88's C API, as the screen drives it (no corpus: it starts from nothing)
+add_library(vse88_san STATIC ${CMAKE_SOURCE_DIR}/src/vse88/Vse88.cpp ${CMAKE_SOURCE_DIR}/src/vse88/Wipes.cpp ${CMAKE_SOURCE_DIR}/src/vse88/Type.cpp ${CMAKE_SOURCE_DIR}/src/vse88/VseApi.cpp)
+target_compile_features(vse88_san PUBLIC cxx_std_17)
+target_compile_options(vse88_san PUBLIC ${SAN} PRIVATE -fsanitize=fuzzer-no-link)
+target_link_options(vse88_san PUBLIC -fsanitize=address,undefined)
+add_executable(fuzz_vse ${CMAKE_SOURCE_DIR}/tests/fuzz/fuzz_vse.cpp)
+target_link_libraries(fuzz_vse PRIVATE vse88_san)
+target_compile_options(fuzz_vse PRIVATE -fsanitize=fuzzer)
+target_link_options(fuzz_vse PRIVATE -fsanitize=fuzzer)
+add_test(NAME fuzz_vse_smoke
+  COMMAND ${CMAKE_COMMAND} -E env ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+    $<TARGET_FILE:fuzz_vse> -runs=2000 -seed=1 -max_len=4096 ${CMAKE_SOURCE_DIR}/tests/fuzz/regressions/vse)

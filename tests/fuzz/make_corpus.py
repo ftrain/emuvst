@@ -107,6 +107,7 @@ def walk(x):
     elif isinstance(x, str) and len(x) < 20 and x.isupper(): words.add(x)
 for f in songs: walk(J('songs', f))
 walk(patches[:40]); walk(mangles); walk(inserts)
+words.update(['shape', 'intensity', 'STEP', 'GLIDE', 'CURVE', 'RISE', 'FALL']) # (lane shapes, 14.1: no demo song has them yet)
 with open(os.path.join(OUT, 'song.dict'), 'w') as f:
     for w in sorted(words):
         if all(32 <= ord(c) < 127 and c not in '"\\' for c in w): f.write('"%s"\n' % ('\\"' + w + '\\"'))
