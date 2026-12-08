@@ -370,7 +370,9 @@ void Engine::start(int t, int vi, int note, int vel, const Patch& P0, bool drum,
             s.tOn = false;
             s.mt = 0;
             s.mp[0] = s.mp[1] = s.mp[2] = 0;
-            if (o.morph.on && o.morph.n > 0 && o.tab != nullptr) morphAt(o.morph, *o.tab, 0, bpm, s.mp);
+            if (o.morph.on && o.morph.mode == MORPH_AUTO && o.morph.n > 0 && o.tab != nullptr) morphAt(o.morph, *o.tab, 0, bpm, s.mp);
+            s.me = 0;
+            s.mst = 1;
             break;
         case OP_PLUCK: { // the string, excited: a burst of noise one period long, shaped by the excitation
             PluckState& pl = s.pl;
@@ -813,7 +815,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
             cc.vowelShift = clampf(o.vowel / 64 + vowel, -1, 1);
             cc.sqX = clampf(o.pos + tpos, 0, 127);
             cc.sqY = clampf(o.posY + tLane[1] + tposY, 0, 127);
-            if (o.morph.on && o.morph.n > 0) { // the vowel square's path (the cube's automorph, on a square of 128 x 128)
+            if (o.morph.on && o.morph.mode == MORPH_AUTO && o.morph.n > 0) { // the vowel square's path (the cube's automorph, on a square of 128 x 128)
                 static const WaveSet square = [] { WaveSet w; w.frames = 128 * 128; w.dims[0] = 128; w.dims[1] = 128; w.dims[2] = 1; return w; }();
                 OpState& vs = v.ops[vo];
                 vs.mt += double(n) / sr * 1000;
@@ -950,10 +952,18 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
         }
         case OP_TABLE: {
             const WaveSet* ws = o.tab != nullptr ? o.tab : &builtinTableRom()->sets[0];
-            const bool morphing = o.morph.on && o.morph.n > 0;
+            const bool morphing = o.morph.on && o.morph.mode == MORPH_AUTO && o.morph.n > 0;
             if (morphing) { // the morph: a path through the lattice, restarted per note
                 s.mt += dt * 1000;
                 morphAt(o.morph, *ws, s.mt, bpm, s.mp);
+            }
+            float envAdd[3] = { 0, 0, 0 };
+            if (o.morph.on && o.morph.mode == MORPH_ENV) { // MORPH as an envelope (14.8): an ADSR on one axis, released with the operator
+                const Env& e = o.morph.env;
+                if (s.st == 4 || s.st == 0) s.me -= s.me * float(1 - s.mMe.exp(-4.6 * n / std::max(1.0, e.r * esr / 1000)));
+                else if (s.mst == 1) { s.me += float(n / std::max(1.0, e.a * esr / 1000)); if (s.me >= 1) { s.me = 1; s.mst = 2; } }
+                else s.me += (e.s / 100 - s.me) * float(1 - s.mMe.exp(-4.6 * n / std::max(1.0, e.d * esr / 1000)));
+                envAdd[std::clamp(o.morph.axis, 0, 2)] = o.morph.depth / 100 * 127 * s.me;
             }
             // the operator's own point (X Y Z and a lane), glided through two 5 ms lags (no corner where a step starts or
             // ends): a step (a slider's new song, a lane's next step) takes ~15 ms; still, it is exactly where it is set
@@ -967,7 +977,7 @@ bool Engine::voiceControl(Voice& v, int i, VoiceBlock& b) {
                     if (std::fabs(own[a] - s.tbase[a]) < 1e-3f && std::fabs(own[a] - s.tmid[a]) < 1e-3f) s.tmid[a] = s.tbase[a] = own[a];
                 }
             }
-            const float axis[3] = { s.tbase[0] + tRoute[0], s.tbase[1] + tRoute[1], s.tbase[2] + tRoute[2] };
+            const float axis[3] = { s.tbase[0] + tRoute[0] + envAdd[0], s.tbase[1] + tRoute[1] + envAdd[1], s.tbase[2] + tRoute[2] + envAdd[2] };
             float pt[3];
             for (int a = 0; a < 3; ++a) {
                 const float span = float(std::max(1, ws->dims[a]) - 1);

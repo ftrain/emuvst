@@ -173,32 +173,38 @@ P('KEYS', 'HARPSICHORD', { filter: 'OFF', ops: [smp('HARPSICHORD', { env: env(0,
 P('KEYS', 'CLAVINET', { filter: 'BAND', cut: 58, res: 30, ops: [smp('CLAVINET', { env: env(0, 1500, 20, 100) })], mod: [route('VEL', 'CUT', 30)] });
 // the ROM cards (section 41): a cube a voice, played the way the card's cubes were cut. KEY moves X to the register
 // (a cube's eight notes span lo..hi: X is (note - lo) / (hi - lo) of the way, so KEY's +-24 semitones route at
-// 2400 / (hi - lo) percent, centred on middle C's place), VELOCITY moves Y, the MOD ENV walks Z from the strike into
-// the decay. Two cube voices a hair apart beat as strings do; a SAMPLE operator under them plays only the first 60 ms
-// of the library's recording: the hammer, the tine's tick, the quill, the pick, as LA synthesis did.
-const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF', menv: env(0, o.z, 0, 300),
-  ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: 127, unison: o.beat ? 2 : 1, detune: o.beat || 12, env: env(0, o.d, o.s || 0, o.r), vel: 75 }),
+// 2400 / (hi - lo) percent, centred on middle C's place), VELOCITY moves Y, and MORPH, the operator's envelope on the
+// table (roadmap 14.8), walks Z, TIME, from the strike into the decay: Z sits at 127 and the envelope's peak (depth -100)
+// pulls it to 0, the strike; it decays over z ms to its sustain, `zs` percent: the timbre held partway along TIME, not run
+// out to the last frame; let go, it releases to the end. The level holds too, at `s` (a real sustain: Paul, 2026-12-07,
+// "It's hard to get a good sustain out of the piano"). Two cube voices a hair apart beat as strings do; a SAMPLE
+// operator under them plays only the first 60 ms of the library's recording: the hammer, the tine's tick, the quill,
+// the pick, as LA synthesis did.
+const morphEnv = (a, d, s, r, depth, axis) => ({ on: 1, mode: 'ENV', from: 0, stages: [], loop: 0, env: env(a, d, s, r), depth, axis });
+const cubeVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF',
+  ops: [tab(table, { pos: Math.round(127 * (60 - lo) / (hi - lo)), posY: 0, posZ: 127, unison: o.beat ? 2 : 1, detune: o.beat || 12, env: env(0, o.d, o.s, o.r), vel: 75,
+                     morph: morphEnv(0, o.z, o.zs, 300, -100, 'Z') }),
         smp(attack, { level: o.hammer, env: env(0, 60, 0, 40), vel: o.hvel != null ? o.hvel : 85 })],
-  mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100), route('ENV', 'TPOSZ', -100)] }, o.patch || {}), { card });
+  mod: [route('KEY', 'TPOS', Math.round(2400 / (hi - lo))), route('VEL', 'TPOSY', 100)] }, o.patch || {}), { card });
 // (make_cube.py's eight notes: lo + 3 .. hi - 3 of each instrument's range)
 const piano = (name, table, attack, lo, hi, o) => cubeVoice('KEYS', 'PIANO', name, table, attack, lo + 3, hi - 3, o);
-piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the Kawai's own strikes: four layers, so the velocity scales less)
-piano('CUBE BRIGHT', 'BRIGHT CUBE', 'GRAND PIANO', 21, 108, { z: 3500, d: 6000, r: 400, beat: 5, hammer: 50 });
-piano('CUBE CP-70', 'CP-70 CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, r: 350, beat: 8, hammer: 40 });
-piano('CUBE TINE', 'TINE CUBE', 'TINE EP', 28, 103, { z: 2500, d: 5000, s: 10, r: 450, beat: 3, hammer: 35 });
-piano('CUBE REED EP', 'REED EP CUBE', 'TINE EP', 28, 103, { z: 2000, d: 4000, s: 15, r: 300, beat: 3, hammer: 30 });
-piano('CUBE HARPSI', 'HARPSI CUBE', 'HARPSICHORD', 29, 89, { z: 2500, d: 3500, r: 200, beat: 6, hammer: 55 });
-piano('CUBE CLAV', 'CLAV CUBE', 'CLAVINET', 29, 89, { z: 1200, d: 1600, s: 20, r: 90, beat: 2, hammer: 45 });
+piano('CUBE GRAND', 'GRAND CUBE', 'GRAND STRIKE', 21, 108, { z: 4000, d: 7000, s: 35, zs: 45, r: 450, beat: 4, hammer: 45, hvel: 40 }); // (the Kawai's own strikes: four layers, so the velocity scales less)
+piano('CUBE BRIGHT', 'BRIGHT CUBE', 'GRAND PIANO', 21, 108, { z: 3500, d: 6000, s: 35, zs: 50, r: 400, beat: 5, hammer: 50 });
+piano('CUBE CP-70', 'CP-70 CUBE', 'GRAND PIANO', 28, 103, { z: 3000, d: 5000, s: 35, zs: 45, r: 350, beat: 8, hammer: 40 });
+piano('CUBE TINE', 'TINE CUBE', 'TINE EP', 28, 103, { z: 2500, d: 5000, s: 40, zs: 45, r: 450, beat: 3, hammer: 35 });
+piano('CUBE REED EP', 'REED EP CUBE', 'TINE EP', 28, 103, { z: 2000, d: 4000, s: 40, zs: 45, r: 300, beat: 3, hammer: 30 });
+piano('CUBE HARPSI', 'HARPSI CUBE', 'HARPSICHORD', 29, 89, { z: 2500, d: 3500, s: 25, zs: 40, r: 200, beat: 6, hammer: 55 });
+piano('CUBE CLAV', 'CLAV CUBE', 'CLAVINET', 29, 89, { z: 1200, d: 1600, s: 30, zs: 40, r: 90, beat: 2, hammer: 45 });
 const guitar = (cat, name, table, attack, lo, hi, o) => cubeVoice(cat, 'GUITARS', name, table, attack, lo + 3, hi - 3, o);
-guitar('PLUCK', 'CUBE NYLON', 'NYLON CUBE', 'NYLON GUITAR', 40, 84, { z: 2500, d: 4000, r: 300, beat: 3, hammer: 50 });
-guitar('PLUCK', 'CUBE STEEL', 'STEEL CUBE', 'STEEL GUITAR', 40, 84, { z: 2500, d: 4500, r: 300, beat: 4, hammer: 50 });
-guitar('PLUCK', 'CUBE CLEAN GTR', 'CLEAN GTR CUBE', 'CLEAN GUITAR', 40, 86, { z: 2500, d: 4500, s: 10, r: 250, beat: 3, hammer: 40 });
-guitar('PLUCK', 'CUBE MUTED GTR', 'MUTED GTR CUBE', 'MUTED GUITAR', 40, 86, { z: 600, d: 700, r: 80, beat: 2, hammer: 55 });
-guitar('PLUCK', 'CUBE DRIVE GTR', 'DRIVE GTR CUBE', 'DIST GUITAR', 40, 86, { z: 3000, d: 6000, s: 60, r: 200, beat: 6, hammer: 35 });
-guitar('BASS', 'CUBE FINGER BASS', 'FINGER BASS CUBE', 'FINGER BASS', 28, 67, { z: 2000, d: 3500, s: 20, r: 120, beat: 0, hammer: 45 });
-guitar('BASS', 'CUBE PICK BASS', 'PICK BASS CUBE', 'PICK BASS', 28, 67, { z: 1800, d: 3000, s: 20, r: 120, beat: 0, hammer: 55 });
-guitar('BASS', 'CUBE FRETLESS', 'FRETLESS CUBE', 'FRETLESS BASS', 28, 67, { z: 2500, d: 4000, s: 30, r: 150, beat: 0, hammer: 30 });
-guitar('BASS', 'CUBE SLAP BASS', 'SLAP BASS CUBE', 'SLAP BASS', 28, 67, { z: 1200, d: 2500, s: 15, r: 100, beat: 0, hammer: 65 });
+guitar('PLUCK', 'CUBE NYLON', 'NYLON CUBE', 'NYLON GUITAR', 40, 84, { z: 2500, d: 4000, s: 25, zs: 45, r: 300, beat: 3, hammer: 50 });
+guitar('PLUCK', 'CUBE STEEL', 'STEEL CUBE', 'STEEL GUITAR', 40, 84, { z: 2500, d: 4500, s: 25, zs: 45, r: 300, beat: 4, hammer: 50 });
+guitar('PLUCK', 'CUBE CLEAN GTR', 'CLEAN GTR CUBE', 'CLEAN GUITAR', 40, 86, { z: 2500, d: 4500, s: 30, zs: 45, r: 250, beat: 3, hammer: 40 });
+guitar('PLUCK', 'CUBE MUTED GTR', 'MUTED GTR CUBE', 'MUTED GUITAR', 40, 86, { z: 600, d: 700, s: 10, zs: 30, r: 80, beat: 2, hammer: 55 });
+guitar('PLUCK', 'CUBE DRIVE GTR', 'DRIVE GTR CUBE', 'DIST GUITAR', 40, 86, { z: 3000, d: 6000, s: 60, zs: 55, r: 200, beat: 6, hammer: 35 });
+guitar('BASS', 'CUBE FINGER BASS', 'FINGER BASS CUBE', 'FINGER BASS', 28, 67, { z: 2000, d: 3500, s: 35, zs: 45, r: 120, beat: 0, hammer: 45 });
+guitar('BASS', 'CUBE PICK BASS', 'PICK BASS CUBE', 'PICK BASS', 28, 67, { z: 1800, d: 3000, s: 35, zs: 45, r: 120, beat: 0, hammer: 55 });
+guitar('BASS', 'CUBE FRETLESS', 'FRETLESS CUBE', 'FRETLESS BASS', 28, 67, { z: 2500, d: 4000, s: 40, zs: 50, r: 150, beat: 0, hammer: 30 });
+guitar('BASS', 'CUBE SLAP BASS', 'SLAP BASS CUBE', 'SLAP BASS', 28, 67, { z: 1200, d: 2500, s: 30, zs: 40, r: 100, beat: 0, hammer: 65 });
 // held cubes (WINDS, BRASS, STRINGS, VOICES): Z is BREATH on the mod wheel, from blown softly (posZ) up; the
 // envelope holds; the attack is the instrument's own sample, a tongue or a bow's bite, held briefly; a delayed vibrato
 const heldVoice = (cat, card, name, table, attack, lo, hi, o) => P(cat, name, Object.assign({ algo: 'LAYER', filter: 'OFF',
@@ -223,7 +229,7 @@ held('BRASS', 'BRASS', 'CUBE BRASS SECTION', 'BRASS SEC CUBE', 'BRASS SECTION', 
 held('STRINGS', 'STRINGS', 'CUBE VIOLIN', 'VIOLIN CUBE', 'VIOLIN', 55, 100, { a: 80, r: 250, tongue: 25, cents: 16, vib: 5.8 });
 held('STRINGS', 'STRINGS', 'CUBE CELLO', 'CELLO CUBE', 'CELLO', 36, 76, { a: 100, r: 300, tongue: 25, cents: 14, vib: 5.2 });
 held('STRINGS', 'STRINGS', 'CUBE STRING SECTION', 'STRING SEC CUBE', 'STRINGS', 28, 96, { a: 200, r: 500, tongue: 0, cents: 4, beat: 8 });
-cubeVoice('STRINGS', 'STRINGS', 'CUBE PIZZICATO', 'PIZZ CUBE', 'PIZZICATO', 31, 93, { z: 600, d: 900, r: 120, beat: 3, hammer: 50 });
+cubeVoice('STRINGS', 'STRINGS', 'CUBE PIZZICATO', 'PIZZ CUBE', 'PIZZICATO', 31, 93, { z: 600, d: 900, s: 10, zs: 30, r: 120, beat: 3, hammer: 50 });
 held('PAD', 'VOICES', 'CUBE CHOIR', 'CHOIR AAH CUBE', 'CHOIR AAH', 40, 79, { a: 250, r: 600, tongue: 0, cents: 6, beat: 7 });
 held('PAD', 'VOICES', 'CUBE OOH', 'VOICE OOH CUBE', 'VOICE OOH', 40, 79, { a: 200, r: 500, tongue: 0, cents: 6, beat: 6 });
 P('KEYS', 'PD PIANO', { ops: [pd('SAW-PULSE', { pos: 60, env: env(0, 2000, 0, 300) }), pd('DOUBLE SINE', { pos: 40, ratio: R(2), level: 40, env: env(0, 1200, 0, 300) })], menv: env(0, 600, 0, 300), mod: [route('ENV', 'TPOS', 40), route('VEL', 'TPOS', 30)] });

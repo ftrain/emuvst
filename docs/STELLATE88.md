@@ -4848,7 +4848,7 @@ one undo each; a DRUMS track has none.
 The roadmap's 2b.5. A **ROM card** plugs into the ISD-88 beside its 16 MB ROM and holds instruments as **wave cubes**
 analysed from recordings: X the register (eight notes, low to high), Y the velocity (soft to hard), Z time (the
 strike's spectrum through the decay's), each frame one cycle. The machine already reads cubes (a TABLE operator,
-trilinear between the eight frames around its point; KEY, VELOCITY and the MOD ENV route to TABLE X, Y and Z), so a
+trilinear between the eight frames around its point; KEY and VELOCITY route to TABLE X and Y, the operator's MORPH envelope walks Z), so a
 card is its cubes and the presets that wire them. The first two: **PIANO** (GRAND, BRIGHT, CP-70, TINE, REED EP,
 HARPSI and CLAV) and **GUITARS** (NYLON, STEEL, CLEAN, MUTED and DRIVE, and the FINGER, PICK, FRETLESS and SLAP
 basses), each a cube of 8 x 4 x 8 frames. Then the held cards: **WINDS** (TENOR, ALTO and BARI SAX, FLUTE, CLARINET,
@@ -4912,7 +4912,8 @@ cube on operator A (two voices a few cents apart, a piano's or a guitar's string
 **attack layer**, as 1987's LA synthesis did: operator B plays the library's own recording for its first 60 ms only
 (the hammer, the tine's tick, the quill, the pick). KEY moves X to the note's register: a cube's eight notes span lo
 to hi, so KEY (its +-24 semitones) routes at 2400 / (hi - lo) percent from X at middle C's place; VELOCITY moves Y
-100%; the MOD ENV walks Z from 127 down by 100%, so the timbre starts at the strike and decays.
+100%; the operator's MORPH envelope walks Z (TIME) from 127 down, so the timbre starts at the strike and decays, and
+holds partway along TIME while the key is held (below).
 
 **Tests** (`s88cards`): the card loads as seven 8 x 4 x 8 cubes, not yet worked out; worked out, ten levels from 4096
 points; not in the ROM tally; C1 struck hard has 33 dB-down energy past its 128th harmonic; the C1 frame played at
@@ -4928,6 +4929,41 @@ proved against); only a card's long frames use `loff`.
 Left (roadmap 2b.5): the other cards (WINDS, BRASS, STRINGS/VOICES: held notes, whose Z is BREATH, which one
 recording a note cannot give), velocity layers in the sample library,
 recordings with real dynamics, and bring-your-own SFZ, SoundFont and WAV-folder import.
+
+### MORPH as an envelope (roadmap 14.8, 2026-12-08)
+
+Paul: "It feels like MORPH should just be envelope. It's hard to get a good sustain out of the piano." MORPH on a TABLE
+operator now has two modes, picked on the operator (OFF, ENV, AUTO):
+
+- **ENV**: an envelope on the table position, attack, decay, sustain and release, drawn and edited like the
+  operator's own envelope, with a **depth** (-100..100%: 100% runs the whole axis) and an **axis** (X, Y or Z; a
+  cube's TIME by default, a row's X). It adds depth x 127 x the envelope to the axis it names, per voice, from the
+  note's start; the release eases it back to 0. With the axis set to 127 and a depth of -100 it walks the axis from
+  127 down to the sustain and back up on release, which is what the card presets' MOD ENV -> TABLE Z route did
+  (sample for sample: `s88tablesmooth`), but it is the operator's own, so the MOD ENV is free again.
+- **AUTO**: the automorph path (clicked frames and leg times on the TABLE page, section 38) as before.
+
+The song: `op.morph.mode` (`"ENV"` or `"AUTO"`; missing is AUTO, so every older song plays as it did, and its MOD ENV
+routes to TABLE Z still work), `op.morph.env` {a, d, s, r} (ms, ms, %, ms), `op.morph.depth`, `op.morph.axis` ("X",
+"Y", "Z"). No version change: the fields are new and optional.
+
+**The card presets** (`tools/make_presets.js` `cubeVoice`): the MOD ENV -> TABLE Z route is gone, replaced by the
+operator's MORPH envelope, and each gets a real sustain: the operator's level held (GRAND 35%, TINE 40%, the muted
+and plucked ones 10%) and the timbre held at a frame partway along TIME (GRAND 45%, MUTED and PIZZ 30%), not run out
+to the last frame; let go, it walks on to the end of TIME as the note dies. The 17 card presets changed; their
+loudness still within 1.5 LU (`s88level presets --check`).
+
+**The screen.** HI-RES's TABLE card has two faces, TONE (ratio, the mod input, unison, pan; the MORPH pick) and
+MORPH (X, Y and Z as sliders named for the cube's axes, REGISTER, VELOCITY and TIME, or BREATH on a held card, with
+what drives each written beside it: KEY, VEL, WHEEL, LFO, MORPH or AUTO; the MORPH pick; for ENV its depth and axis,
+and its envelope in the card's front). Choosing ENV turns the card to MORPH. LO-RES lists both, one under the other:
+the axes with their drivers, then MORPH ENVELOPE (depth, axis, A D S R). Commands: `op.morphMode`, `op.morphDepth`,
+`op.morphAxis`, `env.value` with `where: "morph"`, and `op.face` (HI-RES only).
+
+**Tests**: `s88tablesmooth` (the envelope moves X or a cube's Z without a step at four pitches; it walks Z as the old
+route did; it moves only its own axis, by its depth; CUBE GRAND held 6 s keeps its level and holds Z at 127 x 0.55,
+and let go runs Z to 127 as it dies); the UI test "MORPH as an envelope" (the faces, the axis names, the commands,
+undo, AUTO kept, LO-RES's rows).
 
 ## 42. Bring your own instrument: a folder of WAVs, an SFZ, a SoundFont (2026-12-07, branch s88-import)
 

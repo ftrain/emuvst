@@ -24,6 +24,9 @@ const opList = (op, key) => {
 };
 LO.opts['op.value'] = a => (opList(V.patch().ops[a.k], a.key) || []).slice();
 LO.opts['op.slice'] = a => V.sliceOpts(V.patch().ops[a.k]);
+LO.opts['op.morphMode'] = () => V.morph.MODES.slice();
+LO.opts['op.morphAxis'] = a => V.morph.AXES.map((n, i) => n + ' ' + V.morph.axisName(V.patch().ops[a.k] || {}, i));
+LO.EXCLUDE = Object.assign(LO.EXCLUDE || {}, { 'op.face': 'HI-RES\'s TABLE card shows TONE or MORPH; LO-RES lists both, one under the other' });
 const PLIST = { glideMode: () => D.GLIDE_MODES, filter: () => D.FILTERS, panMode: () => M.PANMODES || ['CENTRE'], rate: () => D.DAC_RATES, law: () => D.DAC_LAWS };
 LO.opts['machine.dac'] = () => D.DAC_MODES.slice();
 LO.gets['machine.dac'] = () => Math.max(0, D.DAC_MODES.indexOf((M.song.machine || {}).dac || 'PERIOD'));
@@ -94,7 +97,7 @@ function operator(r, p) {
     LO.mangleRows(mg, { op: k }, 'lo.op.mp.').forEach(x => rows.push(x));
   } else if (t !== 'OFF') {
     // the main control
-    if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.morph', { k }, 'MORPH', 'bullseye', { col: 'opTABLE', ink: 'ink' }), B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })] });
+    if (t === 'TABLE') rows.push({ row: [{ pick: 'op.table', args: { k }, label: 'SET', w: '2fr' }, B('op.toTable', { k }, 'TABLE', 'opentable', { tip: 'Open TABLE' })] });
     else if (t === 'SAMPLE') rows.push(B('lo.sheet', { kind: 'opSample', k }, 'SAMPLE ' + D.sampleLabel(op), 'oSAMPLE'));
     else if (t === 'VOICE') rows.push({ row: (LO.VOICE_VIEWS || []).map(vw => B('lo.view', { page: 'sound', v: vw.key }, vw.name, 'pVoice')) });
     else if (t === 'FM') rows.push(op.fixed ? opRow(k, 'hz', 'HZ') : opRow(k, 'ratio', 'RATIO'));
@@ -106,8 +109,13 @@ function operator(r, p) {
     const ratio = () => t === 'FM' ? [] : op.fixed ? [opRow(k, 'hz')] : [opRow(k, 'ratio', 'RATIO')];
     const wv = op.wave | 0, noise = t === 'OSC' && M.isNoiseWave(wv), clocked = [6, 7, 36, 37, 38].includes(wv);
     const oscMore = noise ? ['pos'].concat(wv === M.W.VELVET || wv === M.W.CRACKLE ? ['dens'] : []) : ([3, 5, 11, 12].includes(wv) ? ['pw'] : M.WAVE_SHAPES[wv] ? ['pos'] : []).concat(['fb', 'sub']);
-    const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: ['pos', 'posY', 'posZ'], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: [], DRUM: ['pos', 'snap'] }[t] || [];
+    const more = { OSC: oscMore, FM: ['fb', 'pos', 'bend'], TABLE: [], PD: ['pos'], PLUCK: ['pos', 'damp'], SAMPLE: ['rrMode', 'start'], VOICE: [], DRUM: ['pos', 'snap'] }[t] || [];
     if (t === 'OSC' && wv === M.W.ADDITIVE) rows.push({ h: 44, draw: (x, y, w, h) => V.partialsBox(op, k, x, y, w, h, 'opOSC') });
+    if (t === 'TABLE') { // X, Y and Z named for the cube's axes, what moves each in the label (14.8); MORPH: OFF, ENV or AUTO
+      const d = V.morph.dims(op), cube = d[1] > 1 || d[2] > 1, drv = V.morph.drivers(pt, k);
+      (cube ? [0, 1, 2] : [0]).forEach(a => rows.push(opRow(k, ['pos', 'posY', 'posZ'][a], (cube ? V.morph.axisName(op, a) : 'X') + (drv[a] ? ' · ' + drv[a] : ''))));
+      rows.push({ pick: 'op.morphMode', args: { k }, label: 'MORPH' });
+    }
     more.forEach(key => rows.push(opRow(k, key, t === 'PD' && key === 'pos' ? 'DCW' : (t === 'DRUM' || t === 'PLUCK') && key === 'pos' ? (t === 'DRUM' ? 'TONE' : 'BRIGHT') : t === 'FM' && key === 'pos' ? 'SHAPE' : t === 'OSC' && key === 'pos' ? (noise ? 'TONE' : 'SHAPE') : null)));
     const pitched = /** @type {any[]} */ (['FM', 'TABLE', 'PD', 'PLUCK']).includes(t) || (t === 'OSC' && (!noise || clocked));
     if (pitched) { ratio().forEach(x => rows.push(x)); rows.push(opRow(k, 'fine')); }
@@ -126,6 +134,11 @@ function operator(r, p) {
     rows.push(opRow(k, 'pan')); rows.push(opRow(k, 'vel', 'VELOCITY'));
     rows.push({ head: 'ITS ENVELOPE' });
     envRows('op', k, op.env || {}).forEach(x => rows.push(x));
+    if (t === 'TABLE' && V.morph.mode(op) === 1) { // MORPH as an envelope: its depth and axis, and its own A D S R
+      rows.push({ head: 'MORPH ENVELOPE' });
+      rows.push({ row: [{ bar: 'op.morphDepth', args: { k }, label: 'DEPTH', col: 'opTABLE', o: { min: -100, max: 100, def: 100, fmt: K.signed } }, { pick: 'op.morphAxis', args: { k }, label: 'AXIS' }] });
+      envRows('morph', k, V.morph.envOf(op).env).forEach(x => rows.push(x));
+    }
   }
   LO.form('lo.op', b, rows.map(wide));
 }

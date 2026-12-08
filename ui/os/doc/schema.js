@@ -38,7 +38,9 @@ function build(M) {
   // a stage goes to a frame (to), or on a cube to a point (x, y, z 0..127, no `to`): the engine's Op::Stage
   const stage = obj({ to: int(0, 63, 2), x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0), time: num(0, 600000, 400), sync: int(0, 64, 0) });
   // morph.from: a frame, or a point on a cube ({x, y, z} 0..127)
-  const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0) });
+  // mode (14.8): AUTO the path (missing: every song before), ENV an envelope (env, depth -100..100, axis) on the operator's point
+  const morph = obj({ on: bit(0), from: either(int(0, 63, 0), obj({ x: num(0, 127, 0), y: num(0, 127, 0), z: num(0, 127, 0) })), stages: arr(stage, 0, 16), loop: int(0, 3, 0),
+    mode: oneOf(['AUTO', 'ENV'], 'AUTO'), env: obj({ a: num(0, 10000, 0), d: num(1, 10000, 2000), s: num(0, 100, 40), r: num(1, 10000, 300) }), depth: num(-100, 100, 100), axis: oneOf(['X', 'Y', 'Z'], 'Z') });
   // a mangle (section 4): in a pattern's chain, or an operator's MANGLE chain (section 30, at most two)
   S.mangle = obj({ type: str(24, 'EUCLID'), on: bit(1), p: obj({}, { open: true }) }, { req: ['type'] });
   S.op = obj({

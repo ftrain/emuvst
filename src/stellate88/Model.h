@@ -124,6 +124,7 @@ struct MemoryTally {
 };
 
 struct Env { float a = 2, d = 400, s = 80, r = 300; };
+enum { MORPH_AUTO = 0, MORPH_ENV = 1 };
 
 struct Op {
     int type = OP_OFF, wave = 0;
@@ -152,8 +153,12 @@ struct Op {
     float posY = 0, posZ = 0; // the cube's other axes (pos is X), 0..127
     // a stage goes to a frame (to >= 0: its lattice point) or to a point (x, y, z 0..127 across each axis, as pos/posY/posZ)
     struct Stage { float to = 0, x = 0, y = 0, z = 0, time = 400; int sync = 0; };
-    // from: a frame (from >= 0) or a point; loop 0 ONCE, 1 LOOP, 2 BACK AND FORTH (version 2's HOLD LAST loads as LOOP)
-    struct Morph { int on = 0; float from = 0, fx = 0, fy = 0, fz = 0; int n = 0; std::array<Stage, 8> st {}; int loop = 0; } morph;
+    // from: a frame (from >= 0) or a point; loop 0 ONCE, 1 LOOP, 2 BACK AND FORTH (version 2's HOLD LAST loads as LOOP).
+    // mode (roadmap 14.8): MORPH_AUTO, the path above (the AUTOMORPH); MORPH_ENV, an envelope on one axis of the operator's
+    // point: env (A D S R, as an operator's), depth (-100..100: 100 moves the axis its whole way at the envelope's peak),
+    // axis 0 X, 1 Y, 2 Z. Missing (every song before 14.8): AUTO, so a morph plays as it did
+    struct Morph { int on = 0; float from = 0, fx = 0, fy = 0, fz = 0; int n = 0; std::array<Stage, 8> st {}; int loop = 0;
+                   int mode = 0; Env env { 0, 2000, 40, 300 }; float depth = 100; int axis = 2; } morph;
     // PLUCK: damp is the decay (0 rings long .. 100 dead); DRUM: snap is the attack/noise amount
     float damp = 40, snap = 50;
     // VOICE

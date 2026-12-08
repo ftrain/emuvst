@@ -639,6 +639,31 @@ module.exports = (H, assert) => {
     H.click(...H.center(K.hits.find(h => h.menuItem === K.menu.opts.findIndex(o => o.label === 'MORPH TO HERE'))));
     assert.strictEqual(opNow().morph.stages[opNow().morph.stages.length - 1].to, 2, 'MORPH TO HERE adds the leg');
   };
+  T['sound: MORPH as an envelope (14.8): the TABLE card turns to MORPH, the axes named, an ADSR on TIME'] = async () => {
+    keys(trackOfMode(0)); U.op = 0; const op0 = V.patch().ops[0]; op0.type = 'TABLE'; op0.table = 'GRAND CUBE'; op0.morph = D.newMorph(); const opNow = () => V.patch().ops[0];
+    U.tableFace[0] = 0; H.page('sound');
+    assert(H.hit('op0.ratio') && H.hit('op0.morph') && !H.hit('op0.pos'), 'TONE: the tone, and the MORPH pick');
+    C.exec('op.morphMode', { k: 0, value: 1 }); H.page('sound');
+    const m = opNow().morph; assert.strictEqual(m.on, 1); assert.strictEqual(m.mode, 'ENV');
+    assert(m.env && m.env.d > 0 && m.depth === 100 && m.axis === 'Z', 'an envelope, its depth, on TIME (the cube\'s Z): ' + JSON.stringify(m));
+    assert.strictEqual(U.tableFace[0], 1, 'the card turns to MORPH');
+    for (const id of ['op0.pos', 'op0.posY', 'op0.posZ', 'op0.mdepth', 'op0.maxis', 'op0.menv.a', 'op0.menv.s']) assert(H.hit(id), 'MORPH: ' + id);
+    for (const n of ['REGISTER', 'VELOCITY', 'TIME']) assert(H.texts.some(t => t.s.startsWith(n.slice(0, 5))), 'the axes by name: ' + n);
+    assert(H.texts.some(t => t.s === 'MORPH'), 'what drives TIME written beside it');
+    C.exec('env.value', { k: 0, where: 'morph', key: 's', value: 45 }); assert.strictEqual(opNow().morph.env.s, 45, 'the morph envelope\'s sustain');
+    C.exec('op.morphDepth', { k: 0, value: -60 }); C.exec('op.morphAxis', { k: 0, value: 0 });
+    assert.strictEqual(opNow().morph.depth, -60); assert.strictEqual(opNow().morph.axis, 'X');
+    V.undo(); assert.strictEqual(opNow().morph.axis, 'Z', 'undo, a step at a time');
+    // AUTOMORPH stays: the second mode, its legs kept apart from the envelope
+    C.exec('op.morphMode', { k: 0, value: 2 }); assert.strictEqual(opNow().morph.mode, 'AUTO'); assert(opNow().morph.on);
+    C.exec('op.morphMode', { k: 0, value: 0 }); assert(!opNow().morph.on, 'OFF');
+    H.clickId('op0.face0'); assert.strictEqual(U.tableFace[0], 0, 'back to TONE');
+    // LO-RES lists both, one under the other
+    C.exec('op.morphMode', { k: 0, value: 1 }); C.exec('view.lores', { on: 1 }); H.frames(2);
+    try { U.op = 0; C.exec('lo.card', { card: 'sound' }); C.exec('lo.view', { page: 'sound', v: 'op' }); H.frames(2); let seen = false; for (let n = 0; n < 60 && !seen; ++n) { seen = H.texts.some(t => /MORPH ENVELOPE/.test(t.s)); if (!seen) { V.lo.scrollBy('lo.op', 10); H.frames(1); } } assert(seen, 'LO-RES: the morph envelope rows, below its own envelope');; }
+    finally { C.exec('view.lores', { on: 0 }); H.frames(2); }
+    assert.strictEqual(V.errors.length, 0, V.errors.slice(0, 2).join('\n'));
+  };
   T['table: the cube turns by dragging, a NEW CUBE has dims, the eight corners are weighed'] = async () => {
     keys(trackOfMode(0)); U.op = 0; const op0 = V.patch().ops[0]; op0.type = 'TABLE'; op0.table = 'SAW'; const opNow = () => V.patch().ops[0]; U.table.set = 0; U.table.view = 2; H.page('table');
     const n = M.song.tables.length; H.clickId('tb.ncube');

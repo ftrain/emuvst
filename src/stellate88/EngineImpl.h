@@ -71,6 +71,9 @@ struct OpState {
     // TABLE: the morph's point in the lattice, ms into the morph; where the operator read last (0..1 per axis, the status)
     float mp[3] = {};
     double mt = 0;
+    float me = 0; // MORPH as an envelope (14.8): its value 0..1, its stage (1 attack, 2 decay and sustain; the release follows st)
+    int mst = 0;
+    Memo mMe;
     float tpos[3] = {};
     // TABLE, moving: the operator's own point (its X Y Z and a lane) glided over ~15 ms (two lags) (a slider or a lane steps; the
     // glide takes the step out), and where the last control block left the read (lattice units, its mip level), so a

@@ -111,7 +111,8 @@ LO.PATHS = Object.assign(LO.PATHS || {}, {
   'insert.key': [['insert.add', { type: 'COMPRESSOR' }]], 'insert.keyHp': [['insert.add', { type: 'COMPRESSOR' }]],
   'pad.level': [['track.select', {}, DRUM]], 'pad.pan': [['track.select', {}, DRUM]], 'pad.send': [['track.select', {}, DRUM]], 'pad.sendPre': [['track.select', {}, DRUM]], 'pad.eq': [['track.select', {}, DRUM]],
   'pad.eqOn': [['track.select', {}, DRUM]], 'pad.select': [['track.select', {}, DRUM]], 'pad.reset': [['track.select', {}, DRUM], ['pad.level', {}, DRUM]],
-  'mix.abForget': [['mix.ab', { v: 1 }]], 'insert.param': [['insert.add', {}]], 'op.sample': [['op.kind', { type: 'SAMPLE' }]], 'op.table': [['op.kind', { type: 'TABLE' }]], 'op.morph': [['op.kind', { type: 'TABLE' }]], 'op.toTable': [['op.kind', { type: 'TABLE' }]],
+  'mix.abForget': [['mix.ab', { v: 1 }]], 'insert.param': [['insert.add', {}]], 'op.sample': [['op.kind', { type: 'SAMPLE' }]], 'op.table': [['op.kind', { type: 'TABLE' }]], 'op.morph': [['op.kind', { type: 'TABLE' }]],
+  'op.morphMode': [['op.kind', { type: 'TABLE' }]], 'op.morphDepth': [['op.kind', { type: 'TABLE' }], ['op.morphMode', { value: 1 }]], 'op.morphAxis': [['op.kind', { type: 'TABLE' }], ['op.morphMode', { value: 1 }]], 'op.toTable': [['op.kind', { type: 'TABLE' }]],
   'table.morphTo': [['op.kind', { type: 'TABLE' }]], 'table.playFrom': [['op.kind', { type: 'TABLE' }]], 'table.drawFrame': [['op.kind', { type: 'TABLE' }]], 'table.aimAt': [['op.kind', { type: 'TABLE' }], ['table.aim', {}]],
   'lane.set': [['lane.tool', { v: 0 }]], 'lane.line': [['lane.tool', { v: 1 }]],
   // section 31: a drawn LFO's steps and its glide; ADDITIVE's partials (an OSC playing it first)

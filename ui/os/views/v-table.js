@@ -151,13 +151,16 @@ function livePos(op, d) {
 
 // ======================================================================= the automorph, as a gesture
 function newMorph() { return { on: 1, from: 0, stages: [], loop: 0 }; }
+// MORPH's second mode (14.8): the AUTOMORPH path. Aiming makes it the operator's MORPH (an envelope's settings kept for later)
+const isAuto = m => !!(m && m.on && m.mode !== 'ENV');
+const asAuto = (old, m) => { if (old) for (const k of ['env', 'depth', 'axis']) if (old[k] != null) m[k] = old[k]; m.on = 1; m.mode = 'AUTO'; return m; };
 // aim at a frame: the first click starts from where the operator is; a click on the last point takes it back
 function aimAt(f) {
   const op = curOp(); if (!isTableOp(op)) { K.say('Operator ' + 'ABCD'[U.op] + ' is not a TABLE operator'); return; }
   const set = sets()[T.set], d = dimsOf(set);
   if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
   let m = op.morph ? O.clone(op.morph) : null;
-  if (!m || !m.on || T.fresh) { const b = basePos(op, d); m = Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) }); T.fresh = false; }
+  if (!isAuto(m) || T.fresh) { const b = basePos(op, d); m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) })); T.fresh = false; }
   const last = m.stages[m.stages.length - 1];
   const same = st => st && (st.x != null ? fIndex(d, ...stagePoint(st, d).map(Math.round)) === f : st.to === f);
   if (same(last)) { m.stages.pop(); setMorph(m); K.say('Took back the last leg'); return; }
@@ -165,7 +168,7 @@ function aimAt(f) {
   const t = last ? last.time || 400 : 400;
   if (isCube(d)) { const [i, j, k] = fCoord(d, f); m.stages.push({ x: Math.round(i / Math.max(1, d[0] - 1) * 127), y: Math.round(j / Math.max(1, d[1] - 1) * 127), z: Math.round(k / Math.max(1, d[2] - 1) * 127), time: t, sync: 0 }); }
   else m.stages.push({ to: f, time: t, sync: 0 });
-  m.on = 1; setMorph(m);
+  m.on = 1; m.mode = 'AUTO'; setMorph(m);
   K.say('Morph to frame ' + (f + 1) + ' in ' + K.ms(t));
 }
 function frameMenu(f, x, y) {
@@ -261,7 +264,8 @@ C.defs('table', [
   { id: 'table.back', args: {}, label: 'BACK TO SOUND', short: 'SOUND', icon: 'left', keys: ['esc'], tip: () => T.aim ? 'Stop aiming' : 'Back to SOUND', gen: () => ({}),
     run: () => { if (T.aim) { T.aim = false; K.say('Path set'); return; } V.go('sound'); } },
   { id: 'table.aimAt', args: { f: 'int' }, label: 'MORPH TO A FRAME', icon: 'bullseye', when: (c, a) => isTableOp(curOp()) && a.f >= 0 && a.f < curSet().frames.length, tip: 'Morph to a frame', gen: fArgs, run: (c, a) => { aimAt(a.f); } },
-  { id: 'morph.on', args: {}, label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => !!(morphOf() || {}).on, tip: 'Automorph on or off. It restarts on each note', gen: () => ({}), run: () => [O.set(morphPath().concat('on'), morphOf().on ? 0 : 1)] },
+  { id: 'morph.on', args: {}, label: 'AUTOMORPH ON', icon: 'power', when: () => !!morphOf(), on: () => isAuto(morphOf()), tip: 'Automorph on or off. It restarts on each note. On, it is the operator\'s MORPH', gen: () => ({}),
+    run: () => isAuto(morphOf()) ? [O.set(morphPath().concat('on'), 0)] : [O.set(morphPath().concat('on'), 1), O.set(morphPath().concat('mode'), 'AUTO')] },
   { id: 'morph.loop', args: { value: 'int' }, label: 'AT THE END', noIcon: 'a choice', when: () => !!morphOf(), tip: 'What the automorph does at the end of the path', gen: (c, r) => ({ value: rnd(r, 3) }), run: (c, a) => [O.set(morphPath().concat('loop'), clamp(a.value | 0, 0, 2))] },
   { id: 'morph.time', args: { k: 'int', sync: 'int?', time: 'int?' }, label: 'A LEG\'S TIME', noIcon: 'a field', when: (c, a) => !!morphOf() && !!morphOf().stages[a.k], tip: 'Leg time', gen: (c, r) => { const x = legArgs(c, r); return x ? Object.assign(x, r() < 0.5 ? { time: 10 + rnd(r, 4000) } : { sync: 1 + rnd(r, 12) }) : null; },
     run: (c, a) => a.sync != null ? [O.set(morphPath().concat('stages', a.k, 'sync'), clamp(a.sync | 0, 1, D.SYNCS.length - 1))] : [O.set(morphPath().concat('stages', a.k, 'time'), clamp(Math.round(a.time), 10, 20000))] },
@@ -619,10 +623,10 @@ function aimPoint(px, py, pz) {
   const set = sets()[T.set], d = dimsOf(set);
   if (op.table !== set.name) run([O.set(opPath().concat('table'), set.name)]);
   let m = op.morph ? O.clone(op.morph) : null;
-  if (!m || !m.on || T.fresh) { const b = basePos(op, d); m = Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) }); T.fresh = false; }
+  if (!isAuto(m) || T.fresh) { const b = basePos(op, d); m = asAuto(m, Object.assign(newMorph(), { loop: m ? m.loop || 0 : 0, from: fIndex(d, Math.round(b[0]), Math.round(b[1]), Math.round(b[2])) })); T.fresh = false; }
   if (m.stages.length >= 8) { K.say('The path is full: eight legs at most'); return; }
   const last = m.stages[m.stages.length - 1], t = last ? last.time || 400 : 400, q = v => clamp(Math.round(v), 0, 127);
-  m.stages.push({ x: q(px), y: q(py), z: q(pz), time: t, sync: 0 }); m.on = 1; setMorph(m);
+  m.stages.push({ x: q(px), y: q(py), z: q(pz), time: t, sync: 0 }); m.on = 1; m.mode = 'AUTO'; setMorph(m);
   K.say('Morph to X ' + q(px) + ' Y ' + q(py) + ' Z ' + q(pz) + ' in ' + K.ms(t));
 }
 // the point a click in the cube means: on the plane through the last point of the path (Z held; shift: X held;
@@ -664,7 +668,7 @@ function automorph(set, d, op, plays, x, y, w, h) {
   if (!plays) { G.wrap('Play this set on operator ' + 'ABCD'[U.op] + ' first.', r.w, 'ui').forEach((l, i) => K.label('tb.mx' + i, r.x, r.y + 8 + i * 14, r.w, l, 'g3')); return; }
   const m = op.morph || D.newMorph();
   K.button('tb.aim', r.x, r.y, r.w, 26, { cmd: 'table.aim', iconSize: 16, label: T.aim ? (T.view === 3 ? 'AIMING: CLICK THE GRID' : isCube(d) && T.view === 2 ? 'AIMING: CLICK IN THE CUBE' : 'AIMING: CLICK FRAMES') : 'AIM', col: 'amber', ink: 'ink' });
-  K.button('tb.mon', r.x, r.y + 32, 70, 18, { cmd: 'morph.on', label: m.on ? 'ON' : 'OFF', col: 'play', ink: 'ink' });
+  K.button('tb.mon', r.x, r.y + 32, 70, 18, { cmd: 'morph.on', label: isAuto(m) ? 'ON' : m.on ? 'ENV' : 'OFF', col: 'play', ink: 'ink' }); // (ENV: MORPH is the envelope, on SOUND)
   K.pick('tb.mloop', r.x + 76, r.y + 32, r.w - 76, 18, { cmd: 'morph.loop', args: {}, opts: LOOPS, get: () => Math.min(2, m.loop || 0), set: v => C.exec('morph.loop', { value: v }), def: 0, tip: C.tipOf('morph.loop') });
   // the legs, as words
   const ly = r.y + 58, rowH = 20, rows = Math.floor((r.h - 58 - 24) / rowH);

@@ -78,6 +78,7 @@ Result run(const Case& c, bool simd, int voices) {
     }
     if (c.how == "MORPH") { pos0 = 0; opExtra = std::string(",\"morph\":{\"on\":1,\"from\":") + (c.axis ? "{\"x\":0,\"y\":0,\"z\":0}" : "0") + ",\"loop\":2,\"stages\":[" +
                                       (c.axis ? "{\"x\":127,\"y\":127,\"z\":127,\"time\":1500}" : "{\"to\":7,\"time\":1500}") + "]}"; }
+    if (c.how == "MENV") { pos0 = 0; opExtra = std::string(",\"morph\":{\"on\":1,\"mode\":\"ENV\",\"env\":{\"a\":1500,\"d\":1500,\"s\":50,\"r\":300},\"depth\":100,\"axis\":\"") + "XYZ"[c.axis] + "\"}"; }
     st.setSong(songJson(c, pos0, opExtra, mods, lanes, lfo));
     st.engine().setSimd(simd);
     std::vector<float> L(B), R(B);
@@ -142,6 +143,8 @@ int main(int argc, char** argv) {
         for (int ax : { 1, 2 }) for (const char* how : { "SLIDER", "LANE" }) { Case c; c.how = how; c.table = "ANALOG CUBE"; c.axis = ax; c.period = per; c.name = std::string(how) + " cube " + (ax == 1 ? "Y" : "Z"); cases.push_back(c); }
         { Case c; c.how = "LFO"; c.table = "ANALOG CUBE"; c.axis = 1; c.period = per; c.name = "LFO SINE cube Y"; cases.push_back(c); }
         { Case c; c.how = "MORPH"; c.table = "ANALOG CUBE"; c.axis = 1; c.period = per; c.name = "MORPH cube XYZ"; cases.push_back(c); }
+        { Case c; c.how = "MENV"; c.period = per; c.name = "MORPH ENV X"; cases.push_back(c); } // (14.8: MORPH as an envelope)
+        { Case c; c.how = "MENV"; c.table = "ANALOG CUBE"; c.axis = 2; c.period = per; c.name = "MORPH ENV cube Z"; cases.push_back(c); }
     }
     double worstSmooth = -300, still = -300;
     bool same = true;
@@ -157,7 +160,67 @@ int main(int argc, char** argv) {
     std::printf("     still: %.1f dB away from the harmonics; the worst smooth move: %.1f dB more than 200 Hz from them\n", still, worstSmooth);
     check(same, "the SIMD lanes and the scalar voice give the same samples, every case");
     check(still < -100, "a still position repeats exactly (the measure's floor)");
-    check(worstSmooth < -60, "a slider, a lane, a sine or triangle LFO and the automorph move a TABLE (a row and a cube) without a step: under -60 dB more than 200 Hz from every harmonic (no 3 kHz zipper, no clicks)");
+    check(worstSmooth < -60, "a slider, a lane, a sine or triangle LFO, the automorph and the MORPH envelope move a TABLE (a row and a cube) without a step: under -60 dB more than 200 Hz from every harmonic (no 3 kHz zipper, no clicks)");
+
+    // ---------------------------------------------------------------- MORPH as an envelope (roadmap 14.8)
+    {
+        // a note held, then let go: TABLE Z (the status, 0..127) every block, and the level (rms a block)
+        struct Trace { std::vector<float> x, z, rms; };
+        auto play = [&](const std::string& song, double hold, double after) {
+            Studio st;
+            st.prepare(SR, 256);
+            st.loadTables(tj, reinterpret_cast<const uint8_t*>(tw.data()), tw.size());
+            st.setSong(song);
+            std::vector<float> L(256), R(256);
+            st.engine().process(L.data(), R.data(), nullptr, 256);
+            st.command({ Command::LiveNoteOn, 0, 60, 100 });
+            Trace tr;
+            const int held = int(hold * SR / 256), all = int((hold + after) * SR / 256);
+            for (int b = 0; b < all; ++b) {
+                if (b == held) { Command off; off.type = Command::LiveNoteOff; off.a = 0; off.b = 60; st.command(off); }
+                st.engine().process(L.data(), R.data(), nullptr, 256);
+                double e = 0;
+                for (float v : L) e += double(v) * v;
+                tr.rms.push_back(float(std::sqrt(e / 256)));
+                tr.x.push_back(st.engine().status().tablePos[0][0]); tr.z.push_back(st.engine().status().tablePos[0][2]);
+            }
+            return tr;
+        };
+        // the card presets' old wiring (the MOD ENV on TABLE Z, -100, Z at 127) and the envelope that replaced it walk Z alike
+        Case c; c.table = "GRAND CUBE"; c.period = 183; c.axis = 2;
+        const std::string viaRoute = songJson(c, 127, "", "[{\"src\":1,\"dst\":22,\"amt\":-100}]", "[]", "[]");
+        std::string menvSong = viaRoute;
+        const std::string patchKey = "\"patch\":{\"name\":\"P\",";
+        menvSong.replace(menvSong.find(patchKey), patchKey.size(), patchKey + "\"menv\":{\"a\":0,\"d\":2500,\"s\":0,\"r\":300},");
+        const std::string viaEnv = songJson(c, 127, ",\"morph\":{\"on\":1,\"mode\":\"ENV\",\"env\":{\"a\":0,\"d\":2500,\"s\":0,\"r\":300},\"depth\":-100,\"axis\":\"Z\"}", "[]", "[]", "[]");
+        const Trace a = play(menvSong, 3, 0.5), b = play(viaEnv, 3, 0.5);
+        double worst = 0;
+        for (size_t i = 0; i < a.z.size(); ++i) worst = std::max(worst, double(std::fabs(a.z[i] - b.z[i])));
+        std::printf("     MORPH ENV against the MOD ENV route: Z at the strike %.1f and %.1f, after 1 s %.1f and %.1f; the most they differ %.2f\n",
+                    a.z[2], b.z[2], a.z[size_t(SR / 256)], b.z[size_t(SR / 256)], worst);
+        check(b.z[2] < 6 && b.z[size_t(SR / 256)] > 40 && worst < 1.5, "MORPH as an envelope walks TABLE Z as the MOD ENV's route did (the card presets' old wiring)");
+        // the axis and the depth: on X, half the way
+        const Trace x = play(songJson(c, 0, ",\"morph\":{\"on\":1,\"mode\":\"ENV\",\"env\":{\"a\":0,\"d\":2500,\"s\":100,\"r\":300},\"depth\":50,\"axis\":\"X\"}", "[]", "[]", "[]"), 0.5, 0);
+        std::printf("     MORPH ENV on X, depth 50, held: X %.1f (40 + 63.5), Z %.1f (left at 0)\n", x.x.back(), x.z.back());
+        check(std::fabs(x.x.back() - 103.5f) < 2 && x.z.back() < 1, "MORPH's envelope moves its own axis, by its depth, and no other");
+        // CUBE GRAND as the card ships it: a real sustain, the level held and the timbre held partway along TIME, then let go
+        const std::string pj = readFile(ui + "/presets/patches.json");
+        bool ok = false;
+        const Json presets = Json::parse(pj, &ok);
+        Json grand;
+        for (const Json& p : presets.items()) if (p["name"].str("") == "CUBE GRAND") grand = p["patch"];
+        check(grand.isObject(), "CUBE GRAND is among the presets");
+        Json song = Json::parse(songJson(c, 127, "", "[]", "[]", "[]"), &ok);
+        song.find("tracks")->at(0).set("patch", grand);
+        const Trace g = play(song.dump(), 6, 1.5);
+        auto rmsAt = [&](const Trace& t, double s0, double s1) { double e = 0; int n = 0; for (size_t i = size_t(s0 * SR / 256); i < size_t(s1 * SR / 256) && i < t.rms.size(); ++i, ++n) e += double(t.rms[i]) * t.rms[i]; return std::sqrt(e / std::max(1, n)); };
+        const double early = rmsAt(g, 0.05, 0.3), late = rmsAt(g, 5.5, 6), gone = rmsAt(g, 7.2, 7.5);
+        const float zHeld = g.z[size_t(5.9 * SR / 256)], zGone = g.z.back();
+        std::printf("     CUBE GRAND held 6 s: the level %.1f dB under the strike at 5.5 s; Z (TIME) held at %.1f of 127 (wants 127 x 0.55 = 70); let go, Z %.1f and the level %.1f dB down\n",
+                    20 * std::log10(late / early), zHeld, zGone, 20 * std::log10(std::max(1e-9, gone) / early));
+        check(late > early * 0.12 && std::fabs(zHeld - 69.85f) < 3, "CUBE GRAND sustains: the level held, the timbre held partway along TIME, not run out to the last frame");
+        check(zGone > 120 && gone < late * 0.1, "let go, CUBE GRAND's timbre runs on to the end of TIME as it dies away");
+    }
     // ---------------------------------------------------------------- four LFOs, twelve routes
     {
         auto render = [&](const std::string& mods, const std::string& lfos) {

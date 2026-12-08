@@ -352,6 +352,11 @@ New requests go here, at the end, in the order they came; the roadmap above come
      it (KEY, VEL, the envelope) written beside it.
    - The card presets get a sustain: the level held at a set point, and the timbre held at a frame partway along
      TIME, not run out to the last frame.
+   *Made (2026-12-08): `op.morph.mode` ENV or AUTO (missing is AUTO: old songs unchanged, no version change), with
+   `env`, `depth` and `axis`; the engine's per-voice MORPH envelope (Synth.cpp); the TABLE card's TONE and MORPH
+   faces, the axes named with their drivers, the envelope drawn in the card; LO-RES's MORPH ENVELOPE rows; the card
+   presets on the MORPH envelope with a real sustain (17 presets changed); spec section 41 "MORPH as an envelope";
+   `s88tablesmooth` and the UI test.*
 9. **Resample into a cube** (Paul, 2026-12-07). Any sound on the machine becomes a cube you can play:
    - Hold a note on a track (any patch, mangled or not) and RESAMPLE TO CUBE renders it at eight pitches (X, the
      register) and four velocities (Y), and cuts each render into eight moments (Z, time), each frame one cycle read

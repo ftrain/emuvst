@@ -312,6 +312,16 @@ Op::Morph morphFrom(const Json& j) {
         g.time = clampf(num(st, "time", 400), 0, 60000);
         g.sync = std::clamp(inum(st, "sync", 0), 0, 12);
     }
+    // MORPH as an envelope (roadmap 14.8): mode "ENV", env {a, d, s, r}, depth, axis "X" "Y" "Z" (or 0..2)
+    m.mode = j["mode"].str("") == "ENV" ? MORPH_ENV : MORPH_AUTO;
+    if (j["env"].isObject()) {
+        const Json& e = j["env"];
+        m.env.a = clampf(num(e, "a", m.env.a), 0, 10000); m.env.d = clampf(num(e, "d", m.env.d), 1, 10000);
+        m.env.s = clampf(num(e, "s", m.env.s), 0, 100); m.env.r = clampf(num(e, "r", m.env.r), 1, 10000);
+    }
+    m.depth = clampf(num(j, "depth", 100), -100, 100);
+    const Json& ax = j["axis"];
+    m.axis = ax.isNumber() ? std::clamp(ax.integer(2), 0, 2) : ax.str("Z") == "X" ? 0 : ax.str("Z") == "Y" ? 1 : 2;
     return m;
 }
 

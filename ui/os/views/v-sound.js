@@ -88,6 +88,30 @@ const withKind = (op, ty) => {
   return o;
 };
 const kArgs = (c, r) => ({ k: rnd(r, 4) });
+// ---- MORPH (roadmap 14.8): OFF, ENV (an envelope on one axis of a TABLE operator's point: op.morph.env, depth, axis) or
+// AUTO (the AUTOMORPH path, set on TABLE). op.morph.mode missing is AUTO (every song before 14.8)
+const MORPH_MODES = ['OFF', 'ENV', 'AUTO'], AXES = ['X', 'Y', 'Z'];
+const morphMode = op => !op || !op.morph || !op.morph.on ? 0 : op.morph.mode === 'ENV' ? 1 : 2;
+const tableSetOf = op => D.tableSets(M.song).find(s => s.name === (op.table || 'SAW')) || null;
+const dimsOfOp = op => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.dimsOf(set) : [1, 1, 1]; };
+const axisNameOf = (op, a) => { const set = tableSetOf(op); return set && V.tableLo ? V.tableLo.axisName(set, a) : AXES[a]; };
+// the axis a new MORPH envelope moves: the cube's TIME, else its Z (a set of one row: X)
+const morphAxisFor = op => { const d = dimsOfOp(op); if (d[1] < 2 && d[2] < 2) return 'X'; const i = [0, 1, 2].find(a => d[a] > 1 && axisNameOf(op, a) === 'TIME'); return AXES[i != null ? i : 2]; };
+const morphEnvOf = op => { const m = op.morph || {}; return { env: Object.assign({ a: 0, d: 2000, s: 40, r: 300 }, m.env || {}), depth: m.depth != null ? m.depth : 100, axis: Math.max(0, AXES.indexOf(m.axis || 'Z')) }; };
+// what moves each axis of operator k (written beside it): the routes to TABLE X, Y and Z by their sources, MORPH's envelope, the automorph
+const SRC_SHORT = { 'MOD ENV': 'ENV', 'LFO 1': 'LFO1', 'LFO 2': 'LFO2', 'LFO 3': 'LFO3', 'LFO 4': 'LFO4', 'GLOBAL LFO': 'GLFO', VELOCITY: 'VEL', KEY: 'KEY', 'MOD WHEEL': 'WHEEL', RANDOM: 'RND', 'AMP ENV': 'AMP', LANE: 'LANE', SINGER: 'SING' };
+const axisDrivers = (pt, k) => {
+  const op = (pt.ops || [])[k] || {}, out = [[], [], []];
+  for (const m of pt.mod || []) {
+    const a = ['TABLE X', 'TABLE Y', 'TABLE Z'].indexOf(M.destId(m.dst)); if (a < 0 || !m.amt) continue;
+    const s = typeof m.src === 'number' ? M.MOD_SRCS[m.src] : m.src; if (s && s !== 'OFF' && !out[a].includes(SRC_SHORT[s] || s)) out[a].push(SRC_SHORT[s] || s);
+  }
+  const mm = morphMode(op);
+  if (mm === 1 && morphEnvOf(op).depth) out[morphEnvOf(op).axis].unshift('MORPH');
+  if (mm === 2) for (let a = 0; a < 3; ++a) out[a].unshift('AUTO');
+  return out.map(l => l.join('+'));
+};
+V.morph = { MODES: MORPH_MODES, AXES, mode: morphMode, envOf: morphEnvOf, axisFor: morphAxisFor, drivers: axisDrivers, axisName: axisNameOf, dims: dimsOfOp };
 
 C.defs('sound', [
   { id: 'sound.name', args: {}, label: 'SOUND NAME', noIcon: 'text', tip: 'Sound name', value: { path: c => PP(c).concat('name') }, gen: (c, r) => ({ value: 'SOUND ' + rnd(r, 99) }) },
@@ -130,9 +154,27 @@ C.defs('sound', [
   { id: 'op.value', args: { k: 'int', key: 'str' }, label: 'AN OPERATOR SETTING', noIcon: 'a field', when: (c, a) => !!opOf(c, a.k) && !!OPF[a.key], tip: (c, a) => f(OPF, a.key)[5],
     value: { path: (c, a) => PP(c).concat('ops', a.k, a.key), min: (c, a) => f(OPF, a.key)[1], max: (c, a) => f(OPF, a.key)[2], def: (c, a) => f(OPF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(OPF), key = keys[rnd(r, keys.length)], [, lo, hi] = OPF[key]; return { k: rnd(r, 4), key, value: lo + rnd(r, hi - lo + 1) }; } },
-  { id: 'env.value', args: { k: 'int', key: 'str', where: 'str' }, label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || !!opOf(c, a.k)), tip: (c, a) => f(ENVF, a.key)[5],
-    value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
-    gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key]; return { where: r() < 0.3 ? 'menv' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  { id: 'env.value', args: { k: 'int', key: 'str', where: 'str' }, label: 'AN ENVELOPE TIME', noIcon: 'a field', when: (c, a) => !!ENVF[a.key] && (a.where === 'menv' || (a.where === 'morph' ? morphMode(opOf(c, a.k)) === 1 && !!opOf(c, a.k).morph.env : !!opOf(c, a.k))),
+    tip: (c, a) => (a.where === 'morph' ? 'MORPH ' : '') + f(ENVF, a.key)[5],
+    value: { path: (c, a) => a.where === 'menv' ? PP(c).concat('menv', a.key) : a.where === 'morph' ? PP(c).concat('ops', a.k, 'morph', 'env', a.key) : PP(c).concat('ops', a.k, 'env', a.key), min: (c, a) => f(ENVF, a.key)[1], max: (c, a) => f(ENVF, a.key)[2], def: (c, a) => f(ENVF, a.key)[3] },
+    gen: (c, r) => { const key = 'adsr'[rnd(r, 4)], [, lo, hi] = ENVF[key], w = r(); return { where: w < 0.3 ? 'menv' : w < 0.45 ? 'morph' : 'op', k: rnd(r, 4), key, value: lo + rnd(r, Math.min(3000, hi - lo + 1)) }; } },
+  // MORPH (14.8): its mode; an envelope's depth and axis; which envelope the card's box shows
+  { id: 'op.morphMode', args: { k: 'int', value: 'int' }, label: 'MORPH', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE' && a.value >= 0 && a.value < 3,
+    tip: 'Moves through the table with an envelope (ENV) or along a path set on TABLE (AUTO)', get: (c, a) => morphMode(opOf(c, a.k)), gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 3) }),
+    run: (c, a) => { const op = opOf(c, a.k), v = a.value | 0; if (v === morphMode(op)) return [];
+      const m = Object.assign(D.newMorph(), O.clone(op.morph || {}));
+      if (v === 0) m.on = 0;
+      else if (v === 2) { m.on = 1; m.mode = 'AUTO'; }
+      else { const e = morphEnvOf(op); Object.assign(m, { on: 1, mode: 'ENV', env: e.env, depth: e.depth, axis: op.morph && op.morph.axis ? op.morph.axis : morphAxisFor(op) }); U.tableFace[a.k] = 1; }
+      return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
+  { id: 'op.morphDepth', args: { k: 'int', value: 'int' }, label: 'MORPH DEPTH', short: 'DEPTH', noIcon: 'a field', when: (c, a) => morphMode(opOf(c, a.k)) === 1,
+    tip: 'How far the envelope moves the table at its peak. Below 0 it moves back', value: { path: (c, a) => PP(c).concat('ops', a.k, 'morph', 'depth'), min: () => -100, max: () => 100, def: () => 100 },
+    gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 201) - 100 }) },
+  { id: 'op.morphAxis', args: { k: 'int', value: 'int' }, label: 'MORPH AXIS', short: 'AXIS', noIcon: 'a choice', when: (c, a) => morphMode(opOf(c, a.k)) === 1 && a.value >= 0 && a.value < 3,
+    tip: 'Which way through the table the envelope moves', get: (c, a) => morphEnvOf(opOf(c, a.k)).axis, gen: (c, r) => ({ k: rnd(r, 4), value: rnd(r, 3) }),
+    run: (c, a) => morphEnvOf(opOf(c, a.k)).axis === a.value ? [] : [O.set(PP(c).concat('ops', a.k, 'morph', 'axis'), AXES[a.value])] },
+  { id: 'op.face', args: { k: 'int', v: 'int' }, label: 'THE CARD\'S FACE', noIcon: 'its label', short: (c, a) => a.v ? 'MORPH' : 'TONE', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => (U.tableFace[a.k] | 0) === (a.v ? 1 : 0),
+    tip: (c, a) => a.v ? 'X, Y and Z, and how MORPH moves them' : 'Pitch, unison, pan and the level\'s envelope', gen: (c, r) => ({ k: rnd(r, 4), v: rnd(r, 2) }), run: (c, a) => { U.tableFace[a.k] = a.v ? 1 : 0; } },
   { id: 'machine.dac', args: {}, label: 'DAC', short: 'DAC', noIcon: 'a choice', when: c => !!c.s, needs: () => ['go.sound', {}],
     tip: 'The song\'s converter, for every track whose own is SONG',
     value: { path: c => c.s.machine ? ['machine', 'dac'] : ['machine'], map: (v, c) => c.s.machine ? v : { dac: v }, show: v => Math.max(0, D.DAC_MODES.indexOf(v || 'PERIOD')), unshow: i => D.DAC_MODES[i] || 'PERIOD', choices: () => D.DAC_MODES },
@@ -148,8 +190,8 @@ C.defs('sound', [
   { id: 'patch.value', args: { key: 'str' }, label: 'A VOICE SETTING', noIcon: 'a field', when: (c, a) => !!PF[a.key], tip: (c, a) => f(PF, a.key)[5],
     value: { path: (c, a) => PP(c).concat(a.key), min: (c, a) => f(PF, a.key)[1], max: (c, a) => f(PF, a.key)[2], def: (c, a) => f(PF, a.key)[3] },
     gen: (c, r) => { const keys = Object.keys(PF), key = keys[rnd(r, keys.length)], [, lo, hi] = PF[key]; return { key, value: lo + rnd(r, Math.min(1000, hi - lo + 1)) }; } },
-  { id: 'op.morph', args: { k: 'int' }, label: 'AUTOMORPH ON', icon: 'bullseye', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => !!(opOf(c, a.k) && opOf(c, a.k).morph && opOf(c, a.k).morph.on), tip: 'Move through the frames automatically. Set the path on the TABLE page', gen: kArgs,
-    run: (c, a) => { const op = opOf(c, a.k), m = Object.assign(D.newMorph(), op.morph || {}); m.on = m.on ? 0 : 1; return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
+  { id: 'op.morph', args: { k: 'int' }, label: 'AUTOMORPH ON', icon: 'bullseye', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', on: (c, a) => morphMode(opOf(c, a.k)) === 2, tip: 'Move through the frames automatically. Set the path on the TABLE page', gen: kArgs,
+    run: (c, a) => { const op = opOf(c, a.k), m = Object.assign(D.newMorph(), op.morph || {}), was = morphMode(op) === 2; m.on = was ? 0 : 1; if (!was) m.mode = 'AUTO'; return [O.set(PP(c).concat('ops', a.k, 'morph'), m)]; } },
   { id: 'op.toTable', args: { k: 'int' }, label: 'OPEN TABLE', icon: 'opentable', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Open the wavetable on the TABLE page', gen: kArgs,
     run: (c, a) => { U.op = a.k; const sets = D.tableSets(M.song); U.table.set = Math.max(0, sets.findIndex(s => s.name === opOf(c, a.k).table)); V.go('table'); } },
   { id: 'op.table', args: { k: 'int', value: 'int' }, label: 'THE WAVETABLE SET', noIcon: 'a choice', when: (c, a) => !!opOf(c, a.k) && opOf(c, a.k).type === 'TABLE', needs: needTable, tip: 'Wavetable set', gen: (c, r) => { const s = D.tableSets(M.song); return { k: rnd(r, 4), value: rnd(r, s.length) }; },
@@ -357,6 +399,11 @@ function front(tr, op, k, x, y, w, h, heard, tc) {
   if (op.type === 'DRUM') {
     K.field('op' + k + '.dec', x, ry, w, 18, envBind('op', k, 'd', { label: 'DECAY', lw: undefined, min: 10, max: 3000, step: 10, tip: 'Decay time' }));
     drumPic(op, x, ry + 24, w, y + h - ry - 24, tc);
+  } else if (op.type === 'TABLE' && (U.tableFace[k] | 0)) { // the MORPH face (14.8): its envelope, or what the automorph does
+    const mm = morphMode(op);
+    if (mm === 1) envBox(morphEnvOf(op).env, 'op' + k + '.menv', x, ry + 2, w, y + h - ry - 2, 'opTABLE', 'morph', k);
+    else G.wrap(mm === 2 ? 'The automorph runs its path of ' + ((op.morph.stages || []).length) + ' legs. Set it on TABLE.' : 'MORPH ENV moves the table with an envelope.', w, 'small')
+      .slice(0, 3).forEach((l, i) => K.label('op' + k + '.mtext' + i, x, ry + 10 + i * 12, w, l, 'g3', 'small'));
   } else envBox(op.env, 'op' + k + '.env', x, ry + 2, w, y + h - ry - 2, tc, 'op', k);
 }
 function drumPic(op, x, y, w, h, tc) {
@@ -407,11 +454,29 @@ function back(op, k, x, y, w, heard, tc) {
       panVel(); break; }
     case 'FM': F('fb', g(row, 0), 'fb', { tip: 'Feedback, from sine towards saw and noise' }); F('pos', g(row, 1), 'pos', { label: 'SHAPE', tip: 'Feedback shape' }); row++;
       F('fine', g(row, 0), 'fine'); F('bend', g(row, 1), 'bend'); row++; pmod(); uni(); panVel(); break;
-    case 'TABLE':
-      K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'X', lw: 20, vw: 28, col: tc, tip: 'Position in the wavetable' })); row++;
-      K.button('op' + k + '.morph', g(row, 0).x, g(row, 0).y, g(row, 0).w, 18, { cmd: 'op.morph', args: { k }, icon: 'bullseye', label: 'MORPH', col: 'opTABLE', ink: 'ink' });
-      K.button('op' + k + '.edit', g(row, 1).x, g(row, 1).y, g(row, 1).w, 18, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: 'OPEN TABLE', font: 'small' }); row++;
-      ratio(); pmod(); uni(); panVel(); break;
+    case 'TABLE': { // two faces (14.8): TONE (pitch, unison, pan) and MORPH (X, Y and Z named for the cube's axes, what moves
+      // each beside it; MORPH's mode, and an envelope's depth and axis); the box under them is the face's envelope
+      const face = U.tableFace[k] | 0;
+      K.seg('op' + k + '.face', x, g(row).y, w - 24, 16, { items: [0, 1].map(v => ({ cmd: 'op.face', args: { k, v } })), idOf: v => 'op' + k + '.face' + v, col: 'select', font: 'small' });
+      K.button('op' + k + '.edit', x + w - 22, g(row).y, 22, 16, { cmd: 'op.toTable', args: { k }, icon: 'opentable', iconSize: 12, label: '' }); row++;
+      const mpick = c => K.pick('op' + k + '.morph', c.x, c.y, c.w, 18, Object.assign(C.bind('op.morphMode', { k }), { label: 'MORPH', lw: 40, opts: MORPH_MODES, def: 0, short: v => MORPH_MODES[v] }));
+      if (!face) { ratio(); pmod(mpick); uni(); panVel(); break; }
+      const d = dimsOfOp(op), cube = d[1] > 1 || d[2] > 1, drv = axisDrivers(V.patch(), k), dw = 40;
+      (cube ? [0, 1, 2] : [0]).forEach(a => {
+        const key = ['pos', 'posY', 'posZ'][a], name = cube ? axisNameOf(op, a) : 'X', cy = g(row).y;
+        K.slider('op' + k + '.' + key, x, cy, w - dw - 2, 18, opBind(k, key, { label: G.fit(name, 54, 'ui'), lw: 58, vw: 26, col: tc,
+          tip: (cube ? name + ', along ' + AXES[a] : 'Position in the wavetable') + (drv[a] ? '. Moved by ' + drv[a] : '') }));
+        K.elide('op' + k + '.drv' + a, x + w - dw, cy + 9, dw, drv[a] || '—', drv[a] ? 'ink' : 'g5', 'small');
+        row++;
+      });
+      mpick(g(row)); row++;
+      if (morphMode(op) === 1) {
+        const c0 = g(row, 0), c1 = g(row, 1);
+        K.field('op' + k + '.mdepth', c0.x, c0.y, c0.w, 18, Object.assign(C.bind('op.morphDepth', { k }), { label: 'DEPTH', lw: 40, min: -100, max: 100, def: 100, fmt: K.signed }));
+        K.pick('op' + k + '.maxis', c1.x, c1.y, c1.w, 18, Object.assign(C.bind('op.morphAxis', { k }), { opts: AXES.map((n, a) => n + ' ' + axisNameOf(op, a)), def: 2, short: v => AXES[v] }));
+        row++;
+      }
+      break; }
     case 'PD': K.slider('op' + k + '.pos', x, g(row).y, w, 18, opBind(k, 'pos', { label: 'DCW', lw: 34, vw: 28, def: 64, col: tc, tip: 'Distortion amount' })); row++; ratio(); pmod(); uni(); panVel(); break;
     case 'PLUCK': F('pos', g(row, 0), 'pos', { label: 'BRIGHT', def: 80, tip: 'Brightness' }); F('damp', g(row, 1), 'damp'); row++; ratio(); pmod(); panVel(); break;
     case 'SAMPLE':
