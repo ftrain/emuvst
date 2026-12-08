@@ -513,6 +513,30 @@ private:
             });
             return;
         }
+        if (cmd == "importFiles") { // several at once (an instrument: its WAVs, an SFZ with its samples): [{name, base64}]
+            juce::StringArray pats;
+            if (a.size() > 1 && a[1].isArray()) for (const auto& x : *a[1].getArray()) pats.add("*." + x.toString());
+            if (dialogOpen) { done(juce::var()); return; }
+            dialogOpen = true;
+            chooser = std::make_unique<juce::FileChooser>("Import", userFolder(""), pats.isEmpty() ? "*" : pats.joinIntoString(";"), true, false, this);
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                                 [this, done](const juce::FileChooser& fc) {
+                dialogOpen = false;
+                juce::Array<juce::var> out;
+                for (const auto& u : fc.getURLResults()) {
+                    juce::MemoryBlock b;
+                    std::unique_ptr<juce::InputStream> in(u.isLocalFile() ? u.getLocalFile().createInputStream().release()
+                                                                        : u.createInputStream(juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)).release());
+                    if (in == nullptr || in->readIntoMemoryBlock(b) <= 0) continue;
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty("name", juce::URL::removeEscapeChars(u.getFileName()));
+                    o->setProperty("base64", juce::Base64::toBase64(b.getData(), b.getSize()));
+                    out.add(juce::var(o));
+                }
+                done(out.isEmpty() ? juce::var() : juce::var(out));
+            });
+            return;
+        }
         // the keyboard and the clipboard (on the message thread, as the native functions are called; no lock)
         if (cmd == "clipboardSet") { juce::SystemClipboard::copyTextToClipboard(S(1)); done(juce::var(true)); return; }
         if (cmd == "clipboardGet") { done(juce::var(juce::SystemClipboard::getTextFromClipboard())); return; }

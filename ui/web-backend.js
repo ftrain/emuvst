@@ -126,6 +126,22 @@ function download(name, bytes, mime) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+function pickFiles(exts) { // several at once: [{name, base64}] or null
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.multiple = true;
+    if (exts && exts.length) input.accept = exts.map(e => '.' + e).join(',');
+    input.style.display = 'none';
+    input.onchange = async () => {
+      const fs = [...(input.files || [])]; input.remove();
+      if (!fs.length) return resolve(null);
+      resolve(await Promise.all(fs.map(async f => ({ name: f.name, base64: toBase64(new Uint8Array(await f.arrayBuffer())) }))));
+    };
+    input.oncancel = () => { input.remove(); resolve(null); };
+    document.body.appendChild(input);
+    input.click();
+  });
+}
 function pickFile(exts) {
   return new Promise(resolve => {
     const input = document.createElement('input');
@@ -173,6 +189,7 @@ const platform = {
     deletePreset: (kind, name) => tx('presets', 'readwrite', s => s.delete(safe(kind) + '/' + safe(name))).then(() => true),
     exportFile(name, b64, mime) { const n = safe(name); download(n, fromBase64(b64), mime); return n; },
     importFile: exts => pickFile(exts),
+    importFiles: exts => pickFiles(exts),
     // the clipboard and the keyboard (the screen uses navigator.clipboard and its own textarea in a browser: these
     // answer the same calls the plugin's do)
     clipboardSet: s => navigator.clipboard ? navigator.clipboard.writeText(String(s)).then(() => true, () => false) : false,

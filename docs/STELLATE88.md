@@ -4648,4 +4648,6 @@ opening it makes the zone again, at the level saved.
 
 When the RAM is full the import stops and says how many of the samples it took. Tests: s88cards (`sampleZone`),
 the UI test `instrument:` (names, the three formats, a tiny SoundFont built in the test, the round trip through a
-saved song). Not yet: the SAMPLE page's IMPORT button (one file), and showing an imported instrument as one entry.
+saved song). The SAMPLE page's IMPORT takes them too: the platforms' `importFiles(exts)` picks several files at once
+(`[{name, base64}]`; a platform without it picks one) and they go the way a drop goes. Not yet: showing an imported
+instrument as one entry on the SAMPLE page.

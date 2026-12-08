@@ -81,7 +81,7 @@ const zoneValue = (g, si) => g.idx.length > 1 ? si : D.sampleValue(g);
 C.defs('sample', [
   { id: 'sample.search', label: 'SEARCH THE LIBRARY', noIcon: 'text', tip: 'Search by name', get: () => U.sample.q || '', gen: (c, r) => ({ value: ['FLUTE', 'PIANO', 'KICK', ''][rnd(r, 4)] }), run: (c, a) => { U.sample.q = String(a.value || ''); } },
   { id: 'sample.clearSearch', label: 'CLEAR THE SEARCH', icon: 'del', when: () => !!U.sample.q, tip: 'Clear the search', gen: () => ({}), run: () => { U.sample.q = ''; } },
-  { id: 'sample.import', label: 'IMPORT', short: 'IMPORT', icon: 'import', tip: 'Import a WAV (or drop one on the screen)', gen: () => ({}), run: () => importWav() },
+  { id: 'sample.import', label: 'IMPORT', short: 'IMPORT', icon: 'import', tip: 'Import samples or an instrument (WAVs by note, SFZ, SoundFont), or drop them', gen: () => ({}), run: () => importWav() },
   { id: 'sample.resample', label: 'RESAMPLE', short: 'RESAMPLE', icon: 'rec', tip: 'Record two bars of the master into a new sample, from the next bar', gen: () => ({}), run: () => { if (M.startResample) { M.startResample(-1, 2); K.say('Resampling two bars from the next bar'); } else K.say('Resampling is not available here'); } },
   { id: 'sample.cat', label: 'A CATEGORY', icon: 'folder', tip: (c, a) => D.sampleGroups().filter(g => g.cat === a.cat).length + ' instruments', gen: (c, r) => { const cs = D.sampleCats(); return { cat: cs[rnd(r, cs.length)] }; }, run: (c, a) => { U.sample.cat = a.cat; U.sample.q = ''; } },
   { id: 'sample.audition', label: 'LISTEN', icon: 'speaker', when: (c, a) => !!groupNamed(a.group), tip: (c, a) => { const g = groupNamed(a.group); return g ? 'Listen to ' + g.group : ''; },
@@ -173,11 +173,15 @@ function draw(r) {
     const pts = V.drum() ? (V.tr().kit || []) : [V.tr().patch];
     let yy = uy + 22; pts.forEach((p, k) => p && p.ops.forEach((o, j) => { if (o.type !== 'SAMPLE' || yy > uy + uh - 12) return; K.elide('sm.u' + k + j, wx + 8, yy, ww - 16, (V.drum() ? 'PAD ' + (k + 1) + ' ' + p.name : p.name) + ' · ' + 'ABCD'[j] + ' · ' + D.sampleLabel(o) + ' · ROOT ' + M.noteName(V.sampleRoot(o)) + ((o.slices || []).length && o.slice !== -1 ? ' · ' + o.slices.length + ' SLICES' + (o.slice === -2 ? ' BY KEY' : '') : ''), 'ink'); yy += 14; })); }
 }
+// IMPORT: one file or several (an instrument: WAVs named by note, an SFZ with its samples, a SoundFont), the way a
+// drop takes them (ui/os/drop.js); a platform without importFiles picks one
 async function importWav() {
-  const f = await L.api('importFile', ['wav', 'aif', 'aiff', 'mp3', 'flac']); if (!f || !f.base64) return null;
+  const exts = ['wav', 'aif', 'aiff', 'mp3', 'flac', 'sf2', 'sfz'];
+  let fs = await L.api('importFiles', exts);
+  if (!Array.isArray(fs)) { const f = await L.api('importFile', exts); fs = f && f.base64 ? [f] : null; }
+  if (!fs || !fs.length) return null;
   if (!M.importSample) { K.say('Importing is not available here'); return null; }
-  const u = P.fromB64(f.base64), i = await M.importSample(u.buffer, f.name);
-  if (i >= 0) { U.sample.cat = 'USER'; U.sample.sel = (M.samples[i] || {}).name; K.say('Imported ' + f.name); } else K.say("Couldn't read " + f.name);
+  await V.openFiles(fs.filter(f => f && f.base64).map(f => ({ name: f.name, bytes: P.fromB64(f.base64) })));
   return null;
 }
 function tape(x, y, w, h) {

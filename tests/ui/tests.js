@@ -358,6 +358,15 @@ module.exports = (H, assert) => {
     const zs = H.calls.slice(c0).filter(c => c[0] === 'sampleZone');
     assert.strictEqual(zs.length, 4, 'four zones made'); assert(zs.every(c => c[2].group === 'KEYS'), 'one instrument');
     assert.strictEqual(K.toast.text, 'Imported KEYS: 2 zones, 2 layers'); assert.strictEqual(U.page, 'sample');
+    // the SAMPLE page's IMPORT takes several files the same way (importFiles); a platform with one file only, one
+    const asB64 = async f => ({ name: f.name, base64: P.toB64(new Uint8Array(await f.arrayBuffer())) }), picked = await Promise.all(files.map(asB64));
+    const c2 = H.calls.length; next = 920; H.replyOverride = (cmd) => cmd === 'importFiles' ? picked : cmd === 'importSample' ? next++ : undefined;
+    try { C.exec('sample.import', {}); await H.tick(6); } finally { H.replyOverride = null; }
+    assert.strictEqual(H.calls.slice(c2).filter(c => c[0] === 'sampleZone').length, 4, 'IMPORT: an instrument from four files');
+    assert.strictEqual(K.toast.text, 'Imported KEYS: 2 zones, 2 layers');
+    const c3 = H.calls.length; H.saved.importNext = picked[0]; H.replyOverride = cmd => cmd === 'importFiles' ? null : cmd === 'importSample' ? 930 : undefined;
+    try { C.exec('sample.import', {}); await H.tick(6); } finally { H.replyOverride = null; H.saved.importNext = null; }
+    assert(H.calls.slice(c3).some(c => c[0] === 'importFile'), 'no importFiles here: one file'); assert.strictEqual(K.toast.text, 'Imported Keys_C3_p.wav');
     // an SFZ: its regions, its samples among the files dropped with it
     const sfz = '// two regions\n<control> default_path=samples/\n<group> lovel=0 hivel=90\n<region> sample=low.wav lokey=c2 hikey=b3 pitch_keycenter=c3\n<region> sample=high.wav lokey=c4 hikey=127 pitch_keycenter=60 tune=-12 loop_mode=loop_continuous loop_start=100 loop_end=3099\n';
     const sp = Inst.fromSFZ(sfz, [{ name: 'samples/low.wav', bytes: tone(8000) }, { name: 'high.wav', bytes: tone(8000) }], 'MY SFZ');

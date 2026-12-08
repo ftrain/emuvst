@@ -96,7 +96,7 @@ From an imagined session with a head engineer: the box has to fit a real studio.
    layers (its velocity zones are one sample through a filter), and VCSL's are pianos and percussion only. Bring
    your own: a folder of WAVs named by note, an SFZ or a SoundFont dropped on the machine becomes a zoned, layered
    instrument (spec 42). Left: real dynamics for the other cubes and more layered instruments (more recordings: VCSL's
-   percussion, skipped for now); the SAMPLE page's IMPORT for instruments.*
+   percussion, skipped for now). IMPORT takes instruments too.*
 - Done: each with its tests, the spec updated, pushed.
 
 ## 4. A faster build and test system
