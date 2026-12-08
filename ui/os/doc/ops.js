@@ -8,14 +8,18 @@
 // place, by code that has not been converted to ops yet, come in). Defines window.S88Ops (and module.exports in node).
 (function (root) {
 'use strict';
-const O = {};
+const O = /** @type {S88OpsApi} */ ({});
+/** @param {any} x @returns {x is Record<string, any>} */
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+/** @type {S88OpsApi['clone']} */
 const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 O.clone = clone;
 O.get = (doc, path) => { let o = doc; for (const k of path) { if (o == null) return undefined; o = o[k]; } return o; };
+/** @param {any} op @param {string} why @returns {never} */
 const fail = (op, why) => { throw new Error('op ' + op.op + ' ' + JSON.stringify(op.path) + ': ' + why); };
 
 // a copy of doc with fn applied to the container at path (the spine copied, everything else shared)
+/** @param {any} doc @param {Path} path @param {number} i @param {(c: any, last?: boolean) => any} fn @returns {any} */
 function update(doc, path, i, fn) {
   if (i === path.length) return fn(doc);
   const k = path[i];
@@ -30,6 +34,7 @@ function update(doc, path, i, fn) {
   }
   throw new Error('not a container at ' + JSON.stringify(path.slice(0, i)));
 }
+/** @param {any} doc @param {Path} path @param {any} value @returns {any} */
 const setIn = (doc, path, value) => {
   if (!path.length) return value;
   const parent = path.slice(0, -1), k = path[path.length - 1];
@@ -56,13 +61,13 @@ O.apply = (doc, op) => {
     const span = arr.slice(at, at + n), rest = arr.slice(0, at).concat(arr.slice(at + n));
     rest.splice(to, 0, ...span); return setIn(doc, op.path, rest);
   }
-  fail(op, 'unknown op');
+  return fail(op, 'unknown op');
 };
 O.invert = (doc, op) => {
   if (op.op === 'set') return { op: 'set', path: op.path, value: O.get(doc, op.path) };
   if (op.op === 'splice') { const arr = O.get(doc, op.path); return { op: 'splice', path: op.path, at: op.at, n: (op.items || []).length, items: arr.slice(op.at, op.at + (op.n | 0)) }; }
   if (op.op === 'move') return { op: 'move', path: op.path, at: op.to, n: op.n, to: op.at };
-  fail(op, 'unknown op');
+  return fail(op, 'unknown op');
 };
 O.applyAll = (doc, ops) => ops.reduce(O.apply, doc);
 // the ops that undo ops applied to doc, in the order to apply them

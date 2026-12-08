@@ -1,0 +1,21 @@
+{
+  // TypeScript's checker over the screen's JS, strict, no build step: nothing is emitted, the files run as written.
+  // A file is checked when it is listed here; roadmap 6 adds them a part at a time (the kernel, the commands, the model).
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "types": [],
+    "skipLibCheck": true
+  },
+  "files": [
+    "ui/types/globals.d.ts",
+    "ui/types/kernel.d.ts",
+    "ui/os/doc/ops.js",
+    "ui/os/doc/names.js",
+    "ui/os/doc/fold.js"
+  ]
+}

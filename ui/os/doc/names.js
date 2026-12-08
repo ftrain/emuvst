@@ -6,8 +6,10 @@
 // module.exports in node).
 (function (root) {
 'use strict';
-const N = {};
+const N = /** @type {S88NamesApi} */ ({});
+/** @param {any} x @returns {x is Record<string, any>} */
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+/** @param {any} x @param {number} d @returns {number} */
 const int = (x, d) => typeof x === 'boolean' ? +x : typeof x === 'number' && isFinite(x) ? (x < 0 ? -Math.round(-x) : Math.round(x)) : d; // (Json::integer)
 
 // a scene's music: n tracks playing notes, fill (their notes per step, x64, floored per track and summed), drums
@@ -34,21 +36,27 @@ N.peakWord = song => {
 // the role of every section, and of each scene not in the song (by its music alone)
 N.roles = (song, extra = []) => {
   const scenes = Array.isArray(song.scenes) ? song.scenes : [], secs = (Array.isArray(song.sections) ? song.sections : []).filter(x => isObj(x) && scenes.some(sc => isObj(sc) && sc.id === x.scene));
-  const byId = new Map(); scenes.forEach(sc => { if (isObj(sc) && !byId.has(sc.id)) byId.set(sc.id, N.measure(song, sc)); });
-  const m = secs.map(x => byId.get(x.scene)), em = extra.map(id => byId.get(id) || { n: 0, fill: 0, drums: false });
+  /** @type {Map<string, SceneMeasure>} */ const byId = new Map(); scenes.forEach(sc => { if (isObj(sc) && !byId.has(sc.id)) byId.set(sc.id, N.measure(song, sc)); });
+  const m = secs.map(x => /** @type {SceneMeasure} */ (byId.get(x.scene))), em = extra.map(id => byId.get(id) || { n: 0, fill: 0, drums: false });
   let maxN = 0, maxF = 0, anyDrums = false;
   for (const x of m.concat(em)) { maxN = Math.max(maxN, x.n); maxF = Math.max(maxF, x.fill); anyDrums = anyDrums || x.drums; }
   const peak = N.peakWord(song), distinct = new Set(secs.map(x => x.scene)).size;
+  /** @param {number} k */
   const len = k => Math.max(1, int(secs[k].bars, 1)) * Math.max(1, int(secs[k].repeat, 1));
   const anyLong = secs.some((x, k) => len(k) > 1);
+  /** @param {SceneMeasure} a @param {SceneMeasure} b */
   const less = (a, b) => a.n < b.n || (a.n === b.n && a.fill < b.fill);
   // the body: the middle section by (tracks, fill), the lower one of two; dense is above it, near the most tracks and
   // the fullest (a song as dense all through is all body)
-  const order = m.slice().sort((a, b) => less(a, b) ? -1 : less(b, a) ? 1 : 0), mid = order.length ? order[(order.length - 1) >> 1] : { n: 0, fill: 0 };
+  const order = m.slice().sort((a, b) => less(a, b) ? -1 : less(b, a) ? 1 : 0), mid = order.length ? order[(order.length - 1) >> 1] : { n: 0, fill: 0, drums: false };
+  /** @param {SceneMeasure} x */
   const dense = x => x.n > 0 && x.n * 4 >= maxN * 3 && x.fill * 8 >= maxF * 7 && less(mid, x);
+  /** @param {SceneMeasure} x */
   const sparse = x => x.n * 2 <= maxN;
+  /** @param {SceneMeasure} x */
   const byMusic = x => maxN === 0 ? 'VERSE' : dense(x) ? peak : anyDrums && !x.drums ? 'BREAKDOWN' : sparse(x) ? 'BREAK' : 'VERSE';
   // the neighbours, a one-bar section (a fill) passed over when a longer one is there
+  /** @param {number} k @param {number} d */
   const near = (k, d) => { let first = -1; for (let j = k + d; j >= 0 && j < secs.length; j += d) { if (first < 0) first = j; if (len(j) > 1) return j; } return first; };
   const sec = secs.map((x, k) => {
     const me = m[k], last = secs.length - 1, p = near(k, -1), nx = near(k, 1);
@@ -72,7 +80,7 @@ N.roles = (song, extra = []) => {
 N.sceneNames = (song, ids) => {
   const scenes = Array.isArray(song.scenes) ? song.scenes : [], want = new Set(ids);
   const R0 = N.roles(song, ids.filter(id => !(song.sections || []).some(x => isObj(x) && x.scene === id)));
-  const role = new Map();
+  /** @type {Map<string, string>} */ const role = new Map();
   R0.secs.forEach((x, k) => { if (want.has(x.scene) && !role.has(x.scene)) role.set(x.scene, R0.sec[k]); });
   ids.filter(id => !role.has(id)).forEach((id, i) => role.set(id, R0.alone[i] || 'VERSE'));
   const used = new Set(scenes.filter(sc => isObj(sc) && !want.has(sc.id)).map(sc => typeof sc.name === 'string' ? sc.name : ''));
