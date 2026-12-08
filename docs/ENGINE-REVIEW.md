@@ -163,6 +163,13 @@ the track strips 2.3%, `log10f` 1.2%.
    track inserts, 64 pad strips, the groups) prepares the pack's programs too (Insert.cpp:41-42). I have
    not split the 53 MB by owner; that is the first step of 7. It matters for several plugin instances, for the iPhone
    and for the wasm heap.
+   **Measured by owner (2026-12-08, heap in use, malloc's statistics):** an `Engine` object is 24 MB before
+   `prepare` (its arrays); `prepare` adds 27 MB at 24 kHz, 52 MB at 48 kHz, 102 MB at 96 kHz. At 48 kHz: each of the
+   24 track inserts 0.71 MB (0.55 of it the CHOPPER's 3 s ring, which every track insert holds), each of the 70 pad
+   and group inserts 0.15 MB (the pack's programs, prepared whatever it plays): 27 MB of the 52 is inserts. The send
+   slots about 7 MB. So allocating when chosen would save about 25 MB of the 52 on a song without CHOPPERs or pack
+   inserts. Not done yet: it hands memory to the audio thread, and the ring may be written whatever the type (to check
+   first).
 4. **Two enums for one list.** Adding a program means touching `FxType`, `InsertType`, two mapping functions, the
    ranges, SMART MIX's `packLevel` and its `slotGainDb`, and model.js. The comments say where; a table would.
 

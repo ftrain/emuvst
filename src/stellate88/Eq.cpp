@@ -75,6 +75,16 @@ void StripEq::process(const EqSettings& s, float* L, float* R, int n) {
     const bool cutRuns = prev[3].m1 != 0 || next[3].m1 != 0;
     if (!cutRuns) { ic1[3][0] = ic1[3][1] = ic2[3][0] = ic2[3][1] = 0; }
     const double inv = 1.0 / std::max(1, n);
+    // a band that does not move in this block: its interpolation is its own value at every sample (p + (p - p) * f is
+    // p), so its coefficients are worked out once here, the same numbers bit for bit (most blocks: an EQ held still)
+    bool still[4];
+    double ca1[4], ca2[4], ca3[4];
+    for (int b = 0; b < 4; ++b) {
+        const eq::Band& p = prev[b];
+        const eq::Band& q = next[b];
+        still[b] = p.g == q.g && p.k == q.k && p.m0 == q.m0 && p.m1 == q.m1 && p.m2 == q.m2;
+        if (still[b]) { const double g = p.g, k = p.k; ca1[b] = 1 / (1 + g * (g + k)); ca2[b] = g * ca1[b]; ca3[b] = g * ca2[b]; }
+    }
     for (int i = 0; i < n; ++i) {
         const double f = double(i + 1) * inv;
         double x[2] = { L[i], R[i] };
@@ -82,9 +92,13 @@ void StripEq::process(const EqSettings& s, float* L, float* R, int n) {
             const int b = ORDER[bi];
             const eq::Band& p = prev[b];
             const eq::Band& q = next[b];
-            const double g = p.g + (q.g - p.g) * f, k = p.k + (q.k - p.k) * f;
-            const double m0 = p.m0 + (q.m0 - p.m0) * f, m1 = p.m1 + (q.m1 - p.m1) * f, m2 = p.m2 + (q.m2 - p.m2) * f;
-            const double a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+            double m0, m1, m2, a1, a2, a3;
+            if (still[b]) { m0 = p.m0; m1 = p.m1; m2 = p.m2; a1 = ca1[b]; a2 = ca2[b]; a3 = ca3[b]; }
+            else {
+                const double g = p.g + (q.g - p.g) * f, k = p.k + (q.k - p.k) * f;
+                m0 = p.m0 + (q.m0 - p.m0) * f; m1 = p.m1 + (q.m1 - p.m1) * f; m2 = p.m2 + (q.m2 - p.m2) * f;
+                a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+            }
             for (int c = 0; c < 2; ++c) {
                 const double v0 = x[c], v3 = v0 - ic2[b][c];
                 const double v1 = a1 * ic1[b][c] + a2 * v3, v2 = ic2[b][c] + a2 * ic1[b][c] + a3 * v3;
