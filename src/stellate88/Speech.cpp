@@ -69,6 +69,9 @@ float justCents(int rel, int tones) {
 
 float Choir::lenOfType(int vt) { return voiceTypeLen(vt); }
 
+PeriodTapFn periodTap = nullptr;
+void* periodTapCtx = nullptr;
+
 void Reso::set(double f, double bw, double sr, bool anti) {
     f = std::min(f, sr * 0.47);
     const double T = 1 / sr;
@@ -494,6 +497,7 @@ void Choir::period(Singer& s) {
     const double semis = s.px + depth * std::sin(s.vibPh) + (robot ? 0.f : s.drift);
     double f0 = 440.0 * std::exp2(semis / 12);
     if (!s.pitchOn) f0 = c.hz * std::exp2((s.semis + s.cents / 100) / 12);
+    const double ctlHz = f0;
     // (jitter steadies up high: a head voice's periods are as even in time as a chest voice's, so less in proportion; and
     // a period's error rings in an F1 tuned near the pitch, heard as a rough second pitch an octave down)
     s.jit = 1 + jitter * clampf(1 - float(f0 - 500) / 300, 0.1f, 1) * rnd(s.rng);
@@ -542,6 +546,7 @@ void Choir::period(Singer& s) {
     s.leak = clampf((rd - 0.6f) / 2.1f, 0, 1) * 0.35f;
     s.amp = amp;
     s.newPeriod = true;
+    if (periodTap != nullptr) periodTap(periodTapCtx, PeriodInfo { this, int(&s - sg), double(s.hz), ctlHz, ageMs });
 }
 
 float Choir::glottis(Singer& s, float& flow) {

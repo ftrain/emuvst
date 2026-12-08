@@ -131,6 +131,15 @@ struct ChoirCtl {
     float wavePos = 0;              // 0..127 through its frames
 };
 
+// The singer's own F0, period by period (ENGINE-REVIEW 5, step 1): the ground truth the pitch tests read, with the
+// filter and the vibrato on. ctlHz is the pitch control's (the second-order system, the vibrato, the drift, before the
+// period's jitter, growl and fry); hz the period sung. ageMs: since the voice began (a legato word goes on counting),
+// to the control block. Tests only: null in the instrument, one pointer compare a period.
+struct PeriodInfo { const class Choir* choir; int singer; double hz, ctlHz, ageMs; };
+using PeriodTapFn = void (*)(void* ctx, const PeriodInfo& p);
+extern PeriodTapFn periodTap;
+extern void* periodTapCtx;
+
 class Choir {
 public:
     static constexpr int maxSingers = 4;

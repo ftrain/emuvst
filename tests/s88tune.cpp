@@ -8,10 +8,12 @@
 //   2. every factory patch: detached notes never glide, a chord's notes never glide into each other, legato notes
 //      glide only when the patch has a glide time (and SLIDE mode only into a slide), and the glide takes the time set
 //   3. every demo song: a track whose patch has no glide and whose notes have no slides never glides
-//   4. the VOICE operator (the formant choir; Paul: "the speech synthesis pitch is slightly off"): its singers' detune
-//      centred on the note (it was +3.6 cents for two singers, +3.0 for four); one singer on held and legato notes from
-//      C2 to C5 and three vowels within 3 cents of the note, settled within 120 ms (220 legato), drifting at most 4; two and four
-//      singers within 2 cents on average; the CHOIR and CHANT + BEAT demos' singers within 3 cents of their notes
+//   4. the VOICE operator (the formant choir; Paul: "the speech synthesis pitch is slightly off"), read from the singer's
+//      own periods (the period tap, Speech.h; ENGINE-REVIEW 5) with CHOIR 1's filter, sweep and vibrato on, nothing
+//      folded: its singers' detune centred on the note; one singer on held and legato notes from C2 to C5 and three vowels
+//      within 3 cents, settled within 120 ms (220 legato), drifting at most DRIFT_TOL; two and four singers within 2
+//      cents on average; no period a minor third off its note; the vibrato's delay, extent and rate; and what a
+//      listener's tracker hears, none of it a minor third off; the CHOIR and CHANT + BEAT demos' singers within 3 cents
 //   5. the sample library: 96% of its pitched zones play within 3 cents of their note, and the named ones all do
 //   6. the HALL's tail rings on its note as near as a reverb can (an ideal one measured beside it)
 //   7. the voices clean through the chain: linear to the fader, the master's tape at most -25 dB on them
@@ -50,7 +52,15 @@ std::unique_ptr<Studio> fresh() {
     return st;
 }
 struct Ev { double t; int note; bool on; int flags; };
-struct Out { std::vector<float> mono; uint32_t glides = 0; };
+// the singers' periods, as the period tap gives them (Speech.h): which choir, which singer, the period's F0, the pitch
+// control's, ms since the voice began
+struct Per { const void* ch; int s; double hz, ctl, ms; };
+struct Out { std::vector<float> mono; uint32_t glides = 0; std::vector<Per> per; };
+std::vector<Per>* tapTo = nullptr;
+void tapFn(void*, const PeriodInfo& p) { if (tapTo != nullptr) tapTo->push_back({ p.choir, p.singer, p.hz, p.ctlHz, p.ageMs }); }
+// what the singer is tuned to do (spec 21): a held note's drift over 0.6 s (cents), SPEECH VIB 60's extent each way, the
+// rate VIB RATE 5.5 is heard at
+constexpr double DRIFT_TOL = 4, VIB_EXTENT = 30, VIB_RATE = 5.5;
 // a patch alone on a track of the mode, the events played, secs rendered
 Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
     auto st = fresh();
@@ -64,6 +74,8 @@ Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
     Engine& e = st->engine();
     std::vector<float> L(BLOCK), R(BLOCK);
     Out o;
+    periodTap = tapFn;
+    tapTo = &o.per;
     e.process(L.data(), R.data(), nullptr, BLOCK);
     size_t k = 0;
     for (int b = 0; b < int(secs * SR / BLOCK); ++b) {
@@ -73,6 +85,8 @@ Out play(const Json& patch, int mode, const std::vector<Ev>& ev, double secs) {
         for (int i = 0; i < BLOCK; ++i) o.mono.push_back(0.5f * (L[size_t(i)] + R[size_t(i)]));
     }
     o.glides = e.glides(0);
+    tapTo = nullptr;
+    periodTap = nullptr;
     return o;
 }
 // ms after t0 until the pitch is within tol cents of the note (three frames in a row); -1 never
@@ -83,6 +97,23 @@ double arrival(const std::vector<pitch::Frame>& fr, double t0, int note, double 
         if (f.t < t0) continue;
         run = f.hz > 0 && std::fabs(pitch::cents(f.hz, ref)) <= tol ? run + 1 : 0;
         if (run == 3) return std::max(0.0, (f.t - 0.02 - t0) * 1000);
+    }
+    return -1;
+}
+double midiHz(int n) { return 440 * std::pow(2.0, (n - 69) / 12.0); }
+// a singer's mean pitch (cents from ref) over ms t0..t1, by its periods weighted by their length (a time average)
+double meanCents(const std::vector<Per>& per, int s, double t0, double t1, double ref, bool ctl) {
+    double a = 0, w = 0;
+    for (const auto& q : per) if (q.s == s && q.ms >= t0 && q.ms < t1) { const double hz = ctl ? q.ctl : q.hz; a += pitch::cents(hz, ref) / hz; w += 1 / hz; }
+    return w > 0 ? a / w : 999;
+}
+// ms after t0 until the pitch control is within tol cents of ref for three periods in a row; -1 never
+double arrivalMs(const std::vector<Per>& per, int s, double t0, double ref, double tol) {
+    int run = 0;
+    for (const auto& q : per) {
+        if (q.s != s || q.ms < t0) continue;
+        run = std::fabs(pitch::cents(q.ctl, ref)) <= tol ? run + 1 : 0;
+        if (run == 3) return q.ms - t0;
     }
     return -1;
 }
@@ -128,7 +159,7 @@ int main(int argc, char** argv) {
             std::vector<double> c;
             double top = -200;
             for (const auto& f : fr) if (f.hz > 0) top = std::max(top, f.db);
-            for (const auto& f : fr) if (f.t > 0.15 && f.t < 1.95 && f.hz > 0 && f.db > top - 35) { double x = pitch::cents(f.hz, 261.6256); x -= 1200 * std::round(x / 1200); c.push_back(x); } // (an octave slip of the tracker folded back)
+            for (const auto& f : fr) if (f.t > 0.15 && f.t < 1.95 && f.hz > 0 && f.db > top - 35) { double x = pitch::cents(f.hz, 261.6256); x -= 1200 * std::round(x / 1200); c.push_back(x); } // (a bowed string's octave slip of the tracker folded back: this is the instrument's wobble; the singer, section 4, is read from its periods, unfolded)
             const double wob = c.size() > 10 ? (pitch::pct(c, 95) - pitch::pct(c, 5)) / 2 : 0, med = pitch::pct(c, 50);
             check(c.size() > 10 && wob <= 30, std::string(nm) + ": a held C4 wobbles at most 30 cents each way (" + std::to_string(wob) + ")");
             check(c.size() > 10 && std::fabs(med) <= 15, std::string(nm) + ": a held C4 is in tune within 15 cents (" + std::to_string(med) + ")");
@@ -235,9 +266,13 @@ int main(int argc, char** argv) {
             check(std::fabs(mean) < 0.01, std::to_string(n) + " singers: the detune is centred on the note (mean " + std::to_string(mean) + " cents)");
             check(std::max(-lo, hi) <= 12, std::to_string(n) + " singers: each within the detune of the note (" + std::to_string(lo) + " .. " + std::to_string(hi) + ")");
         }
+        // The singer's pitch by its own periods (ENGINE-REVIEW 5, step 1): the ground truth, read through the period tap,
+        // with CHOIR 1's filter, its sweep and its vibrato on. Nothing folded: an octave anywhere fails.
         Json base;
         for (const auto& item : list.items()) if (item["name"].str("") == "CHOIR 1") base = item["patch"];
         double sum[5] = {}, cnt[5] = {};
+        int wild = 0, trackerOff = 0, trackerFrames = 0;
+        std::string wildAt;
         for (int note : { 36, 48, 60, 72 }) {
             const int vt = note < 45 ? 0 : note < 55 ? 1 : note < 65 ? 2 : 3;
             for (int singers : { 1, 2, 4 }) for (int vowel : { -64, 0, 64 }) {
@@ -245,32 +280,70 @@ int main(int argc, char** argv) {
                 Json* op = &p.find("ops")->at(0);
                 op->set("choir", Json(singers)); op->set("harmony", Json(0)); op->set("voiceType", Json(vt)); op->set("vowel", Json(vowel));
                 op->set("env", Json::parse("{\"a\":20,\"d\":800,\"s\":90,\"r\":300}", &ok));
-                p.find("speech")->set("vib", Json(0));
                 p.set("slop", Json(0));
-                // (the singer's pitch alone: the preset's filter and its sweep, which a tracker can hear as the note, off)
-                p.set("filter", Json(0)); p.set("cut", Json(110));
-                for (auto& m : p.find("mod")->items()) { m.set("src", Json(0)); m.set("amt", Json(0)); }
                 const auto o = play(p, 1, { { 0, note, true, 0 }, { 1.6, note + 4, true, 0 }, { 1.65, note, false, 0 }, { 2.8, note + 4, false, 0 } }, 2.9);
-                const auto fr = pitch::track(o.mono, SR);
-                auto cents = [&](double a, double b, int nn) {
-                    std::vector<double> c;
-                    for (const auto& f : fr) if (f.t >= a && f.t < b && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (nn - 69) / 12.0)); x -= 1200 * std::round(x / 1200); c.push_back(x); }
-                    return c.size() > 5 ? pitch::pct(c, 50) : 999.0;
-                };
-                const double m = cents(0.3, 1.5, note), d = cents(0.9, 1.5, note) - cents(0.3, 0.9, note), m2 = cents(1.95, 2.75, note + 4);
+                const double h1 = midiHz(note), h2 = midiHz(note + 4);
+                double m = 0, m2 = 0;
+                for (int i = 0; i < singers; ++i) { m += meanCents(o.per, i, 300, 1500, h1, false) / singers; m2 += meanCents(o.per, i, 1950, 2750, h2, false) / singers; }
+                // every period of every singer within a minor third of its note: no octave, no fourth
+                for (const auto& q : o.per) {
+                    const double ref = q.ms < 1600 ? h1 : h2;
+                    if ((q.ms > 250 && q.ms < 1550) || (q.ms > 1900 && q.ms < 2750))
+                        if (std::fabs(pitch::cents(q.hz, ref)) > 300) { if (wild < 5) wildAt += " " + std::to_string(note) + "/" + std::to_string(singers) + "/" + std::to_string(vowel) + "@" + std::to_string(int(q.ms)) + ":" + std::to_string(int(pitch::cents(q.hz, ref))); ++wild; }
+                }
                 sum[singers] += m; cnt[singers] += 1;
                 if (singers != 1) continue; // (several singers beat against each other: their average is checked below)
                 const std::string what = "VOICE " + std::to_string(note) + " vowel " + std::to_string(vowel) + ": ";
-                check(std::fabs(m) <= 3, what + "a held note within 3 cents (" + std::to_string(m) + ")");
-                check(std::fabs(d) <= 4, what + "drifts at most 4 cents (" + std::to_string(d) + ")");
-                check(std::fabs(m2) <= 3, what + "a legato note within 3 cents (" + std::to_string(m2) + ")");
-                const double s1 = arrival(fr, 0, note, 10), s2 = arrival(fr, 1.6, note + 4, 10);
+                const double d = meanCents(o.per, 0, 900, 1500, h1, false) - meanCents(o.per, 0, 300, 900, h1, false);
+                check(std::fabs(m) <= 3, what + "a held note within 3 cents, by its periods (" + std::to_string(m) + ")");
+                check(std::fabs(d) <= DRIFT_TOL, what + "drifts at most " + std::to_string(int(DRIFT_TOL)) + " cents, by its periods (" + std::to_string(d) + ")");
+                check(std::fabs(m2) <= 3, what + "a legato note within 3 cents, by its periods (" + std::to_string(m2) + ")");
                 // (spec 21: a singer's pitch arrives as a singer's does, through a second-order system after a scoop from below:
-                // about 100 ms at the defaults, a legato interval a little longer with its overshoot; it was 40 ms, a step)
-                check(s1 >= 0 && s1 <= 120 + 22 && s2 >= 0 && s2 <= 220 + 22, what + "settled within 120 ms, a legato interval 220 (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + "; the tracker's half window adds 22)");
+                // about 100 ms at the defaults, a legato interval a little longer with its overshoot)
+                const double s1 = arrivalMs(o.per, 0, 0, h1, 10), s2 = arrivalMs(o.per, 0, 1600, h2, 10);
+                check(s1 >= 0 && s1 <= 120 && s2 >= 0 && s2 <= 220, what + "settled within 120 ms, a legato interval 220, by its pitch control (" + std::to_string(int(s1)) + ", legato " + std::to_string(int(s2)) + ")");
+                // what a listener's tracker hears: frames more than a minor third off the note (octave, twelfth and fourth
+                // readings, the filter sweeping across harmonics), none; the ground truth above is the singer's tuning
+                for (const auto& f : pitch::track(o.mono, SR)) {
+                    if (f.hz <= 0 || !((f.t > 0.3 && f.t < 1.5) || (f.t > 1.95 && f.t < 2.75))) continue;
+                    ++trackerFrames;
+                    const double tc = pitch::cents(f.hz, f.t < 1.6 ? h1 : h2);
+                    if (std::fabs(tc) > 300) { ++trackerOff; if (std::getenv("S88_TRACKER")) std::printf("     tracker: note %d vowel %d at %.2f s reads %+.0f cents (x%.3f), ap %.2f\n", note, vowel, f.t, tc, std::pow(2.0, tc / 1200), f.ap); }
+                }
             }
         }
-        for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average (" + std::to_string(sum[n] / cnt[n]) + ")");
+        check(wild == 0, "no singer's period an octave or a fourth off its note (" + std::to_string(wild) + ":" + wildAt + ")");
+        // (it was 86 of 2400: C4 sung on AH by an ALTO read a twelfth sharp, F1 on the third harmonic taken for the period)
+        check(trackerFrames > 2000 && trackerOff == 0, "the tracker (what a listener hears): " + std::to_string(trackerOff) + " of " + std::to_string(trackerFrames) + " frames more than a minor third off the note");
+        for (int n : { 1, 2, 4 }) check(std::fabs(sum[n] / cnt[n]) <= 2, std::to_string(n) + " singers: within 2 cents of the note on average, by their periods (" + std::to_string(sum[n] / cnt[n]) + ")");
+        // the vibrato, by the pitch control: none before VIB DELAY, then at its rate and its depth (SPEECH VIB 60: 30 cents
+        // each way at SHAPE 50), centred on the note
+        {
+            Json p = base;
+            Json* op = &p.find("ops")->at(0);
+            op->set("voiceType", Json(1)); op->set("vibReg", Json(100));
+            p.find("speech")->set("vib", Json(60));
+            p.set("slop", Json(0));
+            for (auto& m : p.find("mod")->items()) { m.set("src", Json(0)); m.set("amt", Json(0)); }
+            const auto o = play(p, 1, { { 0, 57, true, 0 }, { 2.4, 57, false, 0 } }, 2.5);
+            const double ref = midiHz(57);
+            std::vector<double> pre, held;
+            std::vector<std::pair<double, double>> line;
+            for (const auto& q : o.per) if (q.s == 0) {
+                const double c = pitch::cents(q.ctl, ref);
+                if (q.ms > 150 && q.ms < 240) pre.push_back(c);
+                if (q.ms > 900 && q.ms < 2300) { held.push_back(c); line.emplace_back(q.ms, c); }
+            }
+            const double mid = pitch::pct(held, 50), ext = (pitch::pct(held, 97) - pitch::pct(held, 3)) / 2, preExt = (pitch::pct(pre, 97) - pitch::pct(pre, 3)) / 2;
+            int ups = 0;
+            for (size_t i = 1; i < line.size(); ++i) ups += line[i - 1].second < mid && line[i].second >= mid;
+            const double rate = ups / ((line.back().first - line.front().first) / 1000);
+            const double want = VIB_EXTENT;
+            check(preExt <= 4, "the vibrato waits for VIB DELAY: " + std::to_string(preExt) + " cents each way before it");
+            check(std::fabs(ext - want) <= 0.25 * want, "the vibrato's extent " + std::to_string(ext) + " cents each way (SPEECH VIB 60: " + std::to_string(want) + ")");
+            check(std::fabs(rate - VIB_RATE) <= 0.6, "the vibrato's rate " + std::to_string(rate) + " Hz (VIB RATE 5.5: " + std::to_string(VIB_RATE) + " held)");
+            check(std::fabs(meanCents(o.per, 0, 900, 2300, ref, false)) <= 3, "a vibrato tone centred on its note, by its periods (" + std::to_string(meanCents(o.per, 0, 900, 2300, ref, false)) + ")");
+        }
         // the demos: each singer's line against its notes (the median of its distance from the nearest note, signed)
         for (const char* f : { "choir.json", "chant-beat.json" }) {
             Json song = Json::parse(readFile(UI + "/songs/" + f), &ok);
@@ -308,7 +381,10 @@ int main(int argc, char** argv) {
         static const char* NOT[] = { "TUBULAR BELLS", "CHURCH BELL", "CHIMES", "TIMPANI", "ORCH HIT", "GONG", "WIND CHIMES", "HAND BELL", "BELL TREE",
                                      "STEEL DRUMS", "REVERSE CYMBAL", "BOWED METAL", "DIDGE BARK", "FLEXATONE", "SIREN", "TOY WHISTLE", "BRAKE DRUM", "BALAFON" };
         const Json meta = Json::parse(lib, &ok);
-        int n = 0, in3 = 0;
+        // (the zone's tuning within the octave: an organ's 16' and 32' ranks sound under the note on purpose, and a
+        // marimba's or a harmonica's strong second harmonic reads an octave up. Folded here, and only here: the singer's
+        // pitch, section 4, is read from its own periods, nothing folded)
+        int n = 0, in3 = 0, octs = 0;
         std::string worst;
         for (const auto& z : meta.items()) {
             const std::string g = z["group"].str(""), cat = z["cat"].str("");
@@ -323,7 +399,7 @@ int main(int argc, char** argv) {
             p.find("ops")->at(0).set("sample", Json(g));
             const auto fr = pitch::track(play(p, 0, { { 0, root, true, 0 }, { 1.0, root, false, 0 } }, 1.05).mono, SR);
             std::vector<double> c;
-            for (const auto& f : fr) if (f.t > 0.1 && f.t < 0.95 && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (root - 69) / 12.0)); x -= 1200 * std::round(x / 1200); c.push_back(x); }
+            for (const auto& f : fr) if (f.t > 0.1 && f.t < 0.95 && f.hz > 0) { double x = pitch::cents(f.hz, 440 * std::pow(2.0, (root - 69) / 12.0)); octs += std::fabs(x) > 600; x -= 1200 * std::round(x / 1200); c.push_back(x); }
             if (c.size() < 10) continue;
             const double m = pitch::pct(c, 50);
             ++n;
@@ -334,6 +410,7 @@ int main(int argc, char** argv) {
         }
         // (n: the 16 MB library, trimmed, has 222 pitched zones: section 22; it had 366)
         check(n > 200 && in3 >= int(0.96 * n), "the library: " + std::to_string(in3) + " of " + std::to_string(n) + " pitched zones play within 3 cents of their note (96% at least; out:" + worst + ")");
+        std::printf("     the library: %d tracker frames read an octave or more from their zone's note (folded: see above)\n", octs);
     }
 
     // ---- 6. the HALL's tail on its note: a sine at C2..C5 every three semitones, held 2 s and let go; the power-weighted

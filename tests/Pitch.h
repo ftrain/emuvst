@@ -25,8 +25,29 @@ inline std::vector<Frame> track(const std::vector<float>& x, double sr, double h
                                 double minHz = 50, double maxHz = 1800, double maxAp = 0.25, double floorDb = -60, double dip = 0.2) {
     std::vector<Frame> out;
     const int D = 4;
+    // the coarse signal: a windowed-sinc low-pass (Blackman, 97 taps, its edge at 0.42 of the new Nyquist, 80 dB down by
+    // it) then every fourth sample. It was a four-sample average, which let 6 to 24 kHz (at 48 kHz) alias into the
+    // coarse search: a filter opened onto bright harmonics could put a false period there (ENGINE-REVIEW 5.2)
+    constexpr int NT = 97, HT = NT / 2;
+    static const std::vector<double> h = [] {
+        std::vector<double> c(NT);
+        const double fc = 0.42 / (2.0 * D); // cycles a sample at the full rate
+        double sum = 0;
+        for (int k = 0; k < NT; ++k) {
+            const double m = k - HT, w = 0.42 - 0.5 * std::cos(2 * M_PI * k / (NT - 1)) + 0.08 * std::cos(4 * M_PI * k / (NT - 1));
+            c[size_t(k)] = (m == 0 ? 2 * fc : std::sin(2 * M_PI * fc * m) / (M_PI * m)) * w;
+            sum += c[size_t(k)];
+        }
+        for (double& v : c) v /= sum;
+        return c;
+    }();
     std::vector<float> y(x.size() / D);
-    for (size_t i = 0; i < y.size(); ++i) { double s = 0; for (int k = 0; k < D; ++k) s += x[i * D + size_t(k)]; y[i] = float(s / D); }
+    for (size_t i = 0; i < y.size(); ++i) {
+        const long c0 = long(i * D) - HT;
+        double s = 0;
+        for (int k = 0; k < NT; ++k) { const long j = c0 + k; if (j >= 0 && j < long(x.size())) s += h[size_t(k)] * x[size_t(j)]; }
+        y[i] = float(s);
+    }
     const double sr4 = sr / D;
     const int W4 = int(win * sr4), tmax4 = std::min(W4, int(sr4 / minHz) + 2), tmin4 = std::max(2, int(sr4 / maxHz) - 1);
     const int W = W4 * D, H = std::max(1, int(hop * sr));
@@ -55,6 +76,21 @@ inline std::vector<Frame> track(const std::vector<float>& x, double sr, double h
             double m = 1e9;
             for (int tau = tmin4; tau < tmax4; ++tau) if (dn[size_t(tau)] < m) { m = dn[size_t(tau)]; best = tau; }
         }
+        // a formant on one harmonic (F1 on H3: an ALTO's AH at C4) makes a dip at that harmonic's period under the
+        // threshold; the period itself, three or four times it, dips far deeper. Take it when it is clearly deeper (a third
+        // of the depth or less, and as clean as a period is: under 0.04) and twice the lag is no period (no dip there
+        // as deep as the first): a true period's multiples are periods too, and are left alone. Only after a shallow dip
+        // (a clean period's is near 0, and so is every multiple's), only under 1 kHz (where the coarse lag is long enough
+        // that its rounding does not make a dip shallow). (Twice the lag, F1 on H2, can't be told from a period that
+        // moves, a glide, by the dips alone: it is not taken)
+        auto dipNear = [&](int c) { int lo = c; for (int t = c - 1; t <= c + 1; ++t) if (dn[size_t(t)] < dn[size_t(lo)]) lo = t; return lo; };
+        if (dn[size_t(best)] > 0.08 && best >= 12 && 2 * best + 1 < tmax4 && dn[size_t(dipNear(2 * best))] > dn[size_t(best)])
+            for (int k = 3; k <= 4; ++k) {
+                const int c = best * k;
+                if (c + 1 >= tmax4) break;
+                const int lo = dipNear(c);
+                if (dn[size_t(lo)] < 0.3 * dn[size_t(best)] && dn[size_t(lo)] < 0.04) { best = lo; break; }
+            }
         f.ap = dn[size_t(best)];
         if (f.ap > maxAp) { out.push_back(f); continue; }
         // refine at the full rate: the difference function around D*best, a parabola through the least three
