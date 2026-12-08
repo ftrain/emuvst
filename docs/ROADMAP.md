@@ -472,3 +472,9 @@ Design first (docs/ACCESSIBLE.md), built on step 8's surfaces and step 6's comma
 
 - The reverbs' energy computed from the program (review change 6) instead of the measured table.
 - The fitted tables (`SmartMixFit.h`, `SmartMixPresets.h`) retired once nothing needs them.
+
+## LO-RES touch routes (2026-12-08)
+
+- The LO-RES touch walk (seed 1988) misses `lane.shape` and `lane.intensity` (new with lane shapes, 4cd4b2e) and
+  `insert.keyHp` (missed on some seeds before). Each needs a route a finger finds, or a scripted touch test in
+  tests/ui/lores.js; then commands-covered-lores.json regenerated.
